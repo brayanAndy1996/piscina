@@ -4,9 +4,10 @@ Una sola entrega, de ruta crítica en parte, sobre la 012 en `main`. Una migraci
 (`evaluaciones`), nueve rutas (cuatro escrituras y cinco lecturas), las pantallas del entrenador, del alumno y de
 recepción, y dos cambios a pruebas protegidas (A1 y A2 de `spec.md`).
 
-**Estado:** borrador (29/11/2026). Los valores provisionales son las propuestas de P1 a P10 de `spec.md`; si Bryan elige
-otra alternativa, el especificador ajusta los criterios y este plan antes de escribir pruebas. DT-1 a DT-21 esperan la
-aceptación del orquestador.
+**Estado:** aprobado el 29/11/2026. **En pruebas protegidas.** Bryan aprobó la propuesta de P1 a P10 (DR-1 a DR-10 de
+`spec.md`), los cambios a pruebas protegidas A1 y A2 y la entrega única; el orquestador aceptó DT-1 a DT-21 tal como
+están aquí, incluida DT-6 (la carrera con una reasignación queda como riesgo aceptado, sin bloquear clases en
+`leerAlumnoDelEntrenador`).
 
 ## Módulos afectados
 
@@ -155,7 +156,7 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
 | # | Decisión | Alternativa descartada | Motivo |
 | --- | --- | --- | --- |
 | DT-1 | Módulo nuevo `evaluaciones`, con sus propios controladores en los prefijos `mis-alumnos`, `alumnos`, `mi-panel` y `cambios-de-nivel`. Importa de `alumnos`, `autenticacion`, `auditoria` y `comun`; solo lo importa `app.module.ts`. | Repartir las rutas entre `panel-entrenador`, `panel-alumno` y `alumnos`. | Una sola superficie para atacar y revisar; `panel-entrenador` sigue sin escribir y nadie lo importa (DT-13 de 012). |
-| DT-2 | Permisos reutilizados: `EDITAR_RENDIMIENTO` (`SUS_ALUMNOS`) para las tres rutas del entrenador, también la lectura; `MODIFICAR_HORARIO_ALUMNO` para la bandeja y la resolución; `VER_FICHA_ALUMNO` (`TODO`) para el progreso de recepción; `VER_CARNET` (`PROPIO`) para el del alumno. | Un permiso nuevo `RESOLVER_CAMBIO_NIVEL` para administrador y secretaria. | La celda de `MODIFICAR_HORARIO_ALUMNO` es exactamente la de HU-21 (administrador y secretaria), y aprobar un nivel va de la mano del cambio de horario (P7). Un permiso nuevo cambia la prueba protegida de la matriz (criterio 26 de 002) y pediría otra aprobación. RN-18 dice «ve y edita»: la lectura va con la misma celda. |
+| DT-2 | Permisos reutilizados: `EDITAR_RENDIMIENTO` (`SUS_ALUMNOS`) para las tres rutas del entrenador, también la lectura; `MODIFICAR_HORARIO_ALUMNO` para la bandeja y la resolución; `VER_FICHA_ALUMNO` (`TODO`) para el progreso de recepción; `VER_CARNET` (`PROPIO`) para el del alumno. | Un permiso nuevo `RESOLVER_CAMBIO_NIVEL` para administrador y secretaria. | La celda de `MODIFICAR_HORARIO_ALUMNO` es exactamente la de HU-21 (administrador y secretaria), y aprobar un nivel va de la mano del cambio de horario (DR-7). Un permiso nuevo cambia la prueba protegida de la matriz (criterio 26 de 002) y pediría otra aprobación. RN-18 dice «ve y edita»: la lectura va con la misma celda. |
 | DT-3 | Las rutas del entrenador no llevan el id de la evaluación: la fila es siempre (alumno de la dirección, M, entrenador de la sesión). | `PUT /api/evaluaciones/{id}`. | Sin un id que cambiar, no hay forma de apuntar a la evaluación de otro entrenador o de otro mes. |
 | DT-4 | `mes` va en el cuerpo y tiene que ser M; si no, 409 `MES_CAMBIO` (el código de 010d). | Tomar siempre M sin que la web lo mande. | Un formulario abierto el 30/11 y enviado el 1/12 guardaría en diciembre lo que se escribió para noviembre. |
 | DT-5 | `INSERT … ON CONFLICT … DO UPDATE … WHERE … IS DISTINCT FROM …`: el mismo contenido no escribe. | `SELECT` y después `INSERT` o `UPDATE`. | Una sola sentencia sin carrera entre dos `PUT`; el doble clic no toca `actualizado_en`. |
@@ -163,7 +164,7 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
 | DT-7 | Los niveles por estilo se calculan al leer (`nivelesPorEstilo`), no se guardan. | Columnas `nivel_crol`… en `alumnos`. | Una sola fuente (las evaluaciones); nada que mantener sincronizado ni otro `UPDATE` para la app. |
 | DT-8 | La recomendación vive en `solicitudes_cambio_nivel` (D-07); `evaluaciones` no tiene `nivel_recomendado` (9.1). | La columna de 9.1 en la evaluación. | D-07 manda sobre 9.1; una recomendación tiene estado y resolución, y una evaluación no. |
 | DT-9 | Trigger que deja resolver una sola vez (como `inasistencias`), también para el dueño. | Solo la comprobación de la API. | Aprobar dos veces o aprobar una rechazada es un ataque de la lista de CLAUDE.md; la base lo impide aunque la API fallara. |
-| DT-10 | Único parcial: una `PENDIENTE` por alumno. | Una por alumno y entrenador. | Recepción resuelve una sola propuesta a la vez; dos propuestas distintas a la vez no tienen respuesta clara (P6). |
+| DT-10 | Único parcial: una `PENDIENTE` por alumno. | Una por alumno y entrenador. | Recepción resuelve una sola propuesta a la vez; dos propuestas distintas a la vez no tienen respuesta clara (DR-6). |
 | DT-11 | Tiempos en centésimas enteras (`integer`) en la base, la API y los esquemas. | `numeric(6,2)` en segundos, o texto. | Sin coma flotante ni formatos; la web convierte para mostrar y escribir. |
 | DT-12 | El progreso del alumno y el del entrenador van en rutas aparte (`/api/mi-panel/progreso`, `/api/mis-alumnos/{id}/evaluaciones`). | Sumar el progreso a `miPanelSchema` o a `fichaDelEntrenadorSchema`. | Esos esquemas estrictos tienen pruebas protegidas de claves exactas (criterio 6 de 011 y 14 de 012); con rutas aparte no cambian. |
 | DT-13 | `exigirCeldaDelPermiso(sesion, permiso, alcance)` en `autenticacion/alcance.ts`, usada por las rutas nuevas. Las cinco funciones de alcance anteriores no se tocan. | Copiar una sexta función de alcance. | Es la propuesta de la deuda de la 012; la unificación de las anteriores queda para una historia de limpieza, sin tocar sus pruebas. |
@@ -173,7 +174,7 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
 | DT-17 | Marca de las pruebas protegidas: `// spec: 013-evaluaciones-nivel (pruebas protegidas)`; commits «Pruebas protegidas (013): …». | — | Tres dígitos sin letra: el verificador la reconoce (deuda (a) de la 010d). |
 | DT-18 | La evaluación se escribe en una página propia (`/panel/mis-alumnos/{id}/evaluacion`); la ficha del entrenador solo suma la sección «Progreso» y dos acciones. `SeccionProgreso` se comparte entre las tres vistas. | El formulario dentro de la ficha. | La ficha de la 012 queda casi igual (datos médicos arriba); el formulario se prueba aparte. |
 | DT-19 | La E2E siembra por SQL (como DT-19 de 012): un entrenador, una clase, un alumno con matrícula `VIGENTE` del mes de Lima, una secretaria. | Crear todo por la interfaz. | No depende de la hora ni de la caja. |
-| DT-20 | Aprobar no toca matrículas ni clases y no llama a `bloquearClasesParaCupo`. | Mover las clases en el mismo paso. | Es la propuesta de P7; el aforo no cambia, así que la resolución no entra en la regla «Cupo de una clase». |
+| DT-20 | Aprobar no toca matrículas ni clases y no llama a `bloquearClasesParaCupo`. | Mover las clases en el mismo paso. | Lo decidió Bryan en DR-7; el aforo no cambia, así que la resolución no entra en la regla «Cupo de una clase». |
 | DT-21 | La bandeja trae como mucho 200 pendientes, de la más antigua a la más nueva, con `hayMas`. | Paginación. | Una academia no tiene cientos de recomendaciones pendientes; es el mismo criterio que el listado de mensualidades (DT-37 de 010). |
 
 ## Migraciones

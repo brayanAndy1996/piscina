@@ -1,13 +1,14 @@
 # 013 · Tareas
 
-Cada tarea indica su rol y los criterios que cubre. Empiezan con la spec aprobada por Bryan (P1 a P10, A1 y A2) y DT-1 a
-DT-21 aceptadas por el orquestador. Los commits de pruebas protegidas dicen «Pruebas protegidas (013): … (en rojo)», y
+Cada tarea indica su rol y los criterios que cubre. Empiezan con la spec aprobada por Bryan el 29/11/2026 (DR-1 a DR-10,
+A1 y A2) y DT-1 a DT-21 aceptadas por el orquestador. Los commits de pruebas protegidas dicen «Pruebas protegidas (013): … (en rojo)», y
 las pruebas llevan al inicio `// spec: 013-evaluaciones-nivel (pruebas protegidas)` (DT-17).
 
 ## Aprobación
 
-- [ ] T0 · orquestador y responsable · Bryan responde P1 a P10 y aprueba A1 y A2; el orquestador acepta DT-1 a DT-21. Si
-  una respuesta cambia una propuesta, el especificador ajusta `spec.md` y `plan.md` antes de T1.
+- [x] T0 · orquestador y responsable · Bryan responde P1 a P10 y aprueba A1 y A2; el orquestador acepta DT-1 a DT-21.
+  **Hecho (29/11/2026):** Bryan aprobó la propuesta de las diez (DR-1 a DR-10 de `spec.md`), A1, A2 y la entrega única; el
+  orquestador aceptó DT-1 a DT-21, incluida DT-6. Ningún criterio cambió de contenido.
 
 ## Pruebas protegidas
 

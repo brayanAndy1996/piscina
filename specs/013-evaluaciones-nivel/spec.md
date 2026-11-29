@@ -20,10 +20,11 @@
   suyo (RN-18, sección 2.1), que el cambio de nivel lo resuelva solo recepción, una sola vez y con auditoría, que el panel
   del alumno muestre solo a ese alumno en solo lectura (D-14) y el aislamiento entre academias (D-23). Los cálculos de los
   niveles por estilo, los bordes de Lima y las pantallas llevan prueba obligatoria sin ser críticos.
-- **Estado:** borrador (29/11/2026), pendiente de la aprobación de Bryan: preguntas P1 a P10 y cambios a pruebas
-  protegidas A1 y A2.
-- **Entregas:** una sola (unas 500 líneas, dentro del tope de la D-31). Si Bryan prefiere dos, el corte natural es 013a
-  (evaluaciones, niveles por estilo y paneles) y 013b (recomendación, bandeja y aprobación del cambio de nivel).
+- **Estado:** aprobada por Bryan el 29/11/2026, con la propuesta de las diez preguntas (P1 a P10, que son DR-1 a DR-10
+  de esta spec, en «Resueltas») y los cambios a pruebas protegidas A1 y A2; el orquestador aceptó DT-1 a DT-21 del plan
+  el mismo día. **En pruebas protegidas.**
+- **Entregas:** una sola (decidido por Bryan el 29/11/2026; cabe en el tope de la D-31). Alternativa descartada: dos
+  entregas, 013a (evaluaciones, niveles por estilo y paneles) y 013b (recomendación, bandeja y aprobación).
 
 ## Objetivo
 
@@ -57,19 +58,19 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
 curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones) (**entrenador de la sesión**,
 **clases del entrenador**, **alumno del entrenador**). Además:
 
-- **Estilos:** `CROL`, `ESPALDA`, `PECHO` y `MARIPOSA` (D-08, D-12, HU-21), fijos para todas las academias (P1).
+- **Estilos:** `CROL`, `ESPALDA`, `PECHO` y `MARIPOSA` (D-08, D-12, HU-21), fijos para todas las academias (DR-1).
 - **Escala:** `BASICO`, `INTERMEDIO` o `AVANZADO` (el tipo `nivel_natacion` de la 004), o `null`, que se muestra «Sin
-  evaluar» (D-12). Resistencia y respiración usan la misma escala (P2, valor provisional).
-- **Evaluación:** una fila de `evaluaciones` de un alumno, un mes (año y mes de Lima) y un entrenador (P3): los cuatro
+  evaluar» (D-12). Resistencia y respiración usan la misma escala (DR-2).
+- **Evaluación:** una fila de `evaluaciones` de un alumno, un mes (año y mes de Lima) y un entrenador (DR-3): los cuatro
   estilos, resistencia, respiración, `tiempo25m` y `tiempo50m` (centésimas de segundo, opcionales) y `observaciones`.
 - **Evaluación propia del mes:** la evaluación del alumno con el mes M y el entrenador de la sesión. Es la única que el
-  entrenador puede crear o cambiar, y solo mientras dura M en Lima (P4).
+  entrenador puede crear o cambiar, y solo mientras dura M en Lima (DR-4).
 - **Nivel actual de un estilo:** el valor de ese estilo en la evaluación más reciente del alumno que lo evaluó (no `null`),
-  ordenando por mes y, dentro del mismo mes, por `actualizado_en`; `null` si ninguna lo evaluó (P5). Lo calcula
+  ordenando por mes y, dentro del mismo mes, por `actualizado_en`; `null` si ninguna lo evaluó (DR-5). Lo calcula
   `nivelesPorEstilo` (criterio 13), al leer; no se guarda. No cambia el nivel general (D-15).
 - **Recomendación:** una fila de `solicitudes_cambio_nivel` (D-07): alumno, entrenador que la recomienda, nivel actual,
   nivel propuesto, motivo, estado (`PENDIENTE`, `APROBADA` o `RECHAZADA`), quién la resolvió, cuándo y el motivo del
-  rechazo. Como mucho una `PENDIENTE` por alumno (P6).
+  rechazo. Como mucho una `PENDIENTE` por alumno (DR-6).
 - **Nivel general:** `alumnos.nivel` (004, 005, 011). Solo lo cambia la aprobación de una recomendación (criterio 17).
 
 ## Criterios de aceptación
@@ -159,7 +160,7 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
    campo de la evaluación puede ser `null`) crea la evaluación propia del mes si no existe, o reemplaza todos sus campos
    si existe, y responde 200 con `{ evaluacion }` (`evaluacionSchema`: `mes`, los nueve campos y `actualizadaEn`). Si el
    contenido es igual al guardado, responde 200 sin escribir (`actualizado_en` no cambia). No cambia `alumnos.nivel`, ni
-   recomendaciones, matrículas, clases, asistencias o pagos. No deja auditoría (P10). _(prueba obligatoria)_ (HU-21)
+   recomendaciones, matrículas, clases, asistencias o pagos. No deja auditoría (DR-10). _(prueba obligatoria)_ (HU-21)
 8. **Solo la suya y solo del mes en curso.** Con la sesión de E1:
    - el `PUT` nunca crea ni cambia una evaluación de otro entrenador (aunque sea del mismo alumno y del mismo mes) ni de
      otro mes: la fila es siempre (alumno, M, E1), y no hay ruta con el id de una evaluación;
@@ -169,7 +170,7 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
    - un alumno que dejó de ser suyo (reasignación de la clase, 004; cambio de horario, 010c; no renovó) responde 404 desde
      la siguiente petición, y su evaluación anterior no cambia.
 
-   Comprobación: contenido de `evaluaciones` antes y después, como dueño. _(crítico)_ (RN-18, P3, P4)
+   Comprobación: contenido de `evaluaciones` antes y después, como dueño. _(crítico)_ (RN-18, DR-3, DR-4)
 9. **Validaciones del cuerpo.** 400 `SOLICITUD_INVALIDA` con el campo en `detalles`: un estilo, la resistencia o la
    respiración fuera de la escala; un tiempo que no es entero o está fuera de 100 a 59 999 centésimas; `observaciones` de
    más de 1 000 caracteres, sin caracteres visibles o con controles (las de `texto.ts`); un `mes` mal formado; y una
@@ -190,7 +191,7 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
     en UTC), `mes: '2026-11'` se acepta y `'2026-12'` responde `MES_CAMBIO` con `2026-11`; el 30/11 a las
     23:59:59.999 se acepta noviembre; el 1/12 a las 00:00:00.000, noviembre responde `MES_CAMBIO` con `2026-12`, y
     diciembre se acepta solo si el alumno renovó en una clase de E1 (si no, 404). `mesEnCurso` de las lecturas sigue la
-    misma regla. _(prueba obligatoria)_ (RNF-12, P4)
+    misma regla. _(prueba obligatoria)_ (RNF-12, DR-4)
 
 ### D. Progreso para el entrenador
 
@@ -201,13 +202,13 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
     descendente, `actualizadaEn` descendente e id; cada una con `mes`, `entrenador` (`nombres`, `apellidos`), `esMia`,
     los nueve campos y `actualizadaEn`) y `recomendacion` (la más reciente del alumno, de cualquier entrenador: `estado`,
     `nivelActual`, `nivelPropuesto`, `motivo`, `motivoRechazo`, `creadaEn`, `resueltaEn`, `esMia`; o `null`). Una
-    lectura `REPEATABLE READ`, sin bloqueos ni escrituras. _(prueba obligatoria)_ (HU-21, RN-18, P3)
+    lectura `REPEATABLE READ`, sin bloqueos ni escrituras. _(prueba obligatoria)_ (HU-21, RN-18, DR-3)
 13. **Niveles por estilo.** `nivelesPorEstilo(evaluaciones)` (pura, en `packages/contratos/src/evaluaciones.ts`) aplica
     la definición «Nivel actual de un estilo». Unitarias: sin evaluaciones, los cuatro `null`; un estilo evaluado en
     octubre y «Sin evaluar» en noviembre conserva el de octubre; dos evaluaciones del mismo mes de dos entrenadores, gana
     la de `actualizadaEn` mayor; el mes manda sobre `actualizadaEn` (una de octubre corregida después no gana a una de
     noviembre); el nivel general no interviene (D-15). La usan las tres lecturas del progreso. _(prueba obligatoria)_
-    (D-12, D-15, P5)
+    (D-12, D-15, DR-5)
 
 ### E. Recomendación de cambio de nivel
 
@@ -225,10 +226,10 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
       responde 200 o 409 según las reglas anteriores, nunca 500. Si aun así el único parcial choca (23505), responde
       `RECOMENDACION_PENDIENTE` por el nombre del índice (regla de 004).
 
-    No cambia `alumnos.nivel` ni deja auditoría (P10). Se puede subir o bajar, también de a dos niveles (P6).
+    No cambia `alumnos.nivel` ni deja auditoría (DR-10). Se puede subir o bajar, también de a dos niveles (DR-6).
     _(crítico)_ (HU-21, D-07, RN-18)
 15. **Lo que no hace la recomendación.** El entrenador no tiene ruta para retirar, cambiar ni resolver una recomendación
-    (P6), ni para cambiar el nivel. Después de un rechazo puede recomendar otra vez. Si el alumno deja de ser suyo, su
+    (DR-6), ni para cambiar el nivel. Después de un rechazo puede recomendar otra vez. Si el alumno deja de ser suyo, su
     recomendación pendiente sigue en la bandeja. _(prueba obligatoria)_ (HU-21)
 
 ### F. Resolución por recepción
@@ -246,8 +247,8 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
     `USUARIO`, IP, `datosAntes: { nivel }`, `datosDespues: { nivel, solicitudId }`, sin DNI ni nombres). Responde 200 con
     `{ recomendacion, alumno: { id, nivel } }`. Si el nivel del alumno ya no es el `nivel_actual`: 409
     `NIVEL_DESACTUALIZADO`, sin escribir. Un alumno `INACTIVO`: 409 `ALUMNO_INACTIVO`. No toca matrículas,
-    `matricula_clases`, clases, cupos, asistencias, pagos ni la caja, y no llama a `bloquearClasesParaCupo` (P7, DT-20).
-    _(crítico)_ (HU-21, RNF-06, P10)
+    `matricula_clases`, clases, cupos, asistencias, pagos ni la caja, y no llama a `bloquearClasesParaCupo` (DR-7, DT-20).
+    _(crítico)_ (HU-21, RNF-06, DR-10)
 18. **Rechazar.** `POST /api/cambios-de-nivel/{id}/rechazo` con `rechazarCambioNivelSchema` (estricto: `motivo` de 3 a 200
     caracteres con 3 visibles), con el mismo orden de bloqueos: si está `PENDIENTE`, pasa a `RECHAZADA` con
     `resuelta_por`, `resuelta_en` y `motivo_rechazo`, y escribe una sola entrada `CAMBIO_NIVEL_RECHAZADO` (entidad
@@ -270,14 +271,14 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
     - los niveles por estilo no cambian (D-15).
 
     Sin cambios de código en 008 a 012: el criterio fija el comportamiento que ya tienen. _(prueba obligatoria)_ (D-15,
-    P7, DT-20 de 010)
+    DR-7, DT-20 de 010)
 
 ### G. Panel del alumno y del apoderado
 
 21. **Mi progreso.** `GET /api/mi-panel/progreso` responde 200 con `miProgresoSchema` (estricto): `mesEnCurso`, `nivel`
     (el nivel general), `estilos` (criterio 13) y `evaluaciones` (todas las del alumno de la sesión, ordenadas como en el
     criterio 12; cada una con `mes`, `entrenador` (`nombres`, `apellidos`) y los nueve campos), incluida la del mes en
-    curso (P8). El alumno sale de la sesión con `leerAlumnoDeLaSesion` (011): la respuesta es idéntica con `?alumnoId=`,
+    curso (DR-8). El alumno sale de la sesión con `leerAlumnoDeLaSesion` (011): la respuesta es idéntica con `?alumnoId=`,
     `?usuarioId=`, `?academiaId=`, un cuerpo JSON con esos campos o las cabeceras `X-Alumno-Id`, `X-Usuario-Id` y
     `X-Academia-Id` de otro alumno. Hermanos H1 y H2 (criterio 4 de 011) con evaluaciones únicas: con la sesión de H1 no
     aparece nada de H2. Sin alumno de la sesión, 404 (011). Un alumno `INACTIVO` ve su progreso (DR-4 de 011).
@@ -286,7 +287,7 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
     dirección y grado del alumno; apoderado; ficha médica; QR; foto; un pago con número de operación; el DNI y el correo
     del entrenador; el motivo de un rechazo de pago):
     - `GET /api/mi-panel/progreso` no lleva ningún id (de alumno, evaluación, recomendación o entrenador), ni
-      recomendaciones (P8), ni `actualizadaEn`, ni ninguno de esos textos;
+      recomendaciones (DR-8), ni `actualizadaEn`, ni ninguno de esos textos;
     - las rutas del entrenador, la bandeja y el progreso de recepción no llevan ninguno de esos textos, ni el DNI del
       alumno o del entrenador, ni quién resolvió una recomendación (salvo `resueltaPor` en el progreso de recepción).
 
@@ -303,7 +304,7 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
     `esMia`) y `recomendaciones` (todas las del alumno, de la más nueva a la más vieja: `id`, `estado`, `nivelActual`,
     `nivelPropuesto`, `motivo`, `motivoRechazo`, `entrenador`, `resueltaPor` (`nombres`, `apellidos`) o `null`,
     `creadaEn`, `resueltaEn`). Un `{id}` que no es UUID, inexistente, de otra academia o de un `CLIENTE`: 404. Solo
-    lectura (P9). _(prueba obligatoria)_ (HU-21, RN-21)
+    lectura (DR-9). _(prueba obligatoria)_ (HU-21, RN-21)
 
 ### I. Detalles de la API y contratos
 
@@ -341,7 +342,7 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
     {nombre} ahora es {nivel}. Sus clases de este mes no cambian: si hace falta, cámbialas desde su ficha.» con un enlace a
     `/panel/alumnos/{id}`; un 409 `SOLICITUD_YA_RESUELTA` dice «Otra persona ya la resolvió» y recarga la bandeja. En
     `/panel/alumnos/{id}`, quien tiene `VER_FICHA_ALUMNO` con alcance `TODO` ve la sección «Progreso», en solo lectura.
-    _(prueba obligatoria, componentes)_ (HU-21, P7, P9)
+    _(prueba obligatoria, componentes)_ (HU-21, DR-7, DR-9)
 30. **Flujo completo.** Una prueba E2E con Playwright: el entrenador ingresa, abre a su alumno, guarda la evaluación del
     mes con «Crol: Intermedio» y recomienda pasar a `INTERMEDIO`; la secretaria la ve en «Cambios de nivel» y la aprueba;
     el alumno ingresa y ve «Nivel: Intermedio», «Crol: Intermedio» y la evaluación del mes; el entrenador no ve la ficha
@@ -354,15 +355,15 @@ curso (M)**, M−1, M+1) y las de la [spec 012](../012-panel-entrenador/spec.md#
 ## Casos límite
 
 - **Alumno con clases de dos entrenadores:** cada uno guarda su evaluación del mes; el progreso muestra las dos; el nivel
-  de cada estilo sale de la más reciente (P3, P5).
-- **El mes termina con el formulario abierto:** 409 `MES_CAMBIO`; la evaluación de ese mes queda como estaba (P4).
+  de cada estilo sale de la más reciente (DR-3, DR-5).
+- **El mes termina con el formulario abierto:** 409 `MES_CAMBIO`; la evaluación de ese mes queda como estaba (DR-4).
 - **Día 1 del mes:** quien no renovó deja de ser alumno del entrenador (012): no puede evaluarlo ni recomendarlo; sus
   evaluaciones anteriores siguen en el panel del alumno.
 - **Recomendación pendiente y el alumno deja de ser suyo:** sigue en la bandeja; recepción la resuelve.
 - **Aprobación con la matrícula del mes siguiente ya pagada** en clases del nivel anterior: no cambia; recepción la mueve
   con «Cambiar horario» (010c permite M+1) o la deja.
 - **Prioridad de renovación (D-06):** la reserva de su clase vieja sigue contando hasta que renueve o hasta el día 1
-  (DT-26 de 010), pero no puede renovar en ella, porque la clase no es de su nuevo nivel (P7).
+  (DT-26 de 010), pero no puede renovar en ella, porque la clase no es de su nuevo nivel (DR-7).
 - **Plan que no aplica al nuevo nivel:** el cambio de horario del mes en curso lo deja (010c no mira `niveles_aplicables`);
   la renovación exige otro plan.
 - **Sin clases del nuevo nivel con cupo:** el alumno termina el mes en sus clases; la aprobación no depende del cupo.
@@ -424,11 +425,11 @@ Para documentar en `docs/arquitectura.md` (criterio 31):
 ## Fuera de alcance
 
 - Fotos y videos (014, HU-22); certificados por «nivel aprobado» (HU-40, Fase 4).
-- Cambiar el nivel sin una recomendación, o que el entrenador lo cambie sin aprobación (P6).
-- Mover las clases del alumno al aprobar (P7): se usa el cambio de horario de la 010c.
-- Corregir evaluaciones de meses cerrados, o que recepción las corrija (P4, matriz).
-- Historial de las correcciones de una evaluación (P10).
-- Estilos, escalas o campos configurables por academia (P1, P2).
+- Cambiar el nivel sin una recomendación, o que el entrenador lo cambie sin aprobación (DR-6).
+- Mover las clases del alumno al aprobar (DR-7): se usa el cambio de horario de la 010c.
+- Corregir evaluaciones de meses cerrados, o que recepción las corrija (DR-4, matriz).
+- Historial de las correcciones de una evaluación (DR-10).
+- Estilos, escalas o campos configurables por academia (DR-1, DR-2).
 - Avisos o correos de la evaluación o del cambio de nivel; gráficos; exportar el progreso (Fase 3).
 - Un límite de peticiones propio (DT-14 de 006).
 
@@ -454,13 +455,16 @@ Para documentar en `docs/arquitectura.md` (criterio 31):
 - **Reasignación de la clase a la vez que una escritura del entrenador:** si el administrador reasigna la clase (004)
   mientras el entrenador guarda, la evaluación o la recomendación puede quedar guardada por quien era el entrenador un
   instante antes. El cambio de horario sí se ordena con la escritura (criterio 10). Alternativa descartada en DT-6.
-- **Las correcciones no dejan historial** (P10): la evaluación guarda solo su último contenido y `actualizado_en`.
-- **El nivel nuevo y las clases viejas conviven** hasta que recepción las cambie o termine el mes (P7).
+- **Las correcciones no dejan historial** (DR-10): la evaluación guarda solo su último contenido y `actualizado_en`.
+- **El nivel nuevo y las clases viejas conviven** hasta que recepción las cambie o termine el mes (DR-7).
 - **Sin límite de peticiones propio:** como el resto de la API con sesión (DT-14 de 006).
 
 ## Decisiones
 
-- Las decisiones técnicas (DT-1 a DT-21) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa.
+- Las decisiones técnicas (DT-1 a DT-21) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa; el
+  orquestador las aceptó el 29/11/2026, incluida DT-6 (la carrera con una reasignación queda como riesgo aceptado, sin
+  bloquear clases en `leerAlumnoDelEntrenador`). Las decisiones del responsable (DR-1 a DR-10) y los cambios a pruebas
+  protegidas (A1 y A2) están en «Resueltas».
 - Resuelto por los documentos, sin pregunta: solo el entrenador edita el rendimiento y solo de sus alumnos (matriz,
   RN-18); el administrador o la secretaria aprueban el cambio de nivel (HU-21); la solicitud es una tabla aparte con los
   campos de D-07; la escala por estilo es la de D-12; el nivel por estilo no cambia el general ni las clases (D-15); el
@@ -468,51 +472,68 @@ Para documentar en `docs/arquitectura.md` (criterio 31):
 
 ## Preguntas abiertas
 
-Para Bryan, en una sola tanda. Cada una con la propuesta, que es el valor provisional de los criterios.
+Ninguna. Las diez preguntas de negocio (P1 a P10) quedaron resueltas: ver «Resueltas».
 
-- **P1. Estilos.** Propuesta: los cuatro que nombran los documentos (crol, espalda, pecho y mariposa), iguales para
-  todas las academias. Alternativa: que cada academia configure sus estilos.
-- **P2. Resistencia, respiración, tiempos y observaciones.** Los documentos solo fijan la escala de los estilos (D-12).
-  Propuesta: resistencia y respiración con la misma escala (Básico, Intermedio, Avanzado o «Sin evaluar»); tiempos de
-  25 m y de 50 m opcionales, en segundos con centésimas, sin decir el estilo (como el modelo 9.1); observaciones
-  opcionales de hasta 1 000 caracteres; la evaluación necesita al menos un dato. Alternativa: puntaje del 1 al 5 para
-  resistencia y respiración, o un tiempo por estilo.
-- **P3. Una evaluación por entrenador.** Un alumno puede tener clases con dos entrenadores (una clase por día). Propuesta:
-  cada entrenador hace su propia evaluación del mes; cada uno ve todo el historial de su alumno, también lo que evaluó
-  el otro, pero solo edita la suya. Alternativa: una sola evaluación por alumno y mes, que cualquiera de sus entrenadores
-  completa o corrige.
-- **P4. Hasta cuándo se corrige.** Propuesta: la evaluación del mes en curso se registra y se corrige hasta el último día
-  del mes (hora de Lima); después queda cerrada y nadie la cambia (recepción tampoco, por la matriz). Alternativa:
-  dejar corregir la del mes anterior durante los primeros días del mes siguiente (por ejemplo, 5).
-- **P5. Nivel actual de cada estilo.** Propuesta: el último nivel que se le puso en ese estilo; si una evaluación deja un
-  estilo «Sin evaluar», se conserva el anterior. Alternativa: lo que diga la última evaluación, aunque sea «Sin evaluar».
-- **P6. Quién decide el cambio de nivel.** Propuesta: el entrenador recomienda subir o bajar a otro nivel, con un motivo;
-  el administrador o la secretaria la aprueban o la rechazan con un motivo; solo una recomendación pendiente por alumno;
-  el entrenador no la retira (si se equivocó, avisa a recepción, que la rechaza), y recepción no cambia el nivel sin una
-  recomendación. Alternativa: que recepción también pueda cambiar el nivel directamente, con motivo y auditoría.
-- **P7. Qué pasa con su clase.** Las clases son por nivel y el cambio de horario (010c) exige que todas las clases sean
-  del nivel del alumno. Propuesta: aprobar solo cambia el nivel; sus clases pagadas de este mes (y del siguiente, si ya
-  renovó) siguen igual; si hace falta, recepción las cambia con «Cambiar horario», que ya solo ofrece clases del nivel
-  nuevo y tiene que pasarlas todas; al renovar, elige clases (y un plan) del nivel nuevo, sin prioridad en su clase vieja.
-  Alternativas: (a) aprobar obliga a elegir las clases nuevas en el mismo paso (si no hay cupo, no se puede aprobar);
-  (b) el nivel nuevo vale desde el mes siguiente.
-- **P8. Qué ve el apoderado.** Propuesta: el nivel general, el de cada estilo y la evolución mes a mes con cada
-  evaluación completa (niveles, tiempos, observaciones y el nombre del entrenador), incluida la del mes en curso aunque
-  todavía pueda corregirse; no ve las recomendaciones en trámite, solo el nivel cuando cambia. Alternativas: solo los
-  niveles, sin tiempos ni observaciones; solo los meses cerrados; sin el nombre del entrenador.
-- **P9. Qué ve recepción.** Propuesta: el administrador y la secretaria ven el progreso del alumno en su ficha, en solo
-  lectura, además de la bandeja de recomendaciones. Alternativa: solo la bandeja, con la recomendación y su motivo.
-- **P10. Auditoría.** RN-22 y RNF-06 no nombran el nivel. Propuesta: aprobar y rechazar quedan en auditoría (quién,
-  cuándo, nivel antes y después), porque el nivel decide en qué clases puede estar; las evaluaciones y las
-  recomendaciones no, porque su fila ya guarda quién y cuándo. Alternativa: auditar también cada evaluación guardada (con
-  el contenido anterior), o no auditar nada.
+## Resueltas
 
-**Cambios a pruebas protegidas** (los aprueba Bryan, como A1 a A3 de la 010):
+Decisiones del responsable. Bryan aprobó la propuesta de cada pregunta el 29/11/2026, junto con la entrega única.
 
-- **A1 (criterio 5).** La prueba protegida del inventario de escrituras del entrenador (criterio 9 de 012) pasa de
-  `['POST /api/sesion/clave']` a las tres escrituras del criterio 5, con la nota en la cabecera. Es inevitable: HU-21 y
-  la matriz le dan al entrenador una escritura, y esa prueba existe para fallar cuando aparece una. La 012 ya lo
-  anticipaba («Reglas para las historias siguientes»). Alternativa: ninguna que cumpla HU-21; dejar la prueba como está
-  obligaría a que la evaluación la registre recepción, en contra de la matriz.
-- **A2 (criterios 1 y 2).** Las cuatro pruebas de listas exactas de «Impacto en especificaciones anteriores» suman las
-  dos tablas nuevas, sin quitar nada, como hizo la 009 con `asistencias` e `inasistencias`.
+- **DR-1 (pregunta P1). Estilos.** **Decidido por Bryan el 29/11/2026 (la propuesta):** los cuatro que nombran los
+  documentos (crol, espalda, pecho y mariposa), iguales para todas las academias. Alternativa descartada: que cada
+  academia configure sus estilos. _(Definición «Estilos»; criterios 1, 13 y 26.)_
+- **DR-2 (pregunta P2). Resistencia, respiración, tiempos y observaciones.** Los documentos solo fijan la escala de los
+  estilos (D-12). **Decidido por Bryan el 29/11/2026 (la propuesta):** resistencia y respiración con la misma escala
+  (Básico, Intermedio, Avanzado o «Sin evaluar»); tiempos de 25 m y de 50 m opcionales, en segundos con centésimas, sin
+  decir el estilo (como el modelo 9.1); observaciones opcionales de hasta 1 000 caracteres; la evaluación necesita al
+  menos un dato. Alternativa descartada: puntaje del 1 al 5 para resistencia y respiración, o un tiempo por estilo.
+  _(Definiciones «Escala» y «Evaluación»; criterios 1, 7, 9 y 26.)_
+- **DR-3 (pregunta P3). Una evaluación por entrenador.** Un alumno puede tener clases con dos entrenadores (una clase por
+  día). **Decidido por Bryan el 29/11/2026 (la propuesta):** cada entrenador hace su propia evaluación del mes; cada uno
+  ve todo el historial de su alumno, también lo que evaluó el otro, pero solo edita la suya. Alternativa descartada: una
+  sola evaluación por alumno y mes, que cualquiera de sus entrenadores completa o corrige. _(Definición «Evaluación»;
+  criterios 1, 8 y 12.)_
+- **DR-4 (pregunta P4). Hasta cuándo se corrige.** **Decidido por Bryan el 29/11/2026 (la propuesta):** la evaluación del
+  mes en curso se registra y se corrige hasta el último día del mes (hora de Lima); después queda cerrada y nadie la
+  cambia (recepción tampoco, por la matriz). Alternativa descartada: dejar corregir la del mes anterior durante los
+  primeros días del mes siguiente (por ejemplo, 5). _(Definición «Evaluación propia del mes»; criterios 8 y 11.)_
+- **DR-5 (pregunta P5). Nivel actual de cada estilo.** **Decidido por Bryan el 29/11/2026 (la propuesta):** el último
+  nivel que se le puso en ese estilo; si una evaluación deja un estilo «Sin evaluar», se conserva el anterior.
+  Alternativa descartada: lo que diga la última evaluación, aunque sea «Sin evaluar». _(Definición «Nivel actual de un
+  estilo»; criterio 13.)_
+- **DR-6 (pregunta P6). Quién decide el cambio de nivel.** **Decidido por Bryan el 29/11/2026 (la propuesta):** el
+  entrenador recomienda subir o bajar a otro nivel, con un motivo; el administrador o la secretaria la aprueban o la
+  rechazan con un motivo; solo una recomendación pendiente por alumno; el entrenador no la retira (si se equivocó, avisa
+  a recepción, que la rechaza), y recepción no cambia el nivel sin una recomendación. Alternativa descartada: que
+  recepción también pueda cambiar el nivel directamente, con motivo y auditoría. _(Definición «Recomendación»; criterios
+  2, 14, 15, 17 y 18.)_
+- **DR-7 (pregunta P7). Qué pasa con su clase.** Las clases son por nivel y el cambio de horario (010c) exige que todas
+  las clases sean del nivel del alumno. **Decidido por Bryan el 29/11/2026 (la propuesta):** aprobar solo cambia el
+  nivel; sus clases pagadas de este mes (y del siguiente, si ya renovó) siguen igual; si hace falta, recepción las cambia
+  con «Cambiar horario», que ya solo ofrece clases del nivel nuevo y tiene que pasarlas todas; al renovar, elige clases
+  (y un plan) del nivel nuevo, sin prioridad en su clase vieja. Alternativas descartadas: (a) aprobar obliga a elegir las
+  clases nuevas en el mismo paso (si no hay cupo, no se puede aprobar); (b) el nivel nuevo vale desde el mes siguiente.
+  _(Criterios 17, 20 y 29; DT-20.)_
+- **DR-8 (pregunta P8). Qué ve el apoderado.** **Decidido por Bryan el 29/11/2026 (la propuesta):** el nivel general, el
+  de cada estilo y la evolución mes a mes con cada evaluación completa (niveles, tiempos, observaciones y el nombre del
+  entrenador), incluida la del mes en curso aunque todavía pueda corregirse; no ve las recomendaciones en trámite, solo el
+  nivel cuando cambia. Alternativas descartadas: solo los niveles, sin tiempos ni observaciones; solo los meses cerrados;
+  sin el nombre del entrenador. _(Criterios 21, 22 y 28.)_
+- **DR-9 (pregunta P9). Qué ve recepción.** **Decidido por Bryan el 29/11/2026 (la propuesta):** el administrador y la
+  secretaria ven el progreso del alumno en su ficha, en solo lectura, además de la bandeja de recomendaciones.
+  Alternativa descartada: solo la bandeja, con la recomendación y su motivo. _(Criterios 24 y 29.)_
+- **DR-10 (pregunta P10). Auditoría.** RN-22 y RNF-06 no nombran el nivel. **Decidido por Bryan el 29/11/2026 (la
+  propuesta):** aprobar y rechazar quedan en auditoría (quién, cuándo, nivel antes y después), porque el nivel decide en
+  qué clases puede estar; las evaluaciones y las recomendaciones no, porque su fila ya guarda quién y cuándo.
+  Alternativa descartada: auditar también cada evaluación guardada (con el contenido anterior), o no auditar nada.
+  _(Criterios 7, 14, 17 y 18; «Riesgos aceptados».)_
+
+**Cambios a pruebas protegidas.** A1 y A2, aprobados por Bryan el 29/11/2026.
+
+- **A1 (criterio 5). Aprobado por Bryan el 29/11/2026.** La prueba protegida del inventario de escrituras del entrenador
+  (criterio 9 de 012) pasa de `['POST /api/sesion/clave']` a las tres escrituras del criterio 5, con la nota en la
+  cabecera. Es inevitable: HU-21 y la matriz le dan al entrenador una escritura, y esa prueba existe para fallar cuando
+  aparece una; la 012 ya lo anticipaba («Reglas para las historias siguientes»). Alternativa descartada: ninguna cumple
+  HU-21; dejar la prueba como está obligaría a que la evaluación la registre recepción, en contra de la matriz.
+- **A2 (criterios 1 y 2). Aprobado por Bryan el 29/11/2026.** Las cuatro pruebas de listas exactas de «Impacto en
+  especificaciones anteriores» suman las dos tablas nuevas, sin quitar nada, como hizo la 009 con `asistencias` e
+  `inasistencias`.
