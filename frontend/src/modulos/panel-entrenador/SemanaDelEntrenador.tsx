@@ -1,6 +1,6 @@
 import { type ClaseDeMiHorario, DIAS_SEMANA, NOMBRE_DIA } from '@aquagestion/contratos';
 import { Insignia } from '../../componentes/ui';
-import { ClaseDesplegable } from './ClasesDelDia';
+import { ClaseDesplegable } from './ClaseDesplegable';
 
 interface Propiedades {
   clases: readonly ClaseDeMiHorario[];

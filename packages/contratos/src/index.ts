@@ -503,6 +503,7 @@ export {
   fichaMedicaVisibleSchema,
   miHorarioSchema,
   tieneAvisoMedico,
+  tieneTextoVisible,
   type AlumnoDeMiClase,
   type ClaseDeMiHorario,
   type FichaDelEntrenador,

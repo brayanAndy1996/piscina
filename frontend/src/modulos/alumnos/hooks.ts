@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
-import * as api from '../carnet/api';
+import * as apiCarnet from '../carnet/api';
 import * as apiFicha from './api';
 import { useClavesCarnet } from '../carnet/hooks';
 
@@ -14,9 +14,9 @@ export function useRegenerarQr() {
   const claves = useClavesCarnet();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
-    mutationFn: async (entrada: Parameters<typeof api.regenerarQr>[0]) => {
+    mutationFn: async (entrada: Parameters<typeof apiCarnet.regenerarQr>[0]) => {
       await confirmarSesion();
-      return api.regenerarQr(entrada);
+      return apiCarnet.regenerarQr(entrada);
     },
     onSuccess: (carnet, { alumnoId }) => {
       cliente.setQueryData(claves.de(alumnoId), carnet);
@@ -34,9 +34,9 @@ export function useBuscarAlumnos() {
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
     gcTime: 0,
-    mutationFn: async (datos: Parameters<typeof api.buscarAlumnos>[0]) => {
+    mutationFn: async (datos: Parameters<typeof apiCarnet.buscarAlumnos>[0]) => {
       await confirmarSesion();
-      return api.buscarAlumnos(datos);
+      return apiCarnet.buscarAlumnos(datos);
     },
   });
 }

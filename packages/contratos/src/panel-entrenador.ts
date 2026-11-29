@@ -13,7 +13,7 @@ const contadorSchema = z.number().int().min(0);
 const horaSchema = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'La hora debe tener el formato HH:MM.');
 
 /** `true` si el texto tiene al menos un carácter visible (no cuentan los espacios ni los caracteres invisibles de `texto.ts`). */
-function tieneTextoVisible(texto: string | null | undefined): boolean {
+export function tieneTextoVisible(texto: string | null | undefined): boolean {
   return typeof texto === 'string' && contarVisibles(texto) >= 1;
 }
 
@@ -79,7 +79,7 @@ export type FichaMedicaVisible = z.infer<typeof fichaMedicaVisibleSchema>;
 export const fichaDelEntrenadorSchema = z.strictObject({
   hoy: fechaSchema,
   /** `[M, M−1]`, del más nuevo al más viejo. */
-  mesesDeAsistencia: z.array(mesSchema),
+  mesesDeAsistencia: z.tuple([mesSchema, mesSchema]),
   alumno: z.strictObject({
     id: z.uuid(),
     nombres: z.string(),

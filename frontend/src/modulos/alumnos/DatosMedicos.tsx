@@ -1,19 +1,22 @@
-import { type FichaMedicaVisible, NOMBRE_TIPO_SANGRE } from '@aquagestion/contratos';
+import { type FichaMedicaVisible, NOMBRE_TIPO_SANGRE, tieneTextoVisible } from '@aquagestion/contratos';
 import { useId } from 'react';
 import { enlaceTelefono } from '../../componentes/Telefono';
 
 export const TEXTO_SIN_DATOS = 'Sin datos registrados';
+export const TEXTO_SIN_FICHA = 'Sin ficha médica registrada. Avisa a recepción.';
 
 function Dato({ etiqueta, valor, destacado = false }: { etiqueta: string; valor: string | null; destacado?: boolean }) {
+  // Un valor vacío o solo con espacios o caracteres invisibles cuenta como «sin datos» (misma regla que `tieneAvisoMedico`).
+  const hayValor = tieneTextoVisible(valor);
   return (
     <div className="min-w-0">
       <dt className="text-sm font-medium text-amber-950">{etiqueta}</dt>
       <dd
         className={`break-words whitespace-pre-line ${
-          valor === null ? 'text-slate-700' : destacado ? 'text-lg font-semibold text-slate-900' : 'text-slate-900'
+          !hayValor ? 'text-slate-700' : destacado ? 'text-lg font-semibold text-slate-900' : 'text-slate-900'
         }`}
       >
-        {valor ?? TEXTO_SIN_DATOS}
+        {hayValor ? valor : TEXTO_SIN_DATOS}
       </dd>
     </div>
   );
@@ -32,7 +35,7 @@ export function DatosMedicos({ ficha }: { ficha: FichaMedicaVisible | null }) {
         Datos médicos
       </h2>
       {ficha === null ? (
-        <p className="text-slate-800">{TEXTO_SIN_DATOS}</p>
+        <p className="text-slate-800">{TEXTO_SIN_FICHA}</p>
       ) : (
         <>
           <dl className="grid gap-3 sm:grid-cols-3">

@@ -6,7 +6,7 @@ import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { ClasesDelDia } from './ClasesDelDia';
-import { TEXTO_SOLO_LECTURA, mensajeDelHorario } from './etiquetas';
+import { TEXTO_SIN_CLASES_ASIGNADAS, TEXTO_SOLO_LECTURA, mensajeDelHorario } from './etiquetas';
 import { useMiHorario } from './hooks';
 import { SemanaDelEntrenador } from './SemanaDelEntrenador';
 
@@ -51,34 +51,42 @@ function ContenidoMiHorario() {
             Hoy es {NOMBRE_DIA[horario.diaSemanaHoy].toLowerCase()} {formatearFechaCalendario(horario.hoy)}. Alumnos de{' '}
             {formatearMes(horario.mes)}.
           </p>
-          <div role="tablist" aria-label="Vista del horario" className="grid grid-cols-2 gap-2 sm:max-w-sm">
-            {VISTAS.map(({ vista: valor, texto }) => (
-              <button
-                key={valor}
-                type="button"
-                role="tab"
-                aria-selected={vista === valor}
-                onClick={() => setVista(valor)}
-                className={vista === valor ? ESTILO_BOTON.primario : ESTILO_BOTON.secundario}
-              >
-                {texto}
-              </button>
-            ))}
-          </div>
-          {vista === 'hoy' ? (
-            <ClasesDelDia
-              clases={horario.clases}
-              diaSemanaHoy={horario.diaSemanaHoy}
-              abierta={abierta}
-              alAlternar={alternar}
-            />
+          {horario.clases.length === 0 ? (
+            <p className="rounded-xl bg-white p-4 text-slate-800 shadow-sm ring-1 ring-sky-100">
+              {TEXTO_SIN_CLASES_ASIGNADAS}
+            </p>
           ) : (
-            <SemanaDelEntrenador
-              clases={horario.clases}
-              diaSemanaHoy={horario.diaSemanaHoy}
-              abierta={abierta}
-              alAlternar={alternar}
-            />
+            <>
+              <div role="tablist" aria-label="Vista del horario" className="grid grid-cols-2 gap-2 sm:max-w-sm">
+                {VISTAS.map(({ vista: valor, texto }) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    role="tab"
+                    aria-selected={vista === valor}
+                    onClick={() => setVista(valor)}
+                    className={vista === valor ? ESTILO_BOTON.primario : ESTILO_BOTON.secundario}
+                  >
+                    {texto}
+                  </button>
+                ))}
+              </div>
+              {vista === 'hoy' ? (
+                <ClasesDelDia
+                  clases={horario.clases}
+                  diaSemanaHoy={horario.diaSemanaHoy}
+                  abierta={abierta}
+                  alAlternar={alternar}
+                />
+              ) : (
+                <SemanaDelEntrenador
+                  clases={horario.clases}
+                  diaSemanaHoy={horario.diaSemanaHoy}
+                  abierta={abierta}
+                  alAlternar={alternar}
+                />
+              )}
+            </>
           )}
           <p className="text-sm text-slate-700">{TEXTO_SOLO_LECTURA}</p>
         </>

@@ -98,14 +98,14 @@ describe('/panel/alumnos/{id}: sección «Ficha» (criterio 26)', () => {
     },
   );
 
-  it('un adulto sin apoderado ni ficha médica no muestra la sección del apoderado y dice que no hay datos médicos', async () => {
+  it('un adulto sin apoderado ni ficha médica no muestra la sección del apoderado y dice que no hay ficha médica', async () => {
     servidor('SECRETARIA', {
       [RUTA_FICHA]: () => ({ estado: 200, cuerpo: { ...FICHA, fichaMedica: null, apoderado: null } }),
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const ficha = await screen.findByRole('region', { name: 'Ficha' });
     expect(await within(ficha).findByRole('region', { name: 'Datos médicos' })).toHaveTextContent(
-      'Sin datos registrados',
+      'Sin ficha médica registrada. Avisa a recepción.',
     );
     expect(within(ficha).queryByRole('region', { name: 'Apoderado' })).not.toBeInTheDocument();
   });

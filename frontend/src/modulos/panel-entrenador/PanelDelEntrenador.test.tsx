@@ -177,10 +177,12 @@ describe('/panel/mi-horario: Hoy y Semana (criterio 23)', () => {
     expect(await screen.findByText('Hoy no tienes clases')).toBeInTheDocument();
   });
 
-  it('un entrenador sin ninguna clase también ve «Hoy no tienes clases»', async () => {
+  it('un entrenador sin ninguna clase ve «Todavía no tienes clases asignadas», no «Hoy no tienes clases» ni la semana vacía', async () => {
     servidor('ENTRENADOR', { [RUTA_HORARIO]: () => ({ estado: 200, cuerpo: { ...HORARIO, clases: [] } }) });
     mostrar('/panel/mi-horario');
-    expect(await screen.findByText('Hoy no tienes clases')).toBeInTheDocument();
+    expect(await screen.findByText('Todavía no tienes clases asignadas')).toBeInTheDocument();
+    expect(screen.queryByText('Hoy no tienes clases')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sin clases')).not.toBeInTheDocument();
   });
 
   it('«Semana» muestra las clases de lunes a domingo con los mismos datos, y marca el día de hoy', async () => {
@@ -292,11 +294,28 @@ describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
     expect(secciones[0]).toBe('Datos médicos');
   });
 
-  it('sin ficha médica lo dice', async () => {
+  it('sin ficha médica dice que avise a recepción, con un texto distinto al de un campo vacío', async () => {
     servidor('ENTRENADOR', { [RUTA_FICHA]: () => ({ estado: 200, cuerpo: { ...FICHA, fichaMedica: null } }) });
     mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
     const medicos = await screen.findByRole('region', { name: 'Datos médicos' });
-    expect(medicos).toHaveTextContent('Sin datos registrados');
+    expect(medicos).toHaveTextContent('Sin ficha médica registrada. Avisa a recepción.');
+    expect(medicos).not.toHaveTextContent('Sin datos registrados');
+  });
+
+  it('un dato médico con solo espacios o caracteres invisibles se muestra como «Sin datos registrados»', async () => {
+    servidor('ENTRENADOR', {
+      [RUTA_FICHA]: () => ({
+        estado: 200,
+        cuerpo: {
+          ...FICHA,
+          fichaMedica: { ...FICHA.fichaMedica, alergias: '  \u200b ', enfermedades: '', medicamentos: 'Salbutamol' },
+        },
+      }),
+    });
+    mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
+    const medicos = await screen.findByRole('region', { name: 'Datos médicos' });
+    expect(within(medicos).getAllByText('Sin datos registrados').length).toBeGreaterThanOrEqual(2);
+    expect(medicos).toHaveTextContent('Salbutamol');
   });
 
   it('muestra el nombre, la edad, el nivel, «Foto pendiente», el apoderado con su teléfono y sus clases', async () => {
