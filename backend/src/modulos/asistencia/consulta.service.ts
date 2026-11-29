@@ -1,10 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { type AsistenciaDelMes, asistenciaDelMesSchema, type MetodoAsistencia } from '@aquagestion/contratos';
+import { ErrorNegocio } from '../../comun/errores';
 import { anioYMesEnLima, horaEnLima } from '../../comun/fechas';
+import { MENSAJE_SOLICITUD_INVALIDA } from '../../comun/validacion';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
-import { alumnoNoEncontrado, leerAlumnoDeLaSesion } from '../alumnos';
+import { alumnoNoEncontrado, leerAlumnoDeLaSesion, leerAlumnoDelEntrenador } from '../alumnos';
+import { mesAnterior, textoDelMes } from '../mensualidades/dominio/ventana';
 
 interface FilaDeAsistenciaDelMes {
   fecha: string;
@@ -61,6 +64,36 @@ export class ConsultaDeAsistenciaService {
     });
   }
 
+  /**
+   * La asistencia del mes de un alumno del entrenador de la sesión (spec 012, criterio 19; DR-2, DR-3, DT-9): el mismo cuerpo de `delMes`, solo con las asistencias y las faltas
+   * de las clases del entrenador. `mes` es `AAAA-MM` ya validado en su forma, o `undefined` para M; si no es M ni M−1 (de Lima, con un solo «ahora»), 400 `SOLICITUD_INVALIDA`
+   * con el campo `mes` antes de buscar al alumno. «Sus alumnos» sale de `leerAlumnoDelEntrenador`, en la misma transacción `REPEATABLE READ` de la lectura (DT-7).
+   */
+  async delMesDelEntrenador(
+    academiaId: string,
+    entrenadorId: string,
+    alumnoId: string,
+    mes: string | undefined,
+  ): Promise<AsistenciaDelMes> {
+    const ahora = anioYMesEnLima(this.reloj.ahora());
+    const enCurso = textoDelMes(ahora);
+    const anterior = textoDelMes(mesAnterior(ahora));
+    if (mes !== undefined && mes !== enCurso && mes !== anterior) {
+      throw new ErrorNegocio(HttpStatus.BAD_REQUEST, 'SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, {
+        errores: [{ campo: 'mes', mensaje: 'Solo se puede consultar el mes en curso o el anterior.' }],
+      });
+    }
+    const pedido = this.mesPedido(mes ?? enCurso);
+    return this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const alumno = await leerAlumnoDelEntrenador(tx, entrenadorId, alumnoId, ahora);
+        return leerDelMes(tx, alumno.id, pedido, { claseIds: alumno.claseIdsDelEntrenador });
+      },
+      { aislamiento: 'RepeatableRead' },
+    );
+  }
+
   private mesPedido(mes: string | undefined): MesPedido {
     const { anio, mes: numeroDeMes } = mes === undefined ? anioYMesEnLima(this.reloj.ahora()) : partesDelMes(mes);
     const texto = `${String(anio).padStart(4, '0')}-${String(numeroDeMes).padStart(2, '0')}`;
@@ -77,9 +110,23 @@ interface MesPedido {
   readonly desde: string;
 }
 
-/** El cuerpo de la consulta (009b, criterio 31) para un alumno ya comprobado: la matrícula del mes, las asistencias y las faltas sin cubrir, en una sola transacción. */
-async function leerDelMes(tx: TransaccionAcademia, alumnoId: string, pedido: MesPedido): Promise<AsistenciaDelMes> {
+/** Opciones de `leerDelMes`: con `claseIds`, solo las asistencias y faltas de esas clases (spec 012, DT-9); sin él, todas (009b y 011). */
+interface OpcionesDeLectura {
+  readonly claseIds?: readonly string[];
+}
+
+/**
+ * El cuerpo de la consulta (009b, criterio 31) para un alumno ya comprobado: la matrícula del mes, las asistencias y las faltas sin cubrir, en una sola transacción. Con
+ * `claseIds` (el entrenador, 012) se filtran las asistencias y las faltas por clase; la matrícula no se filtra.
+ */
+async function leerDelMes(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  pedido: MesPedido,
+  opciones: OpcionesDeLectura = {},
+): Promise<AsistenciaDelMes> {
   const { anio, mes: numeroDeMes, texto, desde } = pedido;
+  const claseIds = opciones.claseIds === undefined ? null : [...opciones.claseIds];
   const matriculas = await tx.cliente.$queryRaw<{ clases_totales: number; clases_usadas: number }[]>`
         SELECT clases_totales::int AS clases_totales, clases_usadas::int AS clases_usadas
           FROM matriculas
@@ -96,6 +143,7 @@ async function leerDelMes(tx: TransaccionAcademia, alumnoId: string, pedido: Mes
           JOIN clases c ON c.academia_id = s.academia_id AND c.id = s.clase_id
          WHERE s.academia_id = ${tx.academiaId}::uuid AND s.alumno_id = ${alumnoId}::uuid
            AND s.fecha >= ${desde}::date AND s.fecha < (${desde}::date + INTERVAL '1 month')
+           AND (${claseIds}::uuid[] IS NULL OR s.clase_id = ANY(${claseIds}::uuid[]))
          ORDER BY s.fecha, s.llegada_en, s.id`;
   const faltas = await tx.cliente.$queryRaw<FilaDeFaltaDelMes[]>`
         SELECT to_char(i.fecha, 'YYYY-MM-DD') AS fecha, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin
@@ -103,6 +151,7 @@ async function leerDelMes(tx: TransaccionAcademia, alumnoId: string, pedido: Mes
           JOIN clases c ON c.academia_id = i.academia_id AND c.id = i.clase_id
          WHERE i.academia_id = ${tx.academiaId}::uuid AND i.alumno_id = ${alumnoId}::uuid AND i.asistencia_id IS NULL
            AND i.fecha >= ${desde}::date AND i.fecha < (${desde}::date + INTERVAL '1 month')
+           AND (${claseIds}::uuid[] IS NULL OR i.clase_id = ANY(${claseIds}::uuid[]))
          ORDER BY i.fecha, c.hora_inicio, i.id`;
 
   const registros = [

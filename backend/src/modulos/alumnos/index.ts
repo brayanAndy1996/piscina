@@ -12,3 +12,16 @@ export { type DatosPdfCarnet, GENERADOR_PDF_CARNET, type GeneradorPdfCarnet, gen
 export { leerFotoComoData } from './foto-como-data';
 export { alumnoNoEncontrado } from './errores';
 export { type AlumnoDeLaSesion, leerAlumnoDeLaSesion } from './alumno-de-la-sesion';
+//   leerClasesDelEntrenador / leerAlumnosDelEntrenador / leerAlumnoDelEntrenador (spec 012): «sus alumnos», la única fuente de quiénes son los alumnos de un entrenador (RN-18).
+//   Toda ruta que deje al entrenador leer o escribir algo de un alumno (012, 013, 014) decide con ellas, en la misma transacción; un alumno que no es suyo es el 404 de la 008.
+//   leerFichaMedica / leerApoderado / leerAlumnosConAvisoMedico (spec 012): filas de la ficha, que cada servicio recorta a su esquema.
+export {
+  type AlumnoDelEntrenador,
+  type AlumnoDelEntrenadorEnClase,
+  type ClaseDelEntrenador,
+  leerAlumnoDelEntrenador,
+  leerAlumnosDelEntrenador,
+  leerClasesDelEntrenador,
+  type MesDelEntrenador,
+} from './alumnos-del-entrenador';
+export { type FilaDelApoderado, leerAlumnosConAvisoMedico, leerApoderado, leerFichaMedica } from './ficha';
