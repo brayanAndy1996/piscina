@@ -375,6 +375,18 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** el aviso de pago verificado o rechazado (HU-33, DR-5) y el nivel por estilo y la evolución (013). La deuda de la 011 está en `specs/backlog.md`: dos preguntas para Bryan sobre la mensualidad en verificación (B-1 y B-2), el tamaño del chunk de la web y las academias que dejan las E2E en la base de pruebas.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, cobra en efectivo la inscripción de **AQ-SM0001** y entra con el DNI `20000001`. El paso a paso está en la guía, en «Probar el panel del alumno». Todavía no está probada en la PC de Windows de Bryan.
 
+**012 · Panel del entrenador y ficha del alumno** está construida el 29/11/2026 y **pendiente de unir a `main`**. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas, altas ni medias), la revisión (un hallazgo importante y ocho menores corregidos) y la suite completa (19 720 pasan, 0 fallan y 95 se saltan; el E2E, 14 de 14 en tres corridas seguidas). Trae:
+
+- **Mi horario** (`/panel/mi-horario`) para el entrenador: sus clases de hoy o de la semana, con el nivel y los alumnos de cada clase. Son sus alumnos quienes tienen pagada la mensualidad del mes en curso en una de sus clases; los clientes, los inactivos y quien tiene el pago en verificación no salen.
+- **Solo sus alumnos:** `GET /api/mi-horario`, `GET /api/mis-alumnos/{id}` y `GET /api/mis-alumnos/{id}/asistencias` no reciben ningún id del entrenador; él sale de la sesión. Un alumno que no es suyo responde 404, igual que uno que no existe.
+- **La ficha del alumno para el entrenador** (`/panel/mis-alumnos/{id}`): los datos médicos arriba (alergias, enfermedades, medicamentos, tipo de sangre, seguro y contacto de emergencia), el nombre, la edad, el nivel y la foto, el apoderado (nombre, parentesco y teléfono), sus clases con este entrenador y su asistencia en esas clases del mes en curso y del anterior. No ve el DNI, la fecha de nacimiento, el teléfono, el correo, la dirección ni el colegio del alumno, ni el DNI o el correo del apoderado, ni pagos.
+- **Aviso médico** en la lista de cada clase, cuando la ficha tiene alergias, enfermedades o medicamentos.
+- **Solo lectura:** el entrenador no marca asistencia, no cobra y no ve carnets. Sus rutas no escriben nada, salvo que cambie su propia contraseña.
+- **La ficha para recepción:** la sección **Ficha** de la página de cada alumno, para el administrador y la secretaria, con los datos médicos, los personales y el apoderado, en solo lectura (`GET /api/alumnos/{id}/ficha`).
+- **Sin migraciones, paquetes ni variables nuevas.**
+- **Lo que todavía no trae:** la escritura del entrenador (las evaluaciones de la 013, la multimedia de la 014 y los pagos de la 019 llegan con sus historias). La deuda de la 012 está en `specs/backlog.md`, en la nota de la 012: F-1 (un 400 con la codificación mal formada), la unificación de las funciones de alcance y lo demás.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, entra con el DNI `10000003` (Mario Castro Vega) y cobra en efectivo **AQ-SM0001** para que aparezca un alumno en su horario. El paso a paso está en la guía, en «Ver el panel del entrenador». Todavía no está probada en la PC de Windows de Bryan.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en

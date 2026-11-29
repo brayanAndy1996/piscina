@@ -426,7 +426,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
-| 012 | Panel del entrenador y ficha del alumno | En parte | ⬜ |
+| 012 | Panel del entrenador y ficha del alumno | En parte | 🟨 |
 | 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ⬜ |
 | 014 | Multimedia por alumno y mes | En parte | ⬜ |
 | 015 | Códigos de descuento | Sí | ⬜ |
@@ -438,7 +438,27 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 ### Notas
 
-- **012:** HU-18, HU-20, RN-18, RN-21. Lo crítico: el entrenador solo ve a sus alumnos.
+- **012 · Panel del entrenador y ficha del alumno.** HU-18, HU-20, RN-18, RN-21. Lo crítico: el entrenador solo ve a sus alumnos.
+  - Estado: construida el 29/11/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-9; DT-1 a DT-24), en
+    [`specs/012-panel-entrenador/`](012-panel-entrenador/spec.md). **Pendiente de unir a `main`.** Una ronda adversarial sin
+    fallas críticas, altas ni medias ([`rondas.md`](012-panel-entrenador/rondas.md)). Suite completa: 19 720 pasan, 0 fallan
+    y 95 se saltan; E2E, 14 de 14 en tres corridas seguidas.
+  - **Deuda de la 012** (ronda adversarial y revisión, 29/11/2026; las medias y las bajas no abren ronda, D-31):
+    - **F-1, general.** Un `{id}` con codificación por ciento mal formada (`%E0%A4%A`, `%`) responde 400
+      `SOLICITUD_INVALIDA` y no 404, incluso antes del 403 de alcance. Viene de Express 5 al decodificar el parámetro, y
+      pasa igual en `/api/alumnos/{id}/carnet`. No filtra datos. Propuesta: en el filtro global de errores, convertir el
+      «Failed to decode param» en el 404 `NO_ENCONTRADO`.
+    - **Funciones de alcance casi idénticas.** `exigirAlcanceDelCarnet` (008), `exigirAlcanceDelPersonal` (009b),
+      `exigirAlcancePropio` (011), `exigirAlcanceDeLaFicha` y `exigirAlcanceDelEntrenador` (012) comprueban una celda de la
+      matriz y responden 403 si no es la suya. Propuesta: unificarlas en una `exigirCeldaDelPermiso` común, en una historia
+      de limpieza.
+    - **Asistencia del entrenador.** La consulta cuenta las clases usadas y restantes de toda la matrícula del mes, mientras
+      que los registros se filtran por sus clases. Así lo pide el criterio 19; queda anotado por si Bryan lo quiere
+      distinto.
+    - **E2E.** Una vez de cinco, falló `caja.spec.ts` y `plataforma.spec.ts`; no se pudo reproducir en ocho corridas más.
+      Quizás coincidió con otro uso de la base.
+    - **Sembrador de la E2E.** Registra la asistencia con el entrenador como `registrado_por`. Solo afecta al dato de
+      prueba.
 - **013:** HU-21, D-12, D-15; el progreso por estilo y la evolución se agregan al panel del apoderado (D-13).
 - **014:** HU-22, RN-19; consentimiento de imagen. Lo crítico: quién ve cada archivo.
 - **015:** HU-10, RN-12; se aplica sobre el monto proporcional (D-03).

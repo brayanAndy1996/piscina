@@ -3,15 +3,16 @@
 Una sola entrega, de ruta crítica en parte, sobre la 011 en `main`. Sin migración. Tres rutas de solo lectura del
 entrenador, una ficha de recepción (DR-6), las pantallas del entrenador y la sección «Ficha» de recepción.
 
-**Estado:** aprobado el 29/11/2026; **en pruebas protegidas**. Bryan aceptó la propuesta de P1 a P9 (DR-1 a DR-9 de
-`spec.md`) y el orquestador aceptó DT-1 a DT-20 tal como están aquí.
+**Estado:** implementado el 29/11/2026; ronda adversarial 1 sin fallas críticas, altas ni medias; **pendiente de unir a
+`main`**. Bryan aceptó la propuesta de P1 a P9 (DR-1 a DR-9 de `spec.md`), el orquestador aceptó DT-1 a DT-20 tal como
+están aquí, y DT-21 a DT-24 los tomó el orquestador durante la implementación.
 
 ## Módulos afectados
 
 - `backend/src/modulos/alumnos/` (las lecturas compartidas, sin Nest, para no formar ciclos; DT-3, DT-13):
   - `alumnos-del-entrenador.ts` (nuevo): `leerClasesDelEntrenador(tx, entrenadorId)`,
     `leerAlumnosDelEntrenador(tx, entrenadorId, mes)` y `leerAlumnoDelEntrenador(tx, entrenadorId, alumnoId, mes)`, las tres
-    sobre el mismo fragmento SQL (`Prisma.sql`) de «Alumno del entrenador» (criterios 1 y 2);
+    sobre la misma sentencia SQL de «Alumno del entrenador», con `alumnoId` opcional (criterios 1 y 2; DT-21);
   - `ficha.ts` (nuevo): `leerFichaMedica(tx, alumnoId)` y `leerApoderado(tx, alumnoId)`, filas crudas que cada servicio
     recorta a su esquema;
   - `ficha.controller.ts` y `ficha.service.ts` (nuevos, DR-6): `GET /api/alumnos/:id/ficha` con alcance `TODO`;
@@ -40,7 +41,7 @@ entrenador, una ficha de recepción (DR-6), las pantallas del entrenador y la se
 
 ### «Sus alumnos» (criterios 1 a 3)
 
-Una sola definición en `alumnos/alumnos-del-entrenador.ts`. El fragmento común, con `M` calculado una vez con
+Una sola definición en `alumnos/alumnos-del-entrenador.ts`. La sentencia común (DT-21), con `M` calculado una vez con
 `anioYMesEnLima(RELOJ.ahora())` antes de abrir la transacción y el entrenador de `sesion.usuario.id`:
 
 ```sql
@@ -51,7 +52,7 @@ SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana
  WHERE c.academia_id = ${tx.academiaId}::uuid AND c.entrenador_id = ${entrenadorId}::uuid AND c.activo
  ORDER BY c.dia_semana, c.hora_inicio, c.id;
 
--- Alumnos del entrenador (por clase); para la ficha se agrega AND a.id = ${alumnoId}::uuid
+-- Alumnos del entrenador (por clase); con alumnoId (la ficha), solo ese alumno (DT-21)
 SELECT a.id::text AS alumno_id, mc.clase_id::text AS clase_id, a.nombres, a.apellidos, a.nivel::text AS nivel,
        to_char(a.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento
   FROM clases c
@@ -78,16 +79,16 @@ las clases del entrenador (para filtrar la asistencia, DT-9).
 Cada ruta es una sola `conAcademia(academiaId, trabajo, { aislamiento: 'RepeatableRead' })` (DT-7), sin bloqueos y sin
 escribir:
 
-- **`MiHorarioService.leer`:** clases del entrenador; alumnos del entrenador; `leerAvisosMedicos(tx, alumnoIds)` (una
-  sentencia con `alergias`, `enfermedades` y `medicamentos` de `fichas_medicas` para esos ids, que solo sale de la
-  transacción como el booleano de `tieneAvisoMedico`). Fuera de la base: `hoy`, `diaSemanaHoy` (de `hoyEnLima`, con
+- **`MiHorarioService.leer`:** clases del entrenador; alumnos del entrenador; `leerAlumnosConAvisoMedico(tx, alumnoIds)`
+  (`alumnos/ficha.ts`; una sentencia con `alergias`, `enfermedades` y `medicamentos` de `fichas_medicas` para esos ids,
+  que solo sale de la transacción como el conjunto de ids para los que `tieneAvisoMedico` es verdadero). Fuera de la base: `hoy`, `diaSemanaHoy` (de `hoyEnLima`, con
   `@date-fns/tz`), `edadEnFecha`, el armado por clase y `miHorarioSchema.parse`.
 - **`FichaDelEntrenadorService.leer`:** `leerAlumnoDelEntrenador` (404 si no); `leerFichaMedica`; `leerApoderado`; la
   `foto_clave` del alumno. Cierra la transacción y después `leerFotoComoData` (DT-12). Recorta a
   `fichaDelEntrenadorSchema` y lo valida con `parse`: una clave de más falla en lugar de filtrarse.
 - **`ConsultaDeAsistenciaService.delMesDelEntrenador`:** `leerAlumnoDelEntrenador` y `leerDelMes(tx, alumno.id, pedido,
-  { claseIds })`. El controlador valida `mes` con el valor crudo (`parametroCrudo`) y exige `mes ∈ {M, M−1}` antes de
-  llamar al servicio (400 con el campo `mes`).
+  { claseIds })`. El controlador valida la forma de `mes` con el valor crudo (`parametroCrudo`), y el servicio exige
+  `mes ∈ {M, M−1}`, con un solo «ahora», antes de buscar al alumno (400 con el campo `mes`; DT-22).
 - **`FichaService.leer` (recepción, DR-6):** el alumno por id (`estado <> 'CLIENTE'`, 404 si no), la ficha médica y el
   apoderado; `fichaDelPersonalSchema.parse`.
 
@@ -143,6 +144,10 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
 | DT-18 | Inventario de escrituras del entrenador en un archivo nuevo; si se comparte código, se copia a `test/utilidades/inventario.ts` sin tocar el de la 011. | Ampliar la prueba protegida de la 011. | La prueba de la 011 es protegida y prueba otra cosa (el alumno). |
 | DT-19 | La E2E siembra por SQL (como DT-21 de 011): dos entrenadores, sus clases, dos alumnos con matrícula `VIGENTE` del mes de hoy en Lima, uno con alergia. | Crear todo por la interfaz. | No depende de la hora ni de la caja. |
 | DT-20 | Marca de las pruebas protegidas: `// spec: 012-panel-entrenador (pruebas protegidas)`; commits «Pruebas protegidas (012): …». | — | Tres dígitos sin letra: el verificador la reconoce (deuda (a) de la 010d). |
+| DT-21 | Una sola sentencia para «alumno del entrenador», con `alumnoId` opcional: `(${alumnoId}::uuid IS NULL OR a.id = ${alumnoId}::uuid)`. Sin `alumnoId` salen todos sus alumnos (el horario); con él, solo ese (la ficha y la asistencia). | Un fragmento `Prisma.sql` común que cada lectura compone. | ESLint no deja que los módulos importen Prisma (`eslint/regla-prisma.mjs`), y `Prisma.sql` sale de ese cliente. Con una sola sentencia el predicado sigue siendo uno solo (DT-3). |
+| DT-22 | La ventana de `mes` (M o M−1) se comprueba en `ConsultaDeAsistenciaService.delMesDelEntrenador`, con un solo «ahora» de Lima. El controlador solo valida la forma de `mes`. | Comprobarla en el controlador, como hace la 011 con `mesEnCurso()`. | Con dos lecturas del reloj, una en el controlador y otra en el servicio, el borde de las 00:00 del día 1 en Lima podía dar dos meses distintos. Con una sola lectura, la ventana y la consulta coinciden. |
+| DT-23 | La ficha de recepción (`GET /api/alumnos/{id}/ficha`) vive en `alumnos/` (`ficha.controller.ts` y `ficha.service.ts`, en `AlumnosModule`), con el alcance `TODO` de `alumnos/alcance.ts`, y comparte `alumnos/errores.ts` con el carnet. | Ponerla en `panel-entrenador/`, junto a la ficha del entrenador. | Es una pantalla de recepción (DR-6), no del entrenador. El carnet de la 008 ya usa `alumnos/alcance.ts` y `alumnos/errores.ts`, y la ficha va con ellos. |
+| DT-24 | `leerAlumnoDelEntrenador` devuelve también `claseIdsDelEntrenador` (los ids de todas las clases activas del entrenador), que es el filtro de la asistencia. La foto se lee aparte, en una sentencia solo para ese alumno. | Devolver solo las clases del alumno en M, y filtrar la asistencia por ellas. | DR-3 dice «las clases del entrenador». Con la lista completa, una clase suya que el alumno dejó en M sigue en su asistencia de M−1. |
 
 ## Migraciones
 

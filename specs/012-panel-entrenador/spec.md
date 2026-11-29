@@ -18,8 +18,10 @@
 - **Ruta crítica:** en parte. Es crítico que el entrenador solo vea a sus alumnos y solo lo que le corresponde de ellos
   (RN-18, RN-21, Ley 29733), que no escriba nada, y el aislamiento entre academias (D-23). El horario, los textos, los
   bordes de Lima y las pantallas llevan prueba obligatoria sin ser críticos.
-- **Estado:** aprobada por Bryan el 29/11/2026, con la propuesta de las nueve preguntas (P1 a P9, que son DR-1 a DR-9 de
-  esta spec, en «Resueltas»); el orquestador aceptó DT-1 a DT-20 del plan el mismo día. **En pruebas protegidas.**
+- **Estado:** implementada el 29/11/2026; ronda adversarial 1 sin fallas críticas, altas ni medias; **pendiente de unir a
+  `main`**. Aprobada por Bryan el 29/11/2026, con la propuesta de las nueve preguntas (P1 a P9, que son DR-1 a DR-9 de
+  esta spec, en «Resueltas»); el orquestador aceptó DT-1 a DT-20 del plan el mismo día, y DT-21 a DT-24 durante la
+  implementación.
 - **Entregas:** una sola (cabe en el tope de unas 800 líneas de la D-31 y tiene una sola superficie de ataque: «sus
   alumnos»).
 
@@ -380,8 +382,9 @@ Para documentar en `docs/arquitectura.md` (criterio 28):
 
 ## Decisiones
 
-- Las decisiones técnicas (DT-1 a DT-20) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa; el
-  orquestador las aceptó el 29/11/2026. Las decisiones del responsable (DR-1 a DR-9) están en «Resueltas».
+- Las decisiones técnicas (DT-1 a DT-24) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa; el
+  orquestador aceptó DT-1 a DT-20 el 29/11/2026 y DT-21 a DT-24 durante la implementación. Las decisiones del responsable
+  (DR-1 a DR-9) están en «Resueltas».
 - Resuelto por los documentos, sin pregunta: el entrenador no registra asistencia ni cobra (sección 2.1); la ficha es de
   solo lectura y los datos médicos van destacados (HU-20, RN-21, 4.6); la ficha del personal es de `ADMIN` y `SECRETARIA`
   con alcance total (sección 2.1); cada clase tiene un solo entrenador (RN-10, modelo de la 004).
