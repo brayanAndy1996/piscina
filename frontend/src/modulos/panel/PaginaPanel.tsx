@@ -52,6 +52,13 @@ const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/mensualidades',
   },
   {
+    permiso: 'MODIFICAR_HORARIO_ALUMNO',
+    texto: 'Cambios de nivel',
+    descripcion:
+      'Revisa las recomendaciones de los entrenadores para subir o bajar de nivel a un alumno: apruébalas o recházalas con un motivo.',
+    ruta: () => '/panel/cambios-de-nivel',
+  },
+  {
     permiso: 'REGISTRAR_ASISTENCIA',
     texto: 'Asistencia',
     descripcion: 'Registra la asistencia escaneando el QR del carnet con la lectora o la cámara, o buscando al alumno.',

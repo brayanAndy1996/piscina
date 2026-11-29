@@ -8,6 +8,8 @@ import { PaginaHistorialCajas } from '../modulos/caja/PaginaHistorialCajas';
 import { PaginaMiCarnet } from '../modulos/carnet/PaginaMiCarnet';
 import { PaginaClases } from '../modulos/clases/PaginaClases';
 import { PaginaConfiguracion } from '../modulos/configuracion/PaginaConfiguracion';
+import { PaginaCambiosDeNivel } from '../modulos/evaluaciones/PaginaCambiosDeNivel';
+import { PaginaEvaluacion } from '../modulos/evaluaciones/PaginaEvaluacion';
 import { Inicio } from '../modulos/inicio/Inicio';
 import { PaginaMensualidades } from '../modulos/mensualidades/PaginaMensualidades';
 import { PaginaInscripcion } from '../modulos/inscripcion/PaginaInscripcion';
@@ -61,6 +63,8 @@ export function Rutas() {
         <Route path="/panel/mi-carnet" element={<PaginaMiCarnet />} />
         <Route path="/panel/mi-horario" element={<PaginaMiHorario />} />
         <Route path="/panel/mis-alumnos/:id" element={<PaginaFichaDelEntrenador />} />
+        <Route path="/panel/mis-alumnos/:id/evaluacion" element={<PaginaEvaluacion />} />
+        <Route path="/panel/cambios-de-nivel" element={<PaginaCambiosDeNivel />} />
       </Route>
       <Route path="*" element={<PaginaNoEncontrada />} />
     </Routes>

@@ -16,6 +16,7 @@ import {
   mesAnterior,
   mesSiguiente,
   nombreDelMes,
+  ultimoDiaDelMes,
 } from './fechas';
 
 describe('fechas en America/Lima', () => {
@@ -121,5 +122,18 @@ describe('el mes de una inscripción (010d)', () => {
     expect(formatearMesDeInscripcion('2027-01', '2026-12')).toBe('Enero de 2027, desde el 1/01');
     expect(formatearMesDeInscripcion('2026-11', '2026-11')).toBe('noviembre de 2026');
     expect(formatearMesDeInscripcion('2026-10', '2026-11')).toBe('octubre de 2026');
+  });
+});
+
+describe('el último día de un mes (013)', () => {
+  it('sale del texto del mes, también en febrero y en año bisiesto', () => {
+    expect(ultimoDiaDelMes('2026-11')).toBe('2026-11-30');
+    expect(ultimoDiaDelMes('2026-12')).toBe('2026-12-31');
+    expect(ultimoDiaDelMes('2026-02')).toBe('2026-02-28');
+    expect(ultimoDiaDelMes('2028-02')).toBe('2028-02-29');
+  });
+
+  it('si no es un mes, lo devuelve tal cual', () => {
+    expect(ultimoDiaDelMes('noviembre')).toBe('noviembre');
   });
 });

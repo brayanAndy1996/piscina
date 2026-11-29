@@ -11,6 +11,7 @@ import { alcanceDe } from '../../lib/permisos';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { ProgresoParaRecepcion } from '../evaluaciones/ProgresoParaRecepcion';
 import { DialogoFoto } from '../foto/DialogoFoto';
 import { SeccionMensualidad } from '../mensualidades/SeccionMensualidad';
 import { AsistenciaDelMes } from './AsistenciaDelMes';
@@ -19,7 +20,7 @@ import { SeccionFicha } from './SeccionFicha';
 
 /**
  * `/panel/alumnos/{id}`: el carnet de un alumno para el personal (HU-13, criterio 19 de 008), con «Descargar PDF» y, para quien puede cobrar
- * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32) y la sección «Ficha» (012, criterio 26). `ADMIN` y `SECRETARIA`.
+ * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32) la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29). `ADMIN` y `SECRETARIA`.
  */
 export function PaginaCarnetAlumno() {
   return (
@@ -95,6 +96,7 @@ function ContenidoCarnetAlumno() {
             }
           />
           {veFicha ? <SeccionFicha alumnoId={carnet.alumno.id} /> : null}
+          {veFicha ? <ProgresoParaRecepcion alumnoId={carnet.alumno.id} /> : null}
           {puedeRegenerar ? <SeccionMensualidad alumnoId={carnet.alumno.id} /> : null}
           {veAsistencia ? (
             <AsistenciaDelMes
