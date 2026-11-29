@@ -18,6 +18,7 @@ const servidor = servidorDePruebas();
 // las suyas aquí. Actualizada por la 007 (spec 007-pagos, criterio 1): suma `pagos`.
 // Actualizada por la 009 (spec 009-asistencia, criterio 1): suma `asistencias`. No se quitó ni se cambió nada más.
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): suma `inasistencias`. No se quitó ni se cambió nada más.
+// Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): suma `evaluaciones` y `solicitudes_cambio_nivel`. No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
@@ -31,6 +32,7 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'clases',
   'configuraciones',
   'consentimientos',
+  'evaluaciones',
   'fichas_medicas',
   'inasistencias',
   'matricula_clases',
@@ -38,6 +40,7 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'movimientos_caja',
   'pagos',
   'planes',
+  'solicitudes_cambio_nivel',
   'solicitudes_inscripcion',
   'superadmins',
   'usuarios',

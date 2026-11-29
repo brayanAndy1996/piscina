@@ -6,6 +6,7 @@
 // Actualizada por la 009 (spec 009-asistencia, criterio 1 e «Impacto en especificaciones anteriores»; cambio aprobado por Bryan el 25/11/2026): la lista exacta suma `asistencias` (SELECT e INSERT, sin UPDATE ni DELETE) y el UPDATE de `matriculas.clases_usadas`. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): la lista exacta suma `inasistencias` (SELECT, INSERT y UPDATE solo de `asistencia_id` y `cubierta_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 010c (spec 010-mensualidades, criterio 34 y A2, aprobado por Bryan el 26/11/2026): la lista exacta suma `matricula_clases` con `DELETE` (el cambio de horario borra las clases que salen; es la segunda excepción a «sin DELETE», junto a `apoderados`). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): la lista exacta suma `evaluaciones` (SELECT, INSERT y UPDATE solo de `nivel_crol`, `nivel_espalda`, `nivel_pecho`, `nivel_mariposa`, `resistencia`, `respiracion`, `tiempo_25m_cs`, `tiempo_50m_cs`, `observaciones` y `actualizado_en`, sin DELETE) y `solicitudes_cambio_nivel` (SELECT, INSERT y UPDATE solo de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -160,6 +161,27 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('inasistencias', null, 'SELECT'),
   efectivo('inasistencias', null, 'INSERT'),
   ...['asistencia_id', 'cubierta_en'].map((c) => efectivo('inasistencias', c, 'UPDATE')),
+  // Historia 013, criterios 1 y 2: la lista exacta suma `evaluaciones` (la evaluación se crea y se corrige: SELECT, INSERT y UPDATE solo de sus nueve campos y de `actualizado_en`; quién, a quién y de qué mes no cambian; sin DELETE) y
+  // `solicitudes_cambio_nivel` (la recomendación se crea y se resuelve una vez: SELECT, INSERT y UPDATE solo de la resolución; sin DELETE).
+  efectivo('evaluaciones', null, 'SELECT'),
+  efectivo('evaluaciones', null, 'INSERT'),
+  ...[
+    'nivel_crol',
+    'nivel_espalda',
+    'nivel_pecho',
+    'nivel_mariposa',
+    'resistencia',
+    'respiracion',
+    'tiempo_25m_cs',
+    'tiempo_50m_cs',
+    'observaciones',
+    'actualizado_en',
+  ].map((c) => efectivo('evaluaciones', c, 'UPDATE')),
+  efectivo('solicitudes_cambio_nivel', null, 'SELECT'),
+  efectivo('solicitudes_cambio_nivel', null, 'INSERT'),
+  ...['estado', 'resuelta_por', 'resuelta_en', 'motivo_rechazo', 'actualizado_en'].map((c) =>
+    efectivo('solicitudes_cambio_nivel', c, 'UPDATE'),
+  ),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {
