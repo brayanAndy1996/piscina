@@ -76,8 +76,12 @@ describe('aprobar y rechazar un cambio de nivel (criterios 17, 18 y 19)', () => 
   const instantanea = () => instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]);
   const aprobar = (solicitudId: string, cookie: string = sesiones.secretaria, cuerpo?: unknown) =>
     pedirCrudo(ctx.app, 'POST', rutaAprobar(solicitudId), { cookie, cuerpo });
-  const rechazar = (solicitudId: string, cookie: string = sesiones.secretaria, cuerpo: unknown = cuerpoRechazo()) =>
-    pedirCrudo(ctx.app, 'POST', rutaRechazar(solicitudId), { cookie, cuerpo });
+  /** Sin tercer argumento manda un motivo válido; con un tercer argumento (también `undefined`) manda exactamente ese cuerpo, y con `undefined` no manda ninguno. */
+  const rechazar = (solicitudId: string, cookie: string = sesiones.secretaria, ...resto: [cuerpo?: unknown]) =>
+    pedirCrudo(ctx.app, 'POST', rutaRechazar(solicitudId), {
+      cookie,
+      cuerpo: resto.length === 0 ? cuerpoRechazo() : resto[0],
+    });
   const auditoriaDeNivel = async () => [
     ...(await leerAuditoriaDeAcademia(A(), 'NIVEL_CAMBIADO')),
     ...(await leerAuditoriaDeAcademia(A(), 'CAMBIO_NIVEL_RECHAZADO')),
