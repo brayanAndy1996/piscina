@@ -1,21 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type AlumnoDeMiClase, edadEnFecha, type MiHorario, miHorarioSchema } from '@aquagestion/contratos';
-import { hoyEnLima } from '../../comun/fechas';
+import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { diaIsoEnLima } from '../asistencia/dominio/ventana';
-import {
-  leerAlumnosConAvisoMedico,
-  leerAlumnosDelEntrenador,
-  leerClasesDelEntrenador,
-  type MesDelEntrenador,
-} from '../alumnos';
-
-/** El mes de Lima de una fecha `AAAA-MM-DD`. */
-export function mesDeLaFecha(hoy: string): MesDelEntrenador {
-  const [anio = 0, mes = 0] = hoy.split('-').map(Number);
-  return { anio, mes };
-}
+import { textoDelMes } from '../mensualidades/dominio/ventana';
+import { leerAlumnosConAvisoMedico, leerAlumnosDelEntrenador, leerClasesDelEntrenador } from '../alumnos';
 
 /**
  * El horario del entrenador de la sesión (spec 012, criterios 10 a 12; HU-18): sus clases activas con los alumnos que tienen pagado el mes en curso en ellas. Una sola transacción de la
@@ -31,8 +21,9 @@ export class MiHorarioService {
   ) {}
 
   async leer(academiaId: string, entrenadorId: string): Promise<MiHorario> {
-    const hoy = hoyEnLima(this.reloj.ahora());
-    const mes = mesDeLaFecha(hoy);
+    const ahora = this.reloj.ahora();
+    const hoy = hoyEnLima(ahora);
+    const mes = anioYMesEnLima(ahora);
     const leido = await this.baseDatos.conAcademia(
       academiaId,
       async (tx) => {
@@ -47,7 +38,7 @@ export class MiHorarioService {
     return miHorarioSchema.parse({
       hoy,
       diaSemanaHoy: diaIsoEnLima(hoy),
-      mes: hoy.slice(0, 7),
+      mes: textoDelMes(mes),
       clases: leido.clases.map((clase) => {
         const alumnos: AlumnoDeMiClase[] = leido.alumnos
           .filter((alumno) => alumno.clase.id === clase.id)

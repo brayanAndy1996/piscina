@@ -55,7 +55,6 @@ interface FilaDeAlumnoEnClase extends FilaDeClase {
   apellidos: string;
   alumno_nivel: NivelNatacion;
   fecha_nacimiento: string;
-  foto_clave: string | null;
 }
 
 function aClase(fila: FilaDeClase): ClaseDelEntrenador {
@@ -95,7 +94,7 @@ function leerFilas(
 ): Promise<FilaDeAlumnoEnClase[]> {
   return tx.cliente.$queryRaw<FilaDeAlumnoEnClase[]>`
     SELECT a.id::text AS alumno_id, a.nombres, a.apellidos, a.nivel::text AS alumno_nivel,
-           to_char(a.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento, a.foto_clave,
+           to_char(a.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento,
            c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
            to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin
       FROM clases c
@@ -103,7 +102,7 @@ function leerFilas(
       JOIN matriculas m        ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
       JOIN alumnos a           ON a.academia_id = m.academia_id AND a.id = m.alumno_id
      WHERE c.academia_id = ${tx.academiaId}::uuid AND c.entrenador_id = ${entrenadorId}::uuid AND c.activo
-       AND m.anio::int = ${mes.anio}::int AND m.mes::int = ${mes.mes}::int AND m.estado = 'VIGENTE'
+       AND m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint AND m.estado = 'VIGENTE'
        AND a.estado NOT IN ('CLIENTE', 'INACTIVO')
        AND (${alumnoId}::uuid IS NULL OR a.id = ${alumnoId}::uuid)
      ORDER BY a.apellidos, a.nombres, a.id, c.dia_semana, c.hora_inicio, c.id`;
@@ -156,13 +155,16 @@ export async function leerAlumnoDelEntrenador(
   const primera = filas[0];
   if (primera === undefined) throw alumnoNoEncontrado();
   const clases = await leerClasesDelEntrenador(tx, entrenadorId);
+  // La foto solo se lee de la ficha de un alumno (DT-12), no en la lista del horario.
+  const fotos = await tx.cliente.$queryRaw<{ foto_clave: string | null }[]>`
+    SELECT foto_clave FROM alumnos WHERE academia_id = ${tx.academiaId}::uuid AND id = ${primera.alumno_id}::uuid`;
   return {
     id: primera.alumno_id,
     nombres: primera.nombres,
     apellidos: primera.apellidos,
     nivel: primera.alumno_nivel,
     fechaNacimiento: primera.fecha_nacimiento,
-    fotoClave: primera.foto_clave,
+    fotoClave: fotos[0]?.foto_clave ?? null,
     clases: filas.map(aClase),
     claseIdsDelEntrenador: clases.map((clase) => clase.id),
   };

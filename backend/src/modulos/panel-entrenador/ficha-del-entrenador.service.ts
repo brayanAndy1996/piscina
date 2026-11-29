@@ -1,13 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { edadEnFecha, esMenorDeEdad, type FichaDelEntrenador, fichaDelEntrenadorSchema } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
-import { hoyEnLima } from '../../comun/fechas';
+import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerAlumnoDelEntrenador, leerApoderado, leerFichaMedica, leerFotoComoData } from '../alumnos';
 import { mesAnterior, textoDelMes } from '../mensualidades/dominio/ventana';
-import { mesDeLaFecha } from './mi-horario.service';
 
 /**
  * La ficha de un alumno del entrenador de la sesión (spec 012, criterios 14 a 17; HU-20, RN-21, DR-1): nombre, edad, nivel y foto; la ficha médica completa con el contacto de
@@ -28,8 +27,9 @@ export class FichaDelEntrenadorService {
   }
 
   async leer(academiaId: string, entrenadorId: string, alumnoId: string): Promise<FichaDelEntrenador> {
-    const hoy = hoyEnLima(this.reloj.ahora());
-    const mes = mesDeLaFecha(hoy);
+    const ahora = this.reloj.ahora();
+    const hoy = hoyEnLima(ahora);
+    const mes = anioYMesEnLima(ahora);
     const leido = await this.baseDatos.conAcademia(
       academiaId,
       async (tx) => {
