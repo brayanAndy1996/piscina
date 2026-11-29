@@ -599,6 +599,19 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Sembrador de la E2E** (criterio 20; DT-21). `e2e/utilidades/sembrar-panel.ts` siembra por SQL, con una fecha de hoy fijada, el alumno, su hermano con el mismo apoderado, la matrícula del mes en curso y una asistencia. `e2e/pruebas/sembrar-panel.spec.ts` prueba el sembrador en los bordes del mes (el día 1 y el cambio de año).
   - **Lo que todavía no trae.** El aviso de pago verificado o rechazado (HU-33, DR-5) y el nivel por estilo y la evolución (013). La deuda de la 011 está en `specs/backlog.md`, en la nota de la 011: B-1 y B-2 (preguntas para Bryan), el tamaño del chunk de la web y las academias que dejan las E2E en la base de pruebas.
 
+- **Lo que construye la historia 012** (panel del entrenador y ficha del alumno; criterios 1 a 28 de `specs/012-panel-entrenador/spec.md`, en la entrega 012). Sin migraciones, tablas, privilegios, dependencias ni variables nuevas. El módulo nuevo es `backend/src/modulos/panel-entrenador/` (`mi-horario.controller.ts`, `mis-alumnos.controller.ts`, `mi-horario.service.ts`, `ficha-del-entrenador.service.ts`, `alcance.ts` y `panel-entrenador.module.ts`). Las lecturas compartidas van en `backend/src/modulos/alumnos/` (`alumnos-del-entrenador.ts` y `ficha.ts`), y la ficha de recepción también (`ficha.controller.ts` y `ficha.service.ts`, en `AlumnosModule`). El filtro de clases está en `asistencia/consulta.service.ts`; los contratos, en `packages/contratos/src/panel-entrenador.ts`, y la web, en `frontend/src/modulos/panel-entrenador/` (`PaginaMiHorario.tsx` y `PaginaFichaDelEntrenador.tsx`), con `DatosMedicos.tsx` y `SeccionFicha.tsx` en `frontend/src/modulos/alumnos/`.
+  - **Rutas sin id de quien pide** (criterios 3, 10 y 18; DT-1, DT-2, DT-14). `GET /api/mi-horario` (`VER_FICHA_ALUMNO`), `GET /api/mis-alumnos/{id}` (la misma celda) y `GET /api/mis-alumnos/{id}/asistencias?mes=AAAA-MM` (`VER_REPORTES_ASISTENCIA`). El entrenador sale de la sesión: ningún `?entrenadorId=`, `?usuarioId=`, `?academiaId=`, cuerpo ni cabecera cambia el resultado. Las cuatro rutas nuevas (las tres del entrenador y la ficha de recepción) llevan `Cache-Control: no-store`, y `/mi-horario` y `/mis-alumnos` están en `PREFIJOS_SIN_HEAD` (`caja/head-sin-ruta.ts`), así que `HEAD` responde 404.
+  - **«Sus alumnos» en una sola función** (criterios 1 y 2; DT-3, DT-5, DT-21, DT-24). `leerClasesDelEntrenador`, `leerAlumnosDelEntrenador` y `leerAlumnoDelEntrenador` (`alumnos/alumnos-del-entrenador.ts`) son la única fuente: un alumno es del entrenador si tiene una matrícula `VIGENTE` del mes en curso de Lima con alguna clase activa suya, y no es `CLIENTE` ni `INACTIVO`. La RLS por academia sigue filtrando las tablas; el filtro por entrenador vive solo en la API. Un id que no es UUID, o que no es de ese entrenador, responde el 404 de la 008 (`alumnoNoEncontrado`).
+  - **Lecturas en `REPEATABLE READ`** (DT-7). Cada ruta del panel y la ficha de recepción corre en una sola transacción `conAcademia(..., { aislamiento: 'RepeatableRead' })`, sin bloqueos ni escrituras: una reasignación confirmada a mitad de la lectura no muestra datos a quien ya no debe. La foto se lee del almacén después de cerrar la transacción (DT-12).
+  - **Filtro de clases en la consulta del mes** (criterio 19; DT-9, DT-22; DR-3). `leerDelMes` recibe `{ claseIds }` y filtra las asistencias y las faltas por `clase_id = ANY(...)`; sin él, la lectura es la de la 009b y la 011, sin cambios. `ConsultaDeAsistenciaService.delMesDelEntrenador` exige que `mes` sea M o M−1 (de Lima, con un solo «ahora») antes de buscar al alumno, y responde 400 con el campo `mes` si no lo es.
+  - **Ficha de recepción** (criterio 21; DR-6, DT-10, DT-23). `GET /api/alumnos/{id}/ficha` (`FichaController`, en `AlumnosModule`) exige `VER_FICHA_ALUMNO` con alcance `TODO` (`exigirAlcanceDeLaFicha`, en `alumnos/alcance.ts`) y responde `fichaDelPersonalSchema`: datos personales, ficha médica y apoderado. Comparte `alumnos/errores.ts` con el carnet. El entrenador recibe 403 `SIN_PERMISO` en esta ruta.
+  - **Permisos reutilizados** (criterios 4 a 6; DT-2). `VER_FICHA_ALUMNO` (celda `SUS_ALUMNOS` para el entrenador y `TODO` para administrador y secretaria) y `VER_REPORTES_ASISTENCIA` (celda `SUS_CLASES`). `exigirAlcanceDelEntrenador` (`panel-entrenador/alcance.ts`) responde 403 `SIN_PERMISO` a administrador, secretaria y alumno antes de leer `mes` o el `{id}`. La matriz de la 002 no cambia.
+  - **Inventario de escrituras** (criterio 9; DT-18). `backend/test/integracion/panel-entrenador/inventario-de-escrituras.test.ts` exige que los únicos manejadores de escritura que el guard deja pasar al `ENTRENADOR` sean los de `PERMITIDAS_AL_ENTRENADOR`: hoy, solo `POST /api/sesion/clave` (cambiar su propia contraseña).
+  - **Aviso médico** (criterio 13; DT-11). La lista del horario lleva el booleano `avisoMedico`, que `leerAlumnosConAvisoMedico` (`alumnos/ficha.ts`) calcula en la base con `tieneAvisoMedico` (de `packages/contratos/src/panel-entrenador.ts`). Los textos médicos solo salen en la ficha de un alumno.
+  - **Web** (criterios 23 a 26; DT-6, DT-15, DT-17). `PaginaMiHorario` está en `/panel/mi-horario`, a la que lleva la opción «Mi horario» de `/panel` (solo con `VER_FICHA_ALUMNO` y alcance `SUS_ALUMNOS`): «Hoy» y «Semana», y la lista de alumnos de cada clase, con la marca «Aviso médico». `PaginaFichaDelEntrenador` está en `/panel/mis-alumnos/:id`, con `DatosMedicos` arriba, los datos del alumno, el apoderado, sus clases con este entrenador y la asistencia del mes con `ListaDeAsistencia`. `DatosMedicos` se comparte con `SeccionFicha`, la sección «Ficha» de `PaginaCarnetAlumno` (`/panel/alumnos/:id`), que solo ve quien tiene alcance `TODO`. La web no usa el reloj del navegador: el día, el mes y los meses vienen de la API.
+  - **Sembrador de la E2E** (criterio 27; DT-19). `e2e/utilidades/sembrar-entrenador.ts` siembra por SQL, en la base de pruebas, una academia propia, dos entrenadores con su cuenta, tres clases y tres alumnos con matrícula `VIGENTE` del mes en curso de Lima. `e2e/pruebas/panel-entrenador.spec.ts` recorre el flujo completo.
+  - **Lo que todavía no trae.** La escritura del entrenador: las evaluaciones llegan con la 013, las fotos y videos con la 014 y sus pagos recibidos con la 019 (DR-5). La deuda de la 012 está en `specs/backlog.md`, en la nota de la 012: F-1 (un 400 con la codificación mal formada), la unificación de las funciones de alcance y lo demás.
+
 ## Fechas y horas de negocio (America/Lima)
 
 - Las fechas y horas de negocio (el día de una asistencia o de una caja, el mes de una mensualidad, un vencimiento, si
@@ -1062,6 +1075,16 @@ Salen de la sección «Reglas para las historias siguientes» de `specs/007-pago
 - **Correos.** Se envían después de confirmar, con `enviarSinEsperar`: no retienen la respuesta, y nunca llevan el DNI ni el token.
 - **Recepción** (DT-11). Una ruta pública que acepta la sesión de recepción la toma de `req.sesionDeRecepcion`, que verifica el middleware. El id del actor nunca sale de la dirección ni del cuerpo.
 
+### «Sus alumnos» y el inventario de escrituras del entrenador (012)
+
+- **«Sus alumnos» tiene una sola fuente.** Toda lectura «de sus alumnos» de las historias siguientes (013, 014 y 019) pasa
+  por `leerAlumnoDelEntrenador` o `leerAlumnosDelEntrenador` (`backend/src/modulos/alumnos/alumnos-del-entrenador.ts`), en
+  la misma transacción que la escritura. Un alumno que no es suyo es el 404 de la 008. Si una historia cambia quién es
+  «suyo» (por ejemplo, la 018 con una recuperación en su clase o la 020 con una asistencia en otro horario), lo decide su
+  spec con Bryan y cambia esa función, no una consulta aparte.
+- **Inventario de escrituras del entrenador.** Una escritura nueva que deje pasar al `ENTRENADOR` se agrega a la lista
+  `PERMITIDAS_AL_ENTRENADOR` del criterio 9 de la 012, en la spec que la crea.
+
 ## Estructura de carpetas
 
 ```
@@ -1089,7 +1112,7 @@ piscina/
 │   │   └── modulos/
 │   │       ├── academias/        Alta de academias, Superadmin
 │   │       ├── autenticacion/ · usuarios/ · auditoria/ · configuracion/
-│   │       ├── planes/ · clases/ · matriculas/ · inscripciones/ · caja/ · pagos/ · alumnos/ · asistencia/ · panel-alumno/   (004, 005a, 005b, 006a, 006b, 007a, 007b, 008a, 008b, 009a y 011; matriculas/ no tiene controlador; caja/ tiene el historial, el detalle y el PDF de la 006b, en `pdf/`)
+│   │       ├── planes/ · clases/ · matriculas/ · inscripciones/ · caja/ · pagos/ · alumnos/ · asistencia/ · panel-alumno/ · panel-entrenador/   (004, 005a, 005b, 006a, 006b, 007a, 007b, 008a, 008b, 009a, 011 y 012; matriculas/ no tiene controlador; caja/ tiene el historial, el detalle y el PDF de la 006b, en `pdf/`)
 │   │       └── <modulo>/         Un módulo por área (planes, clases, caja, pagos, asistencia…)
 │   │           ├── <modulo>.module.ts · .controller.ts · .service.ts
 │   │           └── dominio/      Cálculos puros + sus pruebas unitarias (*.test.ts)

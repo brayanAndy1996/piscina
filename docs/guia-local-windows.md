@@ -477,6 +477,19 @@ npm run dev
 - No hay variables nuevas, así que `npm run env:completar` no hace falta. La semilla no cambia, y repetir `npm run db:preparar` no duplica nada.
 - Lo que cambia en la pantalla es `/panel` para el alumno: ver "Probar el panel del alumno".
 
+## Después de traer la historia 012
+
+Si ya tenías el proyecto con la historia 011, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 012 no tiene migraciones, así que `npm run db:preparar` no hace falta. `package-lock.json` no cambió y no hay paquetes nuevos, así que `npm ci` tampoco. No hay variables nuevas, y la semilla no cambia.
+- Lo que cambia en la pantalla: el entrenador ve **Mi horario** en **/panel**, y el administrador y la secretaria ven la sección **Ficha** en la página de cada alumno. Ver "Ver el panel del entrenador".
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -589,7 +602,7 @@ Lo que ves en `/panel` depende del rol:
   reactivar y restablecer al personal. No puedes desactivar ni restablecer tu propia cuenta.
 - **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
   **Restablecer contraseña**, solo para alumnos.
-- **Entrenador:** solo **Cambiar contraseña**. Las demás pantallas llegan con sus historias.
+- **Entrenador:** **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno (ver "Ver el panel del entrenador"), y **Cambiar contraseña**. Las demás pantallas llegan con sus historias.
 - **Alumno:** su panel (**Mis datos**, **Mi mensualidad** y **Mi asistencia**, ver "Probar el panel del alumno"), **Cambiar contraseña** y **Mi carnet** (ver "Probar el carnet y el QR"). Las demás pantallas llegan con sus historias.
 
 Quién restablece a quién: el administrador, a cualquier usuario de su academia menos a sí mismo; la secretaria, solo a
@@ -1078,7 +1091,7 @@ La foto de un alumno se pone o se cambia en su carnet, y la de una solicitud, en
 
 ## Probar la asistencia
 
-La asistencia (historia 009a) la marcan el administrador y la secretaria, en **Asistencia** del inicio del panel (`/panel/asistencia`). El entrenador no la ve. El alumno solo ve la suya, en su panel (ver "Probar el panel del alumno"), y la API responde 403 si el entrenador o el alumno piden las rutas del personal. La consulta del mes de un alumno (historia 009b) también es solo del administrador y la secretaria. Marcar solo funciona mientras dura la clase del alumno: para probarla hace falta una clase en curso a la hora actual, y el alumno tiene que estar inscrito y cobrado **antes** de que empiece esa clase. Si se inscribe cuando la clase ya empezó, esa clase no se cobra y la asistencia responde en amarillo «La clase de hoy no está incluida en su mensualidad.»: es lo esperado.
+La asistencia (historia 009a) la marcan el administrador y la secretaria, en **Asistencia** del inicio del panel (`/panel/asistencia`). El entrenador no marca ni ve esa pantalla. El alumno solo ve la suya, en su panel (ver "Probar el panel del alumno"), y la API responde 403 si el entrenador o el alumno piden las rutas del personal. La consulta del mes de un alumno (historia 009b) es del administrador y la secretaria; el entrenador ve la de sus alumnos en sus clases, en su panel (ver "Ver el panel del entrenador"). Marcar solo funciona mientras dura la clase del alumno: para probarla hace falta una clase en curso a la hora actual, y el alumno tiene que estar inscrito y cobrado **antes** de que empiece esa clase. Si se inscribe cuando la clase ya empezó, esa clase no se cobra y la asistencia responde en amarillo «La clase de hoy no está incluida en su mensualidad.»: es lo esperado.
 
 Con `npm run dev` encendido:
 
@@ -1209,6 +1222,36 @@ Con `npm run dev` encendido:
 - Las pruebas automáticas del panel corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios alumnos de prueba (`e2e/utilidades/sembrar-panel.ts`); no usa los de la semilla.
 
 Esta sección no está probada en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Ver el panel del entrenador
+
+El entrenador entra en **/panel** con su DNI y ve **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. Todo es de solo lectura: el entrenador no marca asistencia, no cobra y no ve carnets. Si pide la ficha de un alumno que no es suyo, la web dice «No encontramos a este alumno entre los tuyos.».
+
+Con `npm run dev` encendido:
+
+**Preparar el entrenador**
+
+1. La semilla (`backend/prisma/seed.ts`) tiene dos entrenadores en `delfines`: **Mario Castro Vega** (DNI `10000003`) y **Paula Fuentes Ibarra** (DNI `10000005`). Sus clases de ejemplo son estas: Mario, los lunes a las 18:00 (Básico) y a las 19:00 (Intermedio), los miércoles a las 18:00 (Avanzado) y los viernes a las 18:00 (Básico); Paula, los lunes a las 18:00 (Intermedio) y los martes, miércoles y jueves a las 18:00 (Básico). No hace falta asignarlas. Si quieres cambiar el entrenador de una clase, el administrador lo hace en **Clases y horarios** (ver "Probar planes y clases").
+2. Los alumnos de la semilla todavía no cuentan para el horario: sus matrículas están reservadas hasta que se cobran. Para ver alumnos en el horario de Mario, entra como la secretaria (`10000002`), abre la caja de hoy y cobra en efectivo **AQ-SM0001** (ver "Probar el carnet y el QR", paso 1). Así **Valeria Andrea Mendoza Salas** (DNI `20000001`) queda como alumna del mes en curso, en la clase de Mario de los lunes y los viernes a las 18:00, y en la de Paula de los miércoles a las 18:00 (son las clases del plan «3 veces por semana»). Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
+3. Entra en **http://localhost:5173/a/delfines/ingresar** con el DNI `10000003` y, como contraseña inicial, el mismo DNI. Sigue el paso 3 de "Entrar como usuario de una academia" para cambiarla.
+
+**Qué se ve**
+
+4. En **/panel** aparece la opción **Mi horario** («Mira tus clases de hoy y de la semana, los alumnos de cada clase y sus avisos médicos.»). Es la única opción del entrenador en el inicio, junto a **Cambiar contraseña**.
+5. **Mi horario** dice, por ejemplo, «Hoy es lunes 30/11/2026. Alumnos de noviembre de 2026.». Tiene dos pestañas: **Hoy**, que se abre primero, y **Semana**. En **Hoy** salen las clases del día; si hoy no hay ninguna, dice «Hoy no tienes clases». En **Semana** están los siete días, con **Hoy** junto al día de hoy, y los días sin clases dicen «Sin clases».
+6. Cada clase es un botón con su hora («18:00 a 19:00»), el nivel y «0 alumnos» o «1 alumno». Al tocarlo se despliega la lista de sus alumnos: el nombre (con un enlace a su ficha), la edad («30 años»), el nivel y, cuando la ficha tiene alergias, enfermedades o medicamentos, la marca **Aviso médico**. Si la clase no tiene alumnos este mes, dice «Esta clase no tiene alumnos este mes.». Después de cobrar a Valeria, la clase de los lunes a las 18:00 dice «1 alumno» y su nombre sale con **Aviso médico**: la semilla pone «Ninguna conocida» en las alergias de sus fichas de ejemplo, y ese texto cuenta como aviso.
+7. Al pie de la página dice «Para corregir un dato del alumno, avisa a recepción.».
+8. Al tocar el nombre de Valeria se abre su ficha, en **/panel/mis-alumnos/{id}**, con el enlace «← Volver a mi horario». Arriba están los **Datos médicos** (con fondo ámbar): alergias, enfermedades y medicamentos, y el tipo de sangre, el seguro y el contacto de emergencia con su teléfono. Después, sus datos (la edad, «Nivel: Básico» y la foto, o «Foto pendiente»), sus clases con este entrenador («Lunes 18:00 a 19:00 · Básico», y el viernes) y **Asistencia en tus clases**, con el selector **Mes** y la lista de los días. Las **clases restantes** cuentan toda la matrícula del mes, y los registros solo los de sus clases (ver la deuda de la 012 en `specs/backlog.md`). Como Valeria es adulta, no sale la sección **Apoderado**.
+9. Si abres a mano `/panel/mis-alumnos/{id}` con el id de un alumno que no es tuyo, o con uno inventado, la página dice «No encontramos a este alumno entre los tuyos.».
+
+**Otros casos**
+
+- **Paula Fuentes Ibarra** (DNI `10000005`) entra igual y ve sus propias clases, no las de Mario. Paula también ve a Valeria en su clase de los miércoles, y en la ficha de Valeria solo aparece esa clase.
+- Con la cuenta de la secretaria, del administrador o de un alumno, **Mi horario** no aparece, y la API responde 403 si piden `/api/mi-horario` o `/api/mis-alumnos/{id}`.
+- **Ficha para recepción.** El administrador y la secretaria abren **Alumnos y carnets**, pulsan la tarjeta de un alumno (ver "Probar el carnet y el QR") y, debajo del carnet, ven la sección **Ficha**: los **Datos médicos** (los mismos de arriba), los **Datos personales** (DNI, fecha de nacimiento, edad, teléfono, correo, dirección, grado del colegio, nivel y estado) y el **Apoderado** (nombre, parentesco, DNI, teléfono y correo). Es solo de lectura.
+- Las pruebas automáticas del panel corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-entrenador.ts`; no usa los de la semilla.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Día a día
 

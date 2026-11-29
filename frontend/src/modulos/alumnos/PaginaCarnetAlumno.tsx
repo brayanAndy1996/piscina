@@ -15,10 +15,11 @@ import { DialogoFoto } from '../foto/DialogoFoto';
 import { SeccionMensualidad } from '../mensualidades/SeccionMensualidad';
 import { AsistenciaDelMes } from './AsistenciaDelMes';
 import { DialogoRegenerarQr } from './DialogoRegenerarQr';
+import { SeccionFicha } from './SeccionFicha';
 
 /**
  * `/panel/alumnos/{id}`: el carnet de un alumno para el personal (HU-13, criterio 19 de 008), con «Descargar PDF» y, para quien puede cobrar
- * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32). `ADMIN` y `SECRETARIA`.
+ * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32) y la sección «Ficha» (012, criterio 26). `ADMIN` y `SECRETARIA`.
  */
 export function PaginaCarnetAlumno() {
   return (
@@ -40,6 +41,8 @@ function ContenidoCarnetAlumno() {
   const puedeRegenerar = puede(usuario.rol, 'REGISTRAR_INSCRIPCION_Y_COBRO');
   // La asistencia del mes es de `VER_REPORTES_ASISTENCIA` con alcance `TODO` (009b, criterio 31): el entrenador y el alumno no la ven.
   const veAsistencia = alcanceDe(usuario.rol, 'VER_REPORTES_ASISTENCIA') === 'TODO';
+  // La ficha con los datos médicos y del apoderado es de `VER_FICHA_ALUMNO` con alcance `TODO` (012, criterio 26; DR-6).
+  const veFicha = alcanceDe(usuario.rol, 'VER_FICHA_ALUMNO') === 'TODO';
 
   return (
     <div className="space-y-4">
@@ -91,6 +94,7 @@ function ContenidoCarnetAlumno() {
               </>
             }
           />
+          {veFicha ? <SeccionFicha alumnoId={carnet.alumno.id} /> : null}
           {puedeRegenerar ? <SeccionMensualidad alumnoId={carnet.alumno.id} /> : null}
           {veAsistencia ? (
             <AsistenciaDelMes

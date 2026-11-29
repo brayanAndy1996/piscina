@@ -1,0 +1,120 @@
+import { NOMBRE_GRADO_COLEGIO, NOMBRE_NIVEL, NOMBRE_PARENTESCO } from '@aquagestion/contratos';
+import { useId, type ReactNode } from 'react';
+import { esErrorDeApi } from '../../api/cliente';
+import { enlaceTelefono } from '../../componentes/Telefono';
+import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { mensajeGeneral } from '../../lib/errores';
+import { formatearFechaCalendario } from '../../lib/fechas';
+import { ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
+import { textoDeEdad } from '../panel-alumno/etiquetas';
+import { useAlPerderSesion } from '../sesion/hooks';
+import { DatosMedicos, TEXTO_SIN_DATOS } from './DatosMedicos';
+import { useFichaDelPersonal } from './hooks';
+
+const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
+
+function Telefono({ numero }: { numero: string }) {
+  return (
+    <a href={enlaceTelefono(numero)} className="inline-flex min-h-11 items-center text-sky-800 underline">
+      {numero}
+    </a>
+  );
+}
+
+function Lista({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className={ESTILO_SECCION}>
+      <h3 id={id} className="text-lg font-semibold text-slate-900">
+        {titulo}
+      </h3>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]">{children}</dl>
+    </section>
+  );
+}
+
+function Fila({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-sm font-medium text-slate-700 sm:text-base">{etiqueta}</dt>
+      <dd className="min-w-0 break-words text-slate-900">{children}</dd>
+    </>
+  );
+}
+
+/**
+ * La sección «Ficha» de `/panel/alumnos/{id}` para quien tiene `VER_FICHA_ALUMNO` con alcance `TODO` (spec 012, criterio 26; DR-6): los datos
+ * médicos destacados primero, los datos personales y el apoderado. Solo lectura. Un error de la ficha no afecta al resto de la página.
+ */
+export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
+  const idTitulo = useId();
+  const consulta = useFichaDelPersonal(alumnoId);
+  useAlPerderSesion(consulta.error);
+  const ficha = consulta.data;
+
+  return (
+    <section aria-labelledby={idTitulo} className="space-y-4">
+      <h2 id={idTitulo} className="text-2xl font-semibold text-slate-900">
+        Ficha
+      </h2>
+      {ficha ? (
+        <>
+          {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
+            <Alerta>No pudimos actualizar la ficha. Lo que ves puede estar desactualizado.</Alerta>
+          ) : null}
+          <DatosMedicos ficha={ficha.fichaMedica} />
+          <Lista titulo="Datos personales">
+            <Fila etiqueta="DNI">{ficha.alumno.dni}</Fila>
+            <Fila etiqueta="Fecha de nacimiento">{formatearFechaCalendario(ficha.alumno.fechaNacimiento)}</Fila>
+            <Fila etiqueta="Edad">
+              {textoDeEdad(ficha.alumno.edad)}
+              {ficha.alumno.esMenor ? ' · Menor de edad' : ''}
+            </Fila>
+            <Fila etiqueta="Teléfono">
+              <Telefono numero={ficha.alumno.telefono} />
+            </Fila>
+            <Fila etiqueta="Correo">{ficha.alumno.correo ?? TEXTO_SIN_DATOS}</Fila>
+            <Fila etiqueta="Dirección">{ficha.alumno.direccion ?? TEXTO_SIN_DATOS}</Fila>
+            <Fila etiqueta="Grado del colegio">
+              {ficha.alumno.gradoColegio ? NOMBRE_GRADO_COLEGIO[ficha.alumno.gradoColegio] : TEXTO_SIN_DATOS}
+            </Fila>
+            <Fila etiqueta="Nivel">{NOMBRE_NIVEL[ficha.alumno.nivel]}</Fila>
+            <Fila etiqueta="Estado">{ETIQUETA_ESTADO_ALUMNO[ficha.alumno.estado]}</Fila>
+          </Lista>
+          {ficha.apoderado ? (
+            <Lista titulo="Apoderado">
+              <Fila etiqueta="Nombre">
+                {ficha.apoderado.nombres} {ficha.apoderado.apellidos}
+              </Fila>
+              <Fila etiqueta="Parentesco">{NOMBRE_PARENTESCO[ficha.apoderado.parentesco]}</Fila>
+              <Fila etiqueta="DNI">{ficha.apoderado.dni}</Fila>
+              <Fila etiqueta="Teléfono">
+                <Telefono numero={ficha.apoderado.telefono} />
+              </Fila>
+              <Fila etiqueta="Correo">{ficha.apoderado.correo ?? TEXTO_SIN_DATOS}</Fila>
+            </Lista>
+          ) : null}
+        </>
+      ) : consulta.isError ? (
+        esErrorDeApi(consulta.error, 401) ? null : (
+          <div className="space-y-3">
+            <Alerta>
+              {esErrorDeApi(consulta.error, 404)
+                ? 'No encontramos la ficha de este alumno.'
+                : mensajeGeneral(consulta.error)}
+            </Alerta>
+            {esErrorDeApi(consulta.error, 404) ? null : (
+              <button type="button" onClick={() => void consulta.refetch()} className={ESTILO_BOTON.secundario}>
+                Volver a intentar
+              </button>
+            )}
+          </div>
+        )
+      ) : (
+        <p role="status" className="text-slate-700">
+          Cargando la ficha…
+        </p>
+      )}
+    </section>
+  );
+}

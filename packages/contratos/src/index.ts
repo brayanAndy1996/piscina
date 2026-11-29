@@ -495,3 +495,19 @@ export {
   type MiPanel,
   type SiguienteDelPanel,
 } from './panel-alumno';
+export {
+  alumnoDeMiClaseSchema,
+  claseDeMiHorarioSchema,
+  fichaDelEntrenadorSchema,
+  fichaDelPersonalSchema,
+  fichaMedicaVisibleSchema,
+  miHorarioSchema,
+  tieneAvisoMedico,
+  tieneTextoVisible,
+  type AlumnoDeMiClase,
+  type ClaseDeMiHorario,
+  type FichaDelEntrenador,
+  type FichaDelPersonal,
+  type FichaMedicaVisible,
+  type MiHorario,
+} from './panel-entrenador';
