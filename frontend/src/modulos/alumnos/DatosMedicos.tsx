@@ -1,0 +1,64 @@
+import { type FichaMedicaVisible, NOMBRE_TIPO_SANGRE } from '@aquagestion/contratos';
+import { useId } from 'react';
+import { enlaceTelefono } from '../../componentes/Telefono';
+
+export const TEXTO_SIN_DATOS = 'Sin datos registrados';
+
+function Dato({ etiqueta, valor, destacado = false }: { etiqueta: string; valor: string | null; destacado?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm font-medium text-amber-950">{etiqueta}</dt>
+      <dd
+        className={`break-words whitespace-pre-line ${
+          valor === null ? 'text-slate-700' : destacado ? 'text-lg font-semibold text-slate-900' : 'text-slate-900'
+        }`}
+      >
+        {valor ?? TEXTO_SIN_DATOS}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * Los datos médicos de un alumno, destacados arriba de la ficha (RN-21, DR-1 y DR-6 de 012): alergias, enfermedades y medicamentos (o «Sin datos
+ * registrados»), el tipo de sangre, el seguro y el contacto de emergencia con su teléfono para llamar. La comparten la ficha del entrenador y la
+ * de recepción (DT-17). Solo muestra: sin campos ni acciones de edición.
+ */
+export function DatosMedicos({ ficha }: { ficha: FichaMedicaVisible | null }) {
+  const idTitulo = useId();
+  return (
+    <section aria-labelledby={idTitulo} className="space-y-3 rounded-2xl bg-amber-50 p-4 ring-2 ring-amber-300 sm:p-6">
+      <h2 id={idTitulo} className="text-xl font-semibold text-amber-950">
+        Datos médicos
+      </h2>
+      {ficha === null ? (
+        <p className="text-slate-800">{TEXTO_SIN_DATOS}</p>
+      ) : (
+        <>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <Dato etiqueta="Alergias" valor={ficha.alergias} destacado />
+            <Dato etiqueta="Enfermedades" valor={ficha.enfermedades} destacado />
+            <Dato etiqueta="Medicamentos" valor={ficha.medicamentos} destacado />
+          </dl>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <Dato etiqueta="Tipo de sangre" valor={NOMBRE_TIPO_SANGRE[ficha.tipoSangre]} />
+            <Dato etiqueta="Seguro" valor={ficha.seguro} />
+            <div className="min-w-0 sm:col-span-2">
+              <dt className="text-sm font-medium text-amber-950">Contacto de emergencia</dt>
+              <dd className="break-words text-slate-900">
+                {ficha.contactoEmergencia.nombre}
+                {' · '}
+                <a
+                  href={enlaceTelefono(ficha.contactoEmergencia.telefono)}
+                  className="inline-flex min-h-11 items-center text-sky-800 underline"
+                >
+                  {ficha.contactoEmergencia.telefono}
+                </a>
+              </dd>
+            </div>
+          </dl>
+        </>
+      )}
+    </section>
+  );
+}

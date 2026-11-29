@@ -65,6 +65,13 @@ const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/mi-carnet',
   },
   {
+    permiso: 'VER_FICHA_ALUMNO',
+    alcance: 'SUS_ALUMNOS',
+    texto: 'Mi horario',
+    descripcion: 'Mira tus clases de hoy y de la semana, los alumnos de cada una y sus avisos médicos.',
+    ruta: () => '/panel/mi-horario',
+  },
+  {
     permiso: 'REGISTRAR_INSCRIPCION_Y_COBRO',
     texto: 'Nueva inscripción',
     descripcion:

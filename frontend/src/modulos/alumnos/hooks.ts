@@ -1,6 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from '../carnet/api';
+import * as apiFicha from './api';
 import { useClavesCarnet } from '../carnet/hooks';
 
 /**
@@ -36,5 +38,16 @@ export function useBuscarAlumnos() {
       await confirmarSesion();
       return api.buscarAlumnos(datos);
     },
+  });
+}
+
+/** La ficha de recepción de un alumno (spec 012, criterio 26). La clave lleva la identidad de la sesión: la ficha de otra persona o academia nunca se reutiliza. */
+export function useFichaDelPersonal(alumnoId: string) {
+  const usuario = useUsuario();
+  return useQuery({
+    queryKey: ['ficha-del-personal', usuario.academia.nombreCorto, usuario.id, alumnoId] as const,
+    queryFn: () => apiFicha.obtenerFichaDelPersonal(alumnoId),
+    retry: false,
+    refetchOnMount: 'always',
   });
 }

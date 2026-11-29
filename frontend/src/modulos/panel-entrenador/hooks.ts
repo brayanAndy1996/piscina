@@ -1,0 +1,47 @@
+import { useQuery } from '@tanstack/react-query';
+import { useUsuario } from '../sesion/contexto';
+import * as api from './api';
+
+/** Las claves llevan la identidad de la sesión: lo de otra persona o de otra academia nunca se reutiliza (spec 012, criterios 23 y 24). */
+export function useClavesPanelEntrenador() {
+  const usuario = useUsuario();
+  const base = ['panel-entrenador', usuario.academia.nombreCorto, usuario.id] as const;
+  return {
+    horario: [...base, 'horario'] as const,
+    ficha: (alumnoId: string) => [...base, 'ficha', alumnoId] as const,
+    asistencia: (alumnoId: string, mes: string) => [...base, 'asistencia', alumnoId, mes] as const,
+  };
+}
+
+/** Su horario. Siempre se vuelve a pedir al entrar (los alumnos cambian con las renovaciones); no se reintenta. */
+export function useMiHorario() {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.horario,
+    queryFn: api.obtenerMiHorario,
+    retry: false,
+    refetchOnMount: 'always',
+  });
+}
+
+/** La ficha de un alumno suyo. Un 404 (no es su alumno) no se arregla pidiendo otra vez. */
+export function useFichaDelEntrenador(alumnoId: string) {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.ficha(alumnoId),
+    queryFn: () => api.obtenerFichaDelEntrenador(alumnoId),
+    retry: false,
+    refetchOnMount: 'always',
+  });
+}
+
+/** La asistencia de sus clases en un mes que dio la API (`mesesDeAsistencia`), no el reloj del navegador. */
+export function useAsistenciaDelEntrenador(alumnoId: string, mes: string) {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.asistencia(alumnoId, mes),
+    queryFn: () => api.obtenerAsistenciaDelEntrenador(alumnoId, mes),
+    retry: false,
+    refetchOnMount: 'always',
+  });
+}

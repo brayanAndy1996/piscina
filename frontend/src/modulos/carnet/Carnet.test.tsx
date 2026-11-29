@@ -169,13 +169,17 @@ describe('inicio del panel: opciones de carnet por alcance (criterio 20)', () =>
     expect(screen.queryByRole('link', { name: /Mi carnet/ })).not.toBeInTheDocument();
   });
 
-  it('el entrenador no ve ninguna de las dos', async () => {
+  it('el entrenador no ve ninguna de las dos (solo «Mi horario», de la 012)', async () => {
     servidor('ENTRENADOR');
     mostrar('/panel');
     await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' });
     expect(screen.queryByRole('link', { name: /Mi carnet/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Alumnos y carnets/ })).not.toBeInTheDocument();
-    const lista = screen.queryByRole('navigation', { name: 'Opciones' });
-    if (lista) expect(within(lista).queryAllByRole('link')).toHaveLength(0);
+    const lista = screen.getByRole('navigation', { name: 'Opciones' });
+    expect(
+      within(lista)
+        .getAllByRole('link')
+        .map((enlace) => enlace.getAttribute('href')),
+    ).toEqual(['/panel/mi-horario']);
   });
 });
