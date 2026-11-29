@@ -426,7 +426,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
-| 012 | Panel del entrenador y ficha del alumno | En parte | 🟨 |
+| 012 | Panel del entrenador y ficha del alumno | En parte | ✅ |
 | 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ⬜ |
 | 014 | Multimedia por alumno y mes | En parte | ⬜ |
 | 015 | Códigos de descuento | Sí | ⬜ |
@@ -440,9 +440,12 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 - **012 · Panel del entrenador y ficha del alumno.** HU-18, HU-20, RN-18, RN-21. Lo crítico: el entrenador solo ve a sus alumnos.
   - Estado: construida el 29/11/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-9; DT-1 a DT-24), en
-    [`specs/012-panel-entrenador/`](012-panel-entrenador/spec.md). **Pendiente de unir a `main`.** Una ronda adversarial sin
+    [`specs/012-panel-entrenador/`](012-panel-entrenador/spec.md). Unida a main el 29/11/2026, [PR #25](https://github.com/brayanAndy1996/piscina/pull/25). Una ronda adversarial sin
     fallas críticas, altas ni medias ([`rondas.md`](012-panel-entrenador/rondas.md)). Suite completa: 19 720 pasan, 0 fallan
     y 95 se saltan; E2E, 14 de 14 en tres corridas seguidas.
+  - Pregunta abierta para Bryan (29/11/2026): la semilla pone «Ninguna conocida» en alergias y `tieneAvisoMedico` cuenta
+    cualquier texto visible, así que esos alumnos salen con «Aviso médico». Propuesta: dejar el campo vacío cuando no hay
+    alergias (formulario y semilla). Alternativa: que el sistema reconozca frases como «ninguna» y no las cuente.
   - **Deuda de la 012** (ronda adversarial y revisión, 29/11/2026; las medias y las bajas no abren ronda, D-31):
     - **F-1, general.** Un `{id}` con codificación por ciento mal formada (`%E0%A4%A`, `%`) responde 400
       `SOLICITUD_INVALIDA` y no 404, incluso antes del 403 de alcance. Viene de Express 5 al decodificar el parámetro, y
