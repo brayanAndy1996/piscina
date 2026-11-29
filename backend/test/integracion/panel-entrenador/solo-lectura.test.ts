@@ -130,7 +130,7 @@ describe('las rutas del entrenador y la ficha de recepción solo leen (criterio 
 
     it.each(CASOS)(
       '%s: las lecturas llegan todas en una misma transacción REPEATABLE READ, sin FOR UPDATE, FOR SHARE ni bloqueos consultivos y sin escribir',
-      async (_nombre, ruta, cookie) => {
+      async (nombre, ruta, cookie) => {
         await pedir(ruta(), cookie());
 
         const { resultado, sentencias, transacciones } = await grabarSentencias(() => pedir(ruta(), cookie()));
@@ -147,9 +147,12 @@ describe('las rutas del entrenador y la ficha de recepción solo leen (criterio 
           unica.some((sentencia) => /isolation\s+level\s+repeatable\s+read/i.test(sentencia)),
           `la transacción declara REPEATABLE READ: ${unica.slice(0, 3).join(' | ')}`,
         ).toBe(true);
+        // Las rutas del entrenador deciden con las matrículas; la ficha de recepción (criterio 21) solo lee `alumnos`, `fichas_medicas` y `apoderados`.
+        const esFichaDeRecepcion = nombre.startsWith('GET /api/alumnos/');
+        const tablaEsperada = esFichaDeRecepcion ? /\balumnos\b/i : /\bmatriculas\b/i;
         expect(
-          unica.some((sentencia) => /\bmatriculas\b/i.test(sentencia)),
-          'lee las matrículas en esa transacción',
+          unica.some((sentencia) => tablaEsperada.test(sentencia)),
+          esFichaDeRecepcion ? 'lee los alumnos en esa transacción' : 'lee las matrículas en esa transacción',
         ).toBe(true);
         expect(
           sentencias.filter((sentencia) => BLOQUEOS.test(sentencia)),
