@@ -1,9 +1,10 @@
 # 012 · Plan técnico
 
 Una sola entrega, de ruta crítica en parte, sobre la 011 en `main`. Sin migración. Tres rutas de solo lectura del
-entrenador, una ficha de recepción (P6), las pantallas del entrenador y la sección «Ficha» de recepción.
+entrenador, una ficha de recepción (DR-6), las pantallas del entrenador y la sección «Ficha» de recepción.
 
-**Estado:** borrador. Las DT las acepta el orquestador; P1 a P9 son de Bryan (`spec.md`).
+**Estado:** aprobado el 29/11/2026; **en pruebas protegidas**. Bryan aceptó la propuesta de P1 a P9 (DR-1 a DR-9 de
+`spec.md`) y el orquestador aceptó DT-1 a DT-20 tal como están aquí.
 
 ## Módulos afectados
 
@@ -13,7 +14,7 @@ entrenador, una ficha de recepción (P6), las pantallas del entrenador y la secc
     sobre el mismo fragmento SQL (`Prisma.sql`) de «Alumno del entrenador» (criterios 1 y 2);
   - `ficha.ts` (nuevo): `leerFichaMedica(tx, alumnoId)` y `leerApoderado(tx, alumnoId)`, filas crudas que cada servicio
     recorta a su esquema;
-  - `ficha.controller.ts` y `ficha.service.ts` (nuevos, P6): `GET /api/alumnos/:id/ficha` con alcance `TODO`;
+  - `ficha.controller.ts` y `ficha.service.ts` (nuevos, DR-6): `GET /api/alumnos/:id/ficha` con alcance `TODO`;
   - `index.ts`: exporta lo anterior.
 - `backend/src/modulos/asistencia/consulta.service.ts`: `delMesDelEntrenador(academiaId, entrenadorId, alumnoId, mes)`
   y un filtro opcional de clases en `leerDelMes` (DT-9).
@@ -29,7 +30,7 @@ entrenador, una ficha de recepción (P6), las pantallas del entrenador y la secc
 - `frontend/src/modulos/panel-entrenador/` (nuevo): `PaginaMiHorario.tsx`, `ClasesDelDia.tsx`, `SemanaDelEntrenador.tsx`,
   `ListaDeLaClase.tsx`, `PaginaFichaDelEntrenador.tsx`, `api.ts`, `hooks.ts` y sus pruebas.
 - `frontend/src/modulos/alumnos/`: `DatosMedicos.tsx` (compartido por las dos fichas, DT-17) y `SeccionFicha.tsx`, que
-  monta `PaginaCarnetAlumno.tsx` (P6).
+  monta `PaginaCarnetAlumno.tsx` (DR-6).
 - `frontend/src/modulos/panel/PaginaPanel.tsx` (opción «Mi horario») y `frontend/src/rutas/Rutas.tsx`
   (`/panel/mi-horario` y `/panel/mis-alumnos/:id`).
 - `e2e/pruebas/panel-entrenador.spec.ts` y un sembrador por SQL en `e2e/utilidades/` (criterio 27; DT-19).
@@ -87,7 +88,7 @@ escribir:
 - **`ConsultaDeAsistenciaService.delMesDelEntrenador`:** `leerAlumnoDelEntrenador` y `leerDelMes(tx, alumno.id, pedido,
   { claseIds })`. El controlador valida `mes` con el valor crudo (`parametroCrudo`) y exige `mes ∈ {M, M−1}` antes de
   llamar al servicio (400 con el campo `mes`).
-- **`FichaService.leer` (recepción, P6):** el alumno por id (`estado <> 'CLIENTE'`, 404 si no), la ficha médica y el
+- **`FichaService.leer` (recepción, DR-6):** el alumno por id (`estado <> 'CLIENTE'`, 404 si no), la ficha médica y el
   apoderado; `fichaDelPersonalSchema.parse`.
 
 ### Permisos (criterios 4 y 6)
@@ -125,7 +126,7 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
 | DT-1 | Rutas propias del entrenador: `GET /api/mi-horario`, `GET /api/mis-alumnos/{id}` y `.../asistencias`. El entrenador sale de la sesión. | `GET /api/alumnos/{id}/…` con una rama por alcance. | Las rutas del personal y sus pruebas protegidas (008, 009b, 010c) no cambian, el entrenador sigue en 403 allí, y no hay una respuesta distinta por rol en la misma ruta, que es donde se filtra un dato de más. |
 | DT-2 | Se reutilizan `VER_FICHA_ALUMNO` (`SUS_ALUMNOS`) para el horario y la ficha, y `VER_REPORTES_ASISTENCIA` (`SUS_CLASES`) para la asistencia. | Un permiso nuevo `VER_HORARIO_PROPIO`. | La matriz no tiene una fila «ver su horario», y el horario trae la lista de sus alumnos, que es la celda «ver la ficha de sus alumnos». Un permiso nuevo cambia la prueba protegida de la matriz (criterio 26 de 002) y pediría la aprobación de Bryan. |
 | DT-3 | Una sola fuente de «sus alumnos» (`alumnos/alumnos-del-entrenador.ts`), con un fragmento SQL común. | Repetir el predicado en cada consulta. | El horario, la ficha y la asistencia no pueden decidir distinto, y la 013 y la 014 usarán la misma función para escribir. |
-| DT-4 | Vale la asignación de ahora (`clases.entrenador_id`), sin historial. | Una tabla de asignaciones por fecha. | Es lo que guarda la 004; el historial es P4 y sería otra historia. |
+| DT-4 | Vale la asignación de ahora (`clases.entrenador_id`), sin historial. | Una tabla de asignaciones por fecha. | Es lo que guarda la 004; Bryan lo decidió así (DR-4): el historial sería otra historia. |
 | DT-5 | El filtro por entrenador va en la API; la RLS sigue siendo por academia. | Una política de RLS por usuario (`app.usuario_id`). | Cambiar las políticas de 001 a 009 para un solo rol es mucho riesgo para una sola historia. La función única (DT-3) y las pruebas protegidas cubren la capa de la API. |
 | DT-6 | La lista de alumnos de cada clase va dentro de `GET /api/mi-horario`. | `GET /api/mi-horario/clases/{id}/alumnos`. | Una ruta menos que atacar y una sola lectura coherente: `inscritos` y la lista no pueden divergir. Como mucho, unas decenas de clases de hasta 50 alumnos. |
 | DT-7 | Cada lectura en `REPEATABLE READ`. | `READ COMMITTED`, el nivel por defecto. | Con varias sentencias por ruta, una reasignación confirmada entre la comprobación de «suyo» y la lectura de la ficha mostraría datos a quien ya no debe; con una sola instantánea no pasa. Es una lectura sin bloqueos: no hay errores de serialización. |
@@ -133,7 +134,7 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
 | DT-9 | `leerDelMes(tx, alumnoId, pedido, { claseIds? })`: con `claseIds`, las asistencias y faltas se filtran por `clase_id = ANY(...)`; sin él, igual que hoy. | Una consulta propia del entrenador. | El criterio 19 exige el mismo cuerpo que recepción sin los registros de otras clases; con una sola lectura no pueden separarse. La 009b y la 011 llaman sin filtro y no cambian. |
 | DT-10 | La ficha de recepción en una ruta aparte (`/api/alumnos/{id}/ficha`), con su propio esquema. | Un esquema con campos opcionales según el rol. | Cada esquema estricto se prueba con sus claves exactas; un campo opcional mal llenado no se filtra en silencio. |
 | DT-11 | `avisoMedico` se calcula en la API; la lista no lleva los textos médicos. | Mandar las alergias en la lista. | La lista se carga cada vez que el entrenador abre su horario; los textos médicos se leen solo al abrir una ficha (RNF-05). |
-| DT-12 | La foto en la ficha del entrenador, con `leerFotoComoData` después de cerrar la transacción; no en la lista. | Sin foto, o la foto en cada alumno de la lista. | Ayuda a reconocer al alumno (P1) con una lectura del almacén por ficha, no por cada alumno de cada clase. |
+| DT-12 | La foto en la ficha del entrenador, con `leerFotoComoData` después de cerrar la transacción; no en la lista. | Sin foto, o la foto en cada alumno de la lista. | Ayuda a reconocer al alumno (DR-1) con una lectura del almacén por ficha, no por cada alumno de cada clase. |
 | DT-13 | Las lecturas compartidas («sus alumnos», ficha médica y apoderado) en `alumnos/`, sin Nest; el módulo `panel-entrenador` importa de `alumnos`, `asistencia` y `configuracion`, y nadie lo importa. | Ponerlas en `panel-entrenador`. | `asistencia` necesita «sus alumnos» y ya importa de `alumnos`; ponerlas en `panel-entrenador` formaría un ciclo. |
 | DT-14 | `Cache-Control: no-store` en las cuatro rutas. | Sin cabecera. | Datos de salud y de menores en el celular del entrenador y en la PC de recepción. |
 | DT-15 | `hoy`, `diaSemanaHoy` y `mes` salen de la API; la web arma su propia vista semanal. | `GrillaSemanal` de la 004 y `diaDeLaSemanaEnLima()` del navegador. | Es la deuda de la 010a y la 010b (el reloj del navegador elige el día); la grilla de la 004 muestra aforo y entrenador, que aquí no van. |

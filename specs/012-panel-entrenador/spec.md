@@ -18,9 +18,10 @@
 - **Ruta crítica:** en parte. Es crítico que el entrenador solo vea a sus alumnos y solo lo que le corresponde de ellos
   (RN-18, RN-21, Ley 29733), que no escriba nada, y el aislamiento entre academias (D-23). El horario, los textos, los
   bordes de Lima y las pantallas llevan prueba obligatoria sin ser críticos.
-- **Estado:** borrador, pendiente de la aprobación de Bryan (preguntas P1 a P9).
+- **Estado:** aprobada por Bryan el 29/11/2026, con la propuesta de las nueve preguntas (P1 a P9, que son DR-1 a DR-9 de
+  esta spec, en «Resueltas»); el orquestador aceptó DT-1 a DT-20 del plan el mismo día. **En pruebas protegidas.**
 - **Entregas:** una sola (cabe en el tope de unas 800 líneas de la D-31 y tiene una sola superficie de ataque: «sus
-  alumnos»). Si Bryan responde «no» a P6, salen los criterios 21 y 26 y la entrega se achica.
+  alumnos»).
 
 ## Objetivo
 
@@ -39,7 +40,7 @@ Llevan pruebas protegidas (escritas antes del código) y ataque adversarial los 
   de otra academia; un alumno que no es suyo es un 404 igual al de un id inexistente (sección 2.1, D-23).
 - **No escribe (8 y 9):** las rutas nuevas son de solo lectura y la cuenta del entrenador no escribe nada fuera de su
   contraseña (sección 2.1: el entrenador no registra asistencia ni cobra).
-- **Datos sensibles (11, 14, 15, 19 y 21):** cada respuesta lleva solo lo decidido en P1 y P6; nada de pagos, tokens ni
+- **Datos sensibles (11, 14, 15, 19 y 21):** cada respuesta lleva solo lo decidido en DR-1 y DR-6; nada de pagos, tokens ni
   datos que no le tocan; la asistencia es solo la de sus clases (RN-21, RNF-05, sección 2.1 «sus clases»).
 
 Llevan _(prueba obligatoria)_, sin ser críticos: 10, 12, 13, 16 a 18, 20 y 22 (API y contratos), 23 a 26 (web, con
@@ -54,18 +55,18 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
   Nunca se toma de la dirección, la consulta, el cuerpo ni una cabecera.
 - **Clases del entrenador:** las filas de `clases` de la academia de la sesión con `entrenador_id` igual al entrenador
   de la sesión y `activo = true`, tal como están en el momento de la lectura. Vale la asignación de ahora: no hay
-  historial de asignaciones (P4, DT-4 del plan).
+  historial de asignaciones (DR-4, DT-4 del plan).
 - **Alumno del entrenador:** una fila de `alumnos` de la academia de la sesión, con `estado` distinto de `CLIENTE` e
   `INACTIVO`, que tiene una matrícula de M en estado `VIGENTE` cuyas `matricula_clases` incluyen al menos una de las
-  clases del entrenador (P2). No lo son: un cliente, una matrícula `RESERVADA` (reserva de 24 horas o pago en
+  clases del entrenador (DR-2). No lo son: un cliente, una matrícula `RESERVADA` (reserva de 24 horas o pago en
   verificación), `CANCELADA`, o solo de M−1 o de M+1. M sale de «ahora» en Lima, no de `alumnos.estado` ni de la tarea del
   cierre de mes.
 - **Inscritos de una clase del entrenador:** los alumnos del entrenador que tienen esa clase en su matrícula de M. Es el
   largo de la lista de la clase (criterio 10), no la ocupación de cupo de la 005 (que cuenta también reservas).
 - **Aviso médico:** `true` si la ficha médica del alumno tiene `alergias`, `enfermedades` o `medicamentos` con al menos un
-  carácter visible; `false` en otro caso o sin ficha médica (P1).
+  carácter visible; `false` en otro caso o sin ficha médica (DR-1).
 - **Asistencia de sus clases:** las asistencias y faltas sin cubrir del alumno cuya `clase_id` es una de las clases del
-  entrenador (P3).
+  entrenador (DR-3).
 
 ## Criterios de aceptación
 
@@ -83,7 +84,7 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
    - g) alumno `INACTIVO` (puesto como dueño de las tablas) con matrícula `VIGENTE` con c1: no es de E1.
 
    Cada caso se comprueba en las tres rutas: está o no en la lista de c1 de `GET /api/mi-horario`, y
-   `GET /api/mis-alumnos/{id}` y `.../asistencias` responden 200 o 404. _(crítico)_ (RN-18, P2)
+   `GET /api/mis-alumnos/{id}` y `.../asistencias` responden 200 o 404. _(crítico)_ (RN-18, DR-2)
 2. **Cambios de asignación y de horario.** Con la sesión de E1 abierta:
    - a) el administrador reasigna c1 a E2 (`PATCH /api/clases/{c1}`, 004): la siguiente petición de E1 ya no trae c1 ni
      sus alumnos, y la ficha de un alumno que solo tenía c1 responde 404; E2 lo ve, también su asistencia de c1 anterior
@@ -91,7 +92,7 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
    - b) la secretaria cambia el horario de un alumno de c1 a c2 (`POST /api/matriculas/{id}/horario`, 010c): E1 deja de
      verlo en la siguiente petición y E2 lo ve; si el alumno conserva otra clase de E1, E1 lo sigue viendo;
    - c) el administrador desactiva al entrenador (002): su sesión responde 401.
-     _(crítico)_ (RN-18, P4)
+     _(crítico)_ (RN-18, DR-4)
 3. **El entrenador sale de la sesión.** `GET /api/mi-horario` no recibe ningún id. Con la sesión de E1, la respuesta es
    idéntica (estado y cuerpo) con y sin `?entrenadorId=`, `?usuarioId=`, `?academiaId=`, `?claseId=`, un cuerpo JSON con
    esos campos y las cabeceras `X-Usuario-Id`, `X-Entrenador-Id` y `X-Academia-Id` con el id de E2 o de otra academia. En
@@ -129,7 +130,7 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
    tabla, como dueño), y no se registra auditoría. Cada lectura corre en una sola transacción de la academia
    `REPEATABLE READ` (DT-7), sin `FOR UPDATE`, `FOR SHARE` ni bloqueos consultivos. `POST`, `PUT`, `PATCH` y `DELETE`
    sobre `/api/mi-horario`, `/api/mis-alumnos/{id}`, `.../asistencias` y `/api/alumnos/{id}/ficha` responden 404 como una
-   ruta inexistente. _(crítico)_ (P5)
+   ruta inexistente. _(crítico)_ (DR-5)
 9. **La cuenta del entrenador solo cambia su contraseña.** Una prueba recorre todos los manejadores de la aplicación real
    con un método distinto de `GET`, `HEAD` y `OPTIONS`, fuera de `/api/a/…`, `/api/plataforma/…` y `/api/salud`, y sin
    `DELETE /api/sesion` (como el criterio 15 de 011):
@@ -140,7 +141,7 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
      pago, la caja), responde 4xx y no cambia ninguna fila (la comparación del criterio 8).
 
    Si una historia futura (013, 014) agrega una escritura que deja pasar al entrenador, esta prueba falla hasta que su
-   spec la agregue a la lista. _(crítico)_ (sección 2.1, P5)
+   spec la agregue a la lista. _(crítico)_ (sección 2.1, DR-5)
 
 ### D. Horario (HU-18)
 
@@ -155,7 +156,7 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
     el DNI, la fecha de nacimiento, el teléfono, el correo, la dirección y el grado del alumno; en todos los campos del
     apoderado y de la ficha médica; en los consentimientos, el QR, la foto, un pago por Yape con número de operación, un
     ajuste de monto con motivo y un registro posterior con motivo: ninguno aparece en el cuerpo, ni el aforo, el plan, el
-    estado de la mensualidad o los datos de otros entrenadores. _(crítico)_ (RN-21, RNF-05, P1)
+    estado de la mensualidad o los datos de otros entrenadores. _(crítico)_ (RN-21, RNF-05, DR-1)
 12. **Bordes de Lima.** Con `RELOJ` fijo y el proceso en `TZ=Asia/Tokyo`: el domingo 29/11/2026 a las 23:59:59.999 de Lima,
     `hoy` es `2026-11-29` y `diaSemanaHoy` 7; el lunes 30/11 a las 19:30 (ya es 1/12 en UTC), `hoy` `2026-11-30`,
     `diaSemanaHoy` 1 y `mes` `2026-11`, con los alumnos de noviembre; el 1/12 a las 00:00:00.000, `mes` `2026-12`: quien
@@ -163,7 +164,7 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
     obligatoria)_ (RNF-12)
 13. **Aviso médico.** Unitarias de `tieneAvisoMedico`: `true` con alergias, enfermedades o medicamentos con texto
     visible; `false` sin ficha, con los tres en `null`, vacíos o solo con espacios o caracteres invisibles (los de
-    `texto.ts`), y con solo `tipoSangre`, `seguro` o contacto de emergencia. _(prueba obligatoria)_ (RN-21, P1)
+    `texto.ts`), y con solo `tipoSangre`, `seguro` o contacto de emergencia. _(prueba obligatoria)_ (RN-21, DR-1)
 
 ### E. Ficha del alumno para el entrenador (HU-20)
 
@@ -173,18 +174,18 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
     `telefono`; o `null` si no tiene), `apoderado` (`nombres`, `apellidos`, `parentesco`, `telefono`; o `null`) y `clases`
     (las clases del entrenador que el alumno tiene en su matrícula de M: `id`, `nivel`, `diaSemana`, `horaInicio`,
     `horaFin`, ordenadas por día y hora). Prueba de las claves exactas para un adulto sin apoderado y para un menor con
-    apoderado y ficha completa. _(crítico)_ (HU-20, RN-21, P1)
+    apoderado y ficha completa. _(crítico)_ (HU-20, RN-21, DR-1)
 15. **Lo que no lleva la ficha.** Con los textos únicos del criterio 11: no aparecen el DNI, la fecha de nacimiento, el
     teléfono, el correo, la dirección ni el grado del alumno; ni el DNI ni el correo del apoderado; ni consentimientos,
     `qr_token` o contenido del QR, `foto_clave`, código o token de seguimiento, plan, montos, pagos, método o número de
     operación, ajuste de monto o su motivo, motivo de un registro posterior, quién registró una asistencia, ni las clases
-    del alumno con otros entrenadores. _(crítico)_ (RNF-05, Ley 29733, P1)
+    del alumno con otros entrenadores. _(crítico)_ (RNF-05, Ley 29733, DR-1)
 16. **Clases y meses.** `clases` no trae las clases del alumno que dicta otro entrenador; después de un cambio de horario
     (010c), trae las de ahora. `mesesDeAsistencia` es siempre M y M−1, del más nuevo al más viejo. _(prueba obligatoria)_
-    (HU-20, P2)
+    (HU-20, DR-2)
 17. **Foto.** `alumno.foto` es `data:image/jpeg;base64,…` con la foto del alumno, leída con `leerFotoComoData` después de
     cerrar la transacción, o `null` si no tiene o no se puede leer (con el `warn` de la 008, sin la clave). Un fallo del
-    almacén no cambia el 200. _(prueba obligatoria)_ (D-24, P1)
+    almacén no cambia el 200. _(prueba obligatoria)_ (D-24, DR-1)
 18. **Cabeceras, `HEAD` y registro técnico.** Las respuestas 200 de las rutas del entrenador y de la ficha de recepción
     llevan `Cache-Control: no-store`. `HEAD` sobre `/api/mi-horario` y `/api/mis-alumnos/…` responde 404 sin leer la base
     (los dos prefijos se suman a `PREFIJOS_SIN_HEAD`). Con el registro técnico en `debug`, ninguna línea de estas
@@ -200,13 +201,13 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
     registro posterior en las dos; la respuesta a E1 es igual a la de `GET /api/alumnos/{id}/asistencias` del mismo mes e
     instante pedida por el administrador, quitando los registros de c2; ningún registro de c2 aparece. `mes` distinto de
     M y de M−1, con otra forma o repetido responde 400 `SOLICITUD_INVALIDA` con el campo `mes`, antes de buscar al alumno.
-    _(crítico)_ (sección 2.1 «sus clases», P2, P3)
+    _(crítico)_ (sección 2.1 «sus clases», DR-2, DR-3)
 20. **Bordes de la asistencia en Lima.** Con `RELOJ` fijo y `TZ=Asia/Tokyo`: la asistencia de la clase de 19:00 a 20:00
     del 30/11/2026 marcada a las 19:05 sale en `2026-11` y la consulta sin `mes` a las 19:30 es la de `2026-11`; el 1/12 a
     las 00:00:00.000, sin `mes` es `2026-12` y `mes=2026-11` se acepta (es M−1) si el alumno renovó y sigue en una clase
     del entrenador. _(prueba obligatoria)_ (RNF-12)
 
-### G. Ficha para recepción (P6)
+### G. Ficha para recepción (DR-6)
 
 21. **Ficha completa para el administrador y la secretaria.** `GET /api/alumnos/{id}/ficha`, con
     `@Permiso('VER_FICHA_ALUMNO')` y alcance `TODO`, responde 200 con `fichaDelPersonalSchema` (estricto): `alumno`
@@ -249,8 +250,8 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
     RN-21)
 25. **Solo lectura en la web del entrenador.** Las páginas `/panel/mi-horario` y `/panel/mis-alumnos/{id}` no tienen
     campos de texto, ni botones o enlaces para editar, registrar asistencia, cobrar, cambiar horario o subir archivos.
-    Muestran «Para corregir un dato del alumno, avisa a recepción.». _(prueba obligatoria, componentes)_ (P5)
-26. **Ficha en recepción (P6).** En `/panel/alumnos/{id}`, quien tiene `VER_FICHA_ALUMNO` con alcance `TODO` ve la
+    Muestran «Para corregir un dato del alumno, avisa a recepción.». _(prueba obligatoria, componentes)_ (DR-5)
+26. **Ficha en recepción (DR-6).** En `/panel/alumnos/{id}`, quien tiene `VER_FICHA_ALUMNO` con alcance `TODO` ve la
     sección «Ficha», con los datos médicos destacados primero (como en el criterio 24), los datos personales y el
     apoderado, en solo lectura. _(prueba obligatoria, componentes)_ (RN-21)
 27. **Flujo completo.** Una prueba E2E con Playwright: el entrenador ingresa en `/a/{academia}/ingresar` con su DNI,
@@ -274,7 +275,7 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
 - **Alumno con clases de dos entrenadores:** los dos lo ven; cada uno ve solo sus clases en la ficha y solo la asistencia
   de sus clases.
 - **Reasignación de una clase a mitad de mes:** el nuevo entrenador ve la asistencia de esa clase desde el día 1 del mes,
-  también la de antes de la reasignación (P4).
+  también la de antes de la reasignación (DR-4).
 - **Clase sin alumnos:** sale en el horario con «0 alumnos» y una lista vacía.
 - **Sin ficha médica:** `fichaMedica: null`, `avisoMedico: false`; la web dice «Sin ficha médica registrada. Avisa a
   recepción.».
@@ -290,7 +291,7 @@ Se reutilizan, sin copiarlas, las de la [spec 010](../010-mensualidades/spec.md#
 - HU-18 y HU-20: horario semanal y diario con nivel e inscritos; lista de alumnos; ficha en solo lectura con historial.
 - Sección 2.1: ficha «solo los suyos»; asistencia «sus clases»; el entrenador no registra asistencia, no cobra ni ve
   carnets.
-- RNF-05 y Ley 29733: acceso restringido a datos de salud y de menores (P1).
+- RNF-05 y Ley 29733: acceso restringido a datos de salud y de menores (DR-1).
 - D-23 y D-28: cada academia aparte, aunque la persona sea la misma.
 
 ## Reglas para las historias siguientes
@@ -320,7 +321,7 @@ Para documentar en `docs/arquitectura.md` (criterio 28):
     telefono } }` (los textos opcionales en `null`). Errores: los anteriores y 404 `NO_ENCONTRADO`.
   - `GET /api/mis-alumnos/{id}/asistencias?mes=AAAA-MM` → 200 `asistenciaDelMesSchema` (009b). Errores: los anteriores y
     400 `SOLICITUD_INVALIDA` (campo `mes`).
-  - `GET /api/alumnos/{id}/ficha` (P6) → 200 `fichaDelPersonalSchema`:
+  - `GET /api/alumnos/{id}/ficha` (DR-6) → 200 `fichaDelPersonalSchema`:
     `{ alumno: { id, dni, nombres, apellidos, fechaNacimiento, edad, esMenor, telefono, correo, direccion, gradoColegio,
     nivel, estado }, fichaMedica: FichaMedicaVisible | null, apoderado: { nombres, apellidos, dni, parentesco, telefono,
     correo } | null }`. Errores: 401, 403, 404.
@@ -341,15 +342,15 @@ Para documentar en `docs/arquitectura.md` (criterio 28):
 
 - Evaluaciones, nivel por estilo y recomendar cambio de nivel (013, HU-21); fotos y videos (014, HU-22); pagos recibidos
   (019, HU-39); asistencia del propio entrenador (Fase 3, HU-16, D-02).
-- Registrar la asistencia de su clase o ver quién marcó hoy (P5 y P7): la matriz no le da `REGISTRAR_ASISTENCIA`, y el
+- Registrar la asistencia de su clase o ver quién marcó hoy (DR-5 y DR-7): la matriz no le da `REGISTRAR_ASISTENCIA`, y el
   reporte de asistencia por clase (R4) es de la Fase 3.
 - Recuperaciones, días de cierre y asistencias en otro horario en el horario del entrenador (017, 018 y 020; HU-41: «el
   entrenador también la ve en el suyo»).
-- Entrenador suplente o historial de asignaciones por fecha (P4).
-- Datos propios del entrenador (teléfono, especialidad), que la 002 y la 004 dejaron para la 012 (P9).
+- Entrenador suplente o historial de asignaciones por fecha (DR-4).
+- Datos propios del entrenador (teléfono, especialidad), que la 002 y la 004 dejaron para la 012 (DR-9).
 - Editar la ficha médica o los datos del alumno desde cualquier pantalla (ninguna HU lo pide en esta historia).
 - Que el administrador vea el horario de un entrenador como él lo ve (ya tiene `/panel/clases`, 004).
-- Registro en auditoría de quién consulta una ficha (P8).
+- Registro en auditoría de quién consulta una ficha (DR-8).
 - Un límite de peticiones propio: es el pendiente general de la 006 (DT-14 de 006).
 
 ## Impacto en especificaciones anteriores
@@ -357,9 +358,9 @@ Para documentar en `docs/arquitectura.md` (criterio 28):
 - **009 (DT-13, criterio 31):** el alcance `SUS_CLASES` llega por una ruta nueva. `GET /api/alumnos/{id}/asistencias` no
   cambia (el entrenador sigue en 403, criterio 6). `leerDelMes` recibe un filtro opcional de clases (DT-9 del plan) sin
   cambiar la respuesta de la 009b ni de la 011; sus pruebas protegidas no se tocan y se corren por archivo.
-- **004 («Fuera de alcance»):** se cumple el horario del entrenador; los datos propios del entrenador quedan según P9.
-- **005 («Fuera de alcance»):** la ficha con datos médicos para el personal llega con el criterio 21 (P6).
-- **008 (criterio 19) y 009b (criterio 32):** `/panel/alumnos/{id}` suma la sección «Ficha» (P6); lo demás de la página
+- **004 («Fuera de alcance»):** se cumple el horario del entrenador; los datos propios del entrenador no se hacen (DR-9).
+- **005 («Fuera de alcance»):** la ficha con datos médicos para el personal llega con el criterio 21 (DR-6).
+- **008 (criterio 19) y 009b (criterio 32):** `/panel/alumnos/{id}` suma la sección «Ficha» (DR-6); lo demás de la página
   no cambia.
 - **011:** sin cambios. Las rutas nuevas son `GET`, así que el inventario del alumno (criterio 15 de 011) no cambia; el
   alumno recibe 403 en todas (criterios 4 y 21).
@@ -368,61 +369,71 @@ Para documentar en `docs/arquitectura.md` (criterio 28):
 
 ## Riesgos aceptados
 
-- **Asignación sin historial (P4):** quién es el entrenador de una clase es lo que dice `clases.entrenador_id` ahora. El
+- **Asignación sin historial (DR-4):** quién es el entrenador de una clase es lo que dice `clases.entrenador_id` ahora. El
   nuevo entrenador ve la asistencia de esa clase anterior a la reasignación, y el anterior deja de verla. La auditoría de
   la 004 guarda quién reasignó y cuándo.
 - **Datos médicos en el celular del entrenador (RNF-01):** quedan en pantalla mientras la sesión esté abierta (12 horas
   para el personal, 002). Lo mitigan `no-store`, que cerrar sesión limpia la caché de la web (002) y que la ficha solo se
   carga al abrirla.
-- **Lecturas sin auditoría (P8):** como el resto de las lecturas del sistema; RN-22 y RNF-06 piden auditar escrituras.
+- **Lecturas sin auditoría (DR-8):** como el resto de las lecturas del sistema; RN-22 y RNF-06 piden auditar escrituras.
 - **Sin límite de peticiones propio:** como el resto de la API con sesión (DT-14 de 006).
 
 ## Decisiones
 
-- Las decisiones técnicas (DT-1 a DT-20) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa; las
-  acepta el orquestador.
+- Las decisiones técnicas (DT-1 a DT-20) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa; el
+  orquestador las aceptó el 29/11/2026. Las decisiones del responsable (DR-1 a DR-9) están en «Resueltas».
 - Resuelto por los documentos, sin pregunta: el entrenador no registra asistencia ni cobra (sección 2.1); la ficha es de
   solo lectura y los datos médicos van destacados (HU-20, RN-21, 4.6); la ficha del personal es de `ADMIN` y `SECRETARIA`
   con alcance total (sección 2.1); cada clase tiene un solo entrenador (RN-10, modelo de la 004).
 
 ## Preguntas abiertas
 
-Para Bryan, en una sola tanda. Cada una tiene su propuesta, y los criterios usan la propuesta como valor provisional.
+Ninguna. Las nueve preguntas de negocio (P1 a P9) quedaron resueltas: ver «Resueltas».
 
-- **P1. Qué ve el entrenador en la ficha.** HU-20 dice «datos generales, médicos y de alergias»; RN-21 le da los médicos;
-  RNF-05 pide acceso restringido a los datos de salud y de menores. **Propuesta:** nombre, edad, nivel y foto (para
-  reconocerlo en la piscina); la ficha médica completa con el contacto de emergencia; del apoderado, solo nombre,
-  parentesco y teléfono (para una emergencia); y en la lista de la clase, la marca «Aviso médico» cuando hay alergias,
-  enfermedades o medicamentos. No ve DNI, fecha de nacimiento, teléfono, correo, dirección ni colegio del alumno, ni el
-  DNI ni el correo del apoderado, ni pagos. **Alternativa:** lo mismo que recepción (todo), o solo los datos médicos, sin
-  apoderado ni foto. _(Criterios 11, 13 a 15, 17, 24.)_
-- **P2. Quiénes son sus alumnos y si ve los de meses pasados.** **Propuesta:** sus alumnos son los que tienen pagada la
-  mensualidad del mes en curso con al menos una de sus clases; no los clientes, ni quien tiene el pago en verificación,
-  ni los inactivos. Quien deja de ser su alumno (no renovó o se cambió de horario) desaparece de su panel. De un alumno
-  suyo, ve la asistencia del mes en curso y del anterior, como recepción. **Alternativa:** que también vea a sus alumnos
-  de meses pasados, con su ficha, aunque ya no estén en su clase. _(Criterios 1, 5, 14, 16, 19.)_
-- **P3. Asistencia de sus clases o toda.** La matriz dice «Ver reportes de asistencia: sus clases». **Propuesta:** en la
-  ficha, el entrenador ve solo la asistencia y las faltas de sus clases; si el alumno va los martes con otro entrenador,
-  esos días no le salen. **Alternativa:** toda la asistencia del alumno en el mes. _(Criterio 19.)_
-- **P4. Cambio de entrenador y suplente.** El sistema guarda un entrenador por clase, sin fechas. **Propuesta:** vale el
-  de ahora. Si el administrador reasigna la clase, el nuevo entrenador ve a esos alumnos y su asistencia de esa clase
-  desde ese momento, incluida la anterior, y el anterior deja de verlos. No hay suplente: si alguien cubre una clase, el
-  administrador se la reasigna por esos días y luego la devuelve. **Alternativa:** guardar el historial de entrenadores
-  por clase y fecha, con suplentes por día (una historia aparte, más grande). _(Criterio 2; «Riesgos aceptados».)_
-- **P5. Si registra algo desde su panel.** **Propuesta:** no; en la 012 todo es de solo lectura. Las evaluaciones llegan
-  con la 013, las fotos y videos con la 014 y sus pagos recibidos con la 019; la asistencia la sigue marcando recepción
-  (matriz). **Alternativa:** dejarle marcar la asistencia de su clase, lo que cambia la matriz y la 009. _(Criterios 8, 9,
-  25.)_
-- **P6. Ficha con datos médicos también para recepción.** Hoy la ficha de recepción (`/panel/alumnos/{id}`) no muestra
-  los datos médicos ni el apoderado que se guardan en la inscripción. **Propuesta:** sumar en esta historia la sección
-  «Ficha» para el administrador y la secretaria, con todos los datos personales, del apoderado y médicos, en solo
-  lectura. **Alternativa:** dejarla para otra historia y que la 012 sea solo del entrenador. _(Criterios 21 y 26.)_
-- **P7. Quién llegó hoy.** **Propuesta:** la lista de la clase no dice quién marcó asistencia hoy; eso es el reporte R4
-  de la Fase 3. **Alternativa:** mostrar en la lista de la clase de hoy «Llegó 18:05», «Tarde» o «Aún no». _(Fuera de
-  alcance.)_
-- **P8. Registro de quién mira una ficha.** **Propuesta:** no se registra; la auditoría es de escrituras (RN-22).
-  **Alternativa:** registrar cada consulta de una ficha con datos médicos (quién y cuándo), como evidencia para la Ley
-  29733; suma una escritura en cada lectura. _(«Riesgos aceptados».)_
-- **P9. Teléfono y especialidad del entrenador.** La 002 y la 004 dejaron «datos propios del entrenador» para la 012,
-  pero ninguna HU de esta historia los usa. **Propuesta:** no en la 012; si hacen falta, una historia pequeña del
-  administrador. **Alternativa:** agregarlos aquí (migración en `usuarios` y pantalla de usuarios). _(Fuera de alcance.)_
+## Resueltas
+
+Decisiones del responsable. Bryan aprobó la propuesta de cada pregunta el 29/11/2026.
+
+- **DR-1 (pregunta P1). Qué ve el entrenador en la ficha.** HU-20 dice «datos generales, médicos y de alergias»; RN-21 le
+  da los médicos; RNF-05 pide acceso restringido a los datos de salud y de menores. **Decidido por Bryan el 29/11/2026 (la
+  propuesta):** nombre, edad, nivel y foto (para reconocerlo en la piscina); la ficha médica completa con el contacto de
+  emergencia; del apoderado, solo nombre, parentesco y teléfono (para una emergencia); y en la lista de la clase, la
+  marca «Aviso médico» cuando hay alergias, enfermedades o medicamentos. No ve DNI, fecha de nacimiento, teléfono, correo,
+  dirección ni colegio del alumno, ni el DNI ni el correo del apoderado, ni pagos. Alternativa descartada: lo mismo que
+  recepción (todo), o solo los datos médicos, sin apoderado ni foto. _(Criterios 11, 13 a 15, 17 y 24.)_
+- **DR-2 (pregunta P2). Quiénes son sus alumnos y si ve los de meses pasados.** **Decidido por Bryan el 29/11/2026 (la
+  propuesta):** sus alumnos son los que tienen pagada la mensualidad del mes en curso con al menos una de sus clases; no
+  los clientes, ni quien tiene el pago en verificación, ni los inactivos. Quien deja de ser su alumno (no renovó o se
+  cambió de horario) desaparece de su panel. De un alumno suyo, ve la asistencia del mes en curso y del anterior, como
+  recepción. Alternativa descartada: que también vea a sus alumnos de meses pasados, con su ficha, aunque ya no estén en
+  su clase. _(Definición «Alumno del entrenador»; criterios 1, 5, 14, 16 y 19.)_
+- **DR-3 (pregunta P3). Asistencia de sus clases o toda.** La matriz dice «Ver reportes de asistencia: sus clases».
+  **Decidido por Bryan el 29/11/2026 (la propuesta):** en la ficha, el entrenador ve solo la asistencia y las faltas de
+  sus clases; si el alumno va los martes con otro entrenador, esos días no le salen. Alternativa descartada: toda la
+  asistencia del alumno en el mes. _(Definición «Asistencia de sus clases»; criterio 19.)_
+- **DR-4 (pregunta P4). Cambio de entrenador y suplente.** El sistema guarda un entrenador por clase, sin fechas.
+  **Decidido por Bryan el 29/11/2026 (la propuesta):** vale el de ahora. Si el administrador reasigna la clase, el nuevo
+  entrenador ve a esos alumnos y su asistencia de esa clase desde ese momento, incluida la anterior, y el anterior deja de
+  verlos. No hay suplente: si alguien cubre una clase, el administrador se la reasigna por esos días y luego la devuelve.
+  Alternativa descartada: guardar el historial de entrenadores por clase y fecha, con suplentes por día (una historia
+  aparte, más grande). _(Definición «Clases del entrenador»; criterio 2; «Riesgos aceptados»; DT-4.)_
+- **DR-5 (pregunta P5). Si registra algo desde su panel.** **Decidido por Bryan el 29/11/2026 (la propuesta):** no; en la
+  012 todo es de solo lectura. Las evaluaciones llegan con la 013, las fotos y videos con la 014 y sus pagos recibidos con
+  la 019; la asistencia la sigue marcando recepción (matriz). Alternativa descartada: dejarle marcar la asistencia de su
+  clase, lo que cambia la matriz y la 009. _(Criterios 8, 9 y 25.)_
+- **DR-6 (pregunta P6). Ficha con datos médicos también para recepción.** Hoy la ficha de recepción
+  (`/panel/alumnos/{id}`) no muestra los datos médicos ni el apoderado que se guardan en la inscripción. **Decidido por
+  Bryan el 29/11/2026 (la propuesta):** se suma en esta historia la sección «Ficha» para el administrador y la secretaria,
+  con todos los datos personales, del apoderado y médicos, en solo lectura. Alternativa descartada: dejarla para otra
+  historia y que la 012 sea solo del entrenador. _(Criterios 21 y 26; DT-10.)_
+- **DR-7 (pregunta P7). Quién llegó hoy.** **Decidido por Bryan el 29/11/2026 (la propuesta):** la lista de la clase no
+  dice quién marcó asistencia hoy; eso es el reporte R4 de la Fase 3. Alternativa descartada: mostrar en la lista de la
+  clase de hoy «Llegó 18:05», «Tarde» o «Aún no». _(«Fuera de alcance».)_
+- **DR-8 (pregunta P8). Registro de quién mira una ficha.** **Decidido por Bryan el 29/11/2026 (la propuesta):** no se
+  registra; la auditoría es de escrituras (RN-22). Alternativa descartada: registrar cada consulta de una ficha con datos
+  médicos (quién y cuándo), como evidencia para la Ley 29733, con una escritura en cada lectura. _(«Fuera de alcance» y
+  «Riesgos aceptados».)_
+- **DR-9 (pregunta P9). Teléfono y especialidad del entrenador.** La 002 y la 004 dejaron «datos propios del entrenador»
+  para la 012, pero ninguna HU de esta historia los usa. **Decidido por Bryan el 29/11/2026 (la propuesta):** no en la
+  012; si hacen falta, una historia pequeña del administrador. Alternativa descartada: agregarlos aquí (migración en
+  `usuarios` y pantalla de usuarios). _(«Fuera de alcance» e «Impacto en especificaciones anteriores».)_

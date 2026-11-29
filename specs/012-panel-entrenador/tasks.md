@@ -1,14 +1,14 @@
 # 012 · Tareas
 
-Cada tarea indica su rol y los criterios que cubre. Empiezan con la spec aprobada por Bryan (P1 a P9) y las DT del plan
-aceptadas por el orquestador. Los commits de pruebas protegidas dicen «Pruebas protegidas (012): … (en rojo)», y las
-pruebas llevan al inicio `// spec: 012-panel-entrenador (pruebas protegidas)` (DT-20). Si Bryan responde «no» a P6, se
-quitan T7 en su parte de la ficha de recepción, T13 y la parte de recepción de T16.
+Cada tarea indica su rol y los criterios que cubre. Empiezan con la spec aprobada por Bryan el 29/11/2026 (DR-1 a DR-9) y
+DT-1 a DT-20 aceptadas por el orquestador. Los commits de pruebas protegidas dicen «Pruebas protegidas (012): … (en
+rojo)», y las pruebas llevan al inicio `// spec: 012-panel-entrenador (pruebas protegidas)` (DT-20).
 
 ## Aprobación
 
-- [ ] T0 · orquestador y responsable · Bryan responde P1 a P9; el orquestador acepta DT-1 a DT-20 y el especificador
-  ajusta los criterios que cambien.
+- [x] T0 · orquestador y responsable · Bryan responde P1 a P9; el orquestador acepta DT-1 a DT-20. **Hecho
+  (29/11/2026):** Bryan aprobó la propuesta de las nueve (DR-1 a DR-9 de `spec.md`) y el orquestador aceptó DT-1 a DT-20;
+  ningún criterio cambió de contenido.
 
 ## Pruebas protegidas
 
@@ -40,7 +40,7 @@ quitan T7 en su parte de la ficha de recepción, T13 y la parte de recepción de
   (criterios 1 y 2; DT-3, DT-13).
 - [ ] T12 · backend · Filtro de clases en `leerDelMes` y `delMesDelEntrenador`; correr por archivo las pruebas de la
   consulta del mes de la 009b y de la 011 (criterio 19; DT-9).
-- [ ] T13 · backend · `GET /api/alumnos/:id/ficha` con alcance `TODO` (criterio 21; DT-10; P6).
+- [ ] T13 · backend · `GET /api/alumnos/:id/ficha` con alcance `TODO` (criterio 21; DT-10; DR-6).
 - [ ] T14 · backend · Módulo `panel-entrenador`: controladores, alcance, servicios en `REPEATABLE READ`, foto después de
   la transacción, `no-store` y los dos prefijos en `PREFIJOS_SIN_HEAD` (criterios 3 a 8, 10, 11, 14 a 18; DT-1, DT-2,
   DT-6 a DT-8, DT-11, DT-12, DT-14).
