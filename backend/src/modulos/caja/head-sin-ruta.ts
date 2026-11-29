@@ -7,7 +7,7 @@ import { noEncontrado } from './errores';
 /**
  * Las direcciones bajo `/api` sin `HEAD`: la caja (006), los pagos (007b, DT-9 de 006), los alumnos y el carnet (008a, criterio 18; también la
  * renovación de la 010a, que cuelga de `/alumnos`), la asistencia (009a, criterio 18) y las mensualidades y las matrículas (010: el listado y el
- * cambio de horario de la 010b y la 010c), el panel del alumno (011, criterio 16) y el del entrenador (012, criterio 18: `/mi-horario` y `/mis-alumnos`).
+ * cambio de horario de la 010b y la 010c), el panel del alumno (011, criterio 16), el del entrenador (012, criterio 18: `/mi-horario` y `/mis-alumnos`) y los cambios de nivel (013, criterio 25: `/cambios-de-nivel`; las evaluaciones cuelgan de `/mis-alumnos`, `/alumnos` y `/mi-panel`).
  */
 export const PREFIJOS_SIN_HEAD: readonly string[] = [
   '/cajas',
@@ -20,6 +20,7 @@ export const PREFIJOS_SIN_HEAD: readonly string[] = [
   '/asistencias',
   '/mensualidades',
   '/matriculas',
+  '/cambios-de-nivel',
 ];
 
 /**

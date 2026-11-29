@@ -4,6 +4,7 @@
 //   @SesionActual() sesion: SesionVerificada  cuando el servicio necesita también la versión de token;
 //   bloquearActorVigente(tx, …)  como primera sentencia de toda transacción que escribe a pedido de un usuario de la academia
 //   (criterios 56 y 57: quien pide sigue vigente, con su fila bloqueada, y 401 `NO_AUTENTICADO` si no).
+//   exigirCeldaDelPermiso(sesion, permiso, alcance)  el alcance de la ruta en la primera línea del manejador (spec 013, DT-13): 403 `SIN_PERMISO` si la celda del rol no es esa.
 export {
   type ActorParaBloquear,
   actorDeSesion,
@@ -18,3 +19,4 @@ export { instalarProteccionDeAcademia } from './proteccion-academia';
 export { SesionAcademiaService } from './sesion-academia.service';
 export type { SesionVerificada, UsuarioAutenticado } from './tipos';
 export { SesionActual, UsuarioActual } from './usuario-actual.decorator';
+export { exigirCeldaDelPermiso } from './alcance';
