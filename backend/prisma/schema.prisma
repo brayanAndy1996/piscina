@@ -67,24 +67,26 @@ model Academia {
   creadaEn         DateTime       @default(now()) @map("creada_en") @db.Timestamptz(3)
   actualizadaEn    DateTime       @default(now()) @map("actualizada_en") @db.Timestamptz(3)
 
-  auditoria       Auditoria[]
-  configuraciones Configuracion[]
-  usuarios        Usuario[]
-  planes          Plan[]
-  clases          Clase[]
-  alumnos         Alumno[]
-  apoderados      Apoderado[]
-  fichasMedicas   FichaMedica[]
-  consentimientos Consentimiento[]
-  solicitudes     SolicitudInscripcion[]
-  matriculas      Matricula[]
-  matriculaClases MatriculaClase[]
-  cajas           Caja[]
-  movimientosCaja MovimientoCaja[]
-  cierresCaja     CierreCaja[]
-  pagos           Pago[]
-  asistencias     Asistencia[]
-  inasistencias   Inasistencia[]
+  auditoria              Auditoria[]
+  configuraciones        Configuracion[]
+  usuarios               Usuario[]
+  planes                 Plan[]
+  clases                 Clase[]
+  alumnos                Alumno[]
+  apoderados             Apoderado[]
+  fichasMedicas          FichaMedica[]
+  consentimientos        Consentimiento[]
+  solicitudes            SolicitudInscripcion[]
+  matriculas             Matricula[]
+  matriculaClases        MatriculaClase[]
+  cajas                  Caja[]
+  movimientosCaja        MovimientoCaja[]
+  cierresCaja            CierreCaja[]
+  pagos                  Pago[]
+  asistencias            Asistencia[]
+  inasistencias          Inasistencia[]
+  evaluaciones           Evaluacion[]
+  solicitudesCambioNivel SolicitudCambioNivel[]
 
   @@map("academias")
 }
@@ -178,17 +180,20 @@ model Usuario {
   creadoEn         DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn    DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia               Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  clases                 Clase[]
-  alumnos                Alumno[]
-  cajasAbiertas          Caja[]                 @relation("CajaAbiertaPor")
-  movimientosCaja        MovimientoCaja[]
-  cierresCerrados        CierreCaja[]           @relation("CierreCerradoPor")
-  cierresReabiertos      CierreCaja[]           @relation("CierreReabiertoPor")
-  pagosRegistrados       Pago[]                 @relation("PagoRegistradoPor")
-  pagosVerificados       Pago[]                 @relation("PagoVerificadoPor")
-  asistenciasRegistradas Asistencia[]           @relation("AsistenciaRegistradaPor")
-  solicitudesRegistradas SolicitudInscripcion[] @relation("SolicitudRegistradaPor")
+  academia                 Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  clases                   Clase[]
+  alumnos                  Alumno[]
+  cajasAbiertas            Caja[]                 @relation("CajaAbiertaPor")
+  movimientosCaja          MovimientoCaja[]
+  cierresCerrados          CierreCaja[]           @relation("CierreCerradoPor")
+  cierresReabiertos        CierreCaja[]           @relation("CierreReabiertoPor")
+  pagosRegistrados         Pago[]                 @relation("PagoRegistradoPor")
+  pagosVerificados         Pago[]                 @relation("PagoVerificadoPor")
+  asistenciasRegistradas   Asistencia[]           @relation("AsistenciaRegistradaPor")
+  solicitudesRegistradas   SolicitudInscripcion[] @relation("SolicitudRegistradaPor")
+  evaluacionesHechas       Evaluacion[]
+  recomendacionesDeNivel   SolicitudCambioNivel[] @relation("RecomendacionDelEntrenador")
+  recomendacionesResueltas SolicitudCambioNivel[] @relation("RecomendacionResueltaPor")
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -366,17 +371,19 @@ model Alumno {
   creadoEn            DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn       DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia        Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  usuario         Usuario?               @relation(fields: [academiaId, usuarioId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  apoderados      Apoderado[]
-  fichasMedicas   FichaMedica[]
-  consentimientos Consentimiento[]
-  solicitudes     SolicitudInscripcion[]
-  matriculas      Matricula[]
-  movimientosCaja MovimientoCaja[]
-  pagos           Pago[]
-  asistencias     Asistencia[]
-  inasistencias   Inasistencia[]
+  academia               Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario                Usuario?               @relation(fields: [academiaId, usuarioId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  apoderados             Apoderado[]
+  fichasMedicas          FichaMedica[]
+  consentimientos        Consentimiento[]
+  solicitudes            SolicitudInscripcion[]
+  matriculas             Matricula[]
+  movimientosCaja        MovimientoCaja[]
+  pagos                  Pago[]
+  asistencias            Asistencia[]
+  inasistencias          Inasistencia[]
+  evaluaciones           Evaluacion[]
+  solicitudesCambioNivel SolicitudCambioNivel[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -818,4 +825,73 @@ model Inasistencia {
   @@index([academiaId, alumnoId, fecha])
   @@index([academiaId, matriculaId])
   @@map("inasistencias")
+}
+
+enum EstadoSolicitudCambioNivel {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+
+  @@map("estado_solicitud_cambio_nivel")
+}
+
+/// Lo que un entrenador registra cada mes de un alumno (013, HU-21, D-12): el nivel de cada estilo, la resistencia y la respiración (`NivelNatacion` o nulo: «Sin evaluar»),
+/// los tiempos de 25 m y de 50 m en centésimas de segundo y las observaciones. Una fila por alumno, mes y entrenador (DR-3). La crea y la corrige solo el entrenador, solo
+/// durante el mes (la regla vive en la API, DT-16); no se borra. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de los nueve campos y `actualizado_en`. Los CHECK
+/// (mes, año, tiempos, observaciones y evaluación no vacía) y las políticas de RLS van a mano en la migración.
+model Evaluacion {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId    String         @map("academia_id") @db.Uuid
+  alumnoId      String         @map("alumno_id") @db.Uuid
+  entrenadorId  String         @map("entrenador_id") @db.Uuid
+  anio          Int            @db.SmallInt
+  mes           Int            @db.SmallInt
+  nivelCrol     NivelNatacion? @map("nivel_crol")
+  nivelEspalda  NivelNatacion? @map("nivel_espalda")
+  nivelPecho    NivelNatacion? @map("nivel_pecho")
+  nivelMariposa NivelNatacion? @map("nivel_mariposa")
+  resistencia   NivelNatacion?
+  respiracion   NivelNatacion?
+  tiempo25mCs   Int?           @map("tiempo_25m_cs")
+  tiempo50mCs   Int?           @map("tiempo_50m_cs")
+  observaciones String?
+  creadoEn      DateTime       @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime       @map("actualizado_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, alumnoId, anio, mes, entrenadorId], map: "evaluaciones_alumno_mes_entrenador_key")
+  @@index([academiaId, entrenadorId])
+  @@map("evaluaciones")
+}
+
+/// La recomendación de un entrenador de subir o bajar a un alumno de nivel (013, HU-21, D-07). Como mucho una `PENDIENTE` por alumno (índice único parcial
+/// `solicitudes_cambio_nivel_una_pendiente_key`, que Prisma no modela) y se resuelve una sola vez (trigger `solicitudes_cambio_nivel_se_resuelve_una_vez`): `PENDIENTE` pasa
+/// a `APROBADA` o `RECHAZADA` con quién y cuándo resolvió. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de la resolución; los CHECK y las políticas van a mano.
+model SolicitudCambioNivel {
+  id             String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String                     @map("academia_id") @db.Uuid
+  alumnoId       String                     @map("alumno_id") @db.Uuid
+  entrenadorId   String                     @map("entrenador_id") @db.Uuid
+  nivelActual    NivelNatacion              @map("nivel_actual")
+  nivelPropuesto NivelNatacion              @map("nivel_propuesto")
+  motivo         String
+  estado         EstadoSolicitudCambioNivel @default(PENDIENTE)
+  resueltaPor    String?                    @map("resuelta_por") @db.Uuid
+  resueltaEn     DateTime?                  @map("resuelta_en") @db.Timestamptz(3)
+  motivoRechazo  String?                    @map("motivo_rechazo")
+  creadoEn       DateTime                   @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime                   @map("actualizado_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation("RecomendacionDelEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  resolutor  Usuario? @relation("RecomendacionResueltaPor", fields: [academiaId, resueltaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@index([academiaId, alumnoId, creadoEn])
+  @@map("solicitudes_cambio_nivel")
 }

@@ -154,6 +154,29 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'inasistencias', columna: null, privilegio: 'INSERT' },
     { tabla: 'inasistencias', columna: 'asistencia_id', privilegio: 'UPDATE' },
     { tabla: 'inasistencias', columna: 'cubierta_en', privilegio: 'UPDATE' },
+    // Historia 013 (criterios 1 y 2): `evaluaciones` (se crea y se corrige: `UPDATE` solo de sus nueve campos y de `actualizado_en`; quién, a quién y de qué mes no cambian; sin
+    // `DELETE`) y `solicitudes_cambio_nivel` (se crea y se resuelve una sola vez: `UPDATE` solo de la resolución; sin `DELETE`).
+    { tabla: 'evaluaciones', columna: null, privilegio: 'SELECT' },
+    { tabla: 'evaluaciones', columna: null, privilegio: 'INSERT' },
+    ...[
+      'nivel_crol',
+      'nivel_espalda',
+      'nivel_pecho',
+      'nivel_mariposa',
+      'resistencia',
+      'respiracion',
+      'tiempo_25m_cs',
+      'tiempo_50m_cs',
+      'observaciones',
+      'actualizado_en',
+    ].map((columna) => ({ tabla: 'evaluaciones', columna, privilegio: 'UPDATE' })),
+    { tabla: 'solicitudes_cambio_nivel', columna: null, privilegio: 'SELECT' },
+    { tabla: 'solicitudes_cambio_nivel', columna: null, privilegio: 'INSERT' },
+    ...['estado', 'resuelta_por', 'resuelta_en', 'motivo_rechazo', 'actualizado_en'].map((columna) => ({
+      tabla: 'solicitudes_cambio_nivel',
+      columna,
+      privilegio: 'UPDATE',
+    })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
