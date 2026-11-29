@@ -365,7 +365,7 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 
 La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`specs/010d-inscripcion-mes-siguiente/`](specs/010d-inscripcion-mes-siguiente/spec.md), todas unidas a `main`) está en [`specs/010-mensualidades/`](specs/010-mensualidades/spec.md). Su estado está en [`specs/backlog.md`](specs/backlog.md).
 
-**011 · Panel del alumno y apoderado** está construida y pendiente de unir a `main` (28/11/2026). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas), la revisión (siete menores corregidos) y la suite completa (19 444 pasan, 0 fallan y 95 se saltan; el E2E, 7 de 7, y 10 de 10 con las pruebas del sembrador). Trae:
+**011 · Panel del alumno y apoderado** está unida a `main` (29/11/2026, PR #24). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas), la revisión (siete menores corregidos) y la suite completa (19 444 pasan, 0 fallan y 95 se saltan; el E2E, 7 de 7, y 10 de 10 con las pruebas del sembrador). Trae:
 
 - **El panel en `/panel`** para el alumno y su apoderado, que usan la misma cuenta: sus datos (nombres, DNI, edad y nivel), su mensualidad (estado, plan, días y horas de las clases, clases usadas y restantes, vencimiento y el mes siguiente) y su asistencia del mes, día por día, con **Puntual**, **Tarde** o **Falta**. El mes se elige entre los que tuvo mensualidad.
 - **Solo su alumno:** `GET /api/mi-panel` y `GET /api/mi-panel/asistencias` no reciben ningún id; el alumno sale de la sesión. Ningún id, parámetro, cuerpo o cabecera muestra a otro alumno ni a otra academia.
