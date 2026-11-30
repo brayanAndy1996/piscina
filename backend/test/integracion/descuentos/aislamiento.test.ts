@@ -387,10 +387,19 @@ describe('ids y actor vigente de las escrituras (criterio 5)', () => {
   });
 
   const A = () => esc.e.A.id;
-  const instantanea = async () => ({
-    tablas: await instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]),
-    auditoria: JSON.stringify(await leerAuditoriaDeAcademia(A())),
-  });
+  /**
+   * Foto de todas las tablas de A y B más la auditoría de A. Con `actorId`, se omite solo la fila de ese usuario en
+   * `usuarios` (el cambio previsto del actor, que la propia prueba hace); todo lo demás se sigue comparando.
+   */
+  const instantanea = async (actorId?: string) => {
+    const tablas = await instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]);
+    if (actorId) {
+      tablas['usuarios'] = (tablas['usuarios'] ?? []).filter(
+        (fila) => (JSON.parse(fila) as { id?: string }).id !== actorId,
+      );
+    }
+    return { tablas, auditoria: JSON.stringify(await leerAuditoriaDeAcademia(A())) };
+  };
 
   describe('un id que no es UUID, que no existe o de otra academia responde el mismo 404, con el mismo cuerpo, sin escribir', () => {
     it('PATCH /api/descuentos/{id}', async () => {
@@ -508,7 +517,7 @@ describe('ids y actor vigente de las escrituras (criterio 5)', () => {
       const x = await crearUsuarioDePrueba({ academiaId: A(), rol: peticion.rol });
       const cookieX = cookieDeUsuario(x, AHORA_015);
       const enviar = await peticion.preparar();
-      const antes = await instantanea();
+      const antes = await instantanea(x.id);
       const versionAntes = (await leerUsuario(A(), x.id))?.version_token ?? 0;
 
       const { resultado, esperoElBloqueo } = await conFilaRetenida({
@@ -529,7 +538,7 @@ describe('ids y actor vigente de las escrituras (criterio 5)', () => {
       const fila = await leerUsuario(A(), x.id);
       expect(fila?.estado).toBe(estado);
       expect(fila?.version_token).toBe(versionAntes + 1);
-      expect(await instantanea(), 'no se escribe ni se audita nada').toEqual(antes);
+      expect(await instantanea(x.id), 'no se escribe ni se audita nada').toEqual(antes);
     });
 
     it.each(PETICIONES.map((peticion, indice) => ({ indice, nombre: peticion.nombre })))(
@@ -548,7 +557,7 @@ describe('ids y actor vigente de las escrituras (criterio 5)', () => {
     it('el 401 también gana a un alta válida: el actor desactivado no crea el código', async () => {
       const x = await crearUsuarioDePrueba({ academiaId: A(), rol: 'ADMIN' });
       const cookieX = cookieDeUsuario(x, AHORA_015);
-      const antes = await instantanea();
+      const antes = await instantanea(x.id);
 
       const { resultado, esperoElBloqueo } = await conFilaRetenida({
         academiaId: A(),
@@ -560,7 +569,8 @@ describe('ids y actor vigente de las escrituras (criterio 5)', () => {
 
       expect(esperoElBloqueo).toBe(true);
       expect([resultado.status, resultado.body?.['codigo']]).toEqual([401, 'NO_AUTENTICADO']);
-      expect(await instantanea()).toEqual(antes);
+      expect((await leerUsuario(A(), x.id))?.estado).toBe('INACTIVO');
+      expect(await instantanea(x.id)).toEqual(antes);
       expect((await leerDescuentos(A())).map((d) => d.codigo)).not.toContain('ALTAVALIDA');
     });
   });

@@ -142,11 +142,21 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
 
   describe.each(CASOS)('$nombre', (caso) => {
     const idReal = (): string => (caso.recurso === 'codigo' ? recursos.codigo.id : recursos.solicitud.solicitudId);
+    // Un GET no puede llevar cuerpo (fetch lanza TypeError): su variante «inválida» manda un parámetro de consulta
+    // que la ruta no admite; el resto de las rutas mandan el cuerpo inválido.
     const pedir = (cookie: string | undefined, ruta: string, invalido = false) =>
-      ctx.http.enviar(caso.metodo, ruta, {
-        cookie,
-        cuerpo: invalido ? (caso.cuerpoInvalido ?? { otraClave: 1 }) : caso.cuerpo?.(recursos),
-      });
+      caso.metodo === 'GET'
+        ? ctx.http.enviar(
+            caso.metodo,
+            invalido ? `${ruta}${ruta.includes('?') ? '&' : '?'}filtroInexistente=1` : ruta,
+            {
+              cookie,
+            },
+          )
+        : ctx.http.enviar(caso.metodo, ruta, {
+            cookie,
+            cuerpo: invalido ? (caso.cuerpoInvalido ?? { otraClave: 1 }) : caso.cuerpo?.(recursos),
+          });
     const pedirComo = (rol: Rol, ruta: string, invalido = false) => pedir(cookieDe(rol), ruta, invalido);
     const caminos = (): string[] =>
       caso.recurso === 'ninguno'

@@ -389,6 +389,9 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           planId: esc.e.plan.id,
           claseIds: [esc.e.lunes.id],
           mes: { anio: 2026, mes: 9 },
+          // Una matrícula FINALIZADA de un mes pasado ya no tiene reserva (el CHECK matriculas_reserva_dentro_del_mes
+          // no admite una reserva fuera del mes).
+          reservaVenceEn: null,
         });
         await sembrarUsoDelCodigo(A(), vieja.matriculaId, codigo, 'FINALIZADA');
 

@@ -379,7 +379,7 @@ describe('usos y pagos de los códigos de descuento (criterios 25 a 27)', () => 
       const cobro = await cobrar(rechazada, '38.00');
 
       expect(resumen(cobro), cobro.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(cobro)['claseIds']).toEqual([esc.e.lunes.id]);
+      expect(detallesDe(cobro)['clasesSinCupo']).toEqual([esc.e.lunes.id]);
     });
 
     it('el reintento de cobro con la misma clave tras el 409 de uso agotado no deja nada, y al quedar un uso libre se paga con descuento', async () => {

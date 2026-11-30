@@ -541,7 +541,13 @@ describe('criterio 1: privilegios y RLS de descuentos como aquagestion_app', () 
       academiaId: e.A.id,
     });
 
-    expect((lectura.rows as { id: string }[]).map((fila) => fila.id)).toEqual([deA.id]);
+    // La academia A se comparte en el describe (otras pruebas siembran filas suyas): se espera exactamente lo que la
+    // base guarda de A, que incluye la fila de esta prueba y ninguna de B.
+    const idsLeidos = (lectura.rows as { id: string }[]).map((fila) => fila.id).sort();
+    const idsDeA = (await leerDescuentos(e.A.id)).map((fila) => fila.id).sort();
+    expect(idsDeA).toContain(deA.id);
+    expect(idsLeidos).toEqual(idsDeA);
+    for (const filaDeB of await leerDescuentos(e.B.id)) expect(idsLeidos).not.toContain(filaDeB.id);
     expect(cambio.rowCount, 'el UPDATE de una fila de B no afecta ninguna fila').toBe(0);
     expect(await leerDescuentos(e.B.id)).toEqual(antesB);
     await expect(
