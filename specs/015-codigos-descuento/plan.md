@@ -1,0 +1,200 @@
+# 015 · Plan técnico
+
+Una sola entrega (propuesta, DR-12), de ruta crítica, sobre la 014a en `main`. Una migración (tabla `descuentos` y tres
+columnas en `matriculas`), un módulo nuevo (`descuentos`), cinco rutas nuevas, un campo opcional en cinco entradas
+existentes, una clave opcional en las respuestas que muestran el total, las pantallas del administrador, del formulario
+y de recepción, y un cambio a pruebas protegidas (A1 de `spec.md`).
+
+**Estado:** borrador (30/11/2026). Las DT las acepta el orquestador; las DR y A1, Bryan.
+
+## Módulos afectados
+
+- `backend/prisma/schema.prisma` y `backend/prisma/migrations/<marca>_descuentos/migration.sql` (criterios 1 y 2).
+- `backend/src/infraestructura/prisma/privilegios-app.ts` y `scripts/lib/rol-app.mjs`: `descuentos` y el `UPDATE` de
+  las tres columnas de `matriculas`.
+- `backend/src/modulos/descuentos/` (nuevo; DT-19):
+  - `dominio/` (puro, sin Nest ni base): `estado.ts` (`estadoDelDescuento(fila, usos, hoy)`), `vigencia.ts`
+    (`vigenteEn(fila, hoy)`), `validacion.ts` (`decidirDescuento(fila, contexto)` → motivo o `null`, en el orden de la
+    definición);
+  - `aplicacion.ts` (sin Nest, lo usan los otros módulos): `bloquearDescuentos(tx, ids)` (una sentencia
+    `… WHERE academia_id = $1 AND id = ANY($2) ORDER BY id FOR UPDATE`), `buscarPorTexto(tx, texto)` (normaliza y busca
+    sin bloquear; devuelve el id para bloquearlo), `contarUsos(tx, descuentoId, ahora, { alumnoId?, excluirMatriculaId? })`,
+    `exigirDescuento(tx, { texto, planId, alumnoId?, ahora })` (busca, bloquea, valida y devuelve el descuento aplicado),
+    `exigirUsoAlVolverAPagar(tx, matricula, ahora)` (criterio 27, DT-14) y `escribirDescuentoAplicado(tx, matriculaId, …)`;
+  - `lectura.ts`: la lista con usos, usos confirmados y monto descontado (criterio 8; DT-17);
+  - `descuentos.service.ts` (alta y `PATCH`, criterios 6 a 10), `descuentos.controller.ts` (`@Controller('descuentos')`),
+    `errores.ts` y `descuentos.module.ts`, registrado en `app.module.ts`; `index.ts` reexporta `aplicacion.ts`.
+- `backend/src/modulos/pagos/`: `dominio/total.ts` (DT-5); `cobros.service.ts` y `pagos.controller.ts` (o un
+  `descuento-solicitud.service.ts` en el mismo módulo) para `PUT`/`DELETE /api/solicitudes/{id}/descuento` (DT-9);
+  `cobros.service.ts` y `comprobante.service.ts` llaman a `exigirUsoAlVolverAPagar` después de `exigirCupoDeLaMatricula`;
+  `ticket.service.ts`, `verificacion.service.ts` (bandeja) y `bloqueos.ts` (leen las columnas del descuento).
+- `backend/src/modulos/inscripciones/`: `dominio/cotizacion.ts` sin cambios; `inscripciones.service.ts` (cotización y
+  envío con el código, DT-12), `seguimiento.service.ts`, `panel-solicitudes.ts` y `lectura.ts` (el `descuento?` de las
+  vistas).
+- `backend/src/modulos/mensualidades/`: `renovacion.service.ts`, `renovacion-comprobante.service.ts` y `nucleo.ts`
+  (cotización, registro y `esElMismoPedido` con el código; DT-13).
+- `backend/src/modulos/caja/head-sin-ruta.ts`: `'/descuentos'` en `PREFIJOS_SIN_HEAD`.
+- `packages/contratos/src/descuentos.ts` (nuevo) y los cambios de `inscripcion.ts`, `mensualidades.ts`, `pagos.ts` y
+  `solicitudes.ts` (criterio 32).
+- `frontend/src/modulos/descuentos/` (nuevo: `PaginaDescuentos.tsx`, `DialogoDescuento.tsx`, `api.ts`, `hooks.ts`);
+  `frontend/src/modulos/inscripcion/` (el campo del código en el resumen), la página de seguimiento, el panel de
+  solicitudes, el diálogo del cobro, la bandeja, `DialogoRenovar.tsx` y el ticket; `frontend/src/modulos/panel/PaginaPanel.tsx`
+  y `frontend/src/rutas/Rutas.tsx` (`/panel/descuentos`).
+- `backend/prisma/semilla/` (criterio 36), `e2e/pruebas/descuentos.spec.ts` y `e2e/utilidades/sembrar-descuentos.ts`
+  (criterio 37).
+- Pruebas protegidas que cambian (A1): `privilegios-app.test.ts`, `rol-app-ronda3.test.mjs`, `sembradores.ts` y
+  `migraciones.test.mjs`.
+- `docs/arquitectura.md`, `docs/guia-local-windows.md`, `README.md` y `specs/backlog.md` (criterio 38, documentador).
+
+## Diseño
+
+### Tabla y columnas (criterios 1 y 2)
+
+```sql
+CREATE TYPE tipo_descuento AS ENUM ('PORCENTAJE', 'MONTO_FIJO');
+
+CREATE TABLE descuentos (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), academia_id uuid NOT NULL REFERENCES academias(id),
+  codigo text NOT NULL, descripcion text, tipo tipo_descuento NOT NULL, valor numeric(10,2) NOT NULL,
+  fecha_inicio date NOT NULL, fecha_fin date NOT NULL, usos_maximos integer NOT NULL, usos_por_alumno smallint,
+  plan_ids uuid[], activo boolean NOT NULL, creado_por uuid NOT NULL,
+  creado_en timestamptz(3) NOT NULL, actualizado_en timestamptz(3) NOT NULL,
+  CONSTRAINT descuentos_academia_id_codigo_key UNIQUE (academia_id, codigo),
+  CONSTRAINT descuentos_academia_id_id_key UNIQUE (academia_id, id),
+  CONSTRAINT descuentos_creado_por_fkey FOREIGN KEY (academia_id, creado_por) REFERENCES usuarios (academia_id, id),
+  CONSTRAINT descuentos_codigo_formato CHECK (codigo ~ '^[A-Z0-9]{4,20}$'),
+  CONSTRAINT descuentos_valor_por_tipo CHECK (valor <> 'NaN' AND (
+    (tipo = 'PORCENTAJE' AND valor = trunc(valor) AND valor BETWEEN 1 AND 99) OR
+    (tipo = 'MONTO_FIJO' AND valor >= 0.01 AND valor <= 99999.99))),
+  -- fechas, usos, descripción visible y forma de plan_ids (array_ndims = 1, array_lower = 1, 1 a 50, sin NULL ni repetidos)
+  ...
+);
+ALTER TABLE matriculas
+  ADD COLUMN descuento_id uuid, ADD COLUMN descuento_tipo tipo_descuento, ADD COLUMN descuento_valor numeric(10,2),
+  ADD CONSTRAINT matriculas_descuento_fkey FOREIGN KEY (academia_id, descuento_id) REFERENCES descuentos (academia_id, id),
+  ADD CONSTRAINT matriculas_descuento_completo CHECK (...);
+```
+
+El trigger `descuentos_planes_de_la_academia` comprueba `NOT EXISTS (SELECT 1 FROM unnest(NEW.plan_ids) p WHERE NOT
+EXISTS (SELECT 1 FROM planes WHERE academia_id = NEW.academia_id AND id = p))` y lanza 23503 con el nombre del trigger.
+Como `planes` no tiene `DELETE` (004), la regla no se rompe después. Los `CHECK` van a mano en la migración (Prisma no
+los genera). RLS y privilegios como en 013; `matriculas` solo gana el `UPDATE` de las tres columnas.
+
+### Total (criterios 11 a 13; DT-5)
+
+`totalACobrar(matricula)` recibe, además de `montoCalculado` y `montoAjustado`, `descuento: { tipo, valor } | null` y,
+si hay descuento, `precioPlan`, `clasesPorMesPlan` y `clasesTotales`:
+
+1. Sin descuento: lo de hoy (`calcularTotal` con `montoCalculado` o el ajuste). No cambia ninguna prueba de la 007.
+2. Con descuento: `base = montoAjustado ?? baseProporcional(precioPlan, clasesPorMesPlan, clasesTotales)`;
+   `total = calcularTotal({ base, descuento })`; si `total < 1`, `total = 1`.
+3. `montoDescontado = totalSinDescuento − total` (los dos enteros). `totalSinDescuento` es el paso 1.
+
+`calcularTotal` (criterio 10 de 005, protegido) no cambia: el tope de S/ 1 vive en `totalACobrar`. Toda lectura que
+muestra un total (seguimiento, panel, bandeja, ticket, respuestas de cobro y renovación) arma esos datos desde la
+matrícula con la misma función, en `pagos/dominio/total.ts` (y un ayudante `descuentoAplicadoDe(matricula)` que da
+`descuentoAplicadoSchema`).
+
+### Validar y aplicar (criterios 14 a 17; DT-3, DT-4, DT-8)
+
+`exigirDescuento(tx, { texto, planId, alumnoId?, ahora, excluirMatriculaId? })`:
+
+1. `normalizarCodigoDescuento(texto)`; si no es válido → `NO_EXISTE`.
+2. Busca `(academia_id, codigo)` en la academia de `tx` (la RLS lo refuerza); si no hay fila → `NO_EXISTE`.
+3. `bloquearDescuentos(tx, [id])` y vuelve a leer la fila bloqueada.
+4. `decidirDescuento` con la fila, `hoyEnLima(ahora)`, el plan y los usos (`contarUsos` después del bloqueo):
+   `NO_EXISTE` (inactivo) → `NO_VIGENTE` → `NO_APLICA_AL_PLAN` → `AGOTADO` → `LIMITE_DEL_ALUMNO` (si hay `alumnoId`).
+5. Devuelve `{ id, codigo, tipo, valor }`; quien llama lo escribe en la matrícula.
+
+`contarUsos` es una sola consulta:
+
+```sql
+SELECT count(*) AS usos, count(*) FILTER (WHERE m.alumno_id = $alumno) AS usos_alumno
+  FROM matriculas m
+ WHERE m.academia_id = $academia AND m.descuento_id = $descuento AND m.id <> coalesce($excluir, '00000000-…')
+   AND (m.estado IN ('VIGENTE', 'FINALIZADA')
+        OR (m.estado = 'RESERVADA' AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > $ahora)))
+```
+
+La cotización usa los pasos 1, 2 y 4 sin bloquear (lectura informativa, sin `LIMITE_DEL_ALUMNO` en la pública).
+
+### Integración en cada flujo (criterios 18 a 30)
+
+| Flujo | Dónde se valida | Bloqueo del código | Dónde va el 409 |
+| --- | --- | --- | --- |
+| Cotización pública (005, 010d) | después de plan, selección y clases del mes | no | al final |
+| Envío público y de recepción | después del cupo, con el alumno por DNI si existe | después de `bloquearClasesParaCupo` | tras `SIN_CUPO`, antes de `MONTO_CAMBIO` |
+| `PUT …/descuento` | después del estado | después de `pagos` (no toca clases) | tras `SOLICITUD_NO_AJUSTABLE` |
+| Cobro o comprobante tras un rechazo | `exigirUsoAlVolverAPagar`, solo usos | después de clases, antes de la caja | tras `SIN_CUPO` |
+| Cotización de la renovación | después de la oferta | no | al final, con `LIMITE_DEL_ALUMNO` |
+| Renovación en efectivo o comprobante | en `nucleo.ts`, con el alumno | después de clases, antes de la caja | tras `SIN_CUPO`, antes de `MONTO_*` |
+
+- **«Ahora».** Las rutas públicas usan el instante único de la petición (DT-6 de 010d); las de sesión, el leído después de
+  los bloqueos.
+- **Montos comparados.** El envío compara `montoMostrado` con `totalACobrar` de la matrícula que va a escribir (con el
+  descuento); la renovación, igual; el cobro y el comprobante ya comparan con `totalACobrar`, que ahora incluye el
+  descuento.
+- **`PUT …/descuento`.** Toma las filas como el ajuste (`bloquearFilasDelCobro` sin clases): actor → consultivo del DNI →
+  `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos`; después, `bloquearDescuentos` con el código anterior y
+  el nuevo en una sola sentencia ordenada por id; valida el nuevo con `excluirMatriculaId` = esta matrícula; escribe y
+  audita. `DELETE` no valida nada más que el estado.
+- **Reintento tras un rechazo (DT-14).** `exigirUsoAlVolverAPagar(tx, matricula, ahora)`: si la matrícula tiene
+  `descuento_id`, bloquea el código y cuenta usos sin esta matrícula (que está `CANCELADA`): `AGOTADO` si los del código
+  llegaron al máximo, `LIMITE_DEL_ALUMNO` si los del alumno llegaron al suyo. No mira `activo`, fechas ni planes.
+- **Verificación de un pago pendiente.** Sin cambios: la aprobación usa el pago y la matrícula, y no toca `descuentos`
+  (criterio 25).
+- **`PATCH` del código.** `bloquearActorVigente` → `bloquearDescuentos([id])` → `contarUsos` con «ahora» → validar el
+  resultado completo → `UPDATE` de los campos que cambian → `DESCUENTO_ACTUALIZADO`.
+
+### Lecturas (criterios 8 y 31; DT-6, DT-17)
+
+- La lista lee los códigos y, en una segunda consulta, las matrículas con `descuento_id` de esos códigos que son uso,
+  con sus datos de la base y si tienen un pago `CONFIRMADO`; el monto descontado se suma en la API con `totalACobrar`.
+- Las respuestas del criterio 31 suman `descuento` solo si la matrícula lo tiene: los esquemas lo declaran con
+  `.optional()` y la API no escribe la clave cuando es `null`.
+
+### Web (criterios 33 a 35)
+
+- La página del administrador usa TanStack Query con la identidad de la sesión en la clave
+  (`['descuentos', nombreCorto, usuarioId]`) y vuelve a pedir la lista después de cada alta o edición.
+- El formulario guarda el código normalizado aplicado y la cotización con descuento; cambiar el plan, las clases o el
+  mes descarta la cotización y vuelve a cotizar con el código.
+- Recepción usa `PUT`/`DELETE …/descuento` y vuelve a pedir la solicitud; el cobro muestra el `monto` que trae la API.
+
+## Decisiones
+
+| Decisión | Alternativa descartada | Motivo |
+| --- | --- | --- |
+| DT-1. Planes del código en `plan_ids uuid[]` (nulo = todos), con `CHECK` de forma y un trigger que exige planes de la academia. | Tabla `descuento_planes` con llaves compuestas. | La tabla necesita `DELETE` para editar los planes, y «ninguna tabla tiene `DELETE`» salvo `matricula_clases` está fijado en pruebas protegidas; los planes no se borran (004), así que el trigger basta. |
+| DT-2. El descuento aplicado (`descuento_id`, `descuento_tipo`, `descuento_valor`) va en `matriculas`. | Columnas en `pagos` como el modelo 9.1 (`monto_bruto`, `monto_descuento`, `monto_neto`). | El total se decide en la matrícula (ajuste y total de la 007); un pago rechazado y su reintento comparten la matrícula; `pagos` no admite `UPDATE` del monto. |
+| DT-3. Usos calculados al leer con la regla de «ocupa» de la 005, más `FINALIZADA`. | Contador `usos_actuales` en `descuentos`. | Un contador debería bajar cuando vence una reserva (que no escribe nada) y al rechazar, cancelar o quitar; calcularlo evita que se desfase. |
+| DT-4. La fila del código con `FOR UPDATE` después de las clases y antes de la caja; dos códigos en una sola sentencia por id. | Bloqueo consultivo por código. | Sigue el patrón de `bloquearClasesParaCupo` y queda en `pg_locks` para las pruebas deterministas; el lugar en el orden no crea ciclos con las transacciones existentes. |
+| DT-5. `totalACobrar` recibe el descuento y aplica el tope de S/ 1; `calcularTotal` no cambia. | Cambiar `calcularTotal` para que el mínimo sea S/ 1. | `calcularTotal` y su caso «monto fijo mayor que el monto → S/ 0» son pruebas protegidas de la 005. |
+| DT-6. Las claves `descuento` y `codigoDescuento` son opcionales y solo aparecen con descuento. | Agregar `descuento: null` a todas las respuestas. | Las pruebas protegidas de 005, 007 y 010 fijan claves exactas de esas respuestas; así no cambian. |
+| DT-7. El texto se guarda normalizado en ASCII (`A`–`Z`, `0`–`9`) y el único es sobre `codigo` tal cual. | Índice sobre `lower(codigo)` y texto libre. | Evita depender del `LC_CTYPE` (criterio 34 c de 004) y de reglas Unicode de mayúsculas. |
+| DT-8. Un solo 409 `DESCUENTO_NO_APLICABLE` con `detalles.motivo`. | Un código de error por motivo. | La web muestra el mensaje según el motivo y el orden de los 409 de cada flujo solo suma una posición. |
+| DT-9. `PUT` y `DELETE /api/solicitudes/{id}/descuento` en el módulo `pagos`, junto al ajuste. | Aplicar el código dentro del cobro en efectivo. | El comprobante de Yape también necesita el total con descuento antes de pagar, y el ajuste ya vive ahí con el mismo orden de bloqueos. |
+| DT-10. `GET`, `POST` y `PATCH /api/descuentos`; activar y desactivar con `PATCH { activo }`. | Rutas `…/activacion` y `…/desactivacion`. | Es la forma de planes y clases (004). |
+| DT-11. Estado del código calculado al leer con hoy de Lima. | Guardar el estado. | Como `estadoDelPlan` (D10 de 004): vence solo. |
+| DT-12. El código en `inscripcion.codigoDescuento` y el `montoMostrado` con descuento. | Un campo aparte para el total con descuento. | Mantiene la regla «lo que se ve es lo que se guarda» (criterio 19 de 005) con un solo número. |
+| DT-13. La renovación compara el código normalizado en `esElMismoPedido`. | Ignorar el código en la idempotencia. | Con otro código, el mismo pedido daría otro total: debe ser `CLAVE_YA_USADA`. |
+| DT-14. `exigirUsoAlVolverAPagar` después de `exigirCupoDeLaMatricula`, con solo los usos. | Volver a validar todo el código. | DR-5: el descuento quedó fijo; solo el uso se había liberado. |
+| DT-15. Acciones `DESCUENTO_CREADO`, `DESCUENTO_ACTUALIZADO`, `MATRICULA_DESCUENTO_APLICADO` y `MATRICULA_DESCUENTO_QUITADO`. | Una sola acción `DESCUENTO_CAMBIADO`. | Las acciones de la 007 y la 013 son por operación. |
+| DT-16. Sin trigger que impida cambiar el descuento de una matrícula con un pago abierto. | Trigger en `matriculas`. | El ajuste de la 007 tampoco lo tiene; la API lo decide con el estado y el `monto` del pago no cambia. Riesgo aceptado. |
+| DT-17. Monto descontado calculado al leer con `totalACobrar`. | Guardarlo en la matrícula o el pago. | Es determinista con lo guardado y evita una columna más que mantener. |
+| DT-18. Sin límite público nuevo: la cotización con código usa la regla `cotizacion`. | Una regla aparte para probar códigos. | 30 por minuto por conexión ya acota; riesgo aceptado en `spec.md`. |
+| DT-19. Módulo `descuentos` con `aplicacion.ts` sin Nest. | Ponerlo dentro de `pagos`. | Lo usan `inscripciones`, `pagos` y `mensualidades`; sin Nest evita ciclos entre módulos. |
+| DT-20. Una E2E del flujo administrador → formulario → cobro → ticket. | Sin E2E. | Es un flujo de dinero completo (`CLAUDE.md`, «Pruebas»). |
+
+## Migraciones
+
+- `<marca>_descuentos`: tipo, tabla, `CHECK`, trigger, RLS, privilegios y las columnas de `matriculas`. Sin datos.
+- Las bases sembradas con una versión anterior de la rama migran sin pasos manuales (columnas nulas).
+
+## Riesgos
+
+- **Pruebas protegidas con claves exactas** (DT-6): si alguna fija la lista de claves de un esquema en el código (y no
+  de una respuesta sin descuento), el test-writer avisa antes de cambiarla (T1).
+- **Interbloqueos con el código en medio del orden:** cubiertos por las pruebas deterministas del criterio 30.
+- **Lecturas de la lista con muchos usos:** como mucho 10 000 usos por código y 500 códigos; aceptable para el MVP.
+- **Reloj del navegador:** la web no decide la vigencia ni el estado; los muestra la API.

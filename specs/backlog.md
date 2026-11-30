@@ -429,7 +429,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 012 | Panel del entrenador y ficha del alumno | En parte | ✅ |
 | 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ✅ |
 | 014 | Multimedia por alumno y mes | En parte | ✅ (014a; 014b pendiente) |
-| 015 | Códigos de descuento | Sí | ⬜ |
+| 015 | Códigos de descuento | Sí | 🟨 |
 | 016 | Clases particulares | En parte | ⬜ |
 | 017 | Días de cierre y recuperación | En parte | ⬜ |
 | 018 | Clases recuperables y agenda de recuperación | En parte | ⬜ |
@@ -490,6 +490,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Riesgos aceptados** (spec 014, «Riesgos aceptados»): sobre todo, los archivos sin fila después de una caída en el peor momento, que la tarea busca pero el almacén no permite listar; y los demás de esa sección.
     - **Retención (DR-8).** Las fotos no se borran por antigüedad; el plazo se decide con la política de retención pendiente antes de producción (DR-18 de 005).
 - **015:** HU-10, RN-12; se aplica sobre el monto proporcional (D-03).
+  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-12 y A1), en [`specs/015-codigos-descuento/`](015-codigos-descuento/spec.md). En curso.
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.
 - **017:** HU-41, RN-33.
 - **018:** HU-35, HU-36, RN-23, RN-24. Lo crítico: aforo y descuento de clases recuperables.
