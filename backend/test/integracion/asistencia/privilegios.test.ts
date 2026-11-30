@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 015 (spec 015-codigos-descuento, criterio 2 y A1-bis, aprobado por Bryan el 30/11/2026): la lista exacta de columnas de `matriculas` con UPDATE suma `descuento_id`, `descuento_tipo` y `descuento_valor`, y el título de la prueba las nombra. No se quitó ni se cambió nada más.
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { crearAppDePruebas } from '../../utilidades/aplicacion';
@@ -60,7 +61,7 @@ describe('criterio 1: privilegios exactos de aquagestion_app sobre asistencias',
     expect(filas.filter((fila) => fila.referencia)).toEqual([]);
   });
 
-  it('criterio 1: en matriculas, la app puede cambiar exactamente actualizado_en, clases_usadas, estado, monto_ajustado, motivo_ajuste y reserva_vence_en', async () => {
+  it('criterio 1: en matriculas, la app puede cambiar exactamente actualizado_en, clases_usadas, descuento_id, descuento_tipo, descuento_valor, estado, monto_ajustado, motivo_ajuste y reserva_vence_en', async () => {
     const { rows } = await ejecutarComo(
       'propietario',
       `SELECT a.attname AS columna, pg_catalog.has_column_privilege($1::name, c.oid, a.attnum, 'UPDATE') AS puede
@@ -72,7 +73,17 @@ describe('criterio 1: privilegios exactos de aquagestion_app sobre asistencias',
 
     expect(
       (rows as { columna: string; puede: boolean }[]).filter((fila) => fila.puede).map((fila) => fila.columna),
-    ).toEqual(['actualizado_en', 'clases_usadas', 'estado', 'monto_ajustado', 'motivo_ajuste', 'reserva_vence_en']);
+    ).toEqual([
+      'actualizado_en',
+      'clases_usadas',
+      'descuento_id',
+      'descuento_tipo',
+      'descuento_valor',
+      'estado',
+      'monto_ajustado',
+      'motivo_ajuste',
+      'reserva_vence_en',
+    ]);
   });
 });
 
