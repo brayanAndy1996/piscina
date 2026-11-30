@@ -427,8 +427,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
 | 012 | Panel del entrenador y ficha del alumno | En parte | ✅ |
-| 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | 🟨 |
-| 014 | Multimedia por alumno y mes | En parte | ⬜ |
+| 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ✅ |
+| 014 | Multimedia por alumno y mes | En parte | 🟨 |
 | 015 | Códigos de descuento | Sí | ⬜ |
 | 016 | Clases particulares | En parte | ⬜ |
 | 017 | Días de cierre y recuperación | En parte | ⬜ |
@@ -463,7 +463,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Sembrador de la E2E.** Registra la asistencia con el entrenador como `registrado_por`. Solo afecta al dato de
       prueba.
 - **013 · Evaluaciones, nivel por estilo y cambio de nivel.** HU-21, RN-18, D-07, D-12, D-15. Lo crítico: el entrenador solo evalúa y recomienda a sus alumnos, y recepción aprueba o rechaza una sola vez, con auditoría. El progreso por estilo y la evolución llegan al panel del apoderado (D-13).
-  - Estado: construida el 30/11/2026, con la spec aprobada por Bryan el 29/11/2026 (DR-1 a DR-10, A1 y A2; DT-1 a DT-29), en [`specs/013-evaluaciones-nivel/`](013-evaluaciones-nivel/spec.md). **Pendiente de unir a `main`.** Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](013-evaluaciones-nivel/rondas.md)). Suite completa: 20 344 pasan, 0 fallan y 95 se saltan; E2E, 15 de 15 en tres corridas seguidas.
+  - Estado: construida el 30/11/2026, con la spec aprobada por Bryan el 29/11/2026 (DR-1 a DR-10, A1 y A2; DT-1 a DT-29), en [`specs/013-evaluaciones-nivel/`](013-evaluaciones-nivel/spec.md). Unida a main el 30/11/2026, [PR #26](https://github.com/brayanAndy1996/piscina/pull/26). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](013-evaluaciones-nivel/rondas.md)). Suite completa: 20 344 pasan, 0 fallan y 95 se saltan; E2E, 15 de 15 en tres corridas seguidas.
   - **Deuda de la 013** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
     - **F-1, base.** La base acepta insertar directamente una recomendación ya resuelta: el trigger es solo `BEFORE UPDATE`, y `resuelta_por` admite cualquier usuario de la academia. No se llega por la API. Corregirlo con un `BEFORE INSERT` exige cambiar la prueba protegida del criterio 2 de `solicitudes-reglas.test.ts`, que hoy acepta esas filas.
     - **F-2, base.** Los `CHECK` de «al menos un visible» (`~ '[^[:space:]]'`) aceptan caracteres de ancho cero. La API los rechaza con `textoVisibleSchema`. Corregirlo exige una migración nueva.
