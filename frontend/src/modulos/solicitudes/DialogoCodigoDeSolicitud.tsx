@@ -1,4 +1,8 @@
-import { aplicarDescuentoSchema, type SolicitudPanel } from '@aquagestion/contratos';
+import {
+  aplicarDescuentoSchema,
+  LONGITUD_MAXIMA_CODIGO_DESCUENTO_ENTRADA,
+  type SolicitudPanel,
+} from '@aquagestion/contratos';
 import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, CampoTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
@@ -91,7 +95,7 @@ export function DialogoAplicarCodigo({ solicitud, alCerrar, alCambiar }: Propied
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            maxLength={60}
+            maxLength={LONGITUD_MAXIMA_CODIGO_DESCUENTO_ENTRADA}
             error={formState.errors.codigo?.message}
             {...register('codigo', { onChange: () => clearErrors('codigo') })}
           />

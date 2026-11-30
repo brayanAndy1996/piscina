@@ -1,4 +1,4 @@
-import { codigoDescuentoEntradaSchema } from '@aquagestion/contratos';
+import { codigoDescuentoEntradaSchema, LONGITUD_MAXIMA_CODIGO_DESCUENTO_ENTRADA } from '@aquagestion/contratos';
 import { type KeyboardEvent, useId, useState } from 'react';
 import { CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
 
@@ -92,7 +92,7 @@ function EntradaDelCodigo({
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          maxLength={60}
+          maxLength={LONGITUD_MAXIMA_CODIGO_DESCUENTO_ENTRADA}
           error={errorLocal ?? error ?? undefined}
         />
       </div>
