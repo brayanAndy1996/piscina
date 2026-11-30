@@ -1,13 +1,14 @@
 # 013 · Plan técnico
 
 Una sola entrega, de ruta crítica en parte, sobre la 012 en `main`. Una migración con dos tablas, un módulo nuevo
-(`evaluaciones`), nueve rutas (cuatro escrituras y cinco lecturas), las pantallas del entrenador, del alumno y de
+(`evaluaciones`), ocho rutas (cuatro escrituras y cuatro lecturas), las pantallas del entrenador, del alumno y de
 recepción, y dos cambios a pruebas protegidas (A1 y A2 de `spec.md`).
 
-**Estado:** aprobado el 29/11/2026. **En pruebas protegidas.** Bryan aprobó la propuesta de P1 a P10 (DR-1 a DR-10 de
-`spec.md`), los cambios a pruebas protegidas A1 y A2 y la entrega única; el orquestador aceptó DT-1 a DT-21 tal como
-están aquí, incluida DT-6 (la carrera con una reasignación queda como riesgo aceptado, sin bloquear clases en
-`leerAlumnoDelEntrenador`).
+**Estado:** implementado el 30/11/2026; ronda adversarial 1 sin fallas críticas ni altas (tres bajas en deuda);
+**pendiente de unir a `main`**. Bryan aprobó la propuesta de P1 a P10 (DR-1 a DR-10 de `spec.md`), los cambios a pruebas
+protegidas A1 y A2 y la entrega única; el orquestador aceptó DT-1 a DT-21 tal como están aquí, incluida DT-6 (la carrera
+con una reasignación queda como riesgo aceptado, sin bloquear clases en `leerAlumnoDelEntrenador`), y DT-22 a DT-29 las
+tomó el orquestador durante la implementación.
 
 ## Módulos afectados
 
@@ -176,6 +177,14 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
 | DT-19 | La E2E siembra por SQL (como DT-19 de 012): un entrenador, una clase, un alumno con matrícula `VIGENTE` del mes de Lima, una secretaria. | Crear todo por la interfaz. | No depende de la hora ni de la caja. |
 | DT-20 | Aprobar no toca matrículas ni clases y no llama a `bloquearClasesParaCupo`. | Mover las clases en el mismo paso. | Lo decidió Bryan en DR-7; el aforo no cambia, así que la resolución no entra en la regla «Cupo de una clase». |
 | DT-21 | La bandeja trae como mucho 200 pendientes, de la más antigua a la más nueva, con `hayMas`. | Paginación. | Una academia no tiene cientos de recomendaciones pendientes; es el mismo criterio que el listado de mensualidades (DT-37 de 010). |
+| DT-22 | El cuerpo de las cuatro escrituras se valida a mano (`ValidarCon`) después de `exigirCeldaDelPermiso`, dentro del manejador. | Un pipe de validación en `@Body()`. | El criterio 3 fija el orden alcance → cuerpo → recurso. Un pipe de Nest corre antes del manejador, así que un cuerpo inválido respondería 400 antes que el 403 del alcance. |
+| DT-23 | `detalles.nivelPropuesto` del 409 `RECOMENDACION_PENDIENTE` es el nivel de la pendiente que existe, también cuando la carrera se resuelve con un 23505 (se lee después del `ROLLBACK`). | El `nivelPropuesto` que pidió el entrenador. | Ese nivel no se guardó: el mensaje tiene que decir qué propuesta espera a recepción. |
+| DT-24 | Con una `PENDIENTE` del alumno, se responde antes que `NIVEL_IGUAL_AL_ACTUAL`: 200 con la pendiente si es del mismo entrenador y del mismo nivel, y 409 `RECOMENDACION_PENDIENTE` en cualquier otro caso. | Comprobar primero que el nivel pedido no sea el actual. | Es el orden que lista el criterio 14. Un reintento de la misma recomendación recibe 200 con la que ya existe, aunque el nivel del alumno ya coincida con la propuesta. |
+| DT-25 | No se unificaron las cinco funciones de alcance anteriores (008, 009b, 011 y 012); solo se agregó `exigirCeldaDelPermiso`. | Unificarlas ahora en `exigirCeldaDelPermiso`. | Tocarlas cambia pruebas de otras historias. La unificación queda para una historia de limpieza, sin tocar sus pruebas (DT-13). |
+| DT-26 | La migración no pone valor por defecto a `creado_en` ni a `actualizado_en`: los pone la API con `RELOJ`. Lleva el índice `evaluaciones_academia_id_entrenador_id_idx`, los `CHECK` de texto visible con `[^[:space:]]` y `UNIQUE (academia_id, id)` en las dos tablas. | Valor por defecto `now()` en las marcas de tiempo. | Las pruebas fijan la hora con `RELOJ` (DT-16). `UNIQUE (academia_id, id)` es lo que exige el criterio 12 de la 001 para las llaves compuestas con la academia; el índice cubre la llave del entrenador. |
+| DT-27 | Forma de las respuestas: `recomendacionSchema` lleva `id` (la del `POST` y las de recepción); la recomendación del progreso del entrenador lleva `esMia` y no `id`; `evaluacionSchema` lleva `actualizadaEn`. | Una misma forma de recomendación en todas las respuestas, con `id` también en el progreso del entrenador. | El entrenador no tiene ninguna acción sobre una recomendación (DR-6, DT-3): sin `id` no tiene una referencia que usar, y `esMia` le dice si es suya. `actualizadaEn` desempata `nivelesPorEstilo` y ordena la lista (criterios 12 y 13). |
+| DT-28 | El `PUT` ejecuta `INSERT … ON CONFLICT … DO UPDATE … WHERE … IS DISTINCT FROM …` sin `RETURNING` y, después, lee la fila con `leerEvaluacionDelEntrenador`. | `DO UPDATE` sin `WHERE`, con `RETURNING`. | Con el `WHERE`, el mismo contenido no escribe (DT-5); sin él, cada guardado tocaría `actualizado_en`. Como `RETURNING` no trae fila cuando no hay cambio, la respuesta sale de una lectura en los dos casos. |
+| DT-29 | El criterio 20 se prueba con `AVANZADO` → `INTERMEDIO`, con la misma regla que `BASICO` → `INTERMEDIO`. El escenario de la 012 solo tiene clases de `AVANZADO`, y las de `INTERMEDIO` salen de otros escenarios (el lunes de las 18:00 de pagos) y de E3 (miércoles y viernes a las 18:00). El texto del criterio dice «de `BASICO`»: la prueba se aparta de ese dato con esta decisión. | `BASICO` → `INTERMEDIO`, con clases de `BASICO` nuevas (b1 y b2), como dice el texto. | Los bloques horarios que ya ocupan otros escenarios no se tocan ni se duplican. |
 
 ## Migraciones
 

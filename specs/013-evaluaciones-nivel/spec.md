@@ -20,9 +20,10 @@
   suyo (RN-18, sección 2.1), que el cambio de nivel lo resuelva solo recepción, una sola vez y con auditoría, que el panel
   del alumno muestre solo a ese alumno en solo lectura (D-14) y el aislamiento entre academias (D-23). Los cálculos de los
   niveles por estilo, los bordes de Lima y las pantallas llevan prueba obligatoria sin ser críticos.
-- **Estado:** aprobada por Bryan el 29/11/2026, con la propuesta de las diez preguntas (P1 a P10, que son DR-1 a DR-10
-  de esta spec, en «Resueltas») y los cambios a pruebas protegidas A1 y A2; el orquestador aceptó DT-1 a DT-21 del plan
-  el mismo día. **En pruebas protegidas.**
+- **Estado:** implementada el 30/11/2026; ronda adversarial 1 sin fallas críticas ni altas (tres bajas en deuda);
+  **pendiente de unir a `main`**. Aprobada por Bryan el 29/11/2026, con la propuesta de las diez preguntas (P1 a P10,
+  que son DR-1 a DR-10 de esta spec, en «Resueltas») y los cambios a pruebas protegidas A1 y A2; el orquestador aceptó
+  DT-1 a DT-21 del plan el mismo día, y DT-22 a DT-29 durante la implementación. La ronda está en `rondas.md`.
 - **Entregas:** una sola (decidido por Bryan el 29/11/2026; cabe en el tope de la D-31). Alternativa descartada: dos
   entregas, 013a (evaluaciones, niveles por estilo y paneles) y 013b (recomendación, bandeja y aprobación).
 
