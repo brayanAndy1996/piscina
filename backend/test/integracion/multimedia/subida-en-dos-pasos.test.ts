@@ -154,8 +154,11 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
   /** La tarea, 30 minutos después de la subida (el reloj de la aplicación está en `AHORA_012`). */
   const unaVueltaDeLaTarea = () => ejecutarLimpieza(banco().ctx, enLima('2026-11-15', '10:30:00.000'));
 
-  /** Ninguna de las dos rutas de archivo (con el administrador, E1 y el alumno) sirve bytes de la fila: todas responden 404. */
-  async function nadieLaSirve(id: string, nombre: string): Promise<void> {
+  /**
+   * Ninguna de las dos rutas de archivo (con el administrador, E1 y el alumno) sirve bytes de la fila: todas responden 404. Con la cuenta de E1 desactivada
+   * (`e1Desactivado`), la sesión de E1 ya no vale (002): responde 401 NO_AUTENTICADO, también sin bytes del archivo; los demás siguen con 404.
+   */
+  async function nadieLaSirve(id: string, nombre: string, opciones: { e1Desactivado?: boolean } = {}): Promise<void> {
     const c = banco().ctx;
     for (const [quien, cookie] of [
       ['administrador', sesiones.admin],
@@ -163,7 +166,12 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
     ] as const) {
       for (const ruta of [rutaArchivo(id), rutaMiniatura(id)]) {
         const respuesta = await c.http.get(ruta, { cookie });
-        expect([respuesta.status, codigoDe(respuesta)], `${nombre}: ${quien} ${ruta}`).toEqual([404, 'NO_ENCONTRADO']);
+        const esperado = quien === 'E1' && opciones.e1Desactivado ? [401, 'NO_AUTENTICADO'] : [404, 'NO_ENCONTRADO'];
+        expect([respuesta.status, codigoDe(respuesta)], `${nombre}: ${quien} ${ruta}`).toEqual(esperado);
+        expect(
+          respuesta.headers.get('content-type') ?? '',
+          `${nombre}: ${quien} ${ruta} no sirve una imagen`,
+        ).not.toMatch(/^image\//);
       }
     }
     for (const ruta of [rutaMiArchivo(id), `/api/mi-panel/multimedia/${id}/miniatura`]) {
@@ -174,7 +182,8 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
 
   /** Lo que ningún fallo puede dejar: bytes del error del almacén, claves o rutas, en la respuesta o en el registro técnico. */
   function sinDatosDelArchivo(texto: string, fila: FilaMultimedia | undefined, nombre: string): void {
-    const prohibidos = [TEXTO_DE_RUTA_EN_EL_ERROR, 'academias/', '/multimedia/'];
+    // Las claves del almacén llevan `/multimedia/foto-` y `/multimedia/miniatura-`; la dirección de la petición (`/api/multimedia/…`) sí sale en el registro técnico.
+    const prohibidos = [TEXTO_DE_RUTA_EN_EL_ERROR, 'academias/', '/multimedia/foto-', '/multimedia/miniatura-'];
     if (fila) prohibidos.push(fila.archivo_clave, fila.miniatura_clave, fila.id);
     for (const prohibido of prohibidos) expect(texto, `${nombre} lleva «${prohibido}»`).not.toContain(prohibido);
   }
@@ -399,7 +408,7 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
         expect(fila, 'la reserva dejó su fila').toBeDefined();
         expect(fila!.estado).toBe('DESCARTADA');
         await sinArchivos('los dos archivos se borran');
-        await nadieLaSirve(fila!.id, caso.nombre);
+        await nadieLaSirve(fila!.id, caso.nombre, { e1Desactivado: caso.estado === 401 });
         sinDatosDelArchivo(respuesta.texto, fila, 'la respuesta');
         expect(
           (await filas()).filter((f) => f.estado === 'VISIBLE'),

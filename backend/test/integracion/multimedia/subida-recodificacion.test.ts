@@ -183,7 +183,7 @@ describe('la subida recodifica la imagen sin metadatos y la guarda con dos clave
     expect([fila.ancho, fila.alto], 'la fila guarda las medidas de la foto guardada').toEqual(foto);
   });
 
-  it('la orientación EXIF 6 se aplica: un JPEG de 600 × 400 con orientación 6 se guarda de 400 × 600, sin orientación, y la respuesta dice 400 × 600', async () => {
+  it('la orientación EXIF 6 se aplica: un JPEG de 600 × 400 con orientación 6 se guarda de 400 × 600 (miniatura de 267 × 400), sin orientación, y la respuesta dice 400 × 600', async () => {
     const subido = await jpeg(600, 400, { orientacion: 6 });
     expect((await metadatosDe(subido)).orientation, 'la foto de prueba no lleva orientación').toBe(6);
 
@@ -193,7 +193,10 @@ describe('la subida recodifica la imagen sin metadatos y la guarda con dos clave
     expect([medidas.width, medidas.height]).toEqual([400, 600]);
     expect(medidas.orientation).toBeUndefined();
     const medidasMiniatura = await metadatosDe(miniatura);
-    expect([medidasMiniatura.width, medidasMiniatura.height], 'la miniatura también va girada').toEqual([400, 600]);
+    expect(
+      [medidasMiniatura.width, medidasMiniatura.height],
+      'la miniatura también va girada y su lado mayor es como mucho 400 (400 × 600 → 267 × 400)',
+    ).toEqual([267, 400]);
     expect([foto.ancho, foto.alto]).toEqual([400, 600]);
   });
 
