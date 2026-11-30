@@ -23,9 +23,12 @@
   después de borrarla, que no haya una dirección que se pueda adivinar o recorrer, la entrada de archivos y el aislamiento
   entre academias y entre alumnos (D-23). Los bordes de Lima, el límite por mes, los contratos y las pantallas llevan
   prueba obligatoria sin ser críticos.
-- **Estado:** borrador, para aprobar por Bryan (preguntas P1 a P9 y cambios a pruebas protegidas A1 a A3).
-- **Entregas (propuesta, P1):** **014a**, fotos, consentimiento y galería: los criterios 1 a 32 de esta spec. **014b**,
-  videos: se especifica aparte (`specs/014b-videos/`) cuando Bryan responda P1, porque cambia la interfaz
+- **Estado:** aprobada; 014a en pruebas protegidas. Aprobada por Bryan el 30/11/2026, con la propuesta de las nueve
+  preguntas (P1 a P9, que son DR-1 a DR-9 de esta spec, en «Resueltas»), los cambios a pruebas protegidas A1 a A3 y la
+  partición; el orquestador aceptó DT-1 a DT-19 del plan y el riesgo aceptado de los archivos sin fila el mismo día.
+- **Alcance de esta carpeta:** solo la entrega **014a**. La 014b (videos) tendrá su propia carpeta.
+- **Entregas (decidido por Bryan el 30/11/2026, DR-1):** **014a**, fotos, consentimiento y galería: los criterios 1 a 32
+  de esta spec. **014b**, videos: se especifica aparte (`specs/014b-videos/`) junto con la elección del hosting (D-21), porque cambia la interfaz
   `AlmacenArchivos` (archivos de cientos de MB que no caben en memoria), pide servir por rangos para que el video se pueda
   adelantar y depende del hosting (D-21). Ver «Fuera de alcance».
 
@@ -67,14 +70,14 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
   `DESCARTADA`; `VISIBLE` → `ELIMINADA`.
 - **Consentimiento de imagen vigente:** la fila de `consentimientos` del alumno con `tipo = 'IMAGEN'` y el `aceptado_en`
   más reciente (DT-12 del plan), venga de la inscripción (005) o de recepción (criterio 24). El alumno **tiene
-  consentimiento** si esa fila existe y su `aceptado` es `true` (P5).
+  consentimiento** si esa fila existe y su `aceptado` es `true` (DR-5).
 - **Quién ve un archivo** (RN-19, sección 2.1), siempre de la academia de la sesión y solo en estado `VISIBLE`:
   - **administrador:** todos;
-  - **entrenador:** los que subió él, mientras el alumno sea alumno del entrenador (P9);
+  - **entrenador:** los que subió él, mientras el alumno sea alumno del entrenador (DR-9);
   - **alumno (y apoderado, RN-29):** los de su propio alumno, de cualquier autor;
   - **nadie más:** ni la secretaria, ni otro entrenador del mismo alumno, ni el Superadmin (D-29), ni otra cuenta de alumno.
-- **Quién borra un archivo** (P4): el administrador, cualquiera; el entrenador, los que ve. Nadie más.
-- **Límite del mes:** como mucho `MULTIMEDIA_MAXIMO_POR_MES` (20, provisional, P2) archivos `SUBIENDO` o `VISIBLE` por
+- **Quién borra un archivo** (DR-4): el administrador, cualquiera; el entrenador, los que ve. Nadie más.
+- **Límite del mes:** como mucho `MULTIMEDIA_MAXIMO_POR_MES` (20, DR-2) archivos `SUBIENDO` o `VISIBLE` por
   alumno y mes, sumando a todos los que suben.
 
 ## Criterios de aceptación
@@ -147,7 +150,7 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
 
    Si X1 deja de ser alumno de E1 (cambio de horario de 010c, reasignación de la clase de 004, o el día 1 sin renovar),
    desde la siguiente petición E1 recibe 404 en la lista de X1 y en sus archivos; el administrador y X1 las siguen viendo.
-   _(crítico)_ (RN-19, sección 2.1, P9)
+   _(crítico)_ (RN-19, sección 2.1, DR-9)
 5. **El 404 de lo que no se puede ver.** En las rutas con `{id}` de un alumno, un `{id}` que no es UUID, inexistente, de
    otra academia, de un `CLIENTE` y, para el entrenador, de un alumno que no es suyo, responde 404 con el cuerpo de la 008
    (`alumnoNoEncontrado`). En las rutas con `{id}` de un archivo, un `{id}` que no es UUID, inexistente, de otra academia,
@@ -199,7 +202,7 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     - b) tipo y codificación: solo `image/jpeg` o `image/png` y `Content-Encoding` ausente o `identity`; si no, 400
       `IMAGEN_NO_VALIDA` sin leer el cuerpo (por ejemplo `image/gif`, `image/heic`, `video/mp4`, `application/json`,
       `multipart/form-data`, `gzip`);
-    - c) tamaño: más de `FOTO_TAMANO_MAXIMO` (5 242 880 bytes; provisional, P1) responde 413 `CARGA_EXCESIVA` sin leer más;
+    - c) tamaño: más de `FOTO_TAMANO_MAXIMO` (5 242 880 bytes, DR-1) responde 413 `CARGA_EXCESIVA` sin leer más;
     - d) celda (criterio 3), `X-Clave-Idempotencia` ausente, enviada dos veces o que no es UUID (400 `SOLICITUD_INVALIDA`
       con el campo `X-Clave-Idempotencia`), alumno (404), clave repetida (criterio 13), alumno inactivo (409 `ALUMNO_INACTIVO`,
       solo para el administrador; para el entrenador es el 404 de 012), consentimiento (criterio 11) y límite (criterio 12);
@@ -212,13 +215,13 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
 11. **Sin consentimiento no se sube nada.** Si el alumno no tiene consentimiento de imagen vigente (no hay fila `IMAGEN`, o
     la más reciente tiene `aceptado = false`, sea de la inscripción o de recepción), la subida responde 409
     `SIN_CONSENTIMIENTO_DE_IMAGEN`, sin escribir ni dejar archivos, para el administrador y para el entrenador, sea menor o
-    adulto (P5). Pruebas: un alumno que no marcó la casilla en la inscripción; uno que la marcó y después recepción
+    adulto (DR-5). Pruebas: un alumno que no marcó la casilla en la inscripción; uno que la marcó y después recepción
     registró la revocación (criterio 24); uno sin la casilla que después recepción autorizó (se acepta); un consentimiento
     aceptado de otro alumno o de la misma persona en otra academia no cuenta. _(crítico)_ (HU-22, RNF-05, Ley 29733)
 12. **Límite del mes.** Con `MULTIMEDIA_MAXIMO_POR_MES` archivos `SUBIENDO` o `VISIBLE` del alumno en M (de cualquier
     autor), la subida responde 409 `LIMITE_DE_MULTIMEDIA` con `detalles.maximo`. Las `ELIMINADA` y `DESCARTADA` no cuentan.
     Con 19, dos subidas a la vez para el mismo alumno (de dos entrenadores): una responde 201 y la otra 409, y quedan 20.
-    _(prueba obligatoria)_ (RNF-09, P2)
+    _(prueba obligatoria)_ (RNF-09, DR-2)
 13. **Reintentos sin duplicados.** La misma `X-Clave-Idempotencia` del mismo autor: con la foto `VISIBLE` del mismo
     alumno, 200 con esa misma foto, sin procesar la imagen ni escribir; con la de otro alumno, 409 `CLAVE_YA_USADA`; con
     una `SUBIENDO`, 409 `SUBIDA_EN_CURSO`; con una `ELIMINADA`, 409 `CLAVE_YA_USADA` (DT-9); con una `DESCARTADA`, se sube
@@ -257,7 +260,7 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     en UTC) la foto queda en `2026-11`; a las 23:59:59.999, en noviembre; el 1/12 a las 00:00:00.000, en diciembre, y el
     entrenador solo sube si el alumno renovó en una de sus clases. El límite cuenta las del mes de la foto. Si la primera
     transacción cae el 30/11 y la segunda el 1/12, la foto queda en noviembre y la segunda transacción comprueba «alumno del
-    entrenador» con diciembre (DT-10). _(prueba obligatoria)_ (RNF-12, P3)
+    entrenador» con diciembre (DT-10). _(prueba obligatoria)_ (RNF-12, DR-3)
 
 ### D. Ver
 
@@ -273,7 +276,7 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     la sesión de X1 no aparece nada de X2, y `GET /api/mi-panel/multimedia/{id de X2}/archivo` responde 404. Sin alumno de
     la sesión, 404 (011). Un alumno `INACTIVO` ve su galería (DR-4 de 011). Después de 20 lecturas de las tres rutas de
     `/api/mi-panel/multimedia`, ninguna tabla cambia y no hay auditoría; `POST`, `PUT`, `PATCH` y `DELETE` sobre ellas
-    responden 404 como una ruta inexistente. _(crítico)_ (RN-19, RN-29, D-14, P7)
+    responden 404 como una ruta inexistente. _(crítico)_ (RN-19, RN-29, D-14, DR-7)
 19. **Servir el archivo.** Las rutas `.../archivo` y `.../miniatura` responden 200 con los bytes guardados de la foto o de
     la miniatura, `Content-Type: image/jpeg`, `Content-Length`, `Cache-Control: no-store`,
     `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` y `Cross-Origin-Resource-Policy: same-origin` (como
@@ -298,10 +301,10 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     `archivos_borrados_en`; si el almacén falla, la respuesta no cambia y la tarea lo reintenta (criterio 25). Lo que no
     puede borrar (o ya no está `VISIBLE`) responde el 404 del criterio 5, sin escribir: el entrenador con la foto de otro
     autor (también la del administrador o de otro entrenador del mismo alumno) o de un alumno que ya no es suyo; un segundo
-    `DELETE` de la misma foto. La secretaria y el alumno, 403 (criterio 3). _(crítico)_ (RN-19, RNF-05, P4)
+    `DELETE` de la misma foto. La secretaria y el alumno, 403 (criterio 3). _(crítico)_ (RN-19, RNF-05, DR-4)
 22. **Lo que borrar no hace.** Borrar no libera la clave de idempotencia (criterio 13) pero sí un lugar del límite del mes
     (criterio 12). No cambia ninguna otra fila. No hay ruta para restaurar una foto borrada ni para cambiar su mes o su
-    alumno. _(prueba obligatoria)_ (P4)
+    alumno. _(prueba obligatoria)_ (DR-4)
 
 ### F. Consentimiento de imagen
 
@@ -320,8 +323,8 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     otorgadoPor, multimediaEliminada }`) y responde 201 con `{ vigente }`. **Revocar** (`aceptado: false` con un vigente
     aceptado), en la misma transacción, pasa todas las fotos `VISIBLE` del alumno a `ELIMINADA` (con el actor como
     `eliminada_por`) y las `SUBIENDO` a `DESCARTADA`, y `multimediaEliminada` es la cantidad; después de confirmar borra sus
-    archivos como el criterio 21 (P6). Un alumno `INACTIVO` se acepta. 404 como el criterio 23. _(crítico)_ (HU-22, D-07,
-    RNF-05, Ley 29733, P5, P6)
+    archivos como el criterio 21 (DR-6). Un alumno `INACTIVO` se acepta. 404 como el criterio 23. _(crítico)_ (HU-22, D-07,
+    RNF-05, Ley 29733, DR-5, DR-6)
 
 ### G. Limpieza
 
@@ -371,7 +374,7 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     «no autorizado» (con el origen y la fecha) y «Registrar autorización» o «Registrar revocación»; la revocación avisa
     antes «Se borrarán las N fotos de {nombre}. No se puede deshacer.». Quien tiene `VER_MULTIMEDIA` con celda `TODO` (el
     administrador) ve además «Fotos», con todas, subir y borrar, como el criterio 28. La secretaria no ve «Fotos».
-    _(prueba obligatoria, componentes)_ (sección 2.1, P5, P6)
+    _(prueba obligatoria, componentes)_ (sección 2.1, DR-5, DR-6)
 31. **Flujo completo.** Una prueba E2E con Playwright: la secretaria registra la autorización de un alumno sin la casilla;
     el entrenador ingresa, abre a su alumno y sube una foto; el alumno ingresa y la ve en «Mis fotos»; otro entrenador no
     encuentra al alumno; el administrador la borra y el alumno ya no la ve. Sembrado por SQL (como DT-19 de 013).
@@ -385,8 +388,8 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
 ## Casos límite
 
 - **Alumno con dos entrenadores:** cada uno sube y ve solo las suyas; el alumno y el administrador ven todas; el límite
-  del mes es uno solo para los dos (P2).
-- **Entrenador reasignado o alumno que no renovó:** el entrenador deja de ver y de borrar lo que subió (P9); las fotos
+  del mes es uno solo para los dos (DR-2).
+- **Entrenador reasignado o alumno que no renovó:** el entrenador deja de ver y de borrar lo que subió (DR-9); las fotos
   siguen para el alumno y el administrador.
 - **Entrenador desactivado:** 401 desde la siguiente petición (002); sus fotos siguen visibles para el alumno y el
   administrador.
@@ -438,7 +441,7 @@ Para documentar en `docs/arquitectura.md` (criterio 32):
 - **Permisos:** `SUBIR_MULTIMEDIA` (`TODO` y `SUS_ALUMNOS`), `VER_MULTIMEDIA` (`TODO`, `LOS_QUE_SUBE` y `PROPIO`; hoy sin
   rutas) y `REGISTRAR_INSCRIPCION_Y_COBRO`. Sin cambios en `MATRIZ_PERMISOS`.
 - **Auditoría:** `MULTIMEDIA_ELIMINADA` y `CONSENTIMIENTO_IMAGEN_REGISTRADO` (criterios 21 y 24). La subida no se audita:
-  la fila guarda quién y cuándo (P4).
+  la fila guarda quién y cuándo (DR-4).
 - **Tarea programada:** `LimpiezaMultimediaTarea`, cada 15 minutos (criterio 25).
 
 ## Cambios al modelo de datos
@@ -450,13 +453,13 @@ Para documentar en `docs/arquitectura.md` (criterio 32):
 
 ## Fuera de alcance
 
-- **Videos (014b, P1):** subida de MP4, su procesamiento y su reproducción por rangos; la interfaz `AlmacenArchivos` con
-  flujos en lugar de `Buffer`. Se especifica cuando Bryan responda P1 y, si elige recodificar, con la dependencia nueva
-  aprobada.
+- **Videos (014b, DR-1):** subida de MP4, su recodificación para quitar la ubicación, su reproducción por rangos y la
+  interfaz `AlmacenArchivos` con flujos en lugar de `Buffer`. Se especifica en su propia carpeta junto con la elección del
+  hosting (D-21), con la dependencia nueva (ffmpeg) aprobada entonces y el tope de tamaño y duración que se fije.
 - Que el alumno o el apoderado suban, borren o autoricen desde el panel (D-14).
 - Galerías por clase, compartir fotos o enlaces públicos (RN-19).
 - Restaurar una foto borrada; descargar todas las fotos de un mes en un archivo.
-- Borrado automático por antigüedad (P8): va con la política de retención pendiente antes de producción (DR-18 de 005).
+- Borrado automático por antigüedad (DR-8): va con la política de retención pendiente antes de producción (DR-18 de 005).
 - Registrar quién mira cada foto (como DR-8 de 012).
 - Un límite de peticiones propio (DT-14 de 006).
 
@@ -495,8 +498,9 @@ Para documentar en `docs/arquitectura.md` (criterio 32):
 
 ## Decisiones
 
-- Las decisiones técnicas (DT-1 a DT-19) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa, para
-  que las acepte el orquestador.
+- Las decisiones técnicas (DT-1 a DT-19) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa; el
+  orquestador las aceptó el 30/11/2026, junto con el riesgo aceptado de los archivos sin fila. Las decisiones del
+  responsable (DR-1 a DR-9) y los cambios a pruebas protegidas (A1 a A3) están en «Resueltas».
 - Resuelto por los documentos, sin pregunta:
   - suben el administrador y el entrenador (matriz, «Subir fotos y videos»), no la secretaria ni el alumno;
   - otro entrenador del mismo alumno **no** ve las fotos que no subió (RN-19: «el entrenador que los subió»; matriz: «los
@@ -508,49 +512,62 @@ Para documentar en `docs/arquitectura.md` (criterio 32):
 
 ## Preguntas abiertas
 
-Para Bryan, en una sola tanda (D-31). Cada una con la propuesta, que es el valor provisional de los criterios.
+Ninguna. Las nueve preguntas de negocio (P1 a P9) quedaron resueltas: ver «Resueltas».
 
-- **P1. Videos y tamaños.** HU-22 pide MP4 de hasta 200 MB, pero un video de un celular lleva la ubicación GPS dentro y,
-  para quitarla, hay que recodificarlo con una herramienta nueva (ffmpeg), que no está en las tecnologías aprobadas
-  (D-25) y pesa en el servidor; además, guardar videos de 200 MB por alumno y mes depende del hosting (D-21).
-  **Propuesta:** la 014a trae solo fotos (JPG o PNG de hasta 5 MB; la web achica las más grandes antes de subirlas); los
-  videos van en una 014b, que se especifica junto con la elección del hosting, recodificados para quitar la ubicación, con
-  un tope que se fija entonces (por ejemplo 100 MB y 60 segundos). **Alternativas:** (a) videos ya en la 014, guardados
-  tal como se suben (con su ubicación) hasta 200 MB; (b) no hay videos en el MVP.
-- **P2. Cuántas fotos por alumno y mes.** **Propuesta:** 20 por alumno y mes, sumando a todos los que suben. **Alternativa:**
-  20 por cada entrenador, o sin límite.
-- **P3. A qué mes va una foto.** **Propuesta:** al mes en que se sube (hora de Lima); el 1 de diciembre ya no se puede
-  subir a noviembre. **Alternativa:** dejar elegir el mes anterior durante los primeros 5 días del mes.
-- **P4. Quién borra y qué queda.** **Propuesta:** el entrenador borra las suyas (mientras sea su alumno) y el administrador
-  cualquiera; la familia no borra desde el panel (D-14) y se lo pide al administrador; el archivo se borra de verdad, y
-  queda en auditoría quién borró y cuándo (subir no se audita, porque la foto ya guarda quién y cuándo). **Alternativas:**
-  solo el administrador borra; o nadie borra.
-- **P5. Sin consentimiento de imagen.** **Propuesta:** no se sube ninguna foto de un alumno sin autorización de uso de
-  imagen, sea menor o adulto (la casilla que ya está en la inscripción); si no la marcó, o si quiere retirarla, la
-  secretaria o el administrador registran la autorización o la revocación en la ficha, después de que la familia firme el
-  papel en recepción. Esto cambia la tabla de consentimientos de la 005 (A3). **Alternativas:** (a) a los adultos no se les
-  pide; (b) solo vale la casilla de la inscripción, sin forma de autorizar ni retirar después.
-- **P6. Qué pasa con las fotos al retirar la autorización.** **Propuesta:** se borran todas las fotos de ese alumno en el
-  mismo momento, con un aviso antes. **Alternativa:** se conservan y solo se impide subir nuevas.
-- **P7. Qué ve el apoderado y cuándo.** **Propuesta:** todas las fotos de su alumno, también las del mes en curso, apenas
-  se suben, con el nombre de quien las subió. **Alternativa:** solo las de meses ya terminados.
-- **P8. Cuánto tiempo se guardan.** **Propuesta:** mientras exista el alumno, sin borrado automático por ahora; el plazo se
-  decide junto con la política de retención pendiente antes de producción (DR-18 de 005). **Alternativa:** borrarlas
-  automáticamente, por ejemplo 12 meses después de que el alumno deje de estar activo.
-- **P9. El entrenador que deja de tener al alumno.** La matriz dice «los que sube» y `CLAUDE.md` dice que el entrenador
-  solo ve a sus alumnos. **Propuesta:** ve y borra las que subió solo mientras el alumno siga en una de sus clases; si se
-  cambia de horario o no renueva, deja de verlas (el alumno y el administrador las siguen viendo). **Alternativa:** sigue
-  viendo para siempre las que subió.
+## Resueltas
 
-**Cambios a pruebas protegidas, para aprobar:**
+Decisiones del responsable. Bryan aprobó la propuesta de cada pregunta el 30/11/2026, junto con la partición en 014a y
+014b.
 
-- **A1 (criterio 7).** El inventario de escrituras del entrenador (criterio 9 de 012) suma `POST /api/multimedia/alumnos/:p`
+- **DR-1 (pregunta P1). Videos y tamaños.** HU-22 pide MP4 de hasta 200 MB, pero el video de un celular lleva la ubicación
+  GPS y quitarla exige recodificarlo con una herramienta nueva (ffmpeg), fuera de D-25; guardar videos grandes depende del
+  hosting (D-21). **Decidido por Bryan el 30/11/2026 (la propuesta):** la 014a trae solo fotos (JPG o PNG de hasta 5 MB;
+  la web achica las más grandes antes de subirlas); los videos van en una 014b, que se especifica junto con la elección
+  del hosting, recodificados para quitar la ubicación y con un tope que se fija entonces. Alternativas descartadas: (a)
+  videos ya en la 014, guardados tal como se suben (con su ubicación) hasta 200 MB; (b) no hay videos en el MVP.
+  _(«Entregas»; criterio 10 c; «Fuera de alcance»; DT-11, DT-19.)_
+- **DR-2 (pregunta P2). Cuántas fotos por alumno y mes.** **Decidido por Bryan el 30/11/2026 (la propuesta):** 20 por
+  alumno y mes, sumando a todos los que suben. Alternativa descartada: 20 por cada entrenador, o sin límite.
+  _(Definición «Límite del mes»; criterio 12.)_
+- **DR-3 (pregunta P3). A qué mes va una foto.** **Decidido por Bryan el 30/11/2026 (la propuesta):** al mes en que se
+  sube, en hora de Lima; el 1 de diciembre ya no se puede subir a noviembre. Alternativa descartada: dejar elegir el mes
+  anterior durante los primeros 5 días del mes. _(Definición «Archivo multimedia»; criterio 16; DT-10.)_
+- **DR-4 (pregunta P4). Quién borra y qué queda.** **Decidido por Bryan el 30/11/2026 (la propuesta):** el entrenador
+  borra las suyas mientras el alumno sea suyo, y el administrador cualquiera; la familia no borra desde el panel (D-14) y
+  se lo pide al administrador; el archivo se borra de verdad y queda en auditoría quién borró y cuándo; subir no se
+  audita, porque la foto ya guarda quién y cuándo. Alternativas descartadas: solo el administrador borra; o nadie borra.
+  _(Definición «Quién borra un archivo»; criterios 21 y 22; «Contrato».)_
+- **DR-5 (pregunta P5). Sin consentimiento de imagen.** **Decidido por Bryan el 30/11/2026 (la propuesta):** no se sube
+  ninguna foto de un alumno sin autorización de uso de imagen, sea menor o adulto (la casilla de la inscripción); si no la
+  marcó, o si quiere retirarla, la secretaria o el administrador registran la autorización o la revocación en la ficha,
+  después de que la familia firme el papel en recepción. Cambia la tabla de consentimientos de la 005 (A3). Alternativas
+  descartadas: (a) no pedirla a los adultos; (b) solo la casilla de la inscripción, sin forma de autorizar ni de retirar
+  después. _(Definición «Consentimiento de imagen vigente»; criterios 2, 11, 23, 24 y 30.)_
+- **DR-6 (pregunta P6). Fotos al retirar la autorización.** **Decidido por Bryan el 30/11/2026 (la propuesta):** se borran
+  todas las fotos de ese alumno en el mismo momento, con un aviso antes. Alternativa descartada: conservarlas y solo
+  impedir subir nuevas. _(Criterios 24 y 30.)_
+- **DR-7 (pregunta P7). Qué ve el apoderado y cuándo.** **Decidido por Bryan el 30/11/2026 (la propuesta):** todas las
+  fotos de su alumno, también las del mes en curso, apenas se suben, con el nombre de quien las subió. Alternativa
+  descartada: solo las de meses ya terminados. _(Criterios 18 y 29.)_
+- **DR-8 (pregunta P8). Cuánto tiempo se guardan.** **Decidido por Bryan el 30/11/2026 (la propuesta):** mientras exista el
+  alumno, sin borrado automático por ahora; el plazo se decide junto con la política de retención pendiente antes de
+  producción (DR-18 de 005). Alternativa descartada: borrarlas automáticamente, por ejemplo 12 meses después de que el
+  alumno deje de estar activo. _(«Fuera de alcance».)_
+- **DR-9 (pregunta P9). El entrenador que deja de tener al alumno.** La matriz dice «los que sube» y `CLAUDE.md` dice que
+  el entrenador solo ve a sus alumnos. **Decidido por Bryan el 30/11/2026 (la propuesta):** ve y borra las que subió solo
+  mientras el alumno siga en una de sus clases; si se cambia de horario o no renueva, deja de verlas, y el alumno y el
+  administrador las siguen viendo. Alternativa descartada: seguir viendo para siempre las que subió. _(Definición «Quién
+  ve un archivo»; criterios 4 y 21; «Casos límite».)_
+
+**Cambios a pruebas protegidas.** A1, A2 y A3, aprobados por Bryan el 30/11/2026.
+
+- **A1 (criterio 7). Aprobado por Bryan el 30/11/2026.** El inventario de escrituras del entrenador (criterio 9 de 012) suma `POST /api/multimedia/alumnos/:p`
   y `DELETE /api/multimedia/:p`. Es inevitable: HU-22 y la matriz le dan al entrenador la subida, y la prueba existe para
   fallar cuando aparece una escritura; la 012 ya lo anticipaba. Alternativa descartada: rutas separadas para el
   administrador y el entrenador, que sumarían cuatro entradas, dos de ellas que el guard deja pasar y la celda rechaza.
-- **A2 (criterio 1).** Las cuatro listas exactas de «Impacto en especificaciones anteriores» suman `multimedia` y sus dos
+- **A2 (criterio 1). Aprobado por Bryan el 30/11/2026.** Las cuatro listas exactas de «Impacto en especificaciones anteriores» suman `multimedia` y sus dos
   tipos, sin quitar nada, como hizo la 013.
-- **A3 (criterio 2, depende de P5).** `tablas.test.ts` de 005 pasa `consentimientos.solicitud_id` a nula y suma
-  `registrado_por`. Alternativa descartada: guardar la autorización de recepción colgada de la última solicitud del
-  alumno, sin tocar la prueba, lo que haría pasar por evidencia de la inscripción algo que no lo es. Si Bryan elige
-  P5 (b), A3 y los criterios 2, 23, 24 y 30 (parte de recepción) salen de la spec.
+- **A3 (criterio 2). Aprobado por Bryan el 30/11/2026, con DR-5.** `tablas.test.ts` de 005 pasa
+  `consentimientos.solicitud_id` a nula y suma `registrado_por`. Alternativa descartada: guardar la autorización de
+  recepción colgada de la última solicitud del alumno, sin tocar la prueba, lo que haría pasar por evidencia de la
+  inscripción algo que no lo es.

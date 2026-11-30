@@ -1,15 +1,16 @@
 # 014 · Tareas
 
 Cada tarea indica su rol y los criterios que cubre. Son de la entrega **014a** (fotos, consentimiento y galería); la 014b
-(videos) tendrá su carpeta. Empiezan con la spec aprobada por Bryan (P1 a P9, A1 a A3) y DT-1 a DT-19 aceptadas por el
+(videos) tendrá su carpeta. Empiezan con la spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-9, A1 a A3) y DT-1 a DT-19 aceptadas por el
 orquestador. Los commits de pruebas protegidas dicen «Pruebas protegidas (014): … (en rojo)», y las pruebas llevan al
 inicio `// spec: 014-multimedia (pruebas protegidas)` (DT-16).
 
 ## Aprobación
 
-- [ ] T0 · orquestador y responsable · Bryan responde P1 a P9 y aprueba A1 a A3; el orquestador acepta DT-1 a DT-19. Si
-  una respuesta cambia un criterio (por ejemplo, P5 (b) quita A3 y los criterios 2, 23, 24 y parte del 30), el
-  especificador ajusta `spec.md` antes de T1.
+- [x] T0 · orquestador y responsable · Bryan responde P1 a P9 y aprueba A1 a A3; el orquestador acepta DT-1 a DT-19.
+  **Hecho (30/11/2026):** Bryan aprobó la propuesta de las nueve (DR-1 a DR-9 de `spec.md`), A1, A2, A3 y la partición
+  (014a ahora; 014b, videos, con el hosting); el orquestador aceptó DT-1 a DT-19 y el riesgo aceptado de los archivos sin
+  fila. Ningún criterio cambió de contenido.
 
 ## Pruebas protegidas
 
@@ -78,7 +79,7 @@ inicio `// spec: 014-multimedia (pruebas protegidas)` (DT-16).
   completa, lint y tipos. Antes, el orquestador revisa con `git diff` que ningún commit de implementación tocó las pruebas
   protegidas.
 - [ ] T22 · documentador · `docs/arquitectura.md`, la guía de Windows («Probar las fotos»), `README.md` y la nota de la 014
-  en `specs/backlog.md` (con lo pendiente de la 014b, la retención de P8 y los archivos sin fila de «Riesgos aceptados»);
+  en `specs/backlog.md` (con lo pendiente de la 014b, la retención de DR-8 y los archivos sin fila de «Riesgos aceptados»);
   marcar estas tareas (criterio 32).
 
 ## Solo ruta crítica

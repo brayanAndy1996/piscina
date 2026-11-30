@@ -3,9 +3,12 @@
 Entrega **014a** (fotos, consentimiento y galería), de ruta crítica, sobre la 013 en `main`. Una migración (tabla
 `multimedia` y cambio de `consentimientos`), un módulo nuevo (`multimedia`), diez rutas (tres escrituras y siete
 lecturas), una tarea programada, las pantallas del entrenador, del alumno y de recepción, y tres cambios a pruebas
-protegidas (A1 a A3 de `spec.md`). Los videos quedan para la 014b (P1).
+protegidas (A1 a A3 de `spec.md`). Esta carpeta cubre solo la 014a; los videos quedan para la 014b, con su propia carpeta y
+junto con el hosting (DR-1).
 
-**Estado:** borrador. Las DT las acepta el orquestador; P1 a P9 y A1 a A3 las decide Bryan.
+**Estado:** aprobada; 014a en pruebas protegidas. Bryan aprobó el 30/11/2026 la propuesta de P1 a P9 (DR-1 a DR-9 de
+`spec.md`), los cambios a pruebas protegidas A1 a A3 y la partición; el orquestador aceptó DT-1 a DT-19 tal como están aquí
+y el riesgo aceptado de los archivos sin fila.
 
 ## Módulos afectados
 
@@ -163,9 +166,9 @@ borraron. «Ahora» con `RELOJ`, para probar con la hora fija.
 - **Claves:** `academias/{academiaId}/alumnos/{alumnoId}/multimedia/foto-{uuid}.jpg` y `.../miniatura-{uuid}.jpg`, con el
   mismo UUID aleatorio, distinto del `id` (DT-6). Cumplen el patrón de `AlmacenArchivosDisco` y no usan nombres reservados de
   Windows.
-- **014b (videos, P1):** necesita `guardarFlujo`, `leerRango` y `tamano` en `AlmacenArchivos` y en `AlmacenArchivosDisco`,
-  un lector que escriba el cuerpo a un archivo temporal y no a memoria, respuestas `206` con `Range`, y la recodificación si
-  Bryan la elige. Nada de eso entra en la 014a.
+- **014b (videos, DR-1):** necesita `guardarFlujo`, `leerRango` y `tamano` en `AlmacenArchivos` y en `AlmacenArchivosDisco`,
+  un lector que escriba el cuerpo a un archivo temporal y no a memoria, respuestas `206` con `Range`, y la recodificación
+  para quitar la ubicación (ffmpeg, a aprobar entonces). Se especifica con el hosting (D-21). Nada de eso entra en la 014a.
 
 ### Efectos después del commit
 
@@ -230,4 +233,4 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
   vez de un mismo entrenador suman memoria; la web las manda de a una.
 - **Almacén lento o caído:** la subida responde 500 y la fila queda para la tarea; las listas siguen respondiendo, y los
   archivos, 500.
-- **Tamaño de la spec:** unas 560 líneas, dentro del tope de la D-31; la 014b va en su propia carpeta.
+- **Tamaño de la spec:** unas 575 líneas, dentro del tope de la D-31; la 014b va en su propia carpeta.

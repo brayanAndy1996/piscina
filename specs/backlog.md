@@ -472,6 +472,13 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **E2E.** El cálculo del último día del mes (`ultimoDiaDelMes`, de `frontend/src/lib/fechas.ts`) está repetido en `e2e/utilidades/sembrar-evaluaciones.ts`.
     - **Funciones de alcance.** La unificación sigue pendiente (DT-25): `exigirCeldaDelPermiso` se agregó, y las cinco funciones anteriores no cambian. Propuesta: la historia de limpieza de la nota de la 012.
 - **014:** HU-22, RN-19; consentimiento de imagen. Lo crítico: quién ve cada archivo.
+  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-9, A1 a A3; DT-1 a DT-19 aceptadas por el orquestador), en
+    [`specs/014-multimedia/`](014-multimedia/spec.md), que cubre solo la **014a** (fotos, consentimiento de imagen y
+    galería; criterios 1 a 32). La 014a está en pruebas protegidas.
+  - **014b (videos): queda por especificar junto con la elección del hosting (D-21)** (DR-1 de 014). Irá en su propia
+    carpeta (`specs/014b-videos/`) y necesita: archivos grandes en `AlmacenArchivos` sin cargarlos en memoria, servir el
+    video por rangos, la recodificación para quitar la ubicación (ffmpeg, dependencia nueva a aprobar entonces) y el tope
+    de tamaño y duración, que se fija entonces.
 - **015:** HU-10, RN-12; se aplica sobre el monto proporcional (D-03).
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.
 - **017:** HU-41, RN-33.
