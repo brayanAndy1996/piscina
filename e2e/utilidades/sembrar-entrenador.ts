@@ -27,6 +27,8 @@ export interface DatosDelPanelDelEntrenador {
   nombreCorto: string;
   nombreAcademia: string;
   entrenador: { dni: string; nombres: string; apellidos: string };
+  /** Beatriz, la otra entrenadora (clave inicial igual al DNI, sin cambio obligatorio): tiene a Camilo y no a Valentina. */
+  otroEntrenador: { dni: string; nombres: string; apellidos: string };
   /** Valentina: menor, con alergia y apoderado, en c1 y c2, con una asistencia en c2. */
   alumnoConAlergia: AlumnoSembrado;
   /** Su alergia y sus medicamentos, textos únicos de la corrida. */
@@ -276,6 +278,7 @@ export async function sembrarPanelDelEntrenador(hoy: string = hoyEnLima()): Prom
     nombreCorto,
     nombreAcademia,
     entrenador,
+    otroEntrenador,
     alumnoConAlergia: { id: ids.valentina, ...valentina },
     alergia,
     medicamentos,

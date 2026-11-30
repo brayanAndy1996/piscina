@@ -1,0 +1,271 @@
+import { randomBytes } from 'node:crypto';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import sharp from 'sharp';
+import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
+import { hoyEnLima } from '../utilidades/sembrar-panel';
+import {
+  fotoConUbicacion,
+  fotoMuyAncha,
+  leerEstadoDeLasFotos,
+  sembrarMultimedia,
+  TEXTO_EN_LOS_METADATOS,
+} from '../utilidades/sembrar-multimedia';
+
+// Historia 014a, criterio 31: la secretaria registra la autorización de uso de imagen de una alumna que no marcó la casilla; el entrenador ingresa, abre a
+// su alumna y sube dos fotos (una con GPS y otra más ancha que 4 000 píxeles, que el navegador achica antes de subir); la alumna las ve en «Mis fotos» con
+// el nombre de quien las subió; otra entrenadora no encuentra a la alumna ni sus fotos; el administrador ve las dos y borra una; la secretaria revoca la
+// autorización con su aviso y las fotos desaparecen para todos. Cada corrida siembra su propia academia por SQL (`utilidades/sembrar-multimedia.ts`) y las
+// imágenes se generan en el código: no depende de la semilla ni de la hora a la que corre. Las pantallas se miran también desde el celular (RNF-01), a
+// 360 px.
+
+const clave = () => `Clave-nueva-${randomBytes(4).toString('hex')}`;
+
+async function ingresar(page: Page, nombreCorto: string, dni: string, contrasena: string) {
+  await page.goto(`/a/${nombreCorto}/ingresar`);
+  await page.getByLabel('DNI').fill(dni);
+  await page.getByLabel('Contraseña').fill(contrasena);
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page).toHaveURL(/\/panel$/);
+}
+
+async function cerrarSesion(page: Page, nombreCorto: string) {
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page).toHaveURL(new RegExp(`/a/${nombreCorto}/ingresar$`));
+}
+
+/** Todas las imágenes de la sección cargaron de verdad (la API las sirvió con la sesión): tienen ancho propio. */
+async function imagenesCargadas(seccion: Locator, cantidad: number) {
+  // Las miniaturas se cargan al acercarse a la pantalla (`loading="lazy"`): se baja hasta la sección, como lo haría la persona.
+  await seccion.scrollIntoViewIfNeeded();
+  const imagenes = seccion.locator('img');
+  await expect(imagenes).toHaveCount(cantidad);
+  await expect
+    .poll(async () =>
+      (await imagenes.evaluateAll((lista) => lista.map((img) => (img as HTMLImageElement).naturalWidth))).every(
+        (ancho) => ancho > 0,
+      ),
+    )
+    .toBe(true);
+}
+
+test('la secretaria autoriza el uso de imagen, el entrenador sube fotos que la alumna ve y otro entrenador no, el administrador borra una y la revocación borra el resto', async ({
+  page,
+}) => {
+  const datos = await sembrarMultimedia();
+  const alumna = datos.alumnoConAlergia;
+  const nombreDeLaAlumna = `${alumna.nombres} ${alumna.apellidos}`;
+  const nombreDelEntrenador = `${datos.entrenador.nombres} ${datos.entrenador.apellidos}`;
+  const cuerpo = page.locator('body');
+  const claves = {
+    secretaria: clave(),
+    entrenador: clave(),
+    alumna: clave(),
+    administrador: clave(),
+  };
+  const fichaDeRecepcion = `/panel/alumnos/${alumna.id}`;
+  const hoy = hoyEnLima().split('-').reverse().join('/');
+
+  // 1. La secretaria entra, abre la ficha de la alumna: «Uso de imagen: no autorizado» (no marcó la casilla). No ve «Fotos»: la secretaria no las ve.
+  await ingresarYCambiarClave(page, datos.nombreCorto, datos.secretaria.dni, claves.secretaria);
+  await page.goto(fichaDeRecepcion);
+  const uso = page.getByRole('region', { name: 'Uso de imagen' });
+  await expect(uso).toContainText('Uso de imagen: no autorizado');
+  await expect(uso).toContainText('Todavía no se registró nada.');
+  await expect(page.getByRole('region', { name: 'Fotos' })).toHaveCount(0);
+
+  // 2. Registra la autorización: confirma en el diálogo y la sección dice «autorizado», registrado en recepción hoy.
+  await uso.getByRole('button', { name: 'Registrar autorización' }).click();
+  const dialogoDeAutorizacion = page.getByRole('dialog', { name: 'Registrar autorización' });
+  await expect(dialogoDeAutorizacion).toContainText('firmó en recepción la autorización de uso de imagen');
+  await dialogoDeAutorizacion.getByRole('button', { name: 'Registrar autorización' }).click();
+  await expect(uso).toContainText('Uso de imagen: autorizado');
+  await expect(uso).toContainText(`Registrado en recepción el ${hoy}, por su apoderado`);
+  await verificarSinDesplazamientoHorizontal(page);
+  await cerrarSesion(page, datos.nombreCorto);
+
+  // 3. Ernesto entra, abre la ficha de su alumna: «Fotos» sin ninguna todavía y con lugar para subir.
+  await ingresarYCambiarClave(page, datos.nombreCorto, datos.entrenador.dni, claves.entrenador);
+  await page.getByRole('link', { name: /Mi horario/ }).click();
+  await page.getByRole('button', { name: new RegExp(datos.horaDeHoy) }).click();
+  await page.getByRole('link', { name: nombreDeLaAlumna }).click();
+  await expect(page).toHaveURL(new RegExp(`/panel/mis-alumnos/${alumna.id}$`));
+  const fotos = page.getByRole('region', { name: 'Fotos' });
+  await expect(fotos).toContainText('0 de 20 este mes');
+  await expect(fotos).toContainText('Todavía no subiste fotos de este alumno.');
+
+  // 4. Sube dos fotos de una vez: una con la ubicación en sus metadatos y otra de 4 400 píxeles de ancho, que el navegador achica antes de mandarla.
+  const conGps = await fotoConUbicacion();
+  const muyAncha = await fotoMuyAncha();
+  await fotos.getByLabel('Subir fotos').setInputFiles([
+    { name: 'clase-de-hoy.jpg', mimeType: 'image/jpeg', buffer: conGps },
+    { name: 'panoramica.jpg', mimeType: 'image/jpeg', buffer: muyAncha },
+  ]);
+  await expect(fotos).toContainText('Se subieron 2 fotos.');
+  await expect(fotos).toContainText('2 de 20 este mes');
+  await imagenesCargadas(fotos, 2);
+  await expect(fotos.getByRole('button', { name: /^Borrar la foto del / })).toHaveCount(2);
+  await verificarSinDesplazamientoHorizontal(page);
+
+  // 5. La foto completa se abre al tocar la miniatura, con quién la subió.
+  await fotos
+    .getByRole('button', { name: /^Ver la foto del / })
+    .first()
+    .click();
+  const visor = page.getByRole('dialog', { name: /^Foto del / });
+  await expect(visor).toContainText(`Subida por ${nombreDelEntrenador}`);
+  await imagenesCargadas(visor, 1);
+  await visor.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(visor).toHaveCount(0);
+
+  // 6. En la base: dos fotos visibles de Ernesto, una autorización de recepción y ninguna entrada de borrado. Lo que la API sirve no lleva metadatos, ni
+  // la ubicación ni el texto marcado, y la foto más ancha quedó en 1 600 píxeles de lado mayor.
+  const despuesDeSubir = await leerEstadoDeLasFotos(datos.academiaId, alumna.id);
+  expect(despuesDeSubir.fotos.map((foto) => foto.estado)).toEqual(['VISIBLE', 'VISIBLE']);
+  expect(despuesDeSubir.consentimientos).toHaveLength(1);
+  expect(despuesDeSubir.consentimientos[0]).toMatchObject({
+    aceptado: true,
+    otorgado_por: 'APODERADO',
+    solicitud_id: null,
+  });
+  expect(despuesDeSubir.consentimientos[0]?.registrado_por).not.toBeNull();
+  const idsDeLasFotos = despuesDeSubir.fotos.map((foto) => foto.id);
+  const medidas: number[] = [];
+  for (const id of idsDeLasFotos) {
+    for (const tipo of ['archivo', 'miniatura'] as const) {
+      const respuesta = await page.request.get(`/api/multimedia/${id}/${tipo}`);
+      expect(respuesta.status()).toBe(200);
+      expect(respuesta.headers()['content-type']).toBe('image/jpeg');
+      expect(respuesta.headers()['cache-control']).toContain('no-store');
+      const bytes = await respuesta.body();
+      const metadatos = await sharp(bytes).metadata();
+      expect(metadatos.exif).toBeUndefined();
+      expect(bytes.includes(Buffer.from(TEXTO_EN_LOS_METADATOS))).toBe(false);
+      expect(Math.max(metadatos.width ?? 0, metadatos.height ?? 0)).toBeLessThanOrEqual(
+        tipo === 'archivo' ? 1600 : 400,
+      );
+      if (tipo === 'archivo') medidas.push(Math.max(metadatos.width ?? 0, metadatos.height ?? 0));
+    }
+  }
+  expect(medidas.sort((a, b) => a - b)).toEqual([1200, 1600]);
+  await cerrarSesion(page, datos.nombreCorto);
+
+  // 7. La alumna entra y ve las dos en «Mis fotos» con el nombre de Ernesto, solo para leer. Si sube o borra con su sesión, la API no se lo permite.
+  await ingresarYCambiarClave(page, datos.nombreCorto, alumna.dni, claves.alumna);
+  const misFotos = page.getByRole('region', { name: 'Mis fotos' });
+  await expect(misFotos.getByText(`Subida por ${nombreDelEntrenador}`)).toHaveCount(2);
+  await imagenesCargadas(misFotos, 2);
+  await expect(misFotos).not.toContainText('Para que el entrenador pueda subir fotos');
+  await expect(misFotos.locator('input, textarea, select, button:not([aria-label^="Ver la foto"])')).toHaveCount(0);
+  await expect(page.getByRole('main').locator('input, textarea')).toHaveCount(0);
+  await verificarSinDesplazamientoHorizontal(page);
+  await misFotos
+    .getByRole('button', { name: /^Ver la foto del / })
+    .first()
+    .click();
+  await imagenesCargadas(page.getByRole('dialog', { name: /^Foto del / }), 1);
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+  const lecturaDeLaAlumna = await page.request.get(`/api/mi-panel/multimedia/${idsDeLasFotos[0]}/archivo`);
+  expect(lecturaDeLaAlumna.status()).toBe(200);
+  expect((await page.request.delete(`/api/multimedia/${idsDeLasFotos[0]}`)).status()).toBe(403);
+  expect((await page.request.get(`/api/multimedia/${idsDeLasFotos[0]}/archivo`)).status()).toBe(403);
+  await cerrarSesion(page, datos.nombreCorto);
+
+  // 8. Beatriz, otra entrenadora de la academia, no encuentra a la alumna ni sus fotos: ni la ficha ni la lista ni los archivos, sin ningún dato.
+  await ingresar(page, datos.nombreCorto, datos.otroEntrenador.dni, datos.otroEntrenador.dni);
+  await page.goto(`/panel/mis-alumnos/${alumna.id}`);
+  await expect(page.getByRole('alert')).toContainText('No encontramos a este alumno entre los tuyos.');
+  await expect(page.getByRole('region', { name: 'Fotos' })).toHaveCount(0);
+  await expect(cuerpo).not.toContainText(alumna.nombres);
+  await expect(cuerpo).not.toContainText(alumna.dni);
+  const respuestaDeLista = await page.request.get(`/api/multimedia/alumnos/${alumna.id}`);
+  expect(respuestaDeLista.status()).toBe(404);
+  const cuerpoDeLaLista = await respuestaDeLista.text();
+  expect(cuerpoDeLaLista).not.toContain(alumna.nombres);
+  for (const id of idsDeLasFotos) {
+    for (const tipo of ['archivo', 'miniatura']) {
+      expect((await page.request.get(`/api/multimedia/${id}/${tipo}`)).status()).toBe(404);
+    }
+    expect((await page.request.delete(`/api/multimedia/${id}`)).status()).toBe(404);
+  }
+  await cerrarSesion(page, datos.nombreCorto);
+
+  // 9. El administrador ve las dos fotos con el nombre de quien las subió, borra una con su confirmación y queda una.
+  await ingresarYCambiarClave(page, datos.nombreCorto, datos.administrador.dni, claves.administrador);
+  await page.goto(fichaDeRecepcion);
+  const fotosDelAdministrador = page.getByRole('region', { name: 'Fotos' });
+  await expect(fotosDelAdministrador.getByText(`Subida por ${nombreDelEntrenador}`)).toHaveCount(2);
+  await imagenesCargadas(fotosDelAdministrador, 2);
+  await verificarSinDesplazamientoHorizontal(page);
+  await fotosDelAdministrador
+    .getByRole('button', { name: /^Borrar la foto del / })
+    .first()
+    .click();
+  const dialogoDeBorrado = page.getByRole('dialog', { name: 'Borrar la foto' });
+  await expect(dialogoDeBorrado).toContainText('No se puede deshacer.');
+  await dialogoDeBorrado.getByRole('button', { name: 'Borrar la foto' }).click();
+  await expect(fotosDelAdministrador).toContainText('Se borró la foto.');
+  await expect(fotosDelAdministrador.getByText(`Subida por ${nombreDelEntrenador}`)).toHaveCount(1);
+  await expect(fotosDelAdministrador).toContainText('1 de 20 este mes');
+  await cerrarSesion(page, datos.nombreCorto);
+
+  const despuesDeBorrar = await leerEstadoDeLasFotos(datos.academiaId, alumna.id);
+  expect(despuesDeBorrar.fotos.map((foto) => foto.estado).sort()).toEqual(['ELIMINADA', 'VISIBLE']);
+  const borrada = despuesDeBorrar.fotos.find((foto) => foto.estado === 'ELIMINADA');
+  expect(borrada?.eliminada_por).not.toBeNull();
+  expect(despuesDeBorrar.auditoria).toEqual(['CONSENTIMIENTO_IMAGEN_REGISTRADO', 'MULTIMEDIA_ELIMINADA']);
+  const idDeLaQueQueda = despuesDeBorrar.fotos.find((foto) => foto.estado === 'VISIBLE')?.id as string;
+
+  // 10. La secretaria revoca la autorización: la web avisa que se borrarán las fotos y que no se puede deshacer; al confirmar, dice «no autorizado».
+  await ingresar(page, datos.nombreCorto, datos.secretaria.dni, claves.secretaria);
+  await page.goto(fichaDeRecepcion);
+  const usoDespues = page.getByRole('region', { name: 'Uso de imagen' });
+  await expect(usoDespues).toContainText('Uso de imagen: autorizado');
+  await usoDespues.getByRole('button', { name: 'Registrar revocación' }).click();
+  const dialogoDeRevocacion = page.getByRole('dialog', { name: 'Registrar revocación' });
+  await expect(dialogoDeRevocacion).toContainText(
+    `Se borrarán todas las fotos de ${nombreDeLaAlumna}. No se puede deshacer.`,
+  );
+  await dialogoDeRevocacion.getByRole('button', { name: 'Registrar revocación' }).click();
+  await expect(usoDespues).toContainText('Uso de imagen: no autorizado');
+  await expect(usoDespues).toContainText(/Se registró la revocación del uso de imagen/);
+  await expect(usoDespues).toContainText(`Revocado: Registrado en recepción el ${hoy}`);
+  await cerrarSesion(page, datos.nombreCorto);
+
+  // 11. La alumna ya no ve ninguna foto y la web le dice cómo volver a autorizar. La foto que quedaba ya no se sirve.
+  await ingresar(page, datos.nombreCorto, alumna.dni, claves.alumna);
+  const misFotosDespues = page.getByRole('region', { name: 'Mis fotos' });
+  await expect(misFotosDespues).toContainText('Todavía no hay fotos.');
+  await expect(misFotosDespues).toContainText(
+    'Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.',
+  );
+  await expect(misFotosDespues.locator('img')).toHaveCount(0);
+  expect((await page.request.get(`/api/mi-panel/multimedia/${idDeLaQueQueda}/archivo`)).status()).toBe(404);
+  await verificarSinDesplazamientoHorizontal(page);
+  await cerrarSesion(page, datos.nombreCorto);
+
+  // 12. Ernesto ya no ve su foto ni puede subir otra: la web le dice que pida a recepción la autorización y no ofrece subir.
+  await ingresar(page, datos.nombreCorto, datos.entrenador.dni, claves.entrenador);
+  await page.goto(`/panel/mis-alumnos/${alumna.id}`);
+  const fotosDeErnesto = page.getByRole('region', { name: 'Fotos' });
+  await expect(fotosDeErnesto).toContainText(
+    `${alumna.nombres} no tiene autorización de uso de imagen. Pide a recepción que la registre.`,
+  );
+  await expect(fotosDeErnesto).toContainText('Todavía no subiste fotos de este alumno.');
+  await expect(fotosDeErnesto.getByLabel('Subir fotos')).toHaveCount(0);
+  await expect(fotosDeErnesto.locator('img')).toHaveCount(0);
+  expect((await page.request.get(`/api/multimedia/${idDeLaQueQueda}/archivo`)).status()).toBe(404);
+  await cerrarSesion(page, datos.nombreCorto);
+
+  // 13. En la base: las dos fotos eliminadas (una por el administrador y la otra por la revocación), con sus archivos ya borrados del almacén o por
+  // borrar, las dos autorizaciones de recepción y una entrada de auditoría por cada hecho.
+  const final = await leerEstadoDeLasFotos(datos.academiaId, alumna.id);
+  expect(final.fotos.map((foto) => foto.estado)).toEqual(['ELIMINADA', 'ELIMINADA']);
+  expect(final.fotos.every((foto) => foto.eliminada_por !== null)).toBe(true);
+  expect(final.consentimientos.map((consentimiento) => consentimiento.aceptado)).toEqual([true, false]);
+  expect(final.consentimientos.every((consentimiento) => consentimiento.solicitud_id === null)).toBe(true);
+  expect(final.auditoria).toEqual([
+    'CONSENTIMIENTO_IMAGEN_REGISTRADO',
+    'MULTIMEDIA_ELIMINADA',
+    'CONSENTIMIENTO_IMAGEN_REGISTRADO',
+  ]);
+});
