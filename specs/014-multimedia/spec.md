@@ -26,6 +26,7 @@
 - **Estado:** aprobada; 014a en pruebas protegidas. Aprobada por Bryan el 30/11/2026, con la propuesta de las nueve
   preguntas (P1 a P9, que son DR-1 a DR-9 de esta spec, en «Resueltas»), los cambios a pruebas protegidas A1 a A3 y la
   partición; el orquestador aceptó DT-1 a DT-19 del plan y el riesgo aceptado de los archivos sin fila el mismo día.
+  Ronda adversarial 1 (30/11/2026): una falla alta (F-1), que agregó el criterio 33; el detalle está en `rondas.md`.
 - **Alcance de esta carpeta:** solo la entrega **014a**. La 014b (videos) tendrá su propia carpeta.
 - **Entregas (decidido por Bryan el 30/11/2026, DR-1):** **014a**, fotos, consentimiento y galería: los criterios 1 a 32
   de esta spec. **014b**, videos: se especifica aparte (`specs/014b-videos/`) junto con la elección del hosting (D-21), porque cambia la interfaz
@@ -50,8 +51,9 @@ Llevan pruebas protegidas (escritas antes del código) y ataque adversarial los 
   archivo servible sin su fila visible, y el orden de bloqueos frente a la revocación y los cambios de horario.
 - **Lectura (18 a 20):** la galería del alumno sale de la sesión, el archivo se sirve solo a quien lo puede ver, y las
   respuestas no llevan claves ni datos sensibles.
-- **Borrado, consentimiento y limpieza (21, 24 y 25):** quién borra, que lo borrado deja de servirse y su archivo se
-  borra, la revocación, y la tarea de limpieza sin mezclar academias.
+- **Borrado, consentimiento y limpieza (21, 24, 25 y 33):** quién borra, que lo borrado deja de servirse y su archivo se
+  borra, la revocación, la tarea de limpieza sin mezclar academias, y que una subida descartada a mitad de camino no deje
+  archivos para siempre (criterio 33, ataque ronda 1).
 
 Llevan _(prueba obligatoria)_, sin ser críticos: 12, 13, 16, 17, 22, 23, 26 y 27 (API, dominio y contratos), 28 a 30
 (web, con pruebas de componentes) y 31 (E2E). El 32 (documentación) lo verifica el revisor.
@@ -322,8 +324,9 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     sola entrada `CONSENTIMIENTO_IMAGEN_REGISTRADO` (`datosAntes: { aceptado }` o `null`, `datosDespues: { aceptado,
     otorgadoPor, multimediaEliminada }`) y responde 201 con `{ vigente }`. **Revocar** (`aceptado: false` con un vigente
     aceptado), en la misma transacción, pasa todas las fotos `VISIBLE` del alumno a `ELIMINADA` (con el actor como
-    `eliminada_por`) y las `SUBIENDO` a `DESCARTADA`, y `multimediaEliminada` es la cantidad; después de confirmar borra sus
-    archivos como el criterio 21 (DR-6). Un alumno `INACTIVO` se acepta. 404 como el criterio 23. _(crítico)_ (HU-22, D-07,
+    `eliminada_por`) y las `SUBIENDO` a `DESCARTADA`, y `multimediaEliminada` es la cantidad de las `VISIBLE` que pasaron a
+    `ELIMINADA`; después de confirmar borra los archivos de las `ELIMINADA` como el criterio 21, y los de las `DESCARTADA`
+    sin anotar `archivos_borrados_en` (criterio 33) (DR-6). Un alumno `INACTIVO` se acepta. 404 como el criterio 23. _(crítico)_ (HU-22, D-07,
     RNF-05, Ley 29733, DR-5, DR-6)
 
 ### G. Limpieza
@@ -334,9 +337,10 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     las demás. En cada una:
     - las filas `SUBIENDO` con `creado_en` de hace más de `MULTIMEDIA_SUBIDA_VENCE_MINUTOS` (15) pasan a `DESCARTADA`
       (tomadas con `FOR UPDATE SKIP LOCKED` y con la condición repetida en el `UPDATE`);
-    - para las `ELIMINADA` y `DESCARTADA` con `archivos_borrados_en` nulo, después de confirmar esa transacción, borra los
-      dos archivos (borrar es idempotente) y pone `archivos_borrados_en` en otra; si el almacén falla, queda para la
-      siguiente vuelta, con un `warn` solo con la academia y el tipo del error.
+    - para las `ELIMINADA` con `archivos_borrados_en` nulo, y para las `DESCARTADA` que ya pasaron el margen del criterio
+      33, después de confirmar esa transacción, borra los dos archivos (borrar es idempotente) y pone
+      `archivos_borrados_en` en otra; si el almacén falla, queda para la siguiente vuelta, con un `warn` solo con la
+      academia y el tipo del error.
 
     Pruebas (llamando al servicio, sin el reloj del sistema): una `SUBIENDO` de 14:59 no se toca y una de 15:01 se descarta;
     los archivos de una `ELIMINADA` cuyo borrado falló se borran en la vuelta siguiente; dos vueltas a la vez no se pisan;
@@ -384,6 +388,35 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     y el cambio de `consentimientos`), la guía de Windows («Probar las fotos»), las líneas «Lo que todavía no trae» de la
     012 y la 013 en `docs/arquitectura.md` y `README.md`, y la nota de la 014 en `specs/backlog.md` (incluido lo pendiente
     de la 014b y de retención). _(revisor)_
+
+### J. Agregados por el ataque
+
+33. **Una subida descartada no deja archivos para siempre** (ataque ronda 1, F-1). Una fila que pasa de `SUBIENDO` a
+    `DESCARTADA` (por la revocación del criterio 24, por la tarea del criterio 25 o por la propia subida) no queda con
+    `archivos_borrados_en` anotado mientras su subida todavía pueda escribir archivos. Para eso (DT-27 del plan):
+    - la subida no escribe ningún archivo si ya pasaron `MULTIMEDIA_SUBIDA_VENCE_MINUTOS` (15) desde el `creado_en` de su
+      fila (DT-22): borra lo que haya escrito y responde 500;
+    - la revocación y la propia subida pueden borrar los archivos de una `DESCARTADA`, pero nunca anotan su
+      `archivos_borrados_en`;
+    - solo la tarea anota `archivos_borrados_en` de una `DESCARTADA`, y solo si su `creado_en` es anterior a «ahora» menos
+      `MULTIMEDIA_SUBIDA_VENCE_MINUTOS` más `MULTIMEDIA_MARGEN_DE_BORRADO_MINUTOS` (15; en total, 30 minutos), después de
+      haber borrado sus dos archivos en esa misma vuelta. El margen es mayor que el tiempo máximo de una escritura del
+      almacén.
+
+    Si la subida escribe sus archivos después de que la fila se descartó, y su propio borrado falla o el proceso muere, una
+    vuelta posterior de la tarea borra esos archivos. Al terminar esa vuelta no queda ningún archivo con la clave de una
+    fila que no está `VISIBLE`. Pruebas con `RELOJ` fijo y fallos inyectados en el almacén (como
+    `AlmacenDeFallosDePrueba`):
+    - a) la revocación descarta la fila entre la reserva y el guardado; la subida escribe los dos archivos y su borrado
+      falla. Al terminar, la fila sigue `DESCARTADA` con `archivos_borrados_en` nulo; una vuelta de la tarea a los
+      29:59 minutos del `creado_en` no lo anota; una a los 30:01 borra los dos archivos y lo anota. Después de esa vuelta,
+      el almacén no tiene archivos del alumno;
+    - b) lo mismo cuando la tarea vence la fila (a los 15:01) mientras la subida está detenida antes de guardar;
+    - c) el proceso muere después de escribir los archivos de una fila ya descartada (los archivos se escriben directo en
+      el almacén con sus claves): la vuelta posterior a los 30 minutos los borra;
+    - d) una subida cuyo guardado empieza a los 15:01 del `creado_en` no escribe nada y responde 500.
+
+    _(crítico)_ (RNF-05, Ley 29733, DR-6; criterios 14 y 25)
 
 ## Casos límite
 
