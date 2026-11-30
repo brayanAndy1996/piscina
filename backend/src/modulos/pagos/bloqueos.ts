@@ -1,4 +1,4 @@
-import type { EstadoSolicitud } from '@aquagestion/contratos';
+import type { EstadoSolicitud, TipoDescuento } from '@aquagestion/contratos';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { Decimal, type TransaccionAcademia } from '../../infraestructura/prisma';
 import type { ConceptoIngreso } from '../caja/movimientos';
@@ -37,6 +37,12 @@ export interface MatriculaBloqueada {
   readonly montoCalculado: Decimal;
   readonly montoAjustado: Decimal | null;
   readonly motivoAjuste: string | null;
+  /** El plan de la matrícula (el elegido): contra él se valida un código de descuento (015, criterio 16). */
+  readonly planId: string;
+  /** El código aplicado (015, criterio 2), o `null`. */
+  readonly descuentoId: string | null;
+  /** El tipo y el valor del descuento aplicado, tal como estaban cuando se aplicó; `null` sin descuento. Con `precioPlan`, `clasesPorMesPlan` y `clasesTotales`, lo que necesita `totalACobrar`. */
+  readonly descuento: { readonly tipo: TipoDescuento; readonly valor: Decimal } | null;
 }
 
 export interface PagoBloqueado {
@@ -105,6 +111,10 @@ interface FilaDeLaMatricula {
   monto_calculado: string;
   monto_ajustado: string | null;
   motivo_ajuste: string | null;
+  plan_id: string;
+  descuento_id: string | null;
+  descuento_tipo: TipoDescuento | null;
+  descuento_valor: string | null;
 }
 
 /** Lo que la aprobación y el rechazo leen del pago, sin bloquear, antes de bloquear nada. */
@@ -226,7 +236,8 @@ async function bloquearFilas(
   const matriculas = await tx.cliente.$queryRaw<FilaDeLaMatricula[]>`
     SELECT id::text AS id, estado::text AS estado, reserva_vence_en, anio::int AS anio, mes::int AS mes, precio_plan::text AS precio_plan,
            clases_por_mes_plan::int AS clases_por_mes_plan, clases_totales::int AS clases_totales,
-           monto_calculado::text AS monto_calculado, monto_ajustado::text AS monto_ajustado, motivo_ajuste
+           monto_calculado::text AS monto_calculado, monto_ajustado::text AS monto_ajustado, motivo_ajuste, plan_id::text AS plan_id,
+           descuento_id::text AS descuento_id, descuento_tipo::text AS descuento_tipo, descuento_valor::text AS descuento_valor
       FROM matriculas
      WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid
        AND (${matriculaId}::uuid IS NULL OR id = ${matriculaId}::uuid)
@@ -279,6 +290,12 @@ async function bloquearFilas(
       montoCalculado: new Decimal(matricula.monto_calculado),
       montoAjustado: matricula.monto_ajustado === null ? null : new Decimal(matricula.monto_ajustado),
       motivoAjuste: matricula.motivo_ajuste,
+      planId: matricula.plan_id,
+      descuentoId: matricula.descuento_id,
+      descuento:
+        matricula.descuento_tipo === null || matricula.descuento_valor === null
+          ? null
+          : { tipo: matricula.descuento_tipo, valor: new Decimal(matricula.descuento_valor) },
     },
     pagos: pagos.map((pago) => ({
       id: pago.id,

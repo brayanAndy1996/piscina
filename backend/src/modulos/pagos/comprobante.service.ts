@@ -34,6 +34,7 @@ import { hashDeToken } from '../inscripciones/dominio/codigos';
 import { estadoVisible, unirUltimoPago } from '../inscripciones/estado-visible';
 import { leerVistaDeSolicitud } from '../inscripciones/seguimiento.service';
 import { bloquearFilasDelCobro, leerDniDeLaSolicitud } from './bloqueos';
+import { exigirUsoAlVolverAPagar } from '../descuentos/aplicacion';
 import { exigirCupoDeLaMatricula } from './cupo';
 import { totalACobrar } from './dominio/total';
 import {
@@ -373,8 +374,16 @@ export class ComprobanteService {
        LIMIT 1`;
     if (usados.length > 0) throw numeroOperacionYaUsado();
 
-    // 8. El cupo, solo tras un rechazo (criterio 41): con la reserva vigente el cupo ya es suyo.
-    if (estado === 'PAGO_RECHAZADO') await exigirCupoDeLaMatricula(tx, filas, ahora);
+    // 8. El cupo, solo tras un rechazo (criterio 41): con la reserva vigente el cupo ya es suyo. Con un descuento aplicado, el uso también se vuelve a pedir, con el
+    //    código bloqueado después de las clases (015, criterios 27 y 30).
+    if (estado === 'PAGO_RECHAZADO') {
+      await exigirCupoDeLaMatricula(tx, filas, ahora);
+      await exigirUsoAlVolverAPagar(
+        tx,
+        { id: filas.matricula.id, alumnoId: filas.alumno.id, descuentoId: filas.matricula.descuentoId },
+        ahora,
+      );
+    }
 
     // 9. El pago pendiente, la matrícula reservada sin vencimiento (RN-28) y la auditoría.
     const ipOrigen = ipParaAuditoria(nuevo.ip);

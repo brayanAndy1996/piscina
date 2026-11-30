@@ -6,6 +6,7 @@ import type {
   RespuestaCotizacionRenovacion,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
+import { aDecimal } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
 import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
@@ -13,9 +14,11 @@ import { actorDeSesion } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { ordenDeClases } from '../clases/dominio/clase';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { cotizarDescuento } from '../descuentos/aplicacion';
 import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
 import { leerClasesActivas, leerClasesPorIds, leerPlan, leerPlanes } from '../inscripciones/lectura';
 import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
+import { descuentoAplicadoDe } from '../pagos';
 import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { cotizarRenovacion } from './dominio/cotizacion';
@@ -212,7 +215,27 @@ export class RenovacionService {
       });
       const cotizacion = cotizarRenovacion(plan, elegidas, datos.mes, ahora);
       if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
-      return { cotizacion };
+      if (datos.codigoDescuento === undefined) return { cotizacion };
+      // El código (015, criterio 24): sin bloquear ni escribir, y con `LIMITE_DEL_ALUMNO` porque aquí se conoce al alumno.
+      const descuento = await cotizarDescuento(tx, {
+        texto: datos.codigoDescuento,
+        planId: plan.id,
+        alumnoId: alumno.id,
+        ahora,
+      });
+      const aplicado = descuentoAplicadoDe(
+        {
+          montoCalculado: aDecimal(cotizacion.monto),
+          montoAjustado: null,
+          descuento: { tipo: descuento.tipo, valor: descuento.valor },
+          precioPlan: aDecimal(plan.precio),
+          clasesPorMesPlan: plan.clasesPorMes,
+          clasesTotales: cotizacion.clasesTotales,
+        },
+        descuento.codigo,
+      );
+      if (aplicado === undefined) throw new Error('El descuento de la cotización no se pudo calcular.');
+      return { cotizacion, descuento: aplicado };
     });
   }
 
@@ -262,6 +285,7 @@ export class RenovacionService {
         planId: datos.planId,
         claseIds: datos.claseIds,
         via: { tipo: 'EFECTIVO', claveIdempotencia: datos.claveIdempotencia, montoMostrado: datos.montoMostrado },
+        ...(datos.codigoDescuento === undefined ? {} : { codigoDescuento: datos.codigoDescuento }),
       },
     );
   }

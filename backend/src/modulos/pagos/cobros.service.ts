@@ -17,6 +17,7 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearClasesParaCupo } from '../clases';
+import { exigirUsoAlVolverAPagar } from '../descuentos/aplicacion';
 import { estadoVisible } from '../inscripciones/estado-visible';
 import { leerElementosDelPanel } from '../inscripciones/panel-solicitudes';
 import { UsuariosService } from '../usuarios/usuarios.service';
@@ -224,8 +225,16 @@ export class CobrosService {
     const total = totalACobrar(filas.matricula);
     if (!montosIguales(datos.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
 
-    // 8. El cupo (criterio 18): con la reserva vigente el cupo ya es suyo y no se cuenta (a); tras un rechazo (007b) vuelve a pedirlo (c).
-    if (estado === 'PAGO_RECHAZADO') await exigirCupoDeLaMatricula(tx, filas, ahora);
+    // 8. El cupo (criterio 18): con la reserva vigente el cupo ya es suyo y no se cuenta (a); tras un rechazo (007b) vuelve a pedirlo (c). Con un descuento aplicado,
+    //    el uso también se vuelve a pedir, con el código bloqueado después de las clases y antes de la caja (015, criterios 27 y 30).
+    if (estado === 'PAGO_RECHAZADO') {
+      await exigirCupoDeLaMatricula(tx, filas, ahora);
+      await exigirUsoAlVolverAPagar(
+        tx,
+        { id: filas.matricula.id, alumnoId: filas.alumno.id, descuentoId: filas.matricula.descuentoId },
+        ahora,
+      );
+    }
 
     // 9. El pago: el DNI del personal y la caja, al final, los decide la confirmación.
     const pagoId = randomUUID();

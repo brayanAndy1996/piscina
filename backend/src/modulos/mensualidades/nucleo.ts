@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { DatosRenovacionComprobante, NivelNatacion, RespuestaRenovacion } from '@aquagestion/contratos';
+import {
+  type DatosRenovacionComprobante,
+  type NivelNatacion,
+  normalizarCodigoDescuento,
+  type RespuestaRenovacion,
+} from '@aquagestion/contratos';
 import type { PinoLogger } from 'nestjs-pino';
 import { aDecimal, aTextoMonto, montosIguales } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
@@ -10,8 +15,9 @@ import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { bloquearClasesParaCupo } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { exigirDescuento } from '../descuentos/aplicacion';
 import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
-import { confirmarPagoEnTransaccion, type CreadorDeCuentas, totalACobrar } from '../pagos';
+import { confirmarPagoEnTransaccion, type CreadorDeCuentas, descuentoAplicadoDe, totalACobrar } from '../pagos';
 import { estadoDelPlan } from '../planes/dominio/plan';
 import { cotizarRenovacion } from './dominio/cotizacion';
 import { hayCupo } from './dominio/cupo';
@@ -52,8 +58,8 @@ import {
  * dentro de `confirmarPagoEnTransaccion`).
  *
  * Orden de las decisiones (criterio 8): el alumno (404) → la clave (200 o `CLAVE_YA_USADA`) → `ALUMNO_INACTIVO` → `MES_NO_PERMITIDO` →
- * `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` → `SIN_CUPO` → `MONTO_CAMBIO` o
- * `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). Ningún rechazo
+ * `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` → `SIN_CUPO` → `DESCUENTO_NO_APLICABLE` (015, criterio 24:
+ * el código se bloquea después de las clases y antes de la caja) → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). Ningún rechazo
  * deja nada escrito: quien llama revierte la transacción.
  *
  * Se bloquean todas las matrículas del alumno y no solo las de M y M+1: M sale de «ahora», que se lee después de los bloqueos (DT-10 de la 007).
@@ -86,6 +92,8 @@ export interface PedidoDeRenovacion {
   readonly planId: string;
   readonly claseIds: readonly string[];
   readonly via: ViaDelRegistro;
+  /** El código de descuento que escribió la persona, opcional (015, criterio 24): con él, el monto que se compara es el total con descuento. */
+  readonly codigoDescuento?: string;
 }
 
 export interface ResultadoDelRegistro {
@@ -106,6 +114,15 @@ function mismosIds(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
+ * El código del pedido tal como queda guardado en la matrícula (015, criterio 29, DT-13): el texto normalizado, o `null` si el pedido no trae código. Un texto que no es un
+ * código válido no coincide con ninguno (ni con la ausencia de código): con la misma clave y otro código, `CLAVE_YA_USADA`.
+ */
+function codigoDelPedido(pedido: PedidoDeRenovacion): string | null {
+  if (pedido.codigoDescuento === undefined) return null;
+  return normalizarCodigoDescuento(pedido.codigoDescuento) ?? `\u0000${pedido.codigoDescuento}`;
+}
+
+/**
  * ¿El pago de esa clave es el mismo de este pedido? Los mismos datos: el mismo alumno, la misma ruta (efectivo o el mismo método), el mismo mes,
  * plan, clases y monto y, en el comprobante, la misma fecha y el mismo número de operación normalizado. Un pago rechazado nunca se repite: la
  * persona manda otro comprobante con otra clave.
@@ -118,7 +135,8 @@ function esElMismoPedido(pago: PagoDeLaClave, alumnoId: string, pedido: PedidoDe
     pago.concepto === 'MENSUALIDAD' &&
     pago.mes === pedido.mes &&
     pago.planId === pedido.planId.toLowerCase() &&
-    mismosIds(pago.claseIds, pedido.claseIds);
+    mismosIds(pago.claseIds, pedido.claseIds) &&
+    pago.descuentoCodigo === codigoDelPedido(pedido);
   if (!comun) return false;
   if (via.tipo === 'EFECTIVO') {
     return pago.metodo === 'EFECTIVO' && pago.estado === 'CONFIRMADO' && montosIguales(pago.monto, via.montoMostrado);
@@ -255,8 +273,24 @@ export async function registrarRenovacion(
   if (sinLugar.length > 0) throw sinCupoParaRenovar(sinLugar);
   const conPrioridad = claseIds.filter((id) => titulares.has(id)).sort();
 
-  // El monto: el total de lo que se va a guardar (D-03, una sola vez hacia arriba).
-  const total = totalACobrar({ montoCalculado: aDecimal(cotizacion.monto), montoAjustado: null });
+  // El código de descuento (015, criterio 24): con las clases ya bloqueadas, se bloquea el código, se valida con «ahora», el plan y el alumno, y se cuentan los usos con el
+  // código bloqueado. Va después de `SIN_CUPO` y antes de `MONTO_CAMBIO` o `MONTO_DISTINTO`, y antes de la caja.
+  const descuento =
+    pedido.codigoDescuento === undefined
+      ? null
+      : await exigirDescuento(tx, { texto: pedido.codigoDescuento, planId: plan.id, alumnoId: alumno.id, ahora });
+
+  // El monto: el total de lo que se va a guardar (D-03, una sola vez hacia arriba), con el descuento si hay (criterio 13: `totalACobrar` lo decide).
+  const datosDelTotal = {
+    montoCalculado: aDecimal(cotizacion.monto),
+    montoAjustado: null,
+    descuento: descuento === null ? null : { tipo: descuento.tipo, valor: descuento.valor },
+    precioPlan: aDecimal(plan.precio),
+    clasesPorMesPlan: plan.clasesPorMes,
+    clasesTotales: cotizacion.clasesTotales,
+  };
+  const total = totalACobrar(datosDelTotal);
+  const descuentoMostrado = descuento === null ? undefined : descuentoAplicadoDe(datosDelTotal, descuento.codigo);
   if (via.tipo === 'EFECTIVO') {
     if (!montosIguales(via.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
   } else {
@@ -280,12 +314,13 @@ export async function registrarRenovacion(
   await tx.cliente.$executeRaw`
     INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
                             clases_usadas, es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado,
-                            reserva_vence_en, creado_en, actualizado_en)
+                            reserva_vence_en, creado_en, actualizado_en, descuento_id, descuento_tipo, descuento_valor)
     VALUES (${matriculaId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${plan.id}::uuid, NULL,
             ${mes.anio}::smallint, ${mes.mes}::smallint, ${cotizacion.fechaInicio}::date, ${cotizacion.fechaFin}::date,
             ${cotizacion.clasesTotales}::smallint, 0, ${cotizacion.esProporcional}, ${aDecimal(plan.precio)}::numeric(10,2),
             ${plan.clasesPorMes}::smallint, ${aDecimal(cotizacion.monto)}::numeric(10,2), 'RESERVADA'::estado_matricula,
-            NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)`;
+            NULL, ${ahora}::timestamptz, ${ahora}::timestamptz, ${descuento?.id ?? null}::uuid, ${descuento?.tipo ?? null}::tipo_descuento,
+            ${descuento === null ? null : descuento.valor.toFixed(2)}::numeric(10,2))`;
   await tx.cliente.$executeRaw`
     INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
     SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, clase.id
@@ -341,6 +376,19 @@ export async function registrarRenovacion(
       total: aTextoMonto(total),
       metodo: via.tipo === 'EFECTIVO' ? 'EFECTIVO' : via.datos.metodo,
       conPrioridad,
+      // El descuento aplicado (015, criterio 24): el id del código y lo que ve la persona. Sin descuento, la clave no existe.
+      ...(descuento === null || descuentoMostrado === undefined
+        ? {}
+        : {
+            descuento: {
+              descuentoId: descuento.id,
+              codigo: descuentoMostrado.codigo,
+              tipo: descuentoMostrado.tipo,
+              valor: descuentoMostrado.valor,
+              montoDescontado: descuentoMostrado.montoDescontado,
+              total: descuentoMostrado.total,
+            },
+          }),
     },
     ip: pedido.ip,
   });

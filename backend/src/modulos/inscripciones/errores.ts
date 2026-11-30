@@ -1,6 +1,6 @@
 import { MENSAJE_SOLICITUD_INVALIDA } from '../../comun/validacion';
 import { ErrorNegocio } from '../../comun/errores';
-import type { Cotizacion, TextosConsentimiento } from '@aquagestion/contratos';
+import type { Cotizacion, DescuentoAplicado, TextosConsentimiento } from '@aquagestion/contratos';
 import type { ErrorDeSeleccion } from './dominio/seleccion';
 
 export { imagenNoValida } from '../../comun/http/cuerpo-imagen';
@@ -48,14 +48,13 @@ export function mesCambio(mes: string): ErrorNegocio {
   return new ErrorNegocio(409, 'MES_CAMBIO', 'Cambió el mes desde que viste el monto. Vuelve a cotizar.', { mes });
 }
 
-export function montoCambio(cotizacion: Cotizacion): ErrorNegocio {
+/** 409 `MONTO_CAMBIO` con la cotización y, si la persona usó un código (015, criterio 19, DT-22), el `descuento` recalculado; sin código, sin esa clave. */
+export function montoCambio(cotizacion: Cotizacion, descuento?: DescuentoAplicado): ErrorNegocio {
   return new ErrorNegocio(
     409,
     'MONTO_CAMBIO',
     'El monto cambió desde que lo viste. Revisa el nuevo monto y confirma.',
-    {
-      cotizacion,
-    },
+    descuento === undefined ? { cotizacion } : { cotizacion, descuento },
   );
 }
 
