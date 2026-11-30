@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { pulsarIngresar } from '../ayudas-caja';
 import { SUPERADMIN_E2E } from '../datos-e2e';
 
 async function ingresar(page: Page, clave: string = SUPERADMIN_E2E.clave) {
   await page.getByLabel('Correo').fill(SUPERADMIN_E2E.correo);
   await page.getByLabel('Contraseña').fill(clave);
-  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await pulsarIngresar(page);
 }
 
 test('el superadmin ingresa, crea una academia, la suspende, la reactiva y cierra sesión', async ({

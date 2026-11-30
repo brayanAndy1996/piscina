@@ -60,8 +60,6 @@ export default defineConfig({
   globalSetup: './global-setup.ts',
   // Borra el almacén temporal de la API.
   globalTeardown: './global-teardown.ts',
-  // 120 s por prueba: el ingreso tiene un límite de 10 por minuto por IP y las pruebas que entran varias veces esperan el minuto si hace falta (`ayudas-caja.ts`).
-  timeout: 120_000,
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env['CI']),

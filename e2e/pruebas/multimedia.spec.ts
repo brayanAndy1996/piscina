@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import sharp from 'sharp';
 import { ingresarYCambiarClave, pulsarIngresar, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
@@ -11,12 +11,13 @@ import {
   TEXTO_EN_LOS_METADATOS,
 } from '../utilidades/sembrar-multimedia';
 
-// Historia 014a, criterio 31: la secretaria registra la autorización de uso de imagen de una alumna que no marcó la casilla; el entrenador ingresa, abre a
-// su alumna y sube dos fotos (una con GPS y otra más ancha que 4 000 píxeles, que el navegador achica antes de subir); la alumna las ve en «Mis fotos» con
-// el nombre de quien las subió; otra entrenadora no encuentra a la alumna ni sus fotos; el administrador ve las dos y borra una; la secretaria revoca la
-// autorización con su aviso y las fotos desaparecen para todos. Cada corrida siembra su propia academia por SQL (`utilidades/sembrar-multimedia.ts`) y las
-// imágenes se generan en el código: no depende de la semilla ni de la hora a la que corre. Las pantallas se miran también desde el celular (RNF-01), a
-// 360 px.
+// Historia 014a, criterio 31, en dos pruebas con sentido propio. Cada una siembra su propia academia por SQL (`utilidades/sembrar-multimedia.ts`) y las
+// imágenes se generan en el código: no dependen de la semilla ni de la hora a la que corren. Las pantallas se miran también desde el celular (RNF-01), a 360 px.
+//   1. Subida y quién ve: la secretaria registra la autorización de una alumna que no marcó la casilla; el entrenador ingresa, abre a su alumna y sube dos
+//      fotos (una con GPS y otra más ancha que 4 000 píxeles, que el navegador achica antes de subir); la alumna las ve en «Mis fotos» con el nombre de
+//      quien las subió; otra entrenadora no encuentra a la alumna ni sus fotos.
+//   2. Borrado y revocación: con la autorización y las fotos ya hechas por la API, el administrador ve las dos y borra una; la secretaria revoca la
+//      autorización con su aviso y las fotos desaparecen para la alumna y para el entrenador.
 
 const clave = () => `Clave-nueva-${randomBytes(4).toString('hex')}`;
 
@@ -56,9 +57,11 @@ async function imagenesCargadas(seccion: Locator, cantidad: number) {
     .toBe(true);
 }
 
-test('la secretaria autoriza el uso de imagen, el entrenador sube fotos que la alumna ve y otro entrenador no, el administrador borra una y la revocación borra el resto', async ({
+test('la secretaria autoriza el uso de imagen, el entrenador sube fotos sin metadatos que la alumna ve y otra entrenadora no', async ({
   browser,
 }) => {
+  // Si la corrida ya gastó los ingresos del minuto, `pulsarIngresar` espera a que se libere el límite.
+  test.setTimeout(240_000);
   const datos = await sembrarMultimedia();
   const alumna = datos.alumnoConAlergia;
   const nombreDeLaAlumna = `${alumna.nombres} ${alumna.apellidos}`;
@@ -67,13 +70,7 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos que la a
   const entrenador = await nuevaSesion(browser);
   const alumnaWeb = await nuevaSesion(browser);
   const otraEntrenadora = await nuevaSesion(browser);
-  const administrador = await nuevaSesion(browser);
-  const claves = {
-    secretaria: clave(),
-    entrenador: clave(),
-    alumna: clave(),
-    administrador: clave(),
-  };
+  const claves = { secretaria: clave(), entrenador: clave(), alumna: clave() };
   const fichaDeRecepcion = `/panel/alumnos/${alumna.id}`;
   const hoy = hoyEnLima().split('-').reverse().join('/');
 
@@ -196,8 +193,40 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos que la a
     }
     expect((await otraEntrenadora.request.delete(`/api/multimedia/${id}`)).status()).toBe(404);
   }
+});
 
-  // 9. El administrador ve las dos fotos con el nombre de quien las subió, borra una con su confirmación y queda una.
+test('el administrador borra una foto y la revocación de la secretaria borra el resto: la alumna y el entrenador dejan de verlas', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const datos = await sembrarMultimedia();
+  const alumna = datos.alumnoConAlergia;
+  const nombreDeLaAlumna = `${alumna.nombres} ${alumna.apellidos}`;
+  const nombreDelEntrenador = `${datos.entrenador.nombres} ${datos.entrenador.apellidos}`;
+  const secretaria = await nuevaSesion(browser);
+  const entrenador = await nuevaSesion(browser);
+  const alumnaWeb = await nuevaSesion(browser);
+  const administrador = await nuevaSesion(browser);
+  const claves = { secretaria: clave(), entrenador: clave(), alumna: clave(), administrador: clave() };
+  const fichaDeRecepcion = `/panel/alumnos/${alumna.id}`;
+  const hoy = hoyEnLima().split('-').reverse().join('/');
+
+  // Preparación por la API, con las sesiones reales: la secretaria registra la autorización y el entrenador sube dos fotos.
+  await ingresarYCambiarClave(secretaria, datos.nombreCorto, datos.secretaria.dni, claves.secretaria);
+  const autorizacion = await secretaria.request.post(`/api/alumnos/${alumna.id}/consentimiento-imagen`, {
+    data: { aceptado: true },
+  });
+  expect(autorizacion.status()).toBe(201);
+  await ingresarYCambiarClave(entrenador, datos.nombreCorto, datos.entrenador.dni, claves.entrenador);
+  for (const foto of [await fotoConUbicacion(), await fotoMuyAncha()]) {
+    const subida = await entrenador.request.post(`/api/multimedia/alumnos/${alumna.id}`, {
+      headers: { 'Content-Type': 'image/jpeg', 'X-Clave-Idempotencia': randomUUID() },
+      data: foto,
+    });
+    expect(subida.status()).toBe(201);
+  }
+
+  // 1. El administrador ve las dos fotos con el nombre de quien las subió, borra una con su confirmación y queda una.
   await ingresarYCambiarClave(administrador, datos.nombreCorto, datos.administrador.dni, claves.administrador);
   await administrador.goto(fichaDeRecepcion);
   const fotosDelAdministrador = administrador.getByRole('region', { name: 'Fotos' });
@@ -222,7 +251,13 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos que la a
   expect(despuesDeBorrar.auditoria).toEqual(['CONSENTIMIENTO_IMAGEN_REGISTRADO', 'MULTIMEDIA_ELIMINADA']);
   const idDeLaQueQueda = despuesDeBorrar.fotos.find((foto) => foto.estado === 'VISIBLE')?.id as string;
 
-  // 10. La secretaria revoca la autorización: la web avisa que se borrarán las fotos y que no se puede deshacer; al confirmar, dice «no autorizado».
+  // La alumna entra y ve la foto que quedó, solo una: la que borró el administrador ya no está.
+  await ingresarYCambiarClave(alumnaWeb, datos.nombreCorto, alumna.dni, claves.alumna);
+  const misFotosAntes = alumnaWeb.getByRole('region', { name: 'Mis fotos' });
+  await expect(misFotosAntes.getByText(`Subida por ${nombreDelEntrenador}`)).toHaveCount(1);
+  await imagenesCargadas(misFotosAntes, 1);
+
+  // 2. La secretaria revoca la autorización: la web avisa que se borrarán las fotos y que no se puede deshacer; al confirmar, dice «no autorizado».
   await secretaria.goto(fichaDeRecepcion);
   const usoDespues = secretaria.getByRole('region', { name: 'Uso de imagen' });
   await expect(usoDespues).toContainText('Uso de imagen: autorizado');
@@ -236,7 +271,7 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos que la a
   await expect(usoDespues).toContainText(/Se registró la revocación del uso de imagen/);
   await expect(usoDespues).toContainText(`Revocado: Registrado en recepción el ${hoy}`);
 
-  // 11. La alumna ya no ve ninguna foto y la web le dice cómo volver a autorizar. La foto que quedaba ya no se sirve.
+  // 3. La alumna ya no ve ninguna foto y la web le dice cómo volver a autorizar. La foto que quedaba ya no se sirve.
   await alumnaWeb.goto('/panel');
   const misFotosDespues = alumnaWeb.getByRole('region', { name: 'Mis fotos' });
   await expect(misFotosDespues).toContainText('Todavía no hay fotos.');
@@ -247,7 +282,7 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos que la a
   expect((await alumnaWeb.request.get(`/api/mi-panel/multimedia/${idDeLaQueQueda}/archivo`)).status()).toBe(404);
   await verificarSinDesplazamientoHorizontal(alumnaWeb);
 
-  // 12. Ernesto ya no ve su foto ni puede subir otra: la web le dice que pida a recepción la autorización y no ofrece subir.
+  // 4. Ernesto ya no ve su foto ni puede subir otra: la web le dice que pida a recepción la autorización y no ofrece subir.
   await entrenador.goto(`/panel/mis-alumnos/${alumna.id}`);
   const fotosDeErnesto = entrenador.getByRole('region', { name: 'Fotos' });
   await expect(fotosDeErnesto).toContainText(
@@ -258,7 +293,7 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos que la a
   await expect(fotosDeErnesto.locator('img')).toHaveCount(0);
   expect((await entrenador.request.get(`/api/multimedia/${idDeLaQueQueda}/archivo`)).status()).toBe(404);
 
-  // 13. En la base: las dos fotos eliminadas (una por el administrador y la otra por la revocación), con sus archivos ya borrados del almacén o por
+  // 5. En la base: las dos fotos eliminadas (una por el administrador y la otra por la revocación), con sus archivos ya borrados del almacén o por
   // borrar, las dos autorizaciones de recepción y una entrada de auditoría por cada hecho.
   const final = await leerEstadoDeLasFotos(datos.academiaId, alumna.id);
   expect(final.fotos.map((foto) => foto.estado)).toEqual(['ELIMINADA', 'ELIMINADA']);

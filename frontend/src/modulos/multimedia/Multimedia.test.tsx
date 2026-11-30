@@ -626,7 +626,7 @@ describe('ficha de recepción: «Uso de imagen» y «Fotos» (criterio 30)', () 
     const fotos = await seccionFotos();
     expect(
       await within(fotos).findByText(
-        'Lucía Fernanda no tiene autorización de uso de imagen. Regístrala en «Uso de imagen», más abajo en esta página.',
+        'Lucía Fernanda no tiene autorización de uso de imagen. Regístrala en la sección «Uso de imagen» de esta página.',
       ),
     ).toBeInTheDocument();
     expect(within(fotos).queryByLabelText('Subir fotos')).not.toBeInTheDocument();

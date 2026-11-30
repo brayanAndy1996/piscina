@@ -17,7 +17,7 @@ export async function crearAcademiaConAdministrador(
   await page.goto('/plataforma/ingresar');
   await page.getByLabel('Correo').fill(SUPERADMIN_E2E.correo);
   await page.getByLabel('Contraseña').fill(SUPERADMIN_E2E.clave);
-  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await pulsarIngresar(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Academias' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Nueva academia' }).click();
@@ -48,21 +48,34 @@ export async function verificarSinDesplazamientoHorizontal(page: Page) {
   if (tamanoOriginal) await page.setViewportSize(tamanoOriginal);
 }
 
+/** Lo más que se espera a que se libere el límite de ingresos: la ventana es de un minuto, así que más que eso es otro problema. */
+const ESPERA_MAXIMA_DEL_LIMITE_MS = 90_000;
+/** Lo que se espera si la respuesta 429 no dice cuánto (hoy la API no manda `Retry-After`): la ventana completa del límite, más un margen. */
+const ESPERA_POR_OMISION_DEL_LIMITE_MS = 61_000;
+
+/** Los milisegundos a esperar según `Retry-After` (segundos); sin la cabecera o con un valor que no sirve, la ventana completa. Nunca más de `ESPERA_MAXIMA_DEL_LIMITE_MS`. */
+export function esperaSegunRetryAfter(retryAfter: string | undefined): number {
+  const segundos = Number(retryAfter);
+  const espera = Number.isFinite(segundos) && segundos > 0 ? (segundos + 1) * 1000 : ESPERA_POR_OMISION_DEL_LIMITE_MS;
+  return Math.min(espera, ESPERA_MAXIMA_DEL_LIMITE_MS);
+}
+
 /**
- * Pulsa «Ingresar» con el formulario ya lleno. El ingreso tiene un límite de 10 por minuto y por IP (criterio 75 de 005) y todas las pruebas de la
- * corrida entran desde 127.0.0.1: si la corrida ya gastó los intentos del minuto, la web dice «Hiciste demasiados intentos. Espera un minuto.»; se espera
- * ese minuto y se vuelve a pulsar, en lugar de fallar por una prueba que no tiene nada que ver.
+ * Pulsa «Ingresar» con el formulario ya lleno (de una academia o de la plataforma). El ingreso tiene un límite de 10 por minuto y por IP (criterio 75 de 005)
+ * y todas las pruebas de la corrida entran desde 127.0.0.1: si la corrida ya gastó los intentos del minuto, el ingreso responde 429; se espera lo que diga
+ * `Retry-After` (con un tope) y se vuelve a pulsar, en lugar de fallar por una prueba que no tiene nada que ver. Con cualquier otra respuesta, la que sea
+ * (entra, contraseña incorrecta), no espera nada.
  */
 export async function pulsarIngresar(page: Page) {
   for (let intento = 0; intento < 2; intento += 1) {
+    const respuesta = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'POST' && /^\/api\/(a\/[^/]+|plataforma)\/sesion$/.test(new URL(r.url()).pathname),
+    );
     await page.getByRole('button', { name: 'Ingresar' }).click();
-    const entro = await page
-      .waitForURL(/\/(cambiar-clave|panel)$/, { timeout: 5000 })
-      .then(() => true)
-      .catch(() => false);
-    if (entro) return;
-    if (!(await page.getByText('Hiciste demasiados intentos').isVisible())) return;
-    await page.waitForTimeout(61_000);
+    const recibida = await respuesta;
+    if (recibida.status() !== 429) return;
+    await page.waitForTimeout(esperaSegunRetryAfter(recibida.headers()['retry-after']));
   }
 }
 

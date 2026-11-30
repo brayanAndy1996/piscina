@@ -19,7 +19,7 @@ export const TEXTO_NO_SE_PUDO_ACHICAR = `No pudimos achicar la foto por debajo d
 /** Sin autorización de uso de imagen no se puede subir (criterio 11). Quien puede registrarla (recepción, administrador) la tiene en la misma página. */
 export function textoSinConsentimiento(nombre: string, puedeRegistrar: boolean): string {
   return puedeRegistrar
-    ? `${nombre} no tiene autorización de uso de imagen. Regístrala en «Uso de imagen», más abajo en esta página.`
+    ? `${nombre} no tiene autorización de uso de imagen. Regístrala en la sección «Uso de imagen» de esta página.`
     : `${nombre} no tiene autorización de uso de imagen. Pide a recepción que la registre.`;
 }
 

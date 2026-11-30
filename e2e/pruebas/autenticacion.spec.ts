@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { pulsarIngresar } from '../ayudas-caja';
 import { SUPERADMIN_E2E } from '../datos-e2e';
 
 // Historia 002, criterio 51: el superadmin crea una academia y su administrador; el administrador entra por
@@ -16,7 +17,7 @@ async function ingresarComoSuperadmin(page: Page) {
   await page.goto('/plataforma/ingresar');
   await page.getByLabel('Correo').fill(SUPERADMIN_E2E.correo);
   await page.getByLabel('Contraseña').fill(SUPERADMIN_E2E.clave);
-  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await pulsarIngresar(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Academias' })).toBeVisible();
 }
 
@@ -24,7 +25,7 @@ async function ingresarEnLaAcademia(page: Page, nombreCorto: string, dni: string
   await page.goto(`/a/${nombreCorto}/ingresar`);
   await page.getByLabel('DNI').fill(dni);
   await page.getByLabel('Contraseña').fill(clave);
-  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await pulsarIngresar(page);
 }
 
 test('el superadmin crea la academia y su administrador, que cambia su contraseña y crea una secretaria a la que también se le exige el cambio', async ({
@@ -73,7 +74,7 @@ test('el superadmin crea la academia y su administrador, que cambia su contrase�
   await expect(page).toHaveURL(new RegExp(`/a/${nombreCorto}/ingresar$`));
 
   await page.getByLabel('Contraseña').fill(dniAdmin);
-  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await pulsarIngresar(page);
   await expect(page).toHaveURL(/\/cambiar-clave$/);
 
   // No puede ir a otra página hasta cambiarla.
