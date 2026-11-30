@@ -428,7 +428,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | --- | --- | --- | --- |
 | 012 | Panel del entrenador y ficha del alumno | En parte | ✅ |
 | 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ✅ |
-| 014 | Multimedia por alumno y mes | En parte | 🟨 |
+| 014 | Multimedia por alumno y mes | En parte | ✅ (014a; 014b pendiente) |
 | 015 | Códigos de descuento | Sí | ⬜ |
 | 016 | Clases particulares | En parte | ⬜ |
 | 017 | Días de cierre y recuperación | En parte | ⬜ |
@@ -443,9 +443,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     [`specs/012-panel-entrenador/`](012-panel-entrenador/spec.md). Unida a main el 29/11/2026, [PR #25](https://github.com/brayanAndy1996/piscina/pull/25). Una ronda adversarial sin
     fallas críticas, altas ni medias ([`rondas.md`](012-panel-entrenador/rondas.md)). Suite completa: 19 720 pasan, 0 fallan
     y 95 se saltan; E2E, 14 de 14 en tres corridas seguidas.
-  - Pregunta abierta para Bryan (29/11/2026): la semilla pone «Ninguna conocida» en alergias y `tieneAvisoMedico` cuenta
-    cualquier texto visible, así que esos alumnos salen con «Aviso médico». Propuesta: dejar el campo vacío cuando no hay
-    alergias (formulario y semilla). Alternativa: que el sistema reconozca frases como «ninguna» y no las cuente.
+  - Aviso médico con «Ninguna conocida»: resuelto por D-32 (30/11/2026); el campo queda vacío cuando no hay alergias.
   - **Deuda de la 012** (ronda adversarial y revisión, 29/11/2026; las medias y las bajas no abren ronda, D-31):
     - **F-1, general.** Un `{id}` con codificación por ciento mal formada (`%E0%A4%A`, `%`) responde 400
       `SOLICITUD_INVALIDA` y no 404, incluso antes del 403 de alcance. Viene de Express 5 al decodificar el parámetro, y
@@ -467,16 +465,17 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   - **Deuda de la 013** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
     - **F-1, base.** La base acepta insertar directamente una recomendación ya resuelta: el trigger es solo `BEFORE UPDATE`, y `resuelta_por` admite cualquier usuario de la academia. No se llega por la API. Corregirlo con un `BEFORE INSERT` exige cambiar la prueba protegida del criterio 2 de `solicitudes-reglas.test.ts`, que hoy acepta esas filas.
     - **F-2, base.** Los `CHECK` de «al menos un visible» (`~ '[^[:space:]]'`) aceptan caracteres de ancho cero. La API los rechaza con `textoVisibleSchema`. Corregirlo exige una migración nueva.
-    - **F-3, pregunta para Bryan.** Se acepta un tiempo de 25 m mayor que el de 50 m. Propuesta: exigir `tiempo50m > tiempo25m` cuando vienen los dos.
-    - **Observaciones y motivos de una línea.** El contrato los exige en una línea (`textoVisibleSchema` rechaza los saltos), y la web convierte los saltos en espacios (`aUnaLinea`). Si Bryan quiere varias líneas, hay que cambiar el contrato.
+    - **F-3.** Se acepta un tiempo de 25 m mayor que el de 50 m. Resuelto por D-32 (30/11/2026): se exige `tiempo50m > tiempo25m` cuando vienen los dos.
+    - **Observaciones y motivos de una línea.** El contrato los exige en una línea (`textoVisibleSchema` rechaza los saltos), y la web convierte los saltos en espacios (`aUnaLinea`). Bryan confirmó una sola línea (D-32, 30/11/2026).
     - **E2E.** El cálculo del último día del mes (`ultimoDiaDelMes`, de `frontend/src/lib/fechas.ts`) está repetido en `e2e/utilidades/sembrar-evaluaciones.ts`.
     - **Funciones de alcance.** La unificación sigue pendiente (DT-25): `exigirCeldaDelPermiso` se agregó, y las cinco funciones anteriores no cambian. Propuesta: la historia de limpieza de la nota de la 012.
 - **014:** HU-22, RN-19; consentimiento de imagen. Lo crítico: quién ve cada archivo.
   - Estado: 014a implementada el 30/11/2026. La spec la aprobó Bryan ese día (DR-1 a DR-9, A1 a A3; DT-1 a DT-28 del plan), en
     [`specs/014-multimedia/`](014-multimedia/spec.md), que cubre solo la **014a** (fotos, consentimiento de imagen y
     galería; criterios 1 a 33). Dos rondas adversariales ([`rondas.md`](014-multimedia/rondas.md)): la primera, con una falla
-    alta (F-1), que agregó el criterio 33 y se corrigió; la segunda, sin fallas críticas ni altas. Revisada y pendiente de
-    unir a `main`.
+    alta (F-1), que agregó el criterio 33 y se corrigió; la segunda, sin fallas críticas ni altas. Unida a main el 30/11/2026,
+    [PR #27](https://github.com/brayanAndy1996/piscina/pull/27). Suite completa: 20 964 pasan, 0 fallan y 95 se saltan;
+    E2E, 17 de 17.
   - **014b (videos): queda por especificar junto con la elección del hosting (D-21)** (DR-1 de 014). Irá en su propia
     carpeta (`specs/014b-videos/`) y necesita: archivos grandes en `AlmacenArchivos` sin cargarlos en memoria, servir el
     video por rangos, la recodificación para quitar la ubicación (ffmpeg, dependencia nueva a aprobar entonces) y el tope
