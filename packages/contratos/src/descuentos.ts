@@ -27,6 +27,9 @@ export function normalizarCodigoDescuento(texto: string): string | null {
   return FORMATO_DEL_CODIGO.test(enMayusculas) ? enMayusculas : null;
 }
 
+/** Los caracteres que admite el campo del código al aplicarlo (la web lo usa como `maxLength`). */
+export const LONGITUD_MAXIMA_CODIGO_DESCUENTO_ENTRADA = 40;
+
 /**
  * El código tal como lo escribe la persona al aplicarlo (cotización, envío, renovación y recepción): texto de 1 a 40 caracteres. Que sea un código válido no se
  * comprueba aquí: un texto que no normaliza responde `NO_EXISTE` (409), no 400 (criterio 7).
@@ -34,7 +37,10 @@ export function normalizarCodigoDescuento(texto: string): string | null {
 export const codigoDescuentoEntradaSchema = z
   .string('El código debe ser un texto.')
   .min(1, 'Escribe el código.')
-  .max(40, 'El código debe tener como máximo 40 caracteres.');
+  .max(
+    LONGITUD_MAXIMA_CODIGO_DESCUENTO_ENTRADA,
+    `El código debe tener como máximo ${LONGITUD_MAXIMA_CODIGO_DESCUENTO_ENTRADA} caracteres.`,
+  );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Tipo, motivos y estado
@@ -64,8 +70,8 @@ export type EstadoDescuento = z.infer<typeof estadoDescuentoSchema>;
 // Entradas de la gestión (criterios 6, 7 y 9)
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** Un porcentaje entero de `"1"` a `"99"` (DR-2). */
-const PATRON_PORCENTAJE = /^[1-9][0-9]?$/;
+/** Un porcentaje entero de `"1"` a `"99"` (DR-2), escrito también con `.00` (DT-47): lo que devuelve la lista se puede reenviar tal cual. */
+const PATRON_PORCENTAJE = /^[1-9][0-9]?(?:\.00)?$/;
 /** Hasta cinco dígitos enteros y dos decimales: la forma de un monto, que el contrato de dinero comprueba también. */
 const PATRON_DECIMALES = /^[0-9]+\.[0-9]{2}$/;
 
@@ -81,7 +87,7 @@ function mensajeDelValor(tipo: TipoDescuento): string {
 }
 
 /**
- * ¿Es `valor` el valor de un descuento de ese `tipo`? Un porcentaje es un entero de `"1"` a `"99"`; un monto fijo cumple `montoSchema` (hasta dos decimales, de
+ * ¿Es `valor` el valor de un descuento de ese `tipo`? Un porcentaje es un entero de `"1"` a `"99"`, con o sin `.00` (DT-47); un monto fijo cumple `montoSchema` (hasta dos decimales, de
  * `"0.01"` a `"99999.99"`). Sin `Number`: todo se comprueba sobre el texto. La usan los esquemas y la API (que valida el resultado completo de una edición).
  */
 export function esValorDeDescuento(tipo: TipoDescuento, valor: string): boolean {

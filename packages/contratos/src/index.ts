@@ -611,6 +611,7 @@ export {
   descuentoSchema,
   esValorDeDescuento,
   ESTADOS_DESCUENTO,
+  LONGITUD_MAXIMA_CODIGO_DESCUENTO_ENTRADA,
   estadoDescuentoSchema,
   mensajeDeValorDeDescuento,
   MOTIVOS_DESCUENTO_NO_APLICABLE,

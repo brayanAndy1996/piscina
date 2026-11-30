@@ -33,6 +33,8 @@ describe('crearDescuentoSchema', () => {
     ['un porcentaje de 0', { valor: '0' }, 'valor'],
     ['un porcentaje de 100', { valor: '100' }, 'valor'],
     ['un porcentaje con decimales', { valor: '10.50' }, 'valor'],
+    ['un porcentaje con un solo decimal (10.0)', { valor: '10.0' }, 'valor'],
+    ['un porcentaje de 100.00', { valor: '100.00' }, 'valor'],
     ['un monto fijo de 0.00', { tipo: 'MONTO_FIJO', valor: '0.00' }, 'valor'],
     ['un monto fijo con tres decimales', { tipo: 'MONTO_FIJO', valor: '5.001' }, 'valor'],
     ['fechaFin anterior a fechaInicio', { fechaInicio: '2026-12-01', fechaFin: '2026-11-30' }, 'fechaFin'],
@@ -57,6 +59,15 @@ describe('crearDescuentoSchema', () => {
     ).toBe(true);
   });
 
+  it('acepta un porcentaje entero escrito con .00 (DT-47) y lo conserva tal cual para que la API lo guarde como entero', () => {
+    for (const valor of ['10.00', '1.00', '99.00']) {
+      const resultado = crearDescuentoSchema.safeParse({ ...alta, valor });
+
+      expect(resultado.success, valor).toBe(true);
+      expect(Number(resultado.data?.valor), valor).toBe(Number(valor.slice(0, -3)));
+    }
+  });
+
   it('acepta los límites: 1 y 99 %, S/ 0.01 y S/ 99999.99', () => {
     for (const [tipo, valor] of [
       ['PORCENTAJE', '1'],
@@ -79,6 +90,8 @@ describe('actualizarDescuentoSchema', () => {
     expect(actualizarDescuentoSchema.safeParse({ tipo: 'PORCENTAJE' }).success).toBe(false);
     expect(actualizarDescuentoSchema.safeParse({ tipo: 'PORCENTAJE', valor: '25' }).success).toBe(true);
     expect(actualizarDescuentoSchema.safeParse({ tipo: 'PORCENTAJE', valor: '25.50' }).success).toBe(false);
+    expect(actualizarDescuentoSchema.safeParse({ tipo: 'PORCENTAJE', valor: '25.00' }).success).toBe(true);
+    expect(actualizarDescuentoSchema.safeParse({ tipo: 'PORCENTAJE', valor: '25.0' }).success).toBe(false);
   });
 
   it('permite quitar la descripción con null', () => {
@@ -90,6 +103,11 @@ describe('esValorDeDescuento', () => {
   it('un porcentaje es un entero de 1 a 99 y un monto fijo un monto de dos decimales', () => {
     expect(esValorDeDescuento('PORCENTAJE', '99')).toBe(true);
     expect(esValorDeDescuento('PORCENTAJE', '100')).toBe(false);
+    expect(esValorDeDescuento('PORCENTAJE', '10.00')).toBe(true);
+    expect(esValorDeDescuento('PORCENTAJE', '99.00')).toBe(true);
+    expect(esValorDeDescuento('PORCENTAJE', '10.0')).toBe(false);
+    expect(esValorDeDescuento('PORCENTAJE', '10.50')).toBe(false);
+    expect(esValorDeDescuento('PORCENTAJE', '0.00')).toBe(false);
     expect(esValorDeDescuento('MONTO_FIJO', '20.5')).toBe(true);
     expect(esValorDeDescuento('MONTO_FIJO', '0')).toBe(false);
   });
