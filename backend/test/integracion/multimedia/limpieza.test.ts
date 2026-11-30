@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Ajustada por el ataque de la ronda 1 (spec 014-multimedia, criterio 33 y DT-27, aprobada por el orquestador el 30/11/2026): una `DESCARTADA` solo queda con `archivos_borrados_en` anotado si su `creado_en` es anterior a «ahora» menos 30 minutos (15 de la subida y 15 de margen) y la tarea borró sus dos archivos en esa vuelta; las `SUBIENDO` que la tarea descarta y que tienen menos de 30 minutos se descartan sin anotar. Los casos que sembraban una `SUBIENDO` vencida de 25, 30 o 15 minutos y esperaban el borrado anotado en la misma vuelta ahora usan una de 45 o 31 minutos, y el caso del borde de 15:01 comprueba que no se anota y que la vuelta que cumple 30:01 sí. No se quitó ni se debilitó nada más.
 import { SchedulerRegistry } from '@nestjs/schedule';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,7 +96,7 @@ describe('la tarea de limpieza de multimedia (criterio 25)', () => {
   const vuelta = (ahora: Date = AHORA) => ejecutarLimpieza(ctx, ahora);
 
   describe('las filas SUBIENDO que vencen', () => {
-    it('una SUBIENDO de hace 14 minutos 59 segundos no se toca (ni sus archivos) y una de hace 15 minutos 1 segundo se descarta y se borran sus dos archivos, con archivos_borrados_en puesto', async () => {
+    it('una SUBIENDO de hace 14 minutos 59 segundos no se toca (ni sus archivos) y una de hace 15 minutos 1 segundo se descarta sin anotar archivos_borrados_en (criterio 33); la vuelta que cumple 30 minutos de su creado_en borra sus dos archivos y lo anota', async () => {
       const reciente = await deA({ estado: 'SUBIENDO', creadaEn: hace(14, 59) });
       const vencida = await deA({ estado: 'SUBIENDO', creadaEn: hace(15, 1) });
 
@@ -107,8 +108,19 @@ describe('la tarea de limpieza de multimedia (criterio 25)', () => {
       expect(existenLosDos(reciente), 'ni sus archivos').toBe(true);
       const filaVencida = await estado(A(), vencida);
       expect(filaVencida.estado, 'la de 15:01 se descarta').toBe('DESCARTADA');
-      expect(filaVencida.archivos_borrados_en, 'se anotó el borrado').not.toBeNull();
+      expect(
+        filaVencida.archivos_borrados_en,
+        'a los 15:01 todavía no se anota el borrado (margen del criterio 33)',
+      ).toBeNull();
+
+      await vuelta(new Date(AHORA.getTime() + 15 * MINUTO));
+
+      const despuesDelMargen = await estado(A(), vencida);
+      expect(despuesDelMargen.archivos_borrados_en, 'a los 30:01 se anota el borrado').not.toBeNull();
       expect(noExisteNinguno(vencida), 'sus dos archivos se borraron').toBe(true);
+      const reciente29 = await estado(A(), reciente);
+      expect(reciente29.estado, 'la de 14:59 ya cumplió 15 minutos y se descarta').toBe('DESCARTADA');
+      expect(reciente29.archivos_borrados_en, 'pero con 29:59 todavía no se anota su borrado').toBeNull();
     });
 
     it('una SUBIENDO de hace horas (el proceso murió) también se descarta, y una VISIBLE de la misma fecha no se toca', async () => {
@@ -124,7 +136,7 @@ describe('la tarea de limpieza de multimedia (criterio 25)', () => {
     });
 
     it('la fila se descarta una sola vez: otra vuelta no cambia nada de lo ya descartado', async () => {
-      const vencida = await deA({ estado: 'SUBIENDO', creadaEn: hace(20) });
+      const vencida = await deA({ estado: 'SUBIENDO', creadaEn: hace(40) });
       await vuelta();
       const despuesDeLaPrimera = await estado(A(), vencida);
       fallos.llamadas.length = 0;
@@ -235,8 +247,8 @@ describe('la tarea de limpieza de multimedia (criterio 25)', () => {
   describe('dos vueltas a la vez', () => {
     it('no se pisan: sin errores, cada vencida termina DESCARTADA, cada pendiente termina borrada y anotada, y lo demás no cambia', async () => {
       const vencidas = [
-        await deA({ estado: 'SUBIENDO', creadaEn: hace(30) }),
-        await deB({ estado: 'SUBIENDO', creadaEn: hace(30) }),
+        await deA({ estado: 'SUBIENDO', creadaEn: hace(31) }),
+        await deB({ estado: 'SUBIENDO', creadaEn: hace(31) }),
       ];
       const pendientes = [
         await deA({ estado: 'ELIMINADA' }),
@@ -268,7 +280,7 @@ describe('la tarea de limpieza de multimedia (criterio 25)', () => {
 
   describe('A y B: cada vuelta solo toca filas y archivos de su academia', () => {
     it('con pendientes en las dos academias, toda llamada al almacén lleva una clave de la academia de la fila, y las dos quedan limpias', async () => {
-      const pendientesA = [await deA({ estado: 'ELIMINADA' }), await deA({ estado: 'SUBIENDO', creadaEn: hace(25) })];
+      const pendientesA = [await deA({ estado: 'ELIMINADA' }), await deA({ estado: 'SUBIENDO', creadaEn: hace(45) })];
       const pendientesB = [await deB({ estado: 'DESCARTADA' }), await deB({ estado: 'ELIMINADA' })];
       fallos.llamadas.length = 0;
 

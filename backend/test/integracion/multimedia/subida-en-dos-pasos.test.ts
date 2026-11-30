@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Ajustada por el ataque de la ronda 1 (criterio 33 y DT-27, aprobada por el orquestador el 30/11/2026): la vuelta de la tarea que anota `archivos_borrados_en` de una `DESCARTADA` pasa de 30 a 31 minutos después de la subida (el margen es de 30 minutos). No se quitó ni se debilitó nada más.
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { urlAppPruebas, urlPropietarioPruebas } from '../../utilidades/base-datos';
@@ -39,7 +40,7 @@ import { actualizarUsuario } from '../../utilidades/usuarios';
 // confirmó, se relee el estado con `FOR SHARE` y espera máxima (como el criterio 61 de 005): `VISIBLE`, 201; `SUBIENDO`, se descarta y 500; si la relectura falla, no se borra nada y la tarea decide después; con el proceso muerto entre los dos pasos, la fila `SUBIENDO` nunca se sirve y la tarea la descarta y borra sus archivos (criterio 25). En ningún caso una
 // ruta de archivo sirve bytes de una fila que no está `VISIBLE`.
 // Cómo se prueba (como el criterio 61 de 005 y el 25 de 008): el almacén de prueba (`AlmacenDeFallosDePrueba`) falla donde la prueba diga y avisa en cada `guardar` (antes de delegar), con lo que se cambia el mundo entre el paso 1 y el paso 2 (un cambio de horario por la API, una revocación, el usuario desactivado, el alumno inactivo); el proxy TCP de `proxy-postgres.ts` corta la
-// conexión en la transacción de confirmación (marcada por el `UPDATE` de `multimedia` que cambia `estado`) y retiene su `COMMIT` con `pg_blocking_pids`. Lecturas estrictas elegidas: «la tarea» es `LimpiezaMultimediaService.limpiar(ahora)` con el reloj 30 minutos después de la subida; los archivos que «se borran» se esperan hasta 3 segundos (el borrado va después del `COMMIT` y la respuesta puede
+// conexión en la transacción de confirmación (marcada por el `UPDATE` de `multimedia` que cambia `estado`) y retiene su `COMMIT` con `pg_blocking_pids`. Lecturas estrictas elegidas: «la tarea» es `LimpiezaMultimediaService.limpiar(ahora)` con el reloj 31 minutos después de la subida; los archivos que «se borran» se esperan hasta 3 segundos (el borrado va después del `COMMIT` y la respuesta puede
 // salir antes); «sin datos del archivo» es que ni la respuesta ni el registro técnico llevan el texto del error del almacén, `academias/`, las claves ni el id de la fila; «ningún archivo servible» se comprueba pidiendo los dos archivos con el administrador, E1 y el alumno mientras la fila no está `VISIBLE`; la espera máxima de la relectura (b3 por `lock_timeout`) no se repite aquí.
 
 const LIMITE_DE_SEGURIDAD_MS = 15_000;
@@ -151,8 +152,8 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
   const sinArchivos = async (nombre: string): Promise<void> => {
     await vi.waitFor(() => expect(archivos(), nombre).toEqual([]), { timeout: 3000, interval: 25 });
   };
-  /** La tarea, 30 minutos después de la subida (el reloj de la aplicación está en `AHORA_012`). */
-  const unaVueltaDeLaTarea = () => ejecutarLimpieza(banco().ctx, enLima('2026-11-15', '10:30:00.000'));
+  /** La tarea, 31 minutos después de la subida (el reloj de la aplicación está en `AHORA_012`): pasado el margen de 30 minutos del criterio 33, que es cuando anota `archivos_borrados_en` de una `DESCARTADA`. */
+  const unaVueltaDeLaTarea = () => ejecutarLimpieza(banco().ctx, enLima('2026-11-15', '10:31:00.000'));
 
   /**
    * Ninguna de las dos rutas de archivo (con el administrador, E1 y el alumno) sirve bytes de la fila: todas responden 404. Con la cuenta de E1 desactivada

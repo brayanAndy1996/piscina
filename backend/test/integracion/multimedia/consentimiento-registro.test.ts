@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Ajustada por el ataque de la ronda 1 (spec 014-multimedia, criterios 24 y 33 y DT-24 y DT-27, aprobada por el orquestador el 30/11/2026): la revocación borra los archivos de las fotos `SUBIENDO` que descarta pero nunca anota su `archivos_borrados_en` (solo la tarea lo hace, pasado el margen del criterio 33), y `multimediaEliminada` cuenta solo las `VISIBLE` que pasaron a `ELIMINADA` (antes se aceptaba 1 o 2). Las `ELIMINADA` sí quedan anotadas cuando el borrado funciona. No se quitó ni se debilitó nada más.
 import { VERSION_CONSENTIMIENTOS } from '@aquagestion/contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -267,7 +268,7 @@ describe('registrar una autorización o una revocación de uso de imagen (criter
       );
     });
 
-    it('las fotos SUBIENDO del alumno pasan a DESCARTADA (con sus archivos borrados) y ninguna queda visible ni reservada', async () => {
+    it('las fotos SUBIENDO del alumno pasan a DESCARTADA (con sus archivos borrados, pero sin anotar archivos_borrados_en: criterio 33) y ninguna queda visible ni reservada', async () => {
       const alumno = await alumnoDe();
       const visible = await sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.E1.id });
       const reservada = await sembrarFoto(ctx, {
@@ -283,8 +284,17 @@ describe('registrar una autorización o una revocación de uso de imagen (criter
       expect((await fotoPorId(A(), visible.id))?.estado).toBe('ELIMINADA');
       expect((await fotoPorId(A(), reservada.id))?.estado).toBe('DESCARTADA');
       const entrada = (await auditoria())[0]?.datos_despues as { multimediaEliminada: number };
-      expect([1, 2], 'la cantidad de fotos que se eliminaron').toContain(entrada.multimediaEliminada);
+      expect(entrada.multimediaEliminada, 'solo cuentan las VISIBLE que pasaron a ELIMINADA (DT-24)').toBe(1);
       await vi.waitFor(() => expect(archivosDeMultimedia(ctx.raiz, A())).toEqual([]), { timeout: 3000, interval: 25 });
+      await vi.waitFor(
+        async () =>
+          expect((await fotoPorId(A(), visible.id))?.archivos_borrados_en, 'la ELIMINADA sí se anota').not.toBeNull(),
+        { timeout: 3000, interval: 25 },
+      );
+      expect(
+        (await fotoPorId(A(), reservada.id))?.archivos_borrados_en,
+        'la revocación nunca anota el borrado de una DESCARTADA (criterio 33)',
+      ).toBeNull();
     });
 
     it('si el almacén falla al borrar, la respuesta no cambia (201) y las fotos quedan ELIMINADA con archivos_borrados_en nulo para la tarea', async () => {
