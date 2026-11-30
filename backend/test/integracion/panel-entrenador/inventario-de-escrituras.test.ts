@@ -1,5 +1,6 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterio 5 y A1, aprobado por Bryan el 29/11/2026): `PERMITIDAS_AL_ENTRENADOR` pasa de `['POST /api/sesion/clave']` a las tres escrituras del entrenador (`POST /api/mis-alumnos/:p/recomendacion-nivel`, `POST /api/sesion/clave` y `PUT /api/mis-alumnos/:p/evaluacion`: HU-21 y la matriz le dan la evaluación y la recomendación). Las escrituras nuevas de recepción (`POST /api/cambios-de-nivel/:p/aprobacion` y `.../rechazo`) no dejan pasar al entrenador, así que esta misma prueba las pide con su sesión y exige 4xx sin cambios. No se quitó ni se cambió nada más.
+// Actualizada por la 014 (spec 014-multimedia, criterio 7 y A1, aprobado por Bryan el 30/11/2026): `PERMITIDAS_AL_ENTRENADOR` pasa de tres a las cinco escrituras del entrenador (suma `DELETE /api/multimedia/:p` y `POST /api/multimedia/alumnos/:p`: HU-22 y la matriz le dan la subida y el borrado de las fotos que sube). La escritura nueva de recepción (`POST /api/alumnos/:p/consentimiento-imagen`) no deja pasar al entrenador, así que esta misma prueba la pide con su sesión y exige 4xx sin cambios. No se quitó ni se cambió nada más.
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { RequestMethod } from '@nestjs/common';
@@ -28,7 +29,9 @@ import { rutasRegistradas } from '../../utilidades/usuarios';
 // `OPTIONS` no son escrituras; los ids de la dirección se prueban uno por uno (también el de un alumno de otro entrenador, el de uno de B, el de un pago pendiente, el de la caja, uno que no existe y uno que no es UUID); «no cambia ninguna fila» es la instantánea de todas las tablas de A y de B. La copia del inventario es de este archivo: la prueba de la 011 no se toca (DT-18).
 
 const PERMITIDAS_AL_ENTRENADOR = [
+  'DELETE /api/multimedia/:p',
   'POST /api/mis-alumnos/:p/recomendacion-nivel',
+  'POST /api/multimedia/alumnos/:p',
   'POST /api/sesion/clave',
   'PUT /api/mis-alumnos/:p/evaluacion',
 ];

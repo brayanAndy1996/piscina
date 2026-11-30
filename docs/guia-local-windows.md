@@ -506,6 +506,22 @@ npm run dev
 - Hace falta `npm ci` aunque no haya paquetes nuevos: `schema.prisma` cambió, y el cliente de Prisma se genera al instalar (el `postinstall` del backend corre `prisma generate`). `package-lock.json` no cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
 - Lo que cambia en la pantalla: el entrenador ve la sección **Progreso** en la ficha de cada alumno, con **Evaluar {mes}** y **Recomendar cambio de nivel**; la secretaria y el administrador ven **Cambios de nivel** en **/panel**, y el alumno ve **Mi progreso** en su panel. Ver "Probar las evaluaciones".
 
+## Después de traer la historia 014a
+
+Si ya tenías el proyecto con la historia 013, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- La 014a tiene una migración nueva, `20261130120000_multimedia`, que crea la tabla `multimedia` (las fotos) con sus tipos, y cambia `consentimientos` para que recepción pueda registrar la autorización de uso de imagen sin solicitud de inscripción. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y corre la semilla, que no cambia: los alumnos de ejemplo no tienen autorización de uso de imagen (ver "Probar las fotos").
+- Hace falta `npm ci` porque el paquete `e2e/` suma `sharp`, que genera la imagen de prueba de la E2E, y porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas, así que `npm run env:completar` no hace falta.
+- Lo que cambia en la pantalla: el entrenador ve **Fotos** en la ficha de cada alumno suyo; el alumno ve **Mis fotos** en **/panel**; la secretaria y el administrador ven **Uso de imagen** en la ficha de recepción, y el administrador ve además **Fotos**. Ver "Probar las fotos".
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1306,6 +1322,39 @@ Con `npm run dev` encendido:
 - Con la cuenta de la secretaria o del alumno, **Mi horario** no aparece, y la API responde 403 si piden las rutas del entrenador. Si el entrenador abre la ficha de un alumno que no es suyo, la página dice «No encontramos a este alumno entre los tuyos.».
 - Las observaciones y los motivos son de una sola línea: los saltos de línea se guardan como espacios.
 - Las pruebas automáticas de las evaluaciones corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-evaluaciones.ts`; no usa los de la semilla.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar las fotos
+
+El entrenador sube fotos de cada uno de sus alumnos (historia 014a), una a una o varias a la vez. Solo puede hacerlo si el alumno tiene **autorización de uso de imagen**, que registra recepción, y hay un máximo de 20 fotos por alumno y mes entre todos los que suben. El alumno ve todas sus fotos en **Mis fotos**, con el nombre de quien las subió. Quitar la autorización borra todas las fotos del alumno. El entrenador ve y borra solo las que subió él, mientras el alumno siga en una de sus clases; el administrador las ve todas, y la secretaria no ve ninguna.
+
+Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie real (un dibujo o un paisaje), en JPG o PNG y de menos de 5 MB.
+
+**Preparar el alumno**
+
+1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con la caja de hoy abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
+2. Entra como la secretaria (DNI `10000002`). En **Alumnos y carnets** busca a Valeria por su DNI y abre su tarjeta. En la página del alumno, la sección **Uso de imagen** dice «Uso de imagen: no autorizado»; toca **Registrar autorización** y confirma en el diálogo. Aparece «Se registró la autorización de uso de imagen de Valeria Andrea Mendoza Salas.».
+
+**Subir y ver**
+
+3. Entra como Mario (DNI `10000003`), abre **Mi horario**, la clase de los lunes a las 18:00 y el nombre de Valeria. En su ficha, la sección **Fotos** tiene **Subir fotos**: elige una o varias imágenes (en el celular puedes usar también la cámara). Después de subir una, aparece «1 de 20 este mes».
+4. Toca la miniatura para verla en grande.
+5. Entra como Valeria (DNI `20000001`), como en "Entrar como usuario de una academia" (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** muestra la foto con «Subida por Mario Castro Vega». Solo se ve: no hay botones de subir ni de borrar.
+
+**Otros casos y retirar**
+
+6. Entra como Paula (DNI `10000005`) y abre la ficha de Valeria desde su clase de los miércoles a las 18:00 (ver "Ver el panel del entrenador"). En **Fotos** no aparece la foto de Mario: Paula solo ve las que subió ella.
+7. Entra como el administrador (DNI `10000001`). En **Alumnos y carnets**, abre la tarjeta de Valeria: **Fotos** muestra todas sus fotos, con quién las subió y «1 de 20 este mes». Toca **Borrar** en la foto y confirma en el diálogo **Borrar la foto**. Valeria ya no la ve en **Mis fotos**.
+8. Entra como la secretaria (DNI `10000002`) y, en la página de Valeria, toca **Registrar revocación** en **Uso de imagen**. El diálogo dice «Se borrarán todas las fotos de Valeria Andrea Mendoza Salas. No se puede deshacer.»: la secretaria no ve las fotos, así que el aviso no lleva el número. Confirma con **Registrar revocación**; aparece «Uso de imagen: no autorizado». Valeria, en **Mis fotos**, ve «Todavía no hay fotos.» y, debajo, «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».
+
+**Otros casos**
+
+- Si el alumno no tiene autorización, el entrenador ve en **Fotos** «{Nombre} no tiene autorización de uso de imagen. Pide a recepción que la registre.» y no hay botón de subir.
+- La web achica en el navegador las imágenes de más de 5 MB o de más de 4 000 píxeles de lado antes de subirlas. La API acepta JPG y PNG de hasta 5 MB y de 100 a 8 000 píxeles por lado; otro tipo de archivo, como GIF, HEIC o un video, se rechaza.
+- Lo que se guarda no es el archivo original: la API lo recodifica como JPEG de hasta 1 600 píxeles de lado, con una miniatura de 400, y sin metadatos, así que no sale la ubicación de la foto del celular. Las fotos quedan en la carpeta de `ALMACEN_DIRECTORIO` (ver "Dónde se guardan las fotos").
+- Los videos (MP4) no están todavía: llegan con la 014b.
+- Las pruebas automáticas de las fotos corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-multimedia.ts`; no usa los de la semilla.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 

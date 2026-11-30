@@ -5,6 +5,7 @@
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): la lista exacta suma `inasistencias` (SELECT, INSERT y UPDATE de `asistencia_id` y `cubierta_en`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 010c (spec 010-mensualidades, criterio 34 y A2, aprobado por Bryan el 26/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `matricula_clases` con `DELETE` (el cambio de horario borra las clases que salen; segunda excepción a «sin DELETE», junto a `apoderados`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `evaluaciones` (SELECT, INSERT y UPDATE de los nueve campos de la evaluación y `actualizado_en`, sin DELETE) y `solicitudes_cambio_nivel` (SELECT, INSERT y UPDATE de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `multimedia` (SELECT, INSERT y UPDATE de `estado`, `eliminada_en`, `eliminada_por`, `archivos_borrados_en` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -284,6 +285,14 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'solicitudes_cambio_nivel|resuelta_en|UPDATE',
       'solicitudes_cambio_nivel|motivo_rechazo|UPDATE',
       'solicitudes_cambio_nivel|actualizado_en|UPDATE',
+      // Historia 014, criterios 1 y 2: `multimedia` (se reserva, se confirma, se borra y se limpia: UPDATE solo del estado, de quién y cuándo la eliminó, de cuándo se borraron sus archivos y de `actualizado_en`). Sin DELETE.
+      'multimedia|*|SELECT',
+      'multimedia|*|INSERT',
+      'multimedia|estado|UPDATE',
+      'multimedia|eliminada_en|UPDATE',
+      'multimedia|eliminada_por|UPDATE',
+      'multimedia|archivos_borrados_en|UPDATE',
+      'multimedia|actualizado_en|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });

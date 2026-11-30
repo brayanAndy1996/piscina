@@ -4,6 +4,7 @@
 // `(academia_id, id, alumno_id)` que piden las llaves de `pagos`. No se quitó ni se cambió nada más.
 // Actualizada por la 010c (spec 010-mensualidades, criterio 34 y A2, aprobado por Bryan el 26/11/2026): `matricula_clases` suma la columna `agregada_en` (`timestamptz(3)`, nula)
 // y una política de `DELETE` (`matricula_clases_borrar`, de la forma de 001), para que el cambio de horario pueda quitar las clases que salen. No se quitó ni se cambió nada más.
+// Actualizada por la 014 (spec 014-multimedia, criterio 2 y A3, aprobado por Bryan el 30/11/2026, con DR-5): `consentimientos.solicitud_id` pasa a `obligatoria: false` (la autorización de uso de imagen que registra recepción no cuelga de ninguna solicitud) y se suma la columna `registrado_por` (uuid, nula) con su llave compuesta a `usuarios` en la lista exacta de llaves foráneas de `consentimientos` (`academia_id,registrado_por->usuarios(academia_id,id)`). La inscripción sigue guardando una fila por tipo aceptado, con su solicitud. No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablasDeInscripcion, TABLAS_005, type Tabla005 } from '../../utilidades/inscripciones';
@@ -177,7 +178,8 @@ describe('criterio 1: columnas de cada tabla', () => {
       id: { tipo: /^uuid$/, obligatoria: true, porDefecto: /gen_random_uuid\(\)/ },
       academia_id: { tipo: /^uuid$/, obligatoria: true },
       alumno_id: { tipo: /^uuid$/, obligatoria: true },
-      solicitud_id: { tipo: /^uuid$/, obligatoria: true },
+      solicitud_id: { tipo: /^uuid$/, obligatoria: false },
+      registrado_por: { tipo: /^uuid$/, obligatoria: false },
       tipo: { tipo: /tipo_consentimiento$/, obligatoria: true },
       version: { tipo: /^text$/, obligatoria: true },
       aceptado_en: { tipo: TIMESTAMPTZ, obligatoria: true },
@@ -379,6 +381,7 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
       'consentimientos',
       [
         'academia_id,alumno_id->alumnos(academia_id,id)',
+        'academia_id,registrado_por->usuarios(academia_id,id)',
         'academia_id,solicitud_id->solicitudes_inscripcion(academia_id,id)',
       ],
     ],

@@ -22,6 +22,9 @@ const RUTA_FOTO_SOLICITUD_PANEL = /^\/solicitudes\/[^/]+\/foto\/?$/i;
 /** `PUT /api/alumnos/{id}/renovacion/comprobante` (010a, criterio 7): el comprobante de la renovación de una mensualidad, con sesión. */
 const RUTA_COMPROBANTE_RENOVACION = /^\/alumnos\/[^/]+\/renovacion\/comprobante\/?$/i;
 
+/** `POST /api/multimedia/alumnos/{id}` (014a, criterio 10): una foto del alumno del mes, con sesión. El `{id}` es cualquier segmento: lo valida el servicio. */
+const RUTA_MULTIMEDIA = /^\/multimedia\/alumnos\/[^/]+\/?$/i;
+
 /** El mismo mensaje para todo `IMAGEN_NO_VALIDA`: nada distingue por qué se rechazó una imagen (criterio 34). */
 export const MENSAJE_IMAGEN_NO_VALIDA = 'La imagen no es válida. Sube una foto en JPEG o PNG de buen tamaño.';
 
@@ -53,6 +56,11 @@ export function esSubidaDeComprobanteDeRenovacion(metodo: string, rutaBajoElPref
   return metodo === 'PUT' && RUTA_COMPROBANTE_RENOVACION.test(rutaBajoElPrefijo);
 }
 
+/** ¿Es la subida de una foto de multimedia de un alumno (014a)? Es una ruta con sesión: `rutaBajoElPrefijo` es la ruta sin `/api`. */
+export function esSubidaDeMultimedia(metodo: string, rutaBajoElPrefijo: string): boolean {
+  return metodo === 'POST' && RUTA_MULTIMEDIA.test(rutaBajoElPrefijo);
+}
+
 /**
  * ¿Es una subida de imagen (la foto o el comprobante de la solicitud, públicos, o la foto y el comprobante de la renovación del panel)? Todas usan
  * el lector binario y no el lector JSON.
@@ -62,7 +70,8 @@ export function esSubidaDeImagen(metodo: string, rutaBajoElPrefijo: string): boo
     esSubidaDeFoto(metodo, rutaBajoElPrefijo) ||
     esSubidaDeComprobante(metodo, rutaBajoElPrefijo) ||
     esSubidaDeFotoDelPanel(metodo, rutaBajoElPrefijo) ||
-    esSubidaDeComprobanteDeRenovacion(metodo, rutaBajoElPrefijo)
+    esSubidaDeComprobanteDeRenovacion(metodo, rutaBajoElPrefijo) ||
+    esSubidaDeMultimedia(metodo, rutaBajoElPrefijo)
   );
 }
 
@@ -88,7 +97,8 @@ function largoDeclarado(solicitud: Request): number | null {
  * lector JSON. Actúa en `PUT /api/a/{nombreCorto}/solicitudes/foto` y `PUT /api/a/{nombreCorto}/solicitudes/comprobante` (los mismos tipos y
  * el mismo tamaño máximo) y, desde la 008b, en `PUT /api/alumnos/{id}/foto` y `PUT /api/solicitudes/{id}/foto`, que tienen sesión: ahí el
  * lector comprueba antes el permiso `REGISTRAR_INSCRIPCION_Y_COBRO` con la sesión que dejó el middleware y, sin él, no lee el cuerpo
- * (criterio 24 d). Desde la 010a también en `PUT /api/alumnos/{id}/renovacion/comprobante` (con sesión y el mismo permiso). Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
+ * (criterio 24 d). Desde la 010a también en `PUT /api/alumnos/{id}/renovacion/comprobante` (con sesión y el mismo permiso) y, desde la 014a, en
+ * `POST /api/multimedia/alumnos/{id}` (con sesión y el permiso `SUBIR_MULTIMEDIA`: administrador y entrenador; la secretaria y el alumno no lo tienen, criterio 10 a). Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
  * cuerpo) y antes del lector JSON, que deja esa ruta sin tocar (`noLeerCuerpoEn` de `crear-app.ts`). En este orden, la primera
  * comprobación que falla decide la respuesta, siempre antes de buscar la academia:
  *
@@ -121,12 +131,15 @@ export function instalarLectorDeImagen(app: NestExpressApplication, prefijoApi: 
     // pendiente respondieron sin leer el cuerpo) y dejó la sesión. Sin el permiso, el cuerpo tampoco se lee: pasa para que el guard responda
     // el 403 `SIN_PERMISO` (con la conexión cerrada, para no seguir recibiendo un cuerpo que no se va a usar). Sin sesión (el middleware no se
     // instaló), igual: el guard responde 401 (008b, criterio 24 a y d).
-    if (
-      esSubidaDeFotoDelPanel(solicitud.method, solicitud.path) ||
-      esSubidaDeComprobanteDeRenovacion(solicitud.method, solicitud.path)
-    ) {
+    const permisoDeLaRuta = esSubidaDeMultimedia(solicitud.method, solicitud.path)
+      ? 'SUBIR_MULTIMEDIA'
+      : esSubidaDeFotoDelPanel(solicitud.method, solicitud.path) ||
+          esSubidaDeComprobanteDeRenovacion(solicitud.method, solicitud.path)
+        ? 'REGISTRAR_INSCRIPCION_Y_COBRO'
+        : null;
+    if (permisoDeLaRuta !== null) {
       const sesion = (solicitud as SolicitudDeAcademia).sesionAcademia;
-      if (!sesion || !puede(sesion.usuario.rol, 'REGISTRAR_INSCRIPCION_Y_COBRO')) {
+      if (!sesion || !puede(sesion.usuario.rol, permisoDeLaRuta)) {
         respuesta.setHeader('Connection', 'close');
         siguiente();
         return;

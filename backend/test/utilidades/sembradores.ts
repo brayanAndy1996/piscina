@@ -4,6 +4,7 @@
 // Actualizada por la 009 (spec 009-asistencia, criterio 1 y «Impacto en especificaciones anteriores»): se suma el sembrador de `public.asistencias`, para que la prueba de RLS de todas las tablas (criterio 133 de la 001) la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): se suma el sembrador de `public.inasistencias`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): se suman los sembradores de `public.evaluaciones` y `public.solicitudes_cambio_nivel`, para que la misma prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.multimedia`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -307,6 +308,31 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'BASICO', 'INTERMEDIO', 'Recomendación sembrada', 'PENDIENTE', NULL, NULL, NULL,
                TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
       [randomUUID(), academiaId, cliente.alumnoId, entrenadorId],
+      { academiaId },
+    );
+  },
+  // Historia 014 (criterios 1 y 2: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Una foto `SUBIENDO` (el estado en que nace toda fila, la base no deja insertar otro) de un alumno (el de `sembrarClienteConSolicitud`, nuevo en cada
+  // llamada) subida por un entrenador nuevo de la misma academia, con sus dos claves de la academia y del alumno y una clave de idempotencia propia.
+  'public.multimedia': async (academiaId) => {
+    const cliente = await sembrarClienteConSolicitud(academiaId);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    const sufijo = randomUUID();
+    const carpeta = `academias/${academiaId}/alumnos/${cliente.alumnoId}/multimedia`;
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.multimedia (id, academia_id, alumno_id, subido_por, tipo, anio, mes, estado, archivo_clave, miniatura_clave, ancho, alto, clave_idempotencia,
+                                      creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'FOTO'::tipo_multimedia, 2026, 11, 'SUBIENDO'::estado_multimedia, $5, $6, 800, 600, $7::uuid,
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [
+        randomUUID(),
+        academiaId,
+        cliente.alumnoId,
+        entrenadorId,
+        `${carpeta}/foto-${sufijo}.jpg`,
+        `${carpeta}/miniatura-${sufijo}.jpg`,
+        randomUUID(),
+      ],
       { academiaId },
     );
   },

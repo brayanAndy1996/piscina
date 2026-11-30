@@ -14,6 +14,8 @@ const clave = () => `Clave-nueva-${randomBytes(4).toString('hex')}`;
 test('el entrenador evalúa y recomienda, la secretaria aprueba y la alumna ve su progreso con el nivel nuevo', async ({
   page,
 }) => {
+  // Entra tres veces: si la corrida ya gastó los ingresos del minuto, `pulsarIngresar` espera a que se libere el límite.
+  test.setTimeout(180_000);
   const datos = await sembrarEvaluaciones();
   const alumna = datos.alumnoConAlergia;
   const nombreDeLaAlumna = `${alumna.nombres} ${alumna.apellidos}`;

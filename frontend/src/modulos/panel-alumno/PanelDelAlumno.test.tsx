@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, sesionDe, simularApi } from '../../pruebas-api';
+import { misFotos, RUTA_MIS_FOTOS } from '../multimedia/pruebas-multimedia';
 
 // Spec 011, criterios 18 y 19: el panel del alumno en `/panel` (sus datos, su mensualidad, su asistencia del mes con un selector) y que sea de
 // solo lectura. La API se simula; lo que lleva cada respuesta y su aislamiento los prueba el backend.
@@ -110,6 +111,8 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: NOVIEMBRE }),
     [RUTA_OCTUBRE]: () => ({ estado: 200, cuerpo: OCTUBRE }),
     [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: PROGRESO }),
+    // Spec 014a: la sección «Mis fotos» del panel (su contenido lo prueba `multimedia/Multimedia.test.tsx`); aquí solo hace falta que la API responda.
+    [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }),
     ...rutas,
   });
 }
@@ -426,10 +429,13 @@ describe('/panel del alumno: quién lo ve', () => {
     mostrar('/panel');
     await screen.findByRole('list', { name: 'Asistencia de noviembre de 2026' });
     await screen.findByRole('region', { name: 'Mi progreso' });
+    await screen.findByText('Todavía no hay fotos.');
     const direcciones = api.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/api/mi-panel'));
     expect(direcciones.sort()).toEqual([
       '/api/mi-panel',
       '/api/mi-panel/asistencias?mes=2026-11',
+      // Spec 014a: «Mis fotos» pide la galería de la sesión, sin ningún id.
+      '/api/mi-panel/multimedia',
       '/api/mi-panel/progreso',
     ]);
   });

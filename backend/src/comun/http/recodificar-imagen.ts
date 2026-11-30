@@ -43,3 +43,22 @@ export async function recodificarImagen(cuerpo: Buffer, tipo: FotoTipo, ladoMaxi
     throw imagenNoValida();
   }
 }
+
+/**
+ * La miniatura de una foto que ya pasó por `recodificarImagen` (spec 014, DT-13): un JPEG de como mucho `ladoMaximo` píxeles de lado mayor, sin agrandar y sin metadatos. Parte del JPEG ya
+ * recodificado (válido, sin metadatos y con la orientación aplicada), no del archivo que subió la persona. Un fallo de `sharp` es un error interno (500), no una imagen inválida: la
+ * entrada la generó el servidor.
+ */
+export async function reducirJpeg(jpeg: Buffer, ladoMaximo: number): Promise<Buffer> {
+  return sharp(jpeg, { failOn: 'error' })
+    .resize({ width: ladoMaximo, height: ladoMaximo, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: CALIDAD_JPEG, mozjpeg: true })
+    .toBuffer();
+}
+
+/** El ancho y el alto de un JPEG ya recodificado, tal como están guardados (spec 014, criterio 9: `ancho` y `alto` son los de la foto guardada). */
+export async function medirJpeg(jpeg: Buffer): Promise<{ ancho: number; alto: number }> {
+  const { width, height } = await sharp(jpeg, { failOn: 'error' }).metadata();
+  if (width === undefined || height === undefined) throw new Error('No se pudo medir la foto recodificada.');
+  return { ancho: width, alto: height };
+}

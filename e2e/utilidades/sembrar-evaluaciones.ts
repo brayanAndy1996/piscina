@@ -27,7 +27,7 @@ function urlDelDueno(): string {
 }
 
 /** Una conexión del dueño con la academia fijada, que se cierra al terminar `trabajo`. */
-async function conLaAcademia<T>(academiaId: string, trabajo: (cliente: pg.Client) => Promise<T>): Promise<T> {
+export async function conLaAcademia<T>(academiaId: string, trabajo: (cliente: pg.Client) => Promise<T>): Promise<T> {
   const cliente = new pg.Client({ connectionString: urlDelDueno() });
   await cliente.connect();
   try {

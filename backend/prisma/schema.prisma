@@ -87,6 +87,7 @@ model Academia {
   inasistencias          Inasistencia[]
   evaluaciones           Evaluacion[]
   solicitudesCambioNivel SolicitudCambioNivel[]
+  multimedia             Multimedia[]
 
   @@map("academias")
 }
@@ -180,20 +181,23 @@ model Usuario {
   creadoEn         DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn    DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia                 Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  clases                   Clase[]
-  alumnos                  Alumno[]
-  cajasAbiertas            Caja[]                 @relation("CajaAbiertaPor")
-  movimientosCaja          MovimientoCaja[]
-  cierresCerrados          CierreCaja[]           @relation("CierreCerradoPor")
-  cierresReabiertos        CierreCaja[]           @relation("CierreReabiertoPor")
-  pagosRegistrados         Pago[]                 @relation("PagoRegistradoPor")
-  pagosVerificados         Pago[]                 @relation("PagoVerificadoPor")
-  asistenciasRegistradas   Asistencia[]           @relation("AsistenciaRegistradaPor")
-  solicitudesRegistradas   SolicitudInscripcion[] @relation("SolicitudRegistradaPor")
-  evaluacionesHechas       Evaluacion[]
-  recomendacionesDeNivel   SolicitudCambioNivel[] @relation("RecomendacionDelEntrenador")
-  recomendacionesResueltas SolicitudCambioNivel[] @relation("RecomendacionResueltaPor")
+  academia                   Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  clases                     Clase[]
+  alumnos                    Alumno[]
+  cajasAbiertas              Caja[]                 @relation("CajaAbiertaPor")
+  movimientosCaja            MovimientoCaja[]
+  cierresCerrados            CierreCaja[]           @relation("CierreCerradoPor")
+  cierresReabiertos          CierreCaja[]           @relation("CierreReabiertoPor")
+  pagosRegistrados           Pago[]                 @relation("PagoRegistradoPor")
+  pagosVerificados           Pago[]                 @relation("PagoVerificadoPor")
+  asistenciasRegistradas     Asistencia[]           @relation("AsistenciaRegistradaPor")
+  solicitudesRegistradas     SolicitudInscripcion[] @relation("SolicitudRegistradaPor")
+  evaluacionesHechas         Evaluacion[]
+  recomendacionesDeNivel     SolicitudCambioNivel[] @relation("RecomendacionDelEntrenador")
+  recomendacionesResueltas   SolicitudCambioNivel[] @relation("RecomendacionResueltaPor")
+  multimediaSubida           Multimedia[]           @relation("MultimediaSubidaPor")
+  multimediaEliminada        Multimedia[]           @relation("MultimediaEliminadaPor")
+  consentimientosRegistrados Consentimiento[]       @relation("ConsentimientoRegistradoPor")
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -384,6 +388,7 @@ model Alumno {
   inasistencias          Inasistencia[]
   evaluaciones           Evaluacion[]
   solicitudesCambioNivel SolicitudCambioNivel[]
+  multimedia             Multimedia[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -435,25 +440,29 @@ model FichaMedica {
   @@map("fichas_medicas")
 }
 
-/// Evidencia de los consentimientos (D-07, RNF-05): solo se agrega, nunca se modifica ni se borra.
+/// Evidencia de los consentimientos (D-07, RNF-05): solo se agrega, nunca se modifica ni se borra. Una fila viene de la inscripción (con `solicitudId`) o, solo el uso de
+/// imagen, de recepción (con `registradoPor`, 014, DR-5); el CHECK `consentimientos_origen` exige exactamente uno de los dos.
 model Consentimiento {
-  id          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId  String                  @map("academia_id") @db.Uuid
-  alumnoId    String                  @map("alumno_id") @db.Uuid
-  solicitudId String                  @map("solicitud_id") @db.Uuid
-  tipo        TipoConsentimiento
-  version     String
-  aceptadoEn  DateTime                @map("aceptado_en") @db.Timestamptz(3)
-  ip          String?                 @db.Inet
-  otorgadoPor OtorganteConsentimiento @map("otorgado_por")
-  aceptado    Boolean
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId    String                  @map("academia_id") @db.Uuid
+  alumnoId      String                  @map("alumno_id") @db.Uuid
+  solicitudId   String?                 @map("solicitud_id") @db.Uuid
+  registradoPor String?                 @map("registrado_por") @db.Uuid
+  tipo          TipoConsentimiento
+  version       String
+  aceptadoEn    DateTime                @map("aceptado_en") @db.Timestamptz(3)
+  ip            String?                 @db.Inet
+  otorgadoPor   OtorganteConsentimiento @map("otorgado_por")
+  aceptado      Boolean
 
-  academia  Academia             @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  alumno    Alumno               @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  solicitud SolicitudInscripcion @relation(fields: [academiaId, solicitudId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia    Academia              @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno      Alumno                @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  solicitud   SolicitudInscripcion? @relation(fields: [academiaId, solicitudId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  registrador Usuario?              @relation("ConsentimientoRegistradoPor", fields: [academiaId, registradoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([academiaId, id])
   @@index([academiaId, solicitudId])
+  @@index([academiaId, alumnoId, tipo, aceptadoEn])
   @@map("consentimientos")
 }
 
@@ -894,4 +903,55 @@ model SolicitudCambioNivel {
   @@unique([academiaId, id])
   @@index([academiaId, alumnoId, creadoEn])
   @@map("solicitudes_cambio_nivel")
+}
+
+enum TipoMultimedia {
+  FOTO
+
+  @@map("tipo_multimedia")
+}
+
+enum EstadoMultimedia {
+  SUBIENDO
+  VISIBLE
+  ELIMINADA
+  DESCARTADA
+
+  @@map("estado_multimedia")
+}
+
+/// Una foto de un alumno en un mes (014a, HU-22, RN-19): quién la subió, su estado y las claves de sus dos archivos (la foto y su miniatura) en `AlmacenArchivos`. Nace
+/// `SUBIENDO` (la API reserva la fila antes de guardar los archivos), pasa a `VISIBLE` o `DESCARTADA` y de `VISIBLE` a `ELIMINADA`; los estados solo avanzan (trigger
+/// `multimedia_estados`). No se borra ninguna fila. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo del estado, de quién y cuándo la eliminó, de cuándo se borraron
+/// sus archivos y de `actualizado_en`. Los CHECK, el único parcial de la clave de idempotencia, el trigger y las políticas de RLS van a mano en la migración.
+model Multimedia {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId         String           @map("academia_id") @db.Uuid
+  alumnoId           String           @map("alumno_id") @db.Uuid
+  subidoPor          String           @map("subido_por") @db.Uuid
+  tipo               TipoMultimedia
+  anio               Int              @db.SmallInt
+  mes                Int              @db.SmallInt
+  estado             EstadoMultimedia @default(SUBIENDO)
+  archivoClave       String           @map("archivo_clave")
+  miniaturaClave     String           @map("miniatura_clave")
+  ancho              Int              @db.SmallInt
+  alto               Int              @db.SmallInt
+  claveIdempotencia  String           @map("clave_idempotencia") @db.Uuid
+  creadoEn           DateTime         @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn      DateTime         @map("actualizado_en") @db.Timestamptz(3)
+  eliminadaEn        DateTime?        @map("eliminada_en") @db.Timestamptz(3)
+  eliminadaPor       String?          @map("eliminada_por") @db.Uuid
+  archivosBorradosEn DateTime?        @map("archivos_borrados_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  autor      Usuario  @relation("MultimediaSubidaPor", fields: [academiaId, subidoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  eliminador Usuario? @relation("MultimediaEliminadaPor", fields: [academiaId, eliminadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, archivoClave], map: "multimedia_archivo_clave_key")
+  @@unique([academiaId, miniaturaClave], map: "multimedia_miniatura_clave_key")
+  @@index([academiaId, subidoPor])
+  @@map("multimedia")
 }

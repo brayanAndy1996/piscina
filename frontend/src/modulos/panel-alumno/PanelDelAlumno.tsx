@@ -4,6 +4,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { MiProgreso } from '../evaluaciones/MiProgreso';
+import { MisFotos } from '../multimedia/MisFotos';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { COLOR_ESTADO_MENSUALIDAD, ETIQUETA_ESTADO_MENSUALIDAD } from '../mensualidades/etiquetas';
 import {
@@ -91,7 +92,7 @@ function MiMensualidad({ panel }: { panel: MiPanel }) {
 }
 
 /**
- * El panel del alumno y de su apoderado en `/panel` (spec 011, HU-06, D-08, D-14): sus datos, su mensualidad, su progreso (013) y su asistencia. Solo lectura: no
+ * El panel del alumno y de su apoderado en `/panel` (spec 011, HU-06, D-08, D-14): sus datos, su mensualidad, su progreso (013), sus fotos (014a) y su asistencia. Solo lectura: no
  * tiene campos ni acciones de edición; la contraseña y «Mi carnet» están en el inicio. No pide ningún id (la API usa la sesión) y no usa el
  * reloj del navegador: el mes en curso y los meses salen de la API (DT-7).
  */
@@ -144,6 +145,8 @@ export function PanelDelAlumno() {
       </Seccion>
 
       <MiProgreso />
+
+      <MisFotos />
 
       <MiAsistencia mesEnCurso={panel.mesEnCurso} mesesDeAsistencia={panel.mesesDeAsistencia} />
 

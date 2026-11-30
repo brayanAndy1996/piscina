@@ -177,6 +177,15 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 014 (criterios 1 y 2): `multimedia` (la foto se reserva, se confirma, se borra y se limpia: `UPDATE` solo del estado, de quién y cuándo la eliminó, de cuándo se borraron
+    // sus archivos y de `actualizado_en`; sin `DELETE`). `consentimientos` no cambia: `SELECT` e `INSERT` cubren la columna nueva y sigue siendo evidencia que solo se agrega.
+    { tabla: 'multimedia', columna: null, privilegio: 'SELECT' },
+    { tabla: 'multimedia', columna: null, privilegio: 'INSERT' },
+    ...['estado', 'eliminada_en', 'eliminada_por', 'archivos_borrados_en', 'actualizado_en'].map((columna) => ({
+      tabla: 'multimedia',
+      columna,
+      privilegio: 'UPDATE',
+    })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
