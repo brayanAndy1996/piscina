@@ -472,13 +472,24 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **E2E.** El cálculo del último día del mes (`ultimoDiaDelMes`, de `frontend/src/lib/fechas.ts`) está repetido en `e2e/utilidades/sembrar-evaluaciones.ts`.
     - **Funciones de alcance.** La unificación sigue pendiente (DT-25): `exigirCeldaDelPermiso` se agregó, y las cinco funciones anteriores no cambian. Propuesta: la historia de limpieza de la nota de la 012.
 - **014:** HU-22, RN-19; consentimiento de imagen. Lo crítico: quién ve cada archivo.
-  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-9, A1 a A3; DT-1 a DT-19 aceptadas por el orquestador), en
+  - Estado: 014a implementada el 30/11/2026. La spec la aprobó Bryan ese día (DR-1 a DR-9, A1 a A3; DT-1 a DT-28 del plan), en
     [`specs/014-multimedia/`](014-multimedia/spec.md), que cubre solo la **014a** (fotos, consentimiento de imagen y
-    galería; criterios 1 a 32). La 014a está en pruebas protegidas.
+    galería; criterios 1 a 33). Dos rondas adversariales ([`rondas.md`](014-multimedia/rondas.md)): la primera, con una falla
+    alta (F-1), que agregó el criterio 33 y se corrigió; la segunda, sin fallas críticas ni altas. Revisada y pendiente de
+    unir a `main`.
   - **014b (videos): queda por especificar junto con la elección del hosting (D-21)** (DR-1 de 014). Irá en su propia
     carpeta (`specs/014b-videos/`) y necesita: archivos grandes en `AlmacenArchivos` sin cargarlos en memoria, servir el
     video por rangos, la recodificación para quitar la ubicación (ffmpeg, dependencia nueva a aprobar entonces) y el tope
     de tamaño y duración, que se fija entonces.
+  - **Deuda de la 014a** (revisión y ataque; las medias y las bajas no abren ronda, D-31):
+    - **F-2, memoria con subidas en paralelo** (ronda 1, baja). Cada petición lleva hasta 5 MB de cuerpo, y `sharp` decodifica hasta 40 megapíxeles a la vez: con varias subidas a la vez, la memoria crece. Propuesta: un semáforo alrededor de `recodificarImagen`, que se decide con la 014b, donde los videos lo vuelven necesario.
+    - **F-4, tiempo límite de escritura en el almacén** (ronda 2, baja). No hay tiempo límite para las escrituras en `AlmacenArchivos`, y el margen de 30 minutos del criterio 33 supone que ninguna dura más de 15. Se resuelve en la 014b, que cambia esa interfaz.
+    - **M-2 (revisión).** Una consulta por miniatura para el entrenador.
+    - **M-9 (revisión), imports cruzados entre módulos de la web.** `modulos/multimedia` importa de `modulos/evaluaciones` (por ejemplo, `CargaDelProgreso`) y de `modulos/foto`. Propuesta: mover dos componentes compartidos a `frontend/src/componentes/`.
+    - **Deuda nueva: `Retry-After` en el 429.** La API no envía la cabecera `Retry-After` en el 429 del límite de ingresos. Las pruebas E2E ya la respetarían; hoy esperan 61 s por omisión.
+    - **Nota de prueba (M-10).** `frontend/src/modulos/panel-entrenador/PanelDelEntrenador.test.tsx:501` se relajó a `input:not([type="file"])`, para que el selector de archivos de la sección «Fotos» no rompa la prueba de la 012, que sigue sin aceptar campos de texto ni formularios.
+    - **Riesgos aceptados** (spec 014, «Riesgos aceptados»): sobre todo, los archivos sin fila después de una caída en el peor momento, que la tarea busca pero el almacén no permite listar; y los demás de esa sección.
+    - **Retención (DR-8).** Las fotos no se borran por antigüedad; el plazo se decide con la política de retención pendiente antes de producción (DR-18 de 005).
 - **015:** HU-10, RN-12; se aplica sobre el monto proporcional (D-03).
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.
 - **017:** HU-41, RN-33.

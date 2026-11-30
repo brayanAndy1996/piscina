@@ -23,12 +23,14 @@
   después de borrarla, que no haya una dirección que se pueda adivinar o recorrer, la entrada de archivos y el aislamiento
   entre academias y entre alumnos (D-23). Los bordes de Lima, el límite por mes, los contratos y las pantallas llevan
   prueba obligatoria sin ser críticos.
-- **Estado:** aprobada; 014a en pruebas protegidas. Aprobada por Bryan el 30/11/2026, con la propuesta de las nueve
+- **Estado:** implementada (014a), con dos rondas adversariales y la revisión hechas; pendiente de unir a `main`. Aprobada por Bryan el 30/11/2026, con la propuesta de las nueve
   preguntas (P1 a P9, que son DR-1 a DR-9 de esta spec, en «Resueltas»), los cambios a pruebas protegidas A1 a A3 y la
   partición; el orquestador aceptó DT-1 a DT-19 del plan y el riesgo aceptado de los archivos sin fila el mismo día.
-  Ronda adversarial 1 (30/11/2026): una falla alta (F-1), que agregó el criterio 33; el detalle está en `rondas.md`.
+  Ronda adversarial 1 (30/11/2026): una falla alta (F-1), que agregó el criterio 33, y dos bajas (F-2, deuda para la 014b;
+  F-3, corregida). Ronda 2 (30/11/2026): sin fallas críticas ni altas; una baja (F-4), deuda para la 014b. El detalle de las
+  dos rondas está en `rondas.md`.
 - **Alcance de esta carpeta:** solo la entrega **014a**. La 014b (videos) tendrá su propia carpeta.
-- **Entregas (decidido por Bryan el 30/11/2026, DR-1):** **014a**, fotos, consentimiento y galería: los criterios 1 a 32
+- **Entregas (decidido por Bryan el 30/11/2026, DR-1):** **014a**, fotos, consentimiento y galería: los criterios 1 a 33
   de esta spec. **014b**, videos: se especifica aparte (`specs/014b-videos/`) junto con la elección del hosting (D-21), porque cambia la interfaz
   `AlmacenArchivos` (archivos de cientos de MB que no caben en memoria), pide servir por rangos para que el video se pueda
   adelantar y depende del hosting (D-21). Ver «Fuera de alcance».
@@ -214,6 +216,11 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
 
     Ningún rechazo escribe filas, deja archivos en el almacén ni audita. `GET`, `PUT` y `PATCH` sobre esa dirección
     responden como una ruta inexistente. _(crítico)_ (HU-22, criterio 34 de 005)
+
+    *Nota:* esta regla convive con el criterio 17, que lista `GET /api/multimedia/alumnos/{id}` (200 para quien puede verla).
+    Así, en la frase de arriba, `GET` se lee como esa lista y no como ruta inexistente. La regla de ruta inexistente es para
+    `PUT`, `PATCH` y `DELETE` sobre esa dirección: responden lo mismo que una ruta que no existe (la prueba compara ambas
+    respuestas).
 11. **Sin consentimiento no se sube nada.** Si el alumno no tiene consentimiento de imagen vigente (no hay fila `IMAGEN`, o
     la más reciente tiene `aceptado = false`, sea de la inscripción o de recepción), la subida responde 409
     `SIN_CONSENTIMIENTO_DE_IMAGEN`, sin escribir ni dejar archivos, para el administrador y para el entrenador, sea menor o
@@ -379,6 +386,11 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     antes «Se borrarán las N fotos de {nombre}. No se puede deshacer.». Quien tiene `VER_MULTIMEDIA` con celda `TODO` (el
     administrador) ve además «Fotos», con todas, subir y borrar, como el criterio 28. La secretaria no ve «Fotos».
     _(prueba obligatoria, componentes)_ (sección 2.1, DR-5, DR-6)
+
+    *Nota:* la revocación la registra la secretaria, que no ve las fotos: su aviso no lleva el número y dice «Se borrarán
+    todas las fotos de {nombre}. No se puede deshacer.». Quien sí las ve, el administrador, recibe el número, y con una o
+    ninguna foto el aviso cambia («Se borrará la foto de {nombre}. No se puede deshacer.»; «{nombre} todavía no tiene
+    fotos. Se retirará la autorización.»). Lo decide `avisoDeRevocacion` en la web.
 31. **Flujo completo.** Una prueba E2E con Playwright: la secretaria registra la autorización de un alumno sin la casilla;
     el entrenador ingresa, abre a su alumno y sube una foto; el alumno ingresa y la ve en «Mis fotos»; otro entrenador no
     encuentra al alumno; el administrador la borra y el alumno ya no la ve. Sembrado por SQL (como DT-19 de 013).
@@ -387,7 +399,9 @@ curso (M)**) y las de la [spec 012](../012-panel-entrenador/spec.md#definiciones
     borra, la subida en dos pasos, la tarea de limpieza, el inventario de escrituras del entrenador con sus cinco entradas
     y el cambio de `consentimientos`), la guía de Windows («Probar las fotos»), las líneas «Lo que todavía no trae» de la
     012 y la 013 en `docs/arquitectura.md` y `README.md`, y la nota de la 014 en `specs/backlog.md` (incluido lo pendiente
-    de la 014b y de retención). _(revisor)_
+    de la 014b, la retención, los riesgos aceptados de esta spec y la deuda de las rondas). Las tres «Reglas para las
+    historias siguientes» de esta spec van en `docs/arquitectura.md`: el inventario de escrituras, los archivos borrables y
+    el consentimiento de imagen. La guía de uso es la guía de Windows (`docs/guia-local-windows.md`). _(revisor)_
 
 ### J. Agregados por el ataque
 
@@ -531,8 +545,10 @@ Para documentar en `docs/arquitectura.md` (criterio 32):
 
 ## Decisiones
 
-- Las decisiones técnicas (DT-1 a DT-19) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa; el
-  orquestador las aceptó el 30/11/2026, junto con el riesgo aceptado de los archivos sin fila. Las decisiones del
+- Las decisiones técnicas (DT-1 a DT-28) están en «Decisiones» de [`plan.md`](plan.md), cada una con su alternativa; el
+  orquestador aceptó DT-1 a DT-19 el 30/11/2026, junto con el riesgo aceptado de los archivos sin fila. DT-20 a DT-26 se
+  decidieron ese mismo día, durante la implementación; DT-27, con el criterio 33 de la ronda 1, y DT-28, durante la
+  revisión. Las decisiones del
   responsable (DR-1 a DR-9) y los cambios a pruebas protegidas (A1 a A3) están en «Resueltas».
 - Resuelto por los documentos, sin pregunta:
   - suben el administrador y el entrenador (matriz, «Subir fotos y videos»), no la secretaria ni el alumno;

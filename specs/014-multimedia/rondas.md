@@ -28,3 +28,18 @@ ya unidas a `main`.
 
 - **Sin fallas en:** las demás áreas atacadas no dejaron fallas críticas ni altas, según lo que el orquestador trajo de la
   ronda (F-1 a F-3). Si el informe del adversarial detalla áreas que resistieron, se copian aquí.
+
+## Entrega 014a · Ronda 2
+
+- **Fecha:** 30/11/2026
+- **Qué se atacó:** el criterio 33 (la corrección de la ronda 1) y el alcance de la entrega: los criterios críticos 1 a 11,
+  14, 15, 18 a 21, 24, 25 y 33, con las mismas conexiones con la 002, la 004, la 005b, la 008b, la 010c, la 011 y la 012
+  que la ronda 1.
+- **Resultado:** sin fallas críticas ni altas. Una falla baja (F-4), que queda como deuda para la 014b. No hay criterio
+  nuevo ni prueba protegida nueva en esta ronda.
+
+| Falla | Gravedad | Qué pasó | Decisión |
+| --- | --- | --- | --- |
+| F-4 | Baja | No hay tiempo límite para las escrituras en el almacén. El margen de 30 minutos del criterio 33 (DT-27) supone que ninguna escritura dura más de 15 minutos: si una se alarga, puede terminar después de que la tarea haya borrado y anotado la fila, y dejar un archivo sin fila que lo nombre. | Deuda en la nota de la 014 del backlog, para la 014b, que cambia `AlmacenArchivos` (DR-1). No abre ronda (D-31). |
+
+- **Sin fallas críticas ni altas** en ninguna de las áreas atacadas; la única falla de la ronda es F-4.

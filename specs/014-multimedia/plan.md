@@ -6,9 +6,9 @@ lecturas), una tarea programada, las pantallas del entrenador, del alumno y de r
 protegidas (A1 a A3 de `spec.md`). Esta carpeta cubre solo la 014a; los videos quedan para la 014b, con su propia carpeta y
 junto con el hosting (DR-1).
 
-**Estado:** aprobada; 014a en pruebas protegidas. Bryan aprobó el 30/11/2026 la propuesta de P1 a P9 (DR-1 a DR-9 de
+**Estado:** implementada (014a), con dos rondas adversariales y la revisión hechas; pendiente de unir a `main`. Bryan aprobó el 30/11/2026 la propuesta de P1 a P9 (DR-1 a DR-9 de
 `spec.md`), los cambios a pruebas protegidas A1 a A3 y la partición; el orquestador aceptó DT-1 a DT-19 tal como están aquí
-y el riesgo aceptado de los archivos sin fila.
+y el riesgo aceptado de los archivos sin fila. DT-20 a DT-26 se decidieron durante la implementación, DT-27 con el criterio 33 de la ronda 1, y DT-28 durante la revisión.
 
 ## Módulos afectados
 
@@ -219,6 +219,7 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
 | DT-25 | Sin índice propio en `consentimientos.registrado_por`. | Un índice parcial `WHERE registrado_por IS NOT NULL`. | Prisma no modela índices parciales y la columna solo se usa para la llave; la búsqueda del vigente usa el índice (`academia_id`, `alumno_id`, `tipo`, `aceptado_en`). Decidida por el orquestador el 30/11/2026, durante la implementación. |
 | DT-26 | El trigger `multimedia_estados` rechaza (23514) un `UPDATE` que no cambia nada. | Dejar pasar un `UPDATE` sin cambios. | Toda escritura de la API cambia el estado o `archivos_borrados_en`; un `UPDATE` vacío solo tocaría `actualizado_en` y escondería un error de la API. Decidida por el orquestador el 30/11/2026, durante la implementación. |
 | DT-27 | Margen de borrado de las `DESCARTADA` (criterio 33, ataque ronda 1, F-1). La revocación, la tarea y la propia subida pasan una fila de `SUBIENDO` a `DESCARTADA` sin anotar `archivos_borrados_en`; la revocación y la subida pueden intentar borrar sus archivos, sin anotar nada. Solo la tarea anota `archivos_borrados_en` de una `DESCARTADA`, en una vuelta en la que su `creado_en` es anterior a «ahora» − (`MULTIMEDIA_SUBIDA_VENCE_MINUTOS` + `MULTIMEDIA_MARGEN_DE_BORRADO_MINUTOS`), es decir, 30 minutos, y después de haber borrado sus dos archivos en esa misma vuelta (fuera de la transacción, como el resto de los borrados); si un borrado falla, no anota. Con DT-22, una subida solo puede escribir antes de los 15 minutos de su `creado_en` más lo que tarde una escritura del almacén; el margen de 15 minutos es mayor que eso. `MULTIMEDIA_MARGEN_DE_BORRADO_MINUTOS` vive en el backend (`multimedia/dominio/limpieza.ts`), no en los contratos: la web no lo usa. Las `ELIMINADA` no cambian: sus archivos ya estaban escritos (venían de `VISIBLE`), así que se anotan apenas se borran. | (a) Que la subida vuelva a mirar el estado justo antes de escribir; (b) un bloqueo de la fila durante el guardado. | (a) Deja la misma carrera entre la lectura y la escritura; (b) retiene una transacción abierta mientras se escribe en el disco, contra DT-14 y la regla de «Archivos (005b)». El margen no depende del orden exacto: alcanza con que ninguna subida pueda escribir después de él. |
+| DT-28 | Cursor en memoria por academia en la cola de limpieza (corrección M-3 de la revisión). Si una vuelta llena su límite de 200 archivos, la siguiente de esa academia empieza después del último id que tomó (un `Map` en `LimpiezaMultimediaService`); si una vuelta no llena el límite, el cursor se borra. Al reiniciar el proceso, el cursor vuelve al principio: no se pierde nada, porque las filas pendientes siguen en la base. | Contar los intentos de cada fila (una columna nueva, con su migración), o anotar el fallo en `actualizado_en`. | Sin cursor, una fila que el almacén no puede borrar y que siempre sale primera deja sin limpiar a las demás de su academia, vuelta tras vuelta. Contar intentos exigía una migración, y el trigger `multimedia_estados` rechaza un `UPDATE` que solo toca `actualizado_en` (DT-26). Decidida por el orquestador durante la revisión. |
 
 ## Migraciones
 
@@ -241,4 +242,5 @@ Cada DT la acepta el orquestador (decisiones técnicas menores, D-31).
   vez de un mismo entrenador suman memoria; la web las manda de a una.
 - **Almacén lento o caído:** la subida responde 500 y la fila queda para la tarea; las listas siguen respondiendo, y los
   archivos, 500.
-- **Tamaño de la spec:** unas 575 líneas, dentro del tope de la D-31; la 014b va en su propia carpeta.
+- **Escrituras sin tiempo límite (F-4, ronda 2, baja):** no hay tiempo límite para las escrituras en el almacén, y el margen de 30 minutos de DT-27 supone que ninguna dura más de 15. Una escritura que se alargue puede terminar después de que la tarea haya borrado y anotado la fila, y dejar un archivo sin fila que lo nombre. Deuda para la 014b, que cambia `AlmacenArchivos` (ver `rondas.md`).
+- **Tamaño de la spec:** unas 620 líneas, dentro del tope de la D-31; la 014b va en su propia carpeta.
