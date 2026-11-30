@@ -285,6 +285,28 @@ export const PRIVILEGIOS_APP = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 015 (criterios 1 y 2): `descuentos` (se crea y se edita sin cambiar su texto, su academia ni quién lo creó: `UPDATE` solo de sus campos editables y de `actualizado_en`; sin
+    // `DELETE`: un código se desactiva, no se borra) y el `UPDATE` de las tres columnas del descuento aplicado de `matriculas` (el código se aplica, se reemplaza o se quita mientras la
+    // solicitud no está pagada).
+    { tabla: 'descuentos', columna: null, privilegio: 'SELECT' },
+    { tabla: 'descuentos', columna: null, privilegio: 'INSERT' },
+    ...[
+      'descripcion',
+      'tipo',
+      'valor',
+      'fecha_inicio',
+      'fecha_fin',
+      'usos_maximos',
+      'usos_por_alumno',
+      'plan_ids',
+      'activo',
+      'actualizado_en',
+    ].map((columna) => ({ tabla: 'descuentos', columna, privilegio: 'UPDATE' })),
+    ...['descuento_id', 'descuento_tipo', 'descuento_valor'].map((columna) => ({
+      tabla: 'matriculas',
+      columna,
+      privilegio: 'UPDATE',
+    })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
