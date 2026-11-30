@@ -7,6 +7,7 @@
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): la lista exacta suma `inasistencias` (SELECT, INSERT y UPDATE solo de `asistencia_id` y `cubierta_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 010c (spec 010-mensualidades, criterio 34 y A2, aprobado por Bryan el 26/11/2026): la lista exacta suma `matricula_clases` con `DELETE` (el cambio de horario borra las clases que salen; es la segunda excepción a «sin DELETE», junto a `apoderados`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): la lista exacta suma `evaluaciones` (SELECT, INSERT y UPDATE solo de `nivel_crol`, `nivel_espalda`, `nivel_pecho`, `nivel_mariposa`, `resistencia`, `respiracion`, `tiempo_25m_cs`, `tiempo_50m_cs`, `observaciones` y `actualizado_en`, sin DELETE) y `solicitudes_cambio_nivel` (SELECT, INSERT y UPDATE solo de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): la lista exacta suma `multimedia` (SELECT, INSERT y UPDATE solo de `estado`, `eliminada_en`, `eliminada_por`, `archivos_borrados_en` y `actualizado_en`, sin DELETE). `consentimientos` no cambia (SELECT e INSERT). No se quitó ni se cambió nada de lo anterior.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -181,6 +182,12 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('solicitudes_cambio_nivel', null, 'INSERT'),
   ...['estado', 'resuelta_por', 'resuelta_en', 'motivo_rechazo', 'actualizado_en'].map((c) =>
     efectivo('solicitudes_cambio_nivel', c, 'UPDATE'),
+  ),
+  // Historia 014, criterios 1 y 2: la lista exacta suma `multimedia` (la foto se reserva, se confirma, se borra y se limpia: SELECT, INSERT y UPDATE solo del estado, de quién y cuándo la eliminó, de cuándo se borraron sus archivos y de `actualizado_en`; sin DELETE).
+  efectivo('multimedia', null, 'SELECT'),
+  efectivo('multimedia', null, 'INSERT'),
+  ...['estado', 'eliminada_en', 'eliminada_por', 'archivos_borrados_en', 'actualizado_en'].map((c) =>
+    efectivo('multimedia', c, 'UPDATE'),
   ),
 ];
 
