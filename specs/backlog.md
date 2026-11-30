@@ -490,7 +490,15 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Riesgos aceptados** (spec 014, «Riesgos aceptados»): sobre todo, los archivos sin fila después de una caída en el peor momento, que la tarea busca pero el almacén no permite listar; y los demás de esa sección.
     - **Retención (DR-8).** Las fotos no se borran por antigüedad; el plazo se decide con la política de retención pendiente antes de producción (DR-18 de 005).
 - **015:** HU-10, RN-12; se aplica sobre el monto proporcional (D-03).
-  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-12 y A1), en [`specs/015-codigos-descuento/`](015-codigos-descuento/spec.md). En curso.
+  - Estado: implementada, pendiente de unir (30/11/2026), con la spec aprobada por Bryan ese día (DR-1 a DR-12, A1 y A1-bis; DT-1 a DT-47), en [`specs/015-codigos-descuento/`](015-codigos-descuento/spec.md). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](015-codigos-descuento/rondas.md)); la revisión no encontró bloqueantes. Suite completa: 21 666 pasan, 0 fallan y 95 se saltan; E2E, 18 de 18.
+  - **Deuda de la 015** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
+    - **B-1 (ronda 1, baja).** En la renovación con comprobante, un código no ASCII sin escapar en la cabecera `X-Renovacion-Datos` responde 400 `SOLICITUD_INVALIDA` en vez de 409 `DESCUENTO_NO_APLICABLE` con `NO_EXISTE`. Viene de la regla previa de la cabecera (`renovacion-comprobante.service.ts`, `leerDatos`); la web manda el código ya normalizado.
+    - **B-2 (ronda 1, baja).** `GET /api/descuentos` trae a memoria todas las filas de uso (`descuentos/lectura.ts`, `leerDescuentosConUsos`); hay que agruparlas en SQL. Aceptado en «Riesgos» de `plan.md`.
+    - **B-3 (ronda 1, baja).** La cotización pública distingue `NO_VIGENTE` y `NO_APLICA_AL_PLAN` de `NO_EXISTE`, lo que da pistas a quien prueba códigos. Riesgo aceptado por DR-10.
+    - **M-1 (revisión).** Código repetido: el armado del descuento aplicado está en `inscripciones.service.ts`, `renovacion.service.ts` y `nucleo.ts`, y la consulta con `LEFT JOIN descuentos` se copia en seis lecturas.
+    - **M-2 (revisión).** `DescuentosModule` exporta `DescuentosService`, que nadie usa, y `descuentos/index.ts` exporta símbolos sin uso.
+    - **M-5 (revisión).** El comentario de `head-sin-ruta.ts` sobre `/solicitudes` confunde.
+    - **Tamaño de la web.** El JS principal pesa 1,3 MB (aviso de Vite); conviene dividirlo.
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.
 - **017:** HU-41, RN-33.
 - **018:** HU-35, HU-36, RN-23, RN-24. Lo crítico: aforo y descuento de clases recuperables.

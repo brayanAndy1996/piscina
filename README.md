@@ -409,6 +409,19 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** los videos (014b), que van en su propia carpeta junto con el hosting. Las fotos no se borran solas por antigüedad (DR-8). La deuda de la 014 está en `specs/backlog.md`, en la nota de la 014: el tiempo límite de las escrituras del almacén (F-4) y la memoria con subidas en paralelo (F-2), para la 014b.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las fotos» en la guía: la secretaria `10000002` registra la autorización de Valeria (`20000001`), el entrenador `10000003` sube una foto y Valeria la ve en **Mis fotos**. Todavía no está probada en la PC de Windows de Bryan.
 
+**015 · Códigos de descuento** está implementada (30/11/2026), pendiente de unir a `main`. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+
+- **Códigos del administrador** (`/panel/descuentos`, solo para el administrador): un texto de 4 a 20 letras y números (`verano-10` se guarda como `VERANO10`), un porcentaje entero de 1 a 99 % o un monto fijo en soles, las fechas de vigencia, los usos máximos, un límite opcional por alumno y los planes a los que aplica. Un código no se borra: se desactiva y se reactiva. La lista muestra su estado (**Vigente**, **Programado**, **Vencido**, **Agotado** o **Inactivo**), sus usos y lo que descontó.
+- **Al inscribirse:** el formulario público tiene el campo **Código de descuento** en el resumen, con **Aplicar** y **Quitar**. La persona ve el precio, el descuento y el total, y paga ese total en recepción.
+- **En recepción:** en una solicitud sin pagar, **Aplicar código** y **Quitar código**. El cobro en efectivo y el comprobante usan el total con descuento, el ticket muestra las líneas, y la renovación de la mensualidad acepta un código.
+- **Cálculo:** el descuento se aplica sobre el monto proporcional (o el ajustado), sin redondear, y el total se redondea hacia arriba al sol entero una sola vez; nunca baja de S/ 1. Todos los totales salen de un mismo cálculo.
+- **Usos:** un uso cuenta desde que se aplica, mientras la inscripción guarda su lugar, y cuando ya está pagada. Deja de contar si la reserva vence, se cancela o el pago se rechaza. Lo aplicado no cambia aunque el código se edite después.
+- **Motivos:** un código que no sirve dice por qué: no existe, está fuera de fecha, no aplica al plan, ya no tiene usos o el alumno ya lo usó el máximo de veces.
+- **Auditoría:** la creación y la edición de un código, y la aplicación o la quita en cada matrícula.
+- **Una migración:** `20261130180000_descuentos`, con la tabla `descuentos`, sus restricciones, la seguridad a nivel de fila y las columnas del descuento en `matriculas`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae dos códigos de ejemplo: `BIENVENIDA10` y `VERANO20`.
+- **Lo que todavía no trae:** los códigos en clases particulares (016) y en el enlace de seguimiento; el reporte R9 y el filtro por código (Fase 3); el desglose del IGV del descuento, con la facturación SUNAT (D-09); y la beca completa de S/ 0, que queda para otra historia. La deuda de la 015 está en `specs/backlog.md`, en la nota de la 015.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los códigos de descuento» en la guía. Todavía no está probada en la PC de Windows de Bryan.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
