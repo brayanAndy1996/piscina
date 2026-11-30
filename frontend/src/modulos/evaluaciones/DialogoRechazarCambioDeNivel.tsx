@@ -6,6 +6,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, CampoAreaTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
+import { aUnaLinea } from './campos';
 import { esResolucionYaHecha, mensajeDeResolver } from './etiquetas';
 import { useRechazarCambioDeNivel } from './hooks';
 
@@ -45,7 +46,7 @@ export function DialogoRechazarCambioDeNivel({ pendiente, alCerrar, alRechazar }
   const alEnviar = (campos: Campos) => {
     // Dos envíos en el mismo paso, antes de que el botón se pinte desactivado: el segundo no envía nada.
     if (enCurso.current || enviando) return;
-    const validado = rechazarCambioNivelSchema.safeParse({ motivo: campos.motivo });
+    const validado = rechazarCambioNivelSchema.safeParse({ motivo: aUnaLinea(campos.motivo) });
     if (!validado.success) {
       setError('motivo', { message: validado.error.issues[0]?.message ?? 'Escribe el motivo del rechazo.' });
       return;

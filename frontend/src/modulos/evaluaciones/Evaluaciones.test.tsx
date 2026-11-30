@@ -292,6 +292,27 @@ describe('ficha del entrenador: sección «Progreso» (criterio 27)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('un motivo con Enter (salto de línea) se envía en una sola línea, sin error técnico', async () => {
+    const api = conFicha(undefined, {
+      [RUTA_RECOMENDAR]: () => ({
+        estado: 201,
+        cuerpo: { recomendacion: { id: ID_SOLICITUD, ...recomendacion({ esMia: undefined }) } },
+      }),
+    });
+    mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
+    const u = usuario();
+    await u.click(await screen.findByRole('button', { name: 'Recomendar cambio de nivel' }));
+    const dialogo = await screen.findByRole('dialog');
+    await u.selectOptions(within(dialogo).getByLabelText('Nivel propuesto'), 'INTERMEDIO');
+    await u.type(within(dialogo).getByLabelText('Motivo'), 'Domina el crol{Enter}y la respiración.');
+    await u.click(within(dialogo).getByRole('button', { name: 'Enviar recomendación' }));
+    await waitFor(() => expect(llamadas(api, RUTA_RECOMENDAR)).toHaveLength(1));
+    expect(llamadas(api, RUTA_RECOMENDAR)).toEqual([
+      { nivelPropuesto: 'INTERMEDIO', motivo: 'Domina el crol y la respiración.' },
+    ]);
+    expect(screen.queryByText(/caracteres de control/)).not.toBeInTheDocument();
+  });
+
   it('si el progreso falla, la ficha sigue y se puede volver a intentar', async () => {
     let intentos = 0;
     conFicha(undefined, {
@@ -395,6 +416,24 @@ describe('/panel/mis-alumnos/{id}/evaluacion: la evaluación del mes (criterio 2
     ]);
     // Guardar vuelve a pedir el progreso para que la ficha lo muestre.
     await waitFor(() => expect(llamadas(api, RUTA_PROGRESO_ENTRENADOR).length).toBeGreaterThan(1));
+  });
+
+  it('unas observaciones con Enter se envían en una sola línea y la ayuda lo dice', async () => {
+    const api = conProgreso(undefined, {
+      [RUTA_EVALUACION]: () => ({
+        estado: 200,
+        cuerpo: { evaluacion: { ...DE_NOVIEMBRE, observaciones: 'Muy bien. Sigue así.' } },
+      }),
+    });
+    mostrar(RUTA);
+    const u = usuario();
+    await screen.findByRole('heading', { level: 1, name: 'Evaluación de noviembre de 2026' });
+    expect(screen.getByText(/Los saltos de línea se guardan como espacios/)).toBeInTheDocument();
+    await u.selectOptions(screen.getByLabelText('Crol'), 'BASICO');
+    await u.type(screen.getByLabelText('Observaciones'), 'Muy bien.{Enter}Sigue así.');
+    await u.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(llamadas(api, RUTA_EVALUACION)).toHaveLength(1));
+    expect(llamadas(api, RUTA_EVALUACION)).toMatchObject([{ observaciones: 'Muy bien. Sigue así.' }]);
   });
 
   it('un tiempo que no se entiende da su error en el campo y no se envía nada', async () => {
@@ -803,6 +842,21 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
       expect(alerta).toHaveTextContent('Recházala');
     });
 
+    it('el aviso de error conserva el nombre del alumno aunque la bandeja se recargue y su tarjeta desaparezca', async () => {
+      let resuelta = false;
+      servidor('ADMIN', {
+        [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja(resuelta ? [] : [pendiente()]) }),
+        [RUTA_APROBAR]: () => {
+          resuelta = true;
+          return error('ALUMNO_INACTIVO', 409);
+        },
+      });
+      mostrar('/panel/cambios-de-nivel');
+      await usuario().click(await screen.findByRole('button', { name: /Aprobar el cambio de nivel de Lucía/ }));
+      expect(await screen.findByText('No hay recomendaciones de cambio de nivel por resolver.')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Lucía Fernanda Prado Quispe: El alumno está inactivo');
+    });
+
     it('si el alumno está inactivo (409 ALUMNO_INACTIVO) lo dice y deja rechazar', async () => {
       servidor('ADMIN', {
         [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja() }),
@@ -862,6 +916,34 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(llamadas(api, RUTA_RECHAZAR)).toEqual([{ motivo: 'Mejor esperar.' }]);
       expect(await screen.findByText('No hay recomendaciones de cambio de nivel por resolver.')).toBeInTheDocument();
+    });
+
+    it('un motivo con Enter (salto de línea) se envía en una sola línea', async () => {
+      const api = servidor('ADMIN', {
+        [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja() }),
+        [RUTA_RECHAZAR]: () => ({
+          estado: 200,
+          cuerpo: {
+            recomendacion: {
+              id: ID_SOLICITUD,
+              ...recomendacion({
+                estado: 'RECHAZADA',
+                esMia: undefined,
+                motivoRechazo: 'x',
+                resueltaEn: '2026-11-26T15:00:00.000Z',
+              }),
+            },
+          },
+        }),
+      });
+      mostrar('/panel/cambios-de-nivel');
+      const u = usuario();
+      await u.click(await screen.findByRole('button', { name: /Rechazar el cambio de nivel de Lucía/ }));
+      const dialogo = await screen.findByRole('dialog');
+      await u.type(within(dialogo).getByLabelText('Motivo del rechazo'), 'Mejor esperar{Enter}a la próxima.');
+      await u.click(within(dialogo).getByRole('button', { name: 'Rechazar la recomendación' }));
+      await waitFor(() => expect(llamadas(api, RUTA_RECHAZAR)).toHaveLength(1));
+      expect(llamadas(api, RUTA_RECHAZAR)).toEqual([{ motivo: 'Mejor esperar a la próxima.' }]);
     });
 
     it('si otra persona ya la resolvió, lo dice en el diálogo y deja cerrar', async () => {

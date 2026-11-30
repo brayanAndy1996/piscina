@@ -11,6 +11,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, CampoAreaTexto, CampoSelect, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
+import { aUnaLinea } from './campos';
 import { esRecomendacionSinSalida, mensajeDeRecomendar } from './etiquetas';
 import { useRecomendarNivel } from './hooks';
 
@@ -51,7 +52,10 @@ export function DialogoRecomendarNivel({ alumnoId, nombre, nivelActual, alCerrar
   const alEnviar = (campos: Campos) => {
     // Dos envíos en el mismo paso, antes de que el botón se pinte desactivado: el segundo no envía nada.
     if (enCurso.current || pendiente) return;
-    const validado = recomendarNivelSchema.safeParse({ nivelPropuesto: campos.nivelPropuesto, motivo: campos.motivo });
+    const validado = recomendarNivelSchema.safeParse({
+      nivelPropuesto: campos.nivelPropuesto,
+      motivo: aUnaLinea(campos.motivo),
+    });
     if (!validado.success) {
       for (const problema of validado.error.issues) {
         const campo = problema.path[0] === 'motivo' ? 'motivo' : 'nivelPropuesto';

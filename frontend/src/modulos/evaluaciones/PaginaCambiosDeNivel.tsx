@@ -34,11 +34,14 @@ function ContenidoCambiosDeNivel() {
   useAlPerderSesion(consulta.error, aprobar.error);
   const [rechazando, setRechazando] = useState<Pendiente | null>(null);
   const [hecho, setHecho] = useState<{ texto: string; alumnoId: string | null } | null>(null);
+  const [nombreAprobando, setNombreAprobando] = useState<string | null>(null);
   const bandeja = consulta.data;
 
   const alAprobar = (pendiente: Pendiente) => {
     if (aprobar.isPending) return;
     setHecho(null);
+    // El nombre se guarda al hacer clic: si la bandeja se recarga y la tarjeta desaparece, el aviso de error lo conserva.
+    setNombreAprobando(nombreDe(pendiente));
     aprobar.mutate(pendiente.id, {
       onSuccess: (resultado) =>
         setHecho({
@@ -50,7 +53,6 @@ function ContenidoCambiosDeNivel() {
 
   const falloAlAprobar =
     aprobar.isError && !esErrorDeApi(aprobar.error, 401) && !esErrorDeCambioDeSesion(aprobar.error);
-  const aprobada = aprobar.isError ? bandeja?.pendientes.find((p) => p.id === aprobar.variables) : undefined;
 
   return (
     <div className="space-y-4">
@@ -91,7 +93,7 @@ function ContenidoCambiosDeNivel() {
         <Alerta>
           {esErrorDeApi(aprobar.error, 409, 'SOLICITUD_YA_RESUELTA')
             ? TEXTO_YA_RESUELTA
-            : `${aprobada ? `${nombreDe(aprobada)}: ` : ''}${mensajeDeResolver(aprobar.error)}`}
+            : `${nombreAprobando ? `${nombreAprobando}: ` : ''}${mensajeDeResolver(aprobar.error)}`}
         </Alerta>
       ) : null}
 

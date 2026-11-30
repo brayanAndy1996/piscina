@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { armarEvaluacion, CAMPOS_VACIOS, camposDesdeEvaluacion } from './campos';
+import { aUnaLinea, armarEvaluacion, CAMPOS_VACIOS, camposDesdeEvaluacion } from './campos';
 import { tiempoParaEscribir } from './etiquetas';
 
 // Spec 013, criterio 27: el formulario de la evaluación arma el cuerpo del `PUT` con el esquema compartido; los tiempos se separan con la función de
@@ -113,5 +113,36 @@ describe('camposDesdeEvaluacion', () => {
     expect(tiempoParaEscribir(1845)).toBe('18,45');
     expect(tiempoParaEscribir(6530)).toBe('1:05,30');
     expect(tiempoParaEscribir(100)).toBe('1,00');
+  });
+});
+
+describe('aUnaLinea', () => {
+  it('vuelve un espacio cada salto de línea, tabulador y carácter de control, con los espacios que lo rodean', () => {
+    expect(aUnaLinea('Primera.\nSegunda.')).toBe('Primera. Segunda.');
+    expect(aUnaLinea('Primera.  \r\n  Segunda.')).toBe('Primera. Segunda.');
+    expect(aUnaLinea('Uno\tdos')).toBe('Uno dos');
+    expect(aUnaLinea('Uno\u0085dos')).toBe('Uno dos');
+    expect(aUnaLinea('Uno\u0000dos')).toBe('Uno dos');
+  });
+
+  it('vuelve un espacio los separadores de línea y de párrafo (U+2028 y U+2029)', () => {
+    expect(aUnaLinea('Uno\u2028dos\u2029tres')).toBe('Uno dos tres');
+  });
+
+  it('recorta los extremos y junta varios saltos seguidos en un solo espacio', () => {
+    expect(aUnaLinea('\n  Hola\n\n\nmundo  \n')).toBe('Hola mundo');
+    expect(aUnaLinea('   ')).toBe('');
+  });
+
+  it('no toca el resto: tildes, ñ y los espacios sueltos dentro de una línea', () => {
+    expect(aUnaLinea('Mejoró la  respiración, año 2026')).toBe('Mejoró la  respiración, año 2026');
+  });
+
+  it('las observaciones con tabuladores o separadores Unicode se aceptan como una línea', () => {
+    const resultado = armarEvaluacion(
+      { ...CAMPOS_VACIOS, observaciones: 'Muy bien\tcon la patada\u2028y la salida' },
+      MES,
+    );
+    expect(resultado.ok && resultado.datos.observaciones).toBe('Muy bien con la patada y la salida');
   });
 });

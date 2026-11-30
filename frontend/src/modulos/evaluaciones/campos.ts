@@ -34,6 +34,15 @@ export const CAMPOS_VACIOS: CamposDeLaEvaluacion = {
   observaciones: '',
 };
 
+/**
+ * Un texto de una sola línea: cada carácter de control (saltos de línea, tabuladores, U+0085…) o separador de línea o de párrafo (U+2028 y U+2029), con los
+ * espacios que lo rodean, se vuelve un espacio, y se recorta. El contrato (`textoVisibleSchema`) pide los textos en una línea y rechaza esos caracteres; así
+ * quien pulsa Enter en un motivo o en las observaciones no ve un error técnico. Se usa en las observaciones y en los motivos.
+ */
+export function aUnaLinea(texto: string): string {
+  return texto.replace(/\s*[\p{Cc}\u2028\u2029]+\s*/gu, ' ').trim();
+}
+
 const nivelParaElCampo = (nivel: NivelNatacion | null) => nivel ?? '';
 
 /** Los campos del formulario a partir de la evaluación guardada del mes (o vacíos si todavía no hay). */
@@ -72,7 +81,7 @@ function nivelDelCampo(texto: string): NivelNatacion | null {
 
 /**
  * Arma lo que se envía a partir de los campos de texto y valida con el esquema compartido (`guardarEvaluacionSchema`). Los tiempos se separan en
- * minutos, segundos y centésimas con la función de contratos (nunca `parseFloat`). Los saltos de línea de las observaciones se vuelven espacios:
+ * minutos, segundos y centésimas con la función de contratos (nunca `parseFloat`). Las observaciones pasan por `aUnaLinea`:
  * el contrato las pide en una línea. Los errores salen por campo, con el mensaje del esquema.
  */
 export function armarEvaluacion(campos: CamposDeLaEvaluacion, mes: string): ResultadoDeArmar {
@@ -88,7 +97,7 @@ export function armarEvaluacion(campos: CamposDeLaEvaluacion, mes: string): Resu
   const tiempo50m = tiempo('tiempo50m');
   if (errores.length > 0) return { ok: false, errores };
 
-  const observaciones = campos.observaciones.replace(/\s*[\r\n]+\s*/g, ' ').trim();
+  const observaciones = aUnaLinea(campos.observaciones);
   const validado = guardarEvaluacionSchema.safeParse({
     mes,
     crol: nivelDelCampo(campos.crol),

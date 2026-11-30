@@ -31,9 +31,11 @@ const NOMBRE_CAMPO_DE_NIVEL: Readonly<Record<(typeof CAMPOS_DE_NIVEL)[number], s
  * abrir: si el mes termina con el formulario abierto, la API responde `MES_CAMBIO` y no se guarda nada en el mes nuevo.
  */
 export function PaginaEvaluacion() {
+  const { id = '' } = useParams();
   return (
     <RequierePermiso permiso="EDITAR_RENDIMIENTO" alcance="SUS_ALUMNOS">
-      <ContenidoEvaluacion />
+      {/* Con otro alumno en la dirección se empieza de cero: ni la lectura fijada al abrir ni el formulario pasan al alumno nuevo. */}
+      <ContenidoEvaluacion key={id} />
     </RequierePermiso>
   );
 }
@@ -158,7 +160,7 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
         Alumno: <strong className="text-slate-900">{nombre}</strong>
       </p>
       <p className="text-slate-700">
-        {inicial.miEvaluacionDelMes ? 'Ya registraste esta evaluación. ' : ''}Puedes corregirla hasta el{' '}
+        {vivo.miEvaluacionDelMes ? 'Ya registraste esta evaluación. ' : ''}Puedes corregirla hasta el{' '}
         {formatearFechaCalendario(ultimoDiaDelMes(mes))}.
       </p>
 
@@ -228,7 +230,7 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
           <legend className="sr-only">Observaciones</legend>
           <CampoAreaTexto
             etiqueta="Observaciones"
-            ayuda="Hasta 1 000 caracteres. Las ve el alumno y su apoderado."
+            ayuda="Hasta 1 000 caracteres. Las ve el alumno y su apoderado. Los saltos de línea se guardan como espacios."
             error={formState.errors.observaciones?.message}
             {...register('observaciones', { onChange: () => limpiar('observaciones') })}
           />
