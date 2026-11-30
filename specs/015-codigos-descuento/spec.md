@@ -17,7 +17,8 @@
   pública, reserva y seguimiento (005a)», «Caja del día (006a)» y «Pagos y cobro en recepción (007a)».
 - **Ruta crítica:** sí. Toca el cálculo del cobro, los pagos y su verificación, la caja, las entradas públicas, los
   permisos (solo el administrador gestiona los códigos) y el aislamiento entre academias. Las pantallas no son críticas.
-- **Estado:** aprobada por Bryan el 30/11/2026: DR-1 a DR-12 con la propuesta y el cambio A1 a pruebas protegidas.
+- **Estado:** aprobada por Bryan el 30/11/2026: DR-1 a DR-12 con la propuesta y los cambios A1 y A1-bis a pruebas
+  protegidas.
 - **Entregas:** una sola (propuesta, DR-12). Alternativa: dos entregas desde esta carpeta, 015a (criterios 1 a 23 y 25 a
   38 sin la renovación) y 015b (criterio 24 y la web de la renovación).
 
@@ -182,7 +183,7 @@ públicas: uno por petición). Además:
    solo para lo que se aplique después: las matrículas con el descuento aplicado conservan su tipo y su valor (criterio
    25). Desactivar (`activo: false`) hace que el código responda `NO_EXISTE` desde la petición siguiente; reactivarlo lo
    devuelve. Sin cambios, 200 sin escribir ni auditar. No hay `DELETE` (DR-8). _(crítico)_ (HU-10, RN-12)
-10. **Auditoría de la gestión.** El alta escribe `DESCUENTO_CREADO` (entidad `descuento`, `entidadId` el código, actor el
+10. **Auditoría de la gestión.** El alta escribe `DESCUENTO_CREADO` (entidad `descuento`, `entidadId` el `id` del código, actor el
     administrador, `datosDespues` con todos los campos) y cada `PATCH` con cambios, `DESCUENTO_ACTUALIZADO` con
     `datosAntes` y `datosDespues` solo de los campos que cambiaron, en la misma transacción, con la IP. Un rechazo no
     audita. _(crítico)_ (RN-22, RNF-06)
@@ -316,7 +317,8 @@ públicas: uno por petición). Además:
     dos envíos públicos con el código: uno 201 y el otro `AGOTADO`; un envío y una renovación en efectivo: uno solo con
     descuento; un `PUT …/descuento` en recepción y un envío; un reintento tras un rechazo (criterio 27) y un envío; un envío
     y un `PATCH` que baja `usosMaximos` o desactiva el código (o el `PATCH` primero y el envío con `AGOTADO` o
-    `NO_EXISTE`, o el envío primero y el `PATCH` con 409 o 200). Después de cada prueba, los usos del código son como mucho
+    `NO_EXISTE`, o el envío primero y el `PATCH` con 409 o 200; para bajar `usosMaximos`, la prueba parte de 2 con un
+    uso tomado y un `PATCH` a 1, DT-30). Después de cada prueba, los usos del código son como mucho
     `usos_maximos`. _(crítico)_ (RN-12; carreras de `CLAUDE.md`)
 29. **Idempotencia.** Un doble clic o un reintento nunca toma dos usos ni cambia el descuento: el envío repetido con la
     misma `claveIdempotencia` responde como hoy (`SOLICITUD_YA_REGISTRADA`) y deja un uso; la renovación con la misma clave
@@ -466,6 +468,11 @@ matrícula (DT-2).
   `scripts/test/rol-app-ronda3.test.mjs`, `backend/test/utilidades/sembradores.ts` y
   `scripts/test/integracion/migraciones.test.mjs`. El test-writer comprueba antes si otra prueba protegida fija
   `PREFIJOS_SIN_HEAD`, la lista de tipos o las claves de las respuestas que cambian; si la fija, para y avisa.
+- **A1-bis (cambio a pruebas protegidas, aprobado por Bryan el 30/11/2026).** Las listas exactas de `matriculas` suman
+  la llave `descuento_id` y las columnas `descuento_id`, `descuento_tipo` y `descuento_valor` (criterio 2), sin quitar
+  nada y con la nota en la cabecera, como A1: `backend/test/integracion/inscripciones/tablas.test.ts`,
+  `backend/test/integracion/inscripciones/privilegios.test.ts` y `backend/test/integracion/asistencia/privilegios.test.ts`
+  (DT-33).
 
 ## Riesgos aceptados
 
@@ -486,7 +493,7 @@ calculados al leer), DT-4 (bloqueo de la fila del código), DT-5 (`totalACobrar`
 DT-6 (claves nuevas solo con descuento), DT-7 (texto ASCII normalizado), DT-8 (un 409 con motivo), DT-9 (rutas de
 recepción), DT-10 (rutas de gestión), DT-11 (estado calculado), DT-12 (código en el envío), DT-13 (código en la
 renovación), DT-14 (el uso al volver a pagar), DT-15 (acciones de auditoría), DT-16 (sin trigger del descuento con pago
-abierto), DT-17 (monto descontado calculado), DT-18 (sin límite público nuevo), DT-19 (módulo `descuentos`) y DT-20 (E2E).
+abierto), DT-17 (monto descontado calculado), DT-18 (sin límite público nuevo), DT-19 (módulo `descuentos`) y DT-20 (E2E). DT-21 a DT-33 son decisiones del orquestador del 30/11/2026 para los huecos que encontró el test-writer (`plan.md`).
 
 ## Preguntas abiertas
 

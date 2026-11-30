@@ -186,6 +186,24 @@ La cotización usa los pasos 1, 2 y 4 sin bloquear (lectura informativa, sin `LI
 | DT-19. Módulo `descuentos` con `aplicacion.ts` sin Nest. | Ponerlo dentro de `pagos`. | Lo usan `inscripciones`, `pagos` y `mensualidades`; sin Nest evita ciclos entre módulos. |
 | DT-20. Una E2E del flujo administrador → formulario → cobro → ticket. | Sin E2E. | Es un flujo de dinero completo (`CLAUDE.md`, «Pruebas»). |
 
+Decisiones del orquestador del 30/11/2026, tomadas para llenar huecos de la especificación (DT-21 a DT-33):
+
+| Decisión | Alternativa descartada | Motivo |
+| --- | --- | --- |
+| DT-21. `totalACobrar({ montoCalculado, montoAjustado, descuento?, precioPlan?, clasesPorMesPlan?, clasesTotales? })` devuelve `Decimal`; `descuento` es `{ tipo, valor: Decimal } \| null \| undefined`. Sin descuento se comporta igual que hoy; con descuento, `precioPlan`, `clasesPorMesPlan` y `clasesTotales` son obligatorios. | Una función aparte para el total con descuento, o los datos de la base siempre obligatorios. | Una sola fuente del total (criterio 13) sin tocar las llamadas ni las pruebas protegidas de la 007. |
+| DT-22. En el 201 del envío público, `descuento` va en el nivel de arriba, junto a `solicitud` (`{ solicitud, descuento? }`); en `MONTO_CAMBIO`, en `detalles.descuento`; en la renovación, dentro de `renovacion`. | `descuento` dentro de `solicitud`. | Deja intacto el esquema de `solicitud` que fijan las pruebas de la 005 y la 010d (DT-6). |
+| DT-23. Auditoría de `DESCUENTO_CREADO` y `DESCUENTO_ACTUALIZADO`: `entidadId` es el `id` de la fila; `datosAntes` y `datosDespues` en camelCase. Reemplazar el código de una solicitud se audita como `MATRICULA_DESCUENTO_APLICADO`, con `datosAntes` del código anterior. | `entidadId` con el texto del código; snake_case; una acción de reemplazo. | Como las demás auditorías por entidad; el reemplazo es una aplicación (criterio 21, DT-15). |
+| DT-24. `valor` en `descuentoAplicadoSchema`: el porcentaje se acepta con o sin decimales (`"10"` o `"10.00"`); los montos y los tres totales van con dos decimales. | Forma única del porcentaje. | No obliga a una forma que la especificación no fija; los montos siguen la regla del contrato. |
+| DT-25. Al crear, un porcentaje con decimales distintos de cero (`"10.50"`) responde 400; `"10.00"` queda sin definir y no se prueba. | Fijar `"10.00"` como aceptado o rechazado. | El criterio 6 pide un entero; el caso de ceros no cambia ningún cobro. |
+| DT-26. `normalizarCodigoDescuento` devuelve `null` con un texto no válido. | Lanzar un error. | Quien llama decide la respuesta: 400 al crear (criterio 7) y `NO_EXISTE` al aplicar. |
+| DT-27. El trigger de `plan_ids` ignora los elementos `NULL`. | Que el trigger rechace el `NULL` con 23503. | Así el `CHECK` responde 23514 a `plan_ids` con `NULL` (criterio 1). |
+| DT-28. El ajuste del administrador sigue aceptando solo soles enteros. | Ajuste con céntimos. | Es la regla de la 007; los céntimos solo entran con el monto fijo del código. |
+| DT-29. Un `PATCH` que cambia `tipo` sin mandar `valor` responde 400. | Validar el `valor` guardado contra el tipo nuevo. | El criterio 9 dice que cambiar `tipo` exige `valor`. |
+| DT-30. En el criterio 28, «un envío y un `PATCH` que baja `usosMaximos`» parte de `usos_maximos` 2 con un uso tomado y un `PATCH` a 1. | Partir de `usos_maximos` 1 sin usos. | Con 1 no se puede bajar: el mínimo es 1 (criterio 1). |
+| DT-31. En el envío público, un DNI que ya es alumno sigue respondiendo `DNI_YA_REGISTRADO`; `LIMITE_DEL_ALUMNO` se da en `PUT …/descuento` y en la renovación. | Validar los usos del alumno en el envío. | El exalumno no se inscribe por el formulario (casos límite); su código lo aplica recepción. |
+| DT-32. En las pruebas deterministas del criterio 30, la conexión que retiene toma el código con `FOR UPDATE`, luego las clases y luego la matrícula del cobro; las pruebas de ajuste y `PUT …/descuento` retienen la matrícula. El orden de la aplicación es el del criterio 30. | Retener solo el código. | Cada operación espera en un punto comprobable en `pg_locks`. |
+| DT-33. Aprobación A1-bis (Bryan, 30/11/2026): las listas exactas de `matriculas` suman la llave `descuento_id` y las tres columnas `descuento_*` en `backend/test/integracion/inscripciones/tablas.test.ts`, `backend/test/integracion/inscripciones/privilegios.test.ts` y `backend/test/integracion/asistencia/privilegios.test.ts`. | Dejar esas pruebas sin cambios. | Fijan las columnas y privilegios exactos de `matriculas`, que el criterio 2 amplía; ver «Impacto en especificaciones anteriores» de `spec.md`. |
+
 ## Migraciones
 
 - `<marca>_descuentos`: tipo, tabla, `CHECK`, trigger, RLS, privilegios y las columnas de `matriculas`. Sin datos.
