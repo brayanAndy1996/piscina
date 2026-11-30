@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { conceptoMovimientoSchema, metodoPagoSchema } from './caja';
+import { descuentoAplicadoSchema } from './descuentos';
 import { montoCotizadoSchema, montoDeLecturaSchema, montoSchema } from './dinero';
 import { fechaSchema } from './horario';
 import { dniSchema } from './sesion';
@@ -117,6 +118,8 @@ export const ticketSchema = z.strictObject({
   /** Solo Yape o transferencia. */
   numeroOperacion: z.string().nullable(),
   monto: montoDeLecturaSchema,
+  /** Solo si la matrícula tiene un código aplicado (015, criterio 31): «Precio · Descuento VERANO10 (10 %) · Total»; `monto` es el total. */
+  descuento: descuentoAplicadoSchema.optional(),
   /** Quién cobró (efectivo) o verificó (Yape y transferencia). */
   cobradoPor: personaDelTicketSchema,
   leyenda: z.literal(LEYENDA_TICKET),
@@ -181,6 +184,8 @@ export const pagoPendienteSchema = z.strictObject({
   mes: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
   /** Si «hoy» en Lima ya no es del mes de la matrícula (criterio 52). */
   mesTerminado: z.boolean(),
+  /** Solo si la matrícula tiene un código aplicado (015, criterio 31): `monto` es el total a cobrar con ese descuento. */
+  descuento: descuentoAplicadoSchema.optional(),
 });
 export type PagoPendiente = z.infer<typeof pagoPendienteSchema>;
 

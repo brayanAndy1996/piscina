@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { metodoPagoSchema } from './caja';
 import { datosDePagoSchema } from './configuracion';
+import { descuentoAplicadoSchema } from './descuentos';
 import { montoDeLecturaSchema } from './dinero';
 import { diaSemanaSchema, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
 import { clasePublicaSchema } from './inscripcion';
@@ -78,6 +79,8 @@ const baseVistaSolicitud = {
   clasesTotales: z.number().int(),
   monto: z.string(),
   esProporcional: z.boolean(),
+  /** Solo si la solicitud tiene un código aplicado (015, criterio 31): su `monto` es el total a cobrar con ese descuento. */
+  descuento: descuentoAplicadoSchema.optional(),
 };
 
 /**
@@ -228,6 +231,8 @@ export const solicitudPanelSchema = z.strictObject({
   monto: z.string().regex(/^[0-9]+\.[0-9]{2}$/, 'El monto debe ser un texto con dos decimales.'),
   /** El ajuste del administrador (RN-25): el monto calculado al inscribirse y el motivo; `null` si no hay. */
   ajuste: z.strictObject({ montoCalculado: montoDeLecturaSchema, motivo: z.string() }).nullable(),
+  /** Solo si la solicitud tiene un código aplicado (015, criterio 31): `monto` es el total a cobrar con ese descuento. */
+  descuento: descuentoAplicadoSchema.optional(),
   /** El último pago de la matrícula (007, criterio 29), o `null`. Sin la clave del comprobante, la IP ni quién lo registró. */
   pago: z
     .strictObject({

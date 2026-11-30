@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { codigoDescuentoEntradaSchema, descuentoAplicadoSchema } from './descuentos';
 import { montoCotizadoSchema } from './dinero';
 import { diaSemanaSchema, esBisiesto, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
 import { PATRON_UUID } from './identificadores';
@@ -224,6 +225,8 @@ const inscripcionSchema = z.strictObject({
   claseIds: claseIdsSchema,
   mes: mesSchema,
   montoMostrado: montoCotizadoSchema,
+  /** El código de descuento que escribió la persona, opcional (015, criterio 19): con él, `montoMostrado` es el total con descuento. */
+  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
 });
 
 const consentimientosSchema = z.strictObject({
@@ -256,6 +259,8 @@ export const cotizarInscripcionSchema = z.strictObject({
   claseIds: claseIdsSchema,
   /** El mes de inscripción (010d, criterio 3): sin él, el mes en curso; con él, el mes en curso o el siguiente si la ventana está abierta. */
   mes: mesSchema.optional(),
+  /** El código de descuento que escribió la persona, opcional (015, criterio 18). */
+  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
 });
 export type CotizarInscripcion = z.infer<typeof cotizarInscripcionSchema>;
 
@@ -280,7 +285,11 @@ export const cotizacionSchema = z.strictObject({
 });
 export type Cotizacion = z.infer<typeof cotizacionSchema>;
 
-export const respuestaCotizacionSchema = z.strictObject({ cotizacion: cotizacionSchema });
+/** `{ cotizacion }`; con un código válido, también `descuento` (015, criterio 18): la cotización es la de siempre, con el total sin descuento en su `monto`. */
+export const respuestaCotizacionSchema = z.strictObject({
+  cotizacion: cotizacionSchema,
+  descuento: descuentoAplicadoSchema.optional(),
+});
 export type RespuestaCotizacion = z.infer<typeof respuestaCotizacionSchema>;
 
 /** Un plan tal como lo ve el público: sin estado ni vigencia (solo se ofrecen los vigentes). */
@@ -366,5 +375,7 @@ export const respuestaInscripcionCreadaSchema = z.strictObject({
     reservaVenceEn: z.iso.datetime(),
     cotizacion: cotizacionSchema,
   }),
+  /** Solo si la persona usó un código (015, criterio 19, DT-22): el descuento aplicado, junto a la solicitud. */
+  descuento: descuentoAplicadoSchema.optional(),
 });
 export type RespuestaInscripcionCreada = z.infer<typeof respuestaInscripcionCreadaSchema>;

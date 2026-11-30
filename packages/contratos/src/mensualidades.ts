@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { codigoDescuentoEntradaSchema, descuentoAplicadoSchema } from './descuentos';
 import { diaSemanaSchema, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
 import { montoCotizadoSchema, montoSchema } from './dinero';
 import { claseIdsSchema, cotizacionSchema, mesSchema, planPublicoSchema } from './inscripcion';
@@ -77,10 +78,16 @@ export const cotizarRenovacionSchema = z.strictObject({
   mes: mesSchema,
   planId: z.uuid('El plan no es válido.'),
   claseIds: claseIdsSchema,
+  /** El código de descuento que escribió la persona, opcional (015, criterio 24). */
+  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
 });
 export type CotizarRenovacion = z.infer<typeof cotizarRenovacionSchema>;
 
-export const respuestaCotizacionRenovacionSchema = z.strictObject({ cotizacion: cotizacionSchema });
+/** `{ cotizacion }`; con un código válido, también `descuento` (015, criterio 24). */
+export const respuestaCotizacionRenovacionSchema = z.strictObject({
+  cotizacion: cotizacionSchema,
+  descuento: descuentoAplicadoSchema.optional(),
+});
 export type RespuestaCotizacionRenovacion = z.infer<typeof respuestaCotizacionRenovacionSchema>;
 
 /** `POST /api/alumnos/{id}/renovacion/efectivo` (criterio 6): la clave del intento y el total que la web mostró a quien cobra. */
@@ -90,6 +97,8 @@ export const renovarEnEfectivoSchema = z.strictObject({
   planId: z.uuid('El plan no es válido.'),
   claseIds: claseIdsSchema,
   montoMostrado: montoCotizadoSchema,
+  /** El código de descuento que escribió la persona, opcional (015, criterio 24): con él, `montoMostrado` es el total con descuento. */
+  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
 });
 export type RenovarEnEfectivo = z.infer<typeof renovarEnEfectivoSchema>;
 
@@ -103,6 +112,8 @@ export const datosRenovacionComprobanteSchema = z.strictObject({
   numeroOperacion: numeroOperacionSchema,
   monto: montoSchema,
   fechaOperacion: fechaSchema,
+  /** El código de descuento que escribió la persona, opcional (015, criterio 24): con él, `monto` es el total con descuento. */
+  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
 });
 export type DatosRenovacionComprobante = z.infer<typeof datosRenovacionComprobanteSchema>;
 
@@ -120,6 +131,8 @@ export const renovacionRegistradaSchema = z.strictObject({
   total: z.string().regex(/^[0-9]+\.[0-9]{2}$/),
   /** Los ids de las clases en las que usó su prioridad (era titular en ellas), ordenados. */
   conPrioridad: z.array(z.uuid()),
+  /** Solo si la renovación usó un código (015, criterio 24): el descuento aplicado, cuyo `total` es el total de esta renovación. */
+  descuento: descuentoAplicadoSchema.optional(),
 });
 export type RenovacionRegistrada = z.infer<typeof renovacionRegistradaSchema>;
 
