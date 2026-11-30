@@ -66,7 +66,7 @@ CREATE TABLE descuentos (
   CONSTRAINT descuentos_valor_por_tipo CHECK (valor <> 'NaN' AND (
     (tipo = 'PORCENTAJE' AND valor = trunc(valor) AND valor BETWEEN 1 AND 99) OR
     (tipo = 'MONTO_FIJO' AND valor >= 0.01 AND valor <= 99999.99))),
-  -- fechas, usos, descripción visible y forma de plan_ids (array_ndims = 1, array_lower = 1, 1 a 50, sin NULL ni repetidos)
+  -- fechas, usos, descripción visible y forma de plan_ids (array_ndims = 1, array_lower = 1, 1 a 50, sin NULL; los repetidos, el trigger)
   ...
 );
 ALTER TABLE matriculas
@@ -76,7 +76,9 @@ ALTER TABLE matriculas
 ```
 
 El trigger `descuentos_planes_de_la_academia` comprueba `NOT EXISTS (SELECT 1 FROM unnest(NEW.plan_ids) p WHERE NOT
-EXISTS (SELECT 1 FROM planes WHERE academia_id = NEW.academia_id AND id = p))` y lanza 23503 con el nombre del trigger.
+EXISTS (SELECT 1 FROM planes WHERE academia_id = NEW.academia_id AND id = p))` y lanza 23503 con el nombre del trigger;
+después, un plan repetido lanza 23514 con el nombre `descuentos_plan_ids_sin_repetir` (DT-35). Los `NULL` los ignora y
+los rechaza el `CHECK` `descuentos_plan_ids_validos` (DT-27).
 Como `planes` no tiene `DELETE` (004), la regla no se rompe después. Los `CHECK` van a mano en la migración (Prisma no
 los genera). RLS y privilegios como en 013; `matriculas` solo gana el `UPDATE` de las tres columnas.
 
@@ -123,7 +125,7 @@ La cotización usa los pasos 1, 2 y 4 sin bloquear (lectura informativa, sin `LI
 | Flujo | Dónde se valida | Bloqueo del código | Dónde va el 409 |
 | --- | --- | --- | --- |
 | Cotización pública (005, 010d) | después de plan, selección y clases del mes | no | al final |
-| Envío público y de recepción | después del cupo, con el alumno por DNI si existe | después de `bloquearClasesParaCupo` | tras `SIN_CUPO`, antes de `MONTO_CAMBIO` |
+| Envío público y de recepción | después del cupo, sin `LIMITE_DEL_ALUMNO` (DT-31) | después de `bloquearClasesParaCupo` | tras `SIN_CUPO`, antes de `MONTO_CAMBIO` |
 | `PUT …/descuento` | después del estado | después de `pagos` (no toca clases) | tras `SOLICITUD_NO_AJUSTABLE` |
 | Cobro o comprobante tras un rechazo | `exigirUsoAlVolverAPagar`, solo usos | después de clases, antes de la caja | tras `SIN_CUPO` |
 | Cotización de la renovación | después de la oferta | no | al final, con `LIMITE_DEL_ALUMNO` |
@@ -194,7 +196,7 @@ Decisiones del orquestador del 30/11/2026, tomadas para llenar huecos de la espe
 | DT-22. En el 201 del envío público, `descuento` va en el nivel de arriba, junto a `solicitud` (`{ solicitud, descuento? }`); en `MONTO_CAMBIO`, en `detalles.descuento`; en la renovación, dentro de `renovacion`. | `descuento` dentro de `solicitud`. | Deja intacto el esquema de `solicitud` que fijan las pruebas de la 005 y la 010d (DT-6). |
 | DT-23. Auditoría de `DESCUENTO_CREADO` y `DESCUENTO_ACTUALIZADO`: `entidadId` es el `id` de la fila; `datosAntes` y `datosDespues` en camelCase. Reemplazar el código de una solicitud se audita como `MATRICULA_DESCUENTO_APLICADO`, con `datosAntes` del código anterior. | `entidadId` con el texto del código; snake_case; una acción de reemplazo. | Como las demás auditorías por entidad; el reemplazo es una aplicación (criterio 21, DT-15). |
 | DT-24. `valor` en `descuentoAplicadoSchema`: el porcentaje se acepta con o sin decimales (`"10"` o `"10.00"`); los montos y los tres totales van con dos decimales. | Forma única del porcentaje. | No obliga a una forma que la especificación no fija; los montos siguen la regla del contrato. |
-| DT-25. Al crear, un porcentaje con decimales distintos de cero (`"10.50"`) responde 400; `"10.00"` queda sin definir y no se prueba. | Fijar `"10.00"` como aceptado o rechazado. | El criterio 6 pide un entero; el caso de ceros no cambia ningún cobro. |
+| DT-25. Al crear, un porcentaje con decimales distintos de cero (`"10.50"`) responde 400; `"10.00"` lo resuelve DT-47 (se acepta). | Fijar `"10.00"` como rechazado. | El criterio 6 pide un entero; el caso de ceros no cambia ningún cobro. |
 | DT-26. `normalizarCodigoDescuento` devuelve `null` con un texto no válido. | Lanzar un error. | Quien llama decide la respuesta: 400 al crear (criterio 7) y `NO_EXISTE` al aplicar. |
 | DT-27. El trigger de `plan_ids` ignora los elementos `NULL`. | Que el trigger rechace el `NULL` con 23503. | Así el `CHECK` responde 23514 a `plan_ids` con `NULL` (criterio 1). |
 | DT-28. El ajuste del administrador sigue aceptando solo soles enteros. | Ajuste con céntimos. | Es la regla de la 007; los céntimos solo entran con el monto fijo del código. |
@@ -203,6 +205,25 @@ Decisiones del orquestador del 30/11/2026, tomadas para llenar huecos de la espe
 | DT-31. En el envío público, un DNI que ya es alumno sigue respondiendo `DNI_YA_REGISTRADO`; `LIMITE_DEL_ALUMNO` se da en `PUT …/descuento` y en la renovación. | Validar los usos del alumno en el envío. | El exalumno no se inscribe por el formulario (casos límite); su código lo aplica recepción. |
 | DT-32. En las pruebas deterministas del criterio 30, la conexión que retiene toma el código con `FOR UPDATE`, luego las clases y luego la matrícula del cobro; las pruebas de ajuste y `PUT …/descuento` retienen la matrícula. El orden de la aplicación es el del criterio 30. | Retener solo el código. | Cada operación espera en un punto comprobable en `pg_locks`. |
 | DT-33. Aprobación A1-bis (Bryan, 30/11/2026): las listas exactas de `matriculas` suman la llave `descuento_id` y las tres columnas `descuento_*` en `backend/test/integracion/inscripciones/tablas.test.ts`, `backend/test/integracion/inscripciones/privilegios.test.ts` y `backend/test/integracion/asistencia/privilegios.test.ts`. | Dejar esas pruebas sin cambios. | Fijan las columnas y privilegios exactos de `matriculas`, que el criterio 2 amplía; ver «Impacto en especificaciones anteriores» de `spec.md`. |
+
+Decisiones del orquestador durante la implementación y la revisión (DT-34 a DT-47):
+
+| Decisión | Alternativa descartada | Motivo |
+| --- | --- | --- |
+| DT-34. `PATCH` acepta `descripcion: null` para quitar la descripción. | No poder quitarla, o quitarla con un texto vacío. | La columna es nula y el `CHECK` exige un carácter visible; `null` es la única forma de volver a «sin descripción». |
+| DT-35. Un plan repetido en `plan_ids` lo rechaza el trigger `descuentos_planes_de_la_academia` con 23514; el mensaje lo nombra `descuentos_plan_ids_sin_repetir`, pero no es una restricción. El `CHECK` `descuentos_plan_ids_validos` cubre el resto de la forma, y un `NULL` dentro da 23514 (DT-27). | Un `CHECK` de repetidos, o uno que llame a una función auxiliar. | Un `CHECK` no admite subconsultas, y una función auxiliar necesitaría `EXECUTE` para la app. |
+| DT-36. Los esquemas de alta, edición y aplicación usan `z.object(...).catchall(...)`. | `.strict()`. | Así el 400 nombra el campo de más; siguen sin aceptar campos de más. |
+| DT-37. Un `PUT …/descuento` con el mismo código que la matrícula ya tiene responde 200, sin validar ni escribir, aunque el código esté vencido, inactivo o agotado por ella misma. | Validar el código otra vez. | Es la idempotencia del criterio 21: el descuento ya aplicado quedó fijo, y su propio uso no puede agotarlo. |
+| DT-38. `valor` sale siempre con dos decimales en la lista, el descuento aplicado y la auditoría. `usosPorAlumno` y `planIds` son obligatorios en el alta, con `null` para «sin límite» y «todos los planes». | El porcentaje sin decimales a la salida; los dos campos opcionales. | Una sola forma para los montos del contrato; el alta obliga a elegir explícitamente los dos casos amplios. |
+| DT-39. El descuento de las respuestas usa `descuentoAplicadoDe` de `pagos/dominio/total.ts`, y `totalACobrar` es la única fuente. | Armar el descuento en cada lectura. | Criterio 13: una sola fuente del total. |
+| DT-40. `MatriculaBloqueada` lleva `planId`, `descuentoId` y `descuento`, así que cobro, comprobante y ajuste incluyen el descuento. | Leer el descuento con otra consulta en cada flujo. | La fila bloqueada ya trae lo que decide el total; evita lecturas fuera del bloqueo. |
+| DT-41. La idempotencia de la renovación compara el código normalizado de la matrícula guardada. Un texto no válido nunca coincide; con otro código responde `CLAVE_YA_USADA`. | Comparar el texto tal como se escribió. | `" verano-10 "` y `VERANO10` son el mismo pedido (DT-13); lo guardado es la referencia. |
+| DT-42. La web usa las respuestas completas `{ cotizacion, descuento? }` y `{ solicitud, descuento? }`, también en la renovación. | Leer solo `cotizacion` o `solicitud`. | La web muestra lo que decide la API y no calcula el descuento (criterio 35). |
+| DT-43. Al volver al paso del plan, la web cotiza otra vez con el código aplicado; si ya no aplica, sigue sin él y avisa. Ante `MONTO_CAMBIO` usa la cotización y el `descuento` del 409, sin otra consulta, y pide confirmar. «Continuar sin el código» tras un 409 de `DESCUENTO_NO_APLICABLE` usa el total sin descuento y pide confirmar. | Volver a cotizar tras `MONTO_CAMBIO`; reenviar sin confirmar. | El 409 ya trae el total vigente; la persona confirma el total que va a pagar antes de enviarlo. |
+| DT-44. En la renovación, la cotización con código es una segunda consulta. El código solo viaja si se aceptó; con `DESCUENTO_NO_APLICABLE`, la web lo quita y avisa. | Mandar el código en la primera cotización. | La cotización sin código de la 010a no cambia, y un código no aceptado no frena la renovación. |
+| DT-45. En el cobro, las líneas del descuento se ocultan si un `MONTO_CAMBIO` trae otro total. | Mostrar las líneas anteriores con el total nuevo. | Un desglose que no suma el total mostrado confunde a recepción. |
+| DT-46. Al crear o editar desde la web, un porcentaje escrito «10.00» se normaliza a «10». Al editar, el porcentaje se muestra sin decimales. | Mandar y mostrar lo escrito tal cual. | El porcentaje es entero (criterio 6) y se lee como «10 %». |
+| DT-47. La API acepta también un porcentaje entero escrito con «.00» (`"10.00"`); con decimales distintos de cero (`"10.50"`) sigue respondiendo 400. Resuelve DT-25. | Rechazar `"10.00"` con 400. | Lo que devuelve la lista (dos decimales, DT-38) se puede reenviar tal cual; el valor sigue siendo entero y no cambia ningún cobro. |
 
 ## Migraciones
 

@@ -18,7 +18,11 @@
 - **Ruta crítica:** sí. Toca el cálculo del cobro, los pagos y su verificación, la caja, las entradas públicas, los
   permisos (solo el administrador gestiona los códigos) y el aislamiento entre academias. Las pantallas no son críticas.
 - **Estado:** aprobada por Bryan el 30/11/2026: DR-1 a DR-12 con la propuesta y los cambios A1 y A1-bis a pruebas
-  protegidas.
+  protegidas. Durante la implementación se aprobó corregir 19 pruebas protegidas por errores de preparación, sin cambiar
+  lo que comprueban (commit 0781b76): la instantánea del aislamiento incluía la fila del actor; una prueba de permisos
+  mandaba un GET con cuerpo; el modelo usaba una fila compartida; se esperaba `clasesSinCupo` en lugar de `claseIds`; y
+  la reserva de una matrícula `FINALIZADA` violaba el `CHECK` de la 005. Implementada; la ronda adversarial 1 no encontró
+  fallas críticas ni altas (`rondas.md`) y la revisión no encontró bloqueantes.
 - **Entregas:** una sola (propuesta, DR-12). Alternativa: dos entregas desde esta carpeta, 015a (criterios 1 a 23 y 25 a
   38 sin la renovación) y 015b (criterio 24 y la web de la renovación).
 
@@ -101,10 +105,12 @@ públicas: uno por petición). Además:
    - `CHECK`: `codigo ~ '^[A-Z0-9]{4,20}$'`; `PORCENTAJE` con `valor` entero de 1 a 99; `MONTO_FIJO` con `valor` de 0.01
      a 99999.99; ningún `valor` `NaN`; `fecha_fin >= fecha_inicio`, años de 2000 a 2100; `usos_maximos` de 1 a 10000;
      `usos_por_alumno` nulo o de 1 a 100; `descripcion` nula o de 1 a 200 caracteres con uno visible; `plan_ids` nulo o
-     de una dimensión, que empieza en 1, con 1 a 50 elementos, sin `NULL` ni repetidos;
+     de una dimensión, que empieza en 1, con 1 a 50 elementos y sin `NULL` (`descuentos_plan_ids_validos`);
    - trigger `descuentos_planes_de_la_academia` (`BEFORE INSERT OR UPDATE OF plan_ids`, por fila, `SECURITY INVOKER`,
-     `search_path` fijo, `REVOKE ALL … FROM PUBLIC`): cada id de `plan_ids` es un plan de la misma academia que la fila
-     (lo que la fila no ve por la RLS no cuenta); si no, 23503;
+     `search_path` fijo, `REVOKE ALL … FROM PUBLIC`), que ignora los `NULL` (DT-27) y comprueba en este orden: cada id
+     de `plan_ids` es un plan de la misma academia que la fila (lo que la fila no ve por la RLS no cuenta), si no, 23503;
+     y ningún plan se repite, si no, 23514 (el mensaje nombra `descuentos_plan_ids_sin_repetir`, que no es una
+     restricción de la tabla; DT-35);
    - RLS activada y forzada con políticas de `SELECT`, `INSERT` y `UPDATE` de la forma de 001, sin `DELETE`;
    - `aquagestion_app`: `SELECT`, `INSERT` y `UPDATE` solo de `descripcion`, `tipo`, `valor`, `fecha_inicio`,
      `fecha_fin`, `usos_maximos`, `usos_por_alumno`, `plan_ids`, `activo` y `actualizado_en` (nunca `codigo`,
@@ -112,8 +118,9 @@ públicas: uno por petición). Además:
 
    Prueba como app y como dueño: dos filas con el mismo código en la academia (23505), aunque una esté inactiva; el mismo
    código en dos academias (se acepta); `"verano10"`, `"VER"`, un porcentaje de 0, de 100 o de 10.50, un monto fijo de 0
-   o `NaN`, `fecha_fin` anterior a `fecha_inicio`, `usos_maximos` 0, `plan_ids` vacío o con `NULL` (23514); un plan de
-   otra academia o inexistente en `plan_ids` (23503); como app, `DELETE` y `UPDATE` de `codigo` o `academia_id` (42501);
+   o `NaN`, `fecha_fin` anterior a `fecha_inicio`, `usos_maximos` 0, `plan_ids` vacío o con `NULL` (23514, del `CHECK`);
+   un plan repetido en `plan_ids` (23514, del trigger); un plan de otra academia o inexistente en `plan_ids` (23503, del
+   trigger, también si además se repite); como app, `DELETE` y `UPDATE` de `codigo` o `academia_id` (42501);
    como app con la academia A, ninguna fila de B se lee ni se cambia. _(crítico)_ (RN-12, HU-10, D-23)
 2. **El descuento en la matrícula.** La misma migración suma a `matriculas` `descuento_id uuid` nulo, con la llave
    compuesta `(academia_id, descuento_id)` → `descuentos (academia_id, id)`, `descuento_tipo tipo_descuento` nulo y
@@ -154,7 +161,8 @@ públicas: uno por petición). Además:
 6. **Crear un código.** `POST /api/descuentos` con `crearDescuentoSchema` (estricto: `codigo`, `descripcion?`, `tipo`,
    `valor`, `fechaInicio`, `fechaFin`, `usosMaximos`, `usosPorAlumno` —entero o `null`—, `planIds` —1 a 50 UUID sin
    repetidos, o `null` para todos—, `activo?`, por defecto `true`) responde 201 con `{ descuento }` (criterio 8). Reglas
-   (DR-2, DR-4, DR-8): `PORCENTAJE` con `valor` entero de `"1"` a `"99"`; `MONTO_FIJO` con `montoSchema` (hasta dos
+   (DR-2, DR-4, DR-8): `PORCENTAJE` con `valor` entero de `"1"` a `"99"` (también escrito con «.00», como `"10.00"`;
+   `"10.50"` responde 400: DT-47); `MONTO_FIJO` con `montoSchema` (hasta dos
    decimales, de `"0.01"` a `"99999.99"`); `fechaInicio ≤ fechaFin` (400 en `fechaFin`); `usosMaximos` de 1 a 10000;
    `usosPorAlumno` de 1 a 100 o `null`. Un campo fuera de esas reglas, 400 `SOLICITUD_INVALIDA` con el campo. Un plan que
    no es de la academia, 409 `PLANES_NO_ENCONTRADOS` con `detalles.planIds`, sin escribir. Un texto ya usado en la
@@ -176,8 +184,10 @@ públicas: uno por petición). Además:
    `usosConfirmados` 2, `montoDescontado` `"14.00"`; al vencer la reserva, `usos` 2. _(prueba obligatoria)_ (HU-10, DR-11)
 9. **Editar, desactivar y reactivar.** `PATCH /api/descuentos/{id}` con `actualizarDescuentoSchema` (estricto; los campos
    del alta salvo `codigo`, todos opcionales; `codigo` responde 400 por campo de más) responde 200 con `{ descuento }`.
-   El servicio valida el resultado completo (por ejemplo, cambiar `tipo` exige `valor`, y las fechas se comparan con las
-   guardadas). En una transacción: `bloquearActorVigente`, el código con `FOR UPDATE`, los usos con «ahora» y la
+   `descripcion: null` quita la descripción (DT-34). El servicio valida el resultado completo (por ejemplo, cambiar
+   `tipo` exige `valor`, y las fechas se comparan con las guardadas): si el `PATCH` cambia una sola fecha y queda antes o
+   después de la guardada, el 400 sale en el campo enviado (`fechaInicio` o `fechaFin`); si manda las dos, en
+   `fechaFin`. En una transacción: `bloquearActorVigente`, el código con `FOR UPDATE`, los usos con «ahora» y la
    escritura. `usosMaximos` menor que los usos actuales responde 409 `USOS_MENORES_QUE_LOS_USADOS` con
    `detalles.usos`, sin escribir; así, los usos nunca pasan de `usos_maximos` (también con el criterio 27). Lo editado vale
    solo para lo que se aplique después: las matrículas con el descuento aplicado conservan su tipo y su valor (criterio
@@ -247,8 +257,10 @@ públicas: uno por petición). Además:
     `LIMITES_PUBLICOS` (30 por minuto). _(crítico)_ (HU-10, 4.1, D-03)
 19. **Envío con código.** `POST /api/a/{nombreCorto}/inscripcion` admite `inscripcion.codigoDescuento` opcional. Con él,
     `inscripcion.montoMostrado` debe ser el `total` con descuento. En la transacción del envío, después de
-    `bloquearClasesParaCupo` y del cupo, se bloquea el código (`FOR UPDATE`), se valida con «ahora», el plan y el alumno
-    (sus usos, si ya existe por su DNI) y se escribe el descuento aplicado en la matrícula nueva. Orden de los 409: el de
+    `bloquearClasesParaCupo` y del cupo, se bloquea el código (`FOR UPDATE`), se valida con «ahora» y el plan, y se
+    escribe el descuento aplicado en la matrícula nueva. El envío no valida `LIMITE_DEL_ALUMNO`: un DNI ya registrado
+    responde `DNI_YA_REGISTRADO`, así que el envío nunca tiene un alumno con usos; ese límite se aplica en
+    `PUT …/descuento` (criterio 21) y en la renovación (criterio 24) (DT-31). Orden de los 409: el de
     la 005 y la 010d, con `DESCUENTO_NO_APLICABLE` después de `SIN_CUPO` y antes de `MONTO_CAMBIO`; `MONTO_CAMBIO` trae la
     cotización y, si hubo código, el `descuento` recalculado. El 201 suma `descuento` (el mismo esquema) solo si hubo
     código; sin código, el 201 es el de hoy. La auditoría `SOLICITUD_INSCRIPCION_CREADA` conserva su `monto` (el total
@@ -362,7 +374,7 @@ públicas: uno por petición). Además:
     «Nueva inscripción»), «¿Tienes un código de descuento?» con «Aplicar» (cotiza con el código) y «Quitar»; muestra
     precio, descuento y total, y envía el total con descuento como `montoMostrado`. Cada motivo tiene su mensaje (DR-10);
     ante `DESCUENTO_NO_APLICABLE` en el envío, muestra el motivo y ofrece seguir sin el código, y ante `MONTO_CAMBIO`
-    vuelve a cotizar. El seguimiento muestra las líneas del criterio 31. _(prueba obligatoria, componentes)_
+    usa la cotización y el `descuento` que trae el 409, sin otra consulta, y pide confirmar (DT-43). El seguimiento muestra las líneas del criterio 31. _(prueba obligatoria, componentes)_
 35. **Web de recepción.** En el panel de solicitudes, «Aplicar código» y «Quitar código» en las solicitudes
     `PENDIENTE_PAGO` y `PAGO_RECHAZADO`, para quien tiene `REGISTRAR_INSCRIPCION_Y_COBRO`; el diálogo del cobro y la
     bandeja muestran el total con el descuento; el diálogo de la renovación tiene el campo del código con «Aplicar»; el
@@ -462,6 +474,8 @@ matrícula (DT-2).
   descuento, nada cambia.
 - **010a:** la cotización, el registro y `esElMismoPedido` suman el código (criterios 24 y 29).
 - **011 y 012:** los inventarios de escrituras no cambian (criterio 3).
+- **004 (prueba no protegida):** `frontend/src/modulos/planes/Planes.test.tsx` se cambió para incluir
+  `/panel/descuentos` en los enlaces del inicio del administrador (criterio 33).
 - **A1 (cambio a pruebas protegidas, aprobado por Bryan el 30/11/2026).** Las pruebas de listas exactas suman la tabla `descuentos`,
   el tipo `tipo_descuento` y el `UPDATE` de las tres columnas de `matriculas`, sin quitar nada y con la nota en la
   cabecera, como A2 de 013: `backend/src/infraestructura/prisma/privilegios-app.test.ts`,
@@ -493,7 +507,8 @@ calculados al leer), DT-4 (bloqueo de la fila del código), DT-5 (`totalACobrar`
 DT-6 (claves nuevas solo con descuento), DT-7 (texto ASCII normalizado), DT-8 (un 409 con motivo), DT-9 (rutas de
 recepción), DT-10 (rutas de gestión), DT-11 (estado calculado), DT-12 (código en el envío), DT-13 (código en la
 renovación), DT-14 (el uso al volver a pagar), DT-15 (acciones de auditoría), DT-16 (sin trigger del descuento con pago
-abierto), DT-17 (monto descontado calculado), DT-18 (sin límite público nuevo), DT-19 (módulo `descuentos`) y DT-20 (E2E). DT-21 a DT-33 son decisiones del orquestador del 30/11/2026 para los huecos que encontró el test-writer (`plan.md`).
+abierto), DT-17 (monto descontado calculado), DT-18 (sin límite público nuevo), DT-19 (módulo `descuentos`) y DT-20 (E2E). DT-21 a DT-33 son decisiones del orquestador del 30/11/2026 para los huecos que encontró el test-writer,
+y DT-34 a DT-47, las que tomó durante la implementación y la revisión (`plan.md`).
 
 ## Preguntas abiertas
 
