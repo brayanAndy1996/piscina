@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, rutaActual, sesionDe, simularApi } from '../../pruebas-api';
 
-// Spec 012, criterios 23, 24 y 25: «Mi horario» en el inicio y en `/panel/mi-horario` (Hoy y Semana, la lista de la clase con «Aviso médico»), la
+// Spec 012, criterios 23, 24 y 25 (con la sección «Progreso» de la 013, criterio 27, ya simulada): «Mi horario» en el inicio y en `/panel/mi-horario` (Hoy y Semana, la lista de la clase con «Aviso médico»), la
 // ficha `/panel/mis-alumnos/{id}` con los datos médicos arriba y la asistencia por mes, y que todo sea de solo lectura. La API se simula; lo que lleva
 // cada respuesta y el aislamiento los prueba el backend.
 
@@ -13,6 +13,7 @@ const ID_MARIO = 'a2222222-2222-4222-8222-222222222222';
 const RUTA_FICHA = `GET /api/mis-alumnos/${ID_LUCIA}`;
 const RUTA_NOVIEMBRE = `GET /api/mis-alumnos/${ID_LUCIA}/asistencias?mes=2026-11`;
 const RUTA_OCTUBRE = `GET /api/mis-alumnos/${ID_LUCIA}/asistencias?mes=2026-10`;
+const RUTA_PROGRESO = `GET /api/mis-alumnos/${ID_LUCIA}/evaluaciones`;
 
 const LUCIA = {
   id: ID_LUCIA,
@@ -81,6 +82,17 @@ const FICHA = {
   ],
 };
 
+// Spec 013: la sección «Progreso» de la ficha (su contenido y sus acciones las prueba `evaluaciones/Evaluaciones.test.tsx`); aquí solo hace falta que la
+// API responda.
+const PROGRESO = {
+  mesEnCurso: '2026-11',
+  alumno: { id: ID_LUCIA, nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe', nivel: 'INTERMEDIO' },
+  estilos: { crol: null, espalda: null, pecho: null, mariposa: null },
+  miEvaluacionDelMes: null,
+  evaluaciones: [],
+  recomendacion: null,
+};
+
 const NOVIEMBRE = {
   mes: '2026-11',
   matricula: { clasesTotales: 12, clasesUsadas: 2, clasesRestantes: 10 },
@@ -111,6 +123,7 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_FICHA]: () => ({ estado: 200, cuerpo: FICHA }),
     [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: NOVIEMBRE }),
     [RUTA_OCTUBRE]: () => ({ estado: 200, cuerpo: OCTUBRE }),
+    [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: PROGRESO }),
     ...rutas,
   });
 }
@@ -392,7 +405,9 @@ describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos a este alumno entre los tuyos.');
     expect(screen.queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Datos médicos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Progreso' })).not.toBeInTheDocument();
     expect(llamadas(api, RUTA_NOVIEMBRE)).toHaveLength(0);
+    expect(llamadas(api, RUTA_PROGRESO)).toHaveLength(0);
     expect(screen.getByRole('link', { name: '← Volver a mi horario' })).toBeInTheDocument();
   });
 
@@ -450,6 +465,7 @@ describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
       ).toBeInTheDocument();
       expect(llamadas(api, RUTA_FICHA)).toHaveLength(0);
       expect(llamadas(api, RUTA_NOVIEMBRE)).toHaveLength(0);
+      expect(llamadas(api, RUTA_PROGRESO)).toHaveLength(0);
     },
   );
 });
@@ -471,15 +487,20 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     expect(screen.getByText('Para corregir un dato del alumno, avisa a recepción.')).toBeInTheDocument();
   });
 
-  it('la ficha no tiene campos de texto ni botones: solo el selector de mes y «Volver a mi horario»', async () => {
+  it('la ficha no tiene campos de texto: solo el selector de mes, «Volver a mi horario» y las dos acciones del progreso (013)', async () => {
     servidor('ENTRENADOR');
     mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
     await screen.findByRole('list', { name: 'Asistencia de noviembre de 2026' });
+    await screen.findByRole('region', { name: 'Progreso' });
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(document.querySelector('input, textarea, form')).toBeNull();
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.getByLabelText('Mes')).toBeInTheDocument();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cerrar sesión']);
+    // Las únicas acciones nuevas son las de la sección «Progreso» (spec 013, criterio 27): evaluar el mes y recomendar un cambio de nivel.
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Cerrar sesión',
+      'Recomendar cambio de nivel',
+    ]);
     expect(screen.queryByRole('button', { name: prohibidos })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: prohibidos })).not.toBeInTheDocument();
     expect(
@@ -487,7 +508,7 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
         .getAllByRole('link')
         .map((l) => l.getAttribute('href'))
         .sort(),
-    ).toEqual(['/panel/mi-horario', 'tel:912345678', 'tel:987654321']);
+    ).toEqual(['/panel/mi-horario', `/panel/mis-alumnos/${ID_LUCIA}/evaluacion`, 'tel:912345678', 'tel:987654321']);
     expect(screen.getByText('Para corregir un dato del alumno, avisa a recepción.')).toBeInTheDocument();
   });
 
@@ -498,6 +519,7 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     await usuario.click(await screen.findByRole('button', { name: /18:00 a 19:00/ }));
     await usuario.click(screen.getByRole('link', { name: 'Lucía Fernanda Prado Quispe' }));
     await screen.findByRole('list', { name: 'Asistencia de noviembre de 2026' });
+    await screen.findByRole('region', { name: 'Progreso' });
     const metodos = api.mock.calls.map(([, opciones]) => opciones?.method ?? 'GET');
     expect(metodos.every((metodo) => metodo === 'GET')).toBe(true);
   });

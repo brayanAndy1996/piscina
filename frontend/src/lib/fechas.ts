@@ -154,3 +154,11 @@ export function formatearMesDesde(mes: string, fechaInicio: string): string {
 export function formatearMesDeInscripcion(mes: string, mesEnCurso: string = mesActualEnLima()): string {
   return mes > mesEnCurso ? formatearMesDesde(mes, `${mes}-01`) : formatearMes(mes);
 }
+
+/** El último día de un mes `AAAA-MM` como fecha de calendario `AAAA-MM-DD` ("2026-11-30"). Es texto: no usa el reloj ni la zona del navegador. Si no es un mes, se devuelve tal cual. */
+export function ultimoDiaDelMes(mes: string): string {
+  const partes = /^([0-9]{4})-(0[1-9]|1[0-2])$/.exec(mes);
+  if (!partes) return mes;
+  const dia = new Date(Date.UTC(Number(partes[1]), Number(partes[2]), 0)).getUTCDate();
+  return `${mes}-${String(dia).padStart(2, '0')}`;
+}

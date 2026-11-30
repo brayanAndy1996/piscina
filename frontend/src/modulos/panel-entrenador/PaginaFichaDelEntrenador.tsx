@@ -4,6 +4,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { enlaceTelefono } from '../../componentes/Telefono';
 import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { DatosMedicos } from '../alumnos/DatosMedicos';
+import { ProgresoDelEntrenador } from '../evaluaciones/ProgresoDelEntrenador';
 import { textoDeEdad } from '../panel-alumno/etiquetas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
@@ -15,8 +16,9 @@ const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring
 
 /**
  * `/panel/mis-alumnos/{id}`: la ficha de un alumno del entrenador (spec 012, criterio 24; HU-20, RN-21, DR-1). Arriba, los datos médicos; después el
- * alumno, su apoderado para una emergencia, sus clases con este entrenador y la asistencia de esas clases. Solo lectura: sus únicas acciones son
- * el selector de mes y «Volver a mi horario». Si no es su alumno, la API responde 404 y se dice «No encontramos a este alumno entre los tuyos.».
+ * alumno, su apoderado para una emergencia, sus clases con este entrenador y la asistencia de esas clases. Es de solo lectura: sus únicas
+ * acciones son el selector de mes y «Volver a mi horario», salvo las de la sección «Progreso» (spec 013, criterio 27): «Evaluar {mes}» y «Recomendar
+ * cambio de nivel». Si no es su alumno, la API responde 404 y se dice «No encontramos a este alumno entre los tuyos.».
  */
 export function PaginaFichaDelEntrenador() {
   return (
@@ -105,6 +107,8 @@ function ContenidoFicha() {
               ))}
             </ul>
           </section>
+
+          <ProgresoDelEntrenador alumnoId={ficha.alumno.id} />
 
           <AsistenciaDelAlumno alumnoId={ficha.alumno.id} mesesDeAsistencia={ficha.mesesDeAsistencia} />
 

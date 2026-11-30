@@ -4,6 +4,7 @@
 // Actualizada por la 009 (spec 009-asistencia, criterio 1 e «Impacto en especificaciones anteriores»; cambio aprobado por Bryan el 25/11/2026): la lista exacta suma `asistencias` (SELECT e INSERT) y `matriculas.clases_usadas` (UPDATE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): la lista exacta suma `inasistencias` (SELECT, INSERT y UPDATE de `asistencia_id` y `cubierta_en`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 010c (spec 010-mensualidades, criterio 34 y A2, aprobado por Bryan el 26/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `matricula_clases` con `DELETE` (el cambio de horario borra las clases que salen; segunda excepción a «sin DELETE», junto a `apoderados`). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `evaluaciones` (SELECT, INSERT y UPDATE de los nueve campos de la evaluación y `actualizado_en`, sin DELETE) y `solicitudes_cambio_nivel` (SELECT, INSERT y UPDATE de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -263,6 +264,26 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'inasistencias|*|INSERT',
       'inasistencias|asistencia_id|UPDATE',
       'inasistencias|cubierta_en|UPDATE',
+      // Historia 013, criterios 1 y 2: `evaluaciones` (se crea y se corrige: UPDATE solo de sus nueve campos y de `actualizado_en`) y `solicitudes_cambio_nivel` (se crea y se resuelve una vez: UPDATE solo de la resolución). Ninguna tiene DELETE.
+      'evaluaciones|*|SELECT',
+      'evaluaciones|*|INSERT',
+      'evaluaciones|nivel_crol|UPDATE',
+      'evaluaciones|nivel_espalda|UPDATE',
+      'evaluaciones|nivel_pecho|UPDATE',
+      'evaluaciones|nivel_mariposa|UPDATE',
+      'evaluaciones|resistencia|UPDATE',
+      'evaluaciones|respiracion|UPDATE',
+      'evaluaciones|tiempo_25m_cs|UPDATE',
+      'evaluaciones|tiempo_50m_cs|UPDATE',
+      'evaluaciones|observaciones|UPDATE',
+      'evaluaciones|actualizado_en|UPDATE',
+      'solicitudes_cambio_nivel|*|SELECT',
+      'solicitudes_cambio_nivel|*|INSERT',
+      'solicitudes_cambio_nivel|estado|UPDATE',
+      'solicitudes_cambio_nivel|resuelta_por|UPDATE',
+      'solicitudes_cambio_nivel|resuelta_en|UPDATE',
+      'solicitudes_cambio_nivel|motivo_rechazo|UPDATE',
+      'solicitudes_cambio_nivel|actualizado_en|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });

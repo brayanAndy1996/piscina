@@ -9,6 +9,15 @@ import { error, llamadas, mostrar, sesionDe, simularApi } from '../../pruebas-ap
 const RUTA_PANEL = 'GET /api/mi-panel';
 const RUTA_NOVIEMBRE = 'GET /api/mi-panel/asistencias?mes=2026-11';
 const RUTA_OCTUBRE = 'GET /api/mi-panel/asistencias?mes=2026-10';
+const RUTA_PROGRESO = 'GET /api/mi-panel/progreso';
+
+// Spec 013: la sección «Mi progreso» del panel (su contenido lo prueban `evaluaciones/Evaluaciones.test.tsx`); aquí solo hace falta que la API responda.
+const PROGRESO = {
+  mesEnCurso: '2026-11',
+  nivel: 'BASICO',
+  estilos: { crol: null, espalda: null, pecho: null, mariposa: null },
+  evaluaciones: [],
+};
 
 const CLASES = [
   { diaSemana: 2, horaInicio: '18:00', horaFin: '19:00' },
@@ -100,6 +109,7 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_PANEL]: () => ({ estado: 200, cuerpo: AL_DIA }),
     [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: NOVIEMBRE }),
     [RUTA_OCTUBRE]: () => ({ estado: 200, cuerpo: OCTUBRE }),
+    [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: PROGRESO }),
     ...rutas,
   });
 }
@@ -373,6 +383,8 @@ describe('/panel del alumno: solo lectura (criterio 19)', () => {
     servidor('ALUMNO');
     mostrar('/panel');
     await screen.findByRole('list', { name: 'Asistencia de noviembre de 2026' });
+    // Spec 013, criterio 28: «Mi progreso» no suma campos ni botones.
+    expect(await screen.findByText('Tu entrenador todavía no registró evaluaciones.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(document.querySelector('input, textarea, form')).toBeNull();
@@ -402,6 +414,8 @@ describe('/panel del alumno: quién lo ve', () => {
       expect(screen.queryByRole('region', { name: 'Mis datos' })).not.toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Mi mensualidad' })).not.toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Mi asistencia' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Mi progreso' })).not.toBeInTheDocument();
+      expect(llamadas(api, RUTA_PROGRESO)).toHaveLength(0);
       expect(llamadas(api, RUTA_PANEL)).toHaveLength(0);
       expect(llamadas(api, RUTA_NOVIEMBRE)).toHaveLength(0);
     },
@@ -411,7 +425,12 @@ describe('/panel del alumno: quién lo ve', () => {
     const api = servidor('ALUMNO');
     mostrar('/panel');
     await screen.findByRole('list', { name: 'Asistencia de noviembre de 2026' });
+    await screen.findByRole('region', { name: 'Mi progreso' });
     const direcciones = api.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/api/mi-panel'));
-    expect(direcciones.sort()).toEqual(['/api/mi-panel', '/api/mi-panel/asistencias?mes=2026-11']);
+    expect(direcciones.sort()).toEqual([
+      '/api/mi-panel',
+      '/api/mi-panel/asistencias?mes=2026-11',
+      '/api/mi-panel/progreso',
+    ]);
   });
 });

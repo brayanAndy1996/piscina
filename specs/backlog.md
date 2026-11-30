@@ -426,8 +426,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
-| 012 | Panel del entrenador y ficha del alumno | En parte | 🟨 |
-| 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ⬜ |
+| 012 | Panel del entrenador y ficha del alumno | En parte | ✅ |
+| 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | 🟨 |
 | 014 | Multimedia por alumno y mes | En parte | ⬜ |
 | 015 | Códigos de descuento | Sí | ⬜ |
 | 016 | Clases particulares | En parte | ⬜ |
@@ -440,9 +440,12 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 - **012 · Panel del entrenador y ficha del alumno.** HU-18, HU-20, RN-18, RN-21. Lo crítico: el entrenador solo ve a sus alumnos.
   - Estado: construida el 29/11/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-9; DT-1 a DT-24), en
-    [`specs/012-panel-entrenador/`](012-panel-entrenador/spec.md). **Pendiente de unir a `main`.** Una ronda adversarial sin
+    [`specs/012-panel-entrenador/`](012-panel-entrenador/spec.md). Unida a main el 29/11/2026, [PR #25](https://github.com/brayanAndy1996/piscina/pull/25). Una ronda adversarial sin
     fallas críticas, altas ni medias ([`rondas.md`](012-panel-entrenador/rondas.md)). Suite completa: 19 720 pasan, 0 fallan
     y 95 se saltan; E2E, 14 de 14 en tres corridas seguidas.
+  - Pregunta abierta para Bryan (29/11/2026): la semilla pone «Ninguna conocida» en alergias y `tieneAvisoMedico` cuenta
+    cualquier texto visible, así que esos alumnos salen con «Aviso médico». Propuesta: dejar el campo vacío cuando no hay
+    alergias (formulario y semilla). Alternativa: que el sistema reconozca frases como «ninguna» y no las cuente.
   - **Deuda de la 012** (ronda adversarial y revisión, 29/11/2026; las medias y las bajas no abren ronda, D-31):
     - **F-1, general.** Un `{id}` con codificación por ciento mal formada (`%E0%A4%A`, `%`) responde 400
       `SOLICITUD_INVALIDA` y no 404, incluso antes del 403 de alcance. Viene de Express 5 al decodificar el parámetro, y
@@ -459,7 +462,15 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       Quizás coincidió con otro uso de la base.
     - **Sembrador de la E2E.** Registra la asistencia con el entrenador como `registrado_por`. Solo afecta al dato de
       prueba.
-- **013:** HU-21, D-12, D-15; el progreso por estilo y la evolución se agregan al panel del apoderado (D-13).
+- **013 · Evaluaciones, nivel por estilo y cambio de nivel.** HU-21, RN-18, D-07, D-12, D-15. Lo crítico: el entrenador solo evalúa y recomienda a sus alumnos, y recepción aprueba o rechaza una sola vez, con auditoría. El progreso por estilo y la evolución llegan al panel del apoderado (D-13).
+  - Estado: construida el 30/11/2026, con la spec aprobada por Bryan el 29/11/2026 (DR-1 a DR-10, A1 y A2; DT-1 a DT-29), en [`specs/013-evaluaciones-nivel/`](013-evaluaciones-nivel/spec.md). **Pendiente de unir a `main`.** Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](013-evaluaciones-nivel/rondas.md)). Suite completa: 20 344 pasan, 0 fallan y 95 se saltan; E2E, 15 de 15 en tres corridas seguidas.
+  - **Deuda de la 013** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
+    - **F-1, base.** La base acepta insertar directamente una recomendación ya resuelta: el trigger es solo `BEFORE UPDATE`, y `resuelta_por` admite cualquier usuario de la academia. No se llega por la API. Corregirlo con un `BEFORE INSERT` exige cambiar la prueba protegida del criterio 2 de `solicitudes-reglas.test.ts`, que hoy acepta esas filas.
+    - **F-2, base.** Los `CHECK` de «al menos un visible» (`~ '[^[:space:]]'`) aceptan caracteres de ancho cero. La API los rechaza con `textoVisibleSchema`. Corregirlo exige una migración nueva.
+    - **F-3, pregunta para Bryan.** Se acepta un tiempo de 25 m mayor que el de 50 m. Propuesta: exigir `tiempo50m > tiempo25m` cuando vienen los dos.
+    - **Observaciones y motivos de una línea.** El contrato los exige en una línea (`textoVisibleSchema` rechaza los saltos), y la web convierte los saltos en espacios (`aUnaLinea`). Si Bryan quiere varias líneas, hay que cambiar el contrato.
+    - **E2E.** El cálculo del último día del mes (`ultimoDiaDelMes`, de `frontend/src/lib/fechas.ts`) está repetido en `e2e/utilidades/sembrar-evaluaciones.ts`.
+    - **Funciones de alcance.** La unificación sigue pendiente (DT-25): `exigirCeldaDelPermiso` se agregó, y las cinco funciones anteriores no cambian. Propuesta: la historia de limpieza de la nota de la 012.
 - **014:** HU-22, RN-19; consentimiento de imagen. Lo crítico: quién ve cada archivo.
 - **015:** HU-10, RN-12; se aplica sobre el monto proporcional (D-03).
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.

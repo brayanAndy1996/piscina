@@ -3,6 +3,7 @@
 // transacción, el pago `CONFIRMADO` de su ingreso (la base lo exige desde la 007) y se suma el sembrador de `public.pagos`. No se quitó ni se cambió nada más.
 // Actualizada por la 009 (spec 009-asistencia, criterio 1 y «Impacto en especificaciones anteriores»): se suma el sembrador de `public.asistencias`, para que la prueba de RLS de todas las tablas (criterio 133 de la 001) la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): se suma el sembrador de `public.inasistencias`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): se suman los sembradores de `public.evaluaciones` y `public.solicitudes_cambio_nivel`, para que la misma prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -55,6 +56,20 @@ async function sembrarUsuarioDeCaja(academiaId: string): Promise<string> {
     'propietario',
     `INSERT INTO public.usuarios (id, academia_id, dni, nombres, apellidos, rol, clave_hash, creado_en, actualizado_en)
      VALUES ($1::uuid, $2::uuid, $3, 'Secretaria', 'Sembrada', 'SECRETARIA', 'no-es-un-hash-real', now(), now())`,
+    [id, academiaId, dni],
+    { academiaId },
+  );
+  return id;
+}
+
+/** Historia 013: un entrenador nuevo de la academia (las evaluaciones y las recomendaciones de cambio de nivel lo necesitan como `entrenador_id`), con un DNI distinto. */
+async function sembrarEntrenadorDeEvaluaciones(academiaId: string): Promise<string> {
+  const id = randomUUID();
+  const dni = String(10_000_000 + (randomBytes(4).readUInt32BE(0) % 89_999_999));
+  await ejecutarComo(
+    'propietario',
+    `INSERT INTO public.usuarios (id, academia_id, dni, nombres, apellidos, rol, clave_hash, creado_en, actualizado_en)
+     VALUES ($1::uuid, $2::uuid, $3, 'Entrenador', 'Evaluador', 'ENTRENADOR', 'no-es-un-hash-real', now(), now())`,
     [id, academiaId, dni],
     { academiaId },
   );
@@ -262,6 +277,36 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       `INSERT INTO public.inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, asistencia_id, cubierta_en)
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, DATE '2026-11-16', TIMESTAMPTZ '2026-11-16 19:05:00-05', NULL, NULL)`,
       [randomUUID(), academiaId, cliente.alumnoId, cliente.matriculaId, claseId],
+      { academiaId },
+    );
+  },
+  // Historia 013 (criterios 1 y 2: las pruebas de catálogo de la 001 siguen pasando con las tablas nuevas). Una evaluación de noviembre de un alumno (el de `sembrarClienteConSolicitud`) hecha por un entrenador nuevo de la misma academia. Cada llamada
+  // crea todo nuevo: el alumno y el entrenador son distintos, así que ninguna choca con `evaluaciones_alumno_mes_entrenador_key`.
+  'public.evaluaciones': async (academiaId) => {
+    const cliente = await sembrarClienteConSolicitud(academiaId);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.evaluaciones (id, academia_id, alumno_id, entrenador_id, anio, mes, nivel_crol, nivel_espalda, nivel_pecho, nivel_mariposa, resistencia,
+                                       respiracion, tiempo_25m_cs, tiempo_50m_cs, observaciones, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 2026, 11, 'INTERMEDIO', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Evaluación sembrada',
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, cliente.alumnoId, entrenadorId],
+      { academiaId },
+    );
+  },
+  // Historia 013 (criterios 1 y 2). Una recomendación de cambio de nivel `PENDIENTE` de un alumno (el de `sembrarClienteConSolicitud`, nuevo en cada llamada: ninguna choca con
+  // `solicitudes_cambio_nivel_una_pendiente_key`) hecha por un entrenador nuevo de la misma academia.
+  'public.solicitudes_cambio_nivel': async (academiaId) => {
+    const cliente = await sembrarClienteConSolicitud(academiaId);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.solicitudes_cambio_nivel (id, academia_id, alumno_id, entrenador_id, nivel_actual, nivel_propuesto, motivo, estado, resuelta_por, resuelta_en,
+                                                    motivo_rechazo, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'BASICO', 'INTERMEDIO', 'Recomendación sembrada', 'PENDIENTE', NULL, NULL, NULL,
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, cliente.alumnoId, entrenadorId],
       { academiaId },
     );
   },
