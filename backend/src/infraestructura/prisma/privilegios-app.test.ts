@@ -8,6 +8,7 @@
 // Actualizada por la 010c (spec 010-mensualidades, criterio 34 y A2, aprobado por Bryan el 26/11/2026): la lista exacta suma `matricula_clases` con `DELETE` (el cambio de horario borra las clases que salen; es la segunda excepción a «sin DELETE», junto a `apoderados`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): la lista exacta suma `evaluaciones` (SELECT, INSERT y UPDATE solo de `nivel_crol`, `nivel_espalda`, `nivel_pecho`, `nivel_mariposa`, `resistencia`, `respiracion`, `tiempo_25m_cs`, `tiempo_50m_cs`, `observaciones` y `actualizado_en`, sin DELETE) y `solicitudes_cambio_nivel` (SELECT, INSERT y UPDATE solo de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): la lista exacta suma `multimedia` (SELECT, INSERT y UPDATE solo de `estado`, `eliminada_en`, `eliminada_por`, `archivos_borrados_en` y `actualizado_en`, sin DELETE). `consentimientos` no cambia (SELECT e INSERT). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): la lista exacta suma `descuentos` (SELECT, INSERT y UPDATE solo de `descripcion`, `tipo`, `valor`, `fecha_inicio`, `fecha_fin`, `usos_maximos`, `usos_por_alumno`, `plan_ids`, `activo` y `actualizado_en`, sin DELETE; nunca `codigo`, `academia_id` ni `creado_por`) y el UPDATE de `matriculas.descuento_id`, `matriculas.descuento_tipo` y `matriculas.descuento_valor`. No se quitó ni se cambió nada de lo anterior.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -189,6 +190,23 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'eliminada_en', 'eliminada_por', 'archivos_borrados_en', 'actualizado_en'].map((c) =>
     efectivo('multimedia', c, 'UPDATE'),
   ),
+  // Historia 015, criterios 1 y 2: la lista exacta suma `descuentos` (el código se crea y se edita, pero su texto, su academia y quién lo creó no cambian: SELECT, INSERT y UPDATE solo de sus campos editables y de `actualizado_en`; sin DELETE: un código se desactiva, no se borra)
+  // y el UPDATE de las tres columnas del descuento aplicado de `matriculas` (el código se aplica, se reemplaza o se quita mientras la solicitud no está pagada).
+  efectivo('descuentos', null, 'SELECT'),
+  efectivo('descuentos', null, 'INSERT'),
+  ...[
+    'descripcion',
+    'tipo',
+    'valor',
+    'fecha_inicio',
+    'fecha_fin',
+    'usos_maximos',
+    'usos_por_alumno',
+    'plan_ids',
+    'activo',
+    'actualizado_en',
+  ].map((c) => efectivo('descuentos', c, 'UPDATE')),
+  ...['descuento_id', 'descuento_tipo', 'descuento_valor'].map((c) => efectivo('matriculas', c, 'UPDATE')),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {

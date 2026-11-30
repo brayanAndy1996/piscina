@@ -20,6 +20,7 @@ const servidor = servidorDePruebas();
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): suma `inasistencias`. No se quitó ni se cambió nada más.
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): suma `evaluaciones` y `solicitudes_cambio_nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): suma `multimedia`. No se quitó ni se cambió nada más.
+// Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): suma `descuentos`. No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
@@ -33,6 +34,7 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'clases',
   'configuraciones',
   'consentimientos',
+  'descuentos',
   'evaluaciones',
   'fichas_medicas',
   'inasistencias',
