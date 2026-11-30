@@ -21,6 +21,7 @@ import { ConfiguracionModule } from './modulos/configuracion';
 import { EvaluacionesModule } from './modulos/evaluaciones';
 import { InscripcionesModule } from './modulos/inscripciones';
 import { MensualidadesModule, TareasMensualidadesModule } from './modulos/mensualidades';
+import { MultimediaModule, TareasMultimediaModule } from './modulos/multimedia';
 import { PagosModule } from './modulos/pagos';
 import { PanelAlumnoModule } from './modulos/panel-alumno';
 import { PanelEntrenadorModule } from './modulos/panel-entrenador';
@@ -70,10 +71,11 @@ export class AppModule {
         PanelAlumnoModule,
         PanelEntrenadorModule,
         EvaluacionesModule,
+        MultimediaModule,
         SaludModule,
-        // Las tareas programadas (las faltas de la 009b y el cierre de mes de la 010b) solo se cargan con `TAREAS_PROGRAMADAS=activas`; las pruebas las apagan (criterio 33).
+        // Las tareas programadas (las faltas de la 009b, el cierre de mes de la 010b y la limpieza de multimedia de la 014) solo se cargan con `TAREAS_PROGRAMADAS=activas`; las pruebas las apagan (criterio 33).
         ...(entorno.TAREAS_PROGRAMADAS === 'activas'
-          ? [ScheduleModule.forRoot(), TareasAsistenciaModule, TareasMensualidadesModule]
+          ? [ScheduleModule.forRoot(), TareasAsistenciaModule, TareasMensualidadesModule, TareasMultimediaModule]
           : []),
       ],
       // El filtro también es un proveedor normal: el middleware de `/api/plataforma` lo reutiliza para sus respuestas.
