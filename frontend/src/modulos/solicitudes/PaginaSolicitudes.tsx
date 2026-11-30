@@ -328,18 +328,18 @@ function TarjetaSolicitud({
         <dd className={`mb-2 font-semibold text-slate-900 sm:mb-0 ${solicitud.reservaVenceEn ? '' : 'sm:col-span-3'}`}>
           {formatearSoles(solicitud.monto)}
         </dd>
+        {solicitud.reservaVenceEn ? (
+          <>
+            <dt className="font-medium text-slate-600 sm:text-slate-800">Reserva hasta</dt>
+            <dd className="mb-2 text-slate-900 sm:mb-0">{formatearFechaHora(solicitud.reservaVenceEn)}</dd>
+          </>
+        ) : null}
         {solicitud.descuento ? (
           <>
             <dt className="font-medium text-slate-600 sm:text-slate-800">Descuento</dt>
             <dd className="mb-2 sm:col-span-3 sm:mb-0">
               <LineasDeDescuento descuento={solicitud.descuento} className="max-w-xs" />
             </dd>
-          </>
-        ) : null}
-        {solicitud.reservaVenceEn ? (
-          <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Reserva hasta</dt>
-            <dd className="mb-2 text-slate-900 sm:mb-0">{formatearFechaHora(solicitud.reservaVenceEn)}</dd>
           </>
         ) : null}
         {solicitud.ajuste ? (

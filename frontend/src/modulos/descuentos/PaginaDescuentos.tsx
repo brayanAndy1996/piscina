@@ -211,7 +211,10 @@ function FilaDescuento({
           </p>
           <p className="text-sm text-slate-700">
             {descuento.usosConfirmados} {descuento.usosConfirmados === 1 ? 'uso' : 'usos'} con pago confirmado ·
-            descontado: <span className="font-medium text-slate-900">{formatearSoles(descuento.montoDescontado)}</span>
+            descontado:{' '}
+            <span className="whitespace-nowrap font-medium text-slate-900">
+              {formatearSoles(descuento.montoDescontado)}
+            </span>
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
