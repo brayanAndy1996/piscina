@@ -155,6 +155,8 @@ export interface EntradaDeValidacion {
   readonly ahora: Date;
   /** Una matrícula que no cuenta como uso (la que cambia de código). */
   readonly excluirMatriculaId?: string | null;
+  /** Otros códigos que se bloquean en la misma sentencia (el que la matrícula tiene y se reemplaza, criterio 21): dos códigos, por id, nunca en dos sentencias. */
+  readonly bloquearTambien?: readonly string[];
 }
 
 /**
@@ -169,7 +171,10 @@ export async function validarDescuento(
 ): Promise<{ motivo: MotivoDescuentoNoAplicable } | { descuento: DescuentoLeido }> {
   const id = await buscarIdPorTexto(tx, entrada.texto);
   if (id === null) return { motivo: 'NO_EXISTE' };
-  const [fila] = bloquear ? await bloquearDescuentos(tx, [id]) : await leerDescuentosPorId(tx, [id]);
+  const filas = bloquear
+    ? await bloquearDescuentos(tx, [id, ...(entrada.bloquearTambien ?? [])])
+    : await leerDescuentosPorId(tx, [id]);
+  const fila = filas.find((candidata) => candidata.id === id);
   if (!fila) return { motivo: 'NO_EXISTE' };
   const alumnoId = entrada.alumnoId ?? null;
   const { usos, usosDelAlumno } = await contarUsos(tx, fila.id, entrada.ahora, {

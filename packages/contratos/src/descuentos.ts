@@ -93,6 +93,18 @@ export function mensajeDeValorDeDescuento(tipo: TipoDescuento): string {
   return mensajeDelValor(tipo);
 }
 
+/**
+ * Un objeto estricto cuyo error por un campo de más lleva el nombre del campo (`creadoPor`, `academiaId`): `z.strictObject` informa un solo problema con la ruta vacía, y la web
+ * y las pruebas necesitan saber cuál sobra (criterios 4 y 6). Cada clave desconocida se valida con un esquema que siempre falla, así que su ruta es la de la clave.
+ */
+const campoDeMas = z.unknown().superRefine((_valor, contexto) => {
+  contexto.addIssue({ code: 'custom', message: 'Este campo no se admite.' });
+});
+
+function objetoEstricto<F extends z.ZodRawShape>(forma: F): z.ZodObject<F, z.core.$strict> {
+  return z.object(forma).catchall(campoDeMas);
+}
+
 const codigoNuevoSchema = z.string('El código debe ser un texto.').transform((texto, contexto) => {
   const normalizado = normalizarCodigoDescuento(texto);
   if (normalizado === null) {
@@ -159,20 +171,18 @@ function reglasDelAlta(
  * `POST /api/descuentos` (criterio 6): estricto. El `codigo` pasa por `normalizarCodigoDescuento` antes de validar (uno no válido es 400 en `codigo`); `usosPorAlumno` y
  * `planIds` van siempre, con `null` para «sin límite por alumno» y «todos los planes»; `activo` es `true` por omisión. La academia y quién lo crea salen de la sesión.
  */
-export const crearDescuentoSchema = z
-  .strictObject({
-    codigo: codigoNuevoSchema,
-    descripcion: descripcionSchema.optional(),
-    tipo: tipoDescuentoSchema,
-    valor: z.string('El valor debe ser un texto, por ejemplo "10" o "20.00".'),
-    fechaInicio: fechaDeVigenciaSchema,
-    fechaFin: fechaDeVigenciaSchema,
-    usosMaximos: usosMaximosSchema,
-    usosPorAlumno: usosPorAlumnoSchema.nullable(),
-    planIds: planIdsSchema.nullable(),
-    activo: z.boolean('El estado debe ser verdadero o falso.').optional(),
-  })
-  .superRefine(reglasDelAlta);
+export const crearDescuentoSchema = objetoEstricto({
+  codigo: codigoNuevoSchema,
+  descripcion: descripcionSchema.optional(),
+  tipo: tipoDescuentoSchema,
+  valor: z.string('El valor debe ser un texto, por ejemplo "10" o "20.00".'),
+  fechaInicio: fechaDeVigenciaSchema,
+  fechaFin: fechaDeVigenciaSchema,
+  usosMaximos: usosMaximosSchema,
+  usosPorAlumno: usosPorAlumnoSchema.nullable(),
+  planIds: planIdsSchema.nullable(),
+  activo: z.boolean('El estado debe ser verdadero o falso.').optional(),
+}).superRefine(reglasDelAlta);
 export type CrearDescuento = z.infer<typeof crearDescuentoSchema>;
 export type CrearDescuentoEntrada = z.input<typeof crearDescuentoSchema>;
 
@@ -181,41 +191,39 @@ export type CrearDescuentoEntrada = z.input<typeof crearDescuentoSchema>;
  * para quitarla (DT-34). Cambiar `tipo` exige mandar `valor` (DT-29). Las reglas que dependen de lo guardado (el valor contra el tipo guardado, las fechas contra las
  * guardadas, los usos máximos contra los usos) las comprueba el servicio con el resultado completo.
  */
-export const actualizarDescuentoSchema = z
-  .strictObject({
-    descripcion: descripcionSchema.nullable().optional(),
-    tipo: tipoDescuentoSchema.optional(),
-    valor: z.string('El valor debe ser un texto, por ejemplo "10" o "20.00".').optional(),
-    fechaInicio: fechaDeVigenciaSchema.optional(),
-    fechaFin: fechaDeVigenciaSchema.optional(),
-    usosMaximos: usosMaximosSchema.optional(),
-    usosPorAlumno: usosPorAlumnoSchema.nullable().optional(),
-    planIds: planIdsSchema.nullable().optional(),
-    activo: z.boolean('El estado debe ser verdadero o falso.').optional(),
-  })
-  .superRefine((datos, contexto) => {
-    if (datos.tipo !== undefined && datos.valor === undefined) {
-      contexto.addIssue({ code: 'custom', path: ['valor'], message: 'Si cambias el tipo, indica el valor.' });
-    }
-    if (datos.tipo !== undefined && datos.valor !== undefined && !esValorDeDescuento(datos.tipo, datos.valor)) {
-      contexto.addIssue({ code: 'custom', path: ['valor'], message: mensajeDelValor(datos.tipo) });
-    }
-    // Sin el tipo en el cuerpo, solo se comprueba la forma de un monto (el servicio lo compara con el tipo guardado).
-    if (datos.tipo === undefined && datos.valor !== undefined && !montoSchema.safeParse(datos.valor).success) {
-      contexto.addIssue({ code: 'custom', path: ['valor'], message: mensajeDelValor('MONTO_FIJO') });
-    }
-    if (datos.fechaInicio !== undefined && datos.fechaFin !== undefined && datos.fechaFin < datos.fechaInicio) {
-      contexto.addIssue({
-        code: 'custom',
-        path: ['fechaFin'],
-        message: 'La fecha final no puede ser anterior a la fecha inicial.',
-      });
-    }
-  });
+export const actualizarDescuentoSchema = objetoEstricto({
+  descripcion: descripcionSchema.nullable().optional(),
+  tipo: tipoDescuentoSchema.optional(),
+  valor: z.string('El valor debe ser un texto, por ejemplo "10" o "20.00".').optional(),
+  fechaInicio: fechaDeVigenciaSchema.optional(),
+  fechaFin: fechaDeVigenciaSchema.optional(),
+  usosMaximos: usosMaximosSchema.optional(),
+  usosPorAlumno: usosPorAlumnoSchema.nullable().optional(),
+  planIds: planIdsSchema.nullable().optional(),
+  activo: z.boolean('El estado debe ser verdadero o falso.').optional(),
+}).superRefine((datos, contexto) => {
+  if (datos.tipo !== undefined && datos.valor === undefined) {
+    contexto.addIssue({ code: 'custom', path: ['valor'], message: 'Si cambias el tipo, indica el valor.' });
+  }
+  if (datos.tipo !== undefined && datos.valor !== undefined && !esValorDeDescuento(datos.tipo, datos.valor)) {
+    contexto.addIssue({ code: 'custom', path: ['valor'], message: mensajeDelValor(datos.tipo) });
+  }
+  // Sin el tipo en el cuerpo, solo se comprueba la forma de un monto (el servicio lo compara con el tipo guardado).
+  if (datos.tipo === undefined && datos.valor !== undefined && !montoSchema.safeParse(datos.valor).success) {
+    contexto.addIssue({ code: 'custom', path: ['valor'], message: mensajeDelValor('MONTO_FIJO') });
+  }
+  if (datos.fechaInicio !== undefined && datos.fechaFin !== undefined && datos.fechaFin < datos.fechaInicio) {
+    contexto.addIssue({
+      code: 'custom',
+      path: ['fechaFin'],
+      message: 'La fecha final no puede ser anterior a la fecha inicial.',
+    });
+  }
+});
 export type ActualizarDescuento = z.infer<typeof actualizarDescuentoSchema>;
 
 /** `PUT /api/solicitudes/{id}/descuento` (criterio 21): el código que escribe la persona, estricto. */
-export const aplicarDescuentoSchema = z.strictObject({ codigo: codigoDescuentoEntradaSchema });
+export const aplicarDescuentoSchema = objetoEstricto({ codigo: codigoDescuentoEntradaSchema });
 export type AplicarDescuento = z.infer<typeof aplicarDescuentoSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
