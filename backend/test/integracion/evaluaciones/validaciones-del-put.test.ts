@@ -82,6 +82,36 @@ describe('validaciones del PUT de la evaluación (criterio 9)', () => {
     expect(await instantaneaDeTodasLasTablas([esc.e.A, esc.e.B])).toEqual(antes);
   });
 
+  it.each([
+    ['igual al de 25 m', { tiempo25m: 1845, tiempo50m: 1845 }],
+    ['menor que el de 25 m', { tiempo25m: 4020, tiempo50m: 1845 }],
+  ])(
+    'D-32: un tiempo de 50 m %s responde 400 SOLICITUD_INVALIDA con el campo tiempo50m y no escribe',
+    async (_nombre, tiempos) => {
+      const antes = await instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]);
+
+      const respuesta = await guardar(cuerpoEvaluacion(tiempos));
+
+      expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 300)).toEqual([
+        400,
+        'SOLICITUD_INVALIDA',
+      ]);
+      expect(camposConError(respuesta)).toEqual(['tiempo50m']);
+      expect(await instantaneaDeTodasLasTablas([esc.e.A, esc.e.B])).toEqual(antes);
+    },
+  );
+
+  it.each([
+    ['mayor que el de 25 m', { tiempo25m: 1845, tiempo50m: 4020 }],
+    ['sin el de 25 m', { tiempo25m: null, tiempo50m: 1000 }],
+    ['sin el de 50 m', { tiempo25m: 4020, tiempo50m: null }],
+  ])('D-32: los tiempos %s se aceptan con 200', async (_nombre, tiempos) => {
+    const respuesta = await guardar(cuerpoEvaluacion(tiempos));
+
+    expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
+    expect(await leerEvaluaciones(esc.e.A.id)).toHaveLength(1);
+  });
+
   it('una evaluación con los nueve campos en null responde 400 con el campo evaluacion', async () => {
     const respuesta = await guardar({ mes: '2026-11', ...TODO_NULO });
 

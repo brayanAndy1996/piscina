@@ -452,9 +452,9 @@ async function sembrar(): Promise<number> {
         const alumno = alumnos[0];
         if (!alumno) return false;
         await tx.$executeRaw`
-          INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, alergias, contacto_emergencia_nombre,
+          INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, contacto_emergencia_nombre,
                                       contacto_emergencia_telefono, creado_en, actualizado_en)
-          VALUES (${alumno.id}::uuid, ${delfinesId}::uuid, 'O_POSITIVO'::tipo_sangre, 'Ninguna conocida', 'Contacto de ejemplo',
+          VALUES (${alumno.id}::uuid, ${delfinesId}::uuid, 'O_POSITIVO'::tipo_sangre, 'Contacto de ejemplo',
                   '987000222', ${ahora}::timestamptz, ${ahora}::timestamptz)`;
         if (ejemplo.apoderado) {
           await tx.$executeRaw`
