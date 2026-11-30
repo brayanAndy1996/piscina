@@ -25,6 +25,7 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { ArchivosEnDosPasos, type ClavesDeLaFoto } from './archivos-en-dos-pasos';
 import { hayLugarEnElMes } from './dominio/limite';
+import { subidaVencida } from './dominio/limpieza';
 import type { AudienciaDeMultimedia } from './dominio/visibilidad';
 import { alumnoInactivo, claveYaUsada, limiteDeMultimedia, sinConsentimientoDeImagen, subidaEnCurso } from './errores';
 import { contarDelMes, leerAlumnoDelAdministrador, leerConsentimientoVigente, leerFotoVisible } from './lectura';
@@ -126,12 +127,18 @@ export class SubidaService {
     const reservada = await this.reservar(actor, audiencia, alumnoIdPedido, clave, reserva, ip);
     if (reservada.tipo === 'REPETIDA') return { multimedia: aMultimedia(reservada.foto), creada: false };
 
-    // 4. Los dos archivos, después de la reserva y antes de confirmar.
-    const guardados = await this.archivos.guardarLosDos(actor.academiaId, reserva.claves, foto, miniatura);
+    // 4. Los dos archivos, después de la reserva y antes de confirmar. Una subida que ya cumplió 15 minutos desde el `creado_en` de su fila no escribe nada (DT-22, criterio 33).
+    const guardados = await this.archivos.guardarLosDos(
+      actor.academiaId,
+      reserva.claves,
+      foto,
+      miniatura,
+      () => !subidaVencida(reservada.creadoEn, this.reloj.ahora()),
+    );
     if (!guardados.ok) {
-      if (await this.archivos.descartar(actor.academiaId, reserva.id)) {
-        await this.archivos.borrarYAnotar(actor.academiaId, [{ id: reserva.id, ...reserva.claves }]);
-      }
+      // Se descarta la fila y se borra lo que se haya escrito, sin anotar `archivos_borrados_en`: solo la tarea lo anota, pasado el margen (criterio 33).
+      await this.archivos.descartar(actor.academiaId, reserva.id);
+      await this.archivos.borrarSinAnotar(actor.academiaId, [reserva.claves]);
       // Un error nuevo y sin causa: el del almacén lleva la ruta. La respuesta es 500 `ERROR_INTERNO`.
       throw new Error('No se pudo guardar la foto.');
     }
@@ -150,8 +157,8 @@ export class SubidaService {
       return this.resolverConfirmacionIncierta(actor, reserva, error);
     }
     if (resultado.tipo === 'RECHAZADA') {
-      // La propia transacción dejó la fila `DESCARTADA`: ahora, ya confirmada, se borran los dos archivos.
-      await this.archivos.borrarYAnotar(actor.academiaId, [{ id: reserva.id, ...reserva.claves }]);
+      // La propia transacción dejó la fila `DESCARTADA`: ahora, ya confirmada, se borran los dos archivos, sin anotar (criterio 33).
+      await this.archivos.borrarSinAnotar(actor.academiaId, [reserva.claves]);
       throw resultado.error;
     }
     this.registro.info({ academiaId: actor.academiaId }, 'Foto guardada');
@@ -244,7 +251,7 @@ export class SubidaService {
     clave: string,
     reserva: Reserva,
     ip: string | null,
-  ): Promise<{ tipo: 'REPETIDA'; foto: FilaPublicaDeMultimedia } | { tipo: 'RESERVADA' }> {
+  ): Promise<{ tipo: 'REPETIDA'; foto: FilaPublicaDeMultimedia } | { tipo: 'RESERVADA'; creadoEn: Date }> {
     for (let intento = 0; ; intento++) {
       try {
         return await this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
@@ -258,7 +265,7 @@ export class SubidaService {
                     ${decision.mes.anio}::smallint, ${decision.mes.mes}::smallint, 'SUBIENDO'::estado_multimedia,
                     ${reserva.claves.archivoClave}, ${reserva.claves.miniaturaClave}, ${reserva.ancho}::smallint, ${reserva.alto}::smallint,
                     ${clave}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz)`;
-          return { tipo: 'RESERVADA' as const };
+          return { tipo: 'RESERVADA' as const, creadoEn: ahora };
         });
       } catch (error) {
         if (restriccionDeUnicidadViolada(error) === INDICE_DE_LA_CLAVE) {
@@ -343,7 +350,7 @@ export class SubidaService {
     }
     if (estado === 'SUBIENDO' || estado === 'OTRO') {
       if (await this.archivos.descartar(actor.academiaId, reserva.id)) {
-        await this.archivos.borrarYAnotar(actor.academiaId, [{ id: reserva.id, ...reserva.claves }]);
+        await this.archivos.borrarSinAnotar(actor.academiaId, [reserva.claves]);
       }
     }
     throw errorOriginal;

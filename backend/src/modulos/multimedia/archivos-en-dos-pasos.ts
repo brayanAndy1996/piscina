@@ -36,15 +36,21 @@ export class ArchivosEnDosPasos {
     this.registro.setContext(ArchivosEnDosPasos.name);
   }
 
-  /** Guarda la foto y, después, su miniatura (en ese orden, una tras otra). Devuelve el fallo en lugar de lanzarlo: el almacén lleva la ruta en sus errores. */
+  /**
+   * Guarda la foto y, después, su miniatura (en ese orden, una tras otra). Antes de cada escritura pregunta a `puedeEscribir` (DT-22: una subida vencida no escribe nada más). Devuelve
+   * el fallo en lugar de lanzarlo: el almacén lleva la ruta en sus errores.
+   */
   async guardarLosDos(
     academiaId: string,
     claves: ClavesDeLaFoto,
     foto: Buffer,
     miniatura: Buffer,
+    puedeEscribir: () => boolean,
   ): Promise<{ ok: true } | { ok: false; error: unknown }> {
     try {
+      if (!puedeEscribir()) throw new Error('La subida venció antes de guardar la foto.');
       await this.almacen.guardar(academiaId, claves.archivoClave, foto, 'image/jpeg');
+      if (!puedeEscribir()) throw new Error('La subida venció antes de guardar la miniatura.');
       await this.almacen.guardar(academiaId, claves.miniaturaClave, miniatura, 'image/jpeg');
       return { ok: true };
     } catch (error) {
@@ -65,7 +71,18 @@ export class ArchivosEnDosPasos {
   }
 
   /**
-   * Borra los dos archivos de cada foto (que ya está `ELIMINADA` o `DESCARTADA` y confirmada en la base) y, si los dos resolvieron, anota `archivos_borrados_en` en una transacción
+   * Borra los dos archivos de cada foto `DESCARTADA` sin anotar nada (criterio 33, DT-27): la subida o la revocación que la descartó no sabe si su subida todavía puede escribir, así
+   * que no da el borrado por hecho; solo la tarea de limpieza anota `archivos_borrados_en` de una `DESCARTADA`, pasado el margen. Un borrado que falla no cambia nada para quien llama.
+   */
+  async borrarSinAnotar(academiaId: string, fotos: readonly ClavesDeLaFoto[]): Promise<void> {
+    for (const foto of fotos) {
+      await this.borrarSinFallar(academiaId, foto.archivoClave);
+      await this.borrarSinFallar(academiaId, foto.miniaturaClave);
+    }
+  }
+
+  /**
+   * Borra los dos archivos de cada foto (que ya está `ELIMINADA`, o `DESCARTADA` pasado el margen, y confirmada en la base) y, si los dos resolvieron, anota `archivos_borrados_en` en una transacción
    * corta. Un borrado o una anotación que falla no cambia nada para quien llama: la fila queda con `archivos_borrados_en` nulo y la tarea de limpieza lo reintenta (criterio 25).
    */
   async borrarYAnotar(academiaId: string, fotos: readonly FotoConArchivos[]): Promise<void> {

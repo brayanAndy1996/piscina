@@ -103,7 +103,13 @@ export class ConsentimientoService {
       const alumno = await leerAlumnoDelAdministrador(tx, alumnoIdPedido);
       const vigente = await leerConsentimientoVigente(tx, alumno.id);
       if ((vigente === null && !aceptado) || vigente?.aceptado === aceptado) {
-        return { creada: false as const, vigente, eliminadas: [] as FotoConArchivos[], cantidad: 0 };
+        return {
+          creada: false as const,
+          vigente,
+          eliminadas: [] as FotoConArchivos[],
+          descartadas: [] as FotoConArchivos[],
+          cantidad: 0,
+        };
       }
 
       // DT-12: la hora es la de ahora, pero nunca igual ni anterior a la del vigente: el orden entre dos registros queda estricto con cualquier reloj.
@@ -120,6 +126,7 @@ export class ConsentimientoService {
 
       // Revocar (DR-6): las fotos visibles se eliminan y las que se estaban subiendo se descartan, en la misma transacción.
       let eliminadas: FotoConArchivos[] = [];
+      let descartadas: FotoConArchivos[] = [];
       let cantidad = 0;
       if (!aceptado) {
         const visibles = await tx.cliente.$queryRaw<{ id: string; archivo_clave: string; miniatura_clave: string }[]>`
@@ -132,11 +139,13 @@ export class ConsentimientoService {
            WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND estado = 'SUBIENDO'
           RETURNING id::text AS id, archivo_clave, miniatura_clave`;
         cantidad = visibles.length;
-        eliminadas = [...visibles, ...reservadas].map((fila) => ({
+        const conArchivos = (fila: { id: string; archivo_clave: string; miniatura_clave: string }) => ({
           id: fila.id,
           archivoClave: fila.archivo_clave,
           miniaturaClave: fila.miniatura_clave,
-        }));
+        });
+        eliminadas = visibles.map(conArchivos);
+        descartadas = reservadas.map(conArchivos);
       }
 
       await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
@@ -150,11 +159,13 @@ export class ConsentimientoService {
         ip,
       });
       const nuevo: ConsentimientoVigente = { aceptado, otorgadoPor, origen: 'RECEPCION', aceptadoEn };
-      return { creada: true as const, vigente: nuevo, eliminadas, cantidad };
+      return { creada: true as const, vigente: nuevo, eliminadas, descartadas, cantidad };
     });
 
-    // Después de confirmar: los archivos de las fotos eliminadas o descartadas. Un fallo no cambia la respuesta (la tarea lo reintenta).
+    // Después de confirmar: los archivos de las fotos eliminadas (se anotan) y de las descartadas, cuya subida todavía puede escribir: se borran sin anotar y solo la tarea lo anota,
+    // pasado el margen (criterio 33). Un fallo no cambia la respuesta (la tarea lo reintenta).
     if (resultado.eliminadas.length > 0) await this.archivos.borrarYAnotar(actor.academiaId, resultado.eliminadas);
+    if (resultado.descartadas.length > 0) await this.archivos.borrarSinAnotar(actor.academiaId, resultado.descartadas);
     return {
       respuesta: respuestaConsentimientoImagenSchema.parse({
         vigente: resultado.vigente === null ? null : aVigente(resultado.vigente),

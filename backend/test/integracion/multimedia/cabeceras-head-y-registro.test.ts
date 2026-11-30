@@ -172,6 +172,18 @@ describe('cabeceras, HEAD y registro técnico de las fotos (criterio 26)', () =>
     expect((await pedir(rutaLista(alumno.alumnoId))).status).toBe(200);
   });
 
+  it('la clave de idempotencia de la subida no sale en el registro técnico (la cabecera se redacta, ataque ronda 1, F-3)', async () => {
+    lineas.length = 0;
+    const clave = randomUUID();
+
+    const respuesta = await subirMultimedia(ctx, alumno.alumnoId, { cookie: sesiones.e1, clave });
+
+    expect(respuesta.status, respuesta.texto.slice(0, 200)).toBe(201);
+    expect(lineas.length, 'hubo líneas de registro que revisar').toBeGreaterThan(0);
+    expect(lineas.join('\n')).not.toContain(clave);
+    expect(lineas.join('\n')).toContain('[Redactado]');
+  });
+
   it('con el registro técnico en trace, ninguna línea de una subida, una lectura, un borrado o una vuelta de la tarea lleva nombres, claves, rutas del almacén, el cuerpo ni bytes de la imagen', async () => {
     lineas.length = 0;
     const subida = await subirMultimedia(ctx, alumno.alumnoId, { cookie: sesiones.e1 });
