@@ -1,4 +1,4 @@
-import { puede, type RespuestaInscripcionCreada } from '@aquagestion/contratos';
+import { type DescuentoAplicado, puede, type RespuestaInscripcionCreada } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
@@ -78,10 +78,13 @@ export type EstadoDeLaFoto = 'subiendo' | 'cargada' | 'fallo' | null;
  */
 export function ConfirmacionInscripcion({
   solicitud,
+  descuento = null,
   telefono,
   foto = null,
 }: {
   solicitud: Solicitud;
+  /** El descuento del código que usó la persona, si usó uno (015, DT-22): el 201 lo trae junto a la solicitud. */
+  descuento?: DescuentoAplicado | null;
   telefono: string | null;
   foto?: EstadoDeLaFoto;
 }) {
@@ -126,7 +129,7 @@ export function ConfirmacionInscripcion({
         </Link>
       </section>
 
-      <CuadroDeMonto cotizacion={solicitud.cotizacion} />
+      <CuadroDeMonto cotizacion={solicitud.cotizacion} descuento={descuento} />
 
       <p className="text-slate-800">
         Tu inscripción es para:{' '}
@@ -137,8 +140,8 @@ export function ConfirmacionInscripcion({
 
       <p className="text-slate-800">
         Tu cupo está reservado hasta el {formatearFechaHora(solicitud.reservaVenceEn)} (hora de Lima). Paga{' '}
-        {formatearSoles(solicitud.cotizacion.monto)} en recepción antes de esa hora para confirmar tu inscripción; si
-        no, el cupo se libera.{frasePorTelefono(telefono)}
+        {formatearSoles(descuento ? descuento.total : solicitud.cotizacion.monto)} en recepción antes de esa hora para
+        confirmar tu inscripción; si no, el cupo se libera.{frasePorTelefono(telefono)}
       </p>
     </div>
   );

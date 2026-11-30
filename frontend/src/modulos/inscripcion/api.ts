@@ -28,11 +28,12 @@ export async function obtenerFormulario(nombreCorto: string, mes: string) {
     .datos;
 }
 
+/** La cotización y, si la persona escribió un código que aplica, el descuento (015, criterio 18). */
 export async function cotizar(nombreCorto: string, datos: CotizarInscripcion) {
-  return (await enviarJson('POST', `${base(nombreCorto)}/cotizacion`, datos, respuestaCotizacionSchema, [200])).datos
-    .cotizacion;
+  return (await enviarJson('POST', `${base(nombreCorto)}/cotizacion`, datos, respuestaCotizacionSchema, [200])).datos;
 }
 
+/** El 201: la solicitud y, si hubo código, el descuento aplicado, junto a ella (015, DT-22). */
 export async function enviarInscripcion(nombreCorto: string, datos: EnviarInscripcion) {
-  return (await enviarJson('POST', base(nombreCorto), datos, respuestaInscripcionCreadaSchema, [201])).datos.solicitud;
+  return (await enviarJson('POST', base(nombreCorto), datos, respuestaInscripcionCreadaSchema, [201])).datos;
 }
