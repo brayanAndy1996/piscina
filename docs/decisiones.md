@@ -404,3 +404,15 @@ varias veces por historia.
 **Lo que no cambia:** las pruebas protegidas escritas antes de implementar, el ataque adversarial sobre la ruta
 crítica, las pruebas de integración contra un PostgreSQL real y la aprobación del responsable antes de escribir
 código y antes de unir a `main`.
+
+## D-32. Aviso médico, tiempos de la evaluación y observaciones
+
+**Fecha:** 30/11/2026. Responde a las preguntas abiertas de la 012 y la 013.
+
+**Decisión:**
+
+1. **Aviso médico.** Cuando el alumno no tiene alergias, el campo queda vacío; no se escribe «Ninguna conocida» ni
+   frases parecidas. El sistema no interpreta textos como «ninguna»: cualquier texto visible cuenta como aviso médico.
+   La semilla y el formulario se ajustan a esto.
+2. **Tiempos de la evaluación.** Si vienen el tiempo de 25 m y el de 50 m, el de 50 m debe ser mayor que el de 25 m.
+3. **Observaciones y motivos de la evaluación.** Van en una sola línea, como ya funciona.

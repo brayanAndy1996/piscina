@@ -34,6 +34,11 @@ export const tiempoEnCentesimasSchema = z
   .min(TIEMPO_MINIMO_CS, 'El tiempo debe ser de al menos 1,00 segundo.')
   .max(TIEMPO_MAXIMO_CS, 'El tiempo debe ser menor de 10 minutos.');
 
+/** `true` si es un tiempo que cumple su esquema: el orden entre 25 m y 50 m solo se juzga entre tiempos válidos (un tiempo fuera de rango ya tiene su propio error). */
+function tiempoValido(tiempo: number | null): tiempo is number {
+  return tiempo !== null && Number.isInteger(tiempo) && tiempo >= TIEMPO_MINIMO_CS && tiempo <= TIEMPO_MAXIMO_CS;
+}
+
 /** Un nivel de la escala (Básico, Intermedio o Avanzado) o `null`, que se muestra «Sin evaluar» (D-12). */
 const nivelOpcionalSchema = nivelNatacionSchema.nullable();
 
@@ -73,7 +78,7 @@ export type CampoDeLaEvaluacion = (typeof CAMPOS_DE_LA_EVALUACION)[number];
 
 /**
  * `PUT /api/mis-alumnos/{id}/evaluacion` (criterio 7): el mes (que tiene que ser el mes en curso de Lima) y los nueve campos, cada uno puede ser `null`. Estricto: el alumno,
- * el entrenador, la academia, el año y el id no se aceptan del cliente. Una evaluación con los nueve campos en `null` no vale (campo `evaluacion`). Las observaciones se guardan
+ * el entrenador, la academia, el año y el id no se aceptan del cliente. Una evaluación con los nueve campos en `null` no vale (campo `evaluacion`). Si vienen los dos tiempos, el de 50 m es mayor que el de 25 m (D-32, campo `tiempo50m`). Las observaciones se guardan
  * recortadas.
  */
 export const guardarEvaluacionSchema = z
@@ -81,7 +86,14 @@ export const guardarEvaluacionSchema = z
   .refine((datos) => CAMPOS_DE_LA_EVALUACION.some((campo) => datos[campo] !== null), {
     path: ['evaluacion'],
     message: 'La evaluación necesita al menos un dato.',
-  });
+  })
+  .refine(
+    (datos) => !(tiempoValido(datos.tiempo25m) && tiempoValido(datos.tiempo50m)) || datos.tiempo50m > datos.tiempo25m,
+    {
+      path: ['tiempo50m'],
+      message: 'El tiempo de 50 m debe ser mayor que el de 25 m.',
+    },
+  );
 export type GuardarEvaluacion = z.infer<typeof guardarEvaluacionSchema>;
 
 /** Una evaluación guardada, tal como la devuelve el `PUT` (criterio 7). `actualizadaEn` en ISO 8601 UTC. */

@@ -109,6 +109,8 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
   /** Al escribir en un campo se quita su error y el de «la evaluación necesita al menos un dato». */
   const limpiar = (campo: keyof CamposDeLaEvaluacion) => {
     clearErrors(campo);
+    // El error de «50 m mayor que 25 m» sale en el campo de 50 m: al corregir cualquiera de los dos tiempos se quita.
+    if (campo === 'tiempo25m') clearErrors('tiempo50m');
     clearErrors('root.evaluacion');
   };
 

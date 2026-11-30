@@ -49,6 +49,23 @@ describe('armarEvaluacion', () => {
     expect(!resultado.ok && resultado.errores.map((e) => e.campo)).toEqual(['tiempo50m']);
   });
 
+  it('un tiempo de 50 m igual o menor que el de 25 m da el error junto al campo de 50 m (D-32)', () => {
+    for (const tiempo50m of ['18,45', '10,00']) {
+      const resultado = armarEvaluacion({ ...CAMPOS_VACIOS, tiempo25m: '18,45', tiempo50m }, MES);
+
+      expect(resultado).toEqual({
+        ok: false,
+        errores: [{ campo: 'tiempo50m', mensaje: 'El tiempo de 50 m debe ser mayor que el de 25 m.' }],
+      });
+    }
+  });
+
+  it('un tiempo de 50 m mayor que el de 25 m se acepta (D-32)', () => {
+    const resultado = armarEvaluacion({ ...CAMPOS_VACIOS, tiempo25m: '18,45', tiempo50m: '18,46' }, MES);
+
+    expect(resultado.ok && [resultado.datos.tiempo25m, resultado.datos.tiempo50m]).toEqual([1845, 1846]);
+  });
+
   it('un tiempo fuera del rango del esquema da el mensaje del esquema en su campo', () => {
     const resultado = armarEvaluacion({ ...CAMPOS_VACIOS, tiempo25m: '0,50' }, MES);
     expect(resultado).toEqual({

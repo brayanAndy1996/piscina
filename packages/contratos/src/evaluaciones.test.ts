@@ -234,6 +234,38 @@ describe('guardarEvaluacionSchema (criterios 7, 9 y 26)', () => {
       expect(guardarEvaluacionSchema.safeParse({ ...cuerpoValido, ...sobre }).success).toBe(true);
     }
   });
+
+  describe('el tiempo de 50 m es mayor que el de 25 m (D-32)', () => {
+    it.each([
+      ['igual al de 25 m', { tiempo25m: 1845, tiempo50m: 1845 }],
+      ['menor que el de 25 m', { tiempo25m: 4020, tiempo50m: 1845 }],
+      ['una centésima menor', { tiempo25m: 2000, tiempo50m: 1999 }],
+    ])('rechaza un tiempo de 50 m %s, con el campo tiempo50m', (_nombre, tiempos) => {
+      const resultado = guardarEvaluacionSchema.safeParse({ ...cuerpoValido, ...tiempos });
+
+      expect(resultado.success).toBe(false);
+      expect(resultado.error?.issues.map((problema) => problema.path.join('.'))).toEqual(['tiempo50m']);
+      expect(resultado.error?.issues[0]?.message).toBe('El tiempo de 50 m debe ser mayor que el de 25 m.');
+    });
+
+    it.each([
+      ['mayor que el de 25 m', { tiempo25m: 1845, tiempo50m: 4020 }],
+      ['una centésima mayor', { tiempo25m: 2000, tiempo50m: 2001 }],
+      ['sin el de 25 m', { tiempo25m: null, tiempo50m: 1000 }],
+      ['sin el de 50 m', { tiempo25m: 4020, tiempo50m: null }],
+      ['sin ninguno de los dos', { tiempo25m: null, tiempo50m: null }],
+    ])('acepta los tiempos %s', (_nombre, tiempos) => {
+      expect(guardarEvaluacionSchema.safeParse({ ...cuerpoValido, ...tiempos }).success).toBe(true);
+    });
+
+    it('con un tiempo fuera de rango da el error de rango y no el de orden', () => {
+      const resultado = guardarEvaluacionSchema.safeParse({ ...cuerpoValido, tiempo25m: 2000, tiempo50m: 99 });
+
+      expect(resultado.error?.issues.map((problema) => problema.message)).toEqual([
+        'El tiempo debe ser de al menos 1,00 segundo.',
+      ]);
+    });
+  });
 });
 
 describe('recomendarNivelSchema, rechazarCambioNivelSchema y aprobarCambioNivelSchema (criterios 14, 17 y 18)', () => {
