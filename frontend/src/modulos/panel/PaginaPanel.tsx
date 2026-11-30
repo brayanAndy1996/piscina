@@ -124,6 +124,13 @@ const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/planes',
   },
   {
+    permiso: 'CREAR_CODIGOS_DESCUENTO',
+    texto: 'Códigos de descuento',
+    descripcion:
+      'Crea y controla los códigos de descuento: el valor, las fechas, los usos y los planes, y cuánto se descontó.',
+    ruta: () => '/panel/descuentos',
+  },
+  {
     permiso: 'CONFIGURAR_PLANES_HORARIOS_AFORO',
     texto: 'Clases y horarios',
     descripcion: 'Arma la semana: el nivel, el día, la hora, el entrenador y el aforo de cada clase.',

@@ -2,6 +2,7 @@ import {
   type ClasePublica,
   cotizarInscripcionSchema,
   type Cotizacion,
+  type DescuentoAplicado,
   enviarInscripcionSchema,
   type MesesInscripcion,
   NOMBRE_DIA,
@@ -19,6 +20,7 @@ import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearDiaYMes, formatearMes, mesSiguiente, nombreDelMes } from '../../lib/fechas';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
+import { mensajeDeDescuento } from '../descuentos/formato';
 import { useFotoElegida, useSubirFoto } from '../foto/hooks';
 import {
   CAMPOS_INICIALES,
@@ -50,8 +52,6 @@ import { PasoMes } from './pasos/PasoMes';
 import { PasoPlan } from './pasos/PasoPlan';
 import { PasoResumen } from './pasos/PasoResumen';
 import { mensajeDeError } from './pasos/comun';
-
-type Solicitud = RespuestaInscripcionCreada['solicitud'];
 
 /**
  * `/a/{nombreCorto}/inscripcion`: el formulario público de inscripción (HU-01, HU-02; criterio 43 de 005), sin sesión, para el celular y
@@ -123,6 +123,8 @@ interface DetalleDeError {
   texto: string;
   /** Si la persona ya tiene una solicitud o puede consultarla, un enlace a la consulta con código y DNI. */
   conConsulta: boolean;
+  /** El código de descuento ya no se puede aplicar al enviar: se ofrece seguir sin él (015, criterio 34). */
+  sinCodigo?: boolean;
 }
 
 function Asistente({
@@ -143,7 +145,10 @@ function Asistente({
   const [pasoActual, setPaso] = useState<Paso>(conElegirMes ? 'mes' : 'datos');
   const [recargandoMeses, setRecargandoMeses] = useState(false);
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
-  const [creada, setCreada] = useState<Solicitud | null>(null);
+  const [creada, setCreada] = useState<RespuestaInscripcionCreada | null>(null);
+  // El descuento del código aplicado (lo decide la API, la web solo lo muestra) y el motivo si la API no aceptó el último código (015, criterio 34).
+  const [descuento, setDescuento] = useState<DescuentoAplicado | null>(null);
+  const [errorCodigo, setErrorCodigo] = useState<string | null>(null);
   const [llenas, setLlenas] = useState<ClasePublica[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<DetalleDeError | null>(null);
@@ -339,13 +344,22 @@ function Asistente({
 
   // --- Cotización ----------------------------------------------------------------------------------------------------------------
 
-  const pedirCotizacion = (alTerminar: (nueva: Cotizacion) => void) => {
+  /**
+   * Pide la cotización con el código aplicado (o sin código). Si la API no acepta el código y quien llama dio `alFallarElCodigo`, le pasa el
+   * mensaje del motivo (DR-10); los demás errores siguen el camino de siempre.
+   */
+  const pedirCotizacion = (
+    codigo: string | null,
+    alTerminar: (respuesta: { cotizacion: Cotizacion; descuento?: DescuentoAplicado | undefined }) => void,
+    alFallarElCodigo?: (mensaje: string) => void,
+  ) => {
     const campos = getValues();
     const pedido = cotizarInscripcionSchema.safeParse({
       planId: campos.inscripcion.planId,
       nivel: campos.alumno.nivel,
       claseIds: campos.inscripcion.claseIds,
       ...(mesElegido !== null ? { mes: mesElegido } : {}),
+      ...(codigo ? { codigoDescuento: codigo } : {}),
     });
     if (!pedido.success) {
       marcarErrores(
@@ -358,6 +372,11 @@ function Asistente({
     cotizar.mutate(pedido.data, {
       onSuccess: alTerminar,
       onError: (falla) => {
+        const motivo = mensajeDeDescuento(falla);
+        if (motivo !== null && alFallarElCodigo) {
+          alFallarElCodigo(motivo);
+          return;
+        }
         if (atenderErrorDeSeleccion(falla)) return;
         setError({
           texto: esErrorDeApi(falla, 429)
@@ -367,6 +386,61 @@ function Asistente({
         });
       },
     });
+  };
+
+  /**
+   * Cotiza al salir del paso del plan. Si había un código aplicado y la API ya no lo acepta con la elección nueva (otro plan, otra fecha), sigue
+   * sin él y se lo dice en el resumen: la cotización sin código es siempre válida (015, criterio 34).
+   */
+  const cotizarYSeguir = (codigo: string | null) => {
+    pedirCotizacion(
+      codigo,
+      (respuesta) => {
+        setCotizacion(respuesta.cotizacion);
+        setDescuento(respuesta.descuento ?? null);
+        irA('foto');
+      },
+      (motivo) => {
+        setDescuento(null);
+        setErrorCodigo(`${motivo} Seguimos sin descuento.`);
+        cotizarYSeguir(null);
+      },
+    );
+  };
+
+  const aplicarCodigo = (texto: string) => {
+    setErrorCodigo(null);
+    setError(null);
+    pedirCotizacion(
+      texto,
+      (respuesta) => {
+        setCotizacion(respuesta.cotizacion);
+        setDescuento(respuesta.descuento ?? null);
+        setPideConfirmar(false);
+        setAviso(null);
+      },
+      (motivo) => setErrorCodigo(motivo),
+    );
+  };
+
+  const quitarCodigo = () => {
+    setDescuento(null);
+    setErrorCodigo(null);
+    setPideConfirmar(false);
+    setAviso(null);
+  };
+
+  /** Ya en el envío: el código dejó de aplicar (venció, se agotó…). Se sigue con el total sin descuento, que la persona confirma de nuevo. */
+  const continuarSinCodigo = () => {
+    setDescuento(null);
+    setErrorCodigo(null);
+    setError(null);
+    setPideConfirmar(true);
+    setAviso(
+      cotizacion
+        ? `Quitamos el código. El total ahora es ${formatearSoles(cotizacion.monto)}. Revisa y confirma para enviar.`
+        : 'Quitamos el código.',
+    );
   };
 
   // --- Envío ---------------------------------------------------------------------------------------------------------------------
@@ -393,15 +467,21 @@ function Asistente({
       });
       return;
     }
+    const motivoDelCodigo = mensajeDeDescuento(falla);
+    if (motivoDelCodigo !== null) {
+      setError({ texto: `${motivoDelCodigo} Puedes continuar sin el código.`, conConsulta: false, sinCodigo: true });
+      return;
+    }
     if (esErrorDeApi(falla, 409, 'MONTO_CAMBIO')) {
       const nueva = cotizacionDeMontoCambio(falla.detalles);
       if (nueva) {
-        const anterior = cotizacion?.monto;
-        setCotizacion(nueva);
+        const anterior = descuento ? descuento.total : cotizacion?.monto;
+        setCotizacion(nueva.cotizacion);
+        setDescuento(nueva.descuento);
         setPideConfirmar(true);
         setError(null);
         setAviso(
-          `${falla.message} ${anterior ? `Antes: ${formatearSoles(anterior)}. ` : ''}Ahora: ${formatearSoles(nueva.monto)}.`,
+          `${falla.message} ${anterior ? `Antes: ${formatearSoles(anterior)}. ` : ''}Ahora: ${formatearSoles(nueva.descuento ? nueva.descuento.total : nueva.cotizacion.monto)}.`,
         );
         return;
       }
@@ -458,7 +538,8 @@ function Asistente({
       construirEnvio(campos, {
         claveIdempotencia: claveDeEnvio,
         mes: cotizacion.mes,
-        montoMostrado: cotizacion.monto,
+        montoMostrado: descuento ? descuento.total : cotizacion.monto,
+        codigoDescuento: descuento?.codigo ?? null,
         version: textosVigentes.version,
         menor,
       }),
@@ -474,14 +555,14 @@ function Asistente({
     setAviso(null);
     setError(null);
     enviar.mutate(validado.data, {
-      onSuccess: (solicitud) => {
+      onSuccess: ({ solicitud, descuento: descuentoAplicado }) => {
         // La foto se sube una sola vez, con el token del 201. Pase lo que pase con ella, la solicitud ya quedó creada: la página
         // muestra el código y el enlace (criterio 43). El token no sale de la memoria de la página.
         if (fotoElegida.foto) subirFoto.mutate({ token: solicitud.token, archivo: fotoElegida.foto.archivo });
         fotoElegida.elegir(null);
         // Lo escrito no se queda en la página: solo el código y el enlace.
         form.reset({ ...CAMPOS_INICIALES, inscripcion: { ...CAMPOS_INICIALES.inscripcion, mes: mesElegido ?? '' } });
-        setCreada(solicitud);
+        setCreada({ solicitud, ...(descuentoAplicado ? { descuento: descuentoAplicado } : {}) });
       },
       onError: atenderErrorDeEnvio,
     });
@@ -498,10 +579,8 @@ function Asistente({
     }
     if (paso === 'plan') {
       setPideConfirmar(false);
-      pedirCotizacion((nueva) => {
-        setCotizacion(nueva);
-        irA('foto');
-      });
+      setErrorCodigo(null);
+      cotizarYSeguir(descuento?.codigo ?? null);
       return;
     }
     if (paso === 'resumen') {
@@ -525,7 +604,14 @@ function Asistente({
         : subirFoto.isError
           ? 'fallo'
           : null;
-    return <ConfirmacionInscripcion solicitud={creada} telefono={telefonoAcademia} foto={foto} />;
+    return (
+      <ConfirmacionInscripcion
+        solicitud={creada.solicitud}
+        descuento={creada.descuento ?? null}
+        telefono={telefonoAcademia}
+        foto={foto}
+      />
+    );
   }
 
   // Sin la oferta del mes elegido no se puede seguir: en los demás pasos se espera aquí (o se reintenta); en el del mes, el botón espera.
@@ -636,6 +722,13 @@ function Asistente({
               plan={plan}
               clases={elegidas}
               cotizacion={cotizacion}
+              descuento={descuento}
+              codigo={{
+                ocupado: cotizar.isPending || enviar.isPending,
+                error: errorCodigo,
+                alAplicar: aplicarCodigo,
+                alQuitar: quitarCodigo,
+              }}
               menor={menor}
               textos={textosVigentes.textos}
             />
@@ -645,6 +738,11 @@ function Asistente({
         {error ? (
           <div className="space-y-2">
             <Alerta>{error.texto}</Alerta>
+            {error.sinCodigo ? (
+              <button type="button" onClick={continuarSinCodigo} className={ESTILO_BOTON.secundario}>
+                Continuar sin el código
+              </button>
+            ) : null}
             {error.conConsulta ? (
               <p className="text-sm text-slate-700">
                 <Link to={`/a/${encodeURIComponent(nombreCorto)}/solicitud`} className="text-sky-800 underline">

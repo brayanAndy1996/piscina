@@ -95,6 +95,7 @@ export class RenovacionComprobanteService {
       planId: datos.planId,
       claseIds: datos.claseIds,
       via: { tipo: 'COMPROBANTE', datos, numeroNormalizado, pagoId, comprobanteClave: clave },
+      ...(datos.codigoDescuento === undefined ? {} : { codigoDescuento: datos.codigoDescuento }),
     };
 
     // Lectura corta (actor, alumno y clave): una clave repetida responde sin procesar la imagen.

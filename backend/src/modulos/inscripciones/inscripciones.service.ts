@@ -4,6 +4,7 @@ import {
   type ClasePublica,
   type Cotizacion,
   type CotizarInscripcion,
+  type DescuentoAplicado,
   type DiaSemana,
   esMenorDeEdad,
   type EnviarInscripcion,
@@ -35,6 +36,7 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearClasesParaCupo } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { cotizarDescuento, type DescuentoLeido, exigirDescuento } from '../descuentos/aplicacion';
 import { type ClaseElegida, cuposParaInscripcionNueva, vencimientoDeReservaDelMes } from '../matriculas';
 import { cotizarRenovacion } from '../mensualidades/dominio/cotizacion';
 import {
@@ -46,6 +48,7 @@ import {
   textoDelMes,
   ventanaDeRenovacion,
 } from '../mensualidades/dominio/ventana';
+import { descuentoAplicadoDe } from '../pagos/dominio/total';
 import { estadoDelPlan, compararPlanes } from '../planes/dominio/plan';
 import { cotizarInscripcion } from './dominio/cotizacion';
 import { hashDeToken, nuevoCodigo, nuevoToken } from './dominio/codigos';
@@ -243,7 +246,10 @@ export class InscripcionesService {
       if (errores.length > 0) throw seleccionNoValida(errores);
       const cotizacion = cotizarDelMes(plan, clasesElegidas(clases, datos.claseIds), mesElegido, mesActual, ahora);
       if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
-      return { cotizacion };
+      if (datos.codigoDescuento === undefined) return { cotizacion };
+      // El código (015, criterio 18): después de las comprobaciones de la 005 y la 010d, sin bloquear ni escribir y sin `LIMITE_DEL_ALUMNO` (no se conoce al alumno).
+      const descuento = await cotizarDescuento(tx, { texto: datos.codigoDescuento, planId: plan.id, ahora });
+      return { cotizacion, descuento: descuentoDeLaCotizacion(plan, cotizacion, descuento) };
     });
   }
 
@@ -286,6 +292,8 @@ export class InscripcionesService {
         reservaVenceEn: creada.reservaVenceEn.toISOString(),
         cotizacion: creada.cotizacion,
       },
+      // Solo si hubo código (015, criterio 19, DT-22): sin código, el 201 es el de hoy.
+      ...(creada.descuento === undefined ? {} : { descuento: creada.descuento }),
     };
     // Después de confirmar (D-05, D-19) y sin esperar: ni un proveedor lento ni un fallo del correo cambian la respuesta.
     this.enviarCorreos(academia, datos, respuesta.solicitud.codigo, respuesta.solicitud.enlace);
@@ -408,10 +416,23 @@ export class InscripcionesService {
     const llenas = bloqueadas.filter((clase) => (cupos.get(clase.id) ?? 0) < 1).map((clase) => clase.id);
     if (llenas.length > 0) throw sinCupo(claseIds.filter((id) => llenas.includes(id)));
 
-    // 9. El monto que vio el cliente es el que se guarda.
-    if (!montosIguales(datos.inscripcion.montoMostrado, cotizacion.monto)) throw montoCambio(cotizacion);
+    // 9. El código de descuento (015, criterio 19), si lo hay: con las clases ya bloqueadas, el código se bloquea (`FOR UPDATE`), se valida con «ahora», el plan y el
+    //    alumno (sus usos, si ya existe por su DNI) y se cuentan los usos con el código bloqueado. Va después de `SIN_CUPO` y antes de `MONTO_CAMBIO`; antes de la caja.
+    const codigoDescuento = datos.inscripcion.codigoDescuento;
+    const descuento =
+      codigoDescuento === undefined
+        ? null
+        : await exigirDescuento(tx, { texto: codigoDescuento, planId, alumnoId: cliente?.id ?? null, ahora });
+    const descuentoMostrado = descuento === null ? undefined : descuentoDeLaCotizacion(plan, cotizacion, descuento);
 
-    // 10. Escrituras.
+    // 10. El monto que vio el cliente es el que se guarda: el total con el descuento, si hay (criterio 13: `totalACobrar` lo decide).
+    if (descuentoMostrado === undefined) {
+      if (!montosIguales(datos.inscripcion.montoMostrado, cotizacion.monto)) throw montoCambio(cotizacion);
+    } else if (!montosIguales(datos.inscripcion.montoMostrado, descuentoMostrado.total)) {
+      throw montoCambio(cotizacion, descuentoMostrado);
+    }
+
+    // 11. Escrituras.
     // Las 24 horas o el fin del mes de la matrícula en Lima, lo que ocurra primero (criterio 54 de 005; 010d, DT-7): nunca una reserva que cruce el
     // mes de la matrícula. Para M+1 son siempre las 24 horas.
     const reservaVenceEn = vencimientoDeReservaDelMes(ahora, mesDeTexto(mesElegido));
@@ -425,7 +446,17 @@ export class InscripcionesService {
       registradaPor: actor?.id ?? null,
       ahora,
     });
-    await this.crearMatricula(tx, { alumnoId, solicitudId, planId, plan, cotizacion, claseIds, reservaVenceEn, ahora });
+    await this.crearMatricula(tx, {
+      alumnoId,
+      solicitudId,
+      planId,
+      plan,
+      cotizacion,
+      claseIds,
+      reservaVenceEn,
+      ahora,
+      descuento,
+    });
     await this.crearConsentimientos(tx, { alumnoId, solicitudId, datos, menor, ipOrigen, ahora });
     await this.auditoria.registrarEnAcademia(tx, {
       // Quien inscribe desde recepción es un usuario de la academia (007, criterio 34 c); el público, `PUBLICO`.
@@ -444,10 +475,23 @@ export class InscripcionesService {
         esProporcional: cotizacion.esProporcional,
         menorDeEdad: menor,
         reservaVenceEn: reservaVenceEn.toISOString(),
+        // El descuento aplicado (015, criterio 19): el id del código y lo que ve la persona. Sin descuento, la clave no existe.
+        ...(descuento === null || descuentoMostrado === undefined
+          ? {}
+          : {
+              descuento: {
+                descuentoId: descuento.id,
+                codigo: descuentoMostrado.codigo,
+                tipo: descuentoMostrado.tipo,
+                valor: descuentoMostrado.valor,
+                montoDescontado: descuentoMostrado.montoDescontado,
+                total: descuentoMostrado.total,
+              },
+            }),
       },
       ip: ipOrigen,
     });
-    return { codigo, token, reservaVenceEn, cotizacion };
+    return { codigo, token, reservaVenceEn, cotizacion, descuento: descuentoMostrado };
   }
 
   /**
@@ -658,19 +702,23 @@ export class InscripcionesService {
       claseIds: readonly string[];
       reservaVenceEn: Date;
       ahora: Date;
+      /** El descuento aplicado (015, criterio 2): se escribe con la matrícula, las tres columnas a la vez. */
+      descuento: DescuentoLeido | null;
     },
   ): Promise<void> {
-    const { cotizacion, plan, ahora } = datos;
+    const { cotizacion, plan, ahora, descuento } = datos;
     const [anio = '0', mes = '0'] = cotizacion.mes.split('-');
     const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
       INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
                               clases_usadas, es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado,
-                              reserva_vence_en, creado_en, actualizado_en)
+                              reserva_vence_en, creado_en, actualizado_en, descuento_id, descuento_tipo, descuento_valor)
       VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.alumnoId}::uuid, ${datos.planId}::uuid, ${datos.solicitudId}::uuid,
               ${Number(anio)}::smallint, ${Number(mes)}::smallint, ${cotizacion.fechaInicio}::date, ${cotizacion.fechaFin}::date,
               ${cotizacion.clasesTotales}::smallint, 0, ${cotizacion.esProporcional}, ${aDecimal(plan.precio)}::numeric(10,2),
               ${plan.clasesPorMes}::smallint, ${aDecimal(cotizacion.monto)}::numeric(10,2), 'RESERVADA'::estado_matricula,
-              ${datos.reservaVenceEn}::timestamptz, ${ahora}::timestamptz, ${ahora}::timestamptz)
+              ${datos.reservaVenceEn}::timestamptz, ${ahora}::timestamptz, ${ahora}::timestamptz,
+              ${descuento?.id ?? null}::uuid, ${descuento?.tipo ?? null}::tipo_descuento,
+              ${descuento === null ? null : descuento.valor.toFixed(2)}::numeric(10,2))
       RETURNING id::text AS id`;
     const matricula = filas[0];
     if (!matricula) throw new Error('La inserción de la matrícula no devolvió ninguna fila.');
@@ -772,6 +820,32 @@ interface ResultadoDelEnvio {
   token: string;
   reservaVenceEn: Date;
   cotizacion: Cotizacion;
+  /** Solo si hubo código (015): lo que ve la persona, con los tres montos de `totalACobrar`. */
+  descuento?: DescuentoAplicado;
+}
+
+/**
+ * El descuento de una cotización (015, criterio 18): el código, su tipo y su valor, y los tres montos de `totalACobrar` sobre el valor exacto `precio × clases ÷ clasesPorMes` (D-03): sin
+ * redondear antes, una sola vez al final, y nunca menos de S/ 1. La cotización conserva su `monto` (el total sin descuento).
+ */
+function descuentoDeLaCotizacion(
+  plan: PlanLeido,
+  cotizacion: Cotizacion,
+  descuento: DescuentoLeido,
+): DescuentoAplicado {
+  const aplicado = descuentoAplicadoDe(
+    {
+      montoCalculado: aDecimal(cotizacion.monto),
+      montoAjustado: null,
+      descuento: { tipo: descuento.tipo, valor: descuento.valor },
+      precioPlan: aDecimal(plan.precio),
+      clasesPorMesPlan: plan.clasesPorMes,
+      clasesTotales: cotizacion.clasesTotales,
+    },
+    descuento.codigo,
+  );
+  if (aplicado === undefined) throw new Error('El descuento de la cotización no se pudo calcular.');
+  return aplicado;
 }
 
 /** ¿Se ofrece el plan para ese nivel en esa fecha (hoy para M, el día 1 para M+1; la de Lima)? Activo, vigente ese día y con el nivel entre los que aplica. */

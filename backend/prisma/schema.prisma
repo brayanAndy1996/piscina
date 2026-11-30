@@ -88,6 +88,7 @@ model Academia {
   evaluaciones           Evaluacion[]
   solicitudesCambioNivel SolicitudCambioNivel[]
   multimedia             Multimedia[]
+  descuentos             Descuento[]
 
   @@map("academias")
 }
@@ -198,6 +199,7 @@ model Usuario {
   multimediaSubida           Multimedia[]           @relation("MultimediaSubidaPor")
   multimediaEliminada        Multimedia[]           @relation("MultimediaEliminadaPor")
   consentimientosRegistrados Consentimiento[]       @relation("ConsentimientoRegistradoPor")
+  descuentosCreados          Descuento[]            @relation("DescuentoCreadoPor")
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -521,6 +523,10 @@ model Matricula {
   motivoAjuste     String?         @map("motivo_ajuste")
   estado           EstadoMatricula
   reservaVenceEn   DateTime?       @map("reserva_vence_en") @db.Timestamptz(3)
+  /// Historia 015: el descuento aplicado (el código y el tipo y valor que tenía al aplicarse). Las tres columnas son nulas o no nulas a la vez (`matriculas_descuento_completo`).
+  descuentoId      String?         @map("descuento_id") @db.Uuid
+  descuentoTipo    TipoDescuento?  @map("descuento_tipo")
+  descuentoValor   Decimal?        @map("descuento_valor") @db.Decimal(10, 2)
   creadoEn         DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn    DateTime        @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
@@ -528,6 +534,7 @@ model Matricula {
   alumno        Alumno                @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   plan          Plan                  @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   solicitud     SolicitudInscripcion? @relation(fields: [academiaId, solicitudId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  descuento     Descuento?            @relation(fields: [academiaId, descuentoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   clases        MatriculaClase[]
   pagos         Pago[]
   asistencias   Asistencia[]
@@ -954,4 +961,42 @@ model Multimedia {
   @@unique([academiaId, miniaturaClave], map: "multimedia_miniatura_clave_key")
   @@index([academiaId, subidoPor])
   @@map("multimedia")
+}
+
+enum TipoDescuento {
+  PORCENTAJE
+  MONTO_FIJO
+
+  @@map("tipo_descuento")
+}
+
+/// Un código de descuento de la academia (015, HU-10, RN-12, D-03). Nunca se borra: se desactiva. El texto va normalizado (`A`-`Z` y `0`-`9`, de 4 a 20) y es único por academia
+/// también entre los inactivos (`descuentos_academia_id_codigo_key`). `plan_ids` nulo es «todos los planes»; un trigger exige que sean planes de la misma academia. Los usos no
+/// se guardan: se cuentan con las matrículas (`matriculas.descuento_id`). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de lo editable; los CHECK, el trigger, las
+/// políticas de RLS y los privilegios van a mano en la migración.
+model Descuento {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId    String        @map("academia_id") @db.Uuid
+  codigo        String
+  descripcion   String?
+  tipo          TipoDescuento
+  valor         Decimal       @db.Decimal(10, 2)
+  fechaInicio   DateTime      @map("fecha_inicio") @db.Date
+  fechaFin      DateTime      @map("fecha_fin") @db.Date
+  usosMaximos   Int           @map("usos_maximos")
+  usosPorAlumno Int?          @map("usos_por_alumno") @db.SmallInt
+  planIds       String[]      @map("plan_ids") @db.Uuid
+  activo        Boolean
+  creadoPor     String        @map("creado_por") @db.Uuid
+  creadoEn      DateTime      @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime      @map("actualizado_en") @db.Timestamptz(3)
+
+  academia   Academia    @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creador    Usuario     @relation("DescuentoCreadoPor", fields: [academiaId, creadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  matriculas Matricula[]
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, codigo], map: "descuentos_academia_id_codigo_key")
+  @@index([academiaId, creadoEn, id], map: "descuentos_academia_id_creado_en_idx")
+  @@map("descuentos")
 }

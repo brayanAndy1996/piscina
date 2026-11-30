@@ -5,6 +5,7 @@
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): se suma el sembrador de `public.inasistencias`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): se suman los sembradores de `public.evaluaciones` y `public.solicitudes_cambio_nivel`, para que la misma prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.multimedia`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.descuentos`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -333,6 +334,21 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
         `${carpeta}/miniatura-${sufijo}.jpg`,
         randomUUID(),
       ],
+      { academiaId },
+    );
+  },
+  // Historia 015 (criterios 1 y 2: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Un código de descuento vigente de la academia (porcentaje de 10, todos los planes), creado por un usuario nuevo de la misma academia y con un texto
+  // distinto en cada llamada (ninguna choca con `descuentos_academia_id_codigo_key`).
+  'public.descuentos': async (academiaId) => {
+    const creadoPor = await sembrarUsuarioDeCaja(academiaId);
+    const codigo = `SEMBRADO${randomBytes(4).toString('hex').toUpperCase()}`;
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.descuentos (id, academia_id, codigo, descripcion, tipo, valor, fecha_inicio, fecha_fin, usos_maximos, usos_por_alumno, plan_ids, activo,
+                                      creado_por, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3, 'Código sembrado', 'PORCENTAJE'::tipo_descuento, 10, DATE '2026-01-01', DATE '2026-12-31', 100, 1, NULL, true,
+               $4::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, codigo, creadoPor],
       { academiaId },
     );
   },

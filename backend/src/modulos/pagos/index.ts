@@ -13,6 +13,16 @@ export {
   type EntradaDeConfirmacion,
   type ResultadoDeConfirmacion,
 } from './confirmacion';
-export { totalACobrar, type DatosDelTotal } from './dominio/total';
+export {
+  datosDelTotalDeLaFila,
+  descuentoAplicadoDe,
+  descuentoAplicadoDeLaFila,
+  montoDescontado,
+  totalACobrar,
+  totalSinDescuento,
+  type DatosDelTotal,
+  type DescuentoAplicado,
+  type FilaDeMatriculaConDescuento,
+} from './dominio/total';
 export { leerPago } from './cobros.service';
 export { PagosModule } from './pagos.module';

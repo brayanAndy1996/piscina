@@ -7,8 +7,8 @@ import {
 } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
-import { Decimal, type Fragmento, join, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
-import { totalACobrar } from '../pagos/dominio/total';
+import { type Fragmento, join, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
+import { datosDelTotalDeLaFila, descuentoAplicadoDeLaFila, totalACobrar } from '../pagos/dominio/total';
 import { estadoVisible, estadoVisibleSql, unirUltimoPago } from './estado-visible';
 
 /** Los estados visibles que muestra cada filtro de la lista (`TODAS` no filtra). */
@@ -39,6 +39,12 @@ interface FilaDeLaLista {
   monto_calculado: string;
   monto_ajustado: string | null;
   motivo_ajuste: string | null;
+  /** Los datos de la base que `totalACobrar` necesita con un descuento aplicado (015, criterio 13) y el código, si lo hay. */
+  precio_plan: string;
+  clases_por_mes_plan: number;
+  descuento_codigo: string | null;
+  descuento_tipo: 'PORCENTAJE' | 'MONTO_FIJO' | null;
+  descuento_valor: string | null;
   /** El último pago de la matrícula (`unirUltimoPago`): todo nulo si no tiene. */
   pago_id: string | null;
   pago_metodo: 'EFECTIVO' | 'YAPE' | 'TRANSFERENCIA' | null;
@@ -83,6 +89,8 @@ export async function leerElementosDelPanel(
            a.fecha_nacimiento::text AS fecha_nacimiento, p.id::text AS plan_id, p.nombre AS plan_nombre,
            m.anio::int AS anio, m.mes::int AS mes, m.clases_totales::int AS clases_totales,
            m.monto_calculado::text AS monto_calculado, m.monto_ajustado::text AS monto_ajustado, m.motivo_ajuste,
+           m.precio_plan::text AS precio_plan, m.clases_por_mes_plan::int AS clases_por_mes_plan, d.codigo AS descuento_codigo,
+           m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor,
            up.id::text AS pago_id, up.metodo::text AS pago_metodo, up.estado::text AS pago_estado, up.monto::text AS pago_monto,
            up.registrado_en AS pago_registrado_en, up.verificado_en AS pago_verificado_en,
            up.numero_operacion AS pago_numero_operacion, up.fecha_operacion::text AS pago_fecha_operacion,
@@ -98,6 +106,7 @@ export async function leerElementosDelPanel(
       JOIN alumnos a ON a.academia_id = s.academia_id AND a.id = s.alumno_id
       JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
       JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
+      LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
       ${unirUltimoPago}
      WHERE s.academia_id = ${tx.academiaId}::uuid ${condicion}
      ORDER BY s.creado_en DESC, s.id DESC
@@ -116,10 +125,8 @@ export async function leerElementosDelPanel(
       },
       ahora,
     );
-    const total = totalACobrar({
-      montoAjustado: fila.monto_ajustado === null ? null : new Decimal(fila.monto_ajustado),
-      montoCalculado: new Decimal(fila.monto_calculado),
-    });
+    const total = totalACobrar(datosDelTotalDeLaFila(fila));
+    const descuento = descuentoAplicadoDeLaFila(fila);
     return {
       id: fila.id,
       codigo: fila.codigo,
@@ -140,6 +147,8 @@ export async function leerElementosDelPanel(
         fila.monto_ajustado === null
           ? null
           : { montoCalculado: aTextoMonto(fila.monto_calculado), motivo: fila.motivo_ajuste ?? '' },
+      // Sin descuento, la clave no existe (015, DT-6): las claves de hoy no cambian.
+      ...(descuento === undefined ? {} : { descuento }),
       pago:
         fila.pago_id === null ||
         fila.pago_metodo === null ||

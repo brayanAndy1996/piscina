@@ -142,7 +142,10 @@ export interface DatosDelEnvio {
   claveIdempotencia: string;
   /** El mes y el monto de la cotización que vio la persona (criterio 19). */
   mes: string;
+  /** El total que vio la persona: con un código aplicado, el total con descuento (015, criterio 19). */
   montoMostrado: string;
+  /** El código aplicado (el texto normalizado que devolvió la API), o `null` si no hay. */
+  codigoDescuento?: string | null;
   /** La versión de los textos de consentimiento que vio. */
   version: string;
   menor: boolean;
@@ -160,6 +163,7 @@ export function construirEnvio(campos: CamposInscripcion, datos: DatosDelEnvio):
       claseIds: campos.inscripcion.claseIds,
       mes: datos.mes,
       montoMostrado: datos.montoMostrado,
+      ...(datos.codigoDescuento ? { codigoDescuento: datos.codigoDescuento } : {}),
     },
     consentimientos: {
       version: datos.version,

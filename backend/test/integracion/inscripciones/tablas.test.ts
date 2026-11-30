@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 015 (spec 015-codigos-descuento, criterio 2 y A1-bis, aprobado por Bryan el 30/11/2026): la lista exacta de llaves foráneas de `matriculas` suma `academia_id,descuento_id->descuentos(academia_id,id)` (el descuento aplicado). No se quitó ni se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 7 y «Pruebas protegidas anteriores que amplía la 007a»): el tipo `estado_solicitud` suma `CONFIRMADA`,
 // `solicitudes_inscripcion` suma la columna `registrada_por` (uuid, nula) y su llave compuesta a `usuarios`, y `matriculas` suma el único
 // `(academia_id, id, alumno_id)` que piden las llaves de `pagos`. No se quitó ni se cambió nada más.
@@ -393,6 +394,7 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
       'matriculas',
       [
         'academia_id,alumno_id->alumnos(academia_id,id)',
+        'academia_id,descuento_id->descuentos(academia_id,id)',
         'academia_id,plan_id->planes(academia_id,id)',
         'academia_id,solicitud_id->solicitudes_inscripcion(academia_id,id)',
       ],

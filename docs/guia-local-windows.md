@@ -1358,6 +1358,92 @@ Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie r
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
+## Probar los códigos de descuento
+
+La historia 015 agrega los códigos de descuento (HU-10). El administrador los crea en **/panel/descuentos**; el cliente los
+aplica al inscribirse, y recepción los aplica o los quita antes de cobrar. Para traer los cambios y preparar la base, en
+PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 015 tiene una migración nueva, `20261130180000_descuentos`, que crea la tabla `descuentos` y las tres columnas del
+  descuento aplicado en `matriculas`. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas,
+  y después corre la semilla.
+- Hace falta `npm ci` porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas,
+  así que `npm run env:completar` no hace falta.
+- `npm run db:semilla` corre solo la semilla, si la necesitas. Los dos códigos de ejemplo se agregan solo si faltan: no se
+  duplican ni se pisa lo que hayas editado.
+
+**Los códigos de ejemplo** de la academia `delfines` son inventados:
+
+- **BIENVENIDA10**: 10 %, vigente del 1/1/2026 al 31/12/2027, con 100 usos, uno por alumno y todos los planes.
+- **VERANO20**: S/ 20 de descuento fijo, del 1/1/2027 al 31/3/2027, con 50 usos y solo el plan «3 veces por semana».
+  Hasta el 31/12/2026 aparece como **Programado**, y si lo aplicas, el formulario responde «Ese código está fuera de su
+  fecha de vigencia.».
+
+La academia `tiburones` no tiene códigos.
+
+**1. El administrador crea un código.** Entra como el administrador (DNI `10000001`) en
+**http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el inicio del panel,
+pulsa **Códigos de descuento** y después **Nuevo código**. Escribe, por ejemplo, `verano-10` en **Código** (la ayuda dice
+«Se guardará como VERANO10.»), elige **Tipo de descuento** «Porcentaje (%)» y escribe 10 en **Porcentaje**. Pon las
+fechas en **Vale desde** y **Vale hasta**, escribe 50 en **Usos máximos** y pulsa **Crear código**. Aparece «Código
+«VERANO10» creado.», y la fila dice **Vigente**, **10 %**, **Todos los planes** y **0 de 50 usados**. Si ya hay un código
+con ese texto, el formulario lo dice junto al campo; también cuentan los desactivados.
+
+**2. El cliente aplica el código en el formulario.** Sin sesión, abre **http://localhost:5173/a/delfines/inscripcion** y
+llena los pasos como en "Probar la inscripción pública". En el último paso, **Resumen y confirmación**, la sección
+**¿Tienes un código de descuento?** tiene el campo **Código de descuento**. Escribe `BIENVENIDA10` (o el que creaste) y
+pulsa **Aplicar**. Aparece «Código BIENVENIDA10 aplicado.», y el cuadro **Descuento aplicado** muestra **Precio**,
+**Descuento BIENVENIDA10 (10 %)** con su monto en negativo, y **Total**. El cuadro **Monto a pagar** muestra el total con
+descuento. **Quitar** lo quita. Un código que no existe responde «Ese código no existe. Revisa que esté bien escrito.», y
+el total no cambia.
+
+Acepta los dos consentimientos y pulsa **Enviar inscripción**. Aparece **Tu solicitud quedó registrada**, con el código
+**AQ-…** y «Paga S/ … en recepción», por el total con descuento. Apunta el código.
+
+**3. Recepción aplica o quita el código, y cobra.** Entra como la secretaria (DNI `10000002`). En **Caja**, abre la caja de
+hoy (ver "Probar la caja del día"). En **Solicitudes de inscripción**, busca la tarjeta de la solicitud nueva: si el
+cliente aplicó un código, la tarjeta muestra **Descuento aplicado** con el monto descontado y el total.
+
+- **Aplicar código**, en la tarjeta de una solicitud sin pagar, abre el diálogo «Aplicar un código a la solicitud …».
+  Escribe el código en **Código de descuento** y confirma con **Aplicar código**. Si ya había uno, lo reemplaza.
+- **Quitar código**, en la misma tarjeta, aparece cuando hay un código: lo quita al confirmar con **Quitar código**. El
+  total vuelve al de la inscripción sin descuento, y el uso del código se libera.
+- Pulsa **Cobrar en efectivo**. El diálogo muestra el **Total a cobrar** con sus líneas. Pulsa **Cobrar S/ …** con ese
+  total: aparece «Cobro registrado», con el número de ticket. Pulsa **Imprimir ticket**: el ticket muestra **Precio**,
+  **Descuento BIENVENIDA10 (10 %)** y **Total**.
+
+**4. El administrador ve el uso.** Vuelve a **Códigos de descuento** como el administrador. Antes del cobro, la fila de
+`BIENVENIDA10` dice **1 de 100 usados**, **0 usos con pago confirmado** y **descontado: S/ 0.00**: la inscripción reserva
+el uso, pero no cuenta como pagada hasta el cobro. Después del cobro, dice **1 uso con pago confirmado** y
+**descontado: S/ …**, con lo que descontó.
+
+**Otros casos**
+
+- En la fila de un código, **Desactivar** lo deja **Inactivo** y ya no se puede aplicar; **Reactivar** lo vuelve a
+  activar. Un código no se borra. Cambiar su valor o sus fechas no toca lo que ya se aplicó: cada inscripción guarda el
+  tipo y el valor que tenía cuando se aplicó.
+- En la renovación de una mensualidad (**Alumnos y carnets**, sección **Mensualidad**, botón **Renovar**), el diálogo tiene
+  el campo **Código de descuento (opcional)**, que funciona igual (ver "Probar la renovación de la mensualidad").
+- Si el administrador ya cambió el monto de una solicitud, el código se aplica sobre el monto ajustado.
+- Un código no se aplica desde el enlace de seguimiento de la persona, y una solicitud ya pagada no se cambia.
+- La secretaria aplica y quita códigos, pero no ve la lista de códigos ni la puede cambiar.
+- Las pruebas automáticas de los códigos corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E
+  (`npm run e2e`) corre `e2e/pruebas/descuentos.spec.ts`, que siembra sus datos por SQL y no usa los códigos de la semilla.
+- Si las pruebas de integración fallan justo después del `git pull`, reconstruye los contratos con
+  `npm run build -w @aquagestion/contratos`. `npm test` lo hace antes de correr; `npx vitest` no.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la
+pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que
+ves, avísalo.
+
 ## Día a día
 
 Cada vez que vuelvas a trabajar, abre PowerShell y ejecuta, en este orden:

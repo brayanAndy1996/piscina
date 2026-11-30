@@ -1,5 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
+  aplicarDescuentoSchema,
+  type AplicarDescuento,
   aprobarPagoSchema,
   ajustarMontoSchema,
   type AjustarMonto,
@@ -19,6 +21,7 @@ import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { CobrosService } from './cobros.service';
+import { DescuentoSolicitudService } from './descuento-solicitud.service';
 import { TicketService } from './ticket.service';
 import { VerificacionService } from './verificacion.service';
 
@@ -33,6 +36,7 @@ import { VerificacionService } from './verificacion.service';
 export class PagosController {
   constructor(
     private readonly cobros: CobrosService,
+    private readonly descuentos: DescuentoSolicitudService,
     private readonly tickets: TicketService,
     private readonly verificacion: VerificacionService,
   ) {}
@@ -62,6 +66,32 @@ export class PagosController {
     @Req() solicitud: Request,
   ): Promise<RespuestaSolicitudPanel> {
     return this.cobros.ajustarMonto(sesion, id, datos, solicitud.ip ?? null);
+  }
+
+  /**
+   * `PUT /api/solicitudes/{id}/descuento` (015, criterio 21): aplica (o reemplaza) el código de la solicitud sin pagar; 200 con `{ solicitud }`, el elemento del panel con su
+   * monto nuevo y su `descuento`. Administrador y secretaria (`REGISTRAR_INSCRIPCION_Y_COBRO`). El `{id}` no pasa por pipes (404 igual que el cobro).
+   */
+  @Put('solicitudes/:id/descuento')
+  @Permiso('REGISTRAR_INSCRIPCION_Y_COBRO')
+  aplicarDescuento(
+    @SesionActual() sesion: SesionVerificada,
+    @Body(new ValidarCon(aplicarDescuentoSchema)) datos: AplicarDescuento,
+    @Param('id') id: string,
+    @Req() solicitud: Request,
+  ): Promise<RespuestaSolicitudPanel> {
+    return this.descuentos.aplicar(sesion, id, datos, solicitud.ip ?? null);
+  }
+
+  /** `DELETE /api/solicitudes/{id}/descuento` (015, criterio 21): quita el código; 200 con `{ solicitud }`. Sin cuerpo. */
+  @Delete('solicitudes/:id/descuento')
+  @Permiso('REGISTRAR_INSCRIPCION_Y_COBRO')
+  quitarDescuento(
+    @SesionActual() sesion: SesionVerificada,
+    @Param('id') id: string,
+    @Req() solicitud: Request,
+  ): Promise<RespuestaSolicitudPanel> {
+    return this.descuentos.quitar(sesion, id, solicitud.ip ?? null);
   }
 
   @Get('pagos/:id/ticket')

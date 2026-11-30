@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 015 (spec 015-codigos-descuento, criterio 2 y A1-bis, aprobado por Bryan el 30/11/2026): `UPDATE_EXACTO` suma `descuento_id`, `descuento_tipo` y `descuento_valor` en `matriculas` (el descuento aplicado se escribe, se reemplaza y se quita). No se quitó ni se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 2 y DT-18): `UPDATE_EXACTO` suma `estado` y `usuario_id` en `alumnos`, y `monto_ajustado` y
 // `motivo_ajuste` en `matriculas` (la confirmación del pago y el ajuste del administrador los necesitan). CAMBIO APROBADO POR EL ORQUESTADOR (no
 // solo suma, DT-18): se quitan los tres intentos que esperaban 42501 en `alumnos.estado`, `alumnos.usuario_id` y `matriculas.monto_ajustado`, y «el
@@ -59,7 +60,17 @@ const UPDATE_EXACTO: Record<Tabla005, string[]> = {
     'usuario_id',
   ],
   solicitudes_inscripcion: ['actualizado_en', 'estado'],
-  matriculas: ['actualizado_en', 'clases_usadas', 'estado', 'monto_ajustado', 'motivo_ajuste', 'reserva_vence_en'],
+  matriculas: [
+    'actualizado_en',
+    'clases_usadas',
+    'descuento_id',
+    'descuento_tipo',
+    'descuento_valor',
+    'estado',
+    'monto_ajustado',
+    'motivo_ajuste',
+    'reserva_vence_en',
+  ],
   consentimientos: [],
   matricula_clases: [],
   apoderados: ['actualizado_en', 'apellidos', 'correo', 'dni', 'nombres', 'parentesco', 'telefono'],

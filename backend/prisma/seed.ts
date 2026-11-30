@@ -152,6 +152,37 @@ const CLASES_DE_LOS_CLIENTES = [
 const PLAN_DE_LOS_CLIENTES = '3 veces por semana';
 
 /**
+ * Códigos de descuento de ejemplo de `delfines` (spec 015, criterio 36), inventados: `BIENVENIDA10` (10 %, todo 2026 y 2027, 100 usos, uno por alumno, todos los
+ * planes) y `VERANO20` (S/ 20, de enero a marzo de 2027, 50 usos, solo el plan de 3 veces por semana). Los crea la administradora de ejemplo. Solo se agregan si faltan (el
+ * texto es único por academia): repetir la semilla no los duplica ni pisa lo que el administrador haya editado, y no deja auditoría. `tiburones` queda sin códigos.
+ */
+const ADMIN_DE_LOS_CODIGOS = '10000001';
+const CODIGOS_DE_EJEMPLO = [
+  {
+    codigo: 'BIENVENIDA10',
+    descripcion: 'Bienvenida: 10 % en tu primera mensualidad',
+    tipo: 'PORCENTAJE',
+    valor: '10',
+    fechaInicio: '2026-01-01',
+    fechaFin: '2027-12-31',
+    usosMaximos: 100,
+    usosPorAlumno: 1,
+    plan: null,
+  },
+  {
+    codigo: 'VERANO20',
+    descripcion: 'Verano: S/ 20 de descuento',
+    tipo: 'MONTO_FIJO',
+    valor: '20.00',
+    fechaInicio: '2027-01-01',
+    fechaFin: '2027-03-31',
+    usosMaximos: 50,
+    usosPorAlumno: null,
+    plan: PLAN_DE_LOS_CLIENTES,
+  },
+] as const;
+
+/**
  * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57): inventados. Se agregan solo si la academia no tiene ninguna de estas
  * claves, así repetir la semilla no los duplica ni vuelve a poner uno que el administrador quitó o cambió.
  */
@@ -656,6 +687,46 @@ async function sembrar(): Promise<number> {
         : cajaSembrada
           ? 'Caja de ejemplo cerrada agregada a delfines'
           : 'La caja de ejemplo de delfines ya existía (o hay una caja abierta que impide agregarla)',
+    );
+    // Los códigos de descuento de ejemplo (spec 015, criterio 36): del texto y la academia, `ON CONFLICT DO NOTHING`; sin auditoría.
+    const administradores = await enAcademia(
+      cliente,
+      delfinesId,
+      (tx) =>
+        tx.$queryRaw<{ id: string }[]>`
+          SELECT id::text AS id FROM usuarios
+           WHERE academia_id = ${delfinesId}::uuid AND dni = ${ADMIN_DE_LOS_CODIGOS} AND rol = 'ADMIN'::rol_usuario`,
+    );
+    const administradorId = administradores[0]?.id;
+    let codigosCreados = 0;
+    for (const ejemplo of administradorId ? CODIGOS_DE_EJEMPLO : []) {
+      const creados = await enAcademia(cliente, delfinesId, async (tx) => {
+        let planIds: string[] | null = null;
+        if (ejemplo.plan !== null) {
+          const planes = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id::text AS id FROM planes WHERE academia_id = ${delfinesId}::uuid AND nombre = ${ejemplo.plan}`;
+          // Si el administrador renombró el plan de ejemplo, el código no se agrega: no se inventa a qué plan aplica.
+          if (planes.length === 0) return [];
+          planIds = planes.map((plan) => plan.id);
+        }
+        return tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO descuentos (id, academia_id, codigo, descripcion, tipo, valor, fecha_inicio, fecha_fin, usos_maximos, usos_por_alumno, plan_ids,
+                                  activo, creado_por, creado_en, actualizado_en)
+          VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${ejemplo.codigo}, ${ejemplo.descripcion}, ${ejemplo.tipo}::tipo_descuento,
+                  ${ejemplo.valor}::numeric(10,2), ${ejemplo.fechaInicio}::date, ${ejemplo.fechaFin}::date, ${ejemplo.usosMaximos}::int,
+                  ${ejemplo.usosPorAlumno}::smallint, ${planIds}::uuid[], true, ${administradorId}::uuid, ${ahora}::timestamptz,
+                  ${ahora}::timestamptz)
+          ON CONFLICT (academia_id, codigo) DO NOTHING
+          RETURNING id::text AS id`;
+      });
+      codigosCreados += creados.length;
+    }
+    console.log(
+      !administradorId
+        ? 'No se agregaron códigos de descuento de ejemplo a delfines: falta la administradora de ejemplo'
+        : codigosCreados > 0
+          ? `Códigos de descuento de ejemplo agregados a delfines: ${codigosCreados}`
+          : 'Los códigos de descuento de ejemplo de delfines ya existían',
     );
     return 0;
   } catch (error) {

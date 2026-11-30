@@ -34,7 +34,8 @@ export async function cotizarRenovacion(alumnoId: string, datos: CotizarRenovaci
     respuestaCotizacionRenovacionSchema,
     [200],
   );
-  return respuesta.datos.cotizacion;
+  // La cotización y, si el pedido llevó un código que aplica, el descuento (015, criterio 24).
+  return respuesta.datos;
 }
 
 /** 201 con la renovación cobrada; 200 con `repetida: true` si repite la clave (criterio 12). */

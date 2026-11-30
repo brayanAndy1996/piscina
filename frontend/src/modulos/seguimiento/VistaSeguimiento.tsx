@@ -11,6 +11,7 @@ import {
 import { Insignia } from '../../componentes/ui';
 import { frasePorTelefono } from '../../componentes/Telefono';
 import { ETIQUETA_METODO } from '../caja/montos';
+import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 
 function Explicacion({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
   const { solicitud, academia } = respuesta;
@@ -118,7 +119,10 @@ export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSo
           {solicitud.esProporcional ? ' (proporcional al resto del mes)' : ''}
         </dd>
         <dt className="font-medium text-slate-600 sm:text-slate-800">Monto</dt>
-        <dd className="text-slate-900 mb-2 sm:mb-0">{formatearSoles(solicitud.monto)} (el precio ya incluye IGV)</dd>
+        <dd className="text-slate-900 mb-2 sm:mb-0">
+          {formatearSoles(solicitud.monto)} (el precio ya incluye IGV)
+          {solicitud.descuento ? <LineasDeDescuento descuento={solicitud.descuento} className="mt-1 max-w-sm" /> : null}
+        </dd>
         {pagoConfirmado ? (
           <>
             <dt className="font-medium text-slate-600 sm:text-slate-800">Pago</dt>

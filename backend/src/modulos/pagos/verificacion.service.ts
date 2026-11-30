@@ -35,6 +35,7 @@ import { bloquearFilasDelPago, type DatosDelPagoLeido, type FilasDelPago, leerDa
 import { confirmarPagoEnTransaccion } from './confirmacion';
 import { leerPago } from './cobros.service';
 import { decidirAprobacion, decidirRechazo } from './dominio/estado-pago';
+import { descuentoAplicadoDeLaFila } from './dominio/total';
 import { noEncontrado, pagoYaConfirmado, pagoYaRechazado } from './errores';
 
 /** El aviso que se envía después de confirmar: el del cobro de una solicitud o el de una renovación; ninguno en un reintento (200). */
@@ -58,6 +59,15 @@ interface FilaPendiente {
   dni: string;
   anio: number;
   mes: number;
+  /** Lo que `totalACobrar` necesita de la matrícula con un descuento aplicado (015, criterio 31) y el código, si lo hay. */
+  monto_calculado: string;
+  monto_ajustado: string | null;
+  precio_plan: string;
+  clases_por_mes_plan: number;
+  clases_totales: number;
+  descuento_codigo: string | null;
+  descuento_tipo: 'PORCENTAJE' | 'MONTO_FIJO' | null;
+  descuento_valor: string | null;
 }
 
 /**
@@ -99,9 +109,13 @@ export class VerificacionService {
         tx.cliente.$queryRaw<FilaPendiente[]>`
         SELECT p.id::text AS id, p.metodo::text AS metodo, p.monto::text AS monto, p.numero_operacion,
                p.fecha_operacion::text AS fecha_operacion, p.registrado_en, s.id::text AS solicitud_id, s.codigo,
-               a.nombres, a.apellidos, a.dni, m.anio::int AS anio, m.mes::int AS mes
+               a.nombres, a.apellidos, a.dni, m.anio::int AS anio, m.mes::int AS mes,
+               m.monto_calculado::text AS monto_calculado, m.monto_ajustado::text AS monto_ajustado, m.precio_plan::text AS precio_plan,
+               m.clases_por_mes_plan::int AS clases_por_mes_plan, m.clases_totales::int AS clases_totales, d.codigo AS descuento_codigo,
+               m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor
           FROM pagos p
           JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+          LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
           LEFT JOIN solicitudes_inscripcion s ON s.academia_id = m.academia_id AND s.id = m.solicitud_id
           JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id
          WHERE p.academia_id = ${academiaId}::uuid AND p.estado = 'PENDIENTE_VERIFICACION'::estado_pago
@@ -109,19 +123,24 @@ export class VerificacionService {
          LIMIT ${TOPE_DE_LA_BANDEJA}::int`,
     );
     return {
-      pagos: filas.map((fila) => ({
-        id: fila.id,
-        metodo: fila.metodo,
-        monto: aTextoMonto(fila.monto),
-        numeroOperacion: fila.numero_operacion,
-        fechaOperacion: fila.fecha_operacion,
-        enviadoEn: fila.registrado_en.toISOString(),
-        solicitud:
-          fila.solicitud_id === null || fila.codigo === null ? null : { id: fila.solicitud_id, codigo: fila.codigo },
-        cliente: { nombres: fila.nombres, apellidos: fila.apellidos, dni: fila.dni },
-        mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
-        mesTerminado: fila.anio * 12 + fila.mes < hoy.anio * 12 + hoy.mes,
-      })),
+      pagos: filas.map((fila) => {
+        const descuento = descuentoAplicadoDeLaFila(fila);
+        return {
+          id: fila.id,
+          metodo: fila.metodo,
+          monto: aTextoMonto(fila.monto),
+          numeroOperacion: fila.numero_operacion,
+          fechaOperacion: fila.fecha_operacion,
+          enviadoEn: fila.registrado_en.toISOString(),
+          solicitud:
+            fila.solicitud_id === null || fila.codigo === null ? null : { id: fila.solicitud_id, codigo: fila.codigo },
+          cliente: { nombres: fila.nombres, apellidos: fila.apellidos, dni: fila.dni },
+          mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
+          mesTerminado: fila.anio * 12 + fila.mes < hoy.anio * 12 + hoy.mes,
+          // Sin descuento, la clave no existe (015, DT-6): la bandeja de hoy no cambia.
+          ...(descuento === undefined ? {} : { descuento }),
+        };
+      }),
     };
   }
 

@@ -191,6 +191,7 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/restablecer',
       '/panel/configuracion',
       '/panel/planes',
+      '/panel/descuentos',
       '/panel/clases',
     ]);
   });

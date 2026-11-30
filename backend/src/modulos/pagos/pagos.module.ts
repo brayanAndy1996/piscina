@@ -3,6 +3,7 @@ import { AuditoriaModule } from '../auditoria';
 import { UsuariosModule } from '../usuarios';
 import { CobrosService } from './cobros.service';
 import { ComprobantePublicoController } from './comprobante.controller';
+import { DescuentoSolicitudService } from './descuento-solicitud.service';
 import { ComprobanteService } from './comprobante.service';
 import { PagosController } from './pagos.controller';
 import { TicketService } from './ticket.service';
@@ -15,7 +16,7 @@ import { VerificacionService } from './verificacion.service';
 @Module({
   imports: [AuditoriaModule, UsuariosModule],
   controllers: [PagosController, ComprobantePublicoController],
-  providers: [CobrosService, TicketService, ComprobanteService, VerificacionService],
+  providers: [CobrosService, DescuentoSolicitudService, TicketService, ComprobanteService, VerificacionService],
   exports: [CobrosService, TicketService, ComprobanteService, VerificacionService],
 })
 export class PagosModule {}
