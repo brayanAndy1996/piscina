@@ -48,11 +48,29 @@ export async function verificarSinDesplazamientoHorizontal(page: Page) {
   if (tamanoOriginal) await page.setViewportSize(tamanoOriginal);
 }
 
+/**
+ * Pulsa «Ingresar» con el formulario ya lleno. El ingreso tiene un límite de 10 por minuto y por IP (criterio 75 de 005) y todas las pruebas de la
+ * corrida entran desde 127.0.0.1: si la corrida ya gastó los intentos del minuto, la web dice «Hiciste demasiados intentos. Espera un minuto.»; se espera
+ * ese minuto y se vuelve a pulsar, en lugar de fallar por una prueba que no tiene nada que ver.
+ */
+export async function pulsarIngresar(page: Page) {
+  for (let intento = 0; intento < 2; intento += 1) {
+    await page.getByRole('button', { name: 'Ingresar' }).click();
+    const entro = await page
+      .waitForURL(/\/(cambiar-clave|panel)$/, { timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    if (entro) return;
+    if (!(await page.getByText('Hiciste demasiados intentos').isVisible())) return;
+    await page.waitForTimeout(61_000);
+  }
+}
+
 export async function ingresarYCambiarClave(page: Page, nombreCorto: string, dni: string, claveNueva: string) {
   await page.goto(`/a/${nombreCorto}/ingresar`);
   await page.getByLabel('DNI').fill(dni);
   await page.getByLabel('Contraseña').fill(dni);
-  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await pulsarIngresar(page);
   await expect(page).toHaveURL(/\/cambiar-clave$/);
   await page.getByLabel('Contraseña actual').fill(dni);
   await page.getByLabel('Contraseña nueva', { exact: true }).fill(claveNueva);
