@@ -153,6 +153,7 @@ export async function enviarSinRespuesta(metodo: MetodoConCuerpo, ruta: string, 
 }
 
 async function ponerArchivo(
+  metodo: 'PUT' | 'POST',
   ruta: string,
   archivo: Blob,
   tipo: string,
@@ -160,7 +161,7 @@ async function ponerArchivo(
 ): Promise<{ respuesta: Response; texto: string }> {
   try {
     const respuesta = await fetch(ruta, {
-      method: 'PUT',
+      method: metodo,
       headers: { Accept: 'application/json', 'Content-Type': tipo, ...encabezados },
       body: archivo,
       credentials: 'same-origin',
@@ -182,7 +183,7 @@ export async function subirArchivo(
   tipo: string,
   encabezados: Readonly<Record<string, string>> = {},
 ): Promise<void> {
-  const { respuesta, texto } = await ponerArchivo(ruta, archivo, tipo, encabezados);
+  const { respuesta, texto } = await ponerArchivo('PUT', ruta, archivo, tipo, encabezados);
   if (respuesta.status === 204) return;
   lanzarErrorDeRespuesta(respuesta.status, texto);
 }
@@ -199,7 +200,20 @@ export async function subirArchivoConRespuesta<T>(
   esquema: ZodType<T>,
   estadosAceptados: readonly number[] = [200, 201],
 ): Promise<RespuestaJson<T>> {
-  const { respuesta, texto } = await ponerArchivo(ruta, archivo, tipo, encabezados);
+  return enviarArchivoConRespuesta('PUT', ruta, archivo, tipo, encabezados, esquema, estadosAceptados);
+}
+
+/** Como `subirArchivoConRespuesta`, pero con el método a elegir: la subida de una foto de la galería es un `POST` (spec 014, criterio 9). */
+export async function enviarArchivoConRespuesta<T>(
+  metodo: 'PUT' | 'POST',
+  ruta: string,
+  archivo: Blob,
+  tipo: string,
+  encabezados: Readonly<Record<string, string>>,
+  esquema: ZodType<T>,
+  estadosAceptados: readonly number[] = [200, 201],
+): Promise<RespuestaJson<T>> {
+  const { respuesta, texto } = await ponerArchivo(metodo, ruta, archivo, tipo, encabezados);
   if (!estadosAceptados.includes(respuesta.status)) lanzarErrorDeRespuesta(respuesta.status, texto);
   return { estado: respuesta.status, datos: validarCuerpo(texto, esquema) };
 }

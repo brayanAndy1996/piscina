@@ -1,0 +1,654 @@
+import { FOTO_TAMANO_MAXIMO } from '@aquagestion/contratos';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { archivoDePrueba, error, llamadas, mostrar, peticiones, sesionDe, simularApi } from '../../pruebas-api';
+import { carnetDePrueba, ID_ALUMNO } from '../carnet/pruebas-carnet';
+import {
+  consentimiento,
+  foto,
+  fotosDelAlumno,
+  ID_FOTO_1,
+  ID_FOTO_2,
+  ID_FOTO_3,
+  misFotos,
+  RUTA_CONSENTIMIENTO,
+  RUTA_FOTOS_DEL_ALUMNO,
+  RUTA_MIS_FOTOS,
+  RUTA_REGISTRAR_CONSENTIMIENTO,
+  rutaBorrarFoto,
+  RUTA_SUBIR_FOTO,
+  SIN_CONSENTIMIENTO,
+} from './pruebas-multimedia';
+
+// Spec 014a, criterios 28, 29 y 30: «Fotos» del entrenador y del administrador, «Mis fotos» del alumno y «Uso de imagen» de recepción. La API se simula;
+// quién ve cada archivo, el consentimiento y el límite los prueba el backend. El reloj del navegador marca otro mes que la API: la web usa el de la API.
+
+const RUTA_FICHA = `GET /api/mis-alumnos/${ID_ALUMNO}`;
+const RUTA_PROGRESO = `GET /api/mis-alumnos/${ID_ALUMNO}/evaluaciones`;
+const RUTA_ASISTENCIA = `GET /api/mis-alumnos/${ID_ALUMNO}/asistencias?mes=2026-11`;
+const RUTA_CARNET = `GET /api/alumnos/${ID_ALUMNO}/carnet`;
+
+const FICHA = {
+  hoy: '2026-11-30',
+  mesesDeAsistencia: ['2026-11', '2026-10'],
+  alumno: {
+    id: ID_ALUMNO,
+    nombres: 'Lucía Fernanda',
+    apellidos: 'Prado Quispe',
+    edad: 11,
+    esMenor: true,
+    foto: null,
+    nivel: 'BASICO',
+  },
+  fichaMedica: null,
+  apoderado: null,
+  clases: [],
+};
+
+const PROGRESO = {
+  mesEnCurso: '2026-11',
+  alumno: { id: ID_ALUMNO, nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe', nivel: 'BASICO' },
+  estilos: { crol: null, espalda: null, pecho: null, mariposa: null },
+  miEvaluacionDelMes: null,
+  evaluaciones: [],
+  recomendacion: null,
+};
+
+// El panel del alumno mínimo (sin mensualidad): lo que se prueba aquí es «Mis fotos»; el resto del panel lo prueba `panel-alumno/PanelDelAlumno.test.tsx`.
+const PANEL_DEL_ALUMNO = {
+  hoy: '2026-11-26',
+  mesEnCurso: '2026-11',
+  alumno: {
+    nombres: 'Lucía Fernanda',
+    apellidos: 'Prado Quispe',
+    dni: '45678912',
+    nivel: 'BASICO',
+    edad: 11,
+    estado: 'ALUMNO_ACTIVO',
+  },
+  mensualidad: { estado: null, actual: null, siguiente: null },
+  mesesDeAsistencia: ['2026-11', '2026-10'],
+};
+const MI_PROGRESO = {
+  mesEnCurso: '2026-11',
+  nivel: 'BASICO',
+  estilos: { crol: null, espalda: null, pecho: null, mariposa: null },
+  evaluaciones: [],
+};
+
+function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: Parameters<typeof simularApi>[0] = {}) {
+  return simularApi({
+    'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol, { id: 'a0000000-0000-4000-8000-0000000000a1' }) }),
+    [RUTA_FICHA]: () => ({ estado: 200, cuerpo: FICHA }),
+    [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: PROGRESO }),
+    [RUTA_ASISTENCIA]: () => ({ estado: 200, cuerpo: { mes: '2026-11', matricula: null, registros: [] } }),
+    [RUTA_CARNET]: () => ({ estado: 200, cuerpo: carnetDePrueba() }),
+    'GET /api/mi-panel': () => ({ estado: 200, cuerpo: PANEL_DEL_ALUMNO }),
+    'GET /api/mi-panel/asistencias?mes=2026-11': () => ({
+      estado: 200,
+      cuerpo: { mes: '2026-11', matricula: null, registros: [] },
+    }),
+    'GET /api/mi-panel/progreso': () => ({ estado: 200, cuerpo: MI_PROGRESO }),
+    ...rutas,
+  });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  // El reloj del navegador marca marzo de 2027; la API, noviembre de 2026. Solo se finge la fecha.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-15T15:00:00.000Z') });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const usuario = () => userEvent.setup();
+
+/** La sección ya cargada: mientras carga o cuando falla es otro elemento que cuando muestra la lista, así que se espera a que deje de decir «Cargando…». */
+async function seccionCargada(nombre: string) {
+  await waitFor(() => {
+    const seccion = screen.getByRole('region', { name: nombre });
+    expect(within(seccion).queryByText(/^Cargando /)).not.toBeInTheDocument();
+  });
+  return screen.getByRole('region', { name: nombre });
+}
+
+const seccionFotos = () => seccionCargada('Fotos');
+
+describe('ficha del entrenador: sección «Fotos» (criterio 28)', () => {
+  it('muestra las fotos por mes con miniaturas que cargan con la sesión, «N de 20 este mes» y «Borrar» en cada una', async () => {
+    servidor('ENTRENADOR', { [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno() }) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    await within(seccion).findByRole('list', { name: 'Fotos de noviembre de 2026' });
+    expect(within(seccion).getByRole('heading', { name: 'Noviembre de 2026' })).toBeInTheDocument();
+    expect(within(seccion).getByRole('heading', { name: 'Octubre de 2026' })).toBeInTheDocument();
+    expect(within(seccion).getByText('2 de 20 este mes')).toBeInTheDocument();
+    // Las miniaturas son imágenes de la API: la cookie de la sesión viaja sola, sin direcciones firmadas ni datos en el JSON.
+    const miniaturas = [...seccion.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(miniaturas).toEqual([
+      `/api/multimedia/${ID_FOTO_1}/miniatura`,
+      `/api/multimedia/${ID_FOTO_2}/miniatura`,
+      `/api/multimedia/${ID_FOTO_3}/miniatura`,
+    ]);
+    expect(within(seccion).getAllByRole('button', { name: /^Borrar la foto del / })).toHaveLength(3);
+    expect(within(seccion).getByLabelText('Subir fotos')).toBeInTheDocument();
+    // No usa el reloj del navegador: ninguna marca de marzo de 2027.
+    expect(seccion).not.toHaveTextContent('2027');
+    // Una entrenadora o entrenador solo ve las suyas: no dice quién subió cada una.
+    expect(within(seccion).queryByText(/Subida por/)).not.toBeInTheDocument();
+  });
+
+  it('sin fotos lo dice, y sin autorización de uso de imagen no hay botón de subir', async () => {
+    servidor('ENTRENADOR', {
+      [RUTA_FOTOS_DEL_ALUMNO]: () => ({
+        estado: 200,
+        cuerpo: fotosDelAlumno({
+          consentimientoImagen: false,
+          multimedia: [],
+          subidasDelMes: { usadas: 0, maximo: 20 },
+        }),
+      }),
+    });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    expect(
+      await within(seccion).findByText(
+        'Lucía Fernanda no tiene autorización de uso de imagen. Pide a recepción que la registre.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(seccion).getByText('Todavía no subiste fotos de este alumno.')).toBeInTheDocument();
+    expect(within(seccion).queryByLabelText('Subir fotos')).not.toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it('con las 20 del mes dice que ya no caben y no ofrece subir', async () => {
+    servidor('ENTRENADOR', {
+      [RUTA_FOTOS_DEL_ALUMNO]: () => ({
+        estado: 200,
+        cuerpo: fotosDelAlumno({ subidasDelMes: { usadas: 20, maximo: 20 } }),
+      }),
+    });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    expect(await within(seccion).findByText('20 de 20 este mes')).toBeInTheDocument();
+    expect(
+      within(seccion).getByText('Lucía Fernanda ya tiene las 20 fotos de este mes. Borra alguna para subir otra.'),
+    ).toBeInTheDocument();
+    expect(within(seccion).queryByLabelText('Subir fotos')).not.toBeInTheDocument();
+  });
+
+  it('al tocar una miniatura abre la foto completa con quién la subió y la cierra con «Cerrar»', async () => {
+    servidor('ENTRENADOR', { [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno() }) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    const persona = usuario();
+    await persona.click(
+      await within(seccion).findByRole('button', {
+        name: 'Ver la foto del 20/11/2026, subida por Ernesto Valdivia Soto',
+      }),
+    );
+    const visor = await screen.findByRole('dialog', { name: 'Foto del 20/11/2026' });
+    expect(within(visor).getByRole('img').getAttribute('src')).toBe(`/api/multimedia/${ID_FOTO_1}/archivo`);
+    expect(within(visor).getByText('Subida por Ernesto Valdivia Soto el 20/11/2026 10:00')).toBeInTheDocument();
+    await persona.click(within(visor).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('con un 404 dice que no es su alumno, sin ofrecer reintentar, y el resto de la ficha sigue', async () => {
+    servidor('ENTRENADOR', { [RUTA_FOTOS_DEL_ALUMNO]: () => error('NO_ENCONTRADO', 404) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    expect(await within(seccion).findByText('No encontramos a este alumno entre los tuyos.')).toBeInTheDocument();
+    expect(within(seccion).queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Progreso' })).toBeInTheDocument();
+  });
+
+  it('con otro error ofrece «Volver a intentar» y vuelve a pedir las fotos', async () => {
+    let falla = true;
+    const api = servidor('ENTRENADOR', {
+      [RUTA_FOTOS_DEL_ALUMNO]: () => (falla ? error('ERROR_INTERNO', 500) : { estado: 200, cuerpo: fotosDelAlumno() }),
+    });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    const antes = llamadas(api, RUTA_FOTOS_DEL_ALUMNO).length;
+    falla = false;
+    await usuario().click(await within(seccion).findByRole('button', { name: 'Volver a intentar' }));
+    // Con la lista cargada la sección es otro elemento que mientras fallaba.
+    await within(await seccionFotos()).findByRole('list', { name: 'Fotos de noviembre de 2026' });
+    expect(llamadas(api, RUTA_FOTOS_DEL_ALUMNO)).toHaveLength(antes + 1);
+  });
+});
+
+describe('«Subir fotos» (criterio 28)', () => {
+  function conFotos(rutas: Parameters<typeof simularApi>[0] = {}, datos = fotosDelAlumno()) {
+    return servidor('ENTRENADOR', { [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: datos }), ...rutas });
+  }
+  const subida = (id: string) => ({ estado: 201, cuerpo: { multimedia: foto(id) } });
+
+  async function entrada() {
+    const seccion = await seccionFotos();
+    return { seccion, campo: await within(seccion).findByLabelText('Subir fotos') };
+  }
+
+  it('sube cada foto con su propia clave de idempotencia y su tipo, de a una, y vuelve a pedir la lista', async () => {
+    const api = conFotos({ [RUTA_SUBIR_FOTO]: () => subida(ID_FOTO_1) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const { seccion, campo } = await entrada();
+    const antes = llamadas(api, RUTA_FOTOS_DEL_ALUMNO).length;
+    await usuario().upload(campo, [archivoDePrueba('a.jpg', 'image/jpeg'), archivoDePrueba('b.png', 'image/png')]);
+    expect(await within(seccion).findByText('Se subieron 2 fotos.')).toBeInTheDocument();
+    const envios = peticiones(api, RUTA_SUBIR_FOTO);
+    expect(envios).toHaveLength(2);
+    const claves = envios.map((envio) => (envio.headers as Record<string, string>)['X-Clave-Idempotencia']);
+    expect(claves[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(claves[1]).toMatch(/^[0-9a-f]{8}-/);
+    expect(claves[0]).not.toBe(claves[1]);
+    expect(envios.map((envio) => (envio.headers as Record<string, string>)['Content-Type'])).toEqual([
+      'image/jpeg',
+      'image/png',
+    ]);
+    expect(envios.every((envio) => envio.method === 'POST' && envio.body instanceof Blob)).toBe(true);
+    await waitFor(() => expect(llamadas(api, RUTA_FOTOS_DEL_ALUMNO).length).toBeGreaterThan(antes));
+  });
+
+  it('un archivo que no es JPG ni PNG se avisa y no se manda', async () => {
+    const api = conFotos({ [RUTA_SUBIR_FOTO]: () => subida(ID_FOTO_1) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const { seccion, campo } = await entrada();
+    // El selector ya filtra por tipo; se fuerza el cambio como lo haría un navegador que no respeta `accept`.
+    await userEvent.setup({ applyAccept: false }).upload(campo, archivoDePrueba('dibujo.gif', 'image/gif'));
+    expect(await within(seccion).findByText('dibujo.gif: La foto debe ser un archivo JPG o PNG.')).toBeInTheDocument();
+    expect(peticiones(api, RUTA_SUBIR_FOTO)).toHaveLength(0);
+  });
+
+  it('una foto de más de 5 MB que el navegador no puede achicar no se manda y lo dice', async () => {
+    const api = conFotos({ [RUTA_SUBIR_FOTO]: () => subida(ID_FOTO_1) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const { seccion, campo } = await entrada();
+    await usuario().upload(campo, archivoDePrueba('enorme.jpg', 'image/jpeg', FOTO_TAMANO_MAXIMO + 1));
+    expect(
+      await within(seccion).findByText('No pudimos achicar la foto por debajo de 5 MB. Elige otra.'),
+    ).toBeInTheDocument();
+    expect(peticiones(api, RUTA_SUBIR_FOTO)).toHaveLength(0);
+    // La foto con error se puede quitar de la lista; no se reintenta, porque volver a achicarla daría lo mismo.
+    expect(within(seccion).queryByRole('button', { name: /^Volver a intentar con / })).not.toBeInTheDocument();
+    await usuario().click(within(seccion).getByRole('button', { name: 'Quitar enorme.jpg' }));
+    expect(within(seccion).queryByRole('list', { name: 'Fotos por subir' })).not.toBeInTheDocument();
+  });
+
+  it('con un corte de red ofrece «Volver a intentar» y reutiliza la misma clave de idempotencia', async () => {
+    let intentos = 0;
+    const api = conFotos({
+      [RUTA_SUBIR_FOTO]: () => (++intentos === 1 ? error('ERROR_INTERNO', 500) : subida(ID_FOTO_1)),
+    });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const { seccion, campo } = await entrada();
+    const persona = usuario();
+    await persona.upload(campo, archivoDePrueba('a.jpg', 'image/jpeg'));
+    await persona.click(await within(seccion).findByRole('button', { name: 'Volver a intentar con a.jpg' }));
+    expect(await within(seccion).findByText('Se subió 1 foto.')).toBeInTheDocument();
+    const claves = peticiones(api, RUTA_SUBIR_FOTO).map(
+      (envio) => (envio.headers as Record<string, string>)['X-Clave-Idempotencia'],
+    );
+    expect(claves).toHaveLength(2);
+    expect(claves[1]).toBe(claves[0]);
+  });
+
+  it('con el límite del mes lo dice, corta el resto del lote y no pide reintentar', async () => {
+    const api = conFotos({
+      [RUTA_SUBIR_FOTO]: () => error('LIMITE_DE_MULTIMEDIA', 409, { maximo: 20 }),
+    });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const { seccion, campo } = await entrada();
+    await usuario().upload(campo, [
+      archivoDePrueba('a.jpg', 'image/jpeg'),
+      archivoDePrueba('b.jpg', 'image/jpeg'),
+      archivoDePrueba('c.jpg', 'image/jpeg'),
+    ]);
+    expect(
+      await within(seccion).findByText(
+        'Lucía Fernanda ya tiene las 20 fotos de este mes. Borra alguna para subir otra.',
+      ),
+    ).toBeInTheDocument();
+    expect(await within(seccion).findByText('No se subieron las otras 2 fotos que elegiste.')).toBeInTheDocument();
+    expect(peticiones(api, RUTA_SUBIR_FOTO)).toHaveLength(1);
+    expect(within(seccion).queryByRole('button', { name: /^Volver a intentar con / })).not.toBeInTheDocument();
+  });
+
+  it('con una imagen no válida lo dice y deja quitarla; las demás fotos siguen', async () => {
+    let n = 0;
+    const api = conFotos({
+      [RUTA_SUBIR_FOTO]: () => (++n === 1 ? error('IMAGEN_NO_VALIDA', 400) : subida(ID_FOTO_1)),
+    });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const { seccion, campo } = await entrada();
+    await usuario().upload(campo, [
+      archivoDePrueba('rota.jpg', 'image/jpeg'),
+      archivoDePrueba('buena.jpg', 'image/jpeg'),
+    ]);
+    expect(await within(seccion).findByText('La imagen no es válida. Elige otra foto JPG o PNG.')).toBeInTheDocument();
+    expect(await within(seccion).findByText('Se subió 1 foto.')).toBeInTheDocument();
+    expect(peticiones(api, RUTA_SUBIR_FOTO)).toHaveLength(2);
+    expect(within(seccion).getByRole('button', { name: 'Quitar rota.jpg' })).toBeInTheDocument();
+    expect(within(seccion).queryByRole('button', { name: /^Volver a intentar con / })).not.toBeInTheDocument();
+  });
+
+  it('una foto de más de 5 MB del servidor (413), una sin autorización y un alumno que ya no es suyo tienen su mensaje', async () => {
+    const casos: [Parameters<typeof error>, string][] = [
+      [['CARGA_EXCESIVA', 413], 'La foto pesa más de 5 MB. Elige una más liviana.'],
+      [
+        ['SIN_CONSENTIMIENTO_DE_IMAGEN', 409],
+        'Lucía Fernanda no tiene autorización de uso de imagen. Pide a recepción que la registre.',
+      ],
+      [['NO_ENCONTRADO', 404], 'No encontramos a Lucía Fernanda entre tus alumnos. Actualizamos la lista.'],
+    ];
+    for (const [respuesta, texto] of casos) {
+      conFotos({ [RUTA_SUBIR_FOTO]: () => error(...respuesta) });
+      const { unmount } = mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+      const { seccion, campo } = await entrada();
+      await usuario().upload(campo, archivoDePrueba('a.jpg', 'image/jpeg'));
+      expect(await within(seccion).findByText(texto)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('si hay lugar para menos fotos que las elegidas, sube las primeras y avisa', async () => {
+    const api = conFotos(
+      { [RUTA_SUBIR_FOTO]: () => subida(ID_FOTO_1) },
+      fotosDelAlumno({ subidasDelMes: { usadas: 19, maximo: 20 } }),
+    );
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const { seccion, campo } = await entrada();
+    await usuario().upload(campo, [archivoDePrueba('a.jpg', 'image/jpeg'), archivoDePrueba('b.jpg', 'image/jpeg')]);
+    expect(
+      await within(seccion).findByText('Solo hay lugar para 1 foto más este mes: subimos las primeras 1.'),
+    ).toBeInTheDocument();
+    await within(seccion).findByText('Se subió 1 foto.');
+    expect(peticiones(api, RUTA_SUBIR_FOTO)).toHaveLength(1);
+  });
+});
+
+describe('«Borrar» una foto (criterio 28; DR-4)', () => {
+  function conFotos(rutas: Parameters<typeof simularApi>[0] = {}) {
+    return servidor('ENTRENADOR', {
+      [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno() }),
+      ...rutas,
+    });
+  }
+
+  it('pide confirmación, borra solo esa foto y vuelve a pedir la lista', async () => {
+    const api = conFotos({ [rutaBorrarFoto(ID_FOTO_2)]: () => ({ estado: 204 }) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    const persona = usuario();
+    await persona.click(await within(seccion).findByRole('button', { name: 'Borrar la foto del 05/11/2026' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Borrar la foto' });
+    expect(within(dialogo).getByText(/No se puede deshacer\./)).toBeInTheDocument();
+    // Antes de confirmar no se borró nada.
+    expect(llamadas(api, rutaBorrarFoto(ID_FOTO_2))).toHaveLength(0);
+    await persona.click(within(dialogo).getByRole('button', { name: 'Borrar la foto' }));
+    expect(await within(seccion).findByText('Se borró la foto.')).toBeInTheDocument();
+    expect(llamadas(api, rutaBorrarFoto(ID_FOTO_2))).toHaveLength(1);
+    expect(llamadas(api, rutaBorrarFoto(ID_FOTO_1))).toHaveLength(0);
+    expect(llamadas(api, RUTA_FOTOS_DEL_ALUMNO).length).toBeGreaterThan(1);
+  });
+
+  it('«Volver» no borra nada', async () => {
+    const api = conFotos({ [rutaBorrarFoto(ID_FOTO_1)]: () => ({ estado: 204 }) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    const persona = usuario();
+    await persona.click(await within(seccion).findByRole('button', { name: 'Borrar la foto del 20/11/2026' }));
+    await persona.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Volver' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(llamadas(api, rutaBorrarFoto(ID_FOTO_1))).toHaveLength(0);
+  });
+
+  it('un 404 (otra persona ya la borró) se trata como hecho: dice que ya no estaba', async () => {
+    conFotos({ [rutaBorrarFoto(ID_FOTO_1)]: () => error('NO_ENCONTRADO', 404) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    const persona = usuario();
+    await persona.click(await within(seccion).findByRole('button', { name: 'Borrar la foto del 20/11/2026' }));
+    await persona.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Borrar la foto' }));
+    expect(await within(seccion).findByText('Esa foto ya no estaba. Actualizamos la lista.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('un error del servidor se dice en el diálogo, que sigue abierto', async () => {
+    conFotos({ [rutaBorrarFoto(ID_FOTO_1)]: () => error('ERROR_INTERNO', 500) });
+    mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    const persona = usuario();
+    await persona.click(await within(seccion).findByRole('button', { name: 'Borrar la foto del 20/11/2026' }));
+    const dialogo = screen.getByRole('dialog');
+    await persona.click(within(dialogo).getByRole('button', { name: 'Borrar la foto' }));
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('No se pudo contactar al servidor');
+  });
+});
+
+describe('panel del alumno: «Mis fotos» (criterio 29)', () => {
+  it('muestra la galería por mes con el nombre de quien subió cada foto, también las del mes en curso, y abre la foto completa', async () => {
+    servidor('ALUMNO', { [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos() }) });
+    mostrar('/panel');
+    const seccion = await seccionCargada('Mis fotos');
+    await within(seccion).findByRole('list', { name: 'Fotos de noviembre de 2026' });
+    expect(within(seccion).getByRole('heading', { name: 'Noviembre de 2026' })).toBeInTheDocument();
+    expect(within(seccion).getByRole('heading', { name: 'Octubre de 2026' })).toBeInTheDocument();
+    expect(within(seccion).getAllByText('Subida por Ernesto Valdivia Soto')).toHaveLength(2);
+    expect(within(seccion).getByText('Subida por Beatriz Montoya Ríos')).toBeInTheDocument();
+    expect([...seccion.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
+      `/api/mi-panel/multimedia/${ID_FOTO_1}/miniatura`,
+      `/api/mi-panel/multimedia/${ID_FOTO_2}/miniatura`,
+      `/api/mi-panel/multimedia/${ID_FOTO_3}/miniatura`,
+    ]);
+    await usuario().click(
+      within(seccion).getByRole('button', { name: 'Ver la foto del 28/10/2026, subida por Beatriz Montoya Ríos' }),
+    );
+    const visor = await screen.findByRole('dialog', { name: 'Foto del 28/10/2026' });
+    expect(within(visor).getByRole('img').getAttribute('src')).toBe(`/api/mi-panel/multimedia/${ID_FOTO_3}/archivo`);
+  });
+
+  it('es de solo lectura: sin botones de subir ni de borrar, sin campos y sin pedir ningún id', async () => {
+    const api = servidor('ALUMNO', { [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos() }) });
+    mostrar('/panel');
+    const seccion = await seccionCargada('Mis fotos');
+    await within(seccion).findByRole('list', { name: 'Fotos de noviembre de 2026' });
+    expect(within(seccion).queryByRole('button', { name: /borrar|subir|eliminar/i })).not.toBeInTheDocument();
+    expect(seccion.querySelector('input, textarea, select, form')).toBeNull();
+    const direcciones = api.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('multimedia'));
+    expect(direcciones).toEqual(['/api/mi-panel/multimedia']);
+    expect(api.mock.calls.every(([, opciones]) => (opciones?.method ?? 'GET') === 'GET')).toBe(true);
+  });
+
+  it('sin fotos dice «Todavía no hay fotos.»; sin autorización, además, dice cómo darla', async () => {
+    servidor('ALUMNO', {
+      [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [], consentimientoImagen: false }) }),
+    });
+    mostrar('/panel');
+    const seccion = await seccionCargada('Mis fotos');
+    expect(await within(seccion).findByText('Todavía no hay fotos.')).toBeInTheDocument();
+    expect(
+      within(seccion).getByText('Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.'),
+    ).toBeInTheDocument();
+  });
+
+  it('con autorización y sin fotos no pide autorizar', async () => {
+    servidor('ALUMNO', { [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }) });
+    mostrar('/panel');
+    const seccion = await seccionCargada('Mis fotos');
+    expect(await within(seccion).findByText('Todavía no hay fotos.')).toBeInTheDocument();
+    expect(within(seccion).queryByText(/autoriza el uso de imagen/)).not.toBeInTheDocument();
+  });
+
+  it('un error de las fotos no afecta al resto del panel y ofrece «Volver a intentar»', async () => {
+    servidor('ALUMNO', { [RUTA_MIS_FOTOS]: () => error('ERROR_INTERNO', 500) });
+    mostrar('/panel');
+    const seccion = await seccionCargada('Mis fotos');
+    expect(await within(seccion).findByRole('button', { name: 'Volver a intentar' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Mis datos' })).toBeInTheDocument();
+  });
+
+  it('el entrenador, la secretaria y el administrador no ven «Mis fotos» ni piden la galería', async () => {
+    for (const rol of ['ADMIN', 'SECRETARIA', 'ENTRENADOR'] as const) {
+      const api = servidor(rol, { [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos() }) });
+      const { unmount } = mostrar('/panel');
+      await screen.findByRole('heading', { level: 1 });
+      expect(screen.queryByRole('region', { name: 'Mis fotos' })).not.toBeInTheDocument();
+      expect(llamadas(api, RUTA_MIS_FOTOS)).toHaveLength(0);
+      unmount();
+    }
+  });
+});
+
+describe('ficha de recepción: «Uso de imagen» y «Fotos» (criterio 30)', () => {
+  const RUTA_FICHA_PERSONAL = `GET /api/alumnos/${ID_ALUMNO}/ficha`;
+  function recepcion(rol: 'ADMIN' | 'SECRETARIA', rutas: Parameters<typeof simularApi>[0] = {}) {
+    return servidor(rol, {
+      [RUTA_CONSENTIMIENTO]: () => ({ estado: 200, cuerpo: consentimiento() }),
+      [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno() }),
+      [RUTA_FICHA_PERSONAL]: () => ({ estado: 404, cuerpo: { codigo: 'NO_ENCONTRADO', mensaje: 'x' } }),
+      ...rutas,
+    });
+  }
+  const seccionUso = () => seccionCargada('Uso de imagen');
+
+  it('la secretaria ve «Uso de imagen: autorizado» con el origen y la fecha, y no ve «Fotos» ni las pide', async () => {
+    const api = recepcion('SECRETARIA');
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionUso();
+    expect(await within(seccion).findByText('Uso de imagen: autorizado')).toBeInTheDocument();
+    expect(within(seccion).getByText('Marcado en la inscripción el 02/11/2026, por su apoderado')).toBeInTheDocument();
+    expect(within(seccion).getByRole('button', { name: 'Registrar revocación' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Fotos' })).not.toBeInTheDocument();
+    expect(llamadas(api, RUTA_FOTOS_DEL_ALUMNO)).toHaveLength(0);
+  });
+
+  it('sin autorización ofrece «Registrar autorización», pide confirmar y manda {aceptado: true}', async () => {
+    let vigente: unknown = consentimiento({ vigente: null });
+    const api = recepcion('SECRETARIA', {
+      [RUTA_CONSENTIMIENTO]: () => ({ estado: 200, cuerpo: vigente }),
+      [RUTA_REGISTRAR_CONSENTIMIENTO]: () => {
+        vigente = consentimiento({
+          vigente: {
+            aceptado: true,
+            otorgadoPor: 'APODERADO',
+            origen: 'RECEPCION',
+            registradoEn: '2026-11-30T15:00:00.000Z',
+          },
+        });
+        return { estado: 201, cuerpo: { vigente: (vigente as { vigente: unknown }).vigente } };
+      },
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionUso();
+    expect(await within(seccion).findByText('Uso de imagen: no autorizado')).toBeInTheDocument();
+    const persona = usuario();
+    await persona.click(within(seccion).getByRole('button', { name: 'Registrar autorización' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Registrar autorización' });
+    expect(
+      within(dialogo).getByText(/el apoderado de Lucía Fernanda Prado Quispe firmó en recepción/),
+    ).toBeInTheDocument();
+    expect(llamadas(api, RUTA_REGISTRAR_CONSENTIMIENTO)).toHaveLength(0);
+    await persona.click(within(dialogo).getByRole('button', { name: 'Registrar autorización' }));
+    expect(
+      await within(seccion).findByText('Se registró la autorización de uso de imagen de Lucía Fernanda Prado Quispe.'),
+    ).toBeInTheDocument();
+    expect(llamadas(api, RUTA_REGISTRAR_CONSENTIMIENTO)).toEqual([{ aceptado: true }]);
+    // La sección vuelve a pedir el estado: ahora dice autorizado, con origen «recepción».
+    expect(await within(seccion).findByText('Uso de imagen: autorizado')).toBeInTheDocument();
+    expect(within(seccion).getByText('Registrado en recepción el 30/11/2026, por su apoderado')).toBeInTheDocument();
+  });
+
+  it('la revocación de la secretaria avisa que se borrarán todas las fotos y que no se puede deshacer', async () => {
+    const api = recepcion('SECRETARIA', {
+      [RUTA_REGISTRAR_CONSENTIMIENTO]: () => ({
+        estado: 201,
+        cuerpo: {
+          vigente: {
+            aceptado: false,
+            otorgadoPor: 'APODERADO',
+            origen: 'RECEPCION',
+            registradoEn: '2026-11-30T15:00:00.000Z',
+          },
+        },
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionUso();
+    const persona = usuario();
+    await persona.click(await within(seccion).findByRole('button', { name: 'Registrar revocación' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Registrar revocación' });
+    expect(
+      within(dialogo).getByText('Se borrarán todas las fotos de Lucía Fernanda Prado Quispe. No se puede deshacer.'),
+    ).toBeInTheDocument();
+    expect(llamadas(api, RUTA_REGISTRAR_CONSENTIMIENTO)).toHaveLength(0);
+    await persona.click(within(dialogo).getByRole('button', { name: 'Registrar revocación' }));
+    expect(await within(seccion).findByText(/Se registró la revocación del uso de imagen/)).toBeInTheDocument();
+    expect(llamadas(api, RUTA_REGISTRAR_CONSENTIMIENTO)).toEqual([{ aceptado: false }]);
+  });
+
+  it('el administrador ve «Fotos» con todas y quién subió cada una, y la revocación dice cuántas se borran', async () => {
+    recepcion('ADMIN');
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const fotos = await seccionFotos();
+    await within(fotos).findByRole('list', { name: 'Fotos de noviembre de 2026' });
+    expect(within(fotos).getAllByText('Subida por Ernesto Valdivia Soto')).toHaveLength(2);
+    expect(within(fotos).getByText('Subida por Beatriz Montoya Ríos')).toBeInTheDocument();
+    expect(within(fotos).getAllByRole('button', { name: /^Borrar la foto del / })).toHaveLength(3);
+    const persona = usuario();
+    const uso = await seccionUso();
+    await persona.click(await within(uso).findByRole('button', { name: 'Registrar revocación' }));
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        'Se borrarán las 3 fotos de Lucía Fernanda Prado Quispe. No se puede deshacer.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('el administrador sin autorización lo ve dicho en «Fotos», sin botón de subir', async () => {
+    recepcion('ADMIN', {
+      [RUTA_CONSENTIMIENTO]: () => ({ estado: 200, cuerpo: SIN_CONSENTIMIENTO }),
+      [RUTA_FOTOS_DEL_ALUMNO]: () => ({
+        estado: 200,
+        cuerpo: fotosDelAlumno({
+          consentimientoImagen: false,
+          multimedia: [],
+          subidasDelMes: { usadas: 0, maximo: 20 },
+        }),
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const fotos = await seccionFotos();
+    expect(
+      await within(fotos).findByText(
+        'Lucía Fernanda no tiene autorización de uso de imagen. Regístrala en «Uso de imagen», más abajo en esta página.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(fotos).queryByLabelText('Subir fotos')).not.toBeInTheDocument();
+    expect(within(fotos).getByText('Todavía no hay fotos de este alumno.')).toBeInTheDocument();
+  });
+
+  it('un 404 al consultar el uso de imagen se dice sin ofrecer reintentar', async () => {
+    recepcion('SECRETARIA', { [RUTA_CONSENTIMIENTO]: () => error('NO_ENCONTRADO', 404) });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionUso();
+    expect(await within(seccion).findByText('No encontramos el uso de imagen de este alumno.')).toBeInTheDocument();
+    expect(within(seccion).queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
+  });
+
+  it('con un error al registrar lo dice en el diálogo, que sigue abierto', async () => {
+    recepcion('SECRETARIA', { [RUTA_REGISTRAR_CONSENTIMIENTO]: () => error('ERROR_INTERNO', 500) });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionUso();
+    const persona = usuario();
+    await persona.click(await within(seccion).findByRole('button', { name: 'Registrar revocación' }));
+    const dialogo = screen.getByRole('dialog');
+    await persona.click(within(dialogo).getByRole('button', { name: 'Registrar revocación' }));
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('No se pudo contactar al servidor');
+  });
+});

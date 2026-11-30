@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, rutaActual, sesionDe, simularApi } from '../../pruebas-api';
 import { carnetDePrueba, ID_ALUMNO } from '../carnet/pruebas-carnet';
+import { fotosDelAlumno, misFotos, RUTA_FOTOS_DEL_ALUMNO, RUTA_MIS_FOTOS } from '../multimedia/pruebas-multimedia';
 
 // Spec 013, criterios 27, 28 y 29: «Progreso», «Evaluar {mes}» y «Recomendar cambio de nivel» del entrenador, la página de la evaluación, «Mi progreso»
 // del alumno y «Cambios de nivel» y «Progreso» de recepción. La API se simula; lo que lleva cada respuesta, los permisos y el aislamiento los prueba el
@@ -90,6 +91,9 @@ function recomendacion(extra: Record<string, unknown> = {}) {
 function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: Parameters<typeof simularApi>[0] = {}) {
   return simularApi({
     'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol, { id: 'a0000000-0000-4000-8000-0000000000a1' }) }),
+    // Spec 014a: las secciones de fotos de la ficha y del panel (su contenido lo prueba `multimedia/Multimedia.test.tsx`); aquí solo hace falta que la API responda.
+    [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno({ multimedia: [] }) }),
+    [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }),
     ...rutas,
   });
 }

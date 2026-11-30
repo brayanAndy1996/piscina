@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, rutaActual, sesionDe, simularApi } from '../../pruebas-api';
+import { fotosDelAlumno, RUTA_FOTOS_DEL_ALUMNO } from '../multimedia/pruebas-multimedia';
 
 // Spec 012, criterios 23, 24 y 25 (con la sección «Progreso» de la 013, criterio 27, ya simulada): «Mi horario» en el inicio y en `/panel/mi-horario` (Hoy y Semana, la lista de la clase con «Aviso médico»), la
 // ficha `/panel/mis-alumnos/{id}` con los datos médicos arriba y la asistencia por mes, y que todo sea de solo lectura. La API se simula; lo que lleva
@@ -124,6 +125,8 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: NOVIEMBRE }),
     [RUTA_OCTUBRE]: () => ({ estado: 200, cuerpo: OCTUBRE }),
     [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: PROGRESO }),
+    // Spec 014a: la sección «Fotos» de la ficha (su contenido lo prueba `multimedia/Multimedia.test.tsx`); aquí solo hace falta que la API responda.
+    [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno({ multimedia: [] }) }),
     ...rutas,
   });
 }
@@ -487,13 +490,15 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     expect(screen.getByText('Para corregir un dato del alumno, avisa a recepción.')).toBeInTheDocument();
   });
 
-  it('la ficha no tiene campos de texto: solo el selector de mes, «Volver a mi horario» y las dos acciones del progreso (013)', async () => {
+  it('la ficha no tiene campos de texto: solo el selector de mes, «Volver a mi horario», las dos acciones del progreso (013) y el selector de fotos (014a)', async () => {
     servidor('ENTRENADOR');
     mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
     await screen.findByRole('list', { name: 'Asistencia de noviembre de 2026' });
     await screen.findByRole('region', { name: 'Progreso' });
+    // Spec 014a, criterio 28: la sección «Fotos» suma el selector de archivos para subir (con la cámara en el celular); nada más.
+    expect(await screen.findByLabelText('Subir fotos')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(document.querySelector('input, textarea, form')).toBeNull();
+    expect(document.querySelector('input:not([type="file"]), textarea, form')).toBeNull();
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.getByLabelText('Mes')).toBeInTheDocument();
     // Las únicas acciones nuevas son las de la sección «Progreso» (spec 013, criterio 27): evaluar el mes y recomendar un cambio de nivel.

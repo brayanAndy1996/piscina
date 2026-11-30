@@ -13,6 +13,9 @@ import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { ProgresoParaRecepcion } from '../evaluaciones/ProgresoParaRecepcion';
 import { DialogoFoto } from '../foto/DialogoFoto';
+import { SeccionFotos } from '../multimedia/SeccionFotos';
+import { SeccionUsoDeImagen } from '../multimedia/SeccionUsoDeImagen';
+import { veFotosDelAlumno } from '../multimedia/permisos';
 import { SeccionMensualidad } from '../mensualidades/SeccionMensualidad';
 import { AsistenciaDelMes } from './AsistenciaDelMes';
 import { DialogoRegenerarQr } from './DialogoRegenerarQr';
@@ -20,7 +23,7 @@ import { SeccionFicha } from './SeccionFicha';
 
 /**
  * `/panel/alumnos/{id}`: el carnet de un alumno para el personal (HU-13, criterio 19 de 008), con «Descargar PDF» y, para quien puede cobrar
- * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32) la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29). `ADMIN` y `SECRETARIA`.
+ * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32) la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29), «Uso de imagen» (014a, criterio 30; `REGISTRAR_INSCRIPCION_Y_COBRO`) y, para el administrador, «Fotos» (014a, criterios 28 y 30). `ADMIN` y `SECRETARIA`.
  */
 export function PaginaCarnetAlumno() {
   return (
@@ -44,6 +47,8 @@ function ContenidoCarnetAlumno() {
   const veAsistencia = alcanceDe(usuario.rol, 'VER_REPORTES_ASISTENCIA') === 'TODO';
   // La ficha con los datos médicos y del apoderado es de `VER_FICHA_ALUMNO` con alcance `TODO` (012, criterio 26; DR-6).
   const veFicha = alcanceDe(usuario.rol, 'VER_FICHA_ALUMNO') === 'TODO';
+  // «Fotos» es de `VER_MULTIMEDIA` (administrador: todas; la secretaria no) y «Uso de imagen» de `REGISTRAR_INSCRIPCION_Y_COBRO` (014a, criterios 28 y 30).
+  const veFotos = veFotosDelAlumno(usuario.rol);
 
   return (
     <div className="space-y-4">
@@ -97,6 +102,13 @@ function ContenidoCarnetAlumno() {
           />
           {veFicha ? <SeccionFicha alumnoId={carnet.alumno.id} /> : null}
           {veFicha ? <ProgresoParaRecepcion alumnoId={carnet.alumno.id} /> : null}
+          {puedeRegenerar ? (
+            <SeccionUsoDeImagen
+              alumnoId={carnet.alumno.id}
+              nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
+            />
+          ) : null}
+          {veFotos ? <SeccionFotos alumnoId={carnet.alumno.id} /> : null}
           {puedeRegenerar ? <SeccionMensualidad alumnoId={carnet.alumno.id} /> : null}
           {veAsistencia ? (
             <AsistenciaDelMes

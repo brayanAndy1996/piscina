@@ -7,6 +7,9 @@ import { DatosMedicos } from '../alumnos/DatosMedicos';
 import { ProgresoDelEntrenador } from '../evaluaciones/ProgresoDelEntrenador';
 import { textoDeEdad } from '../panel-alumno/etiquetas';
 import { useAlPerderSesion } from '../sesion/hooks';
+import { SeccionFotos } from '../multimedia/SeccionFotos';
+import { veFotosDelAlumno } from '../multimedia/permisos';
+import { useUsuario } from '../sesion/contexto';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { AsistenciaDelAlumno } from './AsistenciaDelAlumno';
 import { TEXTO_SOLO_LECTURA, mensajeDeLaFicha } from './etiquetas';
@@ -18,7 +21,7 @@ const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring
  * `/panel/mis-alumnos/{id}`: la ficha de un alumno del entrenador (spec 012, criterio 24; HU-20, RN-21, DR-1). Arriba, los datos médicos; después el
  * alumno, su apoderado para una emergencia, sus clases con este entrenador y la asistencia de esas clases. Es de solo lectura: sus únicas
  * acciones son el selector de mes y «Volver a mi horario», salvo las de la sección «Progreso» (spec 013, criterio 27): «Evaluar {mes}» y «Recomendar
- * cambio de nivel». Si no es su alumno, la API responde 404 y se dice «No encontramos a este alumno entre los tuyos.».
+ * cambio de nivel», y las de la sección «Fotos» (spec 014a, criterio 28): subir y borrar las fotos que subió él. Si no es su alumno, la API responde 404 y se dice «No encontramos a este alumno entre los tuyos.».
  */
 export function PaginaFichaDelEntrenador() {
   return (
@@ -30,6 +33,7 @@ export function PaginaFichaDelEntrenador() {
 
 function ContenidoFicha() {
   const { id = '' } = useParams();
+  const usuario = useUsuario();
   const consulta = useFichaDelEntrenador(id);
   useAlPerderSesion(consulta.error);
   const ficha = consulta.data;
@@ -109,6 +113,8 @@ function ContenidoFicha() {
           </section>
 
           <ProgresoDelEntrenador alumnoId={ficha.alumno.id} />
+
+          {veFotosDelAlumno(usuario.rol) ? <SeccionFotos alumnoId={ficha.alumno.id} /> : null}
 
           <AsistenciaDelAlumno alumnoId={ficha.alumno.id} mesesDeAsistencia={ficha.mesesDeAsistencia} />
 
