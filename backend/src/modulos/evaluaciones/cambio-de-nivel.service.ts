@@ -17,7 +17,7 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { alumnoInactivo, alumnoNoEncontrado, nivelDesactualizado, solicitudYaResuelta } from './errores';
+import { alumnoInactivo, nivelDesactualizado, recomendacionNoEncontrada, solicitudYaResuelta } from './errores';
 import { leerPendientes, leerRecomendacion } from './lectura';
 import { aRecomendacion } from './respuestas';
 
@@ -180,12 +180,12 @@ export class CambioDeNivelService {
    * la recomendación con `FOR UPDATE`, ya con el estado confirmado por quien resolvió antes.
    */
   private async bloquear(tx: TransaccionAcademia, solicitudIdPedido: string): Promise<Bloqueadas> {
-    if (!PATRON_UUID.test(solicitudIdPedido)) throw alumnoNoEncontrado();
+    if (!PATRON_UUID.test(solicitudIdPedido)) throw recomendacionNoEncontrada();
     const previas = await tx.cliente.$queryRaw<{ alumno_id: string }[]>`
       SELECT alumno_id::text AS alumno_id FROM solicitudes_cambio_nivel
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${solicitudIdPedido}::uuid`;
     const previa = previas[0];
-    if (previa === undefined) throw alumnoNoEncontrado();
+    if (previa === undefined) throw recomendacionNoEncontrada();
     const alumnos = await tx.cliente.$queryRaw<FilaDelAlumnoBloqueado[]>`
       SELECT id::text AS id, nivel::text AS nivel, estado::text AS estado FROM alumnos
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${previa.alumno_id}::uuid

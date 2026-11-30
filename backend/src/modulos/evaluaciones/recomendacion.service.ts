@@ -13,7 +13,7 @@ import { leerRecomendacion, type RecomendacionLeida } from './lectura';
 import { aRecomendacion } from './respuestas';
 
 /** El único parcial de una `PENDIENTE` por alumno: un 23505 con este nombre es «ya hay una pendiente» (regla de 004). */
-export const RESTRICCION_UNA_PENDIENTE = 'solicitudes_cambio_nivel_una_pendiente_key';
+const RESTRICCION_UNA_PENDIENTE = 'solicitudes_cambio_nivel_una_pendiente_key';
 
 export interface ResultadoDeRecomendar {
   readonly respuesta: RespuestaRecomendacion;

@@ -1,7 +1,9 @@
 import { type NivelNatacion } from '@aquagestion/contratos';
 import { ErrorNegocio } from '../../comun/errores';
 
-export { alumnoNoEncontrado } from '../alumnos/errores';
+import { alumnoNoEncontrado } from '../alumnos/errores';
+
+export { alumnoNoEncontrado };
 
 /**
  * Los errores de negocio de las evaluaciones y del cambio de nivel (spec 013, «Contrato»). Cada uno lleva siempre el mismo mensaje y, si lo tiene, los mismos `detalles`:
@@ -47,4 +49,9 @@ export function nivelDesactualizado(): ErrorNegocio {
 /** 409 (criterio 17): un alumno `INACTIVO` no cambia de nivel. El mismo código de la asistencia (009) y la renovación (010a). */
 export function alumnoInactivo(): ErrorNegocio {
   return new ErrorNegocio(409, 'ALUMNO_INACTIVO', 'El alumno está inactivo.');
+}
+
+/** 404 de una recomendación que no es UUID, no existe o es de otra academia (criterio 19): el mismo código y el mismo cuerpo que el 404 de la 008. */
+export function recomendacionNoEncontrada(): ErrorNegocio {
+  return alumnoNoEncontrado();
 }
