@@ -8,7 +8,8 @@ export const TEXTO_REDACTADO = '[Redactado]';
  * Rutas de los registros cuyo valor nunca debe aparecer: cookies, credenciales y las cabeceras `Referer`, `X-Token-Solicitud` y `X-Pago-Datos`. La página
  * de seguimiento lleva el token en su dirección (D-27) y un navegador puede mandar esa dirección en `Referer` a cualquier ruta de la API
  * (spec 005, criterio 53); la subida de la foto lleva el token en `X-Token-Solicitud` (criterio 28, 005b; Express entrega las cabeceras en
- * minúsculas) la del comprobante, `X-Pago-Datos`, lleva el número de operación y el monto declarado (007b, criterio 43) y la de la subida de una foto, `X-Clave-Idempotencia` (014, criterio 33), es la clave que reintenta la misma subida: se redactan en toda la API y en todos los niveles.
+ * minúsculas), la del comprobante, `X-Pago-Datos`, lleva el número de operación y el monto declarado (007b, criterio 43) y la de la subida de una foto, `X-Clave-Idempotencia`, es la
+ * clave que reintenta esa misma subida (014, ataque ronda 1, F-3, y criterio 26: el registro técnico no deja pistas de las fotos): se redactan en toda la API y en todos los niveles.
  */
 export const RUTAS_REDACTADAS = [
   'req.headers.cookie',

@@ -11,7 +11,6 @@ import {
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { hoyEnLima } from '../../comun/fechas';
-import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
@@ -19,8 +18,12 @@ import { ipParaAuditoria } from '../auditoria/ip';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { ArchivosEnDosPasos, type FotoConArchivos } from './archivos-en-dos-pasos';
-import { alumnoNoEncontrado } from './errores';
-import { type ConsentimientoVigente, leerAlumnoDelAdministrador, leerConsentimientoVigente } from './lectura';
+import {
+  bloquearAlumno,
+  type ConsentimientoVigente,
+  leerAlumnoDelAdministrador,
+  leerConsentimientoVigente,
+} from './lectura';
 
 export const ACCION_CONSENTIMIENTO_IMAGEN_REGISTRADO = 'CONSENTIMIENTO_IMAGEN_REGISTRADO';
 
@@ -93,11 +96,7 @@ export class ConsentimientoService {
         { id: actor.id, versionToken: actor.versionToken },
         { registro: this.registro, ip },
       );
-      if (!PATRON_UUID.test(alumnoIdPedido)) throw alumnoNoEncontrado();
-      await tx.cliente.$queryRaw`
-        SELECT 1 AS uno FROM alumnos
-         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${alumnoIdPedido}::uuid
-           FOR UPDATE`;
+      await bloquearAlumno(tx, alumnoIdPedido);
       // «Ahora», después de los bloqueos.
       const ahora = this.reloj.ahora();
       const alumno = await leerAlumnoDelAdministrador(tx, alumnoIdPedido);

@@ -4,10 +4,10 @@ import type { Request, Response } from 'express';
 import { tipoDeMedio } from '../../comun/http/cuerpo-imagen';
 import { ValidarCon } from '../../comun/validacion';
 import { celdaDelPermiso } from '../autenticacion/alcance';
-import { sinPermiso } from '../autenticacion/errores-de-acceso';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
+import { exigirAudiencia } from './acceso';
 import { BorradoService } from './borrado.service';
 import { audienciaParaEscribir, audienciaParaVer } from './dominio/visibilidad';
 import { claveDeIdempotenciaInvalida } from './errores';
@@ -48,8 +48,7 @@ export class MultimediaController {
     @Req() solicitud: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaMultimedia> {
-    const audiencia = audienciaParaEscribir(celdaDelPermiso(sesion, 'SUBIR_MULTIMEDIA'));
-    if (audiencia === 'NINGUNO') throw sinPermiso();
+    const audiencia = exigirAudiencia(audienciaParaEscribir(celdaDelPermiso(sesion, 'SUBIR_MULTIMEDIA')));
     const clave = solicitud.headers['x-clave-idempotencia'];
     // Repetida, Node la junta con una coma y deja de ser un UUID.
     if (typeof clave !== 'string' || !PATRON_UUID.test(clave)) throw claveDeIdempotenciaInvalida();
@@ -66,8 +65,7 @@ export class MultimediaController {
   @Permiso('VER_MULTIMEDIA')
   @Header('Cache-Control', 'no-store')
   leer(@SesionActual() sesion: SesionVerificada, @Param('id') id: string): Promise<MultimediaDelAlumno> {
-    const audiencia = audienciaParaVer(celdaDelPermiso(sesion, 'VER_MULTIMEDIA'));
-    if (audiencia === 'NINGUNO') throw sinPermiso();
+    const audiencia = exigirAudiencia(audienciaParaVer(celdaDelPermiso(sesion, 'VER_MULTIMEDIA')));
     return this.lectura.delAlumno(sesion.usuario.academiaId, sesion.usuario.id, audiencia, id);
   }
 
@@ -101,8 +99,7 @@ export class MultimediaController {
     @Body() cuerpo: unknown,
     @Req() solicitud: Request,
   ): Promise<void> {
-    const audiencia = audienciaParaEscribir(celdaDelPermiso(sesion, 'SUBIR_MULTIMEDIA'));
-    if (audiencia === 'NINGUNO') throw sinPermiso();
+    const audiencia = exigirAudiencia(audienciaParaEscribir(celdaDelPermiso(sesion, 'SUBIR_MULTIMEDIA')));
     this.validarBorrado.transform(cuerpo);
     await this.borrado.borrar(sesion, audiencia, id, solicitud.ip ?? null);
   }
@@ -113,8 +110,7 @@ export class MultimediaController {
     parte: ParteDelArchivo,
     respuesta: Response,
   ): Promise<void> {
-    const audiencia = audienciaParaVer(celdaDelPermiso(sesion, 'VER_MULTIMEDIA'));
-    if (audiencia === 'NINGUNO') throw sinPermiso();
+    const audiencia = exigirAudiencia(audienciaParaVer(celdaDelPermiso(sesion, 'VER_MULTIMEDIA')));
     const imagen = await this.lectura.archivo(
       sesion.usuario.academiaId,
       { audiencia, usuarioId: sesion.usuario.id },

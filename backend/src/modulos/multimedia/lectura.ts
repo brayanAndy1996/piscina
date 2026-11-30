@@ -117,6 +117,18 @@ export async function leerConsentimientoVigente(
   };
 }
 
+/**
+ * La fila del alumno con `FOR UPDATE` (DT-8: el segundo bloqueo de toda escritura de multimedia, después del actor y antes de «ahora»). Un id que no es UUID no se consulta: la lectura
+ * del alumno que sigue responde el mismo 404 de siempre (`alumnoNoEncontrado`), sea el id de la dirección o el de una fila.
+ */
+export async function bloquearAlumno(tx: TransaccionAcademia, alumnoId: string): Promise<void> {
+  if (!PATRON_UUID.test(alumnoId)) return;
+  await tx.cliente.$queryRaw`
+    SELECT 1 AS uno FROM alumnos
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${alumnoId}::uuid
+       FOR UPDATE`;
+}
+
 /** El alumno que el administrador ve en las rutas de multimedia: cualquiera de la academia que no es `CLIENTE` (también `INACTIVO`). */
 export interface AlumnoParaMultimedia {
   readonly id: string;

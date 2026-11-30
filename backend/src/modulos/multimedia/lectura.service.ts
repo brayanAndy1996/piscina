@@ -13,6 +13,7 @@ import { tipoDeError } from '../../infraestructura/correo';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerAlumnoDelEntrenador, leerAlumnoDeLaSesion } from '../alumnos';
+import { exigirAudiencia } from './acceso';
 import type { AudienciaDeMultimedia } from './dominio/visibilidad';
 import {
   contarDelMes,
@@ -51,9 +52,10 @@ export class LecturaService {
   async delAlumno(
     academiaId: string,
     actorId: string,
-    audiencia: AudienciaDeMultimedia,
+    audienciaPedida: AudienciaDeMultimedia,
     alumnoIdPedido: string,
   ): Promise<MultimediaDelAlumno> {
+    const audiencia = exigirAudiencia(audienciaPedida);
     const respuesta = await this.baseDatos.conAcademia(
       academiaId,
       async (tx) => {
@@ -137,7 +139,7 @@ export class LecturaService {
       const alumno = await leerAlumnoDeLaSesion(tx, quien.usuarioId);
       return { tipo: 'ALUMNO', alumnoId: alumno.id };
     }
-    if (quien.audiencia === 'ENTRENADOR') {
+    if (exigirAudiencia(quien.audiencia) === 'ENTRENADOR') {
       return { tipo: 'ENTRENADOR', entrenadorId: quien.usuarioId, mes: anioYMesEnLima(this.reloj.ahora()) };
     }
     return { tipo: 'ADMINISTRADOR' };

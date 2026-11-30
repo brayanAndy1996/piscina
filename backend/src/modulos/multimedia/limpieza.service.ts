@@ -31,6 +31,12 @@ export interface ResultadoDeLaLimpieza {
  */
 @Injectable()
 export class LimpiezaMultimediaService {
+  /**
+   * Por academia, el `id` de la última foto de la última vuelta que llenó su página (`LIMITE_DE_LA_VUELTA`): la vuelta siguiente empieza después de él y vuelve al principio al
+   * terminar (M-3 de la revisión). Sin esto, 200 filas cuyo borrado falla siempre taparían a todas las demás. Vive en memoria: al reiniciar, todo empieza desde el principio.
+   */
+  private readonly cursores = new Map<string, string>();
+
   constructor(
     private readonly baseDatos: BaseDatos,
     @Inject(RELOJ) private readonly reloj: Reloj,
@@ -60,7 +66,10 @@ export class LimpiezaMultimediaService {
 
     for (const academiaId of academias) {
       try {
-        const pendientes = await this.baseDatos.conAcademia(academiaId, (tx) => this.descartarYListar(tx, ahora));
+        const cursor = this.cursores.get(academiaId) ?? null;
+        const pendientes = await this.baseDatos.conAcademia(academiaId, (tx) =>
+          this.descartarYListar(tx, ahora, cursor),
+        );
         if (pendientes === null) {
           this.registro.debug(
             { academiaId },
@@ -70,6 +79,10 @@ export class LimpiezaMultimediaService {
         }
         // Con la transacción confirmada: los archivos.
         if (pendientes.fotos.length > 0) await this.archivos.borrarYAnotar(academiaId, pendientes.fotos);
+        const ultima = pendientes.fotos.at(-1);
+        if (ultima !== undefined && pendientes.fotos.length >= LIMITE_DE_LA_VUELTA)
+          this.cursores.set(academiaId, ultima.id);
+        else this.cursores.delete(academiaId);
         resultados.set(academiaId, {
           descartadas: pendientes.descartadas,
           conArchivosPendientes: pendientes.fotos.length,
@@ -94,6 +107,7 @@ export class LimpiezaMultimediaService {
   private async descartarYListar(
     tx: TransaccionAcademia,
     ahora: Date,
+    cursor: string | null,
   ): Promise<{ descartadas: number; fotos: FotoConArchivos[] } | null> {
     const bloqueo = await tx.cliente.$queryRaw<{ tomado: boolean }[]>`
       SELECT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended('limpieza-multimedia:' || ${tx.academiaId}::text, 0)) AS tomado`;
@@ -114,7 +128,7 @@ export class LimpiezaMultimediaService {
       SELECT id::text AS id, archivo_clave, miniatura_clave FROM multimedia
        WHERE academia_id = ${tx.academiaId}::uuid AND archivos_borrados_en IS NULL
          AND (estado = 'ELIMINADA' OR (estado = 'DESCARTADA' AND creado_en < ${margen}::timestamptz))
-       ORDER BY creado_en, id
+       ORDER BY (${cursor}::uuid IS NOT NULL AND id > ${cursor}::uuid) DESC, id
        LIMIT ${LIMITE_DE_LA_VUELTA}::int`;
     return {
       descartadas,

@@ -8,8 +8,11 @@ import type { Alcance } from '@aquagestion/contratos';
  * secretaria no tiene fila; el alumno tiene `PROPIO` y usa `/api/mi-panel/multimedia`) no pasa: 403 `SIN_PERMISO` del manejador.
  */
 
-/** Cómo se comporta una ruta de `/api/multimedia` con esa celda: `PERSONAL` es el administrador (todo), `ENTRENADOR` solo lo suyo, `NINGUNO` es 403. */
+/** Cómo se comporta una ruta de `/api/multimedia` con esa celda: `ADMINISTRADOR` es el administrador (todo), `ENTRENADOR` solo lo suyo, `NINGUNO` es 403. */
 export type AudienciaDeMultimedia = 'ADMINISTRADOR' | 'ENTRENADOR' | 'NINGUNO';
+
+/** Las audiencias que pueden hacer algo: todo lo que no es `NINGUNO`. Los servicios solo aceptan estas (falla cerrada, M-1 de la revisión). */
+export type AudienciaConAcceso = Exclude<AudienciaDeMultimedia, 'NINGUNO'>;
 
 /** Las celdas que aceptan subir y borrar: `TODO` (administrador) y `SUS_ALUMNOS` (entrenador). */
 export function audienciaParaEscribir(celda: Alcance | undefined): AudienciaDeMultimedia {

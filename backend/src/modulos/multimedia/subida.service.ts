@@ -11,7 +11,6 @@ import { PinoLogger } from 'nestjs-pino';
 import { ErrorNegocio } from '../../comun/errores';
 import { anioYMesEnLima } from '../../comun/fechas';
 import { medirJpeg, recodificarImagen, reducirJpeg } from '../../comun/http/recodificar-imagen';
-import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import {
   BaseDatos,
   ErrorAcademiaNoEncontrada,
@@ -23,12 +22,19 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { type MesDelEntrenador, leerAlumnoDelEntrenador } from '../alumnos';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
+import { exigirAudiencia } from './acceso';
 import { ArchivosEnDosPasos, type ClavesDeLaFoto } from './archivos-en-dos-pasos';
 import { hayLugarEnElMes } from './dominio/limite';
 import { subidaVencida } from './dominio/limpieza';
-import type { AudienciaDeMultimedia } from './dominio/visibilidad';
+import type { AudienciaConAcceso, AudienciaDeMultimedia } from './dominio/visibilidad';
 import { alumnoInactivo, claveYaUsada, limiteDeMultimedia, sinConsentimientoDeImagen, subidaEnCurso } from './errores';
-import { contarDelMes, leerAlumnoDelAdministrador, leerConsentimientoVigente, leerFotoVisible } from './lectura';
+import {
+  bloquearAlumno,
+  contarDelMes,
+  leerAlumnoDelAdministrador,
+  leerConsentimientoVigente,
+  leerFotoVisible,
+} from './lectura';
 import { aMultimedia, type FilaPublicaDeMultimedia } from './respuestas';
 
 const INDICE_DE_LA_CLAVE = 'multimedia_clave_idempotencia_key';
@@ -93,13 +99,14 @@ export class SubidaService {
 
   async subir(
     sesion: SesionVerificada,
-    audiencia: AudienciaDeMultimedia,
+    audienciaPedida: AudienciaDeMultimedia,
     alumnoIdPedido: string,
     claveDeIdempotencia: string,
     cuerpo: Buffer,
     tipo: FotoTipo,
     ip: string | null,
   ): Promise<ResultadoDeLaSubida> {
+    const audiencia = exigirAudiencia(audienciaPedida);
     const actor = actorDeSesion(sesion);
     const clave = claveDeIdempotencia.toLowerCase();
 
@@ -173,7 +180,7 @@ export class SubidaService {
   private async comprobar(
     tx: TransaccionAcademia,
     actor: Actor,
-    audiencia: AudienciaDeMultimedia,
+    audiencia: AudienciaConAcceso,
     alumnoIdPedido: string,
     clave: string,
     ip: string | null,
@@ -182,12 +189,7 @@ export class SubidaService {
     { tipo: 'REPETIDA'; foto: FilaPublicaDeMultimedia } | { tipo: 'SEGUIR'; alumnoId: string; mes: MesDelEntrenador }
   > {
     await bloquearActorVigente(tx, { id: actor.id, versionToken: actor.versionToken }, { registro: this.registro, ip });
-    if (bloqueando && PATRON_UUID.test(alumnoIdPedido)) {
-      await tx.cliente.$queryRaw`
-        SELECT 1 AS uno FROM alumnos
-         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${alumnoIdPedido}::uuid
-           FOR UPDATE`;
-    }
+    if (bloqueando) await bloquearAlumno(tx, alumnoIdPedido);
     // «Ahora» y M, después de los bloqueos.
     const mes = anioYMesEnLima(this.reloj.ahora());
     const alumno = await this.alumnoParaSubir(tx, audiencia, actor.id, alumnoIdPedido, mes);
@@ -203,7 +205,7 @@ export class SubidaService {
   /** El alumno de la dirección para esta sesión: del entrenador (404 si no es suyo, con `INACTIVO` incluido) o de la academia que no es `CLIENTE` (administrador). */
   private async alumnoParaSubir(
     tx: TransaccionAcademia,
-    audiencia: AudienciaDeMultimedia,
+    audiencia: AudienciaConAcceso,
     actorId: string,
     alumnoIdPedido: string,
     mes: MesDelEntrenador,
@@ -246,7 +248,7 @@ export class SubidaService {
    */
   private async reservar(
     actor: Actor,
-    audiencia: AudienciaDeMultimedia,
+    audiencia: AudienciaConAcceso,
     alumnoIdPedido: string,
     clave: string,
     reserva: Reserva,
@@ -285,7 +287,7 @@ export class SubidaService {
    */
   private async confirmar(
     actor: Actor,
-    audiencia: AudienciaDeMultimedia,
+    audiencia: AudienciaConAcceso,
     alumnoIdPedido: string,
     reserva: Reserva,
     ip: string | null,
@@ -297,10 +299,7 @@ export class SubidaService {
           { id: actor.id, versionToken: actor.versionToken },
           { registro: this.registro, ip },
         );
-        await tx.cliente.$queryRaw`
-          SELECT 1 AS uno FROM alumnos
-           WHERE academia_id = ${tx.academiaId}::uuid AND id = ${reserva.alumnoId}::uuid
-             FOR UPDATE`;
+        await bloquearAlumno(tx, reserva.alumnoId);
         const ahora = this.reloj.ahora();
         const alumno = await this.alumnoParaSubir(tx, audiencia, actor.id, alumnoIdPedido, anioYMesEnLima(ahora));
         if (alumno.estado === 'INACTIVO') throw alumnoInactivo();

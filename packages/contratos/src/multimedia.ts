@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { FOTO_TAMANO_MAXIMO, FOTO_TIPOS } from './fotos';
 import { mesSchema } from './inscripcion';
 import { cuerpoVacioSchema } from './usuarios';
 
@@ -23,10 +22,6 @@ export const MULTIMEDIA_SUBIDA_VENCE_MINUTOS = 15;
 export const TIPOS_MULTIMEDIA = ['FOTO'] as const;
 export type TipoMultimedia = (typeof TIPOS_MULTIMEDIA)[number];
 export const tipoMultimediaSchema = z.enum(TIPOS_MULTIMEDIA);
-
-/** Lo que la web usa para avisar antes de subir: los mismos tipos y tamaño que decide la API (criterio 10). */
-export const MULTIMEDIA_TIPOS_ADMITIDOS = FOTO_TIPOS;
-export const MULTIMEDIA_TAMANO_MAXIMO = FOTO_TAMANO_MAXIMO;
 
 /** La cabecera con la clave de idempotencia de la subida: un UUID por archivo, que la web reutiliza al reintentar (criterio 13). */
 export const CABECERA_CLAVE_IDEMPOTENCIA = 'X-Clave-Idempotencia';

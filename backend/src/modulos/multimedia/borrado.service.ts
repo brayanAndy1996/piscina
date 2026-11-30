@@ -8,9 +8,10 @@ import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { ArchivosEnDosPasos } from './archivos-en-dos-pasos';
+import { exigirAudiencia } from './acceso';
 import { type AudienciaDeMultimedia, puedeBorrar } from './dominio/visibilidad';
 import { fotoNoEncontrada } from './errores';
-import { esAlumnoDelEntrenador } from './lectura';
+import { bloquearAlumno, esAlumnoDelEntrenador } from './lectura';
 import { textoDelMes } from './respuestas';
 
 export const ACCION_MULTIMEDIA_ELIMINADA = 'MULTIMEDIA_ELIMINADA';
@@ -37,10 +38,11 @@ export class BorradoService {
 
   async borrar(
     sesion: SesionVerificada,
-    audiencia: AudienciaDeMultimedia,
+    audienciaPedida: AudienciaDeMultimedia,
     idPedido: string,
     ip: string | null,
   ): Promise<void> {
+    const audiencia = exigirAudiencia(audienciaPedida);
     const actor = actorDeSesion(sesion);
     const borrada = await this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
       await bloquearActorVigente(
@@ -54,10 +56,7 @@ export class BorradoService {
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${idPedido}::uuid AND estado = 'VISIBLE'`;
       const previa = previas[0];
       if (previa === undefined) throw fotoNoEncontrada();
-      await tx.cliente.$queryRaw`
-        SELECT 1 AS uno FROM alumnos
-         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${previa.alumno_id}::uuid
-           FOR UPDATE`;
+      await bloquearAlumno(tx, previa.alumno_id);
       const filas = await tx.cliente.$queryRaw<
         {
           id: string;
@@ -82,7 +81,7 @@ export class BorradoService {
       const suyo =
         audiencia === 'ENTRENADOR'
           ? await esAlumnoDelEntrenador(tx, actor.id, foto.alumno_id, anioYMesEnLima(ahora))
-          : audiencia === 'ADMINISTRADOR';
+          : true;
       if (!puedeBorrar(audiencia, actor.id, { subidoPor: foto.subido_por }, suyo)) throw fotoNoEncontrada();
 
       await tx.cliente.$executeRaw`

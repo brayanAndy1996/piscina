@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   borrarMultimediaSchema,
   consentimientoImagenSchema,
-  FOTO_TAMANO_MAXIMO,
   miMultimediaSchema,
   MULTIMEDIA_LADO_GUARDADO,
   MULTIMEDIA_LADO_MINIATURA,
   MULTIMEDIA_MAXIMO_POR_MES,
   MULTIMEDIA_SUBIDA_VENCE_MINUTOS,
-  MULTIMEDIA_TAMANO_MAXIMO,
   multimediaDelAlumnoSchema,
   multimediaSchema,
   registrarConsentimientoImagenSchema,
@@ -32,12 +30,11 @@ const foto = (sobre: Record<string, unknown> = {}) => ({
 });
 
 describe('constantes de multimedia', () => {
-  it('traen los valores de la spec y reutilizan el tamaño de la foto', () => {
+  it('traen los valores de la spec', () => {
     expect(MULTIMEDIA_MAXIMO_POR_MES).toBe(20);
     expect(MULTIMEDIA_LADO_GUARDADO).toBe(1600);
     expect(MULTIMEDIA_LADO_MINIATURA).toBe(400);
     expect(MULTIMEDIA_SUBIDA_VENCE_MINUTOS).toBe(15);
-    expect(MULTIMEDIA_TAMANO_MAXIMO).toBe(FOTO_TAMANO_MAXIMO);
     expect([...TIPOS_MULTIMEDIA]).toEqual(['FOTO']);
   });
 });
