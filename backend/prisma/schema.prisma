@@ -997,6 +997,6 @@ model Descuento {
 
   @@unique([academiaId, id])
   @@unique([academiaId, codigo], map: "descuentos_academia_id_codigo_key")
-  @@index([academiaId, creadoEn, id])
+  @@index([academiaId, creadoEn, id], map: "descuentos_academia_id_creado_en_idx")
   @@map("descuentos")
 }
