@@ -17,7 +17,7 @@
 - **Ruta crítica:** en parte. Son críticos el cobro (el monto, el pago, su verificación y la caja), RN-13, los permisos,
   el aislamiento entre academias y la asistencia de la sesión. La validación del horario, las listas y las pantallas no lo
   son.
-- **Estado:** borrador (30/11/2026), pendiente de Bryan: DR-1 a DR-12 y los cambios A1 a A3 a pruebas protegidas.
+- **Estado:** aprobada por Bryan el 30/11/2026: DR-1 a DR-12 según las propuestas y los cambios A1 a A3 a pruebas protegidas. Se entrega en dos partes: 016a y 016b (DR-12).
 - **Entregas (propuesta, DR-12):** dos, desde esta carpeta y las dos de ruta crítica:
   - **016a · generar, autorizar y cobrar:** criterios 1 a 28 y 37 a 39 y 41 a 43 en su parte [016a].
   - **016b · sesión realizada y panel del entrenador:** criterios 29 a 36, más su parte de 37 a 43. Empieza con la 016a

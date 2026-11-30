@@ -430,7 +430,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ✅ |
 | 014 | Multimedia por alumno y mes | En parte | ✅ (014a; 014b pendiente) |
 | 015 | Códigos de descuento | Sí | ✅ |
-| 016 | Clases particulares | En parte | ⬜ |
+| 016 | Clases particulares | En parte | 🟨 |
 | 017 | Días de cierre y recuperación | En parte | ⬜ |
 | 018 | Clases recuperables y agenda de recuperación | En parte | ⬜ |
 | 019 | Pagos a entrenadores | En parte | ⬜ |
@@ -500,6 +500,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **M-5 (revisión).** El comentario de `head-sin-ruta.ts` sobre `/solicitudes` confunde.
     - **Tamaño de la web.** El JS principal pesa 1,3 MB (aviso de Vite); conviene dividirlo.
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.
+  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-12, A1 a A3), en [`specs/016-clases-particulares/`](016-clases-particulares/spec.md). Dos entregas: 016a (crear, autorizar y cobrar) y 016b (asistencia de la sesión y panel del entrenador). En curso la 016a.
 - **017:** HU-41, RN-33.
 - **018:** HU-35, HU-36, RN-23, RN-24. Lo crítico: aforo y descuento de clases recuperables.
 - **019:** HU-39, RN-31, RN-35, D-02. Lo crítico: el egreso de caja.
