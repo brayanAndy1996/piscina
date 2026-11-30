@@ -429,7 +429,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 012 | Panel del entrenador y ficha del alumno | En parte | ✅ |
 | 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ✅ |
 | 014 | Multimedia por alumno y mes | En parte | ✅ (014a; 014b pendiente) |
-| 015 | Códigos de descuento | Sí | 🟨 |
+| 015 | Códigos de descuento | Sí | ✅ |
 | 016 | Clases particulares | En parte | ⬜ |
 | 017 | Días de cierre y recuperación | En parte | ⬜ |
 | 018 | Clases recuperables y agenda de recuperación | En parte | ⬜ |
@@ -490,7 +490,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Riesgos aceptados** (spec 014, «Riesgos aceptados»): sobre todo, los archivos sin fila después de una caída en el peor momento, que la tarea busca pero el almacén no permite listar; y los demás de esa sección.
     - **Retención (DR-8).** Las fotos no se borran por antigüedad; el plazo se decide con la política de retención pendiente antes de producción (DR-18 de 005).
 - **015:** HU-10, RN-12; se aplica sobre el monto proporcional (D-03).
-  - Estado: implementada, pendiente de unir (30/11/2026), con la spec aprobada por Bryan ese día (DR-1 a DR-12, A1 y A1-bis; DT-1 a DT-47), en [`specs/015-codigos-descuento/`](015-codigos-descuento/spec.md). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](015-codigos-descuento/rondas.md)); la revisión no encontró bloqueantes. Suite completa: 21 666 pasan, 0 fallan y 95 se saltan; E2E, 18 de 18.
+  - Estado: unida a `main` el 30/11/2026 (PR #29), con la spec aprobada por Bryan ese día (DR-1 a DR-12, A1 y A1-bis; DT-1 a DT-47), en [`specs/015-codigos-descuento/`](015-codigos-descuento/spec.md). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](015-codigos-descuento/rondas.md)); la revisión no encontró bloqueantes. Suite completa: 21 666 pasan, 0 fallan y 95 se saltan; E2E, 18 de 18.
   - **Deuda de la 015** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
     - **B-1 (ronda 1, baja).** En la renovación con comprobante, un código no ASCII sin escapar en la cabecera `X-Renovacion-Datos` responde 400 `SOLICITUD_INVALIDA` en vez de 409 `DESCUENTO_NO_APLICABLE` con `NO_EXISTE`. Viene de la regla previa de la cabecera (`renovacion-comprobante.service.ts`, `leerDatos`); la web manda el código ya normalizado.
     - **B-2 (ronda 1, baja).** `GET /api/descuentos` trae a memoria todas las filas de uso (`descuentos/lectura.ts`, `leerDescuentosConUsos`); hay que agruparlas en SQL. Aceptado en «Riesgos» de `plan.md`.
