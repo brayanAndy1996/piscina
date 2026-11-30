@@ -7,6 +7,7 @@ import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
+import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useAprobarPago, useCajaDeHoyAbierta } from './hooks';
 import {
@@ -105,6 +106,9 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
             Entra a la caja de hoy como {ETIQUETA_METODO[pago.metodo]}.
           </span>
         </p>
+        {pago.descuento ? (
+          <LineasDeDescuento descuento={pago.descuento} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200" />
+        ) : null}
         <p className="text-sm text-slate-700">
           {renovacion
             ? `Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la renovación de ${formatearMes(pago.mes)} queda vigente. El usuario y el carnet del alumno no cambian.`

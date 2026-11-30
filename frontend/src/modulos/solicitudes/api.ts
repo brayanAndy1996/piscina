@@ -1,5 +1,6 @@
 import {
   type AjustarMonto,
+  type AplicarDescuento,
   type CancelarSolicitud,
   type CobrarEnEfectivo,
   type FiltroEstadoSolicitudes,
@@ -31,4 +32,16 @@ export async function cobrarEnEfectivo({ id, datos }: { id: string; datos: Cobra
 export async function ajustarMonto({ id, datos }: { id: string; datos: AjustarMonto }) {
   const ruta = `/api/solicitudes/${encodeURIComponent(id)}/ajuste-monto`;
   return (await enviarJson('POST', ruta, datos, respuestaSolicitudPanelSchema, [200])).datos.solicitud;
+}
+
+/** Aplica (o reemplaza) el código de descuento de una solicitud sin pagar (015, criterio 21). Responde la solicitud con su monto nuevo y su `descuento`. */
+export async function aplicarDescuento({ id, datos }: { id: string; datos: AplicarDescuento }) {
+  const ruta = `/api/solicitudes/${encodeURIComponent(id)}/descuento`;
+  return (await enviarJson('PUT', ruta, datos, respuestaSolicitudPanelSchema, [200])).datos.solicitud;
+}
+
+/** Quita el código de descuento de una solicitud sin pagar (015, criterio 21). Sin cuerpo. */
+export async function quitarDescuento({ id }: { id: string }) {
+  const ruta = `/api/solicitudes/${encodeURIComponent(id)}/descuento`;
+  return (await enviarJson('DELETE', ruta, undefined, respuestaSolicitudPanelSchema, [200])).datos.solicitud;
 }

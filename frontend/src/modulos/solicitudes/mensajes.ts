@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
+import { mensajeDeDescuento } from '../descuentos/formato';
 import { formatearFechaCalendario } from '../../lib/fechas';
 
 /** Lo que se dice ante una cancelación que no se pudo hacer (criterio 46 de 005). */
@@ -111,5 +112,25 @@ export function mensajeDeAjuste(error: unknown): string {
 
 /** Un ajuste al que no tiene sentido volver a pedir: la solicitud ya no es ajustable o no existe. */
 export function esAjusteSinSalida(error: unknown): boolean {
+  return esErrorDeApi(error, 409, 'SOLICITUD_NO_AJUSTABLE') || esErrorDeApi(error, 404) || esErrorDeApi(error, 403);
+}
+
+/**
+ * Lo que se dice ante un código que no se pudo aplicar o quitar en una solicitud (015, criterio 21). El motivo de un rechazo del código (DR-10) sale
+ * junto al campo; los demás errores, en el diálogo.
+ */
+export function mensajeDeCodigo(error: unknown): string {
+  const motivo = mensajeDeDescuento(error);
+  if (motivo) return motivo;
+  if (esErrorDeApi(error, 409, 'SOLICITUD_NO_AJUSTABLE')) {
+    return 'Esta solicitud ya no admite cambiar el código: ya no está esperando el pago. Actualizamos la lista.';
+  }
+  if (esErrorDeApi(error, 404)) return 'La solicitud ya no existe o no es de tu academia. Actualizamos la lista.';
+  if (esErrorDeApi(error, 403)) return 'No tienes permiso para cambiar el código de una solicitud.';
+  return mensajeGeneral(error);
+}
+
+/** Un cambio de código al que no tiene sentido volver a pedir: la solicitud ya no admite códigos o no existe. */
+export function esCodigoSinSalida(error: unknown): boolean {
   return esErrorDeApi(error, 409, 'SOLICITUD_NO_AJUSTABLE') || esErrorDeApi(error, 404) || esErrorDeApi(error, 403);
 }

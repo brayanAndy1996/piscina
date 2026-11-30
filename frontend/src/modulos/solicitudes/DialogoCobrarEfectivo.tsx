@@ -4,11 +4,12 @@ import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
-import { formatearSoles } from '../../lib/dinero';
+import { formatearSoles, sonMismoMonto } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { useCajaActual, useHoyEnLima } from '../caja/hooks';
+import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useCobrarEnEfectivo } from './hooks';
 import { esCobroSinSalida, esErrorDeCajaAlCobrar, mensajeDeCobro, totalDelCambioDeMonto } from './mensajes';
@@ -127,6 +128,13 @@ export function DialogoCobrarEfectivo({ solicitud, alCerrar }: Propiedades) {
           <span className="block text-3xl font-semibold text-slate-900">{formatearSoles(total)}</span>
           <span className="block text-sm text-slate-700">En efectivo. El precio ya incluye IGV.</span>
         </p>
+        {/* Las líneas del descuento solo se muestran si siguen siendo las del total que se va a cobrar (un MONTO_CAMBIO trae un total nuevo). */}
+        {solicitud.descuento && sonMismoMonto(total, solicitud.descuento.total) ? (
+          <LineasDeDescuento
+            descuento={solicitud.descuento}
+            className="rounded-2xl bg-white p-3 ring-1 ring-slate-200"
+          />
+        ) : null}
 
         {!cajaRevisada && !falloLaCaja ? (
           <p role="status" className="text-sm text-slate-700">

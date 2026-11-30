@@ -6,6 +6,7 @@ import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaHora, formatearMes } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
+import { formatearValorDeDescuento } from '../descuentos/formato';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { useTicket } from './hooks';
@@ -118,6 +119,21 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
         </dd>
       </dl>
 
+      {ticket.descuento ? (
+        <dl aria-label="Descuento aplicado" className="space-y-0.5 text-sm">
+          <div className="flex justify-between gap-3">
+            <dt>Precio</dt>
+            <dd>{formatearSoles(ticket.descuento.totalSinDescuento)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="break-all">
+              Descuento {ticket.descuento.codigo} (
+              {formatearValorDeDescuento(ticket.descuento.tipo, ticket.descuento.valor)})
+            </dt>
+            <dd className="shrink-0">−{formatearSoles(ticket.descuento.montoDescontado)}</dd>
+          </div>
+        </dl>
+      ) : null}
       <p className="flex items-baseline justify-between text-lg font-semibold">
         <span>Total</span>
         <span>{formatearSoles(ticket.monto)}</span>

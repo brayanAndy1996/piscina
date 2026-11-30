@@ -17,6 +17,7 @@ import { formatearFechaHora, formatearMesDeInscripcion } from '../../lib/fechas'
 import { mensajeGeneral } from '../../lib/errores';
 import { ESTADO_DE_PAGO_EN_PALABRAS, ESTADO_EN_PALABRAS } from '../../lib/estado-solicitud';
 import { ETIQUETA_METODO } from '../caja/montos';
+import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { DialogoFoto } from '../foto/DialogoFoto';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -24,6 +25,7 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { DialogoAjustarMonto } from './DialogoAjustarMonto';
 import { DialogoCancelarSolicitud } from './DialogoCancelarSolicitud';
 import { DialogoCobrarEfectivo } from './DialogoCobrarEfectivo';
+import { DialogoAplicarCodigo, DialogoQuitarCodigo } from './DialogoCodigoDeSolicitud';
 import { useSolicitudes } from './hooks';
 
 const TEXTO_DEL_FILTRO: Readonly<Record<FiltroEstadoSolicitudes, string>> = {
@@ -63,6 +65,8 @@ function ContenidoSolicitudes() {
   const [aCobrar, setACobrar] = useState<SolicitudPanel | null>(null);
   const [aAjustar, setAAjustar] = useState<SolicitudPanel | null>(null);
   const [aFotografiar, setAFotografiar] = useState<SolicitudPanel | null>(null);
+  const [aAplicarCodigo, setAAplicarCodigo] = useState<SolicitudPanel | null>(null);
+  const [aQuitarCodigo, setAQuitarCodigo] = useState<SolicitudPanel | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
   const consulta = useSolicitudes(filtro);
   useAlPerderSesion(consulta.error);
@@ -139,6 +143,14 @@ function ContenidoSolicitudes() {
                       setHecho(null);
                       setAFotografiar(solicitud);
                     }}
+                    alAplicarCodigo={() => {
+                      setHecho(null);
+                      setAAplicarCodigo(solicitud);
+                    }}
+                    alQuitarCodigo={() => {
+                      setHecho(null);
+                      setAQuitarCodigo(solicitud);
+                    }}
                   />
                 </li>
               ))}
@@ -191,6 +203,34 @@ function ContenidoSolicitudes() {
         />
       ) : null}
 
+      {aAplicarCodigo ? (
+        <DialogoAplicarCodigo
+          key={aAplicarCodigo.id}
+          solicitud={aAplicarCodigo}
+          alCerrar={() => setAAplicarCodigo(null)}
+          alCambiar={(cambiada) => {
+            setHecho(
+              `Código ${cambiada.descuento?.codigo ?? ''} aplicado a la solicitud ${cambiada.codigo}. El total es ${formatearSoles(cambiada.monto)}.`,
+            );
+            setAAplicarCodigo(null);
+          }}
+        />
+      ) : null}
+
+      {aQuitarCodigo ? (
+        <DialogoQuitarCodigo
+          key={aQuitarCodigo.id}
+          solicitud={aQuitarCodigo}
+          alCerrar={() => setAQuitarCodigo(null)}
+          alCambiar={(cambiada) => {
+            setHecho(
+              `Se quitó el código de la solicitud ${cambiada.codigo}. El total es ${formatearSoles(cambiada.monto)}.`,
+            );
+            setAQuitarCodigo(null);
+          }}
+        />
+      ) : null}
+
       {aFotografiar ? (
         <DialogoFoto
           key={aFotografiar.id}
@@ -216,6 +256,8 @@ interface PropiedadesTarjeta {
   alCobrar: () => void;
   alAjustar: () => void;
   alAgregarFoto: () => void;
+  alAplicarCodigo: () => void;
+  alQuitarCodigo: () => void;
 }
 
 function TarjetaSolicitud({
@@ -226,6 +268,8 @@ function TarjetaSolicitud({
   alCobrar,
   alAjustar,
   alAgregarFoto,
+  alAplicarCodigo,
+  alQuitarCodigo,
 }: PropiedadesTarjeta) {
   const estado = ESTADO_EN_PALABRAS[solicitud.estado];
   const sePuedeCancelar = solicitud.estado === 'PENDIENTE_PAGO' || solicitud.estado === 'VENCIDA';
@@ -284,6 +328,14 @@ function TarjetaSolicitud({
         <dd className={`mb-2 font-semibold text-slate-900 sm:mb-0 ${solicitud.reservaVenceEn ? '' : 'sm:col-span-3'}`}>
           {formatearSoles(solicitud.monto)}
         </dd>
+        {solicitud.descuento ? (
+          <>
+            <dt className="font-medium text-slate-600 sm:text-slate-800">Descuento</dt>
+            <dd className="mb-2 sm:col-span-3 sm:mb-0">
+              <LineasDeDescuento descuento={solicitud.descuento} className="max-w-xs" />
+            </dd>
+          </>
+        ) : null}
         {solicitud.reservaVenceEn ? (
           <>
             <dt className="font-medium text-slate-600 sm:text-slate-800">Reserva hasta</dt>
@@ -331,6 +383,26 @@ function TarjetaSolicitud({
               className={ESTILO_BOTON.secundario}
             >
               Agregar foto
+            </button>
+          ) : null}
+          {sePuedeCobrar && solicitud.descuento ? (
+            <button
+              type="button"
+              onClick={alQuitarCodigo}
+              aria-label={`Quitar el código de la solicitud ${solicitud.codigo}`}
+              className={ESTILO_BOTON.secundario}
+            >
+              Quitar código
+            </button>
+          ) : null}
+          {sePuedeCobrar ? (
+            <button
+              type="button"
+              onClick={alAplicarCodigo}
+              aria-label={`Aplicar un código a la solicitud ${solicitud.codigo}`}
+              className={ESTILO_BOTON.secundario}
+            >
+              Aplicar código
             </button>
           ) : null}
           {sePuedeAjustar && puedeAjustar ? (

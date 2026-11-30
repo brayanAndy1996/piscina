@@ -3,6 +3,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
+import { mensajeDeDescuento } from '../descuentos/formato';
 import { detallesDeError, esErrorDeCajaAlCobrar } from '../solicitudes/mensajes';
 
 /** Lo que se dice ante cada error de la renovación (criterios 3, 4, 6, 7, 8 y 12 de 010). Textos en español y sin códigos. */
@@ -42,6 +43,8 @@ export function esErrorDeCampoDelComprobante(error: unknown): boolean {
 }
 
 export function mensajeDeRenovacion(error: unknown): string {
+  const motivoDelCodigo = mensajeDeDescuento(error);
+  if (motivoDelCodigo) return motivoDelCodigo;
   if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return 'Abre la caja antes de cobrar.';
   if (esErrorDeApi(error, 409, 'CAJA_DE_OTRO_DIA')) {
     const { fecha } = detallesDeError(error);

@@ -38,7 +38,15 @@ export function useClavesMensualidades() {
     horarioDe: (alumnoId: string) => [...base, alumnoId, 'horario'] as const,
     oferta: (alumnoId: string, mes: string | null) => [...base, alumnoId, 'oferta', mes] as const,
     cotizacion: (alumnoId: string, datos: CotizarRenovacion) =>
-      [...base, alumnoId, 'cotizacion', datos.mes, datos.planId, [...datos.claseIds].sort()] as const,
+      [
+        ...base,
+        alumnoId,
+        'cotizacion',
+        datos.mes,
+        datos.planId,
+        [...datos.claseIds].sort(),
+        datos.codigoDescuento ?? null,
+      ] as const,
   };
 }
 
