@@ -25,7 +25,14 @@ import type { SesionVerificada } from '../autenticacion/tipos';
 import { type ClaseParticularBloqueada, ClaseParticularCambioDePersona, bloquearFilasDeLaClase } from '../pagos';
 import { buscarChoque } from './disponibilidad';
 import { decidirAutorizacion, decidirCancelacion, sePuedeEditar, sePuedeReprogramar } from './dominio/transiciones';
-import { horarioPermitido, horaFinDe, motivoDeHorarioNoPermitido, sumarDias } from './dominio/horario';
+import {
+  diasEntre,
+  horarioPermitido,
+  horaFinDe,
+  motivoDeHorarioNoPermitido,
+  sumarDias,
+  sumarDiasAcotado,
+} from './dominio/horario';
 import {
   claseParticularNoAutorizable,
   claseParticularNoCancelable,
@@ -44,6 +51,9 @@ import { buscarPersonas, leerClaseParticular, leerClasesDelRango, leerClasesPorC
 
 /** La restricción única que, al chocar, dice que la clave del alta ya se usó (criterio 8). */
 const RESTRICCION_DE_LA_CLAVE = 'clases_particulares_academia_id_clave_idempotencia_key';
+
+/** El ancho del rango por omisión (hoy − 31 a hoy + 92), en días: lo que se suma o resta al extremo que viene cuando falta el otro (DT-43). */
+const ANCHO_DEL_RANGO_POR_OMISION = 123;
 
 /** Cuántas veces se repite una transacción cuya lectura previa (la persona o el entrenador de la clase) cambió mientras esperaba sus bloqueos. */
 const INTENTOS = 3;
@@ -119,12 +129,22 @@ export class GestionService {
     consulta: ConsultaClasesParticulares,
   ): Promise<{ desde: string; hasta: string; clasesParticulares: ClaseParticular[]; hayMas: boolean }> {
     const hoy = hoyEnLima(this.reloj.ahora());
-    const desde = consulta.desde ?? sumarDias(hoy, -31);
-    const hasta = consulta.hasta ?? sumarDias(hoy, 92);
-    if (desde > hasta) {
+    // Si viene un solo extremo, el otro se calcula desde él con el ancho del rango por omisión (DT-43); sin ninguno, desde hoy.
+    const desde =
+      consulta.desde ??
+      (consulta.hasta === undefined
+        ? sumarDias(hoy, -31)
+        : sumarDiasAcotado(consulta.hasta, -ANCHO_DEL_RANGO_POR_OMISION));
+    const hasta =
+      consulta.hasta ??
+      (consulta.desde === undefined
+        ? sumarDias(hoy, 92)
+        : sumarDiasAcotado(consulta.desde, ANCHO_DEL_RANGO_POR_OMISION));
+    const dias = diasEntre(desde, hasta);
+    if (dias < 0) {
       throw solicitudInvalida([{ campo: 'hasta', mensaje: 'La fecha final no puede ser anterior a la inicial.' }]);
     }
-    if (sumarDias(desde, DIAS_MAXIMOS_DEL_RANGO) < hasta) {
+    if (dias > DIAS_MAXIMOS_DEL_RANGO) {
       throw solicitudInvalida([
         { campo: 'hasta', mensaje: `El rango no puede pasar de ${DIAS_MAXIMOS_DEL_RANGO} días.` },
       ]);
