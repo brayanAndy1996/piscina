@@ -17,6 +17,7 @@ import { AuditoriaModule } from './modulos/auditoria';
 import { AutenticacionModule } from './modulos/autenticacion';
 import { CajaModule } from './modulos/caja';
 import { ClasesModule } from './modulos/clases';
+import { ClasesParticularesModule } from './modulos/clases-particulares';
 import { ConfiguracionModule } from './modulos/configuracion';
 import { EvaluacionesModule } from './modulos/evaluaciones';
 import { InscripcionesModule } from './modulos/inscripciones';
@@ -67,6 +68,7 @@ export class AppModule {
         InscripcionesModule,
         CajaModule,
         PagosModule,
+        ClasesParticularesModule,
         AlumnosModule,
         AsistenciaModule,
         MensualidadesModule,

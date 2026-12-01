@@ -1,4 +1,4 @@
-import type { EstadoSolicitud, TipoDescuento } from '@aquagestion/contratos';
+import type { EstadoClaseParticular, EstadoSolicitud, TipoDescuento } from '@aquagestion/contratos';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { Decimal, type TransaccionAcademia } from '../../infraestructura/prisma';
 import type { ConceptoIngreso } from '../caja/movimientos';
@@ -8,6 +8,9 @@ import type { ConceptoIngreso } from '../caja/movimientos';
  * y del criterio 19 de la 007 (spec 007, DT-16): después de `bloquearActorVigente` (que va primero, en quien llama), el bloqueo consultivo
  * del DNI (el mismo del envío de la 005 y de la creación de personal), `alumnos`, `solicitudes_inscripcion`, `matriculas` y `pagos`, todas con
  * `FOR UPDATE`. Las clases (`bloquearClasesParaCupo`) y, al final, la caja los toma quien llama, si mueve cupo o dinero. Sin Nest.
+ *
+ * El pago de una clase particular (spec 016, criterio 26, DT-18) no tiene cuenta que crear, solicitud ni matrícula: `bloquearFilasDeLaClase` toma `alumnos` → `clases_particulares`
+ * → `pagos` de la clase (el mismo orden que el cobro de la clase) y no toma el bloqueo consultivo del DNI.
  */
 
 export interface AlumnoBloqueado {
@@ -122,7 +125,10 @@ export interface DatosDelPagoLeido {
   readonly alumnoId: string;
   readonly dni: string;
   readonly esCliente: boolean;
-  readonly matriculaId: string;
+  /** La matrícula del pago; `null` si es el pago de una clase particular (016). */
+  readonly matriculaId: string | null;
+  /** La clase particular del pago (016); `null` si es el pago de una matrícula. Uno de los dos, nunca los dos. */
+  readonly claseParticularId: string | null;
   readonly solicitudId: string | null;
 }
 
@@ -134,20 +140,31 @@ export interface DatosDelPagoLeido {
 export async function leerDatosDelPago(tx: TransaccionAcademia, pagoId: string): Promise<DatosDelPagoLeido | null> {
   if (!PATRON_UUID.test(pagoId)) return null;
   const filas = await tx.cliente.$queryRaw<
-    { alumno_id: string; dni: string; estado: string; matricula_id: string; solicitud_id: string | null }[]
+    {
+      alumno_id: string;
+      dni: string;
+      estado: string;
+      matricula_id: string | null;
+      clase_particular_id: string | null;
+      solicitud_id: string | null;
+    }[]
   >`
-    SELECT a.id::text AS alumno_id, a.dni, a.estado::text AS estado, m.id::text AS matricula_id, m.solicitud_id::text AS solicitud_id
+    SELECT a.id::text AS alumno_id, a.dni, a.estado::text AS estado, m.id::text AS matricula_id, cp.id::text AS clase_particular_id,
+           m.solicitud_id::text AS solicitud_id
       FROM pagos p
       JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id
-      JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+      LEFT JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+      LEFT JOIN clases_particulares cp ON cp.academia_id = p.academia_id AND cp.id = p.clase_particular_id
      WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = ${pagoId.toLowerCase()}::uuid`;
   const fila = filas[0];
   return fila
     ? {
         alumnoId: fila.alumno_id,
         dni: fila.dni,
-        esCliente: fila.estado === 'CLIENTE',
+        // Quien paga una clase particular no tiene cuenta que crear (DR-2): no hay hash que calcular.
+        esCliente: fila.estado === 'CLIENTE' && fila.clase_particular_id === null,
         matriculaId: fila.matricula_id,
+        claseParticularId: fila.clase_particular_id,
         solicitudId: fila.solicitud_id,
       }
     : null;
@@ -178,7 +195,7 @@ export async function bloquearFilasDelCobro(
  */
 export async function bloquearFilasDelPago(
   tx: TransaccionAcademia,
-  entrada: { pagoId: string; leido: DatosDelPagoLeido },
+  entrada: { pagoId: string; leido: DatosDelPagoLeido & { matriculaId: string } },
 ): Promise<FilasDelPago | null> {
   const { leido } = entrada;
   const filas = await bloquearFilas(tx, {
@@ -306,5 +323,162 @@ async function bloquearFilas(
       claveIdempotencia: pago.clave_idempotencia,
     })),
     claseIds: clases.map((fila) => fila.clase_id),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Clases particulares (spec 016, criterio 26, DT-13 y DT-18)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** La clase particular tal como quedó bloqueada: lo que decide el cobro, la aprobación y la gestión sin volver a leer. */
+export interface ClaseParticularBloqueada {
+  readonly id: string;
+  readonly alumnoId: string;
+  readonly entrenadorId: string;
+  /** `AAAA-MM-DD`, la fecha de Lima. */
+  readonly fecha: string;
+  /** `HH:MM`, la hora de Lima. */
+  readonly horaInicio: string;
+  readonly duracionMinutos: number;
+  /** Soles enteros con IGV incluido; también es el total a cobrar (DT-4). */
+  readonly precio: Decimal;
+  readonly estado: EstadoClaseParticular;
+  readonly creadoEn: Date;
+  readonly autorizadaPor: string | null;
+  readonly autorizadaEn: Date | null;
+}
+
+/** Lo que quedó bloqueado de una clase particular: la persona, la clase y sus pagos (el abierto primero, después los rechazados del más reciente al más antiguo). */
+export interface FilasDeLaClase {
+  readonly alumno: AlumnoBloqueado;
+  readonly clase: ClaseParticularBloqueada;
+  readonly pagos: readonly PagoBloqueado[];
+}
+
+/**
+ * La persona de la clase cambió entre leerla y bloquearla (solo una clase `CREADA` cambia de persona, con un `PATCH` a la vez): quien llama repite la transacción con lo nuevo.
+ * Nunca llega a la respuesta: el servicio que bloquea la atrapa.
+ */
+export class ClaseParticularCambioDePersona extends Error {
+  constructor() {
+    super('La persona de la clase particular cambió mientras se esperaba su bloqueo.');
+    this.name = 'ClaseParticularCambioDePersona';
+  }
+}
+
+/**
+ * Las filas de una clase particular en el orden de la regla (criterio 26): `alumnos` (`FOR UPDATE`, también las `alumnoIdsAdicionales`, por ejemplo la persona nueva de una
+ * edición, todas en una sola sentencia ordenada por id) → `clases_particulares` (`FOR UPDATE`) → `pagos` de la clase (`FOR UPDATE`, el abierto primero y después los rechazados del
+ * más reciente al más antiguo, como `FilasDelCobro`). La persona de la clase se lee antes sin bloquear (es el dato que necesita el bloqueo del alumno). Devuelve `null` si el id no
+ * es un UUID o la clase no existe en la academia de `tx` (quien llama responde 404); lanza `ClaseParticularCambioDePersona` si la persona cambió. No bloquea la caja ni el
+ * entrenador. Quien llama ya llamó a `bloquearActorVigente`.
+ */
+export async function bloquearFilasDeLaClase(
+  tx: TransaccionAcademia,
+  entrada: { claseId: string; alumnoIdsAdicionales?: readonly string[] },
+): Promise<FilasDeLaClase | null> {
+  if (!PATRON_UUID.test(entrada.claseId)) return null;
+  const claseId = entrada.claseId.toLowerCase();
+  // 1. La persona de la clase, sin bloquear.
+  const previas = await tx.cliente.$queryRaw<{ alumno_id: string }[]>`
+    SELECT alumno_id::text AS alumno_id FROM clases_particulares WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseId}::uuid`;
+  const previa = previas[0];
+  if (!previa) return null;
+  const candidatas = [
+    ...new Set(
+      [previa.alumno_id, ...(entrada.alumnoIdsAdicionales ?? []).filter((id) => PATRON_UUID.test(id))].map((id) =>
+        id.toLowerCase(),
+      ),
+    ),
+  ];
+  // 2. Las personas, en una sola sentencia y en el orden de `id`.
+  const alumnos = await tx.cliente.$queryRaw<
+    {
+      id: string;
+      dni: string;
+      nombres: string;
+      apellidos: string;
+      estado: AlumnoBloqueado['estado'];
+      usuario_id: string | null;
+    }[]
+  >`
+    SELECT id::text AS id, dni, nombres, apellidos, estado::text AS estado, usuario_id::text AS usuario_id
+      FROM alumnos
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ANY(${candidatas}::uuid[])
+     ORDER BY id
+       FOR UPDATE`;
+  // 3. La clase.
+  const clases = await tx.cliente.$queryRaw<
+    {
+      id: string;
+      alumno_id: string;
+      entrenador_id: string;
+      fecha: string;
+      hora_inicio: string;
+      duracion_minutos: number;
+      precio: string;
+      estado: EstadoClaseParticular;
+      creado_en: Date;
+      autorizada_por: string | null;
+      autorizada_en: Date | null;
+    }[]
+  >`
+    SELECT id::text AS id, alumno_id::text AS alumno_id, entrenador_id::text AS entrenador_id, to_char(fecha, 'YYYY-MM-DD') AS fecha,
+           to_char(hora_inicio, 'HH24:MI') AS hora_inicio, duracion_minutos::int AS duracion_minutos, precio::text AS precio,
+           estado::text AS estado, creado_en, autorizada_por::text AS autorizada_por, autorizada_en
+      FROM clases_particulares
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseId}::uuid
+       FOR UPDATE`;
+  const clase = clases[0];
+  if (!clase) return null;
+  const alumno = alumnos.find((fila) => fila.id === clase.alumno_id);
+  if (!alumno) throw new ClaseParticularCambioDePersona();
+  // 4. Sus pagos: el abierto primero, después los rechazados del más reciente al más antiguo.
+  const pagos = await tx.cliente.$queryRaw<
+    {
+      id: string;
+      estado: PagoBloqueado['estado'];
+      metodo: PagoBloqueado['metodo'];
+      concepto: PagoBloqueado['concepto'];
+      monto: string;
+      clave_idempotencia: string;
+    }[]
+  >`
+    SELECT id::text AS id, estado::text AS estado, metodo::text AS metodo, concepto::text AS concepto, monto::text AS monto,
+           clave_idempotencia::text AS clave_idempotencia
+      FROM pagos
+     WHERE academia_id = ${tx.academiaId}::uuid AND clase_particular_id = ${claseId}::uuid
+     ORDER BY (estado = 'RECHAZADO'::estado_pago), registrado_en DESC, id DESC
+       FOR UPDATE`;
+  return {
+    alumno: {
+      id: alumno.id,
+      dni: alumno.dni,
+      nombres: alumno.nombres,
+      apellidos: alumno.apellidos,
+      estado: alumno.estado,
+      usuarioId: alumno.usuario_id,
+    },
+    clase: {
+      id: clase.id,
+      alumnoId: clase.alumno_id,
+      entrenadorId: clase.entrenador_id,
+      fecha: clase.fecha,
+      horaInicio: clase.hora_inicio,
+      duracionMinutos: clase.duracion_minutos,
+      precio: new Decimal(clase.precio),
+      estado: clase.estado,
+      creadoEn: clase.creado_en,
+      autorizadaPor: clase.autorizada_por,
+      autorizadaEn: clase.autorizada_en,
+    },
+    pagos: pagos.map((pago) => ({
+      id: pago.id,
+      estado: pago.estado,
+      metodo: pago.metodo,
+      concepto: pago.concepto,
+      monto: pago.monto,
+      claveIdempotencia: pago.clave_idempotencia,
+    })),
   };
 }

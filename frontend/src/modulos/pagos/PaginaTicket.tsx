@@ -4,7 +4,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
-import { formatearFechaHora, formatearMes } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearFechaHora, formatearMes } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { formatearValorDeDescuento } from '../descuentos/formato';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -101,10 +101,28 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
         </dd>
         <dt className="font-medium">Concepto</dt>
         <dd className="text-right">{ETIQUETA_CONCEPTO[ticket.concepto]}</dd>
-        <dt className="font-medium">Plan</dt>
-        <dd className="break-words text-right">{ticket.plan.nombre}</dd>
-        <dt className="font-medium">Mes</dt>
-        <dd className="text-right">{formatearMes(ticket.mes)}</dd>
+        {ticket.plan ? (
+          <>
+            <dt className="font-medium">Plan</dt>
+            <dd className="break-words text-right">{ticket.plan.nombre}</dd>
+          </>
+        ) : null}
+        {ticket.mes ? (
+          <>
+            <dt className="font-medium">Mes</dt>
+            <dd className="text-right">{formatearMes(ticket.mes)}</dd>
+          </>
+        ) : null}
+        {ticket.claseParticular ? (
+          <>
+            <dt className="font-medium">Clase</dt>
+            <dd className="break-words text-right">
+              {formatearFechaCalendario(ticket.claseParticular.fecha)}, {ticket.claseParticular.horaInicio} a{' '}
+              {ticket.claseParticular.horaFin} · Entrenador {ticket.claseParticular.entrenador.nombres}{' '}
+              {ticket.claseParticular.entrenador.apellidos}
+            </dd>
+          </>
+        ) : null}
         <dt className="font-medium">Método</dt>
         <dd className="text-right">{ETIQUETA_METODO[ticket.metodo]}</dd>
         {ticket.numeroOperacion ? (

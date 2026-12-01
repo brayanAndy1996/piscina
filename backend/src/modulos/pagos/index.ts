@@ -6,7 +6,17 @@
 //   bloquearFilasDelCobro(tx, …)  el orden de bloqueos de un cobro: consultivo del DNI → alumno → solicitud → matrícula → pagos.
 //   totalACobrar(matricula)       el total sale de lo guardado en la matrícula (D-03), nunca del plan.
 //   leerPago(tx, pagoId)          el pago tal como lo muestra la API (`pagoSchema`), sin bloquear: lo usa la renovación de la 010.
-export { bloquearFilasDelCobro, leerDniDeLaSolicitud, type FilasDelCobro } from './bloqueos';
+//   bloquearFilasDeLaClase(tx, …) el orden de bloqueos de una clase particular (016): alumnos → la clase → sus pagos; `confirmarPagoEnTransaccion` acepta `claseParticularId` en
+//     lugar de la matrícula (sin cuenta, sin matrícula y sin solicitud).
+export {
+  bloquearFilasDeLaClase,
+  bloquearFilasDelCobro,
+  type ClaseParticularBloqueada,
+  ClaseParticularCambioDePersona,
+  type FilasDeLaClase,
+  leerDniDeLaSolicitud,
+  type FilasDelCobro,
+} from './bloqueos';
 export {
   confirmarPagoEnTransaccion,
   type CreadorDeCuentas,

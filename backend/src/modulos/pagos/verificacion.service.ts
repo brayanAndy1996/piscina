@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  horaFinDeClaseParticular,
   type PagoPendiente,
   type RechazarPago,
   type RespuestaPago,
@@ -31,11 +32,18 @@ import {
   type DestinatarioDelAviso,
   destinatariosDelAviso,
 } from './avisos';
-import { bloquearFilasDelPago, type DatosDelPagoLeido, type FilasDelPago, leerDatosDelPago } from './bloqueos';
+import {
+  bloquearFilasDeLaClase,
+  bloquearFilasDelPago,
+  type DatosDelPagoLeido,
+  type FilasDeLaClase,
+  type FilasDelPago,
+  leerDatosDelPago,
+} from './bloqueos';
 import { confirmarPagoEnTransaccion } from './confirmacion';
 import { leerPago } from './cobros.service';
 import { decidirAprobacion, decidirRechazo } from './dominio/estado-pago';
-import { descuentoAplicadoDeLaFila } from './dominio/total';
+import { descuentoAplicadoDeLaFila, type FilaDeMatriculaConDescuento } from './dominio/total';
 import { noEncontrado, pagoYaConfirmado, pagoYaRechazado } from './errores';
 
 /** El aviso que se envía después de confirmar: el del cobro de una solicitud o el de una renovación; ninguno en un reintento (200). */
@@ -57,17 +65,56 @@ interface FilaPendiente {
   nombres: string;
   apellidos: string;
   dni: string;
-  anio: number;
-  mes: number;
+  /** Nulos en el pago de una clase particular (016): no tiene matrícula. */
+  anio: number | null;
+  mes: number | null;
   /** Lo que `totalACobrar` necesita de la matrícula con un descuento aplicado (015, criterio 31) y el código, si lo hay. */
-  monto_calculado: string;
+  monto_calculado: string | null;
   monto_ajustado: string | null;
-  precio_plan: string;
-  clases_por_mes_plan: number;
-  clases_totales: number;
+  precio_plan: string | null;
+  clases_por_mes_plan: number | null;
+  clases_totales: number | null;
   descuento_codigo: string | null;
   descuento_tipo: 'PORCENTAJE' | 'MONTO_FIJO' | null;
   descuento_valor: string | null;
+  /** Solo en el pago de una clase particular (016, criterio 22). */
+  clase_id: string | null;
+  clase_fecha: string | null;
+  clase_hora_inicio: string | null;
+  clase_duracion: number | null;
+  entrenador_nombres: string | null;
+  entrenador_apellidos: string | null;
+}
+
+/** Las filas bloqueadas de un pago: las de su matrícula o las de su clase particular (016), y el pago entre ellas. */
+type PagoBloqueadoConSusFilas =
+  | { readonly tipo: 'MATRICULA'; readonly filas: FilasDelPago; readonly pago: FilasDelPago['pagos'][number] }
+  | { readonly tipo: 'CLASE'; readonly filas: FilasDeLaClase; readonly pago: FilasDeLaClase['pagos'][number] };
+
+/** Los campos de la matrícula de una fila de la bandeja que no es de una clase particular: siempre existen (si no, la base está mal). */
+function filaDeMatricula(fila: FilaPendiente): FilaDeMatriculaConDescuento & { anio: number; mes: number } {
+  if (
+    fila.anio === null ||
+    fila.mes === null ||
+    fila.monto_calculado === null ||
+    fila.precio_plan === null ||
+    fila.clases_por_mes_plan === null ||
+    fila.clases_totales === null
+  ) {
+    throw new Error('Un pago de la bandeja no tiene matrícula ni clase particular.');
+  }
+  return {
+    anio: fila.anio,
+    mes: fila.mes,
+    monto_calculado: fila.monto_calculado,
+    monto_ajustado: fila.monto_ajustado,
+    precio_plan: fila.precio_plan,
+    clases_por_mes_plan: fila.clases_por_mes_plan,
+    clases_totales: fila.clases_totales,
+    descuento_codigo: fila.descuento_codigo,
+    descuento_tipo: fila.descuento_tipo,
+    descuento_valor: fila.descuento_valor,
+  };
 }
 
 /**
@@ -112,9 +159,13 @@ export class VerificacionService {
                a.nombres, a.apellidos, a.dni, m.anio::int AS anio, m.mes::int AS mes,
                m.monto_calculado::text AS monto_calculado, m.monto_ajustado::text AS monto_ajustado, m.precio_plan::text AS precio_plan,
                m.clases_por_mes_plan::int AS clases_por_mes_plan, m.clases_totales::int AS clases_totales, d.codigo AS descuento_codigo,
-               m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor
+               m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor,
+               cp.id::text AS clase_id, to_char(cp.fecha, 'YYYY-MM-DD') AS clase_fecha, to_char(cp.hora_inicio, 'HH24:MI') AS clase_hora_inicio,
+               cp.duracion_minutos::int AS clase_duracion, ue.nombres AS entrenador_nombres, ue.apellidos AS entrenador_apellidos
           FROM pagos p
-          JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+          LEFT JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+          LEFT JOIN clases_particulares cp ON cp.academia_id = p.academia_id AND cp.id = p.clase_particular_id
+          LEFT JOIN usuarios ue ON ue.academia_id = cp.academia_id AND ue.id = cp.entrenador_id
           LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
           LEFT JOIN solicitudes_inscripcion s ON s.academia_id = m.academia_id AND s.id = m.solicitud_id
           JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id
@@ -124,7 +175,36 @@ export class VerificacionService {
     );
     return {
       pagos: filas.map((fila) => {
-        const descuento = descuentoAplicadoDeLaFila(fila);
+        // El pago de una clase particular (016, criterio 22): sin solicitud, con el mes de la fecha de la clase, `mesTerminado` falso y la clave `claseParticular`, que solo
+        // aparece en esos pagos (la bandeja de una matrícula no cambia).
+        if (
+          fila.clase_id !== null &&
+          fila.clase_fecha !== null &&
+          fila.clase_hora_inicio !== null &&
+          fila.clase_duracion !== null
+        ) {
+          return {
+            id: fila.id,
+            metodo: fila.metodo,
+            monto: aTextoMonto(fila.monto),
+            numeroOperacion: fila.numero_operacion,
+            fechaOperacion: fila.fecha_operacion,
+            enviadoEn: fila.registrado_en.toISOString(),
+            solicitud: null,
+            cliente: { nombres: fila.nombres, apellidos: fila.apellidos, dni: fila.dni },
+            mes: fila.clase_fecha.slice(0, 7),
+            mesTerminado: false,
+            claseParticular: {
+              id: fila.clase_id,
+              fecha: fila.clase_fecha,
+              horaInicio: fila.clase_hora_inicio,
+              horaFin: horaFinDeClaseParticular(fila.clase_hora_inicio, fila.clase_duracion),
+              entrenador: { nombres: fila.entrenador_nombres ?? '', apellidos: fila.entrenador_apellidos ?? '' },
+            },
+          };
+        }
+        const { anio, mes, ...matricula } = filaDeMatricula(fila);
+        const descuento = descuentoAplicadoDeLaFila(matricula);
         return {
           id: fila.id,
           metodo: fila.metodo,
@@ -135,8 +215,8 @@ export class VerificacionService {
           solicitud:
             fila.solicitud_id === null || fila.codigo === null ? null : { id: fila.solicitud_id, codigo: fila.codigo },
           cliente: { nombres: fila.nombres, apellidos: fila.apellidos, dni: fila.dni },
-          mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
-          mesTerminado: fila.anio * 12 + fila.mes < hoy.anio * 12 + hoy.mes,
+          mes: `${anio}-${String(mes).padStart(2, '0')}`,
+          mesTerminado: anio * 12 + mes < hoy.anio * 12 + hoy.mes,
           // Sin descuento, la clave no existe (015, DT-6): la bandeja de hoy no cambia.
           ...(descuento === undefined ? {} : { descuento }),
         };
@@ -187,7 +267,8 @@ export class VerificacionService {
         { id: actor.id, versionToken: actor.versionToken },
         { registro: this.registro, ip },
       );
-      const { filas, pago } = await this.bloquearElPago(tx, pagoIdPedido, leido);
+      const bloqueadas = await this.bloquearElPago(tx, pagoIdPedido, leido);
+      const pago = bloqueadas.pago;
       // 2. La decisión (criterio 48): ya confirmado, 200 con el mismo pago; rechazado, 409.
       const decision = decidirAprobacion(pago.estado);
       if (decision === 'RECHAZADO_ANTES') throw pagoYaRechazado();
@@ -195,6 +276,30 @@ export class VerificacionService {
 
       // 3. «Ahora» después de bloquear las filas: toda decisión de la transacción usa este instante (DT-10).
       const ahora = this.reloj.ahora();
+      // El pago de una clase particular (016, criterio 22): la confirmación deja la clase `PAGADA`, aunque su fecha ya haya pasado o se haya reprogramado; sin cuenta que crear y
+      // sin correo (DR-8). La caja entra con el método real, sin sumar al efectivo (D-04).
+      if (bloqueadas.tipo === 'CLASE') {
+        await confirmarPagoEnTransaccion(
+          tx,
+          this.usuarios,
+          {
+            pagoId: pago.id,
+            alumnoId: bloqueadas.filas.alumno.id,
+            matriculaId: null,
+            claseParticularId: bloqueadas.filas.clase.id,
+            solicitudId: null,
+            concepto: pago.concepto,
+            metodo: pago.metodo,
+            monto: new Decimal(pago.monto),
+            claveHash: null,
+            actor: { id: actor.id },
+            ip,
+          },
+          ahora,
+        );
+        return { respuesta: await this.respuestaDelPago(tx, pago.id), aviso: null };
+      }
+      const { filas } = bloqueadas;
       // 4. La confirmación (criterio 20): el DNI del personal y la caja, al final, los decide ella. Con el método real del pago (YAPE o
       //    TRANSFERENCIA), que no suma al efectivo esperado (D-04).
       await confirmarPagoEnTransaccion(
@@ -246,26 +351,30 @@ export class VerificacionService {
         { id: actor.id, versionToken: actor.versionToken },
         { registro: this.registro, ip },
       );
-      const { filas, pago } = await this.bloquearElPago(tx, pagoIdPedido, leido);
+      const bloqueadas = await this.bloquearElPago(tx, pagoIdPedido, leido);
+      const pago = bloqueadas.pago;
       // La decisión (criterio 49): ya rechazado, 200 con el pago como está (sin escribir, auditar ni avisar); confirmado, 409.
       const decision = decidirRechazo(pago.estado);
       if (decision === 'CONFIRMADO_ANTES') throw pagoYaConfirmado();
       if (decision === 'YA_RECHAZADO') return { respuesta: await this.respuestaDelPago(tx, pago.id), aviso: null };
 
+      // El pago de una clase particular no libera cupo ni toca matrículas: no hay cupo que liberar (016, criterio 22). La clase sigue `AUTORIZADA` y vuelve a «por cobrar».
       // Las clases de la matrícula, en una sola llamada y antes de escribir: el rechazo libera su cupo (RN-28, criterio 50). Quien las tuvo
       // antes (un envío o un cobro por el último cupo) ya terminó.
-      await bloquearClasesParaCupo(tx, filas.claseIds);
+      if (bloqueadas.tipo === 'MATRICULA') await bloquearClasesParaCupo(tx, bloqueadas.filas.claseIds);
       const ahora = this.reloj.ahora();
       await tx.cliente.$executeRaw`
         UPDATE pagos
            SET estado = 'RECHAZADO'::estado_pago, verificado_por = ${actor.id}::uuid, verificado_en = ${ahora}::timestamptz,
                motivo_rechazo = ${datos.motivo}, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${pago.id}::uuid`;
-      // La matrícula deja de ocupar cupo: `CANCELADA` y sin vencimiento (lo exige `matriculas_reserva_coherente`). La solicitud sigue
-      // `PENDIENTE_PAGO` en la fila y se ve `PAGO_RECHAZADO` (o `VENCIDA` si el mes ya terminó, criterio 52).
-      await tx.cliente.$executeRaw`
-        UPDATE matriculas SET estado = 'CANCELADA'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
-         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${filas.matricula.id}::uuid`;
+      if (bloqueadas.tipo === 'MATRICULA') {
+        // La matrícula deja de ocupar cupo: `CANCELADA` y sin vencimiento (lo exige `matriculas_reserva_coherente`). La solicitud sigue
+        // `PENDIENTE_PAGO` en la fila y se ve `PAGO_RECHAZADO` (o `VENCIDA` si el mes ya terminó, criterio 52).
+        await tx.cliente.$executeRaw`
+          UPDATE matriculas SET estado = 'CANCELADA'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
+           WHERE academia_id = ${tx.academiaId}::uuid AND id = ${bloqueadas.filas.matricula.id}::uuid`;
+      }
       await this.auditoria.registrarEnAcademia(tx, {
         actorTipo: 'USUARIO',
         actorId: actor.id,
@@ -277,9 +386,11 @@ export class VerificacionService {
         datosDespues: { estado: 'RECHAZADO' },
         ip,
       });
+      // Sin avisos para la clase particular (DR-8): la persona está en recepción y se lleva su ticket.
+      if (bloqueadas.tipo === 'CLASE') return { respuesta: await this.respuestaDelPago(tx, pago.id), aviso: null };
       return {
         respuesta: await this.respuestaDelPago(tx, pago.id),
-        aviso: await this.avisoDe(tx, filas, ahora),
+        aviso: await this.avisoDe(tx, bloqueadas.filas, ahora),
       };
     });
     if (resultado.aviso?.tipo === 'PAGO') {
@@ -304,12 +415,27 @@ export class VerificacionService {
     tx: TransaccionAcademia,
     pagoIdPedido: string,
     leido: DatosDelPagoLeido | null,
-  ): Promise<{ filas: FilasDelPago; pago: FilasDelPago['pagos'][number] }> {
+  ): Promise<PagoBloqueadoConSusFilas> {
     if (leido === null) throw noEncontrado();
-    const filas = await bloquearFilasDelPago(tx, { pagoId: pagoIdPedido, leido });
-    const pago = filas?.pagos.find((fila) => fila.id === pagoIdPedido.toLowerCase());
+    const pagoId = pagoIdPedido.toLowerCase();
+    // El pago de una clase particular (016): alumno → clase → pagos de la clase, el mismo orden que el cobro (criterio 26).
+    if (leido.claseParticularId !== null) {
+      const filas = await bloquearFilasDeLaClase(tx, {
+        claseId: leido.claseParticularId,
+        alumnoIdsAdicionales: [leido.alumnoId],
+      });
+      const pago = filas?.pagos.find((fila) => fila.id === pagoId);
+      if (filas === null || pago === undefined) throw noEncontrado();
+      return { tipo: 'CLASE', filas, pago };
+    }
+    if (leido.matriculaId === null) throw noEncontrado();
+    const filas = await bloquearFilasDelPago(tx, {
+      pagoId: pagoIdPedido,
+      leido: { ...leido, matriculaId: leido.matriculaId },
+    });
+    const pago = filas?.pagos.find((fila) => fila.id === pagoId);
     if (filas === null || pago === undefined) throw noEncontrado();
-    return { filas, pago };
+    return { tipo: 'MATRICULA', filas, pago };
   }
 
   /**

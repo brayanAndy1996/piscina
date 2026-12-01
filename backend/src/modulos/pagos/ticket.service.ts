@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { LEYENDA_TICKET, type RespuestaTicket } from '@aquagestion/contratos';
+import { horaFinDeClaseParticular, LEYENDA_TICKET, type RespuestaTicket } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../comun/dinero';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { PinoLogger } from 'nestjs-pino';
-import { descuentoAplicadoDeLaFila } from './dominio/total';
+import { descuentoAplicadoDeLaFila, type FilaDeMatriculaConDescuento } from './dominio/total';
 import { noEncontrado } from './errores';
 
 interface FilaDelTicket {
@@ -17,21 +17,54 @@ interface FilaDelTicket {
   monto: string;
   nombres: string;
   apellidos: string;
-  plan: string;
-  anio: number;
-  mes: number;
+  /** Nulos en el ticket de una clase particular (016, DT-9): no tiene matrícula ni plan. */
+  plan: string | null;
+  anio: number | null;
+  mes: number | null;
   academia_nombre: string;
   cobrador_nombres: string;
   cobrador_apellidos: string;
   /** Lo que `totalACobrar` necesita de la matrícula con un descuento aplicado (015, criterio 31) y el código, si lo hay. */
-  monto_calculado: string;
+  monto_calculado: string | null;
   monto_ajustado: string | null;
-  precio_plan: string;
-  clases_por_mes_plan: number;
-  clases_totales: number;
+  precio_plan: string | null;
+  clases_por_mes_plan: number | null;
+  clases_totales: number | null;
   descuento_codigo: string | null;
   descuento_tipo: 'PORCENTAJE' | 'MONTO_FIJO' | null;
   descuento_valor: string | null;
+  /** Solo en el pago de una clase particular (016, criterio 27). */
+  clase_fecha: string | null;
+  clase_hora_inicio: string | null;
+  clase_duracion: number | null;
+  entrenador_nombres: string | null;
+  entrenador_apellidos: string | null;
+}
+
+/** Los campos de la matrícula de una fila del ticket que no es de una clase particular: siempre existen (si no, la base está mal). */
+function filaDeMatricula(fila: FilaDelTicket): FilaDeMatriculaConDescuento & { anio: number; mes: number } {
+  if (
+    fila.anio === null ||
+    fila.mes === null ||
+    fila.monto_calculado === null ||
+    fila.precio_plan === null ||
+    fila.clases_por_mes_plan === null ||
+    fila.clases_totales === null
+  ) {
+    throw new Error('Un pago confirmado no tiene matrícula ni clase particular.');
+  }
+  return {
+    anio: fila.anio,
+    mes: fila.mes,
+    monto_calculado: fila.monto_calculado,
+    monto_ajustado: fila.monto_ajustado,
+    precio_plan: fila.precio_plan,
+    clases_por_mes_plan: fila.clases_por_mes_plan,
+    clases_totales: fila.clases_totales,
+    descuento_codigo: fila.descuento_codigo,
+    descuento_tipo: fila.descuento_tipo,
+    descuento_valor: fila.descuento_valor,
+  };
 }
 
 /**
@@ -58,35 +91,65 @@ export class TicketService {
                ac.nombre AS academia_nombre, u.nombres AS cobrador_nombres, u.apellidos AS cobrador_apellidos,
                m.monto_calculado::text AS monto_calculado, m.monto_ajustado::text AS monto_ajustado, m.precio_plan::text AS precio_plan,
                m.clases_por_mes_plan::int AS clases_por_mes_plan, m.clases_totales::int AS clases_totales, d.codigo AS descuento_codigo,
-               m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor
+               m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor,
+               to_char(cp.fecha, 'YYYY-MM-DD') AS clase_fecha, to_char(cp.hora_inicio, 'HH24:MI') AS clase_hora_inicio,
+               cp.duracion_minutos::int AS clase_duracion, ue.nombres AS entrenador_nombres, ue.apellidos AS entrenador_apellidos
           FROM pagos p
           JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id
-          JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+          LEFT JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+          LEFT JOIN clases_particulares cp ON cp.academia_id = p.academia_id AND cp.id = p.clase_particular_id
+          LEFT JOIN usuarios ue ON ue.academia_id = cp.academia_id AND ue.id = cp.entrenador_id
           LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
-          JOIN planes pl ON pl.academia_id = m.academia_id AND pl.id = m.plan_id
+          LEFT JOIN planes pl ON pl.academia_id = m.academia_id AND pl.id = m.plan_id
           JOIN usuarios u ON u.academia_id = p.academia_id AND u.id = p.verificado_por
           JOIN academias ac ON ac.id = p.academia_id
          WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = ${id}::uuid AND p.estado = 'CONFIRMADO'::estado_pago`;
       const fila = filas[0];
       if (!fila) throw noEncontrado();
       const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-      const descuento = descuentoAplicadoDeLaFila(fila);
+      const comun = {
+        academia: { nombre: fila.academia_nombre, telefono: configuracion.telefono },
+        numero: fila.numero_ticket,
+        fechaHora: fila.verificado_en.toISOString(),
+        alumno: { nombres: fila.nombres, apellidos: fila.apellidos },
+        concepto: fila.concepto,
+      };
+      const final = {
+        metodo: fila.metodo,
+        numeroOperacion: fila.metodo === 'EFECTIVO' ? null : fila.numero_operacion,
+        monto: aTextoMonto(fila.monto),
+      };
+      const cobrador = {
+        cobradoPor: { nombres: fila.cobrador_nombres, apellidos: fila.cobrador_apellidos },
+        leyenda: LEYENDA_TICKET,
+      } as const;
+      // El ticket de una clase particular (016, criterio 27, DT-9): la clase en lugar del plan y el mes.
+      if (fila.clase_fecha !== null && fila.clase_hora_inicio !== null && fila.clase_duracion !== null) {
+        return {
+          ticket: {
+            ...comun,
+            claseParticular: {
+              fecha: fila.clase_fecha,
+              horaInicio: fila.clase_hora_inicio,
+              horaFin: horaFinDeClaseParticular(fila.clase_hora_inicio, fila.clase_duracion),
+              entrenador: { nombres: fila.entrenador_nombres ?? '', apellidos: fila.entrenador_apellidos ?? '' },
+            },
+            ...final,
+            ...cobrador,
+          },
+        };
+      }
+      const matricula = filaDeMatricula(fila);
+      const descuento = descuentoAplicadoDeLaFila(matricula);
       return {
         ticket: {
-          academia: { nombre: fila.academia_nombre, telefono: configuracion.telefono },
-          numero: fila.numero_ticket,
-          fechaHora: fila.verificado_en.toISOString(),
-          alumno: { nombres: fila.nombres, apellidos: fila.apellidos },
-          concepto: fila.concepto,
-          plan: { nombre: fila.plan },
-          mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
-          metodo: fila.metodo,
-          numeroOperacion: fila.metodo === 'EFECTIVO' ? null : fila.numero_operacion,
-          monto: aTextoMonto(fila.monto),
+          ...comun,
+          plan: { nombre: fila.plan ?? '' },
+          mes: `${matricula.anio}-${String(matricula.mes).padStart(2, '0')}`,
+          ...final,
           // Sin descuento, la clave no existe (015, DT-6): el ticket de hoy no cambia.
           ...(descuento === undefined ? {} : { descuento }),
-          cobradoPor: { nombres: fila.cobrador_nombres, apellidos: fila.cobrador_apellidos },
-          leyenda: LEYENDA_TICKET,
+          ...cobrador,
         },
       };
     });

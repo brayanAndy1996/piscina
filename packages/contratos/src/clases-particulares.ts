@@ -235,6 +235,17 @@ export type ClaseParticular = z.infer<typeof claseParticularSchema>;
 export const respuestaClaseParticularSchema = z.strictObject({ claseParticular: claseParticularSchema });
 export type RespuestaClaseParticular = z.infer<typeof respuestaClaseParticularSchema>;
 
+/**
+ * Los parámetros de `GET /api/clases-particulares` (criterio 16): el rango de fechas y, opcionalmente, un estado. Estricto: un parámetro que la API no define es un 400. Que
+ * `desde` no pase de `hasta` y que el rango no pase de 366 días lo decide el servicio.
+ */
+export const consultaClasesParticularesSchema = z.strictObject({
+  desde: fechaSchema.optional(),
+  hasta: fechaSchema.optional(),
+  estado: estadoClaseParticularSchema.optional(),
+});
+export type ConsultaClasesParticulares = z.infer<typeof consultaClasesParticularesSchema>;
+
 /** `GET /api/clases-particulares` (criterio 16): las clases con fecha en el rango, como mucho 500. */
 export const respuestaClasesParticularesSchema = z.strictObject({
   desde: fechaSchema,
