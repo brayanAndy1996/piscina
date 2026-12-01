@@ -500,7 +500,12 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **M-5 (revisión).** El comentario de `head-sin-ruta.ts` sobre `/solicitudes` confunde.
     - **Tamaño de la web.** El JS principal pesa 1,3 MB (aviso de Vite); conviene dividirlo.
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.
-  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-12, A1 a A3), en [`specs/016-clases-particulares/`](016-clases-particulares/spec.md). Dos entregas: 016a (crear, autorizar y cobrar) y 016b (asistencia de la sesión y panel del entrenador). En curso la 016a.
+  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-12, A1 a A3), en [`specs/016-clases-particulares/`](016-clases-particulares/spec.md). Dos entregas: 016a (crear, autorizar y cobrar) y 016b (asistencia de la sesión y panel del entrenador). 016a implementada, pendiente de unir; luego la 016b.
+  - **Deuda de la 016a** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
+    - **F-2 (ronda 1, baja, teórica).** Con ediciones seguidas de una `CREADA` que cambian su persona, si `ClaseParticularCambioDePersona` se repitiera más de 3 veces (DT-25), la respuesta sería un 500 en vez de un 409 o un 200. No se reprodujo.
+    - **F-3 (ronda 1, baja, ya conocida).** Un usuario del personal puede crearse con el DNI de un cliente que pagó una clase particular (sigue `CLIENTE`, DR-2). Si ese cliente paga después su primera mensualidad, el cobro responde `DNI_DEL_PERSONAL` (regla de la 007).
+    - **DT-42 (implementación).** La E2E de clases particulares espera unos 60 s al final para no agotar el límite de 10 ingresos por minuto que comparten las E2E. Hay que hacer configurable ese límite para la API de las E2E, o alargar el tiempo de `panel-alumno` y `panel-entrenador`, y quitar la espera.
+    - **Tamaño de la web.** El paquete JS de la web sigue por encima de los 500 kB, como en la 015.
 - **017:** HU-41, RN-33.
 - **018:** HU-35, HU-36, RN-23, RN-24. Lo crítico: aforo y descuento de clases recuperables.
 - **019:** HU-39, RN-31, RN-35, D-02. Lo crítico: el egreso de caja.
