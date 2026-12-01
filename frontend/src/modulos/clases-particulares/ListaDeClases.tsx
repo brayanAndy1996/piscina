@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, CampoSelect, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
+import { formatearFechaCalendario } from '../../lib/fechas';
 import { useHoyEnLima } from '../caja/hooks';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { ETIQUETA_ESTADO, estaEnVerificacion, nombreDeLaPersona } from './etiquetas';
@@ -28,7 +29,7 @@ function BotonesDeGestion({
     <button
       type="button"
       onClick={() => alAccion(accion, clase)}
-      aria-label={`${texto} la clase de ${nombre}`}
+      aria-label={`${texto} la clase de ${nombre} del ${formatearFechaCalendario(clase.fecha)} a las ${clase.horaInicio}`}
       className={ESTILO_BOTON[estilo]}
     >
       {texto}
@@ -66,17 +67,15 @@ export function ListaDeClases({ alAccion }: Propiedades) {
   const [hasta, setHasta] = useState('');
   const [estado, setEstado] = useState<EstadoClaseParticular | ''>('');
   const hoy = useHoyEnLima();
-  const rangoInvertido = desde !== '' && hasta !== '' && desde > hasta;
-  const consulta = useListaDeClasesParticulares(
-    {
-      ...(desde ? { desde } : {}),
-      ...(hasta ? { hasta } : {}),
-      ...(estado ? { estado } : {}),
-    },
-    !rangoInvertido,
-  );
+  const consulta = useListaDeClasesParticulares({
+    ...(desde ? { desde } : {}),
+    ...(hasta ? { hasta } : {}),
+    ...(estado ? { estado } : {}),
+  });
   useAlPerderSesion(consulta.error);
   const datos = consulta.data;
+  // El rango que se ve: lo que escribió quien filtra o, si no escribió nada, el que eligió la API por omisión.
+  const rangoInvertido = (desde || datos?.desde || '') > (hasta || datos?.hasta || '\uffff');
   const erroresDelRango = consulta.isError ? erroresPorCampo(consulta.error) : [];
   const errorDeRango = (campo: 'desde' | 'hasta' | 'estado') =>
     erroresDelRango.find((error) => error.campo === campo)?.mensaje;
@@ -93,7 +92,7 @@ export function ListaDeClases({ alAccion }: Propiedades) {
           etiqueta="Desde"
           type="date"
           value={desde || datos?.desde || ''}
-          max={hasta || undefined}
+          max={hasta || datos?.hasta || undefined}
           error={rangoInvertido ? 'La fecha inicial no puede ser posterior a la final.' : errorDeRango('desde')}
           onChange={(evento) => setDesde(evento.target.value)}
         />
@@ -101,8 +100,8 @@ export function ListaDeClases({ alAccion }: Propiedades) {
           etiqueta="Hasta"
           type="date"
           value={hasta || datos?.hasta || ''}
-          min={desde || undefined}
-          error={errorDeRango('hasta')}
+          min={desde || datos?.desde || undefined}
+          error={rangoInvertido ? undefined : errorDeRango('hasta')}
           onChange={(evento) => setHasta(evento.target.value)}
         />
         <CampoSelect
@@ -140,7 +139,7 @@ export function ListaDeClases({ alAccion }: Propiedades) {
 
       {datos ? (
         <>
-          {consulta.isError && !esErrorDeApi(consulta.error, 401) && erroresDelRango.length === 0 ? (
+          {consulta.isError && !esErrorDeApi(consulta.error, 401) && erroresDelRango.length === 0 && !rangoInvertido ? (
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {datos.clasesParticulares.length === 0 ? (

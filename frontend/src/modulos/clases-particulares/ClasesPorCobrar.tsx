@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
+import { formatearFechaCalendario } from '../../lib/fechas';
 import { useHoyEnLima } from '../caja/hooks';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { estaEnVerificacion, nombreDeLaPersona } from './etiquetas';
@@ -55,7 +56,7 @@ export function ClasesPorCobrar({ alCobrar }: Propiedades) {
                         <button
                           type="button"
                           onClick={() => alCobrar(clase)}
-                          aria-label={`Cobrar la clase de ${nombreDeLaPersona(clase)}`}
+                          aria-label={`Cobrar la clase de ${nombreDeLaPersona(clase)} del ${formatearFechaCalendario(clase.fecha)} a las ${clase.horaInicio}`}
                           className={ESTILO_BOTON.primario}
                         >
                           Cobrar

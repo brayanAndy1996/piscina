@@ -66,7 +66,7 @@ function ContenidoClasesParticulares() {
         <div
           role="tablist"
           aria-label="Vistas de las clases particulares"
-          className="grid grid-cols-1 gap-2 sm:max-w-xl sm:grid-cols-3"
+          className="grid grid-cols-3 gap-2 sm:max-w-xl"
         >
           {pestanas.map(({ valor, texto }) => (
             <button
