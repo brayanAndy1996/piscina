@@ -18,7 +18,7 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { DialogoAprobarPago } from './DialogoAprobarPago';
 import { DialogoRechazarPago } from './DialogoRechazarPago';
 import { usePagosPendientes } from './hooks';
-import { descripcionDelPago, esRenovacion, rotuloDelPago } from './mensajes';
+import { descripcionDelPago, esClaseParticular, esRenovacion, rotuloDelPago } from './mensajes';
 import { VisorComprobante } from './VisorComprobante';
 
 /**
@@ -60,9 +60,10 @@ function ContenidoPagos() {
         </button>
       </div>
       <p className="text-slate-700">
-        Comprobantes de Yape y transferencia que enviaron los clientes y renovaciones que registró recepción. Compara la
-        imagen y el número de operación con tu Yape o tu estado de cuenta y apruébalos (el ingreso entra a la caja
-        abierta de hoy) o recházalos con un motivo. Mientras un comprobante está en revisión, su cupo sigue reservado.
+        Comprobantes de Yape y transferencia que enviaron los clientes y los que registró recepción (renovaciones y
+        clases particulares). Compara la imagen y el número de operación con tu Yape o tu estado de cuenta y apruébalos
+        (el ingreso entra a la caja abierta de hoy) o recházalos con un motivo. Mientras un comprobante está en
+        revisión, su cupo sigue reservado.
       </p>
 
       {hecho ? (
@@ -133,9 +134,11 @@ function ContenidoPagos() {
           alRechazar={(rechazado) => {
             const nombre = `${rechazado.cliente.nombres} ${rechazado.cliente.apellidos}`;
             setHecho(
-              esRenovacion(rechazado)
-                ? `Pago de ${nombre} (${rotuloDelPago(rechazado).toLowerCase()}) rechazado. Se liberó el cupo y el alumno puede renovar de nuevo ese mes.`
-                : `Pago de ${nombre} (${rechazado.solicitud?.codigo ?? ''}) rechazado. El cliente verá el motivo en su seguimiento.`,
+              esClaseParticular(rechazado)
+                ? `Pago de ${nombre} (${rotuloDelPago(rechazado).toLowerCase()}) rechazado. La clase vuelve a «Por cobrar» con el motivo.`
+                : esRenovacion(rechazado)
+                  ? `Pago de ${nombre} (${rotuloDelPago(rechazado).toLowerCase()}) rechazado. Se liberó el cupo y el alumno puede renovar de nuevo ese mes.`
+                  : `Pago de ${nombre} (${rechazado.solicitud?.codigo ?? ''}) rechazado. El cliente verá el motivo en su seguimiento.`,
             );
             setAccion(null);
           }}
@@ -155,6 +158,7 @@ interface PropiedadesTarjeta {
 function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta) {
   const nombre = `${pago.cliente.nombres} ${pago.cliente.apellidos}`;
   const renovacion = esRenovacion(pago);
+  const clase = pago.claseParticular;
   return (
     <article
       aria-label={`Pago de ${descripcionDelPago(pago)}`}
@@ -164,7 +168,9 @@ function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta)
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className={`text-lg font-semibold text-slate-900 ${renovacion ? '' : 'font-mono tracking-wider'}`}>
+          <p
+            className={`text-lg font-semibold text-slate-900 ${renovacion || clase ? '' : 'font-mono tracking-wider'}`}
+          >
             {rotuloDelPago(pago)}
           </p>
           <p className="break-words text-lg font-semibold text-slate-900">{nombre}</p>
@@ -198,8 +204,23 @@ function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta)
         <dd className="mb-2 break-all font-mono text-slate-900 sm:mb-0">{pago.numeroOperacion}</dd>
         <dt className="font-medium text-slate-600 sm:text-slate-800">DNI</dt>
         <dd className="mb-2 text-slate-900 sm:mb-0">{pago.cliente.dni}</dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Mes</dt>
-        <dd className="mb-2 text-slate-900 sm:mb-0">{formatearMesDeInscripcion(pago.mes)}</dd>
+        {clase ? (
+          <>
+            <dt className="font-medium text-slate-600 sm:text-slate-800">Clase</dt>
+            <dd className="mb-2 text-slate-900 sm:mb-0">
+              {formatearFechaCalendario(clase.fecha)}, {clase.horaInicio} a {clase.horaFin}
+            </dd>
+            <dt className="font-medium text-slate-600 sm:text-slate-800">Entrenador</dt>
+            <dd className="mb-2 break-words text-slate-900 sm:mb-0">
+              {clase.entrenador.nombres} {clase.entrenador.apellidos}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt className="font-medium text-slate-600 sm:text-slate-800">Mes</dt>
+            <dd className="mb-2 text-slate-900 sm:mb-0">{formatearMesDeInscripcion(pago.mes)}</dd>
+          </>
+        )}
         <dt className="font-medium text-slate-600 sm:text-slate-800">Fecha de la operación</dt>
         <dd className="mb-2 text-slate-900 sm:mb-0">{formatearFechaCalendario(pago.fechaOperacion)}</dd>
         <dt className="font-medium text-slate-600 sm:text-slate-800">Enviado</dt>

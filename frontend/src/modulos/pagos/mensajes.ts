@@ -59,22 +59,38 @@ export function mensajeDeImagen(error: unknown): string {
   return `No pudimos cargar la imagen del comprobante. ${mensajeGeneral(error)}`;
 }
 
-/** Una renovación no tiene solicitud (010a, DT-10, criterio 22): la bandeja la reconoce por `solicitud: null`. */
-export function esRenovacion(pago: PagoPendiente): boolean {
-  return pago.solicitud === null;
+/** El pago de una clase particular (016, criterio 22): la bandeja lo reconoce por su clave `claseParticular`; no tiene solicitud ni mes de matrícula. */
+export function esClaseParticular(pago: PagoPendiente): boolean {
+  return pago.claseParticular !== undefined;
 }
 
-/** El rótulo corto del pago: el código de la solicitud, o «Renovación de diciembre de 2026». */
+/** Una renovación no tiene solicitud (010a, DT-10, criterio 22): la bandeja la reconoce por `solicitud: null` y porque no es de una clase particular. */
+export function esRenovacion(pago: PagoPendiente): boolean {
+  return pago.solicitud === null && !esClaseParticular(pago);
+}
+
+/** «15/12/2026, 10:00 a 11:00» de la clase de un pago, o `''` si el pago no es de una clase. */
+export function horarioDeLaClase(pago: PagoPendiente): string {
+  const clase = pago.claseParticular;
+  return clase ? `${formatearFechaCalendario(clase.fecha)}, ${clase.horaInicio} a ${clase.horaFin}` : '';
+}
+
+/** El rótulo corto del pago: el código de la solicitud, «Renovación de diciembre de 2026» o «Clase particular · 15/12/2026, 10:00 a 11:00». */
 export function rotuloDelPago(pago: PagoPendiente): string {
+  if (esClaseParticular(pago)) return `Clase particular · ${horarioDeLaClase(pago)}`;
   return pago.solicitud?.codigo ?? `Renovación de ${formatearMes(pago.mes)}`;
 }
 
 /**
- * Cómo se nombra el pago en las etiquetas de los botones: «la solicitud AQ-7F3K9X» o «la renovación de diciembre de 2026 de Mario Rojas
- * Díaz» (con el nombre, porque dos alumnos pueden renovar el mismo mes).
+ * Cómo se nombra el pago en las etiquetas de los botones: «la solicitud AQ-7F3K9X», «la renovación de diciembre de 2026 de Mario Rojas
+ * Díaz» o «la clase particular del 15/12/2026 de Mario Rojas Díaz» (con el nombre, porque dos personas pueden tener el mismo mes o día).
  */
 export function descripcionDelPago(pago: PagoPendiente): string {
+  const nombre = `${pago.cliente.nombres} ${pago.cliente.apellidos}`;
+  if (pago.claseParticular) {
+    return `la clase particular del ${formatearFechaCalendario(pago.claseParticular.fecha)} de ${nombre}`;
+  }
   return pago.solicitud
     ? `la solicitud ${pago.solicitud.codigo}`
-    : `la renovación de ${formatearMes(pago.mes)} de ${pago.cliente.nombres} ${pago.cliente.apellidos}`;
+    : `la renovación de ${formatearMes(pago.mes)} de ${nombre}`;
 }

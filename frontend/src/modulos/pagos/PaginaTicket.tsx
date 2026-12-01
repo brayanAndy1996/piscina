@@ -19,6 +19,16 @@ const ETIQUETA_CONCEPTO: Readonly<Record<Ticket['concepto'], string>> = {
 };
 
 /**
+ * El concepto como se imprime. El ticket de una clase particular (016, criterio 27) no lleva plan ni mes: dice «Clase particular · 15/12/2026,
+ * 10:00 a 11:00 · Entrenador Nombre Apellido».
+ */
+function conceptoDelTicket(ticket: Ticket): string {
+  const clase = ticket.claseParticular;
+  if (!clase) return ETIQUETA_CONCEPTO[ticket.concepto];
+  return `${ETIQUETA_CONCEPTO[ticket.concepto]} · ${formatearFechaCalendario(clase.fecha)}, ${clase.horaInicio} a ${clase.horaFin} · Entrenador ${clase.entrenador.nombres} ${clase.entrenador.apellidos}`;
+}
+
+/**
  * `/panel/pagos/{id}/ticket`: el ticket interno de un pago confirmado, para imprimir (HU-07, criterios 26 y 27 de 007; DR-4, DT-14). Es una
  * página: no genera archivos. Al imprimir se ocultan el marco del panel y los botones (ver `estilos.css`), y el ticket queda en una
  * columna angosta para papel de 80 mm o centrado en una hoja A4. `ADMIN` y `SECRETARIA`.
@@ -39,9 +49,15 @@ function ContenidoTicket() {
 
   return (
     <div className="space-y-4">
-      <Link to="/panel/solicitudes" className="inline-block text-sky-800 underline print:hidden">
-        ← Volver a las solicitudes
-      </Link>
+      {ticket?.claseParticular ? (
+        <Link to="/panel/clases-particulares" className="inline-block text-sky-800 underline print:hidden">
+          ← Volver a las clases particulares
+        </Link>
+      ) : (
+        <Link to="/panel/solicitudes" className="inline-block text-sky-800 underline print:hidden">
+          ← Volver a las solicitudes
+        </Link>
+      )}
 
       {ticket ? (
         <>
@@ -100,7 +116,7 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
           {ticket.alumno.nombres} {ticket.alumno.apellidos}
         </dd>
         <dt className="font-medium">Concepto</dt>
-        <dd className="text-right">{ETIQUETA_CONCEPTO[ticket.concepto]}</dd>
+        <dd className="break-words text-right">{conceptoDelTicket(ticket)}</dd>
         {ticket.plan ? (
           <>
             <dt className="font-medium">Plan</dt>
@@ -111,16 +127,6 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
           <>
             <dt className="font-medium">Mes</dt>
             <dd className="text-right">{formatearMes(ticket.mes)}</dd>
-          </>
-        ) : null}
-        {ticket.claseParticular ? (
-          <>
-            <dt className="font-medium">Clase</dt>
-            <dd className="break-words text-right">
-              {formatearFechaCalendario(ticket.claseParticular.fecha)}, {ticket.claseParticular.horaInicio} a{' '}
-              {ticket.claseParticular.horaFin} · Entrenador {ticket.claseParticular.entrenador.nombres}{' '}
-              {ticket.claseParticular.entrenador.apellidos}
-            </dd>
           </>
         ) : null}
         <dt className="font-medium">Método</dt>
