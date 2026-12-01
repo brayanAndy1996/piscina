@@ -6,6 +6,7 @@
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): se suman los sembradores de `public.evaluaciones` y `public.solicitudes_cambio_nivel`, para que la misma prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.multimedia`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.descuentos`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.clases_particulares`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -349,6 +350,22 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
        VALUES ($1::uuid, $2::uuid, $3, 'Código sembrado', 'PORCENTAJE'::tipo_descuento, 10, DATE '2026-01-01', DATE '2026-12-31', 100, 1, NULL, true,
                $4::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
       [randomUUID(), academiaId, codigo, creadoPor],
+      { academiaId },
+    );
+  },
+  // Historia 016 (criterio 1: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Una clase particular `CREADA` de la academia (una persona nueva, un entrenador nuevo y un usuario nuevo que la crea, todos de la misma academia), con una clave de
+  // idempotencia distinta en cada llamada (ninguna choca con `clases_particulares_academia_id_clave_idempotencia_key`).
+  'public.clases_particulares': async (academiaId) => {
+    const alumnoId = await crearAlumnoSolo(academiaId);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    const creadoPor = await sembrarUsuarioDeCaja(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.clases_particulares (id, academia_id, alumno_id, entrenador_id, fecha, hora_inicio, duracion_minutos, precio, estado, creado_por, creado_en,
+                                               clave_idempotencia, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, DATE '2027-01-15', TIME '10:00', 60, 50, 'CREADA'::estado_clase_particular, $5::uuid,
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', $6::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, alumnoId, entrenadorId, creadoPor, randomUUID()],
       { academiaId },
     );
   },

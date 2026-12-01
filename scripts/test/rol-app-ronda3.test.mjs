@@ -7,6 +7,7 @@
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `evaluaciones` (SELECT, INSERT y UPDATE de los nueve campos de la evaluación y `actualizado_en`, sin DELETE) y `solicitudes_cambio_nivel` (SELECT, INSERT y UPDATE de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `multimedia` (SELECT, INSERT y UPDATE de `estado`, `eliminada_en`, `eliminada_por`, `archivos_borrados_en` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `descuentos` (SELECT, INSERT y UPDATE de `descripcion`, `tipo`, `valor`, `fecha_inicio`, `fecha_fin`, `usos_maximos`, `usos_por_alumno`, `plan_ids`, `activo` y `actualizado_en`, sin DELETE) y el UPDATE de `matriculas.descuento_id`, `matriculas.descuento_tipo` y `matriculas.descuento_valor`. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `clases_particulares` (SELECT, INSERT y UPDATE de `alumno_id`, `entrenador_id`, `fecha`, `hora_inicio`, `duracion_minutos`, `precio`, `estado`, `autorizada_por`, `autorizada_en`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -310,6 +311,22 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'matriculas|descuento_id|UPDATE',
       'matriculas|descuento_tipo|UPDATE',
       'matriculas|descuento_valor|UPDATE',
+      // Historia 016, criterio 1: `clases_particulares` (se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, sin cambiar su academia, quién la creó, cuándo ni su clave; sin DELETE).
+      'clases_particulares|*|SELECT',
+      'clases_particulares|*|INSERT',
+      'clases_particulares|alumno_id|UPDATE',
+      'clases_particulares|entrenador_id|UPDATE',
+      'clases_particulares|fecha|UPDATE',
+      'clases_particulares|hora_inicio|UPDATE',
+      'clases_particulares|duracion_minutos|UPDATE',
+      'clases_particulares|precio|UPDATE',
+      'clases_particulares|estado|UPDATE',
+      'clases_particulares|autorizada_por|UPDATE',
+      'clases_particulares|autorizada_en|UPDATE',
+      'clases_particulares|cancelada_por|UPDATE',
+      'clases_particulares|cancelada_en|UPDATE',
+      'clases_particulares|motivo_cancelacion|UPDATE',
+      'clases_particulares|actualizado_en|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });
