@@ -24,6 +24,7 @@ import {
 } from '@aquagestion/contratos';
 import type { Request, Response } from 'express';
 import { tipoDeMedio } from '../../comun/http/cuerpo-imagen';
+import { consultaCruda } from '../../comun/http/parametro-crudo';
 import { ValidarCon } from '../../comun/validacion';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
@@ -34,23 +35,6 @@ import { GestionService } from './gestion.service';
 
 /** Express entrega los nombres de las cabeceras en minúsculas. */
 const CABECERA_DATOS = CABECERA_DATOS_PAGO.toLowerCase();
-
-/**
- * Los parámetros de la dirección tal como llegaron: un nombre repetido (o con corchetes) pasa a ser un arreglo, que ningún esquema de texto acepta, y uno que la API no define
- * queda en el objeto para que el esquema estricto lo rechace. Express 5 no arma arreglos ni objetos con esa forma.
- */
-function consultaCruda(solicitud: Request): Record<string, string | string[]> {
-  const posicion = solicitud.originalUrl.indexOf('?');
-  const parametros = new URLSearchParams(posicion === -1 ? '' : solicitud.originalUrl.slice(posicion + 1));
-  // Un `Map` y no un objeto con claves del usuario: `__proto__` o `constructor` son un nombre más y el esquema estricto los rechaza como desconocidos.
-  const consulta = new Map<string, string | string[]>();
-  for (const [nombre, valor] of parametros) {
-    const previo = consulta.get(nombre);
-    if (previo === undefined) consulta.set(nombre, valor);
-    else consulta.set(nombre, [...(Array.isArray(previo) ? previo : [previo]), valor]);
-  }
-  return Object.fromEntries(consulta);
-}
 
 /**
  * Clases particulares (spec 016a; HU-23, HU-24, RN-13). La academia sale siempre de la sesión: ninguna ruta la recibe en la dirección, la consulta o el cuerpo, y los esquemas son
