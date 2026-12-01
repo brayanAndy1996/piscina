@@ -183,6 +183,34 @@ const CODIGOS_DE_EJEMPLO = [
 ] as const;
 
 /**
+ * Clases particulares de ejemplo de `delfines` (spec 016, criterio 41), inventadas: una `AUTORIZADA` (la alumna de ejemplo Valeria, con el entrenador de ejemplo, el 15/01/2027 a las
+ * 10:00, 60 minutos, S/ 50) y una `CREADA` (el cliente de ejemplo Rodrigo, el 16/01/2027 a las 11:00, 45 minutos, S/ 40). Las crea la administradora de ejemplo. Cada una lleva una clave
+ * de idempotencia fija: repetir la semilla no las duplica ni pisa lo que el administrador haya editado (`ON CONFLICT DO NOTHING`), y no deja auditoría. Si falta la persona, el
+ * entrenador o la administradora de ejemplo, no se agrega. `tiburones` queda sin clases particulares.
+ */
+const ENTRENADOR_DE_LAS_CLASES_PARTICULARES = '10000003';
+const CLASES_PARTICULARES_DE_EJEMPLO = [
+  {
+    claveIdempotencia: '016a0001-0000-4000-8000-000000000001',
+    dni: '20000001',
+    fecha: '2027-01-15',
+    horaInicio: '10:00',
+    duracionMinutos: 60,
+    precio: '50',
+    estado: 'AUTORIZADA',
+  },
+  {
+    claveIdempotencia: '016a0001-0000-4000-8000-000000000002',
+    dni: '20000002',
+    fecha: '2027-01-16',
+    horaInicio: '11:00',
+    duracionMinutos: 45,
+    precio: '40',
+    estado: 'CREADA',
+  },
+] as const;
+
+/**
  * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57): inventados. Se agregan solo si la academia no tiene ninguna de estas
  * claves, así repetir la semilla no los duplica ni vuelve a poner uno que el administrador quitó o cambió.
  */
@@ -727,6 +755,43 @@ async function sembrar(): Promise<number> {
         : codigosCreados > 0
           ? `Códigos de descuento de ejemplo agregados a delfines: ${codigosCreados}`
           : 'Los códigos de descuento de ejemplo de delfines ya existían',
+    );
+    // Las clases particulares de ejemplo (spec 016, criterio 41): una persona y un entrenador de ejemplo, claves fijas, `ON CONFLICT DO NOTHING`; sin auditoría.
+    const entrenadoresDeLasClases = await enAcademia(
+      cliente,
+      delfinesId,
+      (tx) =>
+        tx.$queryRaw<{ id: string }[]>`
+          SELECT id::text AS id FROM usuarios
+           WHERE academia_id = ${delfinesId}::uuid AND dni = ${ENTRENADOR_DE_LAS_CLASES_PARTICULARES} AND rol = 'ENTRENADOR'::rol_usuario`,
+    );
+    const entrenadorDeLasClasesId = entrenadoresDeLasClases[0]?.id;
+    let clasesParticularesCreadas = 0;
+    for (const ejemplo of administradorId && entrenadorDeLasClasesId ? CLASES_PARTICULARES_DE_EJEMPLO : []) {
+      const creadas = await enAcademia(cliente, delfinesId, async (tx) => {
+        const personas = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id::text AS id FROM alumnos WHERE academia_id = ${delfinesId}::uuid AND dni = ${ejemplo.dni}`;
+        const persona = personas[0];
+        if (!persona) return [];
+        return tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO clases_particulares (id, academia_id, alumno_id, entrenador_id, fecha, hora_inicio, duracion_minutos, precio, estado, creado_por, creado_en,
+                                           autorizada_por, autorizada_en, clave_idempotencia, actualizado_en)
+          VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${persona.id}::uuid, ${entrenadorDeLasClasesId}::uuid, ${ejemplo.fecha}::date,
+                  ${ejemplo.horaInicio}::time(0), ${ejemplo.duracionMinutos}::smallint, ${ejemplo.precio}::numeric(10,2),
+                  ${ejemplo.estado}::estado_clase_particular, ${administradorId}::uuid, ${ahora}::timestamptz,
+                  ${ejemplo.estado === 'AUTORIZADA' ? administradorId : null}::uuid, ${ejemplo.estado === 'AUTORIZADA' ? ahora : null}::timestamptz,
+                  ${ejemplo.claveIdempotencia}::uuid, ${ahora}::timestamptz)
+          ON CONFLICT (academia_id, clave_idempotencia) DO NOTHING
+          RETURNING id::text AS id`;
+      });
+      clasesParticularesCreadas += creadas.length;
+    }
+    console.log(
+      !administradorId || !entrenadorDeLasClasesId
+        ? 'No se agregaron clases particulares de ejemplo a delfines: falta la administradora o el entrenador de ejemplo'
+        : clasesParticularesCreadas > 0
+          ? `Clases particulares de ejemplo agregadas a delfines: ${clasesParticularesCreadas}`
+          : 'Las clases particulares de ejemplo de delfines ya existían',
     );
     return 0;
   } catch (error) {
