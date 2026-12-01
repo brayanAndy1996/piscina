@@ -169,7 +169,7 @@ export async function confirmarPagoEnTransaccion(
     usuarioCreado = true;
   }
 
-  // 6. Una clase particular pasa a `PAGADA` (016, DT-5): la fila ya está bloqueada y `AUTORIZADA`; el trigger diferido comprueba al `COMMIT` que su pago confirmado existe.
+  // 6 a. Una clase particular pasa a `PAGADA` (016, DT-5): la fila ya está bloqueada y `AUTORIZADA`; el trigger diferido comprueba al `COMMIT` que su pago confirmado existe.
   if (claseParticularId !== null) {
     await tx.cliente.$executeRaw`
       UPDATE clases_particulares SET estado = 'PAGADA'::estado_clase_particular, actualizado_en = ${ahora}::timestamptz

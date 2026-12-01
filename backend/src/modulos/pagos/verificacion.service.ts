@@ -43,7 +43,7 @@ import {
 import { confirmarPagoEnTransaccion } from './confirmacion';
 import { leerPago } from './cobros.service';
 import { decidirAprobacion, decidirRechazo } from './dominio/estado-pago';
-import { descuentoAplicadoDeLaFila, type FilaDeMatriculaConDescuento } from './dominio/total';
+import { descuentoAplicadoDeLaFila, filaDeMatricula } from './dominio/total';
 import { noEncontrado, pagoYaConfirmado, pagoYaRechazado } from './errores';
 
 /** El aviso que se envía después de confirmar: el del cobro de una solicitud o el de una renovación; ninguno en un reintento (200). */
@@ -90,32 +90,6 @@ interface FilaPendiente {
 type PagoBloqueadoConSusFilas =
   | { readonly tipo: 'MATRICULA'; readonly filas: FilasDelPago; readonly pago: FilasDelPago['pagos'][number] }
   | { readonly tipo: 'CLASE'; readonly filas: FilasDeLaClase; readonly pago: FilasDeLaClase['pagos'][number] };
-
-/** Los campos de la matrícula de una fila de la bandeja que no es de una clase particular: siempre existen (si no, la base está mal). */
-function filaDeMatricula(fila: FilaPendiente): FilaDeMatriculaConDescuento & { anio: number; mes: number } {
-  if (
-    fila.anio === null ||
-    fila.mes === null ||
-    fila.monto_calculado === null ||
-    fila.precio_plan === null ||
-    fila.clases_por_mes_plan === null ||
-    fila.clases_totales === null
-  ) {
-    throw new Error('Un pago de la bandeja no tiene matrícula ni clase particular.');
-  }
-  return {
-    anio: fila.anio,
-    mes: fila.mes,
-    monto_calculado: fila.monto_calculado,
-    monto_ajustado: fila.monto_ajustado,
-    precio_plan: fila.precio_plan,
-    clases_por_mes_plan: fila.clases_por_mes_plan,
-    clases_totales: fila.clases_totales,
-    descuento_codigo: fila.descuento_codigo,
-    descuento_tipo: fila.descuento_tipo,
-    descuento_valor: fila.descuento_valor,
-  };
-}
 
 /**
  * Verificación de los pagos de Yape y transferencia (spec 007b, criterios 45 a 52; HU-09, RN-21, D-04, D-23). La academia sale siempre de la

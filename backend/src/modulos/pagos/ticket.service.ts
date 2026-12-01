@@ -5,7 +5,7 @@ import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { PinoLogger } from 'nestjs-pino';
-import { descuentoAplicadoDeLaFila, type FilaDeMatriculaConDescuento } from './dominio/total';
+import { descuentoAplicadoDeLaFila, filaDeMatricula } from './dominio/total';
 import { noEncontrado } from './errores';
 
 interface FilaDelTicket {
@@ -39,32 +39,6 @@ interface FilaDelTicket {
   clase_duracion: number | null;
   entrenador_nombres: string | null;
   entrenador_apellidos: string | null;
-}
-
-/** Los campos de la matrícula de una fila del ticket que no es de una clase particular: siempre existen (si no, la base está mal). */
-function filaDeMatricula(fila: FilaDelTicket): FilaDeMatriculaConDescuento & { anio: number; mes: number } {
-  if (
-    fila.anio === null ||
-    fila.mes === null ||
-    fila.monto_calculado === null ||
-    fila.precio_plan === null ||
-    fila.clases_por_mes_plan === null ||
-    fila.clases_totales === null
-  ) {
-    throw new Error('Un pago confirmado no tiene matrícula ni clase particular.');
-  }
-  return {
-    anio: fila.anio,
-    mes: fila.mes,
-    monto_calculado: fila.monto_calculado,
-    monto_ajustado: fila.monto_ajustado,
-    precio_plan: fila.precio_plan,
-    clases_por_mes_plan: fila.clases_por_mes_plan,
-    clases_totales: fila.clases_totales,
-    descuento_codigo: fila.descuento_codigo,
-    descuento_tipo: fila.descuento_tipo,
-    descuento_valor: fila.descuento_valor,
-  };
 }
 
 /**

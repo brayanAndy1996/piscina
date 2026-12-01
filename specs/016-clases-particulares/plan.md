@@ -113,8 +113,9 @@ CREATE TABLE clases_particulares (
 );
 ```
 
-`hora_inicio + interval` da la vuelta a medianoche en `time`; por eso el `CHECK` pide también `hora_inicio < 20:00` y la
-duración acotada (con 08:00 a 19:30 y 120 minutos como máximo, no hay vuelta). El trigger `clases_particulares_transiciones`
+En PostgreSQL `time + interval` da la vuelta a medianoche, pero aquí no ocurre: con la hora de inicio desde las 08:00, la
+duración de 120 minutos como máximo y el `CHECK` de `hora_inicio < 20:00`, la suma no pasa de las 21:45. `hora_inicio < 20:00` es una
+defensa redundante, no una condición de la que dependa la suma (el comentario de la migración ya aplicada dice «por eso» y no se edita). El trigger `clases_particulares_transiciones`
 compara `OLD` y `NEW` como `pagos_transiciones` de la 007 (mensaje sin datos, `CONSTRAINT` con su nombre).
 
 ### Pagos de una clase (criterio 3)

@@ -189,7 +189,7 @@ export class CobrosService {
 
     // 5. La clave de idempotencia (criterio 17): antes que el estado de la solicitud y que la caja.
     const previos = await tx.cliente.$queryRaw<
-      { id: string; matricula_id: string; metodo: string; estado: string; monto: string }[]
+      { id: string; matricula_id: string | null; metodo: string; estado: string; monto: string }[]
     >`
       SELECT id::text AS id, matricula_id::text AS matricula_id, metodo::text AS metodo, estado::text AS estado, monto::text AS monto
         FROM pagos WHERE academia_id = ${tx.academiaId}::uuid AND clave_idempotencia = ${claveIdempotencia}::uuid`;

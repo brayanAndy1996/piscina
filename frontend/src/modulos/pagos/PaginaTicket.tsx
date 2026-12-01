@@ -54,8 +54,9 @@ function ContenidoTicket() {
           ← Volver a las clases particulares
         </Link>
       ) : (
+        // Mientras carga o si falla no se sabe de qué es el ticket: el texto es neutro hasta que llegue.
         <Link to="/panel/solicitudes" className="inline-block text-sky-800 underline print:hidden">
-          ← Volver a las solicitudes
+          {ticket ? '← Volver a las solicitudes' : '← Volver'}
         </Link>
       )}
 
