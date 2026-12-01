@@ -9,7 +9,9 @@ Dos entregas de ruta crítica (propuesta, DR-12), sobre la 015 en `main`:
 - **016b · sesión realizada y panel del entrenador:** una migración (`asistencias`), tres rutas, dos pantallas y el
   cambio A3.
 
-**Estado:** borrador (30/11/2026). Las DT las acepta el orquestador; las DR y A1 a A3, Bryan.
+**Estado:** aprobado (30/11/2026; DR-1 a DR-12 y A1 a A3 por Bryan). Las DT las acepta el orquestador; las DR y A1 a
+A3, Bryan. La 016a está implementada: DT-21 a DT-42 salen de la implementación y DT-43 a DT-45 las tomó el orquestador
+después de la ronda 1 y la revisión (01/12/2026).
 
 ## Módulos afectados
 
@@ -24,9 +26,9 @@ Dos entregas de ruta crítica (propuesta, DR-12), sobre la 015 en `main`:
     duracion)` con `instanteEnLima` de la 009), `choque.ts` (`seCruzan(a, b)` sobre `[inicio, fin)`), `transiciones.ts`
     (qué acción admite cada estado: editar, autorizar, reprogramar, cancelar, cobrar; espejo del trigger para responder el
     409 antes de escribir);
-  - `bloqueos.ts` (sin Nest): `bloquearClaseParticular(tx, id)` → alumno (`FOR UPDATE`) → clase (`FOR UPDATE`) → pagos
-    de la clase (`FOR UPDATE`, el abierto primero y después los rechazados del más reciente al más antiguo, como
-    `FilasDelCobro`);
+  - el bloqueo de las filas de la clase no vive aquí: es `bloquearFilasDeLaClase(tx, { claseId, alumnoIdsAdicionales? })`
+    en `pagos/bloqueos.ts` (DT-25), que toma alumno (`FOR UPDATE`) → clase (`FOR UPDATE`) → pagos de la clase
+    (`FOR UPDATE`, el abierto primero y después los rechazados del más reciente al más antiguo, como `FilasDelCobro`);
   - `lectura.ts`: `claseParticularSchema` armado con el último pago; las tres listas (todas, por cobrar y, en la 016b,
     por registrar); la búsqueda de personas (DT-11);
   - `gestion.service.ts` (alta, edición, autorización, reprogramación, cancelación y su auditoría; criterios 8 a 15),
@@ -38,8 +40,9 @@ Dos entregas de ruta crítica (propuesta, DR-12), sobre la 015 en `main`:
     los pasos 1, 5 y 6 (cuenta, matrícula y solicitud) y en su lugar pasa la clase a `PAGADA` (DT-5); la auditoría lleva
     `claseParticularId`.
   - `bloqueos.ts`: `leerDatosDelPago` con `LEFT JOIN` a `matriculas` y a `clases_particulares` (devuelve
-    `claseParticularId`); `bloquearFilasDelPago` con la rama de la clase (alumno → clase → pagos de la clase), sin el
-    bloqueo consultivo del DNI (no hay cuenta que crear).
+    `claseParticularId`); `bloquearFilasDeLaClase` (nuevo, DT-25: alumno → clase → pagos de la clase, la usan el cobro,
+    el comprobante, la gestión y la verificación) y `bloquearFilasDelPago` con la rama de la clase, sin el bloqueo
+    consultivo del DNI (no hay cuenta que crear).
   - `verificacion.service.ts`: la bandeja con `LEFT JOIN matriculas` y `LEFT JOIN clases_particulares` (DT-8); aprobar
     y rechazar con la rama de la clase (el rechazo no libera cupo ni bloquea clases grupales); sin avisos para la clase.
   - `ticket.service.ts`: la rama de la clase (DT-9).
@@ -47,9 +50,13 @@ Dos entregas de ruta crítica (propuesta, DR-12), sobre la 015 en `main`:
     cabecera, `recodificarImagen`, `AlmacenArchivos`, relectura incierta); si hay que exportar algo de `pagos/index.ts`,
     se exporta sin cambiar su comportamiento.
 - `backend/src/modulos/caja/head-sin-ruta.ts`: `'/clases-particulares'` en `PREFIJOS_SIN_HEAD`.
+- `backend/src/comun/http/parametro-crudo.ts`: el ayudante común de los parámetros de consulta, que usa la lista del
+  administrador (DT-45).
 - `packages/contratos/src/clases-particulares.ts` (nuevo) y `pagos.ts` (criterio 37).
-- `frontend/src/modulos/clases-particulares/` (nuevo: `PaginaClasesParticulares.tsx` con pestañas, `DialogoClaseParticular.tsx`
-  (alta y edición), `DialogoReprogramar.tsx`, `DialogoCancelar.tsx`, `DialogoCobroParticular.tsx`, `api.ts`, `hooks.ts`);
+- `frontend/src/modulos/clases-particulares/` (nuevo: `PaginaClasesParticulares.tsx` con pestañas,
+  `FormularioClaseParticular.tsx` (alta y edición), `BuscadorDePersona.tsx`, `ListaDeClases.tsx`, `TarjetaDeClase.tsx`,
+  `DialogosDeGestion.tsx` (editar, autorizar, reprogramar y cancelar), `ClasesPorCobrar.tsx`, `DialogoCobrarClase.tsx`,
+  `campos.ts`, `claves.ts`, `etiquetas.ts`, `mensajes.ts`, `api.ts` y `hooks.ts`);
   `frontend/src/modulos/pagos/` (bandeja y ticket); `frontend/src/modulos/panel/PaginaPanel.tsx` y
   `frontend/src/rutas/Rutas.tsx` (`/panel/clases-particulares`).
 - `backend/prisma/seed.ts` (criterio 41), `e2e/pruebas/clases-particulares.spec.ts` y
@@ -121,6 +128,9 @@ ALTER TABLE pagos ALTER COLUMN matricula_id DROP NOT NULL,
   ADD CONSTRAINT pagos_clase_particular_concepto CHECK (clase_particular_id IS NULL OR concepto = 'CLASE_PARTICULAR');
 CREATE UNIQUE INDEX pagos_un_abierto_por_clase_particular ON pagos (academia_id, clase_particular_id)
   WHERE estado IN ('PENDIENTE_VERIFICACION', 'CONFIRMADO') AND clase_particular_id IS NOT NULL;
+-- Lectura y bloqueo de los pagos de una clase (último pago, bloquearFilasDeLaClase, cobro); no único.
+CREATE INDEX pagos_academia_id_clase_particular_id_idx ON pagos (academia_id, clase_particular_id)
+  WHERE clase_particular_id IS NOT NULL;
 ```
 
 - `pagos_un_abierto_por_matricula` no cambia: con `matricula_id` nula, el índice no compara esas filas.
@@ -137,21 +147,23 @@ CREATE UNIQUE INDEX pagos_un_abierto_por_clase_particular ON pagos (academia_id,
 
 Todas las escrituras: `conAcademia` → `bloquearActorVigente` (con `objetivoId` el entrenador cuando se asigna o se
 vuelve a comprobar) → alumno → clase → pagos → «ahora» (`RELOJ`, después de bloquear) → decisiones → escritura →
-auditoría. El choque se consulta después de bloquear la fila del entrenador: dos transacciones que asignan el mismo
+auditoría. `editar` y `autorizar` leen antes, con RLS y sin bloqueo, el entrenador de la clase, para bloquearlo junto con
+el actor en una sola sentencia ordenada (DT-44). El choque se consulta después de bloquear la fila del entrenador: dos transacciones que asignan el mismo
 entrenador se ordenan ahí, y la 004 también bloquea esa fila al crear o editar una clase grupal con entrenador (DT-10).
 
 - **Alta:** la clave se busca primero (`clave_idempotencia`): si existe y el pedido es el mismo (alumno, entrenador,
   fecha, hora, duración, precio y `autorizar`), 200 con la clase como está; si no, `CLAVE_YA_USADA`. Si dos altas con
   la misma clave chocan, el 409 o el 200 sale después del `ROLLBACK` releyendo la clave (como el cobro de la 007a).
-- **Autorizar:** el entrenador de la clase se lee sin bloqueo, se bloquea con el actor, y después se bloquea la clase y
-  se comprueba que su entrenador sea el mismo; si cambió (un `PATCH` a la vez), se repite una vez con el nuevo.
+- **Editar y autorizar:** el entrenador de la clase (en `editar`, el del cuerpo si viene) se lee sin bloqueo, se
+  bloquea con el actor, y después se bloquea la clase y se comprueba que su entrenador sea el mismo; si cambió (un
+  `PATCH` a la vez), se repite con el nuevo (DT-44).
 - **Reprogramar:** `objetivoId` es el entrenador nuevo; el anterior no se bloquea (no se escribe su fila ni se decide
   con ella).
 
 ### Cobro, comprobante y verificación (criterios 17 a 26)
 
 - **Efectivo:** como `cobros.service.ts` de la 007a: fuera de la transacción no hay hash (no se crea cuenta); en la
-  transacción, `bloquearActorVigente` → `bloquearClaseParticular` → «ahora» → la clave (`SELECT … FROM pagos WHERE
+  transacción, `bloquearActorVigente` → `bloquearFilasDeLaClase` (DT-25) → «ahora» → la clave (`SELECT … FROM pagos WHERE
   clave_idempotencia`; si es de esta clase y el mismo monto, 200 con lo guardado; si es de otro pago, `CLAVE_YA_USADA`)
   → el estado → `MONTO_CAMBIO` → `confirmarPagoEnTransaccion` con `{ claseParticularId, matriculaId: null, solicitudId:
   null, concepto: 'CLASE_PARTICULAR', metodo: 'EFECTIVO', monto: precio, claveHash: null, nuevo: { claveIdempotencia } }`.
@@ -219,12 +231,37 @@ Una lectura sin bloqueos: las clases particulares con `entrenador_id` igual al u
 | DT-18. Orden: `matriculas` → `clases_particulares` → `pagos` | La clase después de los pagos | El cobro bloquea la clase antes que sus pagos, como la matrícula |
 | DT-19. Ruta del entrenador bajo `/mi-horario` con `VER_FICHA_ALUMNO` y `exigirAlcanceDelEntrenador` | Un permiso nuevo en la matriz | No cambia la matriz ni sus pruebas protegidas; ya está en `PREFIJOS_SIN_HEAD` |
 | DT-20. E2E con el cobro en efectivo (016a) y el registro posterior (016b) | E2E durante la clase | La E2E no controla el reloj de la API; el registro durante la clase lo cubren las pruebas de integración con `RELOJ` |
+| DT-21. Cancelar con un pago en verificación responde `PAGO_EN_VERIFICACION`; si la aprobación llegó antes (la clase ya está `PAGADA`), `CLASE_PARTICULAR_NO_CANCELABLE`: el estado decide antes que el pago | Decidir primero por el pago pendiente | Una `PAGADA` no se cancela nunca (DR-7); cada 409 dice qué hacer: rechazar el comprobante o reprogramar |
+| DT-22. Un cobro y un cierre de caja a la vez se ordenan en la fila de la caja: si llega primero el cierre, el cobro responde `SIN_CAJA_ABIERTA` sin dejar nada; si llega primero el cobro, el cierre responde 409 (contó otros movimientos) y la caja sigue abierta con el ingreso | Bloquear la caja al principio del cobro | La caja va al final del orden de bloqueos (006) y el cierre ya compara los movimientos que vio |
+| DT-23. Auditoría del pago: `PAGO_REGISTRADO` con `{ claseParticularId, metodo, monto, concepto, numeroTicket }` en lugar de `matriculaId`; `PAGO_APROBADO` sin cambios: el estado antes y después y el `numeroTicket` | `matriculaId: null` junto a la clase | La entrada dice de qué es el pago sin una clave vacía; sin DNI (RNF-06) |
+| DT-24. El alta responde 201 la primera vez y 200 con la misma clase en el reintento con la misma clave y el mismo pedido | 201 en los dos | Igual que el cobro de la 007a: la web distingue lo creado de lo repetido |
+| DT-25. `bloquearFilasDeLaClase` en `pagos/bloqueos.ts` (alumnos → clase → pagos); si la persona de la clase cambió entre leerla y bloquearla (`ClaseParticularCambioDePersona`), quien llama repite la transacción, hasta 3 intentos | `bloquearClaseParticular` en `clases-particulares/bloqueos.ts` | La verificación del módulo `pagos` también la necesita y no puede importar el módulo de la clase (DT-13); una sola función para cobro, comprobante, gestión y verificación |
+| DT-26. Al editar con una persona nueva, la actual y la nueva se bloquean en una sola sentencia ordenada por id | Bloquear una y después la otra | Dos ediciones que intercambian personas no se esperan en orden inverso (`40P01`) |
+| DT-27. «Mismo pedido» del alta: la misma persona, entrenador, fecha, hora, duración y precio (como número) y el mismo `autorizar`; una clase cuenta como autorizada en el alta si `autorizada_en` es igual a su `creado_en` | Comparar `autorizar` con el estado actual | Una clase creada y autorizada después no convierte en otro pedido el reintento del alta sin `autorizar`, y uno con `autorizar` distinto no se confunde con él |
+| DT-28. El choque cuenta toda clase particular no `CANCELADA` del entrenador (también las `CREADA`) y las clases grupales activas | Contar solo las autorizadas o pagadas | La definición de DR-5; dos `CREADA` que se cruzan no se pueden autorizar las dos |
+| DT-29. En la parte del servidor, un cambio mínimo en `PaginaTicket` para que compile con `plan` y `mes` opcionales; la línea de la clase llega con la web (DT-36) | Dejar la web sin compilar hasta su parte | Cada commit pasa la verificación de tipos |
+| DT-30. La consulta de la lista es estricta (un parámetro que la API no define, 400) y el rango llega hasta 366 días; `desde ≤ hasta` y el tope los decide el servicio, con el 400 en `hasta` | Ignorar parámetros desconocidos | Igual que las demás consultas del sistema; un error de escritura en el parámetro no da una lista equivocada |
+| DT-31. La semilla usa a la alumna de ejemplo Valeria (la `AUTORIZADA`) y al cliente de ejemplo Rodrigo (la `CREADA`) | Personas nuevas solo para la semilla | Ya existen en `delfines`, con su ficha; datos inventados |
+| DT-32. En la edición, «sin cambios» se decide antes de validar persona, entrenador, horario y choque (después del estado) | Validar el resultado completo aunque no cambie nada | Un `PATCH` sin cambios de una clase cuya hora ya pasó responde 200 sin escribir, no `HORARIO_NO_PERMITIDO` |
+| DT-33. En el comprobante, la lectura corta antes de procesar la imagen solo decide el actor (401), la clase (404) y la clave (200 o `CLAVE_YA_USADA`); el estado, el monto, la fecha y el número se deciden en la transacción de escritura, con las filas bloqueadas | Decidir todo en la lectura corta | Se decide una sola vez, con los datos bloqueados; un rechazo en la escritura borra el archivo (criterio 21) |
+| DT-34. `clases_particulares_estado_coherente`: una `CANCELADA` conserva la autorización que tenía (`autorizada_por` y `autorizada_en`, las dos o ninguna) | Borrar la autorización al cancelar | El trigger no deja cambiar la autorización una vez escrita (criterio 2), y queda quién autorizó lo que se canceló |
+| DT-35. La función `clases_particulares_pago_coherente` guarda el resultado del `CASE` en `v_concuerda` antes del `IF` | `IF CASE … END THEN` | En PL/pgSQL la condición del `IF` termina en el primer `THEN`, y el `CASE` tiene los suyos |
+| DT-36. El concepto del ticket es literal el del criterio 27: «Clase particular · 15/12/2026, 10:00 a 11:00 · Entrenador …» | El formato del ticket de la mensualidad con plan y mes | No hay plan ni mes; el criterio fija el texto |
+| DT-37. Los botones de cada fila tienen un nombre accesible con la fecha y la hora de la clase | «Cobrar» o «Autorizar» a secas | Con varias filas, el lector de pantalla y las pruebas distinguen cada clase |
+| DT-38. Las pestañas dependen de `AUTORIZAR_CLASES_PARTICULARES`: con él (el administrador), «Todas», «Nueva clase» y «Por cobrar»; sin él (la secretaria), solo «Por cobrar», sin barra de pestañas | Decidir por el rol | La matriz de permisos manda (2.1), como el resto de la web |
+| DT-39. «Todas» se abre sin filtro: la API aplica el rango por omisión y la web muestra `desde` y `hasta` de la respuesta | Calcular el rango en la web | La web no calcula fechas (criterio 38); el reloj del navegador no manda |
+| DT-40. Aprobar o rechazar en la bandeja invalida las listas de clases particulares | Esperar a que se refresquen solas | La clase pasa a `PAGADA` o vuelve a «Por cobrar» con el motivo; la pantalla lo muestra al instante |
+| DT-41. El cobro con comprobante no consulta la caja | Pedir la caja abierta antes de mostrarlo | El comprobante no toca la caja (D-04); la caja se exige al aprobar |
+| DT-42. La E2E espera unos 60 s al final para no agotar el límite de 10 ingresos por minuto que comparten las E2E | Hacer configurable el límite de la API de las E2E | Cambio mínimo para esta entrega; hacerlo configurable (o alargar el tiempo de `panel-alumno` y `panel-entrenador`) y quitar la espera queda como deuda |
+| DT-43. En la lista del administrador, si solo viene un extremo del rango, el otro se calcula desde él: sin `hasta`, `desde` + 123 días; sin `desde`, `hasta` − 123 días (el ancho del rango por omisión, hoy − 31 a hoy + 92). El tope de 366 días es la diferencia en días entre `hasta` y `desde`: `2026-01-01` a `2027-01-02` se acepta | Completar el extremo que falta desde hoy | Desde hoy, un `desde` lejano daría un rango invertido o de más de 366 días; comparar fechas como texto falla con años de cinco cifras (F-1 de la ronda 1) |
+| DT-44. En `editar` y `autorizar`, la lectura del entrenador de la clase va antes de `bloquearActorVigente`, con RLS y sin bloqueo; el 401 sigue saliendo antes que cualquier 404 o 409 | Bloquear la clase primero y el entrenador después | El entrenador se bloquea junto con el actor en una sola sentencia ordenada (DT-10, AT-1 de 004), sin romper el orden `usuarios` → `alumnos` → `clases_particulares` |
+| DT-45. Los parámetros de consulta se leen con el ayudante común `comun/http/parametro-crudo.ts`, extraído de mensualidades: un parámetro repetido o con corchetes responde 400 en su campo | Una lectura propia en el controlador | Una sola regla para todas las consultas del sistema |
 
 ## Migraciones
 
-- **016a:** `<marca>_clases_particulares` (tipo, tabla, `CHECK`, índices, RLS, privilegios, trigger de transiciones, y
-  en `pagos`: columna, llave, `CHECK`, índice y los dos triggers). Reversible a mano: quitar los triggers, los `CHECK`, el
-  índice y la columna de `pagos`, volver `matricula_id` a `NOT NULL` (solo si no hay pagos de clases), y quitar la tabla
+- **016a:** `20261201120000_clases_particulares` (tipo, tabla, `CHECK`, índices, RLS, privilegios, trigger de transiciones, y
+  en `pagos`: columna, llave, `CHECK`, los dos índices parciales y los dos triggers). Reversible a mano: quitar los triggers, los `CHECK`, los
+  índices y la columna de `pagos`, volver `matricula_id` a `NOT NULL` (solo si no hay pagos de clases), y quitar la tabla
   y el tipo.
 - **016b:** `<marca>_asistencia_particular` (columnas nulas, columna, llave, `CHECK`, único y trigger diferido).
 - Las dos usan `<marca>` con la fecha y la hora de la entrega, después de `20261130180000_descuentos`. Sin migración de

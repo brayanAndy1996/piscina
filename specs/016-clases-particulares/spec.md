@@ -17,11 +17,18 @@
 - **Ruta crítica:** en parte. Son críticos el cobro (el monto, el pago, su verificación y la caja), RN-13, los permisos,
   el aislamiento entre academias y la asistencia de la sesión. La validación del horario, las listas y las pantallas no lo
   son.
-- **Estado:** aprobada por Bryan el 30/11/2026: DR-1 a DR-12 según las propuestas y los cambios A1 a A3 a pruebas protegidas. Se entrega en dos partes: 016a y 016b (DR-12).
-- **Entregas (propuesta, DR-12):** dos, desde esta carpeta y las dos de ruta crítica:
-  - **016a · generar, autorizar y cobrar:** criterios 1 a 28 y 37 a 39 y 41 a 43 en su parte [016a].
-  - **016b · sesión realizada y panel del entrenador:** criterios 29 a 36, más su parte de 37 a 43. Empieza con la 016a
-    unida.
+- **Estado:** aprobada por Bryan el 30/11/2026: DR-1 a DR-12 según las propuestas y los cambios A1 a A3 a pruebas
+  protegidas. Se entrega en dos partes: 016a y 016b (DR-12).
+  - **016a implementada** (01/12/2026). Ronda adversarial 1 sin fallas críticas ni altas (`rondas.md`). Las DT de la
+    implementación (DT-21 a DT-45) están en `plan.md`.
+  - **Corrección de 8 pruebas protegidas** por errores de su preparación, aprobada por Bryan (`ff357d5`): choques de
+    horario en la propia preparación; un `HEAD` sin sesión, que responde 401 como exige la 007b; un monto `"0"`, que el
+    contrato rechaza con 400; un «sin sesión» que mandaba la cookie; y un sembrador que no normalizaba el número de
+    operación. Una de ellas cambió su expectativa a lo que dice DR-5: dos `CREADA` que se cruzan no se pueden autorizar.
+- **Entregas (DR-12):** dos, desde esta carpeta y las dos de ruta crítica:
+  - **016a · generar, autorizar y cobrar:** criterios 1 a 28, 37 a 39 y 41, y la parte [016a] de 42 y 43.
+  - **016b · sesión realizada y panel del entrenador:** criterios 29 a 36 y 40, y la parte [016b] de 37, 42 y 43 (y las
+    rutas [016b] del criterio 4). Empieza con la 016a unida.
 
 ## Objetivo
 
@@ -82,7 +89,7 @@ Además:
 
 ### A. Modelo [016a]
 
-1. **Tabla `clases_particulares`.** La migración `<marca>_clases_particulares` crea el tipo `estado_clase_particular`
+1. **Tabla `clases_particulares`.** La migración `20261201120000_clases_particulares` crea el tipo `estado_clase_particular`
    (`CREADA`, `AUTORIZADA`, `PAGADA`, `REALIZADA`, `CANCELADA`) y la tabla (`id`, `academia_id`, `alumno_id`,
    `entrenador_id`, `fecha date`, `hora_inicio time(0)`, `duracion_minutos smallint`, `precio numeric(10,2)`, `estado`,
    `creado_por`, `creado_en`, `autorizada_por` y `autorizada_en` nulas, `cancelada_por`, `cancelada_en` y
@@ -90,12 +97,16 @@ Además:
    - únicos `(academia_id, id)`, `(academia_id, id, alumno_id)` (para las llaves de `pagos` y `asistencias`) y
      `clases_particulares_academia_id_clave_idempotencia_key`; llaves compuestas a `academias`, `alumnos` y `usuarios`
      (`entrenador_id`, `creado_por`, `autorizada_por`, `cancelada_por`), sin cascada; índices `(academia_id, fecha,
-     hora_inicio)` y `(academia_id, entrenador_id, fecha)`;
-   - `CHECK`: `precio` entero de 1 a 99999 y sin `NaN`; `duracion_minutos` de 30 a 120 y múltiplo de 15; `hora_inicio`
-     con segundos 0, minutos múltiplo de 15, desde 08:00 y con `hora_inicio + duración ≤ 20:00`; `fecha` de 2000 a 2100;
-     coherencia del estado: `CREADA` sin autorización ni cancelación; `AUTORIZADA`, `PAGADA` y `REALIZADA` con
-     `autorizada_por` y `autorizada_en` y sin cancelación; `CANCELADA` con las tres columnas de la cancelación y un
-     motivo de 3 a 200 caracteres con uno visible; `autorizada_en ≥ creado_en` y `cancelada_en ≥ creado_en`;
+     hora_inicio)` y `(academia_id, entrenador_id, fecha)`; y, en `pagos`, el índice parcial no único
+     `pagos_academia_id_clase_particular_id_idx` (`academia_id, clase_particular_id`, solo las filas con
+     `clase_particular_id`), para leer y bloquear los pagos de una clase;
+   - `CHECK` (`clases_particulares_estado_coherente` y los demás): `precio` entero de 1 a 99999 y sin `NaN`;
+     `duracion_minutos` de 30 a 120 y múltiplo de 15; `hora_inicio` con segundos 0, minutos múltiplo de 15, desde 08:00
+     y con `hora_inicio + duración ≤ 20:00`; `fecha` de 2000 a 2100; coherencia del estado: `autorizada_por` y
+     `autorizada_en`, las dos o ninguna; `CREADA` sin autorización ni cancelación; `AUTORIZADA`, `PAGADA` y `REALIZADA`
+     con la autorización y sin cancelación; `CANCELADA` con las tres columnas de la cancelación y un motivo de 3 a 200
+     caracteres con uno visible, y conserva la autorización que tenía (con ella si se canceló autorizada, sin ella si
+     se canceló creada; DT-34); `autorizada_en ≥ creado_en` y `cancelada_en ≥ creado_en`;
    - RLS activada y forzada con políticas de `SELECT`, `INSERT` y `UPDATE` de la forma de 001, sin `DELETE`;
    - `aquagestion_app`: `SELECT`, `INSERT` y `UPDATE` solo de `alumno_id`, `entrenador_id`, `fecha`, `hora_inicio`,
      `duracion_minutos`, `precio`, `estado`, `autorizada_por`, `autorizada_en`, `cancelada_por`, `cancelada_en`,
@@ -158,8 +169,9 @@ Además:
    una cabecera no cambian nada. _(crítico)_ (D-23)
 6. **Actor vigente e ids.** En las rutas con `{id}`, un id que no es UUID, que no existe o de otra academia responde el
    mismo 404 `NO_ENCONTRADO`, con el mismo cuerpo, sin escribir. Toda escritura llama a `bloquearActorVigente` como
-   primera sentencia: un actor desactivado o con la versión de token cambiada responde 401 antes que cualquier 404 o 409,
-   sin escribir. _(crítico)_ (DT-5 de 002, AT-2 de 004)
+   primera sentencia, salvo `editar` y `autorizar`: antes leen, con RLS y sin bloqueo, el entrenador de la clase, para
+   bloquearlo junto con el actor en una sola sentencia ordenada (DT-44). En todas, un actor desactivado o con la versión
+   de token cambiada responde 401 antes que cualquier 404 o 409, sin escribir. _(crítico)_ (DT-5 de 002, AT-2 de 004)
 
 ### C. Gestión del administrador [016a]
 
@@ -175,7 +187,10 @@ Además:
    `{ claseParticular }`. Un campo fuera de su forma o del horario permitido, 400 `SOLICITUD_INVALIDA` con el campo.
    En una transacción: `bloquearActorVigente` con `objetivoId` el entrenador (AT-1 de 004; una sola sentencia, ordenada
    por id), la persona (`FOR SHARE`), «ahora» y las decisiones, en este orden: la clave (la misma clave con el mismo
-   pedido responde 200 con la misma clase, sin escribir; con otro pedido, 409 `CLAVE_YA_USADA`) → 409
+   pedido responde 200 con la misma clase, sin escribir; con otro pedido, 409 `CLAVE_YA_USADA`; el mismo pedido es la
+   misma persona, entrenador, fecha, hora, duración y precio, comparado como número, y el mismo `autorizar`: una clase
+   cuenta como autorizada en el alta si su `autorizada_en` es igual a su `creado_en`, así que una que se autorizó después
+   sigue siendo el mismo pedido que su alta sin `autorizar`; DT-27) → 409
    `PERSONA_NO_VALIDA` (no existe, es de otra academia o está `INACTIVO`; mismo cuerpo) → 409 `ENTRENADOR_NO_VALIDO`
    (el de la 004) → 409 `HORARIO_NO_PERMITIDO` (criterio 9) → 409 `ENTRENADOR_OCUPADO` (criterio 10). Nace `CREADA`; con
    `autorizar: true`, nace `AUTORIZADA` con `autorizada_por` y `autorizada_en` del actor y «ahora» (DR-6). _(crítico)_
@@ -220,10 +235,16 @@ Además:
     antes y después) y `CLASE_PARTICULAR_CANCELADA` (con su `motivo`). Un alta con `autorizar: true` escribe la creada y
     la autorizada. Un rechazo o un 200 sin cambios no audita. _(crítico)_ (RN-22, RNF-06)
 16. **Lista del administrador.** `GET /api/clases-particulares?desde=&hasta=&estado=` responde `{ desde, hasta,
-    clasesParticulares, hayMas }`: las clases con `fecha` en el rango (por omisión, de hoy − 31 días a hoy + 92 días; como
-    mucho 366 días; `desde ≤ hasta`), opcionalmente de un `estado`, ordenadas por fecha, hora e id, como mucho 500. Los
-    parámetros se leen con `parametroCrudo`: repetidos, con corchetes o con otra forma, 400 en ese campo. Cada elemento es
-    `claseParticularSchema` (criterio 37). No escribe, no bloquea y no audita. _(prueba obligatoria)_ (HU-23)
+    clasesParticulares, hayMas }`: las clases con `fecha` en el rango, opcionalmente de un `estado`, ordenadas por fecha,
+    hora e id, como mucho 500. El rango:
+    - por omisión, de hoy − 31 días a hoy + 92 días; si solo viene un extremo, el otro se calcula desde él con el mismo
+      ancho: sin `hasta`, `desde` + 123 días; sin `desde`, `hasta` − 123 días (DT-43);
+    - `desde ≤ hasta`, y como mucho 366 días de diferencia entre `hasta` y `desde`, contados en días y no comparando
+      textos: `2026-01-01` a `2027-01-02` se acepta, `2026-01-01` a `2027-01-03` no; si no, 400 en `hasta`.
+
+    Los parámetros se leen con el ayudante común `parametroCrudo` (`comun/http/parametro-crudo.ts`, DT-45): repetidos, con
+    corchetes o con otra forma, 400 en ese campo. Cada elemento es `claseParticularSchema` (criterio 37). No escribe, no
+    bloquea y no audita. _(prueba obligatoria)_ (HU-23)
 
 ### D. Cobro, verificación y caja [016a]
 
@@ -376,10 +397,11 @@ Además:
     `CLASE_PARTICULAR`, `claseParticular` y sin `plan` ni `mes`; con otro concepto, al revés. **[016b]**
     `registrarAsistenciaParticularSchema` y `misClasesParticularesSchema`. Todos estrictos. _(prueba obligatoria)_
 38. **Web del administrador.** `/panel/clases-particulares` dentro de `RequierePermiso` con `COBRAR_CLASE_PARTICULAR`, con
-    la opción «Clases particulares» en el inicio del panel. El administrador ve la pestaña «Todas» (lista con filtros de
-    fechas y estado), «Nueva clase» (búsqueda de la persona por DNI o nombre, entrenador, fecha, hora, duración y precio,
-    con «Guardar» y «Guardar y autorizar»), y en cada fila «Editar» (creada), «Autorizar», «Reprogramar» y «Cancelar»
-    (con su motivo), según el estado. Los errores de la API se muestran en su campo; `ENTRENADOR_OCUPADO` muestra el
+    la opción «Clases particulares» en el inicio del panel. Las pestañas dependen de `AUTORIZAR_CLASES_PARTICULARES`
+    (DT-38): el administrador ve «Todas» (lista con filtros de fechas y estado), «Nueva clase» (búsqueda de la persona
+    por DNI o nombre, entrenador, fecha, hora, duración y precio, con «Guardar» y «Guardar y autorizar») y «Por cobrar»
+    (criterio 39), y en cada fila de «Todas», «Editar» (creada), «Autorizar», «Reprogramar» y «Cancelar» (con su
+    motivo), según el estado. La secretaria solo ve «Por cobrar», sin barra de pestañas. Los errores de la API se muestran en su campo; `ENTRENADOR_OCUPADO` muestra el
     choque. La web no calcula ni decide nada: la API decide. _(prueba obligatoria, componentes)_
 39. **Web de recepción.** En `/panel/clases-particulares`, la pestaña «Por cobrar» (la única de la secretaria) lista las
     autorizadas con su fecha, hora, entrenador, persona y precio, y «Cobrar» abre un diálogo con «Efectivo» (muestra el
@@ -477,9 +499,10 @@ ninguno (DR-8). **Límites públicos:** sin reglas nuevas.
 
 ## Cambios al modelo de datos
 
-- **[016a] Migración `<marca>_clases_particulares`** (criterios 1 a 3): tipo `estado_clase_particular`; tabla
+- **[016a] Migración `20261201120000_clases_particulares`** (criterios 1 a 3): tipo `estado_clase_particular`; tabla
   `clases_particulares` con sus `CHECK`, índices, RLS, privilegios y el trigger de transiciones; en `pagos`,
-  `matricula_id` nula, `clase_particular_id` con su llave compuesta, los dos `CHECK`, el índice único parcial y los
+  `matricula_id` nula, `clase_particular_id` con su llave compuesta, los dos `CHECK`, el índice único parcial
+  `pagos_un_abierto_por_clase_particular`, el índice parcial `pagos_academia_id_clase_particular_id_idx` y los
   triggers `pagos_clase_particular_cobrable` y `clases_particulares_pago_coherente`. Sin migración de datos: los pagos
   existentes son todos de matrícula.
 - **[016b] Migración `<marca>_asistencia_particular`** (criterio 29): en `asistencias`, `matricula_id` y `clase_id`
@@ -551,7 +574,9 @@ la clase), DT-3 (`CHECK` del concepto en un solo sentido), DT-4 (el total es el 
 ticket), DT-10 (choque serializado con la fila del entrenador), DT-11 (búsqueda propia), DT-12 (rutas), DT-13 (módulo
 `clases-particulares`), DT-14 (la asistencia en `asistencias` con columnas nulas), DT-15 (códigos de error), DT-16
 (acciones de auditoría), DT-17 (rangos de fechas), DT-18 (orden de bloqueos), DT-19 (ruta del entrenador bajo
-`/mi-horario`) y DT-20 (E2E).
+`/mi-horario`) y DT-20 (E2E). De la implementación de la 016a, DT-21 a DT-42; y del orquestador, después de la ronda 1,
+DT-43 (extremos del rango de la lista), DT-44 (lectura del entrenador antes del actor en `editar` y `autorizar`) y
+DT-45 (`parametroCrudo` común), todas en `plan.md`.
 
 ## Preguntas abiertas
 
