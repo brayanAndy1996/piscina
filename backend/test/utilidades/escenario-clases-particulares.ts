@@ -1131,6 +1131,16 @@ export function retenerPagosDeClase(academiaId: string, claseId: string) {
   };
 }
 
+/** Retiene con `SELECT … FOR UPDATE` la fila de un usuario (el entrenador de un alta o de una reprogramación, o quien la desactiva): quien la pida bloqueada queda esperando. */
+export function retenerUsuario(academiaId: string, usuarioId: string) {
+  return async (retenedor: Retenedor): Promise<void> => {
+    await retenedor.consultar('SELECT id FROM usuarios WHERE academia_id = $1::uuid AND id = $2::uuid FOR UPDATE', [
+      academiaId,
+      usuarioId,
+    ]);
+  };
+}
+
 /** Retiene con `SELECT … FOR UPDATE` la fila del alumno. */
 export function retenerPersona(academiaId: string, alumnoId: string) {
   return async (retenedor: Retenedor): Promise<void> => {
