@@ -289,7 +289,8 @@ describe('cobro en efectivo de una clase particular (criterios 18, 19, 20, 23 y 
       },
     );
 
-    it.each(['0', '1', '49', '49.99', '50.01', '51', '500', '5000'])(
+    // `montoCotizadoSchema` rechaza "0" con 400 (un monto debe ser mayor que 0), así que el menor monto válido que se prueba es 0.01.
+    it.each(['0.01', '1', '49', '49.99', '50.01', '51', '500', '5000'])(
       'el monto mostrado %s no es el precio: 409 MONTO_CAMBIO con detalles.total "50.00", sin cobrar',
       async (montoMostrado) => {
         const clase = await autorizada();
@@ -352,7 +353,11 @@ describe('cobro en efectivo de una clase particular (criterios 18, 19, 20, 23 y 
     }
 
     it('401 antes que 404: sin sesión y con un id que no existe responde 401', async () => {
-      await rechazado(() => cobrar(randomUUID(), cuerpoCobroDeClase('50'), undefined), [401, 'NO_AUTENTICADO']);
+      // Sin cookie de verdad: `cobrar` con `undefined` activa el valor por omisión (la cookie de la secretaria).
+      await rechazado(
+        () => cobrarEnEfectivoApi(ctx, undefined, randomUUID(), cuerpoCobroDeClase('50')),
+        [401, 'NO_AUTENTICADO'],
+      );
     });
 
     it('404 antes que la clave: con un id que no existe y una clave ya usada por otro pago responde 404', async () => {

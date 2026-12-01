@@ -193,16 +193,19 @@ describe('autorizar una clase particular (criterio 12)', () => {
       expect(detallesDe(respuesta)['choque']).toMatchObject({ tipo: 'CLASE', horaInicio: '18:00', horaFin: '19:00' });
     });
 
-    it('de dos clases CREADA que se cruzan, la primera en autorizarse queda AUTORIZADA y la segunda recibe 409 ENTRENADOR_OCUPADO (una clase CREADA también cuenta)', async () => {
+    it('de dos clases CREADA que se cruzan, autorizar cualquiera de las dos responde 409 ENTRENADOR_OCUPADO y ambas siguen CREADA (una clase CREADA también cuenta)', async () => {
       const una = await sembrarClase(esc, { estado: 'CREADA', horaInicio: '10:00' });
       const otra = await sembrarClase(esc, { estado: 'CREADA', horaInicio: '10:15' });
+      const antes = await instantaneaCompleta(ctx, esc);
 
       const primera = await autorizarClaseApi(ctx, esc.cookies.admin, una.id);
       const segunda = await autorizarClaseApi(ctx, esc.cookies.admin, otra.id);
 
-      expect(primera.status, primera.texto).toBe(200);
+      expect([primera.status, codigoDe(primera)], primera.texto).toEqual([409, 'ENTRENADOR_OCUPADO']);
       expect([segunda.status, codigoDe(segunda)], segunda.texto).toEqual([409, 'ENTRENADOR_OCUPADO']);
+      expect((await leerClasePorId(A(), una.id)).estado).toBe('CREADA');
       expect((await leerClasePorId(A(), otra.id)).estado).toBe('CREADA');
+      expect(await instantaneaCompleta(ctx, esc)).toBe(antes);
     });
 
     it('la clase que se autoriza no choca consigo misma, y los horarios que se tocan sin cruzarse se autorizan', async () => {

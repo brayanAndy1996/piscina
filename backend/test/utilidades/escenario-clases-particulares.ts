@@ -558,6 +558,15 @@ export interface OpcionesDePagoDeClase {
   sobre?: Libre;
 }
 
+/** El normalizado de un número de operación sembrado (criterio 38 de la 007): sin separadores (espacios, guiones, puntos, barras), en mayúsculas y sin ceros a la izquierda; «000» queda «0». */
+function normalizadoDeSembrador(escrito: string): string {
+  const limpio = escrito
+    .replace(/[\s\-./_]/g, '')
+    .toUpperCase()
+    .replace(/^0+/, '');
+  return limpio === '' ? '0' : limpio;
+}
+
 /**
  * Una fila de `pagos` de una clase particular, lista para insertar: por defecto, un Yape `PENDIENTE_VERIFICACION` por el precio de la clase, con su número de operación y su
  * comprobante inventados y `registrado_por` la secretaria de la academia. `CONFIRMADO` lleva `verificado_por` y su ticket; `RECHAZADO`, su motivo.
@@ -600,7 +609,7 @@ export function filaDePagoDeClase(
         ? {}
         : {
             numero_operacion: opciones.numeroOperacion,
-            numero_operacion_normalizado: opciones.numeroOperacion.toUpperCase().replace(/^0+(?=.)/, ''),
+            numero_operacion_normalizado: normalizadoDeSembrador(opciones.numeroOperacion),
           }),
       ...(opciones.claveIdempotencia === undefined ? {} : { clave_idempotencia: opciones.claveIdempotencia }),
       ...opciones.sobre,

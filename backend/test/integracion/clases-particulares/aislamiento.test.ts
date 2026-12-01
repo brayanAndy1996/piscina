@@ -44,7 +44,7 @@ import { sinUuid, type Objeto } from '../../utilidades/inscripciones';
 // inexistentes; las listas de A no traen clases de B; cualquier ruta con el id de una clase de B responde 404 `NO_ENCONTRADO`; la bandeja de A no trae pagos de clases de B, y aprobar, rechazar o pedir el ticket de uno de ellos desde A responde 404; el choque del entrenador solo mira la academia de la sesión.
 // `?academiaId=`, un `academiaId` en el cuerpo (400, campo de más) o en una cabecera no cambian nada.
 // Lecturas estrictas elegidas: (1) «igual que con ids inexistentes» es el mismo estado y el mismo cuerpo, sin contar los UUID; (2) «no cambian nada» se comprueba con la instantánea de todas las tablas de B (y la de A, en los rechazos) y los archivos del almacén; (3) el choque entre academias se prueba con una clase
-// de B el mismo día y a la misma hora que la de A: A la crea sin `ENTRENADOR_OCUPADO` y B también.
+// de B el mismo día y a la misma hora que la nueva de A (12:00, sin choque dentro de A): A la crea sin `ENTRENADOR_OCUPADO` y B también.
 
 describe('aislamiento entre academias de las clases particulares (criterio 5)', () => {
   let ctx: AppCarnet;
@@ -266,13 +266,18 @@ describe('aislamiento entre academias de las clases particulares (criterio 5)', 
 
   describe('el choque del entrenador solo mira la academia de la sesión', () => {
     it('una clase de A a la misma fecha y hora que una de B (con otro entrenador de otra academia) se crea sin ENTRENADOR_OCUPADO, y la de B también', async () => {
-      const deB = await sembrarClase(esc, { academia: 'B', estado: 'AUTORIZADA', horaInicio: '10:00' });
-      expect(deB.entrenadorId).toBe(esc.entrenadorB.id);
+      // En A ya hay una clase a las 10:00 (`claseA`), así que la nueva de A va a las 12:00: no choca dentro de A y coincide en fecha y hora
+      // con la clase CREADA de B (`claseBCreada`, 12:00, con el entrenador de B). Solo el aislamiento entre academias podría hacerla chocar.
+      expect(claseBCreada).toMatchObject({
+        fecha: '2026-12-15',
+        horaInicio: '12:00',
+        entrenadorId: esc.entrenadorB.id,
+      });
 
       const creadaA = await crearClaseApi(
         ctx,
         esc.cookies.admin,
-        cuerpoAlta(personaA.id, esc.e.entrenadorA.id, { horaInicio: '10:00' }),
+        cuerpoAlta(personaA.id, esc.e.entrenadorA.id, { horaInicio: '12:00' }),
       );
       const creadaB = await crearClaseApi(
         ctx,

@@ -109,7 +109,11 @@ const CASOS: readonly CasoDeRuta[] = [
     nombre: 'POST /api/clases-particulares',
     recurso: 'ninguno',
     ruta: () => RUTA_CLASES,
-    enviar: json('POST', (esc, r) => cuerpoAlta(r.persona.id, esc.e.entrenadorA.id), { fecha: 'ayer', precio: '0' }),
+    // A las 12:00: la CREADA del escenario ocupa 10:00-11:00 y la AUTORIZADA 15:00-16:00, así que no hay choque (DR-5).
+    enviar: json('POST', (esc, r) => cuerpoAlta(r.persona.id, esc.e.entrenadorA.id, { horaInicio: '12:00' }), {
+      fecha: 'ayer',
+      precio: '0',
+    }),
     permitidos: ['admin'],
     exito: 201,
   },
@@ -341,7 +345,7 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
   });
 
   describe('HEAD y lo que no cambia', () => {
-    it('HEAD sobre /api/clases-particulares y lo que cuelga de él responde 404 (/clases-particulares está en PREFIJOS_SIN_HEAD), con la sesión del administrador y sin sesión', async () => {
+    it('HEAD sobre /api/clases-particulares y lo que cuelga de él responde 404 con la sesión del administrador (/clases-particulares está en PREFIJOS_SIN_HEAD) y 401 sin sesión', async () => {
       const rutas = [
         RUTA_CLASES,
         RUTA_POR_COBRAR,
@@ -349,11 +353,15 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
         rutaComprobanteDeClase(recursos.autorizada.id),
       ];
 
-      for (const cookie of [esc.cookies.admin, undefined]) {
+      // Con sesión el prefijo está en PREFIJOS_SIN_HEAD (404); sin sesión el guard de autenticación va antes (401), como en la 007b.
+      for (const [cookie, esperado] of [
+        [esc.cookies.admin, 404],
+        [undefined, 401],
+      ] as const) {
         for (const ruta of rutas) {
           const respuesta = await ctx.http.enviar('HEAD', ruta, { cookie });
 
-          expect(respuesta.status, `HEAD ${ruta}`).toBe(404);
+          expect(respuesta.status, `HEAD ${ruta}`).toBe(esperado);
         }
       }
     });
