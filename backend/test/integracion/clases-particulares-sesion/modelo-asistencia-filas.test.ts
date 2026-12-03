@@ -63,6 +63,8 @@ describe.each(ROLES)('criterio 29: filas de asistencias de una clase particular,
 
   /** La transacción se rechaza con `code` (y, si se indica, por esa restricción) y no queda ninguna asistencia nueva. */
   async function rechazada(trabajo: Promise<void>, code: string, restriccion?: string): Promise<void> {
+    // La transacción ya corre: se atiende el rechazo ahora mismo para que no quede sin manejar mientras se toma la instantánea.
+    trabajo.catch(() => undefined);
     const antes = await instantanea();
     await expect(trabajo).rejects.toMatchObject(restriccion ? { code, constraint: restriccion } : { code });
     expect(await instantanea()).toBe(antes);

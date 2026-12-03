@@ -71,7 +71,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       p2: PersonaConDatos;
       p3: PersonaConDatos;
       p4: PersonaConDatos;
-      ids: Record<'hoy1000' | 'futura' | 'realizada' | 'hoy0800', string>;
+      ids: Record<'hoy1000' | 'futura' | 'realizada' | 'hoy0900', string>;
       ajenas: string[];
       excluidas: string[];
       todasLasPersonas: PersonaConDatos[];
@@ -131,14 +131,14 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       const realizada = await sembrarClaseRealizada(esc, {
         alumnoId: p3.id,
         fecha: HOY,
-        horaInicio: '06:00',
+        horaInicio: '08:00',
         duracionMinutos: 60,
       });
-      const hoy0800 = await sembrarClase(esc, {
+      const hoy0900 = await sembrarClase(esc, {
         estado: 'PAGADA',
         alumnoId: p4.id,
         fecha: HOY,
-        horaInicio: '08:00',
+        horaInicio: '09:00',
         duracionMinutos: 60,
       });
       const pasada = await sembrarClase(esc, {
@@ -179,7 +179,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         p2,
         p3,
         p4,
-        ids: { hoy1000: hoy1000.id, futura: futura.id, realizada: realizada.id, hoy0800: hoy0800.id },
+        ids: { hoy1000: hoy1000.id, futura: futura.id, realizada: realizada.id, hoy0900: hoy0900.id },
         ajenas: [deOtro.id, deB.id],
         excluidas: [pasada.id, creada.id, cancelada.id],
         todasLasPersonas: [p1, p2, p3, p4],
@@ -196,7 +196,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       expect(cuerpo.hoy).toBe(HOY);
       expect(cuerpo.clasesParticulares.map((c) => c.id)).toEqual([
         s.ids.realizada,
-        s.ids.hoy0800,
+        s.ids.hoy0900,
         s.ids.hoy1000,
         s.ids.futura,
       ]);
@@ -208,16 +208,16 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         {
           id: s.ids.realizada,
           fecha: HOY,
-          horaInicio: '06:00',
-          horaFin: '07:00',
+          horaInicio: '08:00',
+          horaFin: '09:00',
           estado: 'REALIZADA',
           alumno: { nombres: 'Renata', apellidos: 'TresZq', edad: 14, nivel: 'INTERMEDIO', avisoMedico: false },
         },
         {
-          id: s.ids.hoy0800,
+          id: s.ids.hoy0900,
           fecha: HOY,
-          horaInicio: '08:00',
-          horaFin: '09:00',
+          horaInicio: '09:00',
+          horaFin: '10:00',
           estado: 'PAGADA',
           alumno: { nombres: 'Diego', apellidos: 'CuatroZq', edad: 26, nivel: 'BASICO', avisoMedico: true },
         },
@@ -304,7 +304,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect(cuerpo.hoy).toBe(HOY);
         expect(cuerpo.clasesParticulares.map((c) => c.id)).toEqual([
           s.ids.realizada,
-          s.ids.hoy0800,
+          s.ids.hoy0900,
           s.ids.hoy1000,
           s.ids.futura,
         ]);
