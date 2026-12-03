@@ -89,6 +89,7 @@ model Academia {
   solicitudesCambioNivel SolicitudCambioNivel[]
   multimedia             Multimedia[]
   descuentos             Descuento[]
+  clasesParticulares     ClaseParticular[]
 
   @@map("academias")
 }
@@ -182,24 +183,28 @@ model Usuario {
   creadoEn         DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn    DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia                   Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  clases                     Clase[]
-  alumnos                    Alumno[]
-  cajasAbiertas              Caja[]                 @relation("CajaAbiertaPor")
-  movimientosCaja            MovimientoCaja[]
-  cierresCerrados            CierreCaja[]           @relation("CierreCerradoPor")
-  cierresReabiertos          CierreCaja[]           @relation("CierreReabiertoPor")
-  pagosRegistrados           Pago[]                 @relation("PagoRegistradoPor")
-  pagosVerificados           Pago[]                 @relation("PagoVerificadoPor")
-  asistenciasRegistradas     Asistencia[]           @relation("AsistenciaRegistradaPor")
-  solicitudesRegistradas     SolicitudInscripcion[] @relation("SolicitudRegistradaPor")
-  evaluacionesHechas         Evaluacion[]
-  recomendacionesDeNivel     SolicitudCambioNivel[] @relation("RecomendacionDelEntrenador")
-  recomendacionesResueltas   SolicitudCambioNivel[] @relation("RecomendacionResueltaPor")
-  multimediaSubida           Multimedia[]           @relation("MultimediaSubidaPor")
-  multimediaEliminada        Multimedia[]           @relation("MultimediaEliminadaPor")
-  consentimientosRegistrados Consentimiento[]       @relation("ConsentimientoRegistradoPor")
-  descuentosCreados          Descuento[]            @relation("DescuentoCreadoPor")
+  academia                       Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  clases                         Clase[]
+  alumnos                        Alumno[]
+  cajasAbiertas                  Caja[]                 @relation("CajaAbiertaPor")
+  movimientosCaja                MovimientoCaja[]
+  cierresCerrados                CierreCaja[]           @relation("CierreCerradoPor")
+  cierresReabiertos              CierreCaja[]           @relation("CierreReabiertoPor")
+  pagosRegistrados               Pago[]                 @relation("PagoRegistradoPor")
+  pagosVerificados               Pago[]                 @relation("PagoVerificadoPor")
+  asistenciasRegistradas         Asistencia[]           @relation("AsistenciaRegistradaPor")
+  solicitudesRegistradas         SolicitudInscripcion[] @relation("SolicitudRegistradaPor")
+  evaluacionesHechas             Evaluacion[]
+  recomendacionesDeNivel         SolicitudCambioNivel[] @relation("RecomendacionDelEntrenador")
+  recomendacionesResueltas       SolicitudCambioNivel[] @relation("RecomendacionResueltaPor")
+  multimediaSubida               Multimedia[]           @relation("MultimediaSubidaPor")
+  multimediaEliminada            Multimedia[]           @relation("MultimediaEliminadaPor")
+  consentimientosRegistrados     Consentimiento[]       @relation("ConsentimientoRegistradoPor")
+  descuentosCreados              Descuento[]            @relation("DescuentoCreadoPor")
+  clasesParticularesDeEntrenador ClaseParticular[]      @relation("ClaseParticularEntrenador")
+  clasesParticularesCreadas      ClaseParticular[]      @relation("ClaseParticularCreadaPor")
+  clasesParticularesAutorizadas  ClaseParticular[]      @relation("ClaseParticularAutorizadaPor")
+  clasesParticularesCanceladas   ClaseParticular[]      @relation("ClaseParticularCanceladaPor")
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -391,6 +396,7 @@ model Alumno {
   evaluaciones           Evaluacion[]
   solicitudesCambioNivel SolicitudCambioNivel[]
   multimedia             Multimedia[]
+  clasesParticulares     ClaseParticular[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -715,7 +721,9 @@ model Pago {
   id                         String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId                 String                 @map("academia_id") @db.Uuid
   alumnoId                   String                 @map("alumno_id") @db.Uuid
-  matriculaId                String                 @map("matricula_id") @db.Uuid
+  /// Historia 016: un pago es de una matrícula o de una clase particular, nunca de las dos (`pagos_de_matricula_o_clase_particular`).
+  matriculaId                String?                @map("matricula_id") @db.Uuid
+  claseParticularId          String?                @map("clase_particular_id") @db.Uuid
   concepto                   ConceptoMovimientoCaja
   metodo                     MetodoPago
   estado                     EstadoPago
@@ -737,7 +745,8 @@ model Pago {
 
   academia        Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno          Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matricula       Matricula        @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  matricula       Matricula?       @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  claseParticular ClaseParticular? @relation(fields: [academiaId, claseParticularId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
   registradoPor   Usuario?         @relation("PagoRegistradoPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   verificadoPor   Usuario?         @relation("PagoVerificadoPor", fields: [academiaId, verificadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   movimientosCaja MovimientoCaja[]
@@ -999,4 +1008,59 @@ model Descuento {
   @@unique([academiaId, codigo], map: "descuentos_academia_id_codigo_key")
   @@index([academiaId, creadoEn, id], map: "descuentos_academia_id_creado_en_idx")
   @@map("descuentos")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Historia 016a · Clases particulares: generar, autorizar y cobrar (HU-23, HU-24, RN-13, D-03, D-04, D-23). Los CHECK (precio, duración, horario, fecha y coherencia del
+// estado), el trigger de transiciones, los triggers de `pagos` (cobrable y concordancia diferida), las políticas de RLS y los privilegios van a mano en la migración
+// `clases_particulares`. La API escribe con SQL (`$queryRaw` y `$executeRaw`): el modelo existe para que Prisma conozca la tabla y sus llaves compuestas.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// Sección 8.8: `CREADA → AUTORIZADA → PAGADA → REALIZADA`, o `CANCELADA`. «En verificación» no es un estado: es una `AUTORIZADA` cuyo último pago está pendiente.
+enum EstadoClaseParticular {
+  CREADA
+  AUTORIZADA
+  PAGADA
+  REALIZADA
+  CANCELADA
+
+  @@map("estado_clase_particular")
+}
+
+/// Una clase particular de una academia (016, HU-23): una persona (alumno o cliente), un entrenador, una fecha y una hora de Lima (sin zona), una duración y un precio de soles
+/// enteros con IGV incluido. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de lo editable y de `actualizado_en`; nunca `DELETE`.
+model ClaseParticular {
+  id                String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId        String                @map("academia_id") @db.Uuid
+  alumnoId          String                @map("alumno_id") @db.Uuid
+  entrenadorId      String                @map("entrenador_id") @db.Uuid
+  fecha             DateTime              @db.Date
+  horaInicio        DateTime              @map("hora_inicio") @db.Time(0)
+  duracionMinutos   Int                   @map("duracion_minutos") @db.SmallInt
+  precio            Decimal               @db.Decimal(10, 2)
+  estado            EstadoClaseParticular
+  creadoPor         String                @map("creado_por") @db.Uuid
+  creadoEn          DateTime              @map("creado_en") @db.Timestamptz(3)
+  autorizadaPor     String?               @map("autorizada_por") @db.Uuid
+  autorizadaEn      DateTime?             @map("autorizada_en") @db.Timestamptz(3)
+  canceladaPor      String?               @map("cancelada_por") @db.Uuid
+  canceladaEn       DateTime?             @map("cancelada_en") @db.Timestamptz(3)
+  motivoCancelacion String?               @map("motivo_cancelacion")
+  claveIdempotencia String                @map("clave_idempotencia") @db.Uuid
+  actualizadoEn     DateTime              @map("actualizado_en") @db.Timestamptz(3)
+
+  academia    Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno      Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador  Usuario  @relation("ClaseParticularEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  creador     Usuario  @relation("ClaseParticularCreadaPor", fields: [academiaId, creadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  autorizador Usuario? @relation("ClaseParticularAutorizadaPor", fields: [academiaId, autorizadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador  Usuario? @relation("ClaseParticularCanceladaPor", fields: [academiaId, canceladaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  pagos       Pago[]
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, id, alumnoId])
+  @@unique([academiaId, claveIdempotencia], map: "clases_particulares_academia_id_clave_idempotencia_key")
+  @@index([academiaId, fecha, horaInicio])
+  @@index([academiaId, entrenadorId, fecha])
+  @@map("clases_particulares")
 }

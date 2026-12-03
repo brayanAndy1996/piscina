@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { useClavesCaja, useCajaActual, useHoyEnLima } from '../caja/hooks';
+import { useClavesClasesParticulares } from '../clases-particulares/claves';
 import { useClavesClases } from '../clases/hooks';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
@@ -83,8 +84,8 @@ export function useImagenDelComprobante(pagoId: string, intento: number): Imagen
 
 /**
  * Lo que cambia con la aprobación o el rechazo de un pago: la bandeja, las solicitudes (el estado visible cambia), la ocupación de las clases
- * (un rechazo libera el cupo) y la caja (una aprobación entra a su ingreso por Yape o transferencia). Se vuelve a pedir pase lo que pase: un
- * 409 significa que lo que se veía ya no es lo que hay.
+ * (un rechazo libera el cupo), las clases particulares (quedan pagadas o vuelven a «Por cobrar») y la caja (una aprobación entra a su
+ * ingreso por Yape o transferencia). Se vuelve a pedir pase lo que pase: un 409 significa que lo que se veía ya no es lo que hay.
  */
 function useRefrescarTrasResolverUnPago() {
   const cliente = useQueryClient();
@@ -92,9 +93,12 @@ function useRefrescarTrasResolverUnPago() {
   const clavesSolicitudes = useClavesSolicitudes();
   const clavesClases = useClavesClases();
   const clavesCaja = useClavesCaja();
+  const clavesClasesParticulares = useClavesClasesParticulares();
   return () =>
     Promise.all([
       cliente.invalidateQueries({ queryKey: claves.pendientes }),
+      // Aprobar deja pagada una clase particular y rechazar la devuelve a «Por cobrar» (016, criterio 22).
+      cliente.invalidateQueries({ queryKey: clavesClasesParticulares.todas }),
       cliente.invalidateQueries({ queryKey: clavesSolicitudes.todas }),
       cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
       cliente.invalidateQueries({ queryKey: clavesCaja.actual }),

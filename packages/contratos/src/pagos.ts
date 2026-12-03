@@ -105,25 +105,76 @@ const personaDelTicketSchema = z.strictObject({ nombres: z.string(), apellidos: 
 /**
  * `GET /api/pagos/{id}/ticket` (criterio 26): los datos del ticket interno. Sin DNI (DR-4), sin ids internos, sin claves.
  */
-export const ticketSchema = z.strictObject({
-  academia: z.strictObject({ nombre: z.string(), telefono: z.string().nullable() }),
-  numero: z.number().int().min(1),
-  fechaHora: z.iso.datetime(),
-  alumno: personaDelTicketSchema,
-  concepto: conceptoMovimientoSchema,
-  plan: z.strictObject({ nombre: z.string() }),
-  /** `AAAA-MM`. */
-  mes: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
-  metodo: metodoPagoSchema,
-  /** Solo Yape o transferencia. */
-  numeroOperacion: z.string().nullable(),
-  monto: montoDeLecturaSchema,
-  /** Solo si la matrícula tiene un código aplicado (015, criterio 31): «Precio · Descuento VERANO10 (10 %) · Total»; `monto` es el total. */
-  descuento: descuentoAplicadoSchema.optional(),
-  /** Quién cobró (efectivo) o verificó (Yape y transferencia). */
-  cobradoPor: personaDelTicketSchema,
-  leyenda: z.literal(LEYENDA_TICKET),
+const HORA_DE_CLASE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+/** La clase particular que se muestra en el ticket (016, criterio 27): el día, el horario y el entrenador. Sin ids ni precio. */
+const claseParticularDelTicketSchema = z.strictObject({
+  fecha: fechaSchema,
+  horaInicio: z.string().regex(HORA_DE_CLASE),
+  horaFin: z.string().regex(HORA_DE_CLASE),
+  entrenador: personaDelTicketSchema,
 });
+
+export const ticketSchema = z
+  .strictObject({
+    academia: z.strictObject({ nombre: z.string(), telefono: z.string().nullable() }),
+    numero: z.number().int().min(1),
+    fechaHora: z.iso.datetime(),
+    alumno: personaDelTicketSchema,
+    concepto: conceptoMovimientoSchema,
+    /** Solo el pago de una matrícula (016, DT-9): el de una clase particular lleva `claseParticular` en su lugar. */
+    plan: z.strictObject({ nombre: z.string() }).optional(),
+    /** `AAAA-MM`. Solo el pago de una matrícula. */
+    mes: z
+      .string()
+      .regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/)
+      .optional(),
+    /** Solo el pago de una clase particular (016, criterio 27): «Clase particular · 15/12/2026, 10:00 a 11:00 · Entrenador …». */
+    claseParticular: claseParticularDelTicketSchema.optional(),
+    metodo: metodoPagoSchema,
+    /** Solo Yape o transferencia. */
+    numeroOperacion: z.string().nullable(),
+    monto: montoDeLecturaSchema,
+    /** Solo si la matrícula tiene un código aplicado (015, criterio 31): «Precio · Descuento VERANO10 (10 %) · Total»; `monto` es el total. */
+    descuento: descuentoAplicadoSchema.optional(),
+    /** Quién cobró (efectivo) o verificó (Yape y transferencia). */
+    cobradoPor: personaDelTicketSchema,
+    leyenda: z.literal(LEYENDA_TICKET),
+  })
+  .superRefine((ticket, contexto) => {
+    // Con `CLASE_PARTICULAR`, `claseParticular` y sin `plan` ni `mes`; con otro concepto, al revés (016, DT-9).
+    if (ticket.concepto === 'CLASE_PARTICULAR') {
+      if (ticket.claseParticular === undefined) {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['claseParticular'],
+          message: 'Falta la clase particular del ticket.',
+        });
+      }
+      for (const campo of ['plan', 'mes'] as const) {
+        if (ticket[campo] !== undefined) {
+          contexto.addIssue({
+            code: 'custom',
+            path: [campo],
+            message: 'El ticket de una clase particular no lleva plan ni mes.',
+          });
+        }
+      }
+    } else {
+      for (const campo of ['plan', 'mes'] as const) {
+        if (ticket[campo] === undefined) {
+          contexto.addIssue({ code: 'custom', path: [campo], message: 'Falta el plan y el mes del ticket.' });
+        }
+      }
+      if (ticket.claseParticular !== undefined) {
+        contexto.addIssue({
+          code: 'custom',
+          path: ['claseParticular'],
+          message: 'Solo el ticket de una clase particular lleva la clase.',
+        });
+      }
+    }
+  });
 export type Ticket = z.infer<typeof ticketSchema>;
 
 export const respuestaTicketSchema = z.strictObject({ ticket: ticketSchema });
@@ -186,6 +237,19 @@ export const pagoPendienteSchema = z.strictObject({
   mesTerminado: z.boolean(),
   /** Solo si la matrícula tiene un código aplicado (015, criterio 31): `monto` es el total a cobrar con ese descuento. */
   descuento: descuentoAplicadoSchema.optional(),
+  /**
+   * Solo en el pago de una clase particular (016, criterio 22): `solicitud` es `null`, `mes` es el de la fecha de la clase y `mesTerminado` es `false`. En los pagos de una
+   * matrícula la clave no existe: la bandeja de hoy no cambia.
+   */
+  claseParticular: z
+    .strictObject({
+      id: z.uuid(),
+      fecha: fechaSchema,
+      horaInicio: z.string().regex(HORA_DE_CLASE),
+      horaFin: z.string().regex(HORA_DE_CLASE),
+      entrenador: personaDelTicketSchema,
+    })
+    .optional(),
 });
 export type PagoPendiente = z.infer<typeof pagoPendienteSchema>;
 

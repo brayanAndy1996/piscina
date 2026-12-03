@@ -419,8 +419,18 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Motivos:** un código que no sirve dice por qué: no existe, está fuera de fecha, no aplica al plan, ya no tiene usos o el alumno ya lo usó el máximo de veces.
 - **Auditoría:** la creación y la edición de un código, y la aplicación o la quita en cada matrícula.
 - **Una migración:** `20261130180000_descuentos`, con la tabla `descuentos`, sus restricciones, la seguridad a nivel de fila y las columnas del descuento en `matriculas`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae dos códigos de ejemplo: `BIENVENIDA10` y `VERANO20`.
-- **Lo que todavía no trae:** los códigos en clases particulares (016) y en el enlace de seguimiento; el reporte R9 y el filtro por código (Fase 3); el desglose del IGV del descuento, con la facturación SUNAT (D-09); y la beca completa de S/ 0, que queda para otra historia. La deuda de la 015 está en `specs/backlog.md`, en la nota de la 015.
+- **Lo que todavía no trae:** los códigos en clases particulares (no los llevan: DR-7 de 015, confirmado en la 016) y en el enlace de seguimiento; el reporte R9 y el filtro por código (Fase 3); el desglose del IGV del descuento, con la facturación SUNAT (D-09); y la beca completa de S/ 0, que queda para otra historia. La deuda de la 015 está en `specs/backlog.md`, en la nota de la 015.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los códigos de descuento» en la guía. Todavía no está probada en la PC de Windows de Bryan.
+
+**016a · Clases particulares: generar, autorizar y cobrar** está implementada (01/12/2026), pendiente de unir a `main`. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+
+- **Gestión del administrador** (`/panel/clases-particulares`, solo para el administrador): busca a la persona por DNI o nombre (un alumno o un cliente, no una persona dada de baja), elige entrenador, fecha, hora, duración y precio en soles enteros, y guarda la clase como **Creada** o la deja **Autorizada** con **Guardar y autorizar**. Una creada se edita, se autoriza o se cancela; una autorizada se reprograma o se cancela; una pagada solo se reprograma.
+- **Choque del entrenador:** no se puede programar una clase que se cruce con otra clase particular del entrenador (no cancelada) ni con sus clases grupales activas del mismo día de la semana.
+- **Cobro en recepción:** la secretaria cobra la autorizada en efectivo, con la caja de hoy abierta, o con Yape o transferencia. El comprobante pasa por **Pagos por verificar** hasta que se aprueba o se rechaza. El ticket dice «Clase particular», y el ingreso entra a la caja de hoy.
+- **Lo que la base garantiza:** solo se paga una clase autorizada, por su precio, y una clase está pagada si y solo si tiene un pago confirmado. Un pago es de una matrícula o de una clase, nunca de las dos.
+- **Una migración:** `20261201120000_clases_particulares`, con la tabla `clases_particulares`, sus restricciones, la seguridad a nivel de fila y los cambios de `pagos`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae dos clases de ejemplo, de Valeria (autorizada) y Rodrigo (creada).
+- **Lo que todavía no trae:** la asistencia de la sesión y el panel del entrenador (016b). Sin códigos de descuento (DR-7 de 015), sin devoluciones ni cancelar una pagada (DR-7), sin pago desde el enlace de seguimiento (DR-8) y sin la clase en el panel del alumno y del apoderado (DR-11). La deuda de la 016 está en `specs/backlog.md`, en la nota de la 016.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases particulares» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
 ## Cómo levantarlo en Windows
 

@@ -9,6 +9,7 @@
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): la lista exacta suma `evaluaciones` (SELECT, INSERT y UPDATE solo de `nivel_crol`, `nivel_espalda`, `nivel_pecho`, `nivel_mariposa`, `resistencia`, `respiracion`, `tiempo_25m_cs`, `tiempo_50m_cs`, `observaciones` y `actualizado_en`, sin DELETE) y `solicitudes_cambio_nivel` (SELECT, INSERT y UPDATE solo de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): la lista exacta suma `multimedia` (SELECT, INSERT y UPDATE solo de `estado`, `eliminada_en`, `eliminada_por`, `archivos_borrados_en` y `actualizado_en`, sin DELETE). `consentimientos` no cambia (SELECT e INSERT). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): la lista exacta suma `descuentos` (SELECT, INSERT y UPDATE solo de `descripcion`, `tipo`, `valor`, `fecha_inicio`, `fecha_fin`, `usos_maximos`, `usos_por_alumno`, `plan_ids`, `activo` y `actualizado_en`, sin DELETE; nunca `codigo`, `academia_id` ni `creado_por`) y el UPDATE de `matriculas.descuento_id`, `matriculas.descuento_tipo` y `matriculas.descuento_valor`. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): la lista exacta suma `clases_particulares` (SELECT, INSERT y UPDATE solo de `alumno_id`, `entrenador_id`, `fecha`, `hora_inicio`, `duracion_minutos`, `precio`, `estado`, `autorizada_por`, `autorizada_en`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE; nunca `academia_id`, `creado_por`, `creado_en` ni `clave_idempotencia`). Los privilegios de `pagos` no cambian. No se quitó ni se cambió nada de lo anterior.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -207,6 +208,25 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
     'actualizado_en',
   ].map((c) => efectivo('descuentos', c, 'UPDATE')),
   ...['descuento_id', 'descuento_tipo', 'descuento_valor'].map((c) => efectivo('matriculas', c, 'UPDATE')),
+  // Historia 016, criterio 1: la lista exacta suma `clases_particulares` (la clase se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, pero su academia, quién la creó, cuándo y su clave de idempotencia no cambian: SELECT, INSERT y UPDATE solo de las
+  // columnas editables y de `actualizado_en`; sin DELETE: una clase se cancela, no se borra). Los privilegios de `pagos` no cambian.
+  efectivo('clases_particulares', null, 'SELECT'),
+  efectivo('clases_particulares', null, 'INSERT'),
+  ...[
+    'alumno_id',
+    'entrenador_id',
+    'fecha',
+    'hora_inicio',
+    'duracion_minutos',
+    'precio',
+    'estado',
+    'autorizada_por',
+    'autorizada_en',
+    'cancelada_por',
+    'cancelada_en',
+    'motivo_cancelacion',
+    'actualizado_en',
+  ].map((c) => efectivo('clases_particulares', c, 'UPDATE')),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {

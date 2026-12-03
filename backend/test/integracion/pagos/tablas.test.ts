@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 016 (spec 016-clases-particulares, criterio 3 y A2, aprobado por Bryan el 30/11/2026): `matricula_id` pasa de obligatoria a nula (un pago es de una matrícula o de una clase particular, nunca de las dos; 9.1 de los requerimientos) y la lista exacta de llaves foráneas de `pagos` suma `academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)`. No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablaDePagos } from '../../utilidades/pagos';
@@ -157,7 +158,7 @@ describe('criterio 1: columnas', () => {
       id: { tipo: /^uuid$/, obligatoria: true, porDefecto: /gen_random_uuid\(\)/ },
       academia_id: UUID,
       alumno_id: UUID,
-      matricula_id: UUID,
+      matricula_id: UUID_NULO,
       concepto: { tipo: /concepto_movimiento_caja$/, obligatoria: true },
       metodo: { tipo: /metodo_pago$/, obligatoria: true },
       estado: { tipo: /estado_pago$/, obligatoria: true },
@@ -250,6 +251,7 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
     expect(await llavesDe('pagos')).toEqual(
       [
         'academia_id,alumno_id->alumnos(academia_id,id)',
+        'academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)',
         'academia_id,matricula_id,alumno_id->matriculas(academia_id,id,alumno_id)',
         'academia_id,registrado_por->usuarios(academia_id,id)',
         'academia_id,verificado_por->usuarios(academia_id,id)',

@@ -52,6 +52,13 @@ const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/mensualidades',
   },
   {
+    permiso: 'COBRAR_CLASE_PARTICULAR',
+    texto: 'Clases particulares',
+    descripcion:
+      'El administrador programa, autoriza, reprograma y cancela las clases particulares; recepción cobra las autorizadas en efectivo o con Yape o transferencia.',
+    ruta: () => '/panel/clases-particulares',
+  },
+  {
     permiso: 'MODIFICAR_HORARIO_ALUMNO',
     texto: 'Cambios de nivel',
     descripcion:

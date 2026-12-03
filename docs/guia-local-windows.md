@@ -1444,6 +1444,58 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que
 ves, avísalo.
 
+## Probar las clases particulares
+
+La historia 016 (entrega 016a) agrega las clases particulares (HU-23 y HU-24). El administrador programa una clase para una persona, con un entrenador, una fecha, una hora, una duración y un precio, y la autoriza en **/panel/clases-particulares**. Recepción cobra solo las autorizadas, por su precio: en efectivo, o con Yape o transferencia, que pasan por **Pagos por verificar**. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 016a tiene una migración nueva, `20261201120000_clases_particulares`, que crea la tabla `clases_particulares`, el estado de la clase y los cambios de `pagos` (un pago puede ser de una clase particular en lugar de una matrícula). `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y después corre la semilla.
+- Hace falta `npm ci` porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas, así que `npm run env:completar` no hace falta.
+- `npm run db:semilla` corre solo la semilla, si la necesitas. Las dos clases de ejemplo se agregan solo si faltan: no se duplican ni se pisa lo que hayas editado.
+- Si las pruebas de integración fallan justo después del `git pull`, reconstruye los contratos con `npm run build -w @aquagestion/contratos`. `npm test` lo hace antes de correr; `npx vitest` no.
+
+**Las clases de ejemplo** de la academia `delfines` son inventadas (`backend/prisma/seed.ts`):
+
+- **Valeria** (DNI `20000001`, alumna), con el entrenador de ejemplo (DNI `10000003`): **Autorizada** para el 15/01/2027 a las 10:00, de 60 minutos, por **S/ 50.00**. Ya aparece en **Por cobrar**.
+- **Rodrigo** (DNI `20000002`, cliente): **Creada** para el 16/01/2027 a las 11:00, de 45 minutos, por **S/ 40.00**. Hay que autorizarla antes de cobrarla.
+
+La academia `tiburones` no tiene clases particulares.
+
+**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el inicio del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 08:00 a 19:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
+
+Pulsa **Guardar y autorizar**: aparece «Clase de … guardada y autorizada: ya aparece en «Por cobrar»». Con **Guardar**, la clase queda **Creada** y se autoriza después desde la pestaña **Todas**, con el botón **Autorizar**. Pulsa **Autorizar** en la tarjeta de Rodrigo para que aparezca en **Por cobrar**.
+
+En **Todas**, una **Autorizada** dice **Autorizada**, con su horario, su entrenador y su precio. Una **Creada** se edita, se autoriza o se cancela; una **Autorizada**, se reprograma o se cancela; una **Pagada**, solo se reprograma. Una clase autorizada no se edita: su persona y su precio ya no cambian.
+
+**2. La secretaria cobra en efectivo.** Entra como la secretaria (DNI `10000002`) y pulsa **Clases particulares**. Solo ve **Por cobrar**, sin pestañas de gestión.
+
+- Con la caja de hoy sin abrir, pulsa **Cobrar** en la clase de Valeria: el diálogo **Cobrar la clase particular** muestra el **Total a cobrar** y «Abre la caja antes de cobrar.», y el botón **Cobrar S/ 50.00** no se activa.
+- Abre la caja de hoy (ver "Probar la caja del día") y vuelve a **Por cobrar**. Pulsa **Cobrar** otra vez, deja **Método de pago** en **Efectivo** y pulsa **Cobrar S/ 50.00**.
+- Aparece «Cobro registrado», con «Se cobró S/ 50.00 en efectivo a …» y «La clase del … quedó pagada y el ingreso quedó en la caja de hoy.». Pulsa **Imprimir ticket**: el ticket dice en **Concepto** «Clase particular · 15/01/2027, 10:00 a 11:00 · Entrenador …» y muestra el total.
+- La clase sale de **Por cobrar**. En **Caja**, el movimiento dice «Clase particular: …», con el ingreso en efectivo, y el esperado sube.
+
+**3. Con Yape o transferencia, el comprobante pasa por la bandeja.** En el mismo diálogo, elige **Método de pago** «Yape» o «Transferencia bancaria», escribe el **Número de operación**, pon la **Fecha de la operación** y elige la imagen del comprobante (JPG o PNG de hasta 5 MB). Pulsa **Enviar a verificación**: aparece «Cobro enviado a verificación», y la clase sigue en **Por cobrar**, con **Pago en verificación**, hasta que se apruebe el comprobante.
+
+- El comprobante aparece en **Pagos por verificar** (en el inicio del panel, como en "Probar el pago con Yape o transferencia"), con el rótulo «Clase particular · fecha y hora». **Aprobar** necesita la caja de hoy abierta: al aprobarlo, la clase pasa a **Pagada** y el ingreso entra a la caja de hoy como Yape, que no suma al efectivo esperado del cierre.
+- **Rechazar**, con un motivo, devuelve la clase a **Por cobrar** con ese motivo. Se puede cobrar otra vez, en efectivo o con otro comprobante.
+
+**Otras comprobaciones**
+
+- Una **Autorizada** cuya fecha ya pasó sigue en **Por cobrar**, con el aviso «Fecha pasada». El administrador la reprograma o la cancela.
+- Una clase con un comprobante en verificación no se cancela: la API responde `PAGO_EN_VERIFICACION` y la web dice que primero hay que aprobar o rechazar el comprobante en «Pagos por verificar».
+- Un cliente que paga una clase particular sigue siendo **Cliente**: no recibe cuenta ni carnet (DR-2). Pasa a alumno con su primera mensualidad, como siempre.
+- La secretaria no ve la lista de gestión ni puede crear, editar o autorizar clases, y la API también lo rechaza si la pide directamente.
+- Las pruebas automáticas corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) corre `e2e/pruebas/clases-particulares.spec.ts`, que siembra su propia academia por SQL y no usa las clases de la semilla. Tarda más que los demás: espera unos 60 s para que se libere el límite de ingresos por minuto (DT-42).
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
 ## Día a día
 
 Cada vez que vuelvas a trabajar, abre PowerShell y ejecuta, en este orden:

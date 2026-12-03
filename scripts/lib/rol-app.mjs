@@ -307,6 +307,26 @@ export const PRIVILEGIOS_APP = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 016 (criterio 1): `clases_particulares` (se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, sin cambiar su academia, quién la creó, cuándo ni
+    // su clave de idempotencia: `SELECT`, `INSERT` y `UPDATE` solo de las columnas editables y de `actualizado_en`; sin `DELETE`: una clase se cancela, no se borra). Los privilegios de
+    // `pagos` no cambian.
+    { tabla: 'clases_particulares', columna: null, privilegio: 'SELECT' },
+    { tabla: 'clases_particulares', columna: null, privilegio: 'INSERT' },
+    ...[
+      'alumno_id',
+      'entrenador_id',
+      'fecha',
+      'hora_inicio',
+      'duracion_minutos',
+      'precio',
+      'estado',
+      'autorizada_por',
+      'autorizada_en',
+      'cancelada_por',
+      'cancelada_en',
+      'motivo_cancelacion',
+      'actualizado_en',
+    ].map((columna) => ({ tabla: 'clases_particulares', columna, privilegio: 'UPDATE' })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 

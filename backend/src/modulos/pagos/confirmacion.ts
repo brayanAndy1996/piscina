@@ -30,13 +30,20 @@ import { dniDelPersonal } from './errores';
  *    es del mes en curso de Lima, pasa a `ALUMNO_ACTIVO` (010a: la renovación en efectivo y la aprobación de una renovación);
  * 7. la auditoría del pago (`PAGO_REGISTRADO` o `PAGO_APROBADO`).
  *
+ * Con `claseParticularId` (spec 016, DT-5; el pago de una clase particular, sin matrícula) la confirmación salta los pasos 1, 5 y 6 —no hay cuenta que crear, ni matrícula ni
+ * solicitud que tocar: quien paga una clase sigue siendo cliente, DR-2— y en su lugar pasa la clase a `PAGADA` (la fila ya está bloqueada y `AUTORIZADA`); la auditoría lleva
+ * `claseParticularId` en lugar de `matriculaId`.
+ *
  * Cualquier error (el de la caja, el del DNI, el de la base) hace que `conAcademia` revierta la transacción completa: no queda ni el pago, ni la
  * cuenta, ni el movimiento, ni la auditoría. Después de la caja solo se insertan filas y se actualizan las que la transacción ya bloqueó.
  */
 export interface EntradaDeConfirmacion {
   readonly pagoId: string;
   readonly alumnoId: string;
-  readonly matriculaId: string;
+  /** La matrícula que se paga; `null` con `claseParticularId` (un pago es de una matrícula o de una clase particular, nunca de las dos). */
+  readonly matriculaId: string | null;
+  /** La clase particular que se paga (016): sin matrícula, sin solicitud y sin cuenta que crear. */
+  readonly claseParticularId?: string | null;
   readonly solicitudId: string | null;
   readonly concepto: ConceptoIngreso;
   readonly metodo: MetodoPago;
@@ -68,6 +75,14 @@ export async function confirmarPagoEnTransaccion(
   entrada: EntradaDeConfirmacion,
   ahora: Date,
 ): Promise<ResultadoDeConfirmacion> {
+  const claseParticularId = entrada.claseParticularId ?? null;
+  const matriculaId = entrada.matriculaId;
+  if ((claseParticularId === null) === (matriculaId === null)) {
+    throw new Error('Un pago es de una matrícula o de una clase particular, nunca de las dos ni de ninguna.');
+  }
+  if (claseParticularId !== null && entrada.solicitudId !== null) {
+    throw new Error('El pago de una clase particular no tiene solicitud.');
+  }
   const alumnos = await tx.cliente.$queryRaw<
     { dni: string; nombres: string; apellidos: string; estado: string; usuario_id: string | null }[]
   >`
@@ -75,7 +90,8 @@ export async function confirmarPagoEnTransaccion(
      WHERE academia_id = ${tx.academiaId}::uuid AND id = ${entrada.alumnoId}::uuid`;
   const alumno = alumnos[0];
   if (!alumno) throw new Error('El alumno del pago no existe.');
-  const creaCuenta = alumno.estado === 'CLIENTE' && alumno.usuario_id === null;
+  // Pagar una clase particular no convierte al cliente en alumno (DR-2): no hay cuenta que crear, y por eso tampoco el DNI del personal que decide el paso 1.
+  const creaCuenta = claseParticularId === null && alumno.estado === 'CLIENTE' && alumno.usuario_id === null;
   if (creaCuenta && entrada.claveHash === null) throw new Error('Falta la contraseña inicial del alumno.');
 
   // 1. El DNI del personal (DR-1). Sin bloqueo: la fila de `usuarios` no se toca y no entra en el orden de bloqueos.
@@ -109,9 +125,9 @@ export async function confirmarPagoEnTransaccion(
   // 4. El pago, confirmado y completo.
   if (entrada.nuevo !== undefined) {
     await tx.cliente.$executeRaw`
-      INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, registrado_por, verificado_por,
+      INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, clase_particular_id, concepto, metodo, estado, monto, registrado_por, verificado_por,
                          registrado_en, verificado_en, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
-      VALUES (${entrada.pagoId}::uuid, ${tx.academiaId}::uuid, ${entrada.alumnoId}::uuid, ${entrada.matriculaId}::uuid,
+      VALUES (${entrada.pagoId}::uuid, ${tx.academiaId}::uuid, ${entrada.alumnoId}::uuid, ${matriculaId}::uuid, ${claseParticularId}::uuid,
               ${entrada.concepto}::concepto_movimiento_caja, ${entrada.metodo}::metodo_pago, 'CONFIRMADO'::estado_pago, ${monto}::numeric,
               ${entrada.actor.id}::uuid, ${entrada.actor.id}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz, ${numeroTicket}::int,
               ${entrada.nuevo.claveIdempotencia}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz)`;
@@ -153,16 +169,24 @@ export async function confirmarPagoEnTransaccion(
     usuarioCreado = true;
   }
 
+  // 6 a. Una clase particular pasa a `PAGADA` (016, DT-5): la fila ya está bloqueada y `AUTORIZADA`; el trigger diferido comprueba al `COMMIT` que su pago confirmado existe.
+  if (claseParticularId !== null) {
+    await tx.cliente.$executeRaw`
+      UPDATE clases_particulares SET estado = 'PAGADA'::estado_clase_particular, actualizado_en = ${ahora}::timestamptz
+       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseParticularId}::uuid`;
+  }
   // 6. La matrícula y la solicitud.
-  await tx.cliente.$executeRaw`
-    UPDATE matriculas SET estado = 'VIGENTE'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
-     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${entrada.matriculaId}::uuid`;
+  if (matriculaId !== null) {
+    await tx.cliente.$executeRaw`
+      UPDATE matriculas SET estado = 'VIGENTE'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
+       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${matriculaId}::uuid`;
+  }
   // 6 b. Un alumno vencido que paga la mensualidad del mes en curso vuelve a estar activo, en la misma transacción (8.8, 4.5; spec 010a, criterios 6 y 15).
   //      La de otro mes (la renovación del mes siguiente) no lo cambia: lo decide el cierre de mes (010b). La fila del alumno ya está bloqueada.
-  if (alumno.estado === 'ALUMNO_VENCIDO') {
+  if (matriculaId !== null && alumno.estado === 'ALUMNO_VENCIDO') {
     const matriculas = await tx.cliente.$queryRaw<{ anio: number; mes: number }[]>`
       SELECT anio::int AS anio, mes::int AS mes FROM matriculas
-       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${entrada.matriculaId}::uuid`;
+       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${matriculaId}::uuid`;
     const enCurso = anioYMesEnLima(ahora);
     if (matriculas[0]?.anio === enCurso.anio && matriculas[0]?.mes === enCurso.mes) {
       await tx.cliente.$executeRaw`
@@ -186,7 +210,8 @@ export async function confirmarPagoEnTransaccion(
     ...(entrada.nuevo !== undefined
       ? {
           datosDespues: {
-            matriculaId: entrada.matriculaId,
+            // Una clase particular lleva `claseParticularId` en lugar de `matriculaId` (016, criterio 19).
+            ...(claseParticularId === null ? { matriculaId } : { claseParticularId }),
             metodo: entrada.metodo,
             monto,
             concepto: entrada.concepto,

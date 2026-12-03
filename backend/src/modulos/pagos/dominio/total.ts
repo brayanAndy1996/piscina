@@ -89,6 +89,44 @@ export interface FilaDeMatriculaConDescuento {
   readonly descuento_valor: string | null;
 }
 
+/** La fila de un pago que une la matrícula con lo opcional: en el pago de una clase particular (016) todas estas columnas son nulas. */
+export type FilaConMatriculaOpcional = {
+  readonly [K in keyof FilaDeMatriculaConDescuento | 'anio' | 'mes']: K extends keyof FilaDeMatriculaConDescuento
+    ? FilaDeMatriculaConDescuento[K] | null
+    : number | null;
+};
+
+/**
+ * Los campos de la matrícula de una fila de un pago que no es de una clase particular: siempre existen (si no, la base está mal). Los comparten el ticket y la bandeja.
+ * Es la única comprobación de que un pago confirmado o pendiente tiene matrícula o clase particular.
+ */
+export function filaDeMatricula(
+  fila: FilaConMatriculaOpcional,
+): FilaDeMatriculaConDescuento & { anio: number; mes: number } {
+  if (
+    fila.anio === null ||
+    fila.mes === null ||
+    fila.monto_calculado === null ||
+    fila.precio_plan === null ||
+    fila.clases_por_mes_plan === null ||
+    fila.clases_totales === null
+  ) {
+    throw new Error('Un pago no tiene matrícula ni clase particular.');
+  }
+  return {
+    anio: fila.anio,
+    mes: fila.mes,
+    monto_calculado: fila.monto_calculado,
+    monto_ajustado: fila.monto_ajustado,
+    precio_plan: fila.precio_plan,
+    clases_por_mes_plan: fila.clases_por_mes_plan,
+    clases_totales: fila.clases_totales,
+    descuento_codigo: fila.descuento_codigo,
+    descuento_tipo: fila.descuento_tipo,
+    descuento_valor: fila.descuento_valor,
+  };
+}
+
 /** Los datos del total de una fila leída de la base (todo `Decimal`, nunca `number` para un monto). */
 export function datosDelTotalDeLaFila(fila: FilaDeMatriculaConDescuento): DatosDelTotal {
   return {

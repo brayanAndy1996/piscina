@@ -7,6 +7,7 @@ import { PaginaCaja } from '../modulos/caja/PaginaCaja';
 import { PaginaHistorialCajas } from '../modulos/caja/PaginaHistorialCajas';
 import { PaginaMiCarnet } from '../modulos/carnet/PaginaMiCarnet';
 import { PaginaClases } from '../modulos/clases/PaginaClases';
+import { PaginaClasesParticulares } from '../modulos/clases-particulares/PaginaClasesParticulares';
 import { PaginaConfiguracion } from '../modulos/configuracion/PaginaConfiguracion';
 import { PaginaCambiosDeNivel } from '../modulos/evaluaciones/PaginaCambiosDeNivel';
 import { PaginaEvaluacion } from '../modulos/evaluaciones/PaginaEvaluacion';
@@ -52,6 +53,7 @@ export function Rutas() {
         <Route path="/panel/planes" element={<PaginaPlanes />} />
         <Route path="/panel/descuentos" element={<PaginaDescuentos />} />
         <Route path="/panel/clases" element={<PaginaClases />} />
+        <Route path="/panel/clases-particulares" element={<PaginaClasesParticulares />} />
         <Route path="/panel/solicitudes" element={<PaginaSolicitudes />} />
         <Route path="/panel/pagos" element={<PaginaPagos />} />
         <Route path="/panel/pagos/:id/ticket" element={<PaginaTicket />} />

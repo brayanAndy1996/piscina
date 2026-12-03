@@ -4,7 +4,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
-import { formatearFechaHora, formatearMes } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearFechaHora, formatearMes } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { formatearValorDeDescuento } from '../descuentos/formato';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -17,6 +17,16 @@ const ETIQUETA_CONCEPTO: Readonly<Record<Ticket['concepto'], string>> = {
   CLASE_PARTICULAR: 'Clase particular',
   EGRESO_MENOR: 'Egreso menor',
 };
+
+/**
+ * El concepto como se imprime. El ticket de una clase particular (016, criterio 27) no lleva plan ni mes: dice «Clase particular · 15/12/2026,
+ * 10:00 a 11:00 · Entrenador Nombre Apellido».
+ */
+function conceptoDelTicket(ticket: Ticket): string {
+  const clase = ticket.claseParticular;
+  if (!clase) return ETIQUETA_CONCEPTO[ticket.concepto];
+  return `${ETIQUETA_CONCEPTO[ticket.concepto]} · ${formatearFechaCalendario(clase.fecha)}, ${clase.horaInicio} a ${clase.horaFin} · Entrenador ${clase.entrenador.nombres} ${clase.entrenador.apellidos}`;
+}
 
 /**
  * `/panel/pagos/{id}/ticket`: el ticket interno de un pago confirmado, para imprimir (HU-07, criterios 26 y 27 de 007; DR-4, DT-14). Es una
@@ -39,9 +49,16 @@ function ContenidoTicket() {
 
   return (
     <div className="space-y-4">
-      <Link to="/panel/solicitudes" className="inline-block text-sky-800 underline print:hidden">
-        ← Volver a las solicitudes
-      </Link>
+      {ticket?.claseParticular ? (
+        <Link to="/panel/clases-particulares" className="inline-block text-sky-800 underline print:hidden">
+          ← Volver a las clases particulares
+        </Link>
+      ) : (
+        // Mientras carga o si falla no se sabe de qué es el ticket: el texto es neutro hasta que llegue.
+        <Link to="/panel/solicitudes" className="inline-block text-sky-800 underline print:hidden">
+          {ticket ? '← Volver a las solicitudes' : '← Volver'}
+        </Link>
+      )}
 
       {ticket ? (
         <>
@@ -100,11 +117,19 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
           {ticket.alumno.nombres} {ticket.alumno.apellidos}
         </dd>
         <dt className="font-medium">Concepto</dt>
-        <dd className="text-right">{ETIQUETA_CONCEPTO[ticket.concepto]}</dd>
-        <dt className="font-medium">Plan</dt>
-        <dd className="break-words text-right">{ticket.plan.nombre}</dd>
-        <dt className="font-medium">Mes</dt>
-        <dd className="text-right">{formatearMes(ticket.mes)}</dd>
+        <dd className="break-words text-right">{conceptoDelTicket(ticket)}</dd>
+        {ticket.plan ? (
+          <>
+            <dt className="font-medium">Plan</dt>
+            <dd className="break-words text-right">{ticket.plan.nombre}</dd>
+          </>
+        ) : null}
+        {ticket.mes ? (
+          <>
+            <dt className="font-medium">Mes</dt>
+            <dd className="text-right">{formatearMes(ticket.mes)}</dd>
+          </>
+        ) : null}
         <dt className="font-medium">Método</dt>
         <dd className="text-right">{ETIQUETA_METODO[ticket.metodo]}</dd>
         {ticket.numeroOperacion ? (

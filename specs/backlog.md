@@ -429,8 +429,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 012 | Panel del entrenador y ficha del alumno | En parte | ✅ |
 | 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ✅ |
 | 014 | Multimedia por alumno y mes | En parte | ✅ (014a; 014b pendiente) |
-| 015 | Códigos de descuento | Sí | 🟨 |
-| 016 | Clases particulares | En parte | ⬜ |
+| 015 | Códigos de descuento | Sí | ✅ |
+| 016 | Clases particulares | En parte | 🟨 |
 | 017 | Días de cierre y recuperación | En parte | ⬜ |
 | 018 | Clases recuperables y agenda de recuperación | En parte | ⬜ |
 | 019 | Pagos a entrenadores | En parte | ⬜ |
@@ -490,7 +490,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Riesgos aceptados** (spec 014, «Riesgos aceptados»): sobre todo, los archivos sin fila después de una caída en el peor momento, que la tarea busca pero el almacén no permite listar; y los demás de esa sección.
     - **Retención (DR-8).** Las fotos no se borran por antigüedad; el plazo se decide con la política de retención pendiente antes de producción (DR-18 de 005).
 - **015:** HU-10, RN-12; se aplica sobre el monto proporcional (D-03).
-  - Estado: implementada, pendiente de unir (30/11/2026), con la spec aprobada por Bryan ese día (DR-1 a DR-12, A1 y A1-bis; DT-1 a DT-47), en [`specs/015-codigos-descuento/`](015-codigos-descuento/spec.md). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](015-codigos-descuento/rondas.md)); la revisión no encontró bloqueantes. Suite completa: 21 666 pasan, 0 fallan y 95 se saltan; E2E, 18 de 18.
+  - Estado: unida a `main` el 30/11/2026 (PR #29), con la spec aprobada por Bryan ese día (DR-1 a DR-12, A1 y A1-bis; DT-1 a DT-47), en [`specs/015-codigos-descuento/`](015-codigos-descuento/spec.md). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](015-codigos-descuento/rondas.md)); la revisión no encontró bloqueantes. Suite completa: 21 666 pasan, 0 fallan y 95 se saltan; E2E, 18 de 18.
   - **Deuda de la 015** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
     - **B-1 (ronda 1, baja).** En la renovación con comprobante, un código no ASCII sin escapar en la cabecera `X-Renovacion-Datos` responde 400 `SOLICITUD_INVALIDA` en vez de 409 `DESCUENTO_NO_APLICABLE` con `NO_EXISTE`. Viene de la regla previa de la cabecera (`renovacion-comprobante.service.ts`, `leerDatos`); la web manda el código ya normalizado.
     - **B-2 (ronda 1, baja).** `GET /api/descuentos` trae a memoria todas las filas de uso (`descuentos/lectura.ts`, `leerDescuentosConUsos`); hay que agruparlas en SQL. Aceptado en «Riesgos» de `plan.md`.
@@ -500,6 +500,12 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **M-5 (revisión).** El comentario de `head-sin-ruta.ts` sobre `/solicitudes` confunde.
     - **Tamaño de la web.** El JS principal pesa 1,3 MB (aviso de Vite); conviene dividirlo.
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.
+  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-12, A1 a A3), en [`specs/016-clases-particulares/`](016-clases-particulares/spec.md). Dos entregas: 016a (crear, autorizar y cobrar) y 016b (asistencia de la sesión y panel del entrenador). 016a implementada, pendiente de unir; luego la 016b.
+  - **Deuda de la 016a** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
+    - **F-2 (ronda 1, baja, teórica).** Con ediciones seguidas de una `CREADA` que cambian su persona, si `ClaseParticularCambioDePersona` se repitiera más de 3 veces (DT-25), la respuesta sería un 500 en vez de un 409 o un 200. No se reprodujo.
+    - **F-3 (ronda 1, baja, ya conocida).** Un usuario del personal puede crearse con el DNI de un cliente que pagó una clase particular (sigue `CLIENTE`, DR-2). Si ese cliente paga después su primera mensualidad, el cobro responde `DNI_DEL_PERSONAL` (regla de la 007).
+    - **DT-42 (implementación).** La E2E de clases particulares espera unos 60 s al final para no agotar el límite de 10 ingresos por minuto que comparten las E2E. Hay que hacer configurable ese límite para la API de las E2E, o alargar el tiempo de `panel-alumno` y `panel-entrenador`, y quitar la espera.
+    - **Tamaño de la web.** El paquete JS de la web sigue por encima de los 500 kB, como en la 015.
 - **017:** HU-41, RN-33.
 - **018:** HU-35, HU-36, RN-23, RN-24. Lo crítico: aforo y descuento de clases recuperables.
 - **019:** HU-39, RN-31, RN-35, D-02. Lo crítico: el egreso de caja.

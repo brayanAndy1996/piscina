@@ -12,6 +12,7 @@ import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useAprobarPago, useCajaDeHoyAbierta } from './hooks';
 import {
   esAprobacionSinSalida,
+  esClaseParticular,
   esErrorDeCajaAlAprobar,
   esRenovacion,
   mensajeDeAprobacion,
@@ -43,6 +44,8 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
   const nombre = `${pago.cliente.nombres} ${pago.cliente.apellidos}`;
   // Una renovación (010a, criterio 22) no es un alumno nuevo: no se crea usuario, solo queda vigente la mensualidad.
   const renovacion = esRenovacion(pago);
+  // Una clase particular (016, criterio 23) tampoco crea usuario ni carnet: la clase queda pagada y la persona sigue como estaba.
+  const clase = esClaseParticular(pago);
 
   const cerrar = () => {
     if (!pendiente) alCerrar();
@@ -69,9 +72,11 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
             {aprobado.numeroTicket !== null ? ` Ticket N.º ${aprobado.numeroTicket}.` : ''}
           </p>
           <p className="text-sm text-slate-700">
-            {renovacion
-              ? `La mensualidad de ${formatearMes(pago.mes)} ya está vigente y el ingreso quedó en la caja de hoy.`
-              : 'Ya es alumno de la academia y el ingreso quedó en la caja de hoy. Entra con su DNI como usuario y contraseña inicial, y el sistema le pide cambiarla al ingresar.'}
+            {clase
+              ? 'La clase quedó pagada y el ingreso quedó en la caja de hoy. La persona sigue como estaba: no se crea ningún usuario.'
+              : renovacion
+                ? `La mensualidad de ${formatearMes(pago.mes)} ya está vigente y el ingreso quedó en la caja de hoy.`
+                : 'Ya es alumno de la academia y el ingreso quedó en la caja de hoy. Entra con su DNI como usuario y contraseña inicial, y el sistema le pide cambiarla al ingresar.'}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>
@@ -91,7 +96,8 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
       <div className="mt-2 space-y-4">
         <div className="space-y-1 text-slate-700">
           <p>
-            {renovacion ? 'Alumno' : 'Cliente'}: <strong className="break-words text-slate-900">{nombre}</strong>
+            {clase ? 'Persona' : renovacion ? 'Alumno' : 'Cliente'}:{' '}
+            <strong className="break-words text-slate-900">{nombre}</strong>
           </p>
           <p>
             {ETIQUETA_METODO[pago.metodo]} · Operación{' '}
@@ -110,9 +116,11 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
           <LineasDeDescuento descuento={pago.descuento} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200" />
         ) : null}
         <p className="text-sm text-slate-700">
-          {renovacion
-            ? `Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la renovación de ${formatearMes(pago.mes)} queda vigente. El usuario y el carnet del alumno no cambian.`
-            : 'Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la persona pasa a alumno y se le crea su usuario.'}
+          {clase
+            ? 'Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la clase particular queda pagada. No se crea ningún usuario ni se cambia el estado de la persona.'
+            : renovacion
+              ? `Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la renovación de ${formatearMes(pago.mes)} queda vigente. El usuario y el carnet del alumno no cambian.`
+              : 'Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la persona pasa a alumno y se le crea su usuario.'}
         </p>
         {pago.mesTerminado ? (
           <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
