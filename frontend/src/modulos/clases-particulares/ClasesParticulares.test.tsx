@@ -34,6 +34,7 @@ const AHORA = new Date('2026-11-24T15:00:00.000Z');
 
 const RUTA_LISTA = 'GET /api/clases-particulares';
 const RUTA_POR_COBRAR = 'GET /api/clases-particulares/por-cobrar';
+const RUTA_POR_REGISTRAR = 'GET /api/clases-particulares/por-registrar';
 const RUTA_CREAR = 'POST /api/clases-particulares';
 
 function claseParticular(extra: Record<string, unknown> = {}) {
@@ -160,6 +161,7 @@ interface Opciones {
   rol?: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR';
   clases?: unknown[];
   porCobrar?: unknown[];
+  porRegistrar?: unknown[];
   caja?: unknown;
   extra?: Record<string, Manejador>;
 }
@@ -168,6 +170,7 @@ function servidor({
   rol = 'ADMIN',
   clases = [CREADA, AUTORIZADA, PAGADA, CANCELADA],
   porCobrar = [AUTORIZADA],
+  porRegistrar = [],
   caja: cajaActual = caja(),
   extra = {},
 }: Opciones = {}) {
@@ -176,6 +179,7 @@ function servidor({
     'GET /api/mi-academia': () => ({ estado: 200, cuerpo: MI_ACADEMIA }),
     [RUTA_LISTA]: () => ({ estado: 200, cuerpo: lista(clases) }),
     [RUTA_POR_COBRAR]: () => ({ estado: 200, cuerpo: { clasesParticulares: porCobrar, hayMas: false } }),
+    [RUTA_POR_REGISTRAR]: () => ({ estado: 200, cuerpo: { clasesParticulares: porRegistrar, hayMas: false } }),
     'GET /api/usuarios': () => ({ estado: 200, cuerpo: { usuarios: USUARIOS } }),
     'GET /api/cajas/actual': () => ({ estado: 200, cuerpo: { caja: cajaActual } }),
     ...extra,
@@ -215,19 +219,25 @@ describe('permisos y menú (criterios 38 y 39)', () => {
     expect(llamadas(api, RUTA_POR_COBRAR)).toHaveLength(0);
   });
 
-  it('el administrador ve las pestañas «Todas», «Nueva clase» y «Por cobrar»', async () => {
+  it('el administrador ve las pestañas «Todas», «Nueva clase», «Por cobrar» y «Por registrar»', async () => {
     servidor();
     mostrar('/panel/clases-particulares');
     const pestanas = await screen.findAllByRole('tab');
-    expect(pestanas.map((pestana) => pestana.textContent)).toEqual(['Todas', 'Nueva clase', 'Por cobrar']);
+    expect(pestanas.map((pestana) => pestana.textContent)).toEqual([
+      'Todas',
+      'Nueva clase',
+      'Por cobrar',
+      'Por registrar',
+    ]);
     expect(pestanas[0]).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('la secretaria solo ve «Por cobrar»: sin pestañas y sin pedir la lista ni los entrenadores', async () => {
+  it('la secretaria ve «Por cobrar» y «Por registrar»: sin la lista ni los entrenadores', async () => {
     const api = servidor({ rol: 'SECRETARIA' });
     mostrar('/panel/clases-particulares');
     expect(await tarjeta('Valeria Andrea Mendoza Salas', '15/12/2026', '10:00')).toBeInTheDocument();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((pestana) => pestana.textContent)).toEqual(['Por cobrar', 'Por registrar']);
+    expect(screen.getByRole('tab', { name: 'Por cobrar' })).toHaveAttribute('aria-selected', 'true');
     expect(llamadas(api, RUTA_LISTA)).toHaveLength(0);
     expect(llamadas(api, 'GET /api/usuarios')).toHaveLength(0);
   });

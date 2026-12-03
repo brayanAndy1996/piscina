@@ -35,6 +35,18 @@ export function useClasesPorCobrar() {
   });
 }
 
+/** «Por registrar» (016b, criterio 35): igual que «Por cobrar», se vuelve a pedir al entrar y al volver a la ventana. */
+export function useClasesPorRegistrar() {
+  const claves = useClavesClasesParticulares();
+  return useQuery({
+    queryKey: claves.porRegistrar,
+    queryFn: api.listarPorRegistrar,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+}
+
 /** Buscar a la persona (criterio 7). Una mutación y no una consulta: el texto no queda en ninguna clave ni en la caché. */
 export function useBuscarPersonas() {
   const confirmarSesion = useConfirmarSesion();
@@ -116,4 +128,12 @@ export function useCobrarClaseEnEfectivo() {
 
 export function useCobrarClaseConComprobante() {
   return useCobro(api.subirComprobante);
+}
+
+/**
+ * Registrar que la sesión se dio (criterio 30). Antes confirma que la sesión sigue siendo la de la página; pase lo que pase vuelve a pedir
+ * las listas de clases: un 409 significa que lo que se veía ya no es lo que hay.
+ */
+export function useRegistrarAsistenciaParticular() {
+  return useEscrituraDeGestion(api.registrarAsistencia);
 }

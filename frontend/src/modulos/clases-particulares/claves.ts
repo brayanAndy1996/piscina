@@ -13,5 +13,6 @@ export function useClavesClasesParticulares() {
     lista: (desde: string | null, hasta: string | null, estado: string | null) =>
       [...base, 'lista', desde, hasta, estado] as const,
     porCobrar: [...base, 'por-cobrar'] as const,
+    porRegistrar: [...base, 'por-registrar'] as const,
   };
 }

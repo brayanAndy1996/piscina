@@ -7,6 +7,7 @@ export const TEXTO_SOLO_LECTURA = 'Para corregir un dato del alumno, avisa a rec
 export const TEXTO_SIN_CLASES_HOY = 'Hoy no tienes clases';
 export const TEXTO_SIN_CLASES_ASIGNADAS = 'Todavía no tienes clases asignadas';
 export const TEXTO_SIN_ALUMNOS = 'Esta clase no tiene alumnos este mes.';
+export const TEXTO_SIN_CLASES_PARTICULARES = 'No tienes clases particulares programadas.';
 export const TEXTO_NO_ES_SU_ALUMNO = 'No encontramos a este alumno entre los tuyos.';
 
 /** «1 alumno», «2 alumnos», «0 alumnos». */

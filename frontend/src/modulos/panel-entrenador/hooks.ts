@@ -8,6 +8,7 @@ export function useClavesPanelEntrenador() {
   const base = ['panel-entrenador', usuario.academia.nombreCorto, usuario.id] as const;
   return {
     horario: [...base, 'horario'] as const,
+    clasesParticulares: [...base, 'clases-particulares'] as const,
     ficha: (alumnoId: string) => [...base, 'ficha', alumnoId] as const,
     asistencia: (alumnoId: string, mes: string) => [...base, 'asistencia', alumnoId, mes] as const,
   };
@@ -43,5 +44,17 @@ export function useAsistenciaDelEntrenador(alumnoId: string, mes: string) {
     queryFn: () => api.obtenerAsistenciaDelEntrenador(alumnoId, mes),
     retry: false,
     refetchOnMount: 'always',
+  });
+}
+
+/** Sus clases particulares (016b). Se vuelve a pedir al entrar y al volver a la ventana: recepción las cobra y las registra en otro lugar. */
+export function useMisClasesParticulares() {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.clasesParticulares,
+    queryFn: api.obtenerMisClasesParticulares,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 }
