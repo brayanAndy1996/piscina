@@ -790,14 +790,16 @@ enum EstadoLlegada {
   @@map("estado_llegada")
 }
 
-/// Una asistencia: no cambia ni se borra (el rol de la API solo tiene `SELECT` e `INSERT`). Cada una descuenta una clase de la matrícula (RN-14).
+/// Una asistencia: no cambia ni se borra (el rol de la API solo tiene `SELECT` e `INSERT`). Cada una de una clase grupal descuenta una clase de la matrícula (RN-14); la de una clase particular (016b) no.
 /// `fecha` es la fecha de Lima de `llegadaEn`; una asistencia por alumno y día salvo las `PARTICULAR` (RN-16).
 model Asistencia {
   id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId        String           @map("academia_id") @db.Uuid
   alumnoId          String           @map("alumno_id") @db.Uuid
-  matriculaId       String           @map("matricula_id") @db.Uuid
-  claseId           String           @map("clase_id") @db.Uuid
+  matriculaId       String?          @map("matricula_id") @db.Uuid
+  claseId           String?          @map("clase_id") @db.Uuid
+  /// La clase particular que se dio (016b): con ella, `matricula_id` y `clase_id` son nulos y el tipo es `PARTICULAR`; sin ella, los dos son obligatorios (`asistencias_particular_coherente`).
+  claseParticularId String?          @map("clase_particular_id") @db.Uuid
   fecha             DateTime         @db.Date
   llegadaEn         DateTime         @map("llegada_en") @db.Timestamptz(3)
   registradoEn      DateTime         @map("registrado_en") @db.Timestamptz(3)
@@ -809,12 +811,13 @@ model Asistencia {
   motivo            String?
   claveIdempotencia String           @map("clave_idempotencia") @db.Uuid
 
-  academia      Academia       @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  alumno        Alumno         @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matricula     Matricula      @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
-  clase         Clase          @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  registradoPor Usuario        @relation("AsistenciaRegistradaPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  inasistencias Inasistencia[]
+  academia        Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno          Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  matricula       Matricula?       @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  clase           Clase?           @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  claseParticular ClaseParticular? @relation(fields: [academiaId, claseParticularId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  registradoPor   Usuario          @relation("AsistenciaRegistradaPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  inasistencias   Inasistencia[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId, fecha])
@@ -1049,13 +1052,14 @@ model ClaseParticular {
   claveIdempotencia String                @map("clave_idempotencia") @db.Uuid
   actualizadoEn     DateTime              @map("actualizado_en") @db.Timestamptz(3)
 
-  academia    Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  alumno      Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  entrenador  Usuario  @relation("ClaseParticularEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  creador     Usuario  @relation("ClaseParticularCreadaPor", fields: [academiaId, creadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  autorizador Usuario? @relation("ClaseParticularAutorizadaPor", fields: [academiaId, autorizadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  cancelador  Usuario? @relation("ClaseParticularCanceladaPor", fields: [academiaId, canceladaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia    Academia     @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno      Alumno       @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador  Usuario      @relation("ClaseParticularEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  creador     Usuario      @relation("ClaseParticularCreadaPor", fields: [academiaId, creadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  autorizador Usuario?     @relation("ClaseParticularAutorizadaPor", fields: [academiaId, autorizadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador  Usuario?     @relation("ClaseParticularCanceladaPor", fields: [academiaId, canceladaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   pagos       Pago[]
+  asistencias Asistencia[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId])
