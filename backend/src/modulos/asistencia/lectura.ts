@@ -40,8 +40,9 @@ export interface FilaDeClase {
 export interface FilaDeAsistencia {
   id: string;
   alumno_id: string;
-  matricula_id: string;
-  clase_id: string;
+  /** Nulos en la asistencia de una clase particular (016b): una asistencia de clase grupal siempre los tiene. */
+  matricula_id: string | null;
+  clase_id: string | null;
   fecha: string;
   llegada_en: Date;
   estado_llegada: 'PUNTUAL' | 'TARDE';

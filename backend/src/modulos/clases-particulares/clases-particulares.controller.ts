@@ -16,9 +16,13 @@ import {
   type CrearClaseParticular,
   reprogramarClaseParticularSchema,
   type ReprogramarClaseParticular,
+  registrarAsistenciaParticularSchema,
+  type RegistrarAsistenciaParticular,
+  type RespuestaAsistenciaParticular,
   type RespuestaClaseParticular,
   type RespuestaClasesParticulares,
   type RespuestaClasesPorCobrar,
+  type RespuestaClasesPorRegistrar,
   type RespuestaCobroClaseParticular,
   type RespuestaPersonasParaClase,
 } from '@aquagestion/contratos';
@@ -29,6 +33,7 @@ import { ValidarCon } from '../../comun/validacion';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
+import { AsistenciaParticularService } from './asistencia.service';
 import { ComprobanteService } from './comprobante.service';
 import { CobroService } from './cobro.service';
 import { GestionService } from './gestion.service';
@@ -50,6 +55,7 @@ export class ClasesParticularesController {
     private readonly gestion: GestionService,
     private readonly cobro: CobroService,
     private readonly comprobante: ComprobanteService,
+    private readonly asistencia: AsistenciaParticularService,
   ) {}
 
   /** `POST /api/clases-particulares/personas` (criterio 7): declarada como `POST` para que el DNI o el nombre no viajen en la dirección. */
@@ -78,6 +84,13 @@ export class ClasesParticularesController {
   @Permiso('COBRAR_CLASE_PARTICULAR')
   porCobrar(@SesionActual() sesion: SesionVerificada): Promise<RespuestaClasesPorCobrar> {
     return this.gestion.listarPorCobrar(sesion.usuario.academiaId);
+  }
+
+  /** `GET /api/clases-particulares/por-registrar` (016b, criterio 35): las pagadas de hoy y de días anteriores, para recepción. */
+  @Get('por-registrar')
+  @Permiso('REGISTRAR_ASISTENCIA')
+  porRegistrar(@SesionActual() sesion: SesionVerificada): Promise<RespuestaClasesPorRegistrar> {
+    return this.asistencia.listarPorRegistrar(sesion.usuario.academiaId);
   }
 
   /** 201 con la clase nueva; 200 con la misma clase si repite la clave y el pedido (doble clic o reintento, criterio 8). */
@@ -183,5 +196,23 @@ export class ClasesParticularesController {
     );
     respuesta.status(resultado.creada ? 201 : 200);
     return { pago: resultado.pago, claseParticular: resultado.claseParticular };
+  }
+
+  /**
+   * `POST /api/clases-particulares/{id}/asistencia` (016b, criterios 30 a 34): registra que la sesión se dio. 201 con `{ claseParticular, asistencia }`; 200 con lo mismo si repite la
+   * clave (doble clic o reintento). Con `REGISTRAR_ASISTENCIA` (`ADMIN` y `SECRETARIA`); el entrenador no registra. La persona, el actor y la academia salen de la clase y de la sesión.
+   */
+  @Post(':id/asistencia')
+  @Permiso('REGISTRAR_ASISTENCIA')
+  async registrarAsistencia(
+    @SesionActual() sesion: SesionVerificada,
+    @Body(new ValidarCon(registrarAsistenciaParticularSchema)) datos: RegistrarAsistenciaParticular,
+    @Param('id') id: string,
+    @Req() solicitud: Request,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<RespuestaAsistenciaParticular> {
+    const resultado = await this.asistencia.registrar(sesion, id, datos, solicitud.ip ?? null);
+    respuesta.status(resultado.creada ? 201 : 200);
+    return resultado.respuesta;
   }
 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { metodoPagoSchema } from './caja';
 import { montoDeLecturaSchema } from './dinero';
 import { fechaSchema, nivelNatacionSchema } from './horario';
+import { estadoLlegadaSchema } from './asistencia';
 import { estadoPagoSchema, pagoSchema } from './pagos';
 import { buscarAlumnosSchema } from './carnet';
 import { textoVisibleSchema } from './texto';
@@ -21,6 +22,8 @@ export const estadoClaseParticularSchema = z.enum(ESTADOS_CLASE_PARTICULAR);
 /** Cuántas clases trae la lista del administrador (criterio 16) y la de «por cobrar» (criterio 17) como mucho. */
 export const TOPE_DE_LA_LISTA_DE_CLASES_PARTICULARES = 500;
 export const TOPE_DE_CLASES_POR_COBRAR = 200;
+/** Cuántas clases pagadas trae «por registrar» (criterio 35, 016b) como mucho. */
+export const TOPE_DE_CLASES_POR_REGISTRAR = 200;
 /** Cuántos días abarca como mucho el rango de la lista (DT-17) y hasta cuántos días adelante se programa una clase. */
 export const DIAS_MAXIMOS_DEL_RANGO = 366;
 export const DIAS_MAXIMOS_ADELANTE = 366;
@@ -268,3 +271,73 @@ export const respuestaCobroClaseParticularSchema = z.strictObject({
   claseParticular: claseParticularSchema,
 });
 export type RespuestaCobroClaseParticular = z.infer<typeof respuestaCobroClaseParticularSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 016b: la sesión realizada y el panel del entrenador
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * `POST /api/clases-particulares/{id}/asistencia` (016b, criterio 30; D-11, D-16): la clave del intento y, solo si la clase ya terminó (registro posterior), la hora de llegada
+ * `HH:MM` de Lima y el motivo de 3 a 200 caracteres visibles. Durante la clase no se mandan (la API responde 400); que la hora esté dentro de la clase y que el motivo exista
+ * cuando hace falta lo decide el servicio con el reloj de la API. Estricto: la persona, la clase, quién registra, el estado de llegada y el tipo salen de la API.
+ */
+export const registrarAsistenciaParticularSchema = z.strictObject({
+  claveIdempotencia: z.uuid('La clave del intento no es válida.'),
+  horaLlegada: z
+    .string('La hora de llegada debe ser un texto HH:MM.')
+    .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'La hora debe tener el formato HH:MM.')
+    .optional(),
+  motivo: textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }).optional(),
+});
+export type RegistrarAsistenciaParticular = z.infer<typeof registrarAsistenciaParticularSchema>;
+
+/** La asistencia registrada tal como la responde la API (criterio 30): la fecha de la clase, la hora de llegada de Lima, el estado de llegada y si fue un registro posterior. */
+export const asistenciaDeClaseParticularSchema = z.strictObject({
+  fecha: fechaSchema,
+  horaLlegada: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+  estadoLlegada: estadoLlegadaSchema,
+  registroPosterior: z.boolean(),
+});
+export type AsistenciaDeClaseParticular = z.infer<typeof asistenciaDeClaseParticularSchema>;
+
+/** La respuesta de registrar la asistencia (201, o 200 en el reintento con la misma clave): la clase como quedó (`REALIZADA`) y su asistencia. */
+export const respuestaAsistenciaParticularSchema = z.strictObject({
+  claseParticular: claseParticularSchema,
+  asistencia: asistenciaDeClaseParticularSchema,
+});
+export type RespuestaAsistenciaParticular = z.infer<typeof respuestaAsistenciaParticularSchema>;
+
+/** `GET /api/clases-particulares/por-registrar` (criterio 35): las `PAGADA` de hoy y de días anteriores, como mucho 200. */
+export const respuestaClasesPorRegistrarSchema = z.strictObject({
+  clasesParticulares: z.array(claseParticularSchema).max(TOPE_DE_CLASES_POR_REGISTRAR),
+  hayMas: z.boolean(),
+});
+export type RespuestaClasesPorRegistrar = z.infer<typeof respuestaClasesPorRegistrarSchema>;
+
+/** La persona de una clase particular del entrenador (criterio 36): solo para reconocerla, con el aviso médico como booleano (DR-10, RN-21). Sin DNI, contacto ni ficha. */
+export const alumnoDeMiClaseParticularSchema = z.strictObject({
+  nombres: z.string(),
+  apellidos: z.string(),
+  edad: z.number().int().min(0),
+  nivel: nivelNatacionSchema,
+  avisoMedico: z.boolean(),
+});
+export type AlumnoDeMiClaseParticular = z.infer<typeof alumnoDeMiClaseParticularSchema>;
+
+/** Una clase particular del entrenador: sin precio, pago ni identificadores de la persona. */
+export const miClaseParticularSchema = z.strictObject({
+  id: z.uuid(),
+  fecha: fechaSchema,
+  horaInicio: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+  horaFin: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+  estado: z.enum(['AUTORIZADA', 'PAGADA', 'REALIZADA']),
+  alumno: alumnoDeMiClaseParticularSchema,
+});
+export type MiClaseParticular = z.infer<typeof miClaseParticularSchema>;
+
+/** `GET /api/mi-horario/clases-particulares` (criterio 36): `hoy` sale del reloj de la API en America/Lima; las clases del entrenador de la sesión desde hoy, ordenadas. */
+export const misClasesParticularesSchema = z.strictObject({
+  hoy: fechaSchema,
+  clasesParticulares: z.array(miClaseParticularSchema),
+});
+export type MisClasesParticulares = z.infer<typeof misClasesParticularesSchema>;

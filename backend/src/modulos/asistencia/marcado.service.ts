@@ -350,6 +350,8 @@ export class MarcadoService {
     posterior: boolean,
   ): Promise<SalidaDeLaTransaccion> {
     if (previa.alumno_id !== alumno.id || previa.registro_posterior !== posterior) throw claveYaUsada();
+    // La asistencia de una clase particular (016b) no tiene clase grupal ni matrícula: su clave es de otro registro.
+    if (previa.clase_id === null || previa.matricula_id === null) throw claveYaUsada();
     const clase = await leerClase(tx, previa.clase_id);
     const matricula = await leerClasesDeLaMatricula(tx, previa.matricula_id);
     if (!clase || !matricula) throw new Error('La asistencia guardada no tiene su clase o su matrícula.');
