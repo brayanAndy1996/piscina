@@ -1,4 +1,6 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 016b (spec 016-clases-particulares, criterio 29 y cambio A3; aprobado por Bryan el 30/11/2026): `matricula_id` y `clase_id` pasan a nulas (la asistencia de una clase particular no tiene matrícula ni clase grupal; D-07 y 4.4) y la lista exacta de llaves de `asistencias`
+// suma `academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)`. No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablaDeAsistencias } from '../../utilidades/escenario-asistencia';
@@ -149,8 +151,8 @@ describe('criterio 1: columnas', () => {
       id: UUID,
       academia_id: UUID,
       alumno_id: UUID,
-      matricula_id: UUID,
-      clase_id: UUID,
+      matricula_id: { tipo: /^uuid$/, obligatoria: false },
+      clase_id: { tipo: /^uuid$/, obligatoria: false },
       fecha: { tipo: /^date$/, obligatoria: true },
       llegada_en: MARCA_MS,
       registrado_en: MARCA_MS,
@@ -221,6 +223,7 @@ describe('criterio 1: claves, únicos y llaves foráneas', () => {
         'academia_id,matricula_id,alumno_id->matriculas(academia_id,id,alumno_id)',
         'academia_id,clase_id->clases(academia_id,id)',
         'academia_id,registrado_por->usuarios(academia_id,id)',
+        'academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)',
       ].sort(),
     );
   });
