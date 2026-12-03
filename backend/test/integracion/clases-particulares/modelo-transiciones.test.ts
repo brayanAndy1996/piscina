@@ -1,6 +1,7 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// A4 aprobado por Bryan el 03/12/2026: la siembra de REALIZADA lleva su asistencia (criterio 29).
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
+import { conClienteComo, ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
 import {
   AL_ACTUALIZAR,
   AL_BORRAR,
@@ -14,6 +15,7 @@ import {
   type EstadoClase,
   exigirTablaDeClasesParticulares,
   leerClasePorId,
+  pasosDeAsistenciaDeRealizada,
   pasosDeConfirmacion,
   sembrarClase,
   sembrarPersona,
@@ -72,15 +74,34 @@ describe.each(ROLES)('criterio 2: transiciones y columnas congeladas, como %s', 
 
   const sembrar = (estado: EstadoClase) => sembrarClase({ e }, { estado });
 
-  /** `UPDATE clases_particulares SET <asignaciones> WHERE id = $1` (el resto de los parámetros desde `$2`); devuelve las filas afectadas. */
-  async function actualizar(id: string, asignaciones: string, valores: unknown[] = []): Promise<number> {
-    const resultado = await ejecutarComo(
-      rol,
-      `UPDATE clases_particulares SET ${asignaciones} WHERE academia_id = '${e.A.id}'::uuid AND id = $1::uuid`,
-      [id, ...valores],
-      { academiaId: e.A.id },
-    );
-    return resultado.rowCount ?? 0;
+  /**
+   * `UPDATE clases_particulares SET <asignaciones> WHERE id = $1` (el resto de los parámetros desde `$2`); devuelve las filas afectadas. `previos` son pasos de preparación que se
+   * ejecutan antes, en la misma transacción (A4: la asistencia de una clase que pasa a `REALIZADA`).
+   */
+  async function actualizar(
+    id: string,
+    asignaciones: string,
+    valores: unknown[] = [],
+    previos: { sql: string; valores?: unknown[] }[] = [],
+  ): Promise<number> {
+    const sql = `UPDATE clases_particulares SET ${asignaciones} WHERE academia_id = '${e.A.id}'::uuid AND id = $1::uuid`;
+    if (previos.length === 0) {
+      const resultado = await ejecutarComo(rol, sql, [id, ...valores], { academiaId: e.A.id });
+      return resultado.rowCount ?? 0;
+    }
+    return conClienteComo(rol, async (cliente) => {
+      await cliente.query('BEGIN');
+      try {
+        await cliente.query("SELECT set_config('app.academia_id', $1, true)", [e.A.id]);
+        for (const paso of previos) await cliente.query(paso.sql, paso.valores ?? []);
+        const resultado = await cliente.query(sql, [id, ...valores]);
+        await cliente.query('COMMIT');
+        return resultado.rowCount ?? 0;
+      } catch (error) {
+        await cliente.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      }
+    });
   }
 
   /** El `SET` que lleva una clase al estado `hacia` con las columnas que sus `CHECK` piden (el trigger decide antes que ellos). */
@@ -166,9 +187,12 @@ describe.each(ROLES)('criterio 2: transiciones y columnas congeladas, como %s', 
       const clase = await sembrar('PAGADA');
 
       expect(
-        await actualizar(clase.id, `estado = 'REALIZADA'::estado_clase_particular, actualizado_en = $2::timestamptz`, [
-          LUEGO,
-        ]),
+        await actualizar(
+          clase.id,
+          `estado = 'REALIZADA'::estado_clase_particular, actualizado_en = $2::timestamptz`,
+          [LUEGO],
+          await pasosDeAsistenciaDeRealizada(clase, e.adminA.id),
+        ),
       ).toBe(1);
 
       expect((await leerClasePorId(e.A.id, clase.id)).estado).toBe('REALIZADA');
