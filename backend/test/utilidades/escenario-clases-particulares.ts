@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// A4 aprobado por Bryan el 03/12/2026: la siembra de REALIZADA lleva su asistencia (criterio 29).
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -276,6 +277,43 @@ const SQL_INSERTAR_CLASE = `INSERT INTO clases_particulares (id, academia_id, al
      VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, $6::time(0), $7::smallint, $8::numeric, $9::estado_clase_particular, $10::uuid, $11::timestamptz,
              $12::uuid, $13::timestamptz, $14::uuid, $15::timestamptz, $16::text, $17::uuid, $18::timestamptz)`;
 
+/**
+ * A4 (criterio 29 de la 016b): una clase `REALIZADA` tiene su asistencia (`asistencias.clase_particular_id`), que el trigger diferido `clases_particulares_asistencia_coherente`
+ * comprueba al confirmar. Devuelve el paso que inserta esa asistencia (`PARTICULAR`, `MANUAL`, puntual, con la llegada en el inicio de la clase y sin matrícula ni clase grupal)
+ * para ejecutarlo en la misma transacción que pasa la clase a `REALIZADA`, antes de ese `UPDATE`. Mientras la columna no exista (la migración de la 016b aún no está aplicada), no
+ * devuelve ningún paso y la siembra queda como antes de la 016b.
+ */
+export async function pasosDeAsistenciaDeRealizada(
+  clase: { id: string; academiaId: string; alumnoId: string; fecha: string; horaInicio: string },
+  registradoPor: string,
+): Promise<Paso[]> {
+  const { rows } = await ejecutarComo(
+    'propietario',
+    `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                     WHERE a.attrelid = 'public.asistencias'::regclass AND a.attname = 'clase_particular_id' AND NOT a.attisdropped) AS columna`,
+  );
+  if (!(rows[0] as { columna: boolean }).columna) return [];
+  const llegada = enLima(clase.fecha, clase.horaInicio);
+  return [
+    {
+      sql: `INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, clase_particular_id, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada,
+                                     registrado_por, registro_posterior, motivo, clave_idempotencia)
+            VALUES ($1::uuid, $2::uuid, $3::uuid, NULL, NULL, $4::uuid, $5::date, $6::timestamptz, $6::timestamptz, 'MANUAL'::metodo_asistencia, 'PARTICULAR'::tipo_asistencia,
+                    'PUNTUAL'::estado_llegada, $7::uuid, false, NULL, $8::uuid)`,
+      valores: [
+        randomUUID(),
+        clase.academiaId,
+        clase.alumnoId,
+        clase.id,
+        clase.fecha,
+        llegada.toISOString(),
+        registradoPor,
+        randomUUID(),
+      ],
+    },
+  ];
+}
+
 const masMinutos = (instante: Date, minutos: number): Date => new Date(instante.getTime() + minutos * 60_000);
 
 /**
@@ -347,7 +385,7 @@ export async function sembrarClase(
       valores: [academiaId, id, instante.toISOString()],
     });
     if (estado === 'REALIZADA') {
-      pasos.push({
+      pasos.push(...(await pasosDeAsistenciaDeRealizada({ id, academiaId, alumnoId, fecha, horaInicio }, adminId)), {
         sql: `UPDATE clases_particulares SET estado = 'REALIZADA'::estado_clase_particular, actualizado_en = $3::timestamptz WHERE academia_id = $1::uuid AND id = $2::uuid`,
         valores: [academiaId, id, instante.toISOString()],
       });

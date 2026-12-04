@@ -9,6 +9,7 @@ import { fotosDelAlumno, RUTA_FOTOS_DEL_ALUMNO } from '../multimedia/pruebas-mul
 // cada respuesta y el aislamiento los prueba el backend.
 
 const RUTA_HORARIO = 'GET /api/mi-horario';
+const RUTA_PARTICULARES = 'GET /api/mi-horario/clases-particulares';
 const ID_LUCIA = '3e4f5a6b-7c8d-4d9e-8f0a-2b3c4d5e6f70';
 const ID_MARIO = 'a2222222-2222-4222-8222-222222222222';
 const RUTA_FICHA = `GET /api/mis-alumnos/${ID_LUCIA}`;
@@ -121,6 +122,8 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
   return simularApi({
     'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol) }),
     [RUTA_HORARIO]: () => ({ estado: 200, cuerpo: HORARIO }),
+    // Spec 016b: la sección «Mis clases particulares» (su contenido, más abajo); aquí no tiene ninguna.
+    [RUTA_PARTICULARES]: () => ({ estado: 200, cuerpo: { hoy: '2026-11-30', clasesParticulares: [] } }),
     [RUTA_FICHA]: () => ({ estado: 200, cuerpo: FICHA }),
     [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: NOVIEMBRE }),
     [RUTA_OCTUBRE]: () => ({ estado: 200, cuerpo: OCTUBRE }),
@@ -527,5 +530,109 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     await screen.findByRole('region', { name: 'Progreso' });
     const metodos = api.mock.calls.map(([, opciones]) => opciones?.method ?? 'GET');
     expect(metodos.every((metodo) => metodo === 'GET')).toBe(true);
+  });
+});
+
+// Spec 016b, criterio 40: la sección «Mis clases particulares» de `/panel/mi-horario`: de solo lectura, con el aviso médico y sin precio, pago ni enlaces
+// a la ficha. Lo que lleva la respuesta y que sean solo las suyas lo prueba el backend.
+describe('«Mis clases particulares» en /panel/mi-horario (criterio 40 de 016b)', () => {
+  const alumna = { nombres: 'Valeria Andrea', apellidos: 'Mendoza Salas', edad: 9, nivel: 'BASICO', avisoMedico: true };
+  const alumno = { nombres: 'Rodrigo', apellidos: 'Paredes Linares', edad: 1, nivel: 'INTERMEDIO', avisoMedico: false };
+  const PARTICULARES = {
+    hoy: '2026-11-30',
+    clasesParticulares: [
+      {
+        id: 'd1111111-1111-4111-8111-111111111111',
+        fecha: '2026-11-30',
+        horaInicio: '16:00',
+        horaFin: '17:00',
+        estado: 'PAGADA',
+        alumno: alumna,
+      },
+      {
+        id: 'd2222222-2222-4222-8222-222222222222',
+        fecha: '2026-12-02',
+        horaInicio: '10:15',
+        horaFin: '11:00',
+        estado: 'AUTORIZADA',
+        alumno,
+      },
+      {
+        id: 'd3333333-3333-4333-8333-333333333333',
+        fecha: '2026-12-03',
+        horaInicio: '09:00',
+        horaFin: '10:00',
+        estado: 'REALIZADA',
+        alumno,
+      },
+    ],
+  };
+
+  it('lista sus clases con el día, el horario, el estado y la persona, y marca «Hoy» y «Aviso médico» donde corresponde', async () => {
+    const api = servidor('ENTRENADOR', { [RUTA_PARTICULARES]: () => ({ estado: 200, cuerpo: PARTICULARES }) });
+    mostrar('/panel/mi-horario');
+    const seccion = within(await screen.findByRole('region', { name: 'Mis clases particulares' }));
+    const items = within(await seccion.findByRole('list', { name: 'Mis clases particulares' })).getAllByRole(
+      'listitem',
+    );
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('Lunes 30/11/2026, 16:00 a 17:00');
+    expect(items[0]).toHaveTextContent('Valeria Andrea Mendoza Salas');
+    expect(items[0]).toHaveTextContent('9 años · Básico');
+    expect(items[0]).toHaveTextContent('Hoy');
+    expect(items[0]).toHaveTextContent('Pagada');
+    expect(items[0]).toHaveTextContent('Aviso médico');
+    expect(items[1]).toHaveTextContent('Miércoles 02/12/2026, 10:15 a 11:00');
+    expect(items[1]).toHaveTextContent('1 año · Intermedio');
+    expect(items[1]).toHaveTextContent('Autorizada');
+    expect(items[1]).not.toHaveTextContent('Hoy');
+    expect(items[1]).not.toHaveTextContent('Aviso médico');
+    expect(items[2]).toHaveTextContent('Realizada');
+    expect(llamadas(api, RUTA_PARTICULARES)).toHaveLength(1);
+  });
+
+  it('es de solo lectura: sin precio, sin pago, sin botones ni enlaces a la ficha', async () => {
+    servidor('ENTRENADOR', { [RUTA_PARTICULARES]: () => ({ estado: 200, cuerpo: PARTICULARES }) });
+    mostrar('/panel/mi-horario');
+    const seccion = within(await screen.findByRole('region', { name: 'Mis clases particulares' }));
+    await seccion.findByRole('list', { name: 'Mis clases particulares' });
+    expect(seccion.queryByRole('button')).not.toBeInTheDocument();
+    expect(seccion.queryByRole('link')).not.toBeInTheDocument();
+    expect(seccion.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(seccion.queryByText(/S\//)).not.toBeInTheDocument();
+  });
+
+  it('sin clases particulares lo dice', async () => {
+    servidor('ENTRENADOR');
+    mostrar('/panel/mi-horario');
+    const seccion = within(await screen.findByRole('region', { name: 'Mis clases particulares' }));
+    expect(await seccion.findByText('No tienes clases particulares programadas.')).toBeInTheDocument();
+  });
+
+  it('se ve aunque no tenga clases grupales', async () => {
+    servidor('ENTRENADOR', {
+      [RUTA_HORARIO]: () => ({ estado: 200, cuerpo: { ...HORARIO, clases: [] } }),
+      [RUTA_PARTICULARES]: () => ({ estado: 200, cuerpo: PARTICULARES }),
+    });
+    mostrar('/panel/mi-horario');
+    expect(await screen.findByText('Todavía no tienes clases asignadas')).toBeInTheDocument();
+    const seccion = within(screen.getByRole('region', { name: 'Mis clases particulares' }));
+    expect(await seccion.findAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('si fallan, el horario sigue y se puede volver a intentar solo la sección', async () => {
+    let intentos = 0;
+    servidor('ENTRENADOR', {
+      [RUTA_PARTICULARES]: () => {
+        intentos += 1;
+        return intentos === 1 ? error('ERROR_INTERNO', 500) : { estado: 200, cuerpo: PARTICULARES };
+      },
+    });
+    mostrar('/panel/mi-horario');
+    expect(await screen.findByRole('list', { name: 'Clases de hoy' })).toBeInTheDocument();
+    const seccion = within(screen.getByRole('region', { name: 'Mis clases particulares' }));
+    expect(await seccion.findByRole('alert')).toHaveTextContent('No pudimos cargar tus clases particulares.');
+    await userEvent.setup().click(seccion.getByRole('button', { name: 'Volver a intentar' }));
+    expect(await seccion.findByRole('list', { name: 'Mis clases particulares' })).toBeInTheDocument();
   });
 });

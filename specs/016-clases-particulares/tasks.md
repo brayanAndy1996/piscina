@@ -76,36 +76,46 @@ pruebas llevan al inicio `// spec: 016-clases-particulares (pruebas protegidas)`
 
 ### Pruebas protegidas
 
-- [ ] T22 · test-writer · Comprobar que solo `tabla-modelo.test.ts` de la 009 fija la nulabilidad y las llaves de
+- [x] T22 · test-writer · Comprobar que solo `tabla-modelo.test.ts` de la 009 fija la nulabilidad y las llaves de
   `asistencias` (A3); si otra lo fija, parar y avisar. Hacer A3 con la nota en la cabecera (criterio 29).
-- [ ] T23 · test-writer · Modelo de `asistencias`: `CHECK`, único, llave y trigger diferido, como app y como dueño; las
+- [x] T23 · test-writer · Modelo de `asistencias`: `CHECK`, único, llave y trigger diferido, como app y como dueño; las
   filas `PARTICULAR` con matrícula y clase de la 009 siguen valiendo (criterio 29).
-- [ ] T24 · test-writer · Registro: estados y orden de errores, ventana en Lima con `RELOJ` y `TZ=Asia/Tokyo`, puntual y
+- [x] T24 · test-writer · Registro: estados y orden de errores, ventana en Lima con `RELOJ` y `TZ=Asia/Tokyo`, puntual y
   tarde, registro posterior con motivo, sin descontar clases, «una por día», faltas, idempotencia, concurrencia y
   auditoría (criterios 30 a 34).
-- [ ] T25 · test-writer · Panel del entrenador: permisos y alcance, solo las suyas, sin datos de más, «sus alumnos» sin
+- [x] T25 · test-writer · Panel del entrenador: permisos y alcance, solo las suyas, sin datos de más, «sus alumnos» sin
   cambios (criterio 36).
-- [ ] T26 · tester · Confirmar que T22 a T25 fallan por la razón esperada; commit «Pruebas protegidas (016): … (en rojo)».
+- [x] T26 · tester · Confirmar que T22 a T25 fallan por la razón esperada; commit «Pruebas protegidas (016): … (en rojo)».
 
 ### Implementación
 
-- [ ] T27 · backend · Migración `<marca>_asistencia_particular` y `schema.prisma` (criterio 29).
-- [ ] T28 · backend · Registro de la asistencia y «por registrar» (criterios 30 a 35).
-- [ ] T29 · backend · `GET /api/mi-horario/clases-particulares` y sus contratos (criterios 36 y 37, parte 016b).
-- [ ] T30 · frontend · Pestaña «Por registrar» con su diálogo y la sección del entrenador (criterio 40).
-- [ ] T31 · test-writer · E2E del registro posterior (criterio 42, parte 016b).
+- [x] T27 · backend · Migración `<marca>_asistencia_particular` y `schema.prisma` (criterio 29).
+- [x] T28 · backend · Registro de la asistencia y «por registrar» (criterios 30 a 35).
+- [x] T29 · backend · `GET /api/mi-horario/clases-particulares` y sus contratos (criterios 36 y 37, parte 016b).
+- [x] T30 · frontend · Pestaña «Por registrar» con su diálogo y la sección del entrenador (criterio 40).
+- [x] T31 · test-writer · E2E del registro posterior (criterio 42, parte 016b).
 
 ### Ataque y revisión
 
-- [ ] T32 · adversarial · Ronda 1 sobre los criterios críticos de la 016b, registrada en `rondas.md`.
-- [ ] T33 · revisor y tester, a la vez · Revisión; suite completa, lint y tipos.
-- [ ] T34 · documentador · Documentación y marcas (criterio 43, parte 016b).
+- [x] T32 · adversarial · Ronda 1 sobre los criterios críticos de la 016b, registrada en `rondas.md`.
+- [x] T33 · revisor y tester, a la vez · Revisión; suite completa, lint y tipos.
+- [x] T34 · documentador · Documentación y marcas (criterio 43, parte 016b).
+
+**Referencias de la 016b**
+
+- Pruebas protegidas (T22 a T25): `5e9b4fe`, `62dfbf9`, `fe086d7`, `c9a961e` y `4617eb6`, en curso. En rojo (T26): `f7265fd`. A4, la siembra de `REALIZADA` con su asistencia: `63a6abe`.
+- Backend (T27 a T29): `59dbaf7` (migración), `d213a53` (registro, «por registrar» y «mis clases particulares») y `e65e953` (dominio y pruebas propias).
+- Frontend (T30): `d53fce2` y `45e9c9f`.
+- Triggers (F-1 de la ronda 1, DT-59): `2abc694` (migración `20261204120000_triggers_clase_particular_sin_contexto`) y `1db08b4` (prueba con el contexto cambiado antes del `COMMIT`).
+- E2E (T31): `5a7a231` (A5, las pestañas), `336a638` y `b2fcc00`, y `8436706` (A6, la E2E del entrenador no depende de la hora).
+- Ronda adversarial 1 (T32): sin fallas críticas ni altas (`rondas.md`). F-1 (media) se corrigió en la entrega. O-1 (persona `INACTIVO`) la decidió Bryan (DR-13). O-2 (baja) es deuda en `specs/backlog.md`.
+- Revisión (T33): sin bloqueantes. R-1 (la E2E del entrenador dependía de la hora) la cierra A6. R-3 y R-4 son deuda en `specs/backlog.md`.
 
 ## Solo ruta crítica
 
 - [x] Pruebas escritas por test-writer y confirmadas en rojo (016a: T8)
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo (016b: T26)
+- [x] Pruebas escritas por test-writer y confirmadas en rojo (016b: T26)
 - [x] Pruebas en verde tras la implementación (016a)
-- [ ] Pruebas en verde tras la implementación (016b)
+- [x] Pruebas en verde tras la implementación (016b)
 - [x] Ataque adversarial sin fallas críticas ni altas abiertas (016a: T19)
-- [ ] Ataque adversarial sin fallas críticas ni altas abiertas (016b: T32)
+- [x] Ataque adversarial sin fallas críticas ni altas abiertas (016b: T32)

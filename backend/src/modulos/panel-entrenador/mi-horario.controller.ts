@@ -1,10 +1,11 @@
 import { Controller, Get, Header } from '@nestjs/common';
-import type { MiHorario } from '@aquagestion/contratos';
+import type { MiHorario, MisClasesParticulares } from '@aquagestion/contratos';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { exigirAlcanceDelEntrenador } from './alcance';
 import { MiHorarioService } from './mi-horario.service';
+import { MisClasesParticularesService } from './mis-clases-particulares.service';
 
 /**
  * El horario del entrenador (spec 012, criterio 10; HU-18): `GET /api/mi-horario` sin ningún id. El entrenador sale solo de la sesión: un `?entrenadorId=`, `?usuarioId=`,
@@ -14,7 +15,10 @@ import { MiHorarioService } from './mi-horario.service';
  */
 @Controller('mi-horario')
 export class MiHorarioController {
-  constructor(private readonly horario: MiHorarioService) {}
+  constructor(
+    private readonly horario: MiHorarioService,
+    private readonly clasesParticulares: MisClasesParticularesService,
+  ) {}
 
   @Get()
   @Permiso('VER_FICHA_ALUMNO')
@@ -22,5 +26,18 @@ export class MiHorarioController {
   leer(@SesionActual() sesion: SesionVerificada): Promise<MiHorario> {
     exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
     return this.horario.leer(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /**
+   * `GET /api/mi-horario/clases-particulares` (spec 016b, criterio 36; DR-10, DT-19): las clases particulares del entrenador de la sesión, de hoy en adelante. El mismo permiso y el
+   * mismo alcance que `GET /api/mi-horario`: `VER_FICHA_ALUMNO` con `SUS_ALUMNOS`; el administrador y la secretaria reciben 403. Un `?entrenadorId=` se ignora: el entrenador sale de
+   * la sesión. `Cache-Control: no-store`.
+   */
+  @Get('clases-particulares')
+  @Permiso('VER_FICHA_ALUMNO')
+  @Header('Cache-Control', 'no-store')
+  clasesParticularesDelEntrenador(@SesionActual() sesion: SesionVerificada): Promise<MisClasesParticulares> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
+    return this.clasesParticulares.leer(sesion.usuario.academiaId, sesion.usuario.id);
   }
 }

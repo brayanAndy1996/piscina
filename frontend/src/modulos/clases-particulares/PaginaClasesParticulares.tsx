@@ -1,4 +1,4 @@
-import { type ClaseParticular, puede } from '@aquagestion/contratos';
+import { type ClaseParticular, type Permiso, puede } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ESTILO_BOTON } from '../../componentes/ui';
@@ -6,7 +6,9 @@ import { nombreDeLaPersona } from './etiquetas';
 import { useUsuario } from '../sesion/contexto';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { ClasesPorCobrar } from './ClasesPorCobrar';
+import { ClasesPorRegistrar } from './ClasesPorRegistrar';
 import { DialogoCobrarClase } from './DialogoCobrarClase';
+import { DialogoRegistrarAsistencia } from './DialogoRegistrarAsistencia';
 import {
   DialogoAutorizarClase,
   DialogoCancelarClase,
@@ -16,20 +18,22 @@ import {
 import { FormularioClaseParticular } from './FormularioClaseParticular';
 import { type AccionDeGestion, ListaDeClases } from './ListaDeClases';
 
-type Pestana = 'todas' | 'nueva' | 'por-cobrar';
+type Pestana = 'todas' | 'nueva' | 'por-cobrar' | 'por-registrar';
 
-const PESTANAS: readonly { valor: Pestana; texto: string }[] = [
-  { valor: 'todas', texto: 'Todas' },
-  { valor: 'nueva', texto: 'Nueva clase' },
-  { valor: 'por-cobrar', texto: 'Por cobrar' },
+/** Cada pestaña lleva el permiso que la habilita (DT-38): «Todas» y «Nueva clase», la gestión; «Por cobrar», el cobro; «Por registrar», la asistencia. */
+const PESTANAS: readonly { valor: Pestana; texto: string; permiso: Permiso }[] = [
+  { valor: 'todas', texto: 'Todas', permiso: 'AUTORIZAR_CLASES_PARTICULARES' },
+  { valor: 'nueva', texto: 'Nueva clase', permiso: 'AUTORIZAR_CLASES_PARTICULARES' },
+  { valor: 'por-cobrar', texto: 'Por cobrar', permiso: 'COBRAR_CLASE_PARTICULAR' },
+  { valor: 'por-registrar', texto: 'Por registrar', permiso: 'REGISTRAR_ASISTENCIA' },
 ];
 
-type Dialogo = { tipo: AccionDeGestion | 'cobrar'; clase: ClaseParticular };
+type Dialogo = { tipo: AccionDeGestion | 'cobrar' | 'registrar'; clase: ClaseParticular };
 
 /**
- * `/panel/clases-particulares`: las clases particulares (HU-23 y HU-24, spec 016a). El administrador ve «Todas» (la lista con filtros),
- * «Nueva clase» y «Por cobrar»; la secretaria, solo «Por cobrar» (sección 2.1). La web no calcula ni decide nada: la API decide el horario, el
- * choque del entrenador, los estados y el monto.
+ * `/panel/clases-particulares`: las clases particulares (HU-23 y HU-24, spec 016). El administrador ve «Todas» (la lista con filtros),
+ * «Nueva clase», «Por cobrar» y «Por registrar»; la secretaria, «Por cobrar» y «Por registrar» (sección 2.1). La web no calcula ni decide nada:
+ * la API decide el horario, el choque del entrenador, los estados, el monto y la ventana de la asistencia.
  */
 export function PaginaClasesParticulares() {
   return (
@@ -42,8 +46,8 @@ export function PaginaClasesParticulares() {
 function ContenidoClasesParticulares() {
   const usuario = useUsuario();
   const gestiona = puede(usuario.rol, 'AUTORIZAR_CLASES_PARTICULARES');
-  const pestanas = gestiona ? PESTANAS : PESTANAS.filter(({ valor }) => valor === 'por-cobrar');
-  const [pestana, setPestana] = useState<Pestana>(gestiona ? 'todas' : 'por-cobrar');
+  const pestanas = PESTANAS.filter(({ permiso }) => puede(usuario.rol, permiso));
+  const [pestana, setPestana] = useState<Pestana>(pestanas[0]?.valor ?? 'por-cobrar');
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   // Cada alta empieza con un formulario nuevo: otra clave de idempotencia y sin los datos de la anterior.
@@ -66,7 +70,7 @@ function ContenidoClasesParticulares() {
         <div
           role="tablist"
           aria-label="Vistas de las clases particulares"
-          className="grid grid-cols-3 gap-2 sm:max-w-xl"
+          className="grid grid-cols-2 gap-2 sm:max-w-2xl sm:grid-cols-4"
         >
           {pestanas.map(({ valor, texto }) => (
             <button
@@ -127,6 +131,15 @@ function ContenidoClasesParticulares() {
         />
       ) : null}
 
+      {pestana === 'por-registrar' ? (
+        <ClasesPorRegistrar
+          alRegistrar={(clase) => {
+            setAviso(null);
+            setDialogo({ tipo: 'registrar', clase });
+          }}
+        />
+      ) : null}
+
       {dialogo?.tipo === 'editar' ? (
         <DialogoEditarClase key={dialogo.clase.id} clase={dialogo.clase} alCerrar={cerrar} alTerminar={terminar} />
       ) : null}
@@ -141,6 +154,14 @@ function ContenidoClasesParticulares() {
       ) : null}
       {dialogo?.tipo === 'cobrar' ? (
         <DialogoCobrarClase key={dialogo.clase.id} clase={dialogo.clase} alCerrar={cerrar} />
+      ) : null}
+      {dialogo?.tipo === 'registrar' ? (
+        <DialogoRegistrarAsistencia
+          key={dialogo.clase.id}
+          clase={dialogo.clase}
+          alCerrar={cerrar}
+          alTerminar={terminar}
+        />
       ) : null}
     </div>
   );

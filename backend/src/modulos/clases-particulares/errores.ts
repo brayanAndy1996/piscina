@@ -96,3 +96,42 @@ export function fechaOperacionNoValida(): ErrorNegocio {
     'La fecha de la operación no puede ser futura ni anterior al día en que se creó la clase.',
   );
 }
+
+// 016b: la sesión realizada (criterios 30 y 31). Cada uno lleva siempre el mismo mensaje y, si depende del estado, `detalles.estado`.
+
+/** 409: la clase ya tiene su asistencia (criterio 30). Es el mismo código que el de la 009, con otro mensaje: aquí no hay alumno ni «hoy». */
+export function asistenciaYaRegistrada(): ErrorNegocio {
+  return new ErrorNegocio(409, 'ASISTENCIA_YA_REGISTRADA', 'La asistencia de esta clase ya está registrada.');
+}
+
+/** 409: la clase está autorizada pero no pagada: solo se registra una clase pagada (criterio 30, RN-13). */
+export function claseParticularNoPagada(estado: EstadoClaseParticular): ErrorNegocio {
+  return new ErrorNegocio(409, 'CLASE_PARTICULAR_NO_PAGADA', 'La clase todavía no está pagada.', { estado });
+}
+
+/** 409: una clase creada sin autorizar o cancelada no se registra (criterio 30). */
+export function claseParticularNoRegistrable(estado: EstadoClaseParticular): ErrorNegocio {
+  return new ErrorNegocio(
+    409,
+    'CLASE_PARTICULAR_NO_REGISTRABLE',
+    'La asistencia de esta clase no se puede registrar.',
+    {
+      estado,
+    },
+  );
+}
+
+/** 409: la clase todavía no empieza (criterio 31). */
+export function claseNoIniciada(): ErrorNegocio {
+  return new ErrorNegocio(409, 'CLASE_NO_INICIADA', 'La clase todavía no empieza.');
+}
+
+/** 409: después de la clase, el registro necesita un motivo (criterio 31, D-16). */
+export function motivoObligatorio(): ErrorNegocio {
+  return new ErrorNegocio(409, 'MOTIVO_OBLIGATORIO', 'Después de la clase, el registro necesita un motivo.');
+}
+
+/** 409: la hora de llegada falta o no cae dentro de la clase (criterio 31). El mismo código que el del registro posterior de la 009. */
+export function horaFueraDeLaClase(): ErrorNegocio {
+  return new ErrorNegocio(409, 'HORA_FUERA_DE_LA_CLASE', 'La hora de llegada no está dentro de la clase.');
+}

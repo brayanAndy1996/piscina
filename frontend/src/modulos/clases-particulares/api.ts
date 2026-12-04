@@ -7,10 +7,13 @@ import {
   CABECERA_DATOS_PAGO,
   type CrearClaseParticular,
   type DatosComprobante,
+  type RegistrarAsistenciaParticular,
   type ReprogramarClaseParticular,
+  respuestaAsistenciaParticularSchema,
   respuestaClaseParticularSchema,
   respuestaClasesParticularesSchema,
   respuestaClasesPorCobrarSchema,
+  respuestaClasesPorRegistrarSchema,
   respuestaCobroClaseParticularSchema,
   respuestaPersonasParaClaseSchema,
 } from '@aquagestion/contratos';
@@ -86,6 +89,23 @@ export async function subirComprobante({ id, datos, archivo }: { id: string; dat
     archivo.type,
     { [CABECERA_DATOS_PAGO]: jsonParaCabecera(datos) },
     respuestaCobroClaseParticularSchema,
+  );
+  return { ...respuesta.datos, repetida: respuesta.estado === 200 };
+}
+
+/** `GET …/por-registrar` (016b, criterio 35): las pagadas de hoy y de días anteriores, de la más antigua a la más reciente. */
+export async function listarPorRegistrar() {
+  return (await pedirJson(`${base}/por-registrar`, respuestaClasesPorRegistrarSchema)).datos;
+}
+
+/** 201 con la asistencia; 200 con lo mismo si repite la clave (criterio 30). `repetida` dice cuál fue. */
+export async function registrarAsistencia({ id, datos }: { id: string; datos: RegistrarAsistenciaParticular }) {
+  const respuesta = await enviarJson(
+    'POST',
+    ruta(id, '/asistencia'),
+    datos,
+    respuestaAsistenciaParticularSchema,
+    [200, 201],
   );
   return { ...respuesta.datos, repetida: respuesta.estado === 200 };
 }

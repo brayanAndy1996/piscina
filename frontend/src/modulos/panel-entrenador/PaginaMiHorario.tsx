@@ -8,6 +8,7 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { ClasesDelDia } from './ClasesDelDia';
 import { TEXTO_SIN_CLASES_ASIGNADAS, TEXTO_SOLO_LECTURA, mensajeDelHorario } from './etiquetas';
 import { useMiHorario } from './hooks';
+import { MisClasesParticulares } from './MisClasesParticulares';
 import { SemanaDelEntrenador } from './SemanaDelEntrenador';
 
 type Vista = 'hoy' | 'semana';
@@ -104,6 +105,8 @@ function ContenidoMiHorario() {
           Cargando tu horario…
         </p>
       )}
+
+      <MisClasesParticulares />
     </div>
   );
 }

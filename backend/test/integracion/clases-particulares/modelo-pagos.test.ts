@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// A4 aprobado por Bryan el 03/12/2026: la siembra de REALIZADA lleva su asistencia (criterio 29).
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -24,6 +25,7 @@ import {
   leerClasePorId,
   leerPagosDeClases,
   pasosDeAprobacion,
+  pasosDeAsistenciaDeRealizada,
   pasosDeConfirmacion,
   sembrarClase,
   sembrarPersona,
@@ -466,7 +468,10 @@ describe.each(ROLES)('criterio 3: pagos de una clase particular, como %s', (rol)
     it('una clase PAGADA con su pago confirmado se acepta y pasar a REALIZADA conserva la concordancia', async () => {
       const clase = await sembrar('PAGADA');
 
-      await ejecutarTransaccion(rol, contexto(), [pasoClaseA(clase.id, 'REALIZADA')]);
+      await ejecutarTransaccion(rol, contexto(), [
+        ...(await pasosDeAsistenciaDeRealizada(clase, e.adminA.id)),
+        pasoClaseA(clase.id, 'REALIZADA'),
+      ]);
 
       expect((await leerClasePorId(e.A.id, clase.id)).estado).toBe('REALIZADA');
     });

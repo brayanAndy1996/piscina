@@ -18,13 +18,16 @@
   el aislamiento entre academias y la asistencia de la sesión. La validación del horario, las listas y las pantallas no lo
   son.
 - **Estado:** aprobada por Bryan el 30/11/2026: DR-1 a DR-12 según las propuestas y los cambios A1 a A3 a pruebas
-  protegidas. Se entrega en dos partes: 016a y 016b (DR-12).
+  protegidas; después, A4, A5, A6 y DR-13. Se entrega en dos partes: 016a y 016b (DR-12).
   - **016a implementada** (01/12/2026). Ronda adversarial 1 sin fallas críticas ni altas (`rondas.md`). Las DT de la
     implementación (DT-21 a DT-45) están en `plan.md`.
   - **Corrección de 8 pruebas protegidas** por errores de su preparación, aprobada por Bryan (`ff357d5`): choques de
     horario en la propia preparación; un `HEAD` sin sesión, que responde 401 como exige la 007b; un monto `"0"`, que el
     contrato rechaza con 400; un «sin sesión» que mandaba la cookie; y un sembrador que no normalizaba el número de
     operación. Una de ellas cambió su expectativa a lo que dice DR-5: dos `CREADA` que se cruzan no se pueden autorizar.
+  - **016b implementada** (04/12/2026). Ronda adversarial 1 sin fallas críticas ni altas; una media corregida (F-1, DT-59;
+    `rondas.md`). Las DT de la implementación (DT-46 a DT-59) están en `plan.md`. Bryan aprobó A4 (03/12/2026), A5, A6 y
+    DR-13 (04/12/2026).
 - **Entregas (DR-12):** dos, desde esta carpeta y las dos de ruta crítica:
   - **016a · generar, autorizar y cobrar:** criterios 1 a 28, 37 a 39 y 41, y la parte [016a] de 42 y 43.
   - **016b · sesión realizada y panel del entrenador:** criterios 29 a 36 y 40, y la parte [016b] de 37, 42 y 43 (y las
@@ -331,55 +334,70 @@ Además:
 
 ### E. Sesión realizada y panel del entrenador [016b]
 
-29. **La asistencia de la sesión en `asistencias`.** La migración `<marca>_asistencia_particular`: `matricula_id` y
+29. **La asistencia de la sesión en `asistencias`.** La migración `20261203120000_asistencia_particular`: `matricula_id` y
     `clase_id` admiten nulos; suma `clase_particular_id uuid` nulo con la llave compuesta `(academia_id,
     clase_particular_id, alumno_id)` → `clases_particulares (academia_id, id, alumno_id)`; `CHECK
     asistencias_particular_coherente` (sin `clase_particular_id`, `matricula_id` y `clase_id` no nulos, como hoy; con
     él, `tipo = 'PARTICULAR'` y `matricula_id` y `clase_id` nulos); el único parcial
     `asistencias_una_por_clase_particular_key` (`academia_id, clase_particular_id`); y el trigger diferido
-    `clases_particulares_asistencia_coherente`: una clase `REALIZADA` tiene su asistencia y una asistencia con
-    `clase_particular_id` es de una clase `REALIZADA`. Los privilegios de la app no cambian (`INSERT` de la tabla). Las
-    filas `PARTICULAR` con matrícula y clase que ya usan las pruebas de la 009 siguen valiendo (DT-14). Prueba como app y
+    `clases_particulares_asistencia_coherente`: una clase `REALIZADA` tiene exactamente una asistencia con su
+    `clase_particular_id` y una que no está `REALIZADA` no tiene ninguna (las filas `PARTICULAR` sin
+    `clase_particular_id`, DT-14, no cuentan; DT-54). Cierra por defecto, como el del criterio 3 (DT-59, en «Cambios al
+    modelo de datos»). Los privilegios de la app no cambian (`INSERT` de la tabla). Las filas `PARTICULAR` con
+    matrícula y clase que ya usan las pruebas de la 009 siguen valiendo (DT-14). Prueba como app y
     como dueño: con `clase_particular_id` y matrícula, o sin `PARTICULAR` (23514); dos asistencias de la misma clase
     (23505); de una clase de otra academia u otro alumno (23503); una clase `REALIZADA` sin asistencia (23514 al
     confirmar). _(crítico)_ (D-07, RN-16)
 30. **Registrar que la sesión se dio.** `POST /api/clases-particulares/{id}/asistencia` con
-    `registrarAsistenciaParticularSchema` (`{ claveIdempotencia, horaLlegada?, motivo? }`, estricto),
-    `@Permiso('REGISTRAR_ASISTENCIA')`, inserta la asistencia (`tipo` `PARTICULAR`, `metodo` `MANUAL`, `clase_particular_id`,
-    sin matrícula ni clase, `registrado_por` el actor, el estado de llegada con la tolerancia de la academia, D-11) y
-    pasa la clase a `REALIZADA`, en una transacción (actor → alumno → clase → inserción). Responde 201 con
-    `{ claseParticular, asistencia: { fecha, horaLlegada, estadoLlegada, registroPosterior } }`. Errores, en orden:
-    401 → 404 → la clave (la misma, 200 con lo mismo; de otra asistencia, 409 `CLAVE_YA_USADA`) → `REALIZADA`: 409
-    `ASISTENCIA_YA_REGISTRADA` → `AUTORIZADA`: 409 `CLASE_PARTICULAR_NO_PAGADA` → `CREADA` o `CANCELADA`: 409
-    `CLASE_PARTICULAR_NO_REGISTRABLE` con `detalles.estado` → la ventana (criterio 31). No exige mensualidad al día
-    (RN-15 es del plan) ni pasa por el QR. _(crítico)_ (4.4, DR-9)
+    `registrarAsistenciaParticularSchema` (`{ claveIdempotencia, horaLlegada?, motivo? }`, estricto; `horaLlegada`
+    `HH:MM` de 00:00 a 23:59; `motivo` de 3 a 200 caracteres con uno visible; si no, 400 `SOLICITUD_INVALIDA` en el
+    campo), `@Permiso('REGISTRAR_ASISTENCIA')`, inserta la asistencia (`tipo` `PARTICULAR`, `metodo` `MANUAL`,
+    `clase_particular_id`, sin matrícula ni clase, `registrado_por` el actor, `registrado_en` «ahora», el estado de llegada
+    con la tolerancia de la academia, D-11) y pasa la clase a `REALIZADA`, en una transacción (actor → alumno → clase →
+    inserción). Responde 201 con `{ claseParticular, asistencia: { fecha, horaLlegada, estadoLlegada, registroPosterior } }`.
+    Un cuerpo inválido responde 400 antes que el 404, como en el criterio 4 (un cuerpo inválido sobre una clase que no
+    existe, 400). Después, en orden: 401 (actor) → 404 → la clave (la de esta clase, 200 con lo mismo, también cuando la
+    clase ya está `REALIZADA` y la ventana ya pasó; la de otra asistencia de la academia, particular o de una clase
+    grupal, 409 `CLAVE_YA_USADA`) → `REALIZADA`: 409 `ASISTENCIA_YA_REGISTRADA` → `AUTORIZADA`: 409
+    `CLASE_PARTICULAR_NO_PAGADA` → `CREADA` o `CANCELADA`: 409 `CLASE_PARTICULAR_NO_REGISTRABLE` con `detalles.estado`
+    → la ventana (criterio 31). No exige mensualidad al día (RN-15 es del plan) ni pasa por el QR, y no mira el estado de
+    la persona: una clase `PAGADA` de una persona `INACTIVO` se registra igual (DR-13). _(crítico)_ (4.4, DR-9, DR-13)
 31. **Ventana en America/Lima.** Con la ventana `[inicio, fin)` de la 009 (`ventanaDeLaClase`) y `RELOJ`: antes del
-    inicio, 409 `CLASE_NO_INICIADA`; dentro, sin `horaLlegada` ni `motivo` (si vienen, 400), `llegada_en` «ahora» y
-    `registro_posterior` falso; desde el fin, registro posterior (D-16): `motivo` obligatorio (si falta, 409
-    `MOTIVO_OBLIGATORIO`) y `horaLlegada` dentro de `[inicio, fin)` de la clase (si no, 409 `HORA_FUERA_DE_LA_CLASE`),
-    `llegada_en` = fecha + `horaLlegada` en Lima, `registro_posterior` verdadero, sin límite de días. Pruebas con
+    inicio, 409 `CLASE_NO_INICIADA`; dentro, sin `horaLlegada` ni `motivo` (si viene uno de los dos, aunque sea válido,
+    400 `SOLICITUD_INVALIDA` en ese campo, sin escribir), `llegada_en` «ahora» y `registro_posterior` falso; desde el fin,
+    registro posterior (D-16): `motivo` obligatorio (si falta, 409 `MOTIVO_OBLIGATORIO`, que se decide antes que la hora)
+    y `horaLlegada` dentro de `[inicio, fin)` de la clase (si no, o si falta, 409 `HORA_FUERA_DE_LA_CLASE`), `llegada_en`
+    = fecha + `horaLlegada` en Lima, `registro_posterior` verdadero, sin límite de días. «Ahora» y la tolerancia se leen
+    después de bloquear. El estado de llegada compara por minuto (`estadoDeLlegada` de la 009), también con la
+    `horaLlegada` del registro posterior: con 10 minutos, 19:10 es `PUNTUAL` y 19:11, `TARDE`. Pruebas con
     `TZ=Asia/Tokyo` y la clase del 1/12/2026 de 19:00 a 20:00: a `2026-12-02T00:00:00.000Z`, `PUNTUAL`; a
     `00:10:59.999Z`, `PUNTUAL`; a `00:11:00.000Z`, `TARDE`; a `2026-12-01T23:59:59.999Z`, `CLASE_NO_INICIADA`; a
-    `2026-12-02T01:00:00.000Z`, registro posterior. _(crítico)_ (D-11, D-16, RNF-12)
+    `2026-12-02T01:00:00.000Z`, registro posterior; en el posterior, `horaLlegada` 18:59 o 20:00, `HORA_FUERA_DE_LA_CLASE`.
+    _(crítico)_ (D-11, D-16, RNF-12)
 32. **No descuenta ni cuenta para «una por día».** La asistencia `PARTICULAR` no cambia `clases_usadas` de ninguna
     matrícula (RN-14 es del plan); el mismo alumno marca su clase grupal ese día por QR o manual, antes o después, con
     201 (RN-16); la tarea de faltas no la cuenta como asistencia del día ni registra una falta por la particular; las
     consultas del mes (009b, 011 y 012) no la muestran. _(crítico)_ (RN-14, RN-16, D-08)
 33. **Una sola vez, a la vez.** Pruebas deterministas: dos registros de la misma clase con claves distintas (uno 201 y el
-    otro `ASISTENCIA_YA_REGISTRADA`); un registro y una reprogramación (o el registro 201 y la reprogramación
-    `CLASE_PARTICULAR_NO_REPROGRAMABLE`, o la reprogramación primero y el registro con la ventana nueva); un registro y
-    el marcado normal del mismo alumno el mismo día; un registro y la tarea de faltas. Sin `40P01` ni 500. _(crítico)_
+    otro `ASISTENCIA_YA_REGISTRADA`); con la misma clave (uno 201 y el otro 200 con el mismo cuerpo; una asistencia y una
+    auditoría); dos registros de dos clases de la misma persona (los dos 201); un registro y una reprogramación (o el
+    registro 201 y la reprogramación `CLASE_PARTICULAR_NO_REPROGRAMABLE`, o la reprogramación primero y el registro con
+    la ventana nueva); un registro y el marcado normal del mismo alumno el mismo día; un registro y la tarea de faltas.
+    Sin `40P01` ni 500. _(crítico)_
 34. **Auditoría de la sesión.** Cada registro escribe `ASISTENCIA_PARTICULAR_REGISTRADA` (entidad `clase_particular`,
-    `datosDespues: { asistenciaId, fecha, horaLlegada, estadoLlegada, registroPosterior }` y el `motivo` si es
-    posterior), con la IP, sin DNI. Un reintento (200) o un rechazo no audita. _(crítico)_ (RN-22, D-16)
+    `datosDespues: { asistenciaId, fecha, horaLlegada, estadoLlegada, registroPosterior }` y, si es posterior, el
+    `motivo` en la columna `motivo` de la auditoría, como la reprogramación; DT-51), con la IP, sin DNI. Un reintento (200) o un rechazo no audita. _(crítico)_ (RN-22, D-16)
 35. **Por registrar.** `GET /api/clases-particulares/por-registrar` (`REGISTRAR_ASISTENCIA`) responde
-    `{ clasesParticulares, hayMas }` con las `PAGADA` de hoy y de días anteriores, ordenadas por fecha y hora, como mucho
-    200. No escribe ni audita. _(prueba obligatoria)_ (4.4)
+    `{ clasesParticulares, hayMas }` con las `PAGADA` con `fecha` de hoy (en Lima) o anterior, ordenadas por fecha, hora e
+    id, como mucho 200 (`TOPE_DE_CLASES_POR_REGISTRAR`). No mira la ventana: una de hoy que todavía no empieza también
+    aparece, y registrarla responde `CLASE_NO_INICIADA`. No bloquea, no escribe ni audita. _(prueba obligatoria)_ (4.4,
+    DT-52)
 36. **El entrenador ve sus clases particulares.** `GET /api/mi-horario/clases-particulares`, con
     `@Permiso('VER_FICHA_ALUMNO')` y el alcance `SUS_ALUMNOS` (`exigirAlcanceDelEntrenador`, como `GET /api/mi-horario`;
     `ADMIN` y `SECRETARIA`, 403), responde `{ hoy, clasesParticulares }`: las suyas `AUTORIZADA`, `PAGADA` o `REALIZADA`
-    con `fecha ≥ hoy`, ordenadas, cada una con `id`, `fecha`, `horaInicio`, `horaFin`, `estado` y `alumno: { nombres,
-    apellidos, edad, nivel, avisoMedico }` (el booleano de la 012, DR-10). Sin precio, pago, DNI, ficha ni contacto. El
+    con `fecha ≥ hoy` (`hoy`, la fecha de Lima; se compara por fecha, así que una de hoy que ya terminó sigue en la
+    lista), ordenadas por fecha, hora e id, cada una con `id`, `fecha`, `horaInicio`, `horaFin`, `estado` y
+    `alumno: { nombres, apellidos, edad, nivel, avisoMedico }` (el booleano de la 012, DR-10). Sin precio, pago, DNI, ficha ni contacto. El
     entrenador sale de la sesión: `?entrenadorId=` se ignora y las de otro entrenador nunca aparecen. «Sus alumnos»
     (`leerAlumnoDelEntrenador`) no cambia: la ficha de una persona que solo tiene particulares con él responde 404, como
     hoy. `Cache-Control: no-store`. _(crítico)_ (RN-18, RN-21, DR-10)
@@ -395,24 +413,31 @@ Además:
     `respuestaClasesParticularesSchema`, `personaParaClaseSchema` y su respuesta; en `pagos.ts`, `claseParticular?` en
     `pagoPendienteSchema` y en `ticketSchema`, y `plan` y `mes` opcionales en `ticketSchema`, con un `superRefine`: con
     `CLASE_PARTICULAR`, `claseParticular` y sin `plan` ni `mes`; con otro concepto, al revés. **[016b]**
-    `registrarAsistenciaParticularSchema` y `misClasesParticularesSchema`. Todos estrictos. _(prueba obligatoria)_
+    `registrarAsistenciaParticularSchema`, `respuestaAsistenciaParticularSchema`, `respuestaClasesPorRegistrarSchema`
+    (con `TOPE_DE_CLASES_POR_REGISTRAR`) y `misClasesParticularesSchema`, también en `clases-particulares.ts`. Todos
+    estrictos. _(prueba obligatoria)_
 38. **Web del administrador.** `/panel/clases-particulares` dentro de `RequierePermiso` con `COBRAR_CLASE_PARTICULAR`, con
-    la opción «Clases particulares» en el inicio del panel. Las pestañas dependen de `AUTORIZAR_CLASES_PARTICULARES`
-    (DT-38): el administrador ve «Todas» (lista con filtros de fechas y estado), «Nueva clase» (búsqueda de la persona
-    por DNI o nombre, entrenador, fecha, hora, duración y precio, con «Guardar» y «Guardar y autorizar») y «Por cobrar»
-    (criterio 39), y en cada fila de «Todas», «Editar» (creada), «Autorizar», «Reprogramar» y «Cancelar» (con su
-    motivo), según el estado. La secretaria solo ve «Por cobrar», sin barra de pestañas. Los errores de la API se muestran en su campo; `ENTRENADOR_OCUPADO` muestra el
-    choque. La web no calcula ni decide nada: la API decide. _(prueba obligatoria, componentes)_
-39. **Web de recepción.** En `/panel/clases-particulares`, la pestaña «Por cobrar» (la única de la secretaria) lista las
-    autorizadas con su fecha, hora, entrenador, persona y precio, y «Cobrar» abre un diálogo con «Efectivo» (muestra el
-    total y envía `montoMostrado`) o «Yape o transferencia» (foto, número de operación y fecha, como la renovación). Una
-    en verificación muestra «Pago en verificación» y no se cobra; una con el último pago rechazado muestra su motivo.
-    Después del cobro, el enlace al ticket. La bandeja de pagos muestra «Clase particular · fecha y hora» en esos pagos, y
-    el ticket imprime sus líneas (criterio 27). _(prueba obligatoria, componentes)_
-40. **[016b] Web de la sesión y del entrenador.** La pestaña «Por registrar» (`REGISTRAR_ASISTENCIA`) con «Registrar
-    asistencia»: durante la clase, un clic; después, pide la hora de llegada y el motivo. En `/panel/mi-horario`, la
-    sección «Mis clases particulares» (solo lectura, con el aviso médico como en la lista de la clase). _(prueba
+    la opción «Clases particulares» en el inicio del panel. Cada pestaña depende de su permiso (DT-38, DT-56): «Todas» y
+    «Nueva clase», de `AUTORIZAR_CLASES_PARTICULARES`; «Por cobrar», de `COBRAR_CLASE_PARTICULAR`; **[016b]** «Por
+    registrar», de `REGISTRAR_ASISTENCIA` (criterio 40). Con una sola pestaña no hay barra de pestañas. El administrador
+    ve «Todas» (lista con filtros de fechas y estado), «Nueva clase» (búsqueda de la persona por DNI o nombre,
+    entrenador, fecha, hora, duración y precio, con «Guardar» y «Guardar y autorizar»), «Por cobrar» (criterio 39) y
+    «Por registrar», y en cada fila de «Todas», «Editar» (creada), «Autorizar», «Reprogramar» y «Cancelar» (con su
+    motivo), según el estado. La secretaria ve «Por cobrar» y «Por registrar» (A5). Los errores de la API se muestran en
+    su campo; `ENTRENADOR_OCUPADO` muestra el choque. La web no calcula ni decide nada: la API decide. _(prueba
     obligatoria, componentes)_
+39. **Web de recepción.** En `/panel/clases-particulares`, la pestaña «Por cobrar» (de la secretaria y del
+    administrador) lista las autorizadas con su fecha, hora, entrenador, persona y precio, y «Cobrar» abre un diálogo con
+    «Efectivo» (muestra el total y envía `montoMostrado`) o «Yape o transferencia» (foto, número de operación y fecha,
+    como la renovación). Una en verificación muestra «Pago en verificación» y no se cobra; una con el último pago
+    rechazado muestra su motivo. Después del cobro, el enlace al ticket. La bandeja de pagos muestra «Clase particular ·
+    fecha y hora» en esos pagos, y el ticket imprime sus líneas (criterio 27). _(prueba obligatoria, componentes)_
+40. **[016b] Web de la sesión y del entrenador.** La pestaña «Por registrar» (`REGISTRAR_ASISTENCIA`) con «Registrar
+    asistencia»: durante la clase, un clic; después, pide la hora de llegada y el motivo. Una de hoy que todavía no
+    empieza se lista con «Todavía no empieza: empieza a las HH:MM» (DT-57). El modo del diálogo lo sugiere el reloj del
+    navegador en Lima, solo para mostrar; manda la respuesta de la API (con `MOTIVO_OBLIGATORIO` pide la hora y el motivo;
+    DT-55). En `/panel/mi-horario`, la sección «Mis clases particulares» (solo lectura, con el aviso médico como en la
+    lista de la clase; DT-58). _(prueba obligatoria, componentes)_
 41. **Semilla.** En `delfines`, sin auditoría y sin pisar lo editado: una clase particular `AUTORIZADA` (una alumna de
     ejemplo, el entrenador de ejemplo, 15/01/2027 a las 10:00, 60 minutos, S/ 50) y una `CREADA` (un cliente de ejemplo,
     16/01/2027 a las 11:00, 45 minutos, S/ 40). `tiburones` queda sin clases particulares. Prueba no protegida de la
@@ -420,7 +445,8 @@ Además:
 42. **E2E.** `e2e/pruebas/clases-particulares.spec.ts`: el administrador crea y autoriza una clase; la secretaria abre
     la caja, la ve en «Por cobrar», la cobra en efectivo y el ticket muestra «Clase particular»; la clase ya no aparece en
     «Por cobrar» y la caja muestra el ingreso. **[016b]** la secretaria registra la asistencia de una clase pagada ya
-    terminada, con motivo. Siembra por SQL, sin depender de la semilla. _(prueba obligatoria)_
+    terminada, con motivo. Las pestañas que ve cada rol son las del criterio 38 (A5). Siembra por SQL, sin depender de
+    la semilla ni de la hora: el entrenador ve como «Realizada» una clase de mañana sembrada ya `REALIZADA` (A6). _(prueba obligatoria)_
 43. **Documentación.** `docs/arquitectura.md` («Lo que construye la historia 016» y la regla de las clases particulares
     en «Reglas para las historias siguientes»), la guía de Windows («Probar las clases particulares»), `README.md` y la
     nota de la 016 en `specs/backlog.md`. _(revisor)_
@@ -447,6 +473,12 @@ Además:
 - **Alumno con su clase grupal a la misma hora que la particular:** no se valida (DR-5); el administrador lo ve al programar.
 - **Clase grupal creada después a la hora de una particular del mismo entrenador:** la 004 no la rechaza (riesgo aceptado).
 - **Dos clases particulares de la misma persona el mismo día:** se pueden; cada una tiene su asistencia (RN-16).
+- **[016b] La persona se dio de baja (`INACTIVO`) con una clase ya pagada:** la asistencia se registra igual; la clase
+  está pagada y la sesión ocurrió (DR-13). Crear una clase nueva para ella sigue respondiendo `PERSONA_NO_VALIDA` (DR-1).
+- **[016b] Una pagada de hoy que todavía no empieza:** aparece en «Por registrar» con su hora de inicio; registrarla
+  antes de la hora responde `CLASE_NO_INICIADA` (criterio 35).
+- **[016b] Una pagada que nadie registró a tiempo:** sigue en «Por registrar» sin límite de días; se registra después
+  con la hora de llegada y el motivo (criterio 31).
 
 ## Reglas de negocio aplicables
 
@@ -505,8 +537,15 @@ ninguno (DR-8). **Límites públicos:** sin reglas nuevas.
   `pagos_un_abierto_por_clase_particular`, el índice parcial `pagos_academia_id_clase_particular_id_idx` y los
   triggers `pagos_clase_particular_cobrable` y `clases_particulares_pago_coherente`. Sin migración de datos: los pagos
   existentes son todos de matrícula.
-- **[016b] Migración `<marca>_asistencia_particular`** (criterio 29): en `asistencias`, `matricula_id` y `clase_id`
-  nulas, `clase_particular_id` con su llave, el `CHECK`, el único parcial y el trigger diferido.
+- **[016b] Migración `20261203120000_asistencia_particular`** (criterio 29): en `asistencias`, `matricula_id` y
+  `clase_id` nulas, `clase_particular_id` con su llave, el `CHECK`, el único parcial y el trigger diferido.
+- **[016b] Migración `20261204120000_triggers_clase_particular_sin_contexto`** (F-1 de la ronda 1 de la 016b, DT-59):
+  vuelve a crear las funciones de `clases_particulares_pago_coherente` (criterio 3) y
+  `clases_particulares_asistencia_coherente` (criterio 29). Las dos leen la clase bajo la RLS de la transacción; si al
+  confirmar no la ven (el `app.academia_id` se cambió o se vació antes del `COMMIT`), rechazan con 23514 y el nombre de
+  su restricción, en lugar de aceptar. Los conteos de pagos y asistencias corren con la academia de la fila. No cambian
+  tablas, mensajes, firma, `SECURITY INVOKER`, `search_path` ni privilegios. Prueba como app: cambiar el contexto
+  antes del `COMMIT` con una clase incoherente responde 23514.
 
 ## Fuera de alcance
 
@@ -530,7 +569,8 @@ ninguno (DR-8). **Límites públicos:** sin reglas nuevas.
 - **006:** sin cambios: el concepto `CLASE_PARTICULAR` ya existe en la caja, el PDF y la web.
 - **009 [016b]:** `asistencias.matricula_id` y `clase_id` pasan a ser nulas para las filas con `clase_particular_id`
   (criterio 29). El marcado, el registro posterior, la tarea de faltas y la consulta del mes no cambian: ya excluyen
-  `PARTICULAR` o unen con `clases`.
+  `PARTICULAR` o unen con `clases`. Dos ajustes internos: la fila leída por el marcado admite `matricula_id` y
+  `clase_id` nulas, y el marcado con la clave de una asistencia particular responde 409 `CLAVE_YA_USADA` (DT-46, DT-47).
 - **012 [016b]:** ruta nueva bajo `/mi-horario`; `GET /api/mi-horario` y «sus alumnos» no cambian.
 - **015:** confirma DR-7 de 015 (sin códigos en particulares).
 - **A1 (cambio a pruebas protegidas, requiere aprobación).** Las listas exactas suman la tabla `clases_particulares`, el
@@ -546,6 +586,19 @@ ninguno (DR-8). **Límites públicos:** sin reglas nuevas.
   (009): `matricula_id` y `clase_id` pasan a nulas, y la lista exacta de llaves de `asistencias` suma
   `academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)`. Motivo: D-07 (asistencia
   `PARTICULAR`) y 4.4 («se registra la asistencia de esa sesión»); una particular no tiene matrícula ni clase grupal.
+- **A4 (cambio a pruebas protegidas, aprobado por Bryan el 03/12/2026; 016b).** La siembra de clases `REALIZADA` en las
+  pruebas protegidas de la 016a lleva su asistencia, porque el trigger del criterio 29 ya no deja una `REALIZADA` sin
+  ella: `backend/test/utilidades/escenario-clases-particulares.ts`,
+  `backend/test/integracion/clases-particulares/modelo-pagos.test.ts` y `modelo-transiciones.test.ts`, con la nota en
+  la cabecera.
+- **A5 (cambio a pruebas protegidas, aprobado por Bryan el 04/12/2026; 016b).** La E2E de la 016a
+  (`e2e/pruebas/clases-particulares.spec.ts`) espera que el administrador vea «Todas», «Nueva clase», «Por cobrar» y
+  «Por registrar», y la secretaria, «Por cobrar» y «Por registrar» (criterio 38, DT-56). Motivo: la pestaña «Por
+  registrar» de la 016b depende de `REGISTRAR_ASISTENCIA`, que tienen los dos roles (2.1).
+- **A6 (cambio a pruebas protegidas, aprobado por Bryan el 04/12/2026; 016b).** La E2E del registro posterior
+  (`e2e/pruebas/clases-particulares.spec.ts` y `e2e/utilidades/sembrar-clases-particulares.ts`) ya no depende de la
+  hora: la secretaria registra una clase de ayer y el paso del entrenador usa una clase de mañana sembrada ya
+  `REALIZADA`, en lugar de una de hoy que solo existía después de las 08:31 de Lima (sugerencia de la revisión).
 - El test-writer comprueba antes si otra prueba protegida fija `PREFIJOS_SIN_HEAD`, las claves de `pagoPendienteSchema`
   o `ticketSchema`, la obligatoriedad de `plan` y `mes` del ticket, la lista de acciones de auditoría o la idea de que
   «un `CLIENTE` no tiene pagos confirmados». Si alguna lo fija, para y avisa: sería otro cambio A que aprueba Bryan.
@@ -576,7 +629,9 @@ ticket), DT-10 (choque serializado con la fila del entrenador), DT-11 (búsqueda
 (acciones de auditoría), DT-17 (rangos de fechas), DT-18 (orden de bloqueos), DT-19 (ruta del entrenador bajo
 `/mi-horario`) y DT-20 (E2E). De la implementación de la 016a, DT-21 a DT-42; y del orquestador, después de la ronda 1,
 DT-43 (extremos del rango de la lista), DT-44 (lectura del entrenador antes del actor en `editar` y `autorizar`) y
-DT-45 (`parametroCrudo` común), todas en `plan.md`.
+DT-45 (`parametroCrudo` común). De la implementación de la 016b, DT-46 a DT-58, y del orquestador, después de su ronda 1,
+DT-59 (triggers diferidos que no ven la fila rechazan). Todas en `plan.md`. De Bryan, además de DR-1 a DR-12, DR-13
+(abajo).
 
 ## Preguntas abiertas
 
@@ -638,6 +693,11 @@ Para Bryan, en una sola tanda. Cada una con la propuesta del especificador, que 
   mostrar al alumno sus clases particulares en su panel (cambia la 011).
 - **DR-12. ¿Una o dos entregas?** **Propuesta:** dos, desde esta carpeta: 016a (generar, autorizar y cobrar; lo que
   cuesta dinero) y 016b (asistencia de la sesión y panel del entrenador; necesita A3). **Alternativa:** una sola entrega.
+- **DR-13. ¿Se registra la sesión de una persona dada de baja?** (016b; observación de la ronda 1 de la 016b.)
+  **Decidida por Bryan el 04/12/2026:** sí. Una clase particular `PAGADA` se registra aunque la persona esté
+  `INACTIVO`: la clase ya está pagada y la sesión ocurrió (criterio 30). DR-1 sigue valiendo para crear y editar.
+  **Alternativa descartada:** rechazar el registro con `PERSONA_NO_VALIDA`, lo que dejaría la clase pagada sin poder
+  pasar a `REALIZADA`.
 
 ## Reglas para las historias siguientes
 
@@ -646,6 +706,10 @@ Para Bryan, en una sola tanda. Cada una con la propuesta del especificador, que 
 - **Orden de bloqueos:** `clases_particulares` va después de `matriculas` y antes de `pagos` (criterio 26).
 - **Asistencias sin clase grupal [016b]:** `clase_id` y `matricula_id` pueden ser nulas solo en las `PARTICULAR`; la 018
   y la 020 escriben sus asistencias con clase y matrícula (criterio 29).
+- **Triggers diferidos bajo RLS (DT-59):** un trigger de restricción diferido que lee una fila bajo la RLS de la
+  transacción rechaza (23514, con el nombre de su restricción) si al confirmar no la ve, en vez de aceptarla: corre con
+  el `app.academia_id` vigente en el `COMMIT`, que el rol de la app puede haber cambiado. Toda historia que agregue uno
+  lo prueba cambiando el contexto antes del `COMMIT`.
 - **019 (pagos a entrenadores):** las clases particulares que dio un entrenador sirven de referencia, pero el sistema no
   calcula sueldos (D-02); la 019 no lee precios de particulares para proponer montos.
 - **Fase 3 (reportes):** el R10 lee `clases_particulares` con sus pagos y su asistencia.

@@ -11,10 +11,12 @@ interface Propiedades {
   acciones: ReactNode;
   /** El día de hoy en Lima: una clase autorizada cuya fecha ya pasó sigue en «Por cobrar» y se avisa. */
   hoy: string;
+  /** Una línea de contexto debajo del precio (por ejemplo, en «Por registrar», dónde está la clase respecto de ahora). */
+  nota?: ReactNode;
 }
 
 /** Una clase particular en la lista del administrador y en «Por cobrar»: la persona, el horario, el precio, su estado y sus botones. */
-export function TarjetaDeClase({ clase, acciones, hoy }: Propiedades) {
+export function TarjetaDeClase({ clase, acciones, hoy, nota }: Propiedades) {
   const insignia = insigniaDeEstado(clase);
   const rechazo = motivoDeRechazo(clase);
   const fechaPasada = clase.estado === 'AUTORIZADA' && clase.fecha < hoy;
@@ -45,6 +47,7 @@ export function TarjetaDeClase({ clase, acciones, hoy }: Propiedades) {
               {clase.ultimoPago.numeroTicket !== null ? ` · ticket N.º ${clase.ultimoPago.numeroTicket}` : ''}.
             </p>
           ) : null}
+          {nota ? <p className="text-sm text-slate-700">{nota}</p> : null}
           {rechazo ? (
             <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
               El último comprobante se rechazó: {rechazo}

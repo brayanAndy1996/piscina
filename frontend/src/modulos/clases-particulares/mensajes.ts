@@ -159,3 +159,52 @@ export function esCobroDeClaseSinSalida(error: unknown): boolean {
     )
   );
 }
+
+// 016b: la sesión realizada (criterios 30 y 31). Los errores de la ventana los decide la API con su reloj; la web solo los dice.
+
+const detallesDeEstadoSchema = z.looseObject({ estado: z.string().optional() });
+
+/** Lo que se dice de una asistencia que no se pudo registrar (criterios 30 y 31). */
+export function mensajeDeAsistenciaParticular(error: unknown): string {
+  if (esErrorDeApi(error, 409, 'ASISTENCIA_YA_REGISTRADA')) {
+    return 'La asistencia de esta clase ya está registrada. Actualizamos la lista.';
+  }
+  if (esErrorDeApi(error, 409, 'CLASE_PARTICULAR_NO_PAGADA')) {
+    return 'La clase todavía no está pagada: primero se cobra en «Por cobrar». Actualizamos la lista.';
+  }
+  if (esErrorDeApi(error, 409, 'CLASE_PARTICULAR_NO_REGISTRABLE')) {
+    const estado = detallesDeEstadoSchema.safeParse(error.detalles);
+    return estado.success && estado.data.estado === 'CANCELADA'
+      ? 'La clase se canceló: no se registra su asistencia. Actualizamos la lista.'
+      : 'La clase todavía no está autorizada ni pagada: no se registra su asistencia. Actualizamos la lista.';
+  }
+  if (esErrorDeApi(error, 409, 'CLASE_NO_INICIADA')) {
+    return 'La clase todavía no empieza. Podrás registrar su asistencia desde la hora de inicio.';
+  }
+  if (esErrorDeApi(error, 409, 'MOTIVO_OBLIGATORIO')) {
+    return 'La clase ya terminó. Escribe la hora en que llegó la persona y el motivo del registro posterior.';
+  }
+  if (esErrorDeApi(error, 409, 'HORA_FUERA_DE_LA_CLASE')) {
+    return 'La hora de llegada tiene que estar dentro del horario de la clase.';
+  }
+  if (esErrorDeApi(error, 409, 'CLAVE_YA_USADA')) {
+    return 'Este registro ya se había hecho con otros datos. Actualizamos la lista: revisa cómo quedó.';
+  }
+  if (esErrorDeApi(error, 404)) return 'La clase ya no existe o no es de tu academia. Actualizamos la lista.';
+  if (esErrorDeApi(error, 403)) return 'No tienes permiso para registrar la asistencia de las clases particulares.';
+  return mensajeGeneral(error);
+}
+
+/** Un registro al que no tiene sentido volver a pedir desde el mismo diálogo: la clase ya no se puede registrar o no existe. */
+export function esAsistenciaParticularSinSalida(error: unknown): boolean {
+  return (
+    esErrorDeApi(error, 404) ||
+    esErrorDeApi(error, 403) ||
+    [
+      'ASISTENCIA_YA_REGISTRADA',
+      'CLASE_PARTICULAR_NO_PAGADA',
+      'CLASE_PARTICULAR_NO_REGISTRABLE',
+      'CLAVE_YA_USADA',
+    ].some((codigo) => esErrorDeApi(error, 409, codigo))
+  );
+}

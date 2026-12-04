@@ -138,6 +138,23 @@ export async function leerClasesPorCobrar(
   return { clases: filas.slice(0, tope).map(aClaseParticular), hayMas: filas.length > tope };
 }
 
+/**
+ * Las clases `PAGADA` de la academia con `fecha` de hoy o anterior (criterio 35, 016b), de la más antigua a la más próxima: como mucho `tope`. `hoy` es la fecha de Lima
+ * (`AAAA-MM-DD`) que calcula quien llama; una clase de hoy que todavía no empieza también está (el estado y la ventana los decide el registro, no la lista).
+ */
+export async function leerClasesPorRegistrar(
+  tx: TransaccionAcademia,
+  hoy: string,
+  tope: number,
+): Promise<{ clases: ClaseParticular[]; hayMas: boolean }> {
+  const filas = await leerFilas(
+    tx,
+    sql`AND cp.estado = 'PAGADA'::estado_clase_particular AND cp.fecha <= ${hoy}::date`,
+    tope,
+  );
+  return { clases: filas.slice(0, tope).map(aClaseParticular), hayMas: filas.length > tope };
+}
+
 /** Cuántas personas devuelve la búsqueda como máximo (criterio 7); se piden 21 para saber si hay más. */
 const TOPE_DE_PERSONAS = 20;
 
