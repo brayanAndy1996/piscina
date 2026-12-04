@@ -21,6 +21,7 @@ const MENSAJES_DE_RECHAZO: Readonly<Record<CodigoRechazoAsistencia, string>> = {
   MENSUALIDAD_NO_VIGENTE: 'El alumno no tiene una mensualidad vigente.',
   SIN_CLASES_RESTANTES: 'El alumno no tiene clases restantes en su mensualidad.',
   FUERA_DE_HORARIO: 'El alumno está fuera del horario de su clase.',
+  CLASE_CERRADA: 'La piscina está cerrada a esta hora.',
   CLASE_NO_INCLUIDA: 'La clase de hoy no está incluida en la mensualidad del alumno.',
   FECHA_NO_PERMITIDA: 'La fecha debe ser de este mes y no puede ser posterior a hoy.',
   CLASE_NO_TERMINADA: 'La clase todavía no terminó.',

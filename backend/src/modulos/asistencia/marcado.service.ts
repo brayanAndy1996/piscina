@@ -18,6 +18,7 @@ import { alumnoNoEncontrado, leerFotoComoData } from '../alumnos';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
+import { bloquearCierresCompartido, leerCierresVigentesDelDia, ocurrenciaCerrada } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { decidirMarcado, decidirPosterior } from './dominio/validaciones';
 import { dentroDeLaVentana, diaIsoEnLima, ventanaDeLaClase } from './dominio/ventana';
@@ -98,7 +99,7 @@ type SalidaDeLaTransaccion =
  * El marcado de asistencia por QR y manual (spec 009a, criterios 2 a 18; HU-14, HU-15, RN-14 a RN-16, D-11, D-16). La academia sale siempre de la
  * sesión. Un solo caso de uso, en una sola transacción de la academia y en este orden (criterio 14):
  *
- * 1. `bloquearActorVigente` (401 antes que cualquier 404 o 409).
+ * 1. `bloquearActorVigente` (401 antes que cualquier 404 o 409) y el consultivo compartido de los cierres (017a, DT-16): ningún cierre se registra ni se anula mientras se decide.
  * 2. El alumno con `FOR SHARE`, por token (solo `tokenDelContenidoQr` y `(academia, qr_token)`; DT-4) o por id: sin fila, 404.
  * 3. La clave de idempotencia: ya usada por el mismo alumno, 200 con la misma asistencia; por otro, 409 `CLAVE_YA_USADA`.
  * 4. La matrícula del día con `FOR UPDATE` (DT-5), el punto de orden del descuento y de «una por día». Con ella tomada se vuelve a mirar la clave:
@@ -171,6 +172,8 @@ export class MarcadoService {
 
     // 1. El actor sigue vigente: su 401 gana a cualquier 404 o 409 (criterio 6).
     await bloquearActorVigente(tx, { id: actor.id, versionToken: actor.versionToken }, { registro: this.registro, ip });
+    // 1b. El consultivo compartido de los cierres (017a, criterio 16, DT-16): antes de cualquier otra fila. Un cierre que se está registrando o anulando se espera aquí y se ve confirmado después.
+    await bloquearCierresCompartido(tx);
 
     // 2. El alumno, con `FOR SHARE` (criterio 14).
     const alumno = await this.bloquearAlumno(tx, entrada, token);
@@ -209,6 +212,10 @@ export class MarcadoService {
           creadaEn: matricula.creado_en,
         }
       : null;
+    // Los cierres vigentes de ese día, leídos después de tomar el compartido y de «ahora» (criterio 13): la ocurrencia de la clase del día cae en alguno.
+    const claseCerrada =
+      clase !== null &&
+      ocurrenciaCerrada(dia, clase.hora_inicio, clase.hora_fin, await leerCierresVigentesDelDia(tx, dia));
     const claseDelRechazo = clase ? { horaInicio: clase.hora_inicio, horaFin: clase.hora_fin } : null;
     // Para decidir, la clase suma cuándo entró a la matrícula (010c, criterio 38); la respuesta no la lleva.
     const claseParaDecidir = clase
@@ -227,6 +234,7 @@ export class MarcadoService {
             yaTieneAsistencia: asistenciaDelDia !== null,
             matricula: datosDeLaMatricula,
             clase: claseParaDecidir,
+            claseCerrada,
           })
         : decidirMarcado({
             ahora,
@@ -237,6 +245,7 @@ export class MarcadoService {
             matricula: datosDeLaMatricula,
             pagoEnVerificacion,
             claseDeHoy: claseParaDecidir,
+            claseCerrada,
           });
 
     if (decision.tipo === 'RECHAZO') {

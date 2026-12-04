@@ -9,6 +9,7 @@ import {
   type TransaccionAcademia,
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
+import { bloquearCierresCompartido } from '../cierres';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
@@ -96,6 +97,8 @@ export class FaltasService {
     const bloqueo = await tx.cliente.$queryRaw<{ tomado: boolean }[]>`
       SELECT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended('faltas:' || ${tx.academiaId}::text, 0)) AS tomado`;
     if (bloqueo[0]?.tomado !== true) return null;
+    // Después, el consultivo compartido de los cierres (017a, criterio 16, DT-16): antes de cualquier fila. Un cierre que se está registrando se espera aquí y se ve confirmado en `candidatos`.
+    await bloquearCierresCompartido(tx);
 
     const candidatos = await tx.cliente.$queryRaw<{ alumno_id: string; matricula_id: string }[]>(
       sql`SELECT alumno_id::text AS alumno_id, matricula_id::text AS matricula_id FROM (${this.candidatos(tx.academiaId, fechas, ahora)}) AS candidatos`,
@@ -134,7 +137,8 @@ export class FaltasService {
    * - la ocurrencia ya terminó (`fin <= ahora`, con la fecha y la hora en America/Lima: DR-1);
    * - está incluida en la mensualidad (su inicio es posterior a `matriculas.creado_en`, DT-14, y a `matricula_clases.agregada_en` si la clase entró con un cambio de horario, criterio 38 de 010c) y su inicio no es anterior a la confirmación del pago
    *   (`verificado_en` del pago `CONFIRMADO`; sin pago confirmado no hay falta);
-   * - el alumno no tiene ninguna asistencia de ese día (salvo las `PARTICULAR`), le quedan clases y no está `INACTIVO` (DR-4).
+   * - el alumno no tiene ninguna asistencia de ese día (salvo las `PARTICULAR`), le quedan clases y no está `INACTIVO` (DR-4);
+   * - la ocurrencia no está cerrada: ningún cierre `VIGENTE` de la academia en esa fecha se cruza con la clase (017a, criterio 15, D-08).
    */
   private candidatos(academiaId: string, fechas: readonly string[], ahora: Date): Fragmento {
     return sql`
@@ -158,6 +162,10 @@ export class FaltasService {
          AND ((f.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') >= p.verificado_en
          AND NOT EXISTS (
                SELECT 1 FROM asistencias s
-                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo <> 'PARTICULAR')`;
+                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo <> 'PARTICULAR')
+         AND NOT EXISTS (
+               SELECT 1 FROM cierres z
+                WHERE z.academia_id = m.academia_id AND z.fecha = f.fecha AND z.estado = 'VIGENTE'
+                  AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin)))`;
   }
 }
