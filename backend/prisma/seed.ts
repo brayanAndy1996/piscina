@@ -807,7 +807,7 @@ async function sembrar(): Promise<number> {
           ? `Clases particulares de ejemplo agregadas a delfines: ${clasesParticularesCreadas}`
           : 'Las clases particulares de ejemplo de delfines ya existían',
     );
-    // Los cierres de ejemplo (spec 017a, criterio 21): claves fijas, `ON CONFLICT DO NOTHING`; sin auditoría.
+    // Los cierres de ejemplo (spec 017a, criterio 21): clave fija; `WHERE NOT EXISTS` porque el trigger de superposición corre antes de `ON CONFLICT`; sin auditoría.
     let cierresCreados = 0;
     for (const ejemplo of administradorId ? CIERRES_DE_EJEMPLO : []) {
       const creados = await enAcademia(
@@ -816,8 +816,10 @@ async function sembrar(): Promise<number> {
         (tx) => tx.$queryRaw<{ id: string }[]>`
           INSERT INTO cierres (id, academia_id, fecha, todo_el_dia, hora_inicio, hora_fin, motivo, detalle, estado, registrado_por, registrado_en,
                                clave_idempotencia, actualizado_en)
-          VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${ejemplo.fecha}::date, true, NULL, NULL, ${ejemplo.motivo}::motivo_cierre, ${ejemplo.detalle},
-                  'VIGENTE'::estado_cierre, ${administradorId}::uuid, ${ahora}::timestamptz, ${ejemplo.claveIdempotencia}::uuid, ${ahora}::timestamptz)
+          SELECT gen_random_uuid(), ${delfinesId}::uuid, ${ejemplo.fecha}::date, true, NULL, NULL, ${ejemplo.motivo}::motivo_cierre, ${ejemplo.detalle},
+                 'VIGENTE'::estado_cierre, ${administradorId}::uuid, ${ahora}::timestamptz, ${ejemplo.claveIdempotencia}::uuid, ${ahora}::timestamptz
+           WHERE NOT EXISTS (SELECT 1 FROM cierres WHERE academia_id = ${delfinesId}::uuid AND clave_idempotencia = ${ejemplo.claveIdempotencia}::uuid)
+             AND NOT EXISTS (SELECT 1 FROM cierres WHERE academia_id = ${delfinesId}::uuid AND fecha = ${ejemplo.fecha}::date AND estado = 'VIGENTE'::estado_cierre)
           ON CONFLICT (academia_id, clave_idempotencia) DO NOTHING
           RETURNING id::text AS id`,
       );

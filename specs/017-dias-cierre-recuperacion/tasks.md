@@ -44,7 +44,7 @@ la 017b, por la deuda (a) de la 010d).
 - [ ] T13 · backend · `asistencia`: compartido en marcado, posterior y tarea; `CLASE_CERRADA`; faltas sin lo cerrado
   (criterios 13 a 16).
 - [ ] T14 · backend · `clases-particulares`: compartido y `HORARIO_CERRADO` (criterio 17).
-- [ ] T15 · backend · Lo existente que no cambia (pruebas no protegidas) y semilla con su prueba (criterios 18 y 21).
+- [x] T15 · backend · Lo existente que no cambia (pruebas no protegidas) y semilla con su prueba (criterios 18 y 21).
 - [ ] T16 · frontend · `/panel/cierres` y su detalle, formulario y anulación; mensaje `CLASE_CERRADA` en asistencia
   (criterio 20).
 - [ ] T17 · test-writer · E2E de cierres y su sembrador (criterio 21).
