@@ -59,6 +59,13 @@ const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/clases-particulares',
   },
   {
+    permiso: 'REGISTRAR_DIAS_CIERRE',
+    texto: 'Días de cierre',
+    descripcion:
+      'Registra los feriados y los cierres por mantenimiento de la piscina, mira qué clases y alumnos afectan y anúlalos antes de que empiecen.',
+    ruta: () => '/panel/cierres',
+  },
+  {
     permiso: 'MODIFICAR_HORARIO_ALUMNO',
     texto: 'Cambios de nivel',
     descripcion:

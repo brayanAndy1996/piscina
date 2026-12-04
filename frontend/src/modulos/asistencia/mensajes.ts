@@ -28,6 +28,7 @@ export const MOTIVO_DE_RECHAZO: Readonly<Record<CodigoRechazoAsistencia, string>
   MENSUALIDAD_NO_VIGENTE: 'No tiene una mensualidad vigente.',
   SIN_CLASES_RESTANTES: 'No le quedan clases en su mensualidad.',
   FUERA_DE_HORARIO: 'Está fuera del horario de su clase.',
+  CLASE_CERRADA: 'La piscina está cerrada a esta hora.',
   CLASE_NO_INCLUIDA: 'La clase de hoy no está incluida en su mensualidad.',
   ASISTENCIA_YA_REGISTRADA: 'Ya registró su asistencia de hoy.',
   // Los tres del registro posterior (009b, criterio 28): los usa el diálogo de la sección «Asistencia» del alumno.
@@ -51,9 +52,10 @@ export function detalleDeRechazo(
       ? `Marcó a las ${previa.horaLlegada} (${ETIQUETA_ESTADO_LLEGADA[previa.estadoLlegada]}, ${ETIQUETA_METODO[previa.metodo]}).`
       : null;
   }
-  if (codigo === 'FUERA_DE_HORARIO' || codigo === 'CLASE_NO_INCLUIDA') {
+  if (codigo === 'FUERA_DE_HORARIO' || codigo === 'CLASE_NO_INCLUIDA' || codigo === 'CLASE_CERRADA') {
     const clase = rechazo.claseDeHoy;
     if (!clase) return 'Hoy no tiene clase.';
+    if (codigo === 'CLASE_CERRADA') return `Su clase de hoy es de ${clase.horaInicio} a ${clase.horaFin}.`;
     if (codigo === 'CLASE_NO_INCLUIDA') return `Su clase de hoy es de ${clase.horaInicio} a ${clase.horaFin}.`;
     if (horaLocal < clase.horaInicio) return `Su clase empieza a las ${clase.horaInicio}.`;
     if (horaLocal >= clase.horaFin) return `Su clase de hoy fue de ${clase.horaInicio} a ${clase.horaFin}.`;
@@ -97,6 +99,7 @@ const MOTIVO_DE_RECHAZO_POSTERIOR: Readonly<Partial<Record<CodigoRechazoAsistenc
   MENSUALIDAD_NO_VIGENTE: 'El alumno no tenía una mensualidad vigente ese día.',
   FUERA_DE_HORARIO: 'El alumno no tiene clase ese día.',
   CLASE_NO_INCLUIDA: 'La clase de ese día no está incluida en su mensualidad.',
+  CLASE_CERRADA: 'La piscina estuvo cerrada a la hora de la clase de ese día.',
 };
 
 /** El campo del diálogo al que pertenece un rechazo: la fecha, la hora o ninguno (se muestra arriba, para todo el diálogo). */
