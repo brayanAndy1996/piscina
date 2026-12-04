@@ -14,11 +14,12 @@ import type { TransaccionAcademia } from '../../infraestructura/prisma';
  */
 
 export async function bloquearCierresExclusivo(tx: TransaccionAcademia): Promise<void> {
-  await tx.cliente.$queryRaw`
-    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('cierres:' || ${tx.academiaId}::text, 0))`;
+  // `$executeRaw` y no `$queryRaw`: la función devuelve `void`, que Prisma no sabe leer.
+  await tx.cliente.$executeRaw`
+    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`cierres:${tx.academiaId}`}::text, 0))`;
 }
 
 export async function bloquearCierresCompartido(tx: TransaccionAcademia): Promise<void> {
-  await tx.cliente.$queryRaw`
-    SELECT pg_catalog.pg_advisory_xact_lock_shared(pg_catalog.hashtextextended('cierres:' || ${tx.academiaId}::text, 0))`;
+  await tx.cliente.$executeRaw`
+    SELECT pg_catalog.pg_advisory_xact_lock_shared(pg_catalog.hashtextextended(${`cierres:${tx.academiaId}`}::text, 0))`;
 }

@@ -194,7 +194,8 @@ export async function leerClasesAfectadas(
      ORDER BY c.hora_inicio, c.nivel, c.id`;
   if (clases.length === 0) return [];
   const alumnos = await tx.cliente.$queryRaw<FilaDeAlumnoAfectado[]>`
-    SELECT DISTINCT mc.clase_id::text AS clase_id, a.id::text AS id, a.nombres, a.apellidos, (m.estado = 'RESERVADA'::estado_matricula) AS pago_pendiente
+    SELECT DISTINCT mc.clase_id::text AS clase_id, a.id::text AS id, a.nombres, a.apellidos, (m.estado = 'RESERVADA'::estado_matricula) AS pago_pendiente,
+           a.id AS orden_id
       FROM matricula_clases mc
       JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
       JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
