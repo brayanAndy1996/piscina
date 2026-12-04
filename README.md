@@ -442,7 +442,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** lo mismo que la 016a (códigos de descuento, devoluciones, pago desde el enlace de seguimiento y la clase en el panel del alumno y del apoderado).
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases particulares» en la guía, que cubre el registro de la sesión y «Mis clases particulares». Todavía no está probada en la PC de Windows de Bryan.
 
-**017a · Días de cierre** está implementada (04/12/2026), en revisión de PR. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+**017a · Días de cierre** está implementada (04/12/2026) y unida a `main` (PR #32). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Registrar un cierre:** en **/panel/cierres**, el administrador registra un día completo o una franja de horas en punto, de 08:00 a 20:00, con su motivo (feriado, mantenimiento u otro) y un detalle. Solo se registra hacia adelante, y no se cruza con otro cierre vigente.
 - **Ver lo que afecta:** cada cierre muestra sus clases afectadas, y su detalle lista esas clases con sus alumnos y las clases particulares que se cruzan.
