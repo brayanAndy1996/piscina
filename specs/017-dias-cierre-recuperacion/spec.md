@@ -471,6 +471,10 @@ cambia la de faltas.
   la persona se siembra antes de la instantánea, porque la propia prueba la insertaba entre las dos fotos.
 - **A4 (corrección de preparación, aprobada por Bryan el 04/12/2026).** `backend/test/integracion/cierres/anular.test.ts`:
   la franja ya empezada no se cruza con el cierre de todo el día, que el criterio 2 (DR-2) prohíbe.
+- **A5 (017b, aprobado por Bryan el 04/12/2026).** Dos pruebas protegidas de la 017a: la lista exacta de claves del ítem
+  de la lista en `backend/test/integracion/cierres/lista-y-detalle.test.ts` suma `clasesSinRecuperacion` (criterio 11), y
+  `vaciarCierres()` de `backend/test/utilidades/escenario-cierres.ts` trunca `recuperaciones_cierre, cierres` juntas,
+  porque la llave de `recuperaciones_cierre` impide truncar `cierres` sola.
 - El test-writer comprueba antes si otra prueba protegida fija la lista de triggers de `asistencias` o `inasistencias`,
   la tabla de validaciones del criterio 7 de la 009, el orden de bloqueos del marcado, las claves de
   `resultadoAsistenciaSchema` o de los registros del mes cuando no hay recuperación, `PREFIJOS_SIN_HEAD`, la lista de
