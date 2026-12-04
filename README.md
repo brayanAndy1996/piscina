@@ -397,7 +397,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** los videos (014b) y los pagos a entrenadores (019); las fotos llegaron con la 014a. La deuda de la 013 está en `specs/backlog.md`, en la nota de la 013: F-1 y F-2 (dos bajas sobre la base de datos), F-3 (una pregunta para Bryan sobre los tiempos) y lo demás.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido y el alumno de **AQ-SM0001** cobrado, como en la 012, sigue «Probar las evaluaciones» en la guía: el entrenador `10000003` evalúa y recomienda, la secretaria `10000002` aprueba, y Valeria (`20000001`) ve su progreso en **Mi progreso**. Todavía no está probada en la PC de Windows de Bryan.
 
-**014a · Multimedia: fotos, consentimiento de imagen y galería** está implementada (30/11/2026), pendiente de unir a `main`. Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera, con una falla alta corregida; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
+**014a · Multimedia: fotos, consentimiento de imagen y galería** está implementada (30/11/2026) y unida a `main` (PR #27). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera, con una falla alta corregida; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Fotos por alumno y mes:** el entrenador sube fotos de sus alumnos (JPG o PNG de hasta 5 MB; la web achica las más grandes antes de subirlas). Son 20 por alumno y mes como máximo, sumando las de todos los que suben. La API las guarda como JPEG de 1 600 píxeles de lado y una miniatura de 400, sin metadatos.
 - **Consentimiento de imagen:** sin autorización de uso de imagen no se sube nada. La secretaria o el administrador la registran o la retiran en la ficha del alumno; al retirarla se borran todas sus fotos, después de un aviso.
@@ -409,7 +409,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** los videos (014b), que van en su propia carpeta junto con el hosting. Las fotos no se borran solas por antigüedad (DR-8). La deuda de la 014 está en `specs/backlog.md`, en la nota de la 014: el tiempo límite de las escrituras del almacén (F-4) y la memoria con subidas en paralelo (F-2), para la 014b.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las fotos» en la guía: la secretaria `10000002` registra la autorización de Valeria (`20000001`), el entrenador `10000003` sube una foto y Valeria la ve en **Mis fotos**. Todavía no está probada en la PC de Windows de Bryan.
 
-**015 · Códigos de descuento** está implementada (30/11/2026), pendiente de unir a `main`. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+**015 · Códigos de descuento** está implementada (30/11/2026) y unida a `main` (PR #29). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Códigos del administrador** (`/panel/descuentos`, solo para el administrador): un texto de 4 a 20 letras y números (`verano-10` se guarda como `VERANO10`), un porcentaje entero de 1 a 99 % o un monto fijo en soles, las fechas de vigencia, los usos máximos, un límite opcional por alumno y los planes a los que aplica. Un código no se borra: se desactiva y se reactiva. La lista muestra su estado (**Vigente**, **Programado**, **Vencido**, **Agotado** o **Inactivo**), sus usos y lo que descontó.
 - **Al inscribirse:** el formulario público tiene el campo **Código de descuento** en el resumen, con **Aplicar** y **Quitar**. La persona ve el precio, el descuento y el total, y paga ese total en recepción.
@@ -422,7 +422,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** los códigos en clases particulares (no los llevan: DR-7 de 015, confirmado en la 016) y en el enlace de seguimiento; el reporte R9 y el filtro por código (Fase 3); el desglose del IGV del descuento, con la facturación SUNAT (D-09); y la beca completa de S/ 0, que queda para otra historia. La deuda de la 015 está en `specs/backlog.md`, en la nota de la 015.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los códigos de descuento» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
-**016a · Clases particulares: generar, autorizar y cobrar** está implementada (01/12/2026), pendiente de unir a `main`. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+**016a · Clases particulares: generar, autorizar y cobrar** está implementada (01/12/2026) y unida a `main` (PR #30). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Gestión del administrador** (`/panel/clases-particulares`, solo para el administrador): busca a la persona por DNI o nombre (un alumno o un cliente, no una persona dada de baja), elige entrenador, fecha, hora, duración y precio en soles enteros, y guarda la clase como **Creada** o la deja **Autorizada** con **Guardar y autorizar**. Una creada se edita, se autoriza o se cancela; una autorizada se reprograma o se cancela; una pagada solo se reprograma.
 - **Choque del entrenador:** no se puede programar una clase que se cruce con otra clase particular del entrenador (no cancelada) ni con sus clases grupales activas del mismo día de la semana.
@@ -432,7 +432,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** sin códigos de descuento (DR-7 de 015), sin devoluciones ni cancelar una pagada (DR-7), sin pago desde el enlace de seguimiento (DR-8) y sin la clase en el panel del alumno y del apoderado (DR-11). La deuda de la 016 está en `specs/backlog.md`, en la nota de la 016.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases particulares» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
-**016b · Clases particulares: sesión realizada y panel del entrenador** está implementada (04/12/2026), en revisión de PR. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+**016b · Clases particulares: sesión realizada y panel del entrenador** está implementada (04/12/2026) y unida a `main` (PR #31). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Registrar que la sesión se dio:** en **/panel/clases-particulares**, la pestaña **Por registrar** (del administrador y de la secretaria) lista las clases pagadas de hoy y de días anteriores, de la más antigua a la más nueva. Durante la clase, **Registrar asistencia** la anota con un clic: la llegada es la hora de ahora, puntual o tarde según la tolerancia de la academia (10 minutos por omisión), y la clase pasa a **Realizada**. Después de la clase, pide la hora de llegada y un motivo, y queda anotado como registro posterior en la auditoría. Antes de la hora de inicio no se puede registrar.
 - **Asistencia de tipo particular:** no descuenta clases de ninguna mensualidad, no cuenta para «una asistencia por día», no usa el QR y no exige mensualidad al día. Una clase no se registra dos veces.
@@ -441,6 +441,17 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Dos migraciones:** `20261203120000_asistencia_particular` (la asistencia de la sesión en `asistencias`) y `20261204120000_triggers_clase_particular_sin_contexto`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas.
 - **Lo que todavía no trae:** lo mismo que la 016a (códigos de descuento, devoluciones, pago desde el enlace de seguimiento y la clase en el panel del alumno y del apoderado).
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases particulares» en la guía, que cubre el registro de la sesión y «Mis clases particulares». Todavía no está probada en la PC de Windows de Bryan.
+
+**017a · Días de cierre** está implementada (04/12/2026), en revisión de PR. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+
+- **Registrar un cierre:** en **/panel/cierres**, el administrador registra un día completo o una franja de horas en punto, de 08:00 a 20:00, con su motivo (feriado, mantenimiento u otro) y un detalle. Solo se registra hacia adelante, y no se cruza con otro cierre vigente.
+- **Ver lo que afecta:** cada cierre muestra sus clases afectadas, y su detalle lista esas clases con sus alumnos y las clases particulares que se cruzan.
+- **Anular:** con un motivo, antes de que empiece. Sus clases vuelven a ser normales.
+- **Efectos en la asistencia:** en un cierre no se marca asistencia (la pantalla dice «La piscina está cerrada a esta hora.»), no se registran faltas y la clase no descuenta ninguna clase de la mensualidad. Tampoco se puede crear, autorizar ni reprogramar una clase particular en una franja cerrada, ni editarla si cambia su horario.
+- **Lo que la base garantiza:** dos cierres vigentes no se cruzan, un cierre anulado no vuelve a cambiar, y un trigger rechaza una asistencia o una falta nueva dentro de un cierre vigente, aunque no pase por la API.
+- **Una migración:** `20261205120000_cierres`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae un feriado de ejemplo el 18/01/2027.
+- **Lo que todavía no trae:** las recuperaciones (017b): asignar la fecha de recuperación de cada clase afectada y verla en los paneles del alumno y del entrenador. La deuda de la 017 está en `specs/backlog.md`, en la nota de la 017.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los días de cierre» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
 ## Cómo levantarlo en Windows
 
@@ -533,6 +544,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Aforo y choques de clases:** el cupo de cada clase se bloquea con `bloquearClasesParaCupo` antes de contar u escribir, y
   los choques de clases (el mismo entrenador o el mismo nivel en un bloque) los decide la base con índices únicos. Las reglas
   para las historias siguientes están en `docs/arquitectura.md`.
+- **Días de cierre (017a):** mientras un cierre está vigente, ninguna asistencia ni falta cae en esa clase. La API toma un bloqueo consultivo por academia (`cierres:{academia}`) antes de marcar, registrar faltas o programar una clase particular, y la base rechaza una asistencia o una falta dentro de un cierre vigente. Las reglas están en `docs/arquitectura.md`.
 - **Dinero y caja:** los montos son `Decimal` en la base y en el código, y viajan como texto (`"120.00"`). Las
   transacciones de la caja toman primero al usuario que pide, y la caja al final. Las de los cobros (007a) toman antes las
   filas del alumno, la solicitud, la matrícula, los pagos y las clases. Así ningún cobro entra en una caja que se está cerrando. Las reglas están en

@@ -8,6 +8,7 @@
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `multimedia` (SELECT, INSERT y UPDATE de `estado`, `eliminada_en`, `eliminada_por`, `archivos_borrados_en` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `descuentos` (SELECT, INSERT y UPDATE de `descripcion`, `tipo`, `valor`, `fecha_inicio`, `fecha_fin`, `usos_maximos`, `usos_por_alumno`, `plan_ids`, `activo` y `actualizado_en`, sin DELETE) y el UPDATE de `matriculas.descuento_id`, `matriculas.descuento_tipo` y `matriculas.descuento_valor`. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `clases_particulares` (SELECT, INSERT y UPDATE de `alumno_id`, `entrenador_id`, `fecha`, `hora_inicio`, `duracion_minutos`, `precio`, `estado`, `autorizada_por`, `autorizada_en`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): la lista exacta suma `cierres` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE). `recuperaciones_cierre` y sus privilegios entran con la 017b, que crea esa tabla. No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -327,6 +328,14 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'clases_particulares|cancelada_en|UPDATE',
       'clases_particulares|motivo_cancelacion|UPDATE',
       'clases_particulares|actualizado_en|UPDATE',
+      // Historia 017a, criterio 1: `cierres` (se registra y se anula, sin cambiar su fecha, su franja, su motivo ni su academia; sin DELETE).
+      'cierres|*|SELECT',
+      'cierres|*|INSERT',
+      'cierres|estado|UPDATE',
+      'cierres|anulado_por|UPDATE',
+      'cierres|anulado_en|UPDATE',
+      'cierres|motivo_anulacion|UPDATE',
+      'cierres|actualizado_en|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });

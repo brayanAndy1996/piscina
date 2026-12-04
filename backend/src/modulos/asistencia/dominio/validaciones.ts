@@ -24,6 +24,8 @@ export interface EntradaDeLaDecision {
     /** Cuándo entró la clase a la matrícula con un cambio de horario (010c); nula o ausente si estuvo desde la inscripción o la renovación. */
     readonly agregadaEn?: Date | null;
   } | null;
+  /** La ocurrencia de hoy de `claseDeHoy` cae en un cierre vigente (017a, criterio 13). Ausente: no está cerrada. */
+  readonly claseCerrada?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ export type DecisionDeMarcado =
 /**
  * Qué hacer con una lectura (spec 009a, criterio 7; HU-14, RN-15, RN-16, D-16): la primera validación que falla decide, en este orden:
  * alumno inactivo → ya marcó hoy → pago en verificación → sin matrícula del día → sin clases restantes → sin clase hoy o fuera de la ventana
- * `[inicio, fin)` → ocurrencia no incluida en la mensualidad (su inicio no es posterior a la creación de la matrícula, DT-14, ni a la hora en que la clase entró con un cambio de horario, criterio 38 de 010c). Si pasan todas,
+ * `[inicio, fin)` → la ocurrencia de hoy está cerrada (`CLASE_CERRADA`, 017a, criterio 13) → ocurrencia no incluida en la mensualidad (su inicio no es posterior a la creación de la matrícula, DT-14, ni a la hora en que la clase entró con un cambio de horario, criterio 38 de 010c). Si pasan todas,
  * registrar con el estado de llegada. Pura: sin base de datos, sin reloj propio.
  */
 export function decidirMarcado(entrada: EntradaDeLaDecision): DecisionDeMarcado {
@@ -58,6 +60,7 @@ export function decidirMarcado(entrada: EntradaDeLaDecision): DecisionDeMarcado 
   if (entrada.claseDeHoy === null) return rechazo('FUERA_DE_HORARIO');
   const ventana = ventanaDeLaClase(entrada.hoy, entrada.claseDeHoy.horaInicio, entrada.claseDeHoy.horaFin);
   if (!dentroDeLaVentana(entrada.ahora, ventana)) return rechazo('FUERA_DE_HORARIO');
+  if (entrada.claseCerrada === true) return rechazo('CLASE_CERRADA');
   if (!ocurrenciaIncluida(ventana.inicio, matricula.creadaEn, entrada.claseDeHoy.agregadaEn)) {
     return rechazo('CLASE_NO_INCLUIDA');
   }
@@ -91,6 +94,8 @@ export interface EntradaDelPosterior {
     /** Cuándo entró la clase a la matrícula con un cambio de horario (010c); nula o ausente si estuvo desde la inscripción o la renovación. */
     readonly agregadaEn?: Date | null;
   } | null;
+  /** La ocurrencia de `fecha` de `clase` cae en un cierre vigente (017a, criterio 14). Ausente: no está cerrada. */
+  readonly claseCerrada?: boolean;
 }
 
 export type CodigoDelPosterior = CodigoRechazoAsistencia;
@@ -102,7 +107,7 @@ export type DecisionDelPosterior =
 /**
  * Qué hacer con un registro posterior (spec 009b, criterio 28; D-16, DR-2). La primera validación que falla decide, en este orden: la fecha no es del
  * mes en curso de Lima o es posterior a hoy → alumno inactivo → ya tiene una asistencia ese día → sin matrícula de ese día → sin clases restantes → sin clase
- * ese día (`FUERA_DE_HORARIO`) → la clase no terminó (`CLASE_NO_TERMINADA`: durante la clase se usa el marcado normal) → la hora de llegada no cae en
+ * ese día (`FUERA_DE_HORARIO`) → la ocurrencia está cerrada (`CLASE_CERRADA`, 017a, criterio 14) → la clase no terminó (`CLASE_NO_TERMINADA`: durante la clase se usa el marcado normal) → la hora de llegada no cae en
  * `[inicio, fin)` → la ocurrencia no está incluida en la mensualidad (DT-14). Pura: sin base de datos, sin reloj propio.
  */
 export function decidirPosterior(entrada: EntradaDelPosterior): DecisionDelPosterior {
@@ -116,6 +121,7 @@ export function decidirPosterior(entrada: EntradaDelPosterior): DecisionDelPoste
   if (matricula === null) return rechazo('MENSUALIDAD_NO_VIGENTE');
   if (matricula.clasesTotales - matricula.clasesUsadas <= 0) return rechazo('SIN_CLASES_RESTANTES');
   if (entrada.clase === null) return rechazo('FUERA_DE_HORARIO');
+  if (entrada.claseCerrada === true) return rechazo('CLASE_CERRADA');
   const ventana = ventanaDeLaClase(entrada.fecha, entrada.clase.horaInicio, entrada.clase.horaFin);
   if (entrada.ahora.getTime() < ventana.fin.getTime()) return rechazo('CLASE_NO_TERMINADA');
   const llegadaEn = instanteEnLima(entrada.fecha, entrada.horaLlegada);

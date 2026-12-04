@@ -7,6 +7,7 @@
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.multimedia`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.descuentos`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.clases_particulares`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): se suma el sembrador de `public.cierres`, para que la misma prueba de RLS de todas las tablas la cubra. `public.recuperaciones_cierre` entra con la 017b. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -366,6 +367,21 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, DATE '2027-01-15', TIME '10:00', 60, 50, 'CREADA'::estado_clase_particular, $5::uuid,
                TIMESTAMPTZ '2026-11-10 10:00:00-05', $6::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
       [randomUUID(), academiaId, alumnoId, entrenadorId, creadoPor, randomUUID()],
+      { academiaId },
+    );
+  },
+  // Historia 017a (criterio 1: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Un cierre `VIGENTE` de todo el día de la academia, registrado por un usuario nuevo de la misma academia, en una fecha distinta en cada llamada
+  // (el día siguiente al último cierre sembrado: dos cierres vigentes no se cruzan) y con una clave de idempotencia distinta (ninguna choca con `cierres_academia_id_clave_idempotencia_key`).
+  'public.cierres': async (academiaId) => {
+    const registradoPor = await sembrarUsuarioDeCaja(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.cierres (id, academia_id, fecha, todo_el_dia, hora_inicio, hora_fin, motivo, detalle, estado, registrado_por, registrado_en,
+                                   clave_idempotencia, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, DATE '2040-01-01' + (SELECT count(*)::int FROM public.cierres WHERE academia_id = $2::uuid), true, NULL, NULL,
+               'FERIADO'::motivo_cierre, NULL, 'VIGENTE'::estado_cierre, $3::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05', $4::uuid,
+               TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, registradoPor, randomUUID()],
       { academiaId },
     );
   },

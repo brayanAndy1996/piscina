@@ -1513,6 +1513,63 @@ El campo **Hora de llegada** puede mostrar «a. m.» y «p. m.», según el idio
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
+## Probar los días de cierre
+
+La historia 017 agrega los días de cierre (HU-41) en dos entregas. En la 017a, el administrador registra cuándo cierra la piscina, un día completo o unas horas, con su motivo (feriado, mantenimiento u otro), en **/panel/cierres**. Ve qué clases y qué alumnos afecta, y puede anular el cierre antes de que empiece. Mientras la piscina está cerrada no se marca asistencia (la pantalla dice «La piscina está cerrada a esta hora.») ni se registran faltas, y la clase cerrada no descuenta ninguna clase de la mensualidad. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 017a tiene una migración nueva, `20261205120000_cierres`, que crea la tabla `cierres`, sus restricciones, la seguridad a nivel de fila y los triggers que impiden marcar, registrar faltas o registrar un cierre encima de otro. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y después corre la semilla, que agrega el cierre de ejemplo.
+- Hace falta `npm ci` porque `schema.prisma` cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
+- Repetir la semilla no duplica el cierre de ejemplo ni pisa lo que hayas hecho con él, por ejemplo anularlo.
+- Lo que todavía no trae: las recuperaciones (017b). Alumnos y entrenadores todavía no ven el cierre en su panel ni en su horario.
+
+**El cierre de ejemplo** de `delfines` es inventado (`backend/prisma/seed.ts`): un **feriado de todo el día, el lunes 18/01/2027**. Afecta a las tres clases de los lunes:
+
+- **Básico**, de 18:00 a 19:00, con el entrenador Mario Castro Vega (DNI `10000003`).
+- **Intermedio**, de 18:00 a 19:00, con Paula Fuentes Ibarra (DNI `10000005`).
+- **Intermedio**, de 19:00 a 20:00, con Mario Castro Vega.
+
+La academia `tiburones` no tiene cierres.
+
+**1. Ver el cierre de ejemplo y sus clases.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Días de cierre** en el inicio del panel. Aparece **Cierre del 18/01/2027**, con **Vigente**, «Todo el día · Feriado», el detalle «Feriado de ejemplo» y «3 clases afectadas». La lista muestra por omisión desde el primer día del mes en curso hasta 92 días después de hoy; si no lo ves, cambia **Desde** y **Hasta** para incluir el 18/01/2027.
+
+Pulsa **Ver clases afectadas**. Cada clase muestra su hora, su nivel, su día y su entrenador, y debajo, sus alumnos: los que tienen la clase en su mensualidad de enero de 2027. Los alumnos de ejemplo tienen matrícula del mes en que se sembró la base por primera vez, así que si la sembraste antes de enero de 2027, las tres clases dicen **Sin alumnos inscritos.**, y es lo esperado. Para ver alumnos en la lista, registra un cierre de todo el día para un lunes, miércoles o viernes del mes de esa matrícula que todavía no haya pasado (paso 2): los de ejemplo están en Básico esos días a las 18:00. La sección **Particulares que se cruzan** dice que ninguna se cruza con este cierre, porque las particulares de ejemplo son del 15 y el 16 de enero.
+
+**2. Registrar un cierre.** Vuelve al inicio del panel, pulsa **Días de cierre** y después **Registrar cierre**. En **Fecha**, elige un día futuro, por ejemplo el miércoles 20/01/2027. Con **Todo el día** marcado, el cierre afecta a las dos clases de los miércoles: Avanzado, de 18:00 a 19:00, y Básico, de 18:00 a 19:00. Elige el **Motivo** «Mantenimiento» y pulsa **Guardar cierre**: aparece «Cierre del 20/01/2027 registrado.», y el cierre sale en la lista con «2 clases afectadas».
+
+Para un cierre por horas, quita la marca de **Todo el día** y elige la **Hora de inicio** y la **Hora de fin**, en punto y entre las 08:00 y las 20:00. Por ejemplo, de 08:00 a 12:00 no toca ninguna clase de 18:00, y la lista dice «0 clases afectadas».
+
+Dos errores que puedes provocar a propósito:
+
+- Un cierre del 18/01/2027 de 10:00 a 12:00 se cruza con el de ejemplo: debajo de **Fecha**, la web dice «Ya hay un cierre vigente que se cruza con ese horario (el del 18/01/2027, todo el día). Anúlalo o elige otro horario.».
+- Un cierre de hoy de todo el día ya empezó, así que no se registra: la web dice «El cierre debe empezar después de este momento. Elige una fecha u hora posterior.».
+
+**3. Anular el cierre.** En la lista, pulsa **Ver clases afectadas** del cierre del 20/01/2027 (en uno anulado, el botón dice **Ver detalle**) y después **Anular cierre**. Escribe el **Motivo de la anulación**, de 3 a 200 caracteres, por ejemplo «Se canceló el mantenimiento», y pulsa **Confirmar anulación**. Aparece «Cierre anulado. Sus clases vuelven a ser normales.», el cierre pasa a **Anulado** con la fecha y el motivo, y su detalle dice que no afecta a ninguna clase. Un cierre que ya empezó no se anula: el diálogo dice «El cierre ya empezó y no se puede anular. Actualizamos la página.».
+
+**4. Ver el cierre al marcar.** Esta prueba necesita una clase de hoy, de lunes a viernes, antes de las 18:00 (hora de Lima). Sigue los pasos 1 a 4 de «Preparar la clase y el alumno» en "Probar la asistencia", para tener un alumno inscrito y cobrado en la clase de 18:00 de hoy. Después:
+
+- Como administrador, antes de las 18:00, pulsa **Días de cierre** y después **Registrar cierre**. Pon la fecha de hoy, deja **Todo el día** sin marcar, **Hora de inicio** 18:00 y **Hora de fin** 19:00, y elige el motivo. El cierre tiene que empezar después de este momento: a partir de las 18:00 ya no se puede registrar.
+- Entre las 18:00 y las 19:00, como secretaria, abre **Asistencia** y marca al alumno con el QR o con **Buscar alumno**. En amarillo aparece **Atención**: «La piscina está cerrada a esta hora.». No se registra nada y la clase no descuenta ninguna.
+- El registro posterior de esa clase también lo rechaza, con «La piscina estuvo cerrada a la hora de la clase de ese día.».
+- Si anulas el cierre antes de las 18:00, la clase vuelve a marcarse con normalidad. Una vez que empieza, ya no se anula.
+
+**5. Lo que ve el personal sin permiso.** Entra como la secretaria (DNI `10000002`): el inicio del panel no tiene **Días de cierre**, y si abres `/panel/cierres` en la dirección, la web dice «No tienes permiso para ver esta página».
+
+**Otras comprobaciones**
+
+- Un cierre anulado no afecta a ninguna clase, y su detalle lo dice. El filtro **Estado** tiene **Vigentes** y **Anulados**, y **Quitar los filtros** vuelve a la lista completa.
+- Una clase particular no se crea, ni se autoriza, ni se reprograma en una franja cerrada: la web dice «La piscina está cerrada en ese horario (el del 18/01/2027, todo el día). Elige otra fecha u hora.». Una que ya existía aparece en **Particulares que se cruzan**, con el aviso de reprogramarla desde «Clases particulares».
+- Las pruebas automáticas corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) corre `e2e/pruebas/cierres.spec.ts`, que siembra su propia academia por SQL y no usa el cierre de ejemplo.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
 ## Día a día
 
 Cada vez que vuelvas a trabajar, abre PowerShell y ejecuta, en este orden:

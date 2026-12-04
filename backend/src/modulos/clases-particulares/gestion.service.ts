@@ -20,6 +20,7 @@ import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
+import { bloquearCierresCompartido, buscarCierreQueSeCruza } from '../cierres';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { type ClaseParticularBloqueada, ClaseParticularCambioDePersona, bloquearFilasDeLaClase } from '../pagos';
@@ -41,6 +42,7 @@ import {
   claveYaUsada,
   entrenadorNoValido,
   entrenadorOcupado,
+  horarioCerrado,
   horarioNoPermitido,
   noEncontrado,
   pagoEnVerificacion,
@@ -96,7 +98,7 @@ function esEntrenadorActivo(fila: { rol: string; estado: string } | undefined): 
 
 /**
  * La gestión de las clases particulares por el administrador (spec 016a, criterios 5 a 16; HU-23, RN-13, RN-22). La academia sale siempre de la sesión. Toda escritura corre con
- * `conAcademia` y toma, en este orden (criterio 26, DT-18): `bloquearActorVigente` (`usuarios`: el actor y, cuando se asigna, el entrenador, en una sola sentencia) → la persona
+ * `conAcademia` y toma, en este orden (criterio 26, DT-18; 017a, DT-16): `bloquearActorVigente` (`usuarios`: el actor y, cuando se asigna, el entrenador, en una sola sentencia) → el consultivo compartido de los cierres (`crear`, `editar`, `autorizar` y `reprogramar`) → la persona
  * (`alumnos`; `FOR SHARE` en el alta y `FOR UPDATE` en lo demás) → la clase → sus pagos → «ahora» (`RELOJ`, después de bloquear) → las decisiones → la escritura → la auditoría.
  * El choque del entrenador se consulta con su fila ya bloqueada (DT-10). Un rechazo no escribe ni audita; un 200 sin cambios, tampoco.
  */
@@ -206,6 +208,8 @@ export class GestionService {
       { id: actor.id, versionToken: actor.versionToken },
       { objetivoId: entrenadorId, registro: this.registro, ip },
     );
+    // 1b. El consultivo compartido de los cierres (017a, criterio 16, DT-16): antes de la clave y de cualquier otra fila.
+    await bloquearCierresCompartido(tx);
     // 2. La clave de idempotencia (criterio 8): antes que la persona, el entrenador y el horario.
     const previas = await tx.cliente.$queryRaw<
       {
@@ -255,6 +259,7 @@ export class GestionService {
     const ahora = this.reloj.ahora();
     const motivo = motivoDeHorarioNoPermitido(datos.fecha, datos.horaInicio, ahora);
     if (motivo !== null) throw horarioNoPermitido(motivo);
+    await this.exigirHorarioAbierto(tx, datos.fecha, datos.horaInicio, datos.duracionMinutos);
     const choque = await buscarChoque(tx, {
       entrenadorId,
       fecha: datos.fecha,
@@ -340,6 +345,7 @@ export class GestionService {
         ip,
       },
     );
+    await bloquearCierresCompartido(tx);
     const filas = await bloquearFilasDeLaClase(tx, {
       claseId: idPedido,
       ...(datos.alumnoId === undefined ? {} : { alumnoIdsAdicionales: [datos.alumnoId] }),
@@ -371,6 +377,10 @@ export class GestionService {
     if (!esEntrenadorActivo(objetivo)) throw entrenadorNoValido();
     const ahora = this.reloj.ahora();
     this.exigirHorario(despues.fecha, despues.horaInicio, despues.duracionMinutos, ahora);
+    // Solo si cambia el horario: una clase que ya estaba en una franja cerrada se edita sin moverla (el cierre no la cambia sola, DR-6).
+    if (cambios.some((campo) => ['fecha', 'horaInicio', 'duracionMinutos'].includes(campo))) {
+      await this.exigirHorarioAbierto(tx, despues.fecha, despues.horaInicio, despues.duracionMinutos);
+    }
     if (cambios.some((campo) => ['fecha', 'horaInicio', 'duracionMinutos', 'entrenadorId'].includes(campo))) {
       const choque = await buscarChoque(tx, {
         entrenadorId: despues.entrenadorId,
@@ -415,6 +425,7 @@ export class GestionService {
         { id: actor.id, versionToken: actor.versionToken },
         { ...(previo === undefined ? {} : { objetivoId: previo }), registro: this.registro, ip },
       );
+      await bloquearCierresCompartido(tx);
       const filas = await bloquearFilasDeLaClase(tx, { claseId: idPedido });
       if (filas === null) throw noEncontrado();
       const { clase } = filas;
@@ -428,6 +439,7 @@ export class GestionService {
       if (!esEntrenadorActivo(objetivo)) throw entrenadorNoValido();
       const ahora = this.reloj.ahora();
       this.exigirHorario(clase.fecha, clase.horaInicio, clase.duracionMinutos, ahora);
+      await this.exigirHorarioAbierto(tx, clase.fecha, clase.horaInicio, clase.duracionMinutos);
       const choque = await buscarChoque(tx, {
         entrenadorId: clase.entrenadorId,
         fecha: clase.fecha,
@@ -475,6 +487,7 @@ export class GestionService {
         { id: actor.id, versionToken: actor.versionToken },
         { objetivoId: entrenadorId, registro: this.registro, ip },
       );
+      await bloquearCierresCompartido(tx);
       const filas = await bloquearFilasDeLaClase(tx, { claseId: idPedido });
       if (filas === null) throw noEncontrado();
       const { clase } = filas;
@@ -499,6 +512,8 @@ export class GestionService {
       if (!esEntrenadorActivo(objetivo)) throw entrenadorNoValido();
       const ahora = this.reloj.ahora();
       this.exigirHorario(despues.fecha, despues.horaInicio, despues.duracionMinutos, ahora);
+      // Reprogramar revisa siempre el cierre, aunque solo cambie el entrenador (criterio 17, DT-20, ronda 1); editar solo lo revisa si cambia el horario.
+      await this.exigirHorarioAbierto(tx, despues.fecha, despues.horaInicio, despues.duracionMinutos);
       const choque = await buscarChoque(tx, { ...despues, excluirClaseId: clase.id });
       if (choque !== null) throw entrenadorOcupado(choque);
 
@@ -617,6 +632,21 @@ export class GestionService {
     }
     const motivo = motivoDeHorarioNoPermitido(fecha, horaInicio, ahora);
     if (motivo !== null) throw horarioNoPermitido(motivo);
+  }
+
+  /** 409 `HORARIO_CERRADO` si `[inicio, fin)` de la clase se cruza con un cierre vigente de la academia (017a, criterio 17, DR-6). Después del horario permitido y antes del choque del entrenador. */
+  private async exigirHorarioAbierto(
+    tx: TransaccionAcademia,
+    fecha: string,
+    horaInicio: string,
+    duracionMinutos: number,
+  ): Promise<void> {
+    const cierre = await buscarCierreQueSeCruza(tx, {
+      fecha,
+      horaInicio,
+      horaFin: horaFinDe(horaInicio, duracionMinutos),
+    });
+    if (cierre !== null) throw horarioCerrado(cierre);
   }
 
   /** La clase como la muestra la API, leída con la `tx` de quien llama. */

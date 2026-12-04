@@ -22,6 +22,7 @@ const servidor = servidorDePruebas();
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): suma `multimedia`. No se quitó ni se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): suma `descuentos`. No se quitó ni se cambió nada más.
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): suma `clases_particulares`. No se quitó ni se cambió nada más.
+// Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): suma `cierres`. `recuperaciones_cierre` entra con la 017b, que crea esa tabla. No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
@@ -31,6 +32,7 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'auditoria',
   'auditoria_plataforma',
   'cajas',
+  'cierres',
   'cierres_caja',
   'clases',
   'clases_particulares',

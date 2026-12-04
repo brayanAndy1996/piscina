@@ -430,8 +430,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 013 | Evaluaciones, nivel por estilo y cambio de nivel | En parte | ✅ |
 | 014 | Multimedia por alumno y mes | En parte | ✅ (014a; 014b pendiente) |
 | 015 | Códigos de descuento | Sí | ✅ |
-| 016 | Clases particulares | En parte | 🟨 |
-| 017 | Días de cierre y recuperación | En parte | ⬜ |
+| 016 | Clases particulares | En parte | ✅ |
+| 017 | Días de cierre y recuperación | En parte | 🟨 |
 | 018 | Clases recuperables y agenda de recuperación | En parte | ⬜ |
 | 019 | Pagos a entrenadores | En parte | ⬜ |
 | 020 | Asistencia autorizada en otro horario | En parte | ⬜ |
@@ -500,7 +500,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **M-5 (revisión).** El comentario de `head-sin-ruta.ts` sobre `/solicitudes` confunde.
     - **Tamaño de la web.** El JS principal pesa 1,3 MB (aviso de Vite); conviene dividirlo.
 - **016:** HU-23, HU-24, RN-13. Lo crítico: el cobro.
-  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-12, A1 a A3), en [`specs/016-clases-particulares/`](016-clases-particulares/spec.md). Dos entregas: 016a (crear, autorizar y cobrar) y 016b (asistencia de la sesión y panel del entrenador). 016a unida a `main` el 03/12/2026 (PR #30); 016b terminada el 04/12/2026 y en revisión de PR (se marca ✅ al unirla).
+  - Estado: spec aprobada por Bryan el 30/11/2026 (DR-1 a DR-12, A1 a A3), en [`specs/016-clases-particulares/`](016-clases-particulares/spec.md). Dos entregas: 016a (crear, autorizar y cobrar) y 016b (asistencia de la sesión y panel del entrenador). 016a unida a `main` el 03/12/2026 (PR #30); 016b unida a `main` el 04/12/2026 ([PR #31](https://github.com/brayanAndy1996/piscina/pull/31)).
   - **Deuda de la 016a** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
     - **F-2 (ronda 1, baja, teórica).** Con ediciones seguidas de una `CREADA` que cambian su persona, si `ClaseParticularCambioDePersona` se repitiera más de 3 veces (DT-25), la respuesta sería un 500 en vez de un 409 o un 200. No se reprodujo.
     - **F-3 (ronda 1, baja, ya conocida).** Un usuario del personal puede crearse con el DNI de un cliente que pagó una clase particular (sigue `CLIENTE`, DR-2). Si ese cliente paga después su primera mensualidad, el cobro responde `DNI_DEL_PERSONAL` (regla de la 007).
@@ -511,7 +511,17 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **R-3 (revisión, baja).** «Por registrar» lista de la más antigua a la más nueva, con tope de 200, y no hay forma de saltar las viejas: si hay más de 200 pendientes, las más nuevas no aparecen hasta que se registren las anteriores.
     - **R-4 (revisión, baja, cosmética).** La nota «En curso» o «Todavía no empieza» de «Por registrar» no se refresca sola con la pestaña abierta.
     - **Hora de llegada en 12 horas (baja, cosmética).** El campo «Hora de llegada» (`type="time"`) se ve en 12 horas (a. m. y p. m.) en Chromium con la configuración es-PE, aunque envía la hora en 24 horas (`HH:MM`). El valor que llega a la API es correcto.
-- **017:** HU-41, RN-33.
+- **017:** HU-41, RN-33. Lo crítico: que nadie marque ni tenga falta en una clase cerrada, y el aislamiento entre academias.
+  - Estado: 017a construida el 04/12/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-13; A1 a A4; DT-1 a DT-27), en [`specs/017-dias-cierre-recuperacion/`](017-dias-cierre-recuperacion/spec.md). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](017-dias-cierre-recuperacion/rondas.md)): F-1 (baja, anular con el reloj de la app por detrás de `registrado_en`) y O-2 (baja, reprogramar una particular cambiando solo su entrenador en una franja cerrada) se corrigieron en la entrega. La revisión también se corrigió en la entrega (`408e6d3`). Suite completa: 23 897 pasan, 0 fallan y 95 se saltan; E2E, 21 de 21. La 017 sigue en 🟨 (sin ✅): la 017a irá a `main` por su PR, y falta la 017b (recuperaciones, criterios 23 a 40). El ✅ va al unir la última entrega.
+  - **Deuda de la 017a** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
+    - **S-3 (ronda 1, baja; sospecha no confirmada).** Los triggers `cierres_sin_superposicion`, `asistencias_fuera_de_cierre` e `inasistencias_fuera_de_cierre` no toman bloqueo: solo la API los serializa con el consultivo de cierres (DT-4). Dos escrituras directas en la base, fuera de la API, podrían cruzarse (un cierre y una asistencia, o dos cierres superpuestos, a la vez).
+    - **Fechas duplicadas.** `backend/src/modulos/cierres/dominio/calendario.ts` repite `medianocheUtc`, `sumarDias`, `diasEntre`, `sumarDiasAcotado` y `FECHA_MINIMA`/`FECHA_MAXIMA` de `clases-particulares/dominio/horario.ts`. Propuesta: moverlas a `backend/src/comun/fechas/`.
+    - **Enlace a las particulares (DT-26).** El detalle del cierre enlaza las particulares afectadas a la lista de **/panel/clases-particulares**, y no al «Reprogramar» de cada una, porque la 016 no tiene enlaces profundos.
+    - **Predicado repetido.** El predicado «RESERVADA que ocupa cupo» de `cierres/lectura.ts` repite el de `matriculas/ocupacion.ts`; si uno cambia, el otro se desfasa.
+    - **`GET /api/cierres?academiaId=…` responde 400.** Es deliberado y seguro: el esquema es estricto, y un `academiaId` de más no cambia nada.
+    - **Previa a la 017, de `main`.** `scripts/test/integracion/migraciones.test.mjs` ejecuta la semilla y escribe el comprobante de ejemplo en `backend/almacenamiento/`, contra el criterio 63 de la 005. Los proyectos `scripts*` de `vitest.config.mts` no fijan `ALMACEN_DIRECTORIO`, y los de backend sí.
+    - **Proceso.** El commit `89a7bc6` («Pruebas protegidas (017): A4…») incluyó por error una primera versión de la semilla de cierres en `backend/prisma/seed.ts`, que `93447ab` reemplazó. Once commits publicados de la 017 llevan la atribución «Claude Sonnet 5.5» en lugar de Opus; no se reescriben (nada de `--force`). En adelante, los commits «Pruebas protegidas» llevan solo pruebas.
+  - **Para la 017b.** Sumar `recuperaciones_cierre` a las listas exactas de A1 (la segunda parte, ya aprobada).
 - **018:** HU-35, HU-36, RN-23, RN-24. Lo crítico: aforo y descuento de clases recuperables.
 - **019:** HU-39, RN-31, RN-35, D-02. Lo crítico: el egreso de caja.
   - Desde 006a: el pago a un entrenador "desde caja" es un egreso de la caja abierta del día con `registrarEgresoEnCaja`

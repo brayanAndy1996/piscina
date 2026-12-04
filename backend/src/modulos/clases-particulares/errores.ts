@@ -2,6 +2,7 @@ import type { EstadoClaseParticular } from '@aquagestion/contratos';
 import { ErrorNegocio } from '../../comun/errores';
 import type { MotivoDeHorario } from './dominio/horario';
 
+export { horarioCerrado } from '../cierres';
 export { solicitudInvalida } from '../inscripciones/errores';
 export {
   claveYaUsada,

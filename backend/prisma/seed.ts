@@ -211,6 +211,20 @@ const CLASES_PARTICULARES_DE_EJEMPLO = [
 ] as const;
 
 /**
+ * Cierre de ejemplo de `delfines` (spec 017a, criterio 21), inventado: un `FERIADO` de todo el día el lunes 18/01/2027 (una fecha futura fija, como las clases particulares de ejemplo), día en que
+ * la semilla tiene clases de Básico e Intermedio. Lo registra la administradora de ejemplo con una clave de idempotencia fija: repetir la semilla no lo duplica ni pisa lo que el administrador
+ * haya hecho con él (anularlo, por ejemplo), y no deja auditoría. `tiburones` queda sin cierres.
+ */
+const CIERRES_DE_EJEMPLO = [
+  {
+    claveIdempotencia: '017a0001-0000-4000-8000-000000000001',
+    fecha: '2027-01-18',
+    motivo: 'FERIADO',
+    detalle: 'Feriado de ejemplo',
+  },
+] as const;
+
+/**
  * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57): inventados. Se agregan solo si la academia no tiene ninguna de estas
  * claves, así repetir la semilla no los duplica ni vuelve a poner uno que el administrador quitó o cambió.
  */
@@ -792,6 +806,31 @@ async function sembrar(): Promise<number> {
         : clasesParticularesCreadas > 0
           ? `Clases particulares de ejemplo agregadas a delfines: ${clasesParticularesCreadas}`
           : 'Las clases particulares de ejemplo de delfines ya existían',
+    );
+    // Los cierres de ejemplo (spec 017a, criterio 21): clave fija; `WHERE NOT EXISTS` porque el trigger de superposición corre antes de `ON CONFLICT`; sin auditoría.
+    let cierresCreados = 0;
+    for (const ejemplo of administradorId ? CIERRES_DE_EJEMPLO : []) {
+      const creados = await enAcademia(
+        cliente,
+        delfinesId,
+        (tx) => tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO cierres (id, academia_id, fecha, todo_el_dia, hora_inicio, hora_fin, motivo, detalle, estado, registrado_por, registrado_en,
+                               clave_idempotencia, actualizado_en)
+          SELECT gen_random_uuid(), ${delfinesId}::uuid, ${ejemplo.fecha}::date, true, NULL, NULL, ${ejemplo.motivo}::motivo_cierre, ${ejemplo.detalle},
+                 'VIGENTE'::estado_cierre, ${administradorId}::uuid, ${ahora}::timestamptz, ${ejemplo.claveIdempotencia}::uuid, ${ahora}::timestamptz
+           WHERE NOT EXISTS (SELECT 1 FROM cierres WHERE academia_id = ${delfinesId}::uuid AND clave_idempotencia = ${ejemplo.claveIdempotencia}::uuid)
+             AND NOT EXISTS (SELECT 1 FROM cierres WHERE academia_id = ${delfinesId}::uuid AND fecha = ${ejemplo.fecha}::date AND estado = 'VIGENTE'::estado_cierre)
+          ON CONFLICT (academia_id, clave_idempotencia) DO NOTHING
+          RETURNING id::text AS id`,
+      );
+      cierresCreados += creados.length;
+    }
+    console.log(
+      !administradorId
+        ? 'No se agregaron cierres de ejemplo a delfines: falta la administradora de ejemplo'
+        : cierresCreados > 0
+          ? `Cierres de ejemplo agregados a delfines: ${cierresCreados}`
+          : 'Los cierres de ejemplo de delfines ya existían',
     );
     return 0;
   } catch (error) {

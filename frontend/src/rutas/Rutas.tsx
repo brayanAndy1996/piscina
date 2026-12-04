@@ -6,6 +6,8 @@ import { PaginaAsistencia } from '../modulos/asistencia/PaginaAsistencia';
 import { PaginaCaja } from '../modulos/caja/PaginaCaja';
 import { PaginaHistorialCajas } from '../modulos/caja/PaginaHistorialCajas';
 import { PaginaMiCarnet } from '../modulos/carnet/PaginaMiCarnet';
+import { DetalleCierre } from '../modulos/cierres/DetalleCierre';
+import { PaginaCierres } from '../modulos/cierres/PaginaCierres';
 import { PaginaClases } from '../modulos/clases/PaginaClases';
 import { PaginaClasesParticulares } from '../modulos/clases-particulares/PaginaClasesParticulares';
 import { PaginaConfiguracion } from '../modulos/configuracion/PaginaConfiguracion';
@@ -52,6 +54,8 @@ export function Rutas() {
         <Route path="/panel/configuracion" element={<PaginaConfiguracion />} />
         <Route path="/panel/planes" element={<PaginaPlanes />} />
         <Route path="/panel/descuentos" element={<PaginaDescuentos />} />
+        <Route path="/panel/cierres" element={<PaginaCierres />} />
+        <Route path="/panel/cierres/:id" element={<DetalleCierre />} />
         <Route path="/panel/clases" element={<PaginaClases />} />
         <Route path="/panel/clases-particulares" element={<PaginaClasesParticulares />} />
         <Route path="/panel/solicitudes" element={<PaginaSolicitudes />} />

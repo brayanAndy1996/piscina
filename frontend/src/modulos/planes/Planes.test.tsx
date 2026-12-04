@@ -183,6 +183,7 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/alumnos',
       '/panel/mensualidades',
       '/panel/clases-particulares',
+      '/panel/cierres',
       '/panel/cambios-de-nivel',
       '/panel/asistencia',
       '/a/delfines/inscripcion',

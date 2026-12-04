@@ -3,6 +3,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
+import { cierreEnTexto } from '../cierres/mensajes';
 import { esCambioDeMonto, esErrorDeCampoDelComprobante, totalDeLaRenovacion } from '../mensualidades/mensajes';
 import { detallesDeError, esErrorDeCajaAlCobrar } from '../solicitudes/mensajes';
 
@@ -40,6 +41,12 @@ export function mensajeDeHorarioNoPermitido(error: unknown): string {
     : 'La clase debe empezar después de este momento.';
 }
 
+/** Lo que se dice de un `HORARIO_CERRADO` (017a, criterio 17): la piscina está cerrada a esa hora; se dice cuál es el cierre si la API lo trae. */
+export function mensajeDeHorarioCerrado(error: unknown): string {
+  const cierre = cierreEnTexto(error);
+  return `La piscina está cerrada en ese horario${cierre ? ` (${cierre})` : ''}. Elige otra fecha u hora.`;
+}
+
 export const MENSAJE_PERSONA_NO_VALIDA =
   'Elige a un alumno o cliente registrado en la academia y que no esté dado de baja.';
 export const MENSAJE_ENTRENADOR_NO_VALIDO = 'Elige un entrenador activo de tu academia.';
@@ -57,6 +64,9 @@ export function errorDeCampoDeGestion(
   }
   if (esErrorDeApi(error, 409, 'HORARIO_NO_PERMITIDO')) {
     return { campo: 'fecha', mensaje: mensajeDeHorarioNoPermitido(error) };
+  }
+  if (esErrorDeApi(error, 409, 'HORARIO_CERRADO')) {
+    return { campo: 'fecha', mensaje: mensajeDeHorarioCerrado(error) };
   }
   return null;
 }
