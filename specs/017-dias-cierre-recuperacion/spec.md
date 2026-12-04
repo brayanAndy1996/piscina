@@ -155,10 +155,11 @@ de la 010c (`agregada_en`). Además:
    `2026-12-07T23:59:59.999Z` y responde `PASADO` a `2026-12-08T00:00:00.000Z`; todo el día del 8/12 se acepta a
    `2026-12-08T04:59:59.999Z` (aún 7/12 en Lima) y responde `PASADO` a `05:00:00.000Z`. _(crítico)_ (RNF-12, DR-3)
 9. **Anular.** `POST /api/cierres/{id}/anulacion` con `{ motivo }` (3 a 200 caracteres visibles) pasa un `VIGENTE` a
-   `ANULADO` con el actor, «ahora» y el motivo, y responde 200 con `{ cierre }`. Ya `ANULADO`, 200 sin escribir ni
-   auditar. Si el inicio del cierre no es posterior a «ahora», 409 `CIERRE_YA_EMPEZO`; **[017b]** si la ventana de una de
-   sus recuperaciones ya empezó, 409 `RECUPERACION_YA_EMPEZO`. Mismo orden de bloqueos del criterio 7. Desde la
-   anulación, sus clases vuelven a ser normales y sus recuperaciones dejan de valer. _(crítico)_ (DR-4)
+   `ANULADO` con el actor, «ahora» (o `registrado_en`, si el reloj quedó por detrás; ataque ronda 1, F-1) y el motivo, y
+   responde 200 con `{ cierre }`. Ya `ANULADO`, 200 sin escribir ni auditar. Si el inicio del cierre no es posterior a
+   «ahora», 409 `CIERRE_YA_EMPEZO`; **[017b]** si la ventana de una de sus recuperaciones ya empezó, 409
+   `RECUPERACION_YA_EMPEZO`. Mismo orden de bloqueos del criterio 7. Desde la anulación, sus clases vuelven a ser
+   normales y sus recuperaciones dejan de valer. _(crítico)_ (DR-4)
 10. **Auditoría.** En la misma transacción, con la IP y sin DNI: `CIERRE_REGISTRADO` (entidad `cierre`, `datosDespues`
     con todos los campos) y `CIERRE_ANULADO` (con su `motivo`). Un 200 de reintento o un rechazo no audita. _(crítico)_
     (RN-22, RNF-06)
@@ -205,9 +206,10 @@ de la 010c (`agregada_en`). Además:
     - un cierre y el alta de una particular en esa franja: o el cierre 201 y la particular `HORARIO_CERRADO`, o la
       particular 201 y el cierre 201 con ella entre las afectadas;
     - un cierre a la vez que un cobro y una renovación del mismo alumno (sin esperas entre ellos). _(crítico)_
-17. **Particulares en una franja cerrada.** En la 016, crear, editar (si cambia el horario), autorizar y reprogramar una
-    clase particular cuyo `[inicio, fin)` se cruza con un cierre vigente responde 409 `HORARIO_CERRADO` con
-    `detalles.cierre`, decidido después de `HORARIO_NO_PERMITIDO` y antes de `ENTRENADOR_OCUPADO`, sin escribir. Una
+17. **Particulares en una franja cerrada.** En la 016, crear, autorizar y reprogramar una clase particular cuyo
+    `[inicio, fin)` se cruza con un cierre vigente responde 409 `HORARIO_CERRADO` con `detalles.cierre`, decidido después
+    de `HORARIO_NO_PERMITIDO` y antes de `ENTRENADOR_OCUPADO`, sin escribir. Reprogramar lo revisa siempre, aunque solo
+    cambie el entrenador; editar, solo si cambia la fecha, la hora o la duración (ataque ronda 1, O-2). Una
     particular ya creada en esa franja no cambia sola: aparece en el detalle (criterio 12) para que el administrador la
     reprograme (DR-7 de 016); su cobro y el registro de su asistencia no cambian (DR-6). Sin cierres, las respuestas de la
     016 son las de hoy. _(crítico)_ (DR-6)
