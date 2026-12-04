@@ -14,8 +14,8 @@
 - **Ruta crítica:** en parte. Son críticos el aislamiento entre academias y entre alumnos, los permisos (solo el
   administrador), la asistencia (no marcar ni registrar falta en una clase cerrada; la recuperación con su ventana, su
   descuento y «una por día»), la concurrencia y la auditoría. Las listas, la semilla y las pantallas no lo son.
-- **Estado:** borrador para aprobación de Bryan (04/12/2026). Las preguntas DR-1 a DR-13 llevan la propuesta del
-  especificador como valor provisional.
+- **Estado:** aprobada por Bryan el 04/12/2026: DR-1 a DR-13 tal como se proponen (incluido que un cierre a fin de
+  mes puede quedar sin fecha de recuperación posible, DR-8), y los cambios A1 y A2 a pruebas protegidas.
 - **Entregas (propuesta, DR-13):** dos, desde esta carpeta y las dos de ruta crítica:
   - **017a · cierres:** criterios 1 a 22 (registrar, anular, afectados, efectos en el marcado, el registro posterior,
     la tarea de faltas y las clases particulares; pantalla del administrador).
@@ -456,12 +456,12 @@ cambia la de faltas.
 - **016:** `HORARIO_CERRADO` y el choque con recuperaciones en las escrituras de particulares (17, 27).
 - **011 y 012:** rutas nuevas bajo `/mi-panel` y `/mi-horario`; `miPanelSchema` y `miHorarioSchema` no cambian (DT-8).
 - **005 y 010:** el cobro y las clases restantes no cambian (DR-5).
-- **A1 (cambio a pruebas protegidas, requiere aprobación).** Las listas exactas suman las tablas `cierres` y
+- **A1 (cambio a pruebas protegidas, aprobado por Bryan el 04/12/2026).** Las listas exactas suman las tablas `cierres` y
   `recuperaciones_cierre`, los tipos `motivo_cierre` y `estado_cierre` y sus privilegios, sin quitar nada y con la nota
   en la cabecera, como A1 de 016: `backend/src/infraestructura/prisma/privilegios-app.test.ts`,
   `scripts/test/rol-app-ronda3.test.mjs`, `backend/test/utilidades/sembradores.ts` y
   `scripts/test/integracion/migraciones.test.mjs`.
-- **A2 (cambio a pruebas protegidas, requiere aprobación).** `packages/contratos/src/asistencia.test.ts` (009): la lista
+- **A2 (cambio a pruebas protegidas, aprobado por Bryan el 04/12/2026).** `packages/contratos/src/asistencia.test.ts` (009): la lista
   exacta de `CODIGOS_RECHAZO_ASISTENCIA` suma `CLASE_CERRADA: 'AMARILLA'`. Motivo: RN-33 (la piscina cerrada no admite
   marcar).
 - El test-writer comprueba antes si otra prueba protegida fija la lista de triggers de `asistencias` o `inasistencias`,
