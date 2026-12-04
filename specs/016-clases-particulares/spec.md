@@ -18,7 +18,7 @@
   el aislamiento entre academias y la asistencia de la sesión. La validación del horario, las listas y las pantallas no lo
   son.
 - **Estado:** aprobada por Bryan el 30/11/2026: DR-1 a DR-12 según las propuestas y los cambios A1 a A3 a pruebas
-  protegidas; después, A4, A5 y DR-13. Se entrega en dos partes: 016a y 016b (DR-12).
+  protegidas; después, A4, A5, A6 y DR-13. Se entrega en dos partes: 016a y 016b (DR-12).
   - **016a implementada** (01/12/2026). Ronda adversarial 1 sin fallas críticas ni altas (`rondas.md`). Las DT de la
     implementación (DT-21 a DT-45) están en `plan.md`.
   - **Corrección de 8 pruebas protegidas** por errores de su preparación, aprobada por Bryan (`ff357d5`): choques de
@@ -26,7 +26,7 @@
     contrato rechaza con 400; un «sin sesión» que mandaba la cookie; y un sembrador que no normalizaba el número de
     operación. Una de ellas cambió su expectativa a lo que dice DR-5: dos `CREADA` que se cruzan no se pueden autorizar.
   - **016b implementada** (04/12/2026). Ronda adversarial 1 sin fallas críticas ni altas; una media corregida (F-1, DT-59;
-    `rondas.md`). Las DT de la implementación (DT-46 a DT-59) están en `plan.md`. Bryan aprobó A4 (03/12/2026), A5 y
+    `rondas.md`). Las DT de la implementación (DT-46 a DT-59) están en `plan.md`. Bryan aprobó A4 (03/12/2026), A5, A6 y
     DR-13 (04/12/2026).
 - **Entregas (DR-12):** dos, desde esta carpeta y las dos de ruta crítica:
   - **016a · generar, autorizar y cobrar:** criterios 1 a 28, 37 a 39 y 41, y la parte [016a] de 42 y 43.
@@ -446,7 +446,7 @@ Además:
     la caja, la ve en «Por cobrar», la cobra en efectivo y el ticket muestra «Clase particular»; la clase ya no aparece en
     «Por cobrar» y la caja muestra el ingreso. **[016b]** la secretaria registra la asistencia de una clase pagada ya
     terminada, con motivo. Las pestañas que ve cada rol son las del criterio 38 (A5). Siembra por SQL, sin depender de
-    la semilla. _(prueba obligatoria)_
+    la semilla ni de la hora: el entrenador ve como «Realizada» una clase de mañana sembrada ya `REALIZADA` (A6). _(prueba obligatoria)_
 43. **Documentación.** `docs/arquitectura.md` («Lo que construye la historia 016» y la regla de las clases particulares
     en «Reglas para las historias siguientes»), la guía de Windows («Probar las clases particulares»), `README.md` y la
     nota de la 016 en `specs/backlog.md`. _(revisor)_
@@ -595,6 +595,10 @@ ninguno (DR-8). **Límites públicos:** sin reglas nuevas.
   (`e2e/pruebas/clases-particulares.spec.ts`) espera que el administrador vea «Todas», «Nueva clase», «Por cobrar» y
   «Por registrar», y la secretaria, «Por cobrar» y «Por registrar» (criterio 38, DT-56). Motivo: la pestaña «Por
   registrar» de la 016b depende de `REGISTRAR_ASISTENCIA`, que tienen los dos roles (2.1).
+- **A6 (cambio a pruebas protegidas, aprobado por Bryan el 04/12/2026; 016b).** La E2E del registro posterior
+  (`e2e/pruebas/clases-particulares.spec.ts` y `e2e/utilidades/sembrar-clases-particulares.ts`) ya no depende de la
+  hora: la secretaria registra una clase de ayer y el paso del entrenador usa una clase de mañana sembrada ya
+  `REALIZADA`, en lugar de una de hoy que solo existía después de las 08:31 de Lima (sugerencia de la revisión).
 - El test-writer comprueba antes si otra prueba protegida fija `PREFIJOS_SIN_HEAD`, las claves de `pagoPendienteSchema`
   o `ticketSchema`, la obligatoriedad de `plan` y `mes` del ticket, la lista de acciones de auditoría o la idea de que
   «un `CLIENTE` no tiene pagos confirmados». Si alguna lo fija, para y avisa: sería otro cambio A que aprueba Bryan.
