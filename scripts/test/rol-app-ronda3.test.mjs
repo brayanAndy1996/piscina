@@ -9,6 +9,7 @@
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `descuentos` (SELECT, INSERT y UPDATE de `descripcion`, `tipo`, `valor`, `fecha_inicio`, `fecha_fin`, `usos_maximos`, `usos_por_alumno`, `plan_ids`, `activo` y `actualizado_en`, sin DELETE) y el UPDATE de `matriculas.descuento_id`, `matriculas.descuento_tipo` y `matriculas.descuento_valor`. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): la lista exacta de `PRIVILEGIOS_APP` suma `clases_particulares` (SELECT, INSERT y UPDATE de `alumno_id`, `entrenador_id`, `fecha`, `hora_inicio`, `duracion_minutos`, `precio`, `estado`, `autorizada_por`, `autorizada_en`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): la lista exacta suma `cierres` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE). `recuperaciones_cierre` y sus privilegios entran con la 017b, que crea esa tabla. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): la lista exacta suma `recuperaciones_cierre` (SELECT, INSERT y UPDATE solo de `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -336,6 +337,14 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'cierres|anulado_en|UPDATE',
       'cierres|motivo_anulacion|UPDATE',
       'cierres|actualizado_en|UPDATE',
+      // Historia 017b, criterio 23: `recuperaciones_cierre` (se asigna y se cambia de fecha y hora, sin cambiar su cierre, su clase ni su academia; sin DELETE).
+      'recuperaciones_cierre|*|SELECT',
+      'recuperaciones_cierre|*|INSERT',
+      'recuperaciones_cierre|fecha|UPDATE',
+      'recuperaciones_cierre|hora_inicio|UPDATE',
+      'recuperaciones_cierre|hora_fin|UPDATE',
+      'recuperaciones_cierre|actualizado_por|UPDATE',
+      'recuperaciones_cierre|actualizado_en|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });
