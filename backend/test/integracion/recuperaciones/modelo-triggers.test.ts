@@ -437,7 +437,7 @@ describe.each(ROLES)('criterios 2 y 23: los cierres y las recuperaciones, como %
 
   describe('cierres_sin_superposicion con la ventana de una recuperación vigente (criterio 2, 017b)', () => {
     it.each([
-      ['todo el día', { todoElDia: true }],
+      ['todo el día', { todoElDia: true as const }],
       ['una franja que la contiene (09:00 a 12:00)', { horaInicio: '09:00', horaFin: '12:00' }],
       ['una franja que la cruza al principio (09:00 a 11:00)', { horaInicio: '09:00', horaFin: '11:00' }],
       ['una franja que la cruza al final (10:00 a 12:00)', { horaInicio: '10:00', horaFin: '12:00' }],
