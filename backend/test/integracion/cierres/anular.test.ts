@@ -206,12 +206,11 @@ describe('anular un cierre (criterios 9 y 10)', () => {
       expect((await leerCierrePorId(A(), fuera.id)).estado).toBe('VIGENTE');
     });
 
-    it('un cierre de un día ya pasado o en curso no se anula, ni siquiera de todo el día', async () => {
+    it('un cierre de todo el día de un día ya pasado o de hoy no se anula', async () => {
       const pasado = await sembrarCierre(esc, { fecha: '2026-11-02', todoElDia: true });
       const hoy = await sembrarCierre(esc, { fecha: '2026-11-11', todoElDia: true });
-      const franjaDeHoy = await sembrarCierre(esc, { fecha: '2026-11-11', horaInicio: '08:00', horaFin: '09:00' });
 
-      for (const cierre of [pasado, hoy, franjaDeHoy]) {
+      for (const cierre of [pasado, hoy]) {
         const respuesta = await anular(cierre.id);
 
         expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 300)).toEqual([
@@ -220,6 +219,17 @@ describe('anular un cierre (criterios 9 y 10)', () => {
         ]);
         expect((await leerCierrePorId(A(), cierre.id)).estado).toBe('VIGENTE');
       }
+      expect(await auditoria()).toEqual([]);
+    });
+
+    // Una franja de hoy y un cierre de todo el día de hoy se cruzan (criterio 2), por eso van en casos aparte.
+    it('una franja de hoy que ya empezó (las 08:00 cuando son las 10:00) no se anula', async () => {
+      const franjaDeHoy = await sembrarCierre(esc, { fecha: '2026-11-11', horaInicio: '08:00', horaFin: '09:00' });
+
+      const respuesta = await anular(franjaDeHoy.id);
+
+      expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 300)).toEqual([409, 'CIERRE_YA_EMPEZO']);
+      expect((await leerCierrePorId(A(), franjaDeHoy.id)).estado).toBe('VIGENTE');
       expect(await auditoria()).toEqual([]);
     });
 
