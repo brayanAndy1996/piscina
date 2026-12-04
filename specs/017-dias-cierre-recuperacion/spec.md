@@ -465,6 +465,10 @@ cambia la de faltas.
 - **A2 (cambio a pruebas protegidas, aprobado por Bryan el 04/12/2026).** `packages/contratos/src/asistencia.test.ts` (009): la lista
   exacta de `CODIGOS_RECHAZO_ASISTENCIA` suma `CLASE_CERRADA: 'AMARILLA'`. Motivo: RN-33 (la piscina cerrada no admite
   marcar).
+- **A3 (corrección de preparación, aprobada por Bryan el 04/12/2026).** `backend/test/integracion/cierres/particulares.test.ts`:
+  la persona se siembra antes de la instantánea, porque la propia prueba la insertaba entre las dos fotos.
+- **A4 (corrección de preparación, aprobada por Bryan el 04/12/2026).** `backend/test/integracion/cierres/anular.test.ts`:
+  la franja ya empezada no se cruza con el cierre de todo el día, que el criterio 2 (DR-2) prohíbe.
 - El test-writer comprueba antes si otra prueba protegida fija la lista de triggers de `asistencias` o `inasistencias`,
   la tabla de validaciones del criterio 7 de la 009, el orden de bloqueos del marcado, las claves de
   `resultadoAsistenciaSchema` o de los registros del mes cuando no hay recuperación, `PREFIJOS_SIN_HEAD`, la lista de
