@@ -116,6 +116,28 @@ export async function sembrarClasePagada(
   datos: DatosDeLasClasesParticulares,
   clase: { fecha: string; horaInicio: string; duracionMinutos: number; precio?: string },
 ): Promise<ClasePagadaSembrada> {
+  return sembrarClase(datos, clase, null);
+}
+
+/**
+ * Siembra una clase particular ya `REALIZADA` (016b, criterio 42, A6): lo mismo que `sembrarClasePagada` y, en la misma transacción, su asistencia `PARTICULAR`
+ * (manual, sin matrícula ni clase grupal, con `clase_particular_id`) a la hora de llegada que se pida y el paso a `REALIZADA`. Sirve para la clase de mañana que el
+ * entrenador ve como «Realizada» a cualquier hora del día: no depende del reloj, porque la clase ni siquiera ha empezado. Los triggers diferidos de la clase (pago
+ * coherente y asistencia coherente) se comprueban al COMMIT, que corre con `app.academia_id` fijado por `conLaAcademia`, como exige la migración
+ * `20261204120000_triggers_clase_particular_sin_contexto`.
+ */
+export async function sembrarClaseRealizada(
+  datos: DatosDeLasClasesParticulares,
+  clase: { fecha: string; horaInicio: string; duracionMinutos: number; precio?: string; horaDeLlegada: string },
+): Promise<ClasePagadaSembrada> {
+  return sembrarClase(datos, clase, clase.horaDeLlegada);
+}
+
+async function sembrarClase(
+  datos: DatosDeLasClasesParticulares,
+  clase: { fecha: string; horaInicio: string; duracionMinutos: number; precio?: string },
+  horaDeLlegada: string | null,
+): Promise<ClasePagadaSembrada> {
   const precio = clase.precio ?? '50';
   const { academiaId } = datos;
   return conLaAcademia(academiaId, async (tx) => {
@@ -203,6 +225,20 @@ export async function sembrarClasePagada(
       `UPDATE clases_particulares SET estado = 'PAGADA', actualizado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid`,
       [academiaId, claseId],
     );
+    if (horaDeLlegada !== null) {
+      // La asistencia de una clase particular no tiene matrícula ni clase grupal (`asistencias_particular_coherente`); la hora de llegada es de Lima y `registrado_en` no puede ser anterior a `llegada_en` (`asistencias_registro_despues`), así que se anota en el mismo instante.
+      await tx.query(
+        `INSERT INTO asistencias (academia_id, alumno_id, clase_particular_id, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada, registrado_por,
+                                  registro_posterior, clave_idempotencia)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::date, (($4::date + $5::time) AT TIME ZONE 'America/Lima'), (($4::date + $5::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PARTICULAR', 'PUNTUAL', $6::uuid,
+                 false, $7::uuid)`,
+        [academiaId, alumnoId, claseId, clase.fecha, horaDeLlegada, secretariaId, randomUUID()],
+      );
+      await tx.query(
+        `UPDATE clases_particulares SET estado = 'REALIZADA', actualizado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid`,
+        [academiaId, claseId],
+      );
+    }
     return { id: claseId, fecha: clase.fecha, horaInicio: clase.horaInicio, duracionMinutos: clase.duracionMinutos };
   });
 }
