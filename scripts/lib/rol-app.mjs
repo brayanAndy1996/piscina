@@ -327,6 +327,15 @@ export const PRIVILEGIOS_APP = Object.freeze(
       'motivo_cancelacion',
       'actualizado_en',
     ].map((columna) => ({ tabla: 'clases_particulares', columna, privilegio: 'UPDATE' })),
+    // Historia 017a (criterio 1): `cierres` (se registra y se anula, sin cambiar su fecha, su franja, su motivo, su academia, quién lo registró ni su clave: `SELECT`, `INSERT` y `UPDATE` solo
+    // de `estado` y las columnas de la anulación; sin `DELETE`: un cierre se anula, no se borra).
+    { tabla: 'cierres', columna: null, privilegio: 'SELECT' },
+    { tabla: 'cierres', columna: null, privilegio: 'INSERT' },
+    ...['estado', 'anulado_por', 'anulado_en', 'motivo_anulacion', 'actualizado_en'].map((columna) => ({
+      tabla: 'cierres',
+      columna,
+      privilegio: 'UPDATE',
+    })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 

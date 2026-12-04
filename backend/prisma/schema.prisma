@@ -90,6 +90,7 @@ model Academia {
   multimedia             Multimedia[]
   descuentos             Descuento[]
   clasesParticulares     ClaseParticular[]
+  cierres                Cierre[]
 
   @@map("academias")
 }
@@ -205,6 +206,8 @@ model Usuario {
   clasesParticularesCreadas      ClaseParticular[]      @relation("ClaseParticularCreadaPor")
   clasesParticularesAutorizadas  ClaseParticular[]      @relation("ClaseParticularAutorizadaPor")
   clasesParticularesCanceladas   ClaseParticular[]      @relation("ClaseParticularCanceladaPor")
+  cierresRegistrados             Cierre[]               @relation("CierreRegistradoPor")
+  cierresAnulados                Cierre[]               @relation("CierreAnuladoPor")
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -1067,4 +1070,56 @@ model ClaseParticular {
   @@index([academiaId, fecha, horaInicio])
   @@index([academiaId, entrenadorId, fecha])
   @@map("clases_particulares")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Historia 017a · Días de cierre (HU-41, RN-33, D-08, D-23). Los CHECK, los triggers, las políticas de RLS y los privilegios van a mano en la
+// migración `cierres`; Prisma no los conoce.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// Por qué cierra la piscina (sección 9.1, `DIA_CIERRE`).
+enum MotivoCierre {
+  FERIADO
+  MANTENIMIENTO
+  OTRO
+
+  @@map("motivo_cierre")
+}
+
+/// `VIGENTE → ANULADO` y nada más (DT-2): un cierre anulado se conserva para la auditoría y no tiene ningún efecto.
+enum EstadoCierre {
+  VIGENTE
+  ANULADO
+
+  @@map("estado_cierre")
+}
+
+/// Un día de cierre de una academia (017a, HU-41): una fecha de Lima y, o todo el día, o una franja de horas enteras entre las 08:00 y las 20:00 (DT-1). El rol de la API tiene `SELECT`,
+/// `INSERT` y `UPDATE` solo de `estado` y las columnas de la anulación; nunca `DELETE`. Un cierre no se edita: se anula y se registra otro (DR-4).
+model Cierre {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId        String       @map("academia_id") @db.Uuid
+  fecha             DateTime     @db.Date
+  todoElDia         Boolean      @map("todo_el_dia")
+  horaInicio        DateTime?    @map("hora_inicio") @db.Time(0)
+  horaFin           DateTime?    @map("hora_fin") @db.Time(0)
+  motivo            MotivoCierre
+  detalle           String?
+  estado            EstadoCierre @default(VIGENTE)
+  registradoPor     String       @map("registrado_por") @db.Uuid
+  registradoEn      DateTime     @map("registrado_en") @db.Timestamptz(3)
+  anuladoPor        String?      @map("anulado_por") @db.Uuid
+  anuladoEn         DateTime?    @map("anulado_en") @db.Timestamptz(3)
+  motivoAnulacion   String?      @map("motivo_anulacion")
+  claveIdempotencia String       @map("clave_idempotencia") @db.Uuid
+  actualizadoEn     DateTime     @map("actualizado_en") @db.Timestamptz(3)
+
+  academia    Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  registrador Usuario  @relation("CierreRegistradoPor", fields: [academiaId, registradoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  anulador    Usuario? @relation("CierreAnuladoPor", fields: [academiaId, anuladoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, claveIdempotencia], map: "cierres_academia_id_clave_idempotencia_key")
+  @@index([academiaId, fecha])
+  @@map("cierres")
 }
