@@ -442,6 +442,17 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** lo mismo que la 016a (códigos de descuento, devoluciones, pago desde el enlace de seguimiento y la clase en el panel del alumno y del apoderado).
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases particulares» en la guía, que cubre el registro de la sesión y «Mis clases particulares». Todavía no está probada en la PC de Windows de Bryan.
 
+**017a · Días de cierre** está implementada (04/12/2026), en revisión de PR. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+
+- **Registrar un cierre:** en **/panel/cierres**, el administrador registra un día completo o una franja de horas en punto, de 08:00 a 20:00, con su motivo (feriado, mantenimiento u otro) y un detalle. Solo se registra hacia adelante, y no se cruza con otro cierre vigente.
+- **Ver lo que afecta:** cada cierre muestra sus clases afectadas, y su detalle lista esas clases con sus alumnos y las clases particulares que se cruzan.
+- **Anular:** con un motivo, antes de que empiece. Sus clases vuelven a ser normales.
+- **Efectos en la asistencia:** en un cierre no se marca asistencia (la pantalla dice «La piscina está cerrada a esta hora.»), no se registran faltas y la clase no descuenta ninguna clase de la mensualidad. Tampoco se puede crear, autorizar ni reprogramar una clase particular en una franja cerrada, ni editarla si cambia su horario.
+- **Lo que la base garantiza:** dos cierres vigentes no se cruzan, un cierre anulado no vuelve a cambiar, y un trigger rechaza una asistencia o una falta nueva dentro de un cierre vigente, aunque no pase por la API.
+- **Una migración:** `20261205120000_cierres`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae un feriado de ejemplo el 18/01/2027.
+- **Lo que todavía no trae:** las recuperaciones (017b): asignar la fecha de recuperación de cada clase afectada y verla en los paneles del alumno y del entrenador. La deuda de la 017 está en `specs/backlog.md`, en la nota de la 017.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los días de cierre» en la guía. Todavía no está probada en la PC de Windows de Bryan.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -533,6 +544,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Aforo y choques de clases:** el cupo de cada clase se bloquea con `bloquearClasesParaCupo` antes de contar u escribir, y
   los choques de clases (el mismo entrenador o el mismo nivel en un bloque) los decide la base con índices únicos. Las reglas
   para las historias siguientes están en `docs/arquitectura.md`.
+- **Días de cierre (017a):** mientras un cierre está vigente, ninguna asistencia ni falta cae en esa clase. La API toma un bloqueo consultivo por academia (`cierres:{academia}`) antes de marcar, registrar faltas o programar una clase particular, y la base rechaza una asistencia o una falta dentro de un cierre vigente. Las reglas están en `docs/arquitectura.md`.
 - **Dinero y caja:** los montos son `Decimal` en la base y en el código, y viajan como texto (`"120.00"`). Las
   transacciones de la caja toman primero al usuario que pide, y la caja al final. Las de los cobros (007a) toman antes las
   filas del alumno, la solicitud, la matrícula, los pagos y las clases. Así ningún cobro entra en una caja que se está cerrando. Las reglas están en

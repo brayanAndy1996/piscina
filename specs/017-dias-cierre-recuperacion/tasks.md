@@ -7,7 +7,7 @@ la 017b, por la deuda (a) de la 010d).
 
 ## Aprobación
 
-- [ ] T0 · orquestador y responsable · Bryan responde DR-1 a DR-13 y aprueba A1 y A2; el orquestador acepta DT-1 a
+- [x] T0 · orquestador y responsable · Bryan responde DR-1 a DR-13 y aprueba A1 y A2; el orquestador acepta DT-1 a
   DT-17. Si una respuesta cambia un criterio (sobre todo DR-3, DR-8, DR-9, DR-10 y DR-13), el especificador lo ajusta
   antes de T1.
 
@@ -15,46 +15,65 @@ la 017b, por la deuda (a) de la 010d).
 
 ### Pruebas protegidas
 
-- [ ] T1 · test-writer · Antes de escribir, comprobar qué pruebas protegidas fijan lo que cambia: las listas de A1,
+- [x] T1 · test-writer · Antes de escribir, comprobar qué pruebas protegidas fijan lo que cambia: las listas de A1,
   `CODIGOS_RECHAZO_ASISTENCIA` (A2), la lista de triggers de `asistencias` e `inasistencias`, la tabla de validaciones y
   el orden de bloqueos del marcado (009), los errores de las escrituras de particulares (016), `PREFIJOS_SIN_HEAD` y la
   lista de acciones de auditoría. Si alguna fija algo más, parar y avisar al orquestador. (Impacto en especificaciones
   anteriores)
-- [ ] T2 · test-writer · A1 y A2, con la nota en la cabecera y sin quitar nada (criterios 1 y 19).
-- [ ] T3 · test-writer · Modelo: `CHECK` con sus bordes, transiciones, superposición, RLS y privilegios como app y como
+- [x] T2 · test-writer · A1 y A2, con la nota en la cabecera y sin quitar nada (criterios 1 y 19).
+- [x] T3 · test-writer · Modelo: `CHECK` con sus bordes, transiciones, superposición, RLS y privilegios como app y como
   dueño; triggers de defensa en `asistencias` e `inasistencias` (criterios 1 a 3).
-- [ ] T4 · test-writer · Permisos y orden de respuestas, aislamiento con dos academias, ids y actor vigente (criterios 4
+- [x] T4 · test-writer · Permisos y orden de respuestas, aislamiento con dos academias, ids y actor vigente (criterios 4
   a 6).
-- [ ] T5 · test-writer · Registrar con su clave y sus 409, bordes en Lima con `TZ=Asia/Tokyo`, anular y auditoría
+- [x] T5 · test-writer · Registrar con su clave y sus 409, bordes en Lima con `TZ=Asia/Tokyo`, anular y auditoría
   (criterios 7 a 10).
-- [ ] T6 · test-writer · Marcado y registro posterior en una ocurrencia cerrada, tarea de faltas sin falta en lo cerrado,
+- [x] T6 · test-writer · Marcado y registro posterior en una ocurrencia cerrada, tarea de faltas sin falta en lo cerrado,
   particulares con `HORARIO_CERRADO` (criterios 13 a 15 y 17).
-- [ ] T7 · test-writer · Concurrencia con esperas comprobadas en `pg_locks`, sin `40P01` ni 500 (criterio 16).
-- [ ] T8 · tester · Confirmar que T2 a T7 fallan por la razón esperada; commit «Pruebas protegidas (017): … (en rojo)».
+- [x] T7 · test-writer · Concurrencia con esperas comprobadas en `pg_locks`, sin `40P01` ni 500 (criterio 16).
+- [x] T8 · tester · Confirmar que T2 a T7 fallan por la razón esperada; commit «Pruebas protegidas (017): … (en rojo)».
 
 ### Implementación
 
-- [ ] T9 · backend · Migración `<marca>_cierres`, `schema.prisma`, `PRIVILEGIOS_APP` y `scripts/lib/rol-app.mjs`
+- [x] T9 · backend · Migración `<marca>_cierres`, `schema.prisma`, `PRIVILEGIOS_APP` y `scripts/lib/rol-app.mjs`
   (criterios 1 a 3).
-- [ ] T10 · backend · Contratos de `cierres.ts` y `CLASE_CERRADA` en `asistencia.ts`, con sus pruebas (criterio 19).
-- [ ] T11 · backend · Dominio de `cierres` (franja, afectación, permitido) con pruebas unitarias en Lima (criterios 7, 8
+- [x] T10 · backend · Contratos de `cierres.ts` y `CLASE_CERRADA` en `asistencia.ts`, con sus pruebas (criterio 19).
+- [x] T11 · backend · Dominio de `cierres` (franja, afectación, permitido) con pruebas unitarias en Lima (criterios 7, 8
   y 13).
-- [ ] T12 · backend · Módulo `cierres`: bloqueo consultivo, registrar, anular, lista, detalle con afectados, auditoría;
+- [x] T12 · backend · Módulo `cierres`: bloqueo consultivo, registrar, anular, lista, detalle con afectados, auditoría;
   `/cierres` en `PREFIJOS_SIN_HEAD` (criterios 4 a 12).
-- [ ] T13 · backend · `asistencia`: compartido en marcado, posterior y tarea; `CLASE_CERRADA`; faltas sin lo cerrado
+- [x] T13 · backend · `asistencia`: compartido en marcado, posterior y tarea; `CLASE_CERRADA`; faltas sin lo cerrado
   (criterios 13 a 16).
-- [ ] T14 · backend · `clases-particulares`: compartido y `HORARIO_CERRADO` (criterio 17).
+- [x] T14 · backend · `clases-particulares`: compartido y `HORARIO_CERRADO` (criterio 17).
 - [x] T15 · backend · Lo existente que no cambia (pruebas no protegidas) y semilla con su prueba (criterios 18 y 21).
-- [ ] T16 · frontend · `/panel/cierres` y su detalle, formulario y anulación; mensaje `CLASE_CERRADA` en asistencia
+- [x] T16 · frontend · `/panel/cierres` y su detalle, formulario y anulación; mensaje `CLASE_CERRADA` en asistencia
   (criterio 20).
-- [ ] T17 · test-writer · E2E de cierres y su sembrador (criterio 21).
+- [x] T17 · test-writer · E2E de cierres y su sembrador (criterio 21).
 
 ### Ataque y revisión
 
-- [ ] T18 · adversarial · Ronda 1 sobre los criterios críticos de la 017a, registrada en `rondas.md` (como mucho 3
+- [x] T18 · adversarial · Ronda 1 sobre los criterios críticos de la 017a, registrada en `rondas.md` (como mucho 3
   rondas, D-31).
-- [ ] T19 · revisor y tester, a la vez · Revisión contra la spec; suite completa, lint y tipos (una vez en la entrega).
-- [ ] T20 · documentador · Documentación de la 017a, tareas marcadas y último commit (criterio 22).
+- [x] T19 · revisor y tester, a la vez · Revisión contra la spec; suite completa, lint y tipos (una vez en la entrega).
+- [x] T20 · documentador · Documentación de la 017a, tareas marcadas y último commit (criterio 22).
+
+**Referencias de la 017a**
+
+- Aprobación y cambios a pruebas protegidas: Bryan aprobó la spec con DR-1 a DR-13 (`d6d9dbd`). A1 (`8608624`) y A2
+  (`26e17e0`) cambian las listas exactas y `CODIGOS_RECHAZO_ASISTENCIA`, y `5c0395e` los recoge en la spec. A3 (`69a5fa6`)
+  y A4 (`89a7bc6`) corrigen la preparación de dos pruebas; Bryan los aprobó el 04/12/2026 y `7f35e26` los registra.
+- Pruebas protegidas (T2 a T7): `e73e56a` (criterios 1 a 3), `597ee3c` (4 a 8 y 10), `29d961c` (9 a 12), `91a48dd` (13 a
+  15), `0b81d40` (17), `b3faf99` (16), `4833c7d` (18) y `ab1897b` (19). El E2E del criterio 21 es `19d813c`. En rojo (T8):
+  `c817924`.
+- Backend (T9 a T15): `4ea85f5` (migración, modelo y privilegios), `6df7ff3` (contratos y `CLASE_CERRADA`), `22f10f2`
+  (módulo, marcado, faltas y particulares), `06cb8a5` (lecturas del detalle y pruebas de dominio), `d0a6b83` (cierre de la
+  017a) y `93447ab` (semilla, con su prueba). T15 ya estaba marcada.
+- Frontend (T16): `b75755d` (pantalla) y `fd9b539` (`CLASE_CERRADA` y `HORARIO_CERRADO`).
+- Ronda adversarial 1 (T18): sin fallas críticas ni altas (`b6f9479`, `rondas.md`). F-1 y O-2, bajas, se corrigieron en
+  `4c1278d`; S-3, baja, es deuda en `specs/backlog.md`.
+- Revisión (T19): `408e6d3`.
+- Resultado del tester (T19): `npm test`, 23 897 pruebas en verde, 0 fallan y 95 se saltan por el entorno; E2E, 21 de 21.
+  Pruebas protegidas intactas: ningún commit de implementación tocó un archivo con la marca de pruebas protegidas de la
+  017, ni los archivos de A1 y A2 (comprobado con `git show` sobre cada commit de implementación).
 
 ## Entrega 017b · recuperaciones
 
@@ -94,6 +113,9 @@ la 017b, por la deuda (a) de la 010d).
 
 ## Solo ruta crítica
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo (017a: T8; 017b: T27)
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas (017a: T18; 017b: T35)
+- [x] Pruebas escritas por test-writer y confirmadas en rojo (017a: T8)
+- [ ] Pruebas escritas por test-writer y confirmadas en rojo (017b: T27)
+- [x] Pruebas en verde tras la implementación (017a)
+- [ ] Pruebas en verde tras la implementación (017b)
+- [x] Ataque adversarial sin fallas críticas ni altas abiertas (017a: T18)
+- [ ] Ataque adversarial sin fallas críticas ni altas abiertas (017b: T35)
