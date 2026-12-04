@@ -282,6 +282,19 @@ export async function sembrarCierresEnMasa(esc: Pick<Escenario016, 'e'>, cantida
   return (rows as { id: string }[]).map((fila) => fila.id);
 }
 
+/** Anula un cierre vigente como dueño de las tablas (la única transición permitida), una hora después de registrarse: sirve cuando la API ya no deja anularlo porque empezó. */
+export async function anularCierreComoDueno(academiaId: string, id: string): Promise<void> {
+  const { rowCount } = await ejecutarComo(
+    'propietario',
+    `UPDATE cierres SET estado = 'ANULADO'::estado_cierre, anulado_por = registrado_por, anulado_en = registrado_en + INTERVAL '1 hour',
+                        motivo_anulacion = 'Se anuló para la prueba', actualizado_en = registrado_en + INTERVAL '1 hour'
+      WHERE academia_id = $1::uuid AND id = $2::uuid AND estado = 'VIGENTE'::estado_cierre`,
+    [academiaId, id],
+    { academiaId },
+  );
+  expect(rowCount, `el cierre ${id} debía estar vigente`).toBe(1);
+}
+
 /** Borra todos los cierres (como dueño, con `TRUNCATE`: la tabla no tiene política de `DELETE`). Sirve a las pruebas que comparten el escenario entre casos y no pueden heredar los cierres del anterior. */
 export async function vaciarCierres(): Promise<void> {
   await ejecutarComo('propietario', 'TRUNCATE cierres');
