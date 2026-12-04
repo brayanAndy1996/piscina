@@ -34,6 +34,8 @@ export const CODIGOS_RECHAZO_ASISTENCIA = {
   SIN_CLASES_RESTANTES: 'ROJA',
   FUERA_DE_HORARIO: 'AMARILLA',
   CLASE_NO_INCLUIDA: 'AMARILLA',
+  // 017a (RN-33, A2): la piscina está cerrada a la hora de la clase de hoy; se decide después de `FUERA_DE_HORARIO` y antes de `CLASE_NO_INCLUIDA`.
+  CLASE_CERRADA: 'AMARILLA',
   // 009b, registro posterior (criterio 28): la fecha no es del mes en curso o es posterior a hoy, la clase no terminó y la hora de llegada no cae en la clase.
   FECHA_NO_PERMITIDA: 'AMARILLA',
   CLASE_NO_TERMINADA: 'AMARILLA',
