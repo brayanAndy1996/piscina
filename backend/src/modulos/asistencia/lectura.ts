@@ -48,6 +48,20 @@ export interface FilaDeAsistencia {
   estado_llegada: 'PUNTUAL' | 'TARDE';
   metodo: 'QR' | 'MANUAL';
   registro_posterior: boolean;
+  /** `NORMAL`, `RECUPERACION` (017b) o `PARTICULAR`. */
+  tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR';
+}
+
+/**
+ * Una sesión del alumno en un día (spec 017b, criterio 29): su clase normal o la recuperación de una de sus clases cerradas. En una recuperación, `hora_inicio` y `hora_fin` son las de la recuperación
+ * (no las de la clase), y `fecha_cerrada` es la fecha del cierre de la ocurrencia que se recupera. En una normal, `fecha_cerrada` es `null`.
+ */
+export interface SesionDelDia extends FilaDeClase {
+  tipo: 'NORMAL' | 'RECUPERACION';
+  fecha_cerrada: string | null;
+  /** Las horas de la clase misma (en una normal, las mismas de `hora_inicio` y `hora_fin`): lo que la respuesta dice de la clase. */
+  clase_hora_inicio: string;
+  clase_hora_fin: string;
 }
 
 /**
@@ -106,7 +120,7 @@ export async function leerAsistenciaPorClave(tx: TransaccionAcademia, clave: str
   const filas = await tx.cliente.$queryRaw<FilaDeAsistencia[]>`
     SELECT id::text AS id, alumno_id::text AS alumno_id, matricula_id::text AS matricula_id, clase_id::text AS clase_id,
            to_char(fecha, 'YYYY-MM-DD') AS fecha, llegada_en, estado_llegada::text AS estado_llegada, metodo::text AS metodo,
-           registro_posterior
+           registro_posterior, tipo::text AS tipo
       FROM asistencias
      WHERE academia_id = ${tx.academiaId}::uuid AND clave_idempotencia = ${clave}::uuid`;
   return filas[0] ?? null;
@@ -121,7 +135,7 @@ export async function leerAsistenciaDeHoy(
   const filas = await tx.cliente.$queryRaw<FilaDeAsistencia[]>`
     SELECT id::text AS id, alumno_id::text AS alumno_id, matricula_id::text AS matricula_id, clase_id::text AS clase_id,
            to_char(fecha, 'YYYY-MM-DD') AS fecha, llegada_en, estado_llegada::text AS estado_llegada, metodo::text AS metodo,
-           registro_posterior
+           registro_posterior, tipo::text AS tipo
       FROM asistencias
      WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid AND fecha = ${hoy}::date AND tipo <> 'PARTICULAR'
      ORDER BY llegada_en, id
@@ -156,6 +170,59 @@ export async function leerClasesDelDia(
      WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.matricula_id = ${matriculaId}::uuid
        AND c.activo AND c.dia_semana = ${diaIso}::int
      ORDER BY c.hora_inicio, c.id`;
+}
+
+/**
+ * Las sesiones del día `dia` de la matrícula (017b, criterio 29), de la más temprana a la más tarde: sus clases normales de ese día de la semana y las recuperaciones vigentes con fecha `dia` de las clases
+ * de la matrícula para las que es «alumno con la recuperación»: la clase sigue activa y su ocurrencia cerrada está incluida en su mensualidad (inicio posterior a la creación de la matrícula y a cuando
+ * la clase entró). La clase normal se devuelve aunque esté cerrada: el cierre se decide con `ocurrenciaCerrada`.
+ */
+export async function leerSesionesDelDia(
+  tx: TransaccionAcademia,
+  matriculaId: string,
+  dia: string,
+  diaIso: number,
+): Promise<SesionDelDia[]> {
+  const normales = await leerClasesDelDia(tx, matriculaId, diaIso);
+  const recuperaciones = await tx.cliente.$queryRaw<
+    (FilaDeClase & { fecha_cerrada: string; clase_hora_inicio: string; clase_hora_fin: string })[]
+  >`
+    SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
+           to_char(r.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(r.hora_fin, 'HH24:MI') AS hora_fin, mc.agregada_en,
+           to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada, to_char(c.hora_inicio, 'HH24:MI') AS clase_hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS clase_hora_fin
+      FROM matriculas m
+      JOIN matricula_clases mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
+      JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id AND c.activo
+      JOIN recuperaciones_cierre r ON r.academia_id = c.academia_id AND r.clase_id = c.id AND r.fecha = ${dia}::date
+      JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
+     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.id = ${matriculaId}::uuid
+       AND ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
+       AND (mc.agregada_en IS NULL OR ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > mc.agregada_en)
+     ORDER BY r.hora_inicio, c.id`;
+  return [
+    ...normales.map((clase) => ({
+      ...clase,
+      tipo: 'NORMAL' as const,
+      fecha_cerrada: null,
+      clase_hora_inicio: clase.hora_inicio,
+      clase_hora_fin: clase.hora_fin,
+    })),
+    ...recuperaciones.map((sesion) => ({ ...sesion, tipo: 'RECUPERACION' as const })),
+  ].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
+}
+
+/** Las horas y la fecha cerrada de la recuperación de una clase en una fecha (para repetir la respuesta de una asistencia `RECUPERACION`), de cualquier cierre. */
+export async function leerRecuperacionDeLaAsistencia(
+  tx: TransaccionAcademia,
+  claseId: string,
+  fecha: string,
+): Promise<{ hora_inicio: string; hora_fin: string; fecha_cerrada: string } | null> {
+  const filas = await tx.cliente.$queryRaw<{ hora_inicio: string; hora_fin: string; fecha_cerrada: string }[]>`
+    SELECT to_char(r.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(r.hora_fin, 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada
+      FROM recuperaciones_cierre r
+      JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id
+     WHERE r.academia_id = ${tx.academiaId}::uuid AND r.clase_id = ${claseId}::uuid AND r.fecha = ${fecha}::date`;
+  return filas[0] ?? null;
 }
 
 /** Una clase por id (para repetir la respuesta de una asistencia ya registrada). */

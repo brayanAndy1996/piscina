@@ -21,7 +21,7 @@ import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, leerCierresVigentesDelDia, ocurrenciaCerrada } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { decidirMarcado, decidirPosterior } from './dominio/validaciones';
-import { dentroDeLaVentana, diaIsoEnLima, ventanaDeLaClase } from './dominio/ventana';
+import { dentroDeLaVentana, diaIsoEnLima, instanteEnLima, ventanaDeLaClase } from './dominio/ventana';
 import { claveYaUsada, qrNoReconocido, rechazoDeAsistencia } from './errores';
 import {
   bloquearAlumnoPorId,
@@ -38,7 +38,9 @@ import {
   leerAsistenciaPorClave,
   leerClase,
   leerClasesDeLaMatricula,
-  leerClasesDelDia,
+  leerRecuperacionDeLaAsistencia,
+  leerSesionesDelDia,
+  type SesionDelDia,
 } from './lectura';
 
 /**
@@ -81,6 +83,8 @@ type SalidaDeLaTransaccion =
       readonly asistencia: ResultadoAsistencia['asistencia'];
       readonly clase: ResultadoAsistencia['clase'];
       readonly clases: ClasesDeLaMatricula;
+      /** Solo en una recuperación (017b, criterio 29). */
+      readonly recuperacion?: ResultadoAsistencia['recuperacion'];
     }
   | {
       readonly tipo: 'RECHAZO';
@@ -203,8 +207,10 @@ export class MarcadoService {
     const configuracion = await leerConfiguracion(tx, { registro: this.registro });
     const asistenciaDelDia = await leerAsistenciaDeHoy(tx, alumno.id, dia);
     const pagoEnVerificacion = !posterior && matricula === null && (await hayPagoEnVerificacion(tx, alumno.id, dia));
-    const clasesDelDia = matricula ? await leerClasesDelDia(tx, matricula.id, diaIsoEnLima(dia)) : [];
-    const clase = elegirClase(clasesDelDia, dia, ahora);
+    const sesionesDelDia = matricula ? await leerSesionesDelDia(tx, matricula.id, dia, diaIsoEnLima(dia)) : [];
+    // 017b (criterio 29, DT-17): la sesión del día cuya ventana contiene «ahora» (el marcado) o la hora de llegada (el posterior); si ninguna, la primera.
+    const instanteDeLaSesion = entrada.tipo === 'POSTERIOR' ? instanteEnLima(dia, entrada.horaLlegada) : ahora;
+    const clase = elegirSesion(sesionesDelDia, dia, instanteDeLaSesion);
     const datosDeLaMatricula = matricula
       ? {
           clasesTotales: matricula.clases_totales,
@@ -213,8 +219,10 @@ export class MarcadoService {
         }
       : null;
     // Los cierres vigentes de ese día, leídos después de tomar el compartido y de «ahora» (criterio 13): la ocurrencia de la clase del día cae en alguno.
+    // Una recuperación nunca está cerrada: no se asigna sobre una franja cerrada y un cierre no la cruza (criterios 7 y 26).
     const claseCerrada =
       clase !== null &&
+      clase.tipo === 'NORMAL' &&
       ocurrenciaCerrada(dia, clase.hora_inicio, clase.hora_fin, await leerCierresVigentesDelDia(tx, dia));
     const claseDelRechazo = clase ? { horaInicio: clase.hora_inicio, horaFin: clase.hora_fin } : null;
     // Para decidir, la clase suma cuándo entró a la matrícula (010c, criterio 38); la respuesta no la lleva.
@@ -273,10 +281,10 @@ export class MarcadoService {
     const motivo = entrada.tipo === 'POSTERIOR' ? entrada.motivo : null;
     const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
       INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
-                               registrado_por, registro_posterior, motivo, clave_idempotencia)
+                               registrado_por, registro_posterior, motivo, clave_idempotencia, tipo)
       VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matricula.id}::uuid, ${clase.id}::uuid, ${dia}::date, ${llegadaEn}::timestamptz,
               ${ahora}::timestamptz, ${metodo}::metodo_asistencia, ${decision.estadoLlegada}::estado_llegada, ${actor.id}::uuid,
-              ${posterior}::boolean, ${motivo}::text, ${clave}::uuid)
+              ${posterior}::boolean, ${motivo}::text, ${clave}::uuid, ${clase.tipo}::tipo_asistencia)
       RETURNING id::text AS id`;
     const asistenciaId = filas[0]?.id;
     if (asistenciaId === undefined) throw new Error('El INSERT de la asistencia no devolvió la fila.');
@@ -308,6 +316,7 @@ export class MarcadoService {
           horaLlegada: horaEnLima(llegadaEn),
           estadoLlegada: decision.estadoLlegada,
           faltaCubierta: cubiertas.length > 0,
+          ...(clase.tipo === 'RECUPERACION' ? { recuperacion: true } : {}),
         },
         ip,
       });
@@ -326,8 +335,9 @@ export class MarcadoService {
         metodo,
         registroPosterior: posterior,
       },
-      clase: datosDeLaClase(clase),
+      clase: datosDeLaClase({ ...clase, hora_inicio: clase.clase_hora_inicio, hora_fin: clase.clase_hora_fin }),
       clases: contar(despues.clases_usadas, despues.clases_totales),
+      ...(clase.tipo === 'RECUPERACION' ? { recuperacion: recuperacionDeLaSesion(clase, dia) } : {}),
     };
   }
 
@@ -364,6 +374,9 @@ export class MarcadoService {
     const clase = await leerClase(tx, previa.clase_id);
     const matricula = await leerClasesDeLaMatricula(tx, previa.matricula_id);
     if (!clase || !matricula) throw new Error('La asistencia guardada no tiene su clase o su matrícula.');
+    // Una asistencia de recuperación repite con la clave `recuperacion` (017b, criterio 29): las horas y la fecha cerrada son las de la recuperación de esa clase y fecha.
+    const recuperada =
+      previa.tipo === 'RECUPERACION' ? await leerRecuperacionDeLaAsistencia(tx, previa.clase_id, previa.fecha) : null;
     return {
       tipo: 'REGISTRO',
       alumno,
@@ -379,6 +392,16 @@ export class MarcadoService {
       },
       clase: datosDeLaClase(clase),
       clases: contar(matricula.clases_usadas, matricula.clases_totales),
+      ...(recuperada === null
+        ? {}
+        : {
+            recuperacion: {
+              fecha: previa.fecha,
+              horaInicio: recuperada.hora_inicio,
+              horaFin: recuperada.hora_fin,
+              fechaCerrada: recuperada.fecha_cerrada,
+            },
+          }),
     };
   }
 
@@ -408,6 +431,7 @@ export class MarcadoService {
       clase: salida.clase,
       clases: salida.clases,
       repetida: !salida.creado,
+      ...(salida.recuperacion === undefined ? {} : { recuperacion: salida.recuperacion }),
     });
     return { resultado, creado: salida.creado };
   }
@@ -427,10 +451,16 @@ function datosDeLaClase(clase: FilaDeClase): ResultadoAsistencia['clase'] {
   };
 }
 
-/** La clase de hoy: la que está en curso si hay más de una (no debería, DR-4 de 005) y, si no, la primera. `null` sin clase hoy. */
-function elegirClase(clases: readonly FilaDeClase[], hoy: string, ahora: Date): FilaDeClase | null {
-  const enCurso = clases.find((clase) =>
-    dentroDeLaVentana(ahora, ventanaDeLaClase(hoy, clase.hora_inicio, clase.hora_fin)),
+/** La recuperación de la sesión que se acaba de registrar, como la lleva la respuesta (017b, criterio 29). */
+function recuperacionDeLaSesion(sesion: SesionDelDia, fecha: string): NonNullable<ResultadoAsistencia['recuperacion']> {
+  if (sesion.fecha_cerrada === null) throw new Error('Una recuperación lleva la fecha de su ocurrencia cerrada.');
+  return { fecha, horaInicio: sesion.hora_inicio, horaFin: sesion.hora_fin, fechaCerrada: sesion.fecha_cerrada };
+}
+
+/** La sesión del día cuya ventana contiene `instante` (017b, DT-17); si ninguna lo contiene, la primera. `null` sin sesión ese día. */
+function elegirSesion(sesiones: readonly SesionDelDia[], dia: string, instante: Date): SesionDelDia | null {
+  const enCurso = sesiones.find((sesion) =>
+    dentroDeLaVentana(instante, ventanaDeLaClase(dia, sesion.hora_inicio, sesion.hora_fin)),
   );
-  return enCurso ?? clases[0] ?? null;
+  return enCurso ?? sesiones[0] ?? null;
 }
