@@ -72,9 +72,14 @@ describe('las clases particulares y los cierres (criterio 17)', () => {
   describe('crear', () => {
     it('una clase dentro de una franja cerrada responde 409 HORARIO_CERRADO con el cierre, sin escribir ni auditar', async () => {
       const cierre = await cerrar();
+      const persona = await sembrarPersona(A());
       const antes = await instantaneaCompleta(ctx, esc);
 
-      const respuesta = await alta({ horaInicio: '10:00' });
+      const respuesta = await crearClaseApi(
+        ctx,
+        esc.cookies.admin,
+        cuerpoAlta(persona.id, entrenador(), { horaInicio: '10:00' }),
+      );
 
       cerradaPor(respuesta, cierre.id);
       expect(await instantaneaCompleta(ctx, esc)).toBe(antes);
