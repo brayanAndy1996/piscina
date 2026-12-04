@@ -193,6 +193,7 @@ export async function leerClasesAfectadas(
             OR (${cierre.horaInicio}::time < c.hora_fin AND c.hora_inicio < ${cierre.horaFin}::time))
      ORDER BY c.hora_inicio, c.nivel, c.id`;
   if (clases.length === 0) return [];
+  // `orden_id` no se lee: está para que `SELECT DISTINCT … ORDER BY a.id` sea válido en PostgreSQL.
   const alumnos = await tx.cliente.$queryRaw<FilaDeAlumnoAfectado[]>`
     SELECT DISTINCT mc.clase_id::text AS clase_id, a.id::text AS id, a.nombres, a.apellidos, (m.estado = 'RESERVADA'::estado_matricula) AS pago_pendiente,
            a.id AS orden_id

@@ -55,8 +55,8 @@ export function detalleDeRechazo(
   if (codigo === 'FUERA_DE_HORARIO' || codigo === 'CLASE_NO_INCLUIDA' || codigo === 'CLASE_CERRADA') {
     const clase = rechazo.claseDeHoy;
     if (!clase) return 'Hoy no tiene clase.';
-    if (codigo === 'CLASE_CERRADA') return `Su clase de hoy es de ${clase.horaInicio} a ${clase.horaFin}.`;
-    if (codigo === 'CLASE_NO_INCLUIDA') return `Su clase de hoy es de ${clase.horaInicio} a ${clase.horaFin}.`;
+    if (codigo === 'CLASE_CERRADA' || codigo === 'CLASE_NO_INCLUIDA')
+      return `Su clase de hoy es de ${clase.horaInicio} a ${clase.horaFin}.`;
     if (horaLocal < clase.horaInicio) return `Su clase empieza a las ${clase.horaInicio}.`;
     if (horaLocal >= clase.horaFin) return `Su clase de hoy fue de ${clase.horaInicio} a ${clase.horaFin}.`;
     return `Su clase de hoy es de ${clase.horaInicio} a ${clase.horaFin}.`;
