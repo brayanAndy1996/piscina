@@ -4,7 +4,6 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
 import { enLima } from './caja';
-import { type AlumnoDeAsistencia } from './escenario-asistencia';
 import type { AppCarnet } from './escenario-carnet';
 import {
   type CierreSembrado,
@@ -308,9 +307,3 @@ export function listaDeDetalles(detalles: Objeto, clave: string): Objeto[] {
   expect(Array.isArray(lista), `detalles.${clave} debe ser una lista`).toBe(true);
   return lista as Objeto[];
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Alumnos con la recuperación
-// ---------------------------------------------------------------------------------------------------------------------
-
-export type AlumnoConRecuperacion = AlumnoDeAsistencia;
