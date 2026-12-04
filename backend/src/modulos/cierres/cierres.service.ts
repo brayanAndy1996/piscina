@@ -224,7 +224,7 @@ export class CierresService {
 
       await tx.cliente.$executeRaw`
         UPDATE cierres
-           SET estado = 'ANULADO'::estado_cierre, anulado_por = ${actor.id}::uuid, anulado_en = ${ahora}::timestamptz,
+           SET estado = 'ANULADO'::estado_cierre, anulado_por = ${actor.id}::uuid, anulado_en = GREATEST(${ahora}::timestamptz, registrado_en),
                motivo_anulacion = ${datos.motivo}, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${cierre.id}::uuid AND estado = 'VIGENTE'::estado_cierre`;
       await this.auditoria.registrarEnAcademia(tx, {

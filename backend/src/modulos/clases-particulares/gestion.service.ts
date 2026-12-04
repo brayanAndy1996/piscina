@@ -512,14 +512,8 @@ export class GestionService {
       if (!esEntrenadorActivo(objetivo)) throw entrenadorNoValido();
       const ahora = this.reloj.ahora();
       this.exigirHorario(despues.fecha, despues.horaInicio, despues.duracionMinutos, ahora);
-      // Solo si cambia el horario: cambiar solo el entrenador de una clase que ya estaba en una franja cerrada no la cierra de nuevo.
-      if (
-        antes.fecha !== despues.fecha ||
-        antes.horaInicio !== despues.horaInicio ||
-        antes.duracionMinutos !== despues.duracionMinutos
-      ) {
-        await this.exigirHorarioAbierto(tx, despues.fecha, despues.horaInicio, despues.duracionMinutos);
-      }
+      // Reprogramar revisa siempre el cierre, aunque solo cambie el entrenador (criterio 17, DT-20, ronda 1); editar solo lo revisa si cambia el horario.
+      await this.exigirHorarioAbierto(tx, despues.fecha, despues.horaInicio, despues.duracionMinutos);
       const choque = await buscarChoque(tx, { ...despues, excluirClaseId: clase.id });
       if (choque !== null) throw entrenadorOcupado(choque);
 
