@@ -262,6 +262,26 @@ export async function sembrarCierre(
   };
 }
 
+/**
+ * Siembra `cantidad` cierres vigentes de franjas de una hora de A en una sola sentencia (como dueño): doce por día, de 08:00 a 20:00, desde el 1/1/2027 (con 501 caben en el 11/2/2027).
+ * Sirven a la prueba del máximo de 500 de la lista sin sembrar uno por uno. Devuelve los ids.
+ */
+export async function sembrarCierresEnMasa(esc: Pick<Escenario016, 'e'>, cantidad: number): Promise<string[]> {
+  const { e } = esc;
+  const { rows } = await ejecutarComo(
+    'propietario',
+    `INSERT INTO cierres (id, academia_id, fecha, todo_el_dia, hora_inicio, hora_fin, motivo, estado, registrado_por, registrado_en, clave_idempotencia, actualizado_en)
+     SELECT gen_random_uuid(), $1::uuid, DATE '2027-01-01' + (n / 12), false, (TIME '08:00' + (n % 12) * INTERVAL '1 hour')::time(0),
+            (TIME '09:00' + (n % 12) * INTERVAL '1 hour')::time(0), 'FERIADO'::motivo_cierre, 'VIGENTE'::estado_cierre, $2::uuid,
+            TIMESTAMPTZ '2026-11-10 10:00:00-05', gen_random_uuid(), TIMESTAMPTZ '2026-11-10 10:00:00-05'
+       FROM generate_series(0, $3::int - 1) AS n
+     RETURNING id`,
+    [e.A.id, e.adminA.id, cantidad],
+    { academiaId: e.A.id },
+  );
+  return (rows as { id: string }[]).map((fila) => fila.id);
+}
+
 /** Borra todos los cierres (como dueño, con `TRUNCATE`: la tabla no tiene política de `DELETE`). Sirve a las pruebas que comparten el escenario entre casos y no pueden heredar los cierres del anterior. */
 export async function vaciarCierres(): Promise<void> {
   await ejecutarComo('propietario', 'TRUNCATE cierres');
