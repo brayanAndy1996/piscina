@@ -18,7 +18,15 @@ import { type Escenario016, prepararEscenarioDe016 } from './escenario-clases-pa
 import { AHORA_007 } from './escenario-pagos';
 import type { Objeto, RespuestaApi } from './inscripciones';
 import { ejecutarTransaccion } from './pagos';
-import { crearClaseDePrueba, type ClaseDePrueba, type Retenedor } from './planes-clases';
+import {
+  conLimite,
+  crearClaseDePrueba,
+  esperarEspera,
+  observar,
+  abrirRetenedor,
+  type ClaseDePrueba,
+  type Retenedor,
+} from './planes-clases';
 import { rutasRegistradas } from './usuarios';
 
 export {
@@ -524,5 +532,71 @@ export async function filaBloqueada(academiaId: string, tabla: string, id: strin
   } catch (error) {
     if ((error as { code?: string }).code === '55P03') return true;
     throw error;
+  }
+}
+
+/**
+ * Inserta un cierre vigente de A dentro de la transacción de la prueba (la que retiene el bloqueo), sin confirmarlo: quien espere el bloqueo consultivo lo verá solo cuando la prueba confirme. Sirve para probar que el marcado,
+ * el registro posterior, la tarea de faltas y las escrituras de particulares leen los cierres DESPUÉS de tomar el compartido. Por defecto, una franja de 19:00 a 20:00 del 7/12/2026.
+ */
+export function insertarCierreEnRetencion(
+  esc: Pick<Escenario016, 'e'>,
+  cierre: { fecha?: string; horaInicio?: string; horaFin?: string; todoElDia?: boolean } = {},
+) {
+  return async (retenedor: Retenedor): Promise<void> => {
+    const todoElDia = cierre.todoElDia ?? false;
+    await retenedor.consultar(
+      `INSERT INTO cierres (id, academia_id, fecha, todo_el_dia, hora_inicio, hora_fin, motivo, estado, registrado_por, registrado_en, clave_idempotencia, actualizado_en)
+       VALUES (gen_random_uuid(), $1::uuid, $2::date, $3::boolean, $4::time(0), $5::time(0), 'FERIADO'::motivo_cierre, 'VIGENTE'::estado_cierre, $6::uuid, $7::timestamptz, gen_random_uuid(), $7::timestamptz)`,
+      [
+        esc.e.A.id,
+        cierre.fecha ?? LUNES_7_DIC,
+        todoElDia,
+        todoElDia ? null : (cierre.horaInicio ?? '19:00'),
+        todoElDia ? null : (cierre.horaFin ?? '20:00'),
+        esc.e.adminA.id,
+        REGISTRADO_EN.toISOString(),
+      ],
+    );
+  };
+}
+
+/** Retiene el consultivo de cierres de A y, con él, inserta un cierre sin confirmar (ver `insertarCierreEnRetencion`). */
+export function retenerConsultivoConCierre(
+  esc: Pick<Escenario016, 'e'>,
+  modo: ModoConsultivo,
+  cierre: Parameters<typeof insertarCierreEnRetencion>[1] = {},
+) {
+  return async (retenedor: Retenedor): Promise<void> => {
+    await retenerConsultivoDeCierres(esc.e.A.id, modo)(retenedor);
+    await insertarCierreEnRetencion(esc, cierre)(retenedor);
+  };
+}
+
+/**
+ * Retiene lo que pide `retener`, envía UNA petición, espera (con `pg_blocking_pids`, sin esperas fijas) a que quede esperando, ejecuta `durante` (para mirar qué filas tiene ya bloqueadas la que espera) y entonces confirma y
+ * devuelve su respuesta. Falla con un mensaje claro si la petición respondió sin esperar.
+ */
+export async function observarMientrasEspera<T>(opciones: {
+  academiaId: string;
+  retener: (retenedor: Retenedor) => Promise<void>;
+  enviar: () => Promise<T>;
+  durante?: () => Promise<void>;
+}): Promise<T> {
+  const retenedor = await abrirRetenedor(opciones.academiaId);
+  try {
+    await opciones.retener(retenedor);
+    const peticion = observar(opciones.enviar());
+    const espero = await esperarEspera(
+      async () => (await retenedor.sesionesEsperando()) >= 1,
+      [peticion],
+      'la petición ni respondió ni quedó esperando lo que retuvo la prueba.',
+    );
+    expect(espero, 'la petición debía quedar esperando lo que retuvo la prueba').toBe(true);
+    await opciones.durante?.();
+    await retenedor.liberar('COMMIT');
+    return await conLimite(peticion.resultado, 'La petición no respondió tras liberar el bloqueo.');
+  } finally {
+    await retenedor.liberar('ROLLBACK');
   }
 }
