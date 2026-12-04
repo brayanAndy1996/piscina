@@ -614,7 +614,7 @@ interface FilaDeCierreDelEntrenador {
 
 /**
  * Los cierres vigentes con `fecha` desde `desde` que afectan a clases del entrenador (criterio 37, HU-41, RN-18): por el `entrenador_id` actual de la clase, cada una con su hora, nivel, el número de
- * alumnos afectados (los de `leerAlumnosAfectados`: sin nombres) y su recuperación o `null`. Por fecha, hora de inicio del cierre e id; las clases, por hora de inicio y nivel.
+ * alumnos afectados (los de `leerAlumnosAfectados`: sin nombres) y su recuperación o `null`; la clase sin alumnos afectados y sin recuperación no se lista. Por fecha, hora de inicio del cierre e id; las clases, por hora de inicio y nivel.
  */
 export async function leerCierresDelEntrenador(
   tx: TransaccionAcademia,
@@ -646,6 +646,8 @@ export async function leerCierresDelEntrenador(
      ORDER BY z.fecha, z.hora_inicio NULLS FIRST, z.id, c.hora_inicio, c.nivel, c.id`;
   const cierres = new Map<string, CierreDelEntrenador>();
   for (const fila of filas) {
+    // Una clase sin alumnos afectados y sin recuperación no le dice nada al entrenador (DT-28): no se muestra.
+    if (fila.alumnos_afectados === 0 && fila.recuperacion_fecha === null) continue;
     let cierre = cierres.get(fila.cierre_id);
     if (!cierre) {
       cierre = {
