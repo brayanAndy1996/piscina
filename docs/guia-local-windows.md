@@ -1272,7 +1272,7 @@ Con `npm run dev` encendido:
 4. En **/panel** aparece la opción **Mi horario** («Mira tus clases de hoy y de la semana, los alumnos de cada clase y sus avisos médicos.»). Es la única opción del entrenador en el inicio, junto a **Cambiar contraseña**.
 5. **Mi horario** dice, por ejemplo, «Hoy es lunes 30/11/2026. Alumnos de noviembre de 2026.». Tiene dos pestañas: **Hoy**, que se abre primero, y **Semana**. En **Hoy** salen las clases del día; si hoy no hay ninguna, dice «Hoy no tienes clases». En **Semana** están los siete días, con **Hoy** junto al día de hoy, y los días sin clases dicen «Sin clases».
 6. Cada clase es un botón con su hora («18:00 a 19:00»), el nivel y «0 alumnos» o «1 alumno». Al tocarlo se despliega la lista de sus alumnos: el nombre (con un enlace a su ficha), la edad («30 años»), el nivel y, cuando la ficha tiene alergias, enfermedades o medicamentos, la marca **Aviso médico**. Si la clase no tiene alumnos este mes, dice «Esta clase no tiene alumnos este mes.». Después de cobrar a Valeria, la clase de los lunes a las 18:00 dice «1 alumno» y su nombre sale **sin** la marca: las fichas de ejemplo de la semilla dejan las alergias vacías (D-32), y solo un texto escrito en alergias, enfermedades o medicamentos cuenta como aviso. Para ver la marca, inscribe a un alumno nuevo desde el formulario público y escribe una alergia (por ejemplo «Alergia a la penicilina»). El sistema no interpreta textos como «ninguna»: cualquier texto visible es un aviso.
-7. Al pie de la página dice «Para corregir un dato del alumno, avisa a recepción.».
+7. Justo después de las clases dice «Para corregir un dato del alumno, avisa a recepción.». Más abajo está **Mis clases particulares** (016b, ver "Probar las clases particulares").
 8. Al tocar el nombre de Valeria se abre su ficha, en **/panel/mis-alumnos/{id}**, con el enlace «← Volver a mi horario». Arriba están los **Datos médicos** (con fondo ámbar): alergias, enfermedades y medicamentos, y el tipo de sangre, el seguro y el contacto de emergencia con su teléfono. Después, sus datos (la edad, «Nivel: Básico» y la foto, o «Foto pendiente»), sus clases con este entrenador («Lunes 18:00 a 19:00 · Básico», y el viernes) y **Asistencia en tus clases**, con el selector **Mes** y la lista de los días. Las **clases restantes** cuentan toda la matrícula del mes, y los registros solo los de sus clases (ver la deuda de la 012 en `specs/backlog.md`). Como Valeria es adulta, no sale la sección **Apoderado**.
 9. Si abres a mano `/panel/mis-alumnos/{id}` con el id de un alumno que no es tuyo, o con uno inventado, la página dice «No encontramos a este alumno entre los tuyos.».
 
@@ -1446,7 +1446,7 @@ ves, avísalo.
 
 ## Probar las clases particulares
 
-La historia 016 (entrega 016a) agrega las clases particulares (HU-23 y HU-24). El administrador programa una clase para una persona, con un entrenador, una fecha, una hora, una duración y un precio, y la autoriza en **/panel/clases-particulares**. Recepción cobra solo las autorizadas, por su precio: en efectivo, o con Yape o transferencia, que pasan por **Pagos por verificar**. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+La historia 016 agrega las clases particulares (HU-23 y HU-24) en dos entregas. En la 016a, el administrador programa una clase para una persona, con un entrenador, una fecha, una hora, una duración y un precio, y la autoriza en **/panel/clases-particulares**. Recepción cobra solo las autorizadas, por su precio: en efectivo, o con Yape o transferencia, que pasan por **Pagos por verificar**. En la 016b, recepción registra que la sesión se dio en la pestaña **Por registrar**, y el entrenador ve sus clases particulares en **Mi horario**. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -1456,7 +1456,7 @@ npm run db:preparar
 npm run dev
 ```
 
-- La 016a tiene una migración nueva, `20261201120000_clases_particulares`, que crea la tabla `clases_particulares`, el estado de la clase y los cambios de `pagos` (un pago puede ser de una clase particular en lugar de una matrícula). `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y después corre la semilla.
+- La 016a tiene una migración nueva, `20261201120000_clases_particulares`, que crea la tabla `clases_particulares`, el estado de la clase y los cambios de `pagos` (un pago puede ser de una clase particular en lugar de una matrícula). La 016b tiene dos migraciones nuevas: `20261203120000_asistencia_particular`, que guarda la asistencia de la sesión en `asistencias`, y `20261204120000_triggers_clase_particular_sin_contexto`, que hace que los triggers de coherencia rechacen una clase que no ven al confirmar. `npm run db:preparar` aplica estas migraciones a las dos bases, la de desarrollo y la de pruebas, y después corre la semilla.
 - Hace falta `npm ci` porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas, así que `npm run env:completar` no hace falta.
 - `npm run db:semilla` corre solo la semilla, si la necesitas. Las dos clases de ejemplo se agregan solo si faltan: no se duplican ni se pisa lo que hayas editado.
 - Si las pruebas de integración fallan justo después del `git pull`, reconstruye los contratos con `npm run build -w @aquagestion/contratos`. `npm test` lo hace antes de correr; `npx vitest` no.
@@ -1474,7 +1474,7 @@ Pulsa **Guardar y autorizar**: aparece «Clase de … guardada y autorizada: ya 
 
 En **Todas**, una **Autorizada** dice **Autorizada**, con su horario, su entrenador y su precio. Una **Creada** se edita, se autoriza o se cancela; una **Autorizada**, se reprograma o se cancela; una **Pagada**, solo se reprograma. Una clase autorizada no se edita: su persona y su precio ya no cambian.
 
-**2. La secretaria cobra en efectivo.** Entra como la secretaria (DNI `10000002`) y pulsa **Clases particulares**. Solo ve **Por cobrar**, sin pestañas de gestión.
+**2. La secretaria cobra en efectivo.** Entra como la secretaria (DNI `10000002`) y pulsa **Clases particulares**. Solo ve **Por cobrar** y **Por registrar**, sin pestañas de gestión.
 
 - Con la caja de hoy sin abrir, pulsa **Cobrar** en la clase de Valeria: el diálogo **Cobrar la clase particular** muestra el **Total a cobrar** y «Abre la caja antes de cobrar.», y el botón **Cobrar S/ 50.00** no se activa.
 - Abre la caja de hoy (ver "Probar la caja del día") y vuelve a **Por cobrar**. Pulsa **Cobrar** otra vez, deja **Método de pago** en **Efectivo** y pulsa **Cobrar S/ 50.00**.
@@ -1486,12 +1486,29 @@ En **Todas**, una **Autorizada** dice **Autorizada**, con su horario, su entrena
 - El comprobante aparece en **Pagos por verificar** (en el inicio del panel, como en "Probar el pago con Yape o transferencia"), con el rótulo «Clase particular · fecha y hora». **Aprobar** necesita la caja de hoy abierta: al aprobarlo, la clase pasa a **Pagada** y el ingreso entra a la caja de hoy como Yape, que no suma al efectivo esperado del cierre.
 - **Rechazar**, con un motivo, devuelve la clase a **Por cobrar** con ese motivo. Se puede cobrar otra vez, en efectivo o con otro comprobante.
 
+**4. Recepción registra que la sesión se dio (016b).** Para probarlo necesitas una clase de hoy, porque la API no programa clases en el pasado. Como administrador, en **Nueva clase**, programa una clase de hoy para dentro de unos minutos, con **Valeria** (DNI `20000001`) como persona, **Mario Castro Vega** como entrenador y una **Duración** de 30 minutos, la mínima. Si el entrenador ya tiene otra clase a esa hora, la web lo dice y puedes elegir otra hora. Pulsa **Guardar y autorizar** y cóbrala en efectivo, como en el paso 2. Si ya pasaron las 19:30 hora de Lima, no queda horario para una clase de hoy: prueba otro día.
+
+En **Por registrar** (la ven el administrador y la secretaria), la clase tiene una nota según la hora. La lista va de la clase más antigua a la más nueva y muestra hasta 200 clases.
+
+- **Antes de la hora de inicio:** «Todavía no empieza: empieza a las HH:MM.». Si pulsas **Registrar asistencia**, la API responde que la clase todavía no empieza.
+- **Durante la clase:** «En curso ahora: se registra con un clic.». Pulsa **Registrar asistencia** en la tarjeta y otra vez en el diálogo. Aparece «Asistencia registrada: … llegó a las HH:MM (puntual). La clase quedó realizada.», y la clase sale de **Por registrar**. La llegada es la hora de ahora: sale **Puntual** hasta la tolerancia de la academia (10 minutos por omisión) y **Tarde** después.
+- **Después de la clase:** «Ya terminó (…): se registra con la hora de llegada y el motivo.». El diálogo dice «La clase ya terminó…» y pide la **Hora de llegada**, dentro del horario de la clase, y el **Motivo del registro posterior**, de 3 a 200 caracteres. Si la hora no cae dentro de la clase, el campo lo dice. Queda anotado en la auditoría.
+
+El campo **Hora de llegada** puede mostrar «a. m.» y «p. m.», según el idioma del navegador: elige la hora y el AM o PM que corresponden (7:05 p. m. es 19:05). La web envía la hora en formato de 24 horas.
+
+**5. El entrenador ve sus clases particulares (016b).** Entra como **Mario Castro Vega** (DNI `10000003`) y pulsa **Mi horario**. Debajo de su horario semanal está la sección **Mis clases particulares**, con sus clases particulares autorizadas, pagadas o realizadas desde hoy: el día y la hora, el nombre, la edad y el nivel de la persona, y la marca **Aviso médico** si la ficha la tiene. Ahí sale la clase de ejemplo de Valeria del 15/01/2027 a las 10:00, con su estado: **Autorizada**, o **Pagada** si ya la cobraste en el paso 2. También sale la clase del paso 4, con la marca **Hoy** y su estado: **Pagada** y, después de registrarla, **Realizada**. No salen el precio, los pagos, el DNI, el teléfono ni un enlace a la ficha. Paula Fuentes Ibarra (DNI `10000005`) no tiene clases particulares en la semilla, así que ve «No tienes clases particulares programadas.».
+
 **Otras comprobaciones**
 
 - Una **Autorizada** cuya fecha ya pasó sigue en **Por cobrar**, con el aviso «Fecha pasada». El administrador la reprograma o la cancela.
 - Una clase con un comprobante en verificación no se cancela: la API responde `PAGO_EN_VERIFICACION` y la web dice que primero hay que aprobar o rechazar el comprobante en «Pagos por verificar».
 - Un cliente que paga una clase particular sigue siendo **Cliente**: no recibe cuenta ni carnet (DR-2). Pasa a alumno con su primera mensualidad, como siempre.
 - La secretaria no ve la lista de gestión ni puede crear, editar o autorizar clases, y la API también lo rechaza si la pide directamente.
+- El entrenador no tiene **Clases particulares** en su panel ni puede registrar la asistencia: la API responde 403 si la pide.
+- **Mis clases particulares** muestra las clases desde hoy: una de ayer no aparece, y una de hoy que ya terminó sí.
+- Registrar otra vez una clase que ya tiene su asistencia dice que la asistencia ya está registrada, y no se guarda otra.
+- Registrar la asistencia no descuenta clases de ninguna mensualidad ni cuenta como la asistencia del día: la persona puede marcar su clase del plan el mismo día, con el QR o a mano.
+- Una persona dada de baja (estado `INACTIVO`) con una clase ya pagada: la asistencia se registra igual, porque la clase está pagada y la sesión ocurrió. Crear una clase nueva para ella sigue sin permitirse.
 - Las pruebas automáticas corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) corre `e2e/pruebas/clases-particulares.spec.ts`, que siembra su propia academia por SQL y no usa las clases de la semilla. Tarda más que los demás: espera unos 60 s para que se libere el límite de ingresos por minuto (DT-42).
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
