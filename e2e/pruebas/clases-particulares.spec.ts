@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// A5 aprobado por Bryan el 04/12/2026: las pestañas incluyen «Por registrar» (criterio 40).
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
@@ -12,7 +13,7 @@ import { hoyEnLima } from '../utilidades/sembrar-panel';
 // (`utilidades/sembrar-clases-particulares.ts`: un administrador, una secretaria, un entrenador y una persona ya registrada como cliente, DR-1) y no depende
 // de la semilla ni de la hora a la que corre. La academia nace sin cajas: ninguna caja vieja estorba.
 //   1. El administrador busca a la persona, elige entrenador, fecha, hora y precio, y usa «Guardar y autorizar»: la lista «Todas» la muestra autorizada.
-//   2. La secretaria solo ve «Por cobrar» (sin pestañas de gestión). Con la caja sin abrir, el diálogo de cobro lo avisa y no deja cobrar. Abre la caja de
+//   2. La secretaria ve solo «Por cobrar» y «Por registrar» (sin pestañas de gestión); «Por cobrar» es donde cobra. Con la caja sin abrir, el diálogo de cobro lo avisa y no deja cobrar. Abre la caja de
 //      hoy, la ve en «Por cobrar» y la cobra en efectivo por el precio autorizado; el ticket dice «Clase particular · fecha, hora a hora · Entrenador …».
 //   3. La clase ya no está en «Por cobrar»; para el administrador pasó a «Pagada», y la caja muestra el ingreso.
 // La parte 016b (asistencia de una clase pagada ya terminada) no es de esta entrega.
@@ -53,7 +54,7 @@ test('el administrador crea y autoriza una clase particular, la secretaria la co
   await ingresarYCambiarClave(administrador, datos.nombreCorto, datos.administrador.dni, clave());
   await administrador.goto('/panel/clases-particulares');
   await expect(administrador.getByRole('heading', { level: 1, name: 'Clases particulares' })).toBeVisible();
-  await expect(administrador.getByRole('tab')).toHaveText(['Todas', 'Nueva clase', 'Por cobrar']);
+  await expect(administrador.getByRole('tab')).toHaveText(['Todas', 'Nueva clase', 'Por cobrar', 'Por registrar']);
   await expect(administrador.getByText('No hay clases particulares en este rango.')).toBeVisible();
 
   await administrador.getByRole('tab', { name: 'Nueva clase' }).click();
@@ -97,11 +98,11 @@ test('el administrador crea y autoriza una clase particular, la secretaria la co
   await expect(tarjetaDelAdministrador.getByRole('button', { name: /^Editar la clase/ })).toHaveCount(0);
   await verificarSinDesplazamientoHorizontal(administrador);
 
-  // 2. La secretaria entra: solo tiene «Por cobrar» y ahí está la clase autorizada, con su persona, horario, entrenador y precio.
+  // 2. La secretaria entra: tiene «Por cobrar» y «Por registrar»; en «Por cobrar» está la clase autorizada, con su persona, horario, entrenador y precio.
   await ingresarYCambiarClave(secretaria, datos.nombreCorto, datos.secretaria.dni, clave());
   await secretaria.goto('/panel/clases-particulares');
   await expect(secretaria.getByRole('heading', { level: 1, name: 'Clases particulares' })).toBeVisible();
-  await expect(secretaria.getByRole('tab')).toHaveCount(0);
+  await expect(secretaria.getByRole('tab')).toHaveText(['Por cobrar', 'Por registrar']);
   const porCobrar = secretaria.getByRole('list', { name: 'Clases por cobrar' });
   const tarjeta = porCobrar.getByRole('article', { name: `Clase particular de ${persona} el ${fecha} a las 10:00` });
   await expect(tarjeta).toContainText(persona);
