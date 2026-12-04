@@ -1,5 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
@@ -97,6 +97,157 @@ export async function sembrarClasesParticulares(): Promise<DatosDeLasClasesParti
   });
 
   return { nombreCorto, nombreAcademia, academiaId, administrador, secretaria, entrenador, persona };
+}
+
+export interface ClasePagadaSembrada {
+  id: string;
+  fecha: string;
+  horaInicio: string;
+  duracionMinutos: number;
+}
+
+/**
+ * Siembra una clase particular `PAGADA` (016b, criterio 42): la persona y el entrenador de la academia, a la fecha y hora de Lima que se pida, con su pago en efectivo
+ * confirmado y su ingreso en la caja. Es lo que dejaría el cobro de la 016a, sin pasar por la web: la E2E del registro posterior empieza con la clase ya pagada. La
+ * caja es una sola por academia, abierta ayer (la primera vez que hace falta) y no se usa para nada más. Las escrituras corren en una sola transacción porque los
+ * triggers diferidos exigen que la clase, su pago y su movimiento de caja concuerden al confirmar.
+ */
+export async function sembrarClasePagada(
+  datos: DatosDeLasClasesParticulares,
+  clase: { fecha: string; horaInicio: string; duracionMinutos: number; precio?: string },
+): Promise<ClasePagadaSembrada> {
+  const precio = clase.precio ?? '50';
+  const { academiaId } = datos;
+  return conLaAcademia(academiaId, async (tx) => {
+    const idDe = async (dni: string) => {
+      const filas = await tx.query<{ id: string }>(
+        'SELECT id::text AS id FROM usuarios WHERE academia_id = $1::uuid AND dni = $2',
+        [academiaId, dni],
+      );
+      const id = filas.rows[0]?.id;
+      if (!id) throw new Error('No se encontró al usuario de la E2E.');
+      return id;
+    };
+    const secretariaId = await idDe(datos.secretaria.dni);
+    const entrenadorId = await idDe(datos.entrenador.dni);
+    const personas = await tx.query<{ id: string }>(
+      'SELECT id::text AS id FROM alumnos WHERE academia_id = $1::uuid AND dni = $2',
+      [academiaId, datos.persona.dni],
+    );
+    const alumnoId = personas.rows[0]?.id;
+    if (!alumnoId) throw new Error('No se encontró a la persona de la E2E.');
+
+    // La clase nace autorizada y pasa a pagada al final, con su pago ya confirmado (el trigger del pago exige una clase autorizada y su precio).
+    const insertada = await tx.query<{ id: string }>(
+      `INSERT INTO clases_particulares (academia_id, alumno_id, entrenador_id, fecha, hora_inicio, duracion_minutos, precio, estado, creado_por, creado_en,
+                                        autorizada_por, autorizada_en, clave_idempotencia, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::date, $5::time, $6::int, $7::numeric, 'AUTORIZADA', $8::uuid, now() - interval '3 days',
+               $8::uuid, now() - interval '2 days', $9::uuid, now())
+       RETURNING id::text AS id`,
+      [
+        academiaId,
+        alumnoId,
+        entrenadorId,
+        clase.fecha,
+        clase.horaInicio,
+        clase.duracionMinutos,
+        precio,
+        secretariaId,
+        randomUUID(),
+      ],
+    );
+    const claseId = insertada.rows[0]?.id;
+    if (!claseId) throw new Error('No se pudo sembrar la clase particular.');
+
+    const caja = await tx.query<{ id: string }>(
+      `SELECT id::text AS id FROM cajas WHERE academia_id = $1::uuid ORDER BY abierta_en LIMIT 1`,
+      [academiaId],
+    );
+    let cajaId = caja.rows[0]?.id;
+    if (!cajaId) {
+      const nueva = await tx.query<{ id: string }>(
+        `INSERT INTO cajas (academia_id, fecha, estado, monto_inicial, abierta_por, abierta_en, clave_idempotencia)
+         VALUES ($1::uuid, ((now() AT TIME ZONE 'America/Lima')::date - 1), 'ABIERTA', 0, $2::uuid,
+                 (((now() AT TIME ZONE 'America/Lima')::date - 1) + TIME '08:00') AT TIME ZONE 'America/Lima', $3::uuid)
+         RETURNING id::text AS id`,
+        [academiaId, secretariaId, randomUUID()],
+      );
+      cajaId = nueva.rows[0]?.id;
+    }
+    if (!cajaId) throw new Error('No se pudo sembrar la caja.');
+
+    const numeroDeTicket = await tx.query<{ siguiente: number }>(
+      'SELECT coalesce(max(numero_ticket), 0)::int + 1 AS siguiente FROM pagos WHERE academia_id = $1::uuid',
+      [academiaId],
+    );
+    const pago = await tx.query<{ id: string }>(
+      `INSERT INTO pagos (academia_id, alumno_id, clase_particular_id, concepto, metodo, estado, monto, registrado_por, verificado_por, registrado_en, verificado_en,
+                          numero_ticket, clave_idempotencia)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, 'CLASE_PARTICULAR', 'EFECTIVO', 'CONFIRMADO', $4::numeric, $5::uuid, $5::uuid, now() - interval '1 day',
+               now() - interval '1 day', $6::int, $7::uuid)
+       RETURNING id::text AS id`,
+      [academiaId, alumnoId, claseId, precio, secretariaId, numeroDeTicket.rows[0]?.siguiente ?? 1, randomUUID()],
+    );
+    const pagoId = pago.rows[0]?.id;
+    if (!pagoId) throw new Error('No se pudo sembrar el pago de la clase.');
+    const numeroDeMovimiento = await tx.query<{ siguiente: number }>(
+      'SELECT coalesce(max(numero), 0)::int + 1 AS siguiente FROM movimientos_caja WHERE academia_id = $1::uuid AND caja_id = $2::uuid',
+      [academiaId, cajaId],
+    );
+    await tx.query(
+      `INSERT INTO movimientos_caja (academia_id, caja_id, numero, tipo, concepto, metodo, monto, alumno_id, pago_id, registrado_por, registrado_en)
+       VALUES ($1::uuid, $2::uuid, $3::int, 'INGRESO', 'CLASE_PARTICULAR', 'EFECTIVO', $4::numeric, $5::uuid, $6::uuid, $7::uuid, now() - interval '1 day')`,
+      [academiaId, cajaId, numeroDeMovimiento.rows[0]?.siguiente ?? 1, precio, alumnoId, pagoId, secretariaId],
+    );
+    await tx.query(
+      `UPDATE clases_particulares SET estado = 'PAGADA', actualizado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      [academiaId, claseId],
+    );
+    return { id: claseId, fecha: clase.fecha, horaInicio: clase.horaInicio, duracionMinutos: clase.duracionMinutos };
+  });
+}
+
+export interface AsistenciaParticularLeida {
+  fecha: string;
+  /** La hora de llegada en Lima, «HH:MM». */
+  hora_llegada: string;
+  estado_llegada: string;
+  metodo: string;
+  tipo: string;
+  registro_posterior: boolean;
+  motivo: string | null;
+  /** Si la asistencia no tiene matrícula ni clase grupal (la de una clase particular no las tiene). */
+  sin_matricula_ni_clase: boolean;
+  /** El estado actual de la clase particular de la asistencia. */
+  estado_de_la_clase: string;
+}
+
+/** Las asistencias de clases particulares de la academia, con el estado de su clase, en el orden en que se registraron. Filtra siempre por `academia_id`. */
+export async function leerAsistenciasParticulares(academiaId: string): Promise<AsistenciaParticularLeida[]> {
+  return conLaAcademia(academiaId, async (cliente) => {
+    const filas = await cliente.query<AsistenciaParticularLeida>(
+      `SELECT a.fecha::text AS fecha, to_char(a.llegada_en AT TIME ZONE 'America/Lima', 'HH24:MI') AS hora_llegada, a.estado_llegada::text AS estado_llegada,
+              a.metodo::text AS metodo, a.tipo::text AS tipo, a.registro_posterior, a.motivo,
+              (a.matricula_id IS NULL AND a.clase_id IS NULL) AS sin_matricula_ni_clase, c.estado::text AS estado_de_la_clase
+         FROM asistencias a
+         JOIN clases_particulares c ON c.academia_id = a.academia_id AND c.id = a.clase_particular_id
+        WHERE a.academia_id = $1::uuid
+        ORDER BY a.registrado_en`,
+      [academiaId],
+    );
+    return filas.rows;
+  });
+}
+
+/** Las acciones de auditoría de la academia que nombran la asistencia de una clase particular, en orden. */
+export async function leerAuditoriaDeAsistenciasParticulares(academiaId: string): Promise<string[]> {
+  return conLaAcademia(academiaId, async (cliente) => {
+    const filas = await cliente.query<{ accion: string }>(
+      `SELECT accion FROM auditoria WHERE academia_id = $1::uuid AND accion LIKE 'ASISTENCIA_PARTICULAR%' ORDER BY fecha_hora, id`,
+      [academiaId],
+    );
+    return filas.rows.map((fila) => fila.accion);
+  });
 }
 
 export interface EstadoDeLasClasesParticulares {

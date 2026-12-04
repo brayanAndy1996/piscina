@@ -11,7 +11,8 @@ Dos entregas de ruta crítica (propuesta, DR-12), sobre la 015 en `main`:
 
 **Estado:** aprobado (30/11/2026; DR-1 a DR-12 y A1 a A3 por Bryan). Las DT las acepta el orquestador; las DR y A1 a
 A3, Bryan. La 016a está implementada: DT-21 a DT-42 salen de la implementación y DT-43 a DT-45 las tomó el orquestador
-después de la ronda 1 y la revisión (01/12/2026).
+después de la ronda 1 y la revisión (01/12/2026). La 016b está implementada (04/12/2026): DT-46 a DT-58 salen de la
+implementación y DT-59, de la corrección de F-1 de su ronda 1; Bryan aprobó A4, A5 y DR-13.
 
 ## Módulos afectados
 
