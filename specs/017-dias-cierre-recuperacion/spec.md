@@ -457,7 +457,8 @@ cambia la de faltas.
 - **011 y 012:** rutas nuevas bajo `/mi-panel` y `/mi-horario`; `miPanelSchema` y `miHorarioSchema` no cambian (DT-8).
 - **005 y 010:** el cobro y las clases restantes no cambian (DR-5).
 - **A1 (cambio a pruebas protegidas, aprobado por Bryan el 04/12/2026).** Las listas exactas suman las tablas `cierres` y
-  `recuperaciones_cierre`, los tipos `motivo_cierre` y `estado_cierre` y sus privilegios, sin quitar nada y con la nota
+  `recuperaciones_cierre` (la primera en la 017a y la segunda en la 017b, cuando se cree), los tipos `motivo_cierre` y
+  `estado_cierre` y sus privilegios, sin quitar nada y con la nota
   en la cabecera, como A1 de 016: `backend/src/infraestructura/prisma/privilegios-app.test.ts`,
   `scripts/test/rol-app-ronda3.test.mjs`, `backend/test/utilidades/sembradores.ts` y
   `scripts/test/integracion/migraciones.test.mjs`.
