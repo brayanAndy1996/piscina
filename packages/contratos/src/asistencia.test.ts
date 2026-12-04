@@ -58,6 +58,7 @@ describe('contratos de la asistencia (009a)', () => {
       FECHA_NO_PERMITIDA: 'AMARILLA',
       CLASE_NO_TERMINADA: 'AMARILLA',
       HORA_FUERA_DE_LA_CLASE: 'AMARILLA',
+      CLASE_CERRADA: 'AMARILLA',
     });
     for (const alerta of Object.values(CODIGOS_RECHAZO_ASISTENCIA)) expect(ALERTAS).toContain(alerta);
   });
