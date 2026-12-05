@@ -314,7 +314,10 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         rechazoDe(recuperacion, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
         const filas = await asistenciasDe(A(), alumno.alumnoId);
         expect(filas.map((fila) => fila.tipo)).toEqual(['NORMAL']);
-        expect(await inasistenciasDe(A(), alumno.alumnoId)).toEqual([]);
+        // Sin falta el martes por ninguna de las dos sesiones. La tarea del 15/12 cubre ayer y hoy, así que la única falta es la del lunes 14/12 (su clase normal de las 19:00, a la que no vino).
+        expect((await inasistenciasDe(A(), alumno.alumnoId)).map((fila) => [fila.clase_id, fila.fecha])).toEqual([
+          [esc.lunes19.id, '2026-12-14'],
+        ]);
       });
 
       it('la recuperación de otra clase no da sesión a quien no tiene esa clase', async () => {

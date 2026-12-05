@@ -90,9 +90,13 @@ describe('las recuperaciones a la vez con el marcado, las faltas, las particular
         () => marcar(ctx, 'MANUAL', cookie, alumno),
       ]);
 
-      expect(respuestas.map((r) => r.status)).toEqual([201, 409]);
-      expect(resultadoDe(respuestas[0] as RespuestaApi, 201).asistencia.fecha).toBe(SABADO_12_DIC);
-      rechazoDe(respuestas[1] as RespuestaApi, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
+      // Las dos esperan el `FOR SHARE` del alumno, que no se excluyen entre sí: cuál gana la matrícula no está garantizado, así que no se asume el orden.
+      expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+      const [creada, rechazada] = [201, 409].map(
+        (estado) => respuestas.find((r) => r.status === estado) as RespuestaApi,
+      );
+      expect(resultadoDe(creada as RespuestaApi, 201).asistencia.fecha).toBe(SABADO_12_DIC);
+      rechazoDe(rechazada as RespuestaApi, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
       const filas = await asistenciasDe(A(), alumno.alumnoId);
       expect(filas).toHaveLength(1);
       expect(filas[0]).toMatchObject({ tipo: 'RECUPERACION', fecha: SABADO_12_DIC });
@@ -110,8 +114,9 @@ describe('las recuperaciones a la vez con el marcado, las faltas, las particular
         () => marcar(ctx, 'QR', cookie, alumno, { claveIdempotencia }),
       ]);
 
-      expect(respuestas.map((r) => r.status)).toEqual([201, 200]);
-      expect(resultadoDe(respuestas[1] as RespuestaApi, 200).repetida).toBe(true);
+      // Ídem: el orden en que se atienden no está garantizado; una es la creada (201) y la otra la repetida (200).
+      expect(respuestas.map((r) => r.status).sort()).toEqual([200, 201]);
+      expect(resultadoDe(respuestas.find((r) => r.status === 200) as RespuestaApi, 200).repetida).toBe(true);
       expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(1);
       expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
     });

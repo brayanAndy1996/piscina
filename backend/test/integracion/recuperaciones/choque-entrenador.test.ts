@@ -55,8 +55,8 @@ describe('las clases particulares y las recuperaciones del entrenador (criterio 
 
   const A = () => esc.e.A.id;
   const entrenador = () => esc.e.entrenadorA.id;
-  const alta = async (sobre: Objeto = {}, entrenadorId = entrenador()) => {
-    const persona = await sembrarPersona(A());
+  const alta = async (sobre: Objeto = {}, entrenadorId = entrenador(), personaId?: string) => {
+    const persona = personaId === undefined ? await sembrarPersona(A()) : { id: personaId };
     return crearClaseApi(
       ctx,
       esc.cookies.admin,
@@ -76,9 +76,10 @@ describe('las clases particulares y las recuperaciones del entrenador (criterio 
 
   describe('crear', () => {
     it('una particular del mismo entrenador a la misma fecha y hora responde 409 ENTRENADOR_OCUPADO con tipo RECUPERACION, sin escribir ni auditar', async () => {
+      const persona = await sembrarPersona(A());
       const antes = await instantaneaCompleta(ctx, esc);
 
-      const respuesta = await alta({ horaInicio: '19:00' });
+      const respuesta = await alta({ horaInicio: '19:00' }, entrenador(), persona.id);
 
       ocupadoPorLaRecuperacion(respuesta);
       expect(await instantaneaCompleta(ctx, esc)).toBe(antes);
@@ -87,7 +88,7 @@ describe('las clases particulares y las recuperaciones del entrenador (criterio 
 
     it.each([
       ['de 18:30 a 19:30 entra media hora en la recuperación', { horaInicio: '18:30' }, 409],
-      ['de 19:30 a 20:30 empieza dentro de la recuperación', { horaInicio: '19:30' }, 409],
+      ['de 19:30 a 20:00 empieza dentro de la recuperación', { horaInicio: '19:30', duracionMinutos: 30 }, 409],
       ['de 19:15 a 19:45 queda dentro', { horaInicio: '19:15', duracionMinutos: 30 }, 409],
       ['de 18:00 a 19:00 termina cuando empieza la recuperación', { horaInicio: '18:00' }, 201],
       ['de 18:30 a 19:00 termina justo cuando empieza', { horaInicio: '18:30', duracionMinutos: 30 }, 201],

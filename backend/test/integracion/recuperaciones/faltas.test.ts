@@ -249,10 +249,12 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       it('con el pago confirmado después del inicio de la recuperación; el confirmado antes sí tiene falta', async () => {
         const tarde = await crearAlumnoPagadoEn(ctx, esc, {
           pagadoEn: enLima(SABADO_12_DIC, '19:30'),
+          pago: 'YAPE',
           claseIds: [esc.lunes19.id],
         });
         const temprano = await crearAlumnoPagadoEn(ctx, esc, {
           pagadoEn: enLima(SABADO_12_DIC, '10:00'),
+          pago: 'YAPE',
           claseIds: [esc.lunes19.id],
         });
         for (const alumno of [tarde, temprano]) {
