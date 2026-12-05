@@ -112,7 +112,7 @@ la 017b, por la deuda (a) de la 010d).
 
 #### Corrección de la ronda 1 (criterios 41 y 42; D-33, A7 y A8)
 
-- [ ] T38 · orquestador y responsable · Bryan responde P-1 (dos sesiones a la misma hora) y aprueba o no A8. Sin A8, el
+- [x] T38 · orquestador y responsable · Bryan responde P-1 (dos sesiones a la misma hora) y aprueba o no A8. Sin A8, el
   criterio 42 sale de la entrega y M-2 va a la deuda; el especificador lo ajusta antes de T39.
 - [ ] T39 · test-writer · Antes de escribir, buscar las pruebas protegidas que fijan «una por día» entre una
   recuperación y otra sesión, que insertan una `RECUPERACION` sin recuperación vigente, que fijan

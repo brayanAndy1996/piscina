@@ -432,7 +432,7 @@ de la 010c (`agregada_en`). Además:
     - **Concurrencia** (determinista, espera comprobada en `pg_locks`, sin `40P01` ni 500): un registro posterior de la
       recuperación ya terminada y un marcado de la clase normal del mismo alumno a la vez: los dos 201, dos filas y
       `clases_usadas` sube 2; con una sola clase restante, uno 201 y el otro `SIN_CLASES_RESTANTES`.
-    - **Dos sesiones a la misma hora** (provisional, pregunta abierta P-1): si dos sesiones del alumno el día D empiezan a
+    - **Dos sesiones a la misma hora** (P-1, aprobada por Bryan el 05/12/2026): si dos sesiones del alumno el día D empiezan a
       la misma hora, el marcado y el posterior eligen la clase normal y, entre recuperaciones, la de la fecha cerrada más
       antigua y luego la de menor `clase_id`; con la asistencia de una de ellas, marcar en la otra responde
       `ASISTENCIA_YA_REGISTRADA` con esa asistencia; la tarea no registra la falta de una sesión que empieza a la misma
@@ -608,7 +608,7 @@ cambia la de faltas.
     `clase_particular_id` y `tipo` `RECUPERACION` (el trigger nuevo no juzga esas filas).
   - Si el test-writer encuentra otra prueba protegida que exija RN-16 entre una recuperación y otra sesión, o que inserte
     una `RECUPERACION` sin recuperación vigente, para y avisa: entra en A7 solo si es el mismo cambio.
-- **A8 (017b, ronda 1, pendiente de la aprobación de Bryan).** Por M-2 (criterio 42): en
+- **A8 (017b, ronda 1, aprobado por Bryan el 05/12/2026).** Por M-2 (criterio 42): en
   `backend/test/integracion/recuperaciones/modelo-tabla.test.ts` (criterio 23), `recuperaciones_cierre_una_por_dia_key`
   pasa a ser parcial (`WHERE vigente`) y la lista exacta de columnas que la app puede cambiar suma `vigente`; las listas
   exactas de privilegios de `backend/src/infraestructura/prisma/privilegios-app.test.ts` y
@@ -708,12 +708,12 @@ Para Bryan, en una sola tanda. Cada una con la propuesta del especificador, que 
 - **P-1. ¿Qué pasa si la clase normal y la recuperación empiezan a la misma hora el mismo día?** Con D-33 las dos
   sesiones valen, pero si una renovación posterior le da al alumno una clase de otro entrenador a la misma hora que la
   recuperación, solo puede estar en una. Un segundo escaneo en esa hora marcaría la otra y le descontaría dos clases por
-  una hora en la piscina. **Propuesta (valor provisional del criterio 41):** sesiones a la misma hora cuentan como una
+  una hora en la piscina. **Resuelta por Bryan el 05/12/2026, tal como se proponía:** sesiones a la misma hora cuentan como una
   sola para el marcado: se elige la clase normal; con la asistencia de una, la otra responde `ASISTENCIA_YA_REGISTRADA`;
   y la que no se marcó no genera falta. **Alternativas:** b) se elige la recuperación (la clase normal no genera falta);
   c) dos sesiones independientes también a la misma hora (con el riesgo del doble descuento).
 - **A8.** Ver «Impacto en especificaciones anteriores»: cambio a pruebas protegidas del criterio 23 para corregir M-2
-  (criterio 42). **Propuesta:** aprobarlo; sin él, M-2 queda como deuda.
+  (criterio 42). **Aprobado por Bryan el 05/12/2026.**
 
 ## Reglas para las historias siguientes
 
