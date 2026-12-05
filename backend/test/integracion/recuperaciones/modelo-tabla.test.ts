@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 42, M-2 y A8, aprobado por Bryan el 05/12/2026): `recuperaciones_cierre_una_por_dia_key` pasa a ser un único parcial `WHERE vigente` y la lista exacta de columnas que la app puede cambiar suma `vigente`. Nada se quitó.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -82,7 +83,7 @@ describe('criterio 23: columnas, claves, únicos, llaves e índices', () => {
     expect(haciaAcademias[0]?.al_borrar, 'ON DELETE RESTRICT').toBe('r');
   });
 
-  it('criterio 23: tiene UNIQUE (academia_id, id), recuperaciones_cierre_una_por_clase_key y recuperaciones_cierre_una_por_dia_key, ninguno parcial ni global', async () => {
+  it('criterio 23: tiene UNIQUE (academia_id, id), recuperaciones_cierre_una_por_clase_key y recuperaciones_cierre_una_por_dia_key (esta parcial, WHERE vigente, desde la ronda 1)', async () => {
     const unicos = (await indicesDe('recuperaciones_cierre')).filter((i) => i.unico && !i.primaria);
 
     expect(
@@ -96,7 +97,8 @@ describe('criterio 23: columnas, claves, únicos, llaves e índices', () => {
     const porDia = unicos.find((i) => i.nombre === 'recuperaciones_cierre_una_por_dia_key');
     expect(porDia, 'falta recuperaciones_cierre_una_por_dia_key').toBeDefined();
     expect(porDia?.columnas).toEqual(['academia_id', 'clase_id', 'fecha']);
-    expect(porDia?.parcial).toBeNull();
+    // Ronda 1 (M-2, criterio 42, A8): la recuperación de un cierre anulado deja de ocupar su fecha; PostgreSQL escribe el predicado con o sin paréntesis.
+    expect(porDia?.parcial, 'único parcial WHERE vigente').toMatch(/^\(?"?vigente"?\)?$/);
     expect(
       unicos.some((i) => i.columnas.join(',') === 'id'),
       'id no puede ser único global',
@@ -175,12 +177,12 @@ describe('criterio 23: privilegios exactos de aquagestion_app sobre recuperacion
     });
   });
 
-  it('criterio 23: la app puede cambiar exactamente fecha, hora_inicio, hora_fin, actualizado_por y actualizado_en', async () => {
+  it('criterio 23: la app puede cambiar exactamente fecha, hora_inicio, hora_fin, actualizado_por, actualizado_en y vigente (criterio 42)', async () => {
     const { columnas, actualizables, conReferences } = await privilegiosDeColumna('recuperaciones_cierre');
 
     expect(columnas).toBeGreaterThanOrEqual(11);
     expect([...actualizables].sort()).toEqual(
-      ['actualizado_en', 'actualizado_por', 'fecha', 'hora_fin', 'hora_inicio'].sort(),
+      ['actualizado_en', 'actualizado_por', 'fecha', 'hora_fin', 'hora_inicio', 'vigente'].sort(),
     );
     for (const nunca of ['id', 'academia_id', 'cierre_id', 'clase_id', 'asignada_por', 'asignada_en']) {
       expect(actualizables, `${nunca} no se actualiza`).not.toContain(nunca);

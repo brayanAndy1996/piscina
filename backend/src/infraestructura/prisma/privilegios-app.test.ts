@@ -12,6 +12,7 @@
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): la lista exacta suma `clases_particulares` (SELECT, INSERT y UPDATE solo de `alumno_id`, `entrenador_id`, `fecha`, `hora_inicio`, `duracion_minutos`, `precio`, `estado`, `autorizada_por`, `autorizada_en`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE; nunca `academia_id`, `creado_por`, `creado_en` ni `clave_idempotencia`). Los privilegios de `pagos` no cambian. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): la lista exacta suma `cierres` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE). `recuperaciones_cierre` y sus privilegios entran con la 017b, que crea esa tabla. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): la lista exacta suma `recuperaciones_cierre` (SELECT, INSERT y UPDATE solo de `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en`, sin DELETE; nunca `academia_id`, `cierre_id`, `clase_id`, `asignada_por` ni `asignada_en`). La 017b no crea tipos nuevos. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 42, M-2 y A8, aprobado por Bryan el 05/12/2026): la lista exacta suma `recuperaciones_cierre|vigente|UPDATE`. Nada se quitó.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -238,7 +239,7 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   // Historia 017b, criterio 23: la lista exacta suma `recuperaciones_cierre` (una recuperación se asigna y se cambia de fecha y hora, pero su cierre, su clase, su academia y quién la asignó no cambian: SELECT, INSERT y UPDATE solo de `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en`; sin DELETE).
   efectivo('recuperaciones_cierre', null, 'SELECT'),
   efectivo('recuperaciones_cierre', null, 'INSERT'),
-  ...['fecha', 'hora_inicio', 'hora_fin', 'actualizado_por', 'actualizado_en'].map((c) =>
+  ...['fecha', 'hora_inicio', 'hora_fin', 'actualizado_por', 'actualizado_en', 'vigente'].map((c) =>
     efectivo('recuperaciones_cierre', c, 'UPDATE'),
   ),
 ];
