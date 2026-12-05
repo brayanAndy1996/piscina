@@ -40,7 +40,8 @@ const OTRO_DIA = 'OTRO';
 function etiquetaDeFalta(falta: RegistroDeFalta): string {
   const dia = NOMBRE_DIA[diaDeLaSemanaDeFecha(falta.fecha)].slice(0, 3);
   const [, mes = '', diaDelMes = ''] = falta.fecha.split('-');
-  return `${dia} ${diaDelMes}/${mes} · ${falta.clase.horaInicio} a ${falta.clase.horaFin} (falta)`;
+  const recuperacion = falta.recuperacion ? ' de recuperación' : '';
+  return `${dia} ${diaDelMes}/${mes} · ${falta.clase.horaInicio} a ${falta.clase.horaFin} (falta${recuperacion})`;
 }
 
 /**

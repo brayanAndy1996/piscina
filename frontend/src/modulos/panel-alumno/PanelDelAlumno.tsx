@@ -20,6 +20,7 @@ import {
 } from './etiquetas';
 import { useMiPanel } from './hooks';
 import { MiAsistencia } from './MiAsistencia';
+import { MisCierres } from './MisCierres';
 
 const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
 
@@ -143,6 +144,8 @@ export function PanelDelAlumno() {
       <Seccion titulo="Mi mensualidad">
         <MiMensualidad panel={panel} />
       </Seccion>
+
+      <MisCierres />
 
       <MiProgreso />
 

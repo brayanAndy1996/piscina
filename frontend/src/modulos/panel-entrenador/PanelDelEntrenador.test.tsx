@@ -10,6 +10,7 @@ import { fotosDelAlumno, RUTA_FOTOS_DEL_ALUMNO } from '../multimedia/pruebas-mul
 
 const RUTA_HORARIO = 'GET /api/mi-horario';
 const RUTA_PARTICULARES = 'GET /api/mi-horario/clases-particulares';
+const RUTA_CIERRES = 'GET /api/mi-horario/cierres';
 const ID_LUCIA = '3e4f5a6b-7c8d-4d9e-8f0a-2b3c4d5e6f70';
 const ID_MARIO = 'a2222222-2222-4222-8222-222222222222';
 const RUTA_FICHA = `GET /api/mis-alumnos/${ID_LUCIA}`;
@@ -124,6 +125,8 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_HORARIO]: () => ({ estado: 200, cuerpo: HORARIO }),
     // Spec 016b: la sección «Mis clases particulares» (su contenido, más abajo); aquí no tiene ninguna.
     [RUTA_PARTICULARES]: () => ({ estado: 200, cuerpo: { hoy: '2026-11-30', clasesParticulares: [] } }),
+    // Spec 017b: la sección «Cierres y recuperaciones» (su contenido lo prueba `cierres/Recuperaciones.test.tsx`); aquí no hay cierres.
+    [RUTA_CIERRES]: () => ({ estado: 200, cuerpo: { hoy: '2026-11-30', cierres: [] } }),
     [RUTA_FICHA]: () => ({ estado: 200, cuerpo: FICHA }),
     [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: NOVIEMBRE }),
     [RUTA_OCTUBRE]: () => ({ estado: 200, cuerpo: OCTUBRE }),

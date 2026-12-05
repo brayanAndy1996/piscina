@@ -1,9 +1,11 @@
 import {
   type AnularCierre,
+  type AsignarRecuperacion,
   detalleCierreSchema,
   type RegistrarCierre,
   respuestaCierreSchema,
   respuestaCierresSchema,
+  respuestaRecuperacionSchema,
 } from '@aquagestion/contratos';
 import { enviarJson, pedirJson } from '../../api/cliente';
 
@@ -34,4 +36,18 @@ export async function registrarCierre(datos: RegistrarCierre) {
 export async function anularCierre({ id, datos }: { id: string; datos: AnularCierre }) {
   return (await enviarJson('POST', `${base}/${encodeURIComponent(id)}/anulacion`, datos, respuestaCierreSchema, [200]))
     .datos.cierre;
+}
+
+/** 200 con la recuperación como quedó (017b, criterio 26). `PUT`: repetirlo con lo mismo no cambia nada. La clase y el cierre van en la dirección. */
+export async function asignarRecuperacion({
+  cierreId,
+  claseId,
+  datos,
+}: {
+  cierreId: string;
+  claseId: string;
+  datos: AsignarRecuperacion;
+}) {
+  const ruta = `${base}/${encodeURIComponent(cierreId)}/recuperaciones/${encodeURIComponent(claseId)}`;
+  return (await enviarJson('PUT', ruta, datos, respuestaRecuperacionSchema, [200])).datos.recuperacion;
 }

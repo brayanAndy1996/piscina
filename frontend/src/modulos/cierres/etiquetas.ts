@@ -1,4 +1,5 @@
 import { type Cierre, type EstadoCierre, type MotivoCierre, NOMBRE_DIA } from '@aquagestion/contratos';
+import { diaDeLaSemanaDeFecha } from '../../lib/fechas';
 
 /** Cómo se dicen y se pintan los motivos y los estados de un cierre (sección 9.1, `DIA_CIERRE`). */
 
@@ -33,4 +34,32 @@ export function horasEnPunto(desde: number, hasta: number): string[] {
 /** El nombre del día de la semana (1 lunes a 7 domingo) de una clase afectada; la API lo manda como número. */
 export function nombreDelDia(dia: number): string {
   return Object.entries(NOMBRE_DIA).find(([numero]) => Number(numero) === dia)?.[1] ?? '';
+}
+
+/** El día y el mes de una fecha `AAAA-MM-DD` como «7/12» o «10/1» (día y mes sin ceros a la izquierda). Es texto: no pasa por zona horaria. */
+export function diaYMesCorto(fecha: string): string {
+  const [, mes, dia] = fecha.split('-');
+  return mes && dia ? `${Number(dia)}/${Number(mes)}` : fecha;
+}
+
+/** «sábado 12/12»: el día de la semana en minúscula y el día y mes de una fecha `AAAA-MM-DD`. */
+export function diaYFechaCorta(fecha: string): string {
+  return `${NOMBRE_DIA[diaDeLaSemanaDeFecha(fecha)].toLowerCase()} ${diaYMesCorto(fecha)}`;
+}
+
+/** «sábado 12/12 de 10:00 a 11:00»: cuándo es una recuperación (017b). */
+export function recuperacionEnTexto(recuperacion: { fecha: string; horaInicio: string; horaFin: string }): string {
+  return `${diaYFechaCorta(recuperacion.fecha)} de ${recuperacion.horaInicio} a ${recuperacion.horaFin}`;
+}
+
+/** Cómo se llama el motivo de un cierre dentro de una frase: «feriado», «mantenimiento», «otro motivo». */
+export const MOTIVO_EN_FRASE: Readonly<Record<MotivoCierre, string>> = {
+  FERIADO: 'feriado',
+  MANTENIMIENTO: 'mantenimiento',
+  OTRO: 'otro motivo',
+};
+
+/** «sin recuperación» para la tarjeta de la lista: «1 sin recuperación» o «2 sin recuperación». */
+export function sinRecuperacionEnTexto(cantidad: number): string {
+  return `${cantidad} sin recuperación`;
 }

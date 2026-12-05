@@ -1,6 +1,7 @@
 import { type AsistenciaDelMes, NOMBRE_DIA, type RegistroDeAsistencia } from '@aquagestion/contratos';
 import { Insignia } from '../../componentes/ui';
 import { diaDeLaSemanaDeFecha, formatearFechaCalendario, formatearMes } from '../../lib/fechas';
+import { diaYMesCorto } from '../cierres/etiquetas';
 import { ETIQUETA_REGISTRO } from './mensajes';
 
 interface Propiedades {
@@ -76,9 +77,13 @@ export function ListaDeAsistencia({
                   </p>
                   <p className="text-sm text-slate-700">
                     Clase de {registro.clase.horaInicio} a {registro.clase.horaFin}
+                    {registro.recuperacion
+                      ? ` · Recupera la clase cerrada del ${diaYMesCorto(registro.recuperacion.fechaCerrada)}`
+                      : ''}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                  {registro.recuperacion ? <Insignia color="azul">Recuperación</Insignia> : null}
                   <Insignia color={color}>{etiqueta}</Insignia>
                   {registro.tipo === 'ASISTENCIA' ? (
                     <span className="text-sm text-slate-700">{textoDeLlegada(registro, mostrarOrigen)}</span>

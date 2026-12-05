@@ -1,5 +1,6 @@
 import {
   asistenciaDelMesSchema,
+  cierresDelEntrenadorSchema,
   fichaDelEntrenadorSchema,
   miHorarioSchema,
   misClasesParticularesSchema,
@@ -27,4 +28,9 @@ export async function obtenerAsistenciaDelEntrenador(alumnoId: string, mes: stri
 /** `GET /api/mi-horario/clases-particulares` (016b, criterio 36): sus clases particulares desde hoy, sin precio ni pago; `hoy` sale del reloj de la API. */
 export async function obtenerMisClasesParticulares() {
   return (await pedirJson('/api/mi-horario/clases-particulares', misClasesParticularesSchema)).datos;
+}
+
+/** `GET /api/mi-horario/cierres` (017b, criterio 37): los cierres que afectan a sus clases, con el número de alumnos afectados y la recuperación de cada una. */
+export async function obtenerMisCierres() {
+  return (await pedirJson('/api/mi-horario/cierres', cierresDelEntrenadorSchema)).datos;
 }

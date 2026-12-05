@@ -13,7 +13,7 @@ const detallesSchema = z.looseObject({
   motivo: z.string().optional(),
   choque: z
     .looseObject({
-      tipo: z.enum(['CLASE', 'CLASE_PARTICULAR']),
+      tipo: z.enum(['CLASE', 'CLASE_PARTICULAR', 'RECUPERACION']),
       fecha: z.string(),
       horaInicio: z.string(),
       horaFin: z.string(),
@@ -31,7 +31,12 @@ function detallesDeGestion(error: unknown): z.infer<typeof detallesSchema> {
 export function mensajeDeEntrenadorOcupado(error: unknown): string {
   const { choque } = detallesDeGestion(error);
   if (!choque) return 'El entrenador ya tiene otra clase en ese horario.';
-  const otra = choque.tipo === 'CLASE' ? 'una clase grupal' : 'otra clase particular';
+  const otra =
+    choque.tipo === 'CLASE'
+      ? 'una clase grupal'
+      : choque.tipo === 'RECUPERACION'
+        ? 'una recuperación'
+        : 'otra clase particular';
   return `El entrenador ya tiene ${otra} el ${formatearFechaCalendario(choque.fecha)} de ${choque.horaInicio} a ${choque.horaFin}.`;
 }
 

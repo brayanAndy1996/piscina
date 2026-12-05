@@ -11,6 +11,7 @@ const RUTA_PANEL = 'GET /api/mi-panel';
 const RUTA_NOVIEMBRE = 'GET /api/mi-panel/asistencias?mes=2026-11';
 const RUTA_OCTUBRE = 'GET /api/mi-panel/asistencias?mes=2026-10';
 const RUTA_PROGRESO = 'GET /api/mi-panel/progreso';
+const RUTA_CIERRES = 'GET /api/mi-panel/cierres';
 
 // Spec 013: la sección «Mi progreso» del panel (su contenido lo prueban `evaluaciones/Evaluaciones.test.tsx`); aquí solo hace falta que la API responda.
 const PROGRESO = {
@@ -111,6 +112,8 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: NOVIEMBRE }),
     [RUTA_OCTUBRE]: () => ({ estado: 200, cuerpo: OCTUBRE }),
     [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: PROGRESO }),
+    // Spec 017b: «Cierres y recuperaciones» (su contenido lo prueba `cierres/Recuperaciones.test.tsx`); aquí no hay cierres.
+    [RUTA_CIERRES]: () => ({ estado: 200, cuerpo: { hoy: '2026-11-26', cierres: [] } }),
     // Spec 014a: la sección «Mis fotos» del panel (su contenido lo prueba `multimedia/Multimedia.test.tsx`); aquí solo hace falta que la API responda.
     [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }),
     ...rutas,
@@ -434,6 +437,8 @@ describe('/panel del alumno: quién lo ve', () => {
     expect(direcciones.sort()).toEqual([
       '/api/mi-panel',
       '/api/mi-panel/asistencias?mes=2026-11',
+      // Spec 017b: «Cierres y recuperaciones» pide los cierres de la sesión, sin ningún id.
+      '/api/mi-panel/cierres',
       // Spec 014a: «Mis fotos» pide la galería de la sesión, sin ningún id.
       '/api/mi-panel/multimedia',
       '/api/mi-panel/progreso',

@@ -7,7 +7,13 @@ import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
-import { clasesAfectadasEnTexto, ETIQUETA_MOTIVO, horarioDelCierre, INSIGNIA_ESTADO } from './etiquetas';
+import {
+  clasesAfectadasEnTexto,
+  ETIQUETA_MOTIVO,
+  horarioDelCierre,
+  INSIGNIA_ESTADO,
+  sinRecuperacionEnTexto,
+} from './etiquetas';
 import { FormularioCierre } from './FormularioCierre';
 import { useListaDeCierres } from './hooks';
 
@@ -215,7 +221,10 @@ function TarjetaDeCierre({ cierre }: { cierre: CierreDeLaLista }) {
           </p>
           {cierre.detalle ? <p className="break-words text-slate-800">{cierre.detalle}</p> : null}
           {vigente ? (
-            <p className="text-sm text-slate-700">{clasesAfectadasEnTexto(cierre.clasesAfectadas)}</p>
+            <p className="text-sm text-slate-700">
+              {clasesAfectadasEnTexto(cierre.clasesAfectadas)}
+              {cierre.clasesSinRecuperacion ? ` · ${sinRecuperacionEnTexto(cierre.clasesSinRecuperacion)}` : ''}
+            </p>
           ) : cierre.anulacion ? (
             <p className="break-words text-sm text-slate-700">
               Anulado el {formatearFechaHora(cierre.anulacion.en)}: {cierre.anulacion.motivo}

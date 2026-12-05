@@ -9,6 +9,7 @@ export function useClavesMiPanel() {
   return {
     resumen: [...base, 'resumen'] as const,
     asistencia: (mes: string) => [...base, 'asistencia', mes] as const,
+    cierres: [...base, 'cierres'] as const,
   };
 }
 
@@ -29,6 +30,17 @@ export function useMiAsistencia(mes: string) {
   return useQuery({
     queryKey: claves.asistencia(mes),
     queryFn: () => api.obtenerMiAsistencia(mes),
+    retry: false,
+    refetchOnMount: 'always',
+  });
+}
+
+/** Los cierres y las recuperaciones de sus clases (017b). Siempre se vuelve a pedir al entrar: el administrador asigna recuperaciones en cualquier momento. */
+export function useMisCierres() {
+  const claves = useClavesMiPanel();
+  return useQuery({
+    queryKey: claves.cierres,
+    queryFn: api.obtenerMisCierres,
     retry: false,
     refetchOnMount: 'always',
   });
