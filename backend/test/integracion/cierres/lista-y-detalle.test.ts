@@ -97,7 +97,9 @@ describe('la lista y el detalle de los cierres (criterios 11 y 12)', () => {
 
       expect(resultado.cierres).toHaveLength(1);
       const [cierre] = resultado.cierres;
-      expect(Object.keys(cierre ?? {}).sort()).toEqual([...CLAVES_DEL_CIERRE, 'clasesAfectadas'].sort());
+      expect(Object.keys(cierre ?? {}).sort()).toEqual(
+        [...CLAVES_DEL_CIERRE, 'clasesAfectadas', 'clasesSinRecuperacion'].sort(),
+      );
       expect(cierre).toMatchObject({
         fecha: LUNES_23,
         todoElDia: false,
@@ -231,7 +233,7 @@ describe('la lista y el detalle de los cierres (criterios 11 y 12)', () => {
       const fechas = mucho.cierres.map((cierre) => `${cierre.fecha} ${cierre.horaInicio ?? ''}`);
       expect(fechas).toEqual([...fechas].sort());
 
-      await ejecutarComo('propietario', 'TRUNCATE cierres');
+      await ejecutarComo('propietario', 'TRUNCATE recuperaciones_cierre, cierres');
       await sembrarCierresEnMasa(esc, 500);
       const justo = await lista('?desde=2027-01-01&hasta=2027-12-31');
       expect(justo.cierres).toHaveLength(500);
