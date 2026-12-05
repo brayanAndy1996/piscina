@@ -78,7 +78,7 @@ describe('semilla: clase recuperable de ejemplo (criterio 16)', () => {
       expect(habilitaciones).toEqual([
         expect.objectContaining({
           alumno_dni: '20000004',
-          alumno_estado: 'ALUMNO_ACTIVO',
+          alumno_estado: 'ALUMNO_VENCIDO',
           usadas: 0,
           estado: 'VIGENTE',
           autorizado_por_dni: '10000001',

@@ -240,7 +240,7 @@ const RECUPERACIONES_DE_EJEMPLO = [
 ] as const;
 
 /**
- * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna activa con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
+ * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna con la mensualidad vencida (`ALUMNO_VENCIDO`, el caso de DR-8: sin matrícula del mes en curso) con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
  * de 2 clases hasta el fin del mes en curso, autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
  * pisa lo que el administrador haya hecho (anular la habilitación, por ejemplo), y no deja auditoría. `tiburones` queda sin habilitaciones.
  */
@@ -905,7 +905,7 @@ async function sembrar(): Promise<number> {
             const alumnos = await tx.$queryRaw<{ id: string }[]>`
               INSERT INTO alumnos (id, academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado, creado_en, actualizado_en)
               VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${RECUPERABLE_DE_EJEMPLO.dni}, ${RECUPERABLE_DE_EJEMPLO.nombres}, ${RECUPERABLE_DE_EJEMPLO.apellidos},
-                      ${RECUPERABLE_DE_EJEMPLO.fechaNacimiento}::date, '987000111', 'BASICO'::nivel_natacion, 'ALUMNO_ACTIVO'::estado_alumno,
+                      ${RECUPERABLE_DE_EJEMPLO.fechaNacimiento}::date, '987000111', 'BASICO'::nivel_natacion, 'ALUMNO_VENCIDO'::estado_alumno,
                       ${ahora}::timestamptz, ${ahora}::timestamptz)
               ON CONFLICT (academia_id, dni) DO NOTHING
               RETURNING id::text AS id`;
