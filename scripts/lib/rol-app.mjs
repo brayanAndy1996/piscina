@@ -345,6 +345,15 @@ export const PRIVILEGIOS_APP = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 018a (criterio 1): `clases_recuperables` (una habilitación se crea, sube su `usadas` de uno en uno y se anula, sin cambiar su cantidad, su fecha límite, su motivo, su academia, su matrícula de
+    // origen ni quién la autorizó: `SELECT`, `INSERT` y `UPDATE` solo de `usadas`, `estado` y las columnas de la anulación; sin `DELETE`).
+    { tabla: 'clases_recuperables', columna: null, privilegio: 'SELECT' },
+    { tabla: 'clases_recuperables', columna: null, privilegio: 'INSERT' },
+    ...['usadas', 'estado', 'anulado_por', 'anulado_en', 'motivo_anulacion', 'actualizado_en'].map((columna) => ({
+      tabla: 'clases_recuperables',
+      columna,
+      privilegio: 'UPDATE',
+    })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
