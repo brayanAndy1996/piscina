@@ -453,7 +453,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** las recuperaciones, que son la 017b y se describen abajo. La deuda de la 017 está en `specs/backlog.md`, en la nota de la 017.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los días de cierre» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
-**017b · Recuperaciones de los días de cierre** está implementada (05/12/2026), en su propio PR, pendiente de unirse a `main`. Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera encontró una falla alta, que Bryan resolvió con la decisión D-33; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
+**017b · Recuperaciones de los días de cierre** está implementada (05/12/2026) y unida a `main` (PR #33). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera encontró una falla alta, que Bryan resolvió con la decisión D-33; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Asignar la recuperación de cada clase afectada:** en el detalle de un cierre, en **/panel/cierres/:id**, el administrador elige la fecha y la hora de la recuperación (del mismo mes, otro día de la semana que la clase, de 08:00 a 19:00, con el mismo entrenador). Puede cambiarla con un motivo, hasta que empiece.
 - **Verla en los paneles:** el alumno ve en su panel **Cierres y recuperaciones**, con cuándo se recupera cada clase de su mensualidad. El entrenador ve lo mismo en **Mi horario**, con el número de alumnos afectados y sin nombres. Los dos son de solo lectura.
