@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 41, D-33, A7 y A9, aprobados por Bryan el 05/12/2026): (A7) el caso «la asistencia de la recuperación cuenta para "una por día"» pasa a exigir que una `NORMAL` del mismo día se acepte y que una segunda `RECUPERACION` de la misma clase y fecha responda 23505 `asistencias_una_por_recuperacion_key`; la parte de `inasistencias_una_por_clase_key` no cambia. (A9) el caso «una asistencia de otra clase ese día, o de la misma clase otro día, no impide anular» siembra esas dos asistencias como `NORMAL` (eran `RECUPERACION` sin recuperación vigente, que el trigger nuevo `asistencias_recuperacion_coherente` rechaza). No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -31,7 +32,7 @@ import { crearAlumnoDeNoviembre } from '../../utilidades/escenario-renovacion';
 
 // Criterio 23 (crítico, HU-41, RN-33, D-23), en lo que deciden los triggers: `recuperaciones_cierre_coherente` (`BEFORE INSERT OR UPDATE`, por fila, reglas de función del criterio 2): el cierre está `VIGENTE` y la clase es una de sus clases afectadas; la `fecha` es del mismo mes que la del cierre y su día ISO no es el `dia_semana` de la clase; la ventana no se cruza con un cierre
 // vigente; `cierre_id` y `clase_id` no cambian; y no cambia `fecha` ni las horas si ya hay una asistencia o una falta de esa clase en la fecha anterior (si no, 23514); `cierres_sin_superposicion` (criterio 2, [017b]): un cierre no se cruza con la ventana de una recuperación vigente; `cierres_anulacion_sin_asistencias` (`BEFORE UPDATE` de `cierres`): no se anula un cierre si hay una asistencia o una falta
-// en la fecha y la clase de una de sus recuperaciones (23514). Criterios 3 y 24 [017b]: los triggers `asistencias_fuera_de_cierre` e `inasistencias_fuera_de_cierre` comparan una fila de una recuperación vigente con la ventana de la recuperación y no con las horas de la clase; `asistencias_un_dia_key` e `inasistencias_una_por_clase_key` siguen valiendo (la asistencia de la recuperación cuenta para «una por día»).
+// en la fecha y la clase de una de sus recuperaciones (23514). Criterios 3 y 24 [017b]: los triggers `asistencias_fuera_de_cierre` e `inasistencias_fuera_de_cierre` comparan una fila de una recuperación vigente con la ventana de la recuperación y no con las horas de la clase; `asistencias_un_dia_key` e `inasistencias_una_por_clase_key` siguen valiendo (desde la ronda 1, D-33, la asistencia de la recuperación no cuenta para «una por día»: criterio 41).
 // Lecturas estrictas elegidas: (1) «con el nombre del trigger» es `constraint = <trigger>` en el error de PostgreSQL (como en la 017a); (2) la clase afectada es la de los lunes de las 18:00 de A (`e.lunes`), el cierre es de 18:00 a 19:00 del lunes de una ranura y la recuperación es el sábado de esa semana a las 10:00 (el mismo mes, otro día de la semana); (3) cada caso usa su propia ranura (un lunes de 2033 en adelante, cada cuatro semanas, con el día del mes entre el 9 y el 20) para que
 // las filas de otros casos no intervengan; los casos de fin y principio de mes usan fechas fijas de 2031 y vacían antes los cierres y las recuperaciones; (4) una recuperación de un cierre anulado «deja de valer» (definición): las filas de esa clase y fecha se juzgan otra vez con las horas de la clase; (5) como app solo se cambian las columnas que la app puede cambiar (`fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en`): `cierre_id` y `clase_id` se prueban como dueño.
 
@@ -472,13 +473,13 @@ describe.each(ROLES)('criterios 2 y 23: los cierres y las recuperaciones, como %
 
   describe('cierres_anulacion_sin_asistencias', () => {
     const alumnoDeLaClase = () => crearAlumnoDeNoviembre(undefined, { e }, { claseIds: [e.lunes.id] });
-    const asistir = (alumno: AlumnoDeAsistencia, fecha: string, claseId = e.lunes.id) =>
+    const asistir = (alumno: AlumnoDeAsistencia, fecha: string, claseId = e.lunes.id, tipo = 'RECUPERACION') =>
       insertarAsistencia(
         'propietario',
         e.A.id,
         filaAsistenciaValida(
           { alumnoId: alumno.alumnoId, matriculaId: alumno.matriculaId, claseId, usuarioId: e.secretariaA.id },
-          { fecha, llegada_en: enLima(fecha, '10:05'), registrado_en: enLima(fecha, '10:05'), tipo: 'RECUPERACION' },
+          { fecha, llegada_en: enLima(fecha, '10:05'), registrado_en: enLima(fecha, '10:05'), tipo },
         ),
       );
 
@@ -519,9 +520,9 @@ describe.each(ROLES)('criterios 2 y 23: los cierres y las recuperaciones, como %
     it('una asistencia de otra clase ese día, o de la misma clase otro día, no impide anular', async () => {
       const unCierre = await armar();
       const otraClase = await crearAlumnoDeNoviembre(undefined, { e }, { claseIds: [e.martes.id] });
-      await asistir(otraClase, unCierre.sabado, e.martes.id);
+      await asistir(otraClase, unCierre.sabado, e.martes.id, 'NORMAL');
       const otroDia = await armar();
-      await asistir(await alumnoDeLaClase(), sumar(otroDia.sabado, 1));
+      await asistir(await alumnoDeLaClase(), sumar(otroDia.sabado, 1), e.lunes.id, 'NORMAL');
 
       expect(await errorDe(anular(unCierre.cierre.id))).toBeUndefined();
       expect(await errorDe(anular(otroDia.cierre.id))).toBeUndefined();
@@ -641,12 +642,13 @@ describe.each(ROLES)('criterios 3 y 24 (017b): asistencias y faltas de una recup
     await rechazadaPor(asistencia(padres, sabado, '18:05'), 'asistencias_fuera_de_cierre');
   });
 
-  it('la asistencia de la recuperación cuenta para «una por día»: otra asistencia del alumno ese día responde 23505 por asistencias_un_dia_key, y una segunda falta de la misma clase y fecha, por inasistencias_una_por_clase_key', async () => {
+  it('la asistencia de la recuperación no cuenta para «una por día» (D-33): una NORMAL del mismo alumno ese día se acepta, una segunda RECUPERACION de la misma clase y fecha responde 23505 por asistencias_una_por_recuperacion_key, y una segunda falta de la misma clase y fecha, por inasistencias_una_por_clase_key', async () => {
     const { sabado, padres } = await armar();
     await asistencia(padres, sabado, '10:05');
 
-    const segunda = await errorDe(asistencia(padres, sabado, '10:30', 'NORMAL'));
-    expect([segunda?.code, segunda?.constraint]).toEqual(['23505', 'asistencias_un_dia_key']);
+    expect(await errorDe(asistencia(padres, sabado, '10:30', 'NORMAL'))).toBeUndefined();
+    const segunda = await errorDe(asistencia(padres, sabado, '10:40'));
+    expect([segunda?.code, segunda?.constraint]).toEqual(['23505', 'asistencias_una_por_recuperacion_key']);
 
     const sinAsistencia = await crearAlumnoDeNoviembre(undefined, { e }, { claseIds: [e.lunes.id] });
     const dePadres = { alumnoId: sinAsistencia.alumnoId, matriculaId: sinAsistencia.matriculaId, claseId: e.lunes.id };

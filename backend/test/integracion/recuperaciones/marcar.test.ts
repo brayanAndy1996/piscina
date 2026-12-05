@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 41, D-33 y A7, aprobado por Bryan el 05/12/2026): el caso «el mismo día que la clase normal» pasa de exigir `ASISTENCIA_YA_REGISTRADA` (RN-16 entre la clase y la recuperación) a exigir dos 201 (`NORMAL` y `RECUPERACION`), dos descuentos y ninguna falta del martes. No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   asistenciasDe,
@@ -36,7 +37,7 @@ import { ejecutarComo } from '../../utilidades/base-datos';
 // «ahora» y, si es una recuperación, inserta la asistencia con `tipo` `RECUPERACION`, la clase, la matrícula del mes, `fecha` D, el estado de llegada contra el inicio de la recuperación con la tolerancia (D-11), y descuenta una clase (RN-33). Responde 201 con `resultadoAsistenciaSchema` más `recuperacion: { fecha, horaInicio, horaFin, fechaCerrada }`, clave que solo aparece en las recuperaciones. Valen, en
 // el mismo orden, las validaciones `d` a `i` del criterio 7 de la 009. Con `RELOJ` fijo y `TZ=Asia/Tokyo`, una recuperación el sábado 12/12/2026 de 19:00 a 20:00 (clase cerrada el lunes 7/12): `2026-12-12T23:59:59.999Z` responde `FUERA_DE_HORARIO`; `2026-12-13T00:00:00.000Z` registra `PUNTUAL` con `fecha` 2026-12-12; con 10 minutos, `00:10:59.999Z` `PUNTUAL` y `00:11:00.000Z` `TARDE`; `01:00:00.000Z`
 // `FUERA_DE_HORARIO`. Ese sábado a las 19:30, un alumno de otra clase o uno que entró a la clase después del 7/12 a las 19:00 (`agregada_en` o `creado_en`) responde `FUERA_DE_HORARIO`; uno con la matrícula `RESERVADA`, el código de la 009 (`PAGO_EN_VERIFICACION` o `MENSUALIDAD_NO_VIGENTE`). Criterio 35: una asistencia `RECUPERACION` nunca se registra fuera de la ventana de una recuperación vigente del alumno; la ocurrencia
-// cerrada nunca se marca; un alumno con su clase normal el mismo día que la recuperación marca la primera y la segunda responde `ASISTENCIA_YA_REGISTRADA`, sin falta por ninguna.
+// cerrada nunca se marca; un alumno con su clase normal el mismo día que la recuperación tiene dos sesiones (D-33): marca las dos, cada una descuenta una clase y ninguna deja falta.
 // Lecturas estrictas elegidas: (1) el cierre es el del lunes 7/12/2026 de 19:00 a 20:00 y la recuperación, la de la clase del lunes de las 19:00 el sábado 12/12 de 19:00 a 20:00; el alumno es el de diciembre (matrícula del 1 al 31/12, 12 clases, creada el 11/11); (2) la clave `recuperacion` del resultado trae `fecha` y `fechaCerrada` en `AAAA-MM-DD` y las horas en `HH:MM` (o `HH:MM:SS`); (3) un rechazo no escribe nada
 // (ni asistencia, ni descuento, ni falta); (4) para el alumno con la matrícula `RESERVADA` solo se exige el 409 con uno de los dos códigos; (5) con la recuperación de un cierre anulado no hay sesión: el alumno recibe `FUERA_DE_HORARIO`.
 
@@ -296,7 +297,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
     });
 
     describe('el mismo día que la clase normal (criterio 35)', () => {
-      it('quien tiene su clase del martes de las 08:00 y la recuperación del martes a las 19:00 marca la primera y la segunda responde ASISTENCIA_YA_REGISTRADA, sin falta por ninguna', async () => {
+      it('quien tiene su clase del martes de las 08:00 y la recuperación del martes a las 19:00 marca las dos (D-33): dos 201 NORMAL y RECUPERACION, dos descuentos y sin falta el martes', async () => {
         const alumno = await crearAlumnoDeDiciembre(ctx, esc, { claseIds: [esc.lunes19.id, esc.martes08.id] });
         const martes = '2026-12-15';
         await ejecutarComo(
@@ -310,10 +311,20 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         const recuperacion = await marcar(ctx, 'QR', en(ctx, esc, enLima(martes, '19:05')).secretaria, alumno);
         await ejecutarFaltas(ctx, enLima(martes, '20:30'));
 
-        expect(resultadoDe(normal, 201).asistencia.fecha).toBe(martes);
-        rechazoDe(recuperacion, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
+        const resultadoNormal = resultadoDe(normal, 201);
+        const resultadoRecuperacion = resultadoDe(recuperacion, 201);
+        expect(resultadoNormal.asistencia.fecha).toBe(martes);
+        expect(Object.keys(resultadoNormal).sort()).toEqual([...CLAVES_DEL_RESULTADO].sort());
+        expect(resultadoRecuperacion.asistencia.fecha).toBe(martes);
+        expect(Object.keys(resultadoRecuperacion).sort()).toEqual(CLAVES_CON_RECUPERACION);
         const filas = await asistenciasDe(A(), alumno.alumnoId);
-        expect(filas.map((fila) => fila.tipo)).toEqual(['NORMAL']);
+        expect(filas.map((fila) => [fila.tipo, fila.clase_id]).sort()).toEqual(
+          [
+            ['NORMAL', esc.martes08.id],
+            ['RECUPERACION', esc.lunes19.id],
+          ].sort(),
+        );
+        expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(2);
         // Sin falta el martes por ninguna de las dos sesiones. La tarea del 15/12 cubre ayer y hoy, así que la única falta es la del lunes 14/12 (su clase normal de las 19:00, a la que no vino).
         expect((await inasistenciasDe(A(), alumno.alumnoId)).map((fila) => [fila.clase_id, fila.fecha])).toEqual([
           [esc.lunes19.id, '2026-12-14'],

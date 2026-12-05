@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 41, D-33 y A7, aprobado por Bryan el 05/12/2026): la cabecera del criterio 32 dice «sin la asistencia de esa recuperación» en lugar de «sin asistencia (no `PARTICULAR`) ese día». Sus casos no cambian.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   asistenciasDe,
@@ -32,7 +33,7 @@ import {
 } from '../../utilidades/escenario-recuperaciones';
 import { ejecutarComo } from '../../utilidades/base-datos';
 
-// Criterio 32 (crítico, D-08, DR-11): la tarea de faltas registra la falta (`clase_id` de la clase, `fecha` de la recuperación) del «alumno con la recuperación» que no tiene asistencia (no `PARTICULAR`) ese día, al terminar la ventana, con las demás condiciones del criterio 24 de la 009 (le quedan clases, pago confirmado antes del inicio de la recuperación, no `INACTIVO`). Una recuperación de un cierre anulado no genera falta. La falta no
+// Criterio 32 (crítico, D-08, DR-11): la tarea de faltas registra la falta (`clase_id` de la clase, `fecha` de la recuperación) del «alumno con la recuperación» que no tiene la asistencia de esa recuperación (la `RECUPERACION` de su clase y fecha, D-33), al terminar la ventana, con las demás condiciones del criterio 24 de la 009 (le quedan clases, pago confirmado antes del inicio de la recuperación, no `INACTIVO`). Una recuperación de un cierre anulado no genera falta. La falta no
 // descuenta. Bordes del criterio 25 de la 009 con la recuperación de 19:00 a 20:00.
 // Lecturas estrictas elegidas: (1) el cierre es el del lunes 7/12/2026 de 19:00 a 20:00 y la recuperación, la de la clase del lunes de las 19:00 el sábado 12/12 de 19:00 a 20:00; el alumno es el de diciembre (matrícula del 1 al 31/12, 12 clases, creada el 11/11); (2) la recuperación termina a las 20:00:00.000 de Lima (a las 19:59:59.999 todavía no hay falta; `2026-12-13T01:00:00.000Z`); (3) las vueltas de la tarea se hacen llamando
 // a `registrarFaltas(ahora)`; la ventana es la de ayer y hoy (la vuelta del domingo registra la falta del sábado; la del lunes no); (4) con la matrícula `RESERVADA` o `CANCELADA` no hay falta (no es «alumno con la recuperación»); (5) la falta del lunes cerrado nunca existe (criterio 15), ni en la vuelta de la noche ni en la del sábado.
