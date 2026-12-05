@@ -608,6 +608,9 @@ cambia la de faltas.
     `clase_particular_id` y `tipo` `RECUPERACION` (el trigger nuevo no juzga esas filas).
   - Si el test-writer encuentra otra prueba protegida que exija RN-16 entre una recuperación y otra sesión, o que inserte
     una `RECUPERACION` sin recuperación vigente, para y avisa: entra en A7 solo si es el mismo cambio.
+- **A9 (017b, ronda 1, aprobado por Bryan el 05/12/2026).** En `recuperaciones/modelo-triggers.test.ts`, el caso «una
+  asistencia de otra clase ese día, o de la misma clase otro día, no impide anular» siembra esas dos asistencias como
+  `NORMAL`: eran `RECUPERACION` sin recuperación vigente, que el trigger nuevo del criterio 41 rechaza. Va en el commit de A7.
 - **A8 (017b, ronda 1, aprobado por Bryan el 05/12/2026).** Por M-2 (criterio 42): en
   `backend/test/integracion/recuperaciones/modelo-tabla.test.ts` (criterio 23), `recuperaciones_cierre_una_por_dia_key`
   pasa a ser parcial (`WHERE vigente`) y la lista exacta de columnas que la app puede cambiar suma `vigente`; las listas

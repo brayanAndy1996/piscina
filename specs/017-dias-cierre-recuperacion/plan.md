@@ -364,3 +364,8 @@ apaga `vigente` no toca `actualizado_por` ni `actualizado_en` (no es un cambio d
 - **Ronda 1, cambio de significado de `RECUPERACION`:** cualquier código que lea «la asistencia del día» con
   `tipo <> 'PARTICULAR'` (la 010 al cerrar el mes, los paneles, la consulta) debe revisarse: el backend busca
   `<> 'PARTICULAR'` en `backend/src` y decide en cada uso si es «la asistencia de la sesión» o «cualquier asistencia».
+
+- **DT-45 (orquestador, 05/12/2026).** La migración de datos de `vigente` (cierres ya anulados) se prueba por la forma
+  del catálogo (columna, índice parcial, trigger y privilegio), no reconstruyendo el esquema anterior: esa reconstrucción
+  sería frágil y la 017b aún no tiene datos reales con cierres anulados. La migración corre sin contexto de academia
+  con RLS forzada, así que debe desactivar `FORCE ROW LEVEL SECURITY` alrededor de su `UPDATE` (o equivalente).
