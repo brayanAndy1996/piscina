@@ -17,7 +17,9 @@
 - **Estado:** aprobada por Bryan el 04/12/2026: DR-1 a DR-13 tal como se proponen (incluido que un cierre a fin de
   mes puede quedar sin fecha de recuperación posible, DR-8), y los cambios A1 y A2 a pruebas protegidas. El 05/12/2026,
   tras la ronda 1 de la 017b, Bryan cambió DR-10 (D-33: la recuperación no cuenta para «una asistencia por día») y
-  aprobó A7; criterios nuevos 41 y 42.
+  aprobó A7; criterios nuevos 41 y 42. La 017b lleva dos rondas adversariales; la segunda (05/12/2026) no encontró
+  fallas críticas ni altas y cierra los ataques de la entrega (D-31); sus correcciones M-1 y B-2 precisan P-1 en el
+  criterio 41.
 - **Entregas (propuesta, DR-13):** dos, desde esta carpeta y las dos de ruta crítica:
   - **017a · cierres:** criterios 1 a 22 (registrar, anular, afectados, efectos en el marcado, el registro posterior,
     la tarea de faltas y las clases particulares; pantalla del administrador).
@@ -417,7 +419,8 @@ de la 010c (`agregada_en`). Además:
       del `ROLLBACK`, criterio 12 de la 009). El registro posterior cubre solo la falta de la sesión registrada.
     - **Faltas.** La tarea registra la falta de la clase normal si no existe su asistencia (cualquier asistencia de D que
       no sea `PARTICULAR` ni `RECUPERACION`) y la de cada recuperación si no existe la suya; quien no va a ninguna de dos
-      sesiones recibe dos faltas. El invariante del criterio 27 de la 009 vale por sesión: nunca una falta sin cubrir y la
+      sesiones que empiezan a distinta hora recibe dos faltas (a la misma hora, una sola: ver «Dos sesiones a la misma
+      hora»). El invariante del criterio 27 de la 009 vale por sesión: nunca una falta sin cubrir y la
       asistencia de la misma clase y fecha.
     - **Consulta del mes** (criterio 34): los registros de las dos sesiones de un día aparecen, ordenados por fecha y, a
       igual fecha, por la hora de inicio de la sesión.
@@ -437,6 +440,20 @@ de la 010c (`agregada_en`). Además:
       antigua y luego la de menor `clase_id`; con la asistencia de una de ellas, marcar en la otra responde
       `ASISTENCIA_YA_REGISTRADA` con esa asistencia; la tarea no registra la falta de una sesión que empieza a la misma
       hora que otra del alumno con asistencia. Así nunca se descuentan dos clases por una hora en la piscina.
+      - **P-1 prefiere la clase normal solo si su ocurrencia de D está incluida en la mensualidad** (definiciones de la
+        009, con el ajuste `agregada_en` de la 010c). Si no lo está (por ejemplo, un cambio de horario de la 010c hecho
+        durante la clase), P-1 elige entre las recuperaciones de esa hora con el mismo orden: el marcado y el registro
+        posterior validan y registran la recuperación (con las demás validaciones en regla, 201 con `recuperacion` y
+        `tipo` `RECUPERACION`), nunca `CLASE_NO_INCLUIDA` por la clase normal, y la tarea no registra falta de la clase
+        normal no incluida. _(ataque ronda 2, B-2)_
+      - **A la misma hora, como mucho una falta: la de la sesión que P-1 elige.** Si ninguna de las sesiones que
+        empiezan a esa hora tiene asistencia, la tarea registra solo la falta de la sesión que P-1 elegiría y ninguna
+        de las demás; si alguna tiene asistencia, ninguna. El registro posterior a esa hora elige esa misma sesión y
+        cubre esa falta, así que nunca queda una falta sin cubrir de una hora a la que el alumno sí fue. Ejemplo: clase
+        normal incluida y una recuperación, las dos el 9/12 a las 10:00, sin asistencia: la tarea deja una sola falta,
+        la de la clase normal; un registro posterior a las 10:05 la cubre. Con la clase normal no incluida, la única
+        falta es la de la recuperación. Con dos recuperaciones a las 10:00 y la clase normal a otra hora, una falta de
+        esa hora (la de la fecha cerrada más antigua) y la de la clase normal. _(ataque ronda 2, M-1)_
 42. **La recuperación de un cierre anulado libera su fecha.** _(crítico)_ (ataque ronda 1, M-2; DR-4, DT-30)
     - **Base.** La migración `<marca>_recuperaciones_cierre_vigente` agrega a `recuperaciones_cierre` la columna
       `vigente boolean NOT NULL DEFAULT true`; pone `vigente = false` en las filas cuyo cierre ya está `ANULADO`; vuelve a
@@ -714,7 +731,10 @@ Para Bryan, en una sola tanda. Cada una con la propuesta del especificador, que 
   una hora en la piscina. **Resuelta por Bryan el 05/12/2026, tal como se proponía:** sesiones a la misma hora cuentan como una
   sola para el marcado: se elige la clase normal; con la asistencia de una, la otra responde `ASISTENCIA_YA_REGISTRADA`;
   y la que no se marcó no genera falta. **Alternativas:** b) se elige la recuperación (la clase normal no genera falta);
-  c) dos sesiones independientes también a la misma hora (con el riesgo del doble descuento).
+  c) dos sesiones independientes también a la misma hora (con el riesgo del doble descuento). Precisada en la ronda 2
+  (M-1, B-2, decisión del orquestador porque sigue de «cuentan como una sola»): la clase normal se prefiere solo si su
+  ocurrencia está incluida en la mensualidad, y a una misma hora la tarea registra como mucho una falta, la de la
+  sesión elegida (criterio 41).
 - **A8.** Ver «Impacto en especificaciones anteriores»: cambio a pruebas protegidas del criterio 23 para corregir M-2
   (criterio 42). **Aprobado por Bryan el 05/12/2026.**
 

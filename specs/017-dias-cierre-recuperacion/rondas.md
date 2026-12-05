@@ -61,3 +61,32 @@ en criterios de `spec.md`; las medias o bajas quedan como deuda en las notas de 
   `TZ=Asia/Tokyo`; concurrencia (seis ráfagas, sin 500 ni `40P01`).
 - **Siguiente:** test-writer escribe en rojo las pruebas protegidas de los criterios 41 y 42 y los cambios A7 (y A8 si
   Bryan lo aprueba); backend corrige; ronda 2 sobre lo cambiado.
+
+## Entrega 017b · Ronda 2
+
+- **Fecha:** 05/12/2026
+- **Código atacado:** hasta `b98676c` (correcciones de la ronda 1: migraciones `recuperacion_fuera_de_una_por_dia` y
+  `recuperaciones_cierre_vigente`, elección de la sesión en el marcado y el registro posterior con P-1, faltas por
+  sesión, consulta del mes y los cambios A7 y A8).
+- **Qué se atacó:** doble descuento y doble asistencia (QR y marcado manual a la vez, segunda lectura, dos
+  recuperaciones a la misma hora, clase normal y recuperación a la misma hora); la tarea de faltas y el registro
+  posterior con sesiones a la misma hora; la recuperación de un cierre anulado y reasignada (`vigente`); la base de datos
+  (transiciones de `vigente`, RLS forzada en las cuatro tablas, funciones `SECURITY INVOKER` con `search_path` fijo,
+  privilegios); lo existente (una por día entre `NORMAL` y `FUERA_HORARIO`, particulares, 010, paneles 011/012);
+  aislamiento entre academias y entre alumnos.
+- **Resultado:** sin fallas críticas ni altas, así que no abre otra ronda (D-31). La media M-1 y la baja B-2 se corrigen
+  en esta entrega porque siguen de P-1 («sesiones a la misma hora cuentan como una sola»), decisión del orquestador;
+  quedan explícitas en el criterio 41 de `spec.md` («Dos sesiones a la misma hora»), sin cambiar lo que fijan las pruebas
+  protegidas. La sospecha baja queda como deuda.
+
+| Falla | Gravedad | Qué pasó | Decisión |
+| --- | --- | --- | --- |
+| M-1 | media (confirmada) | Con P-1, si el alumno tiene a la misma hora su clase normal y una recuperación (o dos recuperaciones) y no va, la tarea de faltas registraba dos faltas por una sola hora. El registro posterior solo cubre la falta de la sesión que elige, así que la otra quedaba sin cubrir para siempre aunque el alumno hubiera ido. | Se corrige en esta entrega (decisión del orquestador, sigue de P-1): a una misma hora la tarea registra como mucho una falta, la de la sesión que P-1 elegiría; el registro posterior la cubre. Criterio 41 precisado («ataque ronda 2, M-1»). |
+| B-2 | baja (confirmada) | P-1 elegía la clase normal aunque su ocurrencia no estuviera incluida en la mensualidad (cambio de horario de la 010c durante la clase): el marcado de la recuperación a esa hora respondía `CLASE_NO_INCLUIDA` y después la tarea le registraba la falta de la recuperación. | Se corrige en esta entrega: P-1 prefiere la clase normal solo si su ocurrencia está incluida en la mensualidad; si no, elige entre las recuperaciones. Criterio 41 precisado («ataque ronda 2, B-2»). |
+| Sospecha | baja (no confirmada, defensa en profundidad) | Amplía B-3 de la ronda 1: una inserción directa en la base, fuera de la API, de una recuperación a la vez que se anula su cierre podría dejar `vigente = true` con el cierre `ANULADO` (en READ COMMITTED el `INSERT` no ve la anulación aún no confirmada y el trigger `recuperaciones_cierre_al_anular` no ve la fila nueva). Por la API no pasa: manda el bloqueo consultivo de cierres (DT-4). | Deuda en el backlog, junto a S-3 de la 017a y B-3 de la ronda 1. |
+
+- **Sin fallas en:** doble descuento y doble asistencia (QR y manual a la vez, segunda lectura, dos recuperaciones a la
+  misma hora); recuperación anulada y reasignada (`vigente`); base de datos (transiciones, RLS forzada en las cuatro
+  tablas, funciones `SECURITY INVOKER` con `search_path`, privilegios); lo existente (una por día de `NORMAL` y
+  `FUERA_HORARIO`, particulares, 010, paneles 011/012); aislamiento.
+- **Siguiente:** backend corrige M-1 y B-2 con pruebas no protegidas; revisión y cierre de la entrega (sin ronda 3).
