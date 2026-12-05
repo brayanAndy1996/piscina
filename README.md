@@ -463,7 +463,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** la clase recuperable por alumno y su agenda en otra clase con cupo (018), asistir a la recuperación de otra clase o en otro horario (020), y la recuperación por alumno, con otro entrenador o de otra duración (DR-7). La deuda de la 017b está en `specs/backlog.md`.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las recuperaciones» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
-**018a · Clases recuperables** está implementada (05/12/2026), en su propio PR, pendiente de unirse a `main`. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+**018a · Clases recuperables** está unida a `main` (PR #35, 05/12/2026). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Habilitar las clases no usadas del mes anterior:** en la ficha de un alumno, el administrador habilita cuántas (como máximo, las no usadas), hasta qué fecha (de hoy al último día del mes siguiente) y por qué. Solo hay una habilitación vigente por mes; para cambiarla, se anula y se habilita otra.
 - **Anular:** con un motivo, y queda en la auditoría.
