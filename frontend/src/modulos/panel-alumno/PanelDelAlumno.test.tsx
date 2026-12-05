@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, sesionDe, simularApi } from '../../pruebas-api';
@@ -443,5 +443,72 @@ describe('/panel del alumno: quién lo ve', () => {
       '/api/mi-panel/multimedia',
       '/api/mi-panel/progreso',
     ]);
+  });
+});
+
+describe('/panel del alumno: «Cierres y recuperaciones» (017b, criterio 39)', () => {
+  function panel(cierres: unknown[], hoy = '2026-11-26') {
+    return servidor('ALUMNO', { [RUTA_CIERRES]: () => ({ estado: 200, cuerpo: { hoy, cierres } }) });
+  }
+  const DEL_ALUMNO = {
+    fecha: '2026-12-07',
+    todoElDia: true,
+    horaInicio: null,
+    horaFin: null,
+    motivo: 'FERIADO',
+    detalle: 'Feriado nacional',
+    clase: { diaSemana: 1, horaInicio: '19:00', horaFin: '20:00', nivel: 'INTERMEDIO' },
+    recuperacion: null,
+  };
+
+  it('dice «Recuperación por definir» y, con fecha, cuándo se recupera', async () => {
+    panel([
+      DEL_ALUMNO,
+      {
+        ...DEL_ALUMNO,
+        fecha: '2026-12-09',
+        motivo: 'MANTENIMIENTO',
+        todoElDia: false,
+        horaInicio: '10:00',
+        horaFin: '12:00',
+        detalle: null,
+        recuperacion: { fecha: '2026-12-12', horaInicio: '19:00', horaFin: '20:00' },
+      },
+    ]);
+    mostrar('/panel');
+    const region = within(await screen.findByRole('region', { name: 'Cierres y recuperaciones' }));
+    expect(region.getByText('Cerrado el 7/12 (feriado) · Recuperación por definir')).toBeInTheDocument();
+    expect(
+      region.getByText('Cerrado el 9/12 (mantenimiento) · se recupera el sábado 12/12 de 19:00 a 20:00'),
+    ).toBeInTheDocument();
+    expect(region.getByText(/La piscina estuvo cerrada de 10:00 a 12:00/)).toBeInTheDocument();
+    expect(region.getByText('Feriado nacional')).toBeInTheDocument();
+    expect(region.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('una recuperación que ya pasó se dice en pasado', async () => {
+    panel(
+      [{ ...DEL_ALUMNO, recuperacion: { fecha: '2026-12-12', horaInicio: '19:00', horaFin: '20:00' } }],
+      '2026-12-13',
+    );
+    mostrar('/panel');
+    expect(
+      await screen.findByText('Cerrado el 7/12 (feriado) · se recuperó el sábado 12/12 de 19:00 a 20:00'),
+    ).toBeInTheDocument();
+  });
+
+  it('sin cierres no muestra la sección', async () => {
+    const api = panel([]);
+    mostrar('/panel');
+    await waitFor(() => expect(llamadas(api, RUTA_CIERRES)).toHaveLength(1));
+    expect(screen.queryByRole('region', { name: 'Cierres y recuperaciones' })).not.toBeInTheDocument();
+  });
+
+  it('un error de carga lo dice y ofrece volver a intentar', async () => {
+    servidor('ALUMNO', { [RUTA_CIERRES]: () => error('ERROR_INTERNO', 500) });
+    mostrar('/panel');
+    const region = within(await screen.findByRole('region', { name: 'Cierres y recuperaciones' }));
+    expect(await region.findByRole('alert')).toHaveTextContent('No pudimos cargar los cierres de tus clases.');
+    expect(region.getByRole('button', { name: 'Volver a intentar' })).toBeInTheDocument();
   });
 });
