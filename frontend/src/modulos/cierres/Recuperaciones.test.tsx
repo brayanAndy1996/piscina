@@ -487,4 +487,61 @@ describe('la etiqueta «Recuperación» en la asistencia (criterio 39)', () => {
     expect(screen.getAllByText(/Clase de 10:00 a 11:00/)).toHaveLength(2);
     expect(screen.getByText(/Recupera la clase cerrada del 7\/12/)).toBeInTheDocument();
   });
+
+  it('la lista del mes admite dos registros el mismo día: la clase normal y la recuperación, cada una con su fila y sus horas (criterio 41)', () => {
+    const normal = { horaInicio: '18:00', horaFin: '19:00' };
+    const deRecuperacion = { horaInicio: '19:00', horaFin: '20:00' };
+    const consola = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      <ListaDeAsistencia
+        mes="2026-12"
+        datos={{
+          mes: '2026-12',
+          matricula: { clasesTotales: 12, clasesUsadas: 1, clasesRestantes: 11 },
+          registros: [
+            {
+              tipo: 'ASISTENCIA',
+              fecha: '2026-12-12',
+              clase: normal,
+              horaLlegada: '18:02',
+              estadoLlegada: 'PUNTUAL',
+              metodo: 'QR',
+              registroPosterior: false,
+              faltaCubierta: false,
+            },
+            {
+              tipo: 'FALTA',
+              fecha: '2026-12-12',
+              clase: deRecuperacion,
+              recuperacion: { fechaCerrada: '2026-12-07' },
+            },
+            { tipo: 'FALTA', fecha: '2026-12-19', clase: normal },
+            {
+              tipo: 'FALTA',
+              fecha: '2026-12-19',
+              clase: deRecuperacion,
+              recuperacion: { fechaCerrada: '2026-12-14' },
+            },
+          ],
+        }}
+      />,
+    );
+    const filas = within(screen.getByRole('list', { name: 'Asistencia de diciembre de 2026' })).getAllByRole(
+      'listitem',
+    );
+    expect(filas).toHaveLength(4);
+    expect(filas[0]).toHaveTextContent('Clase de 18:00 a 19:00');
+    expect(filas[0]).toHaveTextContent('Puntual');
+    expect(filas[0]).not.toHaveTextContent('Recuperación');
+    expect(filas[1]).toHaveTextContent('Clase de 19:00 a 20:00');
+    expect(filas[1]).toHaveTextContent('Falta');
+    expect(filas[1]).toHaveTextContent('Recuperación');
+    expect(filas[2]).toHaveTextContent('Clase de 18:00 a 19:00');
+    expect(filas[2]).not.toHaveTextContent('Recuperación');
+    expect(filas[3]).toHaveTextContent('Recupera la clase cerrada del 14/12');
+    expect(screen.getByText('Faltas', { selector: 'dt' }).parentElement).toHaveTextContent('3');
+    // Dos filas del mismo día no repiten la llave de React.
+    expect(consola).not.toHaveBeenCalled();
+    consola.mockRestore();
+  });
 });

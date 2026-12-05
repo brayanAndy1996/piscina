@@ -68,7 +68,7 @@ export function ListaDeAsistencia({
             const color = registro.tipo === 'FALTA' ? 'rojo' : registro.estadoLlegada === 'PUNTUAL' ? 'verde' : 'ambar';
             return (
               <li
-                key={`${registro.fecha}-${registro.clase.horaInicio}-${registro.tipo}`}
+                key={`${registro.fecha}-${registro.clase.horaInicio}-${registro.tipo}-${registro.recuperacion ? 'R' : 'N'}`}
                 className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>

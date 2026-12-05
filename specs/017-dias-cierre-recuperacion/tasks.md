@@ -137,7 +137,7 @@ la 017b, por la deuda (a) de la 010d).
   `faltas.service.ts`).
 - [x] T45 · backend · Migración `<marca>_recuperaciones_cierre_vigente`, `schema.prisma`, `PRIVILEGIOS_APP` y
   `scripts/lib/rol-app.mjs`; lecturas de recuperaciones vigentes (criterio 42, DT-30).
-- [ ] T46 · frontend · Lista del mes y «Registrar asistencia posterior» con dos registros el mismo día (llaves únicas por
+- [x] T46 · frontend · Lista del mes y «Registrar asistencia posterior» con dos registros el mismo día (llaves únicas por
   fecha y hora, cada falta con su hora), con prueba de componentes (criterios 39 y 41).
 - [ ] T47 · adversarial · Ronda 2 sobre lo cambiado (criterios 41 y 42 y cómo se conectan con la 009 y la 010),
   registrada en `rondas.md`. Como mucho 3 rondas (D-31).

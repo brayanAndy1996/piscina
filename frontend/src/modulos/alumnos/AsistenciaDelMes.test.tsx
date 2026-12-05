@@ -248,7 +248,7 @@ describe('«Registrar asistencia posterior» (criterio 32)', () => {
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.selectOptions(within(dialogo).getByLabelText('Día de la clase'), '2026-11-24');
+    await usuario.selectOptions(within(dialogo).getByLabelText('Día de la clase'), '2026-11-24|18:00');
     fireEvent.change(within(dialogo).getByLabelText('Hora de llegada'), { target: { value: '18:10' } });
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'No se leyó su QR en la puerta');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar asistencia' }));
@@ -410,5 +410,100 @@ describe('«Registrar asistencia posterior» (criterio 32)', () => {
     await usuario.dblClick(within(dialogo).getByRole('button', { name: 'Registrar asistencia' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(llamadas(api, RUTA_POSTERIOR)).toHaveLength(1);
+  });
+});
+
+describe('«Registrar asistencia posterior» con dos faltas el mismo día (criterio 41, D-33)', () => {
+  const RECUPERACION = { horaInicio: '19:00', horaFin: '20:00' };
+  const DOS_FALTAS = {
+    ...NOVIEMBRE,
+    registros: [
+      { tipo: 'FALTA', fecha: '2026-11-10', clase: CLASE },
+      { tipo: 'FALTA', fecha: '2026-11-24', clase: CLASE },
+      { tipo: 'FALTA', fecha: '2026-11-24', clase: RECUPERACION, recuperacion: { fechaCerrada: '2026-11-17' } },
+    ],
+  };
+  const NORMAL = 'Mar 24/11 · 18:00 a 19:00 (falta)';
+  const DE_RECUPERACION = 'Mar 24/11 · 19:00 a 20:00 (falta de recuperación)';
+
+  function servidorConDosFaltas() {
+    return servidor('SECRETARIA', {
+      [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: DOS_FALTAS }),
+      [RUTA_POSTERIOR]: () => ({ estado: 201, cuerpo: resultadoPosterior() }),
+    });
+  }
+
+  async function llenar(dialogo: HTMLElement, usuario: ReturnType<typeof userEvent.setup>, hora: string) {
+    fireEvent.change(within(dialogo).getByLabelText('Hora de llegada'), { target: { value: hora } });
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'No se leyó su QR en la puerta');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar asistencia' }));
+  }
+
+  it('ofrece cada falta como una opción distinta, con sus horas, aunque sean del mismo día', async () => {
+    servidorConDosFaltas();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { dialogo } = await abrirDialogo();
+    const opciones = within(within(dialogo).getByLabelText('Día de la clase')).getAllByRole('option');
+    expect(opciones.map((o) => o.textContent)).toEqual([
+      'Mar 10/11 · 18:00 a 19:00 (falta)',
+      NORMAL,
+      DE_RECUPERACION,
+      'Otro día de este mes',
+    ]);
+    expect(new Set(opciones.map((o) => (o as HTMLOptionElement).value)).size).toBe(4);
+  });
+
+  it('elegir la falta de la recuperación fija su hora mínima y su ayuda, no las de la clase normal del mismo día', async () => {
+    servidorConDosFaltas();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    const dias = within(dialogo).getByLabelText('Día de la clase');
+    const hora = within(dialogo).getByLabelText('Hora de llegada');
+
+    await usuario.selectOptions(dias, NORMAL);
+    expect(dias).toHaveValue('2026-11-24|18:00');
+    expect(hora).toHaveAttribute('min', '18:00');
+    expect(within(dialogo).getByText('Entre las 18:00 y las 19:00, dentro de su clase.')).toBeInTheDocument();
+
+    await usuario.selectOptions(dias, DE_RECUPERACION);
+    expect(dias).toHaveValue('2026-11-24|19:00');
+    expect(hora).toHaveAttribute('min', '19:00');
+    expect(within(dialogo).getByText('Entre las 19:00 y las 20:00, dentro de su clase.')).toBeInTheDocument();
+    expect(within(dialogo).queryByText('Entre las 18:00 y las 19:00, dentro de su clase.')).not.toBeInTheDocument();
+  });
+
+  it('con la falta de la recuperación elegida manda solo la fecha, la hora y el motivo, como siempre', async () => {
+    const api = servidorConDosFaltas();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await usuario.selectOptions(within(dialogo).getByLabelText('Día de la clase'), DE_RECUPERACION);
+    await llenar(dialogo, usuario, '19:10');
+
+    await waitFor(() => expect(llamadas(api, RUTA_POSTERIOR)).toHaveLength(1));
+    const cuerpo = llamadas(api, RUTA_POSTERIOR)[0] as Record<string, string>;
+    expect(cuerpo).toMatchObject({ alumnoId: ID_ALUMNO, fecha: '2026-11-24', horaLlegada: '19:10' });
+    expect(Object.keys(cuerpo).sort()).toEqual(['alumnoId', 'claveIdempotencia', 'fecha', 'horaLlegada', 'motivo']);
+  });
+
+  it('con la falta de la clase normal del mismo día manda la misma fecha y la hora de esa clase', async () => {
+    const api = servidorConDosFaltas();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await usuario.selectOptions(within(dialogo).getByLabelText('Día de la clase'), NORMAL);
+    await llenar(dialogo, usuario, '18:10');
+
+    await waitFor(() => expect(llamadas(api, RUTA_POSTERIOR)).toHaveLength(1));
+    expect(llamadas(api, RUTA_POSTERIOR)[0]).toMatchObject({ fecha: '2026-11-24', horaLlegada: '18:10' });
+  });
+
+  it('manda la fecha de la primera falta si no se cambia nada', async () => {
+    const api = servidorConDosFaltas();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    expect(within(dialogo).getByLabelText('Día de la clase')).toHaveValue('2026-11-10|18:00');
+    await llenar(dialogo, usuario, '18:10');
+
+    await waitFor(() => expect(llamadas(api, RUTA_POSTERIOR)).toHaveLength(1));
+    expect(llamadas(api, RUTA_POSTERIOR)[0]).toMatchObject({ fecha: '2026-11-10' });
   });
 });
