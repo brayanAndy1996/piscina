@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por A10 (aprobado por Bryan el 05/12/2026, durante la 017): la prueba de propiedad del criterio 50 recorre más de 200 000 casos y en los runners de Windows de la CI llegó a 6,2 s; su límite pasa de 5 s a 30 s. No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -88,7 +89,7 @@ describe('criterio 50: lo que cotiza montoProporcional siempre cumple montoCotiz
 
     expect(casos).toBeGreaterThan(200_000);
     expect(rechazados, `el primer monto rechazado: ${primeroRechazado}`).toBe(0);
-  });
+  }, 30_000);
 
   it.each([
     ['99999.01', 12, 12, '100000.00'],
