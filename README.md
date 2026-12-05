@@ -450,8 +450,18 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Efectos en la asistencia:** en un cierre no se marca asistencia (la pantalla dice «La piscina está cerrada a esta hora.»), no se registran faltas y la clase no descuenta ninguna clase de la mensualidad. Tampoco se puede crear, autorizar ni reprogramar una clase particular en una franja cerrada, ni editarla si cambia su horario.
 - **Lo que la base garantiza:** dos cierres vigentes no se cruzan, un cierre anulado no vuelve a cambiar, y un trigger rechaza una asistencia o una falta nueva dentro de un cierre vigente, aunque no pase por la API.
 - **Una migración:** `20261205120000_cierres`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae un feriado de ejemplo el 18/01/2027.
-- **Lo que todavía no trae:** las recuperaciones (017b): asignar la fecha de recuperación de cada clase afectada y verla en los paneles del alumno y del entrenador. La deuda de la 017 está en `specs/backlog.md`, en la nota de la 017.
+- **Lo que todavía no trae:** las recuperaciones, que son la 017b y se describen abajo. La deuda de la 017 está en `specs/backlog.md`, en la nota de la 017.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los días de cierre» en la guía. Todavía no está probada en la PC de Windows de Bryan.
+
+**017b · Recuperaciones de los días de cierre** está implementada (05/12/2026), en su propio PR, pendiente de unirse a `main`. Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera encontró una falla alta, que Bryan resolvió con la decisión D-33; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
+
+- **Asignar la recuperación de cada clase afectada:** en el detalle de un cierre, en **/panel/cierres/:id**, el administrador elige la fecha y la hora de la recuperación (del mismo mes, otro día de la semana que la clase, de 08:00 a 19:00, con el mismo entrenador). Puede cambiarla con un motivo, hasta que empiece.
+- **Verla en los paneles:** el alumno ve en su panel **Cierres y recuperaciones**, con cuándo se recupera cada clase de su mensualidad. El entrenador ve lo mismo en **Mi horario**, con el número de alumnos afectados y sin nombres. Los dos son de solo lectura.
+- **Una asistencia por sesión:** la recuperación no cuenta para «una asistencia por día» (D-33): el alumno puede ir a su clase normal y a la recuperación el mismo día, y cada una descuenta su clase. Si empiezan a la misma hora, cuentan como una (P-1), y la tarea de faltas registra como mucho una falta por hora.
+- **Lo que la base garantiza:** una recuperación vigente por clase y fecha, una por clase y cierre, y una sola asistencia por alumno en cada recuperación. Anular un cierre libera la fecha de sus recuperaciones, y no se anula si ya hay una asistencia o una falta en ella.
+- **Cuatro migraciones:** `20261206120000_recuperaciones_cierre`, `20261206130000_recuperaciones_cierre_otra_academia`, `20261207120000_recuperacion_fuera_de_una_por_dia` y `20261207130000_recuperaciones_cierre_vigente`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae una recuperación de ejemplo: la clase de Intermedio de los lunes a las 19:00 se recupera el 23/01/2027.
+- **Lo que todavía no trae:** la clase recuperable por alumno y su agenda en otra clase con cupo (018), asistir a la recuperación de otra clase o en otro horario (020), y la recuperación por alumno, con otro entrenador o de otra duración (DR-7). La deuda de la 017b está en `specs/backlog.md`.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las recuperaciones» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
 ## Cómo levantarlo en Windows
 
@@ -545,6 +555,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
   los choques de clases (el mismo entrenador o el mismo nivel en un bloque) los decide la base con índices únicos. Las reglas
   para las historias siguientes están en `docs/arquitectura.md`.
 - **Días de cierre (017a):** mientras un cierre está vigente, ninguna asistencia ni falta cae en esa clase. La API toma un bloqueo consultivo por academia (`cierres:{academia}`) antes de marcar, registrar faltas o programar una clase particular, y la base rechaza una asistencia o una falta dentro de un cierre vigente. Las reglas están en `docs/arquitectura.md`.
+- **Recuperaciones de los días de cierre (017b):** una recuperación es la sesión de reemplazo de una clase afectada por un cierre. No cuenta para «una asistencia por día» (D-33), así que cada sesión descuenta su clase. Dos sesiones que empiezan a la misma hora cuentan como una (P-1), y la clase normal solo gana si su ocurrencia está incluida en la mensualidad. Las reglas están en `docs/arquitectura.md`.
 - **Dinero y caja:** los montos son `Decimal` en la base y en el código, y viajan como texto (`"120.00"`). Las
   transacciones de la caja toman primero al usuario que pide, y la caja al final. Las de los cobros (007a) toman antes las
   filas del alumno, la solicitud, la matrícula, los pagos y las clases. Así ningún cobro entra en una caja que se está cerrando. Las reglas están en
