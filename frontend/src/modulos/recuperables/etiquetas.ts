@@ -15,11 +15,6 @@ export function clasesEnTexto(cantidad: number): string {
   return cantidad === 1 ? '1 clase' : `${cantidad} clases`;
 }
 
-/** «1 disponible» o «2 disponibles». */
-export function disponiblesEnTexto(cantidad: number): string {
-  return cantidad === 1 ? '1 disponible' : `${cantidad} disponibles`;
-}
-
 /** La fecha límite en una frase: «Vence el 15/12/2026» o, si ya pasó, «Venció el 15/12/2026». */
 export function textoDelVencimiento(estado: EstadoVisibleRecuperable, fechaFormateada: string): string {
   return estado === 'VENCIDA' ? `Venció el ${fechaFormateada}` : `Vence el ${fechaFormateada}`;

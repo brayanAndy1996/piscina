@@ -77,17 +77,21 @@ export class RecuperablesService {
   async ficha(academiaId: string, alumnoId: string): Promise<RecuperablesDelAlumno> {
     const hoy = hoyEnLima(this.reloj.ahora());
     const meses = mesesDeLaHabilitacion(hoy);
-    const leido = await this.baseDatos.conAcademia(academiaId, async (tx) => {
-      const alumno = await leerAlumno(tx, alumnoId);
-      if (alumno === null) throw noEncontrado();
-      const matricula = await leerMatriculaDeOrigen(tx, alumno.id, meses.origen, false);
-      const habilitaciones = await leerHabilitacionesDelAlumno(tx, alumno.id, hoy);
-      // «Ya habilitada» se mira con todas las `VIGENTE` de esa matrícula, también si fuera de los 12 meses (no puede: es de M−1), así que la lista alcanza.
-      const yaHabilitada =
-        matricula !== null &&
-        habilitaciones.some((h) => h.matricula_origen_id === matricula.id && h.estado === 'VIGENTE');
-      return { alumno, matricula, habilitaciones, yaHabilitada };
-    });
+    const leido = await this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const alumno = await leerAlumno(tx, alumnoId);
+        if (alumno === null) throw noEncontrado();
+        const matricula = await leerMatriculaDeOrigen(tx, alumno.id, meses.origen, false);
+        const habilitaciones = await leerHabilitacionesDelAlumno(tx, alumno.id, hoy);
+        // «Ya habilitada» se mira con todas las `VIGENTE` de esa matrícula, también si fuera de los 12 meses (no puede: es de M−1), así que la lista alcanza.
+        const yaHabilitada =
+          matricula !== null &&
+          habilitaciones.some((h) => h.matricula_origen_id === matricula.id && h.estado === 'VIGENTE');
+        return { alumno, matricula, habilitaciones, yaHabilitada };
+      },
+      { aislamiento: 'RepeatableRead' },
+    );
     const { alumno, matricula } = leido;
     const decision = decidirHabilitacion({
       alumnoInactivo: alumno.estado === 'INACTIVO',

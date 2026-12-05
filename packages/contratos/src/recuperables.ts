@@ -81,7 +81,7 @@ export const mesAnteriorDeRecuperablesSchema = z.strictObject({
   clasesTotales: contadorSchema,
   clasesUsadas: contadorSchema,
   noUsadas: contadorSchema,
-  estado: z.string(),
+  estado: z.enum(['VIGENTE', 'FINALIZADA']),
   habilitable: z.boolean(),
 });
 export type MesAnteriorDeRecuperables = z.infer<typeof mesAnteriorDeRecuperablesSchema>;

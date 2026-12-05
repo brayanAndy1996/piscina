@@ -2,7 +2,6 @@ import type { ClaseRecuperable } from '@aquagestion/contratos';
 import { ErrorNegocio } from '../../comun/errores';
 import type { MotivoSinClasesNoUsadas } from './dominio/habilitacion';
 
-export { solicitudInvalida } from '../inscripciones/errores';
 export { claveYaUsada, noEncontrado } from '../pagos/errores';
 
 /**
