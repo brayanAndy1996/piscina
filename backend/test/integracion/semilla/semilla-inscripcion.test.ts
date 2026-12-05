@@ -251,9 +251,10 @@ describe('semilla: repetirla y los tokens (criterio 47)', () => {
     'criterio 47: ejecutarla dos veces no duplica alumnos, solicitudes ni matrículas (nada cambia) y no reactiva una clase desactivada',
     async () => {
       const antes = await contarFilasDeInscripciones(delfinesId);
-      expect(antes.alumnos).toBe(3);
+      // 3 clientes con solicitud y, desde la 018a (criterio 16), una alumna activa con su matrícula del mes anterior `FINALIZADA` (sin solicitud).
+      expect(antes.alumnos).toBe(4);
       expect(antes.solicitudes_inscripcion).toBe(3);
-      expect(antes.matriculas).toBe(3);
+      expect(antes.matriculas).toBe(4);
       await ejecutarComo(
         'propietario',
         `UPDATE clases SET activo = false WHERE academia_id = $1::uuid AND nivel = 'BASICO' AND dia_semana = 1 AND hora_inicio = '18:00'`,

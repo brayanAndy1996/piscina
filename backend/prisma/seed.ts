@@ -240,6 +240,22 @@ const RECUPERACIONES_DE_EJEMPLO = [
 ] as const;
 
 /**
+ * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna activa con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
+ * de 2 clases hasta el fin del mes en curso, autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
+ * pisa lo que el administrador haya hecho (anular la habilitación, por ejemplo), y no deja auditoría. `tiburones` queda sin habilitaciones.
+ */
+const RECUPERABLE_DE_EJEMPLO = {
+  dni: '20000004',
+  nombres: 'Camila Sofía',
+  apellidos: 'Huamán Torres',
+  fechaNacimiento: '1994-07-21',
+  noUsadas: 4,
+  cantidad: 2,
+  motivo: 'Clases perdidas por enfermedad (ejemplo)',
+  claveIdempotencia: '018a0001-0000-4000-8000-000000000001',
+} as const;
+
+/**
  * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57): inventados. Se agregan solo si la academia no tiene ninguna de estas
  * claves, así repetir la semilla no los duplica ni vuelve a poner uno que el administrador quitó o cambió.
  */
@@ -875,6 +891,55 @@ async function sembrar(): Promise<number> {
         : recuperacionesCreadas > 0
           ? `Recuperaciones de ejemplo agregadas a delfines: ${recuperacionesCreadas}`
           : 'Las recuperaciones de ejemplo de delfines ya existían o su cierre ya no está vigente',
+    );
+    // La clase recuperable de ejemplo (spec 018a, criterio 16): alumna, matrícula del mes anterior `FINALIZADA` y habilitación `VIGENTE` en una sola transacción, solo si la alumna no existía; sin auditoría.
+    const mesAnteriorDeLaMatricula = mes === 1 ? { anio: anio - 1, mes: 12 } : { anio, mes: mes - 1 };
+    const textoMesAnterior = `${String(mesAnteriorDeLaMatricula.anio).padStart(4, '0')}-${String(mesAnteriorDeLaMatricula.mes).padStart(2, '0')}`;
+    const finMesAnterior = `${textoMesAnterior}-${String(new Date(Date.UTC(mesAnteriorDeLaMatricula.anio, mesAnteriorDeLaMatricula.mes, 0)).getUTCDate()).padStart(2, '0')}`;
+    const totalesDelOrigen = plan?.clases_por_mes ?? 0;
+    const usadasDelOrigen = Math.max(0, totalesDelOrigen - RECUPERABLE_DE_EJEMPLO.noUsadas);
+    const cantidadRecuperable = Math.min(RECUPERABLE_DE_EJEMPLO.cantidad, totalesDelOrigen - usadasDelOrigen);
+    const recuperableCreada =
+      administradorId && plan && cantidadRecuperable > 0
+        ? await enAcademia(cliente, delfinesId, async (tx) => {
+            const alumnos = await tx.$queryRaw<{ id: string }[]>`
+              INSERT INTO alumnos (id, academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado, creado_en, actualizado_en)
+              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${RECUPERABLE_DE_EJEMPLO.dni}, ${RECUPERABLE_DE_EJEMPLO.nombres}, ${RECUPERABLE_DE_EJEMPLO.apellidos},
+                      ${RECUPERABLE_DE_EJEMPLO.fechaNacimiento}::date, '987000111', 'BASICO'::nivel_natacion, 'ALUMNO_ACTIVO'::estado_alumno,
+                      ${ahora}::timestamptz, ${ahora}::timestamptz)
+              ON CONFLICT (academia_id, dni) DO NOTHING
+              RETURNING id::text AS id`;
+            const alumna = alumnos[0];
+            if (!alumna) return false;
+            await tx.$executeRaw`
+              INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, contacto_emergencia_nombre, contacto_emergencia_telefono, creado_en, actualizado_en)
+              VALUES (${alumna.id}::uuid, ${delfinesId}::uuid, 'O_POSITIVO'::tipo_sangre, 'Contacto de ejemplo', '987000222', ${ahora}::timestamptz, ${ahora}::timestamptz)`;
+            const matriculas = await tx.$queryRaw<{ id: string }[]>`
+              INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, es_proporcional,
+                                      precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
+              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, NULL, ${mesAnteriorDeLaMatricula.anio}::smallint,
+                      ${mesAnteriorDeLaMatricula.mes}::smallint, ${`${textoMesAnterior}-01`}::date, ${finMesAnterior}::date, ${totalesDelOrigen}::smallint,
+                      ${usadasDelOrigen}::smallint, false, ${plan.precio}::numeric(10,2), ${plan.clases_por_mes}::smallint, ${plan.precio}::numeric(10,2),
+                      'FINALIZADA'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
+              RETURNING id::text AS id`;
+            const matricula = matriculas[0];
+            if (!matricula)
+              throw new Error('No se pudo crear la matrícula de origen de la clase recuperable de ejemplo.');
+            await tx.$executeRaw`
+              INSERT INTO clases_recuperables (id, academia_id, alumno_id, matricula_origen_id, cantidad, usadas, fecha_limite, motivo, estado, autorizado_por, autorizado_en,
+                                               clave_idempotencia, actualizado_en)
+              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${matricula.id}::uuid, ${cantidadRecuperable}::smallint, 0, ${finDelMes}::date,
+                      ${RECUPERABLE_DE_EJEMPLO.motivo}, 'VIGENTE'::estado_clase_recuperable, ${administradorId}::uuid, ${ahora}::timestamptz,
+                      ${RECUPERABLE_DE_EJEMPLO.claveIdempotencia}::uuid, ${ahora}::timestamptz)`;
+            return true;
+          })
+        : false;
+    console.log(
+      !administradorId || !plan
+        ? 'No se agregó la clase recuperable de ejemplo a delfines: falta la administradora o el plan de ejemplo'
+        : recuperableCreada
+          ? 'Clase recuperable de ejemplo agregada a delfines'
+          : 'La clase recuperable de ejemplo de delfines ya existía',
     );
     return 0;
   } catch (error) {

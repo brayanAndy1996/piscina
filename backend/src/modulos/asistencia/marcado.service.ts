@@ -133,6 +133,9 @@ type SalidaDeLaTransaccion =
  * arma el 201, el 200 o el 409 con `detalles`. Un choque de unicidad (`asistencias_un_dia_key` o la clave) se resuelve con el nombre de la
  * restricción, después del `ROLLBACK`, volviendo a decidir con lo que la otra transacción confirmó. No audita: la fila ya dice quién, cuándo y
  * cómo (criterio 18); el posterior sí. Nunca se escribe en el registro técnico el contenido del QR, el token ni el DNI (criterio 17).
+ *
+ * Desde la 018a (criterio 14), un escaneo que no es posterior (registro o rechazo) lleva `recuperables` (lectura de solo lectura con «hoy» de Lima, tomada después de «ahora»): no decide nada ni
+ * cambia el resultado, solo informa las clases recuperables vigentes del alumno.
  */
 @Injectable()
 export class MarcadoService {
