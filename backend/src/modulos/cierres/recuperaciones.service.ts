@@ -129,7 +129,7 @@ export class RecuperacionesService {
       ahora,
     );
     if (motivoNoPermitido !== null) throw recuperacionNoPermitida(motivoNoPermitido);
-    // `recuperaciones_cierre_una_por_dia_key`: la clase no tiene otra recuperación ese día (vigente o no) y no se dicta ya (DT-5).
+    // `recuperaciones_cierre_una_por_dia_key`: la clase no tiene otra recuperación vigente ese día (la de un cierre anulado no cuenta, DT-30) y no se dicta ya (DT-5).
     if (await claseYaSeDictaEseDia(tx, clase.id, datos.fecha, actual?.id ?? null)) {
       throw recuperacionNoPermitida('DIA_DE_LA_CLASE');
     }

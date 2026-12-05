@@ -20,8 +20,9 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, leerCierresVigentesDelDia, ocurrenciaCerrada } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
 import { decidirMarcado, decidirPosterior } from './dominio/validaciones';
-import { dentroDeLaVentana, diaIsoEnLima, instanteEnLima, ventanaDeLaClase } from './dominio/ventana';
+import { diaIsoEnLima, instanteEnLima } from './dominio/ventana';
 import { claveYaUsada, qrNoReconocido, rechazoDeAsistencia } from './errores';
 import {
   bloquearAlumnoPorId,
@@ -34,8 +35,8 @@ import {
   type FilaDeClase,
   type FilaDelAlumno,
   hayPagoEnVerificacion,
-  leerAsistenciaDeHoy,
   leerAsistenciaPorClave,
+  leerAsistenciasDelDia,
   leerClase,
   leerClasesDeLaMatricula,
   leerRecuperacionDeLaAsistencia,
@@ -64,8 +65,12 @@ export interface ResultadoDelMarcado {
   readonly creado: boolean;
 }
 
-/** Las restricciones únicas que, al chocar, indican que otra transacción llegó antes: se vuelve a decidir con lo que ya se confirmó. */
+/**
+ * Las restricciones únicas que, al chocar, indican que otra transacción llegó antes: se vuelve a decidir con lo que ya se confirmó. `asistencias_una_por_recuperacion_key` (criterio 41, D-33) es la de la
+ * recuperación, igual que `asistencias_un_dia_key` lo es de la clase normal: las dos significan «esta sesión ya tiene su asistencia».
+ */
 const RESTRICCION_UN_DIA = 'asistencias_un_dia_key';
+const RESTRICCION_UNA_POR_RECUPERACION = 'asistencias_una_por_recuperacion_key';
 const RESTRICCION_CLAVE = 'asistencias_academia_id_clave_idempotencia_key';
 const INTENTOS_ANTE_UNA_CARRERA = 2;
 
@@ -154,9 +159,10 @@ export class MarcadoService {
         );
       } catch (error) {
         const restriccion = restriccionDeUnicidadViolada(error);
-        const reintentable = restriccion === RESTRICCION_UN_DIA || restriccion === RESTRICCION_CLAVE;
+        const yaTieneLaSesion = restriccion === RESTRICCION_UN_DIA || restriccion === RESTRICCION_UNA_POR_RECUPERACION;
+        const reintentable = yaTieneLaSesion || restriccion === RESTRICCION_CLAVE;
         if (reintentable && intento < INTENTOS_ANTE_UNA_CARRERA) continue;
-        if (restriccion === RESTRICCION_UN_DIA) throw rechazoDeAsistencia('ASISTENCIA_YA_REGISTRADA');
+        if (yaTieneLaSesion) throw rechazoDeAsistencia('ASISTENCIA_YA_REGISTRADA');
         if (restriccion === RESTRICCION_CLAVE) throw claveYaUsada();
         throw error;
       }
@@ -205,12 +211,14 @@ export class MarcadoService {
     const dia = entrada.tipo === 'POSTERIOR' ? entrada.fecha : hoy;
     const matricula = bloqueada && cubreElDia(bloqueada, dia) ? bloqueada : null;
     const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-    const asistenciaDelDia = await leerAsistenciaDeHoy(tx, alumno.id, dia);
+    const asistenciasDelDia = await leerAsistenciasDelDia(tx, alumno.id, dia);
     const pagoEnVerificacion = !posterior && matricula === null && (await hayPagoEnVerificacion(tx, alumno.id, dia));
     const sesionesDelDia = matricula ? await leerSesionesDelDia(tx, matricula.id, dia, diaIsoEnLima(dia)) : [];
-    // 017b (criterio 29, DT-17): la sesión del día cuya ventana contiene «ahora» (el marcado) o la hora de llegada (el posterior); si ninguna, la primera.
+    // 017b (criterio 29, DT-17): la sesión del día cuya ventana contiene «ahora» (el marcado) o la hora de llegada (el posterior); si ninguna, la primera. Con dos a la misma hora, la clase normal (P-1).
     const instanteDeLaSesion = entrada.tipo === 'POSTERIOR' ? instanteEnLima(dia, entrada.horaLlegada) : ahora;
     const clase = elegirSesion(sesionesDelDia, dia, instanteDeLaSesion);
+    // Criterio 41 (D-33): la validación `e` mira la asistencia de **esa** sesión (o la de otra que empieza a la misma hora, P-1), no cualquiera del día.
+    const asistenciaDelDia = asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, clase);
     const datosDeLaMatricula = matricula
       ? {
           clasesTotales: matricula.clases_totales,
@@ -455,12 +463,4 @@ function datosDeLaClase(clase: FilaDeClase): ResultadoAsistencia['clase'] {
 function recuperacionDeLaSesion(sesion: SesionDelDia, fecha: string): NonNullable<ResultadoAsistencia['recuperacion']> {
   if (sesion.fecha_cerrada === null) throw new Error('Una recuperación lleva la fecha de su ocurrencia cerrada.');
   return { fecha, horaInicio: sesion.hora_inicio, horaFin: sesion.hora_fin, fechaCerrada: sesion.fecha_cerrada };
-}
-
-/** La sesión del día cuya ventana contiene `instante` (017b, DT-17); si ninguna lo contiene, la primera. `null` sin sesión ese día. */
-function elegirSesion(sesiones: readonly SesionDelDia[], dia: string, instante: Date): SesionDelDia | null {
-  const enCurso = sesiones.find((sesion) =>
-    dentroDeLaVentana(instante, ventanaDeLaClase(dia, sesion.hora_inicio, sesion.hora_fin)),
-  );
-  return enCurso ?? sesiones[0] ?? null;
 }

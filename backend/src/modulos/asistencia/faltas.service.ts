@@ -137,7 +137,8 @@ export class FaltasService {
    * - la ocurrencia ya terminó (`fin <= ahora`, con la fecha y la hora en America/Lima: DR-1);
    * - está incluida en la mensualidad (su inicio es posterior a `matriculas.creado_en`, DT-14, y a `matricula_clases.agregada_en` si la clase entró con un cambio de horario, criterio 38 de 010c) y su inicio no es anterior a la confirmación del pago
    *   (`verificado_en` del pago `CONFIRMADO`; sin pago confirmado no hay falta);
-   * - el alumno no tiene ninguna asistencia de ese día (salvo las `PARTICULAR`), le quedan clases y no está `INACTIVO` (DR-4);
+   * - el alumno no tiene la asistencia de esa sesión (cualquiera de ese día que no sea `PARTICULAR` ni `RECUPERACION`, criterio 41 y D-33), le quedan clases y no está `INACTIVO` (DR-4); con P-1, tampoco si ya tiene
+   *   la asistencia de una recuperación que empieza a la misma hora que esta clase (dos sesiones a la misma hora cuentan como una);
    * - la ocurrencia no está cerrada: ningún cierre `VIGENTE` de la academia en esa fecha se cruza con la clase (017a, criterio 15, D-08).
    */
   private candidatos(academiaId: string, fechas: readonly string[], ahora: Date): Fragmento {
@@ -162,7 +163,12 @@ export class FaltasService {
          AND ((f.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') >= p.verificado_en
          AND NOT EXISTS (
                SELECT 1 FROM asistencias s
-                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo <> 'PARTICULAR')
+                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo NOT IN ('PARTICULAR', 'RECUPERACION'))
+         AND NOT EXISTS (
+               SELECT 1 FROM asistencias s
+                JOIN recuperaciones_cierre rs ON rs.academia_id = s.academia_id AND rs.clase_id = s.clase_id AND rs.fecha = s.fecha AND rs.vigente
+                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION'
+                  AND rs.hora_inicio = c.hora_inicio)
          AND NOT EXISTS (
                SELECT 1 FROM cierres z
                 WHERE z.academia_id = m.academia_id AND z.fecha = f.fecha AND z.estado = 'VIGENTE'
@@ -174,8 +180,9 @@ export class FaltasService {
   /**
    * Quién tiene una falta de una recuperación (spec 017b, criterio 31, RN-14): por cada fecha D de `fechas` y cada recuperación vigente (de un cierre `VIGENTE`) con fecha D de una clase activa de la
    * matrícula del mes de D, las mismas condiciones que `candidatos` con la ventana de la recuperación: ya terminó (`hora_fin` de la recuperación, en Lima); la ocurrencia **cerrada** está incluida en la mensualidad
-   * (su inicio es posterior a `matriculas.creado_en` y a `matricula_clases.agregada_en`); el pago `CONFIRMADO` no es posterior al inicio de la recuperación; sin ninguna asistencia ese día (salvo las `PARTICULAR`);
-   * le quedan clases y no está `INACTIVO`; y la recuperación no está cerrada. La falta es de la clase y la fecha de la recuperación.
+   * (su inicio es posterior a `matriculas.creado_en` y a `matricula_clases.agregada_en`); el pago `CONFIRMADO` no es posterior al inicio de la recuperación; sin la asistencia de esa recuperación (la `RECUPERACION` de su
+   * clase y fecha, criterio 41, D-33: la de la clase normal no la evita) ni, con P-1, la de otra sesión del alumno que empieza a la misma hora; le quedan clases y no está `INACTIVO`; y la recuperación no está cerrada. La falta
+   * es de la clase y la fecha de la recuperación: quien no va a la clase normal ni a la recuperación del mismo día recibe dos faltas.
    */
   private candidatosDeRecuperacion(academiaId: string, fechas: readonly string[], ahora: Date): Fragmento {
     return sql`
@@ -190,7 +197,7 @@ export class FaltasService {
           ON a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.estado NOT IN ('INACTIVO', 'CLIENTE')
         JOIN matricula_clases mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
         JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id AND c.activo
-        JOIN recuperaciones_cierre r ON r.academia_id = c.academia_id AND r.clase_id = c.id AND r.fecha = f.fecha
+        JOIN recuperaciones_cierre r ON r.academia_id = c.academia_id AND r.clase_id = c.id AND r.fecha = f.fecha AND r.vigente
         JOIN cierres zr ON zr.academia_id = r.academia_id AND zr.id = r.cierre_id AND zr.estado = 'VIGENTE'
         JOIN pagos p ON p.academia_id = m.academia_id AND p.matricula_id = m.id AND p.estado = 'CONFIRMADO'
        WHERE ((f.fecha + r.hora_fin) AT TIME ZONE 'America/Lima') <= ${ahora}::timestamptz
@@ -199,7 +206,17 @@ export class FaltasService {
          AND ((f.fecha + r.hora_inicio) AT TIME ZONE 'America/Lima') >= p.verificado_en
          AND NOT EXISTS (
                SELECT 1 FROM asistencias s
-                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo <> 'PARTICULAR')
+                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION' AND s.clase_id = r.clase_id)
+         AND NOT EXISTS (
+               SELECT 1 FROM asistencias s
+                JOIN clases cs ON cs.academia_id = s.academia_id AND cs.id = s.clase_id
+                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo NOT IN ('PARTICULAR', 'RECUPERACION')
+                  AND cs.hora_inicio = r.hora_inicio)
+         AND NOT EXISTS (
+               SELECT 1 FROM asistencias s
+                JOIN recuperaciones_cierre rs ON rs.academia_id = s.academia_id AND rs.clase_id = s.clase_id AND rs.fecha = s.fecha AND rs.vigente
+                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION' AND s.clase_id <> r.clase_id
+                  AND rs.hora_inicio = r.hora_inicio)
          AND NOT EXISTS (
                SELECT 1 FROM cierres z
                 WHERE z.academia_id = m.academia_id AND z.fecha = f.fecha AND z.estado = 'VIGENTE'

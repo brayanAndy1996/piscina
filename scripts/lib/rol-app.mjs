@@ -337,10 +337,10 @@ export const PRIVILEGIOS_APP = Object.freeze(
       privilegio: 'UPDATE',
     })),
     // Historia 017b (criterio 23): `recuperaciones_cierre` (se asigna y se cambia de fecha y hora, sin cambiar su cierre, su clase, su academia ni quién la asignó: `SELECT`, `INSERT` y `UPDATE` solo de
-    // `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en`; sin `DELETE`).
+    // `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por`, `actualizado_en` y `vigente` (ronda 1, criterio 42: solo la apaga el trigger de la anulación); sin `DELETE`).
     { tabla: 'recuperaciones_cierre', columna: null, privilegio: 'SELECT' },
     { tabla: 'recuperaciones_cierre', columna: null, privilegio: 'INSERT' },
-    ...['fecha', 'hora_inicio', 'hora_fin', 'actualizado_por', 'actualizado_en'].map((columna) => ({
+    ...['fecha', 'hora_inicio', 'hora_fin', 'actualizado_por', 'actualizado_en', 'vigente'].map((columna) => ({
       tabla: 'recuperaciones_cierre',
       columna,
       privilegio: 'UPDATE',

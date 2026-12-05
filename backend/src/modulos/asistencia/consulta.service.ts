@@ -146,18 +146,18 @@ async function leerDelMes(
           FROM asistencias s
           JOIN clases c ON c.academia_id = s.academia_id AND c.id = s.clase_id
           LEFT JOIN recuperaciones_cierre r
-            ON s.tipo = 'RECUPERACION'::tipo_asistencia AND r.academia_id = s.academia_id AND r.clase_id = s.clase_id AND r.fecha = s.fecha
+            ON s.tipo = 'RECUPERACION'::tipo_asistencia AND r.academia_id = s.academia_id AND r.clase_id = s.clase_id AND r.fecha = s.fecha AND r.vigente
           LEFT JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id
          WHERE s.academia_id = ${tx.academiaId}::uuid AND s.alumno_id = ${alumnoId}::uuid
            AND s.fecha >= ${desde}::date AND s.fecha < (${desde}::date + INTERVAL '1 month')
            AND (${claseIds}::uuid[] IS NULL OR s.clase_id = ANY(${claseIds}::uuid[]))
-         ORDER BY s.fecha, s.llegada_en, s.id`;
+         ORDER BY s.fecha, COALESCE(r.hora_inicio, c.hora_inicio), s.llegada_en, s.id`;
   const faltas = await tx.cliente.$queryRaw<FilaDeFaltaDelMes[]>`
         SELECT to_char(i.fecha, 'YYYY-MM-DD') AS fecha, to_char(COALESCE(r.hora_inicio, c.hora_inicio), 'HH24:MI') AS hora_inicio,
                to_char(COALESCE(r.hora_fin, c.hora_fin), 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada
           FROM inasistencias i
           JOIN clases c ON c.academia_id = i.academia_id AND c.id = i.clase_id
-          LEFT JOIN recuperaciones_cierre r ON r.academia_id = i.academia_id AND r.clase_id = i.clase_id AND r.fecha = i.fecha
+          LEFT JOIN recuperaciones_cierre r ON r.academia_id = i.academia_id AND r.clase_id = i.clase_id AND r.fecha = i.fecha AND r.vigente
           LEFT JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id
          WHERE i.academia_id = ${tx.academiaId}::uuid AND i.alumno_id = ${alumnoId}::uuid AND i.asistencia_id IS NULL
            AND i.fecha >= ${desde}::date AND i.fecha < (${desde}::date + INTERVAL '1 month')

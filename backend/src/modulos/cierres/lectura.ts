@@ -470,8 +470,8 @@ export async function leerRecuperacionesQueSeCruzan(
 }
 
 /**
- * ¿La clase ya tiene una recuperación en `fecha` en otro cierre (o la de un cierre anulado)? `recuperaciones_cierre_una_por_dia_key` no deja dos filas de la misma clase en una fecha, vigentes o no
- * (DT-5): se pregunta antes para responder `DIA_DE_LA_CLASE` y no un 500. `excluirId` es la recuperación que se está cambiando.
+ * ¿La clase ya tiene una recuperación **vigente** en `fecha` en otro cierre? `recuperaciones_cierre_una_por_dia_key` (único parcial `WHERE vigente`, DT-30) no deja dos filas vigentes de la misma clase en una
+ * fecha (DT-5): se pregunta antes para responder `DIA_DE_LA_CLASE` y no un 500. La recuperación de un cierre anulado ya no ocupa la fecha (ronda 1, criterio 42). `excluirId` es la que se está cambiando.
  */
 export async function claseYaSeDictaEseDia(
   tx: TransaccionAcademia,
@@ -481,7 +481,7 @@ export async function claseYaSeDictaEseDia(
 ): Promise<boolean> {
   const filas = await tx.cliente.$queryRaw<{ existe: number }[]>`
     SELECT 1 AS existe FROM recuperaciones_cierre
-     WHERE academia_id = ${tx.academiaId}::uuid AND clase_id = ${claseId}::uuid AND fecha = ${fecha}::date
+     WHERE academia_id = ${tx.academiaId}::uuid AND clase_id = ${claseId}::uuid AND fecha = ${fecha}::date AND vigente
        AND (${excluirId}::uuid IS NULL OR id <> ${excluirId}::uuid)
      LIMIT 1`;
   return filas.length > 0;
