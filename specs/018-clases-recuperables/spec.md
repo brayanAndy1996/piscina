@@ -15,8 +15,8 @@
 - **Ruta crítica:** en parte. Son críticos el aforo (nunca más alumnos que el aforo en una clase un día, aunque dos tomen
   el último cupo a la vez), el descuento de las clases recuperables y la asistencia, los permisos, el aislamiento entre
   academias y entre alumnos, la concurrencia y la auditoría. Las listas informativas, la semilla y las pantallas no lo son.
-- **Estado:** borrador (05/12/2026), pendiente de la aprobación de Bryan (DR-1 a DR-14, A1 a A3).
-- **Entregas (propuesta, DR-14):** dos, desde esta carpeta y las dos de ruta crítica:
+- **Estado:** aprobada por Bryan el 05/12/2026: DR-1 a DR-14 tal como se proponen, A1 y A2 (A3 solo si hace falta, con nueva aprobación). Empieza la 018a.
+- **Entregas (DR-14, aprobada):** dos, desde esta carpeta y las dos de ruta crítica:
   - **018a · clases recuperables:** criterios 1 a 18 (tabla, permisos, habilitar, anular, vencimiento, ficha, escaneo QR
     y panel del alumno).
   - **018b · agenda de recuperación:** criterios 19 a 42 (tabla de agendadas, aforo por día en todas las operaciones de
@@ -574,7 +574,8 @@ Técnicas, propuestas por el especificador para el orquestador; el detalle y la 
 
 ## Preguntas abiertas para Bryan
 
-En una sola tanda. Cada una con la propuesta del especificador, que es el valor provisional de los criterios.
+Respondidas el 05/12/2026: Bryan aprobó todas las propuestas tal como están, y también A1 y A2. Se conservan abajo como
+registro de las decisiones DR-1 a DR-14.
 
 - **DR-1. ¿De qué mes salen las clases recuperables y cuándo se habilitan?** **Propuesta:** solo de la mensualidad del mes
   anterior, ya cerrada, durante el mes en curso: el 1/12 se habilitan las no usadas de noviembre, hasta el 31/12. Como
