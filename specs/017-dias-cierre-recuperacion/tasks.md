@@ -107,7 +107,40 @@ la 017b, por la deuda (a) de la 010d).
 
 ### Ataque y revisión
 
-- [ ] T35 · adversarial · Ronda 1 sobre los criterios críticos de la 017b, registrada en `rondas.md`.
+- [x] T35 · adversarial · Ronda 1 sobre los criterios críticos de la 017b, registrada en `rondas.md` (05/12/2026, sobre
+  `edaae20`: A-1 alta, M-2 media, B-3 baja).
+
+#### Corrección de la ronda 1 (criterios 41 y 42; D-33, A7 y A8)
+
+- [ ] T38 · orquestador y responsable · Bryan responde P-1 (dos sesiones a la misma hora) y aprueba o no A8. Sin A8, el
+  criterio 42 sale de la entrega y M-2 va a la deuda; el especificador lo ajusta antes de T39.
+- [ ] T39 · test-writer · Antes de escribir, buscar las pruebas protegidas que fijan «una por día» entre una
+  recuperación y otra sesión, que insertan una `RECUPERACION` sin recuperación vigente, que fijan
+  `recuperaciones_cierre_una_por_dia_key` o los privilegios de `recuperaciones_cierre`. Si alguna no está en la lista de
+  A7 o A8, parar y avisar. (Impacto en especificaciones anteriores)
+- [ ] T40 · test-writer · A7, con la nota en la cabecera: `asistencia/tabla-checks-unicos.test.ts`,
+  `recuperaciones/modelo-triggers.test.ts`, `recuperaciones/marcar.test.ts` y la cabecera de
+  `recuperaciones/faltas.test.ts` (criterios 24, 32, 35 y 41).
+- [ ] T41 · test-writer · Criterio 41: la base (predicado de `asistencias_un_dia_key`,
+  `asistencias_una_por_recuperacion_key` y `asistencias_recuperacion_coherente`, como app y como dueño, con la sesión en
+  `Asia/Tokyo`); el caso de la ronda por la API con `RELOJ` fijo y `TZ=Asia/Tokyo` (marcado, segunda lectura de cada
+  sesión, `SIN_CLASES_RESTANTES`, dos faltas, posterior que cubre solo la suya, consulta del mes ordenada); la prueba
+  determinista de concurrencia; y las sesiones a la misma hora con la respuesta de P-1.
+- [ ] T42 · test-writer · Criterio 42 (si A8 se aprueba): A8 en `recuperaciones/modelo-tabla.test.ts`,
+  `privilegios-app.test.ts` y `rol-app-ronda3.test.mjs`; la columna `vigente`, el trigger al anular, las reglas de
+  `vigente` en `recuperaciones_cierre_coherente` y el `PUT` sobre el cierre registrado de nuevo.
+- [ ] T43 · tester · Confirmar que T40 a T42 fallan por la razón esperada; commit «Pruebas protegidas (017): ronda 1 de
+  la 017b … (en rojo)».
+- [ ] T44 · backend · Migración `<marca>_recuperacion_fuera_de_una_por_dia`; marcado, posterior, tarea y consulta con
+  «la asistencia de la sesión» y P-1; choque de `asistencias_una_por_recuperacion_key` (criterio 41, DT-44). Revisar los
+  tres usos de `tipo <> 'PARTICULAR'` de `backend/src/modulos/asistencia/` (`lectura.ts` y las dos ramas de
+  `faltas.service.ts`).
+- [ ] T45 · backend · Migración `<marca>_recuperaciones_cierre_vigente`, `schema.prisma`, `PRIVILEGIOS_APP` y
+  `scripts/lib/rol-app.mjs`; lecturas de recuperaciones vigentes (criterio 42, DT-30).
+- [ ] T46 · frontend · Lista del mes y «Registrar asistencia posterior» con dos registros el mismo día (llaves únicas por
+  fecha y hora, cada falta con su hora), con prueba de componentes (criterios 39 y 41).
+- [ ] T47 · adversarial · Ronda 2 sobre lo cambiado (criterios 41 y 42 y cómo se conectan con la 009 y la 010),
+  registrada en `rondas.md`. Como mucho 3 rondas (D-31).
 - [ ] T36 · revisor y tester, a la vez · Revisión; suite completa, lint y tipos.
 - [ ] T37 · documentador · Documentación de la 017b, tareas marcadas y último commit (criterio 40).
 
@@ -118,4 +151,4 @@ la 017b, por la deuda (a) de la 010d).
 - [x] Pruebas en verde tras la implementación (017a)
 - [ ] Pruebas en verde tras la implementación (017b)
 - [x] Ataque adversarial sin fallas críticas ni altas abiertas (017a: T18)
-- [ ] Ataque adversarial sin fallas críticas ni altas abiertas (017b: T35)
+- [ ] Ataque adversarial sin fallas críticas ni altas abiertas (017b: T35 encontró A-1; T47, ronda 2)
