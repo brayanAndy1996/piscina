@@ -188,7 +188,7 @@ export function mensajeDeRecuperacion(error: unknown): string {
     return 'La recuperación ya empezó y no se puede cambiar. Actualizamos la página.';
   }
   if (esErrorDeApi(error, 409, 'ALUMNOS_CON_CLASE_ESE_DIA')) {
-    return 'Algunos alumnos ya tienen una clase ese día y solo podrían asistir a una. Elige otro día:';
+    return 'Algunos alumnos ya tienen una clase ese día; para no programar choques, elige otro día:';
   }
   if (esErrorDeApi(error, 404)) return 'La clase o el cierre ya no existe o no es de tu academia.';
   if (esErrorDeApi(error, 403)) return 'No tienes permiso para asignar recuperaciones.';

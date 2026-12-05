@@ -864,7 +864,7 @@ async function sembrar(): Promise<number> {
             JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id AND u.dni = ${ejemplo.clase.dniEntrenador}
            WHERE z.academia_id = ${delfinesId}::uuid AND z.fecha = ${ejemplo.fechaDelCierre}::date AND z.estado = 'VIGENTE'::estado_cierre
              AND NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r WHERE r.academia_id = z.academia_id AND r.cierre_id = z.id AND r.clase_id = c.id)
-             AND NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r WHERE r.academia_id = z.academia_id AND r.clase_id = c.id AND r.fecha = ${ejemplo.fecha}::date)
+             AND NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r WHERE r.academia_id = z.academia_id AND r.clase_id = c.id AND r.fecha = ${ejemplo.fecha}::date AND r.vigente)
           RETURNING id::text AS id`,
       );
       recuperacionesCreadas += creadas.length;

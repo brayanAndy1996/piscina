@@ -92,7 +92,7 @@ export function alumnosConClaseEseDia(alumnos: readonly { nombres: string; apell
   return new ErrorNegocio(
     409,
     'ALUMNOS_CON_CLASE_ESE_DIA',
-    'Algunos alumnos ya tienen una clase ese día: solo podrían asistir a una.',
+    'Algunos alumnos ya tienen una clase ese día; para no programar choques, elige otro día.',
     { alumnos },
   );
 }

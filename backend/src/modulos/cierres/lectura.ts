@@ -489,7 +489,7 @@ export async function claseYaSeDictaEseDia(
 
 /**
  * Los alumnos de la clase afectados por el cierre (los de `leerAlumnosAfectados`, también los de matrícula `RESERVADA`) que ya tienen otra clase de su matrícula ese día de la semana de la
- * recuperación o una recuperación vigente de otra clase de su matrícula esa fecha (criterio 26, DR-9: una asistencia por día, RN-16). Solo `{ nombres, apellidos }`, por apellidos y nombres.
+ * recuperación o una recuperación vigente de otra clase de su matrícula esa fecha (criterio 26, DR-9: se evitan choques el mismo día; la recuperación no cuenta para «una por día», D-33). Solo `{ nombres, apellidos }`, por apellidos y nombres.
  */
 export async function leerAlumnosConClaseEseDia(
   tx: TransaccionAcademia,
