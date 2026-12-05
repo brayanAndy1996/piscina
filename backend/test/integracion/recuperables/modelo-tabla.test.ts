@@ -15,10 +15,17 @@ import {
 } from '../../utilidades/catalogo-evaluaciones';
 import { crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
 import {
+  actualizarCruda,
+  ANULADA_EN,
   type AlumnoDeRecuperables,
   AUTORIZADA_EN,
+  type ColumnasDeHabilitacion,
+  errorDe,
   exigirTablaDeRecuperables,
+  filaDeHabilitacion,
   type FilaHabilitacion,
+  insertarCruda,
+  OTRO_INSTANTE,
   leerHabilitaciones,
   sembrarAlumnoDeRecuperables,
   sembrarHabilitacion,
@@ -266,61 +273,9 @@ describe('criterio 1: privilegios exactos de aquagestion_app sobre clases_recupe
 // Comportamiento, como dueño y como app
 // ---------------------------------------------------------------------------------------------------------------------
 
-const TIPO_DE_COLUMNA: Record<string, string> = {
-  id: 'uuid',
-  academia_id: 'uuid',
-  alumno_id: 'uuid',
-  matricula_origen_id: 'uuid',
-  cantidad: 'smallint',
-  usadas: 'smallint',
-  fecha_limite: 'date',
-  motivo: 'text',
-  estado: 'estado_clase_recuperable',
-  autorizado_por: 'uuid',
-  autorizado_en: 'timestamptz',
-  anulado_por: 'uuid',
-  anulado_en: 'timestamptz',
-  motivo_anulacion: 'text',
-  clave_idempotencia: 'uuid',
-  actualizado_en: 'timestamptz',
-};
-
-type Columnas = Record<string, unknown>;
-
-async function insertar(rol: RolPruebas, academiaId: string, columnas: Columnas): Promise<void> {
-  const todas: Columnas = { academia_id: academiaId, ...columnas };
-  const nombres = Object.keys(todas);
-  const marcas = nombres.map((nombre, i) => `$${i + 1}::${TIPO_DE_COLUMNA[nombre] ?? 'text'}`);
-  await ejecutarComo(
-    rol,
-    `INSERT INTO clases_recuperables (${nombres.join(', ')}) VALUES (${marcas.join(', ')})`,
-    Object.values(todas),
-    { academiaId },
-  );
-}
-
-async function actualizar(rol: RolPruebas, academiaId: string, id: string, cambios: Columnas): Promise<void> {
-  const nombres = Object.keys(cambios);
-  const asignaciones = nombres.map((nombre, i) => `${nombre} = $${i + 3}::${TIPO_DE_COLUMNA[nombre] ?? 'text'}`);
-  await ejecutarComo(
-    rol,
-    `UPDATE clases_recuperables SET ${asignaciones.join(', ')} WHERE academia_id = $1::uuid AND id = $2::uuid`,
-    [academiaId, id, ...Object.values(cambios)],
-    { academiaId },
-  );
-}
-
-async function errorDe(operacion: Promise<unknown>): Promise<{ code?: string; constraint?: string } | undefined> {
-  try {
-    await operacion;
-    return undefined;
-  } catch (error) {
-    return error as { code?: string; constraint?: string };
-  }
-}
-
-const ANULADA_EN = '2026-12-01T16:00:00.000Z';
-const OTRO_INSTANTE = '2026-12-02T16:00:00.000Z';
+const insertar = insertarCruda;
+const actualizar = actualizarCruda;
+type Columnas = ColumnasDeHabilitacion;
 
 describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de clases_recuperables, como %s', (rol) => {
   let e: EscenarioPagos;
@@ -334,22 +289,7 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de clases_recuperables
   const alumno = (opciones: Parameters<typeof sembrarAlumnoDeRecuperables>[1] = {}): Promise<AlumnoDeRecuperables> =>
     sembrarAlumnoDeRecuperables({ e }, opciones);
 
-  /** Una fila válida de A para ese alumno: 2 clases hasta el 31/12/2026, autorizadas el 1/12/2026 (Lima). */
-  const fila = (a: AlumnoDeRecuperables, sobre: Columnas = {}): Columnas => ({
-    id: randomUUID(),
-    alumno_id: a.alumnoId,
-    matricula_origen_id: a.matriculaId,
-    cantidad: 2,
-    usadas: 0,
-    fecha_limite: '2026-12-31',
-    motivo: 'Enfermedad certificada por el médico',
-    estado: 'VIGENTE',
-    autorizado_por: e.adminA.id,
-    autorizado_en: AUTORIZADA_EN.toISOString(),
-    clave_idempotencia: randomUUID(),
-    actualizado_en: AUTORIZADA_EN.toISOString(),
-    ...sobre,
-  });
+  const fila = (a: AlumnoDeRecuperables, sobre: Columnas = {}): Columnas => filaDeHabilitacion(e, a, sobre);
 
   async function rechazada(columnas: Columnas, code: string, restriccion?: string): Promise<void> {
     const antes = (await leerHabilitaciones(e.A.id)).length;

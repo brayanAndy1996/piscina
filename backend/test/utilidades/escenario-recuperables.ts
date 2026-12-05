@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
-import { ejecutarComo } from './base-datos';
+import { ejecutarComo, type RolPruebas } from './base-datos';
 import { enLima } from './caja';
 import {
   type AlumnoDeAsistencia,
@@ -21,6 +21,7 @@ import {
   sembrarAlumno,
 } from './escenario-cierre';
 import type { Objeto, RespuestaApi } from './inscripciones';
+import { instantaneaDeTodasLasTablas } from './escenario-panel';
 import { ejecutarTransaccion } from './pagos';
 import { rutasRegistradas } from './usuarios';
 
@@ -445,6 +446,113 @@ export async function contarAuditoriaDeRecuperables(academiaId: string): Promise
     { academiaId },
   );
   return (rows[0] as { n: number }).n;
+}
+
+/**
+ * Todas las tablas del negocio de A y de B como un texto, salvo `clases_recuperables` y `auditoria` (lo que habilitar y anular sí escriben): lo que una habilitación, una anulación o un rechazo no pueden cambiar (matrículas, asistencias, faltas, cupos, pagos y caja).
+ */
+export async function instantaneaSinHabilitaciones(esc: Pick<EscenarioDeAsistencia, 'e'>): Promise<string> {
+  const tablas = await instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]);
+  delete tablas['clases_recuperables'];
+  delete tablas['auditoria'];
+  return JSON.stringify(tablas);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Escrituras crudas (como dueño o como app), para las pruebas del modelo
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type ColumnasDeHabilitacion = Record<string, unknown>;
+
+const TIPO_DE_COLUMNA: Record<string, string> = {
+  id: 'uuid',
+  academia_id: 'uuid',
+  alumno_id: 'uuid',
+  matricula_origen_id: 'uuid',
+  cantidad: 'smallint',
+  usadas: 'smallint',
+  fecha_limite: 'date',
+  motivo: 'text',
+  estado: 'estado_clase_recuperable',
+  autorizado_por: 'uuid',
+  autorizado_en: 'timestamptz',
+  anulado_por: 'uuid',
+  anulado_en: 'timestamptz',
+  motivo_anulacion: 'text',
+  clave_idempotencia: 'uuid',
+  actualizado_en: 'timestamptz',
+};
+
+/** Un `INSERT` en `clases_recuperables` con exactamente las columnas dadas (más `academia_id`), como `rol` y con el contexto de la academia. */
+export async function insertarCruda(
+  rol: RolPruebas,
+  academiaId: string,
+  columnas: ColumnasDeHabilitacion,
+): Promise<void> {
+  const todas: ColumnasDeHabilitacion = { academia_id: academiaId, ...columnas };
+  const nombres = Object.keys(todas);
+  const marcas = nombres.map((nombre, i) => `$${i + 1}::${TIPO_DE_COLUMNA[nombre] ?? 'text'}`);
+  await ejecutarComo(
+    rol,
+    `INSERT INTO clases_recuperables (${nombres.join(', ')}) VALUES (${marcas.join(', ')})`,
+    Object.values(todas),
+    { academiaId },
+  );
+}
+
+/** Un `UPDATE` de las columnas dadas de una habilitación, como `rol` y con el contexto de la academia. */
+export async function actualizarCruda(
+  rol: RolPruebas,
+  academiaId: string,
+  id: string,
+  cambios: ColumnasDeHabilitacion,
+): Promise<void> {
+  const nombres = Object.keys(cambios);
+  const asignaciones = nombres.map((nombre, i) => `${nombre} = $${i + 3}::${TIPO_DE_COLUMNA[nombre] ?? 'text'}`);
+  await ejecutarComo(
+    rol,
+    `UPDATE clases_recuperables SET ${asignaciones.join(', ')} WHERE academia_id = $1::uuid AND id = $2::uuid`,
+    [academiaId, id, ...Object.values(cambios)],
+    { academiaId },
+  );
+}
+
+/** El error de PostgreSQL (`code` y `constraint`) con el que falla la operación, o `undefined` si no falla. */
+export async function errorDe(
+  operacion: Promise<unknown>,
+): Promise<{ code?: string; constraint?: string } | undefined> {
+  try {
+    await operacion;
+    return undefined;
+  } catch (error) {
+    return error as { code?: string; constraint?: string };
+  }
+}
+
+export const ANULADA_EN = '2026-12-01T16:00:00.000Z';
+export const OTRO_INSTANTE = '2026-12-02T16:00:00.000Z';
+
+/** Una fila válida de A para ese alumno: 2 clases hasta el 31/12/2026, autorizadas por `adminA` el 1/12/2026 a las 10:00 de Lima. */
+export function filaDeHabilitacion(
+  e: Pick<EscenarioDeAsistencia['e'], 'adminA'>,
+  alumno: { alumnoId: string; matriculaId: string },
+  sobre: ColumnasDeHabilitacion = {},
+): ColumnasDeHabilitacion {
+  return {
+    id: randomUUID(),
+    alumno_id: alumno.alumnoId,
+    matricula_origen_id: alumno.matriculaId,
+    cantidad: 2,
+    usadas: 0,
+    fecha_limite: '2026-12-31',
+    motivo: 'Enfermedad certificada por el médico',
+    estado: 'VIGENTE',
+    autorizado_por: e.adminA.id,
+    autorizado_en: AUTORIZADA_EN.toISOString(),
+    clave_idempotencia: randomUUID(),
+    actualizado_en: AUTORIZADA_EN.toISOString(),
+    ...sobre,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
