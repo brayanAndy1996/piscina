@@ -131,11 +131,11 @@ la 017b, por la deuda (a) de la 010d).
   `vigente` en `recuperaciones_cierre_coherente` y el `PUT` sobre el cierre registrado de nuevo.
 - [ ] T43 · tester · Confirmar que T40 a T42 fallan por la razón esperada; commit «Pruebas protegidas (017): ronda 1 de
   la 017b … (en rojo)».
-- [ ] T44 · backend · Migración `<marca>_recuperacion_fuera_de_una_por_dia`; marcado, posterior, tarea y consulta con
+- [x] T44 · backend · Migración `<marca>_recuperacion_fuera_de_una_por_dia`; marcado, posterior, tarea y consulta con
   «la asistencia de la sesión» y P-1; choque de `asistencias_una_por_recuperacion_key` (criterio 41, DT-44). Revisar los
   tres usos de `tipo <> 'PARTICULAR'` de `backend/src/modulos/asistencia/` (`lectura.ts` y las dos ramas de
   `faltas.service.ts`).
-- [ ] T45 · backend · Migración `<marca>_recuperaciones_cierre_vigente`, `schema.prisma`, `PRIVILEGIOS_APP` y
+- [x] T45 · backend · Migración `<marca>_recuperaciones_cierre_vigente`, `schema.prisma`, `PRIVILEGIOS_APP` y
   `scripts/lib/rol-app.mjs`; lecturas de recuperaciones vigentes (criterio 42, DT-30).
 - [ ] T46 · frontend · Lista del mes y «Registrar asistencia posterior» con dos registros el mismo día (llaves únicas por
   fecha y hora, cada falta con su hora), con prueba de componentes (criterios 39 y 41).
