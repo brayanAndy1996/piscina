@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 41, D-33 y A7, aprobado por Bryan el 05/12/2026): la asistencia `RECUPERACION` sale de «una por día», así que el caso de una `NORMAL` con una `RECUPERACION` deja de exigir 23505 (queda en las pruebas del criterio 41, que exigen que se acepten). Siguen `NORMAL` y `FUERA_HORARIO`. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -15,7 +16,7 @@ import { ejecutarTransaccion } from '../../utilidades/pagos';
 
 // Criterio 1 (crítico, RN-16, D-07, D-23), parte del comportamiento: un INSERT directo en `asistencias`, como app y como dueño de las tablas (los CHECK, los únicos y las llaves valen
 // también para el dueño), falla con:
-//   - 23505 (`asistencias_un_dia_key`) con dos filas `NORMAL` (o de cualquier tipo distinto de `PARTICULAR`) del mismo alumno y la misma fecha (RN-16); las `PARTICULAR` no cuentan para el índice;
+//   - 23505 (`asistencias_un_dia_key`) con dos filas `NORMAL` (o de cualquier tipo distinto de `PARTICULAR` y `RECUPERACION`, D-33) del mismo alumno y la misma fecha (RN-16); las `PARTICULAR` no cuentan para el índice;
 //   - 23505 (`asistencias_academia_id_clave_idempotencia_key`) con la misma clave en la misma academia; la misma clave en otra academia no choca;
 //   - 23514 (`asistencias_fecha_de_lima`) si `fecha` no es la fecha de Lima de `llegada_en` (`llegada_en` 2026-12-01 00:30 UTC con `fecha` 2026-12-01), también con la sesión de la base en otra zona;
 //   - 23514 (`asistencias_registro_despues`) si `registrado_en` es anterior a `llegada_en`;
@@ -89,8 +90,8 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de asistencias, como %
       await rechazada(p, fila(p), '23505', 'asistencias_un_dia_key');
     });
 
-    it.each(['RECUPERACION', 'FUERA_HORARIO', 'NORMAL'])(
-      'criterio 1: una fila NORMAL y otra %s del mismo alumno y fecha fallan con 23505 en asistencias_un_dia_key (solo PARTICULAR queda fuera)',
+    it.each(['FUERA_HORARIO', 'NORMAL'])(
+      'criterio 1: una fila NORMAL y otra %s del mismo alumno y fecha fallan con 23505 en asistencias_un_dia_key (PARTICULAR y RECUPERACION quedan fuera, D-33)',
       async (tipo) => {
         const p = await padresNuevos();
         await insertar(p, fila(p));

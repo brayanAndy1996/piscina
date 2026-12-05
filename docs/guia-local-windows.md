@@ -1528,7 +1528,7 @@ npm run dev
 - La 017a tiene una migración nueva, `20261205120000_cierres`, que crea la tabla `cierres`, sus restricciones, la seguridad a nivel de fila y los triggers que impiden marcar, registrar faltas o registrar un cierre encima de otro. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y después corre la semilla, que agrega el cierre de ejemplo.
 - Hace falta `npm ci` porque `schema.prisma` cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
 - Repetir la semilla no duplica el cierre de ejemplo ni pisa lo que hayas hecho con él, por ejemplo anularlo.
-- Lo que todavía no trae: las recuperaciones (017b). Alumnos y entrenadores todavía no ven el cierre en su panel ni en su horario.
+- Las recuperaciones (017b) están en la sección «Probar las recuperaciones», más abajo.
 
 **El cierre de ejemplo** de `delfines` es inventado (`backend/prisma/seed.ts`): un **feriado de todo el día, el lunes 18/01/2027**. Afecta a las tres clases de los lunes:
 
@@ -1569,6 +1569,48 @@ Dos errores que puedes provocar a propósito:
 - Las pruebas automáticas corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) corre `e2e/pruebas/cierres.spec.ts`, que siembra su propia academia por SQL y no usa el cierre de ejemplo.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar las recuperaciones
+
+La historia 017b completa los días de cierre (HU-41) con las recuperaciones: cuando la piscina cierra, el administrador asigna cuándo se recupera cada clase afectada, y el alumno y el entrenador lo ven en su panel. Una recuperación es del mismo mes que el cierre, de otro día de la semana que la clase, empieza en punto entre las 08:00 y las 19:00, dura una hora y tiene el mismo entrenador. Si la cambias, la web pide un motivo. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 017b tiene cuatro migraciones nuevas, de `20261206120000_recuperaciones_cierre` a `20261207130000_recuperaciones_cierre_vigente`. `npm run db:preparar` las aplica a las dos bases y después corre la semilla.
+- Hace falta `npm ci` porque `schema.prisma` cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
+- Repetir la semilla no duplica la recuperación de ejemplo ni pisa lo que hayas hecho con ella, por ejemplo cambiarla.
+
+**La recuperación de ejemplo** de `delfines` es inventada (`backend/prisma/seed.ts`): la clase **Intermedio de los lunes a las 19:00**, con el entrenador Mario Castro Vega (DNI `10000003`), se recupera el **sábado 23/01/2027, de 10:00 a 11:00**. La asigna la administradora de ejemplo. Las otras dos clases del feriado del 18/01/2027 quedan sin recuperar, para que las asignes tú en los pasos siguientes.
+
+**1. Ver el cierre y sus recuperaciones.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", pulsa **Días de cierre** y después **Ver clases afectadas** del cierre del 18/01/2027. La tarjeta de la lista dice **3 clases afectadas · 2 sin recuperación**. En el detalle, la clase de Intermedio de 19:00 a 20:00 dice **Recuperación: sábado 23/1 de 10:00 a 11:00** y tiene el botón **Cambiar recuperación**. Las de Básico y de Intermedio de 18:00 dicen **Recuperación por definir** y tienen el botón **Asignar recuperación**. Como en la sección anterior, las clases pueden decir **Sin alumnos inscritos.** si sembraste la base antes de enero de 2027.
+
+**2. Asignar una recuperación.** En **Asignar recuperación** de la clase de Básico (lunes de 18:00 a 19:00, con Mario), elige **Fecha de la recuperación** el martes 19/01/2027 (la web dice «Del mismo mes que la clase cerrada y otro día de la semana.») y **Hora de inicio** 10:00, y pulsa **Guardar recuperación**. La página dice «Recuperación asignada para la clase del lunes de 18:00 a 19:00.», y la tarjeta pasa a **3 clases afectadas · 1 sin recuperación**.
+
+**3. Cambiar una recuperación.** En **Cambiar recuperación** de la clase de Intermedio de 19:00 a 20:00, cambia la **Fecha de la recuperación** al jueves 21/01/2027, elige la **Hora de inicio** 10:00, escribe un **Motivo del cambio** de 3 a 200 caracteres, por ejemplo «Prueba del cambio de recuperación», y pulsa **Guardar recuperación**. La página dice «Recuperación cambiada para la clase del lunes de 19:00 a 20:00.». El motivo queda en la auditoría.
+
+**4. Los errores que puedes provocar.** Salvo el del cierre, la web los muestra junto al campo que falla:
+
+- Asignar la recuperación de Intermedio de 18:00 (Paula) para el lunes 25/01/2027: debajo de **Fecha de la recuperación**, la web dice «La clase ya se dicta los lunes: la recuperación debe ser otro día de la semana.».
+- Cambiar la de Básico (Mario) al jueves 21/01/2027 a las 10:00, con un motivo: debajo de **Hora de inicio**, la web dice «El entrenador ya tiene otra recuperación el 21/1 de 10:00 a 11:00. Elige otra hora.», porque Mario ya tiene la de Intermedio en ese horario (paso 3).
+- Registrar un cierre de mantenimiento el jueves 21/01/2027 de 10:00 a 12:00, con **Todo el día** sin marcar: debajo de **Fecha**, la web dice «El cierre se cruza con una recuperación ya asignada (jueves 21/1 de 10:00 a 11:00). Cámbiala desde el cierre de esa clase o elige otro horario.».
+
+**5. Lo que ve el alumno.** En su panel, el alumno ve **Cierres y recuperaciones** solo si tiene una matrícula **VIGENTE** (cobrada) de enero de 2027 con una clase de los lunes. Con la semilla tal como viene no la ve: ninguna cuenta de ejemplo tiene ficha de alumno (ver "Probar el panel del alumno") y las matrículas de ejemplo no están VIGENTES. Si la armas a mano, la sección dice, por ejemplo, **Cerrado el 18/1 (feriado) · se recupera el sábado 23/1 de 10:00 a 11:00**, o **Recuperación por definir** si la clase todavía no tiene fecha. La inscripción para el mes siguiente solo se ofrece en la ventana de renovación, al final del mes (ver "Probar la inscripción al mes siguiente"). La prueba E2E `e2e/pruebas/recuperaciones.spec.ts` prepara ese caso en su propia academia y comprueba lo que ve la alumna.
+
+**6. Lo que ve el entrenador.** Entra como Mario (DNI `10000003`) en la misma dirección. En **Mi horario** aparece la sección **Cierres y recuperaciones**: el cierre del 18/1 (feriado) · Todo el día, con su detalle «Feriado de ejemplo», y la clase **Lunes de 19:00 a 20:00 · Intermedio**, con **0 alumnos afectados** y **Recuperación: jueves 21/1 de 10:00 a 11:00** (o el sábado 23/1 si no seguiste el paso 3). La clase de los lunes de 18:00 (Básico) aparece solo cuando tiene recuperación, como después del paso 2. Paula (DNI `10000005`) no ve la sección: su clase de Intermedio de 18:00 no tiene alumnos ni recuperación, y la API no la lista. Si le asignas la recuperación, la ve.
+
+**7. Otras comprobaciones**
+
+- La secretaria (DNI `10000002`) no ve **Días de cierre** y, por tanto, no puede asignar recuperaciones, como en el paso 5 de la sección anterior. Si la API la rechaza, la web dice «No tienes permiso para asignar recuperaciones.».
+- Anular el cierre del 18/01/2027 libera sus recuperaciones, y la fecha queda libre para otra. La semilla no lo vuelve a crear, así que hazlo solo si quieres empezar de nuevo.
+- Marcar la asistencia de una recuperación se hace el día de la recuperación. Eso lo cubren las pruebas automáticas: `npm test` (necesita PostgreSQL) y `npm run e2e`, que corre `e2e/pruebas/recuperaciones.spec.ts`.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Día a día
 

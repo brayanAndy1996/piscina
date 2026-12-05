@@ -9,6 +9,7 @@ export function useClavesPanelEntrenador() {
   return {
     horario: [...base, 'horario'] as const,
     clasesParticulares: [...base, 'clases-particulares'] as const,
+    cierres: [...base, 'cierres'] as const,
     ficha: (alumnoId: string) => [...base, 'ficha', alumnoId] as const,
     asistencia: (alumnoId: string, mes: string) => [...base, 'asistencia', alumnoId, mes] as const,
   };
@@ -53,6 +54,18 @@ export function useMisClasesParticulares() {
   return useQuery({
     queryKey: claves.clasesParticulares,
     queryFn: api.obtenerMisClasesParticulares,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** Los cierres que afectan a sus clases y sus recuperaciones (017b). Se vuelve a pedir al entrar y al volver a la ventana: el administrador las asigna en otro lugar. */
+export function useMisCierresDelEntrenador() {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.cierres,
+    queryFn: api.obtenerMisCierres,
     retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,

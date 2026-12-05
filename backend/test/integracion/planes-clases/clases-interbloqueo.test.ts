@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -8,6 +9,7 @@ import {
   escucharParaPlanesClases,
   exigirRutasDePlanesYClases,
 } from '../../utilidades/planes-clases';
+import { ejecutarComo } from '../../utilidades/base-datos';
 import {
   AHORA_PRUEBAS,
   cookieDeUsuario,
@@ -40,13 +42,25 @@ describe('clases: crear, reasignar y desactivar a la vez no se interbloquean', (
     await http?.cerrar();
   });
 
-  /** Un entrenador nuevo cuyo id es menor (o mayor) que el del administrador: el orden en que `desactivar` toma las dos filas. */
+  /**
+   * Un entrenador nuevo cuyo id es menor (o mayor) que el del administrador: el orden en que `desactivar` toma las dos filas.
+   * Si el id aleatorio no cae del lado pedido, se le pone uno que sí cae: probar al azar fallaba en la CI cuando el id del
+   * administrador quedaba muy cerca de un extremo.
+   */
   async function entrenadorConIdMenorQue(admin: string, menor: boolean): Promise<UsuarioDePrueba> {
-    for (let intento = 0; intento < 200; intento++) {
-      const entrenador = await crearEntrenadorDePrueba(e.A.id);
-      if (entrenador.id < admin === menor) return entrenador;
-    }
-    throw new Error('No se pudo crear un entrenador con el orden de id pedido.');
+    const entrenador = await crearEntrenadorDePrueba(e.A.id);
+    if (entrenador.id < admin === menor) return entrenador;
+    const sufijo = randomBytes(6).toString('hex');
+    const id = menor ? `00000000-0000-4000-8000-${sufijo}` : `ffffffff-ffff-4fff-bfff-${sufijo}`;
+    if (id < admin !== menor) throw new Error('No se pudo crear un entrenador con el orden de id pedido.');
+    const { rowCount } = await ejecutarComo(
+      'propietario',
+      'UPDATE usuarios SET id = $1::uuid WHERE id = $2::uuid',
+      [id, entrenador.id],
+      { academiaId: e.A.id },
+    );
+    if (rowCount !== 1) throw new Error('No se pudo cambiar el id del entrenador de prueba.');
+    return { ...entrenador, id };
   }
 
   it.each([true, false])(

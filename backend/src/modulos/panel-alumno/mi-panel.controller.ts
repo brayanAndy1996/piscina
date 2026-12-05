@@ -1,5 +1,5 @@
 import { Controller, Get, Header, HttpStatus, Req } from '@nestjs/common';
-import { type AsistenciaDelMes, mesDeAsistenciaSchema, type MiPanel } from '@aquagestion/contratos';
+import { type AsistenciaDelMes, mesDeAsistenciaSchema, type MiPanel, type MisCierres } from '@aquagestion/contratos';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { ErrorNegocio } from '../../comun/errores';
@@ -51,5 +51,14 @@ export class MiPanelController {
       });
     }
     return this.asistencia.delMesDelUsuario(sesion.usuario.academiaId, sesion.usuario.id, mes);
+  }
+
+  /** `GET /api/mi-panel/cierres` (spec 017b, criterio 36): los cierres y recuperaciones de las clases del alumno de la sesión. `VER_CARNET` con alcance `PROPIO`; solo lectura; sin ids. */
+  @Get('cierres')
+  @Permiso('VER_CARNET')
+  @Header('Cache-Control', 'no-store')
+  cierres(@SesionActual() sesion: SesionVerificada): Promise<MisCierres> {
+    exigirAlcancePropio(sesion, 'VER_CARNET');
+    return this.panel.cierres(sesion.usuario.academiaId, sesion.usuario.id);
   }
 }

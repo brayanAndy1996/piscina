@@ -1,7 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
   anularCierreSchema,
   type AnularCierre,
+  asignarRecuperacionSchema,
+  type AsignarRecuperacion,
   consultaCierresSchema,
   type ConsultaCierres,
   type DetalleCierre,
@@ -9,6 +11,7 @@ import {
   type RegistrarCierre,
   type RespuestaCierre,
   type RespuestaCierres,
+  type RespuestaRecuperacion,
 } from '@aquagestion/contratos';
 import type { Request, Response } from 'express';
 import { consultaCruda } from '../../comun/http/parametro-crudo';
@@ -17,6 +20,7 @@ import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { CierresService } from './cierres.service';
+import { RecuperacionesService } from './recuperaciones.service';
 
 /**
  * Los días de cierre (spec 017a; HU-41, RN-33). Solo el `ADMIN` (`REGISTRAR_DIAS_CIERRE`, sección 2.1); la secretaria, el entrenador y el alumno reciben 403 y el Superadmin no tiene ruta aquí (D-29).
@@ -26,7 +30,10 @@ import { CierresService } from './cierres.service';
  */
 @Controller('cierres')
 export class CierresController {
-  constructor(private readonly cierres: CierresService) {}
+  constructor(
+    private readonly cierres: CierresService,
+    private readonly recuperaciones: RecuperacionesService,
+  ) {}
 
   /** `GET /api/cierres` (criterio 11): una lectura; no bloquea, no escribe y no audita. */
   @Get()
@@ -67,5 +74,22 @@ export class CierresController {
     @Req() solicitud: Request,
   ): Promise<RespuestaCierre> {
     return { cierre: await this.cierres.anular(sesion, id, datos, solicitud.ip ?? null) };
+  }
+
+  /**
+   * `PUT /api/cierres/{id}/recuperaciones/{claseId}` (017b, criterios 25 y 26): asigna o cambia la recuperación de una clase afectada. Idempotente por contenido: 200 siempre, con `{ recuperacion }`.
+   * Ni el `{id}` ni el `{claseId}` pasan por pipes: uno que no es UUID responde el mismo 404 que uno que no existe o es de otra academia.
+   */
+  @Put(':id/recuperaciones/:claseId')
+  @HttpCode(200)
+  @Permiso('REGISTRAR_DIAS_CIERRE')
+  asignarRecuperacion(
+    @SesionActual() sesion: SesionVerificada,
+    @Body(new ValidarCon(asignarRecuperacionSchema)) datos: AsignarRecuperacion,
+    @Param('id') id: string,
+    @Param('claseId') claseId: string,
+    @Req() solicitud: Request,
+  ): Promise<RespuestaRecuperacion> {
+    return this.recuperaciones.asignar(sesion, id, claseId, datos, solicitud.ip ?? null);
   }
 }

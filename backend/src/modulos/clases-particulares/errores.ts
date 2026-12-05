@@ -44,9 +44,9 @@ export function horarioNoPermitido(motivo: MotivoDeHorario): ErrorNegocio {
   );
 }
 
-/** El choque que se muestra (criterio 10): la otra clase del entrenador. */
+/** El choque que se muestra (criterio 10): la otra clase del entrenador o, desde la 017b (criterio 27), la recuperación vigente de una de sus clases. */
 export interface ChoqueDelEntrenador {
-  readonly tipo: 'CLASE' | 'CLASE_PARTICULAR';
+  readonly tipo: 'CLASE' | 'CLASE_PARTICULAR' | 'RECUPERACION';
   readonly fecha: string;
   readonly horaInicio: string;
   readonly horaFin: string;

@@ -1,10 +1,11 @@
 import { Controller, Get, Header } from '@nestjs/common';
-import type { MiHorario, MisClasesParticulares } from '@aquagestion/contratos';
+import type { CierresDelEntrenador, MiHorario, MisClasesParticulares } from '@aquagestion/contratos';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { exigirAlcanceDelEntrenador } from './alcance';
 import { MiHorarioService } from './mi-horario.service';
+import { MisCierresService } from './mis-cierres.service';
 import { MisClasesParticularesService } from './mis-clases-particulares.service';
 
 /**
@@ -18,6 +19,7 @@ export class MiHorarioController {
   constructor(
     private readonly horario: MiHorarioService,
     private readonly clasesParticulares: MisClasesParticularesService,
+    private readonly cierres: MisCierresService,
   ) {}
 
   @Get()
@@ -39,5 +41,14 @@ export class MiHorarioController {
   clasesParticularesDelEntrenador(@SesionActual() sesion: SesionVerificada): Promise<MisClasesParticulares> {
     exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
     return this.clasesParticulares.leer(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /** `GET /api/mi-horario/cierres` (spec 017b, criterio 37): los cierres que afectan a clases del entrenador de la sesión y su recuperación. Mismo permiso y alcance que `GET /api/mi-horario`. */
+  @Get('cierres')
+  @Permiso('VER_FICHA_ALUMNO')
+  @Header('Cache-Control', 'no-store')
+  cierresDelEntrenador(@SesionActual() sesion: SesionVerificada): Promise<CierresDelEntrenador> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
+    return this.cierres.leer(sesion.usuario.academiaId, sesion.usuario.id);
   }
 }

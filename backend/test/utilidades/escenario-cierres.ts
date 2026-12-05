@@ -305,7 +305,7 @@ export async function anularCierreComoDueno(academiaId: string, id: string): Pro
 
 /** Borra todos los cierres (como dueño, con `TRUNCATE`: la tabla no tiene política de `DELETE`). Sirve a las pruebas que comparten el escenario entre casos y no pueden heredar los cierres del anterior. */
 export async function vaciarCierres(): Promise<void> {
-  await ejecutarComo('propietario', 'TRUNCATE cierres');
+  await ejecutarComo('propietario', 'TRUNCATE recuperaciones_cierre, cierres');
 }
 
 export interface FilaCierre {

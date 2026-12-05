@@ -6,21 +6,25 @@
   horario; la clase cerrada no se descuenta y la asistencia a la recuperación sí cuenta), RN-33, Q13 (11.2), sección 2.1
   («Registrar días de cierre y fechas de recuperación: solo Admin»), 4.7 y HU-42 («no se considera falta: día de cierre»),
   9.1 (`DIA_CIERRE`, `RECUPERACION_CIERRE`), RN-09, RN-14 a RN-16, RN-18, RN-22, RNF-06, RNF-12. D-07, D-08, D-11, D-14,
-  D-16, D-19, D-23, D-29, D-31.
+  D-16, D-19, D-23, D-29, D-31 y D-33 (ronda 1 de la 017b).
 - **Decisiones que esta historia aplica:** «el conteo de clases restantes no descuenta los días de cierre» (fuera de
   alcance de la 005), DR-5 y DR-7 de 016 (choque del entrenador; una particular se reprograma), DT-59 de 016 (triggers
   que leen bajo RLS) y las reglas de `docs/arquitectura.md`: «Escrituras de usuarios de la academia (002)», «Planes,
   clases y cupo (004)», «Lo que construye la historia 009a/009b» y «"Sus alumnos" (012)».
 - **Ruta crítica:** en parte. Son críticos el aislamiento entre academias y entre alumnos, los permisos (solo el
   administrador), la asistencia (no marcar ni registrar falta en una clase cerrada; la recuperación con su ventana, su
-  descuento y «una por día»), la concurrencia y la auditoría. Las listas, la semilla y las pantallas no lo son.
+  descuento y una asistencia por sesión, D-33), la concurrencia y la auditoría. Las listas, la semilla y las pantallas no lo son.
 - **Estado:** aprobada por Bryan el 04/12/2026: DR-1 a DR-13 tal como se proponen (incluido que un cierre a fin de
-  mes puede quedar sin fecha de recuperación posible, DR-8), y los cambios A1 y A2 a pruebas protegidas.
+  mes puede quedar sin fecha de recuperación posible, DR-8), y los cambios A1 y A2 a pruebas protegidas. El 05/12/2026,
+  tras la ronda 1 de la 017b, Bryan cambió DR-10 (D-33: la recuperación no cuenta para «una asistencia por día») y
+  aprobó A7; criterios nuevos 41 y 42. La 017b lleva dos rondas adversariales; la segunda (05/12/2026) no encontró
+  fallas críticas ni altas y cierra los ataques de la entrega (D-31); sus correcciones M-1 y B-2 precisan P-1 en el
+  criterio 41.
 - **Entregas (propuesta, DR-13):** dos, desde esta carpeta y las dos de ruta crítica:
   - **017a · cierres:** criterios 1 a 22 (registrar, anular, afectados, efectos en el marcado, el registro posterior,
     la tarea de faltas y las clases particulares; pantalla del administrador).
-  - **017b · recuperaciones:** criterios 23 a 40 (asignar la recuperación, marcarla, su falta, los paneles del alumno y
-    del entrenador). Empieza con la 017a unida.
+  - **017b · recuperaciones:** criterios 23 a 42 (asignar la recuperación, marcarla, su falta, los paneles del alumno y
+    del entrenador; 41 y 42 salen de la ronda 1). Empieza con la 017a unida.
 
 ## Objetivo
 
@@ -33,13 +37,14 @@ Alumnos, apoderados y entrenadores ven el cierre y la recuperación en su panel.
 
 Llevan pruebas protegidas y ataque adversarial los criterios marcados _(crítico)_:
 
-- **Modelo (1 a 3, 23 y 24):** RLS, privilegios, transiciones, sin superposición, y la defensa en la base de «ninguna
-  asistencia ni falta en una clase cerrada» (D-23, D-08).
+- **Modelo (1 a 3, 23, 24 y 42):** RLS, privilegios, transiciones, sin superposición, la defensa en la base de «ninguna
+  asistencia ni falta en una clase cerrada» y la fecha que libera la recuperación de un cierre anulado (D-23, D-08).
 - **Permisos y aislamiento (4 a 6, 25):** solo el administrador; nada de otra academia (sección 2.1, D-23, D-29).
 - **Registrar y anular (7 a 10):** solo hacia adelante, en America/Lima, idempotente y auditado (RN-22).
-- **Asistencia y particulares (13 a 17, 29 a 35):** rechazo en la clase cerrada, sin falta el día de cierre, ninguna
-  particular nueva en una franja cerrada, la recuperación con su ventana, su descuento, «una por día» y su falta;
-  concurrencia sin carreras (RN-14 a RN-16, D-08, D-16).
+- **Asistencia y particulares (13 a 17, 29 a 35 y 41):** rechazo en la clase cerrada, sin falta el día de cierre,
+  ninguna particular nueva en una franja cerrada, la recuperación con su ventana, su descuento, una asistencia por
+  sesión (fuera de «una por día», D-33) y su falta; concurrencia sin carreras (RN-14 a RN-16, D-08, D-16). Una
+  asistencia de más descuenta una clase pagada y una de menos la pierde: es dinero del alumno.
 - **Asignar la recuperación (26 a 28):** choques, mismo mes, auditoría del cambio de horario (RN-22).
 - **Paneles (36 y 37):** el alumno solo ve lo suyo y el entrenador solo sus clases (D-14, RN-18).
 
@@ -70,12 +75,19 @@ de la 010c (`agregada_en`). Además:
   intervalo de un cierre vigente.
 - **[017b] Recuperación:** una fila de `recuperaciones_cierre`: la sesión de reemplazo de una clase afectada por un
   cierre, con su `fecha` y su `hora_inicio` (en punto, de 08:00 a 19:00; `hora_fin` = inicio + 1 hora), el mismo
-  entrenador de la clase y como mucho una por cierre y clase. Es **vigente** si su cierre lo es. Su **ventana** es
-  `[fecha + hora_inicio, fecha + hora_fin)` en Lima. Una clase tiene como mucho una sesión por día: la recuperación
-  nunca cae en el día de la semana de la clase ni comparte fecha con otra recuperación de la misma clase (criterio 23).
+  entrenador de la clase y como mucho una por cierre y clase. Es **vigente** si su cierre lo es (la columna `vigente`
+  lo refleja, criterio 42). Su **ventana** es `[fecha + hora_inicio, fecha + hora_fin)` en Lima. Una clase tiene como
+  mucho una sesión por día: la recuperación nunca cae en el día de la semana de la clase ni comparte fecha con otra
+  recuperación vigente de la misma clase (criterios 23 y 42).
 - **[017b] Alumno con la recuperación:** el que tiene la clase en `matricula_clases` de su matrícula `VIGENTE` del mes
   del cierre y la ocurrencia cerrada está incluida en esa mensualidad (como «alumno afectado», sin las `RESERVADA`). Se
   decide con los datos del momento en que marca o en que corre la tarea.
+- **[017b] Sesiones del alumno el día D:** su clase normal de D (si la tiene) y cada recuperación vigente con fecha D de
+  la que es «alumno con la recuperación». Son independientes (D-33): la clase normal sigue «una por día» (RN-16) frente
+  a las demás asistencias `NORMAL` y `FUERA_HORARIO` de D; cada recuperación admite una asistencia `RECUPERACION` por
+  alumno, que no cuenta para «una por día» ni la bloquea. La **asistencia de una sesión** es, para la clase normal,
+  cualquier asistencia de D que no sea `PARTICULAR` ni `RECUPERACION`; para una recuperación, la asistencia
+  `RECUPERACION` del alumno con su `clase_id` y su `fecha`. La **falta de una sesión** es la de su `clase_id` y D.
 
 ## Criterios de aceptación
 
@@ -256,7 +268,8 @@ de la 010c (`agregada_en`). Además:
     - `cierres_sin_superposicion` (criterio 2) y un `BEFORE UPDATE` de `cierres` (`cierres_anulacion_sin_asistencias`):
       no se anula un cierre si hay una asistencia o una falta en la fecha y clase de una de sus recuperaciones (23514);
     - RLS activada y forzada (`SELECT`, `INSERT`, `UPDATE`; sin `DELETE`); `aquagestion_app`: `SELECT`, `INSERT` y
-      `UPDATE` de `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en`.
+      `UPDATE` de `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en` (y `vigente`, criterio 42).
+    - **Ronda 1 (M-2):** `recuperaciones_cierre_una_por_dia_key` pasa a ser único parcial `WHERE vigente` (criterio 42).
 
     Prueba como app y como dueño: cada regla con su borde (el último día del mes y el primero del siguiente; el mismo día
     de la semana de la clase; una clase no afectada; un cierre anulado; dos recuperaciones de la misma clase en la misma
@@ -264,8 +277,9 @@ de la 010c (`agregada_en`). Además:
 24. **La asistencia y la falta de una recuperación, en la base.** Sin columnas nuevas (DT-5): una asistencia o una falta
     de la recuperación es una fila con `clase_id` de la clase y `fecha` de la recuperación; la asistencia lleva `tipo`
     `RECUPERACION`. El trigger del criterio 3 compara con la ventana de la recuperación y no con las horas de la clase.
-    `asistencias_un_dia_key` e `inasistencias_una_por_clase_key` no cambian: la asistencia de la recuperación cuenta para
-    «una por día» (RN-16, DR-10). _(crítico)_ (D-07, RN-16)
+    `inasistencias_una_por_clase_key` no cambia (la clase normal y la recuperación de un mismo día son de clases
+    distintas, criterio 23). Desde la ronda 1 (D-33), la asistencia `RECUPERACION` queda fuera de
+    `asistencias_un_dia_key` y tiene su propio único y su trigger (criterio 41). _(crítico)_ (D-07, RN-16, D-33)
 
 ### G. Asignar la recuperación [017b]
 
@@ -284,7 +298,9 @@ de la 010c (`agregada_en`). Además:
     `RECUPERACION`) → 409 `ALUMNOS_CON_CLASE_ESE_DIA` con `detalles.alumnos` (`{ nombres, apellidos }` de los alumnos
     afectados, también los de matrícula `RESERVADA`, que ya tienen una clase suya ese día de la semana o una recuperación
     vigente esa fecha, DR-9) → escribe. No toca cupos ni `bloquearClasesParaCupo`
-    (DR-9). _(crítico)_ (HU-41, DR-7 a DR-9)
+    (DR-9). Solo mira las matrículas del momento de asignar: si después una renovación, una inscripción o un cambio de
+    horario le dan al alumno una clase ese día, las dos sesiones valen (criterio 41, D-33). _(crítico)_ (HU-41, DR-7 a
+    DR-9)
 27. **Choque del entrenador en los dos sentidos.** El choque del criterio 26 es una clase grupal `activo` del entrenador
     ese día ISO a esa hora, una particular suya no `CANCELADA` que se cruza u otra recuperación vigente de una de sus
     clases a esa fecha y hora. En la 016, crear, editar, autorizar o reprogramar una particular que se cruza con una
@@ -305,8 +321,8 @@ de la 010c (`agregada_en`). Además:
     matrícula (RN-33: «la asistencia a la recuperación sí cuenta»; RN-14). Responde 201 con `resultadoAsistenciaSchema`
     más `recuperacion: { fecha, horaInicio, horaFin, fechaCerrada }`, clave que solo aparece en las recuperaciones (DT-9).
     Valen, en el mismo orden, las validaciones `d` a `i` del criterio 7 de la 009 con la sesión elegida en lugar de la
-    clase de hoy (`ASISTENCIA_YA_REGISTRADA` si ya tiene una asistencia no `PARTICULAR` ese día, RN-16); `j` ya está en la
-    definición de «alumno con la recuperación». _(crítico)_ (HU-41, RN-14 a RN-16)
+    clase de hoy (`ASISTENCIA_YA_REGISTRADA` si ya tiene la asistencia de esa sesión, criterio 41); `j` ya está en la
+    definición de «alumno con la recuperación». _(crítico)_ (HU-41, RN-14 a RN-16, D-33)
 30. **Ventana de la recuperación en America/Lima.** Con `RELOJ` fijo y `TZ=Asia/Tokyo`, una recuperación el sábado
     12/12/2026 de 19:00 a 20:00 (clase cerrada el lunes 7/12): `2026-12-12T23:59:59.999Z` responde `FUERA_DE_HORARIO`;
     `2026-12-13T00:00:00.000Z` registra `PUNTUAL` con `fecha` 2026-12-12; con 10 minutos, `00:10:59.999Z` `PUNTUAL` y
@@ -316,11 +332,12 @@ de la 010c (`agregada_en`). Además:
     _(crítico)_ (D-11, D-16, RNF-12)
 31. **Registro posterior de la recuperación.** `POST /api/asistencias/posterior` con `fecha` D y una `horaLlegada` dentro
     de la ventana de una recuperación ya terminada del alumno la registra con `tipo` `RECUPERACION`, `registro_posterior`,
-    el motivo y su auditoría `ASISTENCIA_POSTERIOR_REGISTRADA` (con `recuperacion: true` en `datosDespues`), y cubre su
-    falta si existe. Las demás reglas del criterio 28 de la 009 no cambian. _(crítico)_ (D-16)
+    el motivo y su auditoría `ASISTENCIA_POSTERIOR_REGISTRADA` (con `recuperacion: true` en `datosDespues`), y cubre la
+    falta de esa recuperación (su clase y su fecha) si existe, nunca la de otra sesión del día (criterio 41). Las demás
+    reglas del criterio 28 de la 009 no cambian. _(crítico)_ (D-16)
 32. **Falta en la recuperación.** La tarea de faltas registra la falta (`clase_id` de la clase, `fecha` de la
-    recuperación) del «alumno con la recuperación» que no tiene asistencia (no `PARTICULAR`) ese día, al terminar la
-    ventana, con las demás condiciones del criterio 24 de la 009 (le quedan clases, pago confirmado antes del inicio de
+    recuperación) del «alumno con la recuperación» que no tiene la asistencia de esa recuperación (criterio 41; una
+    asistencia de su clase normal o una `PARTICULAR` ese día no la evitan), al terminar la ventana, con las demás condiciones del criterio 24 de la 009 (le quedan clases, pago confirmado antes del inicio de
     la recuperación, no `INACTIVO`). Una recuperación de un cierre anulado no genera falta. La falta no descuenta. Bordes
     del criterio 25 de la 009 con la recuperación de 19:00 a 20:00. _(crítico)_ (D-08, DR-11)
 33. **Idempotencia y concurrencia.** Las reglas de clave de los criterios 13 y 36 de la 009 valen igual. Pruebas
@@ -334,9 +351,11 @@ de la 010c (`agregada_en`). Además:
     recuperación y `recuperacion: { fechaCerrada }`, clave que solo aparece en ellas (DT-9); el entrenador las ve si la
     clase es suya. Los demás registros no cambian. _(crítico)_ (D-08, RN-18)
 35. **No vale fuera de su sitio.** Una asistencia `RECUPERACION` nunca se registra fuera de la ventana de una recuperación
-    vigente del alumno; la ocurrencia cerrada nunca se marca; un alumno con su clase normal el mismo día que la
-    recuperación (solo posible tras un cambio de horario posterior, riesgo aceptado) marca la primera y la segunda
-    responde `ASISTENCIA_YA_REGISTRADA`, sin falta por ninguna. _(crítico)_ (RN-16)
+    vigente del alumno (la API y, desde la ronda 1, la base, criterio 41); la ocurrencia cerrada nunca se marca. Un
+    alumno con su clase normal y la recuperación el mismo día (porque una renovación, una inscripción o un cambio de
+    horario llegaron después de asignar la recuperación) tiene dos sesiones: marca las dos, cada una descuenta una
+    clase y cada una a la que no va es una falta (criterio 41, D-33). _(crítico)_ (RN-16, D-33; corregido en el ataque
+    ronda 1, A-1)
 
 ### I. Paneles [017b]
 
@@ -368,6 +387,97 @@ de la 010c (`agregada_en`). Además:
     alumno la ve en su panel; una recuperación sembrada ayer se registra después con motivo. _(prueba obligatoria)_
 40. **Documentación.** Lo del criterio 22 para la 017b («Probar las recuperaciones»). _(revisor)_
 
+### K. Ronda 1 de la 017b
+
+41. **La recuperación no cuenta para «una por día» (D-33).** Cada sesión del alumno el día D (definiciones) admite su
+    propia asistencia, descuenta su propia clase y genera su propia falta. _(crítico)_ (ataque ronda 1, A-1; D-33, RN-14,
+    RN-16, D-08, D-16)
+    - **Base.** La migración `<marca>_recuperacion_fuera_de_una_por_dia`, posterior a las de la 017b:
+      - vuelve a crear `asistencias_un_dia_key` con el mismo nombre y las mismas columnas `(academia_id, alumno_id,
+        fecha)` y el predicado `tipo NOT IN ('PARTICULAR', 'RECUPERACION')`;
+      - crea el único parcial `asistencias_una_por_recuperacion_key` sobre `(academia_id, alumno_id, clase_id, fecha)`
+        `WHERE tipo = 'RECUPERACION'`;
+      - crea el trigger `asistencias_recuperacion_coherente` (`BEFORE INSERT`, por fila, reglas de función del criterio
+        2): una fila `RECUPERACION` con `clase_id` y sin `clase_particular_id`, de una clase que la transacción ve, exige
+        una recuperación vigente (cierre `VIGENTE` y `vigente`, criterio 42) de esa academia, `clase_id` y `fecha`, con
+        `llegada_en` dentro de su ventana en Lima; si no, 23514 con el nombre del trigger. Las demás filas pasan sin
+        juzgar (responden el `CHECK` de la 016, la llave o la política). Se dispara después de
+        `asistencias_fuera_de_cierre` (orden alfabético), que conserva su 23514 en una ventana cerrada.
+
+      Prueba como app y como dueño: una `NORMAL` y una `RECUPERACION` del mismo alumno y fecha se aceptan; dos
+      `RECUPERACION` de la misma clase y fecha, 23505 `asistencias_una_por_recuperacion_key`; dos `RECUPERACION` de dos
+      recuperaciones distintas el mismo día se aceptan; `NORMAL` con `NORMAL` o con `FUERA_HORARIO`, 23505
+      `asistencias_un_dia_key` como hoy; una `RECUPERACION` sin recuperación de esa clase y fecha, de una recuperación de un
+      cierre anulado o con `llegada_en` un milisegundo antes del inicio o justo en el fin de la ventana, 23514
+      `asistencias_recuperacion_coherente`; con la sesión de la base en `Asia/Tokyo` y la recuperación del sábado
+      12/12/2026 de 19:00 a 20:00, `llegada_en` `2026-12-13T00:59:59.999Z` se acepta y `01:00:00.000Z` no. `inasistencias_una_por_clase_key` no cambia.
+    - **Marcado y registro posterior.** La sesión se elige como en DT-17 y DT-36 (la que contiene «ahora» o
+      `horaLlegada`; si ninguna, la primera por hora de inicio). La validación `e` del criterio 7 de la 009 responde
+      `ASISTENCIA_YA_REGISTRADA` solo si ya existe la asistencia de **esa** sesión, y `detalles.asistenciaDeHoy` es esa
+      asistencia; la asistencia de otra sesión del día no cambia nada. Un 23505 de
+      `asistencias_una_por_recuperacion_key` se trata como el de `asistencias_un_dia_key` (se decide otra vez después
+      del `ROLLBACK`, criterio 12 de la 009). El registro posterior cubre solo la falta de la sesión registrada.
+    - **Faltas.** La tarea registra la falta de la clase normal si no existe su asistencia (cualquier asistencia de D que
+      no sea `PARTICULAR` ni `RECUPERACION`) y la de cada recuperación si no existe la suya; quien no va a ninguna de dos
+      sesiones que empiezan a distinta hora recibe dos faltas (a la misma hora, una sola: ver «Dos sesiones a la misma
+      hora»). El invariante del criterio 27 de la 009 vale por sesión: nunca una falta sin cubrir y la
+      asistencia de la misma clase y fecha.
+    - **Consulta del mes** (criterio 34): los registros de las dos sesiones de un día aparecen, ordenados por fecha y, a
+      igual fecha, por la hora de inicio de la sesión.
+    - **El caso de la ronda** (API, `RELOJ` fijo, `TZ=Asia/Tokyo`): el 11/11/2026 se asigna el miércoles 9/12 a las 10:00
+      la recuperación de la clase de los lunes de las 18:00 cerrada el 7/12; el 26/11 el alumno renueva diciembre con
+      lunes, miércoles y viernes a las 18:00 y lo paga. El 9/12 a las 10:05, 201 con `recuperacion` y `tipo`
+      `RECUPERACION`; a las 18:05, 201 sin `recuperacion` y `tipo` `NORMAL`; dos filas y `clases_usadas` sube 2. Otra
+      lectura a las 10:30 responde `ASISTENCIA_YA_REGISTRADA` con la asistencia de las 10:05, y otra a las 18:20, con la
+      de las 18:05. Con una sola clase restante, la segunda sesión responde `SIN_CLASES_RESTANTES`. Si no va a ninguna,
+      la tarea del 9/12 a las 20:00 deja dos faltas (la de la clase de los lunes con fecha 9/12 y la de la clase de los
+      miércoles); un registro posterior a las 18:05 cubre solo la segunda.
+    - **Concurrencia** (determinista, espera comprobada en `pg_locks`, sin `40P01` ni 500): un registro posterior de la
+      recuperación ya terminada y un marcado de la clase normal del mismo alumno a la vez: los dos 201, dos filas y
+      `clases_usadas` sube 2; con una sola clase restante, uno 201 y el otro `SIN_CLASES_RESTANTES`.
+    - **Dos sesiones a la misma hora** (P-1, aprobada por Bryan el 05/12/2026): si dos sesiones del alumno el día D empiezan a
+      la misma hora, el marcado y el posterior eligen la clase normal y, entre recuperaciones, la de la fecha cerrada más
+      antigua y luego la de menor `clase_id`; con la asistencia de una de ellas, marcar en la otra responde
+      `ASISTENCIA_YA_REGISTRADA` con esa asistencia; la tarea no registra la falta de una sesión que empieza a la misma
+      hora que otra del alumno con asistencia. Así nunca se descuentan dos clases por una hora en la piscina.
+      - **P-1 prefiere la clase normal solo si su ocurrencia de D está incluida en la mensualidad** (definiciones de la
+        009, con el ajuste `agregada_en` de la 010c). Si no lo está (por ejemplo, un cambio de horario de la 010c hecho
+        durante la clase), P-1 elige entre las recuperaciones de esa hora con el mismo orden: el marcado y el registro
+        posterior validan y registran la recuperación (con las demás validaciones en regla, 201 con `recuperacion` y
+        `tipo` `RECUPERACION`), nunca `CLASE_NO_INCLUIDA` por la clase normal, y la tarea no registra falta de la clase
+        normal no incluida. _(ataque ronda 2, B-2)_
+      - **A la misma hora, como mucho una falta: la de la sesión que P-1 elige.** Si ninguna de las sesiones que
+        empiezan a esa hora tiene asistencia, la tarea registra solo la falta de la sesión que P-1 elegiría y ninguna
+        de las demás; si alguna tiene asistencia, ninguna. El registro posterior a esa hora elige esa misma sesión y
+        cubre esa falta, así que nunca queda una falta sin cubrir de una hora a la que el alumno sí fue. Ejemplo: clase
+        normal incluida y una recuperación, las dos el 9/12 a las 10:00, sin asistencia: la tarea deja una sola falta,
+        la de la clase normal; un registro posterior a las 10:05 la cubre. Con la clase normal no incluida, la única
+        falta es la de la recuperación. Con dos recuperaciones a las 10:00 y la clase normal a otra hora, una falta de
+        esa hora (la de la fecha cerrada más antigua) y la de la clase normal. _(ataque ronda 2, M-1)_
+42. **La recuperación de un cierre anulado libera su fecha.** _(crítico)_ (ataque ronda 1, M-2; DR-4, DT-30)
+    - **Base.** La migración `<marca>_recuperaciones_cierre_vigente` agrega a `recuperaciones_cierre` la columna
+      `vigente boolean NOT NULL DEFAULT true`; pone `vigente = false` en las filas cuyo cierre ya está `ANULADO`; vuelve a
+      crear `recuperaciones_cierre_una_por_dia_key` como índice único parcial sobre `(academia_id, clase_id, fecha)`
+      `WHERE vigente`; da a `aquagestion_app` `UPDATE (vigente)`; y crea el trigger `recuperaciones_cierre_al_anular`
+      (`AFTER UPDATE` de `cierres`, por fila, reglas de función del criterio 2) que, en la transición `VIGENTE → ANULADO`,
+      pone `vigente = false` en todas las recuperaciones de ese cierre en la misma sentencia. `recuperaciones_cierre_coherente`
+      suma: una fila nace con `vigente` verdadero; `vigente` solo pasa de verdadero a falso y solo si su cierre está
+      `ANULADO`; nunca vuelve a verdadero; una fila con `vigente` falso no cambia ninguna otra columna. Si no, 23514.
+      Invariante: `vigente` ⇔ su cierre está `VIGENTE`.
+
+      Prueba como app y como dueño: anular un cierre deja `vigente` falso en todas sus recuperaciones y en ninguna de
+      otro cierre ni de otra academia; dos filas vigentes de la misma clase y fecha, 23505
+      `recuperaciones_cierre_una_por_dia_key`; una no vigente y otra vigente de la misma clase y fecha se aceptan; un
+      `INSERT` con `vigente` falso, un `UPDATE` de falso a verdadero, uno de verdadero a falso con el cierre `VIGENTE` y
+      uno de `fecha` en una fila no vigente, 23514.
+    - **API.** Con el cierre C1 del lunes 7/12 y la recuperación de su clase el miércoles 9/12 a las 10:00, anulado, y el
+      cierre C2 registrado de nuevo el 7/12 con esa clase afectada: `PUT /api/cierres/{C2}/recuperaciones/{claseId}` con
+      el 9/12 a las 10:00 (o a otra hora del 9/12) responde 200 y audita `RECUPERACION_ASIGNADA`. Con C1 todavía
+      vigente, la misma asignación en otro cierre vigente sigue respondiendo `HORARIO_NO_PERMITIDO` con `motivo`
+      `DIA_DE_LA_CLASE` (DT-30). La anulación sigue rechazando con `RECUPERACION_YA_EMPEZO` o con
+      `cierres_anulacion_sin_asistencias` lo que ya rechazaba; las lecturas de recuperaciones vigentes (marcado, tarea,
+      choque del entrenador, `ALUMNOS_CON_CLASE_ESE_DIA`, paneles, defensas del criterio 3) no cambian de resultado.
+
 ## Casos límite
 
 - **Feriado anunciado con tiempo:** se registra el cierre y la recuperación puede quedar antes o después del feriado,
@@ -382,6 +492,10 @@ de la 010c (`agregada_en`). Además:
   pasó (riesgo aceptado).
 - **Cambio de horario (010c) después de asignar la recuperación:** quien sale de la clase pierde la recuperación; quien
   entra después de la ocurrencia cerrada no la tiene.
+- **Renovación, inscripción o cambio de horario después de asignar, con una clase el día de la recuperación:** el alumno
+  tiene dos sesiones ese día; las dos se marcan y descuentan, y cada una a la que no va es una falta (criterio 41, D-33).
+- **Anular un cierre y registrarlo de nuevo para corregirlo:** la recuperación anulada libera su fecha y se puede
+  asignar la misma (criterio 42).
 - **Clase de 19:00 a 20:00 cerrada el 30/11:** sin falta aunque en UTC ya sea 1/12 (criterio 15).
 - **Clase sin alumnos afectados:** aparece en el detalle con 0 alumnos; asignarle recuperación es opcional.
 - **Clase desactivada después del cierre:** deja de ser afectada (definición); su recuperación, si la tenía, sigue en la
@@ -394,8 +508,9 @@ de la 010c (`agregada_en`). Además:
 - **RN-33 y HU-41:** el administrador registra el cierre y las fechas de recuperación; la clase cerrada no se descuenta y
   la asistencia a la recuperación sí (criterios 7, 15, 26 y 29).
 - **D-08 y HU-42:** el día de cierre no genera falta (criterio 15); la recuperación sí puede generarla (DR-11).
-- **RN-14 a RN-16, D-11 y D-16:** la recuperación se marca durante su ventana, puntual o tarde, descuenta una clase y
-  cuenta para «una por día».
+- **RN-14 a RN-16, D-11 y D-16:** la recuperación se marca durante su ventana, puntual o tarde, y descuenta una clase.
+- **D-33 (ajusta RN-16 para las recuperaciones):** la asistencia a una recuperación no cuenta para «una asistencia por
+  día»; RN-16 sigue valiendo entre las clases normales (criterio 41).
 - **RN-22 y RNF-06:** auditoría del cierre, su anulación y cada cambio de horario de la recuperación.
 - **Sección 2.1, D-23 y D-29:** solo el administrador de la academia; el Superadmin no entra.
 
@@ -437,6 +552,12 @@ cambia la de faltas.
   `cierres_sin_superposicion`, `asistencias_fuera_de_cierre` e `inasistencias_fuera_de_cierre` (miran las
   recuperaciones) y el trigger `cierres_anulacion_sin_asistencias`. Sin columnas nuevas en `asistencias` ni en
   `inasistencias` (DT-5).
+- **[017b, ronda 1] Migración `<marca>_recuperacion_fuera_de_una_por_dia`** (criterio 41, DT-44): `asistencias_un_dia_key`
+  con el predicado `tipo NOT IN ('PARTICULAR', 'RECUPERACION')`, el único parcial `asistencias_una_por_recuperacion_key` y
+  el trigger `asistencias_recuperacion_coherente`. Sin migración de datos (hoy no hay dos asistencias de un día).
+- **[017b, ronda 1] Migración `<marca>_recuperaciones_cierre_vigente`** (criterio 42, DT-30): columna `vigente`, su
+  migración de datos, `recuperaciones_cierre_una_por_dia_key` parcial `WHERE vigente`, `UPDATE (vigente)` para la app,
+  el trigger `recuperaciones_cierre_al_anular` y la nueva versión de `recuperaciones_cierre_coherente`.
 
 ## Fuera de alcance
 
@@ -454,7 +575,8 @@ cambia la de faltas.
 
 - **009:** el marcado y el registro posterior suman `CLASE_CERRADA` (criterios 13 y 14) y, en la 017b, la sesión de
   recuperación (29 a 31); la tarea de faltas excluye las ocurrencias cerradas (15) y suma las recuperaciones (32); el
-  orden de bloqueos suma el consultivo compartido (16); la consulta del mes suma `recuperacion?` (34).
+  orden de bloqueos suma el consultivo compartido (16); la consulta del mes suma `recuperacion?` (34). Desde la ronda 1
+  (D-33), «una por día» (criterios 1, 7e, 12, 24 y 27 de la 009) no cuenta las asistencias `RECUPERACION` (41).
 - **016:** `HORARIO_CERRADO` y el choque con recuperaciones en las escrituras de particulares (17, 27).
 - **011 y 012:** rutas nuevas bajo `/mi-panel` y `/mi-horario`; `miPanelSchema` y `miHorarioSchema` no cambian (DT-8).
 - **005 y 010:** el cobro y las clases restantes no cambian (DR-5).
@@ -471,6 +593,47 @@ cambia la de faltas.
   la persona se siembra antes de la instantánea, porque la propia prueba la insertaba entre las dos fotos.
 - **A4 (corrección de preparación, aprobada por Bryan el 04/12/2026).** `backend/test/integracion/cierres/anular.test.ts`:
   la franja ya empezada no se cruza con el cierre de todo el día, que el criterio 2 (DR-2) prohíbe.
+- **A5 (017b, aprobado por Bryan el 04/12/2026).** Dos pruebas protegidas de la 017a: la lista exacta de claves del ítem
+  de la lista en `backend/test/integracion/cierres/lista-y-detalle.test.ts` suma `clasesSinRecuperacion` (criterio 11), y
+  `vaciarCierres()` de `backend/test/utilidades/escenario-cierres.ts` trunca `recuperaciones_cierre, cierres` juntas,
+  porque la llave de `recuperaciones_cierre` impide truncar `cierres` sola.
+- **A6 (017b, corrección de preparación, aprobada por Bryan el 05/12/2026).** En `backend/test/integracion/recuperaciones/`:
+  `choque-entrenador.test.ts` siembra la persona antes de la instantánea y usa una particular de 19:30 a 20:00 (la 016
+  exige terminar a las 20:00); `faltas.test.ts` siembra por Yape los dos alumnos del pago antes y después del inicio
+  (la reserva en efectivo vencía en otro mes); `marcar.test.ts` exige la falta legítima del lunes y ninguna del martes;
+  `concurrencia.test.ts` no asume el orden de las respuestas, que PostgreSQL no garantiza. A5 cambió además el otro
+  `TRUNCATE cierres` suelto de `lista-y-detalle.test.ts`, por la misma causa.
+- **A7 (017b, ronda 1, aprobado por Bryan el 05/12/2026).** Por D-33 la asistencia `RECUPERACION` sale de «una por día»
+  (criterio 41). Cambian solo los casos que exigían RN-16 entre la clase normal y la recuperación; ningún otro caso se
+  quita ni se debilita, y cada archivo lleva la nota en la cabecera:
+  - `backend/test/integracion/asistencia/tabla-checks-unicos.test.ts` (009, criterio 1): el `it.each` «una fila NORMAL y
+    otra %s … fallan con 23505 en `asistencias_un_dia_key`» deja de incluir `RECUPERACION` (siguen `NORMAL` y
+    `FUERA_HORARIO`), y la cabecera dice «de cualquier tipo distinto de `PARTICULAR` y `RECUPERACION`». El caso de
+    `RECUPERACION` pasa a las pruebas del criterio 41.
+  - `backend/test/integracion/recuperaciones/modelo-triggers.test.ts` (017b, criterio 24): el caso «la asistencia de la
+    recuperación cuenta para "una por día"» pasa a exigir que la `NORMAL` del mismo día se acepte y que una segunda
+    `RECUPERACION` de la misma clase y fecha responda 23505 `asistencias_una_por_recuperacion_key`; la parte de
+    `inasistencias_una_por_clase_key` no cambia. Cabecera ajustada.
+  - `backend/test/integracion/recuperaciones/marcar.test.ts` (017b, criterio 35): el caso «el mismo día que la clase
+    normal» pasa a exigir dos 201 (`NORMAL` y `RECUPERACION`), dos descuentos y ninguna falta del martes. Cabecera
+    ajustada.
+  - Las cabeceras de `recuperaciones/faltas.test.ts` (criterio 32) dicen «sin la asistencia de esa recuperación» en lugar
+    de «sin asistencia (no `PARTICULAR`) ese día»; sus casos no cambian.
+  - No cambian, porque sus aserciones siguen valiendo con el nuevo predicado (PostgreSQL lo escribe
+    `tipo <> ALL (ARRAY['PARTICULAR', 'RECUPERACION'])`): `asistencia/tabla-modelo.test.ts` (criterio 1 de 009) y
+    `clases-particulares-sesion/modelo-asistencia-catalogo.test.ts` (criterio 29 de 016). Tampoco los de la 016 con
+    `clase_particular_id` y `tipo` `RECUPERACION` (el trigger nuevo no juzga esas filas).
+  - Si el test-writer encuentra otra prueba protegida que exija RN-16 entre una recuperación y otra sesión, o que inserte
+    una `RECUPERACION` sin recuperación vigente, para y avisa: entra en A7 solo si es el mismo cambio.
+- **A9 (017b, ronda 1, aprobado por Bryan el 05/12/2026).** En `recuperaciones/modelo-triggers.test.ts`, el caso «una
+  asistencia de otra clase ese día, o de la misma clase otro día, no impide anular» siembra esas dos asistencias como
+  `NORMAL`: eran `RECUPERACION` sin recuperación vigente, que el trigger nuevo del criterio 41 rechaza. Va en el commit de A7.
+- **A8 (017b, ronda 1, aprobado por Bryan el 05/12/2026).** Por M-2 (criterio 42): en
+  `backend/test/integracion/recuperaciones/modelo-tabla.test.ts` (criterio 23), `recuperaciones_cierre_una_por_dia_key`
+  pasa a ser parcial (`WHERE vigente`) y la lista exacta de columnas que la app puede cambiar suma `vigente`; las listas
+  exactas de privilegios de `backend/src/infraestructura/prisma/privilegios-app.test.ts` y
+  `scripts/test/rol-app-ronda3.test.mjs` suman `recuperaciones_cierre|vigente|UPDATE`. Nada se quita. Si Bryan no lo
+  aprueba, el criterio 42 sale de la entrega y M-2 queda como deuda.
 - El test-writer comprueba antes si otra prueba protegida fija la lista de triggers de `asistencias` o `inasistencias`,
   la tabla de validaciones del criterio 7 de la 009, el orden de bloqueos del marcado, las claves de
   `resultadoAsistenciaSchema` o de los registros del mes cuando no hay recuperación, `PREFIJOS_SIN_HEAD`, la lista de
@@ -478,8 +641,9 @@ cambia la de faltas.
 
 ## Riesgos aceptados
 
-- **Cambio de horario posterior a la recuperación** (010c): puede dejar a un alumno con su clase y la recuperación el
-  mismo día; marca una y la otra no genera falta (criterio 35).
+- **Matrículas posteriores a la recuperación** (renovación, inscripción o cambio de horario): pueden dejar a un alumno
+  con su clase y la recuperación el mismo día; son dos sesiones y valen las dos (criterio 41, D-33). Si empiezan a la
+  misma hora, solo puede ir a una (P-1).
 - **Inscripción entre una recuperación adelantada y el cierre:** el alumno pagó la clase cerrada y ya no puede
   recuperarla (casos límite).
 - **Clase reasignada a otro entrenador o clase grupal creada después a la hora de una recuperación:** la 004 no mira las
@@ -496,7 +660,11 @@ Técnicas, propuestas por el especificador para el orquestador; el detalle y la 
 consultivo de cierres), DT-5 (recuperación por clase y fecha, sin columnas nuevas), DT-6 (`CLASE_CERRADA` amarilla),
 DT-7 (rutas y `PUT` idempotente), DT-8 (rutas nuevas de los paneles), DT-9 (claves `recuperacion?` opcionales), DT-10
 (triggers de defensa no diferidos), DT-11 (módulo `cierres`), DT-12 (todo el día es 00:00–24:00), DT-13 (rangos), DT-14
-(códigos de error), DT-15 (auditoría), DT-16 (orden de bloqueos) y DT-17 (elección de la sesión en el marcado).
+(códigos de error), DT-15 (auditoría), DT-16 (orden de bloqueos) y DT-17 (elección de la sesión en el marcado). Ronda 1
+de la 017b: DT-30 actualizada (columna `vigente`, M-2) y DT-44 (la recuperación fuera de «una por día», A-1).
+
+De negocio, del responsable: **D-33** (05/12/2026, ronda 1 de la 017b, A-1): la asistencia a una recuperación no cuenta
+para «una asistencia por día»; cambia DR-10.
 
 ## Preguntas abiertas
 
@@ -534,14 +702,17 @@ Para Bryan, en una sola tanda. Cada una con la propuesta del especificador, que 
   descuenta de la mensualidad de ese mes, que se cierra al terminar el mes (RN-23). Si no hay fecha posible, la clase no
   se recupera. **Alternativa:** permitir el mes siguiente (cambia el cierre de mes de la 010).
 - **DR-9. ¿Qué se revisa al asignar la recuperación?** **Propuesta:** que el entrenador no tenga a esa hora otra clase,
-  una particular u otra recuperación, y que ningún alumno de la clase tenga ya una clase suya ese día (RN-16: una
-  asistencia por día; si no, perdería una de las dos); si alguno la tiene, el sistema dice quién. No consume cupo de
-  otras clases ni se mira si a esa hora hay otra clase del mismo nivel; solo la marcan los alumnos de esa clase.
+  una particular u otra recuperación, y que ningún alumno de la clase tenga ya una clase suya ese día (para no programar
+  dos sesiones el mismo día a propósito; se mantiene tras D-33); si alguno la tiene, el sistema dice quién. No consume
+  cupo de otras clases ni se mira si a esa hora hay otra clase del mismo nivel; solo la marcan los alumnos de esa clase.
   **Alternativa:** solo avisar de los choques, sin impedir la asignación.
 - **DR-10. ¿Cómo cuenta la asistencia a la recuperación?** **Propuesta:** se marca con el QR o de forma manual durante su
   horario (puntual o tarde con la tolerancia), descuenta una clase de la mensualidad del mes, exige la mensualidad al día
-  y clases restantes, se ve con la etiqueta «Recuperación» y cuenta como la asistencia del día (RN-16). La marcan los
-  alumnos que tenían la clase cerrada en su mensualidad. **Alternativa:** que no cuente para «una por día» (cambia RN-16).
+  y clases restantes y se ve con la etiqueta «Recuperación». La marcan los alumnos que tenían la clase cerrada en su
+  mensualidad. **Cambiado por D-33 (Bryan, 05/12/2026, ataque ronda 1, A-1):** la asistencia a la recuperación **no**
+  cuenta para «una asistencia por día»: el alumno puede ir a su clase normal y a la recuperación el mismo día, cada una
+  descuenta su clase y, si falta a las dos, son dos faltas (criterio 41). La propuesta original (que contara como la
+  asistencia del día) hacía perder una clase pagada a quien renovaba después de asignada la recuperación.
 - **DR-11. ¿Faltar a la recuperación cuenta como falta?** **Propuesta:** sí, como cualquier clase (D-08), y se ve en el
   panel. El día de cierre nunca es falta. **Alternativa:** no registrar falta en la recuperación.
 - **DR-12. ¿Quién ve el cierre y cómo se entera?** **Propuesta:** el alumno y el apoderado, en su panel, en «Cierres y
@@ -552,11 +723,30 @@ Para Bryan, en una sola tanda. Cada una con la propuesta del especificador, que 
   sin marcar ni faltas en la clase cerrada, particulares) y 017b (recuperaciones, su asistencia y su falta, y los paneles
   del alumno y del entrenador). **Alternativa:** una sola entrega.
 
+**Nuevas de la ronda 1 de la 017b (05/12/2026):**
+
+- **P-1. ¿Qué pasa si la clase normal y la recuperación empiezan a la misma hora el mismo día?** Con D-33 las dos
+  sesiones valen, pero si una renovación posterior le da al alumno una clase de otro entrenador a la misma hora que la
+  recuperación, solo puede estar en una. Un segundo escaneo en esa hora marcaría la otra y le descontaría dos clases por
+  una hora en la piscina. **Resuelta por Bryan el 05/12/2026, tal como se proponía:** sesiones a la misma hora cuentan como una
+  sola para el marcado: se elige la clase normal; con la asistencia de una, la otra responde `ASISTENCIA_YA_REGISTRADA`;
+  y la que no se marcó no genera falta. **Alternativas:** b) se elige la recuperación (la clase normal no genera falta);
+  c) dos sesiones independientes también a la misma hora (con el riesgo del doble descuento). Precisada en la ronda 2
+  (M-1, B-2, decisión del orquestador porque sigue de «cuentan como una sola»): la clase normal se prefiere solo si su
+  ocurrencia está incluida en la mensualidad, y a una misma hora la tarea registra como mucho una falta, la de la
+  sesión elegida (criterio 41).
+- **A8.** Ver «Impacto en especificaciones anteriores»: cambio a pruebas protegidas del criterio 23 para corregir M-2
+  (criterio 42). **Aprobado por Bryan el 05/12/2026.**
+
 ## Reglas para las historias siguientes
 
 - **Sesiones de una clase:** una clase se dicta como mucho una vez por día: su ocurrencia normal o una recuperación
-  (criterio 23). Una asistencia o falta con `clase_id` y `fecha` es de la recuperación si hay una vigente de esa clase y
-  fecha (DT-5).
+  vigente (criterios 23 y 42). Una asistencia o falta con `clase_id` y `fecha` es de la recuperación si hay una vigente
+  de esa clase y fecha (DT-5).
+- **«Una por día» (D-33):** cuenta las asistencias `NORMAL` y `FUERA_HORARIO`; no las `PARTICULAR` ni las
+  `RECUPERACION`. Hoy `asistencias_recuperacion_coherente` exige que toda `RECUPERACION` sea de una recuperación de cierre
+  vigente: si la 018 o la 020 usan ese tipo para otra cosa, su spec decide con Bryan si cuenta para «una por día» y
+  cambia el trigger y el índice.
 - **Cierres:** toda escritura nueva que marque asistencia, registre faltas o programe una sesión con hora (018, 020)
   toma el consultivo compartido de cierres después de `bloquearActorVigente` y rechaza una sesión en un cierre vigente.
 - **018:** si agenda recuperaciones en una sesión de recuperación de la 017 o da como recuperable una clase cerrada sin

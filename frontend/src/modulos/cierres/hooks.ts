@@ -55,3 +55,8 @@ export function useRegistrarCierre() {
 export function useAnularCierre() {
   return useEscrituraDeCierre(api.anularCierre);
 }
+
+/** «Asignar recuperación» o «Cambiar recuperación» de una clase del cierre (017b, criterio 26). */
+export function useAsignarRecuperacion() {
+  return useEscrituraDeCierre(api.asignarRecuperacion);
+}

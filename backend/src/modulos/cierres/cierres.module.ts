@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuditoriaModule } from '../auditoria';
 import { CierresController } from './cierres.controller';
 import { CierresService } from './cierres.service';
+import { RecuperacionesService } from './recuperaciones.service';
 
 /**
  * Días de cierre (spec 017a): el administrador registra cuándo cierra la piscina y lo anula antes de que empiece. El módulo de la asistencia y el de las clases particulares leen los cierres con las
@@ -10,6 +11,6 @@ import { CierresService } from './cierres.service';
 @Module({
   imports: [AuditoriaModule],
   controllers: [CierresController],
-  providers: [CierresService],
+  providers: [CierresService, RecuperacionesService],
 })
 export class CierresModule {}

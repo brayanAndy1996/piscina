@@ -91,6 +91,7 @@ model Academia {
   descuentos             Descuento[]
   clasesParticulares     ClaseParticular[]
   cierres                Cierre[]
+  recuperacionesCierre   RecuperacionCierre[]
 
   @@map("academias")
 }
@@ -208,6 +209,8 @@ model Usuario {
   clasesParticularesCanceladas   ClaseParticular[]      @relation("ClaseParticularCanceladaPor")
   cierresRegistrados             Cierre[]               @relation("CierreRegistradoPor")
   cierresAnulados                Cierre[]               @relation("CierreAnuladoPor")
+  recuperacionesAsignadas        RecuperacionCierre[]   @relation("RecuperacionAsignadaPor")
+  recuperacionesActualizadas     RecuperacionCierre[]   @relation("RecuperacionActualizadaPor")
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -260,11 +263,12 @@ model Clase {
   creadoEn      DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia        Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entrenador      Usuario          @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia        Academia             @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador      Usuario              @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   matriculaClases MatriculaClase[]
   asistencias     Asistencia[]
   inasistencias   Inasistencia[]
+  recuperaciones  RecuperacionCierre[]
 
   @@unique([academiaId, id])
   @@index([academiaId, diaSemana, horaInicio])
@@ -1114,12 +1118,48 @@ model Cierre {
   claveIdempotencia String       @map("clave_idempotencia") @db.Uuid
   actualizadoEn     DateTime     @map("actualizado_en") @db.Timestamptz(3)
 
-  academia    Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  registrador Usuario  @relation("CierreRegistradoPor", fields: [academiaId, registradoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  anulador    Usuario? @relation("CierreAnuladoPor", fields: [academiaId, anuladoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia       Academia             @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  registrador    Usuario              @relation("CierreRegistradoPor", fields: [academiaId, registradoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  anulador       Usuario?             @relation("CierreAnuladoPor", fields: [academiaId, anuladoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  recuperaciones RecuperacionCierre[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, claveIdempotencia], map: "cierres_academia_id_clave_idempotencia_key")
   @@index([academiaId, fecha])
   @@map("cierres")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Historia 017b · Recuperaciones de los días de cierre (HU-41, RN-33, D-23). Los CHECK, el trigger de coherencia, las políticas de RLS y los
+// privilegios van a mano en la migración `recuperaciones_cierre`; Prisma no los conoce.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// La sesión de reemplazo de una clase afectada por un cierre (017b, DR-7): una fecha del mismo mes y una hora en punto de 08:00 a 19:00 (una hora de duración, con el entrenador de la clase), como
+/// mucho una por cierre y clase y una por clase y fecha (DT-5). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de la fecha, las horas y quién la cambió; nunca `DELETE`.
+model RecuperacionCierre {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String   @map("academia_id") @db.Uuid
+  cierreId       String   @map("cierre_id") @db.Uuid
+  claseId        String   @map("clase_id") @db.Uuid
+  fecha          DateTime @db.Date
+  horaInicio     DateTime @map("hora_inicio") @db.Time(0)
+  horaFin        DateTime @map("hora_fin") @db.Time(0)
+  asignadaPor    String   @map("asignada_por") @db.Uuid
+  asignadaEn     DateTime @map("asignada_en") @db.Timestamptz(3)
+  actualizadoPor String   @map("actualizado_por") @db.Uuid
+  actualizadoEn  DateTime @map("actualizado_en") @db.Timestamptz(3)
+  /// Verdadera al nacer; la pone en falso el trigger `recuperaciones_cierre_al_anular` al anular su cierre y nunca vuelve a verdadera (017b, ronda 1, M-2, criterio 42). `vigente` ⇔ su cierre está `VIGENTE`.
+  vigente        Boolean  @default(true)
+
+  academia     Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cierre       Cierre   @relation(fields: [academiaId, cierreId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  clase        Clase    @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  asignador    Usuario  @relation("RecuperacionAsignadaPor", fields: [academiaId, asignadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  actualizador Usuario  @relation("RecuperacionActualizadaPor", fields: [academiaId, actualizadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, cierreId, claseId], map: "recuperaciones_cierre_una_por_clase_key")
+  // `recuperaciones_cierre_una_por_dia_key` es un único parcial `(academia_id, clase_id, fecha) WHERE vigente` (ronda 1, criterio 42): va solo en SQL, como `asistencias_un_dia_key`.
+  @@index([academiaId, fecha])
+  @@map("recuperaciones_cierre")
 }
