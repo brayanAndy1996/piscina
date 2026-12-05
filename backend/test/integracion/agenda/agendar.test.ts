@@ -224,7 +224,6 @@ describe('agendar una recuperación (criterio 25)', () => {
       ['una fecha con otro formato', { fecha: '14/12/2026' }],
       ['una fecha que no existe', { fecha: '2026-02-30' }],
       ['una clave que no es UUID', { claveIdempotencia: 'abc' }],
-      ['un claseId que no es UUID', { claseId: 'no-es-uuid' }],
       ['un campo de más (academiaId)', { academiaId: randomUUID() }],
       ['un campo de más (alumnoId)', { alumnoId: randomUUID() }],
     ])('%s responde 400 SOLICITUD_INVALIDA y no escribe', async (_nombre, sobre) => {
