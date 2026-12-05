@@ -8,7 +8,8 @@ import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { DialogoAnularCierre } from './DialogoAnularCierre';
-import { ETIQUETA_MOTIVO, horarioDelCierre, INSIGNIA_ESTADO, nombreDelDia } from './etiquetas';
+import { DialogoRecuperacion } from './DialogoRecuperacion';
+import { ETIQUETA_MOTIVO, horarioDelCierre, INSIGNIA_ESTADO, nombreDelDia, recuperacionEnTexto } from './etiquetas';
 import { ETIQUETA_ESTADO as ETIQUETA_ESTADO_PARTICULAR } from '../clases-particulares/etiquetas';
 import { useDetalleDelCierre } from './hooks';
 
@@ -98,7 +99,7 @@ function ContenidoDelDetalle() {
 
       {vigente ? (
         <>
-          <ClasesAfectadas clases={clases} />
+          <ClasesAfectadas cierre={cierre} clases={clases} alAsignar={setAviso} />
           <ParticularesAfectadas clases={clasesParticulares} />
         </>
       ) : (
@@ -153,8 +154,20 @@ function ResumenDelCierre({ cierre }: { cierre: Cierre }) {
   );
 }
 
-function ClasesAfectadas({ clases }: { clases: readonly ClaseAfectada[] }) {
+function ClasesAfectadas({
+  cierre,
+  clases,
+  alAsignar,
+}: {
+  cierre: Cierre;
+  clases: readonly ClaseAfectada[];
+  /** Se llama con el aviso que se muestra cuando la recuperación quedó guardada. */
+  alAsignar: (aviso: string) => void;
+}) {
   const idTitulo = useId();
+  const [asignandoId, setAsignandoId] = useState<string | null>(null);
+  // La clase se busca en lo último que respondió la API: tras un 409 la página se actualiza y el diálogo ve el estado de ahora.
+  const asignando = clases.find((clase) => clase.id === asignandoId) ?? null;
   return (
     <section aria-labelledby={idTitulo} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-sky-100 sm:p-5">
       <h2 id={idTitulo} className="text-lg font-semibold text-slate-900">
@@ -164,38 +177,79 @@ function ClasesAfectadas({ clases }: { clases: readonly ClaseAfectada[] }) {
         <p className="text-slate-700">Este cierre no afecta a ninguna clase.</p>
       ) : (
         <ul className="space-y-3">
-          {clases.map((clase) => (
-            <li key={clase.id} className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100">
-              <p className="font-semibold text-slate-900">
-                {clase.horaInicio} a {clase.horaFin}
-                <span className="font-normal text-slate-700">
-                  {' '}
-                  · {NOMBRE_NIVEL[clase.nivel]} · {nombreDelDia(clase.diaSemana)}
-                </span>
-              </p>
-              <p className="text-slate-700">
-                Entrenador: {clase.entrenador.nombres} {clase.entrenador.apellidos}
-              </p>
-              {clase.alumnos.length === 0 ? (
-                <p className="mt-1 text-sm text-slate-700">Sin alumnos inscritos.</p>
-              ) : (
-                <ul className="mt-2 space-y-1">
-                  {clase.alumnos.map((alumno) => (
-                    <li key={alumno.id} className="flex flex-wrap items-center gap-2 text-slate-900">
-                      <span className="break-words">
-                        {alumno.nombres} {alumno.apellidos}
-                      </span>
-                      {alumno.pagoPendiente ? <Insignia color="ambar">Pago por verificar</Insignia> : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
+          {clases.map((clase) => {
+            const recuperacion = clase.recuperacion ?? null;
+            return (
+              <li key={clase.id} className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100">
+                <p className="font-semibold text-slate-900">
+                  {clase.horaInicio} a {clase.horaFin}
+                  <span className="font-normal text-slate-700">
+                    {' '}
+                    · {NOMBRE_NIVEL[clase.nivel]} · {nombreDelDia(clase.diaSemana)}
+                  </span>
+                </p>
+                <p className="text-slate-700">
+                  Entrenador: {clase.entrenador.nombres} {clase.entrenador.apellidos}
+                </p>
+                {clase.alumnos.length === 0 ? (
+                  <p className="mt-1 text-sm text-slate-700">Sin alumnos inscritos.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1">
+                    {clase.alumnos.map((alumno) => (
+                      <li key={alumno.id} className="flex flex-wrap items-center gap-2 text-slate-900">
+                        <span className="break-words">
+                          {alumno.nombres} {alumno.apellidos}
+                        </span>
+                        {alumno.pagoPendiente ? <Insignia color="ambar">Pago por verificar</Insignia> : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  {recuperacion ? (
+                    <p className="font-medium text-emerald-900">Recuperación: {recuperacionEnTexto(recuperacion)}</p>
+                  ) : (
+                    <p className="font-medium text-amber-900">Recuperación por definir</p>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={`${recuperacion ? 'Cambiar' : 'Asignar'} recuperación de ${nombreDelClase(clase)}`}
+                    onClick={() => {
+                      alAsignar('');
+                      setAsignandoId(clase.id);
+                    }}
+                    className={`${ESTILO_BOTON.secundario} sm:shrink-0`}
+                  >
+                    {recuperacion ? 'Cambiar recuperación' : 'Asignar recuperación'}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
+      {asignando ? (
+        <DialogoRecuperacion
+          cierre={cierre}
+          clase={asignando}
+          alCerrar={() => setAsignandoId(null)}
+          alTerminar={(cambio) => {
+            alAsignar(
+              cambio
+                ? `Recuperación cambiada para ${nombreDelClase(asignando)}.`
+                : `Recuperación asignada para ${nombreDelClase(asignando)}.`,
+            );
+            setAsignandoId(null);
+          }}
+        />
+      ) : null}
     </section>
   );
+}
+
+/** «la clase del martes de 18:00 a 19:00», para los avisos. */
+function nombreDelClase(clase: ClaseAfectada): string {
+  return `la clase del ${nombreDelDia(clase.diaSemana).toLowerCase()} de ${clase.horaInicio} a ${clase.horaFin}`;
 }
 
 function ParticularesAfectadas({ clases }: { clases: readonly ClaseParticularAfectada[] }) {

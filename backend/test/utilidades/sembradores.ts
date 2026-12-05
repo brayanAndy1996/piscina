@@ -8,6 +8,7 @@
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.descuentos`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.clases_particulares`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): se suma el sembrador de `public.cierres`, para que la misma prueba de RLS de todas las tablas la cubra. `public.recuperaciones_cierre` entra con la 017b. No se quitó ni se cambió nada más.
+// Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): se suma el sembrador de `public.recuperaciones_cierre`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -80,6 +81,7 @@ async function sembrarEntrenadorDeEvaluaciones(academiaId: string): Promise<stri
   return id;
 }
 
+let contadorDeRecuperaciones = 0;
 let contadorDeCajas = 0;
 const diaBaseDeCajas = Math.floor(Math.random() * 9_000);
 
@@ -382,6 +384,61 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
                'FERIADO'::motivo_cierre, NULL, 'VIGENTE'::estado_cierre, $3::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05', $4::uuid,
                TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
       [randomUUID(), academiaId, registradoPor, randomUUID()],
+      { academiaId },
+    );
+  },
+  // Historia 017b (criterio 23: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Cada llamada crea un entrenador y una clase activa nuevos (`AVANZADO`, un día y una hora distintos en cada llamada: no hay dos clases activas del mismo nivel en el mismo bloque), un
+  // cierre `VIGENTE` de la hora de esa clase en una fecha de enero de 2041 (el día ISO de la clase, distinta en cada llamada: dos cierres vigentes no se cruzan) y su recuperación tres días después, una hora más tarde (el mismo mes, otro día de la semana y fuera de todo cierre).
+  'public.recuperaciones_cierre': async (academiaId) => {
+    const n = contadorDeRecuperaciones++;
+    const fechaDelCierre = new Date(Date.UTC(2041, 0, 1 + (n % 25)));
+    const dia = ((fechaDelCierre.getUTCDay() + 6) % 7) + 1;
+    const hora = 8 + (n % 11);
+    const dos = (v: number) => String(v).padStart(2, '0');
+    const texto = (fecha: Date) => fecha.toISOString().slice(0, 10);
+    const fechaDeLaRecuperacion = new Date(fechaDelCierre.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    const registradoPor = await sembrarUsuarioDeCaja(academiaId);
+    const claseId = randomUUID();
+    const cierreId = randomUUID();
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, 'AVANZADO', $3::smallint, $4::time, $5::time, $6::uuid, 30, true, now(), now())`,
+      [claseId, academiaId, dia, `${dos(hora)}:00`, `${dos(hora + 1)}:00`, entrenadorId],
+      { academiaId },
+    );
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.cierres (id, academia_id, fecha, todo_el_dia, hora_inicio, hora_fin, motivo, detalle, estado, registrado_por, registrado_en, clave_idempotencia, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::date, false, $4::time(0), $5::time(0), 'MANTENIMIENTO'::motivo_cierre, NULL, 'VIGENTE'::estado_cierre, $6::uuid,
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', $7::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [
+        cierreId,
+        academiaId,
+        texto(fechaDelCierre),
+        `${dos(hora)}:00`,
+        `${dos(hora + 1)}:00`,
+        registradoPor,
+        randomUUID(),
+      ],
+      { academiaId },
+    );
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.recuperaciones_cierre (id, academia_id, cierre_id, clase_id, fecha, hora_inicio, hora_fin, asignada_por, asignada_en, actualizado_por, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, $6::time(0), $7::time(0), $8::uuid, TIMESTAMPTZ '2026-11-10 11:00:00-05', $8::uuid,
+               TIMESTAMPTZ '2026-11-10 11:00:00-05')`,
+      [
+        randomUUID(),
+        academiaId,
+        cierreId,
+        claseId,
+        texto(fechaDeLaRecuperacion),
+        `${dos(hora + 1)}:00`,
+        `${dos(hora + 2)}:00`,
+        registradoPor,
+      ],
       { academiaId },
     );
   },

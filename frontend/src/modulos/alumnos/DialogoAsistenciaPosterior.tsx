@@ -36,11 +36,20 @@ interface Campos {
 
 const OTRO_DIA = 'OTRO';
 
+/**
+ * Lo que identifica una opción de «Día de la clase»: la fecha y la hora de inicio. Un alumno puede tener dos faltas el mismo día (la de su clase y la
+ * de una recuperación, D-33) y la fecha sola no las distingue. La API solo recibe la fecha: elige la sesión por la hora de llegada.
+ */
+function llaveDeFalta(falta: RegistroDeFalta): string {
+  return `${falta.fecha}|${falta.clase.horaInicio}`;
+}
+
 /** «Vie 13/11 · 18:00 a 19:00 (falta)»: corto para que entre en la lista desplegable de un celular. */
 function etiquetaDeFalta(falta: RegistroDeFalta): string {
   const dia = NOMBRE_DIA[diaDeLaSemanaDeFecha(falta.fecha)].slice(0, 3);
   const [, mes = '', diaDelMes = ''] = falta.fecha.split('-');
-  return `${dia} ${diaDelMes}/${mes} · ${falta.clase.horaInicio} a ${falta.clase.horaFin} (falta)`;
+  const recuperacion = falta.recuperacion ? ' de recuperación' : '';
+  return `${dia} ${diaDelMes}/${mes} · ${falta.clase.horaInicio} a ${falta.clase.horaFin} (falta${recuperacion})`;
 }
 
 /**
@@ -52,7 +61,7 @@ function etiquetaDeFalta(falta: RegistroDeFalta): string {
 export function DialogoAsistenciaPosterior({ alumnoId, nombre, mes, faltas, alCerrar, alRegistrar }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
   const { register, handleSubmit, setError, clearErrors, control, formState } = useForm<Campos>({
-    defaultValues: { dia: faltas[0]?.fecha ?? OTRO_DIA, fecha: '', horaLlegada: '', motivo: '' },
+    defaultValues: { dia: faltas[0] ? llaveDeFalta(faltas[0]) : OTRO_DIA, fecha: '', horaLlegada: '', motivo: '' },
   });
   const enCurso = useRef(false);
   const registrar = useRegistrarAsistenciaPosterior();
@@ -61,7 +70,7 @@ export function DialogoAsistenciaPosterior({ alumnoId, nombre, mes, faltas, alCe
   const sinSalida = registrar.isError && (esErrorDeApi(registrar.error, 404) || esErrorDeApi(registrar.error, 403));
 
   const dia = useWatch({ control, name: 'dia' });
-  const faltaElegida = dia === OTRO_DIA ? undefined : faltas.find((falta) => falta.fecha === dia);
+  const faltaElegida = dia === OTRO_DIA ? undefined : faltas.find((falta) => llaveDeFalta(falta) === dia);
   const escribeLaFecha = dia === OTRO_DIA || faltas.length === 0;
   const campoDeFecha = escribeLaFecha ? 'fecha' : 'dia';
 
@@ -79,7 +88,7 @@ export function DialogoAsistenciaPosterior({ alumnoId, nombre, mes, faltas, alCe
     if (enCurso.current || pendiente) return;
     const validado = registrarAsistenciaPosteriorSchema.safeParse({
       alumnoId,
-      fecha: escribeLaFecha ? campos.fecha : campos.dia,
+      fecha: escribeLaFecha ? campos.fecha : (faltaElegida?.fecha ?? ''),
       horaLlegada: campos.horaLlegada,
       motivo: campos.motivo,
       claveIdempotencia: clave,
@@ -133,7 +142,7 @@ export function DialogoAsistenciaPosterior({ alumnoId, nombre, mes, faltas, alCe
               {...register('dia', { onChange: alCambiar('dia') })}
             >
               {faltas.map((falta) => (
-                <option key={`${falta.fecha}-${falta.clase.horaInicio}`} value={falta.fecha}>
+                <option key={llaveDeFalta(falta)} value={llaveDeFalta(falta)}>
                   {etiquetaDeFalta(falta)}
                 </option>
               ))}

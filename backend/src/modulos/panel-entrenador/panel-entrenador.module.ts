@@ -4,6 +4,7 @@ import { FichaDelEntrenadorService } from './ficha-del-entrenador.service';
 import { MiHorarioController } from './mi-horario.controller';
 import { MiHorarioService } from './mi-horario.service';
 import { MisAlumnosController } from './mis-alumnos.controller';
+import { MisCierresService } from './mis-cierres.service';
 import { MisClasesParticularesService } from './mis-clases-particulares.service';
 
 /**
@@ -13,6 +14,6 @@ import { MisClasesParticularesService } from './mis-clases-particulares.service'
 @Module({
   imports: [AsistenciaModule],
   controllers: [MiHorarioController, MisAlumnosController],
-  providers: [MiHorarioService, FichaDelEntrenadorService, MisClasesParticularesService],
+  providers: [MiHorarioService, FichaDelEntrenadorService, MisClasesParticularesService, MisCierresService],
 })
 export class PanelEntrenadorModule {}

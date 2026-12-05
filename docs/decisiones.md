@@ -416,3 +416,27 @@ código y antes de unir a `main`.
    La semilla y el formulario se ajustan a esto.
 2. **Tiempos de la evaluación.** Si vienen el tiempo de 25 m y el de 50 m, el de 50 m debe ser mayor que el de 25 m.
 3. **Observaciones y motivos de la evaluación.** Van en una sola línea, como ya funciona.
+
+## D-33. La recuperación de un día de cierre no cuenta para «una asistencia por día»
+
+**Fecha:** 05/12/2026. Responde a la falla A-1 de la ronda 1 de la 017b
+([`specs/017-dias-cierre-recuperacion/rondas.md`](../specs/017-dias-cierre-recuperacion/rondas.md)) y cambia la DR-10 de
+esa historia.
+
+**Contexto:** la recuperación de una clase cerrada se asigna sin que ningún alumno tenga ya una clase ese día (DR-9),
+pero eso solo mira las matrículas del momento. Lo normal es registrar los feriados del mes siguiente antes de las
+renovaciones, así que un alumno que renueva o se inscribe después puede terminar con su clase normal y la recuperación
+el mismo día. Con «una asistencia por día» (RN-16) perdía una de las dos clases, aunque había pagado las dos.
+
+**Decisión (ajusta la RN-16):**
+
+1. La asistencia a una **recuperación de un día de cierre** no cuenta para «una asistencia por día». El alumno puede
+   asistir a su clase normal y a la recuperación el mismo día, y cada una descuenta su clase: las dos están pagadas.
+2. Si falta a las dos, son dos faltas: son dos sesiones distintas.
+3. Cada recuperación admite una sola asistencia por alumno, y un reintento no la duplica.
+4. La RN-16 sigue valiendo entre las clases normales.
+5. Al asignar la recuperación se sigue revisando que ningún alumno de la clase tenga ya una clase ese día (DR-9): no se
+   programan choques a propósito.
+
+Las recuperaciones de clases que agende la historia 018 no entran en esta decisión: su especificación lo define con el
+responsable.

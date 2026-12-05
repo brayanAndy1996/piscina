@@ -64,6 +64,24 @@ Dos entregas de ruta crítica (propuesta, DR-13), sobre la 016 en `main`:
   `panel-alumno/` (`CierresYRecuperaciones.tsx`) y `panel-entrenador/` (`MisCierres.tsx`).
 - Semilla, E2E y documentación (criterios 39 y 40).
 
+### 017b · corrección de la ronda 1 (criterios 41 y 42, DT-30 y DT-44)
+
+- Migraciones `<marca>_recuperacion_fuera_de_una_por_dia` y `<marca>_recuperaciones_cierre_vigente` (posteriores a
+  `20261206130000`); `schema.prisma` (`vigente` en `RecuperacionCierre`; el único parcial y el índice nuevo van solo en
+  SQL, como `asistencias_un_dia_key`); `PRIVILEGIOS_APP` y `scripts/lib/rol-app.mjs` (`UPDATE (vigente)`, si Bryan
+  aprueba A8).
+- `backend/src/modulos/asistencia/`: `lectura.ts` (la asistencia de la sesión en lugar de la del día),
+  `dominio/validaciones.ts` (la entrada de `e` pasa a ser «asistencia de la sesión elegida»; el dominio sigue puro),
+  `marcado.service.ts` y el posterior (choque de `asistencias_una_por_recuperacion_key`, falta de la sesión),
+  `faltas.service.ts` (las dos ramas del `UNION ALL`) y `consulta.service.ts` (orden por hora de la sesión).
+- `backend/src/modulos/cierres/`: las lecturas de recuperaciones vigentes pueden usar `r.vigente` (equivalente a la
+  unión con el cierre `VIGENTE`); `recuperaciones.service.ts` no cambia de orden: el 409 `DIA_DE_LA_CLASE` por otra fila
+  de la misma clase y fecha mira solo las vigentes.
+- `frontend/src/modulos/alumnos/DialogoAsistenciaPosterior.tsx` y la lista del mes: un día puede traer dos faltas o dos
+  asistencias (llaves de React por fecha y hora, cada falta con su hora); `ASISTENCIA_YA_REGISTRADA` sigue con el mismo
+  texto.
+- Pruebas protegidas que cambian: A7 (aprobado) y A8 (pendiente).
+
 ## Diseño
 
 ### Tabla `cierres` (criterios 1 y 2)
@@ -197,9 +215,74 @@ suma `recuperacion` solo si la sesión es una recuperación (DT-9).
 El `INSERT … SELECT` de la tarea toma `candidatos UNION ALL candidatosDeRecuperacion`: por cada fecha D y cada
 recuperación vigente con fecha D y fin ≤ «ahora», los alumnos con la recuperación (matrícula `VIGENTE` o `FINALIZADA`
 del mes, la clase en `matricula_clases`, ocurrencia cerrada incluida, pago confirmado antes del inicio de la
-recuperación, le quedan clases, no `INACTIVO`, sin asistencia no `PARTICULAR` en D). El bloqueo de alumnos y matrículas
-del criterio 27 de la 009 se toma sobre la unión. `ON CONFLICT ON CONSTRAINT inasistencias_una_por_clase_key` sigue
-valiendo: una clase tiene como mucho una sesión por día (criterio 23).
+recuperación, le quedan clases, no `INACTIVO`, sin la asistencia `RECUPERACION` de esa clase y D desde la ronda 1, DT-44).
+El bloqueo de alumnos y matrículas del criterio 27 de la 009 se toma sobre la unión. `ON CONFLICT ON CONSTRAINT
+inasistencias_una_por_clase_key` sigue valiendo: una clase tiene como mucho una sesión por día (criterio 23).
+
+### La recuperación fuera de «una por día» (ronda 1, A-1, DT-44, criterio 41)
+
+```sql
+DROP INDEX "asistencias_un_dia_key";
+CREATE UNIQUE INDEX "asistencias_un_dia_key" ON "asistencias"("academia_id", "alumno_id", "fecha")
+  WHERE "tipo" NOT IN ('PARTICULAR', 'RECUPERACION');
+CREATE UNIQUE INDEX "asistencias_una_por_recuperacion_key" ON "asistencias"("academia_id", "alumno_id", "clase_id", "fecha")
+  WHERE "tipo" = 'RECUPERACION';
+```
+
+El `DROP` y el `CREATE` van en la misma migración (transacción): nunca queda una ventana sin el índice. Hoy no hay dos
+asistencias de un alumno el mismo día fuera de las `PARTICULAR`, así que el índice nuevo se crea sin conflictos.
+
+`asistencias_recuperacion_coherente()` (`plpgsql`, `SECURITY INVOKER`, `search_path` fijo, `REVOKE … FROM PUBLIC`;
+trigger `BEFORE INSERT` por fila): si `NEW.tipo <> 'RECUPERACION'`, `NEW.clase_id IS NULL` o
+`NEW.clase_particular_id IS NOT NULL`, `RETURN NEW` (las juzga el `CHECK asistencias_particular_coherente` de la 016,
+que corre después de los `BEFORE`); si no ve la clase de `NEW.academia_id`, `RETURN NEW` (responde la llave o la
+política, DT-38); si no hay una fila de `recuperaciones_cierre` con `vigente`, su cierre `VIGENTE`, esa academia,
+`clase_id` y `fecha`, y con `NEW.llegada_en` en `[(fecha + hora_inicio) AT TIME ZONE 'America/Lima',
+(fecha + hora_fin) AT TIME ZONE 'America/Lima')`, 23514 con `CONSTRAINT = 'asistencias_recuperacion_coherente'`. El
+nombre ordena el trigger después de `asistencias_fuera_de_cierre`, que sigue respondiendo primero en una ventana cerrada
+(lo fijan pruebas protegidas de la 017b).
+
+En la API:
+
+- `lectura.ts`: `leerAsistenciaDeLaSesion(tx, alumnoId, fecha, sesion)`: para la clase normal, la de D con `tipo NOT IN
+  ('PARTICULAR', 'RECUPERACION')`; para una recuperación, la `RECUPERACION` de su `clase_id` y D. Reemplaza a la
+  lectura de «la asistencia de hoy» en el marcado y el posterior; la decisión `e` recibe esa asistencia.
+- Elección de la sesión (DT-17 y DT-36) sin cambios, salvo P-1: con dos sesiones que contienen «ahora» (misma hora), la
+  clase normal y luego la recuperación de la fecha cerrada más antigua y menor `clase_id`; la asistencia de una de las
+  sesiones de esa hora cuenta como la de todas ellas para `e` (valor provisional).
+- `marcado.service.ts`: un 23505 de `asistencias_una_por_recuperacion_key` se trata como el de `RESTRICCION_UN_DIA`
+  (reintentable; tras el `ROLLBACK` se decide otra vez y sale `ASISTENCIA_YA_REGISTRADA`). Con la matrícula `FOR UPDATE`
+  (criterio 14 de la 009) los dos marcados del mismo alumno ya se ordenan; el índice es el respaldo.
+- Posterior: la falta que cubre es la de `(alumno, clase_id de la sesión, D)` con `FOR UPDATE`, nunca otra del día.
+- `faltas.service.ts`: la rama de clases normales cambia `s.tipo <> 'PARTICULAR'` por `s.tipo NOT IN ('PARTICULAR',
+  'RECUPERACION')`; la de recuperaciones, por `s.tipo = 'RECUPERACION' AND s.clase_id = r.clase_id`. Con P-1
+  provisional, las dos ramas excluyen además la sesión cuyo inicio coincide con el de otra sesión del alumno ese día que
+  tiene asistencia.
+- `consulta.service.ts`: `ORDER BY fecha, hora de inicio de la sesión` (la de la recuperación si la hay), y después el
+  orden de hoy.
+
+### La recuperación de un cierre anulado libera su fecha (ronda 1, M-2, DT-30, criterio 42)
+
+```sql
+ALTER TABLE "recuperaciones_cierre" ADD COLUMN "vigente" BOOLEAN NOT NULL DEFAULT true;
+UPDATE "recuperaciones_cierre" r SET "vigente" = false
+  FROM "cierres" z WHERE z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'ANULADO';
+ALTER TABLE "recuperaciones_cierre" DROP CONSTRAINT "recuperaciones_cierre_una_por_dia_key";
+CREATE UNIQUE INDEX "recuperaciones_cierre_una_por_dia_key" ON "recuperaciones_cierre"("academia_id", "clase_id", "fecha")
+  WHERE "vigente";
+GRANT UPDATE ("vigente") ON "recuperaciones_cierre" TO "aquagestion_app";
+```
+
+La migración corre como dueño con la RLS forzada: el `UPDATE` de datos se hace con `SET LOCAL row_security = off` o
+con la forma que ya usan las migraciones de datos del proyecto (el backend lo confirma). `recuperaciones_cierre_al_anular()`
+(`AFTER UPDATE OF estado ON cierres`, por fila, `WHEN (OLD.estado = 'VIGENTE' AND NEW.estado = 'ANULADO')`):
+`UPDATE recuperaciones_cierre SET vigente = false WHERE academia_id = NEW.academia_id AND cierre_id = NEW.id AND
+vigente`. Corre con el rol y el contexto de la anulación (la política de `UPDATE` de `recuperaciones_cierre` lo deja
+pasar porque es la misma academia). `recuperaciones_cierre_coherente` suma, antes de la salida temprana del `UPDATE`
+que no mueve la sesión: en `INSERT`, `NEW.vigente` debe ser verdadero; en `UPDATE`, `OLD.vigente = false` ⇒ ninguna
+columna cambia; `NEW.vigente = false AND OLD.vigente` ⇒ su cierre está `ANULADO` y nada más cambia. El `UPDATE` que solo
+apaga `vigente` no toca `actualizado_por` ni `actualizado_en` (no es un cambio de horario; la auditoría es
+`CIERRE_ANULADO`).
 
 ## Decisiones
 
@@ -232,6 +315,29 @@ valiendo: una clase tiene como mucho una sesión por día (criterio 23).
 | DT-25 (017a, web). El filtro por estado de la lista es de la web (la API solo filtra por fechas, criterio 11); las fechas del filtro viajan a la API solo si se eligieron. | Parámetro `estado` en la API. | La lista tiene como mucho 500 cierres y los dos estados ya vienen en la respuesta; evita cambiar un contrato de la 017a. |
 | DT-26 (017a, web). Las particulares afectadas del detalle se enlazan a `/panel/clases-particulares` (no a una clase concreta): la pantalla de la 016 no tiene enlaces profundos, así que la web dice la fecha, la hora, la persona y el estado de cada una y el administrador usa «Reprogramar» de «Todas». | Abrir el diálogo de reprogramar desde el cierre. | Evita acoplar la 017a a los diálogos de la 016 y a un rango de fechas que puede estar a más de 92 días. |
 | DT-27 (017a, web). `HORARIO_CERRADO` se dice junto a la fecha en crear, editar y reprogramar, y arriba en autorizar, con el cierre que la cierra («el del 15/12/2026, todo el día») si la API lo trae; `CLASE_CERRADA` usa el texto de la API («La piscina está cerrada a esta hora.») y, en el registro posterior, «La piscina estuvo cerrada a la hora de la clase de ese día.». | Mensaje único sin el cierre. | El administrador necesita saber qué cierre lo causa para anularlo o elegir otra hora; la alerta amarilla de la asistencia es la de DT-6. |
+| DT-28 (017b). `PUT /api/cierres/{id}/recuperaciones/{claseId}` lee el entrenador de la clase con RLS y sin bloquear, y toma `bloquearActorVigente` con ese `objetivoId` (como la 016, DT-44) y después el consultivo exclusivo de cierres; si el entrenador cambió mientras esperaba, repite la transacción (3 intentos). La clase y el cierre se leen después de bloquear. | Bloquear solo al actor. | La 004 y la 016 bloquean la fila del entrenador al crear o mover clases; así el choque del entrenador se decide con la misma serialización. |
+| DT-29 (017b). `claseId` que no es UUID, de otra academia, inexistente o no afectada por el cierre responde el mismo 404 `NO_ENCONTRADO`, antes de mirar el estado del cierre (un cierre anulado con una clase afectada responde `CIERRE_ANULADO`). El orden de decisiones es el del criterio 26; una repetición con la misma fecha y hora responde 200 con lo guardado sin escribir ni auditar, y un cambio sobre una recuperación cuya ventana ya empezó responde `RECUPERACION_YA_EMPEZO` antes que la comparación. | Comparar primero el contenido. | Lo que ya empezó no se toca ni con el mismo valor: el cliente debe saberlo. |
+| DT-30 (017b; actualizada en la ronda 1, M-2, criterio 42). `recuperaciones_cierre` tiene la columna `vigente` (verdadera al nacer; la pone en falso el trigger `recuperaciones_cierre_al_anular` en la misma transacción que anula el cierre; nunca vuelve a verdadera) y `recuperaciones_cierre_una_por_dia_key` es un índice único parcial `WHERE vigente`: la recuperación de un cierre anulado deja de ocupar su fecha y, al anular y volver a registrar el cierre (DR-4), se puede asignar la misma fecha. Entre recuperaciones vigentes, la API sigue respondiendo `HORARIO_NO_PERMITIDO` con `motivo` `DIA_DE_LA_CLASE` si la clase ya tiene una en esa fecha, en lugar de un 500. Texto anterior (descartado en la ronda 1): el único contaba también la fila anulada, con la fecha bloqueada para siempre. | a) Índice parcial con una subconsulta al cierre (PostgreSQL no lo admite). b) Quitar el único y comprobarlo solo en el trigger (sin respaldo ante escrituras simultáneas, como B-3). c) Borrar la fila al anular (sin `DELETE` por la auditoría, DT-2). d) Dejarlo como deuda (mensaje engañoso y una clase sin fecha posible a fin de mes). | Una columna derivada que se mantiene en la misma transacción permite el índice parcial y conserva la fila para la auditoría y el R15. La invariante `vigente` ⇔ cierre `VIGENTE` la prueba el criterio 42. Cuesta A8 (pruebas protegidas del criterio 23) y `UPDATE (vigente)` para la app, porque las funciones son `SECURITY INVOKER`. |
+| DT-31 (017b). `asignarRecuperacionSchema` valida `horaInicio` en punto de 08:00 a 19:00 con `horaEnPunto` y las constantes de `cierres.ts`; `motivo` es opcional en el esquema (la primera asignación no lo guarda ni lo audita) y obligatorio al cambiar (`MOTIVO_OBLIGATORIO`). Un motivo que no cumple `motivoDeAnulacionSchema` es 400 y no `MOTIVO_OBLIGATORIO`. | `horaFin` en el cuerpo. | La duración es siempre una hora (DR-7); el cliente no puede equivocarse. |
+| DT-32 (017b). Las claves nuevas de los contratos son opcionales y solo aparecen cuando hay recuperación: `recuperacion` en el resultado del marcado y en los registros de asistencia y de falta, y `clasesSinRecuperacion` en la lista de cierres. `miPanelSchema` y `miHorarioSchema` no cambian. | Clave siempre presente con `null`. | Las respuestas de 009 y 017a no cambian de forma para quien no usa recuperaciones. |
+| DT-33 (017b). `GET /api/mi-panel/cierres` y `GET /api/mi-horario/cierres` son rutas nuevas, de solo lectura, con `Cache-Control: no-store` y una transacción `REPEATABLE READ`. Alumno: las ocurrencias cerradas desde el primer día del mes en curso de Lima, de sus matrículas `VIGENTE` del mes en curso o del siguiente, con la ocurrencia incluida en su mensualidad (inicio posterior a `creado_en` y a `agregada_en`), con `recuperacion` sin ids (`{ fecha, horaInicio, horaFin }`) o `null`. | Colgarlas de `miPanelSchema`. | Cada pantalla pide lo suyo y no se rompe el contrato de 011 ni el de 012. |
+| DT-34 (017b). En el panel del entrenador, una clase suya sin alumnos afectados y sin recuperación no se lista (y un cierre sin clases visibles no aparece): el administrador la ve en el detalle del cierre con 0 alumnos. Los alumnos afectados son los de `leerAlumnosAfectados` (matrículas `VIGENTE` y `RESERVADA` vigente, sin nombres). | Listar todas las clases afectadas. | El entrenador no tiene nada que hacer con una clase sin alumnos; el escenario de pruebas tiene clases suyas de lunes a las 08:00 y 17:00 sin matrículas. |
+| DT-35 (017b). El choque del entrenador de la 016 suma el tipo `RECUPERACION`: la recuperación vigente (cierre `VIGENTE`) de una clase `activo` del entrenador, con `excluirRecuperacionId` para no chocar consigo misma al cambiarla. El módulo `cierres` importa `buscarChoque` y `entrenadorOcupado` de `clases-particulares/` por archivo (sin pasar por su `index`) para evitar un ciclo de módulos. | Mover el choque a un módulo común. | Cambio mínimo; la 016 ya tiene todo en un solo lugar. |
+| DT-36 (017b). Sesiones del día: `leerSesionesDelDia` devuelve la clase normal del día (también cerrada, para responder `CLASE_CERRADA` y no `FUERA_DE_HORARIO`) y las recuperaciones vigentes de ese día de clases de la matrícula, ya filtradas por «alumno con la recuperación» (ocurrencia cerrada incluida): quien no cumple no tiene sesión y recibe `FUERA_DE_HORARIO`. La respuesta lleva `clase` con las horas de la clase y `recuperacion` con las de la sesión y `fechaCerrada`; se repite igual con la misma clave. La asistencia se inserta con `tipo` `RECUPERACION` y el posterior audita `recuperacion: true`. | Filtrar en el dominio. | Sin sesión no hay nada que decidir; el dominio de 009 no cambia. |
+| DT-37 (017b). La tarea de faltas une (`UNION ALL`) los candidatos de las clases normales con los de las recuperaciones vigentes (fin de la ventana de la recuperación, ocurrencia cerrada incluida, pago confirmado no posterior al inicio de la recuperación, sin asistencia ese día, ventana no cerrada); la falta es de la clase y la fecha de la recuperación. La consulta del mes toma las horas de la recuperación con un `LEFT JOIN` y agrega `recuperacion: { fechaCerrada }`. | Una tabla de faltas de recuperación. | DT-5: sin columnas nuevas ni tabla nueva. |
+| DT-38 (017b). El trigger `recuperaciones_cierre_coherente` deja pasar sin juzgar la fila cuyo `academia_id` no es el del contexto, para que la política de INSERT y de UPDATE responda 42501 (criterio 133 de 001); lo corrige la migración `<marca>_recuperaciones_cierre_otra_academia`. | Editar la migración anterior. | Las dos migraciones son de esta rama y ya estaban aplicadas en las bases locales. |
+| DT-39 (017b). La semilla asigna la recuperación del Intermedio de los lunes a las 19:00 (entrenador 10000003) al cierre del 18/01/2027: sábado 23/01/2027 a las 10:00; `INSERT … SELECT … WHERE NOT EXISTS` (el trigger corre antes de cualquier `ON CONFLICT`), sin auditoría; con prueba no protegida `semilla-recuperaciones.test.ts`. Las demás clases del feriado quedan sin recuperación. | Dejar el cierre sin recuperaciones. | Que el panel muestre los dos estados en desarrollo. |
+| DT-40 (017b, web). «Cierres y recuperaciones» (panel del alumno y «Mi horario») no se muestra si no hay cierres; si la carga falla, la sección lo dice y ofrece «Volver a intentar» sin tocar el resto de la página. Las fechas se dicen «D/M» sin ceros («10/1»), como la E2E; una recuperación cuya fecha ya pasó (según el `hoy` de la API) dice «se recuperó el» en lugar de «se recupera el». | Ocultar la sección ante un error. | Un error callado deja a la familia sin saber que hay una clase cerrada; el texto en pasado evita prometer lo que ya ocurrió. |
+| DT-41 (017b, web). El diálogo «Asignar recuperación» o «Cambiar recuperación» está en `cierres/` y valida con `asignarRecuperacionSchema`; sin clave de idempotencia (el `PUT` es idempotente). En la primera asignación no envía `motivo`; al cambiar lo exige y parte de lo guardado; si no cambió ni la fecha ni la hora, no envía nada. La clase del diálogo se busca por id en lo último que respondió la API, así que tras un 409 ve el estado de ahora. Los 409 se dicen junto a su campo (`fecha`: pasado, otro mes, día de la clase; `horaInicio`: `HORARIO_CERRADO` y `ENTRENADOR_OCUPADO`; `motivo`) y `ALUMNOS_CON_CLASE_ESE_DIA` lista los nombres; `CIERRE_ANULADO` y `RECUPERACION_YA_EMPEZO` dejan solo «Cerrar». También se dicen `RECUPERACION_EN_EL_CIERRE` (junto a la fecha de «Registrar cierre») y `RECUPERACION_YA_EMPEZO` al anular. | Enviar el cambio sin comprobar si es el mismo. | Lo que la API ya decide no se reescribe; solo se evita un envío sin sentido. |
+| DT-42 (017b, web). La etiqueta «Recuperación»: en el resultado del marcado reemplaza la línea «Clase de …» por la insignia, la fecha y las horas de la recuperación y «Recupera la clase cerrada del lunes 7/12»; en la lista del mes (recepción, panel del alumno y del entrenador) una insignia azul y «Recupera la clase cerrada del 7/12» junto a las horas de la recuperación; en el registro posterior, la falta de una recuperación dice «(falta de recuperación)». | Una columna aparte. | Reutiliza los componentes compartidos de la 009 sin cambiar su forma para quien no tiene recuperaciones. |
+| DT-43 (017b, web). El mensaje de `ENTRENADOR_OCUPADO` de las clases particulares (016) suma el tipo `RECUPERACION` («una recuperación»): su esquema solo conocía `CLASE` y `CLASE_PARTICULAR` y caía en el mensaje genérico. | Dejarlo genérico. | La API ya devuelve ese tipo desde la 017b. |
+| DT-44 (017b, ronda 1, A-1, D-33, criterio 41). La asistencia `RECUPERACION` sale de «una por día» cambiando el predicado de `asistencias_un_dia_key` a `tipo NOT IN ('PARTICULAR', 'RECUPERACION')` (mismo nombre y columnas) y se limita a una por alumno y recuperación con el único parcial `asistencias_una_por_recuperacion_key` sobre `(academia_id, alumno_id, clase_id, fecha) WHERE tipo = 'RECUPERACION'` (la recuperación se identifica por clase y fecha, DT-5). El trigger `asistencias_recuperacion_coherente` exige que toda `RECUPERACION` sea de una recuperación vigente y dentro de su ventana, para que el tipo no sirva para saltarse «una por día». El marcado, el posterior y la tarea comparan con «la asistencia de la sesión» (la normal: no `PARTICULAR` ni `RECUPERACION` de D; la recuperación: su `RECUPERACION`). `inasistencias_una_por_clase_key` no cambia: las dos sesiones de un día son de clases distintas (criterio 23). | a) Columna `recuperacion_cierre_id` en `asistencias` e `inasistencias` con el único por recuperación (descartada en DT-5: cambia llaves y listas que fijan pruebas protegidas de la 009 y la 016, y la migración de datos). b) Un valor nuevo de `tipo_asistencia` (`RECUPERACION_CIERRE`) para no tocar el significado de `RECUPERACION` de la 018 (cambia la lista exacta del tipo, protegida en la 009, y deja `RECUPERACION` sin uso). c) Incluir `tipo` en la llave de «una por día» (dejaría dos recuperaciones de distintas clases el mismo día en conflicto entre sí y no limita una por recuperación). | Es el cambio más pequeño: `NOT IN` se escribe `<> ALL (ARRAY[…])` en el catálogo y las pruebas protegidas de la 009 y la 016 que miran el predicado (`/tipo/`, `/PARTICULAR/`, `/<>/`) siguen en verde; A7 solo toca los casos que exigían RN-16 entre la clase y la recuperación. Si la 018 usa `RECUPERACION` para sus recuperaciones agendadas, su spec decide si cuentan para «una por día» y ajusta el trigger. |
+| DT-46 (backend, ronda 1, P-1, criterio 41). La elección de la sesión y «la asistencia de la sesión» son dominio puro en `asistencia/dominio/sesiones.ts` (`elegirSesion`, `esAsistenciaDeLaSesion`, `asistenciaDeLaSesionElegida`, con pruebas unitarias no protegidas); `decidirMarcado` y `decidirPosterior` no cambian (`yaMarcoHoy` y `yaTieneAsistencia` reciben la asistencia de la sesión elegida o de otra que empieza a la misma hora). `leerSesionesDelDia` ordena a igual hora: clase normal, luego recuperaciones por fecha cerrada y `clase_id`. Sin sesión elegida, la validación `e` mira la asistencia de la clase normal (no `PARTICULAR` ni `RECUPERACION`), como hasta ahora. | Pasar la lista de asistencias al dominio de decisiones. | Mantiene puro y sin cambios el dominio de la 009 y concentra P-1 en un solo archivo. |
+| DT-47 (backend, ronda 1, criterios 41 y 42). La tarea de faltas aplica P-1 con dos `NOT EXISTS` por rama: la de la clase normal no genera falta si hay una `RECUPERACION` del alumno ese día cuya recuperación vigente empieza a la misma hora que la clase; la de la recuperación no genera falta si hay una asistencia de la clase normal (la hora de la clase de esa asistencia) o de otra recuperación vigente que empieza a la misma hora. Quien no va a ninguna recibe sus dos faltas **solo si las sesiones empiezan a distinta hora**: a la misma hora rige DT-51 (como mucho una falta por hora). | Un solo `NOT EXISTS` por hora sin distinguir ramas. | Cada rama conserva su definición de «asistencia de la sesión» (D-33) y P-1 solo suma la excepción de la misma hora. |
+| DT-48 (backend, ronda 1, criterio 42). `asistencias_recuperacion_coherente` nace en la migración de «una por día» sin mirar `vigente` (la columna aún no existe; basta el cierre `VIGENTE`, equivalente por el invariante) y la migración de `vigente` la reemplaza con `r.vigente AND z.estado = 'VIGENTE'`. La migración de datos desactiva `FORCE ROW LEVEL SECURITY` en `cierres` y `recuperaciones_cierre` solo alrededor de su `UPDATE` y lo vuelve a activar en la misma transacción (DT-45); el `UPDATE` corre antes de la nueva versión de `recuperaciones_cierre_coherente`. | Referir `vigente` desde la primera migración. | Cada migración deja la base coherente por sí sola. |
+| DT-49 (backend, ronda 1, criterio 42). Toda lectura que une `recuperaciones_cierre` con una asistencia o falta por `(clase_id, fecha)` filtra `r.vigente` (la consulta del mes, `leerRecuperacionDeLaAsistencia`, `claseYaSeDictaEseDia`, las sesiones del marcado y la rama de recuperaciones de la tarea): con la fila de un cierre anulado y la nueva del mismo día habría dos filas y se duplicarían los registros. Las lecturas por `cierre_id` de un cierre `VIGENTE` no cambian. `schema.prisma` pierde el `@@unique` de `recuperaciones_cierre_una_por_dia_key` (queda solo en SQL, como `asistencias_un_dia_key`). | Dejar el `@@unique` en el esquema. | Prisma no sabe de índices parciales y declararlo como único total contradice la base. |
+| DT-50 (frontend, ronda 1, criterio 41). En «Registrar asistencia posterior» cada opción de «Día de la clase» se identifica por `fecha|horaInicio` y no solo por la fecha: con dos faltas el mismo día (la de la clase y la de una recuperación, D-33) la fecha repetía el `value`, y la hora mínima y la ayuda salían de la primera falta. El cuerpo a la API no cambia: manda solo la `fecha` de la falta elegida, porque la API elige la sesión por la hora de llegada (DT-46). El texto de la opción ya distingue la falta de recuperación y trae las horas; los textos de la E2E protegida no cambian. La llave de las filas de `ListaDeAsistencia` suma si el registro es de recuperación. | Mandar también la hora de inicio a la API. | Cambiaría el contrato de la 009 sin necesidad: la hora de llegada ya decide la sesión. |
+| DT-51 (backend, ronda 2, M-1 y B-2, criterio 41, P-1). **Como mucho una falta por hora**: la tarea registra la falta de la sesión que P-1 elegiría y ninguna otra de esa hora. `candidatosDeRecuperacion` no genera la falta de una recuperación si el alumno tiene ese día su clase normal activa a la misma hora con la ocurrencia incluida en su mensualidad (inicio posterior a `matriculas.creado_en` y a `matricula_clases.agregada_en`), ni si tiene otra recuperación vigente a la misma hora, de un cierre `VIGENTE` y con su ocurrencia cerrada incluida, que P-1 elegiría antes (fecha cerrada más antigua y, a igual fecha, menor `clase_id`); la rama de la clase normal no cambia (la clase normal incluida siempre gana, y la no incluida ya no genera falta). B-2: `leerSesionesDelDia` marca cada clase normal con `incluida` (`ocurrenciaIncluida`, la misma regla de la validación `CLASE_NO_INCLUIDA`) y `elegirSesion` hace ceder a la normal no incluida ante una recuperación que empieza a su hora; sola, se elige igual para que el marcado responda `CLASE_NO_INCLUIDA`. Así la sesión del marcado, la del posterior y la de la falta son siempre la misma por hora. | Marcar el resto de las faltas de esa hora como cubiertas al registrar la asistencia (cubrir ambas desde el posterior). | Cubrir dos faltas con una asistencia cambia la relación de una falta con su asistencia (criterio 27 de la 009); no registrar la segunda falta evita el problema de raíz y respeta «la que no se marcó no genera falta» (P-1). |
 
 ## Migraciones
 
@@ -240,7 +346,14 @@ valiendo: una clase tiene como mucho una sesión por día (criterio 23).
   `cierres_anulacion_sin_asistencias` y `CREATE OR REPLACE` de las funciones de `cierres_sin_superposicion`,
   `asistencias_fuera_de_cierre` e `inasistencias_fuera_de_cierre`, con la misma firma, `SECURITY INVOKER`,
   `search_path` y `REVOKE`.
-- Sin migración de datos. La marca de cada una, posterior a `20261204120000`.
+- `<marca>_recuperaciones_cierre_otra_academia` (017b, DT-38): `CREATE OR REPLACE` de `recuperaciones_cierre_coherente` para que una fila de otra academia
+  la rechace la política (42501) y no el trigger (23514).
+- `<marca>_recuperacion_fuera_de_una_por_dia` (017b, ronda 1, DT-44): `asistencias_un_dia_key` con el predicado nuevo,
+  `asistencias_una_por_recuperacion_key` y `asistencias_recuperacion_coherente`. Sin migración de datos.
+- `<marca>_recuperaciones_cierre_vigente` (017b, ronda 1, DT-30): columna `vigente`, `vigente = false` en las
+  recuperaciones de cierres ya anulados (única migración de datos de la 017), el único parcial, `UPDATE (vigente)`,
+  `recuperaciones_cierre_al_anular` y `CREATE OR REPLACE` de `recuperaciones_cierre_coherente`.
+- La marca de cada una, posterior a `20261204120000`; las de la ronda 1, posteriores a `20261206130000` (`20261207120000_recuperacion_fuera_de_una_por_dia` y `20261207130000_recuperaciones_cierre_vigente`).
 
 ## Riesgos
 
@@ -252,3 +365,13 @@ valiendo: una clase tiene como mucho una sesión por día (criterio 23).
   se prueba con `migraciones.test.mjs`.
 - **Rendimiento de la tarea:** suma un `NOT EXISTS` por ocurrencia y una segunda rama de recuperaciones; con el índice
   `(academia_id, fecha)` de las dos tablas es acotado.
+- **Ronda 1, recrear `asistencias_un_dia_key`:** el `DROP INDEX` toma un bloqueo exclusivo de `asistencias` durante la
+  migración (tabla pequeña; la migración corre con la API detenida, como las demás).
+- **Ronda 1, cambio de significado de `RECUPERACION`:** cualquier código que lea «la asistencia del día» con
+  `tipo <> 'PARTICULAR'` (la 010 al cerrar el mes, los paneles, la consulta) debe revisarse: el backend busca
+  `<> 'PARTICULAR'` en `backend/src` y decide en cada uso si es «la asistencia de la sesión» o «cualquier asistencia».
+
+- **DT-45 (orquestador, 05/12/2026).** La migración de datos de `vigente` (cierres ya anulados) se prueba por la forma
+  del catálogo (columna, índice parcial, trigger y privilegio), no reconstruyendo el esquema anterior: esa reconstrucción
+  sería frágil y la 017b aún no tiene datos reales con cierres anulados. La migración corre sin contexto de academia
+  con RLS forzada, así que debe desactivar `FORCE ROW LEVEL SECURITY` alrededor de su `UPDATE` (o equivalente).

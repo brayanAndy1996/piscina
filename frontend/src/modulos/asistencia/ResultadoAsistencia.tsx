@@ -7,6 +7,7 @@ import {
 } from '@aquagestion/contratos';
 import type { ReactNode } from 'react';
 import type { RespuestaDeMarcado } from './hooks';
+import { diaYMesCorto, recuperacionEnTexto } from '../cierres/etiquetas';
 import { detalleDeRechazo, ETIQUETA_ESTADO_LLEGADA, MOTIVO_DE_RECHAZO } from './mensajes';
 
 /**
@@ -20,9 +21,22 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
     const { asistencia, alumno, clase, clases } = resultado;
     return (
       <Tarjeta color="verde" titulo="Asistencia registrada" alumno={alumno}>
-        <p className="text-lg font-medium">
-          Clase de {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin}
-        </p>
+        {resultado.recuperacion ? (
+          <>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-medium">
+              <span className="rounded-full bg-sky-800 px-3 py-1 text-base font-semibold text-white">Recuperación</span>
+              <span>{recuperacionEnTexto(resultado.recuperacion)}</span>
+            </p>
+            <p className="text-sm">
+              Recupera la clase cerrada del {NOMBRE_DIA[clase.diaSemana].toLowerCase()}{' '}
+              {diaYMesCorto(resultado.recuperacion.fechaCerrada)}.
+            </p>
+          </>
+        ) : (
+          <p className="text-lg font-medium">
+            Clase de {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin}
+          </p>
+        )}
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="rounded-full bg-emerald-700 px-3 py-1 text-base font-semibold text-white">
             {ETIQUETA_ESTADO_LLEGADA[asistencia.estadoLlegada]}

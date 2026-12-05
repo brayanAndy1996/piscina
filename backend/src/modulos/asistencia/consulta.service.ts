@@ -18,12 +18,15 @@ interface FilaDeAsistenciaDelMes {
   metodo: MetodoAsistencia;
   registro_posterior: boolean;
   falta_cubierta: boolean;
+  /** La fecha de la ocurrencia cerrada que recupera la asistencia (017b); nula si es de una clase normal. */
+  fecha_cerrada: string | null;
 }
 
 interface FilaDeFaltaDelMes {
   fecha: string;
   hora_inicio: string;
   hora_fin: string;
+  fecha_cerrada: string | null;
 }
 
 /**
@@ -135,24 +138,31 @@ async function leerDelMes(
          ORDER BY (estado = 'VIGENTE') DESC, creado_en DESC, id
          LIMIT 1`;
   const asistencias = await tx.cliente.$queryRaw<FilaDeAsistenciaDelMes[]>`
-        SELECT to_char(s.fecha, 'YYYY-MM-DD') AS fecha, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
+        SELECT to_char(s.fecha, 'YYYY-MM-DD') AS fecha, to_char(COALESCE(r.hora_inicio, c.hora_inicio), 'HH24:MI') AS hora_inicio,
+               to_char(COALESCE(r.hora_fin, c.hora_fin), 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada,
                s.llegada_en, s.estado_llegada::text AS estado_llegada, s.metodo::text AS metodo, s.registro_posterior,
                EXISTS (SELECT 1 FROM inasistencias i
                         WHERE i.academia_id = s.academia_id AND i.asistencia_id = s.id) AS falta_cubierta
           FROM asistencias s
           JOIN clases c ON c.academia_id = s.academia_id AND c.id = s.clase_id
+          LEFT JOIN recuperaciones_cierre r
+            ON s.tipo = 'RECUPERACION'::tipo_asistencia AND r.academia_id = s.academia_id AND r.clase_id = s.clase_id AND r.fecha = s.fecha AND r.vigente
+          LEFT JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id
          WHERE s.academia_id = ${tx.academiaId}::uuid AND s.alumno_id = ${alumnoId}::uuid
            AND s.fecha >= ${desde}::date AND s.fecha < (${desde}::date + INTERVAL '1 month')
            AND (${claseIds}::uuid[] IS NULL OR s.clase_id = ANY(${claseIds}::uuid[]))
-         ORDER BY s.fecha, s.llegada_en, s.id`;
+         ORDER BY s.fecha, COALESCE(r.hora_inicio, c.hora_inicio), s.llegada_en, s.id`;
   const faltas = await tx.cliente.$queryRaw<FilaDeFaltaDelMes[]>`
-        SELECT to_char(i.fecha, 'YYYY-MM-DD') AS fecha, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin
+        SELECT to_char(i.fecha, 'YYYY-MM-DD') AS fecha, to_char(COALESCE(r.hora_inicio, c.hora_inicio), 'HH24:MI') AS hora_inicio,
+               to_char(COALESCE(r.hora_fin, c.hora_fin), 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada
           FROM inasistencias i
           JOIN clases c ON c.academia_id = i.academia_id AND c.id = i.clase_id
+          LEFT JOIN recuperaciones_cierre r ON r.academia_id = i.academia_id AND r.clase_id = i.clase_id AND r.fecha = i.fecha AND r.vigente
+          LEFT JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id
          WHERE i.academia_id = ${tx.academiaId}::uuid AND i.alumno_id = ${alumnoId}::uuid AND i.asistencia_id IS NULL
            AND i.fecha >= ${desde}::date AND i.fecha < (${desde}::date + INTERVAL '1 month')
            AND (${claseIds}::uuid[] IS NULL OR i.clase_id = ANY(${claseIds}::uuid[]))
-         ORDER BY i.fecha, c.hora_inicio, i.id`;
+         ORDER BY i.fecha, COALESCE(r.hora_inicio, c.hora_inicio), i.id`;
 
   const registros = [
     ...asistencias.map((fila) => ({
@@ -166,6 +176,7 @@ async function leerDelMes(
         metodo: fila.metodo,
         registroPosterior: fila.registro_posterior,
         faltaCubierta: fila.falta_cubierta,
+        ...(fila.fecha_cerrada === null ? {} : { recuperacion: { fechaCerrada: fila.fecha_cerrada } }),
       },
     })),
     ...faltas.map((fila) => ({
@@ -174,6 +185,7 @@ async function leerDelMes(
         tipo: 'FALTA' as const,
         fecha: fila.fecha,
         clase: { horaInicio: fila.hora_inicio, horaFin: fila.hora_fin },
+        ...(fila.fecha_cerrada === null ? {} : { recuperacion: { fechaCerrada: fila.fecha_cerrada } }),
       },
     })),
   ]

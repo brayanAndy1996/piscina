@@ -225,6 +225,21 @@ const CIERRES_DE_EJEMPLO = [
 ] as const;
 
 /**
+ * Recuperación de ejemplo de `delfines` (spec 017b, criterio 38), inventada: la clase Intermedio de los lunes a las 19:00 (con el entrenador 10000003) que cierra el feriado del 18/01/2027 se recupera el
+ * sábado 23/01/2027 a las 10:00 (del mismo mes, otro día de la semana y una hora en punto). La asigna la administradora de ejemplo; repetir la semilla no la duplica ni pisa lo que se haya hecho con ella
+ * (cambiarla, por ejemplo), y no deja auditoría. Las demás clases del feriado quedan sin recuperación, para ver «Falta definir» en el panel.
+ */
+const RECUPERACIONES_DE_EJEMPLO = [
+  {
+    fechaDelCierre: '2027-01-18',
+    clase: { nivel: 'INTERMEDIO', diaSemana: 1, horaInicio: '19:00', dniEntrenador: '10000003' },
+    fecha: '2027-01-23',
+    horaInicio: '10:00',
+    horaFin: '11:00',
+  },
+] as const;
+
+/**
  * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57): inventados. Se agregan solo si la academia no tiene ninguna de estas
  * claves, así repetir la semilla no los duplica ni vuelve a poner uno que el administrador quitó o cambió.
  */
@@ -831,6 +846,35 @@ async function sembrar(): Promise<number> {
         : cierresCreados > 0
           ? `Cierres de ejemplo agregados a delfines: ${cierresCreados}`
           : 'Los cierres de ejemplo de delfines ya existían',
+    );
+    // Las recuperaciones de ejemplo (spec 017b, criterio 38): `WHERE NOT EXISTS` (el trigger de coherencia corre antes de cualquier `ON CONFLICT`); sin auditoría.
+    let recuperacionesCreadas = 0;
+    for (const ejemplo of administradorId ? RECUPERACIONES_DE_EJEMPLO : []) {
+      const creadas = await enAcademia(
+        cliente,
+        delfinesId,
+        (tx) => tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO recuperaciones_cierre (id, academia_id, cierre_id, clase_id, fecha, hora_inicio, hora_fin, asignada_por, asignada_en, actualizado_por, actualizado_en)
+          SELECT gen_random_uuid(), ${delfinesId}::uuid, z.id, c.id, ${ejemplo.fecha}::date, ${ejemplo.horaInicio}::time(0), ${ejemplo.horaFin}::time(0),
+                 ${administradorId}::uuid, ${ahora}::timestamptz, ${administradorId}::uuid, ${ahora}::timestamptz
+            FROM cierres z
+            JOIN clases c
+              ON c.academia_id = z.academia_id AND c.activo AND c.nivel = ${ejemplo.clase.nivel}::nivel_natacion AND c.dia_semana = ${ejemplo.clase.diaSemana}::smallint
+             AND c.hora_inicio = ${ejemplo.clase.horaInicio}::time(0)
+            JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id AND u.dni = ${ejemplo.clase.dniEntrenador}
+           WHERE z.academia_id = ${delfinesId}::uuid AND z.fecha = ${ejemplo.fechaDelCierre}::date AND z.estado = 'VIGENTE'::estado_cierre
+             AND NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r WHERE r.academia_id = z.academia_id AND r.cierre_id = z.id AND r.clase_id = c.id)
+             AND NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r WHERE r.academia_id = z.academia_id AND r.clase_id = c.id AND r.fecha = ${ejemplo.fecha}::date AND r.vigente)
+          RETURNING id::text AS id`,
+      );
+      recuperacionesCreadas += creadas.length;
+    }
+    console.log(
+      !administradorId
+        ? 'No se agregaron recuperaciones de ejemplo a delfines: falta la administradora de ejemplo'
+        : recuperacionesCreadas > 0
+          ? `Recuperaciones de ejemplo agregadas a delfines: ${recuperacionesCreadas}`
+          : 'Las recuperaciones de ejemplo de delfines ya existían o su cierre ya no está vigente',
     );
     return 0;
   } catch (error) {

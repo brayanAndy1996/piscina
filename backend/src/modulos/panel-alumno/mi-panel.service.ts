@@ -1,10 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { edadEnFecha, type MensualidadDelPanel, type MiPanel, miPanelSchema } from '@aquagestion/contratos';
+import {
+  edadEnFecha,
+  type MensualidadDelPanel,
+  type MiPanel,
+  miPanelSchema,
+  type MisCierres,
+  misCierresSchema,
+} from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { hoyEnLima } from '../../comun/fechas';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerAlumnoDeLaSesion } from '../alumnos';
+import { leerCierresDelAlumno } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { elegirMensualidades } from '../mensualidades/dominio/mensualidad-elegida';
 import { mesAnterior, mesDeTexto, mesSiguiente, textoDelMes } from '../mensualidades/dominio/ventana';
@@ -37,6 +45,24 @@ export class MiPanelService {
   /** El mes en curso de Lima, `AAAA-MM`, con el reloj de la aplicación. */
   mesEnCurso(): string {
     return hoyEnLima(this.reloj.ahora()).slice(0, 7);
+  }
+
+  /**
+   * Los cierres y recuperaciones del alumno de la sesión (spec 017b, criterio 36; HU-41, D-14): las ocurrencias cerradas desde el primer día del mes en curso de Lima que están incluidas en sus
+   * matrículas `VIGENTE` del mes en curso o del siguiente, con su recuperación o `null`. Solo lectura y sin ids; se valida con `misCierresSchema`.
+   */
+  async cierres(academiaId: string, usuarioId: string): Promise<MisCierres> {
+    const hoy = hoyEnLima(this.reloj.ahora());
+    const mesEnCurso = Number(hoy.slice(0, 4)) * 12 + Number(hoy.slice(5, 7));
+    const cierres = await this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const alumno = await leerAlumnoDeLaSesion(tx, usuarioId);
+        return leerCierresDelAlumno(tx, alumno.id, { desde: `${hoy.slice(0, 7)}-01`, mesEnCurso });
+      },
+      { aislamiento: 'RepeatableRead' },
+    );
+    return misCierresSchema.parse({ hoy, cierres });
   }
 
   async resumen(academiaId: string, usuarioId: string): Promise<MiPanel> {

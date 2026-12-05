@@ -125,6 +125,10 @@ export const resultadoAsistenciaSchema = z.strictObject({
   }),
   clases: clasesDeAsistenciaSchema,
   repetida: z.boolean(),
+  /** Solo si la asistencia es de una recuperación (017b, criterio 29): la sesión de reemplazo y la fecha de la clase cerrada. Sin ella, la clave no aparece. */
+  recuperacion: z
+    .strictObject({ fecha: fechaSchema, horaInicio: horaSchema, horaFin: horaSchema, fechaCerrada: fechaSchema })
+    .optional(),
 });
 export type ResultadoAsistencia = z.infer<typeof resultadoAsistenciaSchema>;
 
@@ -146,6 +150,7 @@ export const mesDeAsistenciaSchema = z
   .regex(/^[2-9][0-9]{3}-(0[1-9]|1[0-2])$/, 'El mes debe tener el formato AAAA-MM.');
 
 const claseDelRegistroSchema = z.strictObject({ horaInicio: horaSchema, horaFin: horaSchema });
+const recuperacionDelRegistroSchema = z.strictObject({ fechaCerrada: fechaSchema });
 
 /** Una asistencia en la consulta del mes (criterio 31): sin DNI, motivo ni quién la registró. `faltaCubierta`: cubrió la falta de esa clase y fecha. */
 export const registroDeAsistenciaSchema = z.strictObject({
@@ -157,6 +162,8 @@ export const registroDeAsistenciaSchema = z.strictObject({
   metodo: metodoAsistenciaSchema,
   registroPosterior: z.boolean(),
   faltaCubierta: z.boolean(),
+  /** Solo en la asistencia de una recuperación (017b, criterio 34): la fecha de la clase que estaba cerrada. */
+  recuperacion: recuperacionDelRegistroSchema.optional(),
 });
 export type RegistroDeAsistencia = z.infer<typeof registroDeAsistenciaSchema>;
 
@@ -165,6 +172,8 @@ export const registroDeFaltaSchema = z.strictObject({
   tipo: z.literal('FALTA'),
   fecha: fechaSchema,
   clase: claseDelRegistroSchema,
+  /** Solo en la falta de una recuperación (017b, criterio 34). */
+  recuperacion: recuperacionDelRegistroSchema.optional(),
 });
 export type RegistroDeFalta = z.infer<typeof registroDeFaltaSchema>;
 

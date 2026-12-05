@@ -25,8 +25,11 @@ import {
   cierreYaEmpezo,
   claveYaUsada,
   noEncontrado,
+  recuperacionEnElCierre,
+  recuperacionYaEmpezo,
   solicitudInvalida,
 } from './errores';
+import { recuperacionYaEmpezo as ventanaYaEmpezo } from './dominio/recuperacion';
 import {
   leerCierre,
   leerCierresDelRango,
@@ -34,6 +37,8 @@ import {
   leerCierrePorClave,
   leerClasesAfectadas,
   leerParticularesAfectadas,
+  leerRecuperacionesDelCierre,
+  leerRecuperacionesQueSeCruzan,
 } from './lectura';
 
 /** La restricción única que, al chocar, dice que la clave del registro ya se usó (criterio 7). */
@@ -171,6 +176,19 @@ export class CierresService {
     const vigentes = await leerCierresVigentesDelDia(tx, datos.fecha);
     const cruzado = vigentes.find((otro) => seCruzan(nuevo, intervaloDelCierre(otro)));
     if (cruzado !== undefined) throw cierreSuperpuesto(cruzado);
+    // 5b. [017b] Las recuperaciones vigentes de ese día que se cruzan con la franja nueva: el cierre no cierra una recuperación ya asignada (criterio 7).
+    const recuperaciones = await leerRecuperacionesQueSeCruzan(tx, franja);
+    if (recuperaciones.length > 0) {
+      throw recuperacionEnElCierre(
+        recuperaciones.map((recuperacion) => ({
+          cierreId: recuperacion.cierreId,
+          claseId: recuperacion.claseId,
+          fecha: recuperacion.fecha,
+          horaInicio: recuperacion.horaInicio,
+          horaFin: recuperacion.horaFin,
+        })),
+      );
+    }
 
     // 6. El cierre, `VIGENTE`.
     const creados = await tx.cliente.$queryRaw<{ id: string }[]>`
@@ -221,6 +239,11 @@ export class CierresService {
       if (cierre.estado === 'ANULADO') return cierre;
       const ahora = this.reloj.ahora();
       if (yaEmpezo(cierre, ahora)) throw cierreYaEmpezo();
+      // [017b] Si la ventana de una de sus recuperaciones ya empezó (hubo o pudo haber asistencias), el cierre ya no se anula (criterio 9).
+      const recuperaciones = await leerRecuperacionesDelCierre(tx, cierre.id);
+      if (recuperaciones.some((recuperacion) => ventanaYaEmpezo(recuperacion.fecha, recuperacion.horaInicio, ahora))) {
+        throw recuperacionYaEmpezo();
+      }
 
       await tx.cliente.$executeRaw`
         UPDATE cierres

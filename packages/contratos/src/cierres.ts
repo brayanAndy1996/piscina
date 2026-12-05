@@ -142,8 +142,23 @@ export const consultaCierresSchema = z.strictObject({
 });
 export type ConsultaCierres = z.infer<typeof consultaCierresSchema>;
 
-/** Un cierre de la lista, con el número de clases que afecta (0 si está anulado). */
-export const cierreDeLaListaSchema = cierreSchema.extend({ clasesAfectadas: z.number().int().min(0) });
+/**
+ * La recuperación de una clase cerrada (spec 017b, criterio 26): la fecha y la hora de la sesión de reemplazo, en Lima, y cuándo se asignó y se cambió por última vez. Sin ids ni el actor.
+ */
+export const recuperacionSchema = z.strictObject({
+  fecha: fechaSchema,
+  horaInicio: horaTextoSchema,
+  horaFin: horaTextoSchema,
+  asignadaEn: z.iso.datetime(),
+  actualizadaEn: z.iso.datetime(),
+});
+export type Recuperacion = z.infer<typeof recuperacionSchema>;
+
+/** Un cierre de la lista, con el número de clases que afecta (0 si está anulado) y, desde la 017b, cuántas de ellas aún no tienen recuperación. */
+export const cierreDeLaListaSchema = cierreSchema.extend({
+  clasesAfectadas: z.number().int().min(0),
+  clasesSinRecuperacion: z.number().int().min(0).optional(),
+});
 export type CierreDeLaLista = z.infer<typeof cierreDeLaListaSchema>;
 
 /** `GET /api/cierres` (criterio 11): los cierres con fecha en el rango, de los dos estados, como mucho 500. */
@@ -172,6 +187,8 @@ export const claseAfectadaSchema = z.strictObject({
       pagoPendiente: z.boolean(),
     }),
   ),
+  /** La recuperación asignada o `null` si aún no la tiene (017b, criterio 12). */
+  recuperacion: recuperacionSchema.nullable().optional(),
 });
 export type ClaseAfectada = z.infer<typeof claseAfectadaSchema>;
 
@@ -194,3 +211,80 @@ export const detalleCierreSchema = z.strictObject({
   clasesParticulares: z.array(claseParticularAfectadaSchema),
 });
 export type DetalleCierre = z.infer<typeof detalleCierreSchema>;
+
+/**
+ * `PUT /api/cierres/{id}/recuperaciones/{claseId}` (017b, criterio 26): la fecha y la hora en punto de la recuperación y, al cambiarla, el motivo (de 3 a 200 caracteres visibles). Estricto: la hora de
+ * fin la pone la API (una hora después) y la academia y el actor salen de la sesión. Qué fechas y horas valen lo decide la API.
+ */
+export const asignarRecuperacionSchema = z.strictObject({
+  fecha: fechaSchema,
+  horaInicio: horaTextoSchema.refine((hora) => {
+    const entera = horaEnPunto(hora);
+    return entera !== null && entera >= HORA_MINIMA_DE_CIERRE && entera < HORA_MAXIMA_DE_CIERRE;
+  }, 'La hora debe ser una hora en punto de 08:00 a 19:00.'),
+  motivo: motivoDeAnulacionSchema.optional(),
+});
+export type AsignarRecuperacion = z.infer<typeof asignarRecuperacionSchema>;
+
+/** La respuesta del `PUT` de una recuperación. */
+export const respuestaRecuperacionSchema = z.strictObject({ recuperacion: recuperacionSchema });
+export type RespuestaRecuperacion = z.infer<typeof respuestaRecuperacionSchema>;
+
+/** Una clase cerrada en el panel del alumno (criterio 36): sin ids ni el entrenador. */
+const claseDeUnCierreSchema = z.strictObject({
+  diaSemana: z.number().int().min(1).max(7),
+  horaInicio: horaTextoSchema,
+  horaFin: horaTextoSchema,
+  nivel: nivelNatacionSchema,
+});
+
+/** Una ocurrencia cerrada que ve el alumno o el apoderado (criterio 36), con su recuperación (`fecha` y horas, sin ids) o `null` si falta definirla. */
+export const cierreDelAlumnoSchema = z.strictObject({
+  fecha: fechaSchema,
+  todoElDia: z.boolean(),
+  horaInicio: horaTextoSchema.nullable(),
+  horaFin: horaTextoSchema.nullable(),
+  motivo: motivoCierreSchema,
+  detalle: z.string().nullable(),
+  clase: claseDeUnCierreSchema,
+  recuperacion: z
+    .strictObject({ fecha: fechaSchema, horaInicio: horaTextoSchema, horaFin: horaTextoSchema })
+    .nullable(),
+});
+export type CierreDelAlumno = z.infer<typeof cierreDelAlumnoSchema>;
+
+/** `GET /api/mi-panel/cierres` (criterio 36). */
+export const misCierresSchema = z.strictObject({ hoy: fechaSchema, cierres: z.array(cierreDelAlumnoSchema) });
+export type MisCierres = z.infer<typeof misCierresSchema>;
+
+/** Una clase del entrenador afectada por un cierre (criterio 37): su hora, su nivel, cuántos alumnos la tenían en su mensualidad y su recuperación o `null`. Sin nombres de alumnos. */
+export const claseDelEntrenadorCerradaSchema = z.strictObject({
+  diaSemana: z.number().int().min(1).max(7),
+  horaInicio: horaTextoSchema,
+  horaFin: horaTextoSchema,
+  nivel: nivelNatacionSchema,
+  alumnosAfectados: z.number().int().min(0),
+  recuperacion: z
+    .strictObject({ fecha: fechaSchema, horaInicio: horaTextoSchema, horaFin: horaTextoSchema })
+    .nullable(),
+});
+export type ClaseDelEntrenadorCerrada = z.infer<typeof claseDelEntrenadorCerradaSchema>;
+
+/** Un cierre vigente que afecta a clases del entrenador. */
+export const cierreDelEntrenadorSchema = z.strictObject({
+  fecha: fechaSchema,
+  todoElDia: z.boolean(),
+  horaInicio: horaTextoSchema.nullable(),
+  horaFin: horaTextoSchema.nullable(),
+  motivo: motivoCierreSchema,
+  detalle: z.string().nullable(),
+  clases: z.array(claseDelEntrenadorCerradaSchema),
+});
+export type CierreDelEntrenador = z.infer<typeof cierreDelEntrenadorSchema>;
+
+/** `GET /api/mi-horario/cierres` (criterio 37). */
+export const cierresDelEntrenadorSchema = z.strictObject({
+  hoy: fechaSchema,
+  cierres: z.array(cierreDelEntrenadorSchema),
+});
+export type CierresDelEntrenador = z.infer<typeof cierresDelEntrenadorSchema>;
