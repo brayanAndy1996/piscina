@@ -475,6 +475,12 @@ cambia la de faltas.
   de la lista en `backend/test/integracion/cierres/lista-y-detalle.test.ts` suma `clasesSinRecuperacion` (criterio 11), y
   `vaciarCierres()` de `backend/test/utilidades/escenario-cierres.ts` trunca `recuperaciones_cierre, cierres` juntas,
   porque la llave de `recuperaciones_cierre` impide truncar `cierres` sola.
+- **A6 (017b, corrección de preparación, aprobada por Bryan el 05/12/2026).** En `backend/test/integracion/recuperaciones/`:
+  `choque-entrenador.test.ts` siembra la persona antes de la instantánea y usa una particular de 19:30 a 20:00 (la 016
+  exige terminar a las 20:00); `faltas.test.ts` siembra por Yape los dos alumnos del pago antes y después del inicio
+  (la reserva en efectivo vencía en otro mes); `marcar.test.ts` exige la falta legítima del lunes y ninguna del martes;
+  `concurrencia.test.ts` no asume el orden de las respuestas, que PostgreSQL no garantiza. A5 cambió además el otro
+  `TRUNCATE cierres` suelto de `lista-y-detalle.test.ts`, por la misma causa.
 - El test-writer comprueba antes si otra prueba protegida fija la lista de triggers de `asistencias` o `inasistencias`,
   la tabla de validaciones del criterio 7 de la 009, el orden de bloqueos del marcado, las claves de
   `resultadoAsistenciaSchema` o de los registros del mes cuando no hay recuperación, `PREFIJOS_SIN_HEAD`, la lista de
