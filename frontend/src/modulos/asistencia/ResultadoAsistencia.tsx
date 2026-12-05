@@ -4,6 +4,7 @@ import {
   type ClasesDeAsistencia,
   NOMBRE_DIA,
   NOMBRE_NIVEL,
+  type RecuperablesDelEscaneo,
 } from '@aquagestion/contratos';
 import type { ReactNode } from 'react';
 import type { RespuestaDeMarcado } from './hooks';
@@ -44,6 +45,7 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
           <span>Llegó a las {asistencia.horaLlegada}</span>
         </p>
         <LeQuedan clases={clases} />
+        {resultado.recuperables ? <Recuperables recuperables={resultado.recuperables} /> : null}
         {resultado.repetida ? (
           <p className="text-sm">Esta asistencia ya estaba registrada con el mismo intento.</p>
         ) : null}
@@ -59,6 +61,7 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
       <p className="text-lg font-semibold">{MOTIVO_DE_RECHAZO[codigo]}</p>
       {detalle ? <p className="text-base">{detalle}</p> : null}
       {rechazo.clases ? <LeQuedan clases={rechazo.clases} /> : null}
+      {rechazo.recuperables ? <Recuperables recuperables={rechazo.recuperables} /> : null}
     </Tarjeta>
   );
 }
@@ -67,6 +70,15 @@ function LeQuedan({ clases }: { clases: ClasesDeAsistencia }) {
   return (
     <p className="text-lg font-semibold">
       Le quedan {clases.restantes} de {clases.totales}
+    </p>
+  );
+}
+
+/** «Recuperables: 2, vencen el 15/11» (018a, criterio 12): las clases recuperables que tiene disponibles y cuándo vence la primera. Solo viene si tiene. */
+function Recuperables({ recuperables }: { recuperables: RecuperablesDelEscaneo }) {
+  return (
+    <p className="text-lg font-semibold">
+      Recuperables: {recuperables.disponibles}, vencen el {diaYMesCorto(recuperables.vencenEl)}
     </p>
   );
 }

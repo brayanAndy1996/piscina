@@ -9,6 +9,7 @@
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): se suma el sembrador de `public.clases_particulares`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): se suma el sembrador de `public.cierres`, para que la misma prueba de RLS de todas las tablas la cubra. `public.recuperaciones_cierre` entra con la 017b. No se quitó ni se cambió nada más.
 // Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): se suma el sembrador de `public.recuperaciones_cierre`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 018a (spec 018-clases-recuperables, criterio 1 y A1, aprobado por Bryan el 05/12/2026): se suma el sembrador de `public.clases_recuperables`, para que la misma prueba de RLS de todas las tablas la cubra. `public.recuperaciones_agendadas` entra con la 018b. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -439,6 +440,48 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
         `${dos(hora + 2)}:00`,
         registradoPor,
       ],
+      { academiaId },
+    );
+  },
+  // Historia 018a (criterio 1: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Cada llamada crea un alumno nuevo con su matrícula de octubre de 2026 `FINALIZADA` (12 clases, 8 usadas: 4 no usadas), con una clase inactiva y un plan nuevos, y una
+  // habilitación `VIGENTE` de 2 clases de esa matrícula, autorizada el 10/11/2026 por un usuario nuevo de la misma academia, con fecha límite el 30/11/2026 y una clave de idempotencia distinta (ninguna choca con `clases_recuperables_academia_id_clave_idempotencia_key`
+  // ni con `clases_recuperables_una_por_matricula_key`: la matrícula es nueva en cada llamada). La matrícula se siembra `VIGENTE` con su clase y pasa a `FINALIZADA` después (010c, criterio 34: las clases de una matrícula cerrada no se insertan).
+  'public.clases_recuperables': async (academiaId) => {
+    const alumnoId = await crearAlumnoSolo(academiaId);
+    const autorizadoPor = await sembrarUsuarioDeCaja(academiaId);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    const planId = await insertarPlan('propietario', academiaId, {
+      nombre: `sembrado_${randomBytes(8).toString('hex')}`,
+    });
+    const claseId = await insertarClase('propietario', academiaId, entrenadorId, { activo: false });
+    const matriculaId = randomUUID();
+    await insertarFila('propietario', 'matriculas', academiaId, {
+      ...(await filaValida('matriculas', { alumnoId, planId })),
+      id: matriculaId,
+      anio: 2026,
+      mes: 10,
+      fecha_inicio: '2026-10-01',
+      fecha_fin: '2026-10-31',
+      clases_totales: 12,
+      clases_usadas: 8,
+      es_proporcional: false,
+      monto_calculado: '120.00',
+      estado: 'VIGENTE',
+    });
+    await insertarFila('propietario', 'matricula_clases', academiaId, { matricula_id: matriculaId, clase_id: claseId });
+    await ejecutarComo(
+      'propietario',
+      `UPDATE public.matriculas SET estado = 'FINALIZADA'::estado_matricula WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      [academiaId, matriculaId],
+      { academiaId },
+    );
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.clases_recuperables (id, academia_id, alumno_id, matricula_origen_id, cantidad, usadas, fecha_limite, motivo, estado, autorizado_por, autorizado_en,
+                                               clave_idempotencia, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 2, 0, DATE '2026-11-30', 'Sembrada para la prueba', 'VIGENTE'::estado_clase_recuperable, $5::uuid,
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', $6::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, alumnoId, matriculaId, autorizadoPor, randomUUID()],
       { academiaId },
     );
   },

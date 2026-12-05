@@ -14,6 +14,9 @@ import { describe, expect, it } from 'vitest';
 //
 // Actualizada por la 007 (spec 007-pagos, DT-12 y criterio 8): suma la fila `AJUSTAR_MONTO_COBRO` con `ADMIN: 'TODO'` y nada más (de 25 a
 // 26 filas): solo el administrador ajusta el monto de un cobro (RN-25); la secretaria no. No se quitó ni se cambió nada de lo anterior.
+//
+// Actualizada por la 018a (spec 018-clases-recuperables, criterio 2 y A2, aprobado por Bryan el 05/12/2026): suma las filas `HABILITAR_CLASES_RECUPERABLES` con `ADMIN: 'TODO'` y `AGENDAR_RECUPERACION` con `ADMIN: 'TODO'` y `SECRETARIA: 'TODO'` (de 26 a 28 filas):
+// solo el administrador habilita clases recuperables (HU-35) y el administrador y la secretaria agendan la recuperación (HU-36); el entrenador y el alumno no. No se quitó ni se cambió nada de lo anterior.
 
 type Rol = 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO';
 type Alcance = 'TODO' | 'SUS_ALUMNOS' | 'SUS_CLASES' | 'PROPIO' | 'SU_CAJA' | 'LOS_QUE_SUBE' | 'ALUMNOS';
@@ -79,6 +82,8 @@ const MATRIZ_ESPERADA: Readonly<Record<string, Fila>> = {
   CONFIGURAR_ACADEMIA: { ADMIN: 'TODO' },
   REABRIR_CAJA: { ADMIN: 'TODO' },
   AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO' },
+  HABILITAR_CLASES_RECUPERABLES: { ADMIN: 'TODO' },
+  AGENDAR_RECUPERACION: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
 };
 
 const PERMISOS_ESPERADOS = Object.keys(MATRIZ_ESPERADA).sort();
@@ -89,8 +94,8 @@ function sinVacias(fila: Fila | undefined): Fila {
 }
 
 describe('criterio 26: matriz de permisos', () => {
-  it('criterio 26: la tabla esperada tiene las 26 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, REABRIR_CAJA de la 006 y AJUSTAR_MONTO_COBRO de la 007)', () => {
-    expect(PERMISOS_ESPERADOS).toHaveLength(26);
+  it('criterio 26: la tabla esperada tiene las 28 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, REABRIR_CAJA de la 006, AJUSTAR_MONTO_COBRO de la 007 y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018)', () => {
+    expect(PERMISOS_ESPERADOS).toHaveLength(28);
   });
 
   it('criterio 26: ROLES_USUARIO son exactamente ADMIN, SECRETARIA, ENTRENADOR y ALUMNO', async () => {
@@ -107,7 +112,7 @@ describe('criterio 26: matriz de permisos', () => {
     );
   });
 
-  it('criterio 26: PERMISOS y las claves de MATRIZ_PERMISOS son exactamente los 26 permisos del contrato, sin repetir', async () => {
+  it('criterio 26: PERMISOS y las claves de MATRIZ_PERMISOS son exactamente los 28 permisos del contrato, sin repetir', async () => {
     const { PERMISOS, MATRIZ_PERMISOS } = await cargar();
 
     expect([...PERMISOS].sort()).toEqual(PERMISOS_ESPERADOS);

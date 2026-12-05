@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
+import { recuperablesDelEscaneoSchema } from './recuperables';
 import { textoVisibleSchema } from './texto';
 
 /**
@@ -129,6 +130,8 @@ export const resultadoAsistenciaSchema = z.strictObject({
   recuperacion: z
     .strictObject({ fecha: fechaSchema, horaInicio: horaSchema, horaFin: horaSchema, fechaCerrada: fechaSchema })
     .optional(),
+  /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12): cuántas y cuándo vence la primera. Sin ellas, la clave no aparece. */
+  recuperables: recuperablesDelEscaneoSchema.optional(),
 });
 export type ResultadoAsistencia = z.infer<typeof resultadoAsistenciaSchema>;
 
@@ -141,6 +144,8 @@ export const rechazoAsistenciaSchema = z.strictObject({
     .strictObject({ horaLlegada: horaSchema, estadoLlegada: estadoLlegadaSchema, metodo: metodoAsistenciaSchema })
     .nullable(),
   clases: clasesDeAsistenciaSchema.nullable(),
+  /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12). Sin ellas, la clave no aparece. */
+  recuperables: recuperablesDelEscaneoSchema.optional(),
 });
 export type RechazoAsistencia = z.infer<typeof rechazoAsistenciaSchema>;
 

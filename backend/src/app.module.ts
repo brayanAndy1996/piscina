@@ -27,6 +27,7 @@ import { MultimediaModule, TareasMultimediaModule } from './modulos/multimedia';
 import { DescuentosModule } from './modulos/descuentos';
 import { PagosModule } from './modulos/pagos';
 import { PanelAlumnoModule } from './modulos/panel-alumno';
+import { RecuperablesModule } from './modulos/recuperables';
 import { PanelEntrenadorModule } from './modulos/panel-entrenador';
 import { PlanesModule } from './modulos/planes';
 import { SaludModule } from './modulos/salud/salud.module';
@@ -71,6 +72,7 @@ export class AppModule {
         PagosModule,
         ClasesParticularesModule,
         CierresModule,
+        RecuperablesModule,
         AlumnosModule,
         AsistenciaModule,
         MensualidadesModule,

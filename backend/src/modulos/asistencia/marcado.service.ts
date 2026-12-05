@@ -4,6 +4,7 @@ import {
   type CodigoRechazoAsistencia,
   type MetodoAsistencia,
   rechazoAsistenciaSchema,
+  type RecuperablesDelEscaneo,
   type ResultadoAsistencia,
   resultadoAsistenciaSchema,
   tokenDelContenidoQr,
@@ -20,6 +21,7 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, leerCierresVigentesDelDia, ocurrenciaCerrada } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { resumenParaElEscaneo } from '../recuperables';
 import { asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
 import { decidirMarcado, decidirPosterior } from './dominio/validaciones';
 import { diaIsoEnLima, instanteEnLima } from './dominio/ventana';
@@ -90,6 +92,8 @@ type SalidaDeLaTransaccion =
       readonly clases: ClasesDeLaMatricula;
       /** Solo en una recuperación (017b, criterio 29). */
       readonly recuperacion?: ResultadoAsistencia['recuperacion'];
+      /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12). */
+      readonly recuperables?: RecuperablesDelEscaneo;
     }
   | {
       readonly tipo: 'RECHAZO';
@@ -102,6 +106,8 @@ type SalidaDeLaTransaccion =
         metodo: MetodoAsistencia;
       } | null;
       readonly clases: ClasesDeLaMatricula | null;
+      /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12). */
+      readonly recuperables?: RecuperablesDelEscaneo;
     };
 
 /**
@@ -127,6 +133,9 @@ type SalidaDeLaTransaccion =
  * arma el 201, el 200 o el 409 con `detalles`. Un choque de unicidad (`asistencias_un_dia_key` o la clave) se resuelve con el nombre de la
  * restricción, después del `ROLLBACK`, volviendo a decidir con lo que la otra transacción confirmó. No audita: la fila ya dice quién, cuándo y
  * cómo (criterio 18); el posterior sí. Nunca se escribe en el registro técnico el contenido del QR, el token ni el DNI (criterio 17).
+ *
+ * Desde la 018a (criterio 14), un escaneo que no es posterior (registro o rechazo) lleva `recuperables` (lectura de solo lectura con «hoy» de Lima, tomada después de «ahora»): no decide nada ni
+ * cambia el resultado, solo informa las clases recuperables vigentes del alumno.
  */
 @Injectable()
 export class MarcadoService {
@@ -209,6 +218,8 @@ export class MarcadoService {
     const ahora = this.reloj.ahora();
     const hoy = hoyEnLima(ahora);
     const dia = entrada.tipo === 'POSTERIOR' ? entrada.fecha : hoy;
+    // 018a (criterio 12): lo que muestra el escaneo de las clases recuperables del alumno, leído después de «ahora» y sin tomar bloqueos; no cambia ningún código ni el orden de las validaciones.
+    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, hoy);
     const matricula = bloqueada && cubreElDia(bloqueada, dia) ? bloqueada : null;
     const configuracion = await leerConfiguracion(tx, { registro: this.registro });
     const asistenciasDelDia = await leerAsistenciasDelDia(tx, alumno.id, dia);
@@ -278,6 +289,7 @@ export class MarcadoService {
             }
           : null,
         clases: matricula ? contar(matricula.clases_usadas, matricula.clases_totales) : null,
+        ...(recuperables === null ? {} : { recuperables }),
       };
     }
 
@@ -346,6 +358,7 @@ export class MarcadoService {
       clase: datosDeLaClase({ ...clase, hora_inicio: clase.clase_hora_inicio, hora_fin: clase.clase_hora_fin }),
       clases: contar(despues.clases_usadas, despues.clases_totales),
       ...(clase.tipo === 'RECUPERACION' ? { recuperacion: recuperacionDeLaSesion(clase, dia) } : {}),
+      ...(recuperables === null ? {} : { recuperables }),
     };
   }
 
@@ -385,6 +398,8 @@ export class MarcadoService {
     // Una asistencia de recuperación repite con la clave `recuperacion` (017b, criterio 29): las horas y la fecha cerrada son las de la recuperación de esa clase y fecha.
     const recuperada =
       previa.tipo === 'RECUPERACION' ? await leerRecuperacionDeLaAsistencia(tx, previa.clase_id, previa.fecha) : null;
+    // 018a (criterio 12): el 200 de un reintento lleva lo mismo que el 201 (las recuperables de hoy), sin tomar bloqueos.
+    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, hoyEnLima(this.reloj.ahora()));
     return {
       tipo: 'REGISTRO',
       alumno,
@@ -410,6 +425,7 @@ export class MarcadoService {
               fechaCerrada: recuperada.fecha_cerrada,
             },
           }),
+      ...(recuperables === null ? {} : { recuperables }),
     };
   }
 
@@ -430,6 +446,7 @@ export class MarcadoService {
         claseDeHoy: salida.claseDeHoy,
         asistenciaDeHoy: salida.asistenciaDeHoy,
         clases: salida.clases,
+        ...(salida.recuperables === undefined ? {} : { recuperables: salida.recuperables }),
       });
       throw rechazoDeAsistencia(salida.codigo, detalles);
     }
@@ -440,6 +457,7 @@ export class MarcadoService {
       clases: salida.clases,
       repetida: !salida.creado,
       ...(salida.recuperacion === undefined ? {} : { recuperacion: salida.recuperacion }),
+      ...(salida.recuperables === undefined ? {} : { recuperables: salida.recuperables }),
     });
     return { resultado, creado: salida.creado };
   }

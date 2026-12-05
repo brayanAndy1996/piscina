@@ -1,5 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 007 (spec 007-pagos, DT-12 y criterio 8): la matriz pasa de 25 a 26 filas con `AJUSTAR_MONTO_COBRO` (solo ADMIN); solo cambia el conteo de la matriz.
+// Actualizada por la 018a (spec 018-clases-recuperables, criterio 2 y A2, aprobado por Bryan el 05/12/2026): la matriz pasa de 26 a 28 filas con `HABILITAR_CLASES_RECUPERABLES` (solo ADMIN) y `AGENDAR_RECUPERACION` (ADMIN y SECRETARIA); solo cambia el conteo de la matriz.
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -370,7 +371,8 @@ describe('criterio 7 (006b): permisos del historial, el detalle y el PDF', () =>
       const matriz = MATRIZ_PERMISOS as Readonly<Record<string, unknown>>;
 
       expect(matriz['VER_REPORTES_FINANCIEROS']).toEqual({ ADMIN: 'TODO', SECRETARIA: 'SU_CAJA' });
-      expect(Object.keys(matriz)).toHaveLength(26);
+      // Historia 018a (A2): la matriz suma HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION (de 26 a 28).
+      expect(Object.keys(matriz)).toHaveLength(28);
     });
   });
 });

@@ -1612,6 +1612,54 @@ npm run dev
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
 
+## Probar las clases recuperables
+
+La historia 018a (HU-35) deja al administrador habilitar, para un alumno, las clases que no usó el mes anterior: cuántas, hasta cuándo y por qué. Esas clases se ven en la ficha del alumno, en el escaneo (**Recuperables: 2, vencen el 31/12**) y en su panel, si tiene cuenta. Todavía no se agendan en otra clase: eso es la 018b. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 018a tiene una migración nueva, `20261208120000_clases_recuperables`. `npm run db:preparar` la aplica a las dos bases y después corre la semilla.
+- Hace falta `npm ci` porque `schema.prisma` cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
+- Repetir la semilla no vuelve a crear a la alumna de ejemplo ni pisa lo que hayas hecho con ella, por ejemplo anular su habilitación. Si la creaste con una versión anterior de esta rama, puede aparecer como alumna activa, porque la semilla no la cambia después de crearla. Para empezar de cero, ver «Borrar la base de desarrollo y empezar de cero».
+
+**La alumna de ejemplo** de `delfines` es inventada (`backend/prisma/seed.ts`): **Camila Sofía Huamán Torres**, DNI `20000004`, con la mensualidad vencida (`ALUMNO_VENCIDO`) y el plan de 3 veces por semana. Su matrícula del mes anterior está cerrada: usó 8 de 12 clases y no usó 4. Ya tiene una habilitación de **2 clases**, con el motivo «Clases perdidas por enfermedad (ejemplo)» y fecha límite el último día del mes en que sembraste la base. La semilla no deja auditoría. Los ejemplos de esta sección suponen que sembraste en diciembre de 2026: noviembre es el mes anterior y el vencimiento es el 31/12/2026.
+
+**1. Ver la ficha de Camila.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el inicio del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. Se abre su ficha con la sección **Clases recuperables**: «Mes anterior (noviembre de 2026): usó 8 de 12 clases · no usó 4.» y, debajo, «2 clases de noviembre de 2026» con la insignia **Vigente**, «Usadas: 0 · Disponibles: 2», «Vence el 31/12/2026.», el motivo, quién la autorizó y cuándo, y el botón **Anular**.
+
+**No aparece «Habilitar».** Como noviembre ya tiene una habilitación vigente, la web no ofrece el botón, y no explica por qué no está. Para probar habilitar, primero anula la habilitación (paso 2).
+
+**2. Anular.** Pulsa **Anular** en la habilitación. En **Anular clases recuperables**, escribe un **Motivo de la anulación** de 3 a 200 caracteres, por ejemplo «Prueba de anular», y pulsa **Confirmar anulación**. La sección dice «Se anularon las 2 clases recuperables de noviembre de 2026.», la habilitación pasa a **Anulada** con la fecha y el motivo de la anulación, y aparece **Habilitar**. La anulación queda en la auditoría. Como en esta entrega nada suma clases usadas (eso lo hace la agenda, 018b), anular siempre se puede desde la web.
+
+**3. Habilitar de nuevo.** Pulsa **Habilitar**. En **Habilitar clases recuperables**, el diálogo dice «Alumno: Camila Sofía Huamán Torres. De noviembre de 2026 no usó 4 clases de 12.». Deja **Cantidad de clases** en 4 o escribe 3; elige una **Fecha límite** entre hoy y el último día del mes siguiente (el diálogo dice hasta cuándo); escribe el **Motivo** de 3 a 200 caracteres, por ejemplo «Estuvo enfermo todo el mes», y pulsa **Habilitar clases**. La sección dice «Se habilitaron 4 clases recuperables, hasta el…» con la fecha que elegiste, y el alumno y su apoderado verán ese motivo.
+
+**4. Los errores que puedes provocar.** La web los muestra junto al campo que falla:
+
+- **Cantidad de clases** mayor que 4: «Solo puedes habilitar hasta 4 clases: son las que el alumno no usó el mes anterior.»
+- **Cantidad de clases** vacía: «Escribe cuántas clases habilitas.»
+- **Fecha límite** vacía: «Elige la fecha límite.»
+- **Fecha límite** fuera de lo permitido, por ejemplo el 01/02/2027: «La fecha límite debe estar entre el DD/MM/AAAA y el 31/01/2027.», donde la primera fecha es hoy.
+- **Motivo** vacío: «Escribe el motivo (de 3 a 200 caracteres).»
+- **Dos pestañas:** si abres **Habilitar** en dos pestañas y confirmas en las dos, la segunda muestra en el diálogo «Las clases no usadas del mes anterior ya están habilitadas. Si necesitas cambiarlas, anula la habilitación y crea otra. Actualizamos la página.», y ya no deja enviar: hay que cerrarlo.
+
+**Lo que ve la secretaria.** Entra como la secretaria (DNI `10000002`) y busca a Camila como en el paso 1. La sección **Clases recuperables** muestra el mes anterior y la habilitación, pero no tiene **Habilitar** ni **Anular**.
+
+**5. El escaneo.** Camila no tiene carnet ni QR: el QR solo existe con el pago confirmado (ver «Probar el carnet y el QR»), así que la lectora no tiene qué leer. Para ver la línea del escaneo, usa el registro manual: entra como el administrador o la secretaria, pulsa **Asistencia** en el inicio del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La API rechaza la marca (por ejemplo, con «No tiene una mensualidad vigente.») y, en la tarjeta del rechazo, aparece **Recuperables: 2, vencen el 31/12**. Esa línea muestra lo que hay en ese momento: si cambiaste la habilitación en los pasos 2 y 3, muestra los valores nuevos. Un rechazo no registra nada. Si no aparece la línea, avísalo.
+
+**6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y ninguna cuenta de ejemplo está ligada a un alumno (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador habilita y anula, que la secretaria no ve los botones, que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
+
+**7. Otras comprobaciones**
+
+- Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run e2e`.
+- Las reglas de la base (la cantidad, una sola habilitación vigente por matrícula y el límite de las clases usadas) las cubren las pruebas de integración, no la web.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
+
 ## Día a día
 
 Cada vez que vuelvas a trabajar, abre PowerShell y ejecuta, en este orden:

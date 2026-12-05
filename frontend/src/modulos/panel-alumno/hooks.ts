@@ -10,6 +10,7 @@ export function useClavesMiPanel() {
     resumen: [...base, 'resumen'] as const,
     asistencia: (mes: string) => [...base, 'asistencia', mes] as const,
     cierres: [...base, 'cierres'] as const,
+    recuperables: [...base, 'clases-recuperables'] as const,
   };
 }
 
@@ -41,6 +42,17 @@ export function useMisCierres() {
   return useQuery({
     queryKey: claves.cierres,
     queryFn: api.obtenerMisCierres,
+    retry: false,
+    refetchOnMount: 'always',
+  });
+}
+
+/** Las clases recuperables del alumno (018a). Siempre se vuelve a pedir al entrar: el administrador las habilita en cualquier momento y vencen con el día. */
+export function useMisRecuperables() {
+  const claves = useClavesMiPanel();
+  return useQuery({
+    queryKey: claves.recuperables,
+    queryFn: api.obtenerMisRecuperables,
     retry: false,
     refetchOnMount: 'always',
   });
