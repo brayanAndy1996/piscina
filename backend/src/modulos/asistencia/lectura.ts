@@ -1,5 +1,7 @@
 import type { NivelNatacion } from '@aquagestion/contratos';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { ocurrenciaIncluida } from './dominio/validaciones';
+import { instanteEnLima } from './dominio/ventana';
 
 /**
  * Lecturas del marcado de asistencia (spec 009a), sin Nest, con la `tx` de quien llama. Las dos que bloquean (`bloquearAlumno…` y
@@ -62,6 +64,8 @@ export interface SesionDelDia extends FilaDeClase {
   /** Las horas de la clase misma (en una normal, las mismas de `hora_inicio` y `hora_fin`): lo que la respuesta dice de la clase. */
   clase_hora_inicio: string;
   clase_hora_fin: string;
+  /** Solo de la clase normal: su ocurrencia de ese día está incluida en la mensualidad (inicio posterior a la creación de la matrícula y a cuando la clase entró, 010c). La recuperación siempre lo está (se lee así). */
+  incluida: boolean;
 }
 
 /**
@@ -185,6 +189,8 @@ export async function leerSesionesDelDia(
   diaIso: number,
 ): Promise<SesionDelDia[]> {
   const normales = await leerClasesDelDia(tx, matriculaId, diaIso);
+  const [creada] = await tx.cliente.$queryRaw<{ creado_en: Date }[]>`
+    SELECT creado_en FROM matriculas WHERE academia_id = ${tx.academiaId}::uuid AND id = ${matriculaId}::uuid`;
   const recuperaciones = await tx.cliente.$queryRaw<
     (FilaDeClase & { fecha_cerrada: string; clase_hora_inicio: string; clase_hora_fin: string })[]
   >`
@@ -201,14 +207,19 @@ export async function leerSesionesDelDia(
        AND (mc.agregada_en IS NULL OR ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > mc.agregada_en)
      ORDER BY r.hora_inicio, z.fecha, c.id`;
   return [
-    ...normales.map((clase) => ({
-      ...clase,
-      tipo: 'NORMAL' as const,
-      fecha_cerrada: null,
-      clase_hora_inicio: clase.hora_inicio,
-      clase_hora_fin: clase.hora_fin,
-    })),
-    ...recuperaciones.map((sesion) => ({ ...sesion, tipo: 'RECUPERACION' as const })),
+    ...normales.map((clase) => {
+      return {
+        ...clase,
+        tipo: 'NORMAL' as const,
+        fecha_cerrada: null,
+        clase_hora_inicio: clase.hora_inicio,
+        clase_hora_fin: clase.hora_fin,
+        incluida:
+          creada === undefined ||
+          ocurrenciaIncluida(instanteEnLima(dia, clase.hora_inicio), creada.creado_en, clase.agregada_en),
+      };
+    }),
+    ...recuperaciones.map((sesion) => ({ ...sesion, tipo: 'RECUPERACION' as const, incluida: true })),
   ].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
 }
 

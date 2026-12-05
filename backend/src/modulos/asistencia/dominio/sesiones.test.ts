@@ -22,6 +22,7 @@ const recuperacion = (id: string, inicio: string, fin: string): SesionParaElegir
   hora_inicio: inicio,
   hora_fin: fin,
 });
+const noIncluida = (sesion: SesionParaElegir): SesionParaElegir => ({ ...sesion, incluida: false });
 const asistencia = (tipo: AsistenciaParaComparar['tipo'], claseId: string | null): AsistenciaParaComparar => ({
   tipo,
   clase_id: claseId,
@@ -50,6 +51,37 @@ describe('elegirSesion', () => {
   it('P-1: con dos que contienen el instante, gana la primera de la lista (la clase normal)', () => {
     const recuperada = recuperacion('lunes', '18:00', '19:00');
     expect(elegirSesion([miercoles, recuperada], DIA, en('18:30'))).toBe(miercoles);
+  });
+});
+
+describe('elegirSesion con la clase normal no incluida (ronda 2, B-2)', () => {
+  it('a la misma hora que una recuperación, cede ante ella aunque sea la primera de la lista', () => {
+    const delMiercoles = noIncluida(normal('miercoles', '18:00', '19:00'));
+    const recuperada = recuperacion('lunes', '18:00', '19:00');
+    expect(elegirSesion([delMiercoles, recuperada], DIA, en('18:30'))).toBe(recuperada);
+    expect(elegirSesion([delMiercoles, recuperada], DIA, en('14:00'))).toBe(recuperada);
+  });
+
+  it('con dos recuperaciones a esa hora gana la primera (la de fecha cerrada más antigua)', () => {
+    const delMiercoles = noIncluida(normal('miercoles', '18:00', '19:00'));
+    const primera = recuperacion('viernes', '18:00', '19:00');
+    const segunda = recuperacion('lunes', '18:00', '19:00');
+    expect(elegirSesion([delMiercoles, primera, segunda], DIA, en('18:30'))).toBe(primera);
+  });
+
+  it('sola (sin recuperación a esa hora) se elige igual, para que el marcado responda CLASE_NO_INCLUIDA', () => {
+    const delMiercoles = noIncluida(normal('miercoles', '18:00', '19:00'));
+    const otraHora = recuperacion('lunes', '10:00', '11:00');
+    expect(elegirSesion([delMiercoles], DIA, en('18:30'))).toBe(delMiercoles);
+    expect(elegirSesion([otraHora, delMiercoles], DIA, en('18:30'))).toBe(delMiercoles);
+  });
+
+  it('incluida (o sin el dato) conserva la preferencia de P-1 por la clase normal', () => {
+    const incluida = { ...normal('miercoles', '18:00', '19:00'), incluida: true };
+    const sinDato = normal('jueves', '18:00', '19:00');
+    const recuperada = recuperacion('lunes', '18:00', '19:00');
+    expect(elegirSesion([incluida, recuperada], DIA, en('18:30'))).toBe(incluida);
+    expect(elegirSesion([sinDato, recuperada], DIA, en('18:30'))).toBe(sinDato);
   });
 });
 

@@ -15,6 +15,8 @@ export interface SesionParaElegir {
   /** `HH:MM`: el inicio de la sesión (el de la recuperación, no el de su clase). */
   readonly hora_inicio: string;
   readonly hora_fin: string;
+  /** Solo de la clase normal: ¿su ocurrencia de ese día está incluida en la mensualidad? (`false` si la clase entró después de empezar, 010c). Sin dato, se toma por incluida. */
+  readonly incluida?: boolean;
 }
 
 /** Lo que estas funciones saben de una asistencia del día (ya sin las `PARTICULAR`). */
@@ -25,17 +27,26 @@ export interface AsistenciaParaComparar {
 
 /**
  * La sesión del día cuya ventana contiene `instante` (DT-17); si ninguna lo contiene, la primera. `null` sin sesión ese día. `sesiones` llega de la más temprana a la más tarde y, a igual hora, la clase
- * normal primero y luego las recuperaciones por fecha cerrada y `clase_id` (P-1): con dos que contienen `instante`, gana la primera.
+ * normal primero y luego las recuperaciones por fecha cerrada y `clase_id` (P-1): con dos que contienen `instante`, gana la primera. P-1 solo prefiere la clase normal si su ocurrencia está incluida en la
+ * mensualidad: una normal no incluida (`incluida === false`) que comparte hora de inicio con una recuperación cede ante ella (B-2); sola, se queda para que el marcado responda `CLASE_NO_INCLUIDA`.
  */
 export function elegirSesion<S extends SesionParaElegir>(
   sesiones: readonly S[],
   dia: string,
   instante: Date,
 ): S | null {
-  const enCurso = sesiones.find((sesion) =>
+  const validas = sesiones.filter(
+    (sesion) =>
+      !(
+        sesion.tipo === 'NORMAL' &&
+        sesion.incluida === false &&
+        sesiones.some((otra) => otra.tipo === 'RECUPERACION' && otra.hora_inicio === sesion.hora_inicio)
+      ),
+  );
+  const enCurso = validas.find((sesion) =>
     dentroDeLaVentana(instante, ventanaDeLaClase(dia, sesion.hora_inicio, sesion.hora_fin)),
   );
-  return enCurso ?? sesiones[0] ?? null;
+  return enCurso ?? validas[0] ?? null;
 }
 
 /** ¿Esta asistencia es la de esta sesión? (la normal: la que no es `PARTICULAR` ni `RECUPERACION`; la recuperación: la `RECUPERACION` de su clase). */
