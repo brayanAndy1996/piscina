@@ -27,8 +27,8 @@ Dos entregas de ruta crítica (propuesta, DR-14), sobre la 017 en `main`:
     `resumenParaElEscaneo(tx, alumnoId, hoy)` (la suma de disponibles y la fecha más próxima, criterio 12), exportada en
     `index.ts`;
   - `recuperables.service.ts` (habilitar y anular, con su auditoría), `recuperables.controller.ts`
-    (`@Controller('clases-recuperables')`) y `recuperables-alumno.controller.ts` (`@Controller('alumnos')`,
-    `:id/clases-recuperables`), `errores.ts`, `recuperables.module.ts` (en `app.module.ts`) e `index.ts`.
+    (`@Controller('clases-recuperables')`) y, en el mismo archivo, `RecuperablesDelAlumnoController` (`@Controller('alumnos')`,
+    `:id/clases-recuperables`); `errores.ts`, `recuperables.module.ts` (en `app.module.ts`) e `index.ts`.
 - `backend/src/modulos/asistencia/marcado.service.ts`: después de «ahora», `resumenParaElEscaneo` y la clave
   `recuperables` en la salida de registro y de rechazo (no cambia la decisión).
 - `backend/src/modulos/panel-alumno/mi-panel.controller.ts`: `GET clases-recuperables` (criterio 13).
@@ -36,7 +36,7 @@ Dos entregas de ruta crítica (propuesta, DR-14), sobre la 017 en `main`:
 - `frontend/src/modulos/recuperables/` (nuevo: `SeccionRecuperables.tsx`, `DialogoHabilitar.tsx`, `DialogoAnular.tsx`,
   `api.ts`, `hooks.ts`, `claves.ts`, `mensajes.ts`); la ficha `frontend/src/modulos/alumnos/` la incluye;
   `asistencia/ResultadoAsistencia.tsx` («Recuperables: N, vencen el …»); `panel-alumno/` (`MisRecuperables.tsx`).
-- `backend/prisma/seed.ts`, `e2e/pruebas/clases-recuperables.spec.ts` y `e2e/utilidades/sembrar-recuperables.ts`.
+- `backend/prisma/seed.ts`, `e2e/pruebas/clases-recuperables.spec.ts` y `e2e/utilidades/sembrar-clases-recuperables.ts`.
 - Pruebas protegidas que cambian: A1 (primera parte) y A2.
 
 ### 018b
@@ -243,6 +243,7 @@ END IF;
 | DT-21. Formatos de la API de la 018a: `mes` y `mesOrigen` en `AAAA-MM`; `hoy`, `fechaLimite`, `desde`, `hasta` y `vencenEl` en `AAAA-MM-DD`; `autorizadoEn` y `anulacion.en` como instantes ISO. | Fechas como instantes. | Las fijan las pruebas protegidas de la 018a (T3 a T7); son las del resto de la API. |
 | DT-22. `autorizado_en` es el instante de la app; `anulado_en` es max(ahora, `autorizado_en`). Anular una habilitación ya `ANULADA` devuelve la anulación original, sin otra auditoría. | 409 al anular dos veces. | Idempotencia de la escritura y reloj de la app por detrás, como F-1 de la 017a. |
 | DT-23. Orden de los listados: la ficha, de la más nueva a la más vieja; el panel, por fecha límite ascendente y, en empate, por mes de origen. `mesAnterior` es nulo sin matrícula `VIGENTE` o `FINALIZADA` de M−1 (una `CANCELADA` no cuenta) y `habilitable` no mira la fecha límite. | Otro orden. | Lo fijan las pruebas protegidas de la 018a; lo que vence antes se ve primero. |
+| DT-24. La fecha corta del escaneo va sin ceros a la izquierda, «5/1» y no «05/01», como en la 017 (`diaYMesCorto`): en el resultado y en el rechazo de `/panel/asistencia`. | Con ceros a la izquierda. | Lo pide el orquestador, como en la 017; lo fija la prueba de la web («vencen el 5/1» en `Recuperables.test.tsx`). |
 
 ## Migraciones
 

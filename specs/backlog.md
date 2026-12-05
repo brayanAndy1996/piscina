@@ -432,7 +432,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 015 | Códigos de descuento | Sí | ✅ |
 | 016 | Clases particulares | En parte | ✅ |
 | 017 | Días de cierre y recuperación | En parte | ✅ |
-| 018 | Clases recuperables y agenda de recuperación | En parte | ⬜ |
+| 018 | Clases recuperables y agenda de recuperación | En parte | 🟨 |
 | 019 | Pagos a entrenadores | En parte | ⬜ |
 | 020 | Asistencia autorizada en otro horario | En parte | ⬜ |
 
@@ -531,6 +531,12 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Comentario de la semilla (baja, cosmética).** `backend/prisma/seed.ts` dice «Falta definir» para las clases sin recuperación, pero la web dice «Recuperación por definir». Corregir el comentario la próxima vez que se toque la semilla.
     - **Correcciones de la ronda 2.** M-1 y B-2 se corrigieron en `525f45b`; los retoques del revisor, en `7a51caa`.
 - **018:** HU-35, HU-36, RN-23, RN-24. Lo crítico: aforo y descuento de clases recuperables.
+  - Estado: la 018a construida el 05/12/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-14; A1 y A2; DT-1 a DT-24 del plan), en [`specs/018-clases-recuperables/`](018-clases-recuperables/spec.md). Pendiente de unirse a `main`. Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](018-clases-recuperables/rondas.md)): M-1 (media) y B-2 (baja) quedan como deuda, y B-1 (baja: la alumna de la semilla con la mensualidad vencida) se corrigió en `9e30700`. La revisión se corrigió en `10c3911`. Suite completa en `9e30700`: Vitest, 25 019 pasan, 0 fallan y 95 se saltan; E2E, 23 de 23; lint, prettier y tipos pasan. La 018 sigue en 🟨 (sin ✅): la 018b (agenda, criterios 19 a 42) va en su propio PR, y el ✅ va al unir la última entrega.
+  - **Deuda de la 018a** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
+    - **M-1 (ronda 1, media).** Una matrícula `FINALIZADA` puede cambiar `clases_usadas` o `estado` por escritura directa en la base después de habilitar. Rompe la defensa en la base de DT-18 («la base impide habilitar más de lo no usado»). Ninguna ruta de la API lo hace: `clases_usadas` solo sube en la matrícula del día, y solo el cierre de mes pasa una matrícula a `FINALIZADA`. Propuesta: un trigger en `matriculas` que rechace con 23514 cambiar el estado de una `FINALIZADA` o su `clases_usadas`, al menos mientras tenga una habilitación `VIGENTE`.
+    - **B-2 (ronda 1, baja).** El escaneo de un alumno `INACTIVO` devuelve `recuperables` en los `detalles` del 409 `ALUMNO_INACTIVO`. Cumple la letra del criterio 12, pero recepción ve «Recuperables: 2» de un alumno que no puede usarlas (DR-8). Propuesta: omitir la clave con ese código.
+    - **Aviso para la 018b (sospecha, no es falla de la 018a).** Una habilitación `VIGENTE` cuya fecha límite ya pasó sigue dando `YA_HABILITADAS` para su matrícula, y para habilitar otra hay que anularla. Con un uso ya no se puede anular (`RECUPERABLES_CON_USO`), así que las no usadas que quedan de ese mes se pierden. Es coherente con DR-4, pero Bryan debe saberlo antes de la 018b.
+    - **Sugerencias del revisor no aplicadas (bajas).** Mapear explícitamente el segundo 23505 del reintento de habilitar (hoy se relanza tal cual); validar la cantidad en el cliente; explicar en la ficha por qué no aparece «Habilitar». Las aplicadas están en `10c3911`.
 - **019:** HU-39, RN-31, RN-35, D-02. Lo crítico: el egreso de caja.
   - Desde 006a: el pago a un entrenador "desde caja" es un egreso de la caja abierta del día con `registrarEgresoEnCaja`
     (criterios 19 a 22 de 006: no entra a una caja cerrada ni de otro día, no supera el efectivo, idempotente con clave),

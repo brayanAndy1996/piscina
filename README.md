@@ -463,6 +463,18 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** la clase recuperable por alumno y su agenda en otra clase con cupo (018), asistir a la recuperación de otra clase o en otro horario (020), y la recuperación por alumno, con otro entrenador o de otra duración (DR-7). La deuda de la 017b está en `specs/backlog.md`.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las recuperaciones» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
+**018a · Clases recuperables** está implementada (05/12/2026), en su propio PR, pendiente de unirse a `main`. Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+
+- **Habilitar las clases no usadas del mes anterior:** en la ficha de un alumno, el administrador habilita cuántas (como máximo, las no usadas), hasta qué fecha (de hoy al último día del mes siguiente) y por qué. Solo hay una habilitación vigente por mes; para cambiarla, se anula y se habilita otra.
+- **Anular:** con un motivo, y queda en la auditoría.
+- **Vencimiento:** desde el día siguiente a la fecha límite, las clases que sobran dejan de estar disponibles. No hay ninguna tarea programada: se calcula al leer, con la fecha de Lima.
+- **Verlas:** la secretaria y el administrador las ven en la ficha del alumno. Al escanear, el resultado dice «Recuperables: 2, vencen el 15/12».
+- **El alumno y su apoderado** las ven en su panel, en solo lectura, sin ids ni quién las autorizó.
+- **Lo que la base garantiza:** nunca más clases habilitadas que las no usadas de la matrícula de origen, una sola habilitación vigente por matrícula, y que una habilitación no cambia salvo sus clases usadas (de una en una) y su anulación.
+- **Una migración:** `20261208120000_clases_recuperables`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae una alumna de ejemplo con una habilitación: Camila Sofía Huamán Torres, con la mensualidad vencida.
+- **Lo que todavía no trae:** la agenda (018b): agendar una recuperación en otra clase del mismo nivel con cupo, marcarla y registrar su falta. Hasta entonces nada suma las clases usadas, así que anular siempre se puede.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases recuperables» en la guía. Todavía no está probada en la PC de Windows de Bryan.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -556,6 +568,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
   para las historias siguientes están en `docs/arquitectura.md`.
 - **Días de cierre (017a):** mientras un cierre está vigente, ninguna asistencia ni falta cae en esa clase. La API toma un bloqueo consultivo por academia (`cierres:{academia}`) antes de marcar, registrar faltas o programar una clase particular, y la base rechaza una asistencia o una falta dentro de un cierre vigente. Las reglas están en `docs/arquitectura.md`.
 - **Recuperaciones de los días de cierre (017b):** una recuperación es la sesión de reemplazo de una clase afectada por un cierre. No cuenta para «una asistencia por día» (D-33), así que cada sesión descuenta su clase. Dos sesiones que empiezan a la misma hora cuentan como una (P-1), y la clase normal solo gana si su ocurrencia está incluida en la mensualidad. Las reglas están en `docs/arquitectura.md`.
+- **Clases recuperables (018a):** el administrador habilita las clases no usadas del mes anterior de un alumno, con cuántas, hasta cuándo y por qué. La base impide habilitar más de lo no usado, y una habilitación no se edita: se anula y se hace otra. Las reglas están en `docs/arquitectura.md`.
 - **Dinero y caja:** los montos son `Decimal` en la base y en el código, y viajan como texto (`"120.00"`). Las
   transacciones de la caja toman primero al usuario que pide, y la caja al final. Las de los cobros (007a) toman antes las
   filas del alumno, la solicitud, la matrícula, los pagos y las clases. Así ningún cobro entra en una caja que se está cerrando. Las reglas están en
