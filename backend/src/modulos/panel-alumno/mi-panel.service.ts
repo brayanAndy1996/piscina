@@ -6,6 +6,8 @@ import {
   miPanelSchema,
   type MisCierres,
   misCierresSchema,
+  type MisRecuperables,
+  misRecuperablesSchema,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { hoyEnLima } from '../../comun/fechas';
@@ -14,6 +16,7 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerAlumnoDeLaSesion } from '../alumnos';
 import { leerCierresDelAlumno } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { aMiClaseRecuperable, leerHabilitacionesDelPanel } from '../recuperables';
 import { elegirMensualidades } from '../mensualidades/dominio/mensualidad-elegida';
 import { mesAnterior, mesDeTexto, mesSiguiente, textoDelMes } from '../mensualidades/dominio/ventana';
 import {
@@ -63,6 +66,23 @@ export class MiPanelService {
       { aislamiento: 'RepeatableRead' },
     );
     return misCierresSchema.parse({ hoy, cierres });
+  }
+
+  /**
+   * Las clases recuperables del alumno de la sesión (spec 018a, criterio 13; HU-35, D-14): las habilitaciones `VIGENTE`, `AGOTADA` o `VENCIDA` (no las anuladas) con fecha límite de los últimos 60 días o
+   * posterior, por fecha límite. Solo lectura y sin ids ni quién autorizó; se valida con `misRecuperablesSchema`. «Hoy» es el de Lima del reloj de la aplicación.
+   */
+  async recuperables(academiaId: string, usuarioId: string): Promise<MisRecuperables> {
+    const hoy = hoyEnLima(this.reloj.ahora());
+    const filas = await this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const alumno = await leerAlumnoDeLaSesion(tx, usuarioId);
+        return leerHabilitacionesDelPanel(tx, alumno.id, hoy);
+      },
+      { aislamiento: 'RepeatableRead' },
+    );
+    return misRecuperablesSchema.parse({ hoy, claseRecuperables: filas.map((fila) => aMiClaseRecuperable(fila, hoy)) });
   }
 
   async resumen(academiaId: string, usuarioId: string): Promise<MiPanel> {

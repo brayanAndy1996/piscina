@@ -1,5 +1,11 @@
 import { Controller, Get, Header, HttpStatus, Req } from '@nestjs/common';
-import { type AsistenciaDelMes, mesDeAsistenciaSchema, type MiPanel, type MisCierres } from '@aquagestion/contratos';
+import {
+  type AsistenciaDelMes,
+  mesDeAsistenciaSchema,
+  type MiPanel,
+  type MisCierres,
+  type MisRecuperables,
+} from '@aquagestion/contratos';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { ErrorNegocio } from '../../comun/errores';
@@ -60,5 +66,14 @@ export class MiPanelController {
   cierres(@SesionActual() sesion: SesionVerificada): Promise<MisCierres> {
     exigirAlcancePropio(sesion, 'VER_CARNET');
     return this.panel.cierres(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /** `GET /api/mi-panel/clases-recuperables` (spec 018a, criterio 13): las clases recuperables del alumno de la sesión. `VER_CARNET` con alcance `PROPIO`; solo lectura; sin ids ni quién autorizó. */
+  @Get('clases-recuperables')
+  @Permiso('VER_CARNET')
+  @Header('Cache-Control', 'no-store')
+  clasesRecuperables(@SesionActual() sesion: SesionVerificada): Promise<MisRecuperables> {
+    exigirAlcancePropio(sesion, 'VER_CARNET');
+    return this.panel.recuperables(sesion.usuario.academiaId, sesion.usuario.id);
   }
 }
