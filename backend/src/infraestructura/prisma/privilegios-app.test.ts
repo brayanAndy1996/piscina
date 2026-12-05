@@ -14,6 +14,7 @@
 // Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): la lista exacta suma `recuperaciones_cierre` (SELECT, INSERT y UPDATE solo de `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en`, sin DELETE; nunca `academia_id`, `cierre_id`, `clase_id`, `asignada_por` ni `asignada_en`). La 017b no crea tipos nuevos. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 42, M-2 y A8, aprobado por Bryan el 05/12/2026): la lista exacta suma `recuperaciones_cierre|vigente|UPDATE`. Nada se quitó.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 1 y A1, aprobado por Bryan el 05/12/2026): la lista exacta suma `clases_recuperables` (SELECT, INSERT y UPDATE solo de `usadas`, `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE; nunca `cantidad`, `fecha_limite`, `academia_id` ni `motivo`). `recuperaciones_agendadas` entra con la 018b. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): la lista exacta suma `recuperaciones_agendadas` (SELECT, INSERT y UPDATE solo de `estado`, `asistencia_id`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE; nunca `academia_id`, `clase_recuperable_id`, `alumno_id`, `clase_id`, `fecha`, `agendada_por` ni `agendada_en`). No se quitó ni se cambió nada de lo anterior.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -248,6 +249,12 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('clases_recuperables', null, 'INSERT'),
   ...['usadas', 'estado', 'anulado_por', 'anulado_en', 'motivo_anulacion', 'actualizado_en'].map((c) =>
     efectivo('clases_recuperables', c, 'UPDATE'),
+  ),
+  // Historia 018b, criterio 19: la lista exacta suma `recuperaciones_agendadas` (una agendada se crea, se cancela o recibe su asistencia, pero su habilitación, su alumno, su clase, su fecha y quién la agendó no cambian: SELECT, INSERT y UPDATE solo de `estado`, `asistencia_id` y las columnas de la cancelación; sin DELETE).
+  efectivo('recuperaciones_agendadas', null, 'SELECT'),
+  efectivo('recuperaciones_agendadas', null, 'INSERT'),
+  ...['estado', 'asistencia_id', 'cancelada_por', 'cancelada_en', 'motivo_cancelacion', 'actualizado_en'].map((c) =>
+    efectivo('recuperaciones_agendadas', c, 'UPDATE'),
   ),
 ];
 

@@ -12,6 +12,7 @@
 // Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): la lista exacta suma `recuperaciones_cierre` (SELECT, INSERT y UPDATE solo de `fecha`, `hora_inicio`, `hora_fin`, `actualizado_por` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 42, M-2 y A8, aprobado por Bryan el 05/12/2026): la lista exacta suma `recuperaciones_cierre|vigente|UPDATE`. Nada se quitó.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 1 y A1, aprobado por Bryan el 05/12/2026): la lista exacta suma `clases_recuperables` (SELECT, INSERT y UPDATE solo de `usadas`, `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE). `recuperaciones_agendadas` entra con la 018b. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): la lista exacta suma `recuperaciones_agendadas` (SELECT, INSERT y UPDATE solo de `estado`, `asistencia_id`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -357,6 +358,15 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'clases_recuperables|anulado_en|UPDATE',
       'clases_recuperables|motivo_anulacion|UPDATE',
       'clases_recuperables|actualizado_en|UPDATE',
+      // Historia 018b, criterio 19: `recuperaciones_agendadas` (se crea, se cancela o recibe su asistencia, sin cambiar su habilitación, su alumno, su clase ni su fecha; sin DELETE).
+      'recuperaciones_agendadas|*|SELECT',
+      'recuperaciones_agendadas|*|INSERT',
+      'recuperaciones_agendadas|estado|UPDATE',
+      'recuperaciones_agendadas|asistencia_id|UPDATE',
+      'recuperaciones_agendadas|cancelada_por|UPDATE',
+      'recuperaciones_agendadas|cancelada_en|UPDATE',
+      'recuperaciones_agendadas|motivo_cancelacion|UPDATE',
+      'recuperaciones_agendadas|actualizado_en|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });
