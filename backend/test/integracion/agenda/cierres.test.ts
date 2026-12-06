@@ -1,5 +1,6 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
+// A7 aprobado por Bryan el 2026-12-06 (decisión (a) de F1: registrar un cierre cancela las agendadas de su franja; anular el cierre no las revive; el marcado de una cancelada responde lo de la 009 sin ella; criterios 35 y 43).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asistenciasDe, en, enLima, marcar, rechazoDe, resultadoDe } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -24,6 +25,7 @@ import {
   detallesDe,
   INSTANTES_DEL_14,
   LUNES_14_DIC,
+  leerAgendadaPorId,
   prepararEscenarioDe018b,
   resumen,
   sembrarAgendada,
@@ -32,10 +34,10 @@ import type { EscenarioMesSiguiente } from '../../utilidades/escenario-mes-sigui
 import { sembrarAlumnoDeRecuperables, sembrarHabilitacion } from '../../utilidades/escenario-recuperables';
 import type { Objeto, RespuestaApi } from '../../utilidades/inscripciones';
 
-// Criterio 35 (crítico, RN-33, regla «Cierres» de 017): agendar sobre una ocurrencia cerrada responde `HORARIO_CERRADO`. Un cierre registrado después (017, sin cambios en su contrato) deja la agendada sin marcar (`CLASE_CERRADA`) y sin falta, y desde ese momento ya no aparta su unidad, que vuelve a estar disponible. Solo se agenda en ocurrencias normales, nunca en una recuperación de cierre. Prueba determinista: una agenda y un cierre de esa franja a la vez (o la agenda 201 y el cierre 201, o el cierre 201 y la agenda `HORARIO_CERRADO`).
+// Criterio 35 (crítico, RN-33, regla «Cierres» de 017): agendar sobre una ocurrencia cerrada responde `HORARIO_CERRADO`. Un cierre registrado después (017, sin cambios en su contrato) cancela la agendada (`CANCELADA`, criterio 35 cambiado por F1): ya no es sesión (el marcado responde lo de la 009 sin ella), no genera falta y su unidad vuelve a estar disponible; anular el cierre después no la revive (criterio 43). Solo se agenda en ocurrencias normales, nunca en una recuperación de cierre. Prueba determinista: una agenda y un cierre de esa franja a la vez (o la agenda 201 y el cierre 201, o el cierre 201 y la agenda `HORARIO_CERRADO`).
 // Cómo se prueba: la prueba retiene el bloqueo consultivo de cierres de A (exclusivo), envía las dos operaciones en orden de llegada, comprueba (con `pg_blocking_pids`) que las dos esperan y recién entonces suelta; la agenda toma el consultivo compartido y el registro del cierre, el exclusivo: lo que cada una ve depende de quién entre primero, y la prueba comprueba el conjunto de resultados válidos, nunca una agendada sobre una ocurrencia cerrada con la agenda `201` después del cierre.
-// Lecturas estrictas elegidas: (1) el «ahora» es el miércoles 9/12/2026 a las 10:00 de Lima; la agendada es la del lunes 14/12 de 19:00 a 20:00 (`lunes19`); el cierre es de esa franja y se registra por la API del administrador; (2) cada orden de llegada se prueba (la agenda primero y el cierre primero); (3) con la agenda primero, las dos respuestas válidas son (agenda 201, cierre 201) y no hay otra: la agenda ya confirmó antes de que el cierre mire; con el cierre primero, (cierre 201, agenda `HORARIO_CERRADO`); (4) «ya no aparta su unidad» se lee en `disponibles` del detalle; si después se anula el cierre, la agendada vuelve a
-// apartar; (5) el marcado en el borde del inicio contra el cierre se prueba como en la 017: o el cierre 201 y el marcado `CLASE_CERRADA`, o el marcado 201 y el cierre `CIERRE_NO_PERMITIDO` con motivo `PASADO`.
+// Lecturas estrictas elegidas: (1) el «ahora» es el miércoles 9/12/2026 a las 10:00 de Lima; la agendada es la del lunes 14/12 de 19:00 a 20:00 (`lunes19`); el cierre es de esa franja y se registra por la API del administrador; (2) cada orden de llegada se prueba (la agenda primero y el cierre primero); (3) con la agenda primero, las dos respuestas válidas son (agenda 201, cierre 201) y no hay otra: la agenda ya confirmó antes de que el cierre mire; con el cierre primero, (cierre 201, agenda `HORARIO_CERRADO`); (4) «ya no aparta su unidad» se lee en `disponibles` del detalle; si después se anula el cierre, la agendada sigue `CANCELADA` y no vuelve a
+// apartar; (5) el marcado en el borde del inicio contra el cierre se prueba como en la 017: o el cierre 201 (con la agendada `CANCELADA`) y el marcado un 409, o el marcado 201 y el cierre `CIERRE_NO_PERMITIDO` con motivo `PASADO`.
 
 const AHORA = AHORA_AGENDA;
 const CIERRE_DEL_14 = { fecha: LUNES_14_DIC, horaInicio: '19:00', horaFin: '20:00' };
@@ -67,9 +69,9 @@ describe('las agendadas y los cierres (criterio 35)', () => {
   };
 
   describe('un cierre registrado después de agendar', () => {
-    it('la agendada ya no se puede marcar (409 CLASE_CERRADA), no genera falta y su unidad vuelve a estar disponible', async () => {
+    it('el cierre cancela la agendada (CANCELADA con su motivo): el marcado responde lo de la 009 sin ella (409 MENSUALIDAD_NO_VIGENTE), no genera falta y su unidad vuelve a estar disponible', async () => {
       const alumno = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: { cantidad: 2 } });
-      await sembrarAgendada(esc, {
+      const agendada = await sembrarAgendada(esc, {
         habilitacionId: alumno.h.id,
         alumnoId: alumno.alumnoId,
         claseId: esc.lunes19.id,
@@ -85,16 +87,21 @@ describe('las agendadas y los cierres (criterio 35)', () => {
       await ejecutarFaltas(ctx, new Date('2026-12-15T01:00:00.000Z'));
 
       expect(cierre.status, cierre.texto).toBe(201);
-      rechazoDe(marcado, 'CLASE_CERRADA', 'AMARILLA');
+      expect(await leerAgendadaPorId(A(), agendada.id)).toMatchObject({
+        estado: 'CANCELADA',
+        motivo_cancelacion: 'Cierre del 14/12/2026: feriado',
+        asistencia_id: null,
+      });
+      rechazoDe(marcado, 'MENSUALIDAD_NO_VIGENTE', 'ROJA');
       expect(await inasistenciasDe(A(), alumno.alumnoId)).toEqual([]);
       expect(await asistenciasDe(A(), alumno.alumnoId)).toEqual([]);
       expect(antes).toBe(1);
       expect(despues, 'la unidad ya no está apartada').toBe(2);
     });
 
-    it('si el cierre se anula después, la agendada vuelve a apartar su unidad y se puede marcar (201)', async () => {
+    it('si el cierre se anula después, la agendada sigue CANCELADA, disponibles no baja y el marcado no registra (criterio 43)', async () => {
       const alumno = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: { cantidad: 2 } });
-      await sembrarAgendada(esc, {
+      const agendada = await sembrarAgendada(esc, {
         habilitacionId: alumno.h.id,
         alumnoId: alumno.alumnoId,
         claseId: esc.lunes19.id,
@@ -108,8 +115,10 @@ describe('las agendadas y los cierres (criterio 35)', () => {
       const marcado = await marcar(ctx, 'QR', en(ctx, esc, INSTANTES_DEL_14.inicio).secretaria, alumno);
 
       expect(anulado.status, anulado.texto).toBe(200);
-      expect(despues).toBe(1);
-      expect(resultadoDe(marcado, 201).asistencia.fecha).toBe(LUNES_14_DIC);
+      expect((await leerAgendadaPorId(A(), agendada.id)).estado).toBe('CANCELADA');
+      expect(despues, 'la unidad sigue disponible: la agendada no revive').toBe(2);
+      rechazoDe(marcado, 'MENSUALIDAD_NO_VIGENTE', 'ROJA');
+      expect(await asistenciasDe(A(), alumno.alumnoId)).toEqual([]);
     });
 
     it('agendar sobre esa ocurrencia cerrada responde 409 HORARIO_CERRADO con detalles.cierre', async () => {
@@ -191,10 +200,10 @@ describe('las agendadas y los cierres (criterio 35)', () => {
       ['el cierre llega primero', true],
       ['el marcado llega primero', false],
     ])(
-      '%s: o el cierre 201 y el marcado CLASE_CERRADA, o el marcado 201 y el cierre PASADO; nunca una asistencia en una ocurrencia cerrada',
+      '%s: o el cierre 201 con la agendada CANCELADA y el marcado un 409, o el marcado 201 y el cierre PASADO; nunca una asistencia en una ocurrencia cerrada',
       async (_nombre, cierrePrimero) => {
         const alumno = await crearAlumnoDeAgenda(ctx, esc);
-        await sembrarAgendada(esc, {
+        const agendada = await sembrarAgendada(esc, {
           habilitacionId: alumno.h.id,
           alumnoId: alumno.alumnoId,
           claseId: esc.lunes19.id,
@@ -214,7 +223,8 @@ describe('las agendadas y los cierres (criterio 35)', () => {
         const marcado = resultados[cierrePrimero ? 1 : 0] as RespuestaApi;
         const asistencias = await asistenciasDe(A(), alumno.alumnoId);
         if (cierre.status === 201) {
-          expect(codigoDe(marcado), marcado.texto.slice(0, 300)).toBe('CLASE_CERRADA');
+          expect(marcado.status, marcado.texto.slice(0, 300)).toBe(409);
+          expect((await leerAgendadaPorId(A(), agendada.id)).estado).toBe('CANCELADA');
           expect(asistencias, 'nunca una asistencia en una ocurrencia cerrada').toEqual([]);
           expect(await leerCierres(A())).toHaveLength(1);
         } else {
