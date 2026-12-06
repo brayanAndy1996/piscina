@@ -49,15 +49,7 @@ export function aRecuperacionAgendada(fila: FilaDeAgendada, ahora: Date): Recupe
   };
 }
 
-/** El alumno de una agendada de la academia, sin bloquear (el orden `alumnos` → `recuperaciones_agendadas`), o `null` si no existe, es de otra academia o `id` no es un UUID. */
-export async function leerAlumnoDeLaAgendada(tx: TransaccionAcademia, id: string): Promise<string | null> {
-  if (!PATRON_UUID.test(id)) return null;
-  const filas = await tx.cliente.$queryRaw<{ alumno_id: string }[]>`
-    SELECT alumno_id::text AS alumno_id FROM recuperaciones_agendadas WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id.toLowerCase()}::uuid`;
-  return filas[0]?.alumno_id ?? null;
-}
-
-/** La agendada con `FOR UPDATE` (solo su fila: `OF a`), con el alumno y la habilitación ya bloqueados, o `null` como `leerAlumnoDeLaAgendada`. */
+/** La agendada con `FOR UPDATE` (solo su fila: `OF a`), con el alumno y la habilitación ya bloqueados, o `null` si no existe, es de otra academia o `id` no es un UUID. */
 export async function bloquearAgendada(tx: TransaccionAcademia, id: string): Promise<FilaDeAgendada | null> {
   if (!PATRON_UUID.test(id)) return null;
   const filas = await tx.cliente.$queryRaw<FilaDeAgendada[]>(

@@ -1,5 +1,6 @@
 import { sql, type TransaccionAcademia } from '../../infraestructura/prisma';
 import type { AuditoriaService } from '../auditoria';
+import { motivoDeCancelacionPorCierre } from './dominio/motivo-cancelacion';
 
 /**
  * La cancelación de las recuperaciones agendadas por un cierre (spec 018b, criterio 35, DT-25; ataque ronda 1 de la 018b, F1 (a)). Este archivo no importa nada de `cierres`: `cierres.service.ts` lo importa
@@ -39,18 +40,6 @@ function seCruzaConLaFranja(franja: FranjaDeCierre) {
   return franja.todoElDia
     ? sql`TRUE`
     : sql`(${franja.horaInicio}::time < c.hora_fin AND c.hora_inicio < ${franja.horaFin}::time)`;
-}
-
-const TEXTO_DEL_MOTIVO: Record<CierreQueCancela['motivo'], string> = {
-  FERIADO: 'feriado',
-  MANTENIMIENTO: 'mantenimiento',
-  OTRO: 'otro motivo',
-};
-
-/** «Cierre del DD/MM/AAAA: feriado» (de 30 a 36 caracteres, dentro del `CHECK` de la cancelación). Sin el detalle del cierre. */
-export function motivoDeCancelacionPorCierre(cierre: Pick<CierreQueCancela, 'fecha' | 'motivo'>): string {
-  const [anio = '', mes = '', dia = ''] = cierre.fecha.split('-');
-  return `Cierre del ${dia}/${mes}/${anio}: ${TEXTO_DEL_MOTIVO[cierre.motivo]}`;
 }
 
 /**

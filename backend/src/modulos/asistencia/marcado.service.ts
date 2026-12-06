@@ -137,6 +137,8 @@ type SalidaDeLaTransaccion =
       readonly clases: ClasesDeLaMatricula | null;
       /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12). */
       readonly recuperables?: RecuperablesDelEscaneo;
+      /** La sesión elegida es una recuperación agendada (018b): el mensaje de `SIN_CLASES_RESTANTES` habla de las recuperables. */
+      readonly sesionAgendada: boolean;
     };
 
 /**
@@ -199,7 +201,7 @@ export class MarcadoService {
         // 018b (criterio 43, DT-28): el 23514 del descuento de la habilitación. La segunda vuelta decide con lo confirmado y responde la defensa con sus `detalles`; si aun así llega, el mismo 409 sin ellos.
         if (error instanceof UnidadesDeLaHabilitacionAgotadas) {
           if (intento < INTENTOS_ANTE_UNA_CARRERA) continue;
-          throw rechazoDeAsistencia('SIN_CLASES_RESTANTES');
+          throw rechazoDeAsistencia('SIN_CLASES_RESTANTES', undefined, true);
         }
         const restriccion = restriccionDeUnicidadViolada(error);
         const yaTieneLaSesion =
@@ -361,6 +363,7 @@ export class MarcadoService {
           : null,
         clases: matricula ? contar(matricula.clases_usadas, matricula.clases_totales) : null,
         ...(recuperables === null ? {} : { recuperables }),
+        sesionAgendada: agendada !== null,
       };
     }
 
@@ -553,7 +556,7 @@ export class MarcadoService {
         clases: salida.clases,
         ...(salida.recuperables === undefined ? {} : { recuperables: salida.recuperables }),
       });
-      throw rechazoDeAsistencia(salida.codigo, detalles);
+      throw rechazoDeAsistencia(salida.codigo, detalles, salida.sesionAgendada);
     }
     const resultado = resultadoAsistenciaSchema.parse({
       asistencia: salida.asistencia,

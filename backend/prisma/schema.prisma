@@ -412,7 +412,6 @@ model Alumno {
   multimedia              Multimedia[]
   clasesParticulares      ClaseParticular[]
   clasesRecuperables      ClaseRecuperable[]
-  recuperacionesAgendadas RecuperacionAgendada[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -1256,7 +1255,7 @@ model RecuperacionAgendada {
 
   academia     Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   habilitacion ClaseRecuperable @relation(fields: [academiaId, claseRecuperableId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
-  alumno       Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  // Sin relación `alumno`: en la base no hay llave de `recuperaciones_agendadas` a `alumnos`; el alumno lo garantiza la llave compuesta a `clases_recuperables` (criterio 19).
   clase        Clase            @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   asistencia   Asistencia?      @relation(fields: [academiaId, asistenciaId, alumnoId, fecha], references: [academiaId, id, alumnoId, fecha], onDelete: Restrict, onUpdate: Restrict)
   agendador    Usuario          @relation("AgendadaPor", fields: [academiaId, agendadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
