@@ -11,6 +11,7 @@ export function useClavesMiPanel() {
     asistencia: (mes: string) => [...base, 'asistencia', mes] as const,
     cierres: [...base, 'cierres'] as const,
     recuperables: [...base, 'clases-recuperables'] as const,
+    recuperaciones: [...base, 'recuperaciones-agendadas'] as const,
   };
 }
 
@@ -53,6 +54,17 @@ export function useMisRecuperables() {
   return useQuery({
     queryKey: claves.recuperables,
     queryFn: api.obtenerMisRecuperables,
+    retry: false,
+    refetchOnMount: 'always',
+  });
+}
+
+/** Las recuperaciones agendadas del alumno (018b). Siempre se vuelve a pedir al entrar: recepción las agenda y las cancela en otro lugar, y su estado cambia con la hora. */
+export function useMisRecuperaciones() {
+  const claves = useClavesMiPanel();
+  return useQuery({
+    queryKey: claves.recuperaciones,
+    queryFn: api.obtenerMisRecuperaciones,
     retry: false,
     refetchOnMount: 'always',
   });

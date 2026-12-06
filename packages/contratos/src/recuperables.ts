@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fechaSchema } from './horario';
+import { fechaSchema, nivelNatacionSchema } from './horario';
 import { mesSchema } from './inscripcion';
 import { textoVisibleSchema } from './texto';
 
@@ -111,3 +111,106 @@ export const recuperablesDelEscaneoSchema = z.strictObject({
   vencenEl: fechaSchema,
 });
 export type RecuperablesDelEscaneo = z.infer<typeof recuperablesDelEscaneoSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 018b · Agenda de recuperación (HU-36, RN-24, D-14, D-23): la secretaria agenda una de las clases recuperables en otra clase del mismo nivel con cupo, y la API decide todo lo demás.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** Lo que se guarda de una recuperación agendada (criterio 19): `AGENDADA → CANCELADA` y nada más. */
+export const ESTADOS_RECUPERACION_AGENDADA = ['AGENDADA', 'CANCELADA'] as const;
+export type EstadoRecuperacionAgendada = (typeof ESTADOS_RECUPERACION_AGENDADA)[number];
+export const estadoRecuperacionAgendadaSchema = z.enum(ESTADOS_RECUPERACION_AGENDADA);
+
+/** Lo que se ve de una agendada (criterio 24): `PENDIENTE` (aún no pasa), `ASISTIDA`, `FALTA` (su clase terminó sin asistencia) o `CANCELADA`. Se calcula al leer. */
+export const ESTADOS_VISIBLES_AGENDADA = ['PENDIENTE', 'ASISTIDA', 'FALTA', 'CANCELADA'] as const;
+export type EstadoVisibleAgendada = (typeof ESTADOS_VISIBLES_AGENDADA)[number];
+export const estadoVisibleAgendadaSchema = z.enum(ESTADOS_VISIBLES_AGENDADA);
+
+const horaSchema = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'La hora debe tener el formato HH:MM.');
+const personaSchema = z.strictObject({ nombres: z.string(), apellidos: z.string() });
+
+/**
+ * `POST /api/clases-recuperables/{id}/recuperaciones` (criterio 25): la clase, la fecha y la clave del intento. Estricto: la academia, el alumno (sale de la habilitación), el estado y quién agenda no se aceptan
+ * del cliente. Que la clase exista y sea de la academia, que la fecha sea de su día de la semana y que haya cupo lo decide la API.
+ */
+export const agendarRecuperacionSchema = z.strictObject({
+  claseId: z.uuid('La clase no es válida.'),
+  fecha: fechaSchema,
+  claveIdempotencia: z.uuid('La clave de la agenda no es válida.'),
+});
+export type AgendarRecuperacion = z.infer<typeof agendarRecuperacionSchema>;
+
+/** `POST /api/recuperaciones-agendadas/{id}/cancelacion` (criterio 26): el motivo, de 3 a 200 caracteres visibles. Estricto; no lleva clave (cancelar dos veces responde lo mismo). */
+export const cancelarRecuperacionSchema = z.strictObject({ motivo: motivoSchema });
+export type CancelarRecuperacion = z.infer<typeof cancelarRecuperacionSchema>;
+
+/** Una recuperación agendada tal como la ven recepción y la respuesta de agendar y cancelar (criterios 24 a 26). Sin la academia, el alumno, la clave, el motivo de la cancelación ni quién agendó. */
+export const recuperacionAgendadaSchema = z.strictObject({
+  id: z.uuid(),
+  fecha: fechaSchema,
+  horaInicio: horaSchema,
+  horaFin: horaSchema,
+  nivel: nivelNatacionSchema,
+  estadoVisible: estadoVisibleAgendadaSchema,
+});
+export type RecuperacionAgendada = z.infer<typeof recuperacionAgendadaSchema>;
+
+/** La respuesta de agendar (201, o 200 en el reintento con la misma clave) y de cancelar. */
+export const respuestaRecuperacionAgendadaSchema = z.strictObject({ recuperacionAgendada: recuperacionAgendadaSchema });
+export type RespuestaRecuperacionAgendada = z.infer<typeof respuestaRecuperacionAgendadaSchema>;
+
+/** Una clase de la oferta de un día (criterio 24): sin el DNI ni más datos del entrenador que su nombre. `cuposRestantes` nunca es negativo. */
+export const claseDeLaOfertaDeRecuperacionSchema = z.strictObject({
+  id: z.uuid(),
+  horaInicio: horaSchema,
+  horaFin: horaSchema,
+  cuposRestantes: contadorSchema,
+  entrenador: personaSchema,
+});
+export type ClaseDeLaOfertaDeRecuperacion = z.infer<typeof claseDeLaOfertaDeRecuperacionSchema>;
+
+/** `GET /api/clases-recuperables/{id}/oferta?fecha=AAAA-MM-DD` (criterio 24): las clases en que se puede agendar ese día (vacía si no se puede). */
+export const ofertaDeRecuperacionSchema = z.strictObject({
+  fecha: fechaSchema,
+  clases: z.array(claseDeLaOfertaDeRecuperacionSchema),
+});
+export type OfertaDeRecuperacion = z.infer<typeof ofertaDeRecuperacionSchema>;
+
+/** `GET /api/clases-recuperables/{id}` (criterio 24): la habilitación (criterio 11) con sus agendadas, por fecha y hora. */
+export const detalleClaseRecuperableSchema = z.strictObject({
+  claseRecuperable: claseRecuperableSchema.extend({ agendadas: z.array(recuperacionAgendadaSchema) }),
+});
+export type DetalleClaseRecuperable = z.infer<typeof detalleClaseRecuperableSchema>;
+
+/** Una recuperación en el panel del alumno y del apoderado (criterio 36): sin id, sin el motivo de la cancelación y sin quién agendó. */
+export const miRecuperacionSchema = z.strictObject({
+  fecha: fechaSchema,
+  horaInicio: horaSchema,
+  horaFin: horaSchema,
+  nivel: nivelNatacionSchema,
+  entrenador: personaSchema,
+  estadoVisible: estadoVisibleAgendadaSchema,
+});
+export type MiRecuperacion = z.infer<typeof miRecuperacionSchema>;
+
+/** `GET /api/mi-panel/recuperaciones-agendadas` (criterio 36): hoy de Lima y las agendadas del alumno de la sesión. */
+export const misRecuperacionesSchema = z.strictObject({
+  hoy: fechaSchema,
+  recuperaciones: z.array(miRecuperacionSchema),
+});
+export type MisRecuperaciones = z.infer<typeof misRecuperacionesSchema>;
+
+/** Una recuperación en las clases del entrenador (criterio 37): la fecha, su clase y el nombre de quien recupera; sin ids, DNI, ficha médica ni apoderado. */
+export const recuperacionDelEntrenadorSchema = z.strictObject({
+  fecha: fechaSchema,
+  clase: z.strictObject({ horaInicio: horaSchema, horaFin: horaSchema, nivel: nivelNatacionSchema }),
+  alumno: personaSchema,
+});
+export type RecuperacionDelEntrenador = z.infer<typeof recuperacionDelEntrenadorSchema>;
+
+/** `GET /api/mi-horario/recuperaciones` (criterio 37): hoy de Lima y las recuperaciones agendadas desde hoy en las clases del entrenador. */
+export const recuperacionesDelEntrenadorSchema = z.strictObject({
+  hoy: fechaSchema,
+  recuperaciones: z.array(recuperacionDelEntrenadorSchema),
+});
+export type RecuperacionesDelEntrenador = z.infer<typeof recuperacionesDelEntrenadorSchema>;

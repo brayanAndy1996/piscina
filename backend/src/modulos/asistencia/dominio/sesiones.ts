@@ -3,15 +3,16 @@ import { dentroDeLaVentana, ventanaDeLaClase } from './ventana';
 /**
  * Las sesiones del alumno en un día y la asistencia de cada una (spec 017b, DT-17, DT-44, criterio 41, D-33; P-1). Funciones puras, sin base de datos ni Nest.
  *
- * Una **sesión** es la clase normal del día o una recuperación vigente con esa fecha. La **asistencia de una sesión** es, para la clase normal, cualquier asistencia del día que no sea `PARTICULAR`
- * ni `RECUPERACION`; para una recuperación, la asistencia `RECUPERACION` de su clase (y la fecha del día). Dos sesiones que empiezan a la misma hora cuentan como una sola para el marcado (P-1):
- * la asistencia de una cuenta como la de todas ellas, así nunca se descuentan dos clases por una hora en la piscina.
+ * Una **sesión** es la clase normal del día, una recuperación vigente con esa fecha o (018b) una recuperación agendada `AGENDADA` con esa fecha. La **asistencia de una sesión** es, para la clase normal, cualquier
+ * asistencia del día que no sea `PARTICULAR` ni `RECUPERACION`; para una recuperación de cierre o una agendada, la asistencia `RECUPERACION` de su clase (y la fecha del día; nunca coinciden en la misma clase y
+ * fecha, DT-5 de 017). Dos sesiones que empiezan a la misma hora cuentan como una sola para el marcado (P-1): la asistencia de una cuenta como la de todas ellas, así nunca se descuentan dos clases por una
+ * hora en la piscina. El orden a la misma hora es la clase normal incluida, las recuperaciones de cierre y las agendadas.
  */
 
 /** Lo que estas funciones saben de una sesión. */
 export interface SesionParaElegir {
   readonly id: string;
-  readonly tipo: 'NORMAL' | 'RECUPERACION';
+  readonly tipo: 'NORMAL' | 'RECUPERACION' | 'AGENDADA';
   /** `HH:MM`: el inicio de la sesión (el de la recuperación, no el de su clase). */
   readonly hora_inicio: string;
   readonly hora_fin: string;
@@ -28,7 +29,7 @@ export interface AsistenciaParaComparar {
 /**
  * La sesión del día cuya ventana contiene `instante` (DT-17); si ninguna lo contiene, la primera. `null` sin sesión ese día. `sesiones` llega de la más temprana a la más tarde y, a igual hora, la clase
  * normal primero y luego las recuperaciones por fecha cerrada y `clase_id` (P-1): con dos que contienen `instante`, gana la primera. P-1 solo prefiere la clase normal si su ocurrencia está incluida en la
- * mensualidad: una normal no incluida (`incluida === false`) que comparte hora de inicio con una recuperación cede ante ella (B-2); sola, se queda para que el marcado responda `CLASE_NO_INCLUIDA`.
+ * mensualidad: una normal no incluida (`incluida === false`) que comparte hora de inicio con una recuperación o una agendada cede ante ella (B-2); sola, se queda para que el marcado responda `CLASE_NO_INCLUIDA`.
  */
 export function elegirSesion<S extends SesionParaElegir>(
   sesiones: readonly S[],
@@ -40,7 +41,7 @@ export function elegirSesion<S extends SesionParaElegir>(
       !(
         sesion.tipo === 'NORMAL' &&
         sesion.incluida === false &&
-        sesiones.some((otra) => otra.tipo === 'RECUPERACION' && otra.hora_inicio === sesion.hora_inicio)
+        sesiones.some((otra) => otra.tipo !== 'NORMAL' && otra.hora_inicio === sesion.hora_inicio)
       ),
   );
   const enCurso = validas.find((sesion) =>
@@ -49,7 +50,7 @@ export function elegirSesion<S extends SesionParaElegir>(
   return enCurso ?? validas[0] ?? null;
 }
 
-/** ¿Esta asistencia es la de esta sesión? (la normal: la que no es `PARTICULAR` ni `RECUPERACION`; la recuperación: la `RECUPERACION` de su clase). */
+/** ¿Esta asistencia es la de esta sesión? (la normal: la que no es `PARTICULAR` ni `RECUPERACION`; la recuperación y la agendada: la `RECUPERACION` de su clase). */
 export function esAsistenciaDeLaSesion(asistencia: AsistenciaParaComparar, sesion: SesionParaElegir): boolean {
   if (asistencia.tipo === 'PARTICULAR') return false;
   return sesion.tipo === 'NORMAL'

@@ -123,6 +123,9 @@ export default defineConfig({
           // Una sola base de datos: los archivos de prueba no corren en paralelo.
           fileParallelism: false,
           testTimeout: 30_000,
+          // Algunos beforeAll preparan escenarios grandes (por ejemplo, la instantanea de todas las tablas del negocio en
+          // configuracion/mismo-trabajo-en-base): con cada tabla nueva tardan mas y superaban los 10 s por defecto.
+          hookTimeout: 60_000,
         },
       },
       {
@@ -139,6 +142,7 @@ export default defineConfig({
           fileParallelism: false,
           sequence: { groupOrder: 3 },
           testTimeout: 30_000,
+          hookTimeout: 60_000,
         },
       },
     ],

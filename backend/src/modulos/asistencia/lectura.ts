@@ -55,17 +55,33 @@ export interface FilaDeAsistencia {
 }
 
 /**
- * Una sesión del alumno en un día (spec 017b, criterio 29): su clase normal o la recuperación de una de sus clases cerradas. En una recuperación, `hora_inicio` y `hora_fin` son las de la recuperación
- * (no las de la clase), y `fecha_cerrada` es la fecha del cierre de la ocurrencia que se recupera. En una normal, `fecha_cerrada` es `null`.
+ * Una sesión del alumno en un día (spec 017b, criterio 29; 018b, criterio 28): su clase normal, la recuperación de una de sus clases cerradas o una recuperación agendada. En una recuperación de cierre,
+ * `hora_inicio` y `hora_fin` son las de la recuperación (no las de la clase), y `fecha_cerrada` es la fecha del cierre de la ocurrencia que se recupera. En una normal o una agendada, `fecha_cerrada` es `null`.
  */
 export interface SesionDelDia extends FilaDeClase {
-  tipo: 'NORMAL' | 'RECUPERACION';
+  tipo: 'NORMAL' | 'RECUPERACION' | 'AGENDADA';
   fecha_cerrada: string | null;
   /** Las horas de la clase misma (en una normal, las mismas de `hora_inicio` y `hora_fin`): lo que la respuesta dice de la clase. */
   clase_hora_inicio: string;
   clase_hora_fin: string;
-  /** Solo de la clase normal: su ocurrencia de ese día está incluida en la mensualidad (inicio posterior a la creación de la matrícula y a cuando la clase entró, 010c). La recuperación siempre lo está (se lee así). */
+  /** Solo de la clase normal: su ocurrencia de ese día está incluida en la mensualidad (inicio posterior a la creación de la matrícula y a cuando la clase entró, 010c). La recuperación y la agendada siempre lo están (se leen así). */
   incluida: boolean;
+  /** Solo de una agendada (018b): su fila, su habilitación con lo que hace falta para decidir y responder. */
+  agendada?: DatosDeLaAgendada;
+}
+
+/** Lo que el marcado necesita de una recuperación agendada del día: la agendada, su habilitación (con sus contadores) y la matrícula de origen. */
+export interface DatosDeLaAgendada {
+  id: string;
+  asistencia_id: string | null;
+  habilitacion_id: string;
+  matricula_origen_id: string;
+  cantidad: number;
+  usadas: number;
+  fecha_limite: string;
+  /** El mes de la matrícula de origen. */
+  anio_origen: number;
+  mes_origen: number;
 }
 
 /**
@@ -111,6 +127,86 @@ export async function bloquearMatriculaDelDia(
        AND fecha_inicio <= ${hoy}::date AND fecha_fin >= ${hoy}::date
        FOR UPDATE`;
   return filas[0] ?? null;
+}
+
+/**
+ * Una recuperación agendada del alumno ese día, tal como se lee antes de bloquear (018b, criterio 28): `AGENDADA`, de una habilitación `VIGENTE`, asistida o no. Sin bloquear; sirve para saber qué filas tomar.
+ */
+export interface AgendadaDelDia {
+  id: string;
+  habilitacion_id: string;
+  matricula_origen_id: string;
+  clase_id: string;
+}
+
+export async function leerAgendadasDelDia(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  dia: string,
+): Promise<AgendadaDelDia[]> {
+  return tx.cliente.$queryRaw<AgendadaDelDia[]>`
+    SELECT ra.id::text AS id, ra.clase_recuperable_id::text AS habilitacion_id, h.matricula_origen_id::text AS matricula_origen_id, ra.clase_id::text AS clase_id
+      FROM recuperaciones_agendadas ra
+      JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id AND h.estado = 'VIGENTE'::estado_clase_recuperable
+     WHERE ra.academia_id = ${tx.academiaId}::uuid AND ra.alumno_id = ${alumnoId}::uuid AND ra.fecha = ${dia}::date AND ra.estado = 'AGENDADA'::estado_recuperacion_agendada
+     ORDER BY ra.id`;
+}
+
+/**
+ * Con recuperaciones agendadas ese día (018b, criterio 28): la matrícula del día y las matrículas de origen de las agendadas, todas con `FOR UPDATE` en una sola sentencia ordenada por `id` (así dos marcados del mismo
+ * alumno no se esperan en cruz y la tarea de faltas, que bloquea las matrículas de sus candidatos, se ordena con ellos). Devuelve la matrícula del día o `null`; las de origen solo se bloquean.
+ */
+export async function bloquearMatriculasConOrigen(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  hoy: string,
+  origenIds: readonly string[],
+): Promise<FilaDeMatricula | null> {
+  const [anio = 0, mes = 0] = hoy.split('-').map(Number);
+  const filas = await tx.cliente.$queryRaw<(FilaDeMatricula & { del_dia: boolean })[]>`
+    SELECT id::text AS id, anio::int AS anio, mes::int AS mes,
+           to_char(fecha_inicio, 'YYYY-MM-DD') AS desde, to_char(fecha_fin, 'YYYY-MM-DD') AS hasta,
+           clases_totales::int AS clases_totales, clases_usadas::int AS clases_usadas, creado_en,
+           (estado = 'VIGENTE' AND anio = ${anio}::int AND mes = ${mes}::int AND fecha_inicio <= ${hoy}::date AND fecha_fin >= ${hoy}::date) AS del_dia
+      FROM matriculas
+     WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid
+       AND ((estado = 'VIGENTE' AND anio = ${anio}::int AND mes = ${mes}::int AND fecha_inicio <= ${hoy}::date AND fecha_fin >= ${hoy}::date)
+            OR id = ANY(${origenIds}::uuid[]))
+     ORDER BY id
+       FOR UPDATE`;
+  const delDia = filas.find((fila) => fila.del_dia);
+  if (!delDia) return null;
+  return {
+    id: delDia.id,
+    anio: delDia.anio,
+    mes: delDia.mes,
+    desde: delDia.desde,
+    hasta: delDia.hasta,
+    clases_totales: delDia.clases_totales,
+    clases_usadas: delDia.clases_usadas,
+    creado_en: delDia.creado_en,
+  };
+}
+
+/** Las habilitaciones de esas agendadas con `FOR UPDATE`, por id (después de las matrículas, 018b). */
+export async function bloquearHabilitacionesDeLasAgendadas(
+  tx: TransaccionAcademia,
+  habilitacionIds: readonly string[],
+): Promise<void> {
+  await tx.cliente.$queryRaw`
+    SELECT 1 AS bloqueada FROM clases_recuperables
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ANY(${habilitacionIds}::uuid[])
+     ORDER BY id
+       FOR UPDATE`;
+}
+
+/** Las agendadas del alumno de ese día con `FOR UPDATE`, por id (después de las habilitaciones, 018b). */
+export async function bloquearAgendadasDelDia(tx: TransaccionAcademia, alumnoId: string, dia: string): Promise<void> {
+  await tx.cliente.$queryRaw`
+    SELECT 1 AS bloqueada FROM recuperaciones_agendadas
+     WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid AND fecha = ${dia}::date AND estado = 'AGENDADA'::estado_recuperacion_agendada
+     ORDER BY id
+       FOR UPDATE`;
 }
 
 /** `true` si la matrícula bloqueada cubre `hoy` (por si el día cambió mientras la lectura esperaba el bloqueo, DT-16). */
@@ -178,11 +274,72 @@ export async function leerClasesDelDia(
 }
 
 /**
- * Las sesiones del día `dia` de la matrícula (017b, criterio 29), de la más temprana a la más tarde (a igual hora, la clase normal y luego las recuperaciones por fecha cerrada y `clase_id`, P-1): sus clases normales de ese día de la semana y las recuperaciones vigentes con fecha `dia` de las clases
- * de la matrícula para las que es «alumno con la recuperación»: la clase sigue activa y su ocurrencia cerrada está incluida en su mensualidad (inicio posterior a la creación de la matrícula y a cuando
- * la clase entró). La clase normal se devuelve aunque esté cerrada: el cierre se decide con `ocurrenciaCerrada`.
+ * Las sesiones del día `dia` del alumno (017b, criterio 29; 018b, criterio 28), de la más temprana a la más tarde (a igual hora, la clase normal, luego las recuperaciones por fecha cerrada y `clase_id` y luego
+ * las agendadas por `agendada_en` e `id`, P-1): las clases normales de la matrícula de ese día de la semana, las recuperaciones vigentes con fecha `dia` de las clases de la matrícula para las que es «alumno con la
+ * recuperación» (la clase sigue activa y su ocurrencia cerrada está incluida en su mensualidad: inicio posterior a la creación de la matrícula y a cuando la clase entró) y las recuperaciones agendadas `AGENDADA` del
+ * alumno con fecha `dia` de habilitaciones `VIGENTE` (asistidas o no: así «ya tiene su asistencia» se ve). Sin matrícula del día, solo las agendadas. La clase normal se devuelve aunque esté cerrada: el cierre se
+ * decide con `ocurrenciaCerrada`.
  */
 export async function leerSesionesDelDia(
+  tx: TransaccionAcademia,
+  entrada: { alumnoId: string; matriculaId: string | null; dia: string; diaIso: number },
+): Promise<SesionDelDia[]> {
+  const { alumnoId, matriculaId, dia, diaIso } = entrada;
+  const delPlan = matriculaId === null ? [] : await leerSesionesDeLaMatricula(tx, matriculaId, dia, diaIso);
+  const agendadas = await tx.cliente.$queryRaw<
+    (FilaDeClase & {
+      agendada_id: string;
+      asistencia_id: string | null;
+      habilitacion_id: string;
+      matricula_origen_id: string;
+      cantidad: number;
+      usadas: number;
+      fecha_limite: string;
+      anio_origen: number;
+      mes_origen: number;
+    })[]
+  >`
+    SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
+           to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
+           ra.id::text AS agendada_id, ra.asistencia_id::text AS asistencia_id, h.id::text AS habilitacion_id, h.matricula_origen_id::text AS matricula_origen_id,
+           h.cantidad::int AS cantidad, h.usadas::int AS usadas, to_char(h.fecha_limite, 'YYYY-MM-DD') AS fecha_limite, mo.anio::int AS anio_origen, mo.mes::int AS mes_origen
+      FROM recuperaciones_agendadas ra
+      JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id AND h.estado = 'VIGENTE'::estado_clase_recuperable
+      JOIN matriculas mo ON mo.academia_id = h.academia_id AND mo.id = h.matricula_origen_id
+      JOIN clases c ON c.academia_id = ra.academia_id AND c.id = ra.clase_id
+     WHERE ra.academia_id = ${tx.academiaId}::uuid AND ra.alumno_id = ${alumnoId}::uuid AND ra.fecha = ${dia}::date
+       AND ra.estado = 'AGENDADA'::estado_recuperacion_agendada
+     ORDER BY ra.agendada_en, ra.id`;
+  return [
+    ...delPlan,
+    ...agendadas.map((fila) => ({
+      id: fila.id,
+      nivel: fila.nivel,
+      dia_semana: fila.dia_semana,
+      hora_inicio: fila.hora_inicio,
+      hora_fin: fila.hora_fin,
+      tipo: 'AGENDADA' as const,
+      fecha_cerrada: null,
+      clase_hora_inicio: fila.hora_inicio,
+      clase_hora_fin: fila.hora_fin,
+      incluida: true,
+      agendada: {
+        id: fila.agendada_id,
+        asistencia_id: fila.asistencia_id,
+        habilitacion_id: fila.habilitacion_id,
+        matricula_origen_id: fila.matricula_origen_id,
+        cantidad: fila.cantidad,
+        usadas: fila.usadas,
+        fecha_limite: fila.fecha_limite,
+        anio_origen: fila.anio_origen,
+        mes_origen: fila.mes_origen,
+      },
+    })),
+  ].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
+}
+
+/** Las sesiones de la matrícula del día: sus clases normales y las recuperaciones de cierre (017b), de la más temprana a la más tarde. */
+async function leerSesionesDeLaMatricula(
   tx: TransaccionAcademia,
   matriculaId: string,
   dia: string,
@@ -223,6 +380,21 @@ export async function leerSesionesDelDia(
   ].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
 }
 
+/** La agendada a la que pertenece una asistencia (para repetir una respuesta ya registrada), con su habilitación; `null` si la asistencia no es de una agendada. */
+export async function leerAgendadaDeLaAsistencia(
+  tx: TransaccionAcademia,
+  asistenciaId: string,
+): Promise<DatosDeLaAgendada | null> {
+  const filas = await tx.cliente.$queryRaw<DatosDeLaAgendada[]>`
+    SELECT ra.id::text AS id, ra.asistencia_id::text AS asistencia_id, h.id::text AS habilitacion_id, h.matricula_origen_id::text AS matricula_origen_id,
+           h.cantidad::int AS cantidad, h.usadas::int AS usadas, to_char(h.fecha_limite, 'YYYY-MM-DD') AS fecha_limite, mo.anio::int AS anio_origen, mo.mes::int AS mes_origen
+      FROM recuperaciones_agendadas ra
+      JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id
+      JOIN matriculas mo ON mo.academia_id = h.academia_id AND mo.id = h.matricula_origen_id
+     WHERE ra.academia_id = ${tx.academiaId}::uuid AND ra.asistencia_id = ${asistenciaId}::uuid`;
+  return filas[0] ?? null;
+}
+
 /** Las horas y la fecha cerrada de la recuperación vigente de una clase en una fecha (para repetir la respuesta de una asistencia `RECUPERACION`: una asistencia impide anular su cierre). */
 export async function leerRecuperacionDeLaAsistencia(
   tx: TransaccionAcademia,
@@ -261,14 +433,19 @@ export async function leerClasesDeLaMatricula(
  * Las clases de la matrícula con `FOR KEY SHARE` (spec 009b, criterio 37, DT-22): el mismo modo que toma la llave foránea del `INSERT` en `asistencias`, pero
  * antes de leer «ahora». Si un cobro, una cancelación o una inscripción tiene la clase con `FOR UPDATE` (`bloquearClasesParaCupo`), el marcado espera aquí y
  * lee la hora después de la espera; no espera a otros marcados ni a una edición de la clase que no cambie su llave. Todas las clases de la matrícula, en una
- * sola sentencia ordenada por `clases.id`, y no solo la del día (el día definitivo sale de «ahora», DT-18).
+ * sola sentencia ordenada por `clases.id`, y no solo la del día (el día definitivo sale de «ahora», DT-18). Desde la 018b, también las clases de las agendadas del día (en la misma sentencia).
  */
-export async function bloquearClasesDeLaMatricula(tx: TransaccionAcademia, matriculaId: string): Promise<void> {
+export async function bloquearClasesDeLaMatricula(
+  tx: TransaccionAcademia,
+  matriculaId: string | null,
+  claseIdsDeAgendadas: readonly string[] = [],
+): Promise<void> {
   await tx.cliente.$queryRaw`
     SELECT 1 AS bloqueada
       FROM clases
      WHERE academia_id = ${tx.academiaId}::uuid
-       AND id IN (SELECT clase_id FROM matricula_clases WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid)
+       AND (id IN (SELECT clase_id FROM matricula_clases WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid)
+            OR id = ANY(${claseIdsDeAgendadas}::uuid[]))
      ORDER BY id
        FOR KEY SHARE`;
 }

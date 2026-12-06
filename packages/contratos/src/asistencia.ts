@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
+import { mesSchema } from './inscripcion';
 import { recuperablesDelEscaneoSchema } from './recuperables';
 import { textoVisibleSchema } from './texto';
 
@@ -132,6 +133,8 @@ export const resultadoAsistenciaSchema = z.strictObject({
     .optional(),
   /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12): cuántas y cuándo vence la primera. Sin ellas, la clave no aparece. */
   recuperables: recuperablesDelEscaneoSchema.optional(),
+  /** Solo si la asistencia es de una recuperación agendada (018b, criterio 28): el mes de las clases no usadas de donde sale y la fecha límite de la habilitación. Sin ella, la clave no aparece. */
+  recuperacionAgendada: z.strictObject({ mesOrigen: mesSchema, fechaLimite: fechaSchema }).optional(),
 });
 export type ResultadoAsistencia = z.infer<typeof resultadoAsistenciaSchema>;
 
@@ -156,6 +159,8 @@ export const mesDeAsistenciaSchema = z
 
 const claseDelRegistroSchema = z.strictObject({ horaInicio: horaSchema, horaFin: horaSchema });
 const recuperacionDelRegistroSchema = z.strictObject({ fechaCerrada: fechaSchema });
+/** La marca de una recuperación agendada en la consulta del mes (018b, criterio 33): el mes de las clases no usadas de donde sale. */
+const agendadaDelRegistroSchema = z.strictObject({ mesOrigen: mesSchema });
 
 /** Una asistencia en la consulta del mes (criterio 31): sin DNI, motivo ni quién la registró. `faltaCubierta`: cubrió la falta de esa clase y fecha. */
 export const registroDeAsistenciaSchema = z.strictObject({
@@ -169,6 +174,8 @@ export const registroDeAsistenciaSchema = z.strictObject({
   faltaCubierta: z.boolean(),
   /** Solo en la asistencia de una recuperación (017b, criterio 34): la fecha de la clase que estaba cerrada. */
   recuperacion: recuperacionDelRegistroSchema.optional(),
+  /** Solo en la asistencia de una recuperación agendada (018b, criterio 33). */
+  recuperacionAgendada: agendadaDelRegistroSchema.optional(),
 });
 export type RegistroDeAsistencia = z.infer<typeof registroDeAsistenciaSchema>;
 
@@ -179,6 +186,8 @@ export const registroDeFaltaSchema = z.strictObject({
   clase: claseDelRegistroSchema,
   /** Solo en la falta de una recuperación (017b, criterio 34). */
   recuperacion: recuperacionDelRegistroSchema.optional(),
+  /** Solo en la falta de una recuperación agendada (018b, criterio 33). */
+  recuperacionAgendada: agendadaDelRegistroSchema.optional(),
 });
 export type RegistroDeFalta = z.infer<typeof registroDeFaltaSchema>;
 

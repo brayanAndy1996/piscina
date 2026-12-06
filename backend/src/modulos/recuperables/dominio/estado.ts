@@ -24,7 +24,11 @@ export function estadoVisible(habilitacion: DatosDeHabilitacion, hoy: string): E
   return 'VIGENTE';
 }
 
-/** `cantidad − usadas` si el estado visible es `VIGENTE`; en cualquier otro, 0. */
-export function disponibles(habilitacion: DatosDeHabilitacion, hoy: string): number {
-  return estadoVisible(habilitacion, hoy) === 'VIGENTE' ? habilitacion.cantidad - habilitacion.usadas : 0;
+/**
+ * `cantidad − usadas − apartadas` si el estado visible es `VIGENTE`; en cualquier otro, 0 (nunca negativo). `apartadas` son las agendadas que apartan una unidad (018b); en la 018a, 0.
+ */
+export function disponibles(habilitacion: DatosDeHabilitacion, hoy: string, apartadas = 0): number {
+  return estadoVisible(habilitacion, hoy) === 'VIGENTE'
+    ? Math.max(0, habilitacion.cantidad - habilitacion.usadas - apartadas)
+    : 0;
 }

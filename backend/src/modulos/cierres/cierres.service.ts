@@ -15,6 +15,8 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
+// DT-25: se importa del archivo y no del `index.ts` de `recuperables`, que importa `cierres` (DT-13).
+import { bloquearAgendadasDeLaFranja, cancelarAgendadasPorElCierre } from '../recuperables/cancelar-por-cierre';
 import { bloquearCierresExclusivo } from './bloqueo';
 import { diasEntre, sumarDias, sumarDiasAcotado } from './dominio/calendario';
 import { cierreYaEmpezo as yaEmpezo, motivoDeCierreNoPermitido } from './dominio/permitido';
@@ -61,8 +63,9 @@ function esElMismoPedido(previo: Cierre, datos: RegistrarCierre): boolean {
 
 /**
  * Los días de cierre (spec 017a, criterios 7 a 12; HU-41, RN-22, RN-33). La academia sale siempre de la sesión. Registrar y anular corren con `conAcademia` y toman, en este orden (criterio 16,
- * DT-16): `bloquearActorVigente` (`usuarios`: el actor) → el bloqueo consultivo exclusivo de los cierres de la academia → la clave → «ahora» (`RELOJ`, después de bloquear) → las decisiones → la
- * escritura → la auditoría. No toman ninguna fila después del consultivo: solo leen y escriben filas de `cierres`. Un rechazo no escribe ni audita; un 200 sin cambios, tampoco. Un cierre no toca
+ * DT-16): `bloquearActorVigente` (`usuarios`: el actor) → el bloqueo consultivo exclusivo de los cierres de la academia → la clave → (018b, criterio 35) las agendadas de la franja: sus alumnos y ellas con
+ * `FOR UPDATE` → «ahora» (`RELOJ`, después de bloquear) → las decisiones → la escritura → la cancelación de esas agendadas → la auditoría. Sin agendadas en la franja no toman ninguna fila después del consultivo: solo
+ * leen y escriben filas de `cierres`; anular nunca toma filas de agendadas (no revive nada). Un rechazo no escribe ni audita; un 200 sin cambios, tampoco. Un cierre no toca
  * asistencias, faltas, matrículas ni clases particulares: afecta a lo que se decide después (el marcado, el registro posterior, la tarea de faltas y las particulares), que lo leen con el bloqueo compartido.
  */
 @Injectable()
@@ -161,14 +164,17 @@ export class CierresService {
       if (!esElMismoPedido(previo, datos)) throw claveYaUsada();
       return { cierre: previo, creado: false };
     }
-    // 4. «Ahora», después de bloquear: toda decisión de la transacción usa este instante.
-    const ahora = this.reloj.ahora();
+    // 3b. [018b, criterio 35, DT-25] Las agendadas `AGENDADA` sin asistencia de la franja, que este cierre va a cancelar: los alumnos y después ellas con `FOR UPDATE`, antes de «ahora». Sin agendadas en la
+    // franja no bloquea ninguna fila. Si el registro se rechaza más abajo, la transacción se revierte y no queda nada.
     const franja = {
       fecha: datos.fecha,
       todoElDia: datos.todoElDia,
       horaInicio: datos.horaInicio ?? null,
       horaFin: datos.horaFin ?? null,
     };
+    const agendadas = await bloquearAgendadasDeLaFranja(tx, franja);
+    // 4. «Ahora», después de bloquear: toda decisión de la transacción usa este instante.
+    const ahora = this.reloj.ahora();
     const motivoDeRechazo = motivoDeCierreNoPermitido(franja, ahora);
     if (motivoDeRechazo !== null) throw cierreNoPermitido(motivoDeRechazo);
     // 5. Los cierres vigentes de ese día: el primero que se cruza.
@@ -199,6 +205,14 @@ export class CierresService {
       RETURNING id::text AS id`;
     const creado = creados[0];
     if (!creado) throw new Error('La inserción del cierre no devolvió ninguna fila.');
+    // 7. [018b] Las agendadas de la franja pasan a `CANCELADA`, cada una con su auditoría, en esta misma transacción (criterio 35).
+    await cancelarAgendadasPorElCierre(tx, this.auditoria, {
+      agendadas,
+      cierre: { id: creado.id, fecha: datos.fecha, motivo: datos.motivo },
+      actorId: actor.id,
+      ahora,
+      ip,
+    });
     await this.auditoria.registrarEnAcademia(tx, {
       actorTipo: 'USUARIO',
       actorId: actor.id,

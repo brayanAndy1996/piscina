@@ -68,7 +68,7 @@ export function ListaDeAsistencia({
             const color = registro.tipo === 'FALTA' ? 'rojo' : registro.estadoLlegada === 'PUNTUAL' ? 'verde' : 'ambar';
             return (
               <li
-                key={`${registro.fecha}-${registro.clase.horaInicio}-${registro.tipo}-${registro.recuperacion ? 'R' : 'N'}`}
+                key={`${registro.fecha}-${registro.clase.horaInicio}-${registro.tipo}-${registro.recuperacion ? 'R' : registro.recuperacionAgendada ? 'A' : 'N'}`}
                 className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
@@ -80,10 +80,15 @@ export function ListaDeAsistencia({
                     {registro.recuperacion
                       ? ` · Recupera la clase cerrada del ${diaYMesCorto(registro.recuperacion.fechaCerrada)}`
                       : ''}
+                    {registro.recuperacionAgendada
+                      ? ` · Recupera una clase no usada de ${formatearMes(registro.recuperacionAgendada.mesOrigen)}`
+                      : ''}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  {registro.recuperacion ? <Insignia color="azul">Recuperación</Insignia> : null}
+                  {registro.recuperacion || registro.recuperacionAgendada ? (
+                    <Insignia color="azul">Recuperación</Insignia>
+                  ) : null}
                   <Insignia color={color}>{etiqueta}</Insignia>
                   {registro.tipo === 'ASISTENCIA' ? (
                     <span className="text-sm text-slate-700">{textoDeLlegada(registro, mostrarOrigen)}</span>

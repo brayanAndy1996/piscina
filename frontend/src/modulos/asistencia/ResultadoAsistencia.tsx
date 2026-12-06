@@ -8,6 +8,7 @@ import {
 } from '@aquagestion/contratos';
 import type { ReactNode } from 'react';
 import type { RespuestaDeMarcado } from './hooks';
+import { formatearMes } from '../../lib/fechas';
 import { diaYMesCorto, recuperacionEnTexto } from '../cierres/etiquetas';
 import { detalleDeRechazo, ETIQUETA_ESTADO_LLEGADA, MOTIVO_DE_RECHAZO } from './mensajes';
 
@@ -22,7 +23,20 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
     const { asistencia, alumno, clase, clases } = resultado;
     return (
       <Tarjeta color="verde" titulo="Asistencia registrada" alumno={alumno}>
-        {resultado.recuperacion ? (
+        {resultado.recuperacionAgendada ? (
+          <>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-medium">
+              <span className="rounded-full bg-sky-800 px-3 py-1 text-base font-semibold text-white">Recuperación</span>
+              <span>
+                {recuperacionEnTexto({ fecha: asistencia.fecha, horaInicio: clase.horaInicio, horaFin: clase.horaFin })}
+              </span>
+            </p>
+            <p className="text-sm">
+              Recupera una clase no usada de {formatearMes(resultado.recuperacionAgendada.mesOrigen)}, que vence el{' '}
+              {diaYMesCorto(resultado.recuperacionAgendada.fechaLimite)}.
+            </p>
+          </>
+        ) : resultado.recuperacion ? (
           <>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-medium">
               <span className="rounded-full bg-sky-800 px-3 py-1 text-base font-semibold text-white">Recuperación</span>
@@ -44,7 +58,13 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
           </span>
           <span>Llegó a las {asistencia.horaLlegada}</span>
         </p>
-        <LeQuedan clases={clases} />
+        {resultado.recuperacionAgendada ? (
+          <p className="text-lg font-semibold">
+            Le quedan {clases.restantes} de {clases.totales} recuperables
+          </p>
+        ) : (
+          <LeQuedan clases={clases} />
+        )}
         {resultado.recuperables ? <Recuperables recuperables={resultado.recuperables} /> : null}
         {resultado.repetida ? (
           <p className="text-sm">Esta asistencia ya estaba registrada con el mismo intento.</p>

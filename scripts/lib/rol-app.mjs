@@ -354,6 +354,17 @@ export const PRIVILEGIOS_APP = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 018b (criterio 19): `recuperaciones_agendadas` (una agendada se crea, se cancela o recibe su asistencia, sin cambiar su habilitación, su alumno, su clase, su fecha ni quién la agendó: `SELECT`,
+    // `INSERT` y `UPDATE` solo de `estado`, `asistencia_id` y las columnas de la cancelación; sin `DELETE`).
+    { tabla: 'recuperaciones_agendadas', columna: null, privilegio: 'SELECT' },
+    { tabla: 'recuperaciones_agendadas', columna: null, privilegio: 'INSERT' },
+    ...['estado', 'asistencia_id', 'cancelada_por', 'cancelada_en', 'motivo_cancelacion', 'actualizado_en'].map(
+      (columna) => ({
+        tabla: 'recuperaciones_agendadas',
+        columna,
+        privilegio: 'UPDATE',
+      }),
+    ),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 

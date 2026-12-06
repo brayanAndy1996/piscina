@@ -57,6 +57,15 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol) }),
     [RUTA_CARNET]: () => ({ estado: 200, cuerpo: carnetDePrueba() }),
     [RUTA_LISTA]: () => ({ estado: 200, cuerpo: lista([habilitacion()]) }),
+    // Spec 018b: cada habilitación pide sus agendadas (su contenido lo prueba `Agenda.test.tsx`); aquí no tiene ninguna.
+    [`GET /api/clases-recuperables/${ID_HABILITACION}`]: () => ({
+      estado: 200,
+      cuerpo: { claseRecuperable: { ...habilitacion(), agendadas: [] } },
+    }),
+    [`GET /api/clases-recuperables/${ID_OTRA}`]: () => ({
+      estado: 200,
+      cuerpo: { claseRecuperable: { ...habilitacion({ id: ID_OTRA }), agendadas: [] } },
+    }),
     ...rutas,
   });
 }

@@ -48,7 +48,7 @@ function llaveDeFalta(falta: RegistroDeFalta): string {
 function etiquetaDeFalta(falta: RegistroDeFalta): string {
   const dia = NOMBRE_DIA[diaDeLaSemanaDeFecha(falta.fecha)].slice(0, 3);
   const [, mes = '', diaDelMes = ''] = falta.fecha.split('-');
-  const recuperacion = falta.recuperacion ? ' de recuperación' : '';
+  const recuperacion = falta.recuperacion || falta.recuperacionAgendada ? ' de recuperación' : '';
   return `${dia} ${diaDelMes}/${mes} · ${falta.clase.horaInicio} a ${falta.clase.horaFin} (falta${recuperacion})`;
 }
 

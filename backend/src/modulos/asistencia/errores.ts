@@ -28,7 +28,22 @@ const MENSAJES_DE_RECHAZO: Readonly<Record<CodigoRechazoAsistencia, string>> = {
   HORA_FUERA_DE_LA_CLASE: 'La hora de llegada no está dentro de la clase.',
 };
 
-/** Un rechazo de negocio del marcado (criterio 7): 409 con el código y los `detalles` de `rechazoAsistenciaSchema`. */
-export function rechazoDeAsistencia(codigo: CodigoRechazoAsistencia, detalles?: RechazoAsistencia): ErrorNegocio {
-  return new ErrorNegocio(409, codigo, MENSAJES_DE_RECHAZO[codigo], detalles);
+/** 018b (criterio 43): el mensaje de `SIN_CLASES_RESTANTES` cuando la sesión es una recuperación agendada; el código y los `detalles` no cambian. */
+const MENSAJE_SIN_UNIDADES_DE_LA_AGENDADA =
+  'A las clases recuperables del alumno no les quedan unidades para registrar esta recuperación.';
+
+/**
+ * Un rechazo de negocio del marcado (criterio 7): 409 con el código y los `detalles` de `rechazoAsistenciaSchema`. Con `sesionAgendada`,
+ * `SIN_CLASES_RESTANTES` habla de las clases recuperables y no de la mensualidad (018b).
+ */
+export function rechazoDeAsistencia(
+  codigo: CodigoRechazoAsistencia,
+  detalles?: RechazoAsistencia,
+  sesionAgendada = false,
+): ErrorNegocio {
+  const mensaje =
+    sesionAgendada && codigo === 'SIN_CLASES_RESTANTES'
+      ? MENSAJE_SIN_UNIDADES_DE_LA_AGENDADA
+      : MENSAJES_DE_RECHAZO[codigo];
+  return new ErrorNegocio(409, codigo, mensaje, detalles);
 }

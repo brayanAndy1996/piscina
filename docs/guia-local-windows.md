@@ -1614,7 +1614,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar las clases recuperables
 
-La historia 018a (HU-35) deja al administrador habilitar, para un alumno, las clases que no usó el mes anterior: cuántas, hasta cuándo y por qué. Esas clases se ven en la ficha del alumno, en el escaneo (**Recuperables: 2, vencen el 31/12**) y en su panel, si tiene cuenta. Todavía no se agendan en otra clase: eso es la 018b. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+La historia 018a (HU-35) deja al administrador habilitar, para un alumno, las clases que no usó el mes anterior: cuántas, hasta cuándo y por qué. Esas clases se ven en la ficha del alumno, en el escaneo (**Recuperables: 2, vencen el 31/1**) y en su panel, si tiene cuenta. Desde la 018b también se agendan en otra clase (ver «Probar la agenda de recuperación», más abajo). Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -1628,9 +1628,9 @@ npm run dev
 - Hace falta `npm ci` porque `schema.prisma` cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
 - Repetir la semilla no vuelve a crear a la alumna de ejemplo ni pisa lo que hayas hecho con ella, por ejemplo anular su habilitación. Si la creaste con una versión anterior de esta rama, puede aparecer como alumna activa, porque la semilla no la cambia después de crearla. Para empezar de cero, ver «Borrar la base de desarrollo y empezar de cero».
 
-**La alumna de ejemplo** de `delfines` es inventada (`backend/prisma/seed.ts`): **Camila Sofía Huamán Torres**, DNI `20000004`, con la mensualidad vencida (`ALUMNO_VENCIDO`) y el plan de 3 veces por semana. Su matrícula del mes anterior está cerrada: usó 8 de 12 clases y no usó 4. Ya tiene una habilitación de **2 clases**, con el motivo «Clases perdidas por enfermedad (ejemplo)» y fecha límite el último día del mes en que sembraste la base. La semilla no deja auditoría. Los ejemplos de esta sección suponen que sembraste en diciembre de 2026: noviembre es el mes anterior y el vencimiento es el 31/12/2026.
+**La alumna de ejemplo** de `delfines` es inventada (`backend/prisma/seed.ts`): **Camila Sofía Huamán Torres**, DNI `20000004`, con la mensualidad vencida (`ALUMNO_VENCIDO`) y el plan de 3 veces por semana. Su matrícula del mes anterior está cerrada: usó 8 de 12 clases y no usó 4. Ya tiene una habilitación de **2 clases**, con el motivo «Clases perdidas por enfermedad (ejemplo)» y fecha límite el último día del mes siguiente al de la siembra. La semilla no deja auditoría. Los ejemplos de esta sección suponen que sembraste en diciembre de 2026: noviembre es el mes anterior y el vencimiento es el 31/01/2027. Si la sembraste con una versión anterior de esta rama, la fecha es la que se puso entonces (el último día del mes de la siembra), y repetir la semilla no la cambia.
 
-**1. Ver la ficha de Camila.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el inicio del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. Se abre su ficha con la sección **Clases recuperables**: «Mes anterior (noviembre de 2026): usó 8 de 12 clases · no usó 4.» y, debajo, «2 clases de noviembre de 2026» con la insignia **Vigente**, «Usadas: 0 · Disponibles: 2», «Vence el 31/12/2026.», el motivo, quién la autorizó y cuándo, y el botón **Anular**.
+**1. Ver la ficha de Camila.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el inicio del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. Se abre su ficha con la sección **Clases recuperables**: «Mes anterior (noviembre de 2026): usó 8 de 12 clases · no usó 4.» y, debajo, «2 clases de noviembre de 2026» con la insignia **Vigente**, «Usadas: 0 · Disponibles: 2», «Vence el 31/01/2027.», el motivo, quién la autorizó y cuándo, y el botón **Anular**.
 
 **No aparece «Habilitar».** Como noviembre ya tiene una habilitación vigente, la web no ofrece el botón, y no explica por qué no está. Para probar habilitar, primero anula la habilitación (paso 2).
 
@@ -1649,7 +1649,7 @@ npm run dev
 
 **Lo que ve la secretaria.** Entra como la secretaria (DNI `10000002`) y busca a Camila como en el paso 1. La sección **Clases recuperables** muestra el mes anterior y la habilitación, pero no tiene **Habilitar** ni **Anular**.
 
-**5. El escaneo.** Camila no tiene carnet ni QR: el QR solo existe con el pago confirmado (ver «Probar el carnet y el QR»), así que la lectora no tiene qué leer. Para ver la línea del escaneo, usa el registro manual: entra como el administrador o la secretaria, pulsa **Asistencia** en el inicio del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La API rechaza la marca (por ejemplo, con «No tiene una mensualidad vigente.») y, en la tarjeta del rechazo, aparece **Recuperables: 2, vencen el 31/12**. Esa línea muestra lo que hay en ese momento: si cambiaste la habilitación en los pasos 2 y 3, muestra los valores nuevos. Un rechazo no registra nada. Si no aparece la línea, avísalo.
+**5. El escaneo.** Camila no tiene carnet ni QR: el QR solo existe con el pago confirmado (ver «Probar el carnet y el QR»), así que la lectora no tiene qué leer. Para ver la línea del escaneo, usa el registro manual: entra como el administrador o la secretaria, pulsa **Asistencia** en el inicio del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La API rechaza la marca (por ejemplo, con «No tiene una mensualidad vigente.») y, en la tarjeta del rechazo, aparece **Recuperables: 2, vencen el 31/1**. Esa línea muestra lo que hay en ese momento: si cambiaste la habilitación en los pasos 2 y 3, muestra los valores nuevos. Un rechazo no registra nada. Si no aparece la línea, avísalo.
 
 **6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y ninguna cuenta de ejemplo está ligada a un alumno (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador habilita y anula, que la secretaria no ve los botones, que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
 
@@ -1657,6 +1657,52 @@ npm run dev
 
 - Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run e2e`.
 - Las reglas de la base (la cantidad, una sola habilitación vigente por matrícula y el límite de las clases usadas) las cubren las pruebas de integración, no la web.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar la agenda de recuperación
+
+La historia 018b (HU-36) deja a recepción agendar una clase recuperable en otra clase del mismo nivel con cupo, y cancelarla. Una recuperación agendada ocupa un lugar en esa clase solo ese día, se marca como cualquier clase (dentro de su hora) y descuenta de las clases recuperables, no del plan. El alumno la ve en su panel, y el entrenador de la clase, en su horario. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 018b tiene dos migraciones nuevas: `20261209120000_recuperaciones_agendadas` y `20261209130000_asistencia_de_agendada`. `npm run db:preparar` las aplica a las dos bases y después corre la semilla.
+- Hace falta `npm ci` porque `schema.prisma` cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
+- Si ya sembraste con la 018a, la habilitación de Camila conserva la fecha límite que se le puso entonces: repetir la semilla no la cambia. Para empezar de cero, ver «Borrar la base de desarrollo y empezar de cero».
+
+**La recuperación de ejemplo.** La semilla (`backend/prisma/seed.ts`) pone a Camila Sofía Huamán Torres (DNI `20000004`), la alumna de la sección anterior, una recuperación agendada en una clase de **Básico** de 18:00 a 19:00: en la primera fecha, distinta de hoy, en que hay cupo y la clase no está cerrada. Los lunes y los viernes la clase es de Mario Castro Vega (DNI `10000003`); de martes a jueves, de Paula Fuentes Ibarra (DNI `10000005`). Por eso la fecha depende del día en que sembraste la base. Esa recuperación aparta una de las dos clases de su habilitación, así que queda 1 disponible. La semilla no deja auditoría, y repetirla no la duplica ni pisa lo que hayas hecho con ella.
+
+**1. Ver la ficha de Camila como la secretaria.** Entra como la secretaria (DNI `10000002`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el inicio del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. En la sección **Clases recuperables** verás la habilitación con la insignia **Vigente** y «Usadas: 0 · Disponibles: 1». Debajo está **Recuperaciones agendadas**, con una fila como «lunes 14/12 de 18:00 a 19:00» y la insignia **Pendiente**. La fecha de esa fila es la que eligió la semilla.
+
+**2. Agendar otra recuperación.** En la habilitación, pulsa **Agendar**; solo aparece si está **Vigente** y tiene disponibles. En **Agendar recuperación**, elige la **Fecha de la recuperación**. Si la fecha está fuera de entre hoy y la fecha límite, la lista **Clase** dice «Elige una fecha dentro del rango». Para una fecha dentro del rango, la lista muestra las clases de ese día del nivel de Camila, con su hora, sus cupos y su entrenador, por ejemplo «18:00 a 19:00 · 12 cupos · con Mario Castro Vega», o «sin cupos» si ya no queda ninguno. Elige una clase y pulsa **Confirmar recuperación**. La fila nueva aparece con **Pendiente** y la habilitación pasa a «Disponibles: 0», así que **Agendar** deja de verse.
+
+**3. Cancelar.** Pulsa **Cancelar** en la fila **Pendiente** que quieres quitar; el botón solo aparece en las pendientes. En **Cancelar recuperación**, escribe el **Motivo de la cancelación** (de 3 a 200 caracteres, por ejemplo «El alumno pidió otro día») y pulsa **Confirmar cancelación**. La fila pasa a **Cancelada**, la habilitación vuelve a tener disponible esa clase y el lugar queda libre ese día. El motivo queda en la auditoría. Para no tocar la recuperación de ejemplo, cancela la que agendaste en el paso 2.
+
+**4. Marcar la asistencia.** Se marca como cualquier clase. Entra como el administrador (DNI `10000001`) o como la secretaria, pulsa **Asistencia** en el inicio del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La marca solo entra el día de la recuperación y dentro de la hora de su clase (de 18:00 a 19:00, hora de Lima): llegar hasta 10 minutos después de la hora de inicio cuenta como puntual, y después, como tarde. Fuera de ese horario, la API rechaza la marca y no registra nada. Si entra, el resultado muestra el check verde con la etiqueta **Recuperación**, la frase «Recupera una clase no usada de noviembre de 2026, que vence el 31/1» y **Le quedan X de Y recuperables**, con los números de la habilitación. Para probarlo el mismo día, en el paso 2 agenda la fecha de hoy, si hoy es lunes a viernes y la clase todavía no empezó, y márcala entre las 18:00 y las 19:00.
+
+**5. Lo que ve el alumno.** Con la semilla tal como viene, no lo puedes ver a mano: Camila no tiene cuenta de acceso (ver «Probar el panel del alumno»). Cuando un alumno con cuenta tiene recuperaciones agendadas, en **/panel** ve la sección **Mis recuperaciones**. Cada fila tiene la fecha y la hora, por ejemplo «lunes 14/12 de 18:00 a 19:00», «Entrenador: Mario Castro Vega · Nivel Básico» y la insignia **Pendiente**, **Asistida**, **Falta** o **Cancelada**. No aparecen ids ni el motivo de la cancelación. La prueba E2E `e2e/pruebas/recuperaciones-agendadas.spec.ts` agenda con la oferta en su propia academia y comprueba que el alumno la ve en su panel; no depende de la semilla.
+
+**6. Mi horario del entrenador.** Entra en **http://localhost:5173/a/delfines/ingresar** como el entrenador de la clase: Mario Castro Vega (DNI `10000003`) si la recuperación cae en lunes o viernes, o Paula Fuentes Ibarra (DNI `10000005`) si cae de martes a jueves. La contraseña inicial es el mismo DNI; sigue el paso 3 de «Entrar como usuario de una academia» para cambiarla. En **/panel**, pulsa **Mi horario** y mira la sección **Recuperaciones en mis clases**: cada fila dice el día, la hora de la clase y el nombre de quien recupera, y, si es hoy, la insignia **Hoy**. No hay enlace a su ficha, y no se ven su DNI ni su ficha médica. La sección solo aparece si hay recuperaciones de sus clases desde hoy; las canceladas no salen.
+
+**7. Errores que puedes provocar.** La web los muestra junto al campo que falla:
+
+- **Clase** sin cupo, si envías la clase de la lista aunque diga «sin cupos»: «Esa clase ya no tiene cupos para ese día. Elige otra.» La web no bloquea el envío: la API decide, y la lista se vuelve a pedir.
+- **Fecha** en la que Camila ya tiene otra recuperación: «El alumno ya tiene otra recuperación agendada ese día, de 18:00 a 19:00. Elige otro día.» Para verlo, intenta agendar en la fecha de la recuperación de ejemplo.
+- **Fecha** de hoy, con una clase que ya empezó: «Esa clase ya empezó o ya pasó. Elige otra fecha u otra clase.»
+- **Cancelar** una recuperación cuya clase ya empezó: «La clase de esta recuperación ya empezó y no se puede cancelar. Actualizamos la página.» Si ya asistió, el mensaje es «El alumno ya asistió a esta recuperación y no se puede cancelar. Actualizamos la página.»
+
+**8. Un cierre cancela la recuperación.** Si registras un cierre en **/panel/cierres** que cubre la hora de una recuperación agendada (ver «Probar los días de cierre»), esa recuperación pasa a **Cancelada** y su clase vuelve a estar disponible. La auditoría guarda el motivo, «Cierre del DD/MM/AAAA: …». La ficha muestra «Cancelada», sin ese motivo (deuda M1 de `specs/backlog.md`). Anular el cierre no la revive: si queda una clase disponible, agenda otra.
+
+**Otras comprobaciones**
+
+- Las pruebas automáticas de la agenda corren con `npm test` (necesita PostgreSQL) y con `npm run e2e`. El E2E siembra su propia academia por SQL (`e2e/utilidades/sembrar-recuperaciones-agendadas.ts`) y no usa los datos de la semilla.
+- Las reglas de la base (una sola recuperación agendada por alumno y día, y que `usadas` nunca pase de la cantidad) las cubren las pruebas de integración, no la web.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
 

@@ -1,17 +1,27 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import {
+  type AgendarRecuperacion,
+  agendarRecuperacionSchema,
   type AnularRecuperables,
   anularRecuperablesSchema,
+  type CancelarRecuperacion,
+  cancelarRecuperacionSchema,
+  type DetalleClaseRecuperable,
+  fechaSchema,
   type HabilitarRecuperables,
   habilitarRecuperablesSchema,
+  type OfertaDeRecuperacion,
   type RecuperablesDelAlumno,
   type RespuestaClaseRecuperable,
+  type RespuestaRecuperacionAgendada,
 } from '@aquagestion/contratos';
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import { ValidarCon } from '../../comun/validacion';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
+import { AgendaService } from './agenda.service';
 import { RecuperablesService } from './recuperables.service';
 
 /**
@@ -48,10 +58,22 @@ export class RecuperablesDelAlumnoController {
   }
 }
 
-/** `POST /api/clases-recuperables/{id}/anulacion` (criterio 8): solo el `ADMIN` (`HABILITAR_CLASES_RECUPERABLES`). `/clases-recuperables` está en `PREFIJOS_SIN_HEAD`. */
+/**
+ * En la dirección, `claseId` es un texto cualquiera: uno que no es UUID responde el mismo 404 que uno que no existe o es de otra academia (criterio 23). El contrato compartido (`agendarRecuperacionSchema`)
+ * sigue exigiendo un UUID; el resto del cuerpo es el mismo, estricto.
+ */
+const agendarEnLaDireccionSchema = agendarRecuperacionSchema.extend({ claseId: z.string('La clase no es válida.') });
+
+/**
+ * `/api/clases-recuperables/{id}`: la anulación (criterio 8, solo el `ADMIN`: `HABILITAR_CLASES_RECUPERABLES`) y, desde la 018b, el detalle, la oferta y agendar (criterios 24 y 25, `AGENDAR_RECUPERACION`:
+ * `ADMIN` y `SECRETARIA`). `/clases-recuperables` está en `PREFIJOS_SIN_HEAD`.
+ */
 @Controller('clases-recuperables')
 export class RecuperablesController {
-  constructor(private readonly recuperables: RecuperablesService) {}
+  constructor(
+    private readonly recuperables: RecuperablesService,
+    private readonly agenda: AgendaService,
+  ) {}
 
   @Post(':id/anulacion')
   @HttpCode(200)
@@ -63,5 +85,58 @@ export class RecuperablesController {
     @Req() solicitud: Request,
   ): Promise<RespuestaClaseRecuperable> {
     return { claseRecuperable: await this.recuperables.anular(sesion, id, datos, solicitud.ip ?? null) };
+  }
+
+  /** `GET /api/clases-recuperables/{id}` (criterio 24): la habilitación con sus agendadas. Una lectura, sin bloqueos ni auditoría. */
+  @Get(':id')
+  @Permiso('AGENDAR_RECUPERACION')
+  @Header('Cache-Control', 'no-store')
+  detalle(@SesionActual() sesion: SesionVerificada, @Param('id') id: string): Promise<DetalleClaseRecuperable> {
+    return this.agenda.detalle(sesion.usuario.academiaId, id);
+  }
+
+  /** `GET /api/clases-recuperables/{id}/oferta?fecha=AAAA-MM-DD` (criterio 24): las clases en que se puede agendar ese día. Una lectura, sin bloqueos ni auditoría. */
+  @Get(':id/oferta')
+  @Permiso('AGENDAR_RECUPERACION')
+  @Header('Cache-Control', 'no-store')
+  oferta(
+    @SesionActual() sesion: SesionVerificada,
+    @Query('fecha', new ValidarCon(fechaSchema)) fecha: string,
+    @Param('id') id: string,
+  ): Promise<OfertaDeRecuperacion> {
+    return this.agenda.oferta(sesion.usuario.academiaId, id, fecha);
+  }
+
+  /** `POST /api/clases-recuperables/{id}/recuperaciones` (criterio 25): 201 con la agendada nueva; 200 con la misma si repite la clave y el pedido. */
+  @Post(':id/recuperaciones')
+  @Permiso('AGENDAR_RECUPERACION')
+  async agendar(
+    @SesionActual() sesion: SesionVerificada,
+    @Body(new ValidarCon(agendarEnLaDireccionSchema)) datos: AgendarRecuperacion,
+    @Param('id') id: string,
+    @Req() solicitud: Request,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<RespuestaRecuperacionAgendada> {
+    const resultado = await this.agenda.agendar(sesion, id, datos, solicitud.ip ?? null);
+    respuesta.status(resultado.creada ? 201 : 200);
+    return { recuperacionAgendada: resultado.recuperacionAgendada };
+  }
+}
+
+/** `POST /api/recuperaciones-agendadas/{id}/cancelacion` (criterio 26): `AGENDAR_RECUPERACION`. `/recuperaciones-agendadas` está en `PREFIJOS_SIN_HEAD`. */
+@Controller('recuperaciones-agendadas')
+export class RecuperacionesAgendadasController {
+  constructor(private readonly agenda: AgendaService) {}
+
+  @Post(':id/cancelacion')
+  @HttpCode(200)
+  @Permiso('AGENDAR_RECUPERACION')
+  async cancelar(
+    @SesionActual() sesion: SesionVerificada,
+    @Body(new ValidarCon(cancelarRecuperacionSchema)) datos: CancelarRecuperacion,
+    @Param('id') id: string,
+    @Req() solicitud: Request,
+  ): Promise<RespuestaRecuperacionAgendada> {
+    return { recuperacionAgendada: await this.agenda.cancelar(sesion, id, datos, solicitud.ip ?? null) };
   }
 }

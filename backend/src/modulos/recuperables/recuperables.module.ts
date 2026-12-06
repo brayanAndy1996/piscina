@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AuditoriaModule } from '../auditoria';
-import { RecuperablesController, RecuperablesDelAlumnoController } from './recuperables.controller';
+import { AgendaService } from './agenda.service';
+import {
+  RecuperablesController,
+  RecuperablesDelAlumnoController,
+  RecuperacionesAgendadasController,
+} from './recuperables.controller';
 import { RecuperablesService } from './recuperables.service';
 
 /**
@@ -9,7 +14,7 @@ import { RecuperablesService } from './recuperables.service';
  */
 @Module({
   imports: [AuditoriaModule],
-  controllers: [RecuperablesDelAlumnoController, RecuperablesController],
-  providers: [RecuperablesService],
+  controllers: [RecuperablesDelAlumnoController, RecuperablesController, RecuperacionesAgendadasController],
+  providers: [RecuperablesService, AgendaService],
 })
 export class RecuperablesModule {}

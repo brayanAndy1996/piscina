@@ -8,6 +8,8 @@ import {
   misCierresSchema,
   type MisRecuperables,
   misRecuperablesSchema,
+  type MisRecuperaciones,
+  misRecuperacionesSchema,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { hoyEnLima } from '../../comun/fechas';
@@ -16,7 +18,7 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerAlumnoDeLaSesion } from '../alumnos';
 import { leerCierresDelAlumno } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { aMiClaseRecuperable, leerHabilitacionesDelPanel } from '../recuperables';
+import { aMiClaseRecuperable, leerHabilitacionesDelPanel, leerRecuperacionesDelPanel } from '../recuperables';
 import { elegirMensualidades } from '../mensualidades/dominio/mensualidad-elegida';
 import { mesAnterior, mesDeTexto, mesSiguiente, textoDelMes } from '../mensualidades/dominio/ventana';
 import {
@@ -73,16 +75,36 @@ export class MiPanelService {
    * posterior, por fecha límite. Solo lectura y sin ids ni quién autorizó; se valida con `misRecuperablesSchema`. «Hoy» es el de Lima del reloj de la aplicación.
    */
   async recuperables(academiaId: string, usuarioId: string): Promise<MisRecuperables> {
-    const hoy = hoyEnLima(this.reloj.ahora());
+    const ahora = this.reloj.ahora();
+    const hoy = hoyEnLima(ahora);
     const filas = await this.baseDatos.conAcademia(
       academiaId,
       async (tx) => {
         const alumno = await leerAlumnoDeLaSesion(tx, usuarioId);
-        return leerHabilitacionesDelPanel(tx, alumno.id, hoy);
+        return leerHabilitacionesDelPanel(tx, alumno.id, ahora);
       },
       { aislamiento: 'RepeatableRead' },
     );
     return misRecuperablesSchema.parse({ hoy, claseRecuperables: filas.map((fila) => aMiClaseRecuperable(fila, hoy)) });
+  }
+
+  /**
+   * Las recuperaciones agendadas del alumno de la sesión (spec 018b, criterio 36; HU-36, D-14): las de todos los estados con fecha desde el primer día del mes anterior, por fecha y hora, con el entrenador
+   * de su clase. Solo lectura y sin ids ni el motivo de la cancelación; se valida con `misRecuperacionesSchema`. «Hoy» es el de Lima del reloj de la aplicación.
+   */
+  async recuperacionesAgendadas(academiaId: string, usuarioId: string): Promise<MisRecuperaciones> {
+    const ahora = this.reloj.ahora();
+    const hoy = hoyEnLima(ahora);
+    const desde = `${textoDelMes(mesAnterior(mesDeTexto(hoy.slice(0, 7))))}-01`;
+    const recuperaciones = await this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const alumno = await leerAlumnoDeLaSesion(tx, usuarioId);
+        return leerRecuperacionesDelPanel(tx, alumno.id, desde, ahora);
+      },
+      { aislamiento: 'RepeatableRead' },
+    );
+    return misRecuperacionesSchema.parse({ hoy, recuperaciones });
   }
 
   async resumen(academiaId: string, usuarioId: string): Promise<MiPanel> {

@@ -13,7 +13,12 @@ import { PinoLogger } from 'nestjs-pino';
 import { horaEnLima, hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
-import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
+import {
+  BaseDatos,
+  codigoDeErrorDeBase,
+  restriccionDeUnicidadViolada,
+  type TransaccionAcademia,
+} from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { alumnoNoEncontrado, leerFotoComoData } from '../alumnos';
 import { AuditoriaService } from '../auditoria';
@@ -21,22 +26,29 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, leerCierresVigentesDelDia, ocurrenciaCerrada } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { resumenParaElEscaneo } from '../recuperables';
+import { contarApartadas, resumenParaElEscaneo } from '../recuperables';
+import { textoDelMes } from '../mensualidades/dominio/ventana';
 import { asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
 import { decidirMarcado, decidirPosterior } from './dominio/validaciones';
 import { diaIsoEnLima, instanteEnLima } from './dominio/ventana';
 import { claveYaUsada, qrNoReconocido, rechazoDeAsistencia } from './errores';
 import {
+  bloquearAgendadasDelDia,
   bloquearAlumnoPorId,
   bloquearAlumnoPorToken,
   bloquearClasesDeLaMatricula,
   bloquearFaltasDelDia,
+  bloquearHabilitacionesDeLasAgendadas,
   bloquearMatriculaDelDia,
+  bloquearMatriculasConOrigen,
   cubreElDia,
+  type DatosDeLaAgendada,
   type FilaDeAsistencia,
   type FilaDeClase,
   type FilaDelAlumno,
   hayPagoEnVerificacion,
+  leerAgendadaDeLaAsistencia,
+  leerAgendadasDelDia,
   leerAsistenciaPorClave,
   leerAsistenciasDelDia,
   leerClase,
@@ -73,8 +85,23 @@ export interface ResultadoDelMarcado {
  */
 const RESTRICCION_UN_DIA = 'asistencias_un_dia_key';
 const RESTRICCION_UNA_POR_RECUPERACION = 'asistencias_una_por_recuperacion_key';
+/** 018b: la agendada ya tiene su asistencia (una asistencia por agendada): lo mismo que `asistencias_una_por_recuperacion_key`. */
+const RESTRICCION_UNA_POR_AGENDADA = 'recuperaciones_agendadas_una_asistencia_key';
 const RESTRICCION_CLAVE = 'asistencias_academia_id_clave_idempotencia_key';
 const INTENTOS_ANTE_UNA_CARRERA = 2;
+/** El SQLSTATE de una violación de un `CHECK` (o de un trigger que lanza `check_violation`): `clases_recuperables_cantidad` o `clases_recuperables_coherente` en el `UPDATE` de `usadas` (018b, DT-28). */
+const VIOLACION_DE_VERIFICACION = '23514';
+
+/**
+ * La base cortó el descuento de una habilitación (`usadas` pasaría de `cantidad`): la defensa del criterio 43 (DT-28). Se lanza dentro de la transacción para que se revierta, y `marcar` la traduce al 409
+ * `SIN_CLASES_RESTANTES` después del `ROLLBACK`, nunca a 500. Nunca sale de este archivo.
+ */
+class UnidadesDeLaHabilitacionAgotadas extends Error {
+  constructor(options?: ErrorOptions) {
+    super('La habilitación no tiene unidades para descontar.', options);
+    this.name = 'UnidadesDeLaHabilitacionAgotadas';
+  }
+}
 
 interface ClasesDeLaMatricula {
   usadas: number;
@@ -94,6 +121,8 @@ type SalidaDeLaTransaccion =
       readonly recuperacion?: ResultadoAsistencia['recuperacion'];
       /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12). */
       readonly recuperables?: RecuperablesDelEscaneo;
+      /** Solo en la asistencia de una recuperación agendada (018b, criterio 28). */
+      readonly recuperacionAgendada?: NonNullable<ResultadoAsistencia['recuperacionAgendada']>;
     }
   | {
       readonly tipo: 'RECHAZO';
@@ -108,6 +137,8 @@ type SalidaDeLaTransaccion =
       readonly clases: ClasesDeLaMatricula | null;
       /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12). */
       readonly recuperables?: RecuperablesDelEscaneo;
+      /** La sesión elegida es una recuperación agendada (018b): el mensaje de `SIN_CLASES_RESTANTES` habla de las recuperables. */
+      readonly sesionAgendada: boolean;
     };
 
 /**
@@ -167,8 +198,16 @@ export class MarcadoService {
           this.decidirYRegistrar(tx, actor, entrada, token, clave, ip),
         );
       } catch (error) {
+        // 018b (criterio 43, DT-28): el 23514 del descuento de la habilitación. La segunda vuelta decide con lo confirmado y responde la defensa con sus `detalles`; si aun así llega, el mismo 409 sin ellos.
+        if (error instanceof UnidadesDeLaHabilitacionAgotadas) {
+          if (intento < INTENTOS_ANTE_UNA_CARRERA) continue;
+          throw rechazoDeAsistencia('SIN_CLASES_RESTANTES', undefined, true);
+        }
         const restriccion = restriccionDeUnicidadViolada(error);
-        const yaTieneLaSesion = restriccion === RESTRICCION_UN_DIA || restriccion === RESTRICCION_UNA_POR_RECUPERACION;
+        const yaTieneLaSesion =
+          restriccion === RESTRICCION_UN_DIA ||
+          restriccion === RESTRICCION_UNA_POR_RECUPERACION ||
+          restriccion === RESTRICCION_UNA_POR_AGENDADA;
         const reintentable = yaTieneLaSesion || restriccion === RESTRICCION_CLAVE;
         if (reintentable && intento < INTENTOS_ANTE_UNA_CARRERA) continue;
         if (yaTieneLaSesion) throw rechazoDeAsistencia('ASISTENCIA_YA_REGISTRADA');
@@ -201,15 +240,30 @@ export class MarcadoService {
     const previa = await leerAsistenciaPorClave(tx, clave);
     if (previa) return this.repetir(tx, alumno, previa, posterior);
 
-    // 4. La matrícula del día, con `FOR UPDATE`. El día se elige con un «ahora» provisional (o es la fecha del posterior); el definitivo se lee después.
+    // 4. La matrícula del día, con `FOR UPDATE`. El día se elige con un «ahora» provisional (o es la fecha del posterior); el definitivo se lee después. Con recuperaciones agendadas ese día (018b, criterio 28)
+    // se toman en una sola sentencia la matrícula del día y las matrículas de origen, y después las habilitaciones y las agendadas (DT-8).
     const diaProvisional = entrada.tipo === 'POSTERIOR' ? entrada.fecha : hoyEnLima(this.reloj.ahora());
-    const bloqueada = await bloquearMatriculaDelDia(tx, alumno.id, diaProvisional);
-    if (bloqueada) {
+    const agendadasDelDia = await leerAgendadasDelDia(tx, alumno.id, diaProvisional);
+    const hayAgendadas = agendadasDelDia.length > 0;
+    const bloqueada = hayAgendadas
+      ? await bloquearMatriculasConOrigen(tx, alumno.id, diaProvisional, [
+          ...new Set(agendadasDelDia.map((agendada) => agendada.matricula_origen_id)),
+        ])
+      : await bloquearMatriculaDelDia(tx, alumno.id, diaProvisional);
+    if (bloqueada || hayAgendadas) {
       // Quien esperaba esta matrícula pudo ser una petición con la misma clave: lo que confirmó ya se ve (lectura comprometida).
       const confirmada = await leerAsistenciaPorClave(tx, clave);
       if (confirmada) return this.repetir(tx, alumno, confirmada, posterior);
-      // Las clases de la matrícula con `FOR KEY SHARE`, antes de leer «ahora»: el `INSERT` ya no espera ninguna fila después de la hora (criterio 37).
-      await bloquearClasesDeLaMatricula(tx, bloqueada.id);
+      if (hayAgendadas) {
+        await bloquearHabilitacionesDeLasAgendadas(tx, [
+          ...new Set(agendadasDelDia.map((agendada) => agendada.habilitacion_id)),
+        ]);
+        await bloquearAgendadasDelDia(tx, alumno.id, diaProvisional);
+      }
+      // Las clases de la matrícula y de las agendadas con `FOR KEY SHARE`, antes de leer «ahora»: el `INSERT` ya no espera ninguna fila después de la hora (criterio 37).
+      await bloquearClasesDeLaMatricula(tx, bloqueada?.id ?? null, [
+        ...new Set(agendadasDelDia.map((agendada) => agendada.clase_id)),
+      ]);
       // La falta de esa clase y fecha, para cubrirla (criterio 28).
       if (entrada.tipo === 'POSTERIOR') await bloquearFaltasDelDia(tx, alumno.id, entrada.fecha);
     }
@@ -219,12 +273,17 @@ export class MarcadoService {
     const hoy = hoyEnLima(ahora);
     const dia = entrada.tipo === 'POSTERIOR' ? entrada.fecha : hoy;
     // 018a (criterio 12): lo que muestra el escaneo de las clases recuperables del alumno, leído después de «ahora» y sin tomar bloqueos; no cambia ningún código ni el orden de las validaciones.
-    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, hoy);
+    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, ahora);
     const matricula = bloqueada && cubreElDia(bloqueada, dia) ? bloqueada : null;
     const configuracion = await leerConfiguracion(tx, { registro: this.registro });
     const asistenciasDelDia = await leerAsistenciasDelDia(tx, alumno.id, dia);
     const pagoEnVerificacion = !posterior && matricula === null && (await hayPagoEnVerificacion(tx, alumno.id, dia));
-    const sesionesDelDia = matricula ? await leerSesionesDelDia(tx, matricula.id, dia, diaIsoEnLima(dia)) : [];
+    const sesionesDelDia = await leerSesionesDelDia(tx, {
+      alumnoId: alumno.id,
+      matriculaId: matricula?.id ?? null,
+      dia,
+      diaIso: diaIsoEnLima(dia),
+    });
     // 017b (criterio 29, DT-17): la sesión del día cuya ventana contiene «ahora» (el marcado) o la hora de llegada (el posterior); si ninguna, la primera. Con dos a la misma hora, la clase normal (P-1).
     const instanteDeLaSesion = entrada.tipo === 'POSTERIOR' ? instanteEnLima(dia, entrada.horaLlegada) : ahora;
     const clase = elegirSesion(sesionesDelDia, dia, instanteDeLaSesion);
@@ -241,7 +300,7 @@ export class MarcadoService {
     // Una recuperación nunca está cerrada: no se asigna sobre una franja cerrada y un cierre no la cruza (criterios 7 y 26).
     const claseCerrada =
       clase !== null &&
-      clase.tipo === 'NORMAL' &&
+      (clase.tipo === 'NORMAL' || clase.tipo === 'AGENDADA') &&
       ocurrenciaCerrada(dia, clase.hora_inicio, clase.hora_fin, await leerCierresVigentesDelDia(tx, dia));
     const claseDelRechazo = clase ? { horaInicio: clase.hora_inicio, horaFin: clase.hora_fin } : null;
     // Para decidir, la clase suma cuándo entró a la matrícula (010c, criterio 38); la respuesta no la lleva.
@@ -249,6 +308,16 @@ export class MarcadoService {
       ? { horaInicio: clase.hora_inicio, horaFin: clase.hora_fin, agregadaEn: clase.agregada_en ?? null }
       : null;
 
+    // 018b (criterios 28 y 30): con una agendada no se mira la mensualidad; en el posterior, `SIN_CLASES_RESTANTES` mira las unidades de la habilitación (sin contar la agendada de esta sesión).
+    const agendada = clase?.tipo === 'AGENDADA' ? (clase.agendada ?? null) : null;
+    const sesionAgendadaDelPosterior =
+      agendada === null
+        ? undefined
+        : {
+            cantidad: agendada.cantidad,
+            usadas: agendada.usadas,
+            apartadas: await contarApartadas(tx, agendada.habilitacion_id, ahora, agendada.id),
+          };
     const decision =
       entrada.tipo === 'POSTERIOR'
         ? decidirPosterior({
@@ -262,6 +331,7 @@ export class MarcadoService {
             matricula: datosDeLaMatricula,
             clase: claseParaDecidir,
             claseCerrada,
+            ...(sesionAgendadaDelPosterior === undefined ? {} : { sesionAgendada: sesionAgendadaDelPosterior }),
           })
         : decidirMarcado({
             ahora,
@@ -273,6 +343,9 @@ export class MarcadoService {
             pagoEnVerificacion,
             claseDeHoy: claseParaDecidir,
             claseCerrada,
+            sesionAgendada: agendada !== null,
+            // Defensa del criterio 43 (DT-28): sin unidades en la habilitación, 409 `SIN_CLASES_RESTANTES` al final de las validaciones.
+            agendadaSinUnidades: agendada !== null && agendada.usadas >= agendada.cantidad,
           });
 
     if (decision.tipo === 'RECHAZO') {
@@ -290,30 +363,52 @@ export class MarcadoService {
           : null,
         clases: matricula ? contar(matricula.clases_usadas, matricula.clases_totales) : null,
         ...(recuperables === null ? {} : { recuperables }),
+        sesionAgendada: agendada !== null,
       };
     }
 
-    // 6. Registrar: la fila y el descuento, en la misma transacción.
-    if (matricula === null || clase === null)
+    // 6. Registrar: la fila y el descuento, en la misma transacción. Con una agendada (018b, criterio 28) la fila es `RECUPERACION` con la matrícula de origen y el descuento es de la habilitación, no del plan.
+    if (clase === null || (agendada === null && matricula === null))
       throw new Error('Una asistencia se registra con la matrícula y la clase del día.');
     const llegadaEn: Date = decision.llegadaEn ?? ahora;
     const metodo = entrada.tipo === 'QR' ? 'QR' : 'MANUAL';
     const motivo = entrada.tipo === 'POSTERIOR' ? entrada.motivo : null;
+    const matriculaDeLaFila = agendada === null ? (matricula?.id ?? '') : agendada.matricula_origen_id;
     const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
       INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
                                registrado_por, registro_posterior, motivo, clave_idempotencia, tipo)
-      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matricula.id}::uuid, ${clase.id}::uuid, ${dia}::date, ${llegadaEn}::timestamptz,
+      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matriculaDeLaFila}::uuid, ${clase.id}::uuid, ${dia}::date, ${llegadaEn}::timestamptz,
               ${ahora}::timestamptz, ${metodo}::metodo_asistencia, ${decision.estadoLlegada}::estado_llegada, ${actor.id}::uuid,
-              ${posterior}::boolean, ${motivo}::text, ${clave}::uuid, ${clase.tipo}::tipo_asistencia)
+              ${posterior}::boolean, ${motivo}::text, ${clave}::uuid, ${agendada === null ? clase.tipo : 'RECUPERACION'}::tipo_asistencia)
       RETURNING id::text AS id`;
     const asistenciaId = filas[0]?.id;
     if (asistenciaId === undefined) throw new Error('El INSERT de la asistencia no devolvió la fila.');
-    const descontadas = await tx.cliente.$queryRaw<{ clases_usadas: number; clases_totales: number }[]>`
-      UPDATE matriculas SET clases_usadas = clases_usadas + 1, actualizado_en = ${ahora}::timestamptz
-       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${matricula.id}::uuid
-       RETURNING clases_usadas::int AS clases_usadas, clases_totales::int AS clases_totales`;
-    const despues = descontadas[0];
-    if (!despues) throw new Error('El UPDATE de la matrícula no devolvió la fila.');
+    let despues: { clases_usadas: number; clases_totales: number } | undefined;
+    if (agendada === null) {
+      const descontadas = await tx.cliente.$queryRaw<{ clases_usadas: number; clases_totales: number }[]>`
+        UPDATE matriculas SET clases_usadas = clases_usadas + 1, actualizado_en = ${ahora}::timestamptz
+         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${matriculaDeLaFila}::uuid
+         RETURNING clases_usadas::int AS clases_usadas, clases_totales::int AS clases_totales`;
+      despues = descontadas[0];
+    } else {
+      // La agendada queda con su asistencia y la habilitación suma una unidad usada (la unidad ya estaba apartada: `disponibles` no cambia, DT-8).
+      await tx.cliente.$executeRaw`
+        UPDATE recuperaciones_agendadas SET asistencia_id = ${asistenciaId}::uuid, actualizado_en = ${ahora}::timestamptz
+         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${agendada.id}::uuid`;
+      try {
+        const descontadas = await tx.cliente.$queryRaw<{ clases_usadas: number; clases_totales: number }[]>`
+          UPDATE clases_recuperables SET usadas = usadas + 1, actualizado_en = ${ahora}::timestamptz
+           WHERE academia_id = ${tx.academiaId}::uuid AND id = ${agendada.habilitacion_id}::uuid
+           RETURNING usadas::int AS clases_usadas, cantidad::int AS clases_totales`;
+        despues = descontadas[0];
+      } catch (error) {
+        // Criterio 43 (DT-28): el `CHECK` `clases_recuperables_cantidad` o el trigger de coherencia cortaron el descuento. Es una defensa que la API no alcanza: nunca un 500.
+        if (codigoDeErrorDeBase(error) === VIOLACION_DE_VERIFICACION)
+          throw new UnidadesDeLaHabilitacionAgotadas({ cause: error });
+        throw error;
+      }
+    }
+    if (!despues) throw new Error('El UPDATE del descuento no devolvió la fila.');
 
     if (entrada.tipo === 'POSTERIOR') {
       // Si la tarea ya registró la falta de esa clase y fecha, queda cubierta por esta asistencia (criterio 28); la auditoría nace en la misma transacción (criterio 29).
@@ -337,6 +432,7 @@ export class MarcadoService {
           estadoLlegada: decision.estadoLlegada,
           faltaCubierta: cubiertas.length > 0,
           ...(clase.tipo === 'RECUPERACION' ? { recuperacion: true } : {}),
+          ...(agendada === null ? {} : { recuperacionAgendada: true }),
         },
         ip,
       });
@@ -358,7 +454,11 @@ export class MarcadoService {
       clase: datosDeLaClase({ ...clase, hora_inicio: clase.clase_hora_inicio, hora_fin: clase.clase_hora_fin }),
       clases: contar(despues.clases_usadas, despues.clases_totales),
       ...(clase.tipo === 'RECUPERACION' ? { recuperacion: recuperacionDeLaSesion(clase, dia) } : {}),
-      ...(recuperables === null ? {} : { recuperables }),
+      ...(agendada === null
+        ? recuperables === null
+          ? {}
+          : { recuperables }
+        : { recuperacionAgendada: recuperacionAgendadaDe(agendada) }),
     };
   }
 
@@ -393,13 +493,20 @@ export class MarcadoService {
     // La asistencia de una clase particular (016b) no tiene clase grupal ni matrícula: su clave es de otro registro.
     if (previa.clase_id === null || previa.matricula_id === null) throw claveYaUsada();
     const clase = await leerClase(tx, previa.clase_id);
-    const matricula = await leerClasesDeLaMatricula(tx, previa.matricula_id);
+    // Una asistencia de una recuperación agendada (018b): su respuesta lleva las clases de la habilitación y la clave `recuperacionAgendada`; no lleva `recuperables`.
+    const agendada = previa.tipo === 'RECUPERACION' ? await leerAgendadaDeLaAsistencia(tx, previa.id) : null;
+    const matricula = agendada
+      ? { clases_usadas: agendada.usadas, clases_totales: agendada.cantidad }
+      : await leerClasesDeLaMatricula(tx, previa.matricula_id);
     if (!clase || !matricula) throw new Error('La asistencia guardada no tiene su clase o su matrícula.');
     // Una asistencia de recuperación repite con la clave `recuperacion` (017b, criterio 29): las horas y la fecha cerrada son las de la recuperación de esa clase y fecha.
     const recuperada =
-      previa.tipo === 'RECUPERACION' ? await leerRecuperacionDeLaAsistencia(tx, previa.clase_id, previa.fecha) : null;
+      previa.tipo === 'RECUPERACION' && agendada === null
+        ? await leerRecuperacionDeLaAsistencia(tx, previa.clase_id, previa.fecha)
+        : null;
     // 018a (criterio 12): el 200 de un reintento lleva lo mismo que el 201 (las recuperables de hoy), sin tomar bloqueos.
-    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, hoyEnLima(this.reloj.ahora()));
+    const recuperables =
+      posterior || agendada !== null ? null : await resumenParaElEscaneo(tx, alumno.id, this.reloj.ahora());
     return {
       tipo: 'REGISTRO',
       alumno,
@@ -426,6 +533,7 @@ export class MarcadoService {
             },
           }),
       ...(recuperables === null ? {} : { recuperables }),
+      ...(agendada === null ? {} : { recuperacionAgendada: recuperacionAgendadaDe(agendada) }),
     };
   }
 
@@ -448,7 +556,7 @@ export class MarcadoService {
         clases: salida.clases,
         ...(salida.recuperables === undefined ? {} : { recuperables: salida.recuperables }),
       });
-      throw rechazoDeAsistencia(salida.codigo, detalles);
+      throw rechazoDeAsistencia(salida.codigo, detalles, salida.sesionAgendada);
     }
     const resultado = resultadoAsistenciaSchema.parse({
       asistencia: salida.asistencia,
@@ -458,6 +566,7 @@ export class MarcadoService {
       repetida: !salida.creado,
       ...(salida.recuperacion === undefined ? {} : { recuperacion: salida.recuperacion }),
       ...(salida.recuperables === undefined ? {} : { recuperables: salida.recuperables }),
+      ...(salida.recuperacionAgendada === undefined ? {} : { recuperacionAgendada: salida.recuperacionAgendada }),
     });
     return { resultado, creado: salida.creado };
   }
@@ -481,4 +590,12 @@ function datosDeLaClase(clase: FilaDeClase): ResultadoAsistencia['clase'] {
 function recuperacionDeLaSesion(sesion: SesionDelDia, fecha: string): NonNullable<ResultadoAsistencia['recuperacion']> {
   if (sesion.fecha_cerrada === null) throw new Error('Una recuperación lleva la fecha de su ocurrencia cerrada.');
   return { fecha, horaInicio: sesion.hora_inicio, horaFin: sesion.hora_fin, fechaCerrada: sesion.fecha_cerrada };
+}
+
+/** La clave `recuperacionAgendada` de la respuesta (018b, criterio 28): el mes de la matrícula de origen y la fecha límite de la habilitación. */
+function recuperacionAgendadaDe(agendada: DatosDeLaAgendada): NonNullable<ResultadoAsistencia['recuperacionAgendada']> {
+  return {
+    mesOrigen: textoDelMes({ anio: agendada.anio_origen, mes: agendada.mes_origen }),
+    fechaLimite: agendada.fecha_limite,
+  };
 }

@@ -6,6 +6,7 @@ import { MiHorarioService } from './mi-horario.service';
 import { MisAlumnosController } from './mis-alumnos.controller';
 import { MisCierresService } from './mis-cierres.service';
 import { MisClasesParticularesService } from './mis-clases-particulares.service';
+import { MisRecuperacionesService } from './mis-recuperaciones.service';
 
 /**
  * El panel del entrenador (spec 012; HU-18, HU-20): su horario, la ficha de sus alumnos y su asistencia del mes, todo de solo lectura; desde la 016b, también sus clases particulares. Importa de `alumnos` («sus alumnos» y la ficha),
@@ -14,6 +15,12 @@ import { MisClasesParticularesService } from './mis-clases-particulares.service'
 @Module({
   imports: [AsistenciaModule],
   controllers: [MiHorarioController, MisAlumnosController],
-  providers: [MiHorarioService, FichaDelEntrenadorService, MisClasesParticularesService, MisCierresService],
+  providers: [
+    MiHorarioService,
+    FichaDelEntrenadorService,
+    MisClasesParticularesService,
+    MisCierresService,
+    MisRecuperacionesService,
+  ],
 })
 export class PanelEntrenadorModule {}

@@ -10,6 +10,7 @@
 // Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): se suma el sembrador de `public.cierres`, para que la misma prueba de RLS de todas las tablas la cubra. `public.recuperaciones_cierre` entra con la 017b. No se quitó ni se cambió nada más.
 // Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): se suma el sembrador de `public.recuperaciones_cierre`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 1 y A1, aprobado por Bryan el 05/12/2026): se suma el sembrador de `public.clases_recuperables`, para que la misma prueba de RLS de todas las tablas la cubra. `public.recuperaciones_agendadas` entra con la 018b. No se quitó ni se cambió nada más.
+// Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): se suma el sembrador de `public.recuperaciones_agendadas`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -83,6 +84,7 @@ async function sembrarEntrenadorDeEvaluaciones(academiaId: string): Promise<stri
 }
 
 let contadorDeRecuperaciones = 0;
+let contadorDeAgendadas = 0;
 let contadorDeCajas = 0;
 const diaBaseDeCajas = Math.floor(Math.random() * 9_000);
 
@@ -482,6 +484,85 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 2, 0, DATE '2026-11-30', 'Sembrada para la prueba', 'VIGENTE'::estado_clase_recuperable, $5::uuid,
                TIMESTAMPTZ '2026-11-10 10:00:00-05', $6::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
       [randomUUID(), academiaId, alumnoId, matriculaId, autorizadoPor, randomUUID()],
+      { academiaId },
+    );
+  },
+  // Historia 018b, criterio 19 (las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Cada llamada crea un alumno nuevo con su matrícula de octubre de 2026 `FINALIZADA` (12 clases, 8 usadas), una habilitación `VIGENTE` de 2 clases de esa matrícula con fecha límite el
+  // 31/1/2041, un entrenador y una clase `BASICO` activa nuevos (un día y una hora distintos en cada llamada: ninguna choca con `clases_nivel_bloque_activo_key` ni con la clase `AVANZADO` de `recuperaciones_cierre`) y una recuperación `AGENDADA` en la primera fecha de enero de 2041 que cae en el día
+  // de esa clase (el día ISO de la fecha es el `dia_semana` de la clase), agendada el 10/11/2026 por un usuario nuevo de la misma academia.
+  'public.recuperaciones_agendadas': async (academiaId) => {
+    const n = contadorDeAgendadas++;
+    const dia = 1 + (n % 7);
+    // A8 de la 018b, aprobado por Bryan el 2026-12-06: la hora empieza en 08:00 (`clases_hora_inicio_bloque` solo admite de 08:00 a 19:00).
+    const hora = 8 + (Math.floor(n / 7) % 12);
+    const dos = (v: number) => String(v).padStart(2, '0');
+    let fecha = new Date(Date.UTC(2041, 0, 1));
+    while (((fecha.getUTCDay() + 6) % 7) + 1 !== dia) fecha = new Date(fecha.getTime() + 24 * 60 * 60 * 1000);
+    const alumnoId = await crearAlumnoSolo(academiaId);
+    const autorizadoPor = await sembrarUsuarioDeCaja(academiaId);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    const planId = await insertarPlan('propietario', academiaId, {
+      nombre: `sembrado_${randomBytes(8).toString('hex')}`,
+    });
+    const claseInactivaId = await insertarClase('propietario', academiaId, entrenadorId, { activo: false });
+    const matriculaId = randomUUID();
+    await insertarFila('propietario', 'matriculas', academiaId, {
+      ...(await filaValida('matriculas', { alumnoId, planId })),
+      id: matriculaId,
+      anio: 2026,
+      mes: 10,
+      fecha_inicio: '2026-10-01',
+      fecha_fin: '2026-10-31',
+      clases_totales: 12,
+      clases_usadas: 8,
+      es_proporcional: false,
+      monto_calculado: '120.00',
+      estado: 'VIGENTE',
+    });
+    await insertarFila('propietario', 'matricula_clases', academiaId, {
+      matricula_id: matriculaId,
+      clase_id: claseInactivaId,
+    });
+    await ejecutarComo(
+      'propietario',
+      `UPDATE public.matriculas SET estado = 'FINALIZADA'::estado_matricula WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      [academiaId, matriculaId],
+      { academiaId },
+    );
+    const habilitacionId = randomUUID();
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.clases_recuperables (id, academia_id, alumno_id, matricula_origen_id, cantidad, usadas, fecha_limite, motivo, estado, autorizado_por, autorizado_en,
+                                               clave_idempotencia, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 2, 0, DATE '2041-01-31', 'Sembrada para la prueba', 'VIGENTE'::estado_clase_recuperable, $5::uuid,
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', $6::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [habilitacionId, academiaId, alumnoId, matriculaId, autorizadoPor, randomUUID()],
+      { academiaId },
+    );
+    const claseId = randomUUID();
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, 'BASICO', $3::smallint, $4::time, $5::time, $6::uuid, 30, true, now(), now())`,
+      [claseId, academiaId, dia, `${dos(hora)}:00`, `${dos(hora + 1)}:00`, entrenadorId],
+      { academiaId },
+    );
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.recuperaciones_agendadas (id, academia_id, clase_recuperable_id, alumno_id, clase_id, fecha, estado, asistencia_id, agendada_por, agendada_en,
+                                                    clave_idempotencia, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::date, 'AGENDADA'::estado_recuperacion_agendada, NULL, $7::uuid,
+               TIMESTAMPTZ '2026-11-10 11:00:00-05', $8::uuid, TIMESTAMPTZ '2026-11-10 11:00:00-05')`,
+      [
+        randomUUID(),
+        academiaId,
+        habilitacionId,
+        alumnoId,
+        claseId,
+        fecha.toISOString().slice(0, 10),
+        autorizadoPor,
+        randomUUID(),
+      ],
       { academiaId },
     );
   },

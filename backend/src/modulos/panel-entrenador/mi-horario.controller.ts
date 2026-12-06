@@ -1,5 +1,10 @@
 import { Controller, Get, Header } from '@nestjs/common';
-import type { CierresDelEntrenador, MiHorario, MisClasesParticulares } from '@aquagestion/contratos';
+import type {
+  CierresDelEntrenador,
+  MiHorario,
+  MisClasesParticulares,
+  RecuperacionesDelEntrenador,
+} from '@aquagestion/contratos';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
@@ -7,6 +12,7 @@ import { exigirAlcanceDelEntrenador } from './alcance';
 import { MiHorarioService } from './mi-horario.service';
 import { MisCierresService } from './mis-cierres.service';
 import { MisClasesParticularesService } from './mis-clases-particulares.service';
+import { MisRecuperacionesService } from './mis-recuperaciones.service';
 
 /**
  * El horario del entrenador (spec 012, criterio 10; HU-18): `GET /api/mi-horario` sin ningún id. El entrenador sale solo de la sesión: un `?entrenadorId=`, `?usuarioId=`,
@@ -20,6 +26,7 @@ export class MiHorarioController {
     private readonly horario: MiHorarioService,
     private readonly clasesParticulares: MisClasesParticularesService,
     private readonly cierres: MisCierresService,
+    private readonly recuperaciones: MisRecuperacionesService,
   ) {}
 
   @Get()
@@ -50,5 +57,14 @@ export class MiHorarioController {
   cierresDelEntrenador(@SesionActual() sesion: SesionVerificada): Promise<CierresDelEntrenador> {
     exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
     return this.cierres.leer(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /** `GET /api/mi-horario/recuperaciones` (spec 018b, criterio 37): las recuperaciones agendadas desde hoy en las clases del entrenador de la sesión. Mismo permiso y alcance que `GET /api/mi-horario`. */
+  @Get('recuperaciones')
+  @Permiso('VER_FICHA_ALUMNO')
+  @Header('Cache-Control', 'no-store')
+  recuperacionesDelEntrenador(@SesionActual() sesion: SesionVerificada): Promise<RecuperacionesDelEntrenador> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
+    return this.recuperaciones.leer(sesion.usuario.academiaId, sesion.usuario.id);
   }
 }

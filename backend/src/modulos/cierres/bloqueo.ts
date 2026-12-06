@@ -4,7 +4,7 @@ import type { TransaccionAcademia } from '../../infraestructura/prisma';
  * El bloqueo consultivo de los cierres de una academia (spec 017a, DT-4, DT-16): una clave `cierres:{academia}` de la transacción.
  *
  * - **Exclusivo** (`bloquearCierresExclusivo`): registrar y anular un cierre (y, en la 017b, asignar una recuperación). Se toma justo después de `bloquearActorVigente` y no se bloquea ninguna
- *   fila después.
+ *   fila después, salvo que registrar un cierre con agendadas en su franja (018b, criterio 35) toma sus alumnos y esas agendadas con `FOR UPDATE` antes de leer «ahora» (`recuperables/cancelar-por-cierre.ts`).
  * - **Compartido** (`bloquearCierresCompartido`): el marcado, el registro posterior, la tarea de faltas y las escrituras de clases particulares. Se toma justo después de `bloquearActorVigente`
  *   (la tarea, después de su `pg_try_advisory_xact_lock`) y antes de cualquier otra fila. Dos transacciones con el compartido no se esperan; una con el exclusivo espera a todas las que ya
  *   lo tienen y las que llegan después esperan a esta.

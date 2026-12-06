@@ -4,6 +4,7 @@ import {
   fichaDelEntrenadorSchema,
   miHorarioSchema,
   misClasesParticularesSchema,
+  recuperacionesDelEntrenadorSchema,
 } from '@aquagestion/contratos';
 import { pedirJson } from '../../api/cliente';
 
@@ -33,4 +34,9 @@ export async function obtenerMisClasesParticulares() {
 /** `GET /api/mi-horario/cierres` (017b, criterio 37): los cierres que afectan a sus clases, con el número de alumnos afectados y la recuperación de cada una. */
 export async function obtenerMisCierres() {
   return (await pedirJson('/api/mi-horario/cierres', cierresDelEntrenadorSchema)).datos;
+}
+
+/** `GET /api/mi-horario/recuperaciones` (018b, criterio 37): las recuperaciones agendadas desde hoy en sus clases, con el nombre de quien recupera; sin ficha ni contacto. */
+export async function obtenerMisRecuperacionesEnMisClases() {
+  return (await pedirJson('/api/mi-horario/recuperaciones', recuperacionesDelEntrenadorSchema)).datos;
 }
