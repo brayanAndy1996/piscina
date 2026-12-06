@@ -10,6 +10,7 @@ import { TEXTO_SIN_CLASES_ASIGNADAS, TEXTO_SOLO_LECTURA, mensajeDelHorario } fro
 import { useMiHorario } from './hooks';
 import { MisCierresDelEntrenador } from './MisCierresDelEntrenador';
 import { MisClasesParticulares } from './MisClasesParticulares';
+import { MisRecuperacionesEnMisClases } from './MisRecuperacionesEnMisClases';
 import { SemanaDelEntrenador } from './SemanaDelEntrenador';
 
 type Vista = 'hoy' | 'semana';
@@ -108,6 +109,8 @@ function ContenidoMiHorario() {
       )}
 
       <MisCierresDelEntrenador />
+
+      <MisRecuperacionesEnMisClases />
 
       <MisClasesParticulares />
     </div>

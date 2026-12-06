@@ -10,6 +10,7 @@ export function useClavesPanelEntrenador() {
     horario: [...base, 'horario'] as const,
     clasesParticulares: [...base, 'clases-particulares'] as const,
     cierres: [...base, 'cierres'] as const,
+    recuperaciones: [...base, 'recuperaciones'] as const,
     ficha: (alumnoId: string) => [...base, 'ficha', alumnoId] as const,
     asistencia: (alumnoId: string, mes: string) => [...base, 'asistencia', alumnoId, mes] as const,
   };
@@ -66,6 +67,18 @@ export function useMisCierresDelEntrenador() {
   return useQuery({
     queryKey: claves.cierres,
     queryFn: api.obtenerMisCierres,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** Las recuperaciones agendadas en sus clases (018b). Se vuelve a pedir al entrar y al volver a la ventana: recepción las agenda y las cancela en otro lugar. */
+export function useMisRecuperacionesEnMisClases() {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.recuperaciones,
+    queryFn: api.obtenerMisRecuperacionesEnMisClases,
     retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
