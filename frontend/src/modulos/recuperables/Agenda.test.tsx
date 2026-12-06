@@ -209,15 +209,29 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     expect(llamadas(api, RUTA_OFERTA)).toHaveLength(0);
   });
 
-  it('con la fecha pide la oferta y muestra cada clase con su horario y sus cupos; sin cupos no se puede elegir', async () => {
+  it('con la fecha pide la oferta y muestra cada clase con su horario y sus cupos; sin cupos solo se informa, no se bloquea (DT-27)', async () => {
     const { dialogo } = await abrirDialogoDeAgendar();
     fireEvent.change(dialogo.getByLabelText('Fecha de la recuperación'), { target: { value: '2026-12-01' } });
     const opcion = await dialogo.findByRole('option', { name: /17:00 a 18:00/ });
     expect(opcion).toHaveTextContent('17:00 a 18:00 · 20 cupos · con Marco Salas Vega');
     const llena = dialogo.getByRole('option', { name: /18:00 a 19:00/ });
     expect(llena).toHaveTextContent('sin cupos');
-    expect(llena).toBeDisabled();
+    expect(llena).toBeEnabled();
     expect(dialogo.getByLabelText('Clase')).toBeEnabled();
+  });
+
+  it('una clase que la oferta marca sin cupos se puede elegir y enviar: decide la API (DT-27)', async () => {
+    const { api, usuario, dialogo } = await abrirDialogoDeAgendar({
+      [RUTA_AGENDAR]: () => ({ estado: 201, cuerpo: { recuperacionAgendada: agendada({ horaInicio: '18:00' }) } }),
+    });
+    fireEvent.change(dialogo.getByLabelText('Fecha de la recuperación'), { target: { value: '2026-12-01' } });
+    await dialogo.findByRole('option', { name: /18:00 a 19:00/ });
+    await usuario.selectOptions(dialogo.getByLabelText('Clase'), ID_CLASE_LLENA);
+    await usuario.click(dialogo.getByRole('button', { name: 'Confirmar recuperación' }));
+    await screen.findByText(/Recuperación agendada:/);
+    expect(llamadas(api, RUTA_AGENDAR)).toEqual([
+      { claseId: ID_CLASE_LLENA, fecha: '2026-12-01', claveIdempotencia: expect.stringMatching(UUID) as unknown },
+    ]);
   });
 
   it('una fecha sin clases lo dice y deja la lista sin opciones', async () => {
@@ -298,13 +312,30 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     expect(enviados[1]?.claveIdempotencia).toBe(enviados[0]?.claveIdempotencia);
   });
 
-  it('un 409 de cupo se muestra junto a la clase y el diálogo sigue abierto para elegir otra', async () => {
-    const { usuario, dialogo } = await abrirDialogoDeAgendar({
+  it('un 409 de cupo se muestra junto a la clase, vuelve a pedir la oferta y el diálogo sigue abierto para elegir otra', async () => {
+    let ofertas = 0;
+    const { api, usuario, dialogo } = await abrirDialogoDeAgendar({
       [RUTA_AGENDAR]: () => error('SIN_CUPO', 409, { claseIds: [ID_CLASE] }),
+      [RUTA_OFERTA]: () => {
+        ofertas += 1;
+        // La segunda oferta ya trae la clase de las 17:00 sin cupos y la de las 18:00 con uno que se liberó.
+        const clases =
+          ofertas === 1
+            ? OFERTA.clases
+            : [
+                { ...OFERTA.clases[0], cuposRestantes: 0 },
+                { ...OFERTA.clases[1], cuposRestantes: 1 },
+              ];
+        return { estado: 200, cuerpo: { ...OFERTA, clases } };
+      },
     });
     await elegirFechaYClase(dialogo, usuario);
+    expect(llamadas(api, RUTA_OFERTA)).toHaveLength(1);
     await usuario.click(dialogo.getByRole('button', { name: 'Confirmar recuperación' }));
     expect(await dialogo.findByText('Esa clase ya no tiene cupos para ese día. Elige otra.')).toBeInTheDocument();
+    await waitFor(() => expect(llamadas(api, RUTA_OFERTA)).toHaveLength(2));
+    expect(await dialogo.findByRole('option', { name: /18:00 a 19:00/ })).toHaveTextContent('1 cupo');
+    expect(dialogo.getByRole('option', { name: /17:00 a 18:00/ })).toHaveTextContent('sin cupos');
     expect(dialogo.getAllByRole('alert')).toHaveLength(1);
     expect(dialogo.getByRole('button', { name: 'Confirmar recuperación' })).toBeEnabled();
   });

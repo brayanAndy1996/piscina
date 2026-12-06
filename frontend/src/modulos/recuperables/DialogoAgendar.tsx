@@ -36,8 +36,9 @@ interface Propiedades {
 
 /**
  * «Agendar recuperación» (HU-36, criterios 24, 25 y 39 de 018b): la fecha y, de la oferta que da la API para ese día, la clase con sus cupos. La oferta
- * ya trae solo clases del nivel del alumno, que no son de su mensualidad y no han empezado; la web no filtra ni decide nada más. Los rechazos (cupo, día
- * ocupado, cierre…) se muestran junto a su campo. La `claveIdempotencia` se conserva mientras el pedido sea el mismo: un doble clic o un reintento tras
+ * ya trae solo clases del nivel del alumno, que no son de su mensualidad y no han empezado; la web no filtra ni decide nada más. Los cupos se muestran
+ * como información, nunca bloquean una clase (DT-27): la oferta puede estar vieja y es la API la que decide; ante `SIN_CUPO` la escritura invalida la
+ * oferta (ver `useEscrituraDeRecuperables`), que se vuelve a pedir. Los rechazos (cupo, día ocupado, cierre…) se muestran junto a su campo. La `claveIdempotencia` se conserva mientras el pedido sea el mismo: un doble clic o un reintento tras
  * un corte no agenda dos veces.
  */
 export function DialogoAgendar({ alumnoId, nombre, hoy, habilitacion, alCerrar, alTerminar }: Propiedades) {
@@ -74,7 +75,6 @@ export function DialogoAgendar({ alumnoId, nombre, hoy, habilitacion, alCerrar, 
     const claseElegida = clases?.find((clase) => clase.id === campos.claseId);
     if (campos.fecha === '') problemas.fecha = 'Elige la fecha de la recuperación.';
     else if (!claseElegida) problemas.claseId = 'Elige la clase de la lista.';
-    else if (claseElegida.cuposRestantes === 0) problemas.claseId = 'Esa clase no tiene cupos. Elige otra.';
     if (Object.keys(problemas).length > 0 || !claseElegida) {
       for (const campo of CAMPOS) {
         const mensaje = problemas[campo];
@@ -163,7 +163,7 @@ export function DialogoAgendar({ alumnoId, nombre, hoy, habilitacion, alCerrar, 
                     : 'Elige una clase'}
             </option>
             {(clases ?? []).map((clase) => (
-              <option key={clase.id} value={clase.id} disabled={clase.cuposRestantes === 0}>
+              <option key={clase.id} value={clase.id}>
                 {clase.horaInicio} a {clase.horaFin} ·{' '}
                 {clase.cuposRestantes === 0 ? 'sin cupos' : cuposEnTexto(clase.cuposRestantes)} · con{' '}
                 {clase.entrenador.nombres} {clase.entrenador.apellidos}
