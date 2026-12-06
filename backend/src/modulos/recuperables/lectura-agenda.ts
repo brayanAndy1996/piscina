@@ -127,7 +127,7 @@ export async function cancelarAgendada(
 ): Promise<void> {
   await tx.cliente.$executeRaw`
     UPDATE recuperaciones_agendadas
-       SET estado = 'CANCELADA'::estado_recuperacion_agendada, cancelada_por = ${datos.canceladaPor}::uuid, cancelada_en = ${datos.ahora}::timestamptz,
+       SET estado = 'CANCELADA'::estado_recuperacion_agendada, cancelada_por = ${datos.canceladaPor}::uuid, cancelada_en = GREATEST(${datos.ahora}::timestamptz, agendada_en),
            motivo_cancelacion = ${datos.motivo}::text, actualizado_en = ${datos.ahora}::timestamptz
      WHERE academia_id = ${tx.academiaId}::uuid AND id = ${datos.id}::uuid AND estado = 'AGENDADA'::estado_recuperacion_agendada AND asistencia_id IS NULL`;
 }
