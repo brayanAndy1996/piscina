@@ -13,7 +13,12 @@ import { PinoLogger } from 'nestjs-pino';
 import { horaEnLima, hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
-import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
+import {
+  BaseDatos,
+  codigoDeErrorDeBase,
+  restriccionDeUnicidadViolada,
+  type TransaccionAcademia,
+} from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { alumnoNoEncontrado, leerFotoComoData } from '../alumnos';
 import { AuditoriaService } from '../auditoria';
@@ -84,6 +89,19 @@ const RESTRICCION_UNA_POR_RECUPERACION = 'asistencias_una_por_recuperacion_key';
 const RESTRICCION_UNA_POR_AGENDADA = 'recuperaciones_agendadas_una_asistencia_key';
 const RESTRICCION_CLAVE = 'asistencias_academia_id_clave_idempotencia_key';
 const INTENTOS_ANTE_UNA_CARRERA = 2;
+/** El SQLSTATE de una violación de un `CHECK` (o de un trigger que lanza `check_violation`): `clases_recuperables_cantidad` o `clases_recuperables_coherente` en el `UPDATE` de `usadas` (018b, DT-28). */
+const VIOLACION_DE_VERIFICACION = '23514';
+
+/**
+ * La base cortó el descuento de una habilitación (`usadas` pasaría de `cantidad`): la defensa del criterio 43 (DT-28). Se lanza dentro de la transacción para que se revierta, y `marcar` la traduce al 409
+ * `SIN_CLASES_RESTANTES` después del `ROLLBACK`, nunca a 500. Nunca sale de este archivo.
+ */
+class UnidadesDeLaHabilitacionAgotadas extends Error {
+  constructor(options?: ErrorOptions) {
+    super('La habilitación no tiene unidades para descontar.', options);
+    this.name = 'UnidadesDeLaHabilitacionAgotadas';
+  }
+}
 
 interface ClasesDeLaMatricula {
   usadas: number;
@@ -178,6 +196,11 @@ export class MarcadoService {
           this.decidirYRegistrar(tx, actor, entrada, token, clave, ip),
         );
       } catch (error) {
+        // 018b (criterio 43, DT-28): el 23514 del descuento de la habilitación. La segunda vuelta decide con lo confirmado y responde la defensa con sus `detalles`; si aun así llega, el mismo 409 sin ellos.
+        if (error instanceof UnidadesDeLaHabilitacionAgotadas) {
+          if (intento < INTENTOS_ANTE_UNA_CARRERA) continue;
+          throw rechazoDeAsistencia('SIN_CLASES_RESTANTES');
+        }
         const restriccion = restriccionDeUnicidadViolada(error);
         const yaTieneLaSesion =
           restriccion === RESTRICCION_UN_DIA ||
@@ -319,6 +342,8 @@ export class MarcadoService {
             claseDeHoy: claseParaDecidir,
             claseCerrada,
             sesionAgendada: agendada !== null,
+            // Defensa del criterio 43 (DT-28): sin unidades en la habilitación, 409 `SIN_CLASES_RESTANTES` al final de las validaciones.
+            agendadaSinUnidades: agendada !== null && agendada.usadas >= agendada.cantidad,
           });
 
     if (decision.tipo === 'RECHAZO') {
@@ -367,11 +392,18 @@ export class MarcadoService {
       await tx.cliente.$executeRaw`
         UPDATE recuperaciones_agendadas SET asistencia_id = ${asistenciaId}::uuid, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${agendada.id}::uuid`;
-      const descontadas = await tx.cliente.$queryRaw<{ clases_usadas: number; clases_totales: number }[]>`
-        UPDATE clases_recuperables SET usadas = usadas + 1, actualizado_en = ${ahora}::timestamptz
-         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${agendada.habilitacion_id}::uuid
-         RETURNING usadas::int AS clases_usadas, cantidad::int AS clases_totales`;
-      despues = descontadas[0];
+      try {
+        const descontadas = await tx.cliente.$queryRaw<{ clases_usadas: number; clases_totales: number }[]>`
+          UPDATE clases_recuperables SET usadas = usadas + 1, actualizado_en = ${ahora}::timestamptz
+           WHERE academia_id = ${tx.academiaId}::uuid AND id = ${agendada.habilitacion_id}::uuid
+           RETURNING usadas::int AS clases_usadas, cantidad::int AS clases_totales`;
+        despues = descontadas[0];
+      } catch (error) {
+        // Criterio 43 (DT-28): el `CHECK` `clases_recuperables_cantidad` o el trigger de coherencia cortaron el descuento. Es una defensa que la API no alcanza: nunca un 500.
+        if (codigoDeErrorDeBase(error) === VIOLACION_DE_VERIFICACION)
+          throw new UnidadesDeLaHabilitacionAgotadas({ cause: error });
+        throw error;
+      }
     }
     if (!despues) throw new Error('El UPDATE del descuento no devolvió la fila.');
 

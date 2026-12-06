@@ -75,6 +75,33 @@ describe('decidirMarcado con una sesión agendada', () => {
   it('sin la marca de agendada vale la mensualidad de la 009', () => {
     expect(decidirMarcado({ ...base, sesionAgendada: false })).toMatchObject({ codigo: 'PAGO_EN_VERIFICACION' });
   });
+
+  describe('la defensa SIN_CLASES_RESTANTES del criterio 43 (DT-28)', () => {
+    it('con la habilitación sin unidades responde SIN_CLASES_RESTANTES', () => {
+      expect(decidirMarcado({ ...base, agendadaSinUnidades: true })).toMatchObject({
+        tipo: 'RECHAZO',
+        codigo: 'SIN_CLASES_RESTANTES',
+      });
+    });
+
+    it('se decide al final: ALUMNO_INACTIVO, ASISTENCIA_YA_REGISTRADA, FUERA_DE_HORARIO y CLASE_CERRADA ganan', () => {
+      const sinUnidades = { ...base, agendadaSinUnidades: true };
+      expect(decidirMarcado({ ...sinUnidades, alumnoInactivo: true })).toMatchObject({ codigo: 'ALUMNO_INACTIVO' });
+      expect(decidirMarcado({ ...sinUnidades, yaMarcoHoy: true })).toMatchObject({
+        codigo: 'ASISTENCIA_YA_REGISTRADA',
+      });
+      expect(decidirMarcado({ ...sinUnidades, ahora: new Date('2026-12-15T01:00:00.000Z') })).toMatchObject({
+        codigo: 'FUERA_DE_HORARIO',
+      });
+      expect(decidirMarcado({ ...sinUnidades, claseCerrada: true })).toMatchObject({ codigo: 'CLASE_CERRADA' });
+    });
+
+    it('sin la marca de agendada no cambia nada: la mensualidad de la 009 decide', () => {
+      expect(decidirMarcado({ ...base, sesionAgendada: false, agendadaSinUnidades: true })).toMatchObject({
+        codigo: 'PAGO_EN_VERIFICACION',
+      });
+    });
+  });
 });
 
 describe('decidirPosterior con una sesión agendada', () => {
