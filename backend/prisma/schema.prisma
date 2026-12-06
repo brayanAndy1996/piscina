@@ -396,22 +396,22 @@ model Alumno {
   creadoEn            DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn       DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia                Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  usuario                 Usuario?               @relation(fields: [academiaId, usuarioId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  apoderados              Apoderado[]
-  fichasMedicas           FichaMedica[]
-  consentimientos         Consentimiento[]
-  solicitudes             SolicitudInscripcion[]
-  matriculas              Matricula[]
-  movimientosCaja         MovimientoCaja[]
-  pagos                   Pago[]
-  asistencias             Asistencia[]
-  inasistencias           Inasistencia[]
-  evaluaciones            Evaluacion[]
-  solicitudesCambioNivel  SolicitudCambioNivel[]
-  multimedia              Multimedia[]
-  clasesParticulares      ClaseParticular[]
-  clasesRecuperables      ClaseRecuperable[]
+  academia               Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario                Usuario?               @relation(fields: [academiaId, usuarioId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  apoderados             Apoderado[]
+  fichasMedicas          FichaMedica[]
+  consentimientos        Consentimiento[]
+  solicitudes            SolicitudInscripcion[]
+  matriculas             Matricula[]
+  movimientosCaja        MovimientoCaja[]
+  pagos                  Pago[]
+  asistencias            Asistencia[]
+  inasistencias          Inasistencia[]
+  evaluaciones           Evaluacion[]
+  solicitudesCambioNivel SolicitudCambioNivel[]
+  multimedia             Multimedia[]
+  clasesParticulares     ClaseParticular[]
+  clasesRecuperables     ClaseRecuperable[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -1254,10 +1254,10 @@ model RecuperacionAgendada {
   actualizadoEn      DateTime                   @map("actualizado_en") @db.Timestamptz(3)
 
   academia     Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  habilitacion ClaseRecuperable @relation(fields: [academiaId, claseRecuperableId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  habilitacion ClaseRecuperable @relation(fields: [academiaId, claseRecuperableId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_clase_recuperable_id_alumn")
   // Sin relación `alumno`: en la base no hay llave de `recuperaciones_agendadas` a `alumnos`; el alumno lo garantiza la llave compuesta a `clases_recuperables` (criterio 19).
   clase        Clase            @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  asistencia   Asistencia?      @relation(fields: [academiaId, asistenciaId, alumnoId, fecha], references: [academiaId, id, alumnoId, fecha], onDelete: Restrict, onUpdate: Restrict)
+  asistencia   Asistencia?      @relation(fields: [academiaId, asistenciaId, alumnoId, fecha], references: [academiaId, id, alumnoId, fecha], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_asistencia_id_alumno_id_fk")
   agendador    Usuario          @relation("AgendadaPor", fields: [academiaId, agendadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   cancelador   Usuario?         @relation("AgendadaCanceladaPor", fields: [academiaId, canceladaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
