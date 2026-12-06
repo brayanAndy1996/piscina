@@ -170,11 +170,19 @@ export class FaltasService {
                 WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION'
                   AND rs.hora_inicio = c.hora_inicio)
          AND NOT EXISTS (
+               SELECT 1 FROM asistencias s
+                JOIN recuperaciones_agendadas ras ON ras.academia_id = s.academia_id AND ras.asistencia_id = s.id
+                JOIN clases cas ON cas.academia_id = ras.academia_id AND cas.id = ras.clase_id
+                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION'
+                  AND cas.hora_inicio = c.hora_inicio)
+         AND NOT EXISTS (
                SELECT 1 FROM cierres z
                 WHERE z.academia_id = m.academia_id AND z.fecha = f.fecha AND z.estado = 'VIGENTE'
                   AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin)))
       UNION ALL
-      ${this.candidatosDeRecuperacion(academiaId, fechas, ahora)}`;
+      ${this.candidatosDeRecuperacion(academiaId, fechas, ahora)}
+      UNION ALL
+      ${this.candidatosDeAgendada(academiaId, fechas, ahora)}`;
   }
 
   /**
@@ -220,6 +228,12 @@ export class FaltasService {
                 WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION' AND s.clase_id <> r.clase_id
                   AND rs.hora_inicio = r.hora_inicio)
          AND NOT EXISTS (
+               SELECT 1 FROM asistencias s
+                JOIN recuperaciones_agendadas ras ON ras.academia_id = s.academia_id AND ras.asistencia_id = s.id
+                JOIN clases cas ON cas.academia_id = ras.academia_id AND cas.id = ras.clase_id
+                WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION'
+                  AND cas.hora_inicio = r.hora_inicio)
+         AND NOT EXISTS (
                SELECT 1 FROM matricula_clases mn
                 JOIN clases cn
                   ON cn.academia_id = mn.academia_id AND cn.id = mn.clase_id AND cn.activo
@@ -241,5 +255,64 @@ export class FaltasService {
                SELECT 1 FROM cierres z
                 WHERE z.academia_id = m.academia_id AND z.fecha = f.fecha AND z.estado = 'VIGENTE'
                   AND (z.todo_el_dia OR (z.hora_inicio < r.hora_fin AND r.hora_inicio < z.hora_fin)))`;
+  }
+
+  /**
+   * Quién tiene una falta de una recuperación agendada (spec 018b, criterio 31, D-08, DR-10): por cada fecha D de `fechas` y cada agendada `AGENDADA` con fecha D, sin asistencia, de una habilitación `VIGENTE` y de un
+   * alumno que no es `INACTIVO` ni `CLIENTE`: su ventana ya terminó (`hora_fin` de la clase, en Lima) y la ocurrencia no está cerrada. La falta es de la clase y la fecha de la agendada, con la matrícula **de origen** de la
+   * habilitación; no se mira la mensualidad (DR-8) ni se descuenta nada. A la misma hora vale P-1 (criterio 34): como mucho una falta por hora, de modo que no se genera si el alumno ya tiene la asistencia de otra sesión
+   * que empieza a esa hora (la clase normal, una recuperación de cierre), ni si tiene ese día, a esa hora, su clase normal con la ocurrencia incluida en la mensualidad o una recuperación de cierre vigente (las dos van antes
+   * que la agendada).
+   */
+  private candidatosDeAgendada(academiaId: string, fechas: readonly string[], ahora: Date): Fragmento {
+    return sql`
+      SELECT ra.academia_id, ra.alumno_id, h.matricula_origen_id AS matricula_id, ra.clase_id, ra.fecha
+        FROM unnest(${fechas}::date[]) AS f(fecha)
+        JOIN recuperaciones_agendadas ra
+          ON ra.academia_id = ${academiaId}::uuid AND ra.fecha = f.fecha AND ra.estado = 'AGENDADA' AND ra.asistencia_id IS NULL
+        JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id AND h.estado = 'VIGENTE'
+        JOIN alumnos a
+          ON a.academia_id = ra.academia_id AND a.id = ra.alumno_id AND a.estado NOT IN ('INACTIVO', 'CLIENTE')
+        JOIN clases c ON c.academia_id = ra.academia_id AND c.id = ra.clase_id
+       WHERE ((f.fecha + c.hora_fin) AT TIME ZONE 'America/Lima') <= ${ahora}::timestamptz
+         AND NOT EXISTS (
+               SELECT 1 FROM asistencias s
+                WHERE s.academia_id = ra.academia_id AND s.alumno_id = ra.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION' AND s.clase_id = c.id)
+         AND NOT EXISTS (
+               SELECT 1 FROM asistencias s
+                JOIN clases cs ON cs.academia_id = s.academia_id AND cs.id = s.clase_id
+                WHERE s.academia_id = ra.academia_id AND s.alumno_id = ra.alumno_id AND s.fecha = f.fecha AND s.tipo NOT IN ('PARTICULAR', 'RECUPERACION')
+                  AND cs.hora_inicio = c.hora_inicio)
+         AND NOT EXISTS (
+               SELECT 1 FROM asistencias s
+                JOIN recuperaciones_cierre rs ON rs.academia_id = s.academia_id AND rs.clase_id = s.clase_id AND rs.fecha = s.fecha AND rs.vigente
+                WHERE s.academia_id = ra.academia_id AND s.alumno_id = ra.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION'
+                  AND rs.hora_inicio = c.hora_inicio)
+         AND NOT EXISTS (
+               SELECT 1 FROM matriculas mn
+                JOIN matricula_clases cmn ON cmn.academia_id = mn.academia_id AND cmn.matricula_id = mn.id
+                JOIN clases cn
+                  ON cn.academia_id = cmn.academia_id AND cn.id = cmn.clase_id AND cn.activo
+                 AND cn.dia_semana = EXTRACT(ISODOW FROM f.fecha)::int AND cn.hora_inicio = c.hora_inicio
+                WHERE mn.academia_id = ra.academia_id AND mn.alumno_id = ra.alumno_id AND mn.estado IN ('VIGENTE', 'FINALIZADA')
+                  AND mn.anio = EXTRACT(YEAR FROM f.fecha)::int AND mn.mes = EXTRACT(MONTH FROM f.fecha)::int
+                  AND mn.fecha_inicio <= f.fecha AND mn.fecha_fin >= f.fecha
+                  AND ((f.fecha + cn.hora_inicio) AT TIME ZONE 'America/Lima') > mn.creado_en
+                  AND (cmn.agregada_en IS NULL OR ((f.fecha + cn.hora_inicio) AT TIME ZONE 'America/Lima') > cmn.agregada_en))
+         AND NOT EXISTS (
+               SELECT 1 FROM recuperaciones_cierre ro
+                JOIN cierres zo ON zo.academia_id = ro.academia_id AND zo.id = ro.cierre_id AND zo.estado = 'VIGENTE'
+                JOIN matricula_clases cmo ON cmo.academia_id = ro.academia_id AND cmo.clase_id = ro.clase_id
+                JOIN matriculas mo ON mo.academia_id = cmo.academia_id AND mo.id = cmo.matricula_id
+                WHERE ro.academia_id = ra.academia_id AND ro.fecha = f.fecha AND ro.vigente AND ro.hora_inicio = c.hora_inicio
+                  AND mo.alumno_id = ra.alumno_id AND mo.estado IN ('VIGENTE', 'FINALIZADA')
+                  AND mo.anio = EXTRACT(YEAR FROM f.fecha)::int AND mo.mes = EXTRACT(MONTH FROM f.fecha)::int
+                  AND mo.fecha_inicio <= f.fecha AND mo.fecha_fin >= f.fecha
+                  AND ((zo.fecha + (SELECT cz.hora_inicio FROM clases cz WHERE cz.academia_id = ro.academia_id AND cz.id = ro.clase_id)) AT TIME ZONE 'America/Lima') > mo.creado_en
+                  AND (cmo.agregada_en IS NULL OR ((zo.fecha + (SELECT cz.hora_inicio FROM clases cz WHERE cz.academia_id = ro.academia_id AND cz.id = ro.clase_id)) AT TIME ZONE 'America/Lima') > cmo.agregada_en))
+         AND NOT EXISTS (
+               SELECT 1 FROM cierres z
+                WHERE z.academia_id = ra.academia_id AND z.fecha = f.fecha AND z.estado = 'VIGENTE'
+                  AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin)))`;
   }
 }

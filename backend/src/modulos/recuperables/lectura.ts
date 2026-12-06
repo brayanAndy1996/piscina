@@ -37,12 +37,13 @@ export interface FilaDeHabilitacion {
  * Cuántas agendadas aparta cada habilitación `h` con «ahora» (018b, definición «Agendada que aparta»): `AGENDADA`, sin asistencia, con su ventana sin terminar (su fin, en Lima, es posterior a «ahora») y su
  * ocurrencia no cerrada (ningún cierre `VIGENTE` de la academia en esa fecha se cruza con la clase). Una agendada cuyo cierre se anula vuelve a apartar.
  */
-function apartadasDe(ahora: Date) {
+function apartadasDe(ahora: Date, excepto?: string) {
   return sql`(SELECT count(*)::int
       FROM recuperaciones_agendadas a
       JOIN clases c ON c.academia_id = a.academia_id AND c.id = a.clase_id
      WHERE a.academia_id = h.academia_id AND a.clase_recuperable_id = h.id
        AND a.estado = 'AGENDADA'::estado_recuperacion_agendada AND a.asistencia_id IS NULL
+       ${excepto === undefined ? vacio : sql`AND a.id <> ${excepto}::uuid`}
        AND ((a.fecha + c.hora_fin) AT TIME ZONE 'America/Lima') > ${ahora}::timestamptz
        AND NOT EXISTS (
              SELECT 1 FROM cierres z
@@ -252,10 +253,15 @@ export async function leerHabilitacionesDelAlumno(
   );
 }
 
-/** Cuántas agendadas aparta la habilitación con «ahora» (018b, criterio 8 y 25): las que no se cancelaron ni se asistieron, con su ventana sin terminar y su ocurrencia sin cerrar. */
-export async function contarApartadas(tx: TransaccionAcademia, habilitacionId: string, ahora: Date): Promise<number> {
+/** Cuántas agendadas aparta la habilitación con «ahora» (018b, criterio 8 y 25): las que no se cancelaron ni se asistieron, con su ventana sin terminar y su ocurrencia sin cerrar; sin contar la agendada `excepto`, si se da. */
+export async function contarApartadas(
+  tx: TransaccionAcademia,
+  habilitacionId: string,
+  ahora: Date,
+  excepto?: string,
+): Promise<number> {
   const filas = await tx.cliente.$queryRaw<{ apartadas: number }[]>(
-    sql`SELECT ${apartadasDe(ahora)} AS apartadas FROM clases_recuperables h WHERE h.academia_id = ${tx.academiaId}::uuid AND h.id = ${habilitacionId}::uuid`,
+    sql`SELECT ${apartadasDe(ahora, excepto)} AS apartadas FROM clases_recuperables h WHERE h.academia_id = ${tx.academiaId}::uuid AND h.id = ${habilitacionId}::uuid`,
   );
   return filas[0]?.apartadas ?? 0;
 }
