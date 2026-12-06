@@ -493,7 +493,8 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
   'public.recuperaciones_agendadas': async (academiaId) => {
     const n = contadorDeAgendadas++;
     const dia = 1 + (n % 7);
-    const hora = 6 + (Math.floor(n / 7) % 12);
+    // A8 de la 018b, aprobado por Bryan el 2026-12-06: la hora empieza en 08:00 (`clases_hora_inicio_bloque` solo admite de 08:00 a 19:00).
+    const hora = 8 + (Math.floor(n / 7) % 12);
     const dos = (v: number) => String(v).padStart(2, '0');
     let fecha = new Date(Date.UTC(2041, 0, 1));
     while (((fecha.getUTCDay() + 6) % 7) + 1 !== dia) fecha = new Date(fecha.getTime() + 24 * 60 * 60 * 1000);
