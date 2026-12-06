@@ -8,7 +8,7 @@ import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { cuposEnTexto } from './etiquetas';
-import { useAgendarRecuperacion, useOfertaDeRecuperacion } from './hooks';
+import { fechaDeOfertaEnRango, useAgendarRecuperacion, useOfertaDeRecuperacion } from './hooks';
 import { type CampoDeAgendar, errorDeCampoDeAgendar, esAgendarSinSalida, mensajeDeAgendar } from './mensajes';
 
 interface Campos {
@@ -46,7 +46,9 @@ export function DialogoAgendar({ alumnoId, nombre, hoy, habilitacion, alCerrar, 
     defaultValues: { fecha: '', claseId: '' },
   });
   const fecha = useWatch({ control, name: 'fecha' });
-  const oferta = useOfertaDeRecuperacion(alumnoId, habilitacion.id, fecha);
+  const oferta = useOfertaDeRecuperacion(alumnoId, habilitacion.id, fecha, hoy, habilitacion.fechaLimite);
+  /** Una fecha a medio teclear o fuera de la habilitación no pide oferta: se dice en lugar de quedarse buscando. */
+  const fueraDeRango = fecha !== '' && !fechaDeOfertaEnRango(fecha, hoy, habilitacion.fechaLimite);
   const agendar = useAgendarRecuperacion(alumnoId);
   const enCurso = useRef(false);
   /** El último pedido enviado y su clave: el mismo pedido reintentado usa la misma clave. */
@@ -154,13 +156,15 @@ export function DialogoAgendar({ alumnoId, nombre, hoy, habilitacion, alCerrar, 
             <option value="">
               {fecha === ''
                 ? 'Primero elige la fecha'
-                : clases === null
-                  ? oferta.isError
-                    ? 'No se pudo cargar'
-                    : 'Buscando clases…'
-                  : clases.length === 0
-                    ? 'Sin clases ese día'
-                    : 'Elige una clase'}
+                : fueraDeRango
+                  ? 'Elige una fecha dentro del rango'
+                  : clases === null
+                    ? oferta.isError
+                      ? 'No se pudo cargar'
+                      : 'Buscando clases…'
+                    : clases.length === 0
+                      ? 'Sin clases ese día'
+                      : 'Elige una clase'}
             </option>
             {(clases ?? []).map((clase) => (
               <option key={clase.id} value={clase.id}>

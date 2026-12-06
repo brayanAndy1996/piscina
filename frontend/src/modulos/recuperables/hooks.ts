@@ -58,13 +58,21 @@ export function useDetalleRecuperable(alumnoId: string, id: string, activa = tru
   });
 }
 
-/** La oferta de clases de una fecha (018b, criterio 24). Solo se pide con una fecha completa; los cupos cambian, así que no se reutilizan de una apertura a otra. */
-export function useOfertaDeRecuperacion(alumnoId: string, id: string, fecha: string) {
+/**
+ * Si la fecha es completa y cae entre `hoy` y la fecha límite de la habilitación, ambos inclusive: los mismos `min` y `max` del campo de fecha. Las fechas
+ * `AAAA-MM-DD` se ordenan como texto. Solo evita consultas inútiles (al teclear el año salen fechas como 0002-12-14); decide la API (DT-27).
+ */
+export function fechaDeOfertaEnRango(fecha: string, hoy: string, fechaLimite: string): boolean {
+  return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(fecha) && fecha >= hoy && fecha <= fechaLimite;
+}
+
+/** La oferta de clases de una fecha (018b, criterio 24). Solo se pide con una fecha completa dentro de la habilitación; los cupos cambian, así que no se reutilizan de una apertura a otra. */
+export function useOfertaDeRecuperacion(alumnoId: string, id: string, fecha: string, hoy: string, fechaLimite: string) {
   const claves = useClavesRecuperables();
   return useQuery({
     queryKey: claves.oferta(alumnoId, id, fecha),
     queryFn: () => api.leerOfertaDeRecuperacion({ id, fecha }),
-    enabled: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(fecha),
+    enabled: fechaDeOfertaEnRango(fecha, hoy, fechaLimite),
     retry: false,
     staleTime: 0,
     gcTime: 0,

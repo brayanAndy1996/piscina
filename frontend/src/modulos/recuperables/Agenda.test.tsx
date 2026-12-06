@@ -6,6 +6,7 @@ import { error, llamadas, type Manejador, mostrar, sesionDe, simularApi } from '
 import { ListaDeAsistencia } from '../asistencia/ListaDeAsistencia';
 import { ResultadoAsistencia } from '../asistencia/ResultadoAsistencia';
 import { carnetDePrueba, ID_ALUMNO } from '../carnet/pruebas-carnet';
+import { fechaDeOfertaEnRango } from './hooks';
 import { errorDeCampoDeAgendar, esAgendarSinSalida, mensajeDeAgendar, mensajeDeCancelar } from './mensajes';
 
 // Spec 018b, criterio 39: «Agendar» y «Cancelar» en la sección «Clases recuperables» de la ficha, «Recuperación» en el escaneo y en la lista del mes,
@@ -207,6 +208,32 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     expect(fecha).toHaveAttribute('max', '2026-12-15');
     expect(dialogo.getByLabelText('Clase')).toBeDisabled();
     expect(llamadas(api, RUTA_OFERTA)).toHaveLength(0);
+  });
+
+  it('con una fecha fuera de la habilitación no pide la oferta y lo dice en lugar de quedarse buscando; los dos extremos sí se piden', async () => {
+    const { dialogo, api } = await abrirDialogoDeAgendar();
+    const campo = dialogo.getByLabelText('Fecha de la recuperación');
+    const ofertas = () => api.mock.calls.filter(([url]) => String(url).includes('/oferta?'));
+    for (const fuera of ['0002-12-14', '2026-11-23', '2026-12-16', '9999-01-01']) {
+      fireEvent.change(campo, { target: { value: fuera } });
+      expect(await dialogo.findByRole('option', { name: 'Elige una fecha dentro del rango' })).toBeInTheDocument();
+      expect(dialogo.queryByRole('option', { name: 'Buscando clases…' })).not.toBeInTheDocument();
+    }
+    expect(ofertas()).toHaveLength(0);
+    fireEvent.change(campo, { target: { value: '2026-11-24' } });
+    await waitFor(() => expect(ofertas()).toHaveLength(1));
+    fireEvent.change(campo, { target: { value: '2026-12-15' } });
+    await waitFor(() => expect(ofertas()).toHaveLength(2));
+  });
+
+  it('fechaDeOfertaEnRango: entre hoy y la fecha límite, ambos inclusive, y solo con la fecha completa', () => {
+    expect(fechaDeOfertaEnRango('2026-11-24', '2026-11-24', '2026-12-15')).toBe(true);
+    expect(fechaDeOfertaEnRango('2026-12-15', '2026-11-24', '2026-12-15')).toBe(true);
+    expect(fechaDeOfertaEnRango('2026-11-23', '2026-11-24', '2026-12-15')).toBe(false);
+    expect(fechaDeOfertaEnRango('2026-12-16', '2026-11-24', '2026-12-15')).toBe(false);
+    expect(fechaDeOfertaEnRango('0002-12-14', '2026-11-24', '2026-12-15')).toBe(false);
+    expect(fechaDeOfertaEnRango('', '2026-11-24', '2026-12-15')).toBe(false);
+    expect(fechaDeOfertaEnRango('2026-12', '2026-11-24', '2026-12-15')).toBe(false);
   });
 
   it('con la fecha pide la oferta y muestra cada clase con su horario y sus cupos; sin cupos solo se informa, no se bloquea (DT-27)', async () => {
