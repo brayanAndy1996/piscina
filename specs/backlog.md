@@ -432,7 +432,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 015 | Códigos de descuento | Sí | ✅ |
 | 016 | Clases particulares | En parte | ✅ |
 | 017 | Días de cierre y recuperación | En parte | ✅ |
-| 018 | Clases recuperables y agenda de recuperación | En parte | 🟨 |
+| 018 | Clases recuperables y agenda de recuperación | En parte | ✅ |
 | 019 | Pagos a entrenadores | En parte | ⬜ |
 | 020 | Asistencia autorizada en otro horario | En parte | ⬜ |
 
@@ -537,7 +537,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **B-2 (ronda 1, baja).** El escaneo de un alumno `INACTIVO` devuelve `recuperables` en los `detalles` del 409 `ALUMNO_INACTIVO`. Cumple la letra del criterio 12, pero recepción ve «Recuperables: 2» de un alumno que no puede usarlas (DR-8). Propuesta: omitir la clave con ese código.
     - **Aviso para la 018b (sospecha, no es falla de la 018a).** Una habilitación `VIGENTE` cuya fecha límite ya pasó sigue dando `YA_HABILITADAS` para su matrícula, y para habilitar otra hay que anularla. Con un uso ya no se puede anular (`RECUPERABLES_CON_USO`), así que las no usadas que quedan de ese mes se pierden. Es coherente con DR-4, pero Bryan debe saberlo antes de la 018b.
     - **Sugerencias del revisor no aplicadas (bajas).** Mapear explícitamente el segundo 23505 del reintento de habilitar (hoy se relanza tal cual); validar la cantidad en el cliente; explicar en la ficha por qué no aparece «Habilitar». Las aplicadas están en `10c3911`.
-  - **Estado de la 018b** (agenda de recuperación, criterios 19 a 43; [`specs/018-clases-recuperables/`](018-clases-recuperables/spec.md)): implementada y en revisión (06/12/2026). Pasó dos rondas de ataque ([`rondas.md`](018-clases-recuperables/rondas.md)): la ronda 1 encontró F1 (alta), F2 (media) y B1 (baja), y las tres se corrigieron; la ronda 2 no encontró fallas críticas ni altas. La revisión no tuvo bloqueantes y se corrigió en `da30c36`, `25dbfd8`, `86d0c3d` y `539548d`. La suite completa, el lint y los tipos están en verde (T38). La 018 queda lista para unir. El ✅ va al unirla.
+  - **Estado de la 018b** (agenda de recuperación, criterios 19 a 43; [`specs/018-clases-recuperables/`](018-clases-recuperables/spec.md)): unida a `main` en el PR #36 (a4214f9) el 06/12/2026. Pasó dos rondas de ataque ([`rondas.md`](018-clases-recuperables/rondas.md)): la ronda 1 encontró F1 (alta), F2 (media) y B1 (baja), y las tres se corrigieron; la ronda 2 no encontró fallas críticas ni altas. La revisión no tuvo bloqueantes y se corrigió en `da30c36`, `25dbfd8`, `86d0c3d` y `539548d`. La suite completa, el lint y los tipos están en verde (T38). Con la 018b unida, la 018 queda ✅.
   - **Deuda de la 018b** (ataque y revisión; las medias y las bajas no abren ronda, D-31):
     - **M1 (ronda 2, media).** Recepción ve la agendada cancelada por un cierre como «Cancelada», sin el motivo «Cierre del …», que queda en `motivo_cancelacion` y en la auditoría. Mostrarlo en la ficha, solo en el detalle de recepción y no en el panel del alumno, queda como deuda.
     - **B1 (ronda 2, baja).** La agendada de una habilitación anulada sigue ocupando su día y su lugar hasta que termina ese día (aclarado en DT-26 de `plan.md`). Va hacia el lado conservador: nunca pasa del aforo. El código no cambia.

@@ -475,7 +475,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que la 018a no trae:** la agenda (018b, abajo): agendar una recuperación en otra clase del mismo nivel con cupo, marcarla y registrar su falta. Sin la agenda, nada suma las clases usadas, así que anular siempre se puede.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases recuperables» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
-**018b · Agenda de recuperación** está implementada (06/12/2026) y en revisión, pendiente de unirse a `main` en su propio PR. Trae:
+**018b · Agenda de recuperación** está unida a `main` (PR #36, 06/12/2026). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la segunda sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Agendar una recuperación:** la secretaria y el administrador agendan una clase recuperable en otra clase del mismo nivel, con cupo, en una fecha entre hoy y la fecha límite. Ocupa un lugar en esa clase solo ese día, y ese día cuenta para el aforo: ninguna inscripción, renovación ni cambio de horario puede pasar del aforo.
 - **Cancelar:** con un motivo, antes de que empiece la clase. La clase vuelve a estar disponible.
