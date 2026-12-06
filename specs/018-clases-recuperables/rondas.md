@@ -88,3 +88,61 @@ en criterios de `spec.md`; las medias o bajas quedan como deuda en las notas de 
 - **Siguiente:** ronda 2 sobre las correcciones, sobre todo el registro del cierre (bloqueos, auditoría, reintento,
   cierres de todo el día y la cancelación manual a la vez) y la defensa del marcado. Como mucho 3 rondas (D-31). Las
   pruebas de reproducción del adversarial están fuera del repositorio y no se commitean.
+
+## Entrega 018b · Ronda 2
+
+- **Fecha:** 06/12/2026
+- **Código atacado:** hasta `e97ec22`, con las correcciones de la ronda 1 (F1 (a) y (b), F2 y B1). Los ataques corrieron
+  en copias de la base, nunca en `aquagestion_pruebas`, y se borraron al terminar.
+- **Qué se atacó:**
+  - el registro del cierre que cancela las agendadas: reloj por detrás de `agendada_en`, reintento con la misma clave,
+    anulación del cierre y un segundo cierre de todo el día;
+  - carreras sobre el registro del cierre (seis vueltas, orden barajado): el mismo cierre dos veces, un cierre que se
+    superpone, uno de otro día, cancelaciones manuales, anulaciones de habilitación y agendas del mismo día y de otro;
+  - estrés de bloqueos con ocho alumnos (cierres, cancelaciones, agendas, anulaciones, marcados por QR y manuales,
+    detalles, la tarea de faltas y un `PATCH` del aforo a la vez) y la revisión del orden de bloqueos (DT-8) en el código;
+  - la defensa del criterio 43 con un 23514 forzado en el `UPDATE` de `usadas`;
+  - DT-26 por la API: falta, anulación de la habilitación, registro posterior y una habilitación nueva;
+  - la unidad que vuelve con el cierre y la fecha límite;
+  - la semilla con el reloj fijado en cinco instantes difíciles (fin de mes y de año, domingo, 23:59 y 00:10 de Lima);
+  - la web de agendar (B1 de la ronda 1).
+- **Resultado:** sin fallas críticas ni altas, así que **no hay ronda 3** (D-31). Una falla media (M1) y una baja (B1),
+  que no se convierten en criterios: corrigen el texto de `spec.md` y `plan.md`, y lo que queda va como deuda a
+  `specs/backlog.md`.
+
+| Falla | Gravedad | Qué pasó | Decisión |
+| --- | --- | --- | --- |
+| M1 | media (confirmada) | «Riesgos aceptados» decía que recepción ve la agendada «Cancelada» con el motivo «Cierre del …» en la ficha, pero ninguna lectura de recepción devuelve el motivo: el detalle del criterio 24 no lo tiene, `recuperacionAgendadaSchema` es estricto y `SeccionRecuperables.tsx` solo pinta el estado. Recepción no distingue una cancelación por cierre de una manual; solo queda la auditoría, sin pantalla. No toca dinero, aforo ni aislamiento. | Orquestador, opción (b): se corrige el texto de «Riesgos aceptados» y «Casos límite» de `spec.md`: recepción ve «Cancelada» sin el motivo, que queda en la base y en la auditoría. El código no cambia. Mostrar el motivo en la ficha (opción (a): una clave opcional solo en el detalle de recepción, no en el panel del alumno) queda como deuda. |
+| B1 | baja (confirmada) | La agendada de una habilitación anulada (ya terminada, el mismo día) sigue bloqueando el día y ocupando el lugar: habilitar otra y agendar las 19:00 de ese día responde `ALUMNO_CON_SESION_ESE_DIA` con la agendada de las 08:00, y esa fila cuenta en la ocupación y en las recuperaciones del mes hasta medianoche. DT-26 decía «no es sesión» sin matiz. Va hacia el lado conservador: nunca pasa del aforo. | Se aclara DT-26 en `plan.md` y el criterio 25 de `spec.md`: deja de ser sesión para el marcado, el registro posterior y la falta, pero ocupa su día y su lugar hasta que termina ese día. El código no cambia. La alternativa, que anular la habilitación cancele sus agendadas, queda descartada. |
+
+- **Observaciones:**
+  - **Unidad que se pierde sin remedio** (para Bryan). Si el cierre cae en la última ocurrencia posible antes de la fecha
+    límite, la unidad devuelta ya no se puede usar, y no hay salida: con un uso, anular responde `RECUPERABLES_CON_USO`
+    y habilitar otra, `YA_HABILITADAS`. **Bryan lo aceptó como riesgo el 06/12/2026**; queda en «Riesgos aceptados» de
+    `spec.md`, con la mejora posible de que el administrador amplíe la fecha límite con motivo y auditoría.
+  - **La semilla no resta las reservas D-06 ni otras agendadas** al elegir la clase. Con los datos de ejemplo no se nota;
+    muy baja, solo si alguien llena una clase de ejemplo. Sin cambio.
+  - **Herramienta del adversarial, no del producto.** Una subclase de `Date` para fijar el reloj rompe `TZDate` de
+    `@date-fns/tz` entre las 19:00 y las 23:59 de Lima; las reproducciones de F2 de la ronda 1 caían fuera de esa franja y
+    siguen valiendo. En esta ronda se usó un `Proxy` que conserva `Date.prototype`.
+- **Resistió:**
+  - F1 (a): con el reloj por detrás, `cancelada_en = agendada_en` y el `CHECK` se cumple; el motivo no lleva el detalle
+    del cierre (que tenía un DNI); el reintento de una agenda con la misma clave tras la cancelación responde 200 sin otra
+    fila; anular el cierre no revive la agendada;
+  - las carreras y el estrés: siempre un solo cierre vigente por franja, nunca una `AGENDADA` en una ocurrencia cerrada,
+    una auditoría por cada `CANCELADA`, nunca `usadas + apartadas > cantidad`, ni una anulada con apartadas, ni 5xx ni
+    `40P01`;
+  - el orden de bloqueos: lo que toma el consultivo lo toma justo después de `bloquearActorVigente`; lo que bloquea
+    alumnos sin el consultivo nunca espera algo que el registro del cierre tenga; sin ciclos posibles;
+  - F1 (b): con el 23514 forzado, el marcado y el registro posterior responden 409 `SIN_CLASES_RESTANTES` sin
+    asistencia; `disponibles` y el escaneo nunca son negativos;
+  - DT-26 por la API: `MENSUALIDAD_NO_VIGENTE` sin escribir ni 5xx, y una habilitación nueva no cubre la falta de la
+    vieja;
+  - F2: en los cinco instantes, una sola agendada futura, sin cierre ni otra sesión ese día, y la habilitación hasta el
+    último día de M+1;
+  - B1 de la ronda 1: la web ya no bloquea los 0 cupos y vuelve a pedir la oferta tras el error.
+- **Revisión (después de la ronda):** el revisor pidió I-1, S-1, S-2, S-3 y S-5 (sección «Ronda 2 de la 018b y
+  revisión» de `plan.md`) y tres notas en `plan.md`: el orden de bloqueos del registro del cierre, la preferencia de la
+  semilla por un día distinto de hoy y la fecha límite de la habilitación de ejemplo.
+- **Siguiente:** sin ronda 3. M1 (mostrar el motivo en la ficha) pasa como deuda a `specs/backlog.md`. Las pruebas de
+  reproducción del adversarial están fuera del repositorio y no se commitean.

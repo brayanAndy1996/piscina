@@ -326,8 +326,8 @@ cierre, sesiones del alumno el día D). Además:
     - la clase no es del nivel actual del alumno: 409 `NIVEL_DISTINTO`;
     - la ocurrencia está cerrada: 409 `HORARIO_CERRADO` con `detalles.cierre`;
     - el alumno ya tiene una sesión ese día (su clase normal de la matrícula del mes de D —también si es esa misma clase—,
-      una recuperación de cierre o otra agendada `AGENDADA`): 409 `ALUMNO_CON_SESION_ESE_DIA` con `detalles.sesion`
-      (`{ tipo, horaInicio, horaFin }`, DR-9);
+      una recuperación de cierre u otra agendada `AGENDADA`, aunque su habilitación ya no sea `VIGENTE`, DT-26): 409
+      `ALUMNO_CON_SESION_ESE_DIA` con `detalles.sesion` (`{ tipo, horaInicio, horaFin }`, DR-9);
     - sin cupo (criterio 21): 409 `SIN_CUPO` con `detalles.claseIds`;
     - inserta `AGENDADA`.
 
@@ -388,12 +388,11 @@ cierre, sesiones del alumno el día D). Además:
 32. **Idempotencia y concurrencia.** Las reglas de clave de los criterios 13 y 36 de la 009 valen igual (el 200 repite con
     `clases` de la habilitación y `recuperacionAgendada`). Pruebas deterministas, sin `40P01` ni 500: dos marcados de la
     misma agendada con claves distintas (uno 201 y el otro `ASISTENCIA_YA_REGISTRADA`, gane cualquiera de los dos, A6; una
-    fila, `usadas` sube 1); una cancelación y
-    un marcado en el borde del inicio (o la cancelación 200 y el marcado sin sesión, o el marcado 201 y la cancelación
-    `RECUPERACION_YA_EMPEZO`); la tarea y un registro posterior de la agendada (nunca una falta sin cubrir junto a su
-    asistencia); un registro posterior de una agendada terminada y una agenda nueva con la última unidad (uno 201 y el
-    otro `SIN_CLASES_RESTANTES` o `RECUPERABLE_NO_DISPONIBLE`; nunca `usadas` más agendadas que apartan sobre `cantidad`).
-    _(crítico)_
+    fila, `usadas` sube 1); una cancelación y un marcado en el borde del inicio (o la cancelación 200 y el marcado sin
+    sesión, o el marcado 201 y la cancelación `RECUPERACION_YA_EMPEZO`); la tarea y un registro posterior de la agendada
+    (nunca una falta sin cubrir junto a su asistencia); un registro posterior de una agendada terminada y una agenda
+    nueva con la última unidad (uno 201 y el otro `SIN_CLASES_RESTANTES` o `RECUPERABLE_NO_DISPONIBLE`; nunca `usadas`
+    más agendadas que apartan sobre `cantidad`). _(crítico)_
 33. **Consulta del mes.** En `GET /api/alumnos/{id}/asistencias`, `/api/mi-panel/asistencias` y
     `/api/mis-alumnos/{id}/asistencias`, la asistencia y la falta de una agendada aparecen en el mes de su fecha, con las
     horas de la clase y la clave opcional `recuperacionAgendada: { mesOrigen }` (DT-10); `matricula` (las clases del mes)
@@ -495,8 +494,7 @@ cierre, sesiones del alumno el día D). Además:
 43. **Nunca más usos que la cantidad, aunque se anule un cierre.** Si todo se escribe por la API, para toda habilitación y
     en todo momento `usadas + agendadas que apartan ≤ cantidad`. Aun con filas escritas directamente en la base, el
     marcado, el registro posterior, la agenda, la cancelación, el registro y la anulación de un cierre y la tarea de faltas
-    nunca responden 5xx por esto. Origen: ataque ronda 1 de la 018b, F1, y
-    la decisión (b) de Bryan del 06/12/2026.
+    nunca responden 5xx por esto. Origen: ataque ronda 1 de la 018b, F1, y la decisión (b) de Bryan del 06/12/2026.
     - **Defensa en el marcado (QR y manual).** Si la sesión elegida es una agendada y su habilitación tiene
       `usadas ≥ cantidad`, responde 409 `SIN_CLASES_RESTANTES` con la alerta de la 009, sin escribir ni descontar. Se decide
       después de `CLASE_CERRADA` y antes de registrar (DT-28).
@@ -506,8 +504,9 @@ cierre, sesiones del alumno el día D). Además:
       `clases_recuperables_coherente` (23514), se responde el mismo 409 `SIN_CLASES_RESTANTES` después del `ROLLBACK`,
       nunca 500 (DT-28).
     - **Habilitación no `VIGENTE`.** Su agendada no es sesión (definiciones, DT-26). El marcado y el registro posterior
-      responden lo de la 009 y la 017 sin ella, sin escribir, y la tarea no registra su falta (criterio 31). Con el
-      criterio 35, la API solo deja llegar a este caso con una agendada ya terminada.
+      responden lo de la 009 y la 017 sin ella, sin escribir, y la tarea no registra su falta (criterio 31). Sí sigue
+      ocupando su día (criterio 25) y su lugar en la clase (criterio 21) hasta que termina ese día. Con el criterio 35, la
+      API solo deja llegar a este caso con una agendada ya terminada.
 
     Pruebas por la API con `RELOJ` fijo, `TZ=Asia/Tokyo`, «ahora» el 9/12/2026 a las 10:00 de Lima, la clase de los lunes
     de 19:00 a 20:00 y el alumno `ALUMNO_VENCIDO` sin matrícula de diciembre. Después de cada paso se comprueba, como dueño,
@@ -563,9 +562,9 @@ cierre, sesiones del alumno el día D). Además:
 - **Clase con solo una agendada:** cuenta como «con inscritos» y no se desactiva hasta cancelar la agendada (DR-5 de 004).
 - **Fecha límite el último día de M+1 y clases de M+1 todavía sin renovaciones:** la agenda respeta las reservas de
   prioridad de los titulares (D-06).
-- **Cierre registrado sobre una agendada:** la agendada pasa a `CANCELADA` con el motivo «Cierre del …» y su unidad
-  vuelve a estar disponible. Si el cierre se anula después, la agendada no revive y recepción agenda otra (criterio 35).
-  El alumno no recibe aviso (D-08) y ve la agendada cancelada en su panel.
+- **Cierre registrado sobre una agendada:** pasa a `CANCELADA` y su unidad vuelve a estar disponible; si el cierre se
+  anula, no revive y recepción agenda otra (criterio 35). Recepción y el alumno la ven «Cancelada», sin el motivo
+  «Cierre del …», que queda en la base y en la auditoría. El alumno no recibe aviso (D-08).
 - **Habilitación anulada después de una falta a su agendada:** la agendada ya no es sesión. Su registro posterior responde
   lo de la 009 y no recupera la unidad (criterio 43, DT-26).
 
@@ -699,12 +698,15 @@ avisos:** ninguno (D-08, D-19). **Tareas:** ninguna nueva; cambia la de faltas (
   puede impedir una inscripción mensual aunque los demás días tengan lugar (criterio 21). Es la forma de no pasar nunca
   del aforo.
 - **Cierre registrado sobre una agendada:** el cierre la cancela (criterio 35), pero la 017 no la lista en el detalle del
-  cierre ni avisa al alumno (D-08). Recepción la ve «Cancelada» con el motivo «Cierre del …» en la ficha y agenda otra.
-  Anular el cierre no la revive.
-- **Clase normal sin clases a la misma hora que una agendada:** P-1 (criterio 34) elige la clase normal incluida. Si a
-  esa matrícula no le quedan clases, el marcado responde `SIN_CLASES_RESTANTES` y la agendada de esa hora no se marca ni
-  deja falta. Es lo que dice el criterio 34. Recepción puede cancelar la agendada y agendar otra (observación del ataque
-  ronda 1 de la 018b, para Bryan).
+  cierre ni avisa al alumno (D-08). Recepción la ve «Cancelada» en la ficha, sin el motivo, y agenda otra; el motivo
+  «Cierre del …» queda en la base y en la auditoría (ronda 2 de la 018b, M1). Anular el cierre no la revive.
+- **Unidad devuelta sin días para usarla** (aceptado por Bryan el 06/12/2026, ronda 2 de la 018b): si el cierre cae en la
+  última ocurrencia posible antes de la fecha límite, la unidad devuelta ya no se puede usar y no hay salida
+  administrativa: con un uso, anular responde `RECUPERABLES_CON_USO`, y habilitar otra, `YA_HABILITADAS`. Posible mejora
+  futura: que el administrador amplíe la fecha límite con motivo y auditoría.
+- **Clase normal sin clases a la misma hora que una agendada** (ronda 1 de la 018b): P-1 (criterio 34) elige la clase
+  normal incluida; si a esa matrícula no le quedan clases, responde `SIN_CLASES_RESTANTES` y la agendada de esa hora no
+  se marca ni deja falta. Recepción puede cancelarla y agendar otra.
 - **Estado visible calculado al leer:** como el estado del plan (D10 de 004), sin tarea; cambia a medianoche de Lima.
 - **«Ahora» de la transacción:** como en la 010, la 016 y la 017, una espera en el borde decide con el instante leído
   después de bloquear.

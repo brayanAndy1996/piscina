@@ -242,6 +242,12 @@ END IF;
   El texto del motivo sale de un mapa puro en el dominio de `recuperables`:
   `FERIADO → 'feriado'`, `MANTENIMIENTO → 'mantenimiento'`, `OTRO → 'otro motivo'`, con la fecha en `DD/MM/AAAA`. Si la
   clave repite o una decisión rechaza, el `ROLLBACK` suelta los bloqueos sin escribir.
+
+  **Orden de bloqueos del registro del cierre** (DT-8, pedido por la revisión): el usuario del actor
+  (`bloquearActorVigente`) → el consultivo **exclusivo** de cierres → (la clave y la lectura sin bloquear de las
+  agendadas de la franja) → los alumnos de esas agendadas por id con `FOR UPDATE` → esas agendadas por id con
+  `FOR UPDATE` → y solo después «ahora» y las decisiones de la 017. Nunca se bloquea una fila antes del consultivo ni un
+  alumno después de una agendada.
 - **Por qué no hace falta más.** Con el consultivo exclusivo tomado, nada crea, marca ni registra después una agendada
   de la franja. Por eso las agendadas que se leen sin bloquear son todas las que hay. La cancelación manual puede ganar
   la carrera, y el segundo filtro con `FOR UPDATE` la deja fuera.
@@ -252,12 +258,39 @@ END IF;
   `usadas ≥ cantidad`. El servicio traduce el 23514 de `clases_recuperables_cantidad` o de `clases_recuperables_coherente`
   en el `UPDATE` de `usadas` al mismo 409, decidido por el nombre de la restricción y después del `ROLLBACK`, como el
   23505 de `YA_HABILITADAS`. `leerSesionesDelDia` ya filtra las habilitaciones `VIGENTE` (DT-26) y no cambia.
-- **Semilla (F2).** La habilitación de ejemplo vence el último día de M+1, calculado con la función de
-  `recuperables/dominio/meses.ts`, la misma que usa la regla `FECHA_LIMITE_NO_PERMITIDA`. El `generate_series` de la agendada va de hoy a `h.fecha_limite` y filtra
+- **Semilla (F2).** La `fecha_limite` de la habilitación de ejemplo es el **último día de M+1** (DR-2), calculado con la
+  función de `recuperables/dominio/meses.ts`, la misma que usa la regla `FECHA_LIMITE_NO_PERMITIDA`. El
+  `generate_series` de la agendada va de hoy a `h.fecha_limite` y filtra
   `((d.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > ahora`, las ocurrencias cerradas y los días con otra
-  sesión de la alumna. Se elige el primer día que cumpla y el `ORDER BY (d = hoy)` desaparece.
+  sesión de la alumna. Entre los días que cumplen, la semilla conserva la preferencia por un día distinto de hoy
+  (`ORDER BY (d = hoy)`) y después elige el primero.
 - **Web (B1, DT-27).** `DialogoAgendar` muestra «Sin cupos» como información y no deshabilita el envío. Ante un 409
   `SIN_CUPO`, muestra el error en el campo de la clase e invalida la consulta de la oferta.
+
+### Ronda 2 de la 018b y revisión
+
+La ronda 2 (06/12/2026, `rondas.md`) no encontró fallas críticas ni altas. Sus dos fallas no cambian el código:
+
+- **M1 (media), opción (b) del orquestador.** Recepción ve la agendada cancelada por un cierre como «Cancelada», sin el
+  motivo: el detalle (criterio 24) no cambia. El motivo «Cierre del …» queda en `motivo_cancelacion` y en la auditoría.
+  Se corrige el texto de «Casos límite» y «Riesgos aceptados» de `spec.md`. Mostrar el motivo en la ficha queda como
+  deuda en `specs/backlog.md`.
+- **B1 (baja).** Se aclara DT-26 y el criterio 25: la agendada de una habilitación no `VIGENTE` sigue ocupando su día y
+  su lugar hasta que termina ese día. El código ya hace eso.
+
+Correcciones que pidió la revisión, sin cambiar criterios ni pruebas protegidas:
+
+- **I-1.** Quitar de `schema.prisma` la relación `alumno` de `RecuperacionAgendada`: en la base no hay llave de
+  `recuperaciones_agendadas` a `alumnos` (el alumno lo garantiza la llave compuesta a `clases_recuperables`, criterio 19).
+  No cambia la migración.
+- **S-1.** Cuando la sesión es una agendada, el 409 `SIN_CLASES_RESTANTES` (criterio 43) lleva un mensaje propio que
+  habla de las clases recuperables y no del plan. El código y `detalles` no cambian.
+- **S-2.** Borrar `leerAlumnoDeLaAgendada`, que no se usa.
+- **S-3.** El mapa del motivo del cierre (`FERIADO`, `MANTENIMIENTO`, `OTRO` y la fecha en `DD/MM/AAAA`) pasa a
+  `recuperables/dominio`, como dice la sección anterior, con su prueba unitaria (los tres motivos y el largo de 30 a 36
+  caracteres).
+- **S-5.** La web pide la oferta solo con fechas entre hoy y la fecha límite de la habilitación; fuera de ese rango no
+  llama a la API. La API sigue decidiendo (criterio 24: fuera de rango, oferta vacía).
 
 ## Decisiones
 
@@ -288,7 +321,7 @@ END IF;
 | DT-23. Orden de los listados: la ficha, de la más nueva a la más vieja; el panel, por fecha límite ascendente y, en empate, por mes de origen. `mesAnterior` es nulo sin matrícula `VIGENTE` o `FINALIZADA` de M−1 (una `CANCELADA` no cuenta) y `habilitable` no mira la fecha límite. | Otro orden. | Lo fijan las pruebas protegidas de la 018a; lo que vence antes se ve primero. |
 | DT-24. La fecha corta del escaneo va sin ceros a la izquierda, «5/1» y no «05/01», como en la 017 (`diaYMesCorto`): en el resultado y en el rechazo de `/panel/asistencia`. | Con ceros a la izquierda. | Lo pide el orquestador, como en la 017; lo fija la prueba de la web («vencen el 5/1» en `Recuperables.test.tsx`). |
 | DT-25. La cancelación por cierre (criterio 35) vive en `recuperables/cancelar-por-cierre.ts`. No importa nada de `cierres` y `cierres.service.ts` la importa de ese archivo, no del `index.ts`. Recibe la `tx`, el cierre y el actor. | Escribir `recuperaciones_agendadas` con SQL propio dentro de `cierres`, o importar desde `recuperables/index.ts`. | La tabla y su auditoría son de `recuperables`. El `index.ts` importa `cierres` (DT-13), así que importarlo desde `cierres` armaría un ciclo. |
-| DT-26 (**para que Bryan la confirme**). La agendada de una habilitación no `VIGENTE` no es sesión: el marcado y el registro posterior responden lo de la 009 y la 017 sin ella, sin escribir, y la tarea no le registra falta. | Tratarla como sesión y rechazarla con `SIN_CLASES_RESTANTES`. | Es lo que ya dicen las definiciones, el trigger del criterio 20 y el criterio 31, así que no se agrega otra excepción a P-1 ni a la falta. Después del criterio 35, la API solo llega a este caso con una agendada ya terminada (anular una habilitación exige que no aparte). |
+| DT-26 (**para que Bryan la confirme**). La agendada de una habilitación no `VIGENTE` no es sesión: el marcado y el registro posterior responden lo de la 009 y la 017 sin ella, sin escribir, y la tarea no le registra falta. Aclaración de la ronda 2 (B1): deja de ser sesión solo para el marcado, el registro posterior y la falta; mientras siga `AGENDADA`, ocupa su día (una por día, criterio 25, y el índice `recuperaciones_agendadas_una_por_dia_key`) y su lugar en el aforo (criterio 21) hasta que termina ese día. | Tratarla como sesión y rechazarla con `SIN_CLASES_RESTANTES`; o (ronda 2) que anular la habilitación cancele sus agendadas `AGENDADA` sin asistencia. | Es lo que ya dicen las definiciones, el trigger del criterio 20 y el criterio 31, así que no se agrega otra excepción a P-1 ni a la falta. Después del criterio 35, la API solo llega a este caso con una agendada ya terminada (anular una habilitación exige que no aparte). |
 | DT-27. La web de agendar no bloquea una clase por tener 0 cupos en la oferta que ya cargó: lo muestra como información y la API decide (`SIN_CUPO`, que invalida la oferta). | Deshabilitar «Agendar» con la oferta de la web. | Criterio 39: la web no decide. Una oferta vieja podía impedir tomar un lugar que se liberó (B1). |
 | DT-28. En el marcado de una agendada, `SIN_CLASES_RESTANTES` se decide al final, después de `CLASE_CERRADA`, con `usadas ≥ cantidad`. Un 23514 de `clases_recuperables_cantidad` o de `clases_recuperables_coherente` en el `UPDATE` de `usadas` se traduce al mismo 409. | Ubicarlo en el lugar de `SIN_CLASES_RESTANTES` de la 009, o dejar que el 23514 salga como 500. | Es una defensa que la API no alcanza (criterio 43), así que no debe cambiar el orden aprobado de las demás validaciones. El 500 era F1. |
 
