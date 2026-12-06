@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A5 aprobado por Bryan el 06/12/2026 (lo esperado se alinea con la 005, la 009 y la 018a).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   asistenciasDe,
@@ -85,6 +86,9 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       expect(process.env['TZ']).toBe(zona);
     });
 
+    /** Lo que `recuperables` dice del alumno de estas pruebas: su habilitación de 2 clases hasta el 31/12/2026 con una unidad usada o apartada. */
+    const RECUPERABLES_DEL_ALUMNO = { disponibles: 1, vencenEl: '2026-12-31' };
+
     describe('el cambio de horario le da la clase de los miércoles de las 18:00 (dos sesiones a horas distintas)', () => {
       it('a las 10:05 marca la agendada (201 con recuperacionAgendada) y a las 18:05 la clase normal (201 sin la clave); cada una descuenta de lo suyo', async () => {
         const alumno = await alumnoConAgendadaDelMiercoles();
@@ -97,7 +101,8 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect(Object.keys(primera).sort()).toEqual([...CLAVES_DEL_RESULTADO, 'recuperacionAgendada'].sort());
         expect(primera.clase.id).toBe(esc.miercoles10.id);
         const segunda = resultadoDe(normal, 201);
-        expect(Object.keys(segunda).sort()).toEqual([...CLAVES_DEL_RESULTADO].sort());
+        expect(Object.keys(segunda).sort()).toEqual([...CLAVES_DEL_RESULTADO, 'recuperables'].sort());
+        expect((segunda as unknown as Record<string, unknown>)['recuperables']).toEqual(RECUPERABLES_DEL_ALUMNO);
         expect(segunda.clase.id).toBe(esc.e.miercoles.id);
         const filas = await asistenciasDe(A(), alumno.alumnoId);
         expect(filas.map((f) => [f.tipo, f.clase_id, f.matricula_id]).sort()).toEqual(
@@ -136,7 +141,9 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         const otra = await marcar(ctx, 'MANUAL', secretariaEn(enLima(MIERCOLES_9_DIC, '10:06')), alumno);
 
         const resultado = resultadoDe(primera, 201);
-        expect(Object.keys(resultado).sort()).toEqual([...CLAVES_DEL_RESULTADO].sort());
+        // La agendada de esa misma ocurrencia sigue apartando una de las 2 unidades: `recuperables` dice que queda 1 (018a, criterio 12). No trae `recuperacionAgendada`: la asistencia es la normal.
+        expect(Object.keys(resultado).sort()).toEqual([...CLAVES_DEL_RESULTADO, 'recuperables'].sort());
+        expect((resultado as unknown as Record<string, unknown>)['recuperables']).toEqual(RECUPERABLES_DEL_ALUMNO);
         rechazoDe(otra, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
         const filas = await asistenciasDe(A(), alumno.alumnoId);
         expect(filas).toHaveLength(1);

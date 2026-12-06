@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A5 aprobado por Bryan el 06/12/2026 (lo esperado se alinea con la 005, la 009 y la 018a).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -247,14 +248,15 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         alumno: { alumnoId: string },
         horaLlegada: string,
         codigo: string,
-        opciones: { instante?: Date; fecha?: string } = {},
+        opciones: { instante?: Date; fecha?: string; alerta?: 'ROJA' | 'AMARILLA' } = {},
       ) => {
+        const { alerta = 'AMARILLA', ...deLaLlamada } = opciones;
         const antes = await instantaneaDeFaltas(esc.e);
         const auditoria = await leerAuditoriaDeAcademia(A(), ACCION_POSTERIOR);
 
-        const respuesta = await registrar(alumno, horaLlegada, {}, opciones);
+        const respuesta = await registrar(alumno, horaLlegada, {}, deLaLlamada);
 
-        rechazoDe(respuesta, codigo, 'AMARILLA');
+        rechazoDe(respuesta, codigo, alerta);
         expect(await instantaneaDeFaltas(esc.e)).toBe(antes);
         expect(await leerAuditoriaDeAcademia(A(), ACCION_POSTERIOR)).toHaveLength(auditoria.length);
       };
@@ -283,14 +285,14 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect(resultadoDe(alFin, 201).asistencia.registroPosterior).toBe(true);
       });
 
-      it('un alumno sin agendada ese día: FUERA_DE_HORARIO', async () => {
+      it('un alumno sin agendada ese día: MENSUALIDAD_NO_VIGENTE (sin sesión agendada rige la 009b)', async () => {
         await conAgendada();
         const sin = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: false });
 
-        await sinCambios(sin, '19:05', 'FUERA_DE_HORARIO');
+        await sinCambios(sin, '19:05', 'MENSUALIDAD_NO_VIGENTE', { alerta: 'ROJA' });
       });
 
-      it('una agendada CANCELADA no vale: FUERA_DE_HORARIO', async () => {
+      it('una agendada CANCELADA no vale: MENSUALIDAD_NO_VIGENTE (sin sesión agendada rige la 009b)', async () => {
         const alumno = await crearAlumnoDeAgenda(ctx, esc);
         await sembrarAgendada(esc, {
           habilitacionId: alumno.h.id,
@@ -300,10 +302,10 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           estado: 'CANCELADA',
         });
 
-        await sinCambios(alumno, '19:05', 'FUERA_DE_HORARIO');
+        await sinCambios(alumno, '19:05', 'MENSUALIDAD_NO_VIGENTE', { alerta: 'ROJA' });
       });
 
-      it('con la habilitación anulada la agendada no vale: FUERA_DE_HORARIO', async () => {
+      it('con la habilitación anulada la agendada no vale: MENSUALIDAD_NO_VIGENTE (sin sesión agendada rige la 009b)', async () => {
         const { alumno } = await conAgendada();
         await ejecutarComo(
           'propietario',
@@ -313,7 +315,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           { academiaId: A() },
         );
 
-        await sinCambios(alumno, '19:05', 'FUERA_DE_HORARIO');
+        await sinCambios(alumno, '19:05', 'MENSUALIDAD_NO_VIGENTE', { alerta: 'ROJA' });
       });
 
       it('la segunda vez con otra clave responde ASISTENCIA_YA_REGISTRADA', async () => {

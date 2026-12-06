@@ -1,5 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
-// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
+// A4/A5 aprobado por Bryan el 06/12/2026 (montaje de la caja; la clase llena fuera del formulario y detalles.clasesSinCupo de la 005).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en, enLima, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -96,12 +96,13 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
     return sembrarAgendada(esc, { habilitacionId: h.id, alumnoId: alumno.alumnoId, claseId, fecha, estado });
   }
   const llenar = (cantidad: number) => llenarClase(A(), clase.id, plan.id, cantidad, { ahora: AHORA_AGENDA_DEL_MES });
-  const cuposDelFormulario = async (): Promise<number | undefined> => cuposDe(await pedirFormulario(ctx), clase.id);
+  /** Una clase llena no aparece en el formulario público (criterio 6 de la 005): sin la clase, 0 cupos. */
+  const cuposDelFormulario = async (): Promise<number> => cuposDe(await pedirFormulario(ctx), clase.id) ?? 0;
   const inscribir = async (): Promise<RespuestaApi> =>
     enviarPublico(ctx, await cuerpoInscripcion(esc.e, { plan, clases: [clase], ahora: AHORA_AGENDA_DEL_MES }));
 
   describe('contarOcupacion: la oferta y el envío de la inscripción pública', () => {
-    it('con 19 matrículas del mes, una agendada del 14/11 deja 0 cupos en la oferta y el envío responde 409 SIN_CUPO con la clase en detalles.claseIds, sin escribir', async () => {
+    it('con 19 matrículas del mes, una agendada del 14/11 deja 0 cupos en la oferta y el envío responde 409 SIN_CUPO con la clase en detalles.clasesSinCupo, sin escribir', async () => {
       await llenar(19);
       await agendada(SABADO_14);
       const antes = (await leerAgendadas(A())).length;
@@ -111,7 +112,7 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
 
       expect(cupos, 'la oferta resta la agendada').toBe(0);
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['claseIds']).toEqual([clase.id]);
+      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([clase.id]);
       expect(await ocupacionDelDia(A(), clase.id, SABADO_14, AHORA_AGENDA_DEL_MES)).toBe(20);
       expect(await leerAgendadas(A())).toHaveLength(antes);
     });

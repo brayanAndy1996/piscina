@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A5 aprobado por Bryan el 06/12/2026 (lo esperado se alinea con la 005, la 009 y la 018a).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, enLima, marcar } from '../../utilidades/escenario-asistencia';
@@ -260,7 +261,7 @@ describe('aislamiento entre academias y entre alumnos de la agenda de recuperaci
 
     const respuesta = await marcar(ctx, 'QR', deLaB, alumno);
 
-    expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 200)).toEqual([404, 'NO_ENCONTRADO']);
+    expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 200)).toEqual([404, 'QR_NO_RECONOCIDO']);
     expect(await instantaneaDeLaAcademia(esc.e.A.id)).toBe(antesA);
     expect(await instantaneaDeLaAcademia(esc.e.B.id)).toBe(antesB);
   });

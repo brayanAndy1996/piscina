@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A5 aprobado por Bryan el 06/12/2026 (lo esperado se alinea con la 005, la 009 y la 018a).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { asistenciasDe, en, enLima, marcar, rechazoDe, resultadoDe } from '../../utilidades/escenario-asistencia';
@@ -145,7 +146,7 @@ describe('la agenda frente a las demás operaciones del mismo alumno (criterio 3
       ['la cancelación llega primero', true],
       ['el marcado llega primero', false],
     ])(
-      'con el reloj un milisegundo antes del inicio en las dos (%s): la cancelación 200 y el marcado sin sesión (409 FUERA_DE_HORARIO); la agendada queda CANCELADA y sin asistencia',
+      'con el reloj un milisegundo antes del inicio en las dos (%s): la cancelación 200 y el marcado sin sesión (409 FUERA_DE_HORARIO si llegó antes de la cancelación; MENSUALIDAD_NO_VIGENTE si llegó después, porque la agendada ya no es su sesión); la agendada queda CANCELADA y sin asistencia',
       async (_nombre, cancelacionPrimero) => {
         const { alumno, agendada } = await conAgendada();
         const sesion = en(ctx, esc, INSTANTES_DEL_14.unMsAntes);
@@ -161,7 +162,8 @@ describe('la agenda frente a las demás operaciones del mismo alumno (criterio 3
         const cancelacion = respuestas[cancelacionPrimero ? 0 : 1] as RespuestaApi;
         const marcado = respuestas[cancelacionPrimero ? 1 : 0] as RespuestaApi;
         expect(cancelacion.status, cancelacion.texto).toBe(200);
-        rechazoDe(marcado, 'FUERA_DE_HORARIO', 'AMARILLA');
+        if (cancelacionPrimero) rechazoDe(marcado, 'MENSUALIDAD_NO_VIGENTE', 'ROJA');
+        else rechazoDe(marcado, 'FUERA_DE_HORARIO', 'AMARILLA');
         expect((await agendadasDe(A(), alumno.alumnoId))[0]).toMatchObject({
           estado: 'CANCELADA',
           asistencia_id: null,
