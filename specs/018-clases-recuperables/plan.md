@@ -9,9 +9,10 @@ Dos entregas de ruta crítica (propuesta, DR-14), sobre la 017 en `main`:
   `asistencias_recuperacion_coherente`), la ocupación por día en `contarOcupacion` y `contarInscritos`, cinco rutas, la
   sesión de la agendada en el marcado, el posterior, la tarea y la consulta del mes, y las pantallas.
 
-**Estado:** borrador (05/12/2026). Las DT las acepta el orquestador; las DR y A1 a A3, Bryan. La ronda 1 de la 018b
-(06/12/2026) suma la sección «Correcciones de la ronda 1 de la 018b» y las DT-25 a DT-28. DT-26 queda para que la
-confirme Bryan.
+**Estado:** implementada y en revisión (018a unida en el PR #35; 018b, 06/12/2026). Las DT las acepta el orquestador; las
+DR y los cambios a pruebas protegidas, Bryan (A1, A2 y A4 a A8; A3 no hizo falta). La ronda 1 de la 018b (06/12/2026)
+suma la sección «Correcciones de la ronda 1 de la 018b» y las DT-25 a DT-28; la ronda 2 y la revisión, la sección
+«Ronda 2 de la 018b y revisión». DT-26 la decidió el orquestador.
 
 ## Módulos afectados
 
@@ -61,7 +62,7 @@ confirme Bryan.
 - `packages/contratos/src/recuperables.ts` y `asistencia.ts` (criterio 38).
 - `frontend/src/modulos/recuperables/` (`DialogoAgendar.tsx`, `DialogoCancelar.tsx`), `asistencia/ResultadoAsistencia.tsx`
   (etiqueta «Recuperación»), `alumnos/AsistenciaDelMes.tsx` (etiqueta), `panel-alumno/MisRecuperaciones.tsx` y
-  `panel-entrenador/RecuperacionesEnMisClases.tsx`.
+  `panel-entrenador/MisRecuperacionesEnMisClases.tsx`.
 - Semilla, E2E y documentación (criterios 40 y 41). Pruebas protegidas: A1 (segunda parte) y, si aparece, A3.
 - **Ronda 1 de la 018b:**
   - `backend/src/modulos/recuperables/cancelar-por-cierre.ts` (nuevo, DT-25) y `cierres/cierres.service.ts` (`registrar`
@@ -321,9 +322,11 @@ Correcciones que pidió la revisión, sin cambiar criterios ni pruebas protegida
 | DT-23. Orden de los listados: la ficha, de la más nueva a la más vieja; el panel, por fecha límite ascendente y, en empate, por mes de origen. `mesAnterior` es nulo sin matrícula `VIGENTE` o `FINALIZADA` de M−1 (una `CANCELADA` no cuenta) y `habilitable` no mira la fecha límite. | Otro orden. | Lo fijan las pruebas protegidas de la 018a; lo que vence antes se ve primero. |
 | DT-24. La fecha corta del escaneo va sin ceros a la izquierda, «5/1» y no «05/01», como en la 017 (`diaYMesCorto`): en el resultado y en el rechazo de `/panel/asistencia`. | Con ceros a la izquierda. | Lo pide el orquestador, como en la 017; lo fija la prueba de la web («vencen el 5/1» en `Recuperables.test.tsx`). |
 | DT-25. La cancelación por cierre (criterio 35) vive en `recuperables/cancelar-por-cierre.ts`. No importa nada de `cierres` y `cierres.service.ts` la importa de ese archivo, no del `index.ts`. Recibe la `tx`, el cierre y el actor. | Escribir `recuperaciones_agendadas` con SQL propio dentro de `cierres`, o importar desde `recuperables/index.ts`. | La tabla y su auditoría son de `recuperables`. El `index.ts` importa `cierres` (DT-13), así que importarlo desde `cierres` armaría un ciclo. |
-| DT-26 (**para que Bryan la confirme**). La agendada de una habilitación no `VIGENTE` no es sesión: el marcado y el registro posterior responden lo de la 009 y la 017 sin ella, sin escribir, y la tarea no le registra falta. Aclaración de la ronda 2 (B1): deja de ser sesión solo para el marcado, el registro posterior y la falta; mientras siga `AGENDADA`, ocupa su día (una por día, criterio 25, y el índice `recuperaciones_agendadas_una_por_dia_key`) y su lugar en el aforo (criterio 21) hasta que termina ese día. | Tratarla como sesión y rechazarla con `SIN_CLASES_RESTANTES`; o (ronda 2) que anular la habilitación cancele sus agendadas `AGENDADA` sin asistencia. | Es lo que ya dicen las definiciones, el trigger del criterio 20 y el criterio 31, así que no se agrega otra excepción a P-1 ni a la falta. Después del criterio 35, la API solo llega a este caso con una agendada ya terminada (anular una habilitación exige que no aparte). |
+| DT-26 (decidida por el orquestador; la spec la dejaba para que la confirmara Bryan). La agendada de una habilitación no `VIGENTE` no es sesión: el marcado y el registro posterior responden lo de la 009 y la 017 sin ella, sin escribir, y la tarea no le registra falta. Aclaración de la ronda 2 (B1): deja de ser sesión solo para el marcado, el registro posterior y la falta; mientras siga `AGENDADA`, ocupa su día (una por día, criterio 25, y el índice `recuperaciones_agendadas_una_por_dia_key`) y su lugar en el aforo (criterio 21) hasta que termina ese día. | Tratarla como sesión y rechazarla con `SIN_CLASES_RESTANTES`; o (ronda 2) que anular la habilitación cancele sus agendadas `AGENDADA` sin asistencia. | Es lo que ya dicen las definiciones, el trigger del criterio 20 y el criterio 31, así que no se agrega otra excepción a P-1 ni a la falta. Después del criterio 35, la API solo llega a este caso con una agendada ya terminada (anular una habilitación exige que no aparte). |
 | DT-27. La web de agendar no bloquea una clase por tener 0 cupos en la oferta que ya cargó: lo muestra como información y la API decide (`SIN_CUPO`, que invalida la oferta). | Deshabilitar «Agendar» con la oferta de la web. | Criterio 39: la web no decide. Una oferta vieja podía impedir tomar un lugar que se liberó (B1). |
 | DT-28. En el marcado de una agendada, `SIN_CLASES_RESTANTES` se decide al final, después de `CLASE_CERRADA`, con `usadas ≥ cantidad`. Un 23514 de `clases_recuperables_cantidad` o de `clases_recuperables_coherente` en el `UPDATE` de `usadas` se traduce al mismo 409. | Ubicarlo en el lugar de `SIN_CLASES_RESTANTES` de la 009, o dejar que el 23514 salga como 500. | Es una defensa que la API no alcanza (criterio 43), así que no debe cambiar el orden aprobado de las demás validaciones. El 500 era F1. |
+| DT-29. `hookTimeout` de 60 s en los proyectos `backend-integracion` y `backend-aislado` de `vitest.config.mts` (`539548d`). | Dejar los 10 s por defecto de vitest. | El `beforeAll` de `configuracion/mismo-trabajo-en-base` toma una instantánea de todas las tablas del negocio: tardó 9,6 s en la 018a y, con la tabla de la 018b, superaba los 10 s. No cambia ninguna aserción. |
+| DT-30. `map:` en dos relaciones de `RecuperacionAgendada` en `schema.prisma` (`habilitacion` y `asistencia`), con los nombres reales de sus llaves en la migración `20261209120000_recuperaciones_agendadas` (`86d0c3d`). | Dejar que Prisma calcule los nombres. | PostgreSQL recorta a 63 caracteres los nombres de esas llaves y Prisma calculaba otro recorte: con `map:`, `migrate diff` contra la base de pruebas queda vacío. |
 
 ## Migraciones
 

@@ -143,6 +143,8 @@ en criterios de `spec.md`; las medias o bajas quedan como deuda en las notas de 
   - B1 de la ronda 1: la web ya no bloquea los 0 cupos y vuelve a pedir la oferta tras el error.
 - **Revisión (después de la ronda):** el revisor pidió I-1, S-1, S-2, S-3 y S-5 (sección «Ronda 2 de la 018b y
   revisión» de `plan.md`) y tres notas en `plan.md`: el orden de bloqueos del registro del cierre, la preferencia de la
-  semilla por un día distinto de hoy y la fecha límite de la habilitación de ejemplo.
+  semilla por un día distinto de hoy y la fecha límite de la habilitación de ejemplo. La revisión no tuvo bloqueantes. Se corrigió antes de unir: I-1, S-1, S-2 y S-3 en
+  `da30c36`; S-5 en `25dbfd8`; el `map:` de dos llaves de `RecuperacionAgendada` en `schema.prisma`, en `86d0c3d` (DT-30
+  de `plan.md`).
 - **Siguiente:** sin ronda 3. M1 (mostrar el motivo en la ficha) pasa como deuda a `specs/backlog.md`. Las pruebas de
   reproducción del adversarial están fuera del repositorio y no se commitean.

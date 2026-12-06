@@ -15,9 +15,10 @@
 - **Ruta crítica:** en parte. Son críticos el aforo (nunca más alumnos que el aforo en una clase un día, aunque dos tomen
   el último cupo a la vez), el descuento de las clases recuperables y la asistencia, los permisos, el aislamiento entre
   academias y entre alumnos, la concurrencia y la auditoría. Las listas informativas, la semilla y las pantallas no lo son.
-- **Estado:** aprobada por Bryan el 05/12/2026: DR-1 a DR-14 tal como se proponen, A1 y A2 (A3 solo si hace falta, con nueva aprobación). La 018a está unida.
-  La 018b terminó su ronda 1 de ataque (06/12/2026, `rondas.md`): F1 (alta) abre la ronda 2. Bryan aprobó ese día la
-  corrección de F1, que cambia el criterio 35 y agrega el 43, y también A4, A5 y A6. Quedan por confirmar A7 y DT-26.
+- **Estado:** implementada y en revisión. Bryan aprobó DR-1 a DR-14, A1 y A2 el 05/12/2026 (A3 no hizo falta). La 018a está
+  unida. La 018b pasó dos rondas de ataque (`rondas.md`): la ronda 1 abrió F1 (alta), y Bryan aprobó el 06/12/2026 su
+  corrección (criterios 35 y 43), A4, A5, A6, A7 y A8. La ronda 2 no encontró fallas críticas ni altas, y la revisión no
+  tuvo bloqueantes. DT-26 la decidió el orquestador.
 - **Entregas (DR-14, aprobada):** dos, desde esta carpeta y las dos de ruta crítica:
   - **018a · clases recuperables:** criterios 1 a 18 (tabla, permisos, habilitar, anular, vencimiento, ficha, escaneo QR
     y panel del alumno).
@@ -673,7 +674,7 @@ avisos:** ninguno (D-08, D-19). **Tareas:** ninguna nueva; cambia la de faltas (
 - **A6 (aprobado por Bryan el 06/12/2026).** En `idempotencia-concurrencia.test.ts`, la prueba «dos marcados de la misma
   agendada con claves distintas» acepta que gane cualquiera de los dos: uno 201 y el otro `ASISTENCIA_YA_REGISTRADA`
   (criterio 32).
-- **A7 (propuesto; sale de la decisión (a) de F1 y falta que Bryan lo confirme).** En
+- **A7 (aprobado por Bryan el 06/12/2026; sale de la decisión (a) de F1).** En
   `backend/test/integracion/agenda/cierres.test.ts`, con el cierre registrado por la API:
   - «la agendada ya no se puede marcar (409 `CLASE_CERRADA`)…» pasa a esperar la agendada `CANCELADA` con su motivo y el
     marcado de ese instante como lo responde la 009 sin ella: para su alumno vencido, `MENSUALIDAD_NO_VIGENTE`. Siguen
@@ -685,6 +686,9 @@ avisos:** ninguno (D-08, D-19). **Tareas:** ninguna nueva; cambia la de faltas (
 
   Las pruebas que siembran el cierre directamente en la base no cambian, porque cubren la defensa del criterio 35:
   `marcar.test.ts` (`CLASE_CERRADA`), `faltas.test.ts`, `agendar.test.ts`, `oferta-detalle.test.ts` y `una-por-dia.test.ts`.
+- **A8 (aprobado por Bryan el 06/12/2026; `fbfe4d9`).** En `backend/test/utilidades/sembradores.ts`, el sembrador de
+  `recuperaciones_agendadas` crea sus clases desde las 08:00 y no desde las 06:00: `clases_hora_inicio_bloque` solo admite
+  de 08:00 a 19:00, y `rls-todas-las-tablas` fallaba en su `beforeAll`. Nada más cambia.
 - El test-writer comprueba antes si otra prueba protegida fija `contarOcupacion` o `contarInscritos` con agendadas, las
   claves exactas de `resultadoAsistenciaSchema`, `rechazoAsistenciaSchema` o los registros del mes cuando no hay
   recuperables, `PREFIJOS_SIN_HEAD`, la lista de acciones de auditoría, los motivos de `HORARIO_NO_PERMITIDO`, el orden de
@@ -714,7 +718,8 @@ avisos:** ninguno (D-08, D-19). **Tareas:** ninguna nueva; cambia la de faltas (
 ## Decisiones
 
 Técnicas, propuestas por el especificador para el orquestador; el detalle y la alternativa descartada están en
-`plan.md`: DT-1 a DT-28. DT-25 a DT-28 salen de la ronda 1 de la 018b; DT-26 la confirma Bryan.
+`plan.md`: DT-1 a DT-30. DT-25 a DT-28 salen de la ronda 1 de la 018b; DT-26 la decidió el orquestador; DT-29 y DT-30 salen
+de la suite y de la revisión (`539548d` y `86d0c3d`).
 
 ## Preguntas abiertas para Bryan
 
@@ -770,20 +775,12 @@ registro de las decisiones DR-1 a DR-14.
   **Alternativa:** una sola entrega (la spec entera tiene unas 630 líneas, dentro del tope de la D-31).
 - **A1, A2 y A3:** ver «Impacto en especificaciones anteriores».
 
-**Ronda 1 de la 018b (06/12/2026).** Bryan aprobó lo siguiente:
-- para F1, (a): el cierre cancela las agendadas de su franja y anularlo no las revive (criterio 35);
-- para F1, (b): el marcado y el registro posterior responden 409 `SIN_CLASES_RESTANTES` y nunca 5xx (criterio 43);
-- A4, A5 y A6.
-
-Quedan dos cosas por confirmar:
-- **A7.** Es la consecuencia directa de (a) en `cierres.test.ts`. **Propuesta:** aprobarlo tal como está en «Impacto en
-  especificaciones anteriores».
-- **DT-26. La agendada de una habilitación no `VIGENTE`, ¿se rechaza con `SIN_CLASES_RESTANTES` o deja de ser sesión?**
-  **Propuesta:** que deje de ser sesión, como ya dicen las definiciones y los criterios 20 y 31. El marcado y el registro
-  posterior responden entonces lo de la 009 sin ella, sin escribir y nunca con 5xx. Después del criterio 35 la API solo
-  llega a este caso con una agendada ya terminada.
-  **Alternativa:** tratarla como sesión y rechazarla con `SIN_CLASES_RESTANTES`. Recepción vería un mensaje más claro,
-  pero habría que excluirla a mano de P-1, de la falta y del trigger. **Valor provisional:** la propuesta.
+**Ronda 1 de la 018b (06/12/2026).** Bryan aprobó F1 (a), que el cierre cancela las agendadas de su franja y anularlo no
+las revive (criterio 35); F1 (b), que el marcado y el registro posterior responden 409 `SIN_CLASES_RESTANTES` y nunca 5xx
+(criterio 43); y A4, A5 y A6. Después aprobó A7 (la consecuencia de (a) en `cierres.test.ts`) y A8 (el sembrador desde las
+08:00), también el 06/12/2026. DT-26 la decidió el orquestador: la agendada de una habilitación no `VIGENTE` deja de ser
+sesión, que es la propuesta de esta spec y lo que hace el código. La alternativa (rechazarla con `SIN_CLASES_RESTANTES`)
+quedó descartada.
 
 ## Reglas para las historias siguientes
 
