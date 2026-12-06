@@ -67,32 +67,33 @@ model Academia {
   creadaEn         DateTime       @default(now()) @map("creada_en") @db.Timestamptz(3)
   actualizadaEn    DateTime       @default(now()) @map("actualizada_en") @db.Timestamptz(3)
 
-  auditoria              Auditoria[]
-  configuraciones        Configuracion[]
-  usuarios               Usuario[]
-  planes                 Plan[]
-  clases                 Clase[]
-  alumnos                Alumno[]
-  apoderados             Apoderado[]
-  fichasMedicas          FichaMedica[]
-  consentimientos        Consentimiento[]
-  solicitudes            SolicitudInscripcion[]
-  matriculas             Matricula[]
-  matriculaClases        MatriculaClase[]
-  cajas                  Caja[]
-  movimientosCaja        MovimientoCaja[]
-  cierresCaja            CierreCaja[]
-  pagos                  Pago[]
-  asistencias            Asistencia[]
-  inasistencias          Inasistencia[]
-  evaluaciones           Evaluacion[]
-  solicitudesCambioNivel SolicitudCambioNivel[]
-  multimedia             Multimedia[]
-  descuentos             Descuento[]
-  clasesParticulares     ClaseParticular[]
-  cierres                Cierre[]
-  recuperacionesCierre   RecuperacionCierre[]
-  clasesRecuperables     ClaseRecuperable[]
+  auditoria               Auditoria[]
+  configuraciones         Configuracion[]
+  usuarios                Usuario[]
+  planes                  Plan[]
+  clases                  Clase[]
+  alumnos                 Alumno[]
+  apoderados              Apoderado[]
+  fichasMedicas           FichaMedica[]
+  consentimientos         Consentimiento[]
+  solicitudes             SolicitudInscripcion[]
+  matriculas              Matricula[]
+  matriculaClases         MatriculaClase[]
+  cajas                   Caja[]
+  movimientosCaja         MovimientoCaja[]
+  cierresCaja             CierreCaja[]
+  pagos                   Pago[]
+  asistencias             Asistencia[]
+  inasistencias           Inasistencia[]
+  evaluaciones            Evaluacion[]
+  solicitudesCambioNivel  SolicitudCambioNivel[]
+  multimedia              Multimedia[]
+  descuentos              Descuento[]
+  clasesParticulares      ClaseParticular[]
+  cierres                 Cierre[]
+  recuperacionesCierre    RecuperacionCierre[]
+  clasesRecuperables      ClaseRecuperable[]
+  recuperacionesAgendadas RecuperacionAgendada[]
 
   @@map("academias")
 }
@@ -214,6 +215,8 @@ model Usuario {
   recuperacionesActualizadas     RecuperacionCierre[]   @relation("RecuperacionActualizadaPor")
   recuperablesAutorizadas        ClaseRecuperable[]     @relation("RecuperableAutorizadaPor")
   recuperablesAnuladas           ClaseRecuperable[]     @relation("RecuperableAnuladaPor")
+  agendasHechas                  RecuperacionAgendada[] @relation("AgendadaPor")
+  agendasCanceladas              RecuperacionAgendada[] @relation("AgendadaCanceladaPor")
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -266,12 +269,13 @@ model Clase {
   creadoEn      DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia        Academia             @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entrenador      Usuario              @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia        Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador      Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   matriculaClases MatriculaClase[]
   asistencias     Asistencia[]
   inasistencias   Inasistencia[]
   recuperaciones  RecuperacionCierre[]
+  agendadas       RecuperacionAgendada[]
 
   @@unique([academiaId, id])
   @@index([academiaId, diaSemana, horaInicio])
@@ -392,22 +396,23 @@ model Alumno {
   creadoEn            DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn       DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia               Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  usuario                Usuario?               @relation(fields: [academiaId, usuarioId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  apoderados             Apoderado[]
-  fichasMedicas          FichaMedica[]
-  consentimientos        Consentimiento[]
-  solicitudes            SolicitudInscripcion[]
-  matriculas             Matricula[]
-  movimientosCaja        MovimientoCaja[]
-  pagos                  Pago[]
-  asistencias            Asistencia[]
-  inasistencias          Inasistencia[]
-  evaluaciones           Evaluacion[]
-  solicitudesCambioNivel SolicitudCambioNivel[]
-  multimedia             Multimedia[]
-  clasesParticulares     ClaseParticular[]
-  clasesRecuperables     ClaseRecuperable[]
+  academia                Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario                 Usuario?               @relation(fields: [academiaId, usuarioId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  apoderados              Apoderado[]
+  fichasMedicas           FichaMedica[]
+  consentimientos         Consentimiento[]
+  solicitudes             SolicitudInscripcion[]
+  matriculas              Matricula[]
+  movimientosCaja         MovimientoCaja[]
+  pagos                   Pago[]
+  asistencias             Asistencia[]
+  inasistencias           Inasistencia[]
+  evaluaciones            Evaluacion[]
+  solicitudesCambioNivel  SolicitudCambioNivel[]
+  multimedia              Multimedia[]
+  clasesParticulares      ClaseParticular[]
+  clasesRecuperables      ClaseRecuperable[]
+  recuperacionesAgendadas RecuperacionAgendada[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -823,13 +828,14 @@ model Asistencia {
   motivo            String?
   claveIdempotencia String           @map("clave_idempotencia") @db.Uuid
 
-  academia        Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  alumno          Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matricula       Matricula?       @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
-  clase           Clase?           @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  claseParticular ClaseParticular? @relation(fields: [academiaId, claseParticularId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
-  registradoPor   Usuario          @relation("AsistenciaRegistradaPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia        Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno          Alumno                 @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  matricula       Matricula?             @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  clase           Clase?                 @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  claseParticular ClaseParticular?       @relation(fields: [academiaId, claseParticularId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  registradoPor   Usuario                @relation("AsistenciaRegistradaPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   inasistencias   Inasistencia[]
+  agendadas       RecuperacionAgendada[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId, fecha])
@@ -1202,11 +1208,12 @@ model ClaseRecuperable {
   claveIdempotencia String                 @map("clave_idempotencia") @db.Uuid
   actualizadoEn     DateTime               @map("actualizado_en") @db.Timestamptz(3)
 
-  academia    Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  alumno      Alumno    @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matricula   Matricula @relation(fields: [academiaId, matriculaOrigenId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
-  autorizador Usuario   @relation("RecuperableAutorizadaPor", fields: [academiaId, autorizadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  anulador    Usuario?  @relation("RecuperableAnuladaPor", fields: [academiaId, anuladoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia    Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno      Alumno                 @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  matricula   Matricula              @relation(fields: [academiaId, matriculaOrigenId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  autorizador Usuario                @relation("RecuperableAutorizadaPor", fields: [academiaId, autorizadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  anulador    Usuario?               @relation("RecuperableAnuladaPor", fields: [academiaId, anuladoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  agendadas   RecuperacionAgendada[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId])
@@ -1214,4 +1221,51 @@ model ClaseRecuperable {
   // `clases_recuperables_una_por_matricula_key` es un único parcial `(academia_id, matricula_origen_id) WHERE estado = 'VIGENTE'`: va solo en SQL, como `asistencias_un_dia_key`.
   @@index([academiaId, alumnoId])
   @@map("clases_recuperables")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Historia 018b · Agenda de recuperación (HU-36, RN-24, D-23). Los CHECK, el trigger de coherencia, el único parcial, las políticas de RLS y los
+// privilegios van a mano en la migración `recuperaciones_agendadas`; Prisma no los conoce.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// `AGENDADA → CANCELADA` y nada más: `PENDIENTE`, `ASISTIDA` y `FALTA` se calculan al leer.
+enum EstadoRecuperacionAgendada {
+  AGENDADA
+  CANCELADA
+
+  @@map("estado_recuperacion_agendada")
+}
+
+/// La clase en que un alumno recupera una de sus clases recuperables en una fecha (HU-36). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `estado`, `asistencia_id` y las columnas de la cancelación; nunca `DELETE`.
+model RecuperacionAgendada {
+  id                 String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId         String                     @map("academia_id") @db.Uuid
+  claseRecuperableId String                     @map("clase_recuperable_id") @db.Uuid
+  alumnoId           String                     @map("alumno_id") @db.Uuid
+  claseId            String                     @map("clase_id") @db.Uuid
+  fecha              DateTime                   @db.Date
+  estado             EstadoRecuperacionAgendada @default(AGENDADA)
+  asistenciaId       String?                    @map("asistencia_id") @db.Uuid
+  agendadaPor        String                     @map("agendada_por") @db.Uuid
+  agendadaEn         DateTime                   @map("agendada_en") @db.Timestamptz(3)
+  canceladaPor       String?                    @map("cancelada_por") @db.Uuid
+  canceladaEn        DateTime?                  @map("cancelada_en") @db.Timestamptz(3)
+  motivoCancelacion  String?                    @map("motivo_cancelacion")
+  claveIdempotencia  String                     @map("clave_idempotencia") @db.Uuid
+  actualizadoEn      DateTime                   @map("actualizado_en") @db.Timestamptz(3)
+
+  academia     Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  habilitacion ClaseRecuperable @relation(fields: [academiaId, claseRecuperableId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  alumno       Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  clase        Clase            @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  asistencia   Asistencia?      @relation(fields: [academiaId, asistenciaId, alumnoId, fecha], references: [academiaId, id, alumnoId, fecha], onDelete: Restrict, onUpdate: Restrict)
+  agendador    Usuario          @relation("AgendadaPor", fields: [academiaId, agendadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  cancelador   Usuario?         @relation("AgendadaCanceladaPor", fields: [academiaId, canceladaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, claveIdempotencia], map: "recuperaciones_agendadas_academia_id_clave_idempotencia_key")
+  @@unique([academiaId, asistenciaId], map: "recuperaciones_agendadas_una_asistencia_key")
+  // `recuperaciones_agendadas_una_por_dia_key` es un único parcial `(academia_id, alumno_id, fecha) WHERE estado = 'AGENDADA'`: va solo en SQL, como `asistencias_un_dia_key`.
+  @@index([academiaId, claseId, fecha])
+  @@map("recuperaciones_agendadas")
 }
