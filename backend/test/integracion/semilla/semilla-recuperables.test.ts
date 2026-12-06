@@ -8,6 +8,8 @@ import { leerAcademias, leerAuditoriaDeAcademia } from '../../utilidades/datos';
 
 // Spec 018a, criterio 16 (prueba no protegida): la semilla deja en `delfines` una alumna activa con su matrícula del mes anterior `FINALIZADA` y con clases no usadas, y una habilitación `VIGENTE`
 // autorizada por la administradora de ejemplo, sin auditoría; repetir la semilla no la duplica ni pisa lo editado (por ejemplo, anulado); `tiburones` queda sin habilitaciones.
+// Ajustada por la ronda 1 de la 018b (F2, criterio 40): la fecha límite de la habilitación de ejemplo es el último día del mes siguiente (DR-2) y no el del mes en curso, para que la agendada de ejemplo
+// siempre tenga un día hábil; antes la prueba exigía `fecha_limite_en_el_mes`.
 
 const TIMEOUT = 120_000;
 
@@ -30,7 +32,7 @@ interface FilaHabilitacion {
   matricula_estado: string;
   matricula_mes_anterior: boolean;
   no_usadas: number;
-  fecha_limite_en_el_mes: boolean;
+  fecha_limite_ultimo_dia_del_mes_siguiente: boolean;
 }
 
 async function idDe(nombreCorto: string): Promise<string> {
@@ -46,7 +48,7 @@ async function leerHabilitaciones(academiaId: string): Promise<FilaHabilitacion[
             u.dni AS autorizado_por_dni, m.estado::text AS matricula_estado,
             (m.anio * 12 + m.mes) = (EXTRACT(YEAR FROM (h.autorizado_en AT TIME ZONE 'America/Lima'))::int * 12 + EXTRACT(MONTH FROM (h.autorizado_en AT TIME ZONE 'America/Lima'))::int - 1) AS matricula_mes_anterior,
             (m.clases_totales - m.clases_usadas)::int AS no_usadas,
-            date_trunc('month', h.fecha_limite) = date_trunc('month', (h.autorizado_en AT TIME ZONE 'America/Lima')::date) AS fecha_limite_en_el_mes
+            h.fecha_limite = (date_trunc('month', (h.autorizado_en AT TIME ZONE 'America/Lima')::date) + INTERVAL '2 months - 1 day')::date AS fecha_limite_ultimo_dia_del_mes_siguiente
        FROM clases_recuperables h
        JOIN alumnos a ON a.academia_id = h.academia_id AND a.id = h.alumno_id
        JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_origen_id
@@ -84,7 +86,7 @@ describe('semilla: clase recuperable de ejemplo (criterio 16)', () => {
           autorizado_por_dni: '10000001',
           matricula_estado: 'FINALIZADA',
           matricula_mes_anterior: true,
-          fecha_limite_en_el_mes: true,
+          fecha_limite_ultimo_dia_del_mes_siguiente: true,
         }),
       ]);
       const [habilitacion] = habilitaciones;

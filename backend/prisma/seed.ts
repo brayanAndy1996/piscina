@@ -241,7 +241,7 @@ const RECUPERACIONES_DE_EJEMPLO = [
 
 /**
  * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna con la mensualidad vencida (`ALUMNO_VENCIDO`, el caso de DR-8: sin matrícula del mes en curso) con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
- * de 2 clases hasta el fin del mes en curso, autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
+ * de 2 clases hasta el último día del mes siguiente (DR-2; ataque ronda 1 de la 018b, F2: así siempre queda un día hábil para su agendada de ejemplo, también el último día del mes), autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
  * pisa lo que el administrador haya hecho (anular la habilitación, por ejemplo), y no deja auditoría. `tiburones` queda sin habilitaciones.
  */
 const RECUPERABLE_DE_EJEMPLO = {
@@ -256,9 +256,10 @@ const RECUPERABLE_DE_EJEMPLO = {
 } as const;
 
 /**
- * La recuperación agendada de ejemplo de `delfines` (spec 018b, criterio 40), inventada: la alumna de la clase recuperable de ejemplo agenda una clase activa de su nivel en el primer día de hoy en adelante (de Lima) y
- * hasta la fecha límite de su habilitación (el fin del mes en curso) que tiene una; si solo queda hoy, hoy. Se crea una sola vez (se reconoce por su clave de idempotencia): repetir la semilla no la duplica ni pisa lo que el
- * administrador haya hecho (cancelarla, por ejemplo), y no deja auditoría. Si el mes ya no tiene un día así (los últimos días, un sábado o un domingo), la semilla lo avisa y sigue. `tiburones` queda sin agendadas.
+ * La recuperación agendada de ejemplo de `delfines` (spec 018b, criterio 40), inventada: la alumna de la clase recuperable de ejemplo agenda una clase activa de su nivel en la primera ocurrencia que la API aceptaría
+ * hoy: con el inicio posterior a «ahora» en Lima (nunca una clase ya empezada, que después dejaría una falta), hasta la fecha límite de su habilitación (el último día del mes siguiente), con la ocurrencia no cerrada por
+ * un cierre vigente (la semilla de la 017 tiene uno de todo el día) y con cupo en la clase. Prefiere un día distinto de hoy. Se crea una sola vez (se reconoce por su clave de idempotencia): repetir la semilla no la duplica
+ * ni pisa lo que el administrador haya hecho (cancelarla, por ejemplo), y no deja auditoría. Funciona cualquier día, también el último del mes o un fin de semana. `tiburones` queda sin agendadas.
  */
 const AGENDADA_DE_EJEMPLO = {
   claveIdempotencia: '018b0001-0000-4000-8000-000000000001',
@@ -532,6 +533,8 @@ async function sembrar(): Promise<number> {
     const ultimoDia = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
     const inicioDelMes = `${anioTexto}-${mesTexto}-01`;
     const finDelMes = `${anioTexto}-${mesTexto}-${String(ultimoDia).padStart(2, '0')}`;
+    // El último día del mes siguiente de Lima (`Date.UTC` ya pasa de diciembre a enero): la fecha límite de la clase recuperable de ejemplo (018b, criterio 40).
+    const finDelMesSiguiente = new Date(Date.UTC(anio, mes + 1, 0)).toISOString().slice(0, 10);
     // Los clientes cuelgan del plan de ejemplo (se reconoce por su nombre): si el administrador lo renombró, no se agregan.
     const planes = await enAcademia(
       cliente,
@@ -937,7 +940,7 @@ async function sembrar(): Promise<number> {
             await tx.$executeRaw`
               INSERT INTO clases_recuperables (id, academia_id, alumno_id, matricula_origen_id, cantidad, usadas, fecha_limite, motivo, estado, autorizado_por, autorizado_en,
                                                clave_idempotencia, actualizado_en)
-              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${matricula.id}::uuid, ${cantidadRecuperable}::smallint, 0, ${finDelMes}::date,
+              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${matricula.id}::uuid, ${cantidadRecuperable}::smallint, 0, ${finDelMesSiguiente}::date,
                       ${RECUPERABLE_DE_EJEMPLO.motivo}, 'VIGENTE'::estado_clase_recuperable, ${administradorId}::uuid, ${ahora}::timestamptz,
                       ${RECUPERABLE_DE_EJEMPLO.claveIdempotencia}::uuid, ${ahora}::timestamptz)`;
             return true;
@@ -961,10 +964,21 @@ async function sembrar(): Promise<number> {
                    ${AGENDADA_DE_EJEMPLO.claveIdempotencia}::uuid, ${ahora}::timestamptz
               FROM clases_recuperables h
               JOIN alumnos a ON a.academia_id = h.academia_id AND a.id = h.alumno_id AND a.dni = ${RECUPERABLE_DE_EJEMPLO.dni}
-              CROSS JOIN generate_series(${hoy}::date, LEAST(${finDelMes}::date, h.fecha_limite), INTERVAL '1 day') AS d(fecha)
+              CROSS JOIN generate_series(${hoy}::date, h.fecha_limite, INTERVAL '1 day') AS d(fecha)
               JOIN clases c ON c.academia_id = h.academia_id AND c.activo AND c.nivel = a.nivel AND c.dia_semana = EXTRACT(ISODOW FROM d.fecha)::int
              WHERE h.academia_id = ${delfinesId}::uuid AND h.clave_idempotencia = ${RECUPERABLE_DE_EJEMPLO.claveIdempotencia}::uuid AND h.estado = 'VIGENTE'::estado_clase_recuperable
                AND NOT EXISTS (SELECT 1 FROM recuperaciones_agendadas r WHERE r.academia_id = h.academia_id AND r.clave_idempotencia = ${AGENDADA_DE_EJEMPLO.claveIdempotencia}::uuid)
+               AND ((d.fecha::date + c.hora_inicio) AT TIME ZONE 'America/Lima') > ${ahora}::timestamptz
+               AND NOT EXISTS (
+                     SELECT 1 FROM cierres z
+                      WHERE z.academia_id = c.academia_id AND z.fecha = d.fecha::date AND z.estado = 'VIGENTE'::estado_cierre
+                        AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin)))
+               AND c.aforo > (SELECT count(*) FROM matricula_clases mc
+                                JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
+                               WHERE mc.academia_id = c.academia_id AND mc.clase_id = c.id
+                                 AND m.anio = EXTRACT(YEAR FROM d.fecha)::int AND m.mes = EXTRACT(MONTH FROM d.fecha)::int
+                                 AND (m.estado = 'VIGENTE'::estado_matricula
+                                      OR (m.estado = 'RESERVADA'::estado_matricula AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz))))
              ORDER BY (d.fecha::date = ${hoy}::date), d.fecha, c.hora_inicio, c.id
              LIMIT 1
             RETURNING id::text AS id`,
@@ -975,7 +989,7 @@ async function sembrar(): Promise<number> {
         ? 'No se agregó la recuperación agendada de ejemplo a delfines: falta la administradora de ejemplo'
         : agendadaCreada.length > 0
           ? 'Recuperación agendada de ejemplo agregada a delfines'
-          : 'La recuperación agendada de ejemplo de delfines ya existía o no hay un día disponible este mes',
+          : 'La recuperación agendada de ejemplo de delfines ya existía o no hay una clase disponible hasta su fecha límite',
     );
     return 0;
   } catch (error) {
