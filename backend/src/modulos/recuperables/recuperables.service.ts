@@ -30,7 +30,9 @@ import {
   bloquearAlumno,
   bloquearHabilitacion,
   type FilaDeHabilitacion,
+  contarApartadas,
   leerAlumno,
+  leerAlumnoDeLaHabilitacion,
   leerHabilitacion,
   leerHabilitacionesDelAlumno,
   leerHabilitacionPorClave,
@@ -75,7 +77,8 @@ export class RecuperablesService {
   // -------------------------------------------------------------------------------------------------------------------------------
 
   async ficha(academiaId: string, alumnoId: string): Promise<RecuperablesDelAlumno> {
-    const hoy = hoyEnLima(this.reloj.ahora());
+    const ahora = this.reloj.ahora();
+    const hoy = hoyEnLima(ahora);
     const meses = mesesDeLaHabilitacion(hoy);
     const leido = await this.baseDatos.conAcademia(
       academiaId,
@@ -83,7 +86,7 @@ export class RecuperablesService {
         const alumno = await leerAlumno(tx, alumnoId);
         if (alumno === null) throw noEncontrado();
         const matricula = await leerMatriculaDeOrigen(tx, alumno.id, meses.origen, false);
-        const habilitaciones = await leerHabilitacionesDelAlumno(tx, alumno.id, hoy);
+        const habilitaciones = await leerHabilitacionesDelAlumno(tx, alumno.id, ahora);
         // «Ya habilitada» se mira con todas las `VIGENTE` de esa matrícula, también si fuera de los 12 meses (no puede: es de M−1), así que la lista alcanza.
         const yaHabilitada =
           matricula !== null &&
@@ -161,10 +164,11 @@ export class RecuperablesService {
     if (alumno === null) throw noEncontrado();
     // 3. La clave de idempotencia: antes que el resto de las reglas (misma clave y mismo pedido, 200; otro pedido, 409).
     const clave = datos.claveIdempotencia.toLowerCase();
-    const previa = await leerHabilitacionPorClave(tx, clave);
+    const ahoraDelReintento = this.reloj.ahora();
+    const previa = await leerHabilitacionPorClave(tx, clave, ahoraDelReintento);
     if (previa !== null) {
       if (!esElMismoPedido(previa, alumno.id, datos)) throw claveYaUsada();
-      return { claseRecuperable: aClaseRecuperable(previa, hoyEnLima(this.reloj.ahora())), creada: false };
+      return { claseRecuperable: aClaseRecuperable(previa, hoyEnLima(ahoraDelReintento)), creada: false };
     }
     // 4. «Ahora», después de bloquear: toda decisión de la transacción usa este instante.
     const ahora = this.reloj.ahora();
@@ -172,7 +176,7 @@ export class RecuperablesService {
     const meses = mesesDeLaHabilitacion(hoy);
     // 5. La matrícula de M−1 con `FOR SHARE` (la tarea del cierre de mes la toma con `FOR UPDATE`) y la habilitación vigente de esa matrícula.
     const matricula = await leerMatriculaDeOrigen(tx, alumno.id, meses.origen, true);
-    const vigente = matricula === null ? null : await leerHabilitacionVigenteDeLaMatricula(tx, matricula.id);
+    const vigente = matricula === null ? null : await leerHabilitacionVigenteDeLaMatricula(tx, matricula.id, ahora);
     // 6. Las decisiones, en el orden del criterio 5.
     const decision = decidirHabilitacion({
       alumnoInactivo: alumno.estado === 'INACTIVO',
@@ -212,7 +216,7 @@ export class RecuperablesService {
       },
       ip,
     });
-    return { claseRecuperable: await this.habilitacion(tx, creada.id, hoy), creada: true };
+    return { claseRecuperable: await this.habilitacion(tx, creada.id, ahora), creada: true };
   }
 
   private errorDelRechazo(rechazo: RechazoDeHabilitar, vigente: FilaDeHabilitacion | null, hoy: string): Error {
@@ -251,19 +255,20 @@ export class RecuperablesService {
         { registro: this.registro, ip },
       );
       // 2. La habilitación leída sin bloquear para saber su alumno (DT-19) y el alumno con `FOR UPDATE`: el orden `alumnos` → `clases_recuperables`.
-      const sinBloquear = await leerHabilitacion(tx, id);
-      if (sinBloquear === null) throw noEncontrado();
-      const alumno = await bloquearAlumno(tx, sinBloquear.alumno_id);
+      const alumnoDeLaHabilitacion = await leerAlumnoDeLaHabilitacion(tx, id);
+      if (alumnoDeLaHabilitacion === null) throw noEncontrado();
+      const alumno = await bloquearAlumno(tx, alumnoDeLaHabilitacion);
       if (alumno === null) throw noEncontrado();
       // 3. La habilitación con `FOR UPDATE`, ya con el alumno: lo que otra anulación o un marcado confirmó mientras se esperaba se ve ahora.
-      const habilitacion = await bloquearHabilitacion(tx, sinBloquear.id);
+      const habilitacion = await bloquearHabilitacion(tx, id);
       if (habilitacion === null) throw noEncontrado();
       // Ya anulada: 200 con la anulación original, sin escribir ni auditar.
       const ahora = this.reloj.ahora();
       const hoy = hoyEnLima(ahora);
       if (habilitacion.estado === 'ANULADA') return aClaseRecuperable(habilitacion, hoy);
-      // 4. Con clases usadas no se anula (en la 018b, tampoco con una agendada que aparta).
+      // 4. Con clases usadas no se anula, ni (018b, criterio 8) con una agendada que aparta una unidad con el «ahora» de esta transacción.
       if (habilitacion.usadas > 0) throw recuperablesConUso();
+      if ((await contarApartadas(tx, habilitacion.id, ahora)) > 0) throw recuperablesConUso();
 
       // 5. `anulado_en` es «ahora» o, si el reloj quedó por detrás de la autorización, `autorizado_en` (DT-22).
       await tx.cliente.$executeRaw`
@@ -288,14 +293,14 @@ export class RecuperablesService {
         },
         ip,
       });
-      return this.habilitacion(tx, habilitacion.id, hoy);
+      return this.habilitacion(tx, habilitacion.id, ahora);
     });
   }
 
   /** La habilitación como la API la muestra, leída con la `tx` de quien llama. */
-  private async habilitacion(tx: TransaccionAcademia, id: string, hoy: string): Promise<ClaseRecuperable> {
-    const fila = await leerHabilitacion(tx, id);
+  private async habilitacion(tx: TransaccionAcademia, id: string, ahora: Date): Promise<ClaseRecuperable> {
+    const fila = await leerHabilitacion(tx, id, ahora);
     if (fila === null) throw new Error('La habilitación no existe después de escribirla.');
-    return aClaseRecuperable(fila, hoy);
+    return aClaseRecuperable(fila, hoyEnLima(ahora));
   }
 }

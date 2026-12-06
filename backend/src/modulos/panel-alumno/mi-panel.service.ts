@@ -73,12 +73,13 @@ export class MiPanelService {
    * posterior, por fecha límite. Solo lectura y sin ids ni quién autorizó; se valida con `misRecuperablesSchema`. «Hoy» es el de Lima del reloj de la aplicación.
    */
   async recuperables(academiaId: string, usuarioId: string): Promise<MisRecuperables> {
-    const hoy = hoyEnLima(this.reloj.ahora());
+    const ahora = this.reloj.ahora();
+    const hoy = hoyEnLima(ahora);
     const filas = await this.baseDatos.conAcademia(
       academiaId,
       async (tx) => {
         const alumno = await leerAlumnoDeLaSesion(tx, usuarioId);
-        return leerHabilitacionesDelPanel(tx, alumno.id, hoy);
+        return leerHabilitacionesDelPanel(tx, alumno.id, ahora);
       },
       { aislamiento: 'RepeatableRead' },
     );

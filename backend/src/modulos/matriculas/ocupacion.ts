@@ -1,4 +1,4 @@
-import { anioYMesEnLima } from '../../comun/fechas';
+import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 
@@ -11,6 +11,9 @@ import type { TransaccionAcademia } from '../../infraestructura/prisma';
  * Son funciones sin Nest (como `bloquearClasesParaCupo`): cuentan sin bloquear. Quien llama ya bloqueó las clases con
  * `bloquearClasesParaCupo` (en una sola llamada, antes de contar o escribir): toda escritura que cambia la ocupación de una clase pasa
  * por ese mismo bloqueo, así que la cuenta no se mueve mientras se decide.
+ *
+ * Desde la 018b (criterio 21, DT-7) la ocupación es por día: la recuperación agendada (`AGENDADA`) ocupa un lugar en su clase solo ese día. Para que nunca haya más alumnos que el aforo, `contarOcupacion` y
+ * `contarInscritos` suman a las matrículas del mes el mayor número de agendadas en un mismo día de ese mes, contado desde hoy de Lima (una agendada de un día pasado ya no ocupa).
  */
 
 function idsValidos(claseIds: readonly string[]): string[] {
@@ -22,11 +25,36 @@ interface FilaOcupacion {
   ocupacion: number;
 }
 
+interface FilaPorMes {
+  clase_id: string;
+  anio: number;
+  mes: number;
+  ocupacion: number;
+}
+
+interface FilaDeAgendadasDelDia {
+  clase_id: string;
+  fecha: string;
+  agendadas: number;
+}
+
+const dos = (n: number): string => String(n).padStart(2, '0');
+
+/** El primer día de un mes, `AAAA-MM-DD`. */
+function primerDia(mes: { anio: number; mes: number }): string {
+  return `${String(mes.anio).padStart(4, '0')}-${dos(mes.mes)}-01`;
+}
+
+/** El primer día del mes siguiente, `AAAA-MM-DD` (el límite superior, sin incluir, de un mes). */
+function primerDiaDelSiguiente(mes: { anio: number; mes: number }): string {
+  return mes.mes === 12 ? primerDia({ anio: mes.anio + 1, mes: 1 }) : primerDia({ anio: mes.anio, mes: mes.mes + 1 });
+}
+
 /**
- * Cuántas matrículas que ocupan cupo en el mes `mes` incluyen a cada clase. Devuelve una entrada por cada id válido de la academia de
- * `tx` (0 si no tiene matrículas); los ids de otra academia o que no son UUID no cuentan nada.
+ * Cuántas matrículas que ocupan cupo en el mes `mes` incluyen a cada clase (sin las recuperaciones agendadas): la parte de «matrículas» de la ocupación, la que usa también la agenda para decidir el cupo de un día
+ * (criterio 21). Devuelve una entrada por cada id válido de la academia de `tx` (0 si no tiene matrículas).
  */
-export async function contarOcupacion(
+export async function contarMatriculasQueOcupan(
   tx: TransaccionAcademia,
   claseIds: readonly string[],
   mes: { anio: number; mes: number },
@@ -50,8 +78,71 @@ export async function contarOcupacion(
 }
 
 /**
+ * Cuántas agendadas (`AGENDADA`, asistidas o no) tiene cada clase en cada fecha entre `desde` (incluida) y `hasta` (excluida; sin tope si es `null`). Las fechas son `AAAA-MM-DD` de Lima, como texto: ni la zona del
+ * proceso ni la de la base intervienen.
+ */
+async function contarAgendadasPorFecha(
+  tx: TransaccionAcademia,
+  ids: readonly string[],
+  desde: string,
+  hasta: string | null,
+): Promise<FilaDeAgendadasDelDia[]> {
+  return tx.cliente.$queryRaw<FilaDeAgendadasDelDia[]>`
+    SELECT clase_id::text AS clase_id, to_char(fecha, 'YYYY-MM-DD') AS fecha, count(*)::int AS agendadas
+      FROM recuperaciones_agendadas
+     WHERE academia_id = ${tx.academiaId}::uuid AND clase_id = ANY(${ids}::uuid[]) AND estado = 'AGENDADA'::estado_recuperacion_agendada
+       AND fecha >= ${desde}::date AND (${hasta}::date IS NULL OR fecha < ${hasta}::date)
+     GROUP BY clase_id, fecha`;
+}
+
+/**
+ * Cuántas recuperaciones agendadas tiene cada clase en `fecha` (criterio 21): las `AGENDADA` de ese día, asistidas o no. Devuelve una entrada por cada id válido de la academia de `tx` (0 si no tiene).
+ * Cuenta sin bloquear: quien llama ya bloqueó las clases con `bloquearClasesParaCupo`.
+ */
+export async function contarAgendadasDelDia(
+  tx: TransaccionAcademia,
+  claseIds: readonly string[],
+  fecha: string,
+): Promise<Map<string, number>> {
+  const ids = idsValidos(claseIds);
+  const mapa = new Map<string, number>(ids.map((id) => [id, 0]));
+  if (ids.length === 0) return mapa;
+  const filas = await tx.cliente.$queryRaw<FilaDeAgendadasDelDia[]>`
+    SELECT clase_id::text AS clase_id, to_char(fecha, 'YYYY-MM-DD') AS fecha, count(*)::int AS agendadas
+      FROM recuperaciones_agendadas
+     WHERE academia_id = ${tx.academiaId}::uuid AND clase_id = ANY(${ids}::uuid[]) AND estado = 'AGENDADA'::estado_recuperacion_agendada
+       AND fecha = ${fecha}::date
+     GROUP BY clase_id, fecha`;
+  for (const fila of filas) mapa.set(fila.clase_id, fila.agendadas);
+  return mapa;
+}
+
+/**
+ * La ocupación de cada clase en el mes `mes` (spec 005, criterios 6, 17, 20, 41 y 42; 018b, criterio 21): las matrículas que ocupan cupo en ese mes más el mayor número de recuperaciones agendadas en un mismo día de
+ * ese mes, desde hoy de Lima (con `ahora`). Devuelve una entrada por cada id válido de la academia de `tx` (0 si no tiene); los ids de otra academia o que no son UUID no cuentan nada.
+ */
+export async function contarOcupacion(
+  tx: TransaccionAcademia,
+  claseIds: readonly string[],
+  mes: { anio: number; mes: number },
+  ahora: Date,
+): Promise<Map<string, number>> {
+  const ids = idsValidos(claseIds);
+  const mapa = await contarMatriculasQueOcupan(tx, ids, mes, ahora);
+  if (ids.length === 0) return mapa;
+  const hoy = hoyEnLima(ahora);
+  const inicio = primerDia(mes);
+  const desde = hoy > inicio ? hoy : inicio;
+  const agendadas = await contarAgendadasPorFecha(tx, ids, desde, primerDiaDelSiguiente(mes));
+  const mayores = new Map<string, number>();
+  for (const fila of agendadas) mayores.set(fila.clase_id, Math.max(mayores.get(fila.clase_id) ?? 0, fila.agendadas));
+  for (const [claseId, mayor] of mayores) mapa.set(claseId, (mapa.get(claseId) ?? 0) + mayor);
+  return mapa;
+}
+
+/**
  * Los inscritos de cada clase para DR-5 de 004: la mayor ocupación de la clase entre el mes en curso (el de la fecha de Lima de `ahora`)
- * y los meses siguientes. Los meses pasados no cuentan.
+ * y los meses siguientes, con la de cada mes calculada como en `contarOcupacion` (matrículas más el mayor número de agendadas en un mismo día de ese mes, desde hoy). Los meses pasados no cuentan.
  */
 export async function contarInscritos(
   tx: TransaccionAcademia,
@@ -62,19 +153,31 @@ export async function contarInscritos(
   const mapa = new Map<string, number>(ids.map((id) => [id, 0]));
   if (ids.length === 0) return mapa;
   const { anio, mes } = anioYMesEnLima(ahora);
-  const filas = await tx.cliente.$queryRaw<FilaOcupacion[]>`
-    SELECT por_mes.clase_id, max(por_mes.ocupacion)::int AS ocupacion
-      FROM (SELECT mc.clase_id::text AS clase_id, m.anio, m.mes, count(*)::int AS ocupacion
-              FROM matricula_clases mc
-              JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
-             WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.clase_id = ANY(${ids}::uuid[])
-               AND (m.anio::int, m.mes::int) >= (${anio}::int, ${mes}::int)
-               AND (m.estado = 'VIGENTE'::estado_matricula
-                    OR (m.estado = 'RESERVADA'::estado_matricula
-                        AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))
-             GROUP BY mc.clase_id, m.anio, m.mes) AS por_mes
-     GROUP BY por_mes.clase_id`;
-  for (const fila of filas) mapa.set(fila.clase_id, fila.ocupacion);
+  const filas = await tx.cliente.$queryRaw<FilaPorMes[]>`
+    SELECT mc.clase_id::text AS clase_id, m.anio::int AS anio, m.mes::int AS mes, count(*)::int AS ocupacion
+      FROM matricula_clases mc
+      JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
+     WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.clase_id = ANY(${ids}::uuid[])
+       AND (m.anio::int, m.mes::int) >= (${anio}::int, ${mes}::int)
+       AND (m.estado = 'VIGENTE'::estado_matricula
+            OR (m.estado = 'RESERVADA'::estado_matricula
+                AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))
+     GROUP BY mc.clase_id, m.anio, m.mes`;
+  // La ocupación de cada (clase, mes): las matrículas más el mayor número de agendadas de un mismo día de ese mes.
+  const porMes = new Map<string, number>();
+  const clave = (claseId: string, texto: string): string => `${claseId}|${texto}`;
+  for (const fila of filas) porMes.set(clave(fila.clase_id, `${fila.anio}-${dos(fila.mes)}`), fila.ocupacion);
+  const agendadas = await contarAgendadasPorFecha(tx, ids, hoyEnLima(ahora), null);
+  const mayoresPorMes = new Map<string, number>();
+  for (const fila of agendadas) {
+    const llave = clave(fila.clase_id, fila.fecha.slice(0, 7));
+    mayoresPorMes.set(llave, Math.max(mayoresPorMes.get(llave) ?? 0, fila.agendadas));
+  }
+  for (const [llave, mayor] of mayoresPorMes) porMes.set(llave, (porMes.get(llave) ?? 0) + mayor);
+  for (const [llave, ocupacion] of porMes) {
+    const claseId = llave.slice(0, llave.indexOf('|'));
+    mapa.set(claseId, Math.max(mapa.get(claseId) ?? 0, ocupacion));
+  }
   return mapa;
 }
 

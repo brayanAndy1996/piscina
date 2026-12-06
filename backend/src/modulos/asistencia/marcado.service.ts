@@ -219,7 +219,7 @@ export class MarcadoService {
     const hoy = hoyEnLima(ahora);
     const dia = entrada.tipo === 'POSTERIOR' ? entrada.fecha : hoy;
     // 018a (criterio 12): lo que muestra el escaneo de las clases recuperables del alumno, leído después de «ahora» y sin tomar bloqueos; no cambia ningún código ni el orden de las validaciones.
-    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, hoy);
+    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, ahora);
     const matricula = bloqueada && cubreElDia(bloqueada, dia) ? bloqueada : null;
     const configuracion = await leerConfiguracion(tx, { registro: this.registro });
     const asistenciasDelDia = await leerAsistenciasDelDia(tx, alumno.id, dia);
@@ -399,7 +399,7 @@ export class MarcadoService {
     const recuperada =
       previa.tipo === 'RECUPERACION' ? await leerRecuperacionDeLaAsistencia(tx, previa.clase_id, previa.fecha) : null;
     // 018a (criterio 12): el 200 de un reintento lleva lo mismo que el 201 (las recuperables de hoy), sin tomar bloqueos.
-    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, hoyEnLima(this.reloj.ahora()));
+    const recuperables = posterior ? null : await resumenParaElEscaneo(tx, alumno.id, this.reloj.ahora());
     return {
       tipo: 'REGISTRO',
       alumno,

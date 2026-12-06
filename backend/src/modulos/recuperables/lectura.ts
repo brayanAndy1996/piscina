@@ -1,4 +1,5 @@
 import type { ClaseRecuperable, MiClaseRecuperable, RecuperablesDelEscaneo } from '@aquagestion/contratos';
+import { hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { sql, vacio, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { disponibles, estadoVisible } from './dominio/estado';
@@ -28,12 +29,36 @@ export interface FilaDeHabilitacion {
   autorizado_por_apellidos: string;
   anulado_en: Date | null;
   motivo_anulacion: string | null;
+  /** Las agendadas que apartan una unidad con el «ahora» de la lectura (018b); ausente si la lectura no lo pidió (el `FOR UPDATE` de una escritura que decide antes de leer «ahora»). */
+  apartadas?: number;
 }
 
-const COLUMNAS = sql`h.id::text AS id, h.alumno_id::text AS alumno_id, h.matricula_origen_id::text AS matricula_origen_id, m.anio::int AS anio, m.mes::int AS mes,
+/**
+ * Cuántas agendadas aparta cada habilitación `h` con «ahora» (018b, definición «Agendada que aparta»): `AGENDADA`, sin asistencia, con su ventana sin terminar (su fin, en Lima, es posterior a «ahora») y su
+ * ocurrencia no cerrada (ningún cierre `VIGENTE` de la academia en esa fecha se cruza con la clase). Una agendada cuyo cierre se anula vuelve a apartar.
+ */
+function apartadasDe(ahora: Date) {
+  return sql`(SELECT count(*)::int
+      FROM recuperaciones_agendadas a
+      JOIN clases c ON c.academia_id = a.academia_id AND c.id = a.clase_id
+     WHERE a.academia_id = h.academia_id AND a.clase_recuperable_id = h.id
+       AND a.estado = 'AGENDADA'::estado_recuperacion_agendada AND a.asistencia_id IS NULL
+       AND ((a.fecha + c.hora_fin) AT TIME ZONE 'America/Lima') > ${ahora}::timestamptz
+       AND NOT EXISTS (
+             SELECT 1 FROM cierres z
+              WHERE z.academia_id = a.academia_id AND z.fecha = a.fecha AND z.estado = 'VIGENTE'::estado_cierre
+                AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin))))`;
+}
+
+const COLUMNAS_BASE = sql`h.id::text AS id, h.alumno_id::text AS alumno_id, h.matricula_origen_id::text AS matricula_origen_id, m.anio::int AS anio, m.mes::int AS mes,
   h.cantidad::int AS cantidad, h.usadas::int AS usadas, to_char(h.fecha_limite, 'YYYY-MM-DD') AS fecha_limite, h.motivo, h.estado::text AS estado,
   h.clave_idempotencia::text AS clave_idempotencia, h.autorizado_en, u.nombres AS autorizado_por_nombres, u.apellidos AS autorizado_por_apellidos,
   h.anulado_en, h.motivo_anulacion`;
+
+/** Las columnas de una habilitación: con «ahora», también cuántas agendadas aparta (`apartadas`); sin él, solo lo guardado. */
+function columnas(ahora?: Date) {
+  return ahora === undefined ? COLUMNAS_BASE : sql`${COLUMNAS_BASE}, ${apartadasDe(ahora)} AS apartadas`;
+}
 
 const DESDE = sql`FROM clases_recuperables h
   JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_origen_id
@@ -52,7 +77,7 @@ export function aClaseRecuperable(fila: FilaDeHabilitacion, hoy: string): ClaseR
     mesOrigen: textoDeMes(fila.anio, fila.mes),
     cantidad: fila.cantidad,
     usadas: fila.usadas,
-    disponibles: disponibles(datos, hoy),
+    disponibles: disponibles(datos, hoy, fila.apartadas ?? 0),
     fechaLimite: fila.fecha_limite,
     motivo: fila.motivo,
     estadoVisible: estadoVisible(datos, hoy),
@@ -156,30 +181,44 @@ export async function leerMatriculaDeOrigen(
 // Habilitaciones
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** Una habilitación de la academia por su id, o `null` si no existe, es de otra academia o `id` no es un UUID. Sin bloquear. */
-export async function leerHabilitacion(tx: TransaccionAcademia, id: string): Promise<FilaDeHabilitacion | null> {
+/** El alumno de una habilitación de la academia, sin bloquear (DT-19: el orden `alumnos` → `clases_recuperables`), o `null` si no existe, es de otra academia o `id` no es un UUID. */
+export async function leerAlumnoDeLaHabilitacion(tx: TransaccionAcademia, id: string): Promise<string | null> {
+  if (!PATRON_UUID.test(id)) return null;
+  const filas = await tx.cliente.$queryRaw<{ alumno_id: string }[]>`
+    SELECT alumno_id::text AS alumno_id FROM clases_recuperables WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id.toLowerCase()}::uuid`;
+  return filas[0]?.alumno_id ?? null;
+}
+
+/** Una habilitación de la academia por su id, o `null` si no existe, es de otra academia o `id` no es un UUID. Sin bloquear. Con `ahora`, trae también las agendadas que apartan. */
+export async function leerHabilitacion(
+  tx: TransaccionAcademia,
+  id: string,
+  ahora?: Date,
+): Promise<FilaDeHabilitacion | null> {
   if (!PATRON_UUID.test(id)) return null;
   const filas = await tx.cliente.$queryRaw<FilaDeHabilitacion[]>(
-    sql`SELECT ${COLUMNAS} ${DESDE} WHERE h.academia_id = ${tx.academiaId}::uuid AND h.id = ${id.toLowerCase()}::uuid`,
+    sql`SELECT ${columnas(ahora)} ${DESDE} WHERE h.academia_id = ${tx.academiaId}::uuid AND h.id = ${id.toLowerCase()}::uuid`,
   );
   return filas[0] ?? null;
 }
 
-/** La habilitación con `FOR UPDATE` (solo su fila: `OF h`), con el alumno ya bloqueado. */
+/** La habilitación con `FOR UPDATE` (solo su fila: `OF h`), con el alumno ya bloqueado. No trae `apartadas`: «ahora» se lee después de bloquear. */
 export async function bloquearHabilitacion(tx: TransaccionAcademia, id: string): Promise<FilaDeHabilitacion | null> {
+  if (!PATRON_UUID.test(id)) return null;
   const filas = await tx.cliente.$queryRaw<FilaDeHabilitacion[]>(
-    sql`SELECT ${COLUMNAS} ${DESDE} WHERE h.academia_id = ${tx.academiaId}::uuid AND h.id = ${id.toLowerCase()}::uuid FOR UPDATE OF h`,
+    sql`SELECT ${columnas()} ${DESDE} WHERE h.academia_id = ${tx.academiaId}::uuid AND h.id = ${id.toLowerCase()}::uuid FOR UPDATE OF h`,
   );
   return filas[0] ?? null;
 }
 
-/** La habilitación con esa clave de idempotencia (en la academia de `tx`), o `null`. */
+/** La habilitación con esa clave de idempotencia (en la academia de `tx`), o `null`. Con `ahora`, trae también las agendadas que apartan. */
 export async function leerHabilitacionPorClave(
   tx: TransaccionAcademia,
   clave: string,
+  ahora?: Date,
 ): Promise<FilaDeHabilitacion | null> {
   const filas = await tx.cliente.$queryRaw<FilaDeHabilitacion[]>(
-    sql`SELECT ${COLUMNAS} ${DESDE} WHERE h.academia_id = ${tx.academiaId}::uuid AND h.clave_idempotencia = ${clave.toLowerCase()}::uuid`,
+    sql`SELECT ${columnas(ahora)} ${DESDE} WHERE h.academia_id = ${tx.academiaId}::uuid AND h.clave_idempotencia = ${clave.toLowerCase()}::uuid`,
   );
   return filas[0] ?? null;
 }
@@ -188,26 +227,37 @@ export async function leerHabilitacionPorClave(
 export async function leerHabilitacionVigenteDeLaMatricula(
   tx: TransaccionAcademia,
   matriculaId: string,
+  ahora?: Date,
 ): Promise<FilaDeHabilitacion | null> {
   const filas = await tx.cliente.$queryRaw<FilaDeHabilitacion[]>(
-    sql`SELECT ${COLUMNAS} ${DESDE}
+    sql`SELECT ${columnas(ahora)} ${DESDE}
          WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_origen_id = ${matriculaId}::uuid AND h.estado = 'VIGENTE'::estado_clase_recuperable`,
   );
   return filas[0] ?? null;
 }
 
-/** Las habilitaciones de un alumno de los últimos 12 meses por `autorizado_en` (fecha de Lima), de la más nueva a la más vieja (criterio 11, DT-23). */
+/**
+ * Las habilitaciones de un alumno de los últimos 12 meses por `autorizado_en` (fecha de Lima de `ahora`), de la más nueva a la más vieja (criterio 11, DT-23), con las agendadas que apartan con `ahora`.
+ */
 export async function leerHabilitacionesDelAlumno(
   tx: TransaccionAcademia,
   alumnoId: string,
-  hoy: string,
+  ahora: Date,
 ): Promise<FilaDeHabilitacion[]> {
   return tx.cliente.$queryRaw<FilaDeHabilitacion[]>(
-    sql`SELECT ${COLUMNAS} ${DESDE}
+    sql`SELECT ${columnas(ahora)} ${DESDE}
          WHERE h.academia_id = ${tx.academiaId}::uuid AND h.alumno_id = ${alumnoId}::uuid
-           AND (h.autorizado_en AT TIME ZONE 'America/Lima')::date >= ${haceDoceMeses(hoy)}::date
+           AND (h.autorizado_en AT TIME ZONE 'America/Lima')::date >= ${haceDoceMeses(hoyEnLima(ahora))}::date
          ORDER BY h.autorizado_en DESC, h.id DESC`,
   );
+}
+
+/** Cuántas agendadas aparta la habilitación con «ahora» (018b, criterio 8 y 25): las que no se cancelaron ni se asistieron, con su ventana sin terminar y su ocurrencia sin cerrar. */
+export async function contarApartadas(tx: TransaccionAcademia, habilitacionId: string, ahora: Date): Promise<number> {
+  const filas = await tx.cliente.$queryRaw<{ apartadas: number }[]>(
+    sql`SELECT ${apartadasDe(ahora)} AS apartadas FROM clases_recuperables h WHERE h.academia_id = ${tx.academiaId}::uuid AND h.id = ${habilitacionId}::uuid`,
+  );
+  return filas[0]?.apartadas ?? 0;
 }
 
 /**
@@ -217,30 +267,34 @@ export async function leerHabilitacionesDelAlumno(
 export async function leerHabilitacionesDelPanel(
   tx: TransaccionAcademia,
   alumnoId: string,
-  hoy: string,
+  ahora: Date,
 ): Promise<FilaDeHabilitacion[]> {
   return tx.cliente.$queryRaw<FilaDeHabilitacion[]>(
-    sql`SELECT ${COLUMNAS} ${DESDE}
+    sql`SELECT ${columnas(ahora)} ${DESDE}
          WHERE h.academia_id = ${tx.academiaId}::uuid AND h.alumno_id = ${alumnoId}::uuid AND h.estado = 'VIGENTE'::estado_clase_recuperable
-           AND h.fecha_limite >= (${hoy}::date - 60)
+           AND h.fecha_limite >= (${hoyEnLima(ahora)}::date - 60)
          ORDER BY h.fecha_limite, m.anio, m.mes, h.id`,
   );
 }
 
 /**
- * Lo que el escaneo muestra (criterio 12): la suma de los disponibles de las habilitaciones `VIGENTE` con fecha límite desde hoy y la fecha límite más próxima entre las que tienen disponibles; `null` si no
- * hay ninguna. Una sola consulta, sin bloqueos.
+ * Lo que el escaneo muestra (criterio 12): la suma de los disponibles de las habilitaciones `VIGENTE` con fecha límite desde hoy (de Lima, con `ahora`) y la fecha límite más próxima entre las que tienen
+ * disponibles; `null` si no hay ninguna. Los disponibles restan las agendadas que apartan con `ahora` (018b). Una sola consulta, sin bloqueos.
  */
 export async function resumenParaElEscaneo(
   tx: TransaccionAcademia,
   alumnoId: string,
-  hoy: string,
+  ahora: Date,
 ): Promise<RecuperablesDelEscaneo | null> {
-  const filas = await tx.cliente.$queryRaw<{ disponibles: number; vence_el: string | null }[]>`
-    SELECT COALESCE(SUM(cantidad - usadas), 0)::int AS disponibles, to_char(MIN(fecha_limite), 'YYYY-MM-DD') AS vence_el
-      FROM clases_recuperables
-     WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid AND estado = 'VIGENTE'::estado_clase_recuperable
-       AND fecha_limite >= ${hoy}::date AND usadas < cantidad`;
+  const hoy = hoyEnLima(ahora);
+  const filas = await tx.cliente.$queryRaw<{ disponibles: number; vence_el: string | null }[]>(
+    sql`SELECT COALESCE(SUM(GREATEST(0, d.libres)), 0)::int AS disponibles, to_char(MIN(d.fecha_limite), 'YYYY-MM-DD') AS vence_el
+          FROM (SELECT h.fecha_limite, h.cantidad - h.usadas - ${apartadasDe(ahora)} AS libres
+                  FROM clases_recuperables h
+                 WHERE h.academia_id = ${tx.academiaId}::uuid AND h.alumno_id = ${alumnoId}::uuid AND h.estado = 'VIGENTE'::estado_clase_recuperable
+                   AND h.fecha_limite >= ${hoy}::date AND h.usadas < h.cantidad) d
+         WHERE d.libres > 0`,
+  );
   const fila = filas[0];
   if (!fila || fila.disponibles <= 0 || fila.vence_el === null) return null;
   return { disponibles: fila.disponibles, vencenEl: fila.vence_el };
