@@ -109,10 +109,45 @@ pruebas llevan al inicio `// spec: 018-clases-recuperables (pruebas protegidas)`
 
 ### Ataque y revisión
 
-- [ ] T37 · adversarial · Ronda 1 sobre los criterios críticos de la 018b (sobre todo el aforo en los seis flujos y la
-  agendada frente a la 009 y la 017), registrada en `rondas.md`. Como mucho 3 rondas (D-31).
+- [x] T37 · adversarial · Ronda 1 sobre los criterios críticos de la 018b (sobre todo el aforo en los seis flujos y la
+  agendada frente a la 009 y la 017), registrada en `rondas.md`. Como mucho 3 rondas (D-31). Hecha el 06/12/2026:
+  encontró F1 (alta), así que sigue la ronda 2 (T40 a T49).
 - [ ] T38 · revisor y tester, a la vez · Revisión; suite completa, lint y tipos.
-- [ ] T39 · documentador · Documentación de la 018b, tareas marcadas y último commit (criterio 41).
+- [ ] T39 · documentador · Documentación de la 018b, tareas marcadas y último commit (criterio 41). Incluye lo de la
+  ronda 1:
+  - en `docs/arquitectura.md`, «Días de cierre (017)» dice que un cierre cancela las agendadas de su franja;
+  - en la guía de Windows, el ejemplo «vencen el 31/12» pasa a vencer el último día de M+1.
+
+### Ronda 1 de la 018b (06/12/2026)
+
+Origen: `rondas.md`, «Entrega 018b · Ronda 1». Bryan aprobó F1 (a) y (b), A4, A5 y A6. Las pruebas de T42 y T43 se
+commitean en rojo antes de tocar el código.
+
+- [x] T40 · especificador · Criterio 35 cambiado y 43 nuevo, 28, 30, 32 y 40 ajustados, DT-25 a DT-28, A4 a A7 en
+  `spec.md` y la ronda en `rondas.md`.
+- [ ] T41 · orquestador y responsable · Bryan confirma A7 y DT-26. Mientras tanto, se trabaja con la propuesta de DT-26.
+- [ ] T42 · test-writer · Pruebas protegidas en rojo de F1:
+  - el registro del cierre que cancela sus agendadas, con el motivo, el actor, la auditoría, el cierre de todo el día y
+    el de 18:00, la de B, el reintento, el cierre rechazado y la cancelación manual a la vez (criterio 35);
+  - el flujo del informe, V1, V2, la defensa con filas del dueño y la concurrencia del cierre con la agenda y con el
+    marcado (criterio 43);
+  - A7 en `agenda/cierres.test.ts`, cuando Bryan lo confirme, con la nota en la cabecera.
+- [ ] T43 · test-writer · A6 en `agenda/idempotencia-concurrencia.test.ts`: dos marcados de la misma agendada con claves
+  distintas, gane cualquiera (criterio 32). Lleva la nota en la cabecera.
+- [ ] T44 · tester · Confirmar que T42 y T43 fallan por la razón esperada. Commit «Pruebas protegidas (018): ronda 1 de
+  la 018b… (en rojo)».
+- [ ] T45 · backend · F1 (a): `recuperables/cancelar-por-cierre.ts` y su llamada desde el registro del cierre, con el
+  orden de bloqueos y la auditoría (criterio 35, DT-25).
+- [ ] T46 · backend · F1 (b): `SIN_CLASES_RESTANTES` en el marcado de una agendada con `usadas ≥ cantidad` y la
+  traducción del 23514. La agendada de una habilitación no `VIGENTE` no es sesión (criterios 28, 30 y 43, DT-26 y
+  DT-28).
+- [ ] T47 · backend · F2: semilla con la habilitación hasta el último día de M+1 y la agendada en una ocurrencia futura
+  que la API aceptaría. Se ajusta la prueba no protegida `semilla/semilla-recuperables.test.ts`
+  (`fecha_limite_en_el_mes`) (criterio 40).
+- [ ] T48 · frontend · B1: `DialogoAgendar` no bloquea por 0 cupos y, con `SIN_CUPO`, refresca la oferta. Va con su
+  prueba de componente (criterio 39, DT-27).
+- [ ] T49 · adversarial · Ronda 2 de la 018b sobre las correcciones, registrada en `rondas.md`. Como mucho 3 rondas
+  (D-31).
 
 ## Solo ruta crítica
 
