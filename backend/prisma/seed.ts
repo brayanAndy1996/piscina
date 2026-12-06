@@ -256,6 +256,15 @@ const RECUPERABLE_DE_EJEMPLO = {
 } as const;
 
 /**
+ * La recuperación agendada de ejemplo de `delfines` (spec 018b, criterio 40), inventada: la alumna de la clase recuperable de ejemplo agenda una clase activa de su nivel en el primer día de hoy en adelante (de Lima) y
+ * hasta la fecha límite de su habilitación (el fin del mes en curso) que tiene una; si solo queda hoy, hoy. Se crea una sola vez (se reconoce por su clave de idempotencia): repetir la semilla no la duplica ni pisa lo que el
+ * administrador haya hecho (cancelarla, por ejemplo), y no deja auditoría. Si el mes ya no tiene un día así (los últimos días, un sábado o un domingo), la semilla lo avisa y sigue. `tiburones` queda sin agendadas.
+ */
+const AGENDADA_DE_EJEMPLO = {
+  claveIdempotencia: '018b0001-0000-4000-8000-000000000001',
+} as const;
+
+/**
  * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57): inventados. Se agregan solo si la academia no tiene ninguna de estas
  * claves, así repetir la semilla no los duplica ni vuelve a poner uno que el administrador quitó o cambió.
  */
@@ -940,6 +949,33 @@ async function sembrar(): Promise<number> {
         : recuperableCreada
           ? 'Clase recuperable de ejemplo agregada a delfines'
           : 'La clase recuperable de ejemplo de delfines ya existía',
+    );
+    // La recuperación agendada de ejemplo (spec 018b, criterio 40): de la habilitación de ejemplo, si sigue `VIGENTE` y la agendada no se había creado antes (ni cancelada); sin auditoría.
+    const agendadaCreada = administradorId
+      ? await enAcademia(
+          cliente,
+          delfinesId,
+          (tx) => tx.$queryRaw<{ id: string }[]>`
+            INSERT INTO recuperaciones_agendadas (id, academia_id, clase_recuperable_id, alumno_id, clase_id, fecha, estado, agendada_por, agendada_en, clave_idempotencia, actualizado_en)
+            SELECT gen_random_uuid(), h.academia_id, h.id, h.alumno_id, c.id, d.fecha::date, 'AGENDADA'::estado_recuperacion_agendada, ${administradorId}::uuid, ${ahora}::timestamptz,
+                   ${AGENDADA_DE_EJEMPLO.claveIdempotencia}::uuid, ${ahora}::timestamptz
+              FROM clases_recuperables h
+              JOIN alumnos a ON a.academia_id = h.academia_id AND a.id = h.alumno_id AND a.dni = ${RECUPERABLE_DE_EJEMPLO.dni}
+              CROSS JOIN generate_series(${hoy}::date, LEAST(${finDelMes}::date, h.fecha_limite), INTERVAL '1 day') AS d(fecha)
+              JOIN clases c ON c.academia_id = h.academia_id AND c.activo AND c.nivel = a.nivel AND c.dia_semana = EXTRACT(ISODOW FROM d.fecha)::int
+             WHERE h.academia_id = ${delfinesId}::uuid AND h.clave_idempotencia = ${RECUPERABLE_DE_EJEMPLO.claveIdempotencia}::uuid AND h.estado = 'VIGENTE'::estado_clase_recuperable
+               AND NOT EXISTS (SELECT 1 FROM recuperaciones_agendadas r WHERE r.academia_id = h.academia_id AND r.clave_idempotencia = ${AGENDADA_DE_EJEMPLO.claveIdempotencia}::uuid)
+             ORDER BY (d.fecha::date = ${hoy}::date), d.fecha, c.hora_inicio, c.id
+             LIMIT 1
+            RETURNING id::text AS id`,
+        )
+      : [];
+    console.log(
+      !administradorId
+        ? 'No se agregó la recuperación agendada de ejemplo a delfines: falta la administradora de ejemplo'
+        : agendadaCreada.length > 0
+          ? 'Recuperación agendada de ejemplo agregada a delfines'
+          : 'La recuperación agendada de ejemplo de delfines ya existía o no hay un día disponible este mes',
     );
     return 0;
   } catch (error) {
