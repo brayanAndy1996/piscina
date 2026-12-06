@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en, enLima, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -71,7 +72,6 @@ describe('el último cupo de un día: la agendada frente a las demás operacione
     esc = await prepararEscenarioDe018b(ctx);
     ({ plan, clase } = await crearPlanYClaseSabado(esc.e));
     cookies = en(ctx, esc, AHORA);
-    await abrirCajaPara(esc, AHORA);
     lineas.length = 0;
   });
   afterAll(async () => {

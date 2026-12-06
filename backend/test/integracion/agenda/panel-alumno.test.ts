@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -46,7 +47,7 @@ describe('las recuperaciones agendadas que ve el alumno (criterio 36)', () => {
   beforeEach(async () => {
     esc = await prepararEscenarioDe018b(ctx);
     ctx.reloj.fijar(AHORA);
-    alumno = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: { cantidad: 6 } });
+    alumno = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: { cantidad: 4 } });
     ctx.reloj.fijar(AHORA);
   });
   afterAll(async () => {
@@ -162,7 +163,7 @@ describe('las recuperaciones agendadas que ve el alumno (criterio 36)', () => {
 
   describe('solo el alumno de la sesión', () => {
     it('?alumnoId= de otro alumno no cambia nada, y un hermano no ve las del otro', async () => {
-      const hermano = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: { cantidad: 6 } });
+      const hermano = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: { cantidad: 4 } });
       ctx.reloj.fijar(AHORA);
       await agendar(alumno, esc.lunes19.id, LUNES_14_DIC);
       await agendar(hermano, esc.sabado17.id, SABADO_12_DIC);
@@ -177,7 +178,7 @@ describe('las recuperaciones agendadas que ve el alumno (criterio 36)', () => {
     });
 
     it('un alumno de B ve solo lo de B, y uno de A no ve lo de B', async () => {
-      const deB = await crearAlumnoDeAgenda(ctx, esc, { academia: 'B', habilitacion: { cantidad: 6, academia: 'B' } });
+      const deB = await crearAlumnoDeAgenda(ctx, esc, { academia: 'B', habilitacion: { cantidad: 4, academia: 'B' } });
       ctx.reloj.fijar(AHORA);
       await agendar(alumno, esc.lunes19.id, LUNES_14_DIC);
       await sembrarAgendada(esc, {
@@ -220,7 +221,7 @@ describe('las recuperaciones agendadas que ve el alumno (criterio 36)', () => {
       expect(respuesta.status, respuesta.texto.slice(0, 200)).toBe(200);
       const [item, ...resto] = respuesta.body?.['claseRecuperables'] as { cantidad: number; disponibles: number }[];
       expect(resto).toEqual([]);
-      expect(item).toMatchObject({ cantidad: 6, disponibles: 5 });
+      expect(item).toMatchObject({ cantidad: 4, disponibles: 3 });
     });
   });
 

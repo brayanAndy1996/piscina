@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asistenciasDe, en, enLima, marcar, rechazoDe, resultadoDe } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -59,8 +60,8 @@ describe('las agendadas y los cierres (criterio 35)', () => {
   const A = () => esc.e.A.id;
   const cerrar = (sesion: string, sobre: Objeto = {}) =>
     registrarCierreApi(ctx, sesion, cuerpoCierre({ ...CIERRE_DEL_14, ...sobre }));
-  const disponiblesDe = async (habilitacionId: string): Promise<unknown> => {
-    const detalle = await detalleDeHabilitacionApi(ctx, cookies.secretaria, habilitacionId);
+  const disponiblesDe = async (habilitacionId: string, cookie = cookies.secretaria): Promise<unknown> => {
+    const detalle = await detalleDeHabilitacionApi(ctx, cookie, habilitacionId);
     expect(detalle.status, detalle.texto).toBe(200);
     return ((detalle.body?.['claseRecuperable'] ?? detalle.body) as Objeto)['disponibles'];
   };
@@ -77,9 +78,11 @@ describe('las agendadas y los cierres (criterio 35)', () => {
       const antes = await disponiblesDe(alumno.h.id);
 
       const cierre = await cerrar(cookies.admin);
-      const marcado = await marcar(ctx, 'QR', en(ctx, esc, INSTANTES_DEL_14.inicio).secretaria, alumno);
+      const alInicio = en(ctx, esc, INSTANTES_DEL_14.inicio);
+      const marcado = await marcar(ctx, 'QR', alInicio.secretaria, alumno);
+      // Con el reloj en el inicio de la clase (la ventana sigue abierta) y la sesión firmada para ese instante: lo que libera la unidad es el cierre, no el paso del tiempo.
+      const despues = await disponiblesDe(alumno.h.id, alInicio.secretaria);
       await ejecutarFaltas(ctx, new Date('2026-12-15T01:00:00.000Z'));
-      const despues = await disponiblesDe(alumno.h.id);
 
       expect(cierre.status, cierre.texto).toBe(201);
       rechazoDe(marcado, 'CLASE_CERRADA', 'AMARILLA');

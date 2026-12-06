@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -33,7 +34,7 @@ import {
   sembrarAlumnoDeRecuperables,
   sembrarHabilitacion,
 } from '../../utilidades/escenario-recuperables';
-import { crearClaseDePrueba, type ClaseDePrueba } from '../../utilidades/planes-clases';
+import { crearClaseDePrueba, crearEntrenadorDePrueba, type ClaseDePrueba } from '../../utilidades/planes-clases';
 import { llenarClase, type Objeto, type RespuestaApi } from '../../utilidades/inscripciones';
 
 // Criterio 25 (crítico, HU-36, RN-24, DR-6 a DR-9): `POST /api/clases-recuperables/{id}/recuperaciones` con `agendarRecuperacionSchema` (`{ claseId, fecha, claveIdempotencia }`, estricto) responde 201 con `{ recuperacionAgendada }` (claves `id`, `fecha`, `horaInicio`, `horaFin`, `nivel` y `estadoVisible`). En una transacción: actor vigente → consultivo de cierres → la habilitación sin bloquear (404) → el alumno con `FOR UPDATE` → la clave (misma clave y mismo pedido, 200; otro, 409 `CLAVE_YA_USADA`) → la habilitación
@@ -84,9 +85,14 @@ describe('agendar una recuperación (criterio 25)', () => {
     sobre: Objeto = {},
     cookie = cookies.secretaria,
   ) => agendarApi(ctx, cookie, habilitacionId, cuerpoAgendar(claseId, fecha, sobre));
-  /** Una clase BASICO a esa hora y ese día de la semana. */
-  const clase = (dia: number, hora: string, nivel = 'BASICO'): Promise<ClaseDePrueba> =>
-    crearClaseDePrueba(A(), esc.e.entrenadorA.id, { nivel, dia_semana: dia, hora_inicio: hora, aforo: 20 });
+  /** Una clase de ese nivel (BASICO por defecto) a esa hora y ese día de la semana, de un entrenador nuevo: el escenario ya le da al de A una clase a esas horas (un entrenador no da dos clases activas en el mismo bloque). */
+  const clase = async (dia: number, hora: string, nivel = 'BASICO'): Promise<ClaseDePrueba> =>
+    crearClaseDePrueba(A(), (await crearEntrenadorDePrueba(A())).id, {
+      nivel,
+      dia_semana: dia,
+      hora_inicio: hora,
+      aforo: 20,
+    });
   /** La respuesta es el rechazo esperado y no cambió nada en ninguna tabla. */
   async function rechazo(llamada: () => Promise<RespuestaApi>, codigo: string, motivo?: string): Promise<RespuestaApi> {
     const antes = await instantaneaTotal(esc);
@@ -414,7 +420,7 @@ describe('agendar una recuperación (criterio 25)', () => {
           claseId: esc.lunes19.id,
           fecha: LUNES_14_DIC,
         });
-        const otra = await clase(1, '17:00');
+        const otra = await clase(1, '16:00');
 
         const respuesta = await rechazo(() => agendar(h.id, otra.id, LUNES_14_DIC), 'ALUMNO_CON_SESION_ESE_DIA');
 
@@ -431,7 +437,7 @@ describe('agendar una recuperación (criterio 25)', () => {
           fecha: LUNES_14_DIC,
           estado: 'CANCELADA',
         });
-        const otra = await clase(1, '17:00');
+        const otra = await clase(1, '16:00');
 
         const respuesta = await agendar(h.id, otra.id, LUNES_14_DIC);
 
@@ -440,7 +446,7 @@ describe('agendar una recuperación (criterio 25)', () => {
 
       it('dos agendas simultáneas del mismo alumno el mismo día en clases distintas: una 201 y la otra 409 ALUMNO_CON_SESION_ESE_DIA, una sola fila AGENDADA', async () => {
         const { a, h } = await alumno();
-        const otra = await clase(1, '17:00');
+        const otra = await clase(1, '16:00');
 
         const respuestas = await Promise.all([
           agendar(h.id, esc.lunes19.id, LUNES_14_DIC),

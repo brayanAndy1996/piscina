@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -19,9 +20,11 @@ import {
   rutaDetalleDeHabilitacion,
   rutaOfertaDeRecuperacion,
   sembrarAgendada,
+  crearAlumnoDeAgenda,
 } from '../../utilidades/escenario-agenda';
 import type { EscenarioMesSiguiente } from '../../utilidades/escenario-mes-siguiente';
 import { sembrarAlumnoDeRecuperables, sembrarHabilitacion } from '../../utilidades/escenario-recuperables';
+import { cookieDelAlumnoEn } from '../../utilidades/panel-alumno-lima';
 import type { RespuestaApi } from '../../utilidades/inscripciones';
 import { cookieDeSesion } from '../../utilidades/superadmins';
 import { actualizarUsuario, cookieDeUsuario, fijarEstadoDeAcademia, type RolUsuario } from '../../utilidades/usuarios';
@@ -131,13 +134,17 @@ describe('permisos y orden de las respuestas de acceso de las rutas de la agenda
   let esc: EscenarioMesSiguiente;
   let ids: Ids;
   let cookies: ReturnType<typeof sesionesEn>;
+  let usuarioDelAlumno: string;
 
   beforeAll(async () => {
     ctx = await crearAppCarnet();
   });
   beforeEach(async () => {
     esc = await prepararEscenarioDe018b(ctx);
-    cookies = sesionesEn(ctx, esc, AHORA_AGENDA);
+    // `esc.e.alumnoA` es una cuenta ALUMNO sin fila en `alumnos`: por la convención de la 011 el panel del alumno le responde 404. El rol `alumno` es un alumno de verdad.
+    const delAlumno = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: false });
+    usuarioDelAlumno = delAlumno.usuarioId;
+    cookies = { ...sesionesEn(ctx, esc, AHORA_AGENDA), alumno: cookieDelAlumnoEn(delAlumno, AHORA_AGENDA) };
     const alumno = await sembrarAlumnoDeRecuperables(esc);
     const habilitacion = await sembrarHabilitacion(esc, {
       alumnoId: alumno.alumnoId,
@@ -159,8 +166,12 @@ describe('permisos y orden de las respuestas de acceso de las rutas de la agenda
   const A = () => esc.e.A.id;
   const cookieDe = (rol: Rol): string => cookies[rol];
   const usuarioDe = (rol: Rol): string =>
-    ({ admin: esc.e.adminA, secretaria: esc.e.secretariaA, entrenador: esc.e.entrenadorA, alumno: esc.e.alumnoA })[rol]
-      .id;
+    ({
+      admin: esc.e.adminA.id,
+      secretaria: esc.e.secretariaA.id,
+      entrenador: esc.e.entrenadorA.id,
+      alumno: usuarioDelAlumno,
+    })[rol];
   const instantanea = () => instantaneaCompleta(ctx, esc);
 
   describe.each(CASOS)('$nombre', (caso) => {

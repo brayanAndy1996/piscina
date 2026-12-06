@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { desactivarClase, en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -32,7 +33,7 @@ import {
   sembrarHabilitacion,
 } from '../../utilidades/escenario-recuperables';
 import { llenarClase, type Objeto } from '../../utilidades/inscripciones';
-import { crearClaseDePrueba } from '../../utilidades/planes-clases';
+import { crearClaseDePrueba, crearEntrenadorDePrueba } from '../../utilidades/planes-clases';
 
 // Criterio 24 (prueba obligatoria, HU-36: «solo se ofrecen clases del mismo nivel… con cupo»): con `AGENDAR_RECUPERACION`, `GET /api/clases-recuperables/{id}/oferta?fecha=AAAA-MM-DD` responde `{ fecha, clases }`: las clases `activo` del nivel actual del alumno con `dia_semana` igual al de la fecha, cuya ocurrencia no empezó ni está cerrada, que no son de su matrícula de ese mes, con `cuposRestantes` (regla del criterio 21, nunca negativo) y `entrenador { nombres, apellidos }`;
 // vacía si la fecha está fuera de `[hoy, fecha_limite]` o la habilitación no tiene disponibles. `GET /api/clases-recuperables/{id}` responde la habilitación (criterio 11) con sus agendadas (`id`, `fecha`, `horaInicio`, `horaFin`, `nivel`, `estadoVisible`: `PENDIENTE`, `ASISTIDA`, `FALTA` o `CANCELADA`). No escriben ni auditan. También: `disponibles` de la ficha y del panel resta las agendadas que apartan (definiciones).
@@ -99,7 +100,8 @@ describe('la oferta y el detalle de la agenda (criterio 24)', () => {
 
     it('solo trae clases del día de la semana de la fecha y del nivel del alumno, activas', async () => {
       const { h } = await alumno();
-      const intermedia = await crearClaseDePrueba(A(), esc.e.entrenadorA.id, {
+      const otroEntrenador = await crearEntrenadorDePrueba(A());
+      const intermedia = await crearClaseDePrueba(A(), otroEntrenador.id, {
         nivel: 'INTERMEDIO',
         dia_semana: 1,
         hora_inicio: '17:00',

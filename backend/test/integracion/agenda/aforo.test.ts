@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en, enLima, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -235,7 +236,6 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
 
   describe('cobro tras un rechazo (007b)', () => {
     it('con 19 matrículas y una agendada del 14/11, el cobro en efectivo de una solicitud con el pago rechazado vuelve a pedir cupo y responde 409 SIN_CUPO; con la agendada cancelada, se cobra (201)', async () => {
-      await abrirCajaPara(esc, AHORA_AGENDA_DEL_MES);
       await llenar(19);
       const x = await agendada(SABADO_14);
       const rechazada = await sembrarRechazada(esc.e, {

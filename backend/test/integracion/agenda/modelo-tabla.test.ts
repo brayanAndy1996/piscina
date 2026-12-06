@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -720,16 +721,7 @@ describe.each(ROLES)('criterio 19: CHECK, trigger, únicos y llaves de recuperac
 
   it('criterio 19: una asistencia solo puede ser de una agendada (recuperaciones_agendadas_una_asistencia_key, 23505)', async () => {
     const c = await alumnoConClaseNormal();
-    const x = await sembrarAgendada(
-      { e },
-      { habilitacionId: c.h.id, alumnoId: c.alumno.alumnoId, claseId: e.lunes17.id, fecha: LUNES_14_DIC },
-    );
-    const recuperacion = filaDeAsistenciaDeAgendada(
-      { alumnoId: c.alumno.alumnoId, matriculaId: c.origenId, claseId: e.lunes17.id, usuarioId: e.secretariaA.id },
-      { llegada_en: enLima(LUNES_14_DIC, '17:05'), registrado_en: enLima(LUNES_14_DIC, '17:05') },
-    );
-    await insertarAsistenciaCruda('propietario', e.A.id, recuperacion);
-    await actualizar(x.id, { asistencia_id: recuperacion['id'], actualizado_en: OTRO_INSTANTE });
+    // La cancelada se siembra antes: `sembrarAgendada` inserta siempre como AGENDADA y la cancela después, y una sola AGENDADA por alumno y día.
     const y = await sembrarAgendada(
       { e },
       {
@@ -740,6 +732,16 @@ describe.each(ROLES)('criterio 19: CHECK, trigger, únicos y llaves de recuperac
         estado: 'CANCELADA',
       },
     );
+    const x = await sembrarAgendada(
+      { e },
+      { habilitacionId: c.h.id, alumnoId: c.alumno.alumnoId, claseId: e.lunes17.id, fecha: LUNES_14_DIC },
+    );
+    const recuperacion = filaDeAsistenciaDeAgendada(
+      { alumnoId: c.alumno.alumnoId, matriculaId: c.origenId, claseId: e.lunes17.id, usuarioId: e.secretariaA.id },
+      { llegada_en: enLima(LUNES_14_DIC, '17:05'), registrado_en: enLima(LUNES_14_DIC, '17:05') },
+    );
+    await insertarAsistenciaCruda('propietario', e.A.id, recuperacion);
+    await actualizar(x.id, { asistencia_id: recuperacion['id'], actualizado_en: OTRO_INSTANTE });
 
     const error = await errorDe(actualizar(y.id, { asistencia_id: recuperacion['id'], actualizado_en: OTRO_INSTANTE }));
 

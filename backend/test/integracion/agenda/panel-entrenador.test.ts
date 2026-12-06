@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -55,11 +56,11 @@ describe('las recuperaciones agendadas en las clases del entrenador (criterio 37
       aforo: 20,
     });
     alumno = await crearAlumnoDeAgenda(ctx, esc, {
-      habilitacion: { cantidad: 6 },
+      habilitacion: { cantidad: 4 },
       nombres: 'Lucia',
       apellidos: 'Vargas',
     });
-    otro = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: { cantidad: 6 }, nombres: 'Mateo', apellidos: 'Rios' });
+    otro = await crearAlumnoDeAgenda(ctx, esc, { habilitacion: { cantidad: 4 }, nombres: 'Mateo', apellidos: 'Rios' });
     ctx.reloj.fijar(AHORA);
   });
   afterAll(async () => {
@@ -156,7 +157,7 @@ describe('las recuperaciones agendadas en las clases del entrenador (criterio 37
         claseId: esc.miercoles10.id,
         fecha: MIERCOLES_9_DIC,
         matriculaOrigenId: otro.origenId,
-        llegadaEn: new Date(AHORA.getTime() - 60_000),
+        llegadaEn: AHORA,
       });
 
       const delSegundo = await pedir(cookie2());
@@ -189,7 +190,7 @@ describe('las recuperaciones agendadas en las clases del entrenador (criterio 37
     });
 
     it('un entrenador de B no ve las agendadas de A, y el de A no ve las de B', async () => {
-      const deB = await crearAlumnoDeAgenda(ctx, esc, { academia: 'B', habilitacion: { cantidad: 6, academia: 'B' } });
+      const deB = await crearAlumnoDeAgenda(ctx, esc, { academia: 'B', habilitacion: { cantidad: 4, academia: 'B' } });
       ctx.reloj.fijar(AHORA);
       await agendar(alumno, esc.lunes19.id, LUNES_14_DIC);
       await sembrarAgendada(esc, {
