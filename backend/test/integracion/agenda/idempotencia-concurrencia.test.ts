@@ -1,5 +1,6 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // A5 aprobado por Bryan el 06/12/2026 (lo esperado se alinea con la 005, la 009 y la 018a).
+// A6 aprobado por Bryan el 06/12/2026 (dos marcados de la misma agendada con claves distintas: gana cualquiera de los dos; uno 201 y el otro ASISTENCIA_YA_REGISTRADA).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { asistenciasDe, en, enLima, marcar, rechazoDe, resultadoDe } from '../../utilidades/escenario-asistencia';
@@ -101,7 +102,7 @@ describe('la agenda frente a las demás operaciones del mismo alumno (criterio 3
   const habilitacionDe = async (alumnoId: string) => (await habilitacionesDe(A(), alumnoId))[0];
 
   describe('dos marcados de la misma agendada', () => {
-    it('con claves distintas: 201 y 409 ASISTENCIA_YA_REGISTRADA (en cualquier orden), una sola fila y usadas sube 1', async () => {
+    it('con claves distintas: uno 201 y el otro 409 ASISTENCIA_YA_REGISTRADA (gana cualquiera de los dos, A6), una sola fila y usadas sube 1', async () => {
       const { alumno } = await conAgendada();
       const sesion = en(ctx, esc, INSTANTES_DEL_14.inicio).secretaria;
 
@@ -110,9 +111,14 @@ describe('la agenda frente a las demás operaciones del mismo alumno (criterio 3
         () => marcar(ctx, 'MANUAL', sesion, alumno),
       ]);
 
-      const [primera, segunda] = respuestas as [RespuestaApi, RespuestaApi];
-      expect(resultadoDe(primera, 201).asistencia.fecha).toBe(LUNES_14_DIC);
-      rechazoDe(segunda, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
+      const ganadoras = respuestas.filter((r) => r.status === 201);
+      const perdedoras = respuestas.filter((r) => r.status !== 201);
+      expect(ganadoras, 'exactamente una respuesta 201').toHaveLength(1);
+      expect(perdedoras, 'exactamente una respuesta que no es 201').toHaveLength(1);
+      const ganadora = ganadoras[0] as RespuestaApi;
+      const perdedora = perdedoras[0] as RespuestaApi;
+      expect(resultadoDe(ganadora, 201).asistencia.fecha).toBe(LUNES_14_DIC);
+      rechazoDe(perdedora, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
       expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(1);
       expect((await habilitacionDe(alumno.alumnoId))?.usadas).toBe(1);
       sinInterbloqueo(respuestas);
