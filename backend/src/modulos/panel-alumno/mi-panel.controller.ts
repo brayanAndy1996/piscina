@@ -5,6 +5,7 @@ import {
   type MiPanel,
   type MisCierres,
   type MisRecuperables,
+  type MisRecuperaciones,
 } from '@aquagestion/contratos';
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -75,5 +76,14 @@ export class MiPanelController {
   clasesRecuperables(@SesionActual() sesion: SesionVerificada): Promise<MisRecuperables> {
     exigirAlcancePropio(sesion, 'VER_CARNET');
     return this.panel.recuperables(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /** `GET /api/mi-panel/recuperaciones-agendadas` (spec 018b, criterio 36): las recuperaciones agendadas del alumno de la sesión. `VER_CARNET` con alcance `PROPIO`; solo lectura; sin ids ni el motivo de la cancelación. */
+  @Get('recuperaciones-agendadas')
+  @Permiso('VER_CARNET')
+  @Header('Cache-Control', 'no-store')
+  recuperacionesAgendadas(@SesionActual() sesion: SesionVerificada): Promise<MisRecuperaciones> {
+    exigirAlcancePropio(sesion, 'VER_CARNET');
+    return this.panel.recuperacionesAgendadas(sesion.usuario.academiaId, sesion.usuario.id);
   }
 }
