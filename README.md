@@ -485,7 +485,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** asistir a una recuperación en otra clase o en otro horario, sin agenda (020). Mostrar el motivo de una cancelación por cierre en la ficha queda como deuda, en `specs/backlog.md`.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar la agenda de recuperación» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
-**019 · Pagos a entrenadores** está implementada (07/12/2026) y en revisión, pendiente de unirse a `main` en su propio PR. Trae:
+**019 · Pagos a entrenadores** está unida a `main` (PR #37, 07/12/2026). Trae:
 
 - **Registrar un pago a un entrenador:** en **/panel/pagos-entrenadores**, el administrador registra un pago en efectivo: el entrenador, el periodo (el mes, como «noviembre 2026»), el monto, el concepto y el origen. **Desde caja** crea un egreso en la caja abierta de hoy, que aparece en su cierre. **Externo** no toca la caja, y su fecha es la que indica el administrador: hoy o una anterior, nunca futura. Si el entrenador ya tiene un pago de ese periodo, la web avisa, pero no lo impide. Un entrenador desactivado también puede recibir un pago, y la web lo marca «(inactivo)».
 - **Anular:** con un motivo, que queda en la auditoría. El entrenador lo ve como «Anulado». Anular no devuelve el dinero a la caja: si el dinero vuelve, el cierre lo muestra como sobrante.
