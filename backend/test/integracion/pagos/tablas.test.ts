@@ -1,5 +1,6 @@
 // spec: 007-pagos (pruebas protegidas)
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 3 y A2, aprobado por Bryan el 30/11/2026): `matricula_id` pasa de obligatoria a nula (un pago es de una matrícula o de una clase particular, nunca de las dos; 9.1 de los requerimientos) y la lista exacta de llaves foráneas de `pagos` suma `academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)`. No se quitó ni se cambió nada más.
+// Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 1; A2 (019), aprobado por Bryan el 07/12/2026): la lista exacta de valores de `concepto_movimiento_caja` suma `PAGO_ENTRENADOR` (el egreso de un pago a un entrenador) y el título de la prueba lo dice. No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablaDePagos } from '../../utilidades/pagos';
@@ -139,13 +140,14 @@ describe('criterio 1: tipo estado_pago', () => {
     expect(await valoresDe('estado_pago')).toEqual(['CONFIRMADO', 'PENDIENTE_VERIFICACION', 'RECHAZADO']);
   });
 
-  it('criterio 1: se reutilizan metodo_pago y concepto_movimiento_caja de la 006, sin tocar sus valores', async () => {
+  it('criterio 1: se reutilizan metodo_pago y concepto_movimiento_caja de la 006, sin tocar sus valores (salvo PAGO_ENTRENADOR, de la 019)', async () => {
     expect(await valoresDe('metodo_pago')).toEqual(['EFECTIVO', 'TRANSFERENCIA', 'YAPE']);
     expect(await valoresDe('concepto_movimiento_caja')).toEqual([
       'CLASE_PARTICULAR',
       'EGRESO_MENOR',
       'INSCRIPCION',
       'MENSUALIDAD',
+      'PAGO_ENTRENADOR',
     ]);
   });
 });

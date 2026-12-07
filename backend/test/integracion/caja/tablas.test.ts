@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 007 (spec 007-pagos, criterios 1, 3 y 5 y DT-2): las llaves de `movimientos_caja` suman `academia_id,pago_id->pagos(academia_id,id)`
 // y el título de la prueba deja de decir que `pago_id` no tiene llave. No se quitó ni se cambió nada más.
+// Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 1; A2 (019), aprobado por Bryan el 07/12/2026): la lista exacta de valores de `concepto_movimiento_caja` suma `PAGO_ENTRENADOR` (el egreso de un pago a un entrenador). No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablasDeCaja, TABLAS_006, type Tabla006 } from '../../utilidades/caja';
@@ -143,7 +144,7 @@ describe('criterio 1: tipos nuevos', () => {
   it.each([
     ['estado_caja', ['ABIERTA', 'CERRADA']],
     ['tipo_movimiento_caja', ['EGRESO', 'INGRESO']],
-    ['concepto_movimiento_caja', ['CLASE_PARTICULAR', 'EGRESO_MENOR', 'INSCRIPCION', 'MENSUALIDAD']],
+    ['concepto_movimiento_caja', ['CLASE_PARTICULAR', 'EGRESO_MENOR', 'INSCRIPCION', 'MENSUALIDAD', 'PAGO_ENTRENADOR']],
     ['metodo_pago', ['EFECTIVO', 'TRANSFERENCIA', 'YAPE']],
   ])('criterio 1: el tipo %s tiene exactamente los valores del contrato', async (tipo, esperado) => {
     expect(await valoresDe(tipo)).toEqual(esperado);
