@@ -135,7 +135,8 @@ body {
   max-width: 62rem;
 }
 
-.boton-menu {
+.abrir-indice,
+.boton-indice {
   display: none;
 }
 
@@ -143,8 +144,37 @@ body {
   .menu {
     position: static;
     width: auto;
+    overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--borde);
+  }
+
+  .menu .marca {
+    margin-bottom: 0.6rem;
+  }
+
+  .boton-indice {
+    display: block;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--marca);
+    border-radius: var(--radio);
+    background: var(--marca-clara);
+    color: var(--marca-oscura);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .indice {
+    display: none;
+  }
+
+  .abrir-indice:checked ~ .indice {
+    display: block;
+  }
+
+  .abrir-indice:focus-visible ~ .boton-indice {
+    outline: 3px solid var(--marca);
+    outline-offset: 2px;
   }
 
   .contenido {
@@ -372,7 +402,7 @@ ul.lista li {
 .consejo,
 .atencion,
 .regla,
-.peligro {
+div.peligro {
   margin: 1rem 0;
   padding: 0.75rem 1rem 0.75rem 3rem;
   position: relative;
@@ -383,7 +413,7 @@ ul.lista li {
 .consejo::before,
 .atencion::before,
 .regla::before,
-.peligro::before {
+div.peligro::before {
   position: absolute;
   left: 0.9rem;
   top: 0.7rem;
@@ -418,26 +448,26 @@ ul.lista li {
   content: '📏';
 }
 
-.peligro {
+div.peligro {
   background: var(--peligro-fondo);
   border-color: var(--peligro);
 }
 
-.peligro::before {
+div.peligro::before {
   content: '⛔';
 }
 
 .consejo > :first-child,
 .atencion > :first-child,
 .regla > :first-child,
-.peligro > :first-child {
+div.peligro > :first-child {
   margin-top: 0;
 }
 
 .consejo > :last-child,
 .atencion > :last-child,
 .regla > :last-child,
-.peligro > :last-child {
+div.peligro > :last-child {
   margin-bottom: 0;
 }
 
@@ -747,7 +777,7 @@ footer.pie {
   .consejo,
   .atencion,
   .regla,
-  .peligro {
+  div.peligro {
     break-inside: avoid;
     box-shadow: none;
   }
