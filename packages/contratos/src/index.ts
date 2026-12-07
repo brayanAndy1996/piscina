@@ -812,6 +812,7 @@ export {
   filtroPagosEntrenadoresSchema,
   LIMITES_PAGO_ENTRENADOR,
   MENSAJE_RANGO_DE_PAGOS_DEMASIADO_LARGO,
+  MENSAJE_MES_DEL_LISTADO_ANTIGUO,
   MENSAJE_RANGO_DE_PAGOS_INVERTIDO,
   mensajeDelRangoDePagosEntrenadores,
   miPagoSchema,

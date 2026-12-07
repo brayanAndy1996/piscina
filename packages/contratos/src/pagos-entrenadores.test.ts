@@ -7,6 +7,7 @@ import {
   LIMITES_PAGO_ENTRENADOR,
   MENSAJE_RANGO_DE_PAGOS_DEMASIADO_LARGO,
   MENSAJE_RANGO_DE_PAGOS_INVERTIDO,
+  MENSAJE_MES_DEL_LISTADO_ANTIGUO,
   mensajeDelRangoDePagosEntrenadores,
   miPagoSchema,
   ORIGENES_PAGO_ENTRENADOR,
@@ -301,5 +302,27 @@ describe('respuestas (criterios 8, 18, 19, 20 y 22)', () => {
     expect(respuestaMisPagosSchema.safeParse({ pagos: [mio] }).success).toBe(true);
     expect(respuestaMisPagosSchema.safeParse({ pagos: [] }).success).toBe(true);
     expect(respuestaMisPagosSchema.safeParse({ pagos: [{ ...mio, origen: 'EXTERNO' }] }).success).toBe(false);
+  });
+});
+
+describe('filtroPagosEntrenadoresSchema: meses anteriores a 2000-01 (R1-1)', () => {
+  it.each([
+    ['desde 0000-01 con hasta 0000-02', { desde: '0000-01', hasta: '0000-02' }, ['desde']],
+    ['desde 1999-12 con hasta 2000-01', { desde: '1999-12', hasta: '2000-01' }, ['desde']],
+    ['desde 0000-01 solo', { desde: '0000-01' }, ['desde']],
+    ['hasta 1999-12 solo', { hasta: '1999-12' }, ['hasta']],
+    ['hasta 0000-02 con desde 2026-01', { desde: '2026-01', hasta: '0000-02' }, ['hasta']],
+  ])('rechaza %s, en el campo del extremo', (_nombre, consulta, campos) => {
+    const resultado = filtroPagosEntrenadoresSchema.safeParse(consulta);
+
+    expect(resultado.success).toBe(false);
+    expect(camposConError(resultado)).toEqual(expect.arrayContaining(campos));
+    expect(resultado.error?.issues[0]?.message).toBe(MENSAJE_MES_DEL_LISTADO_ANTIGUO);
+  });
+
+  it('acepta 2000-01 como desde y como hasta, y un hasta muy lejano como 9999-12 si el rango no pasa de 36 meses', () => {
+    expect(filtroPagosEntrenadoresSchema.safeParse({ desde: '2000-01', hasta: '2000-01' }).success).toBe(true);
+    expect(filtroPagosEntrenadoresSchema.safeParse({ desde: '2000-01', hasta: '2002-12' }).success).toBe(true);
+    expect(filtroPagosEntrenadoresSchema.safeParse({ desde: '9999-01', hasta: '9999-12' }).success).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { MENSAJE_MES_DEL_LISTADO_ANTIGUO } from '@aquagestion/contratos';
 import { rangoDelListado } from './rango';
 
 // Spec 019, criterio 19 y DT-14: el rango del listado del administrador (M−11 a M+1 por omisión, hasta 36 meses).
@@ -94,5 +95,28 @@ describe.each(['UTC', 'Asia/Tokyo'])('rangoDelListado, con el proceso en TZ=%s',
 
     expect(resultado).toMatchObject({ ok: false, campo: 'desde' });
     if (!resultado.ok) expect(resultado.mensaje).toBeTruthy();
+  });
+});
+
+describe('rangoDelListado: extremos anteriores a 2000-01 (R1-1)', () => {
+  it.each([
+    ['desde 0000-01 con hasta 0000-02', { desde: '0000-01', hasta: '0000-02' }, 'desde'],
+    ['desde 1999-12 con hasta 2000-01', { desde: '1999-12', hasta: '2000-01' }, 'desde'],
+    ['desde 0000-01 solo', { desde: '0000-01' }, 'desde'],
+    ['hasta 1999-12 solo', { hasta: '1999-12' }, 'hasta'],
+    ['hasta 0000-02 con desde 2026-01', { desde: '2026-01', hasta: '0000-02' }, 'hasta'],
+  ])('%s es un error en el campo del extremo', (_nombre, filtro, campo) => {
+    const resultado = rangoDelListado(filtro, NOVIEMBRE);
+
+    expect(resultado).toMatchObject({ ok: false, campo, mensaje: MENSAJE_MES_DEL_LISTADO_ANTIGUO });
+  });
+
+  it('2000-01 como extremo vale, y un hasta muy lejano como 9999-12 también (el rango no pasa de 13 meses)', () => {
+    expect(rangoDelListado({ desde: '2000-01', hasta: '2000-03' }, NOVIEMBRE)).toEqual({
+      ok: true,
+      desde: '2000-01',
+      hasta: '2000-03',
+    });
+    expect(rangoDelListado({ hasta: '9999-12' }, NOVIEMBRE)).toEqual({ ok: true, desde: '9998-12', hasta: '9999-12' });
   });
 });

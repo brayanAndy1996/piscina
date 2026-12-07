@@ -39,6 +39,8 @@ export const LIMITES_PAGO_ENTRENADOR = {
 /** Los mensajes de error del rango del listado (criterio 19): los dos se informan en el campo `desde`. */
 export const MENSAJE_RANGO_DE_PAGOS_INVERTIDO = 'El mes "desde" no puede ser posterior a "hasta".';
 export const MENSAJE_RANGO_DE_PAGOS_DEMASIADO_LARGO = `El rango no puede abarcar más de ${LIMITES_PAGO_ENTRENADOR.mesesMaximosDelListado} meses.`;
+/** Un extremo del rango (`desde` o `hasta`) anterior a `2000-01` (R1-1): se informa en el campo del extremo. */
+export const MENSAJE_MES_DEL_LISTADO_ANTIGUO = 'El mes no puede ser anterior a enero de 2000.';
 
 /** Los meses desde el año 0 (`anio * 12 + mes - 1`) de un `AAAA-MM` ya comprobado con `mesSchema`. */
 function indiceDeMes(texto: string): number {
@@ -92,11 +94,15 @@ export const anularPagoEntrenadorSchema = z.strictObject({
 });
 export type AnularPagoEntrenador = z.infer<typeof anularPagoEntrenadorSchema>;
 
-/** Un parámetro de la consulta: un texto `AAAA-MM`. Un valor repetido (arreglo), vacío o con otro formato es un error en su campo, con un solo mensaje. */
+/**
+ * Un parámetro de la consulta: un texto `AAAA-MM` que no baja de `2000-01` (R1-1: `0000-01` pasaba el formato y rompía la lectura con un 500). Un valor repetido (arreglo), vacío, con otro
+ * formato o anterior a `2000-01` es un error en su campo, con un solo mensaje. No hay tope por arriba: el rango de 36 meses ya acota la lectura.
+ */
 const mesDeConsultaSchema = z
   .string('El mes debe ser un texto AAAA-MM.')
   .regex(/^\d{4}-\d{2}$/, { message: 'El mes debe tener el formato AAAA-MM.', abort: true })
-  .pipe(mesSchema);
+  .pipe(mesSchema)
+  .refine((mes) => mes >= LIMITES_PAGO_ENTRENADOR.primerPeriodo, { message: MENSAJE_MES_DEL_LISTADO_ANTIGUO });
 
 /**
  * La consulta de `GET /api/pagos-entrenadores` (criterio 19): `entrenadorId`, `desde` y `hasta`, uno por parámetro y estricta (un parámetro de más, como `academiaId`, es un 400). Si
