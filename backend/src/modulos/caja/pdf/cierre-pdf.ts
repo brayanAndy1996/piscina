@@ -66,6 +66,7 @@ const NOMBRE_DE_CONCEPTO: Readonly<Record<MovimientoCaja['concepto'], string>> =
   MENSUALIDAD: 'Mensualidad',
   CLASE_PARTICULAR: 'Clase particular',
   EGRESO_MENOR: 'Egreso menor',
+  PAGO_ENTRENADOR: 'Pago a entrenador',
 };
 
 const NOMBRE_DE_METODO: Readonly<Record<MetodoPago, string>> = {

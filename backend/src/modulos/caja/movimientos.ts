@@ -1,7 +1,9 @@
 import {
+  CONCEPTOS_EGRESO,
   CONCEPTOS_MOVIMIENTO,
   METODOS_PAGO,
   registrarEgresoSchema,
+  type ConceptoEgreso,
   type ConceptoMovimiento,
   type MetodoPago,
 } from '@aquagestion/contratos';
@@ -16,6 +18,7 @@ import {
   cajaDeOtroDia,
   claveYaUsada,
   efectivoInsuficiente,
+  MENSAJE_SIN_CAJA_PARA_PAGAR,
   noEncontrado,
   sinCajaAbierta,
 } from './errores';
@@ -24,7 +27,8 @@ import { leerResumen } from './lectura';
 /**
  * Las escrituras de movimientos de la caja, sin Nest, para que el servicio de la caja y las historias siguientes las usen dentro de su
  * propia transacción (spec 006, "Interfaces del backend"): `registrarIngresoEnCaja` (la 007: cada cobro y cada verificación),
- * `registrarEgresoEnCaja` (la ruta de egresos y la 019: el pago a un entrenador desde caja) y `leerCajaAbierta`.
+ * `registrarEgresoEnCaja` (la ruta de egresos), `registrarEgresoEnCajaAbierta` (la 019: el pago a un entrenador desde la caja abierta) y
+ * `leerCajaAbierta`.
  *
  * Reglas (regla "Ningún cobro sin la caja abierta" y "Orden de bloqueos con la caja" de `docs/arquitectura.md`):
  * - Corren dentro de la transacción de quien llama, que ya llamó a `bloquearActorVigente` y bloqueó antes sus demás filas: la caja se
@@ -36,7 +40,9 @@ import { leerResumen } from './lectura';
  */
 
 export type { MetodoPago } from '@aquagestion/contratos';
-export type ConceptoIngreso = Exclude<ConceptoMovimiento, 'EGRESO_MENOR'>;
+export type { ConceptoEgreso } from '@aquagestion/contratos';
+/** Los conceptos de un ingreso: los del contrato menos los dos de egreso (el egreso menor y el pago a un entrenador, spec 019). */
+export type ConceptoIngreso = Exclude<ConceptoMovimiento, ConceptoEgreso>;
 
 export interface IngresoEnCaja {
   readonly concepto: ConceptoIngreso;
@@ -61,6 +67,8 @@ export interface EgresoEnCaja {
   readonly comprobante: string | null;
   readonly usuarioId: string;
   readonly ip: string | null;
+  /** `'EGRESO_MENOR'` (por omisión) o `'PAGO_ENTRENADOR'` (spec 019, criterio 16 a); otro valor lanza `RangeError` sin tocar la base. */
+  readonly concepto?: ConceptoEgreso;
 }
 
 export interface MovimientoRegistrado {
@@ -84,8 +92,10 @@ function validarMonto(monto: Decimal, maximo: Decimal): void {
   }
 }
 
-/** Los conceptos que admite un ingreso: los de la lista del contrato menos el egreso menor. */
-const CONCEPTOS_DE_INGRESO: readonly string[] = CONCEPTOS_MOVIMIENTO.filter((concepto) => concepto !== 'EGRESO_MENOR');
+/** Los conceptos que admite un ingreso: los de la lista del contrato menos los dos de egreso (criterio 48 c de 006 y 16 c de 019). */
+const CONCEPTOS_DE_INGRESO: readonly string[] = CONCEPTOS_MOVIMIENTO.filter(
+  (concepto) => !(CONCEPTOS_EGRESO as readonly string[]).includes(concepto),
+);
 
 function esUuid(valor: unknown): valor is string {
   return typeof valor === 'string' && PATRON_UUID.test(valor);
@@ -111,14 +121,20 @@ function validarFormaDelIngreso(ingreso: IngresoEnCaja): void {
 interface EgresoNormalizado {
   readonly descripcion: string;
   readonly comprobante: string | null;
+  /** El concepto, `'EGRESO_MENOR'` si quien llama no lo indicó. */
+  readonly concepto: ConceptoEgreso;
 }
 
 /**
  * Valida las entradas del egreso con las mismas reglas de la ruta (`registrarEgresoSchema`, criterios 18, 47 y 48 a) y devuelve lo normalizado.
  * `RangeError` sin el valor en el mensaje. `cajaId` no se valida aquí: uno que no es UUID responde 404 como uno que no existe.
  */
-function validarYNormalizarEgreso(egreso: EgresoEnCaja): EgresoNormalizado {
+function validarYNormalizarEgreso(egreso: Omit<EgresoEnCaja, 'cajaId'>): EgresoNormalizado {
   const { shape } = registrarEgresoSchema;
+  const concepto = egreso.concepto === undefined ? 'EGRESO_MENOR' : egreso.concepto;
+  if (typeof concepto !== 'string' || !(CONCEPTOS_EGRESO as readonly string[]).includes(concepto)) {
+    throw new RangeError('El concepto del egreso no es válido.');
+  }
   const descripcion = shape.descripcion.safeParse(egreso.descripcion);
   if (!descripcion.success) throw new RangeError('La descripción del egreso no es válida.');
   const comprobante = shape.comprobante.safeParse(egreso.comprobante);
@@ -128,7 +144,7 @@ function validarYNormalizarEgreso(egreso: EgresoEnCaja): EgresoNormalizado {
   }
   if (!esUuid(egreso.usuarioId)) throw new RangeError('El usuarioId del egreso no tiene forma de UUID.');
   validarMonto(egreso.monto, EGRESO_MAXIMO);
-  return { descripcion: descripcion.data, comprobante: comprobante.data };
+  return { descripcion: descripcion.data, comprobante: comprobante.data, concepto };
 }
 
 /** La caja bloqueada: lo que las operaciones necesitan para decidir sin volver a leer. */
@@ -179,6 +195,7 @@ interface FilaDeMovimientoPrevio {
   numero: number;
   registrado_en: Date;
   tipo: 'INGRESO' | 'EGRESO';
+  concepto: string;
   monto: string;
   descripcion: string | null;
   comprobante: string | null;
@@ -206,7 +223,7 @@ export async function registrarIngresoEnCaja(
   if (esDeOtroDia(caja.fecha, ahora)) throw cajaDeOtroDia(caja.id, caja.fecha);
 
   const previos = await tx.cliente.$queryRaw<FilaDeMovimientoPrevio[]>`
-    SELECT id::text AS id, caja_id::text AS caja_id, numero, registrado_en, tipo::text AS tipo, monto::text AS monto, descripcion, comprobante
+    SELECT id::text AS id, caja_id::text AS caja_id, numero, registrado_en, tipo::text AS tipo, concepto::text AS concepto, monto::text AS monto, descripcion, comprobante
       FROM movimientos_caja
      WHERE academia_id = ${tx.academiaId}::uuid AND pago_id = ${ingreso.pagoId}::uuid`;
   const previo = previos[0];
@@ -258,13 +275,14 @@ export async function registrarIngresoEnCaja(
 }
 
 /**
- * Registra un egreso menor, siempre en efectivo (DR-3), en la caja `cajaId` (spec 006, criterios 17 y 19 a 22). La usan la ruta de egresos y
- * la 019 (pago a un entrenador desde caja, RN-35). Bloquea la caja con `FOR UPDATE` y decide en este orden: 404 `NO_ENCONTRADO` (la caja no
- * existe en la academia) → la clave de idempotencia (los mismos datos devuelven el movimiento ya registrado con `repetido: true`; otros datos o
- * otra caja, 409 `CLAVE_YA_USADA`; la clave se mira antes que el estado de la caja) → 409 `CAJA_CERRADA` → 409 `CAJA_DE_OTRO_DIA` → 409
+ * Registra un egreso, siempre en efectivo (DR-3), en la caja `cajaId` (spec 006, criterios 17 y 19 a 22). Es un egreso menor (`concepto` por
+ * omisión) o, con `concepto: 'PAGO_ENTRENADOR'`, el de un pago a un entrenador (spec 019, criterio 16 a; RN-35: el módulo de pagos a entrenadores
+ * lo llama por `registrarEgresoEnCajaAbierta` y, en la misma transacción, inserta el pago que lo apunta, que la base exige al confirmar). Bloquea la caja con `FOR UPDATE` y decide en este orden: 404 `NO_ENCONTRADO` (la caja no
+ * existe en la academia) → la clave de idempotencia (los mismos datos, con el mismo concepto, devuelven el movimiento ya registrado con `repetido: true`; otros
+ * datos, otro concepto u otra caja, 409 `CLAVE_YA_USADA`; la clave se mira antes que el estado de la caja) → 409 `CAJA_CERRADA` → 409 `CAJA_DE_OTRO_DIA` → 409
  * `EFECTIVO_INSUFICIENTE` (el egreso no deja el efectivo esperado por debajo de cero, DR-4). Después inserta con el siguiente `numero` y audita
  * `CAJA_EGRESO_REGISTRADO`. Antes de tocar la base valida las entradas con las reglas de la ruta (criterio 48 a): `RangeError` si la descripción,
- * el comprobante, la clave, el `usuarioId` o el monto no son válidos. Guarda, audita y compara la descripción recortada y el comprobante
+ * el comprobante, la clave, el `usuarioId`, el concepto o el monto no son válidos. Guarda, audita y compara la descripción recortada y el comprobante
  * normalizado (criterio 48 b), no lo que llegó.
  */
 export async function registrarEgresoEnCaja(
@@ -272,12 +290,12 @@ export async function registrarEgresoEnCaja(
   egreso: EgresoEnCaja,
   ahora: Date,
 ): Promise<MovimientoRegistrado> {
-  const { descripcion, comprobante } = validarYNormalizarEgreso(egreso);
+  const { descripcion, comprobante, concepto } = validarYNormalizarEgreso(egreso);
   const caja = await bloquearCaja(tx, egreso.cajaId);
   if (!caja) throw noEncontrado();
 
   const previos = await tx.cliente.$queryRaw<FilaDeMovimientoPrevio[]>`
-    SELECT id::text AS id, caja_id::text AS caja_id, numero, registrado_en, tipo::text AS tipo, monto::text AS monto, descripcion, comprobante
+    SELECT id::text AS id, caja_id::text AS caja_id, numero, registrado_en, tipo::text AS tipo, concepto::text AS concepto, monto::text AS monto, descripcion, comprobante
       FROM movimientos_caja
      WHERE academia_id = ${tx.academiaId}::uuid AND clave_idempotencia = ${egreso.claveIdempotencia}::uuid`;
   const previo = previos[0];
@@ -285,6 +303,7 @@ export async function registrarEgresoEnCaja(
     const mismosDatos =
       previo.caja_id === caja.id &&
       previo.tipo === 'EGRESO' &&
+      previo.concepto === concepto &&
       previo.descripcion === descripcion &&
       (previo.comprobante ?? null) === comprobante &&
       montosIguales(previo.monto, egreso.monto);
@@ -310,7 +329,7 @@ export async function registrarEgresoEnCaja(
   const filas = await tx.cliente.$queryRaw<{ id: string; registrado_en: Date }[]>`
     INSERT INTO movimientos_caja (academia_id, caja_id, numero, tipo, concepto, metodo, monto, descripcion, comprobante, registrado_por,
                                   registrado_en, clave_idempotencia)
-    VALUES (${tx.academiaId}::uuid, ${caja.id}::uuid, ${numero}::int, 'EGRESO'::tipo_movimiento_caja, 'EGRESO_MENOR'::concepto_movimiento_caja,
+    VALUES (${tx.academiaId}::uuid, ${caja.id}::uuid, ${numero}::int, 'EGRESO'::tipo_movimiento_caja, ${concepto}::concepto_movimiento_caja,
             'EFECTIVO'::metodo_pago, ${monto}::numeric, ${descripcion}, ${comprobante}, ${egreso.usuarioId}::uuid,
             ${ahora}::timestamptz, ${egreso.claveIdempotencia}::uuid)
     RETURNING id::text AS id, registrado_en`;
@@ -332,6 +351,25 @@ export async function registrarEgresoEnCaja(
     registradoEn: fechaDeBase(insertado.registrado_en),
     repetido: false,
   };
+}
+
+/**
+ * Registra un egreso en la caja ABIERTA de `tx.academiaId`, sin que quien llama diga cuál (spec 019, criterio 16 b; DT-5): el pago a un
+ * entrenador desde caja. Valida las entradas como `registrarEgresoEnCaja` (`RangeError` antes de tocar la base), bloquea la caja abierta con
+ * `FOR UPDATE` como `registrarIngresoEnCaja` (si un cierre confirma mientras espera, ya no hay caja abierta) y, si no hay, lanza 409
+ * `SIN_CAJA_ABIERTA` («Abre la caja antes de pagar desde caja»). Si la hay, sigue como `registrarEgresoEnCaja` con esa caja: la clave de
+ * idempotencia, 409 `CAJA_DE_OTRO_DIA` y 409 `EFECTIVO_INSUFICIENTE`. `CAJA_CERRADA` no puede salir: la fila bloqueada está `ABIERTA`.
+ * Va al final del orden de bloqueos: quien llama ya bloqueó `usuarios` y sus demás filas.
+ */
+export async function registrarEgresoEnCajaAbierta(
+  tx: TransaccionAcademia,
+  egreso: Omit<EgresoEnCaja, 'cajaId'>,
+  ahora: Date,
+): Promise<MovimientoRegistrado> {
+  validarYNormalizarEgreso(egreso);
+  const caja = await bloquearCajaAbierta(tx);
+  if (!caja) throw sinCajaAbierta(MENSAJE_SIN_CAJA_PARA_PAGAR);
+  return registrarEgresoEnCaja(tx, { ...egreso, cajaId: caja.id }, ahora);
 }
 
 /**
