@@ -632,6 +632,9 @@ La arquitectura objetivo (módulos, aislamiento entre academias, archivos y corr
 - [`docs/requerimientos.md`](docs/requerimientos.md): el mismo contenido en texto, para buscar y consultar rápido.
 - [`docs/decisiones.md`](docs/decisiones.md): decisiones tomadas con el cliente y cambios de requerimientos posteriores
   al v1.4. **Cuando contradicen al documento, mandan las decisiones.**
+- [`docs/guia-de-uso/index.html`](docs/guia-de-uso/index.html): guía de uso para quienes usan el sistema (administrador,
+  secretaria, entrenador, alumno y apoderado), separada por módulos y con las pantallas dibujadas. Se abre con doble clic
+  en un navegador, sin servidor ni internet. Se actualiza cuando entra una historia nueva.
 - [`docs/guia-local-windows.md`](docs/guia-local-windows.md): cómo levantar el sistema en Windows, paso a paso, cómo
   entrar a la plataforma, y cómo probar la inscripción pública, la foto, el panel de solicitudes, los planes, las clases, la caja del día, el historial de caja con su PDF, y el cobro en efectivo con su ticket y su ajuste de monto, el pago por Yape o transferencia, el carnet con su QR, la foto desde el panel y con la cámara, y la asistencia con la lectora, la cámara o la búsqueda, la consulta del mes de un alumno y el registro posterior.
 
