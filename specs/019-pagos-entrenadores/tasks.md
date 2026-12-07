@@ -7,7 +7,7 @@ se crea con la primera ronda adversarial.
 
 ## Aprobación
 
-- [ ] T0 · orquestador y responsable · Bryan responde DR-1 a DR-11 y aprueba A1 y A2; el orquestador acepta DT-1 a
+- [x] T0 · orquestador y responsable · (07/12/2026, todo aprobado como se propuso) Bryan responde DR-1 a DR-11 y aprueba A1 y A2; el orquestador acepta DT-1 a
   DT-21. Si una respuesta cambia un criterio (sobre todo DR-2, la descripción del egreso; DR-3, la anulación, criterios 2,
   3 y 18; DR-4 y DR-5, criterio 10; DR-9, criterio 11; DR-11, criterio 20), el especificador lo ajusta antes de T1.
 

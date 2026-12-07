@@ -13,7 +13,7 @@
 - **Ruta crítica:** en parte. Son críticos el egreso de la caja (ninguno en una caja cerrada o de otro día, nunca más que
   el efectivo, idempotente, atómico con el pago), los permisos, el aislamiento entre academias y entre entrenadores, la
   defensa en la base y la auditoría. El listado del administrador, las pantallas, la semilla y la documentación no lo son.
-- **Estado:** borrador, pendiente de Bryan (DR-1 a DR-11, A1 y A2) y del orquestador (DT-1 a DT-21 de `plan.md`).
+- **Estado:** aprobada por Bryan el 07/12/2026 (DR-1 a DR-11 como se propusieron; A1 y A2). El orquestador aceptó DT-1 a DT-21 de `plan.md` ese día.
 - **Entregas:** una sola (DT-21). La spec queda muy por debajo de las 800 líneas de la D-31.
 
 ## Objetivo

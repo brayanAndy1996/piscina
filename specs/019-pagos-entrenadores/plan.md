@@ -5,7 +5,7 @@ sus triggers), un módulo nuevo (`pagos-entrenadores`), una función nueva y un 
 cuatro rutas, dos pantallas, el concepto nuevo en la caja de la web y en su PDF, la semilla, una E2E y los cambios A1 y
 A2 a pruebas protegidas.
 
-**Estado:** borrador. Las DT las acepta el orquestador; las DR y los cambios a pruebas protegidas, Bryan.
+**Estado:** aprobado el 07/12/2026. Bryan aprobó las DR-1 a DR-11 y los cambios A1 y A2; el orquestador aceptó DT-1 a DT-21.
 
 ## Módulos afectados
 
