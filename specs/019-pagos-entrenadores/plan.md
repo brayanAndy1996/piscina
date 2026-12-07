@@ -5,7 +5,8 @@ sus triggers), un módulo nuevo (`pagos-entrenadores`), una función nueva y un 
 cuatro rutas, dos pantallas, el concepto nuevo en la caja de la web y en su PDF, la semilla, una E2E y los cambios A1 y
 A2 a pruebas protegidas.
 
-**Estado:** aprobado el 07/12/2026. Bryan aprobó las DR-1 a DR-11 y los cambios A1 y A2; el orquestador aceptó DT-1 a DT-21.
+**Estado:** aprobado el 07/12/2026. Bryan aprobó las DR-1 a DR-11 y los cambios A1 y A2; el orquestador aceptó DT-1 a
+DT-21 y, después de la ronda adversarial 1, DT-22 a DT-28 (ese mismo día).
 
 ## Módulos afectados
 
@@ -97,6 +98,7 @@ CREATE TABLE pagos_entrenadores (
   CONSTRAINT pagos_entrenadores_anulacion_coherente CHECK (
     (estado = 'CANCELADO' AND anulado_por IS NULL AND anulado_en IS NULL AND motivo_anulacion IS NULL)
     OR (estado = 'ANULADO' AND anulado_por IS NOT NULL AND anulado_en IS NOT NULL AND anulado_en >= registrado_en
+        AND motivo_anulacion IS NOT NULL   -- sin esto, un motivo nulo deja el CHECK en NULL y pasa (DT-27)
         AND char_length(motivo_anulacion) BETWEEN 3 AND 200 AND motivo_anulacion ~ '[^[:space:]]'))
 );
 -- Llaves compuestas, sin cascada: academias; usuarios (entrenador_id, registrado_por, anulado_por);
@@ -154,7 +156,7 @@ En `movimientos.ts`:
    datos normalizados (entrenador, periodo, monto con `montosIguales`, concepto recortado, origen y, con `EXTERNO`,
    `fechaPago`): iguales, 200 con el pago como está ahora; distintos, 409 `CLAVE_YA_USADA`.
 3. El entrenador: `objetivo` existe y su rol es `ENTRENADOR` (`INACTIVO` vale, DR-9); si no, 409 `ENTRENADOR_NO_VALIDO`
-   (el error de la 004, mismo cuerpo).
+   (el código de la 004, con el mensaje propio de DT-23; el mismo cuerpo en todos los casos del criterio 11).
 4. «Ahora» con `RELOJ.ahora()`; hoy y M en Lima. `periodo ≤ M+1` y `≥ 2000-01`; con `EXTERNO`, `fechaPago ≤ hoy` y
    `≥ 2000-01-01`. Si no, 400 `SOLICITUD_INVALIDA` con el campo (`dominio/periodo.ts`, puro).
 5. `id = randomUUID()`. Con `DESDE_CAJA`: `registrarEgresoEnCajaAbierta(tx, { claveIdempotencia: id, concepto:
@@ -220,6 +222,13 @@ segunda barrera.
 | DT-19. `map:` en `schema.prisma` donde el nombre real de una llave o un índice no sea el que calcula Prisma, y `node scripts/prisma.mjs --pruebas migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` vacío antes del commit. | Dejar que Prisma calcule los nombres. | Como DT-30 de 018: sin eso, `migrate diff` deja deriva. |
 | DT-20. `registrado_en` es «ahora» de la app; `anulado_en` es el mayor entre «ahora» y `registrado_en`. | `now()` de la base. | Como DT-22 de 018 y F-1 de la 017a: el reloj de la app puede ir por detrás de la fila. |
 | DT-21. Una sola entrega. | Dos (registrar y lecturas). | La spec tiene unas 540 líneas, debajo de las 800 de la D-31; un solo ataque cubre la caja, los permisos y las lecturas, que se prueban juntas. |
+| DT-22. Rango del listado: como mucho 36 meses contando los dos extremos. Con un solo filtro, el otro se completa para conservar los 13 meses por omisión: sin `hasta`, M+1; sin `desde`, 12 meses antes de `hasta`, sin bajar de `2000-01` (`dominio/rango.ts`). Los errores del rango (invertido o demasiado largo) van en `desde`. Un `desde` o `hasta` anterior a `2000-01` responde 400 `SOLICITUD_INVALIDA`, nunca 500 (R1-1 de la ronda 1). | Exigir los dos extremos juntos; dejar que la base rechace el mes. | Un solo filtro es lo que la web suele mandar. `mesSchema` acepta `0000-MM` y `'0000-01-01'::date` falla en PostgreSQL (22008), que salía como 500. |
+| DT-23. `ENTRENADOR_NO_VALIDO` lleva un mensaje propio: «El entrenador debe ser un entrenador de la academia.» | El mensaje de la 004. | El de la 004 habla de un entrenador activo, y el pago acepta al inactivo (DR-9). El código y el mismo cuerpo en los cinco casos del criterio 11 no cambian. |
+| DT-24. Si el periodo y la fecha fallan a la vez frente a hoy o a sus límites, el 400 lleva los dos errores, `periodo` primero. | Cortar en el primero. | La web marca los dos campos de una vez y el orden es estable para las pruebas. |
+| DT-25. La auditoría de la anulación usa la misma hora que `anulado_en` (DT-20). | La hora de la base o un segundo `RELOJ.ahora()`. | La fila y su auditoría dicen el mismo instante. |
+| DT-26. `PaginaTicket.tsx` suma la etiqueta de `PAGO_ENTRENADOR`, porque `ticketSchema.concepto` acepta todos los conceptos de la caja. | Acotar ya el contrato del ticket a los conceptos de ingreso. | La verificación de tipos lo exige y no cambia el comportamiento; acotar el contrato del ticket queda como mejora. |
+| DT-27. El `CHECK` `pagos_entrenadores_anulacion_coherente` exige `motivo_anulacion IS NOT NULL` en la rama `ANULADO`, y el trigger `pagos_entrenadores_coherente` rechaza cualquier `UPDATE` de un pago ya anulado. | Confiar en `char_length(…) BETWEEN 3 AND 200`. | Con un motivo nulo esa expresión da `NULL` y el `CHECK` pasa; es el mismo patrón de `cierres` (017) y `clases_recuperables` (018). |
+| DT-28. El E2E lleva la cabecera de pruebas protegidas, como los demás E2E. | Dejarlo sin cabecera. | Cubre el flujo crítico de caja y pago, y así nadie lo debilita en una implementación. |
 
 ## Migraciones
 

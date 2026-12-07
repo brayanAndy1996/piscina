@@ -13,7 +13,7 @@
 - **Ruta crítica:** en parte. Son críticos el egreso de la caja (ninguno en una caja cerrada o de otro día, nunca más que
   el efectivo, idempotente, atómico con el pago), los permisos, el aislamiento entre academias y entre entrenadores, la
   defensa en la base y la auditoría. El listado del administrador, las pantallas, la semilla y la documentación no lo son.
-- **Estado:** aprobada por Bryan el 07/12/2026 (DR-1 a DR-11 como se propusieron; A1 y A2). El orquestador aceptó DT-1 a DT-21 de `plan.md` ese día.
+- **Estado:** aprobada por Bryan el 07/12/2026 (DR-1 a DR-11 como se propusieron; A1 y A2). El orquestador aceptó DT-1 a DT-21 de `plan.md` ese día, y DT-22 a DT-28 después de la ronda 1 (`rondas.md`).
 - **Entregas:** una sola (DT-21). La spec queda muy por debajo de las 800 líneas de la D-31.
 
 ## Objetivo
@@ -44,7 +44,8 @@ pruebas de componentes), 26 (semilla y E2E) y 27 (lo existente no cambia). El 28
 
 ## Definiciones
 
-- **«Ahora» y hoy:** `RELOJ.ahora()` leído dentro de la transacción, después de los bloqueos; hoy es `hoyEnLima(ahora)`.
+- **«Ahora» y hoy:** `RELOJ.ahora()` leído dentro de la transacción, después de `bloquearActorVigente` y antes de
+  bloquear la caja (riesgo R1-2 en «Riesgos aceptados»); hoy es `hoyEnLima(ahora)`.
   **M** es el mes de hoy en Lima, y **M+1**, el siguiente.
 - **Periodo:** el mes y año al que corresponde el pago, `AAAA-MM` en la API (DR-4). En la base, el primer día de ese mes.
 - **Pago desde caja:** `origen = 'DESDE_CAJA'`. Crea un egreso `PAGO_ENTRENADOR` en la caja abierta de la academia, que
@@ -194,7 +195,8 @@ como texto con dos decimales y se calculan con `Decimal`. «Sin escribir» quier
     - b) **`periodo` hasta M+1 (DR-4):** a las `2026-12-01T04:59:59.999Z` (M es `2026-11`), `'2027-01'` responde 400 en
       `periodo` y `'2026-12'` responde 201; a las `2026-12-01T05:00:00Z`, `'2027-01'` responde 201. Lo mismo en el cambio
       de año: a las `2027-01-01T04:59:59.999Z`, `'2027-02'` responde 400, y a las `2027-01-01T05:00:00Z`, 201.
-    - c) `periodo` anterior a `2000-01` y `fechaPago` anterior a `2000-01-01` responden 400 en su campo.
+    - c) `periodo` anterior a `2000-01` y `fechaPago` anterior a `2000-01-01` responden 400 en su campo. Si los dos
+      fallan a la vez, el 400 lleva los dos errores, `periodo` primero (DT-24).
 
     _(crítico)_ (RNF-12; «Fechas y horas de negocio» de `docs/arquitectura.md`)
 11. **El entrenador del pago.** Un `entrenadorId` que no existe, que es de otra academia o que es de un usuario de A con
@@ -283,7 +285,9 @@ como texto con dos decimales y se calculan con `Decimal`. «Sin escribir» quier
     - Anular un pago ya `ANULADO` responde 200 con la anulación original, sin escribir ni auditar, aunque llegue otro
       motivo. Dos anulaciones simultáneas dejan una sola auditoría.
     - Un id de B, uno que no existe y uno que no es UUID: 404 `NO_ENCONTRADO`, el mismo cuerpo. Un `motivo` inválido
-      responde 400 antes que el 404. Orden: 400 → 401 → 404 → 200.
+      responde 400 antes que el 404. Orden: 400 → 401 (actor no vigente) → 404 → 200.
+    - El motivo se guarda, se audita y se devuelve recortado. `anuladoPor` es la persona `{ id, nombres, apellidos }`,
+      como `registradoPor`.
 
     _(crítico)_ (RN-22, RNF-06; DR-5 y DR-11 de 006)
 
@@ -292,9 +296,11 @@ como texto con dos decimales y se calculan con `Decimal`. «Sin escribir» quier
 19. **Listado del administrador.** `GET /api/pagos-entrenadores?entrenadorId=&desde=AAAA-MM&hasta=AAAA-MM` responde 200
     con `{ desde, hasta, pagos }`: los pagos de A con `periodo` entre `desde` y `hasta`, de todos los entrenadores o del
     indicado, `CANCELADO` y `ANULADO`, ordenados por `periodo` descendente, `fechaPago` descendente, `registradoEn`
-    descendente e `id`. Sin `desde` ni `hasta`, de M−11 a M+1 (DT-14). Responden 400 con el campo: `desde` posterior a
-    `hasta`; un rango de más de 36 meses; un mes que no es `AAAA-MM`; un `entrenadorId` que no es UUID; un parámetro
-    repetido o que no es del contrato. Un `entrenadorId` que no es de A devuelve la lista vacía. Cada pago sigue
+    descendente e `id`. Sin `desde` ni `hasta`, de M−11 a M+1 (DT-14); con uno solo, el otro se completa (DT-22).
+    Responden 400 `SOLICITUD_INVALIDA` con el campo: `desde` posterior a `hasta`; un rango de más de 36 meses; un mes que
+    no es `AAAA-MM`; un `desde` o un `hasta` anterior a `2000-01` (también `0000-01`), nunca 500 (ataque ronda 1, R1-1);
+    un `entrenadorId` que no es UUID; un parámetro repetido o que no es del contrato. Un `entrenadorId` que no es de A
+    devuelve la lista vacía. Cada pago sigue
     `pagoEntrenadorSchema` (criterio 8). _(prueba obligatoria)_ (HU-39; R14 de la sección 10 como referencia)
 20. **Mis pagos.** `GET /api/mis-pagos` responde 200 con `{ pagos }`: todos los pagos del entrenador de la sesión, cada
     uno con exactamente `id`, `periodo`, `monto`, `fechaPago`, `concepto` y `estado` (`CANCELADO` o `ANULADO`; DR-11),
@@ -411,7 +417,7 @@ usan esquemas estrictos.
 - `filtroPagosEntrenadoresSchema`: `entrenadorId?`, `desde?` y `hasta?` (`AAAA-MM`), uno por parámetro.
 - `pagoEntrenadorSchema`: `{ id, entrenador: { id, nombres, apellidos, activo }, periodo, monto, fechaPago, concepto,
   origen, estado, movimientoCaja: { cajaId, fecha, numero } | null, registradoPor: { id, nombres, apellidos },
-  registradoEn, anulacion: { anuladoPor, anuladoEn, motivo } | null }`.
+  registradoEn, anulacion: { anuladoPor: { id, nombres, apellidos }, anuladoEn, motivo } | null }`.
 - `miPagoSchema`: `{ id, periodo, monto, fechaPago, concepto, estado }`.
 
 **Interfaz del backend** (`backend/src/modulos/caja/movimientos.ts`, criterio 16):
@@ -425,7 +431,7 @@ function registrarEgresoEnCajaAbierta(tx, egreso: Omit<EgresoEnCaja, 'cajaId'>, 
 ```
 
 **Errores:** ninguno nuevo. Se reutilizan `SOLICITUD_INVALIDA`, `NO_ENCONTRADO`, `CLAVE_YA_USADA`,
-`ENTRENADOR_NO_VALIDO`, `SIN_CAJA_ABIERTA` (con su mensaje para el pago), `CAJA_DE_OTRO_DIA`, `EFECTIVO_INSUFICIENTE` y
+`ENTRENADOR_NO_VALIDO` (con su mensaje para el pago, DT-23), `SIN_CAJA_ABIERTA` (con su mensaje para el pago), `CAJA_DE_OTRO_DIA`, `EFECTIVO_INSUFICIENTE` y
 los de sesión, academia y permisos.
 
 **Auditoría:** `PAGO_ENTRENADOR_REGISTRADO` y `PAGO_ENTRENADOR_ANULADO` (entidad `pago_entrenador`); el egreso, con
@@ -484,10 +490,15 @@ los de sesión, academia y permisos.
   ciclos porque sus transacciones no toman la caja ni la fila del administrador.
 - **Listados sin paginación** (DT-14 y DT-15): el volumen es de unas decenas de pagos por entrenador y por año.
 - **El nombre del egreso queda fijo:** si el entrenador cambia de nombre, la caja muestra el de entonces.
+- **Pago desde caja durante la medianoche de Lima** (R1-2 de la ronda 1, baja, deuda en el backlog): «ahora» se lee
+  antes de bloquear la caja, así que un pago que espera ese bloqueo justo al cambiar el día puede entrar a la caja de
+  ayer, que seguía abierta (201 con `fechaPago` de ayer), en vez de responder `CAJA_DE_OTRO_DIA`. El egreso, el pago y
+  `registrado_en` quedan coherentes y dentro del efectivo, así que la caja no se descuadra. Es el mismo patrón que la
+  ruta de egresos de la 006.
 
 ## Decisiones
 
-Técnicas, propuestas para el orquestador; el detalle y la alternativa descartada están en `plan.md`: DT-1 a DT-21. El
+Técnicas, propuestas para el orquestador; el detalle y la alternativa descartada están en `plan.md`: DT-1 a DT-28. El
 Superadmin no tiene rutas de pagos ni de caja: lo decide D-29, no es una pregunta.
 
 ## Preguntas abiertas para Bryan
