@@ -835,6 +835,12 @@ en cada historia nueva. Los números entre paréntesis son criterios de `specs/0
   datos que no son suyos, sin pasar por su propia transacción. Si una historia necesita caché, la clave incluye la
   `academia_id` (por ejemplo, `Map<academiaId, …>`), se invalida al escribir y lo decide su especificación.
 
+### Pruebas de RLS «como propietario» (019, A3)
+
+- Una prueba de RLS que corre como propietario debe saltarse cuando `esSuperusuario()` (`backend/test/utilidades/ronda5.ts`)
+  es verdadero: PostgreSQL no aplica la RLS a un superusuario, ni forzada, y la integración continua corre con un dueño
+  así. La variante «app» corre en todos los entornos.
+
 ### Configuración de la academia (003)
 
 - **Leer la configuración en la transacción de la operación.** `leerConfiguracion(tx, { registro? })`

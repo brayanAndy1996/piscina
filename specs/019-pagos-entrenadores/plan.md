@@ -2,10 +2,10 @@
 
 Una entrega de ruta crítica (DT-21), sobre la 018 en `main`: dos migraciones (el valor nuevo del enumerado y la tabla con
 sus triggers), un módulo nuevo (`pagos-entrenadores`), una función nueva y un parámetro nuevo en la interfaz de la caja,
-cuatro rutas, dos pantallas, el concepto nuevo en la caja de la web y en su PDF, la semilla, una E2E y los cambios A1 y
-A2 a pruebas protegidas.
+cuatro rutas, dos pantallas, el concepto nuevo en la caja de la web y en su PDF, la semilla, una E2E y los cambios A1, A2 y
+A3 a pruebas protegidas.
 
-**Estado:** aprobado el 07/12/2026. Bryan aprobó las DR-1 a DR-11 y los cambios A1 y A2; el orquestador aceptó DT-1 a
+**Estado:** aprobado el 07/12/2026. Bryan aprobó las DR-1 a DR-11 y los cambios A1, A2 y A3 (el A3, el mismo día, tras el fallo de la integración continua); el orquestador aceptó DT-1 a
 DT-21 y, después de la ronda adversarial 1, DT-22 a DT-28 (ese mismo día).
 
 ## Módulos afectados
@@ -37,7 +37,7 @@ DT-21 y, después de la ronda adversarial 1, DT-22 a DT-28 (ese mismo día).
   `caja/ListaMovimientos.tsx` (etiqueta y título del concepto nuevo).
 - `backend/prisma/seed.ts`, `e2e/pruebas/pagos-entrenadores.spec.ts` y `e2e/utilidades/sembrar-pagos-entrenadores.ts`.
 - `docs/arquitectura.md` y, si lista las rutas, `README.md`.
-- Pruebas protegidas que cambian: A1 y A2.
+- Pruebas protegidas que cambian: A1 y A2, y A3 (dos pruebas de RLS «como propietario», que se saltan si el dueño de la base es superusuario).
 
 ## Diseño
 

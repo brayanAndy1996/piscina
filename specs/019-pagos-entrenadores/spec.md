@@ -13,7 +13,7 @@
 - **Ruta crítica:** en parte. Son críticos el egreso de la caja (ninguno en una caja cerrada o de otro día, nunca más que
   el efectivo, idempotente, atómico con el pago), los permisos, el aislamiento entre academias y entre entrenadores, la
   defensa en la base y la auditoría. El listado del administrador, las pantallas, la semilla y la documentación no lo son.
-- **Estado:** aprobada por Bryan el 07/12/2026 (DR-1 a DR-11 como se propusieron; A1 y A2). El orquestador aceptó DT-1 a DT-21 de `plan.md` ese día, y DT-22 a DT-28 después de la ronda 1 (`rondas.md`).
+- **Estado:** aprobada por Bryan el 07/12/2026 (DR-1 a DR-11 como se propusieron; A1, A2 y A3, este último el mismo día, tras el fallo de la integración continua). El orquestador aceptó DT-1 a DT-21 de `plan.md` ese día, y DT-22 a DT-28 después de la ronda 1 (`rondas.md`).
 - **Entregas:** una sola (DT-21). La spec queda muy por debajo de las 800 líneas de la D-31.
 
 ## Objetivo
@@ -479,6 +479,11 @@ los de sesión, academia y permisos.
   `PAGO_ENTRENADOR`. El test-writer revisa antes si otra prueba protegida fija la lista de `CONCEPTOS_MOVIMIENTO`, la
   definición de las tres restricciones del criterio 1, la firma de `registrarEgresoEnCaja`, `PREFIJOS_SIN_HEAD`, la lista
   de acciones de auditoría o las opciones del inicio del panel: si alguna lo hace, para y avisa (sería otro cambio A).
+- **A3 (cambio a pruebas protegidas, 07/12/2026).** En la integración continua el dueño de la base es superusuario y
+  PostgreSQL no le aplica la RLS, ni forzada; por eso dos pruebas de RLS de
+  `backend/test/integracion/pagos-entrenadores/modelo-tabla.test.ts` fallaban solo en su variante «como propietario». Esa
+  variante se salta cuando `esSuperusuario()` es verdadero; la de «app» corre en todos los entornos y ninguna aserción
+  cambió (commit `1265254`, aprobado por Bryan el 07/12/2026).
 
 ## Riesgos aceptados
 
@@ -539,7 +544,7 @@ Cada una lleva la propuesta, que los criterios ya usan como valor provisional.
 - **DR-11. ¿Qué ve el entrenador de cada pago?** **Propuesta:** periodo, fecha, concepto, monto y estado («Cancelado» o
   «Anulado»). No ve si salió de la caja o del bolsillo del administrador, quién lo registró ni el motivo de una
   anulación, que son datos internos. **Alternativa:** mostrarle también el motivo de la anulación.
-- **A1 y A2:** ver «Impacto en especificaciones anteriores».
+- **A1, A2 y A3:** ver «Impacto en especificaciones anteriores».
 
 ## Reglas para las historias siguientes
 

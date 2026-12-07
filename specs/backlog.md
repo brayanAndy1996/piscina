@@ -545,7 +545,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Observación de la semilla (ronda 2, sin falla).** La semilla no resta las reservas de D-06 ni otras agendadas al elegir la clase. Con los datos de ejemplo no se nota; solo se notaría si alguien llena una clase de ejemplo. Sin cambio.
     - **Riesgo aceptado por Bryan (06/12/2026).** La unidad devuelta por un cierre que cae en la última ocurrencia posible antes de la fecha límite no tiene día para usarla: con un uso, anular responde `RECUPERABLES_CON_USO`, y habilitar otra, `YA_HABILITADAS`. Mejora posible: que el administrador amplíe la fecha límite con motivo y auditoría. Queda en «Riesgos aceptados» de `spec.md`.
 - **019:** HU-39, RN-31, RN-35, D-02. Lo crítico: el egreso de caja.
-  - Estado: construida el 07/12/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-11 como se propusieron; A1 y A2; DT-1
+  - Estado: construida el 07/12/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-11 como se propusieron; A1, A2 y A3; DT-1
     a DT-28 del plan), en [`specs/019-pagos-entrenadores/`](019-pagos-entrenadores/spec.md). El pago desde caja usa
     `registrarEgresoEnCajaAbierta`, con los criterios 19 a 22 de 006 (no entra a una caja cerrada ni de otro día, no supera el
     efectivo, es idempotente con clave) y la caja al final del orden de bloqueos. La 019 amplió el `CHECK` de los egresos de
@@ -555,7 +555,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     `65754ec`: Vitest, 26 633 pasan, 2 fallan y 96 se saltan; los 2 fallos eran dos pruebas no protegidas del frontend que fijan
     la lista exacta de opciones del inicio (`Carnet.test.tsx` y `Planes.test.tsx`), corregidas en `e7a3598` (60 de 60 al repetir
     esos dos archivos). E2E, 25 de 25; lint, prettier y tipos pasan. Las 96 omitidas son condicionales al entorno (corren en
-    Docker y en la integración continua). La 019 queda en 🟨 (sin ✅): el ✅ va al unir su PR.
+    Docker y en la integración continua). A3 (aprobado por Bryan el 07/12/2026, commit `1265254`): en la integración continua del PR #37 el dueño de la base es superusuario, PostgreSQL no le aplica la RLS y dos pruebas de RLS de `modelo-tabla.test.ts` fallaban solo como propietario; esa variante ahora se salta cuando `esSuperusuario()` es verdadero, y ninguna aserción cambió. Regla para las historias siguientes: una prueba de RLS «como propietario» debe saltarse cuando `esSuperusuario()` es verdadero. La 019 queda en 🟨 (sin ✅): el ✅ va al unir su PR.
   - **Deuda de la 019** (ataque, revisión y decisiones; las medias y las bajas no abren ronda, D-31):
     - **R1-2 (ronda 1, baja).** «Ahora» se lee antes de bloquear la caja: un pago desde caja que espera ese bloqueo justo en la
       medianoche de Lima entra a la caja de ayer (201 con `fechaPago` de ayer) en vez de responder 409 `CAJA_DE_OTRO_DIA`. No
