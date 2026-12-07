@@ -15,10 +15,24 @@ export const METODOS_PAGO = ['EFECTIVO', 'YAPE', 'TRANSFERENCIA'] as const;
 export const metodoPagoSchema = z.enum(METODOS_PAGO);
 export type MetodoPago = z.infer<typeof metodoPagoSchema>;
 
-/** Los conceptos de un movimiento de la caja: tres de ingreso (HU-26) y el egreso menor (DR-3). La 019 suma el suyo. */
-export const CONCEPTOS_MOVIMIENTO = ['INSCRIPCION', 'MENSUALIDAD', 'CLASE_PARTICULAR', 'EGRESO_MENOR'] as const;
+/** Los conceptos de un movimiento de la caja: tres de ingreso (HU-26), el egreso menor (DR-3) y el pago a un entrenador (019, RN-35). */
+export const CONCEPTOS_MOVIMIENTO = [
+  'INSCRIPCION',
+  'MENSUALIDAD',
+  'CLASE_PARTICULAR',
+  'EGRESO_MENOR',
+  'PAGO_ENTRENADOR',
+] as const;
 export const conceptoMovimientoSchema = z.enum(CONCEPTOS_MOVIMIENTO);
 export type ConceptoMovimiento = z.infer<typeof conceptoMovimientoSchema>;
+
+/**
+ * Los conceptos de un egreso de la caja (spec 019, criterio 16): el egreso menor (`POST /api/cajas/{id}/egresos`, que solo crea este) y el pago a un entrenador (que crea el módulo
+ * de pagos a entrenadores). El resto de `CONCEPTOS_MOVIMIENTO` son los de un ingreso.
+ */
+export const CONCEPTOS_EGRESO = ['EGRESO_MENOR', 'PAGO_ENTRENADOR'] as const;
+export const conceptoEgresoSchema = z.enum(CONCEPTOS_EGRESO);
+export type ConceptoEgreso = z.infer<typeof conceptoEgresoSchema>;
 
 export const TIPOS_MOVIMIENTO = ['INGRESO', 'EGRESO'] as const;
 export const tipoMovimientoSchema = z.enum(TIPOS_MOVIMIENTO);
