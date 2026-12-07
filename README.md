@@ -204,15 +204,15 @@ está en [`specs/backlog.md`](specs/backlog.md).
   solo la ve el administrador.
 - **API:** `GET /api/cajas/actual`, `POST /api/cajas`, `POST /api/cajas/{id}/egresos`, `POST /api/cajas/{id}/cierre` y
   `POST /api/cajas/{id}/reapertura`. Esta última usa el permiso nuevo `REABRIR_CAJA`, que solo tiene el administrador.
-- **Interfaz para los cobros:** `registrarIngresoEnCaja`, `registrarEgresoEnCaja` y `leerCajaAbierta` (en
+- **Interfaz para los cobros:** `registrarIngresoEnCaja`, `registrarEgresoEnCaja`, `registrarEgresoEnCajaAbierta` y `leerCajaAbierta` (en
   `backend/src/modulos/caja/`) son la forma en que la 007, la 016 y la 019 registran dinero en la caja. Los cobros en efectivo ya la usan
   desde la 007a; los de Yape y transferencia llegaron con la 007b. Sus reglas están en [`docs/arquitectura.md`](docs/arquitectura.md).
 - **Datos de ejemplo:** `delfines` tiene una caja cerrada del 2 de noviembre de 2026, con un egreso de S/ 15.50 y un
   sobrante de S/ 0.50. `/panel/caja` solo muestra la caja de hoy, así que esa se ve en el historial (`/panel/cajas`, desde
   la 006b). `tiburones` queda sin cajas.
 - **Sin paquetes ni variables nuevas.** La migración es `20261122120000_caja`.
-- **Lo que todavía no trae:** los cobros de la 010 y la 016, y el egreso desde caja de los
-  entrenadores (019). Las verificaciones de Yape y transferencia llegaron con la 007b. El historial y el PDF llegaron con la 006b.
+- **Lo que llegó después:** los cobros de la 010 y la 016, y el egreso desde caja de los
+  pagos a entrenadores (019). Las verificaciones de Yape y transferencia llegaron con la 007b. El historial y el PDF llegaron con la 006b.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, entra como la secretaria y pulsa **Caja**. El paso a paso está
   en la guía, en «Probar la caja del día».
 
@@ -235,8 +235,7 @@ está en [`specs/backlog.md`](specs/backlog.md).
   cupo chico. Si aparece «Hay muchas descargas de PDF en curso», espera unos segundos y vuelve a pulsar.
 - **Dependencia nueva:** `pdfkit` (y `@types/pdfkit` en desarrollo). No hay migración ni variables nuevas, y la semilla no
   cambia.
-- **Lo que todavía no trae:** los cobros de la 010 y la 016, el egreso desde caja de los
-  entrenadores (019) y la facturación SUNAT (último módulo). Los reportes exportables y el dashboard son de la Fase 3. Las verificaciones de Yape y transferencia llegaron con la 007b.
+- **Lo que todavía no trae:** la facturación SUNAT (último módulo). Los reportes exportables y el dashboard son de la Fase 3. Las verificaciones de Yape y transferencia llegaron con la 007b. Los cobros de la 010 y la 016, y el egreso desde caja de los pagos a entrenadores (019), llegaron después.
 - **Cómo probarlo en tu PC:** con `npm run dev` encendido, entra como el administrador o la secretaria y pulsa **Historial
   de caja**. El paso a paso está en la guía, en «Probar el historial y el PDF del cierre».
 
@@ -384,7 +383,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Solo lectura:** el entrenador no marca asistencia, no cobra y no ve carnets. Sus rutas no escriben nada, salvo que cambie su propia contraseña.
 - **La ficha para recepción:** la sección **Ficha** de la página de cada alumno, para el administrador y la secretaria, con los datos médicos, los personales y el apoderado, en solo lectura (`GET /api/alumnos/{id}/ficha`).
 - **Sin migraciones, paquetes ni variables nuevas.**
-- **Lo que todavía no trae:** los videos de la 014b y los pagos recibidos de la 019, que también son escrituras del entrenador (las fotos llegaron con la 014a, y las evaluaciones y las recomendaciones, con la 013). La deuda de la 012 está en `specs/backlog.md`, en la nota de la 012: F-1 (un 400 con la codificación mal formada), la unificación de las funciones de alcance y lo demás.
+- **Lo que todavía no trae:** los videos de la 014b, que también son escrituras del entrenador (las fotos llegaron con la 014a, y las evaluaciones y las recomendaciones, con la 013). Sus pagos recibidos los trae la 019, en solo lectura. La deuda de la 012 está en `specs/backlog.md`, en la nota de la 012: F-1 (un 400 con la codificación mal formada), la unificación de las funciones de alcance y lo demás.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, entra con el DNI `10000003` (Mario Castro Vega) y cobra en efectivo **AQ-SM0001** para que aparezca un alumno en su horario. El paso a paso está en la guía, en «Ver el panel del entrenador». Todavía no está probada en la PC de Windows de Bryan.
 
 **013 · Evaluaciones, nivel por estilo y cambio de nivel** está unida a `main` (30/11/2026, PR #26). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas), la revisión (dos hallazgos importantes y seis menores corregidos) y la suite completa (20 344 pasan, 0 fallan y 95 se saltan; el E2E, 15 de 15 en tres corridas). Trae:
@@ -394,7 +393,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Recepción aprueba o rechaza:** en **Cambios de nivel** (`/panel/cambios-de-nivel`), el administrador y la secretaria aprueban o rechazan cada propuesta, con motivo al rechazarla, una sola vez y con auditoría. Aprobar cambia el nivel del alumno y no toca sus matrículas, clases ni cupos: si hace falta, sus clases se cambian desde su ficha (010c).
 - **El progreso en tres lugares:** la sección **Progreso** en la ficha del alumno, para el entrenador y para recepción, y **Mi progreso** en el panel del alumno y del apoderado: el nivel general, el de cada estilo («Sin evaluar» si no hay evaluación) y las evaluaciones mes a mes. El alumno no ve las recomendaciones.
 - **Una migración:** `20261129120000_evaluaciones_nivel`, con las tablas `evaluaciones` y `solicitudes_cambio_nivel`, la seguridad a nivel de fila y los privilegios mínimos. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas.
-- **Lo que todavía no trae:** los videos (014b) y los pagos a entrenadores (019); las fotos llegaron con la 014a. La deuda de la 013 está en `specs/backlog.md`, en la nota de la 013: F-1 y F-2 (dos bajas sobre la base de datos), F-3 (una pregunta para Bryan sobre los tiempos) y lo demás.
+- **Lo que todavía no trae:** los videos (014b); las fotos llegaron con la 014a. La deuda de la 013 está en `specs/backlog.md`, en la nota de la 013: F-1 y F-2 (dos bajas sobre la base de datos), F-3 (una pregunta para Bryan sobre los tiempos) y lo demás.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido y el alumno de **AQ-SM0001** cobrado, como en la 012, sigue «Probar las evaluaciones» en la guía: el entrenador `10000003` evalúa y recomienda, la secretaria `10000002` aprueba, y Valeria (`20000001`) ve su progreso en **Mi progreso**. Todavía no está probada en la PC de Windows de Bryan.
 
 **014a · Multimedia: fotos, consentimiento de imagen y galería** está implementada (30/11/2026) y unida a `main` (PR #27). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera, con una falla alta corregida; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
@@ -475,7 +474,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que la 018a no trae:** la agenda (018b, abajo): agendar una recuperación en otra clase del mismo nivel con cupo, marcarla y registrar su falta. Sin la agenda, nada suma las clases usadas, así que anular siempre se puede.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases recuperables» en la guía. Todavía no está probada en la PC de Windows de Bryan.
 
-**018b · Agenda de recuperación** está implementada (06/12/2026) y en revisión, pendiente de unirse a `main` en su propio PR. Trae:
+**018b · Agenda de recuperación** está unida a `main` (PR #36, 06/12/2026). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la segunda, sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Agendar una recuperación:** la secretaria y el administrador agendan una clase recuperable en otra clase del mismo nivel, con cupo, en una fecha entre hoy y la fecha límite. Ocupa un lugar en esa clase solo ese día, y ese día cuenta para el aforo: ninguna inscripción, renovación ni cambio de horario puede pasar del aforo.
 - **Cancelar:** con un motivo, antes de que empiece la clase. La clase vuelve a estar disponible.
@@ -485,6 +484,17 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Dos migraciones:** `20261209120000_recuperaciones_agendadas` y `20261209130000_asistencia_de_agendada`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas.
 - **Lo que todavía no trae:** asistir a una recuperación en otra clase o en otro horario, sin agenda (020). Mostrar el motivo de una cancelación por cierre en la ficha queda como deuda, en `specs/backlog.md`.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar la agenda de recuperación» en la guía. Todavía no está probada en la PC de Windows de Bryan.
+
+**019 · Pagos a entrenadores** está implementada (07/12/2026) y en revisión, pendiente de unirse a `main` en su propio PR. Trae:
+
+- **Registrar un pago a un entrenador:** en **/panel/pagos-entrenadores**, el administrador registra un pago en efectivo: el entrenador, el periodo (el mes, como «noviembre 2026»), el monto, el concepto y el origen. **Desde caja** crea un egreso en la caja abierta de hoy, que aparece en su cierre. **Externo** no toca la caja, y su fecha es la que indica el administrador: hoy o una anterior, nunca futura. Si el entrenador ya tiene un pago de ese periodo, la web avisa, pero no lo impide. Un entrenador desactivado también puede recibir un pago, y la web lo marca «(inactivo)».
+- **Anular:** con un motivo, que queda en la auditoría. El entrenador lo ve como «Anulado». Anular no devuelve el dinero a la caja: si el dinero vuelve, el cierre lo muestra como sobrante.
+- **Mis pagos:** en **/panel/mis-pagos**, el entrenador ve sus pagos en solo lectura, como «Cancelado» o «Anulado», con el periodo, la fecha, el concepto y el monto. No ve si salieron de la caja ni quién los registró.
+- **Lo que la base garantiza:** un pago desde caja no existe sin su egreso igual en la caja, y un egreso de pago no existe sin su pago. Un pago anulado no vuelve a cambiar. Ningún pago desde caja entra en una caja cerrada, de otro día, ni por más efectivo del que hay.
+- **Dos migraciones:** `20261210120000_concepto_pago_entrenador` y `20261210120100_pagos_entrenadores`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae tres pagos externos de ejemplo a Mario Castro Vega: dos cancelados (octubre y noviembre de 2026) y uno anulado.
+- **API nueva:** `GET` y `POST /api/pagos-entrenadores` y `POST /api/pagos-entrenadores/{id}/anulacion`, solo para el administrador; `GET /api/mis-pagos`, solo para el entrenador, que ve sus propios pagos.
+- **Lo que todavía no trae:** el recibo en PDF del pago (opcional en HU-39, DR-8) y el reporte R14 exportable (Fase 3). No hay pagos por Yape o transferencia: RN-31 dice efectivo. La deuda de la 019 está en `specs/backlog.md`, en la nota de la 019.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los pagos a entrenadores» en la guía: el administrador `10000001` registra y anula pagos, y el entrenador `10000003` (Mario Castro Vega) los ve en **Mis pagos**. Todavía no está probada en la PC de Windows de Bryan.
 
 ## Cómo levantarlo en Windows
 
@@ -581,6 +591,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Recuperaciones de los días de cierre (017b):** una recuperación es la sesión de reemplazo de una clase afectada por un cierre. No cuenta para «una asistencia por día» (D-33), así que cada sesión descuenta su clase. Dos sesiones que empiezan a la misma hora cuentan como una (P-1), y la clase normal solo gana si su ocurrencia está incluida en la mensualidad. Las reglas están en `docs/arquitectura.md`.
 - **Clases recuperables (018a):** el administrador habilita las clases no usadas del mes anterior de un alumno, con cuántas, hasta cuándo y por qué. La base impide habilitar más de lo no usado, y una habilitación no se edita: se anula y se hace otra. Las reglas están en `docs/arquitectura.md`.
 - **Agenda de recuperación (018b):** recepción agenda una clase recuperable en otra clase del mismo nivel con cupo, y el aforo cuenta ese día. Un cierre cancela las agendadas de su franja. Las reglas están en `docs/arquitectura.md`.
+- **Pagos a entrenadores (019):** el administrador registra cada pago en efectivo a un entrenador: desde caja, con su egreso en la caja abierta de hoy, o externo, sin tocar la caja. El entrenador ve sus pagos en solo lectura. El pago y su egreso se guardan en la misma transacción, y la base rechaza un egreso de pago sin su pago. Las reglas están en `docs/arquitectura.md`.
 - **Dinero y caja:** los montos son `Decimal` en la base y en el código, y viajan como texto (`"120.00"`). Las
   transacciones de la caja toman primero al usuario que pide, y la caja al final. Las de los cobros (007a) toman antes las
   filas del alumno, la solicitud, la matrícula, los pagos y las clases. Así ningún cobro entra en una caja que se está cerrando. Las reglas están en

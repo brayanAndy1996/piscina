@@ -432,8 +432,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 015 | Códigos de descuento | Sí | ✅ |
 | 016 | Clases particulares | En parte | ✅ |
 | 017 | Días de cierre y recuperación | En parte | ✅ |
-| 018 | Clases recuperables y agenda de recuperación | En parte | 🟨 |
-| 019 | Pagos a entrenadores | En parte | ⬜ |
+| 018 | Clases recuperables y agenda de recuperación | En parte | ✅ |
+| 019 | Pagos a entrenadores | En parte | 🟨 |
 | 020 | Asistencia autorizada en otro horario | En parte | ⬜ |
 
 ### Notas
@@ -531,13 +531,13 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Comentario de la semilla (baja, cosmética).** `backend/prisma/seed.ts` dice «Falta definir» para las clases sin recuperación, pero la web dice «Recuperación por definir». Corregir el comentario la próxima vez que se toque la semilla.
     - **Correcciones de la ronda 2.** M-1 y B-2 se corrigieron en `525f45b`; los retoques del revisor, en `7a51caa`.
 - **018:** HU-35, HU-36, RN-23, RN-24. Lo crítico: aforo y descuento de clases recuperables.
-  - Estado: la 018a construida el 05/12/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-14; A1 y A2; DT-1 a DT-24 del plan), en [`specs/018-clases-recuperables/`](018-clases-recuperables/spec.md). Unida a `main` en el PR #35 (f33ed15). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](018-clases-recuperables/rondas.md)): M-1 (media) y B-2 (baja) quedan como deuda, y B-1 (baja: la alumna de la semilla con la mensualidad vencida) se corrigió en `9e30700`. La revisión se corrigió en `10c3911`. Suite completa en `9e30700`: Vitest, 25 019 pasan, 0 fallan y 95 se saltan; E2E, 23 de 23; lint, prettier y tipos pasan. La 018 sigue en 🟨 (sin ✅): la 018b (agenda, criterios 19 a 43) va en su propio PR, y el ✅ va al unir la 018b, que es la última entrega.
+  - Estado: la 018a construida el 05/12/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-14; A1 y A2; DT-1 a DT-24 del plan), en [`specs/018-clases-recuperables/`](018-clases-recuperables/spec.md). Unida a `main` en el PR #35 (f33ed15). Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](018-clases-recuperables/rondas.md)): M-1 (media) y B-2 (baja) quedan como deuda, y B-1 (baja: la alumna de la semilla con la mensualidad vencida) se corrigió en `9e30700`. La revisión se corrigió en `10c3911`. Suite completa en `9e30700`: Vitest, 25 019 pasan, 0 fallan y 95 se saltan; E2E, 23 de 23; lint, prettier y tipos pasan. La 018b (agenda, criterios 19 a 43) entró en su propio PR, que es la última entrega de la 018: quedó unida a `main` el 06/12/2026 en el [PR #36](https://github.com/brayanAndy1996/piscina/pull/36) (`a4214f9`), y con ella la 018 queda completa (✅).
   - **Deuda de la 018a** (ronda adversarial y revisión; las medias y las bajas no abren ronda, D-31):
     - **M-1 (ronda 1, media).** Una matrícula `FINALIZADA` puede cambiar `clases_usadas` o `estado` por escritura directa en la base después de habilitar. Rompe la defensa en la base de DT-18 («la base impide habilitar más de lo no usado»). Ninguna ruta de la API lo hace: `clases_usadas` solo sube en la matrícula del día, y solo el cierre de mes pasa una matrícula a `FINALIZADA`. Propuesta: un trigger en `matriculas` que rechace con 23514 cambiar el estado de una `FINALIZADA` o su `clases_usadas`, al menos mientras tenga una habilitación `VIGENTE`.
     - **B-2 (ronda 1, baja).** El escaneo de un alumno `INACTIVO` devuelve `recuperables` en los `detalles` del 409 `ALUMNO_INACTIVO`. Cumple la letra del criterio 12, pero recepción ve «Recuperables: 2» de un alumno que no puede usarlas (DR-8). Propuesta: omitir la clave con ese código.
     - **Aviso para la 018b (sospecha, no es falla de la 018a).** Una habilitación `VIGENTE` cuya fecha límite ya pasó sigue dando `YA_HABILITADAS` para su matrícula, y para habilitar otra hay que anularla. Con un uso ya no se puede anular (`RECUPERABLES_CON_USO`), así que las no usadas que quedan de ese mes se pierden. Es coherente con DR-4, pero Bryan debe saberlo antes de la 018b.
     - **Sugerencias del revisor no aplicadas (bajas).** Mapear explícitamente el segundo 23505 del reintento de habilitar (hoy se relanza tal cual); validar la cantidad en el cliente; explicar en la ficha por qué no aparece «Habilitar». Las aplicadas están en `10c3911`.
-  - **Estado de la 018b** (agenda de recuperación, criterios 19 a 43; [`specs/018-clases-recuperables/`](018-clases-recuperables/spec.md)): implementada y en revisión (06/12/2026). Pasó dos rondas de ataque ([`rondas.md`](018-clases-recuperables/rondas.md)): la ronda 1 encontró F1 (alta), F2 (media) y B1 (baja), y las tres se corrigieron; la ronda 2 no encontró fallas críticas ni altas. La revisión no tuvo bloqueantes y se corrigió en `da30c36`, `25dbfd8`, `86d0c3d` y `539548d`. La suite completa, el lint y los tipos están en verde (T38). La 018 queda lista para unir. El ✅ va al unirla.
+  - **Estado de la 018b** (agenda de recuperación, criterios 19 a 43; [`specs/018-clases-recuperables/`](018-clases-recuperables/spec.md)): implementada el 06/12/2026. Pasó dos rondas de ataque ([`rondas.md`](018-clases-recuperables/rondas.md)): la ronda 1 encontró F1 (alta), F2 (media) y B1 (baja), y las tres se corrigieron; la ronda 2 no encontró fallas críticas ni altas. La revisión no tuvo bloqueantes y se corrigió en `da30c36`, `25dbfd8`, `86d0c3d` y `539548d`. La suite completa, el lint y los tipos están en verde (T38). Quedó unida a `main` el 06/12/2026 en el [PR #36](https://github.com/brayanAndy1996/piscina/pull/36) (`a4214f9`), y con ella la 018 queda completa (✅).
   - **Deuda de la 018b** (ataque y revisión; las medias y las bajas no abren ronda, D-31):
     - **M1 (ronda 2, media).** Recepción ve la agendada cancelada por un cierre como «Cancelada», sin el motivo «Cierre del …», que queda en `motivo_cancelacion` y en la auditoría. Mostrarlo en la ficha, solo en el detalle de recepción y no en el panel del alumno, queda como deuda.
     - **B1 (ronda 2, baja).** La agendada de una habilitación anulada sigue ocupando su día y su lugar hasta que termina ese día (aclarado en DT-26 de `plan.md`). Va hacia el lado conservador: nunca pasa del aforo. El código no cambia.
@@ -545,11 +545,33 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Observación de la semilla (ronda 2, sin falla).** La semilla no resta las reservas de D-06 ni otras agendadas al elegir la clase. Con los datos de ejemplo no se nota; solo se notaría si alguien llena una clase de ejemplo. Sin cambio.
     - **Riesgo aceptado por Bryan (06/12/2026).** La unidad devuelta por un cierre que cae en la última ocurrencia posible antes de la fecha límite no tiene día para usarla: con un uso, anular responde `RECUPERABLES_CON_USO`, y habilitar otra, `YA_HABILITADAS`. Mejora posible: que el administrador amplíe la fecha límite con motivo y auditoría. Queda en «Riesgos aceptados» de `spec.md`.
 - **019:** HU-39, RN-31, RN-35, D-02. Lo crítico: el egreso de caja.
-  - Desde 006a: el pago a un entrenador "desde caja" es un egreso de la caja abierta del día con `registrarEgresoEnCaja`
-    (criterios 19 a 22 de 006: no entra a una caja cerrada ni de otro día, no supera el efectivo, idempotente con clave),
-    con la caja bloqueada al final (orden de bloqueos de la spec 006). La 019 suma su concepto al tipo
-    `concepto_movimiento_caja` en su migración y ajusta el `CHECK` de los egresos de `movimientos_caja`, que hoy solo
-    admite `EGRESO_MENOR`.
+  - Estado: construida el 07/12/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-11 como se propusieron; A1, A2 y A3; DT-1
+    a DT-28 del plan), en [`specs/019-pagos-entrenadores/`](019-pagos-entrenadores/spec.md). El pago desde caja usa
+    `registrarEgresoEnCajaAbierta`, con los criterios 19 a 22 de 006 (no entra a una caja cerrada ni de otro día, no supera el
+    efectivo, es idempotente con clave) y la caja al final del orden de bloqueos. La 019 amplió el `CHECK` de los egresos de
+    `movimientos_caja` (`movimientos_caja_egreso_coherente`), que ahora admite `EGRESO_MENOR` y `PAGO_ENTRENADOR`, en vez de solo
+    `EGRESO_MENOR`. Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](019-pagos-entrenadores/rondas.md)): R1-1
+    (media) se corrigió en `16a8178`, y R1-2 (baja) queda como deuda. La revisión no tuvo bloqueantes. Suite completa en
+    `65754ec`: Vitest, 26 633 pasan, 2 fallan y 96 se saltan; los 2 fallos eran dos pruebas no protegidas del frontend que fijan
+    la lista exacta de opciones del inicio (`Carnet.test.tsx` y `Planes.test.tsx`), corregidas en `e7a3598` (60 de 60 al repetir
+    esos dos archivos). E2E, 25 de 25; lint, prettier y tipos pasan. Las 96 omitidas son condicionales al entorno (corren en
+    Docker y en la integración continua). A3 (aprobado por Bryan el 07/12/2026, commit `1265254`): en la integración continua del PR #37 el dueño de la base es superusuario, PostgreSQL no le aplica la RLS y dos pruebas de RLS de `modelo-tabla.test.ts` fallaban solo como propietario; esa variante ahora se salta cuando `esSuperusuario()` es verdadero, y ninguna aserción cambió. Regla para las historias siguientes: una prueba de RLS «como propietario» debe saltarse cuando `esSuperusuario()` es verdadero. La 019 queda en 🟨 (sin ✅): el ✅ va al unir su PR.
+  - **Deuda de la 019** (ataque, revisión y decisiones; las medias y las bajas no abren ronda, D-31):
+    - **R1-2 (ronda 1, baja).** «Ahora» se lee antes de bloquear la caja: un pago desde caja que espera ese bloqueo justo en la
+      medianoche de Lima entra a la caja de ayer (201 con `fechaPago` de ayer) en vez de responder 409 `CAJA_DE_OTRO_DIA`. No
+      descuadra la caja: el egreso, el pago y `registrado_en` quedan coherentes entre sí, en la caja que seguía abierta y dentro
+      de su efectivo. Es el mismo patrón que la ruta de egresos de la 006. Queda como riesgo aceptado en «Riesgos aceptados» de
+      `spec.md`.
+    - **DT-26 (baja).** Acotar `ticketSchema.concepto` a los conceptos de ingreso: `PaginaTicket.tsx` suma la etiqueta de
+      `PAGO_ENTRENADOR` porque el contrato del ticket acepta todos los conceptos de la caja.
+    - **Recibo en PDF del pago (DR-8, opcional en HU-39).** Queda pendiente, junto con el R14 exportable (Fase 3).
+    - **Observación de la ronda 1 (sin falla).** La base confía en la app para `registrado_por`, `anulado_por` y
+      `registrado_en`: el rol de la app podría insertar un pago con otro usuario de la academia como registrante, o con fechas
+      lejanas dentro de los `CHECK`. La spec no lo exige y por la API no se llega. Sin cambio.
+    - **Sugerencias de la revisión no aplicadas (bajas).** V-5: mover `pagos-entrenadores-extra/` a un nombre normal. V-6:
+      `concepto::text` de más en el SELECT del ingreso. V-7: validación doble en `registrarEgresoEnCajaAbierta`. V-8: la regex
+      `AAAA-MM` repetida en el frontend, y el aviso de DR-6, que acepta `0000-01`. V-9: la celda «Sin comprobante» del pago en el
+      PDF del cierre. V-11: `hoy` fijo al abrir el diálogo.
 - **020:** HU-38, RN-30. Lo crítico: aforo y descuento del plan.
 
 ## Después del MVP

@@ -107,6 +107,20 @@ const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/caja',
   },
   {
+    permiso: 'REGISTRAR_PAGOS_ENTRENADORES',
+    texto: 'Pagos a entrenadores',
+    descripcion:
+      'Registra los pagos en efectivo a los entrenadores, desde la caja del día o por fuera de ella, y anula los que se hicieron por error.',
+    ruta: () => '/panel/pagos-entrenadores',
+  },
+  {
+    permiso: 'VER_PAGOS_RECIBIDOS',
+    alcance: 'PROPIO',
+    texto: 'Mis pagos',
+    descripcion: 'Mira los pagos que la academia registró a tu nombre: el periodo, la fecha, el concepto y el monto.',
+    ruta: () => '/panel/mis-pagos',
+  },
+  {
     permiso: 'VER_REPORTES_FINANCIEROS',
     texto: 'Historial de caja',
     descripcion: 'Consulta las cajas de días anteriores, sus cierres y descarga el PDF de cada cierre.',

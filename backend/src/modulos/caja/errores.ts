@@ -56,9 +56,15 @@ export function cajaDeOtroDia(cajaId: string, fecha: string): ErrorNegocio {
   );
 }
 
-/** Solo de la interfaz de la 007 (`registrarIngresoEnCaja`): ningún cobro sin la caja abierta (RN-17). */
-export function sinCajaAbierta(): ErrorNegocio {
-  return new ErrorNegocio(409, 'SIN_CAJA_ABIERTA', 'Abre la caja antes de cobrar');
+/** El mensaje de `SIN_CAJA_ABIERTA` de un pago a un entrenador desde caja (spec 019, criterio 13 a). */
+export const MENSAJE_SIN_CAJA_PARA_PAGAR = 'Abre la caja antes de pagar desde caja';
+
+/**
+ * De las interfaces de la caja (`registrarIngresoEnCaja` de la 007, `registrarEgresoEnCajaAbierta` de la 019): ninguna operación de dinero sin la caja
+ * abierta (RN-17). Sin `mensaje`, el del cobro («Abre la caja antes de cobrar»); el pago desde caja pasa el suyo.
+ */
+export function sinCajaAbierta(mensaje: string = 'Abre la caja antes de cobrar'): ErrorNegocio {
+  return new ErrorNegocio(409, 'SIN_CAJA_ABIERTA', mensaje);
 }
 
 export function efectivoInsuficiente(disponible: string): ErrorNegocio {

@@ -94,6 +94,7 @@ model Academia {
   recuperacionesCierre    RecuperacionCierre[]
   clasesRecuperables      ClaseRecuperable[]
   recuperacionesAgendadas RecuperacionAgendada[]
+  pagosEntrenadores       PagoEntrenador[]
 
   @@map("academias")
 }
@@ -217,6 +218,9 @@ model Usuario {
   recuperablesAnuladas           ClaseRecuperable[]     @relation("RecuperableAnuladaPor")
   agendasHechas                  RecuperacionAgendada[] @relation("AgendadaPor")
   agendasCanceladas              RecuperacionAgendada[] @relation("AgendadaCanceladaPor")
+  pagosRecibidos                 PagoEntrenador[]       @relation("PagoEntrenadorEntrenador")
+  pagosEntrenadoresRegistrados   PagoEntrenador[]       @relation("PagoEntrenadorRegistradoPor")
+  pagosEntrenadoresAnulados      PagoEntrenador[]       @relation("PagoEntrenadorAnuladoPor")
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -613,6 +617,8 @@ enum ConceptoMovimientoCaja {
   MENSUALIDAD
   CLASE_PARTICULAR
   EGRESO_MENOR
+  /// Historia 019: el egreso de un pago a un entrenador desde la caja (RN-35). Solo se registra con `registrarEgresoEnCaja`.
+  PAGO_ENTRENADOR
 
   @@map("concepto_movimiento_caja")
 }
@@ -669,11 +675,13 @@ model MovimientoCaja {
   registradoEn      DateTime               @map("registrado_en") @db.Timestamptz(3)
   claveIdempotencia String?                @map("clave_idempotencia") @db.Uuid
 
-  academia      Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  caja          Caja     @relation(fields: [academiaId, cajaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  alumno        Alumno?  @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  registradoPor Usuario  @relation(fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  pago          Pago?    @relation(fields: [academiaId, pagoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia       Academia        @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  caja           Caja            @relation(fields: [academiaId, cajaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  alumno         Alumno?         @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  registradoPor  Usuario         @relation(fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  pago           Pago?           @relation(fields: [academiaId, pagoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  /// Historia 019: el pago a un entrenador de un egreso `PAGO_ENTRENADOR` (uno a uno por `pagos_entrenadores_academia_id_movimiento_caja_id_key`).
+  pagoEntrenador PagoEntrenador?
 
   @@unique([academiaId, id])
   @@unique([academiaId, cajaId, numero])
@@ -1267,4 +1275,58 @@ model RecuperacionAgendada {
   // `recuperaciones_agendadas_una_por_dia_key` es un único parcial `(academia_id, alumno_id, fecha) WHERE estado = 'AGENDADA'`: va solo en SQL, como `asistencias_un_dia_key`.
   @@index([academiaId, claseId, fecha])
   @@map("recuperaciones_agendadas")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Historia 019 · Pagos a entrenadores (HU-39, RN-31, RN-35, D-23). Los CHECK, los dos triggers (`pagos_entrenadores_coherente` y
+// `movimientos_caja_pago_entrenador_con_pago`), las políticas de RLS y los privilegios van a mano en la migración `pagos_entrenadores`;
+// Prisma no los conoce. La API escribe con SQL: el modelo existe para que Prisma conozca la tabla y sus llaves compuestas.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+enum OrigenPagoEntrenador {
+  DESDE_CAJA
+  EXTERNO
+
+  @@map("origen_pago_entrenador")
+}
+
+/// `CANCELADO → ANULADO` y nada más.
+enum EstadoPagoEntrenador {
+  CANCELADO
+  ANULADO
+
+  @@map("estado_pago_entrenador")
+}
+
+/// Un pago en efectivo a un entrenador (RN-31). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `estado` y las columnas de la anulación; nunca `DELETE`.
+model PagoEntrenador {
+  id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId        String               @map("academia_id") @db.Uuid
+  entrenadorId      String               @map("entrenador_id") @db.Uuid
+  periodo           DateTime             @db.Date
+  monto             Decimal              @db.Decimal(10, 2)
+  fechaPago         DateTime             @map("fecha_pago") @db.Date
+  concepto          String
+  origen            OrigenPagoEntrenador
+  movimientoCajaId  String?              @map("movimiento_caja_id") @db.Uuid
+  estado            EstadoPagoEntrenador @default(CANCELADO)
+  registradoPorId   String               @map("registrado_por") @db.Uuid
+  registradoEn      DateTime             @map("registrado_en") @db.Timestamptz(3)
+  anuladoPorId      String?              @map("anulado_por") @db.Uuid
+  anuladoEn         DateTime?            @map("anulado_en") @db.Timestamptz(3)
+  motivoAnulacion   String?              @map("motivo_anulacion")
+  claveIdempotencia String               @map("clave_idempotencia") @db.Uuid
+  actualizadoEn     DateTime             @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia       Academia        @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador     Usuario         @relation("PagoEntrenadorEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  registradoPor  Usuario         @relation("PagoEntrenadorRegistradoPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  anuladoPor     Usuario?        @relation("PagoEntrenadorAnuladoPor", fields: [academiaId, anuladoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  movimientoCaja MovimientoCaja? @relation(fields: [academiaId, movimientoCajaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, claveIdempotencia])
+  @@unique([academiaId, movimientoCajaId])
+  @@index([academiaId, entrenadorId, periodo])
+  @@map("pagos_entrenadores")
 }

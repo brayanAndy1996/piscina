@@ -365,6 +365,15 @@ export const PRIVILEGIOS_APP = Object.freeze(
         privilegio: 'UPDATE',
       }),
     ),
+    // Historia 019 (criterio 2): `pagos_entrenadores` (un pago se crea y se anula, sin cambiar su monto, su entrenador, su periodo, su fecha, su concepto, su origen, su movimiento de caja ni su academia: `SELECT`,
+    // `INSERT` y `UPDATE` solo de `estado` y las columnas de la anulación; sin `DELETE`).
+    { tabla: 'pagos_entrenadores', columna: null, privilegio: 'SELECT' },
+    { tabla: 'pagos_entrenadores', columna: null, privilegio: 'INSERT' },
+    ...['estado', 'anulado_por', 'anulado_en', 'motivo_anulacion', 'actualizado_en'].map((columna) => ({
+      tabla: 'pagos_entrenadores',
+      columna,
+      privilegio: 'UPDATE',
+    })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 

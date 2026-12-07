@@ -15,6 +15,7 @@
 // Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 42, M-2 y A8, aprobado por Bryan el 05/12/2026): la lista exacta suma `recuperaciones_cierre|vigente|UPDATE`. Nada se quitó.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 1 y A1, aprobado por Bryan el 05/12/2026): la lista exacta suma `clases_recuperables` (SELECT, INSERT y UPDATE solo de `usadas`, `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE; nunca `cantidad`, `fecha_limite`, `academia_id` ni `motivo`). `recuperaciones_agendadas` entra con la 018b. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): la lista exacta suma `recuperaciones_agendadas` (SELECT, INSERT y UPDATE solo de `estado`, `asistencia_id`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE; nunca `academia_id`, `clase_recuperable_id`, `alumno_id`, `clase_id`, `fecha`, `agendada_por` ni `agendada_en`). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): la lista exacta suma `pagos_entrenadores` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE; nunca `monto`, `entrenador_id`, `periodo`, `academia_id`, `fecha_pago`, `concepto`, `origen` ni `movimiento_caja_id`). No se quitó ni se cambió nada de lo anterior.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -255,6 +256,12 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('recuperaciones_agendadas', null, 'INSERT'),
   ...['estado', 'asistencia_id', 'cancelada_por', 'cancelada_en', 'motivo_cancelacion', 'actualizado_en'].map((c) =>
     efectivo('recuperaciones_agendadas', c, 'UPDATE'),
+  ),
+  // Historia 019, criterio 2: la lista exacta suma `pagos_entrenadores` (un pago se crea y se anula, pero su monto, su entrenador, su periodo, su fecha, su concepto, su origen, su movimiento de caja y su academia no cambian: SELECT, INSERT y UPDATE solo de `estado` y las columnas de la anulación; sin DELETE).
+  efectivo('pagos_entrenadores', null, 'SELECT'),
+  efectivo('pagos_entrenadores', null, 'INSERT'),
+  ...['estado', 'anulado_por', 'anulado_en', 'motivo_anulacion', 'actualizado_en'].map((c) =>
+    efectivo('pagos_entrenadores', c, 'UPDATE'),
   ),
 ];
 
