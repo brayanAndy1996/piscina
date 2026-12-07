@@ -341,6 +341,7 @@ kbd,
 }
 
 code {
+  overflow-wrap: anywhere;
   padding: 0.05rem 0.35rem;
   border-radius: 4px;
   background: var(--superficie);
@@ -780,5 +781,84 @@ footer.pie {
   div.peligro {
     break-inside: avoid;
     box-shadow: none;
+  }
+}
+
+/* ---------- Comandos para copiar y listas de verificación ---------- */
+
+pre.codigo {
+  position: relative;
+  margin: 0.7rem 0 1rem;
+  padding: 0.8rem 1rem 0.8rem 1rem;
+  overflow-x: auto;
+  border: 1px solid #0b1f2a;
+  border-radius: var(--radio);
+  background: #0f2733;
+  color: #e6f0f5;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+pre.codigo::before {
+  content: attr(data-lugar);
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #8fb3c4;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+pre.codigo code {
+  overflow-wrap: normal;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: inherit;
+}
+
+pre.codigo .com {
+  color: #8fb3c4;
+}
+
+ul.verificacion {
+  list-style: none;
+  margin: 0.6rem 0 1rem;
+  padding: 0;
+}
+
+ul.verificacion li {
+  position: relative;
+  margin: 0.3rem 0;
+  padding: 0.5rem 0.8rem 0.5rem 2.6rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+
+ul.verificacion li::before {
+  content: '☐';
+  position: absolute;
+  left: 0.8rem;
+  top: 0.4rem;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  color: var(--marca);
+}
+
+@media print {
+  pre.codigo {
+    border-color: #999;
+    background: #f2f2f2;
+    color: #000;
+  }
+
+  pre.codigo::before,
+  pre.codigo .com {
+    color: #555;
   }
 }

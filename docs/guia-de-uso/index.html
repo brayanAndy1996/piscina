@@ -17,7 +17,14 @@
       <label for="abrir-indice" class="boton-indice">☰ Índice de la guía</label>
       <div class="indice">
 
-      <h2>Empezar</h2>
+      <h2>Preparar tu PC</h2>
+        <ul>
+          <li><a href="#entorno-local">Entorno local (Windows)</a></li>
+          <li><a href="#entorno-datos">Datos de ejemplo</a></li>
+          <li><a href="#entorno-reiniciar">Empezar de cero</a></li>
+        </ul>
+
+        <h2>Empezar</h2>
       <ul>
         <li><a href="#inicio">Bienvenida</a></li>
         <li><a href="#primer-dia">Tu primer día</a></li>
@@ -136,6 +143,10 @@
               <td><span class="rol superadmin">Superadmin</span></td>
               <td><a href="#plataforma">Plataforma</a>.</td>
             </tr>
+            <tr>
+              <td><strong>Quien va a probar el sistema</strong> en su PC</td>
+              <td><a href="#entorno-local">Preparar tu PC</a>, y después el módulo de lo que quieras probar.</td>
+            </tr>
           </table>
         </div>
 
@@ -157,10 +168,777 @@
         </div>
       </section>
 
+      <section class="modulo" id="entorno-local">
+  <h2><span class="icono">🖥️</span> Preparar tu PC para probar el sistema</h2>
+  <p class="resumen">
+    Deja AquaGestión funcionando en tu computadora con Windows, con academias y alumnos de ejemplo ya cargados, para
+    probar cada módulo de esta guía sin riesgo. La primera vez son 8 pasos; después, solo unos comandos.
+  </p>
+  <div class="para-quien">
+    <span>Quién lo usa:</span> <span class="rol admin">Quien prueba el sistema (responsable del producto)</span>
+  </div>
+
+  <div class="regla">
+    <p>
+      <strong>Todo lo que hagas aquí es de práctica.</strong> Los datos de ejemplo son inventados y viven solo en tu PC:
+      la base de datos corre en Docker y únicamente tu computadora puede entrar a ella. Puedes borrar todo y empezar de
+      cero cuando quieras (ver <a href="#entorno-reiniciar">Empezar de cero</a>).
+    </p>
+  </div>
+
+  <h3>Qué vas a tener al terminar</h3>
+  <ul class="lista">
+    <li>La web en <code>http://localhost:5173</code> con el mensaje <strong>Sistema en línea</strong>.</li>
+    <li>
+      Dos academias de ejemplo, <strong>Los Delfines</strong> (con planes, clases, clientes, descuentos y más) y
+      <strong>Tiburones</strong> (vacía, para comprobar que una academia no ve los datos de otra).
+    </li>
+    <li>Un usuario de ejemplo por cada rol: administrador, secretaria, entrenador y alumno.</li>
+    <li>La cuenta del Superadmin para crear academias nuevas.</li>
+  </ul>
+
+  <h3>1. Programas que necesitas (se instalan una sola vez)</h3>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr>
+        <th>Programa</th>
+        <th>Para qué sirve</th>
+        <th>Dónde conseguirlo</th>
+      </tr>
+      <tr>
+        <td><strong>Git para Windows</strong></td>
+        <td>Descargar el proyecto y traer sus cambios</td>
+        <td><code>git-scm.com/download/win</code> (opciones por defecto)</td>
+      </tr>
+      <tr>
+        <td><strong>Node.js 22</strong> (22.22.3 o más nueva de la 22)</td>
+        <td>Ejecutar la API y la web</td>
+        <td><code>nodejs.org/dist/latest-v22.x/</code>, el instalador <code>…-x64.msi</code></td>
+      </tr>
+      <tr>
+        <td><strong>Docker Desktop</strong></td>
+        <td>Ejecutar PostgreSQL, la base de datos</td>
+        <td><code>docker.com/products/docker-desktop</code></td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="atencion">
+    <p>
+      <strong>Node.js 22, no la última.</strong> La portada de nodejs.org ofrece otra versión (la 24 o la 26) y con esa
+      el proyecto no instala. Si ya tienes Node con otra versión, desinstálalo desde
+      <span class="ruta">Configuración → Aplicaciones</span> y luego instala la 22.
+    </p>
+  </div>
+
+  <p>
+    Docker Desktop puede pedirte instalar WSL 2 o reiniciar la PC: acepta. Ábrelo y espera a que diga
+    <strong>Engine running</strong>. Si no arranca, activa la virtualización en la BIOS (suele llamarse Intel VT-x o
+    AMD-V). <strong>Docker Desktop tiene que estar abierto cada vez que uses el sistema.</strong>
+  </p>
+
+  <h4>Comprobar que todo quedó instalado</h4>
+  <p>Cierra PowerShell, ábrela otra vez (para que lea las versiones nuevas) y ejecuta:</p>
+  <pre class="codigo" data-lugar="PowerShell"><code>git --version
+node -v
+docker --version</code></pre>
+  <p>
+    <code>node -v</code> debe mostrar una versión que empiece por <code>v22</code> (por ejemplo <code>v22.22.3</code>).
+  </p>
+
+  <h3>2. Primera vez: dejar el sistema andando</h3>
+  <div class="consejo">
+    <p>
+      Usa <strong>PowerShell</strong>: escribe <code>PowerShell</code> en el buscador de Windows y ábrelo. No necesitas
+      ser administrador. Copia cada bloque, pégalo y pulsa Enter.
+    </p>
+  </div>
+
+  <ol class="pasos">
+    <li>
+      <strong>Descarga el proyecto.</strong>
+      <p>Crea la carpeta y clona el repositorio. La ruta es corta y sin espacios ni tildes, a propósito.</p>
+      <pre class="codigo" data-lugar="PowerShell"><code>New-Item -ItemType Directory -Force -Path C:\proyectos | Out-Null
+cd C:\proyectos
+git clone https://github.com/brayanAndy1996/piscina.git
+cd piscina</code></pre>
+      <p>Si el proyecto ya está descargado, no lo vuelvas a clonar: entra a la carpeta y salta a «Día a día».</p>
+    </li>
+    <li>
+      <strong>Crea tu archivo de configuración <code>.env</code>.</strong>
+      <pre class="codigo" data-lugar="PowerShell"><code>Copy-Item .env.example .env
+Test-Path .env</code></pre>
+      <p>
+        <code>Test-Path .env</code> debe responder <code>True</code>. Los valores de ejemplo ya funcionan con Docker:
+        no cambies nada por ahora. Ese archivo es solo tuyo y nunca se sube a GitHub.
+      </p>
+      <div class="peligro">
+        <p>
+          Si <code>.env</code> ya existe, <strong>no repitas</strong> <code>Copy-Item</code>: lo reemplazaría y perderías
+          tus cambios. Para traer variables nuevas usa <code>npm run env:completar</code> (ver «Día a día»).
+        </p>
+      </div>
+    </li>
+    <li>
+      <strong>Instala las dependencias.</strong>
+      <pre class="codigo" data-lugar="PowerShell"><code>npm ci</code></pre>
+      <p>
+        La primera vez tarda varios minutos y muestra muchas líneas: es normal. Terminó cuando vuelve a aparecer
+        <code>PS C:\proyectos\piscina&gt;</code>.
+      </p>
+    </li>
+    <li>
+      <strong>Enciende PostgreSQL.</strong> Con Docker Desktop abierto y diciendo <em>Engine running</em>:
+      <pre class="codigo" data-lugar="PowerShell"><code>docker compose up -d
+docker compose ps</code></pre>
+      <p>
+        La primera vez Docker descarga la imagen de PostgreSQL 16 y puede tardar. En el estado debe aparecer
+        <code>(healthy)</code>; si dice <code>starting</code>, espera unos segundos y repite
+        <code>docker compose ps</code>.
+      </p>
+    </li>
+    <li>
+      <strong>Prepara la base de datos y los datos de ejemplo.</strong>
+      <pre class="codigo" data-lugar="PowerShell"><code>npm run db:preparar</code></pre>
+      <p>Hace cuatro cosas, en orden, y es seguro repetirlo porque no borra nada:</p>
+      <ul class="lista">
+        <li>crea el rol <code>aquagestion_app</code>, con el que el sistema se conecta a la base;</li>
+        <li>crea las bases <code>aquagestion</code> (tu práctica) y <code>aquagestion_pruebas</code> (las pruebas automáticas);</li>
+        <li>aplica las migraciones, que arman las tablas;</li>
+        <li>carga los datos de ejemplo (ver <a href="#entorno-datos">Qué datos de ejemplo trae</a>).</li>
+      </ul>
+    </li>
+    <li>
+      <strong>Enciende el sistema.</strong>
+      <pre class="codigo" data-lugar="PowerShell"><code>npm run dev</code></pre>
+      <p>
+        Se abren tres procesos con los nombres <code>contratos</code>, <code>api</code> y <code>web</code>.
+        <strong>Deja esa ventana abierta</strong> mientras pruebas. Para apagar todo, pulsa
+        <kbd>Ctrl</kbd> + <kbd>C</kbd> en esa ventana; si Windows pregunta
+        <code>¿Terminar el trabajo por lotes (S/N)?</code>, responde <code>S</code>.
+      </p>
+    </li>
+    <li>
+      <strong>Abre el sistema en el navegador:</strong> <code>http://localhost:5173</code>.
+      <p>
+        Debes ver <strong>AquaGestión</strong> y, debajo, <strong>Sistema en línea</strong> con un punto verde. Si no
+        abre con <code>localhost</code>, prueba con <code>http://127.0.0.1:5173</code>.
+      </p>
+    </li>
+  </ol>
+
+  <figure class="maqueta">
+    <div class="maqueta-barra">http://localhost:5173</div>
+    <div class="maqueta-cuerpo">
+      <h5>AquaGestión</h5>
+      <div><span class="m-estado ok">● Sistema en línea</span></div>
+    </div>
+    <figcaption>Así se ve cuando la API y la base de datos responden. Si ves esto, ya puedes probar.</figcaption>
+  </figure>
+
+  <h4>Qué significa lo que muestra la página de inicio</h4>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr>
+        <th>Lo que muestra</th>
+        <th>Qué significa</th>
+        <th>Qué hacer</th>
+      </tr>
+      <tr>
+        <td>Comprobando el sistema…</td>
+        <td>Todavía consulta a la API.</td>
+        <td>Espera unos segundos y recarga la página.</td>
+      </tr>
+      <tr>
+        <td><span class="m-estado ok">Sistema en línea</span></td>
+        <td>La API y la base de datos responden.</td>
+        <td>Nada: todo está bien.</td>
+      </tr>
+      <tr>
+        <td><span class="m-estado pend">Sin conexión con la base de datos</span></td>
+        <td>La API responde, pero PostgreSQL no.</td>
+        <td>Abre Docker Desktop y ejecuta <code>docker compose up -d</code>.</td>
+      </tr>
+      <tr>
+        <td><span class="m-estado err">No se pudo contactar al servidor</span></td>
+        <td>La web no alcanza la API.</td>
+        <td>Mira la ventana de <code>npm run dev</code>; si se cerró, ejecútalo otra vez.</td>
+      </tr>
+    </table>
+  </div>
+
+  <h3>3. Entrar por primera vez</h3>
+  <p>El sistema tiene dos puertas de entrada distintas:</p>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr>
+        <th>Quién</th>
+        <th>Dirección</th>
+        <th>Con qué entra</th>
+      </tr>
+      <tr>
+        <td><span class="rol superadmin">Superadmin</span></td>
+        <td><code>http://localhost:5173/plataforma/ingresar</code></td>
+        <td>
+          El correo y la clave de <code>SUPERADMIN_CORREO</code> y <code>SUPERADMIN_CLAVE</code> de tu
+          <code>.env</code> (en el archivo de ejemplo: <code>superadmin@aquagestion.test</code> y
+          <code>clave-de-desarrollo-123</code>)
+        </td>
+      </tr>
+      <tr>
+        <td>Personal y alumnos de <strong>Delfines</strong></td>
+        <td><code>http://localhost:5173/a/delfines/ingresar</code></td>
+        <td>El DNI y la contraseña (ver la tabla de abajo)</td>
+      </tr>
+      <tr>
+        <td>Administrador de <strong>Tiburones</strong></td>
+        <td><code>http://localhost:5173/a/tiburones/ingresar</code></td>
+        <td>El DNI <code>10000001</code> y su contraseña</td>
+      </tr>
+    </table>
+  </div>
+
+  <h4>Usuarios de ejemplo</h4>
+  <p>
+    Los DNI y los nombres son inventados. <strong>La contraseña inicial de cada uno es su propio DNI</strong>, y el
+    sistema te pide cambiarla la primera vez que entras (ver <a href="#acceso">Ingreso y sesión</a>).
+  </p>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr>
+        <th>Academia</th>
+        <th>DNI</th>
+        <th>Rol</th>
+        <th>Nombre</th>
+      </tr>
+      <tr>
+        <td>delfines</td>
+        <td><code>10000001</code></td>
+        <td><span class="rol admin">Administrador</span></td>
+        <td>Rosa Alvarez Prado</td>
+      </tr>
+      <tr>
+        <td>delfines</td>
+        <td><code>10000002</code></td>
+        <td><span class="rol secretaria">Secretaria</span></td>
+        <td>Lucia Benites Rojas</td>
+      </tr>
+      <tr>
+        <td>delfines</td>
+        <td><code>10000003</code></td>
+        <td><span class="rol entrenador">Entrenador</span></td>
+        <td>Mario Castro Vega</td>
+      </tr>
+      <tr>
+        <td>delfines</td>
+        <td><code>10000005</code></td>
+        <td><span class="rol entrenador">Entrenador</span></td>
+        <td>Paula Fuentes Ibarra</td>
+      </tr>
+      <tr>
+        <td>delfines</td>
+        <td><code>10000004</code></td>
+        <td><span class="rol alumno">Alumno</span></td>
+        <td>Diego Delgado Soto</td>
+      </tr>
+      <tr>
+        <td>tiburones</td>
+        <td><code>10000001</code></td>
+        <td><span class="rol admin">Administrador</span></td>
+        <td>Elena Espinoza Luna</td>
+      </tr>
+    </table>
+  </div>
+
+  <figure class="maqueta">
+    <div class="maqueta-barra">http://localhost:5173/a/delfines/ingresar</div>
+    <div class="maqueta-cuerpo">
+      <h5>Academia de Natación Los Delfines</h5>
+      <div class="m-fila">
+        <label class="m-campo"><span>DNI</span><span>10000002</span></label>
+        <label class="m-campo"><span>Contraseña</span><span>••••••••</span></label>
+        <span class="m-boton">Ingresar</span>
+      </div>
+    </div>
+    <figcaption>
+      Entrando como la secretaria. La primera vez te lleva a «Cambiar contraseña» y no te deja ir a otra pantalla hasta
+      que la cambies.
+    </figcaption>
+  </figure>
+
+  <div class="regla">
+    <p>
+      <strong>El DNI <code>10000001</code> existe en las dos academias, y son dos cuentas distintas.</strong> En
+      AquaGestión el DNI es único <em>por academia</em>, no en todo el sistema. Úsalo para comprobar que Rosa (Delfines)
+      y Elena (Tiburones) no ven lo mismo.
+    </p>
+  </div>
+
+  <div class="consejo">
+    <p>
+      Abre una <strong>ventana privada</strong> (o un navegador distinto) para cada rol. Así puedes tener a la secretaria
+      y al administrador conectados a la vez, sin cerrar y abrir sesión cada vez.
+    </p>
+  </div>
+
+  <h3 id="entorno-datos">Qué datos de ejemplo trae</h3>
+  <p>
+    Todo esto lo carga <code>npm run db:preparar</code> en la academia <strong>Delfines</strong>. Repetirlo no duplica
+    nada ni cambia lo que hayas editado. <strong>Tiburones</strong> solo tiene su administrador, a propósito.
+  </p>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr>
+        <th>Qué</th>
+        <th>Datos de ejemplo</th>
+        <th>Para probar</th>
+      </tr>
+      <tr>
+        <td><strong>Planes</strong></td>
+        <td>«3 veces por semana» (12 clases, S/ 120.00) y «2 veces por semana» (8 clases, S/ 90.00)</td>
+        <td><a href="#planes">Planes</a></td>
+      </tr>
+      <tr>
+        <td><strong>Clases</strong></td>
+        <td>
+          Ocho clases de ejemplo, con los tres niveles. El lunes a las 18:00 hay dos clases en el mismo bloque, con
+          entrenadores distintos
+        </td>
+        <td><a href="#clases">Clases y aforo</a></td>
+      </tr>
+      <tr>
+        <td><strong>Clientes con solicitud</strong></td>
+        <td>
+          <code>AQ-SM0001</code> Valeria Mendoza Salas (<code>20000001</code>), con reserva vigente y un ajuste de monto
+          de ejemplo.<br />
+          <code>AQ-SM0002</code> Rodrigo Paredes Linares (<code>20000002</code>), con la reserva vencida.<br />
+          <code>AQ-SM0003</code> Mateo Quispe Rojas (<code>20000003</code>), menor de edad con su apoderada Rosa Rojas
+          Vega.
+        </td>
+        <td><a href="#solicitudes">Solicitudes y cobro</a></td>
+      </tr>
+      <tr>
+        <td><strong>Yape pendiente</strong></td>
+        <td>
+          El comprobante de Mateo Quispe (operación <code>00123456</code>), esperando que lo apruebes o rechaces. La
+          imagen es generada, sin datos reales
+        </td>
+        <td><a href="#pagos">Verificación de pagos</a></td>
+      </tr>
+      <tr>
+        <td><strong>Datos de pago</strong></td>
+        <td>Un Yape de ejemplo (<code>987000333</code>) y una cuenta bancaria de ejemplo</td>
+        <td><a href="#configuracion">Configuración</a></td>
+      </tr>
+      <tr>
+        <td><strong>Códigos de descuento</strong></td>
+        <td>
+          <code>BIENVENIDA10</code> (10 %, todo 2026 y 2027) y <code>VERANO20</code> (S/ 20, de enero a marzo de 2027,
+          solo el plan de 3 veces por semana)
+        </td>
+        <td><a href="#descuentos">Descuentos</a></td>
+      </tr>
+      <tr>
+        <td><strong>Caja</strong></td>
+        <td>Una caja ya cerrada del 02/11/2026, con un egreso y un sobrante pequeño. No hay ninguna caja abierta</td>
+        <td><a href="#caja">Caja</a> e <a href="#historial-cajas">Historial</a></td>
+      </tr>
+      <tr>
+        <td><strong>Clases particulares</strong></td>
+        <td>
+          Una autorizada para Valeria (15/01/2027) y otra recién creada para Rodrigo (16/01/2027)
+        </td>
+        <td><a href="#clases-particulares">Clases particulares</a></td>
+      </tr>
+      <tr>
+        <td><strong>Día de cierre</strong></td>
+        <td>
+          Un feriado el lunes 18/01/2027, con una recuperación asignada el sábado 23/01/2027 a las 10:00
+        </td>
+        <td><a href="#dias-cierre">Días de cierre</a></td>
+      </tr>
+      <tr>
+        <td><strong>Clases recuperables</strong></td>
+        <td>
+          Camila Huamán Torres (<code>20000004</code>), con la mensualidad vencida, 2 clases habilitadas y una
+          recuperación agendada
+        </td>
+        <td><a href="#recuperables">Clases recuperables</a></td>
+      </tr>
+      <tr>
+        <td><strong>Pagos a entrenadores</strong></td>
+        <td>
+          A Mario Castro Vega: «Sueldo de octubre» y «Sueldo de noviembre» (S/ 1200.00 cada uno, ya pagados) y un
+          «Adelanto de noviembre» (S/ 1500.00) anulado por «Monto equivocado»
+        </td>
+        <td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td>
+      </tr>
+      <tr>
+        <td><strong>Configuración</strong></td>
+        <td>Teléfono de la academia: <code>+51 999 000 111</code></td>
+        <td><a href="#configuracion">Configuración</a></td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="atencion">
+    <p>
+      <strong>Fíjate en las fechas.</strong> Los clientes y las matrículas de ejemplo son del <em>mes en curso</em>; pero
+      las clases particulares, el feriado y la recuperación usan fechas fijas de <strong>enero de 2027</strong>. Si
+      pruebas mucho después, algunas pantallas mostrarán esas fechas como pasadas.
+    </p>
+  </div>
+
+  <h3>4. Un recorrido para probar todo, en orden</h3>
+  <p>
+    Este orden evita tropezar con las reglas del sistema (por ejemplo, que no se cobra con la caja cerrada). Cada paso
+    remite al módulo que lo explica.
+  </p>
+  <ol class="pasos">
+    <li>
+      <strong>Superadmin: crea una academia de prueba</strong> en <code>/plataforma/ingresar</code>, suspéndela y
+      reactívala.
+      <p>Ver <a href="#plataforma">Plataforma</a>.</p>
+    </li>
+    <li>
+      <strong>Administradora (<code>10000001</code>): revisa la configuración.</strong> Mira Configuración, Planes y
+      Clases.
+      <p>Ver <a href="#configuracion">Configuración</a>, <a href="#planes">Planes</a> y <a href="#clases">Clases</a>.</p>
+    </li>
+    <li>
+      <strong>Secretaria (<code>10000002</code>): abre la caja del día.</strong>
+      <p>
+        Sin caja abierta no se puede cobrar. Hazlo antes de los pasos siguientes. Ver <a href="#caja">Caja del día</a>.
+      </p>
+    </li>
+    <li>
+      <strong>Cobra en efectivo la solicitud <code>AQ-SM0001</code>.</strong> Al confirmarse el pago, Valeria pasa de
+      cliente a alumna, con su usuario y su carnet.
+      <p>Ver <a href="#solicitudes">Solicitudes y cobro</a>. Desde ahí también puedes ver el ticket.</p>
+    </li>
+    <li>
+      <strong>Aprueba el Yape de Mateo Quispe (<code>AQ-SM0003</code>)</strong> en «Pagos por verificar».
+      <p>Ver <a href="#pagos">Verificación de pagos</a>. El monto entra a la caja que abriste en el paso 3.</p>
+    </li>
+    <li>
+      <strong>Mira el carnet de un alumno nuevo</strong> en «Alumnos y carnets»: descárgalo en PDF y prueba
+      «Regenerar QR».
+      <p>Ver <a href="#carnet">Carnet digital con QR</a>.</p>
+    </li>
+    <li>
+      <strong>Marca la asistencia con el QR</strong> durante la hora de una clase.
+      <p>
+        Solo se marca mientras dura la clase. En Delfines hay una clase de Básico a las 18:00 de lunes a viernes: inscribe
+        y cobra antes, y marca entre las 18:00 y las 19:00. Ver <a href="#asistencia">Asistencia</a>.
+      </p>
+    </li>
+    <li>
+      <strong>Entra como alumno</strong> y revisa «Mi carnet», tu mensualidad y tu asistencia.
+      <p>Ver <a href="#mi-panel">Panel del alumno y apoderado</a>.</p>
+    </li>
+    <li>
+      <strong>Entra como entrenador (<code>10000003</code>)</strong>: mira «Mi horario» y evalúa a un alumno.
+      <p>Ver <a href="#entrenador">Panel del entrenador</a> y <a href="#evaluaciones">Evaluaciones</a>.</p>
+    </li>
+    <li>
+      <strong>Prueba la inscripción como cliente</strong>, en una ventana privada, desde
+      <code>http://localhost:5173/a/delfines/inscripcion</code>.
+      <p>Ver <a href="#inscripcion">Inscripción en línea</a> y <a href="#seguimiento">Seguimiento</a>.</p>
+    </li>
+    <li>
+      <strong>Cierra la caja</strong> contando el efectivo y revisa el historial y su PDF.
+      <p>Ver <a href="#caja">Caja del día</a> y <a href="#historial-cajas">Historial de cajas</a>.</p>
+    </li>
+  </ol>
+
+  <h4>Probar el QR: lectora y cámara</h4>
+  <ul class="lista">
+    <li>
+      <strong>Cámara:</strong> el navegador pide permiso la primera vez. La cámara solo funciona desde
+      <code>localhost</code> o con HTTPS, así que entra siempre por <code>http://localhost:5173</code>; con la IP de la
+      PC no se activa.
+    </li>
+    <li>
+      <strong>Lectora USB:</strong> escribe como un teclado, así que debe tener la <em>misma distribución de teclado</em>
+      que tu PC. Para comprobarlo, abre el Bloc de notas y lee un QR: debe aparecer <code>AQ1:</code> seguido de 43
+      caracteres, sin espacios ni símbolos raros.
+    </li>
+    <li>Sin lectora ni cámara, usa «Buscar alumno» y «Registrar asistencia»: marca de forma manual.</li>
+  </ul>
+
+  <h3>5. Día a día: volver a trabajar</h3>
+  <p>Cada vez que vuelvas a probar, abre PowerShell y ejecuta, en este orden:</p>
+  <pre class="codigo" data-lugar="PowerShell"><code>cd C:\proyectos\piscina
+git pull
+npm ci
+npm run env:completar
+docker compose up -d
+npm run db:migrar
+npm run dev</code></pre>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr>
+        <th>Comando</th>
+        <th>Qué hace</th>
+      </tr>
+      <tr>
+        <td><code>git pull</code></td>
+        <td>Trae los cambios nuevos del repositorio.</td>
+      </tr>
+      <tr>
+        <td><code>npm ci</code></td>
+        <td>Instala las dependencias exactas del proyecto. Si no hubo cambios, solo tarda más.</td>
+      </tr>
+      <tr>
+        <td><code>npm run env:completar</code></td>
+        <td>Agrega a tu <code>.env</code> las variables nuevas, si las hay. No cambia las que ya tienes.</td>
+      </tr>
+      <tr>
+        <td><code>docker compose up -d</code></td>
+        <td>Enciende PostgreSQL. Si ya estaba encendido, no pasa nada.</td>
+      </tr>
+      <tr>
+        <td><code>npm run db:migrar</code></td>
+        <td>Aplica las migraciones nuevas a tu base de práctica. Si no hay ninguna, lo dice y no cambia nada.</td>
+      </tr>
+      <tr>
+        <td><code>npm run dev</code></td>
+        <td>Enciende la API y la web.</td>
+      </tr>
+    </table>
+  </div>
+  <p>
+    Al terminar, pulsa <kbd>Ctrl</kbd> + <kbd>C</kbd> en la ventana de <code>npm run dev</code>. Puedes dejar
+    PostgreSQL encendido o apagarlo con <code>docker compose stop</code>.
+  </p>
+  <div class="consejo">
+    <p>
+      <strong>Cuando llegue una historia nueva</strong>, el repositorio trae sus datos de ejemplo. Después de
+      <code>git pull</code> y <code>npm run db:migrar</code>, ejecuta <code>npm run db:semilla</code>: es seguro repetirlo
+      y no cambia las contraseñas ni lo que hayas editado.
+    </p>
+  </div>
+
+  <h3 id="entorno-reiniciar">Empezar de cero</h3>
+  <p>
+    Si algo quedó desordenado de tanto probar, o quieres volver a ver los datos de ejemplo como al principio, borra la
+    base y créala de nuevo:
+  </p>
+  <pre class="codigo" data-lugar="PowerShell"><code>docker compose down -v
+docker compose up -d
+npm run db:preparar</code></pre>
+  <div class="peligro">
+    <p>
+      <strong>Esto borra todos los datos</strong> de tu base de práctica y de la de pruebas (alumnos, cobros, cajas, lo
+      que hayas creado). No borra el código del proyecto. Sin <code>-v</code>, <code>docker compose down</code> solo apaga
+      el contenedor y conserva los datos.
+    </p>
+  </div>
+  <p>
+    Las contraseñas vuelven a ser el DNI de cada usuario, y las academias que creaste a mano desaparecen. Si tuviste que
+    cambiar tu <code>.env</code>, se conserva: no está dentro de la base.
+  </p>
+
+  <h3>6. Pruebas automáticas</h3>
+  <p>
+    El proyecto trae pruebas que revisan el sistema por ti. No las necesitas para usar la guía, pero sirven para
+    comprobar que todo sigue funcionando después de traer cambios.
+  </p>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr>
+        <th>Comando</th>
+        <th>Qué prueba</th>
+        <th>Qué necesita</th>
+      </tr>
+      <tr>
+        <td><code>npm run test:unit</code></td>
+        <td>Lo que no usa la base de datos</td>
+        <td>Nada más</td>
+      </tr>
+      <tr>
+        <td><code>npm test</code></td>
+        <td>Todo, incluida la base de datos. Es la más completa y tarda bastante</td>
+        <td>Docker encendido y <code>npm run db:preparar</code> hecho</td>
+      </tr>
+      <tr>
+        <td><code>npm run e2e</code></td>
+        <td>El sistema entero dentro de un navegador real (Chromium)</td>
+        <td>Instalar el navegador una vez: <code>npx playwright install chromium</code></td>
+      </tr>
+    </table>
+  </div>
+  <p>
+    Las pruebas del navegador usan otros puertos (3100 y 5180), así que puedes dejar <code>npm run dev</code> abierto
+    mientras corren. Otros comandos útiles: <code>npm run lint</code> (revisa el código),
+    <code>npm run typecheck</code> (revisa los tipos) y <code>npm run build</code> (compila todo).
+  </p>
+
+  <h3>Lista de verificación: ¿ya está todo listo?</h3>
+  <ul class="verificacion">
+    <li><code>node -v</code> muestra una versión 22.</li>
+    <li>Docker Desktop dice <em>Engine running</em> y <code>docker compose ps</code> muestra <code>(healthy)</code>.</li>
+    <li><code>Test-Path .env</code> responde <code>True</code>.</li>
+    <li><code>npm run db:preparar</code> terminó sin errores.</li>
+    <li><code>http://localhost:5173</code> dice <strong>Sistema en línea</strong>.</li>
+    <li>Entras como superadmin en <code>/plataforma/ingresar</code> y ves <em>delfines</em> y <em>tiburones</em>.</li>
+    <li>Entras como la secretaria en <code>/a/delfines/ingresar</code> y llegas a <strong>Cambiar contraseña</strong>.</li>
+  </ul>
+
+  <h3>Preguntas frecuentes</h3>
+
+  <details class="faq">
+    <summary>Docker dice «error during connect» o la web muestra «Sin conexión con la base de datos»</summary>
+    <div>
+      <p>
+        Docker Desktop está apagado. Ábrelo, espera a que diga <em>Engine running</em> y ejecuta
+        <code>docker compose up -d</code>. Comprueba con <code>docker compose ps</code> que aparece
+        <code>(healthy)</code> y recarga la web.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>El puerto 5432 está ocupado</summary>
+    <div>
+      <p>
+        Suele pasar si hay un PostgreSQL instalado en Windows. Usa otro puerto, por ejemplo el 5433: abre
+        <code>.env</code> con <code>notepad .env</code>, cambia <code>POSTGRES_PUERTO=5432</code> por
+        <code>POSTGRES_PUERTO=5433</code> y, en <code>DATABASE_URL</code>, <code>DATABASE_URL_PRUEBAS</code> y
+        <code>DATABASE_URL_APP</code>, cambia <code>:5432/</code> por <code>:5433/</code>. Guarda, y ejecuta
+        <code>docker compose up -d</code> y <code>npm run db:preparar</code>.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>«Un puerto ya está en uso» al ejecutar npm run dev (5173 o 3000)</summary>
+    <div>
+      <p>
+        Suele ser otra ventana de <code>npm run dev</code> que quedó abierta: ciérrala con
+        <kbd>Ctrl</kbd> + <kbd>C</kbd>. Si no es eso, cambia <code>PUERTO_WEB</code> o <code>PUERTO_API</code> en
+        <code>.env</code> y usa el puerto nuevo en el navegador.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>npm ci se detiene con «EBADENGINE» o «Unsupported engine»</summary>
+    <div>
+      <p>
+        Tienes una versión de Node.js que no es la 22. Instala la 22 (ver el paso 1), cierra PowerShell y ábrela otra vez,
+        y vuelve a instalar las dependencias:
+      </p>
+      <pre class="codigo" data-lugar="PowerShell"><code>Remove-Item -Recurse -Force node_modules
+npm ci</code></pre>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>PowerShell dice que la ejecución de scripts está deshabilitada (npm.ps1)</summary>
+    <div>
+      <p>Se arregla una sola vez, sin ser administrador:</p>
+      <pre class="codigo" data-lugar="PowerShell"><code>Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force</code></pre>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>«Falta el rol aquagestion_app»</summary>
+    <div>
+      <p>
+        Comprueba que Docker está encendido y que <code>docker compose ps</code> muestra <code>(healthy)</code>, y
+        ejecuta <code>npm run db:preparar</code>.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>Entro con el DNI y me dice «DNI o contraseña incorrectos»</summary>
+    <div>
+      <p>
+        Revisa que el DNI tenga 8 números y que uses la contraseña inicial (el DNI) si nunca la cambiaste. Si ni los
+        usuarios de ejemplo entran, ejecuta <code>npm run db:semilla</code>. Y recuerda: un cliente que todavía no pagó
+        <strong>no tiene cuenta</strong>; la cuenta se crea cuando se confirma su pago.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>«La cuenta está bloqueada por varios intentos fallidos…»</summary>
+    <div>
+      <p>
+        Cinco intentos fallidos seguidos bloquean la cuenta 15 minutos. Espera, o entra como administrador o secretaria y
+        restablece la contraseña (eso la desbloquea). Ver <a href="#usuarios">Usuarios y claves</a>.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>«Hiciste demasiados intentos. Espera un minuto.»</summary>
+    <div>
+      <p>
+        Hay un límite de 10 ingresos por minuto desde una misma red. Espera un minuto y vuelve a intentar.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>La API no arranca y menciona «sharp» o «ALMACEN_DIRECTORIO»</summary>
+    <div>
+      <p>
+        Con <strong>sharp</strong>: vuelve a ejecutar <code>npm ci</code> sin ninguna opción que omita las dependencias
+        opcionales (<code>--omit=optional</code>), y revisa que <code>node -v</code> sea 22. Con
+        <strong>ALMACEN_DIRECTORIO</strong>: abre <code>.env</code>, corrige o borra esa línea (por defecto las fotos se
+        guardan en <code>backend\almacenamiento</code>) y ejecuta <code>npm run dev</code> otra vez.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>«El rol aquagestion_app no es seguro»</summary>
+    <div>
+      <p>
+        Mientras siga así, el sistema se niega a atender datos, a propósito: protege que cada academia vea solo lo suyo.
+        En tu PC, lo más simple es <a href="#entorno-reiniciar">empezar de cero</a>, que vuelve a crear el rol bien.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>Falla la prueba de nombres con acentos (la base no está en UTF-8)</summary>
+    <div>
+      <p>
+        Las bases deben tener un locale UTF-8. Si alguna salió con <code>C</code> o <code>POSIX</code>, la forma más simple
+        de corregirlo es <a href="#entorno-reiniciar">empezar de cero</a>. No cambies el locale a mano.
+      </p>
+    </div>
+  </details>
+
+  <details class="faq">
+    <summary>Git rechaza un commit</summary>
+    <div>
+      <p>
+        El mensaje dice qué archivo y qué regla falló. Si es de <em>formato</em>, se corrige solo: vuelve a confirmar. Si
+        es de <em>lint</em>, corrige lo que indica. Si es de <em>pruebas protegidas</em>, no edites esos archivos y pide
+        ayuda. No uses <code>--no-verify</code>.
+      </p>
+    </div>
+  </details>
+
+  <div class="consejo">
+    <p>
+      Si ninguna de estas respuestas te sirve, la sección «Problemas frecuentes» de
+      <code>docs/guia-local-windows.md</code> tiene más casos, con más detalle.
+    </p>
+  </div>
+
+  <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
+</section>
+
       <section class="modulo" id="primer-dia">
         <h2><span class="icono">🚀</span> Tu primer día</h2>
         <p class="resumen">
-          Una academia nueva se deja lista en este orden. Cada paso remite al módulo que lo explica.
+          Una academia nueva se deja lista en este orden. ¿Todavía no tienes el sistema en tu PC? Empieza por <a href="#entorno-local">Preparar tu PC</a>. Cada paso remite al módulo que lo explica.
         </p>
 
         <ol class="pasos">
