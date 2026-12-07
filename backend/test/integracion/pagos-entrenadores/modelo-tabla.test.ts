@@ -1,4 +1,7 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// A3 (019), aprobado por Bryan el 07/12/2026: las dos pruebas de RLS del bloque «como dueño y como app» se saltan su variante «propietario» cuando el dueño de la base
+// es superusuario (la integración continua): PostgreSQL nunca aplica la RLS a un superusuario, aunque esté forzada. La variante «app» corre en todos los entornos y la
+// de «propietario», donde el dueño no es superusuario. No cambia ninguna aserción.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -39,6 +42,7 @@ import {
   TRIGGER_COHERENTE,
 } from '../../utilidades/pagos-entrenadores';
 import { problemasDeLaPolitica } from '../../utilidades/politicas';
+import { esSuperusuario } from '../../utilidades/ronda5';
 import { type UsuarioDePrueba } from '../../utilidades/usuarios';
 
 // Criterio 2 (crítico, RN-31, RN-35, 9.1, D-23): la migración `<marca>_pagos_entrenadores` crea los tipos `origen_pago_entrenador` (`DESDE_CAJA`, `EXTERNO`) y
@@ -59,6 +63,11 @@ import { type UsuarioDePrueba } from '../../utilidades/usuarios';
 // trigger. Los dos triggers y el rechazo de lo que los CHECK dejan pasar están en `modelo-triggers.test.ts`.
 
 const ROLES: readonly RolPruebas[] = ['propietario', 'app'];
+
+/** A3: a un dueño superusuario PostgreSQL no le aplica la RLS, ni forzada; con él, estas pruebas no pueden observarla. */
+const MOTIVO_SIN_RLS =
+  'el dueño de la base es superusuario y PostgreSQL no le aplica la RLS: corre como app y donde el dueño no lo es';
+const duenoSinRls = async (rol: RolPruebas): Promise<boolean> => rol === 'propietario' && (await esSuperusuario());
 
 describe('criterio 2: la tabla y sus tipos existen', () => {
   it('criterio 2: pagos_entrenadores, origen_pago_entrenador y estado_pago_entrenador están en public (la migración de la 019 está aplicada)', async () => {
@@ -714,7 +723,10 @@ describe.each(ROLES)('criterio 2: CHECK, únicos y llaves de pagos_entrenadores,
     expect(await leerPagoEntrenador(e.A.id, pago.id)).toEqual(antes);
   });
 
-  it('criterio 2: con el contexto de A, un INSERT con la academia B se rechaza con 42501 (RLS) y B no gana ninguna fila', async () => {
+  it('criterio 2: con el contexto de A, un INSERT con la academia B se rechaza con 42501 (RLS) y B no gana ninguna fila', async ({
+    skip,
+  }) => {
+    if (await duenoSinRls(rol)) skip(MOTIVO_SIN_RLS);
     const antesB = await leerPagosEntrenadores(e.B.id);
 
     const error = await errorDe(insertar(filaDePagoExterno(entrenadorB.id, e.adminB.id, { academia_id: e.B.id })));
@@ -723,7 +735,8 @@ describe.each(ROLES)('criterio 2: CHECK, únicos y llaves de pagos_entrenadores,
     expect(await leerPagosEntrenadores(e.B.id)).toEqual(antesB);
   });
 
-  it('criterio 2: con la academia A en el contexto, ninguna fila de B se lee ni se cambia', async () => {
+  it('criterio 2: con la academia A en el contexto, ninguna fila de B se lee ni se cambia', async ({ skip }) => {
+    if (await duenoSinRls(rol)) skip(MOTIVO_SIN_RLS);
     const deA = await sembrarPagoExterno(e.A.id, entrenador.id, e.adminA.id);
     const deB = await sembrarPagoExterno(e.B.id, entrenadorB.id, e.adminB.id);
     const antesB = await leerPagosEntrenadores(e.B.id);
