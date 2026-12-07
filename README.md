@@ -494,7 +494,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Dos migraciones:** `20261210120000_concepto_pago_entrenador` y `20261210120100_pagos_entrenadores`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae tres pagos externos de ejemplo a Mario Castro Vega: dos cancelados (octubre y noviembre de 2026) y uno anulado.
 - **API nueva:** `GET` y `POST /api/pagos-entrenadores` y `POST /api/pagos-entrenadores/{id}/anulacion`, solo para el administrador; `GET /api/mis-pagos`, solo para el entrenador, que ve sus propios pagos.
 - **Lo que todavía no trae:** el recibo en PDF del pago (opcional en HU-39, DR-8) y el reporte R14 exportable (Fase 3). No hay pagos por Yape o transferencia: RN-31 dice efectivo. La deuda de la 019 está en `specs/backlog.md`, en la nota de la 019.
-- **Cómo probarla en tu PC:** con `npm run dev` encendido, entra como administrador con el DNI `10000001` y abre **Pagos a entrenadores**. Para un pago desde caja, abre antes la caja de hoy en **Caja**. Con el DNI `10000003` (Mario Castro Vega), el entrenador ve sus pagos en **Mis pagos**. La guía de Windows todavía no tiene el paso a paso de esta historia. Todavía no está probada en la PC de Windows de Bryan.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los pagos a entrenadores» en la guía: el administrador `10000001` registra y anula pagos, y el entrenador `10000003` (Mario Castro Vega) los ve en **Mis pagos**. Todavía no está probada en la PC de Windows de Bryan.
 
 ## Cómo levantarlo en Windows
 

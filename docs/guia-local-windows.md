@@ -630,11 +630,11 @@ Lo que ves en `/panel` depende del rol:
 - **Administrador:** **Solicitudes de inscripción** (cobro y ajuste de monto, ver "Probar el cobro en efectivo, el ajuste y el ticket") y **Nueva inscripción** (ver "Probar la foto y el panel de
   solicitudes"), **Caja** (ver "Probar la caja del día"), **Usuarios** (el personal), **Restablecer contraseña**,
   **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Configuración** (la configuración de la academia, más abajo) y **Planes** y **Clases y horarios** (ver "Probar planes y
-  clases"). En **Usuarios** puedes crear, desactivar,
+  clases"). **Pagos a entrenadores** (ver "Probar los pagos a entrenadores"). En **Usuarios** puedes crear, desactivar,
   reactivar y restablecer al personal. No puedes desactivar ni restablecer tu propia cuenta.
 - **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
   **Restablecer contraseña**, solo para alumnos.
-- **Entrenador:** **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno (ver "Ver el panel del entrenador"), y **Cambiar contraseña**. Las demás pantallas llegan con sus historias.
+- **Entrenador:** **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno (ver "Ver el panel del entrenador"), **Mis pagos** (ver "Probar los pagos a entrenadores"), y **Cambiar contraseña**. Las demás pantallas llegan con sus historias.
 - **Alumno:** su panel (**Mis datos**, **Mi mensualidad** y **Mi asistencia**, ver "Probar el panel del alumno"), **Cambiar contraseña** y **Mi carnet** (ver "Probar el carnet y el QR"). Las demás pantallas llegan con sus historias.
 
 Quién restablece a quién: el administrador, a cualquier usuario de su academia menos a sí mismo; la secretaria, solo a
@@ -1703,6 +1703,52 @@ npm run dev
 
 - Las pruebas automáticas de la agenda corren con `npm test` (necesita PostgreSQL) y con `npm run e2e`. El E2E siembra su propia academia por SQL (`e2e/utilidades/sembrar-recuperaciones-agendadas.ts`) y no usa los datos de la semilla.
 - Las reglas de la base (una sola recuperación agendada por alumno y día, y que `usadas` nunca pase de la cantidad) las cubren las pruebas de integración, no la web.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar los pagos a entrenadores
+
+La historia 019 (HU-39) deja al administrador registrar, en **Pagos a entrenadores**, lo que se pagó en efectivo a un entrenador. Un pago sale de la caja del día (**Desde caja**: resta del efectivo y queda en el cierre) o se registra por fuera de ella (**Externo**: no toca la caja). Un pago no se edita ni se borra: se anula con un motivo. El entrenador lo ve en **Mis pagos** como «Cancelado» (ya se le pagó) o «Anulado». El sistema no calcula sueldos: el monto lo escribes tú. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 019 tiene dos migraciones nuevas: `20261210120000_concepto_pago_entrenador` (agrega el egreso `PAGO_ENTRENADOR` a la caja) y `20261210120100_pagos_entrenadores` (la tabla de pagos y sus reglas). Sí hace falta volver a correrlas: `npm run db:preparar` las aplica a las dos bases, la de desarrollo y la de pruebas, y después corre la semilla. Si solo quieres la de desarrollo, `npm run db:migrar` aplica las migraciones y `npm run db:semilla` corre la semilla. Para `npm test`, que usa la base de pruebas, hace falta `npm run db:preparar`.
+- Hace falta `npm ci` porque `schema.prisma` cambió. Esta historia no añade variables a `.env.example`, así que `npm run env:completar` no cambia nada.
+- La semilla agrega a `delfines` tres pagos de ejemplo de Mario Castro Vega (DNI `10000003`). «Sueldo de octubre» y «Sueldo de noviembre», de octubre y noviembre de 2026, están **Cancelados** y tienen origen **Externo**; «Adelanto de noviembre» está **Anulado**, con el motivo «Monto equivocado». La semilla no abre ninguna caja: la de hoy la abres tú. Repetir la semilla no los duplica ni cambia los que ya existen.
+
+**1. Entrar como administrador.** Abre **http://localhost:5173/a/delfines/ingresar** y entra como el administrador (DNI `10000001`), como en «Entrar como usuario de una academia». En el inicio del panel, pulsa **Pagos a entrenadores**. Por omisión, la lista va desde 11 meses atrás hasta el mes siguiente, así que aparecen los tres pagos de ejemplo. Los de octubre y noviembre de 2026 dicen **Cancelado**, con origen **Externo**. El de noviembre dice **Anulado**, con la línea «Anulado por Rosa Alvarez Prado el …» y el motivo «Monto equivocado».
+
+**2. Sin caja abierta, un pago desde caja no se registra.** Antes de abrir la caja de hoy, pulsa **Registrar pago**. Elige a **Mario Castro Vega** y, en **Origen del pago**, **Desde caja**. El diálogo dice **No hay caja abierta.**, pero no te bloquea. Pulsa **Revisar el pago** y luego **Confirmar y registrar**. El sistema lo rechaza: vuelves al formulario con tus datos y, al pie, aparece «No hay caja abierta. Abre la caja del día para pagar desde caja o registra el pago como «Externo».». No aparece ningún pago nuevo. Pulsa **Volver** para cerrar el diálogo.
+
+**3. Registrar un pago externo.** Pulsa **Registrar pago** y completa **Entrenador** (Mario Castro Vega), **Periodo (mes y año)** (ya viene el mes actual, diciembre de 2026), **Monto (S/)** `1200.00`, **Concepto** `Sueldo de diciembre` y **Origen del pago** **Externo**. Con «Externo» aparece **Fecha del pago**, que ya trae hoy y no admite fechas futuras. Pulsa **Revisar el pago**: el resumen dice que el pago no toca la caja. Pulsa **Confirmar y registrar**. El aviso dice «Pago registrado: S/ 1,200.00 a Mario Castro Vega (periodo diciembre 2026).», y el pago aparece como **Cancelado**, con origen **Externo**.
+
+**4. Abrir la caja y pagar desde caja.** En el inicio del panel, pulsa **Caja**. En **Abrir caja**, escribe `500.00` en **Monto inicial (S/)** y pulsa **Abrir caja**. Vuelve a **Pagos a entrenadores**, pulsa **Registrar pago** y elige a Mario Castro Vega, el periodo **enero de 2027** (el mes siguiente se admite, para un adelanto), **Monto (S/)** `300.00`, **Concepto** `Adelanto de enero` y **Origen del pago** **Desde caja**. El diálogo muestra «Caja del 07/12 abierta · efectivo disponible S/ 500.00», con la fecha de hoy. Pulsa **Revisar el pago**: en el resumen, **Fecha** dice «La de la caja (hoy)». Pulsa **Confirmar y registrar**: el aviso dice «Pago registrado: S/ 300.00 a Mario Castro Vega (periodo enero 2027).».
+
+Ahora mira **Caja**: el **Efectivo esperado** baja a S/ 200.00, y la lista de movimientos muestra **Pago a entrenador: Mario Castro Vega (01/2027)** y, en rojo, S/ 300.00.
+
+**5. Cerrar la caja y ver el egreso en el cierre.** En **Caja**, pulsa **Cerrar caja**, escribe `200.00` en **Efectivo contado (S/)** y confirma. Como no hay diferencia, no hace falta observación. Luego, en **Historial de caja** (`/panel/cajas`), abre la **Caja del 07/12/2026** y pulsa **Descargar PDF** en el **Cierre 1**. El detalle y el PDF muestran el egreso **Pago a entrenador: Mario Castro Vega (01/2027)**, y en el PDF la columna de comprobante dice «Sin comprobante».
+
+**6. Anular un pago con motivo.** En **Pagos a entrenadores**, en la tarjeta de **Adelanto de enero**, pulsa **Anular**. En **Anular pago**, escribe el **Motivo de la anulación** (de 3 a 200 caracteres), por ejemplo `Monto equivocado de prueba`, y pulsa **Confirmar anulación**. El aviso dice «Pago anulado: S/ 300.00 a Mario Castro Vega (periodo enero 2027).». La tarjeta pasa a **Anulado**, con el monto tachado y la línea «Anulado por …» con el motivo. El diálogo avisa que, como salió de la caja, su egreso se queda en ella. En el historial de caja, el egreso sigue en el cierre. Si el dinero vuelve al cajón, el cierre mostrará un sobrante que se explica en la observación.
+
+**7. Entrar como el entrenador: Mis pagos.** Entra en **http://localhost:5173/a/delfines/ingresar** como Mario Castro Vega (DNI `10000003`). La contraseña inicial es el mismo DNI; sigue el paso 3 de «Entrar como usuario de una academia» para cambiarla. En el inicio del panel pulsa **Mis pagos**; el entrenador no tiene **Pagos a entrenadores**. Ves sus cinco pagos: «Sueldo de diciembre», «Sueldo de noviembre» y «Sueldo de octubre», como **Cancelado**; y «Adelanto de enero» y «Adelanto de noviembre», como **Anulado**, con el monto tachado. Cada uno muestra el concepto, el periodo, la fecha de pago y el monto. No dice de dónde salió el dinero (caja o externo), quién lo registró ni el motivo de la anulación.
+
+**8. Avisos y errores que puedes provocar.** La web los muestra en el formulario o junto al campo:
+
+- **Caja de hoy cerrada:** el formulario dice «La caja del 07/12 está cerrada. Para pagar desde caja, hay que reabrirla; o registra el pago como «Externo».». Al confirmar, el sistema responde como en el paso 2.
+- **Monto mayor que el efectivo disponible**, con la caja abierta: el aviso dice «El monto es mayor que el efectivo disponible: el sistema lo rechazará.», pero no bloquea el envío. Al confirmar, aparece «No hay tanto efectivo en la caja: solo hay S/ 500.00. Baja el monto o registra el pago como «Externo».».
+- **Otro pago del mismo periodo:** si eliges noviembre de 2026 para Mario, aparece «Mario Castro Vega ya tiene 1 pago del periodo noviembre 2026 (S/ 1,200.00). Puedes registrar otro si corresponde, por ejemplo una segunda quincena o un adelanto.». No impide registrarlo.
+- **Motivo vacío o de menos de 3 caracteres** al anular: la web no envía la anulación y marca el campo.
+
+**Otras comprobaciones**
+
+- Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run e2e`. La prueba de navegador es `e2e/pruebas/pagos-entrenadores.spec.ts`; siembra su propia academia por SQL (`e2e/utilidades/sembrar-pagos-entrenadores.ts`) y no usa los datos de la semilla.
+- Las reglas de la base (que un pago desde caja tenga su egreso y uno externo no, que un pago anulado no vuelva a cambiar y que la clave de cada envío no se repita) las cubren las pruebas de integración, no la web.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
 
