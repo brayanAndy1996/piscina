@@ -9,11 +9,16 @@ const ETIQUETA_CONCEPTO: Readonly<Record<ConceptoMovimiento, string>> = {
   MENSUALIDAD: 'Mensualidad',
   CLASE_PARTICULAR: 'Clase particular',
   EGRESO_MENOR: 'Egreso',
+  PAGO_ENTRENADOR: 'Pago a entrenador',
 };
 
-/** Lo que se lee de un movimiento: el concepto y, si lo hay, la descripción del egreso o el nombre del alumno. */
+/**
+ * Lo que se lee de un movimiento: el concepto y, si lo hay, la descripción del egreso o el nombre del alumno. El pago a un entrenador (019,
+ * criterio 25) ya trae el concepto en su descripción («Pago a entrenador: Mario Castro Vega (11/2026)»): se lee tal cual, sin repetirlo.
+ */
 function titulo(movimiento: MovimientoCaja): string {
   const concepto = ETIQUETA_CONCEPTO[movimiento.concepto];
+  if (movimiento.concepto === 'PAGO_ENTRENADOR') return movimiento.descripcion ?? concepto;
   if (movimiento.descripcion) return `${concepto}: ${movimiento.descripcion}`;
   if (movimiento.alumno) return `${concepto}: ${movimiento.alumno.nombres} ${movimiento.alumno.apellidos}`;
   return concepto;

@@ -19,6 +19,8 @@ import { PaginaInscripcion } from '../modulos/inscripcion/PaginaInscripcion';
 import { PaginaPanel } from '../modulos/panel/PaginaPanel';
 import { PaginaFichaDelEntrenador } from '../modulos/panel-entrenador/PaginaFichaDelEntrenador';
 import { PaginaMiHorario } from '../modulos/panel-entrenador/PaginaMiHorario';
+import { PaginaMisPagos } from '../modulos/pagos-entrenadores/PaginaMisPagos';
+import { PaginaPagosEntrenadores } from '../modulos/pagos-entrenadores/PaginaPagosEntrenadores';
 import { PaginaPagos } from '../modulos/pagos/PaginaPagos';
 import { PaginaTicket } from '../modulos/pagos/PaginaTicket';
 import { PaginaDescuentos } from '../modulos/descuentos/PaginaDescuentos';
@@ -61,6 +63,8 @@ export function Rutas() {
         <Route path="/panel/solicitudes" element={<PaginaSolicitudes />} />
         <Route path="/panel/pagos" element={<PaginaPagos />} />
         <Route path="/panel/pagos/:id/ticket" element={<PaginaTicket />} />
+        <Route path="/panel/pagos-entrenadores" element={<PaginaPagosEntrenadores />} />
+        <Route path="/panel/mis-pagos" element={<PaginaMisPagos />} />
         <Route path="/panel/caja" element={<PaginaCaja />} />
         <Route path="/panel/cajas" element={<PaginaHistorialCajas />} />
         <Route path="/panel/cajas/:id" element={<DetalleCaja />} />

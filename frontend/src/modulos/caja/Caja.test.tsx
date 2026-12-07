@@ -415,6 +415,34 @@ describe('/panel/caja: caja abierta de hoy (criterio 38 b)', () => {
     expect(lista.textContent).not.toMatch(/dni/i);
   });
 
+  it('un pago a un entrenador se lee con su descripción, sin repetir el concepto, y en rojo como egreso (019, criterio 25)', async () => {
+    const pagoAEntrenador = {
+      ...EGRESO,
+      id: ID_MOV3,
+      numero: 2,
+      concepto: 'PAGO_ENTRENADOR',
+      monto: '1200.00',
+      descripcion: 'Pago a entrenador: Mario Castro Vega (11/2026)',
+      comprobante: null,
+    };
+    servidor(caja({ movimientos: [pagoAEntrenador] }));
+    mostrar('/panel/caja');
+    const lista = await screen.findByRole('list', { name: 'Movimientos' });
+    const fila = within(within(lista).getByRole('listitem'));
+    expect(fila.getByText('Pago a entrenador: Mario Castro Vega (11/2026)')).toBeInTheDocument();
+    expect(lista.textContent).not.toMatch(/Pago a entrenador: Pago a entrenador/);
+    expect(fila.getByText('Egreso de', { exact: false })).toBeInTheDocument();
+    expect(fila.getByText('S/ 1,200.00').closest('p')).toHaveClass('text-red-800');
+  });
+
+  it('un pago a un entrenador sin descripción se llama «Pago a entrenador»', async () => {
+    const sinDescripcion = { ...EGRESO, id: ID_MOV3, numero: 2, concepto: 'PAGO_ENTRENADOR', descripcion: null };
+    servidor(caja({ movimientos: [sinDescripcion] }));
+    mostrar('/panel/caja');
+    const lista = await screen.findByRole('list', { name: 'Movimientos' });
+    expect(within(lista).getByText('Pago a entrenador')).toBeInTheDocument();
+  });
+
   it('sin movimientos, lo dice', async () => {
     servidor(caja());
     mostrar('/panel/caja');
