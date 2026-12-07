@@ -433,7 +433,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 016 | Clases particulares | En parte | ✅ |
 | 017 | Días de cierre y recuperación | En parte | ✅ |
 | 018 | Clases recuperables y agenda de recuperación | En parte | 🟨 |
-| 019 | Pagos a entrenadores | En parte | ⬜ |
+| 019 | Pagos a entrenadores | En parte | 🟨 |
 | 020 | Asistencia autorizada en otro horario | En parte | ⬜ |
 
 ### Notas
@@ -545,11 +545,33 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Observación de la semilla (ronda 2, sin falla).** La semilla no resta las reservas de D-06 ni otras agendadas al elegir la clase. Con los datos de ejemplo no se nota; solo se notaría si alguien llena una clase de ejemplo. Sin cambio.
     - **Riesgo aceptado por Bryan (06/12/2026).** La unidad devuelta por un cierre que cae en la última ocurrencia posible antes de la fecha límite no tiene día para usarla: con un uso, anular responde `RECUPERABLES_CON_USO`, y habilitar otra, `YA_HABILITADAS`. Mejora posible: que el administrador amplíe la fecha límite con motivo y auditoría. Queda en «Riesgos aceptados» de `spec.md`.
 - **019:** HU-39, RN-31, RN-35, D-02. Lo crítico: el egreso de caja.
-  - Desde 006a: el pago a un entrenador "desde caja" es un egreso de la caja abierta del día con `registrarEgresoEnCaja`
-    (criterios 19 a 22 de 006: no entra a una caja cerrada ni de otro día, no supera el efectivo, idempotente con clave),
-    con la caja bloqueada al final (orden de bloqueos de la spec 006). La 019 suma su concepto al tipo
-    `concepto_movimiento_caja` en su migración y ajusta el `CHECK` de los egresos de `movimientos_caja`, que hoy solo
-    admite `EGRESO_MENOR`.
+  - Estado: construida el 07/12/2026, con la spec aprobada por Bryan ese día (DR-1 a DR-11 como se propusieron; A1 y A2; DT-1
+    a DT-28 del plan), en [`specs/019-pagos-entrenadores/`](019-pagos-entrenadores/spec.md). El pago desde caja usa
+    `registrarEgresoEnCajaAbierta`, con los criterios 19 a 22 de 006 (no entra a una caja cerrada ni de otro día, no supera el
+    efectivo, es idempotente con clave) y la caja al final del orden de bloqueos. La 019 amplió el `CHECK` de los egresos de
+    `movimientos_caja` (`movimientos_caja_egreso_coherente`), que ahora admite `EGRESO_MENOR` y `PAGO_ENTRENADOR`, en vez de solo
+    `EGRESO_MENOR`. Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](019-pagos-entrenadores/rondas.md)): R1-1
+    (media) se corrigió en `16a8178`, y R1-2 (baja) queda como deuda. La revisión no tuvo bloqueantes. Suite completa en
+    `65754ec`: Vitest, 26 633 pasan, 2 fallan y 96 se saltan; los 2 fallos eran dos pruebas no protegidas del frontend que fijan
+    la lista exacta de opciones del inicio (`Carnet.test.tsx` y `Planes.test.tsx`), corregidas en `e7a3598` (60 de 60 al repetir
+    esos dos archivos). E2E, 25 de 25; lint, prettier y tipos pasan. Las 96 omitidas son condicionales al entorno (corren en
+    Docker y en la integración continua). La 019 queda en 🟨 (sin ✅): el ✅ va al unir su PR.
+  - **Deuda de la 019** (ataque, revisión y decisiones; las medias y las bajas no abren ronda, D-31):
+    - **R1-2 (ronda 1, baja).** «Ahora» se lee antes de bloquear la caja: un pago desde caja que espera ese bloqueo justo en la
+      medianoche de Lima entra a la caja de ayer (201 con `fechaPago` de ayer) en vez de responder 409 `CAJA_DE_OTRO_DIA`. No
+      descuadra la caja: el egreso, el pago y `registrado_en` quedan coherentes entre sí, en la caja que seguía abierta y dentro
+      de su efectivo. Es el mismo patrón que la ruta de egresos de la 006. Queda como riesgo aceptado en «Riesgos aceptados» de
+      `spec.md`.
+    - **DT-26 (baja).** Acotar `ticketSchema.concepto` a los conceptos de ingreso: `PaginaTicket.tsx` suma la etiqueta de
+      `PAGO_ENTRENADOR` porque el contrato del ticket acepta todos los conceptos de la caja.
+    - **Recibo en PDF del pago (DR-8, opcional en HU-39).** Queda pendiente, junto con el R14 exportable (Fase 3).
+    - **Observación de la ronda 1 (sin falla).** La base confía en la app para `registrado_por`, `anulado_por` y
+      `registrado_en`: el rol de la app podría insertar un pago con otro usuario de la academia como registrante, o con fechas
+      lejanas dentro de los `CHECK`. La spec no lo exige y por la API no se llega. Sin cambio.
+    - **Sugerencias de la revisión no aplicadas (bajas).** V-5: mover `pagos-entrenadores-extra/` a un nombre normal. V-6:
+      `concepto::text` de más en el SELECT del ingreso. V-7: validación doble en `registrarEgresoEnCajaAbierta`. V-8: la regex
+      `AAAA-MM` repetida en el frontend, y el aviso de DR-6, que acepta `0000-01`. V-9: la celda «Sin comprobante» del pago en el
+      PDF del cierre. V-11: `hoy` fijo al abrir el diálogo.
 - **020:** HU-38, RN-30. Lo crítico: aforo y descuento del plan.
 
 ## Después del MVP

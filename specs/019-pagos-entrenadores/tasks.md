@@ -67,13 +67,18 @@ se crea con la primera ronda adversarial.
   Por cada falla crítica o alta: el especificador agrega el criterio, el test-writer escribe la prueba en rojo, se
   corrige y se vuelve a atacar. Las medias y bajas van como deuda a `specs/backlog.md`. (07/12/2026: ronda 1 sin fallas
   críticas ni altas; R1-1, media, se corrige en la entrega con el criterio 19 y DT-22; R1-2, baja, queda como deuda.)
-- [ ] T22 · orquestador · `git diff` para confirmar que ningún commit de implementación tocó las pruebas protegidas.
-- [ ] T23 · revisor y tester, a la vez · Revisión contra la spec y las convenciones; suite completa, lint y tipos (una vez
-  en la entrega).
+- [x] T22 · orquestador · `git diff` para confirmar que ningún commit de implementación tocó las pruebas protegidas. (Pruebas
+  protegidas intactas: `verificar-pruebas-protegidas.mjs --desde a4214f9 --hasta HEAD`, 19 commits y 31 archivos revisados, sin
+  violaciones.)
+- [x] T23 · revisor y tester, a la vez · Revisión contra la spec y las convenciones; suite completa, lint y tipos (una vez
+  en la entrega). Revisor: aprobado sin bloqueantes. Tester: suite completa en `65754ec`, Vitest con 26 633 pasan, 2 fallan y
+  96 se saltan; los 2 fallos eran dos pruebas no protegidas del frontend que fijan la lista de opciones del inicio
+  (`Carnet.test.tsx` y `Planes.test.tsx`), corregidas en `e7a3598` (60 de 60 al repetir esos dos archivos); E2E, 25 de 25; lint,
+  prettier y tipos pasan.
 
 ## Cierre
 
-- [ ] T24 · documentador · `docs/arquitectura.md` («Pagos a entrenadores (019)»), el README si lista las rutas, las
+- [x] T24 · documentador · `docs/arquitectura.md` («Pagos a entrenadores (019)»), el README si lista las rutas, las
   tareas marcadas y el último commit (criterio 28).
 
 ## Solo ruta crítica
