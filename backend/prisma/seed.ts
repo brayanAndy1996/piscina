@@ -266,6 +266,43 @@ const AGENDADA_DE_EJEMPLO = {
 } as const;
 
 /**
+ * Pagos a entrenadores de ejemplo de `delfines` (spec 019, criterio 26; DT-18), inventados: dos pagos externos `CANCELADO` a Mario Castro Vega (entrenador 10000003) por octubre y noviembre de 2026 y uno
+ * `ANULADO` (noviembre, «Monto equivocado»). Ninguno sale de la caja: la caja de ejemplo ya está cerrada con sus montos (criterio 45 de la 006) y un egreso más cambiaría su cierre. Los registra la
+ * administradora de ejemplo (10000001), con una clave de idempotencia fija y la hora de registro fija (el mediodía de Lima de su fecha de pago, para que la base acepte la fecha cualquier día en que se
+ * ejecute la semilla). Repetir la semilla no duplica ni pisa nada, y no deja auditoría. `tiburones` queda sin pagos.
+ */
+const PAGOS_A_ENTRENADORES_DE_EJEMPLO = {
+  dniAdministradora: '10000001',
+  dniEntrenador: '10000003',
+  pagos: [
+    {
+      claveIdempotencia: '019a0001-0000-4000-8000-000000000001',
+      periodo: '2026-10-01',
+      monto: '1200.00',
+      fechaPago: '2026-10-31',
+      concepto: 'Sueldo de octubre',
+      motivoDeAnulacion: null,
+    },
+    {
+      claveIdempotencia: '019a0001-0000-4000-8000-000000000002',
+      periodo: '2026-11-01',
+      monto: '1200.00',
+      fechaPago: '2026-11-30',
+      concepto: 'Sueldo de noviembre',
+      motivoDeAnulacion: null,
+    },
+    {
+      claveIdempotencia: '019a0001-0000-4000-8000-000000000003',
+      periodo: '2026-11-01',
+      monto: '1500.00',
+      fechaPago: '2026-11-28',
+      concepto: 'Adelanto de noviembre',
+      motivoDeAnulacion: 'Monto equivocado',
+    },
+  ],
+} as const;
+
+/**
  * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57): inventados. Se agregan solo si la academia no tiene ninguna de estas
  * claves, así repetir la semilla no los duplica ni vuelve a poner uno que el administrador quitó o cambió.
  */
@@ -990,6 +1027,53 @@ async function sembrar(): Promise<number> {
         : agendadaCreada.length > 0
           ? 'Recuperación agendada de ejemplo agregada a delfines'
           : 'La recuperación agendada de ejemplo de delfines ya existía o no hay una clase disponible hasta su fecha límite',
+    );
+    // Los pagos a entrenadores de ejemplo (spec 019, criterio 26; DT-18): solo externos, con clave fija. El `ANULADO` se inserta `CANCELADO` y se anula en la misma transacción (el trigger de la base
+    // no deja insertar un pago ya anulado), y solo si se acaba de crear: repetir la semilla no lo duplica ni pisa lo que el administrador haya hecho. Sin auditoría.
+    const ejemploDePagos = PAGOS_A_ENTRENADORES_DE_EJEMPLO;
+    const personasDePagos = await enAcademia(
+      cliente,
+      delfinesId,
+      (tx) =>
+        tx.$queryRaw<{ dni: string; id: string }[]>`
+          SELECT dni, id::text AS id FROM usuarios
+           WHERE academia_id = ${delfinesId}::uuid AND dni IN (${ejemploDePagos.dniAdministradora}, ${ejemploDePagos.dniEntrenador})
+             AND rol IN ('ADMIN'::rol_usuario, 'ENTRENADOR'::rol_usuario)`,
+    );
+    const administradoraDePagosId = personasDePagos.find((fila) => fila.dni === ejemploDePagos.dniAdministradora)?.id;
+    const entrenadorDePagosId = personasDePagos.find((fila) => fila.dni === ejemploDePagos.dniEntrenador)?.id;
+    let pagosAEntrenadoresCreados = 0;
+    for (const ejemplo of administradoraDePagosId && entrenadorDePagosId ? ejemploDePagos.pagos : []) {
+      const creado = await enAcademia(cliente, delfinesId, async (tx) => {
+        const registradoEn = new Date(`${ejemplo.fechaPago}T12:00:00-05:00`);
+        const creados = await tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO pagos_entrenadores (id, academia_id, entrenador_id, periodo, monto, fecha_pago, concepto, origen, movimiento_caja_id, estado,
+                                          registrado_por, registrado_en, clave_idempotencia, actualizado_en)
+          VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${entrenadorDePagosId}::uuid, ${ejemplo.periodo}::date, ${ejemplo.monto}::numeric,
+                  ${ejemplo.fechaPago}::date, ${ejemplo.concepto}, 'EXTERNO'::origen_pago_entrenador, NULL, 'CANCELADO'::estado_pago_entrenador,
+                  ${administradoraDePagosId}::uuid, ${registradoEn}::timestamptz, ${ejemplo.claveIdempotencia}::uuid, ${registradoEn}::timestamptz)
+          ON CONFLICT (academia_id, clave_idempotencia) DO NOTHING
+          RETURNING id::text AS id`;
+        const pago = creados[0];
+        if (!pago) return false;
+        if (ejemplo.motivoDeAnulacion !== null) {
+          const anuladoEn = ahora.getTime() > registradoEn.getTime() ? ahora : registradoEn;
+          await tx.$executeRaw`
+            UPDATE pagos_entrenadores
+               SET estado = 'ANULADO'::estado_pago_entrenador, anulado_por = ${administradoraDePagosId}::uuid, anulado_en = ${anuladoEn}::timestamptz,
+                   motivo_anulacion = ${ejemplo.motivoDeAnulacion}, actualizado_en = ${anuladoEn}::timestamptz
+             WHERE academia_id = ${delfinesId}::uuid AND id = ${pago.id}::uuid`;
+        }
+        return true;
+      });
+      if (creado) pagosAEntrenadoresCreados += 1;
+    }
+    console.log(
+      !administradoraDePagosId || !entrenadorDePagosId
+        ? 'No se agregaron pagos a entrenadores de ejemplo a delfines: falta la administradora o el entrenador de ejemplo'
+        : pagosAEntrenadoresCreados > 0
+          ? `Pagos a entrenadores de ejemplo agregados a delfines: ${pagosAEntrenadoresCreados}`
+          : 'Los pagos a entrenadores de ejemplo de delfines ya existían',
     );
     return 0;
   } catch (error) {
