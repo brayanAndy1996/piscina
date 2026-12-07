@@ -4335,5 +4335,62 @@ npm ci</code></pre>
         </p>
       </footer>
     </main>
+
+    <!-- Marca en el índice la sección que estás leyendo. Es solo una ayuda: la guía funciona igual sin este script. -->
+    <script>
+      (function () {
+        var menu = document.querySelector('.menu');
+        var enlaces = Array.prototype.slice.call(document.querySelectorAll('.menu .indice a[href^="#"]'));
+        var pares = enlaces
+          .map(function (a) {
+            return { enlace: a, destino: document.getElementById(a.getAttribute('href').slice(1)) };
+          })
+          .filter(function (p) {
+            return p.destino;
+          });
+        var actual = null;
+        var pendiente = false;
+
+        function actualizar() {
+          pendiente = false;
+          var linea = Math.min(160, window.innerHeight * 0.3);
+          var elegido = pares[0];
+          var mejor = -Infinity;
+          pares.forEach(function (p) {
+            var arriba = p.destino.getBoundingClientRect().top;
+            if (arriba <= linea && arriba > mejor) {
+              mejor = arriba;
+              elegido = p;
+            }
+          });
+          if (!elegido || elegido.enlace === actual) return;
+          if (actual) {
+            actual.classList.remove('activo');
+            actual.removeAttribute('aria-current');
+          }
+          actual = elegido.enlace;
+          actual.classList.add('activo');
+          actual.setAttribute('aria-current', 'location');
+          if (getComputedStyle(menu).position === 'fixed') {
+            var m = menu.getBoundingClientRect();
+            var e = actual.getBoundingClientRect();
+            if (e.top < m.top + 60) menu.scrollTop -= m.top + 60 - e.top;
+            else if (e.bottom > m.bottom - 40) menu.scrollTop += e.bottom - (m.bottom - 40);
+          }
+        }
+
+        function pedir() {
+          if (!pendiente) {
+            pendiente = true;
+            window.requestAnimationFrame(actualizar);
+          }
+        }
+
+        window.addEventListener('scroll', pedir, { passive: true });
+        window.addEventListener('resize', pedir);
+        window.addEventListener('hashchange', pedir);
+        actualizar();
+      })();
+    </script>
   </body>
 </html>
