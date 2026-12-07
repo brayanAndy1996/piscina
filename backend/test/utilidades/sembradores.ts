@@ -11,6 +11,7 @@
 // Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): se suma el sembrador de `public.recuperaciones_cierre`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 1 y A1, aprobado por Bryan el 05/12/2026): se suma el sembrador de `public.clases_recuperables`, para que la misma prueba de RLS de todas las tablas la cubra. `public.recuperaciones_agendadas` entra con la 018b. No se quitó ni se cambió nada más.
 // Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): se suma el sembrador de `public.recuperaciones_agendadas`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): se suma el sembrador de `public.pagos_entrenadores` (un pago externo a un entrenador nuevo), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -563,6 +564,23 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
         autorizadoPor,
         randomUUID(),
       ],
+      { academiaId },
+    );
+  },
+  // Historia 019, criterio 2 (las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Cada llamada crea un entrenador nuevo de la academia (con su DNI) y un
+  // pago externo `CANCELADO` a ese entrenador, registrado el 10/11/2026 a las 10:00 de Lima por un usuario nuevo de la misma academia: monto 1200.00, periodo 2026-11-01 y
+  // fecha de pago 10/11/2026 (la de Lima de `registrado_en`), sin movimiento de caja y con una clave de idempotencia distinta. Respeta los `CHECK` y el trigger
+  // `pagos_entrenadores_coherente` (el entrenador tiene rol `ENTRENADOR`; un pago externo no exige movimiento).
+  'public.pagos_entrenadores': async (academiaId) => {
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    const registradoPor = await sembrarUsuarioDeCaja(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.pagos_entrenadores (id, academia_id, entrenador_id, periodo, monto, fecha_pago, concepto, origen, movimiento_caja_id, estado,
+                                              registrado_por, registrado_en, anulado_por, anulado_en, motivo_anulacion, clave_idempotencia, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, DATE '2026-11-01', 1200.00, DATE '2026-11-10', 'Sueldo sembrado para la prueba', 'EXTERNO'::origen_pago_entrenador, NULL,
+               'CANCELADO'::estado_pago_entrenador, $4::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05', NULL, NULL, NULL, $5::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, entrenadorId, registradoPor, randomUUID()],
       { academiaId },
     );
   },
