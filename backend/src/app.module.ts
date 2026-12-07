@@ -25,6 +25,7 @@ import { InscripcionesModule } from './modulos/inscripciones';
 import { MensualidadesModule, TareasMensualidadesModule } from './modulos/mensualidades';
 import { MultimediaModule, TareasMultimediaModule } from './modulos/multimedia';
 import { DescuentosModule } from './modulos/descuentos';
+import { PagosEntrenadoresModule } from './modulos/pagos-entrenadores';
 import { PagosModule } from './modulos/pagos';
 import { PanelAlumnoModule } from './modulos/panel-alumno';
 import { RecuperablesModule } from './modulos/recuperables';
@@ -70,6 +71,7 @@ export class AppModule {
         InscripcionesModule,
         CajaModule,
         PagosModule,
+        PagosEntrenadoresModule,
         ClasesParticularesModule,
         CierresModule,
         RecuperablesModule,
