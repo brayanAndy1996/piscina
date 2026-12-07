@@ -123,6 +123,13 @@ body {
   font-size: 0.93rem;
 }
 
+.menu a.activo {
+  background: var(--marca-clara);
+  box-shadow: inset 4px 0 0 var(--marca);
+  color: var(--marca-oscura);
+  font-weight: 700;
+}
+
 .menu a:hover,
 .menu a:focus-visible {
   background: var(--marca-clara);
