@@ -1,0 +1,92 @@
+# 021 · Tareas
+
+Cada tarea indica su rol y los criterios que cubre. Historia fuera de la ruta crítica: no hay pruebas protegidas nuevas
+ni ronda adversarial (no hay `rondas.md`). Las tareas de la 021a empiezan cuando Bryan responda DR-9 a DR-19 y el
+orquestador acepte DT-1 a DT-18; si una respuesta cambia un criterio (sobre todo DR-11, foco; DR-12, duraciones; DR-13,
+inicio; DR-14, barra inferior; DR-15, shadcn/ui), el especificador lo ajusta antes de T1. Las entregas 021b a 021e se
+detallan en `spec.md` y aquí antes de empezar cada una.
+
+## 021a · Base
+
+### Aprobación
+
+- [ ] T0 · orquestador y responsable · Bryan responde DR-9 a DR-19; el orquestador acepta DT-1 a DT-18.
+
+### Capturas de antes
+
+- [ ] T1 · test-writer · `e2e/playwright.capturas.config.ts`, `e2e/capturas/pantallas.ts` (todas las pantallas del
+  inventario), `capturas.spec.ts` y `ejecutar.mjs`; script `capturas` en `e2e/package.json`; `e2e/capturas/salida/` en
+  `.gitignore`. Sin ningún cambio visual en el commit (criterio 46).
+- [ ] T2 · tester · Ejecutar `npm run capturas -w @aquagestion/e2e -- antes` sobre T1 y anotar en la nota de la 021 del
+  backlog dónde quedaron (no se versionan). Medir el tamaño del `build` de la web (JS comprimido y archivos) como base
+  del criterio 49.
+
+### Base visual
+
+- [ ] T3 · frontend · Dependencias `@fontsource-variable/plus-jakarta-sans` y `lucide-react`; `estilos.css` con tokens,
+  animaciones, utilidades de superficie, capa base, movimiento reducido y el bloque de impresión intacto (criterios 1 a 3,
+  5, 35 y 36; DT-1, DT-2, DT-5, DT-10, DT-13, DT-14, DT-18).
+- [ ] T4 · frontend · Puente de paleta: inventario de tonos `sky-*` y `slate-*`, tabla en `estilos.css` con el uso de cada
+  uno, sin `slate-400` (criterio 4; DT-8).
+- [ ] T5 · frontend · `ui.tsx` con la guía: botones (con `icono`), campos, casillas, `Alerta`, `Aviso`, `Insignia` (con
+  `aqua` y `latido`) y `Modal` (hoja en el celular, centro desde tablet, capas), sin cambiar propiedades, roles ni textos
+  (criterios 6 a 10 y 39).
+- [ ] T6 · frontend · Componentes nuevos: superficies, `Esqueleto` y `Cargando`, íconos, `Anillo`, `BarraDeProgreso`,
+  `MontoAnimado`, `IconoResultado`, `PuntoLatido`, `BarraDeAcciones`, `usePrefiereMenosMovimiento` y
+  `retrasoEscalonado` (criterios 11 a 18 y 37).
+
+### Marco y menú
+
+- [ ] T7 · frontend · `modulos/panel/opciones.ts` (`OPCIONES` con ícono, texto corto y principales; `opcionesDelRol`),
+  `MenuPrincipal.tsx` y `LayoutPanel.tsx`: estructura, cabecera con la marca, el teléfono, la ficha del usuario y «Cerrar
+  sesión», menú en PC, riel en tablet y barra inferior en el celular, botón «Menú» solo en menú largo, sin menú en el
+  cambio obligatorio, impresión (criterios 19 a 27 y 30; DT-6, DT-7, DT-14, DT-17).
+- [ ] T8 · frontend · Contexto del ancho de página y `PaginaPanel` sin tarjetas (criterios 28 y 29; DT-9).
+- [ ] T9 · frontend · `MarcaAcademia`, `MarcoPublico`, `TelefonoAcademia`, la carga de `RutaConSesion`,
+  `MensajeDePagina` y `RequierePermiso` (criterios 31 a 34).
+
+### Pruebas
+
+- [ ] T10 · test-writer · Ajustar solo las dos pruebas no protegidas del criterio 47 (`PanelDelAlumno.test.tsx` líneas
+  405 a 411 y `PanelDelEntrenador.test.tsx` líneas 520 a 525), sumando los enlaces del marco, con un comentario que cite
+  «spec 021, criterio 47». Si otra prueba no protegida falla por la estructura nueva, parar y avisar al orquestador.
+- [ ] T11 · test-writer · Pruebas de componentes nuevas (Vitest, no protegidas): marco y menú por rol, cambio obligatorio,
+  sin peticiones nuevas, `MontoAnimado`, movimiento reducido y `Cargando` (criterio 48).
+- [ ] T12 · test-writer · `e2e/pruebas/diseno.spec.ts` con `@axe-core/playwright` (criterios 2, 36, 38 a 40 y 42 a 45;
+  DT-12).
+- [ ] T13 · frontend · Ejecutar las pruebas de lo tocado (`frontend`, `diseno.spec.ts`, las E2E de caja y plataforma) y
+  corregir hasta que pasen sin tocar más pruebas.
+
+### Capturas de después y contraste
+
+- [ ] T14 · tester · `npm run capturas -w @aquagestion/e2e -- despues`; `axe` sobre todas las pantallas capturadas
+  (criterio 41) y la impresión del ticket antes y después (criterio 5). Informa al frontend lo que el puente haya bajado
+  de AA y anota en el backlog lo que ya fallaba, por entrega.
+- [ ] T15 · frontend · Ajustar el puente con lo que informe T14 (criterio 41).
+
+### Revisión y cierre
+
+- [ ] T16 · orquestador · `git diff` para confirmar que ninguna prueba protegida cambió y que las no protegidas solo
+  cambian donde dice el criterio 47.
+- [ ] T17 · revisor y tester, a la vez · Revisión contra la spec, la guía y las convenciones (sin colores sueltos en los
+  archivos de la 021a); suite completa, E2E, lint, tipos y `npm run build` (una vez en la entrega); tamaño del `build`
+  frente a T2 (criterios 47 y 49).
+- [ ] T18 · documentador · `docs/arquitectura.md` (tokens, componentes, marco y menú, puente, cómo se migra una pantalla),
+  nota de la 021 en `specs/backlog.md`, tareas marcadas y último commit (criterio 50). Si Bryan aprobó DR-15, el
+  orquestador ajusta D-25, CLAUDE.md y la estructura de carpetas de `arquitectura.md`.
+
+## 021b · Recepción y caja
+
+- [ ] Detallar criterios, pantallas y pruebas que se ajustan en `spec.md`, y sus tareas aquí, antes de empezar.
+
+## 021c · Celular del alumno, del entrenador y asistencia
+
+- [ ] Detallar criterios, pantallas y pruebas que se ajustan en `spec.md`, y sus tareas aquí, antes de empezar.
+
+## 021d · Páginas públicas, ingreso y plataforma
+
+- [ ] Detallar criterios, pantallas y pruebas que se ajustan en `spec.md`, y sus tareas aquí, antes de empezar.
+
+## 021e · Administración, configuración y retiro del puente
+
+- [ ] Detallar criterios, pantallas y pruebas que se ajustan en `spec.md`, y sus tareas aquí, antes de empezar.
