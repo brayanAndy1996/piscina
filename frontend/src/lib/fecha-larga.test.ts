@@ -10,6 +10,16 @@ describe('formatearFechaLarga', () => {
     expect(formatearFechaLarga('2028-02-29')).toBe('martes 29 de febrero de 2028');
   });
 
+  it('rechaza con RangeError una fecha que no existe en el calendario', () => {
+    for (const imposible of ['2026-02-31', '2026-02-29', '2026-04-31', '2026-06-31', '2100-02-29']) {
+      expect(() => formatearFechaLarga(imposible), imposible).toThrow(RangeError);
+    }
+    // Los bordes que sí existen: fin de mes y año bisiesto.
+    expect(formatearFechaLarga('2026-04-30')).toBe('jueves 30 de abril de 2026');
+    expect(formatearFechaLarga('2026-02-28')).toBe('sábado 28 de febrero de 2026');
+    expect(formatearFechaLarga('2000-02-29')).toBe('martes 29 de febrero de 2000');
+  });
+
   it('si no es una fecha, la devuelve tal cual', () => {
     expect(formatearFechaLarga('07/12/2026')).toBe('07/12/2026');
     expect(formatearFechaLarga('')).toBe('');

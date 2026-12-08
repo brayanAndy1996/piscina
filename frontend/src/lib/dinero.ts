@@ -23,8 +23,12 @@ export function sonMismoMonto(a: string, b: string): boolean {
 /** `"120.00"` como `S/ 120.00`, con coma de millares (`S/ 1,200.00`). Vive en los contratos: la usan también el PDF del cierre y la API (PQ10 de 006). */
 export { formatearSoles } from '@aquagestion/contratos';
 
-/** Un monto de lectura: hasta diez dígitos enteros y dos decimales (o uno solo, como los que escribe la persona). */
-const PATRON_MONTO_DE_SUMA = /^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/;
+/**
+ * Un monto de lectura: la parte entera sin tope de cifras ni ceros a la izquierda (salvo `0`) y uno o dos decimales, sin negativos. No hay
+ * tope de cifras porque una suma de montos grandes (tres de `9999999999.99`) se vuelve a pasar como total: `bigint` no se desborda y el
+ * límite de lo que llega lo pone la API.
+ */
+const PATRON_MONTO_DE_SUMA = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/;
 
 function centimosDe(texto: string): bigint {
   if (typeof texto !== 'string' || !PATRON_MONTO_DE_SUMA.test(texto)) {

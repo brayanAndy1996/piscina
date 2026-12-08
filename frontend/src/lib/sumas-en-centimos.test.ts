@@ -19,6 +19,12 @@ describe('sumarMontos', () => {
     expect(sumarMontos('9999999999.99', '0.01')).toBe('10000000000.00');
   });
 
+  it('sin tope de cifras enteras: la suma de tres ingresos de diez cifras sigue exacta (criterio 54)', () => {
+    expect(sumarMontos('9999999999.99', '9999999999.99', '9999999999.99')).toBe('29999999999.97');
+    expect(sumarMontos('29999999999.97', '0.03')).toBe('30000000000.00');
+    expect(sumarMontos('123456789012345678901234567890.12', '0.88')).toBe('123456789012345678901234567891.00');
+  });
+
   it.each(['', ' 1.00', '1,00', '-1.00', '1e2', '007.00', '1.005', 'abc'])('rechaza %j con RangeError', (texto) => {
     expect(() => sumarMontos('1.00', texto)).toThrow(RangeError);
   });
@@ -41,6 +47,12 @@ describe('parteDelTotal', () => {
   it('con montos grandes sigue exacta', () => {
     expect(parteDelTotal('123456.78', '246913.56')).toBe(50);
     expect(parteDelTotal('0.01', '9999999999.99')).toBe(0);
+  });
+
+  it('con el total de una suma de más de diez cifras enteras no lanza y da la parte correcta (criterio 54)', () => {
+    expect(parteDelTotal('9999999999.99', '29999999999.97')).toBe(33);
+    expect(parteDelTotal('29999999999.97', '29999999999.97')).toBe(100);
+    expect(parteDelTotal('0.00', '29999999999.97')).toBe(0);
   });
 
   it('rechaza un texto que no es un monto', () => {
