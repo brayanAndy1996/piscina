@@ -2266,18 +2266,18 @@ npm ci</code></pre>
         <tr><th>Código</th><th>Cliente</th><th>Plan</th><th>Total</th><th>Estado</th></tr>
         <tr><td>AQ-7F3K9X</td><td>Mateo Rojas <span class="m-estado pend">Menor de edad</span></td><td>Plan Delfín 2x</td><td>S/ 120.00</td><td><span class="m-estado pend">Pendiente de pago</span></td></tr>
       </table>
-      <div class="m-fila"><span class="m-boton suave">Cancelar</span> <span class="m-boton suave">Agregar foto</span> <span class="m-boton suave">Aplicar código</span> <span class="m-boton suave">Ajustar monto</span> <span class="m-boton">Cobrar en efectivo</span></div>
+      <div class="m-fila"><span class="m-boton suave">Cancelar</span> <span class="m-boton suave">Agregar la foto</span> <span class="m-boton suave">Aplicar un código</span> <span class="m-boton suave">Ajustar el monto</span> <span class="m-boton">Cobrar en efectivo</span></div>
     </div>
-    <figcaption>Los botones de cada tarjeta dependen del estado de la solicitud. «Ajustar monto» solo lo ve el administrador.</figcaption>
+    <figcaption>Los botones de cada tarjeta dependen del estado de la solicitud. «Ajustar el monto» solo lo ve el administrador.</figcaption>
   </figure>
 
   <h3>Qué botones hay en cada estado</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado de la solicitud</th><th>Botones que aparecen</th></tr>
-    <tr><td>Pendiente de pago</td><td><kbd>Cancelar</kbd>, <kbd>Agregar foto</kbd>, <kbd>Quitar código</kbd> (si tiene uno), <kbd>Aplicar código</kbd>, <kbd>Ajustar monto</kbd> (solo administrador), <kbd>Cobrar en efectivo</kbd></td></tr>
-    <tr><td>Comprobante en revisión</td><td><kbd>Agregar foto</kbd> y <kbd>Verificar el comprobante</kbd> (lleva a <a href="#pagos">Pagos por verificar</a>)</td></tr>
-    <tr><td>Pago rechazado</td><td><kbd>Agregar foto</kbd>, <kbd>Quitar código</kbd> (si tiene uno), <kbd>Aplicar código</kbd> y <kbd>Cobrar en efectivo</kbd></td></tr>
-    <tr><td>Pago confirmado</td><td><kbd>Agregar foto</kbd> e <kbd>Imprimir ticket</kbd></td></tr>
+    <tr><td>Pendiente de pago</td><td><kbd>Cancelar</kbd>, <kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Ajustar el monto</kbd> (solo administrador), <kbd>Cobrar en efectivo</kbd></td></tr>
+    <tr><td>Comprobante en revisión</td><td><kbd>Agregar la foto</kbd> y <kbd>Verificar el comprobante</kbd> (lleva a <a href="#pagos">Pagos por verificar</a>)</td></tr>
+    <tr><td>Pago rechazado</td><td><kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd> y <kbd>Cobrar en efectivo</kbd></td></tr>
+    <tr><td>Pago confirmado</td><td><kbd>Agregar la foto</kbd> e <kbd>Imprimir el ticket</kbd></td></tr>
     <tr><td>Vencida</td><td><kbd>Cancelar</kbd></td></tr>
     <tr><td>Cancelada</td><td>Ninguno: solo se consulta.</td></tr>
   </table></div>
@@ -2306,16 +2306,16 @@ npm ci</code></pre>
 
   <h3>Aplicar o quitar un código de descuento</h3>
   <ol class="pasos">
-    <li>En una solicitud «Pendiente de pago» o «Pago rechazado», pulsa <kbd>Aplicar código</kbd>.</li>
+    <li>En una solicitud «Pendiente de pago» o «Pago rechazado», pulsa <kbd>Aplicar un código</kbd>.</li>
     <li>Escribe el <strong>Código de descuento</strong> y pulsa <kbd>Aplicar código</kbd>. El sistema revisa que exista, esté vigente, aplique al plan y tenga usos. El total se redondea hacia arriba al sol entero.</li>
     <li>La pantalla confirma «Código … aplicado a la solicitud …. El total es …». Si ya tenía uno, el nuevo lo reemplaza.</li>
-    <li>Para quitarlo, pulsa <kbd>Quitar código</kbd> y confírmalo con <kbd>Quitar código</kbd>. El total vuelve al monto sin descuento y el uso del código queda libre.</li>
+    <li>Para quitarlo, pulsa <kbd>Quitar el código</kbd> y confírmalo con <kbd>Quitar código</kbd>. El total vuelve al monto sin descuento y el uso del código queda libre.</li>
   </ol>
   <p>Los códigos los crea el administrador en <a href="#descuentos">Códigos de descuento</a>.</p>
 
   <h3>Ajustar el monto (solo administrador)</h3>
   <ol class="pasos">
-    <li>En una solicitud «Pendiente de pago», pulsa <kbd>Ajustar monto</kbd>. La secretaria no ve este botón.</li>
+    <li>En una solicitud «Pendiente de pago», pulsa <kbd>Ajustar el monto</kbd>. La secretaria no ve este botón.</li>
     <li>Escribe el <strong>Nuevo monto (S/)</strong>, en soles enteros de 1 a 99999 (por ejemplo, <code>35</code>).</li>
     <li>Escribe el <strong>Motivo del ajuste</strong>, de 3 a 200 caracteres.</li>
     <li>Pulsa <kbd>Guardar ajuste</kbd>. Aparece «Monto de la solicitud … ajustado a S/ 35.00.»</li>
@@ -2325,7 +2325,7 @@ npm ci</code></pre>
 
   <h3>Agregar la foto de la solicitud</h3>
   <ol class="pasos">
-    <li>Pulsa <kbd>Agregar foto</kbd> en la tarjeta. Se abre «Agregar foto» con el nombre del alumno.</li>
+    <li>Pulsa <kbd>Agregar la foto</kbd> en la tarjeta. Se abre «Agregar foto» con el nombre del alumno.</li>
     <li>Elige cómo: <kbd>Elegir un archivo</kbd> o <kbd>Usar la cámara</kbd>.</li>
     <li>Con archivo: elige un JPG o PNG de hasta 5 MB y pulsa <kbd>Guardar foto</kbd>.</li>
     <li>Con cámara: permite el uso de la cámara en el navegador, pulsa <kbd>Tomar foto</kbd>, revisa y pulsa <kbd>Usar esta foto</kbd>. Si no te gusta, usa el botón para volver a tomarla.</li>
@@ -2381,7 +2381,7 @@ npm ci</code></pre>
         <tr><th>Solicitud</th><th>Cliente</th><th>Método</th><th>Monto</th><th>N.º de operación</th><th>Fecha de la operación</th></tr>
         <tr><td>AQ-7F3K9X</td><td>Mateo Rojas</td><td>Yape</td><td>S/ 120.00</td><td>12345678</td><td>07/12/2026</td></tr>
       </table>
-      <div class="m-fila"><span class="m-boton suave">Ver comprobante</span> <span class="m-boton peligro">Rechazar</span> <span class="m-boton">Aprobar</span></div>
+      <div class="m-fila"><span class="m-boton suave">Ver el comprobante</span> <span class="m-boton peligro">Rechazar</span> <span class="m-boton">Aprobar</span></div>
     </div>
     <figcaption>Cada pago tiene tres botones. Mientras un comprobante está en revisión, el cupo del cliente sigue reservado.</figcaption>
   </figure>
@@ -2390,7 +2390,7 @@ npm ci</code></pre>
 
   <h3>Revisar el comprobante</h3>
   <ol class="pasos">
-    <li>Pulsa <kbd>Ver comprobante</kbd>.</li>
+    <li>Pulsa <kbd>Ver el comprobante</kbd>.</li>
     <li>Se abre la imagen, con el nombre, el método, el monto, el número de operación y la fecha. Usa <kbd>Ampliar la imagen</kbd> para verla grande y <kbd>Reducir la imagen</kbd> para volver.</li>
     <li>Compara con tu Yape o con el estado de cuenta del banco: que el monto, el número de operación y la fecha coincidan, y que el dinero haya llegado.</li>
     <li>Pulsa <kbd>Cerrar</kbd> y decide si apruebas o rechazas.</li>
@@ -2459,7 +2459,7 @@ npm ci</code></pre>
     <figcaption>El ticket trae el nombre de la academia, la hora de Lima y, si hubo descuento, las líneas «Precio» y «Descuento». Al imprimir solo sale el ticket.</figcaption>
   </figure>
   <div class="atencion"><p>El ticket es un comprobante interno: no es una boleta ni una factura electrónica SUNAT. Solo los pagos confirmados tienen ticket.</p></div>
-  <div class="consejo"><p>Si cierras la pantalla sin imprimir, no se pierde: vuelve a abrir la solicitud confirmada y pulsa <kbd>Imprimir ticket</kbd>.</p></div>
+  <div class="consejo"><p>Si cierras la pantalla sin imprimir, no se pierde: vuelve a abrir la solicitud confirmada y pulsa <kbd>Imprimir el ticket</kbd>.</p></div>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Abre la caja antes de aprobar el pago.»?</summary><div><p>Un pago por Yape o transferencia entra a la caja abierta en el momento de aprobar. Abre la caja con el botón <kbd>Ir a la caja</kbd> y vuelve.</p></div></details>

@@ -61,14 +61,14 @@ especificador y el revisor.
 
 ### Capturas de después, revisión y cierre de la 021b-1
 
-- [ ] T13 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021b-1`; comparar con las de antes las pantallas de
+- [x] T13 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021b-1`; comparar con las de antes las pantallas de
   la parte 1 y la impresión del ticket (debe ser idéntica) e informar al frontend lo que haya que corregir (criterios 69
   y 85).
-- [ ] T14 · orquestador, luego revisor y tester a la vez · `git diff` para confirmar que ninguna prueba protegida cambió
+- [x] T14 · orquestador, luego revisor y tester a la vez · `git diff` para confirmar que ninguna prueba protegida cambió
   y que las no protegidas solo cambian donde dice el criterio 83. Revisor: contra la spec y la guía, con la búsqueda de
   clases prohibidas en los archivos de la parte 1 (criterio 76; ver abajo). Tester: suite completa, E2E, lint, tipos y
   `npm run build`, una vez (criterio 83).
-- [ ] T15 · documentador · `docs/arquitectura.md` (inicio de recepción, sumas en céntimos, barra de acciones en el
+- [x] T15 · documentador · `docs/arquitectura.md` (inicio de recepción, sumas en céntimos, barra de acciones en el
   celular, pantallas que ya no usan el puente), `docs/guia-local-windows.md` y `README.md` (inicio sin tarjetas para
   Secretaria y Admin; «Ver el comprobante» y «Agregar la foto»), los dos textos en `docs/guia-de-uso/index.html`, tareas
   marcadas y último commit (criterios 60 y 86). El orquestador actualiza la nota de la 021 en `specs/backlog.md`.
