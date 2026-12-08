@@ -388,7 +388,7 @@ describe.each(ZONAS)(
       it('agendar en C el lunes 21/12 sigue entrando con C llena hoy por una autorizada (la agenda no cuenta las autorizadas de otro día)', async () => {
         await ocuparClase(esc, C(), 19);
         await autorizadaAjena();
-        const alumno = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true });
+        const alumno = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: false });
 
         const respuesta = await agendarApi(ctx, cookies.secretaria, alumno.h.id, cuerpoAgendar(C(), LUNES_21_DIC));
 
