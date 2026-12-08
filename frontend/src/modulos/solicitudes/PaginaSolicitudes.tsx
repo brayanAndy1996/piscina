@@ -11,7 +11,16 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { enlaceTelefono } from '../../componentes/Telefono';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import {
+  Alerta,
+  Cargando,
+  ESTILO_BOTON,
+  ESTILO_ENLACE,
+  ESTILO_SEGMENTADO,
+  estiloSegmento,
+  Insignia,
+  retrasoEscalonado,
+} from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearFechaHora, formatearMesDeInscripcion } from '../../lib/fechas';
 import { mensajeGeneral } from '../../lib/errores';
@@ -19,6 +28,7 @@ import { ESTADO_DE_PAGO_EN_PALABRAS, ESTADO_EN_PALABRAS } from '../../lib/estado
 import { ETIQUETA_METODO } from '../caja/montos';
 import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { DialogoFoto } from '../foto/DialogoFoto';
+import { useAnchoDePagina } from '../panel/ancho';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
@@ -57,6 +67,7 @@ export function PaginaSolicitudes() {
 }
 
 function ContenidoSolicitudes() {
+  useAnchoDePagina('amplio');
   const [filtro, setFiltro] = useState<FiltroEstadoSolicitudes>('ACTIVAS');
   const usuario = useUsuario();
   const puedeAjustar = puede(usuario.rol, 'AJUSTAR_MONTO_COBRO');
@@ -73,19 +84,19 @@ function ContenidoSolicitudes() {
   const solicitudes = consulta.data;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Solicitudes de inscripción</h1>
-      <p className="text-slate-700">
+      <h1 className="titulo-pagina">Solicitudes de inscripción</h1>
+      <p className="max-w-4xl text-pizarra">
         Lo que enviaron los clientes desde el formulario. Cobra en efectivo a quien paga en recepción (con la caja de
         hoy abierta). Los comprobantes de Yape y transferencia se revisan en «Pagos por verificar». Una solicitud sin
         pagar guarda sus cupos hasta que vence su reserva; si el cliente ya no va a venir, cancélala para liberar el
         cupo.
       </p>
 
-      <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Filtrar por estado" className={ESTILO_SEGMENTADO}>
         {FILTROS_ESTADO_SOLICITUDES.map((opcion) => (
           <button
             key={opcion}
@@ -95,9 +106,7 @@ function ContenidoSolicitudes() {
               setFiltro(opcion);
               setHecho(null);
             }}
-            className={`min-h-11 rounded-lg px-4 py-2 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 ${
-              opcion === filtro ? 'bg-sky-700 text-white' : 'bg-white text-slate-800 ring-1 ring-slate-300'
-            }`}
+            className={estiloSegmento(opcion === filtro)}
           >
             {TEXTO_DEL_FILTRO[opcion]}
           </button>
@@ -105,7 +114,7 @@ function ContenidoSolicitudes() {
       </div>
 
       {hecho ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {hecho}
         </p>
       ) : null}
@@ -116,13 +125,11 @@ function ContenidoSolicitudes() {
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {solicitudes.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-              {SIN_SOLICITUDES[filtro]}
-            </p>
+            <p className="tarjeta p-6 text-center text-pizarra">{SIN_SOLICITUDES[filtro]}</p>
           ) : (
-            <ul aria-label="Solicitudes" className="space-y-3">
-              {solicitudes.map((solicitud) => (
-                <li key={solicitud.id}>
+            <ul aria-label="Solicitudes" className="grid gap-4 lg:grid-cols-2">
+              {solicitudes.map((solicitud, indice) => (
+                <li key={solicitud.id} className="animate-entrar" style={retrasoEscalonado(indice)}>
                   <TarjetaSolicitud
                     solicitud={solicitud}
                     puedeAjustar={puedeAjustar}
@@ -157,7 +164,7 @@ function ContenidoSolicitudes() {
             </ul>
           )}
           {solicitudes.length >= TOPE_DE_LA_LISTA ? (
-            <p className="text-sm text-slate-700">Se muestran las {TOPE_DE_LA_LISTA} más recientes.</p>
+            <p className="text-sm text-pizarra">Se muestran las {TOPE_DE_LA_LISTA} más recientes.</p>
           ) : null}
         </>
       ) : consulta.isError ? (
@@ -170,9 +177,7 @@ function ContenidoSolicitudes() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando solicitudes…
-        </p>
+        <Cargando texto="Cargando solicitudes…" />
       )}
 
       {aCancelar ? (
@@ -282,40 +287,42 @@ function TarjetaSolicitud({
   const sePuedeFotografiar = sePuedeCobrar || enRevision || solicitud.estado === 'CONFIRMADA';
   const ticket = solicitud.estado === 'CONFIRMADA' && solicitud.pago?.estado === 'CONFIRMADO' ? solicitud.pago : null;
   return (
-    <article
-      aria-label={`Solicitud ${solicitud.codigo}`}
-      className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-5"
-    >
+    <article aria-label={`Solicitud ${solicitud.codigo}`} className="tarjeta h-full space-y-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-mono text-lg font-semibold tracking-wider text-slate-900">{solicitud.codigo}</p>
-          <p className="break-words text-lg font-semibold text-slate-900">
+          <p className="titulo-tarjeta break-words font-mono tracking-wider tabular-nums">{solicitud.codigo}</p>
+          <p className="break-words font-semibold text-noche">
             {solicitud.nombres} {solicitud.apellidos}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {solicitud.menorDeEdad ? <Insignia color="azul">Menor de edad</Insignia> : null}
-          <Insignia color={estado.color}>{estado.titulo}</Insignia>
+          <Insignia color={estado.color} latido={solicitud.estado === 'EN_VERIFICACION'}>
+            {estado.titulo}
+          </Insignia>
         </div>
       </div>
 
-      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
-        <dt className="font-medium text-slate-600 sm:text-slate-800">DNI</dt>
-        <dd className="mb-2 text-slate-900 sm:mb-0">{solicitud.dni}</dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Teléfono</dt>
-        <dd className="mb-2 text-slate-900 sm:mb-0">
-          <a href={enlaceTelefono(solicitud.telefono)} className="text-sky-800 underline">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        <dt className="font-semibold text-pizarra">DNI</dt>
+        <dd className="tabular-nums text-noche">{solicitud.dni}</dd>
+        <dt className="font-semibold text-pizarra">Teléfono</dt>
+        <dd className="text-noche">
+          <a
+            href={enlaceTelefono(solicitud.telefono)}
+            className="inline-flex min-h-11 items-center rounded-control tabular-nums text-aqua-profundo underline hover:text-aqua-oscuro"
+          >
             {solicitud.telefono}
           </a>
         </dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Plan</dt>
-        <dd className="mb-2 break-words text-slate-900 sm:mb-0">{solicitud.plan.nombre}</dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Mes</dt>
-        <dd className="mb-2 text-slate-900 sm:mb-0">
+        <dt className="font-semibold text-pizarra">Plan</dt>
+        <dd className="break-words text-noche">{solicitud.plan.nombre}</dd>
+        <dt className="font-semibold text-pizarra">Mes</dt>
+        <dd className="text-noche">
           {formatearMesDeInscripcion(solicitud.mes)} ({solicitud.clasesTotales} clases)
         </dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Días y horas</dt>
-        <dd className="mb-2 text-slate-900 sm:col-span-3 sm:mb-0">
+        <dt className="font-semibold text-pizarra">Días y horas</dt>
+        <dd className="tabular-nums text-noche">
           <ul>
             {solicitud.clases.map((clase) => (
               <li key={clase.id}>
@@ -324,28 +331,26 @@ function TarjetaSolicitud({
             ))}
           </ul>
         </dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Total</dt>
-        <dd className={`mb-2 font-semibold text-slate-900 sm:mb-0 ${solicitud.reservaVenceEn ? '' : 'sm:col-span-3'}`}>
-          {formatearSoles(solicitud.monto)}
-        </dd>
+        <dt className="font-semibold text-pizarra">Total</dt>
+        <dd className="text-lg font-extrabold tabular-nums text-noche">{formatearSoles(solicitud.monto)}</dd>
         {solicitud.reservaVenceEn ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Reserva hasta</dt>
-            <dd className="mb-2 text-slate-900 sm:mb-0">{formatearFechaHora(solicitud.reservaVenceEn)}</dd>
+            <dt className="font-semibold text-pizarra">Reserva hasta</dt>
+            <dd className="tabular-nums text-noche">{formatearFechaHora(solicitud.reservaVenceEn)}</dd>
           </>
         ) : null}
         {solicitud.descuento ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Descuento</dt>
-            <dd className="mb-2 sm:col-span-3 sm:mb-0">
+            <dt className="font-semibold text-pizarra">Descuento</dt>
+            <dd>
               <LineasDeDescuento descuento={solicitud.descuento} className="max-w-xs" />
             </dd>
           </>
         ) : null}
         {solicitud.ajuste ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Ajuste</dt>
-            <dd className="mb-2 break-words text-slate-900 sm:col-span-3 sm:mb-0">
+            <dt className="font-semibold text-pizarra">Ajuste</dt>
+            <dd className="break-words text-noche">
               Monto ajustado por el administrador (calculado: {formatearSoles(solicitud.ajuste.montoCalculado)}).
               Motivo: {solicitud.ajuste.motivo}
             </dd>
@@ -353,14 +358,14 @@ function TarjetaSolicitud({
         ) : null}
         {solicitud.pago ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Pago</dt>
-            <dd className="mb-2 break-words text-slate-900 sm:col-span-3 sm:mb-0">
+            <dt className="font-semibold text-pizarra">Pago</dt>
+            <dd className="break-words tabular-nums text-noche">
               <ResumenDelPago pago={solicitud.pago} />
             </dd>
           </>
         ) : null}
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Creada</dt>
-        <dd className="text-slate-900">{formatearFechaHora(solicitud.creadaEn)}</dd>
+        <dt className="font-semibold text-pizarra">Creada</dt>
+        <dd className="tabular-nums text-noche">{formatearFechaHora(solicitud.creadaEn)}</dd>
       </dl>
 
       {sePuedeCobrar || sePuedeCancelar || sePuedeFotografiar || ticket || (enRevision && puedeVerificar) ? (
@@ -382,7 +387,7 @@ function TarjetaSolicitud({
               aria-label={`Agregar la foto de la solicitud ${solicitud.codigo}`}
               className={ESTILO_BOTON.secundario}
             >
-              Agregar foto
+              Agregar la foto
             </button>
           ) : null}
           {sePuedeCobrar && solicitud.descuento ? (

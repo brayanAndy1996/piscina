@@ -41,7 +41,7 @@ especificador y el revisor.
   `DialogoAprobarPago` con el check, `DialogoRechazarPago`, `VisorComprobante`) (criterios 65 a 69; DT-26, DT-28, DT-29).
 - [x] T8 · frontend · Bloque 6: ticket en pantalla (`PaginaTicket` sin tocar `TicketImpreso`, «Imprimir» en la barra de
   acciones) (criterio 69; DT-27, DT-31).
-- [ ] T9 · frontend · Bloque 7: solicitudes (`PaginaSolicitudes` con «Agregar la foto» y el latido de «En verificación»,
+- [x] T9 · frontend · Bloque 7: solicitudes (`PaginaSolicitudes` con «Agregar la foto» y el latido de «En verificación»,
   sus cuatro diálogos con el check del cobro en efectivo, `DialogoFoto`, `CampoFoto`, `CapturaCamara`,
   `LineasDeDescuento`, `CampoCodigoDescuento`) (criterios 70, 71 y 76 a 82; DT-26, DT-29, DT-30).
 

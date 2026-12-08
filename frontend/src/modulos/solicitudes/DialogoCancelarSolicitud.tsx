@@ -58,7 +58,7 @@ export function DialogoCancelarSolicitud({ solicitud, alCerrar, alCancelar }: Pr
   return (
     <Modal titulo={`Cancelar la solicitud ${solicitud.codigo}`} alCerrar={cerrar}>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-2 space-y-4">
-        <div className="space-y-2 text-slate-700">
+        <div className="space-y-2 text-pizarra">
           <p>
             Vas a cancelar la solicitud de {solicitud.nombres} {solicitud.apellidos}. El cupo que tenía reservado se
             libera de inmediato.

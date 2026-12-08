@@ -33,13 +33,13 @@ export function CampoCodigoDescuento({
 }: Propiedades) {
   const idTitulo = useId();
   return (
-    <section aria-labelledby={idTitulo} className="space-y-2 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-      <h3 id={idTitulo} className="text-base font-semibold text-slate-900">
+    <section aria-labelledby={idTitulo} className="tarjeta space-y-2 p-4">
+      <h3 id={idTitulo} className="titulo-tarjeta text-base">
         {titulo}
       </h3>
       {aplicado ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p role="status" className="text-slate-900">
+          <p role="status" className="text-noche">
             Código <strong className="font-mono">{aplicado}</strong> aplicado.
           </p>
           <button type="button" onClick={alQuitar} disabled={ocupado} className={ESTILO_BOTON.secundario}>

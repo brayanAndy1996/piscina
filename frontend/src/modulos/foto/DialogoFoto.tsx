@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Modal } from '../../componentes/ui';
+import { Alerta, ESTILO_BOTON, ESTILO_SEGMENTADO, estiloSegmento, Modal } from '../../componentes/ui';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import type { DestinoDeFoto } from './api';
 import { CampoFoto } from './CampoFoto';
@@ -64,11 +64,11 @@ export function DialogoFoto({ titulo, destino, nombre, alCerrar, alGuardar }: Pr
   return (
     <Modal titulo={titulo} alCerrar={cerrar}>
       <div className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>
         </p>
 
-        <div role="group" aria-label="Cómo poner la foto" className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Cómo poner la foto" className={ESTILO_SEGMENTADO}>
           {OPCIONES.map(({ valor, texto }) => (
             <button
               key={valor}
@@ -76,9 +76,7 @@ export function DialogoFoto({ titulo, destino, nombre, alCerrar, alGuardar }: Pr
               aria-pressed={opcion === valor}
               disabled={pendiente}
               onClick={() => setOpcion(valor)}
-              className={`min-h-11 rounded-lg px-4 py-2 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 ${
-                opcion === valor ? 'bg-sky-700 text-white' : 'bg-white text-slate-800 ring-1 ring-slate-300'
-              }`}
+              className={estiloSegmento(opcion === valor)}
             >
               {texto}
             </button>

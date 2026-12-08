@@ -21,6 +21,18 @@ export const ESTILO_BOTON = {
 export const ESTILO_ENLACE =
   'inline-flex min-h-11 items-center gap-1.5 self-start rounded-control font-semibold text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo';
 
+/**
+ * Control segmentado (spec 021b, criterios 70 y 75): un grupo de botones con `aria-pressed` sobre un fondo hundido. `ESTILO_SEGMENTADO` va en
+ * el contenedor (`role="group"`), que se desplaza por dentro en el celular y no ensancha la página; `estiloSegmento(activo)`, en cada botón.
+ */
+export const ESTILO_SEGMENTADO = 'hundido flex max-w-full gap-1.5 self-start overflow-x-auto p-2';
+
+export function estiloSegmento(activo: boolean): string {
+  return `inline-flex min-h-11 shrink-0 items-center justify-center rounded-control px-4 text-cuerpo font-semibold transition duration-120 active:scale-[.97] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:text-texto-desactivado ${
+    activo ? 'bg-aqua-profundo text-sobre-aqua shadow-primario' : 'text-noche hover:bg-menu-hover'
+  }`;
+}
+
 export function Alerta({ children }: { children: ReactNode }) {
   return (
     <p role="alert" className="rounded-control border border-error/30 bg-error-fondo px-3 py-2 text-sm text-error">

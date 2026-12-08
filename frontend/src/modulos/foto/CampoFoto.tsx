@@ -38,7 +38,7 @@ export function CampoFoto({ foto, aviso, alElegir, etiqueta = 'Elegir una foto',
   return (
     <div className="space-y-3">
       <div>
-        <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+        <label htmlFor={id} className="block text-etiqueta font-semibold text-noche">
           {foto ? nombre.cambiar : etiqueta}
         </label>
         <input
@@ -54,11 +54,11 @@ export function CampoFoto({ foto, aviso, alElegir, etiqueta = 'Elegir una foto',
             // Un archivo que no sirve no queda en el selector: así se puede volver a elegir el mismo después de corregirlo.
             if (archivo && avisoDeArchivo(archivo)) evento.target.value = '';
           }}
-          className="mt-1 block w-full min-h-11 rounded-lg bg-white px-3 py-2 text-base text-slate-900 ring-1 ring-slate-300 file:mr-3 file:rounded-md file:border-0 file:bg-sky-100 file:px-3 file:py-1.5 file:text-sky-900"
+          className="mt-1.5 block min-h-[46px] w-full rounded-control border border-borde-campo bg-campo px-3 py-2 text-base font-medium text-noche shadow-campo file:mr-3 file:rounded-control file:border-0 file:bg-hundido file:px-3 file:py-1.5 file:font-semibold file:text-noche aria-invalid:border-[1.5px] aria-invalid:border-error aria-invalid:bg-error-campo"
         />
       </div>
       {aviso ? (
-        <p id={idAviso} role="alert" className="text-sm text-red-700">
+        <p id={idAviso} role="alert" className="text-etiqueta font-medium text-error">
           {aviso}
         </p>
       ) : null}
@@ -67,10 +67,10 @@ export function CampoFoto({ foto, aviso, alElegir, etiqueta = 'Elegir una foto',
           <img
             src={foto.url}
             alt={nombre.vistaPrevia}
-            className="size-28 rounded-xl object-cover ring-1 ring-slate-300"
+            className="size-28 rounded-tarjeta border border-borde-suave object-cover"
           />
           <div className="min-w-0 space-y-2">
-            <p className="break-all text-sm text-slate-800">{foto.archivo.name}</p>
+            <p className="break-all text-sm text-noche">{foto.archivo.name}</p>
             <button type="button" onClick={quitar} className={ESTILO_BOTON.secundario}>
               {nombre.quitar}
             </button>

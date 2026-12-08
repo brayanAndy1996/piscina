@@ -2,7 +2,7 @@ import { cobrarEnEfectivoSchema, type Pago, type SolicitudPanel } from '@aquages
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, Aviso, ESTILO_BOTON, Modal } from '../../componentes/ui';
+import { Alerta, Aviso, Cargando, ESTILO_BOTON, IconoResultado, Modal } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { formatearSoles, sonMismoMonto } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
@@ -89,12 +89,15 @@ export function DialogoCobrarEfectivo({ solicitud, alCerrar }: Propiedades) {
     return (
       <Modal titulo={`Cobro registrado: ${hecho.solicitud.codigo}`} alCerrar={cerrar}>
         <div className="mt-2 space-y-4">
-          <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
-            Se cobró {formatearSoles(hecho.pago.monto)} en efectivo a {hecho.solicitud.nombres}{' '}
-            {hecho.solicitud.apellidos}.
-            {hecho.pago.numeroTicket !== null ? ` Ticket N.º ${hecho.pago.numeroTicket}.` : ''}
-          </p>
-          <p className="text-sm text-slate-700">
+          <div className="flex items-center gap-4 rounded-tarjeta border border-exito/30 bg-exito-fondo p-4">
+            <IconoResultado tipo="exito" className="size-14 shrink-0" />
+            <p role="status" className="min-w-0 flex-1 break-words font-semibold tabular-nums text-exito">
+              Se cobró {formatearSoles(hecho.pago.monto)} en efectivo a {hecho.solicitud.nombres}{' '}
+              {hecho.solicitud.apellidos}.
+              {hecho.pago.numeroTicket !== null ? ` Ticket N.º ${hecho.pago.numeroTicket}.` : ''}
+            </p>
+          </div>
+          <p className="text-sm text-pizarra">
             Ya es alumno de la academia. Entra con su DNI como usuario y contraseña inicial, y el sistema le pide
             cambiarla al ingresar.
           </p>
@@ -114,33 +117,26 @@ export function DialogoCobrarEfectivo({ solicitud, alCerrar }: Propiedades) {
   return (
     <Modal titulo={`Cobrar en efectivo: ${solicitud.codigo}`} alCerrar={cerrar}>
       <div className="mt-2 space-y-4">
-        <div className="space-y-1 text-slate-700">
+        <div className="space-y-1 text-pizarra">
           <p>
             Cliente:{' '}
-            <strong className="break-words text-slate-900">
+            <strong className="break-words text-noche">
               {solicitud.nombres} {solicitud.apellidos}
             </strong>
           </p>
           <p>Plan: {solicitud.plan.nombre}</p>
         </div>
-        <p className="rounded-2xl bg-sky-50 p-4 text-center ring-1 ring-sky-100">
-          <span className="block text-sm text-slate-700">Total a cobrar</span>
-          <span className="block text-3xl font-semibold text-slate-900">{formatearSoles(total)}</span>
-          <span className="block text-sm text-slate-700">En efectivo. El precio ya incluye IGV.</span>
+        <p className="hundido p-4 text-center">
+          <span className="block text-sm text-pizarra">Total a cobrar</span>
+          <span className="block text-3xl font-extrabold tabular-nums text-noche">{formatearSoles(total)}</span>
+          <span className="block text-sm text-pizarra">En efectivo. El precio ya incluye IGV.</span>
         </p>
         {/* Las líneas del descuento solo se muestran si siguen siendo las del total que se va a cobrar (un MONTO_CAMBIO trae un total nuevo). */}
         {solicitud.descuento && sonMismoMonto(total, solicitud.descuento.total) ? (
-          <LineasDeDescuento
-            descuento={solicitud.descuento}
-            className="rounded-2xl bg-white p-3 ring-1 ring-slate-200"
-          />
+          <LineasDeDescuento descuento={solicitud.descuento} className="tarjeta p-3" />
         ) : null}
 
-        {!cajaRevisada && !falloLaCaja ? (
-          <p role="status" className="text-sm text-slate-700">
-            Revisando la caja…
-          </p>
-        ) : null}
+        {!cajaRevisada && !falloLaCaja ? <Cargando texto="Revisando la caja…" variante="linea" textoVisible /> : null}
         {falloLaCaja ? (
           <div className="space-y-2">
             <Alerta>No pudimos revisar la caja. {mensajeGeneral(consultaCaja.error)}</Alerta>
