@@ -13,7 +13,7 @@
   [`referencia/Main.dc.html`](referencia/Main.dc.html) (guía de estilo). `Asistencia.dc.html` es de la 021c (DR-16).
 - **Ruta crítica:** no. Es apariencia de pantallas que sí son de la ruta crítica (caja, cobros, verificación); por eso
   rigen las reglas obligatorias de abajo.
-- **Estado:** borrador para aprobación. Preguntas abiertas al final. Decisiones técnicas DT-19 a DT-33 en
+- **Estado:** aprobada por Bryan el 08/12/2026 (PQ-B1 a PQ-B3 con la propuesta; ver el final). Decisiones técnicas DT-19 a DT-33 en
   [`plan-021b.md`](plan-021b.md).
 
 ## Objetivo
@@ -432,11 +432,11 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
 - **PQ-B1. ¿Aprobar y rechazar desde el inicio, como en la referencia?** Propuesta: no. El inicio muestra cuántos hay y
   los 5 más antiguos, con «Ir a la bandeja». Aprobar exige ver el comprobante, comparar con el Yape y revisar que la caja
   esté abierta; la bandeja ya hace todo eso y está a un clic. Duplicarlo en el inicio duplica un flujo de la ruta crítica
-  y sus pruebas. Valor provisional: no.
+  y sus pruebas. Decidido por Bryan el 08/12/2026: no.
 - **PQ-B2. ¿«Clases de hoy» con su aforo en el inicio del Admin?** La ruta existe solo para el Admin y da la ocupación
   del mes, no la de hoy; la Secretaria no la puede pedir. Propuesta: no; va con el dashboard de la Fase 3, junto con
-  «Asistencias hoy» (que no tiene ruta). Valor provisional: no.
+  «Asistencias hoy» (que no tiene ruta). Decidido por Bryan el 08/12/2026: no.
 - **PQ-B3. ¿Dos PR para la 021b?** Propuesta: sí, con esta misma spec. 021b-1: inicio, caja, pagos, ticket y solicitudes
   (criterios 51 a 71 y 76 a 86 sobre esas pantallas). 021b-2: alumnos y ficha, mensualidades y clases particulares
   (criterios 72 a 75 y 76 a 86 sobre esas). Cada parte con sus capturas, su revisión y su cierre; son unos 35 archivos
-  cada una y se revisan mejor. Valor provisional: dos PR (las tareas ya están partidas así).
+  cada una y se revisan mejor. Decidido por Bryan el 08/12/2026: dos PR (021b-1 y 021b-2).

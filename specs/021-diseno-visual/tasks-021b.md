@@ -9,9 +9,9 @@ especificador y el revisor.
 
 ## Aprobación
 
-- [ ] T0 · responsable · Bryan responde PQ-B1 a PQ-B3 (o acepta las propuestas). Si cambia alguna, el especificador ajusta
+- [x] T0 · responsable · Bryan responde PQ-B1 a PQ-B3 (o acepta las propuestas). Si cambia alguna, el especificador ajusta
   los criterios antes de T1.
-- [ ] T0b · orquestador · Confirmar DT-19 a DT-33 de `plan-021b.md` (o anotar el cambio) antes de T1.
+- [x] T0b · orquestador · Confirmar DT-19 a DT-33 de `plan-021b.md` (o anotar el cambio) antes de T1. Confirmadas sin cambios por el orquestador el 08/12/2026.
 
 ## 021b-1 · Inicio, caja, pagos, ticket y solicitudes
 
