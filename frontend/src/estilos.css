@@ -15,6 +15,7 @@
 
   /* Texto */
   --color-noche: #0f2a43; /* títulos y texto principal */
+  --color-sobre-aqua: #ffffff; /* texto sobre aqua profundo o azul noche: botón principal, distintivo, iniciales */
   --color-pizarra: #4a5d73; /* texto secundario y ayudas */
   --color-tinta-menu: #33475e; /* accesos del menú */
 
@@ -57,6 +58,7 @@
   --radius-tarjeta: 20px;
   --radius-seccion: 24px;
   --radius-marca: 14px;
+  --radius-esqueleto: 8px;
 
   /* Sombras suaves (neumorfismo solo en botones y controles) */
   --shadow-tarjeta: 6px 6px 16px rgb(150 166 190 / 0.35), -6px -6px 16px #fff;
@@ -210,13 +212,13 @@
 
 /* Superficies (criterio 11). El borde transparente de 1 px se ve en el modo de alto contraste de Windows, donde las sombras desaparecen (DT-18). */
 @utility tarjeta {
-  background-color: var(--fondo, var(--color-superficie));
+  background-color: var(--color-superficie);
   border: 1px solid transparent;
   border-radius: var(--radius-tarjeta);
   box-shadow: var(--shadow-tarjeta);
 }
 @utility seccion {
-  background-color: var(--fondo, var(--color-superficie));
+  background-color: var(--color-superficie);
   border: 1px solid transparent;
   border-radius: var(--radius-seccion);
   box-shadow: var(--shadow-seccion);
@@ -233,9 +235,16 @@
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-hundido);
 }
-/* Cambia el fondo de `tarjeta` o `seccion` por el de las secciones destacadas. */
+/*
+ * Cambia el fondo de `tarjeta` o `seccion` por el de las secciones destacadas. Cada superficie fija su propio fondo, sin variables que se
+ * hereden: una `tarjeta` dentro de una `destacada` sigue con su fondo de superficie. El selector doble le gana a `tarjeta` y `seccion`
+ * sin depender del orden de las utilidades.
+ */
 @utility destacada {
-  --fondo: var(--color-destacada);
+  &.tarjeta,
+  &.seccion {
+    background-color: var(--color-destacada);
+  }
 }
 /* Las tarjetas que se pulsan suben 3 px al pasar el cursor; solo en equipos con cursor. */
 @utility elevar {
@@ -259,7 +268,7 @@
     var(--color-esqueleto) 100%
   );
   background-size: 480px 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-esqueleto);
   animation: var(--animate-brillo);
 }
 
@@ -299,6 +308,8 @@
     /* Sin modo oscuro (DR-4): los controles nativos no deben oscurecerse con la preferencia del sistema. */
     color-scheme: light;
     --alto-barra-inferior: 4.75rem;
+    /* La cabecera del panel (80 px con la marca y el teléfono): el menú lateral empieza debajo de ella. */
+    --alto-cabecera: 5rem;
   }
   /* Solo en pantalla: el ticket se imprime con la fuente y el tamaño de hoy (DR-8). */
   @media screen {
@@ -318,6 +329,12 @@
   body {
     background-color: var(--color-fondo);
     color: var(--color-noche);
+  }
+  /* Con la barra inferior fija del celular, el foco con Tab no debe quedar detrás de ella (criterio 44). */
+  @media (width < 40rem) {
+    html {
+      scroll-padding-bottom: calc(var(--alto-barra-inferior) + env(safe-area-inset-bottom));
+    }
   }
   /* Anillo de foco de 3 px en aqua profundo con 2 px de separación (DR-11): nunca se quita sin reemplazo. */
   :focus-visible {
@@ -434,7 +451,8 @@
       flex-direction: column;
       gap: 0.25rem;
       width: 4.75rem;
-      max-height: calc(100dvh - 2.5rem);
+      /* Cabe en la ventana contando lo que ocupa la cabecera: si fuera más alto, alargaría la página; lo que sobra se desplaza dentro. */
+      max-height: calc(100dvh - var(--alto-cabecera) - 1.25rem);
       padding: 0.75rem 0.5rem;
       overflow-x: hidden;
       border-radius: var(--radius-seccion);

@@ -1,4 +1,12 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type PointerEvent as EventoDePuntero,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { House, Icono, Menu } from '../../componentes/iconos';
 import { LIMITE_MENU_CORTO, type Opcion } from './opciones';
@@ -30,6 +38,31 @@ function TextoDelAcceso({ corto, completo, largo, abierto }: PropiedadesTexto) {
   );
 }
 
+/** La descripción emergente del riel: el nombre completo del acceso y dónde dibujarla (a su derecha, centrada en vertical). */
+interface DescripcionEmergente {
+  texto: string;
+  izquierda: number;
+  centro: number;
+}
+
+function mostrarDescripcion(
+  texto: string,
+  acceso: HTMLElement,
+  fijar: (descripcion: DescripcionEmergente) => void,
+): void {
+  const caja = acceso.getBoundingClientRect();
+  fijar({ texto, izquierda: caja.right + 8, centro: caja.top + caja.height / 2 });
+}
+
+/** Si el elemento tiene el foco del teclado; los navegadores sin `:focus-visible` caen en el foco a secas. */
+function conFocoVisible(elemento: HTMLElement): boolean {
+  try {
+    return elemento.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+
 interface PropiedadesMenu {
   opciones: readonly Opcion[];
   nombreCorto: string;
@@ -45,9 +78,15 @@ interface PropiedadesMenu {
 export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
   const ubicacion = useLocation();
   const largo = opciones.length > LIMITE_MENU_CORTO;
-  // Se recuerda en qué página se abrió: al cambiar de página el menú deja de estar abierto sin necesidad de un efecto.
-  const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
-  const abierto = largo && abiertoEn === ubicacion.pathname;
+  const [desplegado, setDesplegado] = useState(false);
+  const [paginaVista, setPaginaVista] = useState(ubicacion.pathname);
+  // Al cambiar de página el menú se cierra: se ajusta durante el render, sin un efecto, y queda cerrado al volver a esa página.
+  if (paginaVista !== ubicacion.pathname) {
+    setPaginaVista(ubicacion.pathname);
+    setDesplegado(false);
+  }
+  const abierto = largo && desplegado;
+  const [descripcion, setDescripcion] = useState<DescripcionEmergente | null>(null);
   const idOpciones = useId();
   const menu = useRef<HTMLElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
@@ -56,18 +95,18 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
     if (!abierto) return;
     const alPulsarTecla = (evento: KeyboardEvent) => {
       if (evento.key !== 'Escape') return;
-      setAbiertoEn(null);
+      setDesplegado(false);
       boton.current?.focus();
     };
     const alTocarFuera = (evento: PointerEvent) => {
-      if (evento.target instanceof Node && !menu.current?.contains(evento.target)) setAbiertoEn(null);
+      if (evento.target instanceof Node && !menu.current?.contains(evento.target)) setDesplegado(false);
     };
     document.addEventListener('keydown', alPulsarTecla);
     document.addEventListener('pointerdown', alTocarFuera);
     // Al pasar a PC el menú lateral ya muestra todo: se cierra para que no vuelva abierto al achicar la ventana.
     const aPc = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 64rem)') : null;
     const alCambiarAncho = () => {
-      if (aPc?.matches) setAbiertoEn(null);
+      if (aPc?.matches) setDesplegado(false);
     };
     aPc?.addEventListener('change', alCambiarAncho);
     return () => {
@@ -83,6 +122,22 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
   const tramo = Math.max(1, Math.floor(COLUMNAS_DE_LA_BARRA / accesosEnLaBarra));
   const estiloTramo = { '--tramo': tramo } as CSSProperties;
 
+  // Con el riel sin desplegar solo se ve el ícono: al pasar el cursor o al enfocar con el teclado aparece el nombre completo (criterio 24).
+  // Va fuera del riel porque este se desplaza por dentro y recortaría una descripción que sobresale; el CSS la muestra solo en tablet.
+  const conDescripcion = (texto: string) =>
+    largo && !abierto
+      ? {
+          onPointerEnter: (evento: EventoDePuntero<HTMLElement>) => {
+            if (evento.pointerType !== 'touch') mostrarDescripcion(texto, evento.currentTarget, setDescripcion);
+          },
+          onPointerLeave: () => setDescripcion(null),
+          onFocus: (evento: FocusEvent<HTMLElement>) => {
+            if (conFocoVisible(evento.currentTarget)) mostrarDescripcion(texto, evento.currentTarget, setDescripcion);
+          },
+          onBlur: () => setDescripcion(null),
+        }
+      : {};
+
   return (
     <>
       {abierto ? (
@@ -95,6 +150,7 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
         data-abierto={abierto}
         className="menu print:hidden"
         style={estiloTramo}
+        onScroll={() => setDescripcion(null)}
       >
         {largo ? (
           <button
@@ -102,14 +158,15 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
             type="button"
             aria-expanded={abierto}
             aria-controls={idOpciones}
-            onClick={() => setAbiertoEn(abierto ? null : ubicacion.pathname)}
+            onClick={() => setDesplegado(!abierto)}
             className="menu-item menu-boton"
+            {...conDescripcion('Menú')}
           >
             <Icono icono={Menu} className="size-5.5" />
             <TextoDelAcceso corto="Menú" completo="Menú" largo={largo} abierto={abierto} />
           </button>
         ) : null}
-        <NavLink to="/panel" end data-inicio="" className="menu-item" title={largo ? 'Inicio' : undefined}>
+        <NavLink to="/panel" end data-inicio="" className="menu-item" {...conDescripcion('Inicio')}>
           <Icono icono={House} className="size-5.5" />
           <TextoDelAcceso corto="Inicio" completo="Inicio" largo={largo} abierto={abierto} />
         </NavLink>
@@ -122,9 +179,8 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
               </>
             );
             const secundaria = esPrincipal(opcion) ? undefined : '';
-            const clase = `menu-item ${abierto ? 'max-sm:animate-entrar' : ''}`;
-            // Con el riel sin desplegar solo se ve el ícono: la descripción emergente trae el nombre completo.
-            const descripcion = largo ? opcion.texto : undefined;
+            // La entrada animada es solo de los accesos que la hoja del celular muestra al abrirse; los de la barra ya estaban a la vista.
+            const clase = `menu-item ${abierto && secundaria !== undefined ? 'max-sm:animate-entrar' : ''}`;
             return opcion.externa ? (
               <a
                 key={opcion.texto}
@@ -132,7 +188,7 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-secundaria={secundaria}
-                title={descripcion}
+                {...conDescripcion(opcion.texto)}
                 className={clase}
               >
                 {contenido}
@@ -142,7 +198,7 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
                 key={opcion.texto}
                 to={opcion.ruta(nombreCorto)}
                 data-secundaria={secundaria}
-                title={descripcion}
+                {...conDescripcion(opcion.texto)}
                 className={clase}
               >
                 {contenido}
@@ -151,6 +207,15 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
           })}
         </nav>
       </nav>
+      {descripcion && !abierto ? (
+        <span
+          aria-hidden="true"
+          style={{ left: descripcion.izquierda, top: descripcion.centro }}
+          className="pointer-events-none fixed z-50 hidden -translate-y-1/2 animate-fundido rounded-control bg-noche px-3 py-2 text-etiqueta font-semibold whitespace-nowrap text-sobre-aqua shadow-elevado sm:block lg:hidden print:hidden"
+        >
+          {descripcion.texto}
+        </span>
+      ) : null}
     </>
   );
 }

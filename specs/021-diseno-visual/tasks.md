@@ -15,12 +15,12 @@ cada una.
 
 ### Capturas de antes
 
-- [ ] T1 · test-writer · `e2e/playwright.capturas.config.ts`, `e2e/capturas/pantallas.ts` (todas las pantallas del
+- [x] T1 · test-writer · `e2e/playwright.capturas.config.ts`, `e2e/capturas/pantallas.ts` (todas las pantallas del
   inventario), `capturas.spec.ts` y `ejecutar.mjs`; script `capturas` en `e2e/package.json`; `e2e/capturas/salida/` en
   `.gitignore`. Sin ningún cambio visual en el commit (criterio 46).
-- [ ] T2 · tester · Ejecutar `npm run capturas -w @aquagestion/e2e -- antes` sobre T1 y anotar en la nota de la 021 del
+- [x] T2 · tester · Ejecutar `npm run capturas -w @aquagestion/e2e -- antes` sobre T1 y anotar en la nota de la 021 del
   backlog dónde quedaron (no se versionan). Medir el tamaño del `build` de la web (JS comprimido y archivos) como base
-  del criterio 49.
+  del criterio 49. (Hecho: tamaño base del `build` de antes: `index.js` 1 505 223 B, `esm.js` 368 470 B, CSS 27 507 B.)
 
 ### Base visual
 
@@ -64,7 +64,7 @@ cada una.
 - [ ] T14 · tester · `npm run capturas -w @aquagestion/e2e -- despues`; `axe` sobre todas las pantallas capturadas
   (criterio 41) y la impresión del ticket antes y después (criterio 5). Informa al frontend lo que el puente haya bajado
   de AA y anota en el backlog lo que ya fallaba, por entrega.
-- [ ] T15 · frontend · Ajustar el puente con lo que informe T14 (criterio 41).
+- [x] T15 · frontend · Ajustar el puente con lo que informe T14 (criterio 41). (Hecho con los hallazgos de la revisión de la 021a: menú que reaparece abierto, foco detrás de la barra inferior, descripción emergente del riel con foco, alto del menú lateral, fondos sin herencia, tokens `sobre-aqua` y `esqueleto`.)
 
 ### Revisión y cierre
 

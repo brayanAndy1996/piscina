@@ -11,7 +11,6 @@ export {
   CalendarDays,
   CalendarRange,
   CalendarX,
-  Check,
   ClipboardList,
   Coins,
   HandCoins,

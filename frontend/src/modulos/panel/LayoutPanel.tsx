@@ -57,7 +57,7 @@ export function LayoutPanel({
       {conMenu ? (
         <a
           href="#contenido"
-          className="fixed top-4 left-4 z-50 -translate-y-[200%] rounded-control bg-aqua-profundo px-4 py-3 text-cuerpo font-semibold text-white shadow-elevado focus:translate-y-0 print:hidden"
+          className="fixed top-4 left-4 z-50 -translate-y-[200%] rounded-control bg-aqua-profundo px-4 py-3 text-cuerpo font-semibold text-sobre-aqua shadow-elevado focus:translate-y-0 print:hidden"
         >
           Saltar al contenido
         </a>
@@ -72,7 +72,7 @@ export function LayoutPanel({
           <div className="hidden items-center gap-2.5 rounded-full bg-menu py-1.5 pr-4 pl-1.5 shadow-relieve sm:flex">
             <span
               aria-hidden="true"
-              className="grid size-9 place-items-center rounded-full bg-noche text-etiqueta font-bold text-white"
+              className="grid size-9 place-items-center rounded-full bg-noche text-etiqueta font-bold text-sobre-aqua"
             >
               {iniciales(primerNombre, primerApellido)}
             </span>

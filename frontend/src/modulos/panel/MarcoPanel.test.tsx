@@ -454,3 +454,38 @@ describe('carga de la sesión (criterio 12)', () => {
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   });
 });
+
+describe('el menú desplegado no reaparece al volver a la página (spec 021a, hallazgo A1)', () => {
+  it('abierto en /panel, al ir a otra página y volver a /panel el botón «Menú» está cerrado', async () => {
+    const usuario = userEvent.setup();
+    await abrir('ADMIN');
+    const boton = screen.getByRole('button', { name: 'Menú' });
+    await usuario.click(boton);
+    expect(boton).toHaveAttribute('aria-expanded', 'true');
+    await usuario.click(within(menuDeOpciones()).getByRole('link', { name: 'Planes' }));
+    await waitFor(() => expect(rutaActual()).toBe('/panel/planes'));
+    expect(screen.getByRole('button', { name: 'Menú' })).toHaveAttribute('aria-expanded', 'false');
+    await usuario.click(screen.getByRole('link', { name: 'Inicio' }));
+    await waitFor(() => expect(rutaActual()).toBe('/panel'));
+    expect(screen.getByRole('button', { name: 'Menú' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('el botón vuelve a abrir el menú después de la ida y vuelta', async () => {
+    const usuario = userEvent.setup();
+    await abrir('SECRETARIA');
+    await usuario.click(screen.getByRole('button', { name: 'Menú' }));
+    await usuario.click(screen.getByRole('link', { name: 'Caja' }));
+    await waitFor(() => expect(rutaActual()).toBe('/panel/caja'));
+    await usuario.click(screen.getByRole('link', { name: 'Inicio' }));
+    await waitFor(() => expect(rutaActual()).toBe('/panel'));
+    const boton = screen.getByRole('button', { name: 'Menú' });
+    expect(boton).toHaveAttribute('aria-expanded', 'false');
+    await usuario.click(boton);
+    expect(boton).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('los accesos del riel no llevan `title`: la descripción emergente es del menú (criterio 24)', async () => {
+    await abrir('ADMIN');
+    expect(document.querySelectorAll('nav[aria-label="Menú principal"] [title]')).toHaveLength(0);
+  });
+});

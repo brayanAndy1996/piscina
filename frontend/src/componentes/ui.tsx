@@ -10,7 +10,7 @@ const BASE_BOTON =
   'inline-flex min-h-[46px] items-center justify-center gap-2 rounded-control border border-transparent text-cuerpo font-semibold transition duration-120 active:scale-[.97] active:shadow-presionado focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:bg-desactivado disabled:text-texto-desactivado disabled:shadow-none';
 
 export const ESTILO_BOTON = {
-  primario: `${BASE_BOTON} bg-aqua-profundo px-5.5 text-white shadow-primario hover:bg-aqua-oscuro`,
+  primario: `${BASE_BOTON} bg-aqua-profundo px-5.5 text-sobre-aqua shadow-primario hover:bg-aqua-oscuro`,
   secundario: `${BASE_BOTON} bg-fondo px-5.5 text-noche shadow-relieve hover:bg-menu-hover`,
   peligro: `${BASE_BOTON} border-[1.5px] border-error bg-superficie px-5.5 text-error hover:bg-error-fondo disabled:border-transparent`,
   /** 46 × 46 px con solo un ícono: el botón necesita un nombre accesible (`aria-label`). */

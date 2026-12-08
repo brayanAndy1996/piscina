@@ -11,7 +11,7 @@ export function MarcaAcademia({ nombre, children }: { nombre?: string; children?
     <div className="flex min-w-0 items-start gap-3">
       <span
         aria-hidden="true"
-        className="grid size-11 shrink-0 place-items-center rounded-marca bg-aqua-profundo text-white shadow-relieve"
+        className="grid size-11 shrink-0 place-items-center rounded-marca bg-aqua-profundo text-sobre-aqua shadow-relieve"
       >
         <Icono icono={Waves} className="size-6" />
       </span>
