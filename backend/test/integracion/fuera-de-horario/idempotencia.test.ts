@@ -10,6 +10,7 @@ import {
   insertarAsistencia,
   marcar,
 } from '../../utilidades/escenario-asistencia';
+import { sembrarAgendada } from '../../utilidades/escenario-agenda';
 import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { codigoDe, resumen, sinErroresDelServidor } from '../../utilidades/escenario-clases-particulares';
 import {
@@ -19,6 +20,7 @@ import {
   insertarInasistencia,
   RUTA_ASISTENCIA_POSTERIOR,
 } from '../../utilidades/escenario-faltas';
+import { sembrarHabilitacion, sembrarMatriculaDeOrigen } from '../../utilidades/escenario-recuperables';
 import { conRetencion } from '../../utilidades/inscripciones';
 import { crearDestinoDeRegistro } from '../../utilidades/modulos';
 import { lineasJson } from '../../utilidades/inscripciones-005b';
@@ -239,10 +241,19 @@ describe('la idempotencia de la autorización fuera de horario (criterios 10 y 2
         usuarioId: esc.e.secretariaA.id,
       };
       const ayer = enLima('2026-12-07', '18:05');
+      const origenId = await sembrarMatriculaDeOrigen(esc, { alumnoId: alumno.alumnoId });
+      const habilitacion = await sembrarHabilitacion(esc, { alumnoId: alumno.alumnoId, matriculaOrigenId: origenId });
+      await sembrarAgendada(esc, {
+        habilitacionId: habilitacion.id,
+        alumnoId: alumno.alumnoId,
+        claseId: alumno.claseId,
+        fecha: '2026-12-07',
+      });
       await insertarAsistencia(
         'propietario',
         A(),
         filaAsistenciaValida(filaBase, {
+          matricula_id: origenId,
           tipo: 'RECUPERACION',
           fecha: '2026-12-07',
           llegada_en: ayer,
