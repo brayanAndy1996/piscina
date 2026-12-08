@@ -5,8 +5,8 @@ Historia fuera de la ruta crítica, en cinco entregas (DR-9). Este plan detalla 
 base, capturas y verificación E2E. Solo frontend y E2E: no toca `backend/`, `packages/contratos/`, Prisma ni la API. Al
 final, «Cómo se migra una pantalla» fija el método de la 021b a la 021e.
 
-**Estado:** borrador del 08/12/2026. DT-1 a DT-18 son propuestas para el orquestador; DR-9 a DR-19, preguntas para Bryan
-(`spec.md`).
+**Estado:** aprobado. Bryan decidió DR-9 a DR-19 el 08/12/2026, todas con la propuesta (`spec.md`, «Decisiones»); este
+plan ya las aplica. DT-1 a DT-18 son decisiones técnicas que confirma el orquestador antes de T1 (`tasks.md`, T0).
 
 ## Módulos afectados (021a)
 
@@ -32,7 +32,7 @@ final, «Cómo se migra una pantalla» fija el método de la 021b a la 021e.
 - `e2e/package.json` (dependencia de desarrollo `@axe-core/playwright`, MPL-2.0; script `capturas`),
   `e2e/pruebas/diseno.spec.ts`, `e2e/playwright.capturas.config.ts`, `e2e/capturas/` (`pantallas.ts`,
   `capturas.spec.ts`, `ejecutar.mjs`) y `.gitignore` (`e2e/capturas/salida/`).
-- `docs/arquitectura.md` (documentador; DR-15 lo completa el orquestador).
+- `docs/arquitectura.md` (documentador; el ajuste por DR-15, sin shadcn/ui, lo hace el orquestador).
 - No cambian: `frontend/index.html` (su prueba sigue igual), `frontend/vite.config.ts` (`node_modules` ya está en
   `fs.allow`, así que la fuente se sirve en desarrollo), los `api.ts`, `hooks.ts` y la lógica de cada módulo.
 
@@ -285,7 +285,7 @@ usar todo el ancho del área de contenido. En la 021a ninguna página lo usa.
 | --- | --- | --- |
 | **DT-1.** Tokens en `@theme` de Tailwind v4, con nombres en español, y superficies con `@utility` | Un archivo de tokens en TypeScript o módulos CSS | Tailwind genera las utilidades desde los tokens y quedan como variables CSS: el modo oscuro y el color por academia serían solo otro juego de valores (DR-3, DR-4) |
 | **DT-2.** Fuente con `@fontsource-variable/plus-jakarta-sans`, aplicada solo en pantalla | Google Fonts; pesos estáticos de `@fontsource` | Google Fonts carga recursos de otro dominio (criterio 44 de la 005, `index-html.test.ts`, una CSP con `font-src 'self'` y la privacidad del visitante). La variable es un archivo por subconjunto en vez de cinco. Solo en pantalla para no cambiar el ticket impreso (DR-8) |
-| **DT-3.** Componentes propios en `componentes/`, sin librería de componentes (sujeto a DR-15) | shadcn/ui con Radix | Radix lleva los diálogos a un portal y marca el resto con `aria-hidden`; cambiaría lo que ven las pruebas existentes y las 20 historias hechas |
+| **DT-3.** Componentes propios en `componentes/`, sin librería de componentes (DR-15) | shadcn/ui con Radix | Radix lleva los diálogos a un portal y marca el resto con `aria-hidden`; cambiaría lo que ven las pruebas existentes y las 20 historias hechas |
 | **DT-4.** `lucide-react`, importando cada ícono por su nombre | SVG propios; Heroicons | Trazo redondeado como la referencia, licencia ISC, sin peso extra por los íconos que no se usan, compatible con React 19 |
 | **DT-5.** Animaciones con CSS (`@theme` y utilidades) más un hook para el conteo | `motion` (antes `framer-motion`) o `react-spring` | Todas las animaciones de la guía son de entrada, de estado o en bucle: CSS basta. Una librería suma unos 30 a 60 KB comprimidos y animaciones de salida que retrasarían el desmontaje que esperan las pruebas |
 | **DT-6.** Un solo menú en el DOM, con tres presentaciones por CSS | Tres componentes elegidos con `matchMedia` | jsdom no tiene `matchMedia`; dos copias darían enlaces duplicados en pruebas y E2E (`getByRole` estricto); cambiar de componente al girar el celular perdería el foco |

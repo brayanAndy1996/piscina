@@ -14,8 +14,8 @@
   pantallas de muestra con datos inventados.
 - **Ruta crítica:** no. Es apariencia. No cambia la API, los contratos, la base, los permisos ni la lógica de ninguna
   pantalla; el menú solo muestra u oculta según `MATRIZ_PERMISOS`, y la API sigue decidiendo.
-- **Estado:** borrador del 08/12/2026. DR-1 a DR-8 son decisiones de Bryan; DR-9 a DR-19 esperan su respuesta (los
-  criterios usan la propuesta como valor provisional). DT-1 a DT-18 están en [`plan.md`](plan.md).
+- **Estado:** aprobada por Bryan el 08/12/2026. DR-1 a DR-19 son decisiones suyas (sección «Decisiones»); no quedan
+  preguntas abiertas. DT-1 a DT-18 están en [`plan.md`](plan.md).
 - **Entregas (DR-9):** 021a base (detallada aquí); 021b recepción y caja; 021c celular del alumno, del entrenador y
   asistencia; 021d páginas públicas, ingreso y plataforma; 021e administración y configuración, y retiro del puente de
   paleta. Cada entrega siguiente se detalla en este archivo, en su sección, antes de implementarla, sin pasar de unas 800
@@ -54,7 +54,8 @@ protegidas.
 - **Componentes.** `frontend/src/componentes/ui.tsx`: `ESTILO_BOTON` (`primario`, `secundario`, `peligro`), `Alerta`
   (`role="alert"`), `Aviso` (`role="status"`), `CampoTexto`, `CampoAreaTexto`, `CampoSelect`, `CampoCasilla`,
   `GrupoCasillas`, `Insignia` (`verde`, `ambar`, `gris`, `azul`, `rojo`) y `Modal` (diálogo con foco atrapado, Escape y
-  clic en el fondo; ya sube desde abajo en el celular). shadcn/ui, que nombran D-25 y CLAUDE.md, no está instalado (DR-15).
+  clic en el fondo; ya sube desde abajo en el celular). shadcn/ui, que nombran D-25 y CLAUDE.md, no está instalado y no
+  se adopta (DR-15).
   También `Telefono.tsx` (`TelefonoAcademia`) y `MarcoPublico.tsx`.
 - **Marco con sesión.** `RutaConSesion` envuelve las rutas `/panel/*` y `/cambiar-clave` en `LayoutPanel`: una cabecera
   (`<header>`, la única `banner`) con «AquaGestión», el nombre de la academia y su teléfono (de `GET /api/mi-academia`),
@@ -67,7 +68,7 @@ protegidas.
 - **Listas y tablas.** Casi todos los listados son `<ul>`/`<li>` (las pruebas los buscan por `list` y `listitem`); la
   única tabla es `GrillaSemanal` (clases y horarios), con columnas `hidden md:table-cell` en el celular.
 - **Formato.** Los montos se escriben `S/ 1,200.00` con `formatearSoles` de los contratos (lo comparten la API y el PDF).
-  La referencia los dibuja como «S/ 1 240,00»: es ilustrativo (DR-19).
+  La referencia los dibuja como «S/ 1 240,00»: es ilustrativo; el formato no cambia (DR-19).
 
 ### Pantallas por rol y entrega
 
@@ -258,9 +259,14 @@ aspecto. Los componentes nuevos se exportan desde `ui.tsx` o desde `componentes/
     muestra cada acceso con su ícono y su texto corto debajo, sin botón «Menú».
 25. **Celular (menos de 640 px).** Barra inferior fija de 76 px (más el margen seguro del equipo), fondo superficie suave
     y sombra de barra inferior, con los accesos en columnas iguales: ícono y texto corto de 12 px, el activo en aqua
-    profundo con una marca aqua de 24 × 4 px. Menú corto: «Inicio» y todas las opciones. Menú largo: «Inicio», las tres
-    opciones principales del rol (DR-14) y el botón «Menú», que abre una hoja sobre la barra con el resto de las opciones
-    (se cierra como en el criterio 24). El contenido deja libre el alto de la barra para que nada quede debajo.
+    profundo con una marca aqua de 24 × 4 px. Accesos por rol (DR-14), en el orden de `OPCIONES`:
+    - Secretaria y Admin (menú largo): «Inicio», «Solicitudes» (Solicitudes de inscripción), «Pagos» (Pagos por
+      verificar), «Caja» y el botón «Menú», que abre una hoja sobre la barra con el resto de las opciones (se cierra como
+      en el criterio 24);
+    - Entrenador (menú corto): «Inicio», «Horario» (Mi horario) y «Pagos» (Mis pagos);
+    - Alumno y apoderado (menú corto): «Inicio» y «Carnet» (Mi carnet). «Asistencia» y «Nivel» se suman en la 021c.
+
+    El contenido deja libre el alto de la barra para que nada quede debajo.
 26. **Texto corto.** En el riel y en la barra inferior, el texto visible puede ser corto («Solicitudes», «Pagos»,
     «Alumnos», «Carnet», «Horario»), siempre contenido en el nombre accesible, que sigue siendo el texto completo en todos
     los anchos (WCAG 2.5.3). En el menú lateral de PC se ve el texto completo.
@@ -281,8 +287,8 @@ aspecto. Los componentes nuevos se exportan desde `ui.tsx` o desde `componentes/
 
 31. **Marca de la academia (DR-3, DR-10).** `MarcaAcademia` muestra un distintivo genérico (cuadro de 38 a 44 px, radio 14,
     fondo aqua profundo, ícono de ola blanco, `aria-hidden`), el nombre de la academia y, debajo, «AquaGestión» en
-    pizarra. Deja preparado el lugar del logo, que no se muestra en esta historia. El nombre aparece una sola vez en el
-    marco.
+    pizarra. Deja preparado el lugar del logo, que no se muestra en esta historia (lo agrega la 022). El nombre aparece
+    una sola vez en el marco.
 32. **`MarcoPublico`.** Mismo comportamiento, textos y roles: cabecera (`banner`) con la marca y «Teléfono:» con su
     enlace; academia inexistente o suspendida con su mensaje; error con «Reintentar»; carga con esqueleto y el
     `role="status"` «Cargando…». Fondo de la guía, columna `normal` o `amplio` como hoy, sin menú.
@@ -381,8 +387,8 @@ aspecto. Los componentes nuevos se exportan desde `ui.tsx` o desde `componentes/
     que usa. El tester informa el tamaño antes y después en la revisión.
 50. **Documentación.** `docs/arquitectura.md` describe los tokens, los componentes compartidos, el marco y el menú, el
     puente de paleta y las reglas para migrar una pantalla (plan, «Cómo se migra una pantalla»); la nota de la 021 en
-    `specs/backlog.md` registra el avance. Si Bryan aprueba DR-15, el orquestador ajusta D-25, CLAUDE.md y la estructura de
-    carpetas de `arquitectura.md` (que hoy dice `componentes/ui/ shadcn/ui`).
+    `specs/backlog.md` registra el avance. Por DR-15 (no se adopta shadcn/ui), el orquestador ajusta D-25, CLAUDE.md y la
+    estructura de carpetas de `arquitectura.md` (que hoy dice `componentes/ui/ shadcn/ui`).
 
 ## Entregas siguientes (alcance y criterios de alto nivel)
 
@@ -413,8 +419,8 @@ motivo. Ninguna cambia la API: si una pantalla de la referencia necesita datos q
 - **Criterios de alto nivel:** el panel del alumno como en `PanelAlumno.dc.html` (anillo, calendario con color y texto,
   barra de nivel); la asistencia como en `Asistencia.dc.html` para quien hoy la registra, Secretaria y Admin (DR-16):
   barrido del lector, check que aparece con rebote para «Puntual» y «Tarde», sacudida y alerta roja o amarilla para lo
-  rechazado (HU-14), en menos de 2 s (RNF-02); barra inferior del alumno con «Asistencia» y «Nivel» si Bryan lo aprueba
-  (DR-14), lo que suma enlaces y ajusta otra vez el inventario de `PanelDelAlumno.test.tsx`.
+  rechazado (HU-14), en menos de 2 s (RNF-02); la barra inferior del alumno suma «Asistencia» y «Nivel», que llevan a
+  esas partes de su inicio (DR-14), lo que suma enlaces y ajusta otra vez el inventario de `PanelDelAlumno.test.tsx`.
 - **Sin cambios de permisos:** el entrenador no escanea (DR-16).
 
 ### 021d · Páginas públicas, ingreso y plataforma
@@ -480,11 +486,11 @@ motivo. Ninguna cambia la API: si una pantalla de la referencia necesita datos q
 
 ## Fuera de alcance
 
-- Logo de la academia (DR-10) y color por academia (DR-3): otra historia.
+- Logo de la academia: va en la historia «022 · Logo de la academia» (DR-10). Color por academia: más adelante (DR-3).
 - Modo oscuro (DR-4).
 - Buscador de alumnos en la cabecera, contadores en el menú y estado de la caja en la cabecera, que aparecen en la
-  referencia: piden datos al marco en cada página (criterio 21). Si Bryan los quiere, van en la 021b solo en el inicio de
-  recepción, con las rutas existentes.
+  referencia: piden datos al marco en cada página (criterio 21). Lo que de eso den las rutas existentes puede ir en el
+  inicio de recepción de la 021b (DR-17).
 - Indicadores que necesiten rutas nuevas (dashboard de la Fase 3) (DR-17).
 - Cambiar permisos, textos, el orden de las opciones del menú o el formato de montos y fechas.
 - PDFs (carnet, cierre de caja) y correos: los genera la API y no cambian.
@@ -500,7 +506,7 @@ motivo. Ninguna cambia la API: si una pantalla de la referencia necesita datos q
 - **006, pruebas protegidas de «Cerrar sesión»:** un solo botón, mismo texto y comportamiento.
 - **007a, criterio 27, DR-4 y DT-14:** la impresión del ticket no cambia (criterio 5).
 - **011, criterio 19, y 012:** los paneles siguen en solo lectura; dos pruebas suman los enlaces del marco (criterio 47).
-- **D-25 y CLAUDE.md (shadcn/ui):** ver DR-15.
+- **D-25 y CLAUDE.md (shadcn/ui):** no se adopta (DR-15); el orquestador ajusta D-25, CLAUDE.md y `arquitectura.md`.
 
 ## Riesgos aceptados
 
@@ -537,54 +543,44 @@ Decisiones de Bryan del 08/12/2026, al aprobar la referencia:
   con `prefers-reduced-motion`.
 - **DR-8.** El ticket impreso (`@media print`, 007a) no cambia.
 
+Decisiones de Bryan del 08/12/2026, al aprobar esta especificación (eligió la propuesta en todas):
+
+- **DR-9. Cinco entregas.** 021a base; 021b recepción y caja; 021c celular del alumno, del entrenador y asistencia; 021d
+  páginas públicas, ingreso y plataforma; 021e administración y configuración, y retiro del puente. Descartado: cuatro,
+  juntando 021d y 021e.
+- **DR-10. El logo no entra en la 021.** No existe dónde guardarlo (la 003 lo dejó para después, su DR-5) y agregarlo
+  cambia la API, la base y una entrada pública. La 021 muestra el nombre con un distintivo genérico y deja listo el lugar
+  del logo (criterio 31). El logo va en una historia aparte, «022 · Logo de la academia» (en parte crítica: subida de
+  archivos, dirección pública y aislamiento), que se puede hacer en cualquier momento después de la 021a.
+- **DR-11. Anillo de foco de 3 px en aqua profundo `#0B7A7E` con 2 px de separación** (5,1:1 sobre superficie y 4,6:1
+  sobre el fondo; el aqua de la referencia no llega a 3:1). Criterio 39. Descartado: doble anillo aqua y aqua profundo.
+- **DR-12. Duraciones.** Toda animación de una vez dura como mucho 500 ms (anillo y barra se llenan en 500 ms, no en los
+  0,8 a 1,1 s de la referencia); los bucles (latido 1,8 s, brillo 1,3 s, barrido 2,4 s) conservan su ritmo porque marcan
+  un estado que sigue, y se apagan con movimiento reducido. Criterios 35 y 36.
+- **DR-13. El inicio deja las tarjetas.** La navegación es el menú; las descripciones de las tarjetas se pierden; el
+  inicio queda con los datos de la cuenta hasta que la 021b y la 021c lo llenen. Criterio 28. Descartado: conservar las
+  tarjetas y ocultar el menú en el inicio.
+- **DR-14. Barra inferior del celular.** Secretaria y Admin: Inicio, Solicitudes, Pagos (por verificar), Caja y «Menú» con
+  el resto. Entrenador: Inicio, Horario y Pagos (mis pagos). Alumno y apoderado: Inicio y Carnet; la 021c suma
+  «Asistencia» y «Nivel», que llevan a esas partes de su inicio. El orden del menú lateral no cambia. Criterio 25.
+- **DR-15. No se adopta shadcn/ui.** Se sigue con componentes propios (`ui.tsx` y `componentes/`) con la guía, sin
+  librería de componentes (DT-3). El orquestador anota el ajuste en D-25, CLAUDE.md y `arquitectura.md` (criterio 50).
+  Descartado: adoptarlo en otra historia revisando las pruebas que cambian con los portales de Radix.
+- **DR-16. El entrenador no marca asistencia.** El diseño de asistencia con QR de la referencia es para la pantalla de la
+  Secretaria y el Admin, en celular o tablet (021c), como dan HU-14 y la matriz 2.1. Que el entrenador marque sería un
+  cambio de permisos de la ruta crítica, en su propia historia.
+- **DR-17. Inicio de recepción solo con rutas existentes.** La 021b muestra lo que ya dan las rutas de hoy (la caja del
+  día, la bandeja de pagos, las solicitudes); lo que necesite una ruta nueva queda para el dashboard de la Fase 3. La spec
+  de la 021b confirmará cuáles existen.
+- **DR-18. Capturas locales, sin versionar.** `npm run capturas -w @aquagestion/e2e -- antes` en `main` y `-- despues`
+  en la rama, en la PC de Bryan o en la nube; quedan en `e2e/capturas/salida/`, ignorada por git. Criterio 46. Descartado:
+  subirlas como artefacto del PR desde la integración continua.
+- **DR-19. El formato de los montos no cambia.** Sigue `formatearSoles` («S/ 1,240.00»), que comparten la web, la API y el
+  PDF del cierre; la 021 solo agrega cifras de ancho fijo (`tabular-nums`). Criterios 3 y 15.
+
 Técnicas, para el orquestador: DT-1 a DT-18 en [`plan.md`](plan.md).
 
-## Preguntas abiertas para Bryan
+## Preguntas abiertas
 
-Cada una lleva la propuesta, que los criterios ya usan como valor provisional.
-
-- **DR-9. ¿Cinco entregas?** La historia toca 27 módulos. **Propuesta:** 021a base; 021b recepción y caja; 021c celular
-  del alumno, del entrenador y asistencia; 021d páginas públicas, ingreso y plataforma; 021e administración y
-  configuración, y retiro del puente. La 021d va aparte porque son las entradas públicas, con muchas pruebas propias.
-  **Alternativa:** cuatro, juntando 021d y 021e.
-- **DR-10. ¿El logo entra en la 021?** D-22 dice que el logo sale de la configuración, pero no existe dónde guardarlo: la
-  003 lo dejó para después (su DR-5) y no hay campo, subida ni dirección pública del logo. Agregarlo cambia la API, la
-  base y una entrada pública, que esta historia no puede tocar. **Propuesta:** la 021 muestra el nombre con un distintivo
-  genérico de AquaGestión y deja el lugar del logo listo; el logo va en una historia corta propia («022 · Logo de la
-  academia», en parte crítica: subida de archivos, dirección pública y aislamiento), que se puede hacer en cualquier
-  momento después de la 021a.
-- **DR-11. ¿Qué color tiene el anillo de foco?** El aqua de la referencia no llega al 3:1 que pide AA (2,1:1 sobre blanco y
-  1,9:1 sobre el fondo). **Propuesta:** anillo de 3 px en aqua profundo con 2 px de separación (5,1:1 y 4,6:1).
-  **Alternativa:** doble anillo, aqua por fuera y aqua profundo por dentro.
-- **DR-12. ¿Cuánto duran el anillo, la barra y los bucles?** Pediste de 120 a 500 ms, pero la referencia llena el anillo
-  en 1,1 s y las barras en 0,8 a 0,9 s, y el latido, el brillo y el barrido se repiten cada 1,3 a 2,4 s. **Propuesta:**
-  toda animación de una vez dura como mucho 500 ms (anillo y barra, 500 ms); los bucles quedan con su ritmo porque marcan
-  un estado que sigue, y también se apagan con movimiento reducido.
-- **DR-13. ¿El menú reemplaza las tarjetas del inicio?** Con el menú en todas las páginas, las tarjetas de `/panel`
-  repetirían cada opción. **Propuesta:** el inicio deja las tarjetas; sus descripciones se pierden; el inicio queda con
-  los datos de la cuenta hasta que la 021b (recepción) y la 021c (alumno y entrenador) lo llenen. **Alternativa:**
-  conservar las tarjetas y ocultar el menú solo en el inicio (no coincide con la referencia).
-- **DR-14. ¿Qué accesos tiene la barra inferior del celular?** **Propuesta:** Secretaria y Admin: Inicio, Solicitudes,
-  Pagos (por verificar), Caja y «Menú» con el resto. Entrenador: Inicio, Horario y Pagos (mis pagos). Alumno y
-  apoderado: Inicio y Carnet; en la 021c se suman «Asistencia» y «Nivel», que llevan a esas partes de su inicio. El orden
-  del menú lateral no cambia.
-- **DR-15. ¿Se adopta shadcn/ui?** D-25 lo nombra, pero no se instaló: las 20 historias usan componentes propios
-  (`ui.tsx`). shadcn/ui trae Radix, que mueve los diálogos a otro lugar del documento y oculta el resto de la página a los
-  lectores mientras hay uno abierto; eso cambia lo que ven cientos de pruebas existentes. **Propuesta:** no adoptarlo;
-  seguir con componentes propios con la guía, sin librería de componentes; se anota el ajuste en D-25, CLAUDE.md y
-  `arquitectura.md`. **Alternativa:** adoptarlo en una historia aparte, con el costo de revisar esas pruebas.
-- **DR-16. ¿El entrenador marca asistencia?** La referencia muestra al entrenador escaneando QR, pero HU-14 y la matriz
-  2.1 dan el registro de asistencia solo a la Secretaria y al Admin. **Propuesta:** la 021c aplica ese diseño a la
-  pantalla de asistencia de la Secretaria y el Admin en celular o tablet; el entrenador no escanea. Si quieres que marque,
-  es un cambio de permisos de la ruta crítica, en su propia historia.
-- **DR-17. ¿Qué muestra el inicio de recepción?** La referencia tiene «Cobrado hoy», «Pagos por verificar»,
-  «Solicitudes nuevas», «Asistencias hoy», «Caja de hoy por método» y «Clases de hoy», y esta historia no cambia la API.
-  **Propuesta:** la 021b muestra solo lo que ya dan las rutas existentes (la caja del día, la bandeja de pagos, las
-  solicitudes); lo que necesite una ruta nueva queda para el dashboard de la Fase 3. La spec de la 021b confirmará cuáles
-  existen.
-- **DR-18. ¿Cómo ves las capturas antes y después?** **Propuesta:** con `npm run capturas -w @aquagestion/e2e -- antes`
-  en `main` y `-- despues` en la rama, en tu PC o en la nube; quedan en `e2e/capturas/salida/`, sin subirse al
-  repositorio. **Alternativa:** que la integración continua las suba como artefacto del PR (cambia `ci.yml`).
-- **DR-19. ¿Cambia el formato de los montos?** La referencia escribe «S/ 1 240,00»; el sistema escribe «S/ 1,240.00» con
-  la función que comparten la web, la API y el PDF del cierre. **Propuesta:** no cambia; la 021 solo agrega las cifras de
-  ancho fijo.
+Ninguna. DR-9 a DR-19 las decidió Bryan el 08/12/2026 (sección «Decisiones»). Las entregas 021b a 021e pueden abrir
+preguntas propias al detallarse.

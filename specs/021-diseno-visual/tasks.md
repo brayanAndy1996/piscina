@@ -1,16 +1,17 @@
 # 021 · Tareas
 
 Cada tarea indica su rol y los criterios que cubre. Historia fuera de la ruta crítica: no hay pruebas protegidas nuevas
-ni ronda adversarial (no hay `rondas.md`). Las tareas de la 021a empiezan cuando Bryan responda DR-9 a DR-19 y el
-orquestador acepte DT-1 a DT-18; si una respuesta cambia un criterio (sobre todo DR-11, foco; DR-12, duraciones; DR-13,
-inicio; DR-14, barra inferior; DR-15, shadcn/ui), el especificador lo ajusta antes de T1. Las entregas 021b a 021e se
-detallan en `spec.md` y aquí antes de empezar cada una.
+ni ronda adversarial (no hay `rondas.md`). Bryan aprobó DR-9 a DR-19 el 08/12/2026, todas con la propuesta, y los
+criterios de la 021a ya las reflejan (DR-11 en el criterio 39, DR-12 en el 35, DR-13 en el 28, DR-14 en el 25, DR-15 en
+el 50 y DT-3, DR-18 en el 46, DR-19 en el 3). Las entregas 021b a 021e se detallan en `spec.md` y aquí antes de empezar
+cada una.
 
 ## 021a · Base
 
 ### Aprobación
 
-- [ ] T0 · orquestador y responsable · Bryan responde DR-9 a DR-19; el orquestador acepta DT-1 a DT-18.
+- [x] T0 · responsable · Bryan aprobó DR-9 a DR-19 el 08/12/2026, cada una con la propuesta.
+- [x] T0b · orquestador · Confirmar DT-1 a DT-18 (o anotar el cambio en `plan.md`) antes de T1. Confirmadas sin cambios por el orquestador el 08/12/2026.
 
 ### Capturas de antes
 
@@ -39,7 +40,8 @@ detallan en `spec.md` y aquí antes de empezar cada una.
 
 - [ ] T7 · frontend · `modulos/panel/opciones.ts` (`OPCIONES` con ícono, texto corto y principales; `opcionesDelRol`),
   `MenuPrincipal.tsx` y `LayoutPanel.tsx`: estructura, cabecera con la marca, el teléfono, la ficha del usuario y «Cerrar
-  sesión», menú en PC, riel en tablet y barra inferior en el celular, botón «Menú» solo en menú largo, sin menú en el
+  sesión», menú en PC, riel en tablet y barra inferior en el celular con los accesos por rol de DR-14, botón «Menú» solo
+  en menú largo, sin menú en el
   cambio obligatorio, impresión (criterios 19 a 27 y 30; DT-6, DT-7, DT-14, DT-17).
 - [ ] T8 · frontend · Contexto del ancho de página y `PaginaPanel` sin tarjetas (criterios 28 y 29; DT-9).
 - [ ] T9 · frontend · `MarcaAcademia`, `MarcoPublico`, `TelefonoAcademia`, la carga de `RutaConSesion`,
@@ -72,7 +74,7 @@ detallan en `spec.md` y aquí antes de empezar cada una.
   archivos de la 021a); suite completa, E2E, lint, tipos y `npm run build` (una vez en la entrega); tamaño del `build`
   frente a T2 (criterios 47 y 49).
 - [ ] T18 · documentador · `docs/arquitectura.md` (tokens, componentes, marco y menú, puente, cómo se migra una pantalla),
-  nota de la 021 en `specs/backlog.md`, tareas marcadas y último commit (criterio 50). Si Bryan aprobó DR-15, el
+  nota de la 021 en `specs/backlog.md`, tareas marcadas y último commit (criterio 50). Por DR-15 (sin shadcn/ui), el
   orquestador ajusta D-25, CLAUDE.md y la estructura de carpetas de `arquitectura.md`.
 
 ## 021b · Recepción y caja
