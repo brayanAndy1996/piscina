@@ -359,7 +359,7 @@
   .menu-item {
     position: relative;
     order: 2;
-    grid-column: span var(--tramo, 15) / span var(--tramo, 15);
+    grid-column: span var(--tramo, 15);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -422,6 +422,8 @@
 
   @media (width >= 40rem) {
     .menu {
+      grid-column: 1;
+      grid-row: 2;
       position: sticky;
       inset-inline: auto;
       top: 1.25rem;
