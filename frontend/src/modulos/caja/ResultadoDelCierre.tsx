@@ -19,25 +19,25 @@ export function InsigniasDelCierre({ cierre }: { cierre: CierreCaja }) {
 /** Lo que dejó un cierre: esperado por método, contado, diferencia con su palabra, observación y quién lo hizo. Se comparte con el detalle. */
 export function DatosDelCierre({ cierre }: { cierre: CierreCaja }) {
   return (
-    <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-slate-800 sm:grid-cols-[auto_1fr] sm:gap-x-8">
-      <dt className="font-medium">Efectivo esperado</dt>
-      <dd className="text-right sm:text-left">{formatearSoles(cierre.esperado.efectivo)}</dd>
-      <dt className="font-medium">Efectivo contado</dt>
-      <dd className="text-right sm:text-left">{formatearSoles(cierre.montoDeclarado)}</dd>
-      <dt className="font-medium">Diferencia</dt>
-      <dd className="text-right font-semibold sm:text-left">{describirDiferencia(cierre.diferencia)}</dd>
-      <dt className="font-medium">Yape esperado</dt>
-      <dd className="text-right sm:text-left">{formatearSoles(cierre.esperado.yape)}</dd>
-      <dt className="font-medium">Transferencia esperada</dt>
-      <dd className="text-right sm:text-left">{formatearSoles(cierre.esperado.transferencia)}</dd>
+    <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-noche sm:grid-cols-[auto_1fr] sm:gap-x-8">
+      <dt className="font-semibold text-pizarra">Efectivo esperado</dt>
+      <dd className="text-right tabular-nums sm:text-left">{formatearSoles(cierre.esperado.efectivo)}</dd>
+      <dt className="font-semibold text-pizarra">Efectivo contado</dt>
+      <dd className="text-right tabular-nums sm:text-left">{formatearSoles(cierre.montoDeclarado)}</dd>
+      <dt className="font-semibold text-pizarra">Diferencia</dt>
+      <dd className="text-right font-bold tabular-nums sm:text-left">{describirDiferencia(cierre.diferencia)}</dd>
+      <dt className="font-semibold text-pizarra">Yape esperado</dt>
+      <dd className="text-right tabular-nums sm:text-left">{formatearSoles(cierre.esperado.yape)}</dd>
+      <dt className="font-semibold text-pizarra">Transferencia esperada</dt>
+      <dd className="text-right tabular-nums sm:text-left">{formatearSoles(cierre.esperado.transferencia)}</dd>
       {cierre.observacion ? (
         <>
-          <dt className="font-medium">Observación</dt>
+          <dt className="font-semibold text-pizarra">Observación</dt>
           <dd className="col-span-2 break-words sm:col-span-1">{cierre.observacion}</dd>
         </>
       ) : null}
-      <dt className="font-medium">Cerrada por</dt>
-      <dd className="break-words text-right sm:text-left">
+      <dt className="font-semibold text-pizarra">Cerrada por</dt>
+      <dd className="break-words text-right tabular-nums sm:text-left">
         {cierre.cerradoPor.nombres} {cierre.cerradoPor.apellidos}, {formatearFechaHora(cierre.cerradoEn)}
       </dd>
     </dl>
@@ -53,19 +53,16 @@ export function ResultadoDelCierre({ caja }: { caja: Caja }) {
   const anteriores = caja.cierres.slice(0, -1);
   if (!vigente) return null;
   return (
-    <section
-      aria-label="Resultado del cierre"
-      className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-5"
-    >
+    <section aria-label="Resultado del cierre" className="seccion space-y-3 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold text-slate-900">Cierre de caja</h2>
+        <h2 className="titulo-seccion">Cierre de caja</h2>
         <InsigniasDelCierre cierre={vigente} />
       </div>
       <DatosDelCierre cierre={vigente} />
       {anteriores.length > 0 ? (
         <div>
-          <h3 className="text-sm font-medium text-slate-800">Cierres anteriores de esta caja</h3>
-          <ul className="mt-1 space-y-1 text-sm text-slate-700">
+          <h3 className="titulo-tarjeta text-base">Cierres anteriores de esta caja</h3>
+          <ul className="mt-1 space-y-1 text-sm tabular-nums text-pizarra">
             {anteriores.map((cierre) => (
               <li key={cierre.numero} className="break-words">
                 {textoDeCierreAnterior(cierre)}

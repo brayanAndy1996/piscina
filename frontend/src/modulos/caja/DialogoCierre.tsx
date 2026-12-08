@@ -137,12 +137,12 @@ export function DialogoCierre({ caja, recargar, alCerrar, alCerrarLaCaja, alFall
   return (
     <Modal titulo="Cerrar caja" alCerrar={cerrar}>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-2 space-y-4">
-        <div className="space-y-1 rounded-xl bg-sky-50 p-3 text-slate-800 ring-1 ring-sky-100">
+        <div className="hundido space-y-1 p-4 text-noche">
           <p>
             Efectivo esperado en el cajón:{' '}
-            <strong className="text-lg text-slate-900">{formatearSoles(esperado.efectivo)}</strong>
+            <strong className="text-lg tabular-nums text-noche">{formatearSoles(esperado.efectivo)}</strong>
           </p>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm tabular-nums text-pizarra">
             Yape esperado: {formatearSoles(esperado.yape)}. Transferencia esperada:{' '}
             {formatearSoles(esperado.transferencia)}. No suman al efectivo.
           </p>
@@ -161,10 +161,10 @@ export function DialogoCierre({ caja, recargar, alCerrar, alCerrarLaCaja, alFall
           {diferencia !== null ? (
             <p
               role="status"
-              className={`rounded-lg px-3 py-2 text-base font-medium ring-1 ${
+              className={`rounded-control border px-3 py-2 text-base font-semibold tabular-nums ${
                 hayDiferencia
-                  ? 'bg-amber-50 text-amber-900 ring-amber-200'
-                  : 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+                  ? 'border-atencion/30 bg-atencion-fondo text-atencion'
+                  : 'border-exito/30 bg-exito-fondo text-exito'
               }`}
             >
               Diferencia: {describirDiferencia(diferencia)}

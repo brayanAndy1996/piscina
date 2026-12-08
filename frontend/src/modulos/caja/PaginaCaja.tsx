@@ -2,11 +2,12 @@ import { puede } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Aviso, BarraDeAcciones, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
+import { useAnchoDePagina } from '../panel/ancho';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
@@ -32,6 +33,7 @@ export function PaginaCaja() {
 }
 
 function ContenidoCaja() {
+  useAnchoDePagina('amplio');
   const usuario = useUsuario();
   const consulta = useCajaActual();
   useAlPerderSesion(consulta.error);
@@ -65,14 +67,14 @@ function ContenidoCaja() {
   const recargar = async () => (await consulta.refetch()).data;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Caja del día</h1>
+      <h1 className="titulo-pagina">Caja del día</h1>
 
       {hecho ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {hecho}
         </p>
       ) : null}
@@ -108,39 +110,45 @@ function ContenidoCaja() {
                 </Aviso>
               ) : null}
 
+              {/* Los botones van antes del resumen en el DOM; en el celular se ven al final, pegados sobre la barra inferior (DT-27). */}
               {caja.estado === 'ABIERTA' ? (
-                <div className="flex flex-wrap gap-2">
+                <BarraDeAcciones className="max-sm:order-last">
                   {!deOtroDia ? (
-                    <button type="button" onClick={() => abrirDialogo('egreso')} className={ESTILO_BOTON.secundario}>
+                    <button
+                      type="button"
+                      onClick={() => abrirDialogo('egreso')}
+                      className={`${ESTILO_BOTON.secundario} max-sm:flex-1`}
+                    >
                       Registrar egreso
                     </button>
                   ) : null}
-                  <button type="button" onClick={() => abrirDialogo('cierre')} className={ESTILO_BOTON.primario}>
+                  <button
+                    type="button"
+                    onClick={() => abrirDialogo('cierre')}
+                    className={`${ESTILO_BOTON.primario} max-sm:flex-1`}
+                  >
                     Cerrar caja
                   </button>
-                </div>
+                </BarraDeAcciones>
+              ) : puedeReabrir ? (
+                <BarraDeAcciones className="max-sm:order-last">
+                  <button
+                    type="button"
+                    onClick={() => abrirDialogo('reapertura')}
+                    className={`${ESTILO_BOTON.secundario} max-sm:flex-1`}
+                  >
+                    Reabrir caja
+                  </button>
+                </BarraDeAcciones>
               ) : (
-                <div className="space-y-2">
-                  {puedeReabrir ? (
-                    <button
-                      type="button"
-                      onClick={() => abrirDialogo('reapertura')}
-                      className={ESTILO_BOTON.secundario}
-                    >
-                      Reabrir caja
-                    </button>
-                  ) : (
-                    <p className="text-slate-700">
-                      La caja de hoy ya está cerrada. Si hace falta seguir cobrando, pide al administrador que la
-                      reabra.
-                    </p>
-                  )}
-                </div>
+                <p className="text-noche">
+                  La caja de hoy ya está cerrada. Si hace falta seguir cobrando, pide al administrador que la reabra.
+                </p>
               )}
 
               {caja.estado === 'CERRADA' ? <ResultadoDelCierre caja={caja} /> : null}
               <ResumenCaja caja={caja} />
-              <h2 className="text-xl font-semibold text-slate-900">Movimientos</h2>
+              <h2 className="titulo-seccion">Movimientos</h2>
               <ListaMovimientos movimientos={caja.movimientos} />
             </>
           )}
@@ -181,9 +189,7 @@ function ContenidoCaja() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando la caja…
-        </p>
+        <Cargando texto="Cargando la caja…" />
       )}
     </div>
   );

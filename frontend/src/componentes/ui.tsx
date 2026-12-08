@@ -17,6 +17,10 @@ export const ESTILO_BOTON = {
   icono: `${BASE_BOTON} min-w-[46px] bg-fondo p-0 text-aqua-profundo shadow-relieve hover:bg-menu-hover`,
 } as const;
 
+/** Un enlace suelto de «volver» o «ir a…» que no es un botón: al menos 44 px de alto, subrayado y en aqua profundo (criterio 79 de 021b). */
+export const ESTILO_ENLACE =
+  'inline-flex min-h-11 items-center gap-1.5 self-start rounded-control font-semibold text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo';
+
 export function Alerta({ children }: { children: ReactNode }) {
   return (
     <p role="alert" className="rounded-control border border-error/30 bg-error-fondo px-3 py-2 text-sm text-error">

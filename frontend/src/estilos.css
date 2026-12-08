@@ -333,7 +333,10 @@
   /* Con la barra inferior fija del celular, el foco con Tab no debe quedar detrás de ella (criterio 44). */
   @media (width < 40rem) {
     html {
-      scroll-padding-bottom: calc(var(--alto-barra-inferior) + env(safe-area-inset-bottom));
+      /* `--alto-barra-acciones` lo fija `BarraDeAcciones` mientras está pegada abajo (021b, DT-27). */
+      scroll-padding-bottom: calc(
+        var(--alto-barra-inferior) + env(safe-area-inset-bottom) + var(--alto-barra-acciones, 0px)
+      );
     }
   }
   /* Anillo de foco de 3 px en aqua profundo con 2 px de separación (DR-11): nunca se quita sin reemplazo. */

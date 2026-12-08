@@ -28,7 +28,7 @@ especificador y el revisor.
 
 - [x] T3 · frontend · Bloque 1: `sumarMontos` y `parteDelTotal` en `lib/dinero.ts` con pruebas unitarias;
   `formatearFechaLarga` en `lib/fechas.ts` si hace falta (criterios 52, 54 y 84; DT-20).
-- [ ] T4 · frontend · Bloque 2: caja del día (`ResumenCaja` con «Caja del {fecha}» en `h2` y `MontoAnimado`,
+- [x] T4 · frontend · Bloque 2: caja del día (`ResumenCaja` con «Caja del {fecha}» en `h2` y `MontoAnimado`,
   `ListaMovimientos` con `text-error`, `PaginaCaja`, `FormularioApertura`, `DialogoEgreso`, `DialogoCierre`,
   `DialogoReapertura`, `ResultadoDelCierre`), con `BarraDeAcciones` y su orden en el celular (criterios 61 a 63, 76 a
   80 y 82; DT-23 a DT-25, DT-27).
