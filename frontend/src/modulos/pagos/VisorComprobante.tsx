@@ -1,6 +1,6 @@
 import type { PagoPendiente } from '@aquagestion/contratos';
 import { useState } from 'react';
-import { Alerta, ESTILO_BOTON, Modal } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -28,17 +28,17 @@ export function VisorComprobante({ pago, alCerrar }: Propiedades) {
   return (
     <Modal titulo={`Comprobante de ${rotuloDelPago(pago)}`} alCerrar={alCerrar} ancho="amplio">
       <div className="mt-2 space-y-3">
-        <p className="break-words text-slate-700">
-          <strong className="text-slate-900">{nombre}</strong> · {ETIQUETA_METODO[pago.metodo]} por{' '}
-          <strong className="text-slate-900">{formatearSoles(pago.monto)}</strong> · Operación{' '}
-          <strong className="break-all font-mono text-slate-900">{pago.numeroOperacion}</strong> del{' '}
+        <p className="break-words text-pizarra">
+          <strong className="text-noche">{nombre}</strong> · {ETIQUETA_METODO[pago.metodo]} por{' '}
+          <strong className="tabular-nums text-noche">{formatearSoles(pago.monto)}</strong> · Operación{' '}
+          <strong className="break-all font-mono tabular-nums text-noche">{pago.numeroOperacion}</strong> del{' '}
           {formatearFechaCalendario(pago.fechaOperacion)}
         </p>
 
         {imagen.estado === 'cargando' ? (
-          <p role="status" className="rounded-2xl bg-slate-50 p-6 text-center text-slate-700 ring-1 ring-slate-200">
-            Cargando la imagen…
-          </p>
+          <div className="hundido p-6">
+            <Cargando texto="Cargando la imagen…" />
+          </div>
         ) : null}
         {imagen.estado === 'error' ? (
           <div className="space-y-2">
@@ -49,13 +49,11 @@ export function VisorComprobante({ pago, alCerrar }: Propiedades) {
           </div>
         ) : null}
         {imagen.estado === 'lista' ? (
-          <div
-            className={`rounded-2xl bg-slate-100 ring-1 ring-slate-200 ${ampliada ? 'max-h-[65vh] overflow-auto' : ''}`}
-          >
+          <div className={`hundido ${ampliada ? 'max-h-[60dvh] overflow-auto' : 'p-2'}`}>
             <img
               src={imagen.url}
               alt={`Imagen del comprobante de ${nombre}`}
-              className={ampliada ? 'max-w-none' : 'mx-auto max-h-[60vh] w-auto max-w-full object-contain'}
+              className={ampliada ? 'max-w-none' : 'mx-auto max-h-[50dvh] w-auto max-w-full object-contain'}
             />
           </div>
         ) : null}

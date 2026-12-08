@@ -2,7 +2,7 @@ import type { Pago, PagoPendiente } from '@aquagestion/contratos';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Modal } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, IconoResultado, Modal } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
@@ -67,11 +67,14 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
     return (
       <Modal titulo={`Pago aprobado: ${rotuloDelPago(pago)}`} alCerrar={cerrar}>
         <div className="mt-2 space-y-4">
-          <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
-            Se aprobó el pago de {formatearSoles(aprobado.monto)} de {nombre}.
-            {aprobado.numeroTicket !== null ? ` Ticket N.º ${aprobado.numeroTicket}.` : ''}
-          </p>
-          <p className="text-sm text-slate-700">
+          <div className="flex items-center gap-4 rounded-tarjeta border border-exito/30 bg-exito-fondo p-4">
+            <IconoResultado tipo="exito" className="size-14 shrink-0" />
+            <p role="status" className="min-w-0 flex-1 break-words font-semibold tabular-nums text-exito">
+              Se aprobó el pago de {formatearSoles(aprobado.monto)} de {nombre}.
+              {aprobado.numeroTicket !== null ? ` Ticket N.º ${aprobado.numeroTicket}.` : ''}
+            </p>
+          </div>
+          <p className="text-sm text-pizarra">
             {clase
               ? 'La clase quedó pagada y el ingreso quedó en la caja de hoy. La persona sigue como estaba: no se crea ningún usuario.'
               : renovacion
@@ -94,28 +97,26 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
   return (
     <Modal titulo={`Aprobar el pago: ${rotuloDelPago(pago)}`} alCerrar={cerrar}>
       <div className="mt-2 space-y-4">
-        <div className="space-y-1 text-slate-700">
+        <div className="space-y-1 text-pizarra">
           <p>
             {clase ? 'Persona' : renovacion ? 'Alumno' : 'Cliente'}:{' '}
-            <strong className="break-words text-slate-900">{nombre}</strong>
+            <strong className="break-words text-noche">{nombre}</strong>
           </p>
           <p>
             {ETIQUETA_METODO[pago.metodo]} · Operación{' '}
-            <span className="break-all font-mono text-slate-900">{pago.numeroOperacion}</span> del{' '}
+            <span className="break-all font-mono tabular-nums text-noche">{pago.numeroOperacion}</span> del{' '}
             {formatearFechaCalendario(pago.fechaOperacion)}
           </p>
         </div>
-        <p className="rounded-2xl bg-sky-50 p-4 text-center ring-1 ring-sky-100">
-          <span className="block text-sm text-slate-700">Monto a confirmar</span>
-          <span className="block text-3xl font-semibold text-slate-900">{formatearSoles(pago.monto)}</span>
-          <span className="block text-sm text-slate-700">
+        <p className="hundido p-4 text-center">
+          <span className="block text-sm text-pizarra">Monto a confirmar</span>
+          <span className="block text-3xl font-extrabold tabular-nums text-noche">{formatearSoles(pago.monto)}</span>
+          <span className="block text-sm text-pizarra">
             Entra a la caja de hoy como {ETIQUETA_METODO[pago.metodo]}.
           </span>
         </p>
-        {pago.descuento ? (
-          <LineasDeDescuento descuento={pago.descuento} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200" />
-        ) : null}
-        <p className="text-sm text-slate-700">
+        {pago.descuento ? <LineasDeDescuento descuento={pago.descuento} className="tarjeta p-3" /> : null}
+        <p className="text-sm text-pizarra">
           {clase
             ? 'Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la clase particular queda pagada. No se crea ningún usuario ni se cambia el estado de la persona.'
             : renovacion
@@ -123,17 +124,16 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
               : 'Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la persona pasa a alumno y se le crea su usuario.'}
         </p>
         {pago.mesTerminado ? (
-          <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+          <p
+            role="status"
+            className="rounded-control border border-atencion/30 bg-atencion-fondo px-3 py-2 text-sm text-atencion"
+          >
             Este pago es de {formatearMes(pago.mes)}, un mes que ya terminó. Se puede aprobar: la{' '}
             {renovacion ? 'mensualidad' : 'inscripción'} queda en ese mes.
           </p>
         ) : null}
 
-        {!revisada && !fallo ? (
-          <p role="status" className="text-sm text-slate-700">
-            Revisando la caja…
-          </p>
-        ) : null}
+        {!revisada && !fallo ? <Cargando texto="Revisando la caja…" variante="linea" textoVisible /> : null}
         {fallo ? (
           <div className="space-y-2">
             <Alerta>No pudimos revisar la caja. {mensajeGeneral(consultaCaja.error)}</Alerta>

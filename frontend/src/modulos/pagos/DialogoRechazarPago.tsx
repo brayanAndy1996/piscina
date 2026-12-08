@@ -77,16 +77,16 @@ export function DialogoRechazarPago({ pago, alCerrar, alRechazar }: Propiedades)
   return (
     <Modal titulo={`Rechazar el pago: ${rotuloDelPago(pago)}`} alCerrar={cerrar}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <div className="space-y-1 text-slate-700">
+        <div className="space-y-1 text-pizarra">
           <p>
             {clase ? 'Persona' : renovacion ? 'Alumno' : 'Cliente'}:{' '}
-            <strong className="break-words text-slate-900">
+            <strong className="break-words text-noche">
               {pago.cliente.nombres} {pago.cliente.apellidos}
             </strong>
           </p>
           <p>
             {ETIQUETA_METODO[pago.metodo]} por {formatearSoles(pago.monto)} · Operación{' '}
-            <span className="break-all font-mono text-slate-900">{pago.numeroOperacion}</span>
+            <span className="break-all font-mono tabular-nums text-noche">{pago.numeroOperacion}</span>
           </p>
           <p className="text-sm">
             {clase

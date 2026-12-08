@@ -2,7 +2,15 @@ import { type PagoPendiente, TOPE_DE_LA_BANDEJA } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import {
+  Alerta,
+  Cargando,
+  ESTILO_BOTON,
+  ESTILO_ENLACE,
+  IconoResultado,
+  Insignia,
+  retrasoEscalonado,
+} from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import {
@@ -13,6 +21,7 @@ import {
 } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
+import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { DialogoAprobarPago } from './DialogoAprobarPago';
@@ -37,6 +46,7 @@ export function PaginaPagos() {
 type Accion = { tipo: 'ver' | 'aprobar' | 'rechazar'; pago: PagoPendiente };
 
 function ContenidoPagos() {
+  useAnchoDePagina('amplio');
   const consulta = usePagosPendientes();
   useAlPerderSesion(consulta.error);
   const [accion, setAccion] = useState<Accion | null>(null);
@@ -44,12 +54,12 @@ function ContenidoPagos() {
   const pagos = consulta.data;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold text-slate-900">Pagos por verificar</h1>
+        <h1 className="titulo-pagina">Pagos por verificar</h1>
         <button
           type="button"
           onClick={() => void consulta.refetch()}
@@ -59,7 +69,7 @@ function ContenidoPagos() {
           {consulta.isFetching ? 'Actualizando…' : 'Actualizar'}
         </button>
       </div>
-      <p className="text-slate-700">
+      <p className="max-w-4xl text-pizarra">
         Comprobantes de Yape y transferencia que enviaron los clientes y los que registró recepción (renovaciones y
         clases particulares). Compara la imagen y el número de operación con tu Yape o tu estado de cuenta y apruébalos
         (el ingreso entra a la caja abierta de hoy) o recházalos con un motivo. Mientras un comprobante está en
@@ -67,9 +77,12 @@ function ContenidoPagos() {
       </p>
 
       {hecho ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
-          {hecho}
-        </p>
+        <div className="flex items-center gap-3 rounded-tarjeta border border-error/30 bg-error-fondo p-4">
+          <IconoResultado tipo="error" className="size-9 shrink-0" />
+          <p role="status" className="min-w-0 flex-1 break-words font-medium text-error">
+            {hecho}
+          </p>
+        </div>
       ) : null}
 
       {pagos ? (
@@ -78,13 +91,11 @@ function ContenidoPagos() {
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {pagos.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-              No hay comprobantes por verificar.
-            </p>
+            <p className="tarjeta p-6 text-center text-pizarra">No hay comprobantes por verificar.</p>
           ) : (
-            <ul aria-label="Pagos por verificar" className="space-y-3">
-              {pagos.map((pago) => (
-                <li key={pago.id}>
+            <ul aria-label="Pagos por verificar" className="grid gap-4 lg:grid-cols-2">
+              {pagos.map((pago, indice) => (
+                <li key={pago.id} className="animate-entrar" style={retrasoEscalonado(indice)}>
                   <TarjetaPago
                     pago={pago}
                     alVer={() => setAccion({ tipo: 'ver', pago })}
@@ -102,7 +113,7 @@ function ContenidoPagos() {
             </ul>
           )}
           {pagos.length >= TOPE_DE_LA_BANDEJA ? (
-            <p className="text-sm text-slate-700">Se muestran los {TOPE_DE_LA_BANDEJA} más antiguos.</p>
+            <p className="text-sm text-pizarra">Se muestran los {TOPE_DE_LA_BANDEJA} más antiguos.</p>
           ) : null}
         </>
       ) : consulta.isError ? (
@@ -115,9 +126,7 @@ function ContenidoPagos() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando pagos…
-        </p>
+        <Cargando texto="Cargando pagos…" />
       )}
 
       {accion?.tipo === 'ver' ? (
@@ -162,18 +171,16 @@ function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta)
   return (
     <article
       aria-label={`Pago de ${descripcionDelPago(pago)}`}
-      className={`space-y-3 rounded-2xl bg-white p-4 shadow-sm sm:p-5 ${
-        pago.mesTerminado ? 'ring-2 ring-amber-400' : 'ring-1 ring-sky-100'
-      }`}
+      className={`tarjeta h-full space-y-3 p-4 sm:p-5 ${pago.mesTerminado ? 'border-2! border-atencion!' : ''}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p
-            className={`text-lg font-semibold text-slate-900 ${renovacion || clase ? '' : 'font-mono tracking-wider'}`}
+            className={`titulo-tarjeta break-words ${renovacion || clase ? '' : 'font-mono tracking-wider tabular-nums'}`}
           >
             {rotuloDelPago(pago)}
           </p>
-          <p className="break-words text-lg font-semibold text-slate-900">{nombre}</p>
+          <p className="break-words font-semibold text-noche">{nombre}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {pago.mesTerminado ? <Insignia color="ambar">Mes terminado</Insignia> : null}
@@ -182,49 +189,49 @@ function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta)
       </div>
 
       {pago.mesTerminado ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+        <p className="rounded-control border border-atencion/30 bg-atencion-fondo px-3 py-2 text-sm text-atencion">
           {renovacion
             ? `Es de ${formatearMes(pago.mes)}, un mes que ya terminó. Se puede aprobar o rechazar.`
             : `Es de ${formatearMes(pago.mes)}, un mes que ya terminó. Se puede aprobar o rechazar; si lo rechazas, el cliente ya no podrá volver a pagar.`}
         </p>
       ) : null}
 
-      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Monto</dt>
-        <dd className="mb-2 text-lg font-semibold text-slate-900 sm:mb-0">{formatearSoles(pago.monto)}</dd>
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-sm">
+        <dt className="font-semibold text-pizarra">Monto</dt>
+        <dd className="text-2xl font-extrabold tabular-nums text-noche">{formatearSoles(pago.monto)}</dd>
         {pago.descuento ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Descuento</dt>
-            <dd className="mb-2 sm:col-span-3 sm:mb-0">
+            <dt className="font-semibold text-pizarra">Descuento</dt>
+            <dd>
               <LineasDeDescuento descuento={pago.descuento} className="max-w-xs" />
             </dd>
           </>
         ) : null}
-        <dt className="font-medium text-slate-600 sm:text-slate-800">N.º de operación</dt>
-        <dd className="mb-2 break-all font-mono text-slate-900 sm:mb-0">{pago.numeroOperacion}</dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">DNI</dt>
-        <dd className="mb-2 text-slate-900 sm:mb-0">{pago.cliente.dni}</dd>
+        <dt className="font-semibold text-pizarra">N.º de operación</dt>
+        <dd className="break-all font-mono tabular-nums text-noche">{pago.numeroOperacion}</dd>
+        <dt className="font-semibold text-pizarra">DNI</dt>
+        <dd className="tabular-nums text-noche">{pago.cliente.dni}</dd>
         {clase ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Clase</dt>
-            <dd className="mb-2 text-slate-900 sm:mb-0">
+            <dt className="font-semibold text-pizarra">Clase</dt>
+            <dd className="tabular-nums text-noche">
               {formatearFechaCalendario(clase.fecha)}, {clase.horaInicio} a {clase.horaFin}
             </dd>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Entrenador</dt>
-            <dd className="mb-2 break-words text-slate-900 sm:mb-0">
+            <dt className="font-semibold text-pizarra">Entrenador</dt>
+            <dd className="break-words text-noche">
               {clase.entrenador.nombres} {clase.entrenador.apellidos}
             </dd>
           </>
         ) : (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Mes</dt>
-            <dd className="mb-2 text-slate-900 sm:mb-0">{formatearMesDeInscripcion(pago.mes)}</dd>
+            <dt className="font-semibold text-pizarra">Mes</dt>
+            <dd className="tabular-nums text-noche">{formatearMesDeInscripcion(pago.mes)}</dd>
           </>
         )}
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Fecha de la operación</dt>
-        <dd className="mb-2 text-slate-900 sm:mb-0">{formatearFechaCalendario(pago.fechaOperacion)}</dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Enviado</dt>
-        <dd className="text-slate-900">{formatearFechaHora(pago.enviadoEn)}</dd>
+        <dt className="font-semibold text-pizarra">Fecha de la operación</dt>
+        <dd className="tabular-nums text-noche">{formatearFechaCalendario(pago.fechaOperacion)}</dd>
+        <dt className="font-semibold text-pizarra">Enviado</dt>
+        <dd className="tabular-nums text-noche">{formatearFechaHora(pago.enviadoEn)}</dd>
       </dl>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
@@ -234,13 +241,13 @@ function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta)
           aria-label={`Ver el comprobante de ${descripcionDelPago(pago)}`}
           className={ESTILO_BOTON.secundario}
         >
-          Ver comprobante
+          Ver el comprobante
         </button>
         <button
           type="button"
           onClick={alRechazar}
           aria-label={`Rechazar el pago de ${descripcionDelPago(pago)}`}
-          className={ESTILO_BOTON.secundario}
+          className={ESTILO_BOTON.peligro}
         >
           Rechazar
         </button>

@@ -37,7 +37,7 @@ especificador y el revisor.
 - [x] T6 · frontend · Bloque 4: inicio de recepción (`InicioDeRecepcion` y sus tres bloques en `PaginaPanel`), con la
   fecha de hoy, ancho amplio, carga sin `status`, error sin `alert` y sin choques de nombres (criterios 51 a 59; DT-19,
   DT-21).
-- [ ] T7 · frontend · Bloque 5: pagos (`PaginaPagos` con «Ver el comprobante» y la sacudida del rechazo,
+- [x] T7 · frontend · Bloque 5: pagos (`PaginaPagos` con «Ver el comprobante» y la sacudida del rechazo,
   `DialogoAprobarPago` con el check, `DialogoRechazarPago`, `VisorComprobante`) (criterios 65 a 69; DT-26, DT-28, DT-29).
 - [ ] T8 · frontend · Bloque 6: ticket en pantalla (`PaginaTicket` sin tocar `TicketImpreso`, «Imprimir» en la barra de
   acciones) (criterio 69; DT-27, DT-31).
