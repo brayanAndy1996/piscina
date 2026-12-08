@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { ESTILO_BOTON } from '../../componentes/ui';
+import { Cargando, ESTILO_BOTON } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { esMiAcademiaDeIdentidad } from '../configuracion/hooks';
 import { LayoutPanel } from '../panel/LayoutPanel';
@@ -18,12 +18,13 @@ import { MensajeDePagina } from './MensajeDePagina';
 
 const RUTA_INICIO = '/panel';
 
-function Cargando() {
+/** La carga de la sesión: el esqueleto con el «Cargando…» de siempre, con su rol `status`. */
+function CargandoSesion() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-sky-50 p-4">
-      <p role="status" className="text-slate-700">
-        Cargando…
-      </p>
+    <main className="grid min-h-screen place-items-center p-4">
+      <div className="w-full max-w-sm">
+        <Cargando texto="Cargando…" textoVisible />
+      </div>
     </main>
   );
 }
@@ -75,7 +76,7 @@ export function RutaConSesion() {
     anterior.current = identidadMostrada;
   }, [identidadMostrada, cliente]);
 
-  if (sesion.isPending) return <Cargando />;
+  if (sesion.isPending) return <CargandoSesion />;
 
   // Un fallo al volver a pedir la sesión (sin red, por ejemplo) no tira la página abierta; 401 y academia suspendida, sí.
   const perdida =
@@ -110,8 +111,8 @@ export function RutaConSesion() {
     );
   }
 
-  if (!usuarioNuevo) return <Cargando />;
-  if (identidadCambio) return enInicio ? <Cargando /> : <Navigate to={RUTA_INICIO} replace />;
+  if (!usuarioNuevo) return <CargandoSesion />;
+  if (identidadCambio) return enInicio ? <CargandoSesion /> : <Navigate to={RUTA_INICIO} replace />;
 
   const usuario = usuarioNuevo;
   if (usuario.debeCambiarClave && ubicacion.pathname !== RUTA_CAMBIAR_CLAVE) {

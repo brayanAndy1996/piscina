@@ -1,4 +1,561 @@
 @import 'tailwindcss';
+/* La fuente se sirve desde el mismo dominio (spec 021, criterio 2; DT-2): archivos woff2 que empaqueta Vite, sin Google Fonts. */
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
+
+@theme {
+  /*
+   * Guía de estilo de la 021 (specs/021-diseno-visual/referencia/Main.dc.html). Todo valor visual sale de estas variables, para poder
+   * agregar un modo oscuro o un color por academia más adelante (DR-3, DR-4). Los componentes usan los tokens, no colores sueltos.
+   */
+
+  /* Marca */
+  --color-aqua: #2ec4c6; /* acentos, anillos y barras; nunca texto blanco encima */
+  --color-aqua-profundo: #0b7a7e; /* botón principal, enlaces, activo del menú y anillo de foco */
+  --color-aqua-oscuro: #08575a; /* hover de enlaces y del botón principal */
+
+  /* Texto */
+  --color-noche: #0f2a43; /* títulos y texto principal */
+  --color-sobre-aqua: #ffffff; /* texto sobre aqua profundo o azul noche: botón principal, distintivo, iniciales */
+  --color-pizarra: #4a5d73; /* texto secundario y ayudas */
+  --color-tinta-menu: #33475e; /* accesos del menú */
+
+  /* Superficies */
+  --color-fondo: #eef2f6;
+  --color-superficie: #ffffff;
+  --color-menu: #f4f7fa;
+  --color-menu-hover: #e4eaf1;
+  --color-suave: #f7f9fc;
+  --color-destacada: #f7fbfc;
+  --color-campo: #f4f7fa;
+  --color-hundido: #e7ecf2;
+  --color-separador: #e3e9f0;
+  --color-borde-suave: #dce3ec;
+  --color-borde-campo: #75869c; /* borde de los campos: siempre visible (DR-1) */
+  --color-desactivado: #e3e8ee;
+  --color-texto-desactivado: #5b6b80;
+  --color-punto-inactivo: #b7c3d1;
+  --color-esqueleto: #e3e9f0;
+  --color-esqueleto-claro: #f5f8fb;
+  --color-lector: #13283d;
+  --color-texto-lector: #dde7f0;
+
+  /* Estados: texto y fondo */
+  --color-exito: #146b3a;
+  --color-exito-fondo: #dff5e9;
+  --color-atencion: #8a4b00;
+  --color-atencion-fondo: #fff1d6;
+  --color-error: #b42318;
+  --color-error-insignia: #a1221a;
+  --color-error-fondo: #fde4e2;
+  --color-error-campo: #fff7f6;
+  --color-informacion: #1d4f91;
+  --color-informacion-fondo: #e4edf9;
+  --color-estado-aqua: #0a6a6d;
+  --color-estado-aqua-fondo: #ddf4f4;
+
+  /* Radios */
+  --radius-control: 12px;
+  --radius-tarjeta: 20px;
+  --radius-seccion: 24px;
+  --radius-marca: 14px;
+  --radius-esqueleto: 8px;
+
+  /* Sombras suaves (neumorfismo solo en botones y controles) */
+  --shadow-tarjeta: 6px 6px 16px rgb(150 166 190 / 0.35), -6px -6px 16px #fff;
+  --shadow-seccion: 8px 8px 22px rgb(150 166 190 / 0.35), -8px -8px 22px #fff;
+  --shadow-relieve: 5px 5px 12px rgb(150 166 190 / 0.5), -5px -5px 12px #fff;
+  --shadow-primario: 5px 5px 12px rgb(11 122 126 / 0.3), -4px -4px 10px #fff;
+  --shadow-hundido: inset 5px 5px 12px rgb(150 166 190 / 0.5), inset -5px -5px 12px #fff;
+  --shadow-campo: inset 2px 2px 5px rgb(150 166 190 / 0.35);
+  --shadow-presionado: inset 3px 3px 7px rgb(150 166 190 / 0.5), inset -3px -3px 7px #fff;
+  --shadow-elevado: 10px 12px 26px rgb(150 166 190 / 0.45), -6px -6px 16px #fff;
+  --shadow-menu-activo: 4px 4px 10px rgb(150 166 190 / 0.4), -4px -4px 10px #fff;
+  --shadow-barra-inferior: 0 -6px 18px rgb(150 166 190 / 0.3);
+
+  /* Tamaños de letra de la guía (la escala completa, con los títulos, está en las utilidades de más abajo) */
+  --text-etiqueta: 0.8125rem; /* ayudas y etiquetas de campo: 13 px */
+  --text-etiqueta--line-height: 1.4;
+  --text-cuerpo: 0.9375rem; /* texto desde tablet y botones: 15 px */
+  --text-cuerpo--line-height: 1.55;
+  --text-menu: 0.875rem; /* menú: 14 px */
+  --text-menu--line-height: 1.3;
+  --text-barra: 0.75rem; /* barra inferior: 12 px */
+  --text-barra--line-height: 1.2;
+
+  /* Movimiento (DR-7, DR-12): lo de una sola vez dura como mucho 500 ms; los bucles marcan un estado que sigue */
+  --ease-suave: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-entrar: entrar 450ms var(--ease-suave) both;
+  --animate-pop: pop 450ms var(--ease-suave) both;
+  --animate-trazo: trazo 450ms ease-out 250ms both;
+  --animate-sacudir: sacudir 400ms ease-in-out both;
+  --animate-hoja: hoja 300ms var(--ease-suave) both;
+  --animate-aparecer: aparecer 200ms var(--ease-suave) both;
+  --animate-fundido: fundido 200ms ease-out both;
+  --animate-llenar-barra: llenar-barra 500ms var(--ease-suave) both;
+  --animate-llenar-anillo: llenar-anillo 500ms var(--ease-suave) both;
+  --animate-latido: latido 1.8s ease-out infinite;
+  --animate-brillo: brillo 1.3s linear infinite;
+  --animate-barrido: barrido 2.4s ease-in-out infinite;
+
+  /*
+   * Puente de paleta (spec 021, criterio 4; DT-8). TEMPORAL: de la 021a a la 021e. Las pantallas que aún no se migraron escriben `sky-*` y
+   * `slate-*` de Tailwind; aquí esos tonos toman los colores de la guía para que toda la aplicación tenga una sola paleta sin tocar los 27
+   * módulos. La 021e lo borra y una prueba impide volver a usarlos. Solo están los tonos que usa el código hoy. `slate-400` no se redefine:
+   * es el borde punteado del ticket impreso (DR-8). `red`, `amber` y `emerald` tampoco: ya cumplen AA.
+   */
+  --color-sky-50: #eef2f6; /* fondo de páginas y marcos; hover de tarjetas */
+  --color-sky-100: #dce3ec; /* anillo de las tarjetas, fondo de botón de archivo, insignia azul */
+  --color-sky-200: #dce3ec; /* anillo del monto a pagar y del carnet */
+  --color-sky-300: #2ec4c6; /* anillo de la clase activa de la grilla, botón de monto rápido */
+  --color-sky-700: #0b7a7e; /* botón primario, selección, foco */
+  --color-sky-800: #08575a; /* enlaces, títulos de tarjeta */
+  --color-sky-900: #0f2a43; /* títulos de páginas públicas */
+  --color-slate-50: #f7f9fc; /* fondos suaves */
+  --color-slate-100: #e7ecf2; /* fondos de chips y del QR que carga */
+  --color-slate-200: #e3e9f0; /* separadores */
+  --color-slate-300: #75869c; /* borde de los campos y de los botones hechos a mano */
+  --color-slate-500: #5b6b80; /* textos tenues */
+  --color-slate-600: #4a5d73; /* textos secundarios (pizarra) */
+  --color-slate-700: #33475e; /* textos de cuerpo */
+  --color-slate-800: #0f2a43; /* textos principales (azul noche) */
+  --color-slate-900: #0f2a43; /* textos principales y fondo del modal al 50 % (azul noche) */
+
+  /* Con movimiento reducido las animaciones se quitan (más abajo): como solo definen el estado inicial, cada elemento queda en su estado final. */
+  @keyframes entrar {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    70% {
+      transform: scale(1.08);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes trazo {
+    from {
+      stroke-dashoffset: 40;
+    }
+  }
+  @keyframes sacudir {
+    20%,
+    60% {
+      transform: translateX(-6px);
+    }
+    40%,
+    80% {
+      transform: translateX(6px);
+    }
+  }
+  @keyframes hoja {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes fundido {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes llenar-barra {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes llenar-anillo {
+    from {
+      stroke-dashoffset: var(--desde);
+    }
+  }
+  @keyframes latido {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-aqua) 55%, transparent);
+    }
+    60% {
+      box-shadow: 0 0 0 12px color-mix(in srgb, var(--color-aqua) 0%, transparent);
+    }
+  }
+  @keyframes brillo {
+    from {
+      background-position: -240px 0;
+    }
+    to {
+      background-position: 240px 0;
+    }
+  }
+  @keyframes barrido {
+    0%,
+    100% {
+      top: 14%;
+    }
+    50% {
+      top: 82%;
+    }
+  }
+}
+
+/* Superficies (criterio 11). El borde transparente de 1 px se ve en el modo de alto contraste de Windows, donde las sombras desaparecen (DT-18). */
+@utility tarjeta {
+  background-color: var(--color-superficie);
+  border: 1px solid transparent;
+  border-radius: var(--radius-tarjeta);
+  box-shadow: var(--shadow-tarjeta);
+}
+@utility seccion {
+  background-color: var(--color-superficie);
+  border: 1px solid transparent;
+  border-radius: var(--radius-seccion);
+  box-shadow: var(--shadow-seccion);
+}
+@utility relieve {
+  background-color: var(--color-fondo);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-relieve);
+}
+@utility hundido {
+  background-color: var(--color-hundido);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-hundido);
+}
+/*
+ * Cambia el fondo de `tarjeta` o `seccion` por el de las secciones destacadas. Cada superficie fija su propio fondo, sin variables que se
+ * hereden: una `tarjeta` dentro de una `destacada` sigue con su fondo de superficie. El selector doble le gana a `tarjeta` y `seccion`
+ * sin depender del orden de las utilidades.
+ */
+@utility destacada {
+  &.tarjeta,
+  &.seccion {
+    background-color: var(--color-destacada);
+  }
+}
+/* Las tarjetas que se pulsan suben 3 px al pasar el cursor; solo en equipos con cursor. */
+@utility elevar {
+  transition:
+    transform 200ms var(--ease-suave),
+    box-shadow 200ms var(--ease-suave);
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-elevado);
+    }
+  }
+}
+/* Bloque de carga: el brillo recorre el degradado (criterio 12). */
+@utility esqueleto {
+  background-color: var(--color-esqueleto);
+  background-image: linear-gradient(
+    90deg,
+    var(--color-esqueleto) 0,
+    var(--color-esqueleto-claro) 50%,
+    var(--color-esqueleto) 100%
+  );
+  background-size: 480px 100%;
+  border-radius: var(--radius-esqueleto);
+  animation: var(--animate-brillo);
+}
+
+/* Escala tipográfica (criterio 3): título de página 22/28/32 px, sección 18 a 24 px, tarjeta 18 px. */
+@utility titulo-pagina {
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-noche);
+  @media (width >= 40rem) {
+    font-size: 1.75rem;
+  }
+  @media (width >= 64rem) {
+    font-size: 2rem;
+    line-height: 1.15;
+  }
+}
+@utility titulo-seccion {
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--color-noche);
+  @media (width >= 64rem) {
+    font-size: 1.5rem;
+  }
+}
+@utility titulo-tarjeta {
+  font-size: 1.125rem;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--color-noche);
+}
+
+@layer base {
+  :root {
+    /* Sin modo oscuro (DR-4): los controles nativos no deben oscurecerse con la preferencia del sistema. */
+    color-scheme: light;
+    --alto-barra-inferior: 4.75rem;
+    /* La cabecera del panel (80 px con la marca y el teléfono): el menú lateral empieza debajo de ella. */
+    --alto-cabecera: 5rem;
+  }
+  /* Solo en pantalla: el ticket se imprime con la fuente y el tamaño de hoy (DR-8). */
+  @media screen {
+    html {
+      font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+    }
+    body {
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+  }
+  @media screen and (width >= 40rem) {
+    body {
+      font-size: 0.9375rem;
+    }
+  }
+  body {
+    background-color: var(--color-fondo);
+    color: var(--color-noche);
+  }
+  /* Con la barra inferior fija del celular, el foco con Tab no debe quedar detrás de ella (criterio 44). */
+  @media (width < 40rem) {
+    html {
+      scroll-padding-bottom: calc(var(--alto-barra-inferior) + env(safe-area-inset-bottom));
+    }
+  }
+  /* Anillo de foco de 3 px en aqua profundo con 2 px de separación (DR-11): nunca se quita sin reemplazo. */
+  :focus-visible {
+    outline: 3px solid var(--color-aqua-profundo);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Menú principal del panel (spec 021, criterios 22 a 26; DT-6, DT-14). Un solo menú en el DOM con tres presentaciones: barra inferior en
+ * el celular (menos de 640 px), riel lateral en tablet y menú lateral desde 1024 px. Los cortes son los `sm` y `lg` de Tailwind.
+ * `data-largo` (más de 4 opciones) y `data-abierto` (riel desplegado u hoja del celular) los pone `MenuPrincipal`.
+ */
+@layer components {
+  .menu {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    /* 60 columnas: 2, 3, 4 y 5 accesos en la barra y 4 en la hoja caben sin huecos. */
+    grid-template-columns: repeat(60, minmax(0, 1fr));
+    max-height: 85dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: env(safe-area-inset-bottom);
+    background-color: var(--color-suave);
+    box-shadow: var(--shadow-barra-inferior);
+  }
+  .menu[data-abierto='true'] {
+    z-index: 40;
+    border-start-start-radius: var(--radius-seccion);
+    border-start-end-radius: var(--radius-seccion);
+  }
+  /* El `nav` de las opciones solo agrupa: sus enlaces forman parte de la barra. */
+  .menu-opciones {
+    display: contents;
+  }
+  .menu-item {
+    position: relative;
+    order: 2;
+    grid-column: span var(--tramo, 15);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: var(--alto-barra-inferior);
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: var(--text-barra);
+    line-height: var(--text-barra--line-height);
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    overflow-wrap: break-word;
+    color: var(--color-tinta-menu);
+    cursor: pointer;
+  }
+  .menu-item > svg {
+    flex: none;
+  }
+  /* Marca del acceso activo en la barra: 24 × 4 px en aqua. */
+  .menu-item::before {
+    content: '';
+    display: block;
+    width: 0;
+    height: 4px;
+    border-radius: 4px;
+    background-color: var(--color-aqua);
+    transition: width 250ms var(--ease-suave);
+  }
+  .menu-item[aria-current='page'],
+  .menu-item[aria-expanded='true'] {
+    color: var(--color-aqua-profundo);
+    font-weight: 800;
+  }
+  .menu-item[aria-current='page']::before {
+    width: 24px;
+  }
+  /* El foco hacia adentro: la barra y el riel recortan lo que sobresale. */
+  .menu-item:focus-visible {
+    outline-offset: -4px;
+  }
+  .menu-item[data-inicio] {
+    grid-column: 1 / span var(--tramo, 15);
+  }
+  .menu-item[data-secundaria] {
+    order: 1;
+    --tramo: 15;
+  }
+  .menu-boton {
+    order: 3;
+  }
+  @media (width < 40rem) {
+    .menu[data-abierto='false'] .menu-item[data-secundaria] {
+      display: none;
+    }
+  }
+
+  @media (width >= 40rem) {
+    .menu {
+      grid-column: 1;
+      grid-row: 2;
+      position: sticky;
+      inset-inline: auto;
+      top: 1.25rem;
+      bottom: auto;
+      z-index: 30;
+      align-self: start;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      width: 4.75rem;
+      /* Cabe en la ventana contando lo que ocupa la cabecera: si fuera más alto, alargaría la página; lo que sobra se desplaza dentro. */
+      max-height: calc(100dvh - var(--alto-cabecera) - 1.25rem);
+      padding: 0.75rem 0.5rem;
+      overflow-x: hidden;
+      border-radius: var(--radius-seccion);
+      background-color: var(--color-menu);
+      box-shadow: var(--shadow-seccion);
+      transition: width 200ms var(--ease-suave);
+    }
+    .menu[data-abierto='true'] {
+      width: 15.5rem;
+      border-radius: var(--radius-seccion);
+    }
+    .menu-opciones {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .menu-item,
+    .menu-item[data-secundaria] {
+      order: 0;
+      grid-column: auto;
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 0.75rem;
+      min-height: 2.75rem;
+      padding: 0 0.75rem;
+      border-radius: var(--radius-control);
+      font-size: var(--text-menu);
+      line-height: var(--text-menu--line-height);
+      text-align: left;
+      transition:
+        background-color 200ms var(--ease-suave),
+        box-shadow 200ms var(--ease-suave);
+    }
+    .menu-item::before {
+      display: none;
+    }
+    .menu-item[aria-current='page'] {
+      background-color: var(--color-superficie);
+      box-shadow: var(--shadow-menu-activo);
+    }
+    @media (hover: hover) {
+      .menu-item:hover:not([aria-current='page']):not([aria-expanded='true']) {
+        background-color: var(--color-menu-hover);
+      }
+    }
+    /* Riel con menú largo y sin desplegar: solo el ícono, centrado. */
+    .menu[data-largo='true'][data-abierto='false'] .menu-item {
+      justify-content: center;
+      padding: 0;
+    }
+    /* Riel con menú corto: el ícono con su texto corto debajo. */
+    .menu[data-largo='false'] .menu-item {
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.125rem;
+      min-height: 3.75rem;
+      padding: 0.375rem 0;
+      font-size: var(--text-barra);
+      line-height: var(--text-barra--line-height);
+      text-align: center;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .menu,
+    .menu[data-abierto='true'] {
+      width: 15.5rem;
+      padding: 1rem 0.75rem;
+    }
+    .menu[data-largo][data-abierto] .menu-item {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 0.75rem;
+      min-height: 2.75rem;
+      padding: 0 0.75rem;
+      font-size: var(--text-menu);
+      line-height: var(--text-menu--line-height);
+      text-align: left;
+    }
+    /* El activo lleva además su punto aqua. */
+    .menu-item[aria-current='page']::after {
+      content: '';
+      margin-inline-start: auto;
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background-color: var(--color-aqua);
+    }
+    .menu-boton {
+      display: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 /*
  * Impresión del ticket (spec 007a, criterio 27; DR-4, DT-14). Al imprimir solo queda el ticket: el marco del panel, los botones y los

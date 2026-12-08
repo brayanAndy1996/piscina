@@ -8,11 +8,13 @@
   },
   "include": [
     "playwright.config.ts",
+    "playwright.capturas.config.ts",
     "global-setup.ts",
     "global-teardown.ts",
     "datos-e2e.ts",
     "ayudas-caja.ts",
     "utilidades",
-    "pruebas"
+    "pruebas",
+    "capturas"
   ]
 }

@@ -403,12 +403,14 @@ describe('/panel del alumno: solo lectura (criterio 19)', () => {
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.getByLabelText('Mes')).toBeInTheDocument();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cerrar sesión']);
+    // Spec 021, criterio 47: el marco del panel suma «Saltar al contenido» y «Inicio», y «Mi carnet» pasa de la tarjeta al menú;
+    // el panel sigue sin acciones de edición.
     expect(
       screen
         .getAllByRole('link')
         .map((l) => l.getAttribute('href'))
         .sort(),
-    ).toEqual(['/cambiar-clave', '/panel/mi-carnet']);
+    ).toEqual(['#contenido', '/cambiar-clave', '/panel', '/panel/mi-carnet']);
     const prohibidos = /editar|subir foto|regenerar|renovar|pagar|cambiar (mi )?horario/i;
     expect(screen.queryByRole('button', { name: prohibidos })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: prohibidos })).not.toBeInTheDocument();
