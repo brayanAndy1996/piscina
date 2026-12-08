@@ -496,6 +496,14 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** el recibo en PDF del pago (opcional en HU-39, DR-8) y el reporte R14 exportable (Fase 3). No hay pagos por Yape o transferencia: RN-31 dice efectivo. La deuda de la 019 está en `specs/backlog.md`, en la nota de la 019.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los pagos a entrenadores» en la guía: el administrador `10000001` registra y anula pagos, y el entrenador `10000003` (Mario Castro Vega) los ve en **Mis pagos**. Todavía no está probada en la PC de Windows de Bryan.
 
+**021a · Diseño visual: base** está construida y en revisión de PR (08/12/2026). Trae:
+
+- **Tokens y componentes:** los colores, la tipografía, las sombras y las animaciones de la guía de estilo están en `frontend/src/estilos.css`. Los componentes propios (botones, campos, `Modal`, `Cargando`, `Anillo`, `MontoAnimado` y otros) están en `frontend/src/componentes/`, sin librería de componentes (DR-15 de la 021). La fuente Plus Jakarta Sans viene con la propia web, sin Google Fonts.
+- **Menú por rol:** un solo menú, con tres formas: una barra inferior en el celular, un riel de íconos en tablet y un menú lateral con los textos en PC. Admin y Secretaria tienen menú largo: en el celular, la barra muestra las opciones principales y el resto va detrás del botón «Menú». Entrenador y Alumno tienen menú corto, con todas sus opciones en la barra. Las opciones de cada rol salen de la misma matriz de permisos de siempre.
+- **Inicio sin tarjetas:** por ahora, el inicio de cada rol muestra los datos de la cuenta. El contenido de la recepción vuelve en la 021b, y el del alumno y el del entrenador, en la 021c.
+- **Lo que todavía no trae:** las pantallas no migradas conservan sus colores anteriores hasta su entrega (021b a 021e), el logo de la academia (historia 022) y el modo oscuro, que no se adopta (DR-4). Las deudas están en `specs/backlog.md`, en la nota de la 021.
+- **Capturas:** `npm run capturas -w @aquagestion/e2e -- antes` (o `-- despues`) guarda las pantallas del panel en `e2e/capturas/salida/`, que no se versiona.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -558,6 +566,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 | `npm test`                                                              | Todas las pruebas, incluidas las de integración con PostgreSQL.                                                   |
 | `npm run test:unit`                                                     | Las pruebas que no necesitan base de datos.                                                                       |
 | `npm run e2e`                                                           | Pruebas E2E con Chromium (la primera vez, `npx playwright install chromium`).                                     |
+| `npm run capturas -w @aquagestion/e2e -- antes`                         | Capturas de las pantallas del panel, con `antes` o `despues`. Quedan en `e2e/capturas/salida/`, sin versionar.   |
 | `npm run lint`, `npm run typecheck`, `npm run format:check`            | ESLint, tipos de TypeScript y formato con Prettier.                                                               |
 | `npm run db:preparar`                                                   | Crea el rol `aquagestion_app` y las bases de desarrollo y de pruebas que falten, aplica las migraciones y la semilla. |
 | `npm run db:crear`                                                      | Crea solo el rol `aquagestion_app` y las bases que falten (lo usa `db:preparar`).                                 |
@@ -603,6 +612,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Varias academias:** cada tabla de negocio lleva `academia_id`, y PostgreSQL filtra por academia con seguridad a nivel
   de fila (D-23). Eso ya está en la 001. Las reglas de fechas, transacciones y errores que siguen las historias nuevas
   están en [`docs/arquitectura.md`](docs/arquitectura.md).
+- **Diseño y pantallas (021):** los tokens y la guía de estilo están en `frontend/src/estilos.css`, y los componentes propios en `frontend/src/componentes/`. Cada pantalla se migra con los pasos de «Cómo se migra una pantalla» en [`docs/arquitectura.md`](docs/arquitectura.md).
 
 ## Estructura
 

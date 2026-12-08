@@ -307,6 +307,8 @@ mismo dominio (`/` y `/api`).
   ESLint, Prettier, `husky` con `lint-staged` y GitHub Actions.
 - **Archivos y correo:** detrás de las interfaces `AlmacenArchivos` y `EnviadorCorreo` (D-19, D-21).
 
+**Nota (ajuste del 08/12/2026, decisión del responsable, DR-15 de la [spec 021](../specs/021-diseno-visual/spec.md)):** el texto anterior nombraba shadcn/ui en el frontend. No se adopta: los componentes son propios, en `frontend/src/componentes/` (`ui.tsx` es el punto de importación), con `lucide-react` para los íconos. El resto de la decisión no cambia.
+
 ## D-26. Desarrollo en la nube y pruebas en Windows
 
 **Decisión:** el desarrollo se hace en sesiones de Claude en la nube. El responsable trae los cambios a su PC con

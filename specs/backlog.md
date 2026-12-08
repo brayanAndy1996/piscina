@@ -436,6 +436,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 019 | Pagos a entrenadores | En parte | 🟨 |
 | 020 | Asistencia autorizada en otro horario | En parte | ⬜ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
+| 022 | Logo de la academia | En parte | ⬜ |
 
 ### Notas
 
@@ -581,6 +582,16 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   nombre por academia (el color por academia, más adelante); sin modo oscuro por ahora. Referencia en
   [`specs/021-diseno-visual/referencia/`](021-diseno-visual/referencia/). No cambia la API ni la lógica: las pruebas
   existentes deben seguir pasando sin tocarlas.
+  - **Estado:** 021a construida el 08/12/2026, en revisión de PR. Trae la base visual, el marco y el menú por rol, el marco público, las capturas y la verificación E2E con `axe` (criterios 1 a 50 de [`spec.md`](021-diseno-visual/spec.md); tareas en [`tasks.md`](021-diseno-visual/tasks.md)).
+  - **Entregas pendientes:** 021b (recepción y caja), 021c (celular del alumno, del entrenador y asistencia), 021d (páginas públicas, ingreso y plataforma) y 021e (administración, configuración y retiro del puente).
+  - **Deudas de la 021a** (revisión y T14; las medias y las bajas no abren ronda, D-31):
+    - Fallas de `axe` que ya existían, anotadas para la entrega de cada pantalla: `label-content-name-mismatch` en solicitudes y pagos, y `heading-order` en caja, caja-detalle, caja-egreso y caja-secretaria → 021b; incompletos en mi-horario → 021c; `label-content-name-mismatch` en clases y cierres → 021e.
+    - Las pantallas no migradas conservan `focus-visible:outline-2` y `text-white` sueltos. Cada entrega los cambia, y la 021e lo verifica.
+    - **M3 (menor, → 021c).** En el celular, el orden de Tab («Menú» antes que «Inicio») no coincide con el orden visual.
+    - **M7 (menor; excepción al criterio 39).** `main#contenido` no muestra anillo de foco a propósito: recibe el foco solo con «Saltar al contenido».
+    - **M8 (menor).** `display: contents` en un `nav` con nombre (`.menu-opciones`) puede hacer que Safari antiguo pierda esa región.
+    - **Guías.** La guía local y la guía de uso describen el inicio del panel con tarjetas, que la 021a quitó (DR-13). Cada entrega corrige la guía de su inicio (021b para recepción; 021c para alumno y entrenador), y la guía de uso se revisa al cerrar la 021e.
+- **022 · Logo de la academia.** DR-10 de la 021: subida de archivos, dirección pública y aislamiento entre academias. Se puede hacer en cualquier momento después de la 021a.
 
 ## Después del MVP
 
@@ -595,3 +606,4 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   PostgreSQL. El trabajo de Linux, que el 25/11/2026 había pasado a 90 minutos como solución provisional, vuelve a 60, y
   cada trabajo de integración tiene 60.
 - **Pruebas de integración: una base por proceso.** Las pruebas de integración comparten una sola base de datos y chocan si dos procesos corren a la vez. En la revisión de la 008b, 10 pruebas de `verificacion-aprobar-007b.test.ts` fallaron en la suite completa por eso; repetido solo, ese archivo pasa 26 de 26. Conviene una base por proceso.
+- **Entorno: `.env` con `NODE_ENV=development` (hallazgo de la 021a, 08/12/2026).** `npm run build` con el `.env` local dejó un bundle de desarrollo: `loadEnv` de Vite lee `NODE_ENV=development` de `.env`, y en el `dist` aparecen las marcas de React de desarrollo. Además, en `.env.example`, `SUPERADMIN_NOMBRE` tiene espacios sin comillas, y `. ./.env` falla en bash. La 021 no cambia `.env.example`; queda pendiente.

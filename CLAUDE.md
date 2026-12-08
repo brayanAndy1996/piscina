@@ -150,8 +150,8 @@ Además de la lista general de su rol:
   - Autenticación: JWT en una cookie `httpOnly` con versión de token por usuario, roles con guards de NestJS y
     contraseñas con `@node-rs/argon2`; `helmet` y `@nestjs/throttler`.
   - Librerías: `date-fns` con `@date-fns/tz`, `sharp`, `qrcode`, `pdfkit`, `exceljs`, `pino` y `@nestjs/schedule`.
-  - Frontend: React, Vite, TypeScript y Tailwind CSS; React Router, TanStack Query, React Hook Form, shadcn/ui y
-    `html5-qrcode`.
+  - Frontend: React, Vite, TypeScript y Tailwind CSS; React Router, TanStack Query, React Hook Form, componentes propios
+    en `frontend/src/componentes/` (DR-15 de 021), `lucide-react` y `html5-qrcode`.
   - Archivos y correo detrás de las interfaces `AlmacenArchivos` y `EnviadorCorreo` (D-19, D-21).
 - **Módulos del backend:** controlador (entrada y validación), servicio (caso de uso, transacción y auditoría) y
   dominio (cálculos puros, sin base de datos, fáciles de probar).

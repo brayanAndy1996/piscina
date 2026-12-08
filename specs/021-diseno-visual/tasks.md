@@ -68,12 +68,12 @@ cada una.
 
 ### Revisión y cierre
 
-- [ ] T16 · orquestador · `git diff` para confirmar que ninguna prueba protegida cambió y que las no protegidas solo
+- [x] T16 · orquestador · `git diff` para confirmar que ninguna prueba protegida cambió y que las no protegidas solo
   cambian donde dice el criterio 47.
-- [ ] T17 · revisor y tester, a la vez · Revisión contra la spec, la guía y las convenciones (sin colores sueltos en los
+- [x] T17 · revisor y tester, a la vez · Revisión contra la spec, la guía y las convenciones (sin colores sueltos en los
   archivos de la 021a); suite completa, E2E, lint, tipos y `npm run build` (una vez en la entrega); tamaño del `build`
   frente a T2 (criterios 47 y 49).
-- [ ] T18 · documentador · `docs/arquitectura.md` (tokens, componentes, marco y menú, puente, cómo se migra una pantalla),
+- [x] T18 · documentador · `docs/arquitectura.md` (tokens, componentes, marco y menú, puente, cómo se migra una pantalla),
   nota de la 021 en `specs/backlog.md`, tareas marcadas y último commit (criterio 50). Por DR-15 (sin shadcn/ui), el
   orquestador ajusta D-25, CLAUDE.md y la estructura de carpetas de `arquitectura.md`.
 
