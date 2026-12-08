@@ -10,6 +10,7 @@ import {
   PuntoLatido,
   retrasoEscalonado,
 } from '../../componentes/ui';
+import { useRecienPedida } from '../../lib/base-de-llenado';
 import { formatearSoles, parteDelTotal, sumarMontos } from '../../lib/dinero';
 import { formatearFechaCalendario, formatearFechaLarga, formatearHora } from '../../lib/fechas';
 import { esCajaCerradaDeOtroDia, esCajaDeOtroDia } from '../caja/estado';
@@ -40,7 +41,7 @@ export function FechaDeHoy() {
 /**
  * El resumen del inicio de la recepción (spec 021b, criterios 51 a 59): un bloque por permiso, con la caja de hoy, los comprobantes por
  * verificar y las solicitudes activas. Solo tiene enlaces: no abre ni cierra la caja, no cobra, no aprueba ni rechaza (PQ-B1). Cada bloque
- * usa el mismo hook y la misma clave de caché que su pantalla, y no pide nada si el rol no tiene su permiso.
+ * usa el mismo hook y la misma clave de caché que su pantalla, solo muestra la respuesta pedida al entrar (`useRecienPedida`, como `PaginaCaja`) y no pide nada si el rol no tiene su permiso.
  */
 export function InicioDeRecepcion() {
   useAnchoDePagina('amplio');
@@ -114,7 +115,8 @@ function BloqueCaja({ indice }: { indice: number }) {
   const consulta = useCajaActual();
   useAlPerderSesion(consulta.error);
   const hoy = useHoyEnLima();
-  const caja = consulta.data;
+  // Solo con la respuesta pedida al entrar: nunca un instante de la caché del paso anterior (criterio 58).
+  const caja = useRecienPedida(consulta) ? consulta.data : undefined;
 
   if (caja === undefined) {
     return (
@@ -199,7 +201,7 @@ function textoDeComprobantes(cantidad: number): string {
 function BloqueComprobantes({ indice }: { indice: number }) {
   const consulta = usePagosPendientes();
   useAlPerderSesion(consulta.error);
-  const pagos = consulta.data;
+  const pagos = useRecienPedida(consulta) ? consulta.data : undefined;
 
   if (pagos === undefined) {
     return (
@@ -255,7 +257,7 @@ function textoDeSolicitudes(cantidad: number): string {
 function BloqueSolicitudes({ indice }: { indice: number }) {
   const consulta = useSolicitudes('ACTIVAS');
   useAlPerderSesion(consulta.error);
-  const solicitudes = consulta.data;
+  const solicitudes = useRecienPedida(consulta) ? consulta.data : undefined;
 
   if (solicitudes === undefined) {
     return (

@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, type Manejador, mostrar, rutaActual, sesionDe, simularApi } from '../../pruebas-api';
 
@@ -656,6 +657,64 @@ describe('carga, errores y sesión (criterio 58)', () => {
     liberar();
     await bloquesCargados();
     expect(screen.queryByText(/^Cargando/)).not.toBeInTheDocument();
+  });
+
+  it('al volver al inicio con la caché llena, cada bloque sigue en carga y nunca muestra un instante los datos viejos', async () => {
+    // Un `fetch` que se puede retener: la primera visita responde de inmediato y la segunda espera a que se la libere.
+    let retener: Promise<void> | null = null;
+    let version = 1;
+    servidor({
+      extra: {
+        [RUTA_CAJA]: async () => {
+          await retener;
+          return { estado: 200, cuerpo: { caja: cajaConIngresos({ efectivo: version === 1 ? '10.00' : '99.00' }, 1) } };
+        },
+        [RUTA_PAGOS]: async () => {
+          await retener;
+          return { estado: 200, cuerpo: { pagos: version === 1 ? [pendiente(1)] : [pendiente(1), pendiente(2)] } };
+        },
+        [RUTA_SOLICITUDES]: async () => {
+          await retener;
+          return {
+            estado: 200,
+            cuerpo: { solicitudes: version === 1 ? [solicitud(1)] : [solicitud(1), solicitud(2)] },
+          };
+        },
+      },
+    });
+    const usuario = userEvent.setup();
+    mostrar('/panel');
+    const primera = await bloquesCargados();
+    expect(within(primera.caja).getAllByText('S/ 10.00')).toHaveLength(2);
+    expect(within(primera.comprobantes).getByText('1 por verificar')).toBeInTheDocument();
+    expect(within(primera.solicitudes).getByText('1 activa')).toBeInTheDocument();
+
+    // Se sale del inicio a la caja (que comparte la caché de la caja) y se vuelve con los datos ya cambiados y la respuesta retenida.
+    await usuario.click(within(primera.caja).getByRole('link', { name: 'Ver la caja' }));
+    await screen.findByRole('heading', { level: 1, name: 'Caja del día' });
+    version = 2;
+    let liberar: () => void = () => undefined;
+    retener = new Promise<void>((resolver) => {
+      liberar = resolver;
+    });
+    await usuario.click(screen.getByRole('link', { name: '← Volver al inicio' }));
+
+    for (const texto of [
+      'Cargando el resumen de la caja…',
+      'Cargando los comprobantes…',
+      'Cargando las solicitudes…',
+    ]) {
+      expect(await screen.findByText(texto)).toBeInTheDocument();
+    }
+    expect(screen.queryByText('S/ 10.00')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 por verificar')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 activa')).not.toBeInTheDocument();
+
+    liberar();
+    const segunda = await bloquesCargados();
+    expect(within(segunda.caja).getAllByText('S/ 99.00')).toHaveLength(2);
+    expect(within(segunda.comprobantes).getByText('2 por verificar')).toBeInTheDocument();
+    expect(within(segunda.solicitudes).getByText('2 activas')).toBeInTheDocument();
   });
 
   it.each([

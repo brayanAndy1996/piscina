@@ -947,9 +947,24 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
   return fallas;
 }
 
+/** Espera a que el navegador haya dibujado lo que ya está en el DOM: las tipografías cargadas y dos cuadros de animación, sin un tiempo fijo. */
+async function dibujoEstable(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolver) => requestAnimationFrame(() => requestAnimationFrame(() => resolver())));
+  });
+}
+
 /** Los cinco comprobaciones de los criterios 79 a 82 sobre la zona ya abierta (la página o el diálogo). */
 async function revisarZona(page: Page, zona: string, etiqueta: string) {
-  await page.waitForTimeout(200);
+  // La zona está a la vista, sin textos de carga y con su opacidad final: lo que axe mide es el estado de reposo.
+  const lugar = page.locator(zona).first();
+  await expect(lugar).toBeVisible();
+  await expect(lugar.getByText(/^Cargando/)).toHaveCount(0);
+  await expect
+    .poll(() => lugar.evaluate((e) => getComputedStyle(e).opacity), { message: `${etiqueta}: opacidad final` })
+    .toBe('1');
+  await dibujoEstable(page);
   expect.soft(await fallasDeAxe(page, zona), `${etiqueta}: axe`).toEqual([]);
   expect.soft(await controlesPequenos(page, [zona]), `${etiqueta}: controles de 44 px`).toEqual([]);
   expect.soft(await fallasDeDesborde(page), `${etiqueta}: desborde`).toEqual([]);
@@ -1228,7 +1243,16 @@ test.describe('021b-1: inicio, caja, pagos, ticket y solicitudes (criterios 62 y
     const page = await paginaDeRecepcion('ADMIN');
     await page.addInitScript(OBSERVAR_EL_TOTAL);
     await abrirPantalla(page, '/panel', 1280);
-    await page.waitForTimeout(800);
+    // Los tres bloques ya cargaron y el total está dibujado; se dejan pasar cuadros para que un conteo, si lo hubiera, ya hubiera dejado un segundo valor.
+    await expect(
+      page
+        .getByRole('region', { name: 'Caja de hoy' })
+        .getByText(/^S\/ [0-9,]+\.[0-9]{2}$/)
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByText(/^Cargando/)).toHaveCount(0);
+    await dibujoEstable(page);
+    await dibujoEstable(page);
     const totales = await page.evaluate(() => (window as unknown as { __totales: string[] }).__totales);
     expect(totales).toHaveLength(1);
     expect(totales[0]).toMatch(/^S\/ [0-9,]+\.[0-9]{2}$/);
@@ -1243,8 +1267,15 @@ test.describe('021b-1: inicio, caja, pagos, ticket y solicitudes (criterios 62 y
     await page.setViewportSize({ width: 1280, height: ALTO });
     await page.goto('/panel');
     await expect(page.getByRole('region', { name: 'Caja de hoy' })).toBeVisible();
-    await page.waitForTimeout(1200);
-    const totales = await page.evaluate(() => (window as unknown as { __totales: string[] }).__totales);
+    // El conteo anima el total: se espera a que se anote más de un valor y, si no llega, el mensaje dice cuáles hubo.
+    const leerTotales = () => page.evaluate(() => (window as unknown as { __totales: string[] }).__totales);
+    await expect
+      .poll(async () => (await leerTotales()).length, {
+        message: 'el total del inicio pasa por más de un valor',
+        timeout: 5_000,
+      })
+      .toBeGreaterThan(1);
+    const totales = await leerTotales();
     expect(totales.length, `valores del total: ${totales.join(' | ')}`).toBeGreaterThan(1);
     await page.close();
   });
@@ -1291,7 +1322,15 @@ test.describe('021b-1: inicio, caja, pagos, ticket y solicitudes (criterios 62 y
       expect(alInicio, 'se encontró la barra de acciones («Registrar egreso»)').not.toBeNull();
       expect(alInicio!.paginaLarga, 'la caja de la prueba es más alta que la pantalla').toBe(true);
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-      await page.waitForTimeout(150);
+      await expect
+        .poll(
+          () => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1),
+          {
+            message: `${rol}: la página llegó al final`,
+          },
+        )
+        .toBe(true);
+      await dibujoEstable(page);
       const alFinal = await medirBarraDeLaCaja(page);
       for (const [cuando, medida] of [
         ['al abrir la página', alInicio!],
@@ -1378,7 +1417,7 @@ test.describe('021b-1: inicio, caja, pagos, ticket y solicitudes (criterios 62 y
     await resultado.getByRole('button', { name: 'Cerrar' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(tarjeta).toHaveCount(0, { timeout: 15_000 });
-    await page.waitForTimeout(300);
+    await dibujoEstable(page);
     expect.soft(await animacionesEnCurso(page), 'bandeja tras aprobar: animaciones en curso').toEqual([]);
     expect.soft(await fallasDeAxe(page, 'main'), 'bandeja tras aprobar: axe').toEqual([]);
     await page.close();
@@ -1396,7 +1435,7 @@ test.describe('021b-1: inicio, caja, pagos, ticket y solicitudes (criterios 62 y
 
     await expect(page.getByRole('status').filter({ hasText: 'rechazado' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.waitForTimeout(300);
+    await dibujoEstable(page);
     expect.soft(await animacionesEnCurso(page), 'bandeja tras rechazar: animaciones en curso').toEqual([]);
     expect.soft(await fallasDeAxe(page, 'main'), 'bandeja tras rechazar: axe').toEqual([]);
     expect.soft(await controlesPequenos(page, ['main']), 'bandeja tras rechazar: controles de 44 px').toEqual([]);
