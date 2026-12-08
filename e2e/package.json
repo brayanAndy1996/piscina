@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test --trace off",
+    "capturas": "node capturas/ejecutar.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
