@@ -14,7 +14,7 @@ import type { DatosDeCapturas } from './pantallas';
 // Todo lo que viene por la API es de mejor esfuerzo: si una parte falla se anota en `avisos` y la pantalla se captura igual, sin esos datos.
 
 /** Una llamada a la API que debe responder 2xx; si no, falla con el estado y el cuerpo (para el aviso). */
-async function llamar<T>(
+export async function llamar<T>(
   respuesta: Promise<{ ok(): boolean; status(): number; text(): Promise<string>; json(): Promise<unknown> }>,
   que: string,
 ): Promise<T> {
@@ -57,7 +57,7 @@ interface FormularioInscripcion {
 }
 
 /** Una solicitud de inscripción nueva por el formulario público (sin sesión); devuelve el código y el token del enlace de seguimiento. */
-async function inscribir(
+export async function inscribir(
   publico: APIRequestContext,
   nombreCorto: string,
   numero: number,

@@ -47,14 +47,14 @@ especificador y el revisor.
 
 ### Pruebas
 
-- [ ] T10 · test-writer · Ajustar solo las tres pruebas no protegidas del criterio 83 (`MarcoPanel.test.tsx` líneas 378 a
+- [x] T10 · test-writer · Ajustar solo las tres pruebas no protegidas del criterio 83 (`MarcoPanel.test.tsx` líneas 378 a
   389, `Caja.test.tsx` línea 435, `FotoDelPanel.test.tsx` línea 354), cada una con un comentario «spec 021b, criterio
   83». Si otra prueba no protegida falla por la estructura nueva, parar y avisar al orquestador.
-- [ ] T11 · test-writer · Pruebas nuevas de Vitest (no protegidas) del criterio 84: `InicioDeRecepcion.test.tsx`
+- [x] T11 · test-writer · Pruebas nuevas de Vitest (no protegidas) del criterio 84: `InicioDeRecepcion.test.tsx`
   (permisos, peticiones exactas, estados de la caja, sumas, topes, desglose, errores, sin datos personales ni el nombre
   repetido) y el `IconoResultado` al aprobar, al rechazar y en el cobro en efectivo de la solicitud, con un solo
   `status` en cada resultado.
-- [ ] T12 · test-writer · `e2e/pruebas/diseno.spec.ts`: bloque de la 021b con su siembra, para las pantallas de la parte 1
+- [x] T12 · test-writer · `e2e/pruebas/diseno.spec.ts`: bloque de la 021b con su siembra, para las pantallas de la parte 1
   (inicio, caja, historial, detalle, pagos, ticket, solicitudes; Admin y Secretaria donde aplica) y sus diálogos:
   `axe` con las reglas del criterio 81, 44 px, foco de 3 px, desborde a 360/768/1280, movimiento reducido (también tras
   aprobar un comprobante propio de la prueba) y la barra de acciones de la caja a 360 px (criterios 62 y 79 a 82).
