@@ -56,8 +56,8 @@ cada una.
   sin peticiones nuevas, `MontoAnimado`, movimiento reducido y `Cargando` (criterio 48).
 - [ ] T12 · test-writer · `e2e/pruebas/diseno.spec.ts` con `@axe-core/playwright` (criterios 2, 36, 38 a 40 y 42 a 45;
   DT-12).
-- [ ] T13 · frontend · Ejecutar las pruebas de lo tocado (`frontend`, `diseno.spec.ts`, las E2E de caja y plataforma) y
-  corregir hasta que pasen sin tocar más pruebas.
+- [x] T13 · frontend · Ejecutar las pruebas de lo tocado (`frontend`, `diseno.spec.ts`, las E2E de caja y plataforma) y
+  corregir hasta que pasen sin tocar más pruebas. (Hecho para `frontend` y las E2E de caja, plataforma y las demás que tocan el marco; `diseno.spec.ts` aún no existe: es de T12.)
 
 ### Capturas de después y contraste
 
