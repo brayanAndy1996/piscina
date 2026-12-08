@@ -1,19 +1,25 @@
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef } from 'react';
+import { PuntoLatido } from './animacion';
 
-/** Piezas visuales compartidas, con Tailwind simple y objetivos táctiles de al menos 44 px. */
+/**
+ * Piezas visuales compartidas, con la guía de estilo de la 021 (tokens de `estilos.css`) y objetivos táctiles de al menos 44 px.
+ * Este archivo sigue siendo el punto de importación (DT-15): los componentes nuevos de `componentes/` se reexportan al final.
+ */
 
 const BASE_BOTON =
-  'inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[46px] items-center justify-center gap-2 rounded-control border border-transparent text-cuerpo font-semibold transition duration-120 active:scale-[.97] active:shadow-presionado focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:bg-desactivado disabled:text-texto-desactivado disabled:shadow-none';
 
 export const ESTILO_BOTON = {
-  primario: `${BASE_BOTON} bg-sky-700 text-white hover:bg-sky-800 focus-visible:outline-sky-700`,
-  secundario: `${BASE_BOTON} bg-white text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50 focus-visible:outline-sky-700`,
-  peligro: `${BASE_BOTON} bg-red-700 text-white hover:bg-red-800 focus-visible:outline-red-700`,
+  primario: `${BASE_BOTON} bg-aqua-profundo px-5.5 text-white shadow-primario hover:bg-aqua-oscuro`,
+  secundario: `${BASE_BOTON} bg-fondo px-5.5 text-noche shadow-relieve hover:bg-menu-hover`,
+  peligro: `${BASE_BOTON} border-[1.5px] border-error bg-superficie px-5.5 text-error hover:bg-error-fondo disabled:border-transparent`,
+  /** 46 × 46 px con solo un ícono: el botón necesita un nombre accesible (`aria-label`). */
+  icono: `${BASE_BOTON} min-w-[46px] bg-fondo p-0 text-aqua-profundo shadow-relieve hover:bg-menu-hover`,
 } as const;
 
 export function Alerta({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200">
+    <p role="alert" className="rounded-control border border-error/30 bg-error-fondo px-3 py-2 text-sm text-error">
       {children}
     </p>
   );
@@ -22,7 +28,10 @@ export function Alerta({ children }: { children: ReactNode }) {
 /** Un aviso que no es un error (un monto que cambió, textos que se actualizaron): se anuncia sin interrumpir. */
 export function Aviso({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+    <div
+      role="status"
+      className="rounded-control border border-atencion/30 bg-atencion-fondo px-3 py-2 text-sm text-atencion"
+    >
       {children}
     </div>
   );
@@ -42,23 +51,23 @@ export function CampoTexto({ etiqueta, error, ayuda, ...entrada }: PropiedadesCa
   const descripcion = [error ? idError : null, ayuda ? idAyuda : null].filter(Boolean).join(' ') || undefined;
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="block text-etiqueta font-semibold text-noche">
         {etiqueta}
       </label>
       <input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={descripcion}
-        className="mt-1 block min-h-11 w-full rounded-lg border-0 bg-white px-3 py-2 text-base text-slate-900 ring-1 ring-slate-300 focus:outline-2 focus:outline-sky-700 aria-invalid:ring-red-500"
+        className="mt-1.5 block min-h-[46px] w-full rounded-control border border-borde-campo bg-campo px-3.5 text-base font-medium text-noche shadow-campo sm:text-cuerpo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo aria-invalid:border-[1.5px] aria-invalid:border-error aria-invalid:bg-error-campo"
         {...entrada}
       />
       {ayuda ? (
-        <p id={idAyuda} className="mt-1 text-sm text-slate-600">
+        <p id={idAyuda} className="mt-1 text-etiqueta text-pizarra">
           {ayuda}
         </p>
       ) : null}
       {error ? (
-        <p id={idError} role="alert" className="mt-1 text-sm text-red-700">
+        <p id={idError} role="alert" className="mt-1 text-etiqueta font-medium text-error">
           {error}
         </p>
       ) : null}
@@ -80,7 +89,7 @@ export function CampoAreaTexto({ etiqueta, error, ayuda, ...entrada }: Propiedad
   const descripcion = [error ? idError : null, ayuda ? idAyuda : null].filter(Boolean).join(' ') || undefined;
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="block text-etiqueta font-semibold text-noche">
         {etiqueta}
       </label>
       <textarea
@@ -88,16 +97,16 @@ export function CampoAreaTexto({ etiqueta, error, ayuda, ...entrada }: Propiedad
         rows={3}
         aria-invalid={error ? true : undefined}
         aria-describedby={descripcion}
-        className="mt-1 block w-full rounded-lg border-0 bg-white px-3 py-2 text-base text-slate-900 ring-1 ring-slate-300 focus:outline-2 focus:outline-sky-700 aria-invalid:ring-red-500"
+        className="mt-1.5 block w-full rounded-control border border-borde-campo bg-campo px-3.5 py-3 text-base font-medium text-noche shadow-campo sm:text-cuerpo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo aria-invalid:border-[1.5px] aria-invalid:border-error aria-invalid:bg-error-campo"
         {...entrada}
       />
       {ayuda ? (
-        <p id={idAyuda} className="mt-1 text-sm text-slate-600">
+        <p id={idAyuda} className="mt-1 text-etiqueta text-pizarra">
           {ayuda}
         </p>
       ) : null}
       {error ? (
-        <p id={idError} role="alert" className="mt-1 text-sm text-red-700">
+        <p id={idError} role="alert" className="mt-1 text-etiqueta font-medium text-error">
           {error}
         </p>
       ) : null}
@@ -117,20 +126,20 @@ export function CampoSelect({ etiqueta, error, children, ...seleccion }: Propied
   const idError = `${id}-error`;
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="block text-etiqueta font-semibold text-noche">
         {etiqueta}
       </label>
       <select
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? idError : undefined}
-        className="mt-1 block min-h-11 w-full rounded-lg border-0 bg-white px-3 py-2 text-base text-slate-900 ring-1 ring-slate-300 focus:outline-2 focus:outline-sky-700 aria-invalid:ring-red-500"
+        className="mt-1.5 block min-h-[46px] w-full rounded-control border border-borde-campo bg-campo px-3.5 text-base font-medium text-noche shadow-campo sm:text-cuerpo focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo aria-invalid:border-[1.5px] aria-invalid:border-error aria-invalid:bg-error-campo"
         {...seleccion}
       >
         {children}
       </select>
       {error ? (
-        <p id={idError} role="alert" className="mt-1 text-sm text-red-700">
+        <p id={idError} role="alert" className="mt-1 text-etiqueta font-medium text-error">
           {error}
         </p>
       ) : null}
@@ -152,24 +161,27 @@ export function CampoCasilla({ etiqueta, ayuda, error, ...entrada }: Propiedades
   const descripcion = [error ? idError : null, ayuda ? idAyuda : null].filter(Boolean).join(' ') || undefined;
   return (
     <div>
-      <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-slate-900">
+      <label
+        htmlFor={id}
+        className="flex min-h-11 cursor-pointer items-center gap-3 text-cuerpo font-medium text-noche"
+      >
         <input
           id={id}
           type="checkbox"
           aria-invalid={error ? true : undefined}
           aria-describedby={descripcion}
-          className="size-5 shrink-0 accent-sky-700"
+          className="size-5 shrink-0 accent-aqua-profundo"
           {...entrada}
         />
         <span>{etiqueta}</span>
       </label>
       {ayuda ? (
-        <p id={idAyuda} className="text-sm text-slate-600">
+        <p id={idAyuda} className="text-etiqueta text-pizarra">
           {ayuda}
         </p>
       ) : null}
       {error ? (
-        <p id={idError} role="alert" className="text-sm text-red-700">
+        <p id={idError} role="alert" className="text-etiqueta font-medium text-error">
           {error}
         </p>
       ) : null}
@@ -207,9 +219,9 @@ export function GrupoCasillas<T extends string | number>({
   const todas = seleccionados.length === opciones.length;
   return (
     <fieldset aria-describedby={descripcion} className="min-w-0">
-      <legend className="text-sm font-medium text-slate-800">{leyenda}</legend>
+      <legend className="text-etiqueta font-semibold text-noche">{leyenda}</legend>
       {ayuda ? (
-        <p id={idAyuda} className="text-sm text-slate-600">
+        <p id={idAyuda} className="text-etiqueta text-pizarra">
           {ayuda}
         </p>
       ) : null}
@@ -217,13 +229,13 @@ export function GrupoCasillas<T extends string | number>({
         {opciones.map((opcion) => (
           <label
             key={opcion.valor}
-            className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-slate-900"
+            className="flex min-h-11 cursor-pointer items-center gap-3 text-cuerpo font-medium text-noche"
           >
             <input
               type="checkbox"
               checked={seleccionados.includes(opcion.valor)}
               onChange={() => alternar(opcion.valor)}
-              className="size-5 shrink-0 accent-sky-700"
+              className="size-5 shrink-0 accent-aqua-profundo"
             />
             <span>{opcion.etiqueta}</span>
           </label>
@@ -233,12 +245,12 @@ export function GrupoCasillas<T extends string | number>({
         type="button"
         onClick={() => alCambiar(todas ? [] : opciones.map((o) => o.valor))}
         aria-label={`${todas ? 'Quitar todo' : 'Marcar todo'} en ${leyenda}`}
-        className="mt-1 min-h-11 rounded-lg px-2 text-sm font-medium text-sky-800 underline focus-visible:outline-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-1 min-h-11 rounded-control px-2 text-etiqueta font-semibold text-aqua-profundo underline hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:text-texto-desactivado"
       >
         {todas ? 'Quitar todo' : 'Marcar todo'}
       </button>
       {error ? (
-        <p id={idError} role="alert" className="text-sm text-red-700">
+        <p id={idError} role="alert" className="text-etiqueta font-medium text-error">
           {error}
         </p>
       ) : null}
@@ -247,16 +259,35 @@ export function GrupoCasillas<T extends string | number>({
 }
 
 const COLOR_INSIGNIA = {
-  verde: 'bg-emerald-100 text-emerald-900',
-  ambar: 'bg-amber-100 text-amber-900',
-  gris: 'bg-slate-100 text-slate-800',
-  azul: 'bg-sky-100 text-sky-900',
-  rojo: 'bg-red-100 text-red-900',
+  verde: 'bg-exito-fondo text-exito',
+  ambar: 'bg-atencion-fondo text-atencion',
+  gris: 'bg-hundido text-pizarra',
+  azul: 'bg-informacion-fondo text-informacion',
+  rojo: 'bg-error-fondo text-error-insignia',
+  aqua: 'bg-estado-aqua-fondo text-estado-aqua',
 } as const;
 
-/** Etiqueta pequeña de estado ("Activo", "Bloqueado"…). El texto lleva el significado; el color solo lo refuerza. */
-export function Insignia({ color, children }: { color: keyof typeof COLOR_INSIGNIA; children: ReactNode }) {
-  return <span className={`rounded-full px-2.5 py-0.5 text-sm font-medium ${COLOR_INSIGNIA[color]}`}>{children}</span>;
+/**
+ * Etiqueta pequeña de estado ("Activo", "Bloqueado"…). El texto lleva el significado; el color solo lo refuerza. Con `latido` suma un
+ * punto aqua que late, para lo que espera atención.
+ */
+export function Insignia({
+  color,
+  latido = false,
+  children,
+}: {
+  color: keyof typeof COLOR_INSIGNIA;
+  latido?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-etiqueta font-semibold ${COLOR_INSIGNIA[color]}`}
+    >
+      {latido ? <PuntoLatido className="size-2.5" /> : null}
+      {children}
+    </span>
+  );
 }
 
 const ENFOCABLES =
@@ -318,7 +349,7 @@ export function Modal({ titulo, alCerrar, ancho = 'normal', children }: Propieda
 
   return (
     <div
-      className="fixed inset-0 z-10 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-60 flex animate-fundido items-end justify-center bg-noche/50 p-0 sm:items-center sm:p-4"
       onMouseDown={(evento) => {
         if (evento.target === evento.currentTarget) alCerrar();
       }}
@@ -328,9 +359,9 @@ export function Modal({ titulo, alCerrar, ancho = 'normal', children }: Propieda
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className={`max-h-[90vh] w-full ${ancho === 'amplio' ? 'max-w-2xl' : 'max-w-md'} overflow-y-auto rounded-t-2xl bg-white p-5 shadow-lg sm:rounded-2xl sm:p-6`}
+        className={`max-h-[90dvh] w-full ${ancho === 'amplio' ? 'sm:max-w-2xl' : 'sm:max-w-md'} overflow-y-auto rounded-t-seccion bg-superficie p-5 shadow-elevado max-sm:animate-hoja sm:animate-aparecer sm:rounded-seccion sm:p-6`}
       >
-        <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+        <h2 id={idTitulo} className="text-xl font-bold text-noche">
           {titulo}
         </h2>
         {children}
@@ -338,3 +369,9 @@ export function Modal({ titulo, alCerrar, ancho = 'normal', children }: Propieda
     </div>
   );
 }
+
+export { Cargando, Esqueleto } from './carga';
+export { IconoResultado, MontoAnimado, PuntoLatido, retrasoEscalonado, usePrefiereMenosMovimiento } from './animacion';
+export { Anillo, BarraDeProgreso } from './progreso';
+export { BarraDeAcciones } from './BarraDeAcciones';
+export { Icono, type ComponenteIcono } from './iconos';
