@@ -12,7 +12,8 @@ const BASE_BOTON =
 export const ESTILO_BOTON = {
   primario: `${BASE_BOTON} bg-aqua-profundo px-5.5 text-sobre-aqua shadow-primario hover:bg-aqua-oscuro`,
   secundario: `${BASE_BOTON} bg-fondo px-5.5 text-noche shadow-relieve hover:bg-menu-hover`,
-  peligro: `${BASE_BOTON} border-[1.5px] border-error bg-superficie px-5.5 text-error hover:bg-error-fondo disabled:border-transparent`,
+  // El borde va con `!`: `BASE_BOTON` ya fija `border border-transparent` y, sin esto, la regla que llega después en la hoja lo dejaba sin color.
+  peligro: `${BASE_BOTON} border-[1.5px]! border-error! bg-superficie px-5.5 text-error hover:bg-error-fondo disabled:border-transparent!`,
   /** 46 × 46 px con solo un ícono: el botón necesita un nombre accesible (`aria-label`). */
   icono: `${BASE_BOTON} min-w-[46px] bg-fondo p-0 text-aqua-profundo shadow-relieve hover:bg-menu-hover`,
 } as const;

@@ -140,7 +140,9 @@ export function DialogoCierre({ caja, recargar, alCerrar, alCerrarLaCaja, alFall
         <div className="hundido space-y-1 p-4 text-noche">
           <p>
             Efectivo esperado en el cajón:{' '}
-            <strong className="text-lg tabular-nums text-noche">{formatearSoles(esperado.efectivo)}</strong>
+            <strong className="whitespace-nowrap text-lg tabular-nums text-noche">
+              {formatearSoles(esperado.efectivo)}
+            </strong>
           </p>
           <p className="text-sm tabular-nums text-pizarra">
             Yape esperado: {formatearSoles(esperado.yape)}. Transferencia esperada:{' '}

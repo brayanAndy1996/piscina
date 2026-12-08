@@ -222,16 +222,16 @@ function BloqueComprobantes({ indice }: { indice: number }) {
       {pagos.length > 0 ? (
         <ul aria-label="Comprobantes más antiguos" className="divide-y divide-separador">
           {pagos.slice(0, COMPROBANTES_VISIBLES).map((pago) => (
-            <li key={pago.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
-              <div className="min-w-0">
+            <li key={pago.id} className="flex items-start justify-between gap-3 py-2.5">
+              <div className="min-w-0 flex-1">
                 <p className="break-words font-semibold text-noche">
                   {pago.cliente.nombres} {pago.cliente.apellidos}
                 </p>
                 <p className="break-words text-sm text-pizarra">{rotuloDelPago(pago)}</p>
               </div>
-              <div className="text-right">
-                <p className="text-sm text-pizarra">{ETIQUETA_METODO[pago.metodo]}</p>
+              <div className="shrink-0 text-right">
                 <p className="font-bold tabular-nums text-noche">{formatearSoles(pago.monto)}</p>
+                <p className="text-sm text-pizarra">{ETIQUETA_METODO[pago.metodo]}</p>
               </div>
             </li>
           ))}
