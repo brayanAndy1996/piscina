@@ -168,6 +168,10 @@ Una transacción `RepeatableRead`, sin bloqueos. Los pasos son estos:
 | DT-10. Las clases en curso salen de un `GET` aparte, pedido al abrir el diálogo. | Incluirlas en los `detalles` de `FUERA_DE_HORARIO`. | `rechazoAsistenciaSchema` es estricto y lo usan pruebas existentes; además se calcularía en cada escaneo fuera de horario. |
 | DT-11. La clave es nueva al abrir el diálogo y después de un 4xx, y la misma en un reintento por error de red. | Una clave por clic. | Un doble clic o un reintento no duplica nada, y una respuesta de negocio no bloquea el intento siguiente. |
 | DT-12. El motivo solo va en la auditoría. | Guardarlo en `asistencias.motivo`. | El CHECK `asistencias_posterior_coherente` exige `motivo` nulo si no es posterior; cambiarlo es una migración y una prueba protegida de 009. |
+| DT-13. La web: `alRegistrar` recibe la salida completa del marcado (registrada o rechazada). | Pasar solo el resultado registrado. | El criterio 32 pide que los rechazos `ALUMNO_INACTIVO`, `ASISTENCIA_YA_REGISTRADA` y `SIN_CLASES_RESTANTES` cierren el diálogo y muestren su tarjeta en la zona de resultado. |
+| DT-14. La web: el diálogo ofrece «Cancelar» junto a «Reintentar» cuando falla la carga de las clases, y su texto de carga para lectores de pantalla es «Cargando las clases en curso…». | Solo «Reintentar». | En el celular no hay tecla Escape. |
+| DT-15. La web: el diálogo está ligado a la respuesta que lo abrió y se cierra si llega otro escaneo; tras `SIN_CUPO` o `CLASE_NO_EN_CURSO` se quita la clase elegida y se vuelve a pedir la lista. | Mantenerlo abierto con datos de otro alumno. | Evita autorizar a un alumno con el diálogo de otro. |
+| DT-16. La web: «Autorizar» es un botón con `ESTILO_BOTON.primario` en la zona de resultado, no en `BarraDeAcciones`; los niveles se escriben con `NOMBRE_NIVEL`. | La barra de acciones del celular. | Cambio mínimo en `/panel/asistencia`, que rediseña la 021c. |
 
 ## Migraciones
 
