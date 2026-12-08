@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { esErrorDeApi } from '../api/cliente';
 import { MENSAJE_ACADEMIA_SUSPENDIDA, useAcademiaPublica } from '../modulos/sesion/hooks';
 import { mensajeGeneral } from '../lib/errores';
+import { MarcaAcademia } from './MarcaAcademia';
 import { TelefonoAcademia } from './Telefono';
-import { Alerta, ESTILO_BOTON } from './ui';
+import { Alerta, Cargando, ESTILO_BOTON } from './ui';
 
 interface Propiedades {
   nombreCorto: string;
@@ -23,10 +24,10 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
 
   if (academia.isPending) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-sky-50 p-4">
-        <p role="status" className="text-slate-600">
-          Cargando…
-        </p>
+      <main className="grid min-h-screen place-items-center p-4">
+        <div className="w-full max-w-sm">
+          <Cargando texto="Cargando…" textoVisible />
+        </div>
       </main>
     );
   }
@@ -35,11 +36,11 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
     const suspendida = esErrorDeApi(academia.error, 403, 'ACADEMIA_SUSPENDIDA');
     const inexistente = esErrorDeApi(academia.error, 404);
     return (
-      <main className="flex min-h-screen items-center justify-center bg-sky-50 p-4">
-        <section className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm ring-1 ring-sky-100 sm:p-8">
-          <p className="text-sm font-medium text-sky-800">AquaGestión</p>
+      <main className="grid min-h-screen place-items-center p-4">
+        <section className="seccion w-full max-w-md animate-entrar p-6 sm:p-8">
+          <MarcaAcademia />
           {suspendida || inexistente ? (
-            <p role="alert" className="mt-2 text-slate-800">
+            <p role="alert" className="mt-4 text-noche">
               {suspendida
                 ? MENSAJE_ACADEMIA_SUSPENDIDA
                 : 'No encontramos esa academia. Revisa el enlace que te dieron.'}
@@ -58,15 +59,15 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
   }
 
   return (
-    <div className="min-h-screen bg-sky-50">
-      <header className="bg-white shadow-sm ring-1 ring-sky-100">
-        <div className={`mx-auto ${columna} px-4 py-3`}>
-          <p className="text-sm font-medium text-sky-800">AquaGestión</p>
-          <p className="break-words text-lg font-semibold text-slate-900">{academia.data.nombre}</p>
-          <TelefonoAcademia telefono={academia.data.telefono} />
+    <div className="min-h-screen">
+      <header>
+        <div className={`mx-auto ${columna} px-4 py-4`}>
+          <MarcaAcademia nombre={academia.data.nombre}>
+            <TelefonoAcademia telefono={academia.data.telefono} />
+          </MarcaAcademia>
         </div>
       </header>
-      <main className={`mx-auto ${columna} px-4 py-6`}>{children}</main>
+      <main className={`mx-auto ${columna} px-4 pt-2 pb-10`}>{children}</main>
     </div>
   );
 }

@@ -7,9 +7,9 @@ export function enlaceTelefono(telefono: string): string {
 export function TelefonoAcademia({ telefono }: { telefono: string | null | undefined }) {
   if (!telefono) return null;
   return (
-    <p className="break-words text-sm text-slate-700">
+    <p className="break-words text-sm text-pizarra">
       Teléfono:{' '}
-      <a href={enlaceTelefono(telefono)} className="text-sky-800 underline">
+      <a href={enlaceTelefono(telefono)} className="font-medium text-aqua-profundo underline hover:text-aqua-oscuro">
         {telefono}
       </a>
     </p>
