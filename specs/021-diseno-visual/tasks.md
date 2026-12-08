@@ -61,7 +61,7 @@ cada una.
 
 ### Capturas de después y contraste
 
-- [ ] T14 · tester · `npm run capturas -w @aquagestion/e2e -- despues`; `axe` sobre todas las pantallas capturadas
+- [x] T14 · tester · `npm run capturas -w @aquagestion/e2e -- despues`; `axe` sobre todas las pantallas capturadas
   (criterio 41) y la impresión del ticket antes y después (criterio 5). Informa al frontend lo que el puente haya bajado
   de AA y anota en el backlog lo que ya fallaba, por entrega.
 - [x] T15 · frontend · Ajustar el puente con lo que informe T14 (criterio 41). (Hecho con los hallazgos de la revisión de la 021a: menú que reaparece abierto, foco detrás de la barra inferior, descripción emergente del riel con foco, alto del menú lateral, fondos sin herencia, tokens `sobre-aqua` y `esqueleto`.)
