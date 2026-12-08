@@ -366,7 +366,7 @@
     justify-content: center;
     gap: 0.25rem;
     min-height: var(--alto-barra-inferior);
-    padding: 0.25rem;
+    padding: 0.25rem 0;
     border: 0;
     background: none;
     font: inherit;
@@ -375,7 +375,7 @@
     font-weight: 600;
     text-align: center;
     text-decoration: none;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     color: var(--color-tinta-menu);
     cursor: pointer;
   }

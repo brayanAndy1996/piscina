@@ -24,27 +24,27 @@ cada una.
 
 ### Base visual
 
-- [ ] T3 · frontend · Dependencias `@fontsource-variable/plus-jakarta-sans` y `lucide-react`; `estilos.css` con tokens,
+- [x] T3 · frontend · Dependencias `@fontsource-variable/plus-jakarta-sans` y `lucide-react`; `estilos.css` con tokens,
   animaciones, utilidades de superficie, capa base, movimiento reducido y el bloque de impresión intacto (criterios 1 a 3,
   5, 35 y 36; DT-1, DT-2, DT-5, DT-10, DT-13, DT-14, DT-18).
-- [ ] T4 · frontend · Puente de paleta: inventario de tonos `sky-*` y `slate-*`, tabla en `estilos.css` con el uso de cada
+- [x] T4 · frontend · Puente de paleta: inventario de tonos `sky-*` y `slate-*`, tabla en `estilos.css` con el uso de cada
   uno, sin `slate-400` (criterio 4; DT-8).
-- [ ] T5 · frontend · `ui.tsx` con la guía: botones (con `icono`), campos, casillas, `Alerta`, `Aviso`, `Insignia` (con
+- [x] T5 · frontend · `ui.tsx` con la guía: botones (con `icono`), campos, casillas, `Alerta`, `Aviso`, `Insignia` (con
   `aqua` y `latido`) y `Modal` (hoja en el celular, centro desde tablet, capas), sin cambiar propiedades, roles ni textos
   (criterios 6 a 10 y 39).
-- [ ] T6 · frontend · Componentes nuevos: superficies, `Esqueleto` y `Cargando`, íconos, `Anillo`, `BarraDeProgreso`,
+- [x] T6 · frontend · Componentes nuevos: superficies, `Esqueleto` y `Cargando`, íconos, `Anillo`, `BarraDeProgreso`,
   `MontoAnimado`, `IconoResultado`, `PuntoLatido`, `BarraDeAcciones`, `usePrefiereMenosMovimiento` y
   `retrasoEscalonado` (criterios 11 a 18 y 37).
 
 ### Marco y menú
 
-- [ ] T7 · frontend · `modulos/panel/opciones.ts` (`OPCIONES` con ícono, texto corto y principales; `opcionesDelRol`),
+- [x] T7 · frontend · `modulos/panel/opciones.ts` (`OPCIONES` con ícono, texto corto y principales; `opcionesDelRol`),
   `MenuPrincipal.tsx` y `LayoutPanel.tsx`: estructura, cabecera con la marca, el teléfono, la ficha del usuario y «Cerrar
   sesión», menú en PC, riel en tablet y barra inferior en el celular con los accesos por rol de DR-14, botón «Menú» solo
   en menú largo, sin menú en el
   cambio obligatorio, impresión (criterios 19 a 27 y 30; DT-6, DT-7, DT-14, DT-17).
-- [ ] T8 · frontend · Contexto del ancho de página y `PaginaPanel` sin tarjetas (criterios 28 y 29; DT-9).
-- [ ] T9 · frontend · `MarcaAcademia`, `MarcoPublico`, `TelefonoAcademia`, la carga de `RutaConSesion`,
+- [x] T8 · frontend · Contexto del ancho de página y `PaginaPanel` sin tarjetas (criterios 28 y 29; DT-9).
+- [x] T9 · frontend · `MarcaAcademia`, `MarcoPublico`, `TelefonoAcademia`, la carga de `RutaConSesion`,
   `MensajeDePagina` y `RequierePermiso` (criterios 31 a 34).
 
 ### Pruebas

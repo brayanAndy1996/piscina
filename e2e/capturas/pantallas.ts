@@ -51,6 +51,11 @@ const abrirDialogo = (nombreDelBoton: string) => async (page: Page) => {
   await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
 };
 
+const abrirMenu = async (page: Page) => {
+  const boton = page.getByRole('button', { name: 'Menú', exact: true });
+  if (await boton.isVisible()) await boton.click();
+};
+
 export const PANTALLAS: readonly Pantalla[] = [
   // --- Con sesión: marco, inicio y cambio de contraseña (todos los roles) ---
   { nombre: 'panel-admin', rol: 'ADMIN', ruta: () => '/panel' },
@@ -58,6 +63,9 @@ export const PANTALLAS: readonly Pantalla[] = [
   { nombre: 'panel-entrenador', rol: 'ENTRENADOR', ruta: () => '/panel' },
   { nombre: 'panel-alumno', rol: 'ALUMNO', ruta: () => '/panel' },
   { nombre: 'cambiar-clave', rol: 'ADMIN', ruta: () => '/cambiar-clave' },
+  // El menú desplegado (021a): hoja sobre la barra en el celular, riel con textos en tablet; en PC no hay botón «Menú».
+  { nombre: 'panel-admin-menu-abierto', rol: 'ADMIN', ruta: () => '/panel', preparar: abrirMenu },
+  { nombre: 'panel-secretaria-menu-abierto', rol: 'SECRETARIA', ruta: () => '/panel', preparar: abrirMenu },
 
   // --- Administrador y secretaria (021b) ---
   { nombre: 'solicitudes', rol: 'ADMIN', ruta: () => '/panel/solicitudes' },
