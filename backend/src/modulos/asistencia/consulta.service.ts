@@ -17,6 +17,8 @@ interface FilaDeAsistenciaDelMes {
   estado_llegada: 'PUNTUAL' | 'TARDE';
   metodo: MetodoAsistencia;
   registro_posterior: boolean;
+  /** `FUERA_HORARIO` si es una asistencia autorizada en otro horario (020, criterio 28). */
+  tipo: string;
   falta_cubierta: boolean;
   /** La fecha de la ocurrencia cerrada que recupera la asistencia (017b); nula si es de una clase normal. */
   fecha_cerrada: string | null;
@@ -145,7 +147,7 @@ async function leerDelMes(
   const asistencias = await tx.cliente.$queryRaw<FilaDeAsistenciaDelMes[]>`
         SELECT to_char(s.fecha, 'YYYY-MM-DD') AS fecha, to_char(COALESCE(r.hora_inicio, c.hora_inicio), 'HH24:MI') AS hora_inicio,
                to_char(COALESCE(r.hora_fin, c.hora_fin), 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada,
-               mo.anio::int AS anio_origen, mo.mes::int AS mes_origen, s.llegada_en, s.estado_llegada::text AS estado_llegada, s.metodo::text AS metodo, s.registro_posterior,
+               mo.anio::int AS anio_origen, mo.mes::int AS mes_origen, s.llegada_en, s.estado_llegada::text AS estado_llegada, s.metodo::text AS metodo, s.registro_posterior, s.tipo::text AS tipo,
                EXISTS (SELECT 1 FROM inasistencias i
                         WHERE i.academia_id = s.academia_id AND i.asistencia_id = s.id) AS falta_cubierta
           FROM asistencias s
@@ -193,6 +195,8 @@ async function leerDelMes(
         faltaCubierta: fila.falta_cubierta,
         ...(fila.fecha_cerrada === null ? {} : { recuperacion: { fechaCerrada: fila.fecha_cerrada } }),
         ...marcaDeLaAgendada(fila),
+        // 020 (criterio 28): una autorizada en otro horario lo dice, sin quién la autorizó ni el motivo; las demás no llevan la clave.
+        ...(fila.tipo === 'FUERA_HORARIO' ? { fueraDeHorario: true as const } : {}),
       },
     })),
     ...faltas.map((fila) => ({
