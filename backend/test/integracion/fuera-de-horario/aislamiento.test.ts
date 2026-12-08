@@ -16,9 +16,8 @@ import { sembrarAlumno } from '../../utilidades/escenario-cierre';
 import { detallesDe, instantaneaCompleta, resumen } from '../../utilidades/escenario-clases-particulares';
 import { consultaDe, consultarMes } from '../../utilidades/escenario-faltas';
 import { llenarClase } from '../../utilidades/inscripciones';
-import { abrirRetenedor, actualizarFila, crearClaseDePrueba } from '../../utilidades/planes-clases';
+import { abrirRetenedor, actualizarFila } from '../../utilidades/planes-clases';
 import { esSuperusuario } from '../../utilidades/ronda5';
-import { crearUsuarioDePrueba } from '../../utilidades/usuarios';
 import {
   AHORA_020,
   autorizadasDe,
@@ -273,20 +272,11 @@ describe('el aislamiento entre academias de la autorización y de la consulta (c
       });
     });
 
-    it('el orden es por horaInicio y, entre las clases de la misma hora y nivel, por id ascendente', async () => {
-      const otroEntrenador = await crearUsuarioDePrueba({ academiaId: A(), rol: 'ENTRENADOR' });
-      const otraBasica = await crearClaseDePrueba(A(), otroEntrenador.id, {
-        nivel: 'BASICO',
-        dia_semana: 1,
-        hora_inicio: '19:00',
-        aforo: 20,
-      });
+    it('el orden es por horaInicio y nivel (BASICO, INTERMEDIO, AVANZADO, el orden del tipo en la base): las clases de las 19:00 salen por nivel y no en el orden en que se crearon; el desempate por id no se alcanza porque la base no admite dos clases activas del mismo nivel y bloque', async () => {
       const consulta = await lista();
 
-      const basicas = consulta.clases
-        .filter((clase) => clase.nivel === 'BASICO' && clase.horaInicio === '19:00')
-        .map((clase) => clase.id);
-      expect(basicas).toEqual([C(), otraBasica.id].sort());
+      const de19 = consulta.clases.filter((clase) => clase.horaInicio === '19:00').map((clase) => clase.id);
+      expect(de19).toEqual([C(), esc.lunes19Intermedio.id, esc.lunes19b.id]);
       const inicios = consulta.clases.map((clase) => clase.horaInicio);
       expect(inicios).toEqual([...inicios].sort());
     });
