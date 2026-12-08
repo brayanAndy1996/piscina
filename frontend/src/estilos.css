@@ -96,6 +96,29 @@
   --animate-brillo: brillo 1.3s linear infinite;
   --animate-barrido: barrido 2.4s ease-in-out infinite;
 
+  /*
+   * Puente de paleta (spec 021, criterio 4; DT-8). TEMPORAL: de la 021a a la 021e. Las pantallas que aún no se migraron escriben `sky-*` y
+   * `slate-*` de Tailwind; aquí esos tonos toman los colores de la guía para que toda la aplicación tenga una sola paleta sin tocar los 27
+   * módulos. La 021e lo borra y una prueba impide volver a usarlos. Solo están los tonos que usa el código hoy. `slate-400` no se redefine:
+   * es el borde punteado del ticket impreso (DR-8). `red`, `amber` y `emerald` tampoco: ya cumplen AA.
+   */
+  --color-sky-50: #eef2f6; /* fondo de páginas y marcos; hover de tarjetas */
+  --color-sky-100: #dce3ec; /* anillo de las tarjetas, fondo de botón de archivo, insignia azul */
+  --color-sky-200: #dce3ec; /* anillo del monto a pagar y del carnet */
+  --color-sky-300: #2ec4c6; /* anillo de la clase activa de la grilla, botón de monto rápido */
+  --color-sky-700: #0b7a7e; /* botón primario, selección, foco */
+  --color-sky-800: #08575a; /* enlaces, títulos de tarjeta */
+  --color-sky-900: #0f2a43; /* títulos de páginas públicas */
+  --color-slate-50: #f7f9fc; /* fondos suaves */
+  --color-slate-100: #e7ecf2; /* fondos de chips y del QR que carga */
+  --color-slate-200: #e3e9f0; /* separadores */
+  --color-slate-300: #75869c; /* borde de los campos y de los botones hechos a mano */
+  --color-slate-500: #5b6b80; /* textos tenues */
+  --color-slate-600: #4a5d73; /* textos secundarios (pizarra) */
+  --color-slate-700: #33475e; /* textos de cuerpo */
+  --color-slate-800: #0f2a43; /* textos principales (azul noche) */
+  --color-slate-900: #0f2a43; /* textos principales y fondo del modal al 50 % (azul noche) */
+
   /* Con movimiento reducido las animaciones se quitan (más abajo): como solo definen el estado inicial, cada elemento queda en su estado final. */
   @keyframes entrar {
     from {
