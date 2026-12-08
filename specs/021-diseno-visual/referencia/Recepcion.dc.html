@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Recepción · panel de la secretaria</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EEF2F6}
+a{color:#0B7A7E}a:hover{color:#08575A}
+@keyframes subir{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes barra{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.ent{animation:subir .45s cubic-bezier(.2,.8,.2,1) both}
+.alzar{transition:transform .2s,box-shadow .2s}.alzar:hover{transform:translateY(-3px)}
+.pr{transition:transform .12s}.pr:active{transform:scale(.96)}
+.foco:focus-visible{outline:3px solid #2EC4C6;outline-offset:2px}
+.menu:hover{background:#E4EAF1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0F2A43;background:#EEF2F6;min-height:100%;padding:20px;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+
+<nav aria-label="Menú principal" style="flex:1 1 220px;max-width:260px;background:#F4F7FA;border-radius:24px;padding:20px 14px;box-shadow:8px 8px 20px rgba(150,166,190,.35),-8px -8px 20px #fff;display:flex;flex-direction:column;gap:6px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 10px 18px">
+<div style="width:38px;height:38px;border-radius:12px;background:#0B7A7E;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 20c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/></svg></div>
+<div style="display:flex;flex-direction:column"><strong style="font-size:15px">Academia Delfines</strong><span style="font-size:12px;color:#4A5D73">AquaGestión</span></div>
+</div>
+<sc-for list="{{menu}}" as="m" hint-placeholder-count="8">
+<a href="#" class="menu foco" aria-current="{{m.actual}}" style="display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;text-decoration:none;font-size:14px;font-weight:600;color:{{m.color}};background:{{m.fondo}};box-shadow:{{m.sombra}}">
+<span style="width:8px;height:8px;border-radius:50%;background:{{m.punto}}"></span>{{m.texto}}
+<sc-if value="{{m.cuenta}}" hint-placeholder-val="{{ false }}"><span style="margin-left:auto;min-width:22px;height:22px;border-radius:999px;background:#0B7A7E;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center">{{m.cuenta}}</span></sc-if>
+</a>
+</sc-for>
+</nav>
+
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<header style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+<label style="flex:1 1 260px;max-width:420px;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border-radius:14px;background:#F4F7FA;border:1px solid #75869C;font-size:14px;color:#4A5D73">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+<span style="position:absolute;left:-9999px">Buscar alumno</span>
+<input class="foco" placeholder="Buscar alumno por nombre o DNI" style="flex:1;border:0;background:transparent;font:500 14px 'Plus Jakarta Sans',sans-serif;color:#0F2A43;outline:none;min-width:0">
+</label>
+<div style="display:flex;align-items:center;gap:12px">
+<span style="padding:8px 14px;border-radius:999px;background:#DDF4F4;color:#0A6A6D;font-size:13px;font-weight:700">Caja abierta · 8:02</span>
+<div style="display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:999px;background:#F4F7FA;box-shadow:5px 5px 12px rgba(150,166,190,.4),-5px -5px 12px #fff">
+<span style="width:34px;height:34px;border-radius:50%;background:#0F2A43;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center">RQ</span>
+<span style="display:flex;flex-direction:column"><strong style="font-size:13px">Rosa Quispe</strong><span style="font-size:12px;color:#4A5D73">Secretaria</span></span>
+</div>
+</div>
+</header>
+
+<section class="ent" style="border-radius:24px;padding:28px;background:#F7FBFC;box-shadow:8px 8px 22px rgba(150,166,190,.35),-8px -8px 22px #fff;display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:6px">
+<span style="font-size:14px;color:#4A5D73">Buenos días, Rosa</span>
+<h1 style="margin:0;font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.02em">Lunes 7 de diciembre</h1>
+<span style="font-size:15px;color:#4A5D73">Hay 3 pagos por verificar y 5 solicitudes nuevas.</span>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<a href="#" class="pr foco" style="display:flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;background:#0B7A7E;color:#fff;text-decoration:none;font-size:15px;font-weight:700;box-shadow:5px 5px 12px rgba(11,122,126,.3)">Cobrar</a>
+<a href="#" class="pr foco" style="display:flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;background:#EEF2F6;color:#0F2A43;text-decoration:none;font-size:15px;font-weight:700;box-shadow:5px 5px 12px rgba(150,166,190,.5),-5px -5px 12px #fff">Registrar egreso</a>
+</div>
+</section>
+
+<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px">
+<sc-for list="{{indicadores}}" as="k" hint-placeholder-count="4">
+<div class="ent alzar" style="animation-delay:{{k.retraso}};background:#fff;border-radius:20px;padding:20px;box-shadow:6px 6px 16px rgba(150,166,190,.35),-6px -6px 16px #fff;display:flex;flex-direction:column;gap:6px">
+<span style="font-size:13px;color:#4A5D73;font-weight:600">{{k.titulo}}</span>
+<strong style="font-size:28px;font-weight:800;font-variant-numeric:tabular-nums">{{k.valor}}</strong>
+<span style="font-size:13px;color:{{k.notaColor}};font-weight:600">{{k.nota}}</span>
+</div>
+</sc-for>
+</section>
+
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+<section class="ent" style="animation-delay:.2s;flex:999 1 520px;min-width:0;background:#fff;border-radius:24px;padding:24px;box-shadow:8px 8px 22px rgba(150,166,190,.35),-8px -8px 22px #fff;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+<h2 style="margin:0;font-size:18px;font-weight:700">Pagos por verificar</h2>
+<a href="#" class="foco" style="font-size:14px;font-weight:600">Ver bandeja</a>
+</div>
+<div style="overflow-x:auto">
+<table style="width:100%;min-width:600px;border-collapse:collapse;font-size:14px">
+<thead><tr style="text-align:left;color:#4A5D73;font-size:12px;text-transform:uppercase;letter-spacing:.04em">
+<th style="padding:8px 10px;font-weight:600">Alumno</th><th style="padding:8px 10px;font-weight:600">Método</th><th style="padding:8px 10px;font-weight:600">Operación</th><th style="padding:8px 10px;font-weight:600;text-align:right">Monto</th><th style="padding:8px 10px;font-weight:600">Estado</th><th style="padding:8px 10px"><span style="position:absolute;left:-9999px">Acciones</span></th>
+</tr></thead>
+<tbody>
+<sc-for list="{{pagos}}" as="p" hint-placeholder-count="3">
+<tr style="border-top:1px solid #E3E9F0">
+<td style="padding:12px 10px"><strong style="display:block">{{p.alumno}}</strong><span style="font-size:12px;color:#4A5D73">{{p.plan}}</span></td>
+<td style="padding:12px 10px">{{p.metodo}}</td>
+<td style="padding:12px 10px;font-family:ui-monospace,monospace;font-size:13px">{{p.operacion}}</td>
+<td style="padding:12px 10px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums">{{p.monto}}</td>
+<td style="padding:12px 10px"><span style="display:inline-block;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;background:{{p.insFondo}};color:{{p.insColor}};animation:{{p.anim}}">{{p.estado}}</span></td>
+<td style="padding:12px 10px;text-align:right;white-space:nowrap">
+<sc-if value="{{p.pendiente}}" hint-placeholder-val="{{ true }}">
+<button class="pr foco" onClick="{{p.aprobar}}" style="min-height:38px;padding:0 14px;border:0;border-radius:10px;background:#0B7A7E;color:#fff;font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer">Aprobar</button>
+<button class="pr foco" onClick="{{p.rechazar}}" style="min-height:38px;padding:0 14px;margin-left:6px;border:1.5px solid #B42318;border-radius:10px;background:#fff;color:#B42318;font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer">Rechazar</button>
+</sc-if>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+
+<div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<section class="ent" style="animation-delay:.28s;background:#fff;border-radius:24px;padding:24px;box-shadow:8px 8px 22px rgba(150,166,190,.35),-8px -8px 22px #fff;display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font-size:18px;font-weight:700">Caja de hoy por método</h2>
+<sc-for list="{{metodos}}" as="m" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;font-size:14px"><span style="font-weight:600">{{m.nombre}}</span><span style="font-weight:700;font-variant-numeric:tabular-nums">{{m.monto}}</span></div>
+<div style="height:10px;border-radius:999px;background:#E7ECF2;box-shadow:inset 2px 2px 4px rgba(150,166,190,.4)"><div style="height:10px;width:{{m.ancho}};border-radius:999px;background:{{m.color}};transform-origin:left;animation:barra .8s .3s cubic-bezier(.2,.8,.2,1) both"></div></div>
+</div>
+</sc-for>
+</section>
+<section class="ent" style="animation-delay:.36s;background:#fff;border-radius:24px;padding:24px;box-shadow:8px 8px 22px rgba(150,166,190,.35),-8px -8px 22px #fff;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font-size:18px;font-weight:700">Clases de hoy</h2>
+<sc-for list="{{clases}}" as="c" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#F7F9FC">
+<span style="font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;min-width:48px">{{c.hora}}</span>
+<span style="flex:1;font-size:13px;line-height:1.35"><strong style="display:block;font-size:14px">{{c.nombre}}</strong><span style="color:#4A5D73">{{c.entrenador}}</span></span>
+<span style="padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:{{c.fondo}};color:{{c.color}}">{{c.aforo}}</span>
+</div>
+</sc-for>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { estados: {} }; }
+  renderVals() {
+    const est = this.state.estados;
+    const fijar = (id, v) => this.setState({ estados: { ...est, [id]: v } });
+    const ins = {
+      pend: ['Por verificar', '#FFF1D6', '#8A4B00'],
+      ok: ['Confirmado', '#DFF5E9', '#146B3A'],
+      no: ['Rechazado', '#FDE4E2', '#A1221A']
+    };
+    const base = [
+      { id: 1, alumno: 'Valeria Huamán', plan: 'Niños · 3 veces por semana', metodo: 'Yape', operacion: '00482917', monto: 'S/ 180' },
+      { id: 2, alumno: 'Diego Paredes', plan: 'Adultos · 2 veces por semana', metodo: 'Transferencia', operacion: '7712-0934', monto: 'S/ 150' },
+      { id: 3, alumno: 'Lucía Torres', plan: 'Bebés · 2 veces por semana', metodo: 'Yape', operacion: '00519330', monto: 'S/ 130' }
+    ];
+    const pagos = base.map((b) => {
+      const e = est[b.id] || 'pend';
+      return { ...b, estado: ins[e][0], insFondo: ins[e][1], insColor: ins[e][2], pendiente: e === 'pend',
+        anim: e === 'pend' ? 'none' : 'pop .4s cubic-bezier(.2,.8,.2,1) both',
+        aprobar: () => fijar(b.id, 'ok'), rechazar: () => fijar(b.id, 'no') };
+    });
+    const pendientes = pagos.filter((p) => p.pendiente).length;
+    const items = ['Inicio', 'Caja', 'Cobrar', 'Verificar pagos', 'Solicitudes', 'Alumnos', 'Asistencia', 'Mensualidades'];
+    const cuentas = { 'Verificar pagos': pendientes || 0, 'Solicitudes': 5 };
+    return {
+      menu: items.map((t, i) => ({ texto: t, actual: i === 0 ? 'page' : 'false', cuenta: cuentas[t] || 0,
+        color: i === 0 ? '#0B7A7E' : '#33475E', fondo: i === 0 ? '#fff' : 'transparent',
+        sombra: i === 0 ? '4px 4px 10px rgba(150,166,190,.4),-4px -4px 10px #fff' : 'none',
+        punto: i === 0 ? '#2EC4C6' : '#B7C3D1' })),
+      indicadores: [
+        { titulo: 'Cobrado hoy', valor: 'S/ 1 240', nota: '18 cobros', notaColor: '#146B3A', retraso: '0s' },
+        { titulo: 'Pagos por verificar', valor: String(pendientes), nota: pendientes ? 'Yape y transferencia' : 'Todo al día', notaColor: pendientes ? '#8A4B00' : '#146B3A', retraso: '.05s' },
+        { titulo: 'Solicitudes nuevas', valor: '5', nota: '2 reservan el último cupo', notaColor: '#8A4B00', retraso: '.1s' },
+        { titulo: 'Asistencias hoy', valor: '64', nota: '6 tardanzas', notaColor: '#1D4F91', retraso: '.15s' }
+      ],
+      pagos,
+      metodos: [
+        { nombre: 'Efectivo', monto: 'S/ 720', ancho: '100%', color: '#0B7A7E' },
+        { nombre: 'Yape', monto: 'S/ 390', ancho: '54%', color: '#2EC4C6' },
+        { nombre: 'Transferencia', monto: 'S/ 130', ancho: '18%', color: '#6FA8DC' }
+      ],
+      clases: [
+        { hora: '16:00', nombre: 'Niños · Nivel 1', entrenador: 'Prof. Carlos Ríos', aforo: '12/15', fondo: '#DDF4F4', color: '#0A6A6D' },
+        { hora: '17:00', nombre: 'Niños · Nivel 2', entrenador: 'Prof. Ana Salas', aforo: '15/15', fondo: '#FDE4E2', color: '#A1221A' },
+        { hora: '18:00', nombre: 'Adolescentes', entrenador: 'Prof. Carlos Ríos', aforo: '14/15', fondo: '#FFF1D6', color: '#8A4B00' },
+        { hora: '19:00', nombre: 'Adultos', entrenador: 'Prof. Ana Salas', aforo: '9/20', fondo: '#DDF4F4', color: '#0A6A6D' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

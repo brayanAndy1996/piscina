@@ -25,6 +25,9 @@ test-results/
 blob-report/
 playwright/.cache/
 
+# Capturas de pantalla de la historia 021 (no se versionan)
+e2e/capturas/salida/
+
 # Sistema operativo y editores
 .DS_Store
 Thumbs.db

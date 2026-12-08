@@ -517,12 +517,23 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     ]);
     expect(screen.queryByRole('button', { name: prohibidos })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: prohibidos })).not.toBeInTheDocument();
+    // Spec 021, criterio 47: el marco del panel suma «Saltar al contenido», «Inicio» y los accesos del menú del entrenador
+    // («Mi horario», además de «Volver a mi horario», y «Mis pagos»); la ficha sigue sin acciones nuevas.
     expect(
       screen
         .getAllByRole('link')
         .map((l) => l.getAttribute('href'))
         .sort(),
-    ).toEqual(['/panel/mi-horario', `/panel/mis-alumnos/${ID_LUCIA}/evaluacion`, 'tel:912345678', 'tel:987654321']);
+    ).toEqual([
+      '#contenido',
+      '/panel',
+      '/panel/mi-horario',
+      '/panel/mi-horario',
+      `/panel/mis-alumnos/${ID_LUCIA}/evaluacion`,
+      '/panel/mis-pagos',
+      'tel:912345678',
+      'tel:987654321',
+    ]);
     expect(screen.getByText('Para corregir un dato del alumno, avisa a recepción.')).toBeInTheDocument();
   });
 

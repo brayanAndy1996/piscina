@@ -24,9 +24,9 @@ export function RequierePermiso({
     return <>{children}</>;
   }
   return (
-    <section className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-sky-100">
-      <h1 className="text-2xl font-semibold text-slate-900">No tienes permiso para ver esta página</h1>
-      <p className="mt-2 text-slate-700">Tu rol no incluye esta opción.</p>
+    <section className="tarjeta animate-entrar p-6 text-center">
+      <h1 className="text-2xl font-bold text-noche">No tienes permiso para ver esta página</h1>
+      <p className="mt-2 text-pizarra">Tu rol no incluye esta opción.</p>
       <Link to="/panel" className={`${ESTILO_BOTON.primario} mt-4`}>
         Volver al inicio
       </Link>

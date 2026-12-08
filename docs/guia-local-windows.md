@@ -1820,6 +1820,7 @@ Las pruebas E2E levantan la API y la web en otros puertos (3100 y 5180), así qu
 | `npm run typecheck`                    | Revisa los tipos de TypeScript.                                                                          |
 | `npm run format:check`                 | Revisa el formato con Prettier. `npm run format` lo corrige.                                             |
 | `npm run build`                        | Compila contratos, API y web.                                                                            |
+| `npm run capturas`                     | Capturas del panel con `-w @aquagestion/e2e -- antes` o `-- despues`. Quedan en `e2e/capturas/salida/`, sin versionar. |
 | `npm run verificar:sin-secretos`       | Comprueba que el repositorio no versiona `.env` ni claves.                                               |
 | `npm run verificar:pruebas-protegidas` | Comprueba que las pruebas protegidas solo cambiaron en sus propios commits.                              |
 
