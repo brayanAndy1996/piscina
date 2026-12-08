@@ -390,7 +390,7 @@ describe('permisos, entrada y aislamiento de la autorización fuera de horario (
       const deB = await crearAlumno020(ctx, esc, { academia: 'B', claseIds: [esc.e.lunesB.id] });
       const regenerado = await crearAlumno020(ctx, esc);
       const viejo = regenerado.contenido;
-      await fijarQr(A(), regenerado.alumnoId, { token: 'token-nuevo-despues-de-regenerar-el-qr-0123456789' });
+      await fijarQr(A(), regenerado.alumnoId, { token: 'token-nuevo-despues-de-regenerar-el-qr-0123' });
       const antes = await instantanea();
       const contenidos = [
         '',
