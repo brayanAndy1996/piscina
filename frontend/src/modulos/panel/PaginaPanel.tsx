@@ -1,6 +1,6 @@
+import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { Link } from 'react-router';
 import { ESTILO_BOTON } from '../../componentes/ui';
-import { alcanceDe } from '../../lib/permisos';
 import { PanelDelAlumno } from '../panel-alumno/PanelDelAlumno';
 import { useUsuario } from '../sesion/contexto';
 import { ETIQUETA_ROL } from '../sesion/etiquetas';
@@ -9,6 +9,9 @@ import { RUTA_CAMBIAR_CLAVE } from '../sesion/hooks';
 /**
  * `/panel`: el inicio con los datos de la cuenta. La navegación es el menú del marco (`MenuPrincipal`, DR-13); el alumno ve además su
  * panel de consulta.
+ *
+ * Importa la matriz directamente de `@aquagestion/contratos`: la prueba protegida del criterio 65 b de la 005b
+ * (`scripts/test/vite-no-sirve-enlaces-ronda2-005b.test.mjs`) pide este módulo para comprobar cómo Vite sirve los contratos.
  */
 export function PaginaPanel() {
   const usuario = useUsuario();
@@ -33,7 +36,7 @@ export function PaginaPanel() {
         </div>
       </section>
 
-      {alcanceDe(usuario.rol, 'VER_CARNET') === 'PROPIO' ? <PanelDelAlumno /> : null}
+      {MATRIZ_PERMISOS.VER_CARNET[usuario.rol] === 'PROPIO' ? <PanelDelAlumno /> : null}
     </div>
   );
 }
