@@ -39,7 +39,7 @@ especificador y el revisor.
   DT-21).
 - [x] T7 · frontend · Bloque 5: pagos (`PaginaPagos` con «Ver el comprobante» y la sacudida del rechazo,
   `DialogoAprobarPago` con el check, `DialogoRechazarPago`, `VisorComprobante`) (criterios 65 a 69; DT-26, DT-28, DT-29).
-- [ ] T8 · frontend · Bloque 6: ticket en pantalla (`PaginaTicket` sin tocar `TicketImpreso`, «Imprimir» en la barra de
+- [x] T8 · frontend · Bloque 6: ticket en pantalla (`PaginaTicket` sin tocar `TicketImpreso`, «Imprimir» en la barra de
   acciones) (criterio 69; DT-27, DT-31).
 - [ ] T9 · frontend · Bloque 7: solicitudes (`PaginaSolicitudes` con «Agregar la foto» y el latido de «En verificación»,
   sus cuatro diálogos con el check del cobro en efectivo, `DialogoFoto`, `CampoFoto`, `CapturaCamara`,
