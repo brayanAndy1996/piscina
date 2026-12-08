@@ -187,9 +187,9 @@ describe('permisos, entrada y aislamiento de la autorización fuera de horario (
     });
 
     it('el rol se lee de la base en cada petición: una secretaria que pasa a ENTRENADOR pierde el permiso al instante', async () => {
+      const otro = await nuevoAlumno();
       const antes = await autorizar(ctx, cookies.secretaria, alumno, C());
       await actualizarUsuario(A(), esc.e.secretariaA.id, { rol: 'ENTRENADOR' });
-      const otro = await nuevoAlumno();
 
       const despues = await autorizar(ctx, cookies.secretaria, otro, C());
 
