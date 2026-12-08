@@ -172,6 +172,7 @@ Una transacción `RepeatableRead`, sin bloqueos. Los pasos son estos:
 | DT-14. La web: el diálogo ofrece «Cancelar» junto a «Reintentar» cuando falla la carga de las clases, y su texto de carga para lectores de pantalla es «Cargando las clases en curso…». | Solo «Reintentar». | En el celular no hay tecla Escape. |
 | DT-15. La web: el diálogo está ligado a la respuesta que lo abrió y se cierra si llega otro escaneo; tras `SIN_CUPO` o `CLASE_NO_EN_CURSO` se quita la clase elegida y se vuelve a pedir la lista. | Mantenerlo abierto con datos de otro alumno. | Evita autorizar a un alumno con el diálogo de otro. |
 | DT-16. La web: «Autorizar» es un botón con `ESTILO_BOTON.primario` en la zona de resultado, no en `BarraDeAcciones`; los niveles se escriben con `NOMBRE_NIVEL`. | La barra de acciones del celular. | Cambio mínimo en `/panel/asistencia`, que rediseña la 021c. |
+| DT-17. La E2E del criterio 36 siembra la fila `FUERA_HORARIO` el día 14 del mes anterior, no en un día pasado del mes en curso. | Convertir la asistencia que ya trae el escenario. | `asistencias` no admite UPDATE ni DELETE y el escenario ya ocupa «ayer»; así la prueba da lo mismo cualquier día en que corra. |
 
 ## Migraciones
 
