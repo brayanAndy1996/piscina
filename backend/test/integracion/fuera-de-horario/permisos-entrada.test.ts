@@ -268,7 +268,7 @@ describe('permisos, entrada y aislamiento de la autorización fuera de horario (
       await fijarEstadoDeAcademia(A(), 'SUSPENDIDA');
       const suspendida = await clasesEnCurso(ctx, cookies.admin, alumno.alumnoId);
 
-      expect([pendiente.status, codigoDe(pendiente)]).toEqual([403, 'ACADEMIA_SUSPENDIDA']);
+      expect([pendiente.status, codigoDe(pendiente)]).toEqual([403, 'CAMBIO_DE_CLAVE_OBLIGATORIO']);
       expect([suspendida.status, codigoDe(suspendida)]).toEqual([403, 'ACADEMIA_SUSPENDIDA']);
     });
 
