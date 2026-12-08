@@ -26,7 +26,7 @@ especificador y el revisor.
 
 ### Migración (frontend; tras cada bloque, las pruebas de la tabla «Orden de migración» del plan)
 
-- [ ] T3 · frontend · Bloque 1: `sumarMontos` y `parteDelTotal` en `lib/dinero.ts` con pruebas unitarias;
+- [x] T3 · frontend · Bloque 1: `sumarMontos` y `parteDelTotal` en `lib/dinero.ts` con pruebas unitarias;
   `formatearFechaLarga` en `lib/fechas.ts` si hace falta (criterios 52, 54 y 84; DT-20).
 - [ ] T4 · frontend · Bloque 2: caja del día (`ResumenCaja` con «Caja del {fecha}» en `h2` y `MontoAnimado`,
   `ListaMovimientos` con `text-error`, `PaginaCaja`, `FormularioApertura`, `DialogoEgreso`, `DialogoCierre`,

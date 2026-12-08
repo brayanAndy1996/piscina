@@ -22,3 +22,38 @@ export function sonMismoMonto(a: string, b: string): boolean {
 
 /** `"120.00"` como `S/ 120.00`, con coma de millares (`S/ 1,200.00`). Vive en los contratos: la usan también el PDF del cierre y la API (PQ10 de 006). */
 export { formatearSoles } from '@aquagestion/contratos';
+
+/** Un monto de lectura: hasta diez dígitos enteros y dos decimales (o uno solo, como los que escribe la persona). */
+const PATRON_MONTO_DE_SUMA = /^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/;
+
+function centimosDe(texto: string): bigint {
+  if (typeof texto !== 'string' || !PATRON_MONTO_DE_SUMA.test(texto)) {
+    throw new RangeError('Un monto no tiene el formato de un monto en soles.');
+  }
+  const [enteros = '0', decimales = ''] = texto.split('.');
+  return BigInt(enteros) * 100n + BigInt(decimales.padEnd(2, '0') || '0');
+}
+
+function centimosATexto(centimos: bigint): string {
+  return `${(centimos / 100n).toString()}.${(centimos % 100n).toString().padStart(2, '0')}`;
+}
+
+/**
+ * La suma de montos de texto, con dos decimales, hecha en céntimos enteros (`bigint`): `"0.10"` más `"0.20"` da `"0.30"` y nunca
+ * `0.30000000000000004` (DT-20 de 021b). Sin montos da `"0.00"`. Un texto que no es un monto lanza `RangeError`, como `restarMontos`.
+ */
+export function sumarMontos(...montos: string[]): string {
+  return centimosATexto(montos.reduce((total, monto) => total + centimosDe(monto), 0n));
+}
+
+/**
+ * Qué parte del total es `parte`, como entero de 0 a 100 redondeado al más cercano (`(parte × 100 + total / 2) / total` en `bigint`). Con
+ * total cero da 0. Sirve para el relleno de una barra: las partes pueden no sumar 100 por el redondeo y cada barra lleva su monto en texto.
+ */
+export function parteDelTotal(parte: string, total: string): number {
+  const centimosParte = centimosDe(parte);
+  const centimosTotal = centimosDe(total);
+  if (centimosTotal === 0n) return 0;
+  const porcentaje = (centimosParte * 100n + centimosTotal / 2n) / centimosTotal;
+  return Number(porcentaje > 100n ? 100n : porcentaje);
+}

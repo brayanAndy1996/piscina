@@ -162,3 +162,20 @@ export function ultimoDiaDelMes(mes: string): string {
   const dia = new Date(Date.UTC(Number(partes[1]), Number(partes[2]), 0)).getUTCDate();
   return `${mes}-${String(dia).padStart(2, '0')}`;
 }
+
+const NOMBRE_DIA_SEMANA: Readonly<Record<DiaSemana, string>> = {
+  1: 'lunes',
+  2: 'martes',
+  3: 'miércoles',
+  4: 'jueves',
+  5: 'viernes',
+  6: 'sábado',
+  7: 'domingo',
+};
+
+/** Una fecha de calendario `AAAA-MM-DD` como "lunes 7 de diciembre de 2026". Es texto: no pasa por zona horaria. Si no es una fecha, se muestra tal cual. */
+export function formatearFechaLarga(fecha: string): string {
+  const partes = /^([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.exec(fecha);
+  if (!partes) return fecha;
+  return `${NOMBRE_DIA_SEMANA[diaDeLaSemanaDeFecha(fecha)]} ${Number(partes[3])} de ${nombreDelMes(`${partes[1]}-${partes[2]}`)} de ${partes[1]}`;
+}
