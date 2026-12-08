@@ -15,7 +15,7 @@
   el último cupo a la vez), el descuento de una clase del plan, la asistencia (ventana, «una por día», falta,
   idempotencia), los permisos, la auditoría y el aislamiento entre academias y entre alumnos. Las pantallas, las
   etiquetas y las lecturas informativas no lo son.
-- **Estado:** borrador (08/12/2026). Una sola entrega (DR-12).
+- **Estado:** aprobada por Bryan el 08/12/2026 (DR-1 a DR-12, tal como se propusieron). Una sola entrega (DR-12).
 
 ## Objetivo
 
@@ -622,9 +622,9 @@ Lo que no cambia: no hay ruta ni opción de menú nuevas, así que `panel/opcion
 
 Las técnicas están en `plan.md` (DT-1 a DT-12).
 
-## Preguntas abiertas para Bryan
+## Decisiones de Bryan (aprobadas el 08/12/2026)
 
-Cada una lleva la propuesta, que es también el valor provisional para no bloquear.
+Bryan aprobó las doce propuestas tal como están el 08/12/2026.
 
 - **DR-1. ¿Un inscrito que no vino ese día, o que fue autorizado en otra clase, libera su lugar?** Fuente: RN-11 y RN-30
   dicen «si hay cupo» sin definir cupo del día. **Propuesta:** no. La ocupación es la de las definiciones (matrículas +
