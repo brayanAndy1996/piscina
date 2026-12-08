@@ -476,7 +476,7 @@
       box-shadow: var(--shadow-menu-activo);
     }
     @media (hover: hover) {
-      .menu-item:hover:not([aria-current='page']) {
+      .menu-item:hover:not([aria-current='page']):not([aria-expanded='true']) {
         background-color: var(--color-menu-hover);
       }
     }
