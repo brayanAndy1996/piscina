@@ -78,7 +78,7 @@ componentes), 35 (contratos) y 36 (E2E). El 37 lo verifica el revisor.
 
 1. **Quién autoriza.** `POST /api/asistencias/fuera-de-horario` lleva `@Permiso('AUTORIZAR_ASISTENCIA_OTRO_HORARIO')`
    (002, ya existe: `ADMIN` y `SECRETARIA`).
-   - Entrenador, alumno o apoderado: 403 `PERMISO_DENEGADO`, sin cambiar ninguna fila. El entrenador no marca asistencia
+   - Entrenador, alumno o apoderado: 403 `SIN_PERMISO`, sin cambiar ninguna fila. El entrenador no marca asistencia
      (DR-16 de 021).
    - Sin sesión: 401.
    - Sesión de plataforma (superadmin): no entra a la academia, como en las demás rutas de academia (D-29).
@@ -97,7 +97,7 @@ componentes), 35 (contratos) y 36 (E2E). El 37 lo verifica el revisor.
    - `motivo`: `textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 })` (DR-3);
    - `claveIdempotencia`: UUID.
 
-   Un campo de más, uno que falta, las dos identidades a la vez o un tipo equivocado dan 400 `VALIDACION`. En ese caso
+   Un campo de más, uno que falta, las dos identidades a la vez o un tipo equivocado dan 400 `SOLICITUD_INVALIDA`. En ese caso
    no se toma ningún bloqueo ni se escribe nada. _(crítico)_ (RNF-06)
 3. **Alumno y clase de la academia.**
    - **Por QR:** se resuelve solo con `tokenDelContenidoQr` y `(academia, qr_token)`. Un QR vacío, sin prefijo, de otra
@@ -150,7 +150,7 @@ componentes), 35 (contratos) y 36 (E2E). El 37 lo verifica el revisor.
 6. **Cupo del día.** Se autoriza solo si `aforo de C − ocupación de C hoy ≥ 1`, con la ocupación de las definiciones,
    contada después de `bloquearClasesParaCupo([C])` y con el «ahora» del criterio 11.
 
-   Pruebas con aforo 3:
+   Pruebas con aforo 3 (en la base el aforo mínimo es 20: se prueban con aforo 20 y 17 lugares ya ocupados, que equivale):
    - Con 2 matrículas de diciembre que incluyen C y 1 agendada `AGENDADA` en C hoy: `SIN_CUPO`.
    - Con la agendada cancelada: se autoriza.
    - Con 2 matrículas y 1 autorizada en C hoy: `SIN_CUPO` para otro alumno.
@@ -347,7 +347,7 @@ componentes), 35 (contratos) y 36 (E2E). El 37 lo verifica el revisor.
     - el aforo menor que los inscritos;
     - la desactivación con inscritos.
 
-    Pruebas con aforo 3:
+    Pruebas con aforo 3 (en la base el aforo mínimo es 20: se prueban con aforo 20 y 17 lugares ya ocupados, que equivale):
     - con 2 matrículas de diciembre en C y una autorizada hoy en C, una inscripción de diciembre en C responde su código
       de cupo;
     - mañana, con la autorizada de ayer, entra.
