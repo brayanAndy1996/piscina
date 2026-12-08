@@ -47,7 +47,7 @@ Criterios en [`spec-021b.md`](spec-021b.md) (51 a 86). Sigue «Cómo se migra un
 - `e2e/pruebas/diseno.spec.ts` (bloque nuevo de la 021b), `e2e/capturas/pantallas.ts` y, si hace falta,
   `e2e/capturas/sembrar.ts` (más ingresos en la caja, más comprobantes y solicitudes).
 - Documentación (documentador): `docs/arquitectura.md`, `docs/guia-local-windows.md`, `README.md`,
-  `docs/guia-de-uso/index.html` (solo los dos textos).
+  `docs/guia-de-uso/index.html` (solo los textos de los criterios 66 y 70; criterio 86).
 
 ## Diseño
 
@@ -80,6 +80,9 @@ Si Bryan prefiere un solo PR (PQ-B3), los bloques 8 y 13 se juntan al final.
   fecha y `InicioDeRecepcion`. `InicioDeRecepcion` llama `useAnchoDePagina('amplio')` (se monta solo para esos roles,
   así el hook no es condicional) y dibuja `BloqueCaja`, `BloqueComprobantes` y `BloqueSolicitudes`, cada uno solo con
   su permiso y con su propio hook, para que un bloque sin permiso no pida nada.
+- Cada bloque decide si muestra sus datos con `useRecienPedida(consulta)` (`lib/base-de-llenado.ts`), igual que
+  `PaginaCaja`: con la caché llena de una visita anterior sigue con `Esqueleto` hasta la respuesta pedida al entrar, y
+  una vez a la vista no se oculta por un `GET` en segundo plano (criterio 58; revisión de la 021b-1).
 - Hooks de hoy, sin cambios: `useCajaActual` y `useHoyEnLima` (`caja/hooks.ts`), `usePagosPendientes` (`pagos/hooks.ts`)
   y `useSolicitudes('ACTIVAS')` (`solicitudes/hooks.ts`). Mismas claves: al pasar del inicio a la pantalla, la caché se
   reutiliza y la pantalla vuelve a pedir como hoy (`refetchOnMount: 'always'`).
@@ -100,6 +103,11 @@ contratos). `parteDelTotal(parte: string, total: string): number` devuelve un en
 `(parte × 100 + total / 2) / total` en `bigint`, y 0 si el total es cero. Ninguna usa `Number` ni `parseFloat` sobre
 soles.
 
+Ninguna de las dos tiene tope de cifras enteras (revisión de la 021b-1): el patrón con que validan cada texto acepta
+cualquier largo de la parte entera (sin ceros a la izquierda, salvo `0`) y uno o dos decimales, y no el tope de diez
+cifras del monto de lectura. Así, la suma de tres ingresos de `9999999999.99` (`"29999999999.97"`) se pasa como total
+a `parteDelTotal` sin `RangeError`. `bigint` no se desborda; el límite de lo que llega lo pone la API.
+
 ### Barra de acciones en el celular (DT-27)
 
 El contenedor de la página pasa a `flex flex-col gap-*`; la `BarraDeAcciones` lleva `max-sm:order-last` (o equivalente)
@@ -108,6 +116,17 @@ para quedar visualmente al final del contenido en el celular, donde su `sticky` 
 desplazamiento inferior del celular (`scroll-padding-bottom` de `estilos.css`) suma el alto de la barra de acciones en
 las páginas que la usan (variable CSS fijada por la propia barra o una clase de página), para que el foco no quede
 tapado.
+
+**Varias barras a la vez.** La variable `--alto-barra-acciones` (en `<html>`) admite más de una `BarraDeAcciones`
+montada, por ejemplo la de la caja y la de `FormularioApertura`, o una que se desmonta mientras otra se monta:
+
+- Cada barra pegada (`position: sticky`, solo en el celular) registra su alto en un registro común del módulo; la
+  variable vale el mayor alto entre las barras pegadas.
+- Cuando una barra deja de estar pegada (cambio de ancho) o se desmonta, sale del registro y la variable se recalcula
+  con las que quedan; solo se borra cuando ya no queda ninguna pegada.
+- Una prueba de Vitest (no protegida, `BarraDeAcciones.test.tsx`) lo fija: con dos barras pegadas de distinto alto la
+  variable vale la mayor; al desmontar la mayor pasa a la otra; al desmontar la última se borra; desmontar una no la
+  borra mientras quede otra.
 
 ### Listas como filas o como tarjetas (DT-28)
 
@@ -151,14 +170,33 @@ particular confirmado. Los mensajes de la caja («Caja abierta con…», «Egres
 | **DT-23.** Las barras por método van solo en el inicio; `ResumenCaja` conserva sus tres tarjetas con `MontoAnimado` | Barras dentro de cada `li` de `ResumenCaja` | Cada barra lleva su monto en texto: en `ResumenCaja` duplicaría montos dentro de los `li` que `Caja.test.tsx` cuenta (`getAllByText('S/ 88.00')` con largo 2) |
 | **DT-24.** «Caja del {fecha}» de `ResumenCaja` pasa de `p` a `h2` | Bajar los `h3` a `h4`; cambiar el `h1` | Corrige `heading-order` en caja, detalle, egreso y secretaria con un solo cambio, sin tocar el texto ni los `h3` que buscan las pruebas |
 | **DT-25.** Monto de egreso con `text-error`; `Caja.test.tsx` línea 435 cambia a esa clase | Conservar `text-red-800` | La regla de tokens (criterio 76) y la prueba de la 021e prohíben la paleta por defecto; la prueba comprueba lo mismo con el token |
-| **DT-26.** Para `label-content-name-mismatch`, cambia el texto visible: «Ver el comprobante» y «Agregar la foto»; los `aria-label` quedan | Cambiar los `aria-label` para que empiecen con el texto de hoy | Los `aria-label` los usan muchas pruebas (`Ver el comprobante de …` en las de pagos, renovaciones, descuentos y clases particulares; `Agregar la foto de la solicitud …` cinco veces en `FotoDelPanel.test.tsx`); el texto visible solo una (línea 354) |
-| **DT-27.** `BarraDeAcciones` en caja, apertura y ticket, en su lugar del DOM y al final con `order` solo en el celular, con margen de desplazamiento | Mover los botones al final en el DOM; barra `fixed` | Mover el DOM cambia el orden de los controles (regla de la 021); `fixed` tapa contenido y no sigue el flujo. `sticky` solo se queda abajo si el elemento está al final de su contenedor |
+| **DT-26.** Para `label-content-name-mismatch` (WCAG 2.5.3), cambia el texto visible para que el `aria-label` empiece por él: «Ver el comprobante» en pagos y, en las tarjetas de `PaginaSolicitudes`, «Agregar la foto», «Aplicar un código», «Ajustar el monto», «Quitar el código» e «Imprimir el ticket» (las cuatro últimas, revisión de la 021b-1); los `aria-label` quedan | Cambiar los `aria-label` para que empiecen con el texto de hoy | Los `aria-label` los usan muchas pruebas (`Ver el comprobante de …` en las de pagos, renovaciones, descuentos y clases particulares; `Agregar la foto de la solicitud …` cinco veces en `FotoDelPanel.test.tsx`); el texto visible solo una (línea 354) |
+| **DT-27.** `BarraDeAcciones` en caja, apertura y ticket, en su lugar del DOM y al final con `order` solo en el celular, con margen de desplazamiento. `--alto-barra-acciones` admite varias barras a la vez: vale la mayor altura entre las pegadas y solo se borra cuando no queda ninguna, con su prueba («Varias barras a la vez») | Mover los botones al final en el DOM; barra `fixed`; una sola barra dueña de la variable, que la borra al desmontarse | Mover el DOM cambia el orden de los controles (regla de la 021); `fixed` tapa contenido y no sigue el flujo. `sticky` solo se queda abajo si el elemento está al final de su contenedor. Si cada barra borra la variable al desmontarse, la que sigue a la vista se queda sin margen y el foco puede quedar tapado |
 | **DT-28.** Pagos, solicitudes, clases particulares y cierres como tarjetas en todos los anchos; movimientos, cajas, alumnos y mensualidades como filas en PC, sin fila de encabezados | Tabla visual con encabezados en todos los listados | Las tarjetas de pagos y solicitudes tienen datos variables (descuento, ajuste, clase particular, avisos) que no caben en columnas; una fila de encabezados suma textos («Método», «Monto») que chocan con `getByText` de las pruebas |
 | **DT-29.** Check en los cobros confirmados (aprobar, efectivo de solicitud, renovación en efectivo, clase particular) y sacudida al rechazar; la caja solo cambia de color | Check solo al aprobar; check también en la caja | DR-7 pide «check de confirmación» para lo que confirma un cobro; en la caja los mensajes son de trámite y las pruebas protegidas de la 006 son estrictas con sus `status` y `alert` |
 | **DT-30.** Los componentes compartidos se migran una vez, en la primera entrega que los muestra | Dejarlos para la 021c o la 021d; duplicarlos | Duplicar es deuda; dejarlos haría que las pantallas de la 021b sigan con el puente. Sus pruebas en otros módulos se ejecutan en el bloque correspondiente |
 | **DT-31.** `TicketImpreso` no se toca hasta la 021e | Migrarlo ahora | Su aspecto en pantalla es el del papel y el bloque `@media print` depende de su estructura; se migra con el retiro del puente y la comparación de impresión |
 | **DT-32.** Ancho amplio en inicio, caja, historial y detalle, pagos, solicitudes, mensualidades y clases particulares; normal en alumnos, ficha y ticket | Amplio en todas | Las listas y tarjetas aprovechan el ancho de la PC; la ficha y el ticket se leen mejor en 56 rem |
 | **DT-33.** Sin anillo de clases usadas en la ficha de recepción | Ponerlo ya en `SeccionMensualidad` | Suma un `role="img"` con un nombre nuevo y textos que no están en la ficha de hoy; el anillo es del panel del alumno (021c) |
+
+## Desvíos aceptados en la revisión de la 021b-1
+
+| Desvío | Por qué se acepta | Qué queda para la 021e |
+| --- | --- | --- |
+| `ESTILO_BOTON.peligro` (`componentes/ui.tsx`, de la 021a) lleva `border-[1.5px]! border-error!` y `disabled:border-transparent!`. Sin el `!`, el `border-transparent` de `BASE_BOTON` dejaba el botón sin borde; con él, el borde de error se ve en todas las pantallas que usan `peligro`, también las que no son de la 021b | Es el aspecto que pide el criterio 6 de la 021a; el cambio de las pantallas fuera de la entrega es solo de apariencia | Tarea 021e-T1 |
+| La tarjeta de un pago con mes terminado (`PaginaPagos`) lleva `border-2! border-atencion!`, porque la utilidad `tarjeta` fija `border: 1px solid transparent` | Solo afecta a esa tarjeta y el aviso de mes terminado conserva su texto | Tarea 021e-T2 |
+
+## Tareas que pasan a la 021e
+
+Para copiar a la sección de la 021e de `tasks.md` cuando se detalle esa entrega (esta entrega no toca ese archivo):
+
+- **021e-T1 (frontend).** Quitar `border-transparent` de lo que `peligro` toma de `BASE_BOTON` (por ejemplo, separar el
+  borde de la base o darle a `peligro` su propia base) y dejar `ESTILO_BOTON.peligro` sin `!`, con el mismo aspecto: borde
+  de 1,5 px en color de error y transparente cuando está desactivado. Criterio 6 de la 021a; las capturas de las
+  pantallas con botones `peligro` no cambian.
+- **021e-T2 (frontend).** Dejar el borde de atención de la tarjeta de mes terminado en pagos sin `!` (`border-2!
+  border-atencion!`), con una variante de `tarjeta` o una utilidad que le gane sin depender del orden de la hoja, como
+  `destacada`. Criterio 65; el aspecto no cambia.
 
 ## Migraciones
 

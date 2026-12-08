@@ -14,7 +14,8 @@
 - **Ruta crítica:** no. Es apariencia de pantallas que sí son de la ruta crítica (caja, cobros, verificación); por eso
   rigen las reglas obligatorias de abajo.
 - **Estado:** aprobada por Bryan el 08/12/2026 (PQ-B1 a PQ-B3 con la propuesta; ver el final). Decisiones técnicas DT-19 a DT-33 en
-  [`plan-021b.md`](plan-021b.md).
+  [`plan-021b.md`](plan-021b.md). Ajustada tras la revisión de la 021b-1 (criterios 54, 58, 70, 84 y 86; desvíos de
+  estilo en «Riesgos aceptados»).
 
 ## Objetivo
 
@@ -33,7 +34,7 @@ obligatorias, como en la 021a:
   solo usa rutas que ya existen, con los mismos hooks y claves de caché que sus pantallas (criterio 57).
 - Ninguna prueba protegida se modifica, borra ni debilita, y todas pasan.
 - Las pruebas no protegidas no se modifican, salvo las del criterio 83, con su motivo y sin quitar comprobaciones.
-- Se conservan los roles, los nombres accesibles, los textos (salvo los dos del criterio 66 y 70), el orden de los
+- Se conservan los roles, los nombres accesibles, los textos (salvo los de los criterios 66 y 70), el orden de los
   controles en el DOM y la estructura de listas (`ul > li` sin envoltorios, `dt`/`dd` con su padre de hoy).
 
 ## Pantallas de la entrega
@@ -132,13 +133,16 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
       el orden Efectivo, Yape, Transferencia, con la etiqueta del método, el monto con `formatearSoles` como texto y el
       relleno igual a su parte del total (0 si el total es cero); y el enlace «Ver la caja» (`/panel/caja`).
     - Caja cerrada de hoy: lo mismo con la insignia `gris` «Cerrada» y la frase «La caja de hoy ya está cerrada.».
-    - Caja abierta de otro día (`deOtroDia`): `h2` «Caja del DD/MM/AAAA», la frase en color de atención «Sigue abierta:
-      ciérrala antes de abrir la de hoy.», sus ingresos y barras, y «Ver la caja».
+    - Caja abierta de otro día (`deOtroDia`): `h2` «Caja del DD/MM/AAAA», la insignia `ambar` «Abierta» (sin la hora de
+      apertura) junto con la frase en color de atención «Sigue abierta: ciérrala antes de abrir la de hoy.», sus ingresos y
+      barras, y «Ver la caja» (revisión de la 021b-1).
     - Sin caja (`caja: null`) o con la de otro día ya cerrada (el mismo caso que `PaginaCaja` trata como «sin caja de
       hoy»): «Todavía no se abrió la caja de hoy.» y el enlace «Abrir la caja» (`/panel/caja`).
 
-    Las sumas y las partes se calculan en céntimos enteros sobre el texto, nunca con coma flotante (DT-20). Los montos
-    usan `tabular-nums`. _(prueba obligatoria)_
+    Las sumas y las partes se calculan en céntimos enteros sobre el texto, nunca con coma flotante (DT-20), sin tope de
+    cifras enteras: `sumarMontos` y `parteDelTotal` aceptan montos y totales de cualquier largo, así que el total de tres
+    ingresos de `9999999999.99` (`29999999999.97`, 11 cifras enteras) pasa a `parteDelTotal` sin error (revisión de la
+    021b-1). Los montos usan `tabular-nums`. _(prueba obligatoria)_
 55. **Bloque de comprobantes.** Usa `usePagosPendientes` (`GET /api/pagos/pendientes`): `h2` «Comprobantes por
     verificar»; el número con su texto («Ninguno por verificar», «1 por verificar», «7 por verificar» y, si la respuesta
     trae 200, el tope de la bandeja, «200 o más por verificar»), con `PuntoLatido` al lado cuando hay al menos uno; una
@@ -159,7 +163,10 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
     Entrenador y el Alumno no piden nada nuevo. No se agrega ni cambia ninguna ruta de la API. _(prueba obligatoria)_
 58. **Carga, error y sesión del inicio.** Mientras carga, cada bloque muestra `Esqueleto` y un texto propio solo para
     lectores, sin `role="status"` («Cargando el resumen de la caja…», «Cargando los comprobantes…», «Cargando las
-    solicitudes…»; no repite los textos de carga de las páginas). Si una consulta falla (salvo 401), el bloque dice «No se
+    solicitudes…»; no repite los textos de carga de las páginas). Cada bloque muestra sus datos solo con la respuesta
+    pedida al entrar (`useRecienPedida`, como `PaginaCaja`): al volver al inicio con la caché llena, sigue con `Esqueleto`
+    hasta que llega la respuesta nueva y nunca muestra un instante la caché vieja; una vez a la vista, un `GET` en segundo
+    plano no lo oculta (revisión de la 021b-1). Si una consulta falla (salvo 401), el bloque dice «No se
     pudo cargar.» como texto, sin `role="alert"`, y conserva su enlace a la página, que tiene «Reintentar» (DT-21). Un 401
     lleva al ingreso como en las demás páginas (`useAlPerderSesion`). Un bloque que falla no oculta a los otros.
 59. **Sin acciones y sin choques de nombres.** El inicio solo tiene enlaces: no abre ni cierra la caja, no cobra, no
@@ -230,9 +237,21 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
     anillo de foco de la 021a en vez de `focus-visible:outline-2`); lista «Solicitudes» con un `article` «Solicitud
     {código}» por solicitud como tarjeta: código, insignia del estado (la de «En verificación» con `latido`), persona,
     plan, clases, mes, monto con `tabular-nums`, vencimiento de la reserva, ajuste, descuento y pago como hoy; botones de
-    hoy con sus estilos. El texto visible del botón de la foto pasa de «Agregar foto» a «Agregar la foto», contenido en su
-    nombre accesible «Agregar la foto de la solicitud {código}», que no cambia (DT-26); el título del diálogo sigue «Agregar
-    foto». «Cargando solicitudes…» con `Cargando`.
+    hoy con sus estilos. Para que cada texto visible esté al inicio de su nombre accesible, que no cambia
+    (`label-content-name-mismatch`, WCAG 2.5.3; DT-26), cambian los textos visibles de estos botones y enlaces de cada
+    tarjeta:
+
+    | Hoy | Pasa a | Nombre accesible (no cambia) |
+    | --- | --- | --- |
+    | «Agregar foto» | «Agregar la foto» | «Agregar la foto de la solicitud {código}» |
+    | «Aplicar código» | «Aplicar un código» | «Aplicar un código a la solicitud {código}» |
+    | «Ajustar monto» | «Ajustar el monto» | «Ajustar el monto de la solicitud {código}» |
+    | «Quitar código» | «Quitar el código» | «Quitar el código de la solicitud {código}» |
+    | «Imprimir ticket» | «Imprimir el ticket» | «Imprimir el ticket de la solicitud {código}» |
+
+    No cambian los títulos de los diálogos (el de la foto sigue «Agregar foto»), los botones de confirmar dentro de los
+    diálogos de código («Aplicar código», «Quitar código», sin `aria-label`) ni los enlaces «Imprimir ticket» de los
+    resultados de aprobar y de cobrar (sin `aria-label`). «Cargando solicitudes…» con `Cargando`.
 71. **Diálogos de solicitudes.** `DialogoCobrarEfectivo`, `DialogoAjustarMonto`, `DialogoCodigoDeSolicitud` (con
     `LineasDeDescuento` y `CampoCodigoDescuento`), `DialogoCancelarSolicitud` y el diálogo de la foto (`DialogoFoto`,
     `CampoFoto`, `CapturaCamara`) con la guía; mismos campos, textos y roles. «Calculando el monto…» sigue en línea
@@ -326,7 +345,9 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
       `"0.10"` + `"0.20"` = `S/ 0.30`, total cero, montos de más de 99 999); números y tope de 200; desglose de
       solicitudes; 5 comprobantes como mucho, sin DNI ni número de operación; error de un bloque sin `role="alert"` y sin
       ocultar a los otros; ningún texto con el nombre del usuario fuera del `h1`;
-    - las funciones de suma y de parte en céntimos (DT-20), como pruebas unitarias;
+    - las funciones de suma y de parte en céntimos (DT-20), como pruebas unitarias, con montos sin tope de cifras
+      enteras (criterio 54): `sumarMontos('9999999999.99', '9999999999.99', '9999999999.99')` da `"29999999999.97"`, y
+      `parteDelTotal('9999999999.99', '29999999999.97')` da 33 sin lanzar error;
     - `IconoResultado` presente al aprobar, al rechazar y en los cobros del criterio 71, 74 y 75, sin cambiar el único
       `status` del resultado.
 
@@ -340,9 +361,13 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
     impresión del ticket sea idéntica.
 86. **Documentación.** `docs/arquitectura.md` (sección de la 021) anota lo que suma la 021b: el inicio de recepción y sus
     tres rutas, las funciones de suma en céntimos, la barra de acciones con su orden visual en el celular y qué pantallas
-    ya no usan el puente. La guía local y el `README.md` cambian «Ver comprobante» y «Agregar foto» (en solicitudes) por
-    los textos nuevos y corrigen el inicio (criterio 60); la guía de uso cambia esos dos textos, y el resto de su revisión
-    sigue para el cierre de la 021e (backlog). La nota de la 021 en `specs/backlog.md` registra el avance.
+    ya no usan el puente. Los textos que cambian en los criterios 66 y 70 («Ver comprobante» → «Ver el comprobante» en
+    pagos; «Agregar foto» → «Agregar la foto», «Aplicar código» → «Aplicar un código», «Ajustar monto» → «Ajustar el
+    monto», «Quitar código» → «Quitar el código» e «Imprimir ticket» → «Imprimir el ticket» en las tarjetas de
+    solicitudes) se usan con su forma nueva en `docs/guia-local-windows.md`, `docs/arquitectura.md`, el `README.md` y la
+    guía de uso, donde se refieran a esos botones (no a los que el criterio 70 deja igual). La guía local y el `README.md`
+    además corrigen el inicio (criterio 60); el resto de la revisión de la guía de uso sigue para el cierre de la 021e
+    (backlog). La nota de la 021 en `specs/backlog.md` registra el avance.
 
 ## Casos límite
 
@@ -404,7 +429,11 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
   no cambia.
 - **008b:** el botón de la foto en las solicitudes dice «Agregar la foto»; la deuda de la 008b (dice «agregar» aunque ya
   haya foto) sigue igual.
-- **Guías:** la guía local, el `README.md` y la guía de uso cambian dos textos de botones (criterio 86).
+- **021a, criterio 6 (`ESTILO_BOTON.peligro`):** el contorno de 1,5 px en color de error, que no se veía, ahora se ve en
+  todas las pantallas que usan `peligro`, también en las que no son de la 021b (desvío aceptado en la revisión de la
+  021b-1; ver «Riesgos aceptados»).
+- **Guías:** la guía local, `docs/arquitectura.md`, el `README.md` y la guía de uso usan los textos nuevos de los
+  criterios 66 y 70 (criterio 86).
 
 ## Riesgos aceptados
 
@@ -418,7 +447,16 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
   `toContainText` (que reintenta e incluye el valor para lectores), así que pasan. Si una E2E usara texto exacto sin
   reintento, se para y se avisa.
 - **Tres consultas más al entrar al inicio.** Son las mismas que hace cada pantalla al abrirse y comparten caché: al ir del
-  inicio a la caja no se pide dos veces más de lo que ya se pide hoy.
+  inicio a la caja no se pide dos veces más de lo que ya se pide hoy. Como la caché es compartida, al volver al inicio
+  podría verse un instante lo que quedó de la visita anterior; por eso cada bloque usa `useRecienPedida`, igual que
+  `PaginaCaja`, y espera la respuesta nueva (criterio 58).
+- **Desvíos de estilo aceptados en la revisión de la 021b-1** (se corrigen en la 021e; tarea en `plan-021b.md`):
+  - `ESTILO_BOTON.peligro` (de la 021a) no mostraba su borde porque `BASE_BOTON` trae `border border-transparent`. Se
+    corrigió con `!` (`border-[1.5px]! border-error!`, y `disabled:border-transparent!`), así que el borde de error se ve
+    en todas las pantallas que usan `peligro`, también las que quedan fuera de la 021b. Se acepta: es el aspecto que pide
+    el criterio 6 de la 021a.
+  - El aviso de «mes terminado» de la bandeja de pagos marca la tarjeta con `border-2! border-atencion!`, por la misma
+    pelea con el borde de la utilidad `tarjeta`.
 - **Tamaño de la entrega** (unos 70 archivos). Se mitiga trabajando por bloques en orden y, si Bryan lo aprueba, en dos PR
   (PQ-B3).
 
