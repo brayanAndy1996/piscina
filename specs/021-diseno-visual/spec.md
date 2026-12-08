@@ -401,6 +401,8 @@ motivo. Ninguna cambia la API: si una pantalla de la referencia necesita datos q
 
 ### 021b · Recepción y caja
 
+- **Detalle:** [`spec-021b.md`](spec-021b.md) (criterios 51 a 86), [`plan-021b.md`](plan-021b.md) y
+  [`tasks-021b.md`](tasks-021b.md).
 - **Pantallas:** inicio de la Secretaria y del Admin; caja del día con sus diálogos, historial y detalle; solicitudes con
   sus diálogos; pagos por verificar con aprobar, rechazar y el visor del comprobante; ticket en pantalla (la impresión no
   cambia); alumnos (buscador, carnet y ficha con sus secciones); mensualidades; clases particulares.
