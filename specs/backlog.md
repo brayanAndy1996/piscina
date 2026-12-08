@@ -435,6 +435,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 018 | Clases recuperables y agenda de recuperación | En parte | ✅ |
 | 019 | Pagos a entrenadores | En parte | 🟨 |
 | 020 | Asistencia autorizada en otro horario | En parte | ⬜ |
+| 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
 
 ### Notas
 
@@ -573,6 +574,13 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       `AAAA-MM` repetida en el frontend, y el aviso de DR-6, que acepta `0000-01`. V-9: la celda «Sin comprobante» del pago en el
       PDF del cierre. V-11: `hoy` fijo al abrir el diálogo.
 - **020:** HU-38, RN-30. Lo crítico: aforo y descuento del plan.
+- **021 · Diseño visual, pantallas adaptables y animaciones.** RNF de usabilidad; fuera de la ruta crítica (apariencia).
+  Guía de estilo aprobada por Bryan el 08/12/2026: interfaz suave con toques neumórficos, aqua `#2EC4C6` para acentos y
+  aqua profundo `#0B7A7E` para botones, azul noche `#0F2A43` para el texto, Plus Jakarta Sans, contraste WCAG AA. Todos
+  los módulos en PC, tablet y celular; animaciones cortas que se apagan con `prefers-reduced-motion`. Solo el logo y el
+  nombre por academia (el color por academia, más adelante); sin modo oscuro por ahora. Referencia en
+  [`specs/021-diseno-visual/referencia/`](021-diseno-visual/referencia/). No cambia la API ni la lógica: las pruebas
+  existentes deben seguir pasando sin tocarlas.
 
 ## Después del MVP
 
