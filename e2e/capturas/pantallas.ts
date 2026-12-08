@@ -51,6 +51,15 @@ const abrirDialogo = (nombreDelBoton: string) => async (page: Page) => {
   await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
 };
 
+/**
+ * Abre un diálogo por el nombre accesible de su botón o enlace (una expresión, porque el nombre lleva el código de la solicitud o el nombre del cliente y
+ * cambia con la 021b: «Ver comprobante» pasa a «Ver el comprobante»). Sin confirmar nada: la captura es del diálogo abierto y no cambia datos (criterio 85).
+ */
+const abrirDialogoPorNombre = (nombre: RegExp) => async (page: Page) => {
+  await page.getByRole('button', { name: nombre }).first().click({ timeout: 5000 });
+  await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
+};
+
 const abrirMenu = async (page: Page) => {
   const boton = page.getByRole('button', { name: 'Menú', exact: true });
   if (await boton.isVisible()) await boton.click();
@@ -59,6 +68,8 @@ const abrirMenu = async (page: Page) => {
 export const PANTALLAS: readonly Pantalla[] = [
   // --- Con sesión: marco, inicio y cambio de contraseña (todos los roles) ---
   { nombre: 'panel-admin', rol: 'ADMIN', ruta: () => '/panel' },
+  // El inicio de recepción con datos (021b, criterio 85): la caja abierta con ingresos por los tres métodos, comprobantes por verificar y solicitudes activas en sus tres estados.
+  { nombre: 'inicio-recepcion', rol: 'ADMIN', ruta: () => '/panel' },
   { nombre: 'panel-secretaria', rol: 'SECRETARIA', ruta: () => '/panel' },
   { nombre: 'panel-entrenador', rol: 'ENTRENADOR', ruta: () => '/panel' },
   { nombre: 'panel-alumno', rol: 'ALUMNO', ruta: () => '/panel' },
@@ -70,6 +81,27 @@ export const PANTALLAS: readonly Pantalla[] = [
   // --- Administrador y secretaria (021b) ---
   { nombre: 'solicitudes', rol: 'ADMIN', ruta: () => '/panel/solicitudes' },
   { nombre: 'pagos', rol: 'ADMIN', ruta: () => '/panel/pagos' },
+  // Diálogos de recepción (021b, criterio 85): abiertos por su nombre accesible, sin confirmar.
+  {
+    nombre: 'solicitudes-cobrar-efectivo',
+    rol: 'ADMIN',
+    ruta: () => '/panel/solicitudes',
+    preparar: abrirDialogoPorNombre(/^Cobrar en efectivo/),
+  },
+  {
+    nombre: 'solicitudes-ajustar-monto',
+    rol: 'ADMIN',
+    ruta: () => '/panel/solicitudes',
+    preparar: abrirDialogoPorNombre(/^Ajustar (el )?monto/),
+  },
+  { nombre: 'pagos-aprobar', rol: 'ADMIN', ruta: () => '/panel/pagos', preparar: abrirDialogoPorNombre(/^Aprobar/) },
+  { nombre: 'pagos-rechazar', rol: 'ADMIN', ruta: () => '/panel/pagos', preparar: abrirDialogoPorNombre(/^Rechazar/) },
+  {
+    nombre: 'pagos-ver-comprobante',
+    rol: 'ADMIN',
+    ruta: () => '/panel/pagos',
+    preparar: abrirDialogoPorNombre(/^Ver (el )?comprobante/),
+  },
   {
     nombre: 'ticket',
     rol: 'ADMIN',
@@ -82,6 +114,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     ruta: (d) => `/panel/pagos/${d.pagoId ?? '00000000-0000-4000-8000-000000000000'}/ticket`,
   },
   { nombre: 'caja', rol: 'ADMIN', ruta: () => '/panel/caja' },
+  { nombre: 'caja-cierre', rol: 'ADMIN', ruta: () => '/panel/caja', preparar: abrirDialogo('Cerrar caja') },
   { nombre: 'caja-egreso', rol: 'ADMIN', ruta: () => '/panel/caja', preparar: abrirDialogo('Registrar egreso') },
   { nombre: 'cajas', rol: 'ADMIN', ruta: () => '/panel/cajas' },
   {

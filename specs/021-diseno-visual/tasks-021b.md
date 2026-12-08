@@ -17,11 +17,11 @@ especificador y el revisor.
 
 ### Capturas de antes
 
-- [ ] T1 · test-writer · `e2e/capturas/pantallas.ts`: estados nuevos del criterio 85 (inicio de recepción con datos;
+- [x] T1 · test-writer · `e2e/capturas/pantallas.ts`: estados nuevos del criterio 85 (inicio de recepción con datos;
   diálogos de cobrar en efectivo, ajustar monto, aprobar, rechazar, ver el comprobante y cerrar caja, abiertos por
   expresión sin confirmar) y, si hace falta, más datos en `e2e/capturas/sembrar.ts` (ingresos por los tres métodos,
   comprobantes y solicitudes en los tres estados activos). Sin ningún cambio visual en el commit (criterio 85).
-- [ ] T2 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021b` sobre T1, en la rama sin cambios visuales;
+- [x] T2 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021b` sobre T1, en la rama sin cambios visuales;
   anotar dónde quedaron (no se versionan) y guardar la impresión del ticket de antes para comparar (criterios 69 y 85).
 
 ### Migración (frontend; tras cada bloque, las pruebas de la tabla «Orden de migración» del plan)
