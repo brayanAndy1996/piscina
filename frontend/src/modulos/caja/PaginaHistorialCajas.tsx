@@ -8,11 +8,21 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoTexto, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import {
+  Alerta,
+  BarraDeAcciones,
+  Cargando,
+  CampoTexto,
+  ESTILO_BOTON,
+  ESTILO_ENLACE,
+  Insignia,
+  retrasoEscalonado,
+} from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
+import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { mensajesPorCampo } from './campos';
@@ -42,6 +52,7 @@ function filtroDeCampos({ desde, hasta }: CamposDelFiltro): FiltroHistorialCajas
 }
 
 function ContenidoDelHistorial() {
+  useAnchoDePagina('amplio');
   const [filtro, setFiltro] = useState<FiltroHistorialCajas>({});
   const consulta = useHistorialCajas(filtro);
   useAlPerderSesion(consulta.error);
@@ -75,17 +86,17 @@ function ContenidoDelHistorial() {
   );
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Historial de caja</h1>
+      <h1 className="titulo-pagina">Historial de caja</h1>
 
       <form
         onSubmit={(evento) => void filtrar(evento)}
         noValidate
         aria-label="Filtro de fechas"
-        className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-5"
+        className="seccion space-y-3 p-4 sm:p-6"
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <CampoTexto
@@ -101,14 +112,14 @@ function ContenidoDelHistorial() {
             {...register('hasta', { onChange: () => clearErrors('hasta') })}
           />
         </div>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">
           Si dejas las fechas vacías, se muestran los últimos 31 días. Puedes pedir hasta 366 días.
         </p>
-        <div className="flex justify-end">
-          <button type="submit" className={ESTILO_BOTON.primario}>
+        <BarraDeAcciones className="sm:justify-end">
+          <button type="submit" className={`${ESTILO_BOTON.primario} max-sm:flex-1`}>
             Filtrar
           </button>
-        </div>
+        </BarraDeAcciones>
       </form>
 
       {verLista && respuesta !== undefined ? (
@@ -116,18 +127,16 @@ function ContenidoDelHistorial() {
           {consulta.isError && !esErrorDeApi(consulta.error, 401) && erroresDelServidor.length === 0 ? (
             <Alerta>No pudimos actualizar el historial. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
-          <p role="status" className="text-slate-800">
+          <p role="status" className="text-noche">
             Mostrando las cajas del {formatearFechaCalendario(respuesta.desde)} al{' '}
             {formatearFechaCalendario(respuesta.hasta)}.
           </p>
           {respuesta.cajas.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-              No hay cajas en estas fechas
-            </p>
+            <p className="tarjeta p-6 text-center text-pizarra">No hay cajas en estas fechas</p>
           ) : (
-            <ul aria-label="Cajas" className="space-y-3">
-              {respuesta.cajas.map((caja) => (
-                <FilaDeCaja key={caja.id} caja={caja} hoy={hoy} />
+            <ul aria-label="Cajas" className="grid gap-3 lg:tarjeta lg:gap-0 lg:divide-y lg:divide-separador">
+              {respuesta.cajas.map((caja, indice) => (
+                <FilaDeCaja key={caja.id} caja={caja} hoy={hoy} indice={indice} />
               ))}
             </ul>
           )}
@@ -142,9 +151,7 @@ function ContenidoDelHistorial() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando el historial…
-        </p>
+        <Cargando texto="Cargando el historial…" />
       )}
     </div>
   );
@@ -160,29 +167,32 @@ function etiquetaDelEstado(caja: CajaHistorial, hoy: string): { texto: string; c
 function Dato({ titulo, children }: { titulo: string; children: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-sm text-slate-700">{titulo}</dt>
-      <dd className="break-words font-medium text-slate-900">{children}</dd>
+      <dt className="text-sm text-pizarra">{titulo}</dt>
+      <dd className="break-words font-semibold tabular-nums text-noche">{children}</dd>
     </div>
   );
 }
 
 /** Una caja de la lista: el enlace del título cubre toda la tarjeta, así el nombre accesible del enlace es corto. */
-function FilaDeCaja({ caja, hoy }: { caja: CajaHistorial; hoy: string }) {
+function FilaDeCaja({ caja, hoy, indice }: { caja: CajaHistorial; hoy: string; indice: number }) {
   const estado = etiquetaDelEstado(caja, hoy);
   const cierre = caja.ultimoCierre;
   return (
-    <li className="relative rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 hover:bg-sky-50 sm:p-5">
+    <li
+      className="relative animate-entrar p-4 max-lg:tarjeta sm:p-5 lg:px-6 lg:hover:bg-suave"
+      style={retrasoEscalonado(indice)}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="titulo-tarjeta">
             <Link
               to={`/panel/cajas/${encodeURIComponent(caja.id)}`}
-              className="text-sky-900 after:absolute after:inset-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+              className="inline-flex min-h-11 items-center rounded-control tabular-nums text-noche after:absolute after:inset-0 after:content-['']"
             >
               Caja del {formatearFechaCalendario(caja.fecha)}
             </Link>
           </h2>
-          <p className="break-words text-sm text-slate-700">
+          <p className="break-words text-sm text-pizarra">
             Abierta por {caja.abiertaPor.nombres} {caja.abiertaPor.apellidos}
           </p>
         </div>

@@ -32,7 +32,7 @@ especificador y el revisor.
   `ListaMovimientos` con `text-error`, `PaginaCaja`, `FormularioApertura`, `DialogoEgreso`, `DialogoCierre`,
   `DialogoReapertura`, `ResultadoDelCierre`), con `BarraDeAcciones` y su orden en el celular (criterios 61 a 63, 76 a
   80 y 82; DT-23 a DT-25, DT-27).
-- [ ] T5 · frontend · Bloque 3: historial y detalle de caja (`PaginaHistorialCajas`, `DetalleCaja`, `CierresDeLaCaja`),
+- [x] T5 · frontend · Bloque 3: historial y detalle de caja (`PaginaHistorialCajas`, `DetalleCaja`, `CierresDeLaCaja`),
   sin tocar textos, roles ni el lugar de botones y alertas de las pruebas protegidas de la 006 (criterio 64).
 - [ ] T6 · frontend · Bloque 4: inicio de recepción (`InicioDeRecepcion` y sus tres bloques en `PaginaPanel`), con la
   fecha de hoy, ancho amplio, carga sin `status`, error sin `alert` y sin choques de nombres (criterios 51 a 59; DT-19,

@@ -1,5 +1,5 @@
 import type { Caja, CierreCaja } from '@aquagestion/contratos';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, ESTILO_BOTON, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { formatearFechaHora } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { useDescargarPdfDelCierre } from './hooks';
@@ -21,21 +21,16 @@ export function CierresDeLaCaja({ caja }: { caja: Caja }) {
 
   return (
     <section aria-label="Cierres de la caja" className="space-y-3">
-      <h2 className="text-xl font-semibold text-slate-900">Cierres</h2>
+      <h2 className="titulo-seccion">Cierres</h2>
       {caja.cierres.length === 0 ? (
-        <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-          Esta caja todavía no se cerró.
-        </p>
+        <p className="tarjeta p-6 text-center text-pizarra">Esta caja todavía no se cerró.</p>
       ) : (
-        <ul className="space-y-3">
-          {caja.cierres.map((cierre) => (
-            <li key={cierre.numero}>
-              <article
-                aria-label={`Cierre ${cierre.numero}`}
-                className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-5"
-              >
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {caja.cierres.map((cierre, indice) => (
+            <li key={cierre.numero} className="animate-entrar" style={retrasoEscalonado(indice)}>
+              <article aria-label={`Cierre ${cierre.numero}`} className="tarjeta h-full space-y-3 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-lg font-semibold text-slate-900">Cierre {cierre.numero}</h3>
+                  <h3 className="titulo-tarjeta">Cierre {cierre.numero}</h3>
                   <div className="flex flex-wrap gap-2">
                     {cierre.reapertura ? <Insignia color="gris">Reabierto</Insignia> : null}
                     <InsigniasDelCierre cierre={cierre} />
@@ -66,7 +61,7 @@ export function CierresDeLaCaja({ caja }: { caja: Caja }) {
 
 function Reapertura({ reapertura }: { reapertura: NonNullable<CierreCaja['reapertura']> }) {
   return (
-    <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-800 ring-1 ring-slate-200">
+    <div className="hundido p-3 text-sm text-noche">
       <p className="break-words">
         Reabierto por {reapertura.reabiertaPor.nombres} {reapertura.reabiertaPor.apellidos} el{' '}
         {formatearFechaHora(reapertura.reabiertaEn)}.

@@ -2,10 +2,11 @@ import { puede } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Aviso, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
+import { useAnchoDePagina } from '../panel/ancho';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
@@ -29,13 +30,14 @@ export function DetalleCaja() {
 
 function VolverAlHistorial() {
   return (
-    <Link to="/panel/cajas" className="inline-block text-sky-800 underline">
+    <Link to="/panel/cajas" className={ESTILO_ENLACE}>
       ← Volver al historial de caja
     </Link>
   );
 }
 
 function ContenidoDelDetalle({ id }: { id: string }) {
+  useAnchoDePagina('amplio');
   const usuario = useUsuario();
   const consulta = useDetalleCaja(id);
   useAlPerderSesion(consulta.error);
@@ -66,9 +68,9 @@ function ContenidoDelDetalle({ id }: { id: string }) {
 
   if (consulta.isError && !verCaja) {
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <VolverAlHistorial />
-        <h1 className="text-2xl font-semibold text-slate-900">Detalle de la caja</h1>
+        <h1 className="titulo-pagina">Detalle de la caja</h1>
         {esErrorDeApi(consulta.error, 404) ? (
           <Alerta>No se encontró la caja. Puede que no exista o que no tengas acceso a ella.</Alerta>
         ) : (
@@ -86,12 +88,12 @@ function ContenidoDelDetalle({ id }: { id: string }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <VolverAlHistorial />
-      <h1 className="text-2xl font-semibold text-slate-900">Detalle de la caja</h1>
+      <h1 className="titulo-pagina">Detalle de la caja</h1>
 
       {hecho ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {hecho}
         </p>
       ) : null}
@@ -127,7 +129,7 @@ function ContenidoDelDetalle({ id }: { id: string }) {
 
           <ResumenCaja caja={caja} />
           <CierresDeLaCaja caja={caja} />
-          <h2 className="text-xl font-semibold text-slate-900">Movimientos</h2>
+          <h2 className="titulo-seccion">Movimientos</h2>
           <ListaMovimientos movimientos={caja.movimientos} />
 
           {reabriendo && caja.estado === 'CERRADA' && puede(usuario.rol, 'REABRIR_CAJA') ? (
@@ -141,9 +143,7 @@ function ContenidoDelDetalle({ id }: { id: string }) {
           ) : null}
         </>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando la caja…
-        </p>
+        <Cargando texto="Cargando la caja…" />
       )}
     </div>
   );
