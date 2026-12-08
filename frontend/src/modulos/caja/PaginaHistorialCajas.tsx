@@ -10,7 +10,6 @@ import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import {
   Alerta,
-  BarraDeAcciones,
   Cargando,
   CampoTexto,
   ESTILO_BOTON,
@@ -115,11 +114,11 @@ function ContenidoDelHistorial() {
         <p className="text-sm text-pizarra">
           Si dejas las fechas vacías, se muestran los últimos 31 días. Puedes pedir hasta 366 días.
         </p>
-        <BarraDeAcciones className="sm:justify-end">
+        <div className="flex sm:justify-end">
           <button type="submit" className={`${ESTILO_BOTON.primario} max-sm:flex-1`}>
             Filtrar
           </button>
-        </BarraDeAcciones>
+        </div>
       </form>
 
       {verLista && respuesta !== undefined ? (

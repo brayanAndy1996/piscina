@@ -1,4 +1,9 @@
-import { type Caja, cerrarCajaSchema, MENSAJE_EXPLICA_LA_DIFERENCIA } from '@aquagestion/contratos';
+import {
+  type Caja,
+  cerrarCajaSchema,
+  MENSAJE_EXPLICA_LA_DIFERENCIA,
+  type ResultadoCierre,
+} from '@aquagestion/contratos';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
@@ -11,6 +16,13 @@ import { mensajesPorCampo } from './campos';
 import { useCerrarCaja } from './hooks';
 import { esErrorQueCambiaLaCaja, mensajeDeCaja } from './mensajes';
 import { describirDiferencia, diferenciaEnVivo, resultadoDeDiferencia } from './montos';
+
+/** El color de la diferencia en vivo: éxito si cuadra, atención si sobra y error si falta. La palabra («Cuadra», «Sobrante», «Faltante») lleva el significado. */
+const COLOR_DEL_RESULTADO: Readonly<Record<ResultadoCierre, string>> = {
+  CUADRA: 'border-exito/30 bg-exito-fondo text-exito',
+  SOBRANTE: 'border-atencion/30 bg-atencion-fondo text-atencion',
+  FALTANTE: 'border-error/30 bg-error-fondo text-error',
+};
 
 interface Campos {
   montoDeclarado: string;
@@ -164,9 +176,7 @@ export function DialogoCierre({ caja, recargar, alCerrar, alCerrarLaCaja, alFall
             <p
               role="status"
               className={`rounded-control border px-3 py-2 text-base font-semibold tabular-nums ${
-                hayDiferencia
-                  ? 'border-atencion/30 bg-atencion-fondo text-atencion'
-                  : 'border-exito/30 bg-exito-fondo text-exito'
+                COLOR_DEL_RESULTADO[resultadoDeDiferencia(diferencia)]
               }`}
             >
               Diferencia: {describirDiferencia(diferencia)}
