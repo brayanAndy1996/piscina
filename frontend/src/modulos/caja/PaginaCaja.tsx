@@ -14,6 +14,7 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { DialogoCierre } from './DialogoCierre';
 import { DialogoEgreso } from './DialogoEgreso';
 import { DialogoReapertura } from './DialogoReapertura';
+import { esCajaCerradaDeOtroDia, esCajaDeOtroDia } from './estado';
 import { FormularioApertura } from './FormularioApertura';
 import { useCajaActual, useHoyEnLima } from './hooks';
 import { ListaMovimientos } from './ListaMovimientos';
@@ -45,8 +46,8 @@ function ContenidoCaja() {
   const puedeReabrir = puede(usuario.rol, 'REABRIR_CAJA');
   // "Hoy" es el de Lima: una página que sigue abierta pasada la medianoche no llama "de hoy" a la caja de ayer.
   const hoy = useHoyEnLima();
-  const deOtroDia = caja !== undefined && caja !== null && (caja.deOtroDia || caja.fecha < hoy);
-  const cerradaDeOtroDia = caja !== undefined && caja !== null && caja.estado === 'CERRADA' && deOtroDia;
+  const deOtroDia = caja !== undefined && caja !== null && esCajaDeOtroDia(caja, hoy);
+  const cerradaDeOtroDia = caja !== undefined && caja !== null && esCajaCerradaDeOtroDia(caja, hoy);
 
   const abrirDialogo = (cual: Dialogo) => {
     setHecho(null);
