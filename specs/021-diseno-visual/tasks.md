@@ -49,13 +49,13 @@ cada una.
 
 ### Pruebas
 
-- [ ] T10 · test-writer · Ajustar solo las dos pruebas no protegidas del criterio 47 (`PanelDelAlumno.test.tsx` líneas
+- [x] T10 · test-writer · Ajustar solo las dos pruebas no protegidas del criterio 47 (`PanelDelAlumno.test.tsx` líneas
   405 a 411 y `PanelDelEntrenador.test.tsx` líneas 520 a 525), sumando los enlaces del marco, con un comentario que cite
   «spec 021, criterio 47». Si otra prueba no protegida falla por la estructura nueva, parar y avisar al orquestador.
-- [ ] T11 · test-writer · Pruebas de componentes nuevas (Vitest, no protegidas): marco y menú por rol, cambio obligatorio,
+- [x] T11 · test-writer · Pruebas de componentes nuevas (Vitest, no protegidas): marco y menú por rol, cambio obligatorio,
   sin peticiones nuevas, `MontoAnimado`, movimiento reducido y `Cargando` (criterio 48).
-- [ ] T12 · test-writer · `e2e/pruebas/diseno.spec.ts` con `@axe-core/playwright` (criterios 2, 36, 38 a 40 y 42 a 45;
-  DT-12).
+- [x] T12 · test-writer · `e2e/pruebas/diseno.spec.ts` con `@axe-core/playwright` (criterios 2, 36, 38 a 40 y 42 a 45;
+  DT-12). Dos pruebas en rojo por un defecto real de la 021a: contraste del botón «Menú» desplegado a 768 px (4,22:1 en lugar de 4,5:1; ADMIN y SECRETARIA).
 - [x] T13 · frontend · Ejecutar las pruebas de lo tocado (`frontend`, `diseno.spec.ts`, las E2E de caja y plataforma) y
   corregir hasta que pasen sin tocar más pruebas. (Hecho para `frontend` y las E2E de caja, plataforma y las demás que tocan el marco; `diseno.spec.ts` aún no existe: es de T12.)
 
