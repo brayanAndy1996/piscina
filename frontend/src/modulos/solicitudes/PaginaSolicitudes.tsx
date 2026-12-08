@@ -397,7 +397,7 @@ function TarjetaSolicitud({
               aria-label={`Quitar el código de la solicitud ${solicitud.codigo}`}
               className={ESTILO_BOTON.secundario}
             >
-              Quitar código
+              Quitar el código
             </button>
           ) : null}
           {sePuedeCobrar ? (
@@ -407,7 +407,7 @@ function TarjetaSolicitud({
               aria-label={`Aplicar un código a la solicitud ${solicitud.codigo}`}
               className={ESTILO_BOTON.secundario}
             >
-              Aplicar código
+              Aplicar un código
             </button>
           ) : null}
           {sePuedeAjustar && puedeAjustar ? (
@@ -417,7 +417,7 @@ function TarjetaSolicitud({
               aria-label={`Ajustar el monto de la solicitud ${solicitud.codigo}`}
               className={ESTILO_BOTON.secundario}
             >
-              Ajustar monto
+              Ajustar el monto
             </button>
           ) : null}
           {sePuedeCobrar ? (
@@ -445,7 +445,7 @@ function TarjetaSolicitud({
               aria-label={`Imprimir el ticket de la solicitud ${solicitud.codigo}`}
               className={ESTILO_BOTON.secundario}
             >
-              Imprimir ticket
+              Imprimir el ticket
             </Link>
           ) : null}
         </div>
