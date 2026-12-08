@@ -319,7 +319,7 @@ componentes), 35 (contratos) y 36 (E2E). El 37 lo verifica el revisor.
       ```
 
     - **Las clases que lista:** las activas de la academia con `dia_semana` de hoy que están en curso y no están
-      cerradas, menos las de la matrícula del día del alumno. Van ordenadas por `horaInicio`, nivel e `id`. Las que no
+      cerradas, menos las de la matrícula del día del alumno. Van ordenadas por `horaInicio` y por nivel de menor a mayor (Básico, Intermedio, Avanzado; aprobado por Bryan el 08/12/2026, A4); el desempate por `id` es defensivo, porque la base no admite dos clases activas del mismo nivel y bloque. Las que no
       tienen cupo salen con `cuposLibres: 0`.
     - **Cómo responde:** una transacción `RepeatableRead`, sin bloqueos, sin escribir ni auditar, con
       `Cache-Control: no-store`. `HEAD` y los métodos no listados se comportan como las demás rutas de
