@@ -34,7 +34,7 @@ especificador y el revisor.
 
 ## Migración (frontend; tras cada bloque, las pruebas de la tabla «Orden de migración» del plan)
 
-- [ ] T3 · frontend · Bloque 1, piezas compartidas (criterios 161 a 164; DT-72 a DT-74):
+- [x] T3 · frontend · Bloque 1, piezas compartidas (criterios 161 a 164; DT-72 a DT-74):
   - `SelectorDeArchivo` y los íconos de imagen y cámara en `iconos.tsx`;
   - `CampoFoto` y `SubirFotos` con el selector y los textos de PQ-E3, sin tocar su lógica (tarea 021e del PQ-D4);
   - `BASE_BOTON` sin borde y cada variante con el suyo; `peligro` sin `!` (tarea 021e-T1 de `tasks.md`);

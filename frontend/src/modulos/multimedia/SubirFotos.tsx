@@ -1,6 +1,7 @@
 import { FOTO_TIPOS } from '@aquagestion/contratos';
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
+import { SelectorDeArchivo } from '../../componentes/SelectorDeArchivo';
 import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { FOTO_ACCEPT } from '../foto/validacion';
@@ -37,9 +38,6 @@ interface Foto {
   error: string | null;
   reintentable: boolean;
 }
-
-const ESTILO_ENTRADA =
-  'mt-1.5 block min-h-11 w-full rounded-control border border-borde-campo bg-campo px-3.5 py-2 text-base font-medium text-noche shadow-campo file:mr-3 file:rounded-control file:border-0 file:bg-hundido file:px-3 file:py-1.5 file:font-semibold file:text-noche';
 
 const TEXTO_DEL_ESTADO: Readonly<Record<EstadoDeLaFoto, string>> = {
   espera: 'En espera',
@@ -197,14 +195,14 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
           <label htmlFor={idEntrada} className="block text-etiqueta font-semibold text-noche">
             Subir fotos
           </label>
-          <input
+          <SelectorDeArchivo
             id={idEntrada}
-            type="file"
+            texto="Elegir fotos"
+            icono="imagen"
             accept={FOTO_ACCEPT}
             multiple
             onChange={alCambiar}
             aria-describedby={`${idEntrada}-ayuda`}
-            className={ESTILO_ENTRADA}
           />
           <p id={`${idEntrada}-ayuda`} className="mt-1 text-etiqueta text-pizarra">
             Fotos JPG o PNG, de la galería o de la cámara. Las muy grandes se achican antes de subirlas.
@@ -215,13 +213,13 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
           <label htmlFor={idCamara} className="block text-etiqueta font-semibold text-noche">
             Tomar una foto
           </label>
-          <input
+          <SelectorDeArchivo
             id={idCamara}
-            type="file"
+            texto="Abrir la cámara"
+            icono="camara"
             accept={FOTO_ACCEPT}
             capture="environment"
             onChange={alCambiar}
-            className={ESTILO_ENTRADA}
           />
         </div>
       </fieldset>

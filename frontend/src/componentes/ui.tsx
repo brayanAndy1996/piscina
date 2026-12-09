@@ -8,15 +8,15 @@ import { PuntoLatido } from './animacion';
  */
 
 const BASE_BOTON =
-  'inline-flex min-h-[46px] items-center justify-center gap-2 rounded-control border border-transparent text-cuerpo font-semibold transition duration-120 active:scale-[.97] active:shadow-presionado focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:bg-desactivado disabled:text-texto-desactivado disabled:shadow-none';
+  'inline-flex min-h-[46px] items-center justify-center gap-2 rounded-control text-cuerpo font-semibold transition duration-120 active:scale-[.97] active:shadow-presionado focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:bg-desactivado disabled:text-texto-desactivado disabled:shadow-none';
 
 export const ESTILO_BOTON = {
-  primario: `${BASE_BOTON} bg-aqua-profundo px-5.5 text-sobre-aqua shadow-primario hover:bg-aqua-oscuro`,
-  secundario: `${BASE_BOTON} bg-fondo px-5.5 text-noche shadow-relieve hover:bg-menu-hover`,
-  // El borde va con `!`: `BASE_BOTON` ya fija `border border-transparent` y, sin esto, la regla que llega después en la hoja lo dejaba sin color.
-  peligro: `${BASE_BOTON} border-[1.5px]! border-error! bg-superficie px-5.5 text-error hover:bg-error-fondo disabled:border-transparent!`,
+  primario: `${BASE_BOTON} border border-transparent bg-aqua-profundo px-5.5 text-sobre-aqua shadow-primario hover:bg-aqua-oscuro`,
+  secundario: `${BASE_BOTON} border border-transparent bg-fondo px-5.5 text-noche shadow-relieve hover:bg-menu-hover`,
+  // Cada variante pone su borde: `BASE_BOTON` no lo fija, así dos utilidades del mismo grupo no compiten y el resultado no depende del orden de la hoja (DT-73).
+  peligro: `${BASE_BOTON} border-[1.5px] border-error bg-superficie px-5.5 text-error hover:bg-error-fondo disabled:border-transparent`,
   /** 46 × 46 px con solo un ícono: el botón necesita un nombre accesible (`aria-label`). */
-  icono: `${BASE_BOTON} min-w-[46px] bg-fondo p-0 text-aqua-profundo shadow-relieve hover:bg-menu-hover`,
+  icono: `${BASE_BOTON} min-w-[46px] border border-transparent bg-fondo p-0 text-aqua-profundo shadow-relieve hover:bg-menu-hover`,
 } as const;
 
 /** Un enlace suelto de «volver» o «ir a…» que no es un botón: al menos 44 px de alto, subrayado y en aqua profundo (criterio 79 de 021b). */

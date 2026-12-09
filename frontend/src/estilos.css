@@ -246,6 +246,12 @@
     background-color: var(--color-destacada);
   }
 }
+/* El borde de 2 px de la tarjeta del mes terminado (`PaginaPagos`): el selector doble le gana a `tarjeta` sin `!`, como `destacada`. */
+@utility tarjeta-atencion {
+  &.tarjeta {
+    border: 2px solid var(--color-atencion);
+  }
+}
 /* Las tarjetas que se pulsan suben 3 px al pasar el cursor; solo en equipos con cursor. */
 @utility elevar {
   transition:
