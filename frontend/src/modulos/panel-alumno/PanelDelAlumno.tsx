@@ -1,7 +1,7 @@
 import { type MiPanel, type MensualidadDelPanel, NOMBRE_NIVEL } from '@aquagestion/contratos';
 import { useId, type ReactNode } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Anillo, Cargando, ESTILO_BOTON, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { MiProgreso } from '../evaluaciones/MiProgreso';
 import { MisFotos } from '../multimedia/MisFotos';
@@ -23,14 +23,18 @@ import { MiAsistencia } from './MiAsistencia';
 import { MisCierres } from './MisCierres';
 import { MisRecuperables } from './MisRecuperables';
 import { MisRecuperaciones } from './MisRecuperaciones';
+import { TarjetaDelCarnet } from './TarjetaDelCarnet';
 
-const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
-
-function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
+/** Las secciones del inicio entran escalonadas (criterio 87): el `indice` es su posición, de la que sale el retraso (hasta 6). */
+function Seccion({ titulo, indice, children }: { titulo: string; indice: number; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={ESTILO_SECCION}>
-      <h2 id={id} className="text-xl font-semibold text-slate-900">
+    <section
+      aria-labelledby={id}
+      className="space-y-3 seccion animate-entrar p-4 sm:p-6"
+      style={retrasoEscalonado(indice)}
+    >
+      <h2 id={id} className="titulo-seccion">
         {titulo}
       </h2>
       {children}
@@ -42,8 +46,8 @@ function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) 
 function Detalle({ mensualidad }: { mensualidad: MensualidadDelPanel }) {
   return (
     <>
-      <p className="break-words text-lg font-medium text-slate-900">{mensualidad.plan.nombre}</p>
-      <ul aria-label="Días y horas de tus clases" className="space-y-1 text-slate-800">
+      <p className="titulo-tarjeta break-words">{mensualidad.plan.nombre}</p>
+      <ul aria-label="Días y horas de tus clases" className="space-y-1 text-noche">
         {mensualidad.clases.map((clase) => (
           <li key={`${clase.diaSemana}-${clase.horaInicio}`}>{textoDeClase(clase)}</li>
         ))}
@@ -57,41 +61,47 @@ function MiMensualidad({ panel }: { panel: MiPanel }) {
   const { estado, actual, siguiente } = mensualidad;
 
   if (alumno.estado === 'INACTIVO') {
-    return <p className="text-slate-800">{TEXTO_INACTIVO}</p>;
+    return <p className="text-noche">{TEXTO_INACTIVO}</p>;
   }
 
   if (estado !== null && actual !== null) {
+    // El anillo va a la izquierda desde tablet y arriba en el celular (criterio 89); el detalle conserva su texto y su orden.
     return (
-      <>
-        <p>
-          <Insignia color={COLOR_ESTADO_MENSUALIDAD[estado]}>{ETIQUETA_ESTADO_MENSUALIDAD[estado]}</Insignia>
-        </p>
-        <Detalle mensualidad={actual} />
-        <p className="text-slate-800">{textoDeClases(actual)}</p>
-        <p className="font-medium text-slate-900">
-          {estado === 'VENCIDO' ? 'Venció el' : 'Vence el'} {formatearFechaCalendario(actual.hasta)}
-        </p>
-        {siguiente ? <p className="text-slate-800">{textoDelSiguiente(siguiente.mes, siguiente.estado)}</p> : null}
-        {estado === 'POR_VENCER' || estado === 'VENCIDO' ? (
-          <p className="text-slate-800">{TEXTO_PARA_RENOVAR}</p>
-        ) : null}
-      </>
+      <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-6">
+        <Anillo
+          valor={actual.clasesUsadas}
+          total={actual.clasesTotales}
+          nombre={`Usó ${actual.clasesUsadas} de ${actual.clasesTotales} clases`}
+          texto={`${actual.clasesUsadas}/${actual.clasesTotales}`}
+          className="size-30 justify-self-center sm:justify-self-start"
+        />
+        <div className="min-w-0 space-y-3">
+          <p>
+            <Insignia color={COLOR_ESTADO_MENSUALIDAD[estado]}>{ETIQUETA_ESTADO_MENSUALIDAD[estado]}</Insignia>
+          </p>
+          <Detalle mensualidad={actual} />
+          <p className="text-noche">{textoDeClases(actual)}</p>
+          <p className="font-medium text-noche tabular-nums">
+            {estado === 'VENCIDO' ? 'Venció el' : 'Vence el'} {formatearFechaCalendario(actual.hasta)}
+          </p>
+          {siguiente ? <p className="text-noche">{textoDelSiguiente(siguiente.mes, siguiente.estado)}</p> : null}
+          {estado === 'POR_VENCER' || estado === 'VENCIDO' ? <p className="text-noche">{TEXTO_PARA_RENOVAR}</p> : null}
+        </div>
+      </div>
     );
   }
 
   if (siguiente) {
     return (
       <>
-        <p className="font-medium text-slate-900">
-          Tu mensualidad empieza el {formatearFechaCalendario(siguiente.desde)}.
-        </p>
+        <p className="font-medium text-noche">Tu mensualidad empieza el {formatearFechaCalendario(siguiente.desde)}.</p>
         <Detalle mensualidad={siguiente} />
-        <p className="text-slate-800">{textoDelSiguiente(siguiente.mes, siguiente.estado)}</p>
+        <p className="text-noche">{textoDelSiguiente(siguiente.mes, siguiente.estado)}</p>
       </>
     );
   }
 
-  return <p className="text-slate-800">{TEXTO_SIN_MENSUALIDAD}</p>;
+  return <p className="text-noche">{TEXTO_SIN_MENSUALIDAD}</p>;
 }
 
 /**
@@ -118,11 +128,7 @@ export function PanelDelAlumno() {
         </div>
       );
     }
-    return (
-      <p role="status" className="text-slate-700">
-        Cargando tu panel…
-      </p>
-    );
+    return <Cargando texto="Cargando tu panel…" />;
   }
 
   const { alumno } = panel;
@@ -132,34 +138,40 @@ export function PanelDelAlumno() {
         <Alerta>No pudimos actualizar tu panel. Lo que ves puede estar desactualizado.</Alerta>
       ) : null}
 
-      <Seccion titulo="Mis datos">
-        <p className="break-words text-lg font-medium text-slate-900">
+      <TarjetaDelCarnet />
+
+      <Seccion titulo="Mis datos" indice={1}>
+        <p className="titulo-tarjeta break-words">
           {alumno.nombres} {alumno.apellidos}
         </p>
-        <ul className="space-y-1 text-slate-800">
-          <li>DNI: {alumno.dni}</li>
+        <ul className="space-y-1 text-noche">
+          <li className="tabular-nums">DNI: {alumno.dni}</li>
           <li>{textoDeEdad(alumno.edad)}</li>
           <li>Nivel: {NOMBRE_NIVEL[alumno.nivel]}</li>
         </ul>
       </Seccion>
 
-      <Seccion titulo="Mi mensualidad">
+      <Seccion titulo="Mi mensualidad" indice={2}>
         <MiMensualidad panel={panel} />
       </Seccion>
 
-      <MisCierres />
+      <MisCierres indice={3} />
 
-      <MisRecuperables />
+      <MisRecuperables indice={4} />
 
-      <MisRecuperaciones />
+      <MisRecuperaciones indice={5} />
 
-      <MiProgreso />
+      <div className="animate-entrar" style={retrasoEscalonado(5)}>
+        <MiProgreso />
+      </div>
 
-      <MisFotos />
+      <MisFotos indice={5} />
 
-      <MiAsistencia mesEnCurso={panel.mesEnCurso} mesesDeAsistencia={panel.mesesDeAsistencia} />
+      <div className="animate-entrar" style={retrasoEscalonado(5)}>
+        <MiAsistencia mesEnCurso={panel.mesEnCurso} mesesDeAsistencia={panel.mesesDeAsistencia} />
+      </div>
 
-      <p className="text-sm text-slate-700">{TEXTO_SOLO_LECTURA}</p>
+      <p className="text-sm text-pizarra">{TEXTO_SOLO_LECTURA}</p>
     </div>
   );
 }

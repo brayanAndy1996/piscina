@@ -29,7 +29,7 @@ especificador y el revisor.
 
 - [x] T3 · frontend · Bloque 1: `semanasDelMes` en `panel-alumno/calendario.ts` y `posicionDelNivel` en
   `evaluaciones/etiquetas.ts`, con sus pruebas unitarias (criterios 90, 91 y 117; DT-39, DT-47).
-- [ ] T4 · frontend · Bloque 2: inicio del alumno: `PanelDelAlumno` con secciones de la guía y entrada escalonada,
+- [x] T4 · frontend · Bloque 2: inicio del alumno: `PanelDelAlumno` con secciones de la guía y entrada escalonada,
   `TarjetaDelCarnet`, anillo en «Mi mensualidad», `MisCierres`, `MisRecuperables`, `MisRecuperaciones`, `MisFotos`
   (criterios 87 a 89, 92, 93 y 109 a 111; DT-40).
 - [ ] T5 · frontend · Bloque 3: `CalendarioDelMes` (con la marca ámbar de la autorizada y su línea de leyenda) y la

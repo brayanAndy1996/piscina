@@ -1,7 +1,7 @@
 import { type CierreDelAlumno, NOMBRE_NIVEL } from '@aquagestion/contratos';
 import { useId } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, ESTILO_BOTON, retrasoEscalonado } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { diaYMesCorto, MOTIVO_EN_FRASE, nombreDelDia, recuperacionEnTexto } from '../cierres/etiquetas';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -25,7 +25,7 @@ function textoDeLaFranja(cierre: CierreDelAlumno): string {
  * «Cierres y recuperaciones» del panel del alumno y del apoderado (017b, criterio 39): cada clase de su mensualidad que cayó en un día de cierre, con
  * cuándo se recupera o «Recuperación por definir». Solo lectura; no se muestra si no hay cierres. Lo que se muestra lo decide la API.
  */
-export function MisCierres() {
+export function MisCierres({ indice = 0 }: { indice?: number }) {
   const idTitulo = useId();
   const consulta = useMisCierres();
   useAlPerderSesion(consulta.error);
@@ -34,8 +34,12 @@ export function MisCierres() {
   if (!datos) {
     if (!consulta.isError || esErrorDeApi(consulta.error, 401)) return null;
     return (
-      <section aria-labelledby={idTitulo} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-sky-100 sm:p-6">
-        <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+      <section
+        aria-labelledby={idTitulo}
+        className="space-y-3 seccion animate-entrar p-4 sm:p-6"
+        style={retrasoEscalonado(indice)}
+      >
+        <h2 id={idTitulo} className="titulo-seccion">
           Cierres y recuperaciones
         </h2>
         <Alerta>No pudimos cargar los cierres de tus clases. {mensajeGeneral(consulta.error)}</Alerta>
@@ -50,27 +54,28 @@ export function MisCierres() {
   return (
     <section
       aria-labelledby={idTitulo}
-      className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
+      className="space-y-3 seccion animate-entrar p-4 sm:p-6"
+      style={retrasoEscalonado(indice)}
     >
-      <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+      <h2 id={idTitulo} className="titulo-seccion">
         Cierres y recuperaciones
       </h2>
       <ul className="space-y-3">
         {datos.cierres.map((cierre) => (
           <li
             key={`${cierre.fecha}-${cierre.clase.diaSemana}-${cierre.clase.horaInicio}`}
-            className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100"
+            className="space-y-1 rounded-control border border-separador bg-suave p-3"
           >
-            <p className="break-words font-medium text-slate-900">{textoDelCierre(cierre, datos.hoy)}</p>
-            <p className="text-sm text-slate-700">
+            <p className="break-words font-medium text-noche">{textoDelCierre(cierre, datos.hoy)}</p>
+            <p className="text-sm text-pizarra">
               Tu clase del {nombreDelDia(cierre.clase.diaSemana).toLowerCase()} de {cierre.clase.horaInicio} a{' '}
               {cierre.clase.horaFin} · {NOMBRE_NIVEL[cierre.clase.nivel]}. {textoDeLaFranja(cierre)}
             </p>
-            {cierre.detalle ? <p className="break-words text-sm text-slate-700">{cierre.detalle}</p> : null}
+            {cierre.detalle ? <p className="break-words text-sm text-pizarra">{cierre.detalle}</p> : null}
           </li>
         ))}
       </ul>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         La clase cerrada no gasta ninguna clase de tu mensualidad. Tu asistencia a la recuperación se marca con tu
         carnet, como en una clase normal.
       </p>
