@@ -11,23 +11,23 @@ import { TEXTO_SIN_ALUMNOS } from './etiquetas';
 export function ListaDeLaClase({ clase, id }: { clase: ClaseDeMiHorario; id: string }) {
   if (clase.alumnos.length === 0) {
     return (
-      <p id={id} className="px-1 py-3 text-slate-700">
+      <p id={id} className="px-1 py-3 text-pizarra">
         {TEXTO_SIN_ALUMNOS}
       </p>
     );
   }
   return (
-    <ul id={id} aria-label="Alumnos de la clase" className="divide-y divide-slate-200">
+    <ul id={id} aria-label="Alumnos de la clase" className="divide-y divide-separador">
       {clase.alumnos.map((alumno) => (
         <li key={alumno.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <Link
               to={`/panel/mis-alumnos/${encodeURIComponent(alumno.id)}`}
-              className="inline-flex min-h-11 items-center break-words text-lg font-medium text-sky-800 underline"
+              className="inline-flex min-h-11 items-center rounded-control break-words text-lg font-medium text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
             >
               {alumno.nombres} {alumno.apellidos}
             </Link>
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-pizarra">
               {textoDeEdad(alumno.edad)} · {NOMBRE_NIVEL[alumno.nivel]}
             </p>
           </div>

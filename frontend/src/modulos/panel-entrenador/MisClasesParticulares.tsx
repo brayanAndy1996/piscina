@@ -1,6 +1,6 @@
 import { type MiClaseParticular, NOMBRE_DIA, NOMBRE_NIVEL } from '@aquagestion/contratos';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { diaDeLaSemanaDeFecha, formatearFechaCalendario } from '../../lib/fechas';
 import { ETIQUETA_ESTADO } from '../clases-particulares/etiquetas';
@@ -24,7 +24,7 @@ export function MisClasesParticulares() {
 
   return (
     <section aria-labelledby="titulo-mis-particulares" className="space-y-3">
-      <h2 id="titulo-mis-particulares" className="text-xl font-semibold text-slate-900">
+      <h2 id="titulo-mis-particulares" className="titulo-seccion">
         Mis clases particulares
       </h2>
       {datos ? (
@@ -33,13 +33,11 @@ export function MisClasesParticulares() {
             <Alerta>No pudimos actualizar tus clases particulares. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {datos.clasesParticulares.length === 0 ? (
-            <p className="rounded-xl bg-white p-4 text-slate-800 shadow-sm ring-1 ring-sky-100">
-              {TEXTO_SIN_CLASES_PARTICULARES}
-            </p>
+            <p className="tarjeta p-4 text-noche">{TEXTO_SIN_CLASES_PARTICULARES}</p>
           ) : (
             <ul aria-label="Mis clases particulares" className="space-y-3">
-              {datos.clasesParticulares.map((clase) => (
-                <ClaseParticularDelEntrenador key={clase.id} clase={clase} hoy={datos.hoy} />
+              {datos.clasesParticulares.map((clase, indice) => (
+                <ClaseParticularDelEntrenador key={clase.id} clase={clase} hoy={datos.hoy} indice={indice} />
               ))}
             </ul>
           )}
@@ -54,30 +52,36 @@ export function MisClasesParticulares() {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando tus clases particulares…
-        </p>
+        <Cargando texto="Cargando tus clases particulares…" />
       )}
     </section>
   );
 }
 
-function ClaseParticularDelEntrenador({ clase, hoy }: { clase: MiClaseParticular; hoy: string }) {
+function ClaseParticularDelEntrenador({
+  clase,
+  hoy,
+  indice,
+}: {
+  clase: MiClaseParticular;
+  hoy: string;
+  indice: number;
+}) {
   const { alumno } = clase;
   return (
-    <li className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+    <li className="tarjeta animate-entrar p-4" style={retrasoEscalonado(indice)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="text-slate-900">
-            <span className="font-medium">
+          <p className="text-noche">
+            <span className="font-medium tabular-nums">
               {NOMBRE_DIA[diaDeLaSemanaDeFecha(clase.fecha)]} {formatearFechaCalendario(clase.fecha)}
             </span>
             , {clase.horaInicio} a {clase.horaFin}
           </p>
-          <p className="break-words text-lg font-medium text-slate-900">
+          <p className="titulo-tarjeta break-words">
             {alumno.nombres} {alumno.apellidos}
           </p>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-pizarra">
             {textoDeEdad(alumno.edad)} · {NOMBRE_NIVEL[alumno.nivel]}
           </p>
         </div>

@@ -14,14 +14,18 @@ interface Propiedades {
 export function ClasesDelDia({ clases, diaSemanaHoy, abierta, alAlternar }: Propiedades) {
   const deHoy = clases.filter((clase) => clase.diaSemana === diaSemanaHoy);
   if (deHoy.length === 0) {
-    return (
-      <p className="rounded-xl bg-white p-4 text-slate-800 shadow-sm ring-1 ring-sky-100">{TEXTO_SIN_CLASES_HOY}</p>
-    );
+    return <p className="tarjeta p-4 text-noche">{TEXTO_SIN_CLASES_HOY}</p>;
   }
   return (
     <ul aria-label="Clases de hoy" className="space-y-3">
-      {deHoy.map((clase) => (
-        <ClaseDesplegable key={clase.id} clase={clase} abierta={abierta === clase.id} alAlternar={alAlternar} />
+      {deHoy.map((clase, indice) => (
+        <ClaseDesplegable
+          key={clase.id}
+          clase={clase}
+          abierta={abierta === clase.id}
+          alAlternar={alAlternar}
+          indice={indice}
+        />
       ))}
     </ul>
   );

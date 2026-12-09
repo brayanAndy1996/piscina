@@ -18,17 +18,18 @@ export function SemanaDelEntrenador({ clases, diaSemanaHoy, abierta, alAlternar 
         const delDia = clases.filter((clase) => clase.diaSemana === dia);
         return (
           <section key={dia} aria-label={NOMBRE_DIA[dia]} className="space-y-2">
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+            <h3 className="titulo-tarjeta flex items-center gap-2">
               {NOMBRE_DIA[dia]}
               {dia === diaSemanaHoy ? <Insignia color="azul">Hoy</Insignia> : null}
             </h3>
             {delDia.length === 0 ? (
-              <p className="text-slate-700">Sin clases</p>
+              <p className="text-pizarra">Sin clases</p>
             ) : (
               <ul className="space-y-3">
-                {delDia.map((clase) => (
+                {delDia.map((clase, indice) => (
                   <ClaseDesplegable
                     key={clase.id}
+                    indice={indice}
                     clase={clase}
                     abierta={abierta === clase.id}
                     alAlternar={alAlternar}
