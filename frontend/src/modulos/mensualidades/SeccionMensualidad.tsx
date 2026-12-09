@@ -32,7 +32,10 @@ function TextoDeClases({ clases }: { clases: readonly ClaseDeMensualidad[] }) {
   return (
     <ul aria-label="Clases de la mensualidad" className="mt-1 flex flex-wrap gap-2">
       {clases.map((clase) => (
-        <li key={clase.id} className="rounded-control border border-separador bg-suave px-3 py-1 text-sm text-noche">
+        <li
+          key={clase.id}
+          className="rounded-control border border-separador bg-suave px-3 py-1 text-sm tabular-nums text-noche"
+        >
           {NOMBRE_DIA[clase.diaSemana]} {clase.horaInicio} a {clase.horaFin}
         </li>
       ))}
@@ -242,13 +245,13 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
               </p>
             )}
             {haySiguientePermitido(oferta, mesEnCurso) ? (
-              <p className="text-sm text-pizarra">
+              <p className="text-sm tabular-nums text-pizarra">
                 La renovación del mes siguiente está abierta del {formatearFechaCalendario(oferta.ventana.desde)} al{' '}
                 {formatearFechaCalendario(oferta.ventana.hasta)}: el lugar de cada alumno vigente queda apartado para él
                 hasta el día 1.
               </p>
             ) : hoyEnLima() < oferta.ventana.desde ? (
-              <p className="text-sm text-pizarra">
+              <p className="text-sm tabular-nums text-pizarra">
                 La renovación del mes siguiente se abre el {formatearFechaCalendario(oferta.ventana.desde)}.
               </p>
             ) : null}

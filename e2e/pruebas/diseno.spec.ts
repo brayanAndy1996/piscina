@@ -1734,7 +1734,7 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     await expect(resultado.getByRole('status')).toContainText('en efectivo', { timeout: 15_000 });
     await expect(resultado.getByRole('status')).toHaveCount(1);
     // El check de éxito está en pantalla y, con movimiento reducido, no se mueve.
-    await expect(resultado.locator('span[aria-hidden="true"]').first()).toBeVisible();
+    await expect(resultado.locator('span[aria-hidden="true"].animate-pop')).toBeVisible();
     await revisarZona(page, DIALOGO, 'SECRETARIA · cobro de clase particular · 360 px');
     await resultado.getByRole('button', { name: 'Cerrar' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -1767,7 +1767,7 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     const resultado = page.getByRole('dialog', { name: 'Renovación registrada' });
     await expect(resultado.getByRole('status')).toContainText('en efectivo', { timeout: 15_000 });
     await expect(resultado.getByRole('status')).toHaveCount(1);
-    await expect(resultado.locator('span[aria-hidden="true"]').first()).toBeVisible();
+    await expect(resultado.locator('span[aria-hidden="true"].animate-pop')).toBeVisible();
     await revisarZona(page, DIALOGO, 'ADMIN · renovación en efectivo · 360 px');
     await resultado.getByRole('button', { name: 'Cerrar' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);

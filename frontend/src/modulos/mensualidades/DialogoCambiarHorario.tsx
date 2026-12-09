@@ -134,10 +134,10 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
   return (
     <Modal titulo="Cambiar horario" alCerrar={cerrar} ancho="amplio">
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-pizarra">
+        <p className="tabular-nums text-pizarra">
           Mensualidad de <strong className="text-noche">{formatearMes(inicial.mes)}</strong> · {plan.nombre}
         </p>
-        <p className="text-sm text-pizarra">
+        <p className="text-sm tabular-nums text-pizarra">
           Horario actual: {inicial.clases.map((clase) => textoDeClase(clase)).join(' · ')}.
         </p>
         <Aviso>
@@ -181,7 +181,7 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
                         onChange={() => elegirClase(clase.id)}
                         className="size-5 shrink-0 accent-aqua-profundo"
                       />
-                      <span className="flex flex-wrap items-center gap-2">
+                      <span className="flex flex-wrap items-center gap-2 tabular-nums">
                         {textoDeClase(clase)}
                         <Insignia color="ambar">Ya no disponible</Insignia>
                       </span>
@@ -221,7 +221,7 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
                             onChange={() => elegirClase(clase.id)}
                             className="size-5 shrink-0 accent-aqua-profundo"
                           />
-                          <span>
+                          <span className="tabular-nums">
                             {clase.horaInicio} a {clase.horaFin}
                             <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
                               {llena ? 'Llena' : textoDeCupos(clase.cuposRestantes)}
@@ -280,7 +280,9 @@ function ResultadoDelCambio({ respuesta, alCerrar }: { respuesta: RespuestaCambi
         <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           Se cambió el horario de la mensualidad de {formatearMes(matricula.mes)}.
         </p>
-        <p className="text-noche">Horario nuevo: {matricula.clases.map((clase) => textoDeClase(clase)).join(' · ')}.</p>
+        <p className="tabular-nums text-noche">
+          Horario nuevo: {matricula.clases.map((clase) => textoDeClase(clase)).join(' · ')}.
+        </p>
         {quedanMenosOcurrenciasQueClases(respuesta) ? (
           <Aviso>
             Con el nuevo horario solo quedan {matricula.ocurrenciasRestantes}{' '}
@@ -288,7 +290,7 @@ function ResultadoDelCambio({ respuesta, alCerrar }: { respuesta: RespuestaCambi
             quedan {restantes} por usar. Las que no alcance a usar se pierden al cerrar el mes.
           </Aviso>
         ) : (
-          <p className="text-sm text-pizarra">
+          <p className="text-sm tabular-nums text-pizarra">
             Quedan {matricula.ocurrenciasRestantes} {matricula.ocurrenciasRestantes === 1 ? 'clase' : 'clases'} del
             nuevo horario en {formatearMes(matricula.mes)}; al alumno le quedan {restantes} por usar.
           </p>

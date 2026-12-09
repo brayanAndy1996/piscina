@@ -423,7 +423,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                   />
                   <span className="min-w-0">
                     <span className="block font-medium">{candidato.nombre}</span>
-                    <span className="block text-sm text-pizarra">
+                    <span className="block text-sm tabular-nums text-pizarra">
                       {candidato.vecesPorSemana === 1 ? '1 vez' : `${candidato.vecesPorSemana} veces`} por semana ·{' '}
                       {candidato.clasesPorMes} clases al mes · {formatearSoles(candidato.precio)} al mes
                     </span>
@@ -475,7 +475,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                             onChange={() => elegirClase(clase.id)}
                             className="size-5 shrink-0 accent-aqua-profundo"
                           />
-                          <span>
+                          <span className="tabular-nums">
                             {clase.horaInicio} a {clase.horaFin}
                             <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
                               {llena ? 'Llena' : textoDeCupos(clase.cuposRestantes)}
@@ -511,13 +511,13 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                 <span className="block text-3xl font-extrabold tabular-nums text-noche">
                   {formatearSoles(total ?? '')}
                 </span>
-                <span className="block text-sm text-pizarra">
+                <span className="block text-sm tabular-nums text-pizarra">
                   {cotizacion.data.cotizacion.clasesTotales} clases · del{' '}
                   {formatearFechaCalendario(cotizacion.data.cotizacion.fechaInicio)} al{' '}
                   {formatearFechaCalendario(cotizacion.data.cotizacion.fechaFin)}. El precio ya incluye IGV.
                 </span>
                 {cotizacion.data.cotizacion.esProporcional ? (
-                  <span className="mt-1 block text-sm text-noche">
+                  <span className="mt-1 block text-sm tabular-nums text-noche">
                     Monto proporcional: {cotizacion.data.cotizacion.clasesTotales} de{' '}
                     {cotizacion.data.cotizacion.clasesPorMes} clases del mes (precio del plan{' '}
                     {formatearSoles(cotizacion.data.cotizacion.precioPlan)}).
@@ -566,11 +566,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
 
             {metodo === 'EFECTIVO' ? (
               <>
-                {!revisada && !fallo ? (
-                  <p role="status" className="text-sm text-pizarra">
-                    Revisando la caja…
-                  </p>
-                ) : null}
+                {!revisada && !fallo ? <Cargando texto="Revisando la caja…" variante="linea" textoVisible /> : null}
                 {fallo ? (
                   <div className="space-y-2">
                     <Alerta>No pudimos revisar la caja. {mensajeGeneral(consultaCaja.error)}</Alerta>
@@ -730,16 +726,16 @@ function ResultadoDeRenovacion({
         {renovacion.descuento ? <LineasDeDescuento descuento={renovacion.descuento} className="tarjeta p-3" /> : null}
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="font-medium text-pizarra">Mes</dt>
-          <dd className="text-noche">{formatearMes(renovacion.mes)}</dd>
+          <dd className="tabular-nums text-noche">{formatearMes(renovacion.mes)}</dd>
           <dt className="font-medium text-pizarra">Plan</dt>
           <dd className="text-noche">{renovacion.plan.nombre}</dd>
           <dt className="font-medium text-pizarra">Clases</dt>
-          <dd className="text-noche">
+          <dd className="tabular-nums text-noche">
             {renovacion.clasesTotales} del {formatearFechaCalendario(renovacion.fechaInicio)} al{' '}
             {formatearFechaCalendario(renovacion.fechaFin)}
           </dd>
           <dt className="font-medium text-pizarra">Horario</dt>
-          <dd className="text-noche">
+          <dd className="tabular-nums text-noche">
             {renovacion.clases
               .map((clase) => `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`)
               .join(' · ')}
