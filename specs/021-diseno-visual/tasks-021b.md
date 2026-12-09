@@ -83,13 +83,13 @@ especificador y el revisor.
 
 ### Migración (frontend)
 
-- [ ] T18 · frontend · Bloque 9: `PaginaAlumnos` y `BuscadorDeAlumnos` (criterio 72).
-- [ ] T19 · frontend · Bloque 10: ficha del alumno con `VistaCarnet`, `QrDelCarnet`, `BotonDescargarPdf`, `SeccionFicha`,
+- [x] T18 · frontend · Bloque 9: `PaginaAlumnos` y `BuscadorDeAlumnos` (criterio 72).
+- [x] T19 · frontend · Bloque 10: ficha del alumno con `VistaCarnet`, `QrDelCarnet`, `BotonDescargarPdf`, `SeccionFicha`,
   `DatosMedicos`, `AsistenciaDelMes`, `ListaDeAsistencia`, `SeccionMensualidad`, `ProgresoParaRecepcion`,
   `SeccionProgreso`, `CargaDelProgreso`, multimedia, recuperables y diálogos; ejecutar también las pruebas de
   `panel-alumno`, `panel-entrenador`, `carnet` y `evaluaciones` (criterio 73; DT-30, DT-33).
-- [ ] T20 · frontend · Bloque 11: mensualidades con el check de la renovación en efectivo (criterio 74; DT-29).
-- [ ] T21 · frontend · Bloque 12: clases particulares con el check del cobro (criterio 75; DT-29).
+- [x] T20 · frontend · Bloque 11: mensualidades con el check de la renovación en efectivo (criterio 74; DT-29).
+- [x] T21 · frontend · Bloque 12: clases particulares con el check del cobro (criterio 75; DT-29).
 
 ### Pruebas
 
