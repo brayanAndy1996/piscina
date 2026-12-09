@@ -1,7 +1,7 @@
 import { type AlumnoEncontrado, NOMBRE_NIVEL, registrarAsistenciaQrSchema } from '@aquagestion/contratos';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Aviso, ESTILO_BOTON, ESTILO_ENLACE, ESTILO_SEGMENTADO, estiloSegmento } from '../../componentes/ui';
 import { formatearHora } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { BuscadorDeAlumnos } from '../alumnos/BuscadorDeAlumnos';
@@ -157,7 +157,10 @@ function ContenidoAsistencia() {
   const zonaResultado = (
     <div ref={zonaDelResultado} aria-live="polite" className="space-y-3">
       {pendiente ? (
-        <p role="status" className="rounded-lg bg-sky-50 px-3 py-2 text-sky-900 ring-1 ring-sky-100">
+        <p
+          role="status"
+          className="rounded-control border border-informacion/30 bg-informacion-fondo px-3 py-2 text-noche"
+        >
           Registrando asistencia…
         </p>
       ) : null}
@@ -184,22 +187,22 @@ function ContenidoAsistencia() {
   );
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Asistencia</h1>
-      <p className="text-slate-700">
+      <h1 className="titulo-pagina">Asistencia</h1>
+      <p className="text-pizarra">
         Escanea el QR del carnet o busca al alumno por su DNI o nombre. Cada asistencia descuenta una clase de su
         mensualidad.
       </p>
 
-      <div role="group" aria-label="Cómo marcar" className="flex gap-2">
+      <div role="group" aria-label="Cómo marcar" className={ESTILO_SEGMENTADO}>
         <button
           type="button"
           aria-pressed={modo === 'ESCANEAR'}
           onClick={() => cambiarModo('ESCANEAR')}
-          className={modo === 'ESCANEAR' ? ESTILO_BOTON.primario : ESTILO_BOTON.secundario}
+          className={estiloSegmento(modo === 'ESCANEAR')}
         >
           Escanear
         </button>
@@ -207,7 +210,7 @@ function ContenidoAsistencia() {
           type="button"
           aria-pressed={modo === 'BUSCAR'}
           onClick={() => cambiarModo('BUSCAR')}
-          className={modo === 'BUSCAR' ? ESTILO_BOTON.primario : ESTILO_BOTON.secundario}
+          className={estiloSegmento(modo === 'BUSCAR')}
         >
           Buscar alumno
         </button>
@@ -222,7 +225,7 @@ function ContenidoAsistencia() {
                 type="button"
                 aria-pressed={camaraEncendida}
                 onClick={() => setCamaraEncendida((encendida) => !encendida)}
-                className={ESTILO_BOTON.secundario}
+                className={`${ESTILO_BOTON.secundario} w-full sm:w-auto`}
               >
                 {camaraEncendida ? 'Apagar la cámara' : 'Usar la cámara'}
               </button>
@@ -258,11 +261,11 @@ function TarjetaParaMarcar({
 }) {
   const nombre = `${alumno.apellidos}, ${alumno.nombres}`;
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:flex-row sm:items-center sm:justify-between">
+    <div className="tarjeta flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
       <span className="min-w-0">
-        <span className="block break-words text-lg font-semibold text-sky-900">{nombre}</span>
-        <span className="block text-slate-700">
-          DNI <span className="font-mono">{alumno.dni}</span> · Nivel {NOMBRE_NIVEL[alumno.nivel]}
+        <span className="titulo-tarjeta block break-words">{nombre}</span>
+        <span className="block text-pizarra">
+          DNI <span className="tabular-nums">{alumno.dni}</span> · Nivel {NOMBRE_NIVEL[alumno.nivel]}
         </span>
       </span>
       <button

@@ -7,6 +7,7 @@ import {
   type RecuperablesDelEscaneo,
 } from '@aquagestion/contratos';
 import type { ReactNode } from 'react';
+import { IconoResultado, Insignia } from '../../componentes/ui';
 import type { RespuestaDeMarcado } from './hooks';
 import { formatearMes } from '../../lib/fechas';
 import { diaYMesCorto, recuperacionEnTexto } from '../cierres/etiquetas';
@@ -19,15 +20,16 @@ import { detalleDeRechazo, ETIQUETA_ESTADO_LLEGADA, MOTIVO_DE_RECHAZO } from './
  * respuesta; aquí no se calcula nada del negocio.
  */
 export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarcado }) {
+  const claveDelIcono = numeroDeRespuesta(respuesta);
   if (respuesta.tipo === 'REGISTRADA') {
     const { resultado } = respuesta;
     const { asistencia, alumno, clase, clases } = resultado;
     return (
-      <Tarjeta color="verde" titulo="Asistencia registrada" alumno={alumno}>
+      <Tarjeta color="verde" titulo="Asistencia registrada" alumno={alumno} claveDelIcono={claveDelIcono}>
         {resultado.recuperacionAgendada ? (
           <>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-medium">
-              <span className="rounded-full bg-sky-800 px-3 py-1 text-base font-semibold text-white">Recuperación</span>
+              <Insignia color="azul">Recuperación</Insignia>
               <span>
                 {recuperacionEnTexto({ fecha: asistencia.fecha, horaInicio: clase.horaInicio, horaFin: clase.horaFin })}
               </span>
@@ -40,7 +42,7 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
         ) : resultado.recuperacion ? (
           <>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-medium">
-              <span className="rounded-full bg-sky-800 px-3 py-1 text-base font-semibold text-white">Recuperación</span>
+              <Insignia color="azul">Recuperación</Insignia>
               <span>{recuperacionEnTexto(resultado.recuperacion)}</span>
             </p>
             <p className="text-sm">
@@ -55,9 +57,9 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
         )}
         {resultado.fueraDeHorario ? <MarcaFueraDeHorario fueraDeHorario={resultado.fueraDeHorario} /> : null}
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="rounded-full bg-emerald-700 px-3 py-1 text-base font-semibold text-white">
+          <Insignia color={asistencia.estadoLlegada === 'PUNTUAL' ? 'verde' : 'ambar'}>
             {ETIQUETA_ESTADO_LLEGADA[asistencia.estadoLlegada]}
-          </span>
+          </Insignia>
           <span>Llegó a las {asistencia.horaLlegada}</span>
         </p>
         {resultado.recuperacionAgendada ? (
@@ -79,7 +81,12 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
   const color = CODIGOS_RECHAZO_ASISTENCIA[codigo] === 'ROJA' ? 'rojo' : 'amarillo';
   const detalle = detalleDeRechazo(codigo, rechazo, respuesta.horaLocal);
   return (
-    <Tarjeta color={color} titulo={color === 'rojo' ? 'No puede ingresar' : 'Atención'} alumno={rechazo.alumno}>
+    <Tarjeta
+      color={color}
+      titulo={color === 'rojo' ? 'No puede ingresar' : 'Atención'}
+      alumno={rechazo.alumno}
+      claveDelIcono={claveDelIcono}
+    >
       <p className="text-lg font-semibold">{MOTIVO_DE_RECHAZO[codigo]}</p>
       {detalle ? <p className="text-base">{detalle}</p> : null}
       {rechazo.clases ? <LeQuedan clases={rechazo.clases} /> : null}
@@ -105,21 +112,42 @@ function Recuperables({ recuperables }: { recuperables: RecuperablesDelEscaneo }
   );
 }
 
+/** Los colores con los tokens de estado (criterio 104): fondo suave, borde y banda del color del estado; el texto del cuerpo, en azul noche. */
 const ESTILO_COLOR = {
-  verde: { marco: 'bg-emerald-50 text-emerald-950 ring-emerald-400', banda: 'bg-emerald-700 text-white' },
-  rojo: { marco: 'bg-red-50 text-red-950 ring-red-400', banda: 'bg-red-700 text-white' },
-  amarillo: { marco: 'bg-amber-50 text-amber-950 ring-amber-400', banda: 'bg-amber-300 text-amber-950' },
+  verde: { marco: 'border-exito bg-exito-fondo', banda: 'bg-exito' },
+  rojo: { marco: 'border-error bg-error-fondo', banda: 'bg-error' },
+  amarillo: { marco: 'border-atencion bg-atencion-fondo', banda: 'bg-atencion' },
 } as const;
+
+/**
+ * Un número distinto por cada respuesta (el objeto que devuelve la API o que arma `alRegistrar`): es la `key` del ícono. Cada resultado nuevo,
+ * aunque sea del mismo color, vuelve a montar el ícono y repite su animación sin desmontar el `article` (DT-44). Cada objeto conserva su número
+ * mientras se vuelve a dibujar.
+ */
+const NUMERO_DE_RESPUESTA = new WeakMap<object, number>();
+let ultimoNumero = 0;
+
+function numeroDeRespuesta(respuesta: RespuestaDeMarcado): number {
+  let numero = NUMERO_DE_RESPUESTA.get(respuesta);
+  if (numero === undefined) {
+    ultimoNumero += 1;
+    numero = ultimoNumero;
+    NUMERO_DE_RESPUESTA.set(respuesta, numero);
+  }
+  return numero;
+}
 
 function Tarjeta({
   color,
   titulo,
   alumno,
+  claveDelIcono,
   children,
 }: {
   color: keyof typeof ESTILO_COLOR;
   titulo: string;
   alumno: AlumnoDeAsistencia;
+  claveDelIcono: number;
   children: ReactNode;
 }) {
   const estilo = ESTILO_COLOR[color];
@@ -128,21 +156,25 @@ function Tarjeta({
     <article
       aria-label={`Resultado: ${titulo}`}
       data-color={color}
-      className={`overflow-hidden rounded-2xl shadow-sm ring-2 ${estilo.marco}`}
+      className={`overflow-hidden rounded-tarjeta border-2 text-noche shadow-tarjeta ${estilo.marco}`}
     >
-      <h2 className={`px-4 py-3 text-xl font-bold sm:text-2xl ${estilo.banda}`}>{titulo}</h2>
+      <div className={`flex items-center gap-3 px-4 py-3 text-sobre-aqua ${estilo.banda}`}>
+        {/* Decorativo y fuera del `h2`: no cambia el nombre del resultado. Éxito con el check; error con el aspa y la sacudida, en rojo y en amarillo (DT-45). */}
+        <IconoResultado key={claveDelIcono} tipo={color === 'verde' ? 'exito' : 'error'} className="size-11 shrink-0" />
+        <h2 className="text-xl font-bold sm:text-2xl">{titulo}</h2>
+      </div>
       <div className="flex flex-col gap-4 p-4 sm:flex-row sm:p-5">
         {alumno.foto ? (
           <img
             src={alumno.foto}
             alt={`Foto de ${nombre}`}
-            className="h-40 w-32 shrink-0 self-center rounded-lg object-cover ring-1 ring-slate-300 sm:self-start"
+            className="h-40 w-32 shrink-0 self-center rounded-control border border-borde-suave object-cover sm:self-start"
           />
         ) : (
           <div
             role="img"
             aria-label="Foto pendiente"
-            className="flex h-40 w-32 shrink-0 items-center justify-center self-center rounded-lg bg-white p-2 text-center text-sm font-medium text-slate-700 ring-1 ring-slate-300 sm:self-start"
+            className="flex h-40 w-32 shrink-0 items-center justify-center self-center rounded-control border border-borde-suave bg-superficie p-2 text-center text-sm font-medium text-pizarra sm:self-start"
           >
             Foto pendiente
           </div>

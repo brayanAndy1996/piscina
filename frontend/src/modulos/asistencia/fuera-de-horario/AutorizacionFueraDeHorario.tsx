@@ -35,7 +35,11 @@ export function AutorizacionFueraDeHorario({ respuesta, identidad, alRegistrar }
   return (
     <>
       <div>
-        <button type="button" onClick={() => setAbiertaPara(respuesta)} className={ESTILO_BOTON.primario}>
+        <button
+          type="button"
+          onClick={() => setAbiertaPara(respuesta)}
+          className={`${ESTILO_BOTON.primario} w-full sm:w-auto`}
+        >
           Autorizar
         </button>
       </div>

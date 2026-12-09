@@ -153,7 +153,7 @@ export function DialogoAutorizar({ alumno, identidad, alCerrar, alTerminar }: Pr
                     return (
                       <label
                         key={clase.id}
-                        className={`flex min-h-11 items-start gap-3 rounded-control bg-superficie p-3 text-cuerpo ring-1 ring-borde-suave has-[:checked]:ring-2 has-[:checked]:ring-aqua-profundo ${sinCupo ? 'cursor-not-allowed text-texto-desactivado' : 'cursor-pointer text-noche'}`}
+                        className={`flex min-h-11 items-start gap-3 rounded-control border-2 border-separador p-3 text-cuerpo has-[:checked]:border-aqua-profundo has-[:checked]:bg-destacada ${sinCupo ? 'cursor-not-allowed bg-hundido text-texto-desactivado' : 'cursor-pointer bg-superficie text-noche'}`}
                       >
                         <input
                           type="radio"
