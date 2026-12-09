@@ -93,10 +93,11 @@ especificador y el revisor.
 
 ### Pruebas
 
-- [ ] T22 · test-writer · Vitest: `IconoResultado` en la renovación en efectivo y en el cobro de clase particular, con un
+- [x] T22 · test-writer · Vitest: `IconoResultado` en la renovación en efectivo y en el cobro de clase particular, con un
   solo `status` (criterio 84). Si una prueba no protegida falla por estructura, parar y avisar.
-- [ ] T23 · test-writer · `diseno.spec.ts`: las pantallas de la parte 2 (buscador con resultados, ficha, mensualidades,
-  clases particulares) en el bloque de la 021b (criterios 79 a 82).
+- [x] T23 · test-writer · `diseno.spec.ts`: las pantallas de la parte 2 (buscador con resultados, ficha, mensualidades,
+  clases particulares) en el bloque de la 021b (criterios 79 a 82). Escrita; 3 pruebas fallan por defectos de la app (foco
+  fuera de la ventana en la galería de la ficha a 768 y 1280 px y en «Cambiar horario» a 360 px), a corregir en el frontend.
 
 ### Capturas de después, revisión y cierre de la 021b-2
 

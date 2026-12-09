@@ -2,8 +2,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import sharp from 'sharp';
 import { inscribir, llamar, sembrarCapturas, type ResultadoDelSembrado } from '../capturas/sembrar';
+import { conLaAcademia } from './sembrar-evaluaciones';
 
-// Siembra de la E2E de la 021b-1 (`pruebas/diseno.spec.ts`, criterios 79 a 82 y 62): la academia de las capturas (`capturas/sembrar.ts`: administrador, secretaria, caja abierta con un
+// Siembra de la E2E de la 021b (`pruebas/diseno.spec.ts`, criterios 79 a 82 y 62; la parte 2 usa además `exigirDatosDeLaParte2` y `crearClaseParticularPropia`): la academia de las capturas (`capturas/sembrar.ts`: administrador, secretaria, caja abierta con un
 // egreso e ingresos por los tres métodos, un cobro en efectivo con su ticket, solicitudes en sus estados y dos comprobantes por verificar) más una función que crea un comprobante
 // por verificar propio de cada prueba, para aprobarlo o rechazarlo sin tocar los datos que comparten las demás pruebas. Todo con datos inventados.
 
@@ -69,4 +70,60 @@ export async function crearComprobantePropio(
     'subir el comprobante propio',
   );
   return { codigo: solicitud.codigo, monto: encontrada.monto };
+}
+
+/**
+ * Lo que la parte 2 de la 021b (alumnos, mensualidades y clases particulares) necesita del sembrado de las capturas. Si falta algo, la prueba falla con el motivo en vez de
+ * revisar pantallas vacías: un `axe` limpio sobre una ficha sin sus secciones no comprueba lo que dice.
+ */
+export function exigirDatosDeLaParte2(recepcion: Recepcion): void {
+  const delSembrado = [
+    'mensualidad del mes anterior',
+    'clases recuperables',
+    'uso de imagen',
+    'foto 1',
+    'foto 2',
+    'clases particulares',
+  ];
+  const faltan = [
+    recepcion.datos.alumnoARenovarId ? null : 'el alumno sin mensualidad que se puede renovar',
+    ...recepcion.avisos.filter((aviso) => delSembrado.some((parte) => aviso.startsWith(parte))),
+  ].filter((falta) => falta !== null);
+  if (faltan.length > 0) throw new Error(`No se pudo sembrar lo de la parte 2 de la 021b: ${faltan.join(' | ')}`);
+}
+
+/** Una clase particular nueva, autorizada y por cobrar, de la persona sembrada, para cobrarla sin tocar las que comparten las demás pruebas. */
+export async function crearClaseParticularPropia(
+  admin: APIRequestContext,
+  recepcion: Recepcion,
+  diasAdelante: number,
+  horaInicio: string,
+): Promise<{ id: string; precio: string; fecha: string }> {
+  const entrenador = await conLaAcademia(recepcion.base.academiaId, async (cliente) =>
+    cliente.query<{ id: string }>('SELECT id::text AS id FROM usuarios WHERE academia_id = $1::uuid AND dni = $2', [
+      recepcion.base.academiaId,
+      recepcion.datos.cuentas.ENTRENADOR.dni,
+    ]),
+  );
+  const entrenadorId = entrenador.rows[0]?.id;
+  if (!entrenadorId) throw new Error('no se encontró al entrenador sembrado');
+  const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
+    new Date(Date.now() + diasAdelante * 86_400_000),
+  );
+  const creada = await llamar<{ claseParticular: { id: string; precio: string } }>(
+    admin.post('/api/clases-particulares', {
+      data: {
+        claveIdempotencia: randomUUID(),
+        alumnoId: recepcion.datos.segundoAlumnoId,
+        entrenadorId,
+        fecha,
+        horaInicio,
+        duracionMinutos: 60,
+        precio: '55',
+        autorizar: true,
+      },
+    }),
+    'crear la clase particular propia',
+  );
+  return { id: creada.claseParticular.id, precio: creada.claseParticular.precio, fecha };
 }
