@@ -76,10 +76,10 @@ export function DialogoRegenerarQr({ alumnoId, nombre, alCerrar, alRegenerar }: 
   return (
     <Modal titulo="Regenerar el QR" alCerrar={cerrar}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>
         </p>
-        <p role="note" className="rounded-lg bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200">
+        <p role="note" className="rounded-control border border-atencion/30 bg-atencion-fondo p-3 text-atencion">
           El carnet impreso y el QR del celular dejarán de servir; habrá que imprimir uno nuevo.
         </p>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0">

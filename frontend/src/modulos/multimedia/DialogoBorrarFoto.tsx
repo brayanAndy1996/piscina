@@ -40,9 +40,9 @@ export function DialogoBorrarFoto({ foto, nombre, alCerrar, alBorrar }: Propieda
   return (
     <Modal titulo="Borrar la foto" alCerrar={cerrar}>
       <div className="mt-2 space-y-4">
-        <p className="text-slate-700">
+        <p className="text-pizarra">
           ¿Borrar la foto del {formatearFecha(foto.subidaEn)} de{' '}
-          <strong className="break-words text-slate-900">{nombre}</strong>? No se puede deshacer.
+          <strong className="break-words text-noche">{nombre}</strong>? No se puede deshacer.
         </p>
         {errorGeneral && !esErrorDeApi(borrar.error, 404) ? <Alerta>{mensajeDeBorrar(borrar.error)}</Alerta> : null}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

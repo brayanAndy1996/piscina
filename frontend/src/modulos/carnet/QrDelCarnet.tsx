@@ -40,25 +40,19 @@ export function QrDelCarnet({ contenido, className = 'w-56 sm:w-72' }: Propiedad
   const actual = dibujo && dibujo.para === contenido ? dibujo.resultado : null;
   if (actual && 'error' in actual) {
     return (
-      <p role="alert" className="text-sm text-red-700">
+      <p role="alert" className="text-sm font-medium text-error">
         No pudimos dibujar el QR. Descarga el PDF del carnet.
       </p>
     );
   }
   if (!actual) {
-    return (
-      <div
-        role="status"
-        aria-label="Preparando el QR"
-        className={`${className} aspect-square animate-pulse rounded-lg bg-slate-100`}
-      />
-    );
+    return <div role="status" aria-label="Preparando el QR" className={`${className} esqueleto aspect-square`} />;
   }
   return (
     <img
       src={actual.url}
       alt="Código QR del carnet"
-      className={`${className} aspect-square max-w-full rounded-lg border border-slate-200 bg-white`}
+      className={`${className} aspect-square max-w-full rounded-control border border-borde-suave bg-superficie`}
     />
   );
 }

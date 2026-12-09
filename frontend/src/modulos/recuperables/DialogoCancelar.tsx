@@ -67,8 +67,8 @@ export function DialogoCancelar({ alumnoId, nombre, habilitacion, recuperacion, 
   return (
     <Modal titulo="Cancelar recuperación" alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>. Recuperación del{' '}
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>. Recuperación del{' '}
           {recuperacionEnTexto(recuperacion)}. Al cancelarla, el lugar en la clase se libera y la clase vuelve a estar
           disponible en las clases recuperables de {formatearMes(habilitacion.mesOrigen)}.
         </p>

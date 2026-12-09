@@ -1,7 +1,7 @@
 import type { ConsentimientoImagen } from '@aquagestion/contratos';
 import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, Aviso, ESTILO_BOTON, Insignia, Modal } from '../../componentes/ui';
+import { Alerta, Aviso, Cargando, ESTILO_BOTON, Insignia, Modal } from '../../componentes/ui';
 import { formatearFecha } from '../../lib/fechas';
 import { useUsuario } from '../sesion/contexto';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
@@ -9,7 +9,7 @@ import { useConsentimientoImagen, useFotosDelAlumno, useRegistrarConsentimientoI
 import { mensajeDeConsentimiento, mensajeDeLaConsulta } from './mensajes';
 import { veFotosDeTodos } from './permisos';
 
-const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
+const ESTILO_SECCION = 'space-y-3 seccion p-4 sm:p-6';
 
 type Vigente = ConsentimientoImagen['vigente'];
 
@@ -59,16 +59,16 @@ function DialogoUsoDeImagen({ alumnoId, nombre, aceptado, esMenor, fotos, alCerr
   return (
     <Modal titulo={aceptado ? 'Registrar autorización' : 'Registrar revocación'} alCerrar={cerrar}>
       <div className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>
         </p>
         {aceptado ? (
-          <p className="text-slate-800">
+          <p className="text-noche">
             Confirma que {esMenor ? `el apoderado de ${nombre}` : nombre} firmó en recepción la autorización de uso de
             imagen. Desde ahora el entrenador puede subir sus fotos.
           </p>
         ) : (
-          <p role="note" className="rounded-lg bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200">
+          <p role="note" className="rounded-control border border-atencion/30 bg-atencion-fondo p-3 text-atencion">
             {avisoDeRevocacion(nombre, fotos)}
           </p>
         )}
@@ -113,7 +113,7 @@ export function SeccionUsoDeImagen({ alumnoId, nombre }: { alumnoId: string; nom
     if (consulta.isError && esErrorDeApi(consulta.error, 401)) return null;
     return (
       <section aria-labelledby={id} className={ESTILO_SECCION}>
-        <h2 id={id} className="text-xl font-semibold text-slate-900">
+        <h2 id={id} className="titulo-seccion">
           Uso de imagen
         </h2>
         {consulta.isError ? (
@@ -126,9 +126,7 @@ export function SeccionUsoDeImagen({ alumnoId, nombre }: { alumnoId: string; nom
             )}
           </>
         ) : (
-          <p role="status" className="text-slate-700">
-            Cargando el uso de imagen…
-          </p>
+          <Cargando texto="Cargando el uso de imagen…" />
         )}
       </section>
     );
@@ -140,22 +138,22 @@ export function SeccionUsoDeImagen({ alumnoId, nombre }: { alumnoId: string; nom
 
   return (
     <section aria-labelledby={id} className={ESTILO_SECCION}>
-      <h2 id={id} className="text-xl font-semibold text-slate-900">
+      <h2 id={id} className="titulo-seccion">
         Uso de imagen
       </h2>
       {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
         <Alerta>No pudimos actualizar el uso de imagen. Lo que ves puede estar desactualizado.</Alerta>
       ) : null}
       {hecho ? (
-        <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-control border border-exito/30 bg-exito-fondo p-3 text-exito">
           {hecho}
         </p>
       ) : null}
-      <p className="flex flex-wrap items-center gap-2 text-lg font-medium text-slate-900">
+      <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-noche">
         <span>Uso de imagen: {autorizado ? 'autorizado' : 'no autorizado'}</span>
         <Insignia color={autorizado ? 'verde' : 'gris'}>{autorizado ? 'Autorizado' : 'Sin autorización'}</Insignia>
       </p>
-      <p className="break-words text-slate-800">
+      <p className="break-words text-noche">
         {vigente === null
           ? 'Todavía no se registró nada.'
           : vigente.aceptado
@@ -163,7 +161,7 @@ export function SeccionUsoDeImagen({ alumnoId, nombre }: { alumnoId: string; nom
             : `Revocado: ${detalleDelVigente(vigente)}`}
       </p>
       {esMenor ? (
-        <p className="text-sm text-slate-700">Es menor de edad: la autorización la firma su apoderado en recepción.</p>
+        <p className="text-sm text-pizarra">Es menor de edad: la autorización la firma su apoderado en recepción.</p>
       ) : null}
       {autorizado ? null : <Aviso>Sin autorización, el entrenador no puede subir fotos de {nombre}.</Aviso>}
       <div className="flex flex-col gap-2 sm:flex-row">

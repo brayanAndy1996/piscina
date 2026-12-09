@@ -66,8 +66,8 @@ export function DialogoAnular({ alumnoId, nombre, habilitacion, alCerrar, alTerm
   return (
     <Modal titulo="Anular clases recuperables" alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>. Habilitación de{' '}
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>. Habilitación de{' '}
           {clasesEnTexto(habilitacion.cantidad)} de {formatearMes(habilitacion.mesOrigen)}, con fecha límite{' '}
           {formatearFechaCalendario(habilitacion.fechaLimite)}. Al anularla, el alumno ya no podrá usarlas y las clases
           no usadas de ese mes se podrán habilitar de nuevo.

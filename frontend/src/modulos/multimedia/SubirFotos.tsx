@@ -39,7 +39,7 @@ interface Foto {
 }
 
 const ESTILO_ENTRADA =
-  'mt-1 block w-full min-h-11 rounded-lg bg-white px-3 py-2 text-base text-slate-900 ring-1 ring-slate-300 file:mr-3 file:rounded-md file:border-0 file:bg-sky-100 file:px-3 file:py-1.5 file:text-sky-900';
+  'mt-1.5 block min-h-11 w-full rounded-control border border-borde-campo bg-campo px-3.5 py-2 text-base font-medium text-noche shadow-campo file:mr-3 file:rounded-control file:border-0 file:bg-hundido file:px-3 file:py-1.5 file:font-semibold file:text-noche';
 
 const TEXTO_DEL_ESTADO: Readonly<Record<EstadoDeLaFoto, string>> = {
   espera: 'En espera',
@@ -194,7 +194,7 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
       <fieldset disabled={ocupado} className="min-w-0 space-y-3">
         <legend className="sr-only">Subir fotos</legend>
         <div>
-          <label htmlFor={idEntrada} className="block text-sm font-medium text-slate-800">
+          <label htmlFor={idEntrada} className="block text-etiqueta font-semibold text-noche">
             Subir fotos
           </label>
           <input
@@ -206,13 +206,13 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
             aria-describedby={`${idEntrada}-ayuda`}
             className={ESTILO_ENTRADA}
           />
-          <p id={`${idEntrada}-ayuda`} className="mt-1 text-sm text-slate-600">
+          <p id={`${idEntrada}-ayuda`} className="mt-1 text-etiqueta text-pizarra">
             Fotos JPG o PNG, de la galería o de la cámara. Las muy grandes se achican antes de subirlas.
           </p>
         </div>
         {/* En el celular, un acceso directo a la cámara; en una PC no hace falta (el selector de arriba ya la ofrece). */}
         <div className="hidden pointer-coarse:block">
-          <label htmlFor={idCamara} className="block text-sm font-medium text-slate-800">
+          <label htmlFor={idCamara} className="block text-etiqueta font-semibold text-noche">
             Tomar una foto
           </label>
           <input
@@ -233,8 +233,8 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
       {cola.length > 0 ? (
         <ul aria-label="Fotos por subir" className="space-y-2">
           {cola.map((foto) => (
-            <li key={foto.local} className="space-y-2 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
-              <p className="break-words font-medium text-slate-900">{foto.archivo.name}</p>
+            <li key={foto.local} className="space-y-2 rounded-control border border-separador bg-suave p-3">
+              <p className="break-words font-medium text-noche">{foto.archivo.name}</p>
               {foto.estado === 'error' ? (
                 <>
                   <Alerta>{foto.error}</Alerta>
@@ -262,7 +262,7 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
                   </div>
                 </>
               ) : (
-                <p role="status" className="text-sm text-slate-700">
+                <p role="status" className="text-sm text-pizarra">
                   {TEXTO_DEL_ESTADO[foto.estado]}
                 </p>
               )}
@@ -272,7 +272,7 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
       ) : null}
 
       {resumen ? (
-        <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-control border border-exito/30 bg-exito-fondo p-3 text-exito">
           {resumen}
         </p>
       ) : null}

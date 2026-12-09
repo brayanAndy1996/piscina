@@ -1,7 +1,7 @@
 import type { ClaseRecuperable, RecuperacionAgendada, RecuperablesDelAlumno } from '@aquagestion/contratos';
 import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { formatearFechaCalendario, formatearFechaHora, formatearMes } from '../../lib/fechas';
 import { recuperacionEnTexto } from '../cierres/etiquetas';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -20,16 +20,16 @@ interface Propiedades {
   puedeHabilitar: boolean;
 }
 
-const ESTILO_SECCION = 'space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
+const ESTILO_SECCION = 'seccion space-y-4 p-4 sm:p-6';
 
 function TextoDelMesAnterior({ mesAnterior }: { mesAnterior: RecuperablesDelAlumno['mesAnterior'] }) {
   if (mesAnterior === null) {
-    return <p className="text-slate-800">No tuvo una mensualidad el mes anterior.</p>;
+    return <p className="text-noche">No tuvo una mensualidad el mes anterior.</p>;
   }
   const mes = formatearMes(mesAnterior.mes);
   return (
-    <p className="text-slate-800">
-      <span className="font-medium text-slate-900">Mes anterior ({mes}):</span> usó {mesAnterior.clasesUsadas} de{' '}
+    <p className="text-noche">
+      <span className="font-medium text-noche">Mes anterior ({mes}):</span> usó {mesAnterior.clasesUsadas} de{' '}
       {mesAnterior.clasesTotales} clases · no usó {mesAnterior.noUsadas}.
     </p>
   );
@@ -54,7 +54,7 @@ function AgendadasDeLaHabilitacion({
   if (habilitacion.estadoVisible === 'ANULADA') return null;
   if (!consulta.data) {
     if (!consulta.isError || esErrorDeApi(consulta.error, 401)) {
-      return <p className="text-sm text-slate-700">Cargando las recuperaciones agendadas…</p>;
+      return <Cargando texto="Cargando las recuperaciones agendadas…" rol={null} variante="linea" textoVisible />;
     }
     return (
       <div className="space-y-2">
@@ -69,7 +69,7 @@ function AgendadasDeLaHabilitacion({
   if (agendadas.length === 0) return null;
   return (
     <div className="space-y-2 pt-1">
-      <p className="text-sm font-medium text-slate-900">Recuperaciones agendadas</p>
+      <p className="text-sm font-medium text-noche">Recuperaciones agendadas</p>
       <ul aria-label={`Recuperaciones agendadas de ${mes}`} className="space-y-2">
         {agendadas.map((agendada) => {
           const estado = INSIGNIA_ESTADO_AGENDADA[agendada.estadoVisible];
@@ -78,9 +78,9 @@ function AgendadasDeLaHabilitacion({
               key={agendada.id}
               data-testid="recuperacion-agendada"
               data-estado={agendada.estadoVisible}
-              className="flex flex-col gap-2 rounded-lg bg-white p-3 ring-1 ring-sky-100 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-control border border-separador bg-superficie p-3 sm:flex-row sm:items-center sm:justify-between"
             >
-              <p className="flex flex-wrap items-center gap-2 text-slate-900">
+              <p className="flex flex-wrap items-center gap-2 text-noche">
                 <span className="font-medium">{recuperacionEnTexto(agendada)}</span>
                 <Insignia color={estado.color}>{estado.texto}</Insignia>
               </p>
@@ -124,10 +124,10 @@ function Habilitacion({
     <li
       data-testid="clase-recuperable"
       data-estado={habilitacion.estadoVisible}
-      className="space-y-1 rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100"
+      className="space-y-1 rounded-control border border-separador bg-suave p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
+        <p className="flex flex-wrap items-center gap-2 font-medium text-noche">
           <span>
             {clasesEnTexto(habilitacion.cantidad)} de {mes}
           </span>
@@ -156,18 +156,18 @@ function Habilitacion({
           ) : null}
         </div>
       </div>
-      <p className="text-slate-800">
+      <p className="text-noche">
         Usadas: {habilitacion.usadas} · Disponibles: {habilitacion.disponibles}
       </p>
-      <p className="text-slate-800">
+      <p className="text-noche">
         {textoDelVencimiento(habilitacion.estadoVisible, formatearFechaCalendario(habilitacion.fechaLimite))}
       </p>
-      <p className="break-words text-slate-800">Motivo: {habilitacion.motivo}</p>
-      <p className="break-words text-sm text-slate-700">
+      <p className="break-words text-noche">Motivo: {habilitacion.motivo}</p>
+      <p className="break-words text-sm text-pizarra">
         Autorizó {autorizadoPor.nombres} {autorizadoPor.apellidos} el {formatearFechaHora(habilitacion.autorizadoEn)}.
       </p>
       {anulacion ? (
-        <p className="break-words text-sm text-slate-700">
+        <p className="break-words text-sm text-pizarra">
           Anulada el {formatearFechaHora(anulacion.en)}. Motivo de la anulación: {anulacion.motivo}
         </p>
       ) : null}
@@ -199,7 +199,7 @@ export function SeccionRecuperables({ alumnoId, nombre, puedeHabilitar }: Propie
   return (
     <section aria-labelledby={idTitulo} className={ESTILO_SECCION}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+        <h2 id={idTitulo} className="titulo-seccion">
           Clases recuperables
         </h2>
         {puedeHabilitar && datos && mesAnterior?.habilitable ? (
@@ -217,7 +217,7 @@ export function SeccionRecuperables({ alumnoId, nombre, puedeHabilitar }: Propie
       </div>
 
       {hecho ? (
-        <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-control border border-exito/30 bg-exito-fondo px-3 py-2 text-exito">
           {hecho}
         </p>
       ) : null}
@@ -229,7 +229,7 @@ export function SeccionRecuperables({ alumnoId, nombre, puedeHabilitar }: Propie
           ) : null}
           <TextoDelMesAnterior mesAnterior={mesAnterior} />
           {datos.claseRecuperables.length === 0 ? (
-            <p className="text-slate-800">Todavía no hay clases recuperables habilitadas.</p>
+            <p className="text-noche">Todavía no hay clases recuperables habilitadas.</p>
           ) : (
             <ul aria-label="Clases recuperables habilitadas" className="space-y-3">
               {datos.claseRecuperables.map((habilitacion) => (
@@ -267,9 +267,7 @@ export function SeccionRecuperables({ alumnoId, nombre, puedeHabilitar }: Propie
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando las clases recuperables…
-        </p>
+        <Cargando texto="Cargando las clases recuperables…" />
       )}
 
       {habilitando && datos && mesAnterior ? (

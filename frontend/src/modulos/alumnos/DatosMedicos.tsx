@@ -10,10 +10,10 @@ function Dato({ etiqueta, valor, destacado = false }: { etiqueta: string; valor:
   const hayValor = tieneTextoVisible(valor);
   return (
     <div className="min-w-0">
-      <dt className="text-sm font-medium text-amber-950">{etiqueta}</dt>
+      <dt className="text-etiqueta font-semibold text-atencion">{etiqueta}</dt>
       <dd
         className={`break-words whitespace-pre-line ${
-          !hayValor ? 'text-slate-700' : destacado ? 'text-lg font-semibold text-slate-900' : 'text-slate-900'
+          !hayValor ? 'text-pizarra' : destacado ? 'text-lg font-bold text-noche' : 'text-noche'
         }`}
       >
         {hayValor ? valor : TEXTO_SIN_DATOS}
@@ -30,12 +30,15 @@ function Dato({ etiqueta, valor, destacado = false }: { etiqueta: string; valor:
 export function DatosMedicos({ ficha }: { ficha: FichaMedicaVisible | null }) {
   const idTitulo = useId();
   return (
-    <section aria-labelledby={idTitulo} className="space-y-3 rounded-2xl bg-amber-50 p-4 ring-2 ring-amber-300 sm:p-6">
-      <h2 id={idTitulo} className="text-xl font-semibold text-amber-950">
+    <section
+      aria-labelledby={idTitulo}
+      className="space-y-3 rounded-tarjeta border-2 border-atencion bg-atencion-fondo p-4 sm:p-6"
+    >
+      <h2 id={idTitulo} className="titulo-seccion">
         Datos médicos
       </h2>
       {ficha === null ? (
-        <p className="text-slate-800">{TEXTO_SIN_FICHA}</p>
+        <p className="text-noche">{TEXTO_SIN_FICHA}</p>
       ) : (
         <>
           <dl className="grid gap-3 sm:grid-cols-3">
@@ -47,13 +50,13 @@ export function DatosMedicos({ ficha }: { ficha: FichaMedicaVisible | null }) {
             <Dato etiqueta="Tipo de sangre" valor={NOMBRE_TIPO_SANGRE[ficha.tipoSangre]} />
             <Dato etiqueta="Seguro" valor={ficha.seguro} />
             <div className="min-w-0 sm:col-span-2">
-              <dt className="text-sm font-medium text-amber-950">Contacto de emergencia</dt>
-              <dd className="break-words text-slate-900">
+              <dt className="text-etiqueta font-semibold text-atencion">Contacto de emergencia</dt>
+              <dd className="break-words text-noche">
                 {ficha.contactoEmergencia.nombre}
                 {' · '}
                 <a
                   href={enlaceTelefono(ficha.contactoEmergencia.telefono)}
-                  className="inline-flex min-h-11 items-center text-sky-800 underline"
+                  className="inline-flex min-h-11 items-center rounded-control font-semibold text-aqua-oscuro underline"
                 >
                   {ficha.contactoEmergencia.telefono}
                 </a>

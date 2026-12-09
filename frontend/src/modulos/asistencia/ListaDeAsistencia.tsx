@@ -27,9 +27,9 @@ function textoDeLlegada(registro: RegistroDeAsistencia, mostrarOrigen: boolean):
 
 function Total({ etiqueta, valor }: { etiqueta: string; valor: string | number }) {
   return (
-    <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
-      <dt className="text-sm text-slate-700">{etiqueta}</dt>
-      <dd className="text-2xl font-semibold text-slate-900">{valor}</dd>
+    <div className="hundido p-3">
+      <dt className="text-sm text-pizarra">{etiqueta}</dt>
+      <dd className="text-2xl font-extrabold tabular-nums text-noche">{valor}</dd>
     </div>
   );
 }
@@ -57,11 +57,11 @@ export function ListaDeAsistencia({
         <Total etiqueta="Faltas" valor={faltas} />
         <Total etiqueta="Clases restantes" valor={datos.matricula ? datos.matricula.clasesRestantes : '—'} />
       </dl>
-      {datos.matricula === null ? <p className="text-sm text-slate-600">{sinMensualidad}</p> : null}
+      {datos.matricula === null ? <p className="text-sm text-pizarra">{sinMensualidad}</p> : null}
       {datos.registros.length === 0 ? (
-        <p className="text-slate-700">No hay asistencias ni faltas en {formatearMes(mes)}.</p>
+        <p className="text-pizarra">No hay asistencias ni faltas en {formatearMes(mes)}.</p>
       ) : (
-        <ul aria-label={`Asistencia de ${formatearMes(mes)}`} className="divide-y divide-slate-200">
+        <ul aria-label={`Asistencia de ${formatearMes(mes)}`} className="divide-y divide-separador">
           {datos.registros.map((registro) => {
             const etiqueta =
               registro.tipo === 'FALTA' ? ETIQUETA_REGISTRO.FALTA : ETIQUETA_REGISTRO[registro.estadoLlegada];
@@ -72,10 +72,10 @@ export function ListaDeAsistencia({
                 className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="font-medium text-slate-900">
+                  <p className="font-medium text-noche">
                     {NOMBRE_DIA[diaDeLaSemanaDeFecha(registro.fecha)]} {formatearFechaCalendario(registro.fecha)}
                   </p>
-                  <p className="text-sm text-slate-700">
+                  <p className="text-sm text-pizarra">
                     Clase de {registro.clase.horaInicio} a {registro.clase.horaFin}
                     {registro.recuperacion
                       ? ` · Recupera la clase cerrada del ${diaYMesCorto(registro.recuperacion.fechaCerrada)}`
@@ -91,7 +91,7 @@ export function ListaDeAsistencia({
                   ) : null}
                   <Insignia color={color}>{etiqueta}</Insignia>
                   {registro.tipo === 'ASISTENCIA' ? (
-                    <span className="text-sm text-slate-700">{textoDeLlegada(registro, mostrarOrigen)}</span>
+                    <span className="text-sm text-pizarra">{textoDeLlegada(registro, mostrarOrigen)}</span>
                   ) : null}
                 </div>
               </li>

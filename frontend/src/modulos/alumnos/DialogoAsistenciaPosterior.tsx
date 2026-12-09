@@ -126,10 +126,10 @@ export function DialogoAsistenciaPosterior({ alumnoId, nombre, mes, faltas, alCe
   return (
     <Modal titulo="Registrar asistencia posterior" alCerrar={cerrar}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>
         </p>
-        <p role="note" className="text-sm text-slate-600">
+        <p role="note" className="text-sm text-pizarra">
           Para una clase de este mes que ya terminó. Descuenta una clase de su mensualidad y, si tenía falta ese día, la
           cubre.
         </p>

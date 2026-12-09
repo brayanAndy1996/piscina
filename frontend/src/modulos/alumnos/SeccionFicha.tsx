@@ -2,7 +2,7 @@ import { NOMBRE_GRADO_COLEGIO, NOMBRE_NIVEL, NOMBRE_PARENTESCO } from '@aquagest
 import { useId, type ReactNode } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { enlaceTelefono } from '../../componentes/Telefono';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
@@ -11,11 +11,14 @@ import { useAlPerderSesion } from '../sesion/hooks';
 import { DatosMedicos, TEXTO_SIN_DATOS } from './DatosMedicos';
 import { useFichaDelPersonal } from './hooks';
 
-const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
+const ESTILO_SECCION = 'tarjeta space-y-3 p-4 sm:p-6';
 
 function Telefono({ numero }: { numero: string }) {
   return (
-    <a href={enlaceTelefono(numero)} className="inline-flex min-h-11 items-center text-sky-800 underline">
+    <a
+      href={enlaceTelefono(numero)}
+      className="inline-flex min-h-11 items-center rounded-control font-semibold text-aqua-profundo underline hover:text-aqua-oscuro"
+    >
       {numero}
     </a>
   );
@@ -25,7 +28,7 @@ function Lista({ titulo, children }: { titulo: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className={ESTILO_SECCION}>
-      <h3 id={id} className="text-lg font-semibold text-slate-900">
+      <h3 id={id} className="titulo-tarjeta">
         {titulo}
       </h3>
       <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[auto_1fr]">{children}</dl>
@@ -36,8 +39,8 @@ function Lista({ titulo, children }: { titulo: string; children: ReactNode }) {
 function Fila({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
     <>
-      <dt className="text-sm font-medium text-slate-700 sm:text-base">{etiqueta}</dt>
-      <dd className="min-w-0 break-words text-slate-900">{children}</dd>
+      <dt className="text-etiqueta font-semibold text-pizarra">{etiqueta}</dt>
+      <dd className="min-w-0 break-words text-noche">{children}</dd>
     </>
   );
 }
@@ -53,8 +56,8 @@ export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
   const ficha = consulta.data;
 
   return (
-    <section aria-labelledby={idTitulo} className="space-y-4">
-      <h2 id={idTitulo} className="text-2xl font-semibold text-slate-900">
+    <section aria-labelledby={idTitulo} className="flex flex-col gap-4">
+      <h2 id={idTitulo} className="titulo-seccion">
         Ficha
       </h2>
       {ficha ? (
@@ -63,37 +66,39 @@ export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
             <Alerta>No pudimos actualizar la ficha. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           <DatosMedicos ficha={ficha.fichaMedica} />
-          <Lista titulo="Datos personales">
-            <Fila etiqueta="DNI">{ficha.alumno.dni}</Fila>
-            <Fila etiqueta="Fecha de nacimiento">{formatearFechaCalendario(ficha.alumno.fechaNacimiento)}</Fila>
-            <Fila etiqueta="Edad">
-              {textoDeEdad(ficha.alumno.edad)}
-              {ficha.alumno.esMenor ? ' · Menor de edad' : ''}
-            </Fila>
-            <Fila etiqueta="Teléfono">
-              <Telefono numero={ficha.alumno.telefono} />
-            </Fila>
-            <Fila etiqueta="Correo">{ficha.alumno.correo ?? TEXTO_SIN_DATOS}</Fila>
-            <Fila etiqueta="Dirección">{ficha.alumno.direccion ?? TEXTO_SIN_DATOS}</Fila>
-            <Fila etiqueta="Grado del colegio">
-              {ficha.alumno.gradoColegio ? NOMBRE_GRADO_COLEGIO[ficha.alumno.gradoColegio] : TEXTO_SIN_DATOS}
-            </Fila>
-            <Fila etiqueta="Nivel">{NOMBRE_NIVEL[ficha.alumno.nivel]}</Fila>
-            <Fila etiqueta="Estado">{ETIQUETA_ESTADO_ALUMNO[ficha.alumno.estado]}</Fila>
-          </Lista>
-          {ficha.apoderado ? (
-            <Lista titulo="Apoderado">
-              <Fila etiqueta="Nombre">
-                {ficha.apoderado.nombres} {ficha.apoderado.apellidos}
+          <div className={ficha.apoderado ? 'grid gap-4 lg:grid-cols-2 lg:items-start' : 'grid gap-4'}>
+            <Lista titulo="Datos personales">
+              <Fila etiqueta="DNI">{ficha.alumno.dni}</Fila>
+              <Fila etiqueta="Fecha de nacimiento">{formatearFechaCalendario(ficha.alumno.fechaNacimiento)}</Fila>
+              <Fila etiqueta="Edad">
+                {textoDeEdad(ficha.alumno.edad)}
+                {ficha.alumno.esMenor ? ' · Menor de edad' : ''}
               </Fila>
-              <Fila etiqueta="Parentesco">{NOMBRE_PARENTESCO[ficha.apoderado.parentesco]}</Fila>
-              <Fila etiqueta="DNI">{ficha.apoderado.dni}</Fila>
               <Fila etiqueta="Teléfono">
-                <Telefono numero={ficha.apoderado.telefono} />
+                <Telefono numero={ficha.alumno.telefono} />
               </Fila>
-              <Fila etiqueta="Correo">{ficha.apoderado.correo ?? TEXTO_SIN_DATOS}</Fila>
+              <Fila etiqueta="Correo">{ficha.alumno.correo ?? TEXTO_SIN_DATOS}</Fila>
+              <Fila etiqueta="Dirección">{ficha.alumno.direccion ?? TEXTO_SIN_DATOS}</Fila>
+              <Fila etiqueta="Grado del colegio">
+                {ficha.alumno.gradoColegio ? NOMBRE_GRADO_COLEGIO[ficha.alumno.gradoColegio] : TEXTO_SIN_DATOS}
+              </Fila>
+              <Fila etiqueta="Nivel">{NOMBRE_NIVEL[ficha.alumno.nivel]}</Fila>
+              <Fila etiqueta="Estado">{ETIQUETA_ESTADO_ALUMNO[ficha.alumno.estado]}</Fila>
             </Lista>
-          ) : null}
+            {ficha.apoderado ? (
+              <Lista titulo="Apoderado">
+                <Fila etiqueta="Nombre">
+                  {ficha.apoderado.nombres} {ficha.apoderado.apellidos}
+                </Fila>
+                <Fila etiqueta="Parentesco">{NOMBRE_PARENTESCO[ficha.apoderado.parentesco]}</Fila>
+                <Fila etiqueta="DNI">{ficha.apoderado.dni}</Fila>
+                <Fila etiqueta="Teléfono">
+                  <Telefono numero={ficha.apoderado.telefono} />
+                </Fila>
+                <Fila etiqueta="Correo">{ficha.apoderado.correo ?? TEXTO_SIN_DATOS}</Fila>
+              </Lista>
+            ) : null}
+          </div>
         </>
       ) : consulta.isError ? (
         esErrorDeApi(consulta.error, 401) ? null : (
@@ -111,9 +116,7 @@ export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando la ficha…
-        </p>
+        <Cargando texto="Cargando la ficha…" />
       )}
     </section>
   );
