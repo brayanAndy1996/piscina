@@ -12,7 +12,8 @@ import {
   useSesionPlataforma,
 } from './hooks';
 import { mensajeGeneral } from '../../lib/errores';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Distintivo } from '../../componentes/Distintivo';
+import { Alerta, Cargando, ESTILO_BOTON, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { useNavigate } from 'react-router';
 
 type Accion =
@@ -35,12 +36,17 @@ export function PaginaAcademias() {
   }
 
   return (
-    <div className="min-h-screen bg-sky-50">
-      <header className="bg-white shadow-sm ring-1 ring-sky-100">
+    <div className="min-h-screen">
+      <header className="bg-superficie shadow-tarjeta">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-          <div className="min-w-0">
-            <p className="text-lg font-semibold text-sky-900">AquaGestión · Plataforma</p>
-            {sesion.data ? <p className="truncate text-sm text-slate-600">{sesion.data.superadmin.correo}</p> : null}
+          <div className="flex min-w-0 items-center gap-3">
+            <Distintivo />
+            <div className="min-w-0">
+              <p className="text-lg leading-tight font-bold text-noche">AquaGestión · Plataforma</p>
+              {sesion.data ? (
+                <p className="truncate text-etiqueta text-pizarra">{sesion.data.superadmin.correo}</p>
+              ) : null}
+            </div>
           </div>
           <button type="button" onClick={cerrarSesion} disabled={cerrar.isPending} className={ESTILO_BOTON.secundario}>
             {cerrar.isPending ? 'Cerrando…' : 'Cerrar sesión'}
@@ -50,7 +56,7 @@ export function PaginaAcademias() {
 
       <main className="mx-auto max-w-4xl px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold text-slate-900">Academias</h1>
+          <h1 className="titulo-pagina">Academias</h1>
           <button type="button" onClick={() => setAccion({ tipo: 'nueva' })} className={ESTILO_BOTON.primario}>
             Nueva academia
           </button>
@@ -95,11 +101,7 @@ interface PropiedadesLista {
 
 function ListaAcademias({ consulta, alSuspender, alReactivar, alAdministradores }: PropiedadesLista) {
   if (consulta.isPending) {
-    return (
-      <p role="status" className="text-slate-600">
-        Cargando academias…
-      </p>
-    );
+    return <Cargando texto="Cargando academias…" textoVisible />;
   }
   if (consulta.isError) {
     return (
@@ -113,15 +115,15 @@ function ListaAcademias({ consulta, alSuspender, alReactivar, alAdministradores 
   }
   if (consulta.data.length === 0) {
     return (
-      <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+      <p className="tarjeta p-6 text-center text-pizarra">
         Todavía no hay academias. Crea la primera con «Nueva academia».
       </p>
     );
   }
   return (
     <ul className="space-y-3">
-      {consulta.data.map((academia) => (
-        <li key={academia.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+      {consulta.data.map((academia, posicion) => (
+        <li key={academia.id} className="tarjeta animate-entrar p-4" style={retrasoEscalonado(posicion)}>
           <FilaAcademia
             academia={academia}
             alSuspender={alSuspender}
@@ -147,22 +149,16 @@ function FilaAcademia({ academia, alSuspender, alReactivar, alAdministradores }:
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="min-w-0 break-words text-lg font-semibold text-slate-900">{academia.nombre}</h2>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-sm font-medium ${
-              suspendida ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
-            }`}
-          >
-            {suspendida ? 'Suspendida' : 'Activa'}
-          </span>
+          <h2 className="titulo-tarjeta min-w-0 break-words">{academia.nombre}</h2>
+          <Insignia color={suspendida ? 'ambar' : 'verde'}>{suspendida ? 'Suspendida' : 'Activa'}</Insignia>
         </div>
-        <p className="mt-1 break-all text-sm text-slate-700">
+        <p className="mt-1 text-sm break-all text-pizarra">
           <span className="font-mono">{academia.nombreCorto}</span>
           <span aria-hidden="true"> · </span>
           <span>Creada el {formatearFecha(academia.creadaEn)}</span>
         </p>
         {suspendida ? (
-          <p className="mt-1 break-words text-sm text-amber-900">
+          <p className="mt-1 text-sm break-words text-atencion">
             {academia.suspendidaEn ? `Suspendida el ${formatearFecha(academia.suspendidaEn)}. ` : null}
             {academia.motivoSuspension ? `Motivo: ${academia.motivoSuspension}` : null}
           </p>
@@ -191,7 +187,7 @@ function FilaAcademia({ academia, alSuspender, alReactivar, alAdministradores }:
             type="button"
             onClick={() => alSuspender(academia)}
             aria-label={`Suspender ${academia.nombre}`}
-            className={ESTILO_BOTON.secundario}
+            className={ESTILO_BOTON.peligro}
           >
             Suspender
           </button>
