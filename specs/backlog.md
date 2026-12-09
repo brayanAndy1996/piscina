@@ -434,7 +434,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 017 | Días de cierre y recuperación | En parte | ✅ |
 | 018 | Clases recuperables y agenda de recuperación | En parte | ✅ |
 | 019 | Pagos a entrenadores | En parte | ✅ |
-| 020 | Asistencia autorizada en otro horario | En parte | 🟨 |
+| 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
 | 022 | Logo de la academia | En parte | ⬜ |
 
@@ -575,7 +575,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       `AAAA-MM` repetida en el frontend, y el aviso de DR-6, que acepta `0000-01`. V-9: la celda «Sin comprobante» del pago en el
       PDF del cierre. V-11: `hoy` fijo al abrir el diálogo.
 - **020:** HU-38, RN-30. Lo crítico: aforo y descuento del plan.
-  - Estado: implementada el 08/12/2026, en PR y pendiente de unir, en [`specs/020-asistencia-otro-horario/`](020-asistencia-otro-horario/spec.md). Spec aprobada por Bryan ese día (DR-1 a DR-12, tal como se propusieron; DT-1 a DT-17 de `plan.md`), y pruebas protegidas A1 a A6, también aprobadas ese día. Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](020-asistencia-otro-horario/rondas.md)). Suite completa en verde: Vitest, 27 163 pruebas pasan y 96 se omiten; E2E, 154. La 020 queda en 🟨 (sin ✅): el ✅ va al unir su PR.
+  - Estado: unida a `main` el 09/12/2026 en el [PR #44](https://github.com/brayanAndy1996/piscina/pull/44) (`b537b6f`), con la integración continua en verde. Implementada el 08/12/2026, en [`specs/020-asistencia-otro-horario/`](020-asistencia-otro-horario/spec.md). Spec aprobada por Bryan ese día (DR-1 a DR-12, tal como se propusieron; DT-1 a DT-17 de `plan.md`), y pruebas protegidas A1 a A6, también aprobadas ese día. Una ronda adversarial sin fallas críticas ni altas ([`rondas.md`](020-asistencia-otro-horario/rondas.md)). Suite completa en verde: Vitest, 27 163 pruebas pasan y 96 se omiten; E2E, 154.
   - **Deuda de la 020** (ataque y revisión; las medias y las bajas no abren ronda, D-31):
     - **R1-1 (ronda 1, baja).** Un alumno autorizado hoy en C cuenta dos veces si ese mismo día se cambia su horario a C: el cambio responde `SIN_CUPO` aunque cabría. Es conservador: nunca deja pasar el aforo, y se resuelve a medianoche. Arreglo posible: en `contarExcepcionesPorFecha` no contar la `FUERA_HORARIO` de un alumno cuya matrícula del mes ya incluye la clase.
     - **R1-2 (ronda 1, baja, sin reproducir).** Tras un error de red, el diálogo conserva la clave (DT-11) aunque cambie la clase elegida; si el primer envío se registró, el segundo recibe `CLAVE_YA_USADA`. No duplica nada. Arreglo posible: clave nueva al cambiar la clase o el motivo.
