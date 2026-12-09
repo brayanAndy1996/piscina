@@ -35,6 +35,12 @@ export interface DatosDeCapturas {
   cierreId: string | null;
   /** El token del enlace de seguimiento de una solicitud real. */
   tokenSeguimiento: string | null;
+  /** El mes (`AAAA-MM`) de la asistencia autorizada fuera de horario de la alumna: el anterior al de hoy en Lima (021c, criterio 118). `null` si no se pudo sembrar. */
+  mesDeLaAutorizada: string | null;
+  /** El DNI de un alumno activo sin mensualidad de este mes: al marcarlo, el resultado es el rojo «No puede ingresar» (021c). `null` si no se pudo sembrar. */
+  dniDelAlumnoSinMensualidad: string | null;
+  /** El DNI de un alumno con mensualidad cuya clase cae en otro día de la semana que hoy: al marcarlo, el resultado es el amarillo `FUERA_DE_HORARIO` con «Autorizar» (021c). `null` si no se pudo sembrar. */
+  dniDelAlumnoEnOtroDia: string | null;
   /** Cuentas por rol: el DNI es el usuario y la clave. */
   cuentas: Record<'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', { dni: string }>;
 }
@@ -86,6 +92,78 @@ const buscarYEsperar =
     await page.getByRole('list', { name: lista }).waitFor({ state: 'visible', timeout: 8000 });
   };
 
+/** Un control que puede ser un botón, una pestaña o una opción de un grupo (el control segmentado de la 021c los cambia): se busca por su nombre en los tres roles. */
+const controlPorNombre = (page: Page, nombre: string) =>
+  page
+    .getByRole('button', { name: nombre, exact: true })
+    .or(page.getByRole('tab', { name: nombre, exact: true }))
+    .or(page.getByRole('radio', { name: nombre, exact: true }))
+    .first();
+
+/** «Mi horario» en la vista «Semana». */
+const irALaSemana = async (page: Page) => {
+  await controlPorNombre(page, 'Semana').click({ timeout: 5000 });
+  await page.getByRole('heading', { name: /^Domingo/ }).waitFor({ state: 'visible', timeout: 8000 });
+};
+
+/** «Mi horario» con la lista de alumnos de una clase de hoy a la vista: la primera clase que dice cuántos alumnos tiene. */
+const desplegarUnaClase = async (page: Page) => {
+  await page
+    .getByRole('button', { name: /\d{2}:\d{2} a \d{2}:\d{2}.*[1-9]\d* alumnos?/ })
+    .first()
+    .click({ timeout: 5000 });
+  await page
+    .getByRole('button', { expanded: true, name: /\d{2}:\d{2} a \d{2}:\d{2}/ })
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 });
+  await page.getByRole('list', { name: 'Alumnos de la clase' }).first().waitFor({ state: 'visible', timeout: 5000 });
+};
+
+/** «Mi asistencia» del alumno en el mes de la asistencia autorizada fuera de horario: se elige el mes y se espera su etiqueta. */
+const verLaAutorizada = async (page: Page, datos: DatosDeCapturas) => {
+  if (!datos.mesDeLaAutorizada) throw new Error('no se sembró la asistencia autorizada');
+  await page.getByLabel('Mes', { exact: true }).first().selectOption(datos.mesDeLaAutorizada, { timeout: 5000 });
+  await page
+    .getByText('Autorizada fuera de horario', { exact: true })
+    .first()
+    .waitFor({ state: 'visible', timeout: 8000 });
+};
+
+/** La asistencia de recepción en «Buscar alumno», con el texto escrito y buscado; espera la lista de resultados. */
+const buscarEnLaAsistencia =
+  (texto: (datos: DatosDeCapturas) => string) => async (page: Page, datos: DatosDeCapturas) => {
+    await controlPorNombre(page, 'Buscar alumno').click({ timeout: 5000 });
+    await buscarYEsperar('Buscar por DNI o nombre', texto, 'Alumnos encontrados')(page, datos);
+  };
+
+/**
+ * Busca al alumno por su DNI y lo registra con «Registrar asistencia de …» hasta ver la tarjeta de resultado. Solo para alumnos sembrados para que el resultado sea un rechazo
+ * (rojo o amarillo), que no registra ninguna asistencia: si el DNI no se sembró, la pantalla se omite en vez de marcar a otro alumno.
+ */
+const marcarYVerElResultado =
+  (dni: (datos: DatosDeCapturas) => string | null, resultado: RegExp) => async (page: Page, datos: DatosDeCapturas) => {
+    const texto = dni(datos);
+    if (!texto) throw new Error('no se sembró el alumno de este resultado');
+    await buscarEnLaAsistencia(() => texto)(page, datos);
+    await page
+      .getByRole('button', { name: /^Registrar asistencia de / })
+      .first()
+      .click({ timeout: 5000 });
+    await page.getByRole('article', { name: resultado }).waitFor({ state: 'visible', timeout: 8000 });
+  };
+
+const RESULTADO_ROJO = /^Resultado: No puede ingresar/;
+const RESULTADO_AMARILLO = /^Resultado: Atención/;
+
+/** El diálogo «Autorizar asistencia fuera de horario», abierto desde la tarjeta amarilla y sin enviar: espera a que termine de cargar las clases en curso (o diga que no hay). */
+const abrirElDialogoDeAutorizar = async (page: Page, datos: DatosDeCapturas) => {
+  await marcarYVerElResultado((d) => d.dniDelAlumnoEnOtroDia, RESULTADO_AMARILLO)(page, datos);
+  await page.getByRole('button', { name: 'Autorizar', exact: true }).click({ timeout: 5000 });
+  const dialogo = page.getByRole('dialog', { name: /Autorizar asistencia fuera de horario/ });
+  await dialogo.waitFor({ state: 'visible', timeout: 5000 });
+  await dialogo.getByText(/^Cargando/).waitFor({ state: 'hidden', timeout: 8000 });
+};
+
 const abrirMenu = async (page: Page) => {
   const boton = page.getByRole('button', { name: 'Menú', exact: true });
   if (await boton.isVisible()) await boton.click();
@@ -99,6 +177,9 @@ export const PANTALLAS: readonly Pantalla[] = [
   { nombre: 'panel-secretaria', rol: 'SECRETARIA', ruta: () => '/panel' },
   { nombre: 'panel-entrenador', rol: 'ENTRENADOR', ruta: () => '/panel' },
   { nombre: 'panel-alumno', rol: 'ALUMNO', ruta: () => '/panel' },
+  // Los inicios del alumno y del entrenador con datos (021c, criterio 118): la alumna con mensualidad, asistencias (puntual, tarde y falta), evaluación y fotos; el entrenador con clases hoy.
+  { nombre: 'inicio-alumno', rol: 'ALUMNO', ruta: () => '/panel' },
+  { nombre: 'inicio-entrenador', rol: 'ENTRENADOR', ruta: () => '/panel' },
   { nombre: 'cambiar-clave', rol: 'ADMIN', ruta: () => '/cambiar-clave' },
   // El menú desplegado (021a): hoja sobre la barra en el celular, riel con textos en tablet; en PC no hay botón «Menú».
   { nombre: 'panel-admin-menu-abierto', rol: 'ADMIN', ruta: () => '/panel', preparar: abrirMenu },
@@ -249,10 +330,52 @@ export const PANTALLAS: readonly Pantalla[] = [
 
   // --- Asistencia y paneles de alumno y entrenador (021c) ---
   { nombre: 'asistencia', rol: 'ADMIN', ruta: () => '/panel/asistencia' },
+  // Estados de la asistencia de recepción (021c, criterio 118). Los rechazos no registran asistencia: los alumnos sembrados están fuera de su mensualidad o de su día de clase.
+  {
+    nombre: 'asistencia-resultados',
+    rol: 'ADMIN',
+    ruta: () => '/panel/asistencia',
+    preparar: buscarEnLaAsistencia(() => 'Diego'),
+  },
+  {
+    nombre: 'asistencia-resultado-rojo',
+    rol: 'ADMIN',
+    ruta: () => '/panel/asistencia',
+    preparar: marcarYVerElResultado((d) => d.dniDelAlumnoSinMensualidad, RESULTADO_ROJO),
+  },
+  {
+    nombre: 'asistencia-resultado-amarillo',
+    rol: 'ADMIN',
+    ruta: () => '/panel/asistencia',
+    preparar: marcarYVerElResultado((d) => d.dniDelAlumnoEnOtroDia, RESULTADO_AMARILLO),
+  },
+  {
+    nombre: 'asistencia-autorizar-dialogo',
+    rol: 'ADMIN',
+    ruta: () => '/panel/asistencia',
+    preparar: abrirElDialogoDeAutorizar,
+  },
   { nombre: 'mi-carnet', rol: 'ALUMNO', ruta: () => '/panel/mi-carnet' },
+  // «Mi asistencia» del alumno en el mes de la asistencia autorizada fuera de horario (021c).
+  { nombre: 'mi-asistencia-autorizada', rol: 'ALUMNO', ruta: () => '/panel', preparar: verLaAutorizada },
   { nombre: 'mi-horario', rol: 'ENTRENADOR', ruta: () => '/panel/mi-horario' },
+  { nombre: 'mi-horario-semana', rol: 'ENTRENADOR', ruta: () => '/panel/mi-horario', preparar: irALaSemana },
+  {
+    nombre: 'mi-horario-clase-desplegada',
+    rol: 'ENTRENADOR',
+    ruta: () => '/panel/mi-horario',
+    preparar: desplegarUnaClase,
+  },
   { nombre: 'mis-alumnos-ficha', rol: 'ENTRENADOR', ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}` },
+  {
+    nombre: 'mis-alumnos-ficha-recomendar-nivel',
+    rol: 'ENTRENADOR',
+    ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}`,
+    preparar: abrirDialogoPorNombre(/^Recomendar cambio de nivel$/),
+  },
+  // La evaluación del mes ya sembrada: el formulario se abre para corregirla (021c, criterio 118).
   { nombre: 'mis-alumnos-evaluacion', rol: 'ENTRENADOR', ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}/evaluacion` },
+  // «Mis pagos» con un pago cancelado y otro anulado sembrados (021c, criterio 118).
   { nombre: 'mis-pagos', rol: 'ENTRENADOR', ruta: () => '/panel/mis-pagos' },
 
   // --- Públicas, ingreso y plataforma (021d) ---

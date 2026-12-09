@@ -3,15 +3,22 @@ import {
   ESTILOS,
   type EvaluacionDelAlumno,
   formatearTiempo,
+  NIVELES,
   NOMBRE_ESTILO,
   NOMBRE_NIVEL,
   type NivelNatacion,
   type NivelesPorEstilo,
 } from '@aquagestion/contratos';
 import { useId, type ReactNode } from 'react';
-import { Insignia } from '../../componentes/ui';
+import { BarraDeProgreso, Insignia } from '../../componentes/ui';
 import { formatearFecha } from '../../lib/fechas';
-import { COLOR_ESTADO_RECOMENDACION, ETIQUETA_ESTADO_RECOMENDACION, textoDeNivel, tituloDelMes } from './etiquetas';
+import {
+  COLOR_ESTADO_RECOMENDACION,
+  ETIQUETA_ESTADO_RECOMENDACION,
+  posicionDelNivel,
+  textoDeNivel,
+  tituloDelMes,
+} from './etiquetas';
 
 const ESTILO_SECCION = 'space-y-4 seccion p-4 sm:p-6';
 
@@ -56,6 +63,8 @@ interface Propiedades {
   aviso?: ReactNode;
   /** Las acciones del entrenador (evaluar, recomendar); el panel del alumno y la ficha de recepción no pasan nada. */
   acciones?: ReactNode;
+  /** Solo «Mi progreso» del alumno (spec 021c, criterio 91; DT-47): una barra con el nivel general entre los tres, debajo de «Nivel». */
+  barraDeNivel?: boolean;
 }
 
 function nombreCompleto({ nombres, apellidos }: Nombre): string {
@@ -150,6 +159,7 @@ export function SeccionProgreso({
   recomendaciones,
   aviso,
   acciones,
+  barraDeNivel = false,
 }: Propiedades) {
   const id = useId();
   return (
@@ -159,6 +169,13 @@ export function SeccionProgreso({
       </h2>
       {aviso}
       <p className="text-lg font-semibold text-noche">Nivel: {NOMBRE_NIVEL[nivel]}</p>
+      {barraDeNivel ? (
+        <BarraDeProgreso
+          etiqueta="Nivel general"
+          texto={`${NOMBRE_NIVEL[nivel]} · ${posicionDelNivel(nivel)} de ${NIVELES.length}`}
+          porcentaje={Math.round((posicionDelNivel(nivel) * 100) / NIVELES.length)}
+        />
+      ) : null}
 
       <div className="space-y-2">
         <h3 className="titulo-tarjeta">Nivel por estilo</h3>

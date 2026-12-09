@@ -156,6 +156,9 @@ export async function sembrarCapturas(
     cajaId: null,
     cierreId: null,
     tokenSeguimiento: null,
+    mesDeLaAutorizada: null,
+    dniDelAlumnoSinMensualidad: null,
+    dniDelAlumnoEnOtroDia: null,
     cuentas: {
       ADMIN: { dni: base.administrador.dni },
       SECRETARIA: { dni: base.secretaria.dni },
@@ -355,13 +358,16 @@ export async function sembrarCapturas(
     await intentar('mensualidad del mes anterior', async () => {
       await conLaAcademia(base.academiaId, async (cliente) => {
         // Un tercer alumno, activo y sin mensualidad de este mes: es el único al que «Renovar» le deja elegir el mes en curso (a los otros les falta la ventana del mes siguiente).
+        const dniDelTercero = dniInventado();
         const tercero = await cliente.query<{ id: string }>(
           `INSERT INTO alumnos (academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado)
            VALUES ($1::uuid, $2, 'Renzo Gabriel', 'Núñez Campos', '1998-03-12'::date, '999000222', 'BASICO', 'ALUMNO_ACTIVO') RETURNING id::text AS id`,
-          [base.academiaId, dniInventado()],
+          [base.academiaId, dniDelTercero],
         );
         const terceroId = tercero.rows[0]?.id as string;
         datos.alumnoARenovarId = terceroId;
+        // Sin mensualidad de este mes: al marcarlo en la asistencia, el resultado es el rojo «No puede ingresar» (021c, criterio 118).
+        datos.dniDelAlumnoSinMensualidad = dniDelTercero;
         const alumnos = [
           { alumnoId: base.alumnoConAlergia.id, copiarDe: base.alumnoConAlergia.id },
           { alumnoId: base.alumnoSinAviso.id, copiarDe: base.alumnoSinAviso.id },
@@ -408,6 +414,237 @@ export async function sembrarCapturas(
           );
         }
       });
+    });
+
+    // --- Lo que suma la 021c (criterio 118): los estados del alumno, del entrenador y de la asistencia ---
+    const diaDeHoy = Number(hoyLima.slice(8, 10));
+    const diaIsoDe = (anio: number, mes: number, dia: number) =>
+      ((new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() + 6) % 7) + 1;
+    const hoyIso = diaIsoDe(anioHoy, mesHoy, diaDeHoy);
+    const idDelUsuario = async (dni: string): Promise<string> => {
+      const fila = await conLaAcademia(base.academiaId, (cliente) =>
+        cliente.query<{ id: string }>('SELECT id::text AS id FROM usuarios WHERE academia_id = $1::uuid AND dni = $2', [
+          base.academiaId,
+          dni,
+        ]),
+      );
+      const id = fila.rows[0]?.id;
+      if (!id) throw new Error(`no se encontró al usuario ${dni}`);
+      return id;
+    };
+
+    // Una evaluación del mes en curso de la alumna, hecha por su entrenador por la API (la ficha, «Mi progreso» y el formulario de evaluación dejan de verse vacíos).
+    await intentar('evaluación de la alumna', async () => {
+      const entrenador = await iniciarSesion(base.nombreCorto, base.entrenador.dni);
+      await llamar(
+        entrenador.put(`/api/mis-alumnos/${base.alumnoConAlergia.id}/evaluacion`, {
+          data: {
+            mes: `${anioHoy}-${dosDigitos(mesHoy)}`,
+            crol: 'INTERMEDIO',
+            espalda: 'BASICO',
+            pecho: 'BASICO',
+            mariposa: null,
+            resistencia: 'INTERMEDIO',
+            respiracion: 'AVANZADO',
+            tiempo25m: 3250,
+            tiempo50m: 7410,
+            observaciones: 'Mejoró la respiración lateral. Falta trabajar la patada de pecho.',
+          },
+        }),
+        'guardar la evaluación',
+      );
+    });
+
+    // Los registros del mes de la alumna: el primer día de clase del mes sin asistencia, con una llegada tarde, y el siguiente, con una falta.
+    await intentar('asistencia tarde y falta de la alumna', async () => {
+      const secretariaId = await idDelUsuario(base.secretaria.dni);
+      await conLaAcademia(base.academiaId, async (cliente) => {
+        const matricula = await cliente.query<{ id: string }>(
+          'SELECT id::text AS id FROM matriculas WHERE academia_id = $1::uuid AND alumno_id = $2::uuid AND anio = $3 AND mes = $4',
+          [base.academiaId, base.alumnoConAlergia.id, anioHoy, mesHoy],
+        );
+        const matriculaId = matricula.rows[0]?.id;
+        if (!matriculaId) throw new Error('la alumna no tiene la mensualidad de este mes');
+        const clases = await cliente.query<{ id: string; dia_semana: number }>(
+          `SELECT c.id::text AS id, c.dia_semana FROM matricula_clases mc
+             JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
+            WHERE mc.academia_id = $1::uuid AND mc.matricula_id = $2::uuid`,
+          [base.academiaId, matriculaId],
+        );
+        const marcadas = await cliente.query<{ dia: string }>(
+          "SELECT to_char(fecha, 'YYYY-MM-DD') AS dia FROM asistencias WHERE academia_id = $1::uuid AND alumno_id = $2::uuid",
+          [base.academiaId, base.alumnoConAlergia.id],
+        );
+        const ocupados = new Set(marcadas.rows.map((fila) => fila.dia));
+        let conTarde = false;
+        let conFalta = false;
+        for (let dia = 1; dia < diaDeHoy && !(conTarde && conFalta); dia += 1) {
+          const fecha = `${anioHoy}-${dosDigitos(mesHoy)}-${dosDigitos(dia)}`;
+          const clase = clases.rows.find((c) => Number(c.dia_semana) === diaIsoDe(anioHoy, mesHoy, dia));
+          if (ocupados.has(fecha) || !clase) continue;
+          if (!conTarde) {
+            await cliente.query(
+              `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
+                                        registrado_por, clave_idempotencia)
+               SELECT $1::uuid, $2::uuid, $3::uuid, c.id, $5::date, (($5::date + c.hora_inicio + interval '15 minutes') AT TIME ZONE 'America/Lima'),
+                      (($5::date + c.hora_inicio + interval '15 minutes') AT TIME ZONE 'America/Lima'), 'QR', 'TARDE', $6::uuid, $7::uuid
+                 FROM clases c WHERE c.academia_id = $1::uuid AND c.id = $4::uuid`,
+              [base.academiaId, base.alumnoConAlergia.id, matriculaId, clase.id, fecha, secretariaId, randomUUID()],
+            );
+            conTarde = true;
+          } else {
+            await cliente.query(
+              `INSERT INTO inasistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en)
+               SELECT $1::uuid, $2::uuid, $3::uuid, c.id, $5::date, (($5::date + c.hora_fin) AT TIME ZONE 'America/Lima')
+                 FROM clases c WHERE c.academia_id = $1::uuid AND c.id = $4::uuid`,
+              [base.academiaId, base.alumnoConAlergia.id, matriculaId, clase.id, fecha],
+            );
+            conFalta = true;
+          }
+        }
+        if (!conTarde || !conFalta)
+          throw new Error('el mes no tiene dos días de clase pasados sin asistencia (los primeros días del mes)');
+      });
+    });
+
+    // La asistencia autorizada fuera de horario de la alumna, el día 14 del mes anterior, en una clase de 17:00 que no es de su mensualidad (como la E2E de la 020): «Mi asistencia»
+    // la muestra con su marca en ese mes. Se siembra por SQL: la API solo autoriza con una clase en curso. El mes anterior no depende del día en que corre.
+    await intentar('asistencia autorizada fuera de horario', async () => {
+      const secretariaId = await idDelUsuario(base.secretaria.dni);
+      const entrenadorId = await idDelUsuario(base.entrenador.dni);
+      const fecha = `${anioAnterior}-${dosDigitos(mesAnterior)}-14`;
+      await conLaAcademia(base.academiaId, async (cliente) => {
+        const matricula = await cliente.query<{ id: string }>(
+          'SELECT id::text AS id FROM matriculas WHERE academia_id = $1::uuid AND alumno_id = $2::uuid AND anio = $3 AND mes = $4',
+          [base.academiaId, base.alumnoConAlergia.id, anioAnterior, mesAnterior],
+        );
+        const matriculaId = matricula.rows[0]?.id;
+        if (!matriculaId) throw new Error('la alumna no tiene la mensualidad del mes anterior');
+        const clase = await cliente.query<{ id: string }>(
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
+           VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid, 20) RETURNING id::text AS id`,
+          [base.academiaId, diaIsoDe(anioAnterior, mesAnterior, 14), entrenadorId],
+        );
+        await cliente.query(
+          `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
+                                    registrado_por, clave_idempotencia, tipo)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + '17:10'::time) AT TIME ZONE 'America/Lima'),
+                   (($5::date + '17:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO')`,
+          [
+            base.academiaId,
+            base.alumnoConAlergia.id,
+            matriculaId,
+            clase.rows[0]?.id,
+            fecha,
+            secretariaId,
+            randomUUID(),
+          ],
+        );
+      });
+      datos.mesDeLaAutorizada = `${anioAnterior}-${dosDigitos(mesAnterior)}`;
+    });
+
+    // Un alumno con mensualidad cuya única clase es mañana (otro día que hoy): al marcarlo hoy, el resultado es el amarillo `FUERA_DE_HORARIO`, con «Autorizar», a cualquier hora.
+    await intentar('alumno con su clase en otro día', async () => {
+      const entrenadorId = await idDelUsuario(base.entrenador.dni);
+      const dni = dniInventado();
+      await conLaAcademia(base.academiaId, async (cliente) => {
+        const origen = await cliente.query<{ plan_id: string }>(
+          'SELECT plan_id::text AS plan_id FROM matriculas WHERE academia_id = $1::uuid AND alumno_id = $2::uuid AND anio = $3 AND mes = $4',
+          [base.academiaId, base.alumnoSinAviso.id, anioHoy, mesHoy],
+        );
+        const planId = origen.rows[0]?.plan_id;
+        if (!planId) throw new Error('el escenario no trae el plan de la mensualidad');
+        const alumno = await cliente.query<{ id: string }>(
+          `INSERT INTO alumnos (academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado)
+           VALUES ($1::uuid, $2, 'Mateo Andrés', 'Rojas Delgado', '1996-08-02'::date, '999000333', 'BASICO', 'ALUMNO_ACTIVO') RETURNING id::text AS id`,
+          [base.academiaId, dni],
+        );
+        const alumnoId = alumno.rows[0]?.id as string;
+        const clase = await cliente.query<{ id: string }>(
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
+           VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid, 20) RETURNING id::text AS id`,
+          [base.academiaId, (hoyIso % 7) + 1, entrenadorId],
+        );
+        const matricula = await cliente.query<{ id: string }>(
+          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
+                                   es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 0, false, 80.00, 8, 80.00, 'VIGENTE') RETURNING id::text AS id`,
+          [
+            base.academiaId,
+            alumnoId,
+            planId,
+            anioHoy,
+            mesHoy,
+            `${anioHoy}-${dosDigitos(mesHoy)}-01`,
+            `${anioHoy}-${dosDigitos(mesHoy)}-${dosDigitos(ultimoDelMesEnCurso)}`,
+          ],
+        );
+        await cliente.query(
+          'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
+          [base.academiaId, matricula.rows[0]?.id, clase.rows[0]?.id],
+        );
+      });
+      datos.dniDelAlumnoEnOtroDia = dni;
+    });
+
+    // Una clase de hoy que esté en curso ahora (el bloque de la hora de Lima, de 08:00 a 19:00), de la otra entrenadora y sin alumnos: el diálogo de autorizar lista las clases en curso.
+    // Fuera de ese horario no hay clase que sembrar y el diálogo dice «No hay clases en curso en este momento.».
+    await intentar('clase en curso ahora', async () => {
+      const horaDeLima =
+        Number(
+          new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', hour12: false }).format(hoy),
+        ) % 24;
+      if (horaDeLima < 8 || horaDeLima > 19) return;
+      const otraEntrenadoraId = await idDelUsuario(base.otroEntrenador.dni);
+      const inicio = `${dosDigitos(horaDeLima)}:00`;
+      const fin = `${dosDigitos(horaDeLima + 1)}:00`;
+      await conLaAcademia(base.academiaId, async (cliente) => {
+        await cliente.query(
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
+           VALUES ($1::uuid, 'INTERMEDIO', $2, $3::time, $4::time, $5::uuid, 20)`,
+          [base.academiaId, hoyIso, inicio, fin, otraEntrenadoraId],
+        );
+      });
+    });
+
+    // Dos pagos al entrenador, registrados por el administrador con origen externo (sin tocar la caja): uno cancelado (pagado) y otro anulado por error.
+    await intentar('pagos al entrenador', async () => {
+      const entrenadorId = await idDelUsuario(base.entrenador.dni);
+      const registrar = (periodo: string, monto: string, concepto: string, fechaPago: string) =>
+        llamar<{ pagoEntrenador: { id: string } }>(
+          api.post('/api/pagos-entrenadores', {
+            data: {
+              claveIdempotencia: randomUUID(),
+              origen: 'EXTERNO',
+              entrenadorId,
+              periodo,
+              monto,
+              concepto,
+              fechaPago,
+            },
+          }),
+          'registrar el pago al entrenador',
+        );
+      const periodoAnterior = `${anioAnterior}-${dosDigitos(mesAnterior)}`;
+      await registrar(
+        periodoAnterior,
+        '480.00',
+        'Clases del mes anterior',
+        `${periodoAnterior}-${dosDigitos(ultimoDelMesAnterior)}`,
+      );
+      const porError = await registrar(
+        `${anioHoy}-${dosDigitos(mesHoy)}`,
+        '150.00',
+        'Clases particulares (pago repetido)',
+        hoyLima,
+      );
+      await llamar(
+        api.post(`/api/pagos-entrenadores/${porError.pagoEntrenador.id}/anulacion`, {
+          data: { motivo: 'Se registró dos veces el mismo pago' },
+        }),
+        'anular el pago al entrenador',
+      );
     });
 
     // Dos clases recuperables habilitadas a la alumna: su ficha muestra «Agendar» y «Anular». El segundo alumno queda sin habilitación, con «Habilitar».

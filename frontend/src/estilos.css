@@ -431,12 +431,21 @@
   .menu-item[data-inicio] {
     grid-column: 1 / span var(--tramo, 15);
   }
+  /*
+   * «Menú» a la izquierda de la barra del celular (spec 021c, criterio 108; DT-50), para que el orden visual sea el del teclado (en el DOM va
+   * antes de «Inicio»). Con la hoja abierta sigue en la misma posición: las secundarias van arriba (orden 0), luego «Menú» (1) y por último
+   * «Inicio» y las principales (2). Solo CSS: el DOM no cambia. El menú corto no tiene el botón y «Inicio» sigue en la primera columna.
+   */
+  .menu[data-largo='true'] .menu-item[data-inicio] {
+    grid-column: auto / span var(--tramo, 15);
+  }
   .menu-item[data-secundaria] {
-    order: 1;
+    order: 0;
     --tramo: 15;
   }
   .menu-boton {
-    order: 3;
+    order: 1;
+    grid-column: 1 / span var(--tramo, 15);
   }
   @media (width < 40rem) {
     .menu[data-abierto='false'] .menu-item[data-secundaria] {

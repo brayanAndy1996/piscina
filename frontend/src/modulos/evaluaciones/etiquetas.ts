@@ -1,4 +1,10 @@
-import { type EstadoRecomendacion, NOMBRE_NIVEL, type NivelNatacion, formatearTiempo } from '@aquagestion/contratos';
+import {
+  type EstadoRecomendacion,
+  NIVELES,
+  NOMBRE_NIVEL,
+  type NivelNatacion,
+  formatearTiempo,
+} from '@aquagestion/contratos';
 import { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
 import { mensajeGeneral } from '../../lib/errores';
@@ -17,6 +23,11 @@ export const TEXTO_SIN_PENDIENTES = 'No hay recomendaciones de cambio de nivel p
 /** «Intermedio» o «Sin evaluar». */
 export function textoDeNivel(nivel: NivelNatacion | null): string {
   return nivel === null ? TEXTO_SIN_EVALUAR : NOMBRE_NIVEL[nivel];
+}
+
+/** La posición del nivel entre los tres, en el orden de `NIVELES`: Básico 1, Intermedio 2, Avanzado 3 (spec 021c, criterio 91; DT-47). */
+export function posicionDelNivel(nivel: NivelNatacion): number {
+  return NIVELES.indexOf(nivel) + 1;
 }
 
 /** «Noviembre de 2026»: un mes `AAAA-MM` con mayúscula inicial, para un título. */

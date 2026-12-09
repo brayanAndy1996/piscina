@@ -1,7 +1,7 @@
 import { NOMBRE_DIA } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_SEGMENTADO, estiloSegmento } from '../../componentes/ui';
 import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
@@ -42,25 +42,23 @@ function ContenidoMiHorario() {
   const alternar = (id: string) => setAbierta((actual) => (actual === id ? null : id));
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold text-slate-900">Mi horario</h1>
+    <div className="flex flex-col gap-4">
+      <h1 className="titulo-pagina">Mi horario</h1>
 
       {horario ? (
         <>
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
             <Alerta>No pudimos actualizar tu horario. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
-          <p className="text-slate-800">
+          <p className="text-noche">
             Hoy es {NOMBRE_DIA[horario.diaSemanaHoy].toLowerCase()} {formatearFechaCalendario(horario.hoy)}. Alumnos de{' '}
             {formatearMes(horario.mes)}.
           </p>
           {horario.clases.length === 0 ? (
-            <p className="rounded-xl bg-white p-4 text-slate-800 shadow-sm ring-1 ring-sky-100">
-              {TEXTO_SIN_CLASES_ASIGNADAS}
-            </p>
+            <p className="tarjeta p-4 text-noche">{TEXTO_SIN_CLASES_ASIGNADAS}</p>
           ) : (
             <>
-              <div role="tablist" aria-label="Vista del horario" className="grid grid-cols-2 gap-2 sm:max-w-sm">
+              <div role="tablist" aria-label="Vista del horario" className={ESTILO_SEGMENTADO}>
                 {VISTAS.map(({ vista: valor, texto }) => (
                   <button
                     key={valor}
@@ -68,7 +66,7 @@ function ContenidoMiHorario() {
                     role="tab"
                     aria-selected={vista === valor}
                     onClick={() => setVista(valor)}
-                    className={vista === valor ? ESTILO_BOTON.primario : ESTILO_BOTON.secundario}
+                    className={estiloSegmento(vista === valor)}
                   >
                     {texto}
                   </button>
@@ -91,7 +89,7 @@ function ContenidoMiHorario() {
               )}
             </>
           )}
-          <p className="text-sm text-slate-700">{TEXTO_SOLO_LECTURA}</p>
+          <p className="text-sm text-pizarra">{TEXTO_SOLO_LECTURA}</p>
         </>
       ) : consulta.isError ? (
         esErrorDeApi(consulta.error, 401) ? null : (
@@ -103,9 +101,7 @@ function ContenidoMiHorario() {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando tu horario…
-        </p>
+        <Cargando texto="Cargando tu horario…" />
       )}
 
       <MisCierresDelEntrenador />

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Alerta } from '../../componentes/ui';
+import { Alerta, Cargando } from '../../componentes/ui';
 
 /** Lo que dice la pantalla cuando la cámara no se puede usar; siempre queda el campo de la lectora (criterio 19). */
 export const MENSAJE_SIN_CAMARA_SEGURA =
@@ -106,17 +106,25 @@ export function LectorCamara({ alLeer, alFallar }: Propiedades) {
   return (
     <div className="space-y-2">
       {aviso ? <Alerta>{aviso}</Alerta> : null}
+      {/* El marco del visor (spec 021c, criterio 103; DT-43). El visor es el mismo elemento que usa `html5-qrcode`, que vacía y rellena su contenido: la capa del
+          barrido es su hermana y va encima, nunca dentro. Solo se dibuja con la cámara encendida. */}
       <div
-        id={idDelVisor}
-        role="region"
-        aria-label="Cámara para leer el QR"
-        className={aviso ? 'hidden' : 'mx-auto w-full max-w-sm overflow-hidden rounded-lg bg-slate-900'}
-      />
-      {!aviso && !encendida ? (
-        <p role="status" className="text-sm text-slate-700">
-          Encendiendo la cámara…
-        </p>
-      ) : null}
+        className={
+          aviso
+            ? 'hidden'
+            : 'relative mx-auto min-h-48 w-full max-w-sm overflow-hidden rounded-seccion bg-lector shadow-elevado'
+        }
+      >
+        <div id={idDelVisor} role="region" aria-label="Cámara para leer el QR" className="w-full" />
+        {!aviso && encendida ? (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
+            <div className="relative aspect-square w-60 max-w-[80%] rounded-tarjeta border-3 border-aqua/90">
+              <span className="absolute inset-x-3 top-1/2 h-0.75 animate-barrido rounded-full bg-aqua shadow-[0_0_14px_var(--color-aqua)]" />
+            </div>
+          </div>
+        ) : null}
+      </div>
+      {!aviso && !encendida ? <Cargando texto="Encendiendo la cámara…" variante="linea" textoVisible /> : null}
     </div>
   );
 }

@@ -7,11 +7,14 @@ import type { LucideIcon, LucideProps } from 'lucide-react';
  */
 export {
   BadgeCheck,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   CalendarRange,
   CalendarX,
+  Check,
   ClipboardList,
+  Clock,
   Coins,
   HandCoins,
   History,
@@ -20,6 +23,7 @@ export {
   KeyRound,
   Layers,
   LogOut,
+  Medal,
   Menu,
   Percent,
   ScanLine,

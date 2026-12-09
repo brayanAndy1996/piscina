@@ -91,12 +91,15 @@ export function DialogoRecomendarNivel({ alumnoId, nombre, nivelActual, alCerrar
   return (
     <Modal titulo="Recomendar cambio de nivel" alCerrar={cerrar}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>
           <br />
-          Nivel actual: <strong className="text-slate-900">{NOMBRE_NIVEL[nivelActual]}</strong>
+          Nivel actual: <strong className="text-noche">{NOMBRE_NIVEL[nivelActual]}</strong>
         </p>
-        <p role="note" className="rounded-lg bg-sky-50 p-3 text-sm text-slate-800 ring-1 ring-sky-100">
+        <p
+          role="note"
+          className="rounded-control border border-informacion/30 bg-informacion-fondo p-3 text-sm text-noche"
+        >
           Recepción revisará tu recomendación y la aprobará o la rechazará. El nivel del alumno no cambia hasta
           entonces.
         </p>

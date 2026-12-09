@@ -2,7 +2,7 @@ import { NOMBRE_DIA, NOMBRE_NIVEL, NOMBRE_PARENTESCO } from '@aquagestion/contra
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { enlaceTelefono } from '../../componentes/Telefono';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia } from '../../componentes/ui';
 import { DatosMedicos } from '../alumnos/DatosMedicos';
 import { ProgresoDelEntrenador } from '../evaluaciones/ProgresoDelEntrenador';
 import { textoDeEdad } from '../panel-alumno/etiquetas';
@@ -15,7 +15,7 @@ import { AsistenciaDelAlumno } from './AsistenciaDelAlumno';
 import { TEXTO_SOLO_LECTURA, mensajeDeLaFicha } from './etiquetas';
 import { useFichaDelEntrenador } from './hooks';
 
-const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
+const ESTILO_SECCION = 'space-y-3 seccion p-4 sm:p-6';
 
 /**
  * `/panel/mis-alumnos/{id}`: la ficha de un alumno del entrenador (spec 012, criterio 24; HU-20, RN-21, DR-1). Arriba, los datos médicos; después el
@@ -39,11 +39,11 @@ function ContenidoFicha() {
   const ficha = consulta.data;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel/mi-horario" className="inline-flex min-h-11 items-center text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel/mi-horario" className={ESTILO_ENLACE}>
         ← Volver a mi horario
       </Link>
-      <h1 className="break-words text-2xl font-semibold text-slate-900">
+      <h1 className="titulo-pagina break-words">
         {ficha ? `${ficha.alumno.nombres} ${ficha.alumno.apellidos}` : 'Ficha del alumno'}
       </h1>
 
@@ -61,18 +61,18 @@ function ContenidoFicha() {
                 <img
                   src={ficha.alumno.foto}
                   alt={`Foto de ${ficha.alumno.nombres} ${ficha.alumno.apellidos}`}
-                  className="h-28 w-24 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+                  className="h-28 w-24 shrink-0 rounded-control border border-borde-suave object-cover"
                 />
               ) : (
                 <div
                   role="img"
                   aria-label="Foto pendiente"
-                  className="flex h-28 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 p-2 text-center text-sm font-medium text-slate-700 ring-1 ring-slate-200"
+                  className="flex h-28 w-24 shrink-0 items-center justify-center rounded-control border border-borde-suave bg-hundido p-2 text-center text-sm font-medium text-pizarra"
                 >
                   Foto pendiente
                 </div>
               )}
-              <ul className="min-w-0 space-y-1 text-slate-800">
+              <ul className="min-w-0 space-y-1 text-noche">
                 <li>{textoDeEdad(ficha.alumno.edad)}</li>
                 <li>Nivel: {NOMBRE_NIVEL[ficha.alumno.nivel]}</li>
                 {ficha.alumno.esMenor ? (
@@ -86,15 +86,12 @@ function ContenidoFicha() {
 
           {ficha.apoderado ? (
             <section aria-label="Apoderado" className={ESTILO_SECCION}>
-              <h2 className="text-xl font-semibold text-slate-900">Apoderado</h2>
-              <p className="break-words text-slate-900">
+              <h2 className="titulo-seccion">Apoderado</h2>
+              <p className="break-words text-noche">
                 {ficha.apoderado.nombres} {ficha.apoderado.apellidos} · {NOMBRE_PARENTESCO[ficha.apoderado.parentesco]}
               </p>
               <p>
-                <a
-                  href={enlaceTelefono(ficha.apoderado.telefono)}
-                  className="inline-flex min-h-11 items-center text-sky-800 underline"
-                >
+                <a href={enlaceTelefono(ficha.apoderado.telefono)} className={`${ESTILO_ENLACE} tabular-nums`}>
                   {ficha.apoderado.telefono}
                 </a>
               </p>
@@ -102,8 +99,8 @@ function ContenidoFicha() {
           ) : null}
 
           <section aria-label="Tus clases con este alumno" className={ESTILO_SECCION}>
-            <h2 className="text-xl font-semibold text-slate-900">Tus clases con este alumno</h2>
-            <ul className="space-y-1 text-slate-800">
+            <h2 className="titulo-seccion">Tus clases con este alumno</h2>
+            <ul className="space-y-1 text-noche">
               {ficha.clases.map((clase) => (
                 <li key={clase.id}>
                   {NOMBRE_DIA[clase.diaSemana]} {clase.horaInicio} a {clase.horaFin} · {NOMBRE_NIVEL[clase.nivel]}
@@ -118,7 +115,7 @@ function ContenidoFicha() {
 
           <AsistenciaDelAlumno alumnoId={ficha.alumno.id} mesesDeAsistencia={ficha.mesesDeAsistencia} />
 
-          <p className="text-sm text-slate-700">{TEXTO_SOLO_LECTURA}</p>
+          <p className="text-sm text-pizarra">{TEXTO_SOLO_LECTURA}</p>
         </>
       ) : consulta.isError ? (
         esErrorDeApi(consulta.error, 401) ? null : (
@@ -132,9 +129,7 @@ function ContenidoFicha() {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando la ficha…
-        </p>
+        <Cargando texto="Cargando la ficha…" />
       )}
     </div>
   );

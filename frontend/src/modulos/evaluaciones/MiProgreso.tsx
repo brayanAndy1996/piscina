@@ -34,6 +34,7 @@ export function MiProgreso() {
       estilos={progreso.estilos}
       evaluaciones={progreso.evaluaciones}
       sinEvaluaciones={TEXTO_SIN_EVALUACIONES_ALUMNO}
+      barraDeNivel
       aviso={
         consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
           <Alerta>No pudimos actualizar tu progreso. Lo que ves puede estar desactualizado.</Alerta>

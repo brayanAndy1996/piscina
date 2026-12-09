@@ -1,7 +1,7 @@
 import { type MiRecuperacion, NOMBRE_NIVEL } from '@aquagestion/contratos';
 import { useId } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, ESTILO_BOTON, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { recuperacionEnTexto } from '../cierres/etiquetas';
 import { INSIGNIA_ESTADO_AGENDADA } from '../recuperables/etiquetas';
@@ -15,13 +15,13 @@ function Recuperacion({ recuperacion }: { recuperacion: MiRecuperacion }) {
     <li
       data-testid="mi-recuperacion"
       data-estado={recuperacion.estadoVisible}
-      className="space-y-1 rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100"
+      className="space-y-1 rounded-control border border-separador bg-suave p-3"
     >
-      <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
+      <p className="flex flex-wrap items-center gap-2 font-medium text-noche">
         <span>{recuperacionEnTexto(recuperacion)}</span>
         <Insignia color={estado.color}>{estado.texto}</Insignia>
       </p>
-      <p className="break-words text-slate-800">
+      <p className="break-words text-noche">
         Entrenador: {entrenador.nombres} {entrenador.apellidos} · Nivel {NOMBRE_NIVEL[recuperacion.nivel]}
       </p>
     </li>
@@ -32,7 +32,7 @@ function Recuperacion({ recuperacion }: { recuperacion: MiRecuperacion }) {
  * «Mis recuperaciones» del panel del alumno y del apoderado (018b, criterio 36; D-14): las clases en que recepción le agendó recuperar una clase
  * recuperable, con su día, su horario, el entrenador y su estado. Solo lectura; no se muestra si no tiene ninguna. Lo que se muestra lo decide la API.
  */
-export function MisRecuperaciones() {
+export function MisRecuperaciones({ indice = 0 }: { indice?: number }) {
   const idTitulo = useId();
   const consulta = useMisRecuperaciones();
   useAlPerderSesion(consulta.error);
@@ -41,8 +41,12 @@ export function MisRecuperaciones() {
   if (!datos) {
     if (!consulta.isError || esErrorDeApi(consulta.error, 401)) return null;
     return (
-      <section aria-labelledby={idTitulo} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-sky-100 sm:p-6">
-        <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+      <section
+        aria-labelledby={idTitulo}
+        className="space-y-3 seccion animate-entrar p-4 sm:p-6"
+        style={retrasoEscalonado(indice)}
+      >
+        <h2 id={idTitulo} className="titulo-seccion">
           Mis recuperaciones
         </h2>
         <Alerta>No pudimos cargar tus recuperaciones. {mensajeGeneral(consulta.error)}</Alerta>
@@ -57,9 +61,10 @@ export function MisRecuperaciones() {
   return (
     <section
       aria-labelledby={idTitulo}
-      className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
+      className="space-y-3 seccion animate-entrar p-4 sm:p-6"
+      style={retrasoEscalonado(indice)}
     >
-      <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+      <h2 id={idTitulo} className="titulo-seccion">
         Mis recuperaciones
       </h2>
       <ul aria-label="Tus recuperaciones agendadas" className="space-y-3">
@@ -70,7 +75,7 @@ export function MisRecuperaciones() {
           />
         ))}
       </ul>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         Llega a tu recuperación y marca tu asistencia con tu carnet, como en una clase normal. Si necesitas cambiarla,
         acércate a recepción.
       </p>
