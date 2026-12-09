@@ -3,7 +3,16 @@ import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoAreaTexto, CampoSelect, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
+import {
+  Alerta,
+  BarraDeAcciones,
+  CampoAreaTexto,
+  CampoSelect,
+  CampoTexto,
+  Cargando,
+  ESTILO_BOTON,
+  ESTILO_ENLACE,
+} from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes, ultimoDiaDelMes } from '../../lib/fechas';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
@@ -50,18 +59,15 @@ function ContenidoEvaluacion() {
   if (inicial === null && consulta.data && !consulta.isFetching) setInicial(consulta.data);
 
   return (
-    <div className="space-y-4">
-      <Link
-        to={`/panel/mis-alumnos/${encodeURIComponent(id)}`}
-        className="inline-flex min-h-11 items-center text-sky-800 underline"
-      >
+    <div className="flex flex-col gap-4">
+      <Link to={`/panel/mis-alumnos/${encodeURIComponent(id)}`} className={ESTILO_ENLACE}>
         ← Volver a la ficha
       </Link>
       {inicial ? (
         <Formulario alumnoId={id} inicial={inicial} vivo={consulta.data ?? inicial} />
       ) : consulta.isError ? (
         <>
-          <h1 className="text-2xl font-semibold text-slate-900">Evaluación del mes</h1>
+          <h1 className="titulo-pagina">Evaluación del mes</h1>
           {esErrorDeApi(consulta.error, 401) ? null : (
             <div className="space-y-3">
               <Alerta>{mensajeDelProgreso(consulta.error)}</Alerta>
@@ -75,10 +81,8 @@ function ContenidoEvaluacion() {
         </>
       ) : (
         <>
-          <h1 className="text-2xl font-semibold text-slate-900">Evaluación del mes</h1>
-          <p role="status" className="text-slate-700">
-            Cargando la evaluación…
-          </p>
+          <h1 className="titulo-pagina">Evaluación del mes</h1>
+          <Cargando texto="Cargando la evaluación…" />
         </>
       )}
     </div>
@@ -157,24 +161,24 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
 
   return (
     <>
-      <h1 className="break-words text-2xl font-semibold text-slate-900">Evaluación de {formatearMes(mes)}</h1>
-      <p className="break-words text-slate-800">
-        Alumno: <strong className="text-slate-900">{nombre}</strong>
+      <h1 className="titulo-pagina break-words">Evaluación de {formatearMes(mes)}</h1>
+      <p className="break-words text-noche">
+        Alumno: <strong>{nombre}</strong>
       </p>
-      <p className="text-slate-700">
+      <p className="text-pizarra">
         {vivo.miEvaluacionDelMes ? 'Ya registraste esta evaluación. ' : ''}Puedes corregirla hasta el{' '}
         {formatearFechaCalendario(ultimoDiaDelMes(mes))}.
       </p>
 
       {hecho ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {hecho}
         </p>
       ) : null}
       {mesTerminado ? (
         <div className="space-y-3">
           <Alerta>{TEXTO_MES_TERMINO}</Alerta>
-          <p className="text-slate-700">
+          <p className="text-pizarra">
             La evaluación de {tituloDelMes(mes)} quedó como estaba. Vuelve a la ficha para evaluar{' '}
             {formatearMes(vivo.mesEnCurso)}.
           </p>
@@ -185,10 +189,10 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
         onSubmit={(evento) => void handleSubmit(alEnviar)(evento)}
         noValidate
         aria-label={`Evaluación de ${formatearMes(mes)}`}
-        className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
+        className="space-y-4 seccion p-4 sm:p-6"
       >
         <fieldset disabled={deshabilitado} className="min-w-0 space-y-4">
-          <legend className="text-lg font-semibold text-slate-900">Nivel de cada estilo</legend>
+          <legend className="titulo-tarjeta">Nivel de cada estilo</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             {CAMPOS_DE_NIVEL.map((campo) => (
               <CampoSelect
@@ -209,7 +213,7 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
         </fieldset>
 
         <fieldset disabled={deshabilitado} className="min-w-0 space-y-4">
-          <legend className="text-lg font-semibold text-slate-900">Tiempos</legend>
+          <legend className="titulo-tarjeta">Tiempos</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <CampoTexto
               etiqueta="Tiempo en 25 m"
@@ -241,14 +245,15 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
         {errorDeLaEvaluacion ? <Alerta>{errorDeLaEvaluacion}</Alerta> : null}
         {errorGeneral && !mesTerminado ? <Alerta>{mensajeDeGuardarEvaluacion(guardar.error)}</Alerta> : null}
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {/* En el celular «Guardar» se ve arriba de «Volver a la ficha» aunque en el DOM va después, como hoy (`flex-col-reverse`). */}
+        <BarraDeAcciones className="max-sm:flex-col-reverse max-sm:items-stretch sm:justify-end">
           <Link to={`/panel/mis-alumnos/${encodeURIComponent(alumnoId)}`} className={ESTILO_BOTON.secundario}>
             Volver a la ficha
           </Link>
           <button type="submit" disabled={deshabilitado} className={ESTILO_BOTON.primario}>
             {pendiente ? 'Guardando…' : 'Guardar'}
           </button>
-        </div>
+        </BarraDeAcciones>
       </form>
     </>
   );

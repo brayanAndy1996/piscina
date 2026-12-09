@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoSelect, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, CampoSelect, Cargando, ESTILO_BOTON } from '../../componentes/ui';
 import { formatearMes } from '../../lib/fechas';
 import { ListaDeAsistencia } from '../asistencia/ListaDeAsistencia';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -24,12 +24,9 @@ export function AsistenciaDelAlumno({ alumnoId, mesesDeAsistencia }: Propiedades
   const datos = consulta.data;
 
   return (
-    <section
-      aria-labelledby={idTitulo}
-      className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-    >
+    <section aria-labelledby={idTitulo} className="space-y-4 seccion p-4 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+        <h2 id={idTitulo} className="titulo-seccion">
           Asistencia en tus clases
         </h2>
         <div className="sm:w-56">
@@ -62,9 +59,7 @@ export function AsistenciaDelAlumno({ alumnoId, mesesDeAsistencia }: Propiedades
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando la asistencia…
-        </p>
+        <Cargando texto="Cargando la asistencia…" />
       )}
     </section>
   );

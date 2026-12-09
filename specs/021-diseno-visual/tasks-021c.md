@@ -48,7 +48,7 @@ especificador y el revisor.
 - [x] T10 · frontend · Bloque 8: «Mi horario» (`PaginaMiHorario`, `ClasesDelDia`, `ClaseDesplegable`, `ListaDeLaClase`,
   `SemanaDelEntrenador`, `MisCierresDelEntrenador`, `MisRecuperacionesEnMisClases`, `MisClasesParticulares`) (criterio
   98).
-- [ ] T11 · frontend · Bloque 9: ficha del entrenador (`PaginaFichaDelEntrenador`, `AsistenciaDelAlumno`,
+- [x] T11 · frontend · Bloque 9: ficha del entrenador (`PaginaFichaDelEntrenador`, `AsistenciaDelAlumno`,
   `ProgresoDelEntrenador`, `DialogoRecomendarNivel`) y `PaginaEvaluacion` con `BarraDeAcciones` (criterios 99 y 100).
 - [ ] T12 · frontend · Bloque 10: `PaginaMisPagos` (criterio 101; DT-46).
 

@@ -58,7 +58,10 @@ export function ProgresoDelEntrenador({ alumnoId }: { alumnoId: string }) {
               <Alerta>No pudimos actualizar el progreso. Lo que ves puede estar desactualizado.</Alerta>
             ) : null}
             {hecho ? (
-              <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-900 ring-1 ring-emerald-200">
+              <p
+                role="status"
+                className="rounded-control border border-exito/30 bg-exito-fondo p-3 font-medium text-exito"
+              >
                 {hecho}
               </p>
             ) : null}
