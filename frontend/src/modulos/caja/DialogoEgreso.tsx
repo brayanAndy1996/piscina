@@ -86,9 +86,9 @@ export function DialogoEgreso({ caja, alCerrar, alRegistrar, alFallar }: Propied
   return (
     <Modal titulo="Registrar egreso" alCerrar={cerrar}>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
+        <p className="text-pizarra">
           El egreso sale del efectivo de la caja. Efectivo disponible:{' '}
-          <strong className="text-slate-900">{formatearSoles(caja.resumen.esperado.efectivo)}</strong>.
+          <strong className="tabular-nums text-noche">{formatearSoles(caja.resumen.esperado.efectivo)}</strong>.
         </p>
         <fieldset disabled={pendiente} className="min-w-0 space-y-3">
           <legend className="sr-only">Datos del egreso</legend>

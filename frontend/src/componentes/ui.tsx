@@ -12,10 +12,27 @@ const BASE_BOTON =
 export const ESTILO_BOTON = {
   primario: `${BASE_BOTON} bg-aqua-profundo px-5.5 text-sobre-aqua shadow-primario hover:bg-aqua-oscuro`,
   secundario: `${BASE_BOTON} bg-fondo px-5.5 text-noche shadow-relieve hover:bg-menu-hover`,
-  peligro: `${BASE_BOTON} border-[1.5px] border-error bg-superficie px-5.5 text-error hover:bg-error-fondo disabled:border-transparent`,
+  // El borde va con `!`: `BASE_BOTON` ya fija `border border-transparent` y, sin esto, la regla que llega después en la hoja lo dejaba sin color.
+  peligro: `${BASE_BOTON} border-[1.5px]! border-error! bg-superficie px-5.5 text-error hover:bg-error-fondo disabled:border-transparent!`,
   /** 46 × 46 px con solo un ícono: el botón necesita un nombre accesible (`aria-label`). */
   icono: `${BASE_BOTON} min-w-[46px] bg-fondo p-0 text-aqua-profundo shadow-relieve hover:bg-menu-hover`,
 } as const;
+
+/** Un enlace suelto de «volver» o «ir a…» que no es un botón: al menos 44 px de alto, subrayado y en aqua profundo (criterio 79 de 021b). */
+export const ESTILO_ENLACE =
+  'inline-flex min-h-11 items-center gap-1.5 self-start rounded-control font-semibold text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo';
+
+/**
+ * Control segmentado (spec 021b, criterios 70 y 75): un grupo de botones con `aria-pressed` sobre un fondo hundido. `ESTILO_SEGMENTADO` va en
+ * el contenedor (`role="group"`), que se desplaza por dentro en el celular y no ensancha la página; `estiloSegmento(activo)`, en cada botón.
+ */
+export const ESTILO_SEGMENTADO = 'hundido flex max-w-full gap-1.5 self-start overflow-x-auto p-2';
+
+export function estiloSegmento(activo: boolean): string {
+  return `inline-flex min-h-11 shrink-0 items-center justify-center rounded-control px-4 text-cuerpo font-semibold transition duration-120 active:scale-[.97] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:text-texto-desactivado ${
+    activo ? 'bg-aqua-profundo text-sobre-aqua shadow-primario' : 'text-noche hover:bg-menu-hover'
+  }`;
+}
 
 export function Alerta({ children }: { children: ReactNode }) {
   return (

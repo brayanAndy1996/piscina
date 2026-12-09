@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { type APIRequestContext, type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { esperaSegunRetryAfter } from '../ayudas-caja';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
+import { crearComprobantePropio, type Recepcion, sembrarRecepcion } from '../utilidades/sembrar-recepcion';
 
 // Historia 021 (diseño visual), entrega 021a, criterio 48: pruebas no protegidas del marco, el menú y la base visual con un navegador real y `axe`
 // (DT-12). Cubre los criterios 2 (fuente propia), 36 (movimiento reducido), 38 (contraste), 39 (foco visible), 40 (controles de 44 px), 42 (sin
@@ -27,6 +30,37 @@ const MENU = 'nav[aria-label="Menú principal"]';
 /** Lo que es de la 021a en una página de inicio: la cabecera, el menú y la sección con los datos de la cuenta. */
 const ZONA_021A = ['header', MENU, 'main section:has(h1)'];
 
+/**
+ * Playwright descarta el trabajador después de cada prueba que falla y vuelve a ejecutar los `beforeAll` en uno nuevo. Sembrar de nuevo gasta los límites de la API (10
+ * ingresos por minuto y 10 inscripciones y comprobantes por hora y por conexión) y retrasaría todo, así que lo sembrado y las sesiones (`storageState`) se guardan en un
+ * archivo dentro del almacén temporal de esta ejecución (`AQUA_ALMACEN_E2E`, que `global-teardown.ts` borra) y los trabajadores nuevos lo reutilizan.
+ */
+const ARCHIVO_DE_SIEMBRA = path.join(process.env['AQUA_ALMACEN_E2E'] ?? '', '_diseno-siembra.json');
+
+function leerSiembra<T>(clave: string): T | null {
+  if (!process.env['AQUA_ALMACEN_E2E']) return null;
+  try {
+    const todo = JSON.parse(fs.readFileSync(ARCHIVO_DE_SIEMBRA, 'utf8')) as Record<string, T>;
+    return todo[clave] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarSiembra(clave: string, valor: unknown): void {
+  if (!process.env['AQUA_ALMACEN_E2E']) return;
+  let todo: Record<string, unknown> = {};
+  try {
+    todo = JSON.parse(fs.readFileSync(ARCHIVO_DE_SIEMBRA, 'utf8')) as Record<string, unknown>;
+  } catch {
+    fs.mkdirSync(path.dirname(ARCHIVO_DE_SIEMBRA), { recursive: true });
+  }
+  todo[clave] = valor;
+  fs.writeFileSync(ARCHIVO_DE_SIEMBRA, JSON.stringify(todo), 'utf8');
+}
+
+type EstadoDeSesion = Awaited<ReturnType<BrowserContext['storageState']>>;
+
 let datos: DatosDeLasFotos;
 const sesiones = new Map<Rol, BrowserContext>();
 let publico: BrowserContext;
@@ -43,6 +77,19 @@ function opcionesDeContexto(baseURL: string | undefined) {
 
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   testInfo.setTimeout(240_000);
+  const guardada = leerSiembra<{ datos: DatosDeLasFotos; sesiones: Record<Rol, EstadoDeSesion> }>('multimedia');
+  if (guardada) {
+    // Un trabajador nuevo después de una prueba fallida: la misma academia y las mismas sesiones.
+    datos = guardada.datos;
+    for (const rol of ROLES) {
+      sesiones.set(
+        rol,
+        await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: guardada.sesiones[rol] }),
+      );
+    }
+    publico = await browser.newContext(opcionesDeContexto(baseURL));
+    return;
+  }
   datos = await sembrarMultimedia();
   // Todas las cuentas entran directo al panel, sin el cambio obligatorio de la primera vez (que ya tiene su propia E2E).
   await conLaAcademia(datos.academiaId, async (cliente) => {
@@ -74,6 +121,9 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
     sesiones.set(rol, contexto);
   }
   publico = await browser.newContext(opcionesDeContexto(baseURL));
+  const estados = {} as Record<Rol, EstadoDeSesion>;
+  for (const rol of ROLES) estados[rol] = await sesiones.get(rol)!.storageState();
+  guardarSiembra('multimedia', { datos, sesiones: estados });
 });
 
 test.afterAll(async () => {
@@ -726,6 +776,670 @@ test.describe('criterio 36: con movimiento reducido no hay animaciones en curso'
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const enMarcha = await page.evaluate(() => document.getAnimations().length);
     expect(enMarcha, 'animaciones que existen sin la preferencia').toBeGreaterThan(0);
+    await page.close();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+// Entrega 021b-1 (spec-021b, criterios 62 y 79 a 82): inicio de recepción, caja, historial y detalle, pagos, ticket y solicitudes, con el Administrador y la
+// Secretaria, y los diálogos de recepción abiertos (sin confirmar nada). Siembra su propia academia (`sembrarRecepcion`: caja abierta con ingresos por los tres
+// métodos y un egreso, un cobro en efectivo con su ticket, solicitudes en sus estados y comprobantes por verificar) y, para aprobar y rechazar, crea sus propios
+// comprobantes: los datos que miran las demás pruebas no cambian. Todo con `reducedMotion: 'reduce'`, salvo el control del movimiento.
+//
+// Cada pantalla se revisa con `expect.soft`: una sola prueba informa todas sus fallas (axe, 44 px, foco, desborde y movimiento) con su etiqueta.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+
+type RolDeRecepcion = 'ADMIN' | 'SECRETARIA';
+const ROLES_DE_RECEPCION: readonly RolDeRecepcion[] = ['ADMIN', 'SECRETARIA'];
+
+/** Las etiquetas de `axe` del criterio 81; `label-content-name-mismatch` es experimental y se activa a mano. */
+const ETIQUETAS_DE_AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
+const REGLA_EXPERIMENTAL = 'label-content-name-mismatch';
+const DIALOGO = '[role="dialog"]';
+
+async function resultadoDeAxe(page: Page, zona: string) {
+  return new AxeBuilder({ page })
+    .include(zona)
+    .withTags(ETIQUETAS_DE_AXE)
+    .options({ rules: { [REGLA_EXPERIMENTAL]: { enabled: true } } })
+    .analyze();
+}
+
+/** Las violaciones de `axe` en la zona, una línea por nodo (vacío si no hay). */
+async function fallasDeAxe(page: Page, zona: string): Promise<string[]> {
+  const resultado = await resultadoDeAxe(page, zona);
+  return resultado.violations.flatMap((falla) =>
+    falla.nodes.map(
+      (nodo) =>
+        `${falla.id}: ${nodo.html.replace(/\s+/g, ' ').slice(0, 150)} → ${nodo.failureSummary?.split('\n')[1]?.trim() ?? falla.help}`,
+    ),
+  );
+}
+
+/** Lo que pasa de ancho: la página o el diálogo abierto. Una línea por falla (vacío si no hay). */
+async function fallasDeDesborde(page: Page): Promise<string[]> {
+  return page.evaluate((dialogo) => {
+    const fallas: string[] = [];
+    const contenido = document.documentElement.scrollWidth;
+    if (contenido > innerWidth) fallas.push(`scrollWidth ${contenido} > ancho de la ventana ${innerWidth}`);
+    const abierto = document.querySelector(dialogo);
+    if (abierto) {
+      const caja = abierto.getBoundingClientRect();
+      if (caja.left < -1 || caja.right > innerWidth + 1) {
+        fallas.push(`el diálogo (${caja.left.toFixed(0)} a ${caja.right.toFixed(0)}) no cabe en ${innerWidth} px`);
+      }
+      if (abierto.scrollWidth > abierto.clientWidth + 1) {
+        fallas.push(`el diálogo desborda por dentro: ${abierto.scrollWidth} > ${abierto.clientWidth}`);
+      }
+    }
+    return fallas;
+  }, DIALOGO);
+}
+
+/** Los controles que `Tab` visita en la zona (visibles, sin los de `tabindex="-1"`); las casillas de opción y los archivos se llegan de otra forma. */
+const CONTROLES_CON_TAB =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([type="radio"]):not([type="file"]), select:not([disabled]), textarea:not([disabled]), summary, [role="button"]:not([aria-disabled="true"])';
+
+interface FocoMedido {
+  dentro: boolean;
+  repetido: boolean;
+  /** El mismo elemento que en la pulsación anterior (las partes de una fecha y su botón del calendario, que no es parte de la página). */
+  seguido: boolean;
+  nombre: string;
+  estilo: string;
+  ancho: number;
+  separacion: number;
+  color: string;
+  tapado: boolean;
+  enVentana: boolean;
+}
+
+/**
+ * Recorre con `Tab` la zona (`main` o el diálogo abierto) y comprueba, en cada control, el anillo de 3 px en aqua profundo con 2 px de separación (criterio 39), que se ve
+ * dentro de la pantalla y que nada lo tapa (la barra de acciones, la barra inferior). También que `Tab` llega a todos los controles de la zona.
+ */
+async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
+  const total = await page.evaluate(
+    ({ zonaDeLaPagina, selector }) => {
+      const w = window as unknown as { __controles?: Element[]; __vistos?: Set<Element>; __ultimo?: Element };
+      const raiz = document.querySelector(zonaDeLaPagina);
+      w.__vistos = new Set();
+      w.__ultimo = undefined;
+      w.__controles = raiz
+        ? [...raiz.querySelectorAll(selector)].filter(
+            (control) =>
+              control.checkVisibility({ checkVisibilityCSS: true }) &&
+              control.getAttribute('tabindex') !== '-1' &&
+              !control.matches('a[href="#contenido"]'),
+          )
+        : [];
+      return w.__controles.length;
+    },
+    { zonaDeLaPagina: zona, selector: CONTROLES_CON_TAB },
+  );
+  if (zona === 'main') await page.locator('main').focus();
+  const fallas: string[] = [];
+  for (let paso = 0; paso < total + 40; paso += 1) {
+    await page.keyboard.press('Tab');
+    const foco = await page.evaluate((zonaDeLaPagina): FocoMedido | null => {
+      const w = window as unknown as { __vistos: Set<Element>; __ultimo?: Element };
+      const e = document.activeElement as HTMLElement | null;
+      if (!e || e === document.body || e === document.documentElement) return null;
+      const dentro = Boolean(e.closest(zonaDeLaPagina));
+      // Una fecha tiene un `Tab` por cada parte (día, mes y año): el mismo elemento seguido no es una vuelta.
+      const seguido = e === w.__ultimo;
+      const repetido = w.__vistos.has(e) && !seguido;
+      w.__vistos.add(e);
+      w.__ultimo = e;
+      const estilo = getComputedStyle(e);
+      const caja = e.getBoundingClientRect();
+      const arriba = document.elementFromPoint(caja.left + caja.width / 2, caja.top + caja.height / 2);
+      return {
+        dentro,
+        repetido,
+        seguido,
+        nombre: (
+          e.getAttribute('aria-label') ??
+          ((e as HTMLInputElement).labels?.[0]?.textContent || e.textContent) ??
+          ''
+        )
+          .trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 40),
+        estilo: estilo.outlineStyle,
+        ancho: parseFloat(estilo.outlineWidth),
+        separacion: parseFloat(estilo.outlineOffset),
+        color: estilo.outlineColor,
+        tapado: !arriba || !(e === arriba || e.contains(arriba) || arriba.contains(e)),
+        enVentana: caja.top >= -1 && caja.bottom <= innerHeight + 1 && caja.left >= -1 && caja.right <= innerWidth + 1,
+      };
+    }, zona);
+    if (!foco || (!foco.dentro && zona === 'main')) break;
+    if (!foco.dentro) continue;
+    if (foco.repetido) break;
+    // De una fecha se mide su primera parte: el botón del calendario es del navegador y su anillo no es del elemento.
+    if (foco.seguido) continue;
+    const donde = `«${foco.nombre}»`;
+    if (foco.estilo === 'none') fallas.push(`${donde}: sin anillo de foco`);
+    if (foco.ancho < 3) fallas.push(`${donde}: anillo de ${foco.ancho} px (mínimo 3)`);
+    if (foco.separacion < 2) fallas.push(`${donde}: anillo separado ${foco.separacion} px (mínimo 2)`);
+    if (foco.color !== 'rgb(11, 122, 126)')
+      fallas.push(`${donde}: anillo ${foco.color} (aqua profundo es rgb(11, 122, 126))`);
+    if (foco.tapado) fallas.push(`${donde}: con el foco queda tapado por otro elemento`);
+    if (!foco.enVentana) fallas.push(`${donde}: con el foco queda fuera de la ventana`);
+  }
+  const sinVisitar = await page.evaluate(() => {
+    const w = window as unknown as { __controles: Element[]; __vistos: Set<Element> };
+    return w.__controles
+      .filter((control) => !w.__vistos.has(control))
+      .map((control) =>
+        (
+          control.getAttribute('aria-label') ??
+          ((control as HTMLInputElement).labels?.[0]?.textContent || control.textContent) ??
+          ''
+        )
+          .trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 40),
+      );
+  });
+  for (const nombre of sinVisitar) fallas.push(`«${nombre}»: Tab no llegó a este control`);
+  return fallas;
+}
+
+/** Espera a que el navegador haya dibujado lo que ya está en el DOM: las tipografías cargadas y dos cuadros de animación, sin un tiempo fijo. */
+async function dibujoEstable(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolver) => requestAnimationFrame(() => requestAnimationFrame(() => resolver())));
+  });
+}
+
+/** Los cinco comprobaciones de los criterios 79 a 82 sobre la zona ya abierta (la página o el diálogo). */
+async function revisarZona(page: Page, zona: string, etiqueta: string) {
+  // La zona está a la vista, sin textos de carga y con su opacidad final: lo que axe mide es el estado de reposo.
+  const lugar = page.locator(zona).first();
+  await expect(lugar).toBeVisible();
+  await expect(lugar.getByText(/^Cargando/)).toHaveCount(0);
+  await expect
+    .poll(() => lugar.evaluate((e) => getComputedStyle(e).opacity), { message: `${etiqueta}: opacidad final` })
+    .toBe('1');
+  await dibujoEstable(page);
+  expect.soft(await fallasDeAxe(page, zona), `${etiqueta}: axe`).toEqual([]);
+  expect.soft(await controlesPequenos(page, [zona]), `${etiqueta}: controles de 44 px`).toEqual([]);
+  expect.soft(await fallasDeDesborde(page), `${etiqueta}: desborde`).toEqual([]);
+  expect.soft(await animacionesEnCurso(page), `${etiqueta}: animaciones en curso con movimiento reducido`).toEqual([]);
+  expect.soft(await fallasDelAnillo(page, zona), `${etiqueta}: anillo de foco`).toEqual([]);
+}
+
+interface PantallaDeRecepcion {
+  nombre: string;
+  ruta: (datos: Recepcion['datos']) => string;
+  roles: readonly RolDeRecepcion[];
+}
+
+const PANTALLAS_DE_RECEPCION: readonly PantallaDeRecepcion[] = [
+  { nombre: 'inicio', ruta: () => '/panel', roles: ROLES_DE_RECEPCION },
+  { nombre: 'caja', ruta: () => '/panel/caja', roles: ROLES_DE_RECEPCION },
+  { nombre: 'historial de caja', ruta: () => '/panel/cajas', roles: ROLES_DE_RECEPCION },
+  { nombre: 'detalle de caja', ruta: (d) => `/panel/cajas/${d.cajaId}`, roles: ROLES_DE_RECEPCION },
+  { nombre: 'pagos por verificar', ruta: () => '/panel/pagos', roles: ROLES_DE_RECEPCION },
+  { nombre: 'ticket', ruta: (d) => `/panel/pagos/${d.pagoId}/ticket`, roles: ROLES_DE_RECEPCION },
+  { nombre: 'solicitudes', ruta: () => '/panel/solicitudes', roles: ROLES_DE_RECEPCION },
+];
+
+interface DialogoDeRecepcion {
+  nombre: string;
+  ruta: string;
+  /** El botón que lo abre, por su nombre accesible (una expresión: lleva el código o el nombre de la persona). */
+  boton: RegExp | string;
+  roles: readonly RolDeRecepcion[];
+  /** Algo que el diálogo trae después de abrirse y que hay que esperar (la imagen del comprobante). */
+  esperar?: (dialogo: Locator) => Promise<void>;
+}
+
+const DIALOGOS_DE_RECEPCION: readonly DialogoDeRecepcion[] = [
+  { nombre: 'registrar egreso', ruta: '/panel/caja', boton: 'Registrar egreso', roles: ROLES_DE_RECEPCION },
+  { nombre: 'cerrar caja', ruta: '/panel/caja', boton: 'Cerrar caja', roles: ROLES_DE_RECEPCION },
+  { nombre: 'cobrar en efectivo', ruta: '/panel/solicitudes', boton: /^Cobrar en efectivo/, roles: ROLES_DE_RECEPCION },
+  { nombre: 'ajustar monto', ruta: '/panel/solicitudes', boton: /^Ajustar el monto/, roles: ['ADMIN'] },
+  {
+    nombre: 'agregar la foto',
+    ruta: '/panel/solicitudes',
+    boton: /^Agregar la foto de la solicitud/,
+    roles: ROLES_DE_RECEPCION,
+  },
+  { nombre: 'aprobar', ruta: '/panel/pagos', boton: /^Aprobar el pago de/, roles: ROLES_DE_RECEPCION },
+  { nombre: 'rechazar', ruta: '/panel/pagos', boton: /^Rechazar el pago de/, roles: ROLES_DE_RECEPCION },
+  {
+    nombre: 'visor del comprobante',
+    ruta: '/panel/pagos',
+    boton: /^Ver el comprobante de/,
+    roles: ROLES_DE_RECEPCION,
+    esperar: async (dialogo) => {
+      await expect(dialogo.getByRole('img')).toBeVisible({ timeout: 15_000 });
+    },
+  },
+];
+
+/** Abre el diálogo por el nombre accesible de su botón y espera a que termine de cargar lo suyo (la caja, el monto, la imagen). */
+async function abrirDialogoDeRecepcion(page: Page, definicion: DialogoDeRecepcion): Promise<Locator> {
+  await page
+    .getByRole('button', { name: definicion.boton, exact: typeof definicion.boton === 'string' })
+    .first()
+    .click({ timeout: 10_000 });
+  const dialogo = page.getByRole('dialog').first();
+  await dialogo.waitFor({ state: 'visible', timeout: 10_000 });
+  await page.waitForFunction(
+    (selector) => {
+      const abierto = document.querySelector(selector);
+      return abierto !== null && !/Cargando|Revisando|Calculando|Consultando/.test(abierto.textContent ?? '');
+    },
+    DIALOGO,
+    { timeout: 15_000 },
+  );
+  await definicion.esperar?.(dialogo);
+  await page.evaluate(() => document.fonts.ready);
+  return dialogo;
+}
+
+test.describe('021b-1: inicio, caja, pagos, ticket y solicitudes (criterios 62 y 79 a 82)', () => {
+  let recepcion: Recepcion;
+  let publicoApi: APIRequestContext;
+  let adminApi: APIRequestContext;
+  const contextosDeRecepcion = new Map<string, BrowserContext>();
+
+  test.beforeAll(async ({ browser, baseURL, playwright }, testInfo) => {
+    testInfo.setTimeout(300_000);
+    publicoApi = await playwright.request.newContext({ baseURL });
+    const guardada = leerSiembra<{ recepcion: Recepcion; sesiones: Record<string, EstadoDeSesion> }>('recepcion');
+    if (guardada) {
+      // Un trabajador nuevo después de una prueba fallida: la misma academia y las mismas sesiones, sin sembrar de nuevo.
+      recepcion = guardada.recepcion;
+      for (const [dni, estado] of Object.entries(guardada.sesiones)) {
+        contextosDeRecepcion.set(
+          dni,
+          await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: estado }),
+        );
+      }
+      adminApi = contextosDeRecepcion.get(recepcion.datos.cuentas.ADMIN.dni)!.request;
+      return;
+    }
+    /** Un contexto de navegador por cuenta: entra una sola vez por la API (el ingreso tiene límite por minuto) y guarda la cookie de sesión. */
+    const entrar = async (nombreCorto: string, dni: string): Promise<APIRequestContext> => {
+      const existente = contextosDeRecepcion.get(dni);
+      if (existente) return existente.request;
+      const contexto = await browser.newContext(opcionesDeContexto(baseURL));
+      for (let intento = 0; intento < 2; intento += 1) {
+        const respuesta = await contexto.request.post(`/api/a/${nombreCorto}/sesion`, {
+          data: { usuario: dni, clave: dni },
+        });
+        if (respuesta.status() === 429) {
+          await new Promise((resolver) =>
+            setTimeout(resolver, esperaSegunRetryAfter(respuesta.headers()['retry-after'])),
+          );
+          continue;
+        }
+        expect(respuesta.ok(), `ingreso de ${dni}: ${respuesta.status()}`).toBe(true);
+        break;
+      }
+      contextosDeRecepcion.set(dni, contexto);
+      return contexto.request;
+    };
+    recepcion = await sembrarRecepcion(publicoApi, entrar);
+    adminApi = await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.ADMIN.dni);
+    await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.SECRETARIA.dni);
+    const estados: Record<string, EstadoDeSesion> = {};
+    for (const rol of ROLES_DE_RECEPCION) {
+      const dni = recepcion.datos.cuentas[rol].dni;
+      estados[dni] = await contextosDeRecepcion.get(dni)!.storageState();
+    }
+    guardarSiembra('recepcion', { recepcion, sesiones: estados });
+  });
+
+  test.afterAll(async () => {
+    for (const contexto of contextosDeRecepcion.values()) await contexto.close().catch(() => undefined);
+    await publicoApi?.dispose().catch(() => undefined);
+  });
+
+  async function paginaDeRecepcion(rol: RolDeRecepcion): Promise<Page> {
+    const contexto = contextosDeRecepcion.get(recepcion.datos.cuentas[rol].dni);
+    if (!contexto) throw new Error(`no hay sesión de ${rol}`);
+    const page = await contexto.newPage();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    return page;
+  }
+
+  async function abrirPantalla(page: Page, ruta: string, ancho: number) {
+    await abrir(page, ruta, ancho);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator(MENU)).toBeVisible();
+  }
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterios 79 a 82 en cada pantalla de la entrega.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test.describe('pantallas: axe, 44 px, foco de 3 px, sin desborde y sin animaciones con movimiento reducido', () => {
+    for (const pantalla of PANTALLAS_DE_RECEPCION) {
+      for (const rol of pantalla.roles) {
+        for (const ancho of ANCHOS) {
+          test(`${rol} a ${ancho} px: ${pantalla.nombre}`, async () => {
+            const page = await paginaDeRecepcion(rol);
+            await abrirPantalla(page, pantalla.ruta(recepcion.datos), ancho);
+            await revisarZona(page, 'main', `${rol} · ${pantalla.nombre} · ${ancho} px`);
+            await page.close();
+          });
+        }
+      }
+    }
+  });
+
+  test.describe('solicitudes con el filtro «Confirmadas» (con el enlace «Imprimir ticket» de cada solicitud cobrada)', () => {
+    for (const ancho of ANCHOS) {
+      test(`ADMIN a ${ancho} px: solicitudes confirmadas`, async () => {
+        const page = await paginaDeRecepcion('ADMIN');
+        await abrirPantalla(page, '/panel/solicitudes', ancho);
+        await page.getByRole('button', { name: 'Confirmadas', exact: true }).click();
+        await expect(page.getByRole('link', { name: /^Imprimir el ticket de la solicitud/ }).first()).toBeVisible();
+        await revisarZona(page, 'main', `ADMIN · solicitudes confirmadas · ${ancho} px`);
+        await page.close();
+      });
+    }
+  });
+
+  test.describe('diálogos de recepción abiertos (sin confirmar): los mismos criterios dentro del diálogo', () => {
+    for (const dialogo of DIALOGOS_DE_RECEPCION) {
+      for (const rol of dialogo.roles) {
+        for (const ancho of ANCHOS) {
+          test(`${rol} a ${ancho} px: ${dialogo.nombre}`, async () => {
+            const page = await paginaDeRecepcion(rol);
+            await abrirPantalla(page, dialogo.ruta, ancho);
+            await abrirDialogoDeRecepcion(page, dialogo);
+            await revisarZona(page, DIALOGO, `${rol} · ${dialogo.nombre} · ${ancho} px`);
+            await page.close();
+          });
+        }
+      }
+    }
+
+    test('el visor del comprobante muestra la imagen entera dentro de la ventana en los tres anchos', async () => {
+      const visor = DIALOGOS_DE_RECEPCION.find((d) => d.nombre === 'visor del comprobante')!;
+      const page = await paginaDeRecepcion('SECRETARIA');
+      for (const ancho of ANCHOS) {
+        await abrirPantalla(page, visor.ruta, ancho);
+        const dialogo = await abrirDialogoDeRecepcion(page, visor);
+        const imagen = dialogo.getByRole('img');
+        const caja = await imagen.boundingBox();
+        expect(caja, `imagen a ${ancho} px`).not.toBeNull();
+        expect.soft(caja!.x, `imagen a ${ancho} px: izquierda`).toBeGreaterThanOrEqual(-1);
+        expect.soft(caja!.x + caja!.width, `imagen a ${ancho} px: derecha`).toBeLessThanOrEqual(ancho + 1);
+        expect.soft(caja!.y, `imagen a ${ancho} px: arriba`).toBeGreaterThanOrEqual(-1);
+        expect.soft(caja!.y + caja!.height, `imagen a ${ancho} px: abajo`).toBeLessThanOrEqual(ALTO + 1);
+        // La imagen no se deforma: conserva su proporción de 360 × 640.
+        expect.soft(caja!.width / caja!.height, `imagen a ${ancho} px: proporción`).toBeCloseTo(360 / 640, 1);
+      }
+      await page.close();
+    });
+  });
+
+  test('«label-content-name-mismatch» está activada y se aplica en pagos y solicitudes (la comprobación de axe no es vacía)', async () => {
+    const page = await paginaDeRecepcion('ADMIN');
+    for (const ruta of ['/panel/pagos', '/panel/solicitudes']) {
+      await abrirPantalla(page, ruta, 1280);
+      const resultado = await resultadoDeAxe(page, 'main');
+      const aplicada = [...resultado.passes, ...resultado.violations, ...resultado.incomplete].some(
+        (regla) => regla.id === REGLA_EXPERIMENTAL,
+      );
+      expect(aplicada, `${REGLA_EXPERIMENTAL} se aplicó en ${ruta}`).toBe(true);
+    }
+    await page.close();
+  });
+
+  test('control: axe, los 44 px y el recorrido del foco detectan una falla puesta a propósito (las comprobaciones no son vacías)', async () => {
+    const page = await paginaDeRecepcion('ADMIN');
+    await abrirPantalla(page, '/panel/pagos', 1280);
+    await page.evaluate(() => {
+      document.head.insertAdjacentHTML(
+        'beforeend',
+        '<style>main button.falla-a-proposito:focus-visible { outline: none !important; }</style>',
+      );
+      document
+        .querySelector('main')!
+        .insertAdjacentHTML(
+          'beforeend',
+          '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="10" height="10"><button type="button" class="falla-a-proposito" style="width:20px;height:20px"></button>',
+        );
+    });
+    expect(await fallasDeAxe(page, 'main'), 'axe ve el botón y la imagen sin nombre').not.toEqual([]);
+    expect(await controlesPequenos(page, ['main']), 'el botón de 20 px').not.toEqual([]);
+    const anillo = await fallasDelAnillo(page, 'main');
+    expect(
+      anillo.some((falla) => falla.includes('sin anillo de foco')),
+      `el botón sin anillo: ${anillo.join(' | ')}`,
+    ).toBe(true);
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 82: el total del inicio muestra su valor final desde el primer dibujo con movimiento reducido (y cuenta sin esa preferencia).
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Anota cada texto que toma el total de «Ingresos» del inicio, desde el primer dibujo. */
+  const OBSERVAR_EL_TOTAL = () => {
+    const w = window as unknown as { __totales: string[] };
+    w.__totales = [];
+    const anotar = () => {
+      for (const p of document.querySelectorAll('p')) {
+        if (p.previousElementSibling?.textContent?.trim() !== 'Ingresos') continue;
+        const texto = (p.textContent ?? '').trim();
+        if (texto && !w.__totales.includes(texto)) w.__totales.push(texto);
+      }
+    };
+    new MutationObserver(anotar).observe(document, { subtree: true, childList: true, characterData: true });
+  };
+
+  test('ADMIN a 1280 px: con movimiento reducido el total de ingresos del inicio tiene un solo valor, el final, desde el primer dibujo', async () => {
+    const page = await paginaDeRecepcion('ADMIN');
+    await page.addInitScript(OBSERVAR_EL_TOTAL);
+    await abrirPantalla(page, '/panel', 1280);
+    // Los tres bloques ya cargaron y el total está dibujado; se dejan pasar cuadros para que un conteo, si lo hubiera, ya hubiera dejado un segundo valor.
+    await expect(
+      page
+        .getByRole('region', { name: 'Caja de hoy' })
+        .getByText(/^S\/ [0-9,]+\.[0-9]{2}$/)
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByText(/^Cargando/)).toHaveCount(0);
+    await dibujoEstable(page);
+    await dibujoEstable(page);
+    const totales = await page.evaluate(() => (window as unknown as { __totales: string[] }).__totales);
+    expect(totales).toHaveLength(1);
+    expect(totales[0]).toMatch(/^S\/ [0-9,]+\.[0-9]{2}$/);
+    expect(totales[0]).not.toBe('S/ 0.00');
+    await page.close();
+  });
+
+  test('control: sin movimiento reducido el total del inicio cuenta (la prueba anterior no es vacía)', async () => {
+    const page = await paginaDeRecepcion('ADMIN');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(OBSERVAR_EL_TOTAL);
+    await page.setViewportSize({ width: 1280, height: ALTO });
+    await page.goto('/panel');
+    await expect(page.getByRole('region', { name: 'Caja de hoy' })).toBeVisible();
+    // El conteo anima el total: se espera a que se anote más de un valor y, si no llega, el mensaje dice cuáles hubo.
+    const leerTotales = () => page.evaluate(() => (window as unknown as { __totales: string[] }).__totales);
+    await expect
+      .poll(async () => (await leerTotales()).length, {
+        message: 'el total del inicio pasa por más de un valor',
+        timeout: 5_000,
+      })
+      .toBeGreaterThan(1);
+    const totales = await leerTotales();
+    expect(totales.length, `valores del total: ${totales.join(' | ')}`).toBeGreaterThan(1);
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 62: la barra de acciones de la caja.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Dónde está la barra de acciones de la caja (el contenedor `sticky` o estático de «Registrar egreso») y el resumen, en coordenadas de la ventana. */
+  async function medirBarraDeLaCaja(page: Page) {
+    return page.evaluate((menu) => {
+      const boton = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Registrar egreso');
+      if (!boton) return null;
+      // La barra de acciones es el contenedor directo de los botones.
+      const barra = boton.parentElement;
+      const resumen = document.querySelector(
+        '[role="region"][aria-label="Resumen de la caja"], section[aria-label="Resumen de la caja"]',
+      );
+      const nav = document.querySelector(menu);
+      const rect = (e: Element | null) => {
+        if (!e) return null;
+        const c = e.getBoundingClientRect();
+        return { arriba: c.top, abajo: c.bottom, izquierda: c.left, derecha: c.right };
+      };
+      return {
+        posicion: barra ? getComputedStyle(barra).position : null,
+        barra: rect(barra),
+        resumen: rect(resumen),
+        nav: rect(nav),
+        antesEnElDom: Boolean(
+          barra && resumen && barra.compareDocumentPosition(resumen) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+        ventana: { ancho: innerWidth, alto: innerHeight },
+        paginaLarga: document.documentElement.scrollHeight > innerHeight + 40,
+      };
+    }, MENU);
+  }
+
+  for (const rol of ROLES_DE_RECEPCION) {
+    test(`${rol} a 360 px: la barra de acciones de la caja queda abajo, sobre la barra inferior, al desplazarse y sin tapar el foco`, async () => {
+      const page = await paginaDeRecepcion(rol);
+      await abrirPantalla(page, '/panel/caja', 360);
+      const alInicio = await medirBarraDeLaCaja(page);
+      expect(alInicio, 'se encontró la barra de acciones («Registrar egreso»)').not.toBeNull();
+      expect(alInicio!.paginaLarga, 'la caja de la prueba es más alta que la pantalla').toBe(true);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await expect
+        .poll(
+          () => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1),
+          {
+            message: `${rol}: la página llegó al final`,
+          },
+        )
+        .toBe(true);
+      await dibujoEstable(page);
+      const alFinal = await medirBarraDeLaCaja(page);
+      for (const [cuando, medida] of [
+        ['al abrir la página', alInicio!],
+        ['al final de la página', alFinal!],
+      ] as const) {
+        const donde = `${rol}, ${cuando}`;
+        expect.soft(medida.posicion, `${donde}: posición`).toBe('sticky');
+        expect.soft(medida.barra!.arriba, `${donde}: dentro de la ventana, arriba`).toBeGreaterThanOrEqual(0);
+        expect
+          .soft(medida.barra!.derecha, `${donde}: dentro de la ventana, derecha`)
+          .toBeLessThanOrEqual(medida.ventana.ancho + 1);
+        // Encima de la barra inferior, con poca separación (0,5 rem).
+        const separacion = medida.nav!.arriba - medida.barra!.abajo;
+        expect.soft(separacion, `${donde}: separación con la barra inferior`).toBeGreaterThanOrEqual(-1);
+        expect.soft(separacion, `${donde}: separación con la barra inferior`).toBeLessThanOrEqual(24);
+        // Los botones están antes del resumen en el DOM y, en el celular, después en la pantalla.
+        expect.soft(medida.antesEnElDom, `${donde}: los botones van antes del resumen en el DOM`).toBe(true);
+      }
+      expect
+        .soft(alFinal!.barra!.arriba, 'al final de la página la barra queda después del resumen')
+        .toBeGreaterThanOrEqual(alFinal!.resumen!.abajo - 1);
+      // Con Tab ningún control queda tapado por la barra de acciones ni por la barra inferior.
+      const tapados = (await fallasDelAnillo(page, 'main')).filter((falla) => /tapado|fuera de la ventana/.test(falla));
+      expect(tapados, `${rol}: controles con el foco tapado`).toEqual([]);
+      await page.close();
+    });
+  }
+
+  for (const ancho of [768, 1280] as const) {
+    test(`ADMIN a ${ancho} px: la barra de acciones de la caja vuelve a su lugar, arriba y antes del resumen`, async () => {
+      const page = await paginaDeRecepcion('ADMIN');
+      await abrirPantalla(page, '/panel/caja', ancho);
+      const medida = await medirBarraDeLaCaja(page);
+      expect(medida).not.toBeNull();
+      expect(medida!.posicion).toBe('static');
+      expect(medida!.antesEnElDom).toBe(true);
+      expect(medida!.barra!.arriba, 'arriba del resumen').toBeLessThan(medida!.resumen!.arriba);
+      await page.close();
+    });
+  }
+
+  test('ADMIN a 360 px: el diálogo de egreso queda por encima de la barra de acciones', async () => {
+    const page = await paginaDeRecepcion('ADMIN');
+    await abrirPantalla(page, '/panel/caja', 360);
+    const antes = await medirBarraDeLaCaja(page);
+    await abrirDialogoDeRecepcion(
+      page,
+      DIALOGOS_DE_RECEPCION.find((d) => d.nombre === 'registrar egreso')!,
+    );
+    const tapada = await page.evaluate((caja) => {
+      const centroX = (caja.izquierda + caja.derecha) / 2;
+      const centroY = (caja.arriba + caja.abajo) / 2;
+      const arriba = document.elementFromPoint(centroX, centroY);
+      return {
+        enElDialogo: Boolean(arriba?.closest('[role="dialog"]')),
+        etiqueta: arriba?.tagName.toLowerCase() ?? null,
+      };
+    }, antes!.barra!);
+    expect(tapada.enElDialogo, `lo que está sobre la barra de acciones: ${tapada.etiqueta}`).toBe(true);
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterios 67, 68 y 82: aprobar y rechazar un comprobante creado por la propia prueba, con movimiento reducido.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test('SECRETARIA a 360 px: al aprobar un comprobante propio, el resultado cumple axe, 44 px, foco y desborde y no hay animaciones en curso', async () => {
+    const propio = await crearComprobantePropio(publicoApi, adminApi, recepcion.datos.nombreCorto, 20);
+    const page = await paginaDeRecepcion('SECRETARIA');
+    await abrirPantalla(page, '/panel/pagos', 360);
+    const tarjeta = page.getByRole('article', { name: `Pago de la solicitud ${propio.codigo}` });
+    await tarjeta.getByRole('button', { name: `Aprobar el pago de la solicitud ${propio.codigo}` }).click();
+    const confirmacion = page.getByRole('dialog', { name: `Aprobar el pago: ${propio.codigo}` });
+    const aprobar = confirmacion.getByRole('button', { name: `Aprobar S/ ${propio.monto}` });
+    await expect(aprobar).toBeEnabled({ timeout: 15_000 });
+    await aprobar.click();
+
+    const resultado = page.getByRole('dialog', { name: `Pago aprobado: ${propio.codigo}` });
+    await expect(resultado.getByRole('status')).toContainText('Se aprobó el pago', { timeout: 15_000 });
+    // El check de éxito está en pantalla y, con movimiento reducido, no se mueve.
+    await expect(resultado.locator('span[aria-hidden="true"]').first()).toBeVisible();
+    await revisarZona(page, DIALOGO, `SECRETARIA · pago aprobado · 360 px`);
+    // Al cerrar, la bandeja ya no lleva ese comprobante y sigue sin animaciones.
+    await resultado.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(tarjeta).toHaveCount(0, { timeout: 15_000 });
+    await dibujoEstable(page);
+    expect.soft(await animacionesEnCurso(page), 'bandeja tras aprobar: animaciones en curso').toEqual([]);
+    expect.soft(await fallasDeAxe(page, 'main'), 'bandeja tras aprobar: axe').toEqual([]);
+    await page.close();
+  });
+
+  test('ADMIN a 1280 px: al rechazar un comprobante propio, el mensaje de lo hecho cumple axe y no hay animaciones en curso', async () => {
+    const propio = await crearComprobantePropio(publicoApi, adminApi, recepcion.datos.nombreCorto, 21);
+    const page = await paginaDeRecepcion('ADMIN');
+    await abrirPantalla(page, '/panel/pagos', 1280);
+    const tarjeta = page.getByRole('article', { name: `Pago de la solicitud ${propio.codigo}` });
+    await tarjeta.getByRole('button', { name: `Rechazar el pago de la solicitud ${propio.codigo}` }).click();
+    const dialogo = page.getByRole('dialog', { name: `Rechazar el pago: ${propio.codigo}` });
+    await dialogo.getByLabel('Motivo del rechazo').fill('El número de operación no coincide');
+    await dialogo.getByRole('button', { name: 'Rechazar el pago' }).click();
+
+    await expect(page.getByRole('status').filter({ hasText: 'rechazado' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await dibujoEstable(page);
+    expect.soft(await animacionesEnCurso(page), 'bandeja tras rechazar: animaciones en curso').toEqual([]);
+    expect.soft(await fallasDeAxe(page, 'main'), 'bandeja tras rechazar: axe').toEqual([]);
+    expect.soft(await controlesPequenos(page, ['main']), 'bandeja tras rechazar: controles de 44 px').toEqual([]);
+    expect.soft(await fallasDeDesborde(page), 'bandeja tras rechazar: desborde').toEqual([]);
     await page.close();
   });
 });

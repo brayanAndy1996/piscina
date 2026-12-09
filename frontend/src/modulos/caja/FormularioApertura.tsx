@@ -2,7 +2,7 @@ import { abrirCajaSchema, type Caja } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, BarraDeAcciones, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
@@ -58,12 +58,9 @@ export function FormularioApertura({ alAbrir, alFallar }: Propiedades) {
     erroresPorCampo(abrir.error).length === 0;
 
   return (
-    <section
-      aria-label="Abrir caja"
-      className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-    >
-      <h2 className="text-xl font-semibold text-slate-900">Abrir caja</h2>
-      <p className="text-slate-700">
+    <section aria-label="Abrir caja" className="seccion space-y-4 p-4 sm:p-6">
+      <h2 className="titulo-seccion">Abrir caja</h2>
+      <p className="text-pizarra">
         Todavía no abriste la caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.
       </p>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="space-y-4">
@@ -80,11 +77,11 @@ export function FormularioApertura({ alAbrir, alFallar }: Propiedades) {
           />
         </fieldset>
         {errorGeneral ? <Alerta>{mensajeDeCaja(abrir.error)}</Alerta> : null}
-        <div className="flex justify-end">
-          <button type="submit" disabled={pendiente} className={ESTILO_BOTON.primario}>
+        <BarraDeAcciones className="sm:justify-end">
+          <button type="submit" disabled={pendiente} className={`${ESTILO_BOTON.primario} max-sm:flex-1`}>
             {pendiente ? 'Abriendo…' : 'Abrir caja'}
           </button>
-        </div>
+        </BarraDeAcciones>
       </form>
     </section>
   );

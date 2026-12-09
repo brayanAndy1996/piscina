@@ -8,18 +8,18 @@ import { formatearValorDeDescuento } from './formato';
  */
 export function LineasDeDescuento({ descuento, className = '' }: { descuento: DescuentoAplicado; className?: string }) {
   return (
-    <dl aria-label="Descuento aplicado" className={`space-y-0.5 text-sm text-slate-800 ${className}`}>
+    <dl aria-label="Descuento aplicado" className={`space-y-0.5 text-sm tabular-nums text-noche ${className}`}>
       <div className="flex justify-between gap-4">
         <dt>Precio</dt>
         <dd>{formatearSoles(descuento.totalSinDescuento)}</dd>
       </div>
-      <div className="flex justify-between gap-4 text-emerald-900">
+      <div className="flex justify-between gap-4 text-exito">
         <dt className="break-all">
           Descuento {descuento.codigo} ({formatearValorDeDescuento(descuento.tipo, descuento.valor)})
         </dt>
         <dd className="shrink-0">−{formatearSoles(descuento.montoDescontado)}</dd>
       </div>
-      <div className="flex justify-between gap-4 font-semibold text-slate-900">
+      <div className="flex justify-between gap-4 font-semibold text-noche">
         <dt>Total</dt>
         <dd>{formatearSoles(descuento.total)}</dd>
       </div>

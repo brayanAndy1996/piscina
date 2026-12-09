@@ -432,7 +432,8 @@ describe('/panel/caja: caja abierta de hoy (criterio 38 b)', () => {
     expect(fila.getByText('Pago a entrenador: Mario Castro Vega (11/2026)')).toBeInTheDocument();
     expect(lista.textContent).not.toMatch(/Pago a entrenador: Pago a entrenador/);
     expect(fila.getByText('Egreso de', { exact: false })).toBeInTheDocument();
-    expect(fila.getByText('S/ 1,200.00').closest('p')).toHaveClass('text-red-800');
+    // spec 021b, criterio 83: el monto del egreso en el color de error, ahora con el token (DT-25).
+    expect(fila.getByText('S/ 1,200.00').closest('p')).toHaveClass('text-error');
   });
 
   it('un pago a un entrenador sin descripción se llama «Pago a entrenador»', async () => {

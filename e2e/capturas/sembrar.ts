@@ -8,12 +8,13 @@ import type { DatosDeCapturas } from './pantallas';
 
 // Sembrado de las capturas (spec 021, criterio 46). Parte del escenario de la E2E de la multimedia (`sembrar-multimedia.ts`: academia propia con nombre único, administrador,
 // secretaria, entrenadores, una alumna con su cuenta y su apoderado, planes, clases, matrículas y asistencias, todo por SQL y con datos inventados) y le suma, por la API real y con
-// la sesión del administrador, lo que cada pantalla necesita para no verse vacía: la caja abierta con un egreso, tres solicitudes de inscripción (una cobrada en efectivo, con su ticket;
-// una con comprobante de Yape por verificar; una pendiente de pago, con su enlace de seguimiento), un código de descuento y un día de cierre.
+// la sesión del administrador, lo que cada pantalla necesita para no verse vacía: la caja abierta con un egreso y con ingresos por los tres métodos (efectivo, Yape y transferencia),
+// siete solicitudes de inscripción (una cobrada en efectivo, con su ticket; una con Yape y otra con transferencia ya aprobadas; una con Yape y otra con transferencia por verificar;
+// una con el pago rechazado; una pendiente de pago, con su enlace de seguimiento), un código de descuento y un día de cierre (spec 021b, criterio 85).
 // Todo lo que viene por la API es de mejor esfuerzo: si una parte falla se anota en `avisos` y la pantalla se captura igual, sin esos datos.
 
 /** Una llamada a la API que debe responder 2xx; si no, falla con el estado y el cuerpo (para el aviso). */
-async function llamar<T>(
+export async function llamar<T>(
   respuesta: Promise<{ ok(): boolean; status(): number; text(): Promise<string>; json(): Promise<unknown> }>,
   que: string,
 ): Promise<T> {
@@ -21,6 +22,25 @@ async function llamar<T>(
   if (!r.ok()) throw new Error(`${que}: ${r.status()} ${(await r.text()).slice(0, 300)}`);
   return (await r.json()) as T;
 }
+
+const NOMBRES = [
+  'Lucía Valeria',
+  'Diego Alonso',
+  'Mía Fernanda',
+  'Mateo Andrés',
+  'Camila Sofía',
+  'Renzo Gabriel',
+  'Valentina Isabel',
+];
+const APELLIDOS = [
+  'Torres Huamán',
+  'Chávez Ríos',
+  'Salas Pinto',
+  'Quispe Mamani',
+  'Paredes Vega',
+  'Rojas Delgado',
+  'Núñez Campos',
+];
 
 interface FormularioInscripcion {
   mes: string;
@@ -37,7 +57,7 @@ interface FormularioInscripcion {
 }
 
 /** Una solicitud de inscripción nueva por el formulario público (sin sesión); devuelve el código y el token del enlace de seguimiento. */
-async function inscribir(
+export async function inscribir(
   publico: APIRequestContext,
   nombreCorto: string,
   numero: number,
@@ -72,8 +92,8 @@ async function inscribir(
       data: {
         claveIdempotencia: randomUUID(),
         alumno: {
-          nombres: ['Lucía Valeria', 'Diego Alonso', 'Mía Fernanda'][numero % 3],
-          apellidos: ['Torres Huamán', 'Chávez Ríos', 'Salas Pinto'][numero % 3],
+          nombres: NOMBRES[numero % NOMBRES.length],
+          apellidos: APELLIDOS[numero % APELLIDOS.length],
           dni,
           fechaNacimiento: '1994-06-15',
           telefono: `9${String(10_000_000 + numero * 1111).slice(0, 8)}`,
@@ -147,18 +167,23 @@ export async function sembrarCapturas(
     }
   };
 
-  // Las tres solicitudes salen del formulario público, que no necesita sesión.
-  const solicitudes: { codigo: string; token: string; dni: string }[] = [];
-  for (let numero = 0; numero < 3; numero += 1) {
-    await intentar(`inscripción ${numero + 1}`, async () => {
-      solicitudes.push(await inscribir(publico, base.nombreCorto, numero));
-    });
-  }
-  const [paraCobrar, paraYape, pendiente] = solicitudes;
-  datos.tokenSeguimiento = pendiente?.token ?? paraYape?.token ?? paraCobrar?.token ?? null;
-
+  type Solicitud = { codigo: string; token: string; dni: string };
   const hoy = new Date();
   const hoyLima = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(hoy);
+
+  // Las solicitudes salen del formulario público, que no necesita sesión. Hay un límite de reservas sin pagar por conexión (cinco), así que se inscribe por tandas: la primera se
+  // cobra y se aprueba antes de inscribir la segunda.
+  const inscribirTanda = async (cuantas: number, desde: number): Promise<(Solicitud | undefined)[]> => {
+    const tanda: (Solicitud | undefined)[] = [];
+    for (let numero = desde; numero < desde + cuantas; numero += 1) {
+      await intentar(`inscripción ${numero + 1}`, async () => {
+        tanda[numero - desde] = await inscribir(publico, base.nombreCorto, numero);
+      });
+    }
+    return tanda;
+  };
+  const [paraCobrar, yapeAprobado, transferenciaAprobada] = await inscribirTanda(3, 0);
+  datos.tokenSeguimiento = paraCobrar?.token ?? null;
 
   // Lo que sigue lo hace el administrador con su sesión.
   let admin: APIRequestContext | null = null;
@@ -168,37 +193,54 @@ export async function sembrarCapturas(
   if (admin) {
     const api: APIRequestContext = admin;
 
-    if (paraYape) {
-      await intentar('comprobante de Yape', async () => {
-        const imagen = await sharp({ create: { width: 360, height: 640, channels: 3, background: '#f4f4f5' } })
-          .jpeg()
-          .toBuffer();
-        const lista = await llamar<{ solicitudes: { codigo: string; monto: string }[] }>(
-          api.get('/api/solicitudes'),
-          'solicitudes',
-        );
-        const solicitud = lista.solicitudes.find((s) => s.codigo === paraYape.codigo);
-        if (!solicitud) throw new Error('no aparece en el panel de solicitudes');
-        // El comprobante lo sube la persona, sin sesión: solo necesita el token de su solicitud.
-        await llamar(
-          publico.put(`/api/a/${base.nombreCorto}/solicitudes/comprobante`, {
-            data: imagen,
-            headers: {
-              'Content-Type': 'image/jpeg',
-              'X-Token-Solicitud': paraYape.token,
-              'X-Pago-Datos': JSON.stringify({
-                claveIdempotencia: randomUUID(),
-                metodo: 'YAPE',
-                numeroOperacion: `YP${randomBytes(4).toString('hex').toUpperCase()}`,
-                monto: solicitud.monto,
-                fechaOperacion: hoyLima,
-              }),
-            },
-          }),
-          'subir comprobante',
-        );
-      });
-    }
+    /** Sube el comprobante de una solicitud como lo haría la persona: sin sesión, solo con el token de su solicitud. */
+    const subirComprobante = async (solicitud: Solicitud, metodo: 'YAPE' | 'TRANSFERENCIA', prefijo: string) => {
+      const imagen = await sharp({ create: { width: 360, height: 640, channels: 3, background: '#f4f4f5' } })
+        .jpeg()
+        .toBuffer();
+      const lista = await llamar<{ solicitudes: { codigo: string; monto: string }[] }>(
+        api.get('/api/solicitudes'),
+        'solicitudes',
+      );
+      const encontrada = lista.solicitudes.find((s) => s.codigo === solicitud.codigo);
+      if (!encontrada) throw new Error('no aparece en el panel de solicitudes');
+      await llamar(
+        publico.put(`/api/a/${base.nombreCorto}/solicitudes/comprobante`, {
+          data: imagen,
+          headers: {
+            'Content-Type': 'image/jpeg',
+            'X-Token-Solicitud': solicitud.token,
+            'X-Pago-Datos': JSON.stringify({
+              claveIdempotencia: randomUUID(),
+              metodo,
+              numeroOperacion: `${prefijo}${randomBytes(4).toString('hex').toUpperCase()}`,
+              monto: encontrada.monto,
+              fechaOperacion: hoyLima,
+            }),
+          },
+        }),
+        'subir comprobante',
+      );
+    };
+
+    /** El id del pago que espera en la bandeja de verificación, por el código de su solicitud. */
+    const pagoPendienteDe = async (codigo: string): Promise<string> => {
+      const bandeja = await llamar<{ pagos: { id: string; solicitud: { codigo: string } | null }[] }>(
+        api.get('/api/pagos/pendientes'),
+        'bandeja de comprobantes',
+      );
+      const pago = bandeja.pagos.find((p) => p.solicitud?.codigo === codigo);
+      if (!pago) throw new Error(`no aparece en la bandeja: ${codigo}`);
+      return pago.id;
+    };
+
+    // Los comprobantes de la primera tanda se suben antes de abrir la caja: quedan pendientes hasta que se aprueban.
+    if (yapeAprobado)
+      await intentar('comprobante de Yape por aprobar', () => subirComprobante(yapeAprobado, 'YAPE', 'YP'));
+    if (transferenciaAprobada)
+      await intentar('comprobante de transferencia por aprobar', () =>
+        subirComprobante(transferenciaAprobada, 'TRANSFERENCIA', 'TR'),
+      );
 
     await intentar('abrir la caja', async () => {
       const abierta = await llamar<{ caja: { id: string } }>(
@@ -223,6 +265,38 @@ export async function sembrarCapturas(
           'cobrar en efectivo',
         );
         datos.pagoId = cobro.pago.id;
+      });
+    }
+
+    // Un Yape entra a la caja abierta al verificarlo (RN-17): así la caja tiene ingresos por los tres métodos.
+    for (const [que, solicitud] of [
+      ['aprobar el Yape', yapeAprobado],
+      ['aprobar la transferencia', transferenciaAprobada],
+    ] as const) {
+      if (!solicitud) continue;
+      await intentar(que, async () => {
+        const pagoId = await pagoPendienteDe(solicitud.codigo);
+        await llamar(api.post(`/api/pagos/${pagoId}/aprobacion`, { data: {} }), que);
+      });
+    }
+
+    // Segunda tanda, ya sin reservas sin pagar de la primera: dos por verificar, una rechazada y una pendiente de pago (la del enlace de seguimiento).
+    const [yapePorVerificar, transferenciaPorVerificar, paraRechazar, pendiente] = await inscribirTanda(4, 3);
+    datos.tokenSeguimiento = pendiente?.token ?? yapePorVerificar?.token ?? paraCobrar?.token ?? null;
+    if (yapePorVerificar)
+      await intentar('comprobante de Yape por verificar', () => subirComprobante(yapePorVerificar, 'YAPE', 'YQ'));
+    if (transferenciaPorVerificar)
+      await intentar('comprobante de transferencia por verificar', () =>
+        subirComprobante(transferenciaPorVerificar, 'TRANSFERENCIA', 'TS'),
+      );
+    if (paraRechazar) {
+      await intentar('rechazar un comprobante', async () => {
+        await subirComprobante(paraRechazar, 'YAPE', 'YR');
+        const pagoId = await pagoPendienteDe(paraRechazar.codigo);
+        await llamar(
+          api.post(`/api/pagos/${pagoId}/rechazo`, { data: { motivo: 'El número de operación no coincide' } }),
+          'rechazar el comprobante',
+        );
       });
     }
 

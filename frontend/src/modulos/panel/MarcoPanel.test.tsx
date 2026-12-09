@@ -376,10 +376,13 @@ describe('cabecera (criterio 20)', () => {
 });
 
 describe('sin peticiones nuevas (criterio 21)', () => {
+  // spec 021b, criterio 83: el inicio de recepción del Admin y la Secretaria pide ahora tres rutas (criterio 57), que son de la página y no
+  // del marco; por eso estos dos roles abren `/cambiar-clave` (una página del marco que no consulta nada) y el Entrenador sigue en `/panel`.
+  // Lo que pide `/panel` para ellos lo fija `InicioDeRecepcion.test.tsx` (DT-22).
   it.each(['ADMIN', 'SECRETARIA', 'ENTRENADOR'] as const)(
     'el rol %s: en /panel el marco solo pide la sesión y GET /api/mi-academia, una vez, sin contadores ni estado de la caja',
     async (rol) => {
-      const api = await abrir(rol);
+      const api = await abrir(rol, rol === 'ENTRENADOR' ? '/panel' : '/cambiar-clave');
       // Se deja pasar el tiempo para que cualquier consulta extra del menú o de la cabecera tuviera ocasión de salir.
       await new Promise((resolver) => setTimeout(resolver, 50));
       const pedidas = new Set(api.mock.calls.map(([url, opciones]) => `${opciones?.method ?? 'GET'} ${url}`));

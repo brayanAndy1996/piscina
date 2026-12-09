@@ -65,7 +65,7 @@ export function DialogoReapertura({ caja, deOtroDia = false, alCerrar, alReabrir
   return (
     <Modal titulo="Reabrir caja" alCerrar={cerrar}>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
+        <p className="text-pizarra">
           Vas a reabrir la caja del {formatearFechaCalendario(caja.fecha)}.{' '}
           {deOtroDia
             ? 'Es la caja de un día anterior: solo podrás volver a contar el efectivo y cerrarla.'

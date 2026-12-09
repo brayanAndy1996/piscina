@@ -349,9 +349,10 @@ describe('/panel/solicitudes: foto de la solicitud (criterio 28)', () => {
     async (estado) => {
       servidorSolicitudes([solicitud({ estado })]);
       mostrar('/panel/solicitudes');
+      // spec 021b, criterio 83: el texto visible pasa a «Agregar la foto» (criterio 70); el nombre accesible no cambia.
       expect(
         await screen.findByRole('button', { name: 'Agregar la foto de la solicitud AQ-7F3K9X' }),
-      ).toHaveTextContent('Agregar foto');
+      ).toHaveTextContent('Agregar la foto');
     },
   );
 

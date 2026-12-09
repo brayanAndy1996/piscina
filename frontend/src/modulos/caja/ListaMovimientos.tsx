@@ -1,5 +1,5 @@
 import type { ConceptoMovimiento, MovimientoCaja } from '@aquagestion/contratos';
-import { Insignia } from '../../componentes/ui';
+import { Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearHora } from '../../lib/fechas';
 import { ETIQUETA_METODO } from './montos';
@@ -26,36 +26,33 @@ function titulo(movimiento: MovimientoCaja): string {
 
 /**
  * Los movimientos de la caja en el orden en que entraron (hora, concepto o descripción, método, alumno y monto; criterio 38 b de 006).
- * Sirve igual en la PC y en el celular: cada movimiento es una fila que se reparte en dos líneas.
+ * En la PC son filas de una sola tarjeta; en el celular, una tarjeta por movimiento (DT-28 de 021b).
  */
 export function ListaMovimientos({ movimientos }: { movimientos: readonly MovimientoCaja[] }) {
   if (movimientos.length === 0) {
-    return (
-      <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-        Todavía no hay movimientos en esta caja.
-      </p>
-    );
+    return <p className="tarjeta p-6 text-center text-pizarra">Todavía no hay movimientos en esta caja.</p>;
   }
   return (
-    <ul
-      aria-label="Movimientos"
-      className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm ring-1 ring-sky-100"
-    >
-      {movimientos.map((movimiento) => {
+    <ul aria-label="Movimientos" className="grid gap-3 lg:tarjeta lg:gap-0 lg:divide-y lg:divide-separador">
+      {movimientos.map((movimiento, indice) => {
         const esEgreso = movimiento.tipo === 'EGRESO';
         return (
-          <li key={movimiento.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 p-3 sm:px-5">
+          <li
+            key={movimiento.id}
+            className="flex animate-entrar flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4 max-lg:tarjeta lg:px-6 lg:py-3.5"
+            style={retrasoEscalonado(indice)}
+          >
             <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-              <p className="break-words font-medium text-slate-900">{titulo(movimiento)}</p>
-              <p className="break-words text-sm text-slate-700">
+              <p className="break-words font-semibold text-noche">{titulo(movimiento)}</p>
+              <p className="break-words text-sm tabular-nums text-pizarra">
                 {formatearHora(movimiento.registradoEn)} · N.º {movimiento.numero}
                 {movimiento.comprobante ? ` · Comprobante: ${movimiento.comprobante}` : ''} · Registró{' '}
                 {movimiento.registradoPor.nombres} {movimiento.registradoPor.apellidos}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               <Insignia color="gris">{ETIQUETA_METODO[movimiento.metodo]}</Insignia>
-              <p className={`text-right font-semibold ${esEgreso ? 'text-red-800' : 'text-slate-900'}`}>
+              <p className={`text-right font-bold tabular-nums lg:min-w-28 ${esEgreso ? 'text-error' : 'text-noche'}`}>
                 <span className="sr-only">{esEgreso ? 'Egreso de ' : 'Ingreso de '}</span>
                 <span aria-hidden="true">{esEgreso ? '−' : '+'} </span>
                 {formatearSoles(movimiento.monto)}

@@ -75,15 +75,15 @@ export function DialogoAjustarMonto({ solicitud, alCerrar, alAjustar }: Propieda
   return (
     <Modal titulo={`Ajustar el monto de la solicitud ${solicitud.codigo}`} alCerrar={cerrar}>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-2 space-y-4">
-        <div className="space-y-1 text-slate-700">
+        <div className="space-y-1 text-pizarra">
           <p>
             Cliente:{' '}
-            <strong className="break-words text-slate-900">
+            <strong className="break-words text-noche">
               {solicitud.nombres} {solicitud.apellidos}
             </strong>
           </p>
           <p>
-            Total actual: <strong className="text-slate-900">{formatearSoles(solicitud.monto)}</strong>
+            Total actual: <strong className="tabular-nums text-noche">{formatearSoles(solicitud.monto)}</strong>
             {solicitud.ajuste ? ` (calculado: ${formatearSoles(solicitud.ajuste.montoCalculado)})` : ''}
           </p>
           <p className="text-sm">

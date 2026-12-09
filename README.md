@@ -83,7 +83,7 @@ asistencia, mensualidades, rendimiento de los alumnos y un panel de consulta par
 - **Valores de cada academia:** la tolerancia de tardanza, los días para marcar una mensualidad "por vencer", los días de
   prioridad para renovar, los intentos fallidos antes del bloqueo, la duración del bloqueo y el teléfono. Sin valor
   guardado, vale el valor por defecto. Las claves y los rangos están en [`docs/arquitectura.md`](docs/arquitectura.md).
-- **Pantalla:** `/panel/configuracion`, con la opción **Configuración** del inicio del panel, solo para el administrador.
+- **Pantalla:** `/panel/configuracion`, con la opción **Configuración** del menú del panel, solo para el administrador.
   La cabecera del panel muestra el nombre y el teléfono de la academia.
 - **Bloqueo del ingreso con valores propios:** los intentos y la duración del bloqueo son de cada academia, y también
   valen para el cambio de contraseña. Un bloqueo que ya está puesto no cambia si se modifican los valores, y el mensaje
@@ -166,7 +166,7 @@ Trae:
 - **Panel de solicitudes** en `/panel/solicitudes`, para `ADMIN` y `SECRETARIA`: lista las solicitudes con el filtro Activas,
   Vencidas, Canceladas o Todas, con los datos de contacto, el plan, los días y las horas, el monto y la fecha límite de la reserva.
   **Cancelar** pide un motivo, libera el cupo y deja su auditoría. La persona no recibe correo, y su foto no se borra.
-- **«Nueva inscripción»** en el inicio del panel abre, en otra pestaña, el formulario público de la academia, para inscribir a
+- **«Nueva inscripción»** en el menú del panel abre, en otra pestaña, el formulario público de la academia, para inscribir a
   alguien en recepción. Desde recepción, la foto se elige en ese mismo paso.
 - **Ocupación:** la grilla de `/panel/clases` muestra "inscritos / aforo", y al bajar el aforo por debajo de los inscritos, o al
   desactivar una clase con inscritos, la web pide confirmación o explica qué hacer (DR-5 de 004).
@@ -200,7 +200,7 @@ está en [`specs/backlog.md`](specs/backlog.md).
   datos rechaza además cualquier movimiento en una caja que no esté abierta (un trigger).
 - **Auditoría:** cada apertura, egreso, cierre y reapertura queda en la auditoría de la academia, con quién, cuándo y qué.
   Todavía no hay pantalla para verla.
-- **Web:** `/panel/caja`, con la opción **Caja** del inicio del panel, para el administrador y la secretaria. La reapertura
+- **Web:** `/panel/caja`, con la opción **Caja** del menú del panel, para el administrador y la secretaria. La reapertura
   solo la ve el administrador.
 - **API:** `GET /api/cajas/actual`, `POST /api/cajas`, `POST /api/cajas/{id}/egresos`, `POST /api/cajas/{id}/cierre` y
   `POST /api/cajas/{id}/reapertura`. Esta última usa el permiso nuevo `REABRIR_CAJA`, que solo tiene el administrador.
@@ -218,7 +218,7 @@ está en [`specs/backlog.md`](specs/backlog.md).
 
 **006b · Historial y PDF del cierre** está construida, encima de la 006a, y unida a `main`. Trae:
 
-- **Historial:** `/panel/cajas`, con la opción **Historial de caja** del inicio del panel, para el administrador y la
+- **Historial:** `/panel/cajas`, con la opción **Historial de caja** del menú del panel, para el administrador y la
   secretaria. Lista las cajas entre dos fechas. Sin fechas, muestra los últimos 31 días hasta hoy, en la hora de Lima;
   el rango puede ser de como mucho 366 días. Cada caja muestra su estado, quién la abrió, los ingresos por método, los
   egresos y el último cierre (lo declarado, la diferencia y si fue tardío).
@@ -247,7 +247,7 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 - **Cobro en efectivo** en `/panel/solicitudes`, con el botón **Cobrar en efectivo**, para el administrador y la secretaria. Exige la caja de hoy abierta: sin ella, la web dice «Abre la caja antes de cobrar» y la API responde 409 `SIN_CAJA_ABIERTA`. El cobro confirma el pago, registra su ingreso en la caja (suma al efectivo esperado), deja al alumno como `ALUMNO_ACTIVO` con su cuenta y la matrícula `VIGENTE`, todo en una sola transacción. Un doble clic no cobra dos veces.
 - **Cuenta del alumno:** su usuario y su contraseña inicial son su DNI, y el sistema le pide cambiar la contraseña al entrar. Si el DNI ya es de alguien del personal de la academia, el cobro responde 409 `DNI_DEL_PERSONAL` y no escribe nada.
 - **Total a cobrar:** sale de lo guardado en la matrícula, redondeado hacia arriba al sol entero una sola vez. Si el monto cambió mientras la persona cobra, la API responde 409 `MONTO_CAMBIO` y la web muestra el total nuevo.
-- **Ajuste del monto** (solo el administrador, con **Ajustar monto**): un monto entero de soles y un motivo. Solo se ajusta antes de cobrar, y queda en la auditoría de la academia.
+- **Ajuste del monto** (solo el administrador, con **Ajustar el monto**): un monto entero de soles y un motivo. Solo se ajusta antes de cobrar, y queda en la auditoría de la academia.
 - **Ticket interno** en `/panel/pagos/{id}/ticket`, para imprimir en papel de 80 mm o A4: número correlativo por academia, sin DNI y con la leyenda «Comprobante interno de pago. No es un comprobante electrónico SUNAT».
 - **Seguimiento:** la solicitud confirmada aparece como **Pago confirmado**, con el método, la fecha, el número de ticket y el enlace para ingresar con el DNI. En el panel, el filtro **Confirmadas** la lista.
 - **Recepción sin los límites por conexión:** las peticiones con la sesión de la secretaria o del administrador no cuentan en los límites por conexión de la inscripción ni en el de cinco reservas sin pagar. Cada solicitud que inscribe recepción queda registrada con el usuario que la inscribió.
@@ -263,7 +263,7 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 - **Pagar desde el seguimiento:** cuando la solicitud está en **Pendiente de pago** o en **Pago rechazado**, el enlace de seguimiento muestra **Pagar con Yape o transferencia**, con los datos de pago de la academia y el formulario del comprobante: método, número de operación, monto (igual al total a pagar), fecha de la operación y una imagen JPG o PNG de hasta 5 MB. La consulta con código y DNI solo muestra el estado: el formulario está en el enlace de seguimiento que da la inscripción.
 - **Número de operación sin duplicados:** un número ya usado en un pago abierto del mismo método no se acepta otra vez, aunque se escriba con espacios, con ceros al inicio o en minúsculas. La web dice «Ese número de operación ya se registró».
 - **Comprobante en revisión:** mientras la academia lo revisa, el seguimiento dice **Comprobante en revisión** y el cupo sigue reservado, sin fecha de vencimiento.
-- **Bandeja «Pagos por verificar»** (`/panel/pagos`, para el administrador y la secretaria): los comprobantes pendientes, del más antiguo al más nuevo, con **Ver comprobante**, **Aprobar** y **Rechazar**. Aprobar exige la caja de hoy abierta («Abre la caja antes de aprobar el pago»); confirma el pago, crea la cuenta del alumno si es nuevo, registra el ingreso como Yape o transferencia (no suma al efectivo) y ofrece **Imprimir ticket**. Rechazar pide un motivo de 3 a 200 caracteres, que ve el cliente en su seguimiento y en su correo; libera el cupo y no necesita caja.
+- **Bandeja «Pagos por verificar»** (`/panel/pagos`, para el administrador y la secretaria): los comprobantes pendientes, del más antiguo al más nuevo, con **Ver el comprobante**, **Aprobar** y **Rechazar**. Aprobar exige la caja de hoy abierta («Abre la caja antes de aprobar el pago»); confirma el pago, crea la cuenta del alumno si es nuevo, registra el ingreso como Yape o transferencia (no suma al efectivo) y ofrece **Imprimir ticket**. Rechazar pide un motivo de 3 a 200 caracteres, que ve el cliente en su seguimiento y en su correo; libera el cupo y no necesita caja.
 - **Datos de pago** en **Configuración** (grupo **Datos de pago**): número y titular del Yape; banco, número de cuenta, CCI y titular de la transferencia. Los que quedan vacíos no se muestran al cliente.
 - **Correos:** el de pago rechazado va al alumno y, si es menor, a su apoderado, después de rechazar. En desarrollo el correo es simulado.
 - **Datos de ejemplo:** `delfines` tiene un Yape pendiente de verificación para la solicitud `AQ-SM0003` (DNI `20000003`), con un comprobante de ejemplo, y datos de pago de ejemplo.
@@ -288,7 +288,7 @@ La historia 007 (la 007a y la 007b) está en [`specs/007-pagos/`](specs/007-pago
 **008b · Foto desde el panel y cámara** está construida y pasó las pruebas protegidas, el E2E, el lint, los tipos y el build. La suite completa la corre la integración continua del PR, que falta para unirse a `main`. Trae:
 
 - **Foto desde el carnet** (`/panel/alumnos/{id}`, para el administrador y la secretaria): el botón dice **Agregar foto** si el alumno no tiene foto, y **Cambiar foto** si ya tiene una. El diálogo ofrece **Elegir un archivo** (un JPG o un PNG, con su vista previa; si pesa más de 5 MB, la página lo avisa antes de subirlo) o **Usar la cámara**. Con la cámara, **Tomar foto** la congela, **Volver a tomar** la descarta y **Usar esta foto** la guarda.
-- **Foto desde una solicitud** (`/panel/solicitudes`): en las tarjetas activas y confirmadas, **Agregar foto** abre el mismo diálogo. Las vencidas y las canceladas no tienen el botón. Por ahora, el botón dice «Agregar foto» aunque la solicitud ya tenga foto (deuda de la 008b).
+- **Foto desde una solicitud** (`/panel/solicitudes`): en las tarjetas activas y confirmadas, **Agregar la foto** abre el mismo diálogo. Las vencidas y las canceladas no tienen el botón. Por ahora, el botón dice «Agregar la foto» aunque la solicitud ya tenga foto (deuda de la 008b).
 - **La cámara** necesita el permiso del navegador y un contexto seguro: `localhost` o HTTPS. Al cerrar el diálogo, al cambiar de opción o al salir de la página, la cámara se apaga. Sin permiso o sin cámara, la web dice «No se pudo usar la cámara. Revisa el permiso del navegador o elige un archivo.»
 - **Lo que se guarda:** la foto se recodifica como JPEG sin metadatos (EXIF, GPS, XMP y los demás) y se guarda en la carpeta de la academia dentro de `ALMACEN_DIRECTORIO`; la foto anterior se borra después de confirmar. Cada cambio queda en la auditoría de la academia, con quién lo hizo, cuándo y si fue desde el carnet o desde la solicitud.
 - **Lo que todavía no trae:** la lectura del QR en la entrada (009). La asistencia del alumno en su panel la trae la 011. Las deudas de la 008b (dos medias, que se resuelven antes de producción; dos bajas, y los menores de la revisión) están en `specs/backlog.md`.
@@ -299,7 +299,7 @@ La historia 008 (la 008a y la 008b) está en [`specs/008-carnet-qr/`](specs/008-
 
 **009a · Asistencia por QR y manual** está unida a `main` (PR #18, 26/11/2026). Pasó las pruebas protegidas, el ataque adversarial (una ronda, sin fallas críticas ni altas), la suite completa, el E2E, el lint, el formato, los tipos y el build. Trae:
 
-- **Marcar la asistencia** en `/panel/asistencia`, con la opción **Asistencia** del inicio del panel, para el administrador y la secretaria. **Escanear** lee el QR del carnet con la lectora USB (el campo **Lectora de QR**, que se vacía en cada lectura) o con **Usar la cámara**. **Buscar alumno** busca por DNI o nombre y, en cada resultado, ofrece **Registrar asistencia**.
+- **Marcar la asistencia** en `/panel/asistencia`, con la opción **Asistencia** del menú del panel, para el administrador y la secretaria. **Escanear** lee el QR del carnet con la lectora USB (el campo **Lectora de QR**, que se vacía en cada lectura) o con **Usar la cámara**. **Buscar alumno** busca por DNI o nombre y, en cada resultado, ofrece **Registrar asistencia**.
 - **El resultado** ocupa la pantalla. En verde, **Asistencia registrada**, con la foto (o «Foto pendiente»), el nombre, el nivel, la clase de hoy, **Puntual** o **Tarde**, «Llegó a las HH:MM» y «Le quedan X de Y». En rojo, **No puede ingresar** y el motivo, como «No tiene una mensualidad vigente.». En amarillo, **Atención**, con el motivo y el detalle, como «Su clase empieza a las 18:00.» o «Marcó a las 18:05 (Puntual, con el QR).».
 - **Las reglas:** la asistencia solo se marca mientras dura la clase del alumno, desde su hora de inicio (incluida) hasta la de fin (excluida), en la hora de Lima. Una por día. Es puntual hasta la tolerancia de la academia (10 minutos por defecto) y tarde después. Cada asistencia descuenta una clase de la mensualidad. Sin mensualidad vigente, sin clases restantes, con el alumno inactivo o con el pago en verificación, no se registra.
 - **El QR:** un QR de otra academia, inventado o regenerado responde siempre igual: «El QR no corresponde a ningún alumno de esta academia.».
@@ -412,7 +412,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 - **Códigos del administrador** (`/panel/descuentos`, solo para el administrador): un texto de 4 a 20 letras y números (`verano-10` se guarda como `VERANO10`), un porcentaje entero de 1 a 99 % o un monto fijo en soles, las fechas de vigencia, los usos máximos, un límite opcional por alumno y los planes a los que aplica. Un código no se borra: se desactiva y se reactiva. La lista muestra su estado (**Vigente**, **Programado**, **Vencido**, **Agotado** o **Inactivo**), sus usos y lo que descontó.
 - **Al inscribirse:** el formulario público tiene el campo **Código de descuento** en el resumen, con **Aplicar** y **Quitar**. La persona ve el precio, el descuento y el total, y paga ese total en recepción.
-- **En recepción:** en una solicitud sin pagar, **Aplicar código** y **Quitar código**. El cobro en efectivo y el comprobante usan el total con descuento, el ticket muestra las líneas, y la renovación de la mensualidad acepta un código.
+- **En recepción:** en una solicitud sin pagar, **Aplicar un código** y **Quitar el código**. El cobro en efectivo y el comprobante usan el total con descuento, el ticket muestra las líneas, y la renovación de la mensualidad acepta un código.
 - **Cálculo:** el descuento se aplica sobre el monto proporcional (o el ajustado), sin redondear, y el total se redondea hacia arriba al sol entero una sola vez; nunca baja de S/ 1. Todos los totales salen de un mismo cálculo.
 - **Usos:** un uso cuenta desde que se aplica, mientras la inscripción guarda su lugar, y cuando ya está pagada. Deja de contar si la reserva vence, se cancela o el pago se rechaza. Lo aplicado no cambia aunque el código se edite después.
 - **Motivos:** un código que no sirve dice por qué: no existe, está fuera de fecha, no aplica al plan, ya no tiene usos o el alumno ya lo usó el máximo de veces.
@@ -500,7 +500,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 - **Tokens y componentes:** los colores, la tipografía, las sombras y las animaciones de la guía de estilo están en `frontend/src/estilos.css`. Los componentes propios (botones, campos, `Modal`, `Cargando`, `Anillo`, `MontoAnimado` y otros) están en `frontend/src/componentes/`, sin librería de componentes (DR-15 de la 021). La fuente Plus Jakarta Sans viene con la propia web, sin Google Fonts.
 - **Menú por rol:** un solo menú, con tres formas: una barra inferior en el celular, un riel de íconos en tablet y un menú lateral con los textos en PC. Admin y Secretaria tienen menú largo: en el celular, la barra muestra las opciones principales y el resto va detrás del botón «Menú». Entrenador y Alumno tienen menú corto, con todas sus opciones en la barra. Las opciones de cada rol salen de la misma matriz de permisos de siempre.
-- **Inicio sin tarjetas:** por ahora, el inicio de cada rol muestra los datos de la cuenta. El contenido de la recepción vuelve en la 021b, y el del alumno y el del entrenador, en la 021c.
+- **Inicio sin tarjetas:** el inicio de cada rol muestra los datos de la cuenta. Desde la 021b-1, el de la secretaria y el del administrador suman el resumen de recepción: la caja de hoy, los comprobantes por verificar y las solicitudes activas, cada uno con un enlace a su pantalla. Las pantallas se abren desde el menú. El contenido del alumno y del entrenador vuelve en la 021c.
 - **Lo que todavía no trae:** las pantallas no migradas conservan sus colores anteriores hasta su entrega (021b a 021e), el logo de la academia (historia 022) y el modo oscuro, que no se adopta (DR-4). Las deudas están en `specs/backlog.md`, en la nota de la 021.
 - **Capturas:** `npm run capturas -w @aquagestion/e2e -- antes` (o `-- despues`) guarda las pantallas del panel en `e2e/capturas/salida/`, que no se versiona.
 

@@ -71,15 +71,15 @@ export function DialogoAplicarCodigo({ solicitud, alCerrar, alCambiar }: Propied
   return (
     <Modal titulo={`Aplicar un código a la solicitud ${solicitud.codigo}`} alCerrar={cerrar}>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-2 space-y-4">
-        <div className="space-y-1 text-slate-700">
+        <div className="space-y-1 text-pizarra">
           <p>
             Cliente:{' '}
-            <strong className="break-words text-slate-900">
+            <strong className="break-words text-noche">
               {solicitud.nombres} {solicitud.apellidos}
             </strong>
           </p>
           <p>
-            Total actual: <strong className="text-slate-900">{formatearSoles(solicitud.monto)}</strong>
+            Total actual: <strong className="text-noche">{formatearSoles(solicitud.monto)}</strong>
             {solicitud.descuento ? ` (con el código ${solicitud.descuento.codigo})` : ''}
           </p>
           <p className="text-sm">
@@ -131,11 +131,11 @@ export function DialogoQuitarCodigo({ solicitud, alCerrar, alCambiar }: Propieda
   return (
     <Modal titulo={`Quitar el código de la solicitud ${solicitud.codigo}`} alCerrar={cerrar}>
       <div className="mt-2 space-y-4">
-        <p className="text-slate-700">
+        <p className="text-pizarra">
           {descuento ? (
             <>
-              Se quitará el código <strong className="font-mono text-slate-900">{descuento.codigo}</strong> de la
-              solicitud de {solicitud.nombres} {solicitud.apellidos}. El total pasará de{' '}
+              Se quitará el código <strong className="font-mono tabular-nums text-noche">{descuento.codigo}</strong> de
+              la solicitud de {solicitud.nombres} {solicitud.apellidos}. El total pasará de{' '}
               {formatearSoles(solicitud.monto)} a {formatearSoles(descuento.totalSinDescuento)} y el uso del código
               queda libre.
             </>

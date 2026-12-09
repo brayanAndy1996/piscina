@@ -645,12 +645,12 @@ Todavía no hay la pantalla de auditoría.
 
 ## Probar la configuración de la academia
 
-La pantalla **Configuración** (historia 003) la ve solo el administrador de la academia, desde el inicio del panel. Para
+La pantalla **Configuración** (historia 003) la ve solo el administrador de la academia, desde el menú del panel. Para
 probarla con los datos de ejemplo:
 
 1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`. Si nunca
    cambiaste la contraseña, la inicial es `10000001` y el sistema te pide cambiarla.
-2. En el inicio del panel (`/panel`), pulsa **Configuración**. Verás el nombre de la academia, que no se cambia desde ahí,
+2. En el menú del panel, pulsa **Configuración**. Verás el nombre de la academia, que no se cambia desde ahí,
    y el **Teléfono de la academia**, que en `delfines` es `+51 999 000 111`. La cabecera del panel muestra el mismo
    teléfono.
 3. Cambia **Intentos fallidos antes del bloqueo (intentos)** de 5 a 3 y pulsa **Guardar cambios**. Debe aparecer
@@ -661,7 +661,7 @@ probarla con los datos de ejemplo:
    muestra: «La cuenta está bloqueada por varios intentos fallidos. Intenta de nuevo en 15 minutos. Si no puedes esperar,
    pide en recepción que restablezcan tu contraseña.»
 6. Prueba con la contraseña correcta (`10000004`): la cuenta sigue bloqueada hasta que pasen los 15 minutos.
-7. Para desbloquearla antes, entra como administrador, pulsa **Restablecer contraseña** en el inicio del panel, busca el
+7. Para desbloquearla antes, entra como administrador, pulsa **Restablecer contraseña** en el menú del panel, busca el
    DNI `10000004`, pulsa **Restablecer contraseña** y confírmalo. La contraseña vuelve a ser el DNI y la cuenta queda
    desbloqueada.
 8. Vuelve a **Configuración**, pulsa **Usar el valor por defecto** en "Intentos fallidos antes del bloqueo" (vuelve a 5)
@@ -681,18 +681,18 @@ columna.
 
 Otras comprobaciones:
 
-- Con una cuenta de secretaria, entrenador o alumno, **Configuración** no aparece en el inicio del panel. Si entran a
+- Con una cuenta de secretaria, entrenador o alumno, **Configuración** no aparece en el menú del panel. Si entran a
   `/panel/configuracion`, la página dice «No tienes permiso para ver esta página».
 - Si borras el teléfono y guardas, la academia deja de tener teléfono: desaparece de la cabecera del panel.
 
 ## Probar planes y clases
 
-Los **planes** y las **clases** (historia 004) los configura solo el administrador, desde el inicio del panel. Para
+Los **planes** y las **clases** (historia 004) los configura solo el administrador, desde el menú del panel. Para
 probarlos con los datos de ejemplo de `delfines`:
 
 1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`. Si nunca
    cambiaste la contraseña, la inicial es `10000001` y el sistema te pide cambiarla.
-2. En el inicio del panel (`/panel`), pulsa **Planes**. Verás dos planes de ejemplo, los dos **Vigente**: **3 veces por
+2. En el menú del panel, pulsa **Planes**. Verás dos planes de ejemplo, los dos **Vigente**: **3 veces por
    semana** (12 clases al mes, S/ 120.00, lunes, miércoles y viernes) y **2 veces por semana** (8 clases al mes, S/ 90.00,
    martes y jueves). Cada precio dice «IGV incluido».
 3. Pulsa **Nuevo plan** y crea un plan de prueba: en **Nombre del plan**, `Plan de prueba`; en **Veces por semana**, `2`;
@@ -731,7 +731,7 @@ probarlos con los datos de ejemplo de `delfines`:
 
 Otras comprobaciones:
 
-- Con una cuenta de secretaria, entrenador o alumno, **Planes** y **Clases y horarios** no aparecen en el inicio del
+- Con una cuenta de secretaria, entrenador o alumno, **Planes** y **Clases y horarios** no aparecen en el menú del
   panel. Si entran a `/panel/planes` o `/panel/clases`, la página dice «No tienes permiso para ver esta página».
 - Los planes y las clases no tienen botón para borrarlos: se desactivan.
 - Crea o edita un plan con **Vigente desde** en una fecha futura: aparece como **Programado**. Con **Vigente hasta** en una
@@ -869,13 +869,13 @@ límites en "Probar la inscripción pública"), así que si te pasas, espera un 
 Panel de solicitudes. Entra en **http://localhost:5173/a/delfines/ingresar** con el DNI de la administradora (`10000001`) o de
 la secretaria (`10000002`), de la tabla de "Entrar como usuario de una academia". Si te pide cambiar la contraseña, cámbiala.
 
-4. En el inicio del panel, pulsa **Solicitudes de inscripción** (`/panel/solicitudes`). Verás las solicitudes **Activas**, con su
+4. En el menú del panel, pulsa **Solicitudes de inscripción** (`/panel/solicitudes`). Verás las solicitudes **Activas**, con su
    código, nombre, DNI, teléfono, plan, días y horas, monto y fecha límite de la reserva. Cambia el filtro a **Vencidas**,
    **Canceladas** o **Todas** para ver las demás.
 5. Pulsa **Cancelar** en una solicitud. El botón solo aparece en las activas y en las vencidas. Escribe el motivo (de 3 a 200
    caracteres) y confirma. La solicitud pasa a **Cancelada** y libera el cupo de sus clases. La persona no recibe ningún correo,
    y en su enlace de seguimiento verá "Cancelada". Su foto no se borra.
-6. En el inicio del panel, **Nueva inscripción** abre en otra pestaña el formulario público de la academia, para inscribir a
+6. En el menú del panel, **Nueva inscripción** abre en otra pestaña el formulario público de la academia, para inscribir a
    alguien en recepción.
 7. En **Clases y horarios**, cada clase muestra "inscritos / aforo". Esa grilla solo la ve el administrador.
 
@@ -911,7 +911,7 @@ La caja del día (historia 006a) la usan el administrador y la secretaria. Con `
 
 1. Abre **http://localhost:5173/a/delfines/ingresar** y entra como la secretaria (`10000002`) o como el administrador
    (`10000001`), de la tabla de "Entrar como usuario de una academia".
-2. En el inicio del panel, pulsa **Caja** (`/panel/caja`). La página muestra la caja de hoy, o la que siga abierta de un
+2. En el menú del panel, pulsa **Caja** (`/panel/caja`). La página muestra la caja de hoy, o la que siga abierta de un
    día anterior, y lo que ves depende de su estado:
    - **Sin caja de hoy:** el formulario **Abrir caja**. Escribe el **Monto inicial (S/)**, el efectivo con el que empiezas
      el día. Puede ser 0.
@@ -952,7 +952,7 @@ El historial de caja (historia 006b) lo usan el administrador y la secretaria. C
 
 1. Abre **http://localhost:5173/a/delfines/ingresar** y entra como el administrador (`10000001`) o como la secretaria
    (`10000002`), de la tabla de "Entrar como usuario de una academia".
-2. En el inicio del panel, pulsa **Historial de caja** (`/panel/cajas`). Si dejas las fechas vacías, la lista muestra los
+2. En el menú del panel, pulsa **Historial de caja** (`/panel/cajas`). Si dejas las fechas vacías, la lista muestra los
    últimos 31 días hasta hoy.
 3. Para ver la **caja de ejemplo**, en **Desde** escribe **01/11/2026** y pulsa **Filtrar**. Los campos son de fecha: en
    Chrome o en Edge, escribe el día, el mes y el año. Con el rango por defecto, la caja del 2 de noviembre queda fuera a
@@ -984,29 +984,29 @@ La prueba de navegador del historial (`e2e/pruebas/caja-historial.spec.ts`) corr
 El cobro en efectivo (historia 007a) lo hacen el administrador y la secretaria desde el panel de solicitudes, con la caja de hoy abierta. Con `npm run dev` encendido:
 
 1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En **Caja** (`/panel/caja`), abre la caja de hoy con el monto inicial que quieras (ver "Probar la caja del día"). Sin caja de hoy abierta no se cobra.
-2. En el inicio del panel, pulsa **Solicitudes de inscripción**. Con el filtro **Activas**, busca la tarjeta **AQ-SM0001**, de Valeria Andrea Mendoza Salas. Verás **Pendiente de pago** y el total de **S/ 60.00**. La misma tarjeta dice que el monto lo ajustó el administrador (calculado: S/ 80.00) y muestra el motivo: es el ajuste de ejemplo de la semilla.
+2. En el menú del panel, pulsa **Solicitudes de inscripción**. Con el filtro **Activas**, busca la tarjeta **AQ-SM0001**, de Valeria Andrea Mendoza Salas. Verás **Pendiente de pago** y el total de **S/ 60.00**. La misma tarjeta dice que el monto lo ajustó el administrador (calculado: S/ 80.00) y muestra el motivo: es el ajuste de ejemplo de la semilla.
 3. Pulsa **Cobrar en efectivo**. El diálogo muestra el **Total a cobrar** y «En efectivo. El precio ya incluye IGV.». Pulsa **Cobrar S/ 60.00**. Debe aparecer **Cobro registrado: AQ-SM0001**, con «Ticket N.º» y su número.
 4. Pulsa **Imprimir ticket**. Se abre la página del ticket, con la academia y su teléfono, el número, la fecha y la hora de Lima, el alumno, el plan, el mes, el método (Efectivo), el total, quién atendió y la leyenda «Comprobante interno de pago. No es un comprobante electrónico SUNAT». El DNI no aparece. Pulsa **Imprimir**: los botones no salen en el papel.
-5. Vuelve a **Solicitudes de inscripción**. La tarjeta ya no está en **Activas**. Con el filtro **Confirmadas**, aparece como **Pago confirmado**, con el botón **Imprimir ticket**.
+5. Vuelve a **Solicitudes de inscripción**. La tarjeta ya no está en **Activas**. Con el filtro **Confirmadas**, aparece como **Pago confirmado**, con el botón **Imprimir el ticket**.
 6. El cobro también crea la cuenta de la alumna: entra en **http://localhost:5173/a/delfines/ingresar** con el DNI `20000001` como usuario y como contraseña inicial. El sistema te pide cambiarla antes de seguir.
 
 Si ya pasó el último día del mes en Lima, la reserva de ejemplo está vencida: la tarjeta dice **Vencida** y no se puede cobrar. Para probar el cobro, inscribe a otra persona (ver "Inscribir desde recepción", más abajo) o empieza de cero.
 
 ### Ajustar el monto (solo el administrador)
 
-1. Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. En **Solicitudes de inscripción**, busca una tarjeta **Pendiente de pago** que no sea la de `AQ-SM0001`, por ejemplo una que hayas inscrito desde recepción (ver "Inscribir desde recepción", más abajo). La de **AQ-SM0003** tiene un comprobante en revisión y no se ajusta. Pulsa **Ajustar monto**.
+1. Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. En **Solicitudes de inscripción**, busca una tarjeta **Pendiente de pago** que no sea la de `AQ-SM0001`, por ejemplo una que hayas inscrito desde recepción (ver "Inscribir desde recepción", más abajo). La de **AQ-SM0003** tiene un comprobante en revisión y no se ajusta. Pulsa **Ajustar el monto**.
 2. En el diálogo **Ajustar el monto de la solicitud**, escribe el **Nuevo monto (S/)**, un número entero de soles de 1 a 99999, y el **Motivo del ajuste**, de 3 a 200 caracteres. Pulsa **Guardar ajuste**. La tarjeta muestra el nuevo total y la línea **Ajuste**, con el motivo.
 
 Otras comprobaciones:
 
-- La secretaria no ve **Ajustar monto**, y la API responde 403 si le pide el ajuste directamente.
+- La secretaria no ve **Ajustar el monto**, y la API responde 403 si le pide el ajuste directamente.
 - Un monto con céntimos (por ejemplo, `35.50`), cero o más de 99999 no se acepta: el diálogo lo dice junto al campo.
 - Una solicitud ya cobrada, vencida, cancelada o con un comprobante en revisión no se ajusta: no aparece el botón, y la API responde 409 `SOLICITUD_NO_AJUSTABLE`.
 - Si la secretaria tiene abierto el diálogo **Cobrar en efectivo** cuando cambias el monto, al cobrar aparece «El monto cambió desde que lo viste: ahora es S/ …». Debe revisarlo y volver a cobrar: nunca se cobra un monto que no vio.
 
 ### Inscribir desde recepción
 
-1. Con tu sesión abierta como administrador o secretaria, en el inicio del panel pulsa **Nueva inscripción**. Se abre en otra pestaña el formulario público de la academia.
+1. Con tu sesión abierta como administrador o secretaria, en el menú del panel pulsa **Nueva inscripción**. Se abre en otra pestaña el formulario público de la academia.
 2. Llena el formulario como en "Probar la inscripción pública" y pulsa **Enviar inscripción**. La solicitud queda **Pendiente de pago**, y ya puedes cobrarla en efectivo desde **Solicitudes de inscripción**.
 3. Las peticiones que haces con tu sesión no cuentan en los límites por conexión del formulario (lecturas, cotizaciones, envíos, consultas y fotos) ni en el de cinco reservas sin pagar, así que puedes inscribir a varias personas seguidas desde la PC de recepción. Cada solicitud queda registrada con el usuario que la inscribió. Si tu cuenta se desactiva mientras inscribes, el envío responde 401 y no guarda nada.
 
@@ -1029,8 +1029,8 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 
 **Ver el comprobante de ejemplo**
 
-1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En el inicio del panel, pulsa **Pagos por verificar**. Verás la tarjeta de **AQ-SM0003**, con el número de operación `00123456`, el monto de la solicitud y la fecha de la operación.
-2. Pulsa **Ver comprobante**. Se abre **Comprobante de AQ-SM0003** con la imagen de ejemplo, que es una imagen generada, sin datos reales.
+1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En el menú del panel, pulsa **Pagos por verificar**. Verás la tarjeta de **AQ-SM0003**, con el número de operación `00123456`, el monto de la solicitud y la fecha de la operación.
+2. Pulsa **Ver el comprobante**. Se abre **Comprobante de AQ-SM0003** con la imagen de ejemplo, que es una imagen generada, sin datos reales.
 
 **Aprobar** (necesita la caja de hoy abierta)
 
@@ -1076,7 +1076,7 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 
 **Buscar al alumno y ver su carnet**
 
-3. En el inicio del panel, pulsa **Alumnos y carnets**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 3 letras: con menos, la web lo dice junto al campo.
+3. En el menú del panel, pulsa **Alumnos y carnets**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 3 letras: con menos, la web lo dice junto al campo.
 4. La tarjeta muestra **Mendoza Salas, Valeria Andrea**, el DNI, el nivel, la insignia **Activo** y **Foto pendiente**, porque la semilla no trae foto. Pulsa la tarjeta.
 5. Se abre **Carnet del alumno**, con el carnet: la academia, la foto o «Foto pendiente», el nombre, el DNI, el nivel, el plan, el horario, la vigencia (con «vigente hoy» o «no vigente hoy») y el QR, con la fecha y la hora en que se generó.
 6. Pulsa **Descargar PDF**. Se descarga `carnet.pdf`: una hoja A4 con la tarjeta de 85,6 × 54 mm para recortar, y debajo «Datos al» con la fecha de hoy. El nombre del archivo no lleva nombres ni DNI.
@@ -1109,21 +1109,21 @@ La foto de un alumno se pone o se cambia en su carnet, y la de una solicitud, en
 
 **La foto desde el carnet**
 
-1. En el inicio del panel, pulsa **Alumnos y carnets**, busca `20000001` y pulsa la tarjeta. Como la semilla no trae foto, el botón del carnet dice **Agregar foto**.
+1. En el menú del panel, pulsa **Alumnos y carnets**, busca `20000001` y pulsa la tarjeta. Como la semilla no trae foto, el botón del carnet dice **Agregar foto**.
 2. Pulsa **Agregar foto**. En el diálogo, la opción **Elegir un archivo** ya está marcada: pulsa **Elegir una foto** y elige un JPG o un PNG de tu PC. Verás una vista previa; si pesa más de 5 MB o no es JPG ni PNG, la página lo avisa antes de subirlo. Pulsa **Guardar foto**. Al terminar, el carnet muestra la foto y el botón dice **Cambiar foto**.
 3. Pulsa **Cambiar foto** y luego **Usar la cámara**. Acepta el permiso que pide el navegador y pulsa **Tomar foto**: la imagen se congela. **Volver a tomar** la descarta, y **Usar esta foto** la guarda. Para cerrar el diálogo sin cambiar nada, pulsa **Volver**; la cámara se apaga al cerrar.
 4. Si niegas el permiso, o la PC no tiene cámara, la web dice «No se pudo usar la cámara. Revisa el permiso del navegador o elige un archivo.» Usa **Elegir un archivo** en su lugar.
 
 **La foto desde una solicitud**
 
-5. Entra en **Solicitudes de inscripción** (`/panel/solicitudes`). En una tarjeta del filtro **Activas** (por ejemplo, la de **AQ-SM0003**, si su Yape sigue en revisión) o del filtro **Confirmadas**, pulsa **Agregar foto**. Se abre el mismo diálogo que en el paso 2.
+5. Entra en **Solicitudes de inscripción** (`/panel/solicitudes`). En una tarjeta del filtro **Activas** (por ejemplo, la de **AQ-SM0003**, si su Yape sigue en revisión) o del filtro **Confirmadas**, pulsa **Agregar la foto**. Se abre el mismo diálogo que en el paso 2.
 6. Las solicitudes **Vencidas** y **Canceladas** no tienen el botón. Si una cambia mientras tienes el diálogo abierto, la web lo dice y actualiza la lista.
-7. El botón dice **Agregar foto** aunque la solicitud ya tenga foto: por ahora, la lista no trae ese dato (deuda de la 008b en `specs/backlog.md`).
+7. El botón dice **Agregar la foto** aunque la solicitud ya tenga foto: por ahora, la lista no trae ese dato (deuda de la 008b en `specs/backlog.md`).
 8. Cada cambio queda en la auditoría de la academia, con quién lo hizo, cuándo y si fue desde el carnet o desde la solicitud. La foto se guarda en la carpeta de `ALMACEN_DIRECTORIO` (ver "Dónde se guardan las fotos" más arriba).
 
 ## Probar la asistencia
 
-La asistencia (historia 009a) la marcan el administrador y la secretaria, en **Asistencia** del inicio del panel (`/panel/asistencia`). El entrenador no marca ni ve esa pantalla. El alumno solo ve la suya, en su panel (ver "Probar el panel del alumno"), y la API responde 403 si el entrenador o el alumno piden las rutas del personal. La consulta del mes de un alumno (historia 009b) es del administrador y la secretaria; el entrenador ve la de sus alumnos en sus clases, en su panel (ver "Ver el panel del entrenador"). Marcar solo funciona mientras dura la clase del alumno: para probarla hace falta una clase en curso a la hora actual, y el alumno tiene que estar inscrito y cobrado **antes** de que empiece esa clase. Si se inscribe cuando la clase ya empezó, esa clase no se cobra y la asistencia responde en amarillo «La clase de hoy no está incluida en su mensualidad.»: es lo esperado.
+La asistencia (historia 009a) la marcan el administrador y la secretaria, en **Asistencia** del menú del panel (`/panel/asistencia`). El entrenador no marca ni ve esa pantalla. El alumno solo ve la suya, en su panel (ver "Probar el panel del alumno"), y la API responde 403 si el entrenador o el alumno piden las rutas del personal. La consulta del mes de un alumno (historia 009b) es del administrador y la secretaria; el entrenador ve la de sus alumnos en sus clases, en su panel (ver "Ver el panel del entrenador"). Marcar solo funciona mientras dura la clase del alumno: para probarla hace falta una clase en curso a la hora actual, y el alumno tiene que estar inscrito y cobrado **antes** de que empiece esa clase. Si se inscribe cuando la clase ya empezó, esa clase no se cobra y la asistencia responde en amarillo «La clase de hoy no está incluida en su mensualidad.»: es lo esperado.
 
 Con `npm run dev` encendido:
 
@@ -1131,13 +1131,13 @@ Con `npm run dev` encendido:
 
 1. Mira la hora de Lima. En `delfines`, de lunes a viernes hay una clase de Básico a las 18:00 (ver "Probar planes y clases"). Si todavía no son las 18:00, esa es la clase de prueba: inscribe y cobra al alumno antes de las 18:00, y marca desde las 18:00 hasta las 19:00. Si es sábado o domingo, o ya no hay tiempo, pide al administrador (`10000001`) una clase nueva con **Nueva clase**, en un bloque que empiece después de la inscripción.
 2. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y abre la caja de hoy en **Caja** (ver "Probar la caja del día"). Sin caja abierta no se cobra.
-3. En el inicio del panel, pulsa **Nueva inscripción**, que abre el formulario público en otra pestaña. Llénalo como en "Probar la inscripción pública", con el plan que incluya el día de la clase: en `delfines`, **2 veces por semana** para martes y jueves, o **3 veces por semana** para lunes, miércoles y viernes. Elige la clase de 18:00 y pulsa **Enviar inscripción**.
+3. En el menú del panel, pulsa **Nueva inscripción**, que abre el formulario público en otra pestaña. Llénalo como en "Probar la inscripción pública", con el plan que incluya el día de la clase: en `delfines`, **2 veces por semana** para martes y jueves, o **3 veces por semana** para lunes, miércoles y viernes. Elige la clase de 18:00 y pulsa **Enviar inscripción**.
 4. Cobra la inscripción en efectivo desde **Solicitudes de inscripción** (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Con el cobro, la matrícula queda vigente.
 
 **Marcar con la lectora USB**
 
 5. Antes de la primera prueba, revisa la lectora (ver "La lectora USB" más abajo).
-6. En el inicio del panel, pulsa **Asistencia**. Queda seleccionado **Escanear**, con el campo **Lectora de QR** listo para leer. Para tener el QR del alumno, abre **Alumnos y carnets**, busca su DNI y pulsa su tarjeta: el carnet muestra el QR (el alumno también puede mostrarlo desde **Mi carnet** en su celular). Acerca el QR a la lectora: escribe su contenido y lo envía con Enter, y la web marca la asistencia.
+6. En el menú del panel, pulsa **Asistencia**. Queda seleccionado **Escanear**, con el campo **Lectora de QR** listo para leer. Para tener el QR del alumno, abre **Alumnos y carnets**, busca su DNI y pulsa su tarjeta: el carnet muestra el QR (el alumno también puede mostrarlo desde **Mi carnet** en su celular). Acerca el QR a la lectora: escribe su contenido y lo envía con Enter, y la web marca la asistencia.
 7. Con la tolerancia por defecto (10 minutos), una marca hasta las 18:10 es **Puntual**, y después de las 18:10 es **Tarde**. El resultado es verde, con **Asistencia registrada**, la foto o «Foto pendiente», el nombre, el nivel, la clase, «Llegó a las …» y «Le quedan X de Y», que ya descuenta esta clase.
 8. Vuelve a acercar el mismo QR en seguida. Dentro de los 5 segundos, la web lo ignora y, con la lectora, avisa «Ese QR se acaba de leer. Espera unos segundos para leerlo otra vez.». Después, el mismo alumno responde en amarillo, **Atención**: «Ya registró su asistencia de hoy.» y «Marcó a las HH:MM (Puntual, con el QR).».
 
@@ -1390,7 +1390,7 @@ npm run dev
 La academia `tiburones` no tiene códigos.
 
 **1. El administrador crea un código.** Entra como el administrador (DNI `10000001`) en
-**http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el inicio del panel,
+**http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el menú del panel,
 pulsa **Códigos de descuento** y después **Nuevo código**. Escribe, por ejemplo, `verano-10` en **Código** (la ayuda dice
 «Se guardará como VERANO10.»), elige **Tipo de descuento** «Porcentaje (%)» y escribe 10 en **Porcentaje**. Pon las
 fechas en **Vale desde** y **Vale hasta**, escribe 50 en **Usos máximos** y pulsa **Crear código**. Aparece «Código
@@ -1412,9 +1412,9 @@ Acepta los dos consentimientos y pulsa **Enviar inscripción**. Aparece **Tu sol
 hoy (ver "Probar la caja del día"). En **Solicitudes de inscripción**, busca la tarjeta de la solicitud nueva: si el
 cliente aplicó un código, la tarjeta muestra **Descuento aplicado** con el monto descontado y el total.
 
-- **Aplicar código**, en la tarjeta de una solicitud sin pagar, abre el diálogo «Aplicar un código a la solicitud …».
+- **Aplicar un código**, en la tarjeta de una solicitud sin pagar, abre el diálogo «Aplicar un código a la solicitud …».
   Escribe el código en **Código de descuento** y confirma con **Aplicar código**. Si ya había uno, lo reemplaza.
-- **Quitar código**, en la misma tarjeta, aparece cuando hay un código: lo quita al confirmar con **Quitar código**. El
+- **Quitar el código**, en la misma tarjeta, aparece cuando hay un código: lo quita al confirmar con **Quitar código**. El
   total vuelve al de la inscripción sin descuento, y el uso del código se libera.
 - Pulsa **Cobrar en efectivo**. El diálogo muestra el **Total a cobrar** con sus líneas. Pulsa **Cobrar S/ …** con ese
   total: aparece «Cobro registrado», con el número de ticket. Pulsa **Imprimir ticket**: el ticket muestra **Precio**,
@@ -1468,7 +1468,7 @@ npm run dev
 
 La academia `tiburones` no tiene clases particulares.
 
-**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el inicio del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 08:00 a 19:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
+**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el menú del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 08:00 a 19:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
 
 Pulsa **Guardar y autorizar**: aparece «Clase de … guardada y autorizada: ya aparece en «Por cobrar»». Con **Guardar**, la clase queda **Creada** y se autoriza después desde la pestaña **Todas**, con el botón **Autorizar**. Pulsa **Autorizar** en la tarjeta de Rodrigo para que aparezca en **Por cobrar**.
 
@@ -1483,7 +1483,7 @@ En **Todas**, una **Autorizada** dice **Autorizada**, con su horario, su entrena
 
 **3. Con Yape o transferencia, el comprobante pasa por la bandeja.** En el mismo diálogo, elige **Método de pago** «Yape» o «Transferencia bancaria», escribe el **Número de operación**, pon la **Fecha de la operación** y elige la imagen del comprobante (JPG o PNG de hasta 5 MB). Pulsa **Enviar a verificación**: aparece «Cobro enviado a verificación», y la clase sigue en **Por cobrar**, con **Pago en verificación**, hasta que se apruebe el comprobante.
 
-- El comprobante aparece en **Pagos por verificar** (en el inicio del panel, como en "Probar el pago con Yape o transferencia"), con el rótulo «Clase particular · fecha y hora». **Aprobar** necesita la caja de hoy abierta: al aprobarlo, la clase pasa a **Pagada** y el ingreso entra a la caja de hoy como Yape, que no suma al efectivo esperado del cierre.
+- El comprobante aparece en **Pagos por verificar** (en el menú del panel, como en "Probar el pago con Yape o transferencia"), con el rótulo «Clase particular · fecha y hora». **Aprobar** necesita la caja de hoy abierta: al aprobarlo, la clase pasa a **Pagada** y el ingreso entra a la caja de hoy como Yape, que no suma al efectivo esperado del cierre.
 - **Rechazar**, con un motivo, devuelve la clase a **Por cobrar** con ese motivo. Se puede cobrar otra vez, en efectivo o con otro comprobante.
 
 **4. Recepción registra que la sesión se dio (016b).** Para probarlo necesitas una clase de hoy, porque la API no programa clases en el pasado. Como administrador, en **Nueva clase**, programa una clase de hoy para dentro de unos minutos, con **Valeria** (DNI `20000001`) como persona, **Mario Castro Vega** como entrenador y una **Duración** de 30 minutos, la mínima. Si el entrenador ya tiene otra clase a esa hora, la web lo dice y puedes elegir otra hora. Pulsa **Guardar y autorizar** y cóbrala en efectivo, como en el paso 2. Si ya pasaron las 19:30 hora de Lima, no queda horario para una clase de hoy: prueba otro día.
@@ -1538,11 +1538,11 @@ npm run dev
 
 La academia `tiburones` no tiene cierres.
 
-**1. Ver el cierre de ejemplo y sus clases.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Días de cierre** en el inicio del panel. Aparece **Cierre del 18/01/2027**, con **Vigente**, «Todo el día · Feriado», el detalle «Feriado de ejemplo» y «3 clases afectadas». La lista muestra por omisión desde el primer día del mes en curso hasta 92 días después de hoy; si no lo ves, cambia **Desde** y **Hasta** para incluir el 18/01/2027.
+**1. Ver el cierre de ejemplo y sus clases.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Días de cierre** en el menú del panel. Aparece **Cierre del 18/01/2027**, con **Vigente**, «Todo el día · Feriado», el detalle «Feriado de ejemplo» y «3 clases afectadas». La lista muestra por omisión desde el primer día del mes en curso hasta 92 días después de hoy; si no lo ves, cambia **Desde** y **Hasta** para incluir el 18/01/2027.
 
 Pulsa **Ver clases afectadas**. Cada clase muestra su hora, su nivel, su día y su entrenador, y debajo, sus alumnos: los que tienen la clase en su mensualidad de enero de 2027. Los alumnos de ejemplo tienen matrícula del mes en que se sembró la base por primera vez, así que si la sembraste antes de enero de 2027, las tres clases dicen **Sin alumnos inscritos.**, y es lo esperado. Para ver alumnos en la lista, registra un cierre de todo el día para un lunes, miércoles o viernes del mes de esa matrícula que todavía no haya pasado (paso 2): los de ejemplo están en Básico esos días a las 18:00. La sección **Particulares que se cruzan** dice que ninguna se cruza con este cierre, porque las particulares de ejemplo son del 15 y el 16 de enero.
 
-**2. Registrar un cierre.** Vuelve al inicio del panel, pulsa **Días de cierre** y después **Registrar cierre**. En **Fecha**, elige un día futuro, por ejemplo el miércoles 20/01/2027. Con **Todo el día** marcado, el cierre afecta a las dos clases de los miércoles: Avanzado, de 18:00 a 19:00, y Básico, de 18:00 a 19:00. Elige el **Motivo** «Mantenimiento» y pulsa **Guardar cierre**: aparece «Cierre del 20/01/2027 registrado.», y el cierre sale en la lista con «2 clases afectadas».
+**2. Registrar un cierre.** Desde el menú del panel, pulsa **Días de cierre** y después **Registrar cierre**. En **Fecha**, elige un día futuro, por ejemplo el miércoles 20/01/2027. Con **Todo el día** marcado, el cierre afecta a las dos clases de los miércoles: Avanzado, de 18:00 a 19:00, y Básico, de 18:00 a 19:00. Elige el **Motivo** «Mantenimiento» y pulsa **Guardar cierre**: aparece «Cierre del 20/01/2027 registrado.», y el cierre sale en la lista con «2 clases afectadas».
 
 Para un cierre por horas, quita la marca de **Todo el día** y elige la **Hora de inicio** y la **Hora de fin**, en punto y entre las 08:00 y las 20:00. Por ejemplo, de 08:00 a 12:00 no toca ninguna clase de 18:00, y la lista dice «0 clases afectadas».
 
@@ -1560,7 +1560,7 @@ Dos errores que puedes provocar a propósito:
 - El registro posterior de esa clase también lo rechaza, con «La piscina estuvo cerrada a la hora de la clase de ese día.».
 - Si anulas el cierre antes de las 18:00, la clase vuelve a marcarse con normalidad. Una vez que empieza, ya no se anula.
 
-**5. Lo que ve el personal sin permiso.** Entra como la secretaria (DNI `10000002`): el inicio del panel no tiene **Días de cierre**, y si abres `/panel/cierres` en la dirección, la web dice «No tienes permiso para ver esta página».
+**5. Lo que ve el personal sin permiso.** Entra como la secretaria (DNI `10000002`): el menú del panel no tiene **Días de cierre**, y si abres `/panel/cierres` en la dirección, la web dice «No tienes permiso para ver esta página».
 
 **Otras comprobaciones**
 
@@ -1630,7 +1630,7 @@ npm run dev
 
 **La alumna de ejemplo** de `delfines` es inventada (`backend/prisma/seed.ts`): **Camila Sofía Huamán Torres**, DNI `20000004`, con la mensualidad vencida (`ALUMNO_VENCIDO`) y el plan de 3 veces por semana. Su matrícula del mes anterior está cerrada: usó 8 de 12 clases y no usó 4. Ya tiene una habilitación de **2 clases**, con el motivo «Clases perdidas por enfermedad (ejemplo)» y fecha límite el último día del mes siguiente al de la siembra. La semilla no deja auditoría. Los ejemplos de esta sección suponen que sembraste en diciembre de 2026: noviembre es el mes anterior y el vencimiento es el 31/01/2027. Si la sembraste con una versión anterior de esta rama, la fecha es la que se puso entonces (el último día del mes de la siembra), y repetir la semilla no la cambia.
 
-**1. Ver la ficha de Camila.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el inicio del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. Se abre su ficha con la sección **Clases recuperables**: «Mes anterior (noviembre de 2026): usó 8 de 12 clases · no usó 4.» y, debajo, «2 clases de noviembre de 2026» con la insignia **Vigente**, «Usadas: 0 · Disponibles: 2», «Vence el 31/01/2027.», el motivo, quién la autorizó y cuándo, y el botón **Anular**.
+**1. Ver la ficha de Camila.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el menú del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. Se abre su ficha con la sección **Clases recuperables**: «Mes anterior (noviembre de 2026): usó 8 de 12 clases · no usó 4.» y, debajo, «2 clases de noviembre de 2026» con la insignia **Vigente**, «Usadas: 0 · Disponibles: 2», «Vence el 31/01/2027.», el motivo, quién la autorizó y cuándo, y el botón **Anular**.
 
 **No aparece «Habilitar».** Como noviembre ya tiene una habilitación vigente, la web no ofrece el botón, y no explica por qué no está. Para probar habilitar, primero anula la habilitación (paso 2).
 
@@ -1649,7 +1649,7 @@ npm run dev
 
 **Lo que ve la secretaria.** Entra como la secretaria (DNI `10000002`) y busca a Camila como en el paso 1. La sección **Clases recuperables** muestra el mes anterior y la habilitación, pero no tiene **Habilitar** ni **Anular**.
 
-**5. El escaneo.** Camila no tiene carnet ni QR: el QR solo existe con el pago confirmado (ver «Probar el carnet y el QR»), así que la lectora no tiene qué leer. Para ver la línea del escaneo, usa el registro manual: entra como el administrador o la secretaria, pulsa **Asistencia** en el inicio del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La API rechaza la marca (por ejemplo, con «No tiene una mensualidad vigente.») y, en la tarjeta del rechazo, aparece **Recuperables: 2, vencen el 31/1**. Esa línea muestra lo que hay en ese momento: si cambiaste la habilitación en los pasos 2 y 3, muestra los valores nuevos. Un rechazo no registra nada. Si no aparece la línea, avísalo.
+**5. El escaneo.** Camila no tiene carnet ni QR: el QR solo existe con el pago confirmado (ver «Probar el carnet y el QR»), así que la lectora no tiene qué leer. Para ver la línea del escaneo, usa el registro manual: entra como el administrador o la secretaria, pulsa **Asistencia** en el menú del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La API rechaza la marca (por ejemplo, con «No tiene una mensualidad vigente.») y, en la tarjeta del rechazo, aparece **Recuperables: 2, vencen el 31/1**. Esa línea muestra lo que hay en ese momento: si cambiaste la habilitación en los pasos 2 y 3, muestra los valores nuevos. Un rechazo no registra nada. Si no aparece la línea, avísalo.
 
 **6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y ninguna cuenta de ejemplo está ligada a un alumno (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador habilita y anula, que la secretaria no ve los botones, que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
 
@@ -1678,13 +1678,13 @@ npm run dev
 
 **La recuperación de ejemplo.** La semilla (`backend/prisma/seed.ts`) pone a Camila Sofía Huamán Torres (DNI `20000004`), la alumna de la sección anterior, una recuperación agendada en una clase de **Básico** de 18:00 a 19:00: en la primera fecha, distinta de hoy, en que hay cupo y la clase no está cerrada. Los lunes y los viernes la clase es de Mario Castro Vega (DNI `10000003`); de martes a jueves, de Paula Fuentes Ibarra (DNI `10000005`). Por eso la fecha depende del día en que sembraste la base. Esa recuperación aparta una de las dos clases de su habilitación, así que queda 1 disponible. La semilla no deja auditoría, y repetirla no la duplica ni pisa lo que hayas hecho con ella.
 
-**1. Ver la ficha de Camila como la secretaria.** Entra como la secretaria (DNI `10000002`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el inicio del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. En la sección **Clases recuperables** verás la habilitación con la insignia **Vigente** y «Usadas: 0 · Disponibles: 1». Debajo está **Recuperaciones agendadas**, con una fila como «lunes 14/12 de 18:00 a 19:00» y la insignia **Pendiente**. La fecha de esa fila es la que eligió la semilla.
+**1. Ver la ficha de Camila como la secretaria.** Entra como la secretaria (DNI `10000002`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el menú del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. En la sección **Clases recuperables** verás la habilitación con la insignia **Vigente** y «Usadas: 0 · Disponibles: 1». Debajo está **Recuperaciones agendadas**, con una fila como «lunes 14/12 de 18:00 a 19:00» y la insignia **Pendiente**. La fecha de esa fila es la que eligió la semilla.
 
 **2. Agendar otra recuperación.** En la habilitación, pulsa **Agendar**; solo aparece si está **Vigente** y tiene disponibles. En **Agendar recuperación**, elige la **Fecha de la recuperación**. Si la fecha está fuera de entre hoy y la fecha límite, la lista **Clase** dice «Elige una fecha dentro del rango». Para una fecha dentro del rango, la lista muestra las clases de ese día del nivel de Camila, con su hora, sus cupos y su entrenador, por ejemplo «18:00 a 19:00 · 12 cupos · con Mario Castro Vega», o «sin cupos» si ya no queda ninguno. Elige una clase y pulsa **Confirmar recuperación**. La fila nueva aparece con **Pendiente** y la habilitación pasa a «Disponibles: 0», así que **Agendar** deja de verse.
 
 **3. Cancelar.** Pulsa **Cancelar** en la fila **Pendiente** que quieres quitar; el botón solo aparece en las pendientes. En **Cancelar recuperación**, escribe el **Motivo de la cancelación** (de 3 a 200 caracteres, por ejemplo «El alumno pidió otro día») y pulsa **Confirmar cancelación**. La fila pasa a **Cancelada**, la habilitación vuelve a tener disponible esa clase y el lugar queda libre ese día. El motivo queda en la auditoría. Para no tocar la recuperación de ejemplo, cancela la que agendaste en el paso 2.
 
-**4. Marcar la asistencia.** Se marca como cualquier clase. Entra como el administrador (DNI `10000001`) o como la secretaria, pulsa **Asistencia** en el inicio del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La marca solo entra el día de la recuperación y dentro de la hora de su clase (de 18:00 a 19:00, hora de Lima): llegar hasta 10 minutos después de la hora de inicio cuenta como puntual, y después, como tarde. Fuera de ese horario, la API rechaza la marca y no registra nada. Si entra, el resultado muestra el check verde con la etiqueta **Recuperación**, la frase «Recupera una clase no usada de noviembre de 2026, que vence el 31/1» y **Le quedan X de Y recuperables**, con los números de la habilitación. Para probarlo el mismo día, en el paso 2 agenda la fecha de hoy, si hoy es lunes a viernes y la clase todavía no empezó, y márcala entre las 18:00 y las 19:00.
+**4. Marcar la asistencia.** Se marca como cualquier clase. Entra como el administrador (DNI `10000001`) o como la secretaria, pulsa **Asistencia** en el menú del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La marca solo entra el día de la recuperación y dentro de la hora de su clase (de 18:00 a 19:00, hora de Lima): llegar hasta 10 minutos después de la hora de inicio cuenta como puntual, y después, como tarde. Fuera de ese horario, la API rechaza la marca y no registra nada. Si entra, el resultado muestra el check verde con la etiqueta **Recuperación**, la frase «Recupera una clase no usada de noviembre de 2026, que vence el 31/1» y **Le quedan X de Y recuperables**, con los números de la habilitación. Para probarlo el mismo día, en el paso 2 agenda la fecha de hoy, si hoy es lunes a viernes y la clase todavía no empezó, y márcala entre las 18:00 y las 19:00.
 
 **5. Lo que ve el alumno.** Con la semilla tal como viene, no lo puedes ver a mano: Camila no tiene cuenta de acceso (ver «Probar el panel del alumno»). Cuando un alumno con cuenta tiene recuperaciones agendadas, en **/panel** ve la sección **Mis recuperaciones**. Cada fila tiene la fecha y la hora, por ejemplo «lunes 14/12 de 18:00 a 19:00», «Entrenador: Mario Castro Vega · Nivel Básico» y la insignia **Pendiente**, **Asistida**, **Falta** o **Cancelada**. No aparecen ids ni el motivo de la cancelación. La prueba E2E `e2e/pruebas/recuperaciones-agendadas.spec.ts` agenda con la oferta en su propia academia y comprueba que el alumno la ve en su panel; no depende de la semilla.
 
@@ -1722,13 +1722,13 @@ npm run dev
 - Hace falta `npm ci` porque `schema.prisma` cambió. Esta historia no añade variables a `.env.example`, así que `npm run env:completar` no cambia nada.
 - La semilla agrega a `delfines` tres pagos de ejemplo de Mario Castro Vega (DNI `10000003`). «Sueldo de octubre» y «Sueldo de noviembre», de octubre y noviembre de 2026, están **Cancelados** y tienen origen **Externo**; «Adelanto de noviembre» está **Anulado**, con el motivo «Monto equivocado». La semilla no abre ninguna caja: la de hoy la abres tú. Repetir la semilla no los duplica ni cambia los que ya existen.
 
-**1. Entrar como administrador.** Abre **http://localhost:5173/a/delfines/ingresar** y entra como el administrador (DNI `10000001`), como en «Entrar como usuario de una academia». En el inicio del panel, pulsa **Pagos a entrenadores**. Por omisión, la lista va desde 11 meses atrás hasta el mes siguiente, así que aparecen los tres pagos de ejemplo. Los de octubre y noviembre de 2026 dicen **Cancelado**, con origen **Externo**. El de noviembre dice **Anulado**, con la línea «Anulado por Rosa Alvarez Prado el …» y el motivo «Monto equivocado».
+**1. Entrar como administrador.** Abre **http://localhost:5173/a/delfines/ingresar** y entra como el administrador (DNI `10000001`), como en «Entrar como usuario de una academia». En el menú del panel, pulsa **Pagos a entrenadores**. Por omisión, la lista va desde 11 meses atrás hasta el mes siguiente, así que aparecen los tres pagos de ejemplo. Los de octubre y noviembre de 2026 dicen **Cancelado**, con origen **Externo**. El de noviembre dice **Anulado**, con la línea «Anulado por Rosa Alvarez Prado el …» y el motivo «Monto equivocado».
 
 **2. Sin caja abierta, un pago desde caja no se registra.** Antes de abrir la caja de hoy, pulsa **Registrar pago**. Elige a **Mario Castro Vega** y, en **Origen del pago**, **Desde caja**. El diálogo dice **No hay caja abierta.**, pero no te bloquea. Pulsa **Revisar el pago** y luego **Confirmar y registrar**. El sistema lo rechaza: vuelves al formulario con tus datos y, al pie, aparece «No hay caja abierta. Abre la caja del día para pagar desde caja o registra el pago como «Externo».». No aparece ningún pago nuevo. Pulsa **Volver** para cerrar el diálogo.
 
 **3. Registrar un pago externo.** Pulsa **Registrar pago** y completa **Entrenador** (Mario Castro Vega), **Periodo (mes y año)** (ya viene el mes actual, diciembre de 2026), **Monto (S/)** `1200.00`, **Concepto** `Sueldo de diciembre` y **Origen del pago** **Externo**. Con «Externo» aparece **Fecha del pago**, que ya trae hoy y no admite fechas futuras. Pulsa **Revisar el pago**: el resumen dice que el pago no toca la caja. Pulsa **Confirmar y registrar**. El aviso dice «Pago registrado: S/ 1,200.00 a Mario Castro Vega (periodo diciembre 2026).», y el pago aparece como **Cancelado**, con origen **Externo**.
 
-**4. Abrir la caja y pagar desde caja.** En el inicio del panel, pulsa **Caja**. En **Abrir caja**, escribe `500.00` en **Monto inicial (S/)** y pulsa **Abrir caja**. Vuelve a **Pagos a entrenadores**, pulsa **Registrar pago** y elige a Mario Castro Vega, el periodo **enero de 2027** (el mes siguiente se admite, para un adelanto), **Monto (S/)** `300.00`, **Concepto** `Adelanto de enero` y **Origen del pago** **Desde caja**. El diálogo muestra «Caja del 07/12 abierta · efectivo disponible S/ 500.00», con la fecha de hoy. Pulsa **Revisar el pago**: en el resumen, **Fecha** dice «La de la caja (hoy)». Pulsa **Confirmar y registrar**: el aviso dice «Pago registrado: S/ 300.00 a Mario Castro Vega (periodo enero 2027).».
+**4. Abrir la caja y pagar desde caja.** En el menú del panel, pulsa **Caja**. En **Abrir caja**, escribe `500.00` en **Monto inicial (S/)** y pulsa **Abrir caja**. Vuelve a **Pagos a entrenadores**, pulsa **Registrar pago** y elige a Mario Castro Vega, el periodo **enero de 2027** (el mes siguiente se admite, para un adelanto), **Monto (S/)** `300.00`, **Concepto** `Adelanto de enero` y **Origen del pago** **Desde caja**. El diálogo muestra «Caja del 07/12 abierta · efectivo disponible S/ 500.00», con la fecha de hoy. Pulsa **Revisar el pago**: en el resumen, **Fecha** dice «La de la caja (hoy)». Pulsa **Confirmar y registrar**: el aviso dice «Pago registrado: S/ 300.00 a Mario Castro Vega (periodo enero 2027).».
 
 Ahora mira **Caja**: el **Efectivo esperado** baja a S/ 200.00, y la lista de movimientos muestra **Pago a entrenador: Mario Castro Vega (01/2027)** y, en rojo, S/ 300.00.
 

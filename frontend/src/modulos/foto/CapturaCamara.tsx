@@ -108,24 +108,28 @@ export function CapturaCamara({ alUsar, ocupado = false }: Propiedades) {
   return (
     <div className="space-y-3">
       {fase === 'pidiendo' ? (
-        <p role="status" className="text-slate-700">
+        <p role="status" className="text-pizarra">
           Esperando el permiso para usar la cámara…
         </p>
       ) : null}
-      <div className={fase === 'pidiendo' ? 'hidden' : 'overflow-hidden rounded-xl bg-slate-900 ring-1 ring-slate-300'}>
+      <div
+        className={
+          fase === 'pidiendo' ? 'hidden' : 'overflow-hidden rounded-tarjeta border border-borde-suave bg-noche'
+        }
+      >
         <video
           ref={video}
           autoPlay
           muted
           playsInline
           aria-label="Vista en vivo de la cámara"
-          className={`mx-auto max-h-[50vh] w-full object-contain ${fase === 'capturada' ? 'hidden' : ''}`}
+          className={`mx-auto max-h-[50dvh] w-full object-contain ${fase === 'capturada' ? 'hidden' : ''}`}
         />
         <canvas
           ref={lienzo}
           role="img"
           aria-label="Foto tomada con la cámara"
-          className={`mx-auto max-h-[50vh] w-full object-contain ${fase === 'capturada' ? '' : 'hidden'}`}
+          className={`mx-auto max-h-[50dvh] w-full object-contain ${fase === 'capturada' ? '' : 'hidden'}`}
         />
       </div>
       {fase === 'viva' ? (

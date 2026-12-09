@@ -1,7 +1,7 @@
 import { type Ticket } from '@aquagestion/contratos';
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, BarraDeAcciones, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearFechaHora, formatearMes } from '../../lib/fechas';
@@ -50,33 +50,34 @@ function ContenidoTicket() {
   const ticket = consulta.data;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4 print:block">
       {ticket?.claseParticular ? (
-        <Link to="/panel/clases-particulares" className="inline-block text-sky-800 underline print:hidden">
+        <Link to="/panel/clases-particulares" className={`${ESTILO_ENLACE} print:hidden`}>
           ← Volver a las clases particulares
         </Link>
       ) : (
         // Mientras carga o si falla no se sabe de qué es el ticket: el texto es neutro hasta que llegue.
-        <Link to="/panel/solicitudes" className="inline-block text-sky-800 underline print:hidden">
+        <Link to="/panel/solicitudes" className={`${ESTILO_ENLACE} print:hidden`}>
           {ticket ? '← Volver a las solicitudes' : '← Volver'}
         </Link>
       )}
 
       {ticket ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-            <h1 className="text-2xl font-semibold text-slate-900">Ticket N.º {ticket.numero}</h1>
-            <button type="button" onClick={() => window.print()} className={ESTILO_BOTON.primario}>
+          <h1 className="titulo-pagina tabular-nums print:hidden">Ticket N.º {ticket.numero}</h1>
+          {/* En el celular la barra se ve al final, pegada sobre la barra inferior (DT-27); no se imprime. */}
+          <BarraDeAcciones className="max-sm:order-last">
+            <button type="button" onClick={() => window.print()} className={`${ESTILO_BOTON.primario} max-sm:flex-1`}>
               Imprimir
             </button>
-          </div>
+          </BarraDeAcciones>
           <TicketImpreso ticket={ticket} />
         </>
       ) : consulta.isError ? (
         <div className="space-y-3">
           {esErrorDeApi(consulta.error, 401) ? null : (
             <>
-              <h1 className="text-2xl font-semibold text-slate-900">Ticket</h1>
+              <h1 className="titulo-pagina">Ticket</h1>
               <Alerta>
                 {esErrorDeApi(consulta.error, 404)
                   ? 'No encontramos ese ticket. Solo los pagos confirmados de tu academia tienen ticket.'
@@ -91,9 +92,7 @@ function ContenidoTicket() {
           )}
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando el ticket…
-        </p>
+        <Cargando texto="Cargando el ticket…" />
       )}
     </div>
   );

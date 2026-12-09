@@ -1,4 +1,9 @@
-import { type Caja, cerrarCajaSchema, MENSAJE_EXPLICA_LA_DIFERENCIA } from '@aquagestion/contratos';
+import {
+  type Caja,
+  cerrarCajaSchema,
+  MENSAJE_EXPLICA_LA_DIFERENCIA,
+  type ResultadoCierre,
+} from '@aquagestion/contratos';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
@@ -11,6 +16,13 @@ import { mensajesPorCampo } from './campos';
 import { useCerrarCaja } from './hooks';
 import { esErrorQueCambiaLaCaja, mensajeDeCaja } from './mensajes';
 import { describirDiferencia, diferenciaEnVivo, resultadoDeDiferencia } from './montos';
+
+/** El color de la diferencia en vivo: éxito si cuadra, atención si sobra y error si falta. La palabra («Cuadra», «Sobrante», «Faltante») lleva el significado. */
+const COLOR_DEL_RESULTADO: Readonly<Record<ResultadoCierre, string>> = {
+  CUADRA: 'border-exito/30 bg-exito-fondo text-exito',
+  SOBRANTE: 'border-atencion/30 bg-atencion-fondo text-atencion',
+  FALTANTE: 'border-error/30 bg-error-fondo text-error',
+};
 
 interface Campos {
   montoDeclarado: string;
@@ -137,12 +149,14 @@ export function DialogoCierre({ caja, recargar, alCerrar, alCerrarLaCaja, alFall
   return (
     <Modal titulo="Cerrar caja" alCerrar={cerrar}>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-2 space-y-4">
-        <div className="space-y-1 rounded-xl bg-sky-50 p-3 text-slate-800 ring-1 ring-sky-100">
+        <div className="hundido space-y-1 p-4 text-noche">
           <p>
             Efectivo esperado en el cajón:{' '}
-            <strong className="text-lg text-slate-900">{formatearSoles(esperado.efectivo)}</strong>
+            <strong className="whitespace-nowrap text-lg tabular-nums text-noche">
+              {formatearSoles(esperado.efectivo)}
+            </strong>
           </p>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm tabular-nums text-pizarra">
             Yape esperado: {formatearSoles(esperado.yape)}. Transferencia esperada:{' '}
             {formatearSoles(esperado.transferencia)}. No suman al efectivo.
           </p>
@@ -161,10 +175,8 @@ export function DialogoCierre({ caja, recargar, alCerrar, alCerrarLaCaja, alFall
           {diferencia !== null ? (
             <p
               role="status"
-              className={`rounded-lg px-3 py-2 text-base font-medium ring-1 ${
-                hayDiferencia
-                  ? 'bg-amber-50 text-amber-900 ring-amber-200'
-                  : 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+              className={`rounded-control border px-3 py-2 text-base font-semibold tabular-nums ${
+                COLOR_DEL_RESULTADO[resultadoDeDiferencia(diferencia)]
               }`}
             >
               Diferencia: {describirDiferencia(diferencia)}
