@@ -5,6 +5,7 @@ import { TelefonoAcademia } from '../../componentes/Telefono';
 import { Icono, LogOut } from '../../componentes/iconos';
 import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
+import { llevarALaVistaEnLaVentana, useFocoDeTeclado } from '../../lib/foco-a-la-vista';
 import { useMiAcademia } from '../configuracion/hooks';
 import { useUsuario } from '../sesion/contexto';
 import { ETIQUETA_ROL } from '../sesion/etiquetas';
@@ -37,6 +38,7 @@ export function LayoutPanel({
   const miAcademia = useMiAcademia(!usuario.debeCambiarClave);
   const navegar = useNavigate();
   const cerrar = useCerrarSesionAcademia();
+  const { alPulsarPuntero, esFocoDeTeclado } = useFocoDeTeclado();
   const [ancho, fijarAncho] = useState<AnchoDePagina>('normal');
   // Solo se usa la respuesta de la academia de la sesión vigente. Mientras tarda, si falla o si la consulta está desactivada,
   // el panel funciona igual: con el nombre de la sesión y sin teléfono (criterios 24 y 28).
@@ -50,6 +52,13 @@ export function LayoutPanel({
 
   return (
     <div
+      onPointerDown={alPulsarPuntero}
+      onFocus={(evento) => {
+        // Con Tab el navegador no desplaza un control que ya se ve en parte (un campo cortado por abajo): se lleva entero a la vista (DT-55 de 021c).
+        // Un diálogo modal lleva su propio manejo.
+        if (!esFocoDeTeclado(evento) || evento.target.closest('[aria-modal="true"]')) return;
+        llevarALaVistaEnLaVentana(evento.target);
+      }}
       className={`grid min-h-screen grid-cols-1 content-start items-start gap-x-5 px-4 sm:px-5 print:block print:p-0 ${
         conMenu ? 'sm:grid-cols-[4.75rem_minmax(0,1fr)] lg:grid-cols-[15.5rem_minmax(0,1fr)]' : ''
       }`}

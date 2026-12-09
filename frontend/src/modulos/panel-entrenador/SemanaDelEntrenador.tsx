@@ -14,6 +14,8 @@ interface Propiedades {
 export function SemanaDelEntrenador({ clases, diaSemanaHoy, abierta, alAlternar }: Propiedades) {
   return (
     <div className="space-y-5">
+      {/* El título de la vista: los días son `h3` y bajo el `h1` de la página no puede faltar un nivel (DT-53 de 021c). */}
+      <h2 className="sr-only">Tu semana</h2>
       {DIAS_SEMANA.map((dia) => {
         const delDia = clases.filter((clase) => clase.diaSemana === dia);
         return (
