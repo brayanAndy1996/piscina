@@ -47,7 +47,7 @@ especificador y el revisor.
   DT-82).
 - [x] T8 · frontend · Bloque 6: días de cierre, detalle, formulario y diálogos (criterios 182 a 184 y 189; DT-83).
 - [x] T9 · frontend · Bloque 7: cambios de nivel y pagos a entrenadores (criterios 185 a 189; DT-83).
-- [ ] T10 · frontend · Bloque 8 (criterios 190 a 192 y 194; DT-75 y DT-86):
+- [x] T10 · frontend · Bloque 8 (criterios 190 a 192 y 194; DT-75 y DT-86):
   - `TicketImpreso` y `--color-borde-ticket`;
   - comprobar con la búsqueda del criterio 76 (abajo) que no queda nada en `frontend/src`;
   - borrar el puente de `estilos.css` y su comentario, sin nombrar tonos de la paleta en ningún comentario.

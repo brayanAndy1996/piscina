@@ -386,7 +386,10 @@ function EstadoDeLaCaja({ monto }: { monto: string }) {
   const superaElEfectivo = normalizado !== null && restarMontos(disponible, normalizado).startsWith('-');
   return (
     <div className="space-y-2">
-      <p role="status" className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-100">
+      <p
+        role="status"
+        className="rounded-control border border-informacion/25 bg-informacion-fondo px-3 py-2 text-sm text-informacion"
+      >
         Caja del {dia} abierta · efectivo disponible <strong>{formatearSoles(disponible)}</strong>
       </p>
       {superaElEfectivo ? (

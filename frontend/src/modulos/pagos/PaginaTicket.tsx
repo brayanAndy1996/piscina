@@ -103,7 +103,7 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
   return (
     <article
       aria-label="Ticket de pago"
-      className="ticket mx-auto w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 text-slate-900 shadow-sm ring-1 ring-sky-100"
+      className="ticket mx-auto w-full max-w-sm space-y-3 rounded-tarjeta bg-superficie p-5 text-noche shadow-tarjeta ring-1 ring-borde-suave"
     >
       <header className="space-y-1 text-center">
         <p className="break-words text-lg font-semibold">{ticket.academia.nombre}</p>
@@ -112,7 +112,7 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
         <p className="text-sm">{formatearFechaHora(ticket.fechaHora)} (hora de Lima)</p>
       </header>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-y border-dashed border-slate-400 py-3 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-y border-dashed border-borde-ticket py-3 text-sm">
         <dt className="font-medium">Alumno</dt>
         <dd className="break-words text-right">
           {ticket.alumno.nombres} {ticket.alumno.apellidos}
