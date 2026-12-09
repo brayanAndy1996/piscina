@@ -72,15 +72,15 @@ especificador y el revisor.
 
 ## Capturas de después, revisión y cierre
 
-- [ ] T16 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021c`; comparar con las de antes e informar al
+- [x] T16 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021c`; comparar con las de antes e informar al
   frontend lo que haya que corregir (criterio 118).
-- [ ] T17 · orquestador · `git diff` para confirmar que ninguna prueba protegida cambió, que las no protegidas solo
+- [x] T17 · orquestador · `git diff` para confirmar que ninguna prueba protegida cambió, que las no protegidas solo
   cambian donde dice el criterio 116 y que en los archivos de la asistencia (también los de `fuera-de-horario/`) solo
   cambian clases, envoltorios visuales y la `key` del ícono (criterios 107, 116 y 120).
-- [ ] T18 · revisor y tester, a la vez · Revisor: contra la spec y la guía, con la búsqueda del criterio 109 (abajo) sobre
+- [x] T18 · revisor y tester, a la vez · Revisor: contra la spec y la guía, con la búsqueda del criterio 109 (abajo) sobre
   los archivos de `plan-021c.md`, y los `incomplete` de `axe` en «Mi horario» anotados con su motivo (criterio 114).
   Tester: suite completa, E2E, lint, tipos y `npm run build`, una vez (criterio 116).
-- [ ] T19 · documentador · `docs/arquitectura.md` (inicios del alumno y del entrenador, accesos con ancla, calendario
+- [x] T19 · documentador · `docs/arquitectura.md` (inicios del alumno y del entrenador, accesos con ancla, calendario
   decorativo, barrido e ícono del resultado, pantallas que ya no usan el puente), `docs/guia-local-windows.md` y
   `README.md` (cómo se llega a las pantallas del alumno y del entrenador), tareas marcadas y último commit (criterio
   119). El orquestador actualiza la nota de la 021 en `specs/backlog.md` (021c terminada, deudas M3, `axe` de
@@ -111,3 +111,28 @@ focus-visible:outline-2\b|animate-pulse
 - **021c-2 · Entrenador:** T1 y T2 con las pantallas del entrenador (`antes-021c-2`, sobre `main` con la 021c-1 unida);
   T9 a T12; los dos ajustes del criterio 116 que quedaron; `InicioDelEntrenador.test.tsx`; las pantallas del entrenador
   en el bloque de la 021c de `diseno.spec.ts`; T16 a T19 sobre esos archivos (`despues-021c-2`).
+
+## Deudas menores al cerrar la 021c (T19)
+
+No bloquean la entrega. El orquestador las recoge en la nota de la 021 de `specs/backlog.md`.
+
+De la 021c:
+
+- **(a) Carnet sin matrícula y con QR.** `TarjetaDelCarnet` (`frontend/src/modulos/panel-alumno/TarjetaDelCarnet.tsx`)
+  dibuja el QR solo dentro del bloque de la matrícula: si `matricula` es `null` y el carnet trae QR, no se ve.
+  `VistaCarnet` sí lo dibuja. El criterio 88 no lo pide, pero conviene que las dos tarjetas hagan lo mismo.
+- **(b) Pruebas de `foco-a-la-vista.ts`.** `frontend/src/lib/foco-a-la-vista.test.ts` prueba solo
+  `desplazamientoParaVerEntero`. Faltan pruebas de `llevarALaVistaEnLaVentana` (el `onFocus` de `LayoutPanel`) y de
+  `alinearPorArribaEnLaVentana` (`panel-alumno/foco.ts`), que son las que mueven la ventana. Las E2E del bloque de la
+  021c comprueban el resultado en el navegador, no cada función.
+- **(c) Carga en frío de `/panel#mi-asistencia`.** `useFocoEnLaSeccion` lleva la ventana a «Mi asistencia» cuando el
+  panel ya cargó. Si las secciones de encima (la tarjeta del carnet, «Mis datos», «Mi mensualidad», cierres,
+  recuperables, recuperaciones, progreso y fotos) terminan de cargar después, empujan la sección hacia abajo. Safari no
+  tiene *scroll anchoring* que lo corrija, así que la sección puede quedar fuera de la vista o bajo la barra. Se revisa
+  en el celular de Bryan (`plan-021c.md`, «Riesgos», foco programático).
+
+De entregas anteriores, no de la 021c (la 021c no las cambia):
+
+- **(d) Ya existentes.** «Registrar asistencia» sigue activo en la búsqueda para un alumno con «No puede ingresar». El
+  control nativo de «Subir fotos» muestra su texto en inglés. El nombre de la academia ocupa tres líneas en la cabecera
+  a 360 px.

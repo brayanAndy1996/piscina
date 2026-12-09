@@ -488,7 +488,7 @@ npm run dev
 ```
 
 - La 012 no tiene migraciones, así que `npm run db:preparar` no hace falta. `package-lock.json` no cambió y no hay paquetes nuevos, así que `npm ci` tampoco. No hay variables nuevas, y la semilla no cambia.
-- Lo que cambia en la pantalla: el entrenador ve **Mi horario** en **/panel**, y el administrador y la secretaria ven la sección **Ficha** en la página de cada alumno. Ver "Ver el panel del entrenador".
+- Lo que cambia en la pantalla: el entrenador ve **Mi horario** en el menú de **/panel**, y el administrador y la secretaria ven la sección **Ficha** en la página de cada alumno. Ver "Ver el panel del entrenador".
 
 ## Después de traer la historia 013
 
@@ -634,8 +634,8 @@ Lo que ves en `/panel` depende del rol:
   reactivar y restablecer al personal. No puedes desactivar ni restablecer tu propia cuenta.
 - **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
   **Restablecer contraseña**, solo para alumnos.
-- **Entrenador:** **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno (ver "Ver el panel del entrenador"), **Mis pagos** (ver "Probar los pagos a entrenadores"), y **Cambiar contraseña**. Las demás pantallas llegan con sus historias.
-- **Alumno:** su panel (**Mis datos**, **Mi mensualidad** y **Mi asistencia**, ver "Probar el panel del alumno"), **Cambiar contraseña** y **Mi carnet** (ver "Probar el carnet y el QR"). Las demás pantallas llegan con sus historias.
+- **Entrenador:** en el inicio, **Tus clases de hoy** y **Cambiar contraseña** (ver "Ver el panel del entrenador"); en el menú, **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno, y **Mis pagos** (ver "Probar los pagos a entrenadores"). Las demás pantallas llegan con sus historias.
+- **Alumno:** en el inicio, su panel (el **Carnet digital**, **Mis datos**, **Mi mensualidad**, **Mi asistencia** y **Mi progreso**, ver "Probar el panel del alumno") y **Cambiar contraseña**; en el menú, **Mi carnet** (ver "Probar el carnet y el QR"), **Mi asistencia** y **Mi nivel**. Las demás pantallas llegan con sus historias.
 
 Quién restablece a quién: el administrador, a cualquier usuario de su academia menos a sí mismo; la secretaria, solo a
 alumnos; el superadmin, a los administradores de cada academia. Restablecer deja la contraseña igual al DNI, y la persona
@@ -1089,7 +1089,7 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 **Entrar como alumno a Mi carnet**
 
 9. Cierra la sesión y entra en **http://localhost:5173/a/delfines/ingresar** con el DNI `20000001` como usuario y como contraseña inicial. Cambia la contraseña, como en "Entrar como usuario de una academia".
-10. En el inicio del panel, pulsa **Mi carnet**. Verás tu carnet con el QR nuevo, en grande, y el botón **Descargar PDF**. No hay botón para regenerar el QR: el alumno solo ve su carnet.
+10. En el menú, pulsa **Mi carnet**: en el celular, **Carnet** en la barra de abajo; en la tablet, su ícono en el riel; en la PC, **Mi carnet** en el menú de la izquierda. Verás tu carnet con el QR nuevo, en grande, y el botón **Descargar PDF**. La tarjeta **Carnet digital** del inicio muestra el mismo QR. No hay botón para regenerar el QR: el alumno solo ve su carnet.
 
 **Otras comprobaciones**
 
@@ -1225,7 +1225,7 @@ Las pruebas automáticas del cambio corren con `npm test` (necesita PostgreSQL) 
 
 ## Probar el panel del alumno
 
-El alumno entra en **/panel** con su DNI y ve su panel (historia 011): **Mis datos**, **Mi mensualidad** y **Mi asistencia**. Su apoderado usa la misma cuenta: entra con el DNI del alumno (RN-29), no tiene una cuenta propia. El panel es solo de lectura; lo único que el alumno cambia es su contraseña, desde el inicio. El personal no ve el panel en **/panel**, y la API responde 403 si pide sus rutas.
+El alumno entra en **/panel** con su DNI y ve su panel (historia 011): el **Carnet digital**, **Mis datos**, **Mi mensualidad** y **Mi asistencia**, entre otras secciones. Su apoderado usa la misma cuenta: entra con el DNI del alumno (RN-29), no tiene una cuenta propia. El panel es solo de lectura; lo único que el alumno cambia es su contraseña, desde el inicio. El personal no ve el panel en **/panel**, y la API responde 403 si pide sus rutas.
 
 Con `npm run dev` encendido:
 
@@ -1241,15 +1241,20 @@ Con `npm run dev` encendido:
 
 **Qué se ve**
 
-5. **Mis datos:** tu nombre y tus apellidos, «DNI: 20000001», tu edad («30 años») y «Nivel: Básico». No aparecen la fecha de nacimiento, la ficha médica, el teléfono ni los datos del apoderado.
-6. **Mi mensualidad:** la insignia del estado (**Al día**, **Por vencer**, **Vencido** o **Pendiente de verificación**); el plan («3 veces por semana», con los datos de ejemplo); una línea por cada clase, como «Lunes 18:00 a 19:00»; «Clases: 0 de 8 usadas · te quedan 8»; y «Vence el» con la fecha del último día de la mensualidad, en formato DD/MM/AAAA. Si ya pasó, dice «Venció el». Si ya renovaste el mes siguiente, aparece «Diciembre: pagada» o «Diciembre: pago en verificación». Con **Por vencer** o **Vencido**, dice «Para renovar, acércate a recepción.».
-7. **Mi asistencia:** un selector **Mes** con los meses en que tuviste mensualidad, con el mes en curso por defecto (por ejemplo, «noviembre de 2026»); los totales **Puntual**, **Tarde**, **Faltas** y **Clases restantes**; y cada día de clase, con **Puntual**, **Tarde** o **Falta», la clase («Clase de 18:00 a 19:00») y «Llegó a las» la hora de llegada. Si no hay registros, dice «No hay asistencias ni faltas en noviembre de 2026.». Para ver registros, marca la asistencia durante la clase (ver "Probar la asistencia").
-8. Al pie del panel dice «Para corregir tus datos o cambiar tu horario, acércate a recepción.». En el inicio, **Mi carnet** lleva a tu carnet (ver "Probar el carnet y el QR").
+5. **Carnet digital:** debajo de tu cuenta, una tarjeta con tu QR, tu plan, tu horario y la vigencia («vigente hoy» o «no vigente hoy»), y el enlace **Ver el carnet en grande**, que lleva a **Mi carnet**. Sin matrícula, dice «Sin matrícula registrada.»; sin QR, «QR sin generar: pide en recepción que lo generen». No muestra tu nombre ni tu DNI: eso ya está arriba y en **Mis datos**.
+6. **Mis datos:** tu nombre y tus apellidos, «DNI: 20000001», tu edad («30 años») y «Nivel: Básico». No aparecen la fecha de nacimiento, la ficha médica, el teléfono ni los datos del apoderado.
+7. **Mi mensualidad:** la insignia del estado (**Al día**, **Por vencer**, **Vencido** o **Pendiente de verificación**); el plan («3 veces por semana», con los datos de ejemplo); una línea por cada clase, como «Lunes 18:00 a 19:00»; «Clases: 0 de 8 usadas · te quedan 8»; y «Vence el» con la fecha del último día de la mensualidad, en formato DD/MM/AAAA. Si ya pasó, dice «Venció el». Si ya renovaste el mes siguiente, aparece «Diciembre: pagada» o «Diciembre: pago en verificación». Con **Por vencer** o **Vencido**, dice «Para renovar, acércate a recepción.». Si tienes una mensualidad del mes en curso, un anillo muestra las clases que llevas usadas (por ejemplo, «0/8»).
+8. **Mi asistencia:** un selector **Mes** con los meses en que tuviste mensualidad, con el mes en curso por defecto (por ejemplo, «noviembre de 2026»); los totales **Puntual**, **Tarde**, **Faltas** y **Clases restantes**; y cada día de clase, con **Puntual**, **Tarde** o **Falta», la clase («Clase de 18:00 a 19:00») y «Llegó a las» la hora de llegada. Si no hay registros, dice «No hay asistencias ni faltas en noviembre de 2026.». Para ver registros, marca la asistencia durante la clase (ver "Probar la asistencia"). En el calendario del mes, cada día con registros lleva un ícono (check para puntual, reloj para tarde y aspa para falta); si una clase se autorizó fuera de horario, su día tiene una marca ámbar, y la leyenda la explica.
+9. **Mi progreso** (en el menú, **Mi nivel**): tu nivel general, con una barra «Nivel general» y el texto «Básico · 1 de 3», y tu nivel por estilo y tus evaluaciones mes a mes (ver "Probar las evaluaciones").
+10. Más abajo, si hay datos, las secciones **Cierres y recuperaciones**, **Clases recuperables**, **Mis recuperaciones** y **Mis fotos**.
+11. **El menú:** en el celular, la barra de abajo tiene **Inicio**, **Carnet**, **Asistencia** y **Nivel**; en la tablet, un riel de íconos; en la PC, el menú de la izquierda, con **Mi carnet**, **Mi asistencia** y **Mi nivel**. **Mi asistencia** y **Mi nivel** llevan a su sección dentro de **/panel**, con el foco en ella.
+12. Al pie del panel dice «Para corregir tus datos o cambiar tu horario, acércate a recepción.».
 
 **Otros casos**
 
 - La cuenta de ejemplo `10000004` (Diego Delgado Soto) entra, pero no tiene ficha de alumno: su panel dice «No encontramos tu ficha de alumno. Acércate a recepción.».
 - Sin mensualidad vigente, **Mi mensualidad** dice «No tienes una mensualidad vigente. Acércate a recepción.»; si la del mes siguiente todavía no empieza, dice «Tu mensualidad empieza el» y la fecha.
+- Si tu matrícula no está vigente hoy o no hay QR, la tarjeta **Carnet digital** lo dice con texto y sin alerta; el enlace **Ver el carnet en grande** sigue ahí.
 - Con el DNI de otro alumno no se ve su panel: la web no envía ningún id, y la API ignora cualquier id o parámetro que se le pase.
 - Las pruebas automáticas del panel corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios alumnos de prueba (`e2e/utilidades/sembrar-panel.ts`); no usa los de la semilla.
 
@@ -1257,7 +1262,7 @@ Esta sección no está probada en la PC del responsable (Windows con Docker). Lo
 
 ## Ver el panel del entrenador
 
-El entrenador entra en **/panel** con su DNI y ve **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. Todo es de solo lectura: el entrenador no marca asistencia, no cobra y no ve carnets. Si pide la ficha de un alumno que no es suyo, la web dice «No encontramos a este alumno entre los tuyos.».
+El entrenador entra en **/panel** con su DNI. El inicio muestra **Tus clases de hoy**, y el menú tiene **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. Todo es de solo lectura: el entrenador no marca asistencia, no cobra y no ve carnets. Si pide la ficha de un alumno que no es suyo, la web dice «No encontramos a este alumno entre los tuyos.».
 
 Con `npm run dev` encendido:
 
@@ -1269,7 +1274,7 @@ Con `npm run dev` encendido:
 
 **Qué se ve**
 
-4. En **/panel** aparece la opción **Mi horario** («Mira tus clases de hoy y de la semana, los alumnos de cada clase y sus avisos médicos.»). Es la única opción del entrenador en el inicio, junto a **Cambiar contraseña**.
+4. El inicio de **/panel** muestra **Tus clases de hoy**: la fecha de hoy (por ejemplo, «Lunes 30 de noviembre de 2026») y una tarjeta por cada clase del día, con su hora, su nivel y su número de alumnos («1 alumno»), sin nombres ni avisos médicos. Si hoy no tienes clases, dice «Hoy no tienes clases»; si no tienes ninguna asignada, «Todavía no tienes clases asignadas». El enlace **Ver el horario completo** lleva a **Mi horario**, que está también en el menú: en el celular, **Horario** en la barra de abajo; en la tablet, en el riel de íconos; en la PC, en el menú de la izquierda. **Cambiar contraseña** sigue arriba, en tu cuenta.
 5. **Mi horario** dice, por ejemplo, «Hoy es lunes 30/11/2026. Alumnos de noviembre de 2026.». Tiene dos pestañas: **Hoy**, que se abre primero, y **Semana**. En **Hoy** salen las clases del día; si hoy no hay ninguna, dice «Hoy no tienes clases». En **Semana** están los siete días, con **Hoy** junto al día de hoy, y los días sin clases dicen «Sin clases».
 6. Cada clase es un botón con su hora («18:00 a 19:00»), el nivel y «0 alumnos» o «1 alumno». Al tocarlo se despliega la lista de sus alumnos: el nombre (con un enlace a su ficha), la edad («30 años»), el nivel y, cuando la ficha tiene alergias, enfermedades o medicamentos, la marca **Aviso médico**. Si la clase no tiene alumnos este mes, dice «Esta clase no tiene alumnos este mes.». Después de cobrar a Valeria, la clase de los lunes a las 18:00 dice «1 alumno» y su nombre sale **sin** la marca: las fichas de ejemplo de la semilla dejan las alergias vacías (D-32), y solo un texto escrito en alergias, enfermedades o medicamentos cuenta como aviso. Para ver la marca, inscribe a un alumno nuevo desde el formulario público y escribe una alergia (por ejemplo «Alergia a la penicilina»). El sistema no interpreta textos como «ninguna»: cualquier texto visible es un aviso.
 7. Justo después de las clases dice «Para corregir un dato del alumno, avisa a recepción.». Más abajo está **Mis clases particulares** (016b, ver "Probar las clases particulares").
@@ -1736,7 +1741,7 @@ Ahora mira **Caja**: el **Efectivo esperado** baja a S/ 200.00, y la lista de mo
 
 **6. Anular un pago con motivo.** En **Pagos a entrenadores**, en la tarjeta de **Adelanto de enero**, pulsa **Anular**. En **Anular pago**, escribe el **Motivo de la anulación** (de 3 a 200 caracteres), por ejemplo `Monto equivocado de prueba`, y pulsa **Confirmar anulación**. El aviso dice «Pago anulado: S/ 300.00 a Mario Castro Vega (periodo enero 2027).». La tarjeta pasa a **Anulado**, con el monto tachado y la línea «Anulado por …» con el motivo. El diálogo avisa que, como salió de la caja, su egreso se queda en ella. En el historial de caja, el egreso sigue en el cierre. Si el dinero vuelve al cajón, el cierre mostrará un sobrante que se explica en la observación.
 
-**7. Entrar como el entrenador: Mis pagos.** Entra en **http://localhost:5173/a/delfines/ingresar** como Mario Castro Vega (DNI `10000003`). La contraseña inicial es el mismo DNI; sigue el paso 3 de «Entrar como usuario de una academia» para cambiarla. En el inicio del panel pulsa **Mis pagos**; el entrenador no tiene **Pagos a entrenadores**. Ves sus cinco pagos: «Sueldo de diciembre», «Sueldo de noviembre» y «Sueldo de octubre», como **Cancelado**; y «Adelanto de enero» y «Adelanto de noviembre», como **Anulado**, con el monto tachado. Cada uno muestra el concepto, el periodo, la fecha de pago y el monto. No dice de dónde salió el dinero (caja o externo), quién lo registró ni el motivo de la anulación.
+**7. Entrar como el entrenador: Mis pagos.** Entra en **http://localhost:5173/a/delfines/ingresar** como Mario Castro Vega (DNI `10000003`). La contraseña inicial es el mismo DNI; sigue el paso 3 de «Entrar como usuario de una academia» para cambiarla. En el menú, pulsa **Mis pagos** (en el celular, **Pagos** en la barra de abajo); el entrenador no tiene **Pagos a entrenadores**. Ves sus cinco pagos: «Sueldo de diciembre», «Sueldo de noviembre» y «Sueldo de octubre», como **Cancelado**; y «Adelanto de enero» y «Adelanto de noviembre», como **Anulado**, con el monto tachado. Cada uno muestra el concepto, el periodo, la fecha de pago y el monto. No dice de dónde salió el dinero (caja o externo), quién lo registró ni el motivo de la anulación.
 
 **8. Avisos y errores que puedes provocar.** La web los muestra en el formulario o junto al campo:
 
@@ -1766,7 +1771,7 @@ npm run dev
 
 **Los datos de prueba.** Son inventados y vienen de la semilla de `delfines`. Para tener una alumna con su mensualidad del mes en curso, cobra en efectivo la inscripción de **AQ-SM0001** a **Valeria Andrea Mendoza Salas** (DNI `20000001`), como en "Probar el carnet y el QR" (paso 1), con la caja de hoy abierta. Su plan es de 3 veces por semana: los lunes y los viernes con Mario Castro Vega, y los miércoles con Paula Fuentes Ibarra, todas de Básico y a las 18:00. Por eso no tiene clase los martes ni los jueves. Si ya marcaste a Valeria hoy, no aparece el botón: usa a Mateo Quispe Rojas (DNI `20000003`), que tiene el mismo plan, después de aprobar su Yape de ejemplo (ver "Probar el pago con Yape o transferencia"), o inscribe a un alumno nuevo.
 
-**1. Escanear o buscar a la alumna.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y en el inicio del panel pulsa **Asistencia**. Escanea el QR de Valeria con la lectora, o pulsa **Buscar alumno**, escribe `20000001`, pulsa **Buscar** y después **Registrar asistencia**. Si es martes o jueves entre las 18:00 y las 18:59 (hora de Lima), Valeria no tiene clase hoy: la tarjeta amarilla dice «Atención», «Está fuera del horario de su clase.» y «Hoy no tiene clase.», y debajo aparece el botón **Autorizar**. Un lunes, miércoles o viernes a esa hora, la clase es la suya: se marca como siempre y no hay botón.
+**1. Escanear o buscar a la alumna.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y en el menú del panel pulsa **Asistencia**. Escanea el QR de Valeria con la lectora, o pulsa **Buscar alumno**, escribe `20000001`, pulsa **Buscar** y después **Registrar asistencia**. Si es martes o jueves entre las 18:00 y las 18:59 (hora de Lima), Valeria no tiene clase hoy: la tarjeta amarilla dice «Atención», «Está fuera del horario de su clase.» y «Hoy no tiene clase.», y debajo aparece el botón **Autorizar**. Un lunes, miércoles o viernes a esa hora, la clase es la suya: se marca como siempre y no hay botón.
 
 **2. Abrir la autorización.** Pulsa **Autorizar**. El diálogo **Autorizar asistencia fuera de horario** muestra «Valeria Andrea Mendoza Salas · Nivel Básico» y, mientras carga, «Cargando las clases en curso…». Después aparece la leyenda **Clases en curso**, con una opción por clase, por ejemplo «18:00 a 19:00 · Nivel Básico · Paula Fuentes Ibarra», con sus cupos libres: «N cupos libres», o «1 cupo libre». Una clase sin lugares sale desactivada, con la insignia **Sin cupo**.
 
