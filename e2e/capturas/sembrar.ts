@@ -340,9 +340,11 @@ export async function sembrarCapturas(
       );
     });
 
+    // Cancelada y vencida se inscriben por recepción (la cookie del Admin): no gastan el límite de 10 envíos públicos por hora por IP, que comparten
+    // todas las inscripciones públicas de una corrida de la E2E (`crearComprobantePropio` de la 021b-1 lo necesita).
     // Cancelada: una solicitud nueva que recepción cancela por la API (con el motivo obligatorio). Libera su reserva, así que no cuenta para el límite de reservas sin pagar.
     await intentar('solicitud cancelada', async () => {
-      const cancelada = await inscribir(publico, base.nombreCorto, 7);
+      const cancelada = await inscribir(api, base.nombreCorto, 7);
       const lista = await llamar<{ solicitudes: { id: string; codigo: string }[] }>(
         api.get('/api/solicitudes'),
         'solicitudes',
@@ -360,7 +362,7 @@ export async function sembrarCapturas(
 
     // Vencida: una solicitud nueva con su reserva movida al pasado por SQL. La API calcula «vencida» al leer, con su reloj, que las pruebas no fijan.
     await intentar('solicitud vencida', async () => {
-      const vencida = await inscribir(publico, base.nombreCorto, 8);
+      const vencida = await inscribir(api, base.nombreCorto, 8);
       await conLaAcademia(base.academiaId, async (cliente) => {
         const movida = await cliente.query(
           `UPDATE matriculas SET reserva_vence_en = now() - interval '2 hours'

@@ -277,7 +277,7 @@ describe('IndicadorDeAvance en la página (criterio 130)', () => {
     unSoloPaso('Paso 1 de 5');
     expect(actual()).toEqual({ texto: '1. Datos personales', cuantos: 1 });
     expect(circulosHechos()).toBe(0);
-    // Los datos escritos siguen ahí al volver (el indicador no desmonta el formulario).
+    // Los datos escritos siguen ahí al volver: el indicador no reinicia el formulario.
     expect(screen.getByLabelText('Nombres')).toHaveValue('Lucía Fernanda');
   });
 

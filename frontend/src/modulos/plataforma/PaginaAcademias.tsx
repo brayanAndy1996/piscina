@@ -152,8 +152,8 @@ function FilaAcademia({ academia, alSuspender, alReactivar, alAdministradores }:
           <h2 className="titulo-tarjeta min-w-0 break-words">{academia.nombre}</h2>
           <Insignia color={suspendida ? 'ambar' : 'verde'}>{suspendida ? 'Suspendida' : 'Activa'}</Insignia>
         </div>
-        <p className="mt-1 text-sm break-all text-pizarra">
-          <span className="font-mono">{academia.nombreCorto}</span>
+        <p className="mt-1 text-sm break-words text-pizarra">
+          <span className="font-mono break-all">{academia.nombreCorto}</span>
           <span aria-hidden="true"> · </span>
           <span>Creada el {formatearFecha(academia.creadaEn)}</span>
         </p>

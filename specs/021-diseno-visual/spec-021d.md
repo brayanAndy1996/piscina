@@ -377,15 +377,16 @@ Cada criterio es verificable en la web con la API simulada (Vitest) o en el nave
 - Mostrar la contraseña, un medidor de fuerza de la contraseña, una portada comercial en `/` y datos nuevos en la
   plataforma.
 - El logo de la academia (DR-10, historia 022).
-- `MarcoPublico`, `MensajeDePagina`, `TelefonoAcademia` (021a; solo la variable del criterio 132); `CampoFoto`,
+- `MarcoPublico`, `MensajeDePagina`, `TelefonoAcademia` (021a; solo la variable del criterio 132 y el foco a la vista de DT-71); `CampoFoto`,
   `CapturaCamara`, `CampoCodigoDescuento` y `LineasDeDescuento` (021b).
 - `PaginaDescuentos`, `DialogoDescuento` y el resto de administración y configuración (021e).
 - La prueba general que impide la paleta por defecto y el retiro del puente (021e).
 
 ## Impacto en especificaciones anteriores
 
-- **021a, criterios 31 a 34:** `MarcoPublico` suma solo la variable `--alto-barra-inferior: 0px` en su contenido
-  (criterio 132); su aspecto y sus pruebas no cambian. `MarcaAcademia` pasa a usar `Distintivo` sin cambiar su DOM
+- **021a, criterios 31 a 34:** `MarcoPublico` suma la variable `--alto-barra-inferior: 0px` en su contenido
+  (criterio 132) y lleva a la vista el control enfocado con el teclado, como el panel (DT-71, por un defecto que halló la E2E de
+  la entrega); su aspecto y sus pruebas no cambian. `MarcaAcademia` pasa a usar `Distintivo` sin cambiar su DOM
   (criterio 121).
 - **005, criterios 43 a 45 y 58:** mismas pantallas públicas (formulario, seguimiento y teléfono), textos, roles y
   datos; el seguimiento conserva la vista mínima, `no-referrer` y el token en memoria.

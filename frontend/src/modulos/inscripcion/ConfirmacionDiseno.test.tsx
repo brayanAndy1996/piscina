@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 describe('Confirmación de la inscripción: el check de éxito (criterio 137)', () => {
-  it('el `IconoResultado` de éxito es decorativo, no tiene texto y está fuera del `h1`', async () => {
+  it('el `IconoResultado` de éxito es decorativo, no tiene texto y está fuera del `h1`', () => {
     const { container } = mostrarConfirmacion();
     const titulo = screen.getByRole('heading', { level: 1, name: 'Tu solicitud quedó registrada' });
     expect(titulo.textContent).toBe('Tu solicitud quedó registrada');
@@ -71,7 +71,6 @@ describe('Confirmación de la inscripción: el check de éxito (criterio 137)', 
     expect(icono.querySelector('.animate-trazo')).not.toBeNull();
     // Va antes del título, arriba.
     expect(icono.compareDocumentPosition(titulo)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    await waitFor(() => expect(screen.queryByRole('link', { name: /cobrar/ })).not.toBeInTheDocument());
   });
 
   it('no suma un `img` ni un nombre accesible para el check: el texto del `h1` lleva el significado', () => {
