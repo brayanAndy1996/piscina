@@ -40,7 +40,7 @@ especificador y el revisor.
   - `BASE_BOTON` sin borde y cada variante con el suyo; `peligro` sin `!` (tarea 021e-T1 de `tasks.md`);
   - `tarjeta-atencion` en `estilos.css` y en `PaginaPagos` (tarea 021e-T2 de `tasks.md`).
 - [x] T4 · frontend · Bloque 2: usuarios y restablecer (criterios 165 a 169).
-- [ ] T5 · frontend · Bloque 3: configuración, con la grilla de dos columnas y la barra de guardar (criterios 168 y 170
+- [x] T5 · frontend · Bloque 3: configuración, con la grilla de dos columnas y la barra de guardar (criterios 168 y 170
   a 172; DT-80).
 - [ ] T6 · frontend · Bloque 4: planes y descuentos (criterios 173, 174, 180 y 181).
 - [ ] T7 · frontend · Bloque 5: clases, grilla, selector de día y formulario (criterios 175 a 179 y 181; DT-79, DT-81 y

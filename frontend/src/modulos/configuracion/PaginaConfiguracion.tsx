@@ -14,7 +14,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
-import { Alerta, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, BarraDeAcciones, Cargando, CampoTexto, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { esErrorDeApi } from '../../api/cliente';
 import { useUsuario } from '../sesion/contexto';
@@ -145,12 +145,12 @@ function ContenidoConfiguracion() {
   const verFormulario = recienPedida || (yaMostrado && consulta.data !== undefined);
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Configuración</h1>
-      <p className="text-slate-700">
+      <h1 className="titulo-pagina">Configuración</h1>
+      <p className="text-pizarra">
         Ajusta los valores de tu academia. Los cambios valen desde que los guardas y no modifican lo que ya se registró.
       </p>
       {verFormulario && consulta.data ? (
@@ -166,9 +166,7 @@ function ContenidoConfiguracion() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando…
-        </p>
+        <Cargando texto="Cargando…" />
       )}
     </div>
   );
@@ -299,51 +297,49 @@ function FormularioConfiguracion({ base }: { base: ConfiguracionAcademia }) {
   return (
     <form onSubmit={(evento) => void enviar(evento)} noValidate className="space-y-4">
       {GRUPOS.map((grupo) => (
-        <fieldset
-          key={grupo.titulo}
-          disabled={actualizar.isPending}
-          className="space-y-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-        >
+        <fieldset key={grupo.titulo} disabled={actualizar.isPending} className="seccion min-w-0 space-y-5 p-4 sm:p-6">
           <legend className="sr-only">{grupo.titulo}</legend>
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">{grupo.titulo}</h2>
-            <p className="text-sm text-slate-700">{grupo.descripcion}</p>
+            <h2 className="titulo-seccion">{grupo.titulo}</h2>
+            <p className="text-sm text-pizarra">{grupo.descripcion}</p>
           </div>
-          {grupo.campos.map(campo)}
+          <div className="grid gap-5 md:grid-cols-2">{grupo.campos.map(campo)}</div>
         </fieldset>
       ))}
 
-      <fieldset
-        disabled={actualizar.isPending}
-        className="space-y-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-      >
+      <fieldset disabled={actualizar.isPending} className="seccion min-w-0 space-y-5 p-4 sm:p-6">
         <legend className="sr-only">Identidad</legend>
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Identidad</h2>
-          <p className="text-sm text-slate-700">Cómo se presenta tu academia dentro del sistema.</p>
+          <h2 className="titulo-seccion">Identidad</h2>
+          <p className="text-sm text-pizarra">Cómo se presenta tu academia dentro del sistema.</p>
         </div>
-        <CampoTexto
-          etiqueta="Nombre de la academia"
-          value={usuario.academia.nombre}
-          readOnly
-          ayuda="El nombre no se cambia desde aquí."
-        />
-        {campo('telefono')}
+        <div className="grid gap-5 md:grid-cols-2">
+          <CampoTexto
+            etiqueta="Nombre de la academia"
+            value={usuario.academia.nombre}
+            readOnly
+            ayuda="El nombre no se cambia desde aquí."
+          />
+          {campo('telefono')}
+        </div>
       </fieldset>
 
       {avisoBaseNueva && hayCambios ? (
-        <p role="status" className="rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200">
+        <p
+          role="status"
+          className="rounded-tarjeta border border-atencion/30 bg-atencion-fondo p-4 font-medium text-atencion"
+        >
           {AVISO_BASE_NUEVA}
         </p>
       ) : null}
       {guardado ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           Configuración guardada.
         </p>
       ) : null}
       {errorGeneral ? <Alerta>{mensajeGeneral(actualizar.error)}</Alerta> : null}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+      <BarraDeAcciones className="sm:justify-end">
         <button
           type="submit"
           disabled={!hayCambios || actualizar.isPending}
@@ -351,7 +347,7 @@ function FormularioConfiguracion({ base }: { base: ConfiguracionAcademia }) {
         >
           {actualizar.isPending ? 'Guardando…' : 'Guardar cambios'}
         </button>
-      </div>
+      </BarraDeAcciones>
     </form>
   );
 }
