@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { MarcoPublico } from '../../componentes/MarcoPublico';
 import { frasePorTelefono } from '../../componentes/Telefono';
-import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Aviso, Cargando, ESTILO_BOTON } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { useSolicitudPorToken } from './hooks';
 import { SeccionComprobante } from './SeccionComprobante';
@@ -47,16 +47,12 @@ function ContenidoSeguimiento({ nombreCorto, token }: { nombreCorto: string; tok
 
   if (consulta.data === undefined) {
     if (consulta.isPending) {
-      return (
-        <p role="status" className="text-slate-600">
-          Buscando tu solicitud…
-        </p>
-      );
+      return <Cargando texto="Buscando tu solicitud…" textoVisible />;
     }
     const noExiste = esErrorDeApi(consulta.error, 404, 'SOLICITUD_NO_ENCONTRADA');
     return (
-      <div className="space-y-3">
-        <h1 className="text-2xl font-semibold text-sky-900">Seguimiento de tu solicitud</h1>
+      <div className="space-y-4">
+        <h1 className="titulo-pagina">Seguimiento de tu solicitud</h1>
         <Alerta>
           {noExiste
             ? 'No encontramos una solicitud con ese enlace. Revisa que esté completo o consúltala con tu código y tu DNI.'
@@ -80,7 +76,7 @@ function ContenidoSeguimiento({ nombreCorto, token }: { nombreCorto: string; tok
   const respuesta = consulta.data;
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold text-sky-900">Seguimiento de tu solicitud</h1>
+      <h1 className="titulo-pagina">Seguimiento de tu solicitud</h1>
       <VistaSeguimiento respuesta={respuesta} />
       {respuesta.solicitud.estado === 'PENDIENTE_PAGO' || respuesta.solicitud.estado === 'PAGO_RECHAZADO' ? (
         <SeccionComprobante
@@ -118,7 +114,7 @@ function ContenidoSeguimiento({ nombreCorto, token }: { nombreCorto: string; tok
           {consulta.isFetching ? 'Actualizando…' : 'Actualizar'}
         </button>
         {consulta.isError ? (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm font-medium text-error">
             No se pudo actualizar.{frasePorTelefono(respuesta.academia.telefono)}
           </p>
         ) : null}

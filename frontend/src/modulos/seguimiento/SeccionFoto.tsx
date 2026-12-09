@@ -60,16 +60,16 @@ export function SeccionFoto({ nombreCorto, token, fotoCargada, telefono, alActua
   const noEditable = esErrorDeApi(subir.error, 409, 'SOLICITUD_NO_EDITABLE');
 
   return (
-    <section aria-label="Foto" className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6">
+    <section aria-label="Foto" className="tarjeta space-y-3 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900">Foto del carnet</h2>
+        <h2 className="titulo-seccion">Foto del carnet</h2>
         {fotoCargada ? (
           <Insignia color="verde">Foto cargada</Insignia>
         ) : (
           <Insignia color="ambar">Foto pendiente</Insignia>
         )}
       </div>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         {fotoCargada
           ? 'Ya tenemos tu foto. Si quieres, puedes cambiarla por otra.'
           : `Sube una foto JPG o PNG de hasta ${FOTO_MEGABYTES_MAXIMOS} MB para tu carnet. Es opcional.`}
