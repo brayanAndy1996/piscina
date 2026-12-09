@@ -29,29 +29,29 @@ especificador y el revisor.
 
 ## Migración (frontend; tras cada bloque, las pruebas de la tabla «Orden de migración» del plan)
 
-- [ ] T3 · frontend · Bloque 1:
+- [x] T3 · frontend · Bloque 1:
   - `Distintivo` y `TarjetaCentrada`;
   - `MarcaAcademia` con `Distintivo` y el mismo DOM;
   - `--alto-barra-inferior: 0px` en el contenido de `MarcoPublico`;
   - `TriangleAlert` en `iconos.tsx`.
 
   (Criterios 121, 122 y 132; DT-56, DT-57 y DT-61.)
-- [ ] T4 · frontend · Bloque 2: `/` (`Inicio.tsx`) y la página no encontrada (criterios 123 y 124; DT-68).
-- [ ] T5 · frontend · Bloque 3: ingreso de la academia, ingreso de la plataforma y `PaginaCambiarClave`. No se tocan
+- [x] T4 · frontend · Bloque 2: `/` (`Inicio.tsx`) y la página no encontrada (criterios 123 y 124; DT-68).
+- [x] T5 · frontend · Bloque 3: ingreso de la academia, ingreso de la plataforma y `PaginaCambiarClave`. No se tocan
   hooks, API, mensajes, contexto, `RutaConSesion` ni los efectos de las páginas (criterios 125 a 128; DT-70).
-- [ ] T6 · frontend · Bloque 4: inscripción. No se toca la lógica de `PaginaInscripcion` ni `campos.ts`, `api.ts`,
+- [x] T6 · frontend · Bloque 4: inscripción. No se toca la lógica de `PaginaInscripcion` ni `campos.ts`, `api.ts`,
   `hooks.ts`, `pasos/comun*`, `foto/*` ni `descuentos/*` (criterios 129 a 138; DT-58 a DT-63, DT-67).
   - `PaginaInscripcion`: cabecera, el indicador de avance (o `IndicadorDeAvance.tsx`), la tarjeta del paso con
     `entrar` y los botones en `BarraDeAcciones`.
   - Los siete pasos.
   - `CuadroDeMonto` sin `MontoAnimado`.
   - `ConfirmacionInscripcion` con `IconoResultado` y «Tu código» destacado.
-- [ ] T7 · frontend · Bloque 5: consulta y seguimiento. No se tocan `api.ts`, `hooks.ts`, los mensajes,
+- [x] T7 · frontend · Bloque 5: consulta y seguimiento. No se tocan `api.ts`, `hooks.ts`, los mensajes,
   `lib/estado-solicitud.ts` ni `index.html` (criterios 139 a 144; DT-64 y DT-65).
   - `presentacion-estado.ts`.
   - `VistaSeguimiento` con el borde, la insignia con ícono y «Ingresar con mi DNI» primario.
   - `PaginaConsultaSolicitud`, `PaginaSeguimiento`, `SeccionComprobante` y `SeccionFoto`.
-- [ ] T8 · frontend · Bloque 6: plataforma. No se tocan `api.ts` ni `hooks.ts` (criterios 145 a 148; DT-66).
+- [x] T8 · frontend · Bloque 6: plataforma. No se tocan `api.ts` ni `hooks.ts` (criterios 145 a 148; DT-66).
   - La cabecera de `PaginaAcademias` y la lista con `Insignia` y entrada escalonada.
   - `DialogosAcademia`, `FormularioNuevaAcademia` y `DialogoAdministradores` (con sus formularios).
 
