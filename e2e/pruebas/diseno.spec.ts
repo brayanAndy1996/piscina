@@ -2321,7 +2321,8 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     await abrirPantalla(page, '/panel/asistencia', 360);
     await abrirElDialogoDeAutorizar(page, contexto021c());
     const dialogo = page.getByRole('dialog', { name: 'Autorizar asistencia fuera de horario' });
-    await expect(dialogo.getByText(/Nivel Básico/)).toBeVisible();
+    // La línea de la clase (hora y nivel); la del alumno también puede decir «Nivel Básico», según la hora a la que corra la prueba.
+    await expect(dialogo.getByText(/\d{2}:\d{2} a \d{2}:\d{2} · Nivel Básico/)).toBeVisible();
     await dialogo
       .getByRole('button', { name: /^(Cancelar|Cerrar)$/ })
       .first()
@@ -2427,8 +2428,14 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     await page.getByRole('link', { name: 'Mi asistencia', exact: true }).click();
     await expect(page).toHaveURL(/\/panel#mi-asistencia$/);
     await expect(page.locator('#mi-asistencia')).toBeFocused({ timeout: 15_000 });
-    const caja = (await cajaDe(page, 'mi-asistencia'))!;
-    expect(caja.arriba).toBeLessThan(caja.barraArriba);
+    // Lo de arriba (la tarjeta del carnet) puede terminar de cargar después del foco; la página vuelve a alinear la sección, así que se espera
+    // a que quede por encima de la barra en vez de medir una sola vez (falló así en la CI de Linux).
+    await expect
+      .poll(async () => {
+        const caja = (await cajaDe(page, 'mi-asistencia'))!;
+        return caja.arriba < caja.barraArriba;
+      })
+      .toBe(true);
     await page.close();
   });
 

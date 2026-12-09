@@ -22,5 +22,36 @@ export function useFocoEnLaSeccion(listo: boolean): void {
     // Sin desplazarse al enfocar: en el celular la sección (más alta que lo visible) quedaría mal alineada; se alinea a mano (DT-54).
     seccion.focus({ preventScroll: true });
     alinearPorArribaEnLaVentana(seccion);
+    return mantenerAlineadaMientrasCarga(seccion);
   }, [listo, ubicacion.key, ubicacion.hash]);
+}
+
+/** Lo que hace la persona y termina la espera: desde ahí manda ella. */
+const EVENTOS_DE_LA_PERSONA = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
+
+/** Cuánto tiempo se vuelve a alinear la sección si lo de arriba cambia de alto (la tarjeta del carnet y el calendario cargan aparte). */
+const ESPERA_DE_LO_QUE_CARGA_MS = 3_000;
+
+/**
+ * Lo que está encima de la sección (la tarjeta del carnet con su QR, por ejemplo) carga con sus propias consultas y puede crecer después
+ * de alinear, empujando la sección fuera de la pantalla. Durante unos segundos, cada cambio de alto de la página vuelve a alinearla,
+ * mientras siga con el foco y la persona no haya tocado, pulsado una tecla ni movido la rueda. Sin `ResizeObserver` (jsdom) no hace nada.
+ * Devuelve la limpieza del efecto.
+ */
+function mantenerAlineadaMientrasCarga(seccion: HTMLElement): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {};
+  const observador = new ResizeObserver(() => {
+    if (document.activeElement === seccion) alinearPorArribaEnLaVentana(seccion);
+  });
+  observador.observe(document.body);
+  let plazo = 0;
+  const terminar = () => {
+    observador.disconnect();
+    window.clearTimeout(plazo);
+    for (const evento of EVENTOS_DE_LA_PERSONA) window.removeEventListener(evento, terminar, true);
+  };
+  plazo = window.setTimeout(terminar, ESPERA_DE_LO_QUE_CARGA_MS);
+  for (const evento of EVENTOS_DE_LA_PERSONA)
+    window.addEventListener(evento, terminar, { capture: true, passive: true });
+  return terminar;
 }
