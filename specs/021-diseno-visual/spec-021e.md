@@ -14,8 +14,8 @@
   ([`referencia/Main.dc.html`](referencia/Main.dc.html)) con los componentes de la 021a a la 021d.
 - **Ruta crítica:** no. Es la apariencia de pantallas que sí son de la ruta crítica en su comportamiento (tabla de
   abajo). Rigen las reglas obligatorias de la 021b a la 021d.
-- **Estado:** borrador, pendiente de la aprobación de Bryan (PQ-E1 a PQ-E4, al final) y de que el orquestador confirme
-  DT-72 a DT-86 de [`plan-021e.md`](plan-021e.md).
+- **Estado:** aprobada por Bryan el 09/12/2026, con las propuestas de PQ-E1 a PQ-E4 (al final); el orquestador confirmó
+  las decisiones técnicas DT-72 a DT-86 de [`plan-021e.md`](plan-021e.md).
 
 ## Objetivo
 
