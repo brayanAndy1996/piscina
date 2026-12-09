@@ -1,6 +1,6 @@
 import { type AlumnoEncontrado, NOMBRE_NIVEL } from '@aquagestion/contratos';
 import { Link } from 'react-router';
-import { Insignia } from '../../componentes/ui';
+import { ESTILO_ENLACE, Insignia } from '../../componentes/ui';
 import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { BuscadorDeAlumnos } from './BuscadorDeAlumnos';
@@ -19,12 +19,12 @@ export function PaginaAlumnos() {
 
 function ContenidoAlumnos() {
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Alumnos y carnets</h1>
-      <p className="text-slate-700">
+      <h1 className="titulo-pagina">Alumnos y carnets</h1>
+      <p className="max-w-3xl text-pizarra">
         Busca a un alumno por su DNI completo (8 dígitos) o por parte de su nombre o apellido, para ver su carnet,
         descargarlo en PDF o regenerar su QR.
       </p>
@@ -33,19 +33,21 @@ function ContenidoAlumnos() {
   );
 }
 
+/**
+ * Un alumno encontrado: una tarjeta que es el enlace a su ficha. En PC se ve como una fila de tres columnas (nombre, datos, estado) y en el
+ * celular se apila. El `h2` es el nombre; el anillo de foco y la elevación al pasar el cursor son los de la 021a.
+ */
 function TarjetaAlumno({ alumno }: { alumno: AlumnoEncontrado }) {
   return (
     <Link
       to={`/panel/alumnos/${encodeURIComponent(alumno.id)}`}
-      className="flex flex-col gap-1 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+      className="tarjeta elevar flex flex-col gap-2 p-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo sm:p-5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_auto] lg:items-center lg:gap-6"
     >
-      <span className="min-w-0">
-        <span className="block break-words text-lg font-semibold text-sky-900">
-          {alumno.apellidos}, {alumno.nombres}
-        </span>
-        <span className="block text-slate-700">
-          DNI <span className="font-mono">{alumno.dni}</span> · Nivel {NOMBRE_NIVEL[alumno.nivel]}
-        </span>
+      <h2 className="titulo-tarjeta min-w-0 break-words">
+        {alumno.apellidos}, {alumno.nombres}
+      </h2>
+      <span className="min-w-0 text-pizarra">
+        DNI <span className="tabular-nums">{alumno.dni}</span> · Nivel {NOMBRE_NIVEL[alumno.nivel]}
       </span>
       <span className="flex flex-wrap items-center gap-2">
         <Insignia color={COLOR_ESTADO_ALUMNO[alumno.estado]}>{ETIQUETA_ESTADO_ALUMNO[alumno.estado]}</Insignia>
