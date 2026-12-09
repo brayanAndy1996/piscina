@@ -62,7 +62,7 @@ especificador y el revisor.
   `ConfirmacionDiseno.test.tsx`, `EstadoSeguimiento.test.tsx` y `PlataformaPeticiones.test.tsx` (peticiones exactas del
   criterio 148). Las pruebas existentes no se tocan. Si una no protegida falla por la estructura nueva, parar y avisar
   al orquestador (criterio 157).
-- [ ] T10 · test-writer · `e2e/pruebas/diseno.spec.ts`: el bloque de la 021d con su siembra (DT-69), para todas las
+- [x] T10 · test-writer · `e2e/pruebas/diseno.spec.ts`: el bloque de la 021d con su siembra (DT-69), para todas las
   pantallas de la entrega y sus diálogos (criterios 152 a 156 y 158):
   - `revisarZona` a 360, 768 y 1280 px, con las reglas de `axe` del criterio 154;
   - cada paso de la inscripción, el resumen con código y la confirmación;
