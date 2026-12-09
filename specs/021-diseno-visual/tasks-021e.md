@@ -23,8 +23,14 @@ especificador y el revisor.
   - el seguimiento con la sección del comprobante y la ficha del entrenador con «Subir fotos».
 
   El commit no lleva ningún cambio visual.
-- [ ] T2 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021e` sobre T1, en la rama sin cambios visuales.
+- [x] T2 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021e` sobre T1, en la rama sin cambios visuales.
   Anotar dónde quedaron (no se versionan) (criterio 204).
+  - Quedaron en `e2e/capturas/salida/antes-021e/` (git la ignora; con `_resumen.json`), 387 capturas: 91 de las nuevas
+    de T1 en 31 pantallas (30 en los tres anchos y `clases-otro-dia` solo a 360 px) y el resto de las ya existentes.
+  - Omitidas: `inscripcion-mes` en los tres anchos (3). La ventana de renovación no está abierta (el formulario no
+    tiene el paso «¿Desde cuándo?» fuera de los últimos días del mes): deuda conocida de la 021d. Por eso la corrida
+    termina con código 1; no es una falla de T1. Nada quedó sin sembrar (`sinSembrar` vacío).
+  - Los diálogos de T1 llevan `fullPage: false` (campo `soloVentana` de `Pantalla`); `clases-otro-dia` usa `soloAnchos`.
 
 ## Migración (frontend; tras cada bloque, las pruebas de la tabla «Orden de migración» del plan)
 
