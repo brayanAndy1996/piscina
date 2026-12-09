@@ -449,6 +449,22 @@ export {
   type ResultadoAsistencia,
 } from './asistencia';
 export {
+  autorizarAsistenciaSchema,
+  claseParaAutorizarSchema,
+  clasesParaAutorizarSchema,
+  CODIGOS_AUTORIZACION,
+  codigoAutorizacionSchema,
+  consultaClasesParaAutorizarSchema,
+  motivoClaseNoEnCursoSchema,
+  MOTIVOS_CLASE_NO_EN_CURSO,
+  type AutorizarAsistencia,
+  type ClaseParaAutorizar,
+  type ClasesParaAutorizar,
+  type CodigoAutorizacion,
+  type ConsultaClasesParaAutorizar,
+  type MotivoClaseNoEnCurso,
+} from './asistencia-fuera-de-horario';
+export {
   cambiarHorarioSchema,
   CABECERA_DATOS_RENOVACION,
   claseDeLaOfertaSchema,

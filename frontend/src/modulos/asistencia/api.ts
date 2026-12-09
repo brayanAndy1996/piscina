@@ -30,7 +30,7 @@ function esCodigoDeRechazo(codigo: string): codigo is CodigoRechazoAsistencia {
 }
 
 /** Un 409 con uno de los códigos del criterio 7 y los `detalles` de `rechazoAsistenciaSchema`; cualquier otro error se relanza tal cual. */
-function comoRechazo(error: unknown): SalidaDeMarcado | null {
+export function comoRechazo(error: unknown): SalidaDeMarcado | null {
   if (!(error instanceof ErrorDeApi) || error.estado !== 409 || !esCodigoDeRechazo(error.codigo)) return null;
   const detalles = rechazoAsistenciaSchema.safeParse(error.detalles);
   return detalles.success ? { tipo: 'RECHAZADA', codigo: error.codigo, rechazo: detalles.data } : null;

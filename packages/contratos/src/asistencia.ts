@@ -135,6 +135,13 @@ export const resultadoAsistenciaSchema = z.strictObject({
   recuperables: recuperablesDelEscaneoSchema.optional(),
   /** Solo si la asistencia es de una recuperación agendada (018b, criterio 28): el mes de las clases no usadas de donde sale y la fecha límite de la habilitación. Sin ella, la clave no aparece. */
   recuperacionAgendada: z.strictObject({ mesOrigen: mesSchema, fechaLimite: fechaSchema }).optional(),
+  /** Solo si la asistencia es una autorizada en otro horario (020, criterio 7): quién la autorizó y si la clase es de otro nivel. Sin ella, la clave no aparece. */
+  fueraDeHorario: z
+    .strictObject({
+      autorizadoPor: z.strictObject({ nombres: z.string().min(1), apellidos: z.string().min(1) }),
+      nivelDistinto: z.boolean(),
+    })
+    .optional(),
 });
 export type ResultadoAsistencia = z.infer<typeof resultadoAsistenciaSchema>;
 
@@ -176,6 +183,8 @@ export const registroDeAsistenciaSchema = z.strictObject({
   recuperacion: recuperacionDelRegistroSchema.optional(),
   /** Solo en la asistencia de una recuperación agendada (018b, criterio 33). */
   recuperacionAgendada: agendadaDelRegistroSchema.optional(),
+  /** Solo en una asistencia autorizada en otro horario (020, criterio 28), sin quién la autorizó ni el motivo. */
+  fueraDeHorario: z.literal(true).optional(),
 });
 export type RegistroDeAsistencia = z.infer<typeof registroDeAsistenciaSchema>;
 
