@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import type { RespuestaDeMarcado } from './hooks';
 import { formatearMes } from '../../lib/fechas';
 import { diaYMesCorto, recuperacionEnTexto } from '../cierres/etiquetas';
+import { MarcaFueraDeHorario } from './fuera-de-horario/MarcaFueraDeHorario';
 import { detalleDeRechazo, ETIQUETA_ESTADO_LLEGADA, MOTIVO_DE_RECHAZO } from './mensajes';
 
 /**
@@ -52,6 +53,7 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
             Clase de {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin}
           </p>
         )}
+        {resultado.fueraDeHorario ? <MarcaFueraDeHorario fueraDeHorario={resultado.fueraDeHorario} /> : null}
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="rounded-full bg-emerald-700 px-3 py-1 text-base font-semibold text-white">
             {ETIQUETA_ESTADO_LLEGADA[asistencia.estadoLlegada]}

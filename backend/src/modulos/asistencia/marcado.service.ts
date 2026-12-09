@@ -103,7 +103,7 @@ class UnidadesDeLaHabilitacionAgotadas extends Error {
   }
 }
 
-interface ClasesDeLaMatricula {
+export interface ClasesDeLaMatricula {
   usadas: number;
   totales: number;
   restantes: number;
@@ -480,7 +480,7 @@ export class MarcadoService {
   }
 
   /**
-   * El reintento con una clave que ya registró una asistencia: de otro alumno o de otro tipo de registro (marcado contra posterior), 409; del mismo alumno
+   * El reintento con una clave que ya registró una asistencia: de otro alumno, de otro tipo de registro (marcado contra posterior) o de una autorizada en otro horario (020, criterio 24), 409; del mismo alumno
    * y del mismo tipo, el mismo resultado (criterios 13 y 36). Entre QR y manual vale el 200: los dos son marcado.
    */
   private async repetir(
@@ -489,6 +489,8 @@ export class MarcadoService {
     previa: FilaDeAsistencia,
     posterior: boolean,
   ): Promise<SalidaDeLaTransaccion> {
+    // 020 (criterio 24): la clave de una autorizada en otro horario (`FUERA_HORARIO`) es de la autorización; el marcado, aunque sea del mismo alumno, no la repite.
+    if (previa.tipo === 'FUERA_HORARIO') throw claveYaUsada();
     if (previa.alumno_id !== alumno.id || previa.registro_posterior !== posterior) throw claveYaUsada();
     // La asistencia de una clase particular (016b) no tiene clase grupal ni matrícula: su clave es de otro registro.
     if (previa.clase_id === null || previa.matricula_id === null) throw claveYaUsada();
@@ -572,11 +574,11 @@ export class MarcadoService {
   }
 }
 
-function contar(usadas: number, totales: number): ClasesDeLaMatricula {
+export function contar(usadas: number, totales: number): ClasesDeLaMatricula {
   return { usadas, totales, restantes: totales - usadas };
 }
 
-function datosDeLaClase(clase: FilaDeClase): ResultadoAsistencia['clase'] {
+export function datosDeLaClase(clase: FilaDeClase): ResultadoAsistencia['clase'] {
   return {
     id: clase.id,
     nivel: clase.nivel,

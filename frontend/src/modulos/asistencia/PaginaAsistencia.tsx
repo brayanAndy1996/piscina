@@ -2,12 +2,15 @@ import { type AlumnoEncontrado, NOMBRE_NIVEL, registrarAsistenciaQrSchema } from
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
+import { formatearHora } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { BuscadorDeAlumnos } from '../alumnos/BuscadorDeAlumnos';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import type { IntentoDeMarcado } from './api';
 import { CampoLectora, type ControlDeLectora } from './CampoLectora';
+import { AutorizacionFueraDeHorario } from './fuera-de-horario/AutorizacionFueraDeHorario';
+import type { IdentidadDelIntento } from './fuera-de-horario/api';
 import { useMarcarAsistencia, type RespuestaDeMarcado } from './hooks';
 import { LectorCamara } from './LectorCamara';
 import { esMarcadoReintentable, mensajeDeMarcado } from './mensajes';
@@ -41,6 +44,8 @@ function ContenidoAsistencia() {
   const [modo, setModo] = useState<Modo>('ESCANEAR');
   const [camaraEncendida, setCamaraEncendida] = useState(false);
   const [respuesta, setRespuesta] = useState<RespuestaDeMarcado | null>(null);
+  // Lo que identifica al alumno del intento que produjo `respuesta`: el diálogo de autorizar lo usa tal cual (spec 020, criterio 29).
+  const [identidad, setIdentidad] = useState<IdentidadDelIntento | null>(null);
   const [falla, setFalla] = useState<Falla | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const marcar = useMarcarAsistencia();
@@ -78,12 +83,18 @@ function ContenidoAsistencia() {
         ultimoIntento.current = null;
         setFalla(null);
         setRespuesta(salida);
+        setIdentidad(
+          intento.via === 'QR'
+            ? { tipo: 'QR', contenido: intento.contenido }
+            : { tipo: 'MANUAL', alumnoId: intento.alumnoId },
+        );
       },
       onError: (error) => {
         const reintentable = esMarcadoReintentable(error);
         // Solo un fallo que se puede reintentar conserva el intento (y con él el contenido leído).
         if (!reintentable) ultimoIntento.current = null;
         setRespuesta(null);
+        setIdentidad(null);
         setFalla({ mensaje: mensajeDeMarcado(error), reintentable });
       },
       onSettled: () => {
@@ -162,6 +173,13 @@ function ContenidoAsistencia() {
         </div>
       ) : null}
       {respuesta ? <ResultadoAsistencia respuesta={respuesta} /> : null}
+      {respuesta && identidad ? (
+        <AutorizacionFueraDeHorario
+          respuesta={respuesta}
+          identidad={identidad}
+          alRegistrar={(salida) => setRespuesta({ ...salida, horaLocal: formatearHora(new Date().toISOString()) })}
+        />
+      ) : null}
     </div>
   );
 

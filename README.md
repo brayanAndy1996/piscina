@@ -496,6 +496,17 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** el recibo en PDF del pago (opcional en HU-39, DR-8) y el reporte R14 exportable (Fase 3). No hay pagos por Yape o transferencia: RN-31 dice efectivo. La deuda de la 019 está en `specs/backlog.md`, en la nota de la 019.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los pagos a entrenadores» en la guía: el administrador `10000001` registra y anula pagos, y el entrenador `10000003` (Mario Castro Vega) los ve en **Mis pagos**. Todavía no está probada en la PC de Windows de Bryan.
 
+**020 · Asistencia autorizada en otro horario** está implementada y en PR, pendiente de unir (08/12/2026). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+
+- **Autorizar desde el escaneo o la búsqueda:** cuando el alumno llega fuera de su horario, la tarjeta amarilla muestra el botón **Autorizar**, que solo ven la secretaria y el administrador. El diálogo lista las clases que están en curso ahora, con sus cupos y su entrenador. Si una clase es de otro nivel, lo avisa, sin bloquear. El motivo es obligatorio, de 3 a 200 caracteres.
+- **Solo con cupo y en curso:** la clase tiene que ser de hoy, estar activa y en curso, no estar cerrada y tener un lugar libre ese día. Ese lugar queda ocupado ese día y cuenta en todas las operaciones de cupo (inscripciones, renovaciones y cambios de horario), igual que una recuperación agendada.
+- **Queda como su asistencia del día:** aparece como **Autorizada fuera de horario**, con quién la autorizó. Descuenta una clase del plan del mes y cubre la falta de su clase normal de hoy, si la hay. Después, el alumno ya no puede marcar esa clase: el diálogo lo avisa antes de confirmar.
+- **Auditoría:** cada autorización guarda quién, cuándo, la clase, la hora de llegada y el motivo. Un doble clic o un reintento no la registra dos veces.
+- **Se ve en:** la ficha de recepción, el panel del alumno y del apoderado (en «Mi asistencia») y la vista del entrenador, cuando la clase y el alumno son suyos.
+- **Sin migraciones, dependencias ni variables nuevas.** Las rutas nuevas son `POST /api/asistencias/fuera-de-horario` y `GET /api/asistencias/fuera-de-horario/clases`, con el permiso de siempre.
+- **Lo que todavía no trae:** autorizar por adelantado, registrar después una autorización que se olvidó, mostrar quién autorizó en la ficha, un límite de autorizaciones y que el entrenador de la clase vea al alumno autorizado. La deuda está en `specs/backlog.md`, en la nota de la 020.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar la asistencia autorizada en otro horario» en la guía. Todavía no está probada en la PC de Windows de Bryan.
+
 **021a · Diseño visual: base** está construida y en revisión de PR (08/12/2026). Trae:
 
 - **Tokens y componentes:** los colores, la tipografía, las sombras y las animaciones de la guía de estilo están en `frontend/src/estilos.css`. Los componentes propios (botones, campos, `Modal`, `Cargando`, `Anillo`, `MontoAnimado` y otros) están en `frontend/src/componentes/`, sin librería de componentes (DR-15 de la 021). La fuente Plus Jakarta Sans viene con la propia web, sin Google Fonts.
@@ -601,6 +612,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Clases recuperables (018a):** el administrador habilita las clases no usadas del mes anterior de un alumno, con cuántas, hasta cuándo y por qué. La base impide habilitar más de lo no usado, y una habilitación no se edita: se anula y se hace otra. Las reglas están en `docs/arquitectura.md`.
 - **Agenda de recuperación (018b):** recepción agenda una clase recuperable en otra clase del mismo nivel con cupo, y el aforo cuenta ese día. Un cierre cancela las agendadas de su franja. Las reglas están en `docs/arquitectura.md`.
 - **Pagos a entrenadores (019):** el administrador registra cada pago en efectivo a un entrenador: desde caja, con su egreso en la caja abierta de hoy, o externo, sin tocar la caja. El entrenador ve sus pagos en solo lectura. El pago y su egreso se guardan en la misma transacción, y la base rechaza un egreso de pago sin su pago. Las reglas están en `docs/arquitectura.md`.
+- **Asistencia en otro horario (020):** recepción puede dejar entrar a un alumno a una clase que está en curso y no es la suya, si esa clase tiene un lugar libre ese día. Es su asistencia del día: descuenta una clase del plan, se ve como «Autorizada fuera de horario» y queda en la auditoría con el motivo. Las reglas están en `docs/arquitectura.md`.
 - **Dinero y caja:** los montos son `Decimal` en la base y en el código, y viajan como texto (`"120.00"`). Las
   transacciones de la caja toman primero al usuario que pide, y la caja al final. Las de los cobros (007a) toman antes las
   filas del alumno, la solicitud, la matrícula, los pagos y las clases. Así ningún cobro entra en una caja que se está cerrando. Las reglas están en

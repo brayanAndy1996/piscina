@@ -89,6 +89,9 @@ export function ListaDeAsistencia({
                   {registro.recuperacion || registro.recuperacionAgendada ? (
                     <Insignia color="azul">Recuperación</Insignia>
                   ) : null}
+                  {registro.tipo === 'ASISTENCIA' && registro.fueraDeHorario ? (
+                    <Insignia color="ambar">Autorizada fuera de horario</Insignia>
+                  ) : null}
                   <Insignia color={color}>{etiqueta}</Insignia>
                   {registro.tipo === 'ASISTENCIA' ? (
                     <span className="text-sm text-slate-700">{textoDeLlegada(registro, mostrarOrigen)}</span>
