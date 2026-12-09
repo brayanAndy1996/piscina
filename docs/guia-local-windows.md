@@ -1752,6 +1752,53 @@ Ahora mira **Caja**: el **Efectivo esperado** baja a S/ 200.00, y la lista de mo
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
 
+## Probar la asistencia autorizada en otro horario
+
+La historia 020 (HU-38) deja a la secretaria y al administrador dejar entrar a un alumno a una clase que está en curso y no es la suya, si esa clase tiene un lugar libre ese día. Si el alumno llega fuera de su horario, la tarjeta amarilla de la asistencia dice «Está fuera del horario de su clase.» y aparece el botón **Autorizar**. La asistencia queda como **Autorizada fuera de horario**, con quién la autorizó. Descuenta una clase del plan del mes y es la asistencia del día: después, el alumno ya no puede marcar su propia clase de ese día. Solo la secretaria y el administrador ven el botón. Para traer los cambios, en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+git pull
+npm run dev
+```
+
+- La 020 no tiene migraciones, dependencias ni variables nuevas: no hace falta `npm ci` ni `npm run db:preparar`. Si `npm run dev` estaba encendido, deténlo con Ctrl+C antes del `git pull` y vuelve a encenderlo después.
+- **La hora importa.** El botón solo sale si hay una clase en curso ahora, en hora de Lima. Con la semilla de `delfines`, las clases de lunes a viernes empiezan a las 18:00, y los lunes también hay una a las 19:00. Fuera de esas horas, o los sábados y domingos, la lista dice «No hay clases en curso en este momento.», y no hay nada que autorizar.
+
+**Los datos de prueba.** Son inventados y vienen de la semilla de `delfines`. Para tener una alumna con su mensualidad del mes en curso, cobra en efectivo la inscripción de **AQ-SM0001** a **Valeria Andrea Mendoza Salas** (DNI `20000001`), como en "Probar el carnet y el QR" (paso 1), con la caja de hoy abierta. Su plan es de 3 veces por semana: los lunes y los viernes con Mario Castro Vega, y los miércoles con Paula Fuentes Ibarra, todas de Básico y a las 18:00. Por eso no tiene clase los martes ni los jueves. Si ya marcaste a Valeria hoy, no aparece el botón: usa a Mateo Quispe Rojas (DNI `20000003`), que tiene el mismo plan, después de aprobar su Yape de ejemplo (ver "Probar el pago con Yape o transferencia"), o inscribe a un alumno nuevo.
+
+**1. Escanear o buscar a la alumna.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y en el inicio del panel pulsa **Asistencia**. Escanea el QR de Valeria con la lectora, o pulsa **Buscar alumno**, escribe `20000001`, pulsa **Buscar** y después **Registrar asistencia**. Si es martes o jueves entre las 18:00 y las 18:59 (hora de Lima), Valeria no tiene clase hoy: la tarjeta amarilla dice «Atención», «Está fuera del horario de su clase.» y «Hoy no tiene clase.», y debajo aparece el botón **Autorizar**. Un lunes, miércoles o viernes a esa hora, la clase es la suya: se marca como siempre y no hay botón.
+
+**2. Abrir la autorización.** Pulsa **Autorizar**. El diálogo **Autorizar asistencia fuera de horario** muestra «Valeria Andrea Mendoza Salas · Nivel Básico» y, mientras carga, «Cargando las clases en curso…». Después aparece la leyenda **Clases en curso**, con una opción por clase, por ejemplo «18:00 a 19:00 · Nivel Básico · Paula Fuentes Ibarra», con sus cupos libres: «N cupos libres», o «1 cupo libre». Una clase sin lugares sale desactivada, con la insignia **Sin cupo**.
+
+**3. Elegir la clase y escribir el motivo.** Elige la clase, escribe el **Motivo** (de 3 a 200 caracteres, por ejemplo «Pidió venir hoy a la clase de martes (de prueba)») y pulsa **Autorizar y registrar**. Mientras se envía, el botón dice **Registrando…**. El motivo queda en la auditoría y no se ve en la ficha. Un doble clic no registra dos veces.
+
+**4. Ver el resultado.** El diálogo se cierra y la tarjeta verde **Asistencia registrada** muestra «Clase de Martes de 18:00 a 19:00», la insignia **Autorizada fuera de horario** y «Autorizada por Lucia Benites Rojas.», con el nombre de quien autorizó. Si la clase es de otro nivel, aparece también «Clase de otro nivel.». Debajo están «Llegó a las HH:MM» y «Le quedan X de Y», que ya descuenta esa clase.
+
+**5. Verla en la ficha.** Como secretaria, en **Alumnos y carnets**, busca `20000001` y pulsa su tarjeta. En la sección **Asistencia**, del mes en curso, la fila de hoy dice «Clase de 18:00 a 19:00», lleva la etiqueta **Autorizada fuera de horario** antes del estado, y dice **Puntual** o **Tarde**, según la hora de llegada. La ficha no dice quién la autorizó ni el motivo.
+
+**6. Verla en el panel de la alumna.** Entra como Valeria (DNI `20000001`), como en "Probar el panel del alumno" (la primera vez te pide cambiar la contraseña). En **Mi asistencia**, con el mes en curso, el día de hoy lleva la misma etiqueta. La alumna no ve quién la autorizó ni el motivo, y no hay nada que autorizar desde su panel.
+
+**7. Una segunda vez no entra.** Vuelve a escanear o a buscar a Valeria. La tarjeta amarilla dice «Atención», «Ya registró su asistencia de hoy.» y «Marcó a las HH:MM (Puntual, con el QR).», o «de forma manual», según cómo la autorizaste, y no aparece el botón **Autorizar**.
+
+**Avisos y errores que puedes provocar.** La web los muestra en el diálogo:
+
+- **Otro nivel:** un lunes entre las 19:00 y las 19:59, la clase de **Intermedio** de Mario Castro Vega sale con la insignia **Otro nivel**. Al elegirla aparece el aviso «Esta clase es de nivel Intermedio y el alumno es de nivel Básico. Se recomienda que asista a una clase de su mismo nivel.». No bloquea: la autorización se registra igual, y la tarjeta verde dice «Clase de otro nivel.».
+- **Clase normal pendiente:** si el alumno tiene hoy una clase que todavía no empezó, el diálogo avisa «Hoy tiene su clase de … a …. Si se autoriza esta asistencia, ya no podrá marcar esa clase: se registra una asistencia por día.».
+- **Sin cupo:** una clase llena sale desactivada, con **Sin cupo**. Si se llena mientras escribes, aparece «La clase ya no tiene cupo. Elige otra.» y la lista se vuelve a pedir.
+- **Sin clases en curso:** «No hay clases en curso en este momento.», con solo el botón **Cerrar**.
+- **Falta la clase o el motivo:** «Elige una clase.» o «Escribe el motivo (de 3 a 200 caracteres).». No se envía nada.
+- **La clase ya no está en curso:** «Esa clase ya no está en curso. Elige otra.», y la lista se vuelve a pedir.
+- **El alumno está en su horario:** «El alumno está en el horario de su clase: márcalo con el escaneo normal.»
+- **Día de cierre:** «La piscina está cerrada en ese horario.» (ver "Probar los días de cierre").
+- **Otro error, como un corte de red:** «No se pudo autorizar. Inténtalo de nuevo.». Al reintentar, la web manda la misma clave, así que no registra dos veces.
+
+**Otras comprobaciones**
+
+- Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL), con las de integración en `backend/test/integracion/fuera-de-horario/`, y con `npm run test:unit`, que incluye el dominio y las pruebas de componentes.
+- La prueba de navegador es `e2e/pruebas/asistencia-otro-horario.spec.ts` y corre con `npm run e2e`. Siembra su propia academia por SQL, con una asistencia autorizada del mes anterior, y comprueba la etiqueta en la ficha de la secretaria y en «Mi asistencia» de la alumna. No usa los datos de la semilla y no depende de la hora, así que el flujo en vivo lo cubren las pruebas de integración y las de componentes.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
+
 ## Día a día
 
 Cada vez que vuelvas a trabajar, abre PowerShell y ejecuta, en este orden:

@@ -26,7 +26,7 @@
   - `backend/test/integracion/fuera-de-horario/`, protegidas;
   - `backend/src/modulos/asistencia/dominio/autorizacion.test.ts`;
   - `frontend/src/modulos/asistencia/fuera-de-horario/FueraDeHorario.test.tsx`;
-  - `e2e/fuera-de-horario.spec.ts`.
+  - `e2e/pruebas/asistencia-otro-horario.spec.ts`.
 - **Sin cambios:** `backend/prisma/schema.prisma` y las migraciones, que no se tocan.
 
 ## Diseño
