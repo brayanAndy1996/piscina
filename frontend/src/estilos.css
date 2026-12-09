@@ -330,6 +330,10 @@
     background-color: var(--color-fondo);
     color: var(--color-noche);
   }
+  /* Con Tab el navegador alinea el control al borde de la ventana: el margen deja ver entero el anillo de foco (3 px + 2 px de separación). */
+  html {
+    scroll-padding-block: 1rem;
+  }
   /* Con la barra inferior fija del celular, el foco con Tab no debe quedar detrás de ella (criterio 44). */
   @media (width < 40rem) {
     html {
