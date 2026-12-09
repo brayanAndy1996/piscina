@@ -496,7 +496,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** el recibo en PDF del pago (opcional en HU-39, DR-8) y el reporte R14 exportable (Fase 3). No hay pagos por Yape o transferencia: RN-31 dice efectivo. La deuda de la 019 está en `specs/backlog.md`, en la nota de la 019.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los pagos a entrenadores» en la guía: el administrador `10000001` registra y anula pagos, y el entrenador `10000003` (Mario Castro Vega) los ve en **Mis pagos**. Todavía no está probada en la PC de Windows de Bryan.
 
-**020 · Asistencia autorizada en otro horario** está implementada y en PR, pendiente de unir (08/12/2026). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+**020 · Asistencia autorizada en otro horario** está unida a `main` (PR #44, 09/12/2026). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Autorizar desde el escaneo o la búsqueda:** cuando el alumno llega fuera de su horario, la tarjeta amarilla muestra el botón **Autorizar**, que solo ven la secretaria y el administrador. El diálogo lista las clases que están en curso ahora, con sus cupos y su entrenador. Si una clase es de otro nivel, lo avisa, sin bloquear. El motivo es obligatorio, de 3 a 200 caracteres.
 - **Solo con cupo y en curso:** la clase tiene que ser de hoy, estar activa y en curso, no estar cerrada y tener un lugar libre ese día. Ese lugar queda ocupado ese día y cuenta en todas las operaciones de cupo (inscripciones, renovaciones y cambios de horario), igual que una recuperación agendada.

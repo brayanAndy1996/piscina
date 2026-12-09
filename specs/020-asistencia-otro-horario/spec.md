@@ -15,7 +15,7 @@
   el último cupo a la vez), el descuento de una clase del plan, la asistencia (ventana, «una por día», falta,
   idempotencia), los permisos, la auditoría y el aislamiento entre academias y entre alumnos. Las pantallas, las
   etiquetas y las lecturas informativas no lo son.
-- **Estado:** implementada; pendiente de unir. Aprobada por Bryan el 08/12/2026 (DR-1 a DR-12, tal como se propusieron). Una sola entrega (DR-12).
+- **Estado:** unida a `main` el 09/12/2026 (PR #44). Aprobada por Bryan el 08/12/2026 (DR-1 a DR-12, tal como se propusieron). Una sola entrega (DR-12).
 
 ## Objetivo
 
