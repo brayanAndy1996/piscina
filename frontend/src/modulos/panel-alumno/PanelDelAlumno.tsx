@@ -163,14 +163,18 @@ export function PanelDelAlumno() {
 
       <MisRecuperaciones indice={5} />
 
-      <div id="mi-nivel" tabIndex={-1} className="animate-entrar outline-none" style={retrasoEscalonado(5)}>
-        <MiProgreso />
+      <div id="mi-nivel" tabIndex={-1} className="outline-none">
+        <div className="animate-entrar" style={retrasoEscalonado(5)}>
+          <MiProgreso />
+        </div>
       </div>
 
       <MisFotos indice={5} />
 
-      <div id="mi-asistencia" tabIndex={-1} className="animate-entrar outline-none" style={retrasoEscalonado(5)}>
-        <MiAsistencia mesEnCurso={panel.mesEnCurso} mesesDeAsistencia={panel.mesesDeAsistencia} />
+      <div id="mi-asistencia" tabIndex={-1} className="outline-none">
+        <div className="animate-entrar" style={retrasoEscalonado(5)}>
+          <MiAsistencia mesEnCurso={panel.mesEnCurso} mesesDeAsistencia={panel.mesesDeAsistencia} />
+        </div>
       </div>
 
       <p className="text-sm text-pizarra">{TEXTO_SOLO_LECTURA}</p>

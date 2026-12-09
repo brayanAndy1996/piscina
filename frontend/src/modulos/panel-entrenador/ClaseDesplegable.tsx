@@ -21,7 +21,7 @@ export function ClaseDesplegable({ clase, abierta, alAlternar, indice = 0 }: Pro
         aria-expanded={abierta}
         aria-controls={abierta ? idLista : undefined}
         onClick={() => alAlternar(clase.id)}
-        className="flex min-h-14 w-full flex-col gap-1 rounded-tarjeta p-4 text-left hover:bg-suave focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo sm:flex-row sm:items-center sm:justify-between"
+        className="flex min-h-14 w-full flex-col gap-1 rounded-tarjeta p-4 text-left hover:bg-suave sm:flex-row sm:items-center sm:justify-between"
       >
         <span className="titulo-tarjeta tabular-nums">
           {clase.horaInicio} a {clase.horaFin}

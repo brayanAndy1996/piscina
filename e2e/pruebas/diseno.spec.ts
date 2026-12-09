@@ -2185,7 +2185,8 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     });
   }
 
-  const TRIANGULO_DE_AXE = /^<span aria-hidden="true" class="text-aqua-profundo">[▼▲]<\/span>$/;
+  // El triángulo del desplegable: un nodo decorativo (`aria-hidden="true"`) cuyo único texto es «▼» o «▲», sin depender de sus clases.
+  const TRIANGULO_DE_AXE = /^<[a-z]+\b(?=[^>]*\baria-hidden="true")[^>]*>\s*[▼▲]\s*<\/[a-z]+>$/;
 
   test.describe('«Mi horario»: ningún resultado incompleto de contraste sin explicar', () => {
     const ESTADOS = [
@@ -2244,8 +2245,9 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     const resultado = page.getByRole('article', { name: RESULTADO_ROJO });
     await expect(resultado.locator('span[aria-hidden="true"].animate-sacudir')).toBeVisible();
     await dibujoEstable(page);
-    await page.waitForTimeout(300);
-    expect(await animacionesEnCurso(page), 'animaciones en curso con el resultado rojo').toEqual([]);
+    await expect
+      .poll(() => animacionesEnCurso(page), { message: 'animaciones en curso con el resultado rojo' })
+      .toEqual([]);
     // El resultado aparece sin esperar a la animación: el texto del rechazo ya está a la vista.
     await expect(resultado.getByRole('heading', { level: 2, name: 'No puede ingresar' })).toBeVisible();
     await page.close();
@@ -2372,12 +2374,15 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
       await page.getByRole('link', { name: nombre, exact: true }).click();
       await expect(page.locator(`#${id}`)).toBeFocused();
       // El navegador termina de desplazarse (con movimiento reducido no hay desplazamiento suave, pero se espera a que la posición se quede quieta).
+      let anterior: number | null = null;
       await expect
         .poll(
           async () => {
-            const antes = (await cajaDe(page, id))!.desplazamiento;
-            await page.waitForTimeout(100);
-            return (await cajaDe(page, id))!.desplazamiento === antes;
+            // Estable = la misma posición en dos lecturas seguidas del sondeo (entre una y otra pasa el intervalo de `expect.poll`).
+            const actual = (await cajaDe(page, id))!.desplazamiento;
+            const estable = actual === anterior;
+            anterior = actual;
+            return estable;
           },
           { message: `${nombre}: el desplazamiento terminó` },
         )
@@ -2431,7 +2436,19 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
 
       await botonMenu(page).click();
       await expect(botonMenu(page)).toHaveAttribute('aria-expanded', 'true');
-      await page.waitForTimeout(400);
+      // La hoja termina de abrirse cuando las opciones se quedan quietas entre dos lecturas del sondeo.
+      let cajaAnterior = '';
+      await expect
+        .poll(
+          async () => {
+            const caja = JSON.stringify(await page.locator(`${MENU} nav[aria-label="Opciones"]`).boundingBox());
+            const estable = caja === cajaAnterior;
+            cajaAnterior = caja;
+            return estable;
+          },
+          { message: 'la hoja del menú terminó de abrirse' },
+        )
+        .toBe(true);
       const abierta = { menu: (await botonMenu(page).boundingBox())!, inicio: (await inicio.boundingBox())! };
       expect(abierta.menu.x, '«Menú» no salta al abrir la hoja').toBeCloseTo(cerrada.menu.x, 0);
       expect(abierta.menu.y, '«Menú» no sube ni baja al abrir la hoja').toBeCloseTo(cerrada.menu.y, 0);

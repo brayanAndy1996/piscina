@@ -23,7 +23,7 @@ export function ListaDeLaClase({ clase, id }: { clase: ClaseDeMiHorario; id: str
           <div className="min-w-0">
             <Link
               to={`/panel/mis-alumnos/${encodeURIComponent(alumno.id)}`}
-              className="inline-flex min-h-11 items-center rounded-control break-words text-lg font-medium text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
+              className="inline-flex min-h-11 items-center rounded-control break-words text-lg font-medium text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro"
             >
               {alumno.nombres} {alumno.apellidos}
             </Link>
