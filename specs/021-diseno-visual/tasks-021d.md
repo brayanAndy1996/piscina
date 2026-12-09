@@ -57,7 +57,7 @@ especificador y el revisor.
 
 ## Pruebas
 
-- [ ] T9 · test-writer · Pruebas nuevas de Vitest (no protegidas) del criterio 158: `Distintivo.test.tsx` (con la
+- [x] T9 · test-writer · Pruebas nuevas de Vitest (no protegidas) del criterio 158: `Distintivo.test.tsx` (con la
   tarjeta centrada), `IndicadorDeAvance.test.tsx` (o un archivo aparte de `Inscripcion.test.tsx`),
   `ConfirmacionDiseno.test.tsx`, `EstadoSeguimiento.test.tsx` y `PlataformaPeticiones.test.tsx` (peticiones exactas del
   criterio 148). Las pruebas existentes no se tocan. Si una no protegida falla por la estructura nueva, parar y avisar
