@@ -7,7 +7,7 @@ export function PasoDatos({ form }: { form: FormularioInscripcion }) {
   const fecha = propiedadesDe(form, 'alumno.fechaNacimiento');
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <CampoTexto etiqueta="Nombres" autoComplete="given-name" {...propiedadesDe(form, 'alumno.nombres')} />
         <CampoTexto etiqueta="Apellidos" autoComplete="family-name" {...propiedadesDe(form, 'alumno.apellidos')} />
         <CampoTexto

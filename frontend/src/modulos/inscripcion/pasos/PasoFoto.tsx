@@ -15,11 +15,11 @@ interface Propiedades {
 export function PasoFoto({ foto, aviso, alElegir }: Propiedades) {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         La foto es para el carnet del alumno. Es opcional: puedes seguir sin ella y subirla después desde el enlace de
         seguimiento de tu solicitud.
       </p>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         Archivo JPG o PNG de hasta {FOTO_MEGABYTES_MAXIMOS} MB. En el celular puedes tomarla con la cámara.
       </p>
       <CampoFoto foto={foto} aviso={aviso} alElegir={alElegir} />

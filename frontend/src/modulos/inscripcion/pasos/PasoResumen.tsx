@@ -27,25 +27,25 @@ export function CuadroDeMonto({
   descuento?: DescuentoAplicado | null;
 }) {
   return (
-    <section aria-label="Monto a pagar" className="rounded-xl bg-sky-50 p-4 ring-1 ring-sky-200">
-      <p className="text-sm text-slate-700">Monto a pagar por {formatearMes(cotizacion.mes)}</p>
-      <p className="text-3xl font-semibold text-sky-900">
+    <section aria-label="Monto a pagar" className="tarjeta destacada p-4">
+      <p className="text-sm text-pizarra">Monto a pagar por {formatearMes(cotizacion.mes)}</p>
+      <p className="text-3xl font-bold tabular-nums text-noche">
         {formatearSoles(descuento ? descuento.total : cotizacion.monto)}
       </p>
       {descuento ? <LineasDeDescuento descuento={descuento} className="mt-2" /> : null}
       {cotizacion.esProporcional ? (
-        <p className="mt-1 text-sm text-slate-800">
+        <p className="mt-1 text-sm tabular-nums text-noche">
           Proporcional: {cotizacion.clasesTotales} de {cotizacion.clasesPorMes} clases (del{' '}
           {formatearFechaCalendario(cotizacion.fechaInicio)} al {formatearFechaCalendario(cotizacion.fechaFin)}). El
           plan completo cuesta {formatearSoles(cotizacion.precioPlan)}.
         </p>
       ) : (
-        <p className="mt-1 text-sm text-slate-800">
+        <p className="mt-1 text-sm tabular-nums text-noche">
           Mes completo: {cotizacion.clasesTotales} clases (del {formatearFechaCalendario(cotizacion.fechaInicio)} al{' '}
           {formatearFechaCalendario(cotizacion.fechaFin)}).
         </p>
       )}
-      <p className="mt-1 text-sm text-slate-700">El precio ya incluye IGV.</p>
+      <p className="mt-1 text-sm text-pizarra">El precio ya incluye IGV.</p>
     </section>
   );
 }
@@ -91,18 +91,18 @@ export function PasoResumen({
   const quien = menor ? 'Acepto, como padre, madre o apoderado,' : 'Acepto';
   return (
     <div className="space-y-5">
-      <section aria-label="Lo que elegiste" className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <section aria-label="Lo que elegiste" className="tarjeta p-4">
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-          <dt className="font-medium text-slate-600 sm:text-slate-800">Persona que se inscribe</dt>
-          <dd className="break-words text-slate-900 mb-2 sm:mb-0">{nombreCompleto}</dd>
-          <dt className="font-medium text-slate-600 sm:text-slate-800">Nivel</dt>
-          <dd className="text-slate-900 mb-2 sm:mb-0">{NOMBRE_NIVEL[nivel]}</dd>
-          <dt className="font-medium text-slate-600 sm:text-slate-800">Plan</dt>
-          <dd className="break-words text-slate-900 mb-2 sm:mb-0">{plan.nombre}</dd>
-          <dt className="font-medium text-slate-600 sm:text-slate-800">Mes</dt>
-          <dd className="text-slate-900 mb-2 sm:mb-0">{formatearMesDesde(cotizacion.mes, cotizacion.fechaInicio)}</dd>
-          <dt className="font-medium text-slate-600 sm:text-slate-800">Clases</dt>
-          <dd className="text-slate-900 mb-2 sm:mb-0">
+          <dt className="font-medium text-pizarra sm:text-noche">Persona que se inscribe</dt>
+          <dd className="mb-2 break-words text-noche sm:mb-0">{nombreCompleto}</dd>
+          <dt className="font-medium text-pizarra sm:text-noche">Nivel</dt>
+          <dd className="mb-2 text-noche sm:mb-0">{NOMBRE_NIVEL[nivel]}</dd>
+          <dt className="font-medium text-pizarra sm:text-noche">Plan</dt>
+          <dd className="mb-2 break-words text-noche sm:mb-0">{plan.nombre}</dd>
+          <dt className="font-medium text-pizarra sm:text-noche">Mes</dt>
+          <dd className="mb-2 text-noche sm:mb-0">{formatearMesDesde(cotizacion.mes, cotizacion.fechaInicio)}</dd>
+          <dt className="font-medium text-pizarra sm:text-noche">Clases</dt>
+          <dd className="mb-2 text-noche sm:mb-0">
             <ul>
               {clases.map((clase) => (
                 <li key={clase.id}>
@@ -125,9 +125,9 @@ export function PasoResumen({
       <CuadroDeMonto cotizacion={cotizacion} descuento={descuento} />
 
       <fieldset className="min-w-0 space-y-4">
-        <legend className="text-base font-semibold text-slate-900">Consentimientos</legend>
+        <legend className="titulo-tarjeta">Consentimientos</legend>
         <div>
-          <p className="text-sm text-slate-800">{textos.DATOS_PERSONALES}</p>
+          <p className="text-sm text-noche">{textos.DATOS_PERSONALES}</p>
           <CampoCasilla
             etiqueta={`${quien} el tratamiento de datos personales`}
             error={mensajeDeError(errores, 'consentimientos.datosPersonales')}
@@ -135,7 +135,7 @@ export function PasoResumen({
           />
         </div>
         <div>
-          <p className="text-sm text-slate-800">{textos.DESLINDE}</p>
+          <p className="text-sm text-noche">{textos.DESLINDE}</p>
           <CampoCasilla
             etiqueta={`${quien} el deslinde de responsabilidad`}
             error={mensajeDeError(errores, 'consentimientos.deslinde')}
@@ -143,7 +143,7 @@ export function PasoResumen({
           />
         </div>
         <div>
-          <p className="text-sm text-slate-800">{textos.IMAGEN}</p>
+          <p className="text-sm text-noche">{textos.IMAGEN}</p>
           <CampoCasilla etiqueta="Autorizo el uso de imagen (opcional)" {...alCambiar('consentimientos.imagen')} />
         </div>
       </fieldset>

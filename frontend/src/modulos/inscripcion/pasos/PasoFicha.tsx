@@ -9,7 +9,7 @@ import { type FormularioInscripcion, propiedadesDe } from './comun';
 export function PasoFicha({ form }: { form: FormularioInscripcion }) {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         Estos datos son de salud: solo los ve el personal autorizado de la academia. Si no hay nada que informar, deja
         los campos opcionales vacíos.
       </p>
@@ -25,9 +25,9 @@ export function PasoFicha({ form }: { form: FormularioInscripcion }) {
       <CampoAreaTexto etiqueta="Alergias (opcional)" {...propiedadesDe(form, 'fichaMedica.alergias')} />
       <CampoAreaTexto etiqueta="Medicamentos (opcional)" {...propiedadesDe(form, 'fichaMedica.medicamentos')} />
       <CampoTexto etiqueta="Seguro de salud (opcional)" {...propiedadesDe(form, 'fichaMedica.seguro')} />
-      <fieldset className="min-w-0 space-y-4 rounded-lg border-0 p-0">
-        <legend className="text-base font-semibold text-slate-900">Contacto de emergencia</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="min-w-0 space-y-4 border-0 p-0">
+        <legend className="titulo-tarjeta">Contacto de emergencia</legend>
+        <div className="grid gap-4 md:grid-cols-2">
           <CampoTexto
             etiqueta="Nombre del contacto"
             autoComplete="off"
