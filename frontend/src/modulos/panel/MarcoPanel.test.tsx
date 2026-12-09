@@ -50,7 +50,12 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Mi horario', '/panel/mi-horario'],
     ['Mis pagos', '/panel/mis-pagos'],
   ],
-  ALUMNO: [['Mi carnet', '/panel/mi-carnet']],
+  // spec 021c, criterio 116: el menú del Alumno suma «Mi asistencia» y «Mi nivel» después de «Mi carnet» (criterio 94); se amplía lo esperado.
+  ALUMNO: [
+    ['Mi carnet', '/panel/mi-carnet'],
+    ['Mi asistencia', '/panel#mi-asistencia'],
+    ['Mi nivel', '/panel#mi-nivel'],
+  ],
 };
 
 const ROLES: Rol[] = ['ADMIN', 'SECRETARIA', 'ENTRENADOR', 'ALUMNO'];
@@ -379,10 +384,13 @@ describe('sin peticiones nuevas (criterio 21)', () => {
   // spec 021b, criterio 83: el inicio de recepción del Admin y la Secretaria pide ahora tres rutas (criterio 57), que son de la página y no
   // del marco; por eso estos dos roles abren `/cambiar-clave` (una página del marco que no consulta nada) y el Entrenador sigue en `/panel`.
   // Lo que pide `/panel` para ellos lo fija `InicioDeRecepcion.test.tsx` (DT-22).
+  // spec 021c, criterio 116 (DT-42): el inicio del Entrenador pide ahora `GET /api/mi-horario`, que es de la página y no del marco; por eso
+  // el Entrenador también abre `/cambiar-clave`, como el Admin y la Secretaria. Lo esperado no cambia; lo que pide su `/panel` lo fija
+  // `InicioDelEntrenador.test.tsx`.
   it.each(['ADMIN', 'SECRETARIA', 'ENTRENADOR'] as const)(
     'el rol %s: en /panel el marco solo pide la sesión y GET /api/mi-academia, una vez, sin contadores ni estado de la caja',
     async (rol) => {
-      const api = await abrir(rol, rol === 'ENTRENADOR' ? '/panel' : '/cambiar-clave');
+      const api = await abrir(rol, '/cambiar-clave');
       // Se deja pasar el tiempo para que cualquier consulta extra del menú o de la cabecera tuviera ocasión de salir.
       await new Promise((resolver) => setTimeout(resolver, 50));
       const pedidas = new Set(api.mock.calls.map(([url, opciones]) => `${opciones?.method ?? 'GET'} ${url}`));

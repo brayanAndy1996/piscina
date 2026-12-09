@@ -712,13 +712,17 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     await page.close();
   });
 
-  test('ALUMNO: el menú es «Inicio» y «Mi carnet» en los tres modos', async () => {
+  // spec 021c, criterio 116: el menú del Alumno pasa a cuatro enlaces («Inicio», «Mi carnet», «Mi asistencia» y «Mi nivel», criterio 94);
+  // se amplía lo esperado sin quitar nada.
+  test('ALUMNO: el menú es «Inicio», «Mi carnet», «Mi asistencia» y «Mi nivel» en los tres modos', async () => {
     const page = await paginaDe('ALUMNO');
     for (const ancho of [360, 768, 1280]) {
       await abrirInicio(page, ancho);
       const enlaces = page.locator(MENU).getByRole('link');
-      await expect(enlaces).toHaveCount(2);
+      await expect(enlaces).toHaveCount(4);
       await expect(page.getByRole('link', { name: 'Mi carnet', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Mi asistencia', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Mi nivel', exact: true })).toBeVisible();
       await expect(botonMenu(page)).toHaveCount(0);
     }
     await page.close();

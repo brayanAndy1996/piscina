@@ -405,12 +405,24 @@ describe('/panel del alumno: solo lectura (criterio 19)', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cerrar sesión']);
     // Spec 021, criterio 47: el marco del panel suma «Saltar al contenido» y «Inicio», y «Mi carnet» pasa de la tarjeta al menú;
     // el panel sigue sin acciones de edición.
+    // spec 021c, criterio 116: los `href` suman «Mi asistencia» y «Mi nivel» del menú (criterio 94) y el segundo enlace a `/panel/mi-carnet`
+    // («Ver el carnet en grande», criterio 88); siguen siendo solo enlaces de lectura y la lista de botones de arriba no cambia.
     expect(
       screen
         .getAllByRole('link')
         .map((l) => l.getAttribute('href'))
         .sort(),
-    ).toEqual(['#contenido', '/cambiar-clave', '/panel', '/panel/mi-carnet']);
+    ).toEqual(
+      [
+        '#contenido',
+        '/cambiar-clave',
+        '/panel',
+        '/panel#mi-asistencia',
+        '/panel#mi-nivel',
+        '/panel/mi-carnet',
+        '/panel/mi-carnet',
+      ].sort(),
+    );
     const prohibidos = /editar|subir foto|regenerar|renovar|pagar|cambiar (mi )?horario/i;
     expect(screen.queryByRole('button', { name: prohibidos })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: prohibidos })).not.toBeInTheDocument();

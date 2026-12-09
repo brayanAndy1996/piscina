@@ -253,13 +253,16 @@ describe('peticiones del inicio (criterio 57)', () => {
     },
   );
 
-  it('el Entrenador en /panel solo pide la sesión y mi academia', async () => {
+  // spec 021c, criterio 116 (criterio 96): el inicio del Entrenador suma `GET /api/mi-horario` («Tus clases de hoy»); sigue sin pedir nada de
+  // recepción (caja, pagos ni solicitudes). Se amplía lo esperado y se conserva la comprobación de que no pide las rutas de recepción.
+  it('el Entrenador en /panel pide la sesión, mi academia y su horario, y nada de recepción', async () => {
     const api = servidor({ rol: 'ENTRENADOR' });
     mostrar('/panel');
     await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' });
     await new Promise((resolver) => setTimeout(resolver, 50));
     const pedidas = new Set(api.mock.calls.map(([url, opciones]) => `${opciones?.method ?? 'GET'} ${url}`));
-    expect([...pedidas].sort()).toEqual(['GET /api/mi-academia', 'GET /api/sesion']);
+    expect([...pedidas].sort()).toEqual(['GET /api/mi-academia', 'GET /api/mi-horario', 'GET /api/sesion']);
+    for (const ruta of [RUTA_CAJA, RUTA_PAGOS, RUTA_SOLICITUDES]) expect(pedidas.has(ruta), ruta).toBe(false);
   });
 });
 
