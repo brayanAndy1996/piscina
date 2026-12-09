@@ -7,7 +7,7 @@ import {
 } from '@aquagestion/contratos';
 import { useWatch } from 'react-hook-form';
 import { frasePorTelefono } from '../../../componentes/Telefono';
-import { CampoSelect } from '../../../componentes/ui';
+import { CampoSelect, Insignia } from '../../../componentes/ui';
 import { formatearSoles } from '../../../lib/dinero';
 import { alternarClase, clasesParaPlan, planesParaNivel } from '../campos';
 import { type FormularioInscripcion, mensajeDeError } from './comun';
@@ -76,9 +76,9 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
 
       {nivel !== '' ? (
         <fieldset className="min-w-0" aria-describedby={errorPlan ? 'error-plan' : undefined}>
-          <legend className="text-sm font-medium text-slate-800">Plan</legend>
+          <legend className="text-etiqueta font-semibold text-noche">Plan</legend>
           {planes.length === 0 ? (
-            <p className="mt-1 text-sm text-slate-700">
+            <p className="mt-1 text-sm text-pizarra">
               Por ahora no hay planes para este nivel.{frasePorTelefono(oferta.academia.telefono)}
             </p>
           ) : (
@@ -86,12 +86,12 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
               {planes.map((candidato) => (
                 <label
                   key={candidato.id}
-                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-base text-slate-900 ring-1 ring-slate-300 has-[:checked]:ring-2 has-[:checked]:ring-sky-700"
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-borde-suave bg-superficie p-3 text-base text-noche has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo"
                 >
                   <input
                     type="radio"
                     value={candidato.id}
-                    className="mt-1 size-5 shrink-0 accent-sky-700"
+                    className="mt-1 size-5 shrink-0 accent-aqua-profundo"
                     {...register('inscripcion.planId', {
                       onChange: () => {
                         clearErrors(['inscripcion.planId', 'inscripcion.claseIds']);
@@ -100,8 +100,8 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
                     })}
                   />
                   <span className="min-w-0">
-                    <span className="block font-medium">{candidato.nombre}</span>
-                    <span className="block text-sm text-slate-700">
+                    <span className="titulo-tarjeta block break-words">{candidato.nombre}</span>
+                    <span className="block text-sm tabular-nums text-pizarra">
                       {candidato.vecesPorSemana === 1 ? '1 vez' : `${candidato.vecesPorSemana} veces`} por semana ·{' '}
                       {candidato.clasesPorMes} clases al mes · {formatearSoles(candidato.precio)} al mes
                     </span>
@@ -111,7 +111,7 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
             </div>
           )}
           {errorPlan ? (
-            <p id="error-plan" role="alert" className="mt-1 text-sm text-red-700">
+            <p id="error-plan" role="alert" className="mt-1 text-etiqueta font-medium text-error">
               {errorPlan}
             </p>
           ) : null}
@@ -120,15 +120,15 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
 
       {plan ? (
         <fieldset className="min-w-0 space-y-3" aria-describedby={errorClases ? 'error-clases' : undefined}>
-          <legend className="text-sm font-medium text-slate-800">
+          <legend className="text-etiqueta font-semibold text-noche">
             Días y horario (
             {plan.vecesPorSemana === 1 ? 'elige 1 clase' : `elige ${plan.vecesPorSemana} clases, una por día`})
           </legend>
-          <p className="text-sm text-slate-700" aria-live="polite">
+          <p className="text-sm tabular-nums text-pizarra" aria-live="polite">
             Elegiste {elegidas.length} de {plan.vecesPorSemana}.
           </p>
           {filas.length === 0 ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-pizarra">
               No hay clases con cupo para este plan y nivel.{frasePorTelefono(oferta.academia.telefono)}
             </p>
           ) : null}
@@ -139,9 +139,9 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
                 key={dia}
                 role="group"
                 aria-label={NOMBRE_DIA[dia]}
-                className="rounded-lg bg-white p-3 ring-1 ring-slate-200"
+                className="rounded-control border border-borde-suave bg-superficie p-3"
               >
-                <p className="text-sm font-semibold text-slate-900">{NOMBRE_DIA[dia]}</p>
+                <p className="text-cuerpo font-semibold text-noche">{NOMBRE_DIA[dia]}</p>
                 <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
                   {delDia.map((clase) => {
                     const llena = llenasIds.has(clase.id);
@@ -152,19 +152,19 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
                     return (
                       <label
                         key={clase.id}
-                        className={`flex min-h-11 items-center gap-3 text-base ${llena || (completo && !marcada) ? 'cursor-not-allowed text-slate-500' : 'cursor-pointer text-slate-900'}`}
+                        className={`flex min-h-11 items-center gap-3 text-base ${llena || (completo && !marcada) ? 'cursor-not-allowed text-pizarra' : 'cursor-pointer text-noche'}`}
                       >
                         <input
                           type="checkbox"
                           checked={marcada}
                           disabled={llena || (completo && !marcada)}
                           onChange={() => alElegir(clase)}
-                          className="size-5 shrink-0 accent-sky-700"
+                          className="size-5 shrink-0 accent-aqua-profundo"
                         />
-                        <span>
+                        <span className="tabular-nums">
                           {clase.horaInicio} a {clase.horaFin}
-                          <span className="block text-sm text-slate-600">
-                            {llena ? 'Llena' : textoDeCupos(clase.cuposRestantes)}
+                          <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
+                            {llena ? <Insignia color="gris">Llena</Insignia> : textoDeCupos(clase.cuposRestantes)}
                           </span>
                         </span>
                       </label>
@@ -175,7 +175,7 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
             );
           })}
           {errorClases ? (
-            <p id="error-clases" role="alert" className="text-sm text-red-700">
+            <p id="error-clases" role="alert" className="text-etiqueta font-medium text-error">
               {errorClases}
             </p>
           ) : null}

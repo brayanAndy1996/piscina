@@ -8,10 +8,12 @@ import {
   formatearFechaHora,
   formatearMesDeInscripcion,
 } from '../../lib/fechas';
-import { Insignia } from '../../componentes/ui';
+import { Icono } from '../../componentes/iconos';
+import { ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { frasePorTelefono } from '../../componentes/Telefono';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
+import { PRESENTACION_ESTADO } from './presentacion-estado';
 
 function Explicacion({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
   const { solicitud, academia } = respuesta;
@@ -42,10 +44,7 @@ function Explicacion({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
             Tu pago está confirmado y tu inscripción quedó lista. Para ingresar usa tu DNI como usuario y como
             contraseña inicial: el sistema te pedirá cambiarla en tu primer ingreso.
           </p>
-          <Link
-            to={`/a/${encodeURIComponent(nombreCorto)}/ingresar`}
-            className="inline-block min-h-11 py-2 text-base text-sky-800 underline"
-          >
+          <Link to={`/a/${encodeURIComponent(nombreCorto)}/ingresar`} className={ESTILO_BOTON.primario}>
             Ingresar con mi DNI
           </Link>
         </div>
@@ -74,6 +73,7 @@ function Explicacion({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
 export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
   const { solicitud } = respuesta;
   const estado = ESTADO_EN_PALABRAS[solicitud.estado];
+  const { icono, borde } = PRESENTACION_ESTADO[solicitud.estado];
   // La vista reducida (VENCIDA y CANCELADA, criterio 58) no trae el nombre ni el vencimiento: solo la completa los lleva. Los estados
   // con pago (007) traen el primer nombre, pero no vencimiento.
   const completa = solicitud.estado === 'PENDIENTE_PAGO' ? solicitud : null;
@@ -81,28 +81,28 @@ export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSo
   const pagoConfirmado = solicitud.estado === 'CONFIRMADA' ? solicitud.pago : null;
   const pagoEnRevision = solicitud.estado === 'EN_VERIFICACION' ? solicitud.pago : null;
   return (
-    <article
-      aria-label="Tu solicitud"
-      className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-    >
+    <article aria-label="Tu solicitud" className={`tarjeta ${borde} space-y-4 p-4 sm:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          {nombre ? <p className="text-sm text-slate-700">Hola, {nombre}</p> : null}
-          <p className="text-sm text-slate-700">Código de la solicitud</p>
-          <p className="font-mono text-2xl font-semibold tracking-wider text-slate-900">{solicitud.codigo}</p>
+          {nombre ? <p className="text-sm text-pizarra">Hola, {nombre}</p> : null}
+          <p className="text-sm text-pizarra">Código de la solicitud</p>
+          <p className="font-mono text-2xl font-bold tracking-wider text-noche tabular-nums">{solicitud.codigo}</p>
         </div>
-        <Insignia color={estado.color}>{estado.titulo}</Insignia>
+        <Insignia color={estado.color} latido={solicitud.estado === 'EN_VERIFICACION'}>
+          {icono ? <Icono icono={icono} className="size-4 shrink-0" /> : null}
+          {estado.titulo}
+        </Insignia>
       </div>
 
-      <div className="text-slate-800">
+      <div className="text-noche">
         <Explicacion respuesta={respuesta} />
       </div>
 
-      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Plan</dt>
-        <dd className="break-words text-slate-900 mb-2 sm:mb-0">{solicitud.plan.nombre}</dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Días y horas</dt>
-        <dd className="text-slate-900 mb-2 sm:mb-0">
+      <dl className="grid gap-x-4 gap-y-2 text-sm tabular-nums md:grid-cols-[auto_1fr]">
+        <dt className="font-medium text-pizarra md:text-noche">Plan</dt>
+        <dd className="mb-2 break-words text-noche md:mb-0">{solicitud.plan.nombre}</dd>
+        <dt className="font-medium text-pizarra md:text-noche">Días y horas</dt>
+        <dd className="mb-2 text-noche md:mb-0">
           <ul>
             {solicitud.clases.map((clase) => (
               <li key={`${clase.diaSemana}-${clase.horaInicio}`}>
@@ -111,22 +111,22 @@ export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSo
             ))}
           </ul>
         </dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Mes</dt>
-        <dd className="text-slate-900 mb-2 sm:mb-0">{formatearMesDeInscripcion(solicitud.mes)}</dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Clases</dt>
-        <dd className="text-slate-900 mb-2 sm:mb-0">
+        <dt className="font-medium text-pizarra md:text-noche">Mes</dt>
+        <dd className="mb-2 text-noche md:mb-0">{formatearMesDeInscripcion(solicitud.mes)}</dd>
+        <dt className="font-medium text-pizarra md:text-noche">Clases</dt>
+        <dd className="mb-2 text-noche md:mb-0">
           {solicitud.clasesTotales}
           {solicitud.esProporcional ? ' (proporcional al resto del mes)' : ''}
         </dd>
-        <dt className="font-medium text-slate-600 sm:text-slate-800">Monto</dt>
-        <dd className="text-slate-900 mb-2 sm:mb-0">
+        <dt className="font-medium text-pizarra md:text-noche">Monto</dt>
+        <dd className="mb-2 text-noche md:mb-0">
           {formatearSoles(solicitud.monto)} (el precio ya incluye IGV)
           {solicitud.descuento ? <LineasDeDescuento descuento={solicitud.descuento} className="mt-1 max-w-sm" /> : null}
         </dd>
         {pagoConfirmado ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Pago</dt>
-            <dd className="text-slate-900 mb-2 sm:mb-0">
+            <dt className="font-medium text-pizarra md:text-noche">Pago</dt>
+            <dd className="mb-2 text-noche md:mb-0">
               {ETIQUETA_METODO[pagoConfirmado.metodo]}, confirmado el {formatearFechaHora(pagoConfirmado.confirmadoEn)}{' '}
               (ticket N.º {pagoConfirmado.numeroTicket})
             </dd>
@@ -134,8 +134,8 @@ export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSo
         ) : null}
         {pagoEnRevision ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Comprobante</dt>
-            <dd className="text-slate-900 mb-2 sm:mb-0">
+            <dt className="font-medium text-pizarra md:text-noche">Comprobante</dt>
+            <dd className="mb-2 text-noche md:mb-0">
               {ETIQUETA_METODO[pagoEnRevision.metodo]} por {formatearSoles(pagoEnRevision.monto)}, operación del{' '}
               {formatearFechaCalendario(pagoEnRevision.fechaOperacion)}, enviado el{' '}
               {formatearFechaHora(pagoEnRevision.enviadoEn)}
@@ -144,8 +144,8 @@ export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSo
         ) : null}
         {completa?.reservaVenceEn ? (
           <>
-            <dt className="font-medium text-slate-600 sm:text-slate-800">Reserva hasta</dt>
-            <dd className="text-slate-900 mb-2 sm:mb-0">{formatearFechaHora(completa.reservaVenceEn)}</dd>
+            <dt className="font-medium text-pizarra md:text-noche">Reserva hasta</dt>
+            <dd className="mb-2 text-noche md:mb-0">{formatearFechaHora(completa.reservaVenceEn)}</dd>
           </>
         ) : null}
       </dl>

@@ -43,13 +43,9 @@ function Consulta({ nombreCorto }: { nombreCorto: string }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold text-sky-900">Consulta tu solicitud</h1>
-      <p className="text-slate-700">Escribe el código que recibiste al inscribirte y tu DNI.</p>
-      <form
-        onSubmit={enviar}
-        noValidate
-        className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-      >
+      <h1 className="titulo-pagina">Consulta tu solicitud</h1>
+      <p className="text-noche">Escribe el código que recibiste al inscribirte y tu DNI.</p>
+      <form onSubmit={enviar} noValidate className="tarjeta space-y-4 p-4 sm:p-6">
         <CampoTexto
           etiqueta="Código de la solicitud"
           autoComplete="off"
@@ -90,9 +86,12 @@ function Consulta({ nombreCorto }: { nombreCorto: string }) {
 
       {consulta.data ? <VistaSeguimiento respuesta={consulta.data} /> : null}
 
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         ¿Todavía no te inscribes?{' '}
-        <Link to={`/a/${encodeURIComponent(nombreCorto)}/inscripcion`} className="text-sky-800 underline">
+        <Link
+          to={`/a/${encodeURIComponent(nombreCorto)}/inscripcion`}
+          className="font-semibold text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro"
+        >
           Ir al formulario de inscripción
         </Link>
       </p>

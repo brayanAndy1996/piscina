@@ -20,10 +20,19 @@ import { sembrarCapturas } from './sembrar';
 // de la aplicación ni de sus pruebas: solo la mira.
 
 const etiqueta = process.env['CAPTURAS_ETIQUETA'] ?? '';
+/** Opcional: una expresión regular con los nombres de las pantallas a capturar (por ejemplo `CAPTURAS_SOLO=^inscripcion-plan`); sin ella, todas. Para repetir solo lo que falló. */
+const solo = process.env['CAPTURAS_SOLO'] ? new RegExp(process.env['CAPTURAS_SOLO']) : null;
 const CARPETA_DE_SALIDA = fileURLToPath(new URL('./salida', import.meta.url));
 
 /** Un rol sin pantallas en el inventario simplemente no entra. */
-const ROLES_CON_SESION: readonly RolDeCaptura[] = ['ADMIN', 'SECRETARIA', 'ENTRENADOR', 'ALUMNO', 'SUPERADMIN'];
+const ROLES_CON_SESION: readonly RolDeCaptura[] = [
+  'ADMIN',
+  'SECRETARIA',
+  'ENTRENADOR',
+  'ALUMNO',
+  'NUEVO',
+  'SUPERADMIN',
+];
 
 test('captura cada pantalla del inventario en los tres anchos', async ({ browser, baseURL, request }) => {
   if (!/^[a-z0-9-]+$/.test(etiqueta)) {
@@ -72,8 +81,14 @@ test('captura cada pantalla del inventario en los tres anchos', async ({ browser
   const entrarEnLaAcademia = (nombreCorto: string, dni: string) =>
     entrar(`${nombreCorto}:${dni}`, `/api/a/${nombreCorto}/sesion`, { usuario: dni, clave: dni });
 
+  const entrarEnLaPlataforma = () =>
+    entrar('superadmin', '/api/plataforma/sesion', {
+      correo: SUPERADMIN_E2E.correo,
+      clave: SUPERADMIN_E2E.clave,
+    });
+
   try {
-    const { datos, avisos } = await sembrarCapturas(request, entrarEnLaAcademia);
+    const { datos, avisos } = await sembrarCapturas(request, entrarEnLaAcademia, entrarEnLaPlataforma);
     for (const aviso of avisos) console.warn(`[capturas] sin sembrar: ${aviso}`);
 
     const omitidas: string[] = [];
@@ -88,10 +103,7 @@ test('captura cada pantalla del inventario en los tres anchos', async ({ browser
         return contexto;
       }
       if (rol === 'SUPERADMIN') {
-        await entrar('superadmin', '/api/plataforma/sesion', {
-          correo: SUPERADMIN_E2E.correo,
-          clave: SUPERADMIN_E2E.clave,
-        });
+        await entrarEnLaPlataforma();
         return contextos.get('superadmin') as BrowserContext;
       }
       await entrarEnLaAcademia(d.nombreCorto, d.cuentas[rol].dni);
@@ -125,7 +137,7 @@ test('captura cada pantalla del inventario en los tres anchos', async ({ browser
     }
 
     for (const rol of [...ROLES_CON_SESION, 'PUBLICO'] as const) {
-      const delRol = PANTALLAS.filter((p) => p.rol === rol);
+      const delRol = PANTALLAS.filter((p) => p.rol === rol && (solo === null || solo.test(p.nombre)));
       if (delRol.length === 0) continue;
       let contexto: BrowserContext;
       try {
@@ -143,6 +155,14 @@ test('captura cada pantalla del inventario en los tres anchos', async ({ browser
           try {
             await capturar(page, pantalla, ancho, alto);
           } catch (error) {
+            // La pantalla en que se quedó, para ver por qué no llegó al estado pedido.
+            mkdirSync(path.join(salida, '_fallos'), { recursive: true });
+            await page
+              .screenshot({
+                path: path.join(salida, '_fallos', `${pantalla.nombre}-${ancho}.png`),
+                animations: 'disabled',
+              })
+              .catch(() => undefined);
             omitidas.push(
               `${pantalla.nombre}-${ancho}: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`,
             );

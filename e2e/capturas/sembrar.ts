@@ -14,6 +14,9 @@ import type { DatosDeCapturas } from './pantallas';
 // una con el pago rechazado; una pendiente de pago, con su enlace de seguimiento), un código de descuento y un día de cierre (spec 021b, criterio 85).
 // Para la ficha del alumno y las clases particulares (021b-2, criterios 73, 75 y 85) suma: dos fotos y la autorización de uso de imagen de la alumna, la mensualidad del mes anterior de
 // ella y de un segundo alumno (para las clases recuperables), una habilitación de recuperables para la alumna y tres clases particulares (creada, autorizada y pagada de hoy).
+// Para las páginas públicas, el ingreso y la plataforma (021d, criterio 159; DT-69) suma: los datos de Yape y de transferencia de la academia (`PATCH /api/configuracion`), una solicitud en
+// cada estado del seguimiento (pendiente, en verificación, rechazada y confirmada, que ya salen de lo anterior; cancelada por la API de recepción y vencida con la reserva movida al pasado
+// por SQL, porque el reloj de la API no se fija), una cuenta recién creada que conserva el cambio de contraseña obligatorio y una academia creada y suspendida por el Superadmin.
 // Todo lo que viene por la API es de mejor esfuerzo: si una parte falla se anota en `avisos` y la pantalla se captura igual, sin esos datos.
 
 /** Una llamada a la API que debe responder 2xx; si no, falla con el estado y el cuerpo (para el aviso). */
@@ -135,6 +138,7 @@ export interface ResultadoDelSembrado {
 export async function sembrarCapturas(
   publico: APIRequestContext,
   iniciarSesion: (nombreCorto: string, dni: string) => Promise<APIRequestContext>,
+  iniciarSesionPlataforma?: () => Promise<APIRequestContext>,
 ): Promise<ResultadoDelSembrado> {
   const base = await sembrarMultimedia();
   const avisos: string[] = [];
@@ -156,6 +160,8 @@ export async function sembrarCapturas(
     cajaId: null,
     cierreId: null,
     tokenSeguimiento: null,
+    seguimientos: {},
+    nombreAcademiaSuspendida: null,
     mesDeLaAutorizada: null,
     dniDelAlumnoSinMensualidad: null,
     dniDelAlumnoEnOtroDia: null,
@@ -164,6 +170,8 @@ export async function sembrarCapturas(
       SECRETARIA: { dni: base.secretaria.dni },
       ENTRENADOR: { dni: base.entrenador.dni },
       ALUMNO: { dni: base.alumnoConAlergia.dni },
+      // Se crea por la API más abajo; sin ella, el ingreso de esta cuenta falla y su pantalla se omite.
+      NUEVO: { dni: '' },
     },
   };
 
@@ -273,6 +281,7 @@ export async function sembrarCapturas(
           'cobrar en efectivo',
         );
         datos.pagoId = cobro.pago.id;
+        datos.seguimientos.CONFIRMADA = paraCobrar;
       });
     }
 
@@ -291,8 +300,12 @@ export async function sembrarCapturas(
     // Segunda tanda, ya sin reservas sin pagar de la primera: dos por verificar, una rechazada y una pendiente de pago (la del enlace de seguimiento).
     const [yapePorVerificar, transferenciaPorVerificar, paraRechazar, pendiente] = await inscribirTanda(4, 3);
     datos.tokenSeguimiento = pendiente?.token ?? yapePorVerificar?.token ?? paraCobrar?.token ?? null;
+    if (pendiente) datos.seguimientos.PENDIENTE_PAGO = pendiente;
     if (yapePorVerificar)
-      await intentar('comprobante de Yape por verificar', () => subirComprobante(yapePorVerificar, 'YAPE', 'YQ'));
+      await intentar('comprobante de Yape por verificar', async () => {
+        await subirComprobante(yapePorVerificar, 'YAPE', 'YQ');
+        datos.seguimientos.EN_VERIFICACION = yapePorVerificar;
+      });
     if (transferenciaPorVerificar)
       await intentar('comprobante de transferencia por verificar', () =>
         subirComprobante(transferenciaPorVerificar, 'TRANSFERENCIA', 'TS'),
@@ -305,8 +318,72 @@ export async function sembrarCapturas(
           api.post(`/api/pagos/${pagoId}/rechazo`, { data: { motivo: 'El número de operación no coincide' } }),
           'rechazar el comprobante',
         );
+        datos.seguimientos.PAGO_RECHAZADO = paraRechazar;
       });
     }
+
+    // --- Lo que suma la 021d (criterio 159) ---
+    // Los datos de pago de la academia: el seguimiento de una solicitud pendiente los muestra junto al formulario del comprobante.
+    await intentar('datos de pago de la academia', async () => {
+      await llamar(
+        api.patch('/api/configuracion', {
+          data: {
+            yapeNumero: '987654321',
+            yapeTitular: 'Academia de Natación Delfines',
+            transferenciaBanco: 'Banco de Crédito del Perú',
+            transferenciaCuenta: '191-12345678-0-12',
+            transferenciaCci: '002-191-001234567801-55',
+            transferenciaTitular: 'Academia de Natación Delfines S.A.C.',
+          },
+        }),
+        'guardar los datos de pago',
+      );
+    });
+
+    // Cancelada y vencida se inscriben por recepción (la cookie del Admin): no gastan el límite de 10 envíos públicos por hora por IP, que comparten
+    // todas las inscripciones públicas de una corrida de la E2E (`crearComprobantePropio` de la 021b-1 lo necesita).
+    // Cancelada: una solicitud nueva que recepción cancela por la API (con el motivo obligatorio). Libera su reserva, así que no cuenta para el límite de reservas sin pagar.
+    await intentar('solicitud cancelada', async () => {
+      const cancelada = await inscribir(api, base.nombreCorto, 7);
+      const lista = await llamar<{ solicitudes: { id: string; codigo: string }[] }>(
+        api.get('/api/solicitudes'),
+        'solicitudes',
+      );
+      const encontrada = lista.solicitudes.find((s) => s.codigo === cancelada.codigo);
+      if (!encontrada) throw new Error('no aparece en el panel de solicitudes');
+      await llamar(
+        api.post(`/api/solicitudes/${encontrada.id}/cancelar`, {
+          data: { motivo: 'El cliente avisó que ya no asistirá' },
+        }),
+        'cancelar la solicitud',
+      );
+      datos.seguimientos.CANCELADA = cancelada;
+    });
+
+    // Vencida: una solicitud nueva con su reserva movida al pasado por SQL. La API calcula «vencida» al leer, con su reloj, que las pruebas no fijan.
+    await intentar('solicitud vencida', async () => {
+      const vencida = await inscribir(api, base.nombreCorto, 8);
+      await conLaAcademia(base.academiaId, async (cliente) => {
+        const movida = await cliente.query(
+          `UPDATE matriculas SET reserva_vence_en = now() - interval '2 hours'
+            WHERE academia_id = $1::uuid
+              AND solicitud_id = (SELECT id FROM solicitudes_inscripcion WHERE academia_id = $1::uuid AND codigo = $2)`,
+          [base.academiaId, vencida.codigo],
+        );
+        if (movida.rowCount !== 1) throw new Error('no se encontró la reserva de la solicitud');
+      });
+      datos.seguimientos.VENCIDA = vencida;
+    });
+
+    // Una cuenta recién creada por el administrador: conserva la contraseña inicial (su DNI) y el cambio obligatorio, que es lo que muestra «Cambiar contraseña» en ese modo.
+    await intentar('cuenta con cambio de contraseña obligatorio', async () => {
+      const dni = dniInventado();
+      await llamar(
+        api.post('/api/usuarios', { data: { dni, nombres: 'Rosa', apellidos: 'Quispe Mamani', rol: 'SECRETARIA' } }),
+        'crear la cuenta',
+      );
+      datos.cuentas.NUEVO = { dni };
+    });
 
     if (datos.cajaId) {
       const cajaId = datos.cajaId;
@@ -747,6 +824,27 @@ export async function sembrarCapturas(
         'registrar el cierre',
       );
       datos.cierreId = creado.cierre.id;
+    });
+  }
+
+  // Una academia creada y suspendida por el Superadmin (la fila «Suspendida» y el diálogo «Reactivar» de la plataforma).
+  if (iniciarSesionPlataforma) {
+    await intentar('academia suspendida', async () => {
+      const plataforma = await iniciarSesionPlataforma();
+      const sufijo = randomBytes(3).toString('hex');
+      const creada = await llamar<{ academia: { id: string; nombre: string } }>(
+        plataforma.post('/api/plataforma/academias', {
+          data: { nombre: `Academia Suspendida ${sufijo}`, nombreCorto: `suspendida-${sufijo}` },
+        }),
+        'crear la academia',
+      );
+      await llamar(
+        plataforma.post(`/api/plataforma/academias/${creada.academia.id}/suspender`, {
+          data: { motivo: 'Falta de pago de la mensualidad del sistema' },
+        }),
+        'suspender la academia',
+      );
+      datos.nombreAcademiaSuspendida = creada.academia.nombre;
     });
   }
 

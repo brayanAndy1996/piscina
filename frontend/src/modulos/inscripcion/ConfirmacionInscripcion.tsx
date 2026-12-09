@@ -1,7 +1,7 @@
 import { type DescuentoAplicado, puede, type RespuestaInscripcionCreada } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Aviso, ESTILO_BOTON, IconoResultado } from '../../componentes/ui';
 import { formatearFechaHora, formatearMesDesde } from '../../lib/fechas';
 import { formatearSoles } from '../../lib/dinero';
 import { frasePorTelefono } from '../../componentes/Telefono';
@@ -26,12 +26,12 @@ function BotonCopiar({ texto, etiqueta }: { texto: string; etiqueta: string }) {
         {etiqueta}
       </button>
       {estado === 'copiado' ? (
-        <span role="status" className="text-sm text-emerald-800">
+        <span role="status" className="text-sm font-medium text-exito">
           Copiado
         </span>
       ) : null}
       {estado === 'fallo' ? (
-        <span role="status" className="text-sm text-red-700">
+        <span role="status" className="text-sm font-medium text-error">
           No se pudo copiar. Selecciona el texto y cópialo.
         </span>
       ) : null}
@@ -56,8 +56,8 @@ function EnlaceDeRecepcion() {
     return null;
   }
   return (
-    <section aria-label="Recepción" className="space-y-2 rounded-xl bg-sky-50 p-4 ring-1 ring-sky-100">
-      <p className="text-slate-800">
+    <section aria-label="Recepción" className="tarjeta space-y-3 p-4">
+      <p className="text-noche">
         Inscribiste desde recepción. Para cobrar en efectivo, abre la solicitud en el panel (con la caja de hoy
         abierta).
       </p>
@@ -91,19 +91,22 @@ export function ConfirmacionInscripcion({
   const enlaceCompleto = `${window.location.origin}${solicitud.enlace}`;
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-semibold text-sky-900">Tu solicitud quedó registrada</h1>
+      <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+        <IconoResultado tipo="exito" className="size-16 shrink-0" />
+        <h1 className="titulo-pagina">Tu solicitud quedó registrada</h1>
+      </div>
       <Aviso>
         <strong>Guarda tu código y tu enlace.</strong> Son la única forma de seguir tu solicitud. No compartas el
         enlace: da acceso a tu información.
       </Aviso>
 
       {foto === 'subiendo' ? (
-        <p role="status" className="text-slate-800">
+        <p role="status" className="text-noche">
           Subiendo tu foto…
         </p>
       ) : null}
       {foto === 'cargada' ? (
-        <p role="status" className="text-emerald-800">
+        <p role="status" className="font-medium text-exito">
           Foto cargada.
         </p>
       ) : null}
@@ -114,31 +117,31 @@ export function ConfirmacionInscripcion({
         </Alerta>
       ) : null}
 
-      <section aria-label="Tu código" className="space-y-2 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-        <p className="text-sm text-slate-700">Código de la solicitud</p>
-        <p className="font-mono text-3xl font-semibold tracking-wider text-slate-900">{solicitud.codigo}</p>
+      <section aria-label="Tu código" className="tarjeta destacada space-y-2 p-4">
+        <p className="text-sm text-pizarra">Código de la solicitud</p>
+        <p className="font-mono text-3xl font-bold tracking-wider text-noche tabular-nums">{solicitud.codigo}</p>
         <BotonCopiar texto={solicitud.codigo} etiqueta="Copiar código" />
       </section>
 
-      <section aria-label="Tu enlace" className="space-y-2 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-        <p className="text-sm text-slate-700">Enlace de seguimiento</p>
-        <p className="break-all rounded-lg bg-slate-50 p-2 font-mono text-sm text-slate-900">{enlaceCompleto}</p>
+      <section aria-label="Tu enlace" className="tarjeta space-y-3 p-4">
+        <p className="text-sm text-pizarra">Enlace de seguimiento</p>
+        <p className="hundido p-3 font-mono text-sm break-all text-noche">{enlaceCompleto}</p>
         <BotonCopiar texto={enlaceCompleto} etiqueta="Copiar enlace" />
-        <Link to={solicitud.enlace} className="inline-block min-h-11 py-2 text-base text-sky-800 underline">
+        <Link to={solicitud.enlace} className={ESTILO_BOTON.secundario}>
           Ver el seguimiento de mi solicitud
         </Link>
       </section>
 
       <CuadroDeMonto cotizacion={solicitud.cotizacion} descuento={descuento} />
 
-      <p className="text-slate-800">
+      <p className="text-noche">
         Tu inscripción es para:{' '}
         <strong>{formatearMesDesde(solicitud.cotizacion.mes, solicitud.cotizacion.fechaInicio)}</strong>.
       </p>
 
       <EnlaceDeRecepcion />
 
-      <p className="text-slate-800">
+      <p className="text-noche">
         Tu cupo está reservado hasta el {formatearFechaHora(solicitud.reservaVenceEn)} (hora de Lima). Paga{' '}
         {formatearSoles(descuento ? descuento.total : solicitud.cotizacion.monto)} en recepción antes de esa hora para
         confirmar tu inscripción; si no, el cupo se libera.{frasePorTelefono(telefono)}

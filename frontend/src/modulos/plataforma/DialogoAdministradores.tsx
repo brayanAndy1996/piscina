@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoTexto, ESTILO_BOTON, Insignia, Modal } from '../../componentes/ui';
+import { Alerta, Aviso, Cargando, CampoTexto, ESTILO_BOTON, Insignia, Modal } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
 import { MENSAJE_DNI_EN_USO } from '../usuarios/mensajes';
 import {
@@ -78,16 +78,8 @@ function ListaAdministradores({ academia, aviso, alCerrar, alCrear, alRestablece
   return (
     <Modal titulo={`Administradores de ${academia.nombre}`} alCerrar={alCerrar}>
       <div className="mt-3 space-y-3">
-        {aviso ? (
-          <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900 ring-1 ring-emerald-200">
-            {aviso}
-          </p>
-        ) : null}
-        {consulta.isPending ? (
-          <p role="status" className="text-slate-600">
-            Cargando administradores…
-          </p>
-        ) : null}
+        {aviso ? <Aviso>{aviso}</Aviso> : null}
+        {consulta.isPending ? <Cargando texto="Cargando administradores…" textoVisible /> : null}
         {consulta.isError ? (
           <>
             <Alerta>{mensajeDeAdministradores(consulta.error)}</Alerta>
@@ -99,16 +91,16 @@ function ListaAdministradores({ academia, aviso, alCerrar, alCrear, alRestablece
           </>
         ) : null}
         {consulta.isSuccess && consulta.data.length === 0 ? (
-          <p className="text-slate-700">
+          <p className="text-pizarra">
             Esta academia todavía no tiene administradores. Crea el primero con «Nuevo administrador».
           </p>
         ) : null}
         {consulta.isSuccess && consulta.data.length > 0 ? (
           <ul className="space-y-3">
             {consulta.data.map((admin) => (
-              <li key={admin.id} className="rounded-xl p-3 ring-1 ring-slate-200">
+              <li key={admin.id} className="hundido p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="min-w-0 break-words font-semibold text-slate-900">
+                  <p className="min-w-0 font-semibold break-words text-noche">
                     {admin.apellidos}, {admin.nombres}
                   </p>
                   <Insignia color={admin.estado === 'INACTIVO' ? 'gris' : 'verde'}>
@@ -116,8 +108,8 @@ function ListaAdministradores({ academia, aviso, alCerrar, alCrear, alRestablece
                   </Insignia>
                   {admin.bloqueado ? <Insignia color="ambar">Bloqueado</Insignia> : null}
                 </div>
-                <p className="mt-1 text-sm text-slate-700">
-                  DNI <span className="font-mono">{admin.dni}</span>
+                <p className="mt-1 text-sm text-pizarra">
+                  DNI <span className="font-mono tabular-nums">{admin.dni}</span>
                 </p>
                 <button
                   type="button"
@@ -182,7 +174,7 @@ function FormularioNuevoAdministrador({ academia, alCerrar }: Propiedades) {
 
   return (
     <Modal titulo={`Nuevo administrador de ${academia.nombre}`} alCerrar={alCerrar}>
-      <p className="mt-2 text-slate-700">
+      <p className="mt-2 text-pizarra">
         Su contraseña inicial será su DNI y tendrá que cambiarla al entrar por primera vez.
       </p>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-4 space-y-4">
@@ -231,7 +223,7 @@ function ConfirmarRestablecer({
 
   return (
     <Modal titulo={`Restablecer contraseña de ${nombre}`} alCerrar={alCerrar}>
-      <div className="mt-2 space-y-2 text-slate-700">
+      <div className="mt-2 space-y-2 text-pizarra">
         <p>
           La nueva contraseña de {nombre} será su DNI ({administrador.dni}). Al entrar, el sistema le pedirá elegir
           otra.

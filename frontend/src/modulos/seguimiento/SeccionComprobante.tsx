@@ -64,7 +64,7 @@ function DatosDePagoDeLaAcademia({ datos, telefono }: { datos: DatosDePago | und
     datos?.transferenciaBanco || datos?.transferenciaCuenta || datos?.transferenciaCci || datos?.transferenciaTitular;
   if (!datos || (!yape && !transferencia)) {
     return (
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         La academia todavía no publicó sus datos de pago en esta página.
         {telefono ? ` Pídelos llamando al ${telefono}.` : ' Pídelos en recepción.'}
       </p>
@@ -73,53 +73,50 @@ function DatosDePagoDeLaAcademia({ datos, telefono }: { datos: DatosDePago | und
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {yape ? (
-        <section aria-label="Datos para pagar con Yape" className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100">
-          <h3 className="font-semibold text-slate-900">Yape</h3>
+        <section aria-label="Datos para pagar con Yape" className="hundido p-4">
+          <h3 className="titulo-tarjeta">Yape</h3>
           <dl className="mt-1 space-y-1 text-sm">
             {datos.yapeNumero ? (
               <div>
-                <dt className="text-slate-600">Número</dt>
-                <dd className="font-mono text-lg font-semibold text-slate-900">{datos.yapeNumero}</dd>
+                <dt className="text-pizarra">Número</dt>
+                <dd className="font-mono text-lg font-semibold text-noche tabular-nums">{datos.yapeNumero}</dd>
               </div>
             ) : null}
             {datos.yapeTitular ? (
               <div>
-                <dt className="text-slate-600">A nombre de</dt>
-                <dd className="break-words text-slate-900">{datos.yapeTitular}</dd>
+                <dt className="text-pizarra">A nombre de</dt>
+                <dd className="break-words text-noche">{datos.yapeTitular}</dd>
               </div>
             ) : null}
           </dl>
         </section>
       ) : null}
       {transferencia ? (
-        <section
-          aria-label="Datos para pagar por transferencia"
-          className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100"
-        >
-          <h3 className="font-semibold text-slate-900">Transferencia</h3>
+        <section aria-label="Datos para pagar por transferencia" className="hundido p-4">
+          <h3 className="titulo-tarjeta">Transferencia</h3>
           <dl className="mt-1 space-y-1 text-sm">
             {datos.transferenciaBanco ? (
               <div>
-                <dt className="text-slate-600">Banco</dt>
-                <dd className="break-words text-slate-900">{datos.transferenciaBanco}</dd>
+                <dt className="text-pizarra">Banco</dt>
+                <dd className="break-words text-noche">{datos.transferenciaBanco}</dd>
               </div>
             ) : null}
             {datos.transferenciaCuenta ? (
               <div>
-                <dt className="text-slate-600">Número de cuenta</dt>
-                <dd className="break-all font-mono text-slate-900">{datos.transferenciaCuenta}</dd>
+                <dt className="text-pizarra">Número de cuenta</dt>
+                <dd className="font-mono break-all text-noche tabular-nums">{datos.transferenciaCuenta}</dd>
               </div>
             ) : null}
             {datos.transferenciaCci ? (
               <div>
-                <dt className="text-slate-600">CCI</dt>
-                <dd className="break-all font-mono text-slate-900">{datos.transferenciaCci}</dd>
+                <dt className="text-pizarra">CCI</dt>
+                <dd className="font-mono break-all text-noche tabular-nums">{datos.transferenciaCci}</dd>
               </div>
             ) : null}
             {datos.transferenciaTitular ? (
               <div>
-                <dt className="text-slate-600">Titular</dt>
-                <dd className="break-words text-slate-900">{datos.transferenciaTitular}</dd>
+                <dt className="text-pizarra">Titular</dt>
+                <dd className="break-words text-noche">{datos.transferenciaTitular}</dd>
               </div>
             ) : null}
           </dl>
@@ -236,13 +233,10 @@ export function SeccionComprobante({
   };
 
   return (
-    <section
-      aria-label="Pagar con Yape o transferencia"
-      className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-    >
+    <section aria-label="Pagar con Yape o transferencia" className="tarjeta space-y-4 p-4 sm:p-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Pagar con Yape o transferencia</h2>
-        <p className="mt-1 text-sm text-slate-700">
+        <h2 className="titulo-seccion">Pagar con Yape o transferencia</h2>
+        <p className="mt-1 text-sm text-pizarra">
           Paga {formatearSoles(solicitud.monto)} a la academia con los datos de abajo y sube aquí la imagen del
           comprobante. La academia lo revisa y confirma tu inscripción.
         </p>
@@ -297,9 +291,9 @@ export function SeccionComprobante({
               etiqueta="Imagen del comprobante (cámara o galería)"
               nombre={NOMBRE_COMPROBANTE}
             />
-            <p className="mt-1 text-sm text-slate-600">JPG o PNG de hasta {FOTO_MEGABYTES_MAXIMOS} MB.</p>
+            <p className="mt-1 text-sm text-pizarra">JPG o PNG de hasta {FOTO_MEGABYTES_MAXIMOS} MB.</p>
             {faltaImagen && !elegida.foto ? (
-              <p role="alert" className="mt-1 text-sm text-red-700">
+              <p role="alert" className="mt-1 text-etiqueta font-medium text-error">
                 Elige la imagen del comprobante.
               </p>
             ) : null}

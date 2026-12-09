@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { esErrorDeApi } from '../api/cliente';
 import { MENSAJE_ACADEMIA_SUSPENDIDA, useAcademiaPublica } from '../modulos/sesion/hooks';
 import { mensajeGeneral } from '../lib/errores';
+import { llevarALaVistaEnLaVentana, useFocoDeTeclado } from '../lib/foco-a-la-vista';
 import { MarcaAcademia } from './MarcaAcademia';
 import { TelefonoAcademia } from './Telefono';
 import { Alerta, Cargando, ESTILO_BOTON } from './ui';
@@ -20,6 +21,7 @@ interface Propiedades {
  */
 export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propiedades) {
   const academia = useAcademiaPublica(nombreCorto);
+  const { alPulsarPuntero, esFocoDeTeclado } = useFocoDeTeclado();
   const columna = ancho === 'amplio' ? 'max-w-3xl' : 'max-w-xl';
 
   if (academia.isPending) {
@@ -59,7 +61,14 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
   }
 
   return (
-    <div className="min-h-screen">
+    <div
+      className="min-h-screen [--alto-barra-inferior:0px]"
+      onPointerDown={alPulsarPuntero}
+      onFocus={(evento) => {
+        // Con Tab el navegador no desplaza un campo que ya se ve en parte (cortado por abajo o bajo la barra de acciones): se lleva entero a la vista (DT-71 de 021d, como DT-55 de 021c).
+        if (esFocoDeTeclado(evento)) llevarALaVistaEnLaVentana(evento.target);
+      }}
+    >
       <header>
         <div className={`mx-auto ${columna} px-4 py-4`}>
           <MarcaAcademia nombre={academia.data.nombre}>

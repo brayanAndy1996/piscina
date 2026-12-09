@@ -16,7 +16,7 @@ import { Link, useParams } from 'react-router';
 import { ErrorDeApi, esErrorDeApi } from '../../api/cliente';
 import { MarcoPublico } from '../../componentes/MarcoPublico';
 import { frasePorTelefono } from '../../componentes/Telefono';
-import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Aviso, BarraDeAcciones, Cargando, ESTILO_BOTON } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearDiaYMes, formatearMes, mesSiguiente, nombreDelMes } from '../../lib/fechas';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
@@ -43,6 +43,7 @@ import {
   cotizacionDeMontoCambio,
   textosActualizadosDe,
 } from './errores';
+import { IndicadorDeAvance } from './IndicadorDeAvance';
 import { useCotizar, useEnviarInscripcion, useFormularioInscripcion, useMesesInscripcion } from './hooks';
 import { PasoApoderado } from './pasos/PasoApoderado';
 import { PasoDatos } from './pasos/PasoDatos';
@@ -74,11 +75,7 @@ function ContenidoInscripcion({ nombreCorto }: { nombreCorto: string }) {
 
   if (meses.data === undefined) {
     if (meses.isPending) {
-      return (
-        <p role="status" className="text-slate-600">
-          Cargando el formulario…
-        </p>
-      );
+      return <Cargando texto="Cargando el formulario…" textoVisible />;
     }
     return <ErrorDeCarga error={meses.error} reintentar={() => void meses.refetch()} />;
   }
@@ -619,11 +616,7 @@ function Asistente({
     if (consultaOferta.isError) {
       return <ErrorDeCarga error={consultaOferta.error} reintentar={recargarOferta} />;
     }
-    return (
-      <p role="status" className="text-slate-600">
-        Cargando el formulario…
-      </p>
-    );
+    return <Cargando texto="Cargando el formulario…" textoVisible />;
   }
 
   const esperandoOferta = paso === 'mes' && mesElegido !== null && oferta === undefined;
@@ -641,45 +634,23 @@ function Asistente({
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-sky-900">Inscripción</h1>
-        <p className="mt-1 text-slate-700">Completa los pasos para reservar tu lugar en la academia.</p>
-        <p className="mt-1 text-sm text-slate-700">
+        <h1 className="titulo-pagina">Inscripción</h1>
+        <p className="mt-1 text-noche">Completa los pasos para reservar tu lugar en la academia.</p>
+        <p className="mt-1 text-sm text-pizarra">
           ¿Ya te inscribiste?{' '}
-          <Link to={`/a/${encodeURIComponent(nombreCorto)}/solicitud`} className="text-sky-800 underline">
+          <Link
+            to={`/a/${encodeURIComponent(nombreCorto)}/solicitud`}
+            className="font-semibold text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro"
+          >
             Consulta tu solicitud
           </Link>
         </p>
       </div>
 
-      <nav aria-label="Avance de la inscripción" className="space-y-2">
-        <p className="text-sm font-medium text-slate-800">
-          Paso {indice + 1} de {pasos.length}
-        </p>
-        <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-sky-100">
-          <div
-            className="h-full rounded-full bg-sky-700"
-            style={{ width: `${((indice + 1) / pasos.length) * 100}%` }}
-          />
-        </div>
-        <ol className="hidden flex-wrap gap-x-4 gap-y-1 text-sm sm:flex">
-          {pasos.map((nombre, posicion) => (
-            <li
-              key={nombre}
-              aria-current={nombre === paso ? 'step' : undefined}
-              className={nombre === paso ? 'font-semibold text-sky-900' : 'text-slate-600'}
-            >
-              {posicion + 1}. {ETIQUETA_PASO[nombre]}
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <IndicadorDeAvance pasos={pasos} paso={paso} />
 
-      <form
-        onSubmit={alEnviarForm}
-        noValidate
-        className="space-y-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-      >
-        <h2 ref={encabezado} tabIndex={-1} className="text-xl font-semibold text-slate-900 outline-none">
+      <form onSubmit={alEnviarForm} noValidate className="seccion space-y-5 p-4 sm:p-6">
+        <h2 ref={encabezado} tabIndex={-1} className="titulo-seccion outline-none">
           {ETIQUETA_PASO[paso]}
         </h2>
 
@@ -688,50 +659,69 @@ function Asistente({
         <fieldset disabled={ocupado} className="min-w-0 space-y-5">
           <legend className="sr-only">{ETIQUETA_PASO[paso]}</legend>
           {paso === 'mes' ? (
-            <PasoMes
-              meses={meses}
-              valor={mesElegido ?? ''}
-              alElegir={elegirMes}
-              error={mensajeDeError(form.formState.errors, 'inscripcion.mes')}
-              oferta={{
-                cargando: esperandoOferta && !consultaOferta.isError,
-                error: mesElegido !== null && consultaOferta.isError ? textoDeErrorDeCarga(consultaOferta.error) : null,
-                reintentar: recargarOferta,
-              }}
-            />
+            <div className="animate-entrar">
+              <PasoMes
+                meses={meses}
+                valor={mesElegido ?? ''}
+                alElegir={elegirMes}
+                error={mensajeDeError(form.formState.errors, 'inscripcion.mes')}
+                oferta={{
+                  cargando: esperandoOferta && !consultaOferta.isError,
+                  error:
+                    mesElegido !== null && consultaOferta.isError ? textoDeErrorDeCarga(consultaOferta.error) : null,
+                  reintentar: recargarOferta,
+                }}
+              />
+            </div>
           ) : null}
-          {paso === 'datos' ? <PasoDatos form={form} /> : null}
-          {paso === 'ficha' ? <PasoFicha form={form} /> : null}
-          {paso === 'apoderado' ? <PasoApoderado form={form} /> : null}
+          {paso === 'datos' ? (
+            <div className="animate-entrar">
+              <PasoDatos form={form} />
+            </div>
+          ) : null}
+          {paso === 'ficha' ? (
+            <div className="animate-entrar">
+              <PasoFicha form={form} />
+            </div>
+          ) : null}
+          {paso === 'apoderado' ? (
+            <div className="animate-entrar">
+              <PasoApoderado form={form} />
+            </div>
+          ) : null}
           {paso === 'plan' && oferta ? (
-            <>
+            <div className="animate-entrar space-y-5">
               {conElegirMes ? (
-                <p className="text-sm text-slate-700">Los planes y los cupos son de {formatearMes(oferta.mes)}.</p>
+                <p className="text-sm text-pizarra">Los planes y los cupos son de {formatearMes(oferta.mes)}.</p>
               ) : null}
               <PasoPlan form={form} oferta={oferta} llenas={llenas} />
-            </>
+            </div>
           ) : null}
           {paso === 'foto' ? (
-            <PasoFoto foto={fotoElegida.foto} aviso={fotoElegida.aviso} alElegir={fotoElegida.elegir} />
+            <div className="animate-entrar">
+              <PasoFoto foto={fotoElegida.foto} aviso={fotoElegida.aviso} alElegir={fotoElegida.elegir} />
+            </div>
           ) : null}
           {paso === 'resumen' && cotizacion && plan && textosVigentes && nivelValido(nivel) ? (
-            <PasoResumen
-              form={form}
-              nombreCompleto={`${getValues('alumno.nombres').trim()} ${getValues('alumno.apellidos').trim()}`}
-              nivel={nivel}
-              plan={plan}
-              clases={elegidas}
-              cotizacion={cotizacion}
-              descuento={descuento}
-              codigo={{
-                ocupado: cotizar.isPending || enviar.isPending,
-                error: errorCodigo,
-                alAplicar: aplicarCodigo,
-                alQuitar: quitarCodigo,
-              }}
-              menor={menor}
-              textos={textosVigentes.textos}
-            />
+            <div className="animate-entrar">
+              <PasoResumen
+                form={form}
+                nombreCompleto={`${getValues('alumno.nombres').trim()} ${getValues('alumno.apellidos').trim()}`}
+                nivel={nivel}
+                plan={plan}
+                clases={elegidas}
+                cotizacion={cotizacion}
+                descuento={descuento}
+                codigo={{
+                  ocupado: cotizar.isPending || enviar.isPending,
+                  error: errorCodigo,
+                  alAplicar: aplicarCodigo,
+                  alQuitar: quitarCodigo,
+                }}
+                menor={menor}
+                textos={textosVigentes.textos}
+              />
+            </div>
           ) : null}
         </fieldset>
 
@@ -744,8 +734,11 @@ function Asistente({
               </button>
             ) : null}
             {error.conConsulta ? (
-              <p className="text-sm text-slate-700">
-                <Link to={`/a/${encodeURIComponent(nombreCorto)}/solicitud`} className="text-sky-800 underline">
+              <p className="text-sm text-pizarra">
+                <Link
+                  to={`/a/${encodeURIComponent(nombreCorto)}/solicitud`}
+                  className="font-semibold text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro"
+                >
                   Consultar mi solicitud con el código y mi DNI
                 </Link>
               </p>
@@ -753,7 +746,7 @@ function Asistente({
           </div>
         ) : null}
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+        <BarraDeAcciones className="justify-between">
           {indice > 0 ? (
             <button
               type="button"
@@ -762,21 +755,21 @@ function Asistente({
                 const anterior = pasos[indice - 1];
                 if (anterior) irA(anterior);
               }}
-              className={ESTILO_BOTON.secundario}
+              className={`${ESTILO_BOTON.secundario} max-sm:flex-1`}
             >
               Atrás
             </button>
           ) : (
-            <span />
+            <span className="max-sm:hidden" />
           )}
           <button
             type="submit"
             disabled={ocupado || (esperandoOferta && !consultaOferta.isError)}
-            className={ESTILO_BOTON.primario}
+            className={`${ESTILO_BOTON.primario} max-sm:flex-1`}
           >
             {etiquetaBoton}
           </button>
-        </div>
+        </BarraDeAcciones>
       </form>
     </div>
   );

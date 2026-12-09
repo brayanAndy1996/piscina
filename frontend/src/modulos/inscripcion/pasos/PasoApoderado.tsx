@@ -6,11 +6,11 @@ import { type FormularioInscripcion, propiedadesDe } from './comun';
 export function PasoApoderado({ form }: { form: FormularioInscripcion }) {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         La persona que se inscribe es menor de 18 años: necesitamos los datos de su padre, madre o apoderado, que es
         quien acepta los consentimientos.
       </p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <CampoTexto etiqueta="Nombres del apoderado" autoComplete="off" {...propiedadesDe(form, 'apoderado.nombres')} />
         <CampoTexto
           etiqueta="Apellidos del apoderado"

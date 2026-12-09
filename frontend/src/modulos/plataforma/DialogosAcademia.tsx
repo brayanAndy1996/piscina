@@ -36,7 +36,7 @@ export function DialogoSuspender({ academia, alCerrar }: Propiedades) {
 
   return (
     <Modal titulo={`Suspender ${academia.nombre}`} alCerrar={alCerrar}>
-      <p className="mt-2 text-slate-700">
+      <p className="mt-2 text-pizarra">
         Mientras esté suspendida, sus usuarios no podrán entrar y su página pública dejará de estar disponible.
       </p>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-4 space-y-4">
@@ -82,7 +82,7 @@ export function DialogoReactivar({ academia, alCerrar }: Propiedades) {
 
   return (
     <Modal titulo={`Reactivar ${academia.nombre}`} alCerrar={alCerrar}>
-      <p className="mt-2 text-slate-700">La academia volverá a estar activa y sus usuarios podrán entrar de nuevo.</p>
+      <p className="mt-2 text-pizarra">La academia volverá a estar activa y sus usuarios podrán entrar de nuevo.</p>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-4 space-y-4">
         <CampoTexto
           etiqueta="Motivo (opcional)"

@@ -29,6 +29,7 @@ export {
   ScanLine,
   Settings,
   TrendingUp,
+  TriangleAlert,
   UserPlus,
   UserRound,
   UsersRound,

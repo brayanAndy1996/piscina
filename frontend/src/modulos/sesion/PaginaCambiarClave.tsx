@@ -70,15 +70,15 @@ export function PaginaCambiarClave() {
     erroresPorCampo(cambiar.error).length === 0;
 
   return (
-    <section className="mx-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-sm ring-1 ring-sky-100 sm:p-8">
-      <h1 className="text-2xl font-semibold text-slate-900">Cambiar contraseña</h1>
+    <section className="seccion mx-auto w-full max-w-md p-6 sm:p-8">
+      <h1 className="titulo-pagina">Cambiar contraseña</h1>
       {obligatorio ? (
-        <p className="mt-2 text-slate-700">
+        <p className="mt-2 text-noche">
           Es tu primer ingreso o tu contraseña fue restablecida. Para seguir, elige una contraseña nueva. Tu contraseña
           actual es tu DNI.
         </p>
       ) : (
-        <p className="mt-2 text-slate-700">Elige una contraseña nueva para tu cuenta.</p>
+        <p className="mt-2 text-noche">Elige una contraseña nueva para tu cuenta.</p>
       )}
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-6 space-y-4">
         <CampoTexto

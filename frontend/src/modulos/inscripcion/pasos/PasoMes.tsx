@@ -1,5 +1,5 @@
 import type { MesesInscripcion } from '@aquagestion/contratos';
-import { Alerta, ESTILO_BOTON } from '../../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON } from '../../../componentes/ui';
 import { capitalizar, formatearDiaYMes, formatearMes, nombreDelMes } from '../../../lib/fechas';
 
 interface Propiedades {
@@ -35,12 +35,12 @@ export function PasoMes({ meses, valor, alElegir, error, oferta }: Propiedades) 
   return (
     <div className="space-y-4">
       <fieldset className="min-w-0" aria-describedby={error ? 'error-mes' : undefined}>
-        <legend className="text-sm font-medium text-slate-800">Elige desde cuándo empiezas</legend>
+        <legend className="text-etiqueta font-semibold text-noche">Elige desde cuándo empiezas</legend>
         <div className="mt-1 space-y-2">
           {opciones.map((opcion) => (
             <label
               key={opcion.mes}
-              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-base text-slate-900 ring-1 ring-slate-300 has-[:checked]:ring-2 has-[:checked]:ring-sky-700"
+              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-borde-suave bg-superficie p-3 text-base text-noche has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo"
             >
               <input
                 type="radio"
@@ -48,22 +48,22 @@ export function PasoMes({ meses, valor, alElegir, error, oferta }: Propiedades) 
                 value={opcion.mes}
                 checked={valor === opcion.mes}
                 onChange={() => alElegir(opcion.mes)}
-                className="mt-1 size-5 shrink-0 accent-sky-700"
+                className="mt-1 size-5 shrink-0 accent-aqua-profundo"
               />
               <span className="min-w-0">
-                <span className="block font-medium">{opcion.titulo}</span>
-                <span className="block text-sm text-slate-700">{opcion.detalle}</span>
+                <span className="titulo-tarjeta block">{opcion.titulo}</span>
+                <span className="block text-sm text-pizarra">{opcion.detalle}</span>
               </span>
             </label>
           ))}
         </div>
         {error ? (
-          <p id="error-mes" role="alert" className="mt-1 text-sm text-red-700">
+          <p id="error-mes" role="alert" className="mt-1 text-etiqueta font-medium text-error">
             {error}
           </p>
         ) : null}
       </fieldset>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-pizarra">
         Puedes elegir {nombreDelMes(siguiente.mes)} hasta el {formatearDiaYMes(siguiente.inscripcionHasta)}.
       </p>
       {oferta.error ? (
@@ -74,9 +74,7 @@ export function PasoMes({ meses, valor, alElegir, error, oferta }: Propiedades) 
           </button>
         </div>
       ) : oferta.cargando ? (
-        <p role="status" className="text-sm text-slate-700">
-          Cargando los planes y los cupos de ese mes…
-        </p>
+        <Cargando texto="Cargando los planes y los cupos de ese mes…" textoVisible />
       ) : null}
     </div>
   );

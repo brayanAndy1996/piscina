@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
-import { esperaSegunRetryAfter } from '../ayudas-caja';
+import { dniInventado, esperaSegunRetryAfter, pulsarIngresar } from '../ayudas-caja';
+import { SUPERADMIN_E2E } from '../datos-e2e';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
 import {
@@ -18,6 +19,22 @@ import {
   type Recepcion,
   sembrarRecepcion,
 } from '../utilidades/sembrar-recepcion';
+import {
+  cabeceraDeCookie,
+  conCookieDeRecepcion,
+  conDosMeses,
+  ESTADOS_DE_SEGUIMIENTO,
+  encabezadoDelPaso,
+  esperarElPaso,
+  exigirDatosDeLa021d,
+  llenarElPaso,
+  type PasoDeInscripcion,
+  type PersonaDeLaInscripcion,
+  pasarAlPaso,
+  pasosDelRecorrido,
+  sembrarAcademiaSuspendida,
+  TITULO_DEL_ESTADO,
+} from '../utilidades/sembrar-021d';
 
 // Historia 021 (diseño visual), entrega 021a, criterio 48: pruebas no protegidas del marco, el menú y la base visual con un navegador real y `axe`
 // (DT-12). Cubre los criterios 2 (fuente propia), 36 (movimiento reducido), 38 (contraste), 39 (foco visible), 40 (controles de 44 px), 42 (sin
@@ -2304,7 +2321,8 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     await abrirPantalla(page, '/panel/asistencia', 360);
     await abrirElDialogoDeAutorizar(page, contexto021c());
     const dialogo = page.getByRole('dialog', { name: 'Autorizar asistencia fuera de horario' });
-    await expect(dialogo.getByText(/Nivel Básico/)).toBeVisible();
+    // La línea de la clase (hora y nivel); la del alumno también puede decir «Nivel Básico», según la hora a la que corra la prueba.
+    await expect(dialogo.getByText(/\d{2}:\d{2} a \d{2}:\d{2} · Nivel Básico/)).toBeVisible();
     await dialogo
       .getByRole('button', { name: /^(Cancelar|Cerrar)$/ })
       .first()
@@ -2410,8 +2428,14 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     await page.getByRole('link', { name: 'Mi asistencia', exact: true }).click();
     await expect(page).toHaveURL(/\/panel#mi-asistencia$/);
     await expect(page.locator('#mi-asistencia')).toBeFocused({ timeout: 15_000 });
-    const caja = (await cajaDe(page, 'mi-asistencia'))!;
-    expect(caja.arriba).toBeLessThan(caja.barraArriba);
+    // Lo de arriba (la tarjeta del carnet) puede terminar de cargar después del foco; la página vuelve a alinear la sección, así que se espera
+    // a que quede por encima de la barra en vez de medir una sola vez (falló así en la CI de Linux).
+    await expect
+      .poll(async () => {
+        const caja = (await cajaDe(page, 'mi-asistencia'))!;
+        return caja.arriba < caja.barraArriba;
+      })
+      .toBe(true);
     await page.close();
   });
 
@@ -2460,3 +2484,649 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     });
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+// Entrega 021d (spec-021d, criterios 152 a 156 y 158; DT-69): páginas públicas, ingreso, cambiar contraseña, inscripción, seguimiento y plataforma.
+//
+// Parte de la academia de recepción (la misma de las 021b y 021c, que ya trae una solicitud en cada estado del seguimiento, los datos de pago, el código VERANO10 y una cuenta
+// recién creada con el cambio de contraseña obligatorio) y le suma una academia suspendida. Los límites de la API pública (por conexión: 10 envíos de inscripción por hora y
+// 10 consultas de seguimiento por minuto, entre otros) no dan para medir cada pantalla en tres anchos, así que las páginas públicas mandan sus peticiones de `/api/a/**` con la
+// cookie de recepción (`conCookieDeRecepcion`): la página sigue sin sesión y la API no las cuenta. El ingreso con error no usa esa cookie.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+
+test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y plataforma (criterios 152 a 156)', () => {
+  let recepcion: Recepcion;
+  let suspendida: { nombre: string; nombreCorto: string };
+  let publicoApi: APIRequestContext;
+  const contextos = new Map<string, BrowserContext>();
+  let cookieDeRecepcion = '';
+  let origen = '';
+  const abiertos: BrowserContext[] = [];
+
+  test.beforeAll(async ({ browser, baseURL, playwright }, testInfo) => {
+    testInfo.setTimeout(300_000);
+    origen = new URL(baseURL ?? 'http://127.0.0.1').origin;
+    publicoApi = await playwright.request.newContext({ baseURL });
+    const guardada = leerSiembra<{ recepcion: Recepcion; sesiones: Record<string, EstadoDeSesion> }>('recepcion');
+    if (guardada) {
+      recepcion = guardada.recepcion;
+      for (const [dni, estado] of Object.entries(guardada.sesiones)) {
+        contextos.set(dni, await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: estado }));
+      }
+    } else {
+      const entrar = async (nombreCorto: string, dni: string): Promise<APIRequestContext> => {
+        const existente = contextos.get(dni);
+        if (existente) return existente.request;
+        const contexto = await abrirSesion(browser, baseURL, nombreCorto, dni);
+        contextos.set(dni, contexto);
+        return contexto.request;
+      };
+      recepcion = await sembrarRecepcion(publicoApi, entrar);
+      await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.ADMIN.dni);
+      await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.SECRETARIA.dni);
+      const estados: Record<string, EstadoDeSesion> = {};
+      for (const rol of ROLES_DE_RECEPCION) {
+        const dni = recepcion.datos.cuentas[rol].dni;
+        estados[dni] = await contextos.get(dni)!.storageState();
+      }
+      guardarSiembra('recepcion', { recepcion, sesiones: estados });
+    }
+    exigirDatosDeLa021d(recepcion);
+    cookieDeRecepcion = cabeceraDeCookie(await contextos.get(recepcion.datos.cuentas.ADMIN.dni)!.storageState());
+
+    const propia = leerSiembra<{ suspendida: typeof suspendida; sesiones: Record<string, EstadoDeSesion> }>('021d');
+    if (propia) {
+      suspendida = propia.suspendida;
+      for (const [clave, estado] of Object.entries(propia.sesiones)) {
+        contextos.set(clave, await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: estado }));
+      }
+      return;
+    }
+    // El Superadmin entra por la API de la plataforma (su ingreso tiene su propio contador de 10 por minuto) y crea la academia suspendida.
+    const superadmin = await browser.newContext(opcionesDeContexto(baseURL));
+    for (let intento = 0; intento < 2; intento += 1) {
+      const respuesta = await superadmin.request.post('/api/plataforma/sesion', {
+        data: { correo: SUPERADMIN_E2E.correo, clave: SUPERADMIN_E2E.clave },
+      });
+      if (respuesta.status() === 429) {
+        await new Promise((resolver) =>
+          setTimeout(resolver, esperaSegunRetryAfter(respuesta.headers()['retry-after'])),
+        );
+        continue;
+      }
+      expect(respuesta.ok(), `ingreso del Superadmin: ${respuesta.status()}`).toBe(true);
+      break;
+    }
+    suspendida = await sembrarAcademiaSuspendida(superadmin.request);
+    contextos.set('SUPERADMIN', superadmin);
+    const nuevo = await abrirSesion(browser, baseURL, recepcion.datos.nombreCorto, recepcion.datos.cuentas.NUEVO.dni);
+    contextos.set('NUEVO', nuevo);
+    guardarSiembra('021d', {
+      suspendida,
+      sesiones: { SUPERADMIN: await superadmin.storageState(), NUEVO: await nuevo.storageState() },
+    });
+  });
+
+  test.afterEach(async () => {
+    for (const contexto of abiertos.splice(0)) await contexto.close().catch(() => undefined);
+  });
+
+  test.afterAll(async () => {
+    for (const contexto of contextos.values()) await contexto.close().catch(() => undefined);
+    await publicoApi?.dispose().catch(() => undefined);
+  });
+
+  const nombreCorto = () => recepcion.datos.nombreCorto;
+  const rutaDeInscripcion = () => `/a/${nombreCorto()}/inscripcion`;
+
+  interface PaginaPublica {
+    page: Page;
+    /** Las peticiones del navegador que no fueron a este origen (la prueba espera que no haya ninguna). */
+    ajenas: string[];
+  }
+
+  /** Una página de un visitante sin sesión (contexto nuevo, movimiento reducido), con la cookie de recepción en sus peticiones de `/api/a/**` salvo que no se pida. */
+  async function paginaPublica(
+    browser: import('@playwright/test').Browser,
+    baseURL: string | undefined,
+    opciones: { cookie?: boolean; dosMeses?: boolean } = {},
+  ): Promise<PaginaPublica> {
+    const contexto = await browser.newContext(opcionesDeContexto(baseURL));
+    abiertos.push(contexto);
+    const ajenas: string[] = [];
+    contexto.on('request', (peticion) => {
+      const direccion = new URL(peticion.url());
+      if (['data:', 'blob:', 'about:'].includes(direccion.protocol)) return;
+      if (direccion.origin !== origen) ajenas.push(peticion.url());
+    });
+    const page = await contexto.newPage();
+    if (opciones.cookie ?? true) await conCookieDeRecepcion(page, cookieDeRecepcion);
+    if (opciones.dosMeses) await conDosMeses(page, cookieDeRecepcion);
+    return { page, ajenas };
+  }
+
+  /** Una página de una de las sesiones guardadas (`SUPERADMIN`, `NUEVO` o el DNI de recepción). */
+  async function paginaConSesion(clave: string): Promise<Page> {
+    const contexto = contextos.get(clave);
+    if (!contexto) throw new Error(`no hay sesión de ${clave}`);
+    const page = await contexto.newPage();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    return page;
+  }
+
+  /**
+   * `revisarZona` empieza su recorrido con Tab desde `main`, que en las páginas públicas no es enfocable: con el foco en el `h2` del paso o en el campo con error, Tab no
+   * vuelve a los controles de arriba. Se le da a `main` un `tabindex="-1"` (no entra en el orden de Tab ni cambia ningún control) y se lleva el foco ahí antes de medir.
+   */
+  async function medir(page: Page, zona: string, etiqueta: string) {
+    if (zona === 'main') {
+      await page.evaluate(() => {
+        const principal = document.querySelector('main');
+        if (!principal) return;
+        if (!principal.hasAttribute('tabindex')) principal.setAttribute('tabindex', '-1');
+        principal.focus();
+      });
+    }
+    await revisarZona(page, zona, etiqueta);
+  }
+
+  const solicitudEn = (estado: (typeof ESTADOS_DE_SEGUIMIENTO)[number]) => recepcion.datos.seguimientos[estado]!;
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Páginas públicas y de ingreso: axe, 44 px, anillo de 3 px, sin desborde, sin animaciones y todas las peticiones al mismo origen (criterios 152 a 156).
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  interface PantallaPublica {
+    nombre: string;
+    ruta: () => string;
+    /** Llegar al estado de la pantalla (una consulta hecha, un error a la vista) y esperar a que esté completa. */
+    preparar: (page: Page) => Promise<void>;
+    cookie?: boolean;
+  }
+
+  const titulo1 = (nombre: string | RegExp) => async (page: Page) => {
+    await expect(page.getByRole('heading', { level: 1, name: nombre })).toBeVisible({ timeout: 15_000 });
+  };
+
+  async function consultarPorCodigo(page: Page, estado: (typeof ESTADOS_DE_SEGUIMIENTO)[number], conDniAjeno: boolean) {
+    const solicitud = solicitudEn(estado);
+    await page.getByLabel('Código de la solicitud').fill(solicitud.codigo);
+    await page.getByLabel('DNI', { exact: true }).fill(conDniAjeno ? dniInventado() : solicitud.dni);
+    await page.getByRole('button', { name: 'Consultar', exact: true }).click({ timeout: 5000 });
+    if (conDniAjeno) {
+      await expect(
+        page.getByRole('alert').filter({ hasText: 'No encontramos una solicitud con ese código y ese DNI' }),
+      ).toBeVisible({ timeout: 15_000 });
+    } else {
+      await expect(page.getByRole('article', { name: 'Tu solicitud' })).toBeVisible({ timeout: 15_000 });
+    }
+  }
+
+  const PANTALLAS_PUBLICAS: readonly PantallaPublica[] = [
+    { nombre: 'inicio', ruta: () => '/', preparar: titulo1('AquaGestión') },
+    { nombre: 'página no encontrada', ruta: () => '/esta-pagina-no-existe', preparar: titulo1(/./) },
+    { nombre: 'ingreso de la academia', ruta: () => `/a/${nombreCorto()}/ingresar`, preparar: titulo1(/./) },
+    {
+      nombre: 'ingreso de una academia suspendida',
+      ruta: () => `/a/${suspendida.nombreCorto}/ingresar`,
+      preparar: titulo1(/./),
+    },
+    {
+      // Credenciales que no existen: un solo intento fallido, sin tocar ninguna cuenta real y sin la cookie de recepción.
+      nombre: 'ingreso de la academia con un error',
+      ruta: () => `/a/${nombreCorto()}/ingresar`,
+      cookie: false,
+      preparar: async (page) => {
+        await page.getByLabel('DNI', { exact: true }).fill(dniInventado());
+        await page.getByLabel('Contraseña', { exact: true }).fill('Clave-incorrecta-123');
+        await pulsarIngresar(page);
+        await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 10_000 });
+      },
+    },
+    { nombre: 'ingreso de la plataforma', ruta: () => '/plataforma/ingresar', preparar: titulo1(/./) },
+    {
+      nombre: 'ingreso de la plataforma con un error',
+      ruta: () => '/plataforma/ingresar',
+      preparar: async (page) => {
+        await page.getByLabel('Correo').fill('nadie@ejemplo.pe');
+        await page.getByLabel('Contraseña', { exact: true }).fill('Clave-incorrecta-123');
+        await pulsarIngresar(page);
+        await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 10_000 });
+      },
+    },
+    {
+      nombre: 'inscripción (primer paso)',
+      ruta: rutaDeInscripcion,
+      preparar: async (page) => {
+        await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByRole('navigation', { name: 'Avance de la inscripción' })).toBeVisible();
+      },
+    },
+    {
+      nombre: 'consulta de la solicitud',
+      ruta: () => `/a/${nombreCorto()}/solicitud`,
+      preparar: titulo1('Consulta tu solicitud'),
+    },
+    {
+      nombre: 'consulta con la vista reducida (solicitud cancelada)',
+      ruta: () => `/a/${nombreCorto()}/solicitud`,
+      preparar: (page) => consultarPorCodigo(page, 'CANCELADA', false),
+    },
+    {
+      nombre: 'consulta con un DNI que no es el de la solicitud',
+      ruta: () => `/a/${nombreCorto()}/solicitud`,
+      preparar: (page) => consultarPorCodigo(page, 'CANCELADA', true),
+    },
+    {
+      nombre: 'seguimiento con un enlace que no existe',
+      ruta: () => `/a/${nombreCorto()}/solicitud/token-que-no-existe`,
+      preparar: async (page) => {
+        await expect(
+          page.getByRole('alert').filter({ hasText: 'No encontramos una solicitud con ese enlace' }),
+        ).toBeVisible({ timeout: 15_000 });
+      },
+    },
+  ];
+
+  test.describe('pantallas públicas y de ingreso: axe, 44 px, foco de 3 px, sin desborde, sin animaciones y mismo origen', () => {
+    for (const pantalla of PANTALLAS_PUBLICAS) {
+      for (const ancho of ANCHOS) {
+        test(`${pantalla.nombre} a ${ancho} px`, async ({ browser, baseURL }) => {
+          // El ingreso con un error cuenta contra el límite de 10 por minuto: si lo alcanza, `pulsarIngresar` espera la ventana.
+          test.setTimeout(120_000);
+          const { page, ajenas } = await paginaPublica(browser, baseURL, { cookie: pantalla.cookie });
+          await abrir(page, pantalla.ruta(), ancho);
+          await pantalla.preparar(page);
+          await medir(page, 'main', `${pantalla.nombre} · ${ancho} px`);
+          expect(ajenas, `${pantalla.nombre} · ${ancho} px: peticiones a otro origen`).toEqual([]);
+        });
+      }
+    }
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // El seguimiento en cada estado alcanzado: las mismas comprobaciones y, además, el token no está a la vista y la página declara `no-referrer` (criterio 156).
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Las partes de la página donde el token no puede aparecer: texto, título, atributos `title` y `aria-label`, almacenamiento y cookies. */
+  async function dondeApareceElToken(page: Page, token: string): Promise<string[]> {
+    const enLaPagina = await page.evaluate((buscado) => {
+      const donde: string[] = [];
+      if (document.body.innerText.includes(buscado)) donde.push('el texto de la página');
+      if (document.title.includes(buscado)) donde.push('el título');
+      for (const e of document.querySelectorAll('[title], [aria-label]')) {
+        const texto = `${e.getAttribute('title') ?? ''} ${e.getAttribute('aria-label') ?? ''}`;
+        if (texto.includes(buscado)) donde.push(`un atributo de <${e.tagName.toLowerCase()}>`);
+      }
+      const almacenes: [string, Storage][] = [
+        ['localStorage', localStorage],
+        ['sessionStorage', sessionStorage],
+      ];
+      for (const [nombre, almacen] of almacenes) {
+        for (let i = 0; i < almacen.length; i += 1) {
+          const clave = almacen.key(i) ?? '';
+          if (clave.includes(buscado) || (almacen.getItem(clave) ?? '').includes(buscado)) donde.push(nombre);
+        }
+      }
+      if (document.cookie.includes(buscado)) donde.push('document.cookie');
+      return donde;
+    }, token);
+    const cookies = await page.context().cookies();
+    if (cookies.some((cookie) => cookie.name.includes(token) || cookie.value.includes(token)))
+      enLaPagina.push('las cookies');
+    return enLaPagina;
+  }
+
+  test.describe('seguimiento en cada estado: pantalla, token fuera de la vista y no-referrer', () => {
+    for (const estado of ESTADOS_DE_SEGUIMIENTO) {
+      for (const ancho of ANCHOS) {
+        test(`${estado} a ${ancho} px`, async ({ browser, baseURL }) => {
+          const solicitud = solicitudEn(estado);
+          const { page, ajenas } = await paginaPublica(browser, baseURL);
+          await abrir(page, `/a/${nombreCorto()}/solicitud/${solicitud.token}`, ancho);
+          const vista = page.getByRole('article', { name: 'Tu solicitud' });
+          await expect(vista).toBeVisible({ timeout: 15_000 });
+          await expect(vista.getByText(TITULO_DEL_ESTADO[estado], { exact: true }).first()).toBeVisible();
+          await medir(page, 'main', `seguimiento ${estado} · ${ancho} px`);
+          expect(
+            await dondeApareceElToken(page, solicitud.token),
+            `seguimiento ${estado}: dónde aparece el token`,
+          ).toEqual([]);
+          await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
+          expect(new URL(page.url()).search, 'la dirección no lleva el token como búsqueda').toBe('');
+          expect(ajenas, `seguimiento ${estado} · ${ancho} px: peticiones a otro origen`).toEqual([]);
+        });
+      }
+    }
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Cambiar contraseña: obligatorio (cuenta recién creada) y voluntario (administrador).
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test.describe('cambiar contraseña: obligatorio y voluntario', () => {
+    const CASOS = [
+      { nombre: 'obligatorio (cuenta nueva)', sesion: () => 'NUEVO' },
+      { nombre: 'voluntario (administrador)', sesion: () => recepcion.datos.cuentas.ADMIN.dni },
+    ] as const;
+    for (const caso of CASOS) {
+      for (const ancho of ANCHOS) {
+        test(`${caso.nombre} a ${ancho} px`, async () => {
+          const page = await paginaConSesion(caso.sesion());
+          await abrir(page, '/cambiar-clave', ancho);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await medir(page, 'main', `cambiar contraseña ${caso.nombre} · ${ancho} px`);
+          await page.close();
+        });
+      }
+    }
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Plataforma: la lista de academias y sus seis diálogos, abiertos sin enviar.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Espera a que el diálogo con ese nombre esté a la vista y haya terminado de cargar lo suyo. */
+  async function esperarElDialogo(page: Page, nombre: string | RegExp) {
+    await expect(page.getByRole('dialog', { name: nombre })).toBeVisible({ timeout: 10_000 });
+    await page.waitForFunction(
+      (selector) => {
+        const abierto = document.querySelector(selector);
+        return abierto !== null && !/Cargando|Revisando|Calculando|Consultando/.test(abierto.textContent ?? '');
+      },
+      DIALOGO,
+      { timeout: 15_000 },
+    );
+  }
+
+  interface DialogoDePlataforma {
+    nombre: string;
+    abrir: (page: Page) => Promise<void>;
+  }
+
+  const nombreDeLaAcademia = () => recepcion.datos.nombreAcademia;
+
+  async function abrirAdministradores(page: Page) {
+    await page
+      .getByRole('button', { name: `Administradores de ${nombreDeLaAcademia()}`, exact: true })
+      .click({ timeout: 8000 });
+    await esperarElDialogo(page, `Administradores de ${nombreDeLaAcademia()}`);
+    await expect(
+      page
+        .getByRole('dialog')
+        .getByRole('button', { name: /^Restablecer contraseña de / })
+        .first(),
+    ).toBeVisible({
+      timeout: 10_000,
+    });
+  }
+
+  const DIALOGOS_DE_PLATAFORMA: readonly DialogoDePlataforma[] = [
+    {
+      nombre: 'nueva academia',
+      abrir: async (page) => {
+        await page.getByRole('button', { name: 'Nueva academia', exact: true }).first().click({ timeout: 8000 });
+        await esperarElDialogo(page, /./);
+      },
+    },
+    {
+      nombre: 'suspender',
+      abrir: async (page) => {
+        await page
+          .getByRole('button', { name: `Suspender ${nombreDeLaAcademia()}`, exact: true })
+          .click({ timeout: 8000 });
+        await esperarElDialogo(page, `Suspender ${nombreDeLaAcademia()}`);
+      },
+    },
+    {
+      nombre: 'reactivar',
+      abrir: async (page) => {
+        await page
+          .getByRole('button', { name: `Reactivar ${suspendida.nombre}`, exact: true })
+          .click({ timeout: 8000 });
+        await esperarElDialogo(page, `Reactivar ${suspendida.nombre}`);
+      },
+    },
+    { nombre: 'administradores', abrir: abrirAdministradores },
+    {
+      nombre: 'nuevo administrador',
+      abrir: async (page) => {
+        await abrirAdministradores(page);
+        await page.getByRole('button', { name: 'Nuevo administrador', exact: true }).click({ timeout: 5000 });
+        await esperarElDialogo(page, `Nuevo administrador de ${nombreDeLaAcademia()}`);
+      },
+    },
+    {
+      nombre: 'restablecer contraseña',
+      abrir: async (page) => {
+        await abrirAdministradores(page);
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: /^Restablecer contraseña de / })
+          .first()
+          .click({ timeout: 5000 });
+        await esperarElDialogo(page, /^Restablecer contraseña de /);
+      },
+    },
+  ];
+
+  test.describe('plataforma: lista de academias y diálogos abiertos (sin enviar)', () => {
+    for (const ancho of ANCHOS) {
+      test(`lista de academias a ${ancho} px`, async () => {
+        const page = await paginaConSesion('SUPERADMIN');
+        await abrir(page, '/plataforma/academias', ancho);
+        await expect(page.getByRole('heading', { level: 1, name: 'Academias' })).toBeVisible();
+        await expect(page.getByRole('button', { name: `Reactivar ${suspendida.nombre}`, exact: true })).toBeVisible();
+        await medir(page, 'main', `plataforma · lista de academias · ${ancho} px`);
+        await page.close();
+      });
+
+      for (const dialogo of DIALOGOS_DE_PLATAFORMA) {
+        test(`diálogo «${dialogo.nombre}» a ${ancho} px`, async () => {
+          const page = await paginaConSesion('SUPERADMIN');
+          await abrir(page, '/plataforma/academias', ancho);
+          await expect(page.getByRole('heading', { level: 1, name: 'Academias' })).toBeVisible();
+          await dialogo.abrir(page);
+          await expect(page.locator(DIALOGO), 'un solo diálogo a la vista').toHaveCount(1);
+          await page.evaluate(() => document.fonts.ready);
+          await medir(page, DIALOGO, `plataforma · ${dialogo.nombre} · ${ancho} px`);
+          await page.close();
+        });
+      }
+    }
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // La inscripción: cada paso, el resumen con código y la confirmación, en los tres anchos, y el recorrido con Tab a 360 px.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Recorre los pasos llenándolos y llama a `alLlegar` en cada uno antes de pasar al siguiente; termina en `hasta` (sin pasar de él). */
+  async function recorrer(
+    page: Page,
+    persona: PersonaDeLaInscripcion,
+    alLlegar: (paso: PasoDeInscripcion) => Promise<void>,
+    hasta: PasoDeInscripcion = 'resumen',
+  ) {
+    await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: 15_000 });
+    const conMes = await encabezadoDelPaso(page, 'mes').isVisible();
+    const pasos = pasosDelRecorrido(conMes, persona.menor);
+    for (const [indice, paso] of pasos.entries()) {
+      await esperarElPaso(page, paso);
+      await alLlegar(paso);
+      if (paso === hasta) return;
+      await llenarElPaso(page, paso, persona);
+      await pasarAlPaso(page, pasos[indice + 1]!);
+    }
+  }
+
+  const personaAdulta = (): PersonaDeLaInscripcion => ({
+    menor: false,
+    dni: dniInventado(),
+    dniDelApoderado: dniInventado(),
+  });
+  const personaMenor = (): PersonaDeLaInscripcion => ({
+    menor: true,
+    dni: dniInventado(),
+    dniDelApoderado: dniInventado(),
+  });
+
+  async function aplicarElCodigo(page: Page) {
+    const seccion = page.getByRole('region', { name: '¿Tienes un código de descuento?' });
+    await page.getByRole('textbox', { name: 'Código de descuento' }).fill('VERANO10');
+    await seccion.getByRole('button', { name: 'Aplicar', exact: true }).click({ timeout: 5000 });
+    await expect(seccion.getByText('Código VERANO10 aplicado.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByLabel('Descuento aplicado').first()).toBeVisible({ timeout: 5000 });
+  }
+
+  test.describe('inscripción: pasos, resumen con código y confirmación', () => {
+    for (const ancho of ANCHOS) {
+      test(`adulto a ${ancho} px: «¿Desde cuándo?», datos (con errores), ficha, plan, foto, resumen, resumen con código y confirmación`, async ({
+        browser,
+        baseURL,
+      }) => {
+        test.setTimeout(300_000);
+        // Con dos meses el paso «¿Desde cuándo?» existe cualquier día del mes (con la ventana abierta no cambia nada).
+        const { page, ajenas } = await paginaPublica(browser, baseURL, { dosMeses: true });
+        await abrir(page, rutaDeInscripcion(), ancho);
+        const persona = personaAdulta();
+        await recorrer(
+          page,
+          persona,
+          async (paso) => {
+            if (paso === 'datos') {
+              // Los mensajes de error junto a cada campo, con «Siguiente» pulsado en vacío.
+              await page.getByRole('button', { name: 'Siguiente', exact: true }).click({ timeout: 5000 });
+              await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 5000 });
+              await medir(page, 'main', `inscripción · datos con errores · ${ancho} px`);
+            }
+            if (paso === 'plan') {
+              // El plan se mide ya elegido (con sus clases marcadas), que es lo que más cambia en la pantalla.
+              await medir(page, 'main', `inscripción · plan sin elegir · ${ancho} px`);
+              await llenarElPaso(page, 'plan', persona);
+            }
+            await medir(page, 'main', `inscripción · ${TITULO_DEL_PASO_DE_LA_PRUEBA[paso]} · ${ancho} px`);
+          },
+          'resumen',
+        );
+        await aplicarElCodigo(page);
+        await medir(page, 'main', `inscripción · resumen con código · ${ancho} px`);
+        await page
+          .getByRole('checkbox', { name: 'Acepto el tratamiento de datos personales' })
+          .check({ timeout: 5000 });
+        await page.getByRole('checkbox', { name: 'Acepto el deslinde de responsabilidad' }).check({ timeout: 5000 });
+        await page.getByRole('button', { name: 'Enviar inscripción', exact: true }).click({ timeout: 5000 });
+        await expect(page.getByRole('heading', { level: 1, name: 'Tu solicitud quedó registrada' })).toBeVisible({
+          timeout: 20_000,
+        });
+        await medir(page, 'main', `inscripción · confirmación · ${ancho} px`);
+        expect(ajenas, `inscripción · ${ancho} px: peticiones a otro origen`).toEqual([]);
+      });
+
+      test(`menor de edad a ${ancho} px (sin «¿Desde cuándo?» cuando la ventana está cerrada): «Apoderado» y resumen`, async ({
+        browser,
+        baseURL,
+      }) => {
+        test.setTimeout(240_000);
+        const { page } = await paginaPublica(browser, baseURL);
+        await abrir(page, rutaDeInscripcion(), ancho);
+        await recorrer(page, personaMenor(), async (paso) => {
+          if (paso !== 'apoderado' && paso !== 'resumen') return;
+          await medir(page, 'main', `inscripción de un menor · ${TITULO_DEL_PASO_DE_LA_PRUEBA[paso]} · ${ancho} px`);
+        });
+      });
+    }
+  });
+
+  test('a 360 px, recorrida con Tab, ningún control de la inscripción queda debajo de la barra pegada de «Atrás» y «Siguiente»', async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(300_000);
+    const { page } = await paginaPublica(browser, baseURL, { dosMeses: true });
+    await abrir(page, rutaDeInscripcion(), 360);
+    const fallas: string[] = [];
+    const revisarConTab = async (paso: PasoDeInscripcion) => {
+      fallas.push(...(await controlesBajoLaBarra(page, TITULO_DEL_PASO_DE_LA_PRUEBA[paso])));
+    };
+    await recorrer(page, personaAdulta(), async (paso) => {
+      if (paso === 'plan') await llenarElPaso(page, 'plan', personaAdulta());
+      await revisarConTab(paso);
+    });
+    // El paso «Apoderado» solo existe para un menor.
+    await page.goto(rutaDeInscripcion());
+    await recorrer(page, personaMenor(), revisarConTab, 'apoderado');
+    expect(fallas).toEqual([]);
+  });
+
+  test('control: sin la preferencia de movimiento reducido, las tarjetas de «/» sí se animan (la comprobación de «sin animaciones» no es vacía)', async ({
+    browser,
+    baseURL,
+  }) => {
+    const { page } = await paginaPublica(browser, baseURL);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 1280, height: ALTO });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.getAnimations().length),
+      'animaciones que existen sin la preferencia',
+    ).toBeGreaterThan(0);
+  });
+});
+
+/** Los títulos de los pasos para las etiquetas de las comprobaciones (los mismos de la web). */
+const TITULO_DEL_PASO_DE_LA_PRUEBA: Readonly<Record<PasoDeInscripcion, string>> = {
+  mes: '¿Desde cuándo?',
+  datos: 'datos personales',
+  ficha: 'ficha médica',
+  apoderado: 'apoderado',
+  plan: 'plan y horario',
+  foto: 'foto',
+  resumen: 'resumen',
+};
+
+/**
+ * Recorre con `Tab` el paso de la inscripción y devuelve los controles que, ya enfocados, quedan por debajo del borde superior de la barra pegada de «Atrás» y «Siguiente»
+ * (criterio 152): `bottom` del control contra el `top` de la barra. Los de la propia barra no cuentan. También exige que la barra esté pegada (`position: sticky`) en el celular.
+ */
+async function controlesBajoLaBarra(page: Page, etiqueta: string): Promise<string[]> {
+  const pegada = await page.evaluate(() => {
+    const barra = document.querySelector('form button[type="submit"]')?.parentElement;
+    return barra ? getComputedStyle(barra).position : 'sin barra';
+  });
+  const fallas: string[] = [];
+  if (pegada !== 'sticky')
+    fallas.push(`${etiqueta}: la barra de acciones es «${pegada}» y debería estar pegada (sticky) en el celular`);
+  await page.evaluate(() => {
+    const principal = document.querySelector('main');
+    if (!principal) return;
+    if (!principal.hasAttribute('tabindex')) principal.setAttribute('tabindex', '-1');
+    principal.focus();
+  });
+  const vistos = new Set<string>();
+  for (let paso = 0; paso < 80; paso += 1) {
+    await page.keyboard.press('Tab');
+    const foco = await page.evaluate(() => {
+      const e = document.activeElement as HTMLElement | null;
+      const barra = document.querySelector('form button[type="submit"]')?.parentElement;
+      if (!e || !barra || !e.closest('main')) return null;
+      const caja = e.getBoundingClientRect();
+      return {
+        id: `${e.tagName}:${e.getAttribute('name') ?? e.getAttribute('id') ?? e.textContent?.trim().slice(0, 30) ?? ''}:${caja.top.toFixed(0)}:${caja.left.toFixed(0)}`,
+        nombre: (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40),
+        enLaBarra: barra.contains(e),
+        fondo: caja.bottom,
+        arribaDeLaBarra: barra.getBoundingClientRect().top,
+      };
+    });
+    if (!foco) break;
+    if (vistos.has(foco.id) && foco.enLaBarra) break;
+    vistos.add(foco.id);
+    if (!foco.enLaBarra && foco.fondo > foco.arribaDeLaBarra + 1) {
+      fallas.push(
+        `${etiqueta}: «${foco.nombre}» enfocado con Tab llega a ${foco.fondo.toFixed(0)} px y la barra empieza en ${foco.arribaDeLaBarra.toFixed(0)} px`,
+      );
+    }
+  }
+  return fallas;
+}
