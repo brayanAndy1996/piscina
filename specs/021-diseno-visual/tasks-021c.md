@@ -38,7 +38,7 @@ especificador y el revisor.
 - [x] T6 · frontend · Bloque 4: accesos «Mi asistencia» y «Mi nivel» (`opciones.ts` con `ancla`, `Link` en
   `MenuPrincipal`, íconos en `iconos.tsx`), contenedores con `id` y `useFocoEnLaSeccion`; «Menú» a la izquierda en el
   celular en `estilos.css` (criterios 94 y 108; DT-35, DT-36, DT-50).
-- [ ] T7 · frontend · Bloque 5: `PaginaMiCarnet` (criterio 97).
+- [x] T7 · frontend · Bloque 5: `PaginaMiCarnet` (criterio 97).
 - [ ] T8 · frontend · Bloque 6: asistencia: `PaginaAsistencia` con el control segmentado y `TarjetaParaMarcar`,
   `LectorCamara` con el marco y la capa del barrido, `ResultadoAsistencia` con tokens, insignias e `IconoResultado` con su
   `key`; las piezas de la 020 (`AutorizacionFueraDeHorario`, `DialogoAutorizar` con las clases como tarjetas

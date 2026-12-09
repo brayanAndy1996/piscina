@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { BotonDescargarPdf } from './BotonDescargarPdf';
@@ -26,11 +26,11 @@ function ContenidoMiCarnet() {
   const carnet = consulta.data;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Mi carnet</h1>
+      <h1 className="titulo-pagina">Mi carnet</h1>
 
       {carnet ? (
         <>
@@ -49,9 +49,7 @@ function ContenidoMiCarnet() {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando tu carnet…
-        </p>
+        <Cargando texto="Cargando tu carnet…" />
       )}
     </div>
   );
