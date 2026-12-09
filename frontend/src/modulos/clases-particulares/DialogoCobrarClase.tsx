@@ -7,7 +7,16 @@ import {
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, Aviso, CampoSelect, CampoTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
+import {
+  Alerta,
+  Aviso,
+  CampoSelect,
+  CampoTexto,
+  Cargando,
+  ESTILO_BOTON,
+  IconoResultado,
+  Modal,
+} from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, hoyEnLima } from '../../lib/fechas';
@@ -208,18 +217,18 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
         }}
         className="mt-2 space-y-4"
       >
-        <div className="space-y-1 text-slate-700">
+        <div className="space-y-1 text-pizarra">
           <p>
-            Persona: <strong className="break-words text-slate-900">{nombreDeLaPersona(clase)}</strong>
+            Persona: <strong className="break-words text-noche">{nombreDeLaPersona(clase)}</strong>
           </p>
           <p>
             {fechaYHoraDeLaClase(clase)} · Entrenador {nombreDelEntrenador(clase)}
           </p>
         </div>
-        <p className="rounded-2xl bg-sky-50 p-4 text-center ring-1 ring-sky-100">
-          <span className="block text-sm text-slate-700">Total a cobrar</span>
-          <span className="block text-3xl font-semibold text-slate-900">{formatearSoles(total)}</span>
-          <span className="block text-sm text-slate-700">El precio ya incluye IGV.</span>
+        <p className="hundido p-4 text-center">
+          <span className="block text-sm text-pizarra">Total a cobrar</span>
+          <span className="block text-3xl font-extrabold tabular-nums text-noche">{formatearSoles(total)}</span>
+          <span className="block text-sm text-pizarra">El precio ya incluye IGV.</span>
         </p>
 
         <fieldset disabled={pendiente} className="min-w-0 space-y-4">
@@ -247,11 +256,7 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
 
           {metodo === 'EFECTIVO' ? (
             <>
-              {!revisada && !fallo ? (
-                <p role="status" className="text-sm text-slate-700">
-                  Revisando la caja…
-                </p>
-              ) : null}
+              {!revisada && !fallo ? <Cargando texto="Revisando la caja…" variante="linea" textoVisible /> : null}
               {fallo ? (
                 <div className="space-y-2">
                   <Alerta>No pudimos revisar la caja. {mensajeGeneral(consultaCaja.error)}</Alerta>
@@ -277,7 +282,7 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
             </>
           ) : (
             <div className="space-y-4">
-              <p className="text-sm text-slate-700">
+              <p className="text-sm text-pizarra">
                 El comprobante queda por verificar en «Pagos por verificar». La clase sigue autorizada hasta que se
                 apruebe el pago; el ingreso entra a la caja abierta en ese momento.
               </p>
@@ -328,9 +333,9 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
                   etiqueta="Imagen del comprobante (cámara o galería)"
                   nombre={NOMBRE_COMPROBANTE}
                 />
-                <p className="mt-1 text-sm text-slate-600">JPG o PNG de hasta {FOTO_MEGABYTES_MAXIMOS} MB.</p>
+                <p className="mt-1 text-sm text-pizarra">JPG o PNG de hasta {FOTO_MEGABYTES_MAXIMOS} MB.</p>
                 {faltaImagen && !elegida.foto ? (
-                  <p role="alert" className="mt-1 text-sm text-red-700">
+                  <p role="alert" className="mt-1 text-sm text-error">
                     Elige la imagen del comprobante.
                   </p>
                 ) : null}
@@ -377,14 +382,17 @@ function ResultadoDelCobro({ cobro, alCerrar }: { cobro: Cobro; alCerrar: () => 
   return (
     <Modal titulo={enVerificacion ? 'Cobro enviado a verificación' : 'Cobro registrado'} alCerrar={alCerrar}>
       <div className="mt-2 space-y-4">
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
-          {enVerificacion
-            ? `Se envió a verificación el pago de ${formatearSoles(pago.monto)} de ${nombre}.`
-            : `Se cobró ${formatearSoles(pago.monto)} en efectivo a ${nombre}.`}
-          {pago.numeroTicket !== null ? ` Ticket N.º ${pago.numeroTicket}.` : ''}
-        </p>
+        <div className="flex items-center gap-4 rounded-tarjeta border border-exito/30 bg-exito-fondo p-4">
+          {enVerificacion ? null : <IconoResultado tipo="exito" className="size-14 shrink-0" />}
+          <p role="status" className="min-w-0 flex-1 break-words font-semibold tabular-nums text-exito">
+            {enVerificacion
+              ? `Se envió a verificación el pago de ${formatearSoles(pago.monto)} de ${nombre}.`
+              : `Se cobró ${formatearSoles(pago.monto)} en efectivo a ${nombre}.`}
+            {pago.numeroTicket !== null ? ` Ticket N.º ${pago.numeroTicket}.` : ''}
+          </p>
+        </div>
         {repetida ? <Aviso>Este cobro ya estaba registrado con la misma clave: no se cobró otra vez.</Aviso> : null}
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">
           {enVerificacion
             ? 'La clase sigue autorizada hasta que se apruebe el comprobante en «Pagos por verificar».'
             : `La clase del ${fechaYHoraDeLaClase(claseParticular)} quedó pagada y el ingreso quedó en la caja de hoy.`}

@@ -157,14 +157,14 @@ export function FormularioClaseParticular({ clase, alTerminar, alCancelar }: Pro
         <legend className="sr-only">Datos de la clase particular</legend>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-800">Persona</p>
+          <p className="text-etiqueta font-semibold text-noche">Persona</p>
           {persona && !cambiandoPersona ? (
-            <div className="flex flex-col gap-2 rounded-2xl bg-sky-50 p-3 ring-1 ring-sky-100 sm:flex-row sm:items-center sm:justify-between">
-              <p className="min-w-0 break-words text-slate-900">
+            <div className="flex flex-col gap-2 rounded-control border border-separador bg-suave p-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="min-w-0 break-words text-noche">
                 <strong>
                   {persona.nombres} {persona.apellidos}
                 </strong>
-                <span className="text-sm text-slate-700">
+                <span className="text-sm text-pizarra">
                   {persona.dni ? ` · DNI ${persona.dni}` : ''} · {persona.etiqueta}
                 </span>
               </p>
@@ -190,7 +190,7 @@ export function FormularioClaseParticular({ clase, alTerminar, alCancelar }: Pro
             </>
           )}
           {error('alumnoId') ? (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-error">
               {error('alumnoId')}
             </p>
           ) : null}
@@ -253,7 +253,7 @@ export function FormularioClaseParticular({ clase, alTerminar, alCancelar }: Pro
                 </option>
               ))}
             </CampoSelect>
-            {termina ? <p className="text-sm text-slate-600">Termina a las {termina}.</p> : null}
+            {termina ? <p className="text-sm text-pizarra">Termina a las {termina}.</p> : null}
           </div>
           <CampoTexto
             etiqueta="Precio (S/)"
