@@ -96,16 +96,17 @@ especificador y el revisor.
 - [x] T22 · test-writer · Vitest: `IconoResultado` en la renovación en efectivo y en el cobro de clase particular, con un
   solo `status` (criterio 84). Si una prueba no protegida falla por estructura, parar y avisar.
 - [x] T23 · test-writer · `diseno.spec.ts`: las pantallas de la parte 2 (buscador con resultados, ficha, mensualidades,
-  clases particulares) en el bloque de la 021b (criterios 79 a 82). Escrita; 3 pruebas fallan por defectos de la app (foco
-  fuera de la ventana en la galería de la ficha a 768 y 1280 px y en «Cambiar horario» a 360 px), a corregir en el frontend.
+  clases particulares) en el bloque de la 021b (criterios 79 a 82). Escrita. Las 3 pruebas que fallaban por defectos de la
+  app (foco fuera de la ventana en la galería de la ficha a 768 y 1280 px y en «Cambiar horario» a 360 px) se corrigieron
+  en 9c66678; `diseno.spec.ts` pasa 330/330.
 
 ### Capturas de después, revisión y cierre de la 021b-2
 
-- [ ] T24 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021b-2`; comparar e informar (criterio 85).
-- [ ] T25 · orquestador · `git diff` de pruebas protegidas y no protegidas (criterio 83).
-- [ ] T26 · revisor y tester, a la vez · Revisión de la parte 2 con la búsqueda del criterio 76 sobre todos los archivos de
+- [x] T24 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021b-2`; comparar e informar (criterio 85).
+- [x] T25 · orquestador · `git diff` de pruebas protegidas y no protegidas (criterio 83).
+- [x] T26 · revisor y tester, a la vez · Revisión de la parte 2 con la búsqueda del criterio 76 sobre todos los archivos de
   la 021b; suite completa, E2E, lint, tipos y `npm run build`, una vez.
-- [ ] T27 · documentador · `docs/arquitectura.md` (pantallas de la parte 2 fuera del puente), tareas marcadas y último
+- [x] T27 · documentador · `docs/arquitectura.md` (pantallas de la parte 2 fuera del puente), tareas marcadas y último
   commit (criterio 86). El orquestador actualiza la nota de la 021 en `specs/backlog.md` (021b terminada).
 
 ## Búsqueda del criterio 76 (revisor)
