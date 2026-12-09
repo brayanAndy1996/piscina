@@ -172,7 +172,7 @@ export function FormularioCierre({ alTerminar, alCancelar }: Propiedades) {
           error={error('detalle')}
           {...register('detalle', { onChange: alEditar })}
         />
-        <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-100">
+        <p className="rounded-control border border-informacion/25 bg-informacion-fondo px-3 py-2 text-sm text-informacion">
           Los alumnos y entrenadores verán el motivo y el detalle del cierre.
         </p>
       </fieldset>

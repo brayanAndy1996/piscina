@@ -2,7 +2,16 @@ import { type CierreDeLaLista, ESTADOS_CIERRE, type EstadoCierre } from '@aquage
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoSelect, CampoTexto, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import {
+  Alerta,
+  CampoSelect,
+  CampoTexto,
+  Cargando,
+  ESTILO_BOTON,
+  ESTILO_ENLACE,
+  Insignia,
+  retrasoEscalonado,
+} from '../../componentes/ui';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -38,12 +47,12 @@ function ContenidoCierres() {
   const [altas, setAltas] = useState(0);
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Días de cierre</h1>
+        <h1 className="titulo-pagina">Días de cierre</h1>
         {registrando ? null : (
           <button
             type="button"
@@ -57,20 +66,20 @@ function ContenidoCierres() {
           </button>
         )}
       </div>
-      <p className="text-slate-700">
+      <p className="text-pizarra">
         Registra los días u horas en que la piscina no atiende (feriados, mantenimiento). Los cierres solo se registran
         hacia adelante. Durante un cierre no se marca asistencia, no se registran faltas y no se descuentan clases de la
         mensualidad.
       </p>
 
       {aviso ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {aviso}
         </p>
       ) : null}
 
       {registrando ? (
-        <section aria-label="Registrar un cierre" className="rounded-2xl bg-white p-4 ring-1 ring-sky-100 sm:p-6">
+        <section aria-label="Registrar un cierre" className="seccion p-4 sm:p-6">
           <FormularioCierre
             key={altas}
             alCancelar={() => setRegistrando(false)}
@@ -103,11 +112,11 @@ function ListaDeCierres() {
   const visibles = datos?.cierres.filter((cierre) => estado === '' || cierre.estado === estado) ?? [];
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <form
         aria-label="Filtros de los cierres"
         onSubmit={(evento) => evento.preventDefault()}
-        className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-sky-100 sm:grid-cols-3"
+        className="tarjeta grid gap-3 p-4 sm:grid-cols-3"
       >
         <CampoTexto
           etiqueta="Desde"
@@ -163,22 +172,22 @@ function ListaDeCierres() {
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {visibles.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+            <p className="tarjeta p-6 text-center text-pizarra">
               {estado === ''
                 ? 'No hay cierres en este rango. Registra el primero con «Registrar cierre».'
                 : 'No hay cierres con ese estado en este rango.'}
             </p>
           ) : (
             <ul aria-label="Cierres" className="space-y-3">
-              {visibles.map((cierre) => (
-                <li key={cierre.id}>
+              {visibles.map((cierre, indice) => (
+                <li key={cierre.id} className="tarjeta animate-entrar p-4" style={retrasoEscalonado(indice)}>
                   <TarjetaDeCierre cierre={cierre} />
                 </li>
               ))}
             </ul>
           )}
           {datos.hayMas ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-pizarra">
               Se muestran los primeros 500 cierres del rango. Acota las fechas para ver el resto.
             </p>
           ) : null}
@@ -193,9 +202,7 @@ function ListaDeCierres() {
           </button>
         </div>
       ) : consulta.isError ? null : (
-        <p role="status" className="text-slate-700">
-          Cargando cierres…
-        </p>
+        <Cargando texto="Cargando cierres…" />
       )}
     </div>
   );
@@ -207,26 +214,26 @@ function TarjetaDeCierre({ cierre }: { cierre: CierreDeLaLista }) {
   const estado = INSIGNIA_ESTADO[cierre.estado];
   const vigente = cierre.estado === 'VIGENTE';
   return (
-    <article aria-labelledby={idTitulo} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+    <article aria-labelledby={idTitulo}>
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id={idTitulo} className="text-lg font-semibold text-slate-900">
+            <h2 id={idTitulo} className="titulo-tarjeta tabular-nums">
               Cierre del {fecha}
             </h2>
             <Insignia color={estado.color}>{estado.texto}</Insignia>
           </div>
-          <p className="text-slate-900">
+          <p className="tabular-nums text-noche">
             {horarioDelCierre(cierre)} · {ETIQUETA_MOTIVO[cierre.motivo]}
           </p>
-          {cierre.detalle ? <p className="break-words text-slate-800">{cierre.detalle}</p> : null}
+          {cierre.detalle ? <p className="break-words text-pizarra">{cierre.detalle}</p> : null}
           {vigente ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm tabular-nums text-pizarra">
               {clasesAfectadasEnTexto(cierre.clasesAfectadas)}
               {cierre.clasesSinRecuperacion ? ` · ${sinRecuperacionEnTexto(cierre.clasesSinRecuperacion)}` : ''}
             </p>
           ) : cierre.anulacion ? (
-            <p className="break-words text-sm text-slate-700">
+            <p className="break-words text-sm tabular-nums text-pizarra">
               Anulado el {formatearFechaHora(cierre.anulacion.en)}: {cierre.anulacion.motivo}
             </p>
           ) : null}
@@ -238,7 +245,7 @@ function TarjetaDeCierre({ cierre }: { cierre: CierreDeLaLista }) {
           }
           className={`${ESTILO_BOTON.secundario} md:shrink-0`}
         >
-          {vigente ? 'Ver clases afectadas' : 'Ver detalle'}
+          {vigente ? 'Ver las clases afectadas' : 'Ver el detalle'}
         </Link>
       </div>
     </article>

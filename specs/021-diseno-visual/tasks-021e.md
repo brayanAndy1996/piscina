@@ -45,7 +45,7 @@ especificador y el revisor.
 - [x] T6 · frontend · Bloque 4: planes y descuentos (criterios 173, 174, 180 y 181).
 - [x] T7 · frontend · Bloque 5: clases, grilla, selector de día y formulario (criterios 175 a 179 y 181; DT-79, DT-81 y
   DT-82).
-- [ ] T8 · frontend · Bloque 6: días de cierre, detalle, formulario y diálogos (criterios 182 a 184 y 189; DT-83).
+- [x] T8 · frontend · Bloque 6: días de cierre, detalle, formulario y diálogos (criterios 182 a 184 y 189; DT-83).
 - [ ] T9 · frontend · Bloque 7: cambios de nivel y pagos a entrenadores (criterios 185 a 189; DT-83).
 - [ ] T10 · frontend · Bloque 8 (criterios 190 a 192 y 194; DT-75 y DT-86):
   - `TicketImpreso` y `--color-borde-ticket`;

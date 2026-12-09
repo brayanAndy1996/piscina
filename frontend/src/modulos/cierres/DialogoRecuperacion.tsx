@@ -133,7 +133,7 @@ export function DialogoRecuperacion({ cierre, clase, alCerrar, alTerminar }: Pro
   return (
     <Modal titulo={titulo} alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
+        <p className="text-pizarra">
           Clase cerrada del {contexto.diaDeLaClase.toLowerCase()} {diaYMesCorto(cierre.fecha)}, {clase.horaInicio} a{' '}
           {clase.horaFin} · {NOMBRE_NIVEL[clase.nivel]}. La recuperación dura una hora, con el mismo entrenador, y es
           para todos los alumnos de la clase.
@@ -173,7 +173,10 @@ export function DialogoRecuperacion({ cierre, clase, alCerrar, alTerminar }: Pro
           ) : null}
         </fieldset>
         {errorGeneral && alumnos.length > 0 ? (
-          <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200">
+          <div
+            role="alert"
+            className="rounded-control border border-error/30 bg-error-fondo px-3 py-2 text-sm text-error"
+          >
             <p>{mensajeDeRecuperacion(guardar.error)}</p>
             <ul aria-label="Alumnos con clase ese día" className="mt-2 list-disc space-y-0.5 pl-5">
               {alumnos.map((nombre, indice) => (
