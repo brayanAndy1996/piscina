@@ -2,7 +2,7 @@ import { type BandejaCambiosDeNivel, NOMBRE_NIVEL, TOPE_DE_LA_BANDEJA_DE_NIVEL }
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { formatearFechaHora } from '../../lib/fechas';
 import { mensajeGeneral } from '../../lib/errores';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
@@ -55,12 +55,12 @@ function ContenidoCambiosDeNivel() {
     aprobar.isError && !esErrorDeApi(aprobar.error, 401) && !esErrorDeCambioDeSesion(aprobar.error);
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-flex min-h-11 items-center text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold text-slate-900">Cambios de nivel</h1>
+        <h1 className="titulo-pagina">Cambios de nivel</h1>
         <button
           type="button"
           onClick={() => void consulta.refetch()}
@@ -70,20 +70,20 @@ function ContenidoCambiosDeNivel() {
           {consulta.isFetching ? 'Actualizando…' : 'Actualizar'}
         </button>
       </div>
-      <p className="text-slate-700">
+      <p className="text-pizarra">
         Recomendaciones de los entrenadores para subir o bajar de nivel a un alumno. Al aprobar, el alumno pasa al nivel
         propuesto; sus clases de este mes no cambian y, si hace falta, las cambias desde su ficha. Al rechazar, el nivel
         sigue igual.
       </p>
 
       {hecho ? (
-        <div role="status" className="space-y-2 rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <div
+          role="status"
+          className="space-y-2 rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito"
+        >
           <p>{hecho.texto}</p>
           {hecho.alumnoId ? (
-            <Link
-              to={`/panel/alumnos/${encodeURIComponent(hecho.alumnoId)}`}
-              className="inline-flex min-h-11 items-center text-sky-800 underline"
-            >
+            <Link to={`/panel/alumnos/${encodeURIComponent(hecho.alumnoId)}`} className={ESTILO_ENLACE}>
               Ir a la ficha del alumno
             </Link>
           ) : null}
@@ -103,13 +103,11 @@ function ContenidoCambiosDeNivel() {
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {bandeja.pendientes.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-              {TEXTO_SIN_PENDIENTES}
-            </p>
+            <p className="tarjeta p-6 text-center text-pizarra">{TEXTO_SIN_PENDIENTES}</p>
           ) : (
             <ul aria-label="Cambios de nivel por resolver" className="space-y-3">
-              {bandeja.pendientes.map((pendiente) => (
-                <li key={pendiente.id}>
+              {bandeja.pendientes.map((pendiente, indice) => (
+                <li key={pendiente.id} className="tarjeta animate-entrar p-4 sm:p-5" style={retrasoEscalonado(indice)}>
                   <Tarjeta
                     pendiente={pendiente}
                     ocupado={aprobar.isPending}
@@ -126,7 +124,7 @@ function ContenidoCambiosDeNivel() {
             </ul>
           )}
           {bandeja.hayMas ? (
-            <p className="text-sm text-slate-700">Se muestran las {TOPE_DE_LA_BANDEJA_DE_NIVEL} más antiguas.</p>
+            <p className="text-sm text-pizarra">Se muestran las {TOPE_DE_LA_BANDEJA_DE_NIVEL} más antiguas.</p>
           ) : null}
         </>
       ) : consulta.isError ? (
@@ -139,9 +137,7 @@ function ContenidoCambiosDeNivel() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando los cambios de nivel…
-        </p>
+        <Cargando texto="Cargando los cambios de nivel…" />
       )}
 
       {rechazando ? (
@@ -175,26 +171,25 @@ interface PropiedadesTarjeta {
 function Tarjeta({ pendiente, ocupado, aprobando, alAprobar, alRechazar }: PropiedadesTarjeta) {
   const nombre = nombreDe(pendiente);
   return (
-    <article
-      aria-label={`Cambio de nivel de ${nombre}`}
-      className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-5"
-    >
+    <article aria-label={`Cambio de nivel de ${nombre}`} className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="min-w-0 break-words text-lg font-semibold text-slate-900">{nombre}</p>
-        <Insignia color="ambar">Pendiente</Insignia>
+        <p className="titulo-tarjeta min-w-0 break-words">{nombre}</p>
+        <Insignia color="ambar" latido>
+          Pendiente
+        </Insignia>
       </div>
-      <p className="text-lg text-slate-900">
+      <p className="text-lg text-noche">
         {NOMBRE_NIVEL[pendiente.nivelActual]} → <strong>{NOMBRE_NIVEL[pendiente.nivelPropuesto]}</strong>
       </p>
       <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
-        <dt className="font-medium text-slate-700">Recomendado por</dt>
-        <dd className="break-words text-slate-900">
+        <dt className="font-medium text-pizarra">Recomendado por</dt>
+        <dd className="break-words text-noche">
           {pendiente.entrenador.nombres} {pendiente.entrenador.apellidos}
         </dd>
-        <dt className="font-medium text-slate-700">Fecha</dt>
-        <dd className="text-slate-900">{formatearFechaHora(pendiente.creadaEn)}</dd>
-        <dt className="font-medium text-slate-700">Motivo</dt>
-        <dd className="break-words text-slate-900">{pendiente.motivo}</dd>
+        <dt className="font-medium text-pizarra">Fecha</dt>
+        <dd className="tabular-nums text-noche">{formatearFechaHora(pendiente.creadaEn)}</dd>
+        <dt className="font-medium text-pizarra">Motivo</dt>
+        <dd className="break-words text-noche">{pendiente.motivo}</dd>
       </dl>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
         <Link
@@ -202,7 +197,7 @@ function Tarjeta({ pendiente, ocupado, aprobando, alAprobar, alRechazar }: Propi
           aria-label={`Ver la ficha de ${nombre}`}
           className={ESTILO_BOTON.secundario}
         >
-          Ver ficha
+          Ver la ficha
         </Link>
         <button
           type="button"

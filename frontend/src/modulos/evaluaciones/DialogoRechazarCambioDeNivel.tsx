@@ -77,7 +77,7 @@ export function DialogoRechazarCambioDeNivel({ pendiente, alCerrar, alRechazar }
   return (
     <Modal titulo={`Rechazar el cambio de nivel de ${nombre}`} alCerrar={cerrar}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
+        <p className="text-pizarra">
           {NOMBRE_NIVEL[pendiente.nivelActual]} → {NOMBRE_NIVEL[pendiente.nivelPropuesto]}, recomendado por{' '}
           {pendiente.entrenador.nombres} {pendiente.entrenador.apellidos}. El nivel del alumno no cambia.
         </p>
