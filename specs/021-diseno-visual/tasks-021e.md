@@ -15,7 +15,7 @@ especificador y el revisor.
 
 ## Capturas de antes
 
-- [ ] T1 · test-writer · `e2e/capturas/sembrar.ts`, `pantallas.ts` y `capturas.spec.ts`: los datos y estados nuevos del
+- [x] T1 · test-writer · `e2e/capturas/sembrar.ts`, `pantallas.ts` y `capturas.spec.ts`: los datos y estados nuevos del
   criterio 204, abiertos por nombre o expresión y sin enviar:
   - los diálogos del criterio 198, capturados con `fullPage: false` (deuda menor de la 021d);
   - la sección «Registrar un cierre» abierta;

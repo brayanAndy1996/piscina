@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { dniInventado, esperaSegunRetryAfter, pulsarIngresar } from '../ayudas-caja';
 
 // Inventario de pantallas de las capturas (spec 021, criterio 46; tabla «Pantallas por rol y entrega» de `spec.md`). Cada entrega de la 021 la completa con las
@@ -70,6 +70,10 @@ export interface Pantalla {
   impresion?: boolean;
   /** Llegar a un estado de la pantalla (un diálogo abierto, un menú desplegado) antes de la captura. */
   preparar?: (page: Page, datos: DatosDeCapturas) => Promise<void>;
+  /** Capturar solo lo que se ve en la ventana (`fullPage: false`): los diálogos (021e, criterio 204), que en la página completa quedan lejos de lo que se mira. */
+  soloVentana?: boolean;
+  /** Capturar solo en estos anchos (por ejemplo, la grilla de clases con su selector de día, que solo existe a 360 px). Sin ella, los de `ANCHOS_DE_CAPTURA`. */
+  soloAnchos?: readonly number[];
 }
 
 const abrirDialogo = (nombreDelBoton: string) => async (page: Page) => {
@@ -183,6 +187,131 @@ const abrirElDialogoDeAutorizar = async (page: Page, datos: DatosDeCapturas) => 
 const abrirMenu = async (page: Page) => {
   const boton = page.getByRole('button', { name: 'Menú', exact: true });
   if (await boton.isVisible()) await boton.click();
+};
+
+// --- Administración y configuración (021e, criterio 204) ---
+// Los diálogos y estados nuevos, abiertos por su nombre accesible o por una expresión y sin enviar nada (salvo el 409 del aforo, que se simula en el navegador y no llega al servidor).
+
+/** Un diálogo en la ventana (`fullPage: false`) abierto por el nombre accesible de su botón o enlace, sin confirmar. */
+const dialogoEnLaVentana = (
+  nombre: string,
+  rol: RolDeCaptura,
+  ruta: Pantalla['ruta'],
+  preparar: NonNullable<Pantalla['preparar']>,
+): Pantalla => ({ nombre, rol, ruta, preparar, soloVentana: true });
+
+/**
+ * En el celular la grilla de clases muestra un día a la vez (grupo «Día de la semana»): se recorren los días hasta que se vea el botón pedido. En anchos mayores el
+ * grupo no está y todos los días se ven.
+ */
+const irAlDiaConElBoton = async (page: Page, nombre: RegExp) => {
+  const boton = page.getByRole('button', { name: nombre }).first();
+  if (await boton.isVisible()) return;
+  const dias = page.getByRole('group', { name: 'Día de la semana' }).getByRole('button');
+  const cuantos = await dias.count();
+  for (let posicion = 0; posicion < cuantos; posicion += 1) {
+    await dias.nth(posicion).click({ timeout: 5000 });
+    if (await boton.isVisible()) return;
+  }
+  throw new Error(`ningún día de la grilla tiene el botón ${String(nombre)}`);
+};
+
+/** Abre el diálogo de una clase de la grilla (en el celular, tras llegar a su día). */
+const abrirUnaClase = (nombre: RegExp) => async (page: Page) => {
+  await irAlDiaConElBoton(page, nombre);
+  await abrirDialogoPorNombre(nombre)(page);
+};
+
+/** La grilla a 360 px con otro día elegido: el primer día que no es el de hoy y que tiene una clase (si ninguno la tiene, el primero que no es el de hoy). */
+const elegirOtroDiaDeLaGrilla = async (page: Page) => {
+  const dias = page.getByRole('group', { name: 'Día de la semana' }).getByRole('button');
+  const cuantos = await dias.count();
+  if (cuantos === 0) throw new Error('el selector de día no está a la vista (solo existe en el celular)');
+  // Los botones se recorren por su posición fija (siete, de lunes a domingo): el que está pulsado al abrir es el de hoy.
+  const posiciones = Array.from({ length: cuantos }, (_, posicion) => posicion);
+  const deHoy = await Promise.all(
+    posiciones.map(async (p) => (await dias.nth(p).getAttribute('aria-pressed')) === 'true'),
+  );
+  const otros = posiciones.filter((p) => !deHoy[p]);
+  const clase = page.getByRole('button', { name: /^Editar la clase/ }).first();
+  for (const posicion of otros) {
+    await dias.nth(posicion).click({ timeout: 5000 });
+    if (await clase.isVisible()) return;
+  }
+  const primero = otros[0];
+  if (primero === undefined) throw new Error('no hay otro día que elegir');
+  await dias.nth(primero).click({ timeout: 5000 });
+};
+
+/** «El aforo es menor que los inscritos»: se baja el aforo de la clase de 30 y el `PATCH` responde en el navegador con el 409 (DT-84); nada llega al servidor. */
+const abrirElAforoMenor = async (page: Page) => {
+  const clase = /Editar la clase.*aforo 30/;
+  await irAlDiaConElBoton(page, clase);
+  const patron = /\/api\/clases\/[0-9a-f-]{36}$/;
+  let respondida = false;
+  const responder = async (ruta: Route) => {
+    if (respondida || ruta.request().method() !== 'PATCH') return ruta.fallback();
+    respondida = true;
+    return ruta.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        codigo: 'AFORO_MENOR_QUE_INSCRITOS',
+        mensaje: 'La clase tiene más inscritos que el aforo nuevo.',
+        detalles: { inscritos: 28 },
+      }),
+    });
+  };
+  await page.route(patron, responder);
+  await abrirDialogoPorNombre(clase)(page);
+  const dialogo = page.getByRole('dialog', { name: 'Editar clase', exact: true });
+  await dialogo.getByLabel('Aforo (alumnos)').fill('20');
+  await dialogo.getByRole('button', { name: 'Guardar cambios', exact: true }).click({ timeout: 5000 });
+  await page
+    .getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true })
+    .waitFor({ state: 'visible', timeout: 8000 });
+};
+
+/** «Restablecer contraseña» desde la búsqueda por DNI: se busca la cuenta recién creada (sin restablecer nada) y se abre el diálogo de confirmación. */
+const abrirElRestablecerPorDni = async (page: Page, datos: DatosDeCapturas) => {
+  const dni = datos.cuentas.NUEVO.dni;
+  if (!dni) throw new Error('no se sembró la cuenta que se busca');
+  await page.getByLabel('DNI de la persona').fill(dni);
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click({ timeout: 5000 });
+  const persona = page.getByRole('region', { name: 'Persona encontrada' });
+  await persona.waitFor({ state: 'visible', timeout: 8000 });
+  await persona.getByRole('button', { name: 'Restablecer contraseña', exact: true }).click({ timeout: 5000 });
+  await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
+};
+
+/** «Registrar cierre» pulsado: la sección «Registrar un cierre» abierta, sin guardar nada. */
+const abrirElFormularioDeCierre = async (page: Page) => {
+  await page.getByRole('button', { name: 'Registrar cierre', exact: true }).click({ timeout: 5000 });
+  await page.getByRole('region', { name: 'Registrar un cierre' }).waitFor({ state: 'visible', timeout: 5000 });
+};
+
+/** «Registrar pago» abierto; con `llenar`, también con un pago externo de ejemplo escrito y revisado: queda el diálogo «Confirmar el pago» sin confirmar. */
+const abrirElRegistroDePago = (llenar: boolean) => async (page: Page) => {
+  await page.getByRole('button', { name: 'Registrar pago', exact: true }).click({ timeout: 5000 });
+  const dialogo = page.getByRole('dialog', { name: 'Registrar pago', exact: true });
+  await dialogo.waitFor({ state: 'visible', timeout: 5000 });
+  if (!llenar) return;
+  const entrenador = dialogo.getByLabel('Entrenador', { exact: true });
+  await entrenador.locator('option').nth(1).waitFor({ state: 'attached', timeout: 8000 });
+  await entrenador.selectOption({ index: 1 });
+  await dialogo.getByLabel('Monto (S/)').fill('300.00');
+  await dialogo.getByLabel('Concepto', { exact: true }).fill('Sueldo');
+  await dialogo.getByRole('radio', { name: /^Externo/ }).check({ timeout: 5000 });
+  await dialogo.getByRole('button', { name: 'Revisar el pago', exact: true }).click({ timeout: 5000 });
+  await page
+    .getByRole('dialog', { name: 'Confirmar el pago', exact: true })
+    .waitFor({ state: 'visible', timeout: 5000 });
+};
+
+/** Lleva una sección a lo alto de la ventana (para las capturas que miran solo la ventana). */
+const llevarArriba = async (locator: Locator) => {
+  await locator.waitFor({ state: 'visible', timeout: 8000 });
+  await locator.evaluate((elemento) => elemento.scrollIntoView({ block: 'start' }));
 };
 
 // --- Páginas públicas, ingreso y plataforma (021d, criterio 159) ---
@@ -729,6 +858,17 @@ export const PANTALLAS: readonly Pantalla[] = [
     ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}`,
     preparar: abrirDialogoPorNombre(/^Recomendar cambio de nivel$/),
   },
+  // La ficha con su sección «Fotos» (el selector «Subir fotos») a la vista, solo la ventana (021e, criterio 204); no se sube nada.
+  {
+    nombre: 'mis-alumnos-ficha-subir-fotos',
+    rol: 'ENTRENADOR',
+    soloVentana: true,
+    ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}`,
+    preparar: async (page) => {
+      await page.locator('input[type="file"]').first().waitFor({ state: 'attached', timeout: 8000 });
+      await llevarArriba(page.getByRole('heading', { level: 2, name: 'Fotos', exact: true }));
+    },
+  },
   // La evaluación del mes ya sembrada: el formulario se abre para corregirla (021c, criterio 118).
   { nombre: 'mis-alumnos-evaluacion', rol: 'ENTRENADOR', ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}/evaluacion` },
   // «Mis pagos» con un pago cancelado y otro anulado sembrados (021c, criterio 118).
@@ -852,6 +992,20 @@ export const PANTALLAS: readonly Pantalla[] = [
     ruta: (d) => `/a/${d.nombreCorto}/solicitud/token-que-no-existe`,
     preparar: seguimientoNoEncontrado,
   },
+  // La solicitud pendiente de pago con la sección del comprobante a la vista y su selector de imagen (021e, criterio 204); nada se envía.
+  {
+    nombre: 'seguimiento-comprobante',
+    rol: 'PUBLICO',
+    soloVentana: true,
+    ruta: (d) => `/a/${d.nombreCorto}/solicitud/${d.seguimientos.PENDIENTE_PAGO?.token ?? 'token-que-no-existe'}`,
+    preparar: async (page, datos) => {
+      solicitudDeCaptura(datos, 'PENDIENTE_PAGO');
+      await esperarLaVistaDeLaSolicitud(page, async () => {
+        await page.reload();
+      });
+      await llevarArriba(page.getByRole('region', { name: 'Pagar con Yape o transferencia' }));
+    },
+  },
   { nombre: 'no-encontrada', rol: 'PUBLICO', ruta: () => '/esta-pagina-no-existe' },
   { nombre: 'plataforma-ingreso', rol: 'PUBLICO', ruta: () => '/plataforma/ingresar' },
   {
@@ -938,4 +1092,73 @@ export const PANTALLAS: readonly Pantalla[] = [
   },
   { nombre: 'cambios-de-nivel', rol: 'ADMIN', ruta: () => '/panel/cambios-de-nivel' },
   { nombre: 'pagos-entrenadores', rol: 'ADMIN', ruta: () => '/panel/pagos-entrenadores' },
+
+  // Los diálogos y estados de estas pantallas (021e, criterio 204; criterio 198): abiertos por su nombre, sin enviar, solo la ventana.
+  dialogoEnLaVentana('usuarios-nuevo-usuario', 'ADMIN', () => '/panel/usuarios', abrirDialogo('Nuevo usuario')),
+  dialogoEnLaVentana(
+    'usuarios-restablecer',
+    'ADMIN',
+    () => '/panel/usuarios',
+    abrirDialogoPorNombre(/^Restablecer contraseña de /),
+  ),
+  dialogoEnLaVentana('usuarios-desactivar', 'ADMIN', () => '/panel/usuarios', abrirDialogoPorNombre(/^Desactivar a /)),
+  dialogoEnLaVentana('restablecer-dialogo', 'ADMIN', () => '/panel/restablecer', abrirElRestablecerPorDni),
+  dialogoEnLaVentana('planes-nuevo', 'ADMIN', () => '/panel/planes', abrirDialogo('Nuevo plan')),
+  dialogoEnLaVentana('planes-editar', 'ADMIN', () => '/panel/planes', abrirDialogoPorNombre(/^Editar el plan /)),
+  dialogoEnLaVentana('clases-nueva', 'ADMIN', () => '/panel/clases', abrirDialogo('Nueva clase')),
+  dialogoEnLaVentana('clases-editar', 'ADMIN', () => '/panel/clases', abrirUnaClase(/^Editar la clase/)),
+  dialogoEnLaVentana('clases-aforo-menor', 'ADMIN', () => '/panel/clases', abrirElAforoMenor),
+  // La grilla a 360 px con otro día elegido (el selector de día solo existe en el celular).
+  {
+    nombre: 'clases-otro-dia',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases',
+    preparar: elegirOtroDiaDeLaGrilla,
+    soloAnchos: [360],
+  },
+  dialogoEnLaVentana('descuentos-nuevo', 'ADMIN', () => '/panel/descuentos', abrirDialogo('Nuevo código')),
+  dialogoEnLaVentana(
+    'descuentos-editar',
+    'ADMIN',
+    () => '/panel/descuentos',
+    abrirDialogoPorNombre(/^Editar el código /),
+  ),
+  // La sección «Registrar un cierre» abierta (no es un diálogo: página completa).
+  { nombre: 'cierres-registrar', rol: 'ADMIN', ruta: () => '/panel/cierres', preparar: abrirElFormularioDeCierre },
+  dialogoEnLaVentana(
+    'cierre-anular',
+    'ADMIN',
+    (d) => `/panel/cierres/${d.cierreId ?? '00000000-0000-4000-8000-000000000000'}`,
+    abrirDialogo('Anular cierre'),
+  ),
+  dialogoEnLaVentana(
+    'cierre-recuperacion',
+    'ADMIN',
+    (d) => `/panel/cierres/${d.cierreId ?? '00000000-0000-4000-8000-000000000000'}`,
+    abrirDialogoPorNombre(/^(Asignar|Cambiar) recuperación de /),
+  ),
+  dialogoEnLaVentana(
+    'cambios-de-nivel-rechazar',
+    'ADMIN',
+    () => '/panel/cambios-de-nivel',
+    abrirDialogoPorNombre(/^Rechazar el cambio de nivel de /),
+  ),
+  dialogoEnLaVentana(
+    'pagos-entrenadores-registrar',
+    'ADMIN',
+    () => '/panel/pagos-entrenadores',
+    abrirElRegistroDePago(false),
+  ),
+  dialogoEnLaVentana(
+    'pagos-entrenadores-confirmar',
+    'ADMIN',
+    () => '/panel/pagos-entrenadores',
+    abrirElRegistroDePago(true),
+  ),
+  dialogoEnLaVentana(
+    'pagos-entrenadores-anular',
+    'ADMIN',
+    () => '/panel/pagos-entrenadores',
+    abrirDialogoPorNombre(/^Anular el pago de /),
+  ),
 ];

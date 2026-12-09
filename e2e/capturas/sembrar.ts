@@ -17,6 +17,8 @@ import type { DatosDeCapturas } from './pantallas';
 // Para las páginas públicas, el ingreso y la plataforma (021d, criterio 159; DT-69) suma: los datos de Yape y de transferencia de la academia (`PATCH /api/configuracion`), una solicitud en
 // cada estado del seguimiento (pendiente, en verificación, rechazada y confirmada, que ya salen de lo anterior; cancelada por la API de recepción y vencida con la reserva movida al pasado
 // por SQL, porque el reloj de la API no se fija), una cuenta recién creada que conserva el cambio de contraseña obligatorio y una academia creada y suspendida por el Superadmin.
+// Para administración y configuración (021e, criterio 204; DT-84) suma, siempre con la sesión del administrador o del entrenador y sin inscripciones públicas nuevas: una clase de aforo 30
+// (para «El aforo es menor que los inscritos»), un cambio de nivel pendiente, un cierre anulado y un usuario inactivo.
 // Todo lo que viene por la API es de mejor esfuerzo: si una parte falla se anota en `avisos` y la pantalla se captura igual, sin esos datos.
 
 /** Una llamada a la API que debe responder 2xx; si no, falla con el estado y el cuerpo (para el aviso). */
@@ -824,6 +826,78 @@ export async function sembrarCapturas(
         'registrar el cierre',
       );
       datos.cierreId = creado.cierre.id;
+    });
+
+    // --- Lo que suma la 021e (criterio 204): administración y configuración ---
+    // Todo por la API con la sesión del administrador o del entrenador (recepción y entrenador no gastan el límite de 10 inscripciones públicas por hora y por conexión).
+    // Una clase de aforo 30 (las de las pruebas son de 20, el mínimo): «Editar clase» puede bajar el aforo y abrir «El aforo es menor que los inscritos» (con el 409 simulado en el navegador).
+    await intentar('clase con aforo de 30', async () => {
+      const otraEntrenadoraId = await idDelUsuario(base.otroEntrenador.dni);
+      await llamar(
+        api.post('/api/clases', {
+          data: {
+            nivel: 'AVANZADO',
+            diaSemana: ((hoyIso + 1) % 7) + 1,
+            horaInicio: '11:00',
+            entrenadorId: otraEntrenadoraId,
+            aforo: 30,
+          },
+        }),
+        'crear la clase de 30',
+      );
+    });
+
+    // Un cambio de nivel pendiente de resolver: el entrenador recomienda subir de nivel a su alumno Diego (la bandeja de recepción y «Rechazar el cambio de nivel de …»).
+    await intentar('cambio de nivel pendiente', async () => {
+      const nivelActual = await conLaAcademia(base.academiaId, (cliente) =>
+        cliente.query<{ nivel: string }>(
+          'SELECT nivel::text AS nivel FROM alumnos WHERE academia_id = $1::uuid AND id = $2::uuid',
+          [base.academiaId, base.alumnoSinAviso.id],
+        ),
+      );
+      const propuesto = nivelActual.rows[0]?.nivel === 'INTERMEDIO' ? 'AVANZADO' : 'INTERMEDIO';
+      const entrenador = await iniciarSesion(base.nombreCorto, base.entrenador.dni);
+      await llamar(
+        entrenador.post(`/api/mis-alumnos/${base.alumnoSinAviso.id}/recomendacion-nivel`, {
+          data: { nivelPropuesto: propuesto, motivo: 'Domina la respiración lateral y nada 50 m sin parar' },
+        }),
+        'recomendar el cambio de nivel',
+      );
+    });
+
+    // Un segundo cierre, de dentro de tres semanas, ya anulado (la lista de cierres muestra uno vigente y uno anulado).
+    await intentar('cierre anulado', async () => {
+      const futuro = new Date(hoy.getTime() + 21 * 86_400_000);
+      const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(futuro);
+      const creado = await llamar<{ cierre: { id: string } }>(
+        api.post('/api/cierres', {
+          data: {
+            claveIdempotencia: randomUUID(),
+            fecha,
+            todoElDia: true,
+            motivo: 'MANTENIMIENTO',
+            detalle: 'Mantenimiento de la bomba de agua',
+          },
+        }),
+        'registrar el cierre por mantenimiento',
+      );
+      await llamar(
+        api.post(`/api/cierres/${creado.cierre.id}/anulacion`, {
+          data: { motivo: 'El mantenimiento se pasó a otra fecha' },
+        }),
+        'anular el cierre',
+      );
+    });
+
+    // Un usuario inactivo (la lista de usuarios con «Reactivar»).
+    await intentar('usuario inactivo', async () => {
+      const creado = await llamar<{ usuario: { id: string } }>(
+        api.post('/api/usuarios', {
+          data: { dni: dniInventado(), nombres: 'Luis Alberto', apellidos: 'Paredes Vega', rol: 'SECRETARIA' },
+        }),
+        'crear el usuario',
+      );
+      await llamar(api.post(`/api/usuarios/${creado.usuario.id}/desactivar`, { data: {} }), 'desactivar el usuario');
     });
   }
 

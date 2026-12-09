@@ -129,7 +129,8 @@ test('captura cada pantalla del inventario en los tres anchos', async ({ browser
       }
       await page.screenshot({
         path: path.join(salida, `${pantalla.nombre}-${ancho}.png`),
-        fullPage: true,
+        // Los diálogos (021e, criterio 204) se miran en la ventana: en la página completa quedarían lejos de lo que se ve al abrirlos.
+        fullPage: !pantalla.soloVentana,
         animations: 'disabled',
         caret: 'hide',
       });
@@ -149,7 +150,9 @@ test('captura cada pantalla del inventario en los tres anchos', async ({ browser
       }
       const page = await contexto.newPage();
       for (const pantalla of delRol) {
-        const anchos = pantalla.impresion ? ANCHOS_DE_IMPRESION : ANCHOS_DE_CAPTURA;
+        const anchos = pantalla.impresion
+          ? ANCHOS_DE_IMPRESION
+          : ANCHOS_DE_CAPTURA.filter(({ ancho }) => !pantalla.soloAnchos || pantalla.soloAnchos.includes(ancho));
         await page.emulateMedia({ media: pantalla.impresion ? 'print' : 'screen', reducedMotion: 'no-preference' });
         for (const { ancho, alto } of anchos) {
           try {
