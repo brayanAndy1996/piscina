@@ -1,9 +1,10 @@
 import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoSelect, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, CampoSelect, Cargando, ESTILO_BOTON } from '../../componentes/ui';
 import { formatearMes } from '../../lib/fechas';
 import { ListaDeAsistencia } from '../asistencia/ListaDeAsistencia';
 import { useAlPerderSesion } from '../sesion/hooks';
+import { CalendarioDelMes } from './CalendarioDelMes';
 import { mensajeDelPanel } from './etiquetas';
 import { useMiAsistencia } from './hooks';
 
@@ -28,12 +29,9 @@ export function MiAsistencia({ mesEnCurso, mesesDeAsistencia }: Propiedades) {
   const datos = consulta.data;
 
   return (
-    <section
-      aria-labelledby={idTitulo}
-      className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-    >
+    <section aria-labelledby={idTitulo} className="space-y-4 seccion p-4 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+        <h2 id={idTitulo} className="titulo-seccion">
           Mi asistencia
         </h2>
         <div className="sm:w-56">
@@ -57,6 +55,7 @@ export function MiAsistencia({ mesEnCurso, mesesDeAsistencia }: Propiedades) {
             mes={mes}
             mostrarOrigen={false}
             sinMensualidad={`No tuviste una mensualidad en ${formatearMes(mes)}.`}
+            calendario={<CalendarioDelMes mes={mes} registros={datos.registros} />}
           />
         </>
       ) : consulta.isError ? (
@@ -71,9 +70,7 @@ export function MiAsistencia({ mesEnCurso, mesesDeAsistencia }: Propiedades) {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando tu asistencia…
-        </p>
+        <Cargando texto="Cargando tu asistencia…" />
       )}
     </section>
   );

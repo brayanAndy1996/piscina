@@ -1,4 +1,5 @@
 import { type AsistenciaDelMes, NOMBRE_DIA, type RegistroDeAsistencia } from '@aquagestion/contratos';
+import type { ReactNode } from 'react';
 import { Insignia } from '../../componentes/ui';
 import { diaDeLaSemanaDeFecha, formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 import { diaYMesCorto } from '../cierres/etiquetas';
@@ -12,6 +13,8 @@ interface Propiedades {
   mostrarOrigen?: boolean;
   /** El texto cuando no hubo mensualidad ese mes, según quién lee («No tuvo…» o «No tuviste…»). */
   sinMensualidad?: string;
+  /** Solo en «Mi asistencia» (spec 021c, criterio 90): el calendario del mes, entre los totales y la lista. Sin esta propiedad no se dibuja. */
+  calendario?: ReactNode;
 }
 
 function textoDeLlegada(registro: RegistroDeAsistencia, mostrarOrigen: boolean): string {
@@ -44,6 +47,7 @@ export function ListaDeAsistencia({
   mes,
   mostrarOrigen = true,
   sinMensualidad = `No tuvo una mensualidad en ${formatearMes(mes)}.`,
+  calendario,
 }: Propiedades) {
   const puntuales = datos.registros.filter((r) => r.tipo === 'ASISTENCIA' && r.estadoLlegada === 'PUNTUAL').length;
   const tardes = datos.registros.filter((r) => r.tipo === 'ASISTENCIA' && r.estadoLlegada === 'TARDE').length;
@@ -58,6 +62,7 @@ export function ListaDeAsistencia({
         <Total etiqueta="Clases restantes" valor={datos.matricula ? datos.matricula.clasesRestantes : '—'} />
       </dl>
       {datos.matricula === null ? <p className="text-sm text-pizarra">{sinMensualidad}</p> : null}
+      {calendario}
       {datos.registros.length === 0 ? (
         <p className="text-pizarra">No hay asistencias ni faltas en {formatearMes(mes)}.</p>
       ) : (

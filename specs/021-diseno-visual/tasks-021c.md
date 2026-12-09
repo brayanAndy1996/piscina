@@ -32,7 +32,7 @@ especificador y el revisor.
 - [x] T4 · frontend · Bloque 2: inicio del alumno: `PanelDelAlumno` con secciones de la guía y entrada escalonada,
   `TarjetaDelCarnet`, anillo en «Mi mensualidad», `MisCierres`, `MisRecuperables`, `MisRecuperaciones`, `MisFotos`
   (criterios 87 a 89, 92, 93 y 109 a 111; DT-40).
-- [ ] T5 · frontend · Bloque 3: `CalendarioDelMes` (con la marca ámbar de la autorizada y su línea de leyenda) y la
+- [x] T5 · frontend · Bloque 3: `CalendarioDelMes` (con la marca ámbar de la autorizada y su línea de leyenda) y la
   propiedad `calendario` de `ListaDeAsistencia` en `MiAsistencia`; `barraDeNivel` de `SeccionProgreso` en `MiProgreso`
   (criterios 90 y 91; DT-37, DT-38, DT-47, DT-51).
 - [ ] T6 · frontend · Bloque 4: accesos «Mi asistencia» y «Mi nivel» (`opciones.ts` con `ancla`, `Link` en
