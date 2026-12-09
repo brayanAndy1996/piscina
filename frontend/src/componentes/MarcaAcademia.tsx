@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Icono, Waves } from './iconos';
+import { Distintivo } from './Distintivo';
 
 /**
  * La marca del marco (spec 021, criterio 31; DR-3, DR-10): un distintivo genérico (cuadro aqua profundo con una ola), el nombre de la
@@ -9,12 +9,7 @@ import { Icono, Waves } from './iconos';
 export function MarcaAcademia({ nombre, children }: { nombre?: string; children?: ReactNode }) {
   return (
     <div className="flex min-w-0 items-start gap-3">
-      <span
-        aria-hidden="true"
-        className="grid size-11 shrink-0 place-items-center rounded-marca bg-aqua-profundo text-sobre-aqua shadow-relieve"
-      >
-        <Icono icono={Waves} className="size-6" />
-      </span>
+      <Distintivo />
       <div className="min-w-0">
         {nombre ? (
           <>
