@@ -2,7 +2,7 @@ import type { Descuento, EstadoDescuento } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
@@ -45,12 +45,12 @@ function ContenidoDescuentos() {
   const editado = dialogo?.tipo === 'editar' ? descuentos?.find((descuento) => descuento.id === dialogo.id) : undefined;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Códigos de descuento</h1>
+        <h1 className="titulo-pagina">Códigos de descuento</h1>
         {verLista ? (
           <button
             type="button"
@@ -64,12 +64,12 @@ function ContenidoDescuentos() {
           </button>
         ) : null}
       </div>
-      <p className="text-slate-700">
+      <p className="text-pizarra">
         El descuento se aplica sobre el monto de la inscripción o renovación y el total se redondea hacia arriba al sol
         entero. Nunca se cobra menos de S/ 1.00. Un cambio en un código vale solo para lo que se aplique después.
       </p>
       {aviso ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {aviso}
         </p>
       ) : null}
@@ -86,7 +86,7 @@ function ContenidoDescuentos() {
             alCambiarEstado={(mensaje) => setAviso(mensaje)}
           />
           {consulta.data.hayMas ? (
-            <p className="text-sm text-slate-700">Se muestran los 500 códigos más recientes.</p>
+            <p className="text-sm text-pizarra">Se muestran los 500 códigos más recientes.</p>
           ) : null}
         </>
       ) : consulta.isError ? (
@@ -99,9 +99,7 @@ function ContenidoDescuentos() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando códigos…
-        </p>
+        <Cargando texto="Cargando códigos…" />
       )}
 
       {dialogo?.tipo === 'nuevo' ? (
@@ -140,15 +138,15 @@ function ListaDescuentos({
 }) {
   if (descuentos.length === 0) {
     return (
-      <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+      <p className="tarjeta p-6 text-center text-pizarra">
         Todavía no hay códigos de descuento. Crea el primero con «Nuevo código».
       </p>
     );
   }
   return (
     <ul className="space-y-3">
-      {descuentos.map((descuento) => (
-        <li key={descuento.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+      {descuentos.map((descuento, indice) => (
+        <li key={descuento.id} className="tarjeta animate-entrar p-4" style={retrasoEscalonado(indice)}>
           <FilaDescuento descuento={descuento} alEditar={alEditar} alCambiarEstado={alCambiarEstado} />
         </li>
       ))}
@@ -191,28 +189,30 @@ function FilaDescuento({
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 break-all font-mono text-lg font-semibold text-slate-900">{descuento.codigo}</h2>
+            <h2 className="titulo-tarjeta min-w-0 break-all font-mono tabular-nums">{descuento.codigo}</h2>
             <Insignia color={estado.color}>{estado.texto}</Insignia>
           </div>
-          {descuento.descripcion ? <p className="break-words text-slate-800">{descuento.descripcion}</p> : null}
-          <p className="text-slate-900">
-            <span className="text-xl font-semibold">{formatearValorDeDescuento(descuento.tipo, descuento.valor)}</span>
-            <span className="text-sm text-slate-700">
+          {descuento.descripcion ? <p className="break-words text-noche">{descuento.descripcion}</p> : null}
+          <p className="text-noche">
+            <span className="text-xl font-semibold tabular-nums">
+              {formatearValorDeDescuento(descuento.tipo, descuento.valor)}
+            </span>
+            <span className="text-sm text-pizarra">
               {descuento.tipo === 'PORCENTAJE' ? ' de descuento' : ' de descuento fijo'}
             </span>
           </p>
-          <p className="text-sm text-slate-700">{vigenciaEnTexto(descuento)}</p>
-          <p className="text-sm text-slate-700">Planes: {planesEnTexto(descuento)}</p>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm tabular-nums text-pizarra">{vigenciaEnTexto(descuento)}</p>
+          <p className="text-sm text-pizarra">Planes: {planesEnTexto(descuento)}</p>
+          <p className="text-sm tabular-nums text-pizarra">
             {descuento.usos} de {descuento.usosMaximos} usados
             {descuento.usosPorAlumno !== null
               ? ` · hasta ${descuento.usosPorAlumno} ${descuento.usosPorAlumno === 1 ? 'vez' : 'veces'} por alumno`
               : ''}
           </p>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm tabular-nums text-pizarra">
             {descuento.usosConfirmados} {descuento.usosConfirmados === 1 ? 'uso' : 'usos'} con pago confirmado ·
             descontado:{' '}
-            <span className="whitespace-nowrap font-medium text-slate-900">
+            <span className="whitespace-nowrap font-medium text-noche">
               {formatearSoles(descuento.montoDescontado)}
             </span>
           </p>
