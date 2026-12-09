@@ -44,7 +44,7 @@ especificador y el revisor.
   `key`; las piezas de la 020 (`AutorizacionFueraDeHorario`, `DialogoAutorizar` con las clases como tarjetas
   seleccionables, `MarcaFueraDeHorario`), solo sus clases; sin tocar la lógica de marcado ni la de autorizar (criterios
   102 a 107 y 120; DT-43 a DT-45, DT-48, DT-52).
-- [ ] T9 · frontend · Bloque 7: `InicioDelEntrenador` en `PaginaPanel` (criterios 95 y 96; DT-41).
+- [x] T9 · frontend · Bloque 7: `InicioDelEntrenador` en `PaginaPanel` (criterios 95 y 96; DT-41).
 - [ ] T10 · frontend · Bloque 8: «Mi horario» (`PaginaMiHorario`, `ClasesDelDia`, `ClaseDesplegable`, `ListaDeLaClase`,
   `SemanaDelEntrenador`, `MisCierresDelEntrenador`, `MisRecuperacionesEnMisClases`, `MisClasesParticulares`) (criterio
   98).
