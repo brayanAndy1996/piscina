@@ -73,18 +73,18 @@ especificador y el revisor.
 
 ## Capturas de después, revisión y cierre
 
-- [ ] T11 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021d`. Comparar con las de antes e informar al
+- [x] T11 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021d`. Comparar con las de antes e informar al
   frontend lo que haya que corregir (criterio 159).
-- [ ] T12 · orquestador · Comprobar con `git diff` (criterios 128, 138, 144, 148 y 157):
+- [x] T12 · orquestador · Comprobar con `git diff` (criterios 128, 138, 144, 148 y 157):
   - ninguna prueba, protegida o no, cambió (salvo las nuevas de T9 y T10);
   - no cambiaron `backend/`, `packages/contratos/`, `frontend/index.html`, ni los `api.ts`, `hooks.ts` y mensajes de
     `sesion/`, `inscripcion/`, `seguimiento/` y `plataforma/`;
   - tampoco cambiaron `inscripcion/campos.ts`, `foto/*`, `descuentos/*`, `lib/estado-solicitud.ts` ni `RutaConSesion`;
   - en las páginas, solo cambian clases, envoltorios visuales y componentes de presentación.
-- [ ] T13 · revisor y tester, a la vez.
+- [x] T13 · revisor y tester, a la vez.
   - Revisor: contra la spec y la guía, con la búsqueda del criterio 149 (abajo) sobre los archivos de `plan-021d.md`.
   - Tester: suite completa, E2E, lint, tipos y `npm run build`, una vez (criterio 157).
-- [ ] T14 · documentador · Último commit y tareas marcadas (criterio 160).
+- [x] T14 · documentador · Último commit y tareas marcadas (criterio 160).
   - `docs/arquitectura.md`: `Distintivo`, `TarjetaCentrada`, el indicador de avance, la barra de pasos en el marco
     público, la insignia con ícono del seguimiento y qué pantallas quedan en el puente (solo las de la 021e).
   - `docs/guia-local-windows.md` y `README.md`, si describen el aspecto de estas pantallas.
@@ -132,3 +132,13 @@ focus-visible:outline-2\b|animate-pulse
 - **Control nativo de archivo con texto en inglés (deuda (d) de la 021c).** No se toca en la 021d (PQ-D4). Pasa a la
   021e junto con «Subir fotos».
 - **Guía de uso.** Se revisa al cerrar la 021e, como dice la nota de la 021.
+
+## Deudas menores de la 021d
+
+- Las capturas de la plataforma miden decenas de miles de px de alto porque la base de capturas acumula academias, y los diálogos quedan enterrados en medio; capturar los diálogos con `fullPage: false` o limitar la lista (`e2e/capturas/capturas.spec.ts`).
+- `inscripcion-mes-*` no se captura cuando la ventana de renovación está cerrada; usar en `e2e/capturas/pantallas.ts` el mismo enrutado de dos meses (`conDosMeses`) que la E2E.
+- El bloque E2E de la 021d mide las páginas públicas con la cookie de recepción en `/api/a/**` (`conCookieDeRecepcion` de `e2e/utilidades/sembrar-021d.ts`) para no gastar el límite por IP; ninguna prueba ve el estado 429 en pantalla. Dejar un recorrido sin cookie cuando el límite lo permita.
+- `TarjetaCentrada` tiene `ancho="md"` que ninguna página usa (solo su prueba).
+- Las capturas de página completa muestran la barra de pasos pegada a mitad de la página (artefacto de `sticky` en la captura, no un defecto).
+- La insignia «Llena» del plan no tiene E2E: solo aparece tras un 409 `SIN_CUPO`.
+- En este contenedor, `npm test` de la raíz (todos los proyectos de Vitest) quedó dos horas sin salida; la suite del frontend pasa sola (1804) y el CI corre la integración en tandas. Investigar si se repite.

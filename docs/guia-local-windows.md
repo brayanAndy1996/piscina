@@ -748,7 +748,7 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
 
 1. Abre **http://localhost:5173/a/delfines/inscripcion**. Verás el nombre de la academia, su teléfono y el formulario
    **Inscripción**, en pasos: **Datos personales**, **Ficha médica**, **Apoderado** (solo si la persona es menor de 18 años),
-   **Plan y horario** y **Resumen y confirmación**.
+   **Plan y horario**, **Foto (opcional)** y **Resumen y confirmación**.
 2. En **Datos personales**, escribe un DNI que no esté en `delfines`, por ejemplo `30000001`, y los nombres, los apellidos,
    la fecha de nacimiento y el celular. En **Ficha médica**, elige el tipo de sangre y escribe el nombre y el celular del
    contacto de emergencia; lo demás es opcional. Pulsa **Siguiente** en cada paso.
@@ -816,8 +816,9 @@ Fuera de la ventana, el formulario es el de siempre: no hay paso **¿Desde cuán
 
 **Recorrer la inscripción**
 
-1. Abre **http://localhost:5173/a/delfines/inscripcion**. El primer paso se llama **¿Desde cuándo?** (en la barra de pasos,
-   «1. ¿Desde cuándo?») y pregunta «Elige desde cuándo empiezas».
+1. Abre **http://localhost:5173/a/delfines/inscripcion**. El primer paso se llama **¿Desde cuándo?** (en la lista de
+   pasos de arriba, «1. ¿Desde cuándo?», desde 640 px de ancho; en el celular, es el título del paso) y pregunta
+   «Elige desde cuándo empiezas».
 2. Hay dos opciones, con el mismo peso:
    - **Este mes, desde hoy**: «Noviembre de 2026. Empiezas hoy, 28/11, y pagas las clases que quedan del mes.»
    - **Diciembre completo, desde el 1**: «Diciembre de 2026. Empiezas el 1/12 con el mes entero.»
