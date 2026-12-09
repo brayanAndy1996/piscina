@@ -77,9 +77,9 @@ especificador y el revisor.
 
 ### Capturas de antes
 
-- [ ] T16 · test-writer · `e2e/capturas/pantallas.ts`: resultados del buscador de alumnos (escribir el DNI sembrado y
+- [x] T16 · test-writer · `e2e/capturas/pantallas.ts`: resultados del buscador de alumnos (escribir el DNI sembrado y
   buscar) y, si hace falta, un alumno con fotos, recuperables y mensualidad para la ficha. Sin cambios visuales.
-- [ ] T17 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021b-2` sobre `main` con la 021b-1 unida.
+- [x] T17 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021b-2` sobre `main` con la 021b-1 unida.
 
 ### Migración (frontend)
 

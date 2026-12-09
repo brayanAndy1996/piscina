@@ -3,7 +3,8 @@ import type { APIRequestContext } from '@playwright/test';
 import sharp from 'sharp';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
-import { sembrarMultimedia, type DatosDeLasFotos } from '../utilidades/sembrar-multimedia';
+import { sembrarClasePagada } from '../utilidades/sembrar-clases-particulares';
+import { fotoConUbicacion, sembrarMultimedia, type DatosDeLasFotos } from '../utilidades/sembrar-multimedia';
 import type { DatosDeCapturas } from './pantallas';
 
 // Sembrado de las capturas (spec 021, criterio 46). Parte del escenario de la E2E de la multimedia (`sembrar-multimedia.ts`: academia propia con nombre único, administrador,
@@ -11,6 +12,8 @@ import type { DatosDeCapturas } from './pantallas';
 // la sesión del administrador, lo que cada pantalla necesita para no verse vacía: la caja abierta con un egreso y con ingresos por los tres métodos (efectivo, Yape y transferencia),
 // siete solicitudes de inscripción (una cobrada en efectivo, con su ticket; una con Yape y otra con transferencia ya aprobadas; una con Yape y otra con transferencia por verificar;
 // una con el pago rechazado; una pendiente de pago, con su enlace de seguimiento), un código de descuento y un día de cierre (spec 021b, criterio 85).
+// Para la ficha del alumno y las clases particulares (021b-2, criterios 73, 75 y 85) suma: dos fotos y la autorización de uso de imagen de la alumna, la mensualidad del mes anterior de
+// ella y de un segundo alumno (para las clases recuperables), una habilitación de recuperables para la alumna y tres clases particulares (creada, autorizada y pagada de hoy).
 // Todo lo que viene por la API es de mejor esfuerzo: si una parte falla se anota en `avisos` y la pantalla se captura igual, sin esos datos.
 
 /** Una llamada a la API que debe responder 2xx; si no, falla con el estado y el cuerpo (para el aviso). */
@@ -147,6 +150,8 @@ export async function sembrarCapturas(
     nombreCorto: base.nombreCorto,
     nombreAcademia: base.nombreAcademia,
     alumnoId: base.alumnoConAlergia.id,
+    segundoAlumnoId: base.alumnoSinAviso.id,
+    alumnoARenovarId: null,
     pagoId: null,
     cajaId: null,
     cierreId: null,
@@ -334,6 +339,157 @@ export async function sembrarCapturas(
           },
         }),
         'crear el descuento',
+      );
+    });
+
+    // --- La ficha del alumno (021b-2) ---
+    const [anioHoy = 0, mesHoy = 1] = hoyLima.split('-').map(Number);
+    const anteriorEsDiciembre = mesHoy === 1;
+    const anioAnterior = anteriorEsDiciembre ? anioHoy - 1 : anioHoy;
+    const mesAnterior = anteriorEsDiciembre ? 12 : mesHoy - 1;
+    const dosDigitos = (n: number) => String(n).padStart(2, '0');
+    const ultimoDelMesAnterior = new Date(Date.UTC(anioAnterior, mesAnterior, 0)).getUTCDate();
+    const ultimoDelMesEnCurso = new Date(Date.UTC(anioHoy, mesHoy, 0)).getUTCDate();
+
+    // La mensualidad del mes anterior, ya finalizada y con clases sin usar, de la alumna y del segundo alumno (los mismos plan y clases de su mensualidad de este mes).
+    await intentar('mensualidad del mes anterior', async () => {
+      await conLaAcademia(base.academiaId, async (cliente) => {
+        // Un tercer alumno, activo y sin mensualidad de este mes: es el único al que «Renovar» le deja elegir el mes en curso (a los otros les falta la ventana del mes siguiente).
+        const tercero = await cliente.query<{ id: string }>(
+          `INSERT INTO alumnos (academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado)
+           VALUES ($1::uuid, $2, 'Renzo Gabriel', 'Núñez Campos', '1998-03-12'::date, '999000222', 'BASICO', 'ALUMNO_ACTIVO') RETURNING id::text AS id`,
+          [base.academiaId, dniInventado()],
+        );
+        const terceroId = tercero.rows[0]?.id as string;
+        datos.alumnoARenovarId = terceroId;
+        const alumnos = [
+          { alumnoId: base.alumnoConAlergia.id, copiarDe: base.alumnoConAlergia.id },
+          { alumnoId: base.alumnoSinAviso.id, copiarDe: base.alumnoSinAviso.id },
+          { alumnoId: terceroId, copiarDe: base.alumnoSinAviso.id },
+        ];
+        for (const { alumnoId, copiarDe } of alumnos) {
+          const existente = await cliente.query(
+            'SELECT 1 FROM matriculas WHERE academia_id = $1::uuid AND alumno_id = $2::uuid AND anio = $3 AND mes = $4',
+            [base.academiaId, alumnoId, anioAnterior, mesAnterior],
+          );
+          if (existente.rowCount) continue;
+          const actual = await cliente.query<{ id: string; plan_id: string }>(
+            `SELECT id::text AS id, plan_id::text AS plan_id FROM matriculas
+             WHERE academia_id = $1::uuid AND alumno_id = $2::uuid AND anio = $3 AND mes = $4`,
+            [base.academiaId, copiarDe, anioHoy, mesHoy],
+          );
+          const origen = actual.rows[0];
+          if (!origen) throw new Error('el alumno no tiene la mensualidad de este mes');
+          const nueva = await cliente.query<{ id: string }>(
+            `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
+                                     es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
+             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 5, false, 80.00, 8, 80.00, 'VIGENTE')
+             RETURNING id::text AS id`,
+            [
+              base.academiaId,
+              alumnoId,
+              origen.plan_id,
+              anioAnterior,
+              mesAnterior,
+              `${anioAnterior}-${dosDigitos(mesAnterior)}-01`,
+              `${anioAnterior}-${dosDigitos(mesAnterior)}-${dosDigitos(ultimoDelMesAnterior)}`,
+            ],
+          );
+          const nuevaId = nueva.rows[0]?.id as string;
+          // Las clases de una matrícula solo cambian mientras está abierta: se copian antes de finalizarla.
+          await cliente.query(
+            `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
+             SELECT academia_id, $2::uuid, clase_id FROM matricula_clases WHERE academia_id = $1::uuid AND matricula_id = $3::uuid`,
+            [base.academiaId, nuevaId, origen.id],
+          );
+          await cliente.query(
+            "UPDATE matriculas SET estado = 'FINALIZADA' WHERE academia_id = $1::uuid AND id = $2::uuid",
+            [base.academiaId, nuevaId],
+          );
+        }
+      });
+    });
+
+    // Dos clases recuperables habilitadas a la alumna: su ficha muestra «Agendar» y «Anular». El segundo alumno queda sin habilitación, con «Habilitar».
+    await intentar('clases recuperables de la alumna', async () => {
+      await llamar(
+        api.post(`/api/alumnos/${base.alumnoConAlergia.id}/clases-recuperables`, {
+          data: {
+            claveIdempotencia: randomUUID(),
+            cantidad: 2,
+            fechaLimite: `${anioHoy}-${dosDigitos(mesHoy)}-${dosDigitos(ultimoDelMesEnCurso)}`,
+            motivo: 'Lluvias de fin de mes: la academia cerró dos días',
+          },
+        }),
+        'habilitar las clases recuperables',
+      );
+    });
+
+    // La autorización de uso de imagen y dos fotos de la alumna (la galería por mes y los botones «Borrar»).
+    await intentar('uso de imagen de la alumna', async () => {
+      await llamar(
+        api.post(`/api/alumnos/${base.alumnoConAlergia.id}/consentimiento-imagen`, { data: { aceptado: true } }),
+        'registrar el uso de imagen',
+      );
+    });
+    for (let numero = 1; numero <= 2; numero += 1) {
+      await intentar(`foto ${numero} de la alumna`, async () => {
+        await llamar(
+          api.post(`/api/multimedia/alumnos/${base.alumnoConAlergia.id}`, {
+            data: await fotoConUbicacion(),
+            headers: { 'Content-Type': 'image/jpeg', 'X-Clave-Idempotencia': randomUUID() },
+          }),
+          'subir la foto',
+        );
+      });
+    }
+
+    // --- Clases particulares (021b-2): una creada, una autorizada para mañana (por cobrar) y una pagada de hoy (por registrar) ---
+    await intentar('clases particulares', async () => {
+      const entrenador = await conLaAcademia(base.academiaId, async (cliente) =>
+        cliente.query<{ id: string }>('SELECT id::text AS id FROM usuarios WHERE academia_id = $1::uuid AND dni = $2', [
+          base.academiaId,
+          base.entrenador.dni,
+        ]),
+      );
+      const entrenadorId = entrenador.rows[0]?.id;
+      if (!entrenadorId) throw new Error('no se encontró al entrenador');
+      const manana = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
+        new Date(hoy.getTime() + 86_400_000),
+      );
+      const pasadoManana = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
+        new Date(hoy.getTime() + 2 * 86_400_000),
+      );
+      const crear = (fecha: string, horaInicio: string, precio: string, autorizar: boolean) =>
+        llamar<{ claseParticular: { id: string; precio: string } }>(
+          api.post('/api/clases-particulares', {
+            data: {
+              claveIdempotencia: randomUUID(),
+              alumnoId: base.alumnoSinAviso.id,
+              entrenadorId,
+              fecha,
+              horaInicio,
+              duracionMinutos: 60,
+              precio,
+              autorizar,
+            },
+          }),
+          'crear la clase particular',
+        );
+      await crear(pasadoManana, '09:00', '60', false);
+      await crear(manana, '10:00', '60', true);
+      // La de hoy, ya pagada y sin asistencia (la lista «Por registrar»): la API no deja crear una clase que ya empezó, así que se siembra por SQL.
+      await sembrarClasePagada(
+        {
+          nombreCorto: base.nombreCorto,
+          nombreAcademia: base.nombreAcademia,
+          academiaId: base.academiaId,
+          administrador: base.administrador,
+          secretaria: base.secretaria,
+          entrenador: base.entrenador,
+          persona: base.alumnoSinAviso,
+        },
+        { fecha: hoyLima, horaInicio: '09:00', duracionMinutos: 60, precio: '50' },
       );
     });
 
