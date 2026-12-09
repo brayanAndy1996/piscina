@@ -134,10 +134,10 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
   return (
     <Modal titulo="Cambiar horario" alCerrar={cerrar} ancho="amplio">
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Mensualidad de <strong className="text-slate-900">{formatearMes(inicial.mes)}</strong> · {plan.nombre}
+        <p className="text-pizarra">
+          Mensualidad de <strong className="text-noche">{formatearMes(inicial.mes)}</strong> · {plan.nombre}
         </p>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">
           Horario actual: {inicial.clases.map((clase) => textoDeClase(clase)).join(' · ')}.
         </p>
         <Aviso>
@@ -147,24 +147,24 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
 
         <fieldset disabled={pendiente || sinSalida} className="min-w-0 space-y-4">
           <fieldset className="min-w-0 space-y-3">
-            <legend className="text-sm font-medium text-slate-800">
+            <legend className="text-etiqueta font-semibold text-noche">
               Días y horario (
               {plan.vecesPorSemana === 1 ? 'elige 1 clase' : `elige ${plan.vecesPorSemana} clases, una por día`})
             </legend>
-            <p className="text-sm text-slate-700" aria-live="polite">
+            <p className="text-sm text-pizarra" aria-live="polite">
               Elegiste {claseIds.length} de {plan.vecesPorSemana}.
             </p>
             {clasesDelPlan.length === 0 ? (
-              <p className="text-sm text-slate-700">No hay clases para este plan y el nivel del alumno.</p>
+              <p className="text-sm text-pizarra">No hay clases para este plan y el nivel del alumno.</p>
             ) : null}
             {noDisponibles.length > 0 ? (
               <div
                 role="group"
                 aria-label="Clases que ya no están disponibles"
-                className="rounded-lg bg-amber-50 p-3 ring-1 ring-amber-200"
+                className="rounded-control border border-atencion/30 bg-atencion-fondo p-3"
               >
-                <p className="text-sm font-semibold text-amber-900">Ya no disponibles</p>
-                <p className="text-sm text-amber-900">
+                <p className="text-sm font-semibold text-atencion">Ya no disponibles</p>
+                <p className="text-sm text-atencion">
                   Estas clases del horario actual ya no se ofrecen. Quita la marca para cambiarlas.
                 </p>
                 {noDisponibles.map((clase) => {
@@ -172,14 +172,14 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
                   return (
                     <label
                       key={clase.id}
-                      className={`flex min-h-11 items-center gap-3 text-base ${marcada ? 'cursor-pointer text-slate-900' : 'cursor-not-allowed text-slate-500'}`}
+                      className={`flex min-h-11 items-center gap-3 text-base ${marcada ? 'cursor-pointer text-noche' : 'cursor-not-allowed text-pizarra'}`}
                     >
                       <input
                         type="checkbox"
                         checked={marcada}
                         disabled={!marcada}
                         onChange={() => elegirClase(clase.id)}
-                        className="size-5 shrink-0 accent-sky-700"
+                        className="size-5 shrink-0 accent-aqua-profundo"
                       />
                       <span className="flex flex-wrap items-center gap-2">
                         {textoDeClase(clase)}
@@ -199,9 +199,9 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
                   key={dia}
                   role="group"
                   aria-label={NOMBRE_DIA[dia]}
-                  className="rounded-lg bg-white p-3 ring-1 ring-slate-200"
+                  className="rounded-control border border-borde-suave bg-superficie p-3"
                 >
-                  <p className="text-sm font-semibold text-slate-900">{NOMBRE_DIA[dia]}</p>
+                  <p className="text-sm font-semibold text-noche">{NOMBRE_DIA[dia]}</p>
                   <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
                     {delDia.map((clase) => {
                       const marcada = claseIds.includes(clase.id);
@@ -212,18 +212,18 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
                       return (
                         <label
                           key={clase.id}
-                          className={`flex min-h-11 items-center gap-3 text-base ${bloqueada ? 'cursor-not-allowed text-slate-500' : 'cursor-pointer text-slate-900'}`}
+                          className={`flex min-h-11 items-center gap-3 text-base ${bloqueada ? 'cursor-not-allowed text-pizarra' : 'cursor-pointer text-noche'}`}
                         >
                           <input
                             type="checkbox"
                             checked={marcada}
                             disabled={bloqueada}
                             onChange={() => elegirClase(clase.id)}
-                            className="size-5 shrink-0 accent-sky-700"
+                            className="size-5 shrink-0 accent-aqua-profundo"
                           />
                           <span>
                             {clase.horaInicio} a {clase.horaFin}
-                            <span className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                            <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
                               {llena ? 'Llena' : textoDeCupos(clase.cuposRestantes)}
                               {esActual ? <Insignia color="azul">Su horario</Insignia> : null}
                               {marcadaSinCupo ? <Insignia color="rojo">Sin cupo</Insignia> : null}
@@ -251,7 +251,7 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
         ) : null}
         {errorGeneral ? <Alerta>{mensajeDeCambioDeHorario(cambiar.error)}</Alerta> : null}
         {completa && igualAlActual ? (
-          <p className="text-sm text-slate-700">Elige otras clases para cambiar el horario.</p>
+          <p className="text-sm text-pizarra">Elige otras clases para cambiar el horario.</p>
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -277,12 +277,10 @@ function ResultadoDelCambio({ respuesta, alCerrar }: { respuesta: RespuestaCambi
   return (
     <Modal titulo="Horario cambiado" alCerrar={alCerrar}>
       <div className="mt-2 space-y-4">
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           Se cambió el horario de la mensualidad de {formatearMes(matricula.mes)}.
         </p>
-        <p className="text-slate-900">
-          Horario nuevo: {matricula.clases.map((clase) => textoDeClase(clase)).join(' · ')}.
-        </p>
+        <p className="text-noche">Horario nuevo: {matricula.clases.map((clase) => textoDeClase(clase)).join(' · ')}.</p>
         {quedanMenosOcurrenciasQueClases(respuesta) ? (
           <Aviso>
             Con el nuevo horario solo quedan {matricula.ocurrenciasRestantes}{' '}
@@ -290,7 +288,7 @@ function ResultadoDelCambio({ respuesta, alCerrar }: { respuesta: RespuestaCambi
             quedan {restantes} por usar. Las que no alcance a usar se pierden al cerrar el mes.
           </Aviso>
         ) : (
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-pizarra">
             Quedan {matricula.ocurrenciasRestantes} {matricula.ocurrenciasRestantes === 1 ? 'clase' : 'clases'} del
             nuevo horario en {formatearMes(matricula.mes)}; al alumno le quedan {restantes} por usar.
           </p>
