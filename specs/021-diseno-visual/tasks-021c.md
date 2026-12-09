@@ -50,7 +50,7 @@ especificador y el revisor.
   98).
 - [x] T11 · frontend · Bloque 9: ficha del entrenador (`PaginaFichaDelEntrenador`, `AsistenciaDelAlumno`,
   `ProgresoDelEntrenador`, `DialogoRecomendarNivel`) y `PaginaEvaluacion` con `BarraDeAcciones` (criterios 99 y 100).
-- [ ] T12 · frontend · Bloque 10: `PaginaMisPagos` (criterio 101; DT-46).
+- [x] T12 · frontend · Bloque 10: `PaginaMisPagos` (criterio 101; DT-46).
 
 ## Pruebas
 

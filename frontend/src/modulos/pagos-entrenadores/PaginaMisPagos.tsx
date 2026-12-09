@@ -1,7 +1,7 @@
 import { type MiPago } from '@aquagestion/contratos';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
@@ -29,25 +29,23 @@ function ContenidoMisPagos() {
   const pagos = consulta.data;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Mis pagos</h1>
-      <p className="text-slate-700">
+      <h1 className="titulo-pagina">Mis pagos</h1>
+      <p className="text-pizarra">
         Los pagos que la academia registró a tu nombre. «Cancelado» quiere decir que ya se te pagó; «Anulado», que se
         registró por error y no cuenta.
       </p>
 
       {pagos ? (
         pagos.length === 0 ? (
-          <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-            Todavía no tienes pagos registrados.
-          </p>
+          <p className="tarjeta p-6 text-center text-pizarra">Todavía no tienes pagos registrados.</p>
         ) : (
           <ul aria-label="Mis pagos" className="space-y-3">
-            {pagos.map((pago) => (
-              <li key={pago.id}>
+            {pagos.map((pago, indice) => (
+              <li key={pago.id} className="animate-entrar" style={retrasoEscalonado(indice)}>
                 <TarjetaDeMiPago pago={pago} />
               </li>
             ))}
@@ -63,9 +61,7 @@ function ContenidoMisPagos() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando tus pagos…
-        </p>
+        <Cargando texto="Cargando tus pagos…" />
       )}
     </div>
   );
@@ -74,16 +70,16 @@ function ContenidoMisPagos() {
 function TarjetaDeMiPago({ pago }: { pago: MiPago }) {
   const anulado = pago.estado === 'ANULADO';
   return (
-    <article className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+    <article className="tarjeta grid gap-x-4 gap-y-2 p-4 sm:grid-cols-[1fr_auto] sm:items-start">
       <div className="min-w-0 space-y-1">
-        <p className="break-words font-semibold text-slate-900">{pago.concepto}</p>
-        <p className="text-sm text-slate-700">
+        <p className="titulo-tarjeta break-words">{pago.concepto}</p>
+        <p className="text-sm text-pizarra tabular-nums">
           Periodo {formatearPeriodo(pago.periodo)} · Pagado el {formatearFechaCalendario(pago.fechaPago)}
         </p>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 sm:justify-end">
         <Insignia color={anulado ? 'gris' : 'verde'}>{anulado ? 'Anulado' : 'Cancelado'}</Insignia>
-        <p className={`text-right font-semibold text-slate-900 ${anulado ? 'line-through' : ''}`}>
+        <p className={`text-right font-semibold tabular-nums text-noche ${anulado ? 'line-through' : ''}`}>
           {formatearSoles(pago.monto)}
         </p>
       </div>
