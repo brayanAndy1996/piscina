@@ -140,7 +140,8 @@ con `true` dibuja, debajo del `p` «Nivel: …», una `BarraDeProgreso` con `eti
   `MiProgreso` en `<div id="mi-nivel" tabIndex={-1} …>`. Son `div` entre secciones, no dentro de listas.
 - `useFocoEnLaSeccion(listo)` (`panel-alumno/foco.ts`): con `useLocation()`, en un efecto que depende de `location.key`
   y de `listo` (el panel cargado), si `location.hash` es `#mi-asistencia` o `#mi-nivel` y el elemento existe, le da
-  `focus()`. El navegador lo lleva a la vista respetando el `scroll-padding` del celular (DT-34). Cada toque crea una
+  `focus({ preventScroll: true })` y desplaza la ventana a mano para dejar el borde superior de la sección justo bajo el
+  `scroll-padding` superior (DT-54: el navegador alinearía por abajo una sección más alta que lo visible). Cada toque crea una
   ubicación con otra `key` (React Router reemplaza la entrada cuando el destino es el mismo), así que el foco se repite.
   Sin `scrollIntoView` (jsdom no lo tiene). Con el panel en error, `listo` es falso y no pasa nada.
 
@@ -260,6 +261,9 @@ prueba de la 021a de la barra del Admin a 360 px, que no debe cambiar.
 | **DT-50.** «Menú» a la izquierda en la barra del celular solo con CSS (`order` y `grid-column`), también con la hoja abierta | Mover el botón en el DOM después de «Inicio»; dejarlo a la derecha | Moverlo en el DOM cambia el orden del teclado (criterio 19); con la hoja abierta a la derecha y cerrada a la izquierda el botón saltaría al tocarlo |
 | **DT-51.** En el calendario, la autorizada lleva el ícono de su llegada y un punto ámbar en la esquina, con su línea en la leyenda solo si el mes tiene alguna | Un ícono propio en vez del de la llegada; no distinguirla | Lo que el alumno quiere saber es si asistió y si llegó a tiempo, y eso no cambia; la marca dice además que fue en otra clase, como la insignia ámbar de la lista. Una línea de leyenda fija confundiría a quien nunca tuvo una |
 | **DT-52.** Las clases del diálogo de autorizar son tarjetas seleccionables hechas con el `label` y el `input type="radio"` nativo de hoy, con la elegida marcada con `has-[:checked]` | Un control segmentado o un `role="radio"` propio | El radio nativo conserva los nombres y roles que fija `FueraDeHorario.test.tsx` y el manejo de las flechas del navegador; solo cambian las clases |
+| **DT-53.** En «Mi horario», vista «Semana», `SemanaDelEntrenador` lleva un `h2` de la semana antes de los `h3` de cada día (bloque E2E de la 021c: `heading-order`, criterio 114) | Bajar los días a `p` o subirlos a `h2` | `axe` pide que un `h3` no siga a un `h1` sin `h2` en medio; cambiar el nivel de los días rompe la estructura que fija el criterio 98 (y las pruebas que buscan esos `h3`), mientras que sumar un `h2` arriba no toca nada de lo que ya existe |
+| **DT-54.** Accesos «Asistencia» y «Nivel» del alumno: `useFocoEnLaSeccion` enfoca la sección con `focus({ preventScroll: true })` y desplaza la ventana a mano (`window.scrollTo`) para dejar el borde superior de la sección justo bajo el `scroll-padding` superior; sin `scrollIntoView` (jsdom no lo tiene) (bloque E2E de la 021c, criterio 94) | Dejar el desplazamiento del navegador al enfocar | La sección suele ser más alta que lo visible y el navegador, al enfocarla, la alinea por abajo: el comienzo de la sección (su `h2`) queda fuera de la vista o bajo la barra, que es justo lo que el acceso debía mostrar |
+| **DT-55.** En el panel, un manejador de `focusin` en el layout desplaza la ventana para mostrar entero el control enfocado con teclado cuando queda en parte fuera de lo visible (por ejemplo «Observaciones» de la evaluación a 768 y 1280 px), con la misma lógica que el `Modal` (DT-34), en una función compartida con él; no actúa dentro de un `Modal` (ya lo hace el suyo) ni tras un clic (bloque E2E de la 021c, criterio 112) | Arreglarlo solo en `PaginaEvaluacion`; relajar la regla de foco del criterio 112 | El defecto es general (cualquier control junto a la barra de acciones o al borde de la ventana puede quedar a medias) y un arreglo por página se repetiría en cada pantalla; relajar la regla dejaría el foco a medias a la vista, que es lo que el criterio protege. Tras un clic el control ya está a la vista y mover la ventana sorprendería |
 
 ## Migraciones
 
@@ -281,8 +285,9 @@ prueba de la 021a de la barra del Admin a 360 px, que no debe cambiar.
   de los días no deben chocar con búsquedas sin acotar; por eso el calendario va después de los totales.
 - **El orden de la barra con la hoja abierta (M3).** Si `order` y `grid-column` dejan un hueco o mueven las secundarias,
   la E2E de la 021a lo detecta; si no se resuelve sin tocar el DOM, se deja como estaba y PQ-C4 vuelve a Bryan.
-- **Foco programático y `scroll-padding`.** Chrome y Safari respetan `scroll-padding` al enfocar; si Safari no lo hace,
-  la sección puede quedar bajo la barra: se revisa en el celular de Bryan y, si pasa, se anota como deuda.
+- **Foco programático y `scroll-padding`.** Con DT-54 el desplazamiento de los accesos se calcula a mano leyendo el
+  `scroll-padding` superior, y con DT-55 el del foco con teclado en el panel; si Safari lo lee distinto, la sección o el
+  control pueden quedar bajo la barra: se revisa en el celular de Bryan y, si pasa, se anota como deuda.
 - **Siembra de la hora.** La clase de hoy del entrenador depende del día de Lima en que corre la prueba: se siembra con
   el día de la semana de hoy en Lima, no con uno fijo.
 - **Diálogo de autorizar según la hora.** En E2E muestra la lista o «No hay clases en curso…» según la hora en que corre;

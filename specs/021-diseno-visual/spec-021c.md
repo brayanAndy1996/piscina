@@ -23,7 +23,8 @@
   del alumno y del apoderado, datos de menores y médicos); por eso rigen las reglas obligatorias de abajo, como en la
   021b con la caja y los pagos.
 - **Estado:** aprobada por Bryan el 09/12/2026, con las propuestas de PQ-C1 a PQ-C5 (al final); el orquestador confirmó
-  las decisiones técnicas. Decisiones técnicas DT-35 a DT-52 en [`plan-021c.md`](plan-021c.md).
+  las decisiones técnicas. Decisiones técnicas DT-35 a DT-55 en [`plan-021c.md`](plan-021c.md) (DT-53 a DT-55, por
+  los defectos del bloque E2E de la 021c).
 
 ## Objetivo
 
@@ -197,8 +198,10 @@ La numeración sigue la de [`spec-021b.md`](spec-021b.md) (criterios 51 a 86).
     así) y el texto corto está contenido en el nombre (criterio 26). En el celular la barra queda
     con Inicio, Carnet, Asistencia y Nivel; en tablet, el riel corto con los cuatro; en PC, el menú lateral con los
     textos completos. Al tocar uno, desde `/panel` o desde otra página, se llega a `/panel` y, cuando la sección ya está
-    dibujada, el foco pasa a su contenedor (`tabIndex={-1}`, sin anillo, como `main#contenido`), con lo que la sección
-    queda a la vista y no debajo de la barra inferior; cada toque lo repite. Si el panel no carga (por ejemplo, 404), no
+    dibujada, el foco pasa a su contenedor (`tabIndex={-1}`, sin anillo, como `main#contenido`) sin que el navegador
+    desplace la página, y la ventana se desplaza para dejar el borde superior de la sección justo bajo el
+    `scroll-padding` superior, aunque la sección sea más alta que lo visible: su comienzo queda a la vista y no debajo de
+    la barra inferior (DT-54); cada toque lo repite. Si el panel no carga (por ejemplo, 404), no
     pasa nada más. _(prueba obligatoria)_
 
 ### B. Inicio del entrenador
@@ -235,7 +238,8 @@ La numeración sigue la de [`spec-021b.md`](spec-021b.md) (criterios 51 a 86).
     `role="tablist"`, `role="tab"` y `aria-selected`. `ClasesDelDia`, `ClaseDesplegable` (el botón con
     `aria-expanded`, el anillo de la 021a en vez de `outline-2`, el triángulo en aqua profundo), `ListaDeLaClase` (el
     enlace de cada alumno con 44 px y el anillo de la 021a; «Aviso médico» como insignia `ambar`), `SemanaDelEntrenador`
-    (sus `h3` por día y la marca «Hoy», sin `h3` nuevos), `MisCierresDelEntrenador`, `MisRecuperacionesEnMisClases` y
+    (sus `h3` por día y la marca «Hoy», sin `h3` nuevos; se suma un `h2` de la semana antes de los días, para el orden
+    de encabezados del criterio 114, DT-53), `MisCierresDelEntrenador`, `MisRecuperacionesEnMisClases` y
     `MisClasesParticulares` con tokens. «Cargando tu horario…» y los demás textos de carga con `Cargando`. Se cierra la
     deuda de la 021a «incompletos de `axe` en mi-horario» (criterio 114).
 99. **Ficha del alumno del entrenador.** `PaginaFichaDelEntrenador`: «← Volver a mi horario» con `ESTILO_ENLACE`, `h1`
@@ -350,7 +354,10 @@ La numeración sigue la de [`spec-021b.md`](spec-021b.md) (criterios 51 a 86).
      2 px de separación (criterio 39) y mide al menos 44 px de alto, y de ancho si es solo un ícono (criterio 40), en los
      tres anchos; los enlaces sueltos con aspecto de botón («Ver el carnet en grande», «Ver el horario completo», «←
      Volver…», «Evaluar {mes}», «Volver a la ficha») también. Los enlaces dentro de un párrafo quedan exceptuados. Los
-     contenedores que reciben el foco por programa (criterio 94) no llevan anillo, como `main#contenido` (M7). _(prueba
+     contenedores que reciben el foco por programa (criterio 94) no llevan anillo, como `main#contenido` (M7). Un control
+     enfocado con el teclado que queda en parte fuera de lo visible (por ejemplo «Observaciones» de la evaluación a 768
+     y 1280 px) se muestra entero: en el panel, un manejador de `focusin` del layout desplaza la ventana con la misma
+     lógica que el `Modal` (DT-34), compartida con él; no actúa dentro de un `Modal` ni tras un clic (DT-55). _(prueba
      obligatoria en E2E)_
 113. **Sin desborde.** A 360, 768 y 1280 px, `scrollWidth` no supera el ancho de la ventana en cada pantalla de la tabla
      de «Pantallas de la entrega», en «Semana» y con una clase desplegada en «Mi horario», con el resultado rojo y el
@@ -448,7 +455,7 @@ La numeración sigue la de [`spec-021b.md`](spec-021b.md) (criterios 51 a 86).
 - Tocar «Mi asistencia» antes de que el panel cargue: el foco llega cuando la sección aparece; con el panel en error no
   pasa nada; tocar dos veces seguidas vuelve a llevar a la sección.
 - Alumno a 360 px con la barra inferior: la sección a la que lleva el acceso queda a la vista, no debajo de la barra
-  (`scroll-padding` de DT-34).
+  (`scroll-padding` de DT-34); si es más alta que lo visible, se ve su comienzo, no su final (DT-54).
 - Entrenador sin clases hoy, sin ninguna clase o con muchas clases hoy: la lista crece; la tarjeta no desborda.
 - Medianoche con el inicio del entrenador abierto: la fecha y las clases son las de la respuesta (`hoy`, `diaSemanaHoy`
   de la API); cambian al volver a entrar.
@@ -465,6 +472,7 @@ La numeración sigue la de [`spec-021b.md`](spec-021b.md) (criterios 51 a 86).
 - Lectura con otra en curso: «Registrando asistencia…» y el aviso a la vez, como hoy; sin ícono hasta el resultado.
 - Cámara sin permiso, sin cámara o fuera de HTTPS: la alerta de hoy, sin capa ni barrido; la lectora sigue.
 - Celular apaisado o teclado abierto en la evaluación: la barra de acciones no tapa el campo enfocado (DT-27, DT-34).
+  A 768 y 1280 px, «Observaciones» enfocado con el teclado se ve entero (DT-55).
 - Nombre, plan, concepto o motivo muy largo a 360 px: corta línea dentro de su tarjeta.
 - `StrictMode`: el ícono, el anillo y la barra no se duplican ni se quedan a medias.
 
@@ -547,7 +555,7 @@ La numeración sigue la de [`spec-021b.md`](spec-021b.md) (criterios 51 a 86).
 
 ## Decisiones
 
-- Técnicas, para el orquestador: DT-35 a DT-52 en [`plan-021c.md`](plan-021c.md).
+- Técnicas, para el orquestador: DT-35 a DT-55 en [`plan-021c.md`](plan-021c.md).
 - DR-16 se mantiene: la referencia de asistencia se aplica a la pantalla de recepción; el entrenador no escanea.
 
 ## Preguntas abiertas
