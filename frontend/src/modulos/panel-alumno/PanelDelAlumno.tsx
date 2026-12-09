@@ -23,6 +23,7 @@ import { MiAsistencia } from './MiAsistencia';
 import { MisCierres } from './MisCierres';
 import { MisRecuperables } from './MisRecuperables';
 import { MisRecuperaciones } from './MisRecuperaciones';
+import { useFocoEnLaSeccion } from './foco';
 import { TarjetaDelCarnet } from './TarjetaDelCarnet';
 
 /** Las secciones del inicio entran escalonadas (criterio 87): el `indice` es su posición, de la que sale el retraso (hasta 6). */
@@ -113,6 +114,7 @@ export function PanelDelAlumno() {
   const consulta = useMiPanel();
   useAlPerderSesion(consulta.error);
   const panel = consulta.data;
+  useFocoEnLaSeccion(panel !== undefined);
 
   if (!panel) {
     if (consulta.isError) {
@@ -161,13 +163,13 @@ export function PanelDelAlumno() {
 
       <MisRecuperaciones indice={5} />
 
-      <div className="animate-entrar" style={retrasoEscalonado(5)}>
+      <div id="mi-nivel" tabIndex={-1} className="animate-entrar outline-none" style={retrasoEscalonado(5)}>
         <MiProgreso />
       </div>
 
       <MisFotos indice={5} />
 
-      <div className="animate-entrar" style={retrasoEscalonado(5)}>
+      <div id="mi-asistencia" tabIndex={-1} className="animate-entrar outline-none" style={retrasoEscalonado(5)}>
         <MiAsistencia mesEnCurso={panel.mesEnCurso} mesesDeAsistencia={panel.mesesDeAsistencia} />
       </div>
 

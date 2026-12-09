@@ -1,6 +1,7 @@
 import { type Alcance, type Permiso, puede, type RolUsuario } from '@aquagestion/contratos';
 import {
   BadgeCheck,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   CalendarRange,
@@ -13,6 +14,7 @@ import {
   IdCard,
   KeyRound,
   Layers,
+  Medal,
   Percent,
   ScanLine,
   Settings,
@@ -37,6 +39,11 @@ export interface Opcion {
   principalEnCelular?: boolean;
   /** Una dirección que se abre en otra pestaña (el formulario público), en vez de una página del panel. */
   externa?: boolean;
+  /**
+   * Una parte del inicio (`/panel#mi-asistencia`) y no una página: se dibuja como un enlace común, sin estado activo, porque `NavLink` compara solo la
+   * ruta y marcaría el acceso en todo `/panel` (spec 021c, criterio 94; DT-35). Nunca lleva `aria-current`.
+   */
+  ancla?: boolean;
   ruta: (nombreCorto: string) => string;
 }
 
@@ -112,6 +119,26 @@ export const OPCIONES: readonly Opcion[] = [
     icono: IdCard,
     principalEnCelular: true,
     ruta: () => '/panel/mi-carnet',
+  },
+  {
+    permiso: 'VER_REPORTES_ASISTENCIA',
+    alcance: 'PROPIO',
+    texto: 'Mi asistencia',
+    etiquetaCorta: 'Asistencia',
+    icono: CalendarCheck,
+    principalEnCelular: true,
+    ancla: true,
+    ruta: () => '/panel#mi-asistencia',
+  },
+  {
+    permiso: 'VER_CARNET',
+    alcance: 'PROPIO',
+    texto: 'Mi nivel',
+    etiquetaCorta: 'Nivel',
+    icono: Medal,
+    principalEnCelular: true,
+    ancla: true,
+    ruta: () => '/panel#mi-nivel',
   },
   {
     permiso: 'VER_FICHA_ALUMNO',

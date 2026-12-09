@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { NavLink, useLocation } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 import { House, Icono, Menu } from '../../componentes/iconos';
 import { LIMITE_MENU_CORTO, type Opcion } from './opciones';
 
@@ -193,6 +193,16 @@ export function MenuPrincipal({ opciones, nombreCorto }: PropiedadesMenu) {
               >
                 {contenido}
               </a>
+            ) : opcion.ancla ? (
+              <Link
+                key={opcion.texto}
+                to={opcion.ruta(nombreCorto)}
+                data-secundaria={secundaria}
+                {...conDescripcion(opcion.texto)}
+                className={clase}
+              >
+                {contenido}
+              </Link>
             ) : (
               <NavLink
                 key={opcion.texto}
