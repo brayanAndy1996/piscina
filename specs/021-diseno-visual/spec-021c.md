@@ -22,8 +22,8 @@
 - **Ruta crítica:** no. Es apariencia de pantallas que sí son de la ruta crítica en su comportamiento (asistencia, panel
   del alumno y del apoderado, datos de menores y médicos); por eso rigen las reglas obligatorias de abajo, como en la
   021b con la caja y los pagos.
-- **Estado:** borrador para aprobación. Preguntas PQ-C1 a PQ-C5 al final, cada una con su propuesta; los criterios ya
-  están escritos con la propuesta. Decisiones técnicas DT-35 a DT-52 en [`plan-021c.md`](plan-021c.md).
+- **Estado:** aprobada por Bryan el 09/12/2026, con las propuestas de PQ-C1 a PQ-C5 (al final); el orquestador confirmó
+  las decisiones técnicas. Decisiones técnicas DT-35 a DT-52 en [`plan-021c.md`](plan-021c.md).
 
 ## Objetivo
 

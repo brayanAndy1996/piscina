@@ -9,9 +9,9 @@ especificador y el revisor.
 
 ## Aprobación
 
-- [ ] T0 · responsable · Bryan responde PQ-C1 a PQ-C5 (o acepta las propuestas). Si cambia alguna, el especificador ajusta
+- [x] T0 · responsable · Bryan responde PQ-C1 a PQ-C5 (o acepta las propuestas). Si cambia alguna, el especificador ajusta
   los criterios antes de T1.
-- [ ] T0b · orquestador · Confirmar DT-35 a DT-52 de `plan-021c.md` (o anotar el cambio) antes de T1.
+- [x] T0b · orquestador · Confirmar DT-35 a DT-52 de `plan-021c.md` (o anotar el cambio) antes de T1.
 
 ## Capturas de antes
 
