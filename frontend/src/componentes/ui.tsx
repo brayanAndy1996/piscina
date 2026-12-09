@@ -29,8 +29,9 @@ export const ESTILO_ENLACE =
  */
 export const ESTILO_SEGMENTADO = 'hundido flex max-w-full gap-1.5 self-start overflow-x-auto p-2';
 
-export function estiloSegmento(activo: boolean): string {
-  return `inline-flex min-h-11 shrink-0 items-center justify-center rounded-control px-4 text-cuerpo font-semibold transition duration-120 active:scale-[.97] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:text-texto-desactivado ${
+/** `compacto` achica la letra a 13 px y el relleno, para segmentos con textos largos en una grilla estrecha (los días de la grilla de clases en el celular). */
+export function estiloSegmento(activo: boolean, compacto = false): string {
+  return `inline-flex min-h-11 shrink-0 items-center justify-center rounded-control ${compacto ? 'px-1 text-[13px]' : 'px-4 text-cuerpo'} font-semibold transition duration-120 active:scale-[.97] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo disabled:cursor-not-allowed disabled:text-texto-desactivado ${
     activo ? 'bg-aqua-profundo text-sobre-aqua shadow-primario' : 'text-noche hover:bg-menu-hover'
   }`;
 }

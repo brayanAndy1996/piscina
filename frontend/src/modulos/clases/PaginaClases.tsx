@@ -2,9 +2,10 @@ import { type Clase, NOMBRE_DIA, NOMBRE_NIVEL } from '@aquagestion/contratos';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { mensajeGeneral } from '../../lib/errores';
+import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { FormularioClase } from './FormularioClase';
@@ -25,6 +26,7 @@ export function PaginaClases() {
 }
 
 function ContenidoClases() {
+  useAnchoDePagina('amplio');
   const consulta = useClases();
   const ocupacionConsulta = useOcupacion();
   useAlPerderSesion(consulta.error, ocupacionConsulta.error);
@@ -43,12 +45,12 @@ function ContenidoClases() {
   const claseEditada = dialogo?.tipo === 'editar' ? clases?.find((clase) => clase.id === dialogo.id) : undefined;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Clases y horarios</h1>
+        <h1 className="titulo-pagina">Clases y horarios</h1>
         {verGrilla ? (
           <button
             type="button"
@@ -62,13 +64,13 @@ function ContenidoClases() {
           </button>
         ) : null}
       </div>
-      <p className="text-slate-700">
+      <p className="text-pizarra">
         Las clases duran un bloque de 1 hora, de 08:00 a 20:00. Toca una clase para cambiar su entrenador, su aforo (de
         20 a 50 alumnos) o su estado. Cada clase muestra sus inscritos frente a su aforo; no cuentan las reservas
         vencidas ni las canceladas.
       </p>
       {creada ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           Clase creada: {NOMBRE_NIVEL[creada.nivel]}, {NOMBRE_DIA[creada.diaSemana].toLowerCase()} de{' '}
           {creada.horaInicio} a {creada.horaFin}.
         </p>
@@ -78,12 +80,12 @@ function ContenidoClases() {
         <>
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? <Alerta>{AVISO_SIN_COMPROBAR}</Alerta> : null}
           {clases.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+            <p className="tarjeta p-6 text-center text-pizarra">
               Todavía no hay clases. Crea la primera con «Nueva clase».
             </p>
           ) : null}
           {ocupacionConsulta.isError && !esErrorDeApi(ocupacionConsulta.error, 401) ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-atencion">
               No pudimos cargar los inscritos de cada clase. Por ahora se ve solo el aforo.
             </p>
           ) : null}
@@ -103,9 +105,7 @@ function ContenidoClases() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando clases…
-        </p>
+        <Cargando texto="Cargando clases…" />
       )}
 
       {dialogo?.tipo === 'nueva' ? (
