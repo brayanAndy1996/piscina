@@ -54,16 +54,16 @@ especificador y el revisor.
 
 ## Pruebas
 
-- [ ] T13 · test-writer · Ajustar solo las cinco pruebas no protegidas del criterio 116 (`MarcoPanel.test.tsx` línea 53
+- [x] T13 · test-writer · Ajustar solo las cinco pruebas no protegidas del criterio 116 (`MarcoPanel.test.tsx` línea 53
   y líneas 378 a 392, `InicioDeRecepcion.test.tsx` líneas 256 a 263, `PanelDelAlumno.test.tsx` líneas 408 a 413,
   `diseno.spec.ts` líneas 715 a 725), cada una con un comentario «spec 021c, criterio 116» y sin quitar comprobaciones
   (DT-42). `FueraDeHorario.test.tsx` y `asistencia-otro-horario.spec.ts` (020) no se tocan. Si otra prueba no
   protegida falla por la estructura nueva, parar y avisar al orquestador.
-- [ ] T14 · test-writer · Pruebas nuevas de Vitest (no protegidas) del criterio 117: `InicioDelAlumno.test.tsx`,
+- [x] T14 · test-writer · Pruebas nuevas de Vitest (no protegidas) del criterio 117: `InicioDelAlumno.test.tsx`,
   `AccesosDelAlumno.test.tsx`, `InicioDelEntrenador.test.tsx`, `ResultadoAsistencia.test.tsx` (o un archivo aparte de
   `Asistencia.test.tsx`; incluye el check tras «Autorizar y registrar» y el calendario con una autorizada) y, si T3 no
   las dejó completas, `calendario.test.ts` y `etiquetas.test.ts`.
-- [ ] T15 · test-writer · `e2e/pruebas/diseno.spec.ts`: bloque de la 021c con su siembra, para todas las pantallas de la
+- [x] T15 · test-writer · `e2e/pruebas/diseno.spec.ts`: bloque de la 021c con su siembra, para todas las pantallas de la
   entrega (Alumno, Entrenador, Admin y Secretaria en la asistencia) y sus diálogos: `axe` con las reglas del criterio
   114 (y los `incomplete` de «Mi horario»), 44 px y foco de 3 px, desborde a 360/768/1280, movimiento reducido (también
   con el resultado rojo a la vista), el resultado amarillo con «Autorizar» y su diálogo abierto sin enviar (lista o «No

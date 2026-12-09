@@ -6,6 +6,12 @@ import { esperaSegunRetryAfter } from '../ayudas-caja';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
 import {
+  type AlumnosDeLaAsistencia,
+  exigirDatosDeLa021c,
+  generarElQrDeLaAlumna,
+  sembrarAlumnosDeLaAsistencia,
+} from '../utilidades/sembrar-021c';
+import {
   crearClaseParticularPropia,
   crearComprobantePropio,
   exigirDatosDeLaParte2,
@@ -1780,4 +1786,660 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     expect.soft(await fallasDeAxe(page, 'main'), 'ficha tras renovar: axe').toEqual([]);
     await page.close();
   });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+// Entrega 021c (spec-021c, criterios 108, 112 a 115 y 120): el celular del alumno, el inicio del entrenador y la asistencia de recepción con sus diálogos, sin
+// confirmar nada. Siembra: la academia de recepción de las capturas (la misma de las 021b, que ya trae la alumna con su mensualidad, su evaluación, sus fotos y la
+// asistencia autorizada del mes anterior, el entrenador con su clase de hoy y sus pagos) más dos alumnos propios para los resultados rojo y amarillo de la asistencia
+// (`sembrarAlumnosDeLaAsistencia`: ninguno registra asistencia). Todo con `reducedMotion: 'reduce'`, salvo los controles del movimiento.
+//
+// El diálogo «Autorizar asistencia fuera de horario» muestra la lista de clases en curso o «No hay clases en curso en este momento.» según la hora a la que corre
+// la prueba (la API de las E2E no fija el reloj, DT-9 de la 020): la prueba acepta cualquiera de las dos y mide lo que haya. El envío no va en E2E.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+
+const RESULTADO_ROJO = /^Resultado: No puede ingresar/;
+const RESULTADO_AMARILLO = /^Resultado: Atención/;
+
+/** Entra por la API con la cuenta (usuario y clave iguales al DNI) y devuelve el contexto del navegador con la cookie de sesión. */
+async function abrirSesion(
+  browser: import('@playwright/test').Browser,
+  baseURL: string | undefined,
+  nombreCorto: string,
+  dni: string,
+): Promise<BrowserContext> {
+  const contexto = await browser.newContext(opcionesDeContexto(baseURL));
+  for (let intento = 0; intento < 2; intento += 1) {
+    const respuesta = await contexto.request.post(`/api/a/${nombreCorto}/sesion`, {
+      data: { usuario: dni, clave: dni },
+    });
+    if (respuesta.status() === 429) {
+      await new Promise((resolver) => setTimeout(resolver, esperaSegunRetryAfter(respuesta.headers()['retry-after'])));
+      continue;
+    }
+    expect(respuesta.ok(), `ingreso de ${dni}: ${respuesta.status()}`).toBe(true);
+    break;
+  }
+  return contexto;
+}
+
+interface PantallaDe021c {
+  nombre: string;
+  roles: readonly Rol[];
+  ruta: (datos: Recepcion['datos']) => string;
+  /** Llegar al estado de la pantalla (un resultado, una pestaña, un diálogo abierto) antes de medir. */
+  preparar?: (page: Page, contexto: ContextoDe021c) => Promise<void>;
+  /** Lo que se mide: `main` (por omisión) o el diálogo abierto. */
+  zona?: string;
+}
+
+interface ContextoDe021c {
+  datos: Recepcion['datos'];
+  alumnos: AlumnosDeLaAsistencia;
+}
+
+/** Espera a que el código QR del carnet esté dibujado (mientras se dibuja hay un «Preparando el QR»). */
+async function esperarElQr(page: Page) {
+  await expect(page.getByRole('img', { name: 'Código QR del carnet' }).first()).toBeVisible({ timeout: 15_000 });
+}
+
+/** En «Mi asistencia» del alumno, elige el mes de la asistencia autorizada fuera de horario y espera su marca en el calendario y su insignia en la lista. */
+async function verLaAutorizada021c(page: Page, { datos }: ContextoDe021c) {
+  expect(datos.mesDeLaAutorizada, 'el mes de la asistencia autorizada').not.toBeNull();
+  const region = page.getByRole('region', { name: 'Mi asistencia' });
+  await region.getByLabel('Mes', { exact: true }).selectOption(datos.mesDeLaAutorizada);
+  await expect(region.getByTestId('calendario-del-mes').locator('[data-autorizada="true"]')).toHaveCount(1, {
+    timeout: 10_000,
+  });
+  await expect(region.getByRole('list').getByText('Autorizada fuera de horario')).toBeVisible();
+}
+
+async function abrirElVisorDeUnaFoto(page: Page) {
+  await page
+    .getByRole('button', { name: /^Ver la foto del / })
+    .first()
+    .click();
+  const dialogo = page.getByRole('dialog').first();
+  await dialogo.waitFor({ state: 'visible', timeout: 10_000 });
+  await expect(dialogo.getByRole('img')).toBeVisible({ timeout: 15_000 });
+}
+
+async function verSemana(page: Page) {
+  await page.getByRole('tab', { name: 'Semana', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Semana', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: /^Domingo/ })).toBeVisible({ timeout: 10_000 });
+}
+
+async function desplegarUnaClase021c(page: Page) {
+  await page
+    .getByRole('button', { name: /\d{2}:\d{2} a \d{2}:\d{2}.*[1-9]\d* alumnos?/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { expanded: true, name: /\d{2}:\d{2} a \d{2}:\d{2}/ }).first()).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Alumnos de la clase' }).first()).toBeVisible();
+}
+
+async function buscarAlAlumno(page: Page, dni: string) {
+  await page.getByRole('button', { name: 'Buscar alumno', exact: true }).click();
+  await buscarYEsperar(page, 'Buscar por DNI o nombre', dni, 'Alumnos encontrados');
+}
+
+/** Busca al alumno por su DNI y lo registra con «Registrar asistencia de …» hasta ver la tarjeta de resultado (solo alumnos que dan un rechazo: no registra asistencia). */
+async function marcarYVerElResultado(page: Page, dni: string, resultado: RegExp) {
+  await buscarAlAlumno(page, dni);
+  await page
+    .getByRole('button', { name: /^Registrar asistencia de / })
+    .first()
+    .click();
+  await expect(page.getByRole('article', { name: resultado })).toBeVisible({ timeout: 10_000 });
+}
+
+/** Desde la tarjeta amarilla, abre «Autorizar asistencia fuera de horario» y espera la lista de clases en curso o el aviso de que no hay (según la hora). Sin enviar. */
+async function abrirElDialogoDeAutorizar(page: Page, { alumnos }: ContextoDe021c) {
+  await marcarYVerElResultado(page, alumnos.dniEnOtroDia, RESULTADO_AMARILLO);
+  await page.getByRole('button', { name: 'Autorizar', exact: true }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Autorizar asistencia fuera de horario' });
+  await dialogo.waitFor({ state: 'visible', timeout: 10_000 });
+  await expect(dialogo.getByText(/^Cargando/)).toHaveCount(0, { timeout: 15_000 });
+  await expect(
+    dialogo
+      .getByRole('group', { name: 'Clases en curso' })
+      .or(dialogo.getByText('No hay clases en curso en este momento.')),
+  ).toBeVisible();
+}
+
+const PANTALLAS_DE_LA_021C: readonly PantallaDe021c[] = [
+  // Alumno
+  {
+    nombre: 'alumno: inicio',
+    roles: ['ALUMNO'],
+    ruta: () => '/panel',
+    preparar: async (page) => {
+      await esperarElQr(page);
+      await expect(page.getByRole('progressbar', { name: 'Nivel general' })).toBeVisible();
+    },
+  },
+  {
+    nombre: 'alumno: «Mi asistencia» en el mes de la asistencia autorizada',
+    roles: ['ALUMNO'],
+    ruta: () => '/panel',
+    preparar: verLaAutorizada021c,
+  },
+  { nombre: 'alumno: mi carnet', roles: ['ALUMNO'], ruta: () => '/panel/mi-carnet', preparar: esperarElQr },
+  {
+    nombre: 'alumno: visor de una foto de «Mis fotos»',
+    roles: ['ALUMNO'],
+    ruta: () => '/panel',
+    preparar: abrirElVisorDeUnaFoto,
+    zona: DIALOGO,
+  },
+  // Entrenador
+  {
+    nombre: 'entrenador: inicio con «Tus clases de hoy»',
+    roles: ['ENTRENADOR'],
+    ruta: () => '/panel',
+    preparar: async (page) => {
+      await expect(page.getByRole('list', { name: 'Clases de hoy' })).toBeVisible();
+    },
+  },
+  { nombre: 'entrenador: mi horario (Hoy)', roles: ['ENTRENADOR'], ruta: () => '/panel/mi-horario' },
+  {
+    nombre: 'entrenador: mi horario (Semana)',
+    roles: ['ENTRENADOR'],
+    ruta: () => '/panel/mi-horario',
+    preparar: verSemana,
+  },
+  {
+    nombre: 'entrenador: mi horario con una clase desplegada',
+    roles: ['ENTRENADOR'],
+    ruta: () => '/panel/mi-horario',
+    preparar: desplegarUnaClase021c,
+  },
+  { nombre: 'entrenador: ficha del alumno', roles: ['ENTRENADOR'], ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}` },
+  {
+    nombre: 'entrenador: evaluación',
+    roles: ['ENTRENADOR'],
+    ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}/evaluacion`,
+  },
+  { nombre: 'entrenador: mis pagos', roles: ['ENTRENADOR'], ruta: () => '/panel/mis-pagos' },
+  {
+    nombre: 'entrenador: «Recomendar cambio de nivel» abierto',
+    roles: ['ENTRENADOR'],
+    ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}`,
+    preparar: async (page) => {
+      await page.getByRole('button', { name: /^Recomendar cambio de nivel$/ }).click();
+      await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 10_000 });
+    },
+    zona: DIALOGO,
+  },
+  // Administrador y secretaria: la asistencia
+  { nombre: 'asistencia: modo «Escanear»', roles: ['ADMIN', 'SECRETARIA'], ruta: () => '/panel/asistencia' },
+  {
+    nombre: 'asistencia: resultados del buscador',
+    roles: ['ADMIN', 'SECRETARIA'],
+    ruta: () => '/panel/asistencia',
+    preparar: (page, { datos }) => buscarAlAlumno(page, datos.cuentas.ALUMNO.dni),
+  },
+  {
+    nombre: 'asistencia: resultado rojo',
+    roles: ['ADMIN', 'SECRETARIA'],
+    ruta: () => '/panel/asistencia',
+    preparar: (page, { alumnos }) => marcarYVerElResultado(page, alumnos.dniSinMensualidad, RESULTADO_ROJO),
+  },
+  {
+    nombre: 'asistencia: resultado amarillo con «Autorizar»',
+    roles: ['ADMIN', 'SECRETARIA'],
+    ruta: () => '/panel/asistencia',
+    preparar: async (page, { alumnos }) => {
+      await marcarYVerElResultado(page, alumnos.dniEnOtroDia, RESULTADO_AMARILLO);
+      await expect(page.getByRole('button', { name: 'Autorizar', exact: true })).toBeVisible();
+    },
+  },
+  {
+    nombre: 'asistencia: «Autorizar asistencia fuera de horario» abierto (sin enviar)',
+    roles: ['ADMIN', 'SECRETARIA'],
+    ruta: () => '/panel/asistencia',
+    preparar: abrirElDialogoDeAutorizar,
+    zona: DIALOGO,
+  },
+];
+
+test.describe('021c: celular del alumno, inicio del entrenador y asistencia (criterios 108, 112 a 115 y 120)', () => {
+  let recepcion: Recepcion;
+  let alumnos: AlumnosDeLaAsistencia;
+  let publicoApi: APIRequestContext;
+  const contextos = new Map<string, BrowserContext>();
+
+  test.beforeAll(async ({ browser, baseURL, playwright }, testInfo) => {
+    testInfo.setTimeout(300_000);
+    publicoApi = await playwright.request.newContext({ baseURL });
+    const guardada = leerSiembra<{ recepcion: Recepcion; sesiones: Record<string, EstadoDeSesion> }>('recepcion');
+    if (guardada) {
+      // La misma academia y las mismas sesiones que las 021b (o de un trabajador anterior): sin sembrar de nuevo.
+      recepcion = guardada.recepcion;
+      for (const [dni, estado] of Object.entries(guardada.sesiones)) {
+        contextos.set(dni, await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: estado }));
+      }
+    } else {
+      const entrar = async (nombreCorto: string, dni: string): Promise<APIRequestContext> => {
+        const existente = contextos.get(dni);
+        if (existente) return existente.request;
+        const contexto = await abrirSesion(browser, baseURL, nombreCorto, dni);
+        contextos.set(dni, contexto);
+        return contexto.request;
+      };
+      recepcion = await sembrarRecepcion(publicoApi, entrar);
+      await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.ADMIN.dni);
+      await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.SECRETARIA.dni);
+      const estados: Record<string, EstadoDeSesion> = {};
+      for (const rol of ROLES_DE_RECEPCION) {
+        const dni = recepcion.datos.cuentas[rol].dni;
+        estados[dni] = await contextos.get(dni)!.storageState();
+      }
+      guardarSiembra('recepcion', { recepcion, sesiones: estados });
+    }
+    exigirDatosDeLa021c(recepcion);
+
+    const propia = leerSiembra<{ alumnos: AlumnosDeLaAsistencia; sesiones: Record<string, EstadoDeSesion> }>('021c');
+    if (propia) {
+      alumnos = propia.alumnos;
+      for (const [dni, estado] of Object.entries(propia.sesiones)) {
+        contextos.set(dni, await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: estado }));
+      }
+      return;
+    }
+    alumnos = await sembrarAlumnosDeLaAsistencia(recepcion);
+    await generarElQrDeLaAlumna(contextos.get(recepcion.datos.cuentas.ADMIN.dni)!.request, recepcion);
+    const estados: Record<string, EstadoDeSesion> = {};
+    for (const rol of ['ENTRENADOR', 'ALUMNO'] as const) {
+      const dni = recepcion.datos.cuentas[rol].dni;
+      const contexto = await abrirSesion(browser, baseURL, recepcion.datos.nombreCorto, dni);
+      contextos.set(dni, contexto);
+      estados[dni] = await contexto.storageState();
+    }
+    guardarSiembra('021c', { alumnos, sesiones: estados });
+  });
+
+  test.afterAll(async () => {
+    for (const contexto of contextos.values()) await contexto.close().catch(() => undefined);
+    await publicoApi?.dispose().catch(() => undefined);
+  });
+
+  async function paginaDe021c(rol: Rol, movimientoReducido = true): Promise<Page> {
+    const contexto = contextos.get(recepcion.datos.cuentas[rol].dni);
+    if (!contexto) throw new Error(`no hay sesión de ${rol}`);
+    const page = await contexto.newPage();
+    await page.emulateMedia({ reducedMotion: movimientoReducido ? 'reduce' : 'no-preference' });
+    return page;
+  }
+
+  async function abrirPantalla(page: Page, ruta: string, ancho: number) {
+    await abrir(page, ruta, ancho);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator(MENU)).toBeVisible();
+  }
+
+  const contexto021c = (): ContextoDe021c => ({ datos: recepcion.datos, alumnos });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterios 112 a 115 en cada pantalla de la entrega y en cada diálogo abierto: axe, 44 px, anillo de 3 px, sin desborde y sin animaciones (movimiento reducido).
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test.describe('pantallas y diálogos: axe, 44 px, foco de 3 px, sin desborde y sin animaciones con movimiento reducido', () => {
+    for (const pantalla of PANTALLAS_DE_LA_021C) {
+      for (const rol of pantalla.roles) {
+        for (const ancho of ANCHOS) {
+          test(`${rol} a ${ancho} px: ${pantalla.nombre}`, async () => {
+            const page = await paginaDe021c(rol);
+            await abrirPantalla(page, pantalla.ruta(recepcion.datos), ancho);
+            await pantalla.preparar?.(page, contexto021c());
+            await revisarZona(page, pantalla.zona ?? 'main', `${rol} · ${pantalla.nombre} · ${ancho} px`);
+            await page.close();
+          });
+        }
+      }
+    }
+  });
+
+  test('las pantallas traen su contenido (las comprobaciones anteriores no son sobre pantallas vacías)', async () => {
+    const alumno = await paginaDe021c('ALUMNO');
+    await abrirPantalla(alumno, '/panel', 1280);
+    await esperarElQr(alumno);
+    await expect(alumno.getByRole('region', { name: 'Carnet digital' })).toBeVisible();
+    await expect(alumno.getByRole('img', { name: /^Usó \d+ de \d+ clases$/ })).toBeVisible();
+    await expect(alumno.getByTestId('calendario-del-mes')).toBeVisible();
+    await expect(alumno.getByRole('progressbar', { name: 'Nivel general' })).toBeVisible();
+    await expect(alumno.getByRole('button', { name: /^Ver la foto del / }).first()).toBeVisible();
+    // Un solo enlace «Mi carnet» fuera del menú no existe: el de la tarjeta se llama «Ver el carnet en grande».
+    await expect(alumno.getByRole('link', { name: 'Ver el carnet en grande' })).toHaveAttribute(
+      'href',
+      '/panel/mi-carnet',
+    );
+    await alumno.close();
+
+    const entrenador = await paginaDe021c('ENTRENADOR');
+    await abrirPantalla(entrenador, '/panel', 1280);
+    const clasesDeHoy = entrenador.getByRole('region', { name: 'Tus clases de hoy' });
+    await expect(clasesDeHoy.getByRole('listitem').first()).toBeVisible();
+    await expect(clasesDeHoy.getByRole('link', { name: 'Ver el horario completo' })).toHaveAttribute(
+      'href',
+      '/panel/mi-horario',
+    );
+    await abrirPantalla(entrenador, '/panel/mis-pagos', 1280);
+    await expect(entrenador.getByRole('list', { name: 'Mis pagos' }).getByText('Cancelado')).toBeVisible();
+    await expect(entrenador.getByRole('list', { name: 'Mis pagos' }).getByText('Anulado')).toBeVisible();
+    await entrenador.close();
+  });
+
+  test('«label-content-name-mismatch» está activada y se aplica en los resultados del buscador de la asistencia (la comprobación de axe no es vacía)', async () => {
+    const admin = await paginaDe021c('ADMIN');
+    await abrirPantalla(admin, '/panel/asistencia', 1280);
+    await buscarAlAlumno(admin, recepcion.datos.cuentas.ALUMNO.dni);
+    await expect(admin.getByRole('button', { name: /^Registrar asistencia de / }).first()).toBeVisible();
+    const resultado = await resultadoDeAxe(admin, 'main');
+    await admin.close();
+    const aplicada = [...resultado.passes, ...resultado.violations, ...resultado.incomplete].some(
+      (regla) => regla.id === REGLA_EXPERIMENTAL,
+    );
+    expect(aplicada, `${REGLA_EXPERIMENTAL} se aplicó en el buscador de la asistencia`).toBe(true);
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 114: los `incomplete` de `color-contrast` de «Mi horario» (deuda de la 021a). Dos motivos distintos, los dos anotados aquí:
+  //  - La cabecera y la barra inferior son fijas y tapan texto al medir: `axe` no puede decidir el contraste de lo que queda debajo. Se ocultan solo para medir el contenido
+  //    de la pantalla; su propio contraste lo mide el bloque de la 021a.
+  //  - Los triángulos «▼» y «▲» de cada clase (`aria-hidden`, decorativos) son un carácter que no es texto: `axe` responde «Element content contains only non-text characters»
+  //    y no los mide. Es un falso positivo de `axe` (el triángulo no es texto ni lo lee un lector de pantalla): lo que le corresponde es el contraste de un componente gráfico
+  //    (WCAG 1.4.11, 3:1), que esta prueba calcula con el color y el fondo reales.
+  // Cualquier otro resultado incompleto falla.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Las razones de contraste (color del triángulo contra su fondo opaco más cercano) de los triángulos desplegables de la pantalla. */
+  async function contrastesDeLosTriangulos(page: Page): Promise<number[]> {
+    return page.evaluate(() => {
+      const aRgb = (texto: string) => (texto.match(/[\d.]+/g) ?? []).map(Number);
+      const luminancia = ([r = 0, g = 0, b = 0]: number[]) => {
+        const canal = (v: number) => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b);
+      };
+      const razones: number[] = [];
+      for (const triangulo of document.querySelectorAll('span[aria-hidden="true"]')) {
+        if (!/^[▼▲]$/.test(triangulo.textContent?.trim() ?? '')) continue;
+        const color = aRgb(getComputedStyle(triangulo).color);
+        let fondo = [255, 255, 255];
+        for (let e: Element | null = triangulo; e; e = e.parentElement) {
+          const bg = aRgb(getComputedStyle(e).backgroundColor);
+          if (bg.length >= 3 && (bg[3] ?? 1) > 0.99) {
+            fondo = bg;
+            break;
+          }
+        }
+        const a = luminancia(color);
+        const b = luminancia(fondo);
+        razones.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+      }
+      return razones;
+    });
+  }
+
+  const TRIANGULO_DE_AXE = /^<span aria-hidden="true" class="text-aqua-profundo">[▼▲]<\/span>$/;
+
+  test.describe('«Mi horario»: ningún resultado incompleto de contraste sin explicar', () => {
+    const ESTADOS = [
+      { nombre: 'Hoy', preparar: () => Promise.resolve() },
+      { nombre: 'Semana', preparar: verSemana },
+      { nombre: 'con una clase desplegada', preparar: desplegarUnaClase021c },
+    ] as const;
+    for (const estado of ESTADOS) {
+      for (const ancho of ANCHOS) {
+        test(`ENTRENADOR a ${ancho} px: ${estado.nombre}`, async () => {
+          const page = await paginaDe021c('ENTRENADOR');
+          await abrirPantalla(page, '/panel/mi-horario', ancho);
+          await estado.preparar(page);
+          await dibujoEstable(page);
+          await page.addStyleTag({ content: `header, ${MENU} { visibility: hidden !important; }` });
+          const resultado = await resultadoDeAxe(page, 'main');
+          const incompletos = resultado.incomplete
+            .filter((regla) => regla.id === 'color-contrast')
+            .flatMap((regla) =>
+              regla.nodes.map((nodo) => ({
+                html: nodo.html.replace(/\s+/g, ' ').trim(),
+                motivo: nodo.any[0]?.message ?? nodo.failureSummary ?? regla.help,
+              })),
+            );
+          const sinExplicar = incompletos
+            .filter((nodo) => !TRIANGULO_DE_AXE.test(nodo.html))
+            .map((nodo) => `${nodo.html.slice(0, 120)} → ${nodo.motivo}`);
+          expect(
+            sinExplicar,
+            `«Mi horario» (${estado.nombre}) a ${ancho} px: incompletos de contraste sin explicar`,
+          ).toEqual([]);
+          // Los triángulos que `axe` no puede medir cumplen el 3:1 de un componente gráfico.
+          for (const razon of await contrastesDeLosTriangulos(page)) {
+            expect(
+              razon,
+              `«Mi horario» (${estado.nombre}) a ${ancho} px: contraste del triángulo`,
+            ).toBeGreaterThanOrEqual(3);
+          }
+          expect(await fallasDeAxe(page, 'main'), `«Mi horario» (${estado.nombre}) a ${ancho} px: violaciones`).toEqual(
+            [],
+          );
+          await page.close();
+        });
+      }
+    }
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 115: movimiento. Con movimiento reducido y el resultado rojo a la vista no hay animaciones en curso (el ícono está y se ve); sin esa preferencia, sí.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test('ADMIN a 360 px: con el resultado rojo a la vista y movimiento reducido, el ícono de error está en pantalla y nada se mueve', async () => {
+    const page = await paginaDe021c('ADMIN');
+    await abrirPantalla(page, '/panel/asistencia', 360);
+    await marcarYVerElResultado(page, alumnos.dniSinMensualidad, RESULTADO_ROJO);
+    const resultado = page.getByRole('article', { name: RESULTADO_ROJO });
+    await expect(resultado.locator('span[aria-hidden="true"].animate-sacudir')).toBeVisible();
+    await dibujoEstable(page);
+    await page.waitForTimeout(300);
+    expect(await animacionesEnCurso(page), 'animaciones en curso con el resultado rojo').toEqual([]);
+    // El resultado aparece sin esperar a la animación: el texto del rechazo ya está a la vista.
+    await expect(resultado.getByRole('heading', { level: 2, name: 'No puede ingresar' })).toBeVisible();
+    await page.close();
+  });
+
+  test('control: sin movimiento reducido, el resultado rojo sí sacude su ícono (la comprobación anterior no es vacía)', async () => {
+    const page = await paginaDe021c('ADMIN', false);
+    await abrirPantalla(page, '/panel/asistencia', 360);
+    await marcarYVerElResultado(page, alumnos.dniSinMensualidad, RESULTADO_ROJO);
+    const nombres = await page.evaluate(() =>
+      document.getAnimations().map((a) => (a as CSSAnimation).animationName ?? a.id),
+    );
+    expect(nombres).toContain('sacudir');
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 120: «Autorizar» debajo del resultado amarillo, a todo el ancho en el celular y de su ancho desde tablet; el diálogo se abre y se cierra sin enviar.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test('SECRETARIA: «Autorizar» mide 44 px, ocupa todo el ancho en el celular y su ancho desde tablet, y el diálogo se cierra sin enviar nada', async () => {
+    const page = await paginaDe021c('SECRETARIA');
+    const envios: string[] = [];
+    page.on('request', (peticion) => {
+      if (peticion.method() === 'POST' && peticion.url().includes('/api/asistencias/fuera-de-horario')) {
+        envios.push(peticion.url());
+      }
+    });
+    for (const ancho of [360, 768, 1280] as const) {
+      await abrirPantalla(page, '/panel/asistencia', ancho);
+      await marcarYVerElResultado(page, alumnos.dniEnOtroDia, RESULTADO_AMARILLO);
+      const tarjeta = page.getByRole('article', { name: RESULTADO_AMARILLO });
+      await expect(tarjeta.locator('span[aria-hidden="true"].animate-sacudir')).toBeVisible();
+      const boton = page.getByRole('button', { name: 'Autorizar', exact: true });
+      await expect(boton).toBeVisible();
+      const cajaDelBoton = (await boton.boundingBox())!;
+      const cajaDeLaTarjeta = (await tarjeta.boundingBox())!;
+      expect(cajaDelBoton.height, `«Autorizar» a ${ancho} px: alto`).toBeGreaterThanOrEqual(43.5);
+      // Debajo de la tarjeta amarilla.
+      expect(cajaDelBoton.y, `«Autorizar» a ${ancho} px: debajo de la tarjeta`).toBeGreaterThanOrEqual(
+        cajaDeLaTarjeta.y + cajaDeLaTarjeta.height - 1,
+      );
+      if (ancho === 360) {
+        expect(cajaDelBoton.width, '«Autorizar» a 360 px: a todo el ancho').toBeGreaterThanOrEqual(
+          cajaDeLaTarjeta.width - 2,
+        );
+      } else {
+        expect(cajaDelBoton.width, `«Autorizar» a ${ancho} px: de su ancho`).toBeLessThan(cajaDeLaTarjeta.width * 0.8);
+      }
+      // Dentro de la pantalla y no debajo de la barra inferior del celular.
+      expect(cajaDelBoton.x).toBeGreaterThanOrEqual(-1);
+      expect(cajaDelBoton.x + cajaDelBoton.width).toBeLessThanOrEqual(ancho + 1);
+    }
+    await abrirPantalla(page, '/panel/asistencia', 360);
+    await abrirElDialogoDeAutorizar(page, contexto021c());
+    const dialogo = page.getByRole('dialog', { name: 'Autorizar asistencia fuera de horario' });
+    await expect(dialogo.getByText(/Nivel Básico/)).toBeVisible();
+    await dialogo
+      .getByRole('button', { name: /^(Cancelar|Cerrar)$/ })
+      .first()
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(envios, 'envíos a /api/asistencias/fuera-de-horario').toEqual([]);
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 94: los cuatro accesos del alumno a 360 px y el foco en la sección, a la vista y fuera de la barra.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** La caja de la sección y de la barra inferior en este momento. */
+  async function cajaDe(page: Page, id: string) {
+    return page.evaluate(
+      ({ id: idDeLaSeccion, menu }) => {
+        const seccion = document.getElementById(idDeLaSeccion);
+        const barra = document.querySelector(menu);
+        if (!seccion || !barra) return null;
+        const caja = seccion.getBoundingClientRect();
+        return {
+          arriba: caja.top,
+          abajo: caja.bottom,
+          altoDeLaSeccion: caja.height,
+          barraArriba: barra.getBoundingClientRect().top,
+          alto: innerHeight,
+          enfocada: document.activeElement === seccion,
+          tabindex: seccion.getAttribute('tabindex'),
+          anillo: getComputedStyle(seccion).outlineStyle,
+          desplazamiento: scrollY,
+        };
+      },
+      { id, menu: MENU },
+    );
+  }
+
+  test('ALUMNO a 360 px: la barra tiene cuatro accesos y tocar «Asistencia» y «Nivel» deja el foco en su sección, a la vista y por encima de la barra', async () => {
+    const page = await paginaDe021c('ALUMNO');
+    await abrirPantalla(page, '/panel', 360);
+    const accesos = page.locator(MENU).getByRole('link');
+    await expect(accesos).toHaveCount(4);
+    // Inicio, Carnet, Asistencia y Nivel, de izquierda a derecha, todos a la vista dentro de la barra.
+    const cajas = [];
+    for (const nombre of ['Inicio', 'Mi carnet', 'Mi asistencia', 'Mi nivel']) {
+      const enlace = page.getByRole('link', { name: nombre, exact: true });
+      await expect(enlace).toBeVisible();
+      cajas.push((await enlace.boundingBox())!);
+    }
+    for (let i = 1; i < cajas.length; i += 1)
+      expect(cajas[i]!.x, `acceso ${i + 1} a la derecha del anterior`).toBeGreaterThan(cajas[i - 1]!.x);
+    for (const caja of cajas) {
+      expect(caja.x).toBeGreaterThanOrEqual(-1);
+      expect(caja.x + caja.width).toBeLessThanOrEqual(361);
+      expect(caja.height).toBeGreaterThanOrEqual(43.5);
+    }
+    await expect(page.getByRole('link', { name: 'Inicio', exact: true })).toHaveAttribute('aria-current', 'page');
+    for (const nombre of ['Mi carnet', 'Mi asistencia', 'Mi nivel']) {
+      await expect(page.getByRole('link', { name: nombre, exact: true })).not.toHaveAttribute('aria-current', /.*/);
+    }
+
+    for (const [nombre, id] of [
+      ['Mi asistencia', 'mi-asistencia'],
+      ['Mi nivel', 'mi-nivel'],
+      ['Mi asistencia', 'mi-asistencia'],
+    ] as const) {
+      await page.getByRole('link', { name: nombre, exact: true }).click();
+      await expect(page.locator(`#${id}`)).toBeFocused();
+      // El navegador termina de desplazarse (con movimiento reducido no hay desplazamiento suave, pero se espera a que la posición se quede quieta).
+      await expect
+        .poll(
+          async () => {
+            const antes = (await cajaDe(page, id))!.desplazamiento;
+            await page.waitForTimeout(100);
+            return (await cajaDe(page, id))!.desplazamiento === antes;
+          },
+          { message: `${nombre}: el desplazamiento terminó` },
+        )
+        .toBe(true);
+      const caja = (await cajaDe(page, id))!;
+      expect.soft(caja.tabindex, `#${id}: tabindex`).toBe('-1');
+      expect.soft(caja.anillo, `#${id}: sin anillo (se enfoca por programa)`).toBe('none');
+      expect
+        .soft(
+          caja.arriba,
+          `#${id}: su borde superior dentro de la ventana (la sección mide ${Math.round(caja.altoDeLaSeccion)} px y la ventana, ${caja.alto})`,
+        )
+        .toBeGreaterThanOrEqual(-1);
+      expect
+        .soft(caja.arriba, `#${id}: su borde superior por encima de la barra inferior`)
+        .toBeLessThan(caja.barraArriba);
+      expect.soft(caja.arriba, `#${id}: dentro de la ventana`).toBeLessThan(caja.alto);
+    }
+    await page.close();
+  });
+
+  test('ALUMNO a 360 px: desde «Mi carnet», tocar «Asistencia» lleva al inicio y deja el foco en la sección', async () => {
+    const page = await paginaDe021c('ALUMNO');
+    await abrirPantalla(page, '/panel/mi-carnet', 360);
+    await page.getByRole('link', { name: 'Mi asistencia', exact: true }).click();
+    await expect(page).toHaveURL(/\/panel#mi-asistencia$/);
+    await expect(page.locator('#mi-asistencia')).toBeFocused({ timeout: 15_000 });
+    const caja = (await cajaDe(page, 'mi-asistencia'))!;
+    expect(caja.arriba).toBeLessThan(caja.barraArriba);
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 108: en el celular, «Menú» queda a la izquierda de «Inicio» (Administrador y Secretaria), con la hoja cerrada y abierta; el orden del teclado no cambia.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  for (const rol of ROLES_DE_RECEPCION) {
+    test(`${rol} a 360 px: «Menú» queda a la izquierda de «Inicio», con la hoja cerrada y abierta, y en el DOM sigue antes de «Inicio»`, async () => {
+      const page = await paginaDe021c(rol);
+      await abrirPantalla(page, '/panel', 360);
+      const inicio = page.getByRole('link', { name: 'Inicio', exact: true });
+      const cerrada = { menu: (await botonMenu(page).boundingBox())!, inicio: (await inicio.boundingBox())! };
+      expect(cerrada.menu.x, '«Menú» a la izquierda de «Inicio»').toBeLessThan(cerrada.inicio.x);
+      expect(Math.abs(cerrada.menu.y - cerrada.inicio.y), 'en la misma fila de la barra').toBeLessThan(2);
+      // El orden del teclado: «Menú» va antes que «Inicio» en el DOM (criterio 19), así que Tab y lo que se ve coinciden.
+      const orden = await page.evaluate((menu) => {
+        const botones = [...document.querySelectorAll(`${menu} button, ${menu} a[data-inicio]`)];
+        return botones.map((e) => e.textContent?.trim().replace(/\s+/g, ' ') ?? '');
+      }, MENU);
+      expect(orden.findIndex((t) => t.startsWith('Menú'))).toBeLessThan(orden.findIndex((t) => t.startsWith('Inicio')));
+
+      await botonMenu(page).click();
+      await expect(botonMenu(page)).toHaveAttribute('aria-expanded', 'true');
+      await page.waitForTimeout(400);
+      const abierta = { menu: (await botonMenu(page).boundingBox())!, inicio: (await inicio.boundingBox())! };
+      expect(abierta.menu.x, '«Menú» no salta al abrir la hoja').toBeCloseTo(cerrada.menu.x, 0);
+      expect(abierta.menu.y, '«Menú» no sube ni baja al abrir la hoja').toBeCloseTo(cerrada.menu.y, 0);
+      expect(abierta.menu.x, '«Menú» a la izquierda de «Inicio» con la hoja abierta').toBeLessThan(abierta.inicio.x);
+      // Las opciones de la hoja quedan arriba de la barra, en su orden.
+      const opciones = page.locator(`${MENU} nav[aria-label="Opciones"] a`);
+      expect(await opciones.count()).toBeGreaterThan(4);
+      await page.close();
+    });
+  }
 });
