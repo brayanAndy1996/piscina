@@ -27,7 +27,7 @@ especificador y el revisor.
 
 ## Migración (frontend; tras cada bloque, las pruebas de la tabla «Orden de migración» del plan)
 
-- [ ] T3 · frontend · Bloque 1: `semanasDelMes` en `panel-alumno/calendario.ts` y `posicionDelNivel` en
+- [x] T3 · frontend · Bloque 1: `semanasDelMes` en `panel-alumno/calendario.ts` y `posicionDelNivel` en
   `evaluaciones/etiquetas.ts`, con sus pruebas unitarias (criterios 90, 91 y 117; DT-39, DT-47).
 - [ ] T4 · frontend · Bloque 2: inicio del alumno: `PanelDelAlumno` con secciones de la guía y entrada escalonada,
   `TarjetaDelCarnet`, anillo en «Mi mensualidad», `MisCierres`, `MisRecuperables`, `MisRecuperaciones`, `MisFotos`
