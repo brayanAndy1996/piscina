@@ -1,10 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
+import { dniInventado, esperaSegunRetryAfter, pulsarIngresar } from '../ayudas-caja';
 
 // Inventario de pantallas de las capturas (spec 021, criterio 46; tabla «Pantallas por rol y entrega» de `spec.md`). Cada entrega de la 021 la completa con las
 // pantallas nuevas que cree; las rutas dependen de los datos sembrados (`DatosDeCapturas`), por eso son funciones.
 
 /** Quién mira la pantalla: cada rol entra con su propia cuenta; `PUBLICO` no tiene sesión. */
-export type RolDeCaptura = 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO' | 'SUPERADMIN' | 'PUBLICO';
+export type RolDeCaptura = 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO' | 'NUEVO' | 'SUPERADMIN' | 'PUBLICO';
 
 /** Los tres anchos de verificación del diseño (celular, tablet y PC) con el alto de su ventana. */
 export const ANCHOS_DE_CAPTURA = [
@@ -18,6 +19,17 @@ export const ANCHOS_DE_IMPRESION = [
   { ancho: 302, alto: 800 },
   { ancho: 794, alto: 1123 },
 ] as const;
+
+/** Los estados visibles de una solicitud que el seguimiento muestra (021d, criterio 159). */
+export type EstadoDeSeguimiento =
+  'PENDIENTE_PAGO' | 'EN_VERIFICACION' | 'PAGO_RECHAZADO' | 'CONFIRMADA' | 'CANCELADA' | 'VENCIDA';
+
+/** Una solicitud sembrada: su enlace de seguimiento (el token), su código y el DNI de quien la hizo (para la consulta por código y DNI). */
+export interface SolicitudDeCaptura {
+  token: string;
+  codigo: string;
+  dni: string;
+}
 
 /** Lo que el sembrado de las capturas devuelve para armar las rutas. Todo es inventado. */
 export interface DatosDeCapturas {
@@ -35,14 +47,18 @@ export interface DatosDeCapturas {
   cierreId: string | null;
   /** El token del enlace de seguimiento de una solicitud real. */
   tokenSeguimiento: string | null;
+  /** Una solicitud en cada estado visible, por la API (y «Vencida» por SQL), con su token, su código y su DNI (021d, criterio 159). Falta la clave si esa parte no se pudo sembrar. */
+  seguimientos: Partial<Record<EstadoDeSeguimiento, SolicitudDeCaptura>>;
+  /** El nombre de una academia creada y suspendida por el Superadmin: la fila «Suspendida» y el diálogo «Reactivar» (021d). `null` si no se pudo sembrar. */
+  nombreAcademiaSuspendida: string | null;
   /** El mes (`AAAA-MM`) de la asistencia autorizada fuera de horario de la alumna: el anterior al de hoy en Lima (021c, criterio 118). `null` si no se pudo sembrar. */
   mesDeLaAutorizada: string | null;
   /** El DNI de un alumno activo sin mensualidad de este mes: al marcarlo, el resultado es el rojo «No puede ingresar» (021c). `null` si no se pudo sembrar. */
   dniDelAlumnoSinMensualidad: string | null;
   /** El DNI de un alumno con mensualidad cuya clase cae en otro día de la semana que hoy: al marcarlo, el resultado es el amarillo `FUERA_DE_HORARIO` con «Autorizar» (021c). `null` si no se pudo sembrar. */
   dniDelAlumnoEnOtroDia: string | null;
-  /** Cuentas por rol: el DNI es el usuario y la clave. */
-  cuentas: Record<'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', { dni: string }>;
+  /** Cuentas por rol: el DNI es el usuario y la clave. `NUEVO` es una cuenta recién creada que todavía no cambió su contraseña (021d: cambiar contraseña en el modo obligatorio); `dni` queda vacío si no se pudo crear. */
+  cuentas: Record<'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO' | 'NUEVO', { dni: string }>;
 }
 
 export interface Pantalla {
@@ -167,6 +183,346 @@ const abrirElDialogoDeAutorizar = async (page: Page, datos: DatosDeCapturas) => 
 const abrirMenu = async (page: Page) => {
   const boton = page.getByRole('button', { name: 'Menú', exact: true });
   if (await boton.isVisible()) await boton.click();
+};
+
+// --- Páginas públicas, ingreso y plataforma (021d, criterio 159) ---
+// Todo se abre por el nombre accesible o por expresiones, sin esperas fijas, y los diálogos se dejan abiertos sin enviar. Lo único que espera tiempo es el límite de la API pública
+// (10 consultas por minuto y por conexión): se detecta su mensaje, se espera lo que dura la ventana y se vuelve a pedir.
+
+type PasoDeInscripcion = 'mes' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
+
+/** El título (`h2`) de cada paso, como lo escribe la web. */
+const TITULO_DEL_PASO: Readonly<Record<PasoDeInscripcion, string>> = {
+  mes: '¿Desde cuándo?',
+  datos: 'Datos personales',
+  ficha: 'Ficha médica',
+  apoderado: 'Apoderado',
+  plan: 'Plan y horario',
+  foto: 'Foto (opcional)',
+  resumen: 'Resumen y confirmación',
+};
+
+/** El DNI inventado de la persona que se inscribe en las capturas: uno solo por corrida (el envío real es uno solo, ver `enviarLaInscripcion`). */
+const DNI_DE_LA_INSCRIPCION = dniInventado();
+const DNI_DEL_APODERADO = dniInventado();
+
+const dormir = (milisegundos: number) => new Promise<void>((resolver) => setTimeout(resolver, milisegundos));
+
+/** El año de hoy en Lima, para una fecha de nacimiento de menor de edad que no dependa del día en que corre. */
+const anioDeHoyEnLima = () =>
+  Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric' }).format(new Date()));
+
+const encabezadoDelPaso = (page: Page, paso: PasoDeInscripcion) =>
+  page.getByRole('heading', { level: 2, name: TITULO_DEL_PASO[paso], exact: true });
+
+/** La página pública avisa con este texto cuando la API respondió 429 (lecturas, cotizaciones, consultas o envíos por minuto y por conexión; el marco de la academia dice «solicitudes»). */
+const MENSAJE_DE_LIMITE_DEL_FORMULARIO = /Hiciste demasiad[oa]s (consultas|envíos|solicitudes)/;
+
+/** El recorrido chocó con el límite de peticiones de la API pública: hay que esperar la ventana y volver a empezar. */
+class LimiteDePeticiones extends Error {}
+
+/** Espera el título de un paso; si en su lugar sale el aviso del límite, deja constancia para que `conEsperaPorLimite` espere y repita. */
+async function esperarElPaso(page: Page, paso: PasoDeInscripcion): Promise<void> {
+  const encabezado = encabezadoDelPaso(page, paso);
+  await encabezado
+    .or(page.getByText(MENSAJE_DE_LIMITE_DEL_FORMULARIO))
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  if (!(await encabezado.isVisible())) throw new LimiteDePeticiones(`límite de peticiones antes del paso «${paso}»`);
+}
+
+/** Repite el recorrido, tras esperar lo que dura la ventana del límite y recargar la página, mientras la API siga respondiendo 429. */
+const conEsperaPorLimite =
+  (recorrido: (page: Page, datos: DatosDeCapturas) => Promise<void>) => async (page: Page, datos: DatosDeCapturas) => {
+    for (let intento = 0; intento < 4; intento += 1) {
+      try {
+        await recorrido(page, datos);
+        return;
+      } catch (error) {
+        if (!(error instanceof LimiteDePeticiones)) throw error;
+        await dormir(esperaSegunRetryAfter(undefined));
+        await page.reload();
+      }
+    }
+    throw new Error('la API siguió respondiendo con el límite de peticiones');
+  };
+
+/** Llena lo que pide cada paso (datos inventados) y deja el paso listo para «Siguiente». */
+async function llenarElPaso(page: Page, paso: PasoDeInscripcion, menor: boolean): Promise<void> {
+  switch (paso) {
+    case 'mes':
+      // El mes siguiente completo: siempre tiene clases y no depende del día del mes.
+      await page.getByRole('radio', { name: /completo, desde el 1/ }).check({ timeout: 5000 });
+      return;
+    case 'datos':
+      await page.getByLabel('Nombres', { exact: true }).fill(menor ? 'Valeria' : 'Lucía');
+      await page.getByLabel('Apellidos', { exact: true }).fill('Herrera Campos');
+      await page.getByLabel('DNI', { exact: true }).fill(DNI_DE_LA_INSCRIPCION);
+      await page.getByLabel('Fecha de nacimiento').fill(menor ? `${anioDeHoyEnLima() - 10}-05-15` : '1995-05-15');
+      await page.getByLabel('Celular', { exact: true }).fill('987654321');
+      return;
+    case 'ficha':
+      await page.getByLabel('Tipo de sangre').selectOption({ index: 1 });
+      await page.getByLabel('Nombre del contacto').fill('Marta Herrera');
+      await page.getByLabel('Celular del contacto').fill('912345678');
+      return;
+    case 'apoderado':
+      await page.getByLabel('Nombres del apoderado').fill('Marta');
+      await page.getByLabel('Apellidos del apoderado').fill('Herrera Campos');
+      await page.getByLabel('DNI del apoderado').fill(DNI_DEL_APODERADO);
+      await page.getByLabel('Celular del apoderado').fill('912345678');
+      await page.getByLabel('Parentesco').selectOption({ index: 1 });
+      return;
+    case 'plan': {
+      await page.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
+      await page.getByRole('radio').first().check({ timeout: 5000 });
+      // «elige N clases, una por día»: se marca la primera clase con cupo de cada día hasta completar las del plan.
+      const leyenda = await page
+        .getByText(/elige \d+ clases?/)
+        .first()
+        .innerText();
+      const necesarias = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
+      const dias = page.locator('div[role="group"]').filter({ has: page.locator('input[type="checkbox"]') });
+      const cuantosDias = await dias.count();
+      let marcadas = 0;
+      for (let dia = 0; dia < cuantosDias && marcadas < necesarias; dia += 1) {
+        const casilla = dias.nth(dia).locator('input[type="checkbox"]:enabled').first();
+        if ((await casilla.count()) === 0) continue;
+        await casilla.check({ timeout: 5000 });
+        marcadas += 1;
+      }
+      if (marcadas < necesarias) throw new Error('no hay clases con cupo para completar el plan');
+      return;
+    }
+    case 'foto':
+    case 'resumen':
+      return;
+  }
+}
+
+/**
+ * Recorre la inscripción desde su primer paso hasta `destino` y se queda ahí. Con la ventana de renovación abierta el formulario empieza en «¿Desde cuándo?» y se elige el
+ * mes siguiente; si no, ese paso no existe. Con `llenarElDestino` también deja llenado el paso final (para ver lo elegido: el mes o el plan).
+ */
+async function recorrerLaInscripcion(
+  page: Page,
+  destino: PasoDeInscripcion,
+  opciones: { menor?: boolean; llenarElDestino?: boolean } = {},
+): Promise<void> {
+  const menor = opciones.menor ?? false;
+  await page
+    .getByRole('heading', { level: 2 })
+    .or(page.getByText(MENSAJE_DE_LIMITE_DEL_FORMULARIO))
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  if (await page.getByText(MENSAJE_DE_LIMITE_DEL_FORMULARIO).first().isVisible()) {
+    throw new LimiteDePeticiones('límite de peticiones al cargar el formulario');
+  }
+  const conMes = await encabezadoDelPaso(page, 'mes').isVisible();
+  if (destino === 'mes' && !conMes) {
+    throw new Error('la ventana de renovación no está abierta: el formulario no tiene el paso «¿Desde cuándo?»');
+  }
+  const pasos: PasoDeInscripcion[] = [
+    ...(conMes ? (['mes'] as const) : []),
+    'datos',
+    'ficha',
+    ...(menor ? (['apoderado'] as const) : []),
+    'plan',
+    'foto',
+    'resumen',
+  ];
+  const final = pasos.indexOf(destino);
+  if (final < 0) throw new Error(`el paso «${destino}» no existe en este recorrido`);
+  for (let posicion = 0; posicion < final; posicion += 1) {
+    const paso = pasos[posicion] as PasoDeInscripcion;
+    const siguiente = pasos[posicion + 1] as PasoDeInscripcion;
+    await llenarElPaso(page, paso, menor);
+    await page.getByRole('button', { name: 'Siguiente', exact: true }).click({ timeout: 10_000 });
+    await esperarElPaso(page, siguiente);
+  }
+  if (opciones.llenarElDestino) await llenarElPaso(page, destino, menor);
+}
+
+const inscripcionHasta = (destino: PasoDeInscripcion, opciones: { menor?: boolean; llenarElDestino?: boolean } = {}) =>
+  conEsperaPorLimite((page) => recorrerLaInscripcion(page, destino, opciones));
+
+/** El resumen con el código de descuento sembrado aplicado: «Código VERANO10 aplicado.» y las líneas «Precio · Descuento · Total». */
+const resumenConCodigo = conEsperaPorLimite(async (page) => {
+  await recorrerLaInscripcion(page, 'resumen');
+  const seccion = page.getByRole('region', { name: '¿Tienes un código de descuento?' });
+  await page.getByRole('textbox', { name: 'Código de descuento' }).fill('VERANO10');
+  await seccion.getByRole('button', { name: 'Aplicar', exact: true }).click({ timeout: 5000 });
+  const aplicado = seccion.getByText('Código VERANO10 aplicado.');
+  await aplicado
+    .or(page.getByText(MENSAJE_DE_LIMITE_DEL_FORMULARIO))
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  if (!(await aplicado.isVisible())) throw new LimiteDePeticiones('límite de peticiones al aplicar el código');
+  await page.getByLabel('Descuento aplicado').first().waitFor({ state: 'visible', timeout: 5000 });
+});
+
+/** El primer paso con los campos vacíos y «Siguiente» pulsado: los mensajes de error junto a cada campo. */
+const datosConErrores = conEsperaPorLimite(async (page) => {
+  await recorrerLaInscripcion(page, 'datos');
+  await page.getByRole('button', { name: 'Siguiente', exact: true }).click({ timeout: 5000 });
+  await page.getByRole('alert').first().waitFor({ state: 'visible', timeout: 5000 });
+});
+
+/** La respuesta del envío real de la inscripción, para repetirla en los otros dos anchos: el envío tiene un límite de 10 por hora y por conexión. */
+let respuestaDelEnvio: { status: number; contentType: string; cuerpo: Buffer } | null = null;
+
+/**
+ * La confirmación de la inscripción: llena el recorrido completo, acepta los dos consentimientos obligatorios y envía. El primer ancho hace el envío real (crea una solicitud
+ * pendiente); en los otros dos la misma respuesta se entrega a la página sin llamar otra vez a la API, para no gastar el límite de envíos ni reservar más cupos.
+ */
+const confirmacionDeLaInscripcion = conEsperaPorLimite(async (page) => {
+  await recorrerLaInscripcion(page, 'resumen');
+  await page.getByRole('checkbox', { name: 'Acepto el tratamiento de datos personales' }).check({ timeout: 5000 });
+  await page.getByRole('checkbox', { name: 'Acepto el deslinde de responsabilidad' }).check({ timeout: 5000 });
+  const esElEnvio = (url: string, metodo: string) =>
+    metodo === 'POST' && /^\/api\/a\/[^/]+\/inscripcion\/?$/.test(new URL(url).pathname);
+  const enviar = page.getByRole('button', { name: 'Enviar inscripción', exact: true });
+  if (respuestaDelEnvio === null) {
+    const [respuesta] = await Promise.all([
+      page.waitForResponse((r) => esElEnvio(r.url(), r.request().method()), { timeout: 15_000 }),
+      enviar.click({ timeout: 5000 }),
+    ]);
+    if (!respuesta.ok()) throw new Error(`el envío de la inscripción respondió ${respuesta.status()}`);
+    respuestaDelEnvio = {
+      status: respuesta.status(),
+      contentType: respuesta.headers()['content-type'] ?? 'application/json',
+      cuerpo: await respuesta.body(),
+    };
+  } else {
+    const guardada = respuestaDelEnvio;
+    const entregar = (ruta: Route) =>
+      esElEnvio(ruta.request().url(), ruta.request().method())
+        ? ruta.fulfill({ status: guardada.status, contentType: guardada.contentType, body: guardada.cuerpo })
+        : ruta.fallback();
+    await page.route('**/api/a/*/inscripcion', entregar);
+    try {
+      await enviar.click({ timeout: 5000 });
+      await page
+        .getByRole('heading', { level: 1, name: 'Tu solicitud quedó registrada' })
+        .waitFor({ state: 'visible', timeout: 10_000 });
+    } finally {
+      await page.unroute('**/api/a/*/inscripcion', entregar);
+    }
+  }
+  await page
+    .getByRole('heading', { level: 1, name: 'Tu solicitud quedó registrada' })
+    .waitFor({ state: 'visible', timeout: 10_000 });
+});
+
+const MENSAJE_DE_LIMITE = /Hiciste demasiad[oa]s (consultas|solicitudes)/;
+
+/**
+ * Espera la vista de la solicitud («Tu solicitud»). Si la API respondió con el límite de consultas (10 por minuto y por conexión), espera lo que dura la ventana y vuelve a pedir:
+ * `volverAPedir` repite la consulta (recarga la página del seguimiento o pulsa «Consultar» otra vez).
+ */
+async function esperarLaVistaDeLaSolicitud(page: Page, volverAPedir: () => Promise<void>): Promise<void> {
+  const vista = page.getByRole('article', { name: 'Tu solicitud' });
+  const limite = page.getByText(MENSAJE_DE_LIMITE);
+  for (let intento = 0; intento < 4; intento += 1) {
+    await vista.or(limite).first().waitFor({ state: 'visible', timeout: 15_000 });
+    if (await vista.isVisible()) return;
+    await dormir(esperaSegunRetryAfter(undefined));
+    await volverAPedir();
+  }
+  throw new Error('la API siguió respondiendo con el límite de consultas');
+}
+
+/** El seguimiento de la solicitud en un estado, por su enlace: espera la vista y, mientras haya límite, vuelve a cargar. */
+const seguimientoEnEstado = (estado: EstadoDeSeguimiento) => async (page: Page, datos: DatosDeCapturas) => {
+  if (!datos.seguimientos[estado]) throw new Error(`no se sembró la solicitud en estado ${estado}`);
+  await esperarLaVistaDeLaSolicitud(page, async () => {
+    await page.reload();
+  });
+};
+
+const solicitudDeCaptura = (datos: DatosDeCapturas, estado: EstadoDeSeguimiento): SolicitudDeCaptura => {
+  const solicitud = datos.seguimientos[estado];
+  if (!solicitud) throw new Error(`no se sembró la solicitud en estado ${estado}`);
+  return solicitud;
+};
+
+/** El seguimiento con un enlace que no existe: el mensaje y la salida a «Consultar con mi código y mi DNI». */
+const seguimientoNoEncontrado = async (page: Page) => {
+  const mensaje = page.getByRole('alert').filter({ hasText: 'No encontramos una solicitud con ese enlace' });
+  const limite = page.getByText(MENSAJE_DE_LIMITE);
+  for (let intento = 0; intento < 4; intento += 1) {
+    await mensaje.or(limite).first().waitFor({ state: 'visible', timeout: 15_000 });
+    if (await mensaje.isVisible()) return;
+    await dormir(esperaSegunRetryAfter(undefined));
+    await page.reload();
+  }
+  throw new Error('la API siguió respondiendo con el límite de consultas');
+};
+
+/** La consulta por código y DNI, ya pulsada: con los datos de la solicitud (o con un DNI que no es el suyo, que da el mensaje de «no encontramos»). */
+const consultarPorCodigo =
+  (estado: EstadoDeSeguimiento, conDniAjeno = false) =>
+  async (page: Page, datos: DatosDeCapturas) => {
+    const solicitud = solicitudDeCaptura(datos, estado);
+    await page.getByLabel('Código de la solicitud').fill(solicitud.codigo);
+    await page.getByLabel('DNI', { exact: true }).fill(conDniAjeno ? dniInventado() : solicitud.dni);
+    const consultar = page.getByRole('button', { name: 'Consultar', exact: true });
+    await consultar.click({ timeout: 5000 });
+    if (conDniAjeno) {
+      const mensaje = page
+        .getByRole('alert')
+        .filter({ hasText: 'No encontramos una solicitud con ese código y ese DNI' });
+      const limite = page.getByRole('alert').filter({ hasText: MENSAJE_DE_LIMITE });
+      for (let intento = 0; intento < 4; intento += 1) {
+        await mensaje.or(limite).first().waitFor({ state: 'visible', timeout: 15_000 });
+        if (await mensaje.isVisible()) return;
+        await dormir(esperaSegunRetryAfter(undefined));
+        await consultar.click({ timeout: 5000 });
+      }
+      throw new Error('la API siguió respondiendo con el límite de consultas');
+    }
+    await esperarLaVistaDeLaSolicitud(page, () => consultar.click({ timeout: 5000 }));
+  };
+
+/** El ingreso de una academia con credenciales que no existen: el mensaje de error en la tarjeta (sin tocar ninguna cuenta real, para no acercarla al bloqueo). */
+const ingresoConError = async (page: Page) => {
+  await page.getByLabel('DNI', { exact: true }).fill(dniInventado());
+  await page.getByLabel('Contraseña', { exact: true }).fill('Clave-incorrecta-123');
+  await pulsarIngresar(page);
+  await page.getByRole('alert').first().waitFor({ state: 'visible', timeout: 10_000 });
+};
+
+/** El ingreso de la plataforma con un correo y una contraseña que no existen. */
+const ingresoDeLaPlataformaConError = async (page: Page) => {
+  await page.getByLabel('Correo').fill('nadie@ejemplo.pe');
+  await page.getByLabel('Contraseña', { exact: true }).fill('Clave-incorrecta-123');
+  await pulsarIngresar(page);
+  await page.getByRole('alert').first().waitFor({ state: 'visible', timeout: 10_000 });
+};
+
+/** Abre un diálogo de la plataforma por el nombre accesible de su botón (`aria-label`), sin enviar nada. */
+const abrirDialogoDeLaPlataforma =
+  (nombreDelBoton: (datos: DatosDeCapturas) => string | null, tituloDelDialogo: (datos: DatosDeCapturas) => string) =>
+  async (page: Page, datos: DatosDeCapturas) => {
+    const nombre = nombreDelBoton(datos);
+    if (!nombre) throw new Error('no se sembró la academia de este diálogo');
+    await page.getByRole('button', { name: nombre, exact: true }).click({ timeout: 8000 });
+    await page
+      .getByRole('dialog', { name: tituloDelDialogo(datos), exact: true })
+      .waitFor({ state: 'visible', timeout: 8000 });
+  };
+
+/** «Administradores de …» con su lista cargada (el botón «Restablecer contraseña» de su primer administrador a la vista). */
+const abrirLosAdministradores = async (page: Page, datos: DatosDeCapturas) => {
+  await abrirDialogoDeLaPlataforma(
+    (d) => `Administradores de ${d.nombreAcademia}`,
+    (d) => `Administradores de ${d.nombreAcademia}`,
+  )(page, datos);
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Restablecer contraseña de / })
+    .first()
+    .waitFor({ state: 'visible', timeout: 8000 });
 };
 
 export const PANTALLAS: readonly Pantalla[] = [
@@ -378,24 +734,192 @@ export const PANTALLAS: readonly Pantalla[] = [
   // «Mis pagos» con un pago cancelado y otro anulado sembrados (021c, criterio 118).
   { nombre: 'mis-pagos', rol: 'ENTRENADOR', ruta: () => '/panel/mis-pagos' },
 
-  // --- Públicas, ingreso y plataforma (021d) ---
+  // --- Públicas, ingreso y plataforma (021d, criterio 159) ---
   { nombre: 'inicio', rol: 'PUBLICO', ruta: () => '/' },
   { nombre: 'ingreso', rol: 'PUBLICO', ruta: (d) => `/a/${d.nombreCorto}/ingresar` },
+  // El ingreso con un error: credenciales que no existen, sin tocar ninguna cuenta.
+  {
+    nombre: 'ingreso-con-error',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/ingresar`,
+    preparar: ingresoConError,
+  },
   { nombre: 'inscripcion', rol: 'PUBLICO', ruta: (d) => `/a/${d.nombreCorto}/inscripcion` },
+  // Cada paso de la inscripción. «¿Desde cuándo?» solo existe con la ventana de renovación abierta (los últimos días del mes): fuera de ella la captura se omite.
+  {
+    nombre: 'inscripcion-mes',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: inscripcionHasta('mes', { llenarElDestino: true }),
+  },
+  {
+    nombre: 'inscripcion-datos',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: inscripcionHasta('datos'),
+  },
+  {
+    nombre: 'inscripcion-datos-con-errores',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: datosConErrores,
+  },
+  {
+    nombre: 'inscripcion-ficha',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: inscripcionHasta('ficha'),
+  },
+  // Para un menor de edad (con fecha de nacimiento de 10 años atrás): el paso «Apoderado».
+  {
+    nombre: 'inscripcion-apoderado',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: inscripcionHasta('apoderado', { menor: true }),
+  },
+  {
+    nombre: 'inscripcion-plan',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: inscripcionHasta('plan', { llenarElDestino: true }),
+  },
+  {
+    nombre: 'inscripcion-foto',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: inscripcionHasta('foto'),
+  },
+  {
+    nombre: 'inscripcion-resumen',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: inscripcionHasta('resumen'),
+  },
+  {
+    nombre: 'inscripcion-resumen-con-codigo',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: resumenConCodigo,
+  },
+  {
+    nombre: 'inscripcion-confirmacion',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
+    preparar: confirmacionDeLaInscripcion,
+  },
   { nombre: 'consulta-solicitud', rol: 'PUBLICO', ruta: (d) => `/a/${d.nombreCorto}/solicitud` },
+  // La consulta por código y DNI: la vista reducida (una solicitud cancelada) y el mensaje de «no encontramos» con un DNI que no es el de la solicitud.
+  {
+    nombre: 'consulta-solicitud-vista-reducida',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/solicitud`,
+    preparar: consultarPorCodigo('CANCELADA'),
+  },
+  {
+    nombre: 'consulta-solicitud-no-encontrada',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/solicitud`,
+    preparar: consultarPorCodigo('CANCELADA', true),
+  },
+  // El seguimiento en cada estado de la solicitud. «Pendiente» es `seguimiento` (el de siempre, ahora con los datos de Yape y de transferencia de la academia).
   {
     nombre: 'seguimiento',
     rol: 'PUBLICO',
     ruta: (d) => `/a/${d.nombreCorto}/solicitud/${d.tokenSeguimiento ?? 'token-que-no-existe'}`,
+    preparar: async (page) => {
+      await esperarLaVistaDeLaSolicitud(page, async () => {
+        await page.reload();
+      });
+    },
+  },
+  ...(
+    [
+      ['seguimiento-en-verificacion', 'EN_VERIFICACION'],
+      ['seguimiento-pago-rechazado', 'PAGO_RECHAZADO'],
+      ['seguimiento-confirmada', 'CONFIRMADA'],
+      ['seguimiento-cancelada', 'CANCELADA'],
+      ['seguimiento-vencida', 'VENCIDA'],
+    ] as const
+  ).map(([nombre, estado]): Pantalla => ({
+    nombre,
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/solicitud/${d.seguimientos[estado]?.token ?? 'token-que-no-existe'}`,
+    preparar: seguimientoEnEstado(estado),
+  })),
+  {
+    nombre: 'seguimiento-no-encontrado',
+    rol: 'PUBLICO',
+    ruta: (d) => `/a/${d.nombreCorto}/solicitud/token-que-no-existe`,
+    preparar: seguimientoNoEncontrado,
   },
   { nombre: 'no-encontrada', rol: 'PUBLICO', ruta: () => '/esta-pagina-no-existe' },
   { nombre: 'plataforma-ingreso', rol: 'PUBLICO', ruta: () => '/plataforma/ingresar' },
+  {
+    nombre: 'plataforma-ingreso-con-error',
+    rol: 'PUBLICO',
+    ruta: () => '/plataforma/ingresar',
+    preparar: ingresoDeLaPlataformaConError,
+  },
+  // Cambiar contraseña en el modo obligatorio: una cuenta recién creada, que todavía no cambió su contraseña inicial.
+  { nombre: 'cambiar-clave-obligatorio', rol: 'NUEVO', ruta: () => '/cambiar-clave' },
   { nombre: 'plataforma-academias', rol: 'SUPERADMIN', ruta: () => '/plataforma/academias' },
   {
     nombre: 'plataforma-nueva-academia',
     rol: 'SUPERADMIN',
     ruta: () => '/plataforma/academias',
     preparar: abrirDialogo('Nueva academia'),
+  },
+  // Los diálogos por academia, abiertos por el nombre accesible de su botón y sin enviar nada.
+  {
+    nombre: 'plataforma-suspender',
+    rol: 'SUPERADMIN',
+    ruta: () => '/plataforma/academias',
+    preparar: abrirDialogoDeLaPlataforma(
+      (d) => `Suspender ${d.nombreAcademia}`,
+      (d) => `Suspender ${d.nombreAcademia}`,
+    ),
+  },
+  {
+    nombre: 'plataforma-reactivar',
+    rol: 'SUPERADMIN',
+    ruta: () => '/plataforma/academias',
+    preparar: abrirDialogoDeLaPlataforma(
+      (d) => (d.nombreAcademiaSuspendida ? `Reactivar ${d.nombreAcademiaSuspendida}` : null),
+      (d) => `Reactivar ${d.nombreAcademiaSuspendida ?? ''}`,
+    ),
+  },
+  {
+    nombre: 'plataforma-administradores',
+    rol: 'SUPERADMIN',
+    ruta: () => '/plataforma/academias',
+    preparar: abrirLosAdministradores,
+  },
+  {
+    nombre: 'plataforma-nuevo-administrador',
+    rol: 'SUPERADMIN',
+    ruta: () => '/plataforma/academias',
+    preparar: async (page, datos) => {
+      await abrirLosAdministradores(page, datos);
+      await page.getByRole('button', { name: 'Nuevo administrador', exact: true }).click({ timeout: 5000 });
+      await page
+        .getByRole('dialog', { name: `Nuevo administrador de ${datos.nombreAcademia}`, exact: true })
+        .waitFor({ state: 'visible', timeout: 8000 });
+    },
+  },
+  {
+    nombre: 'plataforma-restablecer-clave',
+    rol: 'SUPERADMIN',
+    ruta: () => '/plataforma/academias',
+    preparar: async (page, datos) => {
+      await abrirLosAdministradores(page, datos);
+      await page
+        .getByRole('button', { name: /^Restablecer contraseña de / })
+        .first()
+        .click({ timeout: 5000 });
+      await page
+        .getByRole('dialog', { name: /^Restablecer contraseña de /, exact: false })
+        .waitFor({ state: 'visible', timeout: 8000 });
+    },
   },
 
   // --- Administración (021e) ---

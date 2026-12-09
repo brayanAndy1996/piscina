@@ -15,7 +15,7 @@ especificador y el revisor.
 
 ## Capturas de antes
 
-- [ ] T1 · test-writer · `e2e/capturas/sembrar.ts` y `e2e/capturas/pantallas.ts`: los datos y estados nuevos del
+- [x] T1 · test-writer · `e2e/capturas/sembrar.ts` y `e2e/capturas/pantallas.ts`: los datos y estados nuevos del
   criterio 159, abiertos por nombre o expresión y sin enviar los diálogos:
   - cada paso de la inscripción, con «¿Desde cuándo?» si la ventana está abierta y «Apoderado» para un menor;
   - el resumen con un código aplicado y la confirmación;
@@ -24,7 +24,7 @@ especificador y el revisor.
   - los diálogos de la plataforma.
 
   La siembra sigue DT-69 (plan, «Verificación E2E»). El commit no lleva ningún cambio visual.
-- [ ] T2 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021d` sobre T1, en la rama sin cambios visuales.
+- [x] T2 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021d` sobre T1, en la rama sin cambios visuales.
   Anotar dónde quedaron (no se versionan) (criterio 159).
 
 ## Migración (frontend; tras cada bloque, las pruebas de la tabla «Orden de migración» del plan)
