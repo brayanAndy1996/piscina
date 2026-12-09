@@ -5,7 +5,13 @@ import { type APIRequestContext, type BrowserContext, expect, type Locator, type
 import { esperaSegunRetryAfter } from '../ayudas-caja';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
-import { crearComprobantePropio, type Recepcion, sembrarRecepcion } from '../utilidades/sembrar-recepcion';
+import {
+  crearClaseParticularPropia,
+  crearComprobantePropio,
+  exigirDatosDeLaParte2,
+  type Recepcion,
+  sembrarRecepcion,
+} from '../utilidades/sembrar-recepcion';
 
 // Historia 021 (diseño visual), entrega 021a, criterio 48: pruebas no protegidas del marco, el menú y la base visual con un navegador real y `axe`
 // (DT-12). Cubre los criterios 2 (fuente propia), 36 (movimiento reducido), 38 (contraste), 39 (foco visible), 40 (controles de 44 px), 42 (sin
@@ -1440,6 +1446,334 @@ test.describe('021b-1: inicio, caja, pagos, ticket y solicitudes (criterios 62 y
     expect.soft(await fallasDeAxe(page, 'main'), 'bandeja tras rechazar: axe').toEqual([]);
     expect.soft(await controlesPequenos(page, ['main']), 'bandeja tras rechazar: controles de 44 px').toEqual([]);
     expect.soft(await fallasDeDesborde(page), 'bandeja tras rechazar: desborde').toEqual([]);
+    await page.close();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+// Entrega 021b-2 (spec-021b, criterios 73 a 75 y 79 a 82): buscador de alumnos con resultados, ficha del alumno, mensualidades y clases particulares, con el Administrador
+// (y la Secretaria en las pantallas), y los diálogos de la ficha y de las clases particulares abiertos (sin confirmar nada). Usa la misma academia de la 021b-1 (la guarda
+// `leerSiembra('recepcion')`; si esta parte corre sola, la siembra ella): el sembrado de las capturas ya trae la ficha con fotos, uso de imagen, recuperables y mensualidad,
+// un alumno que se puede renovar y las clases particulares en sus estados. Lo que se cobra o se renueva en la prueba es propio de ella (una clase particular nueva y el
+// alumno que se puede renovar, al final), para no cambiar lo que miran las demás.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+
+interface PantallaDeAlumnos {
+  nombre: string;
+  ruta: (datos: Recepcion['datos']) => string;
+  roles: readonly RolDeRecepcion[];
+  /** Llegar al estado que se revisa (los resultados de una búsqueda, una pestaña) antes de medir. */
+  preparar?: (page: Page, datos: Recepcion['datos']) => Promise<void>;
+}
+
+/** Escribe un texto en el buscador de personas o de alumnos y busca; espera la lista de resultados por su nombre. */
+async function buscarYEsperar(page: Page, etiqueta: string, texto: string, lista: string) {
+  await page.getByLabel(etiqueta, { exact: false }).first().fill(texto);
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(page.getByRole('list', { name: lista })).toBeVisible({ timeout: 10_000 });
+}
+
+async function irAPestana(page: Page, nombre: string) {
+  await page.getByRole('tab', { name: nombre, exact: true }).click();
+  await expect(page.getByRole('tab', { name: nombre, exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
+}
+
+const PANTALLAS_DE_ALUMNOS: readonly PantallaDeAlumnos[] = [
+  { nombre: 'alumnos: buscador', ruta: () => '/panel/alumnos', roles: ROLES_DE_RECEPCION },
+  {
+    nombre: 'alumnos: resultados de la búsqueda',
+    ruta: () => '/panel/alumnos',
+    roles: ROLES_DE_RECEPCION,
+    preparar: (page, datos) =>
+      buscarYEsperar(page, 'Buscar por DNI o nombre', datos.cuentas.ALUMNO.dni, 'Alumnos encontrados'),
+  },
+  { nombre: 'ficha de la alumna', ruta: (d) => `/panel/alumnos/${d.alumnoId}`, roles: ROLES_DE_RECEPCION },
+  {
+    nombre: 'ficha del segundo alumno (sin recuperables)',
+    ruta: (d) => `/panel/alumnos/${d.segundoAlumnoId}`,
+    roles: ['ADMIN'],
+  },
+  {
+    nombre: 'ficha del alumno que se puede renovar',
+    ruta: (d) => `/panel/alumnos/${d.alumnoARenovarId}`,
+    roles: ['ADMIN'],
+  },
+  { nombre: 'mensualidades', ruta: () => '/panel/mensualidades', roles: ROLES_DE_RECEPCION },
+  { nombre: 'clases particulares: todas', ruta: () => '/panel/clases-particulares', roles: ROLES_DE_RECEPCION },
+  {
+    nombre: 'clases particulares: nueva clase con la persona encontrada',
+    ruta: () => '/panel/clases-particulares',
+    roles: ['ADMIN'],
+    preparar: async (page, datos) => {
+      await irAPestana(page, 'Nueva clase');
+      await buscarYEsperar(page, 'Buscar a la persona', datos.cuentas.ALUMNO.dni, 'Personas encontradas');
+    },
+  },
+  {
+    nombre: 'clases particulares: por cobrar',
+    ruta: () => '/panel/clases-particulares',
+    roles: ROLES_DE_RECEPCION,
+    preparar: (page) => irAPestana(page, 'Por cobrar'),
+  },
+  {
+    nombre: 'clases particulares: por registrar',
+    ruta: () => '/panel/clases-particulares',
+    roles: ROLES_DE_RECEPCION,
+    preparar: (page) => irAPestana(page, 'Por registrar'),
+  },
+];
+
+interface DialogoDeAlumnos {
+  nombre: string;
+  ruta: (datos: Recepcion['datos']) => string;
+  boton: RegExp;
+  /** La pestaña de «Clases particulares» donde está el botón. */
+  pestana?: string;
+}
+
+const DIALOGOS_DE_ALUMNOS: readonly DialogoDeAlumnos[] = [
+  ...(
+    [
+      ['cambiar horario', /^Cambiar horario de/],
+      ['regenerar QR', /^Regenerar QR$/],
+      ['foto del alumno', /^(Cambiar|Agregar) foto$/],
+      ['asistencia posterior', /^Registrar asistencia posterior$/],
+      ['uso de imagen', /^Registrar (autorización|revocación)$/],
+      ['borrar una foto', /^Borrar la foto/],
+      ['agendar una recuperación', /^Agendar una recuperación/],
+      ['anular las clases recuperables', /^Anular las clases recuperables/],
+    ] as const
+  ).map(([nombre, boton]): DialogoDeAlumnos => ({
+    nombre: `ficha: ${nombre}`,
+    ruta: (d) => `/panel/alumnos/${d.alumnoId}`,
+    boton,
+  })),
+  { nombre: 'ficha: habilitar recuperables', ruta: (d) => `/panel/alumnos/${d.segundoAlumnoId}`, boton: /^Habilitar$/ },
+  { nombre: 'ficha: renovar', ruta: (d) => `/panel/alumnos/${d.alumnoARenovarId}`, boton: /^Renovar$/ },
+  {
+    nombre: 'clases particulares: cobrar',
+    ruta: () => '/panel/clases-particulares',
+    boton: /^Cobrar la clase/,
+    pestana: 'Por cobrar',
+  },
+  {
+    nombre: 'clases particulares: registrar la asistencia',
+    ruta: () => '/panel/clases-particulares',
+    boton: /^Registrar la asistencia de la clase/,
+    pestana: 'Por registrar',
+  },
+  { nombre: 'clases particulares: editar', ruta: () => '/panel/clases-particulares', boton: /^Editar la clase/ },
+  {
+    nombre: 'clases particulares: reprogramar',
+    ruta: () => '/panel/clases-particulares',
+    boton: /^Reprogramar la clase/,
+  },
+  { nombre: 'clases particulares: cancelar', ruta: () => '/panel/clases-particulares', boton: /^Cancelar la clase/ },
+];
+
+test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 73 a 75 y 79 a 82)', () => {
+  let recepcion: Recepcion;
+  let publicoApi: APIRequestContext;
+  let adminApi: APIRequestContext;
+  const contextos = new Map<string, BrowserContext>();
+
+  test.beforeAll(async ({ browser, baseURL, playwright }, testInfo) => {
+    testInfo.setTimeout(300_000);
+    publicoApi = await playwright.request.newContext({ baseURL });
+    const guardada = leerSiembra<{ recepcion: Recepcion; sesiones: Record<string, EstadoDeSesion> }>('recepcion');
+    if (guardada) {
+      // La misma academia y las mismas sesiones que la 021b-1 (o de un trabajador anterior): sin sembrar de nuevo.
+      recepcion = guardada.recepcion;
+      for (const [dni, estado] of Object.entries(guardada.sesiones)) {
+        contextos.set(dni, await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: estado }));
+      }
+      adminApi = contextos.get(recepcion.datos.cuentas.ADMIN.dni)!.request;
+      exigirDatosDeLaParte2(recepcion);
+      return;
+    }
+    const entrar = async (nombreCorto: string, dni: string): Promise<APIRequestContext> => {
+      const existente = contextos.get(dni);
+      if (existente) return existente.request;
+      const contexto = await browser.newContext(opcionesDeContexto(baseURL));
+      for (let intento = 0; intento < 2; intento += 1) {
+        const respuesta = await contexto.request.post(`/api/a/${nombreCorto}/sesion`, {
+          data: { usuario: dni, clave: dni },
+        });
+        if (respuesta.status() === 429) {
+          await new Promise((resolver) =>
+            setTimeout(resolver, esperaSegunRetryAfter(respuesta.headers()['retry-after'])),
+          );
+          continue;
+        }
+        expect(respuesta.ok(), `ingreso de ${dni}: ${respuesta.status()}`).toBe(true);
+        break;
+      }
+      contextos.set(dni, contexto);
+      return contexto.request;
+    };
+    recepcion = await sembrarRecepcion(publicoApi, entrar);
+    exigirDatosDeLaParte2(recepcion);
+    adminApi = await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.ADMIN.dni);
+    await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.SECRETARIA.dni);
+    const estados: Record<string, EstadoDeSesion> = {};
+    for (const rol of ROLES_DE_RECEPCION) {
+      const dni = recepcion.datos.cuentas[rol].dni;
+      estados[dni] = await contextos.get(dni)!.storageState();
+    }
+    guardarSiembra('recepcion', { recepcion, sesiones: estados });
+  });
+
+  test.afterAll(async () => {
+    for (const contexto of contextos.values()) await contexto.close().catch(() => undefined);
+    await publicoApi?.dispose().catch(() => undefined);
+  });
+
+  async function paginaDeAlumnos(rol: RolDeRecepcion): Promise<Page> {
+    const contexto = contextos.get(recepcion.datos.cuentas[rol].dni);
+    if (!contexto) throw new Error(`no hay sesión de ${rol}`);
+    const page = await contexto.newPage();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    return page;
+  }
+
+  async function abrirPantalla(page: Page, ruta: string, ancho: number) {
+    await abrir(page, ruta, ancho);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator(MENU)).toBeVisible();
+  }
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterios 79 a 82 en cada pantalla de la entrega.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test.describe('pantallas: axe, 44 px, foco de 3 px, sin desborde y sin animaciones con movimiento reducido', () => {
+    for (const pantalla of PANTALLAS_DE_ALUMNOS) {
+      for (const rol of pantalla.roles) {
+        for (const ancho of ANCHOS) {
+          test(`${rol} a ${ancho} px: ${pantalla.nombre}`, async () => {
+            const page = await paginaDeAlumnos(rol);
+            await abrirPantalla(page, pantalla.ruta(recepcion.datos), ancho);
+            await pantalla.preparar?.(page, recepcion.datos);
+            await revisarZona(page, 'main', `${rol} · ${pantalla.nombre} · ${ancho} px`);
+            await page.close();
+          });
+        }
+      }
+    }
+  });
+
+  test.describe('diálogos de la ficha y de las clases particulares abiertos (sin confirmar): los mismos criterios dentro del diálogo', () => {
+    for (const dialogo of DIALOGOS_DE_ALUMNOS) {
+      for (const ancho of ANCHOS) {
+        test(`ADMIN a ${ancho} px: ${dialogo.nombre}`, async () => {
+          const page = await paginaDeAlumnos('ADMIN');
+          await abrirPantalla(page, dialogo.ruta(recepcion.datos), ancho);
+          if (dialogo.pestana) {
+            await irAPestana(page, dialogo.pestana);
+            await expect(page.getByRole('button', { name: dialogo.boton }).first()).toBeVisible();
+          }
+          await abrirDialogoDeRecepcion(page, {
+            nombre: dialogo.nombre,
+            ruta: dialogo.ruta(recepcion.datos),
+            boton: dialogo.boton,
+            roles: ['ADMIN'],
+          });
+          await revisarZona(page, DIALOGO, `ADMIN · ${dialogo.nombre} · ${ancho} px`);
+          await page.close();
+        });
+      }
+    }
+  });
+
+  test('la ficha y las listas de la entrega traen su contenido (las comprobaciones anteriores no son sobre pantallas vacías)', async () => {
+    const page = await paginaDeAlumnos('ADMIN');
+    await abrirPantalla(page, `/panel/alumnos/${recepcion.datos.alumnoId}`, 1280);
+    for (const region of ['Mensualidad', 'Asistencia']) {
+      await expect(page.getByRole('region', { name: region })).toBeVisible();
+    }
+    await expect(page.getByRole('button', { name: /^Borrar la foto/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Agendar una recuperación/ }).first()).toBeVisible();
+    await abrirPantalla(page, '/panel/mensualidades', 1280);
+    await expect(page.getByRole('list', { name: 'Alumnos' }).getByRole('listitem').first()).toBeVisible();
+    await abrirPantalla(page, '/panel/clases-particulares', 1280);
+    await expect(page.getByRole('list', { name: 'Clases particulares' }).getByRole('listitem').first()).toBeVisible();
+    await page.close();
+  });
+
+  test('«label-content-name-mismatch» está activada y se aplica en la ficha y en clases particulares (la comprobación de axe no es vacía)', async () => {
+    const page = await paginaDeAlumnos('ADMIN');
+    for (const ruta of [`/panel/alumnos/${recepcion.datos.alumnoId}`, '/panel/clases-particulares']) {
+      await abrirPantalla(page, ruta, 1280);
+      const resultado = await resultadoDeAxe(page, 'main');
+      const aplicada = [...resultado.passes, ...resultado.violations, ...resultado.incomplete].some(
+        (regla) => regla.id === REGLA_EXPERIMENTAL,
+      );
+      expect(aplicada, `${REGLA_EXPERIMENTAL} se aplicó en ${ruta}`).toBe(true);
+    }
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterios 74, 75 y 82: el resultado de cobrar en efectivo, con movimiento reducido. Lo cobrado es propio de cada prueba.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test('SECRETARIA a 360 px: al cobrar una clase particular propia en efectivo, el resultado cumple axe, 44 px, foco y desborde y no hay animaciones en curso', async () => {
+    const propia = await crearClaseParticularPropia(adminApi, recepcion, 3, '15:00');
+    const page = await paginaDeAlumnos('SECRETARIA');
+    await abrirPantalla(page, '/panel/clases-particulares', 360);
+    await irAPestana(page, 'Por cobrar');
+    // La clase propia es la única de las 15:00.
+    await page.getByRole('button', { name: /^Cobrar la clase .* a las 15:00$/ }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Cobrar la clase particular' });
+    const confirmar = dialogo.getByRole('button', { name: `Cobrar S/ ${propia.precio}` });
+    await expect(confirmar).toBeEnabled({ timeout: 15_000 });
+    await confirmar.click();
+
+    const resultado = page.getByRole('dialog', { name: 'Cobro registrado' });
+    await expect(resultado.getByRole('status')).toContainText('en efectivo', { timeout: 15_000 });
+    await expect(resultado.getByRole('status')).toHaveCount(1);
+    // El check de éxito está en pantalla y, con movimiento reducido, no se mueve.
+    await expect(resultado.locator('span[aria-hidden="true"].animate-pop')).toBeVisible();
+    await revisarZona(page, DIALOGO, 'SECRETARIA · cobro de clase particular · 360 px');
+    await resultado.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await dibujoEstable(page);
+    expect.soft(await animacionesEnCurso(page), 'clases por cobrar tras cobrar: animaciones en curso').toEqual([]);
+    expect.soft(await fallasDeAxe(page, 'main'), 'clases por cobrar tras cobrar: axe').toEqual([]);
+    await page.close();
+  });
+
+  // Va al final: renueva al alumno sembrado para eso, y la ficha y el diálogo «Renovar» de ese alumno (arriba) miran su estado de antes.
+  test('ADMIN a 360 px: al renovar en efectivo, el resultado cumple axe, 44 px, foco y desborde y no hay animaciones en curso', async () => {
+    const page = await paginaDeAlumnos('ADMIN');
+    await abrirPantalla(page, `/panel/alumnos/${recepcion.datos.alumnoARenovarId}`, 360);
+    await page.getByRole('button', { name: /^Renovar$/ }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Renovar la mensualidad' });
+    await expect(dialogo).toBeVisible();
+    await dialogo.getByRole('radio').first().check();
+    // Elige clases (una por día) hasta completar las del plan: cada elección puede bloquear las otras del mismo día.
+    const elegidas = dialogo.getByText(/^Elegiste \d+ de \d+\.$/);
+    for (let paso = 0; paso < 12; paso += 1) {
+      const [hechas, total] = ((await elegidas.textContent()) ?? '').match(/\d+/g)!.map(Number);
+      if (hechas === total) break;
+      await dialogo.locator('input[type="checkbox"]:not(:checked):not(:disabled)').first().check();
+    }
+    await expect(elegidas).toHaveText(/^Elegiste (\d+) de \1\.$/);
+    const cobrar = dialogo.getByRole('button', { name: /^Cobrar S\/ / });
+    await expect(cobrar).toBeEnabled({ timeout: 15_000 });
+    await cobrar.click();
+
+    const resultado = page.getByRole('dialog', { name: 'Renovación registrada' });
+    await expect(resultado.getByRole('status')).toContainText('en efectivo', { timeout: 15_000 });
+    await expect(resultado.getByRole('status')).toHaveCount(1);
+    await expect(resultado.locator('span[aria-hidden="true"].animate-pop')).toBeVisible();
+    await revisarZona(page, DIALOGO, 'ADMIN · renovación en efectivo · 360 px');
+    await resultado.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await dibujoEstable(page);
+    expect.soft(await animacionesEnCurso(page), 'ficha tras renovar: animaciones en curso').toEqual([]);
+    expect.soft(await fallasDeAxe(page, 'main'), 'ficha tras renovar: axe').toEqual([]);
     await page.close();
   });
 });

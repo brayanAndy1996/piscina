@@ -23,38 +23,41 @@ export function TarjetaDeClase({ clase, acciones, hoy, nota }: Propiedades) {
   return (
     <article
       aria-label={`Clase particular de ${nombreDeLaPersona(clase)} el ${formatearFechaCalendario(clase.fecha)} a las ${clase.horaInicio}`}
-      className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-5"
+      className="tarjeta space-y-3 p-4 sm:p-5"
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 break-words text-lg font-semibold text-slate-900">{nombreDeLaPersona(clase)}</h2>
+            <h2 className="titulo-tarjeta min-w-0 break-words">{nombreDeLaPersona(clase)}</h2>
             <Insignia color={insignia.color}>{insignia.texto}</Insignia>
             {fechaPasada ? <Insignia color="ambar">Fecha pasada</Insignia> : null}
           </div>
-          <p className="text-slate-900">
-            <span className="font-medium">{formatearFechaCalendario(clase.fecha)}</span>, {clase.horaInicio} a{' '}
-            {clase.horaFin}
-            <span className="text-sm text-slate-700"> · {clase.duracionMinutos} minutos</span>
+          <p className="text-noche">
+            <span className="font-medium tabular-nums">{formatearFechaCalendario(clase.fecha)}</span>,{' '}
+            {clase.horaInicio} a {clase.horaFin}
+            <span className="text-sm text-pizarra"> · {clase.duracionMinutos} minutos</span>
           </p>
-          <p className="break-words text-sm text-slate-700">Entrenador: {nombreDelEntrenador(clase)}</p>
-          <p className="text-slate-900">
-            <span className="text-xl font-semibold">{formatearSoles(clase.precio)}</span>
+          <p className="break-words text-sm text-pizarra">Entrenador: {nombreDelEntrenador(clase)}</p>
+          <p className="text-noche">
+            <span className="text-xl font-extrabold tabular-nums">{formatearSoles(clase.precio)}</span>
           </p>
           {clase.ultimoPago?.estado === 'CONFIRMADO' ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-pizarra">
               Pagada con {clase.ultimoPago.metodo === 'EFECTIVO' ? 'efectivo' : 'comprobante'}
               {clase.ultimoPago.numeroTicket !== null ? ` · ticket N.º ${clase.ultimoPago.numeroTicket}` : ''}.
             </p>
           ) : null}
-          {nota ? <p className="text-sm text-slate-700">{nota}</p> : null}
+          {nota ? <p className="text-sm text-pizarra">{nota}</p> : null}
           {rechazo ? (
-            <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+            <p
+              role="status"
+              className="rounded-control border border-atencion/30 bg-atencion-fondo px-3 py-2 text-sm text-atencion"
+            >
               El último comprobante se rechazó: {rechazo}
             </p>
           ) : null}
           {clase.cancelacion ? (
-            <p className="break-words text-sm text-slate-700">
+            <p className="break-words text-sm text-pizarra">
               Cancelada el {formatearFechaHora(clase.cancelacion.en)}: {clase.cancelacion.motivo}
             </p>
           ) : null}

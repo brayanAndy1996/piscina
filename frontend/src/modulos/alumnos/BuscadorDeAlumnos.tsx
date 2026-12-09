@@ -2,7 +2,7 @@ import { type AlumnoEncontrado, buscarAlumnosSchema } from '@aquagestion/contrat
 import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, CampoTexto, ESTILO_BOTON, retrasoEscalonado } from '../../componentes/ui';
 import { mensajeDeBusqueda } from '../carnet/mensajes';
 import { erroresPorCampo } from '../../lib/errores';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
@@ -53,12 +53,12 @@ export function BuscadorDeAlumnos({ renderAlumno }: Propiedades) {
     erroresPorCampo(busqueda.error).length === 0;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <form
         role="search"
         onSubmit={(evento) => void handleSubmit(alEnviar)(evento)}
         noValidate
-        className="flex flex-col gap-3 sm:flex-row sm:items-start"
+        className="seccion flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:p-6"
       >
         <div className="sm:flex-1">
           <CampoTexto
@@ -78,18 +78,23 @@ export function BuscadorDeAlumnos({ renderAlumno }: Propiedades) {
 
       {resultado ? (
         resultado.alumnos.length === 0 ? (
-          <p role="status" className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+          <p role="status" className="tarjeta p-6 text-center text-pizarra">
             No encontramos alumnos con ese DNI o nombre.
           </p>
         ) : (
-          <div className="space-y-3">
-            <ul aria-label="Alumnos encontrados" className="space-y-3">
-              {resultado.alumnos.map((alumno) => (
-                <li key={alumno.id}>{renderAlumno(alumno)}</li>
+          <div className="flex flex-col gap-3">
+            <ul aria-label="Alumnos encontrados" className="flex flex-col gap-3">
+              {resultado.alumnos.map((alumno, indice) => (
+                <li key={alumno.id} className="animate-entrar" style={retrasoEscalonado(indice)}>
+                  {renderAlumno(alumno)}
+                </li>
               ))}
             </ul>
             {resultado.hayMas ? (
-              <p role="status" className="rounded-2xl bg-sky-50 p-3 text-sky-900 ring-1 ring-sky-100">
+              <p
+                role="status"
+                className="rounded-control border border-informacion/30 bg-informacion-fondo p-3 text-informacion"
+              >
                 Hay más resultados; escribe más letras.
               </p>
             ) : null}

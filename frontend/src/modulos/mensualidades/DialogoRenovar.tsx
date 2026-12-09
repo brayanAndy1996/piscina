@@ -10,7 +10,17 @@ import {
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, Aviso, CampoSelect, CampoTexto, ESTILO_BOTON, Insignia, Modal } from '../../componentes/ui';
+import {
+  Alerta,
+  Aviso,
+  CampoSelect,
+  CampoTexto,
+  Cargando,
+  ESTILO_BOTON,
+  IconoResultado,
+  Insignia,
+  Modal,
+} from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes, hoyEnLima, mesActualEnLima } from '../../lib/fechas';
@@ -91,8 +101,8 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar }: Propiedade
   return (
     <Modal titulo="Renovar la mensualidad" alCerrar={cerrar} ancho="amplio">
       <div className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>
         </p>
         <fieldset disabled={enCurso} className="min-w-0">
           <CampoSelect etiqueta="Mes a renovar" value={mes} onChange={(evento) => setMes(evento.target.value)}>
@@ -135,9 +145,7 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar }: Propiedade
             </div>
           </div>
         ) : (
-          <p role="status" className="text-slate-700">
-            Cargando los planes y las clases…
-          </p>
+          <Cargando texto="Cargando los planes y las clases…" />
         )}
       </div>
     </Modal>
@@ -393,9 +401,9 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
         <legend className="sr-only">Datos de la renovación</legend>
 
         <fieldset className="min-w-0">
-          <legend className="text-sm font-medium text-slate-800">Plan</legend>
+          <legend className="text-etiqueta font-semibold text-noche">Plan</legend>
           {oferta.planes.length === 0 ? (
-            <p className="mt-1 text-sm text-slate-700">
+            <p className="mt-1 text-sm text-pizarra">
               No hay planes disponibles para este alumno en {formatearMes(oferta.mes)}.
             </p>
           ) : (
@@ -403,7 +411,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
               {oferta.planes.map((candidato) => (
                 <label
                   key={candidato.id}
-                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-base text-slate-900 ring-1 ring-slate-300 has-[:checked]:ring-2 has-[:checked]:ring-sky-700"
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-borde-suave bg-superficie p-3 text-base text-noche has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo"
                 >
                   <input
                     type="radio"
@@ -411,11 +419,11 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                     value={candidato.id}
                     checked={planId === candidato.id}
                     onChange={() => elegirPlan(candidato.id)}
-                    className="mt-1 size-5 shrink-0 accent-sky-700"
+                    className="mt-1 size-5 shrink-0 accent-aqua-profundo"
                   />
                   <span className="min-w-0">
                     <span className="block font-medium">{candidato.nombre}</span>
-                    <span className="block text-sm text-slate-700">
+                    <span className="block text-sm tabular-nums text-pizarra">
                       {candidato.vecesPorSemana === 1 ? '1 vez' : `${candidato.vecesPorSemana} veces`} por semana ·{' '}
                       {candidato.clasesPorMes} clases al mes · {formatearSoles(candidato.precio)} al mes
                     </span>
@@ -428,15 +436,15 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
 
         {plan ? (
           <fieldset className="min-w-0 space-y-3">
-            <legend className="text-sm font-medium text-slate-800">
+            <legend className="text-etiqueta font-semibold text-noche">
               Días y horario (
               {plan.vecesPorSemana === 1 ? 'elige 1 clase' : `elige ${plan.vecesPorSemana} clases, una por día`})
             </legend>
-            <p className="text-sm text-slate-700" aria-live="polite">
+            <p className="text-sm text-pizarra" aria-live="polite">
               Elegiste {claseIds.length} de {plan.vecesPorSemana}.
             </p>
             {filas.length === 0 ? (
-              <p className="text-sm text-slate-700">No hay clases para este plan y el nivel del alumno.</p>
+              <p className="text-sm text-pizarra">No hay clases para este plan y el nivel del alumno.</p>
             ) : null}
             {dias.map((dia) => {
               const delDia = filas.filter((clase) => clase.diaSemana === dia);
@@ -447,9 +455,9 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                   key={dia}
                   role="group"
                   aria-label={NOMBRE_DIA[dia]}
-                  className="rounded-lg bg-white p-3 ring-1 ring-slate-200"
+                  className="rounded-control border border-borde-suave bg-superficie p-3"
                 >
-                  <p className="text-sm font-semibold text-slate-900">{NOMBRE_DIA[dia]}</p>
+                  <p className="text-sm font-semibold text-noche">{NOMBRE_DIA[dia]}</p>
                   <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
                     {delDia.map((clase) => {
                       const marcada = claseIds.includes(clase.id);
@@ -458,18 +466,18 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                       return (
                         <label
                           key={clase.id}
-                          className={`flex min-h-11 items-center gap-3 text-base ${bloqueada ? 'cursor-not-allowed text-slate-500' : 'cursor-pointer text-slate-900'}`}
+                          className={`flex min-h-11 items-center gap-3 text-base ${bloqueada ? 'cursor-not-allowed text-pizarra' : 'cursor-pointer text-noche'}`}
                         >
                           <input
                             type="checkbox"
                             checked={marcada}
                             disabled={bloqueada}
                             onChange={() => elegirClase(clase.id)}
-                            className="size-5 shrink-0 accent-sky-700"
+                            className="size-5 shrink-0 accent-aqua-profundo"
                           />
-                          <span>
+                          <span className="tabular-nums">
                             {clase.horaInicio} a {clase.horaFin}
-                            <span className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                            <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
                               {llena ? 'Llena' : textoDeCupos(clase.cuposRestantes)}
                               {clase.conPrioridad ? <Insignia color="azul">Su horario</Insignia> : null}
                             </span>
@@ -496,18 +504,20 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
         ) : null}
 
         {completa ? (
-          <section aria-label="Cotización" className="rounded-2xl bg-sky-50 p-4 text-center ring-1 ring-sky-100">
+          <section aria-label="Cotización" className="hundido p-4 text-center">
             {cotizacion.data ? (
               <>
-                <span className="block text-sm text-slate-700">Total a cobrar</span>
-                <span className="block text-3xl font-semibold text-slate-900">{formatearSoles(total ?? '')}</span>
-                <span className="block text-sm text-slate-700">
+                <span className="block text-sm text-pizarra">Total a cobrar</span>
+                <span className="block text-3xl font-extrabold tabular-nums text-noche">
+                  {formatearSoles(total ?? '')}
+                </span>
+                <span className="block text-sm tabular-nums text-pizarra">
                   {cotizacion.data.cotizacion.clasesTotales} clases · del{' '}
                   {formatearFechaCalendario(cotizacion.data.cotizacion.fechaInicio)} al{' '}
                   {formatearFechaCalendario(cotizacion.data.cotizacion.fechaFin)}. El precio ya incluye IGV.
                 </span>
                 {cotizacion.data.cotizacion.esProporcional ? (
-                  <span className="mt-1 block text-sm text-slate-800">
+                  <span className="mt-1 block text-sm tabular-nums text-noche">
                     Monto proporcional: {cotizacion.data.cotizacion.clasesTotales} de{' '}
                     {cotizacion.data.cotizacion.clasesPorMes} clases del mes (precio del plan{' '}
                     {formatearSoles(cotizacion.data.cotizacion.precioPlan)}).
@@ -519,12 +529,12 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
               </>
             ) : cotizacion.isError ? (
               esErrorDeApi(cotizacion.error, 401) ? null : (
-                <span role="alert" className="block text-sm text-red-800">
+                <span role="alert" className="block text-sm text-error">
                   {mensajeDeRenovacion(cotizacion.error)}
                 </span>
               )
             ) : (
-              <span role="status" className="block text-sm text-slate-700">
+              <span role="status" className="block text-sm text-pizarra">
                 Calculando el monto…
               </span>
             )}
@@ -556,11 +566,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
 
             {metodo === 'EFECTIVO' ? (
               <>
-                {!revisada && !fallo ? (
-                  <p role="status" className="text-sm text-slate-700">
-                    Revisando la caja…
-                  </p>
-                ) : null}
+                {!revisada && !fallo ? <Cargando texto="Revisando la caja…" variante="linea" textoVisible /> : null}
                 {fallo ? (
                   <div className="space-y-2">
                     <Alerta>No pudimos revisar la caja. {mensajeGeneral(consultaCaja.error)}</Alerta>
@@ -590,7 +596,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
               </>
             ) : (
               <div className="space-y-4">
-                <p className="text-sm text-slate-700">
+                <p className="text-sm text-pizarra">
                   El comprobante queda por verificar en «Pagos por verificar». El lugar queda reservado y la mensualidad
                   empieza a valer cuando se aprueba el pago; el ingreso entra a la caja abierta en ese momento.
                 </p>
@@ -641,9 +647,9 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                     etiqueta="Imagen del comprobante (cámara o galería)"
                     nombre={NOMBRE_COMPROBANTE}
                   />
-                  <p className="mt-1 text-sm text-slate-600">JPG o PNG de hasta {FOTO_MEGABYTES_MAXIMOS} MB.</p>
+                  <p className="mt-1 text-sm text-pizarra">JPG o PNG de hasta {FOTO_MEGABYTES_MAXIMOS} MB.</p>
                   {faltaImagen && !elegida.foto ? (
-                    <p role="alert" className="mt-1 text-sm text-red-700">
+                    <p role="alert" className="mt-1 text-sm text-error">
                       Elige la imagen del comprobante.
                     </p>
                   ) : null}
@@ -705,39 +711,37 @@ function ResultadoDeRenovacion({
   return (
     <Modal titulo={enVerificacion ? 'Renovación enviada a verificación' : 'Renovación registrada'} alCerrar={alCerrar}>
       <div className="mt-2 space-y-4">
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
-          {enVerificacion
-            ? `Se envió a verificación el pago de ${formatearSoles(pago.monto)} de ${nombre}.`
-            : `Se cobró ${formatearSoles(pago.monto)} en efectivo a ${nombre}.`}
-          {pago.numeroTicket !== null ? ` Ticket N.º ${pago.numeroTicket}.` : ''}
-        </p>
+        <div className="flex items-center gap-4 rounded-tarjeta border border-exito/30 bg-exito-fondo p-4">
+          {enVerificacion ? null : <IconoResultado tipo="exito" className="size-14 shrink-0" />}
+          <p role="status" className="min-w-0 flex-1 break-words font-semibold tabular-nums text-exito">
+            {enVerificacion
+              ? `Se envió a verificación el pago de ${formatearSoles(pago.monto)} de ${nombre}.`
+              : `Se cobró ${formatearSoles(pago.monto)} en efectivo a ${nombre}.`}
+            {pago.numeroTicket !== null ? ` Ticket N.º ${pago.numeroTicket}.` : ''}
+          </p>
+        </div>
         {repetida ? (
           <Aviso>Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.</Aviso>
         ) : null}
-        {renovacion.descuento ? (
-          <LineasDeDescuento
-            descuento={renovacion.descuento}
-            className="rounded-2xl bg-white p-3 ring-1 ring-slate-200"
-          />
-        ) : null}
+        {renovacion.descuento ? <LineasDeDescuento descuento={renovacion.descuento} className="tarjeta p-3" /> : null}
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
-          <dt className="font-medium text-slate-600">Mes</dt>
-          <dd className="text-slate-900">{formatearMes(renovacion.mes)}</dd>
-          <dt className="font-medium text-slate-600">Plan</dt>
-          <dd className="text-slate-900">{renovacion.plan.nombre}</dd>
-          <dt className="font-medium text-slate-600">Clases</dt>
-          <dd className="text-slate-900">
+          <dt className="font-medium text-pizarra">Mes</dt>
+          <dd className="tabular-nums text-noche">{formatearMes(renovacion.mes)}</dd>
+          <dt className="font-medium text-pizarra">Plan</dt>
+          <dd className="text-noche">{renovacion.plan.nombre}</dd>
+          <dt className="font-medium text-pizarra">Clases</dt>
+          <dd className="tabular-nums text-noche">
             {renovacion.clasesTotales} del {formatearFechaCalendario(renovacion.fechaInicio)} al{' '}
             {formatearFechaCalendario(renovacion.fechaFin)}
           </dd>
-          <dt className="font-medium text-slate-600">Horario</dt>
-          <dd className="text-slate-900">
+          <dt className="font-medium text-pizarra">Horario</dt>
+          <dd className="tabular-nums text-noche">
             {renovacion.clases
               .map((clase) => `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`)
               .join(' · ')}
           </dd>
         </dl>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">
           {enVerificacion
             ? 'El lugar queda reservado. La mensualidad empieza a valer cuando se apruebe el comprobante en «Pagos por verificar».'
             : 'La mensualidad ya está vigente y el ingreso quedó en la caja de hoy.'}

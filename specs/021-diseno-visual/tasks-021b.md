@@ -77,34 +77,36 @@ especificador y el revisor.
 
 ### Capturas de antes
 
-- [ ] T16 · test-writer · `e2e/capturas/pantallas.ts`: resultados del buscador de alumnos (escribir el DNI sembrado y
+- [x] T16 · test-writer · `e2e/capturas/pantallas.ts`: resultados del buscador de alumnos (escribir el DNI sembrado y
   buscar) y, si hace falta, un alumno con fotos, recuperables y mensualidad para la ficha. Sin cambios visuales.
-- [ ] T17 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021b-2` sobre `main` con la 021b-1 unida.
+- [x] T17 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021b-2` sobre `main` con la 021b-1 unida.
 
 ### Migración (frontend)
 
-- [ ] T18 · frontend · Bloque 9: `PaginaAlumnos` y `BuscadorDeAlumnos` (criterio 72).
-- [ ] T19 · frontend · Bloque 10: ficha del alumno con `VistaCarnet`, `QrDelCarnet`, `BotonDescargarPdf`, `SeccionFicha`,
+- [x] T18 · frontend · Bloque 9: `PaginaAlumnos` y `BuscadorDeAlumnos` (criterio 72).
+- [x] T19 · frontend · Bloque 10: ficha del alumno con `VistaCarnet`, `QrDelCarnet`, `BotonDescargarPdf`, `SeccionFicha`,
   `DatosMedicos`, `AsistenciaDelMes`, `ListaDeAsistencia`, `SeccionMensualidad`, `ProgresoParaRecepcion`,
   `SeccionProgreso`, `CargaDelProgreso`, multimedia, recuperables y diálogos; ejecutar también las pruebas de
   `panel-alumno`, `panel-entrenador`, `carnet` y `evaluaciones` (criterio 73; DT-30, DT-33).
-- [ ] T20 · frontend · Bloque 11: mensualidades con el check de la renovación en efectivo (criterio 74; DT-29).
-- [ ] T21 · frontend · Bloque 12: clases particulares con el check del cobro (criterio 75; DT-29).
+- [x] T20 · frontend · Bloque 11: mensualidades con el check de la renovación en efectivo (criterio 74; DT-29).
+- [x] T21 · frontend · Bloque 12: clases particulares con el check del cobro (criterio 75; DT-29).
 
 ### Pruebas
 
-- [ ] T22 · test-writer · Vitest: `IconoResultado` en la renovación en efectivo y en el cobro de clase particular, con un
+- [x] T22 · test-writer · Vitest: `IconoResultado` en la renovación en efectivo y en el cobro de clase particular, con un
   solo `status` (criterio 84). Si una prueba no protegida falla por estructura, parar y avisar.
-- [ ] T23 · test-writer · `diseno.spec.ts`: las pantallas de la parte 2 (buscador con resultados, ficha, mensualidades,
-  clases particulares) en el bloque de la 021b (criterios 79 a 82).
+- [x] T23 · test-writer · `diseno.spec.ts`: las pantallas de la parte 2 (buscador con resultados, ficha, mensualidades,
+  clases particulares) en el bloque de la 021b (criterios 79 a 82). Escrita. Las 3 pruebas que fallaban por defectos de la
+  app (foco fuera de la ventana en la galería de la ficha a 768 y 1280 px y en «Cambiar horario» a 360 px) se corrigieron
+  en 9c66678; `diseno.spec.ts` pasa 330/330.
 
 ### Capturas de después, revisión y cierre de la 021b-2
 
-- [ ] T24 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021b-2`; comparar e informar (criterio 85).
-- [ ] T25 · orquestador · `git diff` de pruebas protegidas y no protegidas (criterio 83).
-- [ ] T26 · revisor y tester, a la vez · Revisión de la parte 2 con la búsqueda del criterio 76 sobre todos los archivos de
+- [x] T24 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021b-2`; comparar e informar (criterio 85).
+- [x] T25 · orquestador · `git diff` de pruebas protegidas y no protegidas (criterio 83).
+- [x] T26 · revisor y tester, a la vez · Revisión de la parte 2 con la búsqueda del criterio 76 sobre todos los archivos de
   la 021b; suite completa, E2E, lint, tipos y `npm run build`, una vez.
-- [ ] T27 · documentador · `docs/arquitectura.md` (pantallas de la parte 2 fuera del puente), tareas marcadas y último
+- [x] T27 · documentador · `docs/arquitectura.md` (pantallas de la parte 2 fuera del puente), tareas marcadas y último
   commit (criterio 86). El orquestador actualiza la nota de la 021 en `specs/backlog.md` (021b terminada).
 
 ## Búsqueda del criterio 76 (revisor)

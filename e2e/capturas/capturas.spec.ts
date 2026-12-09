@@ -112,7 +112,7 @@ test('captura cada pantalla del inventario en los tres anchos', async ({ browser
       await page.goto(pantalla.ruta(datos));
       await esperarListo(page);
       if (pantalla.preparar) {
-        await pantalla.preparar(page);
+        await pantalla.preparar(page, datos);
         await page.waitForTimeout(250);
       }
       await page.screenshot({

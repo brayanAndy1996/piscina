@@ -1,8 +1,9 @@
 import { type ClaseParticular, type Permiso, puede } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ESTILO_BOTON } from '../../componentes/ui';
+import { ESTILO_ENLACE, ESTILO_SEGMENTADO, estiloSegmento } from '../../componentes/ui';
 import { nombreDeLaPersona } from './etiquetas';
+import { useAnchoDePagina } from '../panel/ancho';
 import { useUsuario } from '../sesion/contexto';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { ClasesPorCobrar } from './ClasesPorCobrar';
@@ -44,6 +45,7 @@ export function PaginaClasesParticulares() {
 }
 
 function ContenidoClasesParticulares() {
+  useAnchoDePagina('amplio');
   const usuario = useUsuario();
   const gestiona = puede(usuario.rol, 'AUTORIZAR_CLASES_PARTICULARES');
   const pestanas = PESTANAS.filter(({ permiso }) => puede(usuario.rol, permiso));
@@ -60,18 +62,14 @@ function ContenidoClasesParticulares() {
   };
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Clases particulares</h1>
+      <h1 className="titulo-pagina">Clases particulares</h1>
 
       {pestanas.length > 1 ? (
-        <div
-          role="tablist"
-          aria-label="Vistas de las clases particulares"
-          className="grid grid-cols-2 gap-2 sm:max-w-2xl sm:grid-cols-4"
-        >
+        <div role="tablist" aria-label="Vistas de las clases particulares" className={ESTILO_SEGMENTADO}>
           {pestanas.map(({ valor, texto }) => (
             <button
               key={valor}
@@ -82,7 +80,7 @@ function ContenidoClasesParticulares() {
                 setAviso(null);
                 setPestana(valor);
               }}
-              className={pestana === valor ? ESTILO_BOTON.primario : ESTILO_BOTON.secundario}
+              className={estiloSegmento(pestana === valor)}
             >
               {texto}
             </button>
@@ -91,7 +89,7 @@ function ContenidoClasesParticulares() {
       ) : null}
 
       {aviso ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {aviso}
         </p>
       ) : null}
@@ -105,8 +103,8 @@ function ContenidoClasesParticulares() {
         />
       ) : null}
       {pestana === 'nueva' && gestiona ? (
-        <section aria-label="Nueva clase particular" className="rounded-2xl bg-white p-4 ring-1 ring-sky-100 sm:p-6">
-          <p className="mb-4 text-slate-700">
+        <section aria-label="Nueva clase particular" className="seccion p-4 sm:p-6">
+          <p className="mb-4 max-w-4xl text-pizarra">
             Programa la clase de una persona con un entrenador. «Guardar» la deja creada, para revisarla después;
             «Guardar y autorizar» la deja lista para que recepción la cobre. Los precios ya incluyen IGV.
           </p>

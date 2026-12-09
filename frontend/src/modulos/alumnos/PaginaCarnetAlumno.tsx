@@ -2,7 +2,7 @@ import { puede } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { BotonDescargarPdf } from '../carnet/BotonDescargarPdf';
 import { useCarnetDelAlumno } from '../carnet/hooks';
 import { mensajeDeCarnet } from '../carnet/mensajes';
@@ -54,14 +54,14 @@ function ContenidoCarnetAlumno() {
   const veRecuperables = puede(usuario.rol, 'AGENDAR_RECUPERACION');
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel/alumnos" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel/alumnos" className={ESTILO_ENLACE}>
         ← Volver a la búsqueda
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Carnet del alumno</h1>
+      <h1 className="titulo-pagina">Carnet del alumno</h1>
 
       {hecho ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {hecho}
         </p>
       ) : null}
@@ -165,9 +165,7 @@ function ContenidoCarnetAlumno() {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando el carnet…
-        </p>
+        <Cargando texto="Cargando el carnet…" />
       )}
     </div>
   );

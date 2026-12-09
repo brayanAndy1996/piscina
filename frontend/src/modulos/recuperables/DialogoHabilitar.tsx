@@ -128,10 +128,9 @@ export function DialogoHabilitar({ alumnoId, nombre, hoy, mesAnterior, alCerrar,
   return (
     <Modal titulo="Habilitar clases recuperables" alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>. De {formatearMes(mesAnterior.mes)}{' '}
-          no usó {mesAnterior.noUsadas} {mesAnterior.noUsadas === 1 ? 'clase' : 'clases'} de {mesAnterior.clasesTotales}
-          .
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>. De {formatearMes(mesAnterior.mes)} no
+          usó {mesAnterior.noUsadas} {mesAnterior.noUsadas === 1 ? 'clase' : 'clases'} de {mesAnterior.clasesTotales}.
         </p>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0 space-y-4">
           <legend className="sr-only">Datos de la habilitación</legend>

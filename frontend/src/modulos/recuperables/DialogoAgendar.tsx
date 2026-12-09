@@ -131,11 +131,11 @@ export function DialogoAgendar({ alumnoId, nombre, hoy, habilitacion, alCerrar, 
   return (
     <Modal titulo="Agendar recuperación" alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
-          Alumno: <strong className="break-words text-slate-900">{nombre}</strong>. Usa 1 de las{' '}
-          {habilitacion.disponibles} {habilitacion.disponibles === 1 ? 'disponible' : 'disponibles'} de{' '}
-          {formatearMes(habilitacion.mesOrigen)}, que vencen el {formatearFechaCalendario(habilitacion.fechaLimite)}.
-          Solo se ofrecen clases de su nivel, con cupo, que aún no han empezado.
+        <p className="text-pizarra">
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>. Usa 1 de las {habilitacion.disponibles}{' '}
+          {habilitacion.disponibles === 1 ? 'disponible' : 'disponibles'} de {formatearMes(habilitacion.mesOrigen)}, que
+          vencen el {formatearFechaCalendario(habilitacion.fechaLimite)}. Solo se ofrecen clases de su nivel, con cupo,
+          que aún no han empezado.
         </p>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0 space-y-4">
           <legend className="sr-only">Datos de la recuperación</legend>
@@ -175,7 +175,7 @@ export function DialogoAgendar({ alumnoId, nombre, hoy, habilitacion, alCerrar, 
             ))}
           </CampoSelect>
           {clases !== null && clases.length === 0 ? (
-            <p role="status" className="text-sm text-slate-700">
+            <p role="status" className="text-sm text-pizarra">
               No hay clases del nivel del alumno con cupo ese día. Prueba con otra fecha, entre hoy y el{' '}
               {formatearFechaCalendario(habilitacion.fechaLimite)}.
             </p>

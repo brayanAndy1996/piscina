@@ -1,7 +1,7 @@
 import { ESTADOS_CLASE_PARTICULAR, type ClaseParticular, type EstadoClaseParticular } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoSelect, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, CampoSelect, CampoTexto, Cargando, ESTILO_BOTON, retrasoEscalonado } from '../../componentes/ui';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { useHoyEnLima } from '../caja/hooks';
@@ -82,11 +82,11 @@ export function ListaDeClases({ alAccion }: Propiedades) {
   const hayFiltro = desde !== '' || hasta !== '' || estado !== '';
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <form
         aria-label="Filtros de las clases particulares"
         onSubmit={(evento) => evento.preventDefault()}
-        className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-sky-100 sm:grid-cols-3"
+        className="seccion grid gap-3 p-4 sm:grid-cols-3 sm:p-5"
       >
         <CampoTexto
           etiqueta="Desde"
@@ -143,20 +143,20 @@ export function ListaDeClases({ alAccion }: Propiedades) {
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {datos.clasesParticulares.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+            <p className="tarjeta p-6 text-center text-pizarra">
               No hay clases particulares en este rango. Crea la primera en «Nueva clase».
             </p>
           ) : (
-            <ul aria-label="Clases particulares" className="space-y-3">
-              {datos.clasesParticulares.map((clase) => (
-                <li key={clase.id}>
+            <ul aria-label="Clases particulares" className="flex flex-col gap-3">
+              {datos.clasesParticulares.map((clase, indice) => (
+                <li key={clase.id} className="animate-entrar" style={retrasoEscalonado(indice)}>
                   <TarjetaDeClase
                     clase={clase}
                     hoy={hoy}
                     acciones={<BotonesDeGestion clase={clase} alAccion={alAccion} />}
                   />
                   {estaEnVerificacion(clase) ? (
-                    <p className="mt-1 px-2 text-sm text-slate-700">
+                    <p className="mt-2 px-2 text-sm text-pizarra">
                       Hay un comprobante por verificar: apruébalo o recházalo en «Pagos por verificar».
                     </p>
                   ) : null}
@@ -165,7 +165,7 @@ export function ListaDeClases({ alAccion }: Propiedades) {
             </ul>
           )}
           {datos.hayMas ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-pizarra">
               Se muestran las primeras 500 clases del rango. Acota las fechas para ver el resto.
             </p>
           ) : null}
@@ -180,9 +180,7 @@ export function ListaDeClases({ alAccion }: Propiedades) {
           </button>
         </div>
       ) : consulta.isError ? null : (
-        <p role="status" className="text-slate-700">
-          Cargando clases…
-        </p>
+        <Cargando texto="Cargando clases…" />
       )}
     </div>
   );

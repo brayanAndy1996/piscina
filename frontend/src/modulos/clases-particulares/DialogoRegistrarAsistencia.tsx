@@ -109,9 +109,9 @@ export function DialogoRegistrarAsistencia({ clase, alCerrar, alTerminar }: Prop
   return (
     <Modal titulo="Registrar asistencia" alCerrar={() => !pendiente && alCerrar()} ancho="amplio">
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <div className="space-y-1 text-slate-700">
+        <div className="space-y-1 text-pizarra">
           <p>
-            Persona: <strong className="break-words text-slate-900">{nombreDeLaPersona(clase)}</strong>
+            Persona: <strong className="break-words text-noche">{nombreDeLaPersona(clase)}</strong>
           </p>
           <p>
             {fechaYHoraDeLaClase(clase)} · Entrenador {nombreDelEntrenador(clase)}
@@ -127,7 +127,7 @@ export function DialogoRegistrarAsistencia({ clase, alCerrar, alTerminar }: Prop
           <legend className="sr-only">Datos de la asistencia</legend>
           {posterior ? (
             <>
-              <p className="text-slate-700">
+              <p className="text-pizarra">
                 La clase ya terminó. Indica a qué hora llegó la persona y por qué se registra después. Queda anotado en
                 la auditoría.
               </p>
@@ -146,7 +146,7 @@ export function DialogoRegistrarAsistencia({ clase, alCerrar, alTerminar }: Prop
               />
             </>
           ) : (
-            <p className="text-slate-700">
+            <p className="text-pizarra">
               Al confirmar se registra que la persona llegó ahora y la clase pasa a realizada. No descuenta clases de
               ninguna mensualidad.
             </p>

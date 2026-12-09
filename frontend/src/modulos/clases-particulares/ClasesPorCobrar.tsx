@@ -1,7 +1,7 @@
 import type { ClaseParticular } from '@aquagestion/contratos';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, retrasoEscalonado } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { useHoyEnLima } from '../caja/hooks';
@@ -26,8 +26,8 @@ export function ClasesPorCobrar({ alCobrar }: Propiedades) {
   const datos = consulta.data;
 
   return (
-    <div className="space-y-4">
-      <p className="text-slate-700">
+    <div className="flex flex-col gap-4">
+      <p className="max-w-4xl text-pizarra">
         Aquí están las clases que el administrador autorizó y todavía no se pagan. Cobra en efectivo o con el
         comprobante de Yape o transferencia; el total es el precio autorizado.
       </p>
@@ -37,13 +37,11 @@ export function ClasesPorCobrar({ alCobrar }: Propiedades) {
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {datos.clasesParticulares.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-              No hay clases particulares por cobrar.
-            </p>
+            <p className="tarjeta p-6 text-center text-pizarra">No hay clases particulares por cobrar.</p>
           ) : (
-            <ul aria-label="Clases por cobrar" className="space-y-3">
-              {datos.clasesParticulares.map((clase) => (
-                <li key={clase.id}>
+            <ul aria-label="Clases por cobrar" className="flex flex-col gap-3">
+              {datos.clasesParticulares.map((clase, indice) => (
+                <li key={clase.id} className="animate-entrar" style={retrasoEscalonado(indice)}>
                   <TarjetaDeClase
                     clase={clase}
                     hoy={hoy}
@@ -68,7 +66,7 @@ export function ClasesPorCobrar({ alCobrar }: Propiedades) {
               ))}
             </ul>
           )}
-          {datos.hayMas ? <p className="text-sm text-slate-700">Se muestran las primeras 200 clases.</p> : null}
+          {datos.hayMas ? <p className="text-sm text-pizarra">Se muestran las primeras 200 clases.</p> : null}
         </>
       ) : consulta.isError ? (
         <div className="space-y-3">
@@ -80,9 +78,7 @@ export function ClasesPorCobrar({ alCobrar }: Propiedades) {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando clases…
-        </p>
+        <Cargando texto="Cargando clases…" />
       )}
     </div>
   );

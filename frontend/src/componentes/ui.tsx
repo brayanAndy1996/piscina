@@ -325,6 +325,7 @@ interface PropiedadesModal {
 export function Modal({ titulo, alCerrar, ancho = 'normal', children }: PropiedadesModal) {
   const idTitulo = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const ultimoPuntero = useRef(0);
   const cerrar = useRef(alCerrar);
   useEffect(() => {
     cerrar.current = alCerrar;
@@ -376,7 +377,27 @@ export function Modal({ titulo, alCerrar, ancho = 'normal', children }: Propieda
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className={`max-h-[90dvh] w-full ${ancho === 'amplio' ? 'sm:max-w-2xl' : 'sm:max-w-md'} overflow-y-auto rounded-t-seccion bg-superficie p-5 shadow-elevado max-sm:animate-hoja sm:animate-aparecer sm:rounded-seccion sm:p-6`}
+        onPointerDown={() => {
+          ultimoPuntero.current = Date.now();
+        }}
+        onFocus={(evento) => {
+          // Un campo de texto con el cursor a la vista no se desplaza solo al enfocarlo con Tab, aunque su borde quede cortado: se lleva entero a la vista.
+          // Si el foco llega justo después de un clic o un toque, el panel no se mueve: el usuario ya está mirando el campo.
+          if (Date.now() - ultimoPuntero.current < 300) return;
+          const campo = evento.target;
+          if (!campo.matches(':focus-visible')) return;
+          const marco = evento.currentTarget;
+          const margen = 16;
+          const caja = campo.getBoundingClientRect();
+          const limite = marco.getBoundingClientRect();
+          // Más alto que el panel: se alinea por arriba para ver el comienzo del elemento.
+          if (caja.bottom + margen > limite.bottom && caja.height + 2 * margen <= limite.height) {
+            marco.scrollTop += caja.bottom + margen - limite.bottom;
+          } else if (caja.top - margen < limite.top || caja.height + 2 * margen > limite.height) {
+            marco.scrollTop -= limite.top - (caja.top - margen);
+          }
+        }}
+        className={`max-h-[90dvh] w-full ${ancho === 'amplio' ? 'sm:max-w-2xl' : 'sm:max-w-md'} scroll-py-4 overflow-y-auto rounded-t-seccion bg-superficie p-5 shadow-elevado max-sm:animate-hoja sm:animate-aparecer sm:rounded-seccion sm:p-6`}
       >
         <h2 id={idTitulo} className="text-xl font-bold text-noche">
           {titulo}

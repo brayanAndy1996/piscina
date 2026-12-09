@@ -51,7 +51,7 @@ export function BuscadorDePersona({ alElegir }: Propiedades) {
     erroresPorCampo(busqueda.error).length === 0;
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       <div role="search" className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <div className="sm:flex-1">
           <CampoTexto
@@ -82,22 +82,22 @@ export function BuscadorDePersona({ alElegir }: Propiedades) {
 
       {resultado ? (
         resultado.personas.length === 0 ? (
-          <p role="status" className="rounded-2xl bg-white p-4 text-center text-slate-700 ring-1 ring-sky-100">
+          <p role="status" className="tarjeta p-4 text-center text-pizarra">
             No encontramos personas con ese DNI o nombre.
           </p>
         ) : (
-          <div className="space-y-2">
-            <ul aria-label="Personas encontradas" className="space-y-2">
+          <div className="flex flex-col gap-2">
+            <ul aria-label="Personas encontradas" className="flex flex-col gap-2">
               {resultado.personas.map((persona) => (
                 <li
                   key={persona.id}
-                  className="flex flex-col gap-2 rounded-2xl bg-white p-3 ring-1 ring-sky-100 sm:flex-row sm:items-center sm:justify-between"
+                  className="tarjeta flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
                 >
                   <div className="min-w-0">
-                    <p className="break-words font-medium text-slate-900">
+                    <p className="break-words font-semibold text-noche">
                       {persona.nombres} {persona.apellidos}
                     </p>
-                    <p className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                    <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums text-pizarra">
                       DNI {persona.dni}
                       <Insignia color={persona.estado === 'CLIENTE' ? 'gris' : 'azul'}>
                         {ETIQUETA_ESTADO_PERSONA[persona.estado]}
@@ -116,7 +116,10 @@ export function BuscadorDePersona({ alElegir }: Propiedades) {
               ))}
             </ul>
             {resultado.hayMas ? (
-              <p role="status" className="rounded-2xl bg-sky-50 p-3 text-sky-900 ring-1 ring-sky-100">
+              <p
+                role="status"
+                className="rounded-control border border-informacion/30 bg-informacion-fondo p-3 text-informacion"
+              >
                 Hay más resultados; escribe más letras.
               </p>
             ) : null}

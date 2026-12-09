@@ -13,7 +13,7 @@ import { Insignia } from '../../componentes/ui';
 import { formatearFecha } from '../../lib/fechas';
 import { COLOR_ESTADO_RECOMENDACION, ETIQUETA_ESTADO_RECOMENDACION, textoDeNivel, tituloDelMes } from './etiquetas';
 
-const ESTILO_SECCION = 'space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
+const ESTILO_SECCION = 'space-y-4 seccion p-4 sm:p-6';
 
 interface Nombre {
   nombres: string;
@@ -65,27 +65,27 @@ function nombreCompleto({ nombres, apellidos }: Nombre): string {
 function Recomendacion({ recomendacion }: { recomendacion: RecomendacionMostrada }) {
   const { estado } = recomendacion;
   return (
-    <li className="space-y-1 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
-      <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
+    <li className="space-y-1 rounded-control border border-separador bg-suave p-3">
+      <p className="flex flex-wrap items-center gap-2 font-medium text-noche">
         <span>
           {NOMBRE_NIVEL[recomendacion.nivelActual]} → {NOMBRE_NIVEL[recomendacion.nivelPropuesto]}
         </span>
         <Insignia color={COLOR_ESTADO_RECOMENDACION[estado]}>{ETIQUETA_ESTADO_RECOMENDACION[estado]}</Insignia>
         {recomendacion.esMia ? <Insignia color="gris">Tuya</Insignia> : null}
       </p>
-      <p className="break-words text-slate-800">Motivo: {recomendacion.motivo}</p>
-      <p className="text-sm text-slate-700">
+      <p className="break-words text-noche">Motivo: {recomendacion.motivo}</p>
+      <p className="text-sm text-pizarra">
         Recomendada el {formatearFecha(recomendacion.creadaEn)}
         {recomendacion.entrenador ? ` por ${nombreCompleto(recomendacion.entrenador)}` : ''}
       </p>
       {recomendacion.resueltaEn ? (
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">
           {estado === 'APROBADA' ? 'Aprobada' : 'Rechazada'} el {formatearFecha(recomendacion.resueltaEn)}
           {recomendacion.resueltaPor ? ` por ${nombreCompleto(recomendacion.resueltaPor)}` : ''}
         </p>
       ) : null}
       {recomendacion.motivoRechazo ? (
-        <p className="break-words text-slate-800">Motivo del rechazo: {recomendacion.motivoRechazo}</p>
+        <p className="break-words text-noche">Motivo del rechazo: {recomendacion.motivoRechazo}</p>
       ) : null}
     </li>
   );
@@ -110,16 +110,16 @@ function Evaluacion({ evaluacion }: { evaluacion: EvaluacionMostrada }) {
       : [['Tiempo en 50 m', formatearTiempo(evaluacion.tiempo50m)] satisfies [string, string]]),
   ];
   return (
-    <li className="space-y-2 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
+    <li className="space-y-2 rounded-control border border-separador bg-suave p-3">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-lg font-semibold text-slate-900">{tituloDelMes(evaluacion.mes)}</span>
-        <span className="break-words text-slate-800">Entrenador: {nombreCompleto(evaluacion.entrenador)}</span>
+        <span className="titulo-tarjeta">{tituloDelMes(evaluacion.mes)}</span>
+        <span className="break-words text-noche">Entrenador: {nombreCompleto(evaluacion.entrenador)}</span>
         {evaluacion.esMia ? <Insignia color="gris">Tuya</Insignia> : null}
       </p>
       {datos.length > 0 ? (
         <ul
           aria-label={`Datos de ${tituloDelMes(evaluacion.mes)}`}
-          className="grid gap-x-4 gap-y-1 text-slate-900 sm:grid-cols-2"
+          className="grid gap-x-4 gap-y-1 text-noche sm:grid-cols-2"
         >
           {datos.map(([nombre, valor]) => (
             <li key={nombre}>
@@ -129,7 +129,7 @@ function Evaluacion({ evaluacion }: { evaluacion: EvaluacionMostrada }) {
         </ul>
       ) : null}
       {evaluacion.observaciones ? (
-        <p className="whitespace-pre-line break-words text-slate-800">Observaciones: {evaluacion.observaciones}</p>
+        <p className="whitespace-pre-line break-words text-noche">Observaciones: {evaluacion.observaciones}</p>
       ) : null}
     </li>
   );
@@ -154,17 +154,17 @@ export function SeccionProgreso({
   const id = useId();
   return (
     <section aria-labelledby={id} className={ESTILO_SECCION}>
-      <h2 id={id} className="text-xl font-semibold text-slate-900">
+      <h2 id={id} className="titulo-seccion">
         {titulo}
       </h2>
       {aviso}
-      <p className="text-lg font-medium text-slate-900">Nivel: {NOMBRE_NIVEL[nivel]}</p>
+      <p className="text-lg font-semibold text-noche">Nivel: {NOMBRE_NIVEL[nivel]}</p>
 
       <div className="space-y-2">
-        <h3 className="text-lg font-semibold text-slate-900">Nivel por estilo</h3>
+        <h3 className="titulo-tarjeta">Nivel por estilo</h3>
         <ul aria-label="Nivel por estilo" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {ESTILOS.map((estilo) => (
-            <li key={estilo} className="rounded-lg bg-sky-50 px-3 py-2 text-slate-900 ring-1 ring-sky-100">
+            <li key={estilo} className="rounded-control border border-separador bg-suave px-3 py-2 text-noche">
               {NOMBRE_ESTILO[estilo]}: {textoDeNivel(estilos[estilo])}
             </li>
           ))}
@@ -173,7 +173,7 @@ export function SeccionProgreso({
 
       {recomendaciones && recomendaciones.length > 0 ? (
         <div className="space-y-2">
-          <h3 className="text-lg font-semibold text-slate-900">Cambio de nivel</h3>
+          <h3 className="titulo-tarjeta">Cambio de nivel</h3>
           <ul aria-label="Recomendaciones de cambio de nivel" className="space-y-2">
             {recomendaciones.map((recomendacion, indice) => (
               <Recomendacion key={`${recomendacion.creadaEn}-${indice}`} recomendacion={recomendacion} />
@@ -185,9 +185,9 @@ export function SeccionProgreso({
       {acciones ? <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">{acciones}</div> : null}
 
       <div className="space-y-2">
-        <h3 className="text-lg font-semibold text-slate-900">Evaluaciones por mes</h3>
+        <h3 className="titulo-tarjeta">Evaluaciones por mes</h3>
         {evaluaciones.length === 0 ? (
-          <p className="text-slate-800">{sinEvaluaciones}</p>
+          <p className="text-noche">{sinEvaluaciones}</p>
         ) : (
           <ul aria-label="Evaluaciones por mes" className="space-y-2">
             {evaluaciones.map((evaluacion, indice) => (

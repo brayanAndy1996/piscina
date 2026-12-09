@@ -19,7 +19,7 @@ import { subeFotos, veFotosDeTodos } from './permisos';
 import { SubirFotos } from './SubirFotos';
 import { VisorDeFoto } from './VisorDeFoto';
 
-const ESTILO_SECCION = 'space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
+const ESTILO_SECCION = 'space-y-4 seccion p-4 sm:p-6';
 
 /**
  * La sección «Fotos» de un alumno (spec 014a, criterio 28 y, para el administrador, 30; HU-22, RN-19): las fotos que la sesión ve agrupadas por mes
@@ -60,23 +60,21 @@ export function SeccionFotos({ alumnoId }: { alumnoId: string }) {
 
   return (
     <section aria-labelledby={id} className={ESTILO_SECCION}>
-      <h2 id={id} className="text-xl font-semibold text-slate-900">
+      <h2 id={id} className="titulo-seccion">
         Fotos
       </h2>
       {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
         <Alerta>No pudimos actualizar las fotos. Lo que ves puede estar desactualizado.</Alerta>
       ) : null}
       {hecho ? (
-        <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-control border border-exito/30 bg-exito-fondo p-3 text-exito">
           {hecho}
         </p>
       ) : null}
 
       {puedeSubir ? (
         <div className="space-y-3">
-          <p className="font-medium text-slate-900">
-            {textoDeSubidasDelMes(subidasDelMes.usadas, subidasDelMes.maximo)}
-          </p>
+          <p className="font-medium text-noche">{textoDeSubidasDelMes(subidasDelMes.usadas, subidasDelMes.maximo)}</p>
           {!datos.consentimientoImagen ? (
             <Aviso>{textoSinConsentimiento(alumno.nombres, puedeRegistrar)}</Aviso>
           ) : restantes === 0 ? (
@@ -95,7 +93,7 @@ export function SeccionFotos({ alumnoId }: { alumnoId: string }) {
       ) : null}
 
       {multimedia.length === 0 ? (
-        <p className="text-slate-800">{delTodos ? TEXTO_SIN_FOTOS_DEL_ALUMNO : TEXTO_SIN_FOTOS_PROPIAS}</p>
+        <p className="text-noche">{delTodos ? TEXTO_SIN_FOTOS_DEL_ALUMNO : TEXTO_SIN_FOTOS_PROPIAS}</p>
       ) : (
         <GaleriaPorMes
           fotos={multimedia}

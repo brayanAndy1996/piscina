@@ -13,9 +13,19 @@ import {
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, Aviso, CampoSelect, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import {
+  Alerta,
+  Aviso,
+  CampoSelect,
+  Cargando,
+  ESTILO_BOTON,
+  ESTILO_ENLACE,
+  Insignia,
+  retrasoEscalonado,
+} from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes, mesActualEnLima, mesAnterior } from '../../lib/fechas';
+import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { COLOR_ESTADO_MENSUALIDAD, ETIQUETA_ESTADO_MENSUALIDAD, textoDeClasesUsadas } from './etiquetas';
@@ -107,6 +117,7 @@ export function PaginaMensualidades() {
 }
 
 function ContenidoMensualidades() {
+  useAnchoDePagina('amplio');
   const mesEnCurso = mesActualEnLima();
   const [filtros, setFiltros] = useState<Filtros>({ mes: mesEnCurso, ...SIN_FILTROS });
   const consulta = useListadoMensualidades(consultaDe(filtros));
@@ -132,12 +143,12 @@ function ContenidoMensualidades() {
     );
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Mensualidades</h1>
-      <p className="text-slate-700">
+      <h1 className="titulo-pagina">Mensualidades</h1>
+      <p className="max-w-4xl text-pizarra">
         Mira quién está al día, por vencer, vencido o con un pago por verificar. Entra a un alumno para renovar su
         mensualidad.
       </p>
@@ -145,7 +156,7 @@ function ContenidoMensualidades() {
       <form
         aria-label="Filtros"
         onSubmit={(evento) => evento.preventDefault()}
-        className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-5"
+        className="seccion space-y-3 p-4 sm:p-5"
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1.3fr]">
           <CampoSelect etiqueta="Mes" value={filtros.mes} onChange={(e) => cambiar('mes', e.target.value)}>
@@ -202,19 +213,19 @@ function ContenidoMensualidades() {
       </form>
 
       {listado ? (
-        <div aria-busy={actualizando} className="space-y-4">
+        <div aria-busy={actualizando} className="flex flex-col gap-4">
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
             <Alerta>No pudimos actualizar el listado. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
-          <p role="status" className="text-slate-800">
+          <p role="status" className="text-noche">
             {actualizando
               ? 'Actualizando…'
               : `Mensualidades de ${formatearMes(listado.mes)}. Hoy es ${formatearFechaCalendario(listado.hoy)}.`}
           </p>
 
           <dl aria-label="Totales por estado" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {ESTADOS_MENSUALIDAD.map((estado) => (
-              <Total key={estado} estado={estado} cantidad={listado.totales[estado]} />
+            {ESTADOS_MENSUALIDAD.map((estado, indice) => (
+              <Total key={estado} estado={estado} cantidad={listado.totales[estado]} indice={indice} />
             ))}
           </dl>
 
@@ -226,13 +237,13 @@ function ContenidoMensualidades() {
           ) : null}
 
           {listado.alumnos.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+            <p className="tarjeta p-6 text-center text-pizarra">
               {hayFiltros ? 'Ningún alumno cumple estos filtros.' : 'No hay mensualidades en este mes.'}
             </p>
           ) : (
-            <ul aria-label="Alumnos" className="space-y-3">
-              {listado.alumnos.map((fila) => (
-                <li key={fila.alumnoId}>
+            <ul aria-label="Alumnos" className="flex flex-col gap-3">
+              {listado.alumnos.map((fila, indice) => (
+                <li key={fila.alumnoId} className="animate-entrar" style={retrasoEscalonado(indice)}>
                   <TarjetaDeMensualidad fila={fila} />
                 </li>
               ))}
@@ -249,21 +260,19 @@ function ContenidoMensualidades() {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando las mensualidades…
-        </p>
+        <Cargando texto="Cargando las mensualidades…" />
       )}
     </div>
   );
 }
 
-function Total({ estado, cantidad }: { estado: EstadoMensualidad; cantidad: number }) {
+function Total({ estado, cantidad, indice }: { estado: EstadoMensualidad; cantidad: number; indice: number }) {
   return (
-    <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+    <div className="tarjeta animate-entrar p-4" style={retrasoEscalonado(indice)}>
       <dt>
         <Insignia color={COLOR_ESTADO_MENSUALIDAD[estado]}>{ETIQUETA_ESTADO_MENSUALIDAD[estado]}</Insignia>
       </dt>
-      <dd className="mt-2 text-3xl font-semibold text-slate-900">{cantidad}</dd>
+      <dd className="mt-2 text-3xl font-extrabold tabular-nums text-noche">{cantidad}</dd>
     </div>
   );
 }
@@ -272,41 +281,49 @@ function textoDeSiguiente(siguiente: NonNullable<FilaDelListadoMensualidades['si
   return `${formatearMes(siguiente.mes)}: ${siguiente.estado === 'PAGADA' ? 'pagada' : 'pago por verificar'}`;
 }
 
+/**
+ * Un alumno del listado: una tarjeta que es el enlace a su ficha. En PC se ve como una fila de tres columnas (alumno, mensualidad, estado y
+ * acción) y en el celular se apila. El orden de los textos en el DOM es el mismo en los dos anchos.
+ */
 function TarjetaDeMensualidad({ fila }: { fila: FilaDelListadoMensualidades }) {
   const { mensualidad } = fila;
   return (
     <Link
       to={`/panel/alumnos/${encodeURIComponent(fila.alumnoId)}`}
-      className="block rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+      className="tarjeta elevar flex flex-col gap-2 p-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo sm:p-5 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_auto] lg:items-center lg:gap-x-6 lg:gap-y-1"
     >
-      <span className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <span className="min-w-0">
-          <span className="block break-words text-lg font-semibold text-sky-900">
+      <span className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 lg:contents">
+        <span className="min-w-0 lg:col-start-1 lg:row-span-2">
+          <span className="titulo-tarjeta block break-words">
             {fila.apellidos}, {fila.nombres}
           </span>
-          <span className="block text-slate-700">
+          <span className="block text-pizarra">
             Nivel {NOMBRE_NIVEL[fila.nivel]} · {mensualidad.plan.nombre}
           </span>
         </span>
-        <span>
+        <span className="lg:col-start-3 lg:justify-self-end">
           <Insignia color={COLOR_ESTADO_MENSUALIDAD[fila.estado]}>{ETIQUETA_ESTADO_MENSUALIDAD[fila.estado]}</Insignia>
         </span>
       </span>
-      <span className="mt-2 block text-sm text-slate-800">
-        Mensualidad de {formatearMes(mensualidad.mes)} ·{' '}
-        {textoDeClasesUsadas(mensualidad.clasesUsadas, mensualidad.clasesTotales)}
-      </span>
-      {mensualidad.clases.length > 0 ? (
-        <span className="mt-1 block text-sm text-slate-700">
-          {mensualidad.clases
-            .map((clase) => `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`)
-            .join(' · ')}
+      <span className="block min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+        <span className="block text-sm tabular-nums text-noche">
+          Mensualidad de {formatearMes(mensualidad.mes)} ·{' '}
+          {textoDeClasesUsadas(mensualidad.clasesUsadas, mensualidad.clasesTotales)}
         </span>
-      ) : null}
-      {fila.siguiente ? (
-        <span className="mt-1 block text-sm text-slate-800">Mes siguiente, {textoDeSiguiente(fila.siguiente)}</span>
-      ) : null}
-      <span className="mt-2 block text-sm font-medium text-sky-800">Ver alumno y renovar →</span>
+        {mensualidad.clases.length > 0 ? (
+          <span className="mt-1 block text-sm tabular-nums text-pizarra">
+            {mensualidad.clases
+              .map((clase) => `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`)
+              .join(' · ')}
+          </span>
+        ) : null}
+        {fila.siguiente ? (
+          <span className="mt-1 block text-sm text-noche">Mes siguiente, {textoDeSiguiente(fila.siguiente)}</span>
+        ) : null}
+      </span>
+      <span className="mt-1 block text-sm font-semibold text-aqua-profundo lg:col-start-3 lg:row-start-2 lg:mt-0 lg:justify-self-end">
+        Ver alumno y renovar →
+      </span>
     </Link>
   );
 }

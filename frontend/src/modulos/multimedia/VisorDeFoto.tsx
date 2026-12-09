@@ -23,9 +23,9 @@ export function VisorDeFoto({ foto, origen, alCerrar }: Propiedades) {
           id={foto.id}
           tipo="archivo"
           alt={`Foto subida el ${formatearFecha(foto.subidaEn)} por ${nombreDelAutor(foto)}`}
-          className="mx-auto max-h-[65vh] w-auto max-w-full rounded-lg bg-slate-100 object-contain"
+          className="mx-auto max-h-[65vh] w-auto max-w-full rounded-control bg-hundido object-contain"
         />
-        <p className="break-words text-slate-800">
+        <p className="break-words text-noche">
           Subida por {nombreDelAutor(foto)} el {formatearFechaHora(foto.subidaEn)}
         </p>
         <div className="flex justify-end">

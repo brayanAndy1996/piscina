@@ -25,6 +25,10 @@ export interface DatosDeCapturas {
   nombreAcademia: string;
   /** El alumno con ficha, evaluación y mensualidad (la alumna de las pruebas del panel del entrenador). */
   alumnoId: string;
+  /** Un segundo alumno (adulto, sin aviso médico) con el mes anterior habilitable y sin clases recuperables: su ficha muestra «Habilitar» (021b, criterio 85). */
+  segundoAlumnoId: string;
+  /** Un tercer alumno, activo y sin mensualidad de este mes: su ficha deja abrir «Renovar» (los otros no tienen mes que renovar todavía). `null` si no se pudo sembrar. */
+  alumnoARenovarId: string | null;
   /** Los ids que salen de las lecturas de la API; `null` si esa parte no se pudo sembrar (la pantalla se captura igual, sin datos). */
   pagoId: string | null;
   cajaId: string | null;
@@ -43,7 +47,7 @@ export interface Pantalla {
   /** Si es la vista de impresión (`emulateMedia({ media: 'print' })`) en los anchos de papel en vez de los de pantalla. */
   impresion?: boolean;
   /** Llegar a un estado de la pantalla (un diálogo abierto, un menú desplegado) antes de la captura. */
-  preparar?: (page: Page) => Promise<void>;
+  preparar?: (page: Page, datos: DatosDeCapturas) => Promise<void>;
 }
 
 const abrirDialogo = (nombreDelBoton: string) => async (page: Page) => {
@@ -59,6 +63,28 @@ const abrirDialogoPorNombre = (nombre: RegExp) => async (page: Page) => {
   await page.getByRole('button', { name: nombre }).first().click({ timeout: 5000 });
   await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
 };
+
+/** Va a una pestaña de «Clases particulares» por su nombre. */
+const irAPestana = async (page: Page, nombre: string) => {
+  await page.getByRole('tab', { name: nombre, exact: true }).click({ timeout: 5000 });
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
+};
+
+/** Abre un diálogo de una pestaña de «Clases particulares»: va a la pestaña y abre el diálogo por el nombre accesible de su botón, sin confirmar. */
+const abrirDialogoEnPestana = (pestana: string, nombre: RegExp) => async (page: Page) => {
+  await irAPestana(page, pestana);
+  await page.getByRole('button', { name: nombre }).first().waitFor({ state: 'visible', timeout: 8000 });
+  await abrirDialogoPorNombre(nombre)(page);
+};
+
+/** Escribe un texto en el buscador de personas o de alumnos y busca; espera la lista de resultados por su nombre. */
+const buscarYEsperar =
+  (etiqueta: string, texto: (datos: DatosDeCapturas) => string, lista: string) =>
+  async (page: Page, datos: DatosDeCapturas) => {
+    await page.getByLabel(etiqueta, { exact: false }).first().fill(texto(datos));
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click({ timeout: 5000 });
+    await page.getByRole('list', { name: lista }).waitFor({ state: 'visible', timeout: 8000 });
+  };
 
 const abrirMenu = async (page: Page) => {
   const boton = page.getByRole('button', { name: 'Menú', exact: true });
@@ -123,9 +149,100 @@ export const PANTALLAS: readonly Pantalla[] = [
     ruta: (d) => `/panel/cajas/${d.cajaId ?? '00000000-0000-4000-8000-000000000000'}`,
   },
   { nombre: 'alumnos', rol: 'ADMIN', ruta: () => '/panel/alumnos' },
+  // El buscador con resultados (021b, criterio 85): se escribe el DNI sembrado de la alumna y se busca.
+  {
+    nombre: 'alumnos-resultados',
+    rol: 'ADMIN',
+    ruta: () => '/panel/alumnos',
+    preparar: buscarYEsperar('Buscar por DNI o nombre', (d) => d.cuentas.ALUMNO.dni, 'Alumnos encontrados'),
+  },
+  // La ficha de la alumna con fotos, uso de imagen, clases recuperables, asistencia y mensualidad sembradas (021b-2, criterios 73 y 85).
   { nombre: 'alumno-ficha', rol: 'ADMIN', ruta: (d) => `/panel/alumnos/${d.alumnoId}` },
+  // Los diálogos de la ficha, abiertos por el nombre accesible de su botón y sin confirmar nada (no cambian datos).
+  ...(
+    [
+      ['alumno-ficha-cambiar-horario', /^Cambiar horario de/],
+      ['alumno-ficha-regenerar-qr', /^Regenerar QR$/],
+      ['alumno-ficha-foto', /^(Cambiar|Agregar) foto$/],
+      ['alumno-ficha-asistencia-posterior', /^Registrar asistencia posterior$/],
+      ['alumno-ficha-uso-de-imagen', /^Registrar (autorización|revocación)$/],
+      ['alumno-ficha-borrar-foto', /^Borrar la foto/],
+      ['alumno-ficha-agendar-recuperacion', /^Agendar una recuperación/],
+      ['alumno-ficha-anular-recuperables', /^Anular las clases recuperables/],
+    ] as const
+  ).map(([nombre, boton]): Pantalla => ({
+    nombre,
+    rol: 'ADMIN',
+    ruta: (d) => `/panel/alumnos/${d.alumnoId}`,
+    preparar: abrirDialogoPorNombre(boton),
+  })),
+  {
+    nombre: 'alumno-ficha-renovar',
+    rol: 'ADMIN',
+    ruta: (d) => `/panel/alumnos/${d.alumnoARenovarId ?? d.alumnoId}`,
+    preparar: abrirDialogoPorNombre(/^Renovar$/),
+  },
+  // Un alumno sin recuperables, con el mes anterior habilitable: el diálogo «Habilitar».
+  {
+    nombre: 'alumno-ficha-habilitar-recuperables',
+    rol: 'ADMIN',
+    ruta: (d) => `/panel/alumnos/${d.segundoAlumnoId}`,
+    preparar: abrirDialogoPorNombre(/^Habilitar$/),
+  },
   { nombre: 'mensualidades', rol: 'ADMIN', ruta: () => '/panel/mensualidades' },
+  // Clases particulares (021b-2, criterios 75 y 85): cada pestaña y sus diálogos, sin confirmar nada.
   { nombre: 'clases-particulares', rol: 'ADMIN', ruta: () => '/panel/clases-particulares' },
+  {
+    nombre: 'clases-particulares-nueva',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases-particulares',
+    preparar: async (page, datos) => {
+      await irAPestana(page, 'Nueva clase');
+      await buscarYEsperar('Buscar a la persona', (d) => d.cuentas.ALUMNO.dni, 'Personas encontradas')(page, datos);
+    },
+  },
+  {
+    nombre: 'clases-particulares-por-cobrar',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases-particulares',
+    preparar: (page) => irAPestana(page, 'Por cobrar'),
+  },
+  {
+    nombre: 'clases-particulares-por-registrar',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases-particulares',
+    preparar: (page) => irAPestana(page, 'Por registrar'),
+  },
+  {
+    nombre: 'clases-particulares-cobrar',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases-particulares',
+    preparar: abrirDialogoEnPestana('Por cobrar', /^Cobrar la clase/),
+  },
+  {
+    nombre: 'clases-particulares-registrar-asistencia',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases-particulares',
+    preparar: abrirDialogoEnPestana('Por registrar', /^Registrar la asistencia de la clase/),
+  },
+  {
+    nombre: 'clases-particulares-editar',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases-particulares',
+    preparar: abrirDialogoPorNombre(/^Editar la clase/),
+  },
+  {
+    nombre: 'clases-particulares-reprogramar',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases-particulares',
+    preparar: abrirDialogoPorNombre(/^Reprogramar la clase/),
+  },
+  {
+    nombre: 'clases-particulares-cancelar',
+    rol: 'ADMIN',
+    ruta: () => '/panel/clases-particulares',
+    preparar: abrirDialogoPorNombre(/^Cancelar la clase/),
+  },
   { nombre: 'solicitudes-secretaria', rol: 'SECRETARIA', ruta: () => '/panel/solicitudes' },
   { nombre: 'pagos-secretaria', rol: 'SECRETARIA', ruta: () => '/panel/pagos' },
   { nombre: 'caja-secretaria', rol: 'SECRETARIA', ruta: () => '/panel/caja' },

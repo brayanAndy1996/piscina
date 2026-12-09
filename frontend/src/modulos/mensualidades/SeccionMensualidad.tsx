@@ -7,7 +7,7 @@ import {
 } from '@aquagestion/contratos';
 import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { formatearFechaCalendario, formatearMes, hoyEnLima, mesActualEnLima, mesAnterior } from '../../lib/fechas';
 import { useAsistenciaDelMes } from '../asistencia/hooks';
 import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
@@ -32,7 +32,10 @@ function TextoDeClases({ clases }: { clases: readonly ClaseDeMensualidad[] }) {
   return (
     <ul aria-label="Clases de la mensualidad" className="mt-1 flex flex-wrap gap-2">
       {clases.map((clase) => (
-        <li key={clase.id} className="rounded-lg bg-sky-50 px-3 py-1 text-sm text-slate-900 ring-1 ring-sky-100">
+        <li
+          key={clase.id}
+          className="rounded-control border border-separador bg-suave px-3 py-1 text-sm tabular-nums text-noche"
+        >
           {NOMBRE_DIA[clase.diaSemana]} {clase.horaInicio} a {clase.horaFin}
         </li>
       ))}
@@ -62,9 +65,9 @@ function EstadoDeLaMensualidad({ alumnoId, oferta }: { alumnoId: string; oferta:
 
   return (
     <div className="space-y-1">
-      <p className="text-sm font-medium text-slate-800">Estado de la mensualidad</p>
+      <p className="text-etiqueta font-semibold text-pizarra">Estado de la mensualidad</p>
       {inactivo ? (
-        <p className="text-slate-700">El alumno está inactivo: no tiene estado de mensualidad.</p>
+        <p className="text-pizarra">El alumno está inactivo: no tiene estado de mensualidad.</p>
       ) : fila ? (
         <div className="space-y-1">
           <p>
@@ -72,34 +75,32 @@ function EstadoDeLaMensualidad({ alumnoId, oferta }: { alumnoId: string; oferta:
               {ETIQUETA_ESTADO_MENSUALIDAD[fila.estado]}
             </Insignia>
           </p>
-          <p className="text-slate-900">
+          <p className="text-noche">
             {fila.estado === 'VENCIDO' ? 'Su última mensualidad fue la de ' : 'Mensualidad de '}
             {formatearMes(fila.mensualidad.mes)} ·{' '}
             {textoDeClasesUsadas(fila.mensualidad.clasesUsadas, fila.mensualidad.clasesTotales)}.
           </p>
           {fila.siguiente ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-pizarra">
               Mes siguiente, {formatearMes(fila.siguiente.mes)}:{' '}
               {fila.siguiente.estado === 'PAGADA' ? 'pagada' : 'con el pago por verificar'}.
             </p>
           ) : null}
         </div>
       ) : estado.data ? (
-        <p className="text-slate-700">
+        <p className="text-pizarra">
           Sin mensualidad pagada ni por verificar en {formatearMes(mesEnCurso)} ni en{' '}
           {formatearMes(mesAnterior(mesEnCurso))}.
         </p>
       ) : estado.isError ? (
         esErrorDeApi(estado.error, 401) ? null : (
-          <p className="text-slate-700">No pudimos consultar el estado de la mensualidad.</p>
+          <p className="text-pizarra">No pudimos consultar el estado de la mensualidad.</p>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Consultando el estado…
-        </p>
+        <Cargando texto="Consultando el estado…" variante="linea" textoVisible />
       )}
       {perdidas > 0 ? (
-        <p className="text-sm text-slate-800">
+        <p className="text-sm text-noche">
           {textoDeClasesPerdidas(perdidas)} en {formatearMes(mesAnterior(mesEnCurso))}; se perdieron al cerrar el mes.
         </p>
       ) : null}
@@ -120,17 +121,17 @@ function HorarioDeLasMatriculas({ alumnoId }: { alumnoId: string }) {
 
   return (
     <div className="space-y-2" aria-label="Horario de las mensualidades" role="group">
-      <p className="text-sm font-medium text-slate-800">Horario</p>
+      <p className="text-etiqueta font-semibold text-pizarra">Horario</p>
       {consulta.data ? (
         matriculas.length > 0 ? (
           <ul className="space-y-3">
             {matriculas.map((matricula) => (
               <li
                 key={matricula.id}
-                className="flex flex-col gap-2 rounded-lg bg-white p-3 ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-control border border-separador bg-superficie p-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 space-y-1">
-                  <p className="text-slate-900">
+                  <p className="text-noche">
                     {formatearMes(matricula.mes)} · <strong>{matricula.plan.nombre}</strong>
                     {matricula.estado === 'EN_VERIFICACION' ? (
                       <>
@@ -153,16 +154,14 @@ function HorarioDeLasMatriculas({ alumnoId }: { alumnoId: string }) {
             ))}
           </ul>
         ) : (
-          <p className="text-slate-700">El alumno no tiene una mensualidad cuyo horario se pueda cambiar.</p>
+          <p className="text-pizarra">El alumno no tiene una mensualidad cuyo horario se pueda cambiar.</p>
         )
       ) : consulta.isError ? (
         esErrorDeApi(consulta.error, 401) ? null : (
           <Alerta>{mensajeDeHorario(consulta.error)}</Alerta>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Consultando el horario…
-        </p>
+        <Cargando texto="Consultando el horario…" variante="linea" textoVisible />
       )}
       {dialogo ? (
         <DialogoCambiarHorario alumnoId={alumnoId} matricula={dialogo} alCerrar={() => setDialogo(null)} />
@@ -189,12 +188,9 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
   const puedeRenovar = oferta !== undefined && oferta.mesesPermitidos.length > 0 && !inactivo;
 
   return (
-    <section
-      aria-labelledby={idTitulo}
-      className="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6"
-    >
+    <section aria-labelledby={idTitulo} className="seccion space-y-4 p-4 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 id={idTitulo} className="text-xl font-semibold text-slate-900">
+        <h2 id={idTitulo} className="titulo-seccion">
           Mensualidad
         </h2>
         {oferta ? (
@@ -215,47 +211,47 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
             <Alerta>No pudimos actualizar la mensualidad. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           <div className="space-y-1">
-            <p className="text-sm font-medium text-slate-800">Estado del alumno</p>
+            <p className="text-etiqueta font-semibold text-pizarra">Estado del alumno</p>
             <Insignia color={COLOR_ESTADO_ALUMNO[oferta.alumno.estado]}>
               {ETIQUETA_ESTADO_ALUMNO[oferta.alumno.estado]}
             </Insignia>
           </div>
           <EstadoDeLaMensualidad alumnoId={alumnoId} oferta={oferta} />
           <div>
-            <p className="text-sm font-medium text-slate-800">Mes en curso: {formatearMes(mesEnCurso)}</p>
+            <p className="text-etiqueta font-semibold text-pizarra">Mes en curso: {formatearMes(mesEnCurso)}</p>
             {oferta.mensualidadActual ? (
               <div className="mt-1 space-y-1">
-                <p className="text-slate-900">
+                <p className="text-noche">
                   Mensualidad de {formatearMes(oferta.mensualidadActual.mes)} ·{' '}
                   <strong>{oferta.mensualidadActual.plan.nombre}</strong>
                 </p>
                 <TextoDeClases clases={oferta.mensualidadActual.clases} />
               </div>
             ) : (
-              <p className="mt-1 text-slate-700">No tiene mensualidad en {formatearMes(mesEnCurso)}.</p>
+              <p className="mt-1 text-pizarra">No tiene mensualidad en {formatearMes(mesEnCurso)}.</p>
             )}
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-medium text-slate-800">Renovación</p>
+            <p className="text-etiqueta font-semibold text-pizarra">Renovación</p>
             {inactivo ? (
-              <p className="text-slate-700">El alumno está inactivo y no puede renovar.</p>
+              <p className="text-pizarra">El alumno está inactivo y no puede renovar.</p>
             ) : oferta.mesesPermitidos.length > 0 ? (
-              <p className="text-slate-900">
+              <p className="text-noche">
                 Se puede renovar: {oferta.mesesPermitidos.map((mes) => formatearMes(mes)).join(' y ')}.
               </p>
             ) : (
-              <p className="text-slate-700">
+              <p className="text-pizarra">
                 No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.
               </p>
             )}
             {haySiguientePermitido(oferta, mesEnCurso) ? (
-              <p className="text-sm text-slate-700">
+              <p className="text-sm tabular-nums text-pizarra">
                 La renovación del mes siguiente está abierta del {formatearFechaCalendario(oferta.ventana.desde)} al{' '}
                 {formatearFechaCalendario(oferta.ventana.hasta)}: el lugar de cada alumno vigente queda apartado para él
                 hasta el día 1.
               </p>
             ) : hoyEnLima() < oferta.ventana.desde ? (
-              <p className="text-sm text-slate-700">
+              <p className="text-sm tabular-nums text-pizarra">
                 La renovación del mes siguiente se abre el {formatearFechaCalendario(oferta.ventana.desde)}.
               </p>
             ) : null}
@@ -273,9 +269,7 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
           </div>
         )
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando la mensualidad…
-        </p>
+        <Cargando texto="Cargando la mensualidad…" />
       )}
 
       {/* La lectura del horario es independiente de la oferta: si la oferta falla, el cambio de horario sigue a la vista. */}

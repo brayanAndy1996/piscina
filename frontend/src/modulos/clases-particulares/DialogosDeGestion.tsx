@@ -30,9 +30,9 @@ import { errorDeCampoDeGestion, esGestionSinSalida, mensajeDeGestion } from './m
 /** El resumen de la clase que se muestra arriba de cada diálogo. */
 function ResumenDeLaClase({ clase }: { clase: ClaseParticular }) {
   return (
-    <div className="space-y-1 text-slate-700">
+    <div className="space-y-1 text-pizarra">
       <p>
-        Persona: <strong className="break-words text-slate-900">{nombreDeLaPersona(clase)}</strong>
+        Persona: <strong className="break-words text-noche">{nombreDeLaPersona(clase)}</strong>
       </p>
       <p>
         {fechaYHoraDeLaClase(clase)} · {formatearSoles(clase.precio)}
@@ -90,7 +90,7 @@ export function DialogoAutorizarClase({ clase, alCerrar, alTerminar }: Propiedad
     <Modal titulo="Autorizar la clase" alCerrar={() => !pendiente && alCerrar()}>
       <div className="mt-2 space-y-4">
         <ResumenDeLaClase clase={clase} />
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">
           Al autorizarla, recepción podrá cobrarla por {formatearSoles(clase.precio)}. Desde ese momento la persona y el
           precio ya no se pueden cambiar; solo se podrá reprogramar o cancelar.
         </p>
@@ -248,7 +248,7 @@ export function DialogoReprogramarClase({ clase, alCerrar, alTerminar }: Propied
     <Modal titulo="Reprogramar la clase" alCerrar={() => !pendiente && alCerrar()} ancho="amplio">
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
         <ResumenDeLaClase clase={clase} />
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">
           Entrenador actual: {nombreDeEntrenador(clase.entrenador)}. La persona, el precio y los pagos no cambian.
         </p>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0 space-y-4">
@@ -299,7 +299,7 @@ export function DialogoReprogramarClase({ clase, alCerrar, alTerminar }: Propied
                 </option>
               ))}
             </CampoSelect>
-            {termina ? <p className="text-sm text-slate-600">Termina a las {termina}.</p> : null}
+            {termina ? <p className="text-sm text-pizarra">Termina a las {termina}.</p> : null}
           </div>
           <CampoAreaTexto
             etiqueta="Motivo de la reprogramación"

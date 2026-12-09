@@ -21,13 +21,10 @@ export function VistaCarnet({ carnet, acciones }: Propiedades) {
   const nombre = `${alumno.nombres} ${alumno.apellidos}`;
 
   return (
-    <article
-      aria-label={`Carnet de ${nombre}`}
-      className="mx-auto w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-sky-200"
-    >
-      <header className="bg-sky-800 px-4 py-3 text-center text-white">
-        <p className="break-words text-sm font-medium uppercase tracking-wide text-sky-100">Carnet de alumno</p>
-        <p className="break-words text-lg font-semibold">{academia.nombre}</p>
+    <article aria-label={`Carnet de ${nombre}`} className="tarjeta destacada mx-auto w-full max-w-md overflow-hidden">
+      <header className="bg-aqua-profundo px-4 py-3 text-center text-sobre-aqua">
+        <p className="break-words text-etiqueta font-semibold uppercase tracking-wide">Carnet de alumno</p>
+        <p className="titulo-tarjeta break-words text-sobre-aqua">{academia.nombre}</p>
       </header>
 
       <div className="space-y-5 p-4 sm:p-5">
@@ -36,23 +33,23 @@ export function VistaCarnet({ carnet, acciones }: Propiedades) {
             <img
               src={foto}
               alt={`Foto de ${nombre}`}
-              className="h-28 w-24 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+              className="h-28 w-24 shrink-0 rounded-control border border-borde-suave object-cover"
             />
           ) : (
             <div
               role="img"
               aria-label="Foto pendiente"
-              className="flex h-28 w-24 shrink-0 items-center justify-center rounded-lg bg-slate-100 p-2 text-center text-sm font-medium text-slate-700 ring-1 ring-slate-200"
+              className="flex h-28 w-24 shrink-0 items-center justify-center rounded-control bg-hundido p-2 text-center text-sm font-medium text-pizarra border border-borde-suave"
             >
               Foto pendiente
             </div>
           )}
           <div className="min-w-0 space-y-1">
-            <h2 className="break-words text-xl font-semibold text-slate-900">{nombre}</h2>
-            <p className="text-slate-700">
-              DNI <span className="font-mono text-slate-900">{alumno.dni}</span>
+            <h2 className="titulo-seccion break-words">{nombre}</h2>
+            <p className="text-pizarra">
+              DNI <span className="font-semibold tabular-nums text-noche">{alumno.dni}</span>
             </p>
-            <p className="flex flex-wrap items-center gap-2 text-slate-700">
+            <p className="flex flex-wrap items-center gap-2 text-pizarra">
               <span>Nivel {NOMBRE_NIVEL[alumno.nivel]}</span>
               <Insignia color={COLOR_ESTADO_ALUMNO[alumno.estado]}>{ETIQUETA_ESTADO_ALUMNO[alumno.estado]}</Insignia>
             </p>
@@ -60,35 +57,37 @@ export function VistaCarnet({ carnet, acciones }: Propiedades) {
         </div>
 
         {matricula ? (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-slate-700">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-pizarra">
             <dt className="font-medium">Plan</dt>
-            <dd className="break-words text-slate-900">{matricula.plan}</dd>
+            <dd className="break-words text-noche">{matricula.plan}</dd>
             <dt className="font-medium">Horario</dt>
-            <dd className="text-slate-900">{resumenDeHorario(matricula.clases)}</dd>
+            <dd className="text-noche">{resumenDeHorario(matricula.clases)}</dd>
             <dt className="font-medium">Vigencia</dt>
-            <dd className="text-slate-900">
+            <dd className="text-noche">
               Del {formatearFechaCalendario(matricula.desde)} al {formatearFechaCalendario(matricula.hasta)}{' '}
-              <span className={matricula.vigenteHoy ? 'text-emerald-800' : 'text-amber-800'}>
+              <span className={matricula.vigenteHoy ? 'text-exito' : 'text-atencion'}>
                 ({matricula.vigenteHoy ? 'vigente hoy' : 'no vigente hoy'})
               </span>
             </dd>
           </dl>
         ) : (
-          <p className="rounded-lg bg-slate-50 p-3 text-slate-700">Sin matrícula registrada.</p>
+          <p className="rounded-control bg-suave p-3 text-pizarra">Sin matrícula registrada.</p>
         )}
 
         <section
           aria-label="Código QR"
-          className="flex flex-col items-center gap-2 border-t border-dashed border-slate-300 pt-5"
+          className="flex flex-col items-center gap-2 border-t border-dashed border-borde-campo pt-5"
         >
           {qr ? (
             <>
               <QrDelCarnet contenido={qr.contenido} />
-              <p className="text-center text-sm text-slate-700">Muestra este QR en la entrada de la piscina.</p>
-              <p className="text-center text-xs text-slate-600">QR generado el {formatearFechaHora(qr.generadoEn)}</p>
+              <p className="text-center text-sm text-pizarra">Muestra este QR en la entrada de la piscina.</p>
+              <p className="text-center text-etiqueta text-pizarra">
+                QR generado el {formatearFechaHora(qr.generadoEn)}
+              </p>
             </>
           ) : (
-            <p className="rounded-lg bg-amber-50 p-3 text-center text-amber-900 ring-1 ring-amber-200">
+            <p className="rounded-control border border-atencion/30 bg-atencion-fondo p-3 text-center text-atencion">
               QR sin generar: pide en recepción que lo generen
             </p>
           )}

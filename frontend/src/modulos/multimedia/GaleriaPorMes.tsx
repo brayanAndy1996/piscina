@@ -1,5 +1,6 @@
 import type { Multimedia } from '@aquagestion/contratos';
 import { useState } from 'react';
+import { ESTILO_BOTON } from '../../componentes/ui';
 import { formatearFecha, formatearMes } from '../../lib/fechas';
 import { tituloDelMes } from '../evaluaciones/etiquetas';
 import { type OrigenDeFotos, rutaDeFoto } from './api';
@@ -43,7 +44,7 @@ export function ImagenDeFoto({
       <span
         role="img"
         aria-label={TEXTO_FOTO_NO_CARGA}
-        className={`${className} flex items-center justify-center bg-slate-100 p-2 text-center text-sm text-slate-700`}
+        className={`${className} flex items-center justify-center bg-hundido p-2 text-center text-sm text-pizarra`}
       >
         {TEXTO_FOTO_NO_CARGA}
       </span>
@@ -82,7 +83,7 @@ export function GaleriaPorMes({ fotos, origen, alAbrir, mostrarAutor, alBorrar }
     <div className="space-y-4">
       {agruparPorMes(fotos).map(({ mes, fotos: delMes }) => (
         <div key={mes} className="space-y-2">
-          <h3 className="text-lg font-semibold text-slate-900">{tituloDelMes(mes)}</h3>
+          <h3 className="titulo-tarjeta">{tituloDelMes(mes)}</h3>
           <ul
             aria-label={`Fotos de ${formatearMes(mes)}`}
             className="grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5"
@@ -95,26 +96,26 @@ export function GaleriaPorMes({ fotos, origen, alAbrir, mostrarAutor, alBorrar }
                     type="button"
                     onClick={() => alAbrir(foto)}
                     aria-label={`Ver la foto del ${fecha}, subida por ${nombreDelAutor(foto)}`}
-                    className="block w-full overflow-hidden rounded-lg ring-1 ring-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+                    className="block w-full overflow-hidden rounded-control border border-borde-suave focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
                   >
                     <ImagenDeFoto
                       origen={origen}
                       id={foto.id}
                       tipo="miniatura"
                       alt=""
-                      className="aspect-square w-full bg-slate-100 object-cover"
+                      className="aspect-square w-full bg-hundido object-cover"
                     />
                   </button>
-                  <p className="text-sm text-slate-700">{fecha}</p>
+                  <p className="text-sm text-pizarra">{fecha}</p>
                   {mostrarAutor ? (
-                    <p className="break-words text-sm text-slate-800">Subida por {nombreDelAutor(foto)}</p>
+                    <p className="break-words text-sm text-noche">Subida por {nombreDelAutor(foto)}</p>
                   ) : null}
                   {alBorrar ? (
                     <button
                       type="button"
                       onClick={() => alBorrar(foto)}
                       aria-label={`Borrar la foto del ${fecha}`}
-                      className="min-h-11 w-full rounded-lg px-3 py-2 text-sm font-medium text-red-800 ring-1 ring-red-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                      className={`${ESTILO_BOTON.peligro} w-full`}
                     >
                       Borrar
                     </button>

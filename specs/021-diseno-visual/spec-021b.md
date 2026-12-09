@@ -280,7 +280,8 @@ La numeración sigue la de [`spec.md`](spec.md) (criterios 1 a 50 de la 021a).
     `ClasesPorCobrar`, `ClasesPorRegistrar`, `BuscadorDePersona`, `FormularioClaseParticular`, `DialogosDeGestion`,
     `DialogoCobrarClase`, `DialogoRegistrarAsistencia`) con la guía: pestañas como control segmentado, listas «Clases por
     registrar» y «Personas encontradas» como tarjetas, un solo `status` donde hoy hay uno. Un cobro confirmado de una clase
-    particular muestra `IconoResultado tipo="exito"` junto a su resultado (DT-29).
+    particular muestra `IconoResultado tipo="exito"` junto a su resultado (DT-29). En cada tarjeta de «Por registrar»
+    el botón dice «Registrar la asistencia» (DT-26); el de confirmar del diálogo sigue diciendo «Registrar asistencia».
 
 ### F. Comunes a todas las pantallas de la entrega
 

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON } from '../../componentes/ui';
 
 interface Propiedades {
   titulo: string;
@@ -13,7 +13,7 @@ interface Propiedades {
   reintentar: () => void;
 }
 
-const ESTILO_SECCION = 'space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100 sm:p-6';
+const ESTILO_SECCION = 'space-y-3 seccion p-4 sm:p-6';
 
 /**
  * El marco de una sección de progreso mientras carga o cuando falla (spec 013, criterios 27 a 29): un error del progreso no afecta al resto de la
@@ -25,7 +25,7 @@ export function CargaDelProgreso({ titulo, cargando, error, mensaje, reintentar 
   if (fallo && esErrorDeApi(error, 401)) return null;
   return (
     <section aria-labelledby={id} className={ESTILO_SECCION}>
-      <h2 id={id} className="text-xl font-semibold text-slate-900">
+      <h2 id={id} className="titulo-seccion">
         {titulo}
       </h2>
       {fallo ? (
@@ -38,9 +38,7 @@ export function CargaDelProgreso({ titulo, cargando, error, mensaje, reintentar 
           )}
         </>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando {cargando}…
-        </p>
+        <Cargando texto={`Cargando ${cargando}…`} />
       )}
     </section>
   );
