@@ -45,7 +45,7 @@ export function DialogoAccionUsuario({ accion, usuario, alCerrar, alExito }: Pro
 
   return (
     <Modal titulo={`${textos.titulo} ${nombre}`} alCerrar={alCerrar}>
-      <div className="mt-2 space-y-2 text-slate-700">
+      <div className="mt-2 space-y-2 text-pizarra">
         {accion === 'desactivar' ? (
           <p>
             {nombre} perderá el acceso de inmediato y su sesión se cerrará. No se borra la cuenta: podrás reactivarla

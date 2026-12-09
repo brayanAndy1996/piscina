@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoTexto, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, CampoTexto, ESTILO_BOTON, ESTILO_ENLACE, Insignia } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { useUsuario } from '../sesion/contexto';
 import { ETIQUETA_ROL } from '../sesion/etiquetas';
@@ -48,21 +48,17 @@ function ContenidoRestablecer() {
     buscar.isError && !noEncontrado && !esErrorDeApi(buscar.error, 401) && !esErrorDeCambioDeSesion(buscar.error);
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Restablecer contraseña</h1>
-      <p className="text-slate-700">
+      <h1 className="titulo-pagina">Restablecer contraseña</h1>
+      <p className="text-pizarra">
         Busca a la persona por su DNI. Al restablecer, su contraseña vuelve a ser su DNI y el sistema le pedirá
         cambiarla al entrar.
       </p>
 
-      <form
-        onSubmit={(evento) => void enviar(evento)}
-        noValidate
-        className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100"
-      >
+      <form onSubmit={(evento) => void enviar(evento)} noValidate className="seccion space-y-3 p-4">
         <CampoTexto
           etiqueta="DNI de la persona"
           inputMode="numeric"
@@ -90,15 +86,15 @@ function ContenidoRestablecer() {
       {errorGeneral ? <Alerta>{mensajeGeneral(buscar.error)}</Alerta> : null}
 
       {restablecido ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           Listo. La contraseña de {nombreCompleto(restablecido)} ahora es su DNI y tendrá que cambiarla al entrar.
         </p>
       ) : null}
 
       {encontrado ? (
-        <section aria-label="Persona encontrada" className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+        <section aria-label="Persona encontrada" className="tarjeta p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 break-words text-lg font-semibold text-slate-900">
+            <h2 className="titulo-tarjeta min-w-0 break-words">
               {encontrado.apellidos}, {encontrado.nombres}
             </h2>
             <Insignia color={encontrado.estado === 'INACTIVO' ? 'gris' : 'verde'}>
@@ -106,13 +102,13 @@ function ContenidoRestablecer() {
             </Insignia>
             {encontrado.bloqueado ? <Insignia color="ambar">Bloqueado</Insignia> : null}
           </div>
-          <p className="mt-1 text-sm text-slate-700">
-            DNI <span className="font-mono">{encontrado.dni}</span>
+          <p className="mt-1 text-sm text-pizarra">
+            DNI <span className="font-mono tabular-nums">{encontrado.dni}</span>
             <span aria-hidden="true"> · </span>
             {ETIQUETA_ROL[encontrado.rol]}
           </p>
           {encontrado.id === yo.id ? (
-            <p className="mt-3 text-slate-700">
+            <p className="mt-3 text-pizarra">
               Esta es tu propia cuenta. Para cambiar tu contraseña usa «Cambiar contraseña» en el inicio.
             </p>
           ) : (
