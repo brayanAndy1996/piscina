@@ -15,14 +15,14 @@ especificador y el revisor.
 
 ## Capturas de antes
 
-- [ ] T1 · test-writer · `e2e/capturas/pantallas.ts`: estados nuevos del criterio 118 (inicio del alumno con datos,
+- [x] T1 · test-writer · `e2e/capturas/pantallas.ts`: estados nuevos del criterio 118 (inicio del alumno con datos,
   inicio del entrenador con clases de hoy, «Mi horario» en «Semana» y con una clase desplegada, ficha con «Recomendar
   cambio de nivel» abierto, evaluación, «Mis pagos» con un pago cancelado y uno anulado, asistencia con resultados del
   buscador, con el resultado rojo, con el amarillo de `FUERA_DE_HORARIO` con «Autorizar» y con el diálogo «Autorizar
   asistencia fuera de horario» abierto sin enviar; «Mi asistencia» en el mes de la autorizada), abiertos por nombre o
   expresión; y, si hace falta, más datos en `e2e/capturas/sembrar.ts` (plan, sección «Verificación E2E»). Sin ningún
   cambio visual en el commit.
-- [ ] T2 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021c` sobre T1, en la rama sin cambios visuales;
+- [x] T2 · tester · `npm run capturas -w @aquagestion/e2e -- antes-021c` sobre T1, en la rama sin cambios visuales;
   anotar dónde quedaron (no se versionan) (criterio 118).
 
 ## Migración (frontend; tras cada bloque, las pruebas de la tabla «Orden de migración» del plan)
