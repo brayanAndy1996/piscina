@@ -664,6 +664,13 @@ figure.maqueta > figcaption {
   color: var(--peligro);
 }
 
+/* Inactivo o inactiva: el sistema lo muestra en gris, no en rojo. */
+.m-estado.gris {
+  background: var(--fondo);
+  color: var(--texto-suave);
+  box-shadow: inset 0 0 0 1px var(--borde);
+}
+
 .m-aviso {
   padding: 0.5rem 0.7rem;
   border-radius: 6px;
