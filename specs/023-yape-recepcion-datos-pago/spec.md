@@ -194,7 +194,9 @@ verifica el revisor.
 #### C. Web y contratos (023a)
 
 20. **Registrar desde Solicitudes.** En `/panel/solicitudes`, con `REGISTRAR_INSCRIPCION_Y_COBRO`, las tarjetas
-    `PENDIENTE_PAGO` y `PAGO_RECHAZADO` muestran «Registrar Yape o transferencia» junto a «Cobrar en efectivo». El diálogo
+    `PENDIENTE_PAGO` y `PAGO_RECHAZADO` muestran «Registrar Yape o transferencia» junto a «Cobrar en efectivo», con el
+    nombre accesible «Registrar el Yape o la transferencia de la solicitud {código}» (no debe contener «Cobrar en
+    efectivo la solicitud», que busca la E2E protegida de la 015, `descuentos.spec.ts:211`). El diálogo
     muestra el código, el nombre y el total, y pide: método (Yape o transferencia), número de operación, monto (con el
     total ya escrito), fecha de la operación (por omisión, hoy en Lima según la API; mínima, el día de la solicitud;
     máxima, hoy) y la foto del comprobante (archivo o cámara, con vista previa y aviso si no es JPG o PNG o pasa de
@@ -257,7 +259,9 @@ verifica el revisor.
       de `reservaVenceEn` (hora de Lima), como hoy.
 
     La frase «Paga {total} en recepción» sigue en un solo elemento de texto y aparece **una sola vez** en la página (la
-    fija la E2E protegida de la 015, `e2e/pruebas/descuentos.spec.ts`); se le agrega «o por Yape o transferencia». Si la
+    fija la E2E protegida de la 015, `e2e/pruebas/descuentos.spec.ts:186`); se le agrega «o por Yape o transferencia».
+    Tampoco se agrega otra región «Monto a pagar» ni otro elemento con la etiqueta «Descuento aplicado» (la misma E2E los
+    busca como únicos); el bloque nuevo muestra el monto como texto. Si la
     consulta falla o no trae datos de pago, la confirmación se ve como hoy, sin error. La respuesta 201 de
     `POST /api/a/{nombreCorto}/inscripcion` no cambia. _(prueba obligatoria, de componentes)_ (D-34 P8)
 30. **Correo de seguimiento.** El correo `SEGUIMIENTO_SOLICITUD` (D-05, envío simulado D-19) suma a sus `datos`, solo los

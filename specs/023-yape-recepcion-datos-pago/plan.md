@@ -139,8 +139,10 @@ academia; si crece, se evalúa `pg_trgm` en otra historia.
 
 Ninguna se modifica. Estas las debe respetar la implementación:
 
-- `e2e/pruebas/descuentos.spec.ts:186` (015): `getByText('Paga S/ … en recepción')` en la confirmación, una sola
-  coincidencia y en un solo elemento (criterio 29).
+- `e2e/pruebas/descuentos.spec.ts` (015): en la confirmación, `getByText('Paga S/ … en recepción')` (línea 186, una
+  sola coincidencia y en un solo elemento), la región «Monto a pagar» (línea 56) y la etiqueta «Descuento aplicado»
+  (línea 185), únicas (criterio 29); en Solicitudes, el botón `Cobrar en efectivo la solicitud {código}` (línea 211,
+  coincidencia parcial del nombre: el botón nuevo no debe contener ese texto, criterio 20).
 - `backend/test/integracion/inscripciones/seguimiento.test.ts:99,106` (005) y
   `backend/test/integracion/pagos/seguimiento-confirmada.test.ts:105` (007): `toEqual` de `academia` sin datos de
   pago (criterio 26, DT-7).
