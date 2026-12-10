@@ -180,8 +180,25 @@ describe('botones de clase (criterio 178)', () => {
       // Lo que se ve, pieza por pieza, está dentro del nombre accesible (WCAG 2.5.3).
       expect(piezasVisibles(boton)).toEqual(visibles);
       for (const pieza of visibles) expect(etiqueta.toLowerCase()).toContain(pieza.toLowerCase());
-      // Y el nombre accesible termina con ese texto, en el orden en que se ve.
-      expect(etiqueta.endsWith(visibles.join(', '))).toBe(true);
+    }
+  });
+
+  it('el texto del botón, tal como lo lee axe, está contenido en su nombre accesible (label-content-name-mismatch)', () => {
+    dibujar();
+    // `axe` une el texto de los bloques del botón sin ningún separador («BásicoMario CastroInscritos 28 / 30») salvo los espacios que el propio texto lleve; compara en
+    // minúsculas y sin puntuación. En jsdom, `textContent` también los une sin separador: es la misma cuenta que hace `axe` en la E2E (`diseno.spec.ts`).
+    const normalizar = (texto: string) =>
+      texto
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
+    const botones = screen.getAllByRole('button', { name: /^Editar la clase/ });
+    expect(botones).toHaveLength(CLASES.length);
+    for (const boton of botones) {
+      const visible = normalizar(boton.textContent ?? '');
+      const nombre = normalizar(boton.getAttribute('aria-label') ?? '');
+      expect(visible, 'el botón tiene texto visible').not.toBe('');
+      expect(nombre, `«${visible}» debe estar dentro de «${nombre}»`).toContain(visible);
     }
   });
 

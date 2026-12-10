@@ -68,7 +68,7 @@ especificador y el revisor.
 
   Las pruebas existentes no se tocan. Si una no protegida falla por la estructura nueva, parar y avisar al orquestador
   (criterio 201).
-- [ ] T13 · test-writer · `e2e/utilidades/sembrar-021e.ts` y el bloque de la 021e en `e2e/pruebas/diseno.spec.ts`
+- [x] T13 · test-writer · `e2e/utilidades/sembrar-021e.ts` y el bloque de la 021e en `e2e/pruebas/diseno.spec.ts`
   (criterios 191, 197 a 200 y 203; DT-84):
   - `revisarZona` a 360, 768 y 1280 px en cada pantalla de la entrega y con cada diálogo del criterio 198 abierto;
   - «El aforo es menor que los inscritos» con `page.route` (409 simulado), cerrado con «Volver»;
