@@ -1,7 +1,7 @@
 import type { UsuarioResumen } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaHora } from '../../lib/fechas';
 import { useUsuario } from '../sesion/contexto';
@@ -30,12 +30,12 @@ function ContenidoUsuarios() {
   useAlPerderSesion(usuarios.error);
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Usuarios</h1>
+        <h1 className="titulo-pagina">Usuarios</h1>
         <button type="button" onClick={() => setDialogo({ tipo: 'nuevo' })} className={ESTILO_BOTON.primario}>
           Nuevo usuario
         </button>
@@ -63,11 +63,7 @@ interface PropiedadesLista {
 
 function ListaUsuarios({ consulta, miId, alElegir }: PropiedadesLista) {
   if (consulta.isPending) {
-    return (
-      <p role="status" className="text-slate-600">
-        Cargando usuarios…
-      </p>
-    );
+    return <Cargando texto="Cargando usuarios…" />;
   }
   if (consulta.isError) {
     return (
@@ -81,15 +77,15 @@ function ListaUsuarios({ consulta, miId, alElegir }: PropiedadesLista) {
   }
   if (consulta.data.length === 0) {
     return (
-      <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+      <p className="tarjeta p-6 text-center text-pizarra">
         Todavía no hay personal registrado. Crea el primero con «Nuevo usuario».
       </p>
     );
   }
   return (
     <ul className="space-y-3">
-      {consulta.data.map((usuario) => (
-        <li key={usuario.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+      {consulta.data.map((usuario, indice) => (
+        <li key={usuario.id} className="tarjeta animate-entrar p-4" style={retrasoEscalonado(indice)}>
           <FilaUsuario usuario={usuario} esYo={usuario.id === miId} alElegir={alElegir} />
         </li>
       ))}
@@ -110,25 +106,25 @@ function FilaUsuario({ usuario, esYo, alElegir }: PropiedadesFila) {
     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="min-w-0 break-words text-lg font-semibold text-slate-900">
+          <h2 className="titulo-tarjeta min-w-0 break-words">
             {usuario.apellidos}, {usuario.nombres}
           </h2>
           {esYo ? <Insignia color="azul">Tú</Insignia> : null}
           <Insignia color={inactivo ? 'gris' : 'verde'}>{inactivo ? 'Inactivo' : 'Activo'}</Insignia>
           {usuario.bloqueado ? <Insignia color="ambar">Bloqueado</Insignia> : null}
         </div>
-        <p className="mt-1 text-sm text-slate-700">
-          DNI <span className="font-mono">{usuario.dni}</span>
+        <p className="mt-1 text-sm text-pizarra">
+          DNI <span className="font-mono tabular-nums">{usuario.dni}</span>
           <span aria-hidden="true"> · </span>
           {ETIQUETA_ROL[usuario.rol]}
         </p>
-        <p className="mt-1 text-sm text-slate-700">
+        <p className="mt-1 text-sm tabular-nums text-pizarra">
           {usuario.ultimoAcceso ? `Último acceso: ${formatearFechaHora(usuario.ultimoAcceso)}` : 'Aún no ha ingresado'}
           {usuario.debeCambiarClave ? ' · Pendiente de cambiar su contraseña' : ''}
         </p>
       </div>
       {esYo ? null : (
-        <div className="flex flex-wrap gap-2 md:shrink-0 md:justify-end">
+        <div className="flex flex-col gap-2 sm:flex-row md:shrink-0 md:justify-end">
           <button
             type="button"
             onClick={() => alElegir('restablecer', usuario)}

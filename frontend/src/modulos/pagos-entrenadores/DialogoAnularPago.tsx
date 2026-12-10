@@ -64,7 +64,7 @@ export function DialogoAnularPago({ pago, alCerrar, alTerminar }: Propiedades) {
   return (
     <Modal titulo="Anular pago" alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="break-words text-slate-700">
+        <p className="break-words text-pizarra">
           Pago de {formatearSoles(pago.monto)} a {nombreCompleto(pago.entrenador)} del periodo{' '}
           {formatearPeriodo(pago.periodo)}: {pago.concepto}. Al anularlo, el entrenador lo verá como «Anulado».
           {pago.origen === 'DESDE_CAJA'

@@ -48,7 +48,7 @@ export function FormularioNuevoUsuario({ alCerrar }: { alCerrar: () => void }) {
 
   return (
     <Modal titulo="Nuevo usuario" alCerrar={alCerrar}>
-      <p className="mt-2 text-slate-700">
+      <p className="mt-2 text-pizarra">
         Su contraseña inicial será su DNI y tendrá que cambiarla al entrar por primera vez.
       </p>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-4 space-y-4">

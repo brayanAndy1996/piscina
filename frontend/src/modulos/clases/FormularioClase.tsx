@@ -211,7 +211,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
       !esErrorDeApi(actualizar.error, 409, 'AFORO_MENOR_QUE_INSCRITOS');
     return (
       <Modal titulo="El aforo es menor que los inscritos" alCerrar={() => !pendiente && setPorConfirmar(null)}>
-        <div className="mt-2 space-y-2 text-slate-700">
+        <div className="mt-2 space-y-2 text-pizarra">
           <p>
             {frasePorInscritos(inscritos)} y quieres bajar su aforo a {cambios.aforo}.
           </p>
@@ -248,12 +248,12 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
         <fieldset disabled={pendiente} className="min-w-0 space-y-4">
           <legend className="sr-only">Datos de la clase</legend>
           {baseDeLlenado ? (
-            <div className="rounded-lg bg-sky-50 p-3 text-slate-800">
+            <div className="hundido p-3 text-noche">
               <p className="font-medium">
                 {NOMBRE_NIVEL[baseDeLlenado.nivel]} · {NOMBRE_DIA[baseDeLlenado.diaSemana]} de{' '}
                 {baseDeLlenado.horaInicio} a {baseDeLlenado.horaFin}
               </p>
-              <p className="text-sm text-slate-700">
+              <p className="text-sm text-pizarra">
                 El nivel, el día y la hora no se cambian. Para mover la clase, desactívala y crea otra.
               </p>
             </div>
@@ -322,7 +322,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
             ))}
           </CampoSelect>
           {entrenadores.isSuccess && !elegibles.some((entrenador) => entrenador.activo) ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-pizarra">
               No hay entrenadores activos. Crea uno en «Usuarios» para poder armar clases.
             </p>
           ) : null}
@@ -346,12 +346,15 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
         </fieldset>
 
         {avisoBaseNueva && hayCambios ? (
-          <p role="status" className="rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200">
+          <p
+            role="status"
+            className="rounded-tarjeta border border-atencion/30 bg-atencion-fondo p-4 font-medium text-atencion"
+          >
             {AVISO_BASE_NUEVA}
           </p>
         ) : null}
         {guardado ? (
-          <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+          <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
             Clase guardada.
           </p>
         ) : null}

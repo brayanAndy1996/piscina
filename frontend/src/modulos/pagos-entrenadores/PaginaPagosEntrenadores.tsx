@@ -2,7 +2,16 @@ import { mensajeDelRangoDePagosEntrenadores, type PagoEntrenador } from '@aquage
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoSelect, CampoTexto, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import {
+  Alerta,
+  CampoSelect,
+  CampoTexto,
+  Cargando,
+  ESTILO_BOTON,
+  ESTILO_ENLACE,
+  Insignia,
+  retrasoEscalonado,
+} from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo } from '../../lib/errores';
 import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
@@ -43,12 +52,12 @@ function ContenidoPagos() {
   const [altas, setAltas] = useState(0);
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Pagos a entrenadores</h1>
+        <h1 className="titulo-pagina">Pagos a entrenadores</h1>
         <button
           type="button"
           onClick={() => {
@@ -61,13 +70,13 @@ function ContenidoPagos() {
           Registrar pago
         </button>
       </div>
-      <p className="text-slate-700">
+      <p className="text-pizarra">
         Deja constancia de cada pago en efectivo a un entrenador, desde la caja del día o por fuera de ella. El
         entrenador lo ve como «Cancelado» en su panel. El sistema no calcula sueldos: el monto lo escribes tú.
       </p>
 
       {aviso ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {aviso}
         </p>
       ) : null}
@@ -140,11 +149,11 @@ function ListaDePagos({ alAnular }: { alAnular: (pago: PagoEntrenador) => void }
   const hayFiltro = entrenadorId !== '' || desde !== '' || hasta !== '';
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <form
         aria-label="Filtros de los pagos"
         onSubmit={(evento) => evento.preventDefault()}
-        className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-sky-100 sm:grid-cols-3"
+        className="tarjeta grid gap-3 p-4 sm:grid-cols-3"
       >
         <CampoSelect
           etiqueta="Entrenador"
@@ -198,15 +207,15 @@ function ListaDePagos({ alAnular }: { alAnular: (pago: PagoEntrenador) => void }
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {datos.pagos.length === 0 ? (
-            <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
+            <p className="tarjeta p-6 text-center text-pizarra">
               {hayFiltro
                 ? 'No hay pagos con esos filtros.'
                 : 'Todavía no hay pagos en este rango. Registra el primero con «Registrar pago».'}
             </p>
           ) : (
             <ul aria-label="Pagos" className="space-y-3">
-              {datos.pagos.map((pago) => (
-                <li key={pago.id}>
+              {datos.pagos.map((pago, indice) => (
+                <li key={pago.id} className="tarjeta animate-entrar p-4" style={retrasoEscalonado(indice)}>
                   <TarjetaDePago pago={pago} alAnular={() => alAnular(pago)} />
                 </li>
               ))}
@@ -221,9 +230,7 @@ function ListaDePagos({ alAnular }: { alAnular: (pago: PagoEntrenador) => void }
           </button>
         </div>
       ) : consulta.isError || errorLocalDelRango !== null ? null : (
-        <p role="status" className="text-slate-700">
-          Cargando pagos…
-        </p>
+        <Cargando texto="Cargando pagos…" />
       )}
     </div>
   );
@@ -240,28 +247,28 @@ function TarjetaDePago({ pago, alAnular }: { pago: PagoEntrenador; alAnular: () 
   const anulado = pago.estado === 'ANULADO';
   const nombre = nombreDelEntrenador(pago.entrenador);
   return (
-    <article aria-labelledby={idTitulo} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+    <article aria-labelledby={idTitulo}>
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id={idTitulo} className="break-words text-lg font-semibold text-slate-900">
+            <h2 id={idTitulo} className="titulo-tarjeta break-words">
               {nombre}
             </h2>
             <Insignia color={anulado ? 'gris' : 'verde'}>{anulado ? 'Anulado' : 'Cancelado'}</Insignia>
           </div>
-          <p className="text-slate-900">
-            <span className={anulado ? 'font-semibold line-through' : 'font-semibold'}>
+          <p className="tabular-nums text-noche">
+            <span className={anulado ? 'font-semibold tabular-nums line-through' : 'font-semibold tabular-nums'}>
               {formatearSoles(pago.monto)}
             </span>
             {' · '}Periodo {formatearPeriodo(pago.periodo)} · Pagado el {formatearFechaCalendario(pago.fechaPago)}
           </p>
-          <p className="break-words text-slate-800">{pago.concepto}</p>
-          <p className="text-sm text-slate-700">{describirOrigen(pago)}</p>
-          <p className="break-words text-sm text-slate-700">
+          <p className="break-words text-noche">{pago.concepto}</p>
+          <p className="text-sm tabular-nums text-pizarra">{describirOrigen(pago)}</p>
+          <p className="break-words text-sm tabular-nums text-pizarra">
             Registró {nombreCompleto(pago.registradoPor)} el {formatearFechaHora(pago.registradoEn)}
           </p>
           {pago.anulacion ? (
-            <p className="break-words text-sm text-slate-700">
+            <p className="break-words text-sm tabular-nums text-pizarra">
               Anulado por {nombreCompleto(pago.anulacion.anuladoPor)} el {formatearFechaHora(pago.anulacion.anuladoEn)}:{' '}
               {pago.anulacion.motivo}
             </p>

@@ -9,18 +9,8 @@ import {
   NOMBRE_NIVEL,
 } from '@aquagestion/contratos';
 import { useState } from 'react';
-import { Insignia } from '../../componentes/ui';
+import { estiloSegmento, Insignia } from '../../componentes/ui';
 import { diaDeLaSemanaEnLima } from '../../lib/fechas';
-
-const NOMBRE_CORTO_DIA: Readonly<Record<DiaSemana, string>> = {
-  1: 'Lun',
-  2: 'Mar',
-  3: 'Mié',
-  4: 'Jue',
-  5: 'Vie',
-  6: 'Sáb',
-  7: 'Dom',
-};
 
 /** Nombre y primer apellido: cabe en una celda de la grilla. */
 function nombreCorto(entrenador: { nombres: string; apellidos: string }): string {
@@ -48,28 +38,25 @@ export function GrillaSemanal({ clases, alElegir, ocupacion }: Propiedades) {
 
   return (
     <div className="space-y-3">
-      <div role="group" aria-label="Día de la semana" className="grid grid-cols-7 gap-1 md:hidden">
+      <div role="group" aria-label="Día de la semana" className="hundido grid grid-cols-4 gap-1.5 p-1.5 md:hidden">
         {DIAS_SEMANA.map((dia) => (
           <button
             key={dia}
             type="button"
             onClick={() => setDiaMovil(dia)}
             aria-pressed={dia === diaMovil}
-            aria-label={NOMBRE_DIA[dia]}
-            className={`min-h-11 rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 ${
-              dia === diaMovil ? 'bg-sky-700 text-white' : 'bg-white text-slate-800 ring-1 ring-slate-300'
-            }`}
+            className={estiloSegmento(dia === diaMovil, true)}
           >
-            {NOMBRE_CORTO_DIA[dia]}
+            {NOMBRE_DIA[dia]}
           </button>
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-sky-100">
+      <div className="tarjeta overflow-x-auto p-0">
         <table className="w-full table-fixed border-collapse text-left">
           <caption className="sr-only">Clases de la semana, por día y bloque de una hora</caption>
           <thead>
-            <tr className="border-b border-sky-100 bg-sky-50 text-sm text-slate-800">
+            <tr className="border-b border-separador bg-suave text-sm text-noche">
               <th scope="col" className="w-24 px-2 py-2 font-medium md:w-20">
                 Hora
               </th>
@@ -82,12 +69,12 @@ export function GrillaSemanal({ clases, alElegir, ocupacion }: Propiedades) {
           </thead>
           <tbody>
             {BLOQUES.map((bloque) => (
-              <tr key={bloque} className="border-b border-sky-100 align-top last:border-b-0">
-                <th scope="row" className="px-2 py-2 text-xs font-medium text-slate-700 sm:text-sm">
+              <tr key={bloque} className="border-b border-separador align-top last:border-b-0">
+                <th scope="row" className="px-2 py-2 text-xs font-medium tabular-nums text-pizarra sm:text-sm">
                   {bloque} a {horaFinDe(bloque)}
                 </th>
                 {DIAS_SEMANA.map((dia) => (
-                  <td key={dia} className={`min-w-0 space-y-1 p-1 ${columna(dia)}`}>
+                  <td key={dia} className={`min-w-0 space-y-1 p-1.5 ${columna(dia)}`}>
                     <CeldaDelBloque
                       clases={clases.filter((c) => c.diaSemana === dia && c.horaInicio === bloque)}
                       dia={dia}
@@ -120,7 +107,7 @@ function CeldaDelBloque({
   ocupacion: OcupacionPorClase | undefined;
 }) {
   if (clases.length === 0) {
-    return <span className="block px-1 py-2 text-sm text-slate-500 md:hidden">Sin clases</span>;
+    return <span className="block px-1 py-2 text-sm text-pizarra md:hidden">Sin clases</span>;
   }
   return (
     <>
@@ -129,13 +116,22 @@ function CeldaDelBloque({
         const entrenadorInactivo = !clase.entrenador.activo;
         const nombre = nombreCorto(clase.entrenador);
         const inscritos = ocupacion?.get(clase.id)?.inscritos;
+        const nivel = NOMBRE_NIVEL[clase.nivel];
+        const lineaDeOcupacion =
+          inscritos === undefined ? `Aforo ${clase.aforo}` : `Inscritos ${inscritos} / ${clase.aforo}`;
+        // El nombre accesible empieza con la descripción completa y termina con el texto que se ve en el botón, para que lo contenga (WCAG 2.5.3; PQ-E1).
         const etiqueta = [
-          `Editar la clase ${NOMBRE_NIVEL[clase.nivel]} del ${NOMBRE_DIA[dia].toLowerCase()} de ${bloque} a ${horaFinDe(bloque)}`,
+          `Editar la clase ${nivel} del ${NOMBRE_DIA[dia].toLowerCase()} de ${bloque} a ${horaFinDe(bloque)}`,
           `entrenador ${nombre}`,
           `aforo ${clase.aforo}`,
           inscritos === undefined ? null : `${inscritos} inscritos`,
           inactiva ? 'inactiva' : null,
           entrenadorInactivo ? 'entrenador inactivo' : null,
+          nivel,
+          nombre,
+          lineaDeOcupacion,
+          inactiva ? 'Inactiva' : null,
+          entrenadorInactivo ? 'Entrenador inactivo' : null,
         ]
           .filter(Boolean)
           .join(', ');
@@ -145,22 +141,21 @@ function CeldaDelBloque({
             type="button"
             onClick={() => alElegir(clase)}
             aria-label={etiqueta}
-            className={`block min-h-11 w-full min-w-0 space-y-0.5 rounded-lg p-2 text-left text-xs ring-1 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-700 sm:text-sm ${
-              inactiva ? 'bg-slate-50 text-slate-600 ring-slate-300' : 'bg-white text-slate-900 ring-sky-300'
+            className={`elevar block min-h-11 w-full min-w-0 space-y-0.5 rounded-control border p-2 text-left text-xs sm:text-sm ${
+              inactiva ? 'border-desactivado bg-suave text-pizarra' : 'border-borde-suave bg-superficie text-noche'
             }`}
           >
-            <span className="block font-semibold">{NOMBRE_NIVEL[clase.nivel]}</span>
-            <span className="block break-words">{nombre}</span>
-            {inscritos === undefined ? (
-              <span className="block">Aforo {clase.aforo}</span>
-            ) : (
-              <span className={`block ${inscritos > clase.aforo ? 'font-medium text-amber-800' : ''}`}>
-                Inscritos {inscritos} / {clase.aforo}
-              </span>
-            )}
+            {/* Un espacio real entre piezas: axe une el texto de los bloques sin separador y el nombre accesible no lo contendría (PQ-E1, DT-82). */}
+            <span className="block font-semibold">{nivel}</span> <span className="block break-words">{nombre}</span>{' '}
+            <span
+              className={`block tabular-nums ${inscritos !== undefined && inscritos > clase.aforo ? 'font-semibold text-atencion' : ''}`}
+            >
+              {lineaDeOcupacion}
+            </span>{' '}
             {inactiva || entrenadorInactivo ? (
               <span className="flex flex-wrap gap-1 pt-0.5">
                 {inactiva ? <Insignia color="gris">Inactiva</Insignia> : null}
+                {inactiva && entrenadorInactivo ? ' ' : null}
                 {entrenadorInactivo ? <Insignia color="ambar">Entrenador inactivo</Insignia> : null}
               </span>
             ) : null}

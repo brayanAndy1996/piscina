@@ -10,7 +10,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
@@ -51,12 +51,12 @@ function ContenidoPlanes() {
   const planEditado = dialogo?.tipo === 'editar' ? planes?.find((plan) => plan.id === dialogo.id) : undefined;
 
   return (
-    <div className="space-y-4">
-      <Link to="/panel" className="inline-block text-sky-800 underline">
+    <div className="flex flex-col gap-4">
+      <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Planes</h1>
+        <h1 className="titulo-pagina">Planes</h1>
         {verLista ? (
           <button
             type="button"
@@ -70,12 +70,12 @@ function ContenidoPlanes() {
           </button>
         ) : null}
       </div>
-      <p className="text-slate-700">
+      <p className="text-pizarra">
         Los precios ya incluyen IGV. Un cambio de precio vale solo para las inscripciones y renovaciones nuevas: no
         cambia lo que ya se cobró.
       </p>
       {creado ? (
-        <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           Plan «{creado}» creado.
         </p>
       ) : null}
@@ -95,9 +95,7 @@ function ContenidoPlanes() {
           </button>
         </div>
       ) : (
-        <p role="status" className="text-slate-700">
-          Cargando planes…
-        </p>
+        <Cargando texto="Cargando planes…" />
       )}
 
       {dialogo?.tipo === 'nuevo' ? (
@@ -120,15 +118,13 @@ function ContenidoPlanes() {
 function ListaPlanes({ planes, alEditar }: { planes: readonly Plan[]; alEditar: (plan: Plan) => void }) {
   if (planes.length === 0) {
     return (
-      <p className="rounded-2xl bg-white p-6 text-center text-slate-700 ring-1 ring-sky-100">
-        Todavía no hay planes. Crea el primero con «Nuevo plan».
-      </p>
+      <p className="tarjeta p-6 text-center text-pizarra">Todavía no hay planes. Crea el primero con «Nuevo plan».</p>
     );
   }
   return (
     <ul className="space-y-3">
-      {planes.map((plan) => (
-        <li key={plan.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+      {planes.map((plan, indice) => (
+        <li key={plan.id} className="tarjeta animate-entrar p-4" style={retrasoEscalonado(indice)}>
           <FilaPlan plan={plan} alEditar={alEditar} />
         </li>
       ))}
@@ -156,23 +152,23 @@ function FilaPlan({ plan, alEditar }: { plan: Plan; alEditar: (plan: Plan) => vo
     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="min-w-0 break-words text-lg font-semibold text-slate-900">{plan.nombre}</h2>
+          <h2 className="titulo-tarjeta min-w-0 break-words">{plan.nombre}</h2>
           <Insignia color={estado.color}>{estado.texto}</Insignia>
         </div>
-        <p className="text-slate-900">
-          <span className="text-xl font-semibold">{formatearSoles(plan.precio)}</span>
-          <span className="text-sm text-slate-700"> · IGV incluido</span>
+        <p className="text-noche">
+          <span className="text-xl font-semibold tabular-nums">{formatearSoles(plan.precio)}</span>
+          <span className="text-sm text-pizarra"> · IGV incluido</span>
         </p>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">
           {plan.vecesPorSemana} {plan.vecesPorSemana === 1 ? 'vez' : 'veces'} por semana · {plan.clasesPorMes}{' '}
           {plan.clasesPorMes === 1 ? 'clase' : 'clases'} al mes · {plan.duracionMinutos} min
         </p>
-        <p className="text-sm text-slate-700">Días: {plan.diasPermitidos.map((dia) => NOMBRE_DIA[dia]).join(', ')}</p>
-        <p className="text-sm text-slate-700">Franjas: {franjasEnTexto(plan.franjasPermitidas)}</p>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-pizarra">Días: {plan.diasPermitidos.map((dia) => NOMBRE_DIA[dia]).join(', ')}</p>
+        <p className="text-sm text-pizarra">Franjas: {franjasEnTexto(plan.franjasPermitidas)}</p>
+        <p className="text-sm text-pizarra">
           Niveles: {plan.nivelesAplicables.map((nivel) => NOMBRE_NIVEL[nivel]).join(', ')}
         </p>
-        <p className="text-sm text-slate-700">{vigenciaEnTexto(plan)}</p>
+        <p className="text-sm text-pizarra">{vigenciaEnTexto(plan)}</p>
       </div>
       <div className="md:shrink-0">
         <button

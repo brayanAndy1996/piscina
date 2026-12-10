@@ -64,7 +64,7 @@ export function DialogoAnularCierre({ cierre, alCerrar, alTerminar }: Propiedade
   return (
     <Modal titulo="Anular cierre" alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
-        <p className="text-slate-700">
+        <p className="text-pizarra">
           Cierre del {formatearFechaCalendario(cierre.fecha)}: {horarioDelCierre(cierre).toLowerCase()} ·{' '}
           {ETIQUETA_MOTIVO[cierre.motivo]}. Al anularlo, las clases de ese horario vuelven a ser normales y se podrá
           marcar asistencia.

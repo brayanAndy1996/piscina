@@ -9,7 +9,7 @@ import {
 import { useRef, useState } from 'react';
 import { type UseFormRegisterReturn, useForm, useWatch } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, Aviso, CampoSelect, CampoTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
+import { Alerta, Aviso, CampoSelect, CampoTexto, Cargando, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { formatearSoles, normalizarMonto } from '../../lib/dinero';
 import { erroresPorCampo } from '../../lib/errores';
 import { formatearFechaCalendario, hoyEnLima, mesActualEnLima, mesSiguiente } from '../../lib/fechas';
@@ -162,13 +162,13 @@ export function DialogoRegistrarPago({ alCerrar, alRegistrar, alFallar }: Propie
     return (
       <Modal titulo="Confirmar el pago" alCerrar={cerrar}>
         <div className="mt-2 space-y-4">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-slate-800">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-pizarra">
             <dt className="font-medium">Entrenador</dt>
             <dd className="break-words">{nombre ? nombreCompleto(nombre) : porConfirmar.entrenadorId}</dd>
             <dt className="font-medium">Periodo</dt>
             <dd>{formatearPeriodo(porConfirmar.periodo)}</dd>
             <dt className="font-medium">Monto</dt>
-            <dd className="font-semibold text-slate-900">{formatearSoles(porConfirmar.monto)}</dd>
+            <dd className="font-semibold tabular-nums text-noche">{formatearSoles(porConfirmar.monto)}</dd>
             <dt className="font-medium">Concepto</dt>
             <dd className="break-words">{porConfirmar.concepto.trim()}</dd>
             <dt className="font-medium">Origen</dt>
@@ -180,7 +180,7 @@ export function DialogoRegistrarPago({ alCerrar, alRegistrar, alFallar }: Propie
                 : 'La de la caja (hoy)'}
             </dd>
           </dl>
-          <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-100">
+          <p className="rounded-control border border-informacion/25 bg-informacion-fondo px-3 py-2 text-sm text-informacion">
             {porConfirmar.origen === 'DESDE_CAJA'
               ? 'El pago sale del efectivo de la caja abierta y queda en su cierre. Un pago no se edita: si te equivocas, se anula y se registra otro.'
               : 'El pago no toca la caja. Un pago no se edita: si te equivocas, se anula y se registra otro.'}
@@ -269,7 +269,7 @@ export function DialogoRegistrarPago({ alCerrar, alRegistrar, alFallar }: Propie
                     setValue('concepto', sugerencia);
                     alEditar();
                   }}
-                  className="min-h-11 rounded-full px-3 text-sm font-medium text-sky-900 ring-1 ring-sky-300 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700"
+                  className="min-h-11 rounded-control border border-borde-suave bg-superficie px-3 text-sm font-semibold text-noche hover:bg-suave"
                 >
                   {sugerencia}
                 </button>
@@ -278,7 +278,7 @@ export function DialogoRegistrarPago({ alCerrar, alRegistrar, alFallar }: Propie
           </div>
 
           <fieldset className="min-w-0">
-            <legend className="text-sm font-medium text-slate-800">Origen del pago</legend>
+            <legend className="text-etiqueta font-semibold text-noche">Origen del pago</legend>
             <div className="mt-1 space-y-2">
               <OpcionDeOrigen
                 valor="DESDE_CAJA"
@@ -335,11 +335,11 @@ function OpcionDeOrigen({
   registro: UseFormRegisterReturn<'origen'>;
 }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-base text-slate-900 ring-1 ring-slate-300 has-[:checked]:ring-2 has-[:checked]:ring-sky-700">
-      <input type="radio" value={valor} className="mt-1 size-5 shrink-0 accent-sky-700" {...registro} />
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-borde-suave bg-superficie p-3 text-base text-noche has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo has-[:disabled]:cursor-not-allowed">
+      <input type="radio" value={valor} className="mt-1 size-5 shrink-0 accent-aqua-profundo" {...registro} />
       <span className="min-w-0">
         <span className="block font-medium">{titulo}</span>
-        <span className="block text-sm text-slate-700">{detalle}</span>
+        <span className="block text-sm text-pizarra">{detalle}</span>
       </span>
     </label>
   );
@@ -351,7 +351,7 @@ function OpcionDeOrigen({
  */
 function EstadoDeLaCaja({ monto }: { monto: string }) {
   const consulta = useCajaActual();
-  if (consulta.isPending) return <p className="text-sm text-slate-700">Consultando la caja…</p>;
+  if (consulta.isPending) return <Cargando texto="Consultando la caja…" rol={null} variante="linea" textoVisible />;
   if (consulta.isError) {
     return <Aviso>No pudimos consultar la caja. Al registrar, el sistema comprobará si hay una abierta.</Aviso>;
   }
@@ -386,7 +386,10 @@ function EstadoDeLaCaja({ monto }: { monto: string }) {
   const superaElEfectivo = normalizado !== null && restarMontos(disponible, normalizado).startsWith('-');
   return (
     <div className="space-y-2">
-      <p role="status" className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-100">
+      <p
+        role="status"
+        className="rounded-control border border-informacion/25 bg-informacion-fondo px-3 py-2 text-sm text-informacion"
+      >
         Caja del {dia} abierta · efectivo disponible <strong>{formatearSoles(disponible)}</strong>
       </p>
       {superaElEfectivo ? (

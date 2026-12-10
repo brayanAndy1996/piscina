@@ -35,6 +35,17 @@ import {
   sembrarAcademiaSuspendida,
   TITULO_DEL_ESTADO,
 } from '../utilidades/sembrar-021d';
+import {
+  abrirConElBoton,
+  abrirEditarClase,
+  abrirElAforoMenor,
+  abrirElFormularioDeCierre,
+  abrirElRegistroDePago,
+  abrirElRestablecerPorDni,
+  type DatosDe021e,
+  exigirDatosDeLa021e,
+  sembrarLa021e,
+} from '../utilidades/sembrar-021e';
 
 // Historia 021 (diseño visual), entrega 021a, criterio 48: pruebas no protegidas del marco, el menú y la base visual con un navegador real y `axe`
 // (DT-12). Cubre los criterios 2 (fuente propia), 36 (movimiento reducido), 38 (contraste), 39 (foco visible), 40 (controles de 44 px), 42 (sin
@@ -2321,8 +2332,9 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     await abrirPantalla(page, '/panel/asistencia', 360);
     await abrirElDialogoDeAutorizar(page, contexto021c());
     const dialogo = page.getByRole('dialog', { name: 'Autorizar asistencia fuera de horario' });
-    // La línea de la clase (hora y nivel); la del alumno también puede decir «Nivel Básico», según la hora a la que corra la prueba.
-    await expect(dialogo.getByText(/\d{2}:\d{2} a \d{2}:\d{2} · Nivel Básico/)).toBeVisible();
+    // La línea del alumno, con su nivel: siempre está. Las clases en curso dependen de la hora a la que corra la prueba (puede no haber ninguna,
+    // o una de nivel Básico que también diría «Nivel Básico»), así que no se buscan aquí.
+    await expect(dialogo.getByText(/En Otro Día ·[\s\S]*Nivel Básico/)).toBeVisible();
     await dialogo
       .getByRole('button', { name: /^(Cancelar|Cerrar)$/ })
       .first()
@@ -3130,3 +3142,872 @@ async function controlesBajoLaBarra(page: Page, etiqueta: string): Promise<strin
   }
   return fallas;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+// Entrega 021e (spec-021e, criterios 191 y 197 a 200; DT-84): administración, configuración, selector de archivo y ticket.
+//
+// Parte de la academia de recepción (la misma de las 021b a 021d: la clase de aforo 30, el cambio de nivel pendiente, los dos cierres, los pagos a entrenadores, el usuario
+// inactivo y el cobro en efectivo con su ticket) y le suma, con la sesión del administrador (`sembrar-021e.ts`), una clase inactiva, una clase con el entrenador inactivo y datos
+// largos sin espacios. NO gasta ninguna inscripción pública (el límite de 10 por hora y por conexión es de toda la corrida): las páginas públicas mandan sus peticiones con la cookie de
+// recepción. Nada se confirma: los diálogos se abren y se cierran sin enviar y el 409 del aforo se responde en el navegador con `page.route`, sin llegar al servidor.
+//
+// Nada depende de la hora del día: los días de la grilla se recorren todos y las comprobaciones comparan contra lo que la API tiene, no contra «hoy».
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+
+const NOMBRES_DE_LOS_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const;
+/** El anillo de foco y el borde de error de la guía, tal como los calcula el navegador. */
+const AQUA_PROFUNDO = 'rgb(11, 122, 126)';
+const ERROR = 'rgb(180, 35, 24)';
+
+test.describe('021e: administración, configuración, selector de archivo y ticket (criterios 191 y 197 a 200)', () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  let recepcion: Recepcion;
+  let propios: DatosDe021e;
+  let publicoApi: APIRequestContext;
+  let adminApi: APIRequestContext;
+  let cookieDeRecepcion = '';
+  const contextos = new Map<string, BrowserContext>();
+  const abiertos: BrowserContext[] = [];
+
+  test.beforeAll(async ({ browser, baseURL, playwright }, testInfo) => {
+    testInfo.setTimeout(300_000);
+    publicoApi = await playwright.request.newContext({ baseURL });
+    const guardada = leerSiembra<{ recepcion: Recepcion; sesiones: Record<string, EstadoDeSesion> }>('recepcion');
+    if (guardada) {
+      // La misma academia y las mismas sesiones que las 021b a 021d (o de un trabajador anterior): sin sembrar de nuevo.
+      recepcion = guardada.recepcion;
+      for (const [dni, estado] of Object.entries(guardada.sesiones)) {
+        contextos.set(dni, await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: estado }));
+      }
+    } else {
+      const entrar = async (nombreCorto: string, dni: string): Promise<APIRequestContext> => {
+        const existente = contextos.get(dni);
+        if (existente) return existente.request;
+        const contexto = await abrirSesion(browser, baseURL, nombreCorto, dni);
+        contextos.set(dni, contexto);
+        return contexto.request;
+      };
+      recepcion = await sembrarRecepcion(publicoApi, entrar);
+      await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.ADMIN.dni);
+      await entrar(recepcion.datos.nombreCorto, recepcion.datos.cuentas.SECRETARIA.dni);
+      const estados: Record<string, EstadoDeSesion> = {};
+      for (const rol of ROLES_DE_RECEPCION) {
+        const dni = recepcion.datos.cuentas[rol].dni;
+        estados[dni] = await contextos.get(dni)!.storageState();
+      }
+      guardarSiembra('recepcion', { recepcion, sesiones: estados });
+    }
+    const adminDni = recepcion.datos.cuentas.ADMIN.dni;
+    adminApi = contextos.get(adminDni)!.request;
+    cookieDeRecepcion = cabeceraDeCookie(await contextos.get(adminDni)!.storageState());
+
+    const propia = leerSiembra<{ propios: DatosDe021e; sesiones: Record<string, EstadoDeSesion> }>('021e');
+    if (propia) {
+      propios = propia.propios;
+      for (const [clave, estado] of Object.entries(propia.sesiones)) {
+        contextos.set(clave, await browser.newContext({ ...opcionesDeContexto(baseURL), storageState: estado }));
+      }
+    } else {
+      propios = await sembrarLa021e(adminApi, recepcion);
+      const entrenadorDni = recepcion.datos.cuentas.ENTRENADOR.dni;
+      const entrenador = await abrirSesion(browser, baseURL, recepcion.datos.nombreCorto, entrenadorDni);
+      contextos.set(entrenadorDni, entrenador);
+      guardarSiembra('021e', { propios, sesiones: { [entrenadorDni]: await entrenador.storageState() } });
+    }
+    await exigirDatosDeLa021e(adminApi, recepcion, propios);
+  });
+
+  test.afterEach(async () => {
+    for (const contexto of abiertos.splice(0)) await contexto.close().catch(() => undefined);
+  });
+
+  test.afterAll(async () => {
+    for (const contexto of contextos.values()) await contexto.close().catch(() => undefined);
+    await publicoApi?.dispose().catch(() => undefined);
+  });
+
+  type RolDe021e = RolDeRecepcion | 'ENTRENADOR';
+
+  async function paginaDe021e(rol: RolDe021e, movimientoReducido = true): Promise<Page> {
+    const contexto = contextos.get(recepcion.datos.cuentas[rol].dni);
+    if (!contexto) throw new Error(`no hay sesión de ${rol}`);
+    const page = await contexto.newPage();
+    await page.emulateMedia({ reducedMotion: movimientoReducido ? 'reduce' : 'no-preference' });
+    return page;
+  }
+
+  /** Una página de un visitante sin sesión, con la cookie de recepción en sus peticiones de `/api/a/**` (no gasta los límites de la API pública). */
+  async function paginaPublica(
+    browser: import('@playwright/test').Browser,
+    baseURL: string | undefined,
+  ): Promise<Page> {
+    const contexto = await browser.newContext(opcionesDeContexto(baseURL));
+    abiertos.push(contexto);
+    const page = await contexto.newPage();
+    await conCookieDeRecepcion(page, cookieDeRecepcion);
+    return page;
+  }
+
+  async function abrirPantalla(page: Page, ruta: string, ancho: number) {
+    await abrir(page, ruta, ancho);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator(MENU)).toBeVisible();
+  }
+
+  /** El foco en `main` (no enfocable en las páginas públicas): `Tab` empieza desde ahí. */
+  async function enfocarMain(page: Page) {
+    await page.evaluate(() => {
+      const principal = document.querySelector('main');
+      if (!principal) return;
+      if (!principal.hasAttribute('tabindex')) principal.setAttribute('tabindex', '-1');
+      principal.focus();
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterios 197 a 200 en cada pantalla de la entrega: axe, 44 px, anillo de 3 px, sin desborde y sin animaciones con movimiento reducido.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  interface PantallaDe021e {
+    nombre: string;
+    roles: readonly RolDe021e[];
+    ruta: (datos: Recepcion['datos']) => string;
+    /** Llegar al estado que se mide (una sección abierta, una persona encontrada) antes de medir. */
+    preparar?: (page: Page, datos: Recepcion['datos']) => Promise<void>;
+  }
+
+  const RUTA_DEL_CIERRE = (d: Recepcion['datos']) => `/panel/cierres/${d.cierreId}`;
+
+  const PANTALLAS_DE_LA_021E: readonly PantallaDe021e[] = [
+    { nombre: 'usuarios', roles: ['ADMIN'], ruta: () => '/panel/usuarios' },
+    { nombre: 'restablecer contraseña', roles: ['ADMIN', 'SECRETARIA'], ruta: () => '/panel/restablecer' },
+    {
+      nombre: 'restablecer contraseña con la persona encontrada',
+      roles: ['ADMIN'],
+      ruta: () => '/panel/restablecer',
+      preparar: async (page, d) => {
+        await page.getByLabel('DNI de la persona').fill(d.cuentas.NUEVO.dni);
+        await page.getByRole('button', { name: 'Buscar', exact: true }).click({ timeout: 5000 });
+        await expect(page.getByRole('region', { name: 'Persona encontrada' })).toBeVisible({ timeout: 10_000 });
+      },
+    },
+    { nombre: 'configuración', roles: ['ADMIN'], ruta: () => '/panel/configuracion' },
+    { nombre: 'planes', roles: ['ADMIN'], ruta: () => '/panel/planes' },
+    { nombre: 'clases y horarios', roles: ['ADMIN'], ruta: () => '/panel/clases' },
+    { nombre: 'códigos de descuento', roles: ['ADMIN'], ruta: () => '/panel/descuentos' },
+    { nombre: 'días de cierre', roles: ['ADMIN'], ruta: () => '/panel/cierres' },
+    {
+      nombre: 'días de cierre con «Registrar un cierre» abierto',
+      roles: ['ADMIN'],
+      ruta: () => '/panel/cierres',
+      preparar: async (page) => abrirElFormularioDeCierre(page),
+    },
+    { nombre: 'detalle del cierre', roles: ['ADMIN'], ruta: RUTA_DEL_CIERRE },
+    { nombre: 'cambios de nivel', roles: ['ADMIN', 'SECRETARIA'], ruta: () => '/panel/cambios-de-nivel' },
+    { nombre: 'pagos a entrenadores', roles: ['ADMIN'], ruta: () => '/panel/pagos-entrenadores' },
+  ];
+
+  test.describe('pantallas: axe, 44 px, foco de 3 px, sin desborde y sin animaciones con movimiento reducido', () => {
+    for (const pantalla of PANTALLAS_DE_LA_021E) {
+      for (const rol of pantalla.roles) {
+        for (const ancho of ANCHOS) {
+          test(`${rol} a ${ancho} px: ${pantalla.nombre}`, async () => {
+            const page = await paginaDe021e(rol);
+            await abrirPantalla(page, pantalla.ruta(recepcion.datos), ancho);
+            await pantalla.preparar?.(page, recepcion.datos);
+            await revisarZona(page, 'main', `${rol} · ${pantalla.nombre} · ${ancho} px`);
+            await page.close();
+          });
+        }
+      }
+    }
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 198: cada diálogo de la entrega, abierto y sin confirmar, con los mismos criterios dentro del diálogo.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  interface DialogoDe021e {
+    nombre: string;
+    ruta: (datos: Recepcion['datos']) => string;
+    abrir: (page: Page, datos: Recepcion['datos']) => Promise<void>;
+  }
+
+  const DIALOGOS_DE_LA_021E: readonly DialogoDe021e[] = [
+    { nombre: 'nuevo usuario', ruta: () => '/panel/usuarios', abrir: (p) => abrirConElBoton('Nuevo usuario')(p) },
+    {
+      nombre: 'restablecer contraseña (desde usuarios)',
+      ruta: () => '/panel/usuarios',
+      abrir: (p) => abrirConElBoton(/^Restablecer contraseña de /)(p),
+    },
+    {
+      nombre: 'desactivar a un usuario',
+      ruta: () => '/panel/usuarios',
+      abrir: (p) => abrirConElBoton(/^Desactivar a /)(p),
+    },
+    {
+      nombre: 'restablecer contraseña (desde restablecer)',
+      ruta: () => '/panel/restablecer',
+      abrir: (p, d) => abrirElRestablecerPorDni(p, d.cuentas.NUEVO.dni),
+    },
+    { nombre: 'nuevo plan', ruta: () => '/panel/planes', abrir: (p) => abrirConElBoton('Nuevo plan')(p) },
+    { nombre: 'editar plan', ruta: () => '/panel/planes', abrir: (p) => abrirConElBoton(/^Editar el plan /)(p) },
+    { nombre: 'nueva clase', ruta: () => '/panel/clases', abrir: (p) => abrirConElBoton('Nueva clase')(p) },
+    { nombre: 'editar clase', ruta: () => '/panel/clases', abrir: (p) => abrirEditarClase(p) },
+    { nombre: 'nuevo código', ruta: () => '/panel/descuentos', abrir: (p) => abrirConElBoton('Nuevo código')(p) },
+    {
+      nombre: 'editar código',
+      ruta: () => '/panel/descuentos',
+      abrir: (p) => abrirConElBoton(/^Editar el código /)(p),
+    },
+    { nombre: 'anular cierre', ruta: RUTA_DEL_CIERRE, abrir: (p) => abrirConElBoton('Anular cierre')(p) },
+    {
+      nombre: 'recuperación del cierre',
+      ruta: RUTA_DEL_CIERRE,
+      abrir: (p) => abrirConElBoton(/^(Asignar|Cambiar) recuperación de /)(p),
+    },
+    {
+      nombre: 'rechazar el cambio de nivel',
+      ruta: () => '/panel/cambios-de-nivel',
+      abrir: (p) => abrirConElBoton(/^Rechazar el cambio de nivel de /)(p),
+    },
+    {
+      nombre: 'registrar pago',
+      ruta: () => '/panel/pagos-entrenadores',
+      abrir: (p) => abrirElRegistroDePago(p, false),
+    },
+    {
+      nombre: 'confirmar el pago (con el formulario lleno)',
+      ruta: () => '/panel/pagos-entrenadores',
+      abrir: (p) => abrirElRegistroDePago(p, true),
+    },
+    {
+      nombre: 'anular pago',
+      ruta: () => '/panel/pagos-entrenadores',
+      abrir: (p) => abrirConElBoton(/^Anular el pago de /)(p),
+    },
+  ];
+
+  test.describe('diálogos abiertos (sin confirmar): los mismos criterios dentro del diálogo', () => {
+    for (const dialogo of DIALOGOS_DE_LA_021E) {
+      for (const ancho of ANCHOS) {
+        test(`ADMIN a ${ancho} px: ${dialogo.nombre}`, async () => {
+          const page = await paginaDe021e('ADMIN');
+          await abrirPantalla(page, dialogo.ruta(recepcion.datos), ancho);
+          await dialogo.abrir(page, recepcion.datos);
+          await revisarZona(page, DIALOGO, `ADMIN · ${dialogo.nombre} · ${ancho} px`);
+          await page.close();
+        });
+      }
+    }
+  });
+
+  test.describe('«El aforo es menor que los inscritos» con el 409 simulado en el navegador (DT-84)', () => {
+    for (const ancho of ANCHOS) {
+      test(`ADMIN a ${ancho} px: el diálogo cumple los criterios, se cierra con «Volver» y nada llega al servidor`, async () => {
+        const page = await paginaDe021e('ADMIN');
+        await abrirPantalla(page, '/panel/clases', ancho);
+        const antes: unknown = await (await adminApi.get('/api/clases')).json();
+        const { patchsInterceptados } = await abrirElAforoMenor(page);
+        const aforo = page.getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true });
+        await expect(aforo.getByRole('button', { name: 'Volver', exact: true })).toBeVisible();
+        await expect(aforo.getByRole('button', { name: 'Confirmar', exact: true })).toBeVisible();
+        // La `Alerta` del diálogo solo aparece si la confirmación falla: con el 409 simulado todavía no hay ninguna.
+        await expect(aforo.getByRole('alert')).toHaveCount(0);
+        await revisarZona(page, DIALOGO, `ADMIN · aforo menor · ${ancho} px`);
+
+        await aforo.getByRole('button', { name: 'Volver', exact: true }).click();
+        await expect(
+          page.getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true }),
+        ).toHaveCount(0);
+        // Salió un solo PATCH del navegador y lo respondió `page.route`: la API conserva las clases como estaban.
+        expect(patchsInterceptados(), 'PATCH interceptados').toBe(1);
+        expect(await (await adminApi.get('/api/clases')).json(), 'las clases en el servidor no cambiaron').toEqual(
+          antes,
+        );
+        await page.close();
+      });
+    }
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Grilla de clases (criterios 176 a 178 y 198): los siete días a 360 px y la tabla en los demás anchos.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Las clases de la API por día de la semana (1 a 7), para comparar con lo que se ve. */
+  async function clasesPorDia(): Promise<number[]> {
+    const { clases } = (await (await adminApi.get('/api/clases')).json()) as { clases: { diaSemana: number }[] };
+    return [1, 2, 3, 4, 5, 6, 7].map((dia) => clases.filter((c) => c.diaSemana === dia).length);
+  }
+
+  test('ADMIN a 360 px: el selector de día recorre los siete días y cada uno muestra su columna y sus clases', async () => {
+    const page = await paginaDe021e('ADMIN');
+    await abrirPantalla(page, '/panel/clases', 360);
+    const grupo = page.getByRole('group', { name: 'Día de la semana' });
+    await expect(grupo.getByRole('button')).toHaveCount(7);
+    const deLaApi = await clasesPorDia();
+    for (const [indice, nombre] of NOMBRES_DE_LOS_DIAS.entries()) {
+      const boton = grupo.getByRole('button', { name: nombre, exact: true });
+      // El nombre completo es el texto que se ve y también el nombre accesible (label-content-name-mismatch).
+      await expect(boton).toHaveText(nombre);
+      await expect(boton).not.toHaveAttribute('aria-label');
+      await boton.click();
+      await expect(boton).toHaveAttribute('aria-pressed', 'true');
+      for (const otro of NOMBRES_DE_LOS_DIAS.filter((n) => n !== nombre)) {
+        await expect(grupo.getByRole('button', { name: otro, exact: true })).toHaveAttribute('aria-pressed', 'false');
+      }
+      // Solo la columna del día elegido se ve, y con las clases que la API tiene de ese día.
+      for (const otro of NOMBRES_DE_LOS_DIAS) {
+        const encabezado = page.getByRole('columnheader', { name: otro, exact: true });
+        if (otro === nombre) await expect(encabezado).toBeVisible();
+        else await expect(encabezado).toBeHidden();
+      }
+      await expect(page.getByRole('button', { name: /^Editar la clase/ })).toHaveCount(deLaApi[indice] ?? 0);
+      await sinDesborde(page);
+    }
+    await page.close();
+  });
+
+  test('ADMIN a 360 px: con otro día elegido, la grilla cumple los criterios (los días con la clase inactiva y la del entrenador inactivo)', async () => {
+    const page = await paginaDe021e('ADMIN');
+    await abrirPantalla(page, '/panel/clases', 360);
+    const grupo = page.getByRole('group', { name: 'Día de la semana' });
+    const dias = [propios.claseInactiva.diaSemana, propios.claseConEntrenadorInactivo.diaSemana];
+    for (const dia of [...new Set(dias)]) {
+      const nombre = NOMBRES_DE_LOS_DIAS[dia - 1]!;
+      await grupo.getByRole('button', { name: nombre, exact: true }).click();
+      await revisarZona(page, 'main', `ADMIN · clases, ${nombre} · 360 px`);
+    }
+    // Los dos avisos de la grilla se ven con su texto.
+    await grupo
+      .getByRole('button', { name: NOMBRES_DE_LOS_DIAS[propios.claseInactiva.diaSemana - 1]!, exact: true })
+      .click();
+    await expect(page.getByText('Inactiva', { exact: true }).first()).toBeVisible();
+    await grupo
+      .getByRole('button', {
+        name: NOMBRES_DE_LOS_DIAS[propios.claseConEntrenadorInactivo.diaSemana - 1]!,
+        exact: true,
+      })
+      .click();
+    await expect(page.getByText('Entrenador inactivo', { exact: true }).first()).toBeVisible();
+    await page.close();
+  });
+
+  for (const ancho of [768, 1280] as const) {
+    test(`ADMIN a ${ancho} px: la grilla muestra los siete días sin el selector y, si no cabe, se desplaza dentro de su contenedor`, async () => {
+      const page = await paginaDe021e('ADMIN');
+      await abrirPantalla(page, '/panel/clases', ancho);
+      await expect(page.getByRole('group', { name: 'Día de la semana' })).toBeHidden();
+      for (const nombre of NOMBRES_DE_LOS_DIAS) {
+        await expect(page.getByRole('columnheader', { name: nombre, exact: true })).toBeVisible();
+      }
+      const deLaApi = await clasesPorDia();
+      await expect(page.getByRole('button', { name: /^Editar la clase/ })).toHaveCount(
+        deLaApi.reduce((suma, n) => suma + n, 0),
+      );
+      const medidas = await page.evaluate(() => {
+        const tabla = document.querySelector('main table') as HTMLElement;
+        const contenedor = tabla.parentElement as HTMLElement;
+        return {
+          tablaAncha: contenedor.scrollWidth,
+          contenedorAncho: contenedor.clientWidth,
+          overflowX: getComputedStyle(contenedor).overflowX,
+          pagina: document.documentElement.scrollWidth,
+          ventana: innerWidth,
+        };
+      });
+      expect(medidas.pagina, 'la página no se desplaza').toBeLessThanOrEqual(medidas.ventana);
+      if (medidas.tablaAncha > medidas.contenedorAncho) expect(medidas.overflowX).toMatch(/auto|scroll/);
+      await page.close();
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Configuración (criterios 170 y 171): dos columnas desde 768 px y la barra de «Guardar cambios».
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  for (const ancho of ANCHOS) {
+    test(`ADMIN a ${ancho} px: configuración con ${ancho >= 768 ? 'dos columnas' : 'una columna'} y la barra de «Guardar cambios» ${ancho < 640 ? 'pegada abajo' : 'al final, a la derecha'}`, async () => {
+      const page = await paginaDe021e('ADMIN');
+      await abrirPantalla(page, '/panel/configuracion', ancho);
+      const medidas = await page.evaluate(() => {
+        let columnas = 0;
+        for (const hijo of document.querySelectorAll('main form fieldset *')) {
+          const estilo = getComputedStyle(hijo);
+          if (estilo.display !== 'grid') continue;
+          columnas = Math.max(columnas, estilo.gridTemplateColumns.split(' ').length);
+        }
+        const boton = [...document.querySelectorAll('main form button[type="submit"]')].find((b) =>
+          /^Guardar/.test(b.textContent ?? ''),
+        ) as HTMLElement | undefined;
+        const barra = boton?.parentElement;
+        const formulario = document.querySelector('main form');
+        return {
+          columnas,
+          barra: barra ? getComputedStyle(barra).position : null,
+          botonDerecha: boton?.getBoundingClientRect().right ?? null,
+          formularioDerecha: formulario?.getBoundingClientRect().right ?? null,
+        };
+      });
+      if (ancho >= 768) expect(medidas.columnas, 'columnas de campos').toBe(2);
+      else expect(medidas.columnas, 'columnas de campos').toBeLessThanOrEqual(1);
+      expect(medidas.barra, 'posición de la barra de «Guardar cambios»').toBe(ancho < 640 ? 'sticky' : 'static');
+      if (ancho >= 640) {
+        expect(Math.abs((medidas.botonDerecha ?? 0) - (medidas.formularioDerecha ?? 0))).toBeLessThanOrEqual(2);
+      }
+      await page.close();
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 198: los nombres, motivos y códigos largos cortan línea dentro de su tarjeta.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Lo que se sale de la caja de su tarjeta (`li` o `article`): una línea por elemento (vacío si no hay). */
+  async function desbordesDentroDeLasTarjetas(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+      const fallas: string[] = [];
+      for (const tarjeta of document.querySelectorAll('main li, main article')) {
+        const caja = tarjeta.getBoundingClientRect();
+        if (caja.width === 0) continue;
+        if (tarjeta.scrollWidth > tarjeta.clientWidth + 1) {
+          fallas.push(`la tarjeta desborda por dentro: ${tarjeta.scrollWidth} > ${tarjeta.clientWidth}`);
+        }
+        for (const hijo of tarjeta.querySelectorAll('*')) {
+          const c = hijo.getBoundingClientRect();
+          if ((c.width <= 1 && c.height <= 1) || c.width === 0) continue;
+          if (c.right > caja.right + 1 || c.left < caja.left - 1) {
+            fallas.push(
+              `<${hijo.tagName.toLowerCase()}> «${(hijo.textContent ?? '').trim().slice(0, 30)}» (${c.left.toFixed(0)} a ${c.right.toFixed(0)}) sale de su tarjeta (${caja.left.toFixed(0)} a ${caja.right.toFixed(0)})`,
+            );
+          }
+        }
+      }
+      return fallas;
+    });
+  }
+
+  interface PantallaConDatosLargos {
+    nombre: string;
+    ruta: string;
+    /** El texto largo, tal como se ve (o una parte suya). */
+    texto: () => string | RegExp;
+  }
+
+  const PANTALLAS_CON_DATOS_LARGOS: readonly PantallaConDatosLargos[] = [
+    { nombre: 'usuarios', ruta: '/panel/usuarios', texto: () => new RegExp(propios.largos.usuario.apellidos) },
+    { nombre: 'planes', ruta: '/panel/planes', texto: () => propios.largos.plan },
+    { nombre: 'códigos de descuento', ruta: '/panel/descuentos', texto: () => propios.largos.codigo },
+    { nombre: 'días de cierre', ruta: '/panel/cierres', texto: () => propios.largos.detalleDeCierre },
+  ];
+
+  for (const pantalla of PANTALLAS_CON_DATOS_LARGOS) {
+    for (const ancho of [360, 768] as const) {
+      test(`ADMIN a ${ancho} px: en ${pantalla.nombre}, el texto largo sin espacios corta línea dentro de su tarjeta`, async () => {
+        const page = await paginaDe021e('ADMIN');
+        await abrirPantalla(page, pantalla.ruta, ancho);
+        await expect(page.getByText(pantalla.texto()).first()).toBeVisible();
+        expect
+          .soft(
+            await desbordesDentroDeLasTarjetas(page),
+            `${pantalla.nombre} · ${ancho} px: desborde dentro de la tarjeta`,
+          )
+          .toEqual([]);
+        await sinDesborde(page);
+        await revisarZona(page, 'main', `ADMIN · ${pantalla.nombre} con datos largos · ${ancho} px`);
+        await page.close();
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 199: `label-content-name-mismatch` está activada y se aplica (la comprobación de axe no es vacía) donde la 021a dejó fallas.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test('«label-content-name-mismatch» se aplica en clases, cierres y cambios de nivel (axe no es vacío)', async () => {
+    const page = await paginaDe021e('ADMIN');
+    for (const ruta of ['/panel/clases', '/panel/cierres', '/panel/cambios-de-nivel']) {
+      await abrirPantalla(page, ruta, 360);
+      const resultado = await resultadoDeAxe(page, 'main');
+      const aplicada = [...resultado.passes, ...resultado.violations, ...resultado.incomplete].some(
+        (regla) => regla.id === REGLA_EXPERIMENTAL,
+      );
+      expect(aplicada, `${REGLA_EXPERIMENTAL} se aplicó en ${ruta}`).toBe(true);
+    }
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 200: movimiento. Con movimiento reducido no hay nada en marcha (también con «Pendiente» a la vista) y, sin esa preferencia, la pantalla sí se anima.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  test('ADMIN a 1280 px: con movimiento reducido, «Pendiente» de los cambios de nivel está quieto y las tarjetas están en su estado final', async () => {
+    const page = await paginaDe021e('ADMIN');
+    await abrirPantalla(page, '/panel/cambios-de-nivel', 1280);
+    await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible();
+    await dibujoEstable(page);
+    await expect.poll(() => animacionesEnCurso(page)).toEqual([]);
+    const opacidades = await page.evaluate(() =>
+      [...document.querySelectorAll('main li, main article')].map((e) => getComputedStyle(e).opacity),
+    );
+    expect(opacidades.length).toBeGreaterThan(0);
+    expect(opacidades.every((o) => o === '1')).toBe(true);
+    await page.close();
+  });
+
+  test('control: sin movimiento reducido los cambios de nivel y los usuarios sí tienen animaciones (la comprobación anterior no es vacía)', async () => {
+    for (const ruta of ['/panel/cambios-de-nivel', '/panel/usuarios']) {
+      const page = await paginaDe021e('ADMIN', false);
+      await page.setViewportSize({ width: 1280, height: ALTO });
+      await page.goto(ruta);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const enMarcha = await page.evaluate(() => document.getAnimations().length);
+      expect(enMarcha, `animaciones que existen en ${ruta} sin la preferencia`).toBeGreaterThan(0);
+      await page.close();
+    }
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterio 191: la impresión del ticket no cambia (302 y 794 px) y en pantalla usa los tokens.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /** Los estilos calculados del ticket y de su recuadro punteado, junto al color de un elemento de prueba con `oklch(70.4% 0.04 256.788)`. */
+  async function estilosDelTicket(page: Page) {
+    return page.evaluate(() => {
+      const ticket = document.querySelector('.ticket') as HTMLElement;
+      const datos = ticket.querySelector('dl') as HTMLElement;
+      const referencia = document.getElementById('referencia-del-borde-del-ticket') as HTMLElement;
+      const t = getComputedStyle(ticket);
+      const d = getComputedStyle(datos);
+      const r = getComputedStyle(referencia);
+      const padre = ticket.parentElement as HTMLElement;
+      const p = getComputedStyle(padre);
+      const caja = ticket.getBoundingClientRect();
+      const cajaDelPadre = padre.getBoundingClientRect();
+      const relleno = parseFloat(p.paddingLeft) + parseFloat(p.paddingRight);
+      const bordes = parseFloat(p.borderLeftWidth) + parseFloat(p.borderRightWidth);
+      const anchoUtil = cajaDelPadre.width - relleno - bordes;
+      return {
+        radios: [t.borderTopLeftRadius, t.borderTopRightRadius, t.borderBottomRightRadius, t.borderBottomLeftRadius],
+        sombra: t.boxShadow,
+        fondo: t.backgroundColor,
+        texto: t.color,
+        relleno: [t.paddingTop, t.paddingRight, t.paddingBottom, t.paddingLeft],
+        bordes: [t.borderTopWidth, t.borderRightWidth, t.borderBottomWidth, t.borderLeftWidth],
+        anchoMaximo: t.maxWidth,
+        ancho: caja.width,
+        anchoUtilDelPadre: anchoUtil,
+        izquierda: caja.left - cajaDelPadre.left - parseFloat(p.paddingLeft) - parseFloat(p.borderLeftWidth),
+        recuadro: {
+          estiloArriba: d.borderTopStyle,
+          estiloAbajo: d.borderBottomStyle,
+          anchoArriba: d.borderTopWidth,
+          anchoAbajo: d.borderBottomWidth,
+          anchoIzquierda: d.borderLeftWidth,
+          anchoDerecha: d.borderRightWidth,
+          colorArriba: d.borderTopColor,
+          colorAbajo: d.borderBottomColor,
+        },
+        colorDeReferencia: r.borderTopColor,
+        // El navegador devuelve el valor tal como se escribió en la hoja, con sus saltos de línea: se compara sin ellos.
+        token: getComputedStyle(document.documentElement)
+          .getPropertyValue('--color-borde-ticket')
+          .replace(/\s+/g, ' ')
+          .replace(/\( /g, '(')
+          .replace(/ \)/g, ')')
+          .trim(),
+      };
+    });
+  }
+
+  test('ADMIN: el ticket en pantalla usa los tokens y en impresión a 302 y 794 px se ve igual que siempre (radio 0, sin sombra, blanco y negro, sin relleno)', async () => {
+    const page = await paginaDe021e('ADMIN');
+    await abrirPantalla(page, `/panel/pagos/${recepcion.datos.pagoId}/ticket`, 768);
+    await expect(page.locator('.ticket')).toBeVisible();
+    await page.evaluate(() => {
+      const referencia = document.createElement('div');
+      referencia.id = 'referencia-del-borde-del-ticket';
+      referencia.style.cssText =
+        'border: 1px dashed; border-color: oklch(70.4% 0.04 256.788); width: 10px; height: 10px;';
+      document.body.append(referencia);
+    });
+
+    // En pantalla: tarjeta redonda con sombra, de 384 px (`max-w-sm`) a 768 px, y el recuadro punteado en el color de siempre.
+    const enPantalla = await estilosDelTicket(page);
+    expect(enPantalla.token, 'el token del borde del ticket').toBe('oklch(70.4% 0.04 256.788)');
+    expect(
+      enPantalla.radios.every((r) => parseFloat(r) > 0),
+      `radios en pantalla: ${enPantalla.radios.join(' ')}`,
+    ).toBe(true);
+    expect(enPantalla.sombra, 'sombra en pantalla').not.toBe('none');
+    expect(enPantalla.fondo).toBe('rgb(255, 255, 255)');
+    expect(enPantalla.ancho, 'ancho en pantalla a 768 px').toBeCloseTo(384, 0);
+    expect(enPantalla.recuadro.estiloArriba).toBe('dashed');
+    expect(enPantalla.recuadro.colorArriba).toBe(enPantalla.colorDeReferencia);
+    // Sin la utilidad `tarjeta`: el ticket no tiene borde propio que mueva su contenido 1 px.
+    expect(enPantalla.bordes, 'bordes del ticket en pantalla').toEqual(['0px', '0px', '0px', '0px']);
+
+    await page.emulateMedia({ media: 'print' });
+    for (const ancho of [302, 794] as const) {
+      await page.setViewportSize({ width: ancho, height: ancho === 302 ? 800 : 1123 });
+      await dibujoEstable(page);
+      const e = await estilosDelTicket(page);
+      const donde = `impresión a ${ancho} px`;
+      expect(e.radios, `${donde}: radio`).toEqual(['0px', '0px', '0px', '0px']);
+      expect(e.sombra, `${donde}: sombra`).toBe('none');
+      expect(e.fondo, `${donde}: fondo`).toBe('rgb(255, 255, 255)');
+      expect(e.texto, `${donde}: texto`).toBe('rgb(0, 0, 0)');
+      expect(e.relleno, `${donde}: relleno`).toEqual(['0px', '0px', '0px', '0px']);
+      expect(e.bordes, `${donde}: bordes del ticket`).toEqual(['0px', '0px', '0px', '0px']);
+      // El ancho de siempre: a 302 px (menos de 150 mm) todo el que hay; desde 150 mm, 80 mm (302,36 px) centrado.
+      if (ancho === 302) {
+        expect(e.anchoMaximo, `${donde}: ancho máximo`).toBe('none');
+        expect(e.ancho, `${donde}: ancho`).toBeCloseTo(e.anchoUtilDelPadre, 0);
+        expect(e.izquierda, `${donde}: sin margen a la izquierda`).toBeCloseTo(0, 0);
+      } else {
+        expect(parseFloat(e.anchoMaximo), `${donde}: ancho máximo`).toBeCloseTo(302.36, 0);
+        expect(e.ancho, `${donde}: ancho`).toBeCloseTo(302.36, 0);
+        expect(e.izquierda, `${donde}: centrado`).toBeCloseTo((e.anchoUtilDelPadre - e.ancho) / 2, 0);
+      }
+      // El recuadro punteado conserva su borde y su color.
+      expect(e.recuadro.estiloArriba, `${donde}: borde de arriba`).toBe('dashed');
+      expect(e.recuadro.estiloAbajo, `${donde}: borde de abajo`).toBe('dashed');
+      expect(e.recuadro.anchoArriba, `${donde}: ancho del borde de arriba`).toBe('1px');
+      expect(e.recuadro.anchoAbajo, `${donde}: ancho del borde de abajo`).toBe('1px');
+      expect(e.recuadro.anchoIzquierda, `${donde}: sin borde a la izquierda`).toBe('0px');
+      expect(e.recuadro.anchoDerecha, `${donde}: sin borde a la derecha`).toBe('0px');
+      expect(e.recuadro.colorArriba, `${donde}: color del borde de arriba`).toBe(e.colorDeReferencia);
+      expect(e.recuadro.colorAbajo, `${donde}: color del borde de abajo`).toBe(e.colorDeReferencia);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        `${donde}: sin desborde`,
+      ).toBe(true);
+    }
+    await page.close();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+  // Criterios 161, 162 y 197: el `SelectorDeArchivo` en el seguimiento, en recepción y en la ficha del entrenador.
+  // -------------------------------------------------------------------------------------------------------------------------------------------------
+
+  /**
+   * Lleva el foco con `Tab` hasta el input de archivo y mide el botón falso que lo acompaña: el anillo de 3 px en aqua profundo con 2 px de separación va en el `span` (el input es
+   * transparente), el input mide al menos 44 px y lo mismo que el botón falso, recibe el clic (nada lo tapa) y queda a la vista. Devuelve las fallas (vacío si no hay).
+   */
+  async function fallasDelSelector(page: Page, input: Locator, texto: string, etiqueta: string): Promise<string[]> {
+    await expect(input).toBeAttached();
+    const manejador = await input.elementHandle();
+    let llego = false;
+    for (let paso = 0; paso < 120 && !llego; paso += 1) {
+      await page.keyboard.press('Tab');
+      llego = await page.evaluate((entrada) => document.activeElement === entrada, manejador);
+    }
+    if (!llego) return [`${etiqueta}: Tab no llegó al selector de archivo`];
+    const medida = await page.evaluate((entrada) => {
+      const falso = entrada.nextElementSibling as HTMLElement | null;
+      if (!falso) return null;
+      const estilo = getComputedStyle(falso);
+      const cajaDelInput = entrada.getBoundingClientRect();
+      const cajaDelFalso = falso.getBoundingClientRect();
+      const arriba = document.elementFromPoint(
+        cajaDelFalso.left + cajaDelFalso.width / 2,
+        cajaDelFalso.top + cajaDelFalso.height / 2,
+      );
+      return {
+        focusVisible: (entrada as HTMLElement).matches(':focus-visible'),
+        etiqueta: falso.tagName.toLowerCase(),
+        ariaHidden: falso.getAttribute('aria-hidden'),
+        rol: falso.getAttribute('role'),
+        texto: (falso.textContent ?? '').trim(),
+        estilo: estilo.outlineStyle,
+        ancho: parseFloat(estilo.outlineWidth),
+        separacion: parseFloat(estilo.outlineOffset),
+        color: estilo.outlineColor,
+        inputAlto: cajaDelInput.height,
+        inputAncho: cajaDelInput.width,
+        falsoAlto: cajaDelFalso.height,
+        falsoAncho: cajaDelFalso.width,
+        tapado: arriba !== entrada,
+        enVentana:
+          cajaDelFalso.top >= -1 &&
+          cajaDelFalso.bottom <= innerHeight + 1 &&
+          cajaDelFalso.left >= -1 &&
+          cajaDelFalso.right <= innerWidth + 1,
+      };
+    }, manejador);
+    if (!medida) return [`${etiqueta}: el input no tiene un botón falso a su lado`];
+    const fallas: string[] = [];
+    if (!medida.focusVisible) fallas.push(`${etiqueta}: el input no coincide con :focus-visible al llegar con Tab`);
+    if (medida.etiqueta !== 'span')
+      fallas.push(`${etiqueta}: el botón falso es <${medida.etiqueta}> y debería ser un span`);
+    if (medida.ariaHidden !== 'true') fallas.push(`${etiqueta}: el botón falso no es aria-hidden`);
+    if (medida.rol !== null) fallas.push(`${etiqueta}: el botón falso tiene el rol «${medida.rol}»`);
+    if (medida.texto !== texto)
+      fallas.push(`${etiqueta}: el botón falso dice «${medida.texto}» y debería decir «${texto}»`);
+    if (medida.estilo === 'none') fallas.push(`${etiqueta}: el botón falso no muestra el anillo de foco`);
+    if (medida.ancho < 3) fallas.push(`${etiqueta}: anillo de ${medida.ancho} px (mínimo 3)`);
+    if (medida.separacion < 2) fallas.push(`${etiqueta}: anillo separado ${medida.separacion} px (mínimo 2)`);
+    if (medida.color !== AQUA_PROFUNDO)
+      fallas.push(`${etiqueta}: anillo ${medida.color} (aqua profundo es ${AQUA_PROFUNDO})`);
+    if (medida.inputAlto < 43.5 || medida.inputAncho < 43.5)
+      fallas.push(
+        `${etiqueta}: el input mide ${medida.inputAncho.toFixed(1)} × ${medida.inputAlto.toFixed(1)} (mínimo 44 × 44)`,
+      );
+    if (Math.abs(medida.inputAlto - medida.falsoAlto) > 1 || Math.abs(medida.inputAncho - medida.falsoAncho) > 1)
+      fallas.push(
+        `${etiqueta}: el input (${medida.inputAncho.toFixed(1)} × ${medida.inputAlto.toFixed(1)}) no mide lo mismo que el botón falso (${medida.falsoAncho.toFixed(1)} × ${medida.falsoAlto.toFixed(1)})`,
+      );
+    if (medida.tapado) fallas.push(`${etiqueta}: algo tapa el botón falso: el clic no llega al input`);
+    if (!medida.enVentana) fallas.push(`${etiqueta}: con el foco, el botón falso queda fuera de la ventana`);
+    return fallas;
+  }
+
+  for (const ancho of ANCHOS) {
+    test(`seguimiento (pendiente de pago) a ${ancho} px: «Elegir imagen» con Tab tiene el anillo en el botón falso y mide 44 px`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const page = await paginaPublica(browser, baseURL);
+      await abrir(
+        page,
+        `/a/${recepcion.datos.nombreCorto}/solicitud/${recepcion.datos.seguimientos.PENDIENTE_PAGO!.token}`,
+        ancho,
+      );
+      await expect(page.getByRole('article', { name: 'Tu solicitud' })).toBeVisible({ timeout: 15_000 });
+      const input = page
+        .getByRole('region', { name: 'Pagar con Yape o transferencia' })
+        .locator('input[type="file"]')
+        .first();
+      await enfocarMain(page);
+      expect(await fallasDelSelector(page, input, 'Elegir imagen', `seguimiento · ${ancho} px`)).toEqual([]);
+    });
+
+    test(`ADMIN a ${ancho} px: «Agregar la foto» de la solicitud (recepción) tiene «Elegir imagen» con el anillo en el botón falso y 44 px`, async () => {
+      const page = await paginaDe021e('ADMIN');
+      await abrirPantalla(page, '/panel/solicitudes', ancho);
+      await abrirConElBoton(/^Agregar la foto de la solicitud/)(page);
+      const input = page.getByRole('dialog').first().locator('input[type="file"]').first();
+      expect(await fallasDelSelector(page, input, 'Elegir imagen', `recepción · ${ancho} px`)).toEqual([]);
+      await page.close();
+    });
+
+    test(`ENTRENADOR a ${ancho} px: «Subir fotos» en la ficha del alumno tiene «Elegir fotos» con el anillo en el botón falso y 44 px`, async () => {
+      const page = await paginaDe021e('ENTRENADOR');
+      await abrirPantalla(page, `/panel/mis-alumnos/${recepcion.datos.alumnoId}`, ancho);
+      const input = page.getByLabel('Subir fotos', { exact: true });
+      await expect(input).toBeAttached({ timeout: 10_000 });
+      // El input de archivo es nativo (Chromium lo expone como «botón»): lo que no puede haber es un `button` o un enlace de «subir» que el selector agregue.
+      await expect(page.locator('main button, main a[href]').filter({ hasText: /subir/i })).toHaveCount(0);
+      await enfocarMain(page);
+      expect(await fallasDelSelector(page, input, 'Elegir fotos', `ficha del entrenador · ${ancho} px`)).toEqual([]);
+      // «Tomar una foto» es solo del celular (`pointer: coarse`): en una PC, con el cursor, sigue oculto.
+      await expect(page.getByText('Abrir la cámara', { exact: true })).toBeHidden();
+      await page.close();
+    });
+  }
+
+  test('seguimiento a 360 px: un archivo que no sirve se avisa con role="alert", el botón falso toma el borde de error y el input se vacía (nada se envía)', async ({
+    browser,
+    baseURL,
+  }) => {
+    const page = await paginaPublica(browser, baseURL);
+    await abrir(
+      page,
+      `/a/${recepcion.datos.nombreCorto}/solicitud/${recepcion.datos.seguimientos.PENDIENTE_PAGO!.token}`,
+      360,
+    );
+    await expect(page.getByRole('article', { name: 'Tu solicitud' })).toBeVisible({ timeout: 15_000 });
+    const region = page.getByRole('region', { name: 'Pagar con Yape o transferencia' });
+    const input = region.locator('input[type="file"]').first();
+    await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    expect(
+      await input.evaluate((e) => getComputedStyle(e.nextElementSibling as HTMLElement).borderTopColor),
+      'borde del botón falso sin error',
+    ).not.toBe(ERROR);
+    // Desde que se elige el archivo, el navegador no manda nada (ni siquiera una lectura): el aviso sale de la propia página.
+    const envios: string[] = [];
+    page.on('request', (peticion) => {
+      if (peticion.url().includes('/api/')) envios.push(`${peticion.method()} ${peticion.url()}`);
+    });
+    await input.setInputFiles({
+      name: 'nota.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('esto no es una imagen'),
+    });
+    await expect(region.getByRole('alert').first()).toBeVisible();
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    // El input se vació para poder volver a elegir el mismo archivo.
+    expect(
+      await input.evaluate((e) => (e as HTMLInputElement).files?.length ?? 0),
+      'archivos que quedan en el input',
+    ).toBe(0);
+    const falso = await input.evaluate((e) => {
+      const estilo = getComputedStyle(e.nextElementSibling as HTMLElement);
+      return { color: estilo.borderTopColor, ancho: parseFloat(estilo.borderTopWidth) };
+    });
+    expect(falso.color, 'borde del botón falso con aria-invalid').toBe(ERROR);
+    // 1,5 px de la guía: el navegador lo dibuja de 1 px en una pantalla de densidad 1, por eso se pide al menos 1 px y que sea el color de error, no transparente.
+    expect(falso.ancho, 'ancho del borde de error').toBeGreaterThanOrEqual(1);
+    expect(envios, 'peticiones a la API después de elegir el archivo').toEqual([]);
+  });
+
+  test('control: la comprobación del selector detecta un anillo quitado y un botón falso que no mide 44 px (no es vacía)', async ({
+    browser,
+    baseURL,
+  }) => {
+    const page = await paginaPublica(browser, baseURL);
+    await abrir(
+      page,
+      `/a/${recepcion.datos.nombreCorto}/solicitud/${recepcion.datos.seguimientos.PENDIENTE_PAGO!.token}`,
+      360,
+    );
+    await expect(page.getByRole('article', { name: 'Tu solicitud' })).toBeVisible({ timeout: 15_000 });
+    await page.addStyleTag({
+      content:
+        'main input[type="file"] + span { outline: none !important; } main input[type="file"] { min-height: 0 !important; height: 20px !important; }',
+    });
+    const input = page
+      .getByRole('region', { name: 'Pagar con Yape o transferencia' })
+      .locator('input[type="file"]')
+      .first();
+    await enfocarMain(page);
+    const fallas = await fallasDelSelector(page, input, 'Elegir imagen', 'control');
+    expect(
+      fallas.some((falla) => falla.includes('no muestra el anillo de foco')),
+      fallas.join(' | '),
+    ).toBe(true);
+    expect(
+      fallas.some((falla) => falla.includes('mínimo 44')),
+      fallas.join(' | '),
+    ).toBe(true);
+  });
+
+  test('ENTRENADOR en un celular (puntero táctil): «Abrir la cámara» se ve, mide 44 px y conserva capture="environment"', async ({
+    browser,
+    baseURL,
+  }) => {
+    const estado = await contextos.get(recepcion.datos.cuentas.ENTRENADOR.dni)!.storageState();
+    const contexto = await browser.newContext({
+      ...opcionesDeContexto(baseURL),
+      storageState: estado,
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 360, height: 780 },
+    });
+    abiertos.push(contexto);
+    const page = await contexto.newPage();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`/panel/mis-alumnos/${recepcion.datos.alumnoId}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForFunction(() => !document.body.innerText.includes('Cargando'), undefined, { timeout: 15_000 });
+    const camara = page.getByText('Abrir la cámara', { exact: true });
+    await expect(camara).toBeVisible();
+    const entrada = page.getByLabel('Tomar una foto', { exact: true });
+    await expect(entrada).toHaveAttribute('capture', 'environment');
+    const caja = await entrada.boundingBox();
+    expect(caja, 'caja del input de la cámara').not.toBeNull();
+    expect(caja!.height, 'alto del input de la cámara').toBeGreaterThanOrEqual(43.5);
+    expect(caja!.width, 'ancho del input de la cámara').toBeGreaterThanOrEqual(43.5);
+  });
+});

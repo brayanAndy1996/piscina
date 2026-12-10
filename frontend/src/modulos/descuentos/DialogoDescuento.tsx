@@ -4,6 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
 import {
   Alerta,
+  Cargando,
   CampoCasilla,
   CampoSelect,
   CampoTexto,
@@ -247,9 +248,7 @@ export function DialogoDescuento({ descuento, alCerrar, alGuardar }: Propiedades
               planes.isError ? (
                 <Alerta>No se pudieron cargar los planes. {mensajeGeneral(planes.error)}</Alerta>
               ) : planes.isPending ? (
-                <p role="status" className="text-sm text-slate-700">
-                  Cargando planes…
-                </p>
+                <Cargando texto="Cargando planes…" />
               ) : (
                 <GrupoCasillas
                   leyenda="Planes donde vale el código"
@@ -273,7 +272,10 @@ export function DialogoDescuento({ descuento, alCerrar, alGuardar }: Propiedades
         </fieldset>
 
         {sinCambios ? (
-          <p role="status" className="rounded-2xl bg-slate-50 p-4 text-slate-800 ring-1 ring-slate-200">
+          <p
+            role="status"
+            className="rounded-tarjeta border border-informacion/25 bg-informacion-fondo p-4 text-informacion"
+          >
             No hay cambios que guardar.
           </p>
         ) : null}

@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react';
+import { SelectorDeArchivo } from '../../componentes/SelectorDeArchivo';
 import { ESTILO_BOTON } from '../../componentes/ui';
 import type { FotoElegida } from './hooks';
 import { avisoDeArchivo, FOTO_ACCEPT } from './validacion';
@@ -41,10 +42,11 @@ export function CampoFoto({ foto, aviso, alElegir, etiqueta = 'Elegir una foto',
         <label htmlFor={id} className="block text-etiqueta font-semibold text-noche">
           {foto ? nombre.cambiar : etiqueta}
         </label>
-        <input
+        <SelectorDeArchivo
           ref={entrada}
           id={id}
-          type="file"
+          texto="Elegir imagen"
+          icono="imagen"
           accept={FOTO_ACCEPT}
           aria-invalid={aviso ? true : undefined}
           aria-describedby={aviso ? idAviso : undefined}
@@ -54,7 +56,6 @@ export function CampoFoto({ foto, aviso, alElegir, etiqueta = 'Elegir una foto',
             // Un archivo que no sirve no queda en el selector: así se puede volver a elegir el mismo después de corregirlo.
             if (archivo && avisoDeArchivo(archivo)) evento.target.value = '';
           }}
-          className="mt-1.5 block min-h-[46px] w-full rounded-control border border-borde-campo bg-campo px-3 py-2 text-base font-medium text-noche shadow-campo file:mr-3 file:rounded-control file:border-0 file:bg-hundido file:px-3 file:py-1.5 file:font-semibold file:text-noche aria-invalid:border-[1.5px] aria-invalid:border-error aria-invalid:bg-error-campo"
         />
       </div>
       {aviso ? (
