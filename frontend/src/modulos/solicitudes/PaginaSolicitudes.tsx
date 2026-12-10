@@ -35,6 +35,7 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { DialogoAjustarMonto } from './DialogoAjustarMonto';
 import { DialogoCancelarSolicitud } from './DialogoCancelarSolicitud';
 import { DialogoCobrarEfectivo } from './DialogoCobrarEfectivo';
+import { DialogoRegistrarComprobante } from './DialogoRegistrarComprobante';
 import { DialogoAplicarCodigo, DialogoQuitarCodigo } from './DialogoCodigoDeSolicitud';
 import { useSolicitudes } from './hooks';
 
@@ -55,7 +56,7 @@ const SIN_SOLICITUDES: Readonly<Record<FiltroEstadoSolicitudes, string>> = {
 };
 
 /**
- * `/panel/solicitudes`: las solicitudes de inscripción de la academia, para cobrarlas en efectivo, ajustar su monto (solo el administrador),
+ * `/panel/solicitudes`: las solicitudes de inscripción de la academia, para cobrarlas en efectivo o registrar su Yape o transferencia, ajustar su monto (solo el administrador),
  * imprimir el ticket de las pagadas y cancelarlas si hace falta (HU-01, HU-07, HU-34). `ADMIN` y `SECRETARIA`.
  */
 export function PaginaSolicitudes() {
@@ -74,6 +75,7 @@ function ContenidoSolicitudes() {
   const puedeVerificar = puede(usuario.rol, 'VERIFICAR_PAGOS');
   const [aCancelar, setACancelar] = useState<SolicitudPanel | null>(null);
   const [aCobrar, setACobrar] = useState<SolicitudPanel | null>(null);
+  const [aRegistrar, setARegistrar] = useState<SolicitudPanel | null>(null);
   const [aAjustar, setAAjustar] = useState<SolicitudPanel | null>(null);
   const [aFotografiar, setAFotografiar] = useState<SolicitudPanel | null>(null);
   const [aAplicarCodigo, setAAplicarCodigo] = useState<SolicitudPanel | null>(null);
@@ -90,10 +92,10 @@ function ContenidoSolicitudes() {
       </Link>
       <h1 className="titulo-pagina">Solicitudes de inscripción</h1>
       <p className="max-w-4xl text-pizarra">
-        Lo que enviaron los clientes desde el formulario. Cobra en efectivo a quien paga en recepción (con la caja de
-        hoy abierta). Los comprobantes de Yape y transferencia se revisan en «Pagos por verificar». Una solicitud sin
-        pagar guarda sus cupos hasta que vence su reserva; si el cliente ya no va a venir, cancélala para liberar el
-        cupo.
+        Lo que enviaron los clientes desde el formulario. En recepción cobra en efectivo (con la caja de hoy abierta) o
+        registra el comprobante de Yape o transferencia, que queda en «Pagos por verificar» para aprobarlo. Una
+        solicitud sin pagar guarda sus cupos hasta que vence su reserva; si el cliente ya no va a venir, cancélala para
+        liberar el cupo.
       </p>
 
       <div role="group" aria-label="Filtrar por estado" className={ESTILO_SEGMENTADO}>
@@ -141,6 +143,10 @@ function ContenidoSolicitudes() {
                     alCobrar={() => {
                       setHecho(null);
                       setACobrar(solicitud);
+                    }}
+                    alRegistrarComprobante={() => {
+                      setHecho(null);
+                      setARegistrar(solicitud);
                     }}
                     alAjustar={() => {
                       setHecho(null);
@@ -194,6 +200,15 @@ function ContenidoSolicitudes() {
 
       {aCobrar ? (
         <DialogoCobrarEfectivo key={aCobrar.id} solicitud={aCobrar} alCerrar={() => setACobrar(null)} />
+      ) : null}
+
+      {aRegistrar ? (
+        <DialogoRegistrarComprobante
+          key={aRegistrar.id}
+          solicitud={aRegistrar}
+          puedeVerificar={puedeVerificar}
+          alCerrar={() => setARegistrar(null)}
+        />
       ) : null}
 
       {aAjustar ? (
@@ -259,6 +274,7 @@ interface PropiedadesTarjeta {
   puedeVerificar: boolean;
   alCancelar: () => void;
   alCobrar: () => void;
+  alRegistrarComprobante: () => void;
   alAjustar: () => void;
   alAgregarFoto: () => void;
   alAplicarCodigo: () => void;
@@ -271,6 +287,7 @@ function TarjetaSolicitud({
   puedeVerificar,
   alCancelar,
   alCobrar,
+  alRegistrarComprobante,
   alAjustar,
   alAgregarFoto,
   alAplicarCodigo,
@@ -418,6 +435,16 @@ function TarjetaSolicitud({
               className={ESTILO_BOTON.secundario}
             >
               Ajustar el monto
+            </button>
+          ) : null}
+          {sePuedeCobrar ? (
+            <button
+              type="button"
+              onClick={alRegistrarComprobante}
+              aria-label={`Registrar el Yape o la transferencia de la solicitud ${solicitud.codigo}`}
+              className={ESTILO_BOTON.secundario}
+            >
+              Registrar Yape o transferencia
             </button>
           ) : null}
           {sePuedeCobrar ? (

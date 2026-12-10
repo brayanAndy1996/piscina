@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
-import { mensajeGeneral } from '../../lib/errores';
+import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { mensajeDeDescuento } from '../descuentos/formato';
 import { formatearFechaCalendario } from '../../lib/fechas';
 
@@ -94,6 +94,81 @@ export function esCobroSinSalida(error: unknown): boolean {
       'SOLICITUD_YA_PAGADA',
       'PAGO_EN_VERIFICACION',
       'SIN_CUPO',
+      'DNI_DEL_PERSONAL',
+      'CLAVE_YA_USADA',
+    ].some((codigo) => esErrorDeApi(error, 409, codigo))
+  );
+}
+
+/**
+ * Lo que se dice ante cada error de «Registrar Yape o transferencia» (023, criterios 5 a 17 y 20). Los textos van en español y sin códigos.
+ * El monto, el número de operación y la fecha se muestran dentro de su campo (`mensajeDeRegistroDeComprobante` da el texto de cada uno).
+ */
+export function mensajeDeRegistroDeComprobante(error: unknown): string {
+  const { total, estado } = detallesDeError(error);
+  if (esErrorDeApi(error, 409, 'MONTO_DISTINTO')) {
+    return total
+      ? `El monto debe ser igual al total de la solicitud: ahora es ${formatearSoles(total)}. Revísalo y vuelve a registrar.`
+      : 'El monto debe ser igual al total de la solicitud. Revísalo y vuelve a registrar.';
+  }
+  if (esErrorDeApi(error, 409, 'NUMERO_OPERACION_YA_USADO')) {
+    return 'Ese número de operación ya se registró. Revisa el número del comprobante.';
+  }
+  if (esErrorDeApi(error, 409, 'SOLICITUD_NO_COBRABLE')) {
+    return estado === 'CANCELADA'
+      ? 'Esta solicitud se canceló. La persona debe volver a inscribirse. Actualizamos la lista.'
+      : 'Esta solicitud ya no se puede cobrar: venció la reserva. La persona debe volver a inscribirse. Actualizamos la lista.';
+  }
+  if (esErrorDeApi(error, 409, 'SOLICITUD_YA_PAGADA')) {
+    return 'Esta solicitud ya está pagada. Actualizamos la lista.';
+  }
+  if (esErrorDeApi(error, 409, 'PAGO_EN_VERIFICACION')) {
+    return 'Ya hay un comprobante en revisión: apruébalo o recházalo en «Pagos por verificar». Actualizamos la lista.';
+  }
+  if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
+    return 'Ya no hay cupo en alguna de las clases de esta solicitud. Actualizamos la lista.';
+  }
+  const motivoDelCodigo = mensajeDeDescuento(error);
+  if (motivoDelCodigo) return `El código de descuento ya no se puede usar. ${motivoDelCodigo}`;
+  if (esErrorDeApi(error, 409, 'DESCUENTO_NO_APLICABLE')) {
+    return 'El código de descuento de esta solicitud ya no se puede usar. Quítalo o cobra en efectivo.';
+  }
+  if (esErrorDeApi(error, 409, 'DNI_DEL_PERSONAL')) {
+    return 'Ya existe un usuario de la academia con el DNI de esta persona. Consulta con el administrador antes de registrar el pago.';
+  }
+  if (esErrorDeApi(error, 409, 'CLAVE_YA_USADA')) {
+    return 'Ese comprobante ya se había registrado con otros datos. Actualizamos la lista: revisa cómo quedó.';
+  }
+  if (esErrorDeApi(error, 400, 'IMAGEN_NO_VALIDA')) {
+    return 'No pudimos usar esa imagen. Elige una foto o captura JPG o PNG del comprobante, de entre 100 y 8000 píxeles por lado.';
+  }
+  if (esErrorDeApi(error, 413)) return 'La imagen pesa más de 5 MB. Elige una más liviana.';
+  if (esErrorDeApi(error, 404)) return 'La solicitud ya no existe o no es de tu academia. Actualizamos la lista.';
+  if (esErrorDeApi(error, 403)) return 'No tienes permiso para registrar pagos.';
+  return mensajeGeneral(error);
+}
+
+/** Los errores del registro que se muestran dentro de su campo y no aparte: el monto, el número de operación y la fecha. */
+export function campoDelErrorDeRegistro(error: unknown): 'monto' | 'numeroOperacion' | 'fechaOperacion' | null {
+  if (esErrorDeApi(error, 409, 'MONTO_DISTINTO')) return 'monto';
+  if (esErrorDeApi(error, 409, 'NUMERO_OPERACION_YA_USADO')) return 'numeroOperacion';
+  for (const { campo } of erroresPorCampo(error)) {
+    if (campo === 'monto' || campo === 'numeroOperacion' || campo === 'fechaOperacion') return campo;
+  }
+  return null;
+}
+
+/** Un registro al que no tiene sentido volver a pedir desde el mismo diálogo: la solicitud ya no admite el comprobante o no existe. */
+export function esRegistroSinSalida(error: unknown): boolean {
+  return (
+    esErrorDeApi(error, 404) ||
+    esErrorDeApi(error, 403) ||
+    [
+      'SOLICITUD_NO_COBRABLE',
+      'SOLICITUD_YA_PAGADA',
+      'PAGO_EN_VERIFICACION',
+      'SIN_CUPO',
+      'DESCUENTO_NO_APLICABLE',
       'DNI_DEL_PERSONAL',
       'CLAVE_YA_USADA',
     ].some((codigo) => esErrorDeApi(error, 409, codigo))

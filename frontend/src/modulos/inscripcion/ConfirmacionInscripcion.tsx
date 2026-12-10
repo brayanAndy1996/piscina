@@ -41,7 +41,7 @@ function BotonCopiar({ texto, etiqueta }: { texto: string; etiqueta: string }) {
 
 /**
  * Para quien inscribe desde recepción (hay una sesión de `ADMIN` o `SECRETARIA` de esta academia, spec 007a, criterio 34): un enlace a las
- * solicitudes, donde se cobra en efectivo. Un cliente sin sesión no ve nada de esto.
+ * solicitudes, donde se cobra en efectivo o se registra el Yape o la transferencia. Un cliente sin sesión no ve nada de esto.
  */
 function EnlaceDeRecepcion() {
   const { nombreCorto = '' } = useParams();
@@ -58,8 +58,8 @@ function EnlaceDeRecepcion() {
   return (
     <section aria-label="Recepción" className="tarjeta space-y-3 p-4">
       <p className="text-noche">
-        Inscribiste desde recepción. Para cobrar en efectivo, abre la solicitud en el panel (con la caja de hoy
-        abierta).
+        Inscribiste desde recepción. En las solicitudes del panel cobras en efectivo (con la caja de hoy abierta) o
+        registras el Yape o la transferencia.
       </p>
       <Link to="/panel/solicitudes" className={ESTILO_BOTON.primario}>
         Ir a cobrar en las solicitudes
