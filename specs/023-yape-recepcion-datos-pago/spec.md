@@ -136,7 +136,7 @@ verifica el revisor.
     - un pago `PENDIENTE_VERIFICACION`, concepto `INSCRIPCION`, con el método, el monto igual al total, el número de
       operación como se escribió (recortado) y su normalizado, la fecha de la operación, la clave del comprobante, la IP
       de origen, `registrado_por` = el usuario de recepción, `registrado_en` = «ahora», la clave de idempotencia en
-      minúsculas y `verificado_por`, `verificado_en`, `numero_ticket` y `caja_id` nulos;
+      minúsculas y `verificado_por`, `verificado_en` y `numero_ticket` nulos (la tabla `pagos` no tiene `caja_id`; ningún movimiento de caja, criterio 13);
     - la matrícula pasa a `RESERVADA` con `reserva_vence_en` nulo (RN-28: con el comprobante en revisión la reserva no
       vence);
     - la auditoría `PAGO_COMPROBANTE_REGISTRADO` (entidad `pago`, actor `USUARIO` con su id, la IP y `datosDespues:
