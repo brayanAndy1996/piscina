@@ -658,8 +658,15 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **P13:** menú «Acciones» por fila, con cinco acciones en diálogo (ver carnet, foto, renovar, cambiar horario y
       regenerar QR); el resto enlaza a su sección en `/panel/alumnos/:id`; las acciones se ocultan según los permisos.
     - **P14:** «desactivar alumno» no existe y no entra en esta historia.
-    - Acceso: administrador y secretaria (`VER_CARNET` con alcance `TODO`); el entrenador sin cambios; el Superadmin no
-      (D-29); aislamiento con RLS (D-23).
+    - Acceso: administrador y secretaria (`VER_CARNET` con alcance `TODO`); el Superadmin no (D-29); aislamiento con RLS
+      (D-23).
+    - **P16, alumnos de una clase:** en Clases, cada clase tiene «Ver alumnos (N)», que abre esta lista filtrada por esa
+      clase (mismas columnas y acciones). Muestra a los inscritos del mes en curso con matrícula vigente y a los que
+      tienen el cupo reservado con pago pendiente, marcados «Pago pendiente»; se puede cambiar al mes siguiente.
+      Administrador y secretaria.
+    - **P16, entrenador:** desde «Mi horario», el entrenador ve la lista de alumnos de **sus** clases (alcance
+      `SUS_ALUMNOS`/`SUS_CLASES`): nombre, nivel y asistencia del día, sin datos médicos ni del apoderado, y nunca alumnos
+      de clases de otro entrenador.
     - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
       y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
       3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
