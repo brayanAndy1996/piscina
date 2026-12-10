@@ -22,7 +22,7 @@ parte), cada una en su PR.
   escritura, auditoría, reintento y relectura incierta (criterios 5 a 16, DT-2, DT-3, DT-13).
 - [ ] T7 · backend · Ruta `PUT solicitudes/:id/comprobante` en `pagos.controller.ts` y registro del servicio en el módulo
   (criterios 1 a 3, DT-1, DT-4).
-- [ ] T8 · backend · Criterio 17 (DNI del personal, provisional P-1) con su prueba de integración no protegida.
+- [ ] T8 · backend · Criterio 17 (DNI del personal, DR-11) con su prueba de integración no protegida.
 - [ ] T9 · frontend · `DialogoRegistrarComprobante.tsx`, `api.ts`, `hooks.ts`, `mensajes.ts` y el botón en
   `PaginaSolicitudes.tsx`, con su prueba de componentes (criterio 20).
 - [ ] T10 · frontend · Textos de `/panel/solicitudes` y de `EnlaceDeRecepcion`; actualizar

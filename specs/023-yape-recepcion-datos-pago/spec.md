@@ -10,7 +10,7 @@
   aforo tras un rechazo, idempotencia, archivos y aislamiento). En la 023b son críticos lo que se expone en la ruta
   pública de seguimiento, el enlace a WhatsApp (que no debe filtrar el token) y el aislamiento de la búsqueda; la
   configuración, la confirmación, el correo simulado y los textos no lo son.
-- **Estado:** borrador (10/12/2026). Decisiones P1 a P8 aprobadas por Bryan el 10/12/2026 (D-34 y D-35).
+- **Estado:** aprobada por Bryan el 10/12/2026: P1 a P8 (D-34 y D-35), P-1 (DR-11) y DT-3.
 - **Entregas (dos PR desde esta carpeta, como la 005):** **023a** (criterios 1 a 23) y **023b** (criterios 24 a 38),
   en ese orden; la 023b empieza con la 023a unida.
 
@@ -38,7 +38,7 @@ Llevan pruebas protegidas y ataque adversarial los criterios marcados _(crítico
 - **023b (26, 27 y 33):** el WhatsApp de la academia solo se expone en la ruta pública cuando la persona puede pagar; el
   enlace a WhatsApp no lleva ni filtra el token; la búsqueda no mezcla academias ni deja pasar comodines.
 
-Llevan _(prueba obligatoria)_, sin ser críticos: 17 (provisional, P-1), 19 a 22, 24, 25, 28 a 32 y 34 a 37. El 38 lo
+Llevan _(prueba obligatoria)_, sin ser críticos: 17 (DR-11), 19 a 22, 24, 25, 28 a 32 y 34 a 37. El 38 lo
 verifica el revisor.
 
 ## Definiciones
@@ -175,7 +175,7 @@ verifica el revisor.
     pago por su id con `FOR SHARE` y espera acotada, y se conserva solo si el pago quedó. Un comprobante referenciado por
     su pago nunca se borra (es evidencia). Si el almacén falla al guardar: 500 sin la ruta del archivo y la base no
     cambia. `GET /api/pagos/{id}/comprobante` lo devuelve igual que el del enlace. _(crítico)_ (criterio 40 de 007)
-17. **DNI del personal (provisional, pregunta P-1).** Si el alumno de la solicitud todavía es cliente (sin cuenta) y ya
+17. **DNI del personal (DR-11).** Si el alumno de la solicitud todavía es cliente (sin cuenta) y ya
     existe un usuario de la academia con su DNI, el registro responde 409 `DNI_DEL_PERSONAL` sin escribir (su aprobación
     respondería siempre ese 409, DR-1 de 007). _(prueba obligatoria)_ (DR-1 de 007; R2-1 de la 007b)
 18. **Bandeja, aprobación y rechazo sin cambios.** El comprobante de recepción aparece en `GET /api/pagos/pendientes` con
@@ -400,11 +400,11 @@ verifica el revisor.
 - **DR-9:** la foto del formulario se aclara como foto del alumno para el carnet (aprobado el 10/12/2026).
 - **DR-10:** búsqueda por código, DNI o nombre en Solicitudes (código aprobado el 10/12/2026; DNI y nombre, propuesta
   de esta spec en línea con D-35; ver DT-9).
-- Las decisiones técnicas (DT-1 a DT-12) están en `plan.md`.
+- **DR-11 (antes P-1):** si el cliente tiene el DNI de un usuario del personal, el registro de recepción responde 409
+  `DNI_DEL_PERSONAL` sin escribir (criterio 17); el comprobante público no cambia. Aprobado por Bryan el 10/12/2026.
+- **DT-3** (409 `SOLICITUD_NO_COBRABLE` con la reserva vencida o cancelada) aprobada por Bryan el 10/12/2026.
+- Las decisiones técnicas (DT-1 a DT-13) están en `plan.md`.
 
 ## Preguntas abiertas
 
-- **P-1. DNI del personal al registrar.** Si el cliente de la solicitud tiene el DNI de un usuario del personal, hoy el
-  comprobante público se acepta y su aprobación responde siempre 409 `DNI_DEL_PERSONAL` (R2-1 de la 007b, pendiente).
-  **Propuesta:** en el registro de recepción, rechazar ya con 409 `DNI_DEL_PERSONAL` (criterio 17), porque recepción
-  está con la persona y puede resolverlo; el comprobante público no cambia aquí. **Valor provisional:** se rechaza.
+Ninguna.

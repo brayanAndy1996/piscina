@@ -78,7 +78,7 @@ Antes del controlador: el middleware de academia (sesión), el lector binario (p
    7. el monto (`totalACobrar(filas.matricula)`) → 409 `MONTO_DISTINTO`;
    8. el número de operación (la consulta de la 007b) → 409;
    9. si `PAGO_RECHAZADO`: `exigirCupoDeLaMatricula` y `exigirUsoAlVolverAPagar`;
-   10. si el alumno es cliente: el `EXISTS` de `usuarios` con su DNI → 409 `DNI_DEL_PERSONAL` (criterio 17, P-1;
+   10. si el alumno es cliente: el `EXISTS` de `usuarios` con su DNI → 409 `DNI_DEL_PERSONAL` (criterio 17, DR-11;
        sin bloqueo, como el paso 1 de `confirmarPagoEnTransaccion`);
    11. `INSERT` del pago (`registrado_por = actor.id`, `ip_origen`), `UPDATE` de la matrícula (`RESERVADA`, sin
        vencimiento) y la auditoría `PAGO_COMPROBANTE_REGISTRADO` con actor `USUARIO`;
