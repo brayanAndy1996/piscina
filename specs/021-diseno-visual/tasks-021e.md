@@ -54,10 +54,10 @@ especificador y el revisor.
 
 ## Pruebas
 
-- [ ] T11 · test-writer · `frontend/src/sin-paleta-por-defecto.test.ts` (criterio 193; DT-76), con la lista cerrada de
+- [x] T11 · test-writer · `frontend/src/sin-paleta-por-defecto.test.ts` (criterio 193; DT-76), con la lista cerrada de
   excepciones (una sola: `reducirEnNavegador.ts`) y las comprobaciones de que no pasa en vacío. Se escribe antes de T10
   y se confirma que falla por el puente y por los archivos sin migrar; con T10 hecho, pasa.
-- [ ] T12 · test-writer · Pruebas nuevas de Vitest (no protegidas) del criterio 202:
+- [x] T12 · test-writer · Pruebas nuevas de Vitest (no protegidas) del criterio 202:
   - `SelectorDeArchivo.test.tsx`;
   - las clases de `ESTILO_BOTON.peligro` y de la tarjeta del mes terminado, sin `!`;
   - `GrillaDiseno.test.tsx`: los siete días con su nombre visible y `aria-pressed`; el `aria-label` de cada clase que
