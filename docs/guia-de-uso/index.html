@@ -3224,7 +3224,7 @@ npm ci</code></pre>
     <table class="tabla">
       <tr><th>Color y título</th><th>Qué significa</th><th>Qué hacer</th></tr>
       <tr><td>Verde: «Asistencia registrada»</td><td>Quedó marcada. Muestra la clase, «Puntual» o «Tarde», la hora y cuántas clases le quedan.</td><td>Nada: el alumno puede entrar.</td></tr>
-      <tr><td>Amarillo: «Atención»</td><td>No se marcó porque está fuera de su horario, la clase no está incluida en su mensualidad, la piscina está cerrada o ya marcó hoy.</td><td>Lee el motivo debajo del título y orienta al alumno.</td></tr>
+      <tr><td>Amarillo: «Atención»</td><td>No se marcó porque está fuera de su horario, la clase no está incluida en su mensualidad, la piscina está cerrada o ya marcó hoy.</td><td>Lee el motivo debajo del título y orienta al alumno. Si está «fuera de su horario», aparece el botón <kbd>Autorizar</kbd> (ver <a href="#asistencia-otro-horario">Autorizar asistencia en otro horario</a>).</td></tr>
       <tr><td>Rojo: «No puede ingresar»</td><td>No tiene derecho a ingresar: alumno inactivo, pago en verificación, mensualidad no vigente o sin clases.</td><td>Indícale que pase por recepción para renovar o regularizar su pago.</td></tr>
     </table>
   </div>
@@ -3332,13 +3332,36 @@ npm ci</code></pre>
   </div>
   <div class="consejo"><p>Si no hay mensualidad ese mes, la sección dice «No tuvo una mensualidad en …». Si no hay registros, «No hay asistencias ni faltas en …».</p></div>
 
+  <h3 id="asistencia-otro-horario">Autorizar asistencia en otro horario</h3>
+  <p>A veces un alumno llega a una hora que no es la de su clase (por ejemplo, tuvo una cita médica) y recepción decide dejarlo entrar a otra clase que está en marcha. Eso se llama <strong>asistencia autorizada fuera de horario</strong>. Solo la hacen el <span class="rol admin">Administrador</span> y la <span class="rol secretaria">Secretaria</span>.</p>
+  <ol class="pasos">
+    <li>Lee el QR del alumno (o búscalo con <kbd>Buscar alumno</kbd>). Si está fuera de su horario, sale la tarjeta amarilla «Atención» con el motivo «Está fuera del horario de su clase.» y, debajo, el botón <kbd>Autorizar</kbd>.</li>
+    <li>Haz clic en <kbd>Autorizar</kbd>. Se abre el diálogo «Autorizar asistencia fuera de horario», con el nombre del alumno y su nivel.</li>
+    <li>En <kbd>Clases en curso</kbd> elige una de las clases que están dictándose en este momento. Cada una muestra su horario, su nivel, el entrenador y cuántos cupos libres tiene. Las clases llenas aparecen con «Sin cupo» y no se pueden elegir.</li>
+    <li>Escribe el <kbd>Motivo</kbd> (de 3 a 200 caracteres). Queda en la auditoría.</li>
+    <li>Haz clic en <kbd>Autorizar y registrar</kbd>. La tarjeta pasa a verde y la asistencia queda registrada.</li>
+  </ol>
+  <div class="regla"><p><strong>Qué pasa al autorizar.</strong> Se descuenta una clase de la mensualidad del alumno, ocupa un lugar en la clase elegida ese día y cuenta como su asistencia del día (solo se permite una por día). En la lista de asistencia sale con la etiqueta «Autorizada fuera de horario», junto con quién la autorizó.</p></div>
+  <div class="atencion"><p>Si la clase elegida es de otro nivel, el diálogo avisa «Se recomienda que asista a una clase de su mismo nivel.»; igual puedes autorizar. Si el alumno todavía tiene su clase normal más tarde ese día, el aviso te dice que ya no podrá marcarla.</p></div>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr><th>Mensaje</th><th>Qué significa</th></tr>
+      <tr><td>No hay clases en curso en este momento.</td><td>No se dicta ninguna clase ahora; no hay a dónde autorizarlo.</td></tr>
+      <tr><td>La clase ya no tiene cupo. Elige otra.</td><td>Alguien tomó el último cupo mientras tanto.</td></tr>
+      <tr><td>Esa clase ya no está en curso. Elige otra.</td><td>La clase terminó mientras decidías.</td></tr>
+      <tr><td>El alumno está en el horario de su clase: márcalo con el escaneo normal.</td><td>Ahora sí le toca su clase; no hace falta autorizar.</td></tr>
+      <tr><td>Escribe el motivo (de 3 a 200 caracteres).</td><td>El motivo falta o es muy corto o muy largo.</td></tr>
+    </table>
+  </div>
+  <div class="consejo"><p>La autorización no salta las reglas del pago: un alumno con la mensualidad vencida, sin clases o en verificación sigue sin poder entrar.</p></div>
+
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «El QR no corresponde a ningún alumno de esta academia.»?</summary><div><p>El QR no es de un alumno de tu academia, está mal leído o es de un carnet que fue reemplazado (el QR anterior ya no sirve). Prueba otra vez; si es un carnet viejo, regenera el QR y entrega el nuevo (ver <a href="#carnet">Carnet digital</a>), o usa <kbd>Buscar alumno</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué sale «Ya registró su asistencia de hoy.»?</summary><div><p>Solo se permite una asistencia por día. El alumno ya marcó; la tarjeta te dice a qué hora y cómo. No hay nada que repetir.</p></div></details>
   <details class="faq"><summary>¿Por qué sale «No tiene una mensualidad vigente.»?</summary><div><p>La mensualidad del alumno venció. Pídele que renueve; mira <a href="#mensualidades">Mensualidades</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué sale «No le quedan clases en su mensualidad.»?</summary><div><p>Ya usó todas las clases que incluye su plan. Debe renovar o, si corresponde, usar clases recuperables.</p></div></details>
   <details class="faq"><summary>¿Por qué sale «El pago de su mensualidad está en verificación.»?</summary><div><p>Pagó por Yape o transferencia y el comprobante aún no se aprueba. Revisa <a href="#pagos">Pagos</a> para verificarlo.</p></div></details>
-  <details class="faq"><summary>¿Por qué sale «Está fuera del horario de su clase.»?</summary><div><p>El alumno llegó antes de la hora de inicio o después de la hora de fin. Solo se puede marcar mientras dura la clase. Si ya terminó y sí asistió, usa <kbd>Registrar asistencia posterior</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué sale «Está fuera del horario de su clase.»?</summary><div><p>El alumno llegó antes de la hora de inicio o después de la hora de fin. Solo se puede marcar mientras dura la clase. Si la clase está en marcha y quieres dejarlo entrar a otra, usa <kbd>Autorizar</kbd>. Si ya terminó y sí asistió, usa <kbd>Registrar asistencia posterior</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La clase todavía no terminó: durante la clase se marca con el QR o de forma manual.»?</summary><div><p>En el registro posterior elegiste una clase que aún no termina. Márcala con el QR o con <kbd>Buscar alumno</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La fecha debe ser de este mes y no puede ser posterior a hoy.»?</summary><div><p>El registro posterior solo sirve para días del mes en curso, hasta hoy. Elige otra fecha.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La hora de llegada debe estar dentro de la clase.»?</summary><div><p>La hora que escribiste cae fuera de la clase del alumno. El cuadro te dice el rango, por ejemplo «Entre las 18:00 y las 19:00, dentro de su clase.».</p></div></details>
@@ -4338,7 +4361,6 @@ npm ci</code></pre>
         <p class="resumen">Lo que el sistema todavía no hace, para que no lo busques.</p>
         <ul class="lista">
           <li>Videos de los alumnos: hoy solo se suben fotos.</li>
-          <li>Asistencia autorizada en otro horario.</li>
           <li>Reportes exportables, panel de indicadores (dashboard), asistencia de entrenadores y auditoría avanzada.</li>
           <li>Aplicación instalable (PWA), QR dinámico y certificados.</li>
           <li>Facturación electrónica SUNAT.</li>
