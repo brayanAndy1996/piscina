@@ -145,16 +145,17 @@ function CeldaDelBloque({
               inactiva ? 'border-desactivado bg-suave text-pizarra' : 'border-borde-suave bg-superficie text-noche'
             }`}
           >
-            <span className="block font-semibold">{nivel}</span>
-            <span className="block break-words">{nombre}</span>
+            {/* Un espacio real entre piezas: axe une el texto de los bloques sin separador y el nombre accesible no lo contendría (PQ-E1, DT-82). */}
+            <span className="block font-semibold">{nivel}</span> <span className="block break-words">{nombre}</span>{' '}
             <span
               className={`block tabular-nums ${inscritos !== undefined && inscritos > clase.aforo ? 'font-semibold text-atencion' : ''}`}
             >
               {lineaDeOcupacion}
-            </span>
+            </span>{' '}
             {inactiva || entrenadorInactivo ? (
               <span className="flex flex-wrap gap-1 pt-0.5">
                 {inactiva ? <Insignia color="gris">Inactiva</Insignia> : null}
+                {inactiva && entrenadorInactivo ? ' ' : null}
                 {entrenadorInactivo ? <Insignia color="ambar">Entrenador inactivo</Insignia> : null}
               </span>
             ) : null}
