@@ -2321,8 +2321,9 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
     await abrirPantalla(page, '/panel/asistencia', 360);
     await abrirElDialogoDeAutorizar(page, contexto021c());
     const dialogo = page.getByRole('dialog', { name: 'Autorizar asistencia fuera de horario' });
-    // La línea de la clase (hora y nivel); la del alumno también puede decir «Nivel Básico», según la hora a la que corra la prueba.
-    await expect(dialogo.getByText(/\d{2}:\d{2} a \d{2}:\d{2} · Nivel Básico/)).toBeVisible();
+    // La línea del alumno, con su nivel: siempre está. Las clases en curso dependen de la hora a la que corra la prueba (puede no haber ninguna,
+    // o una de nivel Básico que también diría «Nivel Básico»), así que no se buscan aquí.
+    await expect(dialogo.getByText(/En Otro Día ·[\s\S]*Nivel Básico/)).toBeVisible();
     await dialogo
       .getByRole('button', { name: /^(Cancelar|Cerrar)$/ })
       .first()
