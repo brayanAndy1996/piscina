@@ -724,9 +724,9 @@ probarlos con los datos de ejemplo de `delfines`:
 10. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
     la clase aparece con la insignia **Inactiva**, y su bloque queda libre para otra clase del mismo nivel.
 11. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
-    un modelo. También sirve reducir la ventana a menos de 768 píxeles de ancho. Verás los días como botones (**Lun**,
-    **Mar**, **Mié**, **Jue**, **Vie**, **Sáb** y **Dom**) y la grilla muestra un solo día; los bloques sin clases dicen
-    «Sin clases». Al abrir la página aparece el día de hoy según la hora de Lima. Pulsa **Vie** para ver las clases del
+    un modelo. También sirve reducir la ventana a menos de 768 píxeles de ancho. Verás los días como botones (**Lunes**,
+    **Martes**, **Miércoles**, **Jueves**, **Viernes**, **Sábado** y **Domingo**) y la grilla muestra un solo día; los bloques sin clases dicen
+    «Sin clases». Al abrir la página aparece el día de hoy según la hora de Lima. Pulsa **Viernes** para ver las clases del
     viernes.
 
 Otras comprobaciones:
@@ -854,12 +854,12 @@ La foto de la inscripción (historia 005b) es opcional, y la sube la propia pers
 encendido:
 
 1. Abre **http://localhost:5173/a/delfines/inscripcion** y completa el formulario como en "Probar la inscripción pública".
-   En el paso **Foto (opcional)**, pulsa **Elegir una foto** y elige un JPG o un PNG de tu PC. Verás una vista previa. Si el
+   En el paso **Foto (opcional)**, pulsa **Elegir imagen** (debajo de **Elegir una foto**) y elige un JPG o un PNG de tu PC. Verás una vista previa. Si el
    archivo pesa más de 5 MB o no es JPG ni PNG, la página lo avisa antes de subirlo. También puedes seguir sin foto.
 2. Pulsa **Enviar inscripción**. Al terminar, la página muestra tu código y el enlace de seguimiento, y la foto se sube sola.
    Si la subida falla, la solicitud ya está creada: la página lo dice, y puedes subir la foto desde el enlace de seguimiento.
 3. Abre el enlace de seguimiento. Mientras la solicitud esté pendiente de pago, verás **Foto cargada** y la opción de cambiarla
-   (**Elegir otra foto**). Si la solicitud ya venció o se canceló, esa opción no aparece.
+   (**Elegir otra foto**, con el botón **Elegir imagen** debajo). Si la solicitud ya venció o se canceló, esa opción no aparece.
 
 La foto de la inscripción se ve en el carnet del alumno, en **Alumnos y carnets**, cuando la inscripción está confirmada (ver "Probar el carnet y el QR"). Mientras tanto, para comprobar que se guardó, mira la
 carpeta de "Dónde se guardan las fotos" más abajo.
@@ -1111,7 +1111,7 @@ La foto de un alumno se pone o se cambia en su carnet, y la de una solicitud, en
 **La foto desde el carnet**
 
 1. En el menú del panel, pulsa **Alumnos y carnets**, busca `20000001` y pulsa la tarjeta. Como la semilla no trae foto, el botón del carnet dice **Agregar foto**.
-2. Pulsa **Agregar foto**. En el diálogo, la opción **Elegir un archivo** ya está marcada: pulsa **Elegir una foto** y elige un JPG o un PNG de tu PC. Verás una vista previa; si pesa más de 5 MB o no es JPG ni PNG, la página lo avisa antes de subirlo. Pulsa **Guardar foto**. Al terminar, el carnet muestra la foto y el botón dice **Cambiar foto**.
+2. Pulsa **Agregar foto**. En el diálogo, la opción **Elegir un archivo** ya está marcada: pulsa **Elegir imagen** (debajo de **Elegir una foto**) y elige un JPG o un PNG de tu PC. Verás una vista previa; si pesa más de 5 MB o no es JPG ni PNG, la página lo avisa antes de subirlo. Pulsa **Guardar foto**. Al terminar, el carnet muestra la foto y el botón dice **Cambiar foto**.
 3. Pulsa **Cambiar foto** y luego **Usar la cámara**. Acepta el permiso que pide el navegador y pulsa **Tomar foto**: la imagen se congela. **Volver a tomar** la descarta, y **Usar esta foto** la guarda. Para cerrar el diálogo sin cambiar nada, pulsa **Volver**; la cámara se apaga al cerrar.
 4. Si niegas el permiso, o la PC no tiene cámara, la web dice «No se pudo usar la cámara. Revisa el permiso del navegador o elige un archivo.» Usa **Elegir un archivo** en su lugar.
 
@@ -1344,7 +1344,7 @@ Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie r
 
 **Subir y ver**
 
-3. Entra como Mario (DNI `10000003`), abre **Mi horario**, la clase de los lunes a las 18:00 y el nombre de Valeria. En su ficha, la sección **Fotos** tiene **Subir fotos**: elige una o varias imágenes (en el celular puedes usar también la cámara). Después de subir una, aparece «1 de 20 este mes».
+3. Entra como Mario (DNI `10000003`), abre **Mi horario**, la clase de los lunes a las 18:00 y el nombre de Valeria. En su ficha, la sección **Fotos** tiene **Subir fotos**: pulsa **Elegir fotos** y elige una o varias imágenes (en el celular puedes usar también **Abrir la cámara**). Después de subir una, aparece «1 de 20 este mes».
 4. Toca la miniatura para verla en grande.
 5. Entra como Valeria (DNI `20000001`), como en "Entrar como usuario de una academia" (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** muestra la foto con «Subida por Mario Castro Vega». Solo se ve: no hay botones de subir ni de borrar.
 
@@ -1546,7 +1546,7 @@ La academia `tiburones` no tiene cierres.
 
 **1. Ver el cierre de ejemplo y sus clases.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Días de cierre** en el menú del panel. Aparece **Cierre del 18/01/2027**, con **Vigente**, «Todo el día · Feriado», el detalle «Feriado de ejemplo» y «3 clases afectadas». La lista muestra por omisión desde el primer día del mes en curso hasta 92 días después de hoy; si no lo ves, cambia **Desde** y **Hasta** para incluir el 18/01/2027.
 
-Pulsa **Ver clases afectadas**. Cada clase muestra su hora, su nivel, su día y su entrenador, y debajo, sus alumnos: los que tienen la clase en su mensualidad de enero de 2027. Los alumnos de ejemplo tienen matrícula del mes en que se sembró la base por primera vez, así que si la sembraste antes de enero de 2027, las tres clases dicen **Sin alumnos inscritos.**, y es lo esperado. Para ver alumnos en la lista, registra un cierre de todo el día para un lunes, miércoles o viernes del mes de esa matrícula que todavía no haya pasado (paso 2): los de ejemplo están en Básico esos días a las 18:00. La sección **Particulares que se cruzan** dice que ninguna se cruza con este cierre, porque las particulares de ejemplo son del 15 y el 16 de enero.
+Pulsa **Ver las clases afectadas**. Cada clase muestra su hora, su nivel, su día y su entrenador, y debajo, sus alumnos: los que tienen la clase en su mensualidad de enero de 2027. Los alumnos de ejemplo tienen matrícula del mes en que se sembró la base por primera vez, así que si la sembraste antes de enero de 2027, las tres clases dicen **Sin alumnos inscritos.**, y es lo esperado. Para ver alumnos en la lista, registra un cierre de todo el día para un lunes, miércoles o viernes del mes de esa matrícula que todavía no haya pasado (paso 2): los de ejemplo están en Básico esos días a las 18:00. La sección **Particulares que se cruzan** dice que ninguna se cruza con este cierre, porque las particulares de ejemplo son del 15 y el 16 de enero.
 
 **2. Registrar un cierre.** Desde el menú del panel, pulsa **Días de cierre** y después **Registrar cierre**. En **Fecha**, elige un día futuro, por ejemplo el miércoles 20/01/2027. Con **Todo el día** marcado, el cierre afecta a las dos clases de los miércoles: Avanzado, de 18:00 a 19:00, y Básico, de 18:00 a 19:00. Elige el **Motivo** «Mantenimiento» y pulsa **Guardar cierre**: aparece «Cierre del 20/01/2027 registrado.», y el cierre sale en la lista con «2 clases afectadas».
 
@@ -1557,7 +1557,7 @@ Dos errores que puedes provocar a propósito:
 - Un cierre del 18/01/2027 de 10:00 a 12:00 se cruza con el de ejemplo: debajo de **Fecha**, la web dice «Ya hay un cierre vigente que se cruza con ese horario (el del 18/01/2027, todo el día). Anúlalo o elige otro horario.».
 - Un cierre de hoy de todo el día ya empezó, así que no se registra: la web dice «El cierre debe empezar después de este momento. Elige una fecha u hora posterior.».
 
-**3. Anular el cierre.** En la lista, pulsa **Ver clases afectadas** del cierre del 20/01/2027 (en uno anulado, el botón dice **Ver detalle**) y después **Anular cierre**. Escribe el **Motivo de la anulación**, de 3 a 200 caracteres, por ejemplo «Se canceló el mantenimiento», y pulsa **Confirmar anulación**. Aparece «Cierre anulado. Sus clases vuelven a ser normales.», el cierre pasa a **Anulado** con la fecha y el motivo, y su detalle dice que no afecta a ninguna clase. Un cierre que ya empezó no se anula: el diálogo dice «El cierre ya empezó y no se puede anular. Actualizamos la página.».
+**3. Anular el cierre.** En la lista, pulsa **Ver las clases afectadas** del cierre del 20/01/2027 (en uno anulado, el botón dice **Ver el detalle**) y después **Anular cierre**. Escribe el **Motivo de la anulación**, de 3 a 200 caracteres, por ejemplo «Se canceló el mantenimiento», y pulsa **Confirmar anulación**. Aparece «Cierre anulado. Sus clases vuelven a ser normales.», el cierre pasa a **Anulado** con la fecha y el motivo, y su detalle dice que no afecta a ninguna clase. Un cierre que ya empezó no se anula: el diálogo dice «El cierre ya empezó y no se puede anular. Actualizamos la página.».
 
 **4. Ver el cierre al marcar.** Esta prueba necesita una clase de hoy, de lunes a viernes, antes de las 18:00 (hora de Lima). Sigue los pasos 1 a 4 de «Preparar la clase y el alumno» en "Probar la asistencia", para tener un alumno inscrito y cobrado en la clase de 18:00 de hoy. Después:
 
@@ -1594,7 +1594,7 @@ npm run dev
 
 **La recuperación de ejemplo** de `delfines` es inventada (`backend/prisma/seed.ts`): la clase **Intermedio de los lunes a las 19:00**, con el entrenador Mario Castro Vega (DNI `10000003`), se recupera el **sábado 23/01/2027, de 10:00 a 11:00**. La asigna la administradora de ejemplo. Las otras dos clases del feriado del 18/01/2027 quedan sin recuperar, para que las asignes tú en los pasos siguientes.
 
-**1. Ver el cierre y sus recuperaciones.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", pulsa **Días de cierre** y después **Ver clases afectadas** del cierre del 18/01/2027. La tarjeta de la lista dice **3 clases afectadas · 2 sin recuperación**. En el detalle, la clase de Intermedio de 19:00 a 20:00 dice **Recuperación: sábado 23/1 de 10:00 a 11:00** y tiene el botón **Cambiar recuperación**. Las de Básico y de Intermedio de 18:00 dicen **Recuperación por definir** y tienen el botón **Asignar recuperación**. Como en la sección anterior, las clases pueden decir **Sin alumnos inscritos.** si sembraste la base antes de enero de 2027.
+**1. Ver el cierre y sus recuperaciones.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", pulsa **Días de cierre** y después **Ver las clases afectadas** del cierre del 18/01/2027. La tarjeta de la lista dice **3 clases afectadas · 2 sin recuperación**. En el detalle, la clase de Intermedio de 19:00 a 20:00 dice **Recuperación: sábado 23/1 de 10:00 a 11:00** y tiene el botón **Cambiar recuperación**. Las de Básico y de Intermedio de 18:00 dicen **Recuperación por definir** y tienen el botón **Asignar recuperación**. Como en la sección anterior, las clases pueden decir **Sin alumnos inscritos.** si sembraste la base antes de enero de 2027.
 
 **2. Asignar una recuperación.** En **Asignar recuperación** de la clase de Básico (lunes de 18:00 a 19:00, con Mario), elige **Fecha de la recuperación** el martes 19/01/2027 (la web dice «Del mismo mes que la clase cerrada y otro día de la semana.») y **Hora de inicio** 10:00, y pulsa **Guardar recuperación**. La página dice «Recuperación asignada para la clase del lunes de 18:00 a 19:00.», y la tarjeta pasa a **3 clases afectadas · 1 sin recuperación**.
 

@@ -78,9 +78,13 @@ especificador y el revisor.
 
 ## Capturas de después, revisión y cierre
 
-- [ ] T14 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021e`. Comparar con las de antes e informar al
+- [x] T14 · tester · `npm run capturas -w @aquagestion/e2e -- despues-021e`. Comparar con las de antes e informar al
   frontend lo que haya que corregir (criterio 204). Las de `ticket-impresion` deben verse iguales.
-- [ ] T15 · orquestador · Comprobar con `git diff` (criterios 169, 172, 181, 189 y 201):
+  - Capturas: 387 en `e2e/capturas/salida/despues-021e/` (git la ignora), las mismas que en `antes-021e`; omitidas las 3
+    de `inscripcion-mes`, como antes (deuda de la 021d). La impresión del ticket se comprueba con estilos calculados en
+    la E2E (criterio 191).
+  - Revisión: sin hallazgos críticos ni altos. Cuatro menores, corregidos en el commit `bc198fc`.
+- [x] T15 · orquestador · Comprobar con `git diff` (criterios 169, 172, 181, 189 y 201):
   - ninguna prueba, protegida o no, cambió (salvo las nuevas de T11 a T13 y los casos sumados a
     `foco-a-la-vista.test.ts`);
   - no cambiaron `backend/`, `packages/contratos/`, `frontend/index.html`, ni los `api.ts`, `hooks.ts`, `campos.ts`,
@@ -89,11 +93,17 @@ especificador y el revisor.
   - el bloque `@media print` de `estilos.css` no cambió;
   - en las páginas, solo cambian clases, envoltorios visuales, componentes de presentación, la cola del `aria-label`
     de los botones de clase y los tres textos visibles de PQ-E4.
-- [ ] T16 · revisor y tester, a la vez.
+  - Resultado: sin cambios en `backend/`, `packages/contratos/` ni `frontend/index.html`; ninguno de los `api.ts`,
+    `hooks.ts`, `campos.ts`, `claves.ts`, `mensajes.ts`, `etiquetas.ts` ni `formato.ts` cambió; pruebas protegidas
+    intactas. La 021e tiene 21 commits desde `dfaa5b5` (sin contar 3 merges).
+- [x] T16 · revisor y tester, a la vez.
   - Revisor: contra la spec y la guía de estilo; la prueba del criterio 193 en verde y su lista de excepciones; la
-    guía de uso contra `opciones.ts`.
+    guía de uso contra `opciones.ts`. Su resultado está en T14.
   - Tester: suite completa, E2E, lint, tipos y `npm run build`, una vez (criterio 201).
-- [ ] T17 · documentador · Último commit y tareas marcadas (criterios 205 y 206; DT-85):
+  - Resultado del tester: formato, lint, tipos y `npm run build` sin fallas; Vitest por proyecto, 12480 pasadas y 0
+    fallas; E2E, 653 de 653; pruebas protegidas correctas. `backend-integracion` no terminó en la nube por límite de
+    tiempo (6456 pasadas y 0 fallas hasta ahí): queda para la CI.
+- [x] T17 · documentador · Último commit y tareas marcadas (criterios 205 y 206; DT-85). Hecho en el commit de cierre:
   - `docs/arquitectura.md`: sin puente, la prueba general y su excepción, `SelectorDeArchivo`, `tarjeta-atencion`,
     `--color-borde-ticket`; quitar lo que dice que queda para la 021e (líneas 1333, 1439 y 1441, aprox.);
   - `docs/guia-de-uso/index.html`: el inicio de cada rol sin tarjetas, «Menú → {opción}» con los textos de

@@ -150,6 +150,28 @@
           </table>
         </div>
 
+        <h3>Cómo llegar a cada pantalla</h3>
+        <p>
+          Cuando un paso dice <span class="ruta">Menú → Configuración</span>, quiere decir: elige <kbd>Configuración</kbd>
+          en el menú. Dónde está el menú depende del ancho de tu pantalla:
+        </p>
+        <ul>
+          <li><strong>En la PC</strong>, es una columna a la izquierda con los textos, siempre a la vista.</li>
+          <li>
+            <strong>En la tablet</strong>, es una franja de íconos a la izquierda. Si tu menú es largo (administrador y
+            secretaria), el botón <kbd>Menú</kbd> la despliega con los textos.
+          </li>
+          <li>
+            <strong>En el celular</strong>, es una barra abajo de la pantalla. Con un menú largo, la barra muestra las
+            opciones principales y el botón <kbd>Menú</kbd> abre una hoja con el resto.
+          </li>
+        </ul>
+        <p>
+          En la barra del celular y en la franja de la tablet, algunas opciones tienen un nombre más corto (por ejemplo,
+          «Pagos» por «Pagos por verificar»): es la misma opción. Las opciones que no aparecen en tu menú no son de tu rol
+          (ver <a href="#roles">Roles y permisos</a>).
+        </p>
+
         <h3>Los avisos de colores</h3>
         <div class="consejo"><p><strong>Consejo.</strong> Un truco que te ahorra tiempo.</p></div>
         <div class="atencion"><p><strong>Atención.</strong> Algo que conviene revisar antes de seguir.</p></div>
@@ -1187,7 +1209,7 @@ npm ci</code></pre>
 
   <h3>Qué pasa si intento algo que mi rol no permite</h3>
   <ul>
-    <li>La opción ni siquiera aparece en el panel de inicio (<a href="#panel">ver Panel de inicio</a>).</li>
+    <li>La opción ni siquiera aparece en el menú (<a href="#panel">ver Panel de inicio</a>).</li>
     <li>Si abres la dirección a mano, sale «No tienes permiso para ver esta página» y debajo «Tu rol no incluye esta opción.», con el botón <kbd>Volver al inicio</kbd></li>
     <li>Aunque lograras llegar, el sistema rechaza la acción en el servidor: ocultar el botón es solo una ayuda.</li>
   </ul>
@@ -1201,38 +1223,33 @@ npm ci</code></pre>
 
 <section class="modulo" id="panel">
   <h2><span class="icono">🏠</span> Panel de inicio</h2>
-  <p class="resumen">Es la primera pantalla después de ingresar. Muestra tus datos y una tarjeta por cada opción que tu rol puede usar.</p>
+  <p class="resumen">Es la primera pantalla después de ingresar. Muestra tus datos y, según tu rol, un resumen de lo que te toca. Para ir a cada pantalla usas el menú.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol entrenador">Entrenador</span> <span class="rol alumno">Alumno / apoderado</span></div>
 
   <h3>Qué ves en el panel</h3>
   <ol class="pasos">
     <li><strong>Barra de arriba:</strong> «AquaGestión», el nombre de tu academia, su teléfono (si lo configuró, como enlace para llamar) y el botón <kbd>Cerrar sesión</kbd>. Está en todas las pantallas.</li>
-    <li><strong>Tu tarjeta:</strong> tu nombre y apellidos, <em>Rol</em>, <em>Academia</em> y el botón <kbd>Cambiar contraseña</kbd> (<a href="#acceso">ver Ingresar y cerrar sesión</a>).</li>
-    <li><strong>Las tarjetas de opciones:</strong> haz clic en una para abrir esa pantalla. Cada pantalla trae un enlace «← Volver al inicio» para regresar.</li>
+    <li><strong>Tu panel:</strong> tu nombre y apellidos, <em>Rol</em>, <em>Academia</em> y el botón <kbd>Cambiar contraseña</kbd> (<a href="#acceso">ver Ingresar y cerrar sesión</a>).</li>
+    <li><strong>El resumen de tu rol:</strong> debajo de tu panel. La secretaria y el administrador ven la caja de hoy, los comprobantes por verificar y las solicitudes activas, cada uno con un enlace a su pantalla. El entrenador ve sus clases de hoy, y el alumno, su carnet y su mensualidad.</li>
+    <li><strong>El menú:</strong> las opciones que tu rol puede usar. Para abrir una pantalla, elige su opción. Dónde queda el menú en cada ancho está en <a href="#como-leer">Cómo leer esta guía</a>.</li>
   </ol>
   <figure class="maqueta">
     <div class="maqueta-barra">/panel</div>
     <div class="maqueta-cuerpo">
-      <h5>Delfines</h5>
-      <div class="m-fila"><span class="m-boton suave">Cerrar sesión</span></div>
-      <h5>Mateo Rojas</h5>
-      <div class="m-fila">
-        <label class="m-campo"><span>Rol</span><span>Secretaria</span></label>
-        <label class="m-campo"><span>Academia</span><span>Delfines</span></label>
-      </div>
+      <h5>Tu panel</h5>
+      <p><strong>Mateo Rojas</strong> · Rol: Secretaria · Academia: Delfines</p>
       <div class="m-fila"><span class="m-boton suave">Cambiar contraseña</span></div>
       <table class="m-tabla">
-        <tr><td><strong>Solicitudes de inscripción</strong><br>Cobra en efectivo a quien paga en recepción…</td><td><strong>Pagos por verificar</strong><br>Revisa los comprobantes de Yape y transferencia…</td></tr>
-        <tr><td><strong>Caja</strong><br>Abre la caja del día, registra los egresos…</td><td><strong>Asistencia</strong><br>Registra la asistencia escaneando el QR…</td></tr>
+        <tr><td><strong>Caja de hoy</strong><br>Hora de apertura e ingresos</td><td><strong>Comprobantes por verificar</strong><br>Cuántos hay y los más antiguos</td><td><strong>Solicitudes activas</strong><br>Total y desglose</td></tr>
+        <tr><td><span class="m-boton suave">Ver la caja</span></td><td><span class="m-boton suave">Ir a la bandeja</span></td><td><span class="m-boton suave">Ir a las solicitudes</span></td></tr>
       </table>
     </div>
-    <figcaption>Panel de una secretaria (resumido): cada celda es una tarjeta en la que puedes hacer clic.</figcaption>
+    <figcaption>Panel de una secretaria (resumido). Cada bloque tiene un enlace a su pantalla; el menú está aparte.</figcaption>
   </figure>
-  <div class="regla"><p>Solo ves las tarjetas que tu rol permite. Si no hay ninguna, el panel dice: «Por ahora no hay más opciones disponibles para tu cuenta. Las irán sumando las próximas versiones.»</p></div>
 
-  <h3>Qué hace cada tarjeta</h3>
+  <h3>Qué hace cada opción del menú</h3>
   <div class="tabla-envoltura"><table class="tabla">
-    <tr><th>Tarjeta</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
+    <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
     <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
     <tr><td>Alumnos y carnets</td><td>Buscar a un alumno por DNI o nombre, ver su carnet, descargarlo en PDF o regenerar su QR.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
@@ -1242,6 +1259,8 @@ npm ci</code></pre>
     <tr><td>Cambios de nivel</td><td>Revisar las recomendaciones de los entrenadores para subir o bajar de nivel a un alumno: aprobarlas o rechazarlas con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#evaluaciones">Evaluaciones</a></td></tr>
     <tr><td>Asistencia</td><td>Registrar la asistencia escaneando el QR del carnet con la lectora o la cámara, o buscando al alumno.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#asistencia">Asistencia</a></td></tr>
     <tr><td>Mi carnet</td><td>Mostrar tu carnet con el QR para entrar a la piscina y descargarlo en PDF.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a>, <a href="#carnet">Carnet</a></td></tr>
+    <tr><td>Mi asistencia</td><td>Ver tu asistencia del mes en el calendario.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a></td></tr>
+    <tr><td>Mi nivel</td><td>Ver tu nivel y tu progreso.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a></td></tr>
     <tr><td>Mi horario</td><td>Ver tus clases de hoy y de la semana, los alumnos de cada una y sus avisos médicos.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#entrenador">Panel del entrenador</a></td></tr>
     <tr><td>Nueva inscripción</td><td>Abrir el formulario público para inscribir a un cliente en recepción, sin los límites por conexión. Se abre en otra pestaña.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#inscripcion">Inscripción en línea</a></td></tr>
     <tr><td>Caja</td><td>Abrir la caja del día, registrar egresos y cerrarla contando el efectivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#caja">Caja</a></td></tr>
@@ -1255,18 +1274,18 @@ npm ci</code></pre>
     <tr><td>Códigos de descuento</td><td>Crear y controlar los códigos: valor, fechas, usos, planes y cuánto se descontó.</td><td><span class="rol admin">Administrador</span></td><td><a href="#descuentos">Descuentos</a></td></tr>
     <tr><td>Clases y horarios</td><td>Armar la semana: nivel, día, hora, entrenador y aforo de cada clase.</td><td><span class="rol admin">Administrador</span></td><td><a href="#clases">Clases</a></td></tr>
   </table></div>
-  <div class="consejo"><p>La tarjeta «Nueva inscripción» abre el formulario que usan los clientes desde su casa, en una pestaña nueva. Úsala en el mostrador para inscribir a alguien que llega en persona.</p></div>
+  <div class="consejo"><p>La opción «Nueva inscripción» abre el formulario que usan los clientes desde su casa, en una pestaña nueva. Úsala en el mostrador para inscribir a alguien que llega en persona.</p></div>
 
-  <h3>Cómo se ve el panel según el rol</h3>
+  <h3>Qué opciones ves según el rol</h3>
   <ul>
-    <li><span class="rol admin">Administrador</span>: todas las tarjetas, salvo «Mi carnet», «Mi horario» y «Mis pagos», que son personales.</li>
+    <li><span class="rol admin">Administrador</span>: todas las opciones, salvo las personales: «Mi carnet», «Mi asistencia», «Mi nivel», «Mi horario» y «Mis pagos».</li>
     <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Cambios de nivel, Asistencia, Nueva inscripción, Caja, Historial de caja y Restablecer contraseña.</li>
     <li><span class="rol entrenador">Entrenador</span>: Mi horario y Mis pagos.</li>
-    <li><span class="rol alumno">Alumno / apoderado</span>: arriba, su panel de consulta (datos, mensualidad, clases recuperables, progreso, fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>) y la tarjeta Mi carnet.</li>
+    <li><span class="rol alumno">Alumno / apoderado</span>: Mi carnet, Mi asistencia y Mi nivel. En el inicio, además, su panel de consulta (datos, mensualidad, clases recuperables, progreso, fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>).</li>
   </ul>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué faltan tarjetas que otra persona sí ve?</summary><div><p>Cada rol ve solo lo suyo. Mira la tabla de <a href="#roles">Roles y permisos</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué faltan opciones que otra persona sí ve?</summary><div><p>Cada rol ve solo lo suyo. Mira la tabla de <a href="#roles">Roles y permisos</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tu sesión cambió: ahora estás como…»?</summary><div><p>En otra pestaña ingresaste con otra cuenta. Haz clic en <kbd>Entendido</kbd> y revisa que estés con la persona correcta. Si no, cierra sesión e ingresa de nuevo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos abrir tu sesión»?</summary><div><p>Falló la conexión al pedir tu sesión. Haz clic en <kbd>Reintentar</kbd>.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
@@ -1417,7 +1436,7 @@ npm ci</code></pre>
 
   <h3>Entrar a la configuración</h3>
   <ol class="pasos">
-    <li>Entra a tu cuenta y, en el inicio, elige <kbd>Configuración</kbd> (<span class="ruta">Panel → Configuración</span>). Solo el administrador ve esta opción.</li>
+    <li>Entra a tu cuenta y elige <kbd>Configuración</kbd> (<span class="ruta">Menú → Configuración</span>). Solo el administrador ve esta opción.</li>
     <li>Espera a que termine de cargar. Si sale un aviso de error, haz clic en <kbd>Reintentar</kbd>.</li>
     <li>Revisa los cuatro bloques: <strong>Asistencia y mensualidades</strong>, <strong>Seguridad del inicio de sesión</strong>, <strong>Datos de pago</strong> e <strong>Identidad</strong>.</li>
   </ol>
@@ -1432,7 +1451,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Configuración</div>
+    <div class="maqueta-barra">Menú → Configuración</div>
     <div class="maqueta-cuerpo">
       <h5>Configuración</h5>
       <div class="m-aviso">Ajusta los valores de tu academia. Los cambios valen desde que los guardas y no modifican lo que ya se registró.</div>
@@ -1490,7 +1509,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Configuración</div>
+    <div class="maqueta-barra">Menú → Configuración</div>
     <div class="maqueta-cuerpo">
       <h5>Datos de pago</h5>
       <div class="m-fila">
@@ -1530,7 +1549,7 @@ npm ci</code></pre>
 
   <h3>Ver al personal</h3>
   <ol class="pasos">
-    <li>Elige <kbd>Usuarios</kbd> (<span class="ruta">Panel → Usuarios</span>). Solo el administrador la ve.</li>
+    <li>Elige <kbd>Usuarios</kbd> (<span class="ruta">Menú → Usuarios</span>). Solo el administrador la ve.</li>
     <li>Verás una tarjeta por persona con su apellido y nombre, su DNI, su rol, y cuándo ingresó por última vez («Último acceso: …»). Si nunca entró, dice «Aún no ha ingresado».</li>
     <li>Tu propia tarjeta lleva la insignia <span class="m-estado ok">Tú</span> y no tiene botones: no puedes hacer cambios sobre tu propia cuenta.</li>
   </ol>
@@ -1548,7 +1567,7 @@ npm ci</code></pre>
 
   <h3>Crear un usuario del personal</h3>
   <ol class="pasos">
-    <li>En <span class="ruta">Panel → Usuarios</span>, haz clic en <kbd>Nuevo usuario</kbd>.</li>
+    <li>En <span class="ruta">Menú → Usuarios</span>, haz clic en <kbd>Nuevo usuario</kbd>.</li>
     <li>Escribe el <strong>DNI</strong> (8 dígitos), los <strong>Nombres</strong> y los <strong>Apellidos</strong> (de 2 a 100 caracteres cada uno).</li>
     <li>Elige el <strong>Rol</strong>: <em>Administrador</em>, <em>Secretaria</em> o <em>Entrenador</em>. Por defecto sale Secretaria.</li>
     <li>Haz clic en <kbd>Crear usuario</kbd> (mientras guarda dice <kbd>Creando…</kbd>). Para salir sin crear, <kbd>Cancelar</kbd>.</li>
@@ -1556,7 +1575,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Usuarios → Nuevo usuario</div>
+    <div class="maqueta-barra">Menú → Usuarios → Nuevo usuario</div>
     <div class="maqueta-cuerpo">
       <h5>Nuevo usuario</h5>
       <div class="m-aviso">Su contraseña inicial será su DNI y tendrá que cambiarla al entrar por primera vez.</div>
@@ -1596,7 +1615,7 @@ npm ci</code></pre>
   <h3>Restablecer la contraseña de alguien por su DNI</h3>
   <p>Es la forma más rápida cuando una persona (por ejemplo, un alumno) llega al mostrador y dice que olvidó su clave. Sirve a la secretaria y al administrador.</p>
   <ol class="pasos">
-    <li>Elige <kbd>Restablecer contraseña</kbd> (<span class="ruta">Panel → Restablecer contraseña</span>).</li>
+    <li>Elige <kbd>Restablecer contraseña</kbd> (<span class="ruta">Menú → Restablecer contraseña</span>).</li>
     <li>Escribe el <strong>DNI de la persona</strong> y haz clic en <kbd>Buscar</kbd>.</li>
     <li>Aparece la persona encontrada, con su estado (Activo, Inactivo o Bloqueado), su DNI y su rol.</li>
     <li>Haz clic en <kbd>Restablecer contraseña</kbd> y confirma en la ventana.</li>
@@ -1604,7 +1623,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Restablecer contraseña</div>
+    <div class="maqueta-barra">Menú → Restablecer contraseña</div>
     <div class="maqueta-cuerpo">
       <h5>Restablecer contraseña</h5>
       <div class="m-aviso">Busca a la persona por su DNI. Al restablecer, su contraseña vuelve a ser su DNI y el sistema le pedirá cambiarla al entrar.</div>
@@ -1657,7 +1676,7 @@ npm ci</code></pre>
 
   <h3>Ver los planes</h3>
   <ol class="pasos">
-    <li>Elige <kbd>Planes</kbd> (<span class="ruta">Panel → Planes</span>). Solo el administrador la ve.</li>
+    <li>Elige <kbd>Planes</kbd> (<span class="ruta">Menú → Planes</span>). Solo el administrador la ve.</li>
     <li>Cada plan aparece en una tarjeta con su nombre, su estado, su precio («IGV incluido»), las veces por semana, las clases al mes, la duración, los días, las franjas, los niveles y sus fechas de vigencia.</li>
   </ol>
   <div class="tabla-envoltura">
@@ -1675,7 +1694,7 @@ npm ci</code></pre>
 
   <h3>Crear un plan</h3>
   <ol class="pasos">
-    <li>En <span class="ruta">Panel → Planes</span>, haz clic en <kbd>Nuevo plan</kbd>.</li>
+    <li>En <span class="ruta">Menú → Planes</span>, haz clic en <kbd>Nuevo plan</kbd>.</li>
     <li>Escribe el <strong>Nombre del plan</strong> (de 3 a 80 caracteres). No puede repetirse en tu academia.</li>
     <li>Llena <strong>Veces por semana</strong> (de 1 a 7), <strong>Clases por mes</strong> (de 1 a 31) y <strong>Duración (minutos)</strong> (de 15 a 60; viene en 60 y es solo informativa).</li>
     <li>Escribe el <strong>Precio (S/)</strong> con hasta dos decimales, por ejemplo <code>120.00</code>.</li>
@@ -1686,7 +1705,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Planes → Nuevo plan</div>
+    <div class="maqueta-barra">Menú → Planes → Nuevo plan</div>
     <div class="maqueta-cuerpo">
       <h5>Nuevo plan</h5>
       <div class="m-fila">
@@ -1742,14 +1761,14 @@ npm ci</code></pre>
 
   <h3>Ver la semana</h3>
   <ol class="pasos">
-    <li>Elige <kbd>Clases y horarios</kbd> (<span class="ruta">Panel → Clases y horarios</span>).</li>
+    <li>Elige <kbd>Clases y horarios</kbd> (<span class="ruta">Menú → Clases y horarios</span>).</li>
     <li>Verás una grilla con los siete días (columnas) y los bloques de 1 hora, de 08:00 a 20:00 (filas). Cada clase aparece en su bloque con su nivel, el entrenador y «Inscritos X / aforo».</li>
-    <li>En el celular, verás un día a la vez: usa los botones de día (Lun, Mar, Mié…) para cambiar.</li>
+    <li>En el celular, verás un día a la vez: usa los botones con el nombre de cada día (Lunes, Martes, Miércoles…) para cambiar.</li>
   </ol>
   <div class="regla"><p>Los inscritos de cada clase no cuentan las reservas vencidas ni las canceladas. En cambio, el cupo sí queda ocupado mientras el pago de una persona está pendiente de verificar, para que nadie más lo tome. Cuando la reserva vence o se cancela, el cupo vuelve a quedar libre.</p></div>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Clases y horarios</div>
+    <div class="maqueta-barra">Menú → Clases y horarios</div>
     <div class="maqueta-cuerpo">
       <h5>Clases y horarios</h5>
       <div class="m-fila"><span class="m-boton">Nueva clase</span></div>
@@ -1827,7 +1846,7 @@ npm ci</code></pre>
 
   <h3>Ver los códigos</h3>
   <ol class="pasos">
-    <li>Elige <kbd>Códigos de descuento</kbd> (<span class="ruta">Panel → Códigos de descuento</span>). Solo el administrador la ve.</li>
+    <li>Elige <kbd>Códigos de descuento</kbd> (<span class="ruta">Menú → Códigos de descuento</span>). Solo el administrador la ve.</li>
     <li>Cada código aparece en una tarjeta con su texto, su estado, la descripción, el valor («10 % de descuento» o «S/ 20.00 de descuento fijo»), sus fechas, los planes donde vale, «N de M usados», los usos con pago confirmado y lo descontado hasta ahora.</li>
     <li>Si hay más de 500 códigos, se muestran los 500 más recientes.</li>
   </ol>
@@ -1857,7 +1876,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Códigos de descuento → Nuevo código</div>
+    <div class="maqueta-barra">Menú → Códigos de descuento → Nuevo código</div>
     <div class="maqueta-cuerpo">
       <h5>Nuevo código</h5>
       <div class="m-fila">
@@ -1937,7 +1956,7 @@ npm ci</code></pre>
   <h3>Entrar al formulario</h3>
   <ol class="pasos">
     <li>El cliente abre el enlace público de la academia, que termina en <code>/a/delfines/inscripcion</code> (cambia «delfines» por el nombre corto de tu academia). La academia suele compartirlo por WhatsApp o redes.</li>
-    <li>La secretaria y el administrador entran desde el inicio del panel, con la opción <kbd>Nueva inscripción</kbd>. Se abre el mismo formulario en otra pestaña.
+    <li>La secretaria y el administrador la encuentran en el menú, como la opción <kbd>Nueva inscripción</kbd>. Se abre el mismo formulario en otra pestaña.
       <p>Desde recepción no se aplican los límites por conexión que sí tiene el cliente (ver las preguntas frecuentes).</p>
     </li>
     <li>Arriba verás «Paso 1 de 6» (o el número que corresponda) y una barra de avance. Usa <kbd>Siguiente</kbd> para avanzar y <kbd>Atrás</kbd> para corregir lo anterior.</li>
@@ -2036,8 +2055,8 @@ npm ci</code></pre>
 
   <h3>Paso «Foto (opcional)»</h3>
   <ol class="pasos">
-    <li>Pulsa <kbd>Elegir una foto</kbd> y escoge un archivo JPG o PNG de hasta 5 MB. En el celular el navegador también ofrece tomarla con la cámara.</li>
-    <li>Verás una vista previa. Puedes cambiarla con <kbd>Cambiar la foto</kbd> o quitarla con <kbd>Quitar la foto</kbd>.</li>
+    <li>Pulsa <kbd>Elegir imagen</kbd> (debajo de «Elegir una foto») y escoge un archivo JPG o PNG de hasta 5 MB. En el celular el navegador también ofrece tomarla con la cámara.</li>
+    <li>Verás una vista previa. Puedes cambiarla con <kbd>Elegir imagen</kbd> o quitarla con <kbd>Quitar la foto</kbd>.</li>
     <li>Pulsa <kbd>Siguiente</kbd>. Si no quieres poner foto, pasa de largo.</li>
   </ol>
   <p>La foto es para el carnet. Si el archivo no sirve, la pantalla dice «La foto debe ser un archivo JPG o PNG.» o «La foto pesa más de 5 MB. Elige una más liviana.»</p>
@@ -2190,7 +2209,7 @@ npm ci</code></pre>
     <li>Escribe el <strong>Número de operación</strong>. Lo ves en el comprobante.</li>
     <li>Revisa el <strong>Monto pagado (S/)</strong>. Viene con el total a pagar y debe ser igual a él.</li>
     <li>Elige la <strong>Fecha de la operación</strong>. No puede ser posterior a hoy ni anterior al día en que hiciste la solicitud.</li>
-    <li>Pulsa <kbd>Elegir una foto</kbd> (la etiqueta del campo es «Imagen del comprobante (cámara o galería)») y escoge la imagen: JPG o PNG de hasta 5 MB. La puedes cambiar o quitar.</li>
+    <li>Pulsa <kbd>Elegir imagen</kbd> (la etiqueta del campo es «Imagen del comprobante (cámara o galería)») y escoge la imagen: JPG o PNG de hasta 5 MB. La puedes cambiar o quitar.</li>
     <li>Pulsa <kbd>Enviar comprobante</kbd>. Si algo falla, el botón cambia a <kbd>Reintentar el envío</kbd>.</li>
   </ol>
   <figure class="maqueta">
@@ -2210,7 +2229,7 @@ npm ci</code></pre>
         <label class="m-campo"><span>Monto pagado (S/)</span><span>120.00</span></label>
         <label class="m-campo"><span>Fecha de la operación</span><span>07/12/2026</span></label>
       </div>
-      <div class="m-fila"><span class="m-boton suave">Elegir una foto</span> <span class="m-boton">Enviar comprobante</span></div>
+      <div class="m-fila"><span class="m-boton suave">Elegir imagen</span> <span class="m-boton">Enviar comprobante</span></div>
     </div>
     <figcaption>El número de operación y el monto deben coincidir con lo que dice tu comprobante. Si pagaste otro monto, el sistema no lo acepta.</figcaption>
   </figure>
@@ -2221,7 +2240,7 @@ npm ci</code></pre>
   <h3>Subir o cambiar la foto del carnet</h3>
   <p>En «Foto del carnet» ves una etiqueta «Foto pendiente» o «Foto cargada». Está disponible mientras la solicitud esté en «Pendiente de pago», «Comprobante en revisión» o «Pago rechazado».</p>
   <ol class="pasos">
-    <li>Pulsa <kbd>Elegir una foto</kbd> (si ya hay una, <kbd>Elegir otra foto</kbd>) y escoge un JPG o PNG de hasta 5 MB.</li>
+    <li>Pulsa <kbd>Elegir imagen</kbd> (debajo de «Elegir una foto», o «Elegir otra foto» si ya hay una) y escoge un JPG o PNG de hasta 5 MB.</li>
     <li>Pulsa <kbd>Subir foto</kbd> (o <kbd>Cambiar foto</kbd> si ya había una).</li>
   </ol>
   <div class="regla"><p>La foto es opcional. Cuando el pago se confirma, la foto ya no se puede cambiar desde esta página: «Esta solicitud ya no admite cambios: la foto ya no se puede cambiar.» Después la cambia la secretaria.</p></div>
@@ -2248,17 +2267,17 @@ npm ci</code></pre>
   <h2><span class="icono">📋</span> Solicitudes de inscripción</h2>
   <p class="resumen">Es la lista de todo lo que enviaron los clientes. Desde aquí la secretaria cobra en efectivo, aplica códigos, agrega la foto, cancela solicitudes y, si es administrador, ajusta el monto.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador (además puede ajustar el monto)</span></div>
-  <p>Se abre desde el inicio del panel, en <span class="ruta">Panel → Solicitudes de inscripción</span>.</p>
+  <p>Se abre con <span class="ruta">Menú → Solicitudes de inscripción</span>.</p>
 
   <h3>Ver y filtrar la lista</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Solicitudes de inscripción</span>.</li>
+    <li>Entra a <span class="ruta">Menú → Solicitudes de inscripción</span>.</li>
     <li>Elige un filtro: <kbd>Activas</kbd> (la que aparece al entrar), <kbd>Vencidas</kbd>, <kbd>Canceladas</kbd>, <kbd>Confirmadas</kbd> o <kbd>Todas</kbd>.</li>
     <li>Cada solicitud es una tarjeta con código, nombre, DNI, teléfono (se puede tocar para llamar), plan, mes y clases, días y horas, total, hasta cuándo está reservada, descuento, ajuste, pago y cuándo se creó.</li>
   </ol>
   <p>Si no hay solicitudes en el filtro, la pantalla dice «No hay solicitudes activas.» (o vencidas, canceladas, confirmadas) o «Todavía no hay solicitudes.». Si hay muchas, se muestran las más recientes.</p>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Solicitudes de inscripción</div>
+    <div class="maqueta-barra">Menú → Solicitudes de inscripción</div>
     <div class="maqueta-cuerpo">
       <h5>Solicitudes de inscripción</h5>
       <div class="m-fila"><span class="m-boton">Activas</span> <span class="m-boton suave">Vencidas</span> <span class="m-boton suave">Canceladas</span> <span class="m-boton suave">Confirmadas</span> <span class="m-boton suave">Todas</span></div>
@@ -2291,7 +2310,7 @@ npm ci</code></pre>
     <li>Aparece «Cobro registrado» con el monto y el número de ticket. Pulsa <kbd>Imprimir ticket</kbd> para darle el comprobante al cliente, o <kbd>Cerrar</kbd>.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Solicitudes de inscripción → Cobrar en efectivo</div>
+    <div class="maqueta-barra">Menú → Solicitudes de inscripción → Cobrar en efectivo</div>
     <div class="maqueta-cuerpo">
       <h5>Cobrar en efectivo: AQ-7F3K9X</h5>
       <p>Cliente: Mateo Rojas · Plan: Plan Delfín 2x</p>
@@ -2365,16 +2384,16 @@ npm ci</code></pre>
   <h2><span class="icono">💳</span> Verificación de pagos</h2>
   <p class="resumen">Es la bandeja donde la secretaria revisa los comprobantes de Yape y transferencia. Compara la imagen y el número de operación con su Yape o su banco, y aprueba o rechaza cada pago.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador</span></div>
-  <p>Se abre desde el inicio del panel, en <span class="ruta">Panel → Pagos por verificar</span>. Muestra los comprobantes de las inscripciones, y también los de renovaciones y de clases particulares que registró recepción.</p>
+  <p>Se abre con <span class="ruta">Menú → Pagos por verificar</span>. Muestra los comprobantes de las inscripciones, y también los de renovaciones y de clases particulares que registró recepción.</p>
 
   <h3>Revisar la bandeja</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Pagos por verificar</span>. Pulsa <kbd>Actualizar</kbd> para traer lo más reciente.</li>
+    <li>Entra a <span class="ruta">Menú → Pagos por verificar</span>. Pulsa <kbd>Actualizar</kbd> para traer lo más reciente.</li>
     <li>Cada tarjeta muestra: el código de la solicitud (o «Renovación de …» o «Clase particular …»), el nombre, el método (Yape o Transferencia), el <strong>Monto</strong>, el descuento si lo hay, el <strong>N.º de operación</strong>, el DNI, el mes, la <strong>Fecha de la operación</strong> y cuándo se <strong>Enviado</strong>.</li>
     <li>Si no hay nada, dice «No hay comprobantes por verificar.»</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Pagos por verificar</div>
+    <div class="maqueta-barra">Menú → Pagos por verificar</div>
     <div class="maqueta-cuerpo">
       <h5>Pagos por verificar</h5>
       <table class="m-tabla">
@@ -2407,7 +2426,7 @@ npm ci</code></pre>
     <li>Sale «Pago aprobado» con el monto y el número de ticket. Pulsa <kbd>Imprimir ticket</kbd> o <kbd>Cerrar</kbd>.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Pagos por verificar → Aprobar el pago</div>
+    <div class="maqueta-barra">Menú → Pagos por verificar → Aprobar el pago</div>
     <div class="maqueta-cuerpo">
       <h5>Aprobar el pago: AQ-7F3K9X</h5>
       <p>Cliente: Mateo Rojas · Yape · Operación 12345678 del 07/12/2026</p>
@@ -2440,7 +2459,7 @@ npm ci</code></pre>
     <li>Se abre <code>/panel/pagos/…/ticket</code> con «Ticket N.º …». Pulsa <kbd>Imprimir</kbd> para mandarlo a la impresora.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Pagos → Ticket</div>
+    <div class="maqueta-barra">Menú → Pagos por verificar → Ticket</div>
     <div class="maqueta-cuerpo">
       <h5>Ticket N.º 142</h5>
       <p>Academia Delfines · 07/12/2026 15:20 (hora de Lima)</p>
@@ -2485,7 +2504,7 @@ npm ci</code></pre>
 
   <h3>Abrir la caja del día</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Caja</span>. La pantalla se llama «Caja del día».</li>
+    <li>Entra a <span class="ruta">Menú → Caja</span>. La pantalla se llama «Caja del día».</li>
     <li>Si todavía no hay caja de hoy, verás el cuadro «Abrir caja» con el texto «Todavía no abriste la caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.»</li>
     <li>Escribe el efectivo con el que empiezas en <strong>Monto inicial (S/)</strong>. Puede ser 0.
       <p>Usa hasta dos decimales, por ejemplo <code>50.00</code>. El máximo es S/ 99999.99.</p>
@@ -2494,7 +2513,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Caja</div>
+    <div class="maqueta-barra">Menú → Caja</div>
     <div class="maqueta-cuerpo">
       <h5>Caja del día</h5>
       <div class="m-aviso">Todavía no abriste la caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.</div>
@@ -2518,7 +2537,7 @@ npm ci</code></pre>
   </ul>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Caja</div>
+    <div class="maqueta-barra">Menú → Caja</div>
     <div class="maqueta-cuerpo">
       <h5>Caja del 07/12/2026 <span class="m-estado ok">Abierta</span></h5>
       <div class="m-fila">
@@ -2550,7 +2569,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Caja → Registrar egreso</div>
+    <div class="maqueta-barra">Menú → Caja → Registrar egreso</div>
     <div class="maqueta-cuerpo">
       <h5>Registrar egreso</h5>
       <p>El egreso sale del efectivo de la caja. Efectivo disponible: <strong>S/ 138.00</strong>.</p>
@@ -2577,7 +2596,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Caja → Cerrar caja</div>
+    <div class="maqueta-barra">Menú → Caja → Cerrar caja</div>
     <div class="maqueta-cuerpo">
       <h5>Cerrar caja</h5>
       <p>Efectivo esperado en el cajón: <strong>S/ 118.00</strong><br>Yape esperado: S/ 88.00. Transferencia esperada: S/ 0.00. No suman al efectivo.</p>
@@ -2622,7 +2641,7 @@ npm ci</code></pre>
   <p>Cobrar en efectivo (inscripciones, <a href="#mensualidades">renovaciones</a>, clases particulares) exige una <strong>caja de hoy abierta</strong>. Según el caso, el sistema te dice:</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Mensaje</th><th>Qué hacer</th></tr>
-    <tr><td>Abre la caja antes de cobrar.</td><td>Aún no abriste la caja de hoy: ve a <span class="ruta">Panel → Caja</span> y haz clic en <kbd>Abrir caja</kbd>. En las pantallas de cobro hay un botón <kbd>Ir a la caja</kbd>.</td></tr>
+    <tr><td>Abre la caja antes de cobrar.</td><td>Aún no abriste la caja de hoy: ve a <span class="ruta">Menú → Caja</span> y haz clic en <kbd>Abrir caja</kbd>. En las pantallas de cobro hay un botón <kbd>Ir a la caja</kbd>.</td></tr>
     <tr><td>La caja de hoy ya se cerró: el administrador puede reabrirla.</td><td>Pídele al administrador que la reabra.</td></tr>
     <tr><td>La caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.</td><td>Hay una caja vieja sin cerrar: ciérrala primero y abre la de hoy.</td></tr>
   </table></div>
@@ -2647,7 +2666,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «La caja de hoy ya se cerró. Pide al administrador que la reabra para seguir cobrando.»?</summary><div><p>Cerraste la caja y luego llegó un cobro. Solo el administrador puede reabrirla.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese envío ya se había registrado con otros datos. Actualizamos la caja: revisa cómo quedó.»?</summary><div><p>El mismo envío ya se había guardado antes, con otros datos. Mira la caja actualizada para ver qué quedó registrado y no repitas la operación a ciegas.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar la caja. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión un momento. Espera unos segundos o recarga la página. Si sale «No se pudo cargar la caja», usa el botón <kbd>Reintentar</kbd>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja ya no existe o no es de tu academia. Actualizamos la pantalla.»?</summary><div><p>La caja que mirabas ya no está disponible para ti. Actualizamos la pantalla; vuelve a empezar desde <span class="ruta">Panel → Caja</span>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La caja ya no existe o no es de tu academia. Actualizamos la pantalla.»?</summary><div><p>La caja que mirabas ya no está disponible para ti. Actualizamos la pantalla; vuelve a empezar desde <span class="ruta">Menú → Caja</span>.</p></div></details>
 
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
@@ -2661,7 +2680,7 @@ npm ci</code></pre>
 
   <h3>Buscar cajas por fechas</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Historial de caja</span>. La pantalla se llama «Historial de caja».</li>
+    <li>Entra a <span class="ruta">Menú → Historial de caja</span>. La pantalla se llama «Historial de caja».</li>
     <li>En el cuadro de filtro, elige <strong>Desde</strong> y <strong>Hasta</strong>.
       <p>Si dejas las fechas vacías, se muestran los últimos 31 días. Puedes pedir hasta 366 días.</p>
     </li>
@@ -2669,7 +2688,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Historial de caja</div>
+    <div class="maqueta-barra">Menú → Historial de caja</div>
     <div class="maqueta-cuerpo">
       <h5>Historial de caja</h5>
       <div class="m-fila">
@@ -2722,14 +2741,14 @@ npm ci</code></pre>
   <h3>Reabrir una caja cerrada (solo administrador)</h3>
   <p>Se usa cuando después de cerrar hay que seguir cobrando o corregir el conteo.</p>
   <ol class="pasos">
-    <li>Abre el detalle de la caja cerrada (o, si es la de hoy, entra a <span class="ruta">Panel → Caja</span>).</li>
+    <li>Abre el detalle de la caja cerrada (o, si es la de hoy, entra a <span class="ruta">Menú → Caja</span>).</li>
     <li>Haz clic en <kbd>Reabrir caja</kbd>. Se abre la ventana «Reabrir caja» con el texto «Vas a reabrir la caja del dd/mm/aaaa…».</li>
     <li>Escribe el <strong>Motivo de la reapertura</strong> (de 3 a 200 caracteres). Queda registrado en la auditoría.</li>
     <li>Haz clic en <kbd>Reabrir caja</kbd>. Verás «Caja reabierta. Ya admite egresos y cobros.»</li>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Historial de caja → Detalle de la caja</div>
+    <div class="maqueta-barra">Menú → Historial de caja → Detalle de la caja</div>
     <div class="maqueta-cuerpo">
       <h5>Reabrir caja</h5>
       <p>Vas a reabrir la caja del 05/12/2026. Volverá a admitir egresos y cobros. El cierre anterior queda guardado con tu motivo.</p>
@@ -2758,7 +2777,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «No se encontró la caja. Puede que no exista o que no tengas acceso a ella.»?</summary><div><p>El enlace es de una caja que no existe o que no es de tu alcance. Vuelve al historial con «← Volver al historial de caja».</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No se pudo generar el PDF. Inténtalo de nuevo.»?</summary><div><p>Falló la preparación del archivo. Haz clic otra vez en <kbd>Descargar PDF</kbd>. Si dice «Hay muchas descargas de PDF en curso. Espera un momento e inténtalo de nuevo.», espera unos segundos.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No se encontró el cierre»?</summary><div><p>Ese cierre ya no está disponible. Actualiza la página y vuelve a intentar.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Hay otra caja abierta, la del dd/mm/aaaa. Ciérrala antes de reabrir esta.»?</summary><div><p>Solo puede haber una caja abierta. Ve a <span class="ruta">Panel → Caja</span>, ciérrala y luego reabre la que querías.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Hay otra caja abierta, la del dd/mm/aaaa. Ciérrala antes de reabrir esta.»?</summary><div><p>Solo puede haber una caja abierta. Ve a <span class="ruta">Menú → Caja</span>, ciérrala y luego reabre la que querías.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar el historial. Lo que ves puede estar desactualizado.»?</summary><div><p>Se cortó la conexión. Vuelve a hacer clic en <kbd>Filtrar</kbd>. Si el historial no cargó, usa <kbd>Reintentar</kbd>.</p></div></details>
 
   <p>Para abrir y cerrar la caja de hoy, mira <a href="#caja">Caja del día</a>.</p>
@@ -2781,7 +2800,7 @@ npm ci</code></pre>
 
   <h3>Ver el listado de mensualidades</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Mensualidades</span>. Arriba dice «Mira quién está al día, por vencer, vencido o con un pago por verificar. Entra a un alumno para renovar su mensualidad.»</li>
+    <li>Entra a <span class="ruta">Menú → Mensualidades</span>. Arriba dice «Mira quién está al día, por vencer, vencido o con un pago por verificar. Entra a un alumno para renovar su mensualidad.»</li>
     <li>Usa los filtros que necesites:
       <ul>
         <li><strong>Mes</strong>: el mes en curso y los 11 anteriores.</li>
@@ -2797,7 +2816,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Mensualidades</div>
+    <div class="maqueta-barra">Menú → Mensualidades</div>
     <div class="maqueta-cuerpo">
       <h5>Mensualidades</h5>
       <div class="m-fila">
@@ -2823,7 +2842,7 @@ npm ci</code></pre>
   <div class="atencion"><p>Si hay más de 500 alumnos con los filtros elegidos, el sistema avisa: «Hay más de 500 alumnos con estos filtros y se muestran los primeros 500.» Usa los filtros para acotar la lista.</p></div>
 
   <h3>Ver el estado y las clases restantes de un alumno</h3>
-  <p>En la ficha del alumno (<span class="ruta">Panel → Alumnos y carnets</span>, o desde la tarjeta del listado) está la sección <strong>Mensualidad</strong>. Muestra:</p>
+  <p>En la ficha del alumno (<span class="ruta">Menú → Alumnos y carnets</span>, o desde la tarjeta del listado) está la sección <strong>Mensualidad</strong>. Muestra:</p>
   <ul>
     <li><strong>Estado del alumno</strong>: Activo, Vencido o Inactivo.</li>
     <li><strong>Estado de la mensualidad</strong>: con su etiqueta y «Mensualidad de diciembre de 2026 · Usó 4 de 12 clases». Si está vencido, dice «Su última mensualidad fue la de …».</li>
@@ -2849,7 +2868,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Alumnos → Lucía Quispe → Renovar la mensualidad</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe → Renovar la mensualidad</div>
     <div class="maqueta-cuerpo">
       <h5>Renovar la mensualidad</h5>
       <p>Alumno: <strong>Lucía Quispe</strong></p>
@@ -2890,7 +2909,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Alumnos → Mateo Rojas → Cambiar horario</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Mateo Rojas → Cambiar horario</div>
     <div class="maqueta-cuerpo">
       <h5>Cambiar horario</h5>
       <p>Mensualidad de diciembre de 2026 · Plan 2 veces por semana<br>Horario actual: Lunes 08:00 a 09:00 · Miércoles 08:00 a 09:00.</p>
@@ -2933,7 +2952,7 @@ npm ci</code></pre>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Abre la caja antes de cobrar.»?</summary><div><p>No hay caja de hoy abierta. Haz clic en <kbd>Ir a la caja</kbd> y abre la caja. Si dice «La caja de hoy ya se cerró: el administrador puede reabrirla», pídele que la reabra. Mira <a href="#caja">Caja del día</a>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Se quedó una caja de otro día sin cerrar. Ciérrala en <span class="ruta">Panel → Caja</span> y abre la de hoy.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Se quedó una caja de otro día sin cerrar. Ciérrala en <span class="ruta">Menú → Caja</span> y abre la de hoy.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Alguna de las clases elegidas se llenó mientras elegías. Quitamos esas clases: elige otra opción.»?</summary><div><p>Otra persona tomó el último cupo mientras tú elegías. Elige otra clase con cupo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno ya tiene la mensualidad de ese mes, pagada o por verificar.»?</summary><div><p>Ya se había renovado ese mes. No cobres otra vez: revisa la ficha del alumno.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese mes no se puede renovar ahora»?</summary><div><p>Solo se puede renovar el mes en curso (si el alumno no lo tiene) y, durante la ventana, el mes siguiente. El mensaje te dice qué meses están permitidos.</p></div></details>
@@ -2956,14 +2975,14 @@ npm ci</code></pre>
 
   <h3>Buscar a un alumno</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Alumnos y carnets</span>.</li>
+    <li>Entra a <span class="ruta">Menú → Alumnos y carnets</span>.</li>
     <li>Escribe en <kbd>Buscar por DNI o nombre</kbd> el DNI completo (8 dígitos) o parte del nombre o del apellido.
       <p>Debajo del campo verás la ayuda: «Escribe al menos 3 letras o los 8 dígitos del DNI.»</p></li>
     <li>Haz clic en <kbd>Buscar</kbd> (o pulsa Enter). Mientras busca, el botón dice «Buscando…».</li>
     <li>Haz clic en la tarjeta del alumno que buscas para abrir su página.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Alumnos y carnets</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets</div>
     <div class="maqueta-cuerpo">
       <h5>Alumnos y carnets</h5>
       <div class="m-fila">
@@ -3008,13 +3027,13 @@ npm ci</code></pre>
   <h3>Leer la ficha del alumno</h3>
   <p>La sección <kbd>Ficha</kbd> es solo para leer: no tiene botones para editar. Si un dato está mal, corrígelo según lo que te indique el administrador. Si un dato no existe, la pantalla dice «Sin datos registrados».</p>
   <ol class="pasos">
-    <li>Abre al alumno desde <span class="ruta">Panel → Alumnos y carnets</span>.</li>
+    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span>.</li>
     <li>Baja hasta la sección <kbd>Ficha</kbd>. Primero aparece el recuadro amarillo <kbd>Datos médicos</kbd>.</li>
     <li>Más abajo están <kbd>Datos personales</kbd> y, si el alumno es menor, <kbd>Apoderado</kbd>.</li>
     <li>Para llamar, haz clic en un teléfono: en el celular abre la llamada.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Alumnos y carnets → Lucía Quispe → Ficha</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe → Ficha</div>
     <div class="maqueta-cuerpo">
       <h5>Ficha</h5>
       <div class="m-aviso">Datos médicos<br>Alergias: Penicilina · Enfermedades: Asma leve · Medicamentos: Sin datos registrados<br>Tipo de sangre: O+ · Seguro: Seguro de ejemplo<br>Contacto de emergencia: Rosa Quispe · 987 654 321</div>
@@ -3044,9 +3063,9 @@ npm ci</code></pre>
   <div class="tabla-envoltura">
     <table class="tabla">
       <tr><th>Rol</th><th>Ve la ficha de…</th><th>Desde dónde</th></tr>
-      <tr><td><span class="rol admin">Administrador</span></td><td>Todos los alumnos de la academia</td><td><span class="ruta">Panel → Alumnos y carnets</span></td></tr>
-      <tr><td><span class="rol secretaria">Secretaria</span></td><td>Todos los alumnos de la academia</td><td><span class="ruta">Panel → Alumnos y carnets</span></td></tr>
-      <tr><td><span class="rol entrenador">Entrenador</span></td><td>Solo los alumnos de sus clases, en solo lectura</td><td><span class="ruta">Panel → Mi horario</span>. Ver <a href="#entrenador">Panel del entrenador</a></td></tr>
+      <tr><td><span class="rol admin">Administrador</span></td><td>Todos los alumnos de la academia</td><td><span class="ruta">Menú → Alumnos y carnets</span></td></tr>
+      <tr><td><span class="rol secretaria">Secretaria</span></td><td>Todos los alumnos de la academia</td><td><span class="ruta">Menú → Alumnos y carnets</span></td></tr>
+      <tr><td><span class="rol entrenador">Entrenador</span></td><td>Solo los alumnos de sus clases, en solo lectura</td><td><span class="ruta">Menú → Mi horario</span>. Ver <a href="#entrenador">Panel del entrenador</a></td></tr>
       <tr><td><span class="rol alumno">Alumno o apoderado</span></td><td>No ve la ficha: ve su propio <a href="#mi-panel">panel</a></td><td><span class="ruta">Panel</span></td></tr>
     </table>
   </div>
@@ -3069,13 +3088,13 @@ npm ci</code></pre>
 
   <h3>Ver y descargar el carnet de un alumno</h3>
   <ol class="pasos">
-    <li>Abre al alumno desde <span class="ruta">Panel → Alumnos y carnets</span> (mira <a href="#alumnos">Alumnos y ficha</a>).</li>
+    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> (mira <a href="#alumnos">Alumnos y ficha</a>).</li>
     <li>El carnet aparece arriba, con el título «Carnet de alumno» y el nombre de la academia.</li>
     <li>Haz clic en <kbd>Descargar PDF</kbd>. El botón dice «Preparando el PDF…» unos segundos.</li>
     <li>Imprime el PDF en papel y entrégalo al alumno.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Alumnos y carnets → Lucía Quispe</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe</div>
     <div class="maqueta-cuerpo">
       <h5>Carnet del alumno</h5>
       <table class="m-tabla">
@@ -3108,7 +3127,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>En la página del alumno, haz clic en <kbd>Agregar foto</kbd> (si no tiene) o <kbd>Cambiar foto</kbd> (si ya tiene).</li>
     <li>Se abre un cuadro con el nombre del alumno. Elige cómo poner la foto:
-      <p><kbd>Elegir un archivo</kbd>: se muestra el selector. Escoge la foto, mira la «Vista previa de la foto elegida» y haz clic en <kbd>Guardar foto</kbd>. Con <kbd>Quitar la foto</kbd> eliges otra.</p>
+      <p><kbd>Elegir un archivo</kbd>: se muestra el botón <kbd>Elegir imagen</kbd>. Escoge la foto, mira la «Vista previa de la foto elegida» y haz clic en <kbd>Guardar foto</kbd>. Con <kbd>Quitar la foto</kbd> eliges otra.</p>
       <p><kbd>Usar la cámara</kbd>: el navegador te pide permiso para la cámara. Haz clic en <kbd>Tomar foto</kbd>, revisa cómo salió y haz clic en <kbd>Usar esta foto</kbd> (o <kbd>Volver a tomar</kbd> si no te gustó).</p></li>
     <li>Al terminar, la página dice «Se guardó la foto del alumno.» y el carnet ya muestra la foto nueva.</li>
   </ol>
@@ -3118,7 +3137,7 @@ npm ci</code></pre>
       <h5>Agregar foto</h5>
       <div class="m-fila">Alumno: <strong>Lucía Quispe</strong></div>
       <div class="m-fila"><span class="m-boton">Elegir un archivo</span> <span class="m-boton suave">Usar la cámara</span></div>
-      <div class="m-fila"><label class="m-campo"><span>Elegir una foto</span><span>lucia.jpg</span></label></div>
+      <div class="m-fila"><span class="m-boton">Elegir imagen</span> <span>lucia.jpg</span></div>
       <div class="m-fila"><span class="m-boton">Guardar foto</span> <span class="m-boton suave">Volver</span></div>
     </div>
     <figcaption>Dos caminos: un archivo del equipo o la cámara. El botón <kbd>Guardar foto</kbd> se activa cuando ya elegiste una foto válida.</figcaption>
@@ -3128,7 +3147,7 @@ npm ci</code></pre>
 
   <h3>Regenerar el QR (carnet perdido o QR compartido)</h3>
   <ol class="pasos">
-    <li>Abre al alumno en <span class="ruta">Panel → Alumnos y carnets</span>.</li>
+    <li>Abre al alumno en <span class="ruta">Menú → Alumnos y carnets</span>.</li>
     <li>Haz clic en <kbd>Regenerar QR</kbd>. Se abre el cuadro <kbd>Regenerar el QR</kbd> con el aviso amarillo.</li>
     <li>Escribe el <kbd>Motivo</kbd> (de 3 a 200 caracteres). Por ejemplo: «Perdió el carnet» o «Se compartió el QR».</li>
     <li>Haz clic en <kbd>Regenerar el QR</kbd>. El botón dice «Regenerando…» mientras trabaja.</li>
@@ -3151,7 +3170,7 @@ npm ci</code></pre>
 
   <h3>El alumno ve su propio carnet</h3>
   <ol class="pasos">
-    <li>El alumno (o su apoderado) entra a su cuenta y, en el inicio, elige <span class="ruta">Panel → Mi carnet</span>.</li>
+    <li>El alumno (o su apoderado) entra a su cuenta y elige <span class="ruta">Menú → Mi carnet</span>.</li>
     <li>Ve su carnet con el QR grande, listo para mostrar en la entrada de la piscina desde el celular.</li>
     <li>Con <kbd>Descargar PDF</kbd> lo guarda o lo imprime.</li>
   </ol>
@@ -3182,14 +3201,14 @@ npm ci</code></pre>
 
   <h3>Marcar la asistencia con el QR</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Asistencia</span>. Por defecto está activo el modo <kbd>Escanear</kbd>.</li>
+    <li>Entra a <span class="ruta">Menú → Asistencia</span>. Por defecto está activo el modo <kbd>Escanear</kbd>.</li>
     <li>Con lectora USB: el cursor ya está en el campo <kbd>Lectora de QR</kbd>. Acerca el QR del carnet a la lectora y espera el pitido. La lectora escribe el código y lo envía sola.
       <p>Si la lectora no escribe, haz clic dentro del campo <kbd>Lectora de QR</kbd> y vuelve a leer.</p></li>
     <li>Con cámara: haz clic en <kbd>Usar la cámara</kbd>, permite el acceso en el navegador y acerca el QR a la cámara. Para terminar, haz clic en <kbd>Apagar la cámara</kbd>.</li>
     <li>Mira el resultado debajo del campo: una tarjeta verde, roja o amarilla con la foto del alumno, su nombre y su nivel.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Asistencia</div>
+    <div class="maqueta-barra">Menú → Asistencia</div>
     <div class="maqueta-cuerpo">
       <h5>Asistencia</h5>
       <div class="m-fila"><span class="m-boton">Escanear</span> <span class="m-boton suave">Buscar alumno</span></div>
@@ -3228,13 +3247,13 @@ npm ci</code></pre>
   <h3>Marcar la asistencia buscando al alumno</h3>
   <p>Úsalo cuando el alumno olvidó su carnet, el QR no se lee o no hay lectora ni cámara.</p>
   <ol class="pasos">
-    <li>En <span class="ruta">Panel → Asistencia</span>, haz clic en <kbd>Buscar alumno</kbd>.</li>
+    <li>En <span class="ruta">Menú → Asistencia</span>, haz clic en <kbd>Buscar alumno</kbd>.</li>
     <li>Escribe el DNI o parte del nombre en <kbd>Buscar por DNI o nombre</kbd> y haz clic en <kbd>Buscar</kbd>.</li>
     <li>En la tarjeta del alumno correcto, haz clic en <kbd>Registrar asistencia</kbd>.</li>
     <li>Mira la tarjeta de resultado, que aparece arriba de la búsqueda. «Registrando asistencia…» indica que está trabajando.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Asistencia → Buscar alumno</div>
+    <div class="maqueta-barra">Menú → Asistencia → Buscar alumno</div>
     <div class="maqueta-cuerpo">
       <h5>Asistencia</h5>
       <div class="m-fila"><span class="m-boton suave">Escanear</span> <span class="m-boton">Buscar alumno</span></div>
@@ -3253,7 +3272,7 @@ npm ci</code></pre>
   <h3>Registrar una asistencia posterior</h3>
   <p>Sirve cuando el alumno sí vino a su clase pero no se pudo marcar a tiempo (por ejemplo, no se leyó su QR en la puerta). Solo el administrador y la secretaria lo pueden hacer.</p>
   <ol class="pasos">
-    <li>Abre al alumno en <span class="ruta">Panel → Alumnos y carnets</span> y baja a la sección <kbd>Asistencia</kbd>.</li>
+    <li>Abre al alumno en <span class="ruta">Menú → Alumnos y carnets</span> y baja a la sección <kbd>Asistencia</kbd>.</li>
     <li>Deja elegido el mes en curso en <kbd>Mes</kbd>. El botón <kbd>Registrar asistencia posterior</kbd> solo aparece en el mes en curso.</li>
     <li>Haz clic en <kbd>Registrar asistencia posterior</kbd>. Se abre el cuadro <kbd>Registrar asistencia posterior</kbd>.</li>
     <li>En <kbd>Día de la clase</kbd> elige una de sus faltas (por ejemplo «Vie 13/11 · 18:00 a 19:00 (falta)») u <kbd>Otro día de este mes</kbd>. Con «Otro día de este mes» escribe la <kbd>Fecha de la clase</kbd>.</li>
@@ -3279,7 +3298,7 @@ npm ci</code></pre>
 
   <h3>Consultar la asistencia y las faltas del mes</h3>
   <ol class="pasos">
-    <li>Abre al alumno en <span class="ruta">Panel → Alumnos y carnets</span> y baja a la sección <kbd>Asistencia</kbd>.</li>
+    <li>Abre al alumno en <span class="ruta">Menú → Alumnos y carnets</span> y baja a la sección <kbd>Asistencia</kbd>.</li>
     <li>En <kbd>Mes</kbd>, elige el mes en curso o el anterior.</li>
     <li>Arriba verás los totales <kbd>Puntual</kbd>, <kbd>Tarde</kbd>, <kbd>Faltas</kbd> y <kbd>Clases restantes</kbd>. Abajo, cada día con su etiqueta y la hora de llegada.</li>
   </ol>
@@ -3441,7 +3460,7 @@ npm ci</code></pre>
 
   <h3>Evaluar a un alumno en el mes</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Mi horario</span> y abre una de tus clases.</li>
+    <li>Entra a <span class="ruta">Menú → Mi horario</span> y abre una de tus clases.</li>
     <li>Haz clic en el nombre del alumno para abrir su ficha (<span class="ruta">/panel/mis-alumnos/…</span>).</li>
     <li>En la sección <strong>Progreso</strong>, haz clic en <kbd>Evaluar</kbd> seguido del mes en curso (por ejemplo «Evaluar diciembre de 2026»).
       <p>Si ya evaluaste ese mes, el botón dice <kbd>Corregir la evaluación de …</kbd>.</p></li>
@@ -3452,7 +3471,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Mis alumnos → Evaluación</div>
+    <div class="maqueta-barra">Menú → Mi horario → Mateo Rojas → Evaluación</div>
     <div class="maqueta-cuerpo">
       <h5>Evaluación de diciembre de 2026</h5>
       <p>Alumno: <strong>Mateo Rojas</strong></p>
@@ -3508,14 +3527,14 @@ npm ci</code></pre>
 
   <h3>Aprobar o rechazar un cambio de nivel (recepción)</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Cambios de nivel</span>. Aparecen las recomendaciones pendientes, de la más antigua a la más nueva. Usa <kbd>Actualizar</kbd> para volver a cargar la lista.</li>
-    <li>Cada tarjeta muestra el alumno, el cambio (por ejemplo «Básico → Intermedio»), <em>Recomendado por</em>, <em>Fecha</em> y <em>Motivo</em>. <kbd>Ver ficha</kbd> abre la ficha del alumno por si quieres ver más antes de decidir.</li>
+    <li>Entra a <span class="ruta">Menú → Cambios de nivel</span>. Aparecen las recomendaciones pendientes, de la más antigua a la más nueva. Usa <kbd>Actualizar</kbd> para volver a cargar la lista.</li>
+    <li>Cada tarjeta muestra el alumno, el cambio (por ejemplo «Básico → Intermedio»), <em>Recomendado por</em>, <em>Fecha</em> y <em>Motivo</em>. <kbd>Ver la ficha</kbd> abre la ficha del alumno por si quieres ver más antes de decidir.</li>
     <li>Para aprobar, haz clic en <kbd>Aprobar</kbd>. El alumno pasa al nivel propuesto y verás «El nivel de … ahora es …». Sus clases de este mes no cambian.</li>
     <li>Para rechazar, haz clic en <kbd>Rechazar</kbd>, escribe el <em>Motivo del rechazo</em> (de 3 a 200 caracteres) y confirma con <kbd>Rechazar la recomendación</kbd>. El nivel del alumno sigue igual.</li>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Cambios de nivel</div>
+    <div class="maqueta-barra">Menú → Cambios de nivel</div>
     <div class="maqueta-cuerpo">
       <h5>Cambios de nivel</h5>
       <div class="m-fila"><span class="m-boton suave">Actualizar</span></div>
@@ -3526,7 +3545,7 @@ npm ci</code></pre>
         <tr><th>Fecha</th><td>05/12/2026 10:15</td></tr>
         <tr><th>Motivo</th><td>Domina el crol y la respiración</td></tr>
       </table>
-      <div class="m-fila"><span class="m-boton suave">Ver ficha</span> <span class="m-boton suave">Rechazar</span> <span class="m-boton">Aprobar</span></div>
+      <div class="m-fila"><span class="m-boton suave">Ver la ficha</span> <span class="m-boton suave">Rechazar</span> <span class="m-boton">Aprobar</span></div>
     </div>
     <figcaption>Una tarjeta de la bandeja. Decide con «Aprobar» o «Rechazar».</figcaption>
   </figure>
@@ -3556,7 +3575,7 @@ npm ci</code></pre>
 
   <h3>Ver mis clases (Mi horario)</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Mi horario</span>.</li>
+    <li>Entra a <span class="ruta">Menú → Mi horario</span>.</li>
     <li>Arriba verás el día de hoy y el mes de los alumnos, por ejemplo «Hoy es lunes 07/12/2026. Alumnos de diciembre de 2026.».</li>
     <li>Usa las pestañas <kbd>Hoy</kbd> y <kbd>Semana</kbd>. En <em>Hoy</em> ves las clases de hoy; en <em>Semana</em>, los siete días, con la etiqueta <span class="m-estado">Hoy</span> en el día actual y «Sin clases» donde no tienes.</li>
     <li>Cada clase muestra la hora («7:00 a 8:00»), el nivel y cuántos alumnos tiene. Haz clic en la clase para desplegar la lista de alumnos (▼ / ▲).</li>
@@ -3564,7 +3583,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Mi horario</div>
+    <div class="maqueta-barra">Menú → Mi horario</div>
     <div class="maqueta-cuerpo">
       <h5>Mi horario</h5>
       <p>Hoy es lunes 07/12/2026. Alumnos de diciembre de 2026.</p>
@@ -3659,13 +3678,13 @@ npm ci</code></pre>
   <h3>Autorizar el uso de imagen (recepción)</h3>
   <p>Sin autorización, nadie puede subir fotos del alumno. La autorización puede venir marcada desde la inscripción o registrarse después en recepción.</p>
   <ol class="pasos">
-    <li>Abre la ficha del alumno en <span class="ruta">Panel → Alumnos</span> (ver <a href="#alumnos">Alumnos y carnet</a>) y busca la sección <strong>Uso de imagen</strong>.</li>
+    <li>Abre la ficha del alumno en <span class="ruta">Menú → Alumnos y carnets</span> (ver <a href="#alumnos">Alumnos y carnet</a>) y busca la sección <strong>Uso de imagen</strong>.</li>
     <li>Verás «Uso de imagen: no autorizado» con la insignia <span class="m-estado">Sin autorización</span>, y debajo quién y cuándo se registró (por ejemplo, «Registrado en recepción el 05/12/2026, por su apoderado»).</li>
     <li>Haz clic en <kbd>Registrar autorización</kbd>. Confirma que el alumno (si es menor, su apoderado) <strong>firmó en recepción</strong> la autorización.</li>
     <li>En la ventana, haz clic en <kbd>Registrar autorización</kbd>. Verás «Se registró la autorización de uso de imagen de …». Desde ese momento el entrenador puede subir fotos.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Alumnos → Lucía Quispe</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe</div>
     <div class="maqueta-cuerpo">
       <h5>Uso de imagen</h5>
       <p>Uso de imagen: no autorizado <span class="m-estado">Sin autorización</span></p>
@@ -3686,18 +3705,19 @@ npm ci</code></pre>
 
   <h3>Subir fotos (entrenador o administrador)</h3>
   <ol class="pasos">
-    <li>El entrenador entra a la ficha de su alumno (<a href="#entrenador">Panel del entrenador</a>); el administrador, a la ficha del alumno en <span class="ruta">Panel → Alumnos</span>. Busca la sección <strong>Fotos</strong>.</li>
+    <li>El entrenador entra a la ficha de su alumno (<a href="#entrenador">Panel del entrenador</a>); el administrador, a la ficha del alumno en <span class="ruta">Menú → Alumnos y carnets</span>. Busca la sección <strong>Fotos</strong>.</li>
     <li>Revisa el contador «<em>N</em> de 20 este mes»: es el máximo de fotos por alumno y por mes.</li>
-    <li>En <em>Subir fotos</em> elige una o varias fotos de la galería. En el celular también aparece <em>Tomar una foto</em>, que abre la cámara.</li>
+    <li>En <em>Subir fotos</em> pulsa <kbd>Elegir fotos</kbd> y elige una o varias fotos de la galería. En el celular también aparece <em>Tomar una foto</em>, con el botón <kbd>Abrir la cámara</kbd>.</li>
     <li>Las fotos van en JPG o PNG, de hasta 5 MB. Si una es muy grande, el sistema la achica antes de subirla (verás «Preparando la foto…» y «Subiendo…»).</li>
     <li>Al terminar verás «Se subió 1 foto.» o «Se subieron N fotos.».</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Mis alumnos → Mateo Rojas</div>
+    <div class="maqueta-barra">Menú → Mi horario → Mateo Rojas</div>
     <div class="maqueta-cuerpo">
       <h5>Fotos</h5>
       <p><strong>3 de 20 este mes</strong></p>
-      <label class="m-campo"><span>Subir fotos</span><span>Elegir archivos…</span></label>
+      <p><strong>Subir fotos</strong></p>
+      <div class="m-fila"><span class="m-boton">Elegir fotos</span></div>
       <p>Fotos JPG o PNG, de la galería o de la cámara. Las muy grandes se achican antes de subirlas.</p>
       <h5>Diciembre de 2026</h5>
       <table class="m-tabla">
@@ -3744,7 +3764,7 @@ npm ci</code></pre>
 
   <h3>Registrar un pago a un entrenador</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Pagos a entrenadores</span> y haz clic en <kbd>Registrar pago</kbd>.</li>
+    <li>Entra a <span class="ruta">Menú → Pagos a entrenadores</span> y haz clic en <kbd>Registrar pago</kbd>.</li>
     <li>Elige el <em>Entrenador</em> en la lista (los inactivos aparecen con «(inactivo)»).</li>
     <li>Elige el <em>Periodo (mes y año)</em>: el mes al que corresponde el pago. Puede ser hasta el mes siguiente, para un adelanto.</li>
     <li>Escribe el <em>Monto (S/)</em>, por ejemplo <code>850.00</code> (mayor que 0 y hasta 99999.99, con hasta dos decimales).</li>
@@ -3760,7 +3780,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Pagos a entrenadores → Registrar pago</div>
+    <div class="maqueta-barra">Menú → Pagos a entrenadores → Registrar pago</div>
     <div class="maqueta-cuerpo">
       <h5>Registrar pago</h5>
       <div class="m-fila">
@@ -3806,12 +3826,12 @@ npm ci</code></pre>
 
   <h3>Mis pagos (entrenador)</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Mis pagos</span>.</li>
+    <li>Entra a <span class="ruta">Menú → Mis pagos</span>.</li>
     <li>Verás la lista de los pagos que la academia registró a tu nombre: concepto, periodo, fecha de pago y monto.</li>
     <li><span class="m-estado ok">Cancelado</span> quiere decir que ya se te pagó. <span class="m-estado">Anulado</span> (monto tachado) significa que se registró por error y no cuenta.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Mis pagos</div>
+    <div class="maqueta-barra">Menú → Mis pagos</div>
     <div class="maqueta-cuerpo">
       <h5>Mis pagos</h5>
       <table class="m-tabla">
@@ -3838,7 +3858,7 @@ npm ci</code></pre>
   <p class="resumen">Una clase particular es una clase de una sola persona con un entrenador, en un día y una hora que se acuerdan aparte. Aquí se programa, se autoriza, se cobra y se marca como realizada.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (programa, autoriza, reprograma, cancela, cobra y registra la asistencia) <span class="rol secretaria">Secretaria</span> (solo cobra y registra la asistencia) <span class="rol entrenador">Entrenador</span> (solo ve sus clases, en lectura)</div>
 
-  <p>Entra por <span class="ruta">Panel → Clases particulares</span>. Una clase pasa por estos pasos: <strong>Creada</strong> → <strong>Autorizada</strong> → <strong>Pagada</strong> → <strong>Realizada</strong>. También puede quedar <strong>Cancelada</strong>.</p>
+  <p>Entra por <span class="ruta">Menú → Clases particulares</span>. Una clase pasa por estos pasos: <strong>Creada</strong> → <strong>Autorizada</strong> → <strong>Pagada</strong> → <strong>Realizada</strong>. También puede quedar <strong>Cancelada</strong>.</p>
 
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado</th><th>Qué significa</th><th>Qué se puede hacer</th></tr>
@@ -3860,7 +3880,7 @@ npm ci</code></pre>
 
   <h3>Crear una clase particular</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Clases particulares</span> y abre la pestaña <kbd>Nueva clase</kbd>.</li>
+    <li>Entra a <span class="ruta">Menú → Clases particulares</span> y abre la pestaña <kbd>Nueva clase</kbd>.</li>
     <li>En «Buscar a la persona por DNI o nombre» escribe al menos 3 letras o los 8 dígitos del DNI y haz clic en <kbd>Buscar</kbd> (o pulsa Enter).
       <p>Salen alumnos, alumnos vencidos y clientes. Quien está dado de baja no sale. Si la persona es nueva, primero se registra con el formulario de <a href="#inscripcion">inscripción</a>.</p></li>
     <li>Haz clic en <kbd>Elegir</kbd> junto a la persona. Si te equivocas, usa <kbd>Cambiar persona</kbd>.</li>
@@ -3872,7 +3892,7 @@ npm ci</code></pre>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Clases particulares → Nueva clase</div>
+    <div class="maqueta-barra">Menú → Clases particulares → Nueva clase</div>
     <div class="maqueta-cuerpo">
       <h5>Nueva clase</h5>
       <div class="m-fila">
@@ -3911,7 +3931,7 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Quitar los filtros</kbd> para volver a ver todo.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Clases particulares → Todas</div>
+    <div class="maqueta-barra">Menú → Clases particulares → Todas</div>
     <div class="maqueta-cuerpo">
       <h5>Clases particulares</h5>
       <div class="m-fila">
@@ -3964,7 +3984,7 @@ npm ci</code></pre>
     <li>Al terminar verás «Cobro registrado» (efectivo) o «Cobro enviado a verificación» (comprobante), con el número de ticket si lo hay. En efectivo, haz clic en <kbd>Imprimir ticket</kbd> si el cliente lo quiere.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Clases particulares → Por cobrar → Cobrar</div>
+    <div class="maqueta-barra">Menú → Clases particulares → Por cobrar → Cobrar</div>
     <div class="maqueta-cuerpo">
       <h5>Cobrar la clase particular</h5>
       <div class="m-fila">
@@ -4002,7 +4022,7 @@ npm ci</code></pre>
   <div class="regla"><p>Antes de la hora de inicio no se puede registrar. Registrar una clase particular no descuenta clases de ninguna mensualidad.</p></div>
 
   <h3>Qué ve el entrenador</h3>
-  <p>El entrenador ve sus clases particulares en <span class="ruta">Panel → Mi horario</span>, en la sección «Mis clases particulares». Son de solo lectura: muestra el día, la hora, el nombre de la persona, su edad y nivel, el estado (Autorizada, Pagada o Realizada), la marca «Hoy» y, si corresponde, «Aviso médico». No ve precios ni pagos. Si no tiene clases, dice «No tienes clases particulares programadas.» Más en <a href="#entrenador">Panel del entrenador</a>.</p>
+  <p>El entrenador ve sus clases particulares en <span class="ruta">Menú → Mi horario</span>, en la sección «Mis clases particulares». Son de solo lectura: muestra el día, la hora, el nombre de la persona, su edad y nivel, el estado (Autorizada, Pagada o Realizada), la marca «Hoy» y, si corresponde, «Aviso médico». No ve precios ni pagos. Si no tiene clases, dice «No tienes clases particulares programadas.» Más en <a href="#entrenador">Panel del entrenador</a>.</p>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «El entrenador ya tiene otra clase particular el 15/12/2026 de 10:00 a 11:00.»?</summary><div><p>El entrenador ya está ocupado en ese horario (con una clase grupal, otra particular o una recuperación; el mensaje dice cuál). Elige otra hora, otro día u otro entrenador.</p></div></details>
@@ -4026,13 +4046,13 @@ npm ci</code></pre>
   <h2><span class="icono">🚧</span> Días de cierre y recuperación</h2>
   <p class="resumen">Aquí se registran los días y las horas en que la piscina no atiende (feriados, mantenimiento). El sistema te dice qué clases y qué alumnos afecta, y desde aquí asignas el día en que se recuperan.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (es el único que registra, anula y asigna recuperaciones aquí)</div>
-  <p>No lo confundas con el cierre de caja: esto es el cierre de la <em>piscina</em>. Entra por <span class="ruta">Panel → Días de cierre</span>.</p>
+  <p>No lo confundas con el cierre de caja: esto es el cierre de la <em>piscina</em>. Entra por <span class="ruta">Menú → Días de cierre</span>.</p>
 
   <div class="regla"><p>Durante un cierre no se marca asistencia, no se registran faltas y no se descuentan clases de la mensualidad. Así nadie pierde una clase por algo que no fue su culpa. Los cierres solo se registran hacia adelante.</p></div>
 
   <h3>Registrar un cierre</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Panel → Días de cierre</span> y haz clic en <kbd>Registrar cierre</kbd>.</li>
+    <li>Entra a <span class="ruta">Menú → Días de cierre</span> y haz clic en <kbd>Registrar cierre</kbd>.</li>
     <li>Elige la <strong>Fecha</strong>. Debe ser desde hoy y no pasar de 366 días adelante.</li>
     <li>Deja marcada la casilla <strong>Todo el día</strong>, o desmárcala y elige la <strong>Hora de inicio</strong> y la <strong>Hora de fin</strong>. Las horas son en punto: inicio de 08:00 a 19:00 y fin de 09:00 a 20:00.</li>
     <li>Elige el <strong>Motivo</strong>: <em>Feriado</em>, <em>Mantenimiento</em> u <em>Otro</em>.</li>
@@ -4040,7 +4060,7 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Guardar cierre</kbd>. Verás «Cierre del 25/12/2026 registrado.» Con <kbd>Cancelar</kbd> sales sin guardar.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Días de cierre → Registrar cierre</div>
+    <div class="maqueta-barra">Menú → Días de cierre → Registrar cierre</div>
     <div class="maqueta-cuerpo">
       <h5>Días de cierre</h5>
       <div class="m-fila">
@@ -4063,16 +4083,16 @@ npm ci</code></pre>
     <li>La lista muestra una tarjeta por cierre: «Cierre del 25/12/2026», su estado (Vigente o Anulado), el horario («Todo el día» o «De 10:00 a 12:00»), el motivo y el detalle.</li>
     <li>En los vigentes verás cuántas clases afecta («3 clases afectadas») y cuántas siguen sin recuperación («1 sin recuperación»).</li>
     <li>Filtra con <strong>Desde</strong>, <strong>Hasta</strong> y <strong>Estado</strong> (Todos los estados, Vigentes, Anulados). <kbd>Quitar los filtros</kbd> los borra.</li>
-    <li>Haz clic en <kbd>Ver clases afectadas</kbd> (o <kbd>Ver detalle</kbd> si está anulado).</li>
+    <li>Haz clic en <kbd>Ver las clases afectadas</kbd> (o <kbd>Ver el detalle</kbd> si está anulado).</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Días de cierre</div>
+    <div class="maqueta-barra">Menú → Días de cierre</div>
     <div class="maqueta-cuerpo">
       <h5>Días de cierre</h5>
       <table class="m-tabla">
         <tr><th>Cierre</th><th>Horario y motivo</th><th>Estado</th><th></th></tr>
-        <tr><td>Cierre del 25/12/2026</td><td>Todo el día · Feriado<br>3 clases afectadas · 1 sin recuperación</td><td><span class="m-estado ok">Vigente</span></td><td><span class="m-boton suave">Ver clases afectadas</span></td></tr>
-        <tr><td>Cierre del 18/12/2026</td><td>De 10:00 a 12:00 · Mantenimiento<br>Anulado el 07/12/2026: Se canceló el mantenimiento</td><td><span class="m-estado err">Anulado</span></td><td><span class="m-boton suave">Ver detalle</span></td></tr>
+        <tr><td>Cierre del 25/12/2026</td><td>Todo el día · Feriado<br>3 clases afectadas · 1 sin recuperación</td><td><span class="m-estado ok">Vigente</span></td><td><span class="m-boton suave">Ver las clases afectadas</span></td></tr>
+        <tr><td>Cierre del 18/12/2026</td><td>De 10:00 a 12:00 · Mantenimiento<br>Anulado el 07/12/2026: Se canceló el mantenimiento</td><td><span class="m-estado err">Anulado</span></td><td><span class="m-boton suave">Ver el detalle</span></td></tr>
       </table>
     </div>
     <figcaption>Si no hay cierres en el rango, la pantalla dice «No hay cierres en este rango. Registra el primero con «Registrar cierre».»</figcaption>
@@ -4080,7 +4100,7 @@ npm ci</code></pre>
 
   <h3>Ver qué clases y alumnos afecta un cierre</h3>
   <ol class="pasos">
-    <li>Desde la lista, haz clic en <kbd>Ver clases afectadas</kbd>.</li>
+    <li>Desde la lista, haz clic en <kbd>Ver las clases afectadas</kbd>.</li>
     <li>Arriba verás los datos del cierre: estado, horario, Motivo, Detalle, Registrado y, si se anuló, Anulado.</li>
     <li>En <strong>Clases afectadas</strong> cada clase muestra su horario, nivel, día, entrenador y los alumnos inscritos. Un alumno con la marca «Pago por verificar» tiene su cupo reservado, pero su pago aún no está aprobado.</li>
     <li>Debajo de cada clase dice «Recuperación: …» o «Recuperación por definir».</li>
@@ -4097,7 +4117,7 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Guardar recuperación</kbd>. Verás «Recuperación asignada para la clase del lunes de 18:00 a 19:00.»</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Días de cierre → Cierre del 25/12/2026</div>
+    <div class="maqueta-barra">Menú → Días de cierre → Cierre del 25/12/2026</div>
     <div class="maqueta-cuerpo">
       <h5>Clases afectadas</h5>
       <table class="m-tabla">
@@ -4132,7 +4152,7 @@ npm ci</code></pre>
     <tr><td>Faltas</td><td>El sistema no registra falta por una clase cerrada. Las clases de otro horario del mismo día sí cuentan.</td></tr>
     <tr><td>Clases de la mensualidad</td><td>La clase cerrada no gasta ninguna clase del plan.</td></tr>
     <tr><td>Aviso al alumno y al apoderado</td><td>Lo ven en su panel, en «Cierres y recuperaciones», con la fecha de la recuperación («se recupera el…») cuando ya está asignada.</td></tr>
-    <tr><td>Aviso al entrenador</td><td>Lo ve en <span class="ruta">Panel → Mi horario</span>, en «Cierres y recuperaciones».</td></tr>
+    <tr><td>Aviso al entrenador</td><td>Lo ve en <span class="ruta">Menú → Mi horario</span>, en «Cierres y recuperaciones».</td></tr>
     <tr><td>Recuperaciones agendadas de otras clases en la franja</td><td>Si registras un cierre sobre una recuperación que recepción agendó (ver <a href="#recuperables">Clases recuperables</a>), esa recuperación se cancela. Anular el cierre no la revive.</td></tr>
     <tr><td>Anulas el cierre</td><td>Sus clases vuelven a ser normales y se vuelve a poder marcar asistencia.</td></tr>
   </table></div>
@@ -4159,7 +4179,7 @@ npm ci</code></pre>
   <h2><span class="icono">🔁</span> Clases recuperables y agenda de recuperación</h2>
   <p class="resumen">Si un alumno pagó su mes y no usó todas sus clases (por enfermedad, por ejemplo), el administrador puede habilitar esas clases como «recuperables», con una fecha límite. Después, recepción las agenda en otra clase del mismo nivel que tenga cupo.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (habilita, anula, agenda y cancela) <span class="rol secretaria">Secretaria</span> (solo agenda y cancela recuperaciones) <span class="rol alumno">Alumno o apoderado</span> (solo lo ve en su panel)</div>
-  <p>Todo esto está en la ficha del alumno: <span class="ruta">Panel → Alumnos y carnets</span>, busca al alumno, ábrelo y baja hasta la sección <strong>Clases recuperables</strong>. Ver <a href="#alumnos">Alumnos</a>.</p>
+  <p>Todo esto está en la ficha del alumno: <span class="ruta">Menú → Alumnos y carnets</span>, busca al alumno, ábrelo y baja hasta la sección <strong>Clases recuperables</strong>. Ver <a href="#alumnos">Alumnos</a>.</p>
 
   <div class="regla"><p>Solo se habilitan las clases que el alumno <em>no usó</em> el mes anterior. No se pueden habilitar más que esas, y como máximo 50. Lo que vence sin usarse se pierde solo.</p></div>
   <div class="regla"><p>Una recuperación agendada ocupa un lugar en esa clase solo ese día y cuenta para el aforo. Al asistir, se descuenta de las clases recuperables, no del plan del alumno.</p></div>
@@ -4198,7 +4218,7 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Habilitar clases</kbd>. Verás «Se habilitaron 2 clases recuperables, hasta el …. El alumno y su apoderado ya las ven en su panel.»</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Alumnos y carnets → Lucía Quispe → Clases recuperables</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe → Clases recuperables</div>
     <div class="maqueta-cuerpo">
       <h5>Clases recuperables</h5>
       <div class="m-aviso">Mes anterior (noviembre de 2026): usó 6 de 8 clases · no usó 2.</div>
@@ -4226,7 +4246,7 @@ npm ci</code></pre>
     <li>Elige una clase y haz clic en <kbd>Confirmar recuperación</kbd>. Verás «Recuperación agendada: … El alumno ya la ve en su panel.»</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Panel → Alumnos y carnets → Lucía Quispe → Agendar recuperación</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe → Agendar recuperación</div>
     <div class="maqueta-cuerpo">
       <h5>Agendar recuperación</h5>
       <div class="m-fila">

@@ -92,6 +92,7 @@ cada una.
 ## 021e · Administración, configuración y retiro del puente
 
 - [ ] Detallar criterios, pantallas y pruebas que se ajustan en `spec.md`, y sus tareas aquí, antes de empezar.
-- [ ] 021e-T1 · frontend · Quitar `border-transparent` de la base de `ESTILO_BOTON` para `peligro` y dejar de usar `!` en su
-  borde (desvío aceptado en la revisión de la 021b-1; ver `plan-021b.md`).
-- [ ] 021e-T2 · frontend · Lo mismo con `border-2! border-atencion!` del aviso «mes terminado» en pagos.
+- [x] 021e-T1 · frontend · Quitar `border-transparent` de la base de `ESTILO_BOTON` para `peligro` y dejar de usar `!` en su
+  borde (desvío aceptado en la revisión de la 021b-1; ver `plan-021b.md`). Hecho en la 021e (criterio 163, DT-73).
+- [x] 021e-T2 · frontend · Lo mismo con `border-2! border-atencion!` del aviso «mes terminado» en pagos. Hecho en la 021e
+  (criterio 164, DT-74).

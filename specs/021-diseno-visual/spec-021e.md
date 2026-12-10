@@ -508,3 +508,17 @@ Cada criterio es verificable en la web con la API simulada (Vitest) o en el nave
   (cambios de nivel). Sus nombres accesibles, que leen las pruebas protegidas de cierres y recuperaciones, no cambian.
   Propuesta: sí, como DT-26 en la 021b. Alternativa: cambiar el nombre accesible, que rompe pruebas protegidas (no se
   puede). Provisional: la propuesta.
+
+## Deudas
+
+Todas son de severidad media o baja: ninguna abre ronda (D-31) ni frena el cierre de la 021e. Las deudas anteriores de la 021 siguen en su nota de [`backlog.md`](../backlog.md), donde estas se repiten.
+
+- **Configuración a 768 px.** Los campos de Configuración no quedan alineados en ese ancho.
+- **`TarjetaCentrada` con `ancho="md"`.** La opción existe, pero ninguna pantalla la usa.
+- **«Tapado» en E2E.** La comprobación de que un control no queda tapado solo mira el centro del control, no todo su contorno.
+- **Captura `inscripcion-mes`.** Se omite porque la ventana de renovación estaba cerrada al tomar las capturas.
+- **Cookie de recepción en la siembra E2E.** La cookie que deja la siembra oculta el límite 429, así que las pruebas E2E no lo ven.
+- **Insignia «Llena».** No tiene prueba E2E.
+- **`npm test` en la raíz.** Se cuelga en el contenedor de la nube. La suite se corrió por partes: Vitest y E2E completos, y la integración del backend, que no terminó en la nube y queda para la integración continua.
+- **«Registrar asistencia» de un alumno bloqueado.** El caso pasa a la spec 009; la 021e no lo cambia.
+- **Pruebas de rol y RLS con `SET ROLE`.** En la nube se saltan por falta del permiso `CREATEROLE`; corren en la integración continua y en Docker.
