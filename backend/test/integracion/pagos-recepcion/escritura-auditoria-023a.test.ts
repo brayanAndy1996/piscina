@@ -405,7 +405,7 @@ describe('lo que escribe el registro del comprobante de una solicitud y lo que s
 
     it('criterio 18: el pago registrado aparece en la bandeja con exactamente las claves de siempre (sin quién lo registró) y sus datos', async () => {
       const cliente = await sembrarCobrable(e);
-      await registro(cliente, { numeroOperacion: '00012 345', fechaOperacion: '2026-11-10' });
+      await registro(cliente, { numeroOperacion: '00012 345', fechaOperacion: HOY_007 });
       const pago = (await leerPagos(A()))[0];
 
       const respuesta = await bandeja();
@@ -418,7 +418,7 @@ describe('lo que escribe el registro del comprobante de una solicitud y lo que s
         metodo: 'YAPE',
         monto: '42.00',
         numeroOperacion: '00012 345',
-        fechaOperacion: '2026-11-10',
+        fechaOperacion: HOY_007,
         enviadoEn: AHORA_007.toISOString(),
         solicitud: { id: cliente.solicitudId, codigo: cliente.codigo },
         cliente: { nombres: 'Valeria', apellidos: 'Mendoza Salas', dni: cliente.dni },
@@ -664,7 +664,7 @@ describe('lo que escribe el registro del comprobante de una solicitud y lo que s
   describe('criterio 19: lo que se ve después', () => {
     it('criterio 19: GET /api/solicitudes muestra la solicitud EN_VERIFICACION con su pago (método, estado, monto, número y fecha) y reservaVenceEn nulo', async () => {
       const cliente = await sembrarCobrable(e);
-      await registro(cliente, { numeroOperacion: '00012 345', fechaOperacion: '2026-11-10' });
+      await registro(cliente, { numeroOperacion: '00012 345', fechaOperacion: HOY_007 });
 
       const respuesta = await ctx.http.get('/api/solicitudes', { cookie: cookies.secretaria });
 
@@ -680,7 +680,7 @@ describe('lo que escribe el registro del comprobante de una solicitud y lo que s
           estado: 'PENDIENTE_VERIFICACION',
           monto: '42.00',
           numeroOperacion: '00012 345',
-          fechaOperacion: '2026-11-10',
+          fechaOperacion: HOY_007,
         },
       });
     });

@@ -49,6 +49,7 @@ import {
   exigirAlmacen,
 } from '../../utilidades/inscripciones-005b';
 import { leerPagos } from '../../utilidades/pagos';
+import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 
 // Criterio 11 (crítico, RN-11, RN-28; «Cupo de una clase» de 004): con la solicitud `PAGO_RECHAZADO` (su matrícula está `CANCELADA` y su cupo se liberó), el registro vuelve a pedir el cupo de todas sus clases con `exigirCupoDeLaMatricula` (409 `SIN_CUPO` con `clasesSinCupo`) y, si tiene un
 // código, su uso con `exigirUsoAlVolverAPagar` (409 `DESCUENTO_NO_APLICABLE`), igual que el comprobante público y el cobro en efectivo. Con la reserva vigente (`PENDIENTE_PAGO`) el cupo ya es suyo y no se cuenta. Nunca hay más inscritos que el aforo, aunque recepción registre para una rechazada a la vez
@@ -115,13 +116,14 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
       });
       await llenarClase(A(), e.lunes.id, e.plan.id, 20);
       await llenarClase(A(), e.viernes.id, e.plan.id, 20);
+      const pagosAntes = await leerPagos(A());
 
       const respuesta = await registro(cliente, { monto: '120.00' });
 
       expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
       const sinCupo = detallesDeRespuesta(respuesta)['clasesSinCupo'] as string[];
       expect([...sinCupo].sort()).toEqual([e.lunes.id, e.viernes.id].sort());
-      expect(await leerPagos(A())).toEqual([]);
+      expect(await leerPagos(A()), 'solo queda el pago rechazado de la siembra').toEqual(pagosAntes);
     });
 
     it('con 19 de 20 ocupadas, la solicitud rechazada toma el último cupo al registrarse (201): la ocupación llega a 20, no a 21', async () => {
@@ -365,7 +367,8 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
     it('la vigencia, el estado activo y los planes no se vuelven a mirar: con usos disponibles, un código vencido, desactivado y de otro plan igual se respeta (S/ 38)', async () => {
       const codigo = await codigoEstrecho('FIJO10', { usosMaximos: 5 });
       const rechazada = await rechazadaConElCodigo(codigo);
-      await cambiarDescuento(A(), codigo.id, { fecha_fin: '2026-11-01', activo: false, plan_ids: [e.planB.id] });
+      const otroPlan = await crearPlanDePrueba(A(), { nombre: 'Plan de otro nivel de la academia A' });
+      await cambiarDescuento(A(), codigo.id, { fecha_fin: '2026-11-01', activo: false, plan_ids: [otroPlan.id] });
 
       const respuesta = await registro(rechazada, { monto: '38.00' });
 

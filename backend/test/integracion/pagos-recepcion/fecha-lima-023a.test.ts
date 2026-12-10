@@ -61,14 +61,23 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       return registrar(ctx, cookiesDePagos(e, instante).secretaria, solicitudId, { fechaOperacion });
     };
 
-    async function fechaMala(respuesta: RespuestaApi, descripcion: string): Promise<void> {
+    /** La respuesta es el 400 de la fecha y esa solicitud no dejó pago ni archivo (otras solicitudes del mismo caso pueden tener el suyo). */
+    async function fechaMala(
+      respuesta: RespuestaApi,
+      descripcion: string,
+      solicitud: { matriculaId: string },
+    ): Promise<void> {
       expect([respuesta.status, codigoDeRespuesta(respuesta)], `${descripcion}: ${respuesta.texto}`).toEqual([
         400,
         'SOLICITUD_INVALIDA',
       ]);
       expect(camposConError(respuesta), descripcion).toContain('fechaOperacion');
-      expect(await leerPagos(e.A.id), `${descripcion}: dejó un pago`).toEqual([]);
-      expect(archivosBajo(ctx.raiz), `${descripcion}: dejó un archivo`).toEqual([]);
+      const pagos = await leerPagos(e.A.id);
+      expect(
+        pagos.filter((p) => p.matricula_id === solicitud.matriculaId),
+        `${descripcion}: dejó un pago`,
+      ).toEqual([]);
+      expect(archivosBajo(ctx.raiz), `${descripcion}: dejó un archivo sin pago`).toHaveLength(pagos.length);
     }
 
     it('hoy en Lima y el día en que se creó la solicitud se aceptan; mañana, el día anterior a su creación y fechas lejanas responden 400 con el campo fechaOperacion', async () => {
@@ -79,7 +88,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       for (const fecha of malas) {
         const cliente = await sembrarCobrable(e, { creadaEn: creada });
         const antes = await instantaneaConArchivos(ctx, e);
-        await fechaMala(await registrarEn(AHORA_007, cliente.solicitudId, fecha), fecha);
+        await fechaMala(await registrarEn(AHORA_007, cliente.solicitudId, fecha), fecha, cliente);
         expect(await instantaneaConArchivos(ctx, e), `${fecha}: cambió algo`).toBe(antes);
       }
       for (const fecha of buenas) {
@@ -96,7 +105,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       const ultimo = await registrarEn(new Date('2026-11-12T04:59:59.999Z'), una.solicitudId, '2026-11-12');
       const medianoche = await registrarEn(new Date('2026-11-12T05:00:00.000Z'), otra.solicitudId, '2026-11-12');
 
-      await fechaMala(ultimo, '23:59:59.999 de Lima con el 12/11');
+      await fechaMala(ultimo, '23:59:59.999 de Lima con el 12/11', una);
       expect(medianoche.status, medianoche.texto).toBe(201);
     });
 
@@ -120,7 +129,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       const delDiaAnterior = await registrarEn(AHORA_007, mala.solicitudId, '2026-11-09');
       const delDia = await registrarEn(AHORA_007, buena.solicitudId, '2026-11-10');
 
-      await fechaMala(delDiaAnterior, 'el 9/11 con una solicitud creada el 10/11 a las 22:00 de Lima');
+      await fechaMala(delDiaAnterior, 'el 9/11 con una solicitud creada el 10/11 a las 22:00 de Lima', mala);
       expect(delDia.status, delDia.texto).toBe(201);
     });
 
@@ -138,7 +147,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       const d = await registrarEn(AHORA_007, delPrimeroBuena.solicitudId, '2026-11-11');
 
       expect(a.status, a.texto).toBe(201);
-      await fechaMala(b, '9/11 con una solicitud creada el 10/11 a las 23:59:59.999');
+      await fechaMala(b, '9/11 con una solicitud creada el 10/11 a las 23:59:59.999', rechazada);
       expect([c.status, codigoDeRespuesta(c)], c.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
       expect(camposConError(c)).toContain('fechaOperacion');
       expect(d.status, d.texto).toBe(201);
@@ -153,7 +162,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         monto: '1.00',
       });
 
-      await fechaMala(respuesta, 'fecha mala y monto malo');
+      await fechaMala(respuesta, 'fecha mala y monto malo', cliente);
     });
   },
 );
