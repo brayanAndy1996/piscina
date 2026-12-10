@@ -58,6 +58,8 @@ describe('en la ventana (DT-71 de 021c)', () => {
 
   afterEach(() => {
     document.body.replaceChildren();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   /** Un control dentro de `<body>`, con la caja que tiene en la ventana. */

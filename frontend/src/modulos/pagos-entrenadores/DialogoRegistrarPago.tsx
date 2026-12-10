@@ -335,7 +335,7 @@ function OpcionDeOrigen({
   registro: UseFormRegisterReturn<'origen'>;
 }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-borde-suave bg-superficie p-3 text-base text-noche has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-desactivado has-[:disabled]:text-texto-desactivado">
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-borde-suave bg-superficie p-3 text-base text-noche has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo has-[:disabled]:cursor-not-allowed">
       <input type="radio" value={valor} className="mt-1 size-5 shrink-0 accent-aqua-profundo" {...registro} />
       <span className="min-w-0">
         <span className="block font-medium">{titulo}</span>

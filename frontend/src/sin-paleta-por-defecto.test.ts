@@ -42,6 +42,8 @@ interface Excepcion {
   archivo: string;
   /** El texto exacto de la línea que se permite. */
   texto: string;
+  /** La única regla que la excepción calla: las demás reglas siguen valiendo en esa misma línea. */
+  regla: string;
   motivo: string;
 }
 
@@ -53,6 +55,7 @@ const EXCEPCIONES: readonly Excepcion[] = [
   {
     archivo: 'modulos/multimedia/reducirEnNavegador.ts',
     texto: "'#ffffff'",
+    regla: 'color hexadecimal',
     motivo:
       'el fondo blanco del lienzo donde se achica la foto (un JPG no tiene transparencia): es dato de la imagen y no un estilo',
   },
@@ -91,7 +94,9 @@ function buscar(contenido: string, archivo: string): Coincidencia[] {
     for (const regla of REGLAS) {
       if (regla.soloFueraDeEstilos && archivo === ESTILOS) continue;
       for (const coincidencia of texto.matchAll(regla.expresion)) {
-        const permitida = EXCEPCIONES.some((e) => e.archivo === archivo && texto.includes(e.texto));
+        const permitida = EXCEPCIONES.some(
+          (e) => e.archivo === archivo && e.regla === regla.nombre && texto.includes(e.texto),
+        );
         if (!permitida)
           encontradas.push({
             archivo,
@@ -201,7 +206,12 @@ describe('el frontend no usa la paleta por defecto (criterios 193 y 194)', () =>
   describe('lista de excepciones', () => {
     it('es cerrada: una sola, con su archivo, su texto exacto y su motivo', () => {
       expect(EXCEPCIONES).toHaveLength(1);
-      expect(EXCEPCIONES[0]).toMatchObject({ archivo: 'modulos/multimedia/reducirEnNavegador.ts', texto: "'#ffffff'" });
+      expect(EXCEPCIONES[0]).toMatchObject({
+        archivo: 'modulos/multimedia/reducirEnNavegador.ts',
+        texto: "'#ffffff'",
+        regla: 'color hexadecimal',
+      });
+      for (const excepcion of EXCEPCIONES) expect(REGLAS.map((r) => r.nombre)).toContain(excepcion.regla);
       for (const excepcion of EXCEPCIONES) expect(excepcion.motivo.length).toBeGreaterThan(20);
     });
 
@@ -211,7 +221,12 @@ describe('el frontend no usa la paleta por defecto (criterios 193 y 194)', () =>
       expect(buscar(linea, 'modulos/multimedia/SubirFotos.tsx').map((h) => h.coincidencia)).toEqual(['#ffffff']);
       expect(buscar("contexto.fillStyle = '#000000';", 'modulos/multimedia/reducirEnNavegador.ts')).toHaveLength(1);
       // La excepción no cubre otras reglas en la misma línea.
-      expect(buscar('\'#ffffff\' ; className="bg-white"', 'modulos/multimedia/reducirEnNavegador.ts')).toEqual([]);
+      expect(
+        buscar('\'#ffffff\' ; className="bg-white"', 'modulos/multimedia/reducirEnNavegador.ts').map((h) => [
+          h.regla,
+          h.coincidencia,
+        ]),
+      ).toEqual([['blanco o negro sueltos', 'bg-white']]);
     });
 
     it('cada excepción sigue existiendo: su texto aparece en su archivo', () => {

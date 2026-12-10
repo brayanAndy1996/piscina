@@ -3646,8 +3646,8 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     const page = await paginaDe021e('ADMIN');
     await abrirPantalla(page, '/panel/cambios-de-nivel', 1280);
     await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible();
-    await page.waitForTimeout(300);
-    expect(await animacionesEnCurso(page)).toEqual([]);
+    await dibujoEstable(page);
+    await expect.poll(() => animacionesEnCurso(page)).toEqual([]);
     const opacidades = await page.evaluate(() =>
       [...document.querySelectorAll('main li, main article')].map((e) => getComputedStyle(e).opacity),
     );
