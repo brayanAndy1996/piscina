@@ -199,6 +199,8 @@ describe('aprobar una renovación (criterio 22)', () => {
 describe('rechazar una renovación (criterio 22)', () => {
   it('habla de la renovación, del correo y de renovar de nuevo; el aviso final no menciona el seguimiento', async () => {
     const api = servidor({
+      // Con el correo activo (028) el diálogo conserva el texto que habla del correo.
+      'GET /api/salud/correo': () => ({ estado: 200, cuerpo: { activo: true } }),
       [`POST /api/pagos/${P_REN}/rechazo`]: () => ({
         estado: 200,
         cuerpo: {
@@ -220,6 +222,7 @@ describe('rechazar una renovación (criterio 22)', () => {
     );
     const dialogo = await screen.findByRole('dialog', { name: 'Rechazar el pago: Renovación de diciembre de 2026' });
     expect(within(dialogo).getByText(/Alumno:/)).toBeInTheDocument();
+    expect(await within(dialogo).findByText(/El motivo va en el correo que le enviamos al alumno/)).toBeInTheDocument();
     expect(within(dialogo).getByText(/La renovación queda cancelada y se libera el cupo/)).toBeInTheDocument();
     expect(within(dialogo).getByText(/se puede registrar otra renovación del mismo mes/)).toBeInTheDocument();
     expect(within(dialogo).queryByText(/en su seguimiento/)).not.toBeInTheDocument();
