@@ -11,15 +11,23 @@ import * as api from './api';
 export function useClavesSolicitudes() {
   const usuario = useUsuario();
   const base = ['solicitudes', usuario.academia.nombreCorto, usuario.id] as const;
-  return { todas: base, filtro: (estado: FiltroEstadoSolicitudes) => [...base, estado] as const };
+  return {
+    todas: base,
+    // Sin búsqueda, la clave es la de siempre; con búsqueda, la lleva al final (criterio 34).
+    filtro: (estado: FiltroEstadoSolicitudes, buscar = '') =>
+      buscar ? ([...base, estado, buscar] as const) : ([...base, estado] as const),
+  };
 }
 
-/** Las solicitudes del filtro elegido. Siempre se vuelve a pedir al entrar; no se reintenta ni se pide al enfocar. */
-export function useSolicitudes(estado: FiltroEstadoSolicitudes) {
+/**
+ * Las solicitudes del filtro elegido y, si hay, de la búsqueda por código, DNI o nombre (023b, criterio 34): la búsqueda va en la clave de la
+ * consulta. Siempre se vuelve a pedir al entrar; no se reintenta ni se pide al enfocar.
+ */
+export function useSolicitudes(estado: FiltroEstadoSolicitudes, buscar = '') {
   const claves = useClavesSolicitudes();
   return useQuery({
-    queryKey: claves.filtro(estado),
-    queryFn: () => api.listarSolicitudes(estado),
+    queryKey: claves.filtro(estado, buscar),
+    queryFn: () => api.listarSolicitudes(estado, buscar || undefined),
     retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,

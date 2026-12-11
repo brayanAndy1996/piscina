@@ -15,8 +15,9 @@ import { jsonParaCabecera } from '../../lib/cabecera-json';
 
 /** Llamadas del panel de solicitudes. La academia sale de la sesión: ninguna ruta la lleva (criterios 38 y 39 de 005). */
 
-export async function listarSolicitudes(estado: FiltroEstadoSolicitudes) {
-  const ruta = `/api/solicitudes?estado=${encodeURIComponent(estado)}`;
+/** `buscar` ya viene validado y recortado (`buscarSolicitudesSchema`); sin él, la dirección es la de siempre. */
+export async function listarSolicitudes(estado: FiltroEstadoSolicitudes, buscar?: string) {
+  const ruta = `/api/solicitudes?estado=${encodeURIComponent(estado)}${buscar ? `&buscar=${encodeURIComponent(buscar)}` : ''}`;
   return (await pedirJson(ruta, respuestaListaSolicitudesSchema)).datos.solicitudes;
 }
 

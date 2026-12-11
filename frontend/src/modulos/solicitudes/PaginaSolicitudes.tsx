@@ -35,6 +35,7 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { DialogoAjustarMonto } from './DialogoAjustarMonto';
 import { DialogoCancelarSolicitud } from './DialogoCancelarSolicitud';
 import { DialogoCobrarEfectivo } from './DialogoCobrarEfectivo';
+import { BuscadorDeSolicitudes } from './BuscadorDeSolicitudes';
 import { DialogoRegistrarComprobante } from './DialogoRegistrarComprobante';
 import { DialogoAplicarCodigo, DialogoQuitarCodigo } from './DialogoCodigoDeSolicitud';
 import { useSolicitudes } from './hooks';
@@ -81,7 +82,8 @@ function ContenidoSolicitudes() {
   const [aAplicarCodigo, setAAplicarCodigo] = useState<SolicitudPanel | null>(null);
   const [aQuitarCodigo, setAQuitarCodigo] = useState<SolicitudPanel | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
-  const consulta = useSolicitudes(filtro);
+  const [buscar, setBuscar] = useState('');
+  const consulta = useSolicitudes(filtro, buscar);
   useAlPerderSesion(consulta.error);
   const solicitudes = consulta.data;
 
@@ -115,6 +117,14 @@ function ContenidoSolicitudes() {
         ))}
       </div>
 
+      <BuscadorDeSolicitudes
+        buscar={buscar}
+        alBuscar={(texto) => {
+          setBuscar(texto);
+          setHecho(null);
+        }}
+      />
+
       {hecho ? (
         <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {hecho}
@@ -127,7 +137,9 @@ function ContenidoSolicitudes() {
             <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
           {solicitudes.length === 0 ? (
-            <p className="tarjeta p-6 text-center text-pizarra">{SIN_SOLICITUDES[filtro]}</p>
+            <p className="tarjeta p-6 text-center text-pizarra">
+              {buscar ? `No hay solicitudes que coincidan con «${buscar}».` : SIN_SOLICITUDES[filtro]}
+            </p>
           ) : (
             <ul aria-label="Solicitudes" className="grid gap-4 lg:grid-cols-2">
               {solicitudes.map((solicitud, indice) => (

@@ -16,6 +16,7 @@ import { nuevaClaveUuid } from '../../lib/uuid';
 import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
+import { BloqueWhatsApp, type DatosDelMensaje } from './EnlaceWhatsApp';
 import { useSubirComprobante } from './hooks';
 import {
   esFalloQueCambiaLaSolicitud,
@@ -57,71 +58,95 @@ const NOMBRE_COMPROBANTE = {
   quitar: 'Quitar la imagen',
 };
 
-/** Los datos de pago de la academia, solo los que tienen valor (criterio 53 de 007b). */
-function DatosDePagoDeLaAcademia({ datos, telefono }: { datos: DatosDePago | undefined; telefono: string | null }) {
+/**
+ * Los datos de pago de la academia, solo los que tienen valor (criterio 53 de 007b), y, si la academia tiene un WhatsApp para los
+ * comprobantes, el enlace para enviarlo (criterios 27 y 28 de 023). La confirmación de la inscripción reutiliza este bloque con
+ * `conAvisoSinDatos` en `false`: sin datos que mostrar no dice nada.
+ */
+export function DatosDePagoDeLaAcademia({
+  datos,
+  telefono,
+  mensaje,
+  conAvisoSinDatos = true,
+}: {
+  datos: DatosDePago | undefined;
+  telefono: string | null;
+  /** Lo que lleva el mensaje de WhatsApp; sin él no se ofrece el enlace. */
+  mensaje?: DatosDelMensaje;
+  conAvisoSinDatos?: boolean;
+}) {
   const yape = datos?.yapeNumero || datos?.yapeTitular;
   const transferencia =
     datos?.transferenciaBanco || datos?.transferenciaCuenta || datos?.transferenciaCci || datos?.transferenciaTitular;
+  const whatsapp = datos?.whatsappComprobantes && mensaje ? { celular: datos.whatsappComprobantes, mensaje } : null;
   if (!datos || (!yape && !transferencia)) {
     return (
-      <p className="text-sm text-pizarra">
-        La academia todavía no publicó sus datos de pago en esta página.
-        {telefono ? ` Pídelos llamando al ${telefono}.` : ' Pídelos en recepción.'}
-      </p>
+      <>
+        {conAvisoSinDatos ? (
+          <p className="text-sm text-pizarra">
+            La academia todavía no publicó sus datos de pago en esta página.
+            {telefono ? ` Pídelos llamando al ${telefono}.` : ' Pídelos en recepción.'}
+          </p>
+        ) : null}
+        {whatsapp ? <BloqueWhatsApp celular={whatsapp.celular} datos={whatsapp.mensaje} /> : null}
+      </>
     );
   }
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {yape ? (
-        <section aria-label="Datos para pagar con Yape" className="hundido p-4">
-          <h3 className="titulo-tarjeta">Yape</h3>
-          <dl className="mt-1 space-y-1 text-sm">
-            {datos.yapeNumero ? (
-              <div>
-                <dt className="text-pizarra">Número</dt>
-                <dd className="font-mono text-lg font-semibold text-noche tabular-nums">{datos.yapeNumero}</dd>
-              </div>
-            ) : null}
-            {datos.yapeTitular ? (
-              <div>
-                <dt className="text-pizarra">A nombre de</dt>
-                <dd className="break-words text-noche">{datos.yapeTitular}</dd>
-              </div>
-            ) : null}
-          </dl>
-        </section>
-      ) : null}
-      {transferencia ? (
-        <section aria-label="Datos para pagar por transferencia" className="hundido p-4">
-          <h3 className="titulo-tarjeta">Transferencia</h3>
-          <dl className="mt-1 space-y-1 text-sm">
-            {datos.transferenciaBanco ? (
-              <div>
-                <dt className="text-pizarra">Banco</dt>
-                <dd className="break-words text-noche">{datos.transferenciaBanco}</dd>
-              </div>
-            ) : null}
-            {datos.transferenciaCuenta ? (
-              <div>
-                <dt className="text-pizarra">Número de cuenta</dt>
-                <dd className="font-mono break-all text-noche tabular-nums">{datos.transferenciaCuenta}</dd>
-              </div>
-            ) : null}
-            {datos.transferenciaCci ? (
-              <div>
-                <dt className="text-pizarra">CCI</dt>
-                <dd className="font-mono break-all text-noche tabular-nums">{datos.transferenciaCci}</dd>
-              </div>
-            ) : null}
-            {datos.transferenciaTitular ? (
-              <div>
-                <dt className="text-pizarra">Titular</dt>
-                <dd className="break-words text-noche">{datos.transferenciaTitular}</dd>
-              </div>
-            ) : null}
-          </dl>
-        </section>
-      ) : null}
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {yape ? (
+          <section aria-label="Datos para pagar con Yape" className="hundido p-4">
+            <h3 className="titulo-tarjeta">Yape</h3>
+            <dl className="mt-1 space-y-1 text-sm">
+              {datos.yapeNumero ? (
+                <div>
+                  <dt className="text-pizarra">Número</dt>
+                  <dd className="font-mono text-lg font-semibold text-noche tabular-nums">{datos.yapeNumero}</dd>
+                </div>
+              ) : null}
+              {datos.yapeTitular ? (
+                <div>
+                  <dt className="text-pizarra">A nombre de</dt>
+                  <dd className="break-words text-noche">{datos.yapeTitular}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </section>
+        ) : null}
+        {transferencia ? (
+          <section aria-label="Datos para pagar por transferencia" className="hundido p-4">
+            <h3 className="titulo-tarjeta">Transferencia</h3>
+            <dl className="mt-1 space-y-1 text-sm">
+              {datos.transferenciaBanco ? (
+                <div>
+                  <dt className="text-pizarra">Banco</dt>
+                  <dd className="break-words text-noche">{datos.transferenciaBanco}</dd>
+                </div>
+              ) : null}
+              {datos.transferenciaCuenta ? (
+                <div>
+                  <dt className="text-pizarra">Número de cuenta</dt>
+                  <dd className="font-mono break-all text-noche tabular-nums">{datos.transferenciaCuenta}</dd>
+                </div>
+              ) : null}
+              {datos.transferenciaCci ? (
+                <div>
+                  <dt className="text-pizarra">CCI</dt>
+                  <dd className="font-mono break-all text-noche tabular-nums">{datos.transferenciaCci}</dd>
+                </div>
+              ) : null}
+              {datos.transferenciaTitular ? (
+                <div>
+                  <dt className="text-pizarra">Titular</dt>
+                  <dd className="break-words text-noche">{datos.transferenciaTitular}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </section>
+        ) : null}
+      </div>
+      {whatsapp ? <BloqueWhatsApp celular={whatsapp.celular} datos={whatsapp.mensaje} /> : null}
     </div>
   );
 }
@@ -241,7 +266,11 @@ export function SeccionComprobante({
           comprobante. La academia lo revisa y confirma tu inscripción.
         </p>
       </div>
-      <DatosDePagoDeLaAcademia datos={datosDePago} telefono={telefono} />
+      <DatosDePagoDeLaAcademia
+        datos={datosDePago}
+        telefono={telefono}
+        mensaje={{ codigo: solicitud.codigo, nombre: solicitud.nombres, monto: solicitud.monto }}
+      />
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="space-y-4">
         <fieldset disabled={pendiente} className="min-w-0 space-y-4">
           <legend className="sr-only">Datos del comprobante</legend>
