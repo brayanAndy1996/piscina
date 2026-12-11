@@ -14,6 +14,9 @@ import {
   ErrorDeCapacidad,
   franjaPicoDe,
   generarSiembra,
+  MULTIMEDIA_VENCIDA_MAXIMA_POR_TIPO,
+  MULTIMEDIA_VENCIDA_MINIMA_POR_TIPO,
+  multimediaVencidaDeLaAcademia,
   mulberry32,
   NIVELES,
   parametrosPorDefecto,
@@ -459,6 +462,29 @@ describe('criterio 18: el mismo DNI en dos academias', () => {
       const comunes = academia.alumnos.filter((a) => dnis.has(a.dni)).length;
       // Con 90 millones de DNIs posibles, una coincidencia al azar es casi imposible.
       expect(comunes).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('multimediaVencidaDeLaAcademia (026b, criterio 37)', () => {
+  it('siembra una de cada tipo por cada 10 alumnos, entre 5 y 100 de cada una', () => {
+    expect(multimediaVencidaDeLaAcademia(150)).toEqual({ subiendo: 15, eliminadas: 15 });
+    expect(multimediaVencidaDeLaAcademia(400)).toEqual({ subiendo: 40, eliminadas: 40 });
+    expect(multimediaVencidaDeLaAcademia(10)).toEqual({
+      subiendo: MULTIMEDIA_VENCIDA_MINIMA_POR_TIPO,
+      eliminadas: MULTIMEDIA_VENCIDA_MINIMA_POR_TIPO,
+    });
+    expect(multimediaVencidaDeLaAcademia(7000)).toEqual({
+      subiendo: MULTIMEDIA_VENCIDA_MAXIMA_POR_TIPO,
+      eliminadas: MULTIMEDIA_VENCIDA_MAXIMA_POR_TIPO,
+    });
+  });
+
+  it('nunca pasa de una vuelta de la limpieza (200 filas por academia)', () => {
+    for (const alumnos of [1, 100, 1000, 10_000]) {
+      const { subiendo, eliminadas } = multimediaVencidaDeLaAcademia(alumnos);
+      expect(subiendo + eliminadas).toBeLessThanOrEqual(200);
+      expect(subiendo).toBeGreaterThan(0);
     }
   });
 });

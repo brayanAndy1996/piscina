@@ -1216,6 +1216,7 @@ export function armarInformeDeTareas({ parametros, tareas }) {
       mesAnteriorAbierto: parametros.mesAnteriorAbierto === true,
     },
     ahora: tareas.ahora,
+    archivosDeMultimediaVencida: tareas.archivosDeMultimediaVencida ?? 0,
     limiteMs: tareas.limiteMs,
     metaMs: tareas.metaMs,
     tareas: tareas.tareas,
@@ -1248,6 +1249,12 @@ export function armarInformeDeTareas({ parametros, tareas }) {
           parametros.mesAnteriorAbierto ? 'sí (las matrículas del mes anterior siguen vigentes)' : 'no',
         ],
         ['«Ahora» de las tareas', tareas.ahora],
+        [
+          'Multimedia vencida',
+          tareas.archivosDeMultimediaVencida > 0
+            ? `${tareas.archivosDeMultimediaVencida} archivos creados en el almacén de la corrida para que la limpieza los borre`
+            : 'ninguna: la limpieza no tuvo trabajo',
+        ],
         ['Límite de una transacción / meta', `${tareas.limiteMs} ms / menos de ${tareas.metaMs} ms`],
       ],
     ),

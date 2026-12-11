@@ -30,6 +30,7 @@ import {
   ErrorDeCapacidad,
   entero,
   generarSiembra,
+  multimediaVencidaDeLaAcademia,
   type MesDelCalendario,
   MESES_DE_HISTORIA_POR_DEFECTO,
   PLANES,
@@ -890,6 +891,54 @@ async function sembrarAcademia(
         cuenta.sumar(nombre, 'auditoria', na);
       });
     }
+  });
+
+  // --- Multimedia vencida (026b, criterio 37) -----------------------------------------------------------------------------------------
+  // Para que la limpieza de multimedia tenga trabajo en `tareas`: fotos `SUBIENDO` cuya subida venció hace más de un mes y fotos `ELIMINADA` con sus archivos
+  // sin borrar, todas del mes anterior (no cuentan para el límite mensual de las subidas de k6) y de alumnos de la academia, subidas por sus entrenadores.
+  // Los estados solo avanzan (disparador de la tabla, también para el dueño): nacen `SUBIENDO` y las eliminadas pasan por `VISIBLE`. Sus archivos no existen
+  // en el almacén de la siembra: `tareas` los crea en el almacén de su corrida antes de limpiar.
+  await cronometro.medir(etiqueta('multimedia vencida'), async () => {
+    const { subiendo, eliminadas } = multimediaVencidaDeLaAcademia(academia.alumnos.length);
+    const anterior = sumarMeses(mesActual, -1);
+    const dia = primerDia(anterior);
+    const autores = idsEntrenadores.length > 0 ? idsEntrenadores : [idAdmin];
+    const filas = Array.from({ length: subiendo + eliminadas }, (_, i) => ({
+      id: randomUUID(),
+      alumno: idsAlumnos[i % idsAlumnos.length] as string,
+      autor: autores[i % autores.length] as string,
+      archivo: randomUUID(),
+      miniatura: randomUUID(),
+      eliminada: i >= subiendo,
+      minuto: 8 * 60 + i,
+    }));
+    await escribir(async (tx) => {
+      const n = await tx.$executeRaw`
+        INSERT INTO multimedia (id, academia_id, alumno_id, subido_por, tipo, anio, mes, estado, archivo_clave, miniatura_clave, ancho, alto,
+                                clave_idempotencia, creado_en, actualizado_en)
+        SELECT m.id, ${academiaId}::uuid, m.alumno, m.autor, 'FOTO'::tipo_multimedia, ${anterior.anio}::smallint, ${anterior.mes}::smallint,
+               'SUBIENDO'::estado_multimedia,
+               'academias/' || ${academiaId}::text || '/alumnos/' || m.alumno::text || '/multimedia/' || m.archivo::text || '.jpg',
+               'academias/' || ${academiaId}::text || '/alumnos/' || m.alumno::text || '/multimedia/' || m.miniatura::text || '-min.jpg',
+               1200, 900, gen_random_uuid(),
+               ((${dia}::date + make_interval(mins => m.minuto))::timestamp AT TIME ZONE 'America/Lima'),
+               ((${dia}::date + make_interval(mins => m.minuto))::timestamp AT TIME ZONE 'America/Lima')
+          FROM unnest(${filas.map((f) => f.id)}::uuid[], ${filas.map((f) => f.alumno)}::uuid[], ${filas.map((f) => f.autor)}::uuid[],
+                      ${filas.map((f) => f.archivo)}::uuid[], ${filas.map((f) => f.miniatura)}::uuid[], ${filas.map((f) => f.minuto)}::int[])
+               AS m(id, alumno, autor, archivo, miniatura, minuto)`;
+      cuenta.sumar(nombre, 'multimedia', n);
+      const deLasEliminadas = filas.filter((f) => f.eliminada);
+      if (deLasEliminadas.length > 0) {
+        const ids = deLasEliminadas.map((f) => f.id);
+        await tx.$executeRaw`
+          UPDATE multimedia SET estado = 'VISIBLE'::estado_multimedia, actualizado_en = creado_en + interval '1 minute'
+           WHERE academia_id = ${academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
+        await tx.$executeRaw`
+          UPDATE multimedia SET estado = 'ELIMINADA'::estado_multimedia, eliminada_en = creado_en + interval '1 day', eliminada_por = subido_por,
+                                actualizado_en = creado_en + interval '1 day'
+           WHERE academia_id = ${academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
+      }
+    });
   });
 
   // --- Lo que k6 necesita de cada alumno ---------------------------------------------------------------------------------------------

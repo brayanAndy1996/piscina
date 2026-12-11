@@ -334,6 +334,23 @@ function telefonoInventado(rng: Aleatorio): string {
 // Calendario en Lima (sin depender de la zona del servidor)
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+/** Lo máximo de cada tipo de multimedia vencida que se siembra por academia: dos tipos suman 200, `LIMITE_DE_LA_VUELTA` de la tarea de limpieza. */
+export const MULTIMEDIA_VENCIDA_MAXIMA_POR_TIPO = 100;
+export const MULTIMEDIA_VENCIDA_MINIMA_POR_TIPO = 5;
+
+/**
+ * La multimedia vencida que se siembra en una academia (026b, criterio 37), para que la limpieza tenga trabajo: fotos `SUBIENDO` cuya subida venció (la
+ * limpieza las descarta y borra sus archivos) y fotos `ELIMINADA` con sus archivos sin borrar. Una de cada tipo por cada 10 alumnos, entre 5 y 100 de cada
+ * una: una vuelta llena (200 filas) en las academias grandes, que es el peor caso de una vuelta.
+ */
+export function multimediaVencidaDeLaAcademia(alumnos: number): { subiendo: number; eliminadas: number } {
+  const porTipo = Math.min(
+    MULTIMEDIA_VENCIDA_MAXIMA_POR_TIPO,
+    Math.max(MULTIMEDIA_VENCIDA_MINIMA_POR_TIPO, Math.round(alumnos / 10)),
+  );
+  return { subiendo: porTipo, eliminadas: porTipo };
+}
+
 export interface MesDelCalendario {
   readonly anio: number;
   readonly mes: number;

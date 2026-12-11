@@ -43,6 +43,8 @@ export interface MedicionDeTarea {
 export interface ResultadoDeTareas {
   readonly version: 1;
   readonly ahora: string;
+  /** Los archivos de multimedia vencida que se crearon en el almacén local de la corrida antes de medir la limpieza (fotos y miniaturas). */
+  readonly archivosDeMultimediaVencida?: number;
   readonly limiteMs: number;
   readonly metaMs: number;
   readonly tareas: readonly MedicionDeTarea[];
@@ -142,10 +144,56 @@ export function primerDiaDelMesSiguiente(hoy: string): Date {
   return new Date(Date.UTC(anio, mes, 1, 5, 5, 0));
 }
 
+/** El tamaño de los archivos de prueba de la multimedia vencida: una foto de unos 300 KB y su miniatura de unos 20 KB, como las que guarda la API. */
+export const BYTES_DE_LA_FOTO = 300 * 1024;
+export const BYTES_DE_LA_MINIATURA = 20 * 1024;
+
+/** Lo que `crearArchivosDeMultimediaVencida` necesita del almacén (el `AlmacenArchivos` de la API). */
+export interface AlmacenParaPreparar {
+  guardar(academiaId: string, clave: string, contenido: Buffer, tipo: 'image/jpeg'): Promise<void>;
+}
+
+/** Las claves de los dos archivos de una foto con archivos por borrar. */
+export interface ClavesPendientes {
+  readonly archivo_clave: string;
+  readonly miniatura_clave: string;
+}
+
+/**
+ * Crea en el almacén los dos archivos de cada foto vencida (`SUBIENDO` vencidas y `ELIMINADA` con los archivos sin borrar) que la siembra dejó en la base,
+ * para que la limpieza borre archivos que existen y no solo claves (026b, criterio 37). El almacén es el local de la corrida (`ALMACEN_DIRECTORIO`). Es
+ * parte de la preparación: no cuenta en el tiempo de la limpieza. Devuelve cuántos archivos creó.
+ */
+export async function crearArchivosDeMultimediaVencida(
+  academias: readonly string[],
+  leerClaves: (academiaId: string) => Promise<readonly ClavesPendientes[]>,
+  almacen: AlmacenParaPreparar,
+): Promise<number> {
+  let creados = 0;
+  for (const academiaId of academias) {
+    for (const fila of await leerClaves(academiaId)) {
+      await almacen.guardar(academiaId, fila.archivo_clave, Buffer.alloc(BYTES_DE_LA_FOTO, 1), 'image/jpeg');
+      await almacen.guardar(academiaId, fila.miniatura_clave, Buffer.alloc(BYTES_DE_LA_MINIATURA, 1), 'image/jpeg');
+      creados += 2;
+    }
+  }
+  return creados;
+}
+
 interface Servicios {
   faltas: { registrarFaltas: (ahora: Date) => Promise<Map<string, unknown>> };
   cierre: { cerrar: (ahora?: Date) => Promise<Map<string, unknown>> };
   limpieza: { limpiar: (ahora: Date) => Promise<Map<string, unknown>> };
+}
+
+/** Lo que se usa de `BaseDatos` (la API de carga la tiene por el módulo de Prisma). */
+interface BaseDatosParaLeer {
+  conAcademia<T>(
+    academiaId: string,
+    trabajo: (tx: {
+      cliente: { $queryRaw: <R>(texto: TemplateStringsArray, ...valores: unknown[]) => Promise<R> };
+    }) => Promise<T>,
+  ): Promise<T>;
 }
 
 async function medir(
@@ -217,6 +265,8 @@ export async function principal(argv: readonly string[]): Promise<number> {
   const { LimpiezaMultimediaService } = dist('modulos/multimedia/limpieza.service') as {
     LimpiezaMultimediaService: unknown;
   };
+  const { BaseDatos } = dist('infraestructura/prisma') as { BaseDatos: unknown };
+  const { ALMACEN_ARCHIVOS } = dist('infraestructura/almacen-archivos') as { ALMACEN_ARCHIVOS: unknown };
 
   const lineas: string[] = [];
   const destinoRegistro = { write: (texto: string): void => void lineas.push(texto.trimEnd()) };
@@ -241,12 +291,29 @@ export async function principal(argv: readonly string[]): Promise<number> {
       await medir('faltas', 'Faltas registradas', () => servicios.faltas.registrarFaltas(ahora), lineas, nombres),
     );
     tareas.push(await medir('cierre-de-mes', 'Cierre de mes', () => servicios.cierre.cerrar(ahora), lineas, nombres));
+    // La siembra dejó multimedia vencida (filas); sus archivos se crean ahora en el almacén local de la corrida, antes de medir la limpieza.
+    const baseDatos = aplicacion.get(BaseDatos, { strict: false }) as BaseDatosParaLeer;
+    const archivosDeMultimediaVencida = await crearArchivosDeMultimediaVencida(
+      [...nombres.keys()],
+      (academiaId) =>
+        baseDatos.conAcademia(
+          academiaId,
+          (tx) =>
+            tx.cliente.$queryRaw<ClavesPendientes[]>`
+            SELECT archivo_clave, miniatura_clave FROM multimedia
+             WHERE academia_id = ${academiaId}::uuid AND archivos_borrados_en IS NULL AND estado IN ('SUBIENDO', 'ELIMINADA')
+             ORDER BY id`,
+        ),
+      aplicacion.get(ALMACEN_ARCHIVOS, { strict: false }) as AlmacenParaPreparar,
+    );
+    console.log(`  multimedia vencida: ${archivosDeMultimediaVencida} archivos creados en el almacén de la corrida`);
     tareas.push(
       await medir('limpieza', 'Multimedia limpiada', () => servicios.limpieza.limpiar(ahora), lineas, nombres),
     );
     const resultado: ResultadoDeTareas = {
       version: 1,
       ahora: ahora.toISOString(),
+      archivosDeMultimediaVencida,
       limiteMs: LIMITE_DE_LA_TRANSACCION_MS,
       metaMs: META_DE_LA_TAREA_MS,
       tareas,

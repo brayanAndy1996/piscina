@@ -2,6 +2,9 @@
 // errores y el veredicto contra la mitad del límite de 15 s.
 import { describe, expect, it } from 'vitest';
 import {
+  BYTES_DE_LA_FOTO,
+  BYTES_DE_LA_MINIATURA,
+  crearArchivosDeMultimediaVencida,
   cumpleLasMetas,
   duracionesPorAcademia,
   erroresDeLosRegistros,
@@ -180,5 +183,56 @@ describe('comprobarEntornoDeLaApiDeCarga', () => {
     } catch (error) {
       expect(String((error as Error).message)).not.toMatch(/clave|postgresql:/);
     }
+  });
+});
+
+describe('crearArchivosDeMultimediaVencida', () => {
+  it('crea en el almacén los dos archivos de cada foto vencida de cada academia, con la academia de la fila', async () => {
+    const guardados: { academia: string; clave: string; bytes: number; tipo: string }[] = [];
+    const almacen = {
+      guardar: (academia: string, clave: string, contenido: Buffer, tipo: 'image/jpeg') => {
+        guardados.push({ academia, clave, bytes: contenido.length, tipo });
+        return Promise.resolve();
+      },
+    };
+    const filas: Record<string, { archivo_clave: string; miniatura_clave: string }[]> = {
+      a1: [
+        {
+          archivo_clave: 'academias/a1/alumnos/x/multimedia/1.jpg',
+          miniatura_clave: 'academias/a1/alumnos/x/multimedia/1-min.jpg',
+        },
+        {
+          archivo_clave: 'academias/a1/alumnos/x/multimedia/2.jpg',
+          miniatura_clave: 'academias/a1/alumnos/x/multimedia/2-min.jpg',
+        },
+      ],
+      a2: [
+        {
+          archivo_clave: 'academias/a2/alumnos/y/multimedia/3.jpg',
+          miniatura_clave: 'academias/a2/alumnos/y/multimedia/3-min.jpg',
+        },
+      ],
+    };
+    const creados = await crearArchivosDeMultimediaVencida(
+      ['a1', 'a2', 'a3'],
+      (id) => Promise.resolve(filas[id] ?? []),
+      almacen,
+    );
+    expect(creados).toBe(6);
+    expect(guardados).toHaveLength(6);
+    expect(guardados.filter((g) => g.academia === 'a1')).toHaveLength(4);
+    expect(guardados.every((g) => g.clave.startsWith(`academias/${g.academia}/`))).toBe(true);
+    expect(guardados.filter((g) => g.clave.endsWith('-min.jpg')).every((g) => g.bytes === BYTES_DE_LA_MINIATURA)).toBe(
+      true,
+    );
+    expect(guardados.filter((g) => !g.clave.endsWith('-min.jpg')).every((g) => g.bytes === BYTES_DE_LA_FOTO)).toBe(
+      true,
+    );
+    expect(guardados.every((g) => g.tipo === 'image/jpeg')).toBe(true);
+  });
+
+  it('sin multimedia vencida no crea nada', async () => {
+    const almacen = { guardar: () => Promise.reject(new Error('no debería guardar')) };
+    expect(await crearArchivosDeMultimediaVencida(['a1'], () => Promise.resolve([]), almacen)).toBe(0);
   });
 });

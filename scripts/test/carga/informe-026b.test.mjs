@@ -293,6 +293,14 @@ describe('armarInformeDeTareas', () => {
     expect(datosProhibidos(informe.markdown)).toEqual([]);
   });
 
+  it('dice cuánta multimedia vencida se preparó para la limpieza, o que la limpieza no tuvo trabajo', () => {
+    const con = armarInformeDeTareas({ parametros, tareas: { ...tareas(2000), archivosDeMultimediaVencida: 240 } });
+    expect(con.markdown).toContain('| Multimedia vencida | 240 archivos creados en el almacén de la corrida');
+    expect(con.json.archivosDeMultimediaVencida).toBe(240);
+    const sin = armarInformeDeTareas({ parametros, tareas: tareas(2000) });
+    expect(sin.markdown).toContain('| Multimedia vencida | ninguna: la limpieza no tuvo trabajo |');
+  });
+
   it('una academia a la mitad del límite o más es un hallazgo; al límite, crítico', () => {
     const lenta = armarInformeDeTareas({ parametros, tareas: tareas(8000) });
     expect(lenta.codigo).toBe(1);
