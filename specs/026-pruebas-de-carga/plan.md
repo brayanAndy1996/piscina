@@ -75,8 +75,8 @@ Supone k6 (DR-1). Nada de este plan toca `backend/src/`, el esquema, las migraci
 - `generador.ts` arma en memoria, con un PRNG con semilla (por ejemplo `mulberry32`), todo lo determinista: academias,
   personas, horario (franjas de 08:00 a 19:00, lunes a sábado, 3 niveles, entrenador distinto por franja), asignación de
   alumnos a clases sin pasar el aforo, franja pico (criterio 15) e historia. Es puro y se prueba sin base.
-- La escritura usa `crearClienteDelDueno` y, por academia, una o pocas transacciones `enAcademia` con inserciones por
-  lotes (`INSERT … SELECT … FROM unnest(…)` de 500 a 1 000 filas), en el orden que piden las llaves y los disparadores
+- La escritura usa `crearClienteDelDueno` y, por academia, transacciones `enAcademia` de hasta 1 500 filas (DT-20) con
+  inserciones por lotes (`INSERT … SELECT … FROM unnest(…)` de 500 a 1 000 filas), en el orden que piden las llaves y los disparadores
   (usuarios → planes → clases → alumnos → matrículas → clases de la matrícula → cajas → pagos y movimientos → cierre de
   caja → asistencias y faltas → auditoría). Los montos con `Decimal` y las funciones puras del backend (`montoProporcional`,
   `calcularResumen`, `finDelMesEnLima`, `hoyEnLima`), como `seed.ts`.
@@ -97,7 +97,7 @@ Supone k6 (DR-1). Nada de este plan toca `backend/src/`, el esquema, las migraci
 3. Imágenes de prueba si faltan (`tsx backend/carga/imagenes.ts`).
 4. Carpeta de la corrida. API: `spawn(process.execPath, ['--require', medidor, 'backend/dist/main.js'])` sin shell, con
    el entorno del criterio 23 construido desde cero (sin heredar `DATABASE_URL`, `DATABASE_URL_PRUEBAS` ni el
-   `JWT_SECRETO` del `.env`); la salida de pino a `api.log` en la carpeta. Espera `GET /api/salud`.
+   `JWT_SECRETO` del `.env`; las tres URL van definidas vacías, DT-19); la salida de pino a `api.log` en la carpeta. Espera `GET /api/salud`.
 5. Muestreo de PostgreSQL cada 2 s (`lib/muestreo-pg.mjs`, a `postgres.jsonl`).
 6. k6: `spawn(k6, ['run', '--summary-export', …, escenario])` con `__ENV` (URL base, ruta del manifiesto, perfil,
    multiplicador, rango de IPs) y, si se pide, `K6_WEB_DASHBOARD=true` con exportación a HTML.
@@ -111,7 +111,7 @@ Supone k6 (DR-1). Nada de este plan toca `backend/src/`, el esquema, las migraci
 - **Sesión (`lib/sesion.js`).** Ingreso con `POST /api/a/{x}/sesion`; se lee `aq_sesion` de `Set-Cookie` y se manda a
   mano en la cabecera `Cookie` (DT-6). Cada usuario virtual guarda sus sesiones; las secretarias entran una vez por
   dispositivo en `setup()` repartidas en sus IPs.
-- **IPs.** `localIPs` de k6 con un rango de loopback (por defecto `127.0.1.1-127.0.8.254`, unas 2 000 direcciones); en
+- **IPs.** `K6_LOCAL_IPS` (DT-5) con un rango de loopback (por defecto `127.0.1.1-127.0.8.254`, unas 2 000 direcciones); en
   `misma-ip`, una sola.
 - **Etiquetas.** Toda petición lleva `tipo` (`qr`, `lectura`, `escritura`, `subida`, `ingreso`), `escenario` y
   `academia`. Los `thresholds` salen de `lib/metas.js`, la misma tabla que usa `informe.mjs` (un JSON compartido en
@@ -121,6 +121,7 @@ Supone k6 (DR-1). Nada de este plan toca `backend/src/`, el esquema, las migraci
   - `qr-nominal`: por academia, `ramping-arrival-rate`: 80 % de su franja pico repartido en 10 min y 20 % en los 20 min
     siguientes, con el tope de los dispositivos (1 escaneo cada 3 s por dispositivo) solo en ×1. `qr-pico`: ×3 durante 10
     min, sin el tope. `qr-spike`: `per-vu-iterations` con un usuario virtual por alumno de la franja y arranque en 30 s.
+    En la 026a, los tiempos de `qr-nominal` y `qr-pico` se escalan a la franja en curso (DT-18). `salud`: DT-17.
   - `cobros`: la hora pico del día pico (unas 100 renovaciones entre las academias), 60 % con comprobante y aprobación,
     40 % en efectivo, 5 % de rechazos.
   - `inscripciones`: unas 40 inscripciones en 1 hora, el 50 % con foto y el 60 % con comprobante.
@@ -162,17 +163,24 @@ su hora, para la duración por academia; la total se mide alrededor de la llamad
 | DT-2. Siembra por SQL del dueño, por lotes y con el contexto de cada academia | Sembrar por la API (inscripción, pago y alta) | Por la API tardaría mucho, chocaría con los límites, la hora de clase y la ventana del mes; el SQL con RLS, `CHECK` y disparadores activos igual valida la coherencia |
 | DT-3. Una clave aleatoria y un solo hash argon2 por siembra | Un hash por cuenta (con el DNI) | 2 000 hashes de 19 MiB tardan minutos; las cuentas son inventadas y la base es desechable |
 | DT-4. Recrear la base en cada corrida | Vaciar las tablas | Estado limpio y migraciones al día; el borrado solo de una base `_carga` con las guardas |
-| DT-5. Clientes distintos con `localIPs` de loopback | Variable que relaje el límite | No cambia la API (criterio 9) y mide el límite como en la realidad |
-| DT-6. Cookie de sesión a mano en la cabecera | El almacén de cookies de k6 | La cookie es `Secure` en producción y k6 no la manda por `http` |
+| DT-5. Clientes distintos con IPs de origen de loopback. Actualizada en la 026a: el lanzador pasa a k6 la variable de entorno `K6_LOCAL_IPS` (en Linux, `127.0.1.1-127.0.8.254`), porque `localIPs` no funciona como opción dentro del script | Variable que relaje el límite; `localIPs` en las `options` del script | No cambia la API (criterio 9) y mide el límite como en la realidad |
+| DT-6. Cookie de sesión `aq_sesion` a mano en la cabecera `Cookie` (confirmada en la 026a) | El almacén de cookies de k6 | La cookie es `Secure` en producción y k6 no la manda por `http` |
 | DT-7. Medidor precargado con `--require` | `pidusage` o herramientas del sistema | Igual en los tres sistemas, sin dependencias, y da el event loop y el heap |
 | DT-8. Muestreo de PostgreSQL con `pg_stat_activity`, `pg_locks` y `pg_stat_database` | Exportadores de métricas | No hay que instalar nada; `pg_stat_statements` solo si ya está |
 | DT-9. Datos crudos en `resultados-carga/`; informe consolidado versionado | Versionar todo | Los crudos son grandes y tienen DNIs inventados y tokens |
 | DT-10. QR solo en horario de clase de Lima, con la franja pico en la franja en curso | Desfase del reloj por variable | No toca el reloj de la API (ruta crítica) |
 | DT-11. Tareas medidas llamando a los servicios con `ahora` | Esperar al cron | Repetible, sin esperar horas, y con la duración por academia |
-| DT-12. k6 fijado a una versión 1.x (la vigente al hacer T1); `carga:instalar-k6` la descarga de las versiones de `grafana/k6` en GitHub (Linux: `.tar.gz`; Windows y Mac: `.zip`; `amd64` o `arm64`), comprueba el SHA-256 con el archivo de sumas de la versión y descomprime con librerías de npm en JavaScript puro (propuesta: `tar` y `fflate`, en `scripts/package.json`) | Llamar a `tar` o `unzip` del sistema, o un paquete npm que envuelva k6 | Sin comandos de Unix y sin confiar en un paquete de terceros; Windows 10 trae `tar.exe`, pero no se puede suponer en todos los equipos |
+| DT-12. k6 fijado en **1.8.3**, la última 1.x al hacer T1 (ya existe la 2.4.0; se queda en 1.x). `carga:instalar-k6` la descarga de las versiones de `grafana/k6` en GitHub (Linux: `.tar.gz`; Windows y Mac: `.zip`; `amd64` o `arm64`) y comprueba el SHA-256 con el archivo de sumas de la versión. Descompresión (actualizada en la 026a): el `.tar.gz` con `zlib` de Node y un lector ustar propio; el `.zip` con `fflate` (dependencia de `scripts/package.json`). En la nube el proxy responde 403 a GitHub: allí k6 se instaló a mano desde `dl.k6.io`, y la elección del archivo, la suma y la extracción se prueban con archivos armados en las pruebas | Llamar a `tar` o `unzip` del sistema, o un paquete npm que envuelva k6; pasar a k6 2.x | Sin comandos de Unix y sin confiar en un paquete de terceros; Windows 10 trae `tar.exe`, pero no se puede suponer en todos los equipos |
 | DT-13. Bloque de ESLint para `scripts/carga/k6/**` con los globales de k6 (`__ENV`, `__VU`, `__ITER`, `open`) y sin los de Node; los módulos `k6/*` no se resuelven | Excluirlos del lint | Se revisan igual, sin errores falsos |
 | DT-14. `PUERTO_API` 3100 por defecto para la API de carga | El 3000 de desarrollo | Se puede tener `npm run dev` abierto a la vez |
 | DT-15. Metas en un solo JSON (`scripts/carga/metas.json`) que leen k6 y el informe | Repetirlas en cada escenario | Una sola fuente, y P-2 se cambia en un lugar |
+| DT-16 (026a). `carga:informe` y `carga:instalar-k6` aplican solo la guarda de `NODE_ENV` (criterio 4); las guardas 1, 2, 3 y 5 son de `carga:preparar` y `carga:correr` | Exigir `DATABASE_URL_CARGA` a todos los comandos | Esos dos no se conectan a ninguna base |
+| DT-17 (026a). Escenario extra `salud`: `GET /api/salud`, `GET /api/sesion` y `GET /api/mi-academia` | Medir el costo de la RLS solo dentro de `mixto-pico` (026b) | Da la comparación del criterio 45 y permite probar toda la cadena fuera del horario de clases |
+| DT-18 (026a). Los tiempos de `qr-nominal` y `qr-pico` se escalan a los minutos que quedan de la franja en curso; las fases son `constant-arrival-rate` con exactamente el número de alumnos de la franja | `ramping-arrival-rate` con los 10 + 20 minutos fijos del perfil | Con el criterio 30 se puede correr con solo 15 minutos de franja; cada alumno se escanea una vez y la verificación del criterio 41 cuadra |
+| DT-19 (026a). La API de carga arranca con `DATABASE_URL`, `DATABASE_URL_PRUEBAS` y `DATABASE_URL_CARGA` definidas vacías y la URL de carga inyectada | Quitarlas del entorno del hijo | `main.ts` carga el `.env` de la raíz sin pisar lo ya definido: si faltan, las tomaría del `.env` |
+| DT-20 (026a). La siembra escribe en transacciones de hasta 1 500 filas | Una o pocas transacciones por academia | Las transacciones interactivas de Prisma cortan a los 5 s. Con 2 000 alumnos y 12 meses (~407 000 filas), `carga:preparar` tardó 17,8 s |
+| DT-21 (026a). Las matrículas se siembran con `creado_en` el primer día de su mes, a las 00:05 de Lima | `creado_en` = ahora | Con "ahora", el marcado respondía `CLASE_NO_INCLUIDA` |
+| DT-22 (026a). Pesos de reparto (criterio 12) fijos en `generador.ts`: 3 academias 1 000/600/400, 4 academias 800/600/350/250, 5 academias 700/500/400/250/150 | Derivar 3 y 4 recortando los de 5 | Los de 3 y 5 son los de DR-4; el de 4 queda entre ambos |
 
 ## Migraciones
 
@@ -183,7 +191,8 @@ Ninguna.
 - **`localIPs` en Windows.** El rango de loopback debería aceptar conexiones desde cualquier `127.x.y.z`, pero hay que
   comprobarlo (T1). Si no funciona, los escenarios con muchas IPs se marcan como no disponibles en Windows y se corren en
   la nube.
-- **k6 en la nube.** La descarga pasa por el proxy de la sesión; si falla, el orquestador lo instala a mano (T1).
+- **k6 en la nube.** La descarga pasa por el proxy de la sesión; si falla, el orquestador lo instala a mano (T1). Ocurrió
+  en la 026a (403 a GitHub): ver DT-12.
 - **Ruido de medición:** k6, la API y PostgreSQL en el mismo equipo; el informe registra el CPU de k6 (se lee del
   resumen) y del sistema (`os.loadavg` donde exista).
 - **La siembra choca con disparadores** de historias recientes (cajas por día, movimientos con caja abierta, matrículas
@@ -192,3 +201,13 @@ Ninguna.
 - **Disco:** 12 meses de historia más las imágenes pueden ocupar unos cientos de MB; el informe da el tamaño.
 - **Las ramas 021, 022 y 023** pueden cambiar rutas o respuestas que usan los escenarios: la 026c ajusta los escenarios,
   no las metas.
+
+## Observaciones de la 026a
+
+Anotadas al implementar; no abren historias.
+
+- **H-1 (baja).** Sin `pg_read_all_stats`, el dueño de la base no ve el `state` de las conexiones de `aquagestion_app`: el
+  informe da solo el total de conexiones, no las `idle in transaction` (criterios 25 y 45).
+- **H-2 (informativa).** Con `TAREAS_PROGRAMADAS=activas`, la tarea de faltas corre al arrancar la API de carga.
+- **H-3 (informativa).** La guarda de datos ajenos (criterio 5) cuenta las filas por cada academia que no es `carga-`, con
+  el contexto de esa academia, porque con el contexto de plataforma el dueño no ve las tablas del negocio.

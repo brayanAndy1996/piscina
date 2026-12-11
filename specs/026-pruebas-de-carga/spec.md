@@ -50,7 +50,8 @@ crítica: se detiene la entrega y el orquestador lo lleva a Bryan antes de segui
 
 ### Seguridad del entorno de carga _(guarda)_
 
-1. **Base dedicada.** Dado cualquier comando `carga:*`, cuando arranca, entonces lee la base solo de `DATABASE_URL_CARGA`
+1. **Base dedicada.** Dado un comando `carga:*` que usa la base (`carga:informe` y `carga:instalar-k6` solo aplican la
+   guarda 4, DT-16), cuando arranca, entonces lee la base solo de `DATABASE_URL_CARGA`
    y termina con código 2, sin abrir ninguna conexión, si falta, si no es una URL de PostgreSQL, si lleva parámetros de
    conexión prohibidos (`PARAMETROS_DE_CONEXION_PROHIBIDOS`), si el nombre de la base no termina en `_carga`, o si
    apunta al mismo servidor, puerto y base que `DATABASE_URL` o que `DATABASE_URL_PRUEBAS`. El mensaje nombra la variable
@@ -90,8 +91,8 @@ crítica: se detiene la entrega y el orquestador lo lleva a Bryan antes de segui
    tareas, criterio 37, que llama a los servicios con `inactivas`, como las pruebas). El arnés no agrega ninguna variable
    que cambie el comportamiento de la API.
 10. **Clientes distintos por su dirección, no por cabeceras.** Dado un escenario que necesita muchos clientes distintos,
-    cuando k6 los simula, entonces cada usuario virtual sale de su propia dirección de origen (`localIPs` de k6 sobre el
-    rango de loopback `127.0.0.0/8`) y nunca manda `X-Forwarded-For` para elegir su IP. El escenario `misma-ip` (criterio
+    cuando k6 los simula, entonces cada usuario virtual sale de su propia dirección de origen (`localIPs` de k6, por la variable
+    `K6_LOCAL_IPS` que pasa el lanzador, DT-5, sobre el rango de loopback `127.0.0.0/8`) y nunca manda `X-Forwarded-For` para elegir su IP. El escenario `misma-ip` (criterio
     36) confirma que, hoy, una cabecera `X-Forwarded-For` no cambia el contador.
 11. **Siembra sin atajos.** Dada la siembra, entonces cada escritura de una academia corre con `app.academia_id` de esa
     academia (y la creación de academias con `app.plataforma`), como `enAcademia` y `enPlataforma` de
@@ -335,6 +336,7 @@ nominal en sí.
 | `qr-nominal` | 026a | La franja pico: 80 % de sus alumnos en 10 min y 20 % en los 20 min siguientes, por los dispositivos del perfil |
 | `qr-pico` | 026a | `qr-nominal` ×3 durante 10 min |
 | `qr-spike` | 026a | Todos los alumnos de la franja pico de las 5 academias en 30 s (por ejemplo, tras un corte de red) |
+| `salud` | 026a | `GET /api/salud`, `GET /api/sesion` y `GET /api/mi-academia`: costo de la RLS (criterio 45); corre fuera del horario de clases (DT-17) |
 | `cobros` | 026b | La hora pico del día pico de renovaciones, ×1 y ×3 |
 | `inscripciones` | 026b | El día pico de inscripciones concentrado en 1 hora, ×1 y ×3 |
 | `subidas` | 026b | 1, 4, 8 y 16 subidas a la vez de cada tipo de imagen, con goteo de QR e ingresos |
@@ -475,7 +477,9 @@ DR-n resuelve la P-n del mismo número; las referencias a P-n que quedan en el t
   de reloj por variable, que cambiaría código de la ruta crítica.
 - **DR-11 (P-11): resistencia y pico.** Resistencia de 30 minutos a ×2 y pico súbito de todos los alumnos de la franja en
   30 s. Una resistencia larga (por ejemplo, 4 horas) se correría una vez en la 026c si Bryan la pide.
-- Las decisiones técnicas menores (DT-1 a DT-15) están en el plan, propuestas para que el orquestador las acepte.
+- Las decisiones técnicas menores (DT-1 a DT-15) están en el plan, propuestas para que el orquestador las acepte. Las
+  desviaciones de la 026a, aprobadas por el orquestador, actualizan DT-5, DT-6 y DT-12 y agregan DT-16 a DT-22; las
+  observaciones H-1 a H-3 de la 026a están al final del plan.
 
 ## Preguntas abiertas
 
