@@ -32,7 +32,7 @@ export function armarResumen(data, escenario) {
   }
   const lineas = [`Escenario ${escenario}:`];
   for (const [nombre, metrica] of Object.entries(data.metrics)) {
-    if (nombre.startsWith('http_req_duration{tipo:')) lineas.push(lineaDeTipo(nombre, metrica));
+    if (/^http_req_duration\{tipo:[a-z]+\}$/.test(nombre)) lineas.push(lineaDeTipo(nombre, metrica));
   }
   const cruces = data.metrics.cruce_academia ? data.metrics.cruce_academia.values.count : 0;
   const cincoXX = data.metrics.respuestas_5xx ? data.metrics.respuestas_5xx.values.count : 0;

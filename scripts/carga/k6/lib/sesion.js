@@ -33,3 +33,44 @@ export function iniciarSesion(base, academia, dni, clave, etiquetas = {}) {
   if (respuesta.status !== 200 || !cookie || cookie.length === 0) return null;
   return `aq_sesion=${cookie[0].value}`;
 }
+
+/**
+ * Inicia sesión y devuelve la cookie y el cuerpo de la respuesta (el usuario y si debe cambiar la clave), o `null` en la cookie si falla. A
+ * diferencia de `iniciarSesion`, deja pasar un 429 sin contarlo como error inesperado cuando el escenario lo pide (`esperados`).
+ * @param {string} base
+ * @param {string} academia nombre corto
+ * @param {string} dni
+ * @param {string} clave
+ * @param {{ etiquetas?: Record<string, string>, esperados?: number[], cabeceras?: Record<string, string> }} [opciones]
+ */
+export function ingresar(base, academia, dni, clave, opciones = {}) {
+  const cabeceras = Object.assign({ 'Content-Type': 'application/json' }, opciones.cabeceras || {});
+  const respuesta = http.post(`${base}/api/a/${academia}/sesion`, JSON.stringify({ usuario: dni, clave }), {
+    headers: cabeceras,
+    tags: Object.assign({ tipo: 'ingreso', academia, endpoint: 'ingreso' }, opciones.etiquetas || {}),
+    responseCallback: http.expectedStatuses(...(opciones.esperados || [200])),
+  });
+  contarRechazos(respuesta, { academia });
+  const cuerpo = (() => {
+    try {
+      return respuesta.json();
+    } catch {
+      return null;
+    }
+  })();
+  const cookie = respuesta.cookies.aq_sesion;
+  const valida = respuesta.status === 200 && cookie && cookie.length > 0;
+  return { estado: respuesta.status, cookie: valida ? `aq_sesion=${cookie[0].value}` : null, cuerpo };
+}
+
+/** Las sesiones que ya abrió este usuario virtual (cada uno tiene su propia memoria): no vuelve a entrar si ya lo hizo. */
+const sesionesDelUsuarioVirtual = {};
+
+/** La cookie de una cuenta para este usuario virtual: la que ya tiene o una nueva (el ingreso lo cuenta k6 como `ingreso`). */
+export function sesionDelUsuarioVirtual(base, academia, dni, clave, etiquetas = {}) {
+  const llave = `${academia}/${dni}`;
+  if (sesionesDelUsuarioVirtual[llave]) return sesionesDelUsuarioVirtual[llave];
+  const { cookie } = ingresar(base, academia, dni, clave, { etiquetas });
+  if (cookie) sesionesDelUsuarioVirtual[llave] = cookie;
+  return cookie;
+}

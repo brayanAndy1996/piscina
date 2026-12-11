@@ -47,3 +47,42 @@ export function umbrales(tipos, escenario, academias = []) {
   umbrales[`http_reqs{escenario:${escenario}}`] = ['count>=0'];
   return umbrales;
 }
+
+/** Los `thresholds` que hacen que k6 deje en el resumen cada contador por academia. */
+export function umbralesDeContadores(nombres, academias) {
+  const umbrales = {};
+  for (const nombre of nombres) {
+    for (const academia of academias) umbrales[`${nombre}{academia:${academia}}`] = ['count>=0'];
+  }
+  return umbrales;
+}
+
+/** Los `thresholds` que hacen que k6 deje en el resumen la latencia y la cuenta de cada ruta (etiqueta `endpoint`). */
+export function umbralesDeRutas(rutas) {
+  const umbrales = {};
+  for (const ruta of rutas) {
+    umbrales[`http_req_duration{endpoint:${ruta}}`] = ['p(95)>=0'];
+    umbrales[`http_reqs{endpoint:${ruta}}`] = ['count>=0'];
+  }
+  return umbrales;
+}
+
+/**
+ * Los `thresholds` de un escalón del estrés (`escalon:x5`): las metas de latencia y de errores de cada tipo, con corte inmediato al romperse
+ * (`abortOnFail`, tras `espera` de calentamiento), para que la corrida pare en el primer escalón que no cumple (criterio 38).
+ */
+export function umbralesDeEscalon(tipos, escalon, espera = '30s') {
+  const umbrales = {};
+  for (const tipo of tipos) {
+    const meta = metas.tipos[tipo];
+    umbrales[`http_req_duration{tipo:${tipo},escalon:${escalon}}`] = [
+      { threshold: `p(95)<=${meta.p95}`, abortOnFail: true, delayAbortEval: espera },
+      { threshold: `p(99)<=${meta.p99}`, abortOnFail: true, delayAbortEval: espera },
+    ];
+    umbrales[`http_req_failed{tipo:${tipo},escalon:${escalon}}`] = [
+      { threshold: `rate<=${metas.errores.tasaDeInesperadosMaxima}`, abortOnFail: true, delayAbortEval: espera },
+    ];
+    umbrales[`http_reqs{tipo:${tipo},escalon:${escalon}}`] = ['count>=0'];
+  }
+  return umbrales;
+}
