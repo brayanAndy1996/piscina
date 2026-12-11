@@ -49,8 +49,10 @@ function ContenidoAlumnos() {
   // Lo último que llegó bien: un error al pedir otra página no borra la lista, la deja con un aviso.
   const [ultima, setUltima] = useState<ListaAlumnos | null>(null);
   if (consulta.data && consulta.data !== ultima) setUltima(consulta.data);
+  // Ante un 403 o un 401 no queda ninguna lista a la vista: ni la que TanStack Query conserva de la misma consulta ni la guardada.
   const sinPermiso = esErrorDeApi(consulta.error, 403);
-  const lista = consulta.data ?? (consulta.isError && !sinPermiso ? ultima : null);
+  const sinAcceso = sinPermiso || esErrorDeApi(consulta.error, 401);
+  const lista = sinAcceso ? null : (consulta.data ?? (consulta.isError ? ultima : null));
   const actualizando = lista !== null && (consulta.isPlaceholderData || (consulta.isFetching && !consulta.isError));
 
   const irA = (siguientes: Filtros, reemplazar = false) =>

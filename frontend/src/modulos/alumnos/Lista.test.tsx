@@ -936,6 +936,47 @@ describe('sesión y errores (criterio 21)', () => {
     expect(screen.queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
   });
 
+  it('un 403 al volver de la ficha no deja la lista anterior en pantalla', async () => {
+    let negada = false;
+    servidor('SECRETARIA', {
+      [RUTA_LISTA]: () => (negada ? error('SIN_PERMISO', 403) : { estado: 200, cuerpo: lista([LUCIA, MARIO]) }),
+      [RUTA_CARNET]: () => ({ estado: 200, cuerpo: carnetDePrueba() }),
+    });
+    mostrar('/panel/alumnos');
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('link', { name: /Prado Quispe/ }));
+    await waitFor(() => expect(rutaActual()).toBe(`/panel/alumnos/${ID_LUCIA}`));
+    negada = true;
+    await usuario.click(await screen.findByRole('link', { name: /Volver a la lista de alumnos/ }));
+    expect(await screen.findByText('No tienes permiso para ver la lista de alumnos.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Alumnos encontrados' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/No pudimos actualizar la lista/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
+  });
+
+  it('un 401 al volver a pedir la lista no deja la lista anterior en pantalla', async () => {
+    let sesion = true;
+    simularApi({
+      'GET /api/sesion': () =>
+        sesion ? { estado: 200, cuerpo: sesionDe('SECRETARIA') } : error('NO_AUTENTICADO', 401),
+      [RUTA_LISTA]: (cuerpo) => {
+        if (!(cuerpo as { nivel?: string }).nivel) return { estado: 200, cuerpo: lista([LUCIA, MARIO]) };
+        sesion = false;
+        return error('NO_AUTENTICADO', 401);
+      },
+      'GET /api/mi-academia': () => ({
+        estado: 200,
+        cuerpo: { academia: { nombre: 'Academia de Natación Los Delfines', nombreCorto: 'delfines', telefono: null } },
+      }),
+    });
+    mostrar('/panel/alumnos');
+    const usuario = userEvent.setup();
+    await screen.findByRole('list', { name: 'Alumnos encontrados' });
+    await usuario.selectOptions(screen.getByLabelText('Nivel'), 'Básico');
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Alumnos encontrados' })).not.toBeInTheDocument());
+    expect(screen.queryByText(/No pudimos actualizar la lista/)).not.toBeInTheDocument();
+  });
+
   it('un 400 de un filtro (dirección manipulada) vuelve a «Todos» y a la página 1', async () => {
     const api = servidor('SECRETARIA', {
       [RUTA_LISTA]: (cuerpo) =>
