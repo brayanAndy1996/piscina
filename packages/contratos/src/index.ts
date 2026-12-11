@@ -860,3 +860,20 @@ export {
   type RespuestaMisPagos,
   type RespuestaPagoEntrenador,
 } from './pagos-entrenadores';
+export {
+  ALUMNOS_POR_PAGINA,
+  alumnoDeLaListaSchema,
+  claseDeLaListaSchema,
+  consultaListaAlumnosSchema,
+  estadoDeLaFilaSchema,
+  FILTROS_DE_MENSUALIDAD,
+  filtroDeMensualidadSchema,
+  listaAlumnosSchema,
+  PAGINA_MAXIMA_LISTA,
+  type AlumnoDeLaLista,
+  type ClaseDeLaLista,
+  type ConsultaListaAlumnos,
+  type ConsultaListaAlumnosEntrada,
+  type FiltroDeMensualidad,
+  type ListaAlumnos,
+} from './lista-alumnos';
