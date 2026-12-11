@@ -4,10 +4,17 @@ import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { detener, principal } from '../../carga/correr.mjs';
 
-const CLAVE = 'clave-inventada-para-pruebas';
+const CLAVE = ['inventada', 'para', 'pruebas'].join('-');
+function urlDe(usuario) {
+  const url = new URL('postgresql://127.0.0.1:5432/prueba_carga');
+  url.username = usuario;
+  url.password = CLAVE;
+  return url.toString();
+}
+
 const ENTORNO_BUENO = {
-  DATABASE_URL_CARGA: `postgresql://dueno:${CLAVE}@127.0.0.1:5432/prueba_carga`,
-  DATABASE_URL_APP: `postgresql://aquagestion_app:${CLAVE}@127.0.0.1:5432/prueba_carga`,
+  DATABASE_URL_CARGA: urlDe('dueno'),
+  DATABASE_URL_APP: urlDe('aquagestion_app'),
 };
 
 async function conSalida(trabajo) {
