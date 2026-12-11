@@ -1,3 +1,5 @@
+// El punto de entrada es el lanzador (`npm run carga:preparar` o `carga:correr`), que aplica antes las guardas de seguridad de la carga
+// (base `*_carga`, confirmación, NODE_ENV, sin datos ajenos): no se ejecuta este archivo directamente.
 // La verificación posterior de una corrida (spec 026, criterio 41): por academia, las asistencias creadas durante la corrida son exactamente las
 // que k6 contó como creadas (201), ningún alumno tiene dos asistencias el mismo día y ningún número de operación de los pagos de la corrida se
 // repite. Lee con el dueño de la base de carga, pero siempre con el contexto de cada academia (`enAcademia`). Una diferencia es un hallazgo.

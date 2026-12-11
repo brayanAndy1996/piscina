@@ -1,3 +1,5 @@
+// El punto de entrada es el lanzador (`npm run carga:preparar` o `carga:correr`), que aplica antes las guardas de seguridad de la carga
+// (base `*_carga`, confirmación, NODE_ENV, sin datos ajenos): no se ejecuta este archivo directamente.
 // Siembra de la base de carga (spec 026, criterios 11 a 16, 19 y 21; DT-2 y DT-3). Escribe por SQL, como el dueño, pero siempre con el contexto de la
 // academia de cada fila (`enAcademia`) y el de la plataforma para crear las academias (`enPlataforma`), con la seguridad por fila, las
 // restricciones y los disparadores activos: nada de `session_replication_role`, `DISABLE TRIGGER` ni `NO FORCE ROW LEVEL SECURITY`.

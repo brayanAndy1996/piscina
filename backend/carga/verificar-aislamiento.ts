@@ -1,8 +1,14 @@
-// La verificación de aislamiento de la siembra de carga (spec 026, criterios 14 a 17 y 22). Se conecta con el rol de la API (`aquagestion_app`,
+// El punto de entrada es el lanzador (`npm run carga:preparar` o `carga:correr`), que aplica antes las guardas de seguridad de la carga
+// (base `*_carga`, confirmación, NODE_ENV, sin datos ajenos): no se ejecuta este archivo directamente.
+//
+// La verificación de aislamiento de la siembra de carga (spec 026, criterios 14 a 17, 20 y 22). Se conecta con el rol de la API (`aquagestion_app`,
 // sin BYPASSRLS) y, para cada academia sembrada, con el contexto de esa academia (`enAcademia`), comprueba que:
 //  - cada tabla con `academia_id` devuelve exactamente las filas que la siembra escribió para ella (el resumen de la siembra);
 //  - ninguna fila visible es de otra academia;
-//  - ninguna clase pasa de su aforo en ningún mes con matrículas vigentes o reservadas;
+//  - la suma de las academias es todo lo que hay: la base no tiene más academias que las sembradas y toda tabla con `academia_id` lo
+//    tiene NOT NULL y con llave foránea a `academias`, así que ninguna fila queda sin academia válida (huérfana). Con la seguridad por fila
+//    forzada ni siquiera el dueño puede contar el total de una tabla sin pasar por una academia, por eso se comprueba así;
+//  - ninguna clase pasa de su aforo en ningún mes, con las matrículas vigentes, reservadas y las finalizadas del historial;
 //  - con una academia inexistente no se ve ninguna fila.
 // Si algo falla, termina con código 2 ("la siembra no es válida") y no sigue ninguna medición.
 // Uso: tsx backend/carga/verificar-aislamiento.ts [--estado carpeta]
@@ -21,6 +27,12 @@ export interface ResultadoDeVerificacion {
 }
 
 const CERO_UUID = '00000000-0000-4000-8000-000000000000';
+
+/** Criterio 20 (c): las academias que tiene la base y la siembra no escribió (sus filas no cuadrarían con la suma de las sembradas). */
+export function academiasNoSembradas(enLaBase: readonly string[], sembradas: readonly string[]): string[] {
+  const conocidas = new Set(sembradas);
+  return enLaBase.filter((nombre) => !conocidas.has(nombre)).sort();
+}
 
 /** Compara lo que ve una academia con lo que se sembró (función pura, para las pruebas unitarias). */
 export function compararConteos(
@@ -73,6 +85,42 @@ export async function verificarAislamiento(opciones: {
       if (!/^[a-z_][a-z0-9_]*$/.test(tabla)) throw new Error('Nombre de tabla inesperado en el catálogo.');
     }
 
+    // (c) Ninguna fila sin academia válida: `academia_id` NOT NULL y con llave foránea a `academias(id)` en toda tabla del negocio.
+    const sinLlave = await enPlataforma(
+      dueno,
+      (tx) =>
+        tx.$queryRaw<{ tabla: string }[]>`
+        SELECT c.relname::text AS tabla
+          FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+          JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attname = 'academia_id' AND NOT a.attisdropped
+         WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+           AND (NOT a.attnotnull OR NOT EXISTS (
+                 SELECT 1 FROM pg_catalog.pg_constraint k
+                  WHERE k.conrelid = c.oid AND k.contype = 'f' AND k.confrelid = 'public.academias'::pg_catalog.regclass
+                    AND k.conkey = ARRAY[a.attnum]))
+         ORDER BY 1`,
+    );
+    for (const { tabla } of sinLlave) {
+      problemas.push(
+        `la tabla ${tabla} admite filas sin academia válida (academia_id sin NOT NULL o sin llave foránea)`,
+      );
+    }
+    // (c) La suma de las academias sembradas es todo lo que hay: la base no tiene otras academias con filas por fuera de la suma.
+    const enLaBase = await enPlataforma(
+      dueno,
+      (tx) => tx.$queryRaw<{ nombre: string }[]>`SELECT nombre_corto::text AS nombre FROM academias`,
+    );
+    const sobrantes = academiasNoSembradas(
+      enLaBase.map((fila) => fila.nombre),
+      opciones.manifiesto.academias.map((academia) => academia.nombreCorto),
+    );
+    if (sobrantes.length > 0) {
+      problemas.push(
+        `la base tiene ${sobrantes.length} academia(s) que la siembra no escribió: ${sobrantes.join(', ')}`,
+      );
+    }
+
     for (const academia of opciones.manifiesto.academias) {
       const esperado = opciones.resumen.tablas[academia.nombreCorto] ?? {};
       const visto: Record<string, number> = {};
@@ -112,7 +160,7 @@ export async function verificarAislamiento(opciones: {
       }
     });
 
-    // El aforo: ninguna clase pasa su cupo en ningún mes.
+    // El aforo: ninguna clase pasa su cupo en ningún mes, tampoco con las matrículas finalizadas del historial (criterio 20 d).
     for (const academia of opciones.manifiesto.academias) {
       const excedidas = await enAcademia(
         app,
@@ -123,7 +171,7 @@ export async function verificarAislamiento(opciones: {
             FROM matricula_clases mc
             JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
             JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-           WHERE m.estado IN ('VIGENTE'::estado_matricula, 'RESERVADA'::estado_matricula)
+           WHERE m.estado IN ('VIGENTE'::estado_matricula, 'RESERVADA'::estado_matricula, 'FINALIZADA'::estado_matricula)
            GROUP BY mc.clase_id, m.anio, m.mes, c.aforo
           HAVING count(*) > c.aforo`,
       );

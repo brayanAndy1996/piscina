@@ -1,6 +1,6 @@
 // Pruebas de la parte pura de la verificación de aislamiento de la siembra de carga (spec 026, criterio 20).
 import { describe, expect, it } from 'vitest';
-import { compararConteos } from './verificar-aislamiento';
+import { academiasNoSembradas, compararConteos } from './verificar-aislamiento';
 
 describe('compararConteos', () => {
   it('no encuentra problemas cuando lo visible es lo sembrado', () => {
@@ -16,5 +16,15 @@ describe('compararConteos', () => {
 
   it('avisa cuando una tabla sembrada no se pudo contar', () => {
     expect(compararConteos('carga-3', { alumnos: 3 }, {})).toHaveLength(1);
+  });
+});
+
+describe('academiasNoSembradas', () => {
+  it('no avisa cuando la base solo tiene las academias sembradas', () => {
+    expect(academiasNoSembradas(['carga-1', 'carga-2'], ['carga-2', 'carga-1'])).toEqual([]);
+  });
+
+  it('nombra las academias que la siembra no escribió', () => {
+    expect(academiasNoSembradas(['carga-1', 'otra', 'ajena'], ['carga-1'])).toEqual(['ajena', 'otra']);
   });
 });
