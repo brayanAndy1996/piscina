@@ -185,8 +185,11 @@ function umbralesDeIteracionesNoLanzadas() {
   return u;
 }
 
+/** Los escenarios de k6 (aparte de `options`: en `handleSummary`, `options` ya no es este objeto). */
+const ESCENARIOS = escenarios();
+
 export const options = {
-  scenarios: escenarios(),
+  scenarios: ESCENARIOS,
   thresholds: {
     ...metasDelEscenario(),
     // Las asistencias que el goteo de QR crea, por academia: la verificación posterior las compara con la base.
@@ -339,7 +342,7 @@ function flujosConTope() {
   const flujos = [];
   for (const t of TRAMOS) {
     for (const flujo of ['cobros', 'qr', 'inscripciones']) {
-      const escenario = options.scenarios[`${flujo}_${t.nombre}`];
+      const escenario = ESCENARIOS[`${flujo}_${t.nombre}`];
       if (!escenario) continue;
       const segundos = Number(String(escenario.duration).replace('s', ''));
       flujos.push({ flujo, escalon: t.nombre, segundos, ventana: t.ventana, terminaAntes: segundos < t.ventana });

@@ -929,6 +929,12 @@ export function armarInforme(entrada) {
       '',
       proceso ? `RSS máxima de la API en toda la corrida: ${proceso.rssMaximaMb} MB.` : '',
       '',
+      ...(k6.contadores?.capturas_como_foto_del_panel > 0
+        ? [
+            `De las subidas de la captura de Yape (PNG), ${k6.contadores.pagos_comprobante ?? 0} fueron comprobantes (de renovaciones y de inscripciones públicas) y ${k6.contadores.capturas_como_foto_del_panel} fueron la foto del panel, porque ya no quedaban alumnos sin mensualidad ni cupo de inscripciones por conexión (10 envíos por hora): esas miden \`sharp\` sobre un PNG, no la ruta del comprobante.`,
+            '',
+          ]
+        : []),
     );
   }
   if (Object.keys(k6.mismaIp ?? {}).length > 0) {
