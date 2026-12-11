@@ -191,8 +191,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
     if (baseDeLlenado === null) {
       const validado = validarClasesNuevas(campos);
       if (!validado.correcto) return ponerErrores(validado.errores);
-      // Un doble clic o un reintento mientras se guarda no envía otra petición.
-      if (crear.isPending) return;
+      // Un doble clic o un reintento mientras se guarda no envía otra petición (la guarda está en el hook).
       crear.mutate(validado.datos, { onError: alFallar });
       return;
     }

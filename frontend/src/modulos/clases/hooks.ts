@@ -1,5 +1,6 @@
 import { type Clase, type CrearClasesLote, NIVELES } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
@@ -101,7 +102,9 @@ export function useCrearClasesEnLote(alGuardar?: (clases: Clase[]) => void) {
   const cliente = useQueryClient();
   const claves = useClavesClases();
   const confirmarSesion = useConfirmarSesion();
-  return useMutation({
+  // Guarda síncrona contra el doble envío: `isPending` es el del render anterior y no ve un segundo envío del mismo ciclo.
+  const enCurso = useRef(false);
+  const mutacion = useMutation({
     onMutate: () => cliente.cancelQueries({ queryKey: claves.clases }),
     mutationFn: async (entrada: CrearClasesLote) => {
       await confirmarSesion();
@@ -124,6 +127,22 @@ export function useCrearClasesEnLote(alGuardar?: (clases: Clase[]) => void) {
       }
     },
   });
+  const { mutate } = mutacion;
+  const enviar = useCallback<typeof mutate>(
+    (entrada, opciones) => {
+      if (enCurso.current) return;
+      enCurso.current = true;
+      mutate(entrada, {
+        ...opciones,
+        onSettled: (...argumentos) => {
+          enCurso.current = false;
+          opciones?.onSettled?.(...argumentos);
+        },
+      });
+    },
+    [mutate],
+  );
+  return { ...mutacion, mutate: enviar };
 }
 
 export function useActualizarClase(alGuardar?: (clase: Clase) => void) {

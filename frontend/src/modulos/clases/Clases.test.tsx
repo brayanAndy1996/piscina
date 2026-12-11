@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -749,6 +749,37 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
         await new Promise((resolver) => setTimeout(resolver, 50));
       });
       await screen.findByText('Clase creada: Intermedio, martes de 19:00 a 20:00.');
+      expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(1);
+    });
+
+    it('dos envíos seguidos dentro del mismo ciclo (sin esperar un render) mandan una sola petición', async () => {
+      const { api } = servidor(undefined, {
+        'POST /api/clases/lote': async () => {
+          await esperar(30);
+          return {
+            estado: 201,
+            cuerpo: {
+              clases: [
+                clase({
+                  id: C3.replace('c3', 'c6'),
+                  nivel: 'INTERMEDIO',
+                  diaSemana: 2,
+                  horaInicio: '19:00',
+                  horaFin: '20:00',
+                }),
+              ],
+            },
+          };
+        },
+      });
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      await llenar(usuario);
+      const boton = screen.getByRole('button', { name: 'Crear clase' });
+      fireEvent.click(boton);
+      fireEvent.click(boton);
+      await screen.findByText('Clase creada: Intermedio, martes de 19:00 a 20:00.');
+      await esperar(100);
       expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(1);
     });
 
