@@ -122,14 +122,23 @@ describe('criterio 3: aislamiento de POST /api/alumnos/lista entre academias', (
     for (const valor of valores) expect(texto, `${contexto}: no puede aparecer «${valor}»`).not.toContain(valor);
   };
 
-  const CUERPOS_CON_FILTROS: [string, unknown][] = [
+  /** Quiénes esperan: todos los de la academia, salvo con el texto parcial, que deja solo a los de nombre completo con «deacademia» (no la persona P ni el alumno solo de B). */
+  type Esperados = (alumnos: readonly AlumnoDeAsistencia[]) => readonly AlumnoDeAsistencia[];
+  const TODOS: Esperados = (alumnos) => alumnos;
+  const SOLO_LOS_DE_ACADEMIA: Esperados = (alumnos: readonly AlumnoDeAsistencia[]) =>
+    alumnos.filter((alumno) => alumno !== pEnA && alumno !== pEnB && alumno !== soloEnB);
+  const CUERPOS_CON_FILTROS: [
+    string,
+    unknown,
+    ((alumnos: readonly AlumnoDeAsistencia[]) => readonly AlumnoDeAsistencia[])?,
+  ][] = [
     ['sin filtros', {}],
     ['estado', { estado: 'ALUMNO_ACTIVO' }],
     ['nivel', { nivel: 'BASICO' }],
     ['mensualidad al día', { mensualidad: 'AL_DIA' }],
     ['sin foto', { conFoto: false }],
     ['texto que está en las dos academias', { texto: 'Zq' }],
-    ['texto parcial', { texto: 'DeAcademia' }],
+    ['texto parcial', { texto: 'DeAcademia' }, SOLO_LOS_DE_ACADEMIA],
     [
       'todos los filtros juntos',
       { texto: 'Zq', estado: 'ALUMNO_ACTIVO', nivel: 'BASICO', mensualidad: 'AL_DIA', conFoto: false, pagina: 1 },
@@ -138,23 +147,25 @@ describe('criterio 3: aislamiento de POST /api/alumnos/lista entre academias', (
 
   describe('a) la lista de cada academia trae solo a sus alumnos', () => {
     it('criterio 3 a: la lista de A, con o sin filtros, trae exactamente a los 4 alumnos de A, `total` cuenta solo los de A y no sale nada de B', async () => {
-      for (const [nombre, cuerpo] of CUERPOS_CON_FILTROS) {
+      for (const [nombre, cuerpo, esperados = TODOS] of CUERPOS_CON_FILTROS) {
         const respuesta = await pedirComoA(cuerpo);
 
         const lista = listaDe(respuesta);
-        expect(ordenados(idsDeLaLista(respuesta)), nombre).toEqual(ordenados(idsDe(deA)));
-        expect(lista.total, nombre).toBe(deA.length);
+        const deLaAcademia = esperados(deA);
+        expect(ordenados(idsDeLaLista(respuesta)), nombre).toEqual(ordenados(idsDe(deLaAcademia)));
+        expect(lista.total, nombre).toBe(deLaAcademia.length);
         sinNingunoDe(respuesta, DE_B(), `A con ${nombre}`);
       }
     });
 
     it('criterio 3 a: la lista de B, con o sin filtros, trae exactamente a los 4 alumnos de B y nada de A', async () => {
-      for (const [nombre, cuerpo] of CUERPOS_CON_FILTROS) {
+      for (const [nombre, cuerpo, esperados = TODOS] of CUERPOS_CON_FILTROS) {
         const respuesta = await pedirComoB(cuerpo);
 
         const lista = listaDe(respuesta);
-        expect(ordenados(idsDeLaLista(respuesta)), nombre).toEqual(ordenados(idsDe(deB)));
-        expect(lista.total, nombre).toBe(deB.length);
+        const deLaAcademia = esperados(deB);
+        expect(ordenados(idsDeLaLista(respuesta)), nombre).toEqual(ordenados(idsDe(deLaAcademia)));
+        expect(lista.total, nombre).toBe(deLaAcademia.length);
         sinNingunoDe(respuesta, DE_A(), `B con ${nombre}`);
       }
     });
