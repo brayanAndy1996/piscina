@@ -537,6 +537,29 @@ npm run dev
 - `npm run db:preparar` ejecuta la semilla, que agrega a `delfines` un WhatsApp de ejemplo para enviar comprobantes (`987000444`, inventado). **Solo lo agrega si la academia no tiene ninguno de los datos de pago de ejemplo.** Si tu base ya tenía los de la 007b, el WhatsApp no aparece al repetir la semilla: escríbelo tú en **Configuración** (ver "Probar el pago con Yape o transferencia") o empieza de cero (ver "Borrar la base de desarrollo y empezar de cero").
 - Repetirlo no duplica nada ni cambia el WhatsApp que tengas o que hayas quitado, mientras quede algún dato de pago de la academia.
 
+## Después de traer la historia 024
+
+Si ya tenías el proyecto con la historia 023b, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 024 no tiene migraciones, paquetes ni variables nuevas: `npm ci`, `npm run db:migrar`, `npm run db:preparar` y `npm run env:completar` no hacen falta.
+- Los datos de ejemplo no cambian. Los pasos siguientes usan la academia `delfines`, con la semana de ejemplo que describe «Probar planes y clases».
+
+Para probarlo, con `npm run dev` encendido:
+
+1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y pulsa **Clases y horarios**.
+2. Pulsa **Nueva clase**. Elige **Nivel** Intermedio y marca en **Días** **Martes**, **Jueves** y **Sábado**. En **Bloque**, 09:00 a 10:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25`. El botón dice **Crear 3 clases**: púlsalo. Aparece «Se crearon 3 clases: Intermedio, martes, jueves y sábado de 09:00 a 10:00.» y la grilla muestra las tres a las 09:00, cada una en su día.
+3. Prueba el todo o nada. Pulsa **Nueva clase** y elige **Nivel** Básico, marca **Martes** y después **Lunes**. En **Bloque**, 18:00 a 19:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25`. Pulsa **Crear 2 clases**: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.». El martes también choca, pero se nombra el lunes, que es el primer día de la semana que choca. La grilla no muestra ninguna clase nueva, y el formulario conserva lo que escribiste.
+4. Pulsa **Marcar todo** en **Días**: se marcan los siete días y el botón dice **Crear 7 clases**. Pulsa **Quitar todo** y después **Cancelar**: no se crea nada.
+5. Pulsa en la grilla la clase Intermedio del **jueves** a las 09:00 y después **Editar clase**. Verás «Intermedio · Jueves de 09:00 a 10:00» y no hay casillas de **Días**. Quita la marca de **Clase activa** y pulsa **Guardar cambios**: esa clase aparece con la insignia **Inactiva**, y las del martes y del sábado siguen activas.
+
+Si ya hiciste el paso 2 antes, sus clases existen y el sistema lo dice con un choque. Elige otro bloque, por ejemplo 10:00 a 11:00, o desactiva las clases de prueba y repite el paso.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -721,24 +744,28 @@ probarlos con los datos de ejemplo de `delfines`:
 5. Pulsa **Editar** en **Plan de prueba**, quita la marca de **Plan activo** y pulsa **Guardar cambios**. El plan aparece
    como **Inactivo**: no se borra, y puedes volver a activarlo.
 6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: siete días por bloques de 1 hora, de
-   08:00 a 20:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo. Dos están el
-   **lunes a las 18:00**: una Básico con Mario Castro y una Intermedio con Paula Fuentes (dos entrenadores distintos en el
-   mismo bloque). Las otras tres son de Básico, **martes, miércoles y jueves a las 18:00**, con Paula Fuentes; las añadió la
-   historia 005a.
-7. Pulsa **Nueva clase** y crea una clase que choca: **Nivel** Avanzado, **Día** Lunes, **Bloque** 18:00 a 19:00,
-   **Entrenador** «Castro Vega, Mario» y **Aforo (alumnos)** `25`. Pulsa **Crear clase**: bajo **Entrenador** aparece «Ese
-   entrenador ya tiene otra clase activa a esa hora.», porque Mario ya tiene la Básico del lunes a las 18:00. Ahora cambia
-   **Nivel** a Básico y **Entrenador** a «Fuentes Ibarra, Paula», y pulsa **Crear clase** otra vez: bajo **Nivel** aparece
-   «Ya hay una clase activa de ese nivel el mismo día y a la misma hora.».
-8. Crea una clase que sí cabe: **Nivel** Avanzado, **Día** Viernes, **Bloque** 18:00 a 19:00, **Entrenador** «Fuentes
+   08:00 a 20:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
+   Fuentes (dos entrenadores distintos en el mismo bloque); el lunes a las 19:00, una Intermedio con Mario; el miércoles a las
+   18:00, una Avanzado con Mario; el viernes a las 18:00, una Básico con Mario; y Básico a las 18:00 con Paula los
+   **martes, miércoles y jueves** (estas tres las añadió la historia 005a).
+7. Pulsa **Nueva clase** y crea una clase que choca: **Nivel** Avanzado, **Días** Lunes, **Bloque** 18:00 a 19:00,
+   **Entrenador** «Castro Vega, Mario» y **Aforo (alumnos)** `25`. Pulsa **Crear clase**: junto a **Días** aparece «El lunes ese
+   entrenador ya tiene otra clase activa a esa hora. No se creó ninguna clase: quita ese día o elige otro entrenador.», porque
+   Mario ya tiene la Básico del lunes a las 18:00. Ahora cambia **Nivel** a Básico y **Entrenador** a «Fuentes Ibarra, Paula»,
+   y pulsa **Crear clase** otra vez: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se
+   creó ninguna clase: quita ese día o cambia el nivel o la hora.».
+8. Crea una clase que sí cabe: **Nivel** Avanzado, **Días** Viernes, **Bloque** 18:00 a 19:00, **Entrenador** «Fuentes
    Ibarra, Paula» y **Aforo (alumnos)** `20`. Pulsa **Crear clase**: aparece «Clase creada: Avanzado, viernes de 18:00 a
    19:00.».
-9. Prueba el aforo: pulsa la clase Avanzado del viernes en la grilla y después **Editar clase**. Escribe `19` en **Aforo
+9. Crea varias clases a la vez: en **Nueva clase**, marca varios días en **Días** y pulsa el botón **Crear N clases** (N es el
+   número de días marcados). Se crea una clase por día, con el mismo nivel, bloque, entrenador y aforo, o ninguna si un día
+   choca. Los pasos con datos de ejemplo están en «Después de traer la historia 024».
+10. Prueba el aforo: pulsa la clase Avanzado del viernes en la grilla y después **Editar clase**. Escribe `19` en **Aforo
    (alumnos)** y pulsa **Guardar cambios**: aparece «El aforo debe ser de 20 a 50 alumnos.». Escribe `50`, guarda, y
    aparece «Clase guardada.». El aforo acepta exactamente de 20 a 50.
-10. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
+11. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
     la clase aparece con la insignia **Inactiva**, y su bloque queda libre para otra clase del mismo nivel.
-11. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
+12. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
     un modelo. También sirve reducir la ventana a menos de 768 píxeles de ancho. Verás los días como botones (**Lunes**,
     **Martes**, **Miércoles**, **Jueves**, **Viernes**, **Sábado** y **Domingo**) y la grilla muestra un solo día; los bloques sin clases dicen
     «Sin clases». Al abrir la página aparece el día de hoy según la hora de Lima. Pulsa **Viernes** para ver las clases del

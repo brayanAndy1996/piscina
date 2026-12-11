@@ -146,7 +146,8 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
     comparar: NFC, espacios Unicode a espacio normal, sin caracteres invisibles (salvo los de control bidireccional, que dan
     400), espacios seguidos colapsados, extremos recortados y NFC al final (criterios 34, 34 a y 34 b de 004). La web usa la
     misma función.
-  - **Rutas.** `GET` y `POST /api/planes`, `PATCH /api/planes/{id}`, `GET` y `POST /api/clases` y `PATCH /api/clases/{id}`.
+  - **Rutas.** `GET` y `POST /api/planes`, `PATCH /api/planes/{id}`, `GET` y `POST /api/clases`, `PATCH /api/clases/{id}` y,
+    desde la 024, `POST /api/clases/lote` (varias clases de una vez; ver «Clases en varios días (024)» más abajo).
     Todas con `@Permiso('CONFIGURAR_PLANES_HORARIOS_AFORO')`, así que solo las usa el administrador (DT-2 y DR-7 de 004). El
     `{id}` de los `PATCH` lo valida el servicio después de `bloquearActorVigente`: un id que no es UUID responde el mismo 404
     que uno inexistente o de otra academia (AT-2 de 004). El Superadmin no tiene estas rutas (D-29).
@@ -908,6 +909,16 @@ está en `specs/004-planes-clases-aforo/spec.md`, sección «Reglas para las his
   administrador que crea una clase con el entrenador E mientras lo desactiva se interbloquea (`40P01`, un 500). El `PATCH`
   sin `entrenadorId` bloquea solo al actor (`FOR SHARE`). Excepción: reactivar una clase con el mismo entrenador lee su rol y
   su estado sin bloqueo, porque no cambia `entrenador_id` (D11 de 004).
+- **Clases en varios días (024).** `POST /api/clases/lote` crea una clase independiente por cada día de `diasSemana`, con la
+  misma hora, nivel, entrenador y aforo, en **una sola transacción** (todo o nada). Primero llama a `bloquearActorVigente`
+  con el entrenador como objetivo (AT-1 de 004) y después hace un `INSERT` por día, **en orden ascendente** y con `await`,
+  nunca en paralelo: así dos lotes que chocan se esperan solo en el menor día que comparten. Si un `INSERT` choca, la base da
+  el 409 de ese día (`detalles: { diaSemana }`, con el día de la sentencia en curso, `progreso.diaEnCurso`), sin buscar
+  choques antes ni releer las clases (una consulta posterior solo afina `ENTRENADOR_OCUPADO` a `CLASE_DUPLICADA`). Si chocan
+  varios días, nombra el primero de lunes a domingo (P1 de 024). Cualquier error revierte la transacción: no queda ninguna
+  clase ni ninguna auditoría. Cada clase lleva su `CLASE_CREADA`, igual que una clase sola; no hay registro del lote. No hay
+  clave de idempotencia (DT-3 de 024): un reintento tras una respuesta perdida responde 409 con el primer día y no duplica
+  nada. «Nueva clase» en la web llama siempre a este endpoint, también con un día (DT-4); `POST /api/clases` queda como estaba.
 - **Requisito de entorno: `LC_CTYPE` UTF-8.** El índice sobre `lower(nombre)` depende del locale de la base. Con `C` o
   `POSIX`, `lower('Ó')` no cambia y «NATACIÓN» y «natación» no chocarían (criterio 34 c de 004). Las bases tienen que tener
   un `LC_CTYPE` UTF-8 (`C.UTF-8` o `en_US.utf8`). La prueba `planes-nombre-letras-acentuadas.test.ts` lo detecta.

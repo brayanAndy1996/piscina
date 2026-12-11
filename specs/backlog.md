@@ -617,7 +617,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
 | 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
-| 024 | Crear una clase en varios días | En parte | ⬜ |
+| 024 | Crear una clase en varios días | En parte | 🟨 |
 | 025 | Lista de alumnos con filtros | Sí | ⬜ |
 
 ### Notas
@@ -667,6 +667,14 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - solo al crear: editar sigue siendo clase por clase;
     - auditoría `CLASE_CREADA` por cada clase creada;
     - `POST /api/clases` (un solo día) queda intacto.
+  - P1, DT-3 y DT-4 aprobados por Bryan el 11/12/2026 (la spec, en [`specs/024-clase-varios-dias/`](024-clase-varios-dias/spec.md)): si chocan varios días, se nombra el primero de lunes a domingo; sin clave de idempotencia; la web usa siempre el lote, también con un día.
+  - Estado: **🟨 terminada, pendiente de unir a `main`** (11/12/2026); la 024 se marca ✅ al unirla. Trae `POST /api/clases/lote` con `crearClasesLoteSchema`, las casillas **Días** en «Nueva clase» y el aviso de una o varias clases. Commits: `05343f7` (pruebas en rojo), `454d64b` (backend), `1e7adef` y `3316c72` (web); `a5097a8` corrige una cifra de una prueba protegida (ver la ronda). Ronda adversarial 1 (11/12/2026, [`rondas.md`](024-clase-varios-dias/rondas.md)): sin fallas críticas ni altas; una baja, corregida en `3316c72` (dos envíos en el mismo ciclo de render mandaban dos `POST`). No se abre otra ronda (D-31). La suite completa, el lint y los tipos se registran al cerrar T11.
+  - **Deuda de la 024** (revisión y ronda 1 del ataque; las medias y las bajas no abren ronda, D-31):
+    - **Menores del revisor, no aplicadas:**
+      - (a) `backend/src/modulos/clases/clases.service.ts` repite el `INSERT` de clases (~:248 en `crear` y ~:313 en `crearLote`) y la lógica de error entre `errorDeEscritura` (~:401-418) y `errorDeEscrituraDeLote` (~:347-368).
+      - (b) `frontend/src/modulos/clases/hooks.ts` (~:123-128) invalida la lista y la ocupación ante cualquier 409, incluido `ENTRENADOR_NO_VALIDO`. Es más amplio que el criterio 18 e inofensivo.
+      - (c) Con elementos inválidos y repetidos a la vez (`[1, 1, 9]`) solo se informa el error del elemento (`diasSemana.2`), no el de los repetidos. Sigue siendo 400.
+    - `POST /api/clases` ya no lo usa la web (DT-4 de 024): la pantalla llama siempre a `POST /api/clases/lote`. Sigue en la API, sin cambios (criterio 16).
 - **025 · Lista de alumnos con filtros.** HU-13 (hoy, la pantalla «Alumnos y carnets»), matriz 2.1, RN-18 a RN-21,
   D-23, D-29, **D-35**. Ruta crítica: permisos, datos de
   menores y aislamiento.
