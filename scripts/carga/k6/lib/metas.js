@@ -1,6 +1,8 @@
 // Las metas por tipo de petición, de `scripts/carga/metas.json` (spec 026, DT-15): la misma tabla que lee `informe.mjs`. En k6 son `thresholds`.
 // El lanzador pasa la ruta absoluta en `METAS`; sin ella, se busca junto a los escenarios.
-const ruta = __ENV.METAS || '../../metas.json';
+import { rutaParaOpen } from './ruta.js';
+
+const ruta = rutaParaOpen(__ENV.METAS || '../../metas.json');
 /** Los códigos que el resumen cuenta por separado (el resto se suma en `http_reqs`). */
 export const CODIGOS = [
   '200',

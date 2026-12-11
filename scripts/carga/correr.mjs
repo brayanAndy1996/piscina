@@ -18,8 +18,15 @@ import { comprobarCajaYMes, comprobarFranjaPico, enLima, horaParaSembrarYCorrerQ
 import { CODIGO_INVALIDA } from './lib/informe.mjs';
 import { encontrarK6, mensajeDeInstalacion } from './lib/k6.mjs';
 import { iniciarMuestreo } from './lib/muestreo-pg.mjs';
-import { buscarEscenario } from './lib/perfiles.mjs';
-import { CARPETA_DE_ESTADO, OPCIONES_DE_PREPARAR, recrearYMigrar, sembrarYVerificar, correrTsx } from './preparar.mjs';
+import { buscarEscenario, multiplicadorDe } from './lib/perfiles.mjs';
+import {
+  CARPETA_DE_ESTADO,
+  comprobarBaseParaReutilizar,
+  correrTsx,
+  OPCIONES_DE_PREPARAR,
+  recrearYMigrar,
+  sembrarYVerificar,
+} from './preparar.mjs';
 import { generarInforme } from './informe.mjs';
 
 const CARPETA_DE_SCRIPTS = path.join(raizProyecto, 'scripts', 'carga');
@@ -109,10 +116,19 @@ process.once('exit', () => {
   }
 });
 
-/** Variables del sistema mínimas para un proceso hijo: nada del `.env` ni del entorno de quien llama (criterio 23). */
-function entornoMinimo(env) {
+/**
+ * Variables del sistema mínimas para un proceso hijo: nada del `.env` ni del entorno de quien llama (criterio 23). Cada una una sola vez,
+ * sin distinguir mayúsculas: en Windows `PATH` y `Path` son la misma variable y un entorno con las dos no es válido para `spawn`.
+ */
+export function entornoMinimo(env) {
   const base = {};
-  for (const nombre of VARIABLES_DEL_SISTEMA) if (env[nombre] !== undefined) base[nombre] = env[nombre];
+  const vistas = new Set();
+  for (const nombre of VARIABLES_DEL_SISTEMA) {
+    const clave = nombre.toLowerCase();
+    if (vistas.has(clave) || env[nombre] === undefined) continue;
+    vistas.add(clave);
+    base[nombre] = env[nombre];
+  }
   return base;
 }
 
@@ -308,8 +324,8 @@ function lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor }) {
   return api;
 }
 
-/** Lanza k6 con la salida heredada y devuelve su código. */
-function correrK6({
+/** Lanza k6 con la salida heredada. Devuelve el proceso y la promesa de su código de salida. */
+function lanzarK6({
   ejecutable,
   escenario,
   nombre,
@@ -328,18 +344,47 @@ function correrK6({
     CARPETA: carpeta,
     ESCENARIO: nombre,
     MINUTOS_DISPONIBLES: String(minutosDisponibles),
-    MULTIPLICADOR: String(multiplicador ?? 3),
+    MULTIPLICADOR: String(multiplicador),
     K6_NO_USAGE_REPORT: 'true',
   };
-  if (rangoDeIps) entorno['K6_LOCAL_IPS'] = rangoDeIps;
+  // Solo los escenarios que simulan muchos clientes (`necesitaIps`) reciben el rango de loopback; los demás salen de una sola IP.
+  if (escenario.necesitaIps && rangoDeIps) entorno['K6_LOCAL_IPS'] = rangoDeIps;
   const argumentos = ['run', '--quiet', '--no-usage-report'];
   if (detalle) argumentos.push('--out', `json=${path.join(carpeta, 'detalle.json')}`);
   argumentos.push(path.join(CARPETA_DE_SCRIPTS, 'k6', escenario.archivo));
   const k6 = lanzar(ejecutable, argumentos, { cwd: carpeta, env: entorno, stdio: 'inherit' });
-  return new Promise((resolver, rechazar) => {
+  const resultado = new Promise((resolver, rechazar) => {
     k6.once('error', rechazar);
     k6.once('close', (codigo) => resolver(codigo ?? 1));
   });
+  return { proceso: k6, resultado };
+}
+
+/**
+ * Espera a k6 vigilando la API de carga: si la API termina mientras k6 corre, detiene k6 y lo avisa (la corrida no es válida, código 2).
+ * @param {import('node:child_process').ChildProcess} api
+ * @param {{ proceso: import('node:child_process').ChildProcess, resultado: Promise<number> }} k6
+ * @returns {Promise<{ codigo: number, apiCaida: boolean }>}
+ */
+export async function esperarK6VigilandoLaApi(api, k6) {
+  let apiCaida = false;
+  const alCaerLaApi = () => {
+    apiCaida = true;
+    void detener(k6.proceso);
+  };
+  api.once('close', alCaerLaApi);
+  if (api.exitCode !== null || api.signalCode !== null) alCaerLaApi();
+  try {
+    return { codigo: await k6.resultado, apiCaida };
+  } finally {
+    api.removeListener('close', alCaerLaApi);
+  }
+}
+
+/** El QR gasta las asistencias de hoy: la siembra ya no sirve para otro escenario de QR (se anota antes de lanzar k6). */
+function marcarSiembraConQr(manifiesto) {
+  manifiesto.ultimaCorridaConQr = enLima(new Date()).fecha;
+  fs.writeFileSync(path.join(CARPETA_DE_ESTADO, 'manifiesto.json'), JSON.stringify(manifiesto));
 }
 
 /** Lo que k6 contó como creado, por academia, para la verificación posterior. */
@@ -356,7 +401,12 @@ function creadosDeK6(carpeta) {
 /** El código de k6 que significa "umbrales sin cumplir" (99); todo lo demás distinto de 0 es una corrida inválida. */
 const CODIGO_DE_K6_UMBRALES = 99;
 
-export async function principal(argv, env = process.env) {
+/**
+ * @param {string[]} argv
+ * @param {Record<string, string | undefined>} env
+ * @param {{ cargarEnv?: boolean }} [opciones] `cargarEnv: false` no lee el `.env` del repositorio (las pruebas)
+ */
+export async function principal(argv, env = process.env, opciones = {}) {
   const registrar = (texto) => console.log(texto);
   const alAbortar = async () => {
     console.error('\nInterrumpido: se detiene la API, el muestreo y k6.');
@@ -368,9 +418,9 @@ export async function principal(argv, env = process.env) {
   let muestreo = null;
   let api = null;
   try {
-    cargarEnv(env);
+    if (opciones.cargarEnv !== false) cargarEnv(env);
     const { values, positionals } = parseArgs({ args: argv, options: OPCIONES, allowPositionals: true, strict: true });
-    const carga = aplicarGuardas(env, { escribe: true, confirmar: values.confirmar });
+    const carga = aplicarGuardas(env, { escribe: true, confirmar: values.confirmar, comando: 'carga:correr' });
     const buscado = buscarEscenario(positionals[0]);
     if ('problema' in buscado) throw new ErrorDeGuarda(buscado.problema);
     const { escenario } = buscado;
@@ -378,7 +428,7 @@ export async function principal(argv, env = process.env) {
     const puerto = entero(values.puerto, PUERTO_POR_DEFECTO, '--puerto', 1024, 65535);
     const pool = entero(values.pool, POOL_POR_DEFECTO, '--pool', 1, 100);
     const hilos = values.hilos === undefined ? undefined : entero(values.hilos, 4, '--hilos', 1, 1024);
-    const multiplicador = values.multiplicador === undefined ? 1 : Number(values.multiplicador);
+    const multiplicador = multiplicadorDe(escenario, values.multiplicador);
     if (!(multiplicador > 0 && multiplicador <= 20))
       throw new ErrorDeGuarda('--multiplicador debe ser un número mayor que 0 y de hasta 20.');
 
@@ -398,15 +448,15 @@ export async function principal(argv, env = process.env) {
     }
     if (await puertoOcupado(puerto))
       throw new ErrorDeGuarda(`El puerto ${puerto} ya está ocupado: cierra lo que lo usa o elige otro con --puerto.`);
-    let rangoDeIps = env['K6_LOCAL_IPS'] ?? RANGO_DE_IPS_POR_DEFECTO;
-    if (!(await rangoDeLoopbackDisponible())) {
-      if (escenario.necesitaIps) {
+    // El rango de loopback solo importa a los escenarios que simulan muchos clientes (`necesitaIps`); los de la 026a no lo usan.
+    let rangoDeIps;
+    if (escenario.necesitaIps) {
+      rangoDeIps = env['K6_LOCAL_IPS'] ?? RANGO_DE_IPS_POR_DEFECTO;
+      if (!(await rangoDeLoopbackDisponible())) {
         throw new ErrorDeGuarda(
           'Este equipo no acepta direcciones del rango 127.0.0.0/8 distintas de 127.0.0.1 (en Mac hace falta un alias: sudo ifconfig lo0 alias 127.0.1.1 up). El escenario necesita muchos clientes con su propia IP.',
         );
       }
-      rangoDeIps = undefined;
-      registrar('Aviso: este equipo no acepta direcciones de loopback extra; k6 usará una sola IP de origen.');
     }
 
     if (!values['sin-compilar'] && hayQueCompilar()) {
@@ -428,6 +478,8 @@ export async function principal(argv, env = process.env) {
       throw new ErrorDeGuarda(
         'No hay siembra (resultados-carga/estado/manifiesto.json): corre carga:preparar o quita --sin-sembrar.',
       );
+    // Con --sin-sembrar la base no se recrea, así que la guarda 5 (sin datos ajenos) se aplica aquí, antes de lanzar la API sobre ella.
+    if (values['sin-sembrar']) await comprobarBaseParaReutilizar({ carga, manifiesto });
 
     let minutosDisponibles = 30;
     if (escenario.usaQr) {
@@ -481,32 +533,43 @@ export async function principal(argv, env = process.env) {
     const desde = new Date();
     const inicioK6 = Date.now();
     registrar(`Corriendo ${nombre} (${escenario.descripcion})...`);
+    // Se anota antes de lanzar k6: aunque falle o se interrumpa con Ctrl+C después de crear asistencias, la siembra no se reutiliza.
+    if (escenario.usaQr) marcarSiembraConQr(manifiesto);
     const latido = setInterval(
       () => registrar(`  k6 en curso: ${Math.round((Date.now() - inicioK6) / 1000)} s`),
       30_000,
     );
-    let codigoDeK6;
+    let resultadoDeK6;
     try {
-      codigoDeK6 = await correrK6({
-        ejecutable: k6.ejecutable,
-        escenario,
-        nombre,
-        carpeta,
-        puerto,
-        multiplicador,
-        minutosDisponibles,
-        detalle: values.detalle,
-        rangoDeIps,
-      });
+      resultadoDeK6 = await esperarK6VigilandoLaApi(
+        api,
+        lanzarK6({
+          ejecutable: k6.ejecutable,
+          escenario,
+          nombre,
+          carpeta,
+          puerto,
+          multiplicador,
+          minutosDisponibles,
+          detalle: values.detalle,
+          rangoDeIps,
+        }),
+      );
     } finally {
       clearInterval(latido);
     }
+    const codigoDeK6 = resultadoDeK6.codigo;
     parametros.ventanaDeK6 = { desde: inicioK6, hasta: Date.now() };
     await muestreo.detener();
     muestreo = null;
     await detener(api);
     api = null;
 
+    if (resultadoDeK6.apiCaida) {
+      throw new ErrorDeGuarda(
+        'La API de carga terminó mientras corría k6 (mira api.log en la carpeta de la corrida): la corrida no es válida.',
+      );
+    }
     if (codigoDeK6 !== 0 && codigoDeK6 !== CODIGO_DE_K6_UMBRALES) {
       throw new ErrorDeGuarda(
         `k6 terminó con el código ${codigoDeK6}: la corrida no es válida (ver la salida de arriba).`,
@@ -515,12 +578,6 @@ export async function principal(argv, env = process.env) {
     if (!fs.existsSync(path.join(carpeta, 'k6-resumen.json')))
       throw new ErrorDeGuarda('k6 no dejó su resumen: la corrida no es válida.');
     fs.writeFileSync(path.join(carpeta, 'parametros.json'), `${JSON.stringify(parametros, null, 2)}\n`);
-
-    // El QR gastó las asistencias de hoy: la siembra ya no sirve para otro escenario de QR.
-    if (escenario.usaQr) {
-      manifiesto.ultimaCorridaConQr = enLima(new Date()).fecha;
-      fs.writeFileSync(path.join(CARPETA_DE_ESTADO, 'manifiesto.json'), JSON.stringify(manifiesto));
-    }
 
     // Verificación posterior de las escrituras (criterio 41), con el dueño y por academia.
     if (escenario.escribe) {

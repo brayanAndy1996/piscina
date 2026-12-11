@@ -61,7 +61,9 @@ describe('horaParaSembrarYCorrerQr', () => {
       expect(r.ok).toBe(false);
       expect(r.mensaje).toContain('hora de Lima');
       expect(r.mensaje).toContain('19:40');
+      expect(r.mensaje).not.toContain('son las');
     }
+    expect(horaParaSembrarYCorrerQr(lima('2026-12-11', 0, 1)).mensaje).toContain('ahora es viernes 00:01');
   });
 });
 

@@ -156,6 +156,15 @@ describe('criterio 3: confirmación explícita', () => {
     },
   );
 
+  it('el aviso nombra el comando que se está ejecutando', () => {
+    expect(mensajeDe(() => comprobarConfirmacion(undefined, 'aquagestion_carga', 'carga:correr'))).toContain(
+      'npm run carga:correr -- <escenario> --confirmar aquagestion_carga',
+    );
+    expect(mensajeDe(() => comprobarConfirmacion(undefined, 'aquagestion_carga', 'carga:preparar'))).toContain(
+      'npm run carga:preparar -- --confirmar aquagestion_carga',
+    );
+  });
+
   it('aplicarGuardas pide la confirmación solo a los comandos que escriben', () => {
     expect(() => aplicarGuardas(ENTORNO_BUENO, { escribe: true })).toThrow(ErrorDeGuarda);
     expect(aplicarGuardas(ENTORNO_BUENO, { escribe: true, confirmar: 'aquagestion_carga' }).base).toBe(

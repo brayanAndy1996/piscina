@@ -101,7 +101,7 @@ export function horaParaSembrarYCorrerQr(instante) {
     ok: false,
     mensaje:
       `El escenario de QR solo corre con una clase en curso en Lima y al menos ${MINUTOS_PARA_ELEGIR_LA_FRANJA} minutos por delante ` +
-      `(ahora son las ${ahora}, hora de Lima). Puede correr de lunes a sábado, de ${textoDeHora(PRIMERA_HORA)} a ` +
+      `(ahora es ${ahora}, hora de Lima). Puede correr de lunes a sábado, de ${textoDeHora(PRIMERA_HORA)} a ` +
       `${textoDeHora(ULTIMA_HORA, 60 - MINUTOS_PARA_ELEGIR_LA_FRANJA)} de Lima (cada hora hasta 20 minutos antes de que termine). ` +
       'La API de carga usa el reloj del sistema y el arnés no lo adelanta ni lo atrasa.',
   };
@@ -120,7 +120,7 @@ export function comprobarFranjaPico(instante, franjaPico) {
   if (!franjaPico) {
     return {
       ok: false,
-      mensaje: `La siembra no tiene franja pico (se sembró fuera del horario de clases). Ahora son las ${ahora}, hora de Lima: siembra de nuevo de lunes a sábado entre las ${textoDeHora(PRIMERA_HORA)} y las ${textoDeHora(ULTIMA_HORA, 40)}.`,
+      mensaje: `La siembra no tiene franja pico (se sembró fuera del horario de clases). Ahora es ${ahora}, hora de Lima: siembra de nuevo de lunes a sábado entre las ${textoDeHora(PRIMERA_HORA)} y las ${textoDeHora(ULTIMA_HORA, 40)}.`,
     };
   }
   const enCurso = franjaEnCurso(instante);
@@ -129,13 +129,13 @@ export function comprobarFranjaPico(instante, franjaPico) {
   if (!enCurso || enCurso.fecha !== franjaPico.fecha || enCurso.hora !== franjaPico.hora) {
     return {
       ok: false,
-      mensaje: `La franja pico sembrada es la de las ${inicio} (hora de Lima, ${franjaPico.fecha}) y ahora son las ${ahora}: puede correr ese día entre las ${inicio} y las ${limite}. O siembra de nuevo en horario de clases.`,
+      mensaje: `La franja pico sembrada es la de las ${inicio} (hora de Lima, ${franjaPico.fecha}) y ahora es ${ahora}: puede correr ese día entre las ${inicio} y las ${limite}. O siembra de nuevo en horario de clases.`,
     };
   }
   if (enCurso.minutosRestantes < MINUTOS_MINIMOS_DE_FRANJA) {
     return {
       ok: false,
-      mensaje: `A la franja pico de las ${inicio} le quedan menos de ${MINUTOS_MINIMOS_DE_FRANJA} minutos (ahora son las ${ahora}, hora de Lima). Espera a la franja siguiente y siembra de nuevo.`,
+      mensaje: `A la franja pico de las ${inicio} le quedan menos de ${MINUTOS_MINIMOS_DE_FRANJA} minutos (ahora es ${ahora}, hora de Lima). Espera a la franja siguiente y siembra de nuevo.`,
     };
   }
   return { ok: true, minutosRestantes: enCurso.minutosRestantes };

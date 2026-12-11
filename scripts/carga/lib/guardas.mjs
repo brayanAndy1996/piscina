@@ -119,12 +119,17 @@ export function leerBaseDeCarga(env) {
  * Criterio 3: un comando que escribe en la base pide `--confirmar <nombre>` con el nombre exacto de la base de carga.
  * @param {string | undefined} confirmado el valor de `--confirmar`
  * @param {string} base
+ * @param {string} [comando] el comando de npm que se está ejecutando, para el ejemplo del mensaje
  */
-export function comprobarConfirmacion(confirmado, base) {
+export function comprobarConfirmacion(confirmado, base, comando = 'carga:preparar') {
   if (confirmado === base) return;
+  const quien =
+    comando === 'carga:correr'
+      ? `Este comando siembra y mide sobre la base de carga ${base} (la borra y la vuelve a crear, salvo con --sin-sembrar). Confírmalo con --confirmar ${base} (con npm: npm run carga:correr -- <escenario> --confirmar ${base}).`
+      : `Este comando borra y vuelve a crear la base de carga ${base}. Confírmalo con --confirmar ${base} (con npm: npm run ${comando} -- --confirmar ${base}).`;
   throw new ErrorDeGuarda(
     confirmado === undefined
-      ? `Este comando borra y vuelve a crear la base de carga ${base}. Confírmalo con --confirmar ${base} (con npm: npm run carga:preparar -- --confirmar ${base}).`
+      ? quien
       : `El valor de --confirmar no coincide con la base de carga ${base}: escríbelo exactamente, --confirmar ${base}.`,
   );
 }
@@ -161,12 +166,12 @@ export function exigirBaseSinDatosAjenos(hallazgo, base) {
 /**
  * Aplica las guardas 1 a 4 sin conectarse a nada. `escribe` es verdadero para `carga:preparar` y `carga:correr` (piden confirmación).
  * @param {Readonly<Record<string, string | undefined>>} env
- * @param {{ escribe: boolean, confirmar?: string | undefined }} opciones
+ * @param {{ escribe: boolean, confirmar?: string | undefined, comando?: string }} opciones
  */
-export function aplicarGuardas(env, { escribe, confirmar }) {
+export function aplicarGuardas(env, { escribe, confirmar, comando }) {
   comprobarNodeEnv(env);
   const carga = leerBaseDeCarga(env);
-  if (escribe) comprobarConfirmacion(confirmar, carga.base);
+  if (escribe) comprobarConfirmacion(confirmar, carga.base, comando);
   return carga;
 }
 

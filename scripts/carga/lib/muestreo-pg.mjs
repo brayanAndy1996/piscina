@@ -6,6 +6,13 @@ import pg from 'pg';
 
 const INTERVALO_POR_DEFECTO_MS = 2000;
 
+/**
+ * Reinicia las estadísticas de `pg_stat_statements` solo de la base de carga (`userid` 0 = todos los usuarios, `queryid` 0 = todas las
+ * consultas): sin argumentos borraría las del clúster entero, también las de las bases de desarrollo y de pruebas.
+ */
+export const SQL_DE_REINICIO_DE_ESTADISTICAS =
+  'SELECT pg_stat_statements_reset(0, (SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database()), 0)';
+
 /** Los estados que el informe distingue; cualquier otro se suma a `otro`. */
 const ESTADOS = ['active', 'idle', 'idle in transaction'];
 const ESTADO_DESCONOCIDO = 'desconocido';
@@ -63,7 +70,8 @@ export async function iniciarMuestreo({ carga, archivo, intervaloMs = INTERVALO_
   try {
     const r = await cliente.query(`SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'pg_stat_statements'`);
     estadisticasDisponibles = r.rowCount === 1;
-    if (estadisticasDisponibles) await cliente.query('SELECT pg_stat_statements_reset()');
+    // Sin la extensión, o sin permiso para reiniciarla, el muestreo sigue sin las consultas más pesadas (el informe lo dice).
+    if (estadisticasDisponibles) await cliente.query(SQL_DE_REINICIO_DE_ESTADISTICAS);
   } catch {
     estadisticasDisponibles = false;
   }

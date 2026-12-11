@@ -9,6 +9,7 @@
  *   usaQr: boolean,
  *   usaCaja: boolean,
  *   necesitaIps: boolean,
+ *   multiplicador: number,
  *   escribe: boolean,
  *   tipos: string[],
  *   parametrosDeK6: Record<string, string>
@@ -24,6 +25,7 @@ export const ESCENARIOS = Object.freeze({
     usaQr: true,
     usaCaja: false,
     necesitaIps: false,
+    multiplicador: 1,
     escribe: true,
     tipos: ['qr', 'ingreso'],
     parametrosDeK6: {},
@@ -35,6 +37,7 @@ export const ESCENARIOS = Object.freeze({
     usaQr: true,
     usaCaja: false,
     necesitaIps: false,
+    multiplicador: 3,
     escribe: true,
     tipos: ['qr', 'ingreso'],
     parametrosDeK6: {},
@@ -46,6 +49,7 @@ export const ESCENARIOS = Object.freeze({
     usaQr: true,
     usaCaja: false,
     necesitaIps: false,
+    multiplicador: 1,
     escribe: true,
     tipos: ['qr', 'ingreso'],
     parametrosDeK6: {},
@@ -57,11 +61,21 @@ export const ESCENARIOS = Object.freeze({
     usaQr: false,
     usaCaja: false,
     necesitaIps: false,
+    multiplicador: 1,
     escribe: false,
     tipos: ['lectura', 'ingreso'],
     parametrosDeK6: {},
   },
 });
+
+/**
+ * El multiplicador de carga que se usa: el que pidió `--multiplicador` o, si no se pidió, el del escenario (`qr-pico` es ×3, los demás ×1).
+ * @param {Escenario} escenario
+ * @param {number | string | undefined} pedido
+ */
+export function multiplicadorDe(escenario, pedido) {
+  return pedido === undefined ? escenario.multiplicador : Number(pedido);
+}
 
 /** Los escenarios que son de la 026b y todavía no existen: el mensaje del lanzador los distingue de un nombre mal escrito. */
 export const ESCENARIOS_DE_LA_026B = Object.freeze([

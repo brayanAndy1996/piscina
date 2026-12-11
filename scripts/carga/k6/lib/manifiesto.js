@@ -1,14 +1,16 @@
 // El manifiesto de la siembra visto desde k6 (spec 026, criterio 19). Los alumnos van en un `SharedArray` (una sola copia en memoria para
 // todos los usuarios virtuales); lo pequeño (clave, academias, franja pico) se lee aparte. Se debe llamar desde el contexto de inicio.
 import { SharedArray } from 'k6/data';
+import { rutaParaOpen } from './ruta.js';
 
 /**
  * @param {string} ruta ruta del `manifiesto.json`
  * @returns {{ meta: { claveDeCarga: string, franjaPico: object | null, hoy: string, academias: Array<{ nombreCorto: string, apellidosMaternos: string[], secretarias: string[] }> }, alumnos: SharedArray }}
  */
 export function cargarManifiesto(ruta) {
+  const archivo = rutaParaOpen(ruta);
   const meta = new SharedArray('meta', () => {
-    const m = JSON.parse(open(ruta));
+    const m = JSON.parse(open(archivo));
     return [
       {
         claveDeCarga: m.claveDeCarga,
@@ -24,7 +26,7 @@ export function cargarManifiesto(ruta) {
   })[0];
   // Un alumno por elemento, con lo mínimo que usan los escenarios.
   const alumnos = new SharedArray('alumnos', () => {
-    const m = JSON.parse(open(ruta));
+    const m = JSON.parse(open(archivo));
     const filas = [];
     for (const academia of m.academias) {
       for (const a of academia.alumnos) {

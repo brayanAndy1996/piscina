@@ -2,7 +2,7 @@
 // conectarse a nada, y los procesos hijos se detienen siempre por su PID.
 import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { detener, principal } from '../../carga/correr.mjs';
+import { detener, entornoMinimo, esperarK6VigilandoLaApi, principal } from '../../carga/correr.mjs';
 
 const CLAVE = ['inventada', 'para', 'pruebas'].join('-');
 function urlDe(usuario) {
@@ -17,6 +17,9 @@ const ENTORNO_BUENO = {
   DATABASE_URL_APP: urlDe('aquagestion_app'),
 };
 
+/** `principal` sin leer el `.env` del repositorio: las pruebas no dependen de la configuración de quien las corre. */
+const correr = (argumentos, env) => principal(argumentos, env, { cargarEnv: false });
+
 async function conSalida(trabajo) {
   const errores = [];
   const original = console.error;
@@ -30,32 +33,33 @@ async function conSalida(trabajo) {
 
 describe('principal: las guardas mandan antes de conectarse a nada', () => {
   it('sin --confirmar termina con código 2 y dice cómo confirmar', async () => {
-    const { codigo, errores } = await conSalida(() => principal(['qr-nominal'], { ...ENTORNO_BUENO }));
+    const { codigo, errores } = await conSalida(() => correr(['qr-nominal'], { ...ENTORNO_BUENO }));
     expect(codigo).toBe(2);
     expect(errores).toContain('--confirmar prueba_carga');
+    expect(errores).toContain('carga:correr');
     expect(errores).not.toContain(CLAVE);
   });
 
   it('con NODE_ENV=production termina con código 2', async () => {
     const { codigo } = await conSalida(() =>
-      principal(['qr-nominal', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO, NODE_ENV: 'production' }),
+      correr(['qr-nominal', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO, NODE_ENV: 'production' }),
     );
     expect(codigo).toBe(2);
   });
 
   it('sin la base de carga termina con código 2', async () => {
     const { codigo, errores } = await conSalida(() =>
-      principal(['qr-nominal', '--confirmar', 'x'], { DATABASE_URL_APP: ENTORNO_BUENO.DATABASE_URL_APP }),
+      correr(['qr-nominal', '--confirmar', 'x'], { DATABASE_URL_APP: ENTORNO_BUENO.DATABASE_URL_APP }),
     );
     expect(codigo).toBe(2);
     expect(errores).toContain('DATABASE_URL_CARGA');
   });
 
   it('un escenario que no existe o que es de la 026b termina con código 2 y dice cuáles hay', async () => {
-    const mal = await conSalida(() => principal(['nada', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO }));
+    const mal = await conSalida(() => correr(['nada', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO }));
     expect(mal.codigo).toBe(2);
     expect(mal.errores).toContain('qr-nominal');
-    const futuro = await conSalida(() => principal(['estres', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO }));
+    const futuro = await conSalida(() => correr(['estres', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO }));
     expect(futuro.codigo).toBe(2);
     expect(futuro.errores).toContain('026b');
   });
@@ -91,4 +95,58 @@ describe('detener: no queda ningún proceso suelto', () => {
       expect(hijo.signalCode).toBe('SIGKILL');
     },
   );
+});
+
+describe('entornoMinimo: variables del sistema, cada una una sola vez', () => {
+  it('copia una sola clave de PATH aunque estén PATH y Path', () => {
+    const base = entornoMinimo({ PATH: '/bin', Path: '/otro', HOME: '/h', DATABASE_URL: 'x', JWT_SECRETO: 'y' });
+    expect(Object.keys(base).filter((n) => n.toLowerCase() === 'path')).toEqual(['PATH']);
+    expect(base).toEqual({ PATH: '/bin', HOME: '/h' });
+  });
+
+  it('usa Path si es la única que existe y no copia nada que no sea del sistema', () => {
+    expect(entornoMinimo({ Path: 'C:\\bin', SystemRoot: 'C:\\W', DATABASE_URL_CARGA: 'z' })).toEqual({
+      Path: 'C:\\bin',
+      SystemRoot: 'C:\\W',
+    });
+  });
+});
+
+describe('esperarK6VigilandoLaApi: una API caída invalida la corrida', () => {
+  const colgado = () => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  const conResultado = (proceso) => ({
+    proceso,
+    resultado: new Promise((resolver) => proceso.once('close', (codigo) => resolver(codigo ?? 1))),
+  });
+
+  it('si la API termina mientras corre k6, detiene k6 y avisa', async () => {
+    const api = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(0), 300)'], { stdio: 'ignore' });
+    const k6 = colgado();
+    await new Promise((resolver) => k6.once('spawn', resolver));
+    const resultado = await esperarK6VigilandoLaApi(api, conResultado(k6));
+    expect(resultado.apiCaida).toBe(true);
+    expect(k6.exitCode !== null || k6.signalCode !== null).toBe(true);
+  });
+
+  it('si la API ya había terminado, detiene k6 de inmediato', async () => {
+    const api = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+    await new Promise((resolver) => api.once('close', resolver));
+    const k6 = colgado();
+    await new Promise((resolver) => k6.once('spawn', resolver));
+    const resultado = await esperarK6VigilandoLaApi(api, conResultado(k6));
+    expect(resultado.apiCaida).toBe(true);
+  });
+
+  it('si la API sigue viva, devuelve el código de k6 sin marcar la corrida como caída', async () => {
+    const api = colgado();
+    await new Promise((resolver) => api.once('spawn', resolver));
+    const k6 = spawn(process.execPath, ['-e', 'process.exit(99)'], { stdio: 'ignore' });
+    try {
+      const resultado = await esperarK6VigilandoLaApi(api, conResultado(k6));
+      expect(resultado).toEqual({ codigo: 99, apiCaida: false });
+      expect(api.listenerCount('close')).toBe(0);
+    } finally {
+      await detener(api, 2000);
+    }
+  });
 });

@@ -333,6 +333,39 @@ const tabla = (encabezado, filas) =>
 const siNo = (booleano) => (booleano ? 'cumple' : 'no cumple');
 const numero = (n, vacio = '-') => (n === null || n === undefined ? vacio : String(n));
 
+const MARGEN_DE_LA_FRANJA_MIN = 3;
+
+/**
+ * Cuánto se comprimió la llegada de `qr-nominal` y `qr-pico` por los minutos que quedaban de la franja (la misma cuenta que `k6/qr.js`):
+ * 1 es el perfil nominal completo (30 minutos, o 10 en `qr-pico`) y menos de 1 es una corrida comprimida. `null` si el escenario no es de
+ * llegada por QR o no hay dato.
+ * @param {string} escenario
+ * @param {number | null | undefined} minutosDisponibles
+ * @returns {number | null}
+ */
+export function factorDeCompresion(escenario, minutosDisponibles) {
+  if (typeof minutosDisponibles !== 'number' || !Number.isFinite(minutosDisponibles)) return null;
+  if (escenario === 'qr-nominal') return Math.max(5, Math.min(30, minutosDisponibles - MARGEN_DE_LA_FRANJA_MIN)) / 30;
+  if (escenario === 'qr-pico') return Math.max(2, Math.min(10, minutosDisponibles - MARGEN_DE_LA_FRANJA_MIN)) / 10;
+  return null;
+}
+
+/** Las filas de la tabla de entorno que dicen si la corrida se comprimió para caber en la franja de clase. */
+export function filasDeFranja(parametros) {
+  const factor = factorDeCompresion(parametros.escenario, parametros.minutosDisponibles);
+  if (factor === null) return [];
+  const comprimida = factor < 1;
+  return [
+    ['Minutos disponibles de la franja', `${numero(parametros.minutosDisponibles)} min`],
+    [
+      'Compresión de la franja',
+      comprimida
+        ? `**comprimida a ${Math.round(factor * 100)} % de la duración nominal** (no es el perfil nominal completo: la llegada se hizo más rápida)`
+        : 'ninguna (duración nominal)',
+    ],
+  ];
+}
+
 /**
  * Arma el informe.
  * @param {{
@@ -401,6 +434,7 @@ export function armarInforme(entrada) {
           `${numero(parametros.academias)} academias, ${numero(parametros.alumnos)} alumnos, ${numero(parametros.mesesDeHistoria)} meses de historia`,
         ],
         ['Multiplicador', numero(parametros.multiplicador ?? 1)],
+        ...filasDeFranja(parametros),
         ['Duración de k6', `${k6.duracionSegundos} s`],
       ],
     ),

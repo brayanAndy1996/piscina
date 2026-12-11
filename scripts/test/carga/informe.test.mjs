@@ -6,6 +6,8 @@ import {
   codigoDeSalida,
   comandoParaReproducir,
   datosProhibidos,
+  factorDeCompresion,
+  filasDeFranja,
   hallazgosDe,
   leerJsonl,
   resumirK6,
@@ -331,5 +333,41 @@ describe('el informe no lleva datos prohibidos (criterio 27)', () => {
 
   it('no confunde cifras normales con un DNI, una IP o una versión', () => {
     expect(datosProhibidos('Node v22.23.5, PostgreSQL 16.4, k6 1.8.3, 12345678.5 ms, 1,234,567 filas')).toEqual([]);
+  });
+});
+
+describe('la franja disponible en el informe (una corrida comprimida no se lee como nominal)', () => {
+  it('calcula el factor como k6/qr.js: nominal sobre 30 minutos y pico sobre 10, con 3 de margen', () => {
+    expect(factorDeCompresion('qr-nominal', 40)).toBe(1);
+    expect(factorDeCompresion('qr-nominal', 33)).toBe(1);
+    expect(factorDeCompresion('qr-nominal', 18)).toBe(0.5);
+    expect(factorDeCompresion('qr-nominal', 4)).toBeCloseTo(5 / 30);
+    expect(factorDeCompresion('qr-pico', 20)).toBe(1);
+    expect(factorDeCompresion('qr-pico', 8)).toBe(0.5);
+    expect(factorDeCompresion('qr-pico', 3)).toBe(0.2);
+  });
+
+  it('no aplica a los demás escenarios ni sin el dato', () => {
+    expect(factorDeCompresion('salud', 20)).toBeNull();
+    expect(factorDeCompresion('qr-spike', 20)).toBeNull();
+    expect(factorDeCompresion('qr-nominal', undefined)).toBeNull();
+    expect(factorDeCompresion('qr-nominal', null)).toBeNull();
+  });
+
+  it('la tabla de entorno muestra los minutos y avisa si la corrida está comprimida', () => {
+    const comprimida = armarInforme(
+      entrada(resumenDeK6(), { parametros: { ...parametros, minutosDisponibles: 18 } }),
+    ).markdown;
+    expect(comprimida).toContain('Minutos disponibles de la franja | 18 min');
+    expect(comprimida).toContain('comprimida a 50 %');
+    const nominal = armarInforme(
+      entrada(resumenDeK6(), { parametros: { ...parametros, minutosDisponibles: 40 } }),
+    ).markdown;
+    expect(nominal).toContain('Minutos disponibles de la franja | 40 min');
+    expect(nominal).toContain('ninguna (duración nominal)');
+  });
+
+  it('en un escenario sin franja no agrega filas', () => {
+    expect(filasDeFranja({ ...parametros, escenario: 'salud', minutosDisponibles: 30 })).toEqual([]);
   });
 });

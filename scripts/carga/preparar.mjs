@@ -126,6 +126,71 @@ export async function leerDatosAjenos(cliente) {
   }
 }
 
+/**
+ * Criterio 5: conecta con la base de carga que ya existe y lanza `ErrorDeGuarda` (código 2) si tiene datos ajenos. La usan `carga:preparar`
+ * (antes de borrarla) y `carga:correr --sin-sembrar` (antes de lanzar la API sobre ella). No modifica nada.
+ * @param {{ host: string, puerto: number, usuario: string, clave: string, base: string }} carga
+ */
+export async function comprobarBaseSinDatosAjenos(carga) {
+  const cliente = await conectar(carga, carga.base);
+  try {
+    exigirBaseSinDatosAjenos(await leerDatosAjenos(cliente), carga.base);
+  } finally {
+    await cliente.end();
+  }
+}
+
+/** Los nombres cortos de las academias que hay en la base (con el contexto de plataforma, solo lectura). */
+export async function leerNombresDeAcademias(cliente) {
+  const existe = await cliente.query(`SELECT pg_catalog.to_regclass('public.academias') IS NOT NULL AS academias`);
+  if (!existe.rows[0]?.academias) return [];
+  await cliente.query('BEGIN READ ONLY');
+  try {
+    await cliente.query(
+      `SELECT pg_catalog.set_config('app.academia_id', '', true), pg_catalog.set_config('app.plataforma', 'si', true)`,
+    );
+    const r = await cliente.query('SELECT nombre_corto::text AS nombre FROM public.academias');
+    return r.rows.map((f) => f.nombre);
+  } finally {
+    await cliente.query('ROLLBACK');
+  }
+}
+
+/** Los nombres del manifiesto que la base no tiene (la parte pura). */
+export function academiasQueFaltan(nombresDelManifiesto, nombresDeLaBase) {
+  const hay = new Set(nombresDeLaBase);
+  return nombresDelManifiesto.filter((nombre) => !hay.has(nombre));
+}
+
+/**
+ * `carga:correr --sin-sembrar`: la base existente debe estar libre de datos ajenos (criterio 5) y tener las academias del manifiesto; si no,
+ * `ErrorDeGuarda` (código 2) y no se lanza nada.
+ */
+export async function comprobarBaseParaReutilizar({ carga, manifiesto }) {
+  let cliente;
+  try {
+    cliente = await conectar(carga, carga.base);
+  } catch (error) {
+    throw new ErrorDeGuarda(
+      `No se pudo abrir la base de carga ${carga.base} (¿existe? corre carga:preparar): ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  try {
+    exigirBaseSinDatosAjenos(await leerDatosAjenos(cliente), carga.base);
+    const faltan = academiasQueFaltan(
+      manifiesto.academias.map((a) => a.nombreCorto),
+      await leerNombresDeAcademias(cliente),
+    );
+    if (faltan.length > 0) {
+      throw new ErrorDeGuarda(
+        `La base ${carga.base} no tiene ${faltan.length} de las academias de la siembra (manifiesto.json): no corresponden entre sí. Corre carga:preparar.`,
+      );
+    }
+  } finally {
+    await cliente.end();
+  }
+}
+
 /** La CLI de `tsx` del backend, para ejecutar un `.ts` sin shell y sin depender de `npx`. */
 export function rutaDeTsx(raiz = raizProyecto) {
   const requerir = createRequire(path.join(raiz, 'backend', 'package.json'));
@@ -188,7 +253,10 @@ export async function recrearYMigrar({ env, carga, registrar = console.log }) {
   }
   const cliente = await conectar(carga, 'postgres');
   try {
-    // El rol de la API primero: si no es seguro, no se toca nada.
+    // La base que ya existe, primero: si tiene datos ajenos, no se toca nada (ni siquiera el rol de la API).
+    const existe = await cliente.query('SELECT 1 FROM pg_catalog.pg_database WHERE datname = $1', [carga.base]);
+    if (existe.rowCount) await comprobarBaseSinDatosAjenos(carga);
+    // Luego el rol de la API: si no es seguro, no se toca nada.
     try {
       await asegurarRolApp(cliente, { usuario: app.usuario, clave: app.clave });
       const problemasDelRol = await problemasDeConfiguracionDelRol(cliente, app.usuario);
@@ -197,15 +265,6 @@ export async function recrearYMigrar({ env, carga, registrar = console.log }) {
       throw new ErrorDeGuarda(
         `El rol de la API no es seguro, y sin él la seguridad por academia no protege nada. No se modificó nada.\n${error instanceof Error ? error.message : String(error)}`,
       );
-    }
-    const existe = await cliente.query('SELECT 1 FROM pg_catalog.pg_database WHERE datname = $1', [carga.base]);
-    if (existe.rowCount) {
-      const delaBase = await conectar(carga, carga.base);
-      try {
-        exigirBaseSinDatosAjenos(await leerDatosAjenos(delaBase), carga.base);
-      } finally {
-        await delaBase.end();
-      }
     }
     await paso(registrar, 'recrear la base', async () => {
       // Justo antes de borrar: solo una base que termina en _carga.
@@ -250,13 +309,16 @@ export async function sembrarYVerificar({ env, valores, registrar = console.log 
   return codigoVerificacion === 0 ? 0 : CODIGO_DE_GUARDA;
 }
 
-/** El comando completo. Devuelve el código de salida. */
-export async function principal(argv, env = process.env) {
+/**
+ * El comando completo. Devuelve el código de salida.
+ * @param {{ cargarEnv?: boolean }} [opciones] `cargarEnv: false` no lee el `.env` del repositorio (las pruebas)
+ */
+export async function principal(argv, env = process.env, opciones = {}) {
   const registrar = (texto) => console.log(texto);
   try {
-    cargarEnv(env);
+    if (opciones.cargarEnv !== false) cargarEnv(env);
     const { values } = parseArgs({ args: argv, options: OPCIONES_DE_PREPARAR, strict: true });
-    const carga = aplicarGuardas(env, { escribe: true, confirmar: values.confirmar });
+    const carga = aplicarGuardas(env, { escribe: true, confirmar: values.confirmar, comando: 'carga:preparar' });
     const inicio = performance.now();
     registrar(`Preparando la base ${carga.base} (se borra y se crea de nuevo).`);
     await recrearYMigrar({ env, carga, registrar });
