@@ -1,5 +1,7 @@
-import { type Clase, NIVELES } from '@aquagestion/contratos';
+import { type Clase, type CrearClasesLote, NIVELES } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useRef } from 'react';
+import { esErrorDeApi } from '../../api/cliente';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
@@ -91,8 +93,56 @@ function useGuardarClase<Entrada>(escribir: (entrada: Entrada) => Promise<Clase>
   });
 }
 
-export function useCrearClase(alGuardar?: (clase: Clase) => void) {
-  return useGuardarClase(api.crearClase, alGuardar);
+/**
+ * Crea una clase por cada día elegido (spec 024). Como `useGuardarClase`, pero con varias clases en la respuesta. Ante un 409 vuelve a
+ * pedir la lista sin esperarla: sin clave de idempotencia (DT-3), un reintento tras perder la respuesta da 409 aunque las clases ya
+ * existan, y la grilla debe mostrarlas.
+ */
+export function useCrearClasesEnLote(alGuardar?: (clases: Clase[]) => void) {
+  const cliente = useQueryClient();
+  const claves = useClavesClases();
+  const confirmarSesion = useConfirmarSesion();
+  // Guarda síncrona contra el doble envío: `isPending` es el del render anterior y no ve un segundo envío del mismo ciclo.
+  const enCurso = useRef(false);
+  const mutacion = useMutation({
+    onMutate: () => cliente.cancelQueries({ queryKey: claves.clases }),
+    mutationFn: async (entrada: CrearClasesLote) => {
+      await confirmarSesion();
+      return api.crearClasesEnLote(entrada);
+    },
+    onSuccess: async (nuevas) => {
+      await cliente.cancelQueries({ queryKey: claves.clases });
+      alGuardar?.(nuevas);
+      cliente.setQueryData<Clase[]>(claves.clases, (lista) => {
+        if (!lista) return lista;
+        const ids = new Set(nuevas.map((clase) => clase.id));
+        return ordenarClases([...lista.filter((otra) => !ids.has(otra.id)), ...nuevas]);
+      });
+      void cliente.invalidateQueries({ queryKey: claves.ocupacion });
+    },
+    onError: (error) => {
+      if (esErrorDeApi(error, 409)) {
+        void cliente.invalidateQueries({ queryKey: claves.clases });
+        void cliente.invalidateQueries({ queryKey: claves.ocupacion });
+      }
+    },
+  });
+  const { mutate } = mutacion;
+  const enviar = useCallback<typeof mutate>(
+    (entrada, opciones) => {
+      if (enCurso.current) return;
+      enCurso.current = true;
+      mutate(entrada, {
+        ...opciones,
+        onSettled: (...argumentos) => {
+          enCurso.current = false;
+          opciones?.onSettled?.(...argumentos);
+        },
+      });
+    },
+    [mutate],
+  );
+  return { ...mutacion, mutate: enviar };
 }
 
 export function useActualizarClase(alGuardar?: (clase: Clase) => void) {

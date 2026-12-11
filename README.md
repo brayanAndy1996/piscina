@@ -528,7 +528,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** las deudas están en `specs/021-diseno-visual/spec-021e.md`, en su sección «Deudas», y en la nota de la 021 de `specs/backlog.md`.
 - **Cómo verla en tu PC:** con `npm run dev` encendido, compara las pantallas con la guía de uso (`docs/guia-de-uso/index.html`). Todavía no está probada en la PC de Windows de Bryan.
 
-**023 · Pago por Yape desde recepción y datos de pago al inscribirse** tiene la 023a unida a `main` (PR #51, 11/12/2026) y la 023b terminada, pendiente de unirse a `main`; la 023 se marca ✅ al unir la 023b. Trae:
+**023 · Pago por Yape desde recepción y datos de pago al inscribirse** está unida a `main` (la 023a con el PR #51 y la 023b con el PR #52, 11/12/2026). Trae:
 
 - **Recepción registra el Yape o la transferencia** (023a): en **Solicitudes de inscripción**, el botón **Registrar el Yape o la transferencia** guarda la foto del comprobante con las mismas reglas que el del enlace de seguimiento (monto igual al total, número de operación sin repetir, fecha entre el día de la solicitud y hoy). Queda en **Pagos por verificar**: registrarlo no pide caja, y aprobarlo sí. Si el cliente tiene el DNI de una persona del personal, responde 409 y no guarda nada.
 - **WhatsApp de la academia** (023b): en **Configuración** (grupo **Datos de pago**), un celular de 9 dígitos que empieza con 9. Si lo llenas, la página de seguimiento, la confirmación de la inscripción y el correo lo muestran junto a los datos de pago. El enlace abre WhatsApp con un mensaje ya escrito (código, primer nombre y monto); el sistema no envía nada por WhatsApp (D-08, aclarada por D-34).
@@ -538,6 +538,16 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Datos de ejemplo:** la semilla agrega a `delfines` un WhatsApp de ejemplo solo si la academia no tiene datos de pago de ejemplo: una base nueva lo recibe; una base que ya tenía los de la 007b, no.
 - **Lo que todavía no trae:** el horario de atención (D-34), los envíos o el consentimiento de WhatsApp (D-08), reenviar el enlace de seguimiento desde recepción y mostrar en la bandeja quién registró el comprobante. Las deudas están en `specs/backlog.md`, en la nota de la 023.
 - **Cómo probarlo en tu PC:** con `npm run dev` encendido, los pasos están en la guía local, en «Probar el pago con Yape o transferencia» y en «Después de traer la historia 023b», y en la guía de uso, en «Solicitudes de inscripción» y «Seguimiento de la solicitud».
+
+**024 · Crear una clase en varios días** está terminada, pendiente de unirse a `main`; la 024 se marca ✅ al unirla. Trae:
+
+- **Varios días en «Nueva clase»** (`/panel/clases`): las casillas **Días** (de lunes a domingo, con **Marcar todo**) reemplazan al selector de día. El botón dice **Crear clase** con un día y **Crear N clases** con varios. Con un solo día también se usa el lote.
+- **Una clase por día, todo o nada:** `POST /api/clases/lote` crea una clase independiente por cada día, con la misma hora, nivel, entrenador y aforo, en una sola transacción. Si un día choca, no se crea ninguna y el 409 nombra el primer día que choca, de lunes a domingo, con `detalles: { diaSemana }`.
+- **Auditoría:** una `CLASE_CREADA` por clase creada, igual que con una clase sola.
+- **Lo que no cambia:** «Editar clase» sigue con un solo día y sin casillas. `POST /api/clases` queda en la API con sus mismas respuestas; la web ya no lo usa.
+- **Sin migraciones, paquetes ni variables nuevas.** Los datos de ejemplo no cambian.
+- **Lo que todavía no trae:** editar, desactivar o reactivar varias clases a la vez; una hora, un nivel o un entrenador distinto por día dentro del lote; avisar antes de enviar qué días chocan, o nombrar todos los días que chocan a la vez. Las deudas están en `specs/backlog.md`, en la nota de la 024.
+- **Cómo probarlo en tu PC:** con `npm run dev` encendido, sigue «Después de traer la historia 024» en la guía local y «Clases y horarios» en la guía de uso. Todavía no está probada en la PC de Windows de Bryan.
 
 ## Cómo levantarlo en Windows
 
@@ -629,7 +639,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
   proyecto por pull request. Las pruebas protegidas (`// spec: NNN-nombre (pruebas protegidas)`) solo cambian en sus
   propios commits, y la CI lo verifica en cada pull request. Detalles en [`docs/metodologia.md`](docs/metodologia.md).
 - **Aforo y choques de clases:** el cupo de cada clase se bloquea con `bloquearClasesParaCupo` antes de contar u escribir, y
-  los choques de clases (el mismo entrenador o el mismo nivel en un bloque) los decide la base con índices únicos. Las reglas
+  los choques de clases (el mismo entrenador o el mismo nivel en un bloque) los decide la base con índices únicos. Un lote de varios días (024) se escribe en una sola transacción: si un día choca, no queda ninguna clase creada. Las reglas
   para las historias siguientes están en `docs/arquitectura.md`.
 - **Días de cierre (017a):** mientras un cierre está vigente, ninguna asistencia ni falta cae en esa clase. La API toma un bloqueo consultivo por academia (`cierres:{academia}`) antes de marcar, registrar faltas o programar una clase particular, y la base rechaza una asistencia o una falta dentro de un cierre vigente. Las reglas están en `docs/arquitectura.md`.
 - **Recuperaciones de los días de cierre (017b):** una recuperación es la sesión de reemplazo de una clase afectada por un cierre. No cuenta para «una asistencia por día» (D-33), así que cada sesión descuenta su clase. Dos sesiones que empiezan a la misma hora cuentan como una (P-1), y la clase normal solo gana si su ocurrencia está incluida en la mensualidad. Las reglas están en `docs/arquitectura.md`.

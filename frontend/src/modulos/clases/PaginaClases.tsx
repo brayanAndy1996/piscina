@@ -1,4 +1,4 @@
-import { type Clase, NOMBRE_DIA, NOMBRE_NIVEL } from '@aquagestion/contratos';
+import type { Clase } from '@aquagestion/contratos';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
@@ -8,6 +8,7 @@ import { mensajeGeneral } from '../../lib/errores';
 import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { avisoDeClasesCreadas } from './campos';
 import { FormularioClase } from './FormularioClase';
 import { GrillaSemanal, type OcupacionPorClase } from './GrillaSemanal';
 import { useClases, useOcupacion } from './hooks';
@@ -32,7 +33,7 @@ function ContenidoClases() {
   useAlPerderSesion(consulta.error, ocupacionConsulta.error);
   const verGrilla = useRecienPedida(consulta);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
-  const [creada, setCreada] = useState<Clase | null>(null);
+  const [creada, setCreada] = useState<Clase[] | null>(null);
   const clases = consulta.data;
   const ocupacion = useMemo<OcupacionPorClase | undefined>(
     () =>
@@ -69,10 +70,9 @@ function ContenidoClases() {
         20 a 50 alumnos) o su estado. Cada clase muestra sus inscritos frente a su aforo; no cuentan las reservas
         vencidas ni las canceladas.
       </p>
-      {creada ? (
+      {creada && creada.length > 0 ? (
         <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
-          Clase creada: {NOMBRE_NIVEL[creada.nivel]}, {NOMBRE_DIA[creada.diaSemana].toLowerCase()} de{' '}
-          {creada.horaInicio} a {creada.horaFin}.
+          {avisoDeClasesCreadas(creada)}
         </p>
       ) : null}
 
@@ -112,8 +112,8 @@ function ContenidoClases() {
         <FormularioClase
           clase={null}
           alCerrar={() => setDialogo(null)}
-          alCrear={(nueva) => {
-            setCreada(nueva);
+          alCrear={(nuevas) => {
+            setCreada(nuevas);
             setDialogo(null);
           }}
         />

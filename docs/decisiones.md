@@ -43,6 +43,7 @@ Estados: ✅ aprobada · ⏳ pendiente de confirmar. No quedan dudas abiertas.
 | D-33 | La recuperación de un día de cierre no cuenta para «una asistencia por día» | ✅ | 05/12/2026 |
 | D-34 | Yape o transferencia registrados por recepción; enlace a WhatsApp | ✅ | 10/12/2026 |
 | D-35 | Nombres de los alumnos visibles para el personal | ✅ | 10/12/2026 |
+| D-36 | Crear una clase en varios días a la vez | ✅ | 11/12/2026 |
 
 ---
 
@@ -498,3 +499,15 @@ sensible: la ficha médica, los datos del apoderado y los demás datos personale
 **Cambia** el criterio con que se diseñó la búsqueda de alumnos de la 008 (DNI exacto o un texto de 3 a 60 caracteres,
 con 20 resultados como máximo). Se aplica en la historia 025 (lista de alumnos con filtros). La búsqueda
 `POST /api/alumnos/buscar` de la 008 queda como está: la usa la asistencia y la fijan pruebas protegidas.
+
+## D-36. Crear una clase en varios días a la vez
+
+**Fecha:** 10/12/2026 (P15) y 11/12/2026 (P1, DT-3 y DT-4 de la 024).
+
+**Decisión:** el administrador puede crear la misma clase (nivel, hora, entrenador y aforo) en varios días de la semana
+de una vez, con `POST /api/clases/lote`. Se crea **una clase independiente por día**; después cada una se edita por
+separado. Es **todo o nada**: si un día choca con otra clase del mismo nivel o con el entrenador ocupado, no se crea
+ninguna y el error nombra el primer día que choca, de lunes a domingo (P1). No lleva clave de idempotencia, igual que
+`POST /api/clases`: un doble envío lo rechaza la base de datos con un choque (DT-3). La web usa siempre el lote, también
+con un solo día (DT-4); `POST /api/clases` sigue en la API. Se aplica en la historia 024.
+

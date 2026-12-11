@@ -1761,7 +1761,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="clases">
   <h2><span class="icono">🗓️</span> Clases y horarios</h2>
-  <p class="resumen">Aquí armas la semana de la piscina: cada clase tiene un nivel, un día, una hora, un entrenador y un aforo (cuántos alumnos caben). Desde aquí ves cuántos alumnos tiene cada clase.</p>
+  <p class="resumen">Aquí armas la semana de la piscina: cada clase tiene un nivel, un día, una hora, un entrenador y un aforo (cuántos alumnos caben). Desde aquí ves cuántos alumnos tiene cada clase, y puedes crear la misma clase en varios días a la vez.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span></div>
 
   <h3>Ver la semana</h3>
@@ -1800,12 +1800,23 @@ npm ci</code></pre>
   <h3>Crear una clase</h3>
   <ol class="pasos">
     <li>Haz clic en <kbd>Nueva clase</kbd>.</li>
-    <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado), el <strong>Día</strong> y el <strong>Bloque</strong> (por ejemplo «08:00 a 09:00»).</li>
+    <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado), marca el día o los días en <strong>Días</strong> y elige el <strong>Bloque</strong> (por ejemplo «08:00 a 09:00»).</li>
     <li>Elige el <strong>Entrenador</strong> de la lista. Solo salen entrenadores activos. Si no hay ninguno, el sistema te lo dice y te manda a crear uno en <a href="#usuarios">Usuarios</a>.</li>
     <li>Escribe el <strong>Aforo (alumnos)</strong>: de 20 a 50.</li>
-    <li>Haz clic en <kbd>Crear clase</kbd>. Verás «Clase creada: …» con el nivel, el día y la hora.</li>
+    <li>Haz clic en <kbd>Crear clase</kbd> (con un día marcado) o en <kbd>Crear 3 clases</kbd> (con varios, el número de días marcados). Verás «Clase creada: …» con el nivel, el día y la hora, o «Se crearon 3 clases: …» con los días.</li>
   </ol>
   <div class="regla"><p>En un mismo bloque pueden darse a la vez clases de distinto nivel (por ejemplo, Básico, Intermedio y Avanzado), cada una con su entrenador. Pero un entrenador no puede tener dos clases activas en el mismo bloque, y no puede haber dos clases activas del mismo nivel el mismo día y a la misma hora.</p></div>
+
+  <h3>Crear la misma clase en varios días</h3>
+  <p>Si una clase se repite, por ejemplo los lunes, miércoles y viernes, no hace falta crearla tres veces: marca todos sus días en el mismo formulario. El grupo <strong>Días</strong> dice: «Se crea una clase por cada día, con el mismo nivel, hora, entrenador y aforo.»</p>
+  <ol class="pasos">
+    <li>En <kbd>Nueva clase</kbd>, elige el <strong>Nivel</strong>, el <strong>Bloque</strong>, el <strong>Entrenador</strong> y el <strong>Aforo (alumnos)</strong> como arriba.</li>
+    <li>En <strong>Días</strong>, marca cada día que quieras: <strong>Lunes</strong>, <strong>Miércoles</strong> y <strong>Viernes</strong>, por ejemplo. Con <kbd>Marcar todo</kbd> marcas los siete; si ya están todos marcados, el botón dice <kbd>Quitar todo</kbd>.</li>
+    <li>El botón de abajo cambia según los días: con dos o más dice <kbd>Crear 3 clases</kbd> (el número de días marcados). Si no marcaste ninguno, el grupo dice «Elige al menos un día.» y no se envía nada.</li>
+    <li>Haz clic en el botón. Si ninguno de esos días choca, verás «Se crearon 3 clases: Intermedio, lunes, miércoles y viernes de 19:00 a 20:00.» y las tres aparecen en la grilla, cada una en su día.</li>
+  </ol>
+  <div class="regla"><p>Las clases de varios días se crean todas o ninguna. Cada una es independiente: tiene su propio día, pero la misma hora, el mismo nivel, el mismo entrenador y el mismo aforo. Después puedes cambiar o desactivar una sin tocar las demás.</p></div>
+  <div class="atencion"><p>Si un día choca con una clase activa que ya existe, no se crea ninguna clase. El mensaje aparece junto a <strong>Días</strong> y nombra el primer día que choca, contando de lunes a domingo, aunque lo hayas marcado después. Por ejemplo: «El miércoles ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.» Quita ese día (o cambia lo que choca) y vuelve a pulsar el botón. Si chocan varios días, el mensaje nombra solo el primero: al corregirlo, verás el siguiente si lo hay.</p></div>
 
   <h3>Cambiar el entrenador o el aforo de una clase</h3>
   <ol class="pasos">
@@ -1815,6 +1826,7 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Guardar cambios</kbd>. Saldrá «Clase guardada.»</li>
   </ol>
   <div class="atencion"><p>El nivel, el día y la hora de una clase no se pueden cambiar. Para mover una clase, desactívala y crea otra en el nuevo horario. Si tiene alumnos, primero hay que moverlos a otra clase (mira <a href="#alumnos">Alumnos</a> y <a href="#mensualidades">Mensualidades</a>).</p></div>
+  <p>«Editar clase» sigue con un solo día: no tiene casillas de <strong>Días</strong>, y cambiar una clase no cambia las que se crearon junto con ella.</p>
 
   <h3>Bajar el aforo por debajo de los inscritos</h3>
   <ol class="pasos">
@@ -1835,6 +1847,9 @@ npm ci</code></pre>
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Ese entrenador ya tiene otra clase activa a esa hora.»?</summary><div><p>Un entrenador no puede estar en dos clases a la vez. Elige otro entrenador o cambia la hora de una de las clases.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya hay una clase activa de ese nivel el mismo día y a la misma hora.»?</summary><div><p>Esa clase ya existe. Edítala en la grilla, o elige otro nivel, día u hora. Si la clase que choca está inactiva, edítala y reactívala.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase»?</summary><div><p>Ese día ya hay una clase activa del mismo nivel a esa hora, o el mismo entrenador ya tiene otra clase activa (en ese caso dice «ese entrenador ya tiene otra clase activa»). Las clases de varios días se crean todas o ninguna, así que no se creó ninguna. Quita ese día de <strong>Días</strong>, o cambia el nivel, el bloque o el entrenador, y vuelve a pulsar el botón. Los demás días no se crearon, así que no hay que borrarlos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Elige al menos un día.»?</summary><div><p>No marcaste ningún día en <strong>Días</strong>. Marca uno o más, o pulsa <kbd>Marcar todo</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel» si la grilla ya muestra esas clases?</summary><div><p>Probablemente la primera vez sí se crearon. Un doble clic, o volver a enviar cuando la respuesta no llegó, mandan el lote dos veces, y el segundo envío choca con las clases que ya están. Nada se duplica: revisa la grilla antes de crearlas otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Elige un entrenador activo de tu academia.»?</summary><div><p>El entrenador que elegiste ya no está disponible (por ejemplo, fue desactivado). Elige otro de la lista.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La clase tiene N inscritos, así que no se puede desactivar. Primero hay que moverlos a otra clase o cancelar sus solicitudes.»?</summary><div><p>Una clase con alumnos no se desactiva. Mueve a sus alumnos a otra clase de su mismo nivel o cancela las solicitudes pendientes, y vuelve a intentar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El aforo debe ser de 20 a 50 alumnos.»?</summary><div><p>El aforo de cada clase va de 20 a 50. Escribe un número entero dentro de ese rango.</p></div></details>
