@@ -39,7 +39,11 @@
     "env:completar": "node scripts/completar-env.mjs",
     "db:preparar": "node scripts/preparar-bases.mjs",
     "verificar:pruebas-protegidas": "node scripts/verificar-pruebas-protegidas.mjs",
-    "verificar:sin-secretos": "node scripts/verificar-sin-secretos.mjs"
+    "verificar:sin-secretos": "node scripts/verificar-sin-secretos.mjs",
+    "carga:preparar": "node scripts/carga/preparar.mjs",
+    "carga:correr": "node scripts/carga/correr.mjs",
+    "carga:informe": "node scripts/carga/informe.mjs",
+    "carga:instalar-k6": "node scripts/carga/instalar-k6.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

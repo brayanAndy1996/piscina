@@ -106,7 +106,7 @@ export default defineConfig({
         test: {
           ...comunBackend,
           name: 'backend-unit',
-          include: ['src/**/*.test.ts', 'test/utilidades/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'test/utilidades/**/*.test.ts', 'carga/**/*.test.ts'],
           globalSetup: [globalSetupAlmacen],
         },
       },

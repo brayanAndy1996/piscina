@@ -25,6 +25,10 @@ test-results/
 blob-report/
 playwright/.cache/
 
+# Pruebas de carga (026): corridas, manifiesto, imágenes de prueba y almacén de la API de carga; k6 descargado
+resultados-carga/
+.herramientas/
+
 # Capturas de pantalla de la historia 021 (no se versionan)
 e2e/capturas/salida/
 
