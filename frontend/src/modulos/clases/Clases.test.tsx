@@ -86,7 +86,7 @@ beforeEach(() => {
 
 type Clase = ReturnType<typeof clase>;
 
-/** Un servidor de clases con estado, como la API: el `POST` agrega y el `PATCH` mezcla y responde con toda la clase. */
+/** Un servidor de clases con estado, como la API: el `POST` del lote agrega una clase por día y el `PATCH` mezcla y responde con toda la clase. */
 function servidor(inicial: Clase[] = [CLASE_1, CLASE_2, CLASE_3, CLASE_4], extra: Record<string, Manejador> = {}) {
   const estado = { clases: inicial };
   const api = simularApi({
@@ -94,22 +94,25 @@ function servidor(inicial: Clase[] = [CLASE_1, CLASE_2, CLASE_3, CLASE_4], extra
     'GET /api/mi-academia': () => ({ estado: 200, cuerpo: MI_ACADEMIA }),
     'GET /api/usuarios': () => ({ estado: 200, cuerpo: { usuarios: USUARIOS } }),
     'GET /api/clases': () => ({ estado: 200, cuerpo: { clases: estado.clases } }),
-    'POST /api/clases': (cuerpo) => {
-      const { entrenadorId, ...datos } = cuerpo as {
+    'POST /api/clases/lote': (cuerpo) => {
+      const { entrenadorId, diasSemana, ...datos } = cuerpo as {
         nivel: string;
-        diaSemana: number;
+        diasSemana: number[];
         horaInicio: string;
         entrenadorId: string;
         aforo: number;
       };
-      const nueva = clase({
-        id: 'c5555555-5555-4555-8555-555555555555',
-        ...datos,
-        horaFin: `${String(Number(datos.horaInicio.slice(0, 2)) + 1).padStart(2, '0')}:00`,
-        entrenador: ENTRENADORES.find((e) => e.id === entrenadorId) ?? MARIO,
-      });
-      estado.clases = [...estado.clases, nueva];
-      return { estado: 201, cuerpo: { clase: nueva } };
+      const nuevas = diasSemana.map((diaSemana, posicion) =>
+        clase({
+          id: `c500000${posicion}-5555-4555-8555-555555555555`,
+          ...datos,
+          diaSemana,
+          horaFin: `${String(Number(datos.horaInicio.slice(0, 2)) + 1).padStart(2, '0')}:00`,
+          entrenador: ENTRENADORES.find((e) => e.id === entrenadorId) ?? MARIO,
+        }),
+      );
+      estado.clases = [...estado.clases, ...nuevas];
+      return { estado: 201, cuerpo: { clases: nuevas } };
     },
     [`PATCH /api/clases/${C1}`]: (cuerpo) => {
       const cambios = cuerpo as { entrenadorId?: string } & Record<string, unknown>;
@@ -310,9 +313,15 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     return { usuario, dialogo };
   }
 
-  async function llenar(usuario: ReturnType<typeof userEvent.setup>, aforo = '25') {
+  const grupoDias = () => screen.getByRole('group', { name: 'Días' });
+
+  async function marcarDias(usuario: ReturnType<typeof userEvent.setup>, ...dias: string[]) {
+    for (const dia of dias) await usuario.click(within(grupoDias()).getByRole('checkbox', { name: dia }));
+  }
+
+  async function llenar(usuario: ReturnType<typeof userEvent.setup>, aforo = '25', dias = ['Martes']) {
     await usuario.selectOptions(screen.getByLabelText('Nivel'), 'INTERMEDIO');
-    await usuario.selectOptions(screen.getByLabelText('Día'), 'Martes');
+    await marcarDias(usuario, ...dias);
     await usuario.selectOptions(screen.getByLabelText('Bloque'), '19:00 a 20:00');
     await usuario.selectOptions(screen.getByLabelText('Entrenador'), 'Fuentes Ibarra, Paula');
     await usuario.type(screen.getByLabelText('Aforo (alumnos)'), aforo);
@@ -333,7 +342,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     expect(bloques).toHaveLength(13);
     expect(bloques[1]).toBe('08:00 a 09:00');
     expect(bloques[12]).toBe('19:00 a 20:00');
-    expect(within(screen.getByLabelText('Día')).getAllByRole('option')).toHaveLength(8);
+    expect(screen.queryByLabelText('Día')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Clase activa')).not.toBeInTheDocument();
   });
 
@@ -352,13 +361,13 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     await usuario.type(screen.getByLabelText('Aforo (alumnos)'), '19');
     await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
     expect(await screen.findByText('Elige un nivel.')).toBeInTheDocument();
-    expect(screen.getByText('Elige un día.')).toBeInTheDocument();
+    expect(screen.getByText('Elige al menos un día.')).toBeInTheDocument();
     expect(screen.getByText('Elige un bloque.')).toBeInTheDocument();
     expect(screen.getByText('Elige un entrenador.')).toBeInTheDocument();
     expect(screen.getByText('El aforo debe ser de 20 a 50 alumnos.')).toBeInTheDocument();
     expect(screen.getByLabelText('Aforo (alumnos)')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Nivel')).toHaveAttribute('aria-invalid', 'true');
-    expect(llamadas(api, 'POST /api/clases')).toHaveLength(0);
+    expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(0);
   });
 
   it.each([
@@ -373,7 +382,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     await llenar(usuario, aforo);
     await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
     expect(await screen.findByText(mensaje)).toBeInTheDocument();
-    expect(llamadas(api, 'POST /api/clases')).toHaveLength(0);
+    expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(0);
   });
 
   it.each(['20', '50'])('el aforo %s, en los extremos, se acepta', async (aforo) => {
@@ -383,8 +392,8 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     await llenar(usuario, aforo);
     await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
     await screen.findByText(/Clase creada/);
-    expect(llamadas(api, 'POST /api/clases')).toEqual([
-      { nivel: 'INTERMEDIO', diaSemana: 2, horaInicio: '19:00', entrenadorId: ID_PAULA, aforo: Number(aforo) },
+    expect(llamadas(api, 'POST /api/clases/lote')).toEqual([
+      { nivel: 'INTERMEDIO', diasSemana: [2], horaInicio: '19:00', entrenadorId: ID_PAULA, aforo: Number(aforo) },
     ]);
   });
 
@@ -404,11 +413,19 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
   });
 
   it.each([
-    ['ENTRENADOR_OCUPADO', 'Entrenador', /Ese entrenador ya tiene otra clase activa a esa hora\./],
+    [
+      'ENTRENADOR_OCUPADO',
+      'Entrenador',
+      /Ese entrenador ya tiene otra clase activa a esa hora\. No se creó ninguna clase\./,
+    ],
     ['ENTRENADOR_NO_VALIDO', 'Entrenador', /Elige un entrenador activo de tu academia\./],
-    ['CLASE_DUPLICADA', 'Nivel', /Ya hay una clase activa de ese nivel el mismo día y a la misma hora\./],
-  ])('el 409 %s se muestra junto al campo %s y no cierra el formulario', async (codigo, campo, mensaje) => {
-    servidor(undefined, { 'POST /api/clases': () => error(codigo, 409) });
+    [
+      'CLASE_DUPLICADA',
+      'Nivel',
+      /Ya hay una clase activa de ese nivel el mismo día y a la misma hora\. No se creó ninguna clase\./,
+    ],
+  ])('el 409 %s sin día se muestra junto al campo %s y no cierra el formulario', async (codigo, campo, mensaje) => {
+    servidor(undefined, { 'POST /api/clases/lote': () => error(codigo, 409) });
     mostrar('/panel/clases');
     const { usuario, dialogo } = await abrirNueva();
     await llenar(usuario);
@@ -427,7 +444,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
 
   it('los errores 400 de la API se muestran junto a su campo', async () => {
     servidor(undefined, {
-      'POST /api/clases': () =>
+      'POST /api/clases/lote': () =>
         error('SOLICITUD_INVALIDA', 400, {
           errores: [{ campo: 'aforo', mensaje: 'Mensaje de la API para el aforo.' }],
         }),
@@ -441,7 +458,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
   });
 
   it('un error sin campo se muestra dentro del formulario y no pierde lo escrito', async () => {
-    servidor(undefined, { 'POST /api/clases': () => error('SIN_PERMISO', 403) });
+    servidor(undefined, { 'POST /api/clases/lote': () => error('SIN_PERMISO', 403) });
     mostrar('/panel/clases');
     const { usuario, dialogo } = await abrirNueva();
     await llenar(usuario);
@@ -479,6 +496,299 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     mostrar('/panel/clases');
     await abrirNueva();
     expect(await screen.findByText(/No hay entrenadores activos/)).toBeInTheDocument();
+  });
+
+  // Spec 024, criterio 17: varios días en "Nueva clase".
+  describe('varios días (criterio 17 de 024)', () => {
+    const NOMBRES_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+    it('reemplaza el selector "Día" por un grupo de casillas "Días" de lunes a domingo, con su ayuda', async () => {
+      servidor();
+      mostrar('/panel/clases');
+      await abrirNueva();
+      const grupo = grupoDias();
+      expect(grupo.tagName).toBe('FIELDSET');
+      expect(
+        within(grupo)
+          .getAllByRole('checkbox')
+          .map((casilla) => casilla.closest('label')?.textContent),
+      ).toEqual(NOMBRES_DIAS);
+      expect(grupo).toHaveAccessibleDescription(
+        'Se crea una clase por cada día, con el mismo nivel, hora, entrenador y aforo.',
+      );
+      expect(screen.queryByRole('combobox', { name: 'Día' })).not.toBeInTheDocument();
+    });
+
+    it('sin ningún día marcado dice "Elige al menos un día." junto al grupo y no envía', async () => {
+      const { api } = servidor();
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      await llenar(usuario, '25', []);
+      await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
+      const mensaje = await screen.findByText('Elige al menos un día.');
+      expect(grupoDias()).toContainElement(mensaje);
+      expect(grupoDias().getAttribute('aria-describedby')).toContain(mensaje.id);
+      expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(0);
+    });
+
+    it('el botón dice "Crear clase" con un día y "Crear N clases" con varios', async () => {
+      servidor();
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      expect(screen.getByRole('button', { name: 'Crear clase' })).toBeInTheDocument();
+      await marcarDias(usuario, 'Lunes');
+      expect(screen.getByRole('button', { name: 'Crear clase' })).toBeInTheDocument();
+      await marcarDias(usuario, 'Miércoles', 'Viernes');
+      expect(screen.getByRole('button', { name: 'Crear 3 clases' })).toBeInTheDocument();
+      await marcarDias(usuario, 'Miércoles');
+      expect(screen.getByRole('button', { name: 'Crear 2 clases' })).toBeInTheDocument();
+      await usuario.click(within(grupoDias()).getByRole('button', { name: 'Marcar todo en Días' }));
+      expect(screen.getByRole('button', { name: 'Crear 7 clases' })).toBeInTheDocument();
+    });
+
+    it('envía POST /api/clases/lote con los días en orden ascendente, aunque se marquen desordenados', async () => {
+      const { api } = servidor();
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      await llenar(usuario, '30', ['Viernes', 'Lunes', 'Miércoles']);
+      await usuario.click(screen.getByRole('button', { name: 'Crear 3 clases' }));
+      await screen.findByText(/Se crearon 3 clases/);
+      expect(llamadas(api, 'POST /api/clases/lote')).toEqual([
+        { nivel: 'INTERMEDIO', diasSemana: [1, 3, 5], horaInicio: '19:00', entrenadorId: ID_PAULA, aforo: 30 },
+      ]);
+      expect(llamadas(api, 'POST /api/clases')).toHaveLength(0);
+    });
+
+    it('"Editar clase" no cambia: muestra su único día, sin casillas, y sigue usando PATCH', async () => {
+      const { api } = servidor();
+      mostrar('/panel/clases');
+      const { usuario } = await abrirEdicion(EDITAR_C1);
+      expect(screen.queryByRole('group', { name: 'Días' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { name: 'Lunes' })).not.toBeInTheDocument();
+      expect(screen.getByText(/Básico · Lunes de 18:00 a 19:00/)).toBeInTheDocument();
+      const aforo = screen.getByLabelText('Aforo (alumnos)');
+      await usuario.clear(aforo);
+      await usuario.type(aforo, '33');
+      await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await screen.findByText('Clase guardada.');
+      expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ aforo: 33 }]);
+      expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(0);
+    });
+  });
+
+  // Spec 024, criterio 18: el 409 nombra el día y dice que no se creó ninguna clase.
+  describe('el 409 del lote (criterio 18 de 024)', () => {
+    const CHOQUES = [
+      [
+        'CLASE_DUPLICADA',
+        'El miércoles ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.',
+      ],
+      [
+        'ENTRENADOR_OCUPADO',
+        'El miércoles ese entrenador ya tiene otra clase activa a esa hora. No se creó ninguna clase: quita ese día o elige otro entrenador.',
+      ],
+    ] as const;
+
+    it.each(CHOQUES)(
+      '%s con el día muestra el mensaje junto al grupo "Días", deja lo escrito y vuelve a pedir la lista',
+      async (codigo, mensaje) => {
+        const { api } = servidor(undefined, {
+          'POST /api/clases/lote': () => error(codigo, 409, { diaSemana: 3 }),
+        });
+        mostrar('/panel/clases');
+        const { usuario, dialogo } = await abrirNueva();
+        await llenar(usuario, '25', ['Lunes', 'Miércoles']);
+        expect(llamadas(api, 'GET /api/clases')).toHaveLength(1);
+        await usuario.click(screen.getByRole('button', { name: 'Crear 2 clases' }));
+
+        const texto = await within(dialogo).findByText(mensaje);
+        expect(grupoDias()).toContainElement(texto);
+        expect(grupoDias().getAttribute('aria-describedby')).toContain(texto.id);
+        // Es el único aviso: el formulario sigue abierto con lo escrito.
+        expect(within(dialogo).getAllByRole('alert')).toHaveLength(1);
+        expect(screen.getByRole('dialog', { name: 'Nueva clase' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('25');
+        expect(screen.getByLabelText('Nivel')).toHaveValue('INTERMEDIO');
+        expect(screen.getByRole('checkbox', { name: 'Lunes' })).toBeChecked();
+        expect(screen.getByRole('checkbox', { name: 'Miércoles' })).toBeChecked();
+        expect(screen.queryByText(/Se crearon|Clase creada/)).not.toBeInTheDocument();
+        // La lista se vuelve a pedir, para que la grilla muestre la clase que chocó.
+        await waitFor(() => expect(llamadas(api, 'GET /api/clases').length).toBeGreaterThanOrEqual(2));
+      },
+    );
+
+    it.each(['CLASE_DUPLICADA', 'ENTRENADOR_OCUPADO'])(
+      '%s con detalles que no cumplen el contrato muestra el mensaje de siempre y "No se creó ninguna clase."',
+      async (codigo) => {
+        servidor(undefined, {
+          'POST /api/clases/lote': () => error(codigo, 409, { diaSemana: 9, otro: true }),
+        });
+        mostrar('/panel/clases');
+        const { usuario, dialogo } = await abrirNueva();
+        await llenar(usuario);
+        await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
+        const campo = codigo === 'CLASE_DUPLICADA' ? 'Nivel' : 'Entrenador';
+        const texto = await within(dialogo).findByText(
+          codigo === 'CLASE_DUPLICADA'
+            ? 'Ya hay una clase activa de ese nivel el mismo día y a la misma hora. No se creó ninguna clase.'
+            : 'Ese entrenador ya tiene otra clase activa a esa hora. No se creó ninguna clase.',
+        );
+        expect(screen.getByLabelText(campo)).toHaveAttribute('aria-invalid', 'true');
+        expect(screen.getByLabelText(campo).getAttribute('aria-describedby')).toContain(texto.id);
+        expect(within(grupoDias()).queryByRole('alert')).not.toBeInTheDocument();
+      },
+    );
+
+    it.each([
+      ['los días', () => marcarDias(userEvent.setup(), 'Viernes')],
+      ['el nivel', () => userEvent.setup().selectOptions(screen.getByLabelText('Nivel'), 'AVANZADO')],
+      ['el bloque', () => userEvent.setup().selectOptions(screen.getByLabelText('Bloque'), '08:00 a 09:00')],
+      [
+        'el entrenador',
+        () => userEvent.setup().selectOptions(screen.getByLabelText('Entrenador'), 'Castro Vega, Mario'),
+      ],
+    ])('el mensaje del choque se borra al cambiar %s', async (_cambio, cambiar) => {
+      servidor(undefined, { 'POST /api/clases/lote': () => error('CLASE_DUPLICADA', 409, { diaSemana: 2 }) });
+      mostrar('/panel/clases');
+      const { usuario, dialogo } = await abrirNueva();
+      await llenar(usuario);
+      await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
+      await within(dialogo).findByText(/El martes ya hay una clase activa de ese nivel/);
+      await cambiar();
+      await waitFor(() => expect(within(dialogo).queryByText(/No se creó ninguna clase/)).not.toBeInTheDocument());
+    });
+
+    it('un 400 en un día se muestra en el grupo "Días"', async () => {
+      servidor(undefined, {
+        'POST /api/clases/lote': () =>
+          error('SOLICITUD_INVALIDA', 400, {
+            errores: [{ campo: 'diasSemana.0', mensaje: 'Mensaje de la API para los días.' }],
+          }),
+      });
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      await llenar(usuario);
+      await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
+      const texto = await screen.findByText('Mensaje de la API para los días.');
+      expect(grupoDias()).toContainElement(texto);
+    });
+  });
+
+  // Spec 024, criterio 19: éxito, aviso en singular o plural y doble envío.
+  describe('éxito y doble envío (criterio 19 de 024)', () => {
+    it('cierra el diálogo, muestra todas las clases nuevas sin recargar y vuelve a pedir la ocupación', async () => {
+      const { api } = servidor(undefined, {
+        'GET /api/clases/ocupacion': () => ({ estado: 200, cuerpo: { mes: '2026-12', ocupacion: [] } }),
+      });
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      await llenar(usuario, '25', ['Lunes', 'Miércoles', 'Viernes']);
+      expect(llamadas(api, 'GET /api/clases/ocupacion')).toHaveLength(1);
+      await usuario.click(screen.getByRole('button', { name: 'Crear 3 clases' }));
+
+      expect(
+        await screen.findByText('Se crearon 3 clases: Intermedio, lunes, miércoles y viernes de 19:00 a 20:00.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      for (const dia of ['lunes', 'miércoles', 'viernes']) {
+        const nueva = await botonDeClase(new RegExp(`Editar la clase Intermedio del ${dia} de 19:00 a 20:00`));
+        expect(nueva).toHaveTextContent('Paula Fuentes');
+      }
+      expect(llamadas(api, 'GET /api/clases')).toHaveLength(1);
+      await waitFor(() => expect(llamadas(api, 'GET /api/clases/ocupacion')).toHaveLength(2));
+    });
+
+    it('con una sola clase el aviso va en singular', async () => {
+      servidor();
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      await llenar(usuario);
+      await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
+      expect(await screen.findByText('Clase creada: Intermedio, martes de 19:00 a 20:00.')).toBeInTheDocument();
+    });
+
+    it('un doble clic envía una sola petición y, mientras se guarda, los campos y el botón quedan desactivados', async () => {
+      let lote: ReturnType<typeof diferido> | null = null;
+      const { api } = servidor(undefined, {
+        'POST /api/clases/lote': async () => {
+          lote = diferido();
+          await lote.promesa;
+          return {
+            estado: 201,
+            cuerpo: {
+              clases: [
+                clase({
+                  id: C3.replace('c3', 'c6'),
+                  nivel: 'INTERMEDIO',
+                  diaSemana: 2,
+                  horaInicio: '19:00',
+                  horaFin: '20:00',
+                }),
+              ],
+            },
+          };
+        },
+      });
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      await llenar(usuario);
+      await usuario.dblClick(screen.getByRole('button', { name: 'Crear clase' }));
+      await waitFor(() => expect(lote).not.toBeNull());
+
+      expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+      for (const etiqueta of ['Nivel', 'Bloque', 'Entrenador', 'Aforo (alumnos)']) {
+        expect(screen.getByLabelText(etiqueta)).toBeDisabled();
+      }
+      for (const casilla of within(grupoDias()).getAllByRole('checkbox')) expect(casilla).toBeDisabled();
+      await usuario.keyboard('{Escape}');
+      expect(screen.getByRole('dialog', { name: 'Nueva clase' })).toBeInTheDocument();
+
+      await act(async () => {
+        lote?.resolver();
+        await new Promise((resolver) => setTimeout(resolver, 50));
+      });
+      await screen.findByText('Clase creada: Intermedio, martes de 19:00 a 20:00.');
+      expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(1);
+    });
+
+    it('el formulario se desbloquea apenas responde la escritura aunque la lista nunca se vuelva a pedir (409)', async () => {
+      let lecturas = 0;
+      servidor(undefined, {
+        'GET /api/clases': () => {
+          lecturas += 1;
+          return lecturas === 1
+            ? { estado: 200, cuerpo: { clases: [CLASE_1] } }
+            : new Promise<Respuesta>(() => undefined);
+        },
+        'POST /api/clases/lote': () => error('CLASE_DUPLICADA', 409, { diaSemana: 2 }),
+      });
+      mostrar('/panel/clases');
+      const { usuario, dialogo } = await abrirNueva();
+      await llenar(usuario);
+      await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
+      await within(dialogo).findByText(/El martes ya hay una clase activa de ese nivel/);
+      await esperar(300);
+      expect(screen.getByLabelText('Aforo (alumnos)')).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Crear clase' })).toBeEnabled();
+    });
+
+    it('un error de la lista en segundo plano deja el formulario con lo escrito y no lo cierra', async () => {
+      let lecturas = 0;
+      servidor(undefined, {
+        'GET /api/clases': () =>
+          ++lecturas === 1 ? { estado: 200, cuerpo: { clases: [CLASE_1] } } : error('ERROR', 500),
+      });
+      mostrar('/panel/clases');
+      const { usuario } = await abrirNueva();
+      await llenar(usuario, '27', ['Lunes', 'Martes']);
+      reconectar();
+      await waitFor(() => expect(lecturas).toBeGreaterThanOrEqual(2));
+      await esperar(100);
+      expect(screen.getByRole('dialog', { name: 'Nueva clase' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('27');
+      expect(screen.getByRole('checkbox', { name: 'Martes' })).toBeChecked();
+    });
   });
 });
 

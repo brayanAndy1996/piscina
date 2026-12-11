@@ -1,5 +1,6 @@
-import { type Clase, NIVELES } from '@aquagestion/contratos';
+import { type Clase, type CrearClasesLote, NIVELES } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { esErrorDeApi } from '../../api/cliente';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
@@ -91,8 +92,38 @@ function useGuardarClase<Entrada>(escribir: (entrada: Entrada) => Promise<Clase>
   });
 }
 
-export function useCrearClase(alGuardar?: (clase: Clase) => void) {
-  return useGuardarClase(api.crearClase, alGuardar);
+/**
+ * Crea una clase por cada día elegido (spec 024). Como `useGuardarClase`, pero con varias clases en la respuesta. Ante un 409 vuelve a
+ * pedir la lista sin esperarla: sin clave de idempotencia (DT-3), un reintento tras perder la respuesta da 409 aunque las clases ya
+ * existan, y la grilla debe mostrarlas.
+ */
+export function useCrearClasesEnLote(alGuardar?: (clases: Clase[]) => void) {
+  const cliente = useQueryClient();
+  const claves = useClavesClases();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    onMutate: () => cliente.cancelQueries({ queryKey: claves.clases }),
+    mutationFn: async (entrada: CrearClasesLote) => {
+      await confirmarSesion();
+      return api.crearClasesEnLote(entrada);
+    },
+    onSuccess: async (nuevas) => {
+      await cliente.cancelQueries({ queryKey: claves.clases });
+      alGuardar?.(nuevas);
+      cliente.setQueryData<Clase[]>(claves.clases, (lista) => {
+        if (!lista) return lista;
+        const ids = new Set(nuevas.map((clase) => clase.id));
+        return ordenarClases([...lista.filter((otra) => !ids.has(otra.id)), ...nuevas]);
+      });
+      void cliente.invalidateQueries({ queryKey: claves.ocupacion });
+    },
+    onError: (error) => {
+      if (esErrorDeApi(error, 409)) {
+        void cliente.invalidateQueries({ queryKey: claves.clases });
+        void cliente.invalidateQueries({ queryKey: claves.ocupacion });
+      }
+    },
+  });
 }
 
 export function useActualizarClase(alGuardar?: (clase: Clase) => void) {

@@ -5,6 +5,7 @@ import {
   BLOQUES,
   type Clase,
   DIAS_SEMANA,
+  detallesChoqueDeLoteSchema,
   horaFinDe,
   NIVELES,
   NOMBRE_DIA,
@@ -14,7 +15,15 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { ErrorDeApi, esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoCasilla, CampoSelect, CampoTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
+import {
+  Alerta,
+  CampoCasilla,
+  CampoSelect,
+  CampoTexto,
+  ESTILO_BOTON,
+  GrupoCasillas,
+  Modal,
+} from '../../componentes/ui';
 import { campoRaiz, useBaseDeLlenado } from '../../lib/base-de-llenado';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
@@ -27,15 +36,19 @@ import {
   camposEditadosDeClase,
   type ErroresClase,
   esCampoClase,
+  MENSAJE_SIN_CREAR,
+  mensajeDeChoqueDeLote,
   sonIgualesClases,
   validarCambiosDeClase,
-  validarClaseNueva,
+  validarClasesNuevas,
 } from './campos';
-import { useActualizarClase, useCrearClase, useEntrenadores } from './hooks';
+import { useActualizarClase, useCrearClasesEnLote, useEntrenadores } from './hooks';
 
 export const MENSAJE_ENTRENADOR_NO_VALIDO = 'Elige un entrenador activo de tu academia.';
 export const MENSAJE_ENTRENADOR_OCUPADO = 'Ese entrenador ya tiene otra clase activa a esa hora.';
 export const MENSAJE_CLASE_DUPLICADA = 'Ya hay una clase activa de ese nivel el mismo día y a la misma hora.';
+
+const OPCIONES_DIAS = DIAS_SEMANA.map((dia) => ({ valor: dia, etiqueta: NOMBRE_DIA[dia] }));
 
 const detallesConInscritos = z.object({ inscritos: z.number().int().min(0) });
 
@@ -65,6 +78,11 @@ interface AforoPorConfirmar {
 const AVISO_BASE_NUEVA =
   'Otro administrador cambió esta clase mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.';
 
+/** "Crear clase" con uno o ningún día y "Crear N clases" con varios (criterio 17 de 024). */
+function textoDelBotonCrear(dias: number): string {
+  return dias > 1 ? `Crear ${dias} clases` : 'Crear clase';
+}
+
 export function nombreDeEntrenador(entrenador: { nombres: string; apellidos: string }): string {
   return `${entrenador.apellidos}, ${entrenador.nombres}`;
 }
@@ -73,17 +91,21 @@ interface Propiedades {
   /** La clase que se edita (lo último que llegó del servidor), o `null` para crear una nueva. */
   clase: Clase | null;
   alCerrar: () => void;
-  alCrear?: (clase: Clase) => void;
+  /** Se llama con las clases nuevas (una por día, de lunes a domingo) apenas responde la creación. */
+  alCrear?: (clases: Clase[]) => void;
 }
 
 /**
  * "Nueva clase" y "Editar clase" (HU-17). Una clase creada solo cambia de entrenador, de aforo y de estado: para moverla se desactiva y
  * se crea otra (DR-4 de 004). Valida con los esquemas compartidos y muestra junto a cada campo los errores 400 y 409
  * (`ENTRENADOR_NO_VALIDO`, `ENTRENADOR_OCUPADO` y `CLASE_DUPLICADA`).
+ *
+ * "Nueva clase" elige uno o más días con casillas y crea una clase por día con `POST /api/clases/lote`, también con un solo día (spec 024,
+ * DT-4). Es todo o nada: ante el 409 de un choque se nombra el día que chocó y no se creó ninguna clase.
  */
 export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
   const form = useForm<CamposClase>({ defaultValues: aCamposClase(clase) });
-  const { register, handleSubmit, setError, clearErrors, reset, control, formState } = form;
+  const { register, handleSubmit, setValue, setError, clearErrors, reset, control, formState } = form;
   const valores = useWatch({ control });
   const [guardado, setGuardado] = useState(false);
   // DR-5: bajar el aforo por debajo de los inscritos pide una confirmación aparte, que reenvía el mismo cuerpo con `confirmarAforoMenor`.
@@ -99,7 +121,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
   });
   const editando = baseDeLlenado !== null;
 
-  const crear = useCrearClase((nueva) => alCrear?.(nueva));
+  const crear = useCrearClasesEnLote((nuevas) => alCrear?.(nuevas));
   const actualizar = useActualizarClase((guardadaAhora) => {
     fijarBase(guardadaAhora);
     reset(aCamposClase(guardadaAhora));
@@ -115,7 +137,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
 
   // Los choques del bloque dependen del nivel, el día, la hora, el entrenador y el estado: al cambiar uno, el aviso de choque ya no vale.
   const alEditar = (campo: CampoClase) => {
-    clearErrors(campo === 'aforo' ? campo : ['nivel', 'entrenadorId', 'activo', campo]);
+    clearErrors(campo === 'aforo' ? campo : ['nivel', 'entrenadorId', 'activo', 'diasSemana', campo]);
     setGuardado(false);
   };
 
@@ -140,13 +162,21 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
       setError('entrenadorId', { message: MENSAJE_ENTRENADOR_NO_VALIDO });
       return;
     }
-    if (esErrorDeApi(error, 409, 'ENTRENADOR_OCUPADO')) {
-      setError('entrenadorId', { message: MENSAJE_ENTRENADOR_OCUPADO });
-      return;
-    }
-    if (esErrorDeApi(error, 409, 'CLASE_DUPLICADA')) {
-      // Al crear, choca el nivel; al reactivar una clase, el estado.
-      setError(editando ? 'activo' : 'nivel', { message: MENSAJE_CLASE_DUPLICADA });
+    for (const codigo of ['CLASE_DUPLICADA', 'ENTRENADOR_OCUPADO'] as const) {
+      if (!esErrorDeApi(error, 409, codigo)) continue;
+      if (!editando) {
+        // El lote nombra el día que chocó y no creó ninguna clase (criterio 18 de 024). Sin un día válido, el mensaje de siempre.
+        const detalles = detallesChoqueDeLoteSchema.safeParse(error.detalles);
+        if (detalles.success) {
+          setError('diasSemana', { message: mensajeDeChoqueDeLote(codigo, detalles.data.diaSemana) });
+          return;
+        }
+      }
+      const mensaje = codigo === 'CLASE_DUPLICADA' ? MENSAJE_CLASE_DUPLICADA : MENSAJE_ENTRENADOR_OCUPADO;
+      const sufijo = editando ? '' : ` ${MENSAJE_SIN_CREAR}`;
+      // Al crear, choca el nivel o el entrenador; al reactivar una clase, el estado.
+      const campo = codigo === 'ENTRENADOR_OCUPADO' ? 'entrenadorId' : editando ? 'activo' : 'nivel';
+      setError(campo, { message: `${mensaje}${sufijo}` });
       return;
     }
     for (const { campo, mensaje } of erroresPorCampo(error)) {
@@ -159,8 +189,10 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
     setGuardado(false);
     const campos: CamposClase = { ...aCamposClase(baseDeLlenado), ...enviados };
     if (baseDeLlenado === null) {
-      const validado = validarClaseNueva(campos);
+      const validado = validarClasesNuevas(campos);
       if (!validado.correcto) return ponerErrores(validado.errores);
+      // Un doble clic o un reintento mientras se guarda no envía otra petición.
+      if (crear.isPending) return;
       crear.mutate(validado.datos, { onError: alFallar });
       return;
     }
@@ -271,32 +303,29 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
                   </option>
                 ))}
               </CampoSelect>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <CampoSelect
-                  etiqueta="Día"
-                  error={error('diaSemana')}
-                  {...register('diaSemana', { onChange: () => alEditar('diaSemana') })}
-                >
-                  <option value="">Elige un día</option>
-                  {DIAS_SEMANA.map((dia) => (
-                    <option key={dia} value={String(dia)}>
-                      {NOMBRE_DIA[dia]}
-                    </option>
-                  ))}
-                </CampoSelect>
-                <CampoSelect
-                  etiqueta="Bloque"
-                  error={error('horaInicio')}
-                  {...register('horaInicio', { onChange: () => alEditar('horaInicio') })}
-                >
-                  <option value="">Elige un bloque</option>
-                  {BLOQUES.map((bloque) => (
-                    <option key={bloque} value={bloque}>
-                      {bloque} a {horaFinDe(bloque)}
-                    </option>
-                  ))}
-                </CampoSelect>
-              </div>
+              <GrupoCasillas
+                leyenda="Días"
+                ayuda="Se crea una clase por cada día, con el mismo nivel, hora, entrenador y aforo."
+                error={error('diasSemana')}
+                opciones={OPCIONES_DIAS}
+                seleccionados={actuales.diasSemana}
+                alCambiar={(nuevos) => {
+                  setValue('diasSemana', nuevos, { shouldDirty: true });
+                  alEditar('diasSemana');
+                }}
+              />
+              <CampoSelect
+                etiqueta="Bloque"
+                error={error('horaInicio')}
+                {...register('horaInicio', { onChange: () => alEditar('horaInicio') })}
+              >
+                <option value="">Elige un bloque</option>
+                {BLOQUES.map((bloque) => (
+                  <option key={bloque} value={bloque}>
+                    {bloque} a {horaFinDe(bloque)}
+                  </option>
+                ))}
+              </CampoSelect>
             </>
           )}
 
@@ -365,7 +394,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
             {editando ? 'Cerrar' : 'Cancelar'}
           </button>
           <button type="submit" disabled={!hayCambios || pendiente} className={ESTILO_BOTON.primario}>
-            {pendiente ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear clase'}
+            {pendiente ? 'Guardando…' : editando ? 'Guardar cambios' : textoDelBotonCrear(actuales.diasSemana.length)}
           </button>
         </div>
       </form>
