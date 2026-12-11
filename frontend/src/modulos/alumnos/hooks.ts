@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ConsultaListaAlumnosEntrada } from '@aquagestion/contratos';
+import { useMemo } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as apiCarnet from '../carnet/api';
@@ -49,5 +51,33 @@ export function useFichaDelPersonal(alumnoId: string) {
     queryFn: () => apiFicha.obtenerFichaDelPersonal(alumnoId),
     retry: false,
     refetchOnMount: 'always',
+  });
+}
+
+/** Las claves de la lista de alumnos llevan la identidad de la sesión: la lista de otra academia o de otra persona nunca se reutiliza (criterio 17). */
+export function useClavesListaAlumnos() {
+  const usuario = useUsuario();
+  const nombreCorto = usuario.academia.nombreCorto;
+  const usuarioId = usuario.id;
+  return useMemo(() => {
+    const base = ['alumnos', 'lista', nombreCorto, usuarioId] as const;
+    return { todas: base, de: (consulta: ConsultaListaAlumnosEntrada) => [...base, consulta] as const };
+  }, [nombreCorto, usuarioId]);
+}
+
+/**
+ * Una página de la lista de alumnos (criterios 15 a 17). Siempre se vuelve a pedir al entrar; no se reintenta (un 400 o un 403 no se arreglan
+ * pidiendo otra vez). Mientras llega la página de otros filtros se sigue viendo la anterior (`isPlaceholderData`). El texto buscado está en la clave
+ * de la consulta, que solo vive en la memoria de la página: nunca en la dirección ni en el almacenamiento del navegador.
+ */
+export function useListaAlumnos(consulta: ConsultaListaAlumnosEntrada) {
+  const claves = useClavesListaAlumnos();
+  return useQuery({
+    queryKey: claves.de(consulta),
+    queryFn: () => apiFicha.listarAlumnos(consulta),
+    placeholderData: keepPreviousData,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
   });
 }

@@ -714,7 +714,20 @@ export const PANTALLAS: readonly Pantalla[] = [
     rol: 'ADMIN',
     ruta: (d) => `/panel/cajas/${d.cajaId ?? '00000000-0000-4000-8000-000000000000'}`,
   },
+  // Desde la 025a es la lista de alumnos con sus filtros; con el menú «Acciones» de una fila abierto se captura aparte.
   { nombre: 'alumnos', rol: 'ADMIN', ruta: () => '/panel/alumnos' },
+  {
+    nombre: 'alumnos-acciones',
+    rol: 'ADMIN',
+    ruta: () => '/panel/alumnos',
+    preparar: async (page: Page) => {
+      await page
+        .getByRole('button', { name: /^Acciones de / })
+        .first()
+        .click({ timeout: 5000 });
+      await page.getByRole('menu').waitFor({ state: 'visible', timeout: 5000 });
+    },
+  },
   // El buscador con resultados (021b, criterio 85): se escribe el DNI sembrado de la alumna y se busca.
   {
     nombre: 'alumnos-resultados',

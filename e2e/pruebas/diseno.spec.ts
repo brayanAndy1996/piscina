@@ -1518,7 +1518,20 @@ async function irAPestana(page: Page, nombre: string) {
 }
 
 const PANTALLAS_DE_ALUMNOS: readonly PantallaDeAlumnos[] = [
-  { nombre: 'alumnos: buscador', ruta: () => '/panel/alumnos', roles: ROLES_DE_RECEPCION },
+  // Desde la 025a `/panel/alumnos` es la lista de alumnos con su búsqueda, filtros y el menú «Acciones» de cada fila (criterio 22).
+  { nombre: 'alumnos: lista y buscador', ruta: () => '/panel/alumnos', roles: ROLES_DE_RECEPCION },
+  {
+    nombre: 'alumnos: menú «Acciones» abierto',
+    ruta: () => '/panel/alumnos',
+    roles: ROLES_DE_RECEPCION,
+    preparar: async (page) => {
+      await page
+        .getByRole('button', { name: /^Acciones de / })
+        .first()
+        .click();
+      await expect(page.getByRole('menu')).toBeVisible();
+    },
+  },
   {
     nombre: 'alumnos: resultados de la búsqueda',
     ruta: () => '/panel/alumnos',

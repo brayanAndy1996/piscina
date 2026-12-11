@@ -1,10 +1,4 @@
-import {
-  type ClaseDeMensualidad,
-  type MatriculaDelHorario,
-  NOMBRE_DIA,
-  type OfertaRenovacion,
-  puede,
-} from '@aquagestion/contratos';
+import { type OfertaRenovacion, puede } from '@aquagestion/contratos';
 import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, Insignia } from '../../componentes/ui';
@@ -13,7 +7,6 @@ import { useAsistenciaDelMes } from '../asistencia/hooks';
 import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
-import { DialogoCambiarHorario } from './DialogoCambiarHorario';
 import { DialogoRenovar } from './DialogoRenovar';
 import {
   COLOR_ESTADO_MENSUALIDAD,
@@ -21,26 +14,12 @@ import {
   textoDeClasesPerdidas,
   textoDeClasesUsadas,
 } from './etiquetas';
-import { useEstadoDeMensualidadDelAlumno, useHorarioDelAlumno, useOfertaRenovacion } from './hooks';
-import { mensajeDeHorario, mensajeDeOferta } from './mensajes';
+import { HorarioDeLasMatriculas, TextoDeClases } from './HorarioDeLasMatriculas';
+import { useEstadoDeMensualidadDelAlumno, useOfertaRenovacion } from './hooks';
+import { mensajeDeOferta } from './mensajes';
 
 interface Propiedades {
   alumnoId: string;
-}
-
-function TextoDeClases({ clases }: { clases: readonly ClaseDeMensualidad[] }) {
-  return (
-    <ul aria-label="Clases de la mensualidad" className="mt-1 flex flex-wrap gap-2">
-      {clases.map((clase) => (
-        <li
-          key={clase.id}
-          className="rounded-control border border-separador bg-suave px-3 py-1 text-sm tabular-nums text-noche"
-        >
-          {NOMBRE_DIA[clase.diaSemana]} {clase.horaInicio} a {clase.horaFin}
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** La ventana de renovación abierta es la que permite un mes posterior al en curso: lo decide la API en `mesesPermitidos`. */
@@ -103,68 +82,6 @@ function EstadoDeLaMensualidad({ alumnoId, oferta }: { alumnoId: string; oferta:
         <p className="text-sm text-noche">
           {textoDeClasesPerdidas(perdidas)} en {formatearMes(mesAnterior(mesEnCurso))}; se perdieron al cerrar el mes.
         </p>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * «Cambiar horario» (010c, criterio 42): una fila por cada matrícula que devuelve `GET /api/alumnos/{id}/horario` (la de M y la de M+1) con su plan,
- * sus clases y el botón. Solo para `MODIFICAR_HORARIO_ALUMNO`; la sección decide si la muestra. Las matrículas y los cupos los da la API.
- */
-function HorarioDeLasMatriculas({ alumnoId }: { alumnoId: string }) {
-  const consulta = useHorarioDelAlumno(alumnoId);
-  useAlPerderSesion(consulta.error);
-  // Se guarda la matrícula tal como estaba al abrir: si la lectura se renueva y ya no la trae (un 409), el diálogo sigue mostrando su error.
-  const [dialogo, setDialogo] = useState<MatriculaDelHorario | null>(null);
-  const matriculas = consulta.data?.matriculas ?? [];
-
-  return (
-    <div className="space-y-2" aria-label="Horario de las mensualidades" role="group">
-      <p className="text-etiqueta font-semibold text-pizarra">Horario</p>
-      {consulta.data ? (
-        matriculas.length > 0 ? (
-          <ul className="space-y-3">
-            {matriculas.map((matricula) => (
-              <li
-                key={matricula.id}
-                className="flex flex-col gap-2 rounded-control border border-separador bg-superficie p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1">
-                  <p className="text-noche">
-                    {formatearMes(matricula.mes)} · <strong>{matricula.plan.nombre}</strong>
-                    {matricula.estado === 'EN_VERIFICACION' ? (
-                      <>
-                        {' '}
-                        <Insignia color="ambar">Pago por verificar</Insignia>
-                      </>
-                    ) : null}
-                  </p>
-                  <TextoDeClases clases={matricula.clases} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDialogo(matricula)}
-                  aria-label={`Cambiar horario de ${formatearMes(matricula.mes)}`}
-                  className={ESTILO_BOTON.secundario}
-                >
-                  Cambiar horario
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-pizarra">El alumno no tiene una mensualidad cuyo horario se pueda cambiar.</p>
-        )
-      ) : consulta.isError ? (
-        esErrorDeApi(consulta.error, 401) ? null : (
-          <Alerta>{mensajeDeHorario(consulta.error)}</Alerta>
-        )
-      ) : (
-        <Cargando texto="Consultando el horario…" variante="linea" textoVisible />
-      )}
-      {dialogo ? (
-        <DialogoCambiarHorario alumnoId={alumnoId} matricula={dialogo} alCerrar={() => setDialogo(null)} />
       ) : null}
     </div>
   );
