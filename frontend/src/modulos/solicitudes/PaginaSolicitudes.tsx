@@ -444,7 +444,7 @@ function TarjetaSolicitud({
               aria-label={`Registrar el Yape o la transferencia de la solicitud ${solicitud.codigo}`}
               className={ESTILO_BOTON.secundario}
             >
-              Registrar Yape o transferencia
+              Registrar el Yape o la transferencia
             </button>
           ) : null}
           {sePuedeCobrar ? (

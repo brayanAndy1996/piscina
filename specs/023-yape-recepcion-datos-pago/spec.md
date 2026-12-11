@@ -194,7 +194,7 @@ verifica el revisor.
 #### C. Web y contratos (023a)
 
 20. **Registrar desde Solicitudes.** En `/panel/solicitudes`, con `REGISTRAR_INSCRIPCION_Y_COBRO`, las tarjetas
-    `PENDIENTE_PAGO` y `PAGO_RECHAZADO` muestran «Registrar Yape o transferencia» junto a «Cobrar en efectivo», con el
+    `PENDIENTE_PAGO` y `PAGO_RECHAZADO` muestran «Registrar el Yape o la transferencia» (el texto visible está contenido en el nombre accesible, WCAG 2.5.3) junto a «Cobrar en efectivo», con el
     nombre accesible «Registrar el Yape o la transferencia de la solicitud {código}» (no debe contener «Cobrar en
     efectivo la solicitud», que busca la E2E protegida de la 015, `descuentos.spec.ts:211`). El diálogo
     muestra el código, el nombre y el total, y pide: método (Yape o transferencia), número de operación, monto (con el

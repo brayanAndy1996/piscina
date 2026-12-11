@@ -131,7 +131,7 @@ export function mensajeDeRegistroDeComprobante(error: unknown): string {
   const motivoDelCodigo = mensajeDeDescuento(error);
   if (motivoDelCodigo) return `El código de descuento ya no se puede usar. ${motivoDelCodigo}`;
   if (esErrorDeApi(error, 409, 'DESCUENTO_NO_APLICABLE')) {
-    return 'El código de descuento de esta solicitud ya no se puede usar. Quítalo o cobra en efectivo.';
+    return 'El código de descuento de esta solicitud ya no se puede usar. Quita el código de la solicitud y vuelve a registrar.';
   }
   if (esErrorDeApi(error, 409, 'DNI_DEL_PERSONAL')) {
     return 'Ya existe un usuario de la academia con el DNI de esta persona. Consulta con el administrador antes de registrar el pago.';

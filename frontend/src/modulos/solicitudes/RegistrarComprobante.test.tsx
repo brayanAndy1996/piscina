@@ -137,7 +137,7 @@ describe('el botón «Registrar Yape o transferencia» (criterio 20)', () => {
     mostrar('/panel/solicitudes');
     const primera = within(await tarjeta('AQ-7F3K9X'));
     const boton = primera.getByRole('button', { name: NOMBRE_DEL_BOTON });
-    expect(boton).toHaveTextContent('Registrar Yape o transferencia');
+    expect(boton).toHaveTextContent('Registrar el Yape o la transferencia');
     // El nombre del botón nuevo no contiene el del cobro en efectivo (lo busca la E2E de la 015 por coincidencia parcial).
     expect(boton.getAttribute('aria-label')).not.toContain('Cobrar en efectivo la solicitud');
     expect(primera.getAllByRole('button', { name: /Cobrar en efectivo la solicitud AQ-7F3K9X/ })).toHaveLength(1);
