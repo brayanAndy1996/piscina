@@ -549,7 +549,7 @@ docker compose ps</code></pre>
       </tr>
       <tr>
         <td><strong>Datos de pago</strong></td>
-        <td>Un Yape de ejemplo (<code>987000333</code>) y una cuenta bancaria de ejemplo</td>
+        <td>Un Yape de ejemplo (<code>987000333</code>), una cuenta bancaria de ejemplo y un WhatsApp de ejemplo para comprobantes (<code>987000444</code>). Si la base ya tenía los datos de pago de ejemplo de la 007b, el WhatsApp no se agrega.</td>
         <td><a href="#configuracion">Configuración</a></td>
       </tr>
       <tr>
@@ -1250,7 +1250,7 @@ npm ci</code></pre>
   <h3>Qué hace cada opción del menú</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
-    <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
+    <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, buscar una solicitud por código, DNI o nombre, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
     <tr><td>Alumnos y carnets</td><td>Buscar a un alumno por DNI o nombre, ver su carnet, descargarlo en PDF o regenerar su QR.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
@@ -1269,7 +1269,7 @@ npm ci</code></pre>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
-    <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono y los datos de pago (Yape y transferencia).</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
+    <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono y los datos de pago (Yape, transferencia y WhatsApp para comprobantes).</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
     <tr><td>Planes</td><td>Definir los planes: precio, clases por mes, días, franjas y niveles.</td><td><span class="rol admin">Administrador</span></td><td><a href="#planes">Planes</a></td></tr>
     <tr><td>Códigos de descuento</td><td>Crear y controlar los códigos: valor, fechas, usos, planes y cuánto se descontó.</td><td><span class="rol admin">Administrador</span></td><td><a href="#descuentos">Descuentos</a></td></tr>
     <tr><td>Clases y horarios</td><td>Armar la semana: nivel, día, hora, entrenador y aforo de cada clase.</td><td><span class="rol admin">Administrador</span></td><td><a href="#clases">Clases</a></td></tr>
@@ -1431,7 +1431,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="configuracion">
   <h2><span class="icono">⚙️</span> Configuración de la academia</h2>
-  <p class="resumen">Aquí ajustas los valores que cambian cómo se comporta el sistema en tu academia: la tolerancia de tardanza, los días de aviso de las mensualidades, el bloqueo de cuentas, el teléfono y los datos de pago (Yape y transferencia) que ve quien se inscribe.</p>
+  <p class="resumen">Aquí ajustas los valores que cambian cómo se comporta el sistema en tu academia: la tolerancia de tardanza, los días de aviso de las mensualidades, el bloqueo de cuentas, el teléfono y los datos de pago (Yape, transferencia y WhatsApp para comprobantes) que ve quien se inscribe.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span></div>
 
   <h3>Entrar a la configuración</h3>
@@ -1498,12 +1498,13 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Guardar cambios</kbd>.</li>
   </ol>
 
-  <h3>Poner los datos de pago (Yape y transferencia)</h3>
-  <p>Estos datos se muestran a quienes se inscriben desde el enlace, junto al formulario donde suben su comprobante, para que sepan a dónde pagar. Los que dejes vacíos no se muestran. Pueden ir uno, algunos o todos.</p>
+  <h3>Poner los datos de pago (Yape, transferencia y WhatsApp)</h3>
+  <p>Estos datos son para quienes se inscriben desde el enlace. Los ven al terminar la inscripción y en su página de seguimiento, junto al formulario donde suben su comprobante; el correo de seguimiento lleva el Yape y el WhatsApp, pero no la transferencia. Los que dejes vacíos no se muestran. Pueden ir uno, algunos o todos.</p>
   <ol class="pasos">
     <li>Ve al bloque <strong>Datos de pago</strong>.</li>
     <li>Para Yape, llena <strong>Número de Yape</strong> (celular de 9 dígitos que empieza con 9) y <strong>Titular del Yape</strong> (el nombre que aparece en el Yape, para que la persona compruebe que paga al lugar correcto; hasta 80 caracteres).</li>
     <li>Para transferencia, llena <strong>Banco de la transferencia</strong>, <strong>Número de cuenta</strong>, <strong>CCI</strong> (código de cuenta interbancario, para transferencias desde otro banco) y <strong>Titular de la cuenta</strong>.</li>
+    <li>Para el WhatsApp, llena <strong>WhatsApp de la academia para enviar comprobantes</strong> con un celular de 9 dígitos que empieza con 9. Los espacios y guiones se ignoran. Es un número propio: no se toma del teléfono de la academia ni lo cambia.</li>
     <li>Si ya no quieres mostrar un dato, haz clic en <kbd>Quitar este dato</kbd> debajo de ese campo y guarda.</li>
     <li>Haz clic en <kbd>Guardar cambios</kbd>.</li>
   </ol>
@@ -1521,11 +1522,14 @@ npm ci</code></pre>
         <label class="m-campo"><span>CCI</span><span>00112233445566778899</span></label>
         <span class="m-boton suave">Quitar este dato</span>
       </div>
+      <div class="m-fila">
+        <label class="m-campo"><span>WhatsApp de la academia para enviar comprobantes</span><span>987000444</span></label>
+      </div>
       <div class="m-estado ok">Configuración guardada.</div>
     </div>
     <figcaption>Los datos de ejemplo son inventados. Cada dato de pago tiene su botón «Quitar este dato».</figcaption>
   </figure>
-  <div class="consejo"><p>Revisa bien el número de Yape y la cuenta antes de guardar: son los datos que verá cada cliente al pagar.</p></div>
+  <div class="consejo"><p>Revisa bien el número de Yape, la cuenta y el WhatsApp antes de guardar: son los datos que verá cada cliente al pagar. El WhatsApp puede ir solo, pero conviene llenar también el Yape o la transferencia: si solo pones el WhatsApp, la página de seguimiento sigue diciendo que la academia no publicó sus datos de pago, y muestra el WhatsApp debajo.</p></div>
 
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
   <p>Si otro administrador guarda cambios mientras tú tienes la pantalla abierta, el sistema actualiza los campos que tú no tocaste y conserva los tuyos. Te avisa con este mensaje: «Otro administrador cambió la configuración mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.» Revisa tus campos y guarda.</p>
@@ -1535,6 +1539,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Debe ser como mínimo 3 intentos.» (o «como máximo»)?</summary><div><p>El valor está fuera del rango permitido. Debajo de cada campo está el rango. Escribe un número dentro de ese rango, por ejemplo entre 3 y 10 en los intentos fallidos.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Debe ser un número entero.»?</summary><div><p>Los valores de tiempo y de intentos son números enteros: sin decimales, sin letras y sin espacios en medio. Escribe solo dígitos, por ejemplo <code>10</code>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El teléfono solo puede tener dígitos, espacios, guiones, paréntesis y un + al inicio.»?</summary><div><p>Quita las letras y los símbolos que no estén en esa lista. También salen avisos si tiene menos de 6 caracteres, más de 20 o menos de 6 dígitos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El celular debe tener 9 dígitos y empezar con 9.» en el WhatsApp?</summary><div><p>El WhatsApp de la academia para comprobantes debe ser un celular peruano de 9 dígitos que empieza con 9, sin el +51. Los espacios y los guiones se ignoran. Si no quieres mostrarlo, déjalo vacío y guarda.</p></div></details>
   <details class="faq"><summary>¿Cómo cambio el nombre de la academia?</summary><div><p>No se puede desde esta pantalla: el campo «Nombre de la academia» es de solo lectura («El nombre no se cambia desde aquí.»).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos comprobar si la configuración cambió. Tus cambios siguen aquí y puedes guardarlos.»?</summary><div><p>La pantalla no pudo revisar si hay cambios de otra persona, quizás por la conexión. Lo que escribiste no se perdió. Puedes guardar con normalidad.</p></div></details>
   <details class="faq"><summary>Cambié la tolerancia de tardanza, ¿se corrigen las asistencias de ayer?</summary><div><p>No. Los cambios valen desde que los guardas. Para saber cómo se marca la asistencia, mira <a href="#asistencia">Asistencia</a>.</p></div></details>
@@ -1973,7 +1978,7 @@ npm ci</code></pre>
     <tr><td>Ficha médica</td><td>Siempre.</td><td>Tipo de sangre, salud y contacto de emergencia.</td></tr>
     <tr><td>Apoderado</td><td>Solo si la persona es menor de 18 años.</td><td>Datos del padre, madre o apoderado.</td></tr>
     <tr><td>Plan y horario</td><td>Siempre.</td><td>Nivel, plan y clases.</td></tr>
-    <tr><td>Foto (opcional)</td><td>Siempre.</td><td>Foto para el carnet; se puede omitir.</td></tr>
+    <tr><td>Foto (opcional)</td><td>Siempre.</td><td>Foto del alumno para su carnet; se puede omitir. No es el comprobante de pago.</td></tr>
     <tr><td>Resumen y confirmación</td><td>Siempre.</td><td>Revisar, código de descuento, consentimientos y enviar.</td></tr>
   </table></div>
 
@@ -2059,7 +2064,7 @@ npm ci</code></pre>
     <li>Verás una vista previa. Puedes cambiarla con <kbd>Elegir imagen</kbd> o quitarla con <kbd>Quitar la foto</kbd>.</li>
     <li>Pulsa <kbd>Siguiente</kbd>. Si no quieres poner foto, pasa de largo.</li>
   </ol>
-  <p>La foto es para el carnet. Si el archivo no sirve, la pantalla dice «La foto debe ser un archivo JPG o PNG.» o «La foto pesa más de 5 MB. Elige una más liviana.»</p>
+  <p>La foto es la del alumno para su carnet: una foto de su rostro. <strong>No es el comprobante de pago</strong>: el comprobante de Yape o transferencia se envía después de inscribirse, desde el enlace de seguimiento. Si el archivo no sirve, la pantalla dice «La foto debe ser un archivo JPG o PNG.» o «La foto pesa más de 5 MB. Elige una más liviana.»</p>
   <div class="consejo"><p>Si no pones foto ahora, se puede subir después desde el <a href="#seguimiento">enlace de seguimiento</a> o la agrega la secretaria desde <a href="#solicitudes">el panel de solicitudes</a>.</p></div>
 
   <h3>Paso «Resumen y confirmación»</h3>
@@ -2115,15 +2120,17 @@ npm ci</code></pre>
   <div class="regla"><p>Mientras la ventana del mes siguiente no esté abierta, el formulario solo ofrece el mes actual. Si ya no quedan clases este mes con las clases elegidas, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
   <div class="atencion"><p>Los planes y los cupos son de un mes concreto, y aparece «Los planes y los cupos son de …». Si cambias de mes, el plan y las clases elegidos se borran y hay que elegirlos otra vez.</p></div>
 
-  <h3>Al enviar: código, enlace y reserva</h3>
+  <h3>Al enviar: código, enlace, reserva y cómo pagar</h3>
   <p>Cuando todo está bien aparece «Tu solicitud quedó registrada» con:</p>
   <ul>
     <li><strong>Código de la solicitud</strong>, con botón <kbd>Copiar código</kbd>. Tiene la forma <code>AQ-XXXXXX</code>.</li>
     <li><strong>Enlace de seguimiento</strong>, con botón <kbd>Copiar enlace</kbd> y el enlace <kbd>Ver el seguimiento de mi solicitud</kbd>.</li>
     <li>El cuadro <strong>Monto a pagar</strong> y el mes de inscripción.</li>
-    <li>La hora hasta la que el cupo está reservado, y el monto a pagar en recepción antes de esa hora.</li>
+    <li>La hora hasta la que el cupo está reservado (24 horas o hasta fin de mes, lo que ocurra primero) y el monto a pagar en recepción, o por Yape o transferencia, antes de esa hora.</li>
+    <li><strong>Paga con Yape o transferencia</strong>, si la academia ya publicó sus datos de pago: el monto a pagar, el número de Yape y a nombre de quién está, los datos de la transferencia (banco, número de cuenta, CCI y titular) y, si la academia tiene WhatsApp para comprobantes, su número y el botón <kbd>Enviar comprobante por WhatsApp</kbd>.</li>
     <li>Si se subió la foto: «Subiendo tu foto…» y «Foto cargada.»</li>
   </ul>
+  <p>Los datos de pago también aparecen en tu enlace de seguimiento, junto al formulario del comprobante. Si dejaste correo, el correo de seguimiento lleva el monto a pagar, el Yape y el WhatsApp de la academia, cuando tienen valor; no lleva los datos de transferencia.</p>
   <figure class="maqueta">
     <div class="maqueta-barra">/a/delfines/inscripcion → Solicitud registrada</div>
     <div class="maqueta-cuerpo">
@@ -2131,7 +2138,13 @@ npm ci</code></pre>
       <div class="m-aviso">Guarda tu código y tu enlace. Son la única forma de seguir tu solicitud. No compartas el enlace: da acceso a tu información.</div>
       <div class="m-fila"><label class="m-campo"><span>Código de la solicitud</span><span>AQ-7F3K9X</span></label> <span class="m-boton suave">Copiar código</span></div>
       <div class="m-fila"><label class="m-campo"><span>Enlace de seguimiento</span><span>https://…/a/delfines/solicitud/…</span></label> <span class="m-boton suave">Copiar enlace</span></div>
-      <div class="m-aviso">Tu cupo está reservado hasta el 08/12/2026 18:30 (hora de Lima). Paga S/ 120.00 en recepción antes de esa hora para confirmar tu inscripción; si no, el cupo se libera.</div>
+      <div class="m-aviso">Tu cupo queda reservado 24 horas o hasta fin de mes, lo que ocurra primero: hasta el 08/12/2026 18:30 (hora de Lima). Paga S/ 120.00 en recepción o por Yape o transferencia antes de esa hora para confirmar tu inscripción; si no, el cupo se libera.</div>
+      <h5>Paga con Yape o transferencia</h5>
+      <table class="m-tabla">
+        <tr><th>Yape</th><th>Transferencia</th></tr>
+        <tr><td>Número 987 654 321<br>A nombre de Academia Delfines</td><td>Banco: Banco de ejemplo<br>Titular: Academia Delfines</td></tr>
+      </table>
+      <div class="m-fila"><span class="m-boton suave">Enviar comprobante por WhatsApp</span></div>
     </div>
     <figcaption>Guarda el código y el enlace: sirven para consultar la solicitud y subir el comprobante. Mira <a href="#seguimiento">Seguimiento de la solicitud</a>.</figcaption>
   </figure>
@@ -2166,7 +2179,7 @@ npm ci</code></pre>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol cliente">Cliente</span> <span class="rol secretaria">Secretaria: puede guiar al cliente con esta página</span></div>
 
   <h3>Entrar a ver la solicitud</h3>
-  <p>Hay dos formas. Las dos llegan a la misma información.</p>
+  <p>Hay dos formas. Las dos muestran el estado de la solicitud; solo el enlace privado muestra el formulario para pagar y los datos de pago.</p>
   <ol class="pasos">
     <li><strong>Con el enlace privado</strong>: abre el enlace que recibiste al terminar la inscripción (termina en <code>/a/delfines/solicitud/…</code>). Si pusiste correo, también te llegó ahí.</li>
     <li><strong>Con el código y el DNI</strong>: entra a «Consulta tu solicitud» (<code>/a/delfines/solicitud</code>), escribe el <strong>Código de la solicitud</strong> (<code>AQ-XXXXXX</code>) y el <strong>DNI</strong> y pulsa <kbd>Consultar</kbd>.</li>
@@ -2212,6 +2225,7 @@ npm ci</code></pre>
     <li>Pulsa <kbd>Elegir imagen</kbd> (la etiqueta del campo es «Imagen del comprobante (cámara o galería)») y escoge la imagen: JPG o PNG de hasta 5 MB. La puedes cambiar o quitar.</li>
     <li>Pulsa <kbd>Enviar comprobante</kbd>. Si algo falla, el botón cambia a <kbd>Reintentar el envío</kbd>.</li>
   </ol>
+  <div class="consejo"><p><strong>¿Prefieres enviarlo por WhatsApp?</strong> Si la academia tiene un WhatsApp para comprobantes, debajo de sus datos de pago ves su número y el botón <kbd>Enviar comprobante por WhatsApp</kbd>. El botón abre WhatsApp en otra pestaña con un mensaje ya escrito, que dice el código de tu solicitud, tu primer nombre y el monto a pagar. El mensaje no lleva la foto: la adjuntas tú en WhatsApp. El sistema no envía nada por su cuenta, y lo que mandes por WhatsApp no cambia el estado de tu solicitud: para que cuente, sube el comprobante aquí o pide a recepción que lo registre.</p></div>
   <figure class="maqueta">
     <div class="maqueta-barra">/a/delfines/solicitud/… → Pagar con Yape o transferencia</div>
     <div class="maqueta-cuerpo">
@@ -2266,7 +2280,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="solicitudes">
   <h2><span class="icono">📋</span> Solicitudes de inscripción</h2>
-  <p class="resumen">Es la lista de todo lo que enviaron los clientes. Desde aquí la secretaria cobra en efectivo o registra el Yape o la transferencia de quien paga con Yape o transferencia, aplica códigos, agrega la foto, cancela solicitudes y, si es administrador, ajusta el monto.</p>
+  <p class="resumen">Es la lista de todo lo que enviaron los clientes. Desde aquí puedes buscar una solicitud por código, DNI o nombre, y la secretaria cobra en efectivo o registra el Yape o la transferencia de quien paga con Yape o transferencia, aplica códigos, agrega la foto, cancela solicitudes y, si es administrador, ajusta el monto.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador (además puede ajustar el monto)</span></div>
   <p>Se abre con <span class="ruta">Menú → Solicitudes de inscripción</span>.</p>
 
@@ -2275,13 +2289,15 @@ npm ci</code></pre>
     <li>Entra a <span class="ruta">Menú → Solicitudes de inscripción</span>.</li>
     <li>Elige un filtro: <kbd>Activas</kbd> (la que aparece al entrar), <kbd>Vencidas</kbd>, <kbd>Canceladas</kbd>, <kbd>Confirmadas</kbd> o <kbd>Todas</kbd>.</li>
     <li>Cada solicitud es una tarjeta con código, nombre, DNI, teléfono (se puede tocar para llamar), plan, mes y clases, días y horas, total, hasta cuándo está reservada, descuento, ajuste, pago y cuándo se creó.</li>
+    <li>Para buscar, escribe en <kbd>Buscar por código, DNI o nombre</kbd> y pulsa <kbd>Buscar</kbd> (o Enter). Puedes escribir el código (<code>AQ-XXXXXX</code>, con o sin el guion), el DNI completo (8 dígitos) o parte del nombre o de los apellidos, en cualquier orden. No distingue mayúsculas ni tildes: «jose» encuentra a «José». Usa hasta 5 palabras; las demás no cuentan. Para volver a ver la lista, pulsa <kbd>Quitar búsqueda</kbd>. La búsqueda se hace dentro del filtro que elijas: con <kbd>Activas</kbd> no aparecen las vencidas, así que prueba con <kbd>Todas</kbd>.</li>
   </ol>
-  <p>Si no hay solicitudes en el filtro, la pantalla dice «No hay solicitudes activas.» (o vencidas, canceladas, confirmadas) o «Todavía no hay solicitudes.». Si hay muchas, se muestran las más recientes.</p>
+  <p>Si no hay solicitudes en el filtro, la pantalla dice «No hay solicitudes activas.» (o vencidas, canceladas, confirmadas) o «Todavía no hay solicitudes.». Si buscas algo y no aparece, dice «No hay solicitudes que coincidan con «…».». Si hay muchas, se muestran las más recientes (hasta 200).</p>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Solicitudes de inscripción</div>
     <div class="maqueta-cuerpo">
       <h5>Solicitudes de inscripción</h5>
       <div class="m-fila"><span class="m-boton">Activas</span> <span class="m-boton suave">Vencidas</span> <span class="m-boton suave">Canceladas</span> <span class="m-boton suave">Confirmadas</span> <span class="m-boton suave">Todas</span></div>
+      <div class="m-fila"><label class="m-campo"><span>Buscar por código, DNI o nombre</span><span>mendoza</span></label> <span class="m-boton">Buscar</span></div>
       <table class="m-tabla">
         <tr><th>Código</th><th>Cliente</th><th>Plan</th><th>Total</th><th>Estado</th></tr>
         <tr><td>AQ-7F3K9X</td><td>Mateo Rojas <span class="m-estado pend">Menor de edad</span></td><td>Plan Delfín 2x</td><td>S/ 120.00</td><td><span class="m-estado pend">Pendiente de pago</span></td></tr>
@@ -2325,7 +2341,7 @@ npm ci</code></pre>
   <div class="consejo"><p>Un doble clic no cobra dos veces: cada intento lleva una clave propia y el sistema ignora los repetidos.</p></div>
 
   <h3>Registrar el Yape o la transferencia</h3>
-  <p>Sirve para quien paga con Yape o transferencia y no puede subir el comprobante desde su enlace de seguimiento. Recepción registra el comprobante aquí y después se aprueba en <a href="#pagos">Pagos por verificar</a>.</p>
+  <p>Sirve para quien paga con Yape o transferencia y no puede subir el comprobante desde su enlace de seguimiento. Recepción registra el comprobante aquí y después se aprueba en <a href="#pagos">Pagos por verificar</a>. Si la persona te envía la foto del comprobante por WhatsApp, regístralo aquí con esa imagen: lo que llega por WhatsApp no entra solo al sistema.</p>
   <ol class="pasos">
     <li>En una solicitud «Pendiente de pago» o «Pago rechazado», pulsa <kbd>Registrar el Yape o la transferencia</kbd>.</li>
     <li>Se abre «Registrar Yape o transferencia: AQ-…». Revisa el cliente, el plan y el <strong>Total a pagar</strong> («El precio ya incluye IGV.»). Si tiene descuento, se ven las líneas del descuento.</li>
@@ -2415,6 +2431,8 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud se canceló.» o «…venció la reserva.» al registrar?</summary><div><p>La reserva terminó o alguien canceló la solicitud. No se registra el comprobante: la persona debe volver a inscribirse.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese comprobante ya se había registrado con otros datos.»?</summary><div><p>Ya se intentó registrar ese comprobante con datos distintos. Revisa en <a href="#pagos">Pagos por verificar</a> cómo quedó antes de volver a registrarlo.</p></div></details>
   <details class="faq"><summary>¿Por qué no veo la solicitud que busco?</summary><div><p>Revisa el filtro: las solicitudes vencidas, canceladas y confirmadas no salen en «Activas». Prueba con <kbd>Todas</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La búsqueda debe tener de 2 a 60 caracteres y no puede contener caracteres de control.»?</summary><div><p>Escribe al menos dos caracteres, o el código completo. Si pegaste un texto con saltos de línea o símbolos raros, bórralo y escribe otra vez. Para ver toda la lista, borra el campo y pulsa <kbd>Buscar</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué no encuentro a una persona que sí se inscribió?</summary><div><p>Revisa el filtro: si la solicitud está vencida o cancelada, no sale en «Activas», así que cambia a <kbd>Todas</kbd>. Prueba también con el DNI o con el código, o con una parte del nombre: la búsqueda no distingue mayúsculas ni tildes.</p></div></details>
 
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
@@ -4403,7 +4421,7 @@ npm ci</code></pre>
           <li>Reportes exportables, panel de indicadores (dashboard), asistencia de entrenadores y auditoría avanzada.</li>
           <li>Aplicación instalable (PWA), QR dinámico y certificados.</li>
           <li>Facturación electrónica SUNAT.</li>
-          <li>Avisos por WhatsApp: se eliminaron a propósito; el panel del apoderado los reemplaza.</li>
+          <li>Avisos por WhatsApp: el sistema no envía mensajes por WhatsApp. Se eliminaron a propósito, y el panel del apoderado los reemplaza. Solo hay un enlace que abre WhatsApp en tu teléfono con un mensaje ya escrito (ver «Pagar con Yape o transferencia»).</li>
           <li>Cálculo de sueldos: el sistema solo registra los pagos a entrenadores.</li>
         </ul>
         <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>

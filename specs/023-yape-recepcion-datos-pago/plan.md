@@ -49,6 +49,24 @@
   (lista exacta de claves de `delfines`), `frontend/src/modulos/inscripcion/InscripcionCodigo.test.tsx` y
   `seguimiento/SeguimientoDescuento.test.tsx` si cambia el texto alrededor de «Paga … en recepción» (la frase se
   conserva), `ConfirmacionRecepcion.test.tsx` (criterio 21, 023a).
+- **Lista al cierre de la 023b** (pruebas no protegidas creadas o actualizadas; commits `366420b`, `92e18fb` y `2cbe673`):
+  - backend: `backend/src/modulos/inscripciones/dominio/busqueda-solicitudes.test.ts` (nueva, unitaria de la búsqueda),
+    `backend/test/integracion/inscripciones/busqueda-solicitudes-023b.test.ts` y
+    `backend/test/integracion/inscripciones/correo-datos-de-pago-023b.test.ts` (nuevas),
+    `backend/src/modulos/configuracion/dominio/valores.test.ts`, `backend/test/integracion/pagos/datos-de-pago-007b.test.ts`
+    y `backend/test/integracion/semilla/semilla-configuracion.test.ts` (actualizadas);
+  - contratos: `packages/contratos/src/datos-pago-023b.test.ts` (nueva);
+  - frontend: `frontend/src/modulos/configuracion/ConfiguracionDatosDePago.test.tsx` (actualizada: el campo, criterio 25),
+    `frontend/src/modulos/inscripcion/ConfirmacionDatosDePago.test.tsx` y `frontend/src/modulos/inscripcion/PasoFoto.test.tsx`
+    (nuevas), `frontend/src/modulos/inscripcion/ConfirmacionDiseno.test.tsx` (actualizada: el aviso de la reserva),
+    `frontend/src/modulos/seguimiento/SeguimientoWhatsApp.test.tsx` y `frontend/src/modulos/solicitudes/BusquedaDeSolicitudes.test.tsx`
+    (nuevas);
+  - sin cambios en la 023b: `InscripcionCodigo.test.tsx`, `SeguimientoDescuento.test.tsx` y `ConfirmacionRecepcion.test.tsx`.
+    La frase «Paga … en recepción» se conservó, así que no hizo falta tocarlas.
+- **Protegidas de la 023b** (T15, commit `88819f1`, en rojo; no se modificaron después):
+  `backend/test/integracion/datos-pago-023b/whatsapp-seguimiento.test.ts`,
+  `backend/test/integracion/datos-pago-023b/busqueda-solicitudes.test.ts`,
+  `frontend/src/modulos/seguimiento/EnlaceWhatsApp.test.tsx` y `frontend/src/enlace-whatsapp-referrer.test.ts`.
 
 ## Diseño
 
