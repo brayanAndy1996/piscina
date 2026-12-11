@@ -437,6 +437,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
 | 022 | Logo de la academia | En parte | ⬜ |
+| 026 | Pruebas de carga y dimensionamiento del servidor | No | 🟨 |
 
 ### Notas
 
@@ -611,6 +612,15 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - El caso de «Registrar asistencia» para un alumno bloqueado pasa a la spec 009.
     - Las pruebas de rol y RLS con `SET ROLE` se saltan en la nube por falta de `CREATEROLE`; corren en la integración continua y en Docker.
 - **022 · Logo de la academia.** DR-10 de la 021: subida de archivos, dirección pública y aislamiento entre academias. Se puede hacer en cualquier momento después de la 021a.
+- **026 · Pruebas de carga y dimensionamiento del servidor.** RNF-02, D-21, D-23, D-26 y la elección del hosting de la
+  014b. Fuera de la ruta crítica: no cambia reglas de negocio, solo mide. Va como 026 porque la 024 y la 025 ya están
+  reservadas en la rama de la 023 (decidido por Bryan el 11/12/2026). No depende de la 021, la 022 ni la 023, y puede
+  especificarse y construirse en paralelo.
+  - Objetivo: saber si el sistema aguanta unos 2 000 alumnos repartidos en 3 a 5 academias y sacar cifras (CPU, memoria,
+    conexiones a PostgreSQL, latencias p95 y p99) para dimensionar el hosting.
+  - Estado: en especificación desde el 11/12/2026, en [`specs/026-pruebas-de-carga/`](026-pruebas-de-carga/spec.md). La
+    medición final se repite cuando la 021, la 022 y la 023 estén unidas a `main`. Las fallas que encuentre abren
+    historias aparte.
 
 ## Después del MVP
 
