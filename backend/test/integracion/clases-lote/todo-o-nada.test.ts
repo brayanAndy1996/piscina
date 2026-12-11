@@ -141,7 +141,8 @@ describe('criterios 9 y 15: todo o nada y una auditoría por clase', () => {
       );
 
       exigirChoque(respuesta, 7, 'CLASE_DUPLICADA');
-      expect(await leerClases(e.A.id)).toHaveLength(3);
+      // Solo quedan la clase previa del beforeEach y la que choca: ninguna de las seis del lote.
+      expect(await leerClases(e.A.id)).toHaveLength(2);
       expect(await estado()).toEqual(antes);
     });
 
