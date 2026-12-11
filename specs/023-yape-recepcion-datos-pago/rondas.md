@@ -21,3 +21,19 @@ fechas en Lima (zonas del servidor, medianoche y fin de mes) y datos estrictos.
 - **R1-3 (baja).** La fecha por omisión y la máxima del diálogo salen del reloj del navegador, no de la API (como en
   `DialogoCobrarClase`, `DialogoRenovar` y `useHoyEnLima` de caja). La API sigue decidiendo bien.
 - **Observación (heredada):** un total de exactamente S/ 100000.00 no se puede registrar por comprobante (`montoSchema`).
+
+## 023b · Ronda 1 (11/12/2026)
+
+**Atacado:** criterio 26 (estados, bordes de la reserva y del mes en Lima, token o código y DNI de otra academia,
+valores inválidos guardados, lecturas públicas, correo), criterio 27 (codificación del mensaje con caracteres
+especiales, Unicode y bidi; `rel`, referrer; el token en la confirmación no se guarda), criterios 32 y 33 (comodines,
+inyección, parámetros repetidos o en arreglo, textos raros, permisos, cambio de contraseña pendiente, rendimiento con
+3 000 solicitudes: 17 a 41 ms) y criterio 24 (permisos, validación, auditoría, `null`).
+
+**Resultado:** sin fallas críticas ni altas; no se abre otra ronda (D-31). Como deuda en el backlog:
+
+- **R1-4 (baja).** La búsqueda por nombre no encuentra nombres guardados en NFD (letra y tilde por separado, por
+  ejemplo al pegar «Begoña» desde otra aplicación): `translate` solo traduce las letras precompuestas. Se encuentra por
+  código o DNI. Arreglo: `normalize(..., NFC)` antes del `translate`, o normalizar a NFC al guardar.
+- **Observación (sin falla, D-35).** Con textos cortos y `estado=TODAS`, el administrador y la secretaria pueden llegar a
+  solicitudes más allá del tope de 200. Esos roles ya ven esos datos; si se quiere limitar o auditar, lo decide Bryan.
