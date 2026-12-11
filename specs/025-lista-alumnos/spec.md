@@ -490,21 +490,18 @@ fecha)`, y la RLS que ya tienen esas tablas.
 - **P-3. Qué cuenta N en «Ver alumnos (N)».** **Propuesta:** las personas que muestra la vista del mes en curso (pagados
   más pago pendiente), para que N coincida con la lista. La grilla seguirá mostrando «Inscritos X / aforo», que es otra
   cuenta (el mayor entre este mes y los siguientes, más recuperaciones y autorizadas del día con más, 005b y 018b); un
-  texto de ayuda en Clases lo aclara. Alternativa: usar el mismo número de «Inscritos». **Valor provisional:** la
-  propuesta.
+  texto de ayuda en Clases lo aclara. Alternativa: usar el mismo número de «Inscritos». **Aprobada por Bryan (11/12/2026).**
 - **P-4. Valores del filtro de mensualidad.** P9 nombra vigente, por vencer y vencida; el sistema ya tiene «Al día»,
   «Por vencer», «Vencido», «Pendiente de verificación» y «sin estado» (010b). **Propuesta:** los cinco, con «Al día» como
   vigente y «Sin mensualidad» para quien no pagó ni este mes ni el anterior (o es inactivo); «Vencida» sigue siendo la de
-  010b (pagó el mes pasado y no este), igual que en Mensualidades y en el panel del alumno. **Valor provisional:** la
-  propuesta.
+  010b (pagó el mes pasado y no este), igual que en Mensualidades y en el panel del alumno. **Aprobada por Bryan (11/12/2026).**
 - **P-5. «Aviso médico» en la lista del entrenador.** P16 dice «sin datos médicos», pero la lista de la clase ya muestra
   la marca «Aviso médico» (DR-1 de 012, RN-21: el entrenador puede verlos, y sirve en la piscina). **Propuesta:** se
   mantiene; lo nuevo (la asistencia) no lleva ningún dato médico. **Aprobada por Bryan (11/12/2026).**.
 - **P-6. Permiso de la lista y una prueba protegida de la 011.** Bryan fijó `VER_CARNET` con alcance `TODO`. Como la
   ruta es `POST` (el DNI no va en la dirección), la prueba protegida del inventario del alumno (011, criterio 15) exige
   que el responsable apruebe sumarla a su lista. **Propuesta:** aprobarlo (criterio 2); el alumno sigue en 403.
-  Alternativa: `REGISTRAR_INSCRIPCION_Y_COBRO` (los mismos dos roles hoy, sin tocar la prueba). **Valor provisional:** la
-  propuesta.
+  Alternativa: `REGISTRAR_INSCRIPCION_Y_COBRO` (los mismos dos roles hoy, sin tocar la prueba). **Aprobada por Bryan (11/12/2026).**
 
 ## Preguntas abiertas
 
