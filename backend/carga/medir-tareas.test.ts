@@ -9,7 +9,9 @@ import {
   META_DE_LA_TAREA_MS,
   primerDiaDelMesSiguiente,
   type ResultadoDeTareas,
+  tuvoTrabajo,
 } from './medir-tareas';
+import { comprobarEntornoDeLaApiDeCarga, ErrorDeEntornoDeCarga } from './entorno-carga';
 
 const nombres = new Map([
   ['a1', { nombreCorto: 'carga-1', alumnos: 700 }],
@@ -48,6 +50,27 @@ describe('duracionesPorAcademia', () => {
   });
 });
 
+describe('duracionesPorAcademia con una academia que falló', () => {
+  it('marca como inexacta la duración de la academia siguiente a un error', () => {
+    const registros = leerRegistros(
+      [
+        '{"time":1500,"msg":"Cierre de mes","academiaId":"a1"}',
+        '{"time":2000,"level":50,"msg":"No se pudo hacer el cierre de mes de una academia"}',
+        '{"time":3500,"msg":"Cierre de mes","academiaId":"a2"}',
+      ].join('\n'),
+    );
+    const resultado = duracionesPorAcademia(registros, 'Cierre de mes', 1000, nombres);
+    expect(resultado.map((r) => r.inexacta ?? false)).toEqual([false, true]);
+  });
+
+  it('un error antes de la primera academia también deja inexacta a la primera', () => {
+    const registros = leerRegistros(
+      ['{"time":1100,"level":50,"msg":"fallo"}', '{"time":1800,"msg":"Cierre de mes","academiaId":"a2"}'].join('\n'),
+    );
+    expect(duracionesPorAcademia(registros, 'Cierre de mes', 1000, nombres)[0]?.inexacta).toBe(true);
+  });
+});
+
 describe('erroresDeLosRegistros', () => {
   it('solo cuenta el nivel 50 o más', () => {
     const registros = leerRegistros(
@@ -83,6 +106,34 @@ describe('cumpleLasMetas', () => {
     expect(cumpleLasMetas(resultado(7499))).toBe(true);
   });
 
+  it('también juzga el total: las academias van una tras otra y el total debe caber en la meta por cada una', () => {
+    const conTotal = (totalMs: number): ResultadoDeTareas => {
+      const base = resultado(100);
+      const [tarea] = base.tareas;
+      if (!tarea) throw new Error('sin tarea');
+      return { ...base, tareas: [{ ...tarea, totalMs }] };
+    };
+    // Una academia con trabajo: el total debe ser menor que la meta.
+    expect(cumpleLasMetas(conTotal(7499))).toBe(true);
+    expect(cumpleLasMetas(conTotal(7500))).toBe(false);
+  });
+
+  it('una tarea sin trabajo se reconoce (no cumple por vacuidad) y su total también se juzga', () => {
+    const vacia = { tarea: 'limpieza' as const, totalMs: 300, errores: 0, mensajesDeError: [], academias: [] };
+    expect(tuvoTrabajo(vacia)).toBe(false);
+    expect(tuvoTrabajo({ ...vacia, academias: [{ academia: 'carga-1', alumnos: 1, ms: 1, resultado: {} }] })).toBe(
+      true,
+    );
+    const lenta: ResultadoDeTareas = {
+      version: 1,
+      ahora: '2027-01-01T05:05:00.000Z',
+      limiteMs: 15_000,
+      metaMs: META_DE_LA_TAREA_MS,
+      tareas: [{ ...vacia, totalMs: 8000 }],
+    };
+    expect(cumpleLasMetas(lenta)).toBe(false);
+  });
+
   it('no cumple a la mitad del límite o con un error', () => {
     expect(cumpleLasMetas(resultado(7500))).toBe(false);
     expect(cumpleLasMetas(resultado(100, 1))).toBe(false);
@@ -93,5 +144,41 @@ describe('primerDiaDelMesSiguiente', () => {
   it('es el día 1 del mes siguiente a las 00:05 de Lima (05:05 UTC), también al cambiar de año', () => {
     expect(primerDiaDelMesSiguiente('2026-12-11').toISOString()).toBe('2027-01-01T05:05:00.000Z');
     expect(primerDiaDelMesSiguiente('2026-03-31').toISOString()).toBe('2026-04-01T05:05:00.000Z');
+  });
+});
+
+describe('comprobarEntornoDeLaApiDeCarga', () => {
+  // La URL se arma por partes: una prueba del repositorio revisa que ningún archivo lleve una URL de conexión con clave escrita.
+  const url = (base: string, servidor = '127.0.0.1') =>
+    `${'postgres' + 'ql'}://usuario:${'cla' + 've'}@${servidor}:5432/${base}`;
+
+  it('acepta una base *_carga en un servidor local, aunque NODE_ENV sea production (lo arma el lanzador)', () => {
+    expect(() =>
+      comprobarEntornoDeLaApiDeCarga({ DATABASE_URL_APP: url('aquagestion_carga'), NODE_ENV: 'production' }),
+    ).not.toThrow();
+  });
+
+  it('rechaza una base que no termina en _carga, un servidor remoto y la falta de la variable', () => {
+    expect(() => comprobarEntornoDeLaApiDeCarga({ DATABASE_URL_APP: url('aquagestion') })).toThrow(
+      ErrorDeEntornoDeCarga,
+    );
+    expect(() =>
+      comprobarEntornoDeLaApiDeCarga({ DATABASE_URL_APP: url('aquagestion_carga', 'db.ejemplo.test') }),
+    ).toThrow(ErrorDeEntornoDeCarga);
+    expect(() =>
+      comprobarEntornoDeLaApiDeCarga({
+        DATABASE_URL_APP: url('aquagestion_carga', 'db.ejemplo.test'),
+        CARGA_HOSTS_PERMITIDOS: 'db.ejemplo.test',
+      }),
+    ).not.toThrow();
+    expect(() => comprobarEntornoDeLaApiDeCarga({})).toThrow(ErrorDeEntornoDeCarga);
+  });
+
+  it('el mensaje no lleva la URL ni la clave', () => {
+    try {
+      comprobarEntornoDeLaApiDeCarga({ DATABASE_URL_APP: url('aquagestion') });
+    } catch (error) {
+      expect(String((error as Error).message)).not.toMatch(/clave|postgresql:/);
+    }
   });
 });

@@ -37,7 +37,7 @@ export function dniNuevo() {
 
 /**
  * Una inscripción pública completa. Devuelve `true` si quedó registrada.
- * @param {{ academia: string, apellidosMaternos: string[], hoy: string, conFoto: boolean, conComprobante: boolean,
+ * @param {{ academia: string, apellidosMaternos: string[], hoy: string, conFoto: boolean, conComprobante: boolean, nombreDeFoto?: string,
  *   imagenes: { obtener: (n: string) => { tipo: string, datos: ArrayBuffer } } }} contexto
  */
 export function inscribir(contexto) {
@@ -128,7 +128,7 @@ export function inscribir(contexto) {
   const token = creada.solicitud.token;
 
   if (contexto.conFoto) {
-    const foto = contexto.imagenes.obtener('foto-celular');
+    const foto = contexto.imagenes.obtener(contexto.nombreDeFoto || 'foto-celular');
     const subida = llamar('PUT', `/api/a/${academia}/solicitudes/foto`, {
       binario: foto.datos,
       cabeceras: { 'Content-Type': foto.tipo, 'X-Token-Solicitud': token },

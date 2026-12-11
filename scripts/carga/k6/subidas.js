@@ -2,8 +2,14 @@
 // megapíxeles y la captura de Yape), cada combinación un tramo de la misma duración, y antes un tramo sin subidas que es la base de comparación. En
 // paralelo, en todos los tramos: un goteo de ingresos (uno cada 2 s) y, si hay una clase en curso (`QR_DISPONIBLE=1`), un goteo de escaneos de QR (uno por
 // segundo), para medir cuánto sube su p99 con las subidas (criterio 47). Cada subida de un usuario virtual sigue a la anterior sin pausa: el número de
-// usuarios virtuales es el de subidas a la vez. Los JPEG alternan la foto del panel y la multimedia del entrenador (1 de cada 5, mientras haya
-// cupo mensual); la captura de Yape (PNG) va como foto del panel.
+// usuarios virtuales es el de subidas a la vez. Cada imagen va por las rutas que la usan de verdad (criterio 34, DR-8):
+//   - Los JPEG (foto de celular y peor caso): 1 de cada 5 es multimedia del entrenador (mientras haya cupo mensual), 1 de cada 5 es la foto de una
+//     inscripción pública (`PUT /api/a/{academia}/solicitudes/foto`, tras el formulario y el envío) y el resto la foto del panel.
+//   - La captura de Yape (PNG): un comprobante, la mitad de la renovación de un alumno sin mensualidad (`PUT /api/alumnos/{id}/renovacion/comprobante`,
+//     queda pendiente) y la otra mitad de una inscripción pública (`PUT /api/a/{academia}/solicitudes/comprobante`). Solo si ya no quedan alumnos sin
+//     mensualidad ni cupo de inscripciones por IP, la captura va como foto del panel (y se cuenta aparte: `capturas_como_foto_del_panel`).
+// Las rutas públicas tienen su límite por IP (10 envíos y 10 comprobantes o fotos por hora): cada usuario virtual sale de su IP (`K6_LOCAL_IPS`) y
+// hace como mucho 8 inscripciones.
 //
 // Parámetros (variables de entorno de k6, que pone el lanzador): ESCENARIO, BASE_URL, MANIFIESTO, METAS, IMAGENES, CARPETA, MINUTOS (todo el escenario),
 // QR_DISPONIBLE.
@@ -11,6 +17,8 @@ import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
 import './lib/aislamiento.js';
 import { alumnosPorAcademia, cargarManifiesto } from './lib/manifiesto.js';
+import { CONTADORES_DE_COBROS, renovar, RUTAS_DE_COBROS } from './lib/cobros.js';
+import { CONTADORES_DE_INSCRIPCIONES, inscribir, RUTAS_DE_INSCRIPCIONES } from './lib/inscripciones.js';
 import { cargarImagenes } from './lib/imagenes.js';
 import { umbrales, umbralesDeContadores, umbralesDeRutas } from './lib/metas.js';
 import { mapaDeResumen, ESTADISTICAS } from './lib/resumen.js';
@@ -18,6 +26,7 @@ import { ingresar, iniciarSesion, sesionDelUsuarioVirtual } from './lib/sesion.j
 import { alAzar, BASE, ESCENARIO, intercalar, MINUTOS } from './lib/comun.js';
 import { escanear } from './lib/escaneo.js';
 import {
+  capturaComoFotoDelPanel,
   CONTADORES_DE_SUBIDAS,
   registrarConsentimientos,
   RUTAS_DE_SUBIDAS,
@@ -29,6 +38,8 @@ const VUS_POR_TRAMO = [1, 4, 8, 16];
 const IMAGENES = ['foto-celular', 'foto-peor-caso', 'captura-yape'];
 const ALUMNOS_CON_CONSENTIMIENTO_POR_ACADEMIA = 30;
 const QR_DISPONIBLE = __ENV.QR_DISPONIBLE === '1';
+/** Las inscripciones que como mucho hace un usuario virtual (el formulario público admite 10 envíos por hora por IP). */
+const INSCRIPCIONES_POR_VU = 8;
 
 // Un tramo sin subidas (la base) y 12 con ellas: la duración total se reparte por igual.
 const TRAMOS = [{ vus: 0, imagen: 'ninguna' }];
@@ -42,10 +53,18 @@ for (const academia of meta.academias) porAcademia[academia.nombreCorto] = acade
 const vigentes = alumnosPorAcademia(meta, alumnos, (a) => a.mensualidad === 'VIGENTE');
 const franja = intercalar(alumnosPorAcademia(meta, alumnos, (a) => a.enFranjaPico && a.mensualidad === 'VIGENTE'));
 const paraIngresar = intercalar(alumnosPorAcademia(meta, alumnos, (a) => !a.debeCambiarClave));
+const vencidos = intercalar(alumnosPorAcademia(meta, alumnos, (a) => a.mensualidad === 'VENCIDA'));
 const academias = meta.academias.map((a) => a.nombreCorto);
 const etiquetaDe = (tramo) => `${tramo.vus}-${tramo.imagen}`;
 
 const tramoIngresos = new Counter('ingresos_del_goteo');
+/** Las inscripciones que ya hizo este usuario virtual (cada uno tiene su IP y su propio límite). */
+let inscripcionesDeEsteVu = 0;
+
+/** La parte `i` de `n` de una lista: cada tramo renueva a sus propios alumnos. */
+function parte(lista, i, n) {
+  return lista.slice(Math.floor((lista.length * i) / n), Math.floor((lista.length * (i + 1)) / n));
+}
 
 function escenarios() {
   const todos = {};
@@ -58,7 +77,7 @@ function escenarios() {
         exec: 'subirImagen',
         vus: tramo.vus,
         duration: `${SEGUNDOS_DEL_TRAMO}s`,
-        env: { IMAGEN: tramo.imagen },
+        env: { IMAGEN: tramo.imagen, PARTE: String(i) },
         ...comunes,
       };
     }
@@ -107,8 +126,11 @@ export const options = {
     ...umbrales(['subida'], ESCENARIO),
     // Las asistencias que el goteo de QR crea, por academia: la verificación posterior las compara con la base.
     ...Object.fromEntries(academias.map((a) => [`creados{academia:${a}}`, ['count>=0']])),
-    ...umbralesDeContadores(CONTADORES_DE_SUBIDAS, academias),
-    ...umbralesDeRutas(RUTAS_DE_SUBIDAS),
+    ...umbralesDeContadores(
+      [...CONTADORES_DE_SUBIDAS, ...CONTADORES_DE_COBROS, ...CONTADORES_DE_INSCRIPCIONES],
+      academias,
+    ),
+    ...umbralesDeRutas([...RUTAS_DE_SUBIDAS, ...RUTAS_DE_COBROS, ...RUTAS_DE_INSCRIPCIONES]),
     ...umbralesDeLosTramos(),
   },
   summaryTrendStats: ESTADISTICAS,
@@ -150,16 +172,63 @@ export function setup() {
   return { sesiones, conMultimedia };
 }
 
-/** Un usuario virtual sube sin pausa: la foto del panel de un alumno y, los JPEG de cada quinta, la multimedia del entrenador. */
+/** Una inscripción pública con foto o con comprobante, si a este usuario virtual todavía le queda cupo de su IP. Devuelve `true` si quedó registrada. */
+function inscripcionPublica(academia, conComprobante) {
+  if (inscripcionesDeEsteVu >= INSCRIPCIONES_POR_VU) return false;
+  inscripcionesDeEsteVu += 1;
+  return inscribir({
+    academia,
+    apellidosMaternos: porAcademia[academia].apellidosMaternos,
+    hoy: meta.hoy,
+    conFoto: !conComprobante,
+    conComprobante,
+    nombreDeFoto: __ENV.IMAGEN,
+    imagenes,
+  });
+}
+
+/** El comprobante de la renovación de un alumno sin mensualidad (queda pendiente), si todavía quedan de este tramo. Devuelve `true` si lo subió. */
+function comprobanteDeRenovacion(datos, imagen, indice) {
+  const lista = parte(vencidos, Number(__ENV.PARTE || 0), TRAMOS.length);
+  if (indice >= lista.length) return false;
+  const { academia, elemento: alumno } = lista[indice];
+  return (
+    renovar({
+      cookie: datos.sesiones[academia].secretaria,
+      academia,
+      apellidosMaternos: porAcademia[academia].apellidosMaternos,
+      alumno,
+      hoy: meta.hoy,
+      medio: 'comprobante',
+      sinResolver: true,
+      imagen,
+    }) === true
+  );
+}
+
+/**
+ * Un usuario virtual sube sin pausa por la ruta que corresponde a su imagen (ver arriba). `iterationInTest` es el número de iteración de todo el tramo:
+ * así el reparto entre rutas es el mismo con 1 o con 16 usuarios virtuales.
+ */
 export function subirImagen(datos) {
   const nombreDeImagen = __ENV.IMAGEN;
   const imagen = imagenes.obtener(nombreDeImagen);
   const academia = academias[(exec.vu.idInTest + exec.vu.iterationInScenario) % academias.length];
   const sesion = datos.sesiones[academia];
   const etiquetas = { imagen: nombreDeImagen };
+  const turno = exec.scenario.iterationInTest;
+  if (imagen.tipo === 'image/png') {
+    // La captura de Yape es un comprobante: la mitad de una renovación, la otra mitad de una inscripción pública (y cada una cae en la otra si se agota).
+    const deRenovacion = turno % 2 === 0;
+    if (deRenovacion && comprobanteDeRenovacion(datos, imagen, Math.floor(turno / 2))) return;
+    if (inscripcionPublica(academia, true)) return;
+    if (!deRenovacion && comprobanteDeRenovacion(datos, imagen, Math.floor(turno / 2))) return;
+    capturaComoFotoDelPanel.add(1, { academia });
+    subirFotoDelPanel({ cookie: sesion.secretaria, academia, alumno: alAzar(vigentes[academia]), imagen, etiquetas });
+    return;
+  }
   const multimedia = datos.conMultimedia[academia];
-  const esJpeg = imagen.tipo === 'image/jpeg';
-  if (esJpeg && multimedia.length > 0 && exec.vu.iterationInScenario % 5 === 4) {
+  if (multimedia.length > 0 && exec.vu.iterationInScenario % 5 === 4) {
     const alumnoId = alAzar(multimedia);
     const alumno = vigentes[academia].find((a) => a.id === alumnoId);
     const cookie = sesion.entrenadorDni
@@ -170,6 +239,7 @@ export function subirImagen(datos) {
       return;
     }
   }
+  if (exec.vu.iterationInScenario % 5 === 2 && inscripcionPublica(academia, false)) return;
   const alumno = alAzar(vigentes[academia]);
   subirFotoDelPanel({ cookie: sesion.secretaria, academia, alumno, imagen, etiquetas });
 }

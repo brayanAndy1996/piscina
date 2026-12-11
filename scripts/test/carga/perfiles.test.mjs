@@ -61,7 +61,16 @@ describe('multiplicadorDe', () => {
   });
 
   it('los escenarios que gastan la siembra la marcan y los que cambian de ritmo traen sus minutos', () => {
-    for (const nombre of ['cobros', 'inscripciones', 'ingreso-masivo', 'mixto-pico', 'resistencia', 'estres', 'tareas'])
+    for (const nombre of [
+      'cobros',
+      'inscripciones',
+      'ingreso-masivo',
+      'mixto-pico',
+      'resistencia',
+      'estres',
+      'subidas',
+      'tareas',
+    ])
       expect(ESCENARIOS[nombre].gastaSiembra, nombre).toBe(true);
     expect(ESCENARIOS.resistencia.minutos).toBe(30);
     expect(multiplicadorDe(ESCENARIOS.resistencia, undefined)).toBe(2);

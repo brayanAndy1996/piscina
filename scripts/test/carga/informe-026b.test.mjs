@@ -8,6 +8,7 @@ import {
   comandoParaReproducir,
   crecimientoEnElTiempo,
   datosProhibidos,
+  describirCapacidad,
   filasDeLaCorrida,
   hallazgosDe,
   resumirK6,
@@ -387,5 +388,209 @@ describe('crecimientoEnElTiempo (resistencia)', () => {
       crecimiento: { ...crecimiento, factorDeRss: 1.1, conexionesFinales: 5 },
     });
     expect(bien).toEqual([]);
+  });
+});
+
+describe('la capacidad del estrés dicha explícitamente', () => {
+  const escalones = (...filas) =>
+    Object.fromEntries(
+      filas.flatMap(([m, p95, p99, noLanzadas]) => [
+        [`http_req_duration{tipo:lectura,escalon:x${m}}`, trend(50, p95, p99)],
+        [`http_req_failed{tipo:lectura,escalon:x${m}}`, tasa(0)],
+        ...(noLanzadas ? [[`dropped_iterations{escalon:x${m}}`, contador(noLanzadas)]] : []),
+      ]),
+    );
+
+  it('dice el último escalón que cumple, el primero que rompe con la meta y el valor, y cuántas veces la demanda ×3 es la capacidad', () => {
+    const k6 = resumirK6(resumen(escalones([1, 100, 200], [3, 200, 300], [20, 300, 400], [40, 900, 2000])), metas);
+    expect(k6.capacidad).toBe(20);
+    expect(k6.primeroQueRompe).toBe(40);
+    const c = describirCapacidad(k6);
+    expect(c.vecesLaDemanda).toBeCloseTo(6.7, 1);
+    expect(c.cumpleX5).toBe(true);
+    const texto = c.lineas.join('\n');
+    expect(texto).toContain('**×20**');
+    expect(texto).toContain('**×40**');
+    expect(texto).toContain('p95 de lectura: 900 ms (meta ≤ 500 ms)');
+    expect(texto).toContain('p99 de lectura: 2000 ms (meta ≤ 1500 ms)');
+    expect(texto).toContain('6.7 veces');
+    expect(texto).toContain('al menos ×5');
+  });
+
+  it('el informe del estrés no dice «todas las metas se cumplen» aunque no haya hallazgos: dice la capacidad', () => {
+    const k6 = resumirK6(resumen(escalones([1, 100, 200], [20, 300, 400], [40, 900, 2000])), metas);
+    const informe = armarInforme({
+      parametros: { ...parametrosBase, escenario: 'estres', minutos: 2, qr: false },
+      k6,
+      proceso: null,
+      postgres: null,
+      verificacion: null,
+      metas,
+    });
+    expect(informe.hallazgos).toEqual([]);
+    expect(informe.markdown).not.toContain('todas las metas del escenario se cumplen');
+    expect(informe.markdown).toContain('Capacidad medida: ×20; rompe en ×40');
+    expect(informe.markdown).toContain('dato de capacidad, no un fallo');
+    expect(informe.titular).toContain('Capacidad medida: ×20');
+    expect(informe.titular).toContain('cumple el criterio de al menos ×5');
+    expect(informe.json.capacidad.primeroQueRompe).toBe(40);
+    expect(informe.json.capacidad.cumpleX5).toBe(true);
+    expect(informe.json.capacidad.causasDeLaRotura.length).toBeGreaterThan(0);
+    expect(informe.json.veredictoDeCapacidad).toContain('×20');
+  });
+
+  it('si la capacidad no llega a ×5 lo dice y da el hallazgo', () => {
+    const k6 = resumirK6(resumen(escalones([1, 100, 200], [3, 200, 300], [5, 900, 2000])), metas);
+    const c = describirCapacidad(k6);
+    expect(c.cumpleX5).toBe(false);
+    expect(c.lineas.join('\n')).toContain('**No cumple** el criterio de capacidad');
+    const hallazgos = hallazgosDe({
+      k6,
+      metas,
+      parametros: { ...parametrosBase, escenario: 'estres' },
+    });
+    expect(hallazgos.map((h) => h.titulo)).toContain('Capacidad por debajo de ×5 del perfil');
+  });
+
+  it('un escalón que cumple pero dejó iteraciones sin lanzar no es representativo: la capacidad se queda en el anterior y es un hallazgo del arnés', () => {
+    const k6 = resumirK6(resumen(escalones([1, 100, 200], [3, 200, 300], [10, 300, 400, 120], [20, 900, 2000])), metas);
+    expect(k6.escalones.find((e) => e.multiplicador === 10).noRepresentativo).toBe(true);
+    expect(k6.capacidad).toBe(3);
+    expect(k6.limitadaPorElArnes).toBe(true);
+    const hallazgos = hallazgosDe({
+      k6,
+      metas,
+      parametros: { ...parametrosBase, escenario: 'estres' },
+    });
+    const h = hallazgos.find((x) => x.titulo.startsWith('Límite del arnés'));
+    expect(h).toBeDefined();
+    expect(h.cuentaParaElCodigo).toBe(true);
+    expect(describirCapacidad(k6).lineas.join('\n')).toContain('no es representativo');
+  });
+
+  it('fuera del estrés, las iteraciones sin lanzar son un hallazgo de límite del arnés que cuenta para el veredicto', () => {
+    const k6 = resumirK6(
+      resumen({ 'http_req_duration{tipo:lectura}': trend(100, 50, 90), dropped_iterations: contador(35) }),
+      metas,
+    );
+    expect(k6.noLanzadas).toBe(35);
+    const informe = armarInforme({
+      parametros: { ...parametrosBase, escenario: 'mixto-pico' },
+      k6,
+      proceso: null,
+      postgres: null,
+      verificacion: null,
+      metas,
+    });
+    expect(informe.codigo).toBe(1);
+    expect(informe.hallazgos.map((h) => h.titulo).join(' ')).toContain('Límite del arnés');
+    expect(informe.json.noLanzadas).toBe(35);
+  });
+
+  it('sin iteraciones sin lanzar no hay hallazgo del arnés', () => {
+    const k6 = resumirK6(resumen({ 'http_req_duration{tipo:lectura}': trend(100, 50, 90) }), metas);
+    expect(k6.noLanzadas).toBe(0);
+    expect(
+      hallazgosDe({ k6, metas, parametros: { ...parametrosBase } })
+        .map((h) => h.titulo)
+        .join(' '),
+    ).not.toContain('arnés');
+  });
+});
+
+describe('los flujos con tope y la doble acepción de --minutos', () => {
+  it('la resistencia anota cuándo terminó cada flujo con tope', () => {
+    const k6 = resumirK6(
+      {
+        ...resumen({ 'http_req_duration{tipo:lectura}': trend(100, 50, 90) }),
+        extra: {
+          flujos: [
+            { flujo: 'cobros', escalon: 'x2', segundos: 420, ventana: 1800, terminaAntes: true },
+            { flujo: 'qr', escalon: 'x2', segundos: 1800, ventana: 1800, terminaAntes: false },
+          ],
+        },
+      },
+      metas,
+    );
+    const informe = armarInforme({
+      parametros: { ...parametrosBase, escenario: 'resistencia', minutos: 30 },
+      k6,
+      proceso: null,
+      postgres: null,
+      verificacion: null,
+      metas,
+    });
+    expect(informe.markdown).toContain('## Flujos que terminaron antes');
+    expect(informe.markdown).toContain('| Renovaciones (cobros) | toda la corrida | 420 s de 1800 s |');
+    expect(informe.markdown).not.toContain('Goteo de QR | toda');
+    expect(informe.json.flujosConTope).toHaveLength(2);
+  });
+
+  it('el informe aclara qué es --minutos en cada escenario', () => {
+    const resistencia = filasDeLaCorrida({ escenario: 'resistencia', minutos: 30, qr: true })[0][1];
+    expect(resistencia).toContain('duración de toda la corrida');
+    expect(resistencia).toContain('en `estres` es la de cada escalón');
+    const estres = filasDeLaCorrida({ escenario: 'estres', minutos: 2, qr: true })[0][1];
+    expect(estres).toContain('lo que dura cada escalón');
+    expect(estres).toContain('cota alta');
+  });
+});
+
+describe('armarInformeDeTareas: sin trabajo, total e inexactas', () => {
+  const parametros = {
+    escenario: 'tareas',
+    semilla: 1,
+    academias: 2,
+    alumnos: 100,
+    mesesDeHistoria: 2,
+    pool: 10,
+    inicio: '2026-12-11T06:00:00.000Z',
+  };
+  const base = (tareasLista) => ({
+    ahora: '2027-01-01T05:05:00.000Z',
+    limiteMs: 15_000,
+    metaMs: 7500,
+    tareas: tareasLista,
+  });
+
+  it('una tarea sin trabajo dice «sin trabajo, duración no medible» y no «cumple»', () => {
+    const informe = armarInformeDeTareas({
+      parametros,
+      tareas: base([{ tarea: 'limpieza', totalMs: 120, errores: 0, mensajesDeError: [], academias: [] }]),
+    });
+    expect(informe.markdown).toContain('sin trabajo, duración no medible');
+    expect(informe.markdown).not.toMatch(/\| limpieza \|[^\n]*\| cumple \|/);
+    expect(informe.json.veredictoPorTarea.limpieza).toBe('sin trabajo, duración no medible');
+  });
+
+  it('el total también se juzga: sin academias con trabajo debe caber en la meta', () => {
+    const informe = armarInformeDeTareas({
+      parametros,
+      tareas: base([{ tarea: 'limpieza', totalMs: 9000, errores: 0, mensajesDeError: [], academias: [] }]),
+    });
+    expect(informe.codigo).toBe(1);
+    expect(informe.hallazgos[0].titulo).toContain('en total');
+    expect(informe.json.veredictoPorTarea.limpieza).toBe('no cumple');
+  });
+
+  it('con dos academias el total puede llegar a dos veces la meta, y una duración inexacta se rotula', () => {
+    const informe = armarInformeDeTareas({
+      parametros,
+      tareas: base([
+        {
+          tarea: 'cierre-de-mes',
+          totalMs: 9000,
+          errores: 0,
+          mensajesDeError: [],
+          academias: [
+            { academia: 'carga-1', alumnos: 50, ms: 4000, resultado: {} },
+            { academia: 'carga-2', alumnos: 50, ms: 5000, resultado: {}, inexacta: true },
+          ],
+        },
+      ]),
+    });
+    expect(informe.codigo).toBe(0);
+    expect(informe.markdown).toContain('5000 (inexacta: la academia anterior falló');
+    expect(informe.markdown).not.toContain('4000 (inexacta');
   });
 });

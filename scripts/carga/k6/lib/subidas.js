@@ -1,5 +1,6 @@
 // Subidas de imágenes desde k6 (spec 026, criterio 34): la foto del alumno desde el panel (`PUT /api/alumnos/{id}/foto`, la secretaria) y la multimedia
 // del entrenador (`POST /api/multimedia/alumnos/{id}`, con consentimiento de imagen vigente y a lo más 20 por alumno al mes). Las dos pasan por `sharp`.
+// Las subidas de comprobantes y de fotos de inscripción están en `cobros.js` (`renovar`) y `inscripciones.js` (`inscribir`).
 // Las fotos del panel reemplazan a la anterior (el disco no crece); la multimedia es un tope bajo, porque se acumula.
 import { check } from 'k6';
 import { Counter } from 'k6/metrics';
@@ -8,8 +9,15 @@ import { cuerpoDe, llamar, uuid } from './comun.js';
 export const subidasHechas = new Counter('subidas_hechas');
 export const multimediaSubida = new Counter('multimedia_subida');
 export const multimediaConLimite = new Counter('multimedia_con_limite_mensual');
+/** Capturas de Yape que fueron como foto del panel porque ya no quedaban alumnos por renovar ni cupo de inscripciones por IP. */
+export const capturaComoFotoDelPanel = new Counter('capturas_como_foto_del_panel');
 
-export const CONTADORES_DE_SUBIDAS = ['subidas_hechas', 'multimedia_subida', 'multimedia_con_limite_mensual'];
+export const CONTADORES_DE_SUBIDAS = [
+  'subidas_hechas',
+  'multimedia_subida',
+  'multimedia_con_limite_mensual',
+  'capturas_como_foto_del_panel',
+];
 export const RUTAS_DE_SUBIDAS = ['foto-panel', 'multimedia'];
 
 /**

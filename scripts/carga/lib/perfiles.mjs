@@ -108,12 +108,14 @@ export const ESCENARIOS = Object.freeze({
   subidas: {
     archivo: 'subidas.js',
     entrega: '026b',
-    descripcion: 'subidas de imágenes de 1, 4, 8 y 16 a la vez, con un goteo de escaneos de QR e ingresos',
+    descripcion:
+      'subidas de imágenes (fotos, multimedia, comprobantes y fotos de inscripción) de 1, 4, 8 y 16 a la vez, con un goteo de escaneos de QR e ingresos',
     usaQr: false,
     qrOpcional: true,
-    usaCaja: false,
+    usaCaja: true,
     usaImagenes: true,
     usaSubidas: true,
+    gastaSiembra: true,
     minutos: 24,
     necesitaIps: true,
     multiplicador: 1,

@@ -6,12 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { tamanosMediosDelAlmacen } from '../../carga/dimensionar.mjs';
 import {
   archivosPorAnioMb,
+  clasificarArchivoDelAlmacen,
   cpuPorPeticionMs,
   demandaPorSegundo,
   dimensionar,
   FACTOR_DE_DEMANDA,
   ramComercial,
   seccionDeDimensionamiento,
+  tamanoDeLaBaseDe12Meses,
   vcpuDeLaApi,
 } from '../../carga/lib/dimensionamiento.mjs';
 
@@ -100,20 +102,109 @@ describe('seccionDeDimensionamiento', () => {
   });
 });
 
+describe('clasificarArchivoDelAlmacen', () => {
+  it('clasifica por la ruta real de cada tipo de archivo, con / o con \\', () => {
+    const id = '0b1c2d3e-0000-4000-8000-000000000001';
+    expect(clasificarArchivoDelAlmacen(`academias/${id}/alumnos/${id}/foto-${id}.jpg`)).toBe('foto');
+    expect(clasificarArchivoDelAlmacen(`academias/${id}/alumnos/${id}/multimedia/foto-abc.jpg`)).toBe('multimedia');
+    expect(clasificarArchivoDelAlmacen(`academias/${id}/alumnos/${id}/multimedia/miniatura-abc.jpg`)).toBe('miniatura');
+    expect(clasificarArchivoDelAlmacen(`academias/${id}/pagos/${id}/comprobante-${id}.jpg`)).toBe('comprobante');
+    expect(clasificarArchivoDelAlmacen(`academias\\${id}\\pagos\\${id}\\comprobante-${id}.jpg`)).toBe('comprobante');
+    expect(clasificarArchivoDelAlmacen('academias/x/otra-cosa.txt')).toBeNull();
+  });
+
+  it('las fotos de multimedia no cuentan como fotos del alumno ni las miniaturas como multimedia', () => {
+    expect(clasificarArchivoDelAlmacen('academias/a/alumnos/b/multimedia/foto-1.jpg')).not.toBe('foto');
+    expect(clasificarArchivoDelAlmacen('academias/a/alumnos/b/multimedia/miniatura-1.jpg')).not.toBe('multimedia');
+  });
+});
+
 describe('tamanosMediosDelAlmacen', () => {
-  it('promedia por el prefijo del nombre y usa un valor por defecto si falta un tipo', () => {
+  const escribir = (carpeta, relativa, bytes) => {
+    const ruta = path.join(carpeta, ...relativa.split('/'));
+    fs.mkdirSync(path.dirname(ruta), { recursive: true });
+    fs.writeFileSync(ruta, Buffer.alloc(bytes));
+  };
+
+  it('promedia por la ruta real: foto, comprobante y multimedia con su miniatura', () => {
     const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'almacen-'));
     try {
-      fs.mkdirSync(path.join(carpeta, 'a', 'b'), { recursive: true });
-      fs.writeFileSync(path.join(carpeta, 'a', 'foto-1.jpg'), Buffer.alloc(100));
-      fs.writeFileSync(path.join(carpeta, 'a', 'b', 'foto-2.jpg'), Buffer.alloc(300));
-      fs.writeFileSync(path.join(carpeta, 'a', 'comprobante-1.jpg'), Buffer.alloc(50));
+      escribir(carpeta, 'academias/a/alumnos/1/foto-x.jpg', 100);
+      escribir(carpeta, 'academias/a/alumnos/2/foto-y.jpg', 300);
+      escribir(carpeta, 'academias/a/pagos/1/comprobante-x.jpg', 50);
+      escribir(carpeta, 'academias/a/alumnos/1/multimedia/foto-m1.jpg', 1000);
+      escribir(carpeta, 'academias/a/alumnos/1/multimedia/miniatura-m1.jpg', 10);
       const t = tamanosMediosDelAlmacen(carpeta);
       expect(t.tamanoFoto).toBe(200);
       expect(t.tamanoComprobante).toBe(50);
-      expect(t.tamanoMultimedia).toBeGreaterThan(0);
+      expect(t.tamanoMultimedia).toBe(1010);
+      expect(t.sinMedir).toEqual([]);
+      expect(t.archivos).toEqual({ foto: 2, comprobante: 1, multimedia: 1, miniatura: 1 });
     } finally {
       fs.rmSync(carpeta, { recursive: true, force: true });
     }
+  });
+
+  it('un tipo que no está en el almacén usa el valor por defecto y se anota como sin medir', () => {
+    const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'almacen-'));
+    try {
+      escribir(carpeta, 'academias/a/alumnos/1/foto-x.jpg', 100);
+      const t = tamanosMediosDelAlmacen(carpeta);
+      expect(t.tamanoFoto).toBe(100);
+      expect(t.sinMedir.sort()).toEqual(['comprobante', 'miniatura', 'multimedia']);
+      expect(t.tamanoComprobante).toBeGreaterThan(0);
+    } finally {
+      fs.rmSync(carpeta, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('tamanoDeLaBaseDe12Meses', () => {
+  const informe = (meses, mb) => ({ parametros: { mesesDeHistoria: meses }, postgres: { tamanoInicialMb: mb } });
+
+  it('toma el tamaño inicial de la primera corrida sembrada con 12 meses o más', () => {
+    expect(
+      tamanoDeLaBaseDe12Meses([
+        { nombre: 'subidas', informe: informe(2, 40) },
+        { nombre: 'estrés', informe: informe(12, 800) },
+      ]),
+    ).toEqual({ mb: 800, de: 'estrés' });
+  });
+
+  it('si ninguna corrida es de 12 meses (o no tiene el dato de PostgreSQL) no lo inventa', () => {
+    expect(tamanoDeLaBaseDe12Meses([{ nombre: 'subidas', informe: informe(2, 40) }])).toBeNull();
+    expect(
+      tamanoDeLaBaseDe12Meses([{ nombre: 'x', informe: { parametros: { mesesDeHistoria: 12 }, postgres: null } }]),
+    ).toBeNull();
+  });
+});
+
+describe('la sección, rotulada', () => {
+  it('dice que la hora pico va comprimida en 10 minutos, da la demanda comprimida y la real, y el supuesto de PostgreSQL', () => {
+    const resultado = dimensionar(entrada);
+    // 1 200 peticiones en 600 s = 2 por segundo, por 3 = 6 comprimida; la hora real la reparte en 60 minutos: 6 / 6 = 1.
+    expect(resultado.demandaPorSegundo).toBe(6);
+    expect(resultado.demandaRealPorSegundo).toBe(1);
+    const texto = seccionDeDimensionamiento(resultado);
+    expect(texto).toContain('comprimida en 10 minutos');
+    expect(texto).toContain('hora real (60 minutos)');
+    expect(texto).toContain('ceil(vCPU de la API ÷ 2)');
+  });
+
+  it('con el estrés en ×5 o más el perfil recomendado está validado; con menos, lo dice', () => {
+    const bien = dimensionar(entrada);
+    expect(bien.cumpleX5).toBe(true);
+    expect(bien.perfiles.recomendado.nota).toBeNull();
+    const mal = dimensionar({ ...entrada, estres: { capacidad: 3 } });
+    expect(mal.cumpleX5).toBe(false);
+    expect(mal.perfiles.recomendado.nota).toContain('no validado por la medición');
+    const texto = seccionDeDimensionamiento(mal);
+    expect(texto).toContain('Recomendado (margen ×5), no validado por el estrés');
+    expect(texto).toContain('no validado por la medición');
+    expect(seccionDeDimensionamiento(bien)).not.toContain('no validado');
+  });
+
+  it('con el estrés sin ningún escalón que cumpla, no está validado', () => {
+    expect(dimensionar({ ...entrada, estres: { capacidad: null } }).cumpleX5).toBe(false);
   });
 });

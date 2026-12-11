@@ -93,7 +93,12 @@ function escribirInforme(carpeta, informe) {
   }
   fs.writeFileSync(path.join(carpeta, 'informe.md'), informe.markdown);
   fs.writeFileSync(path.join(carpeta, 'informe.json'), `${JSON.stringify(informe.json, null, 2)}\n`);
-  return { codigo: informe.codigo, markdown: informe.markdown, hallazgos: informe.hallazgos };
+  return {
+    codigo: informe.codigo,
+    markdown: informe.markdown,
+    hallazgos: informe.hallazgos,
+    titular: informe.titular,
+  };
 }
 
 export async function principal(argv, env = process.env) {

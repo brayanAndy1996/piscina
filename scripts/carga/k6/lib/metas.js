@@ -33,6 +33,8 @@ export function umbrales(tipos, escenario, academias = []) {
     respuestas_5xx: [`count<=${metas.errores.respuestas5xxMaximas}`],
     rechazos_429: ['count>=0'],
     checks: ['rate>=0'],
+    // Las iteraciones que k6 no pudo lanzar por falta de usuarios virtuales: el informe las marca como límite del arnés.
+    dropped_iterations: ['count>=0'],
   };
   for (const tipo of tipos) {
     const meta = metas.tipos[tipo];

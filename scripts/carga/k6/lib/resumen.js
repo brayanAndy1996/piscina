@@ -13,14 +13,16 @@ function lineaDeTipo(nombre, metrica) {
 /**
  * @param {object} data lo que k6 pasa a `handleSummary`
  * @param {string} escenario
+ * @param {object} [extra] datos propios del escenario que el informe necesita (por ejemplo, cuándo termina cada flujo con tope)
  */
-export function armarResumen(data, escenario) {
+export function armarResumen(data, escenario, extra) {
   const salida = {
     version: 1,
     escenario,
     duracionMs: data.state ? data.state.testRunDurationMs : null,
     metricas: {},
   };
+  if (extra) salida.extra = extra;
   for (const [nombre, metrica] of Object.entries(data.metrics)) {
     const umbrales = {};
     if (metrica.thresholds) {
@@ -41,8 +43,8 @@ export function armarResumen(data, escenario) {
 }
 
 /** El mapa que `handleSummary` devuelve: el JSON en la carpeta de la corrida y el texto corto en la consola. */
-export function mapaDeResumen(data, escenario, carpeta) {
-  const { salida, texto } = armarResumen(data, escenario);
+export function mapaDeResumen(data, escenario, carpeta, extra) {
+  const { salida, texto } = armarResumen(data, escenario, extra);
   const archivos = { stdout: texto };
   if (carpeta) archivos[`${carpeta}/k6-resumen.json`] = JSON.stringify(salida);
   return archivos;

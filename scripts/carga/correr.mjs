@@ -2,6 +2,8 @@
 // muestrea PostgreSQL, corre k6 y escribe el informe (spec 026, criterios 4, 9, 22 a 25, 28 y 30). Todo lo que lanza (la API, el muestreo y k6)
 // se detiene siempre: al terminar, al fallar y con Ctrl+C. Código de salida: 0 si todas las metas se cumplen, 1 si alguna no, 2 si la corrida
 // no fue válida (guardas, siembra inválida, API que no arranca, k6 ausente u hora no válida para el escenario).
+// `--minutos` tiene dos sentidos según el escenario: la duración de toda la corrida en `mixto-pico` y `resistencia`, y la de cada escalón en `estres`; en
+// los dos, la hora pico del perfil va comprimida en 10 minutos de llegadas (el informe lo repite).
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,6 +16,7 @@ import pg from 'pg';
 import { cargarEnv, leerUrlApp, raizProyecto } from '../lib/entorno.mjs';
 import { esPuntoDeEntrada } from '../lib/punto-de-entrada.mjs';
 import { aplicarGuardas, ErrorDeGuarda, mensajeYCodigo } from './lib/guardas.mjs';
+import { clasificarCorteDelEstres } from './lib/corte.mjs';
 import { comprobarCajaYMes, comprobarFranjaPico, enLima, horaParaSembrarYCorrerQr } from './lib/hora.mjs';
 import { CODIGO_INVALIDA } from './lib/informe.mjs';
 import { encontrarK6, mensajeDeInstalacion } from './lib/k6.mjs';
@@ -670,11 +673,21 @@ export async function principal(argv, env = process.env, opciones = {}) {
     fs.writeFileSync(path.join(carpeta, 'parametros.json'), `${JSON.stringify(parametros, null, 2)}\n`);
 
     // Verificación posterior de las escrituras (criterio 41), con el dueño y por academia.
+    let toleraCorte = false;
     if (escenario.escribe) {
-      fs.writeFileSync(
-        path.join(carpeta, 'creados-k6.json'),
-        JSON.stringify(contadoresDeK6(JSON.parse(fs.readFileSync(path.join(carpeta, 'k6-resumen.json'), 'utf8')))),
-      );
+      const resumenDeK6 = JSON.parse(fs.readFileSync(path.join(carpeta, 'k6-resumen.json'), 'utf8'));
+      fs.writeFileSync(path.join(carpeta, 'creados-k6.json'), JSON.stringify(contadoresDeK6(resumenDeK6)));
+      // El estrés para al romper una meta, a media iteración: lo que estaba en vuelo quedó escrito sin contarse. Solo se tolera ese corte real (una meta de
+      // latencia o de errores rota); un cruce entre academias también sale con el código 99 de k6 y nunca se tolera: es un fallo del aislamiento.
+      if (codigoDeK6 === CODIGO_DE_K6_UMBRALES && nombre === 'estres') {
+        const corte = clasificarCorteDelEstres(resumenDeK6, { minutosPorEscalon: minutos });
+        toleraCorte = corte.toleraCorte;
+        if (corte.cruce) {
+          console.error(
+            'CRUCE ENTRE ACADEMIAS: k6 cortó el estrés porque una respuesta trajo personas de otra academia (fallo crítico del aislamiento). No se tolera ninguna diferencia en la verificación.',
+          );
+        }
+      }
       const codigoDeVerificacion = await correrTsx(
         'verificar-corrida.ts',
         [
@@ -686,8 +699,7 @@ export async function principal(argv, env = process.env, opciones = {}) {
           CARPETA_DE_ESTADO,
           '--salida',
           path.join(carpeta, 'verificacion.json'),
-          // El estrés para al romper una meta, a media iteración: lo que estaba en vuelo quedó escrito sin contarse.
-          ...(codigoDeK6 === CODIGO_DE_K6_UMBRALES && nombre === 'estres' ? ['--tolera-corte'] : []),
+          ...(toleraCorte ? ['--tolera-corte'] : []),
         ],
         { ...env },
       );
@@ -696,14 +708,15 @@ export async function principal(argv, env = process.env, opciones = {}) {
       }
     }
 
-    const { codigo, hallazgos } = generarInforme(carpeta);
+    const { codigo, hallazgos, titular } = generarInforme(carpeta);
     registrar(
       `Informe: ${path.join('resultados-carga', path.basename(carpeta), 'informe.md')} (${hallazgos.length} hallazgo(s)).`,
     );
     registrar(
-      codigo === 0
-        ? 'Todas las metas del escenario se cumplen.'
-        : 'Alguna meta del escenario no se cumple (ver el informe).',
+      titular ??
+        (codigo === 0
+          ? 'Todas las metas del escenario se cumplen.'
+          : 'Alguna meta del escenario no se cumple (ver el informe).'),
     );
     return codigo;
   } catch (error) {

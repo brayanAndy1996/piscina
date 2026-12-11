@@ -17,6 +17,8 @@ export const ANIOS_PREVISTOS = 3;
 export const HOLGURA_DEL_DISCO = 2;
 /** El factor de la demanda de la hora pico para ráfagas y crecimiento. */
 export const FACTOR_DE_DEMANDA = 3;
+/** Los minutos en que las corridas comprimen la hora pico del perfil (`mixto.js`): las peticiones por segundo medidas son las de una hora de 10 minutos. */
+export const MINUTOS_DE_LA_HORA_COMPRIMIDA = 10;
 
 /** Las cantidades por mes del perfil P-3 con 2 000 alumnos: lo que se guarda en el almacén de archivos. */
 export const PERFIL_DE_ARCHIVOS_POR_MES = {
@@ -38,8 +40,9 @@ export function ramComercial(mb) {
 const redondear = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
 /**
- * Demanda de la hora pico: las peticiones por segundo de `mixto-pico` ×1 (la hora pico comprimida en 10 minutos, así que ya es una cota alta de la real),
- * por el factor de ráfagas y crecimiento.
+ * Demanda de la hora pico comprimida: las peticiones por segundo de `mixto-pico` ×1 (la hora pico del perfil comprimida en 10 minutos, así que es una cota alta
+ * de la real: la hora real las reparte en 60), por el factor de ráfagas y crecimiento. La capacidad del estrés (escalones ×N del mismo perfil comprimido)
+ * se compara con esta cifra en las mismas unidades.
  * @param {{ peticiones: number, segundos: number }} mixto
  */
 export function demandaPorSegundo({ peticiones, segundos }) {
@@ -60,6 +63,45 @@ export function cpuPorPeticionMs({ cpuMediaPct, segundos, peticiones }) {
 export function vcpuDeLaApi({ demanda, cpuMs, margen }) {
   // Se redondea antes de `ceil`: 6 × 0,05 × 2 / 0,6 da 1,0000000000000002 en coma flotante y pediría un vCPU de más.
   return Math.max(1, Math.ceil(redondear((demanda * (cpuMs / 1000) * margen) / USO_OBJETIVO_DEL_CPU, 6)));
+}
+
+/**
+ * A qué tipo pertenece un archivo del almacén por su ruta real (`AlmacenArchivos`, claves relativas a la carpeta del almacén, con `/` o `\\`):
+ * - la foto del alumno: `academias/{academia}/alumnos/{alumno}/foto-{uuid}.jpg`;
+ * - la foto de multimedia: `academias/{academia}/alumnos/{alumno}/multimedia/foto-{sufijo}.jpg` y su miniatura, `.../multimedia/miniatura-{sufijo}.jpg`;
+ * - el comprobante de un pago: `academias/{academia}/pagos/{pago}/comprobante-{uuid}.jpg`.
+ * Devuelve `'foto'`, `'multimedia'`, `'miniatura'`, `'comprobante'` o `null` si la ruta no es de ninguno (un archivo ajeno no cuenta).
+ * @param {string} rutaRelativa
+ * @returns {'foto' | 'multimedia' | 'miniatura' | 'comprobante' | null}
+ */
+export function clasificarArchivoDelAlmacen(rutaRelativa) {
+  const partes = String(rutaRelativa)
+    .split(/[\\/]+/)
+    .filter(Boolean);
+  const nombre = partes[partes.length - 1] ?? '';
+  if (partes.includes('pagos') && nombre.startsWith('comprobante-')) return 'comprobante';
+  if (partes.includes('multimedia')) {
+    if (nombre.startsWith('miniatura-')) return 'miniatura';
+    if (nombre.startsWith('foto-')) return 'multimedia';
+    return null;
+  }
+  if (partes.includes('alumnos') && nombre.startsWith('foto-')) return 'foto';
+  return null;
+}
+
+/**
+ * El tamaño de la base de 12 meses de los `informe.json` de las corridas: el de una corrida sembrada con 12 meses de historia o más, al inicio de la corrida
+ * (antes de que escriba). Si ninguna lo es, `null` (hay que pasarlo a mano: no se extrapola).
+ * @param {Array<{ nombre: string, informe: { parametros?: { mesesDeHistoria?: number }, postgres?: { tamanoInicialMb?: number | null } | null } }>} informes
+ * @returns {{ mb: number, de: string } | null}
+ */
+export function tamanoDeLaBaseDe12Meses(informes) {
+  for (const { nombre, informe } of informes) {
+    const meses = informe.parametros?.mesesDeHistoria;
+    const mb = informe.postgres?.tamanoInicialMb;
+    if (typeof meses === 'number' && meses >= 12 && typeof mb === 'number' && mb > 0) return { mb, de: nombre };
+  }
+  return null;
 }
 
 /** El tamaño de los archivos guardados en un año (MB) con el perfil de archivos y los tamaños medios (bytes). */
@@ -86,6 +128,9 @@ export function archivosPorAnioMb(
  */
 export function dimensionar(entrada) {
   const demanda = demandaPorSegundo(entrada.mixto);
+  const minutosComprimidos = entrada.minutosDeLaHora ?? MINUTOS_DE_LA_HORA_COMPRIMIDA;
+  // La hora real reparte lo mismo en 60 minutos: la demanda comprimida es `60 / minutosComprimidos` veces la real.
+  const compresion = 60 / minutosComprimidos;
   const cpuMs = cpuPorPeticionMs(entrada.mixtoX3);
   const ramApi = entrada.subidas.rssMaximaMb * MARGEN_DE_MEMORIA;
   const ramPostgres = 256 + 0.25 * entrada.base.tamano12MesesMb;
@@ -110,8 +155,17 @@ export function dimensionar(entrada) {
     };
   }
   const capacidad = entrada.estres.capacidad;
+  const cumpleX5 = capacidad !== null && capacidad >= 5;
+  // Si el estrés no llegó a ×5, el perfil recomendado no está respaldado por la medición: el perfil lo dice.
+  perfiles.recomendado.validadoPorElEstres = cumpleX5;
+  perfiles.recomendado.nota = cumpleX5
+    ? null
+    : `no validado por la medición: el estrés llegó a ${capacidad === null ? 'menos de ×1' : `×${capacidad}`} y se pide al menos ×5; con este margen se debe repetir el estrés en un equipo con más CPU`;
   return {
     demandaPorSegundo: redondear(demanda, 2),
+    minutosDeLaHora: minutosComprimidos,
+    demandaRealPorSegundo: redondear(demanda / compresion, 2),
+    compresion,
     cpuPorPeticionMs: redondear(cpuMs, 2),
     ramApiMb: Math.round(ramApi),
     ramPostgresMb: Math.round(ramPostgres),
@@ -119,7 +173,7 @@ export function dimensionar(entrada) {
     archivosPorAnioMb: Math.round(archivosAnio),
     capacidadMedida: capacidad,
     capacidadSobreLaDemanda: capacidad === null ? null : redondear(capacidad / FACTOR_DE_DEMANDA, 1),
-    cumpleX5: capacidad !== null && capacidad >= 5,
+    cumpleX5,
     perfiles,
   };
 }
@@ -128,19 +182,27 @@ export function dimensionar(entrada) {
 export function seccionDeDimensionamiento(resultado) {
   const fila = (celdas) => `| ${celdas.join(' | ')} |`;
   const { minimo, recomendado } = resultado.perfiles;
+  const minutos = resultado.minutosDeLaHora ?? MINUTOS_DE_LA_HORA_COMPRIMIDA;
   const lineas = [
     '## Dimensionamiento',
     '',
-    'Método (plan de la 026): demanda de la hora pico del perfil ×3, CPU por petición medido en `mixto-pico` ×3, vCPU = demanda × CPU por petición × margen ÷ 0,6 (uso objetivo del 60 %), RAM = RSS máxima de `subidas` con 8 a la vez × 1,3 más 512 MB de sistema, PostgreSQL con pool + 5 conexiones, RAM = 256 MB + 25 % de la base tras 12 meses y disco = base a 12 meses × 3 años × 2. No elige proveedor (D-21).',
+    `Método (plan de la 026): la hora pico del perfil va **comprimida en ${minutos} minutos** en las corridas (es ${resultado.compresion ?? 60 / minutos} veces más intensa que una hora real), así que la demanda medida es una cota alta de la real y se da con las dos cifras. Demanda de la hora pico comprimida ×3 (ráfagas y crecimiento); CPU por petición medido en \`mixto-pico\` ×3; vCPU de la API = demanda × CPU por petición × margen ÷ 0,6 (uso objetivo del 60 %), con la demanda comprimida (conservador); RAM de la API = RSS máxima de \`subidas\` con 8 a la vez × 1,3 más 512 MB de sistema; PostgreSQL con pool + 5 conexiones, **vCPU de PostgreSQL = ceil(vCPU de la API ÷ 2), al menos 1 (supuesto: el CPU de PostgreSQL no se midió por separado; a revisar en la 026c)**, RAM = 256 MB + 25 % de la base tras 12 meses; disco = base a 12 meses × 3 años × 2; disco de archivos = lo medido por tipo de archivo en el almacén (foto, multimedia con su miniatura y comprobante) × el perfil mensual de P-3 × 3 años × 2. No elige proveedor (D-21).`,
     '',
     fila(['Dato', 'Valor']),
     fila(['---', '---']),
-    fila(['Demanda de la hora pico del perfil ×3', `${resultado.demandaPorSegundo} peticiones por segundo`]),
+    fila([
+      `Demanda de la hora pico comprimida en ${minutos} minutos, ×3`,
+      `${resultado.demandaPorSegundo} peticiones por segundo`,
+    ]),
+    fila([
+      'La misma demanda repartida en una hora real (60 minutos), ×3',
+      `${resultado.demandaRealPorSegundo ?? '-'} peticiones por segundo (la comprimida ÷ ${resultado.compresion ?? 60 / minutos}: el margen que el servidor tiene de más al dimensionar con la comprimida)`,
+    ]),
     fila(['CPU por petición', `${resultado.cpuPorPeticionMs} ms de un núcleo`]),
     fila(['Memoria máxima de la API (8 subidas a la vez ×1,3)', `${resultado.ramApiMb} MB`]),
     fila([
       'Base tras 12 meses',
-      `${resultado.base.tamano12MesesMb} MB (crece ${resultado.base.crecimientoPorAnioMb} MB por año)`,
+      `${resultado.base.tamano12MesesMb} MB (crece ${resultado.base.crecimientoPorAnioMb} MB por año)${resultado.base.de ? `; tomado del informe de ${resultado.base.de}` : ''}`,
     ]),
     fila(['Archivos guardados por año (perfil P-3)', `${resultado.archivosPorAnioMb} MB`]),
     fila([
@@ -163,7 +225,9 @@ export function seccionDeDimensionamiento(resultado) {
       ['Recomendado (margen ×5)', recomendado],
     ].map(([nombre, p]) =>
       fila([
-        nombre,
+        nombre === 'Mínimo (margen ×2)' || recomendado.nota === null || recomendado.nota === undefined
+          ? nombre
+          : `${nombre}, no validado por el estrés`,
         `${p.api.vcpu} / ${p.api.ramMb} MB`,
         `${p.postgres.vcpu} / ${p.postgres.ramMb} MB / ${p.postgres.discoGb} GB (${p.postgres.conexiones} conexiones)`,
         `${p.archivos.discoGb} GB`,
@@ -172,8 +236,8 @@ export function seccionDeDimensionamiento(resultado) {
     ),
     '',
     resultado.cumpleX5
-      ? 'La capacidad medida en el estrés llega al menos a ×5 del perfil.'
-      : 'La capacidad medida en el estrés no llega a ×5 del perfil: el servidor recomendado debe tener más CPU que el equipo de la medición.',
+      ? 'La capacidad medida en el estrés llega al menos a ×5 del perfil: el perfil recomendado está respaldado por la medición.'
+      : `La capacidad medida en el estrés no llega a ×5 del perfil: el perfil recomendado queda **${recomendado.nota ?? 'no validado por la medición'}**; debe tener más CPU que el equipo de la medición.`,
     '',
   ];
   return lineas.join('\n');

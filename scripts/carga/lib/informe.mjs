@@ -204,15 +204,24 @@ export function resumirK6(resumen, metas) {
     const p95 = valor(resumen, nombre, 'p(95)');
     const p99 = valor(resumen, nombre, 'p(99)');
     const inesperados = valor(resumen, `http_req_failed{tipo:${tipo},escalon:x${multiplicador}}`, 'rate') ?? 0;
-    const cumple =
-      (meta ? p95 <= meta.p95 && p99 <= meta.p99 : true) && inesperados <= metas.errores.tasaDeInesperadosMaxima;
+    const maximoDeInesperados = metas.errores.tasaDeInesperadosMaxima;
+    // Qué meta rompe y con qué valor (el dato de capacidad del escalón que rompe).
+    const causas = [];
+    if (meta && !(p95 <= meta.p95)) causas.push(`p95 de ${tipo}: ${redondear(p95)} ms (meta ≤ ${meta.p95} ms)`);
+    if (meta && !(p99 <= meta.p99)) causas.push(`p99 de ${tipo}: ${redondear(p99)} ms (meta ≤ ${meta.p99} ms)`);
+    if (!(inesperados <= maximoDeInesperados)) {
+      causas.push(
+        `respuestas inesperadas de ${tipo}: ${redondear(inesperados * 100, 2)} % (meta ≤ ${redondear(maximoDeInesperados * 100, 2)} %)`,
+      );
+    }
     (porEscalon[multiplicador] ??= []).push({
       tipo,
       peticiones: n,
       p95: redondear(p95),
       p99: redondear(p99),
       tasaDeInesperados: redondear(inesperados, 4),
-      cumple,
+      cumple: causas.length === 0,
+      causas,
     });
   }
   const escalones = Object.entries(porEscalon)
@@ -220,15 +229,26 @@ export function resumirK6(resumen, metas) {
       multiplicador: Number(multiplicador),
       tipos: tiposDelEscalon.sort((a, b) => (a.tipo < b.tipo ? -1 : 1)),
       cumple: tiposDelEscalon.every((t) => t.cumple),
+      causas: tiposDelEscalon.flatMap((t) => t.causas),
+      // Las iteraciones que k6 no pudo lanzar en ese escalón (faltaron usuarios virtuales): la carga que llegó fue menor que la pedida.
+      noLanzadas: valor(resumen, `dropped_iterations{escalon:x${multiplicador}}`, 'count') ?? 0,
     }))
     .sort((a, b) => a.multiplicador - b.multiplicador);
-  // La capacidad es el último escalón que cumple todas las metas, con todos los anteriores cumpliéndolas.
+  for (const e of escalones) e.noRepresentativo = e.noLanzadas > 0;
+  // La capacidad es el último escalón que cumple todas las metas con todos los anteriores cumpliéndolas, y representativo: si un escalón que cumple
+  // quedó sin lanzar iteraciones, el límite es del arnés y la capacidad es "al menos" el escalón anterior.
   let capacidad = null;
+  let limitadaPorElArnes = false;
   for (const escalon of escalones) {
     if (!escalon.cumple) break;
+    if (escalon.noRepresentativo) {
+      limitadaPorElArnes = true;
+      break;
+    }
     capacidad = escalon.multiplicador;
   }
-  const primeroQueRompe = escalones.find((e) => !e.cumple)?.multiplicador ?? null;
+  const escalonQueRompe = escalones.find((e) => !e.cumple) ?? null;
+  const primeroQueRompe = escalonQueRompe?.multiplicador ?? null;
   // Los tramos de `subidas` (`http_req_duration{tipo:subida,vus:8,imagen:foto-celular}`).
   const tramos = [];
   for (const nombre of Object.keys(resumen.metricas ?? {})) {
@@ -266,6 +286,10 @@ export function resumirK6(resumen, metas) {
     escalones,
     capacidad,
     primeroQueRompe,
+    causasDeLaRotura: escalonQueRompe?.causas ?? [],
+    limitadaPorElArnes,
+    noLanzadas: valor(resumen, 'dropped_iterations', 'count') ?? 0,
+    flujos: resumen.extra?.flujos ?? [],
     tramos,
     mismaIp,
     cruceAcademia: valor(resumen, 'cruce_academia', 'count') ?? 0,
@@ -296,6 +320,60 @@ export function comandoParaReproducir(parametros) {
   }
   if (parametros.mesAnteriorAbierto === true) partes.push('--mes-anterior-abierto');
   return partes.join(' ');
+}
+
+/** Cuántas veces el perfil de la hora pico (P-3) es la demanda con que se dimensiona: ráfagas y crecimiento (×3). */
+export const FACTOR_DE_DEMANDA = 3;
+
+/**
+ * La capacidad medida en el estrés, dicha explícitamente (puro): el último escalón que cumple, el primero que rompe con qué meta y qué valor, cuántas veces
+ * la demanda ×3 es esa capacidad y si cumple el criterio de al menos ×5. El escalón que rompe es un dato de capacidad, no un «todo cumple».
+ * @param {{ capacidad: number | null, primeroQueRompe: number | null, causasDeLaRotura?: string[], limitadaPorElArnes?: boolean,
+ *   escalones?: Array<{ multiplicador: number, noLanzadas?: number }> }} k6
+ * @returns {{ capacidad: number | null, primeroQueRompe: number | null, causas: string[], vecesLaDemanda: number | null, cumpleX5: boolean,
+ *   limitadaPorElArnes: boolean, lineas: string[], titular: string }}
+ */
+export function describirCapacidad(k6) {
+  const capacidad = k6.capacidad ?? null;
+  const primeroQueRompe = k6.primeroQueRompe ?? null;
+  const causas = k6.causasDeLaRotura ?? [];
+  const limitadaPorElArnes = k6.limitadaPorElArnes === true;
+  const minima = METAS_DE_CAPACIDAD.minimaDelEstres;
+  const vecesLaDemanda = capacidad === null ? null : redondear(capacidad / FACTOR_DE_DEMANDA, 1);
+  const cumpleX5 = capacidad !== null && capacidad >= minima;
+  const lineas = [];
+  lineas.push(
+    capacidad === null
+      ? 'La capacidad medida es **menor que ×1**: ni el primer escalón cumple todas las metas.'
+      : `La capacidad medida es **×${capacidad}** del perfil: el último escalón en que todos los tipos cumplen sus metas${limitadaPorElArnes ? ' (como mínimo: el escalón siguiente no es representativo, ver más abajo)' : ''}.`,
+  );
+  lineas.push(
+    primeroQueRompe === null
+      ? 'Ningún escalón rompió una meta con los que corrió: la capacidad no se alcanzó a medir y es al menos la del último escalón.'
+      : `El primer escalón que rompe una meta es **×${primeroQueRompe}**${causas.length > 0 ? `: ${causas.join('; ')}` : ''}.`,
+  );
+  if (vecesLaDemanda !== null) {
+    lineas.push(
+      `La demanda ×${FACTOR_DE_DEMANDA} (la del dimensionamiento) cabe **${vecesLaDemanda} veces** en esa capacidad (×${capacidad} ÷ ${FACTOR_DE_DEMANDA}).`,
+    );
+  }
+  lineas.push(
+    cumpleX5
+      ? `Cumple el criterio de capacidad: al menos ×${minima} del perfil.`
+      : `**No cumple** el criterio de capacidad: se pide al menos ×${minima} del perfil.`,
+  );
+  if (limitadaPorElArnes) {
+    const sinLanzar = (k6.escalones ?? []).find((e) => (e.noLanzadas ?? 0) > 0 && e.multiplicador !== primeroQueRompe);
+    lineas.push(
+      `Límite del arnés: en el escalón ×${sinLanzar?.multiplicador ?? '?'} k6 dejó ${sinLanzar?.noLanzadas ?? '?'} iteraciones sin lanzar (faltaron usuarios virtuales), así que ese escalón no es representativo y la capacidad real puede ser mayor.`,
+    );
+  }
+  const titular =
+    `Capacidad medida: ${capacidad === null ? 'menor que ×1' : `×${capacidad}`}; ` +
+    `${primeroQueRompe === null ? 'ningún escalón rompió una meta' : `rompe en ×${primeroQueRompe}${causas.length > 0 ? ` (${causas[0]})` : ''}`}; ` +
+    `${vecesLaDemanda === null ? 'sin cifra sobre la demanda ×3' : `${vecesLaDemanda} veces la demanda ×${FACTOR_DE_DEMANDA}`}; ` +
+    `${cumpleX5 ? `cumple` : `no cumple`} el criterio de al menos ×${minima}.`;
+  return { capacidad, primeroQueRompe, causas, vecesLaDemanda, cumpleX5, limitadaPorElArnes, lineas, titular };
 }
 
 const GRAVEDADES = ['crítica', 'alta', 'media', 'baja'];
@@ -353,6 +431,27 @@ export function hallazgosDe(entrada) {
         'Un código distinto del que espera el escenario: ver la tabla de respuestas por código.',
       );
     }
+  }
+  // El límite del arnés: k6 no pudo lanzar todas las iteraciones (faltaron usuarios virtuales), así que la carga que llegó fue menor que la pedida y la
+  // corrida (o el escalón) no es representativa. En el estrés solo cuenta si ocurre en un escalón que cumple, porque el que rompe es el final esperado.
+  if (!esEstres && (k6.noLanzadas ?? 0) > 0) {
+    agregar(
+      'Límite del arnés: k6 dejó iteraciones sin lanzar (corrida no representativa)',
+      'media',
+      `${k6.noLanzadas} iteraciones sin lanzar por falta de usuarios virtuales`,
+      '0',
+      'Los topes de usuarios virtuales del escenario (o la memoria de k6 con imágenes) no alcanzaron para el ritmo pedido: la carga que llegó a la API fue menor y las latencias de esta corrida no son representativas. Repetir con menos carga, con más usuarios virtuales o en una máquina con más memoria.',
+    );
+  }
+  if (esEstres && k6.limitadaPorElArnes === true) {
+    const e = (k6.escalones ?? []).find((x) => x.noRepresentativo === true && x.cumple);
+    agregar(
+      `Límite del arnés en el escalón ×${e?.multiplicador ?? '?'} del estrés (no representativo)`,
+      'media',
+      `${e?.noLanzadas ?? '?'} iteraciones sin lanzar por falta de usuarios virtuales en un escalón que cumple las metas`,
+      '0',
+      'La capacidad real es al menos la medida: los topes de usuarios virtuales de k6 impidieron llevar ese escalón a la carga pedida. Subirlos (o usar más memoria) y repetir.',
+    );
   }
   if (postgres && postgres.deadlocks > metas.errores.deadlocksMaximos) {
     agregar(
@@ -576,10 +675,17 @@ export function filasDeFranja(parametros) {
 export function filasDeLaCorrida(parametros) {
   const filas = [];
   if (typeof parametros.minutos === 'number' && parametros.escenario !== 'misma-ip') {
-    filas.push([
-      parametros.escenario === 'estres' ? 'Minutos de cada escalón' : 'Minutos de la corrida',
-      `${parametros.minutos} (la hora pico del perfil, comprimida en 10 minutos de llegadas y repetida el tiempo que dure la corrida)`,
-    ]);
+    filas.push(
+      parametros.escenario === 'estres'
+        ? [
+            'Minutos de cada escalón',
+            `${parametros.minutos} por escalón (aquí \`--minutos\` es lo que dura cada escalón; en \`mixto-pico\` y \`resistencia\` es la duración de toda la corrida). La hora pico del perfil va comprimida en 10 minutos de llegadas: las cifras por segundo son las de esa hora comprimida, una cota alta de la real`,
+          ]
+        : [
+            'Minutos de la corrida',
+            `${parametros.minutos} (\`--minutos\` es aquí la duración de toda la corrida; en \`estres\` es la de cada escalón). La hora pico del perfil va comprimida en 10 minutos de llegadas y se repite el tiempo que dure la corrida: las cifras por segundo son las de esa hora comprimida, una cota alta de la real`,
+          ],
+    );
   }
   if (parametros.qr === false && ['subidas', 'mixto-pico', 'resistencia', 'estres'].includes(parametros.escenario)) {
     filas.push(['Goteo de QR', 'no: no había una clase en curso con tiempo, la corrida no incluye el QR']);
@@ -605,12 +711,16 @@ export function armarInforme(entrada) {
   const hallazgos = hallazgosDe(entrada);
   const codigo = codigoDeSalida(hallazgos);
   const entorno = parametros.entorno ?? {};
+  // En el estrés el resultado es la capacidad medida, no un «todo cumple»: se dice explícitamente.
+  const capacidadDelEstres =
+    parametros.escenario === 'estres' && (k6.escalones ?? []).length > 0 ? describirCapacidad(k6) : null;
   const json = {
     version: 1,
     escenario: parametros.escenario,
     fecha: parametros.inicio,
     codigoDeSalida: codigo,
     veredicto: codigo === CODIGO_CUMPLE ? 'cumple' : 'no cumple',
+    ...(capacidadDelEstres ? { veredictoDeCapacidad: capacidadDelEstres.titular } : {}),
     entorno,
     parametros: {
       semilla: parametros.semilla,
@@ -620,6 +730,7 @@ export function armarInforme(entrada) {
       pool: parametros.pool,
       hilos: parametros.hilos ?? null,
       multiplicador: parametros.multiplicador ?? 1,
+      minutos: parametros.minutos ?? null,
       minutosDisponibles: parametros.minutosDisponibles ?? null,
     },
     duracionDeK6Segundos: k6.duracionSegundos,
@@ -636,8 +747,18 @@ export function armarInforme(entrada) {
     contadores: k6.contadores ?? {},
     capacidad:
       (k6.escalones ?? []).length > 0
-        ? { ultimoEscalonQueCumple: k6.capacidad, primeroQueRompe: k6.primeroQueRompe, escalones: k6.escalones }
+        ? {
+            ultimoEscalonQueCumple: k6.capacidad,
+            primeroQueRompe: k6.primeroQueRompe,
+            causasDeLaRotura: capacidadDelEstres?.causas ?? [],
+            vecesLaDemandaX3: capacidadDelEstres?.vecesLaDemanda ?? null,
+            cumpleX5: capacidadDelEstres?.cumpleX5 ?? false,
+            limitadaPorElArnes: k6.limitadaPorElArnes === true,
+            escalones: k6.escalones,
+          }
         : null,
+    noLanzadas: k6.noLanzadas ?? 0,
+    flujosConTope: k6.flujos ?? [],
     subidas: (k6.tramos ?? []).length > 0 ? k6.tramos : null,
     ipCompartida: Object.keys(k6.mismaIp ?? {}).length > 0 ? k6.mismaIp : null,
     verificacion: verificacion
@@ -656,6 +777,7 @@ export function armarInforme(entrada) {
     `Fecha: ${numero(parametros.inicio)}. Resultado: **${json.veredicto}** (${hallazgos.length} hallazgo(s), código de salida ${codigo}).`,
     '',
   );
+  if (capacidadDelEstres) lineas.push(`**${capacidadDelEstres.titular}**`, '');
   lineas.push('## Entorno', '');
   lineas.push(
     tabla(
@@ -755,16 +877,10 @@ export function armarInforme(entrada) {
       '',
     );
   }
-  if ((k6.escalones ?? []).length > 0) {
+  if (capacidadDelEstres) {
     lineas.push('## Capacidad (estrés)', '');
     lineas.push(
-      k6.capacidad === null
-        ? 'Ni el primer escalón (×1) cumple todas las metas.'
-        : `La capacidad medida es **×${k6.capacidad}** del perfil: el último escalón en que todos los tipos cumplen sus metas.`,
-      k6.primeroQueRompe === null
-        ? 'La corrida no rompió ninguna meta con los escalones que corrió.'
-        : `El primer escalón que rompe una meta es ×${k6.primeroQueRompe}.`,
-      '',
+      ...capacidadDelEstres.lineas.flatMap((l) => [l, '']),
       tabla(
         ['Escalón', 'Tipo', 'Peticiones', 'p95', 'p99', 'Inesperados', 'Veredicto'],
         k6.escalones.flatMap((e) =>
@@ -775,11 +891,30 @@ export function armarInforme(entrada) {
             t.p95,
             t.p99,
             `${redondear(t.tasaDeInesperados * 100, 2)} %`,
-            siNo(t.cumple),
+            `${siNo(t.cumple)}${e.noRepresentativo ? ' (no representativo: iteraciones sin lanzar)' : ''}`,
           ]),
         ),
       ),
       '',
+    );
+  }
+  if (['resistencia', 'estres'].includes(parametros.escenario) && (k6.flujos ?? []).length > 0) {
+    const nombres = { cobros: 'Renovaciones (cobros)', qr: 'Goteo de QR', inscripciones: 'Inscripciones' };
+    const filasDeFlujos = k6.flujos
+      .filter((f) => f.terminaAntes)
+      .map((f) => [
+        nombres[f.flujo] ?? f.flujo,
+        parametros.escenario === 'estres' ? `escalón ${f.escalon.replace('x', '×')}` : 'toda la corrida',
+        `${f.segundos} s de ${f.ventana} s`,
+      ]);
+    lineas.push(
+      '## Flujos que terminaron antes',
+      '',
+      filasDeFlujos.length === 0
+        ? 'Todos los flujos duraron toda la ventana: no se acabaron los alumnos por renovar ni los de la franja.'
+        : 'Estos flujos tienen un tope (los alumnos por renovar y los de la franja se gastan) y terminaron antes de la ventana; desde entonces el resto de la carga siguió sola.',
+      '',
+      ...(filasDeFlujos.length === 0 ? [] : [tabla(['Flujo', 'Tramo', 'Duró'], filasDeFlujos), '']),
     );
   }
   if ((k6.tramos ?? []).length > 0) {
@@ -923,7 +1058,14 @@ export function armarInforme(entrada) {
     }
   }
   lineas.push('## Hallazgos', '');
-  if (hallazgos.length === 0) lineas.push('Ninguno: todas las metas del escenario se cumplen.', '');
+  if (hallazgos.length === 0) {
+    lineas.push(
+      capacidadDelEstres
+        ? 'Ninguno de incumplimiento: lo que rompe el escalón señalado arriba es el dato de capacidad, no un fallo.'
+        : 'Ninguno: todas las metas del escenario se cumplen.',
+      '',
+    );
+  }
   for (const h of hallazgos) {
     lineas.push(
       `### ${h.id} · ${h.titulo} (gravedad ${h.gravedad})`,
@@ -935,7 +1077,12 @@ export function armarInforme(entrada) {
       '',
     );
   }
-  return { json, markdown: `${lineas.join('\n').trimEnd()}\n`, hallazgos, codigo };
+  const titular = capacidadDelEstres
+    ? capacidadDelEstres.titular
+    : codigo === CODIGO_CUMPLE
+      ? 'Todas las metas del escenario se cumplen.'
+      : 'Alguna meta del escenario no se cumple (ver el informe).';
+  return { json, markdown: `${lineas.join('\n').trimEnd()}\n`, hallazgos, codigo, titular };
 }
 
 /**
@@ -975,6 +1122,21 @@ export function armarInformeDeTareas({ parametros, tareas }) {
         });
       }
     }
+    // Las academias van una tras otra: el total de la tarea debe caber en la meta por cada academia que hizo trabajo (al menos una).
+    const metaDelTotal = tareas.metaMs * Math.max(1, t.academias.length);
+    if (t.totalMs >= metaDelTotal) {
+      hallazgos.push({
+        id: '',
+        titulo: `La tarea ${t.tarea} tarda demasiado en total`,
+        gravedad: t.totalMs >= tareas.limiteMs * Math.max(1, t.academias.length) ? 'alta' : 'media',
+        medido: `${t.totalMs} ms en total con ${t.academias.length} academia(s) con trabajo`,
+        meta: `< ${metaDelTotal} ms (${tareas.metaMs} ms por academia con trabajo)`,
+        causaProbable:
+          'El tiempo fuera de las transacciones de cada academia (consultas previas, el recorrido de todas las academias) crece con el volumen.',
+        reproducir,
+        cuentaParaElCodigo: true,
+      });
+    }
   }
   hallazgos.forEach((h, i) => {
     h.id = `H-${i + 1}`;
@@ -982,6 +1144,13 @@ export function armarInformeDeTareas({ parametros, tareas }) {
   const codigo = codigoDeSalida(hallazgos);
   const entorno = parametros.entorno ?? {};
   const mayor = (t) => t.academias.reduce((m, a) => (a.ms > m.ms ? a : m), { ms: 0, academia: '-', alumnos: 0 });
+  // Una tarea que no dejó ni un registro por academia no tuvo trabajo: no cumple por vacuidad, su duración no se puede medir.
+  const veredictoDeLaTarea = (t) => {
+    if (t.errores > 0) return 'no cumple';
+    if (t.totalMs >= tareas.metaMs * Math.max(1, t.academias.length)) return 'no cumple';
+    if (t.academias.length === 0) return 'sin trabajo, duración no medible';
+    return siNo(t.academias.every((a) => a.ms < tareas.metaMs));
+  };
   const json = {
     version: 1,
     escenario: 'tareas',
@@ -1001,6 +1170,7 @@ export function armarInformeDeTareas({ parametros, tareas }) {
     limiteMs: tareas.limiteMs,
     metaMs: tareas.metaMs,
     tareas: tareas.tareas,
+    veredictoPorTarea: Object.fromEntries(tareas.tareas.map((t) => [t.tarea, veredictoDeLaTarea(t)])),
     hallazgos,
   };
   const lineas = [`# Informe de carga: tareas`, ''];
@@ -1039,15 +1209,7 @@ export function armarInformeDeTareas({ parametros, tareas }) {
       ['Tarea', 'Total (ms)', 'Academia más lenta', 'Alumnos', 'Su duración (ms)', 'Errores', 'Veredicto'],
       tareas.tareas.map((t) => {
         const m = mayor(t);
-        return [
-          t.tarea,
-          t.totalMs,
-          m.academia,
-          m.alumnos,
-          m.ms,
-          t.errores,
-          siNo(t.errores === 0 && m.ms < tareas.metaMs),
-        ];
+        return [t.tarea, t.totalMs, m.academia, m.alumnos, m.ms, t.errores, veredictoDeLaTarea(t)];
       }),
     ),
     '',
@@ -1060,7 +1222,7 @@ export function armarInformeDeTareas({ parametros, tareas }) {
           t.tarea,
           a.academia,
           a.alumnos,
-          a.ms,
+          a.inexacta ? `${a.ms} (inexacta: la academia anterior falló y su tiempo se suma a esta)` : a.ms,
           Object.entries(a.resultado)
             .map(([k, v]) => `${k}: ${v}`)
             .join(', ') || '-',
@@ -1068,7 +1230,7 @@ export function armarInformeDeTareas({ parametros, tareas }) {
       ),
     ),
     '',
-    'La limpieza de multimedia solo deja un registro por academia si encontró algo que limpiar; su duración por academia no aparece si no había nada.',
+    'La limpieza de multimedia solo deja un registro por academia si encontró algo que limpiar; sobre una siembra sin nada que limpiar queda «sin trabajo, duración no medible»: no se dice que cumple, porque no se midió. El «Total» de cada tarea también se juzga: debe caber en la meta por cada academia con trabajo.',
     '',
     '## Hallazgos',
     '',

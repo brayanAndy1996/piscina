@@ -110,7 +110,8 @@ export function elegirPlanYClases(oferta) {
  * Una renovación completa en recepción de un alumno sin mensualidad del mes (HU-12): la oferta, la cotización y el cobro en efectivo o con
  * comprobante (con su aprobación o rechazo desde la bandeja).
  * @param {{ cookie: string, academia: string, apellidosMaternos: string[], alumno: { id: string }, hoy: string, mes?: string,
- *   medio: 'efectivo' | 'comprobante', rechazar?: boolean, repetir?: boolean, imagen?: { tipo: string, datos: ArrayBuffer } }} contexto
+ *   medio: 'efectivo' | 'comprobante', rechazar?: boolean, repetir?: boolean, sinResolver?: boolean, imagen?: { tipo: string, datos: ArrayBuffer } }} contexto
+ * @returns {boolean} `true` si el comprobante quedó subido (el pago pendiente, aprobado o rechazado); `false` o `undefined` si no
  */
 export function renovar(contexto) {
   const { cookie, academia, alumno, hoy } = contexto;
@@ -211,8 +212,10 @@ export function renovar(contexto) {
   });
   const cuerpoSubida = cuerpoDe(subida);
   check(subida, { 'comprobante de renovación 201': (r) => r.status === 201 }, etiquetas);
-  if (subida.status !== 201 || !cuerpoSubida || !cuerpoSubida.pago) return;
+  if (subida.status !== 201 || !cuerpoSubida || !cuerpoSubida.pago) return false;
   pagosComprobante.add(1, etiquetas);
+  // Las subidas (`subidas.js`) solo miden el comprobante: el pago queda pendiente, sin pasar por la bandeja.
+  if (contexto.sinResolver) return true;
   const pagoId = cuerpoSubida.pago.id;
 
   // La secretaria abre la bandeja y resuelve el pago.
@@ -240,7 +243,7 @@ export function renovar(contexto) {
     });
     check(rechazo, { 'rechazo 200': (r) => r.status === 200 }, etiquetas);
     if (rechazo.status === 200) pagosRechazados.add(1, etiquetas);
-    return;
+    return true;
   }
   const aprobacion = llamar('POST', `/api/pagos/${pagoId}/aprobacion`, {
     cookie,
@@ -254,6 +257,7 @@ export function renovar(contexto) {
     pagosAprobados.add(1, etiquetas);
     cobradoYape.add(entero(monto), etiquetas);
   }
+  return true;
 }
 
 /**

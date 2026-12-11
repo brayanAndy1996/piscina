@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import 'reflect-metadata';
+import { comprobarEntornoDeLaApiDeCarga, ErrorDeEntornoDeCarga } from './entorno-carga';
 import type { Manifiesto } from './sembrar';
 import { NOMBRE_DEL_MANIFIESTO } from './sembrar';
 
@@ -23,6 +24,11 @@ export interface DuracionDeAcademia {
   readonly ms: number;
   /** Lo que devolvió el servicio para esa academia (faltas registradas, matrículas finalizadas…), sin datos de personas. */
   readonly resultado: Record<string, number>;
+  /**
+   * La duración es la diferencia con el registro de la academia anterior: si entre los dos hubo un error (una academia que falló), esta duración incluye
+   * el tiempo de la que falló y no es exacta.
+   */
+  readonly inexacta?: boolean;
 }
 
 export interface MedicionDeTarea {
@@ -79,6 +85,7 @@ export function duracionesPorAcademia(
 ): DuracionDeAcademia[] {
   const resultado: DuracionDeAcademia[] = [];
   let anterior = inicioMs;
+  const errores = registros.filter((r) => typeof r.level === 'number' && r.level >= 50 && typeof r.time === 'number');
   for (const registro of registros) {
     if (registro.msg !== mensaje || registro.academiaId === undefined || typeof registro.time !== 'number') continue;
     const academia = nombres.get(registro.academiaId);
@@ -86,11 +93,16 @@ export function duracionesPorAcademia(
     for (const [clave, valor] of Object.entries(registro)) {
       if (typeof valor === 'number' && !['time', 'level', 'pid', 'hostname'].includes(clave)) numeros[clave] = valor;
     }
+    const desde = anterior;
+    const hasta = registro.time;
+    // Un error de una academia que falló entre el registro anterior y este: su tiempo se cuenta en la duración de esta.
+    const siguienteDeUnaQueFallo = errores.some((e) => (e.time as number) > desde && (e.time as number) <= hasta);
     resultado.push({
       academia: academia?.nombreCorto ?? 'desconocida',
       alumnos: academia?.alumnos ?? 0,
-      ms: Math.max(0, registro.time - anterior),
+      ms: Math.max(0, hasta - desde),
       resultado: numeros,
+      ...(siguienteDeUnaQueFallo ? { inexacta: true } : {}),
     });
     anterior = registro.time;
   }
@@ -102,18 +114,26 @@ export function erroresDeLosRegistros(registros: readonly LineaDeRegistro[]): st
   return registros.filter((r) => typeof r.level === 'number' && r.level >= 50).map((r) => String(r.msg ?? 'error'));
 }
 
-/** Pura. ¿Cumple la meta del criterio 46: ninguna academia pasa de la mitad del límite y no hubo errores? */
-export function cumpleLasMetas(resultado: ResultadoDeTareas): boolean {
-  return resultado.tareas.every((t) => t.errores === 0 && t.academias.every((a) => a.ms < resultado.metaMs));
+/**
+ * Pura. ¿Tuvo trabajo la tarea? Si no dejó ni un registro por academia (por ejemplo, la limpieza de multimedia sobre una siembra sin nada que limpiar), su
+ * duración por academia no se puede medir y no cuenta como que cumple por vacuidad.
+ */
+export function tuvoTrabajo(tarea: MedicionDeTarea): boolean {
+  return tarea.academias.length > 0;
 }
 
-/** El nombre de la base de una URL de conexión, o un texto vacío si no es una URL. */
-export function baseDe(url: string): string {
-  try {
-    return decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
-  } catch {
-    return '';
-  }
+/**
+ * Pura. ¿Cumple una tarea la meta del criterio 46? Sin errores, ninguna academia en la mitad del límite o más, y el total (las academias van una tras otra)
+ * por debajo de la meta por cada academia que hizo trabajo (al menos una). Que no tenga trabajo (`tuvoTrabajo`) no la hace cumplir: el informe dice que no se pudo medir.
+ */
+export function cumpleLaTarea(tarea: MedicionDeTarea, metaMs: number): boolean {
+  if (tarea.errores > 0) return false;
+  return tarea.academias.every((a) => a.ms < metaMs) && tarea.totalMs < metaMs * Math.max(1, tarea.academias.length);
+}
+
+/** Pura. ¿Cumple la meta del criterio 46: ninguna tarea con errores, ninguna academia en la mitad del límite o más y el total de cada tarea en su meta? */
+export function cumpleLasMetas(resultado: ResultadoDeTareas): boolean {
+  return resultado.tareas.every((t) => cumpleLaTarea(t, resultado.metaMs));
 }
 
 /** El día 1 del mes siguiente a las 00:05 de Lima (UTC-5, sin horario de verano) como instante. */
@@ -159,13 +179,15 @@ export async function principal(argv: readonly string[]): Promise<number> {
     console.error('Falta --salida.');
     return 2;
   }
-  if (
-    !baseDe(process.env['DATABASE_URL_APP'] ?? '').endsWith('_carga') ||
-    (process.env['TAREAS_PROGRAMADAS'] ?? '') !== 'inactivas'
-  ) {
-    console.error(
-      'La medición de tareas solo corre sobre una base `*_carga` y con TAREAS_PROGRAMADAS=inactivas (la arma el lanzador).',
-    );
+  // La misma guarda que el resto de la carga (base `*_carga` y servidor local o permitido), también si alguien lo lanza a mano.
+  try {
+    comprobarEntornoDeLaApiDeCarga(process.env);
+  } catch (error) {
+    console.error(error instanceof ErrorDeEntornoDeCarga ? error.message : 'El entorno de la medición no es válido.');
+    return 2;
+  }
+  if ((process.env['TAREAS_PROGRAMADAS'] ?? '') !== 'inactivas') {
+    console.error('La medición de tareas solo corre con TAREAS_PROGRAMADAS=inactivas (la arma el lanzador).');
     return 2;
   }
   const carpeta = path.resolve(values.estado ?? path.join('resultados-carga', 'estado'));

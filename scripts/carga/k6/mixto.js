@@ -165,12 +165,23 @@ function metasDelEscenario() {
   if (!ES_ESTRES) return umbrales(TIPOS, ESCENARIO);
   // En el estrés no hay metas globales: cada escalón tiene las suyas y la corrida se corta en el primero que no cumple.
   const u = {
-    cruce_academia: ['count<=0'],
+    // Un cruce entre academias corta la corrida de inmediato: no es una meta de capacidad sino un fallo del aislamiento (el lanzador lo distingue).
+    cruce_academia: [{ threshold: 'count<=0', abortOnFail: true }],
     respuestas_5xx: ['count>=0'],
     rechazos_429: ['count>=0'],
     checks: ['rate>=0'],
   };
   for (const t of TRAMOS) Object.assign(u, umbralesDeEscalon(TIPOS, t.nombre));
+  return u;
+}
+
+/**
+ * Las iteraciones que k6 no pudo lanzar por falta de usuarios virtuales (`dropped_iterations`), en total y por escalón: si hay, la carga que llegó al servidor
+ * fue menor que la pedida y ese escalón (o la corrida) no es representativo: es el límite del arnés, no del servidor. El informe lo dice.
+ */
+function umbralesDeIteracionesNoLanzadas() {
+  const u = { dropped_iterations: ['count>=0'] };
+  if (ES_ESTRES) for (const t of TRAMOS) u[`dropped_iterations{escalon:${t.nombre}}`] = ['count>=0'];
   return u;
 }
 
@@ -182,6 +193,7 @@ export const options = {
     ...Object.fromEntries(academias.map((a) => [`creados{academia:${a}}`, ['count>=0']])),
     ...umbralesDeContadores(CONTADORES, academias),
     ...umbralesDeRutas(RUTAS),
+    ...umbralesDeIteracionesNoLanzadas(),
   },
   summaryTrendStats: ESTADISTICAS,
   userAgent: 'k6-carga',
@@ -319,6 +331,23 @@ export function teardown(datos) {
   comprobarCajas(secretarias);
 }
 
+/**
+ * Cuándo termina cada flujo con tope (los alumnos por renovar y los que se escanean se acaban): la duración real de su escenario frente a la ventana
+ * que tenía. El informe de la resistencia y del estrés lo muestra.
+ */
+function flujosConTope() {
+  const flujos = [];
+  for (const t of TRAMOS) {
+    for (const flujo of ['cobros', 'qr', 'inscripciones']) {
+      const escenario = options.scenarios[`${flujo}_${t.nombre}`];
+      if (!escenario) continue;
+      const segundos = Number(String(escenario.duration).replace('s', ''));
+      flujos.push({ flujo, escalon: t.nombre, segundos, ventana: t.ventana, terminaAntes: segundos < t.ventana });
+    }
+  }
+  return flujos;
+}
+
 export function handleSummary(data) {
-  return mapaDeResumen(data, ESCENARIO, __ENV.CARPETA);
+  return mapaDeResumen(data, ESCENARIO, __ENV.CARPETA, { flujos: flujosConTope() });
 }

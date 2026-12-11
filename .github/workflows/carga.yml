@@ -71,15 +71,39 @@ jobs:
           appendFileSync(process.env.GITHUB_OUTPUT, 'hay=' + (r.ok ? 'si' : 'no') + '\n');
           console.log(r.ok ? 'Hay una clase en curso: se corre qr-pico.' : 'No hay una clase en curso con tiempo: se salta qr-pico. ' + (r.mensaje ?? ''));
           "
-      # Las metas del arnés pueden no cumplirse en un equipo compartido: el paso sigue y el informe lo dice. Lo que falla de verdad (código 2) también
-      # deja el paso en rojo en el resumen, pero no impide subir los informes.
+      # Los parámetros llegan por `env` y se validan antes de usarse: nunca se interpola `${{ inputs.* }}` dentro de un `run`. `minutos` tiene un tope para que
+      # las dos corridas, las siembras y la instalación quepan en `timeout-minutes`.
+      - name: Validar los parámetros
+        env:
+          ALUMNOS: ${{ inputs.alumnos }}
+          MINUTOS: ${{ inputs.minutos }}
+        run: |
+          if ! [[ "$ALUMNOS" =~ ^[0-9]+$ ]] || [ "$ALUMNOS" -lt 100 ] || [ "$ALUMNOS" -gt 2000 ]; then
+            echo "::error::alumnos debe ser un número entero entre 100 y 2000."
+            exit 2
+          fi
+          if ! [[ "$MINUTOS" =~ ^[0-9]+$ ]] || [ "$MINUTOS" -lt 1 ] || [ "$MINUTOS" -gt 20 ]; then
+            echo "::error::minutos debe ser un número entero entre 1 y 20 (caben en el límite de 60 minutos del trabajo)."
+            exit 2
+          fi
+      # El código 1 de `carga:correr` es «alguna meta no se cumple»: en un equipo compartido puede pasar y el informe lo dice, así que no hace fallar el
+      # trabajo (queda como aviso). El código 2 (guardas, siembra o arnés rotos) y cualquier otro sí lo hacen fallar.
       - name: qr-pico (perfil corto)
         if: steps.clase.outputs.hay == 'si'
-        continue-on-error: true
-        run: npm run carga:correr -- qr-pico --confirmar aquagestion_carga --alumnos "${{ inputs.alumnos }}" --meses-historia 2
+        env:
+          ALUMNOS: ${{ inputs.alumnos }}
+        run: |
+          codigo=0
+          npm run carga:correr -- qr-pico --confirmar aquagestion_carga --alumnos "$ALUMNOS" --meses-historia 2 || codigo=$?
+          if [ "$codigo" -eq 1 ]; then echo "::warning::qr-pico: alguna meta no se cumple (ver el informe)."; elif [ "$codigo" -ne 0 ]; then exit "$codigo"; fi
       - name: mixto-pico (perfil corto)
-        continue-on-error: true
-        run: npm run carga:correr -- mixto-pico --confirmar aquagestion_carga --alumnos "${{ inputs.alumnos }}" --meses-historia 2 --minutos "${{ inputs.minutos }}"
+        env:
+          ALUMNOS: ${{ inputs.alumnos }}
+          MINUTOS: ${{ inputs.minutos }}
+        run: |
+          codigo=0
+          npm run carga:correr -- mixto-pico --confirmar aquagestion_carga --alumnos "$ALUMNOS" --meses-historia 2 --minutos "$MINUTOS" || codigo=$?
+          if [ "$codigo" -eq 1 ]; then echo "::warning::mixto-pico: alguna meta no se cumple (ver el informe)."; elif [ "$codigo" -ne 0 ]; then exit "$codigo"; fi
       - name: Subir los informes
         if: always()
         uses: actions/upload-artifact@v7
