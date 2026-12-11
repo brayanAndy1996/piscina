@@ -1252,7 +1252,7 @@ npm ci</code></pre>
     <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
     <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, buscar una solicitud por código, DNI o nombre, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
-    <tr><td>Alumnos y carnets</td><td>Buscar a un alumno por DNI o nombre, ver su carnet, descargarlo en PDF o regenerar su QR.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
+    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar, ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
     <tr><td>Clases particulares</td><td>El administrador programa, autoriza, reprograma y cancela; recepción cobra las autorizadas.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#clases-particulares">Clases particulares</a></td></tr>
     <tr><td>Días de cierre</td><td>Registrar feriados y cierres por mantenimiento, ver qué clases y alumnos afectan y anularlos antes de que empiecen.</td><td><span class="rol admin">Administrador</span></td><td><a href="#dias-cierre">Días de cierre</a></td></tr>
@@ -2914,7 +2914,7 @@ npm ci</code></pre>
   <div class="atencion"><p>Si hay más de 500 alumnos con los filtros elegidos, el sistema avisa: «Hay más de 500 alumnos con estos filtros y se muestran los primeros 500.» Usa los filtros para acotar la lista.</p></div>
 
   <h3>Ver el estado y las clases restantes de un alumno</h3>
-  <p>En la ficha del alumno (<span class="ruta">Menú → Alumnos y carnets</span>, o desde la tarjeta del listado) está la sección <strong>Mensualidad</strong>. Muestra:</p>
+  <p>En la ficha del alumno (<span class="ruta">Menú → Alumnos y carnets</span>, o con <kbd>Acciones → Mensualidad</kbd> en su fila de la lista) está la sección <strong>Mensualidad</strong>. Muestra:</p>
   <ul>
     <li><strong>Estado del alumno</strong>: Activo, Vencido o Inactivo.</li>
     <li><strong>Estado de la mensualidad</strong>: con su etiqueta y «Mensualidad de diciembre de 2026 · Usó 4 de 12 clases». Si está vencido, dice «Su última mensualidad fue la de …».</li>
@@ -3042,32 +3042,32 @@ npm ci</code></pre>
 
 <section class="modulo" id="alumnos">
   <h2><span class="icono">🧑‍🎓</span> Alumnos y ficha</h2>
-  <p class="resumen">Aquí buscas a un alumno por su DNI o por su nombre y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
+  <p class="resumen">Aquí ves la lista de todos los alumnos de la academia, por apellidos. Buscas por DNI o por nombre, filtras, actúas sobre cada alumno con su menú <kbd>Acciones</kbd> y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol entrenador">Entrenador: solo la ficha de sus alumnos, desde <a href="#entrenador">su propio panel</a></span></div>
 
-  <h3>Buscar a un alumno</h3>
+  <h3>Ver la lista y buscar a un alumno</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Menú → Alumnos y carnets</span>.</li>
-    <li>Escribe en <kbd>Buscar por DNI o nombre</kbd> el DNI completo (8 dígitos) o parte del nombre o del apellido.
-      <p>Debajo del campo verás la ayuda: «Escribe al menos 3 letras o los 8 dígitos del DNI.»</p></li>
-    <li>Haz clic en <kbd>Buscar</kbd> (o pulsa Enter). Mientras busca, el botón dice «Buscando…».</li>
-    <li>Haz clic en la tarjeta del alumno que buscas para abrir su página.</li>
+    <li>Entra a <span class="ruta">Menú → Alumnos y carnets</span>. La pantalla se titula <kbd>Alumnos</kbd>: muestra todos los alumnos de la academia, ordenados por apellidos y de 50 en 50. Arriba dice cuántos hay («12 alumnos»). Ninguna fila muestra el DNI.</li>
+    <li>Para buscar, escribe en <kbd>Buscar por DNI o nombre</kbd> el DNI completo (8 dígitos) o parte del nombre o del apellido. No importan las tildes ni las mayúsculas: «huaman» encuentra a «Huamán».
+      <p>Debajo del campo está la ayuda: «Escribe al menos 2 letras o los 8 dígitos del DNI.»</p></li>
+    <li>Haz clic en <kbd>Buscar</kbd> (o pulsa Enter). Para volver a la lista completa, pulsa <kbd>Quitar búsqueda</kbd>.</li>
+    <li>Para abrir un alumno, pulsa su nombre, «Apellidos, Nombres». Se abre su página.</li>
   </ol>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Alumnos y carnets</div>
     <div class="maqueta-cuerpo">
-      <h5>Alumnos y carnets</h5>
+      <h5>Alumnos</h5>
       <div class="m-fila">
         <label class="m-campo"><span>Buscar por DNI o nombre</span><span>quispe</span></label>
         <span class="m-boton">Buscar</span>
       </div>
       <table class="m-tabla">
-        <tr><th>Alumno</th><th>DNI · Nivel</th><th>Estado</th></tr>
-        <tr><td>Quispe, Lucía</td><td>DNI 12345678 · Nivel Básico</td><td><span class="m-estado ok">Activo</span> <span class="m-estado pend">Foto pendiente</span></td></tr>
-        <tr><td>Quispe, Mateo</td><td>DNI 87654321 · Nivel Intermedio</td><td><span class="m-estado err">Vencido</span> <span class="m-estado ok">Con foto</span></td></tr>
+        <tr><th>Alumno</th><th>Estado</th><th></th></tr>
+        <tr><td>Quispe, Lucía<br>Nivel Básico</td><td><span class="m-estado ok">Activo</span> <span class="m-estado ok">Al día</span> <span class="m-estado pend">Foto pendiente</span></td><td><span class="m-boton">Acciones</span></td></tr>
+        <tr><td>Quispe, Mateo<br>Nivel Intermedio</td><td><span class="m-estado err">Vencido</span> <span class="m-estado">Sin mensualidad</span> <span class="m-estado ok">Con foto</span></td><td><span class="m-boton">Acciones</span></td></tr>
       </table>
     </div>
-    <figcaption>Cada resultado muestra apellidos y nombres, DNI, nivel, el estado del alumno y si ya tiene foto. Un clic en la tarjeta abre su página.</figcaption>
+    <figcaption>Cada fila muestra apellidos y nombres, el nivel, el estado del alumno, el de su mensualidad y si ya tiene foto. Sin DNI. El nombre abre su página; el botón <kbd>Acciones</kbd> ofrece lo demás.</figcaption>
   </figure>
   <div class="tabla-envoltura">
     <table class="tabla">
@@ -3077,8 +3077,37 @@ npm ci</code></pre>
       <tr><td>Inactivo</td><td>El alumno ya no está activo en la academia.</td></tr>
     </table>
   </div>
-  <div class="consejo"><p>Si buscas por nombre y salen muchos alumnos, verás «Hay más resultados; escribe más letras.». La lista muestra como máximo 20 alumnos: escribe más letras o usa el DNI completo para llegar al que buscas.</p></div>
-  <div class="regla"><p>Lo que escribes en el buscador no queda guardado en la dirección de la página. Así el DNI de un alumno no se ve en el historial del navegador de un equipo compartido.</p></div>
+  <div class="consejo"><p>La lista muestra 50 alumnos por página. Debajo de la lista aparecen «Página X de Y» con <kbd>Anterior</kbd> y <kbd>Siguiente</kbd> cuando hay más de 50. Para acotarla, escribe más letras o el DNI completo.</p></div>
+  <div class="regla"><p>Lo que escribes en el buscador no queda en la dirección de la página, para que el DNI de un alumno no se vea en el historial de un equipo compartido. Los filtros y la página sí quedan en la dirección, para que <kbd>← Volver a la lista de alumnos</kbd> te devuelva a la misma vista.</p></div>
+
+  <h3>Filtrar la lista</h3>
+  <p>Debajo del buscador hay cuatro filtros. Cada uno es un selector con la opción <kbd>Todos</kbd> y se aplica al cambiarlo. Se combinan: la lista muestra solo a quien cumple todos. <kbd>Quitar filtros</kbd> vuelve a <kbd>Todos</kbd> y deja la búsqueda.</p>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr><th>Filtro</th><th>Valores</th></tr>
+      <tr><td>Estado</td><td>Activo, Vencido, Inactivo (el estado del alumno, como en la tabla de arriba)</td></tr>
+      <tr><td>Nivel</td><td>Básico, Intermedio, Avanzado</td></tr>
+      <tr><td>Mensualidad</td><td>Al día, Por vencer, Vencido, Pendiente de verificación, Sin mensualidad (ver <a href="#mensualidades">Mensualidades</a>)</td></tr>
+      <tr><td>Foto</td><td>Con foto, Sin foto</td></tr>
+    </table>
+  </div>
+  <p>«Sin mensualidad» quiere decir que el alumno no pagó ni este mes ni el anterior, o que está inactivo. Un cliente (quien pidió su inscripción y todavía no tiene su primer pago confirmado) no sale en la lista: búscalo en <a href="#solicitudes">Solicitudes</a>.</p>
+
+  <h3>Acciones de cada alumno</h3>
+  <p>En cada fila, el botón <kbd>Acciones</kbd> abre un menú. Sus opciones dependen de tu rol: si tu rol no puede hacer algo, no la verás. La API vuelve a comprobar cada acción, así que esconder una opción no es lo que la protege.</p>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr><th>Opción</th><th>Qué hace</th><th>Administrador</th><th>Secretaria</th></tr>
+      <tr><td>Ver carnet</td><td>Abre el carnet con su QR y lo descarga en PDF. Ver <a href="#carnet">Carnet digital</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Agregar foto o Cambiar foto</td><td>Sube o cambia la foto del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Renovar</td><td>Registra la renovación de su mensualidad. No sale si el alumno está inactivo. Ver <a href="#mensualidades">Mensualidades</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Cambiar horario</td><td>Cambia el horario de una de sus mensualidades, la de este mes o la del siguiente.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Regenerar QR</td><td>Da un QR nuevo; el anterior deja de valer. Ver <a href="#carnet">Carnet digital</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Ficha, Progreso, Mensualidad, Uso de imagen, Clases recuperables y Asistencia</td><td>Enlaces a esa sección de la página del alumno.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Fotos</td><td>Enlace a la galería de fotos del alumno.</td><td class="si">✔</td><td class="no">—</td></tr>
+    </table>
+  </div>
+  <p>Al guardar una foto, una renovación, un cambio de horario o un QR, la lista se vuelve a cargar y arriba aparece un aviso de éxito. Si el alumno ya no está disponible, la pantalla dice «Este alumno ya no está disponible.».</p>
 
   <h3>Qué muestra la página del alumno</h3>
   <p>Al abrir un alumno ves la página <kbd>Carnet del alumno</kbd>, con estas partes de arriba hacia abajo. Qué parte ves depende de tu rol.</p>
@@ -3099,7 +3128,7 @@ npm ci</code></pre>
   <h3>Leer la ficha del alumno</h3>
   <p>La sección <kbd>Ficha</kbd> es solo para leer: no tiene botones para editar. Si un dato está mal, corrígelo según lo que te indique el administrador. Si un dato no existe, la pantalla dice «Sin datos registrados».</p>
   <ol class="pasos">
-    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span>.</li>
+    <li>Abre al alumno desde la lista: pulsa su nombre o elige <kbd>Acciones → Ficha</kbd>.</li>
     <li>Baja hasta la sección <kbd>Ficha</kbd>. Primero aparece el recuadro amarillo <kbd>Datos médicos</kbd>.</li>
     <li>Más abajo están <kbd>Datos personales</kbd> y, si el alumno es menor, <kbd>Apoderado</kbd>.</li>
     <li>Para llamar, haz clic en un teléfono: en el celular abre la llamada.</li>
@@ -3144,10 +3173,12 @@ npm ci</code></pre>
   <div class="regla"><p>Un entrenador que intenta abrir a un alumno que no es suyo recibe «No encontramos a este alumno entre los tuyos.». Es a propósito: cada entrenador solo conoce los datos de las personas que atiende.</p></div>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos alumnos con ese DNI o nombre.»?</summary><div><p>Revisa que el DNI tenga los 8 dígitos o que el nombre esté bien escrito. Prueba con solo el apellido. Si el alumno todavía no pagó su inscripción, aún no es alumno: búscalo en <a href="#solicitudes">Solicitudes</a>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Escribe el DNI o el nombre.» o un aviso de texto muy corto?</summary><div><p>El buscador pide al menos 3 letras, o los 8 dígitos del DNI. Escribe más y vuelve a hacer clic en <kbd>Buscar</kbd>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos este carnet. Puede que el alumno ya no esté en tu academia.»?</summary><div><p>El alumno que intentas abrir no existe o no es de tu academia. Vuelve a la búsqueda con <kbd>← Volver a la búsqueda</kbd> y elige otra vez.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos la ficha de este alumno.»?</summary><div><p>La ficha no se encontró. Vuelve a la búsqueda y abre al alumno de nuevo. Si sigue igual, avisa al administrador.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No hay alumnos que coincidan con la búsqueda y los filtros.»?</summary><div><p>Ningún alumno cumple todo lo que pediste. Quita un filtro con <kbd>Quitar filtros</kbd> o la búsqueda con <kbd>Quitar búsqueda</kbd>. Si buscas a alguien que acaba de inscribirse y no aparece, todavía es cliente: sale en la lista cuando su primer pago está confirmado (ver <a href="#pagos">Verificación de pagos</a>).</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Escribe al menos 2 letras o los 8 dígitos del DNI.»?</summary><div><p>El buscador pide al menos 2 letras, o los 8 dígitos del DNI. Un DNI a medias no busca por DNI: escribe los 8 dígitos completos, o parte del nombre. Escribe más y vuelve a pulsar <kbd>Buscar</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No tienes permiso para ver la lista de alumnos.»?</summary><div><p>Solo el administrador y la secretaria ven la lista de alumnos. Si tu rol es otro, esta pantalla no es para ti. El entrenador ve a sus alumnos desde <a href="#entrenador">su panel</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar la lista. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión al pedir otra página o al cambiar un filtro. Lo que ves es lo último que se pudo cargar: pulsa <kbd>Volver a intentar</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No encontramos este carnet. Puede que el alumno ya no esté en tu academia.»?</summary><div><p>El alumno que intentas abrir no existe o no es de tu academia. Vuelve con <kbd>← Volver a la lista de alumnos</kbd> y elige otra vez.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No encontramos la ficha de este alumno.»?</summary><div><p>La ficha no se encontró. Vuelve a la lista y abre al alumno de nuevo. Si sigue igual, avisa al administrador.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar la ficha. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión mientras se refrescaba la página. Lo que ves es lo último que se pudo cargar. Recarga la página cuando vuelva el internet.</p></div></details>
   <details class="faq"><summary>¿Puedo corregir un dato desde la ficha?</summary><div><p>No. La ficha es solo de lectura. Los datos médicos y personales los registra la persona al inscribirse; si hay un error, consulta con el administrador.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
@@ -3160,7 +3191,7 @@ npm ci</code></pre>
 
   <h3>Ver y descargar el carnet de un alumno</h3>
   <ol class="pasos">
-    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> (mira <a href="#alumnos">Alumnos y ficha</a>).</li>
+    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> (mira <a href="#alumnos">Alumnos y ficha</a>), o elige <kbd>Acciones → Ver carnet</kbd> en su fila de la lista.</li>
     <li>El carnet aparece arriba, con el título «Carnet de alumno» y el nombre de la academia.</li>
     <li>Haz clic en <kbd>Descargar PDF</kbd>. El botón dice «Preparando el PDF…» unos segundos.</li>
     <li>Imprime el PDF en papel y entrégalo al alumno.</li>

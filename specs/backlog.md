@@ -701,6 +701,22 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
       y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
       3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
+  - Estado: 🟨 **025a terminada, pendiente de unir a `main`; 025b pendiente.** Dos entregas desde
+    [`specs/025-lista-alumnos/`](025-lista-alumnos/spec.md), aprobada por Bryan el 11/12/2026 (P-1 a P-6 tal como se
+    propusieron): **025a** (criterios 1 a 24: la lista, la búsqueda, los filtros y el menú «Acciones») y **025b**
+    (criterios 25 a 40: la vista por clase, «Ver alumnos (N)» y la asistencia de hoy del entrenador). Ronda adversarial 1
+    de la 025a (11/12/2026, [`rondas.md`](025-lista-alumnos/rondas.md)): sin fallas críticas ni altas; la F1 (baja) se
+    corrigió en `e825da0` y la F3 (media) en `b284d51`. No se abre otra ronda (D-31).
+  - **Deuda de la 025a** (ronda 1 del ataque y revisión; las medias y las bajas no abren ronda, D-31):
+    - **F2 (baja, criterio 1).** Con un cuerpo que no es JSON válido, el ALUMNO recibe 400 o 413 antes que 403; el
+      criterio 1 pide 403 también con un cuerpo inválido. Viene del guard de permisos común y de
+      `POST /api/alumnos/buscar` (008).
+    - **Menores del revisor, no aplicados:**
+      - (a) Los títulos de `backend/test/integracion/lista-alumnos/aislamiento.test.ts`, líneas 149 y 161, dicen «4
+        alumnos», aunque el caso de texto parcial espera 3 en A y 2 en B (criterio 11; lo corrigió `6f02292`). Es una
+        prueba protegida: el arreglo cambia solo el título.
+      - (b) Observación del backend sobre el `ANALYZE` que prepara la prueba de 3 000 alumnos (`api.test.ts`,
+        `analizarTablas`). La consulta que mide es compartida con la 010b.
 
 - **028 · Correo desactivado hasta tener proveedor.** HU-01, HU-08, HU-09, D-05, D-19, D-34, **D-37**. Sin ruta
   crítica: no toca la lógica de cobros, inscripción ni verificación; solo elige qué enviador se inyecta. (La 026 y la

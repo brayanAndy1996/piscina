@@ -276,7 +276,7 @@ La historia 007 (la 007a y la 007b) está en [`specs/007-pagos/`](specs/007-pago
 **008a · Carnet digital y QR** está construida y pasó la suite completa, el E2E, el lint, los tipos, el build y las pruebas protegidas. Falta el PR para unirse a `main` y que pase la integración continua en Windows. Trae:
 
 - **Mi carnet** (`/panel/mi-carnet`, para el alumno): su carnet con la academia, la foto o «Foto pendiente», el nombre, el DNI, el nivel, el plan, el horario, la vigencia y el QR, grande para mostrarlo en la entrada de la piscina. Es de solo lectura, y lo ve también con la matrícula vencida. **Descargar PDF** baja el carnet para imprimirlo.
-- **Alumnos y carnets** (`/panel/alumnos`, para el administrador y la secretaria): busca al alumno por su DNI completo (8 dígitos) o por al menos 3 letras de su nombre o apellido, y muestra hasta 20 resultados, con «Foto pendiente» o «Con foto». Cada tarjeta lleva a su carnet (`/panel/alumnos/{id}`), con **Descargar PDF** y **Regenerar QR**.
+- **Alumnos y carnets** (`/panel/alumnos`, para el administrador y la secretaria): desde la 025a, esta pantalla es la lista de alumnos de la 025 (ver esa entrada). La búsqueda `POST /api/alumnos/buscar` de esta historia sigue para la asistencia. Cada alumno lleva a su carnet (`/panel/alumnos/{id}`), con **Descargar PDF** y **Regenerar QR**.
 - **PDF del carnet** (`carnet.pdf`): una hoja A4 con la tarjeta de 85,6 × 54 mm, lista para recortar, y debajo «Datos al» con la fecha. Lleva el DNI completo y el mismo QR de la pantalla. No se guarda: se arma al descargarlo.
 - **El QR nace al pagar:** cuando un cliente pasa a alumno (cobro en efectivo, o aprobación de Yape o transferencia), recibe su QR, con 43 caracteres al azar y sin datos de la persona. El contenido del QR es `AQ1:` más ese token. Un cliente sin pago confirmado no tiene QR, y la base no lo acepta.
 - **Regenerar QR** (solo el administrador y la secretaria): pide un motivo de 3 a 200 caracteres. El QR anterior deja de valer en la misma operación, y un doble clic no genera dos QR nuevos. La regeneración queda en la auditoría de la academia.
@@ -548,6 +548,16 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Sin migraciones, paquetes ni variables nuevas.** Los datos de ejemplo no cambian.
 - **Lo que todavía no trae:** editar, desactivar o reactivar varias clases a la vez; una hora, un nivel o un entrenador distinto por día dentro del lote; avisar antes de enviar qué días chocan, o nombrar todos los días que chocan a la vez. Las deudas están en `specs/backlog.md`, en la nota de la 024.
 - **Cómo probarlo en tu PC:** con `npm run dev` encendido, sigue «Después de traer la historia 024» en la guía local y «Clases y horarios» en la guía de uso. Todavía no está probada en la PC de Windows de Bryan.
+
+**025 · Lista de alumnos con filtros** está terminada en su primera entrega (025a), pendiente de unirse a `main`; la 025b sigue pendiente, y la 025 se marca ✅ al unir la 025b. Trae:
+
+- **Lista de alumnos** (`/panel/alumnos`, la pantalla **Alumnos**; el menú sigue diciendo **Alumnos y carnets**): todos los alumnos de la academia, por apellidos y de 50 en 50, con «Página X de Y». Ninguna fila muestra el DNI. La ven solo el administrador y la secretaria, y los clientes que todavía no pagaron no salen.
+- **Búsqueda por DNI o nombre:** el DNI completo (8 dígitos) busca a ese alumno; el nombre busca cada palabra dentro de «nombres apellidos», sin distinguir mayúsculas ni tildes. El texto va en el cuerpo de un `POST` (`/api/alumnos/lista`) y nunca en la dirección.
+- **Filtros** de estado (Activo, Vencido, Inactivo), nivel, mensualidad (Al día, Por vencer, Vencido, Pendiente de verificación, Sin mensualidad) y foto, que se combinan entre sí.
+- **Menú «Acciones» por fila:** ver el carnet, agregar o cambiar la foto, renovar, cambiar el horario y regenerar el QR en diálogo, y enlaces a las secciones de la ficha (Ficha, Progreso, Mensualidad, Uso de imagen, Fotos, Clases recuperables y Asistencia). Cada opción sale solo si el rol la puede usar, y la API decide igual cada acción.
+- **Lectura sin rastro:** la lista solo lee los datos de la academia de la sesión (RLS), no escribe, no audita y no registra lo buscado. `POST /api/alumnos/buscar` (008) sigue igual, porque lo usa la asistencia.
+- **Lo que todavía no trae:** el filtro por clase, «Ver alumnos (N)» en Clases y la asistencia de hoy del entrenador (025b); exportar a Excel (P11, Fase 3); desactivar alumnos (P14). Las deudas están en `specs/backlog.md`, en la nota de la 025.
+- **Cómo probarlo en tu PC:** con `npm run dev` encendido, sigue «Después de traer la historia 025a» en la guía local y «Ver la lista y buscar a un alumno» en la guía de uso.
 
 ## Cómo levantarlo en Windows
 

@@ -560,6 +560,33 @@ Para probarlo, con `npm run dev` encendido:
 
 Si ya hiciste el paso 2 antes, sus clases existen y el sistema lo dice con un choque. Elige otro bloque, por ejemplo 10:00 a 11:00, o desactiva las clases de prueba y repite el paso.
 
+## Después de traer la historia 025a
+
+Si ya tenías el proyecto con la historia 024, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 025a no tiene migraciones, paquetes ni variables nuevas: `npm ci`, `npm run db:migrar`, `npm run db:preparar` y `npm run env:completar` no hacen falta.
+- Los datos de ejemplo no cambian. Los pasos siguientes usan la academia `delfines`.
+- La pantalla **Alumnos y carnets** del menú ahora se titula **Alumnos** y muestra la lista de todos los alumnos; antes solo buscaba. El menú sigue diciendo **Alumnos y carnets**.
+- Lo que todavía no trae: el filtro por clase, **Ver alumnos (N)** en **Clases** y la asistencia de hoy del entrenador. Llegan con la 025b.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. Entra como la secretaria de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000002`, y pulsa **Alumnos y carnets**. Arriba dice cuántos alumnos hay, y abajo ves la lista por apellidos, de 50 en 50. Ninguna fila muestra el DNI.
+2. Busca sin tilde y en minúsculas: escribe `huaman` en **Buscar por DNI o nombre** y pulsa **Buscar**. Sale **Huamán Torres, Camila Sofía**, con «Nivel Básico» y la insignia **Vencido**. Escribe `camila huaman` y sale la misma alumna. Escribe `a` y pulsa **Buscar**: el campo dice «Escribe al menos 2 letras o los 8 dígitos del DNI.».
+3. Busca por DNI: escribe `20000004` y pulsa **Buscar**. Sale solo Camila. Con `2000000` (sin el último dígito) no busca por DNI, así que no sale nadie. Pulsa **Quitar búsqueda** para volver a la lista completa.
+4. Los clientes no salen. Escribe `20000001` (Valeria Andrea Mendoza Salas, que todavía es cliente) y pulsa **Buscar**: la lista dice «No hay alumnos que coincidan con la búsqueda y los filtros.». Confirma su pago de `AQ-SM0001` como en «Probar el carnet y el QR» (pasos 1 y 2), vuelve a pulsar **Buscar** y ya sale, con **Activo** y **Foto pendiente**.
+5. Filtros: en **Estado**, elige **Vencido**: sale Camila. En **Nivel**, elige **Básico**: Camila sigue. En **Mensualidad**, prueba los cinco valores (**Al día**, **Por vencer**, **Vencido**, **Pendiente de verificación** y **Sin mensualidad**) y mira quién queda en cada uno; sus significados están en «Los estados de la mensualidad», en la guía de uso. En **Foto**, elige **Con foto** o **Sin foto**. Con dos filtros a la vez, solo sale quien cumple los dos. **Quitar filtros** vuelve a **Todos** y deja la búsqueda.
+6. Menú **Acciones**: en la fila de Camila, pulsa **Acciones**. Como administrador ves **Ver carnet**, **Agregar foto** o **Cambiar foto**, **Renovar** (no sale para un alumno inactivo), **Cambiar horario** y **Regenerar QR**, y debajo los enlaces a **Ficha**, **Progreso**, **Mensualidad**, **Uso de imagen**, **Fotos**, **Clases recuperables** y **Asistencia**. Como secretaria, no ves **Fotos**.
+7. Elige **Ver carnet**: se abre el carnet con su QR, como en «Probar el carnet y el QR». Ciérralo.
+8. Elige **Ficha** en el menú: se abre la página de Camila en su sección **Ficha**. Pulsa **← Volver a la lista de alumnos**: vuelves con los filtros, la búsqueda y la página que tenías.
+9. Entra como el entrenador (`10000003`): no ves **Alumnos y carnets** en su menú. La lista es solo para la secretaria y el administrador (ver «Qué puede hacer cada rol» en la guía de uso).
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1128,8 +1155,8 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 
 **Buscar al alumno y ver su carnet**
 
-3. En el menú del panel, pulsa **Alumnos y carnets**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 3 letras: con menos, la web lo dice junto al campo.
-4. La tarjeta muestra **Mendoza Salas, Valeria Andrea**, el DNI, el nivel, la insignia **Activo** y **Foto pendiente**, porque la semilla no trae foto. Pulsa la tarjeta.
+3. En el menú del panel, pulsa **Alumnos y carnets**: se abre la pantalla **Alumnos**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 2 letras: con menos, la web lo dice junto al campo.
+4. La fila muestra **Mendoza Salas, Valeria Andrea**, el nivel, la insignia **Activo**, la de su mensualidad (o «Sin mensualidad») y **Foto pendiente**, porque la semilla no trae foto. La lista no muestra el DNI. Pulsa el nombre.
 5. Se abre **Carnet del alumno**, con el carnet: la academia, la foto o «Foto pendiente», el nombre, el DNI, el nivel, el plan, el horario, la vigencia (con «vigente hoy» o «no vigente hoy») y el QR, con la fecha y la hora en que se generó.
 6. Pulsa **Descargar PDF**. Se descarga `carnet.pdf`: una hoja A4 con la tarjeta de 85,6 × 54 mm para recortar, y debajo «Datos al» con la fecha de hoy. El nombre del archivo no lleva nombres ni DNI.
 
