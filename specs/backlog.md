@@ -438,6 +438,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
 | 022 | Logo de la academia | En parte | ⬜ |
 | 026 | Pruebas de carga y dimensionamiento del servidor | No | 🟨 |
+| 027 | Límite de peticiones detrás del proxy | Sí | ⬜ |
 
 ### Notas
 
@@ -618,9 +619,20 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   especificarse y construirse en paralelo.
   - Objetivo: saber si el sistema aguanta unos 2 000 alumnos repartidos en 3 a 5 academias y sacar cifras (CPU, memoria,
     conexiones a PostgreSQL, latencias p95 y p99) para dimensionar el hosting.
-  - Estado: en especificación desde el 11/12/2026, en [`specs/026-pruebas-de-carga/`](026-pruebas-de-carga/spec.md). La
+  - Estado: spec aprobada por Bryan el 11/12/2026 (k6, DR-1; P-2 a P-11 con la propuesta), en
+    [`specs/026-pruebas-de-carga/`](026-pruebas-de-carga/spec.md). Tres entregas: 026a (siembra, escenario de QR e
+    informe), en curso; 026b (resto de escenarios y recomendación de hosting); 026c (repetición). La
     medición final se repite cuando la 021, la 022 y la 023 estén unidas a `main`. Las fallas que encuentre abren
     historias aparte.
+- **027 · Límite de peticiones detrás del proxy.** RNF-03, RNF-04, HU-01, HU-05, D-05, D-21. Ruta crítica: autenticación
+  (bloqueo tras intentos fallidos) y entradas públicas. Abierta por Bryan el 11/12/2026 a partir del plan de la 026.
+  - Problema: la API no tiene `trust proxy` e ignora `X-Forwarded-For`. Detrás del proxy inverso del hosting, todas las
+    peticiones llegan con la misma IP, así que toda la instalación compartiría el límite de 10 ingresos por minuto y de
+    10 envíos del formulario público por hora. Además, los contadores de `@nestjs/throttler` están en memoria y son por
+    instancia. Probablemente bloquea la salida a producción. Ya está advertido en `docs/arquitectura.md`.
+  - Por especificar: cómo se confía en el proxy sin permitir que un cliente falsifique `X-Forwarded-For` (lista de
+    proxies de confianza por configuración), qué clave usa el límite (IP real, y quizás academia o usuario) y qué pasa
+    con varias instancias. Depende de la elección del hosting (D-21); la 026 aporta las cifras.
 
 ## Después del MVP
 
