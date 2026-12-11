@@ -618,7 +618,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | --- | --- | --- | --- |
 | 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
 | 024 | Crear una clase en varios días | En parte | ✅ |
-| 025 | Lista de alumnos con filtros | Sí | ⬜ |
+| 025 | Lista de alumnos con filtros | Sí | 🟨 |
+| 028 | Correo desactivado hasta tener proveedor | No | ⬜ |
 
 ### Notas
 
@@ -700,6 +701,17 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
       y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
       3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
+
+- **028 · Correo desactivado hasta tener proveedor.** HU-01, HU-08, HU-09, D-05, D-19, D-34, **D-37**. Sin ruta
+  crítica: no toca la lógica de cobros, inscripción ni verificación; solo elige qué enviador se inyecta. (La 026 y la
+  027 se trabajan en otra rama.)
+  - Decidido por Bryan el 11/12/2026 (D-37, P1 y P2 aprobadas): sin proveedor, el correo queda desactivado y oculto; no
+    se intenta ningún envío; se activa en producción por configuración (`.env`) cuando exista el adaptador del
+    proveedor; se conserva la lógica de qué se envía y cuándo; la web no promete correos mientras esté apagado; los
+    campos de correo del formulario se mantienen.
+  - Spec en [`specs/028-correo-desactivado/`](028-correo-desactivado/spec.md): `CORREO_PROVEEDOR` (`ninguno` por
+    defecto, `simulado` en pruebas y prohibido en producción), `EnviadorCorreoDesactivado`, `GET /api/salud/correo`
+    (`{ activo }`) y los textos del formulario y del rechazo según el estado. Ninguna prueba protegida cambia.
 
 ## Después del MVP
 

@@ -10,7 +10,7 @@
   `RENOVACION_RECHAZADA`), criterio 30 de 023b (datos de pago en `SEGUIMIENTO_SOLICITUD`) y la regla de `TAREAS_PROGRAMADAS`
   (009b) como modelo de variable de entorno con valores cerrados.
 - **Ruta crítica:** no. Motivo en "Clasificación de ruta crítica".
-- **Estado:** borrador (11/12/2026).
+- **Estado:** aprobada por Bryan (11/12/2026): P1 y P2 tal como se propusieron (D-37).
 
 ## Objetivo
 
@@ -128,8 +128,8 @@ respuestas y nada sale ni se registra con el correo apagado.
       comprobante mientras el mes siga abierto.";
     - renovación, activo (como hoy): "La renovación queda cancelada y se libera el cupo. El motivo va en el correo que le
       enviamos al alumno (y a su apoderado, si es menor), y se puede registrar otra renovación del mismo mes.";
-    - renovación, apagado: el texto de la pregunta P1 (provisional: "La renovación queda cancelada y se libera el cupo, y
-      se puede registrar otra renovación del mismo mes.");
+    - renovación, apagado (P1, aprobada): "La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo.
+      Se puede registrar otra renovación del mismo mes.";
     - clase particular: sin cambios en los dos estados ("… No se envía ningún correo.").
 
     El resto del diálogo (motivo, botones, errores, doble envío) no cambia y el rechazo no espera a la consulta del estado.
@@ -275,17 +275,18 @@ Ninguno. Sin migraciones; los correos de `alumnos` y `apoderados` se siguen guar
 - **D-37 de Bryan (11/12/2026):** ver "Reglas de negocio aplicables". Es el punto de partida de esta spec.
 - **Decisiones técnicas propuestas (DT-1 a DT-10):** en `plan.md`, con la alternativa descartada de cada una.
 
-## Preguntas abiertas
+## Preguntas resueltas
 
 - **P1. Renovación rechazada con el correo apagado.** Hoy el motivo de una renovación rechazada solo le llega al alumno
   por correo: no aparece en su panel. Con el correo apagado, nadie se lo dice. **Propuesta:** el texto del diálogo, con el
   correo apagado, dice "La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo. Se puede registrar
-  otra renovación del mismo mes." Mostrar el motivo en el panel del alumno sería otra historia. **Valor provisional**
-  (no bloquea): quitar solo la frase del correo, "La renovación queda cancelada y se libera el cupo, y se puede registrar
-  otra renovación del mismo mes."
+  otra renovación del mismo mes." Mostrar el motivo en el panel del alumno sería otra historia. **Aprobada por Bryan (11/12/2026).**
 - **P2. "Activarlo sin tocar código".** Hoy no existe ningún adaptador de proveedor real, solo el simulado. El
   interruptor de esta historia permite encender el correo por configuración, pero solo cuando exista ese adaptador.
   **Propuesta:** la historia que elija el proveedor (con el hosting, D-21) agrega su adaptador, un valor nuevo de
   `CORREO_PROVEEDOR` (por ejemplo `smtp`) y sus variables (servidor, usuario, clave, remitente), y escribe el texto de
-  las cinco plantillas; desde ahí, activarlo en producción es solo cambiar el `.env` y reiniciar. **Valor provisional:**
-  esta historia deja solo `ninguno` y `simulado`.
+  las cinco plantillas; desde ahí, activarlo en producción es solo cambiar el `.env` y reiniciar. **Aprobada por Bryan (11/12/2026):** esta historia deja solo `ninguno` y `simulado`.
+
+## Preguntas abiertas
+
+Ninguna.

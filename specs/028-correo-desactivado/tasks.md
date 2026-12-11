@@ -28,8 +28,7 @@ pruebas protegidas antes del código ni ataque adversarial; cada tarea lleva sus
 
   Mientras se trabaja, ejecutar solo `correo/`, `inscripciones/correo*.test.ts` y `entorno/`.
 - [ ] T6 · frontend · `useCorreoActivo` en `frontend/src/lib/correo.ts`; `PasoDatos.tsx` (ayuda solo con el correo
-  activo) y `DialogoRechazarPago.tsx` (textos del criterio 13, con el valor provisional de P1 si Bryan no responde otra
-  cosa). Pruebas de componentes: activo, apagado, 404, 500, cuerpo inválido y cargando, en el paso de datos y en el
+  activo) y `DialogoRechazarPago.tsx` (textos del criterio 13, con el texto aprobado de P1). Pruebas de componentes: activo, apagado, 404, 500, cuerpo inválido y cargando, en el paso de datos y en el
   diálogo (inscripción, renovación y clase particular); una sola petición por carga; un 401 de la consulta no cierra la
   sesión (criterios 11 a 13; DT-6).
 - [ ] T7 · frontend · `e2e/playwright.config.ts`: `CORREO_PROVEEDOR: 'ninguno'` en el entorno de la API; comprobar que la
