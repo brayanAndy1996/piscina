@@ -12,7 +12,7 @@
   con el actor (AT-1 de 004)".
 - **Ruta crítica:** en parte. Son críticos el aforo (RN-11), los permisos (sección 2.1), el actor vigente, el aislamiento
   entre academias (D-23, RLS), el todo o nada con sus carreras y la auditoría. La pantalla y los textos no lo son.
-- **Estado:** borrador (11/12/2026), pendiente de la aprobación del responsable.
+- **Estado:** aprobada por Bryan (11/12/2026): P1, DT-3 y DT-4.
 
 ## Objetivo
 
@@ -46,7 +46,7 @@ de componentes). El 20 lo verifica el revisor.
   (`CLASE_DUPLICADA`, DR-3 de 004) o del mismo entrenador (`ENTRENADOR_OCUPADO`, HU-17). Son exactamente los choques del
   criterio 20 de la 004.
 - **Primer día que choca:** el menor número de día (1 a 7) entre los días del lote que chocan, sin importar el orden en
-  que vinieron en el cuerpo (pregunta abierta P1, valor provisional).
+  que vinieron en el cuerpo (P1, aprobada).
 
 ## Criterios de aceptación
 
@@ -133,7 +133,7 @@ de componentes). El 20 lo verifica el revisor.
     **primer día que choca** (definición), con el código del choque de **ese** día: por ejemplo, lote `[5, 3, 1]` con
     `ENTRENADOR_OCUPADO` el miércoles y `CLASE_DUPLICADA` el viernes responde `ENTRENADOR_OCUPADO` con
     `{ "diaSemana": 3 }`. Sin carreras, el resultado es determinista: el mismo lote contra las mismas clases da siempre la
-    misma respuesta. _(prueba obligatoria)_ (P1, valor provisional)
+    misma respuesta. _(prueba obligatoria)_ (P1, aprobada)
 12. **Carreras sobre el mismo bloque, nunca medio lote.** Dadas dos escrituras simultáneas que comparten al menos un día
     y chocan en él (mismo nivel, o mismo entrenador, a la misma hora), en cada uno de estos casos exactamente una termina
     con éxito y la otra responde 409 con el código del choque y `detalles.diaSemana` igual a un día compartido; la que
@@ -342,14 +342,12 @@ Ninguno. Sin migraciones, sin columnas nuevas (no hay "id de lote": cada clase e
 ## Decisiones
 
 - **P15 de Bryan (10/12/2026):** ver "Reglas de negocio aplicables". Es el punto de partida de esta spec.
-- **Decisiones técnicas propuestas (DT-1 a DT-8):** en `plan.md`, con la alternativa descartada de cada una. Las que
-  conviene que el orquestador apruebe expresamente: DT-3 (sin clave de idempotencia) y DT-4 (la web usa siempre el lote).
+- **Decisiones técnicas propuestas (DT-1 a DT-8):** en `plan.md`, con la alternativa descartada de cada una. Bryan
+  aprobó expresamente DT-3 (sin clave de idempotencia) y DT-4 (la web usa siempre el lote) el 11/12/2026.
+
+- **P1 (aprobada por Bryan, 11/12/2026):** si chocan varios días, se nombra el primero en orden de lunes (1) a domingo
+  (7), sin importar el orden del cuerpo ni el tipo de choque, con el código del choque de ese día (criterio 11).
 
 ## Preguntas abiertas
 
-- **P1. Si chocan varios días, ¿cuál se nombra?** P15 dice "nombrando ese día" en singular, pero no qué hacer cuando
-  chocan dos o más. **Propuesta:** el primero en orden de lunes (1) a domingo (7), sin importar el orden del cuerpo ni el
-  tipo de choque, con el código del choque de ese día (criterio 11). Es predecible para el administrador y para las
-  pruebas, y respeta el contrato de P15 (`detalles: { diaSemana }`). Alternativa: nombrar todos
-  (`detalles: { diasSemana: [...] }`), que cambia el contrato decidido y obliga a buscar los choques antes de escribir.
-  **Valor provisional:** la propuesta; no bloquea el avance.
+Ninguna.
