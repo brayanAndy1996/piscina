@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cambiosPedidosClase, esReactivacion, ordenDeClases } from './clase';
+import { cambiosPedidosClase, diasDelLoteEnOrden, esReactivacion, ordenDeClases } from './clase';
 
 const ENTRENADOR = '3f2b8f0e-6a6c-4c1e-9a53-0d1c2b3a4e5f';
 const OTRO = '9a1c7e2d-4b5f-4c3a-8d6e-1f2a3b4c5d6e';
@@ -51,5 +51,20 @@ describe('ordenDeClases (criterio 24)', () => {
     ];
 
     expect([...clases].sort(ordenDeClases).map((clase) => clase.id)).toEqual(['a', 'e', 'f', 'b', 'c', 'd']);
+  });
+});
+
+describe('diasDelLoteEnOrden (spec 024, criterios 1 y 11)', () => {
+  it('ordena de lunes (1) a domingo (7) sin importar el orden recibido', () => {
+    expect(diasDelLoteEnOrden([5, 1, 3])).toEqual([1, 3, 5]);
+    expect(diasDelLoteEnOrden([7, 1, 4])).toEqual([1, 4, 7]);
+    expect(diasDelLoteEnOrden([7, 6, 5, 4, 3, 2, 1])).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(diasDelLoteEnOrden([4])).toEqual([4]);
+  });
+
+  it('el orden es numérico, no de texto, y no modifica la lista recibida', () => {
+    const recibida = [7, 2, 1] as const;
+    expect(diasDelLoteEnOrden(recibida)).toEqual([1, 2, 7]);
+    expect(recibida).toEqual([7, 2, 1]);
   });
 });

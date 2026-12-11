@@ -4,8 +4,10 @@ import {
   type Bloque,
   type Clase,
   type CrearClase,
+  type CrearClasesLote,
   type DiaSemana,
   horaFinDe,
+  NOMBRE_DIA,
   type NivelNatacion,
   type RespuestaListaClases,
   type RespuestaOcupacion,
@@ -25,7 +27,7 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { contarInscritos, contarOcupacion } from '../matriculas';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { cambiosPedidosClase, esReactivacion, ordenDeClases } from './dominio/clase';
+import { cambiosPedidosClase, diasDelLoteEnOrden, esReactivacion, ordenDeClases } from './dominio/clase';
 import { bloquearClasesParaCupo } from './cupo';
 
 interface FilaClase {
@@ -96,6 +98,19 @@ function errorDeChoque(choque: Choque): ErrorNegocio {
   return choque === 'CLASE_DUPLICADA'
     ? new ErrorNegocio(409, 'CLASE_DUPLICADA', 'Ya hay una clase activa de ese nivel en ese día y bloque.')
     : new ErrorNegocio(409, 'ENTRENADOR_OCUPADO', 'El entrenador ya tiene otra clase activa en ese día y bloque.');
+}
+
+/**
+ * El 409 de un choque del lote (spec 024, criterios 9 y 11): el mismo código que al crear una clase sola, pero con el día cuya
+ * escritura chocó, en `detalles` y en el mensaje. No se creó ninguna clase del lote.
+ */
+function errorDeChoqueDeLote(choque: Choque, dia: DiaSemana): ErrorNegocio {
+  const nombre = NOMBRE_DIA[dia].toLowerCase();
+  const mensaje =
+    choque === 'CLASE_DUPLICADA'
+      ? `Ya hay una clase activa de ese nivel el ${nombre} en ese bloque. No se creó ninguna clase.`
+      : `El entrenador ya tiene otra clase activa el ${nombre} en ese bloque. No se creó ninguna clase.`;
+  return new ErrorNegocio(409, choque, mensaje, { diaSemana: dia });
 }
 
 function aClase(fila: FilaClase): Clase {
@@ -249,6 +264,107 @@ export class ClasesService {
       ip,
     });
     return clase;
+  }
+
+  /**
+   * `POST /api/clases/lote` (spec 024, P15): una clase independiente por cada día de `diasSemana`, todo o nada en una sola
+   * transacción. Igual que `crear`, empieza con `bloquearActorVigente` (el entrenador bloqueado junto con el actor, AT-1 de 004) y
+   * comprueba el entrenador. Después inserta un día por sentencia, **en orden de lunes a domingo y con `await`** (nunca en
+   * paralelo): los índices únicos parciales deciden los choques (D4 de 004) y el orden común a todos los lotes da el "primer día que
+   * choca" y evita que dos escrituras se esperen en cruz. Si un `INSERT` choca, el día del 409 es el de esa sentencia
+   * (`progreso.diaEnCurso`), sin releer las clases (la que chocó pudo cambiar entre medio, criterio 13), y no queda ninguna clase
+   * ni auditoría. Una `CLASE_CREADA` por clase, igual a la de `crear`.
+   */
+  async crearLote(sesion: SesionVerificada, datos: CrearClasesLote, ip: string | null): Promise<Clase[]> {
+    const actor = actorDeSesion(sesion);
+    // El día cuyo `INSERT` está en curso: fuera de la transacción para leerlo si esta falla (como `bloque` en `actualizar`).
+    const progreso: { diaEnCurso: DiaSemana | null } = { diaEnCurso: null };
+    try {
+      return await this.baseDatos.conAcademia(actor.academiaId, (tx) =>
+        this.crearLoteEnTransaccion(tx, actor, datos, ip, progreso),
+      );
+    } catch (error) {
+      throw await this.errorDeEscrituraDeLote(actor.academiaId, error, datos, progreso.diaEnCurso);
+    }
+  }
+
+  private async crearLoteEnTransaccion(
+    tx: TransaccionAcademia,
+    actor: ReturnType<typeof actorDeSesion>,
+    datos: CrearClasesLote,
+    ip: string | null,
+    progreso: { diaEnCurso: DiaSemana | null },
+  ): Promise<Clase[]> {
+    const entrenadorId = datos.entrenadorId.toLowerCase();
+    // Primera sentencia: el actor y el entrenador, bloqueados juntos y en orden de `id` (ver `crearEnTransaccion`).
+    const { objetivo } = await bloquearActorVigente(
+      tx,
+      { id: actor.id, versionToken: actor.versionToken },
+      { objetivoId: entrenadorId, registro: this.registro, ip },
+    );
+    if (!esEntrenadorActivo(objetivo)) throw entrenadorNoValido();
+
+    const ahora = this.reloj.ahora();
+    const horaFin = horaFinDe(datos.horaInicio);
+    const ids: string[] = [];
+    for (const dia of diasDelLoteEnOrden(datos.diasSemana)) {
+      progreso.diaEnCurso = dia;
+      const creadas = await tx.cliente.$queryRaw<{ id: string }[]>`
+        INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en,
+                            actualizado_en)
+        VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.nivel}::nivel_natacion, ${dia}::smallint,
+                ${datos.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, ${datos.aforo}::smallint, true,
+                ${ahora}::timestamptz, ${ahora}::timestamptz)
+        RETURNING id::text AS id`;
+      const creada = creadas[0];
+      if (!creada) throw new Error('La inserción de una clase del lote no devolvió ninguna fila.');
+      ids.push(creada.id);
+    }
+    // Desde aquí, un error ya no es un choque de un día: no se inventa un 409.
+    progreso.diaEnCurso = null;
+
+    const clases = (await this.leerClases(tx, ids)).sort(ordenDeClases);
+    for (const clase of clases) {
+      await this.auditoria.registrarEnAcademia(tx, {
+        actorTipo: 'USUARIO',
+        actorId: actor.id,
+        accion: 'CLASE_CREADA',
+        entidad: 'clase',
+        entidadId: clase.id,
+        datosDespues: datosDeCreacion(clase),
+        ip,
+      });
+    }
+    return clases;
+  }
+
+  /**
+   * El error de una escritura del lote que falló. Solo un `INSERT` que viola una de las dos restricciones del bloque es un 409, y
+   * su código sale del nombre de la restricción que informa la base (como `errorDeEscritura`); el día es el del `INSERT` en curso.
+   * Cualquier otro error (la auditoría, una lectura, otro `23505`) sigue su camino sin adivinar un 409. Para el 20 e, una consulta
+   * posterior solo puede cambiar `ENTRENADOR_OCUPADO` por `CLASE_DUPLICADA`, nunca el día ni convertir la respuesta en un 500.
+   */
+  private async errorDeEscrituraDeLote(
+    academiaId: string,
+    error: unknown,
+    datos: CrearClasesLote,
+    diaEnCurso: DiaSemana | null,
+  ): Promise<unknown> {
+    if (diaEnCurso === null) return error;
+    const restriccion = restriccionDeUnicidadViolada(error);
+    const choque = restriccion === null ? undefined : CHOQUE_POR_RESTRICCION[restriccion];
+    if (choque === undefined) return error;
+    if (
+      choque === 'ENTRENADOR_OCUPADO' &&
+      (await this.hayClaseDelMismoNivel(
+        academiaId,
+        { nivel: datos.nivel, diaSemana: diaEnCurso, horaInicio: datos.horaInicio },
+        null,
+      ))
+    ) {
+      return errorDeChoqueDeLote('CLASE_DUPLICADA', diaEnCurso);
+    }
+    return errorDeChoqueDeLote(choque, diaEnCurso);
   }
 
   /**
@@ -448,6 +564,21 @@ export class ClasesService {
     if (fila?.duplicada) return 'CLASE_DUPLICADA';
     if (fila?.ocupado) return 'ENTRENADOR_OCUPADO';
     return null;
+  }
+
+  /** Varias clases de la academia con su entrenador (la misma consulta de `leerClase`, con `id = ANY(...)`). */
+  private async leerClases(tx: TransaccionAcademia, ids: string[]): Promise<Clase[]> {
+    const filas = await tx.cliente.$queryRaw<FilaClase[]>`
+      SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
+             to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
+             c.aforo::int AS aforo, c.activo, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
+             u.apellidos AS entrenador_apellidos, (u.estado = 'ACTIVO'::estado_usuario) AS entrenador_activo
+        FROM clases c
+        JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
+       WHERE c.academia_id = ${tx.academiaId}::uuid AND c.id = ANY(${ids}::uuid[])`;
+    if (filas.length !== ids.length)
+      throw new Error('No se encontraron todas las clases del lote que se acaban de escribir.');
+    return filas.map(aClase);
   }
 
   /** Una clase de la academia con su entrenador (la misma consulta de la lista, de una sola fila). */
