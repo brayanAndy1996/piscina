@@ -5,7 +5,7 @@ import { sinControles, textoVisibleSchema } from './texto';
 /**
  * Configuración de cada academia (spec 003): tolerancia de tardanza (D-11), días "por vencer" (HU-11), días de prioridad al renovar
  * (D-06), intentos y minutos de bloqueo del inicio de sesión (D-07) y teléfono (D-22), más, desde la 007b, los datos de pago de la academia
- * (Yape y transferencia, criterio 53 de la spec 007). Los valores viven en `configuraciones`
+ * (Yape, transferencia y, desde la 023b, el WhatsApp para enviar comprobantes; criterio 53 de la spec 007). Los valores viven en `configuraciones`
  * (clave/valor por academia). Una clave sin fila, o con un valor que no cumple esta tabla, vale lo de por defecto. La API y la web
  * leen la misma tabla, así que los rangos se cambian en un solo lugar.
  */
@@ -62,6 +62,7 @@ export const CAMPOS_DATOS_DE_PAGO = [
   'transferenciaCuenta',
   'transferenciaCci',
   'transferenciaTitular',
+  'whatsappComprobantes',
 ] as const;
 export type CampoDatoDePago = (typeof CAMPOS_DATOS_DE_PAGO)[number];
 
@@ -196,6 +197,14 @@ export const CLAVES_CONFIGURACION = {
     unidad: '',
     ayuda: 'Nombre del titular de la cuenta que recibe las transferencias.',
   },
+  whatsappComprobantes: {
+    clave: 'whatsapp_comprobantes',
+    tipo: 'celular',
+    porDefecto: null,
+    etiqueta: 'WhatsApp de la academia para enviar comprobantes',
+    unidad: '',
+    ayuda: 'Celular al que la persona envía la foto del comprobante. Déjalo vacío para no mostrarlo.',
+  },
 } as const satisfies Record<
   CampoConfiguracion | CampoDatoDePago,
   DefinicionEntera | DefinicionTelefono | DefinicionDatoDePago
@@ -290,6 +299,7 @@ const ESQUEMAS_DATOS_DE_PAGO = {
   transferenciaCuenta: textoDePago('transferenciaCuenta'),
   transferenciaCci: textoDePago('transferenciaCci'),
   transferenciaTitular: textoDePago('transferenciaTitular'),
+  whatsappComprobantes: telefonoCelularSchema,
 } as const;
 
 /**
@@ -304,6 +314,7 @@ export const datosDePagoSchema = z.strictObject({
   transferenciaCuenta: ESQUEMAS_DATOS_DE_PAGO.transferenciaCuenta.optional(),
   transferenciaCci: ESQUEMAS_DATOS_DE_PAGO.transferenciaCci.optional(),
   transferenciaTitular: ESQUEMAS_DATOS_DE_PAGO.transferenciaTitular.optional(),
+  whatsappComprobantes: ESQUEMAS_DATOS_DE_PAGO.whatsappComprobantes.optional(),
 });
 export type DatosDePago = z.infer<typeof datosDePagoSchema>;
 
@@ -340,6 +351,7 @@ export const actualizarConfiguracionSchema = z
     transferenciaCuenta: ESQUEMAS_DATOS_DE_PAGO.transferenciaCuenta.nullable().optional(),
     transferenciaCci: ESQUEMAS_DATOS_DE_PAGO.transferenciaCci.nullable().optional(),
     transferenciaTitular: ESQUEMAS_DATOS_DE_PAGO.transferenciaTitular.nullable().optional(),
+    whatsappComprobantes: ESQUEMAS_DATOS_DE_PAGO.whatsappComprobantes.nullable().optional(),
   })
   .refine((cuerpo) => Object.values(cuerpo).some((valor) => valor !== undefined), {
     message: 'Envía al menos un campo de la configuración.',

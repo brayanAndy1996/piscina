@@ -297,6 +297,9 @@ export {
 } from './inscripcion';
 export {
   ALFABETO_CROCKFORD,
+  BUSCAR_SOLICITUDES_MAXIMO,
+  BUSCAR_SOLICITUDES_MINIMO,
+  buscarSolicitudesSchema,
   cancelarSolicitudSchema,
   codigoSolicitudSchema,
   consultaListaSolicitudesSchema,

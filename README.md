@@ -264,7 +264,7 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 - **Número de operación sin duplicados:** un número ya usado en un pago abierto del mismo método no se acepta otra vez, aunque se escriba con espacios, con ceros al inicio o en minúsculas. La web dice «Ese número de operación ya se registró».
 - **Comprobante en revisión:** mientras la academia lo revisa, el seguimiento dice **Comprobante en revisión** y el cupo sigue reservado, sin fecha de vencimiento.
 - **Bandeja «Pagos por verificar»** (`/panel/pagos`, para el administrador y la secretaria): los comprobantes pendientes, del más antiguo al más nuevo, con **Ver el comprobante**, **Aprobar** y **Rechazar**. Aprobar exige la caja de hoy abierta («Abre la caja antes de aprobar el pago»); confirma el pago, crea la cuenta del alumno si es nuevo, registra el ingreso como Yape o transferencia (no suma al efectivo) y ofrece **Imprimir ticket**. Rechazar pide un motivo de 3 a 200 caracteres, que ve el cliente en su seguimiento y en su correo; libera el cupo y no necesita caja.
-- **Datos de pago** en **Configuración** (grupo **Datos de pago**): número y titular del Yape; banco, número de cuenta, CCI y titular de la transferencia. Los que quedan vacíos no se muestran al cliente.
+- **Datos de pago** en **Configuración** (grupo **Datos de pago**): número y titular del Yape; banco, número de cuenta, CCI y titular de la transferencia. Desde la 023b, también el WhatsApp de la academia para enviar comprobantes (ver la 023). Los que quedan vacíos no se muestran al cliente.
 - **Correos:** el de pago rechazado va al alumno y, si es menor, a su apoderado, después de rechazar. En desarrollo el correo es simulado.
 - **Datos de ejemplo:** `delfines` tiene un Yape pendiente de verificación para la solicitud `AQ-SM0003` (DNI `20000003`), con un comprobante de ejemplo, y datos de pago de ejemplo.
 - **Lo que todavía no trae:** la web no ofrece cancelar ni ajustar una solicitud con pago rechazado, aunque la API lo permite; el carnet (008); las renovaciones y las mensualidades (010).
@@ -527,6 +527,17 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Guía de uso:** el inicio se describe sin tarjetas, el menú se explica en cada ancho y las pantallas se llegan con «Menú → {opción}».
 - **Lo que todavía no trae:** las deudas están en `specs/021-diseno-visual/spec-021e.md`, en su sección «Deudas», y en la nota de la 021 de `specs/backlog.md`.
 - **Cómo verla en tu PC:** con `npm run dev` encendido, compara las pantallas con la guía de uso (`docs/guia-de-uso/index.html`). Todavía no está probada en la PC de Windows de Bryan.
+
+**023 · Pago por Yape desde recepción y datos de pago al inscribirse** tiene la 023a unida a `main` (PR #51, 11/12/2026) y la 023b terminada, pendiente de unirse a `main`; la 023 se marca ✅ al unir la 023b. Trae:
+
+- **Recepción registra el Yape o la transferencia** (023a): en **Solicitudes de inscripción**, el botón **Registrar el Yape o la transferencia** guarda la foto del comprobante con las mismas reglas que el del enlace de seguimiento (monto igual al total, número de operación sin repetir, fecha entre el día de la solicitud y hoy). Queda en **Pagos por verificar**: registrarlo no pide caja, y aprobarlo sí. Si el cliente tiene el DNI de una persona del personal, responde 409 y no guarda nada.
+- **WhatsApp de la academia** (023b): en **Configuración** (grupo **Datos de pago**), un celular de 9 dígitos que empieza con 9. Si lo llenas, la página de seguimiento, la confirmación de la inscripción y el correo lo muestran junto a los datos de pago. El enlace abre WhatsApp con un mensaje ya escrito (código, primer nombre y monto); el sistema no envía nada por WhatsApp (D-08, aclarada por D-34).
+- **Datos de pago al inscribirse** (023b): la confirmación muestra el monto a pagar, el Yape, la transferencia y el aviso de que el cupo queda reservado 24 horas o hasta fin de mes. El correo de seguimiento lleva el monto, el Yape y el WhatsApp, cuando tienen valor; no lleva los datos de transferencia.
+- **Foto de la inscripción:** es la foto del alumno para su carnet, no el comprobante de pago.
+- **Búsqueda en Solicitudes** (023b): «Buscar por código, DNI o nombre», sin distinguir mayúsculas ni tildes, con hasta 5 palabras; se combina con el filtro de estado.
+- **Datos de ejemplo:** la semilla agrega a `delfines` un WhatsApp de ejemplo solo si la academia no tiene datos de pago de ejemplo: una base nueva lo recibe; una base que ya tenía los de la 007b, no.
+- **Lo que todavía no trae:** el horario de atención (D-34), los envíos o el consentimiento de WhatsApp (D-08), reenviar el enlace de seguimiento desde recepción y mostrar en la bandeja quién registró el comprobante. Las deudas están en `specs/backlog.md`, en la nota de la 023.
+- **Cómo probarlo en tu PC:** con `npm run dev` encendido, los pasos están en la guía local, en «Probar el pago con Yape o transferencia» y en «Después de traer la historia 023b», y en la guía de uso, en «Solicitudes de inscripción» y «Seguimiento de la solicitud».
 
 ## Cómo levantarlo en Windows
 

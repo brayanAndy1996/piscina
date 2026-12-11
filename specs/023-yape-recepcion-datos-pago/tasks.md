@@ -34,31 +34,31 @@ parte), cada una en su PR.
 
 ## Entrega 023b · Datos de pago al inscribirse y búsqueda
 
-- [ ] T15 · test-writer · Pruebas protegidas: el WhatsApp en la consulta del seguimiento solo con `PENDIENTE_PAGO` o
+- [x] T15 · test-writer · Pruebas protegidas: el WhatsApp en la consulta del seguimiento solo con `PENDIENTE_PAGO` o
   `PAGO_RECHAZADO`, solo con valor y nunca de otra academia (criterio 26); el enlace a WhatsApp con su mensaje, sin
   token ni DNI y con `rel="noopener noreferrer"` (criterio 27, prueba de componentes); la búsqueda sin mezclar academias
   y con comodines escapados (criterio 33).
-- [ ] T16 · tester · Confirmar T15 en rojo. Commit «Pruebas protegidas (023): … (en rojo)».
-- [ ] T17 · backend · Contratos: `whatsappComprobantes` y `buscar` (criterios 24 y 35, DT-7, DT-12).
-- [ ] T18 · backend · Configuración y seguimiento con el WhatsApp (criterios 24 y 26).
-- [ ] T19 · backend · Búsqueda en `GET /api/solicitudes` (criterios 32 y 33, DT-9).
-- [ ] T20 · backend · Correo `SEGUIMIENTO_SOLICITUD` con monto, Yape y WhatsApp (criterio 30, DT-10).
-- [ ] T21 · backend · Semilla con el WhatsApp de ejemplo y `semilla-configuracion.test.ts` (criterio 36).
-- [ ] T22 · frontend · Campo de configuración (criterio 25).
-- [ ] T23 · frontend · `EnlaceWhatsApp` y `mensajeDeWhatsApp`; bloque en el seguimiento (criterios 27 y 28).
-- [ ] T24 · frontend · Confirmación con la consulta por token, datos de pago, aviso de 24 horas o fin de mes y «Paga …
+- [x] T16 · tester · Confirmar T15 en rojo. Commit «Pruebas protegidas (023): … (en rojo)».
+- [x] T17 · backend · Contratos: `whatsappComprobantes` y `buscar` (criterios 24 y 35, DT-7, DT-12).
+- [x] T18 · backend · Configuración y seguimiento con el WhatsApp (criterios 24 y 26).
+- [x] T19 · backend · Búsqueda en `GET /api/solicitudes` (criterios 32 y 33, DT-9).
+- [x] T20 · backend · Correo `SEGUIMIENTO_SOLICITUD` con monto, Yape y WhatsApp (criterio 30, DT-10).
+- [x] T21 · backend · Semilla con el WhatsApp de ejemplo y `semilla-configuracion.test.ts` (criterio 36).
+- [x] T22 · frontend · Campo de configuración (criterio 25).
+- [x] T23 · frontend · `EnlaceWhatsApp` y `mensajeDeWhatsApp`; bloque en el seguimiento (criterios 27 y 28).
+- [x] T24 · frontend · Confirmación con la consulta por token, datos de pago, aviso de 24 horas o fin de mes y «Paga …
   en recepción» una sola vez; actualizar `InscripcionCodigo.test.tsx` si hace falta (criterio 29).
-- [ ] T25 · frontend · Texto del paso de la foto (criterio 31).
-- [ ] T26 · frontend · Búsqueda en `/panel/solicitudes` (criterio 34).
-- [ ] T27 · adversarial · Ataque de los criterios críticos de la 023b (26, 27 y 33).
-- [ ] T28 · revisor y tester (a la vez) · Revisión y suite completa con lint y tipos (criterio 38).
-- [ ] T29 · documentador · Guías (criterio 37), tareas y backlog.
+- [x] T25 · frontend · Texto del paso de la foto (criterio 31).
+- [x] T26 · frontend · Búsqueda en `/panel/solicitudes` (criterio 34).
+- [x] T27 · adversarial · Ataque de los criterios críticos de la 023b (26, 27 y 33).
+- [x] T28 · revisor y tester (a la vez) · Revisión y suite completa con lint y tipos (criterio 38).
+- [x] T29 · documentador · Guías (criterio 37), tareas y backlog.
 
 ## Solo ruta crítica
 
 - [x] Pruebas escritas por test-writer y confirmadas en rojo (023a: T1 a T4)
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo (023b: T15 y T16)
+- [x] Pruebas escritas por test-writer y confirmadas en rojo (023b: T15 y T16)
 - [x] Pruebas en verde tras la implementación (023a)
-- [ ] Pruebas en verde tras la implementación (023b)
+- [x] Pruebas en verde tras la implementación (023b)
 - [x] Ataque adversarial sin fallas críticas ni altas abiertas (023a: T12)
-- [ ] Ataque adversarial sin fallas críticas ni altas abiertas (023b: T27)
+- [x] Ataque adversarial sin fallas críticas ni altas abiertas (023b: T27)

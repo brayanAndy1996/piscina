@@ -110,3 +110,60 @@ describe('datos de pago de la academia (criterio 53)', () => {
     expect(llamadas(api, 'PATCH /api/configuracion')).toHaveLength(0);
   });
 });
+
+// Spec 023b, criterio 25: el WhatsApp de la academia para enviar comprobantes, en la sección «Datos de pago».
+describe('WhatsApp de la academia para enviar comprobantes (023b, criterio 25)', () => {
+  const ETIQUETA = 'WhatsApp de la academia para enviar comprobantes';
+
+  it('muestra el campo vacío con su ayuda dentro de «Datos de pago», como celular', async () => {
+    comoAdmin();
+    mostrar('/panel/configuracion');
+    const campo = await screen.findByLabelText(ETIQUETA);
+    expect(campo).toHaveValue('');
+    expect(campo).toHaveAttribute('inputmode', 'tel');
+    expect(
+      screen.getByText('Celular al que la persona envía la foto del comprobante. Déjalo vacío para no mostrarlo.'),
+    ).toBeInTheDocument();
+    const seccion = screen.getByRole('heading', { level: 2, name: 'Datos de pago' }).closest('fieldset');
+    expect(seccion).toContainElement(campo);
+  });
+
+  it('se llena con lo que trae la API, guarda solo ese cambio y lo quita con null', async () => {
+    const api = comoAdmin(
+      {
+        'PATCH /api/configuracion': (cuerpo) => ({
+          estado: 200,
+          cuerpo: { configuracion: { ...POR_DEFECTO, ...(cuerpo as object) } },
+        }),
+      },
+      { ...POR_DEFECTO, whatsappComprobantes: '955512345' },
+    );
+    mostrar('/panel/configuracion');
+    const usuario = userEvent.setup();
+    const campo = await screen.findByLabelText(ETIQUETA);
+    expect(campo).toHaveValue('955512345');
+
+    await usuario.clear(campo);
+    await usuario.type(campo, '966698765');
+    await usuario.click(screen.getByRole('button', GUARDAR));
+    expect(await screen.findByText('Configuración guardada.')).toBeInTheDocument();
+    expect(llamadas(api, 'PATCH /api/configuracion')).toEqual([{ whatsappComprobantes: '966698765' }]);
+
+    await usuario.click(screen.getByRole('button', { name: /Quitar este dato de WhatsApp de la academia/ }));
+    await usuario.click(screen.getByRole('button', GUARDAR));
+    await waitFor(() => expect(llamadas(api, 'PATCH /api/configuracion')).toHaveLength(2));
+    expect(llamadas(api, 'PATCH /api/configuracion')[1]).toEqual({ whatsappComprobantes: null });
+  });
+
+  it('rechaza un celular que no empieza con 9 antes de enviar', async () => {
+    const api = comoAdmin();
+    mostrar('/panel/configuracion');
+    const usuario = userEvent.setup();
+    const campo = await screen.findByLabelText(ETIQUETA);
+    await usuario.type(campo, '855512345');
+    await usuario.click(screen.getByRole('button', GUARDAR));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(llamadas(api, 'PATCH /api/configuracion')).toHaveLength(0);
+  });
+});

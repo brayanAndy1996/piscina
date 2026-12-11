@@ -5,6 +5,8 @@ import { Alerta, Aviso, ESTILO_BOTON, IconoResultado } from '../../componentes/u
 import { formatearFechaHora, formatearMesDesde } from '../../lib/fechas';
 import { formatearSoles } from '../../lib/dinero';
 import { frasePorTelefono } from '../../componentes/Telefono';
+import { useSolicitudPorToken } from '../seguimiento/hooks';
+import { DatosDePagoDeLaAcademia } from '../seguimiento/SeccionComprobante';
 import { useSesionAcademia } from '../sesion/hooks';
 import { CuadroDeMonto } from './pasos/PasoResumen';
 
@@ -64,6 +66,36 @@ function EnlaceDeRecepcion() {
       <Link to="/panel/solicitudes" className={ESTILO_BOTON.primario}>
         Ir a cobrar en las solicitudes
       </Link>
+    </section>
+  );
+}
+
+/**
+ * Cómo pagar, con los datos de pago de la academia (criterio 29 de 023, D-34 P8): el Yape, la transferencia y el WhatsApp para enviar el
+ * comprobante. Pide la consulta del seguimiento con el token que la página ya tiene en memoria (DT-8): no lo guarda en el navegador ni en
+ * la dirección. Mientras carga, o si la consulta falla o no trae datos de pago, no muestra nada: la confirmación se ve como siempre.
+ */
+function DatosParaPagar({ token, telefono }: { token: string; telefono: string | null }) {
+  const { nombreCorto = '' } = useParams();
+  const consulta = useSolicitudPorToken(nombreCorto, token);
+  const respuesta = consulta.data;
+  if (!respuesta) return null;
+  const { solicitud, academia } = respuesta;
+  const datos = academia.datosDePago;
+  if (!datos || (solicitud.estado !== 'PENDIENTE_PAGO' && solicitud.estado !== 'PAGO_RECHAZADO')) return null;
+  return (
+    <section aria-label="Cómo pagar" className="tarjeta space-y-3 p-4">
+      <h2 className="titulo-seccion">Paga con Yape o transferencia</h2>
+      <p className="text-sm text-noche">
+        Total a pagar: <strong className="tabular-nums">{formatearSoles(solicitud.monto)}</strong>. Cuando pagues, envía
+        el comprobante desde el enlace de seguimiento.
+      </p>
+      <DatosDePagoDeLaAcademia
+        datos={datos}
+        telefono={telefono}
+        conAvisoSinDatos={false}
+        mensaje={{ codigo: solicitud.codigo, nombre: solicitud.nombres, monto: solicitud.monto }}
+      />
     </section>
   );
 }
@@ -142,10 +174,16 @@ export function ConfirmacionInscripcion({
       <EnlaceDeRecepcion />
 
       <p className="text-noche">
-        Tu cupo está reservado hasta el {formatearFechaHora(solicitud.reservaVenceEn)} (hora de Lima). Paga{' '}
-        {formatearSoles(descuento ? descuento.total : solicitud.cotizacion.monto)} en recepción antes de esa hora para
-        confirmar tu inscripción; si no, el cupo se libera.{frasePorTelefono(telefono)}
+        Tu cupo queda reservado 24 horas o hasta fin de mes, lo que ocurra primero: hasta el{' '}
+        {formatearFechaHora(solicitud.reservaVenceEn)} (hora de Lima).
       </p>
+      <p className="text-noche">
+        Paga {formatearSoles(descuento ? descuento.total : solicitud.cotizacion.monto)} en recepción o por Yape o
+        transferencia antes de esa hora para confirmar tu inscripción; si no, el cupo se libera.
+        {frasePorTelefono(telefono)}
+      </p>
+
+      <DatosParaPagar token={solicitud.token} telefono={telefono} />
     </div>
   );
 }

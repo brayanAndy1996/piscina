@@ -624,15 +624,19 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 - **023 · Pago por Yape desde recepción y datos de pago al inscribirse.** HU-07 a HU-09, RN-04, RN-28, D-04, D-08,
   **D-34** (cambia la DR-7 de la 007) y **D-35**.
-  - Estado: **023a construida el 11/12/2026, en PR; 023b pendiente.** La 023 sigue 🟨 hasta unir la 023b. La spec, en
+  - Estado: **023a y 023b terminadas, pendiente unir la 023b a `main`.** La 023a se unió con el PR #51 (11/12/2026); la 023 sigue 🟨 hasta unir la 023b. La spec, en
     [`specs/023-yape-recepcion-datos-pago/`](023-yape-recepcion-datos-pago/spec.md), está aprobada desde el 10/12/2026
     (P1 a P8, P-1 como DR-11 y DT-3, aprobados por Bryan ese día). Dos entregas desde esa carpeta:
     - **023a · recepción registra el Yape o la transferencia** (ruta crítica, criterios 1 a 23):
       `PUT /api/solicitudes/{id}/comprobante` con la foto, pendiente en «Pagos por verificar», mismas reglas que el
       comprobante del enlace; la bandeja y la aprobación no cambian. Ronda adversarial 1 (10/12/2026, [`rondas.md`](023-yape-recepcion-datos-pago/rondas.md)): sin fallas críticas ni altas; no se abre otra ronda (D-31). Suite completa: Vitest 27 924 (27 828 pasan, 0 fallan, 96 saltadas por Windows y por CREATEROLE/superusuario en la nube); E2E 654, con 6 fallas de axe en `diseno.spec.ts` (021b-1, solicitudes) por el nombre accesible del botón nuevo, corregidas en `fc86808` y comprobadas (102 de 102 en ese bloque; la E2E de la 023 y la de descuentos pasan); lint, formato, tipos y pruebas protegidas intactas.
-    - **023b · datos de pago al inscribirse y búsqueda** (en parte, criterios 24 a 38): WhatsApp de la academia en
-      Datos de pago, enlace `wa.me` con el mensaje ya escrito, datos de pago en la confirmación, el seguimiento y el
-      correo, aclaración de la foto del formulario y búsqueda por código, DNI o nombre en Solicitudes. Pendiente.
+    - **023b · datos de pago al inscribirse y búsqueda** (criterios 24 a 38; ruta crítica en parte): WhatsApp de la academia en
+      Datos de pago, enlace `wa.me` con el mensaje ya escrito (el sistema no envía nada, D-08 aclarada por D-34), datos de
+      pago en la confirmación, el seguimiento y el correo, aclaración de la foto del formulario y búsqueda por código, DNI o
+      nombre en Solicitudes. Ronda adversarial 1 (11/12/2026, [`rondas.md`](023-yape-recepcion-datos-pago/rondas.md)): sin
+      fallas críticas ni altas; no se abre otra ronda (D-31). El revisor aprobó sin bloqueantes. Suite completa: Vitest
+      27 990 (96 saltadas por privilegios o Windows, 0 fallas); E2E 654 de 654; lint, formato, tipos, build, pruebas
+      protegidas intactas y sin secretos.
   - **DR-11 (antes P-1):** si el cliente tiene el DNI de un usuario del personal, el registro de recepción responde 409
     `DNI_DEL_PERSONAL` sin escribir; el comprobante público no cambia. Relacionada con la R2-1 de la 007b, que sigue
     pendiente para el enlace.
@@ -644,6 +648,15 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **Comentario desactualizado:** `backend/src/modulos/pagos/comprobante-recepcion.service.ts`, línea 192, dice que una cabecera `X-Pago-Datos` repetida da 400; R1-1 muestra que no siempre. Ajustarlo al saldar R1-1.
     - **Rama sin prueba:** en `frontend/src/modulos/solicitudes/DialogoRegistrarComprobante.tsx`, la rama `puedeVerificar=false` no tiene prueba; hoy no se alcanza.
     - **Duplicación (DT-2):** la lógica del comprobante está repetida en `backend/src/modulos/pagos/comprobante.service.ts` y en la 016a. Refactorizar en una historia propia.
+  - **Deuda de la 023b** (ronda 1 del ataque, 11/12/2026, y revisión; las medias y las bajas no abren ronda, D-31):
+    - **R1-4 (baja).** La búsqueda por nombre no encuentra nombres guardados en NFD (letra y tilde por separado, por ejemplo al pegar «Begoña» desde otra aplicación): `translate` solo traduce las letras precompuestas. Se encuentra por código o DNI. Arreglo: `normalize(..., NFC)` antes del `translate`, o normalizar a NFC al guardar. Además, la normalización de `busqueda-solicitudes.ts` usa `toLowerCase` de JS y PostgreSQL `lower()` con collation C: pueden diferir en letras fuera del ASCII.
+    - **Observación de enumeración por búsqueda (D-35, aceptada).** Con textos cortos y `estado=TODAS`, el administrador y la secretaria pueden llegar a solicitudes más allá del tope de 200. Esos roles ya ven esos datos; si se quiere limitar o auditar, lo decide Bryan.
+    - **Menores del revisor, no aplicadas:**
+      - (a) `DatosParaPagar` en `frontend/src/modulos/inscripcion/ConfirmacionInscripcion.tsx` (líneas 84 a 100): con WhatsApp pero sin Yape ni transferencia, muestra la sección «Paga con Yape o transferencia» sin datos, solo con el bloque de WhatsApp. En el seguimiento (`DatosDePagoDeLaAcademia`, en `SeccionComprobante.tsx`) pasa algo parecido: el aviso «La academia todavía no publicó sus datos de pago» sale junto al WhatsApp.
+      - (b) La sección «Cómo pagar» de la confirmación tiene `aria-label="Cómo pagar"`, distinto de su `h2` visible («Paga con Yape o transferencia»). Conviene `aria-labelledby` apuntando al `h2`, y quizá `aria-live` para el aviso.
+      - (c) `frontend/src/modulos/solicitudes/BuscadorDeSolicitudes.tsx`, línea 54: el margen fijo `sm:mt-[1.625rem]` debería ser `sm:items-end`.
+    - **Hallazgo al cerrar (no es falla de ataque):** la semilla agrega el WhatsApp de ejemplo a `delfines` solo si la academia no tiene ninguno de los datos de pago de ejemplo (el `NOT EXISTS` mira todas las claves). Una base que ya tenía los de la 007b no lo recibe al repetir `npm run db:preparar`; el criterio 36 se cumple en una base nueva. La guía local lo dice. Decidir si se agrega aparte.
+    - **Hallazgo al cerrar:** el correo `SEGUIMIENTO_SOLICITUD` recibe en `datos` el `monto`, `yapeNumero`, `yapeTitular` y `whatsappComprobantes`, pero la plantilla que los muestra no está en el repositorio: el único enviador es el simulado (D-19). Confirmar el texto cuando se elija el proveedor.
 - **024 · Crear una clase en varios días.** HU-17, RN-09 a RN-11. En parte: el aforo (de 20 a 50) y el aislamiento entre
   academias; la pantalla no lo es.
   - Decidido por Bryan el 10/12/2026 (P15), punto de partida del especificador:
