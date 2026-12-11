@@ -7,6 +7,9 @@ import * as apiCarnet from '../carnet/api';
 import * as apiFicha from './api';
 import { useClavesCarnet } from '../carnet/hooks';
 
+/** La clave de la mutación de regenerar el QR: quien mira sus fallas (la lista de alumnos) las separa de las de otras mutaciones. */
+export const CLAVE_REGENERAR_QR = ['carnet', 'regenerar-qr'] as const;
+
 /**
  * Regenera el QR de un alumno (HU-13, criterio 13). Antes confirma que la sesión sigue siendo la de la página. Con el 200 deja el carnet nuevo
  * en la caché (el QR anterior ya no sirve y no debe verse), y de todos modos vuelve a pedirlo al terminar.
@@ -16,6 +19,7 @@ export function useRegenerarQr() {
   const claves = useClavesCarnet();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
+    mutationKey: CLAVE_REGENERAR_QR,
     mutationFn: async (entrada: Parameters<typeof apiCarnet.regenerarQr>[0]) => {
       await confirmarSesion();
       return apiCarnet.regenerarQr(entrada);

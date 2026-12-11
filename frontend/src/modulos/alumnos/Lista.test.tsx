@@ -1,6 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { MutationObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ErrorDeApi } from '../../api/cliente';
 import {
   archivoDePrueba,
   error,
@@ -13,6 +15,10 @@ import {
   simularUrlLocal,
 } from '../../pruebas-api';
 import { carnetDePrueba } from '../carnet/pruebas-carnet';
+import { ContextoUsuario } from '../sesion/contexto';
+import { DialogosDeLaFila } from './DialogosDeLaFila';
+import { CLAVE_REGENERAR_QR } from './hooks';
+import { CLAVE_SUBIR_FOTO_DEL_PANEL } from '../foto/hooks';
 
 // Spec 025a, criterios 15 a 21 (pruebas no protegidas): la pantalla `/panel/alumnos` con la lista, la búsqueda, los filtros y la página en la dirección, el
 // menú «Acciones» de cada fila con sus cinco diálogos y los enlaces a las secciones, y la sesión y los errores. La API se simula: la lista, los estados y el
@@ -187,6 +193,19 @@ describe('la pantalla reemplaza a «Alumnos y carnets» (criterio 15)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(llamadas(api, RUTA_LISTA).every((cuerpo) => !('texto' in (cuerpo as object)))).toBe(true);
+  });
+
+  it('un texto de solo caracteres que no se ven (espacios de ancho cero) se corrige en el campo, sin llamar a la API', async () => {
+    const api = servidor();
+    mostrar('/panel/alumnos');
+    const usuario = userEvent.setup();
+    fireEvent.change(await screen.findByLabelText('Buscar por DNI o nombre'), {
+      target: { value: '\u200B\u200B\u200B' },
+    });
+    await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Escribe al menos 2 letras o los 8 dígitos del DNI.');
+    expect(llamadas(api, RUTA_LISTA)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Quitar búsqueda' })).not.toBeInTheDocument();
   });
 
   it('los filtros y la página de la dirección van en el cuerpo; un valor desconocido se ignora', async () => {
@@ -991,6 +1010,56 @@ describe('sesión y errores (criterio 21)', () => {
     expect(llamadas(api, RUTA_LISTA).at(-1)).toEqual({ pagina: 1 });
   });
 
+  it('un 400 del texto se dice en su campo, conserva los filtros y no deja la lista anterior bajo el error', async () => {
+    const api = servidor('SECRETARIA', {
+      [RUTA_LISTA]: (cuerpo) =>
+        (cuerpo as { texto?: string }).texto
+          ? error('SOLICITUD_INVALIDA', 400, {
+              errores: [{ campo: 'texto', mensaje: 'La búsqueda no es válida.' }],
+            })
+          : { estado: 200, cuerpo: lista([LUCIA]) },
+    });
+    mostrar('/panel/alumnos?nivel=BASICO');
+    const usuario = userEvent.setup();
+    await screen.findByRole('list', { name: 'Alumnos encontrados' });
+    await usuario.type(screen.getByLabelText('Buscar por DNI o nombre'), 'rojas');
+    await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('La búsqueda no es válida.');
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Alumnos encontrados' })).not.toBeInTheDocument());
+    expect(screen.queryByText(/No pudimos actualizar la lista|No se pudo cargar la lista/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
+    // Los filtros se quedan, en la pantalla y en la dirección, y no se pide otra lista.
+    expect(screen.getByLabelText('Nivel')).toHaveValue('BASICO');
+    expect(rutaActual()).toBe('/panel/alumnos?nivel=BASICO');
+    expect(llamadas(api, RUTA_LISTA).at(-1)).toEqual({ texto: 'rojas', nivel: 'BASICO', pagina: 1 });
+    const pedidas = llamadas(api, RUTA_LISTA).length;
+    // «Quitar búsqueda» devuelve la lista.
+    await usuario.click(screen.getByRole('button', { name: 'Quitar búsqueda' }));
+    expect(await screen.findByRole('list', { name: 'Alumnos encontrados' })).toBeInTheDocument();
+    expect(llamadas(api, RUTA_LISTA).at(-1)).toEqual({ nivel: 'BASICO', pagina: 1 });
+    expect(llamadas(api, RUTA_LISTA).length).toBeGreaterThan(pedidas);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('un 400 que falla en el texto y en un filtro sí vuelve a «Todos»', async () => {
+    const api = servidor('SECRETARIA', {
+      [RUTA_LISTA]: (cuerpo) =>
+        (cuerpo as { nivel?: string }).nivel
+          ? error('SOLICITUD_INVALIDA', 400, {
+              errores: [
+                { campo: 'texto', mensaje: 'La búsqueda no es válida.' },
+                { campo: 'nivel', mensaje: 'Nivel inválido.' },
+              ],
+            })
+          : { estado: 200, cuerpo: lista([LUCIA]) },
+    });
+    mostrar('/panel/alumnos?nivel=BASICO');
+    await waitFor(() => expect(rutaActual()).toBe('/panel/alumnos'));
+    expect(await screen.findByRole('list', { name: 'Alumnos encontrados' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nivel')).toHaveValue('');
+    expect(llamadas(api, RUTA_LISTA).at(-1)).toEqual({ pagina: 1 });
+  });
+
   it.each(['ENTRENADOR', 'ALUMNO'] as const)('el rol %s no ve el acceso del menú ni la página', async (rol) => {
     const api = servidor(rol);
     mostrar('/panel/alumnos');
@@ -998,6 +1067,72 @@ describe('sesión y errores (criterio 21)', () => {
     expect(screen.queryByRole('link', { name: /Alumnos y carnets/ })).not.toBeInTheDocument();
     expect(llamadas(api, RUTA_LISTA)).toHaveLength(0);
   });
+});
+
+describe('«el alumno ya no está disponible» al guardar solo mira la foto o el QR de ese alumno (criterio 19)', () => {
+  const noEncontrado = () => new ErrorDeApi(404, { codigo: 'NO_ENCONTRADO', mensaje: 'No encontrado.' });
+
+  function montar(accion: 'foto' | 'qr') {
+    simularApi({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }) });
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const alNoDisponible = vi.fn();
+    render(
+      <QueryClientProvider client={cliente}>
+        <ContextoUsuario.Provider value={sesionDe('SECRETARIA').usuario}>
+          <DialogosDeLaFila
+            alumnoId={ID_LUCIA}
+            nombres="Lucía Fernanda"
+            apellidos="Prado Quispe"
+            tieneFoto={false}
+            accion={accion}
+            alCerrar={vi.fn()}
+            alHecho={vi.fn()}
+            alNoDisponible={alNoDisponible}
+          />
+        </ContextoUsuario.Provider>
+      </QueryClientProvider>,
+    );
+    return { cliente, alNoDisponible };
+  }
+
+  /** Una mutación que falla con un 404, con la clave y las variables dadas (como las de otro diálogo, otro alumno u otra pantalla). */
+  async function fallarCon404(cliente: QueryClient, clave: readonly string[] | undefined, variables: unknown) {
+    const observador = new MutationObserver<unknown, Error, unknown>(cliente, {
+      ...(clave ? { mutationKey: clave } : {}),
+      mutationFn: () => Promise.reject(noEncontrado()),
+    });
+    await act(async () => {
+      await observador.mutate(variables).catch(() => undefined);
+    });
+  }
+
+  it.each([
+    ['foto', CLAVE_SUBIR_FOTO_DEL_PANEL, { destino: { tipo: 'alumno', id: ID_LUCIA }, imagen: new Blob() }],
+    ['qr', CLAVE_REGENERAR_QR, { alumnoId: ID_LUCIA, datos: {} }],
+  ] as const)('un 404 de la mutación de este alumno en «%s» avisa una sola vez', async (accion, clave, variables) => {
+    const { cliente, alNoDisponible } = montar(accion);
+    await fallarCon404(cliente, clave, variables);
+    await waitFor(() => expect(alNoDisponible).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['foto', undefined, { destino: { tipo: 'alumno', id: ID_LUCIA }, imagen: new Blob() }],
+    ['qr', undefined, { alumnoId: ID_LUCIA, datos: {} }],
+    ['foto', ['otra', 'mutacion'], { destino: { tipo: 'alumno', id: ID_LUCIA } }],
+    ['foto', CLAVE_SUBIR_FOTO_DEL_PANEL, { destino: { tipo: 'alumno', id: ID_MARIO }, imagen: new Blob() }],
+    ['foto', CLAVE_SUBIR_FOTO_DEL_PANEL, { destino: { tipo: 'solicitud', id: ID_LUCIA }, imagen: new Blob() }],
+    ['qr', CLAVE_REGENERAR_QR, { alumnoId: ID_MARIO, datos: {} }],
+    ['qr', CLAVE_SUBIR_FOTO_DEL_PANEL, { destino: { tipo: 'alumno', id: ID_LUCIA }, imagen: new Blob() }],
+    ['foto', CLAVE_REGENERAR_QR, { alumnoId: ID_LUCIA, datos: {} }],
+  ] as const)(
+    'en «%s», un 404 de otra mutación (%j, %j) no avisa ni cierra el diálogo',
+    async (accion, clave, variables) => {
+      const { cliente, alNoDisponible } = montar(accion);
+      await fallarCon404(cliente, clave, variables);
+      await new Promise((resolver) => setTimeout(resolver, 30));
+      expect(alNoDisponible).not.toHaveBeenCalled();
+    },
+  );
 });
 
 vi.setConfig({ testTimeout: 20_000 });

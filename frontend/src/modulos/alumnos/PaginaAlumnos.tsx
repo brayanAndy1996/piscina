@@ -1,4 +1,4 @@
-import { ALUMNOS_POR_PAGINA, buscarSolicitudesSchema, type ListaAlumnos } from '@aquagestion/contratos';
+import { ALUMNOS_POR_PAGINA, type ListaAlumnos, textoDeLaListaSchema } from '@aquagestion/contratos';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
@@ -49,23 +49,25 @@ function ContenidoAlumnos() {
   // Lo último que llegó bien: un error al pedir otra página no borra la lista, la deja con un aviso.
   const [ultima, setUltima] = useState<ListaAlumnos | null>(null);
   if (consulta.data && consulta.data !== ultima) setUltima(consulta.data);
-  // Ante un 403 o un 401 no queda ninguna lista a la vista: ni la que TanStack Query conserva de la misma consulta ni la guardada.
+  // El 400 de la API: si solo falla el texto, se dice en su campo y se conservan los filtros; cualquier otro 400 (una dirección manipulada) los reinicia.
+  const falla400 = esErrorDeApi(consulta.error, 400) ? consulta.error : null;
+  const erroresDelCampo = falla400 ? erroresPorCampo(falla400) : [];
+  const errorDelTextoDeLaApi = erroresDelCampo.find((error) => error.campo === 'texto')?.mensaje;
+  const soloFallaElTexto = erroresDelCampo.length > 0 && erroresDelCampo.every((error) => error.campo === 'texto');
+  // Ante un 403 o un 401 no queda ninguna lista a la vista: ni la que TanStack Query conserva de la misma consulta ni la guardada. Con el 400 del
+  // texto tampoco: la lista anterior no es la de esta búsqueda y quedaría bajo el error del campo.
   const sinPermiso = esErrorDeApi(consulta.error, 403);
   const sinAcceso = sinPermiso || esErrorDeApi(consulta.error, 401);
-  const lista = sinAcceso ? null : (consulta.data ?? (consulta.isError ? ultima : null));
+  const lista = sinAcceso || soloFallaElTexto ? null : (consulta.data ?? (consulta.isError ? ultima : null));
   const actualizando = lista !== null && (consulta.isPlaceholderData || (consulta.isFetching && !consulta.isError));
 
   const irA = (siguientes: Filtros, reemplazar = false) =>
     setParametros(aParametros(siguientes), { replace: reemplazar });
 
-  // Una dirección manipulada que la API rechaza (un 400 por un filtro) vuelve a «Todos» y a la página 1; si es el texto, se dice en su campo
-  // (con «Quitar búsqueda» a mano para salir).
-  const falla400 = esErrorDeApi(consulta.error, 400) ? consulta.error : null;
-  const errorDelTextoDeLaApi = falla400
-    ? erroresPorCampo(falla400).find((error) => error.campo === 'texto')?.mensaje
-    : undefined;
+  // Una dirección manipulada que la API rechaza (un 400 por un filtro) vuelve a «Todos» y a la página 1; si solo falla el texto, se dice en su campo
+  // y los filtros se quedan (con «Quitar búsqueda» a mano para salir).
   useEffect(() => {
-    if (!falla400) return;
+    if (!falla400 || soloFallaElTexto) return;
     if (hayFiltros(filtros) || filtros.pagina !== 1) setParametros(aParametros(SIN_FILTROS), { replace: true });
     // Solo reacciona a una falla nueva: `filtros` y `setParametros` cambian con cada vuelta a «Todos».
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,7 +84,7 @@ function ContenidoAlumnos() {
 
   const buscar = (evento: FormEvent) => {
     evento.preventDefault();
-    const validado = buscarSolicitudesSchema.safeParse(texto);
+    const validado = textoDeLaListaSchema.safeParse(texto);
     if (!validado.success) {
       setErrorDelTexto(AYUDA_DE_LA_BUSQUEDA);
       return;
@@ -225,7 +227,7 @@ function ContenidoAlumnos() {
         </div>
       ) : sinPermiso ? (
         <Alerta>No tienes permiso para ver la lista de alumnos.</Alerta>
-      ) : consulta.isError ? (
+      ) : soloFallaElTexto ? null : consulta.isError ? (
         esErrorDeApi(consulta.error, 401) ? null : (
           <div className="space-y-3">
             <Alerta>No se pudo cargar la lista de alumnos. {mensajeGeneral(consulta.error)}</Alerta>

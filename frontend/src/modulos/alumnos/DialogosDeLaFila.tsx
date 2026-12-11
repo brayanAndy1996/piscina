@@ -8,6 +8,7 @@ import { useCarnetDelAlumno } from '../carnet/hooks';
 import { mensajeDeCarnet } from '../carnet/mensajes';
 import { VistaCarnet } from '../carnet/VistaCarnet';
 import { DialogoFoto } from '../foto/DialogoFoto';
+import { CLAVE_SUBIR_FOTO_DEL_PANEL } from '../foto/hooks';
 import { DialogoCambiarHorario } from '../mensualidades/DialogoCambiarHorario';
 import { DialogoRenovar } from '../mensualidades/DialogoRenovar';
 import { HorarioDeLasMatriculas } from '../mensualidades/HorarioDeLasMatriculas';
@@ -15,6 +16,7 @@ import { useHorarioDelAlumno, useOfertaRenovacion } from '../mensualidades/hooks
 import { mensajeDeOferta } from '../mensualidades/mensajes';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { DialogoRegenerarQr } from './DialogoRegenerarQr';
+import { CLAVE_REGENERAR_QR } from './hooks';
 
 /** Las cinco acciones de la fila que abren un diálogo (spec 025a, criterio 18). */
 export type AccionDeLaFila = 'carnet' | 'foto' | 'renovar' | 'horario' | 'qr';
@@ -33,6 +35,19 @@ interface Propiedades {
   alHecho: (aviso: string) => void;
   /** El alumno ya no existe o no es de la academia (404): quien lo usa cierra el diálogo, lo dice y vuelve a pedir la lista. */
   alNoDisponible: () => void;
+}
+
+/** El alumno al que pertenece una mutación de la foto (`destino`) o del QR (`alumnoId`), o `null` si no es de un alumno. */
+function alumnoDeLaMutacion(accion: AccionDeLaFila, variables: unknown): string | null {
+  if (typeof variables !== 'object' || variables === null) return null;
+  if (accion === 'qr')
+    return 'alumnoId' in variables && typeof variables.alumnoId === 'string' ? variables.alumnoId : null;
+  if (!('destino' in variables)) return null;
+  const { destino } = variables;
+  if (typeof destino !== 'object' || destino === null) return null;
+  return 'tipo' in destino && destino.tipo === 'alumno' && 'id' in destino && typeof destino.id === 'string'
+    ? destino.id
+    : null;
 }
 
 /** Avisa una sola vez cuando la consulta del diálogo responde 404. */
@@ -69,13 +84,18 @@ export function DialogosDeLaFila(propiedades: Propiedades) {
   };
 
   // Un 404 al guardar una foto o regenerar el QR (el diálogo ya lo dice con sus palabras): además se cierra y se vuelve a pedir la lista.
+  // Solo cuentan las fallas de la foto o del QR de este alumno: otra mutación de la página (u otro alumno) no cierra el diálogo.
   const fallas = useMutationState({
-    filters: { status: 'error' },
-    select: (mutacion) => ({ error: mutacion.state.error, en: mutacion.state.submittedAt }),
+    filters: { mutationKey: accion === 'qr' ? CLAVE_REGENERAR_QR : CLAVE_SUBIR_FOTO_DEL_PANEL, status: 'error' },
+    select: (mutacion) => ({
+      error: mutacion.state.error,
+      en: mutacion.state.submittedAt,
+      alumno: alumnoDeLaMutacion(accion, mutacion.state.variables),
+    }),
   });
   const noDisponibleAlGuardar =
     (accion === 'foto' || accion === 'qr') &&
-    fallas.some((falla) => falla.en >= abiertoEn && esErrorDeApi(falla.error, 404));
+    fallas.some((falla) => falla.alumno === alumnoId && falla.en >= abiertoEn && esErrorDeApi(falla.error, 404));
   const avisar = useRef(alNoDisponible);
   useEffect(() => {
     avisar.current = alNoDisponible;
