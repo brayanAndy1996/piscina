@@ -54,7 +54,7 @@ Supone k6 (DR-1). Nada de este plan toca `backend/src/`, el esquema, las migraci
   de `scripts/test/carga` en `scripts`), `eslint.config.*` (bloque para `scripts/carga/k6/**`), `package.json` de la raíz
   (cuatro comandos), `scripts/package.json` (librerías de descompresión, DT-12), `.gitignore` (`resultados-carga/` y
   `.herramientas/`), `.env.example` (dos variables comentadas).
-- `.github/workflows/carga.yml` (026b, si P-6).
+- `.github/workflows/carga.yml` (026b, DR-6).
 - `docs/guia-carga.md` y `specs/026-pruebas-de-carga/informes/` (documentador).
 
 ## Diseño

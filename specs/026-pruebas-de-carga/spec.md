@@ -8,7 +8,8 @@
 - **Ruta crítica:** no. La historia solo mide: no cambia reglas de negocio, ni la API, ni el esquema. Se salta los pasos 4
   y 6 del flujo (sin pruebas protegidas ni ataque adversarial). Sí tiene criterios que **protegen** la ruta crítica (no
   relajar límites, no tocar una base real, no sembrar saltándose la RLS), marcados _(guarda)_; los verifica el revisor.
-- **Estado:** borrador (11/12/2026), pendiente de aprobación de Bryan.
+- **Estado:** aprobada por Bryan el 11/12/2026, con todas las preguntas abiertas resueltas según la propuesta (DR-1 a
+  DR-11).
 - **Entregas:** 026a (base de carga, siembra, lanzador, escenario de QR e informe), 026b (resto de escenarios, riesgos y
   recomendación de hosting) y 026c (repetir la medición cuando la 021, la 022 y la 023 estén en `main`). Ver `tasks.md`.
 
@@ -296,7 +297,7 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
     formato del informe sin datos prohibidos (27), la elección del archivo de k6 por sistema y arquitectura y la
     comprobación de su SHA-256 (29) y el método de dimensionamiento (49). Los escenarios de k6 pasan el
     lint, pero ni k6 ni ninguna corrida se ejecutan en `npm test` ni en la integración continua de cada push o PR.
-55. **Workflow manual (026b, si P-6 es sí).** `.github/workflows/carga.yml` solo se dispara con `workflow_dispatch`, con
+55. **Workflow manual (026b, DR-6).** `.github/workflows/carga.yml` solo se dispara con `workflow_dispatch`, con
     PostgreSQL 16 de servicio, instala k6, corre `qr-pico` y `mixto-pico` con un perfil corto y sube el informe como
     artefacto. No corre en push ni en PR.
 56. **Guía.** `docs/guia-carga.md` (pensada primero para Windows) explica instalar k6, preparar la base de carga en Docker o
@@ -418,6 +419,9 @@ Ninguno.
   en el almacén) no se mide aquí porque el almacén de disco local no tiene red.
 - `docs/arquitectura.md` (estructura de carpetas) y `CLAUDE.md` (si se quiere nombrar el arnés) los actualiza el
   orquestador o el documentador al cerrar, no el especificador.
+- Hallazgo del código al especificar: la API no configura `trust proxy`, así que detrás del proxy del hosting toda la
+  instalación comparte los límites de ingreso y de rutas públicas. Se abrió como historia aparte, la **027 · Límite de
+  peticiones detrás del proxy** (decidido por Bryan el 11/12/2026); la 026 no lo resuelve, solo lo mide (criterios 36 y 44).
 
 ## Riesgos aceptados
 
@@ -425,7 +429,7 @@ Ninguno.
   ruidosas. Se acepta porque el objetivo es el orden de magnitud y la capacidad relativa; el informe anota el CPU que usó
   k6 y el margen ×5 cubre el error.
 - **El contenedor de la nube no es el hosting.** Su CPU puede ser distinta o compartida. Se mitiga repitiendo en Windows
-  (criterio 51) y, si se aprueba, en el runner de GitHub (criterio 55), y anotando el modelo de CPU.
+  (criterio 51) y en el runner de GitHub (criterio 55, DR-6), y anotando el modelo de CPU.
 - **Docker Desktop en Windows** hace más lento el disco de PostgreSQL. Se anota en el informe de Windows y no se mezcla
   con el de la nube.
 - **El perfil es una suposición** (P-3). Si Bryan lo cambia, el informe se rehace con `--multiplicador` sin volver a
@@ -440,43 +444,39 @@ Ninguno.
   clientes distintos sin tocar el límite de peticiones. Alternativa descartada: autocannon (npm), que mide bien una sola
   ruta pero no tiene escenarios por etapas, sesiones por usuario ni umbrales por tipo de petición. Los escenarios van en
   JavaScript de k6 dentro del proyecto (`scripts/carga/k6/`); el lanzador, la siembra y el informe, en Node.
+
+Decisiones de Bryan del 11/12/2026, que aprueban la propuesta de cada pregunta abierta tal como estaba escrita. Cada
+DR-n resuelve la P-n del mismo número; las referencias a P-n que quedan en el texto remiten a su DR-n.
+
+- **DR-2 (P-2): metas.** Valen la tabla «Metas», los errores del criterio 43 y la capacidad de al menos ×5 en el servidor
+  recomendado. La meta dura es la del QR: p99 ≤ 1 s en el servidor, para dejar 1 s a la cámara y la red dentro de los 2 s
+  de RNF-02.
+- **DR-3 (P-3): perfil de carga.** Valen los supuestos de la tabla «Perfil de carga supuesto» (15 % de alumnos en la
+  franja pico, 1 o 2 dispositivos de escaneo y PCs de recepción por academia, 60 % Yape o transferencia y 40 % efectivo,
+  hasta 30 primeros ingresos por hora desde el wifi de una academia).
+- **DR-4 (P-4): tamaño y años de datos.** 5 academias de 700, 500, 400, 250 y 150 alumnos con 12 meses de historia, más
+  una corrida extra con 3 academias (1 000, 600 y 400).
+- **DR-5 (P-5): informe versionado.** Los datos crudos no se versionan (`resultados-carga/`, ignorada); el `informe.md`
+  consolidado de cada entrega sí, en `specs/026-pruebas-de-carga/informes/`, sin datos de personas ni del equipo.
+- **DR-6 (P-6): workflow manual.** Sí, en la 026b, solo con `workflow_dispatch`, con un perfil corto (unos 15 minutos) y
+  el informe como artefacto; nunca en push ni en PR (criterio 55).
+- **DR-7 (P-7): no se relaja el límite de peticiones.** La API de carga corre con la configuración de producción y sin
+  variables nuevas (criterios 8 a 10); los clientes distintos se simulan con IPs de origen del rango de loopback
+  (`localIPs` de k6). Relajarlo algún día sería otra historia, con una variable que la API solo acepte sobre una base
+  terminada en `_carga`.
+- **DR-8 (P-8): imágenes de prueba.** Tres, generadas por el arnés: foto de celular de 4000 × 3000 (12 MP) en JPEG de unos
+  3,5 MB; peor caso de 7900 × 5000 (unos 39,5 MP) en JPEG de menos de 5 MB; y captura de Yape de 1080 × 2400 en PNG de
+  alrededor de 1 MB.
+- **DR-9 (P-9): medición en Windows.** Sí, `qr-pico` y `mixto-pico` en la PC de Bryan con PostgreSQL en Docker, una vez
+  en la 026a y otra en la 026b; lo principal se mide en la nube. No bloquea el cierre de la 026a si la PC no está
+  disponible ese día.
+- **DR-10 (P-10): horario del escenario de QR.** Solo en horario de clases de Lima (08:00 a 19:40, de lunes a sábado), con
+  la franja pico sembrada en la franja en curso (criterios 15 y 30), sin tocar el reloj de la API. Se descarta un desfase
+  de reloj por variable, que cambiaría código de la ruta crítica.
+- **DR-11 (P-11): resistencia y pico.** Resistencia de 30 minutos a ×2 y pico súbito de todos los alumnos de la franja en
+  30 s. Una resistencia larga (por ejemplo, 4 horas) se correría una vez en la 026c si Bryan la pide.
 - Las decisiones técnicas menores (DT-1 a DT-15) están en el plan, propuestas para que el orquestador las acepte.
 
 ## Preguntas abiertas
 
-Cada una con la propuesta y el valor provisional con el que se avanza si Bryan no responde aún.
-
-- **P-1. Herramienta.** Resuelta por Bryan el 11/12/2026: k6 (DR-1). Se conserva el número para no mover las referencias.
-- **P-2. Metas.** ¿Valen las de la tabla «Metas», los errores del criterio 43 y la capacidad ×5? **Propuesta:** sí; la dura
-  es el QR (p99 ≤ 1 s en el servidor para dejar 1 s a la cámara y la red dentro de los 2 s de RNF-02). Provisional: la
-  tabla.
-- **P-3. Perfil de carga.** ¿Son realistas los supuestos de la tabla «Perfil de carga supuesto», en especial el 15 % de
-  alumnos en la franja pico, 1 o 2 dispositivos de escaneo y PCs de recepción por academia, el 60 % de Yape o
-  transferencia frente al 40 % de efectivo, y hasta 30 primeros ingresos por hora desde el wifi de una academia?
-  **Propuesta:** los de la tabla. Provisional: la tabla.
-- **P-4. Tamaño de las academias y años de datos.** ¿5 academias de 700, 500, 400, 250 y 150 alumnos y 12 meses de
-  historia? **Propuesta:** sí, y una corrida extra con 3 academias (1 000, 600 y 400) para el caso de 3. Provisional: sí.
-- **P-5. ¿Se versiona el informe?** **Propuesta:** los datos crudos no (en `resultados-carga/`, ignorada); el `informe.md`
-  consolidado de cada entrega sí, en `specs/026-pruebas-de-carga/informes/`, sin datos de personas ni del equipo.
-  Provisional: así.
-- **P-6. ¿Workflow manual en GitHub Actions?** **Propuesta:** sí, en la 026b, solo con `workflow_dispatch`, con un perfil
-  corto (unos 15 minutos) y el informe como artefacto; nunca en push ni en PR. Da una referencia repetible en una máquina
-  conocida. Provisional: sí.
-- **P-7. ¿El entorno de carga puede relajar el límite de peticiones?** **Propuesta: no.** La API de carga corre con la
-  configuración de producción y sin variables nuevas (criterios 8 a 10); los clientes distintos se simulan con IPs de
-  origen distintas del rango de loopback (`localIPs` de k6), que el límite cuenta como en la realidad. Si algún día hiciera
-  falta relajarlo, sería otra historia, con una variable que la API solo acepte sobre una base terminada en `_carga`.
-  Provisional: no.
-- **P-8. Imágenes de prueba.** **Propuesta:** tres, generadas por el arnés: foto de celular de 4000 × 3000 (12 MP) en JPEG
-  de unos 3,5 MB; peor caso de 7900 × 5000 (unos 39,5 MP) en JPEG de menos de 5 MB (el máximo que la API acepta en
-  píxeles y en bytes); y captura de Yape de 1080 × 2400 en PNG de alrededor de 1 MB. Provisional: estas.
-- **P-9. ¿Se mide también en Windows?** **Propuesta:** sí, `qr-pico` y `mixto-pico` en la PC de Bryan con PostgreSQL en
-  Docker, una vez en la 026a y otra en la 026b, como comparación y para comprobar que el arnés funciona allí. Lo principal
-  se mide en la nube. Provisional: sí, sin bloquear el cierre de la 026a si la PC no está disponible ese día.
-- **P-10. Horario del escenario de QR.** La API solo acepta un escaneo durante la clase, con el reloj del sistema.
-  **Propuesta:** correrlo solo en horario de clases de Lima (08:00 a 19:40, de lunes a sábado), con la franja pico sembrada
-  en la franja en curso (criterios 15 y 30), sin tocar el reloj de la API. La alternativa (un desfase de reloj por
-  variable) cambiaría código de la ruta crítica y se descarta. Provisional: así.
-- **P-11. Duración de la resistencia y forma del pico.** **Propuesta:** resistencia de 30 minutos a ×2 y pico súbito de
-  todos los alumnos de la franja en 30 s. Si Bryan quiere una resistencia larga (por ejemplo, 4 horas de una tarde), se
-  corre una vez en la 026c. Provisional: 30 minutos.
+Ninguna pendiente. P-1 a P-11 las resolvió Bryan el 11/12/2026 (DR-1 a DR-11).

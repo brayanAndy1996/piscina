@@ -50,7 +50,7 @@ en cada entrega. Herramienta: k6 (DR-1).
 - [ ] T20 · backend · `backend/carga/medir-tareas.ts` y la opción `--mes-anterior-abierto` de la siembra. (37, 46)
 - [ ] T21 · backend · `mixto.js` con `mixto-pico`, `resistencia` y `estres`; barrido de `--pool` 5, 10 y 20. (38, 45)
 - [ ] T22 · backend · `lib/dimensionamiento.mjs` con pruebas y la sección «Dimensionamiento» del informe. (49, 54)
-- [ ] T23 · backend · `.github/workflows/carga.yml`, solo `workflow_dispatch` (si P-6 es sí). (55)
+- [ ] T23 · backend · `.github/workflows/carga.yml`, solo `workflow_dispatch` (DR-6). (55)
 - [ ] T24 · tester · En la nube: todos los escenarios de la 026b, la corrida extra de 3 academias (P-4) y el informe
       consolidado con hallazgos; suite unitaria, lint y tipos. (32 a 49, 52)
 - [ ] T25 · tester · Instrucciones y acompañamiento para que Bryan corra `qr-pico` y `mixto-pico` en Windows con Docker.
