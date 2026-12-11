@@ -616,7 +616,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
-| 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | 🟨 |
+| 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
 | 024 | Crear una clase en varios días | En parte | ⬜ |
 | 025 | Lista de alumnos con filtros | Sí | ⬜ |
 
@@ -624,7 +624,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 - **023 · Pago por Yape desde recepción y datos de pago al inscribirse.** HU-07 a HU-09, RN-04, RN-28, D-04, D-08,
   **D-34** (cambia la DR-7 de la 007) y **D-35**.
-  - Estado: **023a y 023b terminadas, pendiente unir la 023b a `main`.** La 023a se unió con el PR #51 (11/12/2026); la 023 sigue 🟨 hasta unir la 023b. La spec, en
+  - Estado: **✅ unida a `main`.** La 023a se unió con el PR #51 y la 023b con el PR #52 (11/12/2026). La spec, en
     [`specs/023-yape-recepcion-datos-pago/`](023-yape-recepcion-datos-pago/spec.md), está aprobada desde el 10/12/2026
     (P1 a P8, P-1 como DR-11 y DT-3, aprobados por Bryan ese día). Dos entregas desde esa carpeta:
     - **023a · recepción registra el Yape o la transferencia** (ruta crítica, criterios 1 a 23):
