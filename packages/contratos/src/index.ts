@@ -4,6 +4,7 @@ import { z } from 'zod';
 // al usuario en la web y en `detalles.errores` de la API.
 z.config(z.locales.es());
 
+export { estadoCorreoSchema, type EstadoCorreo } from './correo';
 export { estadoComponenteSchema, respuestaSaludSchema, type RespuestaSalud } from './salud';
 export { detallesValidacionSchema, errorApiSchema, type DetallesValidacion, type ErrorApi } from './error-api';
 export {
