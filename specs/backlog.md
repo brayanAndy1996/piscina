@@ -437,7 +437,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
 | 022 | Logo de la academia | En parte | ⬜ |
-| 023 | Pruebas de carga y dimensionamiento del servidor | No | ⬜ |
+| 024 | Pruebas de carga y dimensionamiento del servidor | No | ⬜ |
 
 ### Notas
 
@@ -612,7 +612,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - El caso de «Registrar asistencia» para un alumno bloqueado pasa a la spec 009.
     - Las pruebas de rol y RLS con `SET ROLE` se saltan en la nube por falta de `CREATEROLE`; corren en la integración continua y en Docker.
 - **022 · Logo de la academia.** DR-10 de la 021: subida de archivos, dirección pública y aislamiento entre academias. Se puede hacer en cualquier momento después de la 021a.
-- **023 · Pruebas de carga y dimensionamiento del servidor.** Pedida por Bryan el 11/12/2026. Hoy no hay ninguna prueba de volumen: el adversarial prueba lógica y seguridad con pocas peticiones simultáneas, y el único requisito de rendimiento es RNF-02 (lectura de QR y check verde en menos de 2 segundos). Objetivo: medir si el sistema aguanta unos 2 000 alumnos repartidos en 3 a 5 academias y sacar cifras para dimensionar el hosting (D-26, 014b). Fuera de la ruta crítica: no cambia reglas de negocio; si descubre fallas, se abren historias aparte.
+- **024 · Pruebas de carga y dimensionamiento del servidor.** Pedida por Bryan el 11/12/2026. Hoy no hay ninguna prueba de volumen: el adversarial prueba lógica y seguridad con pocas peticiones simultáneas, y el único requisito de rendimiento es RNF-02 (lectura de QR y check verde en menos de 2 segundos). Objetivo: medir si el sistema aguanta unos 2 000 alumnos repartidos en 3 a 5 academias y sacar cifras para dimensionar el hosting (D-26, 014b). Fuera de la ruta crítica: no cambia reglas de negocio; si descubre fallas, se abren historias aparte. La numeración es 024 porque la 023 se desarrolla en otra rama; no depende de la 021, la 022 ni la 023, así que se puede especificar y construir en paralelo (D-31). La medición final conviene repetirla cuando esas historias estén unidas a `main`.
   - **Por especificar** (el especificador propone, Bryan aprueba antes de escribir nada): herramienta (`k6` o `autocannon`); escenarios (escaneos de QR al inicio de cada clase, inscripciones y renovaciones de fin de mes, cobros y verificaciones, subida de comprobantes y fotos con `sharp`); datos de prueba inventados; metas de latencia y de errores; dónde corre (fuera de la integración continua normal, por su duración).
   - **Riesgos a medir:** límite de peticiones (`@nestjs/throttler`) frente a varios usuarios de una misma IP; conexiones a PostgreSQL y consultas con RLS bajo carga; tareas programadas con muchas academias; CPU de `sharp`.
   - **Conviene hacerla** antes de contratar el hosting definitivo.
