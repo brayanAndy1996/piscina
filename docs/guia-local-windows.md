@@ -627,12 +627,12 @@ ejemplo del 2 de noviembre de 2026 (ver "Probar la caja del día"). Además, la 
 
 Lo que ves en `/panel` depende del rol:
 
-- **Administrador:** **Solicitudes de inscripción** (cobro y ajuste de monto, ver "Probar el cobro en efectivo, el ajuste y el ticket") y **Nueva inscripción** (ver "Probar la foto y el panel de
+- **Administrador:** **Solicitudes de inscripción** (cobro, registro del Yape o la transferencia y ajuste de monto, ver "Probar el cobro en efectivo, el ajuste y el ticket" y "Probar el pago con Yape o transferencia") y **Nueva inscripción** (ver "Probar la foto y el panel de
   solicitudes"), **Caja** (ver "Probar la caja del día"), **Usuarios** (el personal), **Restablecer contraseña**,
   **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Configuración** (la configuración de la academia, más abajo) y **Planes** y **Clases y horarios** (ver "Probar planes y
   clases"). **Pagos a entrenadores** (ver "Probar los pagos a entrenadores") y **Días de cierre** (ver "Probar los días de cierre"). En **Usuarios** puedes crear, desactivar,
   reactivar y restablecer al personal. No puedes desactivar ni restablecer tu propia cuenta.
-- **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
+- **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo y registra el Yape o la transferencia), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
   **Restablecer contraseña**, solo para alumnos.
 - **Entrenador:** en el inicio, **Tus clases de hoy** y **Cambiar contraseña** (ver "Ver el panel del entrenador"); en el menú, **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno, y **Mis pagos** (ver "Probar los pagos a entrenadores"). Las demás pantallas llegan con sus historias.
 - **Alumno:** en el inicio, su panel (el **Carnet digital**, **Mis datos**, **Mi mensualidad**, **Mi asistencia** y **Mi progreso**, ver "Probar el panel del alumno") y **Cambiar contraseña**; en el menú, **Mi carnet** (ver "Probar el carnet y el QR"), **Mi asistencia** y **Mi nivel**. Las demás pantallas llegan con sus historias.
@@ -1026,7 +1026,7 @@ Las pruebas automáticas de esta historia corren con `npm test` (necesita Postgr
 
 ## Probar el pago con Yape o transferencia
 
-El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona sube el comprobante desde su enlace de seguimiento, y la secretaria o el administrador lo aprueba o lo rechaza en **Pagos por verificar**. Con `npm run dev` encendido:
+El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona sube el comprobante desde su enlace de seguimiento, o recepción lo registra desde **Solicitudes de inscripción** (historia 023a), y la secretaria o el administrador lo aprueba o lo rechaza en **Pagos por verificar**. Con `npm run dev` encendido:
 
 **Ver el comprobante de ejemplo**
 
@@ -1050,9 +1050,15 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 9. Elige el método (**Yape** o **Transferencia bancaria**) y escribe el número de operación, que está en tu comprobante. Deja el monto con el total, pon la fecha de la operación (entre el día de tu solicitud y hoy) y elige una imagen JPG o PNG de hasta 5 MB, de entre 100 y 8000 píxeles por lado. Pulsa **Enviar comprobante**: la solicitud pasa a **Comprobante en revisión** y el cupo sigue reservado.
 10. Si envías un número de operación que ya se usó, la web dice «Ese número de operación ya se registró». Si el monto no es el total, dice «El monto debe ser igual al total a pagar» y lo corrige.
 
+**Registrar el Yape o la transferencia desde recepción** (sin el enlace de seguimiento; historia 023a)
+
+11. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y pulsa **Solicitudes de inscripción**. Busca una tarjeta **Pendiente de pago** o **Pago rechazado**, por ejemplo la que inscribiste desde recepción (ver "Inscribir desde recepción"), y pulsa **Registrar el Yape o la transferencia**. La tarjeta de **AQ-SM0003** ya tiene un comprobante en revisión y no sirve para esto.
+12. En el diálogo **Registrar Yape o transferencia: AQ-…**, elige el **Método de pago**, escribe el **Número de operación**, deja el **Monto pagado (S/)** con el total, pon la **Fecha de la operación** (entre el día de la solicitud y hoy) y elige una imagen JPG o PNG de hasta 5 MB. Pulsa **Registrar comprobante**. Aparece **Comprobante registrado. Queda en Pagos por verificar.**
+13. Ese comprobante aparece en **Pagos por verificar**. Registrarlo no pide caja: funciona aunque la caja de hoy esté cerrada. Para inscribir a la persona, apruébalo allí con la caja de hoy abierta, como en los pasos 3 a 5.
+
 **Datos de pago**
 
-11. En **Configuración** (`/panel/configuracion`), el grupo **Datos de pago** tiene **Número de Yape**, **Titular del Yape**, **Banco de la transferencia**, **Número de cuenta**, **CCI** y **Titular de la cuenta**. Los que dejes vacíos no se muestran al cliente. Si todos lo están, el seguimiento dice «La academia todavía no publicó sus datos de pago en esta página».
+14. En **Configuración** (`/panel/configuracion`), el grupo **Datos de pago** tiene **Número de Yape**, **Titular del Yape**, **Banco de la transferencia**, **Número de cuenta**, **CCI** y **Titular de la cuenta**. Los que dejes vacíos no se muestran al cliente. Si todos lo están, el seguimiento dice «La academia todavía no publicó sus datos de pago en esta página».
 
 **Otras comprobaciones**
 

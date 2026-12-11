@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { error, sesionDe, simularApi } from '../../pruebas-api';
@@ -7,6 +7,7 @@ import { ConfirmacionInscripcion } from './ConfirmacionInscripcion';
 
 // Spec 007a, criterio 34: quien inscribe desde recepción (sesión de ADMIN o SECRETARIA de esta academia) ve, al terminar, el enlace a las
 // solicitudes para cobrar; un cliente sin sesión, o con la sesión de otra academia o de otro rol, no ve nada de eso.
+// Spec 023a, criterio 21: el aviso dice que en las solicitudes se cobra en efectivo o se registra el Yape; el texto del enlace no cambia.
 
 const SOLICITUD = {
   codigo: 'AQ-7F3K9X',
@@ -58,6 +59,16 @@ describe('confirmación de la inscripción desde recepción (criterio 34)', () =
       expect(await screen.findByRole('link', { name: ENLACE })).toHaveAttribute('href', '/panel/solicitudes');
     },
   );
+
+  it('el aviso dice que se cobra en efectivo o se registra el Yape o la transferencia (023a, criterio 21)', async () => {
+    simularApi({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }) });
+    mostrarConfirmacion();
+    const aviso = await screen.findByRole('region', { name: 'Recepción' });
+    expect(aviso).toHaveTextContent(/Inscribiste desde recepción\./);
+    expect(aviso).toHaveTextContent(/cobras en efectivo/);
+    expect(aviso).toHaveTextContent(/registras el Yape o la transferencia/);
+    expect(within(aviso).getByRole('link', { name: ENLACE })).toBeInTheDocument();
+  });
 
   it('un cliente sin sesión no lo ve y sigue viendo su código', async () => {
     const api = simularApi({ 'GET /api/sesion': () => error('NO_AUTENTICADO', 401) });

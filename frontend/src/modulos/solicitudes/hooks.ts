@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useClavesCaja } from '../caja/hooks';
 import { useClavesClases } from '../clases/hooks';
 import { useUsuario } from '../sesion/contexto';
+import { useClavesPagos } from '../pagos/claves';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
 
@@ -80,6 +81,32 @@ export function useCobrarEnEfectivo() {
       return api.cobrarEnEfectivo(entrada);
     },
     onSettled: refrescar,
+  });
+}
+
+/**
+ * Registra el Yape o la transferencia de una solicitud con la imagen del comprobante (023, criterios 1 y 20). Antes confirma que la sesión sigue
+ * siendo la de la página. La clave de idempotencia la pone quien llama y no cambia entre intentos. No toca la caja (el ingreso entra al
+ * aprobar); vuelve a pedir las solicitudes, la ocupación de las clases y la bandeja de pagos pase lo que pase: un 409 significa que lo que se
+ * veía ya no es lo que hay.
+ */
+export function useRegistrarComprobante() {
+  const cliente = useQueryClient();
+  const claves = useClavesSolicitudes();
+  const clavesClases = useClavesClases();
+  const clavesPagos = useClavesPagos();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async (entrada: Parameters<typeof api.registrarComprobante>[0]) => {
+      await confirmarSesion();
+      return api.registrarComprobante(entrada);
+    },
+    onSettled: () =>
+      Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.todas }),
+        cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
+        cliente.invalidateQueries({ queryKey: clavesPagos.pendientes }),
+      ]),
   });
 }
 

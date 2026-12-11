@@ -1250,7 +1250,7 @@ npm ci</code></pre>
   <h3>Qué hace cada opción del menú</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
-    <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
+    <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
     <tr><td>Alumnos y carnets</td><td>Buscar a un alumno por DNI o nombre, ver su carnet, descargarlo en PDF o regenerar su QR.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
@@ -2236,6 +2236,7 @@ npm ci</code></pre>
   <div class="regla"><p>Cada número de operación se puede usar una sola vez. El sistema ignora los espacios, los guiones, los puntos, las mayúsculas y los ceros del principio: «0001-2345» y «12345» son el mismo número. Así nadie puede usar dos veces el mismo comprobante. El número de un pago rechazado sí se puede volver a usar.</p></div>
   <div class="atencion"><p>El monto debe ser igual al total a pagar. Si escribes otro, el sistema lo corrige y avisa «El monto debe ser igual al total a pagar: S/ 120.00. Lo corregimos; revísalo y vuelve a enviar.»</p></div>
   <div class="consejo"><p>Puedes subir el comprobante desde el celular tomando la foto en el momento o eligiendo una captura de tu Yape. Después de enviarlo, la solicitud pasa a «Comprobante en revisión». La secretaria lo revisa en <a href="#pagos">Pagos por verificar</a>.</p></div>
+  <p>Si la persona no tiene su enlace de seguimiento, recepción registra el comprobante desde <a href="#solicitudes">Solicitudes de inscripción</a> (ver «Registrar el Yape o la transferencia»).</p>
 
   <h3>Subir o cambiar la foto del carnet</h3>
   <p>En «Foto del carnet» ves una etiqueta «Foto pendiente» o «Foto cargada». Está disponible mientras la solicitud esté en «Pendiente de pago», «Comprobante en revisión» o «Pago rechazado».</p>
@@ -2265,7 +2266,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="solicitudes">
   <h2><span class="icono">📋</span> Solicitudes de inscripción</h2>
-  <p class="resumen">Es la lista de todo lo que enviaron los clientes. Desde aquí la secretaria cobra en efectivo, aplica códigos, agrega la foto, cancela solicitudes y, si es administrador, ajusta el monto.</p>
+  <p class="resumen">Es la lista de todo lo que enviaron los clientes. Desde aquí la secretaria cobra en efectivo o registra el Yape o la transferencia de quien paga con Yape o transferencia, aplica códigos, agrega la foto, cancela solicitudes y, si es administrador, ajusta el monto.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador (además puede ajustar el monto)</span></div>
   <p>Se abre con <span class="ruta">Menú → Solicitudes de inscripción</span>.</p>
 
@@ -2285,7 +2286,7 @@ npm ci</code></pre>
         <tr><th>Código</th><th>Cliente</th><th>Plan</th><th>Total</th><th>Estado</th></tr>
         <tr><td>AQ-7F3K9X</td><td>Mateo Rojas <span class="m-estado pend">Menor de edad</span></td><td>Plan Delfín 2x</td><td>S/ 120.00</td><td><span class="m-estado pend">Pendiente de pago</span></td></tr>
       </table>
-      <div class="m-fila"><span class="m-boton suave">Cancelar</span> <span class="m-boton suave">Agregar la foto</span> <span class="m-boton suave">Aplicar un código</span> <span class="m-boton suave">Ajustar el monto</span> <span class="m-boton">Cobrar en efectivo</span></div>
+      <div class="m-fila"><span class="m-boton suave">Cancelar</span> <span class="m-boton suave">Agregar la foto</span> <span class="m-boton suave">Aplicar un código</span> <span class="m-boton suave">Ajustar el monto</span> <span class="m-boton">Cobrar en efectivo</span> <span class="m-boton suave">Registrar el Yape o la transferencia</span></div>
     </div>
     <figcaption>Los botones de cada tarjeta dependen del estado de la solicitud. «Ajustar el monto» solo lo ve el administrador.</figcaption>
   </figure>
@@ -2293,9 +2294,9 @@ npm ci</code></pre>
   <h3>Qué botones hay en cada estado</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado de la solicitud</th><th>Botones que aparecen</th></tr>
-    <tr><td>Pendiente de pago</td><td><kbd>Cancelar</kbd>, <kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Ajustar el monto</kbd> (solo administrador), <kbd>Cobrar en efectivo</kbd></td></tr>
+    <tr><td>Pendiente de pago</td><td><kbd>Cancelar</kbd>, <kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Ajustar el monto</kbd> (solo administrador), <kbd>Cobrar en efectivo</kbd> y <kbd>Registrar el Yape o la transferencia</kbd></td></tr>
     <tr><td>Comprobante en revisión</td><td><kbd>Agregar la foto</kbd> y <kbd>Verificar el comprobante</kbd> (lleva a <a href="#pagos">Pagos por verificar</a>)</td></tr>
-    <tr><td>Pago rechazado</td><td><kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd> y <kbd>Cobrar en efectivo</kbd></td></tr>
+    <tr><td>Pago rechazado</td><td><kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Cobrar en efectivo</kbd> y <kbd>Registrar el Yape o la transferencia</kbd></td></tr>
     <tr><td>Pago confirmado</td><td><kbd>Agregar la foto</kbd> e <kbd>Imprimir el ticket</kbd></td></tr>
     <tr><td>Vencida</td><td><kbd>Cancelar</kbd></td></tr>
     <tr><td>Cancelada</td><td>Ninguno: solo se consulta.</td></tr>
@@ -2322,6 +2323,38 @@ npm ci</code></pre>
   <div class="regla"><p>El efectivo se confirma al instante: apenas cobras, la persona pasa de cliente a alumno. Se le crea el usuario (su DNI) con la contraseña inicial igual al DNI, que debe cambiar en el primer ingreso. También se genera su <a href="#carnet">carnet</a>. El cobro entra a la caja abierta de hoy.</p></div>
   <div class="atencion"><p>Esta pantalla no tiene un botón para deshacer un cobro. Revisa la persona y el total antes de pulsar <kbd>Cobrar</kbd>; si te equivocaste, avisa al administrador.</p></div>
   <div class="consejo"><p>Un doble clic no cobra dos veces: cada intento lleva una clave propia y el sistema ignora los repetidos.</p></div>
+
+  <h3>Registrar el Yape o la transferencia</h3>
+  <p>Sirve para quien paga con Yape o transferencia y no puede subir el comprobante desde su enlace de seguimiento. Recepción registra el comprobante aquí y después se aprueba en <a href="#pagos">Pagos por verificar</a>.</p>
+  <ol class="pasos">
+    <li>En una solicitud «Pendiente de pago» o «Pago rechazado», pulsa <kbd>Registrar el Yape o la transferencia</kbd>.</li>
+    <li>Se abre «Registrar Yape o transferencia: AQ-…». Revisa el cliente, el plan y el <strong>Total a pagar</strong> («El precio ya incluye IGV.»). Si tiene descuento, se ven las líneas del descuento.</li>
+    <li>Completa los datos del comprobante: el <strong>Método de pago</strong> (Yape o Transferencia bancaria), el <strong>Número de operación</strong> (el que aparece en el comprobante), el <strong>Monto pagado (S/)</strong>, la <strong>Fecha de la operación</strong> y la <strong>Imagen del comprobante</strong> (cámara o galería), que debe ser JPG o PNG de hasta 5 MB.</li>
+    <li>Pulsa <kbd>Registrar comprobante</kbd>. Aparece «Comprobante registrado. Queda en Pagos por verificar.», con el método, el monto y el número de operación.</li>
+    <li>Pulsa <kbd>Verificar ahora</kbd> para ir a <a href="#pagos">Pagos por verificar</a>, o <kbd>Cerrar</kbd>.</li>
+  </ol>
+  <figure class="maqueta">
+    <div class="maqueta-barra">Menú → Solicitudes de inscripción → Registrar el Yape o la transferencia</div>
+    <div class="maqueta-cuerpo">
+      <h5>Registrar Yape o transferencia: AQ-7F3K9X</h5>
+      <p>Cliente: Mateo Rojas · Plan: Plan Delfín 2x</p>
+      <div class="m-aviso">Total a pagar: S/ 120.00. El precio ya incluye IGV.</div>
+      <div class="m-fila">
+        <label class="m-campo"><span>Método de pago</span><span>Yape</span></label>
+        <label class="m-campo"><span>Número de operación</span><span>12345678</span></label>
+      </div>
+      <div class="m-fila">
+        <label class="m-campo"><span>Monto pagado (S/)</span><span>120.00</span></label>
+        <label class="m-campo"><span>Fecha de la operación</span><span>07/12/2026</span></label>
+      </div>
+      <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Registrar comprobante</span></div>
+    </div>
+    <figcaption>El monto debe ser igual al total a pagar. La fecha de la operación va desde el día en que se creó la solicitud hasta hoy.</figcaption>
+  </figure>
+  <div class="regla"><p>El comprobante no pide caja: se puede registrar aunque la caja esté cerrada. Queda en <strong>Pagos por verificar</strong> y el cupo sigue reservado mientras se revisa. Para inscribir a la persona, aprueba el pago allí con la <a href="#caja">caja</a> de hoy abierta: en ese momento el ingreso entra a la caja, se le crea su cuenta de alumno y su <a href="#carnet">carnet</a>.</p></div>
+  <div class="atencion"><p>Registrar el comprobante no lo aprueba. Hasta que alguien lo apruebe en <a href="#pagos">Pagos por verificar</a>, la persona no es alumna y no tiene carnet.</p></div>
+  <div class="regla"><p>El botón no aparece en las solicitudes <strong>Vencidas</strong> ni en las <strong>Canceladas</strong>. Si la reserva vence o alguien cancela la solicitud mientras el diálogo está abierto, la web lo dice («venció la reserva» o «se canceló») y la persona debe volver a inscribirse. Tampoco se registra si el DNI de la persona es de alguien del personal de la academia: consulta con el administrador.</p></div>
+  <div class="consejo"><p>Un doble clic en <kbd>Registrar comprobante</kbd> no registra dos veces. Si un reintento llega cuando el comprobante ya estaba registrado, la pantalla dice «Este comprobante ya estaba registrado con la misma clave: no se registró otra vez.».</p></div>
 
   <h3>Aplicar o quitar un código de descuento</h3>
   <ol class="pasos">
@@ -2369,12 +2402,18 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud ya no se puede cobrar: venció o se canceló. La persona debe volver a inscribirse.»?</summary><div><p>La reserva terminó o alguien la canceló. Pide a la persona que llene el formulario otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Hay un comprobante en revisión: apruébalo o recházalo antes de cobrar.»?</summary><div><p>El cliente ya mandó un comprobante de Yape o transferencia. Resuélvelo primero en <a href="#pagos">Pagos por verificar</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya no hay cupo en alguna de las clases de esta solicitud.»?</summary><div><p>La solicitud estaba rechazada o vencida y alguien tomó el cupo. Busca otro horario con el cliente y créale una solicitud nueva.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Ya existe un usuario de la academia con el DNI de esta persona.»?</summary><div><p>Ese DNI ya es de otro usuario (por ejemplo, de una persona del personal). El sistema no deja crear al alumno. Consulta con el administrador antes de cobrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya existe un usuario de la academia con el DNI de esta persona.»?</summary><div><p>Ese DNI ya es de otro usuario (por ejemplo, de una persona del personal). El sistema no deja crear al alumno ni registrar su pago. Consulta con el administrador antes de cobrar o de registrar el pago.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Solo el administrador puede ajustar el monto.»?</summary><div><p>Tu rol no tiene ese permiso. Pídele al administrador que haga el ajuste.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El monto ajustado debe ser un número entero de soles, de 1 a 99999.»?</summary><div><p>Escribe solo números enteros, sin decimales, ceros al inicio ni el símbolo S/. El ajuste a S/ 0 no existe.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud ya no se puede cancelar: ya no está esperando el pago.»?</summary><div><p>Mientras mirabas, la solicitud cambió (por ejemplo, ya se pagó). La lista se actualiza sola.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La solicitud ya no existe o no es de tu academia.»?</summary><div><p>La lista estaba desactualizada. Se actualiza sola; revisa de nuevo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese código no aplica al plan elegido.»?</summary><div><p>El código no sirve para ese plan. Otros avisos: «Ese código no existe. Revisa que esté bien escrito.», «Ese código está fuera de su fecha de vigencia.», «Ese código ya no tiene usos disponibles.» y «Este alumno ya usó ese código el máximo de veces.»</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese número de operación ya se registró. Revisa el número del comprobante.»?</summary><div><p>Ese número ya está en otro pago abierto del mismo método, pendiente de verificar. Los espacios, los guiones, las mayúsculas y los ceros al inicio no lo hacen distinto. Revisa el número en el comprobante. Un número de un pago rechazado sí se puede volver a usar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El monto debe ser igual al total de la solicitud: ahora es S/ …»?</summary><div><p>El total cambió mientras el diálogo estaba abierto, porque le aplicaron un código o un ajuste. El diálogo ya muestra el total nuevo: revísalo con el cliente y vuelve a registrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya hay un comprobante en revisión: apruébalo o recházalo en «Pagos por verificar».»?</summary><div><p>La solicitud ya tiene un comprobante pendiente de revisión. Resuélvelo primero en <a href="#pagos">Pagos por verificar</a>; después, si hace falta, registra el otro.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La imagen pesa más de 5 MB. Elige una más liviana.» o «No pudimos usar esa imagen…»?</summary><div><p>La foto debe ser JPG o PNG de hasta 5 MB, y tener entre 100 y 8000 píxeles por lado. Elige otra captura del comprobante.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Esta solicitud se canceló.» o «…venció la reserva.» al registrar?</summary><div><p>La reserva terminó o alguien canceló la solicitud. No se registra el comprobante: la persona debe volver a inscribirse.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese comprobante ya se había registrado con otros datos.»?</summary><div><p>Ya se intentó registrar ese comprobante con datos distintos. Revisa en <a href="#pagos">Pagos por verificar</a> cómo quedó antes de volver a registrarlo.</p></div></details>
   <details class="faq"><summary>¿Por qué no veo la solicitud que busco?</summary><div><p>Revisa el filtro: las solicitudes vencidas, canceladas y confirmadas no salen en «Activas». Prueba con <kbd>Todas</kbd>.</p></div></details>
 
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
@@ -2384,7 +2423,7 @@ npm ci</code></pre>
   <h2><span class="icono">💳</span> Verificación de pagos</h2>
   <p class="resumen">Es la bandeja donde la secretaria revisa los comprobantes de Yape y transferencia. Compara la imagen y el número de operación con su Yape o su banco, y aprueba o rechaza cada pago.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador</span></div>
-  <p>Se abre con <span class="ruta">Menú → Pagos por verificar</span>. Muestra los comprobantes de las inscripciones, y también los de renovaciones y de clases particulares que registró recepción.</p>
+  <p>Se abre con <span class="ruta">Menú → Pagos por verificar</span>. Muestra los comprobantes de las inscripciones (también los que recepción registró desde Solicitudes) y los de renovaciones y de clases particulares que registró recepción.</p>
 
   <h3>Revisar la bandeja</h3>
   <ol class="pasos">
@@ -2435,7 +2474,7 @@ npm ci</code></pre>
     </div>
     <figcaption>Antes de aprobar, comprueba que el dinero llegó. Si no hay caja abierta, el botón queda desactivado y aparece «Abre la caja antes de aprobar el pago.»</figcaption>
   </figure>
-  <div class="regla"><p>Un Yape o una transferencia enviados por la web se registran sin caja, porque el cliente los puede mandar a cualquier hora. Entran a la <strong>caja que esté abierta en el momento en que apruebas</strong>, con su método (Yape o Transferencia). Por eso no suman al efectivo esperado del cierre. Si no hay caja abierta, no puedes aprobar. Mira <a href="#caja">Caja</a>.</p></div>
+  <div class="regla"><p>Un Yape o una transferencia enviados por la web, o registrados por recepción desde Solicitudes, se registran sin caja, porque el comprobante puede llegar a cualquier hora. Entran a la <strong>caja que esté abierta en el momento en que apruebas</strong>, con su método (Yape o Transferencia). Por eso no suman al efectivo esperado del cierre. Si no hay caja abierta, no puedes aprobar. Mira <a href="#caja">Caja</a>.</p></div>
   <div class="regla"><p>Al aprobar una inscripción, la persona pasa de cliente a alumno: se le crea su usuario (su DNI, con contraseña inicial igual al DNI y cambio obligatorio al entrar) y se genera su <a href="#carnet">carnet</a>. Si el pago es una renovación, la mensualidad queda vigente; si es una clase particular, la clase queda pagada y no se crea ningún usuario.</p></div>
   <div class="atencion"><p>Aprobar no se deshace. Verifica bien antes: un pago aprobado ya es dinero en la caja y un alumno con carnet.</p></div>
 
@@ -2447,7 +2486,7 @@ npm ci</code></pre>
   </ol>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Tipo de pago</th><th>Qué pasa al rechazarlo</th></tr>
-    <tr><td>Inscripción</td><td>El cliente ve el motivo en su <a href="#seguimiento">seguimiento</a> y en el correo, si registró uno. Se libera el cupo. Puede enviar otro comprobante o pagar en recepción mientras el mes siga abierto.</td></tr>
+    <tr><td>Inscripción</td><td>El cliente ve el motivo en su <a href="#seguimiento">seguimiento</a> y en el correo, si registró uno. Se libera el cupo. Puede enviar otro comprobante o pagar en recepción (en efectivo, o con un Yape o una transferencia que recepción registre desde Solicitudes) mientras el mes siga abierto.</td></tr>
     <tr><td>Renovación</td><td>La renovación queda cancelada y se libera el cupo. El motivo va en el correo al alumno (y a su apoderado, si es menor). Se puede registrar otra renovación del mismo mes.</td></tr>
     <tr><td>Clase particular</td><td>La clase vuelve a «Por cobrar» con el motivo. Se puede cobrar de nuevo, en efectivo o con otro comprobante. No se envía correo.</td></tr>
   </table></div>

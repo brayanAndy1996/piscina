@@ -612,6 +612,74 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - Las pruebas de rol y RLS con `SET ROLE` se saltan en la nube por falta de `CREATEROLE`; corren en la integración continua y en Docker.
 - **022 · Logo de la academia.** DR-10 de la 021: subida de archivos, dirección pública y aislamiento entre academias. Se puede hacer en cualquier momento después de la 021a.
 
+## Mejoras posteriores al MVP de recepción
+
+| N.º | Historia | Ruta crítica | Estado |
+| --- | --- | --- | --- |
+| 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | 🟨 |
+| 024 | Crear una clase en varios días | En parte | ⬜ |
+| 025 | Lista de alumnos con filtros | Sí | ⬜ |
+
+### Notas
+
+- **023 · Pago por Yape desde recepción y datos de pago al inscribirse.** HU-07 a HU-09, RN-04, RN-28, D-04, D-08,
+  **D-34** (cambia la DR-7 de la 007) y **D-35**.
+  - Estado: **023a construida el 11/12/2026, en PR; 023b pendiente.** La 023 sigue 🟨 hasta unir la 023b. La spec, en
+    [`specs/023-yape-recepcion-datos-pago/`](023-yape-recepcion-datos-pago/spec.md), está aprobada desde el 10/12/2026
+    (P1 a P8, P-1 como DR-11 y DT-3, aprobados por Bryan ese día). Dos entregas desde esa carpeta:
+    - **023a · recepción registra el Yape o la transferencia** (ruta crítica, criterios 1 a 23):
+      `PUT /api/solicitudes/{id}/comprobante` con la foto, pendiente en «Pagos por verificar», mismas reglas que el
+      comprobante del enlace; la bandeja y la aprobación no cambian. Ronda adversarial 1 (10/12/2026, [`rondas.md`](023-yape-recepcion-datos-pago/rondas.md)): sin fallas críticas ni altas; no se abre otra ronda (D-31). Suite completa: Vitest 27 924 (27 828 pasan, 0 fallan, 96 saltadas por Windows y por CREATEROLE/superusuario en la nube); E2E 654, con 6 fallas de axe en `diseno.spec.ts` (021b-1, solicitudes) por el nombre accesible del botón nuevo, corregidas en `fc86808` y comprobadas (102 de 102 en ese bloque; la E2E de la 023 y la de descuentos pasan); lint, formato, tipos y pruebas protegidas intactas.
+    - **023b · datos de pago al inscribirse y búsqueda** (en parte, criterios 24 a 38): WhatsApp de la academia en
+      Datos de pago, enlace `wa.me` con el mensaje ya escrito, datos de pago en la confirmación, el seguimiento y el
+      correo, aclaración de la foto del formulario y búsqueda por código, DNI o nombre en Solicitudes. Pendiente.
+  - **DR-11 (antes P-1):** si el cliente tiene el DNI de un usuario del personal, el registro de recepción responde 409
+    `DNI_DEL_PERSONAL` sin escribir; el comprobante público no cambia. Relacionada con la R2-1 de la 007b, que sigue
+    pendiente para el enlace.
+  - **Deuda de la 023a** (ronda 1 del ataque, 10/12/2026, y revisión; las medias y las bajas no abren ronda, D-31):
+    - **R1-1 (baja).** Dos cabeceras `X-Pago-Datos` que Node une con «, » y forman un JSON válido se aceptan (201); el criterio 5 pide 400. Igual en la ruta pública de la 007b (deuda heredada). Arreglo: contar las apariciones con `req.headersDistinct` o `rawHeaders`.
+    - **R1-2 (baja).** Si un reintento con la misma clave responde 200 con el pago ya `CONFIRMADO` o `RECHAZADO`, el diálogo sigue diciendo «Queda en Pagos por verificar». Arreglo: mostrar el estado real del pago.
+    - **R1-3 (baja).** La fecha por omisión y la máxima del diálogo salen del reloj del navegador, no de la API (como en `DialogoCobrarClase`, `DialogoRenovar` y `useHoyEnLima` de caja). La API sigue decidiendo bien.
+    - **Observación heredada:** un total de exactamente S/ 100000.00 no se puede registrar por comprobante (`montoSchema`).
+    - **Comentario desactualizado:** `backend/src/modulos/pagos/comprobante-recepcion.service.ts`, línea 192, dice que una cabecera `X-Pago-Datos` repetida da 400; R1-1 muestra que no siempre. Ajustarlo al saldar R1-1.
+    - **Rama sin prueba:** en `frontend/src/modulos/solicitudes/DialogoRegistrarComprobante.tsx`, la rama `puedeVerificar=false` no tiene prueba; hoy no se alcanza.
+    - **Duplicación (DT-2):** la lógica del comprobante está repetida en `backend/src/modulos/pagos/comprobante.service.ts` y en la 016a. Refactorizar en una historia propia.
+- **024 · Crear una clase en varios días.** HU-17, RN-09 a RN-11. En parte: el aforo (de 20 a 50) y el aislamiento entre
+  academias; la pantalla no lo es.
+  - Decidido por Bryan el 10/12/2026 (P15), punto de partida del especificador:
+    - endpoint nuevo `POST /api/clases/lote` con `diasSemana[]` (de 1 a 7, sin repetidos) y los demás datos de la clase;
+    - crea **una clase independiente por día**, con la misma hora para todas y una sola hora a la vez;
+    - **todo o nada**, en una sola transacción: si un día choca, responde 409 nombrando ese día
+      (`detalles: { diaSemana }`) y no crea ninguna;
+    - solo al crear: editar sigue siendo clase por clase;
+    - auditoría `CLASE_CREADA` por cada clase creada;
+    - `POST /api/clases` (un solo día) queda intacto.
+- **025 · Lista de alumnos con filtros.** HU-13 (hoy, la pantalla «Alumnos y carnets»), matriz 2.1, RN-18 a RN-21,
+  D-23, D-29, **D-35**. Ruta crítica: permisos, datos de
+  menores y aislamiento.
+  - Decidido por Bryan el 10/12/2026 (P9 a P14), punto de partida del especificador:
+    - **P9, filtros:** búsqueda por DNI o nombre, estado del alumno, nivel, clase u horario, estado de la mensualidad
+      (vigente, por vencer o vencida) y con o sin foto; 50 por página, ordenada por apellidos.
+    - **P10:** la lista no muestra el DNI (se puede buscar por DNI).
+    - **P11:** sin exportar a Excel (Fase 3).
+    - **P12:** reemplaza la pantalla «Alumnos y carnets»; `POST /api/alumnos/buscar` se queda, porque lo usa la
+      asistencia y lo fijan pruebas protegidas.
+    - **P13:** menú «Acciones» por fila, con cinco acciones en diálogo (ver carnet, foto, renovar, cambiar horario y
+      regenerar QR); el resto enlaza a su sección en `/panel/alumnos/:id`; las acciones se ocultan según los permisos.
+    - **P14:** «desactivar alumno» no existe y no entra en esta historia.
+    - Acceso: administrador y secretaria (`VER_CARNET` con alcance `TODO`); el Superadmin no (D-29); aislamiento con RLS
+      (D-23).
+    - **P16, alumnos de una clase:** en Clases, cada clase tiene «Ver alumnos (N)», que abre esta lista filtrada por esa
+      clase (mismas columnas y acciones). Muestra a los inscritos del mes en curso con matrícula vigente y a los que
+      tienen el cupo reservado con pago pendiente, marcados «Pago pendiente»; se puede cambiar al mes siguiente.
+      Administrador y secretaria.
+    - **P16, entrenador:** desde «Mi horario», el entrenador ve la lista de alumnos de **sus** clases (alcance
+      `SUS_ALUMNOS`/`SUS_CLASES`): nombre, nivel y asistencia del día, sin datos médicos ni del apoderado, y nunca alumnos
+      de clases de otro entrenador.
+    - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
+      y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
+      3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
+
 ## Después del MVP
 
 - **Fase 3:** reportes exportables, dashboard, asistencia de entrenadores (D-02) y auditoría avanzada.
