@@ -27,6 +27,27 @@ describe('consultaListaAlumnosSchema (025a)', () => {
     expect(consultaListaAlumnosSchema.safeParse({ texto: 'ñ'.repeat(61) }).success).toBe(false);
   });
 
+  it.each([
+    ['dos espacios de ancho cero', '\u200b\u200b'],
+    ['una letra y un espacio de ancho cero', 'a\u200b'],
+    ['dos patrones Braille en blanco', '\u2800\u2800'],
+    ['una letra y un control bidireccional', 'a\u202e'],
+    ['una letra y una marca de dirección', 'a\u200e'],
+    ['una letra y una letra Hangul en blanco', 'a\u3164'],
+    ['una letra y un guion blando', 'a\u00ad'],
+    ['una sola letra con tilde en NFC', '\u00e1'],
+    ['una sola letra con tilde en NFD', 'a\u0301'],
+  ])('criterio 11: %s no tiene 2 caracteres visibles y se rechaza, con el error en texto', (_nombre, texto) => {
+    const resultado = consultaListaAlumnosSchema.safeParse({ texto });
+
+    expect(resultado.success).toBe(false);
+    expect((resultado.error?.issues ?? []).map((problema) => problema.path.join('.'))).toContain('texto');
+  });
+
+  it('criterio 11: dos letras visibles con un carácter invisible entre ellas se aceptan', () => {
+    expect(consultaListaAlumnosSchema.safeParse({ texto: 'a\u200bb' }).success).toBe(true);
+  });
+
   it('criterio 8: los extremos de la página y las constantes', () => {
     expect(ALUMNOS_POR_PAGINA).toBe(50);
     expect(PAGINA_MAXIMA_LISTA).toBe(10000);

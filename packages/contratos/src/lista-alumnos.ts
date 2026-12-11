@@ -3,7 +3,7 @@ import { estadoConCarnetSchema } from './carnet';
 import { diaSemanaSchema, nivelNatacionSchema } from './horario';
 import { mesSchema } from './inscripcion';
 import { ESTADOS_MENSUALIDAD, estadoMensualidadSchema } from './mensualidades';
-import { buscarSolicitudesSchema } from './solicitudes';
+import { textoVisibleSchema } from './texto';
 
 /**
  * La lista de alumnos de recepción (spec 025a, criterios 1, 4 y 8 a 14; HU-13, RN-05, D-35). `POST /api/alumnos/lista`: los filtros viajan en el cuerpo y
@@ -30,12 +30,27 @@ const paginaSchema = z
   .min(1, 'La página debe ser 1 o mayor.')
   .max(PAGINA_MAXIMA_LISTA, `La página debe ser ${PAGINA_MAXIMA_LISTA} o menor.`);
 
+const textoBuscadoSchema = textoVisibleSchema({ sujeto: 'La búsqueda', min: 2, max: 60, visibles: 2 });
+
+/**
+ * El texto de la búsqueda (criterio 11): se recorta; vacío o solo espacios no filtra y vale `undefined`; si no, de 2 a 60 caracteres con al menos 2 visibles
+ * (`textoVisibleSchema`: sin controles, sin caracteres de dirección del texto y sin caracteres que se ven en blanco). Cualquier otra cosa es un error en `texto`.
+ */
+export const textoDeLaListaSchema = z.string('La búsqueda debe ser un texto.').transform((texto, contexto) => {
+  const recortado = texto.trim();
+  if (recortado === '') return undefined;
+  const resultado = textoBuscadoSchema.safeParse(recortado);
+  if (resultado.success) return resultado.data;
+  for (const problema of resultado.error.issues) contexto.addIssue({ code: 'custom', message: problema.message });
+  return z.NEVER;
+});
+
 /**
  * El cuerpo de `POST /api/alumnos/lista` (criterios 8 y 11 a 14). Estricto: una clave que no es del contrato (`academiaId`, `dni`, `porPagina`…) es un
- * error y no se ignora. `texto` es el de la búsqueda de solicitudes (023b): recortado, vacío no filtra, de 2 a 60 caracteres y sin controles.
+ * error y no se ignora. `texto` es `textoDeLaListaSchema`: recortado, vacío no filtra, de 2 a 60 caracteres con 2 visibles y sin controles.
  */
 export const consultaListaAlumnosSchema = z.strictObject({
-  texto: buscarSolicitudesSchema.optional(),
+  texto: textoDeLaListaSchema.optional(),
   estado: estadoConCarnetSchema.optional(),
   nivel: nivelNatacionSchema.optional(),
   conFoto: z.boolean('conFoto debe ser verdadero o falso.').optional(),

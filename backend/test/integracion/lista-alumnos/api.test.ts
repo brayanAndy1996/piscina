@@ -384,15 +384,26 @@ describe('la lista de alumnos (025a)', () => {
       expect(await totalDe({ texto: '' })).toBe(5);
     });
 
-    it.each([['a'], ['x'.repeat(61)], ['ab\ncd'], [12345678], [null]])(
-      'criterio 11: texto %j responde 400 con el campo texto',
-      async (texto) => {
-        const respuesta = await pedir({ texto });
+    it.each([
+      ['a'],
+      ['x'.repeat(61)],
+      ['ab\ncd'],
+      [12345678],
+      [null],
+      ['\u200b\u200b'],
+      ['a\u200b'],
+      ['\u2800\u2800'],
+      ['a\u202e'],
+      ['a\u200e'],
+      ['a\u3164'],
+      ['a\u00ad'],
+      ['\u00e1'],
+    ])('criterio 11: texto %j responde 400 con el campo texto', async (texto) => {
+      const respuesta = await pedir({ texto });
 
-        expect([respuesta.status, respuesta.body?.['codigo']]).toEqual([400, 'SOLICITUD_INVALIDA']);
-        expect(JSON.stringify(respuesta.body)).toContain('texto');
-      },
-    );
+      expect([respuesta.status, respuesta.body?.['codigo']]).toEqual([400, 'SOLICITUD_INVALIDA']);
+      expect(JSON.stringify(respuesta.body)).toContain('texto');
+    });
 
     it('criterio 12: estado, nivel y foto filtran cada uno (INACTIVO sale en la lista y CLIENTE no es un valor)', async () => {
       expect(await idsDe({ estado: 'ALUMNO_VENCIDO' })).toEqual([ids['luis']]);

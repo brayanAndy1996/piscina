@@ -870,6 +870,7 @@ export {
   filtroDeMensualidadSchema,
   listaAlumnosSchema,
   PAGINA_MAXIMA_LISTA,
+  textoDeLaListaSchema,
   type AlumnoDeLaLista,
   type ClaseDeLaLista,
   type ConsultaListaAlumnos,
