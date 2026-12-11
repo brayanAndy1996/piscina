@@ -25,6 +25,7 @@ import { mapaDeResumen, ESTADISTICAS } from './lib/resumen.js';
 import { ingresar, iniciarSesion, sesionDelUsuarioVirtual } from './lib/sesion.js';
 import { alAzar, BASE, ESCENARIO, intercalar, MINUTOS } from './lib/comun.js';
 import { escanear } from './lib/escaneo.js';
+import { franjaDelTramo, indiceDeRenovacion, parte } from './lib/reparto.js';
 import {
   capturaComoFotoDelPanel,
   CONTADORES_DE_SUBIDAS,
@@ -61,11 +62,6 @@ const tramoIngresos = new Counter('ingresos_del_goteo');
 /** Las inscripciones que ya hizo este usuario virtual (cada uno tiene su IP y su propio límite). */
 let inscripcionesDeEsteVu = 0;
 
-/** La parte `i` de `n` de una lista: cada tramo renueva a sus propios alumnos. */
-function parte(lista, i, n) {
-  return lista.slice(Math.floor((lista.length * i) / n), Math.floor((lista.length * (i + 1)) / n));
-}
-
 function escenarios() {
   const todos = {};
   TRAMOS.forEach((tramo, i) => {
@@ -92,16 +88,22 @@ function escenarios() {
       maxVUs: 12,
       ...comunes,
     };
-    if (QR_DISPONIBLE && franja.length > 0) {
+    // El goteo de QR (criterio 47). Cada tramo escanea a sus propios alumnos de la franja (ninguno se repite entre tramos): todos los escaneos son
+    // asistencias nuevas (201) y la latencia del tramo base y la de los tramos con subidas se comparan entre respuestas del mismo tipo. Si se
+    // recorriera la misma franja en cada tramo, el base daría los 201 y los demás solo 409 «ya marcada», que no cuestan lo mismo. Cada tramo da tantos
+    // escaneos como alumnos le tocan, repartidos en toda su duración.
+    const alumnosDelQr = franjaDelTramo(franja, i, TRAMOS.length).length;
+    if (QR_DISPONIBLE && alumnosDelQr > 0) {
       todos[`qr_${etiquetaDe(tramo)}`] = {
         executor: 'constant-arrival-rate',
         exec: 'goteoDeQr',
-        rate: SEGUNDOS_DEL_TRAMO,
+        rate: alumnosDelQr,
         timeUnit: `${SEGUNDOS_DEL_TRAMO}s`,
         duration: `${SEGUNDOS_DEL_TRAMO}s`,
         preAllocatedVUs: 5,
         maxVUs: 30,
         ...comunes,
+        env: { PARTE: String(i) },
       };
     }
   });
@@ -188,9 +190,11 @@ function inscripcionPublica(academia, conComprobante) {
 }
 
 /** El comprobante de la renovación de un alumno sin mensualidad (queda pendiente), si todavía quedan de este tramo. Devuelve `true` si lo subió. */
-function comprobanteDeRenovacion(datos, imagen, indice) {
+function comprobanteDeRenovacion(datos, imagen, turno) {
   const lista = parte(vencidos, Number(__ENV.PARTE || 0), TRAMOS.length);
-  if (indice >= lista.length) return false;
+  // Cada turno tiene su propio alumno (los pares y los impares no comparten): un alumno no se renueva dos veces en el mes (409).
+  const indice = indiceDeRenovacion(turno, lista.length);
+  if (indice < 0) return false;
   const { academia, elemento: alumno } = lista[indice];
   return (
     renovar({
@@ -220,9 +224,9 @@ export function subirImagen(datos) {
   if (imagen.tipo === 'image/png') {
     // La captura de Yape es un comprobante: la mitad de una renovación, la otra mitad de una inscripción pública (y cada una cae en la otra si se agota).
     const deRenovacion = turno % 2 === 0;
-    if (deRenovacion && comprobanteDeRenovacion(datos, imagen, Math.floor(turno / 2))) return;
+    if (deRenovacion && comprobanteDeRenovacion(datos, imagen, turno)) return;
     if (inscripcionPublica(academia, true)) return;
-    if (!deRenovacion && comprobanteDeRenovacion(datos, imagen, Math.floor(turno / 2))) return;
+    if (!deRenovacion && comprobanteDeRenovacion(datos, imagen, turno)) return;
     capturaComoFotoDelPanel.add(1, { academia });
     subirFotoDelPanel({ cookie: sesion.secretaria, academia, alumno: alAzar(vigentes[academia]), imagen, etiquetas });
     return;
@@ -251,8 +255,10 @@ export function goteoDeIngresos() {
 }
 
 export function goteoDeQr(datos) {
+  const lista = franjaDelTramo(franja, Number(__ENV.PARTE || 0), TRAMOS.length);
   const indice = exec.scenario.iterationInTest;
-  const { academia, elemento: alumno } = franja[indice % franja.length];
+  if (indice >= lista.length) return;
+  const { academia, elemento: alumno } = lista[indice];
   escanear({
     cookie: datos.sesiones[academia].secretaria,
     academia,

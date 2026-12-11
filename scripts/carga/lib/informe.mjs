@@ -9,6 +9,13 @@ export const CODIGO_NO_CUMPLE = 1;
 export const CODIGO_INVALIDA = 2;
 
 const MB = 1024 * 1024;
+
+/**
+ * Las peticiones mínimas de un tipo en un escalón del estrés para juzgarlo (DT-36): con menos, un p95 o un p99 no es una medida (el QR tiene un tope de
+ * peticiones, porque cada alumno de la franja se escanea una vez, y desde ×3 se agota en segundos). Ese tipo no rompe el escalón y el informe dice «muestras
+ * insuficientes». El valor viene de `metas.json` (`estres.muestrasMinimasPorTipoEnEscalon`); este es el de respaldo.
+ */
+export const MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON = 100;
 const redondear = (numero, decimales = 1) => {
   const factor = 10 ** decimales;
   return Math.round(numero * factor) / factor;
@@ -193,6 +200,7 @@ export function resumirK6(resumen, metas) {
   }
   // Los escalones del estrés (`http_req_duration{tipo:qr,escalon:x5}`): el veredicto de cada tipo en cada escalón.
   const porEscalon = {};
+  const minimoDeMuestras = metas.estres?.muestrasMinimasPorTipoEnEscalon ?? MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON;
   for (const nombre of Object.keys(resumen.metricas ?? {})) {
     const coincidencia = /^http_req_duration\{tipo:([a-z]+),escalon:x(\d+)\}$/.exec(nombre);
     if (!coincidencia) continue;
@@ -205,14 +213,23 @@ export function resumirK6(resumen, metas) {
     const p99 = valor(resumen, nombre, 'p(99)');
     const inesperados = valor(resumen, `http_req_failed{tipo:${tipo},escalon:x${multiplicador}}`, 'rate') ?? 0;
     const maximoDeInesperados = metas.errores.tasaDeInesperadosMaxima;
+    // Si k6 cortó la corrida en este escalón por una meta de este tipo, el escalón rompe aunque tenga pocas peticiones: la corrida ya se cortó ahí.
+    const cortadoPorK6 = [nombre, `http_req_failed{tipo:${tipo},escalon:x${multiplicador}}`].some((m) =>
+      Object.values(resumen.metricas?.[m]?.umbrales ?? {}).some((ok) => ok === false),
+    );
+    // Con pocas peticiones el tipo no se juzga y no rompe el escalón (ni por la latencia ni por los errores: con una decena de peticiones, una sola vale un 10 %).
+    const muestrasInsuficientes = n < minimoDeMuestras && !cortadoPorK6;
     // Qué meta rompe y con qué valor (el dato de capacidad del escalón que rompe).
     const causas = [];
-    if (meta && !(p95 <= meta.p95)) causas.push(`p95 de ${tipo}: ${redondear(p95)} ms (meta ≤ ${meta.p95} ms)`);
-    if (meta && !(p99 <= meta.p99)) causas.push(`p99 de ${tipo}: ${redondear(p99)} ms (meta ≤ ${meta.p99} ms)`);
-    if (!(inesperados <= maximoDeInesperados)) {
-      causas.push(
-        `respuestas inesperadas de ${tipo}: ${redondear(inesperados * 100, 2)} % (meta ≤ ${redondear(maximoDeInesperados * 100, 2)} %)`,
-      );
+    if (!muestrasInsuficientes) {
+      if (meta && !(p95 <= meta.p95)) causas.push(`p95 de ${tipo}: ${redondear(p95)} ms (meta ≤ ${meta.p95} ms)`);
+      if (meta && !(p99 <= meta.p99)) causas.push(`p99 de ${tipo}: ${redondear(p99)} ms (meta ≤ ${meta.p99} ms)`);
+      if (!(inesperados <= maximoDeInesperados)) {
+        causas.push(
+          `respuestas inesperadas de ${tipo}: ${redondear(inesperados * 100, 2)} % (meta ≤ ${redondear(maximoDeInesperados * 100, 2)} %)`,
+        );
+      }
+      if (cortadoPorK6 && causas.length === 0) causas.push(`k6 cortó la corrida por una meta de ${tipo}`);
     }
     (porEscalon[multiplicador] ??= []).push({
       tipo,
@@ -220,6 +237,7 @@ export function resumirK6(resumen, metas) {
       p95: redondear(p95),
       p99: redondear(p99),
       tasaDeInesperados: redondear(inesperados, 4),
+      muestrasInsuficientes,
       cumple: causas.length === 0,
       causas,
     });
@@ -230,6 +248,8 @@ export function resumirK6(resumen, metas) {
       tipos: tiposDelEscalon.sort((a, b) => (a.tipo < b.tipo ? -1 : 1)),
       cumple: tiposDelEscalon.every((t) => t.cumple),
       causas: tiposDelEscalon.flatMap((t) => t.causas),
+      // Los tipos con menos peticiones que el mínimo en este escalón: no se juzgaron.
+      sinMuestras: tiposDelEscalon.filter((t) => t.muestrasInsuficientes).map((t) => t.tipo),
       // Las iteraciones que k6 no pudo lanzar en ese escalón (faltaron usuarios virtuales): la carga que llegó fue menor que la pedida.
       noLanzadas: valor(resumen, `dropped_iterations{escalon:x${multiplicador}}`, 'count') ?? 0,
     }))
@@ -278,6 +298,7 @@ export function resumirK6(resumen, metas) {
   return {
     escenario: resumen.escenario,
     duracionSegundos: redondear(segundos, 1),
+    muestrasMinimasPorTipoEnEscalon: minimoDeMuestras,
     tipos,
     codigos,
     endpoints,
@@ -366,6 +387,15 @@ export function describirCapacidad(k6) {
     const sinLanzar = (k6.escalones ?? []).find((e) => (e.noLanzadas ?? 0) > 0 && e.multiplicador !== primeroQueRompe);
     lineas.push(
       `Límite del arnés: en el escalón ×${sinLanzar?.multiplicador ?? '?'} k6 dejó ${sinLanzar?.noLanzadas ?? '?'} iteraciones sin lanzar (faltaron usuarios virtuales), así que ese escalón no es representativo y la capacidad real puede ser mayor.`,
+    );
+  }
+  const minimoDeMuestras = k6.muestrasMinimasPorTipoEnEscalon ?? MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON;
+  const sinJuzgar = (k6.escalones ?? []).filter((e) => (e.sinMuestras ?? []).length > 0);
+  if (sinJuzgar.length > 0) {
+    lineas.push(
+      `Muestras insuficientes: un tipo con menos de ${minimoDeMuestras} peticiones en un escalón no se juzga ni rompe el escalón (un p95 sobre tan pocas peticiones no es una medida). ${sinJuzgar
+        .map((e) => `×${e.multiplicador}: ${e.sinMuestras.join(', ')}`)
+        .join('; ')}.`,
     );
   }
   const titular =
@@ -576,7 +606,8 @@ export function hallazgosDe(entrada) {
       agregar(
         'Las subidas en paralelo frenan el QR',
         'alta',
-        `p99 del QR con 8 subidas a la vez (${peor.imagen}): ${peor.p99} ms; sin subidas: ${baseDeQr.p99} ms`,
+        // Cada tramo escanea a alumnos distintos (todos 201), pero son pocos escaneos por tramo: con menos muestras que el mínimo, el p99 es casi el máximo.
+        `p99 del QR con 8 subidas a la vez (${peor.imagen}): ${peor.p99} ms con ${peor.peticiones} escaneos; sin subidas: ${baseDeQr.p99} ms con ${baseDeQr.peticiones}${Math.min(peor.peticiones, baseDeQr.peticiones) < MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON ? ` (pocas muestras, menos de ${MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON}: indicativo)` : ''}`,
         'no más de 2 veces el valor sin subidas',
         '`sharp` y el CPU de la API compiten con el QR: ver el retraso del event loop de la corrida.',
       );
@@ -806,8 +837,20 @@ export function armarInforme(entrada) {
     '',
   );
   lineas.push('## Latencias por tipo (ms, medidas en el servidor)', '');
-  if (k6.tipos.length === 0) lineas.push('k6 no registró peticiones.', '');
-  else {
+  if (k6.tipos.length === 0) {
+    lineas.push(
+      (k6.escalones ?? []).length > 0
+        ? 'El resumen de k6 no trae las latencias de toda la corrida por tipo: ver la tabla por escalón de la capacidad.'
+        : 'k6 no registró peticiones.',
+      '',
+    );
+  } else {
+    if (capacidadDelEstres) {
+      lineas.push(
+        'Son las de toda la corrida, con todos los escalones juntos: el veredicto de cada tipo se da por escalón, en la sección de capacidad.',
+        '',
+      );
+    }
     lineas.push(
       tabla(
         [
@@ -836,7 +879,7 @@ export function armarInforme(entrada) {
           `${redondear(t.tasaDeInesperados * 100, 2)} %`,
           numero(t.metaP95),
           numero(t.metaP99),
-          siNo(t.cumple),
+          capacidadDelEstres ? 'por escalón' : siNo(t.cumple),
         ]),
       ),
       '',
@@ -856,7 +899,7 @@ export function armarInforme(entrada) {
   const codigos = Object.entries(k6.codigos);
   lineas.push(
     codigos.length === 0
-      ? 'Sin datos.'
+      ? 'Sin datos: el resumen de k6 no trae la cuenta por código.'
       : tabla(
           ['Código', 'Cantidad'],
           codigos.map(([c, n]) => [c, n]),
@@ -891,7 +934,7 @@ export function armarInforme(entrada) {
             t.p95,
             t.p99,
             `${redondear(t.tasaDeInesperados * 100, 2)} %`,
-            `${siNo(t.cumple)}${e.noRepresentativo ? ' (no representativo: iteraciones sin lanzar)' : ''}`,
+            `${t.muestrasInsuficientes ? `muestras insuficientes (menos de ${k6.muestrasMinimasPorTipoEnEscalon ?? MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON})` : siNo(t.cumple)}${e.noRepresentativo ? ' (no representativo: iteraciones sin lanzar)' : ''}`,
           ]),
         ),
       ),

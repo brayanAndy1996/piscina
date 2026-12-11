@@ -5,6 +5,7 @@
 //   - `resistencia`: lo mismo a ×2 durante 30 minutos (`--minutos`): la RSS y las conexiones no deben crecer sin límite.
 //   - `estres`: escalones de 2 minutos a ×1, ×3, ×5, ×10, ×20, ×40, ×80 y ×160, cada uno con su etiqueta `escalon`. Cada meta de latencia y de errores es un
 //     umbral con corte inmediato en su escalón (`umbralesDeEscalon`): la corrida para en el primero que no cumple y la capacidad es el escalón anterior.
+//     El QR (con tope de peticiones: cada alumno de la franja se escanea una vez) solo se observa, sin corte: el informe lo juzga si el escalón tiene muestras suficientes.
 // Lo que se gasta (alumnos que renuevan, alumnos que se escanean) se reparte entre los tramos en partes iguales; cuando se acaba, ese flujo termina antes
 // (su tasa por segundo es la pedida) y el resto de la carga sigue: paneles, ingresos y subidas se repiten con los mismos alumnos.
 //
@@ -13,7 +14,14 @@ import exec from 'k6/execution';
 import './lib/aislamiento.js';
 import { cargarManifiesto, posicionesPorAcademia } from './lib/manifiesto.js';
 import { cargarImagenes } from './lib/imagenes.js';
-import { umbrales, umbralesDeContadores, umbralesDeEscalon, umbralesDeRutas } from './lib/metas.js';
+import {
+  umbrales,
+  umbralesDeContadores,
+  umbralesDeEscalon,
+  umbralesDeObservacionDelEstres,
+  umbralesDeRutas,
+} from './lib/metas.js';
+import { parte } from './lib/reparto.js';
 import { mapaDeResumen, ESTADISTICAS } from './lib/resumen.js';
 import { iniciarSesion, sesionDelUsuarioVirtual } from './lib/sesion.js';
 import { alAzar, BASE, ESCENARIO, intercalar, llegadas, MINUTOS, MULTIPLICADOR } from './lib/comun.js';
@@ -84,11 +92,6 @@ const academiasPorTamano = intercalar(
     meta.academias.map((a) => [a.nombreCorto, new Array(Math.max(1, a.entrenadores.length)).fill(a.nombreCorto)]),
   ),
 ).map((x) => x.academia);
-
-/** La parte `i` de `n` de una lista (los tramos del estrés se reparten lo que se gasta). */
-function parte(lista, i, n) {
-  return lista.slice(Math.floor((lista.length * i) / n), Math.floor((lista.length * (i + 1)) / n));
-}
 
 function escenarios() {
   const todos = {};
@@ -172,6 +175,8 @@ function metasDelEscenario() {
     checks: ['rate>=0'],
   };
   for (const t of TRAMOS) Object.assign(u, umbralesDeEscalon(TIPOS, t.nombre));
+  // Y, solo para dejarlas en el resumen (sin meta ni corte), las latencias, los errores y los códigos de toda la corrida: el informe tiene sus tablas por tipo y por código.
+  Object.assign(u, umbralesDeObservacionDelEstres(TIPOS, ESCENARIO));
   return u;
 }
 

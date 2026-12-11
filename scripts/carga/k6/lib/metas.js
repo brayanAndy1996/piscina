@@ -1,26 +1,11 @@
 // Las metas por tipo de petición, de `scripts/carga/metas.json` (spec 026, DT-15): la misma tabla que lee `informe.mjs`. En k6 son `thresholds`.
 // El lanzador pasa la ruta absoluta en `METAS`; sin ella, se busca junto a los escenarios.
+import { CODIGOS_DE_RESPUESTA as CODIGOS, umbralesDeEscalon as umbralesDeEscalonConMetas } from './escalones.js';
 import { rutaParaOpen } from './ruta.js';
 
-const ruta = rutaParaOpen(__ENV.METAS || '../../metas.json');
-/** Los códigos que el resumen cuenta por separado (el resto se suma en `http_reqs`). */
-export const CODIGOS = [
-  '200',
-  '201',
-  '204',
-  '400',
-  '401',
-  '403',
-  '404',
-  '409',
-  '422',
-  '429',
-  '500',
-  '502',
-  '503',
-  '504',
-];
+export { umbralesDeObservacionDelEstres } from './escalones.js';
 
+const ruta = rutaParaOpen(__ENV.METAS || '../../metas.json');
 export const metas = JSON.parse(open(ruta));
 
 /**
@@ -69,22 +54,7 @@ export function umbralesDeRutas(rutas) {
   return umbrales;
 }
 
-/**
- * Los `thresholds` de un escalón del estrés (`escalon:x5`): las metas de latencia y de errores de cada tipo, con corte inmediato al romperse
- * (`abortOnFail`, tras `espera` de calentamiento), para que la corrida pare en el primer escalón que no cumple (criterio 38).
- */
+/** Los `thresholds` de un escalón del estrés (`escalon:x5`) con las metas de `metas.json` (ver `escalones.js`). */
 export function umbralesDeEscalon(tipos, escalon, espera = '30s') {
-  const umbrales = {};
-  for (const tipo of tipos) {
-    const meta = metas.tipos[tipo];
-    umbrales[`http_req_duration{tipo:${tipo},escalon:${escalon}}`] = [
-      { threshold: `p(95)<=${meta.p95}`, abortOnFail: true, delayAbortEval: espera },
-      { threshold: `p(99)<=${meta.p99}`, abortOnFail: true, delayAbortEval: espera },
-    ];
-    umbrales[`http_req_failed{tipo:${tipo},escalon:${escalon}}`] = [
-      { threshold: `rate<=${metas.errores.tasaDeInesperadosMaxima}`, abortOnFail: true, delayAbortEval: espera },
-    ];
-    umbrales[`http_reqs{tipo:${tipo},escalon:${escalon}}`] = ['count>=0'];
-  }
-  return umbrales;
+  return umbralesDeEscalonConMetas(metas, tipos, escalon, espera);
 }

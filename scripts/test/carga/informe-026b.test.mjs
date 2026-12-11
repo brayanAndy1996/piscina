@@ -58,13 +58,13 @@ describe('resumirK6: lo nuevo de la 026b', () => {
   it('arma los escalones del estrés y da la capacidad: el último que cumple, con todos los anteriores cumpliendo', () => {
     const k6 = resumirK6(
       resumen({
-        'http_req_duration{tipo:lectura,escalon:x1}': trend(50, 100, 200),
+        'http_req_duration{tipo:lectura,escalon:x1}': trend(150, 100, 200),
         'http_req_failed{tipo:lectura,escalon:x1}': tasa(0),
-        'http_req_duration{tipo:lectura,escalon:x3}': trend(50, 400, 900),
+        'http_req_duration{tipo:lectura,escalon:x3}': trend(150, 400, 900),
         'http_req_failed{tipo:lectura,escalon:x3}': tasa(0),
-        'http_req_duration{tipo:lectura,escalon:x5}': trend(50, 900, 2000),
+        'http_req_duration{tipo:lectura,escalon:x5}': trend(150, 900, 2000),
         'http_req_failed{tipo:lectura,escalon:x5}': tasa(0),
-        'http_req_duration{tipo:lectura,escalon:x10}': trend(50, 100, 200),
+        'http_req_duration{tipo:lectura,escalon:x10}': trend(150, 100, 200),
         'http_req_failed{tipo:lectura,escalon:x10}': tasa(0),
       }),
       metas,
@@ -82,7 +82,7 @@ describe('resumirK6: lo nuevo de la 026b', () => {
   it('si ni el primer escalón cumple, no hay capacidad', () => {
     const k6 = resumirK6(
       resumen({
-        'http_req_duration{tipo:lectura,escalon:x1}': trend(50, 900, 2000),
+        'http_req_duration{tipo:lectura,escalon:x1}': trend(150, 900, 2000),
         'http_req_failed{tipo:lectura,escalon:x1}': tasa(0),
       }),
       metas,
@@ -199,7 +199,7 @@ describe('el informe completo con lo nuevo', () => {
       resumen({
         'pagos_efectivo{academia:carga-1}': contador(3),
         'http_req_duration{tipo:lectura}': trend(100, 50, 90),
-        'http_req_duration{tipo:lectura,escalon:x1}': trend(50, 100, 200),
+        'http_req_duration{tipo:lectura,escalon:x1}': trend(150, 100, 200),
         'http_req_failed{tipo:lectura,escalon:x1}': tasa(0),
         'http_req_duration{tipo:subida,vus:4,imagen:captura-yape}': trend(40, 200, 300),
       }),
@@ -395,7 +395,7 @@ describe('la capacidad del estrés dicha explícitamente', () => {
   const escalones = (...filas) =>
     Object.fromEntries(
       filas.flatMap(([m, p95, p99, noLanzadas]) => [
-        [`http_req_duration{tipo:lectura,escalon:x${m}}`, trend(50, p95, p99)],
+        [`http_req_duration{tipo:lectura,escalon:x${m}}`, trend(150, p95, p99)],
         [`http_req_failed{tipo:lectura,escalon:x${m}}`, tasa(0)],
         ...(noLanzadas ? [[`dropped_iterations{escalon:x${m}}`, contador(noLanzadas)]] : []),
       ]),
