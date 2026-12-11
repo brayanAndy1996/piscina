@@ -104,6 +104,46 @@ describe('datos de pago de la academia (criterio 53)', () => {
     expect(await leerFilasConfiguracion(e.A.id)).toEqual([]);
   });
 
+  it('el WhatsApp de la academia (023b, criterio 24) se guarda sin espacios ni guiones, no cambia el teléfono, se audita y null lo quita', async () => {
+    const primero = await guardar({ whatsappComprobantes: ' 955-512 345 ' });
+
+    expect(primero.status, primero.texto).toBe(200);
+    expect(primero.body?.['configuracion']).toMatchObject({ whatsappComprobantes: '955512345', telefono: null });
+    const lectura = await ctx.http.get('/api/configuracion', { cookie: cookies.admin });
+    expect(lectura.body?.['configuracion']).toMatchObject({ whatsappComprobantes: '955512345', telefono: null });
+    expect(
+      (await ctx.http.get('/api/configuracion', { cookie: cookies.adminB })).body?.['configuracion'],
+    ).not.toHaveProperty('whatsappComprobantes');
+    expect((await leerFilasConfiguracion(e.A.id)).map((fila) => [fila.clave, fila.valor])).toEqual([
+      ['whatsapp_comprobantes', '955512345'],
+    ]);
+    const auditoria = await leerAuditoriaDeAcademia(e.A.id, 'CONFIGURACION_ACTUALIZADA');
+    expect(auditoria).toHaveLength(1);
+    expect(auditoria[0]).toMatchObject({
+      actor_tipo: 'USUARIO',
+      entidad: 'configuracion',
+      datos_antes: { whatsappComprobantes: null },
+      datos_despues: { whatsappComprobantes: '955512345' },
+    });
+
+    const quitado = await guardar({ whatsappComprobantes: null });
+
+    expect(quitado.status, quitado.texto).toBe(200);
+    expect(quitado.body?.['configuracion']).not.toHaveProperty('whatsappComprobantes');
+    expect(await leerAuditoriaDeAcademia(e.A.id, 'CONFIGURACION_ACTUALIZADA')).toHaveLength(2);
+  });
+
+  it('la secretaria no cambia el WhatsApp y un valor inválido responde 400 sin escribir ni auditar', async () => {
+    expect((await guardar({ whatsappComprobantes: '955512345' }, cookies.secretaria)).status).toBe(403);
+    for (const valor of ['85551234', '855512345', '95551234a', '9555123456', '', 955512345, '+51955512345']) {
+      const respuesta = await guardar({ whatsappComprobantes: valor });
+
+      expect(respuesta.status, `${String(valor)}: ${respuesta.texto}`).toBe(400);
+    }
+    expect(await leerFilasConfiguracion(e.A.id)).toEqual([]);
+    expect(await leerAuditoriaDeAcademia(e.A.id, 'CONFIGURACION_ACTUALIZADA')).toHaveLength(0);
+  });
+
   it('el celular se guarda sin espacios ni guiones y null quita un dato (deja de aparecer)', async () => {
     const primero = await guardar({ yapeNumero: ' 987-654 321 ', yapeTitular: 'Delfines' });
     expect(primero.body?.['configuracion']).toMatchObject({ yapeNumero: '987654321', yapeTitular: 'Delfines' });

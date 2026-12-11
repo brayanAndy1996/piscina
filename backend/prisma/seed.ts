@@ -303,7 +303,7 @@ const PAGOS_A_ENTRENADORES_DE_EJEMPLO = {
 } as const;
 
 /**
- * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57): inventados. Se agregan solo si la academia no tiene ninguna de estas
+ * Los datos de pago de ejemplo de `delfines` (spec 007b, criterio 57; el WhatsApp, 023b criterio 36): inventados. Se agregan solo si la academia no tiene ninguna de estas
  * claves, así repetir la semilla no los duplica ni vuelve a poner uno que el administrador quitó o cambió.
  */
 const DATOS_DE_PAGO_DE_EJEMPLO = [
@@ -313,6 +313,8 @@ const DATOS_DE_PAGO_DE_EJEMPLO = [
   { clave: 'transferencia_cuenta', valor: '000-0000000000-00' },
   { clave: 'transferencia_cci', valor: '00000000000000000000' },
   { clave: 'transferencia_titular', valor: 'Academia de ejemplo (cuenta)' },
+  // 023b, criterio 36: el WhatsApp para enviar comprobantes (inventado, 9 y ocho dígitos).
+  { clave: 'whatsapp_comprobantes', valor: '987000444' },
 ] as const;
 
 /**
