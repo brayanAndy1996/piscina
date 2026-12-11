@@ -130,6 +130,7 @@ academia; si crece, se evalúa `pg_trgm` en otra historia.
 | **DT-11.** Función propia del lector binario para la ruta nueva. | Ampliar `esSubidaDeFotoDelPanel`. | `cuerpo-imagen.test.ts:110` fija que `/solicitudes/abc/comprobante` no es la foto del panel. |
 | **DT-12.** Nombre `whatsappComprobantes` / `whatsapp_comprobantes`. | `whatsapp` a secas. | Dice para qué es y no se confunde con el teléfono. |
 | **DT-13.** Un reintento de la transacción ante el índice de la clave o de «un pago abierto por matrícula». | Mapear el choque directo a 409, como la 007b. | Así un doble clic que cruza las dos transacciones responde 200 y no 409 (criterio 14), igual que la 016a. |
+| **DT-14.** Con más de 5 palabras en `buscar`, solo cuentan las 5 primeras (no es un 400); el enlace a WhatsApp y su mensaje se prueban por comportamiento en el seguimiento y la confirmación, y `ConfirmacionInscripcion` conserva sus propiedades de hoy (las fija la prueba protegida). Sin número de WhatsApp, la página no muestra la palabra «WhatsApp». | 400 con la sexta palabra. | El tope solo acota el costo; ignorar el resto no filtra de más ni da error a quien pega un nombre largo. |
 
 ## Migraciones
 
