@@ -1,0 +1,47 @@
+// Las metas por tipo de petición, de `scripts/carga/metas.json` (spec 026, DT-15): la misma tabla que lee `informe.mjs`. En k6 son `thresholds`.
+// El lanzador pasa la ruta absoluta en `METAS`; sin ella, se busca junto a los escenarios.
+const ruta = __ENV.METAS || '../../metas.json';
+/** Los códigos que el resumen cuenta por separado (el resto se suma en `http_reqs`). */
+export const CODIGOS = [
+  '200',
+  '201',
+  '204',
+  '400',
+  '401',
+  '403',
+  '404',
+  '409',
+  '422',
+  '429',
+  '500',
+  '502',
+  '503',
+  '504',
+];
+
+export const metas = JSON.parse(open(ruta));
+
+/**
+ * Los `thresholds` de k6 para los tipos que un escenario usa: latencias p95 y p99 por tipo, la tasa de errores inesperados y los
+ * contadores que el resumen necesita (peticiones por tipo, 5xx y cruces entre academias).
+ */
+export function umbrales(tipos, escenario, academias = []) {
+  const umbrales = {
+    cruce_academia: [`count<=${metas.errores.cruceDeAcademiasMaximo}`],
+    respuestas_5xx: [`count<=${metas.errores.respuestas5xxMaximas}`],
+    rechazos_429: ['count>=0'],
+    checks: ['rate>=0'],
+  };
+  for (const tipo of tipos) {
+    const meta = metas.tipos[tipo];
+    umbrales[`http_req_duration{tipo:${tipo}}`] = [`p(95)<=${meta.p95}`, `p(99)<=${meta.p99}`];
+    umbrales[`http_req_failed{tipo:${tipo}}`] = [`rate<=${metas.errores.tasaDeInesperadosMaxima}`];
+    umbrales[`http_reqs{tipo:${tipo}}`] = ['count>=0'];
+  }
+  for (const codigo of CODIGOS) umbrales[`respuestas_por_codigo{codigo:${codigo}}`] = ['count>=0'];
+  for (const academia of academias) {
+    umbrales[`creados{academia:${academia}}`] = ['count>=0'];
+  }
+  umbrales[`http_reqs{escenario:${escenario}}`] = ['count>=0'];
+  return umbrales;
+}

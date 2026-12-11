@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "tipos": {
+    "qr": { "p95": 300, "p99": 1000 },
+    "lectura": { "p95": 500, "p99": 1500 },
+    "escritura": { "p95": 800, "p99": 2000 },
+    "subida": { "p95": 3000, "p99": 6000 },
+    "ingreso": { "p95": 1000, "p99": 2000 }
+  },
+  "errores": {
+    "tasaDeInesperadosMaxima": 0.001,
+    "respuestas5xxMaximas": 0,
+    "cruceDeAcademiasMaximo": 0,
+    "deadlocksMaximos": 0
+  },
+  "recursos": {
+    "retrasoDelEventLoopP99Ms": 100,
+    "rssMb": 512,
+    "rssMbConSubidas": 1024
+  }
+}

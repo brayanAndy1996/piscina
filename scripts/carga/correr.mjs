@@ -1,0 +1,573 @@
+// `npm run carga:correr -- <escenario> --confirmar <base>`: siembra la base de carga (salvo `--sin-sembrar`), lanza la API de carga con el medidor,
+// muestrea PostgreSQL, corre k6 y escribe el informe (spec 026, criterios 4, 9, 22 a 25, 28 y 30). Todo lo que lanza (la API, el muestreo y k6)
+// se detiene siempre: al terminar, al fallar y con Ctrl+C. Código de salida: 0 si todas las metas se cumplen, 1 si alguna no, 2 si la corrida
+// no fue válida (guardas, siembra inválida, API que no arranca, k6 ausente u hora no válida para el escenario).
+import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { parseArgs } from 'node:util';
+import pg from 'pg';
+import { cargarEnv, leerUrlApp, raizProyecto } from '../lib/entorno.mjs';
+import { esPuntoDeEntrada } from '../lib/punto-de-entrada.mjs';
+import { aplicarGuardas, ErrorDeGuarda, mensajeYCodigo } from './lib/guardas.mjs';
+import { comprobarCajaYMes, comprobarFranjaPico, enLima, horaParaSembrarYCorrerQr } from './lib/hora.mjs';
+import { CODIGO_INVALIDA } from './lib/informe.mjs';
+import { encontrarK6, mensajeDeInstalacion } from './lib/k6.mjs';
+import { iniciarMuestreo } from './lib/muestreo-pg.mjs';
+import { buscarEscenario } from './lib/perfiles.mjs';
+import { CARPETA_DE_ESTADO, OPCIONES_DE_PREPARAR, recrearYMigrar, sembrarYVerificar, correrTsx } from './preparar.mjs';
+import { generarInforme } from './informe.mjs';
+
+const CARPETA_DE_SCRIPTS = path.join(raizProyecto, 'scripts', 'carga');
+const CARPETA_DE_RESULTADOS = path.join(raizProyecto, 'resultados-carga');
+const PUERTO_POR_DEFECTO = 3100;
+const POOL_POR_DEFECTO = 10;
+const ESPERA_DE_SALUD_MS = 60_000;
+const ESPERA_DE_CIERRE_MS = 10_000;
+const RANGO_DE_IPS_POR_DEFECTO = '127.0.1.1-127.0.8.254';
+const VARIABLES_DEL_SISTEMA = [
+  'PATH',
+  'Path',
+  'SystemRoot',
+  'SYSTEMROOT',
+  'TEMP',
+  'TMP',
+  'TMPDIR',
+  'HOME',
+  'USERPROFILE',
+  'LANG',
+  'PATHEXT',
+  'ComSpec',
+];
+
+const OPCIONES = {
+  ...OPCIONES_DE_PREPARAR,
+  'sin-sembrar': { type: 'boolean', default: false },
+  'sin-compilar': { type: 'boolean', default: false },
+  detalle: { type: 'boolean', default: false },
+  pool: { type: 'string' },
+  hilos: { type: 'string' },
+  multiplicador: { type: 'string' },
+  puerto: { type: 'string' },
+};
+
+/** Los procesos hijos vivos, para no dejar ninguno suelto. */
+const hijos = new Set();
+
+/** Lanza un proceso sin shell y lo registra. */
+function lanzar(comando, argumentos, opciones) {
+  const hijo = spawn(comando, argumentos, opciones);
+  hijos.add(hijo);
+  hijo.once('close', () => hijos.delete(hijo));
+  hijo.on('error', () => hijos.delete(hijo));
+  return hijo;
+}
+
+/** Detiene un hijo con SIGTERM y, si a los 10 s sigue vivo, con SIGKILL (en Windows `kill` ya termina el proceso). Siempre por su PID. */
+export function detener(hijo, esperaMs = ESPERA_DE_CIERRE_MS) {
+  return new Promise((resolver) => {
+    if (hijo.exitCode !== null || hijo.signalCode !== null) {
+      resolver();
+      return;
+    }
+    const duro = setTimeout(() => {
+      try {
+        hijo.kill('SIGKILL');
+      } catch {
+        // Ya terminó.
+      }
+    }, esperaMs);
+    hijo.once('close', () => {
+      clearTimeout(duro);
+      resolver();
+    });
+    try {
+      hijo.kill('SIGTERM');
+    } catch {
+      clearTimeout(duro);
+      resolver();
+    }
+  });
+}
+
+async function detenerTodos() {
+  await Promise.all([...hijos].map((hijo) => detener(hijo)));
+}
+
+/** Nunca queda un hijo vivo si el proceso termina por otra vía (excepción no manejada, `process.exit`). */
+process.once('exit', () => {
+  for (const hijo of hijos) {
+    try {
+      hijo.kill('SIGKILL');
+    } catch {
+      // Ya terminó.
+    }
+  }
+});
+
+/** Variables del sistema mínimas para un proceso hijo: nada del `.env` ni del entorno de quien llama (criterio 23). */
+function entornoMinimo(env) {
+  const base = {};
+  for (const nombre of VARIABLES_DEL_SISTEMA) if (env[nombre] !== undefined) base[nombre] = env[nombre];
+  return base;
+}
+
+/** `true` si algo ya escucha en el puerto. */
+function puertoOcupado(puerto) {
+  return new Promise((resolver) => {
+    const servidor = net.createServer();
+    servidor.once('error', () => resolver(true));
+    servidor.once('listening', () => servidor.close(() => resolver(false)));
+    servidor.listen(puerto);
+  });
+}
+
+/** ¿Acepta el sistema escuchar en otra dirección del rango de loopback (127.0.1.1)? En Mac hace falta un alias (spec, casos límite). */
+function rangoDeLoopbackDisponible() {
+  return new Promise((resolver) => {
+    const servidor = net.createServer();
+    servidor.once('error', () => resolver(false));
+    servidor.once('listening', () => servidor.close(() => resolver(true)));
+    servidor.listen(0, '127.0.1.1');
+  });
+}
+
+function entero(valor, porDefecto, nombre, minimo, maximo) {
+  if (valor === undefined) return porDefecto;
+  const numero = Number(valor);
+  if (!Number.isInteger(numero) || numero < minimo || numero > maximo) {
+    throw new ErrorDeGuarda(`${nombre} debe ser un entero entre ${minimo} y ${maximo}.`);
+  }
+  return numero;
+}
+
+/** Los archivos que cuentan para decidir si hay que compilar: el código del backend y de los contratos (no las pruebas). */
+function ultimoCambioDelCodigo() {
+  let ultimo = 0;
+  const recorrer = (carpeta) => {
+    for (const entrada of fs.readdirSync(carpeta, { withFileTypes: true })) {
+      if (entrada.name === 'node_modules' || entrada.name === 'dist') continue;
+      const ruta = path.join(carpeta, entrada.name);
+      if (entrada.isDirectory()) recorrer(ruta);
+      else if (/\.(ts|json|prisma)$/.test(entrada.name) && !/\.test\.ts$/.test(entrada.name)) {
+        ultimo = Math.max(ultimo, fs.statSync(ruta).mtimeMs);
+      }
+    }
+  };
+  recorrer(path.join(raizProyecto, 'backend', 'src'));
+  recorrer(path.join(raizProyecto, 'packages', 'contratos', 'src'));
+  return ultimo;
+}
+
+/** ¿Falta `backend/dist/main.js` o es anterior al último cambio de `backend/src` y `packages/contratos/src`? (criterio 22) */
+export function hayQueCompilar(raiz = raizProyecto) {
+  const salida = path.join(raiz, 'backend', 'dist', 'main.js');
+  if (!fs.existsSync(salida)) return true;
+  return fs.statSync(salida).mtimeMs < ultimoCambioDelCodigo();
+}
+
+/** `npm run build` de los contratos y del backend, sin shell en Mac y Linux, y con `npm.cmd` en Windows. */
+async function compilar(env) {
+  const trabajos = [
+    ['run', 'build', '-w', '@aquagestion/contratos'],
+    ['run', 'build', '-w', '@aquagestion/backend'],
+  ];
+  for (const argumentos of trabajos) {
+    const codigo = await new Promise((resolver, rechazar) => {
+      const ejecutable = env['npm_execpath'];
+      const hijo = ejecutable
+        ? lanzar(process.execPath, [ejecutable, ...argumentos], {
+            cwd: raizProyecto,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env,
+          })
+        : lanzar(process.platform === 'win32' ? 'npm.cmd' : 'npm', argumentos, {
+            cwd: raizProyecto,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env,
+            shell: process.platform === 'win32',
+          });
+      const salida = [];
+      hijo.stdout.on('data', (t) => salida.push(t));
+      hijo.stderr.on('data', (t) => salida.push(t));
+      hijo.once('error', rechazar);
+      hijo.once('close', (c) => {
+        if (c !== 0) process.stderr.write(Buffer.concat(salida));
+        resolver(c ?? 1);
+      });
+    });
+    if (codigo !== 0)
+      throw new Error('No se pudo compilar el backend (npm run build). Corrige los errores y vuelve a intentarlo.');
+  }
+}
+
+function leerManifiesto() {
+  const ruta = path.join(CARPETA_DE_ESTADO, 'manifiesto.json');
+  if (!fs.existsSync(ruta)) return null;
+  return JSON.parse(fs.readFileSync(ruta, 'utf8'));
+}
+
+/** Espera `GET /api/salud` en 200 hasta `ESPERA_DE_SALUD_MS`; falla antes si la API termina. */
+async function esperarSalud(puerto, api) {
+  const limite = Date.now() + ESPERA_DE_SALUD_MS;
+  while (Date.now() < limite) {
+    if (api.exitCode !== null)
+      throw new Error('La API de carga terminó antes de responder (mira api.log en la carpeta de la corrida).');
+    try {
+      const respuesta = await fetch(`http://127.0.0.1:${puerto}/api/salud`, { signal: AbortSignal.timeout(2000) });
+      if (respuesta.status === 200) return;
+    } catch {
+      // Todavía no escucha.
+    }
+    await new Promise((resolver) => setTimeout(resolver, 500));
+  }
+  throw new Error(
+    `La API de carga no respondió GET /api/salud en ${ESPERA_DE_SALUD_MS / 1000} s (mira api.log en la carpeta de la corrida).`,
+  );
+}
+
+function commitCorto() {
+  const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: raizProyecto, encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+async function versionDePostgres(carga) {
+  const cliente = new pg.Client({
+    host: carga.host,
+    port: carga.puerto,
+    user: carga.usuario,
+    password: carga.clave,
+    database: carga.base,
+  });
+  try {
+    await cliente.connect();
+    const r = await cliente.query('SHOW server_version');
+    return String(r.rows[0].server_version).split(' ')[0];
+  } catch {
+    return null;
+  } finally {
+    await cliente.end().catch(() => undefined);
+  }
+}
+
+function nombreDeLaCarpeta(escenario, instante) {
+  const marca = instante
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d+Z$/, 'Z')
+    .replace('T', '-');
+  return `${marca}-${escenario}`;
+}
+
+/** La URL del rol de la API sobre la base de carga (sin imprimirla). */
+function urlDeLaApi(env) {
+  const app = leerUrlApp(env);
+  const url = new URL(env['DATABASE_URL_CARGA']);
+  url.username = app.usuario;
+  url.password = app.clave;
+  return url.toString();
+}
+
+/** Lanza la API de carga con el entorno del criterio 23, construido desde cero. */
+function lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor }) {
+  const entorno = {
+    ...entornoMinimo(env),
+    NODE_ENV: 'production',
+    DATABASE_URL_APP: urlDeLaApi(env),
+    // Vacías, no ausentes: la API carga el `.env` de la raíz sin pisar lo ya definido, y estas dos no deben llegar de ahí (criterio 23).
+    DATABASE_URL: '',
+    DATABASE_URL_PRUEBAS: '',
+    DATABASE_URL_CARGA: '',
+    JWT_SECRETO: crypto.randomBytes(32).toString('hex'),
+    PUERTO_API: String(puerto),
+    ALMACEN_DIRECTORIO: path.join(carpeta, 'almacen'),
+    DATABASE_POOL_MAX: String(pool),
+    TAREAS_PROGRAMADAS: 'activas',
+    CARGA_MEDIDOR_ARCHIVO: archivoDelMedidor,
+  };
+  if (hilos !== undefined) entorno['UV_THREADPOOL_SIZE'] = String(hilos);
+  const registro = fs.openSync(path.join(carpeta, 'api.log'), 'a');
+  const api = lanzar(
+    process.execPath,
+    [
+      '--require',
+      path.join(CARPETA_DE_SCRIPTS, 'medidor-api.cjs'),
+      path.join(raizProyecto, 'backend', 'dist', 'main.js'),
+    ],
+    {
+      cwd: raizProyecto,
+      env: entorno,
+      stdio: ['ignore', registro, registro],
+    },
+  );
+  api.once('close', () => fs.closeSync(registro));
+  return api;
+}
+
+/** Lanza k6 con la salida heredada y devuelve su código. */
+function correrK6({
+  ejecutable,
+  escenario,
+  nombre,
+  carpeta,
+  puerto,
+  multiplicador,
+  minutosDisponibles,
+  detalle,
+  rangoDeIps,
+}) {
+  const entorno = {
+    ...entornoMinimo(process.env),
+    BASE_URL: `http://127.0.0.1:${puerto}`,
+    MANIFIESTO: path.join(CARPETA_DE_ESTADO, 'manifiesto.json'),
+    METAS: path.join(CARPETA_DE_SCRIPTS, 'metas.json'),
+    CARPETA: carpeta,
+    ESCENARIO: nombre,
+    MINUTOS_DISPONIBLES: String(minutosDisponibles),
+    MULTIPLICADOR: String(multiplicador ?? 3),
+    K6_NO_USAGE_REPORT: 'true',
+  };
+  if (rangoDeIps) entorno['K6_LOCAL_IPS'] = rangoDeIps;
+  const argumentos = ['run', '--quiet', '--no-usage-report'];
+  if (detalle) argumentos.push('--out', `json=${path.join(carpeta, 'detalle.json')}`);
+  argumentos.push(path.join(CARPETA_DE_SCRIPTS, 'k6', escenario.archivo));
+  const k6 = lanzar(ejecutable, argumentos, { cwd: carpeta, env: entorno, stdio: 'inherit' });
+  return new Promise((resolver, rechazar) => {
+    k6.once('error', rechazar);
+    k6.once('close', (codigo) => resolver(codigo ?? 1));
+  });
+}
+
+/** Lo que k6 contó como creado, por academia, para la verificación posterior. */
+function creadosDeK6(carpeta) {
+  const resumen = JSON.parse(fs.readFileSync(path.join(carpeta, 'k6-resumen.json'), 'utf8'));
+  const creados = {};
+  for (const [nombre, metrica] of Object.entries(resumen.metricas)) {
+    const m = /^creados\{academia:([a-z0-9-]+)\}$/.exec(nombre);
+    if (m) creados[m[1]] = metrica.valores.count ?? 0;
+  }
+  return creados;
+}
+
+/** El código de k6 que significa "umbrales sin cumplir" (99); todo lo demás distinto de 0 es una corrida inválida. */
+const CODIGO_DE_K6_UMBRALES = 99;
+
+export async function principal(argv, env = process.env) {
+  const registrar = (texto) => console.log(texto);
+  const alAbortar = async () => {
+    console.error('\nInterrumpido: se detiene la API, el muestreo y k6.');
+    await detenerTodos();
+    process.exit(CODIGO_INVALIDA);
+  };
+  process.once('SIGINT', alAbortar);
+  process.once('SIGTERM', alAbortar);
+  let muestreo = null;
+  let api = null;
+  try {
+    cargarEnv(env);
+    const { values, positionals } = parseArgs({ args: argv, options: OPCIONES, allowPositionals: true, strict: true });
+    const carga = aplicarGuardas(env, { escribe: true, confirmar: values.confirmar });
+    const buscado = buscarEscenario(positionals[0]);
+    if ('problema' in buscado) throw new ErrorDeGuarda(buscado.problema);
+    const { escenario } = buscado;
+    const nombre = positionals[0];
+    const puerto = entero(values.puerto, PUERTO_POR_DEFECTO, '--puerto', 1024, 65535);
+    const pool = entero(values.pool, POOL_POR_DEFECTO, '--pool', 1, 100);
+    const hilos = values.hilos === undefined ? undefined : entero(values.hilos, 4, '--hilos', 1, 1024);
+    const multiplicador = values.multiplicador === undefined ? 1 : Number(values.multiplicador);
+    if (!(multiplicador > 0 && multiplicador <= 20))
+      throw new ErrorDeGuarda('--multiplicador debe ser un número mayor que 0 y de hasta 20.');
+
+    // k6: sin él no se hace nada más (criterio 29). El lanzador nunca lo instala.
+    const k6 = encontrarK6();
+    if ('problema' in k6) throw new ErrorDeGuarda(`${k6.problema}\n${mensajeDeInstalacion()}`);
+
+    // La hora, antes de gastar minutos en sembrar (criterios 30 y casos límite).
+    const ahora = new Date();
+    if (escenario.usaQr && !values['sin-sembrar']) {
+      const hora = horaParaSembrarYCorrerQr(ahora);
+      if (!hora.ok) throw new ErrorDeGuarda(hora.mensaje);
+    }
+    if (escenario.usaCaja) {
+      const caja = comprobarCajaYMes(ahora);
+      if (!caja.ok) throw new ErrorDeGuarda(caja.mensaje);
+    }
+    if (await puertoOcupado(puerto))
+      throw new ErrorDeGuarda(`El puerto ${puerto} ya está ocupado: cierra lo que lo usa o elige otro con --puerto.`);
+    let rangoDeIps = env['K6_LOCAL_IPS'] ?? RANGO_DE_IPS_POR_DEFECTO;
+    if (!(await rangoDeLoopbackDisponible())) {
+      if (escenario.necesitaIps) {
+        throw new ErrorDeGuarda(
+          'Este equipo no acepta direcciones del rango 127.0.0.0/8 distintas de 127.0.0.1 (en Mac hace falta un alias: sudo ifconfig lo0 alias 127.0.1.1 up). El escenario necesita muchos clientes con su propia IP.',
+        );
+      }
+      rangoDeIps = undefined;
+      registrar('Aviso: este equipo no acepta direcciones de loopback extra; k6 usará una sola IP de origen.');
+    }
+
+    if (!values['sin-compilar'] && hayQueCompilar()) {
+      registrar('Compilando el backend (npm run build de los contratos y del backend)...');
+      await compilar(env);
+    } else if (!fs.existsSync(path.join(raizProyecto, 'backend', 'dist', 'main.js'))) {
+      throw new ErrorDeGuarda('Falta backend/dist/main.js y se pidió --sin-compilar.');
+    }
+
+    // La siembra (los pasos de `carga:preparar`), salvo --sin-sembrar.
+    if (!values['sin-sembrar']) {
+      registrar(`Preparando la base ${carga.base}...`);
+      await recrearYMigrar({ env, carga, registrar });
+      const codigo = await sembrarYVerificar({ env, valores: values, registrar });
+      if (codigo !== 0) throw new ErrorDeGuarda('La siembra no es válida: no se corre ninguna medición.');
+    }
+    const manifiesto = leerManifiesto();
+    if (!manifiesto)
+      throw new ErrorDeGuarda(
+        'No hay siembra (resultados-carga/estado/manifiesto.json): corre carga:preparar o quita --sin-sembrar.',
+      );
+
+    let minutosDisponibles = 30;
+    if (escenario.usaQr) {
+      const hoy = enLima(new Date()).fecha;
+      if (values['sin-sembrar'] && manifiesto.ultimaCorridaConQr === hoy) {
+        throw new ErrorDeGuarda(
+          'Esta siembra ya corrió un escenario de QR hoy: los alumnos ya tienen su asistencia. Siembra de nuevo (quita --sin-sembrar).',
+        );
+      }
+      const franja = comprobarFranjaPico(new Date(), manifiesto.franjaPico);
+      if (!franja.ok) throw new ErrorDeGuarda(franja.mensaje);
+      minutosDisponibles = franja.minutosRestantes;
+    }
+
+    // Carpeta de la corrida.
+    const inicio = new Date();
+    const carpeta = path.join(CARPETA_DE_RESULTADOS, nombreDeLaCarpeta(nombre, inicio));
+    fs.mkdirSync(path.join(carpeta, 'almacen'), { recursive: true });
+    const parametros = {
+      version: 1,
+      escenario: nombre,
+      inicio: inicio.toISOString(),
+      semilla: manifiesto.semilla,
+      academias: manifiesto.academias.length,
+      alumnos: manifiesto.academias.reduce((suma, a) => suma + a.alumnos.length, 0),
+      mesesDeHistoria: manifiesto.mesesDeHistoria,
+      pool,
+      hilos: hilos ?? null,
+      multiplicador,
+      minutosDisponibles: Math.floor(minutosDisponibles),
+      usaSubidas: false,
+      entorno: {
+        sistema: `${os.type()} ${os.release()}`,
+        arquitectura: os.arch(),
+        modeloDeCpu: os.cpus()[0]?.model?.trim() ?? null,
+        nucleos: os.cpus().length,
+        ramMb: Math.round(os.totalmem() / 1024 / 1024),
+        node: process.version,
+        postgres: await versionDePostgres(carga),
+        k6: k6.version,
+        commit: commitCorto(),
+      },
+    };
+
+    // La API de carga, el muestreo y k6.
+    const archivoDelMedidor = path.join(carpeta, 'proceso.jsonl');
+    api = lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor });
+    await esperarSalud(puerto, api);
+    registrar(`API de carga lista en el puerto ${puerto}.`);
+    muestreo = await iniciarMuestreo({ carga, archivo: path.join(carpeta, 'postgres.jsonl') });
+    const desde = new Date();
+    const inicioK6 = Date.now();
+    registrar(`Corriendo ${nombre} (${escenario.descripcion})...`);
+    const latido = setInterval(
+      () => registrar(`  k6 en curso: ${Math.round((Date.now() - inicioK6) / 1000)} s`),
+      30_000,
+    );
+    let codigoDeK6;
+    try {
+      codigoDeK6 = await correrK6({
+        ejecutable: k6.ejecutable,
+        escenario,
+        nombre,
+        carpeta,
+        puerto,
+        multiplicador,
+        minutosDisponibles,
+        detalle: values.detalle,
+        rangoDeIps,
+      });
+    } finally {
+      clearInterval(latido);
+    }
+    parametros.ventanaDeK6 = { desde: inicioK6, hasta: Date.now() };
+    await muestreo.detener();
+    muestreo = null;
+    await detener(api);
+    api = null;
+
+    if (codigoDeK6 !== 0 && codigoDeK6 !== CODIGO_DE_K6_UMBRALES) {
+      throw new ErrorDeGuarda(
+        `k6 terminó con el código ${codigoDeK6}: la corrida no es válida (ver la salida de arriba).`,
+      );
+    }
+    if (!fs.existsSync(path.join(carpeta, 'k6-resumen.json')))
+      throw new ErrorDeGuarda('k6 no dejó su resumen: la corrida no es válida.');
+    fs.writeFileSync(path.join(carpeta, 'parametros.json'), `${JSON.stringify(parametros, null, 2)}\n`);
+
+    // El QR gastó las asistencias de hoy: la siembra ya no sirve para otro escenario de QR.
+    if (escenario.usaQr) {
+      manifiesto.ultimaCorridaConQr = enLima(new Date()).fecha;
+      fs.writeFileSync(path.join(CARPETA_DE_ESTADO, 'manifiesto.json'), JSON.stringify(manifiesto));
+    }
+
+    // Verificación posterior de las escrituras (criterio 41), con el dueño y por academia.
+    if (escenario.escribe) {
+      fs.writeFileSync(path.join(carpeta, 'creados-k6.json'), JSON.stringify(creadosDeK6(carpeta)));
+      const codigoDeVerificacion = await correrTsx(
+        'verificar-corrida.ts',
+        [
+          '--creados',
+          path.join(carpeta, 'creados-k6.json'),
+          '--desde',
+          desde.toISOString(),
+          '--estado',
+          CARPETA_DE_ESTADO,
+          '--salida',
+          path.join(carpeta, 'verificacion.json'),
+        ],
+        { ...env },
+      );
+      if (codigoDeVerificacion === 2 && !fs.existsSync(path.join(carpeta, 'verificacion.json'))) {
+        throw new ErrorDeGuarda('No se pudo verificar lo escrito: la corrida no es válida.');
+      }
+    }
+
+    const { codigo, hallazgos } = generarInforme(carpeta);
+    registrar(
+      `Informe: ${path.join('resultados-carga', path.basename(carpeta), 'informe.md')} (${hallazgos.length} hallazgo(s)).`,
+    );
+    registrar(
+      codigo === 0
+        ? 'Todas las metas del escenario se cumplen.'
+        : 'Alguna meta del escenario no se cumple (ver el informe).',
+    );
+    return codigo;
+  } catch (error) {
+    const { mensaje, codigo } = mensajeYCodigo(error);
+    console.error(mensaje);
+    return codigo === 1 ? CODIGO_INVALIDA : codigo;
+  } finally {
+    // Siempre: ni la API ni el muestreo ni k6 se quedan vivos.
+    if (muestreo) await muestreo.detener().catch(() => undefined);
+    if (api) await detener(api);
+    await detenerTodos();
+    process.removeListener('SIGINT', alAbortar);
+    process.removeListener('SIGTERM', alAbortar);
+  }
+}
+
+if (esPuntoDeEntrada(import.meta.url)) {
+  process.exitCode = await principal(process.argv.slice(2));
+}

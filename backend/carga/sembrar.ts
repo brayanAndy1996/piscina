@@ -441,13 +441,14 @@ async function sembrarAcademia(
       });
       for (const lote of porLotes(filas, 1000)) {
         await escribir(async (tx) => {
+          // La matrícula nace el primer día de su mes (00:05 de Lima): las clases de hoy empiezan después de crearla y cuentan como incluidas (DT-14 de 009).
           const n = await tx.$executeRaw`
             INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
                                     es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, creado_en, actualizado_en)
             SELECT m.id, ${academiaId}::uuid, m.alumno, m.plan, m.anio::smallint, m.mes::smallint, m.inicio::date, m.fin::date, m.clases::smallint,
                    m.usadas::smallint, false, m.precio::numeric(10,2), m.clases::smallint, m.precio::numeric(10,2),
                    CASE m.estado WHEN 'RESERVADA' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula,
-                   ${ahoraIso}::timestamptz, ${ahoraIso}::timestamptz
+                   LEAST(${ahoraIso}::timestamptz, (m.inicio || ' 05:05:00+00')::timestamptz), ${ahoraIso}::timestamptz
               FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => idsAlumnos[f.alumno.indice] as string)}::uuid[],
                           ${lote.map((f) => idsPlanes[f.alumno.plan] as string)}::uuid[], ${lote.map((f) => f.mes.anio)}::int[],
                           ${lote.map((f) => f.mes.mes)}::int[], ${lote.map((f) => primerDia(f.mes))}::text[], ${lote.map((f) => ultimoDia(f.mes))}::text[],
