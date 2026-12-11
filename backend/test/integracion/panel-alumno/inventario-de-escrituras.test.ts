@@ -22,14 +22,14 @@ import { leerPagos } from '../../utilidades/pagos';
 import { rutasRegistradas } from '../../utilidades/usuarios';
 
 // Criterio 15 (crítico, D-14, HU-03, sección 2.1): la cuenta del alumno solo cambia su contraseña. Una prueba recorre todos los manejadores de la aplicación real con un método distinto de `GET`, fuera de `/api/a/…`, `/api/plataforma/…` y `/api/salud`, y sin `DELETE /api/sesion` (cerrar sesión, que no lleva decorador ni pasa por el middleware de sesión,
-// criterio 54 de 002): los únicos que el guard de permisos deja pasar al rol `ALUMNO` (por `@SoloSesion()` o por un `@Permiso` cuya fila de la matriz tiene celda para `ALUMNO`) son `POST /api/sesion/clave` y `POST /api/alumnos/buscar` (de `VER_CARNET`, que el alcance rechaza con 403, criterio 16 de 008); cada uno de los demás, y
-// `POST /api/alumnos/buscar`, pedido con la sesión de un alumno (cambio de clave hecho), sin cuerpo o con `{}` y con los parámetros de la dirección llenos con ids que existen en su academia (su propio alumno, su matrícula, su pago, una clase, la caja), responde 4xx (nunca 2xx) y no cambia ninguna fila. Si una historia futura agrega
+// criterio 54 de 002): los únicos que el guard de permisos deja pasar al rol `ALUMNO` (por `@SoloSesion()` o por un `@Permiso` cuya fila de la matriz tiene celda para `ALUMNO`) son `POST /api/sesion/clave`, `POST /api/alumnos/buscar` y `POST /api/alumnos/lista` (de `VER_CARNET`, que el alcance rechaza con 403, criterio 16 de 008 y criterios 1 y 2 de 025; la 025 la sumó con la aprobación de Bryan, P-6); cada uno de los demás, y
+// `POST /api/alumnos/buscar` y `POST /api/alumnos/lista`, pedido con la sesión de un alumno (cambio de clave hecho), sin cuerpo o con `{}` y con los parámetros de la dirección llenos con ids que existen en su academia (su propio alumno, su matrícula, su pago, una clase, la caja), responde 4xx (nunca 2xx) y no cambia ninguna fila. Si una historia futura agrega
 // una escritura que deja pasar al alumno, esta prueba falla hasta que su spec la agregue a la lista con una decisión del responsable (DT-13 del plan).
 // Lecturas estrictas elegidas: el inventario sale de la metadata de Nest (`DiscoveryService` y `MetadataScanner`), con la misma regla del guard (lo declarado en el manejador manda sobre lo de la clase); se contrasta con las rutas que de verdad están registradas en Express, para que un manejador que el inventario no vea haga fallar la prueba y no pasar
 // vacía; `HEAD` y `OPTIONS` no son escrituras; los ids de la dirección se prueban uno por uno (también uno de otro alumno, uno de B y uno que no existe); «no cambia ninguna fila» es la instantánea de todas las tablas de A y de B.
 
 const AHORA = enLima('2026-11-24', '10:00:00.000');
-const PERMITIDAS_AL_ALUMNO = ['POST /api/alumnos/buscar', 'POST /api/sesion/clave'];
+const PERMITIDAS_AL_ALUMNO = ['POST /api/alumnos/buscar', 'POST /api/alumnos/lista', 'POST /api/sesion/clave'];
 /** Las escrituras que existen hoy y que el inventario tiene que ver (si no las ve, la metadata de Nest cambió y la prueba no puede pasar vacía). */
 const ESCRITURAS_QUE_EXISTEN_HOY = [
   'POST /api/asistencias/qr',
@@ -154,7 +154,7 @@ describe('el inventario de manejadores de escritura (criterio 15)', () => {
     expect([...delInventario].sort(), 'lo que Nest declara es lo que Express registró').toEqual([...deExpress].sort());
   });
 
-  it('los únicos manejadores de escritura que el guard deja pasar al rol ALUMNO son POST /api/sesion/clave y POST /api/alumnos/buscar', () => {
+  it('los únicos manejadores de escritura que el guard deja pasar al rol ALUMNO son POST /api/sesion/clave, POST /api/alumnos/buscar y POST /api/alumnos/lista', () => {
     const quePasan = inventariar(ctx.app)
       .filter((m) => esEscritura(m.metodo) && !estaExenta(m) && m.dejaPasarAlAlumno)
       .map((m) => `${m.metodo} ${m.clave}`)
@@ -185,12 +185,14 @@ describe('lo que un alumno logra con cada escritura (criterio 15)', () => {
     await ctx?.cerrarTodo();
   });
 
-  it('cada escritura (y la búsqueda), pedida por un alumno sin cuerpo o con {} y con cada id de su academia en la dirección, responde 4xx y no cambia ninguna fila', async () => {
+  it('cada escritura (y la búsqueda y la lista), pedida por un alumno sin cuerpo o con {} y con cada id de su academia en la dirección, responde 4xx y no cambia ninguna fila', async () => {
     const pedidas = inventariar(ctx.app).filter(
       (m) =>
         esEscritura(m.metodo) &&
         !estaExenta(m) &&
-        (!m.dejaPasarAlAlumno || `${m.metodo} ${m.clave}` === 'POST /api/alumnos/buscar') &&
+        (!m.dejaPasarAlAlumno ||
+          `${m.metodo} ${m.clave}` === 'POST /api/alumnos/buscar' ||
+          `${m.metodo} ${m.clave}` === 'POST /api/alumnos/lista') &&
         `${m.metodo} ${m.clave}` !== 'POST /api/sesion/clave',
     );
     const pagos = await leerPagos(esc.e.A.id);
