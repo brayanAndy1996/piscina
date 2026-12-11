@@ -6,7 +6,7 @@
 // Toda fila cumple los CHECK y las llaves de la base, así que los datos se escriben en el orden de la vida real (por ejemplo, los movimientos de
 // la caja mientras está abierta y solo después el cierre; las clases de una matrícula antes de finalizarla).
 // Con una clave aleatoria y un solo hash argon2 para todas las cuentas inventadas (DT-3).
-// Uso: tsx backend/carga/sembrar.ts [--semilla N] [--ahora ISO] [--academias N] [--alumnos N] [--meses-historia N] [--estado carpeta]
+// Uso: tsx backend/carga/sembrar.ts [--semilla N] [--ahora ISO] [--academias N] [--alumnos N] [--meses-historia N] [--mes-anterior-abierto] [--estado carpeta]
 import { contenidoQr } from '@aquagestion/contratos';
 import { randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -79,6 +79,8 @@ export interface AcademiaDelManifiesto {
   readonly apellidosMaternos: readonly string[];
   readonly cuentas: readonly CuentaDelManifiesto[];
   readonly alumnos: readonly AlumnoDelManifiesto[];
+  /** El DNI del entrenador de cada clase (id de la clase → DNI), para que k6 sepa qué entrenador sube la multimedia de qué alumno (026b). */
+  readonly entrenadorDeClase: Readonly<Record<string, string>>;
 }
 
 export interface Manifiesto {
@@ -91,6 +93,8 @@ export interface Manifiesto {
   readonly franjaPico: { readonly diaSemana: number; readonly hora: number; readonly fecha: string } | null;
   /** La clave de todas las cuentas sembradas: al azar en cada siembra, solo vive aquí (criterio 7). */
   readonly claveDeCarga: string;
+  /** `true` si la siembra dejó las matrículas del mes anterior sin finalizar (`--mes-anterior-abierto`, 026b: para medir el cierre de mes). */
+  readonly mesAnteriorAbierto: boolean;
   /** La fecha (Lima) de la última corrida que escaneó QR sobre esta siembra; `null` si ninguna (casos límite de `--sin-sembrar`). */
   readonly ultimaCorridaConQr: string | null;
   readonly academias: readonly AcademiaDelManifiesto[];
@@ -193,6 +197,8 @@ interface Contexto {
   readonly ahoraIso: string;
   readonly cuenta: Cuenta;
   readonly cronometro: Cronometro;
+  /** Deja `VIGENTE` las matrículas del mes anterior (el cierre de mes las finaliza). */
+  readonly mesAnteriorAbierto: boolean;
 }
 
 interface MatriculaEscrita {
@@ -238,7 +244,7 @@ async function sembrarAcademia(
   academia: AcademiaGenerada,
   academiaId: string,
 ): Promise<AcademiaDelManifiesto> {
-  const { cliente, siembra, claveHash, ahoraIso, cuenta, cronometro } = contexto;
+  const { cliente, siembra, claveHash, ahoraIso, cuenta, cronometro, mesAnteriorAbierto } = contexto;
   const { semilla } = siembra.parametros;
   const nombre = academia.nombreCorto;
   const etiqueta = (paso: string) => `${nombre} · ${paso}`;
@@ -470,7 +476,14 @@ async function sembrarAcademia(
             SELECT ${academiaId}::uuid, c.matricula, c.clase
               FROM unnest(${delasClases.map((c) => c.matricula)}::uuid[], ${delasClases.map((c) => c.clase)}::uuid[]) AS c(matricula, clase)`;
           cuenta.sumar(nombre, 'matricula_clases', nc);
-          const finalizadas = lote.filter((f) => f.estado === 'FINALIZADA').map((f) => f.id);
+          const mesAnterior = sumarMeses(mesActual, -1);
+          const finalizadas = lote
+            .filter(
+              (f) =>
+                f.estado === 'FINALIZADA' &&
+                !(mesAnteriorAbierto && f.mes.anio === mesAnterior.anio && f.mes.mes === mesAnterior.mes),
+            )
+            .map((f) => f.id);
           if (finalizadas.length > 0) {
             await tx.$executeRaw`
               UPDATE matriculas SET estado = 'FINALIZADA'::estado_matricula, actualizado_en = ${ahoraIso}::timestamptz
@@ -903,6 +916,12 @@ async function sembrarAcademia(
       ...academia.personal.entrenadores.map((p) => ({ dni: p.dni, rol: 'ENTRENADOR' as const })),
     ],
     alumnos: alumnosDelManifiesto,
+    entrenadorDeClase: Object.fromEntries(
+      academia.clases.map((clase, i) => [
+        idsClases[i] as string,
+        academia.personal.entrenadores[clase.entrenador]?.dni as string,
+      ]),
+    ),
   };
 }
 
@@ -917,6 +936,8 @@ export interface OpcionesDeSiembra {
   /** La carpeta donde se escriben el manifiesto y el resumen (`resultados-carga/estado`). */
   readonly carpetaDeEstado: string;
   readonly registrar?: (texto: string) => void;
+  /** `--mes-anterior-abierto` (026b): las matrículas del mes anterior quedan `VIGENTE`. */
+  readonly mesAnteriorAbierto?: boolean;
 }
 
 /** Siembra la base de carga y escribe el manifiesto y el resumen. La base ya debe estar migrada y vacía (`carga:preparar`). */
@@ -930,7 +951,17 @@ export async function sembrar(opciones: OpcionesDeSiembra): Promise<ResultadoDeS
   const cliente = crearClienteDelDueno(opciones.urlCarga, { max: 6 });
   try {
     const claveHash = await cronometro.medir('hash de la clave (argon2, uno solo)', () => hashearClave(claveDeCarga));
-    const contexto: Contexto = { cliente, siembra, claveHash, claveDeCarga, ahoraIso, cuenta, cronometro };
+    const mesAnteriorAbierto = opciones.mesAnteriorAbierto === true;
+    const contexto: Contexto = {
+      cliente,
+      siembra,
+      claveHash,
+      claveDeCarga,
+      ahoraIso,
+      cuenta,
+      cronometro,
+      mesAnteriorAbierto,
+    };
     const idsDeAcademias = await cronometro.medir('academias', () =>
       enPlataforma(cliente, async (tx) => {
         const ids: string[] = [];
@@ -967,6 +998,7 @@ export async function sembrar(opciones: OpcionesDeSiembra): Promise<ResultadoDeS
       mesesDeHistoria: opciones.parametros.mesesDeHistoria,
       franjaPico: siembra.franjaPico,
       claveDeCarga,
+      mesAnteriorAbierto,
       ultimaCorridaConQr: null,
       academias,
     };
@@ -997,6 +1029,7 @@ export async function principal(argv: readonly string[]): Promise<number> {
       academias: { type: 'string' },
       alumnos: { type: 'string' },
       'meses-historia': { type: 'string' },
+      'mes-anterior-abierto': { type: 'boolean', default: false },
       estado: { type: 'string' },
     },
     strict: true,
@@ -1026,6 +1059,7 @@ export async function principal(argv: readonly string[]): Promise<number> {
       parametros,
       urlCarga: entorno.urlCarga,
       carpetaDeEstado: path.resolve(values.estado ?? path.join('resultados-carga', 'estado')),
+      mesAnteriorAbierto: values['mes-anterior-abierto'],
     });
     const total = Object.values(resumen.tablas).reduce(
       (suma, tablas) => suma + Object.values(tablas).reduce((a, b) => a + b, 0),

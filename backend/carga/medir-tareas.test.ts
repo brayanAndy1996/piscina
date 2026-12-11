@@ -1,0 +1,97 @@
+// Pruebas de las partes puras de la medición de tareas programadas (spec 026, criterios 37 y 46): la duración por academia leída de los registros, los
+// errores y el veredicto contra la mitad del límite de 15 s.
+import { describe, expect, it } from 'vitest';
+import {
+  cumpleLasMetas,
+  duracionesPorAcademia,
+  erroresDeLosRegistros,
+  leerRegistros,
+  META_DE_LA_TAREA_MS,
+  primerDiaDelMesSiguiente,
+  type ResultadoDeTareas,
+} from './medir-tareas';
+
+const nombres = new Map([
+  ['a1', { nombreCorto: 'carga-1', alumnos: 700 }],
+  ['a2', { nombreCorto: 'carga-2', alumnos: 500 }],
+]);
+
+describe('leerRegistros', () => {
+  it('lee una línea JSON por registro e ignora lo que no lo es', () => {
+    const texto = '{"msg":"uno","time":1}\nno es json\n\n{"msg":"dos","time":2}\n[1,2]\n';
+    expect(leerRegistros(texto).map((r) => r.msg)).toEqual(['uno', 'dos']);
+  });
+});
+
+describe('duracionesPorAcademia', () => {
+  it('cada academia dura lo que pasó desde el registro anterior (la primera, desde el inicio)', () => {
+    const registros = leerRegistros(
+      [
+        '{"time":1500,"msg":"Cierre de mes","academiaId":"a1","matriculasFinalizadas":600}',
+        '{"time":1700,"msg":"Otra cosa","academiaId":"a1"}',
+        '{"time":2300,"msg":"Cierre de mes","academiaId":"a2","matriculasFinalizadas":400}',
+      ].join('\n'),
+    );
+    const resultado = duracionesPorAcademia(registros, 'Cierre de mes', 1000, nombres);
+    expect(resultado.map((r) => [r.academia, r.alumnos, r.ms])).toEqual([
+      ['carga-1', 700, 500],
+      ['carga-2', 500, 800],
+    ]);
+    expect(resultado[0]?.resultado).toEqual({ matriculasFinalizadas: 600 });
+  });
+
+  it('una academia que no está en el manifiesto sale como desconocida y la duración nunca es negativa', () => {
+    const registros = leerRegistros('{"time":900,"msg":"Faltas registradas","academiaId":"zz","cantidad":3}');
+    const [fila] = duracionesPorAcademia(registros, 'Faltas registradas', 1000, nombres);
+    expect(fila?.academia).toBe('desconocida');
+    expect(fila?.ms).toBe(0);
+  });
+});
+
+describe('erroresDeLosRegistros', () => {
+  it('solo cuenta el nivel 50 o más', () => {
+    const registros = leerRegistros(
+      [
+        '{"level":30,"msg":"info"}',
+        '{"level":50,"msg":"No se pudo hacer el cierre de mes de una academia"}',
+        '{"level":60,"msg":"grave"}',
+      ].join('\n'),
+    );
+    expect(erroresDeLosRegistros(registros)).toEqual(['No se pudo hacer el cierre de mes de una academia', 'grave']);
+  });
+});
+
+describe('cumpleLasMetas', () => {
+  const resultado = (ms: number, errores = 0): ResultadoDeTareas => ({
+    version: 1,
+    ahora: '2027-01-01T05:05:00.000Z',
+    limiteMs: 15_000,
+    metaMs: META_DE_LA_TAREA_MS,
+    tareas: [
+      {
+        tarea: 'cierre-de-mes',
+        totalMs: ms,
+        errores,
+        mensajesDeError: [],
+        academias: [{ academia: 'carga-1', alumnos: 700, ms, resultado: {} }],
+      },
+    ],
+  });
+
+  it('cumple con menos de la mitad del límite y sin errores', () => {
+    expect(META_DE_LA_TAREA_MS).toBe(7500);
+    expect(cumpleLasMetas(resultado(7499))).toBe(true);
+  });
+
+  it('no cumple a la mitad del límite o con un error', () => {
+    expect(cumpleLasMetas(resultado(7500))).toBe(false);
+    expect(cumpleLasMetas(resultado(100, 1))).toBe(false);
+  });
+});
+
+describe('primerDiaDelMesSiguiente', () => {
+  it('es el día 1 del mes siguiente a las 00:05 de Lima (05:05 UTC), también al cambiar de año', () => {
+    expect(primerDiaDelMesSiguiente('2026-12-11').toISOString()).toBe('2027-01-01T05:05:00.000Z');
+    expect(primerDiaDelMesSiguiente('2026-03-31').toISOString()).toBe('2026-04-01T05:05:00.000Z');
+  });
+});
