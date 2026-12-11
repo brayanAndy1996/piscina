@@ -1499,7 +1499,7 @@ npm ci</code></pre>
   </ol>
 
   <h3>Poner los datos de pago (Yape, transferencia y WhatsApp)</h3>
-  <p>Estos datos son para quienes se inscriben desde el enlace. Los ven al terminar la inscripción y en su página de seguimiento, junto al formulario donde suben su comprobante; el correo de seguimiento lleva el Yape y el WhatsApp, pero no la transferencia. Los que dejes vacíos no se muestran. Pueden ir uno, algunos o todos.</p>
+  <p>Estos datos son para quienes se inscriben desde el enlace. Los ven al terminar la inscripción y en su página de seguimiento, junto al formulario donde suben su comprobante. Hoy el sistema no envía correos. Los que dejes vacíos no se muestran. Pueden ir uno, algunos o todos.</p>
   <ol class="pasos">
     <li>Ve al bloque <strong>Datos de pago</strong>.</li>
     <li>Para Yape, llena <strong>Número de Yape</strong> (celular de 9 dígitos que empieza con 9) y <strong>Titular del Yape</strong> (el nombre que aparece en el Yape, para que la persona compruebe que paga al lugar correcto; hasta 80 caracteres).</li>
@@ -2027,7 +2027,7 @@ npm ci</code></pre>
     </div>
     <figcaption>Primer paso del formulario. Los campos marcados «(opcional)» se pueden dejar vacíos. Si falta algún dato obligatorio, bajo el campo aparece «Este dato es obligatorio.»</figcaption>
   </figure>
-  <div class="consejo"><p>Si pones un correo, ahí llega el enlace para seguir la solicitud. No es obligatorio: el código y el enlace también se muestran en pantalla al terminar.</p></div>
+  <div class="consejo"><p>Hoy el sistema no envía correos: el correo que escribas se guarda para cuando se active, y lo activa quien administra la plataforma, sin que la academia haga nada. No es obligatorio. El código y el enlace para seguir la solicitud se muestran en pantalla al terminar: guárdalos.</p></div>
 
   <h3>Paso «Ficha médica»</h3>
   <ol class="pasos">
@@ -2145,7 +2145,7 @@ npm ci</code></pre>
     <li><strong>Paga con Yape o transferencia</strong>, si la academia ya publicó sus datos de pago: el monto a pagar, el número de Yape y a nombre de quién está, los datos de la transferencia (banco, número de cuenta, CCI y titular) y, si la academia tiene WhatsApp para comprobantes, su número y el botón <kbd>Enviar comprobante por WhatsApp</kbd>.</li>
     <li>Si se subió la foto: «Subiendo tu foto…» y «Foto cargada.»</li>
   </ul>
-  <p>Los datos de pago también aparecen en tu enlace de seguimiento, junto al formulario del comprobante. Si dejaste correo, el correo de seguimiento lleva el monto a pagar, el Yape y el WhatsApp de la academia, cuando tienen valor; no lleva los datos de transferencia.</p>
+  <p>Los datos de pago también aparecen en tu enlace de seguimiento, junto al formulario del comprobante. Hoy el sistema no envía correos: el monto a pagar, el Yape y el WhatsApp de la academia, cuando tienen valor, se ven en esa página.</p>
   <figure class="maqueta">
     <div class="maqueta-barra">/a/delfines/inscripcion → Solicitud registrada</div>
     <div class="maqueta-cuerpo">
@@ -2196,7 +2196,7 @@ npm ci</code></pre>
   <h3>Entrar a ver la solicitud</h3>
   <p>Hay dos formas. Las dos muestran el estado de la solicitud; solo el enlace privado muestra el formulario para pagar y los datos de pago.</p>
   <ol class="pasos">
-    <li><strong>Con el enlace privado</strong>: abre el enlace que recibiste al terminar la inscripción (termina en <code>/a/delfines/solicitud/…</code>). Si pusiste correo, también te llegó ahí.</li>
+    <li><strong>Con el enlace privado</strong>: abre el enlace que recibiste al terminar la inscripción (termina en <code>/a/delfines/solicitud/…</code>). Hoy el sistema no envía correos: el enlace solo se muestra al terminar la inscripción, así que guárdalo.</li>
     <li><strong>Con el código y el DNI</strong>: entra a «Consulta tu solicitud» (<code>/a/delfines/solicitud</code>), escribe el <strong>Código de la solicitud</strong> (<code>AQ-XXXXXX</code>) y el <strong>DNI</strong> y pulsa <kbd>Consultar</kbd>.</li>
   </ol>
   <figure class="maqueta">
@@ -2519,8 +2519,8 @@ npm ci</code></pre>
   </ol>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Tipo de pago</th><th>Qué pasa al rechazarlo</th></tr>
-    <tr><td>Inscripción</td><td>El cliente ve el motivo en su <a href="#seguimiento">seguimiento</a> y en el correo, si registró uno. Se libera el cupo. Puede enviar otro comprobante o pagar en recepción (en efectivo, o con un Yape o una transferencia que recepción registre desde Solicitudes) mientras el mes siga abierto.</td></tr>
-    <tr><td>Renovación</td><td>La renovación queda cancelada y se libera el cupo. El motivo va en el correo al alumno (y a su apoderado, si es menor). Se puede registrar otra renovación del mismo mes.</td></tr>
+    <tr><td>Inscripción</td><td>El cliente ve el motivo en su <a href="#seguimiento">seguimiento</a>; hoy el sistema no envía correos. Se libera el cupo. Puede enviar otro comprobante o pagar en recepción (en efectivo, o con un Yape o una transferencia que recepción registre desde Solicitudes) mientras el mes siga abierto.</td></tr>
+    <tr><td>Renovación</td><td>La renovación queda cancelada y se libera el cupo. Hoy el sistema no envía correos: avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.</td></tr>
     <tr><td>Clase particular</td><td>La clase vuelve a «Por cobrar» con el motivo. Se puede cobrar de nuevo, en efectivo o con otro comprobante. No se envía correo.</td></tr>
   </table></div>
   <div class="atencion"><p>Rechazar libera el cupo: si el cliente quiere volver a pagar, necesita que todavía haya cupo en sus clases. Si alguien más lo tomó, tendrá que elegir otro horario.</p></div>

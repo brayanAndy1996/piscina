@@ -131,8 +131,8 @@ Trae:
   seguimiento. La reserva vence a las 24 horas o al fin del mes en Lima, lo que ocurra primero. Ninguna clase pasa de su
   aforo, aunque dos personas tomen el último cupo a la vez.
 - **Seguimiento:** `/a/{nombreCorto}/solicitud/{token}`, con el enlace, y `/a/{nombreCorto}/solicitud`, con el código y el
-  DNI. El enlace lleva un token aleatorio, y la base guarda solo su SHA-256. El correo con el enlace sale después de
-  confirmar; en desarrollo, el envío es simulado.
+  DNI. El enlace lleva un token aleatorio, y la base guarda solo su SHA-256. El correo con el enlace está apagado por
+  defecto (028): hoy no sale ningún correo, y el enlace se ve en la pantalla de confirmación.
 - **Límites por conexión:** lecturas, cotización, envío y consulta tienen su propio límite, y una conexión tiene como mucho
   cinco solicitudes sin pagar. Las IPv6 se agrupan por bloque /64. Detalles en
   [`docs/arquitectura.md`](docs/arquitectura.md).
@@ -252,7 +252,7 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 - **Seguimiento:** la solicitud confirmada aparece como **Pago confirmado**, con el método, la fecha, el número de ticket y el enlace para ingresar con el DNI. En el panel, el filtro **Confirmadas** la lista.
 - **Recepción sin los límites por conexión:** las peticiones con la sesión de la secretaria o del administrador no cuentan en los límites por conexión de la inscripción ni en el de cinco reservas sin pagar. Cada solicitud que inscribe recepción queda registrada con el usuario que la inscribió.
 - **Tabla de pagos en la base:** un pago confirmado no se guarda sin su movimiento de caja, y un pago resuelto no cambia. La base ya admite Yape y transferencia; su flujo llegó con la 007b.
-- **Correo de pago confirmado** después de confirmar, al alumno y, si es menor, a su apoderado. En desarrollo el correo es simulado.
+- **Correo de pago confirmado** después de confirmar, al alumno y, si es menor, a su apoderado. Hoy está apagado por defecto (028): no sale ni se registra ningún correo.
 - **Auditoría:** el cobro, el ajuste y las inscripciones de recepción quedan auditados. Los ids de la auditoría de la academia siguen el orden del instante en que se registraron.
 - **Datos de ejemplo:** `delfines` tiene un ajuste de monto de ejemplo en la solicitud `AQ-SM0001`. Los datos de ejemplo no se auditan.
 - **Lo que todavía no trae:** el carnet (008); las renovaciones y las mensualidades (010). La facturación SUNAT es el último módulo.
@@ -265,7 +265,7 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 - **Comprobante en revisión:** mientras la academia lo revisa, el seguimiento dice **Comprobante en revisión** y el cupo sigue reservado, sin fecha de vencimiento.
 - **Bandeja «Pagos por verificar»** (`/panel/pagos`, para el administrador y la secretaria): los comprobantes pendientes, del más antiguo al más nuevo, con **Ver el comprobante**, **Aprobar** y **Rechazar**. Aprobar exige la caja de hoy abierta («Abre la caja antes de aprobar el pago»); confirma el pago, crea la cuenta del alumno si es nuevo, registra el ingreso como Yape o transferencia (no suma al efectivo) y ofrece **Imprimir ticket**. Rechazar pide un motivo de 3 a 200 caracteres, que ve el cliente en su seguimiento y en su correo; libera el cupo y no necesita caja.
 - **Datos de pago** en **Configuración** (grupo **Datos de pago**): número y titular del Yape; banco, número de cuenta, CCI y titular de la transferencia. Desde la 023b, también el WhatsApp de la academia para enviar comprobantes (ver la 023). Los que quedan vacíos no se muestran al cliente.
-- **Correos:** el de pago rechazado va al alumno y, si es menor, a su apoderado, después de rechazar. En desarrollo el correo es simulado.
+- **Correos:** el de pago rechazado iría al alumno y, si es menor, a su apoderado, después de rechazar. Hoy está apagado (028): no sale ningún correo, y el motivo lo ve el cliente en su seguimiento.
 - **Datos de ejemplo:** `delfines` tiene un Yape pendiente de verificación para la solicitud `AQ-SM0003` (DNI `20000003`), con un comprobante de ejemplo, y datos de pago de ejemplo.
 - **Lo que todavía no trae:** la web no ofrece cancelar ni ajustar una solicitud con pago rechazado, aunque la API lo permite; el carnet (008); las renovaciones y las mensualidades (010).
 - **Cómo probarlo en tu PC:** con `npm run dev` encendido, el paso a paso está en la guía, en «Probar el pago con Yape o transferencia».
@@ -531,8 +531,8 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 **023 · Pago por Yape desde recepción y datos de pago al inscribirse** está unida a `main` (la 023a con el PR #51 y la 023b con el PR #52, 11/12/2026). Trae:
 
 - **Recepción registra el Yape o la transferencia** (023a): en **Solicitudes de inscripción**, el botón **Registrar el Yape o la transferencia** guarda la foto del comprobante con las mismas reglas que el del enlace de seguimiento (monto igual al total, número de operación sin repetir, fecha entre el día de la solicitud y hoy). Queda en **Pagos por verificar**: registrarlo no pide caja, y aprobarlo sí. Si el cliente tiene el DNI de una persona del personal, responde 409 y no guarda nada.
-- **WhatsApp de la academia** (023b): en **Configuración** (grupo **Datos de pago**), un celular de 9 dígitos que empieza con 9. Si lo llenas, la página de seguimiento, la confirmación de la inscripción y el correo lo muestran junto a los datos de pago. El enlace abre WhatsApp con un mensaje ya escrito (código, primer nombre y monto); el sistema no envía nada por WhatsApp (D-08, aclarada por D-34).
-- **Datos de pago al inscribirse** (023b): la confirmación muestra el monto a pagar, el Yape, la transferencia y el aviso de que el cupo queda reservado 24 horas o hasta fin de mes. El correo de seguimiento lleva el monto, el Yape y el WhatsApp, cuando tienen valor; no lleva los datos de transferencia.
+- **WhatsApp de la academia** (023b): en **Configuración** (grupo **Datos de pago**), un celular de 9 dígitos que empieza con 9. Si lo llenas, la página de seguimiento y la confirmación de la inscripción lo muestran junto a los datos de pago. El enlace abre WhatsApp con un mensaje ya escrito (código, primer nombre y monto); el sistema no envía nada por WhatsApp (D-08, aclarada por D-34).
+- **Datos de pago al inscribirse** (023b): la confirmación muestra el monto a pagar, el Yape, la transferencia y el aviso de que el cupo queda reservado 24 horas o hasta fin de mes. El correo de seguimiento llevaría el monto, el Yape y el WhatsApp, cuando tienen valor, y no los datos de transferencia; hoy no sale (028).
 - **Foto de la inscripción:** es la foto del alumno para su carnet, no el comprobante de pago.
 - **Búsqueda en Solicitudes** (023b): «Buscar por código, DNI o nombre», sin distinguir mayúsculas ni tildes, con hasta 5 palabras; se combina con el filtro de estado.
 - **Datos de ejemplo:** la semilla agrega a `delfines` un WhatsApp de ejemplo solo si la academia no tiene datos de pago de ejemplo: una base nueva lo recibe; una base que ya tenía los de la 007b, no.
@@ -558,6 +558,15 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lectura sin rastro:** la lista solo lee los datos de la academia de la sesión (RLS), no escribe, no audita y no registra lo buscado. `POST /api/alumnos/buscar` (008) sigue igual, porque lo usa la asistencia.
 - **Lo que todavía no trae:** el filtro por clase, «Ver alumnos (N)» en Clases y la asistencia de hoy del entrenador (025b); exportar a Excel (P11, Fase 3); desactivar alumnos (P14). Las deudas están en `specs/backlog.md`, en la nota de la 025.
 - **Cómo probarlo en tu PC:** con `npm run dev` encendido, sigue «Después de traer la historia 025a» en la guía local y «Ver la lista y buscar a un alumno» en la guía de uso.
+
+**028 · Correo desactivado hasta tener proveedor** está terminada, pendiente de unirse a `main`; la 028 se marca ✅ al unirla. Trae:
+
+- **Correo apagado por defecto:** `CORREO_PROVEEDOR` en el `.env` del servidor vale `ninguno` si no se pone. Con `ninguno`, el sistema no envía, no intenta enviar y no registra ningún correo. `simulado` solo sirve en desarrollo y pruebas, y la API no arranca con él en producción: registra una línea por envío, sin destinatario ni enlace.
+- **La web no promete correos mientras está apagado:** `GET /api/salud/correo` dice si la instalación manda correos. El campo «Correo (opcional)» del formulario sigue, sin la ayuda que dice que llega el enlace, y el rechazo de un pago se adapta a eso.
+- **Renovación rechazada:** el diálogo pide avisarle al alumno el motivo, porque hoy el correo no se envía.
+- **Lo que no cambia:** qué se envía y cuándo (seguimiento, pago confirmado o rechazado, renovación) queda como estaba, para cuando exista el proveedor. Ninguna prueba protegida cambia.
+- **Lo que todavía no trae:** el proveedor real (SMTP u otro), sus credenciales y el texto de las plantillas, que llegan con el hosting (P2, D-21). Reenviar los correos que no salieron. Las deudas están en `specs/backlog.md`, en la nota de la 028.
+- **Cómo probarlo en tu PC:** con `npm run dev` encendido, sigue «Después de traer la historia 028» y «El correo (CORREO_PROVEEDOR)» en la guía local.
 
 ## Cómo levantarlo en Windows
 

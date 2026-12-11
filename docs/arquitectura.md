@@ -15,7 +15,7 @@ Navegador (PC de recepción / celular)
         ▼
    API NestJS ── Prisma ──► PostgreSQL (RLS por academia)
         ├── AlmacenArchivos  (disco local → luego S3/R2)
-        ├── EnviadorCorreo   (log → luego proveedor)
+        ├── EnviadorCorreo   (desactivado por defecto; simulado solo en desarrollo; luego el proveedor real)
         └── tareas programadas (faltas desde la 009b; cierre de mes desde la 010b; limpieza de multimedia desde la 014a)
 ```
 
@@ -198,8 +198,9 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Código y token** (`inscripciones/dominio/codigos.ts`). El código es `AQ-` y seis caracteres del alfabeto de Crockford.
     El token son 32 bytes aleatorios de `node:crypto` en base64url. Del token **solo se guarda su SHA-256** (`token_hash`):
     aparece en la respuesta 201 y en el correo, y la consulta lo busca por su hash dentro de la academia del nombre corto.
-  - **Correo** (`infraestructura/correo/`). La interfaz `EnviadorCorreo` se inyecta con `ENVIADOR_CORREO`. Hoy el adaptador
-    es el simulado: solo registra la plantilla y la academia, nunca el destinatario ni el enlace. El proveedor real se elige
+  - **Correo** (`infraestructura/correo/`). La interfaz `EnviadorCorreo` se inyecta con `ENVIADOR_CORREO`. Desde la 028 (D-37),
+    con el valor por defecto de `CORREO_PROVEEDOR` el adaptador es `EnviadorCorreoDesactivado`: no envía ni registra nada.
+    El simulado, solo en desarrollo y pruebas, registra la plantilla y la academia, nunca el destinatario ni el enlace. El proveedor real se elige
     con el hosting (D-19, D-21). El correo sale **después de confirmar** la transacción, con `enviarSinEsperar`: la
     respuesta no espera al proveedor, y un fallo se registra solo con el tipo del error. Hay un envío por cada destinatario
     distinto (la persona y el apoderado).
@@ -1478,6 +1479,17 @@ La 025a (`specs/025-lista-alumnos/`, criterios 1 a 24) reemplaza la búsqueda de
 - **La pantalla** (`frontend/src/modulos/alumnos/`): `PaginaAlumnos.tsx` (búsqueda, filtros, página y avisos), `FiltrosDeLaLista.tsx`, `FilaDeAlumno.tsx` (nombre, nivel, insignias, sin DNI) y `AccionesDeLaFila.tsx` con `DialogosDeLaFila.tsx`: el menú «Acciones» con sus cinco diálogos y los enlaces a las secciones de `/panel/alumnos/{id}`, según el rol. El menú es `componentes/MenuDeAcciones.tsx`, con teclado. Las secciones de la ficha tienen un `id` (`ficha`, `progreso`, `mensualidad`…) a donde llevan los enlaces. Esconder una opción es solo comodidad: cada acción la decide su ruta de la API.
 - **Lo que todavía no trae.** La vista por clase, «Ver alumnos (N)» y la asistencia de hoy del entrenador (025b), que cambian la DR-7 de la 012 por P16. Exportar a Excel (P11, Fase 3). Desactivar alumnos (P14). Las deudas están en `specs/backlog.md`, en la nota de la 025.
 
+## Correo (028): desactivado hasta tener proveedor
+
+La 028 (`specs/028-correo-desactivado/`, D-37) deja el correo apagado por defecto. No cambia qué se envía ni cuándo: inscripción, pagos, verificación y cobros siguen armando los mismos mensajes después de confirmar, y solo cambia qué enviador recibe el token `ENVIADOR_CORREO`. Sin migraciones ni dependencias nuevas.
+
+- **El interruptor** (criterios 1 a 3; DT-2 a DT-4). `validarEntorno` (`backend/src/infraestructura/entorno/entorno.ts`) lee `CORREO_PROVEEDOR`, recortada, y la deja en el campo `CORREO_PROVEEDOR` del `Entorno`, con los valores de `VALORES_DE_CORREO_PROVEEDOR`: `ninguno` o `simulado`. Ausente o en blanco vale `ninguno`, salvo con `NODE_ENV=test`, donde vale `simulado`. `simulado` con `NODE_ENV=production` impide arrancar. Cualquier otro valor también, con un `ErrorEntorno` que nombra la variable y no repite el valor. Sigue las reglas de `TAREAS_PROGRAMADAS` (009b).
+- **Quién envía** (criterios 4 a 6; DT-1, DT-7, DT-8). `CorreoModule.registrar(entorno)` (`infraestructura/correo/correo.module.ts`) registra `ENVIADOR_CORREO` con `EnviadorCorreoDesactivado` (`enviador-correo-desactivado.ts`) o con `EnviadorCorreoSimulado`, según el valor. El desactivado no lee ninguna propiedad del mensaje, no escribe en el registro técnico, no guarda nada, no abre conexiones y devuelve una promesa ya resuelta. El simulado no cambia. `overrideProvider(ENVIADOR_CORREO)` reemplaza el enviador en cualquier modo, así que las pruebas que miran los mensajes siguen igual.
+- **Lo que la web necesita saber** (criterios 9 y 10; DT-5, DT-9). `GET /api/salud/correo` (`EstadoCorreoController`, `backend/src/modulos/salud/correo.controller.ts`) es pública: sin sesión, sin academia y sin base de datos. Responde 200 con `{ "activo": true }` o `{ "activo": false }`, según el esquema `estadoCorreoSchema` (`packages/contratos/src/correo.ts`, estricto), y `Cache-Control: no-store`. `activo` es `correoActivo(entorno)` (`infraestructura/correo/estado.ts`): verdadero si el proveedor no es `ninguno`, así que el simulado cuenta como activo. Nunca dice el nombre del proveedor ni otra variable.
+- **La web** (criterios 11 a 13; DT-6). `useCorreoActivo()` (`frontend/src/lib/correo.ts`) pide esa ruta una vez por carga y devuelve `true` solo con una respuesta 200 válida y `activo: true`. Mientras carga, ante un error o un cuerpo inválido, devuelve `false`: ante la duda, no se promete un correo. Lo usan `PasoDatos.tsx` (la ayuda del campo «Correo (opcional)») y `DialogoRechazarPago.tsx` (el texto explicativo del rechazo). Un error de esta consulta no cierra la sesión ni muestra alertas.
+- **Pruebas.** Ninguna prueba protegida cambia (criterio 17). La E2E de Playwright corre la API con `CORREO_PROVEEDOR=ninguno` fijo (DT-10), así que las pantallas se ven como en producción.
+- **Lo que todavía no trae.** El adaptador del proveedor real (SMTP u otro), sus credenciales, su remitente y el texto de las plantillas: llegan con la historia que elija el proveedor (P2, con el hosting, D-21). Reenviar los correos que no salieron, una cola de envíos o un registro de entregas.
+
 ## Estructura de carpetas
 
 ```
@@ -1500,10 +1512,11 @@ piscina/
 │   │   ├── infraestructura/
 │   │   │   ├── prisma/           Cliente que fija la academia en cada transacción (RLS)
 │   │   │   ├── almacen-archivos/ Interfaz + disco local
-│   │   │   ├── correo/           Interfaz + envío simulado (solo log)
+│   │   │   ├── correo/           Interfaz, envío desactivado (por defecto, 028) y envío simulado (solo desarrollo y pruebas)
 │   │   │   └── reloj/            Hora actual inyectable, para probar bordes de horario
 │   │   └── modulos/
 │   │       ├── academias/        Alta de academias, Superadmin
+│   │       ├── salud/            `GET /api/salud` (000) y `GET /api/salud/correo` (028, `correo.controller.ts`)
 │   │       ├── autenticacion/ · usuarios/ · auditoria/ · configuracion/
 │   │       ├── planes/ · clases/ · matriculas/ · inscripciones/ · caja/ · pagos/ · alumnos/ (025a: `lista.service.ts` y `dominio/lista.ts`) · asistencia/ · panel-alumno/ · panel-entrenador/ · evaluaciones/ · multimedia/ · descuentos/ · clases-particulares/ · cierres/ · recuperables/ · pagos-entrenadores/   (004, 005a, 005b, 006a, 006b, 007a, 007b, 008a, 008b, 009a, 011, 012, 013, 014a, 015, 016a, 017a, 017b, 018a, 018b, 019 y 020; matriculas/ no tiene controlador; caja/ tiene el historial, el detalle y el PDF de la 006b, en `pdf/`)
 │   │       │   recuperables/ (018a y 018b; DT-13): `recuperables.module.ts`, `recuperables.controller.ts`, `recuperables.service.ts` (habilitar y anular), `agenda.service.ts` (agendar y cancelar), `cancelar-por-cierre.ts` (un cierre cancela las agendadas de su franja, DT-25), `lectura.ts` y `lectura-agenda.ts` (ficha, panel, escaneo, oferta, detalle y sesiones del día), `errores.ts` e `index.ts`; `dominio/`: `meses.ts`, `estado.ts`, `habilitacion.ts`, `agenda.ts` y `motivo-cancelacion.ts`, puros y con pruebas unitarias
@@ -1523,7 +1536,7 @@ piscina/
 │       ├── modulos/<modulo>/     Páginas, componentes y hooks de cada área
 │       ├── componentes/          Compartidos (DR-15 de la 021: componentes propios, sin shadcn/ui): ui.tsx con la guía de estilo, diseño, tablas, formularios
 │       ├── api/                  Cliente HTTP + TanStack Query
-│       └── lib/                  Formato de soles, fechas y horas de Lima
+│       └── lib/                  Formato de soles, fechas y horas de Lima; `correo.ts` (`useCorreoActivo`, 028)
 ├── packages/contratos/src/       Esquemas zod y tipos, uno por módulo
 ├── e2e/                          Playwright: flujos críticos completos
 ├── scripts/                      En Node: verificar pruebas protegidas, crear bases, etc.

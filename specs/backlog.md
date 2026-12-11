@@ -619,7 +619,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
 | 024 | Crear una clase en varios días | En parte | ✅ |
 | 025 | Lista de alumnos con filtros | Sí | 🟨 |
-| 028 | Correo desactivado hasta tener proveedor | No | ⬜ |
+| 028 | Correo desactivado hasta tener proveedor | No | 🟨 |
 
 ### Notas
 
@@ -728,6 +728,16 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   - Spec en [`specs/028-correo-desactivado/`](028-correo-desactivado/spec.md): `CORREO_PROVEEDOR` (`ninguno` por
     defecto, `simulado` en pruebas y prohibido en producción), `EnviadorCorreoDesactivado`, `GET /api/salud/correo`
     (`{ activo }`) y los textos del formulario y del rechazo según el estado. Ninguna prueba protegida cambia.
+  - Estado: 🟨 **terminada, pendiente de unir a `main`.** Sin ruta crítica: sin pruebas protegidas ni ataque adversarial
+    ([`rondas.md`](028-correo-desactivado/rondas.md)). Quedan abiertas la revisión y la suite completa (T8 de
+    [`tasks.md`](028-correo-desactivado/tasks.md)). Se marca ✅ al unirla.
+  - **Deuda de la 028** (menores del revisor, no aplicados; las medias y las bajas no abren ronda, D-31):
+    - (a) Falta una prueba de clave de más en `packages/contratos/src/correo.test.ts`: el esquema `estadoCorreoSchema`
+      ya es estricto desde `e6a7c32`.
+    - (b) `backend/test/integracion/correo/estado.test.ts` no prueba el 200 con la base caída (criterio 9), ni `HEAD` ni
+      la barra final de la ruta.
+    - (c) `frontend/src/modulos/inscripcion/CorreoEnInscripcion.test.tsx` no comprueba el campo del apoderado (criterio
+      12) ni que el correo vaya en el cuerpo del envío.
 
 ## Después del MVP
 

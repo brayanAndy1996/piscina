@@ -587,6 +587,27 @@ Para probarlo, con `npm run dev` encendido:
 8. Elige **Ficha** en el menú: se abre la página de Camila en su sección **Ficha**. Pulsa **← Volver a la lista de alumnos**: vuelves con los filtros, la búsqueda y la página que tenías.
 9. Entra como el entrenador (`10000003`): no ves **Alumnos y carnets** en su menú. La lista es solo para la secretaria y el administrador (ver «Qué puede hacer cada rol» en la guía de uso).
 
+## Después de traer la historia 028
+
+Si ya tenías el proyecto con la historia 025a, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 028 no tiene migraciones ni paquetes nuevos: `npm ci`, `npm run db:migrar` y `npm run db:preparar` no hacen falta.
+- Tiene una variable nueva, `CORREO_PROVEEDOR`, que no hace falta poner: sin ella vale `ninguno` y tu `.env` sigue igual. `npm run env:completar` no la agrega, porque en `.env.example` está comentada (ver «El correo (CORREO_PROVEEDOR)»).
+- Lo que cambia en la web: ya no se dice que llega un correo. El campo **Correo (opcional)** del formulario sigue, pero sin la ayuda «Si lo escribes, ahí te llega el enlace para seguir tu solicitud.». Al rechazar una renovación, el diálogo pide avisarle el motivo al alumno.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. Abre http://localhost:5173/api/salud/correo en el navegador. Debe responder `{"activo":false}`: con el valor por defecto, la instalación no manda correos.
+2. Abre la inscripción pública de `delfines` (ver «Probar la inscripción pública») y, en el paso de datos, mira el campo **Correo (opcional)**: no tiene la ayuda que decía que ahí llega el enlace.
+3. Si tienes una renovación por verificar (ver «Probar la renovación de la mensualidad»), pulsa **Rechazar** en **Pagos por verificar**: el diálogo dice «La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.».
+4. Si quieres ver el envío simulado, sigue «El correo (CORREO_PROVEEDOR)». Al terminar, quita la línea que agregaste o déjala en `ninguno`.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -829,7 +850,7 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
 5. La página **Tu solicitud quedó registrada** muestra tu código (`AQ-` y seis caracteres), el enlace de seguimiento y hasta
    qué hora está reservado tu cupo (hora de Lima). Copia el código y el enlace: son la única forma de seguir tu solicitud.
    Si la academia tiene datos de pago (en `delfines`, sí), también verás **Paga con Yape o transferencia**, con el monto, el Yape, la transferencia y, si hay, el WhatsApp de la academia para comprobantes (`987000444`). El botón **Enviar comprobante por WhatsApp** abre WhatsApp en otra pestaña con un mensaje ya escrito. La frase «Paga S/ … en recepción o por Yape o transferencia» dice cuánto pagar y hasta cuándo.
-   En desarrollo, el correo es simulado: no sale ningún mensaje, y el enlace solo se ve en esta pantalla.
+   Hoy no sale ningún correo: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra ninguno, y el enlace solo se ve en esta pantalla (ver «El correo (CORREO_PROVEEDOR)»).
 6. Pulsa **Ver el seguimiento de mi solicitud**. Verás el estado **Pendiente de pago**, el plan, los días y las horas, el
    monto y la fecha límite de la reserva.
 7. Para consultar con el código, abre **http://localhost:5173/a/delfines/solicitud**, escribe el código y tu DNI, y pulsa
@@ -977,6 +998,18 @@ La API **no arranca** si la ruta tiene alguna de estas formas. El mensaje de err
 Un nombre corto justo debajo del proyecto, como `ALMAC~1`, también se rechaza: escribe el nombre largo. Después de cambiar el
 valor, guarda `.env` como UTF-8 y vuelve a ejecutar `npm run dev`.
 
+## El correo (CORREO_PROVEEDOR)
+
+La variable `CORREO_PROVEEDOR` de tu `.env` dice si la instalación manda correos. Hoy no hay proveedor de correo, así que su valor normal es `ninguno`.
+
+- **Por defecto**, si no está en tu `.env`, vale `ninguno`: el sistema no envía correos, no intenta enviarlos y no los registra. La web no dice que vaya a llegar ninguno.
+- **`simulado`** solo sirve en desarrollo y pruebas. Registra una línea por envío en la consola de `npm run dev`, con la academia y el tipo de correo, pero nunca el destinatario, el enlace ni el token. Con `simulado`, la web muestra los textos que hablan del correo, aunque no salga ninguno.
+- **Con `NODE_ENV=production`**, `simulado` no se permite: la API no arranca y dice que la variable no puede ser `simulado` en producción.
+- Para cambiarla, abre `.env` con `notepad .env` y agrega una línea `CORREO_PROVEEDOR=simulado`. No copies `.env.example` encima. Detén `npm run dev` con Ctrl+C y vuelve a ejecutarlo: la API lee la variable solo al arrancar. `npm run env:completar` no la agrega sola, porque en `.env.example` está comentada.
+- Si pones otro valor (por ejemplo `Simulado` o `si`), la API no arranca. El mensaje dice que la variable debe ser `ninguno` o `simulado`, sin repetir lo que escribiste.
+- En las pruebas automáticas (`npm test`), si la variable no está, vale `simulado`; no hace falta tocar nada.
+- Cuando exista el proveedor real (con el hosting), tendrá su propio valor. Hasta entonces, no hay correo que probar.
+
 ## Probar la caja del día
 
 La caja del día (historia 006a) la usan el administrador y la secretaria. Con `npm run dev` encendido:
@@ -1085,7 +1118,7 @@ Otras comprobaciones:
 ### Lo que ve la persona al confirmarse
 
 1. Con su código y su DNI, en **http://localhost:5173/a/delfines/solicitud** (o con su enlace de seguimiento), la solicitud pasa a **Pago confirmado**. Aparecen el método, la fecha de confirmación y el número de ticket, el texto «Tu pago está confirmado y tu inscripción quedó lista. Para ingresar usa tu DNI como usuario y como contraseña inicial…» y el enlace **Ingresar con mi DNI**.
-2. El correo de pago confirmado va al alumno y, si es menor de edad, también a su apoderado. En desarrollo el correo es simulado: no sale ningún mensaje.
+2. El correo de pago confirmado iría al alumno y, si es menor de edad, también a su apoderado, pero hoy no sale ninguno: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra correos (ver «El correo (CORREO_PROVEEDOR)»).
 
 ### Datos de ejemplo de esta historia
 
@@ -1284,7 +1317,7 @@ Con `npm run dev` encendido:
 **Ver la renovación en la bandeja**
 
 10. Entra a **Pagos por verificar** como la secretaria o el administrador. La renovación aparece como «Renovación de diciembre de 2026», con el nombre del alumno, y sin código de solicitud. Antes de **Aprobar**, comprueba en tu Yape que el dinero llegó: al aprobar, la renovación queda vigente y el ingreso entra a la caja de hoy. Con **Rechazar** (y su motivo), la renovación queda cancelada, se libera su cupo y se puede registrar otra del mismo mes.
-11. Al aprobar o rechazar, el alumno recibe un correo, y su apoderado también si es menor, como Mateo. El correo no lleva credenciales.
+11. Al aprobar o rechazar, hoy no sale ningún correo, ni al alumno ni a su apoderado (ver «El correo (CORREO_PROVEEDOR)»). Si rechazas, avísale tú al alumno el motivo: el diálogo te lo recuerda.
 
 Las pruebas automáticas de la renovación corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 

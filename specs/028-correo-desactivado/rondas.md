@@ -6,3 +6,5 @@ en criterios de `spec.md`; las medias o bajas quedan como deuda en las notas de 
 
 Esta historia no tiene criterios de ruta crítica (ver "Clasificación de ruta crítica" en `spec.md`), así que no lleva
 ataque adversarial. Si el orquestador decide tratar como críticos los criterios 4, 7 y 8, las rondas se anotan aquí.
+
+Sin ataque: la historia no tiene criterios de ruta crítica.
