@@ -48,6 +48,38 @@ export function resumirProceso(lineas, ventana) {
   };
 }
 
+/**
+ * Si la memoria o las conexiones crecen sin límite (criterio 38, `resistencia`): el máximo de los últimos 5 minutos frente al de los minutos 5 a 10.
+ * Si la corrida dura menos de 10 minutos (una versión corta), los tramos son el segundo y el tercer tercio de la corrida. Los tiempos son los de las muestras
+ * (`t`, en milisegundos); `desde` y `hasta` son los de k6.
+ * @param {{ procesos: Array<{ t: number, rss: number }>, postgres: Array<{ t: number, total: number }>, desde: number, hasta: number }} entrada
+ * @returns {{ tramos: string, rssBaseMb: number | null, rssFinalMb: number | null, factorDeRss: number | null, conexionesBase: number | null, conexionesFinales: number | null } | null}
+ */
+export function crecimientoEnElTiempo({ procesos, postgres, desde, hasta }) {
+  const total = hasta - desde;
+  if (!(total > 0)) return null;
+  const MINUTO = 60_000;
+  const larga = total >= 10 * MINUTO;
+  const base = larga ? [desde + 5 * MINUTO, desde + 10 * MINUTO] : [desde + total / 3, desde + (2 * total) / 3];
+  const final = larga ? [hasta - 5 * MINUTO, hasta] : [desde + (2 * total) / 3, hasta];
+  const maximo = (muestras, tramo, campo) => {
+    const valores = muestras.filter((m) => m.t >= tramo[0] && m.t <= tramo[1]).map((m) => m[campo]);
+    return valores.length === 0 ? null : Math.max(...valores);
+  };
+  const rssBase = maximo(procesos, base, 'rss');
+  const rssFinal = maximo(procesos, final, 'rss');
+  return {
+    tramos: larga
+      ? 'últimos 5 minutos frente a los minutos 5 a 10'
+      : 'último tercio frente al segundo tercio (corrida de menos de 10 minutos)',
+    rssBaseMb: rssBase === null ? null : redondear(rssBase / MB),
+    rssFinalMb: rssFinal === null ? null : redondear(rssFinal / MB),
+    factorDeRss: rssBase && rssFinal !== null ? redondear(rssFinal / rssBase, 2) : null,
+    conexionesBase: maximo(postgres, base, 'total'),
+    conexionesFinales: maximo(postgres, final, 'total'),
+  };
+}
+
 /** Resumen del muestreo de PostgreSQL (criterio 25). */
 export function resumirPostgres(lineas) {
   const muestras = lineas.filter((l) => l.tipo === 'muestra');
@@ -151,6 +183,78 @@ export function resumirK6(resumen, metas) {
     const coincidencia = /^creados\{academia:([a-z0-9-]+)\}$/.exec(nombre);
     if (coincidencia) creados[coincidencia[1]] = valor(resumen, nombre, 'count') ?? 0;
   }
+  // Los contadores por academia de la 026b (`pagos_efectivo{academia:carga-1}`…), sumados.
+  const contadores = {};
+  for (const [nombre, metrica] of Object.entries(resumen.metricas ?? {})) {
+    const coincidencia = /^([a-z_0-9]+)\{academia:[a-z0-9-]+\}$/.exec(nombre);
+    if (!coincidencia || coincidencia[1] === 'creados' || metrica.tipo !== 'counter') continue;
+    if (/^(http_|cruce_|rechazos_|respuestas_|checks)/.test(coincidencia[1])) continue;
+    contadores[coincidencia[1]] = (contadores[coincidencia[1]] ?? 0) + (metrica.valores?.count ?? 0);
+  }
+  // Los escalones del estrés (`http_req_duration{tipo:qr,escalon:x5}`): el veredicto de cada tipo en cada escalón.
+  const porEscalon = {};
+  for (const nombre of Object.keys(resumen.metricas ?? {})) {
+    const coincidencia = /^http_req_duration\{tipo:([a-z]+),escalon:x(\d+)\}$/.exec(nombre);
+    if (!coincidencia) continue;
+    const n = valor(resumen, nombre, 'count') ?? 0;
+    if (n === 0) continue;
+    const tipo = coincidencia[1];
+    const multiplicador = Number(coincidencia[2]);
+    const meta = metas.tipos[tipo];
+    const p95 = valor(resumen, nombre, 'p(95)');
+    const p99 = valor(resumen, nombre, 'p(99)');
+    const inesperados = valor(resumen, `http_req_failed{tipo:${tipo},escalon:x${multiplicador}}`, 'rate') ?? 0;
+    const cumple =
+      (meta ? p95 <= meta.p95 && p99 <= meta.p99 : true) && inesperados <= metas.errores.tasaDeInesperadosMaxima;
+    (porEscalon[multiplicador] ??= []).push({
+      tipo,
+      peticiones: n,
+      p95: redondear(p95),
+      p99: redondear(p99),
+      tasaDeInesperados: redondear(inesperados, 4),
+      cumple,
+    });
+  }
+  const escalones = Object.entries(porEscalon)
+    .map(([multiplicador, tiposDelEscalon]) => ({
+      multiplicador: Number(multiplicador),
+      tipos: tiposDelEscalon.sort((a, b) => (a.tipo < b.tipo ? -1 : 1)),
+      cumple: tiposDelEscalon.every((t) => t.cumple),
+    }))
+    .sort((a, b) => a.multiplicador - b.multiplicador);
+  // La capacidad es el último escalón que cumple todas las metas, con todos los anteriores cumpliéndolas.
+  let capacidad = null;
+  for (const escalon of escalones) {
+    if (!escalon.cumple) break;
+    capacidad = escalon.multiplicador;
+  }
+  const primeroQueRompe = escalones.find((e) => !e.cumple)?.multiplicador ?? null;
+  // Los tramos de `subidas` (`http_req_duration{tipo:subida,vus:8,imagen:foto-celular}`).
+  const tramos = [];
+  for (const nombre of Object.keys(resumen.metricas ?? {})) {
+    const coincidencia = /^http_req_duration\{tipo:([a-z]+),vus:(\d+),imagen:([a-z-]+)\}$/.exec(nombre);
+    if (!coincidencia) continue;
+    const n = valor(resumen, nombre, 'count') ?? 0;
+    if (n === 0) continue;
+    tramos.push({
+      tipo: coincidencia[1],
+      vus: Number(coincidencia[2]),
+      imagen: coincidencia[3],
+      peticiones: n,
+      p50: redondear(valor(resumen, nombre, 'med')),
+      p95: redondear(valor(resumen, nombre, 'p(95)')),
+      p99: redondear(valor(resumen, nombre, 'p(99)')),
+    });
+  }
+  tramos.sort((a, b) => a.vus - b.vus || (a.imagen < b.imagen ? -1 : 1) || (a.tipo < b.tipo ? -1 : 1));
+  // Lo que pasó con una sola IP (`misma-ip`): por fase, cuántas respuestas de cada código.
+  const mismaIp = {};
+  for (const nombre of Object.keys(resumen.metricas ?? {})) {
+    const coincidencia = /^misma_ip_respuestas\{fase:(\d),codigo:([a-z0-9]+)\}$/.exec(nombre);
+    if (!coincidencia) continue;
+    const n = valor(resumen, nombre, 'count') ?? 0;
+    if (n > 0) (mismaIp[coincidencia[1]] ??= {})[coincidencia[2]] = n;
+  }
   return {
     escenario: resumen.escenario,
     duracionSegundos: redondear(segundos, 1),
@@ -158,6 +262,12 @@ export function resumirK6(resumen, metas) {
     codigos,
     endpoints,
     creados,
+    contadores,
+    escalones,
+    capacidad,
+    primeroQueRompe,
+    tramos,
+    mismaIp,
     cruceAcademia: valor(resumen, 'cruce_academia', 'count') ?? 0,
     respuestas5xx: valor(resumen, 'respuestas_5xx', 'count') ?? 0,
     rechazos429: valor(resumen, 'rechazos_429', 'count') ?? 0,
@@ -180,19 +290,25 @@ export function comandoParaReproducir(parametros) {
     ['pool', '--pool'],
     ['hilos', '--hilos'],
     ['multiplicador', '--multiplicador'],
+    ['minutos', '--minutos'],
   ]) {
     if (parametros[clave] !== undefined && parametros[clave] !== null) partes.push(`${opcion} ${parametros[clave]}`);
   }
+  if (parametros.mesAnteriorAbierto === true) partes.push('--mes-anterior-abierto');
   return partes.join(' ');
 }
 
 const GRAVEDADES = ['crítica', 'alta', 'media', 'baja'];
 
+/** La capacidad que se pide al servidor recomendado (spec 026, «Metas»): al menos ×5 del perfil. */
+export const METAS_DE_CAPACIDAD = { minimaDelEstres: 5 };
+
 /**
  * Los hallazgos H-n (criterio 52): una meta incumplida, un error inesperado o un límite que el perfil supera.
  * @returns {Array<{ id: string, titulo: string, gravedad: string, medido: string, meta: string, causaProbable: string, reproducir: string, cuentaParaElCodigo: boolean }>}
  */
-export function hallazgosDe({ k6, proceso, postgres, verificacion, metas, parametros, usaSubidas = false }) {
+export function hallazgosDe(entrada) {
+  const { k6, proceso, postgres, verificacion, metas, parametros, usaSubidas = false } = entrada;
   const lista = [];
   const reproducir = comandoParaReproducir(parametros);
   const agregar = (titulo, gravedad, medido, meta, causaProbable, cuentaParaElCodigo = true) =>
@@ -206,7 +322,8 @@ export function hallazgosDe({ k6, proceso, postgres, verificacion, metas, parame
       'Un fallo del aislamiento entre academias (RLS o filtro de la API): revisar la ruta que devolvió la persona.',
     );
   }
-  if (k6.respuestas5xx > metas.errores.respuestas5xxMaximas) {
+  const esEstres = parametros.escenario === 'estres';
+  if (k6.respuestas5xx > metas.errores.respuestas5xxMaximas && !esEstres && parametros.escenario !== 'misma-ip') {
     agregar(
       'Respuestas 5xx',
       'alta',
@@ -215,7 +332,8 @@ export function hallazgosDe({ k6, proceso, postgres, verificacion, metas, parame
       'Errores del servidor bajo carga: ver `api.log` de la corrida (agotamiento del pool, tiempos de espera o un error de la base).',
     );
   }
-  for (const t of k6.tipos) {
+  // En el estrés las metas se rompen a propósito: el resultado es la capacidad, que se juzga más abajo.
+  for (const t of esEstres ? [] : k6.tipos) {
     if (!t.cumpleP95 || !t.cumpleP99) {
       const factor = Math.max(t.metaP95 ? t.p95 / t.metaP95 : 0, t.metaP99 ? t.p99 / t.metaP99 : 0);
       agregar(
@@ -274,6 +392,94 @@ export function hallazgosDe({ k6, proceso, postgres, verificacion, metas, parame
         `≤ ${limiteRss} MB`,
         'Crecimiento de memoria bajo carga.',
         false,
+      );
+    }
+  }
+  if (entrada.crecimiento && parametros.escenario === 'resistencia') {
+    const c = entrada.crecimiento;
+    if (c.factorDeRss !== null && c.factorDeRss > 1.2) {
+      agregar(
+        'La memoria de la API crece durante la resistencia',
+        'alta',
+        `RSS máxima ${c.rssFinalMb} MB (${c.tramos}) frente a ${c.rssBaseMb} MB: ×${c.factorDeRss}`,
+        'no más de ×1,2',
+        'Posible fuga de memoria (buffers de imágenes, cachés o listeners): repetir con una corrida más larga y mirar el heap.',
+      );
+    }
+    if (
+      c.conexionesBase !== null &&
+      c.conexionesFinales !== null &&
+      c.conexionesFinales >= c.conexionesBase + 3 &&
+      c.conexionesFinales > c.conexionesBase * 1.2
+    ) {
+      agregar(
+        'Las conexiones a PostgreSQL crecen durante la resistencia',
+        'media',
+        `máximo ${c.conexionesFinales} conexiones (${c.tramos}) frente a ${c.conexionesBase}`,
+        'sin crecimiento sostenido (menos de 3 conexiones más y no más de ×1,2)',
+        'Conexiones que no se devuelven al pool: revisar transacciones largas o abandonadas.',
+        true,
+      );
+    }
+  }
+  if (esEstres && (k6.escalones ?? []).length > 0) {
+    const capacidad = k6.capacidad ?? 0;
+    if (capacidad < METAS_DE_CAPACIDAD.minimaDelEstres) {
+      agregar(
+        'Capacidad por debajo de ×5 del perfil',
+        capacidad === 0 ? 'alta' : 'media',
+        k6.capacidad === null
+          ? 'ni el primer escalón (×1) cumple todas las metas'
+          : `el último escalón que cumple todas las metas es ×${capacidad}`,
+        `≥ ×${METAS_DE_CAPACIDAD.minimaDelEstres}`,
+        `El primer escalón que rompe una meta es ×${k6.primeroQueRompe}: ver el tipo y la meta en la tabla de capacidad, y el CPU y las conexiones de ese tramo.`,
+      );
+    }
+  }
+  if (parametros.escenario === 'misma-ip') {
+    const mismaIp = k6.mismaIp ?? {};
+    const f1 = mismaIp['1'] ?? {};
+    const f2 = mismaIp['2'] ?? {};
+    const f3 = mismaIp['3'] ?? {};
+    const f4 = mismaIp['4'] ?? {};
+    const total1 = Object.values(f1).reduce((a, b) => a + b, 0);
+    if ((f1['429'] ?? 0) > 0) {
+      agregar(
+        'Una sola IP no admite el ingreso de una academia entera (hallazgo de uso)',
+        'media',
+        `con una IP pasan ${f1['200'] ?? 0} de ${total1} ingresos en un minuto (el resto recibe 429) y con \`X-Forwarded-For\` distintos pasan ${f2['200'] ?? 0}: la cabecera no cambia la IP que cuenta; los envíos del formulario público pasan ${f3['400'] ?? 0} por hora (límite 10) y las lecturas públicas ${f4['200'] ?? 0} por minuto (límite 60)`,
+        'el perfil (30 alumnos de una academia entran en un minuto, todos por el mismo wifi o detrás del proxy del hosting) debería pasar',
+        'Es el límite por IP de `@nestjs/throttler` sin `trust proxy`: detrás del proxy del hosting todos los clientes comparten una sola IP. No es un error de la API: se decide con el hosting (`trust proxy`) y, si hace falta, con un límite más alto por academia; no se arregla en esta historia.',
+        false,
+      );
+    }
+  }
+  const tramosDeSubidas = k6.tramos ?? [];
+  const baseDeIngreso = tramosDeSubidas.find((t) => t.tipo === 'ingreso' && t.vus === 0);
+  const conOcho = tramosDeSubidas.filter((t) => t.tipo === 'ingreso' && t.vus === 8);
+  if (baseDeIngreso && conOcho.length > 0 && baseDeIngreso.p99 > 0) {
+    const peor = conOcho.reduce((a, b) => (b.p99 > a.p99 ? b : a));
+    if (peor.p99 > 2 * baseDeIngreso.p99) {
+      agregar(
+        'Las subidas en paralelo frenan el ingreso',
+        'media',
+        `p99 del ingreso con 8 subidas a la vez (${peor.imagen}): ${peor.p99} ms; sin subidas: ${baseDeIngreso.p99} ms`,
+        'no más de 2 veces el valor sin subidas',
+        '`sharp` ocupa el pool de hilos de libuv que también usa argon2 (criterio 48): probar con `--hilos` 8 o limitar las subidas en paralelo (F-2).',
+      );
+    }
+  }
+  const baseDeQr = tramosDeSubidas.find((t) => t.tipo === 'qr' && t.vus === 0);
+  const qrConOcho = tramosDeSubidas.filter((t) => t.tipo === 'qr' && t.vus === 8);
+  if (baseDeQr && qrConOcho.length > 0 && baseDeQr.p99 > 0) {
+    const peor = qrConOcho.reduce((a, b) => (b.p99 > a.p99 ? b : a));
+    if (peor.p99 > 2 * baseDeQr.p99) {
+      agregar(
+        'Las subidas en paralelo frenan el QR',
+        'alta',
+        `p99 del QR con 8 subidas a la vez (${peor.imagen}): ${peor.p99} ms; sin subidas: ${baseDeQr.p99} ms`,
+        'no más de 2 veces el valor sin subidas',
+        '`sharp` y el CPU de la API compiten con el QR: ver el retraso del event loop de la corrida.',
       );
     }
   }
@@ -366,6 +572,27 @@ export function filasDeFranja(parametros) {
   ];
 }
 
+/** Las filas de la tabla de entorno de los escenarios de la 026b: cuánto duró la hora pico comprimida y si hubo QR. */
+export function filasDeLaCorrida(parametros) {
+  const filas = [];
+  if (typeof parametros.minutos === 'number' && parametros.escenario !== 'misma-ip') {
+    filas.push([
+      parametros.escenario === 'estres' ? 'Minutos de cada escalón' : 'Minutos de la corrida',
+      `${parametros.minutos} (la hora pico del perfil, comprimida en 10 minutos de llegadas y repetida el tiempo que dure la corrida)`,
+    ]);
+  }
+  if (parametros.qr === false && ['subidas', 'mixto-pico', 'resistencia', 'estres'].includes(parametros.escenario)) {
+    filas.push(['Goteo de QR', 'no: no había una clase en curso con tiempo, la corrida no incluye el QR']);
+  } else if (
+    parametros.qr === true &&
+    parametros.escenario !== undefined &&
+    !String(parametros.escenario).startsWith('qr-')
+  ) {
+    filas.push(['Goteo de QR', 'sí']);
+  }
+  return filas;
+}
+
 /**
  * Arma el informe.
  * @param {{
@@ -374,7 +601,7 @@ export function filasDeFranja(parametros) {
  * }} entrada
  */
 export function armarInforme(entrada) {
-  const { parametros, k6, proceso, postgres, verificacion } = entrada;
+  const { parametros, k6, proceso, postgres, verificacion, crecimiento } = entrada;
   const hallazgos = hallazgosDe(entrada);
   const codigo = codigoDeSalida(hallazgos);
   const entorno = parametros.entorno ?? {};
@@ -395,6 +622,7 @@ export function armarInforme(entrada) {
       multiplicador: parametros.multiplicador ?? 1,
       minutosDisponibles: parametros.minutosDisponibles ?? null,
     },
+    duracionDeK6Segundos: k6.duracionSegundos,
     tipos: k6.tipos,
     respuestasPorCodigo: k6.codigos,
     endpoints: k6.endpoints,
@@ -404,7 +632,21 @@ export function armarInforme(entrada) {
     checks: k6.checks,
     proceso,
     postgres,
-    verificacion: verificacion ? { problemas: verificacion.problemas, academias: verificacion.academias } : null,
+    crecimiento: crecimiento ?? null,
+    contadores: k6.contadores ?? {},
+    capacidad:
+      (k6.escalones ?? []).length > 0
+        ? { ultimoEscalonQueCumple: k6.capacidad, primeroQueRompe: k6.primeroQueRompe, escalones: k6.escalones }
+        : null,
+    subidas: (k6.tramos ?? []).length > 0 ? k6.tramos : null,
+    ipCompartida: Object.keys(k6.mismaIp ?? {}).length > 0 ? k6.mismaIp : null,
+    verificacion: verificacion
+      ? {
+          problemas: verificacion.problemas,
+          academias: verificacion.academias,
+          comprobaciones: verificacion.comprobaciones ?? [],
+        }
+      : null,
     hallazgos,
   };
 
@@ -435,6 +677,7 @@ export function armarInforme(entrada) {
         ],
         ['Multiplicador', numero(parametros.multiplicador ?? 1)],
         ...filasDeFranja(parametros),
+        ...filasDeLaCorrida(parametros),
         ['Duración de k6', `${k6.duracionSegundos} s`],
       ],
     ),
@@ -500,6 +743,98 @@ export function armarInforme(entrada) {
     `Respuestas 5xx: ${k6.respuestas5xx}. Respuestas 429: ${k6.rechazos429}. Personas de otra academia (cruces): ${k6.cruceAcademia}. Comprobaciones de k6: ${k6.checks.pasan} bien y ${k6.checks.fallan} mal.`,
     '',
   );
+  const contadoresDeLaCorrida = Object.entries(k6.contadores ?? {});
+  if (contadoresDeLaCorrida.length > 0) {
+    lineas.push(
+      '## Lo que hizo la corrida',
+      '',
+      tabla(
+        ['Contador', 'Total'],
+        contadoresDeLaCorrida.map(([nombre, total]) => [nombre, total]),
+      ),
+      '',
+    );
+  }
+  if ((k6.escalones ?? []).length > 0) {
+    lineas.push('## Capacidad (estrés)', '');
+    lineas.push(
+      k6.capacidad === null
+        ? 'Ni el primer escalón (×1) cumple todas las metas.'
+        : `La capacidad medida es **×${k6.capacidad}** del perfil: el último escalón en que todos los tipos cumplen sus metas.`,
+      k6.primeroQueRompe === null
+        ? 'La corrida no rompió ninguna meta con los escalones que corrió.'
+        : `El primer escalón que rompe una meta es ×${k6.primeroQueRompe}.`,
+      '',
+      tabla(
+        ['Escalón', 'Tipo', 'Peticiones', 'p95', 'p99', 'Inesperados', 'Veredicto'],
+        k6.escalones.flatMap((e) =>
+          e.tipos.map((t) => [
+            `×${e.multiplicador}`,
+            t.tipo,
+            t.peticiones,
+            t.p95,
+            t.p99,
+            `${redondear(t.tasaDeInesperados * 100, 2)} %`,
+            siNo(t.cumple),
+          ]),
+        ),
+      ),
+      '',
+    );
+  }
+  if ((k6.tramos ?? []).length > 0) {
+    lineas.push('## Subidas en paralelo', '');
+    lineas.push(
+      'Cada fila es un tramo con ese número de subidas a la vez y esa imagen; el tramo con 0 subidas es la base para comparar el ingreso y el QR (criterio 47).',
+      '',
+      tabla(
+        ['Subidas a la vez', 'Imagen', 'Tipo', 'Peticiones', 'p50', 'p95', 'p99'],
+        k6.tramos.map((t) => [t.vus, t.imagen, t.tipo, t.peticiones, t.p50, t.p95, t.p99]),
+      ),
+      '',
+      proceso ? `RSS máxima de la API en toda la corrida: ${proceso.rssMaximaMb} MB.` : '',
+      '',
+    );
+  }
+  if (Object.keys(k6.mismaIp ?? {}).length > 0) {
+    const filasIp = [];
+    const nombres = {
+      1: 'Ingresos desde una IP',
+      2: 'Ingresos con X-Forwarded-For distintos',
+      3: 'Envíos del formulario público (límite 10 por hora)',
+      4: 'Lecturas públicas en 30 s (límite 60 por minuto)',
+    };
+    for (const [fase, porCodigo] of Object.entries(k6.mismaIp)) {
+      for (const [codigo, n] of Object.entries(porCodigo)) filasIp.push([nombres[fase] ?? `Fase ${fase}`, codigo, n]);
+    }
+    lineas.push('## IP compartida', '', tabla(['Prueba', 'Código', 'Respuestas'], filasIp), '');
+  }
+  if (crecimiento) {
+    lineas.push(
+      '## Crecimiento en el tiempo (resistencia)',
+      '',
+      `Se compara ${crecimiento.tramos}.`,
+      '',
+      tabla(
+        ['Dato', 'Antes', 'Al final', 'Factor'],
+        [
+          [
+            'RSS máxima (MB)',
+            numero(crecimiento.rssBaseMb),
+            numero(crecimiento.rssFinalMb),
+            numero(crecimiento.factorDeRss),
+          ],
+          [
+            'Conexiones máximas a PostgreSQL',
+            numero(crecimiento.conexionesBase),
+            numero(crecimiento.conexionesFinales),
+            '-',
+          ],
+        ],
+      ),
+      '',
+    );
+  }
   lineas.push('## Recursos de la API', '');
   if (!proceso) lineas.push('No hay datos del medidor.', '');
   else {
@@ -553,17 +888,39 @@ export function armarInforme(entrada) {
   lineas.push('## Escrituras de la corrida', '');
   if (!verificacion) lineas.push('Este escenario no escribe en la base o no se pudo verificar.', '');
   else {
-    lineas.push(
-      verificacion.problemas.length === 0
-        ? 'Las asistencias creadas coinciden con las que k6 contó (201), sin duplicados.'
-        : `La verificación posterior encontró ${verificacion.problemas.length} diferencia(s).`,
-      '',
-      tabla(
-        ['Academia', 'Creadas en la base', 'Contadas por k6'],
-        Object.entries(verificacion.academias).map(([a, v]) => [a, v.asistenciasCreadas, v.creadasSegunK6]),
-      ),
-      '',
-    );
+    const comprobaciones = verificacion.comprobaciones;
+    if (Array.isArray(comprobaciones) && comprobaciones.length > 0) {
+      lineas.push(
+        verificacion.problemas.length === 0
+          ? parametros.escenario === 'estres'
+            ? 'La caja cuadra, no hay duplicados y ninguna clase pasa su aforo. Como el estrés se corta a media iteración, la base puede tener algo más de lo que k6 alcanzó a contar (lo que estaba en vuelo), nunca menos.'
+            : 'Lo que k6 contó es lo que quedó en la base: sin duplicados, la caja cuadra y ninguna clase pasa su aforo.'
+          : `La verificación posterior encontró ${verificacion.problemas.length} diferencia(s).`,
+        '',
+        tabla(
+          ['Academia', 'Concepto', 'En la base', 'Contadas por k6'],
+          comprobaciones.map((c) => [
+            c.academia,
+            c.concepto,
+            c.enLaBase,
+            c.segunK6 === undefined || c.segunK6 === null ? '-' : c.segunK6,
+          ]),
+        ),
+        '',
+      );
+    } else {
+      lineas.push(
+        verificacion.problemas.length === 0
+          ? 'Las asistencias creadas coinciden con las que k6 contó (201), sin duplicados.'
+          : `La verificación posterior encontró ${verificacion.problemas.length} diferencia(s).`,
+        '',
+        tabla(
+          ['Academia', 'Creadas en la base', 'Contadas por k6'],
+          Object.entries(verificacion.academias).map(([a, v]) => [a, v.asistenciasCreadas, v.creadasSegunK6]),
+        ),
+        '',
+      );
+    }
   }
   lineas.push('## Hallazgos', '');
   if (hallazgos.length === 0) lineas.push('Ninguno: todas las metas del escenario se cumplen.', '');
@@ -572,6 +929,156 @@ export function armarInforme(entrada) {
       `### ${h.id} · ${h.titulo} (gravedad ${h.gravedad})`,
       '',
       `- Escenario: ${parametros.escenario}.`,
+      `- Medido: ${h.medido}. Meta: ${h.meta}.`,
+      `- Causa probable: ${h.causaProbable}`,
+      `- Cómo reproducirlo: \`${h.reproducir}\``,
+      '',
+    );
+  }
+  return { json, markdown: `${lineas.join('\n').trimEnd()}\n`, hallazgos, codigo };
+}
+
+/**
+ * El informe de `tareas` (spec 026, criterios 37 y 46): la duración de cada tarea programada (faltas, cierre de mes, limpieza), en total y por academia,
+ * contra la mitad del límite de 15 s de una transacción.
+ * @param {{ parametros: object, tareas: { ahora: string, limiteMs: number, metaMs: number, tareas: Array<{ tarea: string, totalMs: number, errores: number, mensajesDeError: string[], academias: Array<{ academia: string, alumnos: number, ms: number, resultado: Record<string, number> }> }> } }} entrada
+ */
+export function armarInformeDeTareas({ parametros, tareas }) {
+  const hallazgos = [];
+  const reproducir = comandoParaReproducir(parametros);
+  for (const t of tareas.tareas) {
+    if (t.errores > 0) {
+      hallazgos.push({
+        id: '',
+        titulo: `La tarea ${t.tarea} dejó errores`,
+        gravedad: 'alta',
+        medido: `${t.errores} registro(s) de error: ${t.mensajesDeError.join('; ')}`,
+        meta: '0',
+        causaProbable:
+          'Una academia falló o su transacción pasó el límite de 15 s y se deshizo: ver el registro de la tarea.',
+        reproducir,
+        cuentaParaElCodigo: true,
+      });
+    }
+    for (const a of t.academias) {
+      if (a.ms >= tareas.metaMs) {
+        hallazgos.push({
+          id: '',
+          titulo: `La tarea ${t.tarea} tarda demasiado en ${a.academia}`,
+          gravedad: a.ms >= tareas.limiteMs ? 'crítica' : 'alta',
+          medido: `${a.ms} ms con ${a.alumnos} alumnos`,
+          meta: `< ${tareas.metaMs} ms (la mitad del límite de ${tareas.limiteMs} ms de una transacción)`,
+          causaProbable:
+            'Una transacción por academia que crece con los alumnos: revisar sus consultas y si conviene partirla en lotes.',
+          reproducir,
+          cuentaParaElCodigo: true,
+        });
+      }
+    }
+  }
+  hallazgos.forEach((h, i) => {
+    h.id = `H-${i + 1}`;
+  });
+  const codigo = codigoDeSalida(hallazgos);
+  const entorno = parametros.entorno ?? {};
+  const mayor = (t) => t.academias.reduce((m, a) => (a.ms > m.ms ? a : m), { ms: 0, academia: '-', alumnos: 0 });
+  const json = {
+    version: 1,
+    escenario: 'tareas',
+    fecha: parametros.inicio,
+    codigoDeSalida: codigo,
+    veredicto: codigo === CODIGO_CUMPLE ? 'cumple' : 'no cumple',
+    entorno,
+    parametros: {
+      semilla: parametros.semilla,
+      academias: parametros.academias,
+      alumnos: parametros.alumnos,
+      mesesDeHistoria: parametros.mesesDeHistoria,
+      pool: parametros.pool,
+      mesAnteriorAbierto: parametros.mesAnteriorAbierto === true,
+    },
+    ahora: tareas.ahora,
+    limiteMs: tareas.limiteMs,
+    metaMs: tareas.metaMs,
+    tareas: tareas.tareas,
+    hallazgos,
+  };
+  const lineas = [`# Informe de carga: tareas`, ''];
+  lineas.push(
+    `Fecha: ${numero(parametros.inicio)}. Resultado: **${json.veredicto}** (${hallazgos.length} hallazgo(s), código de salida ${codigo}).`,
+    '',
+    '## Entorno',
+    '',
+    tabla(
+      ['Dato', 'Valor'],
+      [
+        ['Sistema', `${numero(entorno.sistema)} ${numero(entorno.arquitectura, '')}`.trim()],
+        ['Procesador', `${numero(entorno.modeloDeCpu)} (${numero(entorno.nucleos)} núcleos)`],
+        ['RAM', `${numero(entorno.ramMb)} MB`],
+        ['Node', numero(entorno.node)],
+        ['PostgreSQL', numero(entorno.postgres)],
+        ['Commit', numero(entorno.commit)],
+        ['Pool de conexiones', numero(parametros.pool)],
+        ['Semilla', numero(parametros.semilla)],
+        [
+          'Volumen',
+          `${numero(parametros.academias)} academias, ${numero(parametros.alumnos)} alumnos, ${numero(parametros.mesesDeHistoria)} meses de historia`,
+        ],
+        [
+          'Mes anterior sin cerrar',
+          parametros.mesAnteriorAbierto ? 'sí (las matrículas del mes anterior siguen vigentes)' : 'no',
+        ],
+        ['«Ahora» de las tareas', tareas.ahora],
+        ['Límite de una transacción / meta', `${tareas.limiteMs} ms / menos de ${tareas.metaMs} ms`],
+      ],
+    ),
+    '',
+    '## Duración por tarea',
+    '',
+    tabla(
+      ['Tarea', 'Total (ms)', 'Academia más lenta', 'Alumnos', 'Su duración (ms)', 'Errores', 'Veredicto'],
+      tareas.tareas.map((t) => {
+        const m = mayor(t);
+        return [
+          t.tarea,
+          t.totalMs,
+          m.academia,
+          m.alumnos,
+          m.ms,
+          t.errores,
+          siNo(t.errores === 0 && m.ms < tareas.metaMs),
+        ];
+      }),
+    ),
+    '',
+    '## Duración por academia (ms)',
+    '',
+    tabla(
+      ['Tarea', 'Academia', 'Alumnos', 'Duración', 'Lo que devolvió'],
+      tareas.tareas.flatMap((t) =>
+        t.academias.map((a) => [
+          t.tarea,
+          a.academia,
+          a.alumnos,
+          a.ms,
+          Object.entries(a.resultado)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(', ') || '-',
+        ]),
+      ),
+    ),
+    '',
+    'La limpieza de multimedia solo deja un registro por academia si encontró algo que limpiar; su duración por academia no aparece si no había nada.',
+    '',
+    '## Hallazgos',
+    '',
+  );
+  if (hallazgos.length === 0) lineas.push('Ninguno: todas las metas del escenario se cumplen.', '');
+  for (const h of hallazgos) {
+    lineas.push(
+      `### ${h.id} · ${h.titulo} (gravedad ${h.gravedad})`,
+      '',
+      `- Escenario: tareas.`,
       `- Medido: ${h.medido}. Meta: ${h.meta}.`,
       `- Causa probable: ${h.causaProbable}`,
       `- Cómo reproducirlo: \`${h.reproducir}\``,

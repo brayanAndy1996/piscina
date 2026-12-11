@@ -1,5 +1,5 @@
 // Los escenarios que el lanzador conoce (spec 026, tabla «Escenarios y perfiles»). Cada uno dice qué script de k6 lo corre y qué necesita:
-// QR (hora de clase), caja (medianoche y fin de mes) o muchas IPs (rango de loopback). Los de la 026b aún no están.
+// QR (hora de clase), caja (medianoche y fin de mes), muchas IPs (rango de loopback), imágenes de prueba o una duración propia.
 
 /**
  * @typedef {{
@@ -7,7 +7,13 @@
  *   entrega: string,
  *   descripcion: string,
  *   usaQr: boolean,
+ *   qrOpcional?: boolean,
  *   usaCaja: boolean,
+ *   usaImagenes?: boolean,
+ *   usaSubidas?: boolean,
+ *   gastaSiembra?: boolean,
+ *   minutos?: number,
+ *   sinK6?: boolean,
  *   necesitaIps: boolean,
  *   multiplicador: number,
  *   escribe: boolean,
@@ -66,6 +72,162 @@ export const ESCENARIOS = Object.freeze({
     tipos: ['lectura', 'ingreso'],
     parametrosDeK6: {},
   },
+  // ---- 026b ----
+  cobros: {
+    archivo: 'cobros.js',
+    entrega: '026b',
+    descripcion:
+      'la hora pico del día pico de renovaciones: efectivo, comprobante, aprobación y rechazo, con la caja abierta',
+    usaQr: false,
+    usaCaja: true,
+    usaImagenes: true,
+    gastaSiembra: true,
+    minutos: 10,
+    necesitaIps: false,
+    multiplicador: 1,
+    escribe: true,
+    tipos: ['lectura', 'escritura', 'subida'],
+    parametrosDeK6: {},
+  },
+  inscripciones: {
+    archivo: 'inscripciones.js',
+    entrega: '026b',
+    descripcion:
+      'el día pico de inscripciones públicas (formulario, foto y comprobante) y renovaciones, cada una desde su IP',
+    usaQr: false,
+    usaCaja: true,
+    usaImagenes: true,
+    gastaSiembra: true,
+    minutos: 10,
+    necesitaIps: true,
+    multiplicador: 1,
+    escribe: true,
+    tipos: ['lectura', 'escritura', 'subida'],
+    parametrosDeK6: {},
+  },
+  subidas: {
+    archivo: 'subidas.js',
+    entrega: '026b',
+    descripcion: 'subidas de imágenes de 1, 4, 8 y 16 a la vez, con un goteo de escaneos de QR e ingresos',
+    usaQr: false,
+    qrOpcional: true,
+    usaCaja: false,
+    usaImagenes: true,
+    usaSubidas: true,
+    minutos: 24,
+    necesitaIps: true,
+    multiplicador: 1,
+    escribe: true,
+    tipos: ['subida', 'qr', 'ingreso', 'lectura'],
+    parametrosDeK6: {},
+  },
+  paneles: {
+    archivo: 'paneles.js',
+    entrega: '026b',
+    descripcion: 'la hora pico del panel del alumno y de los entrenadores de la franja',
+    usaQr: false,
+    usaCaja: false,
+    minutos: 10,
+    necesitaIps: true,
+    multiplicador: 1,
+    escribe: false,
+    tipos: ['lectura', 'ingreso'],
+    parametrosDeK6: {},
+  },
+  'ingreso-masivo': {
+    archivo: 'ingreso.js',
+    entrega: '026b',
+    descripcion:
+      'el primer ingreso de los alumnos (con cambio de clave el 10 %) y el ingreso del resto, cada uno desde su IP',
+    usaQr: false,
+    usaCaja: false,
+    gastaSiembra: true,
+    minutos: 10,
+    necesitaIps: true,
+    multiplicador: 1,
+    escribe: false,
+    tipos: ['ingreso'],
+    parametrosDeK6: {},
+  },
+  'misma-ip': {
+    archivo: 'misma-ip.js',
+    entrega: '026b',
+    descripcion: '30 ingresos en un minuto desde una sola IP y otros 30 con X-Forwarded-For distintos',
+    usaQr: false,
+    usaCaja: false,
+    minutos: 3,
+    necesitaIps: false,
+    multiplicador: 1,
+    escribe: false,
+    tipos: ['ingreso'],
+    parametrosDeK6: {},
+  },
+  tareas: {
+    archivo: '',
+    sinK6: true,
+    gastaSiembra: true,
+    entrega: '026b',
+    descripcion:
+      'las tareas programadas (faltas, cierre de mes y limpieza) con todas las academias, llamando a los servicios con un `ahora`',
+    usaQr: false,
+    usaCaja: false,
+    necesitaIps: false,
+    multiplicador: 1,
+    escribe: false,
+    tipos: [],
+    parametrosDeK6: {},
+  },
+  'mixto-pico': {
+    archivo: 'mixto.js',
+    entrega: '026b',
+    descripcion: 'todo a la vez: QR, cobros, verificación, inscripciones, paneles y subidas',
+    usaQr: false,
+    qrOpcional: true,
+    usaCaja: true,
+    usaImagenes: true,
+    usaSubidas: true,
+    gastaSiembra: true,
+    minutos: 10,
+    necesitaIps: true,
+    multiplicador: 1,
+    escribe: true,
+    tipos: ['qr', 'lectura', 'escritura', 'subida', 'ingreso'],
+    parametrosDeK6: {},
+  },
+  resistencia: {
+    archivo: 'mixto.js',
+    entrega: '026b',
+    descripcion: 'mixto-pico ×2 durante 30 minutos',
+    usaQr: false,
+    qrOpcional: true,
+    usaCaja: true,
+    usaImagenes: true,
+    usaSubidas: true,
+    gastaSiembra: true,
+    minutos: 30,
+    necesitaIps: true,
+    multiplicador: 2,
+    escribe: true,
+    tipos: ['qr', 'lectura', 'escritura', 'subida', 'ingreso'],
+    parametrosDeK6: {},
+  },
+  estres: {
+    archivo: 'mixto.js',
+    entrega: '026b',
+    descripcion: 'mixto-pico en escalones de 2 minutos (×1, ×3, ×5, ×10, ×20, ×40…) hasta romper una meta',
+    usaQr: false,
+    qrOpcional: true,
+    usaCaja: true,
+    usaImagenes: true,
+    usaSubidas: true,
+    gastaSiembra: true,
+    minutos: 2,
+    necesitaIps: true,
+    multiplicador: 1,
+    escribe: true,
+    tipos: ['qr', 'lectura', 'escritura', 'subida', 'ingreso'],
+    parametrosDeK6: {},
+  },
 });
 
 /**
@@ -77,7 +239,7 @@ export function multiplicadorDe(escenario, pedido) {
   return pedido === undefined ? escenario.multiplicador : Number(pedido);
 }
 
-/** Los escenarios que son de la 026b y todavía no existen: el mensaje del lanzador los distingue de un nombre mal escrito. */
+/** Los escenarios que trajo la 026b (todos están disponibles desde esa entrega). */
 export const ESCENARIOS_DE_LA_026B = Object.freeze([
   'cobros',
   'inscripciones',
@@ -99,12 +261,6 @@ export function buscarEscenario(nombre) {
   if (!nombre) {
     return { problema: `Indica el escenario: ${Object.keys(ESCENARIOS).join(', ')}.` };
   }
-  const escenario = ESCENARIOS[nombre];
-  if (escenario) return { escenario };
-  if (ESCENARIOS_DE_LA_026B.includes(nombre)) {
-    return {
-      problema: `El escenario ${nombre} es de la entrega 026b y todavía no está disponible. Disponibles: ${Object.keys(ESCENARIOS).join(', ')}.`,
-    };
-  }
+  if (Object.hasOwn(ESCENARIOS, nombre)) return { escenario: ESCENARIOS[nombre] };
   return { problema: `No existe el escenario ${nombre}. Disponibles: ${Object.keys(ESCENARIOS).join(', ')}.` };
 }

@@ -55,13 +55,15 @@ describe('principal: las guardas mandan antes de conectarse a nada', () => {
     expect(errores).toContain('DATABASE_URL_CARGA');
   });
 
-  it('un escenario que no existe o que es de la 026b termina con código 2 y dice cuáles hay', async () => {
+  it('un escenario que no existe termina con código 2 y dice cuáles hay (también uno heredado de Object)', async () => {
     const mal = await conSalida(() => correr(['nada', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO }));
     expect(mal.codigo).toBe(2);
     expect(mal.errores).toContain('qr-nominal');
-    const futuro = await conSalida(() => correr(['estres', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO }));
-    expect(futuro.codigo).toBe(2);
-    expect(futuro.errores).toContain('026b');
+    const heredado = await conSalida(() =>
+      correr(['constructor', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO }),
+    );
+    expect(heredado.codigo).toBe(2);
+    expect(heredado.errores).toContain('No existe');
   });
 });
 
