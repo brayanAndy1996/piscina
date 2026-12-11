@@ -620,10 +620,15 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   - Objetivo: saber si el sistema aguanta unos 2 000 alumnos repartidos en 3 a 5 academias y sacar cifras (CPU, memoria,
     conexiones a PostgreSQL, latencias p95 y p99) para dimensionar el hosting.
   - Estado: spec aprobada por Bryan el 11/12/2026 (k6, DR-1; P-2 a P-11 con la propuesta), en
-    [`specs/026-pruebas-de-carga/`](026-pruebas-de-carga/spec.md). Tres entregas: 026a (siembra, escenario de QR e
-    informe), en curso; 026b (resto de escenarios y recomendación de hosting); 026c (repetición). La
-    medición final se repite cuando la 021, la 022 y la 023 estén unidas a `main`. Las fallas que encuentre abren
-    historias aparte.
+    [`specs/026-pruebas-de-carga/`](026-pruebas-de-carga/spec.md). Tres entregas:
+    - **026a** (base de carga, siembra, lanzador, escenario de QR e informe): terminada. La medición en la nube cumple
+      las metas del QR (`qr-nominal`, `qr-pico` y `qr-spike`, sin hallazgos), y `salud` también. Informe:
+      [`informes/2026-12-11-026a-nube.md`](026-pruebas-de-carga/informes/2026-12-11-026a-nube.md). Guía:
+      [`docs/guia-carga.md`](../docs/guia-carga.md). Falta repetir `qr-pico` en Windows con Docker (DR-9), que no
+      bloquea la entrega.
+    - **026b** (resto de escenarios y recomendación de hosting): pendiente.
+    - **026c** (repetición): pendiente. Se hace cuando la 021, la 022 y la 023 estén unidas a `main`.
+    Las fallas que encuentre abren historias aparte.
 - **027 · Límite de peticiones detrás del proxy.** RNF-03, RNF-04, HU-01, HU-05, D-05, D-21. Ruta crítica: autenticación
   (bloqueo tras intentos fallidos) y entradas públicas. Abierta por Bryan el 11/12/2026 a partir del plan de la 026.
   - Problema: la API no tiene `trust proxy` e ignora `X-Forwarded-For`. Detrás del proxy inverso del hosting, todas las

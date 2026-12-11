@@ -600,6 +600,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 | `npm run env:completar`                                                 | Agrega a `.env` las variables de `.env.example` que falten, sin cambiar las que ya tienes.                        |
 | `npm run plataforma:superadmin`                                         | Crea el superadmin de la plataforma o le restablece la clave, con `SUPERADMIN_CORREO`, `SUPERADMIN_NOMBRE` y `SUPERADMIN_CLAVE`. |
 | `npm run verificar:pruebas-protegidas`, `npm run verificar:sin-secretos` | Verificaciones del método y de seguridad del repositorio.                                                         |
+| `npm run carga:instalar-k6`, `npm run carga:preparar`, `npm run carga:correr`, `npm run carga:informe` | Pruebas de carga (026): instalan k6, preparan la base de carga (nunca la real), corren un escenario y escriben su informe. Guía en [`docs/guia-carga.md`](docs/guia-carga.md). |
 
 ## Cómo funciona
 
@@ -672,6 +673,9 @@ La arquitectura objetivo (módulos, aislamiento entre academias, archivos y corr
   en un navegador, sin servidor ni internet. Se actualiza cuando entra una historia nueva.
 - [`docs/guia-local-windows.md`](docs/guia-local-windows.md): cómo levantar el sistema en Windows, paso a paso, cómo
   entrar a la plataforma, y cómo probar la inscripción pública, la foto, el panel de solicitudes, los planes, las clases, la caja del día, el historial de caja con su PDF, y el cobro en efectivo con su ticket y su ajuste de monto, el pago por Yape o transferencia, el carnet con su QR, la foto desde el panel y con la cámara, y la asistencia con la lectora, la cámara o la búsqueda, la consulta del mes de un alumno y el registro posterior.
+- [`docs/guia-carga.md`](docs/guia-carga.md): cómo medir la carga del servidor para unos 2 000 alumnos en 3 a 5 academias:
+  instalar k6, preparar la base de carga (nunca la real), correr los escenarios, leer el informe y reportar un hallazgo.
+  Está pensada primero para Windows.
 
 ## Forma de trabajo
 

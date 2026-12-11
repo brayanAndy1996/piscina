@@ -6,34 +6,34 @@ en cada entrega. Herramienta: k6 (DR-1).
 
 ## 026a · Base de carga, siembra, lanzador, escenario de QR e informe
 
-- [ ] T1 · backend · Comprobación previa: instalar k6 en la nube (con `carga:instalar-k6` o a mano), fijar la versión
+- [x] T1 · backend · Comprobación previa: instalar k6 en la nube (con `carga:instalar-k6` o a mano), fijar la versión
       1.x en DT-12, y comprobar `localIPs` sobre `127.0.0.0/8` en Linux y la cookie `Secure` mandada a mano. Informar al
       orquestador de lo encontrado (Windows lo comprueba T12). (criterios 10, 29; DT-5, DT-6, DT-12)
-- [ ] T2 · backend · `scripts/carga/lib/guardas.mjs` con sus pruebas unitarias: base dedicada, servidor permitido,
+- [x] T2 · backend · `scripts/carga/lib/guardas.mjs` con sus pruebas unitarias: base dedicada, servidor permitido,
       confirmación, `NODE_ENV`, datos ajenos (la parte pura) y mensajes sin URL ni clave. (1 a 5, 7, 54)
-- [ ] T3 · backend · `.gitignore` (`resultados-carga/`, `.herramientas/`), `.env.example` (`DATABASE_URL_CARGA` y
+- [x] T3 · backend · `.gitignore` (`resultados-carga/`, `.herramientas/`), `.env.example` (`DATABASE_URL_CARGA` y
       `CARGA_HOSTS_PERMITIDOS`, comentadas), comandos en `package.json`, `backend/tsconfig.json`, `vitest.config.mts` y el
       bloque de ESLint para k6. (7, 22, 54; DT-13)
-- [ ] T4 · backend · `carga:instalar-k6` y `lib/k6.mjs`: elegir el archivo por sistema y arquitectura, SHA-256,
+- [x] T4 · backend · `carga:instalar-k6` y `lib/k6.mjs`: elegir el archivo por sistema y arquitectura, SHA-256,
       descompresión con JavaScript puro en `.herramientas/k6/`, detección en `PATH` y versión mínima; pruebas unitarias de
       la elección del archivo y la suma. (29, 54; DT-12)
-- [ ] T5 · backend · `carga:preparar`: recrear, migrar y comprobar el rol, reutilizando `crear-bases.mjs` y `prisma.mjs`.
+- [x] T5 · backend · `carga:preparar`: recrear, migrar y comprobar el rol, reutilizando `crear-bases.mjs` y `prisma.mjs`.
       (5, 6, 22)
-- [ ] T6 · backend · `backend/carga/generador.ts` con sus pruebas: PRNG, reparto, nombres y apellidos por academia, DNIs
+- [x] T6 · backend · `backend/carga/generador.ts` con sus pruebas: PRNG, reparto, nombres y apellidos por academia, DNIs
       repetidos entre `carga-1` y `carga-2`, horario sin pasar el aforo, franja pico e historia. (12 a 18, 54)
-- [ ] T7 · backend · `backend/carga/sembrar.ts`: escritura por lotes con el contexto de cada academia, un solo hash,
+- [x] T7 · backend · `backend/carga/sembrar.ts`: escritura por lotes con el contexto de cada academia, un solo hash,
       manifiesto y resumen; medir el tiempo. (11 a 15, 19, 21)
-- [ ] T8 · backend · `backend/carga/verificar-aislamiento.ts`. (20)
-- [ ] T9 · backend · `carga:correr`: guardas, hora válida, compilación, API de carga con el medidor, espera de salud,
+- [x] T8 · backend · `backend/carga/verificar-aislamiento.ts`. (20)
+- [x] T9 · backend · `carga:correr`: guardas, hora válida, compilación, API de carga con el medidor, espera de salud,
       muestreo de PostgreSQL, k6, cierre ordenado sin procesos sueltos y código de salida. (4, 9, 22 a 25, 28, 30)
-- [ ] T10 · backend · k6: `lib/sesion.js`, `lib/manifiesto.js`, `lib/metas.js` con `metas.json`, `lib/aislamiento.js` y
+- [x] T10 · backend · k6: `lib/sesion.js`, `lib/manifiesto.js`, `lib/metas.js` con `metas.json`, `lib/aislamiento.js` y
       `qr.js` con `qr-nominal`, `qr-pico` y `qr-spike`; verificación posterior de escrituras. (10, 31, 40 a 43; DT-15)
-- [ ] T11 · backend · `informe.mjs`: resumen de k6, medidor y muestreo → `informe.md` e `informe.json`, veredictos,
+- [x] T11 · backend · `informe.mjs`: resumen de k6, medidor y muestreo → `informe.md` e `informe.json`, veredictos,
       hallazgos y comprobación de que no salen datos prohibidos; pruebas unitarias. (26 a 28, 52, 54)
 - [ ] T12 · tester · En la nube: `qr-nominal`, `qr-pico` y `qr-spike` en horario de clases de Lima, más una corrida corta de
       `GET /api/salud` frente a `GET /api/sesion` (costo de la RLS, parte de 45); suite unitaria, lint y tipos. Preparar las
       instrucciones para que Bryan corra `qr-pico` en Windows, y anotar si `localIPs` funciona allí. (21, 31, 42, 43, 45, 51)
-- [ ] T13 · documentador · `docs/guia-carga.md` (instalación de k6 en Windows con winget o choco, en Mac con brew, en
+- [x] T13 · documentador · `docs/guia-carga.md` (instalación de k6 en Windows con winget o choco, en Mac con brew, en
       Linux o con `carga:instalar-k6`; preparar, correr, leer el informe y reportar un hallazgo); informe versionado de la
       026a en `informes/`; marcar tareas. (50, 56)
 
