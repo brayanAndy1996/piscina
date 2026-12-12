@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
+import { cargarEnv } from '../lib/entorno.mjs';
 import { esPuntoDeEntrada } from '../lib/punto-de-entrada.mjs';
+import { comprobarNodeEnv, mensajeYCodigo } from './lib/guardas.mjs';
 import {
   clasificarArchivoDelAlmacen,
   dimensionar,
@@ -53,8 +55,11 @@ export function tamanosMediosDelAlmacen(carpeta) {
 const leerInforme = (carpeta) => JSON.parse(fs.readFileSync(path.join(carpeta, 'informe.json'), 'utf8'));
 const peticionesDe = (informe) => informe.tipos.reduce((suma, t) => suma + t.peticiones, 0);
 
-export function principal(argv) {
+export function principal(argv, env = process.env) {
   try {
+    cargarEnv(env);
+    // Criterio 4: ningún comando carga:* corre con NODE_ENV=production, aunque este solo lea informes.
+    comprobarNodeEnv(env);
     const { values } = parseArgs({
       args: argv,
       options: {
@@ -128,8 +133,9 @@ export function principal(argv) {
     console.log(texto);
     return 0;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return 2;
+    const { mensaje, codigo } = mensajeYCodigo(error);
+    console.error(mensaje);
+    return codigo === 1 ? 2 : codigo;
   }
 }
 

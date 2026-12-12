@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { tamanosMediosDelAlmacen } from '../../carga/dimensionar.mjs';
+import { principal, tamanosMediosDelAlmacen } from '../../carga/dimensionar.mjs';
 import {
   archivosPorAnioMb,
   clasificarArchivoDelAlmacen,
@@ -206,5 +206,35 @@ describe('la sección, rotulada', () => {
 
   it('con el estrés sin ningún escalón que cumpla, no está validado', () => {
     expect(dimensionar({ ...entrada, estres: { capacidad: null } }).cumpleX5).toBe(false);
+  });
+});
+
+describe('criterio 4: carga:dimensionar nunca corre con NODE_ENV=production', () => {
+  it.each(['production', 'PRODUCTION', ' Production '])(
+    'termina con código 2 y no lee nada con NODE_ENV=%j',
+    (valor) => {
+      const errores = [];
+      const original = console.error;
+      console.error = (...datos) => errores.push(datos.join(' '));
+      try {
+        expect(principal(['--mixto', 'no-existe'], { NODE_ENV: valor })).toBe(2);
+      } finally {
+        console.error = original;
+      }
+      expect(errores.join('\n')).toContain('NODE_ENV=production');
+    },
+  );
+
+  it('con otro NODE_ENV la guarda deja pasar (falla después, por los argumentos)', () => {
+    const errores = [];
+    const original = console.error;
+    console.error = (...datos) => errores.push(datos.join(' '));
+    try {
+      expect(principal([], { NODE_ENV: 'development' })).toBe(2);
+    } finally {
+      console.error = original;
+    }
+    expect(errores.join('\n')).toContain('Falta --mixto');
+    expect(errores.join('\n')).not.toContain('NODE_ENV=production');
   });
 });
