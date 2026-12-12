@@ -189,7 +189,11 @@ describe('Confirmación de la inscripción: lo demás sigue como hoy', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByText(/Guarda tu código y tu enlace\./)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Monto a pagar' })).toBeInTheDocument();
-    expect(screen.getByText(/Tu cupo está reservado hasta el 21\/11\/2026 15:30 \(hora de Lima\)/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Tu cupo queda reservado 24 horas o hasta fin de mes, lo que ocurra primero: hasta el 21\/11\/2026 15:30 \(hora de Lima\)/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('un cliente sin sesión no ve el enlace de recepción', async () => {

@@ -39,6 +39,12 @@ Estados: ✅ aprobada · ⏳ pendiente de confirmar. No quedan dudas abiertas.
 | D-29 | Rol Superadmin; sin cobro de suscripción en el MVP | ✅ | 10/11/2026 |
 | D-30 | Lista de historias y estructura de carpetas | ✅ | 10/11/2026 |
 | D-31 | Método más económico en tiempo y tokens | ✅ | 25/11/2026 |
+| D-32 | Aviso médico, tiempos de la evaluación y observaciones | ✅ | 30/11/2026 |
+| D-33 | La recuperación de un día de cierre no cuenta para «una asistencia por día» | ✅ | 05/12/2026 |
+| D-34 | Yape o transferencia registrados por recepción; enlace a WhatsApp | ✅ | 10/12/2026 |
+| D-35 | Nombres de los alumnos visibles para el personal | ✅ | 10/12/2026 |
+| D-36 | Crear una clase en varios días a la vez | ✅ | 11/12/2026 |
+| D-37 | Correo desactivado hasta tener proveedor | ✅ | 11/12/2026 |
 
 ---
 
@@ -442,3 +448,90 @@ el mismo día. Con «una asistencia por día» (RN-16) perdía una de las dos cl
 
 Las recuperaciones de clases que agende la historia 018 no entran en esta decisión: su especificación lo define con el
 responsable.
+
+## D-34. Yape o transferencia registrados por recepción para una solicitud; enlace a WhatsApp
+
+**Fecha:** 10/12/2026. Responde a las preguntas P1 a P8 de la historia 023
+([`specs/023-yape-recepcion-datos-pago/`](../specs/023-yape-recepcion-datos-pago/spec.md)) y cambia la DR-7 de la 007
+([`specs/007-pagos/spec.md`](../specs/007-pagos/spec.md)), que decía que recepción solo cobraba en efectivo.
+
+**Contexto:** quien paga con Yape en el mostrador solo podía subir el comprobante desde su propio enlace de seguimiento.
+Si no lo tenía a mano, recepción no podía hacer nada: el enlace no se puede reenviar, porque solo se guarda el hash del
+token (D-05).
+
+**Decisión:**
+
+1. **Recepción registra el comprobante.** El administrador y la secretaria (permiso `REGISTRAR_INSCRIPCION_Y_COBRO`)
+   pueden registrar, desde Solicitudes, el comprobante de Yape o transferencia de una solicitud, con la foto. Es la
+   alternativa (c) de esa DR-7.
+2. **Dos pasos.** El pago queda pendiente en «Pagos por verificar» y se aprueba o se rechaza en la bandeja como
+   cualquier otro. La misma persona puede aprobarlo si tiene `VERIFICAR_PAGOS`. Aprobar exige la caja abierta y crea la
+   cuenta y el carnet, como hoy (D-04).
+3. **Mismas reglas que el comprobante del enlace:** foto JPG o PNG de hasta 5 MB, que se vuelve a codificar; número de
+   operación normalizado y sin duplicados; fecha de la operación entre el día de la solicitud y hoy, en Lima; monto
+   exactamente igual al total.
+4. **No con la reserva vencida.** Se registra en una solicitud pendiente de pago o con el pago rechazado (en este caso,
+   si todavía hay cupo y el código de descuento todavía se puede usar, como en el enlace); con la reserva vencida, la
+   persona se vuelve a inscribir.
+5. **WhatsApp de la academia.** En Configuración > Datos de pago hay un campo propio, distinto del teléfono: «WhatsApp
+   de la academia para enviar comprobantes», un celular peruano de 9 dígitos. Si está vacío, no se muestra.
+6. **Enlace a WhatsApp.** La persona ve ese número y un enlace `wa.me` (prefijo 51) que abre WhatsApp en su propio
+   teléfono con un mensaje ya escrito: el código de la solicitud, el nombre del alumno y el monto. Sin DNI, sin enlace
+   de seguimiento y sin datos de salud.
+7. **Sin horario de atención** por ahora.
+8. **Datos de pago a la vista.** El número de Yape y su titular, el monto y el WhatsApp se muestran en la pantalla de
+   confirmación de la inscripción, en el seguimiento y en los datos del correo de confirmación, con el aviso de que el
+   cupo queda reservado 24 horas o hasta fin de mes, lo que ocurra primero.
+
+**Aclara D-08:** el sistema sigue sin enviar nada por WhatsApp y sin guardar consentimiento de WhatsApp. Solo muestra
+un número de la academia y un enlace que abre WhatsApp en el teléfono de la persona, que decide si envía el mensaje.
+
+**Descartado:** reenviar el enlace de seguimiento desde recepción (solo se guarda el hash del token) y confirmar el Yape
+al instante sin pasar por la bandeja.
+
+## D-35. Nombres de los alumnos visibles para el personal
+
+**Fecha:** 10/12/2026.
+
+**Decisión:** el nombre y los apellidos del alumno, aunque sea menor de edad, no se ocultan en las pantallas del
+personal (administrador y secretaria): el personal necesita ver y encontrar a todos los alumnos. Sigue protegido lo
+sensible: la ficha médica, los datos del apoderado y los demás datos personales (Ley 29733).
+
+**Cambia** el criterio con que se diseñó la búsqueda de alumnos de la 008 (DNI exacto o un texto de 3 a 60 caracteres,
+con 20 resultados como máximo). Se aplica en la historia 025 (lista de alumnos con filtros). La búsqueda
+`POST /api/alumnos/buscar` de la 008 queda como está: la usa la asistencia y la fijan pruebas protegidas.
+
+## D-36. Crear una clase en varios días a la vez
+
+**Fecha:** 10/12/2026 (P15) y 11/12/2026 (P1, DT-3 y DT-4 de la 024).
+
+**Decisión:** el administrador puede crear la misma clase (nivel, hora, entrenador y aforo) en varios días de la semana
+de una vez, con `POST /api/clases/lote`. Se crea **una clase independiente por día**; después cada una se edita por
+separado. Es **todo o nada**: si un día choca con otra clase del mismo nivel o con el entrenador ocupado, no se crea
+ninguna y el error nombra el primer día que choca, de lunes a domingo (P1). No lleva clave de idempotencia, igual que
+`POST /api/clases`: un doble envío lo rechaza la base de datos con un choque (DT-3). La web usa siempre el lote, también
+con un solo día (DT-4); `POST /api/clases` sigue en la API. Se aplica en la historia 024.
+
+## D-37. Correo desactivado hasta tener proveedor
+
+**Fecha:** 11/12/2026. Cambia D-19.
+
+**Contexto:** todavía no hay proveedor de correo (D-19) y el envío simulado solo registraba una línea, mientras la web
+prometía correos que no llegaban. El comprobante del Yape ya llega por WhatsApp (D-34), así que el correo no es crítico.
+
+**Decisión:**
+
+1. Mientras no haya un proveedor configurado, el sistema no envía ni intenta enviar correos, y no registra nada de ellos.
+2. Se activa en producción por configuración, con la variable `CORREO_PROVEEDOR` del `.env` del servidor, sin cambiar
+   código, una vez que exista el adaptador del proveedor elegido: lo agrega la historia que elija el proveedor, junto con
+   el hosting (D-21).
+3. Se conserva la lógica de qué se envía y cuándo (seguimiento de la solicitud, pago confirmado o rechazado, renovación
+   confirmada o rechazada), para que funcione al activarlo.
+4. Mientras esté apagado, la web no muestra textos que prometan un correo. Al rechazar una renovación, el diálogo pide a
+   la secretaria avisarle el motivo al alumno.
+5. Los campos «Correo (opcional)» y «Correo del apoderado (opcional)» del formulario de inscripción se mantienen, para
+   tener los correos cuando se active.
+6. El envío simulado queda solo para desarrollo y pruebas; no se permite en producción.
+
+Se aplica en la historia 028.
+

@@ -14,6 +14,7 @@ export {
   CalendarX,
   Camera,
   Check,
+  ChevronDown,
   ClipboardList,
   Clock,
   Coins,

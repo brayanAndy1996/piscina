@@ -522,6 +522,92 @@ npm run dev
 - Hace falta `npm ci` porque el paquete `e2e/` suma `sharp`, que genera la imagen de prueba de la E2E, y porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas, así que `npm run env:completar` no hace falta.
 - Lo que cambia en la pantalla: el entrenador ve **Fotos** en la ficha de cada alumno suyo; el alumno ve **Mis fotos** en **/panel**; la secretaria y el administrador ven **Uso de imagen** en la ficha de recepción, y el administrador ve además **Fotos**. Ver "Probar las fotos".
 
+## Después de traer la historia 023b
+
+Si ya tenías el proyecto con la historia 023a, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 023b no tiene migraciones, paquetes ni variables nuevas: `npm ci`, `npm run db:migrar` y `npm run env:completar` no hacen falta.
+- `npm run db:preparar` ejecuta la semilla, que agrega a `delfines` un WhatsApp de ejemplo para enviar comprobantes (`987000444`, inventado). **Solo lo agrega si la academia no tiene ninguno de los datos de pago de ejemplo.** Si tu base ya tenía los de la 007b, el WhatsApp no aparece al repetir la semilla: escríbelo tú en **Configuración** (ver "Probar el pago con Yape o transferencia") o empieza de cero (ver "Borrar la base de desarrollo y empezar de cero").
+- Repetirlo no duplica nada ni cambia el WhatsApp que tengas o que hayas quitado, mientras quede algún dato de pago de la academia.
+
+## Después de traer la historia 024
+
+Si ya tenías el proyecto con la historia 023b, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 024 no tiene migraciones, paquetes ni variables nuevas: `npm ci`, `npm run db:migrar`, `npm run db:preparar` y `npm run env:completar` no hacen falta.
+- Los datos de ejemplo no cambian. Los pasos siguientes usan la academia `delfines`, con la semana de ejemplo que describe «Probar planes y clases».
+
+Para probarlo, con `npm run dev` encendido:
+
+1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y pulsa **Clases y horarios**.
+2. Pulsa **Nueva clase**. Elige **Nivel** Intermedio y marca en **Días** **Martes**, **Jueves** y **Sábado**. En **Bloque**, 09:00 a 10:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25`. El botón dice **Crear 3 clases**: púlsalo. Aparece «Se crearon 3 clases: Intermedio, martes, jueves y sábado de 09:00 a 10:00.» y la grilla muestra las tres a las 09:00, cada una en su día.
+3. Prueba el todo o nada. Pulsa **Nueva clase** y elige **Nivel** Básico, marca **Martes** y después **Lunes**. En **Bloque**, 18:00 a 19:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25`. Pulsa **Crear 2 clases**: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.». El martes también choca, pero se nombra el lunes, que es el primer día de la semana que choca. La grilla no muestra ninguna clase nueva, y el formulario conserva lo que escribiste.
+4. Pulsa **Marcar todo** en **Días**: se marcan los siete días y el botón dice **Crear 7 clases**. Pulsa **Quitar todo** y después **Cancelar**: no se crea nada.
+5. Pulsa en la grilla la clase Intermedio del **jueves** a las 09:00 y después **Editar clase**. Verás «Intermedio · Jueves de 09:00 a 10:00» y no hay casillas de **Días**. Quita la marca de **Clase activa** y pulsa **Guardar cambios**: esa clase aparece con la insignia **Inactiva**, y las del martes y del sábado siguen activas.
+
+Si ya hiciste el paso 2 antes, sus clases existen y el sistema lo dice con un choque. Elige otro bloque, por ejemplo 10:00 a 11:00, o desactiva las clases de prueba y repite el paso.
+
+## Después de traer la historia 025a
+
+Si ya tenías el proyecto con la historia 024, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 025a no tiene migraciones, paquetes ni variables nuevas: `npm ci`, `npm run db:migrar`, `npm run db:preparar` y `npm run env:completar` no hacen falta.
+- Los datos de ejemplo no cambian. Los pasos siguientes usan la academia `delfines`.
+- La pantalla **Alumnos y carnets** del menú ahora se titula **Alumnos** y muestra la lista de todos los alumnos; antes solo buscaba. El menú sigue diciendo **Alumnos y carnets**.
+- Lo que todavía no trae: el filtro por clase, **Ver alumnos (N)** en **Clases** y la asistencia de hoy del entrenador. Llegan con la 025b.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. Entra como la secretaria de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000002`, y pulsa **Alumnos y carnets**. Arriba dice cuántos alumnos hay, y abajo ves la lista por apellidos, de 50 en 50. Ninguna fila muestra el DNI.
+2. Busca sin tilde y en minúsculas: escribe `huaman` en **Buscar por DNI o nombre** y pulsa **Buscar**. Sale **Huamán Torres, Camila Sofía**, con «Nivel Básico» y la insignia **Vencido**. Escribe `camila huaman` y sale la misma alumna. Escribe `a` y pulsa **Buscar**: el campo dice «Escribe al menos 2 letras o los 8 dígitos del DNI.».
+3. Busca por DNI: escribe `20000004` y pulsa **Buscar**. Sale solo Camila. Con `2000000` (sin el último dígito) no busca por DNI, así que no sale nadie. Pulsa **Quitar búsqueda** para volver a la lista completa.
+4. Los clientes no salen. Escribe `20000001` (Valeria Andrea Mendoza Salas, que todavía es cliente) y pulsa **Buscar**: la lista dice «No hay alumnos que coincidan con la búsqueda y los filtros.». Confirma su pago de `AQ-SM0001` como en «Probar el carnet y el QR» (pasos 1 y 2), vuelve a pulsar **Buscar** y ya sale, con **Activo** y **Foto pendiente**.
+5. Filtros: en **Estado**, elige **Vencido**: sale Camila. En **Nivel**, elige **Básico**: Camila sigue. En **Mensualidad**, prueba los cinco valores (**Al día**, **Por vencer**, **Vencido**, **Pendiente de verificación** y **Sin mensualidad**) y mira quién queda en cada uno; sus significados están en «Los estados de la mensualidad», en la guía de uso. En **Foto**, elige **Con foto** o **Sin foto**. Con dos filtros a la vez, solo sale quien cumple los dos. **Quitar filtros** vuelve a **Todos** y deja la búsqueda.
+6. Menú **Acciones**: en la fila de Camila, pulsa **Acciones**. Como administrador ves **Ver carnet**, **Agregar foto** o **Cambiar foto**, **Renovar** (no sale para un alumno inactivo), **Cambiar horario** y **Regenerar QR**, y debajo los enlaces a **Ficha**, **Progreso**, **Mensualidad**, **Uso de imagen**, **Fotos**, **Clases recuperables** y **Asistencia**. Como secretaria, no ves **Fotos**.
+7. Elige **Ver carnet**: se abre el carnet con su QR, como en «Probar el carnet y el QR». Ciérralo.
+8. Elige **Ficha** en el menú: se abre la página de Camila en su sección **Ficha**. Pulsa **← Volver a la lista de alumnos**: vuelves con los filtros, la búsqueda y la página que tenías.
+9. Entra como el entrenador (`10000003`): no ves **Alumnos y carnets** en su menú. La lista es solo para la secretaria y el administrador (ver «Qué puede hacer cada rol» en la guía de uso).
+
+## Después de traer la historia 028
+
+Si ya tenías el proyecto con la historia 025a, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 028 no tiene migraciones ni paquetes nuevos: `npm ci`, `npm run db:migrar` y `npm run db:preparar` no hacen falta.
+- Tiene una variable nueva, `CORREO_PROVEEDOR`, que no hace falta poner: sin ella vale `ninguno` y tu `.env` sigue igual. `npm run env:completar` no la agrega, porque en `.env.example` está comentada (ver «El correo (CORREO_PROVEEDOR)»).
+- Lo que cambia en la web: ya no se dice que llega un correo. El campo **Correo (opcional)** del formulario sigue, pero sin la ayuda «Si lo escribes, ahí te llega el enlace para seguir tu solicitud.». Al rechazar una renovación, el diálogo pide avisarle el motivo al alumno.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. Abre http://localhost:5173/api/salud/correo en el navegador. Debe responder `{"activo":false}`: con el valor por defecto, la instalación no manda correos.
+2. Abre la inscripción pública de `delfines` (ver «Probar la inscripción pública») y, en el paso de datos, mira el campo **Correo (opcional)**: no tiene la ayuda que decía que ahí llega el enlace.
+3. Si tienes una renovación por verificar (ver «Probar la renovación de la mensualidad»), pulsa **Rechazar** en **Pagos por verificar**: el diálogo dice «La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.».
+4. Si quieres ver el envío simulado, sigue «El correo (CORREO_PROVEEDOR)». Al terminar, quita la línea que agregaste o déjala en `ninguno`.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -627,12 +713,12 @@ ejemplo del 2 de noviembre de 2026 (ver "Probar la caja del día"). Además, la 
 
 Lo que ves en `/panel` depende del rol:
 
-- **Administrador:** **Solicitudes de inscripción** (cobro y ajuste de monto, ver "Probar el cobro en efectivo, el ajuste y el ticket") y **Nueva inscripción** (ver "Probar la foto y el panel de
+- **Administrador:** **Solicitudes de inscripción** (cobro, registro del Yape o la transferencia y ajuste de monto, ver "Probar el cobro en efectivo, el ajuste y el ticket" y "Probar el pago con Yape o transferencia") y **Nueva inscripción** (ver "Probar la foto y el panel de
   solicitudes"), **Caja** (ver "Probar la caja del día"), **Usuarios** (el personal), **Restablecer contraseña**,
   **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Configuración** (la configuración de la academia, más abajo) y **Planes** y **Clases y horarios** (ver "Probar planes y
   clases"). **Pagos a entrenadores** (ver "Probar los pagos a entrenadores") y **Días de cierre** (ver "Probar los días de cierre"). En **Usuarios** puedes crear, desactivar,
   reactivar y restablecer al personal. No puedes desactivar ni restablecer tu propia cuenta.
-- **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
+- **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo y registra el Yape o la transferencia), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
   **Restablecer contraseña**, solo para alumnos.
 - **Entrenador:** en el inicio, **Tus clases de hoy** y **Cambiar contraseña** (ver "Ver el panel del entrenador"); en el menú, **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno, y **Mis pagos** (ver "Probar los pagos a entrenadores"). Las demás pantallas llegan con sus historias.
 - **Alumno:** en el inicio, su panel (el **Carnet digital**, **Mis datos**, **Mi mensualidad**, **Mi asistencia** y **Mi progreso**, ver "Probar el panel del alumno") y **Cambiar contraseña**; en el menú, **Mi carnet** (ver "Probar el carnet y el QR"), **Mi asistencia** y **Mi nivel**. Las demás pantallas llegan con sus historias.
@@ -706,24 +792,28 @@ probarlos con los datos de ejemplo de `delfines`:
 5. Pulsa **Editar** en **Plan de prueba**, quita la marca de **Plan activo** y pulsa **Guardar cambios**. El plan aparece
    como **Inactivo**: no se borra, y puedes volver a activarlo.
 6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: siete días por bloques de 1 hora, de
-   08:00 a 20:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo. Dos están el
-   **lunes a las 18:00**: una Básico con Mario Castro y una Intermedio con Paula Fuentes (dos entrenadores distintos en el
-   mismo bloque). Las otras tres son de Básico, **martes, miércoles y jueves a las 18:00**, con Paula Fuentes; las añadió la
-   historia 005a.
-7. Pulsa **Nueva clase** y crea una clase que choca: **Nivel** Avanzado, **Día** Lunes, **Bloque** 18:00 a 19:00,
-   **Entrenador** «Castro Vega, Mario» y **Aforo (alumnos)** `25`. Pulsa **Crear clase**: bajo **Entrenador** aparece «Ese
-   entrenador ya tiene otra clase activa a esa hora.», porque Mario ya tiene la Básico del lunes a las 18:00. Ahora cambia
-   **Nivel** a Básico y **Entrenador** a «Fuentes Ibarra, Paula», y pulsa **Crear clase** otra vez: bajo **Nivel** aparece
-   «Ya hay una clase activa de ese nivel el mismo día y a la misma hora.».
-8. Crea una clase que sí cabe: **Nivel** Avanzado, **Día** Viernes, **Bloque** 18:00 a 19:00, **Entrenador** «Fuentes
+   08:00 a 20:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
+   Fuentes (dos entrenadores distintos en el mismo bloque); el lunes a las 19:00, una Intermedio con Mario; el miércoles a las
+   18:00, una Avanzado con Mario; el viernes a las 18:00, una Básico con Mario; y Básico a las 18:00 con Paula los
+   **martes, miércoles y jueves** (estas tres las añadió la historia 005a).
+7. Pulsa **Nueva clase** y crea una clase que choca: **Nivel** Avanzado, **Días** Lunes, **Bloque** 18:00 a 19:00,
+   **Entrenador** «Castro Vega, Mario» y **Aforo (alumnos)** `25`. Pulsa **Crear clase**: junto a **Días** aparece «El lunes ese
+   entrenador ya tiene otra clase activa a esa hora. No se creó ninguna clase: quita ese día o elige otro entrenador.», porque
+   Mario ya tiene la Básico del lunes a las 18:00. Ahora cambia **Nivel** a Básico y **Entrenador** a «Fuentes Ibarra, Paula»,
+   y pulsa **Crear clase** otra vez: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se
+   creó ninguna clase: quita ese día o cambia el nivel o la hora.».
+8. Crea una clase que sí cabe: **Nivel** Avanzado, **Días** Viernes, **Bloque** 18:00 a 19:00, **Entrenador** «Fuentes
    Ibarra, Paula» y **Aforo (alumnos)** `20`. Pulsa **Crear clase**: aparece «Clase creada: Avanzado, viernes de 18:00 a
    19:00.».
-9. Prueba el aforo: pulsa la clase Avanzado del viernes en la grilla y después **Editar clase**. Escribe `19` en **Aforo
+9. Crea varias clases a la vez: en **Nueva clase**, marca varios días en **Días** y pulsa el botón **Crear N clases** (N es el
+   número de días marcados). Se crea una clase por día, con el mismo nivel, bloque, entrenador y aforo, o ninguna si un día
+   choca. Los pasos con datos de ejemplo están en «Después de traer la historia 024».
+10. Prueba el aforo: pulsa la clase Avanzado del viernes en la grilla y después **Editar clase**. Escribe `19` en **Aforo
    (alumnos)** y pulsa **Guardar cambios**: aparece «El aforo debe ser de 20 a 50 alumnos.». Escribe `50`, guarda, y
    aparece «Clase guardada.». El aforo acepta exactamente de 20 a 50.
-10. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
+11. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
     la clase aparece con la insignia **Inactiva**, y su bloque queda libre para otra clase del mismo nivel.
-11. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
+12. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
     un modelo. También sirve reducir la ventana a menos de 768 píxeles de ancho. Verás los días como botones (**Lunes**,
     **Martes**, **Miércoles**, **Jueves**, **Viernes**, **Sábado** y **Domingo**) y la grilla muestra un solo día; los bloques sin clases dicen
     «Sin clases». Al abrir la página aparece el día de hoy según la hora de Lima. Pulsa **Viernes** para ver las clases del
@@ -759,7 +849,8 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
    datos personales** y **Acepto el deslinde de responsabilidad**, y pulsa **Enviar inscripción**.
 5. La página **Tu solicitud quedó registrada** muestra tu código (`AQ-` y seis caracteres), el enlace de seguimiento y hasta
    qué hora está reservado tu cupo (hora de Lima). Copia el código y el enlace: son la única forma de seguir tu solicitud.
-   En desarrollo, el correo es simulado: no sale ningún mensaje, y el enlace solo se ve en esta pantalla.
+   Si la academia tiene datos de pago (en `delfines`, sí), también verás **Paga con Yape o transferencia**, con el monto, el Yape, la transferencia y, si hay, el WhatsApp de la academia para comprobantes (`987000444`). El botón **Enviar comprobante por WhatsApp** abre WhatsApp en otra pestaña con un mensaje ya escrito. La frase «Paga S/ … en recepción o por Yape o transferencia» dice cuánto pagar y hasta cuándo.
+   Hoy no sale ningún correo: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra ninguno, y el enlace solo se ve en esta pantalla (ver «El correo (CORREO_PROVEEDOR)»).
 6. Pulsa **Ver el seguimiento de mi solicitud**. Verás el estado **Pendiente de pago**, el plan, los días y las horas, el
    monto y la fecha límite de la reserva.
 7. Para consultar con el código, abre **http://localhost:5173/a/delfines/solicitud**, escribe el código y tu DNI, y pulsa
@@ -854,7 +945,7 @@ La foto de la inscripción (historia 005b) es opcional, y la sube la propia pers
 encendido:
 
 1. Abre **http://localhost:5173/a/delfines/inscripcion** y completa el formulario como en "Probar la inscripción pública".
-   En el paso **Foto (opcional)**, pulsa **Elegir imagen** (debajo de **Elegir una foto**) y elige un JPG o un PNG de tu PC. Verás una vista previa. Si el
+   En el paso **Foto (opcional)**, que es la foto del alumno para su carnet y no el comprobante de pago, pulsa **Elegir imagen** (debajo de **Elegir una foto**) y elige un JPG o un PNG de tu PC. Verás una vista previa. Si el
    archivo pesa más de 5 MB o no es JPG ni PNG, la página lo avisa antes de subirlo. También puedes seguir sin foto.
 2. Pulsa **Enviar inscripción**. Al terminar, la página muestra tu código y el enlace de seguimiento, y la foto se sube sola.
    Si la subida falla, la solicitud ya está creada: la página lo dice, y puedes subir la foto desde el enlace de seguimiento.
@@ -879,6 +970,7 @@ la secretaria (`10000002`), de la tabla de "Entrar como usuario de una academia"
 6. En el menú del panel, **Nueva inscripción** abre en otra pestaña el formulario público de la academia, para inscribir a
    alguien en recepción.
 7. En **Clases y horarios**, cada clase muestra "inscritos / aforo". Esa grilla solo la ve el administrador.
+8. Busca una solicitud: escribe en **Buscar por código, DNI o nombre** el código (`AQ-…`, con o sin el guion), el DNI completo o parte del nombre o de los apellidos, y pulsa **Buscar** (o Enter). No distingue mayúsculas ni tildes, y solo cuentan las cinco primeras palabras. La búsqueda se hace dentro del filtro que elijas: con **Activas** no aparecen las vencidas. **Quitar búsqueda** vuelve a mostrar la lista.
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. Ninguna escribe en
 tu carpeta `backend\almacenamiento`: usan una carpeta temporal, que se borra al terminar.
@@ -905,6 +997,18 @@ La API **no arranca** si la ruta tiene alguna de estas formas. El mensaje de err
 
 Un nombre corto justo debajo del proyecto, como `ALMAC~1`, también se rechaza: escribe el nombre largo. Después de cambiar el
 valor, guarda `.env` como UTF-8 y vuelve a ejecutar `npm run dev`.
+
+## El correo (CORREO_PROVEEDOR)
+
+La variable `CORREO_PROVEEDOR` de tu `.env` dice si la instalación manda correos. Hoy no hay proveedor de correo, así que su valor normal es `ninguno`.
+
+- **Por defecto**, si no está en tu `.env`, vale `ninguno`: el sistema no envía correos, no intenta enviarlos y no los registra. La web no dice que vaya a llegar ninguno.
+- **`simulado`** solo sirve en desarrollo y pruebas. Registra una línea por envío en la consola de `npm run dev`, con la academia y el tipo de correo, pero nunca el destinatario, el enlace ni el token. Con `simulado`, la web muestra los textos que hablan del correo, aunque no salga ninguno.
+- **Con `NODE_ENV=production`**, `simulado` no se permite: la API no arranca y dice que la variable no puede ser `simulado` en producción.
+- Para cambiarla, abre `.env` con `notepad .env` y agrega una línea `CORREO_PROVEEDOR=simulado`. No copies `.env.example` encima. Detén `npm run dev` con Ctrl+C y vuelve a ejecutarlo: la API lee la variable solo al arrancar. `npm run env:completar` no la agrega sola, porque en `.env.example` está comentada.
+- Si pones otro valor (por ejemplo `Simulado` o `si`), la API no arranca. El mensaje dice que la variable debe ser `ninguno` o `simulado`, sin repetir lo que escribiste.
+- En las pruebas automáticas (`npm test`), si la variable no está, vale `simulado`; no hace falta tocar nada.
+- Cuando exista el proveedor real (con el hosting), tendrá su propio valor. Hasta entonces, no hay correo que probar.
 
 ## Probar la caja del día
 
@@ -1014,7 +1118,7 @@ Otras comprobaciones:
 ### Lo que ve la persona al confirmarse
 
 1. Con su código y su DNI, en **http://localhost:5173/a/delfines/solicitud** (o con su enlace de seguimiento), la solicitud pasa a **Pago confirmado**. Aparecen el método, la fecha de confirmación y el número de ticket, el texto «Tu pago está confirmado y tu inscripción quedó lista. Para ingresar usa tu DNI como usuario y como contraseña inicial…» y el enlace **Ingresar con mi DNI**.
-2. El correo de pago confirmado va al alumno y, si es menor de edad, también a su apoderado. En desarrollo el correo es simulado: no sale ningún mensaje.
+2. El correo de pago confirmado iría al alumno y, si es menor de edad, también a su apoderado, pero hoy no sale ninguno: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra correos (ver «El correo (CORREO_PROVEEDOR)»).
 
 ### Datos de ejemplo de esta historia
 
@@ -1026,7 +1130,7 @@ Las pruebas automáticas de esta historia corren con `npm test` (necesita Postgr
 
 ## Probar el pago con Yape o transferencia
 
-El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona sube el comprobante desde su enlace de seguimiento, y la secretaria o el administrador lo aprueba o lo rechaza en **Pagos por verificar**. Con `npm run dev` encendido:
+El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona sube el comprobante desde su enlace de seguimiento, o recepción lo registra desde **Solicitudes de inscripción** (historia 023a), y la secretaria o el administrador lo aprueba o lo rechaza en **Pagos por verificar**. Con `npm run dev` encendido:
 
 **Ver el comprobante de ejemplo**
 
@@ -1046,13 +1150,19 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 
 **Enviar un comprobante** (desde el enlace de seguimiento)
 
-8. Inscribe a una persona nueva desde el formulario público (ver "Probar la inscripción pública"). En la pantalla de confirmación, pulsa **Ver el seguimiento de mi solicitud**. Verás **Pendiente de pago** y el formulario **Pagar con Yape o transferencia**, con los datos de pago de la academia. La consulta con código y DNI no muestra el formulario: solo el enlace de seguimiento lo tiene.
+8. Inscribe a una persona nueva desde el formulario público (ver "Probar la inscripción pública"). En la pantalla de confirmación, pulsa **Ver el seguimiento de mi solicitud**. Verás **Pendiente de pago** y el formulario **Pagar con Yape o transferencia**, con los datos de pago de la academia. La consulta con código y DNI no muestra el formulario: solo el enlace de seguimiento lo tiene. Debajo de los datos de pago verás **¿Prefieres enviarlo por WhatsApp?**, con el número `987000444` y el botón **Enviar comprobante por WhatsApp**: abre WhatsApp en otra pestaña con el código, tu primer nombre y el monto ya escritos. El sistema no envía nada, y el mensaje no lleva la foto: la adjuntas tú en WhatsApp.
 9. Elige el método (**Yape** o **Transferencia bancaria**) y escribe el número de operación, que está en tu comprobante. Deja el monto con el total, pon la fecha de la operación (entre el día de tu solicitud y hoy) y elige una imagen JPG o PNG de hasta 5 MB, de entre 100 y 8000 píxeles por lado. Pulsa **Enviar comprobante**: la solicitud pasa a **Comprobante en revisión** y el cupo sigue reservado.
 10. Si envías un número de operación que ya se usó, la web dice «Ese número de operación ya se registró». Si el monto no es el total, dice «El monto debe ser igual al total a pagar» y lo corrige.
 
+**Registrar el Yape o la transferencia desde recepción** (sin el enlace de seguimiento; historia 023a)
+
+11. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y pulsa **Solicitudes de inscripción**. Busca una tarjeta **Pendiente de pago** o **Pago rechazado**, por ejemplo la que inscribiste desde recepción (ver "Inscribir desde recepción"), y pulsa **Registrar el Yape o la transferencia**. La tarjeta de **AQ-SM0003** ya tiene un comprobante en revisión y no sirve para esto.
+12. En el diálogo **Registrar Yape o transferencia: AQ-…**, elige el **Método de pago**, escribe el **Número de operación**, deja el **Monto pagado (S/)** con el total, pon la **Fecha de la operación** (entre el día de la solicitud y hoy) y elige una imagen JPG o PNG de hasta 5 MB. Pulsa **Registrar comprobante**. Aparece **Comprobante registrado. Queda en Pagos por verificar.**
+13. Ese comprobante aparece en **Pagos por verificar**. Registrarlo no pide caja: funciona aunque la caja de hoy esté cerrada. Para inscribir a la persona, apruébalo allí con la caja de hoy abierta, como en los pasos 3 a 5.
+
 **Datos de pago**
 
-11. En **Configuración** (`/panel/configuracion`), el grupo **Datos de pago** tiene **Número de Yape**, **Titular del Yape**, **Banco de la transferencia**, **Número de cuenta**, **CCI** y **Titular de la cuenta**. Los que dejes vacíos no se muestran al cliente. Si todos lo están, el seguimiento dice «La academia todavía no publicó sus datos de pago en esta página».
+14. En **Configuración** (`/panel/configuracion`), el grupo **Datos de pago** tiene **Número de Yape**, **Titular del Yape**, **Banco de la transferencia**, **Número de cuenta**, **CCI**, **Titular de la cuenta** y **WhatsApp de la academia para enviar comprobantes** (un celular de 9 dígitos que empieza con 9; los espacios y guiones se ignoran). Los que dejes vacíos no se muestran al cliente. El WhatsApp puede ir solo, pero si solo lo pones, la página de seguimiento sigue diciendo que la academia no publicó sus datos de pago, y muestra el WhatsApp debajo. Si todos lo están, el seguimiento dice «La academia todavía no publicó sus datos de pago en esta página».
 
 **Otras comprobaciones**
 
@@ -1060,10 +1170,11 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 - Un comprobante de un mes que ya terminó aparece con la marca **Mes terminado**. Se puede aprobar o rechazar; si lo rechazas, el cliente ya no podrá volver a pagar.
 - Un comprobante ya rechazado no se puede aprobar: la web dice «Este comprobante ya se había rechazado, así que no se puede aprobar. Actualizamos la lista».
 - Con la caja de hoy cerrada, el botón **Aprobar** no se activa, y el rechazo sigue funcionando.
+- El WhatsApp de la academia solo aparece en **Pendiente de pago** y en **Pago rechazado**. Lo que envías por WhatsApp no cambia el estado: la solicitud sigue como está hasta que subas el comprobante en el seguimiento o recepción lo registre desde **Solicitudes de inscripción**.
 
 **Datos de ejemplo**
 
-- `delfines` trae el Yape pendiente de **AQ-SM0003** (paso 1), con su comprobante de ejemplo y los datos de pago de ejemplo. Repetir `npm run db:preparar` no lo duplica, no vuelve a poner un dato de pago que hayas quitado y no cambia lo que hayas aprobado o rechazado.
+- `delfines` trae el Yape pendiente de **AQ-SM0003** (paso 1), con su comprobante de ejemplo y los datos de pago de ejemplo, que incluyen el WhatsApp `987000444` en una base nueva (ver "Después de traer la historia 023b"). Repetir `npm run db:preparar` no lo duplica, no vuelve a poner un dato de pago que hayas quitado y no cambia lo que hayas aprobado o rechazado.
 - Los nombres y los DNI de estas solicitudes son inventados.
 
 ## Probar el carnet y el QR
@@ -1077,8 +1188,8 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 
 **Buscar al alumno y ver su carnet**
 
-3. En el menú del panel, pulsa **Alumnos y carnets**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 3 letras: con menos, la web lo dice junto al campo.
-4. La tarjeta muestra **Mendoza Salas, Valeria Andrea**, el DNI, el nivel, la insignia **Activo** y **Foto pendiente**, porque la semilla no trae foto. Pulsa la tarjeta.
+3. En el menú del panel, pulsa **Alumnos y carnets**: se abre la pantalla **Alumnos**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 2 letras: con menos, la web lo dice junto al campo.
+4. La fila muestra **Mendoza Salas, Valeria Andrea**, el nivel, la insignia **Activo**, la de su mensualidad (o «Sin mensualidad») y **Foto pendiente**, porque la semilla no trae foto. La lista no muestra el DNI. Pulsa el nombre.
 5. Se abre **Carnet del alumno**, con el carnet: la academia, la foto o «Foto pendiente», el nombre, el DNI, el nivel, el plan, el horario, la vigencia (con «vigente hoy» o «no vigente hoy») y el QR, con la fecha y la hora en que se generó.
 6. Pulsa **Descargar PDF**. Se descarga `carnet.pdf`: una hoja A4 con la tarjeta de 85,6 × 54 mm para recortar, y debajo «Datos al» con la fecha de hoy. El nombre del archivo no lleva nombres ni DNI.
 
@@ -1206,7 +1317,7 @@ Con `npm run dev` encendido:
 **Ver la renovación en la bandeja**
 
 10. Entra a **Pagos por verificar** como la secretaria o el administrador. La renovación aparece como «Renovación de diciembre de 2026», con el nombre del alumno, y sin código de solicitud. Antes de **Aprobar**, comprueba en tu Yape que el dinero llegó: al aprobar, la renovación queda vigente y el ingreso entra a la caja de hoy. Con **Rechazar** (y su motivo), la renovación queda cancelada, se libera su cupo y se puede registrar otra del mismo mes.
-11. Al aprobar o rechazar, el alumno recibe un correo, y su apoderado también si es menor, como Mateo. El correo no lleva credenciales.
+11. Al aprobar o rechazar, hoy no sale ningún correo, ni al alumno ni a su apoderado (ver «El correo (CORREO_PROVEEDOR)»). Si rechazas, avísale tú al alumno el motivo: el diálogo te lo recuerda.
 
 Las pruebas automáticas de la renovación corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 

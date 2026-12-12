@@ -1,9 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ConsultaListaAlumnosEntrada } from '@aquagestion/contratos';
+import { useMemo } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as apiCarnet from '../carnet/api';
 import * as apiFicha from './api';
 import { useClavesCarnet } from '../carnet/hooks';
+
+/** La clave de la mutación de regenerar el QR: quien mira sus fallas (la lista de alumnos) las separa de las de otras mutaciones. */
+export const CLAVE_REGENERAR_QR = ['carnet', 'regenerar-qr'] as const;
 
 /**
  * Regenera el QR de un alumno (HU-13, criterio 13). Antes confirma que la sesión sigue siendo la de la página. Con el 200 deja el carnet nuevo
@@ -14,6 +19,7 @@ export function useRegenerarQr() {
   const claves = useClavesCarnet();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
+    mutationKey: CLAVE_REGENERAR_QR,
     mutationFn: async (entrada: Parameters<typeof apiCarnet.regenerarQr>[0]) => {
       await confirmarSesion();
       return apiCarnet.regenerarQr(entrada);
@@ -49,5 +55,33 @@ export function useFichaDelPersonal(alumnoId: string) {
     queryFn: () => apiFicha.obtenerFichaDelPersonal(alumnoId),
     retry: false,
     refetchOnMount: 'always',
+  });
+}
+
+/** Las claves de la lista de alumnos llevan la identidad de la sesión: la lista de otra academia o de otra persona nunca se reutiliza (criterio 17). */
+export function useClavesListaAlumnos() {
+  const usuario = useUsuario();
+  const nombreCorto = usuario.academia.nombreCorto;
+  const usuarioId = usuario.id;
+  return useMemo(() => {
+    const base = ['alumnos', 'lista', nombreCorto, usuarioId] as const;
+    return { todas: base, de: (consulta: ConsultaListaAlumnosEntrada) => [...base, consulta] as const };
+  }, [nombreCorto, usuarioId]);
+}
+
+/**
+ * Una página de la lista de alumnos (criterios 15 a 17). Siempre se vuelve a pedir al entrar; no se reintenta (un 400 o un 403 no se arreglan
+ * pidiendo otra vez). Mientras llega la página de otros filtros se sigue viendo la anterior (`isPlaceholderData`). El texto buscado está en la clave
+ * de la consulta, que solo vive en la memoria de la página: nunca en la dirección ni en el almacenamiento del navegador.
+ */
+export function useListaAlumnos(consulta: ConsultaListaAlumnosEntrada) {
+  const claves = useClavesListaAlumnos();
+  return useQuery({
+    queryKey: claves.de(consulta),
+    queryFn: () => apiFicha.listarAlumnos(consulta),
+    placeholderData: keepPreviousData,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
   });
 }

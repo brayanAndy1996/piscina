@@ -639,6 +639,133 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     proxies de confianza por configuración), qué clave usa el límite (IP real, y quizás academia o usuario) y qué pasa
     con varias instancias. Depende de la elección del hosting (D-21); la 026 aporta las cifras.
 
+## Mejoras posteriores al MVP de recepción
+
+| N.º | Historia | Ruta crítica | Estado |
+| --- | --- | --- | --- |
+| 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
+| 024 | Crear una clase en varios días | En parte | ✅ |
+| 025 | Lista de alumnos con filtros | Sí | 🟨 |
+| 028 | Correo desactivado hasta tener proveedor | No | 🟨 |
+
+### Notas
+
+- **023 · Pago por Yape desde recepción y datos de pago al inscribirse.** HU-07 a HU-09, RN-04, RN-28, D-04, D-08,
+  **D-34** (cambia la DR-7 de la 007) y **D-35**.
+  - Estado: **✅ unida a `main`.** La 023a se unió con el PR #51 y la 023b con el PR #52 (11/12/2026). La spec, en
+    [`specs/023-yape-recepcion-datos-pago/`](023-yape-recepcion-datos-pago/spec.md), está aprobada desde el 10/12/2026
+    (P1 a P8, P-1 como DR-11 y DT-3, aprobados por Bryan ese día). Dos entregas desde esa carpeta:
+    - **023a · recepción registra el Yape o la transferencia** (ruta crítica, criterios 1 a 23):
+      `PUT /api/solicitudes/{id}/comprobante` con la foto, pendiente en «Pagos por verificar», mismas reglas que el
+      comprobante del enlace; la bandeja y la aprobación no cambian. Ronda adversarial 1 (10/12/2026, [`rondas.md`](023-yape-recepcion-datos-pago/rondas.md)): sin fallas críticas ni altas; no se abre otra ronda (D-31). Suite completa: Vitest 27 924 (27 828 pasan, 0 fallan, 96 saltadas por Windows y por CREATEROLE/superusuario en la nube); E2E 654, con 6 fallas de axe en `diseno.spec.ts` (021b-1, solicitudes) por el nombre accesible del botón nuevo, corregidas en `fc86808` y comprobadas (102 de 102 en ese bloque; la E2E de la 023 y la de descuentos pasan); lint, formato, tipos y pruebas protegidas intactas.
+    - **023b · datos de pago al inscribirse y búsqueda** (criterios 24 a 38; ruta crítica en parte): WhatsApp de la academia en
+      Datos de pago, enlace `wa.me` con el mensaje ya escrito (el sistema no envía nada, D-08 aclarada por D-34), datos de
+      pago en la confirmación, el seguimiento y el correo, aclaración de la foto del formulario y búsqueda por código, DNI o
+      nombre en Solicitudes. Ronda adversarial 1 (11/12/2026, [`rondas.md`](023-yape-recepcion-datos-pago/rondas.md)): sin
+      fallas críticas ni altas; no se abre otra ronda (D-31). El revisor aprobó sin bloqueantes. Suite completa: Vitest
+      27 990 (96 saltadas por privilegios o Windows, 0 fallas); E2E 654 de 654; lint, formato, tipos, build, pruebas
+      protegidas intactas y sin secretos.
+  - **DR-11 (antes P-1):** si el cliente tiene el DNI de un usuario del personal, el registro de recepción responde 409
+    `DNI_DEL_PERSONAL` sin escribir; el comprobante público no cambia. Relacionada con la R2-1 de la 007b, que sigue
+    pendiente para el enlace.
+  - **Deuda de la 023a** (ronda 1 del ataque, 10/12/2026, y revisión; las medias y las bajas no abren ronda, D-31):
+    - **R1-1 (baja).** Dos cabeceras `X-Pago-Datos` que Node une con «, » y forman un JSON válido se aceptan (201); el criterio 5 pide 400. Igual en la ruta pública de la 007b (deuda heredada). Arreglo: contar las apariciones con `req.headersDistinct` o `rawHeaders`.
+    - **R1-2 (baja).** Si un reintento con la misma clave responde 200 con el pago ya `CONFIRMADO` o `RECHAZADO`, el diálogo sigue diciendo «Queda en Pagos por verificar». Arreglo: mostrar el estado real del pago.
+    - **R1-3 (baja).** La fecha por omisión y la máxima del diálogo salen del reloj del navegador, no de la API (como en `DialogoCobrarClase`, `DialogoRenovar` y `useHoyEnLima` de caja). La API sigue decidiendo bien.
+    - **Observación heredada:** un total de exactamente S/ 100000.00 no se puede registrar por comprobante (`montoSchema`).
+    - **Comentario desactualizado:** `backend/src/modulos/pagos/comprobante-recepcion.service.ts`, línea 192, dice que una cabecera `X-Pago-Datos` repetida da 400; R1-1 muestra que no siempre. Ajustarlo al saldar R1-1.
+    - **Rama sin prueba:** en `frontend/src/modulos/solicitudes/DialogoRegistrarComprobante.tsx`, la rama `puedeVerificar=false` no tiene prueba; hoy no se alcanza.
+    - **Duplicación (DT-2):** la lógica del comprobante está repetida en `backend/src/modulos/pagos/comprobante.service.ts` y en la 016a. Refactorizar en una historia propia.
+  - **Deuda de la 023b** (ronda 1 del ataque, 11/12/2026, y revisión; las medias y las bajas no abren ronda, D-31):
+    - **R1-4 (baja).** La búsqueda por nombre no encuentra nombres guardados en NFD (letra y tilde por separado, por ejemplo al pegar «Begoña» desde otra aplicación): `translate` solo traduce las letras precompuestas. Se encuentra por código o DNI. Arreglo: `normalize(..., NFC)` antes del `translate`, o normalizar a NFC al guardar. Además, la normalización de `busqueda-solicitudes.ts` usa `toLowerCase` de JS y PostgreSQL `lower()` con collation C: pueden diferir en letras fuera del ASCII.
+    - **Observación de enumeración por búsqueda (D-35, aceptada).** Con textos cortos y `estado=TODAS`, el administrador y la secretaria pueden llegar a solicitudes más allá del tope de 200. Esos roles ya ven esos datos; si se quiere limitar o auditar, lo decide Bryan.
+    - **Menores del revisor, no aplicadas:**
+      - (a) `DatosParaPagar` en `frontend/src/modulos/inscripcion/ConfirmacionInscripcion.tsx` (líneas 84 a 100): con WhatsApp pero sin Yape ni transferencia, muestra la sección «Paga con Yape o transferencia» sin datos, solo con el bloque de WhatsApp. En el seguimiento (`DatosDePagoDeLaAcademia`, en `SeccionComprobante.tsx`) pasa algo parecido: el aviso «La academia todavía no publicó sus datos de pago» sale junto al WhatsApp.
+      - (b) La sección «Cómo pagar» de la confirmación tiene `aria-label="Cómo pagar"`, distinto de su `h2` visible («Paga con Yape o transferencia»). Conviene `aria-labelledby` apuntando al `h2`, y quizá `aria-live` para el aviso.
+      - (c) `frontend/src/modulos/solicitudes/BuscadorDeSolicitudes.tsx`, línea 54: el margen fijo `sm:mt-[1.625rem]` debería ser `sm:items-end`.
+    - **Hallazgo al cerrar (no es falla de ataque):** la semilla agrega el WhatsApp de ejemplo a `delfines` solo si la academia no tiene ninguno de los datos de pago de ejemplo (el `NOT EXISTS` mira todas las claves). Una base que ya tenía los de la 007b no lo recibe al repetir `npm run db:preparar`; el criterio 36 se cumple en una base nueva. La guía local lo dice. Decidir si se agrega aparte.
+    - **Hallazgo al cerrar:** el correo `SEGUIMIENTO_SOLICITUD` recibe en `datos` el `monto`, `yapeNumero`, `yapeTitular` y `whatsappComprobantes`, pero la plantilla que los muestra no está en el repositorio: el único enviador es el simulado (D-19). Confirmar el texto cuando se elija el proveedor.
+- **024 · Crear una clase en varios días.** HU-17, RN-09 a RN-11. En parte: el aforo (de 20 a 50) y el aislamiento entre
+  academias; la pantalla no lo es.
+  - Decidido por Bryan el 10/12/2026 (P15), punto de partida del especificador:
+    - endpoint nuevo `POST /api/clases/lote` con `diasSemana[]` (de 1 a 7, sin repetidos) y los demás datos de la clase;
+    - crea **una clase independiente por día**, con la misma hora para todas y una sola hora a la vez;
+    - **todo o nada**, en una sola transacción: si un día choca, responde 409 nombrando ese día
+      (`detalles: { diaSemana }`) y no crea ninguna;
+    - solo al crear: editar sigue siendo clase por clase;
+    - auditoría `CLASE_CREADA` por cada clase creada;
+    - `POST /api/clases` (un solo día) queda intacto.
+  - P1, DT-3 y DT-4 aprobados por Bryan el 11/12/2026 (la spec, en [`specs/024-clase-varios-dias/`](024-clase-varios-dias/spec.md)): si chocan varios días, se nombra el primero de lunes a domingo; sin clave de idempotencia; la web usa siempre el lote, también con un día.
+  - Estado: **✅ unida a `main` con el PR #54** (11/12/2026). Trae `POST /api/clases/lote` con `crearClasesLoteSchema`, las casillas **Días** en «Nueva clase» y el aviso de una o varias clases. Commits: `05343f7` (pruebas en rojo), `454d64b` (backend), `1e7adef` y `3316c72` (web); `a5097a8` corrige una cifra de una prueba protegida (ver la ronda). Ronda adversarial 1 (11/12/2026, [`rondas.md`](024-clase-varios-dias/rondas.md)): sin fallas críticas ni altas; una baja, corregida en `3316c72` (dos envíos en el mismo ciclo de render mandaban dos `POST`). No se abre otra ronda (D-31). La CI del PR #54 pasó en Linux y Windows; la suite completa en la nube se registra al terminar.
+  - **Deuda de la 024** (revisión y ronda 1 del ataque; las medias y las bajas no abren ronda, D-31):
+    - **Menores del revisor, no aplicadas:**
+      - (a) `backend/src/modulos/clases/clases.service.ts` repite el `INSERT` de clases (~:248 en `crear` y ~:313 en `crearLote`) y la lógica de error entre `errorDeEscritura` (~:401-418) y `errorDeEscrituraDeLote` (~:347-368).
+      - (b) `frontend/src/modulos/clases/hooks.ts` (~:123-128) invalida la lista y la ocupación ante cualquier 409, incluido `ENTRENADOR_NO_VALIDO`. Es más amplio que el criterio 18 e inofensivo.
+      - (c) Con elementos inválidos y repetidos a la vez (`[1, 1, 9]`) solo se informa el error del elemento (`diasSemana.2`), no el de los repetidos. Sigue siendo 400.
+    - `POST /api/clases` ya no lo usa la web (DT-4 de 024): la pantalla llama siempre a `POST /api/clases/lote`. Sigue en la API, sin cambios (criterio 16).
+- **025 · Lista de alumnos con filtros.** HU-13 (hoy, la pantalla «Alumnos y carnets»), matriz 2.1, RN-18 a RN-21,
+  D-23, D-29, **D-35**. Ruta crítica: permisos, datos de
+  menores y aislamiento.
+  - Decidido por Bryan el 10/12/2026 (P9 a P14), punto de partida del especificador:
+    - **P9, filtros:** búsqueda por DNI o nombre, estado del alumno, nivel, clase u horario, estado de la mensualidad
+      (vigente, por vencer o vencida) y con o sin foto; 50 por página, ordenada por apellidos.
+    - **P10:** la lista no muestra el DNI (se puede buscar por DNI).
+    - **P11:** sin exportar a Excel (Fase 3).
+    - **P12:** reemplaza la pantalla «Alumnos y carnets»; `POST /api/alumnos/buscar` se queda, porque lo usa la
+      asistencia y lo fijan pruebas protegidas.
+    - **P13:** menú «Acciones» por fila, con cinco acciones en diálogo (ver carnet, foto, renovar, cambiar horario y
+      regenerar QR); el resto enlaza a su sección en `/panel/alumnos/:id`; las acciones se ocultan según los permisos.
+    - **P14:** «desactivar alumno» no existe y no entra en esta historia.
+    - Acceso: administrador y secretaria (`VER_CARNET` con alcance `TODO`); el Superadmin no (D-29); aislamiento con RLS
+      (D-23).
+    - **P16, alumnos de una clase:** en Clases, cada clase tiene «Ver alumnos (N)», que abre esta lista filtrada por esa
+      clase (mismas columnas y acciones). Muestra a los inscritos del mes en curso con matrícula vigente y a los que
+      tienen el cupo reservado con pago pendiente, marcados «Pago pendiente»; se puede cambiar al mes siguiente.
+      Administrador y secretaria.
+    - **P16, entrenador:** desde «Mi horario», el entrenador ve la lista de alumnos de **sus** clases (alcance
+      `SUS_ALUMNOS`/`SUS_CLASES`): nombre, nivel y asistencia del día, sin datos médicos ni del apoderado, y nunca alumnos
+      de clases de otro entrenador.
+    - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
+      y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
+      3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
+  - Estado: 🟨 **025a terminada, pendiente de unir a `main`; 025b pendiente.** Dos entregas desde
+    [`specs/025-lista-alumnos/`](025-lista-alumnos/spec.md), aprobada por Bryan el 11/12/2026 (P-1 a P-6 tal como se
+    propusieron): **025a** (criterios 1 a 24: la lista, la búsqueda, los filtros y el menú «Acciones») y **025b**
+    (criterios 25 a 40: la vista por clase, «Ver alumnos (N)» y la asistencia de hoy del entrenador). Ronda adversarial 1
+    de la 025a (11/12/2026, [`rondas.md`](025-lista-alumnos/rondas.md)): sin fallas críticas ni altas; la F1 (baja) se
+    corrigió en `e825da0` y la F3 (media) en `b284d51`. No se abre otra ronda (D-31).
+  - **Deuda de la 025a** (ronda 1 del ataque y revisión; las medias y las bajas no abren ronda, D-31):
+    - **F2 (baja, criterio 1).** Con un cuerpo que no es JSON válido, el ALUMNO recibe 400 o 413 antes que 403; el
+      criterio 1 pide 403 también con un cuerpo inválido. Viene del guard de permisos común y de
+      `POST /api/alumnos/buscar` (008).
+    - **Menores del revisor, no aplicados:**
+      - (a) Los títulos de `backend/test/integracion/lista-alumnos/aislamiento.test.ts`, líneas 149 y 161, dicen «4
+        alumnos», aunque el caso de texto parcial espera 3 en A y 2 en B (criterio 11; lo corrigió `6f02292`). Es una
+        prueba protegida: el arreglo cambia solo el título.
+      - (b) Observación del backend sobre el `ANALYZE` que prepara la prueba de 3 000 alumnos (`api.test.ts`,
+        `analizarTablas`). La consulta que mide es compartida con la 010b.
+
+- **028 · Correo desactivado hasta tener proveedor.** HU-01, HU-08, HU-09, D-05, D-19, D-34, **D-37**. Sin ruta
+  crítica: no toca la lógica de cobros, inscripción ni verificación; solo elige qué enviador se inyecta. (La 026 y la
+  027 se trabajan en otra rama.)
+  - Decidido por Bryan el 11/12/2026 (D-37, P1 y P2 aprobadas): sin proveedor, el correo queda desactivado y oculto; no
+    se intenta ningún envío; se activa en producción por configuración (`.env`) cuando exista el adaptador del
+    proveedor; se conserva la lógica de qué se envía y cuándo; la web no promete correos mientras esté apagado; los
+    campos de correo del formulario se mantienen.
+  - Spec en [`specs/028-correo-desactivado/`](028-correo-desactivado/spec.md): `CORREO_PROVEEDOR` (`ninguno` por
+    defecto, `simulado` en pruebas y prohibido en producción), `EnviadorCorreoDesactivado`, `GET /api/salud/correo`
+    (`{ activo }`) y los textos del formulario y del rechazo según el estado. Ninguna prueba protegida cambia.
+  - Estado: 🟨 **terminada, pendiente de unir a `main`.** Sin ruta crítica: sin pruebas protegidas ni ataque adversarial
+    ([`rondas.md`](028-correo-desactivado/rondas.md)). Quedan abiertas la revisión y la suite completa (T8 de
+    [`tasks.md`](028-correo-desactivado/tasks.md)). Se marca ✅ al unirla.
+  - **Deuda de la 028** (menores del revisor, no aplicados; las medias y las bajas no abren ronda, D-31):
+    - (a) Falta una prueba de clave de más en `packages/contratos/src/correo.test.ts`: el esquema `estadoCorreoSchema`
+      ya es estricto desde `e6a7c32`.
+    - (b) `backend/test/integracion/correo/estado.test.ts` no prueba el 200 con la base caída (criterio 9), ni `HEAD` ni
+      la barra final de la ruta.
+    - (c) `frontend/src/modulos/inscripcion/CorreoEnInscripcion.test.tsx` no comprueba el campo del apoderado (criterio
+      12) ni que el correo vaya en el cuerpo del envío.
+
 ## Después del MVP
 
 - **Fase 3:** reportes exportables, dashboard, asistencia de entrenadores (D-02) y auditoría avanzada.

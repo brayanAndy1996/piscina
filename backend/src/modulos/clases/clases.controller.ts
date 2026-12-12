@@ -4,7 +4,10 @@ import {
   actualizarClaseSchema,
   type CrearClase,
   crearClaseSchema,
+  type CrearClasesLote,
+  crearClasesLoteSchema,
   type RespuestaClase,
+  type RespuestaClasesLote,
   type RespuestaListaClases,
   type RespuestaOcupacion,
 } from '@aquagestion/contratos';
@@ -50,6 +53,21 @@ export class ClasesController {
     @Req() solicitud: Request,
   ): Promise<RespuestaClase> {
     return { clase: await this.servicio.crear(sesion, datos, solicitud.ip ?? null) };
+  }
+
+  /**
+   * `POST /api/clases/lote` (spec 024, P15): una clase independiente por cada día de `diasSemana`, todo o nada. Va antes de
+   * `PATCH :id` por claridad; no choca con él (otro método). El 409 de un choque lleva `detalles: { diaSemana }`.
+   */
+  @Post('lote')
+  @HttpCode(201)
+  @Permiso('CONFIGURAR_PLANES_HORARIOS_AFORO')
+  async crearLote(
+    @SesionActual() sesion: SesionVerificada,
+    @Body(new ValidarCon(crearClasesLoteSchema)) datos: CrearClasesLote,
+    @Req() solicitud: Request,
+  ): Promise<RespuestaClasesLote> {
+    return { clases: await this.servicio.crearLote(sesion, datos, solicitud.ip ?? null) };
   }
 
   /**

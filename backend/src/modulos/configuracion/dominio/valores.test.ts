@@ -142,7 +142,7 @@ describe('configuracionEfectiva (criterios 1 a 3)', () => {
     expect(JSON.stringify(resultado.clavesInvalidas)).not.toContain('99');
   });
 
-  it('CLAVES_EN_BASE son las seis claves de la tabla y las seis de los datos de pago (007b, criterio 53)', () => {
+  it('CLAVES_EN_BASE son las seis claves de la tabla y las siete de los datos de pago (007b, criterio 53; el WhatsApp, 023b)', () => {
     expect([...CLAVES_EN_BASE]).toEqual([
       'tolerancia_tardanza_minutos',
       'dias_por_vencer',
@@ -156,6 +156,7 @@ describe('configuracionEfectiva (criterios 1 a 3)', () => {
       'transferencia_cuenta',
       'transferencia_cci',
       'transferencia_titular',
+      'whatsapp_comprobantes',
     ]);
   });
 });
@@ -279,5 +280,27 @@ describe('aplicarCambios y datosDeAuditoria (criterio 7)', () => {
       datosAntes: { minutosBloqueo: 15, telefono: '111 222 333' },
       datosDespues: { minutosBloqueo: 30, telefono: null },
     });
+  });
+
+  it('el WhatsApp de la academia (023b, criterio 24) se lee si son 9 dígitos que empiezan con 9; no trae ni cambia el teléfono', () => {
+    const valido = configuracionEfectiva([
+      { clave: 'telefono', valor: '999 888 777' },
+      { clave: 'whatsapp_comprobantes', valor: '955512345' },
+    ]);
+    const invalido = configuracionEfectiva([{ clave: 'whatsapp_comprobantes', valor: '855512345' }]);
+    const conEspacios = configuracionEfectiva([{ clave: 'whatsapp_comprobantes', valor: ' 955512345 ' }]);
+
+    expect(valido.configuracion).toEqual({
+      ...CONFIGURACION_POR_DEFECTO,
+      telefono: '999 888 777',
+      whatsappComprobantes: '955512345',
+    });
+    expect(invalido.configuracion).toEqual(CONFIGURACION_POR_DEFECTO);
+    expect(invalido.clavesInvalidas).toEqual(['whatsapp_comprobantes']);
+    expect(conEspacios.clavesInvalidas).toEqual(['whatsapp_comprobantes']);
+    expect(cambiosPedidos([], { whatsappComprobantes: '955512345' })).toEqual([
+      { campo: 'whatsappComprobantes', clave: 'whatsapp_comprobantes', antes: null, despues: '955512345' },
+    ]);
+    expect(cambiosPedidos([], { whatsappComprobantes: null })).toEqual([]);
   });
 });

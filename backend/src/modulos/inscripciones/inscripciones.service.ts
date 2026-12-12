@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type Bloque,
   type ClasePublica,
+  type ConfiguracionAcademia,
   type Cotizacion,
   type CotizarInscripcion,
   type DescuentoAplicado,
@@ -296,7 +297,7 @@ export class InscripcionesService {
       ...(creada.descuento === undefined ? {} : { descuento: creada.descuento }),
     };
     // Después de confirmar (D-05, D-19) y sin esperar: ni un proveedor lento ni un fallo del correo cambian la respuesta.
-    this.enviarCorreos(academia, datos, respuesta.solicitud.codigo, respuesta.solicitud.enlace);
+    this.enviarCorreos(academia, datos, respuesta.solicitud.codigo, respuesta.solicitud.enlace, creada.datosDelCorreo);
     return respuesta;
   }
 
@@ -491,7 +492,15 @@ export class InscripcionesService {
       },
       ip: ipOrigen,
     });
-    return { codigo, token, reservaVenceEn, cotizacion, descuento: descuentoMostrado };
+    // El monto y los datos de pago del correo (023b, criterio 30; DT-10): la configuración se lee aquí, con la `tx` y sin caché, solo si hay a quién escribir.
+    const datosDelCorreo =
+      destinatariosDelEnlace(datos).length === 0
+        ? {}
+        : datosDePagoDelCorreo(
+            descuentoMostrado === undefined ? cotizacion.monto : descuentoMostrado.total,
+            await leerConfiguracion(tx, { registro: this.registro }),
+          );
+    return { codigo, token, reservaVenceEn, cotizacion, descuento: descuentoMostrado, datosDelCorreo };
   }
 
   /**
@@ -799,7 +808,13 @@ export class InscripcionesService {
    * distinto (el correo de la persona y el del apoderado), todos con el mismo código y el mismo enlace. Ninguno se espera: la respuesta
    * no depende del proveedor, y cada fallo se registra solo con su tipo (sin el destinatario, el enlace ni el token) y no detiene al otro.
    */
-  private enviarCorreos(academia: AcademiaResuelta, datos: EnviarInscripcion, codigo: string, enlace: string): void {
+  private enviarCorreos(
+    academia: AcademiaResuelta,
+    datos: EnviarInscripcion,
+    codigo: string,
+    enlace: string,
+    datosDelCorreo: Readonly<Record<string, string>>,
+  ): void {
     for (const para of destinatariosDelEnlace(datos)) {
       enviarSinEsperar(
         this.correo,
@@ -807,7 +822,7 @@ export class InscripcionesService {
           academiaId: academia.id,
           para,
           plantilla: 'SEGUIMIENTO_SOLICITUD',
-          datos: { nombreAcademia: academia.nombre, codigo, enlace },
+          datos: { nombreAcademia: academia.nombre, codigo, enlace, ...datosDelCorreo },
         },
         this.registro,
       );
@@ -822,6 +837,22 @@ interface ResultadoDelEnvio {
   cotizacion: Cotizacion;
   /** Solo si hubo código (015): lo que ve la persona, con los tres montos de `totalACobrar`. */
   descuento?: DescuentoAplicado;
+  /** Las claves que el correo suma a sus `datos` (023b, criterio 30): vacío si no hay destinatarios. Nunca va en la respuesta. */
+  datosDelCorreo: Readonly<Record<string, string>>;
+}
+
+/**
+ * Lo que el correo `SEGUIMIENTO_SOLICITUD` suma a sus `datos` (023b, criterio 30): el `monto` a pagar (con el descuento, con dos decimales) y, solo los
+ * que tienen valor, `yapeNumero`, `yapeTitular` y `whatsappComprobantes` de la configuración. Las claves de siempre (`nombreAcademia`, `codigo`,
+ * `enlace`) no se tocan.
+ */
+function datosDePagoDelCorreo(monto: string, configuracion: ConfiguracionAcademia): Record<string, string> {
+  const datos: Record<string, string> = { monto };
+  for (const campo of ['yapeNumero', 'yapeTitular', 'whatsappComprobantes'] as const) {
+    const valor = configuracion[campo];
+    if (valor !== undefined && valor !== null) datos[campo] = valor;
+  }
+  return datos;
 }
 
 /**

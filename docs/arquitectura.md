@@ -15,7 +15,7 @@ Navegador (PC de recepción / celular)
         ▼
    API NestJS ── Prisma ──► PostgreSQL (RLS por academia)
         ├── AlmacenArchivos  (disco local → luego S3/R2)
-        ├── EnviadorCorreo   (log → luego proveedor)
+        ├── EnviadorCorreo   (desactivado por defecto; simulado solo en desarrollo; luego el proveedor real)
         └── tareas programadas (faltas desde la 009b; cierre de mes desde la 010b; limpieza de multimedia desde la 014a)
 ```
 
@@ -146,7 +146,8 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
     comparar: NFC, espacios Unicode a espacio normal, sin caracteres invisibles (salvo los de control bidireccional, que dan
     400), espacios seguidos colapsados, extremos recortados y NFC al final (criterios 34, 34 a y 34 b de 004). La web usa la
     misma función.
-  - **Rutas.** `GET` y `POST /api/planes`, `PATCH /api/planes/{id}`, `GET` y `POST /api/clases` y `PATCH /api/clases/{id}`.
+  - **Rutas.** `GET` y `POST /api/planes`, `PATCH /api/planes/{id}`, `GET` y `POST /api/clases`, `PATCH /api/clases/{id}` y,
+    desde la 024, `POST /api/clases/lote` (varias clases de una vez; ver «Clases en varios días (024)» más abajo).
     Todas con `@Permiso('CONFIGURAR_PLANES_HORARIOS_AFORO')`, así que solo las usa el administrador (DT-2 y DR-7 de 004). El
     `{id}` de los `PATCH` lo valida el servicio después de `bloquearActorVigente`: un id que no es UUID responde el mismo 404
     que uno inexistente o de otra academia (AT-2 de 004). El Superadmin no tiene estas rutas (D-29).
@@ -197,8 +198,9 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Código y token** (`inscripciones/dominio/codigos.ts`). El código es `AQ-` y seis caracteres del alfabeto de Crockford.
     El token son 32 bytes aleatorios de `node:crypto` en base64url. Del token **solo se guarda su SHA-256** (`token_hash`):
     aparece en la respuesta 201 y en el correo, y la consulta lo busca por su hash dentro de la academia del nombre corto.
-  - **Correo** (`infraestructura/correo/`). La interfaz `EnviadorCorreo` se inyecta con `ENVIADOR_CORREO`. Hoy el adaptador
-    es el simulado: solo registra la plantilla y la academia, nunca el destinatario ni el enlace. El proveedor real se elige
+  - **Correo** (`infraestructura/correo/`). La interfaz `EnviadorCorreo` se inyecta con `ENVIADOR_CORREO`. Desde la 028 (D-37),
+    con el valor por defecto de `CORREO_PROVEEDOR` el adaptador es `EnviadorCorreoDesactivado`: no envía ni registra nada.
+    El simulado, solo en desarrollo y pruebas, registra la plantilla y la academia, nunca el destinatario ni el enlace. El proveedor real se elige
     con el hosting (D-19, D-21). El correo sale **después de confirmar** la transacción, con `enviarSinEsperar`: la
     respuesta no espera al proveedor, y un fallo se registra solo con el tipo del error. Hay un envío por cada destinatario
     distinto (la persona y el apoderado).
@@ -507,7 +509,7 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Rutas y permisos** (criterios 4 a 6, 13, 16 y 18). `GET /api/alumnos/{id}/carnet`, `GET /api/alumnos/{id}/carnet/pdf` y `POST /api/alumnos/buscar`: `VER_CARNET` con alcance `TODO` (administrador y secretaria). `GET /api/mi-carnet` y `GET /api/mi-carnet/pdf`: `VER_CARNET` con alcance `PROPIO` (alumno), sin ningún id, porque la academia y la persona salen de la sesión. `POST /api/alumnos/{id}/carnet/qr`: `REGISTRAR_INSCRIPCION_Y_COBRO` (administrador y secretaria). `exigirAlcanceDelCarnet` (`alumnos/alcance.ts`) exige que la celda sea la de la ruta antes de cualquier lectura. Un id que no es UUID, que no existe, que es de otra academia o que es de un `CLIENTE` responde el mismo 404 `NO_ENCONTRADO`. `PREFIJOS_SIN_HEAD` (`caja/head-sin-ruta.ts`) suma `/alumnos` y `/mi-carnet` a `/cajas` y `/pagos`, así que `HEAD` responde 404 ahí.
   - **Carnet y PDF** (criterios 4 a 12; `alumnos/carnet.service.ts` y `alumnos/pdf/carnet-pdf.ts`). `leer` es una lectura en una transacción sin bloqueos: trae al alumno (nunca un `CLIENTE`), el nombre de la academia, sus matrículas `VIGENTE` y `FINALIZADA` con su plan y sus clases, y el QR. La foto se lee del almacén **después** de cerrar la transacción (DT-6); si no se puede leer, el carnet sale sin foto y el registro guarda un aviso con el tipo del error (DT-13). La respuesta pasa por `carnetSchema`, que es estricto. El PDF (`pdfkit`) es una hoja A4 con la tarjeta de 85,6 × 54 mm y el QR de `qrcode` con `OPCIONES_QR`. Se arma en memoria al descargarlo y no se guarda. Sus metadatos son el título y la fecha de creación, sin nombres, DNI ni token.
   - **Regeneración** (criterios 13 a 15; `CarnetService.regenerar`). En una transacción: `bloquearActorVigente`, la fila del alumno con `FOR UPDATE`, un token nuevo distinto del anterior, la clave en `qr_clave_idempotencia` y la auditoría `CARNET_QR_REGENERADO`, con el motivo (de 3 a 200 caracteres), la fecha del QR antes y después, y la IP. Con la misma clave que la última regeneración no escribe ni audita: responde 200 con el carnet tal como está, así que un doble clic no inutiliza el carnet recién impreso (DT-7). El carnet de la respuesta se lee después de confirmar. No hay correo.
-  - **Búsqueda** (criterio 16; `POST /api/alumnos/buscar`, `alumnos/busqueda.service.ts`). El texto va en el cuerpo, nunca en la dirección. Con exactamente 8 dígitos busca ese DNI; si no, busca el texto dentro de «nombres apellidos» y de «apellidos nombres», sin distinguir mayúsculas, con `%`, `_` y `\` como texto (`escaparParaLike`). Devuelve como mucho 20 alumnos y `hayMas`. Solo busca alumnos, no `CLIENTE`, y no registra el texto buscado ni audita.
+  - **Búsqueda** (criterio 16; `POST /api/alumnos/buscar`, `alumnos/busqueda.service.ts`). El texto va en el cuerpo, nunca en la dirección. Con exactamente 8 dígitos busca ese DNI; si no, busca el texto dentro de «nombres apellidos» y de «apellidos nombres», sin distinguir mayúsculas, con `%`, `_` y `\` como texto (`escaparParaLike`). Devuelve como mucho 20 alumnos y `hayMas`. Solo busca alumnos, no `CLIENTE`, y no registra el texto buscado ni audita. Desde la 025a, la pantalla «Alumnos» usa la lista de `POST /api/alumnos/lista` (ver «Lo que construye la historia 025a»); esta búsqueda sigue para la asistencia, y su prueba protegida no cambia.
   - **El token fuera de la auditoría, los registros y las direcciones** (criterio 17). La auditoría de la regeneración guarda solo la fecha del QR anterior y la de la nueva; el token no aparece en ninguna dirección ni en el registro técnico.
   - **Lo que todavía no trae.** La lectura del QR en la entrada (009). La foto desde el panel y con la cámara la trae la 008b (abajo), y la asistencia del alumno en su panel, la 011 (ver «Lo que construye la historia 011»). La deuda de la 008a está en `specs/backlog.md`, en la nota de la 008.
 
@@ -779,7 +781,7 @@ en cada historia nueva. Los números entre paréntesis son criterios de `specs/0
 - Un DNI u otro dato personal se busca con `POST` y el dato en el cuerpo, validado con su esquema zod, y nunca en la
   dirección: una dirección queda en los registros de acceso del proxy del hosting y en el historial del navegador.
   Ejemplo: `POST /api/usuarios/buscar-por-dni` con `{ dni }` (criterios 34 y 43 de 002). La búsqueda no escribe ni audita
-  nada.
+  nada. La lista de alumnos de la 025a (`POST /api/alumnos/lista`) sigue la misma regla: sus filtros viajan en el cuerpo.
 
 ### Transacciones
 
@@ -908,6 +910,16 @@ está en `specs/004-planes-clases-aforo/spec.md`, sección «Reglas para las his
   administrador que crea una clase con el entrenador E mientras lo desactiva se interbloquea (`40P01`, un 500). El `PATCH`
   sin `entrenadorId` bloquea solo al actor (`FOR SHARE`). Excepción: reactivar una clase con el mismo entrenador lee su rol y
   su estado sin bloqueo, porque no cambia `entrenador_id` (D11 de 004).
+- **Clases en varios días (024).** `POST /api/clases/lote` crea una clase independiente por cada día de `diasSemana`, con la
+  misma hora, nivel, entrenador y aforo, en **una sola transacción** (todo o nada). Primero llama a `bloquearActorVigente`
+  con el entrenador como objetivo (AT-1 de 004) y después hace un `INSERT` por día, **en orden ascendente** y con `await`,
+  nunca en paralelo: así dos lotes que chocan se esperan solo en el menor día que comparten. Si un `INSERT` choca, la base da
+  el 409 de ese día (`detalles: { diaSemana }`, con el día de la sentencia en curso, `progreso.diaEnCurso`), sin buscar
+  choques antes ni releer las clases (una consulta posterior solo afina `ENTRENADOR_OCUPADO` a `CLASE_DUPLICADA`). Si chocan
+  varios días, nombra el primero de lunes a domingo (P1 de 024). Cualquier error revierte la transacción: no queda ninguna
+  clase ni ninguna auditoría. Cada clase lleva su `CLASE_CREADA`, igual que una clase sola; no hay registro del lote. No hay
+  clave de idempotencia (DT-3 de 024): un reintento tras una respuesta perdida responde 409 con el primer día y no duplica
+  nada. «Nueva clase» en la web llama siempre a este endpoint, también con un día (DT-4); `POST /api/clases` queda como estaba.
 - **Requisito de entorno: `LC_CTYPE` UTF-8.** El índice sobre `lower(nombre)` depende del locale de la base. Con `C` o
   `POSIX`, `lower('Ó')` no cambia y «NATACIÓN» y «natación» no chocarían (criterio 34 c de 004). Las bases tienen que tener
   un `LC_CTYPE` UTF-8 (`C.UTF-8` o `en_US.utf8`). La prueba `planes-nombre-letras-acentuadas.test.ts` lo detecta.
@@ -1453,6 +1465,31 @@ La 021e es la última entrega de la 021 (`specs/021-diseno-visual/spec-021e.md`,
 - **Pruebas** (criterios 201 a 204). Vitest: `SelectorDeArchivo.test.tsx`, `EstilosSinImportant.test.ts` (sin `!` en `ESTILO_BOTON.peligro` ni en `tarjeta-atencion`), `modulos/clases/GrillaDiseno.test.tsx`, `modulos/cierres/TextosVisibles.test.tsx`, los casos nuevos de `lib/foco-a-la-vista.test.ts` y la prueba general. E2E: el bloque de la 021e de `e2e/pruebas/diseno.spec.ts`, con su siembra (`e2e/utilidades/sembrar-021e.ts`), comprueba `axe`, los 44 px, el foco de 3 px, el desborde a 360, 768 y 1280 px y el movimiento reducido en las pantallas y en sus diálogos; además, la impresión del ticket a 302 y 794 px y el `SelectorDeArchivo` con Tab. «El aforo es menor que los inscritos» se abre con un 409 simulado (`page.route`), sin llegar al servidor. Las capturas `antes-021e` y `despues-021e` quedan en `e2e/capturas/salida/`, que git ignora.
 - **Lo que todavía no trae.** Las deudas de la 021e están en `specs/021-diseno-visual/spec-021e.md`, en su sección «Deudas», y en la nota de la 021 de `specs/backlog.md`. Con esta entrega la 021 queda construida; se marca terminada al unir su PR.
 
+## Lo que construye la historia 025a (lista de alumnos con filtros)
+
+La 025a (`specs/025-lista-alumnos/`, criterios 1 a 24) reemplaza la búsqueda de «Alumnos y carnets» por la lista de todos los alumnos de la academia: buscar por DNI o nombre, filtrar, ordenar por apellidos, paginar y actuar sobre cada alumno desde su fila. La 025b (la vista por clase y la asistencia de hoy del entrenador) va en su propia entrega. Sin migraciones, tablas, privilegios, dependencias ni variables nuevas.
+
+- **Ruta y permiso** (criterio 1; D-29). `POST /api/alumnos/lista`, con `@Permiso('VER_CARNET')` y `exigirAlcanceDelCarnet(sesion, 'TODO')` antes de leer el cuerpo, en el mismo orden que `POST /api/alumnos/buscar`. Lo usan el administrador y la secretaria; el alumno recibe 403 y el Superadmin, 401. Responde 200 con `Cache-Control: no-store`. `GET`, `PUT`, `PATCH`, `DELETE` y `HEAD` responden 404, como una ruta que no existe. `MATRIZ_PERMISOS` no cambia.
+- **Los filtros van en el cuerpo** (criterios 11 a 14; DT-1). `consultaListaAlumnosSchema` es estricto: `texto`, `estado`, `nivel`, `mensualidad`, `conFoto` y `pagina` (de 1 a 10 000). Cualquier otra clave, como `academiaId` o `dni`, responde 400 sin leer nada. El texto buscado viaja en el cuerpo de un `POST` y nunca en la dirección, por la regla de arriba. La pantalla sí pone en la dirección los filtros y la página (`?estado=…&nivel=…&mensualidad=…&foto=…&pagina=…`), para que el enlace de vuelta desde la ficha conserve la vista.
+- **Una sola lectura, sin rastro** (criterio 5; RNF-05). `ListaDeAlumnosService` lee en una transacción de la academia de la sesión (`conAcademia`) en `REPEATABLE READ`, con la seguridad por fila (RLS), sin `FOR UPDATE` ni bloqueos consultivos. No escribe, no audita y no registra el texto buscado, ni en el registro de la aplicación ni en la base.
+- **El DNI se compara en la base** (criterio 11; DT-5). Con exactamente 8 dígitos, `coincide_dni` se calcula en SQL (`dni = $1`), y la aplicación nunca lee el DNI de las filas. Por eso la respuesta no lo lleva, tampoco cuando se busca por él, y un DNI que no es de la academia responde igual que uno que no existe.
+- **El resto, en memoria** (criterios 6 a 9; DT-3). `alumnos/dominio/lista.ts` es puro y tiene pruebas unitarias: la coincidencia por nombre (cada palabra, hasta 5, sin tildes ni mayúsculas, con el texto y el nombre en NFC), los filtros, el orden por apellidos y nombres con `Intl.Collator('es')` (y por `id` si empatan) y la página. La lectura trae a todos los alumnos de la academia con sus matrículas de M−1, M y M+1. Para unos miles de alumnos son milisegundos; si la academia crece mucho, se pasa a SQL sin cambiar el contrato (riesgo aceptado en la spec).
+- **Estado de la mensualidad y clientes** (criterios 6 y 9; HU-11 y 4.5). `mensualidad` usa `elegirMensualidades` con la misma lectura que `GET /api/mensualidades` (`leerMensualidadesParaEstado`), para el mes en curso y con los `diasPorVencer` de la academia. Un `CLIENTE` nunca sale: ni en la lista ni en `total`, aunque se busque por su DNI o su nombre exacto.
+- **La respuesta** (criterio 4; `listaAlumnosSchema`, estricto). `mes`, `pagina`, `porPagina` (50), `total`, `clase` (`null` en la 025a) y `alumnos`, cada uno con `id`, `nombres`, `apellidos`, `nivel`, `estado`, `mensualidad`, `tieneFoto` y `pagoPendiente` (siempre `false` en la 025a). Ningún DNI, fecha de nacimiento, teléfono, correo, dirección, colegio, ficha médica, apoderado, consentimiento ni motivo de ajuste. El nombre sí, también el de los menores (RN-20, RN-21, D-35).
+- **La pantalla** (`frontend/src/modulos/alumnos/`): `PaginaAlumnos.tsx` (búsqueda, filtros, página y avisos), `FiltrosDeLaLista.tsx`, `FilaDeAlumno.tsx` (nombre, nivel, insignias, sin DNI) y `AccionesDeLaFila.tsx` con `DialogosDeLaFila.tsx`: el menú «Acciones» con sus cinco diálogos y los enlaces a las secciones de `/panel/alumnos/{id}`, según el rol. El menú es `componentes/MenuDeAcciones.tsx`, con teclado. Las secciones de la ficha tienen un `id` (`ficha`, `progreso`, `mensualidad`…) a donde llevan los enlaces. Esconder una opción es solo comodidad: cada acción la decide su ruta de la API.
+- **Lo que todavía no trae.** La vista por clase, «Ver alumnos (N)» y la asistencia de hoy del entrenador (025b), que cambian la DR-7 de la 012 por P16. Exportar a Excel (P11, Fase 3). Desactivar alumnos (P14). Las deudas están en `specs/backlog.md`, en la nota de la 025.
+
+## Correo (028): desactivado hasta tener proveedor
+
+La 028 (`specs/028-correo-desactivado/`, D-37) deja el correo apagado por defecto. No cambia qué se envía ni cuándo: inscripción, pagos, verificación y cobros siguen armando los mismos mensajes después de confirmar, y solo cambia qué enviador recibe el token `ENVIADOR_CORREO`. Sin migraciones ni dependencias nuevas.
+
+- **El interruptor** (criterios 1 a 3; DT-2 a DT-4). `validarEntorno` (`backend/src/infraestructura/entorno/entorno.ts`) lee `CORREO_PROVEEDOR`, recortada, y la deja en el campo `CORREO_PROVEEDOR` del `Entorno`, con los valores de `VALORES_DE_CORREO_PROVEEDOR`: `ninguno` o `simulado`. Ausente o en blanco vale `ninguno`, salvo con `NODE_ENV=test`, donde vale `simulado`. `simulado` con `NODE_ENV=production` impide arrancar. Cualquier otro valor también, con un `ErrorEntorno` que nombra la variable y no repite el valor. Sigue las reglas de `TAREAS_PROGRAMADAS` (009b).
+- **Quién envía** (criterios 4 a 6; DT-1, DT-7, DT-8). `CorreoModule.registrar(entorno)` (`infraestructura/correo/correo.module.ts`) registra `ENVIADOR_CORREO` con `EnviadorCorreoDesactivado` (`enviador-correo-desactivado.ts`) o con `EnviadorCorreoSimulado`, según el valor. El desactivado no lee ninguna propiedad del mensaje, no escribe en el registro técnico, no guarda nada, no abre conexiones y devuelve una promesa ya resuelta. El simulado no cambia. `overrideProvider(ENVIADOR_CORREO)` reemplaza el enviador en cualquier modo, así que las pruebas que miran los mensajes siguen igual.
+- **Lo que la web necesita saber** (criterios 9 y 10; DT-5, DT-9). `GET /api/salud/correo` (`EstadoCorreoController`, `backend/src/modulos/salud/correo.controller.ts`) es pública: sin sesión, sin academia y sin base de datos. Responde 200 con `{ "activo": true }` o `{ "activo": false }`, según el esquema `estadoCorreoSchema` (`packages/contratos/src/correo.ts`, estricto), y `Cache-Control: no-store`. `activo` es `correoActivo(entorno)` (`infraestructura/correo/estado.ts`): verdadero si el proveedor no es `ninguno`, así que el simulado cuenta como activo. Nunca dice el nombre del proveedor ni otra variable.
+- **La web** (criterios 11 a 13; DT-6). `useCorreoActivo()` (`frontend/src/lib/correo.ts`) pide esa ruta una vez por carga y devuelve `true` solo con una respuesta 200 válida y `activo: true`. Mientras carga, ante un error o un cuerpo inválido, devuelve `false`: ante la duda, no se promete un correo. Lo usan `PasoDatos.tsx` (la ayuda del campo «Correo (opcional)») y `DialogoRechazarPago.tsx` (el texto explicativo del rechazo). Un error de esta consulta no cierra la sesión ni muestra alertas.
+- **Pruebas.** Ninguna prueba protegida cambia (criterio 17). La E2E de Playwright corre la API con `CORREO_PROVEEDOR=ninguno` fijo (DT-10), así que las pantallas se ven como en producción.
+- **Lo que todavía no trae.** El adaptador del proveedor real (SMTP u otro), sus credenciales, su remitente y el texto de las plantillas: llegan con la historia que elija el proveedor (P2, con el hosting, D-21). Reenviar los correos que no salieron, una cola de envíos o un registro de entregas.
+
 ## Estructura de carpetas
 
 ```
@@ -1475,12 +1512,13 @@ piscina/
 │   │   ├── infraestructura/
 │   │   │   ├── prisma/           Cliente que fija la academia en cada transacción (RLS)
 │   │   │   ├── almacen-archivos/ Interfaz + disco local
-│   │   │   ├── correo/           Interfaz + envío simulado (solo log)
+│   │   │   ├── correo/           Interfaz, envío desactivado (por defecto, 028) y envío simulado (solo desarrollo y pruebas)
 │   │   │   └── reloj/            Hora actual inyectable, para probar bordes de horario
 │   │   └── modulos/
 │   │       ├── academias/        Alta de academias, Superadmin
+│   │       ├── salud/            `GET /api/salud` (000) y `GET /api/salud/correo` (028, `correo.controller.ts`)
 │   │       ├── autenticacion/ · usuarios/ · auditoria/ · configuracion/
-│   │       ├── planes/ · clases/ · matriculas/ · inscripciones/ · caja/ · pagos/ · alumnos/ · asistencia/ · panel-alumno/ · panel-entrenador/ · evaluaciones/ · multimedia/ · descuentos/ · clases-particulares/ · cierres/ · recuperables/ · pagos-entrenadores/   (004, 005a, 005b, 006a, 006b, 007a, 007b, 008a, 008b, 009a, 011, 012, 013, 014a, 015, 016a, 017a, 017b, 018a, 018b, 019 y 020; matriculas/ no tiene controlador; caja/ tiene el historial, el detalle y el PDF de la 006b, en `pdf/`)
+│   │       ├── planes/ · clases/ · matriculas/ · inscripciones/ · caja/ · pagos/ · alumnos/ (025a: `lista.service.ts` y `dominio/lista.ts`) · asistencia/ · panel-alumno/ · panel-entrenador/ · evaluaciones/ · multimedia/ · descuentos/ · clases-particulares/ · cierres/ · recuperables/ · pagos-entrenadores/   (004, 005a, 005b, 006a, 006b, 007a, 007b, 008a, 008b, 009a, 011, 012, 013, 014a, 015, 016a, 017a, 017b, 018a, 018b, 019 y 020; matriculas/ no tiene controlador; caja/ tiene el historial, el detalle y el PDF de la 006b, en `pdf/`)
 │   │       │   recuperables/ (018a y 018b; DT-13): `recuperables.module.ts`, `recuperables.controller.ts`, `recuperables.service.ts` (habilitar y anular), `agenda.service.ts` (agendar y cancelar), `cancelar-por-cierre.ts` (un cierre cancela las agendadas de su franja, DT-25), `lectura.ts` y `lectura-agenda.ts` (ficha, panel, escaneo, oferta, detalle y sesiones del día), `errores.ts` e `index.ts`; `dominio/`: `meses.ts`, `estado.ts`, `habilitacion.ts`, `agenda.ts` y `motivo-cancelacion.ts`, puros y con pruebas unitarias
 │   │       │   pagos-entrenadores/ (019; DT-12): `pagos-entrenadores.module.ts`, `pagos-entrenadores.controller.ts` y `mis-pagos.controller.ts`, `pagos-entrenadores.service.ts` (registrar y anular), `lectura.ts` (el listado y «mis pagos»), `errores.ts` e `index.ts`; `dominio/`: `periodo.ts`, `descripcion.ts` y `rango.ts`, puros y con pruebas unitarias
 │   │       │   asistencia/ (020; DT-4): `autorizacion.controller.ts` (las dos rutas), `autorizacion.service.ts` (el caso de uso y la consulta de las clases en curso), `lectura-autorizacion.ts`, `errores-autorizacion.ts` y `dominio/autorizacion.ts` (`decidirAutorizacion` y `cuposLibres`, puros y con pruebas unitarias)
@@ -1498,7 +1536,7 @@ piscina/
 │       ├── modulos/<modulo>/     Páginas, componentes y hooks de cada área
 │       ├── componentes/          Compartidos (DR-15 de la 021: componentes propios, sin shadcn/ui): ui.tsx con la guía de estilo, diseño, tablas, formularios
 │       ├── api/                  Cliente HTTP + TanStack Query
-│       └── lib/                  Formato de soles, fechas y horas de Lima
+│       └── lib/                  Formato de soles, fechas y horas de Lima; `correo.ts` (`useCorreoActivo`, 028)
 ├── packages/contratos/src/       Esquemas zod y tipos, uno por módulo
 ├── e2e/                          Playwright: flujos críticos completos
 ├── scripts/                      En Node: verificar pruebas protegidas, crear bases, etc.

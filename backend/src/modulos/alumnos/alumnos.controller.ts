@@ -1,7 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
   buscarAlumnosSchema,
   type Carnet,
+  consultaListaAlumnosSchema,
+  type ListaAlumnos,
   type RegenerarQr,
   regenerarQrSchema,
   type ResultadoBusquedaAlumnos,
@@ -16,6 +18,7 @@ import { exigirAlcanceDelCarnet } from './alcance';
 import { BusquedaService } from './busqueda.service';
 import { CarnetService } from './carnet.service';
 import { FotoAlumnoService } from './foto-alumno.service';
+import { ListaDeAlumnosService } from './lista.service';
 import { responderConPdf } from './pdf/responder-pdf';
 
 /**
@@ -28,11 +31,13 @@ import { responderConPdf } from './pdf/responder-pdf';
 @Controller('alumnos')
 export class AlumnosController {
   private readonly validarBusqueda = new ValidarCon(buscarAlumnosSchema);
+  private readonly validarLista = new ValidarCon(consultaListaAlumnosSchema);
 
   constructor(
     private readonly carnets: CarnetService,
     private readonly busqueda: BusquedaService,
     private readonly foto: FotoAlumnoService,
+    private readonly lista: ListaDeAlumnosService,
   ) {}
 
   /**
@@ -45,6 +50,23 @@ export class AlumnosController {
   buscar(@SesionActual() sesion: SesionVerificada, @Body() cuerpo: unknown): Promise<ResultadoBusquedaAlumnos> {
     exigirAlcanceDelCarnet(sesion, 'TODO');
     return this.busqueda.buscar(sesion.usuario.academiaId, this.validarBusqueda.transform(cuerpo));
+  }
+
+  /**
+   * La lista de alumnos con filtros (spec 025a, criterios 1 a 14): `POST` para que el DNI o el nombre buscado viajen en el cuerpo y no en la dirección (DT-1). Mismo orden que `buscar`:
+   * el alcance `TODO` de `VER_CARNET` va antes de validar el cuerpo, así que el `ALUMNO` recibe 403 aunque su cuerpo no cumpla el esquema (DT-2). La respuesta no se guarda en ninguna caché.
+   */
+  @Post('lista')
+  @HttpCode(200)
+  @Permiso('VER_CARNET')
+  @Header('Cache-Control', 'no-store')
+  listar(@SesionActual() sesion: SesionVerificada, @Body() cuerpo: unknown): Promise<ListaAlumnos> {
+    exigirAlcanceDelCarnet(sesion, 'TODO');
+    // Una petición sin cuerpo equivale a `{}` (página 1 sin filtros, criterio 14); `null`, un texto o una lista siguen siendo un 400.
+    return this.lista.listar(
+      sesion.usuario.academiaId,
+      this.validarLista.transform(cuerpo === undefined ? {} : cuerpo),
+    );
   }
 
   @Get(':id/carnet')

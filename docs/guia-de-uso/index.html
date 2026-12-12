@@ -549,7 +549,7 @@ docker compose ps</code></pre>
       </tr>
       <tr>
         <td><strong>Datos de pago</strong></td>
-        <td>Un Yape de ejemplo (<code>987000333</code>) y una cuenta bancaria de ejemplo</td>
+        <td>Un Yape de ejemplo (<code>987000333</code>), una cuenta bancaria de ejemplo y un WhatsApp de ejemplo para comprobantes (<code>987000444</code>). Si la base ya tenía los datos de pago de ejemplo de la 007b, el WhatsApp no se agrega.</td>
         <td><a href="#configuracion">Configuración</a></td>
       </tr>
       <tr>
@@ -1250,9 +1250,9 @@ npm ci</code></pre>
   <h3>Qué hace cada opción del menú</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
-    <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
+    <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, buscar una solicitud por código, DNI o nombre, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
-    <tr><td>Alumnos y carnets</td><td>Buscar a un alumno por DNI o nombre, ver su carnet, descargarlo en PDF o regenerar su QR.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
+    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar, ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
     <tr><td>Clases particulares</td><td>El administrador programa, autoriza, reprograma y cancela; recepción cobra las autorizadas.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#clases-particulares">Clases particulares</a></td></tr>
     <tr><td>Días de cierre</td><td>Registrar feriados y cierres por mantenimiento, ver qué clases y alumnos afectan y anularlos antes de que empiecen.</td><td><span class="rol admin">Administrador</span></td><td><a href="#dias-cierre">Días de cierre</a></td></tr>
@@ -1269,7 +1269,7 @@ npm ci</code></pre>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
-    <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono y los datos de pago (Yape y transferencia).</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
+    <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono y los datos de pago (Yape, transferencia y WhatsApp para comprobantes).</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
     <tr><td>Planes</td><td>Definir los planes: precio, clases por mes, días, franjas y niveles.</td><td><span class="rol admin">Administrador</span></td><td><a href="#planes">Planes</a></td></tr>
     <tr><td>Códigos de descuento</td><td>Crear y controlar los códigos: valor, fechas, usos, planes y cuánto se descontó.</td><td><span class="rol admin">Administrador</span></td><td><a href="#descuentos">Descuentos</a></td></tr>
     <tr><td>Clases y horarios</td><td>Armar la semana: nivel, día, hora, entrenador y aforo de cada clase.</td><td><span class="rol admin">Administrador</span></td><td><a href="#clases">Clases</a></td></tr>
@@ -1431,7 +1431,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="configuracion">
   <h2><span class="icono">⚙️</span> Configuración de la academia</h2>
-  <p class="resumen">Aquí ajustas los valores que cambian cómo se comporta el sistema en tu academia: la tolerancia de tardanza, los días de aviso de las mensualidades, el bloqueo de cuentas, el teléfono y los datos de pago (Yape y transferencia) que ve quien se inscribe.</p>
+  <p class="resumen">Aquí ajustas los valores que cambian cómo se comporta el sistema en tu academia: la tolerancia de tardanza, los días de aviso de las mensualidades, el bloqueo de cuentas, el teléfono y los datos de pago (Yape, transferencia y WhatsApp para comprobantes) que ve quien se inscribe.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span></div>
 
   <h3>Entrar a la configuración</h3>
@@ -1498,12 +1498,13 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Guardar cambios</kbd>.</li>
   </ol>
 
-  <h3>Poner los datos de pago (Yape y transferencia)</h3>
-  <p>Estos datos se muestran a quienes se inscriben desde el enlace, junto al formulario donde suben su comprobante, para que sepan a dónde pagar. Los que dejes vacíos no se muestran. Pueden ir uno, algunos o todos.</p>
+  <h3>Poner los datos de pago (Yape, transferencia y WhatsApp)</h3>
+  <p>Estos datos son para quienes se inscriben desde el enlace. Los ven al terminar la inscripción y en su página de seguimiento, junto al formulario donde suben su comprobante. Hoy el sistema no envía correos. Los que dejes vacíos no se muestran. Pueden ir uno, algunos o todos.</p>
   <ol class="pasos">
     <li>Ve al bloque <strong>Datos de pago</strong>.</li>
     <li>Para Yape, llena <strong>Número de Yape</strong> (celular de 9 dígitos que empieza con 9) y <strong>Titular del Yape</strong> (el nombre que aparece en el Yape, para que la persona compruebe que paga al lugar correcto; hasta 80 caracteres).</li>
     <li>Para transferencia, llena <strong>Banco de la transferencia</strong>, <strong>Número de cuenta</strong>, <strong>CCI</strong> (código de cuenta interbancario, para transferencias desde otro banco) y <strong>Titular de la cuenta</strong>.</li>
+    <li>Para el WhatsApp, llena <strong>WhatsApp de la academia para enviar comprobantes</strong> con un celular de 9 dígitos que empieza con 9. Los espacios y guiones se ignoran. Es un número propio: no se toma del teléfono de la academia ni lo cambia.</li>
     <li>Si ya no quieres mostrar un dato, haz clic en <kbd>Quitar este dato</kbd> debajo de ese campo y guarda.</li>
     <li>Haz clic en <kbd>Guardar cambios</kbd>.</li>
   </ol>
@@ -1521,11 +1522,14 @@ npm ci</code></pre>
         <label class="m-campo"><span>CCI</span><span>00112233445566778899</span></label>
         <span class="m-boton suave">Quitar este dato</span>
       </div>
+      <div class="m-fila">
+        <label class="m-campo"><span>WhatsApp de la academia para enviar comprobantes</span><span>987000444</span></label>
+      </div>
       <div class="m-estado ok">Configuración guardada.</div>
     </div>
     <figcaption>Los datos de ejemplo son inventados. Cada dato de pago tiene su botón «Quitar este dato».</figcaption>
   </figure>
-  <div class="consejo"><p>Revisa bien el número de Yape y la cuenta antes de guardar: son los datos que verá cada cliente al pagar.</p></div>
+  <div class="consejo"><p>Revisa bien el número de Yape, la cuenta y el WhatsApp antes de guardar: son los datos que verá cada cliente al pagar. El WhatsApp puede ir solo, pero conviene llenar también el Yape o la transferencia: si solo pones el WhatsApp, la página de seguimiento sigue diciendo que la academia no publicó sus datos de pago, y muestra el WhatsApp debajo.</p></div>
 
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
   <p>Si otro administrador guarda cambios mientras tú tienes la pantalla abierta, el sistema actualiza los campos que tú no tocaste y conserva los tuyos. Te avisa con este mensaje: «Otro administrador cambió la configuración mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.» Revisa tus campos y guarda.</p>
@@ -1535,6 +1539,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Debe ser como mínimo 3 intentos.» (o «como máximo»)?</summary><div><p>El valor está fuera del rango permitido. Debajo de cada campo está el rango. Escribe un número dentro de ese rango, por ejemplo entre 3 y 10 en los intentos fallidos.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Debe ser un número entero.»?</summary><div><p>Los valores de tiempo y de intentos son números enteros: sin decimales, sin letras y sin espacios en medio. Escribe solo dígitos, por ejemplo <code>10</code>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El teléfono solo puede tener dígitos, espacios, guiones, paréntesis y un + al inicio.»?</summary><div><p>Quita las letras y los símbolos que no estén en esa lista. También salen avisos si tiene menos de 6 caracteres, más de 20 o menos de 6 dígitos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El celular debe tener 9 dígitos y empezar con 9.» en el WhatsApp?</summary><div><p>El WhatsApp de la academia para comprobantes debe ser un celular peruano de 9 dígitos que empieza con 9, sin el +51. Los espacios y los guiones se ignoran. Si no quieres mostrarlo, déjalo vacío y guarda.</p></div></details>
   <details class="faq"><summary>¿Cómo cambio el nombre de la academia?</summary><div><p>No se puede desde esta pantalla: el campo «Nombre de la academia» es de solo lectura («El nombre no se cambia desde aquí.»).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos comprobar si la configuración cambió. Tus cambios siguen aquí y puedes guardarlos.»?</summary><div><p>La pantalla no pudo revisar si hay cambios de otra persona, quizás por la conexión. Lo que escribiste no se perdió. Puedes guardar con normalidad.</p></div></details>
   <details class="faq"><summary>Cambié la tolerancia de tardanza, ¿se corrigen las asistencias de ayer?</summary><div><p>No. Los cambios valen desde que los guardas. Para saber cómo se marca la asistencia, mira <a href="#asistencia">Asistencia</a>.</p></div></details>
@@ -1756,7 +1761,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="clases">
   <h2><span class="icono">🗓️</span> Clases y horarios</h2>
-  <p class="resumen">Aquí armas la semana de la piscina: cada clase tiene un nivel, un día, una hora, un entrenador y un aforo (cuántos alumnos caben). Desde aquí ves cuántos alumnos tiene cada clase.</p>
+  <p class="resumen">Aquí armas la semana de la piscina: cada clase tiene un nivel, un día, una hora, un entrenador y un aforo (cuántos alumnos caben). Desde aquí ves cuántos alumnos tiene cada clase, y puedes crear la misma clase en varios días a la vez.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span></div>
 
   <h3>Ver la semana</h3>
@@ -1795,12 +1800,23 @@ npm ci</code></pre>
   <h3>Crear una clase</h3>
   <ol class="pasos">
     <li>Haz clic en <kbd>Nueva clase</kbd>.</li>
-    <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado), el <strong>Día</strong> y el <strong>Bloque</strong> (por ejemplo «08:00 a 09:00»).</li>
+    <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado), marca el día o los días en <strong>Días</strong> y elige el <strong>Bloque</strong> (por ejemplo «08:00 a 09:00»).</li>
     <li>Elige el <strong>Entrenador</strong> de la lista. Solo salen entrenadores activos. Si no hay ninguno, el sistema te lo dice y te manda a crear uno en <a href="#usuarios">Usuarios</a>.</li>
     <li>Escribe el <strong>Aforo (alumnos)</strong>: de 20 a 50.</li>
-    <li>Haz clic en <kbd>Crear clase</kbd>. Verás «Clase creada: …» con el nivel, el día y la hora.</li>
+    <li>Haz clic en <kbd>Crear clase</kbd> (con un día marcado) o en <kbd>Crear 3 clases</kbd> (con varios, el número de días marcados). Verás «Clase creada: …» con el nivel, el día y la hora, o «Se crearon 3 clases: …» con los días.</li>
   </ol>
   <div class="regla"><p>En un mismo bloque pueden darse a la vez clases de distinto nivel (por ejemplo, Básico, Intermedio y Avanzado), cada una con su entrenador. Pero un entrenador no puede tener dos clases activas en el mismo bloque, y no puede haber dos clases activas del mismo nivel el mismo día y a la misma hora.</p></div>
+
+  <h3>Crear la misma clase en varios días</h3>
+  <p>Si una clase se repite, por ejemplo los lunes, miércoles y viernes, no hace falta crearla tres veces: marca todos sus días en el mismo formulario. El grupo <strong>Días</strong> dice: «Se crea una clase por cada día, con el mismo nivel, hora, entrenador y aforo.»</p>
+  <ol class="pasos">
+    <li>En <kbd>Nueva clase</kbd>, elige el <strong>Nivel</strong>, el <strong>Bloque</strong>, el <strong>Entrenador</strong> y el <strong>Aforo (alumnos)</strong> como arriba.</li>
+    <li>En <strong>Días</strong>, marca cada día que quieras: <strong>Lunes</strong>, <strong>Miércoles</strong> y <strong>Viernes</strong>, por ejemplo. Con <kbd>Marcar todo</kbd> marcas los siete; si ya están todos marcados, el botón dice <kbd>Quitar todo</kbd>.</li>
+    <li>El botón de abajo cambia según los días: con dos o más dice <kbd>Crear 3 clases</kbd> (el número de días marcados). Si no marcaste ninguno, el grupo dice «Elige al menos un día.» y no se envía nada.</li>
+    <li>Haz clic en el botón. Si ninguno de esos días choca, verás «Se crearon 3 clases: Intermedio, lunes, miércoles y viernes de 19:00 a 20:00.» y las tres aparecen en la grilla, cada una en su día.</li>
+  </ol>
+  <div class="regla"><p>Las clases de varios días se crean todas o ninguna. Cada una es independiente: tiene su propio día, pero la misma hora, el mismo nivel, el mismo entrenador y el mismo aforo. Después puedes cambiar o desactivar una sin tocar las demás.</p></div>
+  <div class="atencion"><p>Si un día choca con una clase activa que ya existe, no se crea ninguna clase. El mensaje aparece junto a <strong>Días</strong> y nombra el primer día que choca, contando de lunes a domingo, aunque lo hayas marcado después. Por ejemplo: «El miércoles ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.» Quita ese día (o cambia lo que choca) y vuelve a pulsar el botón. Si chocan varios días, el mensaje nombra solo el primero: al corregirlo, verás el siguiente si lo hay.</p></div>
 
   <h3>Cambiar el entrenador o el aforo de una clase</h3>
   <ol class="pasos">
@@ -1810,6 +1826,7 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Guardar cambios</kbd>. Saldrá «Clase guardada.»</li>
   </ol>
   <div class="atencion"><p>El nivel, el día y la hora de una clase no se pueden cambiar. Para mover una clase, desactívala y crea otra en el nuevo horario. Si tiene alumnos, primero hay que moverlos a otra clase (mira <a href="#alumnos">Alumnos</a> y <a href="#mensualidades">Mensualidades</a>).</p></div>
+  <p>«Editar clase» sigue con un solo día: no tiene casillas de <strong>Días</strong>, y cambiar una clase no cambia las que se crearon junto con ella.</p>
 
   <h3>Bajar el aforo por debajo de los inscritos</h3>
   <ol class="pasos">
@@ -1830,6 +1847,9 @@ npm ci</code></pre>
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Ese entrenador ya tiene otra clase activa a esa hora.»?</summary><div><p>Un entrenador no puede estar en dos clases a la vez. Elige otro entrenador o cambia la hora de una de las clases.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya hay una clase activa de ese nivel el mismo día y a la misma hora.»?</summary><div><p>Esa clase ya existe. Edítala en la grilla, o elige otro nivel, día u hora. Si la clase que choca está inactiva, edítala y reactívala.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase»?</summary><div><p>Ese día ya hay una clase activa del mismo nivel a esa hora, o el mismo entrenador ya tiene otra clase activa (en ese caso dice «ese entrenador ya tiene otra clase activa»). Las clases de varios días se crean todas o ninguna, así que no se creó ninguna. Quita ese día de <strong>Días</strong>, o cambia el nivel, el bloque o el entrenador, y vuelve a pulsar el botón. Los demás días no se crearon, así que no hay que borrarlos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Elige al menos un día.»?</summary><div><p>No marcaste ningún día en <strong>Días</strong>. Marca uno o más, o pulsa <kbd>Marcar todo</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel» si la grilla ya muestra esas clases?</summary><div><p>Probablemente la primera vez sí se crearon. Un doble clic, o volver a enviar cuando la respuesta no llegó, mandan el lote dos veces, y el segundo envío choca con las clases que ya están. Nada se duplica: revisa la grilla antes de crearlas otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Elige un entrenador activo de tu academia.»?</summary><div><p>El entrenador que elegiste ya no está disponible (por ejemplo, fue desactivado). Elige otro de la lista.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La clase tiene N inscritos, así que no se puede desactivar. Primero hay que moverlos a otra clase o cancelar sus solicitudes.»?</summary><div><p>Una clase con alumnos no se desactiva. Mueve a sus alumnos a otra clase de su mismo nivel o cancela las solicitudes pendientes, y vuelve a intentar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El aforo debe ser de 20 a 50 alumnos.»?</summary><div><p>El aforo de cada clase va de 20 a 50. Escribe un número entero dentro de ese rango.</p></div></details>
@@ -1973,7 +1993,7 @@ npm ci</code></pre>
     <tr><td>Ficha médica</td><td>Siempre.</td><td>Tipo de sangre, salud y contacto de emergencia.</td></tr>
     <tr><td>Apoderado</td><td>Solo si la persona es menor de 18 años.</td><td>Datos del padre, madre o apoderado.</td></tr>
     <tr><td>Plan y horario</td><td>Siempre.</td><td>Nivel, plan y clases.</td></tr>
-    <tr><td>Foto (opcional)</td><td>Siempre.</td><td>Foto para el carnet; se puede omitir.</td></tr>
+    <tr><td>Foto (opcional)</td><td>Siempre.</td><td>Foto del alumno para su carnet; se puede omitir. No es el comprobante de pago.</td></tr>
     <tr><td>Resumen y confirmación</td><td>Siempre.</td><td>Revisar, código de descuento, consentimientos y enviar.</td></tr>
   </table></div>
 
@@ -2007,7 +2027,7 @@ npm ci</code></pre>
     </div>
     <figcaption>Primer paso del formulario. Los campos marcados «(opcional)» se pueden dejar vacíos. Si falta algún dato obligatorio, bajo el campo aparece «Este dato es obligatorio.»</figcaption>
   </figure>
-  <div class="consejo"><p>Si pones un correo, ahí llega el enlace para seguir la solicitud. No es obligatorio: el código y el enlace también se muestran en pantalla al terminar.</p></div>
+  <div class="consejo"><p>Hoy el sistema no envía correos: el correo que escribas se guarda para cuando se active, y lo activa quien administra la plataforma, sin que la academia haga nada. No es obligatorio. El código y el enlace para seguir la solicitud se muestran en pantalla al terminar: guárdalos.</p></div>
 
   <h3>Paso «Ficha médica»</h3>
   <ol class="pasos">
@@ -2059,7 +2079,7 @@ npm ci</code></pre>
     <li>Verás una vista previa. Puedes cambiarla con <kbd>Elegir imagen</kbd> o quitarla con <kbd>Quitar la foto</kbd>.</li>
     <li>Pulsa <kbd>Siguiente</kbd>. Si no quieres poner foto, pasa de largo.</li>
   </ol>
-  <p>La foto es para el carnet. Si el archivo no sirve, la pantalla dice «La foto debe ser un archivo JPG o PNG.» o «La foto pesa más de 5 MB. Elige una más liviana.»</p>
+  <p>La foto es la del alumno para su carnet: una foto de su rostro. <strong>No es el comprobante de pago</strong>: el comprobante de Yape o transferencia se envía después de inscribirse, desde el enlace de seguimiento. Si el archivo no sirve, la pantalla dice «La foto debe ser un archivo JPG o PNG.» o «La foto pesa más de 5 MB. Elige una más liviana.»</p>
   <div class="consejo"><p>Si no pones foto ahora, se puede subir después desde el <a href="#seguimiento">enlace de seguimiento</a> o la agrega la secretaria desde <a href="#solicitudes">el panel de solicitudes</a>.</p></div>
 
   <h3>Paso «Resumen y confirmación»</h3>
@@ -2115,15 +2135,17 @@ npm ci</code></pre>
   <div class="regla"><p>Mientras la ventana del mes siguiente no esté abierta, el formulario solo ofrece el mes actual. Si ya no quedan clases este mes con las clases elegidas, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
   <div class="atencion"><p>Los planes y los cupos son de un mes concreto, y aparece «Los planes y los cupos son de …». Si cambias de mes, el plan y las clases elegidos se borran y hay que elegirlos otra vez.</p></div>
 
-  <h3>Al enviar: código, enlace y reserva</h3>
+  <h3>Al enviar: código, enlace, reserva y cómo pagar</h3>
   <p>Cuando todo está bien aparece «Tu solicitud quedó registrada» con:</p>
   <ul>
     <li><strong>Código de la solicitud</strong>, con botón <kbd>Copiar código</kbd>. Tiene la forma <code>AQ-XXXXXX</code>.</li>
     <li><strong>Enlace de seguimiento</strong>, con botón <kbd>Copiar enlace</kbd> y el enlace <kbd>Ver el seguimiento de mi solicitud</kbd>.</li>
     <li>El cuadro <strong>Monto a pagar</strong> y el mes de inscripción.</li>
-    <li>La hora hasta la que el cupo está reservado, y el monto a pagar en recepción antes de esa hora.</li>
+    <li>La hora hasta la que el cupo está reservado (24 horas o hasta fin de mes, lo que ocurra primero) y el monto a pagar en recepción, o por Yape o transferencia, antes de esa hora.</li>
+    <li><strong>Paga con Yape o transferencia</strong>, si la academia ya publicó sus datos de pago: el monto a pagar, el número de Yape y a nombre de quién está, los datos de la transferencia (banco, número de cuenta, CCI y titular) y, si la academia tiene WhatsApp para comprobantes, su número y el botón <kbd>Enviar comprobante por WhatsApp</kbd>.</li>
     <li>Si se subió la foto: «Subiendo tu foto…» y «Foto cargada.»</li>
   </ul>
+  <p>Los datos de pago también aparecen en tu enlace de seguimiento, junto al formulario del comprobante. Hoy el sistema no envía correos: el monto a pagar, el Yape y el WhatsApp de la academia, cuando tienen valor, se ven en esa página.</p>
   <figure class="maqueta">
     <div class="maqueta-barra">/a/delfines/inscripcion → Solicitud registrada</div>
     <div class="maqueta-cuerpo">
@@ -2131,7 +2153,13 @@ npm ci</code></pre>
       <div class="m-aviso">Guarda tu código y tu enlace. Son la única forma de seguir tu solicitud. No compartas el enlace: da acceso a tu información.</div>
       <div class="m-fila"><label class="m-campo"><span>Código de la solicitud</span><span>AQ-7F3K9X</span></label> <span class="m-boton suave">Copiar código</span></div>
       <div class="m-fila"><label class="m-campo"><span>Enlace de seguimiento</span><span>https://…/a/delfines/solicitud/…</span></label> <span class="m-boton suave">Copiar enlace</span></div>
-      <div class="m-aviso">Tu cupo está reservado hasta el 08/12/2026 18:30 (hora de Lima). Paga S/ 120.00 en recepción antes de esa hora para confirmar tu inscripción; si no, el cupo se libera.</div>
+      <div class="m-aviso">Tu cupo queda reservado 24 horas o hasta fin de mes, lo que ocurra primero: hasta el 08/12/2026 18:30 (hora de Lima). Paga S/ 120.00 en recepción o por Yape o transferencia antes de esa hora para confirmar tu inscripción; si no, el cupo se libera.</div>
+      <h5>Paga con Yape o transferencia</h5>
+      <table class="m-tabla">
+        <tr><th>Yape</th><th>Transferencia</th></tr>
+        <tr><td>Número 987 654 321<br>A nombre de Academia Delfines</td><td>Banco: Banco de ejemplo<br>Titular: Academia Delfines</td></tr>
+      </table>
+      <div class="m-fila"><span class="m-boton suave">Enviar comprobante por WhatsApp</span></div>
     </div>
     <figcaption>Guarda el código y el enlace: sirven para consultar la solicitud y subir el comprobante. Mira <a href="#seguimiento">Seguimiento de la solicitud</a>.</figcaption>
   </figure>
@@ -2166,9 +2194,9 @@ npm ci</code></pre>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol cliente">Cliente</span> <span class="rol secretaria">Secretaria: puede guiar al cliente con esta página</span></div>
 
   <h3>Entrar a ver la solicitud</h3>
-  <p>Hay dos formas. Las dos llegan a la misma información.</p>
+  <p>Hay dos formas. Las dos muestran el estado de la solicitud; solo el enlace privado muestra el formulario para pagar y los datos de pago.</p>
   <ol class="pasos">
-    <li><strong>Con el enlace privado</strong>: abre el enlace que recibiste al terminar la inscripción (termina en <code>/a/delfines/solicitud/…</code>). Si pusiste correo, también te llegó ahí.</li>
+    <li><strong>Con el enlace privado</strong>: abre el enlace que recibiste al terminar la inscripción (termina en <code>/a/delfines/solicitud/…</code>). Hoy el sistema no envía correos: el enlace solo se muestra al terminar la inscripción, así que guárdalo.</li>
     <li><strong>Con el código y el DNI</strong>: entra a «Consulta tu solicitud» (<code>/a/delfines/solicitud</code>), escribe el <strong>Código de la solicitud</strong> (<code>AQ-XXXXXX</code>) y el <strong>DNI</strong> y pulsa <kbd>Consultar</kbd>.</li>
   </ol>
   <figure class="maqueta">
@@ -2212,6 +2240,7 @@ npm ci</code></pre>
     <li>Pulsa <kbd>Elegir imagen</kbd> (la etiqueta del campo es «Imagen del comprobante (cámara o galería)») y escoge la imagen: JPG o PNG de hasta 5 MB. La puedes cambiar o quitar.</li>
     <li>Pulsa <kbd>Enviar comprobante</kbd>. Si algo falla, el botón cambia a <kbd>Reintentar el envío</kbd>.</li>
   </ol>
+  <div class="consejo"><p><strong>¿Prefieres enviarlo por WhatsApp?</strong> Si la academia tiene un WhatsApp para comprobantes, debajo de sus datos de pago ves su número y el botón <kbd>Enviar comprobante por WhatsApp</kbd>. El botón abre WhatsApp en otra pestaña con un mensaje ya escrito, que dice el código de tu solicitud, tu primer nombre y el monto a pagar. El mensaje no lleva la foto: la adjuntas tú en WhatsApp. El sistema no envía nada por su cuenta, y lo que mandes por WhatsApp no cambia el estado de tu solicitud: para que cuente, sube el comprobante aquí o pide a recepción que lo registre.</p></div>
   <figure class="maqueta">
     <div class="maqueta-barra">/a/delfines/solicitud/… → Pagar con Yape o transferencia</div>
     <div class="maqueta-cuerpo">
@@ -2236,6 +2265,7 @@ npm ci</code></pre>
   <div class="regla"><p>Cada número de operación se puede usar una sola vez. El sistema ignora los espacios, los guiones, los puntos, las mayúsculas y los ceros del principio: «0001-2345» y «12345» son el mismo número. Así nadie puede usar dos veces el mismo comprobante. El número de un pago rechazado sí se puede volver a usar.</p></div>
   <div class="atencion"><p>El monto debe ser igual al total a pagar. Si escribes otro, el sistema lo corrige y avisa «El monto debe ser igual al total a pagar: S/ 120.00. Lo corregimos; revísalo y vuelve a enviar.»</p></div>
   <div class="consejo"><p>Puedes subir el comprobante desde el celular tomando la foto en el momento o eligiendo una captura de tu Yape. Después de enviarlo, la solicitud pasa a «Comprobante en revisión». La secretaria lo revisa en <a href="#pagos">Pagos por verificar</a>.</p></div>
+  <p>Si la persona no tiene su enlace de seguimiento, recepción registra el comprobante desde <a href="#solicitudes">Solicitudes de inscripción</a> (ver «Registrar el Yape o la transferencia»).</p>
 
   <h3>Subir o cambiar la foto del carnet</h3>
   <p>En «Foto del carnet» ves una etiqueta «Foto pendiente» o «Foto cargada». Está disponible mientras la solicitud esté en «Pendiente de pago», «Comprobante en revisión» o «Pago rechazado».</p>
@@ -2265,7 +2295,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="solicitudes">
   <h2><span class="icono">📋</span> Solicitudes de inscripción</h2>
-  <p class="resumen">Es la lista de todo lo que enviaron los clientes. Desde aquí la secretaria cobra en efectivo, aplica códigos, agrega la foto, cancela solicitudes y, si es administrador, ajusta el monto.</p>
+  <p class="resumen">Es la lista de todo lo que enviaron los clientes. Desde aquí puedes buscar una solicitud por código, DNI o nombre, y la secretaria cobra en efectivo o registra el Yape o la transferencia de quien paga con Yape o transferencia, aplica códigos, agrega la foto, cancela solicitudes y, si es administrador, ajusta el monto.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador (además puede ajustar el monto)</span></div>
   <p>Se abre con <span class="ruta">Menú → Solicitudes de inscripción</span>.</p>
 
@@ -2274,18 +2304,20 @@ npm ci</code></pre>
     <li>Entra a <span class="ruta">Menú → Solicitudes de inscripción</span>.</li>
     <li>Elige un filtro: <kbd>Activas</kbd> (la que aparece al entrar), <kbd>Vencidas</kbd>, <kbd>Canceladas</kbd>, <kbd>Confirmadas</kbd> o <kbd>Todas</kbd>.</li>
     <li>Cada solicitud es una tarjeta con código, nombre, DNI, teléfono (se puede tocar para llamar), plan, mes y clases, días y horas, total, hasta cuándo está reservada, descuento, ajuste, pago y cuándo se creó.</li>
+    <li>Para buscar, escribe en <kbd>Buscar por código, DNI o nombre</kbd> y pulsa <kbd>Buscar</kbd> (o Enter). Puedes escribir el código (<code>AQ-XXXXXX</code>, con o sin el guion), el DNI completo (8 dígitos) o parte del nombre o de los apellidos, en cualquier orden. No distingue mayúsculas ni tildes: «jose» encuentra a «José». Usa hasta 5 palabras; las demás no cuentan. Para volver a ver la lista, pulsa <kbd>Quitar búsqueda</kbd>. La búsqueda se hace dentro del filtro que elijas: con <kbd>Activas</kbd> no aparecen las vencidas, así que prueba con <kbd>Todas</kbd>.</li>
   </ol>
-  <p>Si no hay solicitudes en el filtro, la pantalla dice «No hay solicitudes activas.» (o vencidas, canceladas, confirmadas) o «Todavía no hay solicitudes.». Si hay muchas, se muestran las más recientes.</p>
+  <p>Si no hay solicitudes en el filtro, la pantalla dice «No hay solicitudes activas.» (o vencidas, canceladas, confirmadas) o «Todavía no hay solicitudes.». Si buscas algo y no aparece, dice «No hay solicitudes que coincidan con «…».». Si hay muchas, se muestran las más recientes (hasta 200).</p>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Solicitudes de inscripción</div>
     <div class="maqueta-cuerpo">
       <h5>Solicitudes de inscripción</h5>
       <div class="m-fila"><span class="m-boton">Activas</span> <span class="m-boton suave">Vencidas</span> <span class="m-boton suave">Canceladas</span> <span class="m-boton suave">Confirmadas</span> <span class="m-boton suave">Todas</span></div>
+      <div class="m-fila"><label class="m-campo"><span>Buscar por código, DNI o nombre</span><span>mendoza</span></label> <span class="m-boton">Buscar</span></div>
       <table class="m-tabla">
         <tr><th>Código</th><th>Cliente</th><th>Plan</th><th>Total</th><th>Estado</th></tr>
         <tr><td>AQ-7F3K9X</td><td>Mateo Rojas <span class="m-estado pend">Menor de edad</span></td><td>Plan Delfín 2x</td><td>S/ 120.00</td><td><span class="m-estado pend">Pendiente de pago</span></td></tr>
       </table>
-      <div class="m-fila"><span class="m-boton suave">Cancelar</span> <span class="m-boton suave">Agregar la foto</span> <span class="m-boton suave">Aplicar un código</span> <span class="m-boton suave">Ajustar el monto</span> <span class="m-boton">Cobrar en efectivo</span></div>
+      <div class="m-fila"><span class="m-boton suave">Cancelar</span> <span class="m-boton suave">Agregar la foto</span> <span class="m-boton suave">Aplicar un código</span> <span class="m-boton suave">Ajustar el monto</span> <span class="m-boton">Cobrar en efectivo</span> <span class="m-boton suave">Registrar el Yape o la transferencia</span></div>
     </div>
     <figcaption>Los botones de cada tarjeta dependen del estado de la solicitud. «Ajustar el monto» solo lo ve el administrador.</figcaption>
   </figure>
@@ -2293,9 +2325,9 @@ npm ci</code></pre>
   <h3>Qué botones hay en cada estado</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado de la solicitud</th><th>Botones que aparecen</th></tr>
-    <tr><td>Pendiente de pago</td><td><kbd>Cancelar</kbd>, <kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Ajustar el monto</kbd> (solo administrador), <kbd>Cobrar en efectivo</kbd></td></tr>
+    <tr><td>Pendiente de pago</td><td><kbd>Cancelar</kbd>, <kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Ajustar el monto</kbd> (solo administrador), <kbd>Cobrar en efectivo</kbd> y <kbd>Registrar el Yape o la transferencia</kbd></td></tr>
     <tr><td>Comprobante en revisión</td><td><kbd>Agregar la foto</kbd> y <kbd>Verificar el comprobante</kbd> (lleva a <a href="#pagos">Pagos por verificar</a>)</td></tr>
-    <tr><td>Pago rechazado</td><td><kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd> y <kbd>Cobrar en efectivo</kbd></td></tr>
+    <tr><td>Pago rechazado</td><td><kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Cobrar en efectivo</kbd> y <kbd>Registrar el Yape o la transferencia</kbd></td></tr>
     <tr><td>Pago confirmado</td><td><kbd>Agregar la foto</kbd> e <kbd>Imprimir el ticket</kbd></td></tr>
     <tr><td>Vencida</td><td><kbd>Cancelar</kbd></td></tr>
     <tr><td>Cancelada</td><td>Ninguno: solo se consulta.</td></tr>
@@ -2322,6 +2354,38 @@ npm ci</code></pre>
   <div class="regla"><p>El efectivo se confirma al instante: apenas cobras, la persona pasa de cliente a alumno. Se le crea el usuario (su DNI) con la contraseña inicial igual al DNI, que debe cambiar en el primer ingreso. También se genera su <a href="#carnet">carnet</a>. El cobro entra a la caja abierta de hoy.</p></div>
   <div class="atencion"><p>Esta pantalla no tiene un botón para deshacer un cobro. Revisa la persona y el total antes de pulsar <kbd>Cobrar</kbd>; si te equivocaste, avisa al administrador.</p></div>
   <div class="consejo"><p>Un doble clic no cobra dos veces: cada intento lleva una clave propia y el sistema ignora los repetidos.</p></div>
+
+  <h3>Registrar el Yape o la transferencia</h3>
+  <p>Sirve para quien paga con Yape o transferencia y no puede subir el comprobante desde su enlace de seguimiento. Recepción registra el comprobante aquí y después se aprueba en <a href="#pagos">Pagos por verificar</a>. Si la persona te envía la foto del comprobante por WhatsApp, regístralo aquí con esa imagen: lo que llega por WhatsApp no entra solo al sistema.</p>
+  <ol class="pasos">
+    <li>En una solicitud «Pendiente de pago» o «Pago rechazado», pulsa <kbd>Registrar el Yape o la transferencia</kbd>.</li>
+    <li>Se abre «Registrar Yape o transferencia: AQ-…». Revisa el cliente, el plan y el <strong>Total a pagar</strong> («El precio ya incluye IGV.»). Si tiene descuento, se ven las líneas del descuento.</li>
+    <li>Completa los datos del comprobante: el <strong>Método de pago</strong> (Yape o Transferencia bancaria), el <strong>Número de operación</strong> (el que aparece en el comprobante), el <strong>Monto pagado (S/)</strong>, la <strong>Fecha de la operación</strong> y la <strong>Imagen del comprobante</strong> (cámara o galería), que debe ser JPG o PNG de hasta 5 MB.</li>
+    <li>Pulsa <kbd>Registrar comprobante</kbd>. Aparece «Comprobante registrado. Queda en Pagos por verificar.», con el método, el monto y el número de operación.</li>
+    <li>Pulsa <kbd>Verificar ahora</kbd> para ir a <a href="#pagos">Pagos por verificar</a>, o <kbd>Cerrar</kbd>.</li>
+  </ol>
+  <figure class="maqueta">
+    <div class="maqueta-barra">Menú → Solicitudes de inscripción → Registrar el Yape o la transferencia</div>
+    <div class="maqueta-cuerpo">
+      <h5>Registrar Yape o transferencia: AQ-7F3K9X</h5>
+      <p>Cliente: Mateo Rojas · Plan: Plan Delfín 2x</p>
+      <div class="m-aviso">Total a pagar: S/ 120.00. El precio ya incluye IGV.</div>
+      <div class="m-fila">
+        <label class="m-campo"><span>Método de pago</span><span>Yape</span></label>
+        <label class="m-campo"><span>Número de operación</span><span>12345678</span></label>
+      </div>
+      <div class="m-fila">
+        <label class="m-campo"><span>Monto pagado (S/)</span><span>120.00</span></label>
+        <label class="m-campo"><span>Fecha de la operación</span><span>07/12/2026</span></label>
+      </div>
+      <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Registrar comprobante</span></div>
+    </div>
+    <figcaption>El monto debe ser igual al total a pagar. La fecha de la operación va desde el día en que se creó la solicitud hasta hoy.</figcaption>
+  </figure>
+  <div class="regla"><p>El comprobante no pide caja: se puede registrar aunque la caja esté cerrada. Queda en <strong>Pagos por verificar</strong> y el cupo sigue reservado mientras se revisa. Para inscribir a la persona, aprueba el pago allí con la <a href="#caja">caja</a> de hoy abierta: en ese momento el ingreso entra a la caja, se le crea su cuenta de alumno y su <a href="#carnet">carnet</a>.</p></div>
+  <div class="atencion"><p>Registrar el comprobante no lo aprueba. Hasta que alguien lo apruebe en <a href="#pagos">Pagos por verificar</a>, la persona no es alumna y no tiene carnet.</p></div>
+  <div class="regla"><p>El botón no aparece en las solicitudes <strong>Vencidas</strong> ni en las <strong>Canceladas</strong>. Si la reserva vence o alguien cancela la solicitud mientras el diálogo está abierto, la web lo dice («venció la reserva» o «se canceló») y la persona debe volver a inscribirse. Tampoco se registra si el DNI de la persona es de alguien del personal de la academia: consulta con el administrador.</p></div>
+  <div class="consejo"><p>Un doble clic en <kbd>Registrar comprobante</kbd> no registra dos veces. Si un reintento llega cuando el comprobante ya estaba registrado, la pantalla dice «Este comprobante ya estaba registrado con la misma clave: no se registró otra vez.».</p></div>
 
   <h3>Aplicar o quitar un código de descuento</h3>
   <ol class="pasos">
@@ -2369,13 +2433,21 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud ya no se puede cobrar: venció o se canceló. La persona debe volver a inscribirse.»?</summary><div><p>La reserva terminó o alguien la canceló. Pide a la persona que llene el formulario otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Hay un comprobante en revisión: apruébalo o recházalo antes de cobrar.»?</summary><div><p>El cliente ya mandó un comprobante de Yape o transferencia. Resuélvelo primero en <a href="#pagos">Pagos por verificar</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya no hay cupo en alguna de las clases de esta solicitud.»?</summary><div><p>La solicitud estaba rechazada o vencida y alguien tomó el cupo. Busca otro horario con el cliente y créale una solicitud nueva.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Ya existe un usuario de la academia con el DNI de esta persona.»?</summary><div><p>Ese DNI ya es de otro usuario (por ejemplo, de una persona del personal). El sistema no deja crear al alumno. Consulta con el administrador antes de cobrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya existe un usuario de la academia con el DNI de esta persona.»?</summary><div><p>Ese DNI ya es de otro usuario (por ejemplo, de una persona del personal). El sistema no deja crear al alumno ni registrar su pago. Consulta con el administrador antes de cobrar o de registrar el pago.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Solo el administrador puede ajustar el monto.»?</summary><div><p>Tu rol no tiene ese permiso. Pídele al administrador que haga el ajuste.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El monto ajustado debe ser un número entero de soles, de 1 a 99999.»?</summary><div><p>Escribe solo números enteros, sin decimales, ceros al inicio ni el símbolo S/. El ajuste a S/ 0 no existe.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud ya no se puede cancelar: ya no está esperando el pago.»?</summary><div><p>Mientras mirabas, la solicitud cambió (por ejemplo, ya se pagó). La lista se actualiza sola.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La solicitud ya no existe o no es de tu academia.»?</summary><div><p>La lista estaba desactualizada. Se actualiza sola; revisa de nuevo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese código no aplica al plan elegido.»?</summary><div><p>El código no sirve para ese plan. Otros avisos: «Ese código no existe. Revisa que esté bien escrito.», «Ese código está fuera de su fecha de vigencia.», «Ese código ya no tiene usos disponibles.» y «Este alumno ya usó ese código el máximo de veces.»</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese número de operación ya se registró. Revisa el número del comprobante.»?</summary><div><p>Ese número ya está en otro pago abierto del mismo método, pendiente de verificar. Los espacios, los guiones, las mayúsculas y los ceros al inicio no lo hacen distinto. Revisa el número en el comprobante. Un número de un pago rechazado sí se puede volver a usar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El monto debe ser igual al total de la solicitud: ahora es S/ …»?</summary><div><p>El total cambió mientras el diálogo estaba abierto, porque le aplicaron un código o un ajuste. El diálogo ya muestra el total nuevo: revísalo con el cliente y vuelve a registrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya hay un comprobante en revisión: apruébalo o recházalo en «Pagos por verificar».»?</summary><div><p>La solicitud ya tiene un comprobante pendiente de revisión. Resuélvelo primero en <a href="#pagos">Pagos por verificar</a>; después, si hace falta, registra el otro.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La imagen pesa más de 5 MB. Elige una más liviana.» o «No pudimos usar esa imagen…»?</summary><div><p>La foto debe ser JPG o PNG de hasta 5 MB, y tener entre 100 y 8000 píxeles por lado. Elige otra captura del comprobante.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Esta solicitud se canceló.» o «…venció la reserva.» al registrar?</summary><div><p>La reserva terminó o alguien canceló la solicitud. No se registra el comprobante: la persona debe volver a inscribirse.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese comprobante ya se había registrado con otros datos.»?</summary><div><p>Ya se intentó registrar ese comprobante con datos distintos. Revisa en <a href="#pagos">Pagos por verificar</a> cómo quedó antes de volver a registrarlo.</p></div></details>
   <details class="faq"><summary>¿Por qué no veo la solicitud que busco?</summary><div><p>Revisa el filtro: las solicitudes vencidas, canceladas y confirmadas no salen en «Activas». Prueba con <kbd>Todas</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La búsqueda debe tener de 2 a 60 caracteres y no puede contener caracteres de control.»?</summary><div><p>Escribe al menos dos caracteres, o el código completo. Si pegaste un texto con saltos de línea o símbolos raros, bórralo y escribe otra vez. Para ver toda la lista, borra el campo y pulsa <kbd>Buscar</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué no encuentro a una persona que sí se inscribió?</summary><div><p>Revisa el filtro: si la solicitud está vencida o cancelada, no sale en «Activas», así que cambia a <kbd>Todas</kbd>. Prueba también con el DNI o con el código, o con una parte del nombre: la búsqueda no distingue mayúsculas ni tildes.</p></div></details>
 
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
@@ -2384,7 +2456,7 @@ npm ci</code></pre>
   <h2><span class="icono">💳</span> Verificación de pagos</h2>
   <p class="resumen">Es la bandeja donde la secretaria revisa los comprobantes de Yape y transferencia. Compara la imagen y el número de operación con su Yape o su banco, y aprueba o rechaza cada pago.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador</span></div>
-  <p>Se abre con <span class="ruta">Menú → Pagos por verificar</span>. Muestra los comprobantes de las inscripciones, y también los de renovaciones y de clases particulares que registró recepción.</p>
+  <p>Se abre con <span class="ruta">Menú → Pagos por verificar</span>. Muestra los comprobantes de las inscripciones (también los que recepción registró desde Solicitudes) y los de renovaciones y de clases particulares que registró recepción.</p>
 
   <h3>Revisar la bandeja</h3>
   <ol class="pasos">
@@ -2435,7 +2507,7 @@ npm ci</code></pre>
     </div>
     <figcaption>Antes de aprobar, comprueba que el dinero llegó. Si no hay caja abierta, el botón queda desactivado y aparece «Abre la caja antes de aprobar el pago.»</figcaption>
   </figure>
-  <div class="regla"><p>Un Yape o una transferencia enviados por la web se registran sin caja, porque el cliente los puede mandar a cualquier hora. Entran a la <strong>caja que esté abierta en el momento en que apruebas</strong>, con su método (Yape o Transferencia). Por eso no suman al efectivo esperado del cierre. Si no hay caja abierta, no puedes aprobar. Mira <a href="#caja">Caja</a>.</p></div>
+  <div class="regla"><p>Un Yape o una transferencia enviados por la web, o registrados por recepción desde Solicitudes, se registran sin caja, porque el comprobante puede llegar a cualquier hora. Entran a la <strong>caja que esté abierta en el momento en que apruebas</strong>, con su método (Yape o Transferencia). Por eso no suman al efectivo esperado del cierre. Si no hay caja abierta, no puedes aprobar. Mira <a href="#caja">Caja</a>.</p></div>
   <div class="regla"><p>Al aprobar una inscripción, la persona pasa de cliente a alumno: se le crea su usuario (su DNI, con contraseña inicial igual al DNI y cambio obligatorio al entrar) y se genera su <a href="#carnet">carnet</a>. Si el pago es una renovación, la mensualidad queda vigente; si es una clase particular, la clase queda pagada y no se crea ningún usuario.</p></div>
   <div class="atencion"><p>Aprobar no se deshace. Verifica bien antes: un pago aprobado ya es dinero en la caja y un alumno con carnet.</p></div>
 
@@ -2447,8 +2519,8 @@ npm ci</code></pre>
   </ol>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Tipo de pago</th><th>Qué pasa al rechazarlo</th></tr>
-    <tr><td>Inscripción</td><td>El cliente ve el motivo en su <a href="#seguimiento">seguimiento</a> y en el correo, si registró uno. Se libera el cupo. Puede enviar otro comprobante o pagar en recepción mientras el mes siga abierto.</td></tr>
-    <tr><td>Renovación</td><td>La renovación queda cancelada y se libera el cupo. El motivo va en el correo al alumno (y a su apoderado, si es menor). Se puede registrar otra renovación del mismo mes.</td></tr>
+    <tr><td>Inscripción</td><td>El cliente ve el motivo en su <a href="#seguimiento">seguimiento</a>; hoy el sistema no envía correos. Se libera el cupo. Puede enviar otro comprobante o pagar en recepción (en efectivo, o con un Yape o una transferencia que recepción registre desde Solicitudes) mientras el mes siga abierto.</td></tr>
+    <tr><td>Renovación</td><td>La renovación queda cancelada y se libera el cupo. Hoy el sistema no envía correos: avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.</td></tr>
     <tr><td>Clase particular</td><td>La clase vuelve a «Por cobrar» con el motivo. Se puede cobrar de nuevo, en efectivo o con otro comprobante. No se envía correo.</td></tr>
   </table></div>
   <div class="atencion"><p>Rechazar libera el cupo: si el cliente quiere volver a pagar, necesita que todavía haya cupo en sus clases. Si alguien más lo tomó, tendrá que elegir otro horario.</p></div>
@@ -2842,7 +2914,7 @@ npm ci</code></pre>
   <div class="atencion"><p>Si hay más de 500 alumnos con los filtros elegidos, el sistema avisa: «Hay más de 500 alumnos con estos filtros y se muestran los primeros 500.» Usa los filtros para acotar la lista.</p></div>
 
   <h3>Ver el estado y las clases restantes de un alumno</h3>
-  <p>En la ficha del alumno (<span class="ruta">Menú → Alumnos y carnets</span>, o desde la tarjeta del listado) está la sección <strong>Mensualidad</strong>. Muestra:</p>
+  <p>En la ficha del alumno (<span class="ruta">Menú → Alumnos y carnets</span>, o con <kbd>Acciones → Mensualidad</kbd> en su fila de la lista) está la sección <strong>Mensualidad</strong>. Muestra:</p>
   <ul>
     <li><strong>Estado del alumno</strong>: Activo, Vencido o Inactivo.</li>
     <li><strong>Estado de la mensualidad</strong>: con su etiqueta y «Mensualidad de diciembre de 2026 · Usó 4 de 12 clases». Si está vencido, dice «Su última mensualidad fue la de …».</li>
@@ -2970,32 +3042,32 @@ npm ci</code></pre>
 
 <section class="modulo" id="alumnos">
   <h2><span class="icono">🧑‍🎓</span> Alumnos y ficha</h2>
-  <p class="resumen">Aquí buscas a un alumno por su DNI o por su nombre y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
+  <p class="resumen">Aquí ves la lista de todos los alumnos de la academia, por apellidos. Buscas por DNI o por nombre, filtras, actúas sobre cada alumno con su menú <kbd>Acciones</kbd> y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol entrenador">Entrenador: solo la ficha de sus alumnos, desde <a href="#entrenador">su propio panel</a></span></div>
 
-  <h3>Buscar a un alumno</h3>
+  <h3>Ver la lista y buscar a un alumno</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Menú → Alumnos y carnets</span>.</li>
-    <li>Escribe en <kbd>Buscar por DNI o nombre</kbd> el DNI completo (8 dígitos) o parte del nombre o del apellido.
-      <p>Debajo del campo verás la ayuda: «Escribe al menos 3 letras o los 8 dígitos del DNI.»</p></li>
-    <li>Haz clic en <kbd>Buscar</kbd> (o pulsa Enter). Mientras busca, el botón dice «Buscando…».</li>
-    <li>Haz clic en la tarjeta del alumno que buscas para abrir su página.</li>
+    <li>Entra a <span class="ruta">Menú → Alumnos y carnets</span>. La pantalla se titula <kbd>Alumnos</kbd>: muestra todos los alumnos de la academia, ordenados por apellidos y de 50 en 50. Arriba dice cuántos hay («12 alumnos»). Ninguna fila muestra el DNI.</li>
+    <li>Para buscar, escribe en <kbd>Buscar por DNI o nombre</kbd> el DNI completo (8 dígitos) o parte del nombre o del apellido. No importan las tildes ni las mayúsculas: «huaman» encuentra a «Huamán».
+      <p>Debajo del campo está la ayuda: «Escribe al menos 2 letras o los 8 dígitos del DNI.»</p></li>
+    <li>Haz clic en <kbd>Buscar</kbd> (o pulsa Enter). Para volver a la lista completa, pulsa <kbd>Quitar búsqueda</kbd>.</li>
+    <li>Para abrir un alumno, pulsa su nombre, «Apellidos, Nombres». Se abre su página.</li>
   </ol>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Alumnos y carnets</div>
     <div class="maqueta-cuerpo">
-      <h5>Alumnos y carnets</h5>
+      <h5>Alumnos</h5>
       <div class="m-fila">
         <label class="m-campo"><span>Buscar por DNI o nombre</span><span>quispe</span></label>
         <span class="m-boton">Buscar</span>
       </div>
       <table class="m-tabla">
-        <tr><th>Alumno</th><th>DNI · Nivel</th><th>Estado</th></tr>
-        <tr><td>Quispe, Lucía</td><td>DNI 12345678 · Nivel Básico</td><td><span class="m-estado ok">Activo</span> <span class="m-estado pend">Foto pendiente</span></td></tr>
-        <tr><td>Quispe, Mateo</td><td>DNI 87654321 · Nivel Intermedio</td><td><span class="m-estado err">Vencido</span> <span class="m-estado ok">Con foto</span></td></tr>
+        <tr><th>Alumno</th><th>Estado</th><th></th></tr>
+        <tr><td>Quispe, Lucía<br>Nivel Básico</td><td><span class="m-estado ok">Activo</span> <span class="m-estado ok">Al día</span> <span class="m-estado pend">Foto pendiente</span></td><td><span class="m-boton">Acciones</span></td></tr>
+        <tr><td>Quispe, Mateo<br>Nivel Intermedio</td><td><span class="m-estado err">Vencido</span> <span class="m-estado">Sin mensualidad</span> <span class="m-estado ok">Con foto</span></td><td><span class="m-boton">Acciones</span></td></tr>
       </table>
     </div>
-    <figcaption>Cada resultado muestra apellidos y nombres, DNI, nivel, el estado del alumno y si ya tiene foto. Un clic en la tarjeta abre su página.</figcaption>
+    <figcaption>Cada fila muestra apellidos y nombres, el nivel, el estado del alumno, el de su mensualidad y si ya tiene foto. Sin DNI. El nombre abre su página; el botón <kbd>Acciones</kbd> ofrece lo demás.</figcaption>
   </figure>
   <div class="tabla-envoltura">
     <table class="tabla">
@@ -3005,8 +3077,37 @@ npm ci</code></pre>
       <tr><td>Inactivo</td><td>El alumno ya no está activo en la academia.</td></tr>
     </table>
   </div>
-  <div class="consejo"><p>Si buscas por nombre y salen muchos alumnos, verás «Hay más resultados; escribe más letras.». La lista muestra como máximo 20 alumnos: escribe más letras o usa el DNI completo para llegar al que buscas.</p></div>
-  <div class="regla"><p>Lo que escribes en el buscador no queda guardado en la dirección de la página. Así el DNI de un alumno no se ve en el historial del navegador de un equipo compartido.</p></div>
+  <div class="consejo"><p>La lista muestra 50 alumnos por página. Debajo de la lista aparecen «Página X de Y» con <kbd>Anterior</kbd> y <kbd>Siguiente</kbd> cuando hay más de 50. Para acotarla, escribe más letras o el DNI completo.</p></div>
+  <div class="regla"><p>Lo que escribes en el buscador no queda en la dirección de la página, para que el DNI de un alumno no se vea en el historial de un equipo compartido. Los filtros y la página sí quedan en la dirección, para que <kbd>← Volver a la lista de alumnos</kbd> te devuelva a la misma vista.</p></div>
+
+  <h3>Filtrar la lista</h3>
+  <p>Debajo del buscador hay cuatro filtros. Cada uno es un selector con la opción <kbd>Todos</kbd> y se aplica al cambiarlo. Se combinan: la lista muestra solo a quien cumple todos. <kbd>Quitar filtros</kbd> vuelve a <kbd>Todos</kbd> y deja la búsqueda.</p>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr><th>Filtro</th><th>Valores</th></tr>
+      <tr><td>Estado</td><td>Activo, Vencido, Inactivo (el estado del alumno, como en la tabla de arriba)</td></tr>
+      <tr><td>Nivel</td><td>Básico, Intermedio, Avanzado</td></tr>
+      <tr><td>Mensualidad</td><td>Al día, Por vencer, Vencido, Pendiente de verificación, Sin mensualidad (ver <a href="#mensualidades">Mensualidades</a>)</td></tr>
+      <tr><td>Foto</td><td>Con foto, Sin foto</td></tr>
+    </table>
+  </div>
+  <p>«Sin mensualidad» quiere decir que el alumno no pagó ni este mes ni el anterior, o que está inactivo. Un cliente (quien pidió su inscripción y todavía no tiene su primer pago confirmado) no sale en la lista: búscalo en <a href="#solicitudes">Solicitudes</a>.</p>
+
+  <h3>Acciones de cada alumno</h3>
+  <p>En cada fila, el botón <kbd>Acciones</kbd> abre un menú. Sus opciones dependen de tu rol: si tu rol no puede hacer algo, no la verás. La API vuelve a comprobar cada acción, así que esconder una opción no es lo que la protege.</p>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr><th>Opción</th><th>Qué hace</th><th>Administrador</th><th>Secretaria</th></tr>
+      <tr><td>Ver carnet</td><td>Abre el carnet con su QR y lo descarga en PDF. Ver <a href="#carnet">Carnet digital</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Agregar foto o Cambiar foto</td><td>Sube o cambia la foto del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Renovar</td><td>Registra la renovación de su mensualidad. No sale si el alumno está inactivo. Ver <a href="#mensualidades">Mensualidades</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Cambiar horario</td><td>Cambia el horario de una de sus mensualidades, la de este mes o la del siguiente.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Regenerar QR</td><td>Da un QR nuevo; el anterior deja de valer. Ver <a href="#carnet">Carnet digital</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Ficha, Progreso, Mensualidad, Uso de imagen, Clases recuperables y Asistencia</td><td>Enlaces a esa sección de la página del alumno.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Fotos</td><td>Enlace a la galería de fotos del alumno.</td><td class="si">✔</td><td class="no">—</td></tr>
+    </table>
+  </div>
+  <p>Al guardar una foto, una renovación, un cambio de horario o un QR, la lista se vuelve a cargar y arriba aparece un aviso de éxito. Si el alumno ya no está disponible, la pantalla dice «Este alumno ya no está disponible.».</p>
 
   <h3>Qué muestra la página del alumno</h3>
   <p>Al abrir un alumno ves la página <kbd>Carnet del alumno</kbd>, con estas partes de arriba hacia abajo. Qué parte ves depende de tu rol.</p>
@@ -3027,7 +3128,7 @@ npm ci</code></pre>
   <h3>Leer la ficha del alumno</h3>
   <p>La sección <kbd>Ficha</kbd> es solo para leer: no tiene botones para editar. Si un dato está mal, corrígelo según lo que te indique el administrador. Si un dato no existe, la pantalla dice «Sin datos registrados».</p>
   <ol class="pasos">
-    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span>.</li>
+    <li>Abre al alumno desde la lista: pulsa su nombre o elige <kbd>Acciones → Ficha</kbd>.</li>
     <li>Baja hasta la sección <kbd>Ficha</kbd>. Primero aparece el recuadro amarillo <kbd>Datos médicos</kbd>.</li>
     <li>Más abajo están <kbd>Datos personales</kbd> y, si el alumno es menor, <kbd>Apoderado</kbd>.</li>
     <li>Para llamar, haz clic en un teléfono: en el celular abre la llamada.</li>
@@ -3072,10 +3173,12 @@ npm ci</code></pre>
   <div class="regla"><p>Un entrenador que intenta abrir a un alumno que no es suyo recibe «No encontramos a este alumno entre los tuyos.». Es a propósito: cada entrenador solo conoce los datos de las personas que atiende.</p></div>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos alumnos con ese DNI o nombre.»?</summary><div><p>Revisa que el DNI tenga los 8 dígitos o que el nombre esté bien escrito. Prueba con solo el apellido. Si el alumno todavía no pagó su inscripción, aún no es alumno: búscalo en <a href="#solicitudes">Solicitudes</a>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Escribe el DNI o el nombre.» o un aviso de texto muy corto?</summary><div><p>El buscador pide al menos 3 letras, o los 8 dígitos del DNI. Escribe más y vuelve a hacer clic en <kbd>Buscar</kbd>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos este carnet. Puede que el alumno ya no esté en tu academia.»?</summary><div><p>El alumno que intentas abrir no existe o no es de tu academia. Vuelve a la búsqueda con <kbd>← Volver a la búsqueda</kbd> y elige otra vez.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos la ficha de este alumno.»?</summary><div><p>La ficha no se encontró. Vuelve a la búsqueda y abre al alumno de nuevo. Si sigue igual, avisa al administrador.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No hay alumnos que coincidan con la búsqueda y los filtros.»?</summary><div><p>Ningún alumno cumple todo lo que pediste. Quita un filtro con <kbd>Quitar filtros</kbd> o la búsqueda con <kbd>Quitar búsqueda</kbd>. Si buscas a alguien que acaba de inscribirse y no aparece, todavía es cliente: sale en la lista cuando su primer pago está confirmado (ver <a href="#pagos">Verificación de pagos</a>).</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Escribe al menos 2 letras o los 8 dígitos del DNI.»?</summary><div><p>El buscador pide al menos 2 letras, o los 8 dígitos del DNI. Un DNI a medias no busca por DNI: escribe los 8 dígitos completos, o parte del nombre. Escribe más y vuelve a pulsar <kbd>Buscar</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No tienes permiso para ver la lista de alumnos.»?</summary><div><p>Solo el administrador y la secretaria ven la lista de alumnos. Si tu rol es otro, esta pantalla no es para ti. El entrenador ve a sus alumnos desde <a href="#entrenador">su panel</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar la lista. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión al pedir otra página o al cambiar un filtro. Lo que ves es lo último que se pudo cargar: pulsa <kbd>Volver a intentar</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No encontramos este carnet. Puede que el alumno ya no esté en tu academia.»?</summary><div><p>El alumno que intentas abrir no existe o no es de tu academia. Vuelve con <kbd>← Volver a la lista de alumnos</kbd> y elige otra vez.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No encontramos la ficha de este alumno.»?</summary><div><p>La ficha no se encontró. Vuelve a la lista y abre al alumno de nuevo. Si sigue igual, avisa al administrador.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar la ficha. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión mientras se refrescaba la página. Lo que ves es lo último que se pudo cargar. Recarga la página cuando vuelva el internet.</p></div></details>
   <details class="faq"><summary>¿Puedo corregir un dato desde la ficha?</summary><div><p>No. La ficha es solo de lectura. Los datos médicos y personales los registra la persona al inscribirse; si hay un error, consulta con el administrador.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
@@ -3088,7 +3191,7 @@ npm ci</code></pre>
 
   <h3>Ver y descargar el carnet de un alumno</h3>
   <ol class="pasos">
-    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> (mira <a href="#alumnos">Alumnos y ficha</a>).</li>
+    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> (mira <a href="#alumnos">Alumnos y ficha</a>), o elige <kbd>Acciones → Ver carnet</kbd> en su fila de la lista.</li>
     <li>El carnet aparece arriba, con el título «Carnet de alumno» y el nombre de la academia.</li>
     <li>Haz clic en <kbd>Descargar PDF</kbd>. El botón dice «Preparando el PDF…» unos segundos.</li>
     <li>Imprime el PDF en papel y entrégalo al alumno.</li>
@@ -4364,7 +4467,7 @@ npm ci</code></pre>
           <li>Reportes exportables, panel de indicadores (dashboard), asistencia de entrenadores y auditoría avanzada.</li>
           <li>Aplicación instalable (PWA), QR dinámico y certificados.</li>
           <li>Facturación electrónica SUNAT.</li>
-          <li>Avisos por WhatsApp: se eliminaron a propósito; el panel del apoderado los reemplaza.</li>
+          <li>Avisos por WhatsApp: el sistema no envía mensajes por WhatsApp. Se eliminaron a propósito, y el panel del apoderado los reemplaza. Solo hay un enlace que abre WhatsApp en tu teléfono con un mensaje ya escrito (ver «Pagar con Yape o transferencia»).</li>
           <li>Cálculo de sueldos: el sistema solo registra los pagos a entrenadores.</li>
         </ul>
         <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>

@@ -9,6 +9,7 @@ import { aTextoMonto } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
 import { type Fragmento, join, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
 import { datosDelTotalDeLaFila, descuentoAplicadoDeLaFila, totalACobrar } from '../pagos/dominio/total';
+import { descomponerBusqueda, SQL_CON_TILDE, SQL_SIN_TILDE } from './dominio/busqueda-solicitudes';
 import { estadoVisible, estadoVisibleSql, unirUltimoPago } from './estado-visible';
 
 /** Los estados visibles que muestra cada filtro de la lista (`TODAS` no filtra). */
@@ -62,16 +63,36 @@ interface FilaDeLaLista {
 }
 
 /**
+ * La condición de la búsqueda (023b, criterios 32 y 33; DT-9): `AND (código OR DNI OR nombre)`, con solo las alternativas que aplican al texto
+ * (la del nombre siempre). El texto y sus derivados viajan como parámetros: nunca se concatenan en el SQL, y `\`, `%` y `_` ya vienen escapados
+ * para el `LIKE`. Corre dentro de la misma consulta de la academia de la sesión (RLS y `s.academia_id`).
+ */
+function condicionDeBusqueda(texto: string): Fragmento {
+  const { codigo, dni, patronesDeNombre } = descomponerBusqueda(texto);
+  const alternativas: Fragmento[] = [];
+  if (codigo !== null) alternativas.push(sql`s.codigo = ${codigo}::text`);
+  if (dni !== null) alternativas.push(sql`a.dni = ${dni}::text`);
+  if (patronesDeNombre.length > 0) {
+    const palabras = patronesDeNombre.map(
+      (patron) =>
+        sql`lower(translate(a.nombres || ' ' || a.apellidos, ${SQL_CON_TILDE}::text, ${SQL_SIN_TILDE}::text)) LIKE ${patron}::text ESCAPE '\\'`,
+    );
+    alternativas.push(sql`(${join(palabras, 'y')})`);
+  }
+  return sql`AND (${join(alternativas, 'o')})`;
+}
+
+/**
  * Los elementos del panel de solicitudes (spec 005b, criterio 38; 007, criterio 29) con una sola consulta: la solicitud, el alumno, la matrícula
  * (`m.solicitud_id = s.id`), el plan, el último pago de la matrícula y las clases (por día y hora). Con `id`, solo esa solicitud; con
- * `filtro`, las de ese estado visible, de la más nueva a la más antigua y hasta el tope. Los datos de la persona son los que tiene hoy el
+ * `filtro`, las de ese estado visible (y, con `buscar`, las que coinciden, ver `condicionDeBusqueda`), de la más nueva a la más antigua y hasta el tope. Los datos de la persona son los que tiene hoy el
  * alumno (no hay historial); el plan, las clases, el mes y el total son los de la matrícula de la solicitud. El `monto` es el total a cobrar
  * (`totalACobrar`, calculado aquí con `Decimal` a partir de lo guardado en la matrícula) y `ajuste` lo muestra si hay uno. Sin bloqueos.
  */
 export async function leerElementosDelPanel(
   tx: TransaccionAcademia,
   ahora: Date,
-  pedido: { filtro: FiltroEstadoSolicitudes } | { id: string },
+  pedido: { filtro: FiltroEstadoSolicitudes; buscar?: string | undefined } | { id: string },
 ): Promise<SolicitudPanel[]> {
   let condicion: Fragmento = vacio;
   let tope: Fragmento = vacio;
@@ -81,6 +102,7 @@ export async function leerElementosDelPanel(
     if (pedido.filtro !== 'TODAS') {
       condicion = sql`AND ${estadoVisibleSql(ahora)} IN (${join([...ESTADOS_DEL_FILTRO[pedido.filtro]])})`;
     }
+    if (pedido.buscar !== undefined) condicion = sql`${condicion} ${condicionDeBusqueda(pedido.buscar)}`;
     tope = sql`LIMIT ${TOPE_DE_LA_LISTA}::int`;
   }
   const filas = await tx.cliente.$queryRaw<FilaDeLaLista[]>`
