@@ -129,6 +129,128 @@ export function resumirPostgres(lineas) {
   };
 }
 
+/**
+ * La clasificación de las rutas de la API en los cinco tipos del arnés (`qr`, `lectura`, `escritura`, `subida` e `ingreso`): la misma etiqueta `tipo` que ponen los
+ * scripts de k6 (`k6/lib/*.js`, `k6/qr.js`, `k6/salud.js`), para poder comparar las latencias de k6 (desde el cliente) con las del servidor (`api.log`). Una ruta
+ * que el arnés no pide devuelve `null` y no cuenta. En `misma-ip` las rutas públicas de inscripción se piden con el tipo `ingreso`, como en su script.
+ * @param {string} metodo
+ * @param {string} url con o sin parámetros de consulta
+ * @param {string} [escenario]
+ * @returns {string | null}
+ */
+export function clasificarRuta(metodo, url, escenario) {
+  const ruta = String(url).split('?')[0].replace(/\/+$/, '');
+  const verbo = String(metodo).toUpperCase();
+  if (escenario === 'misma-ip' && /^\/api\/a\/[^/]+\/inscripcion(?:\/meses)?$/.test(ruta)) return 'ingreso';
+  for (const [metodoDeLaRegla, patron, tipo] of REGLAS_DE_RUTAS) {
+    if (metodoDeLaRegla === verbo && patron.test(ruta)) return tipo;
+  }
+  return null;
+}
+
+/** Las rutas que piden los escenarios, por método y patrón (los ids y la academia, como `[^/]+`). El orden no importa: los patrones no se solapan. */
+const REGLAS_DE_RUTAS = [
+  ['POST', /^\/api\/a\/[^/]+\/sesion$/, 'ingreso'],
+  ['POST', /^\/api\/sesion\/clave$/, 'ingreso'],
+  ['POST', /^\/api\/asistencias\/qr$/, 'qr'],
+  ['GET', /^\/api\/(?:salud|sesion|mi-academia)$/, 'lectura'],
+  ['GET', /^\/api\/a\/[^/]+\/inscripcion(?:\/meses)?$/, 'lectura'],
+  ['POST', /^\/api\/a\/[^/]+\/inscripcion\/cotizacion$/, 'lectura'],
+  ['POST', /^\/api\/a\/[^/]+\/inscripcion$/, 'escritura'],
+  ['PUT', /^\/api\/a\/[^/]+\/solicitudes\/(?:foto|comprobante)$/, 'subida'],
+  ['GET', /^\/api\/cajas\/actual$/, 'lectura'],
+  ['POST', /^\/api\/cajas$/, 'escritura'],
+  ['GET', /^\/api\/alumnos\/[^/]+\/renovacion$/, 'lectura'],
+  ['POST', /^\/api\/alumnos\/[^/]+\/renovacion\/cotizacion$/, 'lectura'],
+  ['POST', /^\/api\/alumnos\/[^/]+\/renovacion\/efectivo$/, 'escritura'],
+  ['PUT', /^\/api\/alumnos\/[^/]+\/renovacion\/comprobante$/, 'subida'],
+  ['GET', /^\/api\/pagos\/pendientes$/, 'lectura'],
+  ['POST', /^\/api\/pagos\/[^/]+\/(?:aprobacion|rechazo)$/, 'escritura'],
+  ['GET', /^\/api\/(?:mi-panel|mi-carnet|mi-horario)(?:\/[^/]+)*$/, 'lectura'],
+  ['GET', /^\/api\/mis-alumnos\/[^/]+(?:\/asistencias)?$/, 'lectura'],
+  ['POST', /^\/api\/alumnos\/[^/]+\/consentimiento-imagen$/, 'escritura'],
+  ['PUT', /^\/api\/alumnos\/[^/]+\/foto$/, 'subida'],
+  ['POST', /^\/api\/multimedia\/alumnos\/[^/]+$/, 'subida'],
+];
+
+/** El percentil `p` (0 a 100) de una lista ordenada, con interpolación lineal (como los percentiles de k6). */
+function percentil(ordenados, p) {
+  if (ordenados.length === 0) return 0;
+  const posicion = (p / 100) * (ordenados.length - 1);
+  const abajo = Math.floor(posicion);
+  const arriba = Math.ceil(posicion);
+  return ordenados[abajo] + (ordenados[arriba] - ordenados[abajo]) * (posicion - abajo);
+}
+
+/**
+ * Las latencias por tipo medidas en el servidor, desde el registro de la API (`api.log`, una línea de pino por petición con `req.method`, `req.url` y
+ * `responseTime`, en milisegundos enteros). Se llama con cada línea; `resumen()` da el resultado. Solo cuenta las peticiones de la ventana de k6
+ * (`ventana.desde` y `ventana.hasta`, milisegundos) y las clasifica con `clasificarRuta`; no guarda rutas ni cabeceras, solo los tiempos por tipo.
+ * @param {{ desde: number, hasta: number } | undefined} ventana
+ * @param {string} [escenario]
+ */
+export function acumuladorDeApiLog(ventana, escenario) {
+  const tiempos = {};
+  let sinClasificar = 0;
+  return {
+    agregar(linea) {
+      if (!linea.includes('"responseTime"')) return;
+      let registro;
+      try {
+        registro = JSON.parse(linea);
+      } catch {
+        return;
+      }
+      if (typeof registro.responseTime !== 'number' || typeof registro.req?.url !== 'string') return;
+      if (ventana && !(registro.time >= ventana.desde && registro.time <= ventana.hasta)) return;
+      const tipo = clasificarRuta(registro.req.method, registro.req.url, escenario);
+      if (tipo === null) {
+        sinClasificar += 1;
+        return;
+      }
+      (tiempos[tipo] ??= []).push(registro.responseTime);
+    },
+    resumen() {
+      const tipos = Object.entries(tiempos)
+        .map(([tipo, lista]) => {
+          const ordenados = [...lista].sort((a, b) => a - b);
+          return {
+            tipo,
+            peticiones: ordenados.length,
+            p50: redondear(percentil(ordenados, 50)),
+            p90: redondear(percentil(ordenados, 90)),
+            p95: redondear(percentil(ordenados, 95)),
+            p99: redondear(percentil(ordenados, 99)),
+            max: redondear(ordenados[ordenados.length - 1]),
+          };
+        })
+        .sort((a, b) => (a.tipo < b.tipo ? -1 : 1));
+      return tipos.length === 0 ? null : { tipos, sinClasificar };
+    },
+  };
+}
+
+/**
+ * Pone al lado de cada tipo de k6 el del servidor: de cuánto es mayor la latencia del cliente (k6) que la del servidor, en % del p95 y del p99. k6 mide desde el
+ * cliente, así que incluye la espera antes de que Node empiece a atender la petición (la cola del event loop) y el CPU que k6 mismo le quita al equipo.
+ * @param {Array<{ tipo: string, p95: number, p99: number }>} tiposDeK6
+ * @param {{ tipos: Array<{ tipo: string, peticiones: number, p50: number, p95: number, p99: number, max: number }> } | null} servidor
+ */
+export function compararConElServidor(tiposDeK6, servidor) {
+  if (!servidor) return [];
+  const diferencia = (cliente, srv) => (srv > 0 ? redondear((cliente / srv - 1) * 100, 0) : null);
+  return servidor.tipos.map((s) => {
+    const k = tiposDeK6.find((t) => t.tipo === s.tipo);
+    return {
+      ...s,
+      p95DeK6: k?.p95 ?? null,
+      p99DeK6: k?.p99 ?? null,
+      p95MayorEnK6Pct: k ? diferencia(k.p95, s.p95) : null,
+      p99MayorEnK6Pct: k ? diferencia(k.p99, s.p99) : null,
+    };
+  });
+}
+
 /** Un valor de una métrica de k6 en el resumen crudo, o `undefined`. */
 function valor(resumen, nombre, estadistica) {
   return resumen.metricas?.[nombre]?.valores?.[estadistica];
@@ -759,6 +881,7 @@ export function filasDeLaCorrida(parametros) {
  */
 export function armarInforme(entrada) {
   const { parametros, k6, proceso, postgres, verificacion, crecimiento } = entrada;
+  const servidor = compararConElServidor(k6.tipos ?? [], entrada.servidor ?? null);
   const hallazgos = hallazgosDe(entrada);
   const codigo = codigoDeSalida(hallazgos);
   const entorno = parametros.entorno ?? {};
@@ -788,6 +911,9 @@ export function armarInforme(entrada) {
     },
     duracionDeK6Segundos: k6.duracionSegundos,
     tipos: k6.tipos,
+    // Las latencias de `tipos` son las de k6, medidas desde el cliente; `latenciasDelServidor` son las de `api.log` con la misma clasificación de rutas.
+    latenciasDeK6: 'medidas por k6, desde el cliente',
+    latenciasDelServidor: servidor.length > 0 ? servidor : null,
     respuestasPorCodigo: k6.codigos,
     endpoints: k6.endpoints,
     cruceAcademia: k6.cruceAcademia,
@@ -859,7 +985,12 @@ export function armarInforme(entrada) {
     ),
     '',
   );
-  lineas.push('## Latencias por tipo (ms, medidas en el servidor)', '');
+  lineas.push('## Latencias por tipo (ms, medidas por k6 desde el cliente)', '');
+  lineas.push(
+    'Las mide k6 en el mismo equipo, desde el lado del cliente: incluyen la espera de la petición antes de que la API la atienda y el CPU que k6 mismo usa, así que son mayores que las que ve el servidor' +
+      (servidor.length > 0 ? ' (la comparación está debajo, con las del registro de la API).' : '.'),
+    '',
+  );
   if (k6.tipos.length === 0) {
     lineas.push(
       (k6.escalones ?? []).length > 0
@@ -903,6 +1034,41 @@ export function armarInforme(entrada) {
           numero(t.metaP95),
           numero(t.metaP99),
           capacidadDelEstres ? 'por escalón' : siNo(t.cumple),
+        ]),
+      ),
+      '',
+    );
+  }
+  if (servidor.length > 0) {
+    lineas.push(
+      '### Las mismas latencias en el servidor (registro de la API, ms)',
+      '',
+      'Salen de `api.log` de la corrida (el tiempo de respuesta de cada petición que registra la API, en milisegundos enteros), solo de las peticiones de la ventana de k6 y con la misma clasificación de rutas que el arnés. Las peticiones pueden diferir un poco de las de k6 (las de `setup` y `teardown` o las que caen en el borde de la ventana). «k6 mayor» es cuánto más alta es la latencia de k6 (cliente) que la del servidor.',
+      '',
+      tabla(
+        [
+          'Tipo',
+          'Peticiones',
+          'p50',
+          'p95',
+          'p99',
+          'máx',
+          'p95 de k6',
+          'p99 de k6',
+          'k6 mayor (p95)',
+          'k6 mayor (p99)',
+        ],
+        servidor.map((t) => [
+          t.tipo,
+          t.peticiones,
+          t.p50,
+          t.p95,
+          t.p99,
+          t.max,
+          numero(t.p95DeK6),
+          numero(t.p99DeK6),
+          t.p95MayorEnK6Pct === null ? '-' : `${t.p95MayorEnK6Pct} %`,
+          t.p99MayorEnK6Pct === null ? '-' : `${t.p99MayorEnK6Pct} %`,
         ]),
       ),
       '',

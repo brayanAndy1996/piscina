@@ -6,11 +6,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 import { esPuntoDeEntrada } from '../lib/punto-de-entrada.mjs';
 import { cargarEnv } from '../lib/entorno.mjs';
 import { comprobarNodeEnv, mensajeYCodigo } from './lib/guardas.mjs';
 import {
+  acumuladorDeApiLog,
   armarInforme,
   armarInformeDeTareas,
   CODIGO_INVALIDA,
@@ -23,6 +25,34 @@ import {
 } from './lib/informe.mjs';
 
 const RUTA_DE_METAS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'metas.json');
+
+/** El tamaño del bloque con que se lee `api.log`: una corrida larga lo deja de cientos de MB y no se carga entero en memoria. */
+const BLOQUE_DE_LECTURA = 1024 * 1024;
+
+/**
+ * Lee un archivo de texto por líneas, de a bloques, y llama a `alLinea` con cada una (sin cargar el archivo entero). Las líneas se parten por `\n`; una línea
+ * cortada al final (la API se detuvo a media escritura) también se entrega.
+ */
+export function leerPorLineas(ruta, alLinea) {
+  const descriptor = fs.openSync(ruta, 'r');
+  try {
+    const bloque = Buffer.alloc(BLOQUE_DE_LECTURA);
+    // Un carácter de varios bytes puede quedar cortado entre dos bloques: el decodificador lo guarda para el siguiente.
+    const decodificador = new StringDecoder('utf8');
+    let resto = '';
+    for (;;) {
+      const leidos = fs.readSync(descriptor, bloque, 0, BLOQUE_DE_LECTURA, null);
+      if (leidos === 0) break;
+      const lineas = (resto + decodificador.write(bloque.subarray(0, leidos))).split('\n');
+      resto = lineas.pop() ?? '';
+      for (const linea of lineas) alLinea(linea);
+    }
+    resto += decodificador.end();
+    if (resto !== '') alLinea(resto);
+  } finally {
+    fs.closeSync(descriptor);
+  }
+}
 
 function leerSiExiste(ruta, leer) {
   return fs.existsSync(ruta) ? leer(fs.readFileSync(ruta, 'utf8')) : null;
@@ -43,6 +73,18 @@ export function generarInforme(carpeta) {
   );
   const postgres = leerSiExiste(path.join(carpeta, 'postgres.jsonl'), (texto) => resumirPostgres(leerJsonl(texto)));
   const verificacion = leerSiExiste(path.join(carpeta, 'verificacion.json'), JSON.parse);
+  // Las latencias que vio el servidor (`api.log`), para compararlas con las de k6 (cliente). Sin el registro (una carpeta antigua), no hay tabla.
+  const servidor = (() => {
+    const ruta = path.join(carpeta, 'api.log');
+    if (!fs.existsSync(ruta)) return null;
+    const acumulador = acumuladorDeApiLog(parametros.ventanaDeK6 ?? undefined, parametros.escenario);
+    try {
+      leerPorLineas(ruta, (linea) => acumulador.agregar(linea));
+    } catch {
+      return null;
+    }
+    return acumulador.resumen();
+  })();
   // La resistencia compara los últimos minutos con los del principio (criterio 38).
   let crecimiento = null;
   if (parametros.escenario === 'resistencia' && parametros.ventanaDeK6) {
@@ -61,6 +103,7 @@ export function generarInforme(carpeta) {
     proceso,
     postgres,
     verificacion,
+    servidor,
     metas,
     usaSubidas: parametros.usaSubidas === true,
   });
