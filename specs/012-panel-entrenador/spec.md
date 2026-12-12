@@ -344,7 +344,7 @@ Para documentar en `docs/arquitectura.md` (criterio 28):
 
 - Evaluaciones, nivel por estilo y recomendar cambio de nivel (013, HU-21); fotos y videos (014, HU-22); pagos recibidos
   (019, HU-39); asistencia del propio entrenador (Fase 3, HU-16, D-02).
-- Registrar la asistencia de su clase o ver quién marcó hoy (DR-5 y DR-7): la matriz no le da `REGISTRAR_ASISTENCIA`, y el
+- Registrar la asistencia de su clase (DR-5) o ver quién marcó hoy (DR-7, cambiada por P16 en la 025b: ver su nota): la matriz no le da `REGISTRAR_ASISTENCIA`, y el
   reporte de asistencia por clase (R4) es de la Fase 3.
 - Recuperaciones, días de cierre y asistencias en otro horario en el horario del entrenador (017, 018 y 020; HU-41: «el
   entrenador también la ve en el suyo»).
@@ -432,6 +432,9 @@ Decisiones del responsable. Bryan aprobó la propuesta de cada pregunta el 29/11
 - **DR-7 (pregunta P7). Quién llegó hoy.** **Decidido por Bryan el 29/11/2026 (la propuesta):** la lista de la clase no
   dice quién marcó asistencia hoy; eso es el reporte R4 de la Fase 3. Alternativa descartada: mostrar en la lista de la
   clase de hoy «Llegó 18:05», «Tarde» o «Aún no». _(«Fuera de alcance».)_
+  **Nota (cambio por P16):** desde la 025b, el entrenador ve quién llegó hoy a sus clases, con la hora de llegada, en
+  `GET /api/mi-horario/asistencia-de-hoy` (criterios 32 a 38 de [`specs/025-lista-alumnos/spec.md`](../025-lista-alumnos/spec.md)).
+  P16 de Bryan (10/12/2026) cambia esta DR-7; `GET /api/mi-horario` no cambia. La decisión de arriba queda como historia.
 - **DR-8 (pregunta P8). Registro de quién mira una ficha.** **Decidido por Bryan el 29/11/2026 (la propuesta):** no se
   registra; la auditoría es de escrituras (RN-22). Alternativa descartada: registrar cada consulta de una ficha con datos
   médicos (quién y cuándo), como evidencia para la Ley 29733, con una escritura en cada lectura. _(«Fuera de alcance» y

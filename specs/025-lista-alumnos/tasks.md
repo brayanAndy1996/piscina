@@ -75,10 +75,10 @@ unida. Ninguna tarea empieza antes de que Bryan apruebe la spec y responda P-1 a
 
 ### Pruebas protegidas (antes del código)
 
-- [ ] T18 · test-writer · Prueba protegida de contratos (mismo archivo de T1, sección 025b): `claseId` y `mes` (y `mes`
+- [x] T18 · test-writer · Prueba protegida de contratos (mismo archivo de T1, sección 025b): `claseId` y `mes` (y `mes`
   sin `claseId`, 400), claves exactas de `clasesDeLaListaSchema` y `asistenciaDeHoySchema` (`horaLlegada` nula si y solo
   si no es `PUNTUAL` ni `TARDE`) (criterios 25, 27, 29, 33).
-- [ ] T19 · test-writer · Pruebas protegidas de integración:
+- [x] T19 · test-writer · Pruebas protegidas de integración:
   - `backend/test/integracion/lista-alumnos/por-clase.test.ts`: población (pagados, reserva de 24 horas, Yape en
     verificación, cliente, inactivo; no cancelada, vencida, de otro mes, agendada ni autorizada), `total` igual al de
     `GET /api/alumnos/clases` (criterio 25); bordes de la reserva y del mes con `TZ=Asia/Tokyo` (criterio 26); clase de B,
@@ -86,39 +86,39 @@ unida. Ninguna tarea empieza antes de que Bryan apruebe la spec y responda P-1 a
   - `backend/test/integracion/panel-entrenador/asistencia-de-hoy.test.ts`: permisos e ids ignorados (criterio 32);
     contenido, misma población que `GET /api/mi-horario`, falta cubierta, asistencia en otra clase (criterio 33); E1 y
     E2, reasignación, persona en dos academias, RLS (criterio 34); rutas del personal en 403 y solo lectura (criterio 35).
-- [ ] T20 · tester · Confirmar que T18 y T19 fallan por la razón esperada. Commit «Pruebas protegidas (025b): alumnos de
+- [x] T20 · tester · Confirmar que T18 y T19 fallan por la razón esperada. Commit «Pruebas protegidas (025b): alumnos de
   una clase y asistencia de hoy (en rojo)».
 
 ### Implementación
 
-- [ ] T21 · backend · Contratos de la 025b (`claseId`, `mes`, `clasesDeLaListaSchema`, `asistenciaDeHoySchema`) con
+- [x] T21 · backend · Contratos de la 025b (`claseId`, `mes`, `clasesDeLaListaSchema`, `asistenciaDeHoySchema`) con
   pruebas no protegidas (criterios 25, 27, 29, 33).
-- [ ] T22 · backend · `leerMatriculasQueOcupan` en `matriculas/ocupacion.ts` compartiendo el fragmento SQL con
+- [x] T22 · backend · `leerMatriculasQueOcupan` en `matriculas/ocupacion.ts` compartiendo el fragmento SQL con
   `contarMatriculasQueOcupan` (las pruebas de la 005, 018b y 020 pasan sin tocarlas); rama con clase en
   `ListaDeAlumnosService`; `ClasesDeLaListaService` y `@Get('clases')` (criterios 25 a 29; DT-7, DT-8).
-- [ ] T23 · backend · `AsistenciaDeHoyService` y `@Get('asistencia-de-hoy')` en `mi-horario.controller.ts` (criterios 32
+- [x] T23 · backend · `AsistenciaDeHoyService` y `@Get('asistencia-de-hoy')` en `mi-horario.controller.ts` (criterios 32
   a 37; DT-9, DT-10).
-- [ ] T24 · backend · Pruebas de integración no protegidas: filtros con la clase (27), `GET /api/alumnos/clases` (29),
+- [x] T24 · backend · Pruebas de integración no protegidas: filtros con la clase (27), `GET /api/alumnos/clases` (29),
   bordes de Lima del entrenador (36), `GET /api/mi-horario` intacto (37). Correr solo `lista-alumnos/`,
   `panel-entrenador/`, `planes-clases/` y `ocupacion` mientras se trabaja.
-- [ ] T25 · frontend · Filtro «Clase», cabecera, «Mes en curso / Mes siguiente», insignia «Pago pendiente» y filas de
+- [x] T25 · frontend · Filtro «Clase», cabecera, «Mes en curso / Mes siguiente», insignia «Pago pendiente» y filas de
   cliente en `/panel/alumnos` (criterio 30; P-1).
-- [ ] T26 · frontend · «Ver alumnos (N)» en `GrillaSemanal.tsx` (fuera del botón) y el texto de ayuda de P-3 en
+- [x] T26 · frontend · «Ver alumnos (N)» en `GrillaSemanal.tsx` (fuera del botón) y el texto de ayuda de P-3 en
   `PaginaClases.tsx`; las pruebas de `Clases.test.tsx` y la E2E de diseño de Clases siguen pasando (criterio 31).
-- [ ] T27 · frontend · `useAsistenciaDeHoy` y la asistencia en `ListaDeLaClase.tsx` para las clases de hoy (en «Hoy» y en
+- [x] T27 · frontend · `useAsistenciaDeHoy` y la asistencia en `ListaDeLaClase.tsx` para las clases de hoy (en «Hoy» y en
   «Semana»), «Actualizar» y el aviso de error; comentario de DR-7 actualizado (criterio 38; P-5).
-- [ ] T28 · frontend · Pruebas de componentes de los criterios 30, 31 y 38 y la E2E del criterio 39 (con la semilla de
+- [x] T28 · frontend · Pruebas de componentes de los criterios 30, 31 y 38 y la E2E del criterio 39 (con la semilla de
   la inscripción con Yape en verificación).
 
 ### Ataque, revisión y cierre
 
-- [ ] T29 · adversarial · Ataque de los criterios 25, 26, 28 y 32 a 35: reservas en el instante de vencer, Yape aprobado
+- [x] T29 · adversarial · Ataque de los criterios 25, 26, 28 y 32 a 35: reservas en el instante de vencer, Yape aprobado
   o rechazado entre dos lecturas, cambio de mes y diciembre a enero, `claseId` de otra academia o de otro entrenador,
   entrenador con ids en la dirección o en cabeceras, alumno en clases de dos entrenadores, reasignación, la clase de 19:00
   a 20:00 y el domingo a medianoche. Máximo 3 rondas (D-31); `rondas.md`.
-- [ ] T30 · revisor y tester (a la vez) · `git diff` de protegidas antes; revisión; suite completa, lint, formato y tipos
+- [x] T30 · revisor y tester (a la vez) · `git diff` de protegidas antes; revisión; suite completa, lint, formato y tipos
   (criterios 25 a 40).
-- [ ] T31 · documentador · Guía de uso, guía local y `docs/arquitectura.md` (criterio 40; DR-7 de 012 cambiada por P16);
+- [x] T31 · documentador · Guía de uso, guía local y `docs/arquitectura.md` (criterio 40; DR-7 de 012 cambiada por P16);
   marcar las tareas; nota de la 025 en `specs/backlog.md`.
 
 ## Solo ruta crítica
@@ -126,6 +126,6 @@ unida. Ninguna tarea empieza antes de que Bryan apruebe la spec y responda P-1 a
 - [x] 025a: pruebas escritas por test-writer y confirmadas en rojo (T1 a T4)
 - [x] 025a: pruebas en verde tras la implementación
 - [x] 025a: ataque adversarial sin fallas críticas ni altas abiertas (T15)
-- [ ] 025b: pruebas escritas por test-writer y confirmadas en rojo (T18 a T20)
-- [ ] 025b: pruebas en verde tras la implementación
-- [ ] 025b: ataque adversarial sin fallas críticas ni altas abiertas (T29)
+- [x] 025b: pruebas escritas por test-writer y confirmadas en rojo (T18 a T20)
+- [x] 025b: pruebas en verde tras la implementación
+- [x] 025b: ataque adversarial sin fallas críticas ni altas abiertas (T29)
