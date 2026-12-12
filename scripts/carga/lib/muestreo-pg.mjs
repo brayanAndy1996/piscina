@@ -1,8 +1,10 @@
 // El muestreo de PostgreSQL durante una corrida (spec 026, criterio 25, DT-8): cada 2 segundos, con el dueño de la base de carga, las
 // conexiones por usuario y estado, los bloqueos en espera, los `deadlocks`, `xact_commit` y `xact_rollback`; al inicio y al final, el tamaño
-// de la base; y, si `pg_stat_statements` está disponible, las 10 consultas con más tiempo total (sin parámetros). Escribe un JSON por línea.
+// de la base; y, si `pg_stat_statements` está disponible, las 10 consultas con más tiempo total (sin parámetros). Escribe un JSON por línea. Además, solo en Linux y con
+// PostgreSQL en este equipo, la memoria (PSS) y la CPU de sus procesos (`recursos-pg.mjs`); en los demás casos el informe dice «no disponible» y por qué.
 import fs from 'node:fs';
 import pg from 'pg';
+import { prepararLaMedicion } from './recursos-pg.mjs';
 
 const INTERVALO_POR_DEFECTO_MS = 2000;
 
@@ -76,6 +78,31 @@ export async function iniciarMuestreo({ carga, archivo, intervaloMs = INTERVALO_
     estadisticasDisponibles = false;
   }
 
+  // La memoria y la CPU de los procesos de PostgreSQL, si se pueden leer de `/proc` (solo Linux y con el servidor en este equipo).
+  let recursos;
+  try {
+    const r = await cliente.query(
+      `SELECT pg_catalog.pg_backend_pid() AS pid, (extract(epoch FROM pg_catalog.pg_postmaster_start_time()) * 1000)::bigint AS inicio`,
+    );
+    recursos = prepararLaMedicion({
+      plataforma: process.platform,
+      host: carga.host,
+      pidDelBackend: Number(r.rows[0].pid),
+      inicioDelServidorMs: Number(r.rows[0].inicio),
+    });
+  } catch {
+    recursos = { disponible: false, motivo: 'no se pudo leer el arranque del servidor' };
+  }
+  const recursosDelSistema = recursos.disponible
+    ? {
+        disponible: true,
+        pss: recursos.pss,
+        motivoDeLaPss: recursos.pss
+          ? null
+          : 'sin permiso para leer la memoria de los procesos de PostgreSQL (corren con otro usuario)',
+      }
+    : { disponible: false, pss: false, motivo: recursos.motivo };
+
   // Sin `pg_read_all_stats` el dueño no ve el estado de las conexiones de otros roles (la API usa `aquagestion_app`): el informe lo dice.
   try {
     const r = await cliente.query(`SELECT pg_catalog.pg_has_role(current_user, 'pg_read_all_stats', 'member') AS ve`);
@@ -83,9 +110,15 @@ export async function iniciarMuestreo({ carga, archivo, intervaloMs = INTERVALO_
       tipo: 'capacidades',
       veEstados: r.rows[0].ve === true,
       estadisticasDeConsultas: estadisticasDisponibles,
+      recursosDelSistema,
     });
   } catch {
-    escribir({ tipo: 'capacidades', veEstados: false, estadisticasDeConsultas: estadisticasDisponibles });
+    escribir({
+      tipo: 'capacidades',
+      veEstados: false,
+      estadisticasDeConsultas: estadisticasDisponibles,
+      recursosDelSistema,
+    });
   }
 
   const tamano = async (momento) => {
@@ -120,6 +153,11 @@ export async function iniciarMuestreo({ carga, archivo, intervaloMs = INTERVALO_
         xactCommit: Number(base.rows[0]?.commits ?? 0),
         xactRollback: Number(base.rows[0]?.rollbacks ?? 0),
       });
+      if (recursos.disponible) {
+        const t = Date.now();
+        const { procesos, pssKb, cpuPct } = recursos.medidor.muestrear(t);
+        escribir({ tipo: 'recursos', t, procesos, pssKb, cpuPct });
+      }
     } catch (error) {
       escribir({
         tipo: 'error',

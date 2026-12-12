@@ -9,6 +9,18 @@ import { textoDeLaCorridaSinQr } from '../../carga/correr.mjs';
 import { iteracionesPedidas } from '../../carga/k6/lib/reparto.js';
 import { avisosDeLasCorridas } from '../../carga/lib/dimensionamiento.mjs';
 import { motivoDeCorridaSinQr } from '../../carga/lib/hora.mjs';
+import {
+  analizarStat,
+  arranqueDelProcesoMs,
+  crearMedidorDeProcesos,
+  LECTOR_DEL_SISTEMA,
+  leerBtime,
+  leerPss,
+  localizarElPostmaster,
+  prepararLaMedicion,
+  servidorLocal,
+  TICS_POR_SEGUNDO,
+} from '../../carga/lib/recursos-pg.mjs';
 import * as perfiles from '../../carga/lib/perfiles.mjs';
 import * as corte from '../../carga/lib/corte.mjs';
 import {
@@ -17,6 +29,7 @@ import {
   avisosDeLaCorrida,
   motivoDelQrSinVerificar,
   qrLimitadoPorElTope,
+  resumirPostgres,
   clasificarRuta,
   CODIGO_CUMPLE,
   datosProhibidos,
@@ -559,5 +572,288 @@ describe('8: el QR no verificado dice cuál de los tres motivos fue', () => {
     const sinMotivo = avisosDeLasCorridas({ subidas: { metaDelQr: 'no verificada' } })[0];
     expect(sinMotivo).toContain('que el QR de hoy ya estuviera gastado');
     expect(sinMotivo).not.toContain('no había una clase en curso con tiempo');
+  });
+});
+
+describe('5: memoria (PSS) y CPU de PostgreSQL, solo donde se pueden leer de /proc', () => {
+  // `/proc/<pid>/stat`: pid (comm) estado ppid pgrp session tty tpgid flags minflt cminflt majflt cmajflt utime stime cutime cstime prioridad nice hilos itrealvalue starttime ...
+  const stat = (pid, comm, ppid, utime, stime, starttime) =>
+    `${pid} (${comm}) S ${ppid} 1 1 0 -1 4194560 100 0 0 0 ${utime} ${stime} 0 0 20 0 1 0 ${starttime} 1000000 500 18446744073709551615`;
+  const smaps = (kb) =>
+    `00400000-7fff00000000 ---p 00000000 00:00 0 [rollup]\nRss: ${kb * 2} kB\nPss: ${kb} kB\nPss_Anon: 10 kB\n`;
+
+  /** Un /proc inventado: `archivos` por ruta; `listar` da los números de las carpetas de procesos. */
+  const lectorDe = (archivos) => ({
+    leer: (ruta) => archivos[ruta] ?? null,
+    listar: () => [...new Set(Object.keys(archivos).map((r) => r.split('/')[2]))],
+  });
+  // El sistema arrancó en el segundo 1000; el postmaster (100) en el tic 500000 (5 000 s después).
+  const BTIME = 1_000_000;
+  const ARRANQUE = BTIME * 1000 + 5_000_000;
+  const procfs = (extra = {}) => ({
+    '/proc/stat': `cpu  1 2 3\nbtime ${BTIME}\n`,
+    '/proc/100/stat': stat(100, 'postgres', 1, 50, 10, 500_000),
+    '/proc/101/stat': stat(101, 'postgres', 100, 200, 100, 500_100),
+    '/proc/102/stat': stat(102, 'postgres', 100, 100, 0, 500_200),
+    '/proc/555/stat': stat(555, 'node', 1, 9999, 9999, 400_000),
+    '/proc/100/smaps_rollup': smaps(30_000),
+    '/proc/101/smaps_rollup': smaps(8000),
+    '/proc/102/smaps_rollup': smaps(2000),
+    '/proc/555/smaps_rollup': smaps(900_000),
+    ...extra,
+  });
+
+  describe('lecturas puras de /proc', () => {
+    it('analizarStat lee el nombre con espacios y paréntesis y los campos que importan', () => {
+      expect(analizarStat(stat(7, 'postgres', 1, 12, 3, 99))).toEqual({
+        pid: 7,
+        comm: 'postgres',
+        ppid: 1,
+        utime: 12,
+        stime: 3,
+        starttime: 99,
+      });
+      expect(analizarStat(stat(8, 'raro (x) y', 4, 1, 2, 3))).toMatchObject({
+        pid: 8,
+        comm: 'raro (x) y',
+        ppid: 4,
+        utime: 1,
+      });
+      expect(analizarStat(null)).toBeNull();
+      expect(analizarStat('basura')).toBeNull();
+    });
+
+    it('leerPss y leerBtime', () => {
+      expect(leerPss(smaps(1234))).toBe(1234);
+      expect(leerPss(null)).toBeNull();
+      expect(leerPss('Rss: 5 kB\n')).toBeNull();
+      expect(leerBtime('cpu 1\nbtime 1797094027\nprocesses 4')).toBe(1_797_094_027);
+      expect(leerBtime('cpu 1')).toBeNull();
+      expect(arranqueDelProcesoMs(500, 1000)).toBe(1000 * 1000 + 5000);
+    });
+
+    it('con el /proc real de Linux, analizarStat entiende el proceso actual', () => {
+      if (process.platform !== 'linux') return;
+      const propio = analizarStat(LECTOR_DEL_SISTEMA.leer('/proc/self/stat'));
+      expect(propio?.pid).toBe(process.pid);
+      expect(propio?.ppid).toBe(process.ppid);
+      expect(typeof leerBtime(LECTOR_DEL_SISTEMA.leer('/proc/stat'))).toBe('number');
+    });
+
+    it('solo el loopback es un servidor de este equipo', () => {
+      for (const h of ['127.0.0.1', 'localhost', '::1', '127.0.1.1', 'LOCALHOST']) expect(servidorLocal(h)).toBe(true);
+      for (const h of ['db.ejemplo.test', '10.0.0.5', '192.168.1.2', '', undefined])
+        expect(servidorLocal(h)).toBe(false);
+    });
+  });
+
+  describe('localizar el postmaster', () => {
+    it('lo halla desde el backend de la conexión del muestreo si el arranque coincide con el de PostgreSQL', () => {
+      const lector = lectorDe(procfs());
+      expect(localizarElPostmaster({ pidDelBackend: 101, inicioDelServidorMs: ARRANQUE + 800, lector })).toBe(100);
+    });
+
+    it('no confunde el PID de un contenedor: otro arranque, otro nombre o un proceso que no existe dan null', () => {
+      const lector = lectorDe(procfs());
+      expect(localizarElPostmaster({ pidDelBackend: 101, inicioDelServidorMs: ARRANQUE + 60_000, lector })).toBeNull();
+      expect(localizarElPostmaster({ pidDelBackend: 555, inicioDelServidorMs: ARRANQUE, lector })).toBeNull();
+      expect(localizarElPostmaster({ pidDelBackend: 999, inicioDelServidorMs: ARRANQUE, lector })).toBeNull();
+      const sinBtime = lectorDe({ ...procfs(), '/proc/stat': 'cpu 1\n' });
+      expect(localizarElPostmaster({ pidDelBackend: 101, inicioDelServidorMs: ARRANQUE, lector: sinBtime })).toBeNull();
+    });
+  });
+
+  describe('el medidor', () => {
+    it('suma el PSS del postmaster y de sus hijos, y no cuenta los demás procesos', () => {
+      const m = crearMedidorDeProcesos({ postmaster: 100, lector: lectorDe(procfs()) });
+      expect(m.muestrear(1000)).toEqual({ procesos: 3, pssKb: 40_000, cpuPct: null });
+    });
+
+    it('la CPU es el consumo entre dos muestras de todos los procesos, en % de un núcleo', () => {
+      let archivos = procfs();
+      const m = crearMedidorDeProcesos({
+        postmaster: 100,
+        lector: { leer: (r) => archivos[r] ?? null, listar: () => ['100', '101', '102', '103', '555'] },
+      });
+      m.muestrear(0);
+      // 2 s después: +100 tics en el proceso 101 y +50 en el 102 (1,5 s de CPU), y nace el 103 con 20 tics (0,2 s): 1,7 s en 2 s = 85 %.
+      archivos = procfs({
+        '/proc/101/stat': stat(101, 'postgres', 100, 250, 150, 500_100),
+        '/proc/102/stat': stat(102, 'postgres', 100, 150, 0, 500_200),
+        '/proc/103/stat': stat(103, 'postgres', 100, 15, 5, 509_000),
+      });
+      expect(TICS_POR_SEGUNDO).toBe(100);
+      expect(m.muestrear(2000)).toMatchObject({ procesos: 4, cpuPct: 85 });
+    });
+
+    it('sin permiso para el smaps_rollup, la memoria es null y la CPU se mide igual', () => {
+      const archivos = procfs();
+      for (const pid of [100, 101, 102]) delete archivos[`/proc/${pid}/smaps_rollup`];
+      const m = crearMedidorDeProcesos({ postmaster: 100, lector: lectorDe(archivos) });
+      expect(m.muestrear(0)).toMatchObject({ procesos: 3, pssKb: null });
+      expect(m.muestrear(2000).cpuPct).toBe(0);
+    });
+  });
+
+  describe('prepararLaMedicion: no rompe en Windows ni en Mac', () => {
+    const datos = { host: '127.0.0.1', pidDelBackend: 101, inicioDelServidorMs: ARRANQUE, lector: lectorDe(procfs()) };
+
+    it.each(['win32', 'darwin', 'freebsd'])('en %s dice que no está disponible y no toca /proc', (plataforma) => {
+      const leer = vi.fn(() => null);
+      const r = prepararLaMedicion({ ...datos, plataforma, lector: { leer, listar: () => [] } });
+      expect(r.disponible).toBe(false);
+      expect(r.motivo).toContain('solo se mide en Linux');
+      expect(leer).not.toHaveBeenCalled();
+    });
+
+    it('en Linux con PostgreSQL en otra máquina o en un contenedor, tampoco', () => {
+      expect(prepararLaMedicion({ ...datos, plataforma: 'linux', host: 'db.ejemplo.test' })).toMatchObject({
+        disponible: false,
+        motivo: 'PostgreSQL no corre en este equipo',
+      });
+      const r = prepararLaMedicion({ ...datos, plataforma: 'linux', inicioDelServidorMs: ARRANQUE + 99_999 });
+      expect(r.disponible).toBe(false);
+      expect(r.motivo).toContain('no se encontró el proceso de PostgreSQL');
+    });
+
+    it('en Linux con PostgreSQL local sí, e indica si la memoria se puede leer', () => {
+      const r = prepararLaMedicion({ ...datos, plataforma: 'linux' });
+      expect(r).toMatchObject({ disponible: true, pss: true });
+      expect(r.medidor.muestrear(0).pssKb).toBe(40_000);
+      const archivos = procfs();
+      delete archivos['/proc/100/smaps_rollup'];
+      delete archivos['/proc/101/smaps_rollup'];
+      delete archivos['/proc/102/smaps_rollup'];
+      expect(prepararLaMedicion({ ...datos, plataforma: 'linux', lector: lectorDe(archivos) })).toMatchObject({
+        disponible: true,
+        pss: false,
+      });
+    });
+
+    it('ningún motivo lleva rutas, direcciones ni el nombre del equipo', () => {
+      const motivos = [
+        prepararLaMedicion({ ...datos, plataforma: 'win32' }).motivo,
+        prepararLaMedicion({ ...datos, plataforma: 'linux', host: 'db.ejemplo.test' }).motivo,
+        prepararLaMedicion({ ...datos, plataforma: 'linux', inicioDelServidorMs: 1 }).motivo,
+      ];
+      for (const m of motivos) expect(datosProhibidos(m)).toEqual([]);
+    });
+  });
+
+  describe('el informe', () => {
+    const muestra = (t, total = 5) => ({
+      tipo: 'muestra',
+      t,
+      conexiones: {},
+      total,
+      bloqueosEnEspera: 0,
+      deadlocks: 0,
+      xactCommit: t,
+      xactRollback: 0,
+    });
+    const lineas = (extra) => [
+      { tipo: 'tamano', momento: 'inicio', bytes: 1048576 },
+      muestra(1000),
+      muestra(3000),
+      ...extra,
+    ];
+
+    it('resume la PSS máxima y la CPU media y máxima, con la capacidad que anotó el muestreo', () => {
+      const r = resumirPostgres(
+        lineas([
+          { tipo: 'capacidades', veEstados: true, recursosDelSistema: { disponible: true, pss: true } },
+          { tipo: 'recursos', t: 1000, procesos: 5, pssKb: 400_000, cpuPct: null },
+          { tipo: 'recursos', t: 3000, procesos: 7, pssKb: 409_600, cpuPct: 80 },
+          { tipo: 'recursos', t: 5000, procesos: 6, pssKb: 405_000, cpuPct: 120.5 },
+        ]),
+      ).recursos;
+      expect(r).toMatchObject({
+        disponible: true,
+        pssDisponible: true,
+        procesosMaximos: 7,
+        pssMaximoMb: 400,
+        cpuMediaPct: 100.3,
+        cpuMaximaPct: 120.5,
+      });
+    });
+
+    it('en Windows o Mac (sin lecturas) lo dice, con el motivo; una corrida antigua dice que no se midió', () => {
+      const win = resumirPostgres(
+        lineas([
+          {
+            tipo: 'capacidades',
+            veEstados: true,
+            recursosDelSistema: {
+              disponible: false,
+              pss: false,
+              motivo: 'solo se mide en Linux (en Windows y en Mac PostgreSQL suele correr en Docker)',
+            },
+          },
+        ]),
+      ).recursos;
+      expect(win).toMatchObject({ disponible: false, pssDisponible: false, cpuMediaPct: null });
+      expect(win.motivo).toContain('solo se mide en Linux');
+      const vieja = resumirPostgres(lineas([{ tipo: 'capacidades', veEstados: true }])).recursos;
+      expect(vieja.motivo).toContain('versión anterior del arnés');
+    });
+
+    it('con la CPU medida pero sin permiso para la memoria, da la CPU y dice por qué falta la memoria', () => {
+      const r = resumirPostgres(
+        lineas([
+          {
+            tipo: 'capacidades',
+            veEstados: true,
+            recursosDelSistema: {
+              disponible: true,
+              pss: false,
+              motivoDeLaPss: 'sin permiso para leer la memoria de los procesos de PostgreSQL (corren con otro usuario)',
+            },
+          },
+          { tipo: 'recursos', t: 3000, procesos: 7, pssKb: null, cpuPct: 50 },
+        ]),
+      ).recursos;
+      expect(r).toMatchObject({ disponible: true, pssDisponible: false, cpuMediaPct: 50 });
+      expect(r.motivoDeLaPss).toContain('sin permiso');
+    });
+
+    it('el informe muestra las dos filas, con la cifra o con «no disponible: motivo», sin datos prohibidos', () => {
+      const conDatos = armar(
+        {},
+        {},
+        {
+          postgres: resumirPostgres(
+            lineas([
+              { tipo: 'capacidades', veEstados: true, recursosDelSistema: { disponible: true, pss: true } },
+              { tipo: 'recursos', t: 3000, procesos: 7, pssKb: 409_600, cpuPct: 80 },
+            ]),
+          ),
+        },
+      );
+      expect(conDatos.markdown).toContain('| Memoria de PostgreSQL, PSS máxima (MB) | 400 |');
+      expect(conDatos.markdown).toContain('| CPU de PostgreSQL, media y máxima (% de un núcleo) | 80 y 80 |');
+      expect(datosProhibidos(conDatos.markdown)).toEqual([]);
+      const sin = armar(
+        {},
+        {},
+        {
+          postgres: resumirPostgres(
+            lineas([
+              {
+                tipo: 'capacidades',
+                veEstados: true,
+                recursosDelSistema: { disponible: false, pss: false, motivo: 'solo se mide en Linux' },
+              },
+            ]),
+          ),
+        },
+      );
+      expect(sin.markdown).toContain(
+        '| Memoria de PostgreSQL, PSS máxima (MB) | no disponible: solo se mide en Linux |',
+      );
+      expect(sin.markdown).toContain(
+        '| CPU de PostgreSQL, media y máxima (% de un núcleo) | no disponible: solo se mide en Linux |',
+      );
+      expect(sin.json.postgres.recursos.disponible).toBe(false);
+    });
   });
 });

@@ -127,6 +127,46 @@ export function resumirPostgres(lineas) {
     tamanoFinalMb: tamano('fin') === undefined ? null : redondear(tamano('fin') / MB),
     estadisticasDeConsultas: consultas?.disponible === true,
     consultasMasPesadas: consultas?.top ?? [],
+    recursos: resumirRecursosDePostgres(lineas),
+  };
+}
+
+/**
+ * La memoria (PSS) y la CPU de los procesos de PostgreSQL de una corrida (`tipo: 'recursos'` del muestreo). Siempre devuelve algo: sin la línea de capacidades (una
+ * corrida de antes de la 026c) dice que no se midió, y si no se pudo medir (Windows, Mac, PostgreSQL en Docker, sin permiso) da el motivo.
+ * @returns {{ disponible: boolean, motivo: string | null, pssDisponible: boolean, motivoDeLaPss: string | null, muestras: number, procesosMaximos: number | null,
+ *   pssMaximoMb: number | null, cpuMediaPct: number | null, cpuMaximaPct: number | null }}
+ */
+export function resumirRecursosDePostgres(lineas) {
+  const capacidades = lineas.find((l) => l.tipo === 'capacidades')?.recursosDelSistema;
+  const vacio = {
+    disponible: false,
+    motivo: null,
+    pssDisponible: false,
+    motivoDeLaPss: null,
+    muestras: 0,
+    procesosMaximos: null,
+    pssMaximoMb: null,
+    cpuMediaPct: null,
+    cpuMaximaPct: null,
+  };
+  if (!capacidades) return { ...vacio, motivo: 'no se midió en esta corrida (es de una versión anterior del arnés)' };
+  if (capacidades.disponible !== true) {
+    return { ...vacio, motivo: capacidades.motivo ?? 'no disponible' };
+  }
+  const muestras = lineas.filter((l) => l.tipo === 'recursos');
+  const conPss = muestras.filter((m) => typeof m.pssKb === 'number');
+  const cpu = muestras.map((m) => m.cpuPct).filter((c) => typeof c === 'number');
+  return {
+    disponible: muestras.length > 0,
+    motivo: muestras.length > 0 ? null : 'el muestreo no dejó ninguna lectura de los procesos',
+    pssDisponible: conPss.length > 0,
+    motivoDeLaPss: conPss.length > 0 ? null : (capacidades.motivoDeLaPss ?? 'no se pudo leer'),
+    muestras: muestras.length,
+    procesosMaximos: muestras.length > 0 ? Math.max(...muestras.map((m) => m.procesos ?? 0)) : null,
+    pssMaximoMb: conPss.length > 0 ? redondear(Math.max(...conPss.map((m) => m.pssKb)) / 1024) : null,
+    cpuMediaPct: cpu.length > 0 ? redondear(cpu.reduce((a, b) => a + b, 0) / cpu.length) : null,
+    cpuMaximaPct: cpu.length > 0 ? redondear(Math.max(...cpu)) : null,
   };
 }
 
@@ -988,6 +1028,25 @@ export function avisosDeLaCorrida(k6, qrLimitado = qrLimitadoPorElTope(k6)) {
   return avisos;
 }
 
+/** Las filas de la memoria y la CPU de PostgreSQL de la tabla de PostgreSQL (o por qué no hay). */
+export function filasDeRecursosDePostgres(recursos) {
+  if (!recursos) return [];
+  const noDisponible = (motivo) => `no disponible: ${motivo ?? 'sin dato'}`;
+  return [
+    [
+      'Memoria de PostgreSQL, PSS máxima (MB)',
+      recursos.pssDisponible ? recursos.pssMaximoMb : noDisponible(recursos.motivo ?? recursos.motivoDeLaPss),
+    ],
+    [
+      'CPU de PostgreSQL, media y máxima (% de un núcleo)',
+      recursos.cpuMediaPct !== null
+        ? `${recursos.cpuMediaPct} y ${recursos.cpuMaximaPct}`
+        : noDisponible(recursos.motivo),
+    ],
+    ...(recursos.disponible ? [['Procesos de PostgreSQL (máximo)', recursos.procesosMaximos]] : []),
+  ];
+}
+
 /**
  * Arma el informe.
  * @param {{
@@ -1387,6 +1446,7 @@ export function armarInforme(entrada) {
           ['Transacciones revertidas', postgres.transaccionesRevertidas],
           ['Tamaño de la base al inicio (MB)', numero(postgres.tamanoInicialMb)],
           ['Tamaño de la base al final (MB)', numero(postgres.tamanoFinalMb)],
+          ...filasDeRecursosDePostgres(postgres.recursos),
         ],
       ),
       '',
