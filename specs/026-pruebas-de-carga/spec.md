@@ -237,8 +237,8 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
     - el QR solo se observa: no tiene `threshold` con corte en k6, y el informe lo juzga si el escalón tiene muestras
       suficientes (DT-37), porque su carga está topada por los alumnos de la franja y no crece con el escalón.
 
-    Los umbrales con corte de cada escalón empiezan a evaluarse 30 s después del inicio de ese escalón (su
-    calentamiento), no del inicio de la corrida (DT-44).
+    Los umbrales con corte de cada escalón empiezan a evaluarse unos 30 s después del inicio de ese escalón (su
+    calentamiento; «unos» porque k6 cuenta también el `setup`, de unos 2 s), no del inicio de la corrida (DT-44).
 
     **QR opcional (DT-43 y DT-45).** `mixto-pico`, `resistencia`, `estres` y `subidas` usan el QR solo si la franja pico
     está en curso, la siembra no gastó ya el QR de hoy y a la franja le quedan al menos la duración de la corrida más 2

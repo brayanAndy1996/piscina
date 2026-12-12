@@ -626,8 +626,21 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       [`informes/2026-12-11-026a-nube.md`](026-pruebas-de-carga/informes/2026-12-11-026a-nube.md). Guía:
       [`docs/guia-carga.md`](../docs/guia-carga.md). Falta repetir `qr-pico` en Windows con Docker (DR-9), que no
       bloquea la entrega.
-    - **026b** (resto de escenarios y recomendación de hosting): pendiente.
+    - **026b** (resto de escenarios y dimensionamiento): medida en la nube, con informe versionado:
+      [`informes/2026-12-12-026b-nube.md`](026-pruebas-de-carga/informes/2026-12-12-026b-nube.md). Cubre la carga mixta y
+      las subidas con 4 y con 2 núcleos, el estrés (capacidad ×40 con 4 núcleos y ×10 con 2), `misma-ip` y `tareas`.
+      Quedan por incluir las cifras de los demás escenarios, del barrido de pool e hilos y de la corrida de 3 academias,
+      y la corrida en Windows (T25). Hallazgos: H-4 (media propuesta; la parte del QR está por confirmar como alta;
+      Bryan decidió no abrir historia para limitar las imágenes en paralelo), H-5 (ver la 027) y H-6 (baja).
     - **026c** (repetición): pendiente. Se hace cuando la 021, la 022 y la 023 estén unidas a `main`.
+    - Decisión de Bryan (11/12): repetir con 5 000 y 10 000 alumnos cuando el sistema llegue a unos 3 000 alumnos reales.
+    - Deuda baja de la segunda revisión (no abre historia): (1) `qrCabeEnLaFranja` usa la duración de toda la corrida, no
+      la del flujo de QR: es conservadora a propósito (DT-45) y podría afinarse; (2) el aviso de QR no verificada dice «no
+      había una clase en curso con tiempo» y no distingue «clase sin tiempo suficiente» de «QR de hoy ya gastado»; (3)
+      `ESCALONES_DEL_ESTRES` tiene dos formas (un número en `perfiles.mjs` y una lista en `mixto.js` y `corte.mjs`); (4) en
+      `medir-tareas.ts` el límite de 200 filas cubre `SUBIENDO` y `ELIMINADA`, pero la limpieza procesa `ELIMINADA` y
+      `DESCARTADA`; (5) el aviso de menos de 100 muestras solo sale en el informe, no en la consola; (6) el rótulo «medidas
+      en el servidor» del informe es engañoso: las latencias son de k6, desde el cliente.
     Las fallas que encuentre abren historias aparte.
 - **027 · Límite de peticiones detrás del proxy.** RNF-03, RNF-04, HU-01, HU-05, D-05, D-21. Ruta crítica: autenticación
   (bloqueo tras intentos fallidos) y entradas públicas. Abierta por Bryan el 11/12/2026 a partir del plan de la 026.
@@ -638,6 +651,9 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   - Por especificar: cómo se confía en el proxy sin permitir que un cliente falsifique `X-Forwarded-For` (lista de
     proxies de confianza por configuración), qué clave usa el límite (IP real, y quizás academia o usuario) y qué pasa
     con varias instancias. Depende de la elección del hosting (D-21); la 026 aporta las cifras.
+  - Confirmada por la 026b (H-5, severidad alta propuesta): una misma IP deja pasar 10 de 30 ingresos por minuto y, con
+    `X-Forwarded-For` distintos, igual. Informe: [`026-pruebas-de-carga/informes/2026-12-12-026b-nube.md`](026-pruebas-de-carga/informes/2026-12-12-026b-nube.md).
+    No abre otra historia.
 
 ## Mejoras posteriores al MVP de recepción
 

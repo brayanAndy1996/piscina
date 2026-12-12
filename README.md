@@ -640,7 +640,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 | `npm run env:completar`                                                 | Agrega a `.env` las variables de `.env.example` que falten, sin cambiar las que ya tienes.                        |
 | `npm run plataforma:superadmin`                                         | Crea el superadmin de la plataforma o le restablece la clave, con `SUPERADMIN_CORREO`, `SUPERADMIN_NOMBRE` y `SUPERADMIN_CLAVE`. |
 | `npm run verificar:pruebas-protegidas`, `npm run verificar:sin-secretos` | Verificaciones del método y de seguridad del repositorio.                                                         |
-| `npm run carga:instalar-k6`, `npm run carga:preparar`, `npm run carga:correr`, `npm run carga:informe` | Pruebas de carga (026): instalan k6, preparan la base de carga (nunca la real), corren un escenario y escriben su informe. Guía en [`docs/guia-carga.md`](docs/guia-carga.md). |
+| `npm run carga:instalar-k6`, `npm run carga:preparar`, `npm run carga:correr`, `npm run carga:informe`, `npm run carga:dimensionar` | Pruebas de carga (026): instalan k6, preparan la base de carga (nunca la real), corren un escenario, escriben su informe y calculan el dimensionamiento del servidor. Guía en [`docs/guia-carga.md`](docs/guia-carga.md). |
 
 ## Cómo funciona
 
