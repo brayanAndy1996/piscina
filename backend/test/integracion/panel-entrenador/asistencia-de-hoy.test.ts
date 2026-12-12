@@ -52,6 +52,11 @@ describe('criterio 33: la asistencia de hoy de las clases del entrenador', () =>
   let sesiones: ReturnType<typeof sesionesDe012>;
   let temprana: ClaseDePrueba;
   const alumnos: Record<string, { alumnoId: string; matriculaId: string; dni: string }> = {};
+  const de = (clave: string): { alumnoId: string; matriculaId: string; dni: string } => {
+    const alumno = alumnos[clave];
+    if (!alumno) throw new Error(`Falta el alumno sembrado «${clave}»`);
+    return alumno;
+  };
   const excluidos: Record<string, { alumnoId: string; dni: string }> = {};
   let idCubierta = '';
 
@@ -81,34 +86,34 @@ describe('criterio 33: la asistencia de hoy de las clases del entrenador', () =>
       });
 
     await nuevo('puntual', 'PuntualHoyZq', 'Ana', [c1.id]);
-    await insertarAsistenciaDeLaClase(esc, alumnos['puntual'], c1.id, { hora: '18:04', estado: 'PUNTUAL' });
+    await insertarAsistenciaDeLaClase(esc, de('puntual'), c1.id, { hora: '18:04', estado: 'PUNTUAL' });
     await nuevo('tarde', 'TardeHoyZq', 'Beto', [c1.id]);
-    await insertarAsistenciaDeLaClase(esc, alumnos['tarde'], c1.id, { hora: '18:15', estado: 'TARDE' });
+    await insertarAsistenciaDeLaClase(esc, de('tarde'), c1.id, { hora: '18:15', estado: 'TARDE' });
     await nuevo('falta', 'FaltaHoyZq', 'Carla', [c1.id]);
-    await insertarFaltaDeLaClase(esc, alumnos['falta'], c1.id);
+    await insertarFaltaDeLaClase(esc, de('falta'), c1.id);
     await nuevo('sinRegistro', 'SinRegistroHoyZq', 'Dario', [c1.id]);
     await nuevo('llegaDespues', 'LlegaDespuesZq', 'Kira', [c1.id]);
     await nuevo('cubierta', 'FaltaCubiertaZq', 'Elena', [c1.id]);
-    idCubierta = await insertarAsistenciaDeLaClase(esc, alumnos['cubierta'], c1.id, {
+    idCubierta = await insertarAsistenciaDeLaClase(esc, de('cubierta'), c1.id, {
       hora: '18:20',
       estado: 'TARDE',
       posterior: true,
     });
-    await insertarFaltaDeLaClase(esc, alumnos['cubierta'], c1.id, { cubiertaPor: idCubierta });
+    await insertarFaltaDeLaClase(esc, de('cubierta'), c1.id, { cubiertaPor: idCubierta });
     // En dos clases del mismo entrenador hoy: asistió a la de las 18:00 y faltó a la de las 17:00.
     await nuevo('enDosClases', 'EnDosClasesZq', 'Fabio', [temprana.id, c1.id]);
-    await insertarAsistenciaDeLaClase(esc, alumnos['enDosClases'], c1.id, { hora: '18:02', estado: 'PUNTUAL' });
-    await insertarFaltaDeLaClase(esc, alumnos['enDosClases'], temprana.id);
+    await insertarAsistenciaDeLaClase(esc, de('enDosClases'), c1.id, { hora: '18:02', estado: 'PUNTUAL' });
+    await insertarFaltaDeLaClase(esc, de('enDosClases'), temprana.id);
     // Con asistencia hoy en otra clase suya (c1b es del miércoles, pero la fila es de hoy), en otro horario y en una clase particular: nada de eso cuenta en c1.
     await nuevo('enOtraClase', 'EnOtraClaseZq', 'Gina', [c1.id, c1b.id], { plan: esc.planDos });
-    await insertarAsistenciaDeLaClase(esc, alumnos['enOtraClase'], c1b.id, { hora: '18:03' });
+    await insertarAsistenciaDeLaClase(esc, de('enOtraClase'), c1b.id, { hora: '18:03' });
     await nuevo('particular', 'ParticularHoyZq', 'Hugo', [c1.id]);
-    await insertarAsistenciaDeLaClase(esc, alumnos['particular'], c1.id, { tipo: 'PARTICULAR', hora: '18:06' });
+    await insertarAsistenciaDeLaClase(esc, de('particular'), c1.id, { tipo: 'PARTICULAR', hora: '18:06' });
     // La asistencia de ayer y la falta de la semana pasada nunca cuentan.
     await nuevo('deAyer', 'DeAyerZq', 'Irene', [c1.id]);
-    await insertarAsistenciaDeLaClase(esc, alumnos['deAyer'], c1.id, { fecha: '2026-11-15', hora: '18:04' });
+    await insertarAsistenciaDeLaClase(esc, de('deAyer'), c1.id, { fecha: '2026-11-15', hora: '18:04' });
     await nuevo('faltaDeLaSemanaPasada', 'FaltaPasadaZq', 'Jorge', [c1.id]);
-    await insertarFaltaDeLaClase(esc, alumnos['faltaDeLaSemanaPasada'], c1.id, { fecha: '2026-11-09' });
+    await insertarFaltaDeLaClase(esc, de('faltaDeLaSemanaPasada'), c1.id, { fecha: '2026-11-09' });
 
     // Quienes no son alumnos de c1: el cliente con la reserva, el Yape en verificación, el inactivo, la matrícula finalizada, quien solo recupera y quien solo asiste autorizado en c1.
     const cliente = await sembrarSolicitud(esc.e.A.id, {
