@@ -166,8 +166,55 @@ export interface ClavesPendientes {
   readonly miniatura_clave: string;
 }
 
+/** Lo que `leerLasFotosQueLaLimpiezaProcesa` necesita de una transacción de academia (`tx.cliente.$queryRaw`). */
+export interface ClienteParaLeerClaves {
+  readonly $queryRaw: <R>(texto: TemplateStringsArray, ...valores: unknown[]) => Promise<R>;
+}
+
+/** Los dos instantes que fija la limpieza (`dominio/limpieza.ts` de la API) a partir de «ahora». */
+export interface LimitesDeLaLimpieza {
+  /** `limiteParaDescartar(ahora)`: las `SUBIENDO` con `creado_en` anterior a este instante pasan a `DESCARTADA`. */
+  readonly limiteParaDescartar: Date;
+  /** `limiteParaAnotarElBorrado(ahora)`: las `DESCARTADA` con `creado_en` anterior a este instante ya pueden borrar sus archivos. */
+  readonly limiteParaAnotarElBorrado: Date;
+}
+
 /**
- * Crea en el almacén los dos archivos de cada foto vencida (`SUBIENDO` vencidas y `ELIMINADA` con los archivos sin borrar) que la siembra dejó en la base,
+ * Las filas de multimedia cuyos archivos borra de verdad una vuelta de la limpieza (`LimpiezaMultimediaService.limpiar`, sin modificarla), en el estado en que quedaría la base
+ * justo antes de la vuelta (esta lectura va antes de llamarla y no escribe nada). La vuelta hace dos cosas, y esta consulta las repite en el mismo orden:
+ *
+ * 1. Pasa a `DESCARTADA` las `SUBIENDO` con `creado_en` anterior a `limiteParaDescartar`: las `LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA` más antiguas (`creado_en`, `id`).
+ * 2. Lee, ordenadas por `id` y con el mismo límite, las filas con `archivos_borrados_en` nulo que sean `ELIMINADA` o `DESCARTADA` con `creado_en` anterior a
+ *    `limiteParaAnotarElBorrado` (30 minutos: ninguna subida puede seguir escribiendo sus archivos). Entre ellas están las que el paso 1 acaba de descartar, pero solo
+ *    si además son anteriores a ese margen (más viejas que las descartadas por poco).
+ *
+ * Antes se leían las `SUBIENDO` y las `ELIMINADA`: de las `SUBIENDO`, la limpieza solo procesa las que el paso 1 descarta y que pasan el margen, y se dejaban fuera las
+ * `DESCARTADA` que ya había (sembradas o de una vuelta anterior). Sin cursor: la primera vuelta de la limpieza empieza por el principio.
+ */
+export async function leerLasFotosQueLaLimpiezaProcesa(
+  cliente: ClienteParaLeerClaves,
+  academiaId: string,
+  limites: LimitesDeLaLimpieza,
+  limite: number = LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA,
+): Promise<readonly ClavesPendientes[]> {
+  const { limiteParaDescartar, limiteParaAnotarElBorrado } = limites;
+  return cliente.$queryRaw<ClavesPendientes[]>`
+    WITH por_descartar AS (
+      SELECT id FROM multimedia
+       WHERE academia_id = ${academiaId}::uuid AND estado = 'SUBIENDO' AND creado_en < ${limiteParaDescartar}::timestamptz
+       ORDER BY creado_en, id
+       LIMIT ${limite}::int)
+    SELECT archivo_clave, miniatura_clave FROM multimedia
+     WHERE academia_id = ${academiaId}::uuid AND archivos_borrados_en IS NULL
+       AND (estado = 'ELIMINADA'
+            OR (estado = 'DESCARTADA' AND creado_en < ${limiteParaAnotarElBorrado}::timestamptz)
+            OR (estado = 'SUBIENDO' AND id IN (SELECT id FROM por_descartar) AND creado_en < ${limiteParaAnotarElBorrado}::timestamptz))
+     ORDER BY id
+     LIMIT ${limite}::int`;
+}
+
+/**
+ * Crea en el almacén los dos archivos de cada foto vencida (`ELIMINADA` y `DESCARTADA`, también las `SUBIENDO` que la limpieza descarta) que la siembra dejó en la base,
  * para que la limpieza borre archivos que existen y no solo claves (026b, criterio 37). El almacén es el local de la corrida (`ALMACEN_DIRECTORIO`). Es
  * parte de la preparación: no cuenta en el tiempo de la limpieza. Solo crea los de las filas que la limpieza procesa en una vuelta (`limitePorAcademia`,
  * por defecto `LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA`). Devuelve cuántos archivos creó.
@@ -197,12 +244,7 @@ interface Servicios {
 
 /** Lo que se usa de `BaseDatos` (la API de carga la tiene por el módulo de Prisma). */
 interface BaseDatosParaLeer {
-  conAcademia<T>(
-    academiaId: string,
-    trabajo: (tx: {
-      cliente: { $queryRaw: <R>(texto: TemplateStringsArray, ...valores: unknown[]) => Promise<R> };
-    }) => Promise<T>,
-  ): Promise<T>;
+  conAcademia<T>(academiaId: string, trabajo: (tx: { cliente: ClienteParaLeerClaves }) => Promise<T>): Promise<T>;
 }
 
 async function medir(
@@ -274,6 +316,10 @@ export async function principal(argv: readonly string[]): Promise<number> {
   const { LimpiezaMultimediaService } = dist('modulos/multimedia/limpieza.service') as {
     LimpiezaMultimediaService: unknown;
   };
+  const { limiteParaDescartar, limiteParaAnotarElBorrado } = dist('modulos/multimedia/dominio/limpieza') as {
+    limiteParaDescartar: (ahora: Date) => Date;
+    limiteParaAnotarElBorrado: (ahora: Date) => Date;
+  };
   const { BaseDatos } = dist('infraestructura/prisma') as { BaseDatos: unknown };
   const { ALMACEN_ARCHIVOS } = dist('infraestructura/almacen-archivos') as { ALMACEN_ARCHIVOS: unknown };
 
@@ -302,18 +348,14 @@ export async function principal(argv: readonly string[]): Promise<number> {
     tareas.push(await medir('cierre-de-mes', 'Cierre de mes', () => servicios.cierre.cerrar(ahora), lineas, nombres));
     // La siembra dejó multimedia vencida (filas); sus archivos se crean ahora en el almacén local de la corrida, antes de medir la limpieza.
     const baseDatos = aplicacion.get(BaseDatos, { strict: false }) as BaseDatosParaLeer;
+    const limites: LimitesDeLaLimpieza = {
+      limiteParaDescartar: limiteParaDescartar(ahora),
+      limiteParaAnotarElBorrado: limiteParaAnotarElBorrado(ahora),
+    };
     const archivosDeMultimediaVencida = await crearArchivosDeMultimediaVencida(
       [...nombres.keys()],
       (academiaId) =>
-        baseDatos.conAcademia(
-          academiaId,
-          (tx) =>
-            tx.cliente.$queryRaw<ClavesPendientes[]>`
-            SELECT archivo_clave, miniatura_clave FROM multimedia
-             WHERE academia_id = ${academiaId}::uuid AND archivos_borrados_en IS NULL AND estado IN ('SUBIENDO', 'ELIMINADA')
-             ORDER BY id
-             LIMIT ${LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA}::int`,
-        ),
+        baseDatos.conAcademia(academiaId, (tx) => leerLasFotosQueLaLimpiezaProcesa(tx.cliente, academiaId, limites)),
       aplicacion.get(ALMACEN_ARCHIVOS, { strict: false }) as AlmacenParaPreparar,
     );
     console.log(`  multimedia vencida: ${archivosDeMultimediaVencida} archivos creados en el almacén de la corrida`);
