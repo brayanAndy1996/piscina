@@ -619,7 +619,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
 | 024 | Crear una clase en varios días | En parte | ✅ |
 | 025 | Lista de alumnos con filtros | Sí | 🟨 |
-| 028 | Correo desactivado hasta tener proveedor | No | 🟨 |
+| 028 | Correo desactivado hasta tener proveedor | No | ✅ |
 
 ### Notas
 
@@ -701,7 +701,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
       y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
       3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
-  - Estado: 🟨 **025a terminada, pendiente de unir a `main`; 025b pendiente.** Dos entregas desde
+  - Estado: 🟨 **025a unida a `main` el 12/12/2026 (PR #55); 025b en curso: pruebas protegidas en rojo (`ec7f332`).** Dos entregas desde
     [`specs/025-lista-alumnos/`](025-lista-alumnos/spec.md), aprobada por Bryan el 11/12/2026 (P-1 a P-6 tal como se
     propusieron): **025a** (criterios 1 a 24: la lista, la búsqueda, los filtros y el menú «Acciones») y **025b**
     (criterios 25 a 40: la vista por clase, «Ver alumnos (N)» y la asistencia de hoy del entrenador). Ronda adversarial 1
@@ -728,9 +728,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   - Spec en [`specs/028-correo-desactivado/`](028-correo-desactivado/spec.md): `CORREO_PROVEEDOR` (`ninguno` por
     defecto, `simulado` en pruebas y prohibido en producción), `EnviadorCorreoDesactivado`, `GET /api/salud/correo`
     (`{ activo }`) y los textos del formulario y del rechazo según el estado. Ninguna prueba protegida cambia.
-  - Estado: 🟨 **terminada, pendiente de unir a `main`.** Sin ruta crítica: sin pruebas protegidas ni ataque adversarial
-    ([`rondas.md`](028-correo-desactivado/rondas.md)). Quedan abiertas la revisión y la suite completa (T8 de
-    [`tasks.md`](028-correo-desactivado/tasks.md)). Se marca ✅ al unirla.
+  - Estado: ✅ **unida a `main` el 12/12/2026 (PR #55).** Sin ruta crítica: sin pruebas protegidas ni ataque adversarial
+    ([`rondas.md`](028-correo-desactivado/rondas.md)).
   - **Deuda de la 028** (menores del revisor, no aplicados; las medias y las bajas no abren ronda, D-31):
     - (a) Falta una prueba de clave de más en `packages/contratos/src/correo.test.ts`: el esquema `estadoCorreoSchema`
       ya es estricto desde `e6a7c32`.
