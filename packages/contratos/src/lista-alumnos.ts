@@ -45,18 +45,32 @@ export const textoDeLaListaSchema = z.string('La búsqueda debe ser un texto.').
   return z.NEVER;
 });
 
+/** El mes de la vista por clase (025b, criterio 25): el mes en curso (M) o el siguiente (M+1), de Lima. */
+export const MESES_DE_LA_LISTA = ['EN_CURSO', 'SIGUIENTE'] as const;
+export const mesDeLaListaSchema = z.enum(MESES_DE_LA_LISTA, { error: 'El mes debe ser EN_CURSO o SIGUIENTE.' });
+export type MesDeLaLista = z.infer<typeof mesDeLaListaSchema>;
+
 /**
- * El cuerpo de `POST /api/alumnos/lista` (criterios 8 y 11 a 14). Estricto: una clave que no es del contrato (`academiaId`, `dni`, `porPagina`…) es un
- * error y no se ignora. `texto` es `textoDeLaListaSchema`: recortado, vacío no filtra, de 2 a 60 caracteres con 2 visibles y sin controles.
+ * El cuerpo de `POST /api/alumnos/lista` (criterios 8 y 11 a 14; 025b, criterios 25 y 27). Estricto: una clave que no es del contrato (`academiaId`, `dni`, `porPagina`…) es un
+ * error y no se ignora. `texto` es `textoDeLaListaSchema`: recortado, vacío no filtra, de 2 a 60 caracteres con 2 visibles y sin controles. `claseId` (UUID) pide la vista por clase y `mes`
+ * (`EN_CURSO` por omisión) solo vale con `claseId`: sin ella es un error en el campo `mes`.
  */
-export const consultaListaAlumnosSchema = z.strictObject({
-  texto: textoDeLaListaSchema.optional(),
-  estado: estadoConCarnetSchema.optional(),
-  nivel: nivelNatacionSchema.optional(),
-  conFoto: z.boolean('conFoto debe ser verdadero o falso.').optional(),
-  mensualidad: filtroDeMensualidadSchema.optional(),
-  pagina: paginaSchema.default(1),
-});
+export const consultaListaAlumnosSchema = z
+  .strictObject({
+    texto: textoDeLaListaSchema.optional(),
+    estado: estadoConCarnetSchema.optional(),
+    nivel: nivelNatacionSchema.optional(),
+    conFoto: z.boolean('conFoto debe ser verdadero o falso.').optional(),
+    mensualidad: filtroDeMensualidadSchema.optional(),
+    pagina: paginaSchema.default(1),
+    claseId: z.uuid('claseId debe ser un identificador válido.').optional(),
+    mes: mesDeLaListaSchema.optional(),
+  })
+  .superRefine((consulta, contexto) => {
+    if (consulta.mes !== undefined && consulta.claseId === undefined) {
+      contexto.addIssue({ code: 'custom', path: ['mes'], message: 'El mes solo se puede pedir junto con claseId.' });
+    }
+  });
 export type ConsultaListaAlumnos = z.infer<typeof consultaListaAlumnosSchema>;
 export type ConsultaListaAlumnosEntrada = z.input<typeof consultaListaAlumnosSchema>;
 
@@ -99,3 +113,24 @@ export const listaAlumnosSchema = z.strictObject({
   alumnos: z.array(alumnoDeLaListaSchema).max(ALUMNOS_POR_PAGINA),
 });
 export type ListaAlumnos = z.infer<typeof listaAlumnosSchema>;
+
+/** Una clase activa con sus conteos, para el filtro «Clase» y «Ver alumnos (N)» (025b, criterio 29): sin entrenador, aforo ni nombres. */
+export const claseConConteoSchema = z.strictObject({
+  id: z.uuid(),
+  nivel: nivelNatacionSchema,
+  diaSemana: diaSemanaSchema,
+  horaInicio: horaDeClaseSchema,
+  horaFin: horaDeClaseSchema,
+  /** Las personas con una matrícula que ocupa cupo en la clase en el mes M. */
+  total: z.number().int().min(0),
+  /** Cuántas de ellas tienen el pago pendiente (la matrícula `RESERVADA`). */
+  pagoPendiente: z.number().int().min(0),
+});
+export type ClaseConConteo = z.infer<typeof claseConConteoSchema>;
+
+/** La respuesta de `GET /api/alumnos/clases` (025b, criterio 29): el mes M y las clases activas de la academia. */
+export const clasesDeLaListaSchema = z.strictObject({
+  mes: mesSchema,
+  clases: z.array(claseConConteoSchema),
+});
+export type ClasesDeLaLista = z.infer<typeof clasesDeLaListaSchema>;

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ALUMNOS_POR_PAGINA,
+  type AlumnoDeLaLista,
   type ConsultaListaAlumnos,
-  type EstadoConCarnet,
   type ListaAlumnos,
   listaAlumnosSchema,
   type NivelNatacion,
@@ -12,6 +12,7 @@ import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { leerMatriculasQueOcupan } from '../matriculas';
 import { elegirMensualidades } from '../mensualidades/dominio/mensualidad-elegida';
 import { mesAnterior, mesSiguiente } from '../mensualidades/dominio/ventana';
 import { agruparPorMes, claveDelMes, leerMensualidadesParaEstado } from '../mensualidades/lectura-de-estado';
@@ -22,17 +23,30 @@ interface FilaDeAlumno {
   nombres: string;
   apellidos: string;
   nivel: NivelNatacion;
-  estado: EstadoConCarnet;
+  estado: AlumnoDeLaLista['estado'];
   tiene_foto: boolean;
   coincide_dni: boolean;
 }
 
+interface FilaDeClase {
+  id: string;
+  nivel: NivelNatacion;
+  dia_semana: number;
+  hora_inicio: string;
+  hora_fin: string;
+  activo: boolean;
+}
+
 /**
- * La lista de alumnos de recepción (spec 025a, criterios 3 a 14; DT-1 a DT-6, DT-18). Una sola lectura de la academia de la sesión en `REPEATABLE READ`
- * (los alumnos que no son `CLIENTE` y las matrículas de M−1, M y M+1 son una misma foto), sin bloqueos, sin escribir y sin auditar. El estado de la mensualidad
+ * La lista de alumnos de recepción (spec 025a, criterios 3 a 14; DT-1 a DT-6, DT-18) y su vista por clase (025b, criterios 25 a 28; DT-7). Una sola lectura de la academia de la sesión en `REPEATABLE READ`
+ * (los alumnos y las matrículas de M−1, M y M+1 son una misma foto), sin bloqueos, sin escribir y sin auditar. El estado de la mensualidad
  * es el de `GET /api/mensualidades` (`elegirMensualidades`, una sola fuente); los filtros, el orden y la página se aplican en memoria con funciones puras. El DNI
  * se compara dentro de la base y nunca se lee hacia la aplicación (DT-5). El texto buscado no se registra en ninguna parte. «Ahora» es el reloj de la aplicación y
  * «hoy» y M son los de Lima, calculados una sola vez por petición.
+ *
+ * Sin `claseId`, la población son los alumnos que no son `CLIENTE`. Con `claseId`, son las personas con una matrícula que ocupa cupo en esa clase en M o M+1
+ * (`leerMatriculasQueOcupan`, la misma condición con la que se cuenta la ocupación): una fila por persona, con `pagoPendiente` si la matrícula está `RESERVADA`;
+ * incluye al `CLIENTE` de una inscripción nueva (P-1) y al `INACTIVO`. Una clase que no existe o es de otra academia responde con `clase: null` y nadie (criterio 28).
  */
 @Injectable()
 export class ListaDeAlumnosService {
@@ -50,18 +64,51 @@ export class ListaDeAlumnosService {
     const mes = anioYMesEnLima(ahora);
     const claveDeM = claveDelMes(mes);
     const buscado = dniBuscado(consulta.texto);
+    const claseId = consulta.claseId;
+    const mesPedido = consulta.mes === 'SIGUIENTE' ? mesSiguiente(mes) : mes;
 
-    const { filas, diasPorVencer, mensualidades } = await this.baseDatos.conAcademia(
+    const { filas, clase, pendientes, diasPorVencer, mensualidades } = await this.baseDatos.conAcademia(
       academiaId,
       async (tx) => {
         const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-        const alumnos = await tx.cliente.$queryRaw<FilaDeAlumno[]>`
-          SELECT id::text AS id, nombres, apellidos, nivel::text AS nivel, estado::text AS estado, (foto_clave IS NOT NULL) AS tiene_foto,
-                 (${buscado}::text IS NOT NULL AND dni = ${buscado}::text) AS coincide_dni
-            FROM alumnos
-           WHERE academia_id = ${tx.academiaId}::uuid AND estado <> 'CLIENTE'`;
+        let clase: FilaDeClase | null = null;
+        let pendientes = new Set<string>();
+        let alumnos: FilaDeAlumno[];
+        if (claseId === undefined) {
+          alumnos = await tx.cliente.$queryRaw<FilaDeAlumno[]>`
+            SELECT id::text AS id, nombres, apellidos, nivel::text AS nivel, estado::text AS estado, (foto_clave IS NOT NULL) AS tiene_foto,
+                   (${buscado}::text IS NOT NULL AND dni = ${buscado}::text) AS coincide_dni
+              FROM alumnos
+             WHERE academia_id = ${tx.academiaId}::uuid AND estado <> 'CLIENTE'`;
+        } else {
+          const clases = await tx.cliente.$queryRaw<FilaDeClase[]>`
+            SELECT id::text AS id, nivel::text AS nivel, dia_semana::int AS dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
+                   to_char(hora_fin, 'HH24:MI') AS hora_fin, activo
+              FROM clases
+             WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseId}::uuid`;
+          clase = clases[0] ?? null;
+          const ocupan = clase === null ? [] : await leerMatriculasQueOcupan(tx, [clase.id], mesPedido, ahora);
+          pendientes = new Set(
+            ocupan.filter((matricula) => matricula.reservada).map((matricula) => matricula.alumnoId),
+          );
+          const ids = ocupan.map((matricula) => matricula.alumnoId);
+          alumnos =
+            ids.length === 0
+              ? []
+              : await tx.cliente.$queryRaw<FilaDeAlumno[]>`
+                  SELECT id::text AS id, nombres, apellidos, nivel::text AS nivel, estado::text AS estado, (foto_clave IS NOT NULL) AS tiene_foto,
+                         (${buscado}::text IS NOT NULL AND dni = ${buscado}::text) AS coincide_dni
+                    FROM alumnos
+                   WHERE academia_id = ${tx.academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
+        }
         const matriculas = await leerMensualidadesParaEstado(tx, [mesAnterior(mes), mes, mesSiguiente(mes)], null);
-        return { filas: alumnos, diasPorVencer: configuracion.diasPorVencer, mensualidades: agruparPorMes(matriculas) };
+        return {
+          filas: alumnos,
+          clase,
+          pendientes,
+          diasPorVencer: configuracion.diasPorVencer,
+          mensualidades: agruparPorMes(matriculas),
+        };
       },
       { aislamiento: 'RepeatableRead' },
     );
@@ -78,21 +125,31 @@ export class ListaDeAlumnosService {
         apellidos: fila.apellidos,
         nivel: fila.nivel,
         estado: fila.estado,
-        // Como en el listado de mensualidades (010b): sin la fila que el estado pide, el alumno no sale ahí y aquí es «sin mensualidad».
-        mensualidad: estado === null || actual === null ? null : estado,
+        // Como en el listado de mensualidades (010b): sin la fila que el estado pide, el alumno no sale ahí y aquí es «sin mensualidad». El `CLIENTE` nunca tiene mensualidad.
+        mensualidad: fila.estado === 'CLIENTE' || estado === null || actual === null ? null : estado,
         tieneFoto: fila.tiene_foto,
-        pagoPendiente: false,
+        pagoPendiente: pendientes.has(fila.id),
         coincideDni: fila.coincide_dni,
       };
     });
 
     const filtrados = ordenarAlumnos(filtrarAlumnos(conEstado, consulta));
     return listaAlumnosSchema.parse({
-      mes: claveDeM,
+      mes: claseId === undefined ? claveDeM : claveDelMes(mesPedido),
       pagina: consulta.pagina,
       porPagina: ALUMNOS_POR_PAGINA,
       total: filtrados.length,
-      clase: null,
+      clase:
+        clase === null
+          ? null
+          : {
+              id: clase.id,
+              nivel: clase.nivel,
+              diaSemana: clase.dia_semana,
+              horaInicio: clase.hora_inicio,
+              horaFin: clase.hora_fin,
+              activo: clase.activo,
+            },
       alumnos: paginar(filtrados, consulta.pagina).map((alumno) => ({
         id: alumno.id,
         nombres: alumno.nombres,

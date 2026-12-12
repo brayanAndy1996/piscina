@@ -586,7 +586,7 @@ export async function sembrarCapturas(
       });
     });
 
-    // La asistencia autorizada fuera de horario de la alumna, el día 14 del mes anterior, en una clase de 17:00 que no es de su mensualidad (como la E2E de la 020): «Mi asistencia»
+    // La asistencia autorizada fuera de horario de la alumna, el día 14 del mes anterior, en una clase de 12:00 (hora dentro de los bloques de 08:00 a 19:00 que ninguna otra siembra usa, para no chocar con clases_nivel_bloque_activo_key) que no es de su mensualidad (como la E2E de la 020): «Mi asistencia»
     // la muestra con su marca en ese mes. Se siembra por SQL: la API solo autoriza con una clase en curso. El mes anterior no depende del día en que corre.
     await intentar('asistencia autorizada fuera de horario', async () => {
       const secretariaId = await idDelUsuario(base.secretaria.dni);
@@ -601,14 +601,14 @@ export async function sembrarCapturas(
         if (!matriculaId) throw new Error('la alumna no tiene la mensualidad del mes anterior');
         const clase = await cliente.query<{ id: string }>(
           `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid, 20) RETURNING id::text AS id`,
+           VALUES ($1::uuid, 'BASICO', $2, '12:00', '13:00', $3::uuid, 20) RETURNING id::text AS id`,
           [base.academiaId, diaIsoDe(anioAnterior, mesAnterior, 14), entrenadorId],
         );
         await cliente.query(
           `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
                                     registrado_por, clave_idempotencia, tipo)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + '17:10'::time) AT TIME ZONE 'America/Lima'),
-                   (($5::date + '17:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO')`,
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'),
+                   (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO')`,
           [
             base.academiaId,
             base.alumnoConAlergia.id,

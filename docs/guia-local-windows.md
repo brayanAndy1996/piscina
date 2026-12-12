@@ -608,6 +608,31 @@ Para probarlo, con `npm run dev` encendido:
 3. Si tienes una renovación por verificar (ver «Probar la renovación de la mensualidad»), pulsa **Rechazar** en **Pagos por verificar**: el diálogo dice «La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.».
 4. Si quieres ver el envío simulado, sigue «El correo (CORREO_PROVEEDOR)». Al terminar, quita la línea que agregaste o déjala en `ninguno`.
 
+## Después de traer la historia 025b
+
+Si ya tenías el proyecto (con la historia 025a o la 028), haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 025b no tiene migraciones, paquetes ni variables nuevas: `npm ci`, `npm run db:migrar`, `npm run db:preparar` y `npm run env:completar` no hacen falta. La semilla no cambia.
+- Los datos de ejemplo no cambian. Los pasos siguientes usan la academia `delfines`.
+- Lo que cambia en la web: en **Clases y horarios**, cada clase tiene **Ver alumnos (N)**. En **Alumnos**, el filtro **Clase** muestra la lista de una clase, con **Mes en curso** y **Mes siguiente**. En **Mi horario**, el entrenador ve **Asistencia de hoy**, solo en los días con clase.
+- Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) corre `e2e/pruebas/lista-por-clase.spec.ts`, que siembra su propia academia por SQL y no usa los datos de la semilla.
+
+Para probarlo, con `npm run dev` encendido. Los datos de ejemplo son del mes en que se corrió la semilla; si ese mes ya pasó, inscribe a alguien este mes (ver «Probar la inscripción pública») y pruébalo con esa persona.
+
+1. Entra como el administrador (`10000001`) en http://localhost:5173/a/delfines/ingresar y pulsa **Clases y horarios**. Busca la clase de Básico de los lunes de 18:00 a 19:00 (la de Mario Castro Vega) y pulsa **Ver alumnos (N)**. Con la semilla recién hecha, N es 2: **Mendoza Salas, Valeria Andrea** (`AQ-SM0001`) y **Quispe Rojas, Mateo** (`AQ-SM0003`, con su Yape pendiente). Las dos salen con **Inscripción nueva** y **Pago pendiente**, y sin el menú **Acciones**.
+2. Pulsa **Mes siguiente**. Con los datos de ejemplo, esa clase no tiene a nadie el mes que viene: dice «Esta clase no tiene alumnos en este mes.».
+3. Entra como la secretaria (`10000002`) y pulsa **Alumnos y carnets** (la pantalla se titula **Alumnos**). En **Clase**, elige «Lunes 18:00 a 19:00 · Básico»: sale la misma lista, con el título de la clase arriba. **Quitar filtros** no quita la clase; para volver a la lista de todos, elige **Todas**.
+4. Una inscripción nueva no tiene menú ni enlace a su ficha. **Ver en Solicitudes** lleva a **Solicitudes de inscripción**, donde está el Yape de `AQ-SM0003` (ver «Probar el pago con Yape o transferencia»). Si lo apruebas con la caja de hoy abierta, Mateo pasa a ser alumno: su fila gana el menú **Acciones** y deja de tener **Inscripción nueva** y **Pago pendiente**.
+5. Entra como Mario (`10000003`) y pulsa **Mi horario**. Si hoy es lunes, miércoles o viernes, verás **Asistencia de hoy** encima de la lista de tus clases. Con la semilla tal como viene, los clientes todavía no son alumnos para su horario, así que la clase dice «Esta clase no tiene alumnos este mes.».
+6. Para ver una marca, hace falta un alumno vigente de la clase que haya marcado durante la clase: cobra en efectivo `AQ-SM0001` (ver «Probar el carnet y el QR», pasos 1 y 2) o aprueba el Yape del paso 4, y la secretaria registra su asistencia dentro del horario de la clase (ver «Probar la asistencia»). Después, como Mario, pulsa **Actualizar** en **Asistencia de hoy**: verás **Puntual · HH:MM** o **Tarde · HH:MM**, con la hora de llegada. Un alumno sin marca dice **Sin registro**; si la clase ya terminó y no marcó, la falta aparece cuando el sistema la registra.
+7. Cambia de pestaña y vuelve a **Mi horario**: la asistencia se vuelve a pedir sola. Si no llega, verás el aviso «No pudimos cargar la asistencia de hoy.» y las listas se ven como siempre.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el

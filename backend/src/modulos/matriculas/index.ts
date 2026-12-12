@@ -2,6 +2,7 @@
 //   contarOcupacion(tx, claseIds, { anio, mes }, ahora)  cuántas matrículas que ocupan cupo en ese mes incluye cada clase, más el mayor número de recuperaciones agendadas y de asistencias autorizadas en otro horario en un mismo día de ese mes desde hoy (018b, DT-7; 020, criterio 22).
 //   contarInscritos(tx, claseIds, ahora)                  la mayor ocupación de cada clase entre el mes en curso y los siguientes (DR-5 de 004), con la misma regla por mes.
 //   contarMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  solo las matrículas (la parte de la ocupación que usa la agenda para el cupo de un día).
+//   leerMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  las personas detrás de ese conteo, una fila por (clase, persona), con el mismo fragmento SQL (025b, DT-7).
 //   contarOcupacionDelDia(tx, claseIds, fecha, ahora)     la ocupación de cada clase en una fecha: matrículas del mes de esa fecha + agendadas + autorizadas en otro horario de ese día (020, criterio 4 paso i).
 //   contarAgendadasDelDia(tx, claseIds, fecha)            las recuperaciones agendadas de cada clase en una fecha (018b, criterio 21).
 //   cuposParaInscripcionNueva(tx, clases, { anio, mes }, ahora)  el cupo libre de cada clase para una inscripción nueva en ese mes (010d, DT-8): con las reservas de prioridad si es M+1.
@@ -15,6 +16,8 @@ export {
   contarOcupacion,
   contarOcupacionDelDia,
   contarReservasDePrioridad,
+  leerMatriculasQueOcupan,
+  type MatriculaQueOcupa,
 } from './ocupacion';
 export {
   baseProporcional,

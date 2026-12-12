@@ -1,4 +1,9 @@
-import { type ConsultaListaAlumnosEntrada, fichaDelPersonalSchema, listaAlumnosSchema } from '@aquagestion/contratos';
+import {
+  type ConsultaListaAlumnosEntrada,
+  clasesDeLaListaSchema,
+  fichaDelPersonalSchema,
+  listaAlumnosSchema,
+} from '@aquagestion/contratos';
 import { enviarJson, pedirJson } from '../../api/cliente';
 
 /** `GET /api/alumnos/{id}/ficha` (spec 012, criterio 21; DR-6): la ficha completa para el administrador y la secretaria. */
@@ -12,4 +17,12 @@ export async function obtenerFichaDelPersonal(alumnoId: string) {
  */
 export async function listarAlumnos(consulta: ConsultaListaAlumnosEntrada) {
   return (await enviarJson('POST', '/api/alumnos/lista', consulta, listaAlumnosSchema, [200])).datos;
+}
+
+/**
+ * `GET /api/alumnos/clases` (spec 025b, criterio 29): las clases activas con cuántas personas ocupan cupo en el mes en curso y cuántas con el pago
+ * pendiente. Sirve al filtro «Clase» de la lista y al enlace «Ver alumnos (N)» de Clases.
+ */
+export async function listarClasesDeLaLista() {
+  return (await pedirJson('/api/alumnos/clases', clasesDeLaListaSchema)).datos;
 }

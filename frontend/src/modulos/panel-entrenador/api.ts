@@ -1,4 +1,5 @@
 import {
+  asistenciaDeHoySchema,
   asistenciaDelMesSchema,
   cierresDelEntrenadorSchema,
   fichaDelEntrenadorSchema,
@@ -39,4 +40,9 @@ export async function obtenerMisCierres() {
 /** `GET /api/mi-horario/recuperaciones` (018b, criterio 37): las recuperaciones agendadas desde hoy en sus clases, con el nombre de quien recupera; sin ficha ni contacto. */
 export async function obtenerMisRecuperacionesEnMisClases() {
   return (await pedirJson('/api/mi-horario/recuperaciones', recuperacionesDelEntrenadorSchema)).datos;
+}
+
+/** `GET /api/mi-horario/asistencia-de-hoy` (025b, criterio 33): quién llegó hoy a cada una de sus clases de hoy, solo con ids y estados; los nombres vienen de `obtenerMiHorario`. */
+export async function obtenerAsistenciaDeHoy() {
+  return (await pedirJson('/api/mi-horario/asistencia-de-hoy', asistenciaDeHoySchema)).datos;
 }

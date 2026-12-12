@@ -64,6 +64,42 @@ export const miHorarioSchema = z.strictObject({
 });
 export type MiHorario = z.infer<typeof miHorarioSchema>;
 
+/** Los estados de un alumno en la asistencia de hoy de una clase (025b, criterio 33). */
+export const ESTADOS_ASISTENCIA_DE_HOY = ['PUNTUAL', 'TARDE', 'FALTA', 'SIN_REGISTRO'] as const;
+export const estadoAsistenciaDeHoySchema = z.enum(ESTADOS_ASISTENCIA_DE_HOY);
+export type EstadoAsistenciaDeHoy = z.infer<typeof estadoAsistenciaDeHoySchema>;
+
+/** Un alumno en la asistencia de hoy de una clase: solo su id, el estado y la hora de llegada (`HH:MM` de Lima, no nula si y solo si es `PUNTUAL` o `TARDE`). */
+export const alumnoDeLaAsistenciaDeHoySchema = z
+  .strictObject({
+    alumnoId: z.uuid(),
+    estado: estadoAsistenciaDeHoySchema,
+    horaLlegada: horaSchema.nullable(),
+  })
+  .superRefine((alumno, contexto) => {
+    const conAsistencia = alumno.estado === 'PUNTUAL' || alumno.estado === 'TARDE';
+    if (conAsistencia !== (alumno.horaLlegada !== null)) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['horaLlegada'],
+        message: 'La hora de llegada va solo con una asistencia (PUNTUAL o TARDE).',
+      });
+    }
+  });
+export type AlumnoDeLaAsistenciaDeHoy = z.infer<typeof alumnoDeLaAsistenciaDeHoySchema>;
+
+/**
+ * `GET /api/mi-horario/asistencia-de-hoy` (025b, criterio 33; P16): por cada clase del entrenador que es hoy, sus alumnos (los mismos de `GET /api/mi-horario`) con su asistencia
+ * de hoy. Sin nombres, DNI, edad, método, motivo ni quién registró: los nombres ya llegan por `miHorarioSchema`.
+ */
+export const asistenciaDeHoySchema = z.strictObject({
+  hoy: fechaSchema,
+  /** De 1 (lunes) a 7 (domingo). */
+  diaSemanaHoy: diaSemanaSchema,
+  clases: z.array(z.strictObject({ claseId: z.uuid(), alumnos: z.array(alumnoDeLaAsistenciaDeHoySchema) })),
+});
+export type AsistenciaDeHoy = z.infer<typeof asistenciaDeHoySchema>;
+
 /** La ficha médica tal como la ven el entrenador y recepción (RN-21): los textos opcionales en `null` si no hay. Sin los textos validados de la inscripción: solo se muestran. */
 export const fichaMedicaVisibleSchema = z.strictObject({
   tipoSangre: z.enum(TIPOS_SANGRE),

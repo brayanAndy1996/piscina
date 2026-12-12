@@ -20,7 +20,7 @@ interface AutorizadaSembrada {
 }
 
 /**
- * Siembra la autorizada de la alumna el día 14 del mes anterior, en una clase de 17:00 a 18:00 que no es de su matrícula (llegó a las 17:10 y la
+ * Siembra la autorizada de la alumna el día 14 del mes anterior, en una clase de 12:00 a 13:00 que no es de su matrícula (llegó a las 12:10 y la
  * registró la secretaria). Una asistencia no se puede actualizar ni borrar (sin política de UPDATE ni de DELETE), así que se inserta una fila nueva;
  * el escenario ya usa el día de ayer (o el 15 del mes anterior, el día 1), y el día 14 del mes anterior nunca choca con eso ni con «una por día».
  * Va en el mes anterior para que no dependa del día en que corre la prueba: no hay un «día pasado» fijo dentro del mes en curso (el 2 solo tiene el 1).
@@ -90,14 +90,14 @@ async function sembrarLaAutorizada(datos: DatosDeLasEvaluaciones): Promise<Autor
 
     const clase = await cliente.query<{ id: string }>(
       `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-       VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid, 20) RETURNING id::text AS id`,
+       VALUES ($1::uuid, 'BASICO', $2, '12:00', '13:00', $3::uuid, 20) RETURNING id::text AS id`,
       [datos.academiaId, diaDeLaSemana, entrenadorId],
     );
     await cliente.query(
       `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
                                 registrado_por, clave_idempotencia, tipo)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + '17:10'::time) AT TIME ZONE 'America/Lima'),
-               (($5::date + '17:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO')`,
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'),
+               (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO')`,
       [datos.academiaId, alumna.id, matriculaId, clase.rows[0]?.id, fecha, secretariaId, randomUUID()],
     );
   });
@@ -124,7 +124,7 @@ test('la asistencia autorizada en otro horario muestra su etiqueta en la ficha d
   await seccionDeRecepcion.getByLabel('Mes').selectOption('anterior');
   const filaDeRecepcion = seccionDeRecepcion.getByRole('listitem').filter({ hasText: autorizada.fechaTexto });
   await expect(filaDeRecepcion).toHaveCount(1);
-  await expect(filaDeRecepcion).toContainText('Clase de 17:00 a 18:00');
+  await expect(filaDeRecepcion).toContainText('Clase de 12:00 a 13:00');
   await expect(filaDeRecepcion.getByText(ETIQUETA, { exact: true })).toBeVisible();
   await expect(filaDeRecepcion).toContainText('Puntual');
   await expect(seccionDeRecepcion.getByText(ETIQUETA, { exact: true })).toHaveCount(1);
@@ -141,7 +141,7 @@ test('la asistencia autorizada en otro horario muestra su etiqueta en la ficha d
     .getByRole('listitem')
     .filter({ hasText: autorizada.fechaTexto });
   await expect(dia).toHaveCount(1);
-  await expect(dia).toContainText('Clase de 17:00 a 18:00');
+  await expect(dia).toContainText('Clase de 12:00 a 13:00');
   await expect(dia.getByText(ETIQUETA, { exact: true })).toBeVisible();
   await verificarSinDesplazamientoHorizontal(page);
 

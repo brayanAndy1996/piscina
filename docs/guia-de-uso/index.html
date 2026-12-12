@@ -1252,7 +1252,7 @@ npm ci</code></pre>
     <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
     <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, buscar una solicitud por código, DNI o nombre, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
-    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar, ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
+    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar (también por clase), ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
     <tr><td>Clases particulares</td><td>El administrador programa, autoriza, reprograma y cancela; recepción cobra las autorizadas.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#clases-particulares">Clases particulares</a></td></tr>
     <tr><td>Días de cierre</td><td>Registrar feriados y cierres por mantenimiento, ver qué clases y alumnos afectan y anularlos antes de que empiecen.</td><td><span class="rol admin">Administrador</span></td><td><a href="#dias-cierre">Días de cierre</a></td></tr>
@@ -1797,6 +1797,15 @@ npm ci</code></pre>
     </table>
   </div>
 
+  <h3>Ver los alumnos de una clase</h3>
+  <ol class="pasos">
+    <li>En la grilla, cada clase tiene el enlace <kbd>Ver alumnos (N)</kbd>, fuera del botón de editar. Haz clic en el enlace.</li>
+    <li>Se abre la lista de <a href="#alumnos">Alumnos</a> filtrada por esa clase. Arriba está su título, por ejemplo «Alumnos de la clase Básico del lunes de 18:00 a 19:00 · Diciembre de 2026», y el selector <kbd>Mes en curso</kbd> / <kbd>Mes siguiente</kbd>.</li>
+    <li>N es el número de personas que tienen su cupo en la clase este mes, incluidas las que todavía no han pagado. Es el mismo número de alumnos que muestra la lista.</li>
+  </ol>
+  <div class="regla"><p>«Ver alumnos (N)» no es lo mismo que «Inscritos X / aforo». N cuenta a las personas que tienen su cupo en la clase este mes, incluidas las que aún no pagan. «Inscritos» toma el mes con más inscritos y suma las recuperaciones del día. Por eso pueden diferir.</p></div>
+  <p>Una clase inactiva no lleva el enlace. La secretaria no tiene la pantalla de Clases: llega a la misma lista desde <kbd>Alumnos</kbd>, con el filtro <kbd>Clase</kbd> (ver <a href="#alumnos">Alumnos y ficha</a>).</p>
+
   <h3>Crear una clase</h3>
   <ol class="pasos">
     <li>Haz clic en <kbd>Nueva clase</kbd>.</li>
@@ -1855,6 +1864,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «El aforo debe ser de 20 a 50 alumnos.»?</summary><div><p>El aforo de cada clase va de 20 a 50. Escribe un número entero dentro de ese rango.</p></div></details>
   <details class="faq"><summary>¿Por qué la clase dice «Entrenador inactivo»?</summary><div><p>Desactivaron a su entrenador en <a href="#usuarios">Usuarios</a>. La clase sigue funcionando, pero abre la clase y asígnale otro entrenador. En la lista de entrenadores el anterior sale con «(inactivo)».</p></div></details>
   <details class="faq"><summary>Veo «No pudimos cargar los inscritos de cada clase. Por ahora se ve solo el aforo.»</summary><div><p>Falló la carga de los números de inscritos. Las clases se ven igual, solo con el aforo. Actualiza la página en un momento.</p></div></details>
+  <details class="faq"><summary>¿Por qué el enlace dice solo «Ver alumnos», sin número?</summary><div><p>Todavía no llegó el conteo de esa clase, o falló la carga. La lista de alumnos se ve igual. Actualiza la página en un momento.</p></div></details>
   <details class="faq"><summary>Veo «Todavía no hay clases. Crea la primera con «Nueva clase».»</summary><div><p>La grilla está vacía. Crea tus clases con <kbd>Nueva clase</kbd>. Antes necesitas al menos un entrenador activo y un plan (mira <a href="#planes">Planes</a>).</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
@@ -3042,7 +3052,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="alumnos">
   <h2><span class="icono">🧑‍🎓</span> Alumnos y ficha</h2>
-  <p class="resumen">Aquí ves la lista de todos los alumnos de la academia, por apellidos. Buscas por DNI o por nombre, filtras, actúas sobre cada alumno con su menú <kbd>Acciones</kbd> y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
+  <p class="resumen">Aquí ves la lista de todos los alumnos de la academia, por apellidos, y también quiénes están en cada clase. Buscas por DNI o por nombre, filtras, actúas sobre cada alumno con su menú <kbd>Acciones</kbd> y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol entrenador">Entrenador: solo la ficha de sus alumnos, desde <a href="#entrenador">su propio panel</a></span></div>
 
   <h3>Ver la lista y buscar a un alumno</h3>
@@ -3081,17 +3091,47 @@ npm ci</code></pre>
   <div class="regla"><p>Lo que escribes en el buscador no queda en la dirección de la página, para que el DNI de un alumno no se vea en el historial de un equipo compartido. Los filtros y la página sí quedan en la dirección, para que <kbd>← Volver a la lista de alumnos</kbd> te devuelva a la misma vista.</p></div>
 
   <h3>Filtrar la lista</h3>
-  <p>Debajo del buscador hay cuatro filtros. Cada uno es un selector con la opción <kbd>Todos</kbd> y se aplica al cambiarlo. Se combinan: la lista muestra solo a quien cumple todos. <kbd>Quitar filtros</kbd> vuelve a <kbd>Todos</kbd> y deja la búsqueda.</p>
+  <p>Debajo del buscador hay cinco filtros. Cada uno es un selector con la opción <kbd>Todos</kbd> (en <kbd>Clase</kbd>, <kbd>Todas</kbd>) y se aplica al cambiarlo. Se combinan: la lista muestra solo a quien cumple todos. <kbd>Quitar filtros</kbd> vuelve a <kbd>Todos</kbd> y deja la búsqueda. No quita la clase elegida, porque la clase es la vista y no un filtro: para salir de ella, elige <kbd>Todas</kbd>.</p>
   <div class="tabla-envoltura">
     <table class="tabla">
       <tr><th>Filtro</th><th>Valores</th></tr>
+      <tr><td>Clase</td><td>Todas, o una clase activa, por ejemplo «Lunes 18:00 a 19:00 · Básico». Muestra a quienes tienen su cupo en esa clase este mes (ver <kbd>Ver los alumnos de una clase</kbd>).</td></tr>
       <tr><td>Estado</td><td>Activo, Vencido, Inactivo (el estado del alumno, como en la tabla de arriba)</td></tr>
       <tr><td>Nivel</td><td>Básico, Intermedio, Avanzado</td></tr>
       <tr><td>Mensualidad</td><td>Al día, Por vencer, Vencido, Pendiente de verificación, Sin mensualidad (ver <a href="#mensualidades">Mensualidades</a>)</td></tr>
       <tr><td>Foto</td><td>Con foto, Sin foto</td></tr>
     </table>
   </div>
-  <p>«Sin mensualidad» quiere decir que el alumno no pagó ni este mes ni el anterior, o que está inactivo. Un cliente (quien pidió su inscripción y todavía no tiene su primer pago confirmado) no sale en la lista: búscalo en <a href="#solicitudes">Solicitudes</a>.</p>
+  <p>«Sin mensualidad» quiere decir que el alumno no pagó ni este mes ni el anterior, o que está inactivo. Un cliente (quien pidió su inscripción y todavía no tiene su primer pago confirmado) no sale en la lista general: búscalo en <a href="#solicitudes">Solicitudes</a>. Solo aparece en la vista de una clase, si tiene su cupo reservado (ver abajo).</p>
+
+  <h3>Ver los alumnos de una clase</h3>
+  <p>Hay dos caminos a la misma vista: desde <a href="#clases">Clases y horarios</a>, con <kbd>Ver alumnos (N)</kbd> (esa pantalla es solo del administrador), o aquí, eligiendo la clase en el filtro <kbd>Clase</kbd>.</p>
+  <ol class="pasos">
+    <li>Elige la clase en <kbd>Clase</kbd>, por ejemplo «Lunes 18:00 a 19:00 · Básico». Al cambiar de clase, la vista vuelve a <kbd>Mes en curso</kbd>.</li>
+    <li>Arriba aparece el título de la clase y el selector <kbd>Mes en curso</kbd> / <kbd>Mes siguiente</kbd>. Con <kbd>Mes siguiente</kbd> ves quiénes tendrán su cupo en esa clase el mes que viene.</li>
+    <li>La lista trae a las personas que tienen su cupo en la clase ese mes: las que ya pagaron y las que tienen el cupo reservado mientras su pago no está confirmado.</li>
+  </ol>
+  <figure class="maqueta">
+    <div class="maqueta-barra">Menú → Alumnos → Clase: Lunes 18:00 a 19:00 · Básico</div>
+    <div class="maqueta-cuerpo">
+      <h5>Alumnos de la clase Básico del lunes de 18:00 a 19:00 · Diciembre de 2026</h5>
+      <div class="m-fila"><span class="m-boton suave">Mes en curso</span> <span class="m-boton">Mes siguiente</span></div>
+      <table class="m-tabla">
+        <tr><td>Quispe, Lucía<br>Nivel Básico</td><td><span class="m-estado ok">Activo</span> <span class="m-estado ok">Al día</span> <span class="m-estado pend">Pago pendiente</span></td><td><span class="m-boton">Acciones</span></td></tr>
+        <tr><td>Paredes, Ana<br>Nivel Básico</td><td><span class="m-estado">Inscripción nueva</span> <span class="m-estado pend">Pago pendiente</span></td><td><a href="#solicitudes">Ver en Solicitudes</a></td></tr>
+      </table>
+    </div>
+    <figcaption>Una inscripción nueva no tiene menú ni enlace a su ficha: su enlace lleva a Solicitudes. Los nombres son de ejemplo.</figcaption>
+  </figure>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr><th>Marca</th><th>Qué significa</th></tr>
+      <tr><td><span class="m-estado pend">Pago pendiente</span></td><td>Su cupo está reservado, pero el pago todavía no está confirmado: un Yape o una transferencia en verificación, o una reserva de 24 horas que aún no vence. Al aprobarse el pago, la marca desaparece y la persona pasa a ser alumna. Si el pago se rechaza, deja de salir en la clase, porque ya no tiene el cupo.</td></tr>
+      <tr><td><span class="m-estado">Inscripción nueva</span></td><td>Es una persona que todavía no es alumna (un cliente): pidió su inscripción y su pago no está confirmado. No tiene carnet ni ficha, así que su fila no lleva menú <kbd>Acciones</kbd>. <kbd>Ver en Solicitudes</kbd> lleva a <a href="#solicitudes">Solicitudes</a>, donde se verifica el pago.</td></tr>
+    </table>
+  </div>
+  <p>Con una clase elegida, los demás filtros siguen valiendo, pero un cliente solo sale si no filtras por estado ni por mensualidad, porque un cliente no tiene estado de alumno ni mensualidad.</p>
+  <div class="consejo"><p>Si la clase no tiene a nadie este mes, la lista dice «Esta clase no tiene alumnos en este mes.». Si la clase no existe o es de otra academia, dice «No encontramos esa clase.», con el botón <kbd>Ver todos los alumnos</kbd>.</p></div>
 
   <h3>Acciones de cada alumno</h3>
   <p>En cada fila, el botón <kbd>Acciones</kbd> abre un menú. Sus opciones dependen de tu rol: si tu rol no puede hacer algo, no la verás. La API vuelve a comprobar cada acción, así que esconder una opción no es lo que la protege.</p>
@@ -3729,6 +3769,23 @@ npm ci</code></pre>
   <div class="consejo"><p>Si no ves clases, la pantalla dice «Hoy no tienes clases» o «Todavía no tienes clases asignadas». En el segundo caso, pídele al administrador que te asigne tus clases (ver <a href="#clases">Clases y horarios</a>).</p></div>
   <p>Debajo de tu horario también aparecen, si corresponden, los cierres de la piscina que afectan tus clases (<em>Cierres y recuperaciones</em>), las recuperaciones que llegan a tus clases y tus clases particulares. Eso se explica en <a href="#dias-cierre">Días de cierre</a>, <a href="#recuperables">Clases recuperables</a> y <a href="#clases-particulares">Clases particulares</a>.</p>
 
+  <h3>Ver quién llegó hoy</h3>
+  <p>Si tienes clases hoy, en <span class="ruta">Mi horario</span> aparece la sección <kbd>Asistencia de hoy</kbd>, encima de la lista de tus clases, tanto en <em>Hoy</em> como en <em>Semana</em>. Solo sale en los días con clase: en los otros días no aparece.</p>
+  <ol class="pasos">
+    <li>Entra a <span class="ruta">Mi horario</span>. La asistencia se pide al entrar y cada vez que vuelves a la pestaña del navegador.</li>
+    <li>Si quieres verla en ese momento, pulsa <kbd>Actualizar</kbd>. El botón se desactiva mientras se carga.</li>
+    <li>Junto al nivel de cada alumno de tu clase de hoy verás su marca de asistencia:
+      <ul>
+        <li><span class="m-estado ok">Puntual · 18:04</span>: llegó a tiempo. La hora es la de su llegada.</li>
+        <li><span class="m-estado pend">Tarde · 18:15</span>: llegó después de la tolerancia de la academia. La hora es la de su llegada.</li>
+        <li><span class="m-estado err">Falta</span>: la clase ya terminó y no hay ninguna asistencia que la cubra.</li>
+        <li><span class="m-estado gris">Sin registro</span>: todavía no hay nada registrado para hoy. Es lo que ves antes de que el alumno llegue, y también en un día de cierre de la piscina, cuando nadie marca.</li>
+      </ul>
+    </li>
+  </ol>
+  <div class="regla"><p>Un alumno de la lista que no aparece en la asistencia de hoy no lleva ninguna marca. Si la asistencia no llega, verás el aviso «No pudimos cargar la asistencia de hoy.»: las listas se ven como siempre. Si ya habías visto marcas y «Actualizar» falla, se quedan las que ya cargaron, con el aviso.</p></div>
+  <p>Tú no marcas la asistencia: la marcan la secretaria o el administrador (ver <a href="#asistencia">Asistencia</a>). Esta sección solo te la muestra.</p>
+
   <h3>Abrir la ficha de un alumno</h3>
   <ol class="pasos">
     <li>Desde <span class="ruta">Mi horario</span>, despliega la clase y haz clic en el nombre del alumno.</li>
@@ -3766,6 +3823,7 @@ npm ci</code></pre>
     <tr><td>Corregir datos del alumno (personales, médicos o de horario)</td><td class="no">—</td></tr>
     <tr><td>Ver fotos que subió otra persona</td><td class="no">—</td></tr>
     <tr><td>Cobrar, abrir la caja o verificar pagos</td><td class="no">—</td></tr>
+    <tr><td>Marcar o cambiar la asistencia de un alumno, también la de hoy</td><td class="no">—</td></tr>
     <tr><td>Aprobar o rechazar cambios de nivel</td><td class="no">—</td></tr>
   </table></div>
   <div class="regla"><p>Cada persona ve solo lo que necesita para su trabajo. El entrenador atiende a sus alumnos, así que no ve a los demás ni el dinero de la academia. Los datos de los menores y los médicos están protegidos por la Ley 29733.</p></div>
@@ -3776,6 +3834,9 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué no veo a un alumno que acaba de inscribirse?</summary><div><p>La lista muestra los alumnos del mes actual. Si no aparece, consulta con recepción.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar tu horario. Lo que ves puede estar desactualizado.»?</summary><div><p>Falló la conexión al volver a cargar. Lo que ves es lo último que se pudo descargar. Revisa tu internet y recarga la página.</p></div></details>
   <details class="faq"><summary>¿Por qué dice «Esta clase no tiene alumnos este mes.»?</summary><div><p>Todavía no hay alumnos inscritos en esa clase para el mes actual.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo «Asistencia de hoy»?</summary><div><p>Porque hoy no tienes clases. La sección solo aparece en los días en que tienes clase.</p></div></details>
+  <details class="faq"><summary>¿Por qué un alumno sale «Sin registro» si ya llegó?</summary><div><p>La asistencia la marca recepción, con el QR o buscando al alumno. Pulsa <kbd>Actualizar</kbd>. Si sigue igual, avísale a recepción.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No pudimos cargar la asistencia de hoy.»?</summary><div><p>Falló la carga de la asistencia de hoy. Tus listas se ven igual, sin marcas. Pulsa <kbd>Actualizar</kbd> en un momento; si no llega, revisa tu internet.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 

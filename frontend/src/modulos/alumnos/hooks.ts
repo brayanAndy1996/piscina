@@ -85,3 +85,18 @@ export function useListaAlumnos(consulta: ConsultaListaAlumnosEntrada) {
     refetchOnWindowFocus: false,
   });
 }
+
+/**
+ * Las clases activas con su conteo de personas (025b, criterio 29), para el filtro «Clase» y «Ver alumnos (N)». Es informativa: si no llega, el filtro
+ * queda con «Todas» y el enlace sin número. La clave lleva la identidad de la sesión; siempre se vuelve a pedir al entrar y no se reintenta.
+ */
+export function useClasesDeLaLista() {
+  const usuario = useUsuario();
+  return useQuery({
+    queryKey: ['alumnos', 'clases', usuario.academia.nombreCorto, usuario.id] as const,
+    queryFn: apiFicha.listarClasesDeLaLista,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
