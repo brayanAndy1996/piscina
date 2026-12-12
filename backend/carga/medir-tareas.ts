@@ -153,6 +153,13 @@ export interface AlmacenParaPreparar {
   guardar(academiaId: string, clave: string, contenido: Buffer, tipo: 'image/jpeg'): Promise<void>;
 }
 
+/**
+ * Cuántas fotos como mucho procesa una vuelta de la limpieza por academia (`LIMITE_DE_LA_VUELTA` de `limpieza.service.ts`, DT-15): crear archivos para más
+ * filas no mide nada más, porque el resto queda para la vuelta siguiente. Es una copia (no se importa el servicio para no cargar Nest y Prisma en este
+ * script); `medir-tareas.test.ts` comprueba que valen lo mismo.
+ */
+export const LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA = 200;
+
 /** Las claves de los dos archivos de una foto con archivos por borrar. */
 export interface ClavesPendientes {
   readonly archivo_clave: string;
@@ -162,16 +169,18 @@ export interface ClavesPendientes {
 /**
  * Crea en el almacén los dos archivos de cada foto vencida (`SUBIENDO` vencidas y `ELIMINADA` con los archivos sin borrar) que la siembra dejó en la base,
  * para que la limpieza borre archivos que existen y no solo claves (026b, criterio 37). El almacén es el local de la corrida (`ALMACEN_DIRECTORIO`). Es
- * parte de la preparación: no cuenta en el tiempo de la limpieza. Devuelve cuántos archivos creó.
+ * parte de la preparación: no cuenta en el tiempo de la limpieza. Solo crea los de las filas que la limpieza procesa en una vuelta (`limitePorAcademia`,
+ * por defecto `LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA`). Devuelve cuántos archivos creó.
  */
 export async function crearArchivosDeMultimediaVencida(
   academias: readonly string[],
   leerClaves: (academiaId: string) => Promise<readonly ClavesPendientes[]>,
   almacen: AlmacenParaPreparar,
+  limitePorAcademia: number = LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA,
 ): Promise<number> {
   let creados = 0;
   for (const academiaId of academias) {
-    for (const fila of await leerClaves(academiaId)) {
+    for (const fila of (await leerClaves(academiaId)).slice(0, limitePorAcademia)) {
       await almacen.guardar(academiaId, fila.archivo_clave, Buffer.alloc(BYTES_DE_LA_FOTO, 1), 'image/jpeg');
       await almacen.guardar(academiaId, fila.miniatura_clave, Buffer.alloc(BYTES_DE_LA_MINIATURA, 1), 'image/jpeg');
       creados += 2;
@@ -302,7 +311,8 @@ export async function principal(argv: readonly string[]): Promise<number> {
             tx.cliente.$queryRaw<ClavesPendientes[]>`
             SELECT archivo_clave, miniatura_clave FROM multimedia
              WHERE academia_id = ${academiaId}::uuid AND archivos_borrados_en IS NULL AND estado IN ('SUBIENDO', 'ELIMINADA')
-             ORDER BY id`,
+             ORDER BY id
+             LIMIT ${LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA}::int`,
         ),
       aplicacion.get(ALMACEN_ARCHIVOS, { strict: false }) as AlmacenParaPreparar,
     );

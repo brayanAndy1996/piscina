@@ -9,11 +9,13 @@ import {
   duracionesPorAcademia,
   erroresDeLosRegistros,
   leerRegistros,
+  LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA,
   META_DE_LA_TAREA_MS,
   primerDiaDelMesSiguiente,
   type ResultadoDeTareas,
   tuvoTrabajo,
 } from './medir-tareas';
+import { LIMITE_DE_LA_VUELTA } from '../src/modulos/multimedia/limpieza.service';
 import { comprobarEntornoDeLaApiDeCarga, ErrorDeEntornoDeCarga } from './entorno-carga';
 
 const nombres = new Map([
@@ -187,6 +189,29 @@ describe('comprobarEntornoDeLaApiDeCarga', () => {
 });
 
 describe('crearArchivosDeMultimediaVencida', () => {
+  it('el límite por academia es el de una vuelta de la limpieza', () => {
+    expect(LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA).toBe(LIMITE_DE_LA_VUELTA);
+  });
+
+  it('solo crea archivos para las filas que la limpieza procesa en una vuelta (200 por academia)', async () => {
+    const guardados: string[] = [];
+    const almacen = {
+      guardar: (_academia: string, clave: string) => {
+        guardados.push(clave);
+        return Promise.resolve();
+      },
+    };
+    const filas = Array.from({ length: 250 }, (_, i) => ({
+      archivo_clave: `f-${i}.jpg`,
+      miniatura_clave: `m-${i}.jpg`,
+    }));
+    const creados = await crearArchivosDeMultimediaVencida(['a1'], () => Promise.resolve(filas), almacen);
+    expect(creados).toBe(2 * LIMITE_DE_LA_VUELTA);
+    expect(guardados).toHaveLength(2 * LIMITE_DE_LA_VUELTA);
+    expect(guardados).not.toContain('f-200.jpg');
+    expect(await crearArchivosDeMultimediaVencida(['a1'], () => Promise.resolve(filas), almacen, 3)).toBe(6);
+  });
+
   it('crea en el almacén los dos archivos de cada foto vencida de cada academia, con la academia de la fila', async () => {
     const guardados: { academia: string; clave: string; bytes: number; tipo: string }[] = [];
     const almacen = {
