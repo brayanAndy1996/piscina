@@ -617,8 +617,9 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
 | 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
-| 024 | Crear una clase en varios días | En parte | 🟨 |
-| 025 | Lista de alumnos con filtros | Sí | ⬜ |
+| 024 | Crear una clase en varios días | En parte | ✅ |
+| 025 | Lista de alumnos con filtros | Sí | 🟨 |
+| 028 | Correo desactivado hasta tener proveedor | No | 🟨 |
 
 ### Notas
 
@@ -668,7 +669,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - auditoría `CLASE_CREADA` por cada clase creada;
     - `POST /api/clases` (un solo día) queda intacto.
   - P1, DT-3 y DT-4 aprobados por Bryan el 11/12/2026 (la spec, en [`specs/024-clase-varios-dias/`](024-clase-varios-dias/spec.md)): si chocan varios días, se nombra el primero de lunes a domingo; sin clave de idempotencia; la web usa siempre el lote, también con un día.
-  - Estado: **🟨 terminada, pendiente de unir a `main`** (11/12/2026); la 024 se marca ✅ al unirla. Trae `POST /api/clases/lote` con `crearClasesLoteSchema`, las casillas **Días** en «Nueva clase» y el aviso de una o varias clases. Commits: `05343f7` (pruebas en rojo), `454d64b` (backend), `1e7adef` y `3316c72` (web); `a5097a8` corrige una cifra de una prueba protegida (ver la ronda). Ronda adversarial 1 (11/12/2026, [`rondas.md`](024-clase-varios-dias/rondas.md)): sin fallas críticas ni altas; una baja, corregida en `3316c72` (dos envíos en el mismo ciclo de render mandaban dos `POST`). No se abre otra ronda (D-31). La suite completa, el lint y los tipos se registran al cerrar T11.
+  - Estado: **✅ unida a `main` con el PR #54** (11/12/2026). Trae `POST /api/clases/lote` con `crearClasesLoteSchema`, las casillas **Días** en «Nueva clase» y el aviso de una o varias clases. Commits: `05343f7` (pruebas en rojo), `454d64b` (backend), `1e7adef` y `3316c72` (web); `a5097a8` corrige una cifra de una prueba protegida (ver la ronda). Ronda adversarial 1 (11/12/2026, [`rondas.md`](024-clase-varios-dias/rondas.md)): sin fallas críticas ni altas; una baja, corregida en `3316c72` (dos envíos en el mismo ciclo de render mandaban dos `POST`). No se abre otra ronda (D-31). La CI del PR #54 pasó en Linux y Windows; la suite completa en la nube se registra al terminar.
   - **Deuda de la 024** (revisión y ronda 1 del ataque; las medias y las bajas no abren ronda, D-31):
     - **Menores del revisor, no aplicadas:**
       - (a) `backend/src/modulos/clases/clases.service.ts` repite el `INSERT` de clases (~:248 en `crear` y ~:313 en `crearLote`) y la lógica de error entre `errorDeEscritura` (~:401-418) y `errorDeEscrituraDeLote` (~:347-368).
@@ -700,6 +701,43 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
       y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
       3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
+  - Estado: 🟨 **025a terminada, pendiente de unir a `main`; 025b pendiente.** Dos entregas desde
+    [`specs/025-lista-alumnos/`](025-lista-alumnos/spec.md), aprobada por Bryan el 11/12/2026 (P-1 a P-6 tal como se
+    propusieron): **025a** (criterios 1 a 24: la lista, la búsqueda, los filtros y el menú «Acciones») y **025b**
+    (criterios 25 a 40: la vista por clase, «Ver alumnos (N)» y la asistencia de hoy del entrenador). Ronda adversarial 1
+    de la 025a (11/12/2026, [`rondas.md`](025-lista-alumnos/rondas.md)): sin fallas críticas ni altas; la F1 (baja) se
+    corrigió en `e825da0` y la F3 (media) en `b284d51`. No se abre otra ronda (D-31).
+  - **Deuda de la 025a** (ronda 1 del ataque y revisión; las medias y las bajas no abren ronda, D-31):
+    - **F2 (baja, criterio 1).** Con un cuerpo que no es JSON válido, el ALUMNO recibe 400 o 413 antes que 403; el
+      criterio 1 pide 403 también con un cuerpo inválido. Viene del guard de permisos común y de
+      `POST /api/alumnos/buscar` (008).
+    - **Menores del revisor, no aplicados:**
+      - (a) Los títulos de `backend/test/integracion/lista-alumnos/aislamiento.test.ts`, líneas 149 y 161, dicen «4
+        alumnos», aunque el caso de texto parcial espera 3 en A y 2 en B (criterio 11; lo corrigió `6f02292`). Es una
+        prueba protegida: el arreglo cambia solo el título.
+      - (b) Observación del backend sobre el `ANALYZE` que prepara la prueba de 3 000 alumnos (`api.test.ts`,
+        `analizarTablas`). La consulta que mide es compartida con la 010b.
+
+- **028 · Correo desactivado hasta tener proveedor.** HU-01, HU-08, HU-09, D-05, D-19, D-34, **D-37**. Sin ruta
+  crítica: no toca la lógica de cobros, inscripción ni verificación; solo elige qué enviador se inyecta. (La 026 y la
+  027 se trabajan en otra rama.)
+  - Decidido por Bryan el 11/12/2026 (D-37, P1 y P2 aprobadas): sin proveedor, el correo queda desactivado y oculto; no
+    se intenta ningún envío; se activa en producción por configuración (`.env`) cuando exista el adaptador del
+    proveedor; se conserva la lógica de qué se envía y cuándo; la web no promete correos mientras esté apagado; los
+    campos de correo del formulario se mantienen.
+  - Spec en [`specs/028-correo-desactivado/`](028-correo-desactivado/spec.md): `CORREO_PROVEEDOR` (`ninguno` por
+    defecto, `simulado` en pruebas y prohibido en producción), `EnviadorCorreoDesactivado`, `GET /api/salud/correo`
+    (`{ activo }`) y los textos del formulario y del rechazo según el estado. Ninguna prueba protegida cambia.
+  - Estado: 🟨 **terminada, pendiente de unir a `main`.** Sin ruta crítica: sin pruebas protegidas ni ataque adversarial
+    ([`rondas.md`](028-correo-desactivado/rondas.md)). Quedan abiertas la revisión y la suite completa (T8 de
+    [`tasks.md`](028-correo-desactivado/tasks.md)). Se marca ✅ al unirla.
+  - **Deuda de la 028** (menores del revisor, no aplicados; las medias y las bajas no abren ronda, D-31):
+    - (a) Falta una prueba de clave de más en `packages/contratos/src/correo.test.ts`: el esquema `estadoCorreoSchema`
+      ya es estricto desde `e6a7c32`.
+    - (b) `backend/test/integracion/correo/estado.test.ts` no prueba el 200 con la base caída (criterio 9), ni `HEAD` ni
+      la barra final de la ruta.
+    - (c) `frontend/src/modulos/inscripcion/CorreoEnInscripcion.test.tsx` no comprueba el campo del apoderado (criterio
+      12) ni que el correo vaya en el cuerpo del envío.
 
 ## Después del MVP
 

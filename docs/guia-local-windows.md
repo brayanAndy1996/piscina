@@ -560,6 +560,54 @@ Para probarlo, con `npm run dev` encendido:
 
 Si ya hiciste el paso 2 antes, sus clases existen y el sistema lo dice con un choque. Elige otro bloque, por ejemplo 10:00 a 11:00, o desactiva las clases de prueba y repite el paso.
 
+## Después de traer la historia 025a
+
+Si ya tenías el proyecto con la historia 024, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 025a no tiene migraciones, paquetes ni variables nuevas: `npm ci`, `npm run db:migrar`, `npm run db:preparar` y `npm run env:completar` no hacen falta.
+- Los datos de ejemplo no cambian. Los pasos siguientes usan la academia `delfines`.
+- La pantalla **Alumnos y carnets** del menú ahora se titula **Alumnos** y muestra la lista de todos los alumnos; antes solo buscaba. El menú sigue diciendo **Alumnos y carnets**.
+- Lo que todavía no trae: el filtro por clase, **Ver alumnos (N)** en **Clases** y la asistencia de hoy del entrenador. Llegan con la 025b.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. Entra como la secretaria de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000002`, y pulsa **Alumnos y carnets**. Arriba dice cuántos alumnos hay, y abajo ves la lista por apellidos, de 50 en 50. Ninguna fila muestra el DNI.
+2. Busca sin tilde y en minúsculas: escribe `huaman` en **Buscar por DNI o nombre** y pulsa **Buscar**. Sale **Huamán Torres, Camila Sofía**, con «Nivel Básico» y la insignia **Vencido**. Escribe `camila huaman` y sale la misma alumna. Escribe `a` y pulsa **Buscar**: el campo dice «Escribe al menos 2 letras o los 8 dígitos del DNI.».
+3. Busca por DNI: escribe `20000004` y pulsa **Buscar**. Sale solo Camila. Con `2000000` (sin el último dígito) no busca por DNI, así que no sale nadie. Pulsa **Quitar búsqueda** para volver a la lista completa.
+4. Los clientes no salen. Escribe `20000001` (Valeria Andrea Mendoza Salas, que todavía es cliente) y pulsa **Buscar**: la lista dice «No hay alumnos que coincidan con la búsqueda y los filtros.». Confirma su pago de `AQ-SM0001` como en «Probar el carnet y el QR» (pasos 1 y 2), vuelve a pulsar **Buscar** y ya sale, con **Activo** y **Foto pendiente**.
+5. Filtros: en **Estado**, elige **Vencido**: sale Camila. En **Nivel**, elige **Básico**: Camila sigue. En **Mensualidad**, prueba los cinco valores (**Al día**, **Por vencer**, **Vencido**, **Pendiente de verificación** y **Sin mensualidad**) y mira quién queda en cada uno; sus significados están en «Los estados de la mensualidad», en la guía de uso. En **Foto**, elige **Con foto** o **Sin foto**. Con dos filtros a la vez, solo sale quien cumple los dos. **Quitar filtros** vuelve a **Todos** y deja la búsqueda.
+6. Menú **Acciones**: en la fila de Camila, pulsa **Acciones**. Como administrador ves **Ver carnet**, **Agregar foto** o **Cambiar foto**, **Renovar** (no sale para un alumno inactivo), **Cambiar horario** y **Regenerar QR**, y debajo los enlaces a **Ficha**, **Progreso**, **Mensualidad**, **Uso de imagen**, **Fotos**, **Clases recuperables** y **Asistencia**. Como secretaria, no ves **Fotos**.
+7. Elige **Ver carnet**: se abre el carnet con su QR, como en «Probar el carnet y el QR». Ciérralo.
+8. Elige **Ficha** en el menú: se abre la página de Camila en su sección **Ficha**. Pulsa **← Volver a la lista de alumnos**: vuelves con los filtros, la búsqueda y la página que tenías.
+9. Entra como el entrenador (`10000003`): no ves **Alumnos y carnets** en su menú. La lista es solo para la secretaria y el administrador (ver «Qué puede hacer cada rol» en la guía de uso).
+
+## Después de traer la historia 028
+
+Si ya tenías el proyecto con la historia 025a, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 028 no tiene migraciones ni paquetes nuevos: `npm ci`, `npm run db:migrar` y `npm run db:preparar` no hacen falta.
+- Tiene una variable nueva, `CORREO_PROVEEDOR`, que no hace falta poner: sin ella vale `ninguno` y tu `.env` sigue igual. `npm run env:completar` no la agrega, porque en `.env.example` está comentada (ver «El correo (CORREO_PROVEEDOR)»).
+- Lo que cambia en la web: ya no se dice que llega un correo. El campo **Correo (opcional)** del formulario sigue, pero sin la ayuda «Si lo escribes, ahí te llega el enlace para seguir tu solicitud.». Al rechazar una renovación, el diálogo pide avisarle el motivo al alumno.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. Abre http://localhost:5173/api/salud/correo en el navegador. Debe responder `{"activo":false}`: con el valor por defecto, la instalación no manda correos.
+2. Abre la inscripción pública de `delfines` (ver «Probar la inscripción pública») y, en el paso de datos, mira el campo **Correo (opcional)**: no tiene la ayuda que decía que ahí llega el enlace.
+3. Si tienes una renovación por verificar (ver «Probar la renovación de la mensualidad»), pulsa **Rechazar** en **Pagos por verificar**: el diálogo dice «La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.».
+4. Si quieres ver el envío simulado, sigue «El correo (CORREO_PROVEEDOR)». Al terminar, quita la línea que agregaste o déjala en `ninguno`.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -802,7 +850,7 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
 5. La página **Tu solicitud quedó registrada** muestra tu código (`AQ-` y seis caracteres), el enlace de seguimiento y hasta
    qué hora está reservado tu cupo (hora de Lima). Copia el código y el enlace: son la única forma de seguir tu solicitud.
    Si la academia tiene datos de pago (en `delfines`, sí), también verás **Paga con Yape o transferencia**, con el monto, el Yape, la transferencia y, si hay, el WhatsApp de la academia para comprobantes (`987000444`). El botón **Enviar comprobante por WhatsApp** abre WhatsApp en otra pestaña con un mensaje ya escrito. La frase «Paga S/ … en recepción o por Yape o transferencia» dice cuánto pagar y hasta cuándo.
-   En desarrollo, el correo es simulado: no sale ningún mensaje, y el enlace solo se ve en esta pantalla.
+   Hoy no sale ningún correo: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra ninguno, y el enlace solo se ve en esta pantalla (ver «El correo (CORREO_PROVEEDOR)»).
 6. Pulsa **Ver el seguimiento de mi solicitud**. Verás el estado **Pendiente de pago**, el plan, los días y las horas, el
    monto y la fecha límite de la reserva.
 7. Para consultar con el código, abre **http://localhost:5173/a/delfines/solicitud**, escribe el código y tu DNI, y pulsa
@@ -950,6 +998,18 @@ La API **no arranca** si la ruta tiene alguna de estas formas. El mensaje de err
 Un nombre corto justo debajo del proyecto, como `ALMAC~1`, también se rechaza: escribe el nombre largo. Después de cambiar el
 valor, guarda `.env` como UTF-8 y vuelve a ejecutar `npm run dev`.
 
+## El correo (CORREO_PROVEEDOR)
+
+La variable `CORREO_PROVEEDOR` de tu `.env` dice si la instalación manda correos. Hoy no hay proveedor de correo, así que su valor normal es `ninguno`.
+
+- **Por defecto**, si no está en tu `.env`, vale `ninguno`: el sistema no envía correos, no intenta enviarlos y no los registra. La web no dice que vaya a llegar ninguno.
+- **`simulado`** solo sirve en desarrollo y pruebas. Registra una línea por envío en la consola de `npm run dev`, con la academia y el tipo de correo, pero nunca el destinatario, el enlace ni el token. Con `simulado`, la web muestra los textos que hablan del correo, aunque no salga ninguno.
+- **Con `NODE_ENV=production`**, `simulado` no se permite: la API no arranca y dice que la variable no puede ser `simulado` en producción.
+- Para cambiarla, abre `.env` con `notepad .env` y agrega una línea `CORREO_PROVEEDOR=simulado`. No copies `.env.example` encima. Detén `npm run dev` con Ctrl+C y vuelve a ejecutarlo: la API lee la variable solo al arrancar. `npm run env:completar` no la agrega sola, porque en `.env.example` está comentada.
+- Si pones otro valor (por ejemplo `Simulado` o `si`), la API no arranca. El mensaje dice que la variable debe ser `ninguno` o `simulado`, sin repetir lo que escribiste.
+- En las pruebas automáticas (`npm test`), si la variable no está, vale `simulado`; no hace falta tocar nada.
+- Cuando exista el proveedor real (con el hosting), tendrá su propio valor. Hasta entonces, no hay correo que probar.
+
 ## Probar la caja del día
 
 La caja del día (historia 006a) la usan el administrador y la secretaria. Con `npm run dev` encendido:
@@ -1058,7 +1118,7 @@ Otras comprobaciones:
 ### Lo que ve la persona al confirmarse
 
 1. Con su código y su DNI, en **http://localhost:5173/a/delfines/solicitud** (o con su enlace de seguimiento), la solicitud pasa a **Pago confirmado**. Aparecen el método, la fecha de confirmación y el número de ticket, el texto «Tu pago está confirmado y tu inscripción quedó lista. Para ingresar usa tu DNI como usuario y como contraseña inicial…» y el enlace **Ingresar con mi DNI**.
-2. El correo de pago confirmado va al alumno y, si es menor de edad, también a su apoderado. En desarrollo el correo es simulado: no sale ningún mensaje.
+2. El correo de pago confirmado iría al alumno y, si es menor de edad, también a su apoderado, pero hoy no sale ninguno: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra correos (ver «El correo (CORREO_PROVEEDOR)»).
 
 ### Datos de ejemplo de esta historia
 
@@ -1128,8 +1188,8 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 
 **Buscar al alumno y ver su carnet**
 
-3. En el menú del panel, pulsa **Alumnos y carnets**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 3 letras: con menos, la web lo dice junto al campo.
-4. La tarjeta muestra **Mendoza Salas, Valeria Andrea**, el DNI, el nivel, la insignia **Activo** y **Foto pendiente**, porque la semilla no trae foto. Pulsa la tarjeta.
+3. En el menú del panel, pulsa **Alumnos y carnets**: se abre la pantalla **Alumnos**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 2 letras: con menos, la web lo dice junto al campo.
+4. La fila muestra **Mendoza Salas, Valeria Andrea**, el nivel, la insignia **Activo**, la de su mensualidad (o «Sin mensualidad») y **Foto pendiente**, porque la semilla no trae foto. La lista no muestra el DNI. Pulsa el nombre.
 5. Se abre **Carnet del alumno**, con el carnet: la academia, la foto o «Foto pendiente», el nombre, el DNI, el nivel, el plan, el horario, la vigencia (con «vigente hoy» o «no vigente hoy») y el QR, con la fecha y la hora en que se generó.
 6. Pulsa **Descargar PDF**. Se descarga `carnet.pdf`: una hoja A4 con la tarjeta de 85,6 × 54 mm para recortar, y debajo «Datos al» con la fecha de hoy. El nombre del archivo no lleva nombres ni DNI.
 
@@ -1257,7 +1317,7 @@ Con `npm run dev` encendido:
 **Ver la renovación en la bandeja**
 
 10. Entra a **Pagos por verificar** como la secretaria o el administrador. La renovación aparece como «Renovación de diciembre de 2026», con el nombre del alumno, y sin código de solicitud. Antes de **Aprobar**, comprueba en tu Yape que el dinero llegó: al aprobar, la renovación queda vigente y el ingreso entra a la caja de hoy. Con **Rechazar** (y su motivo), la renovación queda cancelada, se libera su cupo y se puede registrar otra del mismo mes.
-11. Al aprobar o rechazar, el alumno recibe un correo, y su apoderado también si es menor, como Mateo. El correo no lleva credenciales.
+11. Al aprobar o rechazar, hoy no sale ningún correo, ni al alumno ni a su apoderado (ver «El correo (CORREO_PROVEEDOR)»). Si rechazas, avísale tú al alumno el motivo: el diálogo te lo recuerda.
 
 Las pruebas automáticas de la renovación corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 

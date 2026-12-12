@@ -62,6 +62,9 @@ export function useSubirFoto(
   });
 }
 
+/** La clave de la mutación de la foto del panel: quien mira sus fallas (la lista de alumnos) las separa de las de otras mutaciones. */
+export const CLAVE_SUBIR_FOTO_DEL_PANEL = ['foto', 'panel'] as const;
+
 /**
  * Sube la foto de un alumno o de una solicitud desde el panel (criterios 22, 23 y 28 de 008). Antes confirma que la sesión sigue siendo la de
  * la página. Pase lo que pase vuelve a pedir el carnet y las solicitudes: un 404 o un 409 dicen que lo que se veía ya no es lo que hay.
@@ -72,6 +75,7 @@ export function useSubirFotoDelPanel() {
   const clavesSolicitudes = useClavesSolicitudes();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
+    mutationKey: CLAVE_SUBIR_FOTO_DEL_PANEL,
     mutationFn: async ({ destino, imagen }: { destino: api.DestinoDeFoto; imagen: Blob }) => {
       await confirmarSesion();
       return api.subirFotoDelPanel(destino, imagen);

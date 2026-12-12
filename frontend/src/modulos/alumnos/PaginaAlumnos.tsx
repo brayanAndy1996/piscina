@@ -1,13 +1,31 @@
-import { type AlumnoEncontrado, NOMBRE_NIVEL } from '@aquagestion/contratos';
-import { Link } from 'react-router';
-import { ESTILO_ENLACE, Insignia } from '../../componentes/ui';
-import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
+import { ALUMNOS_POR_PAGINA, type ListaAlumnos, textoDeLaListaSchema } from '@aquagestion/contratos';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { esErrorDeApi } from '../../api/cliente';
+import { Alerta, CampoTexto, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
+import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
+import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
-import { BuscadorDeAlumnos } from './BuscadorDeAlumnos';
+import type { AvisoDeLaLista } from './AccionesDeLaFila';
+import { FilaDeAlumno } from './FilaDeAlumno';
+import { FiltrosDeLaLista } from './FiltrosDeLaLista';
+import {
+  aParametros,
+  consultaDe,
+  type FiltrosDeLaLista as Filtros,
+  hayFiltros,
+  leerFiltros,
+  SIN_FILTROS,
+} from './filtros';
+import { useListaAlumnos } from './hooks';
+
+const AYUDA_DE_LA_BUSQUEDA = 'Escribe al menos 2 letras o los 8 dígitos del DNI.';
 
 /**
- * `/panel/alumnos`: busca a un alumno por DNI o por nombre para ver su carnet (HU-13, criterio 19 de 008). `ADMIN` y `SECRETARIA`
- * (`VER_CARNET` con alcance `TODO`). El texto va en el cuerpo de un `POST`: nunca en la dirección de la página ni en la de la API.
+ * `/panel/alumnos`: la lista de alumnos de la academia, de 50 en 50 y por apellidos, con búsqueda por DNI o nombre, filtros y el menú «Acciones» de cada
+ * fila (spec 025a, criterios 15 a 21; HU-13). Reemplaza a la pantalla de búsqueda «Alumnos y carnets» (P12). `ADMIN` y `SECRETARIA` (`VER_CARNET` con
+ * alcance `TODO`). El texto buscado va en el cuerpo de un `POST` y vive solo en la memoria de la página: nunca en la dirección. Los filtros y la página
+ * sí van en la dirección, para que «volver» desde la ficha conserve la vista.
  */
 export function PaginaAlumnos() {
   return (
@@ -18,43 +36,209 @@ export function PaginaAlumnos() {
 }
 
 function ContenidoAlumnos() {
+  const [parametros, setParametros] = useSearchParams();
+  const filtros = useMemo(() => leerFiltros(parametros), [parametros]);
+  const [texto, setTexto] = useState('');
+  const [textoAplicado, setTextoAplicado] = useState<string | null>(null);
+  const [errorDelTexto, setErrorDelTexto] = useState<string | undefined>(undefined);
+  const [aviso, setAviso] = useState<AvisoDeLaLista | null>(null);
+  const encabezadoDeLaLista = useRef<HTMLDivElement>(null);
+
+  const consulta = useListaAlumnos(consultaDe(filtros, textoAplicado));
+  useAlPerderSesion(consulta.error);
+  // Lo último que llegó bien: un error al pedir otra página no borra la lista, la deja con un aviso.
+  const [ultima, setUltima] = useState<ListaAlumnos | null>(null);
+  if (consulta.data && consulta.data !== ultima) setUltima(consulta.data);
+  // El 400 de la API: si solo falla el texto, se dice en su campo y se conservan los filtros; cualquier otro 400 (una dirección manipulada) los reinicia.
+  const falla400 = esErrorDeApi(consulta.error, 400) ? consulta.error : null;
+  const erroresDelCampo = falla400 ? erroresPorCampo(falla400) : [];
+  const errorDelTextoDeLaApi = erroresDelCampo.find((error) => error.campo === 'texto')?.mensaje;
+  const soloFallaElTexto = erroresDelCampo.length > 0 && erroresDelCampo.every((error) => error.campo === 'texto');
+  // Ante un 403 o un 401 no queda ninguna lista a la vista: ni la que TanStack Query conserva de la misma consulta ni la guardada. Con el 400 del
+  // texto tampoco: la lista anterior no es la de esta búsqueda y quedaría bajo el error del campo.
+  const sinPermiso = esErrorDeApi(consulta.error, 403);
+  const sinAcceso = sinPermiso || esErrorDeApi(consulta.error, 401);
+  const lista = sinAcceso || soloFallaElTexto ? null : (consulta.data ?? (consulta.isError ? ultima : null));
+  const actualizando = lista !== null && (consulta.isPlaceholderData || (consulta.isFetching && !consulta.isError));
+
+  const irA = (siguientes: Filtros, reemplazar = false) =>
+    setParametros(aParametros(siguientes), { replace: reemplazar });
+
+  // Una dirección manipulada que la API rechaza (un 400 por un filtro) vuelve a «Todos» y a la página 1; si solo falla el texto, se dice en su campo
+  // y los filtros se quedan (con «Quitar búsqueda» a mano para salir).
+  useEffect(() => {
+    if (!falla400 || soloFallaElTexto) return;
+    if (hayFiltros(filtros) || filtros.pagina !== 1) setParametros(aParametros(SIN_FILTROS), { replace: true });
+    // Solo reacciona a una falla nueva: `filtros` y `setParametros` cambian con cada vuelta a «Todos».
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [falla400]);
+
+  // Una página más allá de la última (por ejemplo, tras quitar alumnos con un filtro) vuelve a la última que existe.
+  const ultimaPagina = lista ? Math.max(1, Math.ceil(lista.total / ALUMNOS_POR_PAGINA)) : 1;
+  const mostrandoLaConsulta = lista !== null && consulta.data === lista;
+  useEffect(() => {
+    if (mostrandoLaConsulta && lista.alumnos.length === 0 && lista.total > 0 && filtros.pagina > ultimaPagina) {
+      setParametros(aParametros({ ...filtros, pagina: ultimaPagina }), { replace: true });
+    }
+  }, [mostrandoLaConsulta, lista, filtros, ultimaPagina, setParametros]);
+
+  const buscar = (evento: FormEvent) => {
+    evento.preventDefault();
+    const validado = textoDeLaListaSchema.safeParse(texto);
+    if (!validado.success) {
+      setErrorDelTexto(AYUDA_DE_LA_BUSQUEDA);
+      return;
+    }
+    setErrorDelTexto(undefined);
+    setAviso(null);
+    setTextoAplicado(validado.data ?? null);
+    if (filtros.pagina !== 1) irA({ ...filtros, pagina: 1 });
+  };
+  const quitarBusqueda = () => {
+    setTexto('');
+    setErrorDelTexto(undefined);
+    setTextoAplicado(null);
+    if (filtros.pagina !== 1) irA({ ...filtros, pagina: 1 });
+  };
+  const cambiarFiltro = (campo: 'estado' | 'nivel' | 'mensualidad' | 'foto', valor: string) => {
+    setAviso(null);
+    irA({ ...filtros, [campo]: valor, pagina: 1 });
+  };
+  const irAPagina = (pagina: number) => {
+    irA({ ...filtros, pagina });
+    encabezadoDeLaLista.current?.scrollIntoView?.({ block: 'start' });
+  };
+
+  const conBusquedaOFiltros = hayFiltros(filtros) || textoAplicado !== null;
+
   return (
     <div className="flex flex-col gap-4">
       <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="titulo-pagina">Alumnos y carnets</h1>
+      <h1 className="titulo-pagina">Alumnos</h1>
       <p className="max-w-3xl text-pizarra">
-        Busca a un alumno por su DNI completo (8 dígitos) o por parte de su nombre o apellido, para ver su carnet,
-        descargarlo en PDF o regenerar su QR.
+        Todos los alumnos de la academia, por apellidos. Busca por DNI completo (8 dígitos) o por parte del nombre,
+        filtra por estado, nivel, mensualidad o foto, y usa «Acciones» para ver el carnet, renovar o abrir su ficha.
       </p>
-      <BuscadorDeAlumnos renderAlumno={(alumno) => <TarjetaAlumno alumno={alumno} />} />
-    </div>
-  );
-}
 
-/**
- * Un alumno encontrado: una tarjeta que es el enlace a su ficha. En PC se ve como una fila de tres columnas (nombre, datos, estado) y en el
- * celular se apila. El `h2` es el nombre; el anillo de foco y la elevación al pasar el cursor son los de la 021a.
- */
-function TarjetaAlumno({ alumno }: { alumno: AlumnoEncontrado }) {
-  return (
-    <Link
-      to={`/panel/alumnos/${encodeURIComponent(alumno.id)}`}
-      className="tarjeta elevar flex flex-col gap-2 p-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo sm:p-5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_auto] lg:items-center lg:gap-6"
-    >
-      <h2 className="titulo-tarjeta min-w-0 break-words">
-        {alumno.apellidos}, {alumno.nombres}
-      </h2>
-      <span className="min-w-0 text-pizarra">
-        DNI <span className="tabular-nums">{alumno.dni}</span> · Nivel {NOMBRE_NIVEL[alumno.nivel]}
-      </span>
-      <span className="flex flex-wrap items-center gap-2">
-        <Insignia color={COLOR_ESTADO_ALUMNO[alumno.estado]}>{ETIQUETA_ESTADO_ALUMNO[alumno.estado]}</Insignia>
-        <Insignia color={alumno.tieneFoto ? 'azul' : 'gris'}>
-          {alumno.tieneFoto ? 'Con foto' : 'Foto pendiente'}
-        </Insignia>
-      </span>
-    </Link>
+      <form
+        role="search"
+        onSubmit={buscar}
+        noValidate
+        className="seccion flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:p-6"
+      >
+        <div className="sm:flex-1">
+          <CampoTexto
+            etiqueta="Buscar por DNI o nombre"
+            autoComplete="off"
+            ayuda={AYUDA_DE_LA_BUSQUEDA}
+            error={errorDelTexto ?? errorDelTextoDeLaApi}
+            value={texto}
+            onChange={(evento) => {
+              setTexto(evento.target.value);
+              setErrorDelTexto(undefined);
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-2 sm:mt-6 sm:flex-row">
+          <button type="submit" className={ESTILO_BOTON.primario}>
+            Buscar
+          </button>
+          {textoAplicado !== null ? (
+            <button type="button" onClick={quitarBusqueda} className={ESTILO_BOTON.secundario}>
+              Quitar búsqueda
+            </button>
+          ) : null}
+        </div>
+      </form>
+
+      <FiltrosDeLaLista filtros={filtros} alCambiar={cambiarFiltro} alQuitar={() => irA({ ...SIN_FILTROS })} />
+
+      {aviso ? (
+        aviso.tipo === 'exito' ? (
+          <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
+            {aviso.texto}
+          </p>
+        ) : (
+          <Alerta>{aviso.texto}</Alerta>
+        )
+      ) : null}
+
+      {lista ? (
+        <div ref={encabezadoDeLaLista} aria-busy={actualizando} className="flex scroll-mt-4 flex-col gap-4">
+          {consulta.isError && !esErrorDeApi(consulta.error, 401) && !esErrorDeApi(consulta.error, 400) ? (
+            <div className="flex flex-col gap-2">
+              <Alerta>No pudimos actualizar la lista. Lo que ves puede estar desactualizado.</Alerta>
+              <button
+                type="button"
+                onClick={() => void consulta.refetch()}
+                className={`${ESTILO_BOTON.secundario} self-start`}
+              >
+                Volver a intentar
+              </button>
+            </div>
+          ) : null}
+          <p role="status" className="text-noche">
+            {actualizando ? 'Actualizando…' : lista.total === 1 ? '1 alumno' : `${lista.total} alumnos`}
+          </p>
+
+          {lista.alumnos.length === 0 ? (
+            lista.total > 0 ? null : (
+              <p className="tarjeta p-6 text-center text-pizarra">
+                {conBusquedaOFiltros
+                  ? 'No hay alumnos que coincidan con la búsqueda y los filtros.'
+                  : 'Todavía no hay alumnos.'}
+              </p>
+            )
+          ) : (
+            <ul aria-label="Alumnos encontrados" className="flex flex-col gap-3">
+              {lista.alumnos.map((alumno) => (
+                <li key={alumno.id}>
+                  <FilaDeAlumno alumno={alumno} alAvisar={setAviso} />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {ultimaPagina > 1 ? (
+            <nav aria-label="Páginas de la lista" className="flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={lista.pagina <= 1}
+                onClick={() => irAPagina(lista.pagina - 1)}
+                className={ESTILO_BOTON.secundario}
+              >
+                Anterior
+              </button>
+              <p className="tabular-nums text-noche">
+                Página {lista.pagina} de {ultimaPagina}
+              </p>
+              <button
+                type="button"
+                disabled={lista.pagina >= ultimaPagina}
+                onClick={() => irAPagina(lista.pagina + 1)}
+                className={ESTILO_BOTON.secundario}
+              >
+                Siguiente
+              </button>
+            </nav>
+          ) : null}
+        </div>
+      ) : sinPermiso ? (
+        <Alerta>No tienes permiso para ver la lista de alumnos.</Alerta>
+      ) : soloFallaElTexto ? null : consulta.isError ? (
+        esErrorDeApi(consulta.error, 401) ? null : (
+          <div className="space-y-3">
+            <Alerta>No se pudo cargar la lista de alumnos. {mensajeGeneral(consulta.error)}</Alerta>
+            <button type="button" onClick={() => void consulta.refetch()} className={ESTILO_BOTON.secundario}>
+              Volver a intentar
+            </button>
+          </div>
+        )
+      ) : (
+        <Cargando texto="Cargando los alumnos…" />
+      )}
+    </div>
   );
 }

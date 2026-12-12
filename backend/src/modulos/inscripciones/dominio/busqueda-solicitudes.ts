@@ -1,4 +1,8 @@
 import { ALFABETO_CROCKFORD, LARGO_CODIGO } from '@aquagestion/contratos';
+import { CON_TILDE, escaparParaLike, normalizarPalabra, SIN_TILDE } from '../../../comun/busqueda/normalizar';
+
+// `normalizarPalabra` y `escaparParaLike` viven en `comun/busqueda/normalizar.ts` (025a, DT-5); se reexportan para no tocar a los llamadores ni a sus pruebas.
+export { escaparParaLike, normalizarPalabra };
 
 /**
  * La búsqueda de la lista de solicitudes (023b, criterios 32 y 33; DT-9 y DT-14 del plan): funciones puras, sin base de datos. Del texto ya
@@ -15,31 +19,12 @@ export const PALABRAS_MAXIMAS_DE_LA_BUSQUEDA = 5;
 const PATRON_CODIGO_BUSCADO = new RegExp(`^(?:AQ-?)?([${ALFABETO_CROCKFORD}]{${LARGO_CODIGO}})$`);
 const PATRON_DNI_BUSCADO = /^[0-9]{8}$/;
 
-/** Letras con tilde (y la ñ) que se comparan como su letra base, en minúsculas. */
-const CON_TILDE = 'áéíóúüñ';
-const SIN_TILDE = 'aeiouun';
-
 /**
  * Las mismas letras en SQL, en mayúsculas y minúsculas: `translate(…)` las pasa a la letra base en cualquier configuración de la base (un
  * `lower` solo no convertiría una `Ñ` en una base con otra ordenación). Se usan en `panel-solicitudes.ts`.
  */
 export const SQL_CON_TILDE = `${CON_TILDE.toUpperCase()}${CON_TILDE}`;
 export const SQL_SIN_TILDE = `${SIN_TILDE.toUpperCase()}${SIN_TILDE}`;
-
-/** Una palabra en minúsculas y sin tildes: lo mismo que `lower(translate(…))` hace con el nombre en la base. */
-export function normalizarPalabra(palabra: string): string {
-  let resultado = '';
-  for (const letra of palabra.normalize('NFC').toLowerCase()) {
-    const posicion = CON_TILDE.indexOf(letra);
-    resultado += posicion === -1 ? letra : SIN_TILDE.charAt(posicion);
-  }
-  return resultado;
-}
-
-/** Escapa `\`, `%` y `_` para que el `LIKE` (con `ESCAPE '\'`) los busque como texto. */
-export function escaparParaLike(texto: string): string {
-  return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
-}
 
 export interface BusquedaDeSolicitudes {
   /** El código `AQ-XXXXXX` completo si el texto lo es. */

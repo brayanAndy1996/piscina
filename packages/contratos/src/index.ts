@@ -4,6 +4,7 @@ import { z } from 'zod';
 // al usuario en la web y en `detalles.errores` de la API.
 z.config(z.locales.es());
 
+export { estadoCorreoSchema, type EstadoCorreo } from './correo';
 export { estadoComponenteSchema, respuestaSaludSchema, type RespuestaSalud } from './salud';
 export { detallesValidacionSchema, errorApiSchema, type DetallesValidacion, type ErrorApi } from './error-api';
 export {
@@ -860,3 +861,21 @@ export {
   type RespuestaMisPagos,
   type RespuestaPagoEntrenador,
 } from './pagos-entrenadores';
+export {
+  ALUMNOS_POR_PAGINA,
+  alumnoDeLaListaSchema,
+  claseDeLaListaSchema,
+  consultaListaAlumnosSchema,
+  estadoDeLaFilaSchema,
+  FILTROS_DE_MENSUALIDAD,
+  filtroDeMensualidadSchema,
+  listaAlumnosSchema,
+  PAGINA_MAXIMA_LISTA,
+  textoDeLaListaSchema,
+  type AlumnoDeLaLista,
+  type ClaseDeLaLista,
+  type ConsultaListaAlumnos,
+  type ConsultaListaAlumnosEntrada,
+  type FiltroDeMensualidad,
+  type ListaAlumnos,
+} from './lista-alumnos';

@@ -44,6 +44,7 @@ Estados: ✅ aprobada · ⏳ pendiente de confirmar. No quedan dudas abiertas.
 | D-34 | Yape o transferencia registrados por recepción; enlace a WhatsApp | ✅ | 10/12/2026 |
 | D-35 | Nombres de los alumnos visibles para el personal | ✅ | 10/12/2026 |
 | D-36 | Crear una clase en varios días a la vez | ✅ | 11/12/2026 |
+| D-37 | Correo desactivado hasta tener proveedor | ✅ | 11/12/2026 |
 
 ---
 
@@ -510,4 +511,27 @@ separado. Es **todo o nada**: si un día choca con otra clase del mismo nivel o 
 ninguna y el error nombra el primer día que choca, de lunes a domingo (P1). No lleva clave de idempotencia, igual que
 `POST /api/clases`: un doble envío lo rechaza la base de datos con un choque (DT-3). La web usa siempre el lote, también
 con un solo día (DT-4); `POST /api/clases` sigue en la API. Se aplica en la historia 024.
+
+## D-37. Correo desactivado hasta tener proveedor
+
+**Fecha:** 11/12/2026. Cambia D-19.
+
+**Contexto:** todavía no hay proveedor de correo (D-19) y el envío simulado solo registraba una línea, mientras la web
+prometía correos que no llegaban. El comprobante del Yape ya llega por WhatsApp (D-34), así que el correo no es crítico.
+
+**Decisión:**
+
+1. Mientras no haya un proveedor configurado, el sistema no envía ni intenta enviar correos, y no registra nada de ellos.
+2. Se activa en producción por configuración, con la variable `CORREO_PROVEEDOR` del `.env` del servidor, sin cambiar
+   código, una vez que exista el adaptador del proveedor elegido: lo agrega la historia que elija el proveedor, junto con
+   el hosting (D-21).
+3. Se conserva la lógica de qué se envía y cuándo (seguimiento de la solicitud, pago confirmado o rechazado, renovación
+   confirmada o rechazada), para que funcione al activarlo.
+4. Mientras esté apagado, la web no muestra textos que prometan un correo. Al rechazar una renovación, el diálogo pide a
+   la secretaria avisarle el motivo al alumno.
+5. Los campos «Correo (opcional)» y «Correo del apoderado (opcional)» del formulario de inscripción se mantienen, para
+   tener los correos cuando se active.
+6. El envío simulado queda solo para desarrollo y pruebas; no se permite en producción.
+
+Se aplica en la historia 028.
 

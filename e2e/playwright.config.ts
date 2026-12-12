@@ -95,6 +95,8 @@ export default defineConfig({
         ALMACEN_DIRECTORIO: ALMACEN_E2E,
         // La tarea de faltas no corre en las pruebas (DT-9 de 009): escribiría `inasistencias` en momentos no deterministas.
         TAREAS_PROGRAMADAS: 'inactivas',
+        // El correo apagado, como en producción (DT-10 de 028): las pantallas no prometen correos y ninguna E2E mira correos.
+        CORREO_PROVEEDOR: 'ninguno',
       },
       reuseExistingServer: false,
       timeout: 120_000,

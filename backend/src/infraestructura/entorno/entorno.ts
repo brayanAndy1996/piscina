@@ -23,11 +23,20 @@ export interface Entorno {
    * `inactivas`, que apaga las dos. Las pruebas la fijan en `inactivas` y llaman a los servicios directamente.
    */
   readonly TAREAS_PROGRAMADAS: TareasProgramadas;
+  /**
+   * Qué proveedor de correo usa la API (spec 028, D-37): `ninguno` (el envío no hace nada) o `simulado` (registra el envío sin mandarlo, D-19).
+   * Por defecto `ninguno`, salvo con `NODE_ENV=test`, donde es `simulado`. `simulado` está prohibido con `NODE_ENV=production`.
+   */
+  readonly CORREO_PROVEEDOR: CorreoProveedor;
 }
 
 /** Los dos valores de `TAREAS_PROGRAMADAS`. */
 export const VALORES_DE_TAREAS_PROGRAMADAS = ['activas', 'inactivas'] as const;
 export type TareasProgramadas = (typeof VALORES_DE_TAREAS_PROGRAMADAS)[number];
+
+/** Los valores de `CORREO_PROVEEDOR`. El proveedor real suma un valor aquí cuando exista (spec 028, DT-2). */
+export const VALORES_DE_CORREO_PROVEEDOR = ['ninguno', 'simulado'] as const;
+export type CorreoProveedor = (typeof VALORES_DE_CORREO_PROVEEDOR)[number];
 
 /** Error de configuración: agrupa los problemas encontrados. Los mensajes nombran la variable, nunca su valor. */
 export class ErrorEntorno extends Error {
@@ -231,6 +240,16 @@ export function validarEntorno(env: Readonly<Record<string, string | undefined>>
     else problemas.push('La variable TAREAS_PROGRAMADAS debe ser activas o inactivas.');
   }
 
+  const correoTexto = env['CORREO_PROVEEDOR']?.trim();
+  let correoProveedor: CorreoProveedor = nodeEnv === 'test' ? 'simulado' : 'ninguno';
+  if (correoTexto) {
+    const valor = VALORES_DE_CORREO_PROVEEDOR.find((posible) => posible === correoTexto);
+    if (!valor) problemas.push('La variable CORREO_PROVEEDOR debe ser ninguno o simulado.');
+    else if (valor === 'simulado' && nodeEnv === 'production')
+      problemas.push('La variable CORREO_PROVEEDOR no puede ser simulado en producción.');
+    else correoProveedor = valor;
+  }
+
   if (problemas.length > 0 || !urlApp || !secreto) throw new ErrorEntorno(problemas);
   return {
     DATABASE_URL_APP: urlApp,
@@ -240,5 +259,6 @@ export function validarEntorno(env: Readonly<Record<string, string | undefined>>
     NODE_ENV: nodeEnv,
     ALMACEN_DIRECTORIO: almacenDirectorio,
     TAREAS_PROGRAMADAS: tareasProgramadas,
+    CORREO_PROVEEDOR: correoProveedor,
   };
 }

@@ -22,6 +22,8 @@ interface Propiedades {
   /** La matrícula tal como estaba al abrir; los cupos se leen de la lectura viva (`useHorarioDelAlumno`) si sigue en ella. */
   matricula: MatriculaDelHorario;
   alCerrar: () => void;
+  /** Se llama cuando la API aceptó el cambio (con el resultado a la vista); la lista de alumnos la usa para volver a pedirse y avisar. */
+  alCambiar?: (respuesta: RespuestaCambioHorario) => void;
 }
 
 interface Campos {
@@ -44,7 +46,7 @@ export function quedanMenosOcurrenciasQueClases(respuesta: RespuestaCambioHorari
  * `ocurrenciasRestantes` los calcula la API: la web los muestra. No hay clave de idempotencia (DT-16): repetir el mismo cambio no escribe nada;
  * mientras el envío va en camino no se manda otro. No cambia el monto ni las clases del mes: el aviso del final lo dice.
  */
-export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }: Propiedades) {
+export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, alCambiar }: Propiedades) {
   const horario = useHorarioDelAlumno(alumnoId);
   const viva = horario.data?.matriculas.find((candidata) => candidata.id === inicial.id) ?? inicial;
   const { plan, clasesDelPlan } = viva;
@@ -104,7 +106,10 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar }
     cambiar.mutate(
       { matriculaId: inicial.id, datos: validado.data },
       {
-        onSuccess: setHecho,
+        onSuccess: (respuesta) => {
+          setHecho(respuesta);
+          alCambiar?.(respuesta);
+        },
         onError: (falla) => {
           // Las clases que se llenaron se marcan y se quitan de lo elegido: la lectura ya se volvió a pedir.
           const llenas = clasesSinCupo(falla);
