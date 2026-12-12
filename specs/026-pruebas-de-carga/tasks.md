@@ -62,8 +62,8 @@ en cada entrega. Herramienta: k6 (DR-1).
 - [ ] T24c · tester · Tras la corrección del calentamiento de los escalones (H-6), repetir `estres` con 4 y con 2 núcleos
       (`taskset`) para confirmar las capacidades medidas el 11/12 (×20 y ×10) y, si cambian, rehacer `carga:dimensionar`.
       (38, 42, 49)
-- [ ] T24d · especificador · Las DT de la segunda corrección de la revisión (desde DT-44) en el plan, con los criterios
-      que ajusten en la spec, y la capacidad confirmada por T24c en «Dimensionamiento medido».
+- [x] T24d · especificador · DT-44 a DT-47 (segunda corrección de la revisión) en el plan, con los criterios que
+      matizan en la spec (30, 34, 38 y 49) y H-6 corregido. (30, 34, 38, 49; DT-44 a DT-47)
 - [ ] T25 · tester · Instrucciones y acompañamiento para que Bryan corra `qr-pico` y `mixto-pico` en Windows con Docker.
       (51)
 - [ ] T26 · documentador · Informes versionados de la 026b (nube y Windows), guía actualizada, lista de hallazgos para el

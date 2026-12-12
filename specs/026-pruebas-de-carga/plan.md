@@ -211,9 +211,14 @@ su hora, para la duración por academia; la total se mide alrededor de la llamad
 
 ### Decisiones de la segunda corrección de la revisión (DT-44 en adelante)
 
-Pendientes: las propone el backend al corregir el arranque de los escalones del estrés (H-6) y las demás observaciones de
-la revisión, y el especificador las agrega aquí, con su alternativa descartada y su motivo, cuando el orquestador las
-pase. Si alguna cambia un criterio, se ajusta también en la spec.
+Propuestas por el backend en los commits 1edb7c2 y ab25c93 y aceptadas por el orquestador el 12/12/2026.
+
+| Decisión | Alternativa descartada | Motivo |
+| --- | --- | --- |
+| DT-44. El `delayAbortEval` de los umbrales con corte de cada escalón del estrés es el inicio del escalón más 30 s de calentamiento (`esperaDelEscalon` y `CALENTAMIENTO_DEL_ESCALON_SEGUNDOS` en `scripts/carga/k6/lib/escalones.js`; `mixto.js` lo aplica a cada tramo). Con los 8 escalones de 2 minutos, `k6 inspect --include-system-env-vars` da 30s, 2m30s, …, 14m30s | Los mismos 30 s fijos en todos los escalones (versión anterior) | k6 cuenta `delayAbortEval` desde el inicio de la prueba, no del escenario: con 30 s fijos, desde ×3 el corte se evaluaba desde el primer segundo del escalón, con pocas muestras (H-6). Recogida en el criterio 38 |
+| DT-45. Los escenarios con QR opcional (`subidas`, `mixto-pico`, `resistencia` y `estres`) activan el QR solo si a la franja le quedan al menos la duración de la corrida de k6 más 2 minutos (`qrCabeEnLaFranja` y `MARGEN_DEL_QR_MINUTOS` en `scripts/carga/lib/hora.mjs`; `duracionDeLaCorridaMinutos` en `lib/perfiles.mjs`, que cuenta los 8 escalones del estrés y los 13 tramos de `subidas` de al menos 20 s). Con los valores por defecto: `mixto-pico` 12 minutos, `resistencia` 32, `estres` 18 y `subidas` 26 (23 min 50 s de corrida más 2). Si no alcanza, corren sin QR (DT-43) y el lanzador lo dice. En `subidas`, cada escaneo del goteo solo da por válido el 201 | Activar el QR con cualquier franja en curso, como la primera versión de DT-43; aceptar el 409 en el goteo | Pasada la hora de la clase, cada escaneo es un 409 `CLASE_NO_EN_CURSO` barato que no mide el QR y falsea la comparación del criterio 47. Recogida en los criterios 30, 34 y 38 |
+| DT-46. `carga:dimensionar` termina con código 2 si una carpeta no es del escenario de su opción, o si `--mixto` o `--mixto-x3` no se corrieron con ×1 o ×3 (`problemasDeLasCorridas`), y avisa, por la salida de errores y en un bloque «Avisos de las corridas» al final de la sección, de las corridas sin QR (su meta no se verificó) y de una capacidad del estrés que es solo «al menos» (limitada por los topes de k6, DT-34, o sin ningún escalón roto) (`avisosDeLasCorridas` en `lib/dimensionamiento.mjs`) | Confiar en que se pasan las carpetas correctas y no avisar | Pasar la corrida de ×3 como la de ×1 (o la de otro escenario) daba un dimensionamiento con cifras de otra corrida sin ningún error; y un hosting dimensionado sobre corridas sin QR o con una capacidad que no es medida debe decirlo. Recogida en el criterio 49 |
+| DT-47. `medir-tareas.ts` crea en el almacén archivos solo para la multimedia vencida que la limpieza procesa en una vuelta: 200 filas por academia (`LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA`, copia de `LIMITE_DE_LA_VUELTA` de `limpieza.service.ts`; una prueba de `medir-tareas.test.ts` exige que valgan lo mismo) | Crear archivos para toda la multimedia vencida sembrada; importar la constante del servicio | Crear archivos para más filas no mide nada más: el resto queda para la vuelta siguiente, y el informe contaría archivos que la limpieza no tocó. Importar el servicio cargaría Nest y Prisma en el script; la prueba avisa si la constante de la API cambia. Complementa DT-41 |
 
 ## Migraciones
 
@@ -268,20 +273,20 @@ Medidas en la nube el 11/12/2026, con 2 000 alumnos en 5 academias. La numeraci�
     25 % mayores que las de `api.log`.
   - El QR tiene 301 escaneos fijos por franja con 2 000 alumnos, sea cual sea el multiplicador: no se ejerce a ×3.
   - La excepción de DT-36 cuando k6 corta el escalón por un tipo con menos de 100 muestras.
-  - **Los escalones del estrés no tenían calentamiento desde ×3** (encontrado por la revisión el 12/12/2026; lo corrige
-    el backend en la 026b, no queda para la 026c). El `delayAbortEval` de k6 cuenta desde el inicio de la prueba, no del
-    escalón: a partir del segundo escalón, el corte se evaluaba desde el primer segundo, con pocas muestras. Esa es la
-    causa real de que el estrés con 2 núcleos se rompiera en ×20 con solo 10 muestras de lectura, que antes se atribuyó a
-    la excepción de DT-36.
+  - **Los escalones del estrés no tenían calentamiento desde ×3** (encontrado por la revisión el 12/12/2026; **corregido**
+    por el backend en la 026b, commit ab25c93, DT-44; no queda para la 026c). El `delayAbortEval` de k6 cuenta desde el
+    inicio de la prueba, no del escalón: a partir del segundo escalón, el corte se evaluaba desde el primer segundo, con
+    pocas muestras. Esa es la causa real de que el estrés con 2 núcleos se rompiera en ×20 con solo 10 muestras de
+    lectura, que antes se atribuyó a la excepción de DT-36.
   - El aviso de menos de 100 muestras solo sale en el informe, no en la consola.
   - El arnés no mide la memoria ni la CPU de PostgreSQL.
 
 ### Dimensionamiento medido (11/12/2026, 2 000 alumnos)
 
 - **Por confirmar:** las capacidades del estrés de esta sección (×20 con 4 núcleos y ×10 con 2) se midieron con los
-  escalones sin calentamiento (H-6) y quedan **por confirmar con una nueva corrida de `estres`** cuando el backend
-  termine la corrección. Las cifras de `mixto-pico` y `subidas` no dependen de ese error. Si la capacidad cambia, se
-  rehace `carga:dimensionar`, que la usa como control del perfil recomendado.
+  escalones sin calentamiento (H-6) y quedan **por confirmar con una nueva corrida de `estres`** (T24c) con la
+  corrección ya hecha (ab25c93, DT-44). Las cifras de `mixto-pico` y `subidas` no dependen de ese error. Si la
+  capacidad cambia, se rehace `carga:dimensionar`, que la usa como control del perfil recomendado.
 - **4 núcleos:** `mixto-pico` ×3 cumple todas las metas. Capacidad del estrés ×20, por confirmar (rompe en ×40 por la
   lectura, p95 de 535 ms).
 - **2 núcleos** (`taskset` 0,1 para la API, k6 y PostgreSQL a la vez: pesimista): `mixto-pico` ×3 cumple todas las metas
