@@ -12,7 +12,9 @@ import { cargarEnv } from '../lib/entorno.mjs';
 import { comprobarNodeEnv, mensajeYCodigo } from './lib/guardas.mjs';
 import {
   armarInforme,
+  armarInformeDeTareas,
   CODIGO_INVALIDA,
+  crecimientoEnElTiempo,
   datosProhibidos,
   leerJsonl,
   resumirK6,
@@ -32,6 +34,7 @@ function leerSiExiste(ruta, leer) {
  */
 export function generarInforme(carpeta) {
   const parametros = JSON.parse(fs.readFileSync(path.join(carpeta, 'parametros.json'), 'utf8'));
+  if (parametros.escenario === 'tareas') return generarInformeDeTareas(carpeta, parametros);
   const resumenK6 = leerSiExiste(path.join(carpeta, 'k6-resumen.json'), JSON.parse);
   if (!resumenK6) throw new Error('Falta k6-resumen.json: k6 no terminó y no hay informe que armar.');
   const metas = JSON.parse(fs.readFileSync(RUTA_DE_METAS, 'utf8'));
@@ -40,7 +43,19 @@ export function generarInforme(carpeta) {
   );
   const postgres = leerSiExiste(path.join(carpeta, 'postgres.jsonl'), (texto) => resumirPostgres(leerJsonl(texto)));
   const verificacion = leerSiExiste(path.join(carpeta, 'verificacion.json'), JSON.parse);
+  // La resistencia compara los últimos minutos con los del principio (criterio 38).
+  let crecimiento = null;
+  if (parametros.escenario === 'resistencia' && parametros.ventanaDeK6) {
+    const leer = (archivo) => leerSiExiste(path.join(carpeta, archivo), (texto) => leerJsonl(texto)) ?? [];
+    crecimiento = crecimientoEnElTiempo({
+      procesos: leer('proceso.jsonl'),
+      postgres: leer('postgres.jsonl').filter((l) => l.tipo === 'muestra'),
+      desde: parametros.ventanaDeK6.desde,
+      hasta: parametros.ventanaDeK6.hasta,
+    });
+  }
   const informe = armarInforme({
+    crecimiento,
     parametros,
     k6: resumirK6(resumenK6, metas),
     proceso,
@@ -49,6 +64,17 @@ export function generarInforme(carpeta) {
     metas,
     usaSubidas: parametros.usaSubidas === true,
   });
+  return escribirInforme(carpeta, informe);
+}
+
+/** El informe de `tareas` (sin k6): lee `tareas.json`, que escribe `backend/carga/medir-tareas.ts`. */
+function generarInformeDeTareas(carpeta, parametros) {
+  const tareas = JSON.parse(fs.readFileSync(path.join(carpeta, 'tareas.json'), 'utf8'));
+  return escribirInforme(carpeta, armarInformeDeTareas({ parametros, tareas }));
+}
+
+/** Escribe `informe.md` e `informe.json` si no llevan datos prohibidos (criterio 27). */
+function escribirInforme(carpeta, informe) {
   const usuario = (() => {
     try {
       return os.userInfo().username;
@@ -67,7 +93,12 @@ export function generarInforme(carpeta) {
   }
   fs.writeFileSync(path.join(carpeta, 'informe.md'), informe.markdown);
   fs.writeFileSync(path.join(carpeta, 'informe.json'), `${JSON.stringify(informe.json, null, 2)}\n`);
-  return { codigo: informe.codigo, markdown: informe.markdown, hallazgos: informe.hallazgos };
+  return {
+    codigo: informe.codigo,
+    markdown: informe.markdown,
+    hallazgos: informe.hallazgos,
+    titular: informe.titular,
+  };
 }
 
 export async function principal(argv, env = process.env) {

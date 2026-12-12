@@ -37,6 +37,8 @@ export const OPCIONES_DE_PREPARAR = {
   academias: { type: 'string' },
   alumnos: { type: 'string' },
   'meses-historia': { type: 'string' },
+  // 026b (criterio 37): deja las matrículas del mes anterior sin finalizar, para medir el cierre de mes.
+  'mes-anterior-abierto': { type: 'boolean', default: false },
 };
 
 /** Los parámetros de la siembra que se pasan tal cual a `sembrar.ts`. */
@@ -45,6 +47,7 @@ export function argumentosDeSiembra(valores) {
   for (const nombre of ['semilla', 'ahora', 'academias', 'alumnos', 'meses-historia']) {
     if (valores[nombre] !== undefined) argumentos.push(`--${nombre}`, String(valores[nombre]));
   }
+  if (valores['mes-anterior-abierto'] === true) argumentos.push('--mes-anterior-abierto');
   return argumentos;
 }
 

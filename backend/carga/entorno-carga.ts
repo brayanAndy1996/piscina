@@ -70,3 +70,28 @@ export function leerEntornoDeCarga(env: NodeJS.ProcessEnv = process.env): Entorn
   if (urlApp === undefined) throw new ErrorDeEntornoDeCarga('Falta la variable DATABASE_URL_APP (el rol de la API).');
   return { urlCarga, urlApp: urlDelRolAppSobre(urlCarga, urlApp), base };
 }
+
+/**
+ * La guarda de lo que corre sobre la base de carga con el rol de la API (la medición de tareas): `DATABASE_URL_APP` debe apuntar a una base que termina en
+ * `_carga`, en un servidor local o permitido. No exige `DATABASE_URL_CARGA` ni rechaza `NODE_ENV=production`: el lanzador arma ese entorno a propósito
+ * (la API de carga corre en producción y sin las demás URLs). Lanza `ErrorDeEntornoDeCarga`; los mensajes no llevan la URL ni la clave.
+ */
+export function comprobarEntornoDeLaApiDeCarga(env: NodeJS.ProcessEnv = process.env): void {
+  const urlApp = leerVariable(env, 'DATABASE_URL_APP');
+  if (urlApp === undefined) throw new ErrorDeEntornoDeCarga('Falta la variable DATABASE_URL_APP (el rol de la API).');
+  const problema = problemaDeUrlDeConexion(urlApp, 'DATABASE_URL_APP');
+  if (problema) throw new ErrorDeEntornoDeCarga(problema);
+  const url = new URL(urlApp);
+  const base = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  if (!/^[a-z_][a-z0-9_]*$/.test(base) || !base.endsWith(SUFIJO_DE_LA_BASE)) {
+    throw new ErrorDeEntornoDeCarga(`La base de DATABASE_URL_APP debe terminar en ${SUFIJO_DE_LA_BASE}.`);
+  }
+  const servidor = url.hostname.toLowerCase().replace(/^\[/, '').replace(/\]$/, '');
+  const permitidos = (leerVariable(env, 'CARGA_HOSTS_PERMITIDOS') ?? '')
+    .split(',')
+    .map((parte) => parte.trim().toLowerCase())
+    .filter((parte) => parte !== '');
+  if (!SERVIDORES_LOCALES.includes(servidor) && !permitidos.includes(servidor)) {
+    throw new ErrorDeEntornoDeCarga('El servidor de DATABASE_URL_APP no es local ni está en CARGA_HOSTS_PERMITIDOS.');
+  }
+}

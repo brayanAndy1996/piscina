@@ -6,7 +6,7 @@
 // Toda fila cumple los CHECK y las llaves de la base, así que los datos se escriben en el orden de la vida real (por ejemplo, los movimientos de
 // la caja mientras está abierta y solo después el cierre; las clases de una matrícula antes de finalizarla).
 // Con una clave aleatoria y un solo hash argon2 para todas las cuentas inventadas (DT-3).
-// Uso: tsx backend/carga/sembrar.ts [--semilla N] [--ahora ISO] [--academias N] [--alumnos N] [--meses-historia N] [--estado carpeta]
+// Uso: tsx backend/carga/sembrar.ts [--semilla N] [--ahora ISO] [--academias N] [--alumnos N] [--meses-historia N] [--mes-anterior-abierto] [--estado carpeta]
 import { contenidoQr } from '@aquagestion/contratos';
 import { randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -30,6 +30,7 @@ import {
   ErrorDeCapacidad,
   entero,
   generarSiembra,
+  multimediaVencidaDeLaAcademia,
   type MesDelCalendario,
   MESES_DE_HISTORIA_POR_DEFECTO,
   PLANES,
@@ -79,6 +80,8 @@ export interface AcademiaDelManifiesto {
   readonly apellidosMaternos: readonly string[];
   readonly cuentas: readonly CuentaDelManifiesto[];
   readonly alumnos: readonly AlumnoDelManifiesto[];
+  /** El DNI del entrenador de cada clase (id de la clase → DNI), para que k6 sepa qué entrenador sube la multimedia de qué alumno (026b). */
+  readonly entrenadorDeClase: Readonly<Record<string, string>>;
 }
 
 export interface Manifiesto {
@@ -91,6 +94,8 @@ export interface Manifiesto {
   readonly franjaPico: { readonly diaSemana: number; readonly hora: number; readonly fecha: string } | null;
   /** La clave de todas las cuentas sembradas: al azar en cada siembra, solo vive aquí (criterio 7). */
   readonly claveDeCarga: string;
+  /** `true` si la siembra dejó las matrículas del mes anterior sin finalizar (`--mes-anterior-abierto`, 026b: para medir el cierre de mes). */
+  readonly mesAnteriorAbierto: boolean;
   /** La fecha (Lima) de la última corrida que escaneó QR sobre esta siembra; `null` si ninguna (casos límite de `--sin-sembrar`). */
   readonly ultimaCorridaConQr: string | null;
   readonly academias: readonly AcademiaDelManifiesto[];
@@ -193,6 +198,8 @@ interface Contexto {
   readonly ahoraIso: string;
   readonly cuenta: Cuenta;
   readonly cronometro: Cronometro;
+  /** Deja `VIGENTE` las matrículas del mes anterior (el cierre de mes las finaliza). */
+  readonly mesAnteriorAbierto: boolean;
 }
 
 interface MatriculaEscrita {
@@ -238,7 +245,7 @@ async function sembrarAcademia(
   academia: AcademiaGenerada,
   academiaId: string,
 ): Promise<AcademiaDelManifiesto> {
-  const { cliente, siembra, claveHash, ahoraIso, cuenta, cronometro } = contexto;
+  const { cliente, siembra, claveHash, ahoraIso, cuenta, cronometro, mesAnteriorAbierto } = contexto;
   const { semilla } = siembra.parametros;
   const nombre = academia.nombreCorto;
   const etiqueta = (paso: string) => `${nombre} · ${paso}`;
@@ -470,7 +477,14 @@ async function sembrarAcademia(
             SELECT ${academiaId}::uuid, c.matricula, c.clase
               FROM unnest(${delasClases.map((c) => c.matricula)}::uuid[], ${delasClases.map((c) => c.clase)}::uuid[]) AS c(matricula, clase)`;
           cuenta.sumar(nombre, 'matricula_clases', nc);
-          const finalizadas = lote.filter((f) => f.estado === 'FINALIZADA').map((f) => f.id);
+          const mesAnterior = sumarMeses(mesActual, -1);
+          const finalizadas = lote
+            .filter(
+              (f) =>
+                f.estado === 'FINALIZADA' &&
+                !(mesAnteriorAbierto && f.mes.anio === mesAnterior.anio && f.mes.mes === mesAnterior.mes),
+            )
+            .map((f) => f.id);
           if (finalizadas.length > 0) {
             await tx.$executeRaw`
               UPDATE matriculas SET estado = 'FINALIZADA'::estado_matricula, actualizado_en = ${ahoraIso}::timestamptz
@@ -879,6 +893,54 @@ async function sembrarAcademia(
     }
   });
 
+  // --- Multimedia vencida (026b, criterio 37) -----------------------------------------------------------------------------------------
+  // Para que la limpieza de multimedia tenga trabajo en `tareas`: fotos `SUBIENDO` cuya subida venció hace más de un mes y fotos `ELIMINADA` con sus archivos
+  // sin borrar, todas del mes anterior (no cuentan para el límite mensual de las subidas de k6) y de alumnos de la academia, subidas por sus entrenadores.
+  // Los estados solo avanzan (disparador de la tabla, también para el dueño): nacen `SUBIENDO` y las eliminadas pasan por `VISIBLE`. Sus archivos no existen
+  // en el almacén de la siembra: `tareas` los crea en el almacén de su corrida antes de limpiar.
+  await cronometro.medir(etiqueta('multimedia vencida'), async () => {
+    const { subiendo, eliminadas } = multimediaVencidaDeLaAcademia(academia.alumnos.length);
+    const anterior = sumarMeses(mesActual, -1);
+    const dia = primerDia(anterior);
+    const autores = idsEntrenadores.length > 0 ? idsEntrenadores : [idAdmin];
+    const filas = Array.from({ length: subiendo + eliminadas }, (_, i) => ({
+      id: randomUUID(),
+      alumno: idsAlumnos[i % idsAlumnos.length] as string,
+      autor: autores[i % autores.length] as string,
+      archivo: randomUUID(),
+      miniatura: randomUUID(),
+      eliminada: i >= subiendo,
+      minuto: 8 * 60 + i,
+    }));
+    await escribir(async (tx) => {
+      const n = await tx.$executeRaw`
+        INSERT INTO multimedia (id, academia_id, alumno_id, subido_por, tipo, anio, mes, estado, archivo_clave, miniatura_clave, ancho, alto,
+                                clave_idempotencia, creado_en, actualizado_en)
+        SELECT m.id, ${academiaId}::uuid, m.alumno, m.autor, 'FOTO'::tipo_multimedia, ${anterior.anio}::smallint, ${anterior.mes}::smallint,
+               'SUBIENDO'::estado_multimedia,
+               'academias/' || ${academiaId}::text || '/alumnos/' || m.alumno::text || '/multimedia/' || m.archivo::text || '.jpg',
+               'academias/' || ${academiaId}::text || '/alumnos/' || m.alumno::text || '/multimedia/' || m.miniatura::text || '-min.jpg',
+               1200, 900, gen_random_uuid(),
+               ((${dia}::date + make_interval(mins => m.minuto))::timestamp AT TIME ZONE 'America/Lima'),
+               ((${dia}::date + make_interval(mins => m.minuto))::timestamp AT TIME ZONE 'America/Lima')
+          FROM unnest(${filas.map((f) => f.id)}::uuid[], ${filas.map((f) => f.alumno)}::uuid[], ${filas.map((f) => f.autor)}::uuid[],
+                      ${filas.map((f) => f.archivo)}::uuid[], ${filas.map((f) => f.miniatura)}::uuid[], ${filas.map((f) => f.minuto)}::int[])
+               AS m(id, alumno, autor, archivo, miniatura, minuto)`;
+      cuenta.sumar(nombre, 'multimedia', n);
+      const deLasEliminadas = filas.filter((f) => f.eliminada);
+      if (deLasEliminadas.length > 0) {
+        const ids = deLasEliminadas.map((f) => f.id);
+        await tx.$executeRaw`
+          UPDATE multimedia SET estado = 'VISIBLE'::estado_multimedia, actualizado_en = creado_en + interval '1 minute'
+           WHERE academia_id = ${academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
+        await tx.$executeRaw`
+          UPDATE multimedia SET estado = 'ELIMINADA'::estado_multimedia, eliminada_en = creado_en + interval '1 day', eliminada_por = subido_por,
+                                actualizado_en = creado_en + interval '1 day'
+           WHERE academia_id = ${academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
+      }
+    });
+  });
+
   // --- Lo que k6 necesita de cada alumno ---------------------------------------------------------------------------------------------
   const alumnosDelManifiesto: AlumnoDelManifiesto[] = academia.alumnos.map((alumno) => ({
     id: idsAlumnos[alumno.indice] as string,
@@ -903,6 +965,12 @@ async function sembrarAcademia(
       ...academia.personal.entrenadores.map((p) => ({ dni: p.dni, rol: 'ENTRENADOR' as const })),
     ],
     alumnos: alumnosDelManifiesto,
+    entrenadorDeClase: Object.fromEntries(
+      academia.clases.map((clase, i) => [
+        idsClases[i] as string,
+        academia.personal.entrenadores[clase.entrenador]?.dni as string,
+      ]),
+    ),
   };
 }
 
@@ -917,6 +985,8 @@ export interface OpcionesDeSiembra {
   /** La carpeta donde se escriben el manifiesto y el resumen (`resultados-carga/estado`). */
   readonly carpetaDeEstado: string;
   readonly registrar?: (texto: string) => void;
+  /** `--mes-anterior-abierto` (026b): las matrículas del mes anterior quedan `VIGENTE`. */
+  readonly mesAnteriorAbierto?: boolean;
 }
 
 /** Siembra la base de carga y escribe el manifiesto y el resumen. La base ya debe estar migrada y vacía (`carga:preparar`). */
@@ -930,7 +1000,17 @@ export async function sembrar(opciones: OpcionesDeSiembra): Promise<ResultadoDeS
   const cliente = crearClienteDelDueno(opciones.urlCarga, { max: 6 });
   try {
     const claveHash = await cronometro.medir('hash de la clave (argon2, uno solo)', () => hashearClave(claveDeCarga));
-    const contexto: Contexto = { cliente, siembra, claveHash, claveDeCarga, ahoraIso, cuenta, cronometro };
+    const mesAnteriorAbierto = opciones.mesAnteriorAbierto === true;
+    const contexto: Contexto = {
+      cliente,
+      siembra,
+      claveHash,
+      claveDeCarga,
+      ahoraIso,
+      cuenta,
+      cronometro,
+      mesAnteriorAbierto,
+    };
     const idsDeAcademias = await cronometro.medir('academias', () =>
       enPlataforma(cliente, async (tx) => {
         const ids: string[] = [];
@@ -967,6 +1047,7 @@ export async function sembrar(opciones: OpcionesDeSiembra): Promise<ResultadoDeS
       mesesDeHistoria: opciones.parametros.mesesDeHistoria,
       franjaPico: siembra.franjaPico,
       claveDeCarga,
+      mesAnteriorAbierto,
       ultimaCorridaConQr: null,
       academias,
     };
@@ -997,6 +1078,7 @@ export async function principal(argv: readonly string[]): Promise<number> {
       academias: { type: 'string' },
       alumnos: { type: 'string' },
       'meses-historia': { type: 'string' },
+      'mes-anterior-abierto': { type: 'boolean', default: false },
       estado: { type: 'string' },
     },
     strict: true,
@@ -1026,6 +1108,7 @@ export async function principal(argv: readonly string[]): Promise<number> {
       parametros,
       urlCarga: entorno.urlCarga,
       carpetaDeEstado: path.resolve(values.estado ?? path.join('resultados-carga', 'estado')),
+      mesAnteriorAbierto: values['mes-anterior-abierto'],
     });
     const total = Object.values(resumen.tablas).reduce(
       (suma, tablas) => suma + Object.values(tablas).reduce((a, b) => a + b, 0),

@@ -6,6 +6,8 @@ const PRIMERA_HORA = 8;
 const ULTIMA_HORA = 19;
 /** Una franja en curso debe tener al menos tantos minutos por delante para que el escenario de QR valga la pena (criterio 30). */
 export const MINUTOS_MINIMOS_DE_FRANJA = 15;
+/** Lo que sobra de la franja después de la corrida con QR: el arranque de la API y de k6 y el `setup` (inicios de sesión) se comen unos segundos. */
+export const MARGEN_DEL_QR_MINUTOS = 2;
 /** Con menos minutos que estos, la siembra elige la franja siguiente (igual que `franjaPicoDe` del generador). */
 export const MINUTOS_PARA_ELEGIR_LA_FRANJA = 20;
 /** Los escenarios que usan la caja no empiezan si faltan menos de 45 minutos para la medianoche de Lima. */
@@ -139,6 +141,17 @@ export function comprobarFranjaPico(instante, franjaPico) {
     };
   }
   return { ok: true, minutosRestantes: enCurso.minutosRestantes };
+}
+
+/**
+ * ¿Cabe la corrida de un escenario con QR opcional (`subidas`, `mixto-pico`, `resistencia`, `estres`) en lo que queda de la franja? El goteo de QR solo vale
+ * mientras hay clase: pasada la hora, cada escaneo es un 409 `CLASE_NO_EN_CURSO` barato que no mide el QR. Solo se activa si los minutos restantes
+ * alcanzan la duración de la corrida más `MARGEN_DEL_QR_MINUTOS`; si no, la corrida va sin QR (DT-43: el informe dice que su meta no se verificó).
+ * @param {number} minutosRestantes lo que queda de la franja (`comprobarFranjaPico`)
+ * @param {number} duracionDeLaCorrida minutos (`duracionDeLaCorridaMinutos`)
+ */
+export function qrCabeEnLaFranja(minutosRestantes, duracionDeLaCorrida) {
+  return minutosRestantes >= duracionDeLaCorrida + MARGEN_DEL_QR_MINUTOS;
 }
 
 /**

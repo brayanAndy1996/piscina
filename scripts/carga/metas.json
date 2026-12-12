@@ -13,6 +13,10 @@
     "cruceDeAcademiasMaximo": 0,
     "deadlocksMaximos": 0
   },
+  "estres": {
+    "muestrasMinimasPorTipoEnEscalon": 100,
+    "tiposSinCorteInmediato": ["qr"]
+  },
   "recursos": {
     "retrasoDelEventLoopP99Ms": 100,
     "rssMb": 512,

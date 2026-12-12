@@ -1,26 +1,11 @@
 // Las metas por tipo de petición, de `scripts/carga/metas.json` (spec 026, DT-15): la misma tabla que lee `informe.mjs`. En k6 son `thresholds`.
 // El lanzador pasa la ruta absoluta en `METAS`; sin ella, se busca junto a los escenarios.
+import { CODIGOS_DE_RESPUESTA as CODIGOS, umbralesDeEscalon as umbralesDeEscalonConMetas } from './escalones.js';
 import { rutaParaOpen } from './ruta.js';
 
-const ruta = rutaParaOpen(__ENV.METAS || '../../metas.json');
-/** Los códigos que el resumen cuenta por separado (el resto se suma en `http_reqs`). */
-export const CODIGOS = [
-  '200',
-  '201',
-  '204',
-  '400',
-  '401',
-  '403',
-  '404',
-  '409',
-  '422',
-  '429',
-  '500',
-  '502',
-  '503',
-  '504',
-];
+export { esperaDelEscalon, umbralesDeObservacionDelEstres } from './escalones.js';
 
+const ruta = rutaParaOpen(__ENV.METAS || '../../metas.json');
 export const metas = JSON.parse(open(ruta));
 
 /**
@@ -33,6 +18,8 @@ export function umbrales(tipos, escenario, academias = []) {
     respuestas_5xx: [`count<=${metas.errores.respuestas5xxMaximas}`],
     rechazos_429: ['count>=0'],
     checks: ['rate>=0'],
+    // Las iteraciones que k6 no pudo lanzar por falta de usuarios virtuales: el informe las marca como límite del arnés.
+    dropped_iterations: ['count>=0'],
   };
   for (const tipo of tipos) {
     const meta = metas.tipos[tipo];
@@ -46,4 +33,31 @@ export function umbrales(tipos, escenario, academias = []) {
   }
   umbrales[`http_reqs{escenario:${escenario}}`] = ['count>=0'];
   return umbrales;
+}
+
+/** Los `thresholds` que hacen que k6 deje en el resumen cada contador por academia. */
+export function umbralesDeContadores(nombres, academias) {
+  const umbrales = {};
+  for (const nombre of nombres) {
+    for (const academia of academias) umbrales[`${nombre}{academia:${academia}}`] = ['count>=0'];
+  }
+  return umbrales;
+}
+
+/** Los `thresholds` que hacen que k6 deje en el resumen la latencia y la cuenta de cada ruta (etiqueta `endpoint`). */
+export function umbralesDeRutas(rutas) {
+  const umbrales = {};
+  for (const ruta of rutas) {
+    umbrales[`http_req_duration{endpoint:${ruta}}`] = ['p(95)>=0'];
+    umbrales[`http_reqs{endpoint:${ruta}}`] = ['count>=0'];
+  }
+  return umbrales;
+}
+
+/**
+ * Los `thresholds` de un escalón del estrés (`escalon:x5`) con las metas de `metas.json` (ver `escalones.js`). `espera` es el `delayAbortEval` del escalón, contado
+ * desde el inicio de la prueba: pásala con `esperaDelEscalon(inicioDelEscalon)` o los escalones tardíos cortan sin calentamiento.
+ */
+export function umbralesDeEscalon(tipos, escalon, espera = '30s') {
+  return umbralesDeEscalonConMetas(metas, tipos, escalon, espera);
 }

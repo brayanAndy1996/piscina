@@ -2,6 +2,8 @@
 // muestrea PostgreSQL, corre k6 y escribe el informe (spec 026, criterios 4, 9, 22 a 25, 28 y 30). Todo lo que lanza (la API, el muestreo y k6)
 // se detiene siempre: al terminar, al fallar y con Ctrl+C. Código de salida: 0 si todas las metas se cumplen, 1 si alguna no, 2 si la corrida
 // no fue válida (guardas, siembra inválida, API que no arranca, k6 ausente u hora no válida para el escenario).
+// `--minutos` tiene dos sentidos según el escenario: la duración de toda la corrida en `mixto-pico` y `resistencia`, y la de cada escalón en `estres`; en
+// los dos, la hora pico del perfil va comprimida en 10 minutos de llegadas (el informe lo repite).
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,11 +16,19 @@ import pg from 'pg';
 import { cargarEnv, leerUrlApp, raizProyecto } from '../lib/entorno.mjs';
 import { esPuntoDeEntrada } from '../lib/punto-de-entrada.mjs';
 import { aplicarGuardas, ErrorDeGuarda, mensajeYCodigo } from './lib/guardas.mjs';
-import { comprobarCajaYMes, comprobarFranjaPico, enLima, horaParaSembrarYCorrerQr } from './lib/hora.mjs';
+import { clasificarCorteDelEstres } from './lib/corte.mjs';
+import {
+  comprobarCajaYMes,
+  comprobarFranjaPico,
+  enLima,
+  horaParaSembrarYCorrerQr,
+  MARGEN_DEL_QR_MINUTOS,
+  qrCabeEnLaFranja,
+} from './lib/hora.mjs';
 import { CODIGO_INVALIDA } from './lib/informe.mjs';
 import { encontrarK6, mensajeDeInstalacion } from './lib/k6.mjs';
 import { iniciarMuestreo } from './lib/muestreo-pg.mjs';
-import { buscarEscenario, multiplicadorDe } from './lib/perfiles.mjs';
+import { buscarEscenario, duracionDeLaCorridaMinutos, multiplicadorDe } from './lib/perfiles.mjs';
 import {
   CARPETA_DE_ESTADO,
   comprobarBaseParaReutilizar,
@@ -31,6 +41,7 @@ import { generarInforme } from './informe.mjs';
 
 const CARPETA_DE_SCRIPTS = path.join(raizProyecto, 'scripts', 'carga');
 const CARPETA_DE_RESULTADOS = path.join(raizProyecto, 'resultados-carga');
+const CARPETA_DE_IMAGENES = path.join(CARPETA_DE_RESULTADOS, 'imagenes');
 const PUERTO_POR_DEFECTO = 3100;
 const POOL_POR_DEFECTO = 10;
 const ESPERA_DE_SALUD_MS = 60_000;
@@ -60,6 +71,7 @@ const OPCIONES = {
   hilos: { type: 'string' },
   multiplicador: { type: 'string' },
   puerto: { type: 'string' },
+  minutos: { type: 'string' },
 };
 
 /** Los procesos hijos vivos, para no dejar ninguno suelto. */
@@ -335,6 +347,8 @@ function lanzarK6({
   minutosDisponibles,
   detalle,
   rangoDeIps,
+  minutos,
+  qrDisponible,
 }) {
   const entorno = {
     ...entornoMinimo(process.env),
@@ -345,6 +359,9 @@ function lanzarK6({
     ESCENARIO: nombre,
     MINUTOS_DISPONIBLES: String(minutosDisponibles),
     MULTIPLICADOR: String(multiplicador),
+    MINUTOS: String(minutos),
+    IMAGENES: CARPETA_DE_IMAGENES,
+    QR_DISPONIBLE: qrDisponible ? '1' : '0',
     K6_NO_USAGE_REPORT: 'true',
   };
   // Solo los escenarios que simulan muchos clientes (`necesitaIps`) reciben el rango de loopback; los demás salen de una sola IP.
@@ -387,15 +404,27 @@ function marcarSiembraConQr(manifiesto) {
   fs.writeFileSync(path.join(CARPETA_DE_ESTADO, 'manifiesto.json'), JSON.stringify(manifiesto));
 }
 
-/** Lo que k6 contó como creado, por academia, para la verificación posterior. */
-function creadosDeK6(carpeta) {
-  const resumen = JSON.parse(fs.readFileSync(path.join(carpeta, 'k6-resumen.json'), 'utf8'));
+/**
+ * Lo que k6 contó como creado, por academia, para la verificación posterior: `creados` (las asistencias del QR) y los contadores de la 026b
+ * (`pagos_efectivo`, `cobrado_yape`…), que salen del resumen como `nombre{academia:carga-1}`.
+ */
+export function contadoresDeK6(resumen) {
   const creados = {};
+  const contadores = {};
   for (const [nombre, metrica] of Object.entries(resumen.metricas)) {
-    const m = /^creados\{academia:([a-z0-9-]+)\}$/.exec(nombre);
-    if (m) creados[m[1]] = metrica.valores.count ?? 0;
+    const m = /^([a-z_0-9]+)\{academia:([a-z0-9-]+)\}$/.exec(nombre);
+    if (!m) continue;
+    const cuenta = metrica.valores.count ?? 0;
+    if (m[1] === 'creados') creados[m[2]] = cuenta;
+    else (contadores[m[1]] ??= {})[m[2]] = cuenta;
   }
-  return creados;
+  return { creados, contadores };
+}
+
+/** La siembra ya no sirve para repetir un escenario que escribe lo mismo (renovaciones, inscripciones, claves cambiadas): se anota antes de lanzar k6. */
+function marcarSiembraGastada(manifiesto, nombre) {
+  manifiesto.siembraGastadaPor = [...new Set([...(manifiesto.siembraGastadaPor ?? []), nombre])];
+  fs.writeFileSync(path.join(CARPETA_DE_ESTADO, 'manifiesto.json'), JSON.stringify(manifiesto));
 }
 
 /** El código de k6 que significa "umbrales sin cumplir" (99); todo lo demás distinto de 0 es una corrida inválida. */
@@ -429,11 +458,12 @@ export async function principal(argv, env = process.env, opciones = {}) {
     const pool = entero(values.pool, POOL_POR_DEFECTO, '--pool', 1, 100);
     const hilos = values.hilos === undefined ? undefined : entero(values.hilos, 4, '--hilos', 1, 1024);
     const multiplicador = multiplicadorDe(escenario, values.multiplicador);
+    const minutos = entero(values.minutos, escenario.minutos ?? 10, '--minutos', 1, 240);
     if (!(multiplicador > 0 && multiplicador <= 20))
       throw new ErrorDeGuarda('--multiplicador debe ser un número mayor que 0 y de hasta 20.');
 
     // k6: sin él no se hace nada más (criterio 29). El lanzador nunca lo instala.
-    const k6 = encontrarK6();
+    const k6 = escenario.sinK6 ? { version: null } : encontrarK6();
     if ('problema' in k6) throw new ErrorDeGuarda(`${k6.problema}\n${mensajeDeInstalacion()}`);
 
     // La hora, antes de gastar minutos en sembrar (criterios 30 y casos límite).
@@ -466,6 +496,12 @@ export async function principal(argv, env = process.env, opciones = {}) {
       throw new ErrorDeGuarda('Falta backend/dist/main.js y se pidió --sin-compilar.');
     }
 
+    // Las imágenes de prueba (criterio 39), si el escenario las sube: se generan una vez y se reutilizan.
+    if (escenario.usaImagenes) {
+      const codigo = await correrTsx('imagenes.ts', ['--carpeta', CARPETA_DE_IMAGENES], { ...env });
+      if (codigo !== 0) throw new ErrorDeGuarda('No se pudieron generar las imágenes de prueba.');
+    }
+
     // La siembra (los pasos de `carga:preparar`), salvo --sin-sembrar.
     if (!values['sin-sembrar']) {
       registrar(`Preparando la base ${carga.base}...`);
@@ -481,7 +517,32 @@ export async function principal(argv, env = process.env, opciones = {}) {
     // Con --sin-sembrar la base no se recrea, así que la guarda 5 (sin datos ajenos) se aplica aquí, antes de lanzar la API sobre ella.
     if (values['sin-sembrar']) await comprobarBaseParaReutilizar({ carga, manifiesto });
 
+    if (escenario.gastaSiembra && values['sin-sembrar'] && (manifiesto.siembraGastadaPor ?? []).length > 0) {
+      throw new ErrorDeGuarda(
+        `Esta siembra ya la usó ${manifiesto.siembraGastadaPor.join(', ')} (renovaciones, inscripciones o claves cambiadas): siembra de nuevo (quita --sin-sembrar).`,
+      );
+    }
     let minutosDisponibles = 30;
+    // Los escenarios con QR opcional (subidas, mixto) lo usan solo si hay una clase en curso con tiempo para toda la corrida (su duración más un margen);
+    // si no, corren sin QR y el informe lo dice (DT-43). Con la clase ya terminada, cada escaneo sería un 409 barato que falsea la comparación.
+    let qrDisponible = escenario.usaQr === true;
+    if (escenario.qrOpcional) {
+      const franja = manifiesto.franjaPico ? comprobarFranjaPico(new Date(), manifiesto.franjaPico) : { ok: false };
+      const hoy = enLima(new Date()).fecha;
+      const gastado = values['sin-sembrar'] && manifiesto.ultimaCorridaConQr === hoy;
+      const duracion = duracionDeLaCorridaMinutos(nombre, minutos);
+      const cabe = franja.ok === true && qrCabeEnLaFranja(franja.minutosRestantes, duracion);
+      qrDisponible = franja.ok === true && !gastado && cabe;
+      if (qrDisponible) minutosDisponibles = franja.minutosRestantes;
+      else if (franja.ok === true && !gastado && !cabe)
+        registrar(
+          `A la franja le quedan ${Math.floor(franja.minutosRestantes)} minutos y la corrida dura ${Math.ceil(duracion)} (más ${MARGEN_DEL_QR_MINUTOS} de margen): esta corrida va sin el goteo de QR.`,
+        );
+      else
+        registrar(
+          'No hay una clase en curso con tiempo (o la siembra ya gastó el QR de hoy): esta corrida va sin el goteo de QR.',
+        );
+    }
     if (escenario.usaQr) {
       const hoy = enLima(new Date()).fecha;
       if (values['sin-sembrar'] && manifiesto.ultimaCorridaConQr === hoy) {
@@ -510,7 +571,9 @@ export async function principal(argv, env = process.env, opciones = {}) {
       hilos: hilos ?? null,
       multiplicador,
       minutosDisponibles: Math.floor(minutosDisponibles),
-      usaSubidas: false,
+      usaSubidas: escenario.usaSubidas === true,
+      minutos: escenario.minutos === undefined ? null : minutos,
+      qr: qrDisponible,
       entorno: {
         sistema: `${os.type()} ${os.release()}`,
         arquitectura: os.arch(),
@@ -524,6 +587,48 @@ export async function principal(argv, env = process.env, opciones = {}) {
       },
     };
 
+    // `tareas` no usa k6 ni la API: llama a los servicios con el contexto de la aplicación (criterio 37).
+    if (escenario.sinK6) {
+      parametros.mesAnteriorAbierto = values['mes-anterior-abierto'] === true;
+      fs.writeFileSync(path.join(carpeta, 'parametros.json'), `${JSON.stringify(parametros, null, 2)}\n`);
+      const entornoDeTareas = {
+        ...entornoMinimo(env),
+        NODE_ENV: 'production',
+        DATABASE_URL_APP: urlDeLaApi(env),
+        DATABASE_URL: '',
+        DATABASE_URL_PRUEBAS: '',
+        DATABASE_URL_CARGA: '',
+        JWT_SECRETO: crypto.randomBytes(32).toString('hex'),
+        PUERTO_API: String(puerto),
+        ALMACEN_DIRECTORIO: path.join(carpeta, 'almacen'),
+        DATABASE_POOL_MAX: String(pool),
+        TAREAS_PROGRAMADAS: 'inactivas',
+      };
+      registrar(`Corriendo ${nombre} (${escenario.descripcion})...`);
+      // El cierre de mes y las faltas escriben: la siembra ya no sirve para otra corrida (se anota antes de empezar).
+      if (escenario.gastaSiembra) marcarSiembraGastada(manifiesto, nombre);
+      const codigoDeLaMedicion = await correrTsx(
+        'medir-tareas.ts',
+        ['--estado', CARPETA_DE_ESTADO, '--salida', path.join(carpeta, 'tareas.json')],
+        entornoDeTareas,
+      );
+      if (!fs.existsSync(path.join(carpeta, 'tareas.json'))) {
+        throw new ErrorDeGuarda('La medición de las tareas no dejó su resultado: la corrida no es válida.');
+      }
+      if (codigoDeLaMedicion === 2)
+        throw new ErrorDeGuarda('La medición de las tareas no es válida (ver la salida de arriba).');
+      const { codigo, hallazgos } = generarInforme(carpeta);
+      registrar(
+        `Informe: ${path.join('resultados-carga', path.basename(carpeta), 'informe.md')} (${hallazgos.length} hallazgo(s)).`,
+      );
+      registrar(
+        codigo === 0
+          ? 'Todas las metas del escenario se cumplen.'
+          : 'Alguna meta del escenario no se cumple (ver el informe).',
+      );
+      return codigo;
+    }
+
     // La API de carga, el muestreo y k6.
     const archivoDelMedidor = path.join(carpeta, 'proceso.jsonl');
     api = lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor });
@@ -534,7 +639,8 @@ export async function principal(argv, env = process.env, opciones = {}) {
     const inicioK6 = Date.now();
     registrar(`Corriendo ${nombre} (${escenario.descripcion})...`);
     // Se anota antes de lanzar k6: aunque falle o se interrumpa con Ctrl+C después de crear asistencias, la siembra no se reutiliza.
-    if (escenario.usaQr) marcarSiembraConQr(manifiesto);
+    if (qrDisponible) marcarSiembraConQr(manifiesto);
+    if (escenario.gastaSiembra) marcarSiembraGastada(manifiesto, nombre);
     const latido = setInterval(
       () => registrar(`  k6 en curso: ${Math.round((Date.now() - inicioK6) / 1000)} s`),
       30_000,
@@ -553,6 +659,8 @@ export async function principal(argv, env = process.env, opciones = {}) {
           minutosDisponibles,
           detalle: values.detalle,
           rangoDeIps,
+          minutos,
+          qrDisponible,
         }),
       );
     } finally {
@@ -580,8 +688,21 @@ export async function principal(argv, env = process.env, opciones = {}) {
     fs.writeFileSync(path.join(carpeta, 'parametros.json'), `${JSON.stringify(parametros, null, 2)}\n`);
 
     // Verificación posterior de las escrituras (criterio 41), con el dueño y por academia.
+    let toleraCorte = false;
     if (escenario.escribe) {
-      fs.writeFileSync(path.join(carpeta, 'creados-k6.json'), JSON.stringify(creadosDeK6(carpeta)));
+      const resumenDeK6 = JSON.parse(fs.readFileSync(path.join(carpeta, 'k6-resumen.json'), 'utf8'));
+      fs.writeFileSync(path.join(carpeta, 'creados-k6.json'), JSON.stringify(contadoresDeK6(resumenDeK6)));
+      // El estrés para al romper una meta, a media iteración: lo que estaba en vuelo quedó escrito sin contarse. Solo se tolera ese corte real (una meta de
+      // latencia o de errores rota); un cruce entre academias también sale con el código 99 de k6 y nunca se tolera: es un fallo del aislamiento.
+      if (codigoDeK6 === CODIGO_DE_K6_UMBRALES && nombre === 'estres') {
+        const corte = clasificarCorteDelEstres(resumenDeK6, { minutosPorEscalon: minutos });
+        toleraCorte = corte.toleraCorte;
+        if (corte.cruce) {
+          console.error(
+            'CRUCE ENTRE ACADEMIAS: k6 cortó el estrés porque una respuesta trajo personas de otra academia (fallo crítico del aislamiento). No se tolera ninguna diferencia en la verificación.',
+          );
+        }
+      }
       const codigoDeVerificacion = await correrTsx(
         'verificar-corrida.ts',
         [
@@ -593,6 +714,7 @@ export async function principal(argv, env = process.env, opciones = {}) {
           CARPETA_DE_ESTADO,
           '--salida',
           path.join(carpeta, 'verificacion.json'),
+          ...(toleraCorte ? ['--tolera-corte'] : []),
         ],
         { ...env },
       );
@@ -601,14 +723,15 @@ export async function principal(argv, env = process.env, opciones = {}) {
       }
     }
 
-    const { codigo, hallazgos } = generarInforme(carpeta);
+    const { codigo, hallazgos, titular } = generarInforme(carpeta);
     registrar(
       `Informe: ${path.join('resultados-carga', path.basename(carpeta), 'informe.md')} (${hallazgos.length} hallazgo(s)).`,
     );
     registrar(
-      codigo === 0
-        ? 'Todas las metas del escenario se cumplen.'
-        : 'Alguna meta del escenario no se cumple (ver el informe).',
+      titular ??
+        (codigo === 0
+          ? 'Todas las metas del escenario se cumplen.'
+          : 'Alguna meta del escenario no se cumple (ver el informe).'),
     );
     return codigo;
   } catch (error) {

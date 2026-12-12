@@ -43,6 +43,7 @@
     "carga:preparar": "node scripts/carga/preparar.mjs",
     "carga:correr": "node scripts/carga/correr.mjs",
     "carga:informe": "node scripts/carga/informe.mjs",
+    "carga:dimensionar": "node scripts/carga/dimensionar.mjs",
     "carga:instalar-k6": "node scripts/carga/instalar-k6.mjs"
   },
   "devDependencies": {
