@@ -1,8 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import type { APIRequestContext } from '@playwright/test';
-import sharp from 'sharp';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { dniInventado } from '../ayudas-caja';
-import { llamar } from '../capturas/sembrar';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from './sembrar-multimedia';
 import { hoyEnLima } from './sembrar-panel';
@@ -11,11 +8,15 @@ import { hoyEnLima } from './sembrar-panel';
 // (`sembrar-multimedia.ts`: academia propia con nombre único, administrador, secretaria, el entrenador Ernesto con su clase de hoy de 18:00 a 19:00 con
 // Valentina y Diego pagados, todo por SQL y con datos inventados) y le suma:
 //   - una clase más de Ernesto (otro día, de 17:00 a 18:00), para que una inscripción de 2 veces por semana tenga dos días distintos sin depender del día en que corre;
-//   - una inscripción nueva hecha como la persona, por la API pública y sin sesión, en la clase de hoy y esa otra, con su comprobante de Yape subido: queda en
-//     verificación (el pago pendiente) y la persona sigue siendo un cliente, sin carnet (RN-05);
+//   - una inscripción nueva con el comprobante de Yape subido, escrita por SQL con lo mismo que deja la API (la API pública limita a 10 envíos por hora por
+//     conexión y una corrida completa lo gasta): queda en verificación (el pago pendiente, la matrícula `RESERVADA` sin vencimiento) en la clase de hoy y esa otra, y
+//     la persona sigue siendo un cliente, sin carnet (RN-05);
 //   - la asistencia de hoy de Valentina, escrita por SQL como si la hubiera registrado la secretaria: la API de las E2E no fija el reloj y solo se puede
 //     marcar con la clase en curso (como en la E2E de la 020), así que la hora de llegada es fija (18:04) y no depende de cuándo corre la prueba.
 // Cada escritura corre con `app.academia_id` de la academia; lo que se lee filtra por `academia_id`.
+
+/** El alfabeto de los códigos de solicitud (Crockford sin I, L, O ni U): el CHECK de `solicitudes_inscripcion` lo exige. */
+const ALFABETO_DE_CODIGOS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 const NOMBRES_DE_LA_SOLICITANTE = { nombres: 'Mía Fernanda', apellidos: 'Salas Pinto' };
 
@@ -43,15 +44,8 @@ function nombreDelMes(anio: number, mes: number): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-interface Formulario {
-  mes: string;
-  planes: { id: string; nivelesAplicables: string[] }[];
-  clases: { id: string; cuposRestantes: number }[];
-  consentimientos: { version: string };
-}
-
-/** Siembra el escenario. `publico` es un cliente de la API sin sesión (la inscripción y el comprobante son públicos, D-05). */
-export async function sembrarListaPorClase(publico: APIRequestContext): Promise<DatosDeLaVistaPorClase> {
+/** Siembra el escenario. */
+export async function sembrarListaPorClase(): Promise<DatosDeLaVistaPorClase> {
   const datos = await sembrarMultimedia();
   const hoy = hoyEnLima();
   const [anio = 0, mes = 1, dia = 1] = hoy.split('-').map(Number);
@@ -85,69 +79,82 @@ export async function sembrarListaPorClase(publico: APIRequestContext): Promise<
     return { claseId: id, otraClaseId: otraId };
   });
 
-  // La inscripción nueva, como la persona: formulario, cotización, solicitud y comprobante de Yape (con el token de su solicitud).
-  const nombreCorto = datos.nombreCorto;
-  const formulario = await llamar<Formulario>(publico.get(`/api/a/${nombreCorto}/inscripcion`), 'formulario');
-  const plan = formulario.planes[0];
-  if (!plan) throw new Error('no hay planes vigentes');
-  for (const id of [claseId, otraClaseId]) {
-    const clase = formulario.clases.find((candidata) => candidata.id === id);
-    if (!clase || clase.cuposRestantes < 1)
-      throw new Error('la clase elegida no está en el formulario o no tiene cupo');
-  }
-  const cotizacion = await llamar<{ cotizacion: { monto: string } }>(
-    publico.post(`/api/a/${nombreCorto}/inscripcion/cotizacion`, {
-      data: { planId: plan.id, nivel: 'BASICO', claseIds: [claseId, otraClaseId], mes: formulario.mes },
-    }),
-    'cotización',
-  );
+  // La inscripción nueva con el Yape en verificación, escrita por SQL con lo mismo que deja la API (el formulario público tiene un límite de 10 envíos por hora por
+  // conexión y una corrida completa de las E2E ya lo gasta): el cliente con su ficha, su solicitud, sus consentimientos, la matrícula `RESERVADA` en las dos
+  // clases y sin vencimiento (RN-28) y el pago de Yape `PENDIENTE_VERIFICACION` con su comprobante. Datos inventados.
   const dni = dniInventado();
-  const creada = await llamar<{ solicitud: { codigo: string; token: string } }>(
-    publico.post(`/api/a/${nombreCorto}/inscripcion`, {
-      data: {
-        claveIdempotencia: randomUUID(),
-        alumno: {
-          ...NOMBRES_DE_LA_SOLICITANTE,
-          dni,
-          fechaNacimiento: '1994-06-15',
-          telefono: '987000111',
-          nivel: 'BASICO',
-        },
-        fichaMedica: {
-          tipoSangre: 'O_POSITIVO',
-          contactoEmergencia: { nombre: 'Marta Huamán Rojas', telefono: '988777666' },
-        },
-        inscripcion: {
-          planId: plan.id,
-          claseIds: [claseId, otraClaseId],
-          mes: formulario.mes,
-          montoMostrado: cotizacion.cotizacion.monto,
-        },
-        consentimientos: { version: formulario.consentimientos.version, datosPersonales: true, deslinde: true },
-      },
-    }),
-    'inscripción',
-  );
-  const imagen = await sharp({ create: { width: 360, height: 640, channels: 3, background: '#f4f4f5' } })
-    .jpeg()
-    .toBuffer();
-  await llamar(
-    publico.put(`/api/a/${nombreCorto}/solicitudes/comprobante`, {
-      data: imagen,
-      headers: {
-        'Content-Type': 'image/jpeg',
-        'X-Token-Solicitud': creada.solicitud.token,
-        'X-Pago-Datos': JSON.stringify({
-          claveIdempotencia: randomUUID(),
-          metodo: 'YAPE',
-          numeroOperacion: `LC${randomUUID().slice(0, 6).toUpperCase()}`,
-          monto: cotizacion.cotizacion.monto,
-          fechaOperacion: hoy,
-        }),
-      },
-    }),
-    'subir el comprobante de Yape',
-  );
+  const codigo = `AQ-${Array.from({ length: 6 }, () => ALFABETO_DE_CODIGOS[randomInt(ALFABETO_DE_CODIGOS.length)]).join('')}`;
+  const dos = (n: number) => String(n).padStart(2, '0');
+  const ultimoDia = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  await conLaAcademia(datos.academiaId, async (cliente) => {
+    const plan = await cliente.query<{ id: string }>(
+      'SELECT id::text AS id FROM planes WHERE academia_id = $1::uuid LIMIT 1',
+      [datos.academiaId],
+    );
+    const planId = plan.rows[0]?.id;
+    if (!planId) throw new Error('la semilla no trae un plan');
+    const alumno = await cliente.query<{ id: string }>(
+      `INSERT INTO alumnos (academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado)
+       VALUES ($1::uuid, $2, $3, $4, '1994-06-15'::date, '987000111', 'BASICO', 'CLIENTE') RETURNING id::text AS id`,
+      [datos.academiaId, dni, NOMBRES_DE_LA_SOLICITANTE.nombres, NOMBRES_DE_LA_SOLICITANTE.apellidos],
+    );
+    const alumnoId = alumno.rows[0]?.id;
+    await cliente.query(
+      `INSERT INTO fichas_medicas (academia_id, alumno_id, tipo_sangre, contacto_emergencia_nombre, contacto_emergencia_telefono)
+       VALUES ($1::uuid, $2::uuid, 'O_POSITIVO'::tipo_sangre, 'Marta Huamán Rojas', '988777666')`,
+      [datos.academiaId, alumnoId],
+    );
+    const solicitud = await cliente.query<{ id: string }>(
+      `INSERT INTO solicitudes_inscripcion (academia_id, alumno_id, codigo, token_hash, clave_idempotencia, estado)
+       VALUES ($1::uuid, $2::uuid, $3, decode($4, 'hex'), $5::uuid, 'PENDIENTE_PAGO'::estado_solicitud) RETURNING id::text AS id`,
+      [datos.academiaId, alumnoId, codigo, randomBytes(32).toString('hex'), randomUUID()],
+    );
+    const solicitudId = solicitud.rows[0]?.id;
+    await cliente.query(
+      `INSERT INTO consentimientos (academia_id, alumno_id, solicitud_id, tipo, version, aceptado_en, otorgado_por, aceptado)
+       SELECT $1::uuid, $2::uuid, $3::uuid, t::tipo_consentimiento, '1.0', now(), 'TITULAR'::otorgante_consentimiento, true
+         FROM unnest(ARRAY['DATOS_PERSONALES', 'DESLINDE']) AS t`,
+      [datos.academiaId, alumnoId, solicitudId],
+    );
+    const matricula = await cliente.query<{ id: string }>(
+      `INSERT INTO matriculas (academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
+                               es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::date, $8::date, 8, 0, false, 80.00, 8, 80.00,
+               'RESERVADA'::estado_matricula, NULL) RETURNING id::text AS id`,
+      [
+        datos.academiaId,
+        alumnoId,
+        planId,
+        solicitudId,
+        anio,
+        mes,
+        `${anio}-${dos(mes)}-01`,
+        `${anio}-${dos(mes)}-${dos(ultimoDia)}`,
+      ],
+    );
+    const matriculaId = matricula.rows[0]?.id;
+    for (const id of [claseId, otraClaseId]) {
+      await cliente.query(
+        'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
+        [datos.academiaId, matriculaId, id],
+      );
+    }
+    await cliente.query(
+      `INSERT INTO pagos (academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado,
+                          fecha_operacion, comprobante_clave, registrado_en, clave_idempotencia)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, 'INSCRIPCION'::concepto_movimiento_caja, 'YAPE'::metodo_pago, 'PENDIENTE_VERIFICACION'::estado_pago, 80.00,
+               $4, $4, $5::date, $6, now(), $7::uuid)`,
+      [
+        datos.academiaId,
+        alumnoId,
+        matriculaId,
+        `LC${randomUUID().slice(0, 6).toUpperCase()}`,
+        hoy,
+        `comprobantes/${datos.academiaId}/${randomUUID()}.jpg`,
+        randomUUID(),
+      ],
+    );
+  });
 
   return {
     ...datos,
@@ -158,7 +165,7 @@ export async function sembrarListaPorClase(publico: APIRequestContext): Promise<
     ),
     mesEnCurso: nombreDelMes(anio, mes),
     mesSiguiente: nombreDelMes(mes === 12 ? anio + 1 : anio, mes === 12 ? 1 : mes + 1),
-    cliente: { ...NOMBRES_DE_LA_SOLICITANTE, dni, codigo: creada.solicitud.codigo },
+    cliente: { ...NOMBRES_DE_LA_SOLICITANTE, dni, codigo },
     horaDeLlegada: '18:04',
   };
 }

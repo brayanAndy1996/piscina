@@ -30,10 +30,9 @@ async function revisarAccesibilidad(page: Page, preparar: () => Promise<void>) {
 test('el administrador y la secretaria ven a quienes tienen cupo en una clase, con el pago pendiente, y el entrenador ve quién llegó hoy', async ({
   browser,
   baseURL,
-  request,
 }) => {
   test.setTimeout(240_000);
-  const datos = await sembrarListaPorClase(request);
+  const datos = await sembrarListaPorClase();
   const valentina = `${datos.alumnoConAlergia.apellidos}, ${datos.alumnoConAlergia.nombres}`;
   const diego = `${datos.alumnoSinAviso.apellidos}, ${datos.alumnoSinAviso.nombres}`;
   const cliente = `${datos.cliente.apellidos}, ${datos.cliente.nombres}`;
