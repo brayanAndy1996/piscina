@@ -702,6 +702,12 @@ export function filasDeFranja(parametros) {
   ];
 }
 
+/** DT-43: la corrida de estos escenarios fue sin QR (sin clase en curso con tiempo o con el QR de hoy gastado): la meta del QR no se verificó. */
+export const AVISO_DE_QR_NO_VERIFICADA = 'Meta del QR: no verificada en esta corrida (sin QR).';
+const ESCENARIOS_CON_QR_OPCIONAL = ['subidas', 'mixto-pico', 'resistencia', 'estres'];
+const corridaSinQr = (parametros) =>
+  parametros.qr === false && ESCENARIOS_CON_QR_OPCIONAL.includes(parametros.escenario);
+
 /** Las filas de la tabla de entorno de los escenarios de la 026b: cuánto duró la hora pico comprimida y si hubo QR. */
 export function filasDeLaCorrida(parametros) {
   const filas = [];
@@ -718,7 +724,7 @@ export function filasDeLaCorrida(parametros) {
           ],
     );
   }
-  if (parametros.qr === false && ['subidas', 'mixto-pico', 'resistencia', 'estres'].includes(parametros.escenario)) {
+  if (corridaSinQr(parametros)) {
     filas.push(['Goteo de QR', 'no: no había una clase en curso con tiempo, la corrida no incluye el QR']);
   } else if (
     parametros.qr === true &&
@@ -745,6 +751,7 @@ export function armarInforme(entrada) {
   // En el estrés el resultado es la capacidad medida, no un «todo cumple»: se dice explícitamente.
   const capacidadDelEstres =
     parametros.escenario === 'estres' && (k6.escalones ?? []).length > 0 ? describirCapacidad(k6) : null;
+  const sinQr = corridaSinQr(parametros);
   const json = {
     version: 1,
     escenario: parametros.escenario,
@@ -752,6 +759,7 @@ export function armarInforme(entrada) {
     codigoDeSalida: codigo,
     veredicto: codigo === CODIGO_CUMPLE ? 'cumple' : 'no cumple',
     ...(capacidadDelEstres ? { veredictoDeCapacidad: capacidadDelEstres.titular } : {}),
+    ...(sinQr ? { metaDelQr: 'no verificada', avisoDelQr: AVISO_DE_QR_NO_VERIFICADA } : {}),
     entorno,
     parametros: {
       semilla: parametros.semilla,
@@ -809,6 +817,7 @@ export function armarInforme(entrada) {
     '',
   );
   if (capacidadDelEstres) lineas.push(`**${capacidadDelEstres.titular}**`, '');
+  if (sinQr) lineas.push(`**${AVISO_DE_QR_NO_VERIFICADA}**`, '');
   lineas.push('## Entorno', '');
   lineas.push(
     tabla(
@@ -1111,7 +1120,9 @@ export function armarInforme(entrada) {
     lineas.push(
       capacidadDelEstres
         ? 'Ninguno de incumplimiento: lo que rompe el escalón señalado arriba es el dato de capacidad, no un fallo.'
-        : 'Ninguno: todas las metas del escenario se cumplen.',
+        : sinQr
+          ? 'Ninguno: las metas medidas se cumplen, salvo la del QR, que no se verificó en esta corrida (sin QR).'
+          : 'Ninguno: todas las metas del escenario se cumplen.',
       '',
     );
   }
@@ -1126,11 +1137,14 @@ export function armarInforme(entrada) {
       '',
     );
   }
-  const titular = capacidadDelEstres
+  const titularBase = capacidadDelEstres
     ? capacidadDelEstres.titular
     : codigo === CODIGO_CUMPLE
-      ? 'Todas las metas del escenario se cumplen.'
+      ? sinQr
+        ? 'Las metas medidas del escenario se cumplen.'
+        : 'Todas las metas del escenario se cumplen.'
       : 'Alguna meta del escenario no se cumple (ver el informe).';
+  const titular = sinQr ? `${titularBase} ${AVISO_DE_QR_NO_VERIFICADA}` : titularBase;
   return { json, markdown: `${lineas.join('\n').trimEnd()}\n`, hallazgos, codigo, titular };
 }
 

@@ -602,3 +602,66 @@ describe('armarInformeDeTareas: sin trabajo, total e inexactas', () => {
     expect(informe.markdown).not.toContain('4000 (inexacta');
   });
 });
+
+describe('DT-43: sin QR, el informe dice que la meta del QR no se verificó', () => {
+  const informeDe = (escenario, qr) =>
+    armarInforme({
+      parametros: { ...parametrosBase, escenario, minutos: 10, qr },
+      k6: resumirK6(
+        resumen({
+          'http_req_duration{tipo:lectura}': trend(100, 50, 90),
+          'http_req_failed{tipo:lectura}': tasa(0),
+        }),
+        metas,
+      ),
+      proceso: null,
+      postgres: null,
+      verificacion: null,
+      metas,
+    });
+
+  it.each(['mixto-pico', 'resistencia', 'subidas'])(
+    'en %s sin QR: línea visible bajo el resultado, salvedad en los hallazgos y en el titular, y el campo en el json',
+    (escenario) => {
+      const informe = informeDe(escenario, false);
+      const lineas = informe.markdown.split('\n');
+      const indiceDelResultado = lineas.findIndex((l) => l.startsWith('Fecha:'));
+      expect(lineas.slice(indiceDelResultado, indiceDelResultado + 4).join('\n')).toContain(
+        'Meta del QR: no verificada en esta corrida (sin QR)',
+      );
+      expect(informe.markdown).toContain('salvo la del QR, que no se verificó');
+      expect(informe.markdown).not.toContain('Ninguno: todas las metas del escenario se cumplen.');
+      expect(informe.titular).not.toBe('Todas las metas del escenario se cumplen.');
+      expect(informe.titular).toContain('Meta del QR: no verificada en esta corrida (sin QR)');
+      expect(informe.json.metaDelQr).toBe('no verificada');
+    },
+  );
+
+  it('en el estrés sin QR el titular de la capacidad también lleva la salvedad', () => {
+    const informe = armarInforme({
+      parametros: { ...parametrosBase, escenario: 'estres', minutos: 2, qr: false },
+      k6: resumirK6(
+        resumen({
+          'http_req_duration{tipo:lectura,escalon:x1}': trend(150, 100, 200),
+          'http_req_failed{tipo:lectura,escalon:x1}': tasa(0),
+        }),
+        metas,
+      ),
+      proceso: null,
+      postgres: null,
+      verificacion: null,
+      metas,
+    });
+    expect(informe.markdown).toContain('Meta del QR: no verificada en esta corrida (sin QR)');
+    expect(informe.titular).toContain('Meta del QR: no verificada en esta corrida (sin QR)');
+    expect(informe.json.metaDelQr).toBe('no verificada');
+  });
+
+  it('con QR, o en un escenario de QR, no aparece la salvedad ni el campo', () => {
+    for (const informe of [informeDe('mixto-pico', true), informeDe('qr-pico', false)]) {
+      expect(informe.markdown).not.toContain('Meta del QR');
+      expect(informe.json.metaDelQr).toBeUndefined();
+    }
+    expect(informeDe('mixto-pico', true).titular).toBe('Todas las metas del escenario se cumplen.');
+  });
+});
