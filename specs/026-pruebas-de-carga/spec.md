@@ -37,12 +37,13 @@ crítica: se detiene la entrega y el orquestador lo lleva a Bryan antes de segui
 - **API de carga:** el proceso `node backend/dist/main.js` (compilado), con `NODE_ENV=production`, que lanza el arnés.
 - **Arnés:** los comandos `npm run carga:*`, la siembra, el medidor, el muestreo de PostgreSQL, los escenarios de k6 y el
   informe.
-- **Corrida:** una ejecución de un escenario, con su carpeta de resultados `resultados-carga/<AAAA-MM-DD_HHmm>_<escenario>/`
-  (ignorada por git).
+- **Corrida:** una ejecución de un escenario, con su carpeta de resultados `resultados-carga/<AAAAMMDD-HHmmssZ>-<escenario>/`
+  (el instante de inicio en UTC, con segundos, por ejemplo `20261211-154716Z-tareas`; DT-42), ignorada por git.
 - **Franja pico:** la franja (bloque de una hora) del día de hoy en Lima en la que la siembra concentra a los alumnos
   para el escenario de QR (criterio 15).
-- **Carga nominal (×1):** el perfil de la sección «Perfil de carga supuesto». **Pico (×3)** y **estrés** (rampa hasta
-  romper) son múltiplos de ella.
+- **Carga nominal (×1):** el perfil de la sección «Perfil de carga supuesto», con la hora pico de cada flujo **comprimida
+  en 10 minutos** (DT-23): el mismo número de eventos que la hora real, a 6 veces su ritmo. **Pico (×3)** y **estrés**
+  (rampa hasta romper) son múltiplos de esa hora comprimida, igual que la capacidad.
 - **Meta:** un umbral de la sección «Metas»; en k6 es un `threshold`. **Hallazgo (H-n):** una meta incumplida, un error
   inesperado o un comportamiento que limita el uso real (criterio 52).
 
@@ -223,10 +224,18 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
     pendiente de cerrar), y mide la duración total y la de cada academia, leída de sus registros. Además, `mixto-pico`
     corre una vez con la API recién arrancada sobre esa siembra, para ver las tareas de arranque bajo carga.
 38. **Mixto, resistencia y estrés (026b).** `mixto-pico`: QR, cobros, verificación, inscripciones, paneles y subidas a la
-    vez, ×1 y luego ×3. `resistencia`: `mixto-pico` ×2 durante 30 minutos; la RSS y las conexiones no crecen sin límite
-    (la RSS de los últimos 5 minutos no supera en más del 20 % a la de los minutos 5 a 10). `estres`: `mixto-pico` en
-    escalones de 2 minutos (×1, ×3, ×5, ×10, ×20, ×40…) hasta que una meta se rompe; la **capacidad** es el último
-    escalón que cumple todas.
+    vez, ×1 y luego ×3 de la hora comprimida (DT-23). `resistencia`: `mixto-pico` ×2 durante 30 minutos; la RSS y las
+    conexiones no crecen sin límite (la RSS de los últimos 5 minutos no supera en más del 20 % a la de los minutos 5 a 10;
+    detalle en DT-33). `estres`: `mixto-pico` en escalones de 2 minutos (×1, ×3, ×5, ×10, ×20, ×40…) hasta que una meta
+    que se juzga se rompe; la **capacidad** es el último escalón que cumple todas las que se juzgan. En un escalón:
+    - un tipo con menos de 100 peticiones (mínimo en `metas.json`) no se juzga ni rompe el escalón, y el informe dice
+      «muestras insuficientes», salvo que k6 ya haya cortado la corrida por ese tipo (DT-36);
+    - el QR solo se observa: no tiene `threshold` con corte en k6, y el informe lo juzga si el escalón tiene muestras
+      suficientes (DT-37), porque su carga está topada por los alumnos de la franja y no crece con el escalón.
+
+    **QR opcional (DT-43).** Si no hay una clase en curso con tiempo (criterio 30), `mixto-pico`, `resistencia`,
+    `estres` y `subidas` corren sin el QR, y el informe dice explícitamente que la meta del QR no se verificó en esa
+    corrida.
 39. **Imágenes de prueba.** Dado el arnés, entonces genera con `sharp`, de forma determinista y en una carpeta ignorada,
     las imágenes del perfil (P-8): una foto de celular, una peor-caso de casi 40 megapíxeles y una captura de Yape,
     todas JPEG o PNG de menos de 5 MB, que la API acepta. No se versionan.
@@ -244,8 +253,10 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
 ### Metas
 
 42. **Metas por tipo.** Las de la tabla «Metas» (propuesta en P-2) son `thresholds` de k6 en cada escenario donde ese
-    tipo aparece, y el informe muestra su veredicto. La del QR (p99 ≤ 1 000 ms en el servidor) se cumple en `qr-nominal`,
-    `qr-pico`, `qr-spike` y `mixto-pico` ×3, para dejar al menos 1 s de los 2 de RNF-02 a la cámara, la red y la pantalla.
+    tipo aparece, y el informe muestra su veredicto, salvo en `estres`, donde rigen las reglas del criterio 38 (DT-36 y
+    DT-37). La del QR (p99 ≤ 1 000 ms en el servidor) se cumple en `qr-nominal`, `qr-pico`, `qr-spike` y `mixto-pico` ×3,
+    para dejar al menos 1 s de los 2 de RNF-02 a la cámara, la red y la pantalla. En `mixto-pico` ×3 solo cuenta una
+    corrida hecha con una clase en curso: una corrida sin QR (DT-43) no la verifica.
 43. **Errores.** En toda corrida que no sea `estres` ni `misma-ip`: 0 respuestas 5xx, errores inesperados ≤ 0,1 %,
     `cruce_academia` = 0 y 0 deadlocks.
 
@@ -299,8 +310,9 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
     comprobación de su SHA-256 (29) y el método de dimensionamiento (49). Los escenarios de k6 pasan el
     lint, pero ni k6 ni ninguna corrida se ejecutan en `npm test` ni en la integración continua de cada push o PR.
 55. **Workflow manual (026b, DR-6).** `.github/workflows/carga.yml` solo se dispara con `workflow_dispatch`, con
-    PostgreSQL 16 de servicio, instala k6, corre `qr-pico` y `mixto-pico` con un perfil corto y sube el informe como
-    artefacto. No corre en push ni en PR.
+    PostgreSQL 16 de servicio, instala k6, corre `mixto-pico` con un perfil corto y, solo si hay una clase en curso en
+    Lima (criterio 30), también `qr-pico`; sube `informe.md` e `informe.json` como artefacto. Un código 1 (metas sin
+    cumplir) deja un aviso; cualquier otro código distinto de 0 hace fallar el trabajo (DT-35). No corre en push ni en PR.
 56. **Guía.** `docs/guia-carga.md` (pensada primero para Windows) explica instalar k6, preparar la base de carga en Docker o
     en la nube, correr cada escenario, leer el informe y qué hacer con un hallazgo.
 
@@ -392,7 +404,9 @@ academias (D-28) y la matriz de permisos (sección 2.1): cada escenario usa el r
 - **Comandos nuevos:** `carga:preparar`, `carga:correr`, `carga:informe` y `carga:instalar-k6` (criterios 22 y 29), con
   los parámetros `--confirmar`,
   `--semilla`, `--ahora`, `--academias`, `--alumnos`, `--meses-historia`, `--pool`, `--hilos`, `--multiplicador`,
-  `--sin-sembrar`, `--sin-compilar` y `--detalle`.
+  `--sin-sembrar`, `--sin-compilar` y `--detalle`. La 026b agregó `--minutos` (DT-23), `--mes-anterior-abierto` (DT-29) y
+  `--puerto` (DT-14), y el comando `carga:dimensionar`, que arma la sección «Dimensionamiento» (criterio 49) desde los
+  `informe.json` de `mixto-pico` ×1 y ×3, `subidas` y `estres`, sin conectarse a ninguna base.
 - **Variables nuevas de `.env` (solo del arnés, comentadas en `.env.example`):** `DATABASE_URL_CARGA` y
   `CARGA_HOSTS_PERMITIDOS`. La API no lee ninguna variable nueva.
 - **Carpetas nuevas ignoradas por git:** `resultados-carga/` (corridas, manifiesto, imágenes de prueba y almacén de la API
@@ -480,6 +494,13 @@ DR-n resuelve la P-n del mismo número; las referencias a P-n que quedan en el t
 - Las decisiones técnicas menores (DT-1 a DT-15) están en el plan, propuestas para que el orquestador las acepte. Las
   desviaciones de la 026a, aprobadas por el orquestador, actualizan DT-5, DT-6 y DT-12 y agregan DT-16 a DT-22; las
   observaciones H-1 a H-3 de la 026a están al final del plan.
+- La 026b agrega DT-23 a DT-43 (en la tabla del plan): DT-23 a DT-35, propuestas en los commits de la implementación y
+  ajustadas por las correcciones de la revisión; DT-36 a DT-41, de la última corrección; DT-42, el nombre de las
+  carpetas de resultados; y DT-43, el QR opcional de los escenarios mixtos y de `subidas`. Sus observaciones (H-4 a
+  H-6), el dimensionamiento medido y la decisión de Bryan sobre repetir con más alumnos están al final del plan.
+- **Criterios ajustados al cerrar la 026b** (aprobado por el orquestador el 12/12/2026): la definición de «Carga
+  nominal» (DT-23), el criterio 38 (DT-36, DT-37 y DT-43), el criterio 42 (DT-36, DT-37 y DT-43), el criterio 55 (DT-35)
+  y la definición de «Corrida» (DT-42).
 
 ## Preguntas abiertas
 
