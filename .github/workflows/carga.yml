@@ -1,0 +1,116 @@
+# Pruebas de carga manuales (spec 026, T23 y DR-6): solo se corren a mano desde la pestaña Actions (`workflow_dispatch`). Nunca por un push, un PR ni
+# un horario: las pruebas de carga son lentas, dependen del equipo que las corre y no son un criterio de integración. Levanta PostgreSQL 16, instala
+# k6 (`npm run carga:instalar-k6`, con la suma de comprobación fijada) y corre `qr-pico` (solo si hay una clase en curso en Lima: el QR solo se marca
+# durante la clase) y `mixto-pico` con un perfil corto. Sube los informes como artefacto, sin los datos crudos. Las cifras de un equipo compartido
+# de GitHub no son las del servidor de producción: sirven para ver que el arnés corre y para comparar entre corridas del mismo tipo de equipo.
+name: Carga
+
+on:
+  workflow_dispatch:
+    inputs:
+      alumnos:
+        description: 'Alumnos de la siembra (perfil corto: 500; el perfil completo es 2000)'
+        required: false
+        default: '500'
+      minutos:
+        description: 'Minutos de la corrida de mixto-pico'
+        required: false
+        default: '3'
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: '0'
+
+jobs:
+  carga:
+    name: Carga (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: aquagestion
+          POSTGRES_PASSWORD: aquagestion
+          POSTGRES_DB: aquagestion
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aquagestion"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Valores inventados, iguales a los de la integración continua: no hay secretos ni datos reales. La base de carga termina en `_carga` (guarda 2).
+      DATABASE_URL: postgresql://aquagestion:aquagestion@127.0.0.1:5432/aquagestion
+      DATABASE_URL_PRUEBAS: postgresql://aquagestion:aquagestion@127.0.0.1:5432/aquagestion_pruebas
+      DATABASE_URL_APP: postgresql://aquagestion_app:aquagestion_app@127.0.0.1:5432/aquagestion
+      DATABASE_URL_CARGA: postgresql://aquagestion:aquagestion@127.0.0.1:5432/aquagestion_carga
+      JWT_SECRETO: solo-desarrollo-cambia-este-secreto-de-ejemplo-0001
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Preparar las bases de datos
+        run: npm run db:preparar
+      - name: Instalar k6
+        run: npm run carga:instalar-k6
+      - name: ¿Hay una clase en curso en Lima?
+        id: clase
+        run: |
+          node --input-type=module -e "
+          import { horaParaSembrarYCorrerQr } from './scripts/carga/lib/hora.mjs';
+          import { appendFileSync } from 'node:fs';
+          const r = horaParaSembrarYCorrerQr(new Date());
+          appendFileSync(process.env.GITHUB_OUTPUT, 'hay=' + (r.ok ? 'si' : 'no') + '\n');
+          console.log(r.ok ? 'Hay una clase en curso: se corre qr-pico.' : 'No hay una clase en curso con tiempo: se salta qr-pico. ' + (r.mensaje ?? ''));
+          "
+      # Los parámetros llegan por `env` y se validan antes de usarse: nunca se interpola `${{ inputs.* }}` dentro de un `run`. `minutos` tiene un tope para que
+      # las dos corridas, las siembras y la instalación quepan en `timeout-minutes`.
+      - name: Validar los parámetros
+        env:
+          ALUMNOS: ${{ inputs.alumnos }}
+          MINUTOS: ${{ inputs.minutos }}
+        run: |
+          if ! [[ "$ALUMNOS" =~ ^[0-9]+$ ]] || [ "$ALUMNOS" -lt 100 ] || [ "$ALUMNOS" -gt 2000 ]; then
+            echo "::error::alumnos debe ser un número entero entre 100 y 2000."
+            exit 2
+          fi
+          if ! [[ "$MINUTOS" =~ ^[0-9]+$ ]] || [ "$MINUTOS" -lt 1 ] || [ "$MINUTOS" -gt 20 ]; then
+            echo "::error::minutos debe ser un número entero entre 1 y 20 (caben en el límite de 60 minutos del trabajo)."
+            exit 2
+          fi
+      # El código 1 de `carga:correr` es «alguna meta no se cumple»: en un equipo compartido puede pasar y el informe lo dice, así que no hace fallar el
+      # trabajo (queda como aviso). El código 2 (guardas, siembra o arnés rotos) y cualquier otro sí lo hacen fallar.
+      - name: qr-pico (perfil corto)
+        if: steps.clase.outputs.hay == 'si'
+        env:
+          ALUMNOS: ${{ inputs.alumnos }}
+        run: |
+          codigo=0
+          npm run carga:correr -- qr-pico --confirmar aquagestion_carga --alumnos "$ALUMNOS" --meses-historia 2 || codigo=$?
+          if [ "$codigo" -eq 1 ]; then echo "::warning::qr-pico: alguna meta no se cumple (ver el informe)."; elif [ "$codigo" -ne 0 ]; then exit "$codigo"; fi
+      - name: mixto-pico (perfil corto)
+        env:
+          ALUMNOS: ${{ inputs.alumnos }}
+          MINUTOS: ${{ inputs.minutos }}
+        run: |
+          codigo=0
+          npm run carga:correr -- mixto-pico --confirmar aquagestion_carga --alumnos "$ALUMNOS" --meses-historia 2 --minutos "$MINUTOS" || codigo=$?
+          if [ "$codigo" -eq 1 ]; then echo "::warning::mixto-pico: alguna meta no se cumple (ver el informe)."; elif [ "$codigo" -ne 0 ]; then exit "$codigo"; fi
+      - name: Subir los informes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: informes-de-carga
+          # Solo el informe consolidado: ni los datos crudos de k6, ni el medidor, ni el almacén de archivos.
+          path: |
+            resultados-carga/*/informe.md
+            resultados-carga/*/informe.json
+          if-no-files-found: warn

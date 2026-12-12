@@ -437,6 +437,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
 | 022 | Logo de la academia | En parte | ⬜ |
+| 026 | Pruebas de carga y dimensionamiento del servidor | No | 🟨 |
+| 027 | Límite de peticiones detrás del proxy | Sí | ⬜ |
 
 ### Notas
 
@@ -611,6 +613,47 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - El caso de «Registrar asistencia» para un alumno bloqueado pasa a la spec 009.
     - Las pruebas de rol y RLS con `SET ROLE` se saltan en la nube por falta de `CREATEROLE`; corren en la integración continua y en Docker.
 - **022 · Logo de la academia.** DR-10 de la 021: subida de archivos, dirección pública y aislamiento entre academias. Se puede hacer en cualquier momento después de la 021a.
+- **026 · Pruebas de carga y dimensionamiento del servidor.** RNF-02, D-21, D-23, D-26 y la elección del hosting de la
+  014b. Fuera de la ruta crítica: no cambia reglas de negocio, solo mide. Va como 026 porque la 024 y la 025 ya están
+  reservadas en la rama de la 023 (decidido por Bryan el 11/12/2026). No depende de la 021, la 022 ni la 023, y puede
+  especificarse y construirse en paralelo.
+  - Objetivo: saber si el sistema aguanta unos 2 000 alumnos repartidos en 3 a 5 academias y sacar cifras (CPU, memoria,
+    conexiones a PostgreSQL, latencias p95 y p99) para dimensionar el hosting.
+  - Estado: spec aprobada por Bryan el 11/12/2026 (k6, DR-1; P-2 a P-11 con la propuesta), en
+    [`specs/026-pruebas-de-carga/`](026-pruebas-de-carga/spec.md). Tres entregas:
+    - **026a** (base de carga, siembra, lanzador, escenario de QR e informe): terminada. La medición en la nube cumple
+      las metas del QR (`qr-nominal`, `qr-pico` y `qr-spike`, sin hallazgos), y `salud` también. Informe:
+      [`informes/2026-12-11-026a-nube.md`](026-pruebas-de-carga/informes/2026-12-11-026a-nube.md). Guía:
+      [`docs/guia-carga.md`](../docs/guia-carga.md). Falta repetir `qr-pico` en Windows con Docker (DR-9), que no
+      bloquea la entrega.
+    - **026b** (resto de escenarios y dimensionamiento): medida en la nube, con informe versionado:
+      [`informes/2026-12-12-026b-nube.md`](026-pruebas-de-carga/informes/2026-12-12-026b-nube.md). Cubre la carga mixta y
+      las subidas con 4 y con 2 núcleos, el estrés (capacidad ×40 con 4 núcleos y ×10 con 2), `misma-ip` y `tareas`.
+      Quedan por incluir las cifras de los demás escenarios, del barrido de pool e hilos y de la corrida de 3 academias,
+      y la corrida en Windows (T25). Hallazgos: H-4 (media propuesta; la parte del QR está por confirmar como alta;
+      Bryan decidió no abrir historia para limitar las imágenes en paralelo), H-5 (ver la 027) y H-6 (baja).
+    - **026c** (repetición): pendiente. Se hace cuando la 021, la 022 y la 023 estén unidas a `main`.
+    - Decisión de Bryan (11/12): repetir con 5 000 y 10 000 alumnos cuando el sistema llegue a unos 3 000 alumnos reales.
+    - Deuda baja de la segunda revisión (no abre historia): (1) `qrCabeEnLaFranja` usa la duración de toda la corrida, no
+      la del flujo de QR: es conservadora a propósito (DT-45) y podría afinarse; (2) el aviso de QR no verificada dice «no
+      había una clase en curso con tiempo» y no distingue «clase sin tiempo suficiente» de «QR de hoy ya gastado»; (3)
+      `ESCALONES_DEL_ESTRES` tiene dos formas (un número en `perfiles.mjs` y una lista en `mixto.js` y `corte.mjs`); (4) en
+      `medir-tareas.ts` el límite de 200 filas cubre `SUBIENDO` y `ELIMINADA`, pero la limpieza procesa `ELIMINADA` y
+      `DESCARTADA`; (5) el aviso de menos de 100 muestras solo sale en el informe, no en la consola; (6) el rótulo «medidas
+      en el servidor» del informe es engañoso: las latencias son de k6, desde el cliente.
+    Las fallas que encuentre abren historias aparte.
+- **027 · Límite de peticiones detrás del proxy.** RNF-03, RNF-04, HU-01, HU-05, D-05, D-21. Ruta crítica: autenticación
+  (bloqueo tras intentos fallidos) y entradas públicas. Abierta por Bryan el 11/12/2026 a partir del plan de la 026.
+  - Problema: la API no tiene `trust proxy` e ignora `X-Forwarded-For`. Detrás del proxy inverso del hosting, todas las
+    peticiones llegan con la misma IP, así que toda la instalación compartiría el límite de 10 ingresos por minuto y de
+    10 envíos del formulario público por hora. Además, los contadores de `@nestjs/throttler` están en memoria y son por
+    instancia. Probablemente bloquea la salida a producción. Ya está advertido en `docs/arquitectura.md`.
+  - Por especificar: cómo se confía en el proxy sin permitir que un cliente falsifique `X-Forwarded-For` (lista de
+    proxies de confianza por configuración), qué clave usa el límite (IP real, y quizás academia o usuario) y qué pasa
+    con varias instancias. Depende de la elección del hosting (D-21); la 026 aporta las cifras.
+  - Confirmada por la 026b (H-5, severidad alta propuesta): una misma IP deja pasar 10 de 30 ingresos por minuto y, con
+    `X-Forwarded-For` distintos, igual. Informe: [`026-pruebas-de-carga/informes/2026-12-12-026b-nube.md`](026-pruebas-de-carga/informes/2026-12-12-026b-nube.md).
+    No abre otra historia.
 
 ## Mejoras posteriores al MVP de recepción
 

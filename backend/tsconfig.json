@@ -9,5 +9,5 @@
     "rewriteRelativeImportExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "test", "prisma", "prisma.config.ts"]
+  "include": ["src", "test", "prisma", "carga", "prisma.config.ts"]
 }

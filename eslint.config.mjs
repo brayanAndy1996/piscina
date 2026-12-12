@@ -65,8 +65,33 @@ export default tseslint.config(
 
   {
     name: 'aquagestion/node',
-    files: ['backend/**/*.ts', 'packages/**/*.ts', 'scripts/**/*.mjs', 'eslint/**/*.mjs', 'e2e/**/*.ts', '*.config.*'],
+    files: [
+      'backend/**/*.ts',
+      'packages/**/*.ts',
+      'scripts/**/*.{mjs,cjs}',
+      'eslint/**/*.mjs',
+      'e2e/**/*.ts',
+      '*.config.*',
+    ],
     languageOptions: { globals: { ...globals.node } },
+  },
+
+  // Escenarios de k6 (026, DT-13): los ejecuta el binario de k6, no Node. Tienen los globales de k6 (`__ENV`, `__VU`, `__ITER`, `open`) y
+  // ninguno de los de Node (ni `process` ni `require`); los módulos `k6/*` se importan sin resolverse.
+  {
+    name: 'aquagestion/k6',
+    files: ['scripts/carga/k6/**/*.js'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: {
+        ...Object.fromEntries(Object.keys(globals.node).map((nombre) => [nombre, 'off'])),
+        __ENV: 'readonly',
+        __VU: 'readonly',
+        __ITER: 'readonly',
+        open: 'readonly',
+        console: 'readonly',
+      },
+    },
   },
 
   // Web: navegador y reglas de hooks de React.
