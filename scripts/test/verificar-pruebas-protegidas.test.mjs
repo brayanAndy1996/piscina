@@ -72,6 +72,8 @@ describe('esCommitDePruebasProtegidas (criterio 34)', () => {
     'Pruebas protegidas (009), ataque ronda 2: clase de 19:00 (en rojo)',
     'pruebas protegidas (001)',
     'PRUEBAS PROTEGIDAS (123): x',
+    'Pruebas protegidas (025a): lista de alumnos (en rojo)',
+    'Pruebas protegidas (023b): WhatsApp en el seguimiento',
   ])('acepta %j', (titulo) => {
     expect(esCommitDePruebasProtegidas(titulo)).toBe(true);
   });
@@ -82,6 +84,10 @@ describe('esCommitDePruebasProtegidas (criterio 34)', () => {
     'Pruebas protegidas (5): cobro',
     'Pruebas protegidas (0005): cobro',
     'Pruebas protegidas (abc): cobro',
+    'Pruebas protegidas (025ab): dos letras',
+    'Pruebas protegidas (025-a): con guion',
+    'Pruebas protegidas (025 a): con espacio',
+    'Pruebas protegidas (02a): dos dígitos',
     'Corrige Pruebas protegidas (005)',
     ' Pruebas protegidas (005)',
     '',
