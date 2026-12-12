@@ -71,17 +71,23 @@ en cada entrega. Herramienta: k6 (DR-1).
 
 ## 026c · Repetición con la 021, la 022 y la 023 en `main`
 
+T27, T28 y T29 siguen abiertas: esperan a que la 021 y la 022 estén en `main` (la 023 ya está en `main` desde el 11/12/2026, así que el criterio 53 se cumple en esa parte). En T28 y T29, la vCPU de PostgreSQL se toma de la CPU medida (DT-53), porque `carga:dimensionar` todavía usa el supuesto ceil(vCPU de la API ÷ 2).
+
 - [ ] T27 · backend · Ajustar los escenarios a las rutas o respuestas que hayan cambiado esas historias (sin cambiar las
       metas). (53)
 - [ ] T28 · tester · Repetir `qr-pico`, `mixto-pico`, `subidas` y `estres` con la misma semilla y parámetros; informe
-      comparativo con las diferencias de más del 20 %. (53)
-- [ ] T29 · documentador · Informe versionado de la 026c y recomendación actualizada si cambia; hallazgos nuevos para el
-      orquestador. (49, 50, 52, 53)
-- [ ] T30 · backend · Deuda del arnés de la 026b (H-6 del plan), antes de T28: el informe dice que las latencias por tipo
+      comparativo con las diferencias de más del 20 %. Rehacer `carga:dimensionar` con el margen de DT-48 y tomar las
+      vCPU de PostgreSQL de su CPU medida (DT-53) en lugar del supuesto `ceil(vCPU de la API ÷ 2)`. (49, 53)
+- [ ] T29 · documentador · Informe versionado de la 026c y recomendación actualizada si cambia, con las vCPU de
+      PostgreSQL medidas (DT-53); hallazgos nuevos para el orquestador. (49, 50, 52, 53)
+- [x] T30 · backend · Deuda del arnés de la 026b (H-6 del plan), antes de T28: el informe dice que las latencias por tipo
       son de k6 (lado del cliente) y, si es barato, las compara con las de `api.log`; el goteo de QR crece con el
       multiplicador o el informe dice que no se ejerce a ×3; la excepción de DT-36 cuando k6 corta por un tipo con pocas
       muestras queda dicha en el informe; el aviso de menos de 100 muestras también sale en la consola; y, si se puede
-      sin herramientas externas, la memoria y la CPU de PostgreSQL. (26, 27, 38, 42)
+      sin herramientas externas, la memoria y la CPU de PostgreSQL. Hecha en los commits 1d7e582, 93c5a95, 3cffb87,
+      8b04673 y 37fe3e7. (25 a 28, 36, 38, 42, 45, 49; DT-48 a DT-54)
+- [x] T30b · especificador · DT-48 a DT-54 en el plan, criterios que matizan en la spec (25 a 28, 36, 38, 42, 45, 49 y
+      «Metas»), H-6 corregido y CPU medida de PostgreSQL en «Dimensionamiento». (DT-48 a DT-54)
 
 ## Al cerrar cada entrega (orquestador)
 

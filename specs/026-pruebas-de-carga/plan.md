@@ -60,7 +60,7 @@ Supone k6 (DR-1). Nada de este plan toca `backend/src/`, el esquema, las migraci
   `lib/corte.mjs` (DT-32) y `lib/hora.mjs`; en k6, `lib/comun.js` (con las llegadas), `lib/reparto.js`,
   `lib/escalones.js`, `lib/resumen.js`, `lib/escaneo.js`, `lib/cobros.js`, `lib/inscripciones.js`, `lib/paneles.js`,
   `lib/subidas.js`, `lib/imagenes.js` y `lib/ruta.js`; en `backend/carga/`, `verificar-corrida.ts` (criterio 41) y
-  `entorno-carga.ts` (guarda de entorno compartida).
+  `entorno-carga.ts` (guarda de entorno compartida). La 026c (T30) agregó `scripts/carga/lib/recursos-pg.mjs` (DT-53).
 - `docs/guia-carga.md` y `specs/026-pruebas-de-carga/informes/` (documentador).
 
 ## Diseño
@@ -154,10 +154,18 @@ su hora, para la duración por academia; la total se mide alrededor de la llamad
 - **Demanda (D):** peticiones por segundo por tipo en la hora pico del perfil, ×3 (ráfagas y crecimiento).
 - **CPU por petición (c):** CPU del proceso de la API en `mixto-pico` ×3 dividido entre las peticiones atendidas.
 - **vCPU de la API:** `ceil(D × c / 0,6)` (uso objetivo del 60 %), al menos 1; con la capacidad del estrés como control
-  (capacidad / D ≥ 5 en el perfil recomendado).
+  (capacidad / D ≥ 5 en el perfil recomendado: como D es la demanda ×3 y la capacidad se da en veces el perfil ×1, hace
+  falta ×15 del perfil; `cumpleElMargenDeCapacidad`, DT-48).
 - **RAM de la API:** RSS máxima de `subidas` con 8 a la vez × 1,3.
 - **PostgreSQL:** conexiones = pool + 5; RAM = 256 MB + 25 % del tamaño de la base tras 12 meses (para `shared_buffers`);
-  disco = tamaño tras 12 meses × años previstos × 2 (índices, WAL y holgura).
+  disco = tamaño tras 12 meses × años previstos × 2 (índices, WAL y holgura). vCPU: `carga:dimensionar` sigue usando el
+  supuesto `ceil(vCPU de la API ÷ 2)`, al menos 1, que no está medido.
+- **CPU medida de PostgreSQL (026c, DT-53).** Desde T30, cada corrida en Linux con PostgreSQL local da la CPU media y
+  máxima de sus procesos (y la PSS, si hay permiso), en `postgres.jsonl` y en el informe. **T28 y T29 deben usarla** para
+  las vCPU de PostgreSQL de los dos perfiles, en lugar del supuesto `ceil(vCPU de la API ÷ 2)`: por ejemplo, la CPU de
+  PostgreSQL en `mixto-pico` ×3 con la misma regla del uso objetivo del 60 % que la API, y el informe dice que la cifra
+  es medida. En Windows y
+  Mac (o con PostgreSQL en Docker) no hay medida y se queda el supuesto, dicho como tal.
 - **Archivos:** tamaño medio guardado por foto, comprobante y multimedia (medido en el almacén de la corrida) × cantidad por
   mes del perfil × 12.
 - **Salida:** perfiles mínimo (margen ×2) y recomendado (margen ×5), con la RAM del sistema (512 MB) sumada.
@@ -221,6 +229,21 @@ Propuestas por el backend en los commits 1edb7c2 y ab25c93 y aceptadas por el or
 | DT-46. `carga:dimensionar` termina con código 2 si una carpeta no es del escenario de su opción, o si `--mixto` o `--mixto-x3` no se corrieron con ×1 o ×3 (`problemasDeLasCorridas`), y avisa, por la salida de errores y en un bloque «Avisos de las corridas» al final de la sección, de las corridas sin QR (su meta no se verificó) y de una capacidad del estrés que es solo «al menos» (limitada por los topes de k6, DT-34, o sin ningún escalón roto) (`avisosDeLasCorridas` en `lib/dimensionamiento.mjs`) | Confiar en que se pasan las carpetas correctas y no avisar | Pasar la corrida de ×3 como la de ×1 (o la de otro escenario) daba un dimensionamiento con cifras de otra corrida sin ningún error; y un hosting dimensionado sobre corridas sin QR o con una capacidad que no es medida debe decirlo. Recogida en el criterio 49 |
 | DT-47. `medir-tareas.ts` crea en el almacén archivos solo para la multimedia vencida que la limpieza procesa en una vuelta: 200 filas por academia (`LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA`, copia de `LIMITE_DE_LA_VUELTA` de `limpieza.service.ts`; una prueba de `medir-tareas.test.ts` exige que valgan lo mismo) | Crear archivos para toda la multimedia vencida sembrada; importar la constante del servicio | Crear archivos para más filas no mide nada más: el resto queda para la vuelta siguiente, y el informe contaría archivos que la limpieza no tocó. Importar el servicio cargaría Nest y Prisma en el script; la prueba avisa si la constante de la API cambia. Complementa DT-41 |
 
+### Decisiones de la deuda del arnés de la 026c (DT-48 en adelante)
+
+Propuestas por el backend en T30 (commits 1d7e582, 93c5a95, 3cffb87, 8b04673 y 37fe3e7) y aceptadas por el orquestador
+el 12/12/2026. Comprobadas contra el código por el especificador.
+
+| Decisión | Alternativa descartada | Motivo |
+| --- | --- | --- |
+| DT-48. El margen de capacidad es capacidad ÷ demanda ×3 ≥ 5, o sea ×15 del perfil (`cumpleElMargenDeCapacidad`, `MARGEN_MINIMO_DE_CAPACIDAD` y `CAPACIDAD_MINIMA_DEL_ESTRES` en `scripts/carga/lib/dimensionamiento.mjs`); lo usan `dimensionar`, la capacidad del estrés y el hallazgo de capacidad del informe | Capacidad ≥ ×5 del perfil (la lectura del código en la 026b, `cumpleX5`) | Es la fórmula del plan: la capacidad se da en veces el perfil ×1 y la demanda con que se dimensiona es ×3, así que ×5 del perfil era solo 1,7 veces esa demanda. Con las cifras del 12/12, 4 núcleos (×40) cumple y 2 núcleos (×10) no. Resuelve el pendiente de «Dimensionamiento medido». Recogida en los criterios 49, «Metas» y DR-2 |
+| DT-49. Las latencias por tipo del informe se rotulan «medidas por k6 desde el cliente», y debajo van las del servidor, calculadas de `api.log` solo en la ventana de k6 y con la clasificación de rutas del arnés, con cuánto mayor es la de k6. Los veredictos siguen con las de k6 | Cambiar el medidor de la API para que registre latencias por tipo | Cambiar la API está prohibido (criterio 8); `api.log` ya trae el tiempo de cada petición. Juzgar con la cifra del cliente, que es mayor, deja la meta del lado seguro. Recogida en los criterios 27, 42 y 45 y en «Metas» |
+| DT-50. H-5 (una misma IP) va en el informe de `misma-ip` con gravedad alta, pero no cuenta para su código de salida | Que cuente, lo que dejaría `misma-ip` en código 1 hasta que se una la 027 | Es un límite conocido, a cargo de la 027 (`trust proxy`), que el escenario mide a propósito: el criterio 36 lo pide como hallazgo de uso y el 52 prohíbe corregirlo aquí. Un 1 permanente taparía un cambio real de las metas. Recogida en los criterios 28 y 36 |
+| DT-51. El informe distingue tres motivos de una corrida sin QR: sin clase en curso, clase sin tiempo suficiente (con los minutos de la franja y los necesarios, DT-45) y QR de hoy ya gastado. El lanzador anota `motivoSinQr` (y los minutos) en `parametros.json`; una carpeta anterior sin el motivo lo dice | Un solo aviso de «sin QR» | Cada motivo se corrige de otra forma (esperar a la clase, empezar antes o sembrar de nuevo). Recogida en el criterio 38 |
+| DT-52. En `mixto.js` (`mixto-pico`, `resistencia` y `estres`), k6 anota en el resumen, por flujo con tope y tramo, las iteraciones `pedidas` por el multiplicador y las `lanzadas` que el tope deja hacer; cuando el QR no se ejerce al multiplicador pedido, el informe muestra por tramo lo pedido, lo hecho y el porcentaje, y la consola lo avisa | Hacer crecer el goteo de QR con el multiplicador | El QR admite un escaneo por alumno de la franja al día (DT-25): con 2 000 alumnos son 301 escaneos, sea cual sea el multiplicador. Repetir alumnos daría 409 y rompería el criterio 41. Recogida en los criterios 26 y 38 |
+| DT-53. La CPU y la PSS de PostgreSQL se leen de `/proc` (`scripts/carga/lib/recursos-pg.mjs`, desde `lib/muestreo-pg.mjs`): solo en Linux, solo con un servidor local (loopback) y solo si el postmaster, el padre del backend del muestreo, se llama `postgres` y arrancó cuando dice `pg_postmaster_start_time()` (tolerancia de 3 s); en otro caso, «no disponible: motivo». Sin permiso para `smaps_rollup`, la CPU se mide y la PSS no | `ps` o `pidusage` | Rompen en Windows o Mac, o agregan dependencias; la comprobación del nombre y la hora evita medir otro proceso con el mismo PID (un contenedor). Recogida en los criterios 25, 27, 45 y 49 |
+| DT-54. `medir-tareas.ts` crea archivos solo para las filas cuyos archivos borra de verdad una vuelta de la limpieza (`leerLasFotosQueLaLimpiezaProcesa`): con `archivos_borrados_en` nulo, las `ELIMINADA`, las `DESCARTADA` pasado el margen de borrado y las `SUBIENDO` vencidas que la vuelta descarta y que también pasan ese margen, ordenadas por `id` y con `LIMIT 200` por academia | Crear archivos para las `SUBIENDO` y las `ELIMINADA` sembradas (versión de DT-47) | La versión anterior dejaba fuera las `DESCARTADA` ya existentes y contaba `SUBIENDO` que la vuelta no borra. Ajusta DT-41 (qué multimedia prepara `tareas`) y DT-47 (el tope de 200 ahora se aplica en la consulta) |
+
 ## Migraciones
 
 Ninguna.
@@ -269,18 +292,27 @@ Medidas en la nube el 11/12/2026, con 2 000 alumnos en 5 academias. La numeraci�
   límite es de 10 ingresos por minuto por IP: alcanza para los 30 por hora del perfil (DR-3) si llegan repartidos, pero no
   para un grupo que entra a la vez, y detrás del proxy del hosting sería el de toda la instalación. Confirma la historia **027** (límite de peticiones detrás del proxy), ya abierta: no abre
   otra.
-- **H-6 (baja). Limitaciones del arnés**, deuda para la 026c (T30):
+- **H-6 (baja). Limitaciones del arnés**, deuda para la 026c (T30). **Todos los puntos quedan corregidos** en T30
+  (026c) o antes:
   - El informe dice «medidas en el servidor», pero las latencias por tipo salen de k6, del lado del cliente: son de 10 a
-    25 % mayores que las de `api.log`.
+    25 % mayores que las de `api.log`. **Corregido en T30 (DT-49):** rótulo «medidas por k6 desde el cliente» y tabla
+    del servidor sacada de `api.log`.
   - El QR tiene 301 escaneos fijos por franja con 2 000 alumnos, sea cual sea el multiplicador: no se ejerce a ×3.
-  - La excepción de DT-36 cuando k6 corta el escalón por un tipo con menos de 100 muestras.
+    **Corregido en T30 (DT-52):** el informe muestra lo pedido y lo hecho por tramo, y la consola lo avisa; el goteo no
+    crece (el tope es de negocio: un escaneo por alumno al día).
+  - La excepción de DT-36 cuando k6 corta el escalón por un tipo con menos de 100 muestras. **Corregido en T30:** el
+    informe y la consola la dicen (`avisosDeLaCorrida`).
   - **Los escalones del estrés no tenían calentamiento desde ×3** (encontrado por la revisión el 12/12/2026; **corregido**
     por el backend en la 026b, commit ab25c93, DT-44; no queda para la 026c). El `delayAbortEval` de k6 cuenta desde el
     inicio de la prueba, no del escalón: a partir del segundo escalón, el corte se evaluaba desde el primer segundo, con
     pocas muestras. Esa es la causa real de que el estrés con 2 núcleos se rompiera en ×20 con solo 10 muestras de
     lectura, que antes se atribuyó a la excepción de DT-36.
-  - El aviso de menos de 100 muestras solo sale en el informe, no en la consola.
-  - El arnés no mide la memoria ni la CPU de PostgreSQL.
+  - El aviso de menos de 100 muestras solo sale en el informe, no en la consola. **Corregido en T30:** sale también en
+    la consola de `carga:correr` y de `carga:informe`.
+  - El arnés no mide la memoria ni la CPU de PostgreSQL. **Corregido en T30 (DT-53):** se miden en Linux con PostgreSQL
+    local; en otro caso el informe dice «no disponible» y el motivo.
+  - T30 resolvió además el pendiente del margen de capacidad (DT-48), dejó H-5 fuera del código de salida de `misma-ip`
+    (DT-50), separó los motivos de una corrida sin QR (DT-51) y ajustó los archivos que prepara `tareas` (DT-54).
 
 ### Dimensionamiento medido (11/12 y 12/12/2026, 2 000 alumnos)
 
@@ -292,7 +324,8 @@ Medidas en la nube el 11/12/2026, con 2 000 alumnos en 5 academias. La numeraci�
   - Frente a la demanda ×3, la capacidad es 13,3 veces esa demanda con 4 núcleos (40 ÷ 3) y 3,3 veces con 2 (10 ÷ 3). Con
     la fórmula del plan (capacidad ÷ demanda ×3 ≥ 5, en el perfil recomendado) cumple 4 núcleos y no 2; con la lectura del
     código (`cumpleX5`, capacidad de al menos 5 veces la carga ×1) cumplen los dos. Queda por decidir cuál aplica (informe
-    de la 026b, «Pendientes»).
+    de la 026b, «Pendientes»). **Resuelto en la 026c (DT-48):** aplica la fórmula del plan, ×15 del perfil; con las
+    cifras del 12/12 cumple 4 núcleos y no 2.
   - Con 4 núcleos la capacidad cambió de ×20 a ×40: `carga:dimensionar` se rehace con la carpeta de estrés del 12/12.
 - **4 núcleos:** `mixto-pico` ×3 cumple todas las metas. Capacidad del estrés: ×40 (ver arriba).
 - **2 núcleos** (`taskset` 0,1 para la API, k6 y PostgreSQL a la vez: pesimista): `mixto-pico` ×3 cumple todas las metas
@@ -305,7 +338,8 @@ Medidas en la nube el 11/12/2026, con 2 000 alumnos en 5 academias. La numeraci�
   alta), 26,9 ms de CPU por petición, base de 206 MB por año y archivos de 3 GB por año.
   - Mínimo: API de 1 vCPU y 2 GB, más PostgreSQL de 1 vCPU y 1 GB.
   - Recomendado: API de 3 vCPU y 2 GB, más PostgreSQL de 2 vCPU y 1 GB.
-  - El supuesto de las vCPU de PostgreSQL no está medido; con 2 núcleos, PostgreSQL usó hasta 1,7 núcleos.
+  - El supuesto de las vCPU de PostgreSQL no está medido; con 2 núcleos, PostgreSQL usó hasta 1,7 núcleos. Desde T30 el
+    arnés lo mide en Linux (DT-53): T28 y T29 lo reemplazan por la cifra medida (ver «Dimensionamiento»).
 - En todas las corridas: cero 5xx, cero 429 inesperados, cero cruces entre academias, cero deadlocks y cero duplicados;
   las cajas cuadran.
 

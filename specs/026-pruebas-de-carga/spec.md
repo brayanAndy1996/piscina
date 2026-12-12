@@ -165,19 +165,30 @@ crítica: se detiene la entrega y el orquestador lo lleva a Bryan antes de segui
 25. **Muestreo de PostgreSQL.** Dada una corrida, entonces cada 2 s el arnés guarda, con el dueño, las conexiones a la base
     de carga por usuario y estado (`active`, `idle`, `idle in transaction`), los bloqueos en espera, los `deadlocks`,
     `xact_commit` y `xact_rollback`; al inicio y al final, el tamaño de la base; y, si `pg_stat_statements` está
-    disponible, las 10 consultas con más tiempo total (sin parámetros). Si no está, el informe lo dice.
+    disponible, las 10 consultas con más tiempo total (sin parámetros). Si no está, el informe lo dice. Además, cada 2 s,
+    la CPU (en % de un núcleo) y la memoria PSS de los procesos de PostgreSQL, leídas de `/proc` sin herramientas externas:
+    solo en Linux, con un servidor local y si el postmaster se identifica por su nombre y su hora de arranque; en otro caso
+    (Windows, Mac, Docker u otro equipo), el informe dice «no disponible» y el motivo. Sin permiso para leer la PSS, la CPU
+    se mide igual (DT-53).
 26. **Resultados de k6.** Dada una corrida, entonces k6 deja un resumen JSON con, por tipo de petición (etiqueta `tipo`) y
     por escenario: peticiones, peticiones por segundo, p50, p90, p95, p99 y máximo, la tasa de errores por código y los
-    `checks`. El detalle petición por petición (`--out json`) solo se guarda con `--detalle`.
+    `checks`. En `mixto-pico`, `resistencia` y `estres`, por cada flujo con tope y cada tramo o escalón, las iteraciones
+    `pedidas` por el multiplicador y las `lanzadas` que el tope deja hacer (DT-52). El detalle petición por petición (`--out
+    json`) solo se guarda con `--detalle`.
 27. **Informe.** Dada una corrida, entonces quedan `informe.md` e `informe.json` en su carpeta con: el entorno (sistema,
     modelo y número de núcleos, RAM, versiones de Node, PostgreSQL y k6, commit de git, pool, hilos, semilla, volumen y
-    meses de historia); una tabla por tipo con las cifras del criterio 26, la meta y el veredicto (cumple o no cumple); CPU
-    media y máxima, RSS máxima, retraso del event loop p99, conexiones máximas, bloqueos en espera y deadlocks; y los
-    hallazgos (criterio 52). No lleva el nombre del equipo ni del usuario del sistema, rutas absolutas, IPs, DNIs, tokens,
-    nombres de personas ni URLs.
+    meses de historia); una tabla por tipo con las cifras del criterio 26, la meta y el veredicto (cumple o no cumple),
+    rotulada como «medidas por k6 desde el cliente», y, si la carpeta tiene `api.log`, debajo, las mismas latencias en el
+    servidor, sacadas de `api.log` solo en la ventana de k6 y con la clasificación de rutas del arnés, con cuánto mayor es
+    la de k6 (DT-49); CPU media y máxima, RSS máxima, retraso del event loop p99, conexiones máximas, bloqueos en espera y
+    deadlocks; la CPU y la PSS de PostgreSQL o «no disponible: motivo» (criterio 25, DT-53); y los hallazgos (criterio
+    52). Los avisos de la corrida (QR no ejercido al multiplicador pedido, muestras insuficientes y la excepción de DT-36,
+    criterio 38) salen en el informe y en la consola de `carga:correr` y de `carga:informe`. No lleva el nombre del equipo
+    ni del usuario del sistema, rutas absolutas, IPs, DNIs, tokens, nombres de personas ni URLs.
 28. **Código de salida.** `carga:correr` termina con 0 si todas las metas del escenario se cumplen, con 1 si alguna no se
     cumple (el informe queda igual) y con 2 si la corrida no fue válida (guardas, siembra inválida, API que no arranca, k6
-    ausente, hora no válida para el escenario).
+    ausente, hora no válida para el escenario). Excepción: en `misma-ip`, el hallazgo de la IP compartida (H-5) no cuenta
+    para el código de salida (criterio 36, DT-50).
 29. **k6 ausente e instalación (DR-1).** Dado un equipo sin k6 (ni en el `PATH` ni en `.herramientas/k6/`) o con una
     versión menor que la mínima del plan, cuando se ejecuta `carga:correr`, entonces termina con código 2 y muestra cómo
     instalarlo: en Windows `winget install k6 --source winget` o `choco install k6`; en Mac `brew install k6`; en Linux el
@@ -222,6 +233,8 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
     academia entran en un minuto desde una sola IP (el wifi de la academia, o todos detrás del proxy del hosting mientras
     no haya `trust proxy`); se espera que pasen 10 y el resto reciba 429 `DEMASIADAS_SOLICITUDES`, y el informe lo muestra
     como hallazgo de uso, no como error de la API. Repite la prueba con `X-Forwarded-For` distintos y el resultado no cambia.
+    El hallazgo va siempre en el informe con gravedad alta (H-5), pero no cuenta para el código de salida de `misma-ip`
+    (criterio 28): es un límite conocido, a cargo de la 027 (DT-50).
 37. **Tareas programadas (026b).** Un script aparte arma el contexto de la aplicación con `TAREAS_PROGRAMADAS=inactivas`
     y llama a `FaltasService.registrarFaltas`, `CierreDeMesService.cerrar` y `LimpiezaMultimediaService.limpiar` con un
     `ahora` elegido (por ejemplo, el día 1 a las 00:05 de Lima para el cierre, sobre una siembra con el mes anterior
@@ -232,10 +245,15 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
     conexiones no crecen sin límite (la RSS de los últimos 5 minutos no supera en más del 20 % a la de los minutos 5 a 10;
     detalle en DT-33). `estres`: `mixto-pico` en escalones de 2 minutos (×1, ×3, ×5, ×10, ×20, ×40…) hasta que una meta
     que se juzga se rompe; la **capacidad** es el último escalón que cumple todas las que se juzgan. En un escalón:
-    - un tipo con menos de 100 peticiones (mínimo en `metas.json`) no se juzga ni rompe el escalón, y el informe dice
-      «muestras insuficientes», salvo que k6 ya haya cortado la corrida por ese tipo (DT-36);
+    - un tipo con menos de 100 peticiones (mínimo en `metas.json`) no se juzga ni rompe el escalón, y el informe y la
+      consola dicen «muestras insuficientes», salvo que k6 ya haya cortado la corrida por ese tipo (DT-36): entonces el
+      escalón se da por roto y el informe y la consola dicen que es esa excepción y que el valor es indicativo;
     - el QR solo se observa: no tiene `threshold` con corte en k6, y el informe lo juzga si el escalón tiene muestras
       suficientes (DT-37), porque su carga está topada por los alumnos de la franja y no crece con el escalón.
+
+    **QR limitado por su tope (DT-52).** Cuando el tope del QR (un escaneo por alumno de la franja, DT-25) impide
+    ejercerlo al multiplicador pedido, el informe muestra, por tramo o escalón, los escaneos pedidos, los hechos y su
+    porcentaje, y la consola lo avisa: una meta del QR cumplida a ×3 o más no se lee como medida a ese multiplicador.
 
     Los umbrales con corte de cada escalón empiezan a evaluarse unos 30 s después del inicio de ese escalón (su
     calentamiento; «unos» porque k6 cuenta también el `setup`, de unos 2 s), no del inicio de la corrida (DT-44).
@@ -244,7 +262,9 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
     está en curso, la siembra no gastó ya el QR de hoy y a la franja le quedan al menos la duración de la corrida más 2
     minutos (con los valores por defecto: 12 minutos para `mixto-pico`, 32 para `resistencia`, 18 para `estres`, que
     cuenta sus 8 escalones aunque corte antes, y 26 para `subidas`). Si no, corren sin el QR, y el informe dice
-    explícitamente que la meta del QR no se verificó en esa corrida.
+    explícitamente que la meta del QR no se verificó en esa corrida y por cuál de tres motivos: sin clase en curso, clase
+    sin tiempo suficiente (con los minutos que quedaban y los que hacían falta) o QR de hoy ya gastado por la siembra. El
+    lanzador anota el motivo (`motivoSinQr`) en `parametros.json`; una carpeta anterior sin él lo dice (DT-51).
 39. **Imágenes de prueba.** Dado el arnés, entonces genera con `sharp`, de forma determinista y en una carpeta ignorada,
     las imágenes del perfil (P-8): una foto de celular, una peor-caso de casi 40 megapíxeles y una captura de Yape,
     todas JPEG o PNG de menos de 5 MB, que la API acepta. No se versionan.
@@ -265,9 +285,10 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
     tipo aparece, y el informe muestra su veredicto, con dos excepciones: en `estres` rigen las reglas del criterio 38
     (DT-36 y DT-37); y en `subidas` solo la meta de `subida` es `threshold` de k6: el QR y el ingreso los juzga el informe
     con la regla relativa del criterio 47 (contra el tramo sin subidas), y la lectura y la escritura que acompañan a los
-    comprobantes solo se observan (revisión B1). La del QR (p99 ≤ 1 000 ms en el servidor) se cumple en `qr-nominal`,
-    `qr-pico`, `qr-spike` y `mixto-pico` ×3, para dejar al menos 1 s de los 2 de RNF-02 a la cámara, la red y la
-    pantalla. En `mixto-pico` ×3 solo cuenta una corrida hecha con una clase en curso: una corrida sin QR (DT-43) no la
+    comprobantes solo se observan (revisión B1). Los veredictos se dan con las latencias de k6, medidas desde el cliente
+    en el mismo equipo, que son algo mayores que las del servidor (DT-49): la meta queda del lado seguro. La del QR (p99 ≤
+    1 000 ms medido por k6) se cumple en `qr-nominal`, `qr-pico`, `qr-spike` y `mixto-pico` ×3, para dejar al menos 1 s
+    de los 2 de RNF-02 a la cámara, la red y la pantalla. En `mixto-pico` ×3 solo cuenta una corrida hecha con una clase en curso: una corrida sin QR (DT-43) no la
     verifica.
 43. **Errores.** En toda corrida que no sea `estres` ni `misma-ip`: 0 respuestas 5xx, errores inesperados ≤ 0,1 %,
     `cruce_academia` = 0 y 0 deadlocks.
@@ -281,8 +302,10 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
 45. **Pool de conexiones y costo de la RLS.** Se mide `mixto-pico` con `--pool` 5, 10 y 20, y una corrida corta que
     compara `GET /api/salud` (sin transacción), `GET /api/sesion` (una transacción con contexto) y `GET /api/mi-academia`.
     Bueno: las conexiones nunca pasan del pool, no hay errores de espera de conexión ni 500 por tiempo, y el costo por
-    transacción (diferencia de p50) es ≤ 10 ms. Malo: errores de espera (más de 10 s, `ESPERA_CONEXION_MS`), conexiones
-    `idle in transaction` sostenidas o capacidad que no sube con el pool.
+    transacción (diferencia de p50, con las latencias de k6; el informe da también las del servidor, DT-49) es ≤ 10 ms.
+    Malo: errores de espera (más de 10 s, `ESPERA_CONEXION_MS`), conexiones `idle in transaction` sostenidas o capacidad
+    que no sube con el pool. Donde se pueda medir (criterio 25, DT-53), el informe da también la CPU de PostgreSQL con
+    cada pool.
 46. **Tareas programadas.** Se mide con el criterio 37 sobre 12 meses de historia. Bueno: cada transacción por academia
     dura menos de 7,5 s (la mitad del límite de 15 s de `DURACION_MAXIMA_MS`) en la academia de 700 alumnos, y con
     `mixto-pico` en paralelo la meta del QR se sigue cumpliendo. Malo: alguna se acerca al límite, se revierte o deja
@@ -299,7 +322,10 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
 49. **Recomendación.** Dado el informe final de la 026b, entonces incluye una sección «Dimensionamiento» con el método del
     plan: la demanda del perfil, la capacidad medida, el CPU por petición, la memoria máxima, el tamaño de la base tras 12
     meses y su crecimiento por año, y dos perfiles de servidor (mínimo y recomendado) en vCPU, RAM, PostgreSQL (vCPU, RAM
-    y disco) y disco de archivos, con el margen que da cada uno. No elige proveedor (D-21 es de Bryan). `carga:dimensionar`
+    y disco) y disco de archivos, con el margen que da cada uno. El perfil recomendado queda validado por la medición solo
+    si la capacidad del estrés es al menos 5 veces la demanda ×3, es decir ×15 del perfil (`cumpleElMargenDeCapacidad`,
+    DT-48); si no, el informe y la sección lo dicen. Desde la 026c, la recomendación toma las vCPU de PostgreSQL de su CPU
+    medida (criterio 25, DT-53) y no del supuesto del plan; si la medida no está disponible, lo dice. No elige proveedor (D-21 es de Bryan). `carga:dimensionar`
     termina con código 2 si una carpeta no es del escenario de su opción (o, en `--mixto` y `--mixto-x3`, del
     multiplicador ×1 o ×3), y avisa, en la salida de errores y en un bloque «Avisos de las corridas» de la sección, de las
     corridas sin QR y de una capacidad del estrés que es solo «al menos» (DT-46).
@@ -377,7 +403,8 @@ nominal en sí.
 
 ## Metas (P-2)
 
-Latencias medidas en el servidor (k6 contra la API en el mismo equipo): no incluyen internet, la cámara ni la pantalla.
+Latencias medidas por k6 desde el cliente, contra la API en el mismo equipo (DT-49): no incluyen internet, la cámara ni
+la pantalla, y son algo mayores que las que registra el servidor (el informe da las dos).
 
 | Tipo (`tipo`) | Qué incluye | p95 | p99 |
 | --- | --- | --- | --- |
@@ -388,7 +415,8 @@ Latencias medidas en el servidor (k6 contra la API en el mismo equipo): no inclu
 | `ingreso` | Inicio de sesión y cambio de clave (argon2) | ≤ 1 000 ms | ≤ 2 000 ms |
 
 Además: errores según el criterio 43; recursos orientativos a ×1 (retraso del event loop p99 ≤ 100 ms, RSS ≤ 512 MB, y
-≤ 1 GB con subidas); y, para el dimensionamiento, una capacidad de al menos ×5 del perfil en el servidor recomendado.
+≤ 1 GB con subidas); y, para el dimensionamiento, una capacidad de al menos 5 veces la demanda ×3 (×15 del perfil) en el
+servidor recomendado (DT-48).
 
 ## Casos límite
 
@@ -458,7 +486,7 @@ Ninguno.
 
 - **Todo en un equipo.** k6, la API y PostgreSQL comparten CPU y memoria: las cifras absolutas son pesimistas y algo
   ruidosas. Se acepta porque el objetivo es el orden de magnitud y la capacidad relativa; el informe anota el CPU que usó
-  k6 y el margen ×5 cubre el error.
+  k6 y el margen de capacidad (5 veces la demanda ×3, DT-48) cubre el error.
 - **El contenedor de la nube no es el hosting.** Su CPU puede ser distinta o compartida. Se mitiga repitiendo en Windows
   (criterio 51) y en el runner de GitHub (criterio 55, DR-6), y anotando el modelo de CPU.
 - **Docker Desktop en Windows** hace más lento el disco de PostgreSQL. Se anota en el informe de Windows y no se mezcla
@@ -481,7 +509,8 @@ DR-n resuelve la P-n del mismo número; las referencias a P-n que quedan en el t
 
 - **DR-2 (P-2): metas.** Valen la tabla «Metas», los errores del criterio 43 y la capacidad de al menos ×5 en el servidor
   recomendado. La meta dura es la del QR: p99 ≤ 1 s en el servidor, para dejar 1 s a la cámara y la red dentro de los 2 s
-  de RNF-02.
+  de RNF-02. (En la 026c, DT-48 fija la lectura de «×5»: 5 veces la demanda ×3, o sea ×15 del perfil; y DT-49, que el
+  p99 se juzga con la latencia de k6 desde el cliente, que es mayor que la del servidor.)
 - **DR-3 (P-3): perfil de carga.** Valen los supuestos de la tabla «Perfil de carga supuesto» (15 % de alumnos en la
   franja pico, 1 o 2 dispositivos de escaneo y PCs de recepción por academia, 60 % Yape o transferencia y 40 % efectivo,
   hasta 30 primeros ingresos por hora desde el wifi de una academia).
@@ -520,6 +549,14 @@ DR-n resuelve la P-n del mismo número; las referencias a P-n que quedan en el t
   excepción de `subidas`, revisión B1), el criterio 55 (DT-35), la definición de «Corrida» (DT-42), el criterio 7 (los
   valores inventados de desarrollo de `carga.yml`, revisión B3), los criterios 30 y 34 (DT-45) y el criterio 49
   (DT-46).
+- La 026c agrega DT-48 a DT-54 (en la tabla del plan), de la deuda del arnés de la 026b (T30, H-6): el margen de
+  capacidad (DT-48), las latencias de k6 rotuladas como del cliente junto a las del servidor (DT-49), H-5 fuera del
+  código de salida de `misma-ip` (DT-50), los tres motivos de una corrida sin QR (DT-51), lo pedido y lo hecho del QR con
+  tope (DT-52), la CPU y la PSS de PostgreSQL (DT-53) y los archivos que prepara `tareas` (DT-54, ajusta DT-41 y DT-47).
+- **Criterios ajustados en la 026c** (aceptado por el orquestador el 12/12/2026): 25 (DT-53), 26 (DT-52), 27 (DT-49,
+  DT-53 y los avisos en la consola), 28 y 36 (DT-50), 38 (DT-51, DT-52 y los avisos de DT-36 en la consola), 42 (DT-49),
+  45 (DT-49 y DT-53), 49 (DT-48 y DT-53), la tabla «Metas» (DT-48 y DT-49), los riesgos aceptados («Todo en un equipo»,
+  DT-48) y la nota de DR-2.
 
 ## Preguntas abiertas
 
