@@ -78,7 +78,9 @@ crítica: se detiene la entrega y el orquestador lo lleva a Bryan antes de segui
    corrida (32 bytes de `node:crypto`), solo vive en el entorno del proceso hijo y no se escribe en disco; la clave de los
    usuarios sembrados se genera al azar en cada siembra y solo se guarda en el manifiesto (criterio 19), dentro de
    `resultados-carga/`, que git ignora. Ningún archivo versionado nuevo lleva contraseñas, tokens ni URLs con clave, salvo
-   las líneas comentadas de `.env.example` con los valores inventados de desarrollo que ya usa ese archivo.
+   los valores inventados de desarrollo que ya usa el repositorio: las líneas comentadas de `.env.example` y, en
+   `.github/workflows/carga.yml`, las URLs de PostgreSQL del servicio de la integración y el `JWT_SECRETO` de desarrollo,
+   idénticos a los de `ci.yml` (la base de carga sigue el mismo patrón; revisión B3). Nunca un valor real.
 
 ### No debilitar la ruta crítica _(guarda)_
 
@@ -253,10 +255,13 @@ esperado; un 5xx siempre es error y un 4xx que el escenario no espera cuenta com
 ### Metas
 
 42. **Metas por tipo.** Las de la tabla «Metas» (propuesta en P-2) son `thresholds` de k6 en cada escenario donde ese
-    tipo aparece, y el informe muestra su veredicto, salvo en `estres`, donde rigen las reglas del criterio 38 (DT-36 y
-    DT-37). La del QR (p99 ≤ 1 000 ms en el servidor) se cumple en `qr-nominal`, `qr-pico`, `qr-spike` y `mixto-pico` ×3,
-    para dejar al menos 1 s de los 2 de RNF-02 a la cámara, la red y la pantalla. En `mixto-pico` ×3 solo cuenta una
-    corrida hecha con una clase en curso: una corrida sin QR (DT-43) no la verifica.
+    tipo aparece, y el informe muestra su veredicto, con dos excepciones: en `estres` rigen las reglas del criterio 38
+    (DT-36 y DT-37); y en `subidas` solo la meta de `subida` es `threshold` de k6: el QR y el ingreso los juzga el informe
+    con la regla relativa del criterio 47 (contra el tramo sin subidas), y la lectura y la escritura que acompañan a los
+    comprobantes solo se observan (revisión B1). La del QR (p99 ≤ 1 000 ms en el servidor) se cumple en `qr-nominal`,
+    `qr-pico`, `qr-spike` y `mixto-pico` ×3, para dejar al menos 1 s de los 2 de RNF-02 a la cámara, la red y la
+    pantalla. En `mixto-pico` ×3 solo cuenta una corrida hecha con una clase en curso: una corrida sin QR (DT-43) no la
+    verifica.
 43. **Errores.** En toda corrida que no sea `estres` ni `misma-ip`: 0 respuestas 5xx, errores inesperados ≤ 0,1 %,
     `cruce_academia` = 0 y 0 deadlocks.
 
@@ -496,11 +501,13 @@ DR-n resuelve la P-n del mismo número; las referencias a P-n que quedan en el t
   observaciones H-1 a H-3 de la 026a están al final del plan.
 - La 026b agrega DT-23 a DT-43 (en la tabla del plan): DT-23 a DT-35, propuestas en los commits de la implementación y
   ajustadas por las correcciones de la revisión; DT-36 a DT-41, de la última corrección; DT-42, el nombre de las
-  carpetas de resultados; y DT-43, el QR opcional de los escenarios mixtos y de `subidas`. Sus observaciones (H-4 a
-  H-6), el dimensionamiento medido y la decisión de Bryan sobre repetir con más alumnos están al final del plan.
+  carpetas de resultados; y DT-43, el QR opcional de los escenarios mixtos y de `subidas`. Las de la segunda corrección
+  de la revisión (desde DT-44) se agregan a la misma tabla. Sus observaciones (H-4 a H-6), el dimensionamiento medido y
+  las decisiones de Bryan sobre repetir con más alumnos y sobre H-4 están al final del plan.
 - **Criterios ajustados al cerrar la 026b** (aprobado por el orquestador el 12/12/2026): la definición de «Carga
-  nominal» (DT-23), el criterio 38 (DT-36, DT-37 y DT-43), el criterio 42 (DT-36, DT-37 y DT-43), el criterio 55 (DT-35)
-  y la definición de «Corrida» (DT-42).
+  nominal» (DT-23), el criterio 38 (DT-36, DT-37 y DT-43), el criterio 42 (DT-36, DT-37, DT-43 y la excepción de
+  `subidas`, revisión B1), el criterio 55 (DT-35), la definición de «Corrida» (DT-42) y el criterio 7 (los valores
+  inventados de desarrollo de `carga.yml`, revisión B3).
 
 ## Preguntas abiertas
 

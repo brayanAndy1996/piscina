@@ -43,8 +43,8 @@ Supone k6 (DR-1). Nada de este plan toca `backend/src/`, el esquema, las migraci
   sistema, SHA-256), `preparar.mjs`, `correr.mjs`, `informe.mjs`, `instalar-k6.mjs`, `lib/muestreo-pg.mjs`,
   `lib/perfiles.mjs` (perfil y multiplicador → variables de k6), `lib/dimensionamiento.mjs` (criterio 49),
   `medidor-api.cjs` (precargado en la API).
-- `scripts/carga/k6/` (JavaScript de k6): `lib/sesion.js`, `lib/manifiesto.js`, `lib/metas.js`, `lib/aislamiento.js`,
-  `lib/llegadas.js` y un archivo por escenario (`qr.js`, `cobros.js`, `inscripciones.js`, `subidas.js`, `paneles.js`,
+- `scripts/carga/k6/` (JavaScript de k6): `lib/sesion.js`, `lib/manifiesto.js`, `lib/metas.js`, `lib/aislamiento.js`
+  (las llegadas, que el plan preveía en un `lib/llegadas.js`, quedaron en `lib/comun.js`) y un archivo por escenario (`qr.js`, `cobros.js`, `inscripciones.js`, `subidas.js`, `paneles.js`,
   `ingreso.js`, `misma-ip.js`, `mixto.js`; `resistencia` y `estres` son `mixto.js` con otro perfil).
 - `scripts/test/carga/`: pruebas unitarias del arnés (criterio 54).
 - `backend/carga/` (TypeScript, con `tsx`; fuera de `src/`, no entra en `dist/`): `generador.ts` (puro: PRNG, nombres,
@@ -130,8 +130,9 @@ Supone k6 (DR-1). Nada de este plan toca `backend/src/`, el esquema, las migraci
   - `cobros`: la hora pico del día pico (unas 100 renovaciones entre las academias), 60 % con comprobante y aprobación,
     40 % en efectivo, 5 % de rechazos.
   - `inscripciones`: unas 40 inscripciones en 1 hora, el 50 % con foto y el 60 % con comprobante.
-  - `subidas`: `constant-vus` de 1, 4, 8 y 16 en escalones de 2 minutos por tipo de imagen, más un goteo fijo de QR (1/s)
-    e ingresos (1 cada 2 s).
+  - `subidas`: `constant-vus` de 1, 4, 8 y 16 en escalones de 2 minutos por tipo de imagen, más un goteo de ingresos (1
+    cada 2 s) y uno de QR que reparte los alumnos de la franja pico entre los 13 tramos, sin repetir ninguno (DT-38); sin
+    clase en curso, sin QR (DT-43).
   - `paneles`: unas 150 visitas por hora (4 peticiones cada una) y los entrenadores de la franja pico.
   - `ingreso-masivo`: 2 000 ingresos en 1 hora, el 10 % con cambio de clave.
   - `misma-ip`: 30 ingresos en 60 s desde una IP; luego otros 30 con `X-Forwarded-For` distintos.
@@ -204,9 +205,15 @@ su hora, para la duración por academia; la total se mide alrededor de la llamad
 | DT-38 (026b). En `subidas`, el goteo de QR reparte la franja entre los 13 tramos (uno sin subidas y 12 con ellas) y ningún alumno se escanea dos veces: todos los escaneos esperan 201 | Un goteo continuo sobre toda la franja | La franja se agotaba o se repetían alumnos, y la interferencia (criterio 47) no comparaba lo mismo en cada tramo |
 | DT-39 (026b). En `subidas`, la renovación por comprobante usa mitades distintas de los alumnos sin mensualidad para los turnos pares e impares, así ningún alumno se renueva dos veces | Elegir al alumno sin separar los turnos | Cuando la inscripción de un turno impar fallaba y caía a renovación, renovaba al alumno del turno par de al lado: 409 `YA_RENOVADO`, correcto en la API pero contado como inesperado |
 | DT-40 (026b). En el estrés, k6 deja en el resumen la latencia por tipo y los códigos de toda la corrida con umbrales de solo observación, y el informe llena con ellos sus tablas (criterios 26 y 27) | Solo los umbrales por escalón | En el estrés no hay metas globales y el resumen de k6 no traía esas cifras: las tablas salían vacías |
-| DT-41 (026b). La siembra deja, por academia, multimedia vencida del mes anterior (fotos `SUBIENDO` vencidas y `ELIMINADA` con archivos sin borrar, de 5 a 100 de cada tipo), y `tareas` crea sus archivos en el almacén local de la corrida antes de medir la limpieza, fuera del tiempo medido; el informe dice cuántos archivos preparó | Medir la limpieza sobre una siembra sin multimedia | Sin trabajo, la limpieza no registra nada y la meta del criterio 46 se cumplía por vacuidad (hallazgo 5 de la revisión) |
-| DT-42 (026b). La carpeta de cada corrida es `resultados-carga/<AAAAMMDD-HHmmssZ>-<escenario>/`, con el instante de inicio en UTC y con segundos (por ejemplo `20261211-154716Z-tareas`) | `<AAAA-MM-DD_HHmm>_<escenario>`, como decía la definición de «Corrida» | No depende de la zona del equipo, dos corridas seguidas no chocan (tampoco al cruzar la medianoche) y se ordenan por nombre. Ajusta la definición de «Corrida» en la spec |
+| DT-41 (026b). La siembra deja, por academia, multimedia vencida del mes anterior (fotos `SUBIENDO` vencidas y `ELIMINADA` con archivos sin borrar, de 5 a 100 de cada tipo), y `tareas` crea sus archivos en el almacén local de la corrida antes de medir la limpieza, fuera del tiempo medido; el informe dice cuántos archivos preparó. Efecto conocido (revisión B4): como la siembra es la misma para todos los escenarios, la limpieza que la API corre al arrancar (`TAREAS_PROGRAMADAS=activas`, criterio 9) procesa esa multimedia vencida en **todas** las corridas, no solo en `tareas`: hasta 200 filas por academia, y en los demás escenarios borra claves que no tienen archivo en el almacén, lo que el almacén trata como borrado idempotente (sin error). Queda dentro del ruido de arranque, como las faltas de H-2 | Medir la limpieza sobre una siembra sin multimedia | Sin trabajo, la limpieza no registra nada y la meta del criterio 46 se cumplía por vacuidad (hallazgo 5 de la revisión) |
+| DT-42 (026b). La carpeta de cada corrida es `resultados-carga/<AAAAMMDD-HHmmssZ>-<escenario>/`, con el instante de inicio en UTC y con segundos (por ejemplo `20261211-154716Z-tareas`) | `<AAAA-MM-DD_HHmm>_<escenario>`, como decía la definición de «Corrida» | No depende de la zona del equipo, se ordenan por nombre y es improbable que dos corridas choquen (tampoco al cruzar la medianoche), pero no imposible: dos corridas del mismo escenario que empiezan en el mismo segundo compartirían carpeta (revisión B6). Se acepta, porque el arnés corre una corrida a la vez por equipo. Ajusta la definición de «Corrida» en la spec |
 | DT-43 (026b, decidida por el orquestador el 12/12/2026). QR opcional: si no hay una clase en curso con tiempo (criterio 30), o la siembra ya gastó el QR de hoy, `mixto-pico`, `resistencia`, `estres` y `subidas` corren sin el QR (ni el flujo ni el goteo), y el informe dice explícitamente que la meta del QR no se verificó en esa corrida | Terminar con código 2 fuera del horario de clases, como los escenarios de QR | El resto de la carga mixta y de las subidas se puede medir a cualquier hora; la meta del QR en `mixto-pico` ×3 se verifica en una corrida hecha en horario de clase (criterios 38 y 42) |
+
+### Decisiones de la segunda corrección de la revisión (DT-44 en adelante)
+
+Pendientes: las propone el backend al corregir el arranque de los escalones del estrés (H-6) y las demás observaciones de
+la revisión, y el especificador las agrega aquí, con su alternativa descartada y su motivo, cuando el orquestador las
+pase. Si alguna cambia un criterio, se ajusta también en la spec.
 
 ## Migraciones
 
@@ -247,7 +254,10 @@ Medidas en la nube el 11/12/2026, con 2 000 alumnos en 5 academias. La numeraci�
   - Con 4 núcleos: p99 del ingreso de 244 ms frente a 46 ms sin subidas (5,4×, la meta del criterio 47 es ≤ 2×); QR con
     p95 de 261 ms y p99 de 406 ms (meta p95 de 300 ms).
   - Con 2 núcleos: QR con p95 de 611 ms, que no cumple la meta de 300 ms; p99 del ingreso de 492 ms frente a 71 ms.
-  - Relacionado con la deuda F-2 de la 014a. Posible historia aparte: limitar cuántas imágenes se procesan en paralelo.
+  - Relacionado con la deuda F-2 de la 014a.
+  - **Decisión de Bryan (12/12/2026):** no se abre historia para limitar cuántas imágenes se procesan en paralelo. El
+    hallazgo queda como dato conocido y se revisa al repetir las pruebas con 3 000 alumnos reales (ver «Repetición con
+    más alumnos»).
 - **H-5 (alta, propuesta). Una misma IP no deja ingresar a toda una academia** (criterios 36 y 44). Desde una sola IP
   pasan 10 de 30 ingresos y el resto recibe 429 `DEMASIADAS_SOLICITUDES`; con `X-Forwarded-For` distintos, igual. El
   límite es de 10 ingresos por minuto por IP: alcanza para los 30 por hora del perfil (DR-3) si llegan repartidos, pero no
@@ -258,16 +268,25 @@ Medidas en la nube el 11/12/2026, con 2 000 alumnos en 5 academias. La numeraci�
     25 % mayores que las de `api.log`.
   - El QR tiene 301 escaneos fijos por franja con 2 000 alumnos, sea cual sea el multiplicador: no se ejerce a ×3.
   - La excepción de DT-36 cuando k6 corta el escalón por un tipo con menos de 100 muestras.
+  - **Los escalones del estrés no tenían calentamiento desde ×3** (encontrado por la revisión el 12/12/2026; lo corrige
+    el backend en la 026b, no queda para la 026c). El `delayAbortEval` de k6 cuenta desde el inicio de la prueba, no del
+    escalón: a partir del segundo escalón, el corte se evaluaba desde el primer segundo, con pocas muestras. Esa es la
+    causa real de que el estrés con 2 núcleos se rompiera en ×20 con solo 10 muestras de lectura, que antes se atribuyó a
+    la excepción de DT-36.
   - El aviso de menos de 100 muestras solo sale en el informe, no en la consola.
   - El arnés no mide la memoria ni la CPU de PostgreSQL.
 
 ### Dimensionamiento medido (11/12/2026, 2 000 alumnos)
 
-- **4 núcleos:** `mixto-pico` ×3 cumple todas las metas. Capacidad del estrés ×20 (rompe en ×40 por la lectura, p95 de
-  535 ms).
+- **Por confirmar:** las capacidades del estrés de esta sección (×20 con 4 núcleos y ×10 con 2) se midieron con los
+  escalones sin calentamiento (H-6) y quedan **por confirmar con una nueva corrida de `estres`** cuando el backend
+  termine la corrección. Las cifras de `mixto-pico` y `subidas` no dependen de ese error. Si la capacidad cambia, se
+  rehace `carga:dimensionar`, que la usa como control del perfil recomendado.
+- **4 núcleos:** `mixto-pico` ×3 cumple todas las metas. Capacidad del estrés ×20, por confirmar (rompe en ×40 por la
+  lectura, p95 de 535 ms).
 - **2 núcleos** (`taskset` 0,1 para la API, k6 y PostgreSQL a la vez: pesimista): `mixto-pico` ×3 cumple todas las metas
-  (QR p95/p99 152/346 ms; ingreso 106/153 ms). Capacidad del estrés ×10 (rompe en ×20, decidido por k6 con 10 muestras
-  de lectura). En `subidas`, el QR p95 es 611 ms (H-4).
+  (QR p95/p99 152/346 ms; ingreso 106/153 ms). Capacidad del estrés ×10, por confirmar (rompe en ×20, decidido por k6
+  con 10 muestras de lectura: el corte sin calentamiento de H-6). En `subidas`, el QR p95 es 611 ms (H-4).
 - **RAM:** la API llegó a 906 MB de RSS como máximo; PostgreSQL, unos 400 MB de PSS (medido fuera del arnés, H-6).
 - **`carga:dimensionar`:** demanda ×3 de 10,15 peticiones por segundo (hora pico comprimida en 10 minutos, DT-23: cota
   alta), 26,9 ms de CPU por petición, base de 206 MB por año y archivos de 3 GB por año.
