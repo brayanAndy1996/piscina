@@ -1,6 +1,6 @@
 import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
-import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { type Fragmento, sql, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { sumarDias } from '../cierres/dominio/calendario';
 
 /**
@@ -62,6 +62,26 @@ function primerDiaDelSiguiente(mes: { anio: number; mes: number }): string {
 }
 
 /**
+ * El «de qué matrículas hablamos» de la ocupación, en un solo lugar (spec 025b, DT-7): las filas de `matricula_clases` de las clases dadas, de las matrículas del mes `mes` que ocupan cupo. Lo usan el conteo
+ * (`contarMatriculasQueOcupan`) y la lista de personas (`leerMatriculasQueOcupan`): al compartir este fragmento, el total de una clase y las personas que se muestran no pueden diferir. Va con los alias `mc` y `m`.
+ */
+function matriculasQueOcupan(
+  tx: TransaccionAcademia,
+  ids: readonly string[],
+  mes: { anio: number; mes: number },
+  ahora: Date,
+): Fragmento {
+  return sql`
+      FROM matricula_clases mc
+      JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
+     WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.clase_id = ANY(${[...ids]}::uuid[])
+       AND m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint
+       AND (m.estado = 'VIGENTE'::estado_matricula
+            OR (m.estado = 'RESERVADA'::estado_matricula
+                AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))`;
+}
+
+/**
  * Cuántas matrículas que ocupan cupo en el mes `mes` incluyen a cada clase (sin las recuperaciones agendadas): la parte de «matrículas» de la ocupación, la que usa también la agenda para decidir el cupo de un día
  * (criterio 21). Devuelve una entrada por cada id válido de la academia de `tx` (0 si no tiene matrículas).
  */
@@ -76,16 +96,43 @@ export async function contarMatriculasQueOcupan(
   if (ids.length === 0) return mapa;
   const filas = await tx.cliente.$queryRaw<FilaOcupacion[]>`
     SELECT mc.clase_id::text AS clase_id, count(*)::int AS ocupacion
-      FROM matricula_clases mc
-      JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
-     WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.clase_id = ANY(${ids}::uuid[])
-       AND m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint
-       AND (m.estado = 'VIGENTE'::estado_matricula
-            OR (m.estado = 'RESERVADA'::estado_matricula
-                AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))
+      ${matriculasQueOcupan(tx, ids, mes, ahora)}
      GROUP BY mc.clase_id`;
   for (const fila of filas) mapa.set(fila.clase_id, fila.ocupacion);
   return mapa;
+}
+
+/** Una persona con una matrícula que ocupa cupo en una clase: `reservada` si la matrícula está `RESERVADA` (el pago está pendiente, RN-28) y `false` si está `VIGENTE`. */
+export interface MatriculaQueOcupa {
+  readonly claseId: string;
+  readonly alumnoId: string;
+  readonly reservada: boolean;
+}
+
+interface FilaDeMatriculaQueOcupa {
+  clase_id: string;
+  alumno_id: string;
+  reservada: boolean;
+}
+
+/**
+ * Las personas detrás de `contarMatriculasQueOcupan` (spec 025b, criterios 25 y 29; DT-7): una fila por (clase, persona) con la misma condición, el mismo mes y el mismo «ahora», porque comparten el fragmento SQL
+ * `matriculasQueOcupan`. Hay como mucho una matrícula que ocupa cupo por persona y mes (`matriculas_alumno_mes_ocupa_cupo_key`), así que el número de filas de una clase es su `contarMatriculasQueOcupan`.
+ * No filtra por el estado de la persona (sale el `CLIENTE` de una inscripción nueva y el `INACTIVO` con matrícula). Solo lectura, sin bloqueos; los ids que no son UUID o son de otra academia no devuelven nada.
+ */
+export async function leerMatriculasQueOcupan(
+  tx: TransaccionAcademia,
+  claseIds: readonly string[],
+  mes: { anio: number; mes: number },
+  ahora: Date,
+): Promise<MatriculaQueOcupa[]> {
+  const ids = idsValidos(claseIds);
+  if (ids.length === 0) return [];
+  const filas = await tx.cliente.$queryRaw<FilaDeMatriculaQueOcupa[]>`
+    SELECT mc.clase_id::text AS clase_id, m.alumno_id::text AS alumno_id, (m.estado = 'RESERVADA'::estado_matricula) AS reservada
+      ${matriculasQueOcupan(tx, ids, mes, ahora)}
+     ORDER BY mc.clase_id, m.alumno_id`;
+  return filas.map((fila) => ({ claseId: fila.clase_id, alumnoId: fila.alumno_id, reservada: fila.reservada }));
 }
 
 /**
