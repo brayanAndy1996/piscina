@@ -3,7 +3,7 @@
 import { CODIGOS_DE_RESPUESTA as CODIGOS, umbralesDeEscalon as umbralesDeEscalonConMetas } from './escalones.js';
 import { rutaParaOpen } from './ruta.js';
 
-export { umbralesDeObservacionDelEstres } from './escalones.js';
+export { esperaDelEscalon, umbralesDeObservacionDelEstres } from './escalones.js';
 
 const ruta = rutaParaOpen(__ENV.METAS || '../../metas.json');
 export const metas = JSON.parse(open(ruta));
@@ -54,7 +54,10 @@ export function umbralesDeRutas(rutas) {
   return umbrales;
 }
 
-/** Los `thresholds` de un escalón del estrés (`escalon:x5`) con las metas de `metas.json` (ver `escalones.js`). */
+/**
+ * Los `thresholds` de un escalón del estrés (`escalon:x5`) con las metas de `metas.json` (ver `escalones.js`). `espera` es el `delayAbortEval` del escalón, contado
+ * desde el inicio de la prueba: pásala con `esperaDelEscalon(inicioDelEscalon)` o los escalones tardíos cortan sin calentamiento.
+ */
 export function umbralesDeEscalon(tipos, escalon, espera = '30s') {
   return umbralesDeEscalonConMetas(metas, tipos, escalon, espera);
 }

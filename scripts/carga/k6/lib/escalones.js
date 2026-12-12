@@ -19,9 +19,20 @@ export const CODIGOS_DE_RESPUESTA = [
   '504',
 ];
 
+/** Los segundos de calentamiento de cada escalón antes de que sus umbrales puedan cortar la corrida. */
+export const CALENTAMIENTO_DEL_ESCALON_SEGUNDOS = 30;
+
+/**
+ * El `delayAbortEval` de un escalón. k6 lo cuenta desde el inicio de la PRUEBA, no desde el del escenario (comprobado con k6 1.8.3): para que cada escalón
+ * tenga sus propios segundos de calentamiento hay que sumarle el instante en que el escalón empieza (`inicioDelEscalonSegundos`).
+ */
+export function esperaDelEscalon(inicioDelEscalonSegundos, calentamiento = CALENTAMIENTO_DEL_ESCALON_SEGUNDOS) {
+  return `${inicioDelEscalonSegundos + calentamiento}s`;
+}
+
 /**
  * Los umbrales de un escalón del estrés (`escalon:x5`): las metas de latencia y de errores de cada tipo, con corte inmediato al romperse (`abortOnFail`, tras
- * `espera` de calentamiento), para que la corrida pare en el primer escalón que no cumple. Excepción: los tipos de `metas.estres.tiposSinCorteInmediato`
+ * `espera`, que es un instante de la prueba y no una duración: ver `esperaDelEscalon`), para que la corrida pare en el primer escalón que no cumple. Excepción: los tipos de `metas.estres.tiposSinCorteInmediato`
  * (el QR) solo se observan, sin corte ni meta: tienen un tope de peticiones (cada alumno de la franja se escanea una vez) y en un escalón corto tienen muy
  * pocas muestras, y un p95 sobre unas decenas de peticiones no es una medida. El informe los juzga después y solo si el escalón tiene el mínimo de
  * muestras (`metas.estres.muestrasMinimasPorTipoEnEscalon`).

@@ -16,6 +16,7 @@ import { cargarManifiesto, posicionesPorAcademia } from './lib/manifiesto.js';
 import { cargarImagenes } from './lib/imagenes.js';
 import {
   umbrales,
+  esperaDelEscalon,
   umbralesDeContadores,
   umbralesDeEscalon,
   umbralesDeObservacionDelEstres,
@@ -174,7 +175,8 @@ function metasDelEscenario() {
     rechazos_429: ['count>=0'],
     checks: ['rate>=0'],
   };
-  for (const t of TRAMOS) Object.assign(u, umbralesDeEscalon(TIPOS, t.nombre));
+  // Cada escalón con sus 30 s de calentamiento propios: `delayAbortEval` cuenta desde el inicio de la prueba, así que se le suma el inicio del escalón.
+  for (const t of TRAMOS) Object.assign(u, umbralesDeEscalon(TIPOS, t.nombre, esperaDelEscalon(t.inicio)));
   // Y, solo para dejarlas en el resumen (sin meta ni corte), las latencias, los errores y los códigos de toda la corrida: el informe tiene sus tablas por tipo y por código.
   Object.assign(u, umbralesDeObservacionDelEstres(TIPOS, ESCENARIO));
   return u;

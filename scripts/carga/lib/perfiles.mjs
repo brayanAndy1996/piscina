@@ -266,3 +266,21 @@ export function buscarEscenario(nombre) {
   if (Object.hasOwn(ESCENARIOS, nombre)) return { escenario: ESCENARIOS[nombre] };
   return { problema: `No existe el escenario ${nombre}. Disponibles: ${Object.keys(ESCENARIOS).join(', ')}.` };
 }
+
+/** Los tramos de `subidas.js` (uno sin subidas y 1, 4, 8 y 16 a la vez de cada una de las 3 imágenes) y los escalones de `mixto.js` en el estrés. */
+export const TRAMOS_DE_SUBIDAS = 13;
+export const ESCALONES_DEL_ESTRES = 8;
+
+/**
+ * Cuánto dura la corrida de k6 de un escenario, en minutos (sin el `setup` ni el `teardown`): lo que tiene que caber en la franja de clase para que el goteo
+ * de QR valga. `minutos` es `--minutos`: la duración de toda la corrida, salvo en `estres`, donde es la de cada escalón. `subidas` reparte `minutos` en
+ * `TRAMOS_DE_SUBIDAS` tramos de al menos 20 s, como `subidas.js`.
+ * @param {string} nombre
+ * @param {number} minutos
+ */
+export function duracionDeLaCorridaMinutos(nombre, minutos) {
+  if (nombre === 'estres') return minutos * ESCALONES_DEL_ESTRES;
+  if (nombre === 'subidas')
+    return (Math.max(20, Math.floor((minutos * 60) / TRAMOS_DE_SUBIDAS)) * TRAMOS_DE_SUBIDAS) / 60;
+  return minutos;
+}

@@ -1,7 +1,8 @@
 // Escenario `subidas` (spec 026, criterios 34 y 47): 1, 4, 8 y 16 subidas a la vez de cada tipo de imagen (la foto de celular, la peor-caso de casi 40
 // megapíxeles y la captura de Yape), cada combinación un tramo de la misma duración, y antes un tramo sin subidas que es la base de comparación. En
-// paralelo, en todos los tramos: un goteo de ingresos (uno cada 2 s) y, si hay una clase en curso (`QR_DISPONIBLE=1`), un goteo de escaneos de QR (uno por
-// segundo), para medir cuánto sube su p99 con las subidas (criterio 47). Cada subida de un usuario virtual sigue a la anterior sin pausa: el número de
+// paralelo, en todos los tramos: un goteo de ingresos (uno cada 2 s) y, si hay una clase en curso con tiempo para toda la corrida (`QR_DISPONIBLE=1`), un goteo
+// de escaneos de QR (cada tramo escanea a los alumnos de la franja que le tocan, repartidos en su duración, y solo vale el 201: un 409 es un fallo), para medir
+// cuánto sube su p99 con las subidas (criterio 47). Cada subida de un usuario virtual sigue a la anterior sin pausa: el número de
 // usuarios virtuales es el de subidas a la vez. Cada imagen va por las rutas que la usan de verdad (criterio 34, DR-8):
 //   - Los JPEG (foto de celular y peor caso): 1 de cada 5 es multimedia del entrenador (mientras haya cupo mensual), 1 de cada 5 es la foto de una
 //     inscripción pública (`PUT /api/a/{academia}/solicitudes/foto`, tras el formulario y el envío) y el resto la foto del panel.
@@ -264,6 +265,8 @@ export function goteoDeQr(datos) {
     academia,
     alumno,
     apellidosMaternos: porAcademia[academia].apellidosMaternos,
+    // Solo asistencias nuevas: un 409 (la clase terminó, o el alumno ya estaba marcado) es barato y falsearía la comparación de la interferencia.
+    esperados: [201],
   });
 }
 

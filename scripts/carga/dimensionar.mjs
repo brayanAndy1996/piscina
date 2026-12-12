@@ -11,8 +11,10 @@ import { cargarEnv } from '../lib/entorno.mjs';
 import { esPuntoDeEntrada } from '../lib/punto-de-entrada.mjs';
 import { comprobarNodeEnv, mensajeYCodigo } from './lib/guardas.mjs';
 import {
+  avisosDeLasCorridas,
   clasificarArchivoDelAlmacen,
   dimensionar,
+  problemasDeLasCorridas,
   seccionDeDimensionamiento,
   tamanoDeLaBaseDe12Meses,
 } from './lib/dimensionamiento.mjs';
@@ -80,6 +82,9 @@ export function principal(argv, env = process.env) {
     const mixtoX3 = leerInforme(path.resolve(values['mixto-x3']));
     const subidas = leerInforme(path.resolve(values.subidas));
     const estres = leerInforme(path.resolve(values.estres));
+    // Cada carpeta debe ser del escenario que su opción pide: si no, la sección se arma con cifras de otra corrida.
+    const problemas = problemasDeLasCorridas({ mixto, 'mixto-x3': mixtoX3, subidas, estres });
+    if (problemas.length > 0) throw new Error(problemas.join('\n'));
     let tamano;
     let deDondeSale = null;
     if (values['tamano-12-meses-mb'] !== undefined) {
@@ -121,7 +126,11 @@ export function principal(argv, env = process.env) {
             tamanoMultimedia: TAMANO_POR_DEFECTO.multimedia + TAMANO_POR_DEFECTO.miniatura,
           },
     });
-    const texto = seccionDeDimensionamiento(resultado);
+    const avisos = avisosDeLasCorridas({ mixto, 'mixto-x3': mixtoX3, subidas, estres });
+    const texto = `${seccionDeDimensionamiento(resultado)}${
+      avisos.length > 0 ? `\n### Avisos de las corridas\n\n${avisos.map((a) => `- ${a}`).join('\n')}\n` : ''
+    }`;
+    for (const aviso of avisos) console.error(`Aviso: ${aviso}`);
     if (!archivosMedidos) {
       console.error('Aviso: sin --almacen se usan los tamaños de archivo por defecto, que no son medidos.');
     } else if (archivosMedidos.sinMedir.length > 0) {

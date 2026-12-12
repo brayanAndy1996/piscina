@@ -17,11 +17,18 @@ import { cargarEnv, leerUrlApp, raizProyecto } from '../lib/entorno.mjs';
 import { esPuntoDeEntrada } from '../lib/punto-de-entrada.mjs';
 import { aplicarGuardas, ErrorDeGuarda, mensajeYCodigo } from './lib/guardas.mjs';
 import { clasificarCorteDelEstres } from './lib/corte.mjs';
-import { comprobarCajaYMes, comprobarFranjaPico, enLima, horaParaSembrarYCorrerQr } from './lib/hora.mjs';
+import {
+  comprobarCajaYMes,
+  comprobarFranjaPico,
+  enLima,
+  horaParaSembrarYCorrerQr,
+  MARGEN_DEL_QR_MINUTOS,
+  qrCabeEnLaFranja,
+} from './lib/hora.mjs';
 import { CODIGO_INVALIDA } from './lib/informe.mjs';
 import { encontrarK6, mensajeDeInstalacion } from './lib/k6.mjs';
 import { iniciarMuestreo } from './lib/muestreo-pg.mjs';
-import { buscarEscenario, multiplicadorDe } from './lib/perfiles.mjs';
+import { buscarEscenario, duracionDeLaCorridaMinutos, multiplicadorDe } from './lib/perfiles.mjs';
 import {
   CARPETA_DE_ESTADO,
   comprobarBaseParaReutilizar,
@@ -516,13 +523,21 @@ export async function principal(argv, env = process.env, opciones = {}) {
       );
     }
     let minutosDisponibles = 30;
-    // Los escenarios con QR opcional (subidas, mixto) lo usan solo si hay una clase en curso con tiempo; si no, corren sin QR y el informe lo dice.
+    // Los escenarios con QR opcional (subidas, mixto) lo usan solo si hay una clase en curso con tiempo para toda la corrida (su duración más un margen);
+    // si no, corren sin QR y el informe lo dice (DT-43). Con la clase ya terminada, cada escaneo sería un 409 barato que falsea la comparación.
     let qrDisponible = escenario.usaQr === true;
     if (escenario.qrOpcional) {
       const franja = manifiesto.franjaPico ? comprobarFranjaPico(new Date(), manifiesto.franjaPico) : { ok: false };
       const hoy = enLima(new Date()).fecha;
-      qrDisponible = franja.ok === true && !(values['sin-sembrar'] && manifiesto.ultimaCorridaConQr === hoy);
+      const gastado = values['sin-sembrar'] && manifiesto.ultimaCorridaConQr === hoy;
+      const duracion = duracionDeLaCorridaMinutos(nombre, minutos);
+      const cabe = franja.ok === true && qrCabeEnLaFranja(franja.minutosRestantes, duracion);
+      qrDisponible = franja.ok === true && !gastado && cabe;
       if (qrDisponible) minutosDisponibles = franja.minutosRestantes;
+      else if (franja.ok === true && !gastado && !cabe)
+        registrar(
+          `A la franja le quedan ${Math.floor(franja.minutosRestantes)} minutos y la corrida dura ${Math.ceil(duracion)} (más ${MARGEN_DEL_QR_MINUTOS} de margen): esta corrida va sin el goteo de QR.`,
+        );
       else
         registrar(
           'No hay una clase en curso con tiempo (o la siembra ya gastó el QR de hoy): esta corrida va sin el goteo de QR.',

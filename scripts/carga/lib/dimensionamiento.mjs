@@ -104,6 +104,63 @@ export function tamanoDeLaBaseDe12Meses(informes) {
   return null;
 }
 
+/** Lo que cada carpeta de `carga:dimensionar` debe ser: el escenario y, si importa, el multiplicador de su `informe.json`. */
+export const CORRIDAS_ESPERADAS = Object.freeze([
+  { opcion: 'mixto', escenario: 'mixto-pico', multiplicador: 1, nombre: 'mixto-pico ×1' },
+  { opcion: 'mixto-x3', escenario: 'mixto-pico', multiplicador: 3, nombre: 'mixto-pico ×3' },
+  { opcion: 'subidas', escenario: 'subidas', nombre: 'subidas' },
+  { opcion: 'estres', escenario: 'estres', nombre: 'estrés' },
+]);
+
+/**
+ * Comprueba que cada carpeta es del escenario que su opción pide (con `informe.escenario` y `informe.parametros.multiplicador`): pasar la corrida de ×3 como
+ * `--mixto`, o un informe de otro escenario, dimensionaría con cifras que no son. Devuelve un mensaje por cada carpeta que no coincide.
+ * @param {Record<string, { escenario?: string, parametros?: { multiplicador?: number } }>} informes por opción (`mixto`, `mixto-x3`, `subidas`, `estres`)
+ * @returns {string[]}
+ */
+export function problemasDeLasCorridas(informes) {
+  const problemas = [];
+  for (const esperada of CORRIDAS_ESPERADAS) {
+    const informe = informes[esperada.opcion];
+    const pedido = `--${esperada.opcion} debe ser una corrida de ${esperada.nombre}`;
+    if (informe?.escenario !== esperada.escenario) {
+      problemas.push(`${pedido}, pero su informe es del escenario ${JSON.stringify(informe?.escenario ?? null)}.`);
+    } else if (esperada.multiplicador !== undefined && informe.parametros?.multiplicador !== esperada.multiplicador) {
+      problemas.push(
+        `${pedido}, pero se corrió con el multiplicador ×${informe.parametros?.multiplicador ?? '?'} (se pide ×${esperada.multiplicador}).`,
+      );
+    }
+  }
+  return problemas;
+}
+
+/**
+ * Lo que el responsable debe saber antes de usar la sección: las corridas sin QR (su meta no se verificó, DT-43) y si la capacidad del estrés es «al menos»
+ * (el arnés la limitó o ningún escalón rompió una meta: el servidor aguanta más de lo medido).
+ * @param {Record<string, { metaDelQr?: string, capacidad?: { ultimoEscalonQueCumple?: number | null, primeroQueRompe?: number | null, limitadaPorElArnes?: boolean } | null }>} informes
+ * @returns {string[]}
+ */
+export function avisosDeLasCorridas(informes) {
+  const avisos = [];
+  const sinQr = CORRIDAS_ESPERADAS.filter((c) => informes[c.opcion]?.metaDelQr === 'no verificada');
+  if (sinQr.length > 0) {
+    avisos.push(
+      `La meta del QR no se verificó en: ${sinQr.map((c) => c.nombre).join(', ')} (corrieron sin QR, porque no había una clase en curso con tiempo): sus cifras no incluyen el QR.`,
+    );
+  }
+  const capacidad = informes.estres?.capacidad;
+  if (capacidad && capacidad.limitadaPorElArnes === true) {
+    avisos.push(
+      `La capacidad del estrés es «al menos ×${capacidad.ultimoEscalonQueCumple ?? '?'}»: el arnés (los topes de usuarios virtuales de k6) limitó el escalón siguiente, no el servidor. Subir los topes y repetir.`,
+    );
+  } else if (capacidad && (capacidad.primeroQueRompe ?? null) === null) {
+    avisos.push(
+      `La capacidad del estrés es «al menos ×${capacidad.ultimoEscalonQueCumple ?? '?'}»: ningún escalón rompió una meta, así que el servidor aguanta más de lo medido.`,
+    );
+  }
+  return avisos;
+}
+
 /** El tamaño de los archivos guardados en un año (MB) con el perfil de archivos y los tamaños medios (bytes). */
 export function archivosPorAnioMb(
   { tamanoFoto, tamanoComprobante, tamanoMultimedia },
