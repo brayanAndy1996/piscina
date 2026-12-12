@@ -1,6 +1,7 @@
 import { type Clase, DIAS_SEMANA, NOMBRE_DIA } from '@aquagestion/contratos';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GrillaSemanal, type OcupacionPorClase } from './GrillaSemanal';
 
@@ -81,7 +82,12 @@ afterEach(() => {
 });
 
 function dibujar(ocupacion: OcupacionPorClase | null = OCUPACION) {
-  return render(<GrillaSemanal clases={CLASES} alElegir={() => undefined} ocupacion={ocupacion ?? undefined} />);
+  // Desde la 025b cada clase activa lleva el enlace «Ver alumnos»: necesita un enrutador.
+  return render(
+    <MemoryRouter>
+      <GrillaSemanal clases={CLASES} alElegir={() => undefined} ocupacion={ocupacion ?? undefined} />
+    </MemoryRouter>,
+  );
 }
 
 const selector = () => screen.getByRole('group', { name: 'Día de la semana' });

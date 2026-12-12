@@ -1,6 +1,7 @@
 import { type ClaseDeMiHorario, DIAS_SEMANA, NOMBRE_DIA } from '@aquagestion/contratos';
 import { Insignia } from '../../componentes/ui';
 import { ClaseDesplegable } from './ClaseDesplegable';
+import type { AsistenciaPorClase } from './etiquetas';
 
 interface Propiedades {
   clases: readonly ClaseDeMiHorario[];
@@ -8,10 +9,12 @@ interface Propiedades {
   diaSemanaHoy: number;
   abierta: string | null;
   alAlternar: (id: string) => void;
+  /** La asistencia de hoy por clase (025b): solo las clases de hoy la muestran; las de otros días, nunca. */
+  asistencia?: AsistenciaPorClase | undefined;
 }
 
 /** «Semana»: las clases de lunes a domingo, con los mismos datos que «Hoy». Los días sin clases se dicen en una línea. */
-export function SemanaDelEntrenador({ clases, diaSemanaHoy, abierta, alAlternar }: Propiedades) {
+export function SemanaDelEntrenador({ clases, diaSemanaHoy, abierta, alAlternar, asistencia }: Propiedades) {
   return (
     <div className="space-y-5">
       {/* El título de la vista: los días son `h3` y bajo el `h1` de la página no puede faltar un nivel (DT-53 de 021c). */}
@@ -35,6 +38,7 @@ export function SemanaDelEntrenador({ clases, diaSemanaHoy, abierta, alAlternar 
                     clase={clase}
                     abierta={abierta === clase.id}
                     alAlternar={alAlternar}
+                    asistencia={dia === diaSemanaHoy ? asistencia?.get(clase.id) : undefined}
                   />
                 ))}
               </ul>

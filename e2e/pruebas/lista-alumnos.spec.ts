@@ -1,9 +1,9 @@
-import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import sharp from 'sharp';
-import { dniInventado, esperaSegunRetryAfter, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
+import { dniInventado, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
+import { entrar, fallasDeAxe } from '../utilidades/sesiones-y-axe';
 
 // Historia 025a, criterio 23 (E2E; HU-13, P9, P12, P13): la lista de alumnos de recepción, de punta a punta con un navegador real. Siembra su propia academia
 // (`sembrarMultimedia`: administrador, secretaria, entrenador y los alumnos Valentina, Diego y Camilo, con su mensualidad del mes) y le suma por SQL a «Ana María
@@ -17,39 +17,6 @@ import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-m
 //   axe pasa en 360 y 1280 px, sin desplazamiento horizontal.
 
 const ANCHOS = [360, 1280] as const;
-
-/** Las cuentas entran una sola vez por la API (el ingreso tiene límite por minuto y por IP) y quedan en un contexto de navegador. */
-async function entrar(
-  contextos: Map<string, BrowserContext>,
-  nuevoContexto: () => Promise<BrowserContext>,
-  nombreCorto: string,
-  dni: string,
-): Promise<BrowserContext> {
-  const existente = contextos.get(dni);
-  if (existente) return existente;
-  const contexto = await nuevoContexto();
-  for (let intento = 0; intento < 2; intento += 1) {
-    const respuesta = await contexto.request.post(`/api/a/${nombreCorto}/sesion`, {
-      data: { usuario: dni, clave: dni },
-    });
-    if (respuesta.status() === 429) {
-      await new Promise((resolver) => setTimeout(resolver, esperaSegunRetryAfter(respuesta.headers()['retry-after'])));
-      continue;
-    }
-    expect(respuesta.ok(), `ingreso de ${dni}: ${respuesta.status()}`).toBe(true);
-    break;
-  }
-  contextos.set(dni, contexto);
-  return contexto;
-}
-
-/** `axe` sobre la página con las reglas de WCAG 2 A y AA; devuelve un resumen legible de cada falla (vacío si no hay). */
-async function fallasDeAxe(page: Page): Promise<string[]> {
-  const resultado = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  return resultado.violations.flatMap((falla) =>
-    falla.nodes.map((nodo) => `${falla.id}: ${nodo.target.join(' ')} → ${nodo.failureSummary ?? ''}`),
-  );
-}
 
 async function abrirLaLista(page: Page, ancho: number, ruta = '/panel/alumnos') {
   await page.setViewportSize({ width: ancho, height: 800 });

@@ -8,6 +8,7 @@ export function useClavesPanelEntrenador() {
   const base = ['panel-entrenador', usuario.academia.nombreCorto, usuario.id] as const;
   return {
     horario: [...base, 'horario'] as const,
+    asistenciaDeHoy: [...base, 'asistencia-de-hoy'] as const,
     clasesParticulares: [...base, 'clases-particulares'] as const,
     cierres: [...base, 'cierres'] as const,
     recuperaciones: [...base, 'recuperaciones'] as const,
@@ -79,6 +80,21 @@ export function useMisRecuperacionesEnMisClases() {
   return useQuery({
     queryKey: claves.recuperaciones,
     queryFn: api.obtenerMisRecuperacionesEnMisClases,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * Quién llegó hoy a cada una de sus clases de hoy (025b, criterio 38; P16). Se vuelve a pedir al entrar y al volver a la pestaña: la secretaria registra las
+ * asistencias en otro lugar; «Actualizar» la pide cuando se quiere. Es informativa: si falla, las listas se ven como siempre con un aviso.
+ */
+export function useAsistenciaDeHoy() {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.asistenciaDeHoy,
+    queryFn: api.obtenerAsistenciaDeHoy,
     retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
