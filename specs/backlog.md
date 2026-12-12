@@ -618,7 +618,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | --- | --- | --- | --- |
 | 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
 | 024 | Crear una clase en varios días | En parte | ✅ |
-| 025 | Lista de alumnos con filtros | Sí | 🟨 |
+| 025 | Lista de alumnos con filtros | Sí | ✅ |
 | 028 | Correo desactivado hasta tener proveedor | No | ✅ |
 
 ### Notas
@@ -701,7 +701,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
       y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
       3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
-  - Estado: 🟨 **025a unida a `main` el 12/12/2026 (PR #55); 025b terminada, pendiente de unir a `main`.** Dos entregas desde
+  - Estado: ✅ **025a unida a `main` el 12/12/2026 (PR #55) y 025b unida el 12/12/2026 (PR #56).** Dos entregas desde
     [`specs/025-lista-alumnos/`](025-lista-alumnos/spec.md), aprobada por Bryan el 11/12/2026 (P-1 a P-6 tal como se
     propusieron): **025a** (criterios 1 a 24: la lista, la búsqueda, los filtros y el menú «Acciones») y **025b**
     (criterios 25 a 40: la vista por clase, «Ver alumnos (N)» y la asistencia de hoy del entrenador). Ronda adversarial 1
