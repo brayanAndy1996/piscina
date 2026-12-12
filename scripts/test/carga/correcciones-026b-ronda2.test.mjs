@@ -99,8 +99,10 @@ describe('el QR solo con clase para toda la corrida (A2)', () => {
 
   it('el lanzador activa el QR opcional solo si cabe en la franja', () => {
     const correr = leer('correr.mjs');
-    expect(correr).toMatch(/qrCabeEnLaFranja\(franja\.minutosRestantes, duracion\)/);
+    // El lanzador pide el motivo (si lo hay) a `motivoDeCorridaSinQr`, que usa la misma regla de `qrCabeEnLaFranja`.
+    expect(correr).toMatch(/motivoDeCorridaSinQr\(new Date\(\), manifiesto\.franjaPico/);
     expect(correr).toMatch(/duracionDeLaCorridaMinutos\(nombre, minutos\)/);
+    expect(leer('lib', 'hora.mjs')).toMatch(/qrCabeEnLaFranja\(enCurso\.minutosRestantes, duracionDeLaCorrida\)/);
   });
 });
 

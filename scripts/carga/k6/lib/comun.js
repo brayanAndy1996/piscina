@@ -2,6 +2,7 @@
 // reparto de trabajo entre academias. Las llamadas llevan siempre `tipo` (qr, lectura, escritura, subida o ingreso), `escenario`, `academia` y
 // `endpoint`; el código esperado lo decide cada llamada (`esperados`), y todo lo demás cuenta como error inesperado.
 import http from 'k6/http';
+import { iteracionesPedidas } from './reparto.js';
 import { contarRechazos } from './sesion.js';
 
 export const BASE = __ENV.BASE_URL || 'http://127.0.0.1:3100';
@@ -107,13 +108,16 @@ export function tasaPorSegundo(eventosPorHora) {
  */
 export function llegadas(exec, eventosPorHora, opciones = {}) {
   const multiplicador = opciones.multiplicador === undefined ? MULTIPLICADOR : opciones.multiplicador;
-  const compresion =
-    (opciones.minutosDeLaHora === undefined ? MINUTOS : opciones.minutosDeLaHora) *
-    60 *
-    (opciones.fraccionDeTiempo || 1);
+  const minutosDeLaHora = opciones.minutosDeLaHora === undefined ? MINUTOS : opciones.minutosDeLaHora;
+  const compresion = minutosDeLaHora * 60 * (opciones.fraccionDeTiempo || 1);
   const tasa = (eventosPorHora * multiplicador) / compresion;
   const ventana = opciones.ventana === undefined ? compresion : opciones.ventana;
-  const pedido = Math.max(1, Math.round(tasa * ventana));
+  const pedido = iteracionesPedidas(eventosPorHora, {
+    multiplicador,
+    minutosDeLaHora,
+    fraccionDeTiempo: opciones.fraccionDeTiempo,
+    ventana,
+  });
   const total = Math.max(1, Math.min(opciones.tope === undefined ? Infinity : opciones.tope, pedido));
   const segundos = Math.max(1, Math.round(ventana * (total / pedido)));
   let previstos = opciones.vusPrevistos || 20;

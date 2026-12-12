@@ -29,3 +29,17 @@ export function indiceDeRenovacion(turno, largo) {
 export function franjaDelTramo(franja, tramo, tramos) {
   return parte(franja, tramo, tramos);
 }
+
+/**
+ * Cuántas iteraciones pide un flujo de llegadas en su ventana, sin tope: `eventosPorHora × multiplicador` por cada hora pico comprimida en `minutosDeLaHora`
+ * (la ventana dura `ventana` segundos y la hora comprimida, `minutosDeLaHora × 60 × fraccionDeTiempo`). Es la cuenta de `llegadas` (`comun.js`) y también la que el
+ * informe compara con lo que de verdad se hizo cuando un tope (alumnos por renovar, alumnos de la franja) lo limita.
+ * @param {number} eventosPorHora
+ * @param {{ multiplicador: number, minutosDeLaHora: number, ventana?: number, fraccionDeTiempo?: number }} opciones `ventana` por defecto es la hora comprimida
+ */
+export function iteracionesPedidas(eventosPorHora, opciones) {
+  const compresion = opciones.minutosDeLaHora * 60 * (opciones.fraccionDeTiempo || 1);
+  const tasa = (eventosPorHora * opciones.multiplicador) / compresion;
+  const ventana = opciones.ventana === undefined ? compresion : opciones.ventana;
+  return Math.max(1, Math.round(tasa * ventana));
+}

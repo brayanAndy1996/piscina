@@ -240,7 +240,8 @@ describe('el informe completo con lo nuevo', () => {
     expect(informe.markdown).toContain('## Subidas en paralelo');
     expect(informe.markdown).toContain('| carga-1 | pagos en efectivo | 3 | 3 |');
     expect(informe.markdown).toContain('Minutos de cada escalón');
-    expect(informe.markdown).toContain('no había una clase en curso');
+    // Sin el motivo anotado (una corrida antigua), lo dice; con él, dice cuál de los tres es (ver deuda-026c.test.mjs).
+    expect(informe.markdown).toContain('el motivo no quedó anotado');
     expect(datosProhibidos(informe.markdown)).toEqual([]);
     expect(informe.json.capacidad.ultimoEscalonQueCumple).toBe(1);
   });

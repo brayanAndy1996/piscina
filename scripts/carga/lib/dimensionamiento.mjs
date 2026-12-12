@@ -154,15 +154,23 @@ export function problemasDeLasCorridas(informes) {
 /**
  * Lo que el responsable debe saber antes de usar la sección: las corridas sin QR (su meta no se verificó, DT-43) y si la capacidad del estrés es «al menos»
  * (el arnés la limitó o ningún escalón rompió una meta: el servidor aguanta más de lo medido).
- * @param {Record<string, { metaDelQr?: string, capacidad?: { ultimoEscalonQueCumple?: number | null, primeroQueRompe?: number | null, limitadaPorElArnes?: boolean } | null }>} informes
+ * @param {Record<string, { metaDelQr?: string, motivoDelQr?: string, capacidad?: { ultimoEscalonQueCumple?: number | null, primeroQueRompe?: number | null, limitadaPorElArnes?: boolean } | null }>} informes
  * @returns {string[]}
  */
 export function avisosDeLasCorridas(informes) {
   const avisos = [];
   const sinQr = CORRIDAS_ESPERADAS.filter((c) => informes[c.opcion]?.metaDelQr === 'no verificada');
   if (sinQr.length > 0) {
+    // El motivo de cada corrida (sin clase en curso, clase sin tiempo suficiente o QR de hoy gastado) lo anota su informe; los informes antiguos no lo traen.
+    const motivos = sinQr
+      .filter((c) => informes[c.opcion]?.motivoDelQr)
+      .map((c) => `${c.nombre}: ${informes[c.opcion].motivoDelQr}`);
+    const porQue =
+      motivos.length > 0
+        ? `: ${motivos.join('; ')}`
+        : '; el motivo puede ser que no hubiera una clase en curso, que la clase no tuviera tiempo suficiente o que el QR de hoy ya estuviera gastado';
     avisos.push(
-      `La meta del QR no se verificó en: ${sinQr.map((c) => c.nombre).join(', ')} (corrieron sin QR, porque no había una clase en curso con tiempo): sus cifras no incluyen el QR.`,
+      `La meta del QR no se verificó en: ${sinQr.map((c) => c.nombre).join(', ')} (corrieron sin QR${porQue}): sus cifras no incluyen el QR.`,
     );
   }
   const capacidad = informes.estres?.capacidad;

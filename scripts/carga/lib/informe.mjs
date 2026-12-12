@@ -9,6 +9,7 @@ import {
   FACTOR_DE_DEMANDA,
   MARGEN_MINIMO_DE_CAPACIDAD,
 } from './dimensionamiento.mjs';
+import { MARGEN_DEL_QR_MINUTOS } from './hora.mjs';
 
 /** Códigos de salida de `carga:correr` (criterio 28). */
 export const CODIGO_CUMPLE = 0;
@@ -348,6 +349,9 @@ export function resumirK6(resumen, metas) {
     );
     // Con pocas peticiones el tipo no se juzga y no rompe el escalón (ni por la latencia ni por los errores: con una decena de peticiones, una sola vale un 10 %).
     const muestrasInsuficientes = n < minimoDeMuestras && !cortadoPorK6;
+    // La excepción de DT-36: k6 cortó la corrida en este escalón por una meta de este tipo aunque tenga menos peticiones que el mínimo. Se da por roto (la corrida
+    // ya se cortó ahí), pero el valor que lo rompió sale de pocas muestras y es indicativo: el informe lo dice.
+    const cortadoConPocasMuestras = n < minimoDeMuestras && cortadoPorK6;
     // Qué meta rompe y con qué valor (el dato de capacidad del escalón que rompe).
     const causas = [];
     if (!muestrasInsuficientes) {
@@ -367,6 +371,7 @@ export function resumirK6(resumen, metas) {
       p99: redondear(p99),
       tasaDeInesperados: redondear(inesperados, 4),
       muestrasInsuficientes,
+      cortadoConPocasMuestras,
       cumple: causas.length === 0,
       causas,
     });
@@ -379,6 +384,10 @@ export function resumirK6(resumen, metas) {
       causas: tiposDelEscalon.flatMap((t) => t.causas),
       // Los tipos con menos peticiones que el mínimo en este escalón: no se juzgaron.
       sinMuestras: tiposDelEscalon.filter((t) => t.muestrasInsuficientes).map((t) => t.tipo),
+      // Los tipos por los que k6 cortó la corrida en este escalón con menos peticiones que el mínimo (excepción de DT-36).
+      cortadoConPocasMuestras: tiposDelEscalon
+        .filter((t) => t.cortadoConPocasMuestras)
+        .map((t) => ({ tipo: t.tipo, peticiones: t.peticiones })),
       // Las iteraciones que k6 no pudo lanzar en ese escalón (faltaron usuarios virtuales): la carga que llegó fue menor que la pedida.
       noLanzadas: valor(resumen, `dropped_iterations{escalon:x${multiplicador}}`, 'count') ?? 0,
     }))
@@ -516,6 +525,15 @@ export function describirCapacidad(k6) {
     );
   }
   const minimoDeMuestras = k6.muestrasMinimasPorTipoEnEscalon ?? MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON;
+  for (const e of (k6.escalones ?? []).filter((x) => (x.cortadoConPocasMuestras ?? []).length > 0)) {
+    lineas.push(
+      `Excepción de DT-36 en el escalón ×${e.multiplicador}: k6 cortó la corrida por una meta de ${e.cortadoConPocasMuestras
+        .map((t) => `${t.tipo} con solo ${t.peticiones} peticiones`)
+        .join(
+          ' y de ',
+        )} (menos de ${minimoDeMuestras}). Un tipo con tan pocas muestras no suele romper un escalón, pero si k6 ya cortó la corrida por él se da por roto: la capacidad es el escalón anterior, y el valor que lo rompió sale de pocas muestras y es indicativo.`,
+    );
+  }
   const sinJuzgar = (k6.escalones ?? []).filter((e) => (e.sinMuestras ?? []).length > 0);
   if (sinJuzgar.length > 0) {
     lineas.push(
@@ -838,11 +856,31 @@ export function filasDeFranja(parametros) {
   ];
 }
 
-/** DT-43: la corrida de estos escenarios fue sin QR (sin clase en curso con tiempo o con el QR de hoy gastado): la meta del QR no se verificó. */
+/**
+ * DT-43: la corrida de estos escenarios fue sin QR: la meta del QR no se verificó. Son tres casos distintos (`motivoSinQr` de los parámetros): sin clase en curso, clase
+ * sin tiempo suficiente (DT-45) y QR de hoy ya gastado.
+ */
 export const AVISO_DE_QR_NO_VERIFICADA = 'Meta del QR: no verificada en esta corrida (sin QR).';
 const ESCENARIOS_CON_QR_OPCIONAL = ['subidas', 'mixto-pico', 'resistencia', 'estres'];
 const corridaSinQr = (parametros) =>
   parametros.qr === false && ESCENARIOS_CON_QR_OPCIONAL.includes(parametros.escenario);
+
+/**
+ * Por qué la corrida fue sin QR, en una frase (sin punto final). Los tres casos de DT-43 y DT-45; una corrida antigua sin el motivo anotado lo dice.
+ * @param {{ motivoSinQr?: string, minutosDeLaFranja?: number, minutosNecesariosDelQr?: number }} parametros
+ */
+export function motivoDelQrSinVerificar(parametros) {
+  switch (parametros.motivoSinQr) {
+    case 'sin-clase-en-curso':
+      return 'no había una clase en curso en Lima (la de la franja pico sembrada)';
+    case 'clase-sin-tiempo':
+      return `había una clase en curso, pero sin tiempo suficiente para la corrida: a la franja le quedaban ${numero(parametros.minutosDeLaFranja, '?')} minutos y la corrida necesitaba ${numero(parametros.minutosNecesariosDelQr, '?')} (su duración más ${MARGEN_DEL_QR_MINUTOS} de margen, DT-45)`;
+    case 'qr-de-hoy-gastado':
+      return 'la siembra ya había gastado el QR de hoy (los alumnos de la franja ya tenían su asistencia)';
+    default:
+      return 'el motivo no quedó anotado en esta corrida (sin clase en curso, clase sin tiempo suficiente o QR de hoy gastado)';
+  }
+}
 
 /** Las filas de la tabla de entorno de los escenarios de la 026b: cuánto duró la hora pico comprimida y si hubo QR. */
 export function filasDeLaCorrida(parametros) {
@@ -861,7 +899,7 @@ export function filasDeLaCorrida(parametros) {
     );
   }
   if (corridaSinQr(parametros)) {
-    filas.push(['Goteo de QR', 'no: no había una clase en curso con tiempo, la corrida no incluye el QR']);
+    filas.push(['Goteo de QR', `no: ${motivoDelQrSinVerificar(parametros)}; la corrida no incluye el QR`]);
   } else if (
     parametros.qr === true &&
     parametros.escenario !== undefined &&
@@ -870,6 +908,84 @@ export function filasDeLaCorrida(parametros) {
     filas.push(['Goteo de QR', 'sí']);
   }
   return filas;
+}
+
+/**
+ * Los tramos en que el goteo de QR no se ejerció al multiplicador pedido porque su tope lo limitó: cada alumno de la franja pico se escanea una sola vez al día
+ * (un segundo escaneo es un 409), así que con 301 alumnos en la franja el QR no crece con el multiplicador y a ×3 o más se queda en esos 301 escaneos. `pedidas` es lo
+ * que pedía el multiplicador del tramo y `hechas`, lo que se hizo: las peticiones de tipo qr que k6 midió (en el estrés, las del escalón) o, si no las separó,
+ * las que lanzó. Los resúmenes sin `pedidas` (de antes de la 026c) no dicen nada.
+ * @param {{ flujos?: Array<{ flujo: string, escalon: string, pedidas?: number, lanzadas?: number }>, tipos?: Array<{ tipo: string, peticiones: number }>,
+ *   escalones?: Array<{ multiplicador: number, tipos: Array<{ tipo: string, peticiones: number }> }> }} k6
+ * @returns {Array<{ tramo: string, multiplicador: number, pedidas: number, hechas: number, porcentaje: number }>}
+ */
+export function qrLimitadoPorElTope(k6) {
+  const filas = [];
+  for (const f of k6.flujos ?? []) {
+    if (
+      f.flujo !== 'qr' ||
+      typeof f.pedidas !== 'number' ||
+      typeof f.lanzadas !== 'number' ||
+      !(f.pedidas > f.lanzadas)
+    )
+      continue;
+    const multiplicador = Number(String(f.escalon).replace(/^x/, ''));
+    const delEscalon = (k6.escalones ?? [])
+      .find((e) => e.multiplicador === multiplicador)
+      ?.tipos.find((t) => t.tipo === 'qr');
+    const sinEscalones = (k6.escalones ?? []).length === 0;
+    const medidas =
+      delEscalon?.peticiones ?? (sinEscalones ? k6.tipos?.find((t) => t.tipo === 'qr')?.peticiones : undefined);
+    const hechas = medidas ?? f.lanzadas;
+    filas.push({
+      tramo: f.escalon,
+      multiplicador,
+      pedidas: f.pedidas,
+      hechas,
+      porcentaje: redondear((hechas / f.pedidas) * 100, 1),
+    });
+  }
+  return filas;
+}
+
+/**
+ * Los avisos de una corrida, para la consola del lanzador (y la de `carga:informe`): lo que el informe dice y el que lanza la corrida no debe pasar por alto. Son
+ * frases sueltas, sin rutas ni datos: el QR que no se ejerció al multiplicador pedido, los tipos con menos peticiones que el mínimo en un escalón del estrés (no se
+ * juzgan, DT-36) y la excepción de DT-36 (k6 cortó por un tipo con pocas muestras).
+ * @param {object} k6 el resumen de `resumirK6`
+ * @param {Array<{ tramo: string, multiplicador: number, pedidas: number, hechas: number }>} qrLimitado
+ * @returns {string[]}
+ */
+export function avisosDeLaCorrida(k6, qrLimitado = qrLimitadoPorElTope(k6)) {
+  const avisos = [];
+  const minimo = k6.muestrasMinimasPorTipoEnEscalon ?? MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON;
+  for (const e of k6.escalones ?? []) {
+    const cortados = e.cortadoConPocasMuestras ?? [];
+    if (cortados.length > 0) {
+      avisos.push(
+        `Escalón ×${e.multiplicador}: k6 cortó la corrida por ${cortados.map((t) => `${t.tipo} con solo ${t.peticiones} peticiones`).join(' y por ')} (menos de ${minimo}): excepción de DT-36, el escalón se da por roto y el valor que lo rompió es indicativo.`,
+      );
+    }
+    const sin = e.sinMuestras ?? [];
+    if (sin.length > 0) {
+      const detalle = e.tipos
+        .filter((t) => t.muestrasInsuficientes)
+        .map((t) => `${t.tipo} ${t.peticiones}`)
+        .join(', ');
+      avisos.push(
+        `Escalón ×${e.multiplicador}: menos de ${minimo} peticiones de ${detalle}: muestras insuficientes, no se juzgan.`,
+      );
+    }
+  }
+  if (qrLimitado.length > 0) {
+    const pedidas = qrLimitado.reduce((suma, f) => suma + f.pedidas, 0);
+    const hechas = qrLimitado.reduce((suma, f) => suma + f.hechas, 0);
+    const donde = qrLimitado.length === 1 ? `×${qrLimitado[0].multiplicador}` : `${qrLimitado.length} escalones`;
+    avisos.push(
+      `El QR no se ejerció al multiplicador pedido (${donde}): se pidieron ${pedidas} escaneos y se hicieron ${hechas}, porque cada alumno de la franja se escanea una sola vez al día.`,
+    );
+  }
+  return avisos;
 }
 
 /**
@@ -882,6 +998,8 @@ export function filasDeLaCorrida(parametros) {
 export function armarInforme(entrada) {
   const { parametros, k6, proceso, postgres, verificacion, crecimiento } = entrada;
   const servidor = compararConElServidor(k6.tipos ?? [], entrada.servidor ?? null);
+  const qrLimitado = qrLimitadoPorElTope(k6);
+  const avisos = avisosDeLaCorrida(k6, qrLimitado);
   const hallazgos = hallazgosDe(entrada);
   const codigo = codigoDeSalida(hallazgos);
   const entorno = parametros.entorno ?? {};
@@ -896,7 +1014,14 @@ export function armarInforme(entrada) {
     codigoDeSalida: codigo,
     veredicto: codigo === CODIGO_CUMPLE ? 'cumple' : 'no cumple',
     ...(capacidadDelEstres ? { veredictoDeCapacidad: capacidadDelEstres.titular } : {}),
-    ...(sinQr ? { metaDelQr: 'no verificada', avisoDelQr: AVISO_DE_QR_NO_VERIFICADA } : {}),
+    ...(sinQr
+      ? {
+          metaDelQr: 'no verificada',
+          avisoDelQr: AVISO_DE_QR_NO_VERIFICADA,
+          motivoDelQr: motivoDelQrSinVerificar(parametros),
+          ...(parametros.motivoSinQr ? { motivoSinQr: parametros.motivoSinQr } : {}),
+        }
+      : {}),
     entorno,
     parametros: {
       semilla: parametros.semilla,
@@ -938,6 +1063,8 @@ export function armarInforme(entrada) {
         : null,
     noLanzadas: k6.noLanzadas ?? 0,
     flujosConTope: k6.flujos ?? [],
+    qrFrenteAlMultiplicador: qrLimitado.length > 0 ? qrLimitado : null,
+    avisos,
     subidas: (k6.tramos ?? []).length > 0 ? k6.tramos : null,
     ipCompartida: Object.keys(k6.mismaIp ?? {}).length > 0 ? k6.mismaIp : null,
     verificacion: verificacion
@@ -957,7 +1084,7 @@ export function armarInforme(entrada) {
     '',
   );
   if (capacidadDelEstres) lineas.push(`**${capacidadDelEstres.titular}**`, '');
-  if (sinQr) lineas.push(`**${AVISO_DE_QR_NO_VERIFICADA}**`, '');
+  if (sinQr) lineas.push(`**${AVISO_DE_QR_NO_VERIFICADA}** Motivo: ${motivoDelQrSinVerificar(parametros)}.`, '');
   lineas.push('## Entorno', '');
   lineas.push(
     tabla(
@@ -1123,7 +1250,7 @@ export function armarInforme(entrada) {
             t.p95,
             t.p99,
             `${redondear(t.tasaDeInesperados * 100, 2)} %`,
-            `${t.muestrasInsuficientes ? `muestras insuficientes (menos de ${k6.muestrasMinimasPorTipoEnEscalon ?? MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON})` : siNo(t.cumple)}${e.noRepresentativo ? ' (no representativo: iteraciones sin lanzar)' : ''}`,
+            `${t.muestrasInsuficientes ? `muestras insuficientes (menos de ${k6.muestrasMinimasPorTipoEnEscalon ?? MUESTRAS_MINIMAS_POR_TIPO_EN_ESCALON})` : siNo(t.cumple)}${t.cortadoConPocasMuestras ? ' (k6 cortó con pocas muestras: excepción de DT-36, valor indicativo)' : ''}${e.noRepresentativo ? ' (no representativo: iteraciones sin lanzar)' : ''}`,
           ]),
         ),
       ),
@@ -1147,6 +1274,19 @@ export function armarInforme(entrada) {
         : 'Estos flujos tienen un tope (los alumnos por renovar y los de la franja se gastan) y terminaron antes de la ventana; desde entonces el resto de la carga siguió sola.',
       '',
       ...(filasDeFlujos.length === 0 ? [] : [tabla(['Flujo', 'Tramo', 'Duró'], filasDeFlujos), '']),
+    );
+  }
+  if (qrLimitado.length > 0) {
+    lineas.push(
+      '## El QR no se ejerció al multiplicador pedido',
+      '',
+      'El goteo de QR tiene un tope: cada alumno de la franja pico se escanea una sola vez al día (un segundo escaneo es un 409), así que el QR no crece con el multiplicador y, cuando el tope lo limita, **la meta del QR se midió con menos carga de la pedida**. Pedidos son los escaneos que pedía el multiplicador del tramo; hechos, los que se hicieron (los de tipo qr que k6 midió).',
+      '',
+      tabla(
+        ['Tramo', 'Pedidos', 'Hechos', 'Hechos sobre pedidos'],
+        qrLimitado.map((f) => [`×${f.multiplicador}`, f.pedidas, f.hechas, `${f.porcentaje} %`]),
+      ),
+      '',
     );
   }
   if ((k6.tramos ?? []).length > 0) {
@@ -1328,7 +1468,7 @@ export function armarInforme(entrada) {
         : 'Todas las metas del escenario se cumplen.'
       : 'Alguna meta del escenario no se cumple (ver el informe).';
   const titular = sinQr ? `${titularBase} ${AVISO_DE_QR_NO_VERIFICADA}` : titularBase;
-  return { json, markdown: `${lineas.join('\n').trimEnd()}\n`, hallazgos, codigo, titular };
+  return { json, markdown: `${lineas.join('\n').trimEnd()}\n`, hallazgos, codigo, titular, avisos };
 }
 
 /**

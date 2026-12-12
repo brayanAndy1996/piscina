@@ -141,6 +141,7 @@ function escribirInforme(carpeta, informe) {
     markdown: informe.markdown,
     hallazgos: informe.hallazgos,
     titular: informe.titular,
+    avisos: informe.avisos ?? [],
   };
 }
 
@@ -153,10 +154,11 @@ export async function principal(argv, env = process.env) {
       console.error('Indica la carpeta de la corrida: npm run carga:informe -- <carpeta>');
       return CODIGO_INVALIDA;
     }
-    const { codigo, hallazgos } = generarInforme(path.resolve(carpeta));
+    const { codigo, hallazgos, avisos } = generarInforme(path.resolve(carpeta));
     console.log(
       `Informe escrito en ${path.join(path.basename(path.resolve(carpeta)), 'informe.md')} (${hallazgos.length} hallazgo(s)).`,
     );
+    for (const aviso of avisos) console.log(`Aviso: ${aviso}`);
     return codigo;
   } catch (error) {
     const { mensaje, codigo } = mensajeYCodigo(error);

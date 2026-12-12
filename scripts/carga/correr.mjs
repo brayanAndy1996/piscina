@@ -23,7 +23,7 @@ import {
   enLima,
   horaParaSembrarYCorrerQr,
   MARGEN_DEL_QR_MINUTOS,
-  qrCabeEnLaFranja,
+  motivoDeCorridaSinQr,
 } from './lib/hora.mjs';
 import { CODIGO_INVALIDA } from './lib/informe.mjs';
 import { encontrarK6, mensajeDeInstalacion } from './lib/k6.mjs';
@@ -427,6 +427,16 @@ function marcarSiembraGastada(manifiesto, nombre) {
   fs.writeFileSync(path.join(CARPETA_DE_ESTADO, 'manifiesto.json'), JSON.stringify(manifiesto));
 }
 
+/** Lo que el lanzador dice en la consola cuando una corrida con QR opcional va sin QR: los tres motivos de DT-43 por separado. */
+export function textoDeLaCorridaSinQr(sinQr) {
+  const fin = 'esta corrida va sin el goteo de QR (la meta del QR no se verifica).';
+  if (sinQr.motivo === 'qr-de-hoy-gastado')
+    return `La siembra ya gastó el QR de hoy (los alumnos de la franja ya tienen su asistencia): ${fin} Siembra de nuevo para un QR.`;
+  if (sinQr.motivo === 'clase-sin-tiempo')
+    return `Hay una clase en curso, pero a la franja le quedan ${sinQr.minutosDeLaFranja} minutos y la corrida necesita ${sinQr.minutosNecesarios} (su duración más ${MARGEN_DEL_QR_MINUTOS} de margen): ${fin}`;
+  return `No hay una clase en curso (la de la franja sembrada): ${fin}`;
+}
+
 /** El código de k6 que significa "umbrales sin cumplir" (99); todo lo demás distinto de 0 es una corrida inválida. */
 const CODIGO_DE_K6_UMBRALES = 99;
 
@@ -526,22 +536,16 @@ export async function principal(argv, env = process.env, opciones = {}) {
     // Los escenarios con QR opcional (subidas, mixto) lo usan solo si hay una clase en curso con tiempo para toda la corrida (su duración más un margen);
     // si no, corren sin QR y el informe lo dice (DT-43). Con la clase ya terminada, cada escaneo sería un 409 barato que falsea la comparación.
     let qrDisponible = escenario.usaQr === true;
+    let sinQr = null;
     if (escenario.qrOpcional) {
       const franja = manifiesto.franjaPico ? comprobarFranjaPico(new Date(), manifiesto.franjaPico) : { ok: false };
       const hoy = enLima(new Date()).fecha;
       const gastado = values['sin-sembrar'] && manifiesto.ultimaCorridaConQr === hoy;
       const duracion = duracionDeLaCorridaMinutos(nombre, minutos);
-      const cabe = franja.ok === true && qrCabeEnLaFranja(franja.minutosRestantes, duracion);
-      qrDisponible = franja.ok === true && !gastado && cabe;
+      sinQr = motivoDeCorridaSinQr(new Date(), manifiesto.franjaPico, { gastado, duracionDeLaCorrida: duracion });
+      qrDisponible = sinQr === null;
       if (qrDisponible) minutosDisponibles = franja.minutosRestantes;
-      else if (franja.ok === true && !gastado && !cabe)
-        registrar(
-          `A la franja le quedan ${Math.floor(franja.minutosRestantes)} minutos y la corrida dura ${Math.ceil(duracion)} (más ${MARGEN_DEL_QR_MINUTOS} de margen): esta corrida va sin el goteo de QR.`,
-        );
-      else
-        registrar(
-          'No hay una clase en curso con tiempo (o la siembra ya gastó el QR de hoy): esta corrida va sin el goteo de QR.',
-        );
+      else registrar(textoDeLaCorridaSinQr(sinQr));
     }
     if (escenario.usaQr) {
       const hoy = enLima(new Date()).fecha;
@@ -574,6 +578,14 @@ export async function principal(argv, env = process.env, opciones = {}) {
       usaSubidas: escenario.usaSubidas === true,
       minutos: escenario.minutos === undefined ? null : minutos,
       qr: qrDisponible,
+      // Si la corrida va sin QR, por qué (sin clase en curso, clase sin tiempo suficiente o QR de hoy gastado): el informe lo dice (DT-43).
+      ...(sinQr
+        ? {
+            motivoSinQr: sinQr.motivo,
+            minutosDeLaFranja: sinQr.minutosDeLaFranja,
+            minutosNecesariosDelQr: sinQr.minutosNecesarios,
+          }
+        : {}),
       entorno: {
         sistema: `${os.type()} ${os.release()}`,
         arquitectura: os.arch(),
@@ -723,10 +735,12 @@ export async function principal(argv, env = process.env, opciones = {}) {
       }
     }
 
-    const { codigo, hallazgos, titular } = generarInforme(carpeta);
+    const { codigo, hallazgos, titular, avisos } = generarInforme(carpeta);
     registrar(
       `Informe: ${path.join('resultados-carga', path.basename(carpeta), 'informe.md')} (${hallazgos.length} hallazgo(s)).`,
     );
+    // Lo que el informe avisa (muestras insuficientes, excepción de DT-36, QR por debajo del multiplicador) también sale en la consola.
+    for (const aviso of avisos ?? []) registrar(`Aviso: ${aviso}`);
     registrar(
       titular ??
         (codigo === 0

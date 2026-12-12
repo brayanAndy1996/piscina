@@ -154,6 +154,39 @@ export function qrCabeEnLaFranja(minutosRestantes, duracionDeLaCorrida) {
   return minutosRestantes >= duracionDeLaCorrida + MARGEN_DEL_QR_MINUTOS;
 }
 
+/** Por qué una corrida de un escenario con QR opcional va sin QR (DT-43): son tres casos distintos y el informe los dice por separado. */
+export const MOTIVOS_SIN_QR = Object.freeze(['sin-clase-en-curso', 'clase-sin-tiempo', 'qr-de-hoy-gastado']);
+
+/**
+ * El motivo por el que un escenario con QR opcional corre sin QR, o `null` si lleva QR (el mismo criterio que `qrDisponible` del lanzador:
+ * franja sembrada en curso, QR de hoy sin gastar y tiempo para toda la corrida). Se comprueba en este orden:
+ * 1. `sin-clase-en-curso`: ahora no hay una clase en curso en Lima, o la que hay no es la franja pico sembrada (sin ella no hay alumnos de la franja que escanear).
+ * 2. `qr-de-hoy-gastado`: hay clase, pero la siembra ya usó el QR de hoy (`--sin-sembrar` tras un escenario de QR): los alumnos ya tienen su asistencia.
+ * 3. `clase-sin-tiempo`: hay clase y el QR está sin gastar, pero a la franja le quedan menos minutos de los que pide la corrida (DT-45: su duración más
+ *    `MARGEN_DEL_QR_MINUTOS`, y nunca menos de `MINUTOS_MINIMOS_DE_FRANJA`).
+ * @param {Date} instante
+ * @param {{ diaSemana: number, hora: number, fecha: string } | null | undefined} franjaPico la franja que dejó la siembra
+ * @param {{ gastado: boolean, duracionDeLaCorrida: number }} datos `duracionDeLaCorrida` en minutos (`duracionDeLaCorridaMinutos`)
+ * @returns {null | { motivo: string, minutosDeLaFranja?: number, minutosNecesarios?: number }}
+ */
+export function motivoDeCorridaSinQr(instante, franjaPico, { gastado, duracionDeLaCorrida }) {
+  const enCurso = franjaPico ? franjaEnCurso(instante) : null;
+  const esLaSembrada = enCurso !== null && enCurso.fecha === franjaPico.fecha && enCurso.hora === franjaPico.hora;
+  if (!esLaSembrada) return { motivo: 'sin-clase-en-curso' };
+  if (gastado) return { motivo: 'qr-de-hoy-gastado' };
+  if (
+    enCurso.minutosRestantes < MINUTOS_MINIMOS_DE_FRANJA ||
+    !qrCabeEnLaFranja(enCurso.minutosRestantes, duracionDeLaCorrida)
+  ) {
+    return {
+      motivo: 'clase-sin-tiempo',
+      minutosDeLaFranja: Math.floor(enCurso.minutosRestantes),
+      minutosNecesarios: Math.ceil(Math.max(MINUTOS_MINIMOS_DE_FRANJA, duracionDeLaCorrida + MARGEN_DEL_QR_MINUTOS)),
+    };
+  }
+  return null;
+}
+
 /**
  * Casos límite de los escenarios que usan la caja: la medianoche y el fin de mes de Lima.
  * @returns {{ ok: true } | { ok: false, mensaje: string }}

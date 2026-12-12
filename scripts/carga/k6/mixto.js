@@ -22,7 +22,7 @@ import {
   umbralesDeObservacionDelEstres,
   umbralesDeRutas,
 } from './lib/metas.js';
-import { parte } from './lib/reparto.js';
+import { iteracionesPedidas, parte } from './lib/reparto.js';
 import { mapaDeResumen, ESTADISTICAS } from './lib/resumen.js';
 import { iniciarSesion, sesionDelUsuarioVirtual } from './lib/sesion.js';
 import { alAzar, BASE, ESCENARIO, intercalar, llegadas, MINUTOS, MULTIPLICADOR } from './lib/comun.js';
@@ -88,6 +88,8 @@ const paraPaneles = intercalar(
 const entrenadores = intercalar(
   Object.fromEntries(meta.academias.map((a) => [a.nombreCorto, a.entrenadores.slice(0, 3)])),
 );
+// Los eventos por hora pico del goteo de QR: toda la franja pico, 6 veces en la hora comprimida de 10 minutos (el tope, uno por alumno, lo limita).
+const EVENTOS_POR_HORA_DEL_QR = franja.length * (60 / MINUTOS_DE_LA_HORA);
 const academiasPorTamano = intercalar(
   Object.fromEntries(
     meta.academias.map((a) => [a.nombreCorto, new Array(Math.max(1, a.entrenadores.length)).fill(a.nombreCorto)]),
@@ -143,7 +145,7 @@ function escenarios() {
       vusMaximos: VUS_DE_SUBIDAS,
     });
     if (QR_DISPONIBLE && franja.length > 0) {
-      todos[`qr_${t.nombre}`] = llegadas('escanearUno', franja.length * (60 / MINUTOS_DE_LA_HORA), {
+      todos[`qr_${t.nombre}`] = llegadas('escanearUno', EVENTOS_POR_HORA_DEL_QR, {
         ...comunes(),
         tope: parte(franja, i, TRAMOS.length).length,
         vusPrevistos: 10,
@@ -352,7 +354,23 @@ function flujosConTope() {
       const escenario = ESCENARIOS[`${flujo}_${t.nombre}`];
       if (!escenario) continue;
       const segundos = Number(String(escenario.duration).replace('s', ''));
-      flujos.push({ flujo, escalon: t.nombre, segundos, ventana: t.ventana, terminaAntes: segundos < t.ventana });
+      // `pedidas` es lo que pide el multiplicador del tramo y `lanzadas`, lo que el tope deja hacer (`rate` es el total de iteraciones del escenario): si el tope
+      // lo limita, el flujo no se ejerce al multiplicador pedido y el informe lo dice (por ejemplo, el QR, con un solo escaneo por alumno de la franja).
+      const eventosPorHora = flujo === 'qr' ? EVENTOS_POR_HORA_DEL_QR : POR_HORA[flujo];
+      const pedidas = iteracionesPedidas(eventosPorHora, {
+        multiplicador: t.m,
+        minutosDeLaHora: MINUTOS_DE_LA_HORA,
+        ventana: t.ventana,
+      });
+      flujos.push({
+        flujo,
+        escalon: t.nombre,
+        segundos,
+        ventana: t.ventana,
+        terminaAntes: segundos < t.ventana,
+        pedidas,
+        lanzadas: Math.min(pedidas, escenario.rate),
+      });
     }
   }
   return flujos;
