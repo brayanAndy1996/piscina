@@ -10,7 +10,10 @@ import {
   cpuPorPeticionMs,
   demandaPorSegundo,
   dimensionar,
+  CAPACIDAD_MINIMA_DEL_ESTRES,
+  cumpleElMargenDeCapacidad,
   FACTOR_DE_DEMANDA,
+  MARGEN_MINIMO_DE_CAPACIDAD,
   ramComercial,
   seccionDeDimensionamiento,
   tamanoDeLaBaseDe12Meses,
@@ -79,10 +82,25 @@ describe('dimensionar', () => {
     expect(r.perfiles.recomendado.margenReal).toBeGreaterThanOrEqual(5);
   });
 
-  it('compara la capacidad del estrés con ×5', () => {
+  it('compara la capacidad del estrés con el margen del plan: capacidad ÷ demanda ×3 ≥ 5 (×15 del perfil)', () => {
     expect(r.cumpleX5).toBe(true);
     expect(dimensionar({ ...entrada, estres: { capacidad: 3 } }).cumpleX5).toBe(false);
     expect(dimensionar({ ...entrada, estres: { capacidad: null } }).cumpleX5).toBe(false);
+    // La lectura laxa (capacidad ≥ ×5 del perfil) ya no vale: ×10 es 3,3 veces la demanda ×3.
+    expect(dimensionar({ ...entrada, estres: { capacidad: 5 } }).cumpleX5).toBe(false);
+    expect(dimensionar({ ...entrada, estres: { capacidad: 10 } }).cumpleX5).toBe(false);
+    expect(dimensionar({ ...entrada, estres: { capacidad: 14 } }).cumpleX5).toBe(false);
+    expect(dimensionar({ ...entrada, estres: { capacidad: 15 } }).cumpleX5).toBe(true);
+    expect(dimensionar({ ...entrada, estres: { capacidad: 40 } }).cumpleX5).toBe(true);
+  });
+
+  it('cumpleElMargenDeCapacidad: 5 veces la demanda ×3, o sea ×15 del perfil', () => {
+    expect(MARGEN_MINIMO_DE_CAPACIDAD).toBe(5);
+    expect(CAPACIDAD_MINIMA_DEL_ESTRES).toBe(15);
+    expect(cumpleElMargenDeCapacidad(15)).toBe(true);
+    expect(cumpleElMargenDeCapacidad(10)).toBe(false);
+    expect(cumpleElMargenDeCapacidad(null)).toBe(false);
+    expect(cumpleElMargenDeCapacidad(undefined)).toBe(false);
   });
 });
 
@@ -96,9 +114,15 @@ describe('seccionDeDimensionamiento', () => {
     expect(texto).toContain('×20 del perfil');
   });
 
-  it('avisa si el estrés no llegó a ×5', () => {
-    const texto = seccionDeDimensionamiento(dimensionar({ ...entrada, estres: { capacidad: 3 } }));
-    expect(texto).toContain('no llega a ×5');
+  it('avisa si el estrés no llegó a 5 veces la demanda ×3 (×15 del perfil), también con ×10, que cumplía la lectura laxa', () => {
+    for (const capacidad of [3, 10]) {
+      const texto = seccionDeDimensionamiento(dimensionar({ ...entrada, estres: { capacidad } }));
+      expect(texto).toContain('no llega a 5 veces la demanda ×3 (×15 del perfil)');
+      expect(texto).toContain('no validado por la medición');
+    }
+    const bien = seccionDeDimensionamiento(dimensionar({ ...entrada, estres: { capacidad: 40 } }));
+    expect(bien).toContain('13.3 veces la demanda ×3');
+    expect(bien).toContain('el perfil recomendado está respaldado por la medición');
   });
 });
 

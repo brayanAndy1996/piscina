@@ -3,6 +3,13 @@
 // salida. El informe no lleva el nombre del equipo ni del usuario, rutas absolutas, IPs, DNIs, tokens, nombres de personas ni URLs
 // (`datosProhibidos` lo comprueba antes de escribirlo).
 
+import {
+  CAPACIDAD_MINIMA_DEL_ESTRES,
+  cumpleElMargenDeCapacidad,
+  FACTOR_DE_DEMANDA,
+  MARGEN_MINIMO_DE_CAPACIDAD,
+} from './dimensionamiento.mjs';
+
 /** Códigos de salida de `carga:correr` (criterio 28). */
 export const CODIGO_CUMPLE = 0;
 export const CODIGO_NO_CUMPLE = 1;
@@ -343,12 +350,9 @@ export function comandoParaReproducir(parametros) {
   return partes.join(' ');
 }
 
-/** Cuántas veces el perfil de la hora pico (P-3) es la demanda con que se dimensiona: ráfagas y crecimiento (×3). */
-export const FACTOR_DE_DEMANDA = 3;
-
 /**
  * La capacidad medida en el estrés, dicha explícitamente (puro): el último escalón que cumple, el primero que rompe con qué meta y qué valor, cuántas veces
- * la demanda ×3 es esa capacidad y si cumple el criterio de al menos ×5. El escalón que rompe es un dato de capacidad, no un «todo cumple».
+ * la demanda ×3 es esa capacidad y si cumple el criterio (al menos 5 veces esa demanda: ×15 del perfil). El escalón que rompe es un dato de capacidad, no un «todo cumple».
  * @param {{ capacidad: number | null, primeroQueRompe: number | null, causasDeLaRotura?: string[], limitadaPorElArnes?: boolean,
  *   escalones?: Array<{ multiplicador: number, noLanzadas?: number }> }} k6
  * @returns {{ capacidad: number | null, primeroQueRompe: number | null, causas: string[], vecesLaDemanda: number | null, cumpleX5: boolean,
@@ -359,9 +363,9 @@ export function describirCapacidad(k6) {
   const primeroQueRompe = k6.primeroQueRompe ?? null;
   const causas = k6.causasDeLaRotura ?? [];
   const limitadaPorElArnes = k6.limitadaPorElArnes === true;
-  const minima = METAS_DE_CAPACIDAD.minimaDelEstres;
+  // El plan pide capacidad ÷ demanda ×3 ≥ 5 (no «al menos ×5 del perfil», que sería una lectura más laxa): ×15 del perfil.
   const vecesLaDemanda = capacidad === null ? null : redondear(capacidad / FACTOR_DE_DEMANDA, 1);
-  const cumpleX5 = capacidad !== null && capacidad >= minima;
+  const cumpleX5 = cumpleElMargenDeCapacidad(capacidad);
   const lineas = [];
   lineas.push(
     capacidad === null
@@ -380,8 +384,8 @@ export function describirCapacidad(k6) {
   }
   lineas.push(
     cumpleX5
-      ? `Cumple el criterio de capacidad: al menos ×${minima} del perfil.`
-      : `**No cumple** el criterio de capacidad: se pide al menos ×${minima} del perfil.`,
+      ? `Cumple el criterio de capacidad: al menos ${MARGEN_MINIMO_DE_CAPACIDAD} veces la demanda ×${FACTOR_DE_DEMANDA} (×${CAPACIDAD_MINIMA_DEL_ESTRES} del perfil).`
+      : `**No cumple** el criterio de capacidad: se pide al menos ${MARGEN_MINIMO_DE_CAPACIDAD} veces la demanda ×${FACTOR_DE_DEMANDA} (×${CAPACIDAD_MINIMA_DEL_ESTRES} del perfil).`,
   );
   if (limitadaPorElArnes) {
     const sinLanzar = (k6.escalones ?? []).find((e) => (e.noLanzadas ?? 0) > 0 && e.multiplicador !== primeroQueRompe);
@@ -402,14 +406,20 @@ export function describirCapacidad(k6) {
     `Capacidad medida: ${capacidad === null ? 'menor que ×1' : `×${capacidad}`}; ` +
     `${primeroQueRompe === null ? 'ningún escalón rompió una meta' : `rompe en ×${primeroQueRompe}${causas.length > 0 ? ` (${causas[0]})` : ''}`}; ` +
     `${vecesLaDemanda === null ? 'sin cifra sobre la demanda ×3' : `${vecesLaDemanda} veces la demanda ×${FACTOR_DE_DEMANDA}`}; ` +
-    `${cumpleX5 ? `cumple` : `no cumple`} el criterio de al menos ×${minima}.`;
+    `${cumpleX5 ? `cumple` : `no cumple`} el criterio de al menos ${MARGEN_MINIMO_DE_CAPACIDAD} veces la demanda ×${FACTOR_DE_DEMANDA} (×${CAPACIDAD_MINIMA_DEL_ESTRES} del perfil).`;
   return { capacidad, primeroQueRompe, causas, vecesLaDemanda, cumpleX5, limitadaPorElArnes, lineas, titular };
 }
 
 const GRAVEDADES = ['crítica', 'alta', 'media', 'baja'];
 
-/** La capacidad que se pide al servidor recomendado (spec 026, «Metas»): al menos ×5 del perfil. */
-export const METAS_DE_CAPACIDAD = { minimaDelEstres: 5 };
+/**
+ * La capacidad que se pide al servidor recomendado (spec 026, «Metas», y plan, «Dimensionamiento»): capacidad ÷ demanda ×3 ≥ 5, o sea, al menos ×15 del perfil
+ * en el estrés. `margenSobreLaDemanda` es el 5 y `minimaDelEstres`, los ×15 del perfil.
+ */
+export const METAS_DE_CAPACIDAD = {
+  margenSobreLaDemanda: MARGEN_MINIMO_DE_CAPACIDAD,
+  minimaDelEstres: CAPACIDAD_MINIMA_DEL_ESTRES,
+};
 
 /**
  * Los hallazgos H-n (criterio 52): una meta incumplida, un error inesperado o un límite que el perfil supera.
@@ -553,14 +563,14 @@ export function hallazgosDe(entrada) {
   }
   if (esEstres && (k6.escalones ?? []).length > 0) {
     const capacidad = k6.capacidad ?? 0;
-    if (capacidad < METAS_DE_CAPACIDAD.minimaDelEstres) {
+    if (!cumpleElMargenDeCapacidad(k6.capacidad)) {
       agregar(
-        'Capacidad por debajo de ×5 del perfil',
+        `Capacidad por debajo de ${MARGEN_MINIMO_DE_CAPACIDAD} veces la demanda ×${FACTOR_DE_DEMANDA}`,
         capacidad === 0 ? 'alta' : 'media',
         k6.capacidad === null
           ? 'ni el primer escalón (×1) cumple todas las metas'
-          : `el último escalón que cumple todas las metas es ×${capacidad}`,
-        `≥ ×${METAS_DE_CAPACIDAD.minimaDelEstres}`,
+          : `el último escalón que cumple todas las metas es ×${capacidad} (${redondear(capacidad / FACTOR_DE_DEMANDA, 1)} veces la demanda ×${FACTOR_DE_DEMANDA})`,
+        `≥ ${MARGEN_MINIMO_DE_CAPACIDAD} veces la demanda ×${FACTOR_DE_DEMANDA} (≥ ×${METAS_DE_CAPACIDAD.minimaDelEstres} del perfil)`,
         `El primer escalón que rompe una meta es ×${k6.primeroQueRompe}: ver el tipo y la meta en la tabla de capacidad, y el CPU y las conexiones de ese tramo.`,
       );
     }
@@ -573,9 +583,13 @@ export function hallazgosDe(entrada) {
     const f4 = mismaIp['4'] ?? {};
     const total1 = Object.values(f1).reduce((a, b) => a + b, 0);
     if ((f1['429'] ?? 0) > 0) {
+      // Alta (confirmada por el orquestador el 12/12/2026, H-5): detrás del proxy del hosting toda la instalación compartiría el límite de 10 ingresos por minuto.
+      // No cuenta para el código de salida: es un límite conocido y ya a cargo de la historia 027 (`trust proxy`), que el escenario mide a propósito (el criterio 36
+      // lo pide como «hallazgo de uso, no como error de la API» y el 52, «nada se corrige dentro de la 026»). Con el 1, cada corrida de `misma-ip` fallaría hasta
+      // que la 027 se una y taparía un cambio real de las metas. Aparece siempre en el informe, con su gravedad.
       agregar(
         'Una sola IP no admite el ingreso de una academia entera (hallazgo de uso)',
-        'media',
+        'alta',
         `con una IP pasan ${f1['200'] ?? 0} de ${total1} ingresos en un minuto (el resto recibe 429) y con \`X-Forwarded-For\` distintos pasan ${f2['200'] ?? 0}: la cabecera no cambia la IP que cuenta; los envíos del formulario público pasan ${f3['400'] ?? 0} por hora (límite 10) y las lecturas públicas ${f4['200'] ?? 0} por minuto (límite 60)`,
         'el perfil (30 alumnos de una academia entran en un minuto, todos por el mismo wifi o detrás del proxy del hosting) debería pasar',
         'Es el límite por IP de `@nestjs/throttler` sin `trust proxy`: detrás del proxy del hosting todos los clientes comparten una sola IP. No es un error de la API: se decide con el hosting (`trust proxy`) y, si hace falta, con un límite más alto por academia; no se arregla en esta historia.',
@@ -1133,6 +1147,9 @@ export function armarInforme(entrada) {
       `- Escenario: ${parametros.escenario}.`,
       `- Medido: ${h.medido}. Meta: ${h.meta}.`,
       `- Causa probable: ${h.causaProbable}`,
+      ...(h.cuentaParaElCodigo
+        ? []
+        : ['- No cuenta para el código de salida: es un dato orientativo o un límite conocido.']),
       `- Cómo reproducirlo: \`${h.reproducir}\``,
       '',
     );

@@ -13,7 +13,11 @@ import {
 } from '../../carga/k6/lib/escalones.js';
 import { avisosDeLasCorridas, problemasDeLasCorridas } from '../../carga/lib/dimensionamiento.mjs';
 import { MARGEN_DEL_QR_MINUTOS, qrCabeEnLaFranja } from '../../carga/lib/hora.mjs';
-import { duracionDeLaCorridaMinutos, ESCALONES_DEL_ESTRES, TRAMOS_DE_SUBIDAS } from '../../carga/lib/perfiles.mjs';
+import {
+  duracionDeLaCorridaMinutos,
+  NUMERO_DE_ESCALONES_DEL_ESTRES,
+  TRAMOS_DE_SUBIDAS,
+} from '../../carga/lib/perfiles.mjs';
 
 const carpetaDeScripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'carga');
 const leer = (...partes) => fs.readFileSync(path.join(carpetaDeScripts, ...partes), 'utf8');
@@ -68,7 +72,7 @@ describe('el QR solo con clase para toda la corrida (A2)', () => {
   it('la duración de cada escenario es la de su script de k6', () => {
     // subidas: 13 tramos de floor(1440 / 13) = 110 s (23,8 min); el estrés, 8 escalones de `--minutos` cada uno.
     expect(TRAMOS_DE_SUBIDAS).toBe(13);
-    expect(ESCALONES_DEL_ESTRES).toBe(8);
+    expect(NUMERO_DE_ESCALONES_DEL_ESTRES).toBe(8);
     expect(duracionDeLaCorridaMinutos('subidas', 24)).toBeCloseTo(23.83, 2);
     expect(duracionDeLaCorridaMinutos('subidas', 1)).toBeCloseTo((20 * 13) / 60, 5);
     expect(duracionDeLaCorridaMinutos('estres', 2)).toBe(16);
@@ -82,7 +86,7 @@ describe('el QR solo con clase para toda la corrida (A2)', () => {
     const imagenes = /const IMAGENES = \[([^\]]+)\];/.exec(subidas)[1].split(',').length;
     expect(1 + vusPorTramo * imagenes).toBe(TRAMOS_DE_SUBIDAS);
     const escalones = /const ESCALONES_DEL_ESTRES = \[([\d, ]+)\];/.exec(leer('k6', 'mixto.js'))[1].split(',').length;
-    expect(escalones).toBe(ESCALONES_DEL_ESTRES);
+    expect(escalones).toBe(NUMERO_DE_ESCALONES_DEL_ESTRES);
   });
 
   it('subidas.js espera solo 201 en el goteo de QR; escaneo.js acepta 201 y 409 si no se le pide otra cosa', () => {

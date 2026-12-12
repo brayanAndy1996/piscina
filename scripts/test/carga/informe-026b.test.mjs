@@ -152,7 +152,7 @@ describe('hallazgos de la 026b', () => {
     expect(hallazgos[0].cuentaParaElCodigo).toBe(false);
   });
 
-  it('el estrés no da hallazgos de latencia ni de 5xx, pero sí si la capacidad no llega a ×5', () => {
+  it('el estrés no da hallazgos de latencia ni de 5xx, pero sí si la capacidad no llega a 5 veces la demanda ×3', () => {
     const peticion = {
       tipo: 'lectura',
       cumpleP95: false,
@@ -170,7 +170,7 @@ describe('hallazgos de la 026b', () => {
         { ...parametrosBase, escenario: 'estres' },
       ),
     );
-    expect(hallazgos.map((h) => h.titulo)).toEqual(['Capacidad por debajo de ×5 del perfil']);
+    expect(hallazgos.map((h) => h.titulo)).toEqual(['Capacidad por debajo de 5 veces la demanda ×3']);
     const bien = hallazgosDe(
       entrada(
         { escalones: [{ multiplicador: 1 }], capacidad: 20, primeroQueRompe: 40 },
@@ -178,6 +178,16 @@ describe('hallazgos de la 026b', () => {
       ),
     );
     expect(bien).toEqual([]);
+    // ×10 cumplía la lectura laxa (≥ ×5 del perfil) pero es 3,3 veces la demanda ×3: no llega al margen del plan.
+    const diez = hallazgosDe(
+      entrada(
+        { escalones: [{ multiplicador: 1 }], capacidad: 10, primeroQueRompe: 20 },
+        { ...parametrosBase, escenario: 'estres' },
+      ),
+    );
+    expect(diez).toHaveLength(1);
+    expect(diez[0].medido).toContain('3.3 veces la demanda ×3');
+    expect(diez[0].meta).toContain('×15 del perfil');
   });
 
   it('subidas: marca si el ingreso con 8 subidas pasa de 2 veces su p99 sin subidas', () => {
@@ -422,7 +432,7 @@ describe('la capacidad del estrés dicha explícitamente', () => {
     expect(texto).toContain('p95 de lectura: 900 ms (meta ≤ 500 ms)');
     expect(texto).toContain('p99 de lectura: 2000 ms (meta ≤ 1500 ms)');
     expect(texto).toContain('6.7 veces');
-    expect(texto).toContain('al menos ×5');
+    expect(texto).toContain('al menos 5 veces la demanda ×3 (×15 del perfil)');
   });
 
   it('el informe del estrés no dice «todas las metas se cumplen» aunque no haya hallazgos: dice la capacidad', () => {
@@ -440,14 +450,14 @@ describe('la capacidad del estrés dicha explícitamente', () => {
     expect(informe.markdown).toContain('Capacidad medida: ×20; rompe en ×40');
     expect(informe.markdown).toContain('dato de capacidad, no un fallo');
     expect(informe.titular).toContain('Capacidad medida: ×20');
-    expect(informe.titular).toContain('cumple el criterio de al menos ×5');
+    expect(informe.titular).toContain('cumple el criterio de al menos 5 veces la demanda ×3 (×15 del perfil)');
     expect(informe.json.capacidad.primeroQueRompe).toBe(40);
     expect(informe.json.capacidad.cumpleX5).toBe(true);
     expect(informe.json.capacidad.causasDeLaRotura.length).toBeGreaterThan(0);
     expect(informe.json.veredictoDeCapacidad).toContain('×20');
   });
 
-  it('si la capacidad no llega a ×5 lo dice y da el hallazgo', () => {
+  it('si la capacidad no llega a 5 veces la demanda ×3 lo dice y da el hallazgo, también con ×10', () => {
     const k6 = resumirK6(resumen(escalones([1, 100, 200], [3, 200, 300], [5, 900, 2000])), metas);
     const c = describirCapacidad(k6);
     expect(c.cumpleX5).toBe(false);
@@ -457,7 +467,19 @@ describe('la capacidad del estrés dicha explícitamente', () => {
       metas,
       parametros: { ...parametrosBase, escenario: 'estres' },
     });
-    expect(hallazgos.map((h) => h.titulo)).toContain('Capacidad por debajo de ×5 del perfil');
+    expect(hallazgos.map((h) => h.titulo)).toContain('Capacidad por debajo de 5 veces la demanda ×3');
+    // La capacidad de 2 núcleos de la 026b (×10, 3,3 veces la demanda) no cumple; la de 4 núcleos (×40, 13,3 veces) sí.
+    const dos = describirCapacidad(
+      resumirK6(resumen(escalones([1, 100, 200], [10, 300, 400], [20, 900, 2000])), metas),
+    );
+    expect(dos.capacidad).toBe(10);
+    expect(dos.vecesLaDemanda).toBeCloseTo(3.3, 1);
+    expect(dos.cumpleX5).toBe(false);
+    const cuatro = describirCapacidad(
+      resumirK6(resumen(escalones([1, 100, 200], [40, 300, 400], [80, 900, 2000])), metas),
+    );
+    expect(cuatro.vecesLaDemanda).toBeCloseTo(13.3, 1);
+    expect(cuatro.cumpleX5).toBe(true);
   });
 
   it('un escalón que cumple pero dejó iteraciones sin lanzar no es representativo: la capacidad se queda en el anterior y es un hallazgo del arnés', () => {

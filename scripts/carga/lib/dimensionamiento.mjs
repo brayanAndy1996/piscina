@@ -17,6 +17,23 @@ export const ANIOS_PREVISTOS = 3;
 export const HOLGURA_DEL_DISCO = 2;
 /** El factor de la demanda de la hora pico para ráfagas y crecimiento. */
 export const FACTOR_DE_DEMANDA = 3;
+/**
+ * El margen que se pide a la capacidad medida en el estrés (plan de la 026, «Dimensionamiento»: capacidad ÷ demanda ×3 ≥ 5). La capacidad del estrés se da en
+ * veces el perfil ×1; la demanda con que se dimensiona es ×3, así que hace falta una capacidad de al menos ×15 del perfil. La lectura «5 veces la carga ×1»
+ * (capacidad ≥ ×5) era más laxa y no es la del plan.
+ */
+export const MARGEN_MINIMO_DE_CAPACIDAD = 5;
+/** La capacidad mínima del estrés, en veces el perfil ×1: el margen por la demanda ×3 (×15). */
+export const CAPACIDAD_MINIMA_DEL_ESTRES = MARGEN_MINIMO_DE_CAPACIDAD * FACTOR_DE_DEMANDA;
+
+/**
+ * ¿La capacidad medida (el último escalón del estrés que cumple, en veces el perfil ×1) es al menos 5 veces la demanda ×3? `null` (ni el primer escalón
+ * cumple) no cumple.
+ * @param {number | null | undefined} capacidad
+ */
+export function cumpleElMargenDeCapacidad(capacidad) {
+  return typeof capacidad === 'number' && capacidad / FACTOR_DE_DEMANDA >= MARGEN_MINIMO_DE_CAPACIDAD;
+}
 /** Los minutos en que las corridas comprimen la hora pico del perfil (`mixto.js`): las peticiones por segundo medidas son las de una hora de 10 minutos. */
 export const MINUTOS_DE_LA_HORA_COMPRIMIDA = 10;
 
@@ -212,12 +229,12 @@ export function dimensionar(entrada) {
     };
   }
   const capacidad = entrada.estres.capacidad;
-  const cumpleX5 = capacidad !== null && capacidad >= 5;
-  // Si el estrés no llegó a ×5, el perfil recomendado no está respaldado por la medición: el perfil lo dice.
+  const cumpleX5 = cumpleElMargenDeCapacidad(capacidad);
+  // Si la capacidad del estrés no llega a 5 veces la demanda ×3 (×15 del perfil), el perfil recomendado no está respaldado por la medición: el perfil lo dice.
   perfiles.recomendado.validadoPorElEstres = cumpleX5;
   perfiles.recomendado.nota = cumpleX5
     ? null
-    : `no validado por la medición: el estrés llegó a ${capacidad === null ? 'menos de ×1' : `×${capacidad}`} y se pide al menos ×5; con este margen se debe repetir el estrés en un equipo con más CPU`;
+    : `no validado por la medición: el estrés llegó a ${capacidad === null ? 'menos de ×1' : `×${capacidad} (${redondear(capacidad / FACTOR_DE_DEMANDA, 1)} veces la demanda ×${FACTOR_DE_DEMANDA})`} y se pide al menos ${MARGEN_MINIMO_DE_CAPACIDAD} veces la demanda ×${FACTOR_DE_DEMANDA} (×${CAPACIDAD_MINIMA_DEL_ESTRES} del perfil); con este margen se debe repetir el estrés en un equipo con más CPU`;
   return {
     demandaPorSegundo: redondear(demanda, 2),
     minutosDeLaHora: minutosComprimidos,
@@ -293,8 +310,8 @@ export function seccionDeDimensionamiento(resultado) {
     ),
     '',
     resultado.cumpleX5
-      ? 'La capacidad medida en el estrés llega al menos a ×5 del perfil: el perfil recomendado está respaldado por la medición.'
-      : `La capacidad medida en el estrés no llega a ×5 del perfil: el perfil recomendado queda **${recomendado.nota ?? 'no validado por la medición'}**; debe tener más CPU que el equipo de la medición.`,
+      ? `La capacidad medida en el estrés (×${resultado.capacidadMedida} del perfil) es ${resultado.capacidadSobreLaDemanda} veces la demanda ×${FACTOR_DE_DEMANDA}, al menos las ${MARGEN_MINIMO_DE_CAPACIDAD} veces que pide el plan (×${CAPACIDAD_MINIMA_DEL_ESTRES} del perfil): el perfil recomendado está respaldado por la medición.`
+      : `La capacidad medida en el estrés no llega a ${MARGEN_MINIMO_DE_CAPACIDAD} veces la demanda ×${FACTOR_DE_DEMANDA} (×${CAPACIDAD_MINIMA_DEL_ESTRES} del perfil): el perfil recomendado queda **${recomendado.nota ?? 'no validado por la medición'}**; debe tener más CPU que el equipo de la medición.`,
     '',
   ];
   return lineas.join('\n');

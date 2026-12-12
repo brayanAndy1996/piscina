@@ -1,6 +1,8 @@
 // Los escenarios que el lanzador conoce (spec 026, tabla «Escenarios y perfiles»). Cada uno dice qué script de k6 lo corre y qué necesita:
 // QR (hora de clase), caja (medianoche y fin de mes), muchas IPs (rango de loopback), imágenes de prueba o una duración propia.
 
+import { ESCALONES_DEL_ESTRES } from './corte.mjs';
+
 /**
  * @typedef {{
  *   archivo: string,
@@ -269,7 +271,8 @@ export function buscarEscenario(nombre) {
 
 /** Los tramos de `subidas.js` (uno sin subidas y 1, 4, 8 y 16 a la vez de cada una de las 3 imágenes) y los escalones de `mixto.js` en el estrés. */
 export const TRAMOS_DE_SUBIDAS = 13;
-export const ESCALONES_DEL_ESTRES = 8;
+/** Cuántos escalones tiene el estrés: los de la lista `ESCALONES_DEL_ESTRES` de `corte.mjs` (la misma de `k6/mixto.js`, que una prueba compara). */
+export const NUMERO_DE_ESCALONES_DEL_ESTRES = ESCALONES_DEL_ESTRES.length;
 
 /**
  * Cuánto dura la corrida de k6 de un escenario, en minutos (sin el `setup` ni el `teardown`): lo que tiene que caber en la franja de clase para que el goteo
@@ -279,7 +282,7 @@ export const ESCALONES_DEL_ESTRES = 8;
  * @param {number} minutos
  */
 export function duracionDeLaCorridaMinutos(nombre, minutos) {
-  if (nombre === 'estres') return minutos * ESCALONES_DEL_ESTRES;
+  if (nombre === 'estres') return minutos * NUMERO_DE_ESCALONES_DEL_ESTRES;
   if (nombre === 'subidas')
     return (Math.max(20, Math.floor((minutos * 60) / TRAMOS_DE_SUBIDAS)) * TRAMOS_DE_SUBIDAS) / 60;
   return minutos;
