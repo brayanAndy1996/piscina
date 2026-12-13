@@ -1,4 +1,5 @@
 import { isIPv4, isIPv6 } from 'node:net';
+import express from 'express';
 
 /**
  * Lectura y validación de `PROXIES_DE_CONFIANZA` (spec 027, criterios 1 y 2): la lista de direcciones, rangos o nombres que Express acepta
@@ -53,12 +54,36 @@ function esRangoAceptable(direccion: string, prefijoTexto: string): boolean {
   return true;
 }
 
+/**
+ * ¿Lo acepta `trust proxy` de Express (`proxy-addr` e `ipaddr.js`)? Algunas formas válidas para `net` (`::1.2.3.4`, `64:ff9b::192.0.2.1/96`) las
+ * rechaza esa librería con un `TypeError` que repetiría el valor: se prueban aquí para que la API se niegue a arrancar con el mensaje del criterio 1.
+ */
+function loAceptaExpress(elemento: string): boolean {
+  try {
+    express().set('trust proxy', [elemento]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Una IPv6 con una IPv4 con puntos al final solo se acepta mapeada (`::ffff:a.b.c.d`, DT-14): `ipaddr.js` no entiende `::1.2.3.4` ni
+ * `64:ff9b::192.0.2.1` y es mejor no depender de qué otras formas entiende. Las mismas direcciones en hexadecimal no tienen este problema.
+ */
+function tieneIpv4IncrustadaNoMapeada(direccion: string): boolean {
+  if (!isIPv6(direccion) || !direccion.includes('.')) return false;
+  const mapeada = /^::ffff:(.+)$/i.exec(direccion);
+  return mapeada === null || !isIPv4(mapeada[1] ?? '');
+}
+
 function esElementoValido(elemento: string): boolean {
   if (NOMBRES.has(elemento)) return true;
   if (elemento.includes('%')) return false;
-  if (isIPv4(elemento) || isIPv6(elemento)) return true;
+  if (tieneIpv4IncrustadaNoMapeada(elemento.split('/')[0] ?? '')) return false;
+  if (isIPv4(elemento) || isIPv6(elemento)) return loAceptaExpress(elemento);
   const partes = elemento.split('/');
-  return partes.length === 2 && esRangoAceptable(partes[0] ?? '', partes[1] ?? '');
+  return partes.length === 2 && esRangoAceptable(partes[0] ?? '', partes[1] ?? '') && loAceptaExpress(elemento);
 }
 
 /** La lista de proxies de confianza de `PROXIES_DE_CONFIANZA` (vacía si falta o está en blanco) o el problema que impide arrancar. */
