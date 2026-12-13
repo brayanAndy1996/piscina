@@ -66,6 +66,12 @@
    IPv6 es mapeada a IPv4 (`::ffff:…`), de 104 a 128 (DT-11).
 4. Todo lo demás (`true`, `*`, números sueltos, `/0`, prefijos cortos, zonas, puertos) es el problema del criterio 1. Un
    solo mensaje, que no repite el valor, como `CORREO_PROVEEDOR` y `TAREAS_PROGRAMADAS`.
+5. **Ronda 1, F-2 (criterio 32, DT-14).** Si la dirección (sin el prefijo) es IPv6 y contiene un `.`, solo se acepta si
+   empieza por `::ffff:` (sin distinguir mayúsculas) y lo que sigue es una IPv4 (`net.isIPv4`). Motivo: `ipaddr.js`
+   1.9.1, que usa `proxy-addr`, no entiende una IPv4 con puntos que sigue directamente a `::` (`::1.2.3.4`,
+   `64:ff9b::192.0.2.1`) y `configurarApp` caía con `TypeError: invalid IP address: <valor>`. La regla es más estricta
+   que `ipaddr.js` (también rechaza `1:2:3:4:5:6:1.2.3.4`, que sí entiende): nadie necesita esas formas y así no se
+   depende de una particularidad de la librería.
 
 `validarEntorno` la llama y deja `PROXIES_DE_CONFIANZA: readonly string[]` en `Entorno`.
 
@@ -139,6 +145,28 @@ avisó (60 s después del último fallo que bloqueó).
 Con un almacén compartido futuro (P-2), las marcas locales serían de una sola instancia: esa historia mueve las marcas
 neutras al mismo almacén.
 
+#### Ronda 1, F-1: orden de los dos límites y rechazos sin estado (criterio 31, DT-13)
+
+Hoy el paso 1 cuenta en `ingreso:<clave>` antes del límite de fallos (`limitador-de-ingreso.ts`, líneas 36 a 46), así
+que cada 429 del límite de fallos suma en el de 60 y, con 51 reintentos, bloquea la conexión otros 60 s. Nuevo orden por
+cada `POST /api/a/{x}/sesion`, antes de leer el cuerpo:
+
+0. **Rechazo reciente.** Si la clave tiene un `rechazadaHasta` local mayor que `ahora`: 429 directo, sin llamar al
+   almacén, sin marcas y sin aviso (el aviso ya salió con el primer rechazo del bloqueo).
+1. **Intentos y fallos** (los pasos 2 y 3 de arriba). Si `previos ≥ 10`: marca neutra con `llegada`, aviso,
+   `rechazadaHasta = ahora + 1 s`, 429. **No se toca `ingreso:<clave>`.**
+2. **Peticiones.** `increment('ingreso:' + clave, …)`. Si `isBlocked`: marca neutra con `llegada` (el intento ya contado
+   en el paso 1 no es un fallo), aviso, `rechazadaHasta = ahora + 1 s`, 429.
+3. **Resultado** (el paso 4 de arriba).
+
+- El criterio 13 sigue igual: los intentos se cuentan al llegar y de forma síncrona en el paso 1.
+- Con el almacén falso de las pruebas nunca hay 429, así que nunca hay `rechazadaHasta` (criterio 25).
+- El paso 0 acota el estado de una conexión bloqueada a una llamada por segundo (sin él, con el nuevo orden, cada
+  reintento agregaría un intento al almacén y una marca local, y `pruneExpiredHits` y `contarNeutros` recorren esos
+  arreglos en cada petición: costo cuadrático bajo una ráfaga). Los `rechazadaHasta` vencidos se limpian en el mismo
+  barrido de las marcas.
+- El aviso del criterio 22 no cambia: una línea por bloqueo.
+
 ### 5. Plataforma y rutas públicas (criterios 19 a 21)
 
 - Plataforma: misma lógica que hoy con la clave `plataforma:${claveDeLimite(req)}`. Sin límite de fallos.
@@ -179,6 +207,13 @@ empiezan con `#   Ejemplo:`; la prueba unitaria toma esos ejemplos con una expre
 - **Caddy:** `reverse_proxy` ya agrega la cabecera; con Cloudflare, `trusted_proxies` con sus rangos.
 - La API no debe quedar expuesta en su puerto: cortafuegos o que escuche solo en loopback (hoy `app.listen(puerto)`
   escucha en todas las interfaces; cambiarlo queda fuera de alcance).
+- **Docker (deuda S-1 de la ronda 1):** si la API corre en un contenedor que publica su puerto (`-p`) y la lista tiene
+  `uniquelocal`, quien llega directo al puerto publicado aparece con la IP del gateway de Docker (de confianza) y elige
+  su IP. En ese caso: no publicar el puerto de la API (que solo lo alcance el proxy por la red interna) o poner en la
+  lista solo la IP exacta del proxy, no `uniquelocal`.
+- **Cloudflare (deuda S-2 de la ronda 1, sin verificar):** los Workers de otra cuenta de Cloudflare salen por los mismos
+  rangos de Cloudflare y podrían escribir su propio `X-Forwarded-For`. Si se pone Cloudflare delante, revisar con su
+  documentación vigente si hace falta Authenticated Origin Pulls o reglas que solo acepten la zona propia.
 - **Prueba de humo tras desplegar:** desde una red externa, 11 ingresos con clave equivocada y un DNI inexistente, cada
   uno con un `X-Forwarded-For` falso distinto: el 11.º debe responder 429; desde otra red, el ingreso sigue funcionando.
 
@@ -210,6 +245,8 @@ empiezan con `#   Ejemplo:`; la prueba unitaria toma esos ejemplos con una expre
 | DT-10. Línea de arranque con la cantidad | Imprimir la lista | La cantidad basta para diagnosticar y no expone la topología en los registros |
 | DT-11. Rango IPv6 mapeado medido como IPv4 | Tratarlo como IPv6 (/16 mínimo) | `::ffff:0:0/96` confiaría en todo IPv4 |
 | DT-12. El 429 no cambia | `Retry-After` o un código por límite | Sin cambios en contratos ni en la web; no da pistas de qué límite se tocó |
+| DT-13. Fallos antes que peticiones; rechazo marcado neutro y 1 s de 429 directo (ronda 1, F-1) | Mantener el orden y descontar del contador `ingreso:` | `ThrottlerStorage` solo tiene `increment` (DT-4): no se puede descontar. Sin el segundo de 429 directo, el nuevo orden haría crecer sin tope los intentos y las marcas de una conexión bloqueada |
+| DT-14. IPv4 con puntos dentro de una IPv6 solo como `::ffff:a.b.c.d` (ronda 1, F-2) | Copiar exactamente lo que entiende `ipaddr.js` 1.9.1, o validar llamando a `proxy-addr` | La regla exacta ata la validación a una particularidad de una versión; llamar a `proxy-addr` lo vuelve dependencia directa (riesgo del plan). La garantía cruzada del criterio 32 b detecta cualquier diferencia |
 
 ## Migraciones
 
@@ -226,4 +263,18 @@ empiezan con `#   Ejemplo:`; la prueba unitaria toma esos ejemplos con una expre
   los mismos argumentos. `helmet` y el filtro de errores escriben cabeceras antes; no hay otro envoltorio.
 - **Memoria del registro local.** Un atacante con muchos /64 crea muchas claves, igual que en el almacén de hoy. El
   barrido cada 60 s las limpia; no se agrega un tope.
-- **Marcas locales con varias instancias.** Ver P-2: la historia del almacén compartido las mueve al almacén.
+- **Marcas locales con varias instancias.** Ver P-2: la historia del almacén compartido las mueve al almacén. Lo mismo
+  `rechazadaHasta` (DT-13), que es de la instancia.
+
+## Deuda (ronda 1, gravedad baja; el orquestador la pasa a las notas de la 027 en `specs/backlog.md`)
+
+- **F-3.** Un elemento vacío en `X-Forwarded-For` (`ip, `, `ip,,`) o la cabecera vacía hacen que `proxy-addr` salte esa
+  posición y tome lo que escribió el cliente, o el socket del proxy. Solo es explotable si el proxy de confianza escribe
+  un elemento vacío (Nginx, Caddy y Cloudflare no lo hacen). El criterio 8 ya no lo promete; lo cubre el proxy.
+- **F-4.** Una lista que, sumada, confía en todo IPv4 (por ejemplo, 256 rangos /8) se acepta. Depende solo de quien
+  configura; el mínimo por elemento (DT-3) no lo impide.
+- **S-1.** Docker publicando el puerto (`-p`) con `uniquelocal`: un cliente directo aparece con la IP del gateway y puede
+  elegir su IP. Va a la guía de despliegue («Despliegue», arriba).
+- **S-2.** Workers de Cloudflare de otra cuenta, sin verificar. Va a la guía de despliegue.
+- **O-1.** Las líneas de `pino-http` guardan `X-Forwarded-For` cruda y la URL con el nombre corto. Existía antes de la
+  027 (el criterio 22 habla solo de la línea del bloqueo).

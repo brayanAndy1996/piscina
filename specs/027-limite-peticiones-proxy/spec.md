@@ -19,6 +19,8 @@
   públicas (formulario, comprobante y seguimiento) y aislamiento entre academias (hoy, detrás del proxy, un visitante de
   una academia puede agotar el límite de todas). Detalle en «Clasificación de ruta crítica».
 - **Estado:** aprobada por Bryan el 13/12/2026, con las propuestas de P-1 a P-8. El orquestador acepta DT-1 a DT-12.
+  Ronda 1 del adversarial (13/12/2026): agrega los criterios 31 (F-1, alta) y 32 (F-2) y ajusta los criterios 1, 8, 11
+  y 14; DT-13 y DT-14 quedan propuestas al orquestador. Detalle en `rondas.md`.
 
 ## Objetivo
 
@@ -50,12 +52,15 @@ hoy; y deja la configuración en el `.env`, vacía por defecto, de modo que en d
 
 Llevan pruebas protegidas, escritas antes de implementar, y ataque adversarial:
 
-- **Criterios 1 a 10 (IP del cliente).** Si un cliente puede elegir su IP, se salta todos los límites de fuerza bruta y
+- **Criterios 1 a 10 y 32 (IP del cliente).** Si un cliente puede elegir su IP, se salta todos los límites de fuerza bruta y
   de las entradas públicas, deja en la auditoría y en los consentimientos (evidencia de la Ley 29733, D-07) una IP falsa
   y puede agotar el contador de otra persona o de otra academia.
-- **Criterios 11 a 19 (límites del ingreso y de la plataforma).** Autenticación: contraseñas iniciales iguales al DNI
-  (RN-02) y bloqueo tras intentos fallidos (sección 11.4). Un límite mal hecho abre la fuerza bruta o deja sin ingreso a
-  una academia entera (aislamiento: el contador de una conexión no puede afectar a otra).
+- **Criterios 11 a 19 y 31 (límites del ingreso y de la plataforma).** Autenticación: contraseñas iniciales iguales al
+  DNI (RN-02) y bloqueo tras intentos fallidos (sección 11.4). Un límite mal hecho abre la fuerza bruta o deja sin
+  ingreso a una academia entera (aislamiento: el contador de una conexión no puede afectar a otra). El 31 protege el
+  caso que motiva la historia: el wifi de una academia con alumnos que reintentan.
+- **Criterio 32.** Una configuración que pasa la validación y luego tumba la API al arrancar, repitiendo el valor en el
+  error, es un fallo del arranque de la ruta crítica de la IP del cliente.
 - **Criterios 20 y 21 (rutas públicas).** Formulario, foto, comprobante y seguimiento (HU-01, HU-08, D-05).
 
 Con prueba obligatoria, escrita por quien implementa: 22 a 26 (registro, arranque, almacén y `.env.example`). Los
@@ -70,7 +75,8 @@ revisa el orquestador; no son pruebas de Vitest.
    `PROXIES_DE_CONFIANZA` del entorno validado como una lista de textos. Ausente, vacía o solo con espacios, la lista es
    vacía. Si no, es una lista separada por comas, y a cada elemento se le quitan los espacios de los lados. Cada elemento
    es uno de estos:
-   - una IPv4 o una IPv6 (sin zona `%`), que vale como esa sola dirección;
+   - una IPv4 o una IPv6 (sin zona `%`; con una IPv4 escrita con puntos al final, solo como dice el criterio 32), que
+     vale como esa sola dirección;
    - un rango CIDR IPv4 (`a.b.c.d/n`, con `n` de 8 a 32) o IPv6 (`x::/n`, con `n` de 16 a 128);
    - uno de los nombres `loopback` (127.0.0.0/8 y ::1/128), `linklocal` (169.254.0.0/16 y fe80::/10) o `uniquelocal`
      (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 y fc00::/7), en minúsculas.
@@ -117,15 +123,16 @@ revisa el orquestador; no son pruebas de Vitest.
    lo es con `10.0.0.0/8`. Así se comporta igual en Linux y en Windows, donde el socket local puede llegar en cualquiera
    de esas formas. Prueba unitaria de la función que decide si una dirección es de confianza. _(crítico)_ (D-26)
 8. **Dirección elegida que no es una IP.** Dado un proxy de confianza que entrega en `X-Forwarded-For` algo que no es una
-   IPv4 ni una IPv6 en la posición que se elige (`unknown`, `203.0.113.5:4711`, `[2001:db8::1]`, un texto vacío),
-   entonces:
+   IPv4 ni una IPv6 en la posición que se elige (`unknown`, `203.0.113.5:4711`, `[2001:db8::1]`), entonces:
    - los límites de esta historia y los de `LIMITES_PUBLICOS` cuentan esa petición con una sola clave compartida,
      `sin-ip-valida`, igual para todas las peticiones en ese caso (nunca con el texto recibido: así no se pueden crear
      contadores nuevos a voluntad);
    - la auditoría sigue el criterio 152 de 001 (la operación que audita falla sin escribir nada);
    - se registra un aviso (criterio 23).
 
-   _(crítico)_ (DT-8)
+   Un elemento vacío (`203.0.113.5, `, `203.0.113.5,,`) o una cabecera vacía no están cubiertos: el mecanismo de Express
+   salta esa posición y toma la siguiente hacia la izquierda, o el socket. Lo cubre el proxy, que nunca escribe un
+   elemento vacío (Nginx, Caddy y Cloudflare no lo hacen); queda como deuda F-3 de la ronda 1. _(crítico)_ (DT-8)
 9. **Una sola IP del cliente en toda la API.** Dada la lista `loopback` y una petición con
    `X-Forwarded-For: 198.51.100.1, 203.0.113.44`, entonces la IP del cliente es `203.0.113.44` en todo lo que hoy usa
    `req.ip`: una inscripción pública guarda `ip_origen = 203.0.113.44`, la IP de sus consentimientos y de su auditoría es
@@ -138,6 +145,26 @@ revisa el orquestador; no son pruebas de Vitest.
     Una prueba que después pone `app.set('trust proxy', 'loopback')` (como `crearAppConIpPorCabecera` de las pruebas
     protegidas de 005) sigue funcionando igual que hoy. _(crítico)_ (DT-1)
 
+Agregado tras la ronda 1 del adversarial:
+
+32. **Solo se acepta lo que el mecanismo de Express acepta** _(ataque ronda 1, F-2)_. Toda lista que `validarEntorno`
+    acepta se aplica después en `configurarApp` sin error. Una IPv6 escrita con una IPv4 con puntos al final, sola o
+    como base de un rango, solo se acepta en la forma mapeada `::ffff:a.b.c.d` (con `ffff` en mayúsculas o minúsculas; el
+    rango, con prefijo de 104 a 128, DT-11). Cualquier otra forma (`::1.2.3.4`, `::1.2.3.4/104`,
+    `64:ff9b::192.0.2.1/96`, `64:ff9b::1.2.3.4/96`, `::0:1.2.3.4/120`, `1:2:3:4:5:6:1.2.3.4`, `::ffff:0:1.2.3.4/120`)
+    impide arrancar en `validarEntorno`, con el `ErrorEntorno` y el problema del criterio 1, que no repite el valor,
+    también dentro de una lista con elementos válidos. Nunca llega a `configurarApp`, y la API nunca cae con un
+    `TypeError` ni con un mensaje que repita el valor. Las mismas direcciones escritas solo en hexadecimal (`::102:304`,
+    `64:ff9b::c000:201/96`) siguen los criterios 1 y 2. Pruebas:
+    - a) unitaria: cada forma rechazada da el problema del criterio 1, sin el valor en el mensaje;
+    - b) unitaria, garantía cruzada: cada elemento que aceptan las pruebas de los criterios 1, 2, 26 y 32 (entre ellos
+      `::ffff:1.2.3.4`, `::ffff:1.2.3.4/128`, `::FFFF:1.2.3.4/104` y `::ffff:255.255.255.255/104`) se aplica con
+      `app.set('trust proxy', lista)` en una aplicación de Express de prueba sin lanzar;
+    - c) integración: crear la aplicación con `PROXIES_DE_CONFIANZA` igual a `::1.2.3.4`, `loopback, 64:ff9b::192.0.2.1/96`
+      o `::1.2.3.4/104` falla con `ErrorEntorno`, no con `TypeError`.
+
+    _(crítico)_ (D-21; DT-14)
+
 ### B. Límites del ingreso a una academia
 
 11. **Límite de peticiones de ingreso: 60 por minuto por conexión.** Dadas más de 60 peticiones de ingreso en 60
@@ -145,8 +172,8 @@ revisa el orquestador; no son pruebas de Vitest.
     429 `DEMASIADAS_SOLICITUDES`, con `Cache-Control: no-store`, sin cookie, sin contar un intento fallido en la cuenta y
     sin cambiar `intentos_fallidos` ni `bloqueado_hasta`. Como hoy, cuenta toda petición, sea cual sea su resultado, antes
     de leer el cuerpo y antes de buscar la academia (también el JSON roto, el 413, el tipo que no es JSON y el nombre
-    corto inexistente). Prueba: 60 ingresos con éxito seguidos desde una conexión responden 200, y el 61.º, 429.
-    _(crítico)_ (criterio 12 de 002; P-3, valor provisional)
+    corto inexistente), **salvo las que rechaza el límite de fallos** (criterio 31). Prueba: 60 ingresos con éxito
+    seguidos desde una conexión responden 200, y el 61.º, 429. _(crítico)_ (criterio 12 de 002; P-3, valor provisional)
 12. **Límite de fallos de ingreso: 10 por minuto por conexión.** Dados 10 fallos de ingreso desde la misma clave de
     conexión en 60 segundos, sumando todas las academias, entonces la siguiente petición de ingreso desde esa conexión
     responde 429 `DEMASIADAS_SOLICITUDES`, **también con la clave correcta**, igual que en el criterio 11 (sin leer el
@@ -167,8 +194,8 @@ revisa el orquestador; no son pruebas de Vitest.
     aceptado «Ráfaga de ingresos a la vez»). _(crítico)_
 14. **Fin del bloqueo por fallos.** Dado el 429 del criterio 12, cuando pasan 60 segundos sin nuevos fallos desde el
     10.º, entonces la conexión vuelve a ingresar, y una petición rechazada por este límite no alarga el bloqueo ni cuenta
-    como fallo. Se prueba con una prueba unitaria del limitador con un reloj falso (el almacén en memoria usa el reloj del
-    proceso). _(crítico)_
+    como fallo, ni cuenta en el límite de peticiones (criterio 31). Se prueba con una prueba unitaria del limitador con un
+    reloj falso (el almacén en memoria usa el reloj del proceso). _(crítico)_
 15. **Conexiones separadas, academias separadas.** Dada una conexión bloqueada por el criterio 11 o el 12, entonces otra
     clave de conexión ingresa con normalidad a cualquier academia: con la lista `loopback`, 10 fallos con
     `X-Forwarded-For: 203.0.113.20` no impiden el ingreso con éxito de `203.0.113.21` ni el de `198.51.100.7`. Así, quien
@@ -185,6 +212,34 @@ revisa el orquestador; no son pruebas de Vitest.
 18. **Los límites no se apagan con una cookie.** Los criterios 11 y 12 valen con cualquier cookie, también la de una
     secretaria o un administrador de la academia: la excepción de la recepción (criterios 33 a 35 de 007) es solo de las
     rutas de `LIMITES_PUBLICOS`. _(crítico)_
+
+Agregado tras la ronda 1 del adversarial:
+
+31. **Un rechazo de un límite del ingreso no cuenta en el otro** _(ataque ronda 1, F-1)_. Dada una conexión bloqueada por
+    el criterio 12, cuando llegan más peticiones de ingreso desde ella, entonces cada una responde 429 sin contar en el
+    límite de peticiones del criterio 11 ni como fallo: no puede bloquear la conexión por el criterio 11 ni alargar
+    ningún bloqueo. Del mismo modo, una petición rechazada por el criterio 11 no cuenta como fallo. Así, por más que
+    los alumnos de un wifi reintenten, la conexión vuelve a ingresar cuando terminan los 60 s del criterio 14.
+    Además, los rechazos no acumulan estado sin tope: mientras una conexión está bloqueada por el criterio 11 o el 12,
+    después de un 429 las peticiones de esa conexión en el segundo siguiente responden 429 sin llamar al almacén ni
+    guardar marcas. Por eso el fin de un bloqueo puede llegar hasta 1 s después de lo que dicen los criterios 11 y 14
+    (DT-13). Pruebas, con el almacén real y un reloj falso que solo cambia `Date` (los 10 fallos, en el mismo instante
+    T0):
+    - a) el caso de F-1: 10 fallos; a T0 + 45 s, 51 ingresos con la clave correcta (alumnos que reintentan) responden
+      429; a T0 + 63 s, sin fallos nuevos, un ingreso con la clave correcta responde **200** (hoy responde 429 hasta los
+      107 s);
+    - b) 10 fallos; a T0 + 30 s, 51 ingresos con la clave correcta responden 429; a T0 + 61 s, 60 ingresos con éxito
+      seguidos responden 200 y el 61.º, 429 `DEMASIADAS_SOLICITUDES`: los rechazos no le restaron peticiones;
+    - c) 10 fallos; a T0 + 30 s, 20 ingresos con clave equivocada (429); a T0 + 61 s, 10 fallos nuevos responden 401
+      y el siguiente ingreso, con la clave correcta, 429: los rechazos no contaron como fallos;
+    - d) en una conexión nueva, 60 ingresos con éxito y un 61.º (429) en el mismo instante T1; a T1 + 30 s, 10 ingresos
+      más (429); a T1 + 61 s, un ingreso con la clave correcta responde 200: los rechazos del criterio 11 no contaron
+      como fallos;
+    - e) unitaria del limitador: con el reloj detenido, una conexión bloqueada por fallos recibe 1 000 peticiones; todas
+      responden 429 y el almacén (el real, envuelto en un espía) recibe como mucho 2 llamadas a `increment` de esa
+      conexión, y las marcas locales de esa conexión no crecen más de 1.
+
+    _(crítico)_ (RN-02, sección 11.4, D-23; DT-13)
 
 ### C. Ingreso de la plataforma
 
@@ -304,11 +359,11 @@ ingresos con clave equivocada usan DNI sin cuenta en la academia, para no bloque
 
 ## Contrato
 
-- **Endpoints:** ninguno nuevo. Cambia el comportamiento de `POST /api/a/{nombreCorto}/sesion` (criterios 11 a 18) y la
+- **Endpoints:** ninguno nuevo. Cambia el comportamiento de `POST /api/a/{nombreCorto}/sesion` (criterios 11 a 18 y 31) y la
   clave de `POST /api/plataforma/sesion` (criterio 19) y de las rutas de `LIMITES_PUBLICOS` (criterio 20). La respuesta
   429 es la de siempre: `{ codigo: 'DEMASIADAS_SOLICITUDES', mensaje: 'Hiciste demasiadas solicitudes. Espera un momento
   e intenta de nuevo.' }`, sin decir qué límite se alcanzó y sin `Retry-After` (DT-12).
-- **Configuración:** `PROXIES_DE_CONFIANZA` (criterios 1, 2 y 26). Opcional; por defecto, vacía.
+- **Configuración:** `PROXIES_DE_CONFIANZA` (criterios 1, 2, 26 y 32). Opcional; por defecto, vacía.
 - **Contratos compartidos (`packages/contratos/`):** sin cambios.
 - **Web:** sin cambios. Ya muestra el mensaje de `DEMASIADAS_SOLICITUDES`.
 - **Eventos:** ninguno.
@@ -368,7 +423,10 @@ Ninguno. Sin migraciones. Los contadores siguen en memoria (P-2).
 - **Fuerza bruta distribuida.** Quien tiene muchas IP no lo frena un límite por conexión; lo siguen frenando el bloqueo
   de cada cuenta (en la base) y el costo de argon2, como hoy.
 - **Un proxy de confianza mal configurado** deja elegir la IP (caso límite). Lo cubren la guía y la prueba de humo del
-  despliegue (plan).
+  despliegue (plan). Lo mismo un proxy que escriba elementos vacíos en `X-Forwarded-For` (criterio 8, deuda F-3).
+- **El fin de un bloqueo del ingreso puede llegar hasta 1 s tarde** (criterio 31, DT-13): es el precio de que los
+  reintentos durante un bloqueo no acumulen estado.
+- **Deuda baja de la ronda 1** (F-3, F-4, S-1, S-2, O-1): ver `plan.md`, «Deuda».
 
 ## Decisiones
 
@@ -388,6 +446,10 @@ Propuestas técnicas del especificador para el orquestador (DT). Detalle y alter
 - **DT-10.** Línea de arranque con la cantidad de proxies; aviso en producción con la lista vacía.
 - **DT-11.** Rango IPv6 mapeado a IPv4: se mide como IPv4 (mínimo `::ffff:0:0/104`).
 - **DT-12.** El 429 no cambia: sin `Retry-After` y sin decir qué límite se alcanzó.
+- **DT-13** (ronda 1, propuesta). En el ingreso se evalúa primero el límite de fallos y después el de peticiones; un
+  rechazo de cualquiera de los dos se marca neutro y deja la conexión en 429 directo durante 1 s, sin tocar el almacén.
+- **DT-14** (ronda 1, propuesta). Una IPv6 con una IPv4 con puntos al final solo se acepta como `::ffff:a.b.c.d`: más
+  estricto que el mecanismo de Express, para no depender de sus particularidades.
 
 ## Preguntas abiertas
 
