@@ -1,0 +1,114 @@
+// spec: 027-limite-peticiones-proxy (pruebas protegidas)
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ErrorEntorno } from '../../../src/infraestructura/entorno';
+import {
+  type AppLimites,
+  CLAVE_EQUIVOCADA,
+  codigoDeLimites,
+  crearAppLimites,
+  fallarIngresos,
+} from '../../utilidades/limites-proxy';
+import { CLAVE_COMUN, crearEscenario, type Escenario } from '../../utilidades/usuarios';
+
+// Ataque adversarial, ronda 2, de la 027.
+//
+// F-1 (criterios 11, 12 y 14): una petición rechazada por el límite de fallos (429) no cuenta como fallo, no alarga el bloqueo y tampoco
+// suma al límite de 60 peticiones por minuto. Hoy los rechazos sí suman: 10 fallos y 51 reintentos con la clave correcta durante el
+// bloqueo pasan las 60 peticiones y dejan a la conexión bloqueada otros 60 segundos. Se usa un reloj falso que solo cambia `Date` (el
+// almacén en memoria usa el reloj del proceso), como en `conexiones.test.ts`.
+//
+// F-2 (criterios 1 y 2): una lista con una IPv6 con la IPv4 al final (`::1.2.3.4`) impide arrancar con un `ErrorEntorno`, y nunca con un
+// `TypeError` de `proxy-addr` al configurar la aplicación.
+
+const T0 = new Date('2026-12-13T15:00:00.000Z').getTime();
+
+let e: Escenario;
+beforeAll(async () => {
+  e = await crearEscenario();
+});
+
+let api: AppLimites | undefined;
+afterEach(async () => {
+  vi.useRealTimers();
+  await api?.cerrar();
+  api = undefined;
+});
+
+async function iniciarConRelojFalso(): Promise<AppLimites> {
+  const creada = await crearAppLimites();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(T0);
+  return creada;
+}
+
+describe('ronda 2, F-1: los rechazos del límite de fallos no suman en el de 60 peticiones', () => {
+  it('ronda 2, F-1: 10 fallos, 51 reintentos con la clave correcta a los 45 s (429) y, a los 63 s del 10.º fallo y sin fallos nuevos, el ingreso con la clave correcta responde 200', async () => {
+    api = await iniciarConRelojFalso();
+    const fallos = await fallarIngresos(api, 10);
+    expect(fallos).toEqual(Array<number>(10).fill(401));
+
+    vi.setSystemTime(T0 + 45_000);
+    const rechazos: number[] = [];
+    for (let i = 0; i < 51; i++)
+      rechazos.push((await api.ingresar('academia-a', e.secretariaA.dni, CLAVE_COMUN)).status);
+    expect(rechazos, 'los 51 reintentos durante el bloqueo').toEqual(Array<number>(51).fill(429));
+
+    vi.setSystemTime(T0 + 63_000);
+    const despues = await api.ingresar('academia-a', e.secretariaA.dni, CLAVE_COMUN);
+
+    expect(despues.status, `a los 63 s: ${despues.texto}`).toBe(200);
+  });
+
+  it('ronda 2, F-1: tras 51 rechazos del límite de fallos, la conexión conserva sus 60 ingresos con éxito por minuto (el 61.º responde 429)', async () => {
+    api = await iniciarConRelojFalso();
+    await fallarIngresos(api, 10);
+    vi.setSystemTime(T0 + 30_000);
+    for (let i = 0; i < 51; i++) {
+      const rechazo = await api.ingresar('academia-a', e.secretariaA.dni, CLAVE_COMUN);
+      expect(rechazo.status, `rechazo ${i + 1}`).toBe(429);
+    }
+
+    // Pasados 60 s del 10.º fallo ya no hay fallos vigentes; los 51 rechazos de hace 31 s no deben restar peticiones al minuto.
+    vi.setSystemTime(T0 + 61_000);
+    const estados: number[] = [];
+    for (let i = 0; i < 60; i++)
+      estados.push((await api.ingresar('academia-a', e.secretariaA.dni, CLAVE_COMUN)).status);
+    const siguiente = await api.ingresar('academia-a', e.secretariaA.dni, CLAVE_COMUN);
+
+    expect(estados, 'los 60 ingresos con éxito').toEqual(Array<number>(60).fill(200));
+    expect(siguiente.status).toBe(429);
+    expect(codigoDeLimites(siguiente)).toBe('DEMASIADAS_SOLICITUDES');
+  });
+
+  it('ronda 2, F-1: los rechazos tampoco cuentan como fallos: tras 20 rechazos y el fin del bloqueo, hacen falta otros 10 fallos para volver a bloquear', async () => {
+    api = await iniciarConRelojFalso();
+    await fallarIngresos(api, 10);
+    vi.setSystemTime(T0 + 30_000);
+    for (let i = 0; i < 20; i++) await api.ingresar('academia-a', e.secretariaA.dni, CLAVE_EQUIVOCADA);
+
+    vi.setSystemTime(T0 + 61_000);
+    const nuevos = await fallarIngresos(api, 10);
+    const siguiente = await api.ingresar('academia-a', e.secretariaA.dni, CLAVE_COMUN);
+
+    expect(nuevos).toEqual(Array<number>(10).fill(401));
+    expect(siguiente.status).toBe(429);
+  });
+});
+
+describe('ronda 2, F-2: la API no arranca con una IPv6 con la IPv4 al final, y nunca cae con un TypeError', () => {
+  it.each(['::1.2.3.4', 'loopback, 64:ff9b::192.0.2.1/96', '::1.2.3.4/104'])(
+    'ronda 2, F-2: crear la aplicación con PROXIES_DE_CONFIANZA=%s falla con ErrorEntorno, no con un TypeError de proxy-addr',
+    async (valor) => {
+      const error = await crearAppLimites({ proxies: valor }).then(
+        async (creada) => {
+          await creada.cerrar();
+          return undefined;
+        },
+        (causa: unknown) => causa,
+      );
+
+      expect(error, 'la aplicación no debe arrancar').toBeInstanceOf(ErrorEntorno);
+      expect(error).not.toBeInstanceOf(TypeError);
+    },
+  );
+});
