@@ -438,7 +438,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
 | 022 | Logo de la academia | En parte | ⬜ |
 | 026 | Pruebas de carga y dimensionamiento del servidor | No | 🟨 |
-| 027 | Límite de peticiones detrás del proxy | Sí | ⬜ |
+| 027 | Límite de peticiones detrás del proxy | Sí | 🟨 |
 
 ### Notas
 
@@ -648,9 +648,11 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     peticiones llegan con la misma IP, así que toda la instalación compartiría el límite de 10 ingresos por minuto y de
     10 envíos del formulario público por hora. Además, los contadores de `@nestjs/throttler` están en memoria y son por
     instancia. Probablemente bloquea la salida a producción. Ya está advertido en `docs/arquitectura.md`.
-  - Por especificar: cómo se confía en el proxy sin permitir que un cliente falsifique `X-Forwarded-For` (lista de
-    proxies de confianza por configuración), qué clave usa el límite (IP real, y quizás academia o usuario) y qué pasa
-    con varias instancias. Depende de la elección del hosting (D-21); la 026 aporta las cifras.
+  - Especificada en [`027-limite-peticiones-proxy/`](027-limite-peticiones-proxy/spec.md) y aprobada por Bryan el
+    13/12/2026 (P-1 a P-8 con las propuestas): `PROXIES_DE_CONFIANZA` por `.env` (vacía, como hoy), IP real solo desde
+    `X-Forwarded-For` de derecha a izquierda, ingreso a una academia con 60 peticiones y 10 fallos por minuto por
+    conexión (IPv6 por /64), contadores en memoria con un solo VPS (compartidos, en una historia aparte) y una línea de
+    registro por bloqueo. En curso.
   - Confirmada por la 026b (H-5, severidad alta propuesta): una misma IP deja pasar 10 de 30 ingresos por minuto y, con
     `X-Forwarded-For` distintos, igual. Informe: [`026-pruebas-de-carga/informes/2026-12-12-026b-nube.md`](026-pruebas-de-carga/informes/2026-12-12-026b-nube.md).
     No abre otra historia.

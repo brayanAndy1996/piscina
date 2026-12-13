@@ -18,7 +18,7 @@
 - **Ruta crítica:** sí. Autenticación (fuerza bruta contra el ingreso y contraseñas iniciales iguales al DNI), entradas
   públicas (formulario, comprobante y seguimiento) y aislamiento entre academias (hoy, detrás del proxy, un visitante de
   una academia puede agotar el límite de todas). Detalle en «Clasificación de ruta crítica».
-- **Estado:** borrador (13/12/2026), pendiente de la aprobación de Bryan y de las preguntas abiertas P-1 a P-8.
+- **Estado:** aprobada por Bryan el 13/12/2026, con las propuestas de P-1 a P-8. El orquestador acepta DT-1 a DT-12.
 
 ## Objetivo
 
