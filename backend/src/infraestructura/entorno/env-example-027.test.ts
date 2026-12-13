@@ -81,7 +81,7 @@ describe('criterio 26: .env.example documenta PROXIES_DE_CONFIANZA', () => {
 
     for (const valor of valores) {
       const entorno = validarEntorno({ ...BASE, PROXIES_DE_CONFIANZA: valor });
-      expect((entorno.PROXIES_DE_CONFIANZA as readonly string[]).length, valor).toBeGreaterThan(0);
+      expect(entorno.PROXIES_DE_CONFIANZA.length, valor).toBeGreaterThan(0);
     }
   });
 });

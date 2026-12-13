@@ -29,7 +29,7 @@ function problemas(valor: string): readonly string[] {
 }
 
 function lista(valor: string | undefined): readonly string[] {
-  return validarEntorno({ ...BASE, PROXIES_DE_CONFIANZA: valor }).PROXIES_DE_CONFIANZA as readonly string[];
+  return validarEntorno({ ...BASE, PROXIES_DE_CONFIANZA: valor }).PROXIES_DE_CONFIANZA;
 }
 
 describe('criterio 1: la variable PROXIES_DE_CONFIANZA', () => {
