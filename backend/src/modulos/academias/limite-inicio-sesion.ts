@@ -1,9 +1,20 @@
 /**
- * Límite del inicio de sesión de la plataforma: 10 peticiones por IP cada 60 segundos (DR-3, P-5). Lo aplica un
- * middleware de Express que corre antes del lector del cuerpo (criterio 75), con el almacenamiento de
- * `@nestjs/throttler`.
+ * Límite del inicio de sesión de la plataforma: 10 peticiones por conexión cada 60 segundos (DR-3, P-5; clave de conexión de la IP del
+ * cliente desde la 027, criterio 19). Lo aplica un middleware de Express que corre antes del lector del cuerpo (criterio 75), con el
+ * almacenamiento de `@nestjs/throttler`. No tiene límite de fallos aparte.
  */
 export const LIMITE_INICIO_SESION = { name: 'sesion', ttl: 60_000, limit: 10 };
+
+/** Nombre de la regla de la plataforma en el registro técnico (spec 027, criterio 22). */
+export const REGLA_PLATAFORMA = 'plataforma';
+
+/**
+ * Límites del ingreso a una academia (`POST /api/a/{nombreCorto}/sesion`, spec 027, criterios 11 y 12; DT-6: los valores van en el código,
+ * no en el `.env`). Cuentan por clave de conexión, sumando todas las academias: 60 peticiones por minuto, de cualquier resultado, y 10
+ * fallos por minuto (un ingreso que no termina en 200). Los valores son propuestas técnicas (P-3), no reglas de negocio.
+ */
+export const LIMITE_INGRESO = { name: 'ingreso', ttl: 60_000, limit: 60 };
+export const LIMITE_FALLOS_INGRESO = { name: 'ingreso-fallos', ttl: 60_000, limit: 10 };
 
 /**
  * Límites por IP de las rutas públicas de `/api/a` (spec 005, criterio 33; DT-7 de 005). Cada regla tiene su contador (`nombre`), que

@@ -38,6 +38,7 @@ describe('validarEntorno', () => {
       TAREAS_PROGRAMADAS: 'activas',
       // 028 (criterio 1): sin la variable y fuera de las pruebas, el correo está apagado.
       CORREO_PROVEEDOR: 'ninguno',
+      PROXIES_DE_CONFIANZA: [],
     });
   });
 

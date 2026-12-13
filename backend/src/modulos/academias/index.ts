@@ -1,4 +1,5 @@
 export { AcademiasModule } from './academias.module';
+export { AvisosDeLimites } from './avisos-de-limites';
 export { instalarProteccionDePrefijos } from './proteccion-de-prefijos';
 export { ResolverAcademiaPipe } from './resolver-academia.pipe';
 export { SesionPlataformaGuard } from './sesion-plataforma.guard';

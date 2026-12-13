@@ -42,6 +42,18 @@ export default tseslint.config(
     },
   },
 
+  // Dos pruebas protegidas de la 027 convierten `PROXIES_DE_CONFIANZA` con `as readonly string[]` porque el contrato inicial la declaraba
+  // opcional; con el campo ya obligatorio (spec 027, criterio 1) la conversión sobra. No se pueden editar (pruebas protegidas): solo esta
+  // regla y solo en estos dos archivos.
+  {
+    name: 'aquagestion/027-conversiones-de-pruebas-protegidas',
+    files: [
+      'backend/src/infraestructura/entorno/env-example-027.test.ts',
+      'backend/src/infraestructura/entorno/proxies-de-confianza-027.test.ts',
+    ],
+    rules: { '@typescript-eslint/no-unnecessary-type-assertion': 'off' },
+  },
+
   // Ninguna promesa descartada en backend/src (criterio 159): la regla propia sin tipos y `no-floating-promises` con tipos, con las
   // opciones más estrictas. Van después de `aquagestion/typescript` para que sus opciones reemplacen las de `recommendedTypeChecked`.
   configuracionPromesasDescartadas,

@@ -2,13 +2,15 @@ import { HttpException } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NextFunction, Request, Response } from 'express';
-import { claveDeConexion } from '../../comun/http/conexion';
+import { claveDeLimite, SIN_IP_VALIDA } from '../../comun/http/ip-del-cliente';
 import { FiltroErrores } from '../../comun/filtros/filtro-errores';
 import { responderError } from '../../comun/filtros/responder-error';
 import { ErrorAcademiaNoEncontrada } from '../../infraestructura/prisma';
 import { SesionAcademiaService } from '../autenticacion/sesion-academia.service';
 import type { SolicitudDeRecepcion } from '../autenticacion/tipos';
-import { LIMITE_INICIO_SESION, LIMITES_PUBLICOS } from './limite-inicio-sesion';
+import { AvisosDeLimites } from './avisos-de-limites';
+import { LIMITE_INICIO_SESION, LIMITES_PUBLICOS, REGLA_PLATAFORMA } from './limite-inicio-sesion';
+import { LimitadorDeIngreso } from './limitador-de-ingreso';
 import { SesionPlataformaService } from './sesion-plataforma.service';
 
 const CABECERA_SIN_CACHE = 'no-store';
@@ -60,17 +62,17 @@ function esDireccionDecodificable(ruta: string): boolean {
  * Nest registre sus rutas y su lector del cuerpo (`configurarApp`), así que valen para todo el prefijo, incluidas las
  * rutas que no existen o que llevan barra final, y una petición sin sesión se rechaza antes de leer su cuerpo.
  *
- * - `/api/plataforma`: `Cache-Control: no-store` en toda respuesta (también las de error); límite por IP del inicio de
+ * - `/api/plataforma`: `Cache-Control: no-store` en toda respuesta (también las de error); límite por conexión del inicio de
  *   sesión, que cuenta **antes** de leer el cuerpo (criterio 75: también el JSON roto, el 413 y los tipos que no son
  *   JSON); y sesión de superadmin válida en toda ruta salvo `POST` y `DELETE /api/plataforma/sesion`; sin ella, 401
  *   `NO_AUTENTICADO`.
  * - `/api/a`: `Cache-Control: no-store` en toda respuesta; y el límite por IP del inicio de sesión de una academia
- *   (`POST /api/a/{nombreCorto}/sesion`, spec 002, criterio 12): 10 por minuto por IP sumando todas las academias, contado antes de
- *   leer el cuerpo y de buscar la academia. Desde la 005, las demás rutas públicas tienen el suyo (`LIMITES_PUBLICOS`, criterio 33):
- *   las lecturas, la cotización, el envío y la consulta de seguimiento, cada uno con su propio contador. Un `HEAD` cuenta como `GET`, en
- *   el mismo contador (criterio 49), y la clave del contador es la de conexión (`claveDeConexion`, criterio 59): una IPv4 por dirección y
- *   una IPv6 por bloque /64; el ingreso de 002 sigue por dirección exacta. Los contadores son el almacén en memoria de
- *   `@nestjs/throttler`, por instancia de la API (PO-6).
+ *   (`POST /api/a/{nombreCorto}/sesion`): desde la 027, 60 peticiones y 10 fallos por minuto por conexión (`LimitadorDeIngreso`), sumando
+ *   todas las academias, contados antes de leer el cuerpo y de buscar la academia. Desde la 005, las demás rutas públicas tienen el suyo
+ *   (`LIMITES_PUBLICOS`, criterio 33): las lecturas, la cotización, el envío y la consulta de seguimiento, cada uno con su propio
+ *   contador. Un `HEAD` cuenta como `GET`, en el mismo contador (criterio 49). Todas las claves son la clave de conexión de la IP del
+ *   cliente (`claveDeLimite`, 027: `solicitud.ip` ya resuelta con `trust proxy`): una IPv4 por dirección y una IPv6 por bloque /64. Los
+ *   contadores son el almacén en memoria de `@nestjs/throttler`, por instancia de la API (PO-6).
  *
  * Las rutas de academia (`/api/*` salvo estas y `/api/salud`) las protege `instalarProteccionDeAcademia`
  * (`modulos/autenticacion`).
@@ -80,6 +82,15 @@ export function instalarProteccionDePrefijos(app: NestExpressApplication, prefij
   const filtro = app.get(FiltroErrores, { strict: false });
   const almacenLimite = app.get<ThrottlerStorage>(ThrottlerStorage, { strict: false });
   const sesionesDeAcademia = app.get(SesionAcademiaService, { strict: false });
+  const avisos = app.get(AvisosDeLimites, { strict: false });
+  const limitadorDeIngreso = new LimitadorDeIngreso(almacenLimite, avisos);
+
+  /** La clave de conexión de la petición (criterios 8 y 16); si la dirección no es una IP, cuenta con `sin-ip-valida` y se avisa (criterio 23). */
+  function claveDeLaPeticion(solicitud: Request): string {
+    const clave = claveDeLimite(solicitud);
+    if (clave === SIN_IP_VALIDA) avisos.ipNoValida();
+    return clave;
+  }
 
   /**
    * ¿Es una petición de recepción (spec 007, criterios 33 a 35)? Trae una cookie `aq_sesion` válida de un `ADMIN` o una `SECRETARIA` activos,
@@ -107,26 +118,24 @@ export function instalarProteccionDePrefijos(app: NestExpressApplication, prefij
   app.use(`/${prefijoApi}/a`, (solicitud: Request, respuesta: Response, siguiente: NextFunction) => {
     respuesta.setHeader('Cache-Control', CABECERA_SIN_CACHE);
     if (esIngresoAAcademia(solicitud)) {
-      // Cada petición cuenta, sea cual sea su resultado y su academia; la que pasa del límite no llega a leer el cuerpo.
-      const { ttl, limit } = LIMITE_INICIO_SESION;
-      almacenLimite
-        .increment(`inicio-sesion-academia:${solicitud.ip ?? ''}`, ttl, limit, ttl, LIMITE_INICIO_SESION.name)
-        .then(
-          (registro) => {
-            if (registro.isBlocked)
-              responderError(filtro, new HttpException('Too Many Requests', 429), solicitud, respuesta, siguiente);
-            else comprobarDireccion(solicitud, respuesta, siguiente);
-          },
-          (error: unknown) => responderError(filtro, error, solicitud, respuesta, siguiente),
-        );
+      // Cada petición cuenta, sea cual sea su resultado y su academia; la que pasa del límite de peticiones o de fallos no llega a leer el cuerpo.
+      limitadorDeIngreso.rechaza(claveDeLaPeticion(solicitud), respuesta).then(
+        (rechazada) => {
+          if (rechazada)
+            responderError(filtro, new HttpException('Too Many Requests', 429), solicitud, respuesta, siguiente);
+          else comprobarDireccion(solicitud, respuesta, siguiente);
+        },
+        (error: unknown) => responderError(filtro, error, solicitud, respuesta, siguiente),
+      );
       return;
     }
     const publico = limiteDeRutaPublica(solicitud);
     if (publico) {
       // Cada petición cuenta, sea cual sea su resultado y su academia (también las que fallarían con 404 o 400); la que pasa del límite
       // no llega a leer el cuerpo ni a abrir una transacción.
-      // La clave es la de conexión (criterio 59): una IPv4 por dirección, una IPv6 por bloque /64.
-      const clave = `publico-${publico.nombre}:${claveDeConexion(solicitud.ip ?? '')}`;
+      // La clave es la de conexión (005, criterio 59; 027, criterio 20): una IPv4 por dirección, una IPv6 por bloque /64.
+      const conexion = claveDeLaPeticion(solicitud);
+      const clave = `publico-${publico.nombre}:${conexion}`;
       // La recepción (007, criterio 33) no cuenta: se mira la cookie antes de contar.
       esDeRecepcion(solicitud)
         .then((recepcion) =>
@@ -136,9 +145,10 @@ export function instalarProteccionDePrefijos(app: NestExpressApplication, prefij
         )
         .then(
           (registro) => {
-            if (registro.isBlocked)
+            if (registro.isBlocked) {
+              avisos.bloqueo(publico.nombre, conexion, publico.ttl);
               responderError(filtro, new HttpException('Too Many Requests', 429), solicitud, respuesta, siguiente);
-            else comprobarDireccion(solicitud, respuesta, siguiente);
+            } else comprobarDireccion(solicitud, respuesta, siguiente);
           },
           (error: unknown) => responderError(filtro, error, solicitud, respuesta, siguiente),
         );
@@ -162,11 +172,13 @@ export function instalarProteccionDePrefijos(app: NestExpressApplication, prefij
     if (esInicioDeSesion(solicitud)) {
       // Cada petición cuenta, sea cual sea su resultado; la que pasa del límite no llega a leer el cuerpo.
       const { ttl, limit } = LIMITE_INICIO_SESION;
-      almacenLimite.increment(`inicio-sesion:${solicitud.ip ?? ''}`, ttl, limit, ttl, LIMITE_INICIO_SESION.name).then(
+      const conexion = claveDeLaPeticion(solicitud);
+      almacenLimite.increment(`${REGLA_PLATAFORMA}:${conexion}`, ttl, limit, ttl, LIMITE_INICIO_SESION.name).then(
         (registro) => {
-          if (registro.isBlocked)
+          if (registro.isBlocked) {
+            avisos.bloqueo(REGLA_PLATAFORMA, conexion, ttl);
             responderError(filtro, new HttpException('Too Many Requests', 429), solicitud, respuesta, siguiente);
-          else siguiente();
+          } else siguiente();
         },
         (error: unknown) => responderError(filtro, error, solicitud, respuesta, siguiente),
       );
