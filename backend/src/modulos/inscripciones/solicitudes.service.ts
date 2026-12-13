@@ -55,11 +55,18 @@ export class SolicitudesService {
     this.registro.setContext(SolicitudesService.name);
   }
 
-  /** `GET /api/solicitudes?estado=`: de la más nueva a la más antigua (`creadaEn` y, a igual `creadaEn`, `id`), como mucho 200. */
-  async listar(academiaId: string, filtro: FiltroEstadoSolicitudes): Promise<RespuestaListaSolicitudes> {
+  /**
+   * `GET /api/solicitudes?estado=&buscar=`: de la más nueva a la más antigua (`creadaEn` y, a igual `creadaEn`, `id`), como mucho 200. `buscar`
+   * (023b, criterios 32 y 33) ya viene validado y recortado; sin él no se filtra por texto.
+   */
+  async listar(
+    academiaId: string,
+    filtro: FiltroEstadoSolicitudes,
+    buscar?: string,
+  ): Promise<RespuestaListaSolicitudes> {
     const ahora = this.reloj.ahora();
     const solicitudes = await this.baseDatos.conAcademia(academiaId, (tx) =>
-      leerElementosDelPanel(tx, ahora, { filtro }),
+      leerElementosDelPanel(tx, ahora, { filtro, buscar }),
     );
     return { solicitudes };
   }

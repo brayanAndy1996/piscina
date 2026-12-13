@@ -1,6 +1,7 @@
 import {
   type ActualizarClase,
-  type CrearClase,
+  type CrearClasesLote,
+  respuestaClasesLoteSchema,
   respuestaClaseSchema,
   respuestaListaClasesSchema,
   respuestaOcupacionSchema,
@@ -19,8 +20,12 @@ export async function obtenerOcupacion() {
   return (await pedirJson('/api/clases/ocupacion', respuestaOcupacionSchema)).datos;
 }
 
-export async function crearClase(datos: CrearClase) {
-  return (await enviarJson('POST', '/api/clases', datos, respuestaClaseSchema, [201])).datos.clase;
+/**
+ * Crea una clase independiente por cada día (spec 024, DT-4): la web usa siempre `POST /api/clases/lote`, también con un solo día. Todo
+ * o nada: si un día choca, la API responde 409 con `detalles.diaSemana` y no crea ninguna.
+ */
+export async function crearClasesEnLote(datos: CrearClasesLote) {
+  return (await enviarJson('POST', '/api/clases/lote', datos, respuestaClasesLoteSchema, [201])).datos.clases;
 }
 
 export async function actualizarClase({ id, cambios }: { id: string; cambios: ActualizarClase }) {

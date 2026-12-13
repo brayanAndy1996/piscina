@@ -57,7 +57,7 @@ export class AppModule {
           }),
         ),
         RelojModule,
-        CorreoModule,
+        CorreoModule.registrar(entorno),
         AlmacenArchivosModule,
         PrismaModule,
         AuditoriaModule,

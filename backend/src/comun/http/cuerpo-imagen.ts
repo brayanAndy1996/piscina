@@ -25,6 +25,9 @@ const RUTA_COMPROBANTE_RENOVACION = /^\/alumnos\/[^/]+\/renovacion\/comprobante\
 /** `PUT /api/clases-particulares/{id}/comprobante` (016a, criterio 21): el comprobante de Yape o transferencia de una clase particular, con sesión. */
 const RUTA_COMPROBANTE_CLASE_PARTICULAR = /^\/clases-particulares\/[^/]+\/comprobante\/?$/i;
 
+/** `PUT /api/solicitudes/{id}/comprobante` (023a, criterio 4): el comprobante de Yape o transferencia de una solicitud, que registra recepción con sesión. */
+const RUTA_COMPROBANTE_SOLICITUD_PANEL = /^\/solicitudes\/[^/]+\/comprobante\/?$/i;
+
 /** `POST /api/multimedia/alumnos/{id}` (014a, criterio 10): una foto del alumno del mes, con sesión. El `{id}` es cualquier segmento: lo valida el servicio. */
 const RUTA_MULTIMEDIA = /^\/multimedia\/alumnos\/[^/]+\/?$/i;
 
@@ -64,6 +67,11 @@ export function esSubidaDeComprobanteDeClaseParticular(metodo: string, rutaBajoE
   return metodo === 'PUT' && RUTA_COMPROBANTE_CLASE_PARTICULAR.test(rutaBajoElPrefijo);
 }
 
+/** ¿Es la subida del comprobante de una solicitud desde el panel (023a)? Es una ruta con sesión: `rutaBajoElPrefijo` es la ruta sin `/api`. */
+export function esSubidaDeComprobanteDeSolicitudDelPanel(metodo: string, rutaBajoElPrefijo: string): boolean {
+  return metodo === 'PUT' && RUTA_COMPROBANTE_SOLICITUD_PANEL.test(rutaBajoElPrefijo);
+}
+
 /** ¿Es la subida de una foto de multimedia de un alumno (014a)? Es una ruta con sesión: `rutaBajoElPrefijo` es la ruta sin `/api`. */
 export function esSubidaDeMultimedia(metodo: string, rutaBajoElPrefijo: string): boolean {
   return metodo === 'POST' && RUTA_MULTIMEDIA.test(rutaBajoElPrefijo);
@@ -80,6 +88,7 @@ export function esSubidaDeImagen(metodo: string, rutaBajoElPrefijo: string): boo
     esSubidaDeFotoDelPanel(metodo, rutaBajoElPrefijo) ||
     esSubidaDeComprobanteDeRenovacion(metodo, rutaBajoElPrefijo) ||
     esSubidaDeComprobanteDeClaseParticular(metodo, rutaBajoElPrefijo) ||
+    esSubidaDeComprobanteDeSolicitudDelPanel(metodo, rutaBajoElPrefijo) ||
     esSubidaDeMultimedia(metodo, rutaBajoElPrefijo)
   );
 }
@@ -107,6 +116,7 @@ function largoDeclarado(solicitud: Request): number | null {
  * el mismo tamaño máximo) y, desde la 008b, en `PUT /api/alumnos/{id}/foto` y `PUT /api/solicitudes/{id}/foto`, que tienen sesión: ahí el
  * lector comprueba antes el permiso `REGISTRAR_INSCRIPCION_Y_COBRO` con la sesión que dejó el middleware y, sin él, no lee el cuerpo
  * (criterio 24 d). Desde la 010a también en `PUT /api/alumnos/{id}/renovacion/comprobante` (con sesión y el mismo permiso), desde la 016a en `PUT /api/clases-particulares/{id}/comprobante` (con sesión y `COBRAR_CLASE_PARTICULAR`: administrador y secretaria) y, desde la 014a, en
+ * `PUT /api/solicitudes/{id}/comprobante` desde la 023a (con sesión y `REGISTRAR_INSCRIPCION_Y_COBRO`: recepción registra el Yape o la transferencia) y en
  * `POST /api/multimedia/alumnos/{id}` (con sesión y el permiso `SUBIR_MULTIMEDIA`: administrador y entrenador; la secretaria y el alumno no lo tienen, criterio 10 a). Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
  * cuerpo) y antes del lector JSON, que deja esa ruta sin tocar (`noLeerCuerpoEn` de `crear-app.ts`). En este orden, la primera
  * comprobación que falla decide la respuesta, siempre antes de buscar la academia:
@@ -145,7 +155,8 @@ export function instalarLectorDeImagen(app: NestExpressApplication, prefijoApi: 
       : esSubidaDeComprobanteDeClaseParticular(solicitud.method, solicitud.path)
         ? 'COBRAR_CLASE_PARTICULAR'
         : esSubidaDeFotoDelPanel(solicitud.method, solicitud.path) ||
-            esSubidaDeComprobanteDeRenovacion(solicitud.method, solicitud.path)
+            esSubidaDeComprobanteDeRenovacion(solicitud.method, solicitud.path) ||
+            esSubidaDeComprobanteDeSolicitudDelPanel(solicitud.method, solicitud.path)
           ? 'REGISTRAR_INSCRIPCION_Y_COBRO'
           : null;
     if (permisoDeLaRuta !== null) {

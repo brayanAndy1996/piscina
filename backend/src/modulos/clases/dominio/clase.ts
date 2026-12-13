@@ -1,4 +1,4 @@
-import { type ActualizarClase, type NivelNatacion, NIVELES } from '@aquagestion/contratos';
+import { type ActualizarClase, type DiaSemana, type NivelNatacion, NIVELES } from '@aquagestion/contratos';
 
 /** Dominio puro de las clases (spec 004): sin base de datos ni Nest. Las clases se manejan con los nombres y formatos de la API. */
 
@@ -75,4 +75,13 @@ export function ordenDeClases(a: ClaseOrdenable, b: ClaseOrdenable): number {
     (POSICION_DE_NIVEL.get(a.nivel) ?? 0) - (POSICION_DE_NIVEL.get(b.nivel) ?? 0) ||
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
+}
+
+/**
+ * Los días de un lote en el orden en que se escriben (spec 024, DT-1): de lunes (1) a domingo (7), sin importar el orden del cuerpo.
+ * Todos los lotes escriben en el mismo orden, así que el primer día que choca es siempre el menor y dos escrituras que chocan no
+ * se esperan en cruz. Devuelve una copia: no modifica la lista recibida.
+ */
+export function diasDelLoteEnOrden(dias: readonly DiaSemana[]): DiaSemana[] {
+  return [...dias].sort((a, b) => a - b);
 }

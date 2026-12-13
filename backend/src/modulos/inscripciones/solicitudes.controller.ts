@@ -33,8 +33,11 @@ export class SolicitudesController {
   @Get()
   @Permiso('REGISTRAR_INSCRIPCION_Y_COBRO')
   listar(@SesionActual() sesion: SesionVerificada, @Req() solicitud: Request): Promise<RespuestaListaSolicitudes> {
-    const { estado } = this.validarConsulta.transform({ estado: parametroCrudo(solicitud, 'estado') });
-    return this.servicio.listar(sesion.usuario.academiaId, estado);
+    const { estado, buscar } = this.validarConsulta.transform({
+      estado: parametroCrudo(solicitud, 'estado'),
+      buscar: parametroCrudo(solicitud, 'buscar'),
+    });
+    return this.servicio.listar(sesion.usuario.academiaId, estado, buscar);
   }
 
   /**

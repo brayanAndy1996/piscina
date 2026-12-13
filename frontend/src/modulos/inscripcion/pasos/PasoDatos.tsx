@@ -1,9 +1,14 @@
 import { GRADOS_COLEGIO, NOMBRE_GRADO_COLEGIO } from '@aquagestion/contratos';
 import { CampoSelect, CampoTexto } from '../../../componentes/ui';
+import { useCorreoActivo } from '../../../lib/correo';
 import { type FormularioInscripcion, propiedadesDe } from './comun';
 
-/** Paso 1: los datos personales de quien se inscribe (HU-01). El correo, la dirección y el grado son opcionales (DR-5 de 005). */
+/**
+ * Paso 1: los datos personales de quien se inscribe (HU-01). El correo, la dirección y el grado son opcionales (DR-5 de 005). La ayuda que
+ * promete el enlace por correo solo sale con el correo activo (criterio 12 de 028, D-37): el campo se queda y se guarda para cuando se active.
+ */
 export function PasoDatos({ form }: { form: FormularioInscripcion }) {
+  const correoActivo = useCorreoActivo();
   const fecha = propiedadesDe(form, 'alumno.fechaNacimiento');
   return (
     <div className="space-y-4">
@@ -44,7 +49,7 @@ export function PasoDatos({ form }: { form: FormularioInscripcion }) {
           type="email"
           inputMode="email"
           autoComplete="email"
-          ayuda="Si lo escribes, ahí te llega el enlace para seguir tu solicitud."
+          {...(correoActivo ? { ayuda: 'Si lo escribes, ahí te llega el enlace para seguir tu solicitud.' } : {})}
           {...propiedadesDe(form, 'alumno.correo')}
         />
       </div>

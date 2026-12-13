@@ -6,7 +6,7 @@ import { montoDeLecturaSchema } from './dinero';
 import { diaSemanaSchema, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
 import { clasePublicaSchema } from './inscripcion';
 import { estadoPagoSchema, pagoSchema } from './pagos';
-import { textoVisibleSchema } from './texto';
+import { textoVisibleSchema, tieneControles } from './texto';
 
 /**
  * Seguimiento de la solicitud de inscripción (spec 005, criterios 29 a 32; D-05, D-27). El cliente sigue su solicitud con un enlace
@@ -193,12 +193,38 @@ export const filtroEstadoSolicitudesSchema = z
   .default('ACTIVAS');
 export type FiltroEstadoSolicitudes = z.infer<typeof filtroEstadoSolicitudesSchema>;
 
+/** Largo del texto de la búsqueda de `GET /api/solicitudes?buscar=` (023b, criterio 32), después de recortarlo. */
+export const BUSCAR_SOLICITUDES_MINIMO = 2;
+export const BUSCAR_SOLICITUDES_MAXIMO = 60;
+
 /**
- * La consulta de `GET /api/solicitudes`: solo se lee `estado`; los demás parámetros se ignoran (`?academiaId=` no cambia de academia). La
- * API arma `{ estado }` con `undefined` si no viene, el texto si viene una vez y un arreglo si se repite o se escribe como `estado[]=…`
- * (que es un error).
+ * El texto de la búsqueda (023b, criterio 32): se recorta; vacío (o solo espacios) no filtra y vale `undefined`; con 2 a 60 caracteres y sin
+ * caracteres de control filtra; cualquier otra cosa, incluido un arreglo (el parámetro repetido), es un error en el campo `buscar`. Un texto
+ * que no es un texto (número, `null`) también.
  */
-export const consultaListaSolicitudesSchema = z.object({ estado: filtroEstadoSolicitudesSchema });
+export const buscarSolicitudesSchema = z.string('La búsqueda debe ser un texto.').transform((texto, contexto) => {
+  const recortado = texto.trim();
+  if (recortado === '') return undefined;
+  const largo = [...recortado].length;
+  if (largo < BUSCAR_SOLICITUDES_MINIMO || largo > BUSCAR_SOLICITUDES_MAXIMO || tieneControles(recortado)) {
+    contexto.addIssue({
+      code: 'custom',
+      message: `La búsqueda debe tener de ${BUSCAR_SOLICITUDES_MINIMO} a ${BUSCAR_SOLICITUDES_MAXIMO} caracteres y no puede contener caracteres de control.`,
+    });
+    return z.NEVER;
+  }
+  return recortado;
+});
+
+/**
+ * La consulta de `GET /api/solicitudes`: solo se leen `estado` y `buscar` (023b); los demás parámetros se ignoran (`?academiaId=` no cambia de
+ * academia). La API arma `{ estado, buscar }` con `undefined` si no vienen, el texto si vienen una vez y un arreglo si se repiten o se escriben
+ * como `estado[]=…` (que es un error).
+ */
+export const consultaListaSolicitudesSchema = z.object({
+  estado: filtroEstadoSolicitudesSchema,
+  buscar: buscarSolicitudesSchema.optional(),
+});
 export type ConsultaListaSolicitudes = z.infer<typeof consultaListaSolicitudesSchema>;
 
 /** Cada solicitud de la lista, con las claves exactas del criterio 38 (estricto). */

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, rutaActual, sesionDe, simularApi } from '../../pruebas-api';
 import { carnetDePrueba } from '../carnet/pruebas-carnet';
 
-// Spec 008a, criterio 19: la búsqueda `/panel/alumnos` (solo con `VER_CARNET` de alcance `TODO`), el carnet `/panel/alumnos/{id}` con el PDF
+// Spec 008a, criterio 19: `/panel/alumnos` (solo con `VER_CARNET` de alcance `TODO`; desde la 025a es la lista de alumnos con su búsqueda, y la API de la lista se simula), el carnet `/panel/alumnos/{id}` con el PDF
 // y el diálogo de regeneración del QR (motivo obligatorio y una clave por diálogo abierto). La API se simula.
 
 const ID_LUCIA = '3e4f5a6b-7c8d-4d9e-8f0a-2b3c4d5e6f70';
@@ -17,20 +17,26 @@ const LUCIA = {
   id: ID_LUCIA,
   nombres: 'Lucía Fernanda',
   apellidos: 'Prado Quispe',
-  dni: '45678912',
   estado: 'ALUMNO_ACTIVO',
   nivel: 'INTERMEDIO',
+  mensualidad: 'AL_DIA',
   tieneFoto: true,
+  pagoPendiente: false,
 };
 const MARIO = {
   id: ID_MARIO,
   nombres: 'Mario',
   apellidos: 'Rojas Díaz',
-  dni: '71234567',
   estado: 'ALUMNO_VENCIDO',
   nivel: 'BASICO',
+  mensualidad: null,
   tieneFoto: false,
+  pagoPendiente: false,
 };
+
+function lista(alumnos: unknown[], extra: Record<string, unknown> = {}) {
+  return { mes: '2026-11', pagina: 1, porPagina: 50, total: alumnos.length, clase: null, alumnos, ...extra };
+}
 
 function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: Parameters<typeof simularApi>[0] = {}) {
   return simularApi({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol) }), ...rutas });
@@ -41,76 +47,74 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
-describe('/panel/alumnos: búsqueda (criterio 19)', () => {
-  it.each(['ALUMNO', 'ENTRENADOR'] as const)('el rol %s no tiene esta página y no busca', async (rol) => {
+describe('/panel/alumnos: la lista reemplaza a la búsqueda (criterio 19 de 008a; criterio 15 de 025a)', () => {
+  it.each(['ALUMNO', 'ENTRENADOR'] as const)('el rol %s no tiene esta página y no pide la lista', async (rol) => {
     const api = servidor(rol);
     mostrar('/panel/alumnos');
     expect(await screen.findByRole('heading', { name: 'No tienes permiso para ver esta página' })).toBeInTheDocument();
+    expect(llamadas(api, 'POST /api/alumnos/lista')).toHaveLength(0);
     expect(llamadas(api, 'POST /api/alumnos/buscar')).toHaveLength(0);
   });
 
-  it('busca con un POST (el texto va en el cuerpo, no en la dirección) y lista los resultados', async () => {
+  it('busca con un POST (el texto va en el cuerpo, no en la dirección) y lista los resultados sin el DNI', async () => {
     const api = servidor('SECRETARIA', {
-      'POST /api/alumnos/buscar': () => ({ estado: 200, cuerpo: { alumnos: [LUCIA, MARIO], hayMas: false } }),
+      'POST /api/alumnos/lista': (cuerpo) => ({
+        estado: 200,
+        cuerpo: (cuerpo as { texto?: string }).texto ? lista([LUCIA]) : lista([LUCIA, MARIO]),
+      }),
     });
     mostrar('/panel/alumnos');
     const usuario = userEvent.setup();
     await usuario.type(await screen.findByLabelText('Buscar por DNI o nombre'), '  45678912 ');
     await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
 
-    const lista = await screen.findByRole('list', { name: 'Alumnos encontrados' });
-    const filas = within(lista).getAllByRole('listitem');
-    expect(filas).toHaveLength(2);
+    await waitFor(() =>
+      expect(llamadas(api, 'POST /api/alumnos/lista')).toContainEqual({ texto: '45678912', pagina: 1 }),
+    );
+    const listaDeAlumnos = await screen.findByRole('list', { name: 'Alumnos encontrados' });
+    await waitFor(() => expect(within(listaDeAlumnos).getAllByRole('listitem')).toHaveLength(1));
+    const filas = within(listaDeAlumnos).getAllByRole('listitem');
     expect(filas[0]).toHaveTextContent('Prado Quispe, Lucía Fernanda');
-    expect(filas[0]).toHaveTextContent('DNI 45678912');
     expect(filas[0]).toHaveTextContent('Nivel Intermedio');
     expect(filas[0]).toHaveTextContent('Activo');
     expect(filas[0]).toHaveTextContent('Con foto');
-    expect(filas[1]).toHaveTextContent('Vencido');
-    expect(filas[1]).toHaveTextContent('Foto pendiente');
+    expect(filas[0]).not.toHaveTextContent('45678912');
     expect(within(filas[0]!).getByRole('link')).toHaveAttribute('href', `/panel/alumnos/${ID_LUCIA}`);
-    expect(llamadas(api, 'POST /api/alumnos/buscar')).toEqual([{ texto: '45678912' }]);
+    expect(llamadas(api, 'POST /api/alumnos/buscar')).toHaveLength(0);
     expect(rutaActual()).toBe('/panel/alumnos');
-    expect(screen.queryByText('Hay más resultados; escribe más letras.')).not.toBeInTheDocument();
-  });
-
-  it('con más de 20 resultados avisa «Hay más resultados; escribe más letras»', async () => {
-    servidor('ADMIN', {
-      'POST /api/alumnos/buscar': () => ({ estado: 200, cuerpo: { alumnos: [LUCIA], hayMas: true } }),
-    });
-    mostrar('/panel/alumnos');
-    const usuario = userEvent.setup();
-    await usuario.type(await screen.findByLabelText('Buscar por DNI o nombre'), 'Prado');
-    await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
-    expect(await screen.findByText('Hay más resultados; escribe más letras.')).toBeInTheDocument();
   });
 
   it('sin resultados lo dice', async () => {
-    servidor('ADMIN', { 'POST /api/alumnos/buscar': () => ({ estado: 200, cuerpo: { alumnos: [], hayMas: false } }) });
+    servidor('ADMIN', {
+      'POST /api/alumnos/lista': (cuerpo) => ({
+        estado: 200,
+        cuerpo: (cuerpo as { texto?: string }).texto ? lista([]) : lista([LUCIA]),
+      }),
+    });
     mostrar('/panel/alumnos');
     const usuario = userEvent.setup();
     await usuario.type(await screen.findByLabelText('Buscar por DNI o nombre'), 'Zzzz');
     await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
-    expect(await screen.findByText('No encontramos alumnos con ese DNI o nombre.')).toBeInTheDocument();
+    expect(await screen.findByText('No hay alumnos que coincidan con la búsqueda y los filtros.')).toBeInTheDocument();
   });
 
-  it('un texto de menos de 3 caracteres se corrige en la pantalla, sin llamar a la API', async () => {
-    const api = servidor('ADMIN');
+  it('un texto de menos de 2 caracteres se corrige en la pantalla, sin llamar a la API', async () => {
+    const api = servidor('ADMIN', { 'POST /api/alumnos/lista': () => ({ estado: 200, cuerpo: lista([LUCIA]) }) });
     mostrar('/panel/alumnos');
     const usuario = userEvent.setup();
-    await usuario.type(await screen.findByLabelText('Buscar por DNI o nombre'), 'ab');
+    await screen.findByRole('list', { name: 'Alumnos encontrados' });
+    const llamadasAntes = llamadas(api, 'POST /api/alumnos/lista').length;
+    await usuario.type(screen.getByLabelText('Buscar por DNI o nombre'), 'a');
     await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(llamadas(api, 'POST /api/alumnos/buscar')).toHaveLength(0);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Escribe al menos 2 letras o los 8 dígitos del DNI.');
+    expect(llamadas(api, 'POST /api/alumnos/lista')).toHaveLength(llamadasAntes);
   });
 
-  it('si la búsqueda falla muestra el mensaje', async () => {
-    servidor('ADMIN', { 'POST /api/alumnos/buscar': () => error('ERROR_INTERNO', 500) });
+  it('si la lista falla muestra el mensaje y permite volver a intentar', async () => {
+    servidor('ADMIN', { 'POST /api/alumnos/lista': () => error('ERROR_INTERNO', 500) });
     mostrar('/panel/alumnos');
-    const usuario = userEvent.setup();
-    await usuario.type(await screen.findByLabelText('Buscar por DNI o nombre'), 'Prado');
-    await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo contactar al servidor');
+    expect(screen.getByRole('button', { name: 'Volver a intentar' })).toBeInTheDocument();
   });
 });
 
@@ -121,7 +125,10 @@ describe('/panel/alumnos/{id}: carnet y regeneración del QR (criterio 19)', () 
     expect(await screen.findByRole('heading', { level: 2, name: 'Lucía Fernanda Prado Quispe' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Regenerar QR' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← Volver a la búsqueda' })).toHaveAttribute('href', '/panel/alumnos');
+    expect(screen.getByRole('link', { name: '← Volver a la lista de alumnos' })).toHaveAttribute(
+      'href',
+      '/panel/alumnos',
+    );
     expect(screen.getByRole('img', { name: 'Foto pendiente' })).toBeInTheDocument();
   });
 

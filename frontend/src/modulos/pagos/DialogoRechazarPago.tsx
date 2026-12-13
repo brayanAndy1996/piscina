@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, CampoAreaTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
+import { useCorreoActivo } from '../../lib/correo';
 import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo } from '../../lib/errores';
 import { ETIQUETA_METODO } from '../caja/montos';
@@ -23,7 +24,7 @@ interface Campos {
 
 /**
  * Rechazar un comprobante (HU-09, RN-28, D-05, criterio 49 de 007b). El motivo es obligatorio (de 3 a 200 caracteres) y lo verá el cliente
- * en su seguimiento y en el correo; el cupo se libera y puede enviar otro comprobante o volver a inscribirse. Valida con el esquema
+ * en su seguimiento y, con el correo activo (028), en el correo; el cupo se libera y puede enviar otro comprobante o volver a inscribirse. Valida con el esquema
  * compartido. Rechazar no exige caja. El cuerpo es solo el motivo: rechazar es idempotente en la API (un pago ya rechazado responde 200),
  * y mientras el rechazo va en camino no se envía otro.
  */
@@ -38,6 +39,7 @@ export function DialogoRechazarPago({ pago, alCerrar, alRechazar }: Propiedades)
   const sinSalida = rechazar.isError && esRechazoSinSalida(rechazar.error);
   const renovacion = esRenovacion(pago);
   const clase = esClaseParticular(pago);
+  const correoActivo = useCorreoActivo();
 
   const cerrar = () => {
     if (!pendiente) alCerrar();
@@ -92,8 +94,12 @@ export function DialogoRechazarPago({ pago, alCerrar, alRechazar }: Propiedades)
             {clase
               ? 'La clase vuelve a «Por cobrar» con este motivo y se puede cobrar otra vez, en efectivo o con otro comprobante. No se envía ningún correo.'
               : renovacion
-                ? 'La renovación queda cancelada y se libera el cupo. El motivo va en el correo que le enviamos al alumno (y a su apoderado, si es menor), y se puede registrar otra renovación del mismo mes.'
-                : 'El cliente verá este motivo en su seguimiento y en el correo que le enviamos. Se libera el cupo, y puede enviar otro comprobante mientras el mes siga abierto.'}
+                ? correoActivo
+                  ? 'La renovación queda cancelada y se libera el cupo. El motivo va en el correo que le enviamos al alumno (y a su apoderado, si es menor), y se puede registrar otra renovación del mismo mes.'
+                  : 'La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.'
+                : correoActivo
+                  ? 'El cliente verá este motivo en su seguimiento y en el correo que le enviamos. Se libera el cupo, y puede enviar otro comprobante mientras el mes siga abierto.'
+                  : 'El cliente verá este motivo en su seguimiento. Se libera el cupo, y puede enviar otro comprobante mientras el mes siga abierto.'}
           </p>
         </div>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0">

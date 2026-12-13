@@ -43,7 +43,7 @@ const GRUPOS: readonly { titulo: string; descripcion: string; campos: readonly C
   {
     titulo: 'Datos de pago',
     descripcion:
-      'A dónde envían su Yape o su transferencia quienes se inscriben desde el enlace. Se muestran junto al formulario del comprobante; los que dejes vacíos no se muestran.',
+      'A dónde envían su Yape o su transferencia quienes se inscriben desde el enlace. Se muestran al terminar la inscripción y junto al formulario del comprobante; los que dejes vacíos no se muestran.',
     campos: [
       'yapeNumero',
       'yapeTitular',
@@ -51,6 +51,7 @@ const GRUPOS: readonly { titulo: string; descripcion: string; campos: readonly C
       'transferenciaCuenta',
       'transferenciaCci',
       'transferenciaTitular',
+      'whatsappComprobantes',
     ],
   },
 ];
@@ -69,6 +70,7 @@ function aTextos(configuracion: ConfiguracionAcademia): Campos {
     transferenciaCuenta: configuracion.transferenciaCuenta ?? '',
     transferenciaCci: configuracion.transferenciaCci ?? '',
     transferenciaTitular: configuracion.transferenciaTitular ?? '',
+    whatsappComprobantes: configuracion.whatsappComprobantes ?? '',
   };
 }
 
@@ -272,7 +274,7 @@ function FormularioConfiguracion({ base }: { base: ConfiguracionAcademia }) {
           ayuda={ayudaDe(nombre)}
           error={formState.errors[nombre]?.message}
           autoComplete="off"
-          {...(nombre === 'telefono' || nombre === 'yapeNumero'
+          {...(nombre === 'telefono' || nombre === 'yapeNumero' || nombre === 'whatsappComprobantes'
             ? { type: 'tel', inputMode: 'tel' as const }
             : datoDePago
               ? { inputMode: 'text' as const }

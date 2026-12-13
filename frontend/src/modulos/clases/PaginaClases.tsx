@@ -1,4 +1,4 @@
-import { type Clase, NOMBRE_DIA, NOMBRE_NIVEL } from '@aquagestion/contratos';
+import type { Clase } from '@aquagestion/contratos';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
@@ -8,8 +8,10 @@ import { mensajeGeneral } from '../../lib/errores';
 import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { avisoDeClasesCreadas } from './campos';
 import { FormularioClase } from './FormularioClase';
-import { GrillaSemanal, type OcupacionPorClase } from './GrillaSemanal';
+import { type AlumnosPorClase, GrillaSemanal, type OcupacionPorClase } from './GrillaSemanal';
+import { useClasesDeLaLista } from '../alumnos/hooks';
 import { useClases, useOcupacion } from './hooks';
 
 type Dialogo = { tipo: 'nueva' } | { tipo: 'editar'; id: string };
@@ -29,10 +31,11 @@ function ContenidoClases() {
   useAnchoDePagina('amplio');
   const consulta = useClases();
   const ocupacionConsulta = useOcupacion();
-  useAlPerderSesion(consulta.error, ocupacionConsulta.error);
+  const alumnosConsulta = useClasesDeLaLista();
+  useAlPerderSesion(consulta.error, ocupacionConsulta.error, alumnosConsulta.error);
   const verGrilla = useRecienPedida(consulta);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
-  const [creada, setCreada] = useState<Clase | null>(null);
+  const [creada, setCreada] = useState<Clase[] | null>(null);
   const clases = consulta.data;
   const ocupacion = useMemo<OcupacionPorClase | undefined>(
     () =>
@@ -40,6 +43,12 @@ function ContenidoClases() {
         ? new Map(ocupacionConsulta.data.ocupacion.map((fila) => [fila.claseId, fila]))
         : undefined,
     [ocupacionConsulta.data],
+  );
+  // Las personas de cada clase para «Ver alumnos (N)»: informativas, sin ellas el enlace no lleva número (criterio 31).
+  const alumnos = useMemo<AlumnosPorClase | undefined>(
+    () =>
+      alumnosConsulta.data ? new Map(alumnosConsulta.data.clases.map((fila) => [fila.id, fila.total])) : undefined,
+    [alumnosConsulta.data],
   );
   // La clase que se edita es siempre la última que llegó: el formulario decide qué hacer con una base nueva (criterio 27 de 003).
   const claseEditada = dialogo?.tipo === 'editar' ? clases?.find((clase) => clase.id === dialogo.id) : undefined;
@@ -67,12 +76,13 @@ function ContenidoClases() {
       <p className="text-pizarra">
         Las clases duran un bloque de 1 hora, de 08:00 a 20:00. Toca una clase para cambiar su entrenador, su aforo (de
         20 a 50 alumnos) o su estado. Cada clase muestra sus inscritos frente a su aforo; no cuentan las reservas
-        vencidas ni las canceladas.
+        vencidas ni las canceladas. «Ver alumnos (N)» cuenta a las personas que tienen su cupo en la clase este mes,
+        incluidas las que aún no pagan; por eso puede diferir de «Inscritos», que toma el mes con más inscritos y suma
+        las recuperaciones del día.
       </p>
-      {creada ? (
+      {creada && creada.length > 0 ? (
         <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
-          Clase creada: {NOMBRE_NIVEL[creada.nivel]}, {NOMBRE_DIA[creada.diaSemana].toLowerCase()} de{' '}
-          {creada.horaInicio} a {creada.horaFin}.
+          {avisoDeClasesCreadas(creada)}
         </p>
       ) : null}
 
@@ -92,6 +102,7 @@ function ContenidoClases() {
           <GrillaSemanal
             clases={clases}
             ocupacion={ocupacion}
+            alumnos={alumnos}
             alElegir={(clase) => setDialogo({ tipo: 'editar', id: clase.id })}
           />
         </>
@@ -112,8 +123,8 @@ function ContenidoClases() {
         <FormularioClase
           clase={null}
           alCerrar={() => setDialogo(null)}
-          alCrear={(nueva) => {
-            setCreada(nueva);
+          alCrear={(nuevas) => {
+            setCreada(nuevas);
             setDialogo(null);
           }}
         />

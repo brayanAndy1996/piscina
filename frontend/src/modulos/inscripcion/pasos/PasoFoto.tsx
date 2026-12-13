@@ -16,8 +16,12 @@ export function PasoFoto({ foto, aviso, alElegir }: Propiedades) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-pizarra">
-        La foto es para el carnet del alumno. Es opcional: puedes seguir sin ella y subirla después desde el enlace de
-        seguimiento de tu solicitud.
+        Sube la <strong>foto del alumno para su carnet</strong>: una foto de su rostro. Es opcional: puedes seguir sin
+        ella y subirla después desde el enlace de seguimiento de tu solicitud.
+      </p>
+      <p className="text-sm text-pizarra">
+        <strong>No es el comprobante de pago.</strong> El comprobante de Yape o transferencia se envía después de
+        inscribirte, desde el enlace de seguimiento.
       </p>
       <p className="text-sm text-pizarra">
         Archivo JPG o PNG de hasta {FOTO_MEGABYTES_MAXIMOS} MB. En el celular puedes tomarla con la cámara.

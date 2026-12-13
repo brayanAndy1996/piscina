@@ -1,6 +1,6 @@
 import { puede } from '@aquagestion/contratos';
-import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { type MouseEvent, type ReactNode, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { BotonDescargarPdf } from '../carnet/BotonDescargarPdf';
@@ -34,11 +34,99 @@ export function PaginaCarnetAlumno() {
   );
 }
 
+/** Los `id` de las secciones de la página, estables (spec 025a, criterio 20): el menú «Acciones» de la lista de alumnos enlaza a `#{id}`. */
+export const ID_DE_SECCION = [
+  'ficha',
+  'progreso',
+  'mensualidad',
+  'uso-de-imagen',
+  'fotos',
+  'clases-recuperables',
+  'asistencia',
+] as const;
+
+/**
+ * Marca una sección con su `id`. Es un contenedor en la página y no un atributo de cada componente: `SeccionProgreso` y `CargaDelProgreso` también los usa el
+ * panel del alumno, y varias secciones cambian de `section` mientras cargan; así el `id` está siempre, también mientras cargan o fallan.
+ */
+function ConId({ id, children }: { id: (typeof ID_DE_SECCION)[number]; children: ReactNode }) {
+  return (
+    <div id={id} className="scroll-mt-4">
+      {children}
+    </div>
+  );
+}
+
+/** Cuánto tiempo, como mucho, se vuelve a alinear la sección con el `#` mientras la página termina de dibujarse. */
+const MS_PARA_ALINEAR = 4000;
+
+/**
+ * Con un `#` que es una sección (`/panel/alumnos/{id}#ficha`), lleva la vista a esa sección y enfoca su título (spec 025a, criterio 20; DT-14), cuando
+ * la sección ya se dibujó. Las secciones piden sus datos aparte y la página crece mientras llegan: se vuelve a alinear en cada cambio de tamaño, hasta que
+ * la persona toca, desplaza o usa el teclado (entonces ya se movió y no se la vuelve a llevar) o pasan unos segundos.
+ */
+function useIrALaSeccionDelHash(listo: boolean, hash: string) {
+  useEffect(() => {
+    const id = hash.startsWith('#') ? hash.slice(1) : '';
+    if (!listo || !ID_DE_SECCION.some((valida) => valida === id)) return;
+    let enfocada = false;
+    let quieta = true;
+    const alinear = (): boolean => {
+      const seccion = document.getElementById(id);
+      const titulo = seccion?.querySelector<HTMLElement>('h2');
+      if (!seccion || !titulo) return false;
+      if (quieta) {
+        seccion.scrollIntoView?.({ block: 'start' });
+        if (!enfocada) {
+          titulo.setAttribute('tabindex', '-1');
+          titulo.focus({ preventScroll: true });
+          enfocada = true;
+        }
+      }
+      return true;
+    };
+    const mover = () => {
+      quieta = false;
+    };
+    const eventos = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    for (const evento of eventos) window.addEventListener(evento, mover, { passive: true });
+    const intento = alinear();
+    const cambio = new MutationObserver(() => {
+      if (!enfocada) alinear();
+    });
+    const tamano = typeof ResizeObserver === 'function' ? new ResizeObserver(() => void alinear()) : null;
+    const raiz = document.getElementById(id)?.parentElement ?? document.body;
+    if (!intento) cambio.observe(raiz, { childList: true, subtree: true });
+    tamano?.observe(raiz);
+    const fin = window.setTimeout(() => {
+      cambio.disconnect();
+      tamano?.disconnect();
+    }, MS_PARA_ALINEAR);
+    return () => {
+      for (const evento of eventos) window.removeEventListener(evento, mover);
+      window.clearTimeout(fin);
+      cambio.disconnect();
+      tamano?.disconnect();
+    };
+  }, [listo, hash]);
+}
+
 function ContenidoCarnetAlumno() {
   const { id = '' } = useParams();
   const usuario = useUsuario();
   const consulta = useCarnetDelAlumno(id);
   useAlPerderSesion(consulta.error);
+  const ubicacion = useLocation();
+  const navegar = useNavigate();
+  useIrALaSeccionDelHash(consulta.data !== undefined, ubicacion.hash);
+  const vieneDeLaLista = (ubicacion.state as { desdeLista?: unknown } | null)?.desdeLista === true;
+  // Desde la lista, «volver» retrocede en el historial: así vuelve con los filtros y la página que tenía.
+  const volverALaLista = (evento: MouseEvent<HTMLAnchorElement>) => {
+    if (!vieneDeLaLista || evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey)
+      return;
+    evento.preventDefault();
+    void navegar(-1);
+  };
   const [dialogo, setDialogo] = useState(false);
   const [dialogoFoto, setDialogoFoto] = useState(false);
   const [hecho, setHecho] = useState<string | null>(null);
@@ -55,8 +143,8 @@ function ContenidoCarnetAlumno() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/panel/alumnos" className={ESTILO_ENLACE}>
-        ← Volver a la búsqueda
+      <Link to="/panel/alumnos" onClick={volverALaLista} className={ESTILO_ENLACE}>
+        ← Volver a la lista de alumnos
       </Link>
       <h1 className="titulo-pagina">Carnet del alumno</h1>
 
@@ -103,29 +191,51 @@ function ContenidoCarnetAlumno() {
               </>
             }
           />
-          {veFicha ? <SeccionFicha alumnoId={carnet.alumno.id} /> : null}
-          {veFicha ? <ProgresoParaRecepcion alumnoId={carnet.alumno.id} /> : null}
-          {puedeRegenerar ? (
-            <SeccionUsoDeImagen
-              alumnoId={carnet.alumno.id}
-              nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
-            />
+          {veFicha ? (
+            <ConId id="ficha">
+              <SeccionFicha alumnoId={carnet.alumno.id} />
+            </ConId>
           ) : null}
-          {veFotos ? <SeccionFotos alumnoId={carnet.alumno.id} /> : null}
-          {puedeRegenerar ? <SeccionMensualidad alumnoId={carnet.alumno.id} /> : null}
+          {veFicha ? (
+            <ConId id="progreso">
+              <ProgresoParaRecepcion alumnoId={carnet.alumno.id} />
+            </ConId>
+          ) : null}
+          {puedeRegenerar ? (
+            <ConId id="uso-de-imagen">
+              <SeccionUsoDeImagen
+                alumnoId={carnet.alumno.id}
+                nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
+              />
+            </ConId>
+          ) : null}
+          {veFotos ? (
+            <ConId id="fotos">
+              <SeccionFotos alumnoId={carnet.alumno.id} />
+            </ConId>
+          ) : null}
+          {puedeRegenerar ? (
+            <ConId id="mensualidad">
+              <SeccionMensualidad alumnoId={carnet.alumno.id} />
+            </ConId>
+          ) : null}
           {veRecuperables ? (
-            <SeccionRecuperables
-              alumnoId={carnet.alumno.id}
-              nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
-              puedeHabilitar={puede(usuario.rol, 'HABILITAR_CLASES_RECUPERABLES')}
-            />
+            <ConId id="clases-recuperables">
+              <SeccionRecuperables
+                alumnoId={carnet.alumno.id}
+                nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
+                puedeHabilitar={puede(usuario.rol, 'HABILITAR_CLASES_RECUPERABLES')}
+              />
+            </ConId>
           ) : null}
           {veAsistencia ? (
-            <AsistenciaDelMes
-              alumnoId={carnet.alumno.id}
-              nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
-              puedeRegistrar={puede(usuario.rol, 'REGISTRAR_ASISTENCIA')}
-            />
+            <ConId id="asistencia">
+              <AsistenciaDelMes
+                alumnoId={carnet.alumno.id}
+                nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
+                puedeRegistrar={puede(usuario.rol, 'REGISTRAR_ASISTENCIA')}
+              />
+            </ConId>
           ) : null}
           {dialogoFoto ? (
             <DialogoFoto

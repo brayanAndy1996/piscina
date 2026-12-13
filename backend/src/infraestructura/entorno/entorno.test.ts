@@ -36,6 +36,8 @@ describe('validarEntorno', () => {
       ALMACEN_DIRECTORIO: RAIZ_ALMACEN_POR_DEFECTO,
       // 009b (criterio 23): sin la variable, las tareas programadas están activas; las pruebas la fijan en `inactivas` (faltas-entorno.test.ts).
       TAREAS_PROGRAMADAS: 'activas',
+      // 028 (criterio 1): sin la variable y fuera de las pruebas, el correo está apagado.
+      CORREO_PROVEEDOR: 'ninguno',
     });
   });
 

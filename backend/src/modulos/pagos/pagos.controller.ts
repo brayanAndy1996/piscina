@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
+  CABECERA_DATOS_PAGO,
   aplicarDescuentoSchema,
   type AplicarDescuento,
   aprobarPagoSchema,
@@ -16,14 +17,19 @@ import {
   type RespuestaTicket,
 } from '@aquagestion/contratos';
 import type { Request, Response } from 'express';
+import { tipoDeMedio } from '../../comun/http/cuerpo-imagen';
 import { ValidarCon } from '../../comun/validacion';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { CobrosService } from './cobros.service';
+import { ComprobanteRecepcionService } from './comprobante-recepcion.service';
 import { DescuentoSolicitudService } from './descuento-solicitud.service';
 import { TicketService } from './ticket.service';
 import { VerificacionService } from './verificacion.service';
+
+/** Express entrega los nombres de las cabeceras en minúsculas. */
+const CABECERA_DATOS = CABECERA_DATOS_PAGO.toLowerCase();
 
 /**
  * Cobro en efectivo, ajuste del monto y ticket (spec 007a). La academia sale siempre de la sesión: ninguna ruta la recibe en la dirección, la
@@ -36,6 +42,7 @@ import { VerificacionService } from './verificacion.service';
 export class PagosController {
   constructor(
     private readonly cobros: CobrosService,
+    private readonly comprobanteRecepcion: ComprobanteRecepcionService,
     private readonly descuentos: DescuentoSolicitudService,
     private readonly tickets: TicketService,
     private readonly verificacion: VerificacionService,
@@ -52,6 +59,36 @@ export class PagosController {
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaCobro> {
     const resultado = await this.cobros.cobrarEnEfectivo(sesion, id, datos, solicitud.ip ?? null);
+    respuesta.status(resultado.creado ? 201 : 200);
+    return { pago: resultado.pago, solicitud: resultado.solicitud };
+  }
+
+  /**
+   * `PUT /api/solicitudes/{id}/comprobante` (023a, criterios 1 a 3): recepción registra el Yape o la transferencia de una solicitud con la foto del comprobante (cuerpo binario) y los datos en
+   * `X-Pago-Datos`. El tipo, la codificación y el tamaño ya los decidió el lector binario (`cuerpo-imagen.ts`), que solo lee el cuerpo si la sesión tiene `REGISTRAR_INSCRIPCION_Y_COBRO`;
+   * `X-Pago-Datos` (400), la solicitud (404), la clave, la fecha, el estado y la imagen los comprueba `ComprobanteRecepcionService`, en ese orden. 201 con `{ pago, solicitud }`; 200 con lo
+   * mismo si repite la clave. Esta ruta no cuenta en `LIMITES_PUBLICOS`: exige sesión.
+   */
+  @Put('solicitudes/:id/comprobante')
+  @Permiso('REGISTRAR_INSCRIPCION_Y_COBRO')
+  async registrarComprobante(
+    @SesionActual() sesion: SesionVerificada,
+    @Param('id') id: string,
+    @Req() solicitud: Request,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<RespuestaCobro> {
+    const cuerpo: unknown = solicitud.body;
+    const imagen = Buffer.isBuffer(cuerpo) ? cuerpo : Buffer.alloc(0);
+    // El lector binario ya comprobó que el tipo es uno de `FOTO_TIPOS`.
+    const tipo = tipoDeMedio(solicitud.headers['content-type']) === 'image/png' ? 'image/png' : 'image/jpeg';
+    const resultado = await this.comprobanteRecepcion.registrar(
+      sesion,
+      id,
+      solicitud.headers[CABECERA_DATOS],
+      imagen,
+      tipo,
+      solicitud.ip ?? null,
+    );
     respuesta.status(resultado.creado ? 201 : 200);
     return { pago: resultado.pago, solicitud: resultado.solicitud };
   }

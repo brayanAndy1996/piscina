@@ -4,6 +4,7 @@ import { z } from 'zod';
 // al usuario en la web y en `detalles.errores` de la API.
 z.config(z.locales.es());
 
+export { estadoCorreoSchema, type EstadoCorreo } from './correo';
 export { estadoComponenteSchema, respuestaSaludSchema, type RespuestaSalud } from './salud';
 export { detallesValidacionSchema, errorApiSchema, type DetallesValidacion, type ErrorApi } from './error-api';
 export {
@@ -233,15 +234,21 @@ export {
   AFORO_MINIMO,
   claseSchema,
   crearClaseSchema,
+  crearClasesLoteSchema,
+  detallesChoqueDeLoteSchema,
   entrenadorDeClaseSchema,
   respuestaClaseSchema,
+  respuestaClasesLoteSchema,
   respuestaListaClasesSchema,
   respuestaOcupacionSchema,
   type ActualizarClase,
   type Clase,
   type CrearClase,
+  type CrearClasesLote,
+  type DetallesChoqueDeLote,
   type EntrenadorDeClase,
   type RespuestaClase,
+  type RespuestaClasesLote,
   type RespuestaListaClases,
   type RespuestaOcupacion,
 } from './clases';
@@ -297,6 +304,9 @@ export {
 } from './inscripcion';
 export {
   ALFABETO_CROCKFORD,
+  BUSCAR_SOLICITUDES_MAXIMO,
+  BUSCAR_SOLICITUDES_MINIMO,
+  buscarSolicitudesSchema,
   cancelarSolicitudSchema,
   codigoSolicitudSchema,
   consultaListaSolicitudesSchema,
@@ -515,16 +525,23 @@ export {
   type SiguienteDelPanel,
 } from './panel-alumno';
 export {
+  alumnoDeLaAsistenciaDeHoySchema,
   alumnoDeMiClaseSchema,
+  asistenciaDeHoySchema,
   claseDeMiHorarioSchema,
+  ESTADOS_ASISTENCIA_DE_HOY,
+  estadoAsistenciaDeHoySchema,
   fichaDelEntrenadorSchema,
   fichaDelPersonalSchema,
   fichaMedicaVisibleSchema,
   miHorarioSchema,
   tieneAvisoMedico,
   tieneTextoVisible,
+  type AlumnoDeLaAsistenciaDeHoy,
   type AlumnoDeMiClase,
+  type AsistenciaDeHoy,
   type ClaseDeMiHorario,
+  type EstadoAsistenciaDeHoy,
   type FichaDelEntrenador,
   type FichaDelPersonal,
   type FichaMedicaVisible,
@@ -851,3 +868,28 @@ export {
   type RespuestaMisPagos,
   type RespuestaPagoEntrenador,
 } from './pagos-entrenadores';
+export {
+  ALUMNOS_POR_PAGINA,
+  alumnoDeLaListaSchema,
+  claseConConteoSchema,
+  claseDeLaListaSchema,
+  clasesDeLaListaSchema,
+  consultaListaAlumnosSchema,
+  estadoDeLaFilaSchema,
+  FILTROS_DE_MENSUALIDAD,
+  filtroDeMensualidadSchema,
+  listaAlumnosSchema,
+  MESES_DE_LA_LISTA,
+  mesDeLaListaSchema,
+  PAGINA_MAXIMA_LISTA,
+  textoDeLaListaSchema,
+  type AlumnoDeLaLista,
+  type ClaseConConteo,
+  type ClaseDeLaLista,
+  type ClasesDeLaLista,
+  type ConsultaListaAlumnos,
+  type ConsultaListaAlumnosEntrada,
+  type FiltroDeMensualidad,
+  type ListaAlumnos,
+  type MesDeLaLista,
+} from './lista-alumnos';

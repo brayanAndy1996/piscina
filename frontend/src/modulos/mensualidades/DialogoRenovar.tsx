@@ -57,6 +57,8 @@ interface Propiedades {
   /** La oferta que ya tiene a la vista la sección: de ahí salen el alumno y los meses; los planes y las clases se piden por mes. */
   ofertaInicial: OfertaRenovacion;
   alCerrar: () => void;
+  /** Se llama cuando la API aceptó la renovación (con el resultado a la vista); la lista de alumnos la usa para volver a pedirse y avisar. */
+  alRenovar?: (respuesta: RespuestaRenovacion) => void;
 }
 
 type Metodo = 'EFECTIVO' | 'YAPE' | 'TRANSFERENCIA';
@@ -80,7 +82,7 @@ const NOMBRE_COMPROBANTE = {
  * la web no calcula nada. La `claveIdempotencia` se genera al abrir el diálogo y no cambia entre intentos; mientras el envío va en camino
  * no se manda otro, así que un doble clic o un reintento no cobra dos veces.
  */
-export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar }: Propiedades) {
+export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
   const mesEnCurso = mesActualEnLima();
   const permitidos = ofertaInicial.mesesPermitidos;
@@ -128,7 +130,10 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar }: Propiedade
             clave={clave}
             alEnviando={setEnCurso}
             alCerrar={cerrar}
-            alTerminar={setHecho}
+            alTerminar={(respuesta) => {
+              setHecho(respuesta);
+              alRenovar?.(respuesta);
+            }}
           />
         ) : consulta.isError ? (
           <div className="space-y-3">

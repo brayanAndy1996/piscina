@@ -21,7 +21,8 @@ import { esPuntoDeEntrada } from './lib/punto-de-entrada.mjs';
 
 const LINEAS_DE_MARCA = 5;
 const PATRON_MARCA = /^\s*(?:\/\/|#|\/\*|--|<!--)\s*spec:\s*(\d{3}-[a-z0-9-]+)\s*\(pruebas protegidas\)/;
-const PATRON_TITULO = /^pruebas protegidas \(\d{3}\)/i;
+// La historia va con tres dígitos y, si se entrega por partes, con la letra de la entrega: (025) o (025a).
+const PATRON_TITULO = /^pruebas protegidas \(\d{3}[a-z]?\)/i;
 const PATRON_HASH_CEROS = /^0{40,64}$/;
 
 // ---------------------------------------------------------------------------------------------------------------

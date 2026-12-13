@@ -1,0 +1,161 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { error, llamadas, simularApi } from '../../pruebas-api';
+import { ConfirmacionInscripcion } from './ConfirmacionInscripcion';
+
+// Spec 023b, criterio 29 (pruebas no protegidas): la confirmación de la inscripción pide la consulta del seguimiento con el token que ya tiene en memoria y muestra los
+// datos de pago, el monto, el WhatsApp y el aviso de 24 horas o fin de mes. «Paga … en recepción» sigue una sola vez. El enlace a WhatsApp lo fija `EnlaceWhatsApp.test.tsx`.
+
+const TOKEN = 'dUg8U3s15Gr1QAQy0Rjl0cG5bd86JkGqUa__duZr1Ew';
+const POST_CONSULTA = 'POST /api/a/delfines/solicitudes/consulta';
+const SOLICITUD = {
+  codigo: 'AQ-7F3K9X',
+  token: TOKEN,
+  enlace: `/a/delfines/solicitud/${TOKEN}`,
+  estado: 'PENDIENTE_PAGO' as const,
+  reservaVenceEn: '2026-11-21T20:30:00.000Z',
+  cotizacion: {
+    mes: '2026-11',
+    fechaInicio: '2026-11-18',
+    fechaFin: '2026-11-30',
+    clasesRestantes: 5,
+    clasesTotales: 5,
+    clasesPorMes: 12,
+    precioPlan: '210.00',
+    monto: '88.00',
+    esProporcional: true,
+  },
+};
+const VISTA = {
+  codigo: 'AQ-7F3K9X',
+  creadaEn: '2026-11-20T15:00:00.000Z',
+  nombres: 'Lucía',
+  plan: { nombre: 'Plan 3 veces' },
+  clases: [{ nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
+  mes: '2026-11',
+  clasesTotales: 5,
+  monto: '88.00',
+  esProporcional: true,
+  estado: 'PENDIENTE_PAGO',
+  reservaVenceEn: '2026-11-21T20:30:00.000Z',
+  fotoCargada: false,
+};
+
+function mostrarConfirmacion() {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/a/delfines/inscripcion']}>
+        <Routes>
+          <Route
+            path="/a/:nombreCorto/inscripcion"
+            element={<ConfirmacionInscripcion solicitud={SOLICITUD} telefono="987654321" />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function servidor(datosDePago: Record<string, string> | null) {
+  return simularApi({
+    'GET /api/sesion': () => error('NO_AUTENTICADO', 401),
+    [POST_CONSULTA]: () => ({
+      estado: 200,
+      cuerpo: {
+        solicitud: VISTA,
+        academia: {
+          nombre: 'Academia de Natación Los Delfines',
+          telefono: '987654321',
+          ...(datosDePago ? { datosDePago } : {}),
+        },
+      },
+    }),
+  });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+describe('Confirmación: datos de pago de la academia (criterio 29)', () => {
+  it('consulta con el token en memoria y muestra el Yape, la transferencia, el monto y el WhatsApp, sin guardar el token', async () => {
+    const api = servidor({
+      yapeNumero: '987654321',
+      yapeTitular: 'Academia Los Delfines SAC',
+      transferenciaBanco: 'BCP',
+      transferenciaCuenta: '19412345678901',
+      transferenciaCci: '00219400123456789012',
+      transferenciaTitular: 'Academia Los Delfines SAC',
+      whatsappComprobantes: '955512345',
+    });
+    mostrarConfirmacion();
+
+    const bloque = await screen.findByRole('region', { name: 'Cómo pagar' });
+    expect(llamadas(api, POST_CONSULTA)).toEqual([{ token: TOKEN }]);
+    const yape = within(bloque).getByRole('region', { name: 'Datos para pagar con Yape' });
+    expect(within(yape).getByText('987654321')).toBeInTheDocument();
+    expect(within(yape).getByText('Academia Los Delfines SAC')).toBeInTheDocument();
+    const transferencia = within(bloque).getByRole('region', { name: 'Datos para pagar por transferencia' });
+    expect(within(transferencia).getByText('BCP')).toBeInTheDocument();
+    expect(within(transferencia).getByText('19412345678901')).toBeInTheDocument();
+    expect(within(transferencia).getByText('00219400123456789012')).toBeInTheDocument();
+    expect(within(bloque).getByText('S/ 88.00')).toBeInTheDocument();
+    expect(within(bloque).getByRole('heading', { name: '¿Prefieres enviarlo por WhatsApp?' })).toBeInTheDocument();
+    expect(within(bloque).getByText('955512345')).toBeInTheDocument();
+    expect(within(bloque).getByRole('link', { name: /Enviar comprobante por WhatsApp/ })).toBeInTheDocument();
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(TOKEN);
+  });
+
+  it('«Paga … en recepción o por Yape o transferencia» está una sola vez, en un solo elemento, y no suma otra región «Monto a pagar» ni otro «Descuento aplicado»', async () => {
+    servidor({ yapeNumero: '987654321', whatsappComprobantes: '955512345' });
+    mostrarConfirmacion();
+    await screen.findByRole('region', { name: 'Cómo pagar' });
+
+    const frase = screen.getAllByText(/Paga S\/ 88\.00 en recepción/);
+    expect(frase).toHaveLength(1);
+    expect(frase[0]).toHaveTextContent(/Paga S\/ 88\.00 en recepción o por Yape o transferencia antes de esa hora/);
+    expect(screen.getAllByRole('region', { name: /Monto a pagar/ })).toHaveLength(1);
+    expect(screen.queryAllByLabelText('Descuento aplicado')).toHaveLength(0);
+  });
+
+  it('el aviso dice 24 horas o fin de mes, con la fecha y hora exactas en Lima, aun sin datos de pago', async () => {
+    servidor(null);
+    mostrarConfirmacion();
+
+    expect(
+      await screen.findByText(
+        'Tu cupo queda reservado 24 horas o hasta fin de mes, lo que ocurra primero: hasta el 21/11/2026 15:30 (hora de Lima).',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('AQ-7F3K9X')).toBeInTheDocument());
+    expect(screen.queryByRole('region', { name: 'Cómo pagar' })).not.toBeInTheDocument();
+    // Sin datos de pago no aparece el aviso de «todavía no publicó…», que es del seguimiento.
+    expect(screen.queryByText(/todavía no publicó/)).not.toBeInTheDocument();
+  });
+
+  it('sin WhatsApp muestra los datos de pago pero nada de WhatsApp', async () => {
+    servidor({ yapeNumero: '987654321' });
+    mostrarConfirmacion();
+
+    await screen.findByRole('region', { name: 'Cómo pagar' });
+    expect(screen.queryByText(/WhatsApp/i)).not.toBeInTheDocument();
+  });
+
+  it('si la consulta falla, la confirmación se ve como siempre y no suma ningún error', async () => {
+    const api = simularApi({
+      'GET /api/sesion': () => error('NO_AUTENTICADO', 401),
+      [POST_CONSULTA]: () => error('ERROR_INTERNO', 500),
+    });
+    mostrarConfirmacion();
+
+    await waitFor(() => expect(llamadas(api, POST_CONSULTA)).toHaveLength(1));
+    await new Promise((resolver) => setTimeout(resolver, 50));
+    expect(screen.getByText('AQ-7F3K9X')).toBeInTheDocument();
+    expect(screen.getByText(/Paga S\/ 88\.00 en recepción/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cómo pagar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

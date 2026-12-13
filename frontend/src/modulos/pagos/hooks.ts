@@ -5,21 +5,12 @@ import { useRecienPedida } from '../../lib/base-de-llenado';
 import { useClavesCaja, useCajaActual, useHoyEnLima } from '../caja/hooks';
 import { useClavesClasesParticulares } from '../clases-particulares/claves';
 import { useClavesClases } from '../clases/hooks';
-import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import { useClavesSolicitudes } from '../solicitudes/hooks';
 import * as api from './api';
+import { useClavesPagos } from './claves';
 
-/** Las claves llevan la identidad de la sesión: el ticket o la bandeja de otra academia o de otra persona nunca se reutilizan (criterio 54 de 007). */
-export function useClavesPagos() {
-  const usuario = useUsuario();
-  const base = ['pagos', usuario.academia.nombreCorto, usuario.id] as const;
-  return {
-    todas: base,
-    ticket: (id: string) => [...base, 'ticket', id] as const,
-    pendientes: [...base, 'pendientes'] as const,
-  };
-}
+export { useClavesPagos };
 
 /** El ticket de un pago. Siempre se vuelve a pedir al entrar; no se reintenta (un 404 no se arregla pidiendo otra vez). */
 export function useTicket(pagoId: string) {

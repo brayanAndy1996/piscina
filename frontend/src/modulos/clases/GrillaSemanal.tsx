@@ -9,6 +9,7 @@ import {
   NOMBRE_NIVEL,
 } from '@aquagestion/contratos';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { estiloSegmento, Insignia } from '../../componentes/ui';
 import { diaDeLaSemanaEnLima } from '../../lib/fechas';
 
@@ -20,11 +21,16 @@ function nombreCorto(entrenador: { nombres: string; apellidos: string }): string
 /** Lo que se ve de la ocupación de una clase: sus inscritos (criterio 40 de 005). */
 export type OcupacionPorClase = ReadonlyMap<string, { inscritos: number; cuposRestantes: number }>;
 
+/** Las personas de cada clase que muestra la vista por clase de la lista de alumnos (`total` de `GET /api/alumnos/clases`, 025b, P-3). */
+export type AlumnosPorClase = ReadonlyMap<string, number>;
+
 interface Propiedades {
   clases: readonly Clase[];
   alElegir: (clase: Clase) => void;
   /** Los inscritos de cada clase. Sin ella (todavía no llega o no se pudo pedir), se ve solo el aforo. */
   ocupacion?: OcupacionPorClase | undefined;
+  /** Las personas de cada clase para «Ver alumnos (N)». Sin ella (todavía no llega o falló), el enlace dice «Ver alumnos» sin número. */
+  alumnos?: AlumnosPorClase | undefined;
 }
 
 /**
@@ -32,7 +38,7 @@ interface Propiedades {
  * aforo). En pantallas anchas se ven los siete días; en el celular, un día a la vez con un selector (RNF-01). Es la misma tabla: el
  * CSS solo oculta las columnas de los demás días.
  */
-export function GrillaSemanal({ clases, alElegir, ocupacion }: Propiedades) {
+export function GrillaSemanal({ clases, alElegir, ocupacion, alumnos }: Propiedades) {
   const [diaMovil, setDiaMovil] = useState<number>(() => diaDeLaSemanaEnLima());
   const columna = (dia: number) => (dia === diaMovil ? '' : 'hidden md:table-cell');
 
@@ -81,6 +87,7 @@ export function GrillaSemanal({ clases, alElegir, ocupacion }: Propiedades) {
                       bloque={bloque}
                       alElegir={alElegir}
                       ocupacion={ocupacion}
+                      alumnos={alumnos}
                     />
                   </td>
                 ))}
@@ -99,12 +106,14 @@ function CeldaDelBloque({
   bloque,
   alElegir,
   ocupacion,
+  alumnos,
 }: {
   clases: readonly Clase[];
   dia: DiaSemana;
   bloque: Bloque;
   alElegir: (clase: Clase) => void;
   ocupacion: OcupacionPorClase | undefined;
+  alumnos: AlumnosPorClase | undefined;
 }) {
   if (clases.length === 0) {
     return <span className="block px-1 py-2 text-sm text-pizarra md:hidden">Sin clases</span>;
@@ -135,31 +144,47 @@ function CeldaDelBloque({
         ]
           .filter(Boolean)
           .join(', ');
+        const total = alumnos?.get(clase.id);
         return (
-          <button
-            key={clase.id}
-            type="button"
-            onClick={() => alElegir(clase)}
-            aria-label={etiqueta}
-            className={`elevar block min-h-11 w-full min-w-0 space-y-0.5 rounded-control border p-2 text-left text-xs sm:text-sm ${
-              inactiva ? 'border-desactivado bg-suave text-pizarra' : 'border-borde-suave bg-superficie text-noche'
-            }`}
-          >
-            {/* Un espacio real entre piezas: axe une el texto de los bloques sin separador y el nombre accesible no lo contendría (PQ-E1, DT-82). */}
-            <span className="block font-semibold">{nivel}</span> <span className="block break-words">{nombre}</span>{' '}
-            <span
-              className={`block tabular-nums ${inscritos !== undefined && inscritos > clase.aforo ? 'font-semibold text-atencion' : ''}`}
+          <div key={clase.id} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => alElegir(clase)}
+              aria-label={etiqueta}
+              className={`elevar block min-h-11 w-full min-w-0 space-y-0.5 rounded-control border p-2 text-left text-xs sm:text-sm ${
+                inactiva ? 'border-desactivado bg-suave text-pizarra' : 'border-borde-suave bg-superficie text-noche'
+              }`}
             >
-              {lineaDeOcupacion}
-            </span>{' '}
-            {inactiva || entrenadorInactivo ? (
-              <span className="flex flex-wrap gap-1 pt-0.5">
-                {inactiva ? <Insignia color="gris">Inactiva</Insignia> : null}
-                {inactiva && entrenadorInactivo ? ' ' : null}
-                {entrenadorInactivo ? <Insignia color="ambar">Entrenador inactivo</Insignia> : null}
-              </span>
-            ) : null}
-          </button>
+              {/* Un espacio real entre piezas: axe une el texto de los bloques sin separador y el nombre accesible no lo contendría (PQ-E1, DT-82). */}
+              <span className="block font-semibold">{nivel}</span> <span className="block break-words">{nombre}</span>{' '}
+              <span
+                className={`block tabular-nums ${inscritos !== undefined && inscritos > clase.aforo ? 'font-semibold text-atencion' : ''}`}
+              >
+                {lineaDeOcupacion}
+              </span>{' '}
+              {inactiva || entrenadorInactivo ? (
+                <span className="flex flex-wrap gap-1 pt-0.5">
+                  {inactiva ? <Insignia color="gris">Inactiva</Insignia> : null}
+                  {inactiva && entrenadorInactivo ? ' ' : null}
+                  {entrenadorInactivo ? <Insignia color="ambar">Entrenador inactivo</Insignia> : null}
+                </span>
+              ) : null}
+            </button>
+            {/* Fuera del botón de editar (un enlace no va dentro de un botón): el enlace a la vista por clase de la lista de alumnos (025b, criterio 31). Se ve «Ver
+                alumnos (N)»; el resto del nombre accesible va en un texto solo para lectores, así el nombre contiene lo que se ve (WCAG 2.5.3) sin un `aria-label`. */}
+            {inactiva ? null : (
+              <Link
+                to={`/panel/alumnos?clase=${encodeURIComponent(clase.id)}`}
+                className="inline-flex min-h-11 items-center rounded-control px-1 text-xs font-medium text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo sm:text-sm"
+              >
+                <span>
+                  Ver alumnos{' '}
+                  <span className="sr-only">{`de la clase ${nivel} del ${NOMBRE_DIA[dia].toLowerCase()} de ${bloque} a ${horaFinDe(bloque)}`}</span>
+                  {total === undefined ? '' : ` (${total})`}
+                </span>
+              </Link>
+            )}
+          </div>
         );
       })}
     </>

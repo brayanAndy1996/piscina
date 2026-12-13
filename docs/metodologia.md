@@ -207,7 +207,8 @@ con un valor provisional, para que no bloqueen el avance.
 - **Las secciones grandes se parten en entregas** (por ejemplo, 6a y 6b), cada una con valor propio.
 - **Commits frecuentes y descriptivos, en el idioma del equipo:**
   - `Especificación NNN aprobada: …`
-  - `Pruebas protegidas (NNN): … (en rojo)`
+  - `Pruebas protegidas (NNN): … (en rojo)`; en una historia partida en entregas se puede usar la letra de la
+    entrega, `Pruebas protegidas (NNNa): …` (lo aceptan el hook `commit-msg` y la verificación de la CI).
   - `Sección X (NNN), ataque ronda N: …`
   - `Sección X (NNN): respaldo … (en curso)`: un commit de respaldo cuando el trabajo es largo y la
     sesión podría cortarse.

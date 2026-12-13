@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { actualizarClaseSchema, claseSchema, crearClaseSchema } from './clases';
+import {
+  actualizarClaseSchema,
+  claseSchema,
+  crearClaseSchema,
+  crearClasesLoteSchema,
+  detallesChoqueDeLoteSchema,
+  respuestaClasesLoteSchema,
+} from './clases';
 
 const ENTRENADOR = '3f2b8f0e-6a6c-4c1e-9a53-0d1c2b3a4e5f';
 const CLASE = { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 30 };
@@ -68,5 +75,117 @@ describe('claseSchema', () => {
     });
 
     expect(resultado.success, JSON.stringify(resultado.error?.issues)).toBe(true);
+  });
+});
+
+describe('crearClasesLoteSchema (spec 024, criterios 2, 3 y 4)', () => {
+  const LOTE = { nivel: 'BASICO', diasSemana: [1, 3, 5], horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 30 };
+  const camposConError = (cuerpo: unknown): string[] => {
+    const resultado = crearClasesLoteSchema.safeParse(cuerpo);
+    return resultado.success ? [] : resultado.error.issues.map((problema) => problema.path.map(String).join('.'));
+  };
+
+  it('acepta un lote válido, con un día, con los siete y desordenado', () => {
+    expect(crearClasesLoteSchema.safeParse(LOTE).success).toBe(true);
+    expect(crearClasesLoteSchema.safeParse({ ...LOTE, diasSemana: [4] }).success).toBe(true);
+    expect(crearClasesLoteSchema.safeParse({ ...LOTE, diasSemana: [1, 2, 3, 4, 5, 6, 7] }).success).toBe(true);
+    expect(crearClasesLoteSchema.safeParse({ ...LOTE, diasSemana: [7, 1, 4] }).success).toBe(true);
+    expect(crearClasesLoteSchema.safeParse({ ...LOTE, horaInicio: '19:00', aforo: 50 }).success).toBe(true);
+  });
+
+  it.each([
+    ['falta', undefined],
+    ['un número', 1],
+    ['un texto', '1,3'],
+    ['null', null],
+    ['un objeto', {}],
+    ['vacía', []],
+    ['con repetidos', [1, 1]],
+    ['con un repetido no contiguo', [3, 5, 3]],
+    ['con más de 7', [1, 2, 3, 4, 5, 6, 7, 1]],
+  ])('rechaza diasSemana %s, con el error en "diasSemana"', (_nombre, diasSemana) => {
+    const sinDias: Record<string, unknown> = { ...LOTE };
+    delete sinDias['diasSemana'];
+    const cuerpo = diasSemana === undefined ? sinDias : { ...LOTE, diasSemana };
+    expect(camposConError(cuerpo)).toEqual(['diasSemana']);
+  });
+
+  it.each([
+    ['0', [0], 'diasSemana.0'],
+    ['8', [1, 8], 'diasSemana.1'],
+    ['-1', [-1], 'diasSemana.0'],
+    ['1.5', [1.5], 'diasSemana.0'],
+    ['"1"', ['1'], 'diasSemana.0'],
+    ['null', [3, null], 'diasSemana.1'],
+    ['una lista', [[1]], 'diasSemana.0'],
+  ])('rechaza un elemento %s, con el error en "%s"', (_nombre, diasSemana, campo) => {
+    expect(camposConError({ ...LOTE, diasSemana })).toContain(campo);
+  });
+
+  it('da el mensaje de la lista vacía y el de los repetidos', () => {
+    const mensaje = (diasSemana: unknown) =>
+      crearClasesLoteSchema.safeParse({ ...LOTE, diasSemana }).error?.issues.map((problema) => problema.message);
+    expect(mensaje([])).toEqual(['Elige al menos un día.']);
+    expect(mensaje([2, 2])).toEqual(['Los días no pueden repetirse.']);
+    expect(mensaje([1, 2, 3, 4, 5, 6, 7, 1])).toContain('Elige como mucho 7 días.');
+  });
+
+  it.each([
+    ['horaInicio 07:00', { horaInicio: '07:00' }, 'horaInicio'],
+    ['horaInicio 20:00', { horaInicio: '20:00' }, 'horaInicio'],
+    ['horaInicio 08:30', { horaInicio: '08:30' }, 'horaInicio'],
+    ['horaInicio 8:00', { horaInicio: '8:00' }, 'horaInicio'],
+    ['horaInicio 08:00:00', { horaInicio: '08:00:00' }, 'horaInicio'],
+    ['nivel desconocido', { nivel: 'EXPERTO' }, 'nivel'],
+    ['entrenadorId que no es UUID', { entrenadorId: 'no-es-un-uuid' }, 'entrenadorId'],
+    ['aforo 19', { aforo: 19 }, 'aforo'],
+    ['aforo 51', { aforo: 51 }, 'aforo'],
+    ['aforo "30"', { aforo: '30' }, 'aforo'],
+  ])('rechaza %s, con el error en su campo', (_nombre, cambio, campo) => {
+    expect(camposConError({ ...LOTE, ...cambio })).toEqual([campo]);
+  });
+
+  it.each([
+    ['diaSemana en singular', { diaSemana: 1 }],
+    ['horasInicio', { horasInicio: ['08:00'] }],
+    ['activo', { activo: true }],
+    ['academiaId', { academiaId: ENTRENADOR }],
+  ])('es estricto: rechaza %s', (_nombre, cambio) => {
+    expect(crearClasesLoteSchema.safeParse({ ...LOTE, ...cambio }).success).toBe(false);
+  });
+});
+
+describe('respuestaClasesLoteSchema y detallesChoqueDeLoteSchema (spec 024)', () => {
+  const clase = (diaSemana: number) => ({
+    id: ENTRENADOR,
+    nivel: 'BASICO',
+    diaSemana,
+    horaInicio: '19:00',
+    horaFin: '20:00',
+    aforo: 30,
+    activo: true,
+    entrenador: { id: ENTRENADOR, nombres: 'Rosa', apellidos: 'Quispe', activo: true },
+  });
+
+  it('la respuesta lleva de 1 a 7 clases y nada más', () => {
+    expect(respuestaClasesLoteSchema.safeParse({ clases: [clase(1)] }).success).toBe(true);
+    expect(respuestaClasesLoteSchema.safeParse({ clases: [1, 2, 3, 4, 5, 6, 7].map(clase) }).success).toBe(true);
+    expect(respuestaClasesLoteSchema.safeParse({ clases: [] }).success).toBe(false);
+    expect(respuestaClasesLoteSchema.safeParse({ clases: [1, 2, 3, 4, 5, 6, 7, 1].map(clase) }).success).toBe(false);
+    expect(respuestaClasesLoteSchema.safeParse({ clases: [clase(1)], otro: 1 }).success).toBe(false);
+  });
+
+  it('los detalles del 409 son exactamente { diaSemana } de 1 a 7', () => {
+    expect(detallesChoqueDeLoteSchema.safeParse({ diaSemana: 3 }).success).toBe(true);
+    for (const detalles of [
+      {},
+      { diaSemana: 0 },
+      { diaSemana: 8 },
+      { diaSemana: '3' },
+      { diaSemana: 3, otro: 1 },
+      null,
+    ]) {
+      expect(detallesChoqueDeLoteSchema.safeParse(detalles).success, JSON.stringify(detalles)).toBe(false);
+    }
   });
 });
