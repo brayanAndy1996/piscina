@@ -28,6 +28,11 @@ export interface Entorno {
    * Por defecto `ninguno`, salvo con `NODE_ENV=test`, donde es `simulado`. `simulado` está prohibido con `NODE_ENV=production`.
    */
   readonly CORREO_PROVEEDOR: CorreoProveedor;
+  /**
+   * Proxies de confianza (spec 027, criterios 1 y 2): direcciones IP, rangos CIDR o `loopback`, `linklocal` y `uniquelocal`. Vacía por defecto.
+   * Solo la declaración del contrato (opcional mientras `validarEntorno` no la calcule); la historia 027 la hace obligatoria.
+   */
+  readonly PROXIES_DE_CONFIANZA?: readonly string[];
 }
 
 /** Los dos valores de `TAREAS_PROGRAMADAS`. */
