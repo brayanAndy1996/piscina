@@ -65,6 +65,53 @@ S-1 y S-2 se agregan al texto de la guía de despliegue (`plan.md`, «Despliegue
 
 - Criterios nuevos: 31 y 32. Criterios ajustados: 1, 8, 11 y 14.
 - Pruebas protegidas de la ronda: `backend/test/integracion/limites-proxy/ronda2.test.ts` (31 a, b y c; 32 c) y
-  `backend/src/infraestructura/entorno/proxies-de-confianza-027-ronda2.test.ts` (32 a y b). Faltan 31 d y 31 e
-  (tareas T15 y T16).
-- Sigue la ronda 2 sobre la corrección.
+  `backend/src/infraestructura/entorno/proxies-de-confianza-027-ronda2.test.ts` (32 a y b). 31 d y 31 e y las formas
+  que faltaban del 32 se agregaron después (tareas T15 y T16).
+- Siguió la ronda 2 sobre la corrección.
+
+## Ronda 2 (13/12/2026, sobre 635d0b8)
+
+**Qué se atacó.** La corrección de F-1 y F-2 (criterios 31 y 32) y lo que toca de los criterios 11 a 14:
+- el nuevo orden de los dos límites con peticiones en pipeline y en paralelo;
+- el borde de la pausa de 1 s (DT-13) y el fin del bloqueo con reintentos cada segundo;
+- la memoria y las llamadas al almacén de una conexión bloqueada;
+- las formas IPv6 con IPv4 incrustada;
+- las variantes de la ruta del ingreso.
+
+**Scripts del adversarial** (mismo espacio temporal de la sesión: `/tmp/claude-0/s/588556157819/scratchpad/adv027/`):
+- `r2pipe.adv.test.ts`: ráfagas en pipeline;
+- `r2par.adv.test.ts`: ráfagas en paralelo, con hasta 1 500 sockets;
+- `r2tiempo.adv.test.ts`: fin del bloqueo y borde de 1 s;
+- `r2rafaga.adv.test.ts`: reproducción de F-5;
+- `unit5.adv.test.ts`: fuzz de 20 000 rangos IPv6.
+
+**Qué comprobó sin encontrar fallas.**
+- Con reintentos cada segundo, el fin del bloqueo llega a los 60,08 s.
+- El estado queda acotado: 1 llamada al almacén por ráfaga en pipeline y 2 con 1 500 sockets.
+- Nunca se procesan más de 10 fallos ni más de 60 peticiones por minuto y conexión.
+- Ninguno de los 20 000 rangos IPv6 del fuzz hace caer a Express ni confía en más de un /8 de IPv4.
+- Las 28 variantes de ruta (mayúsculas, barra final, etc.) no muestran regresiones.
+
+F-1 y F-2 quedan corregidas.
+
+### Hallazgos
+
+| Id | Gravedad | Qué pasa | Decisión |
+| --- | --- | --- | --- |
+| F-5 | Baja | Una ráfaga de ingresos correctos simultáneos que llega al tope del criterio 13 arma la pausa de 1 s sin ningún fallo | Deuda; se precisa el texto del criterio 31 y del riesgo «Ráfaga de ingresos a la vez» |
+
+### F-5 (baja): la pausa de 1 s también se arma con una ráfaga sin fallos
+
+- **Reproducción.** Hay 15 ingresos correctos simultáneos desde una conexión. Responden 10 × 200 y 5 × 429, por el
+  criterio 13. El ingreso siguiente, 1 ms después, responde 429. A los 1,1 s responde 200.
+- **Causa.** En `limitador-de-ingreso.ts`, los ingresos en curso cuentan como fallos supuestos, y el 429 por ese tope
+  arma la pausa de DT-13. El texto del criterio 31 decía que la pausa valía «mientras una conexión está bloqueada por
+  el criterio 11 o el 12».
+- **Decisión del orquestador.** Se acepta como deuda baja, en la familia del riesgo «Ráfaga de ingresos a la vez». El
+  criterio 31 y ese riesgo ahora dicen que el primer 429 de una ráfaga que llega al tope del criterio 13 también arma
+  la pausa de 1 s. No hay prueba protegida nueva ni cambio de código. Detalle en `plan.md`, «Deuda».
+
+### Resultado
+
+- Sin fallas críticas, altas ni medias: termina el ataque adversarial de la entrega (2 de 3 rondas).
+- No hay criterios nuevos. Se precisó el texto del criterio 31 y del riesgo «Ráfaga de ingresos a la vez».

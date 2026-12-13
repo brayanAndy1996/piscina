@@ -20,7 +20,9 @@
   una academia puede agotar el límite de todas). Detalle en «Clasificación de ruta crítica».
 - **Estado:** aprobada por Bryan el 13/12/2026, con las propuestas de P-1 a P-8. El orquestador acepta DT-1 a DT-12.
   Ronda 1 del adversarial (13/12/2026): agrega los criterios 31 (F-1, alta) y 32 (F-2) y ajusta los criterios 1, 8, 11
-  y 14; DT-13 y DT-14 quedan propuestas al orquestador. Detalle en `rondas.md`.
+  y 14; DT-13 y DT-14 quedan propuestas al orquestador. Ronda 2 (sobre 635d0b8): sin fallas críticas, altas ni medias;
+  F-5 (baja) queda como deuda y precisa el texto del criterio 31 y del riesgo «Ráfaga de ingresos a la vez». Detalle en
+  `rondas.md`.
 
 ## Objetivo
 
@@ -220,11 +222,11 @@ Agregado tras la ronda 1 del adversarial:
     límite de peticiones del criterio 11 ni como fallo: no puede bloquear la conexión por el criterio 11 ni alargar
     ningún bloqueo. Del mismo modo, una petición rechazada por el criterio 11 no cuenta como fallo. Así, por más que
     los alumnos de un wifi reintenten, la conexión vuelve a ingresar cuando terminan los 60 s del criterio 14.
-    Además, los rechazos no acumulan estado sin tope: mientras una conexión está bloqueada por el criterio 11 o el 12,
-    después de un 429 las peticiones de esa conexión en el segundo siguiente responden 429 sin llamar al almacén ni
-    guardar marcas. Por eso el fin de un bloqueo puede llegar hasta 1 s después de lo que dicen los criterios 11 y 14
-    (DT-13). Pruebas, con el almacén real y un reloj falso que solo cambia `Date` (los 10 fallos, en el mismo instante
-    T0):
+    Además, los rechazos no acumulan estado sin tope: después de cualquier 429 del ingreso (conexión bloqueada por el
+    criterio 11 o el 12, o una ráfaga que llega al tope de 10 ingresos en curso del criterio 13, aunque ninguno falle),
+    las peticiones de esa conexión en el segundo siguiente responden 429 sin llamar al almacén ni guardar marcas. Por
+    eso el fin de un bloqueo puede llegar hasta 1 s después de lo que dicen los criterios 11 y 14 (DT-13). Pruebas,
+    con el almacén real y un reloj falso que solo cambia `Date` (los 10 fallos, en el mismo instante T0):
     - a) el caso de F-1: 10 fallos; a T0 + 45 s, 51 ingresos con la clave correcta (alumnos que reintentan) responden
       429; a T0 + 63 s, sin fallos nuevos, un ingreso con la clave correcta responde **200** (hoy responde 429 hasta los
       107 s);
@@ -417,7 +419,8 @@ Ninguno. Sin migraciones. Los contadores siguen en memoria (P-2).
   seguidos. Es corto, no da acceso a nadie y las sesiones de los alumnos duran 30 días (DR-8 de 002).
 - **Ráfaga de ingresos a la vez.** Más de 10 ingresos en curso al mismo tiempo desde una conexión pueden recibir 429 en
   los que pasan de 10 (criterio 13). Con argon2 un ingreso dura décimas de segundo: hace falta que once personas pulsen
-  «Ingresar» casi en el mismo instante desde la misma red. Basta con volver a intentar.
+  «Ingresar» casi en el mismo instante desde la misma red. Basta con volver a intentar, pasado 1 s: el primer 429 de la
+  ráfaga arma la pausa de 1 s del criterio 31 aunque no haya ningún fallo (deuda F-5 de la ronda 2).
 - **Contadores en memoria por instancia** (PO-6 de 002). Con una sola instancia, la que propone la 026b (un VPS), no
   hay efecto. Con N instancias, los límites efectivos se multiplican por N (P-2).
 - **Fuerza bruta distribuida.** Quien tiene muchas IP no lo frena un límite por conexión; lo siguen frenando el bloqueo
@@ -426,7 +429,7 @@ Ninguno. Sin migraciones. Los contadores siguen en memoria (P-2).
   despliegue (plan). Lo mismo un proxy que escriba elementos vacíos en `X-Forwarded-For` (criterio 8, deuda F-3).
 - **El fin de un bloqueo del ingreso puede llegar hasta 1 s tarde** (criterio 31, DT-13): es el precio de que los
   reintentos durante un bloqueo no acumulen estado.
-- **Deuda baja de la ronda 1** (F-3, F-4, S-1, S-2, O-1): ver `plan.md`, «Deuda».
+- **Deuda baja de las rondas 1 y 2** (F-3, F-4, S-1, S-2, O-1 y F-5): ver `plan.md`, «Deuda».
 
 ## Decisiones
 

@@ -278,3 +278,8 @@ empiezan con `#   Ejemplo:`; la prueba unitaria toma esos ejemplos con una expre
 - **S-2.** Workers de Cloudflare de otra cuenta, sin verificar. Va a la guía de despliegue.
 - **O-1.** Las líneas de `pino-http` guardan `X-Forwarded-For` cruda y la URL con el nombre corto. Existía antes de la
   027 (el criterio 22 habla solo de la línea del bloqueo).
+- **F-5 (ronda 2).** Una ráfaga de 15 ingresos correctos simultáneos (10 × 200 y 5 × 429 por el criterio 13) deja la
+  conexión 1 s en 429 sin ningún fallo: el ingreso siguiente, 1 ms después, responde 429; a los 1,1 s, 200. Causa: en
+  `limitador-de-ingreso.ts` los ingresos en curso cuentan como fallos supuestos y el 429 por ese tope arma igual la
+  pausa de DT-13. Misma familia que el riesgo «Ráfaga de ingresos a la vez»; el criterio 31 y ese riesgo ya lo dicen.
+  Si molestara, la mejora sería armar la pausa solo cuando los fallos ya terminados llegan a 10.

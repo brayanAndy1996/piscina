@@ -41,30 +41,31 @@ Cada tarea indica su rol y los criterios de aceptación que cubre. Una sola entr
 
 Antes de que se toque el código de la corrección. Detalle en `rondas.md`.
 
-- [ ] T15 · test-writer · Completar las pruebas protegidas del criterio 31. Ya están 31 a, b y c en
+- [x] T15 · test-writer · Completar las pruebas protegidas del criterio 31. Ya están 31 a, b y c en
   `backend/test/integracion/limites-proxy/ronda2.test.ts`; faltan 31 d (los rechazos del límite de 60 no cuentan como
   fallos, mismo archivo, reloj falso de `Date`) y 31 e (unitaria del limitador con el `ThrottlerStorageService` real
   envuelto en un espía: 1 000 peticiones de una conexión bloqueada con el reloj detenido, como mucho 2 llamadas a
   `increment` y no más de 1 marca local). (criterio 31)
-- [ ] T16 · test-writer · Completar las pruebas protegidas del criterio 32. Ya están en
+- [x] T16 · test-writer · Completar las pruebas protegidas del criterio 32. Ya están en
   `backend/src/infraestructura/entorno/proxies-de-confianza-027-ronda2.test.ts` (32 a y b) y en `ronda2.test.ts`
   (32 c); faltan en 32 a las formas `64:ff9b::1.2.3.4/96`, `::0:1.2.3.4/120`, `1:2:3:4:5:6:1.2.3.4` y
   `::ffff:0:1.2.3.4/120` como rechazadas, y que `::ffff:1.2.3.4`, `::ffff:1.2.3.4/128`, `::FFFF:1.2.3.4/104` y
   `::ffff:255.255.255.255/104` se **aceptan** (hoy la garantía cruzada no lo exige). (criterio 32)
-- [ ] T17 · tester · Confirmar que T15 y T16 (y las ya escritas de la ronda 2) fallan por la razón esperada (31 a: 429
+- [x] T17 · tester · Confirmar que T15 y T16 (y las ya escritas de la ronda 2) fallan por la razón esperada (31 a: 429
   a los 63 s; 32: `TypeError` o aceptación) y que 31 d pasa ya hoy (es una guarda del nuevo orden). Commit «Pruebas
-  protegidas (027): ronda 2 … (en rojo)». (criterios 31, 32)
-- [ ] T18 · backend · `limitador-de-ingreso.ts`: nuevo orden (fallos antes que peticiones), marca neutra en los dos
+  protegidas (027): ronda 2 … (en rojo)». (criterios 31, 32) _Lo hizo el orquestador: la unitaria, en un worktree; la
+  integración, en 7cde652._
+- [x] T18 · backend · `limitador-de-ingreso.ts`: nuevo orden (fallos antes que peticiones), marca neutra en los dos
   rechazos y `rechazadaHasta` de 1 s por clave, limpiado en el barrido (plan, «Ronda 1, F-1»). Sin tocar pruebas
   protegidas; correr las de `limites-proxy/` y las de límites de 001, 002, 005 y 007. (criterios 11, 13, 14, 22, 25, 31)
-- [ ] T19 · backend · `proxies-de-confianza.ts`: una IPv6 con `.` solo como `::ffff:` + IPv4, con o sin prefijo
+- [x] T19 · backend · `proxies-de-confianza.ts`: una IPv6 con `.` solo como `::ffff:` + IPv4, con o sin prefijo
   (plan, «La variable», paso 5). (criterios 1, 2, 32)
-- [ ] T20 · adversarial · Ronda 2 sobre la corrección: orden de los límites con ráfagas simultáneas y el borde de 1 s,
+- [x] T20 · adversarial · Ronda 2 sobre la corrección: orden de los límites con ráfagas simultáneas y el borde de 1 s,
   memoria y costo por petición de una conexión bloqueada, formas IPv6 con IPv4 incrustada. Anotar en `rondas.md`.
-  (criterios 11 a 14, 31, 32)
+  (criterios 11 a 14, 31, 32) _Sobre 635d0b8: sin fallas críticas, altas ni medias; F-5 (baja) queda como deuda._
 
 ## Solo ruta crítica
 
 - [ ] Pruebas escritas por test-writer y confirmadas en rojo
 - [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Ataque adversarial sin fallas abiertas (2 rondas; solo deuda baja, en `plan.md`, «Deuda»)
