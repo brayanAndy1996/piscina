@@ -96,9 +96,10 @@ describe('resumirK6: lo nuevo de la 026b', () => {
       resumen({
         'http_req_duration{tipo:subida,vus:8,imagen:foto-celular}': trend(40, 700, 900),
         'http_req_duration{tipo:ingreso,vus:0,imagen:ninguna}': trend(10, 40, 50),
-        'misma_ip_respuestas{fase:1,codigo:200}': contador(10),
-        'misma_ip_respuestas{fase:1,codigo:429}': contador(20),
-        'misma_ip_respuestas{fase:2,codigo:429}': contador(0),
+        'misma_ip_respuestas{fase:D1,codigo:200}': contador(10),
+        'misma_ip_respuestas{fase:D1,codigo:429}': contador(20),
+        'misma_ip_respuestas{fase:P4,codigo:401}': contador(12),
+        'misma_ip_respuestas{fase:D2,codigo:429}': contador(0),
       }),
       metas,
     );
@@ -106,7 +107,7 @@ describe('resumirK6: lo nuevo de la 026b', () => {
       [0, 'ninguna', 'ingreso'],
       [8, 'foto-celular', 'subida'],
     ]);
-    expect(k6.mismaIp).toEqual({ 1: { 200: 10, 429: 20 } });
+    expect(k6.mismaIp).toEqual({ D1: { 200: 10, 429: 20 }, P4: { 401: 12 } });
   });
 });
 
@@ -131,25 +132,50 @@ describe('hallazgos de la 026b', () => {
     parametros,
   });
 
-  it('misma-ip muestra el límite como hallazgo de uso, sin tocar el código de salida', () => {
+  it('misma-ip: lo medido que no coincide con lo esperado es un hallazgo alto que cuenta para el código de salida (spec 027, criterio 29)', () => {
     const hallazgos = hallazgosDe(
       entrada(
         {
           rechazos429: 54,
           mismaIp: {
-            1: { 200: 10, 429: 20 },
-            2: { 200: 10, 429: 20 },
-            3: { 400: 10, 429: 4 },
-            4: { 200: 60, 429: 10 },
+            D1: { 200: 10, 429: 20 },
+            D2: { 401: 10, 429: 2 },
+            D3: { 400: 10, 429: 4 },
+            D4: { 200: 60, 429: 10 },
           },
         },
         { ...parametrosBase, escenario: 'misma-ip' },
       ),
     );
     expect(hallazgos).toHaveLength(1);
-    expect(hallazgos[0].titulo).toContain('hallazgo de uso');
-    expect(hallazgos[0].medido).toContain('pasan 10 de 30');
-    expect(hallazgos[0].cuentaParaElCodigo).toBe(false);
+    expect(hallazgos[0].titulo).toContain('H-5');
+    expect(hallazgos[0].medido).toContain('D1: se obtuvo 10 × 200, 20 × 429');
+    expect(hallazgos[0].cuentaParaElCodigo).toBe(true);
+  });
+
+  it('misma-ip: con lo esperado en todas las fases no hay hallazgos', () => {
+    const hallazgos = hallazgosDe(
+      entrada(
+        {
+          rechazos429: 16,
+          mismaIp: {
+            D1: { 200: 30 },
+            D2: { 401: 10, 429: 2 },
+            D3: { 400: 10, 429: 4 },
+            D4: { 200: 60, 429: 10 },
+          },
+        },
+        { ...parametrosBase, escenario: 'misma-ip' },
+      ),
+    );
+    expect(hallazgos).toEqual([]);
+  });
+
+  it('el comando para repetir misma-ip detrás del proxy lleva --detras-de-proxy', () => {
+    expect(comandoParaReproducir({ ...parametrosBase, escenario: 'misma-ip', detrasDeProxy: true })).toContain(
+      '--detras-de-proxy',
+    );
+    expect(comandoParaReproducir({ ...parametrosBase, escenario: 'misma-ip' })).not.toContain('--detras-de-proxy');
   });
 
   it('el estrés no da hallazgos de latencia ni de 5xx, pero sí si la capacidad no llega a 5 veces la demanda ×3', () => {

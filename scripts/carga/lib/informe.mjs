@@ -468,7 +468,7 @@ export function resumirK6(resumen, metas) {
   // Lo que pasó con una sola IP (`misma-ip`): por fase, cuántas respuestas de cada código.
   const mismaIp = {};
   for (const nombre of Object.keys(resumen.metricas ?? {})) {
-    const coincidencia = /^misma_ip_respuestas\{fase:(\d),codigo:([a-z0-9]+)\}$/.exec(nombre);
+    const coincidencia = /^misma_ip_respuestas\{fase:([A-Z]?\d),codigo:([a-z0-9]+)\}$/.exec(nombre);
     if (!coincidencia) continue;
     const n = valor(resumen, nombre, 'count') ?? 0;
     if (n > 0) (mismaIp[coincidencia[1]] ??= {})[coincidencia[2]] = n;
@@ -518,6 +518,7 @@ export function comandoParaReproducir(parametros) {
     if (parametros[clave] !== undefined && parametros[clave] !== null) partes.push(`${opcion} ${parametros[clave]}`);
   }
   if (parametros.mesAnteriorAbierto === true) partes.push('--mes-anterior-abierto');
+  if (parametros.detrasDeProxy === true) partes.push('--detras-de-proxy');
   return partes.join(' ');
 }
 
@@ -602,6 +603,79 @@ export const METAS_DE_CAPACIDAD = {
 };
 
 /**
+ * Lo que se espera de cada fase de `misma-ip` (spec 027, criterios 27 y 28) según la corrida: directa (la API sin proxies de confianza, fases `D`) o detrás
+ * del proxy (`--detras-de-proxy`, fases `P`). `esperado` es la cantidad de respuestas por código; cualquier otro código (y cualquier 5xx) es una diferencia.
+ */
+export const FASES_DE_MISMA_IP = {
+  directa: [
+    { fase: 'D1', nombre: '30 ingresos con éxito en 60 s desde una IP, sin cabeceras', esperado: { 200: 30 } },
+    {
+      fase: 'D2',
+      nombre: '12 ingresos con clave equivocada, cada uno con una X-Forwarded-For distinta (la cabecera se ignora)',
+      esperado: { 401: 10, 429: 2 },
+    },
+    { fase: 'D3', nombre: '14 envíos del formulario público (límite 10 por hora)', esperado: { 400: 10, 429: 4 } },
+    { fase: 'D4', nombre: '70 lecturas públicas en 30 s (límite 60 por minuto)', esperado: { 200: 60, 429: 10 } },
+  ],
+  proxy: [
+    {
+      fase: 'P1',
+      nombre: '30 ingresos con éxito en 60 s, todos con X-Forwarded-For: 203.0.113.10',
+      esperado: { 200: 30 },
+    },
+    { fase: 'P2', nombre: '30 ingresos con éxito, cada uno con una X-Forwarded-For distinta', esperado: { 200: 30 } },
+    {
+      fase: 'P3',
+      nombre: '12 ingresos con clave equivocada con X-Forwarded-For: <IP distinta>, 203.0.113.20 (falsificación)',
+      esperado: { 401: 10, 429: 2 },
+    },
+    {
+      fase: 'P4',
+      nombre: '12 ingresos con clave equivocada, cada uno con una sola X-Forwarded-For distinta',
+      esperado: { 401: 12 },
+    },
+    {
+      fase: 'P5',
+      nombre: '14 envíos del formulario con 203.0.113.50 (límite 10 por hora) y uno con 203.0.113.51',
+      esperado: { 400: 11, 429: 4 },
+    },
+  ],
+};
+
+const textoDeCodigos = (porCodigo) =>
+  Object.keys(porCodigo).length === 0
+    ? 'sin respuestas'
+    : Object.entries(porCodigo)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([codigo, n]) => `${n} × ${codigo}`)
+        .join(', ');
+
+/**
+ * Compara lo medido en `misma-ip` con lo esperado (spec 027, criterio 29). `mismaIp` es `{ fase: { codigo: cantidad } }` de `resumirK6`.
+ * @returns {{ coincide: boolean, filas: Array<{ fase: string, nombre: string, esperado: Record<string, number>, obtenido: Record<string, number>,
+ *   esperadoTexto: string, obtenidoTexto: string, coincide: boolean }> }}
+ */
+export function compararMismaIp(mismaIp, detrasDeProxy) {
+  const filas = (detrasDeProxy ? FASES_DE_MISMA_IP.proxy : FASES_DE_MISMA_IP.directa).map(
+    ({ fase, nombre, esperado }) => {
+      const obtenido = mismaIp[fase] ?? {};
+      const codigos = new Set([...Object.keys(esperado), ...Object.keys(obtenido)]);
+      const coincide = [...codigos].every((codigo) => (obtenido[codigo] ?? 0) === (esperado[codigo] ?? 0));
+      return {
+        fase,
+        nombre,
+        esperado,
+        obtenido,
+        esperadoTexto: textoDeCodigos(esperado),
+        obtenidoTexto: textoDeCodigos(obtenido),
+        coincide,
+      };
+    },
+  );
+  return { coincide: filas.every((fila) => fila.coincide), filas };
+}
+
+/**
  * Los hallazgos H-n (criterio 52): una meta incumplida, un error inesperado o un límite que el perfil supera.
  * @returns {Array<{ id: string, titulo: string, gravedad: string, medido: string, meta: string, causaProbable: string, reproducir: string, cuentaParaElCodigo: boolean }>}
  */
@@ -621,7 +695,7 @@ export function hallazgosDe(entrada) {
     );
   }
   const esEstres = parametros.escenario === 'estres';
-  if (k6.respuestas5xx > metas.errores.respuestas5xxMaximas && !esEstres && parametros.escenario !== 'misma-ip') {
+  if (k6.respuestas5xx > metas.errores.respuestas5xxMaximas && !esEstres) {
     agregar(
       'Respuestas 5xx',
       'alta',
@@ -756,24 +830,19 @@ export function hallazgosDe(entrada) {
     }
   }
   if (parametros.escenario === 'misma-ip') {
-    const mismaIp = k6.mismaIp ?? {};
-    const f1 = mismaIp['1'] ?? {};
-    const f2 = mismaIp['2'] ?? {};
-    const f3 = mismaIp['3'] ?? {};
-    const f4 = mismaIp['4'] ?? {};
-    const total1 = Object.values(f1).reduce((a, b) => a + b, 0);
-    if ((f1['429'] ?? 0) > 0) {
-      // Alta (confirmada por el orquestador el 12/12/2026, H-5): detrás del proxy del hosting toda la instalación compartiría el límite de 10 ingresos por minuto.
-      // No cuenta para el código de salida: es un límite conocido y ya a cargo de la historia 027 (`trust proxy`), que el escenario mide a propósito (el criterio 36
-      // lo pide como «hallazgo de uso, no como error de la API» y el 52, «nada se corrige dentro de la 026»). Con el 1, cada corrida de `misma-ip` fallaría hasta
-      // que la 027 se una y taparía un cambio real de las metas. Aparece siempre en el informe, con su gravedad.
+    // Spec 027, criterio 29: lo medido en cada fase se compara con lo esperado. Si algo no coincide es un hallazgo alto que sí cuenta para el código de
+    // salida (deja de aplicar DT-50 de la 026); si todo coincide, H-5 queda resuelto por la 027 y no hay hallazgo.
+    const comparacion = compararMismaIp(k6.mismaIp ?? {}, parametros.detrasDeProxy === true);
+    if (!comparacion.coincide) {
+      const distintas = comparacion.filas.filter((fila) => !fila.coincide);
       agregar(
-        'Una sola IP no admite el ingreso de una academia entera (hallazgo de uso)',
+        'Una sola IP no se comporta como se espera (H-5)',
         'alta',
-        `con una IP pasan ${f1['200'] ?? 0} de ${total1} ingresos en un minuto (el resto recibe 429) y con \`X-Forwarded-For\` distintos pasan ${f2['200'] ?? 0}: la cabecera no cambia la IP que cuenta; los envíos del formulario público pasan ${f3['400'] ?? 0} por hora (límite 10) y las lecturas públicas ${f4['200'] ?? 0} por minuto (límite 60)`,
-        'el perfil (30 alumnos de una academia entran en un minuto, todos por el mismo wifi o detrás del proxy del hosting) debería pasar',
-        'Es el límite por IP de `@nestjs/throttler` sin `trust proxy`: detrás del proxy del hosting todos los clientes comparten una sola IP. No es un error de la API: se decide con el hosting (`trust proxy`) y, si hace falta, con un límite más alto por academia; no se arregla en esta historia.',
-        false,
+        distintas
+          .map((fila) => `${fila.fase}: se obtuvo ${fila.obtenidoTexto}, se esperaba ${fila.esperadoTexto}`)
+          .join('; '),
+        'cada fase responde exactamente lo esperado (tabla de «IP compartida»)',
+        'El límite por conexión, la lectura de `X-Forwarded-For` con `PROXIES_DE_CONFIANZA` o los valores de los límites cambiaron: revisar la historia 027 (criterios 3 a 20) y los límites de `limite-inicio-sesion.ts`.',
       );
     }
   }
@@ -1126,6 +1195,8 @@ export function armarInforme(entrada) {
     avisos,
     subidas: (k6.tramos ?? []).length > 0 ? k6.tramos : null,
     ipCompartida: Object.keys(k6.mismaIp ?? {}).length > 0 ? k6.mismaIp : null,
+    ipCompartidaComparada:
+      parametros.escenario === 'misma-ip' ? compararMismaIp(k6.mismaIp ?? {}, parametros.detrasDeProxy === true) : null,
     verificacion: verificacion
       ? {
           problemas: verificacion.problemas,
@@ -1368,18 +1439,31 @@ export function armarInforme(entrada) {
         : []),
     );
   }
-  if (Object.keys(k6.mismaIp ?? {}).length > 0) {
-    const filasIp = [];
-    const nombres = {
-      1: 'Ingresos desde una IP',
-      2: 'Ingresos con X-Forwarded-For distintos',
-      3: 'Envíos del formulario público (límite 10 por hora)',
-      4: 'Lecturas públicas en 30 s (límite 60 por minuto)',
-    };
-    for (const [fase, porCodigo] of Object.entries(k6.mismaIp)) {
-      for (const [codigo, n] of Object.entries(porCodigo)) filasIp.push([nombres[fase] ?? `Fase ${fase}`, codigo, n]);
-    }
-    lineas.push('## IP compartida', '', tabla(['Prueba', 'Código', 'Respuestas'], filasIp), '');
+  if (parametros.escenario === 'misma-ip') {
+    const comparacion = compararMismaIp(k6.mismaIp ?? {}, parametros.detrasDeProxy === true);
+    lineas.push(
+      '## IP compartida',
+      '',
+      parametros.detrasDeProxy === true
+        ? 'Corrida detrás del proxy: la API de carga arrancó con `PROXIES_DE_CONFIANZA=loopback` y k6 hizo de proxy en loopback (`X-Forwarded-For`).'
+        : 'Corrida directa: la API de carga arrancó sin `PROXIES_DE_CONFIANZA` (como en la PC): toda cabecera se ignora y el socket es la IP del cliente.',
+      '',
+      tabla(
+        ['Fase', 'Prueba', 'Esperado', 'Obtenido', 'Coincide'],
+        comparacion.filas.map((fila) => [
+          fila.fase,
+          fila.nombre,
+          fila.esperadoTexto,
+          fila.obtenidoTexto,
+          fila.coincide ? 'sí' : 'NO',
+        ]),
+      ),
+      '',
+      comparacion.coincide
+        ? '**H-5 (una sola IP no admite el ingreso de una academia entera): resuelto por la 027.** Todas las fases responden lo esperado.'
+        : '**H-5: no resuelto.** Alguna fase no responde lo esperado (ver los hallazgos): es un hallazgo de gravedad alta que cuenta para el código de salida.',
+      '',
+    );
   }
   if (crecimiento) {
     lineas.push(

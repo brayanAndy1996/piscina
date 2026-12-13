@@ -151,6 +151,7 @@ sección 5.
 | `--minutos <n>` | Duración de la carga en minutos (de 1 a 240). No tiene efecto en `misma-ip`, `tareas` ni `salud` | El del escenario (sección 5) |
 | `--puerto <n>` | Puerto de la API de carga (de 1 024 a 65 535) | 3100 |
 | `--detalle` | Guarda cada petición en `detalle.json`. Ocupa mucho espacio | No |
+| `--detras-de-proxy` | Solo con `misma-ip` (con otro escenario, código 2): la API de carga arranca con `PROXIES_DE_CONFIANZA=loopback` y k6 hace de proxy en loopback con `X-Forwarded-For`. Es lo único que cambia del entorno de la API; los límites siguen siendo los de producción. Sin la bandera, la variable va vacía | No |
 | `--semilla`, `--ahora`, `--academias`, `--alumnos`, `--meses-historia`, `--mes-anterior-abierto` | Los de la siembra. Con `--sin-sembrar` no tienen efecto | Los de `carga:preparar` |
 
 ```
@@ -215,7 +216,7 @@ vencida y espera el rechazo 409.
 | `subidas` | Subidas a la vez de foto de celular, de la peor imagen (unos 40 megapíxeles) y de captura de Yape: 1, 4, 8 y 16 a la vez, con un tramo sin subidas como base. En paralelo, un goteo de ingresos (uno cada 2 segundos) y, si hay clase con tiempo, de QR. Mide cuánto frenan las subidas al ingreso y al QR | Unos 24 min (13 tramos) | ×1 |
 | `paneles` | Hora pico de los paneles del alumno y del apoderado (unas 150 visitas por hora, 4 peticiones cada una) y de los entrenadores de la franja pico, en `--minutos`. Comprueba que cada panel sea del alumno que entró | 10 min | ×1 |
 | `ingreso-masivo` | Ingreso de los alumnos (2 000 en la hora, comprimidos en `--minutos`), cada uno desde su IP; el 10 % tiene el cambio de clave pendiente. Mide sobre todo argon2 | 10 min | ×1 |
-| `misma-ip` | Un solo usuario que sale por una sola IP: 30 ingresos en un minuto, 14 envíos del formulario público, 70 lecturas públicas y 30 ingresos más con `X-Forwarded-For` distinta. Muestra el límite por IP | Unos 3 min (fijo) | ×1 |
+| `misma-ip` | Un solo usuario que sale por una sola IP. Directa (la API sin proxies de confianza): 30 ingresos con éxito en un minuto, 12 ingresos con clave equivocada con `X-Forwarded-For` distinta, 14 envíos del formulario público y 70 lecturas públicas. Con `--detras-de-proxy` (la API con `PROXIES_DE_CONFIANZA=loopback`, k6 hace de proxy): 30 ingresos con éxito desde una IP, 30 desde IP distintas, 12 con clave equivocada con una cabecera falsificada, 12 con clave equivocada desde IP distintas y 15 envíos del formulario. Compara cada fase con lo esperado (sección 7) | Unos 3 min (fijo) | ×1 |
 | `tareas` | Las tareas programadas con todas las academias (faltas, cierre de mes y limpieza de multimedia), medidas con la aplicación. No usa k6. Por defecto, el cierre de mes se mide con el día 1 del mes siguiente a las 00:05 de Lima | Corta | No aplica |
 | `mixto-pico` | Todo lo de la hora pico a la vez, en un tramo: el QR (si hay clase con tiempo), los cobros y su verificación, las inscripciones, los paneles y las subidas | 10 min | ×1; con `--multiplicador 3`, ×3 |
 | `resistencia` | Lo mismo que `mixto-pico`, a ×2 durante 30 minutos. Mide si la memoria y las conexiones crecen sin límite | 30 min | ×2 |
@@ -327,8 +328,10 @@ cualquier otro código distinto de 0 hace fallar el trabajo.
 | `carga:dimensionar` | El dimensionamiento se calcula | No se usa: los errores generales salen con 2 | Una carpeta no es del escenario de su opción, falta una obligatoria, o una opción no sirve; también con `NODE_ENV=production` |
 | `carga:instalar-k6` | k6 instalado y comprobado | Un fallo inesperado | Una guarda, o una descarga o una suma SHA-256 que no sirve (no se instala nada) |
 
-En `estres`, romper una meta es lo esperado y no cuenta para el código: lo que se juzga es la capacidad. El hallazgo de
-`misma-ip` se marca como media y no cuenta para el código.
+En `estres`, romper una meta es lo esperado y no cuenta para el código: lo que se juzga es la capacidad. En `misma-ip` se
+compara cada fase con lo esperado (historia 027): si todo coincide, H-5 queda como resuelto por la 027; si alguna fase
+no coincide, es un hallazgo de gravedad alta que sí cuenta para el código (1). Se corre dos veces, directa y con
+`--detras-de-proxy`, y ninguna corrida debe tener respuestas 5xx.
 
 ## 7. Cómo leer el informe
 

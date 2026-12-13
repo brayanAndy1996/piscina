@@ -72,6 +72,8 @@ const OPCIONES = {
   multiplicador: { type: 'string' },
   puerto: { type: 'string' },
   minutos: { type: 'string' },
+  // Solo `misma-ip` (spec 027, criterio 28): la API de carga arranca con `PROXIES_DE_CONFIANZA=loopback` y k6 hace de proxy en loopback.
+  'detras-de-proxy': { type: 'boolean', default: false },
 };
 
 /** Los procesos hijos vivos, para no dejar ninguno suelto. */
@@ -301,7 +303,7 @@ function urlDeLaApi(env) {
 }
 
 /** Lanza la API de carga con el entorno del criterio 23, construido desde cero. */
-function lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor }) {
+function lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor, detrasDeProxy = false }) {
   const entorno = {
     ...entornoMinimo(env),
     NODE_ENV: 'production',
@@ -316,6 +318,9 @@ function lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor }) {
     DATABASE_POOL_MAX: String(pool),
     TAREAS_PROGRAMADAS: 'activas',
     CARGA_MEDIDOR_ARCHIVO: archivoDelMedidor,
+    // Vacía, no ausente (la API carga el `.env` de la raíz sin pisar lo ya definido): solo `misma-ip --detras-de-proxy` la fija en `loopback`, que simula el
+    // proxy del hosting (spec 027, criterio 28). Los límites siguen siendo los de producción.
+    PROXIES_DE_CONFIANZA: detrasDeProxy ? 'loopback' : '',
   };
   if (hilos !== undefined) entorno['UV_THREADPOOL_SIZE'] = String(hilos);
   const registro = fs.openSync(path.join(carpeta, 'api.log'), 'a');
@@ -349,6 +354,7 @@ function lanzarK6({
   rangoDeIps,
   minutos,
   qrDisponible,
+  detrasDeProxy = false,
 }) {
   const entorno = {
     ...entornoMinimo(process.env),
@@ -363,6 +369,7 @@ function lanzarK6({
     IMAGENES: CARPETA_DE_IMAGENES,
     QR_DISPONIBLE: qrDisponible ? '1' : '0',
     K6_NO_USAGE_REPORT: 'true',
+    ...(detrasDeProxy ? { DETRAS_DE_PROXY: '1' } : {}),
   };
   // Solo los escenarios que simulan muchos clientes (`necesitaIps`) reciben el rango de loopback; los demás salen de una sola IP.
   if (escenario.necesitaIps && rangoDeIps) entorno['K6_LOCAL_IPS'] = rangoDeIps;
@@ -464,6 +471,9 @@ export async function principal(argv, env = process.env, opciones = {}) {
     if ('problema' in buscado) throw new ErrorDeGuarda(buscado.problema);
     const { escenario } = buscado;
     const nombre = positionals[0];
+    const detrasDeProxy = values['detras-de-proxy'] === true;
+    if (detrasDeProxy && nombre !== 'misma-ip')
+      throw new ErrorDeGuarda('--detras-de-proxy solo sirve con el escenario misma-ip.');
     const puerto = entero(values.puerto, PUERTO_POR_DEFECTO, '--puerto', 1024, 65535);
     const pool = entero(values.pool, POOL_POR_DEFECTO, '--pool', 1, 100);
     const hilos = values.hilos === undefined ? undefined : entero(values.hilos, 4, '--hilos', 1, 1024);
@@ -578,6 +588,8 @@ export async function principal(argv, env = process.env, opciones = {}) {
       usaSubidas: escenario.usaSubidas === true,
       minutos: escenario.minutos === undefined ? null : minutos,
       qr: qrDisponible,
+      // Solo `misma-ip` (spec 027, criterio 28): con la bandera, la API confía en el loopback y k6 hace de proxy.
+      ...(nombre === 'misma-ip' ? { detrasDeProxy } : {}),
       // Si la corrida va sin QR, por qué (sin clase en curso, clase sin tiempo suficiente o QR de hoy gastado): el informe lo dice (DT-43).
       ...(sinQr
         ? {
@@ -643,7 +655,7 @@ export async function principal(argv, env = process.env, opciones = {}) {
 
     // La API de carga, el muestreo y k6.
     const archivoDelMedidor = path.join(carpeta, 'proceso.jsonl');
-    api = lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor });
+    api = lanzarApi({ env, puerto, pool, hilos, carpeta, archivoDelMedidor, detrasDeProxy });
     await esperarSalud(puerto, api);
     registrar(`API de carga lista en el puerto ${puerto}.`);
     muestreo = await iniciarMuestreo({ carga, archivo: path.join(carpeta, 'postgres.jsonl') });
@@ -673,6 +685,7 @@ export async function principal(argv, env = process.env, opciones = {}) {
           rangoDeIps,
           minutos,
           qrDisponible,
+          detrasDeProxy,
         }),
       );
     } finally {

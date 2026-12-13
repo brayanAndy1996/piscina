@@ -156,7 +156,8 @@ export const ESCENARIOS = Object.freeze({
   'misma-ip': {
     archivo: 'misma-ip.js',
     entrega: '026b',
-    descripcion: '30 ingresos en un minuto desde una sola IP y otros 30 con X-Forwarded-For distintos',
+    descripcion:
+      'el wifi de una academia y la falsificación de la IP: ingresos, formulario y lecturas desde una sola conexión; con --detras-de-proxy, detrás del proxy del hosting',
     usaQr: false,
     usaCaja: false,
     minutos: 3,

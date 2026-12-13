@@ -81,25 +81,74 @@ describe('9: el número de escalones del estrés ya no se llama como la lista', 
   });
 });
 
-describe('7: H-5 (una sola IP) es alta y no cuenta para el código de salida', () => {
-  const metricas = {
-    'misma_ip_respuestas{fase:1,codigo:200}': contador(10),
-    'misma_ip_respuestas{fase:1,codigo:429}': contador(20),
-    'misma_ip_respuestas{fase:2,codigo:200}': contador(10),
-    'misma_ip_respuestas{fase:2,codigo:429}': contador(20),
-    'misma_ip_respuestas{fase:3,codigo:400}': contador(10),
-    'misma_ip_respuestas{fase:4,codigo:200}': contador(60),
-    rechazos_429: contador(54),
+describe('7: H-5 (una sola IP) lo resuelve la 027 y, si algo no coincide, cuenta para el código de salida (spec 027, criterio 29)', () => {
+  const directa = {
+    'misma_ip_respuestas{fase:D1,codigo:200}': contador(30),
+    'misma_ip_respuestas{fase:D2,codigo:401}': contador(10),
+    'misma_ip_respuestas{fase:D2,codigo:429}': contador(2),
+    'misma_ip_respuestas{fase:D3,codigo:400}': contador(10),
+    'misma_ip_respuestas{fase:D3,codigo:429}': contador(4),
+    'misma_ip_respuestas{fase:D4,codigo:200}': contador(60),
+    'misma_ip_respuestas{fase:D4,codigo:429}': contador(10),
+    rechazos_429: contador(16),
+  };
+  const detrasDelProxy = {
+    'misma_ip_respuestas{fase:P1,codigo:200}': contador(30),
+    'misma_ip_respuestas{fase:P2,codigo:200}': contador(30),
+    'misma_ip_respuestas{fase:P3,codigo:401}': contador(10),
+    'misma_ip_respuestas{fase:P3,codigo:429}': contador(2),
+    'misma_ip_respuestas{fase:P4,codigo:401}': contador(12),
+    'misma_ip_respuestas{fase:P5,codigo:400}': contador(11),
+    'misma_ip_respuestas{fase:P5,codigo:429}': contador(4),
+    rechazos_429: contador(6),
   };
 
-  it('el hallazgo tiene gravedad alta, sigue sin contar para el código y el informe lo dice', () => {
-    const informe = armar({ escenario: 'misma-ip' }, metricas);
+  it('la corrida directa que coincide con lo esperado no tiene hallazgos y dice que H-5 lo resolvió la 027', () => {
+    const informe = armar({ escenario: 'misma-ip' }, directa);
+    expect(informe.hallazgos).toHaveLength(0);
+    expect(informe.codigo).toBe(CODIGO_CUMPLE);
+    expect(informe.markdown).toContain('resuelto por la 027');
+    expect(informe.json.ipCompartidaComparada.coincide).toBe(true);
+  });
+
+  it('la corrida detrás del proxy que coincide con lo esperado tampoco tiene hallazgos', () => {
+    const informe = armar({ escenario: 'misma-ip', detrasDeProxy: true }, detrasDelProxy);
+    expect(informe.hallazgos).toHaveLength(0);
+    expect(informe.codigo).toBe(CODIGO_CUMPLE);
+    expect(informe.markdown).toContain('resuelto por la 027');
+    expect(informe.markdown).toContain('Corrida detrás del proxy');
+  });
+
+  it('si una fase no coincide, el hallazgo es alto, cuenta para el código de salida y H-5 no está resuelto', () => {
+    const informe = armar(
+      { escenario: 'misma-ip' },
+      {
+        ...directa,
+        'misma_ip_respuestas{fase:D1,codigo:200}': contador(10),
+        'misma_ip_respuestas{fase:D1,codigo:429}': contador(20),
+      },
+    );
     expect(informe.hallazgos).toHaveLength(1);
     expect(informe.hallazgos[0].gravedad).toBe('alta');
-    expect(informe.hallazgos[0].cuentaParaElCodigo).toBe(false);
-    expect(informe.codigo).toBe(CODIGO_CUMPLE);
+    expect(informe.hallazgos[0].cuentaParaElCodigo).toBe(true);
+    expect(informe.hallazgos[0].medido).toContain('D1: se obtuvo 10 × 200, 20 × 429, se esperaba 30 × 200');
+    expect(informe.codigo).toBe(1);
     expect(informe.markdown).toContain('(gravedad alta)');
-    expect(informe.markdown).toContain('No cuenta para el código de salida');
+    expect(informe.markdown).not.toContain('No cuenta para el código de salida');
+    expect(informe.markdown).toContain('H-5: no resuelto');
+  });
+
+  it('un código inesperado (por ejemplo un 5xx) en una fase es una diferencia, también detrás del proxy', () => {
+    const informe = armar(
+      { escenario: 'misma-ip', detrasDeProxy: true },
+      { ...detrasDelProxy, 'misma_ip_respuestas{fase:P4,codigo:otro}': contador(1) },
+    );
+    expect(informe.hallazgos.map((h) => h.gravedad)).toContain('alta');
+    expect(informe.codigo).toBe(1);
+  });
+
+  it('una corrida directa leída con las fases de otra variante no coincide', () => {
+    expect(armar({ escenario: 'misma-ip' }, detrasDelProxy).codigo).toBe(1);
   });
 
   it('un hallazgo que sí cuenta para el código no lleva esa línea', () => {

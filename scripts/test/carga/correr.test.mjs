@@ -67,6 +67,16 @@ describe('principal: las guardas mandan antes de conectarse a nada', () => {
   });
 });
 
+describe('principal: --detras-de-proxy (spec 027, criterio 28)', () => {
+  it('con otro escenario que misma-ip termina con código 2 y lo dice, antes de conectarse a nada', async () => {
+    const { codigo, errores } = await conSalida(() =>
+      correr(['qr-nominal', '--detras-de-proxy', '--confirmar', 'prueba_carga'], { ...ENTORNO_BUENO }),
+    );
+    expect(codigo).toBe(2);
+    expect(errores).toContain('--detras-de-proxy solo sirve con el escenario misma-ip');
+  });
+});
+
 describe('detener: no queda ningún proceso suelto', () => {
   it('termina un hijo vivo por su PID', async () => {
     const hijo = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
