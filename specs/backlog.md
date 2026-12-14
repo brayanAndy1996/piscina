@@ -437,8 +437,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | ✅ |
 | 022 | Logo de la academia | En parte | ⬜ |
-| 026 | Pruebas de carga y dimensionamiento del servidor | No | 🟨 |
-| 027 | Límite de peticiones detrás del proxy | Sí | 🟨 |
+| 026 | Pruebas de carga y dimensionamiento del servidor | No | ✅ (026a y 026b; 026c pendiente) |
+| 027 | Límite de peticiones detrás del proxy | Sí | ✅ |
 
 ### Notas
 
@@ -632,7 +632,9 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       Quedan por incluir las cifras de los demás escenarios, del barrido de pool e hilos y de la corrida de 3 academias,
       y la corrida en Windows (T25). Hallazgos: H-4 (media propuesta; la parte del QR está por confirmar como alta;
       Bryan decidió no abrir historia para limitar las imágenes en paralelo), H-5 (ver la 027) y H-6 (baja).
-    - **026c** (repetición): pendiente. Se hace cuando la 021, la 022 y la 023 estén unidas a `main`.
+    - **026a y 026b** unidas a main el 14/12/2026 junto con la 027 ([PR #53](https://github.com/brayanAndy1996/piscina/pull/53)).
+    - **026c** (repetición): pendiente; T30 (deuda del arnés) ya está hecha. Se repite la medición cuando la 022 esté
+      unida a `main` (la 021 y la 023 ya lo están).
     - Decisión de Bryan (11/12): repetir con 5 000 y 10 000 alumnos cuando el sistema llegue a unos 3 000 alumnos reales.
     - Deuda baja de la segunda revisión (no abre historia): (1) `qrCabeEnLaFranja` usa la duración de toda la corrida, no
       la del flujo de QR: es conservadora a propósito (DT-45) y podría afinarse; (2) el aviso de QR no verificada dice «no
@@ -642,7 +644,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       `DESCARTADA`; (5) el aviso de menos de 100 muestras solo sale en el informe, no en la consola; (6) el rótulo «medidas
       en el servidor» del informe es engañoso: las latencias son de k6, desde el cliente.
     Las fallas que encuentre abren historias aparte.
-- **027 · Límite de peticiones detrás del proxy.** RNF-03, RNF-04, HU-01, HU-05, D-05, D-21. Ruta crítica: autenticación
+- **027 · Límite de peticiones detrás del proxy.** Unida a main el 14/12/2026 ([PR #53](https://github.com/brayanAndy1996/piscina/pull/53)), tras dos rondas adversariales (criterios 31 y 32 nuevos). RNF-03, RNF-04, HU-01, HU-05, D-05, D-21. Ruta crítica: autenticación
   (bloqueo tras intentos fallidos) y entradas públicas. Abierta por Bryan el 11/12/2026 a partir del plan de la 026.
   - Problema: la API no tiene `trust proxy` e ignora `X-Forwarded-For`. Detrás del proxy inverso del hosting, todas las
     peticiones llegan con la misma IP, así que toda la instalación compartiría el límite de 10 ingresos por minuto y de
