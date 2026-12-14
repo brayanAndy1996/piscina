@@ -1,7 +1,7 @@
 import { type ClaseDeMiHorario, NOMBRE_NIVEL } from '@aquagestion/contratos';
 import { retrasoEscalonado } from '../../componentes/ui';
 import { ListaDeLaClase } from './ListaDeLaClase';
-import { textoDeAlumnos } from './etiquetas';
+import { type AsistenciaDeLaClase, textoDeAlumnos } from './etiquetas';
 
 interface PropiedadesClase {
   clase: ClaseDeMiHorario;
@@ -9,10 +9,12 @@ interface PropiedadesClase {
   alAlternar: (id: string) => void;
   /** Su posición en la lista: de ella sale el retraso de la entrada escalonada. */
   indice?: number;
+  /** La asistencia de hoy de esta clase, solo si es de hoy y ya llegó (criterio 38). */
+  asistencia?: AsistenciaDeLaClase | undefined;
 }
 
 /** Una clase con su hora, nivel y «N alumnos»; al tocarla se despliega la lista de sus alumnos (spec 012, criterio 23). */
-export function ClaseDesplegable({ clase, abierta, alAlternar, indice = 0 }: PropiedadesClase) {
+export function ClaseDesplegable({ clase, abierta, alAlternar, indice = 0, asistencia }: PropiedadesClase) {
   const idLista = `lista-${clase.id}`;
   return (
     <li className="tarjeta animate-entrar" style={retrasoEscalonado(indice)}>
@@ -36,7 +38,7 @@ export function ClaseDesplegable({ clase, abierta, alAlternar, indice = 0 }: Pro
       </button>
       {abierta ? (
         <div className="border-t border-separador px-4">
-          <ListaDeLaClase clase={clase} id={idLista} />
+          <ListaDeLaClase clase={clase} id={idLista} asistencia={asistencia} />
         </div>
       ) : null}
     </li>

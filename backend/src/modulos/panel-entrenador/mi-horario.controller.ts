@@ -1,5 +1,6 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import type {
+  AsistenciaDeHoy,
   CierresDelEntrenador,
   MiHorario,
   MisClasesParticulares,
@@ -9,6 +10,7 @@ import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { exigirAlcanceDelEntrenador } from './alcance';
+import { AsistenciaDeHoyService } from './asistencia-de-hoy.service';
 import { MiHorarioService } from './mi-horario.service';
 import { MisCierresService } from './mis-cierres.service';
 import { MisClasesParticularesService } from './mis-clases-particulares.service';
@@ -27,6 +29,7 @@ export class MiHorarioController {
     private readonly clasesParticulares: MisClasesParticularesService,
     private readonly cierres: MisCierresService,
     private readonly recuperaciones: MisRecuperacionesService,
+    private readonly asistenciaDeHoyDelEntrenador: AsistenciaDeHoyService,
   ) {}
 
   @Get()
@@ -66,5 +69,18 @@ export class MiHorarioController {
   recuperacionesDelEntrenador(@SesionActual() sesion: SesionVerificada): Promise<RecuperacionesDelEntrenador> {
     exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
     return this.recuperaciones.leer(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /**
+   * `GET /api/mi-horario/asistencia-de-hoy` (spec 025b, criterios 32 a 36; P16): quién llegó hoy a cada clase de hoy del entrenador de la sesión (puntual, tarde, falta o sin registro). `VER_REPORTES_ASISTENCIA`
+   * con alcance `SUS_CLASES` (`exigirAlcanceDelEntrenador`, como la asistencia de la ficha): el administrador, la secretaria y el alumno reciben 403. El entrenador sale solo de la sesión: un `?entrenadorId=`,
+   * `?claseId=`, `?fecha=` o una cabecera se ignoran. Solo lectura, sin auditoría; `GET /api/mi-horario` no cambia (DT-9).
+   */
+  @Get('asistencia-de-hoy')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  asistenciaDeHoy(@SesionActual() sesion: SesionVerificada): Promise<AsistenciaDeHoy> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_REPORTES_ASISTENCIA');
+    return this.asistenciaDeHoyDelEntrenador.leer(sesion.usuario.academiaId, sesion.usuario.id);
   }
 }

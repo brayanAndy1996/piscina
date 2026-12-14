@@ -1,8 +1,24 @@
-import { ALUMNOS_POR_PAGINA, type ListaAlumnos, textoDeLaListaSchema } from '@aquagestion/contratos';
+import {
+  ALUMNOS_POR_PAGINA,
+  type ListaAlumnos,
+  NOMBRE_DIA,
+  NOMBRE_NIVEL,
+  textoDeLaListaSchema,
+} from '@aquagestion/contratos';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { Alerta, CampoTexto, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
+import {
+  Alerta,
+  CampoTexto,
+  Cargando,
+  ESTILO_BOTON,
+  ESTILO_ENLACE,
+  ESTILO_SEGMENTADO,
+  estiloSegmento,
+  Insignia,
+} from '../../componentes/ui';
+import { capitalizar, formatearMes } from '../../lib/fechas';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
@@ -16,16 +32,23 @@ import {
   hayFiltros,
   leerFiltros,
   SIN_FILTROS,
+  sinFiltrosDeLaClase,
 } from './filtros';
-import { useListaAlumnos } from './hooks';
+import { useClasesDeLaLista, useListaAlumnos } from './hooks';
 
 const AYUDA_DE_LA_BUSQUEDA = 'Escribe al menos 2 letras o los 8 dígitos del DNI.';
+
+/** El título de la vista por clase: «Alumnos de la clase Básico del lunes de 18:00 a 19:00 · Noviembre de 2026» (criterio 30). */
+function tituloDeLaClase(clase: NonNullable<ListaAlumnos['clase']>, mes: string): string {
+  return `Alumnos de la clase ${NOMBRE_NIVEL[clase.nivel]} del ${NOMBRE_DIA[clase.diaSemana].toLowerCase()} de ${clase.horaInicio} a ${clase.horaFin} · ${capitalizar(formatearMes(mes))}`;
+}
 
 /**
  * `/panel/alumnos`: la lista de alumnos de la academia, de 50 en 50 y por apellidos, con búsqueda por DNI o nombre, filtros y el menú «Acciones» de cada
  * fila (spec 025a, criterios 15 a 21; HU-13). Reemplaza a la pantalla de búsqueda «Alumnos y carnets» (P12). `ADMIN` y `SECRETARIA` (`VER_CARNET` con
  * alcance `TODO`). El texto buscado va en el cuerpo de un `POST` y vive solo en la memoria de la página: nunca en la dirección. Los filtros y la página
- * sí van en la dirección, para que «volver» desde la ficha conserve la vista.
+ * sí van en la dirección, para que «volver» desde la ficha conserve la vista. La 025b suma la vista por clase (`?clase={id}&mes=siguiente`, criterio 30; P16):
+ * las personas con cupo en esa clase en el mes en curso o el siguiente, con la insignia «Pago pendiente» y las inscripciones nuevas sin carnet.
  */
 export function PaginaAlumnos() {
   return (
@@ -45,7 +68,8 @@ function ContenidoAlumnos() {
   const encabezadoDeLaLista = useRef<HTMLDivElement>(null);
 
   const consulta = useListaAlumnos(consultaDe(filtros, textoAplicado));
-  useAlPerderSesion(consulta.error);
+  const clasesConsulta = useClasesDeLaLista();
+  useAlPerderSesion(consulta.error, clasesConsulta.error);
   // Lo último que llegó bien: un error al pedir otra página no borra la lista, la deja con un aviso.
   const [ultima, setUltima] = useState<ListaAlumnos | null>(null);
   if (consulta.data && consulta.data !== ultima) setUltima(consulta.data);
@@ -61,6 +85,11 @@ function ContenidoAlumnos() {
   const lista = sinAcceso || soloFallaElTexto ? null : (consulta.data ?? (consulta.isError ? ultima : null));
   const actualizando = lista !== null && (consulta.isPlaceholderData || (consulta.isFetching && !consulta.isError));
 
+  // La vista por clase solo se dibuja con lo que respondió la consulta de ahora: durante la espera, la respuesta anterior (de otra vista) no se toma por ella.
+  const vistaPorClase = filtros.clase !== '';
+  const respuestaDeAhora = lista !== null && consulta.data === lista && !consulta.isPlaceholderData;
+  const claseNoEncontrada = vistaPorClase && respuestaDeAhora && lista.clase === null;
+
   const irA = (siguientes: Filtros, reemplazar = false) =>
     setParametros(aParametros(siguientes), { replace: reemplazar });
 
@@ -68,7 +97,8 @@ function ContenidoAlumnos() {
   // y los filtros se quedan (con «Quitar búsqueda» a mano para salir).
   useEffect(() => {
     if (!falla400 || soloFallaElTexto) return;
-    if (hayFiltros(filtros) || filtros.pagina !== 1) setParametros(aParametros(SIN_FILTROS), { replace: true });
+    if (hayFiltros(filtros) || filtros.clase !== '' || filtros.pagina !== 1)
+      setParametros(aParametros(SIN_FILTROS), { replace: true });
     // Solo reacciona a una falla nueva: `filtros` y `setParametros` cambian con cada vuelta a «Todos».
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [falla400]);
@@ -104,6 +134,14 @@ function ContenidoAlumnos() {
     setAviso(null);
     irA({ ...filtros, [campo]: valor, pagina: 1 });
   };
+  const cambiarClase = (claseId: string) => {
+    setAviso(null);
+    irA({ ...filtros, clase: claseId, mes: '', pagina: 1 });
+  };
+  const cambiarMes = (mes: '' | 'siguiente') => {
+    setAviso(null);
+    irA({ ...filtros, mes, pagina: 1 });
+  };
   const irAPagina = (pagina: number) => {
     irA({ ...filtros, pagina });
     encabezadoDeLaLista.current?.scrollIntoView?.({ block: 'start' });
@@ -120,6 +158,7 @@ function ContenidoAlumnos() {
       <p className="max-w-3xl text-pizarra">
         Todos los alumnos de la academia, por apellidos. Busca por DNI completo (8 dígitos) o por parte del nombre,
         filtra por estado, nivel, mensualidad o foto, y usa «Acciones» para ver el carnet, renovar o abrir su ficha.
+        Elige una clase para ver quiénes tienen su cupo en ella.
       </p>
 
       <form
@@ -153,7 +192,14 @@ function ContenidoAlumnos() {
         </div>
       </form>
 
-      <FiltrosDeLaLista filtros={filtros} alCambiar={cambiarFiltro} alQuitar={() => irA({ ...SIN_FILTROS })} />
+      <FiltrosDeLaLista
+        filtros={filtros}
+        alCambiar={cambiarFiltro}
+        alQuitar={() => irA(sinFiltrosDeLaClase(filtros))}
+        clases={clasesConsulta.data?.clases}
+        claseDeLaLista={lista?.clase}
+        alCambiarClase={cambiarClase}
+      />
 
       {aviso ? (
         aviso.tipo === 'exito' ? (
@@ -179,16 +225,30 @@ function ContenidoAlumnos() {
               </button>
             </div>
           ) : null}
-          <p role="status" className="text-noche">
-            {actualizando ? 'Actualizando…' : lista.total === 1 ? '1 alumno' : `${lista.total} alumnos`}
-          </p>
+          {vistaPorClase && lista.clase ? (
+            <CabeceraDeLaClase clase={lista.clase} mes={lista.mes} mesPedido={filtros.mes} alElegirMes={cambiarMes} />
+          ) : null}
+          {claseNoEncontrada ? (
+            <div className="tarjeta flex flex-col items-start gap-3 p-6">
+              <p className="text-noche">No encontramos esa clase.</p>
+              <Link to="/panel/alumnos" className={ESTILO_BOTON.secundario}>
+                Ver todos los alumnos
+              </Link>
+            </div>
+          ) : (
+            <p role="status" className="text-noche">
+              {actualizando ? 'Actualizando…' : lista.total === 1 ? '1 alumno' : `${lista.total} alumnos`}
+            </p>
+          )}
 
-          {lista.alumnos.length === 0 ? (
+          {claseNoEncontrada ? null : lista.alumnos.length === 0 ? (
             lista.total > 0 ? null : (
               <p className="tarjeta p-6 text-center text-pizarra">
                 {conBusquedaOFiltros
                   ? 'No hay alumnos que coincidan con la búsqueda y los filtros.'
-                  : 'Todavía no hay alumnos.'}
+                  : vistaPorClase
+                    ? 'Esta clase no tiene alumnos en este mes.'
+                    : 'Todavía no hay alumnos.'}
               </p>
             )
           ) : (
@@ -240,5 +300,48 @@ function ContenidoAlumnos() {
         <Cargando texto="Cargando los alumnos…" />
       )}
     </div>
+  );
+}
+
+/**
+ * La cabecera de la vista por clase (criterio 30): qué clase y qué mes se ven, y el selector «Mes en curso» / «Mes siguiente». El botón marcado es el de la
+ * dirección, que cambia al instante; el título, el de la respuesta.
+ */
+function CabeceraDeLaClase({
+  clase,
+  mes,
+  mesPedido,
+  alElegirMes,
+}: {
+  clase: NonNullable<ListaAlumnos['clase']>;
+  mes: string;
+  mesPedido: '' | 'siguiente';
+  alElegirMes: (mes: '' | 'siguiente') => void;
+}) {
+  return (
+    <section aria-label="Clase elegida" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="titulo-tarjeta">{tituloDeLaClase(clase, mes)}</h2>
+        {clase.activo ? null : <Insignia color="gris">Inactiva</Insignia>}
+      </div>
+      <div role="group" aria-label="Mes de la clase" className={ESTILO_SEGMENTADO}>
+        <button
+          type="button"
+          aria-pressed={mesPedido === ''}
+          onClick={() => alElegirMes('')}
+          className={estiloSegmento(mesPedido === '')}
+        >
+          Mes en curso
+        </button>
+        <button
+          type="button"
+          aria-pressed={mesPedido === 'siguiente'}
+          onClick={() => alElegirMes('siguiente')}
+          className={estiloSegmento(mesPedido === 'siguiente')}
+        >
+          Mes siguiente
+        </button>
+      </div>
+    </section>
   );
 }

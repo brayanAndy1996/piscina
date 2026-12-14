@@ -9,3 +9,6 @@ export const FILTROS_DE_MENSUALIDAD_CON_ETIQUETA: readonly (readonly [FiltroDeMe
   ...ESTADOS_MENSUALIDAD.map((estado) => [estado, ETIQUETA_ESTADO_MENSUALIDAD[estado]] as const),
   ['SIN_MENSUALIDAD', TEXTO_SIN_MENSUALIDAD] as const,
 ];
+
+/** La insignia de la matrícula que ocupa cupo con el pago por confirmar (reserva o Yape en verificación), spec 025b, criterio 30. */
+export const TEXTO_PAGO_PENDIENTE = 'Pago pendiente';

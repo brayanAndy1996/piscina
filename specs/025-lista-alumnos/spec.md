@@ -366,7 +366,7 @@ Llevan _(prueba obligatoria)_, sin ser críticos: 7 a 14 (API), 15 a 21 (web, co
   `pagos/confirmacion.ts`) y la mensualidad dice «Pendiente de verificación»: son dos datos distintos y los dos se
   muestran.
 - **`INACTIVO`:** sale en la lista general con «Sin mensualidad» y sin «Renovar» (criterio 18).
-- **Vista por clase de una clase sin nadie:** «Nadie tiene esta clase en {mes}.»; `total: 0`.
+- **Vista por clase de una clase sin nadie:** «Esta clase no tiene alumnos en este mes.»; `total: 0`.
 - **Persona con matrícula en M en la clase y otra en M+1 en otra clase:** sale en M en esta clase y en M+1 en la otra.
 - **Cliente con dos solicitudes:** a lo sumo una matrícula ocupa cupo por mes (índice), así que sale una vez.
 - **Día de cierre (017) en la clase de hoy:** nadie marca ni se registran faltas; todos quedan en «Sin registro». La
@@ -474,6 +474,16 @@ fecha)`, y la RLS que ya tienen esas tablas.
 
 - **P9 a P14 y P16 de Bryan (10/12/2026):** ver «Reglas de negocio aplicables». Son el punto de partida.
 - **Decisiones técnicas propuestas (DT-1 a DT-18):** en `plan.md`, cada una con su alternativa descartada.
+- **Decisiones técnicas de la 025b** (la numeración sigue la del plan, DT-1 a DT-18):
+  - **DT-19 (propuesta pendiente de aprobación de Bryan).** La E2E del criterio 39 siembra por SQL la asistencia de hoy de
+    la alumna, con lo que dejaría la secretaria al registrarla, y no por la UI. Las E2E no fijan el reloj y la asistencia
+    solo se puede marcar con la clase en curso; es el mismo criterio que la E2E de la 020 (`asistencia-otro-horario`). Lo
+    que se lee (`GET /api/mi-horario/asistencia-de-hoy`), la pantalla y «Actualizar» son los reales; la hora de llegada es
+    fija (18:04). **Alternativa descartada:** marcar por la UI, que depende de la hora en que corre la prueba.
+  - **DT-20.** Los contratos protegidos de la 025b (`claseId`, `mes`, `clasesDeLaListaSchema` y `asistenciaDeHoySchema`)
+    van en `packages/contratos/src/lista-alumnos-025b-protegido.test.ts`, no en `lista-alumnos-protegido.test.ts`, que es
+    el de la 025a. Así cada entrega tiene su archivo de pruebas protegidas y la 025b no toca lo ya entregado. **Desvía de
+    T18** («mismo archivo de T1»). **Alternativa descartada:** añadir la sección al archivo de la 025a.
 - Resuelto por los documentos, sin pregunta: «por vencer» usa `diasPorVencer` de la configuración (D-23, 010b); los
   estados del alumno son los de hoy (P14); el entrenador ve la asistencia del día (P16 cambia la DR-7 de 012).
 

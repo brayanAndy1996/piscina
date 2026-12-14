@@ -37,4 +37,24 @@ Los títulos de las líneas 149 y 161 todavía dicen «4 alumnos» (menor, en la
 
 ## Entrega 025b · Ronda 1
 
-Pendiente.
+**Fecha:** 12/12/2026. **Criterios atacados:** 25, 26, 28 y 32 a 35 (vista por clase: reservas y bordes del mes, ids de
+otra academia; asistencia de hoy del entrenador: permisos, contenido, nunca clases ni alumnos ajenos, rutas del personal
+cerradas y solo lectura). **Sobre:** `e691fbc` (backend).
+
+**Resultado:** sin fallas críticas ni altas. No se abre otra ronda (D-31).
+
+- **R1-1 (baja, criterio 33). Deuda, con una pregunta abierta a Bryan.** Una falta cubierta (`inasistencias.asistencia_id`)
+  por una asistencia autorizada en otro horario (020) sale `SIN_REGISTRO` en la clase normal. La definición de «Asistencia
+  de hoy» lo respalda, pero choca con la frase del criterio 33: «una falta cubierta por un registro posterior sale como la
+  asistencia». **Pregunta a Bryan:** ¿una autorización en otro horario cubre la falta de la clase normal? **Propuesta:**
+  mantener `SIN_REGISTRO` y aclarar la frase en la spec.
+- **R1-2 (baja).** Una falta que crea una recuperación de cierre (017b, `candidatosDeRecuperacion` en `faltas.service.ts`) del mismo día de la
+  semana cuenta como falta de la clase normal desde que termina la recuperación, y puede verse como `FALTA` antes de que
+  termine esa clase. Deuda, sin ronda (D-31).
+
+Las dos fallas están en la deuda de la 025b de `specs/backlog.md`.
+
+**Cambio a una prueba protegida después de su commit en rojo.** `f3d16c0` (antes de la implementación) cambió
+`backend/test/integracion/panel-entrenador/asistencia-de-hoy.test.ts`: un helper `de(clave)` lanza si falta el alumno
+sembrado, para cumplir `noUncheckedIndexedAccess`. Según su mensaje, no cambia lo que se prueba. Es el único commit después
+de `ec7f332` que toca las pruebas protegidas (`git log ec7f332..HEAD` sobre esas rutas); ningún commit de implementación lo hace.

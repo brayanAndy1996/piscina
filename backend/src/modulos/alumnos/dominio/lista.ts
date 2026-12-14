@@ -1,9 +1,4 @@
-import {
-  ALUMNOS_POR_PAGINA,
-  type AlumnoDeLaLista,
-  type ConsultaListaAlumnos,
-  type EstadoConCarnet,
-} from '@aquagestion/contratos';
+import { ALUMNOS_POR_PAGINA, type AlumnoDeLaLista, type ConsultaListaAlumnos } from '@aquagestion/contratos';
 import { normalizarPalabra } from '../../../comun/busqueda/normalizar';
 
 /**
@@ -36,7 +31,6 @@ export function palabrasDelTexto(texto: string | undefined): string[] {
 
 /** Un alumno de la lectura, con lo que hace falta para filtrarlo: el DNI nunca está aquí, solo si coincide con el buscado (DT-5). */
 export interface AlumnoParaLista extends AlumnoDeLaLista {
-  readonly estado: EstadoConCarnet;
   readonly coincideDni: boolean;
 }
 
@@ -50,7 +44,7 @@ export function coincidePorNombre(nombres: string, apellidos: string, palabras: 
 /** Los filtros de la consulta (sin la página). `texto` ya está recortado. */
 export type FiltrosDeLaLista = Pick<ConsultaListaAlumnos, 'texto' | 'estado' | 'nivel' | 'conFoto' | 'mensualidad'>;
 
-/** Deja solo a los alumnos que cumplen todos los filtros (criterios 11 a 14); `SIN_MENSUALIDAD` es `mensualidad: null`. */
+/** Deja solo a los alumnos que cumplen todos los filtros (criterios 11 a 14 y 27); `SIN_MENSUALIDAD` es `mensualidad: null`. */
 export function filtrarAlumnos<T extends AlumnoParaLista>(alumnos: readonly T[], filtros: FiltrosDeLaLista): T[] {
   const buscaDni = dniBuscado(filtros.texto);
   const palabras = palabrasDelTexto(filtros.texto);
@@ -63,6 +57,9 @@ export function filtrarAlumnos<T extends AlumnoParaLista>(alumnos: readonly T[],
     ) {
       return false;
     }
+    // Un `CLIENTE` (solo en la vista por clase, 025b) no tiene estado de alumno ni mensualidad: con cualquiera de los dos filtros no pasa (criterio 27).
+    if (alumno.estado === 'CLIENTE' && (filtros.estado !== undefined || filtros.mensualidad !== undefined))
+      return false;
     if (filtros.estado !== undefined && alumno.estado !== filtros.estado) return false;
     if (filtros.nivel !== undefined && alumno.nivel !== filtros.nivel) return false;
     if (filtros.conFoto !== undefined && alumno.tieneFoto !== filtros.conFoto) return false;

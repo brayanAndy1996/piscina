@@ -1,3 +1,4 @@
+import type { AsistenciaDeHoy, EstadoAsistenciaDeHoy } from '@aquagestion/contratos';
 import { esErrorDeApi } from '../../api/cliente';
 import { mensajeGeneral } from '../../lib/errores';
 
@@ -22,4 +23,46 @@ export function mensajeDelHorario(error: unknown): string {
 export function mensajeDeLaFicha(error: unknown): string {
   if (esErrorDeApi(error, 404)) return TEXTO_NO_ES_SU_ALUMNO;
   return mensajeGeneral(error);
+}
+
+export const TEXTO_ASISTENCIA_DE_HOY_NO_CARGO = 'No pudimos cargar la asistencia de hoy.';
+
+/** Lo que dice cada estado de la asistencia de hoy (025b, criterio 38); la hora de llegada va después de «Puntual» y «Tarde». */
+export const ETIQUETA_ASISTENCIA_DE_HOY: Readonly<Record<EstadoAsistenciaDeHoy, string>> = {
+  PUNTUAL: 'Puntual',
+  TARDE: 'Tarde',
+  FALTA: 'Falta',
+  SIN_REGISTRO: 'Sin registro',
+};
+
+/** El color de la insignia de cada estado; el texto lleva el significado y el color solo lo refuerza. */
+export const COLOR_ASISTENCIA_DE_HOY = {
+  PUNTUAL: 'verde',
+  TARDE: 'ambar',
+  FALTA: 'rojo',
+  SIN_REGISTRO: 'gris',
+} as const satisfies Readonly<Record<EstadoAsistenciaDeHoy, 'verde' | 'ambar' | 'rojo' | 'gris'>>;
+
+/** La asistencia de hoy de un alumno de una clase tal como se dibuja: «Puntual · 18:04», «Tarde · 18:15», «Falta» o «Sin registro». */
+export function textoDeLaAsistenciaDeHoy(estado: EstadoAsistenciaDeHoy, horaLlegada: string | null): string {
+  const etiqueta = ETIQUETA_ASISTENCIA_DE_HOY[estado];
+  return horaLlegada && (estado === 'PUNTUAL' || estado === 'TARDE') ? `${etiqueta} · ${horaLlegada}` : etiqueta;
+}
+
+/** La asistencia de hoy de los alumnos de una clase: `alumnoId → { estado, horaLlegada }`. */
+export type AsistenciaDeLaClase = ReadonlyMap<string, { estado: EstadoAsistenciaDeHoy; horaLlegada: string | null }>;
+
+/** La asistencia de hoy de cada clase: `claseId → AsistenciaDeLaClase`. */
+export type AsistenciaPorClase = ReadonlyMap<string, AsistenciaDeLaClase>;
+
+/** Ordena la respuesta de la API en mapas para buscar a cada alumno de la lista por su id. */
+export function asistenciaPorClase(asistencia: AsistenciaDeHoy): AsistenciaPorClase {
+  return new Map(
+    asistencia.clases.map((clase) => [
+      clase.claseId,
+      new Map(
+        clase.alumnos.map((alumno) => [alumno.alumnoId, { estado: alumno.estado, horaLlegada: alumno.horaLlegada }]),
+      ),
+    ]),
+  );
 }

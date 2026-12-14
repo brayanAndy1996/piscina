@@ -2,6 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Req, Res } f
 import {
   buscarAlumnosSchema,
   type Carnet,
+  type ClasesDeLaLista,
   consultaListaAlumnosSchema,
   type ListaAlumnos,
   type RegenerarQr,
@@ -17,6 +18,7 @@ import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { exigirAlcanceDelCarnet } from './alcance';
 import { BusquedaService } from './busqueda.service';
 import { CarnetService } from './carnet.service';
+import { ClasesDeLaListaService } from './clases-de-la-lista.service';
 import { FotoAlumnoService } from './foto-alumno.service';
 import { ListaDeAlumnosService } from './lista.service';
 import { responderConPdf } from './pdf/responder-pdf';
@@ -38,6 +40,7 @@ export class AlumnosController {
     private readonly busqueda: BusquedaService,
     private readonly foto: FotoAlumnoService,
     private readonly lista: ListaDeAlumnosService,
+    private readonly clasesDeLaLista: ClasesDeLaListaService,
   ) {}
 
   /**
@@ -53,7 +56,7 @@ export class AlumnosController {
   }
 
   /**
-   * La lista de alumnos con filtros (spec 025a, criterios 1 a 14): `POST` para que el DNI o el nombre buscado viajen en el cuerpo y no en la dirección (DT-1). Mismo orden que `buscar`:
+   * La lista de alumnos con filtros (spec 025a, criterios 1 a 14; con `claseId` y `mes`, la vista por clase de la 025b, criterios 25 a 28): `POST` para que el DNI o el nombre buscado viajen en el cuerpo y no en la dirección (DT-1). Mismo orden que `buscar`:
    * el alcance `TODO` de `VER_CARNET` va antes de validar el cuerpo, así que el `ALUMNO` recibe 403 aunque su cuerpo no cumpla el esquema (DT-2). La respuesta no se guarda en ninguna caché.
    */
   @Post('lista')
@@ -67,6 +70,18 @@ export class AlumnosController {
       sesion.usuario.academiaId,
       this.validarLista.transform(cuerpo === undefined ? {} : cuerpo),
     );
+  }
+
+  /**
+   * Las clases activas con cuántas personas las tienen en el mes en curso (spec 025b, criterio 29; DT-8): las opciones del filtro «Clase» y el N de «Ver alumnos (N)». Mismo permiso y alcance que la lista:
+   * `VER_CARNET` con `TODO` (el entrenador y el alumno reciben 403). Los parámetros de la dirección se ignoran. Declarada antes de las rutas con `:id`.
+   */
+  @Get('clases')
+  @Permiso('VER_CARNET')
+  @Header('Cache-Control', 'no-store')
+  clases(@SesionActual() sesion: SesionVerificada): Promise<ClasesDeLaLista> {
+    exigirAlcanceDelCarnet(sesion, 'TODO');
+    return this.clasesDeLaLista.leer(sesion.usuario.academiaId);
   }
 
   @Get(':id/carnet')

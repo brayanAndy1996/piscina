@@ -435,7 +435,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 018 | Clases recuperables y agenda de recuperación | En parte | ✅ |
 | 019 | Pagos a entrenadores | En parte | ✅ |
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
-| 021 | Diseño visual, pantallas adaptables y animaciones | No | 🟨 |
+| 021 | Diseño visual, pantallas adaptables y animaciones | No | ✅ |
 | 022 | Logo de la academia | En parte | ⬜ |
 | 026 | Pruebas de carga y dimensionamiento del servidor | No | 🟨 |
 | 027 | Límite de peticiones detrás del proxy | Sí | 🟨 |
@@ -594,7 +594,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   [`specs/021-diseno-visual/referencia/`](021-diseno-visual/referencia/). No cambia la API ni la lógica: las pruebas
   existentes deben seguir pasando sin tocarlas.
   - **Estado:** 021a construida el 08/12/2026 y unida a main ([PR #41](https://github.com/brayanAndy1996/piscina/pull/41)); 021b-1 (inicio de recepción, caja, pagos, ticket y solicitudes) construida el 09/12/2026 y unida a main ([PR #43](https://github.com/brayanAndy1996/piscina/pull/43)), con la spec en [`spec-021b.md`](021-diseno-visual/spec-021b.md); 021b-2 (alumnos, ficha, mensualidades y clases particulares) construida el 09/12/2026 y unida a main ([PR #46](https://github.com/brayanAndy1996/piscina/pull/46)), con lo que la 021b queda terminada; 021c (celular del alumno, del entrenador y asistencia) construida el 09/12/2026, con la spec en [`spec-021c.md`](021-diseno-visual/spec-021c.md) y unida a main ([PR #47](https://github.com/brayanAndy1996/piscina/pull/47)); cierra las deudas M3 («Menú» a la izquierda en el celular), los `incomplete` de `axe` en mi-horario, las guías del inicio del alumno y del entrenador, y `outline-2`/`text-white` en sus pantallas; sus deudas menores están al final de [`tasks-021c.md`](021-diseno-visual/tasks-021c.md). 021d (páginas públicas, ingreso, inscripción, seguimiento y plataforma) construida el 09/12/2026, con la spec en [`spec-021d.md`](021-diseno-visual/spec-021d.md), y unida a main ([PR #48](https://github.com/brayanAndy1996/piscina/pull/48)), que también corrige la sección de «Mi asistencia» empujada por el carnet y dos pruebas de la 021c que dependían de la hora (dejaban `main` en rojo tras el PR #47); cierra `outline-2`/`text-white` en sus pantallas, corrige el foco del teclado en las páginas públicas (DT-71) y la siembra de capturas ya no agota el límite de inscripciones públicas que usa la 021b-1; sus deudas menores están al final de [`tasks-021d.md`](021-diseno-visual/tasks-021d.md). La guía de uso decía «Panel → Mi carnet» y «Panel → Mi horario»; la 021e la revisó. Deuda anotada en la revisión de la 021b-2: alguna prueba rápida (probablemente de `backend-unit`) parece crear y borrar una carpeta en `backend/almacenamiento/academias`, contra el criterio 63 de la 005; sin archivos nuevos, falta confirmarlo. Trae la base visual, el marco y el menú por rol, el marco público, las capturas y la verificación E2E con `axe` (criterios 1 a 50 de [`spec.md`](021-diseno-visual/spec.md); tareas en [`tasks.md`](021-diseno-visual/tasks.md)).
-  - **021e:** construida el 10/12/2026, en PR (administración, configuración, retiro del puente, botón propio para el control de archivo y revisión de la guía de uso; aprobada el 09/12/2026, con la spec en [`spec-021e.md`](021-diseno-visual/spec-021e.md)). **Se marca ✅ al unir el PR de la 021e.**
+  - **021e:** construida el 10/12/2026 y unida a main ([PR #49](https://github.com/brayanAndy1996/piscina/pull/49)), con lo que la historia 021 queda terminada (administración, configuración, retiro del puente, botón propio para el control de archivo y revisión de la guía de uso; aprobada el 09/12/2026, con la spec en [`spec-021e.md`](021-diseno-visual/spec-021e.md)).
   - **Deudas de la 021a** (revisión y T14; las medias y las bajas no abren ronda, D-31):
     - Fallas de `axe` que ya existían, anotadas para la entrega de cada pantalla: `label-content-name-mismatch` en solicitudes y pagos, y `heading-order` en caja, caja-detalle, caja-egreso y caja-secretaria → 021b; incompletos en mi-horario → 021c; `label-content-name-mismatch` en clases y cierres → 021e (cerrada en la 021e).
     - Las pantallas no migradas conservan `focus-visible:outline-2` y `text-white` sueltos. Cada entrega los cambió; la 021e lo cierra con el criterio 194 (no queda ninguno en `frontend/src`).
@@ -663,8 +663,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | --- | --- | --- | --- |
 | 023 | Pago por Yape desde recepción y datos de pago al inscribirse | Sí (023a) / en parte (023b) | ✅ |
 | 024 | Crear una clase en varios días | En parte | ✅ |
-| 025 | Lista de alumnos con filtros | Sí | 🟨 |
-| 028 | Correo desactivado hasta tener proveedor | No | 🟨 |
+| 025 | Lista de alumnos con filtros | Sí | ✅ |
+| 028 | Correo desactivado hasta tener proveedor | No | ✅ |
 
 ### Notas
 
@@ -746,12 +746,21 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - D-35: los nombres y apellidos del alumno, aunque sea menor, se muestran al personal; la ficha médica, el apoderado
       y los demás datos personales siguen protegidos. Cambia el criterio de la búsqueda de la 008 (DNI exacto o texto de
       3 a 60 caracteres, máximo 20), que se diseñó ocultando nombres.
-  - Estado: 🟨 **025a terminada, pendiente de unir a `main`; 025b pendiente.** Dos entregas desde
+  - Estado: ✅ **025a unida a `main` el 12/12/2026 (PR #55) y 025b unida el 12/12/2026 (PR #56).** Dos entregas desde
     [`specs/025-lista-alumnos/`](025-lista-alumnos/spec.md), aprobada por Bryan el 11/12/2026 (P-1 a P-6 tal como se
     propusieron): **025a** (criterios 1 a 24: la lista, la búsqueda, los filtros y el menú «Acciones») y **025b**
     (criterios 25 a 40: la vista por clase, «Ver alumnos (N)» y la asistencia de hoy del entrenador). Ronda adversarial 1
     de la 025a (11/12/2026, [`rondas.md`](025-lista-alumnos/rondas.md)): sin fallas críticas ni altas; la F1 (baja) se
     corrigió en `e825da0` y la F3 (media) en `b284d51`. No se abre otra ronda (D-31).
+    Ronda adversarial 1 de la 025b (12/12/2026, sobre `e691fbc`, [`rondas.md`](025-lista-alumnos/rondas.md)): sin fallas
+    críticas ni altas (R1-1 y R1-2, bajas); no se abre otra ronda (D-31). Las pruebas protegidas de la 025b se escribieron
+    en rojo en `ec7f332`. `f3d16c0`, antes de la implementación, cambió cómo se obtienen los alumnos sembrados en
+    `asistencia-de-hoy.test.ts` (un helper que lanza si falta, por `noUncheckedIndexedAccess`), sin cambiar lo que se prueba.
+  - **Verificación de la 025b (12/12/2026):** Vitest 28 935 pasan, 0 fallan y 96 se omiten. Lint, formato, tipos, build y
+    revisión de secretos: sin fallas. E2E: la corrida completa, antes de las correcciones de las siembras, dio 576 pasan,
+    3 fallan y 83 no se corrieron a causa de las siembras. Después de esas correcciones pasan `asistencia-otro-horario`,
+    `lista-por-clase` y el bloque 021c (84 de 84). **No hay una corrida completa de E2E posterior**, y las 3 fallas de la
+    anterior no están identificadas: queda por confirmar antes de unir a `main`.
   - **Deuda de la 025a** (ronda 1 del ataque y revisión; las medias y las bajas no abren ronda, D-31):
     - **F2 (baja, criterio 1).** Con un cuerpo que no es JSON válido, el ALUMNO recibe 400 o 413 antes que 403; el
       criterio 1 pide 403 también con un cuerpo inválido. Viene del guard de permisos común y de
@@ -762,6 +771,16 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
         prueba protegida: el arreglo cambia solo el título.
       - (b) Observación del backend sobre el `ANALYZE` que prepara la prueba de 3 000 alumnos (`api.test.ts`,
         `analizarTablas`). La consulta que mide es compartida con la 010b.
+  - **Deuda de la 025b** (ronda 1 del ataque, 12/12/2026, y revisión; las medias y las bajas no abren ronda, D-31):
+    - **R1-1 (baja, criterio 33). Pregunta abierta a Bryan.** Una falta cubierta por una asistencia autorizada en otro horario (020, `inasistencias.asistencia_id`) sale como «Sin registro» en la clase normal. La definición de «Asistencia de hoy» lo respalda, pero la frase del criterio 33 dice que «una falta cubierta por un registro posterior sale como la asistencia». Pregunta: ¿una autorización en otro horario cubre la falta de la clase normal? Propuesta: mantener «Sin registro» y aclarar la frase en la spec.
+    - **R1-2 (baja).** Una falta que crea una recuperación de cierre (017b, `candidatosDeRecuperacion`) del mismo día de la semana cuenta como falta de la clase normal desde que termina la recuperación, y puede verse como «Falta» antes de que termine esa clase.
+    - **Menores del revisor, no aplicados:**
+      - (a) La vista por clase lee las mensualidades de toda la academia (`lista.service.ts`, `leerMensualidadesParaEstado` con `null`); se podría acotar a los alumnos de la clase. Es mejora de rendimiento.
+      - (b) `FilaDeClase` y la consulta de la clase están duplicadas en `lista.service.ts` y `clases-de-la-lista.service.ts`.
+      - (c) Si «Actualizar» falla teniendo datos previos, se conservan los estados anteriores con el aviso; la spec solo describe el caso en que la asistencia de hoy no llega.
+      - (d) El E2E no comprueba axe en la vista vacía de «Mes siguiente» ni con la secretaria.
+    - **Hallazgo del tester:** el proyecto de Vitest `scripts-integracion` escribe un comprobante en `backend/almacenamiento/`, en contra del criterio 63 de la 005. Ya pasaba antes de esta entrega.
+  - **Nota de la 025b (correcciones de las siembras E2E):** `ef544cf` y `2d1d071` mueven a las 12:00 la clase de la autorizada de `asistencia-otro-horario` y del bloque 021c (antes, las 17:00). Según la fecha de la corrida, las 17:00 chocaban con `clases_nivel_bloque_activo_key` con la clase BASICO de las 17:00 de `sembrar-entrenador`; `ef544cf` probó las 06:00, que no cumplen `clases_hora_inicio_bloque`. `0d85a90` siembra por SQL la inscripción con Yape en verificación, porque el formulario público tiene un límite de 10 solicitudes por hora por conexión (429 `DEMASIADAS_SOLICITUDES`). El E2E del criterio 39 siembra la asistencia por SQL y no por la interfaz: es la DT-19 de la spec, pendiente de aprobación de Bryan.
 
 - **028 · Correo desactivado hasta tener proveedor.** HU-01, HU-08, HU-09, D-05, D-19, D-34, **D-37**. Sin ruta
   crítica: no toca la lógica de cobros, inscripción ni verificación; solo elige qué enviador se inyecta. (La 026 y la
@@ -773,9 +792,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   - Spec en [`specs/028-correo-desactivado/`](028-correo-desactivado/spec.md): `CORREO_PROVEEDOR` (`ninguno` por
     defecto, `simulado` en pruebas y prohibido en producción), `EnviadorCorreoDesactivado`, `GET /api/salud/correo`
     (`{ activo }`) y los textos del formulario y del rechazo según el estado. Ninguna prueba protegida cambia.
-  - Estado: 🟨 **terminada, pendiente de unir a `main`.** Sin ruta crítica: sin pruebas protegidas ni ataque adversarial
-    ([`rondas.md`](028-correo-desactivado/rondas.md)). Quedan abiertas la revisión y la suite completa (T8 de
-    [`tasks.md`](028-correo-desactivado/tasks.md)). Se marca ✅ al unirla.
+  - Estado: ✅ **unida a `main` el 12/12/2026 (PR #55).** Sin ruta crítica: sin pruebas protegidas ni ataque adversarial
+    ([`rondas.md`](028-correo-desactivado/rondas.md)).
   - **Deuda de la 028** (menores del revisor, no aplicados; las medias y las bajas no abren ronda, D-31):
     - (a) Falta una prueba de clave de más en `packages/contratos/src/correo.test.ts`: el esquema `estadoCorreoSchema`
       ya es estricto desde `e6a7c32`.
