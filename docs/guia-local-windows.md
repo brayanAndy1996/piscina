@@ -633,6 +633,20 @@ Para probarlo, con `npm run dev` encendido. Los datos de ejemplo son del mes en 
 6. Para ver una marca, hace falta un alumno vigente de la clase que haya marcado durante la clase: cobra en efectivo `AQ-SM0001` (ver «Probar el carnet y el QR», pasos 1 y 2) o aprueba el Yape del paso 4, y la secretaria registra su asistencia dentro del horario de la clase (ver «Probar la asistencia»). Después, como Mario, pulsa **Actualizar** en **Asistencia de hoy**: verás **Puntual · HH:MM** o **Tarde · HH:MM**, con la hora de llegada. Un alumno sin marca dice **Sin registro**; si la clase ya terminó y no marcó, la falta aparece cuando el sistema la registra.
 7. Cambia de pestaña y vuelve a **Mi horario**: la asistencia se vuelve a pedir sola. Si no llega, verás el aviso «No pudimos cargar la asistencia de hoy.» y las listas se ven como siempre.
 
+## Después de traer la historia 027
+
+Si ya tenías el proyecto (con la historia 025b o la 028), haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run dev
+```
+
+- La 027 no tiene migraciones ni paquetes nuevos: `npm ci`, `npm run db:migrar` y `npm run db:preparar` no hacen falta. La semilla no cambia.
+- Tiene una variable nueva, `PROXIES_DE_CONFIANZA`, que no hace falta poner: sin ella vale vacía, que es lo correcto en tu PC. La API usa la dirección de la conexión (127.0.0.1, porque la web pasa por Vite) y las cabeceras `X-Forwarded-For` no cambian nada. `npm run env:completar` no la agrega, porque en `.env.example` está comentada. Solo hace falta en el servidor, detrás de un proxy: ver [`docs/guia-despliegue-proxy.md`](guia-despliegue-proxy.md).
+- Lo que cambia en la API: el límite del ingreso a una academia. Ahora son 60 peticiones por minuto y 10 fallos por minuto desde cada conexión, y un rechazo no alarga el bloqueo. En la web no cambia nada que se vea.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2195,8 +2209,7 @@ Según el mensaje que muestre la página de ingreso:
 
 - **«DNI o contraseña incorrectos.»** Revisa el DNI (8 números) y la contraseña. Si nunca la cambiaste, es tu DNI. Si ni
   los usuarios de ejemplo entran, ejecuta `npm run db:semilla` (es seguro repetirlo): puede faltar la semilla de la 002. Si la persona todavía no pagó su inscripción, no tiene cuenta: la cuenta se crea al confirmar su pago (007a).
-- **«Hiciste demasiados intentos. Espera un minuto.»** Hay un límite de 10 ingresos por minuto desde una misma red, y todas
-  las personas de esa red cuentan juntas. Espera un minuto.
+- **«Hiciste demasiados intentos. Espera un minuto.»** Hay límites de ingreso por conexión (027): 60 peticiones por minuto, y 10 intentos que no entran (con una contraseña equivocada, por ejemplo) por minuto. En tu PC, todas las pruebas comparten la conexión 127.0.0.1, así que cuentan juntas. Espera un minuto.
 - **«La cuenta está bloqueada por varios intentos fallidos…»** Por defecto, cinco intentos fallidos seguidos bloquean la
   cuenta 15 minutos; el administrador de la academia puede cambiar esos valores en **Configuración**. Espera, o pide en
   recepción que restablezcan la contraseña: eso la desbloquea. Si el bloqueado es el único administrador, lo restablece el

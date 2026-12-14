@@ -647,15 +647,41 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   - Problema: la API no tiene `trust proxy` e ignora `X-Forwarded-For`. Detrás del proxy inverso del hosting, todas las
     peticiones llegan con la misma IP, así que toda la instalación compartiría el límite de 10 ingresos por minuto y de
     10 envíos del formulario público por hora. Además, los contadores de `@nestjs/throttler` están en memoria y son por
-    instancia. Probablemente bloquea la salida a producción. Ya está advertido en `docs/arquitectura.md`.
+    instancia. Probablemente bloquea la salida a producción. `docs/arquitectura.md` lo advertía antes de la 027.
   - Especificada en [`027-limite-peticiones-proxy/`](027-limite-peticiones-proxy/spec.md) y aprobada por Bryan el
     13/12/2026 (P-1 a P-8 con las propuestas): `PROXIES_DE_CONFIANZA` por `.env` (vacía, como hoy), IP real solo desde
     `X-Forwarded-For` de derecha a izquierda, ingreso a una academia con 60 peticiones y 10 fallos por minuto por
     conexión (IPv6 por /64), contadores en memoria con un solo VPS (compartidos, en una historia aparte) y una línea de
-    registro por bloqueo. En curso.
+    registro por bloqueo. Construida: la revisión (T13), la corrida de carga (T11) y la documentación (T14) están hechas. La
+    corrida de `misma-ip` en la nube, directa y con `--detras-de-proxy` (criterios 27 a 30), cumple: código de salida 0,
+    todas las fases coinciden y ninguna respuesta 5xx. H-5 queda resuelto por la 027
+    ([informe](027-limite-peticiones-proxy/informes/2026-12-13-027-nube.md)). Falta el PR a `main`, donde la historia pasa a
+    ✅; hasta entonces la fila sigue en 🟨.
   - Confirmada por la 026b (H-5, severidad alta propuesta): una misma IP deja pasar 10 de 30 ingresos por minuto y, con
     `X-Forwarded-For` distintos, igual. Informe: [`026-pruebas-de-carga/informes/2026-12-12-026b-nube.md`](026-pruebas-de-carga/informes/2026-12-12-026b-nube.md).
     No abre otra historia.
+  - Deuda de la 027 (rondas 1 y 2 del ataque y revisión; las medias y las bajas no abren ronda, D-31; el detalle está en
+    [`rondas.md`](027-limite-peticiones-proxy/rondas.md) y en [`plan.md`](027-limite-peticiones-proxy/plan.md), «Deuda»).
+    Los hallazgos bajos de la revisión B-1 y B-2 ya están corregidos en el texto de `spec.md` y `plan.md`.
+    - **F-3.** Un elemento vacío en `X-Forwarded-For` (`ip, ` o `ip,,`), o una cabecera vacía, hace que Express salte esa
+      posición y tome la siguiente hacia la izquierda, o el socket. Lo cubre el proxy, que nunca escribe un elemento vacío;
+      la guía de despliegue lo dice.
+    - **F-4.** Una lista que, sumada, confía en todo IPv4 (256 rangos /8) se acepta. Depende solo de quien configura: el
+      mínimo por elemento (DT-3) no lo impide.
+    - **F-5.** Una ráfaga de 15 ingresos correctos simultáneos deja la conexión 1 s en 429 sin ningún fallo, porque los
+      ingresos en curso cuentan como fallos supuestos. Es de la familia del riesgo «Ráfaga de ingresos a la vez».
+    - **S-1.** Docker publicando el puerto (`-p`) con `uniquelocal`: un cliente directo puede elegir su IP. Está en la guía
+      de despliegue, sección 4.
+    - **S-2.** Workers de Cloudflare de otra cuenta, sin verificar. Está en la guía de despliegue, sección 5.
+    - **O-1 (= B-5).** Las líneas de `pino-http` guardan `X-Forwarded-For` cruda y la URL con el nombre corto.
+      `backend/src/infraestructura/registro/opciones-registro.ts` no redacta esa cabecera. Existía antes de la 027.
+    - **B-3.** Dos analizadores de IPv6: `ipv6ANumero` en `infraestructura/entorno/proxies-de-confianza.ts` y
+      `expandirIPv6` en `comun/http/conexion.ts`. Conviene unirlos cuando se toque cualquiera de los dos.
+    - **B-4.** `e2e/playwright.config.ts` no fija `PROXIES_DE_CONFIANZA` (sí fija `CORREO_PROVEEDOR`): las E2E valen lo que
+      tenga el `.env`.
+    - **Pruebas que no corren en la nube.** Según la verificación de T13, 92 pruebas de rol y RLS se omiten en la nube. El
+      código las salta cuando el dueño de la base de pruebas no puede tomar el rol `aquagestion_app` (`SET ROLE` exige ser
+      superusuario o miembro del rol; en la nube no lo es). Deben verse en la integración continua o en Docker.
 
 ## Mejoras posteriores al MVP de recepción
 

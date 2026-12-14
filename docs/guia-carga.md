@@ -216,7 +216,7 @@ vencida y espera el rechazo 409.
 | `subidas` | Subidas a la vez de foto de celular, de la peor imagen (unos 40 megapíxeles) y de captura de Yape: 1, 4, 8 y 16 a la vez, con un tramo sin subidas como base. En paralelo, un goteo de ingresos (uno cada 2 segundos) y, si hay clase con tiempo, de QR. Mide cuánto frenan las subidas al ingreso y al QR | Unos 24 min (13 tramos) | ×1 |
 | `paneles` | Hora pico de los paneles del alumno y del apoderado (unas 150 visitas por hora, 4 peticiones cada una) y de los entrenadores de la franja pico, en `--minutos`. Comprueba que cada panel sea del alumno que entró | 10 min | ×1 |
 | `ingreso-masivo` | Ingreso de los alumnos (2 000 en la hora, comprimidos en `--minutos`), cada uno desde su IP; el 10 % tiene el cambio de clave pendiente. Mide sobre todo argon2 | 10 min | ×1 |
-| `misma-ip` | Un solo usuario que sale por una sola IP. Directa (la API sin proxies de confianza): 30 ingresos con éxito en un minuto, 12 ingresos con clave equivocada con `X-Forwarded-For` distinta, 14 envíos del formulario público y 70 lecturas públicas. Con `--detras-de-proxy` (la API con `PROXIES_DE_CONFIANZA=loopback`, k6 hace de proxy): 30 ingresos con éxito desde una IP, 30 desde IP distintas, 12 con clave equivocada con una cabecera falsificada, 12 con clave equivocada desde IP distintas y 15 envíos del formulario. Compara cada fase con lo esperado (sección 7) | Unos 3 min (fijo) | ×1 |
+| `misma-ip` | Un solo usuario que sale por una sola IP. Directa (la API sin proxies de confianza): 30 ingresos con éxito en un minuto, 12 ingresos con clave equivocada con `X-Forwarded-For` distinta, 14 envíos del formulario público y 70 lecturas públicas. Con `--detras-de-proxy` (la API con `PROXIES_DE_CONFIANZA=loopback`, k6 hace de proxy): 30 ingresos con éxito desde una IP, 30 desde IP distintas, 12 con clave equivocada con una cabecera falsificada, 12 con clave equivocada desde IP distintas y 15 envíos del formulario. Compara cada fase con lo esperado (la tabla de «misma-ip: las fases y lo esperado», más abajo en esta sección) | Unos 1,5 min (fijo) | ×1 |
 | `tareas` | Las tareas programadas con todas las academias (faltas, cierre de mes y limpieza de multimedia), medidas con la aplicación. No usa k6. Por defecto, el cierre de mes se mide con el día 1 del mes siguiente a las 00:05 de Lima | Corta | No aplica |
 | `mixto-pico` | Todo lo de la hora pico a la vez, en un tramo: el QR (si hay clase con tiempo), los cobros y su verificación, las inscripciones, los paneles y las subidas | 10 min | ×1; con `--multiplicador 3`, ×3 |
 | `resistencia` | Lo mismo que `mixto-pico`, a ×2 durante 30 minutos. Mide si la memoria y las conexiones crecen sin límite | 30 min | ×2 |
@@ -234,6 +234,31 @@ vencida y espera el rechazo 409.
   lista ya usó la siembra: el comando lo dice («Esta siembra ya la usó…») y pide sembrar de nuevo.
 - **QR.** `qr-nominal`, `qr-pico` y `qr-spike` siempre llevan QR. `subidas`, `mixto-pico`, `resistencia` y `estres` lo llevan
   solo si hay una clase en curso con tiempo (siguiente sección).
+
+### misma-ip: las fases y lo esperado (027)
+
+`misma-ip` corre con una sola siembra en dos variantes. Sin `--detras-de-proxy`, la API arranca sin `PROXIES_DE_CONFIANZA`,
+como en la PC, y corren las fases D1 a D4. Con `--detras-de-proxy`, la API arranca con `PROXIES_DE_CONFIANZA=loopback`, k6
+hace de proxy en loopback con `X-Forwarded-For`, y corren las fases P1 a P5. Los ingresos con clave equivocada usan DNI de 8
+dígitos que empiezan por 0700 (no están en la siembra), así que no bloquean a ningún alumno sembrado.
+
+| Fase | Qué hace | Esperado |
+| --- | --- | --- |
+| D1 | 30 ingresos con éxito en 60 s desde una IP, sin cabeceras | 30 × 200 |
+| D2 | 12 ingresos con clave equivocada, cada uno con una `X-Forwarded-For` distinta (la cabecera se ignora) | 10 × 401 y 2 × 429 |
+| D3 | 14 envíos del formulario público con cuerpo vacío | 10 × 400 y 4 × 429 |
+| D4 | 70 lecturas públicas en 30 s | 60 × 200 y 10 × 429 |
+| P1 | 30 ingresos con éxito en 60 s, todos con la misma `X-Forwarded-For` | 30 × 200 |
+| P2 | 30 ingresos con éxito, cada uno con una `X-Forwarded-For` distinta | 30 × 200 |
+| P3 | 12 ingresos con clave equivocada, con `X-Forwarded-For: <IP distinta falsificada>, <la misma IP real>` (lo de la izquierda lo pone el cliente) | 10 × 401 y 2 × 429 |
+| P4 | 12 ingresos con clave equivocada, cada uno con una sola `X-Forwarded-For` distinta | 12 × 401 |
+| P5 | 14 envíos del formulario desde una IP (límite 10 por hora) y uno desde otra | 11 × 400 y 4 × 429 |
+
+El informe compara cada fase: por código, cuántas respuestas hubo y si coinciden con lo esperado. Si todas las fases de las
+dos corridas coinciden, H-5 (la 026b: un wifi de academia que deja pasar 10 de 30 ingresos) queda resuelto por la 027. Si
+alguna no coincide, es un hallazgo de gravedad alta que cuenta para el código de salida (1). Ninguna corrida puede tener
+respuestas 5xx. La corrida en la nube de la 027 cumple las dos variantes, con código de salida 0, todas las fases coincidentes
+y 0 respuestas 5xx: H-5 queda resuelto por la 027. Informe: [`specs/027-limite-peticiones-proxy/informes/2026-12-13-027-nube.md`](../specs/027-limite-peticiones-proxy/informes/2026-12-13-027-nube.md).
 
 ### QR opcional (DT-43 y DT-45)
 

@@ -72,7 +72,8 @@ Lo que construye la historia 001 (migraciones en `backend/prisma/migrations/` y 
   - **Tabla `usuarios` con RLS.** Cada cuenta pertenece a una academia (`academia_id`), y el DNI es único dentro de ella
     (D-28). Un rol por cuenta (DR-7 de 002). Subir `version_token` cierra todas sus sesiones.
   - **Ingreso y sesión.** `POST /api/a/{nombreCorto}/sesion` emite la cookie `aq_sesion`; `GET` y `DELETE /api/sesion` la
-    leen y la cierran; `POST /api/sesion/clave` cambia la contraseña. El ingreso admite 10 peticiones por minuto y por IP,
+    leen y la cierran; `POST /api/sesion/clave` cambia la contraseña. El ingreso admitía 10 peticiones por minuto y por IP (la 027 lo
+    cambió: 60 peticiones y 10 fallos por minuto por conexión; ver «Proxies de confianza y límites de peticiones (027)»),
     y la cuenta se bloquea 15 minutos tras 5 fallos seguidos (valores por defecto; desde la 003, cada academia los
     configura).
   - **Permisos.** La matriz compartida y los decoradores: ver "Permisos, sesión y datos personales (002)" más abajo.
@@ -215,18 +216,12 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
     `modulos/academias/limite-inicio-sesion.ts`). Cuentan cada petición antes de leer el cuerpo, también las que fallan:
     lecturas (la academia y el formulario, 60 por minuto, con `HEAD` en el mismo contador), cotización (30 por minuto), envío
     (10 por hora) y consulta del seguimiento (10 por minuto). Desde la 005b, la foto tiene su propia regla (10 por hora). Además, una conexión tiene como mucho cinco solicitudes sin
-    pagar (`LIMITE_RESERVAS_POR_CONEXION`, que se cuentan en la base). El ingreso de 002 no cambia y sigue contando por
-    dirección exacta (pregunta R6 abierta). Las IPv6 de un bloque mayor que /64 no quedan cubiertas (pregunta R7).
-  - **Antes de publicar el formulario: `trust proxy`** (advertencia de despliegue). Hoy la API no configura `trust proxy`:
-    ni `backend/src/main.ts` ni `configurarApp` en `backend/src/crear-app.ts` lo tocan, y Express 5 lo deja en `false` por
-    defecto. Así, `req.ip` es la dirección del socket que llega a Node: en la PC es 127.0.0.1, porque la web pasa por Vite.
-    Detrás del proxy del hosting, esa dirección sería la del proxy para todos los visitantes: `claveDeConexion(req.ip)`
-    contaría a todos como una sola conexión y los límites bloquearían la inscripción a la vez. Con `trust proxy` apagado, la
-    API además ignora `X-Forwarded-For`, así que nadie puede elegir su IP con esa cabecera. Antes de publicar, con el
-    hosting (D-21), hay que configurar `trust proxy` en `configurarApp`, según el proxy: un número (cuántos proxies hay
-    delante) o sus direcciones. No conviene `true`: Express tomaría la primera dirección de `X-Forwarded-For`, que escribe
-    el cliente. Las pruebas fijan la IP con `trust proxy` en `loopback` solo en sus utilidades
-    (`backend/test/utilidades/inscripciones-ronda1.ts`); la aplicación real no lo cambia.
+    pagar (`LIMITE_RESERVAS_POR_CONEXION`, que se cuentan en la base). Desde la 027, el ingreso de 002 también cuenta
+    por esa clave (pregunta R6 cerrada, P-5). Las IPv6 de un bloque mayor que /64 no quedan cubiertas (pregunta R7).
+  - **Proxies de confianza (027).** La IP del cliente sale de `X-Forwarded-For` solo si la conexión viene de un proxy de
+    `PROXIES_DE_CONFIANZA` (vacía por defecto: sin proxies). Antes de publicar el formulario, el proxy del hosting debe
+    quedar como dice la [guía de despliegue](guia-despliegue-proxy.md). Las reglas están en «Proxies de confianza y límites
+    de peticiones (027)», más abajo.
   - **Aforo con inscritos (DR-5 de 004).** `PATCH /api/clases/{id}` responde 409 `AFORO_MENOR_QUE_INSCRITOS` si el aforo baja
     de los inscritos, salvo con `confirmarAforoMenor: true`, y 409 `CLASE_CON_INSCRITOS` si se desactiva una clase con
     inscritos. Los inscritos se cuentan después de `bloquearClasesParaCupo`. La web los muestra en `/panel/clases` con su
@@ -1504,6 +1499,61 @@ La 028 (`specs/028-correo-desactivado/`, D-37) deja el correo apagado por defect
 - **La web** (criterios 11 a 13; DT-6). `useCorreoActivo()` (`frontend/src/lib/correo.ts`) pide esa ruta una vez por carga y devuelve `true` solo con una respuesta 200 válida y `activo: true`. Mientras carga, ante un error o un cuerpo inválido, devuelve `false`: ante la duda, no se promete un correo. Lo usan `PasoDatos.tsx` (la ayuda del campo «Correo (opcional)») y `DialogoRechazarPago.tsx` (el texto explicativo del rechazo). Un error de esta consulta no cierra la sesión ni muestra alertas.
 - **Pruebas.** Ninguna prueba protegida cambia (criterio 17). La E2E de Playwright corre la API con `CORREO_PROVEEDOR=ninguno` fijo (DT-10), así que las pantallas se ven como en producción.
 - **Lo que todavía no trae.** El adaptador del proveedor real (SMTP u otro), sus credenciales, su remitente y el texto de las plantillas: llegan con la historia que elija el proveedor (P2, con el hosting, D-21). Reenviar los correos que no salieron, una cola de envíos o un registro de entregas.
+
+## Proxies de confianza y límites de peticiones (027)
+
+La 027 (`specs/027-limite-peticiones-proxy/`, criterios 1 a 32; P-1 a P-8, aprobadas por Bryan el 13/12/2026) hace que la API
+conozca la IP real del cliente solo a través de los proxies que el servidor declara de confianza, y separa en el ingreso el
+límite de peticiones del límite de fallos. Sin migraciones ni dependencias nuevas. La guía para el servidor está en
+[`guia-despliegue-proxy.md`](guia-despliegue-proxy.md).
+
+- **La configuración** (criterios 1, 2, 26 y 32; DT-3, DT-11 y DT-14). `validarEntorno` lee `PROXIES_DE_CONFIANZA` con
+  `leerProxiesDeConfianza` (`infraestructura/entorno/proxies-de-confianza.ts`). Vacía, que es el valor por defecto, no hay
+  proxies: la IP del cliente es la de la conexión. Si no, es una lista separada por comas de IPs exactas, rangos CIDR (IPv4 de
+  /8 a /32, IPv6 de /16 a /128) o los nombres `loopback`, `linklocal` y `uniquelocal`. Una IPv6 con una IPv4 escrita con
+  puntos solo se acepta como `::ffff:a.b.c.d`. Nunca `true`, `*`, un número de saltos ni un rango más amplio que esos
+  mínimos: la API no arranca, con un `ErrorEntorno` que nombra la variable y no repite el valor.
+- **Cómo se aplica** (criterios 3 y 10; `crear-app.ts`). `configurarApp` pone `app.set('trust proxy', lista)` antes de instalar
+  los límites (con la lista vacía, `false`). Su firma no cambió, y las utilidades de prueba que fijan `loopback` después
+  siguen funcionando.
+- **De dónde sale la IP** (criterios 4 a 9; DT-1 y DT-2). Solo `X-Forwarded-For`, de derecha a izquierda: la IP del cliente es
+  la primera dirección que no es de confianza. `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP` y `Forwarded` se ignoran
+  siempre. Quien llega directo a la API, sin un proxy de la lista, no elige su IP; un proxy de confianza sin cabecera deja la
+  IP del socket. Ningún módulo lee `X-Forwarded-For` por su cuenta: `req.ip` es la única fuente de la auditoría, los
+  consentimientos, `ip_origen` y el límite de reservas por conexión.
+- **La clave de conexión** (criterios 7, 8 y 16; `comun/http/conexion.ts` y `comun/http/ip-del-cliente.ts`). Una IPv4, también
+  escrita como IPv6 mapeada, cuenta por su dirección. Cualquier otra IPv6 cuenta por su bloque /64 (P-5; cierra la pregunta
+  R6 de la 005). Si la dirección no es una IP, la clave es la compartida `sin-ip-valida` (DT-8) y la API avisa, como mucho
+  una vez por minuto y sin el valor recibido (criterio 23).
+- **Límites del ingreso** (`POST /api/a/{nombreCorto}/sesion`; criterios 11 a 18 y 31; `modulos/academias/limitador-de-ingreso.ts`,
+  con los valores en `limite-inicio-sesion.ts`). Cuentan por conexión y sumando todas las academias:
+  - **60 peticiones por minuto.** De la 61.ª en adelante, 429 `DEMASIADAS_SOLICITUDES`, antes de leer el cuerpo y de buscar
+    la academia.
+  - **10 fallos por minuto.** Un fallo es un ingreso que pasó los límites y no terminó en 200 (DT-5). Con la conexión
+    bloqueada, responde 429 también la clave correcta. Los ingresos con éxito no cuentan. Los intentos se cuentan al llegar,
+    así que con 30 peticiones simultáneas, como mucho 10 llegan a verificar la clave (criterio 13).
+  - **Un rechazo no cuenta en el otro límite** ni alarga el bloqueo (criterio 31). Después de un 429 del ingreso, la conexión
+    responde 429 directo durante 1 s, sin tocar el almacén (DT-13). Por eso el fin de un bloqueo puede llegar hasta 1 s tarde.
+  - **Lo que no cambia.** El bloqueo de la cuenta (5 intentos y 15 minutos por defecto, en `intentos_fallidos` y
+    `bloqueado_hasta`) sigue en la base y vale para todas las conexiones. Los límites no leen el DNI ni la academia (criterio
+    17), y una cookie no los apaga (criterio 18).
+- **Plataforma y rutas públicas** (criterios 19 y 20). `POST /api/plataforma/sesion` sigue en 10 peticiones por minuto, con la
+  clave de conexión, sin límite de fallos aparte y con contadores propios. Las reglas de `LIMITES_PUBLICOS` no cambian sus
+  valores ni la excepción de la recepción (007), y cuentan con la misma clave.
+- **Contadores en memoria** (criterio 25; PO-6 de 002; P-2). Los límites usan solo `ThrottlerStorage.increment`, en la memoria de
+  cada instancia. Un reinicio los pone a cero. Con un solo VPS, que es lo que propone la 026b, no hay efecto; con varias
+  instancias, cada una cuenta por su lado. Un almacén que nunca bloquea (el de las pruebas) apaga también los dos límites del
+  ingreso. El registro local de fallos y los avisos se barren de forma perezosa, como mucho una vez por minuto, al llegar una
+  petición; no hay temporizadores.
+- **Registro** (criterios 22 a 24; P-7). Una línea `warn` de pino por bloqueo, la primera petición rechazada de ese bloqueo y no
+  cada 429, con `evento: 'limite_de_peticiones'`, la regla (`ingreso`, `ingreso-fallos`, `plataforma` o el nombre de la regla
+  pública), la clave de conexión (la IP o su bloque /64) y la ventana en segundos. No lleva el DNI, el usuario, la clave, el
+  cuerpo, el token de seguimiento, las cookies, el nombre corto ni el texto de `X-Forwarded-For`. No va a la auditoría (DR-9
+  de 002). Al arrancar, una línea `info` con cuántos proxies hay, sin la lista; con `NODE_ENV=production` y la lista vacía, un
+  `warn` que pide configurar `PROXIES_DE_CONFIANZA`.
+- **Fuera de alcance.** Contadores compartidos entre instancias (P-2); un límite por bloques IPv6 mayores que /64 (R7 de 005;
+  P-6); `Retry-After` (DT-12) y los valores de los límites en `.env` (DT-6). Las deudas de la historia están en
+  [`specs/backlog.md`](../specs/backlog.md), en la nota de la 027.
 
 ## Estructura de carpetas
 

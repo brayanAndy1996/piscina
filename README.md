@@ -31,7 +31,7 @@ asistencia, mensualidades, rendimiento de los alumnos y un panel de consulta par
   suspendida conserva sus datos.
 - **Superadmin:** su cuenta se crea, y su clave se restablece, con `npm run plataforma:superadmin`; no hay registro por
   la web (D-29). Inicia sesión en `/plataforma/ingresar`, con una cookie `httpOnly` de 8 horas. Cinco intentos fallidos
-  seguidos bloquean la cuenta 15 minutos, y hay un límite de 10 intentos por minuto desde una misma IP.
+  seguidos bloquean la cuenta 15 minutos, y hay un límite de 10 peticiones por minuto desde una misma conexión (027).
 - **Aislamiento entre academias:** la API se conecta con el rol `aquagestion_app`, sin superusuario ni `BYPASSRLS`.
   PostgreSQL filtra las tablas por academia con seguridad a nivel de fila (RLS), también para el dueño de las tablas.
   Cada transacción fija la academia o el contexto de plataforma, y si el rol no es seguro, la API no atiende datos.
@@ -60,7 +60,7 @@ asistencia, mensualidades, rendimiento de los alumnos y un panel de consulta par
   caracteres, distintos del DNI y de la actual, y se guarda con argon2. Cinco intentos fallidos seguidos bloquean la cuenta
   15 minutos por defecto (desde la 003, cada academia los configura), y un restablecimiento la desbloquea. El ingreso
   admite 10 peticiones por minuto desde una misma IP (contador
-  en memoria de cada instancia).
+  en memoria de cada instancia); desde la 027, son 60 peticiones y 10 fallos por minuto por conexión.
 - **Roles:** administrador, secretaria, entrenador y alumno, con un rol por cuenta (DR-7 de 002). El DNI es único dentro de
   cada academia (D-28). La matriz de permisos está en `packages/contratos/src/permisos.ts`; la API la aplica con un guard, y
   una ruta de academia sin permiso declarado responde 403.
@@ -145,9 +145,9 @@ Trae:
 - **Datos de ejemplo:** `delfines` suma tres clases de Básico (martes a jueves, a las 18:00) y tres clientes con solicitud
   (`AQ-SM0001`, `AQ-SM0002` y `AQ-SM0003`). `tiburones` queda sin solicitudes.
 - **Variables de entorno:** esta historia no agrega ninguna a `.env.example`.
-- **Antes de publicar el formulario:** hay que configurar `trust proxy` con el hosting. Hoy no está configurado: detrás de
-  un proxy, todos los visitantes contarían como una sola conexión. Ver «Antes de publicar el formulario» en
-  [`docs/arquitectura.md`](docs/arquitectura.md).
+- **Detrás de un proxy:** `PROXIES_DE_CONFIANZA`, en el `.env` del servidor, declara qué proxies son de confianza. Vacía,
+  que es el valor por defecto y lo correcto en tu PC, la API usa la dirección de la conexión. En el servidor, el proxy debe
+  quedar como dice la [guía de despliegue](docs/guia-despliegue-proxy.md) (027).
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, abre http://localhost:5173/a/delfines/inscripcion. El paso a paso
   está en la guía, en «Probar la inscripción pública». Las pruebas automáticas corren con `npm test` (necesita PostgreSQL) y
   con `npm run test:unit`.
@@ -570,6 +570,16 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** el proveedor real (SMTP u otro), sus credenciales y el texto de las plantillas, que llegan con el hosting (P2, D-21). Reenviar los correos que no salieron. Las deudas están en `specs/backlog.md`, en la nota de la 028.
 - **Cómo probarlo en tu PC:** con `npm run dev` encendido, sigue «Después de traer la historia 028» y «El correo (CORREO_PROVEEDOR)» en la guía local.
 
+**027 · Límite de peticiones detrás del proxy** está construida, pendiente de unirse a `main`; la 027 se marca ✅ al unirla. Pasó las pruebas protegidas y la revisión. Tuvo dos rondas del ataque adversarial: la primera encontró una falla alta y una media, que se corrigieron; la segunda no encontró fallas críticas, altas ni medias. Trae:
+
+- **IP real detrás de un proxy:** `PROXIES_DE_CONFIANZA` en el `.env` del servidor, vacía por defecto. Con una lista, la API toma la IP del cliente de `X-Forwarded-For` solo si la conexión viene de un proxy de la lista, y lee esa cabecera de derecha a izquierda. Nunca `true`, `*` ni un número de saltos: la API no arranca con ellos. Vacía, la IP es la de la conexión y no cambia nada.
+- **Límites del ingreso por conexión:** 60 peticiones por minuto y 10 fallos por minuto (un ingreso que no termina en 200), sumando todas las academias. Un rechazo de un límite no cuenta en el otro. Las IPv6 se agrupan por bloque /64. El Superadmin sigue con 10 peticiones por minuto.
+- **Registro:** una línea de aviso por bloqueo, con la regla y la clave de conexión, y sin DNI, clave, cuerpo ni token. Al arrancar, una línea con cuántos proxies hay.
+- **Variables de entorno:** `PROXIES_DE_CONFIANZA`, comentada en `.env.example`. Sin ella, nada cambia en tu PC.
+- **Corrida de carga:** `misma-ip`, directa y con `--detras-de-proxy`, cumple en la nube: código de salida 0, todas las fases coinciden y ninguna respuesta 5xx. H-5 queda resuelto por la 027: [informe](specs/027-limite-peticiones-proxy/informes/2026-12-13-027-nube.md).
+- **Lo que todavía no trae:** contadores compartidos entre instancias (P-2) y un límite por bloques IPv6 mayores que /64 (P-6). Las deudas están en `specs/backlog.md`, en la nota de la 027.
+- **Cómo probarla en tu PC:** sin cambios. La guía local tiene «Después de traer la historia 027», y el servidor tiene su guía en [`docs/guia-despliegue-proxy.md`](docs/guia-despliegue-proxy.md).
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -682,6 +692,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
   de fila (D-23). Eso ya está en la 001. Las reglas de fechas, transacciones y errores que siguen las historias nuevas
   están en [`docs/arquitectura.md`](docs/arquitectura.md).
 - **Diseño y pantallas (021):** los tokens y la guía de estilo están en `frontend/src/estilos.css`, y los componentes propios en `frontend/src/componentes/`. Cada pantalla se migra con los pasos de «Cómo se migra una pantalla» en [`docs/arquitectura.md`](docs/arquitectura.md).
+- **IP del cliente y límites (027):** con `PROXIES_DE_CONFIANZA` vacía (el valor de la PC), la API cuenta con la dirección de la conexión. Con un proxy de la lista, cuenta con la IP real del visitante, que sale de `X-Forwarded-For`. El ingreso a una academia tiene dos límites por conexión (60 peticiones y 10 fallos por minuto), y los contadores viven en la memoria de cada instancia. Las reglas están en [`docs/arquitectura.md`](docs/arquitectura.md) y la guía del servidor, en [`docs/guia-despliegue-proxy.md`](docs/guia-despliegue-proxy.md).
 
 ## Estructura
 
@@ -719,6 +730,7 @@ La arquitectura objetivo (módulos, aislamiento entre academias, archivos y corr
 - [`docs/guia-carga.md`](docs/guia-carga.md): cómo medir la carga del servidor para unos 2 000 alumnos en 3 a 5 academias:
   instalar k6, preparar la base de carga (nunca la real), correr los escenarios, leer el informe y reportar un hallazgo.
   Está pensada primero para Windows.
+- [`docs/guia-despliegue-proxy.md`](docs/guia-despliegue-proxy.md): qué poner en `PROXIES_DE_CONFIANZA` y cómo debe quedar el proxy (Nginx, Caddy o Cloudflare) para publicar la API.
 
 ## Forma de trabajo
 

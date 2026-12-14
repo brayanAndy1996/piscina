@@ -261,7 +261,11 @@ Agregado tras la ronda 1 del adversarial:
     `X-Forwarded-For: 203.0.113.51` responde 400. _(crítico)_ (HU-01, HU-08, D-05; criterio 33 de 005)
 21. **Las pruebas protegidas de 005 y 007 sobre los límites pasan sin cambios.** En particular las que usan
     `crearAppConIpPorCabecera` (criterios 49, 59 y 60 de 005) y las de la recepción (criterios 33 a 35 de 007).
-    _(crítico)_
+    _(crítico)_ **Excepción aprobada por Bryan (P-5, 13/12/2026):** el caso R6 del criterio 59 de 005, en
+    `backend/test/integracion/inscripciones/limites-conexion-respuestas-ronda1.test.ts`, cambió en `c8d4ab8` para que el
+    ingreso cuente IPv6 por /64 (criterio 16). Es la única excepción aprobada a este criterio. Ese mismo commit quitó dos
+    `as readonly string[]` de las pruebas protegidas de esta historia (`env-example-027.test.ts` y
+    `proxies-de-confianza-027.test.ts`) y la regla de ESLint que los toleraba: no cambió ninguna aserción.
 
 ### E. Registro, arranque y almacén
 
@@ -401,8 +405,8 @@ Ninguno. Sin migraciones. Los contadores siguen en memoria (P-2).
 - **001, criterio 152 y riesgo «IP vacía o ausente»:** sin cambios en `ipParaAuditoria`. Con proxies de confianza, la IP
   viene de la cabecera que escribe el proxy; un texto que no es IP hace fallar la operación auditada (criterio 8).
 - **005, DT-9 y riesgo «IP detrás de un proxy»:** resueltos por configuración (criterios 1 a 10). R6 se lleva a Bryan
-  como P-5. Los criterios 25, 33, 49, 59 y 60 no cambian; la utilidad `crearAppConIpPorCabecera` sigue valiendo
-  (criterio 10).
+  como P-5. Los criterios 25, 33, 49 y 60 no cambian. El 59 cambia solo en su caso R6, la excepción aprobada por Bryan
+  (P-5; criterio 21). La utilidad `crearAppConIpPorCabecera` sigue valiendo (criterio 10).
 - **007, criterios 33 a 35:** sin cambios (la recepción sigue fuera de los límites públicos, no del ingreso).
 - **026:** el escenario `misma-ip` cambia (criterios 27 a 29); excepción al criterio 9 de la 026 solo para `misma-ip`
   con `--detras-de-proxy`, que pasa `PROXIES_DE_CONFIANZA=loopback` (simula el proxy del hosting; los límites siguen

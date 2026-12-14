@@ -138,9 +138,11 @@ Por qué así (DT-4):
   misma hora, así que vencen a la par y `previos` es exactamente «fallos en los últimos 60 s + intentos en curso».
 - **Bloqueo de la cuenta intacto.** El limitador no ve el DNI ni la academia (criterio 17).
 
-El registro local es un `Map<clave, number[]>` con limpieza al consultar una clave y un barrido cada 60 s
-(`setInterval(...).unref()`, detenido al cerrar la aplicación). El aviso de bloqueo guarda, por clave, hasta cuándo ya se
-avisó (60 s después del último fallo que bloqueó).
+El registro local es un `Map<clave, number[]>` con limpieza al consultar una clave y un barrido perezoso: como mucho una vez
+por ventana de 60 s, en la primera petición de ingreso que consulta el registro (`limpiar`, en `limitador-de-ingreso.ts`).
+No hay temporizador (ni `setInterval`), así que no hay nada que detener al cerrar la aplicación, y sin tráfico el registro
+no crece. El aviso de bloqueo guarda, por regla y clave, hasta cuándo ya se avisó: 60 s desde el aviso, y mientras tanto no
+se repite. `AvisosDeLimites` barre igual, como mucho una vez por minuto, al llegar un aviso.
 
 Con un almacén compartido futuro (P-2), las marcas locales serían de una sola instancia: esa historia mueve las marcas
 neutras al mismo almacén.
@@ -262,7 +264,7 @@ empiezan con `#   Ejemplo:`; la prueba unitaria toma esos ejemplos con una expre
 - **`writeHead` envuelto.** Se envuelve solo en las peticiones de ingreso, una vez por petición, y llama al original con
   los mismos argumentos. `helmet` y el filtro de errores escriben cabeceras antes; no hay otro envoltorio.
 - **Memoria del registro local.** Un atacante con muchos /64 crea muchas claves, igual que en el almacén de hoy. El
-  barrido cada 60 s las limpia; no se agrega un tope.
+  barrido perezoso (como mucho una vez por minuto, al llegar un ingreso) las limpia; no se agrega un tope.
 - **Marcas locales con varias instancias.** Ver P-2: la historia del almacén compartido las mueve al almacén. Lo mismo
   `rechazadaHasta` (DT-13), que es de la instancia.
 
