@@ -1,0 +1,37 @@
+# Caddy de AquaGestión. El instalador reemplaza __DOMINIO__ por tu dominio (o por el nombre sslip.io) y lo copia
+# a /etc/caddy/Caddyfile. Caddy obtiene y renueva el certificado HTTPS solo.
+__DOMINIO__ {
+	encode zstd gzip
+
+	# Cabeceras de seguridad de la web estática. Las de /api las pone la propia API (helmet).
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# La API. Caddy agrega X-Forwarded-For con la IP real del visitante.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	# La web compilada (React).
+	handle {
+		root * /opt/aquagestion/frontend/dist
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@index not path /assets/*
+		header @index Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output file /var/log/caddy/aquagestion.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+	}
+}
