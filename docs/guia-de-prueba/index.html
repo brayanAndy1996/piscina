@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía de prueba de AquaGestión</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #1b2733; line-height: 1.5; font-size: 11pt; margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 4px; color: #0b5c8a; }
+  h2 { font-size: 16pt; color: #0b5c8a; border-bottom: 2px solid #0b5c8a; padding-bottom: 3px; margin: 26px 0 10px; break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 16px 0 6px; color: #12354d; break-after: avoid; }
+  p { margin: 6px 0; }
+  .portada { padding: 40px 0 18px; border-bottom: 4px solid #0b5c8a; margin-bottom: 18px; }
+  .sub { color: #4a5b69; font-size: 12pt; }
+  .caja { border-left: 5px solid #0b5c8a; background: #eef6fb; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+  .aviso { border-left-color: #c77d00; background: #fff6e5; }
+  .ok { border-left-color: #1f8a4c; background: #eaf7ef; }
+  .peligro { border-left-color: #b3261e; background: #fdecea; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 10pt; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid #c4d0da; padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #e3eef6; }
+  code, .k { font-family: Consolas, "Courier New", monospace; background: #f0f3f6; padding: 0 4px; border-radius: 3px; font-size: 10pt; word-break: break-all; }
+  ol, ul { margin: 6px 0 6px 22px; padding: 0; }
+  li { margin: 3px 0; }
+  ul.check { list-style: none; margin-left: 0; }
+  ul.check li::before { content: "☐ "; font-size: 12pt; }
+  .btn { font-weight: 600; color: #0b5c8a; }
+  .rol { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #0b5c8a; color: #fff; font-size: 9pt; margin-left: 6px; vertical-align: middle; }
+  .salto { break-before: page; }
+  .peq { font-size: 9.5pt; color: #4a5b69; }
+  .url { font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div class="portada">
+  <h1>Guía de prueba de AquaGestión</h1>
+  <p class="sub">Recorrido completo, paso a paso, para probar el sistema con todos los perfiles: Superadmin, administrador, secretaria, cliente, alumno y entrenador.</p>
+  <p class="peq">No hace falta saber de computación ni instalar nada. Solo un navegador (Chrome, Edge o Firefox) en la computadora o el celular.</p>
+</div>
+
+<h2>1. Antes de empezar</h2>
+
+<div class="caja">
+  <p><b>Dirección del sistema:</b> <span class="url">https://189-11-179-9.sslip.io</span></p>
+  <p class="peq">Es una dirección de prueba. Cuando la academia tenga su propio dominio, la dirección cambiará; el resto de la guía se mantiene igual.</p>
+</div>
+
+<div class="caja peligro">
+  <p><b>Esto es una prueba. Usa solo datos inventados.</b> No escribas DNI, celulares, fotos ni nombres de personas reales, y no subas comprobantes de pagos reales. Los datos de esta guía son ficticios a propósito.</p>
+</div>
+
+<h3>Cómo se usa esta guía</h3>
+<ul>
+  <li>Sigue las partes <b>en orden</b>: cada una deja listo lo que necesita la siguiente (por ejemplo, no se puede cobrar si la caja no está abierta).</li>
+  <li>Marca cada casilla ☐ cuando el paso salga bien. Si algo no sale como dice la guía, <b>no lo arregles por tu cuenta</b>: anótalo (mira «Cómo reportar un problema», al final).</li>
+  <li>Cada persona del recorrido usa una <b>sesión distinta</b>. Para cambiar de persona, pulsa <span class="btn">Cerrar sesión</span> (arriba a la derecha) antes de entrar con la siguiente. Una ventana de incógnito del navegador ayuda a no mezclar cuentas.</li>
+  <li>Los textos entre «comillas» o <span class="btn">en azul</span> son lo que verás escrito en la pantalla.</li>
+</ul>
+
+<h3>Los datos de prueba que vamos a usar</h3>
+<p>Escríbelos tal cual para que esta guía y la pantalla coincidan.</p>
+<table>
+  <tr><th>Quién</th><th>Datos</th><th>Cómo entra</th></tr>
+  <tr><td><b>Superadmin</b> (dueño del sistema)</td><td>Tu correo y la clave que ya creaste</td><td>Dirección + <code>/plataforma/ingresar</code></td></tr>
+  <tr><td><b>Academia</b></td><td>Nombre: <code>Piscina Prueba</code><br>Nombre corto: <code>piscina-prueba</code></td><td>—</td></tr>
+  <tr><td><b>Administradora</b></td><td>DNI <code>10000001</code> · Ana · Prueba Admin</td><td>DNI y, la primera vez, el mismo DNI como contraseña</td></tr>
+  <tr><td><b>Secretaria</b></td><td>DNI <code>10000002</code> · Rosa · Prueba Recepción</td><td>Igual: DNI y DNI</td></tr>
+  <tr><td><b>Entrenador</b></td><td>DNI <code>10000003</code> · Carlos · Prueba Entrenador</td><td>Igual: DNI y DNI</td></tr>
+  <tr><td><b>Cliente adulta</b> (paga en efectivo)</td><td>DNI <code>20000001</code> · Valeria · Prueba Adulta · nació 15/05/1990 · celular <code>900000001</code></td><td>Se inscribe sin cuenta</td></tr>
+  <tr><td><b>Cliente menor</b> (paga con Yape)</td><td>DNI <code>20000002</code> · Mateo · Prueba Menor · nació 10/03/2015 · celular <code>900000002</code><br>Apoderada: DNI <code>30000001</code> · Rosa · Prueba Apoderada · celular <code>900000003</code> · Madre</td><td>Se inscribe sin cuenta</td></tr>
+  <tr><td><b>Datos de pago de la academia</b></td><td>Yape <code>900000099</code> a nombre de «Piscina Prueba»<br>Banco «Banco de Prueba» · cuenta <code>0011-2233-4455</code> · CCI <code>00112233445566778899</code></td><td>—</td></tr>
+</table>
+<p class="peq">Para el comprobante de Yape necesitarás <b>cualquier imagen JPG o PNG de hasta 5 MB</b> (una captura de pantalla cualquiera sirve). Ten una lista en tu computadora o celular.</p>
+
+<h3>Los seis perfiles, en una línea</h3>
+<table>
+  <tr><th>Perfil</th><th>Qué hace</th></tr>
+  <tr><td>Superadmin</td><td>Crea y suspende academias y a sus administradores. No ve nada interno de la academia.</td></tr>
+  <tr><td>Administrador</td><td>Configura todo: planes, clases, personal, descuentos. Puede hacer también lo de la secretaria.</td></tr>
+  <tr><td>Secretaria</td><td>Recepción: caja, cobros, verificación de pagos, asistencia.</td></tr>
+  <tr><td>Entrenador</td><td>Ve solo a sus alumnos y los evalúa.</td></tr>
+  <tr><td>Alumno / apoderado</td><td>Una sola cuenta. Solo consulta: mensualidad, carnet, asistencia, nivel.</td></tr>
+  <tr><td>Cliente</td><td>Quien aún se está inscribiendo. No tiene cuenta: usa el enlace público.</td></tr>
+</table>
+
+<h3>La hoja de ruta</h3>
+<table>
+  <tr><th>Parte</th><th>Quién</th><th>Qué se prueba</th></tr>
+  <tr><td>A</td><td>Superadmin</td><td>Crear la academia y su administradora</td></tr>
+  <tr><td>B</td><td>Administradora</td><td>Cambiar la clave, configurar, crear plan, personal, clases y un descuento</td></tr>
+  <tr><td>C</td><td>Secretaria</td><td>Abrir la caja del día</td></tr>
+  <tr><td>D</td><td>Clientes</td><td>Inscribirse en línea (adulta con efectivo, menor con Yape)</td></tr>
+  <tr><td>E</td><td>Secretaria</td><td>Cobrar en efectivo, verificar el Yape, ver ticket y carnet, registrar un gasto</td></tr>
+  <tr><td>F</td><td>Alumnos</td><td>Entrar por primera vez, cambiar la clave, ver su panel y su carnet</td></tr>
+  <tr><td>G</td><td>Secretaria</td><td>Marcar la asistencia</td></tr>
+  <tr><td>H</td><td>Entrenador</td><td>Ver sus clases y evaluar a un alumno</td></tr>
+  <tr><td>I</td><td>Secretaria y administradora</td><td>Cerrar la caja, ver el historial, reabrirla</td></tr>
+  <tr><td>J</td><td>Todos</td><td>Pruebas de seguridad sencillas</td></tr>
+  <tr><td>K</td><td>Superadmin</td><td>Suspender y reactivar la academia</td></tr>
+</table>
+
+<!-- ============================ PARTE A ============================ -->
+<h2 class="salto">Parte A · Superadmin: crear la academia <span class="rol">Superadmin</span></h2>
+
+<h3>A1. Ingresar a la plataforma</h3>
+<ol>
+  <li>Abre <code>https://189-11-179-9.sslip.io/plataforma/ingresar</code></li>
+  <li>Escribe tu <b>Correo</b> y tu <b>Contraseña</b> de superadmin y pulsa <span class="btn">Ingresar</span>.</li>
+  <li>Llegas a la lista de <b>Academias</b>. Si es la primera vez, dice «Todavía no hay academias. Crea la primera con «Nueva academia».»</li>
+</ol>
+
+<h3>A2. Crear la academia</h3>
+<ol>
+  <li>Pulsa <span class="btn">Nueva academia</span>.</li>
+  <li><b>Nombre:</b> <code>Piscina Prueba</code></li>
+  <li><b>Nombre corto:</b> <code>piscina-prueba</code> (solo minúsculas sin tildes, números y guiones; va en las direcciones de la academia y <b>no se puede cambiar después</b>).</li>
+  <li>Pulsa <span class="btn">Crear academia</span>. Aparece en la lista como <b>Activa</b>.</li>
+</ol>
+
+<h3>A3. Crear a la administradora</h3>
+<ol>
+  <li>En la fila de la academia, pulsa <span class="btn">Administradores</span> y luego <span class="btn">Nuevo administrador</span>.</li>
+  <li>DNI <code>10000001</code> · Nombres <code>Ana</code> · Apellidos <code>Prueba Admin</code>.</li>
+  <li>Pulsa <span class="btn">Crear administrador</span>. Su contraseña inicial es su DNI y tendrá que cambiarla al entrar.</li>
+  <li>Pulsa <span class="btn">Cerrar sesión</span>.</li>
+</ol>
+
+<ul class="check">
+  <li>La academia aparece como Activa en la lista.</li>
+  <li>La administradora aparece como Activa en «Administradores de Piscina Prueba».</li>
+  <li>Si intentas crear otra academia con el nombre corto <code>piscina-prueba</code>, el sistema responde «Ese nombre corto ya lo usa otra academia. Elige otro.»</li>
+</ul>
+
+<div class="caja">
+  <p><b>Dirección de la academia.</b> Desde ahora, todo lo de la academia vive bajo <code>/a/piscina-prueba/…</code>:</p>
+  <ul>
+    <li>Ingreso del personal y de los alumnos: <code>https://189-11-179-9.sslip.io/a/piscina-prueba/ingresar</code></li>
+    <li>Inscripción pública (la que se comparte con los clientes): <code>https://189-11-179-9.sslip.io/a/piscina-prueba/inscripcion</code></li>
+    <li>Consulta de una solicitud: <code>https://189-11-179-9.sslip.io/a/piscina-prueba/solicitud</code></li>
+  </ul>
+</div>
+
+<!-- ============================ PARTE B ============================ -->
+<h2 class="salto">Parte B · Administradora: dejar la academia lista <span class="rol">Administrador</span></h2>
+
+<h3>B1. Primer ingreso y cambio de clave</h3>
+<ol>
+  <li>Abre <code>https://189-11-179-9.sslip.io/a/piscina-prueba/ingresar</code></li>
+  <li><b>DNI:</b> <code>10000001</code> · <b>Contraseña:</b> <code>10000001</code> (el mismo DNI) y pulsa <span class="btn">Ingresar</span>.</li>
+  <li>El sistema te lleva a <b>Cambiar contraseña</b> y no te deja ir a otro lado hasta cambiarla. Escribe la actual (tu DNI), una nueva de <b>8 caracteres o más</b> (no puede ser el DNI) y repítela. Pulsa <span class="btn">Guardar contraseña nueva</span>.</li>
+  <li>Llegas al panel. <b>Anota la contraseña nueva</b> (por ejemplo, <code>PruebaAna2026</code>); la necesitarás más veces.</li>
+</ol>
+<ul class="check">
+  <li>Con la contraseña mal escrita, el sistema dice que no es correcta y no entra.</li>
+  <li>El menú de la administradora tiene todas las opciones (Configuración, Planes, Usuarios…).</li>
+</ul>
+
+<h3>B2. Configuración y datos de pago</h3>
+<ol>
+  <li><span class="btn">Menú → Configuración</span>.</li>
+  <li>En <b>Identidad</b>, pon un <b>Teléfono de la academia</b>, por ejemplo <code>+51 900 000 111</code>.</li>
+  <li>En <b>Datos de pago</b> llena: Número de Yape <code>900000099</code> · Titular del Yape <code>Piscina Prueba</code> · Banco <code>Banco de Prueba</code> · Número de cuenta <code>0011-2233-4455</code> · CCI <code>00112233445566778899</code> · Titular de la cuenta <code>Piscina Prueba</code>.</li>
+  <li>Deja los demás valores como están (tolerancia de tardanza: 10 minutos).</li>
+  <li>Pulsa <span class="btn">Guardar cambios</span>. Debe salir «Configuración guardada.»</li>
+</ol>
+
+<h3>B3. Crear un plan</h3>
+<ol>
+  <li><span class="btn">Menú → Planes</span> → <span class="btn">Nuevo plan</span>.</li>
+  <li>Nombre <code>Plan Prueba 2x</code> · Veces por semana <code>2</code> · Clases por mes <code>8</code> · Duración <code>60</code> · Precio <code>100.00</code> (el precio ya incluye IGV).</li>
+  <li>Marca <b>todos</b> los días, <b>todas</b> las franjas y <b>los tres niveles</b> (así no te limitas al probar).</li>
+  <li>Pulsa <span class="btn">Crear plan</span>. Sale «Plan «Plan Prueba 2x» creado.»</li>
+</ol>
+
+<h3>B4. Crear a la secretaria y al entrenador</h3>
+<ol>
+  <li><span class="btn">Menú → Usuarios</span> → <span class="btn">Nuevo usuario</span>.</li>
+  <li>DNI <code>10000002</code> · Nombres <code>Rosa</code> · Apellidos <code>Prueba Recepción</code> · Rol <b>Secretaria</b> → <span class="btn">Crear usuario</span>.</li>
+  <li>Otra vez <span class="btn">Nuevo usuario</span>: DNI <code>10000003</code> · Nombres <code>Carlos</code> · Apellidos <code>Prueba Entrenador</code> · Rol <b>Entrenador</b> → <span class="btn">Crear usuario</span>.</li>
+</ol>
+<p>Cada uno aparece como «Pendiente de cambiar su contraseña». Tu propia tarjeta lleva la insignia <b>Tú</b> y no tiene botones.</p>
+
+<h3>B5. Crear las clases</h3>
+<div class="caja aviso">
+  <p><b>Elige bien el horario.</b> La asistencia solo se puede marcar <b>mientras dura la clase</b>, en hora de Lima. Para poder probarla hoy, elige el bloque de una hora que incluya el momento en que harás la Parte G (las clases van de 08:00 a 20:00). Si ya pasó de las 20:00, usa <code>08:00 a 09:00</code> y haz la Parte G mañana por la mañana.</p>
+</div>
+<ol>
+  <li><span class="btn">Menú → Clases y horarios</span> → <span class="btn">Nueva clase</span>.</li>
+  <li><b>Nivel:</b> Básico · <b>Bloque:</b> el que elegiste arriba · <b>Entrenador:</b> Carlos Prueba Entrenador · <b>Aforo:</b> <code>20</code>.</li>
+  <li>En <b>Días</b> pulsa <span class="btn">Marcar todo</span> (se crea una clase por cada día).</li>
+  <li>Pulsa <span class="btn">Crear 7 clases</span>. Verás «Se crearon 7 clases: …» y la grilla semanal con «Inscritos 0 / 20».</li>
+</ol>
+
+<h3>B6. Crear un código de descuento</h3>
+<ol>
+  <li><span class="btn">Menú → Códigos de descuento</span> → <span class="btn">Nuevo código</span>.</li>
+  <li>Código <code>PRUEBA10</code> · Tipo <b>Porcentaje (%)</b> · valor <code>10</code> · «Vale desde» hoy · «Vale hasta» una fecha dentro de unos meses · Usos máximos <code>50</code> · deja marcados «Todos los planes» y «Código activo».</li>
+  <li>Pulsa <span class="btn">Crear código</span>. Sale «Código «PRUEBA10» creado.»</li>
+</ol>
+
+<ul class="check">
+  <li>Configuración guardada, plan creado, 2 usuarios nuevos, 7 clases y el código de descuento.</li>
+  <li>Si intentas crear otro plan con el mismo nombre, el sistema avisa que ya existe.</li>
+</ul>
+<p>Pulsa <span class="btn">Cerrar sesión</span>.</p>
+
+<!-- ============================ PARTE C ============================ -->
+<h2 class="salto">Parte C · Secretaria: abrir la caja <span class="rol">Secretaria</span></h2>
+<div class="caja aviso"><p><b>Sin caja abierta no se puede cobrar.</b> Es la primera tarea de la secretaria cada día.</p></div>
+<ol>
+  <li>Ingresa en <code>/a/piscina-prueba/ingresar</code> con DNI <code>10000002</code> y contraseña <code>10000002</code>. Cambia la contraseña (por ejemplo, <code>PruebaRosa2026</code>) y anótala.</li>
+  <li>Observa el menú: la secretaria <b>no</b> ve Configuración, Planes, Usuarios ni Clases y horarios.</li>
+  <li><span class="btn">Menú → Caja</span>. Verás «Todavía no abriste la caja de hoy».</li>
+  <li><b>Monto inicial (S/):</b> <code>50.00</code> → <span class="btn">Abrir caja</span>. Sale «Caja abierta con S/ 50.00.»</li>
+</ol>
+<ul class="check">
+  <li>La caja aparece como «Abierta», con efectivo esperado S/ 50.00.</li>
+</ul>
+<p>Puedes dejar la sesión de la secretaria abierta en una pestaña y seguir en otra ventana con la Parte D.</p>
+
+<!-- ============================ PARTE D ============================ -->
+<h2 class="salto">Parte D · Clientes: inscribirse en línea <span class="rol">Cliente</span></h2>
+<p>El cliente <b>no necesita cuenta</b>. Abre el enlace público y llena el formulario. Hazlo desde el celular al menos una vez: así se prueba cómo lo vive un cliente real. Usa una ventana de incógnito si estás en la misma computadora que la secretaria.</p>
+
+<h3>D1. Inscribir a la adulta (pagará en efectivo)</h3>
+<ol>
+  <li>Abre <code>https://189-11-179-9.sslip.io/a/piscina-prueba/inscripcion</code></li>
+  <li><b>Datos personales:</b> Valeria · Prueba Adulta · DNI <code>20000001</code> · nacimiento 15/05/1990 · celular <code>900000001</code>. Pulsa <span class="btn">Siguiente</span>.</li>
+  <li><b>Ficha médica:</b> tipo de sangre «O+» · contacto de emergencia: «Contacto Prueba», celular <code>900000010</code>. Los datos médicos son opcionales; déjalos vacíos.</li>
+  <li><b>Plan y horario:</b> Nivel <b>Básico</b>, plan <b>Plan Prueba 2x</b> y elige <b>2 clases en 2 días distintos</b>. Cada horario muestra sus cupos.</li>
+  <li><b>Foto:</b> es opcional; pasa de largo con <span class="btn">Siguiente</span>.</li>
+  <li><b>Resumen:</b> revisa el <b>Monto a pagar</b>. Si hoy es a mitad de mes, será <b>proporcional</b> («Proporcional: X de 8 clases») y redondeado hacia arriba al sol entero. Marca las dos casillas obligatorias (datos personales y deslinde) y pulsa <span class="btn">Enviar inscripción</span>.</li>
+  <li>Aparece «Tu solicitud quedó registrada» con el <b>código</b> (<code>AQ-XXXXXX</code>) y el <b>enlace de seguimiento</b>. <b>Anótalos</b> y revisa que muestre los datos de pago (Yape y banco) y la hora hasta la que el cupo está reservado.</li>
+</ol>
+
+<h3>D2. Inscribir al menor (pagará con Yape)</h3>
+<ol>
+  <li>Repite el formulario con los datos de Mateo (DNI <code>20000002</code>, nacimiento 10/03/2015, celular <code>900000002</code>).</li>
+  <li>Como es menor de 18 años, aparece un paso extra, <b>Apoderado</b>: Rosa · Prueba Apoderada · DNI <code>30000001</code> · celular <code>900000003</code> · Parentesco <b>Madre</b>.</li>
+  <li>En <b>Plan y horario</b> elige Básico, Plan Prueba 2x y 2 clases.</li>
+  <li>En el <b>Resumen</b>, escribe el código <code>PRUEBA10</code> y pulsa <span class="btn">Aplicar</span>. Debe salir «Código PRUEBA10 aplicado.» y verse las líneas Precio, Descuento y Total.</li>
+  <li>Acepta los consentimientos (las casillas dicen «como padre, madre o apoderado») y envía. <b>Anota el código y el enlace de Mateo.</b></li>
+</ol>
+
+<h3>D3. Subir el comprobante de Yape (Mateo)</h3>
+<ol>
+  <li>Abre el <b>enlace de seguimiento</b> de Mateo (o usa <code>/a/piscina-prueba/solicitud</code> con su código y el DNI <code>20000002</code>; esta segunda forma no muestra el formulario de pago).</li>
+  <li>Verás el estado <b>Pendiente de pago</b> y los datos para pagar. <b>No hagas ningún pago real.</b></li>
+  <li>En el formulario de pago: Método <b>Yape</b> · Número de operación <code>12345678</code> · el monto que ya viene puesto · fecha de hoy · elige la imagen de prueba · <span class="btn">Enviar comprobante</span>.</li>
+  <li>El estado pasa a <b>Comprobante en revisión</b>. Pulsa <span class="btn">Actualizar</span> para ver que sigue así.</li>
+</ol>
+<ul class="check">
+  <li>Los dos cupos aparecen reservados (en Clases y horarios, «Inscritos» subirá a 2).</li>
+  <li>Un archivo que no sea JPG ni PNG, o de más de 5 MB, es rechazado con un aviso claro.</li>
+  <li>Un enlace de seguimiento con una letra cambiada <b>no</b> muestra la solicitud (no se puede adivinar).</li>
+  <li>En la pantalla de «Consulta tu solicitud», un DNI que no corresponde al código no muestra nada.</li>
+</ul>
+
+<!-- ============================ PARTE E ============================ -->
+<h2 class="salto">Parte E · Secretaria: cobrar y verificar <span class="rol">Secretaria</span></h2>
+<p>Entra de nuevo como la secretaria (si cerraste sesión: DNI <code>10000002</code> y la contraseña que elegiste).</p>
+
+<h3>E1. Cobrar en efectivo a Valeria</h3>
+<ol>
+  <li><span class="btn">Menú → Solicitudes de inscripción</span>. Verás las dos solicitudes «Pendiente de pago». Prueba el buscador con «prueba» o con un DNI.</li>
+  <li>En la tarjeta de Valeria, pulsa <span class="btn">Cobrar en efectivo</span>, revisa el <b>Total a cobrar</b> (el mismo que vio ella) y pulsa <span class="btn">Cobrar S/ …</span>.</li>
+  <li>Sale «Cobro registrado» con el número de ticket. Pulsa <span class="btn">Imprimir ticket</span> (se abre un PDF) y <span class="btn">Cerrar</span>.</li>
+</ol>
+<ul class="check">
+  <li>La solicitud queda «Pago confirmado». Valeria ya es alumna, con usuario (su DNI) y carnet.</li>
+  <li>En <b>Caja</b>, el movimiento «Inscripción: Valeria…» aparece en Efectivo y el efectivo esperado subió.</li>
+</ul>
+
+<h3>E2. Aprobar el Yape de Mateo</h3>
+<ol>
+  <li><span class="btn">Menú → Pagos por verificar</span>. Ves el comprobante de Mateo (Yape, operación <code>12345678</code>).</li>
+  <li>Pulsa <span class="btn">Ver el comprobante</span> y revisa la imagen, el monto y el número.</li>
+  <li>Pulsa <span class="btn">Aprobar</span> y confirma con <span class="btn">Aprobar S/ …</span>. (El rechazo se prueba aparte, en «Pruebas extra» de la Parte J.)</li>
+  <li>Sale «Pago aprobado» con el número de ticket.</li>
+</ol>
+<ul class="check">
+  <li>Mateo pasa a ser alumno (usuario = su DNI, con carnet).</li>
+  <li>En <b>Caja</b>, el Yape aparece en «Yape esperado» y <b>no</b> suma al efectivo del cajón.</li>
+</ul>
+
+<h3>E3. Carnet y alumnos</h3>
+<ol>
+  <li><span class="btn">Menú → Alumnos y carnets</span>: aparecen Valeria y Mateo, «Activo» y «Al día».</li>
+  <li>Abre a Valeria. Ves su <b>carnet</b> con el código QR. Pulsa <span class="btn">Descargar PDF</span>.</li>
+  <li>Prueba <span class="btn">Agregar foto</span> con una imagen cualquiera (JPG o PNG, hasta 5 MB) y <span class="btn">Guardar foto</span>.</li>
+  <li>Prueba <span class="btn">Regenerar QR</span>: pide un motivo (por ejemplo «Prueba»); el QR anterior deja de servir.</li>
+  <li>Baja a la <b>ficha</b> y a <b>Mensualidad</b>: ves el plan, las clases usadas y el vencimiento.</li>
+</ol>
+
+<h3>E4. Registrar un gasto (egreso)</h3>
+<ol>
+  <li><span class="btn">Menú → Caja</span> → <span class="btn">Registrar egreso</span>.</li>
+  <li>Descripción <code>Compra de útiles de limpieza</code> · Monto <code>10.00</code> → <span class="btn">Registrar egreso</span>.</li>
+  <li>El egreso aparece con «−» y baja el efectivo esperado. Si intentas un egreso mayor al efectivo disponible, el sistema lo rechaza.</li>
+</ol>
+<ul class="check">
+  <li>Al abrir de nuevo «Pagos por verificar», ya no está el pago de Mateo.</li>
+  <li>El menú «Mensualidades» muestra a ambos «Al día».</li>
+</ul>
+
+<!-- ============================ PARTE F ============================ -->
+<h2 class="salto">Parte F · Alumnos: entrar y ver su panel <span class="rol">Alumno / apoderado</span></h2>
+<p>Pulsa <span class="btn">Cerrar sesión</span> si estás con la secretaria, y abre <code>/a/piscina-prueba/ingresar</code>.</p>
+
+<h3>F1. Valeria (alumna adulta)</h3>
+<ol>
+  <li>DNI <code>20000001</code> · contraseña <code>20000001</code>. El sistema pide cambiar la contraseña: pon una nueva (por ejemplo, <code>PruebaValeria26</code>).</li>
+  <li>El <b>Panel</b> muestra: Mis datos, <b>Mi mensualidad</b> (estado «Al día», plan, días y horas, clases usadas y restantes, vencimiento), <b>Mi progreso</b> y <b>Mi asistencia</b>.</li>
+  <li>Abre <span class="btn">Mi carnet</span>: debe verse el mismo QR; prueba <span class="btn">Descargar PDF</span>.</li>
+</ol>
+<ul class="check">
+  <li>El menú solo tiene opciones de consulta (Mi carnet, Mi asistencia, Mi nivel).</li>
+  <li>Nada se puede editar desde aquí.</li>
+</ul>
+
+<h3>F2. Mateo (menor) y su apoderada</h3>
+<ol>
+  <li>Cierra sesión. Entra con DNI <code>20000002</code> y contraseña <code>20000002</code>; cámbiala (por ejemplo, <code>PruebaMateo2026</code>).</li>
+  <li>Verifica que ve <b>solo</b> los datos de Mateo. Una apoderada usa la <b>misma cuenta</b> que su hijo: no existe una cuenta aparte para ella.</li>
+</ol>
+
+<!-- ============================ PARTE G ============================ -->
+<h2 class="salto">Parte G · Asistencia <span class="rol">Secretaria</span></h2>
+<div class="caja aviso">
+  <p><b>Reglas que vas a comprobar:</b> la asistencia solo se marca <b>durante la hora de la clase</b> (hora de Lima). Es <b>puntual</b> hasta 10 minutos después del inicio y <b>tarde</b> después. Cada asistencia descuenta una clase y solo se permite <b>una por día</b>. El día de la clase debe ser uno de los días que el alumno eligió al inscribirse.</p>
+</div>
+<ol>
+  <li>Entra como la secretaria. <span class="btn">Menú → Asistencia</span>.</li>
+  <li><b>Fuera de la hora de clase:</b> busca a Valeria (pestaña <span class="btn">Buscar alumno</span>, por DNI) y pulsa <span class="btn">Registrar asistencia</span>. Debe salir una tarjeta <b>amarilla</b> «Atención» diciendo que está fuera de su horario (o que hoy no tiene clase). Es lo correcto.</li>
+  <li><b>Dentro de la hora de clase</b>, en un día que Valeria eligió: repite la búsqueda y <span class="btn">Registrar asistencia</span>. Debe salir una tarjeta <b>verde</b> «Asistencia registrada», «Puntual» o «Tarde», y «Le quedan 7 de 8».</li>
+  <li>Pulsa <span class="btn">Registrar asistencia</span> otra vez: debe decir que <b>ya marcó hoy</b> (no se descuenta una segunda clase).</li>
+  <li><b>Con el QR (si tienes cámara):</b> abre en otra ventana el carnet de Mateo, pulsa <span class="btn">Escanear</span> → <span class="btn">Usar la cámara</span> y apunta al QR. También sirve una lectora USB. Pulsa <span class="btn">Apagar la cámara</span> al terminar.</li>
+</ol>
+<ul class="check">
+  <li>Tarjeta amarilla fuera de horario, verde dentro de horario y amarilla al repetir.</li>
+  <li>En el panel de Valeria, «Mi asistencia» muestra el día marcado y las clases restantes bajaron en uno.</li>
+  <li>El QR que se <b>regeneró</b> en E3 (el viejo) ya no sirve: el sistema lo rechaza.</li>
+</ul>
+
+<!-- ============================ PARTE H ============================ -->
+<h2 class="salto">Parte H · Entrenador <span class="rol">Entrenador</span></h2>
+<ol>
+  <li>Entra en <code>/a/piscina-prueba/ingresar</code> con DNI <code>10000003</code> y contraseña <code>10000003</code>; cambia la contraseña (por ejemplo, <code>PruebaCarlos26</code>).</li>
+  <li>El menú es muy corto: <span class="btn">Mi horario</span> y <span class="btn">Mis pagos</span>.</li>
+  <li><span class="btn">Mi horario</span>: pestañas <b>Hoy</b> y <b>Semana</b>. Despliega una clase y ves a sus alumnos con su edad, nivel y, si corresponde, la insignia «Aviso médico».</li>
+  <li>En una clase de hoy, la sección <b>Asistencia de hoy</b> muestra «Puntual · hora», «Tarde · hora», «Falta» o «Sin registro» junto a cada alumno. Pulsa <span class="btn">Actualizar</span>.</li>
+  <li>Haz clic en el nombre de un alumno para abrir su <b>ficha</b> (solo de lectura).</li>
+  <li>En la ficha, sección <b>Progreso</b>, pulsa <span class="btn">Evaluar</span> del mes en curso. Elige niveles por estilo (por ejemplo, Crol «Intermedio», Espalda «Básico»), pon <code>18,45</code> en «Tiempo en 25 m», <code>41,20</code> en «Tiempo en 50 m» y una observación. Pulsa <span class="btn">Guardar</span>: «Se guardó la evaluación de …».</li>
+</ol>
+<ul class="check">
+  <li>El entrenador solo ve a <b>sus</b> alumnos y no tiene Caja, Pagos ni Configuración.</li>
+  <li>Si pones un tiempo de 50 m menor que el de 25 m, el sistema avisa que el de 50 m debe ser mayor.</li>
+  <li>Vuelve a entrar como Valeria: en «Mi progreso» ve la evaluación del mes y la observación.</li>
+</ul>
+
+<!-- ============================ PARTE I ============================ -->
+<h2 class="salto">Parte I · Cerrar la caja <span class="rol">Secretaria</span> <span class="rol">Administrador</span></h2>
+<h3>I1. Cerrar la caja (secretaria)</h3>
+<ol>
+  <li><span class="btn">Menú → Caja</span> → <span class="btn">Cerrar caja</span>.</li>
+  <li>La ventana muestra el efectivo, el Yape y la transferencia esperados. Con los datos de esta guía, el efectivo esperado debe ser: <b>monto inicial (50.00) + cobro de Valeria − egreso (10.00)</b>.</li>
+  <li><b>Primero prueba una diferencia a propósito:</b> escribe en «Efectivo contado» un monto menor, por ejemplo S/ 5 menos. Aparece «Diferencia: Faltante de S/ 5.00» y la <b>Observación pasa a ser obligatoria</b>. Escribe <code>Prueba de faltante</code>.</li>
+  <li>Pulsa <span class="btn">Cerrar caja</span>. Aparece el resultado del cierre (Faltante).</li>
+  <li>Con la caja cerrada, intenta cobrar otra inscripción de prueba: el sistema pide abrir la caja primero.</li>
+</ol>
+
+<h3>I2. Historial y reapertura (administradora)</h3>
+<ol>
+  <li>Entra como la administradora (DNI <code>10000001</code> y la contraseña que elegiste).</li>
+  <li><span class="btn">Menú → Historial de caja</span>: busca la caja de hoy, entra al detalle y pulsa <span class="btn">Descargar PDF</span> del cierre.</li>
+  <li>Pulsa <span class="btn">Reabrir caja</span>, escribe un motivo (<code>Prueba</code>) y confirma. Solo la administradora puede reabrir.</li>
+  <li>Vuelve a cerrarla, esta vez contando el monto exacto: debe decir «Cuadra».</li>
+</ol>
+<ul class="check">
+  <li>La secretaria no ve el botón de reabrir caja.</li>
+  <li>El PDF del cierre se descarga y se lee bien.</li>
+</ul>
+
+<!-- ============================ PARTE J ============================ -->
+<h2 class="salto">Parte J · Pruebas de seguridad sencillas <span class="rol">Todos</span></h2>
+<p>El sistema debe <b>negar</b> lo que no corresponde. Comprueba que lo niega.</p>
+<div class="caja aviso"><p><b>Con calma:</b> el sistema limita los intentos repetidos (por ejemplo, ingresos o inscripciones muy seguidos). Mientras el servidor esté en esta fase de pruebas, esos límites son compartidos por <b>todas</b> las personas que lo usan. No hagas decenas de intentos seguidos ni pruebas de «fuerza bruta»: bastan los pocos intentos que pide cada fila.</p></div>
+<table>
+  <tr><th>Prueba</th><th>Qué debe pasar</th></tr>
+  <tr><td>Entra como Valeria y escribe a mano en la barra de direcciones <code>https://189-11-179-9.sslip.io/panel/usuarios</code></td><td>«No tienes permiso para ver esta página». No ve la lista de personal.</td></tr>
+  <tr><td>Entra como la secretaria y abre <code>/panel/configuracion</code></td><td>También «No tienes permiso».</td></tr>
+  <tr><td>Intenta entrar al ingreso de la academia con la contraseña mal escrita <b>varias veces seguidas</b> (con la cuenta de Mateo, por ejemplo)</td><td>Tras 5 intentos, «La cuenta está bloqueada por varios intentos fallidos» (dura 15 minutos). La administradora puede desbloquearla con <span class="btn">Menú → Restablecer contraseña</span> (buscas el DNI y confirmas; la clave vuelve a ser el DNI y se pide cambiarla).</td></tr>
+  <tr><td>Con la cuenta del Superadmin, entra a <code>/plataforma/academias</code> y abre «Administradores»</td><td>Ve solo la lista de administradores. <b>No</b> ve alumnos, caja ni pagos de la academia.</td></tr>
+  <tr><td>Intenta registrar un segundo comprobante con el <b>mismo número de operación</b> (<code>12345678</code>, también con espacios o ceros delante) en otra inscripción de prueba</td><td>El sistema rechaza el duplicado.</td></tr>
+  <tr><td>Haz doble clic rápido en «Cobrar» o «Enviar inscripción» (en una inscripción de prueba)</td><td>Se registra <b>una sola vez</b>.</td></tr>
+</table>
+
+<h3>Pruebas extra (opcionales)</h3>
+<ul>
+  <li><b>Rechazar un pago:</b> haz una tercera inscripción de prueba con Yape, y en «Pagos por verificar» pulsa <span class="btn">Rechazar</span> con un motivo. El cliente ve el motivo en su enlace de seguimiento y puede volver a pagar.</li>
+  <li><b>Renovación:</b> en la ficha de un alumno pulsa <span class="btn">Renovar</span> y revisa los meses que se ofrecen.</li>
+  <li><b>Ajustar el monto</b> (solo administradora): en «Solicitudes de inscripción», en una solicitud pendiente, pulsa <span class="btn">Ajustar el monto</span>. La secretaria no tiene este botón.</li>
+  <li><b>Desactivar una persona del personal:</b> <span class="btn">Menú → Usuarios → Desactivar</span>; esa persona ya no puede entrar. <span class="btn">Reactivar</span> la deja entrar con su clave de antes.</li>
+</ul>
+
+<!-- ============================ PARTE K ============================ -->
+<h2>Parte K · Superadmin: suspender y reactivar <span class="rol">Superadmin</span></h2>
+<ol>
+  <li>Entra en <code>/plataforma/ingresar</code> con tu correo y clave.</li>
+  <li>En la fila de «Piscina Prueba» pulsa <span class="btn">Suspender</span>, escribe un motivo (por ejemplo <code>Prueba de suspensión</code>) y confirma.</li>
+  <li>En otra ventana, intenta entrar como la secretaria o abrir <code>/a/piscina-prueba/inscripcion</code>: debe estar <b>bloqueado</b> («La academia está suspendida» o similar).</li>
+  <li>Vuelve a la plataforma y pulsa <span class="btn">Reactivar</span>. Todo vuelve a funcionar y no se perdió ningún dato.</li>
+</ol>
+
+<h2>2. Cómo reportar un problema</h2>
+<p>Si algo no sale como dice la guía, no lo arregles por tu cuenta. Cuéntalo con estos cinco datos (con eso se resuelve rápido):</p>
+<table>
+  <tr><th>Dato</th><th>Ejemplo</th></tr>
+  <tr><td>1. Parte y paso</td><td>Parte D, paso D2.4</td></tr>
+  <tr><td>2. Quién eras</td><td>Cliente, secretaria, administradora…</td></tr>
+  <tr><td>3. Qué esperabas que pasara</td><td>«Debía salir Código PRUEBA10 aplicado.»</td></tr>
+  <tr><td>4. Qué pasó en realidad</td><td>Copia el mensaje de la pantalla tal cual</td></tr>
+  <tr><td>5. Captura de pantalla y hora aproximada</td><td>La captura debe incluir la barra de direcciones</td></tr>
+</table>
+<div class="caja peligro"><p><b>No envíes</b> contraseñas en las capturas ni en los mensajes.</p></div>
+
+<h2>3. Preguntas frecuentes</h2>
+<p><b>Olvidé la contraseña que puse.</b> La administradora (o la secretaria, solo para alumnos) usa <span class="btn">Menú → Restablecer contraseña</span>: busca el DNI y confirma. La contraseña vuelve a ser el DNI y se pide cambiarla al entrar. Para el Superadmin, quien administra el servidor puede restablecerla.</p>
+<p><b>La cuenta dice «bloqueada».</b> Se desbloquea sola a los 15 minutos o con «Restablecer contraseña».</p>
+<p><b>No puedo cobrar.</b> Casi siempre es que la caja no está abierta (Parte C) o que se cerró (Parte I).</p>
+<p><b>La asistencia dice «fuera de su horario».</b> Revisa la hora de Lima, el día de la clase del alumno y que la clase se creó en ese bloque (Parte B5).</p>
+<p><b>La inscripción dice «Llena» o no muestra horarios.</b> Revisa que las clases existan para el nivel y que el plan permita esos días y franjas.</p>
+<p><b>La reserva «venció».</b> El cupo se reserva 24 horas (o hasta fin de mes). Si venció, hay que inscribirse otra vez.</p>
+<p><b>¿Puedo repetir la prueba desde cero?</b> Sí: crea otra academia con otro nombre corto (por ejemplo <code>piscina-prueba2</code>) y repite la guía.</p>
+
+<h2>4. Palabras que verás</h2>
+<table>
+  <tr><th>Palabra</th><th>Significa</th></tr>
+  <tr><td>Aforo</td><td>Cuántos alumnos caben en una clase.</td></tr>
+  <tr><td>Solicitud</td><td>La inscripción enviada, antes de que se confirme el pago.</td></tr>
+  <tr><td>Reserva</td><td>El cupo que se guarda mientras el cliente paga.</td></tr>
+  <tr><td>Mensualidad</td><td>El plan pagado de un mes, con sus clases y su vencimiento.</td></tr>
+  <tr><td>Caja</td><td>El registro del dinero del día: se abre al empezar y se cierra contando el efectivo.</td></tr>
+  <tr><td>Egreso</td><td>Dinero que sale de la caja (un gasto).</td></tr>
+  <tr><td>Proporcional</td><td>Cobro de solo las clases que quedan del mes cuando uno se inscribe a mitad de mes.</td></tr>
+  <tr><td>QR</td><td>El código del carnet para marcar asistencia; no lleva el DNI.</td></tr>
+</table>
+
+<p class="peq" style="margin-top:24px;">Guía de prueba de AquaGestión. Para el detalle de cada pantalla existe la «Guía de uso» completa.</p>
+
+</body>
+</html>
