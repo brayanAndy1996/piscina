@@ -620,13 +620,13 @@ export const FASES_DE_MISMA_IP = {
   proxy: [
     {
       fase: 'P1',
-      nombre: '30 ingresos con éxito en 60 s, todos con X-Forwarded-For: 203.0.113.10',
+      nombre: '30 ingresos con éxito en 60 s, todos con la misma X-Forwarded-For',
       esperado: { 200: 30 },
     },
     { fase: 'P2', nombre: '30 ingresos con éxito, cada uno con una X-Forwarded-For distinta', esperado: { 200: 30 } },
     {
       fase: 'P3',
-      nombre: '12 ingresos con clave equivocada con X-Forwarded-For: <IP distinta>, 203.0.113.20 (falsificación)',
+      nombre: '12 ingresos con clave equivocada con X-Forwarded-For: <IP distinta falsificada>, <la misma IP real>',
       esperado: { 401: 10, 429: 2 },
     },
     {
@@ -636,7 +636,7 @@ export const FASES_DE_MISMA_IP = {
     },
     {
       fase: 'P5',
-      nombre: '14 envíos del formulario con 203.0.113.50 (límite 10 por hora) y uno con 203.0.113.51',
+      nombre: '14 envíos del formulario desde una IP (límite 10 por hora) y uno desde otra',
       esperado: { 400: 11, 429: 4 },
     },
   ],
