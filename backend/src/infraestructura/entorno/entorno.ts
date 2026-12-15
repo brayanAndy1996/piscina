@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { leerNodeEnv, type NodeEnv } from './node-env';
+import { leerProxiesDeConfianza } from './proxies-de-confianza';
 import { parametrosDeConexionProhibidos } from './url-postgres';
 
 /** Variables de entorno que lee la API, ya validadas. La API ya no lee `DATABASE_URL` (spec 001, criterio 5). */
@@ -28,6 +29,11 @@ export interface Entorno {
    * Por defecto `ninguno`, salvo con `NODE_ENV=test`, donde es `simulado`. `simulado` está prohibido con `NODE_ENV=production`.
    */
   readonly CORREO_PROVEEDOR: CorreoProveedor;
+  /**
+   * Proxies de confianza (spec 027, criterios 1 y 2): direcciones IP, rangos CIDR o `loopback`, `linklocal` y `uniquelocal`. Vacía por defecto:
+   * la IP del cliente es entonces la de la conexión. Express la aplica como `trust proxy` (`configurarApp`).
+   */
+  readonly PROXIES_DE_CONFIANZA: readonly string[];
 }
 
 /** Los dos valores de `TAREAS_PROGRAMADAS`. */
@@ -250,7 +256,10 @@ export function validarEntorno(env: Readonly<Record<string, string | undefined>>
     else correoProveedor = valor;
   }
 
-  if (problemas.length > 0 || !urlApp || !secreto) throw new ErrorEntorno(problemas);
+  const proxies = leerProxiesDeConfianza(env['PROXIES_DE_CONFIANZA']);
+  if ('problema' in proxies) problemas.push(proxies.problema);
+
+  if (problemas.length > 0 || 'problema' in proxies || !urlApp || !secreto) throw new ErrorEntorno(problemas);
   return {
     DATABASE_URL_APP: urlApp,
     DATABASE_POOL_MAX: pool,
@@ -260,5 +269,6 @@ export function validarEntorno(env: Readonly<Record<string, string | undefined>>
     ALMACEN_DIRECTORIO: almacenDirectorio,
     TAREAS_PROGRAMADAS: tareasProgramadas,
     CORREO_PROVEEDOR: correoProveedor,
+    PROXIES_DE_CONFIANZA: proxies.lista,
   };
 }

@@ -8,8 +8,8 @@ import { AppModule, type OpcionesApp } from './app.module';
 import { esSubidaDeImagen, instalarLectorDeImagen } from './comun/http/cuerpo-imagen';
 import { instalarLectorDeCuerpos } from './comun/http/cuerpos';
 import { ERROR_NO_ENCONTRADO } from './comun/filtros/filtro-errores';
-import type { Entorno } from './infraestructura/entorno';
-import { instalarProteccionDePrefijos } from './modulos/academias';
+import { ENTORNO, type Entorno } from './infraestructura/entorno';
+import { AvisosDeLimites, instalarProteccionDePrefijos } from './modulos/academias';
 import { esCierreDeSesion, instalarProteccionDeAcademia } from './modulos/autenticacion';
 import { instalarHeadSinRutasDeCaja, PREFIJOS_SIN_HEAD } from './modulos/caja';
 
@@ -24,6 +24,14 @@ export const PREFIJO_API = 'api';
 export async function configurarApp<T extends INestApplication>(app: T): Promise<T> {
   const express = app as unknown as NestExpressApplication;
   express.setGlobalPrefix(PREFIJO_API);
+  // Proxies de confianza (spec 027, criterios 3 a 10): Express resuelve `req.ip` con la lista (solo `X-Forwarded-For`, de derecha a izquierda)
+  // y toda la API la usa. Nunca `true` ni una cantidad de saltos. Se aplica antes de instalar los límites; una prueba puede cambiarla después.
+  const entorno = express.get<Entorno>(ENTORNO, { strict: false });
+  const proxiesDeConfianza = [...entorno.PROXIES_DE_CONFIANZA];
+  express.set('trust proxy', proxiesDeConfianza.length > 0 ? proxiesDeConfianza : false);
+  express
+    .get(AvisosDeLimites, { strict: false })
+    .arranque(proxiesDeConfianza.length, entorno.NODE_ENV === 'production');
   express.use(helmet());
   express.disable('x-powered-by');
   express.disable('etag');

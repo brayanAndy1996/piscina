@@ -197,7 +197,10 @@ describe('límites por IP con la clave de conexión (criterio 59)', () => {
     });
   });
 
-  it('criterio 59: el límite del ingreso (002) no cambia: sigue contando por dirección exacta (pregunta R6): diez intentos desde una dirección del bloque no agotan el de otra dirección del mismo bloque', async () => {
+  // Actualizado por la 027 (criterio 16, P-5 aprobada por Bryan el 13/12/2026): el ingreso a una academia cuenta con la clave de conexión
+  // (una IPv6 por su bloque /64), lo que cierra la pregunta R6 de la 005. Antes esta prueba esperaba la dirección exacta (401 en otra
+  // dirección del mismo bloque); ahora espera 429 en el mismo /64 y 401 en otro /64. No se cambió nada más de este archivo.
+  it('criterio 59 (actualizado por 027, criterio 16, P-5): el ingreso (002) cuenta por la clave de conexión: diez intentos desde una dirección del bloque agotan el de otra dirección del mismo /64 y no el de otro /64', async () => {
     const ingresar = (ip: string) =>
       pedir(ctx, 'POST', rutaPublica('academia-a', '/sesion'), {
         headers: desde(ip),
@@ -206,6 +209,7 @@ describe('límites por IP con la clave de conexión (criterio 59)', () => {
     await repetir(10, () => ingresar(direccion(1)));
     esLimite(await ingresar(direccion(1)));
 
-    expect((await ingresar(direccion(2))).status, 'otra dirección exacta del mismo bloque').toBe(401);
+    esLimite(await ingresar(direccion(2)), 'otra dirección del mismo bloque /64');
+    expect((await ingresar('2001:db8:1:3::1')).status, 'otro bloque /64').toBe(401);
   });
 });
