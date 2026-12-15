@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { hash } from '@node-rs/argon2';
 import type { APIRequestContext } from '@playwright/test';
 import sharp from 'sharp';
 import { dniInventado } from '../ayudas-caja';
@@ -667,7 +668,9 @@ export async function sembrarCapturas(
       datos.dniDelAlumnoEnOtroDia = dni;
     });
 
-    // Una clase de hoy que esté en curso ahora (el bloque de la hora de Lima, de 08:00 a 19:00), de la otra entrenadora y sin alumnos: el diálogo de autorizar lista las clases en curso.
+    // Una clase de hoy que esté en curso ahora (el bloque de la hora de Lima, de 08:00 a 19:00), sin alumnos: el diálogo de autorizar lista las clases en curso.
+    // La dicta un entrenador propio de esta siembra, sin otras clases: así ningún índice de `clases` (entrenador y bloque activo) puede chocar a ninguna hora, ni con la clase de
+    // hoy de 17:00 de Beatriz ni con las demás. Nadie inicia sesión con él; igual lleva su clave con argon2 y el cambio obligatorio, como las demás cuentas sembradas.
     // Fuera de ese horario no hay clase que sembrar y el diálogo dice «No hay clases en curso en este momento.».
     await intentar('clase en curso ahora', async () => {
       const horaDeLima =
@@ -675,14 +678,20 @@ export async function sembrarCapturas(
           new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', hour12: false }).format(hoy),
         ) % 24;
       if (horaDeLima < 8 || horaDeLima > 19) return;
-      const otraEntrenadoraId = await idDelUsuario(base.otroEntrenador.dni);
       const inicio = `${dosDigitos(horaDeLima)}:00`;
       const fin = `${dosDigitos(horaDeLima + 1)}:00`;
+      const dniDelEntrenador = dniInventado();
+      const claveHash = await hash(dniDelEntrenador);
       await conLaAcademia(base.academiaId, async (cliente) => {
+        const entrenador = await cliente.query<{ id: string }>(
+          `INSERT INTO usuarios (academia_id, dni, nombres, apellidos, rol, clave_hash, debe_cambiar_clave)
+           VALUES ($1::uuid, $2, 'Gonzalo Martín', 'Sandoval Pacheco', 'ENTRENADOR'::rol_usuario, $3, true) RETURNING id::text AS id`,
+          [base.academiaId, dniDelEntrenador, claveHash],
+        );
         await cliente.query(
           `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
            VALUES ($1::uuid, 'INTERMEDIO', $2, $3::time, $4::time, $5::uuid, 20)`,
-          [base.academiaId, hoyIso, inicio, fin, otraEntrenadoraId],
+          [base.academiaId, hoyIso, inicio, fin, entrenador.rows[0]?.id],
         );
       });
     });
