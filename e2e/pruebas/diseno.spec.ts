@@ -1803,12 +1803,31 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     const dialogo = page.getByRole('dialog', { name: 'Renovar la mensualidad' });
     await expect(dialogo).toBeVisible();
     await dialogo.getByRole('radio').first().check();
-    // Elige clases (una por día) hasta completar las del plan: cada elección puede bloquear las otras del mismo día.
+    // Elige clases (una por día) hasta completar las del plan. Marcar una clase de un día que ya tiene otra elegida la REEMPLAZA (no la bloquea), así que cada
+    // paso toma la primera clase habilitada de un día que todavía no tiene ninguna marcada: no depende del día en que corra la prueba (la semilla pone dos clases
+    // de hoy, y si hoy es el primer día de la lista, marcar «la primera libre» alternaría entre las dos sin pasar a otro día).
     const elegidas = dialogo.getByText(/^Elegiste \d+ de \d+\.$/);
-    for (let paso = 0; paso < 12; paso += 1) {
-      const [hechas, total] = ((await elegidas.textContent()) ?? '').match(/\d+/g)!.map(Number);
+    const diasSinElegir = dialogo
+      .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo)$/ })
+      .filter({ hasNot: page.locator('input[type="checkbox"]:checked') })
+      .filter({ has: page.locator('input[type="checkbox"]:not(:disabled)') });
+    const leerContador = async (): Promise<{ hechas: number; total: number }> => {
+      const [hechas = 0, total = 0] = ((await elegidas.textContent()) ?? '').match(/\d+/g)!.map(Number);
+      return { hechas, total };
+    };
+    const { total: planTotal } = await leerContador();
+    for (let paso = 0; paso < planTotal; paso += 1) {
+      const { hechas, total } = await leerContador();
       if (hechas === total) break;
-      await dialogo.locator('input[type="checkbox"]:not(:checked):not(:disabled)').first().check();
+      if ((await diasSinElegir.count()) === 0) {
+        throw new Error(
+          `Elegiste ${hechas} de ${total}, pero no queda ningún día sin clase elegida con una clase habilitada.`,
+        );
+      }
+      await diasSinElegir.first().locator('input[type="checkbox"]:not(:disabled)').first().check();
+      await expect(elegidas, `la elección ${paso + 1} debe subir el contador`).toHaveText(
+        `Elegiste ${hechas + 1} de ${total}.`,
+      );
     }
     await expect(elegidas).toHaveText(/^Elegiste (\d+) de \1\.$/);
     const cobrar = dialogo.getByRole('button', { name: /^Cobrar S\/ / });
