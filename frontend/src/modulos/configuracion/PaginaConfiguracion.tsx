@@ -21,6 +21,7 @@ import { useUsuario } from '../sesion/contexto';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { useActualizarConfiguracion, useConfiguracion } from './hooks';
+import { SeccionLogo } from './SeccionLogo';
 
 /** Todo lo que el formulario edita: los seis valores de siempre y, desde la 007b, los datos de pago de la academia (criterio 53). */
 type CampoDelFormulario = CampoConfiguracion | CampoDatoDePago;
@@ -159,6 +160,7 @@ function ContenidoConfiguracion() {
         <>
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? <Alerta>{AVISO_SIN_COMPROBAR}</Alerta> : null}
           <FormularioConfiguracion base={consulta.data} />
+          <SeccionLogo />
         </>
       ) : consulta.isError ? (
         <div className="space-y-3">

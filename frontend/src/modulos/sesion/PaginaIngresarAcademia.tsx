@@ -73,7 +73,7 @@ export function PaginaIngresarAcademia() {
   }
 
   return (
-    <TarjetaCentrada>
+    <TarjetaCentrada nombreCorto={nombreCorto}>
       <h1 className="titulo-pagina text-center break-words">{academia.data.nombre}</h1>
       <p className="mt-1 text-center text-pizarra">Ingresa con tu DNI</p>
       <div className="text-center">

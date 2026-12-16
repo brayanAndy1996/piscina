@@ -73,7 +73,7 @@ export function LayoutPanel({
       ) : null}
       <header className="col-span-full flex items-start justify-between gap-3 py-4 print:hidden">
         <div className="min-w-0 lg:min-w-[15.5rem]">
-          <MarcaAcademia nombre={nombre}>
+          <MarcaAcademia nombre={nombre} nombreCorto={usuario.academia.nombreCorto}>
             <TelefonoAcademia telefono={telefono} />
           </MarcaAcademia>
         </div>
