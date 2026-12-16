@@ -95,6 +95,7 @@ model Academia {
   clasesRecuperables      ClaseRecuperable[]
   recuperacionesAgendadas RecuperacionAgendada[]
   pagosEntrenadores       PagoEntrenador[]
+  logo                    LogoAcademia?
 
   @@map("academias")
 }
@@ -221,6 +222,7 @@ model Usuario {
   pagosRecibidos                 PagoEntrenador[]       @relation("PagoEntrenadorEntrenador")
   pagosEntrenadoresRegistrados   PagoEntrenador[]       @relation("PagoEntrenadorRegistradoPor")
   pagosEntrenadoresAnulados      PagoEntrenador[]       @relation("PagoEntrenadorAnuladoPor")
+  logosActualizados              LogoAcademia[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -1329,4 +1331,23 @@ model PagoEntrenador {
   @@unique([academiaId, movimientoCajaId])
   @@index([academiaId, entrenadorId, periodo])
   @@map("pagos_entrenadores")
+}
+
+/// El logo vigente de cada academia (spec 022, D-22, D-23): una fila por academia como mucho. Una fila con `clave` nula es una academia sin logo.
+/// Las cinco columnas del logo son todas nulas o ninguna, y la clave es exactamente `academias/{academia_id}/logo/logo-{version}.png` (CHECK en la
+/// base). El rol de la API no borra filas (sin DELETE).
+model LogoAcademia {
+  academiaId       String   @id @map("academia_id") @db.Uuid
+  clave            String?
+  version          String?  @db.Uuid
+  ancho            Int?
+  alto             Int?
+  bytes            Int?
+  actualizadoEn    DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPorId String?  @map("actualizado_por") @db.Uuid
+
+  academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actualizadoPor Usuario? @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("logos_academia")
 }

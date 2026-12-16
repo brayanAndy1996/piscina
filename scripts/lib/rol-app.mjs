@@ -374,6 +374,10 @@ export const PRIVILEGIOS_APP = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 022a (criterio 1): `logos_academia` (una fila por academia que se crea y se actualiza; la app no la borra: `SELECT`, `INSERT` y `UPDATE` de la tabla entera, sin `DELETE`).
+    { tabla: 'logos_academia', columna: null, privilegio: 'SELECT' },
+    { tabla: 'logos_academia', columna: null, privilegio: 'INSERT' },
+    { tabla: 'logos_academia', columna: null, privilegio: 'UPDATE' },
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
