@@ -37,6 +37,17 @@ const destinoReenviado: DestinationStream = {
   },
 };
 
+/**
+ * La dirección pública del logo (`/api/a/{nombreCorto}/logo`, con o sin barra final y con o sin consulta) no deja una línea por petición (spec 022a, criterio 20): la web la pide en cada
+ * carga de página y casi todas son un 304 sin cuerpo. Las demás direcciones públicas sí la dejan.
+ */
+const DIRECCION_DEL_LOGO = /^\/api\/a\/[^/?]+\/logo\/?(?:\?.*)?$/i;
+
+/** ¿Es una petición a la dirección pública del logo? `pino-http` la mira antes de escribir la línea de la petición. */
+export function esPeticionDelLogo(solicitud: { url?: string; originalUrl?: string }): boolean {
+  return DIRECCION_DEL_LOGO.test(solicitud.originalUrl ?? solicitud.url ?? '');
+}
+
 export interface OpcionesRegistro {
   readonly nodeEnv: string | undefined;
   /** Nivel de los registros. Por defecto `silent` en pruebas e `info` en el resto. */
@@ -53,6 +64,7 @@ export function crearOpcionesRegistro({ nodeEnv, nivel, destino }: OpcionesRegis
   const base = {
     level: nivel ?? (nodeEnv === 'test' ? 'silent' : 'info'),
     redact: { paths: [...RUTAS_REDACTADAS], censor: TEXTO_REDACTADO },
+    autoLogging: { ignore: esPeticionDelLogo },
   };
   if (destino) {
     destinoPedido = destino;

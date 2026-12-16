@@ -46,4 +46,6 @@ export const LIMITES_PUBLICOS: readonly LimitePublico[] = Object.freeze([
   { nombre: 'foto', metodo: 'PUT', patron: /^\/[^/]+\/solicitudes\/foto\/?$/i, ttl: HORA, limite: 10 },
   // El comprobante de Yape o transferencia (007b, criterio 43): 10 por hora por conexión, con su propio contador.
   { nombre: 'comprobante', metodo: 'PUT', patron: /^\/[^/]+\/solicitudes\/comprobante\/?$/i, ttl: HORA, limite: 10 },
+  // El logo de la academia (022a, criterio 18, DT-10): 120 por minuto por conexión, con su propio contador (`HEAD` entra en el mismo, como en las lecturas). Cuenta también los 304 y los rechazos.
+  { nombre: 'logo', metodo: 'GET', patron: /^\/[^/]+\/logo\/?$/i, ttl: MINUTO, limite: 120 },
 ]);
