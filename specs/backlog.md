@@ -436,7 +436,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 019 | Pagos a entrenadores | En parte | ✅ |
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | ✅ |
-| 022 | Logo de la academia | En parte | 🟨 (spec por aprobar) |
+| 022 | Logo de la academia | En parte | 🟨 (022a en curso) |
 | 026 | Pruebas de carga y dimensionamiento del servidor | No | ✅ (026a y 026b; 026c pendiente) |
 | 027 | Límite de peticiones detrás del proxy | Sí | ✅ |
 
@@ -613,7 +613,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - El caso de «Registrar asistencia» para un alumno bloqueado pasa a la spec 009.
     - Las pruebas de rol y RLS con `SET ROLE` se saltan en la nube por falta de `CREATEROLE`; corren en la integración continua y en Docker.
 - **022 · Logo de la academia.** DR-10 de la 021: subida de archivos, dirección pública y aislamiento entre academias. Se puede hacer en cualquier momento después de la 021a.
-  - 🟨 **Spec por aprobar** (16/12/2026): [`specs/022-logo-academia/`](022-logo-academia/spec.md). Propone dos entregas:
+  - 🟨 **Spec aprobada por Bryan el 16/12/2026** (PQ-1 a PQ-7 con las propuestas; 022a en curso): [`specs/022-logo-academia/`](022-logo-academia/spec.md). Propone dos entregas:
     022a (en parte crítica: tabla `logos_academia`, `PUT`, `DELETE` y `GET /api/configuracion/logo`, dirección pública
     `GET /api/a/{nombreCorto}/logo` y el logo en la cabecera del panel, las páginas públicas y el ingreso) y 022b (no
     crítica: carnet y ticket, si Bryan la aprueba). Preguntas PQ-1 a PQ-7 en la spec.
