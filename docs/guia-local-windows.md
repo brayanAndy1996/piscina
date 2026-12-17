@@ -1016,7 +1016,7 @@ tu carpeta `backend\almacenamiento`: usan una carpeta temporal, que se borra al 
 
 ## Dónde se guardan las fotos (ALMACEN_DIRECTORIO)
 
-La variable `ALMACEN_DIRECTORIO` de tu `.env` indica en qué carpeta se guardan las fotos y los comprobantes de pago. La semilla de la 007b escribe ahí el comprobante de ejemplo.
+La variable `ALMACEN_DIRECTORIO` de tu `.env` indica en qué carpeta se guardan las fotos, el logo de la academia y los comprobantes de pago. La semilla de la 007b escribe ahí el comprobante de ejemplo.
 
 - **Por defecto**, si no está en tu `.env`, la carpeta es `backend\almacenamiento` dentro de tu proyecto (por ejemplo,
   `C:\proyectos\piscina\backend\almacenamiento`). Git la ignora, así que no se sube a GitHub.
@@ -1511,6 +1511,23 @@ Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie r
 - Lo que se guarda no es el archivo original: la API lo recodifica como JPEG de hasta 1 600 píxeles de lado, con una miniatura de 400, y sin metadatos, así que no sale la ubicación de la foto del celular. Las fotos quedan en la carpeta de `ALMACEN_DIRECTORIO` (ver "Dónde se guardan las fotos").
 - Los videos (MP4) no están todavía: llegan con la 014b.
 - Las pruebas automáticas de las fotos corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-multimedia.ts`; no usa los de la semilla.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el logo de la academia
+
+El administrador sube el logo de su academia en **Configuración**, en la sección **Logo** (historia 022a). Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie real (un dibujo o un paisaje), en JPG o PNG, de al menos 100 × 100 píxeles y de menos de 5 MB.
+
+1. Entra como el administrador (DNI `10000001`) y elige **Configuración** en el menú. Baja hasta la sección **Logo**, debajo del formulario.
+2. Pulsa **Elegir imagen** y elige la imagen. Revisa la vista previa y pulsa **Guardar logo**. Aparece «Logo guardado.» y la cabecera del panel ya muestra el logo.
+3. Abre http://localhost:5173/a/delfines/inscripcion: el logo aparece junto al nombre de la academia, igual que en las páginas de consulta y seguimiento. En http://localhost:5173/a/delfines/ingresar también se ve.
+4. Para quitarlo, pulsa **Quitar logo** y confirma con **Quitar**. Aparece «Logo quitado.» y las páginas vuelven al distintivo genérico.
+5. Para ver la dirección pública, abre http://localhost:5173/api/a/delfines/logo: muestra la imagen, o un error 404 si la academia no tiene logo.
+
+- Lo que se guarda no es el archivo original: la API lo convierte en un PNG de hasta 512 píxeles de lado, sin metadatos (la ubicación de la foto del celular no sale). Se guarda en la carpeta de la academia dentro de `ALMACEN_DIRECTORIO` (ver «Dónde se guardan las fotos»).
+- Un archivo que no es JPG ni PNG se rechaza antes de enviarlo («Elige una imagen JPG o PNG.»). Una imagen de menos de 100 × 100 píxeles, o un archivo con extensión JPG o PNG que no es una imagen real, responde «La imagen no es válida…».
+- El logo es público: cualquiera que conozca el nombre corto de la academia lo puede ver. La semilla no trae logos.
+- Las pruebas automáticas del logo corren con `npm test` (necesita PostgreSQL). El E2E (`npm run e2e`) crea sus propios datos.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 

@@ -366,7 +366,9 @@ documentación. Llevan _(prueba obligatoria)_ donde se indica; las escribe quien
 
 ## Decisiones
 
-Las DT están en `plan.md`. Las DR se anotan aquí cuando Bryan responda PQ-1 a PQ-7.
+Las DT están en `plan.md`.
+
+- **DR-1 a DR-7 (PQ-1 a PQ-7), de Bryan el 16/12/2026:** aprobadas tal como se propusieron en «Preguntas abiertas». DR-1 deja la 022b aprobada, para después de la 022a.
 
 ## Preguntas abiertas
 
