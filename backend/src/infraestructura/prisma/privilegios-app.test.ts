@@ -16,6 +16,7 @@
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 1 y A1, aprobado por Bryan el 05/12/2026): la lista exacta suma `clases_recuperables` (SELECT, INSERT y UPDATE solo de `usadas`, `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE; nunca `cantidad`, `fecha_limite`, `academia_id` ni `motivo`). `recuperaciones_agendadas` entra con la 018b. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): la lista exacta suma `recuperaciones_agendadas` (SELECT, INSERT y UPDATE solo de `estado`, `asistencia_id`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`, sin DELETE; nunca `academia_id`, `clase_recuperable_id`, `alumno_id`, `clase_id`, `fecha`, `agendada_por` ni `agendada_en`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): la lista exacta suma `pagos_entrenadores` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE; nunca `monto`, `entrenador_id`, `periodo`, `academia_id`, `fecha_pago`, `concepto`, `origen` ni `movimiento_caja_id`). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): la lista exacta suma `logos_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -263,6 +264,10 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'anulado_por', 'anulado_en', 'motivo_anulacion', 'actualizado_en'].map((c) =>
     efectivo('pagos_entrenadores', c, 'UPDATE'),
   ),
+  // Historia 022a, criterios 1 y 2: la lista exacta suma `logos_academia` (una fila por academia que se crea y se actualiza; la app no la borra: SELECT, INSERT y UPDATE de la tabla entera, sin DELETE).
+  efectivo('logos_academia', null, 'SELECT'),
+  efectivo('logos_academia', null, 'INSERT'),
+  efectivo('logos_academia', null, 'UPDATE'),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {
