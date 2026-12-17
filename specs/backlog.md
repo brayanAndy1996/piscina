@@ -436,7 +436,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 019 | Pagos a entrenadores | En parte | ✅ |
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | ✅ |
-| 022 | Logo de la academia | En parte | ⬜ |
+| 022 | Logo de la academia | En parte | 🟨 (022a construida, en PR; falta 022b) |
 | 026 | Pruebas de carga y dimensionamiento del servidor | No | ✅ (026a y 026b; 026c pendiente) |
 | 027 | Límite de peticiones detrás del proxy | Sí | ✅ |
 
@@ -613,6 +613,19 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - El caso de «Registrar asistencia» para un alumno bloqueado pasa a la spec 009.
     - Las pruebas de rol y RLS con `SET ROLE` se saltan en la nube por falta de `CREATEROLE`; corren en la integración continua y en Docker.
 - **022 · Logo de la academia.** DR-10 de la 021: subida de archivos, dirección pública y aislamiento entre academias. Se puede hacer en cualquier momento después de la 021a.
+  - 🟨 **Spec aprobada por Bryan el 16/12/2026** (PQ-1 a PQ-7 con las propuestas): [`specs/022-logo-academia/`](022-logo-academia/spec.md). Dos entregas:
+    022a (en parte crítica: tabla `logos_academia`, `PUT`, `DELETE` y `GET /api/configuracion/logo`, dirección pública
+    `GET /api/a/{nombreCorto}/logo` y el logo en la cabecera del panel, las páginas públicas y el ingreso) y 022b (no
+    crítica: carnet y ticket, aprobada y pendiente). Preguntas PQ-1 a PQ-7 en la spec.
+  - **022a construida el 17/12/2026, en PR** (pendiente de unirse a `main`). Las pruebas protegidas (T3 a T7) pasan en local, y la ronda 1 del ataque no tuvo fallas críticas ni altas. La suite local está en verde en las carpetas que lista [`tasks.md`](022-logo-academia/tasks.md) (T21): el resto de la integración del backend corre en la CI, también en Windows (criterio 36). La 022 se marca ✅ al terminar la 022b.
+  - **Deuda de la 022a** (ronda 1 del ataque y revisión, 17/12/2026; las medias y las bajas no abren ronda, D-31; el detalle de la ronda está en [`rondas.md`](022-logo-academia/rondas.md)):
+    - **R1-1 (media).** Con una cookie de `ADMIN` o `SECRETARIA`, la dirección pública del logo se salta el límite de 120 por minuto: la exención `esDeRecepcion` de `proteccion-de-prefijos.ts` no excluye la regla `logo`. Contradice los criterios 14 y 18, y añade una consulta a la base por carga. Arreglo: excluir la regla `logo` de esa exención.
+    - **R1-2 (baja).** Un `GET` en vuelo durante un cambio de logo devuelve 404. Arreglo: releer la fila una vez si `leer` falla.
+    - **R1-3 (baja).** Un `DELETE /api/configuracion/logo` con un cuerpo que no es JSON devuelve 400 o 413 (criterio 12). Arreglo: añadir `DELETE /configuracion/logo` a `noLeerCuerpoEn` en `backend/src/crear-app.ts`.
+    - **B-1 (baja, revisión).** La vista previa no avisa de un logo muy alargado, que piden los «Casos límite» de la spec (`frontend/src/modulos/configuracion/SeccionLogo.tsx`, líneas 22 a 27 y 199). Propuesta: un aviso si la proporción pasa de 4:1.
+    - **B-2 (baja, revisión).** `comprobarActorVigente` de `backend/src/modulos/configuracion/logo.service.ts` duplica `bloquearActorVigente` de `modulos/autenticacion/actor-vigente.ts`.
+    - **B-3 (baja, revisión).** `olvidarVersionesDeLogo` de `frontend/src/lib/logo.ts` es una exportación solo para las pruebas.
+    - **B-4 (baja, revisión; aceptable).** El `HEAD` del logo lee el archivo completo. El PNG guardado mide 512 píxeles como mucho.
 - **026 · Pruebas de carga y dimensionamiento del servidor.** RNF-02, D-21, D-23, D-26 y la elección del hosting de la
   014b. Fuera de la ruta crítica: no cambia reglas de negocio, solo mide. Va como 026 porque la 024 y la 025 ya están
   reservadas en la rama de la 023 (decidido por Bryan el 11/12/2026). No depende de la 021, la 022 ni la 023, y puede
@@ -634,7 +647,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       Bryan decidió no abrir historia para limitar las imágenes en paralelo), H-5 (ver la 027) y H-6 (baja).
     - **026a y 026b** unidas a main el 14/12/2026 junto con la 027 ([PR #53](https://github.com/brayanAndy1996/piscina/pull/53)).
     - **026c** (repetición): pendiente; T30 (deuda del arnés) ya está hecha. Se repite la medición cuando la 022 esté
-      unida a `main` (la 021 y la 023 ya lo están).
+      unida a `main` (la 021 y la 023 ya lo están). La repetición suma la dirección pública del logo,
+      `GET /api/a/{nombreCorto}/logo` (criterio 35 de la 022).
     - Decisión de Bryan (11/12): repetir con 5 000 y 10 000 alumnos cuando el sistema llegue a unos 3 000 alumnos reales.
     - Deuda baja de la segunda revisión (no abre historia): (1) `qrCabeEnLaFranja` usa la duración de toda la corrida, no
       la del flujo de QR: es conservadora a propósito (DT-45) y podría afinarse; (2) el aviso de QR no verificada dice «no

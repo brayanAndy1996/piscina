@@ -12,6 +12,7 @@
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 1 y A1, aprobado por Bryan el 05/12/2026): se suma el sembrador de `public.clases_recuperables`, para que la misma prueba de RLS de todas las tablas la cubra. `public.recuperaciones_agendadas` entra con la 018b. No se quitó ni se cambió nada más.
 // Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): se suma el sembrador de `public.recuperaciones_agendadas`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): se suma el sembrador de `public.pagos_entrenadores` (un pago externo a un entrenador nuevo), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): se suma el sembrador de `public.logos_academia` (una fila con logo vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -581,6 +582,24 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
        VALUES ($1::uuid, $2::uuid, $3::uuid, DATE '2026-11-01', 1200.00, DATE '2026-11-10', 'Sueldo sembrado para la prueba', 'EXTERNO'::origen_pago_entrenador, NULL,
                'CANCELADO'::estado_pago_entrenador, $4::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05', NULL, NULL, NULL, $5::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
       [randomUUID(), academiaId, entrenadorId, registradoPor, randomUUID()],
+      { academiaId },
+    );
+  },
+  // Historia 022a, criterios 1 y 2 (las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). La tabla tiene una sola fila por academia (clave primaria `academia_id`),
+  // así que cada llamada deja en la academia su fila con una versión nueva: la crea o, si ya existe, la reemplaza (`ON CONFLICT`), con la clave que arma el servidor,
+  // `academias/{academia_id}/logo/logo-{version}.png`, 256 x 256 px, 4096 bytes, actualizada el 10/12/2026 a las 10:00 de Lima por un usuario nuevo de la misma academia.
+  // Respeta los tres `CHECK` (en bloque, clave válida y medidas válidas).
+  'public.logos_academia': async (academiaId) => {
+    const actualizadoPor = await sembrarUsuarioDeCaja(academiaId);
+    const version = randomUUID();
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.logos_academia (academia_id, clave, version, ancho, alto, bytes, actualizado_en, actualizado_por)
+       VALUES ($1::uuid, $4::text, $2::uuid, 256, 256, 4096, TIMESTAMPTZ '2026-12-10 10:00:00-05', $3::uuid)
+       ON CONFLICT (academia_id) DO UPDATE
+         SET clave = EXCLUDED.clave, version = EXCLUDED.version, ancho = EXCLUDED.ancho, alto = EXCLUDED.alto, bytes = EXCLUDED.bytes,
+             actualizado_en = EXCLUDED.actualizado_en, actualizado_por = EXCLUDED.actualizado_por`,
+      [academiaId, version, actualizadoPor, `academias/${academiaId}/logo/logo-${version}.png`],
       { academiaId },
     );
   },

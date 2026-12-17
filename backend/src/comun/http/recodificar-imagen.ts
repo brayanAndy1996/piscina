@@ -1,4 +1,11 @@
-import { FOTO_LADO_MAXIMO, FOTO_LADO_MINIMO, FOTO_PIXELES_MAXIMOS, type FotoTipo } from '@aquagestion/contratos';
+import {
+  FOTO_LADO_MAXIMO,
+  FOTO_LADO_MINIMO,
+  FOTO_PIXELES_MAXIMOS,
+  type FotoTipo,
+  LOGO_LADO_GUARDADO,
+  type LogoTipo,
+} from '@aquagestion/contratos';
 import sharp from 'sharp';
 import { imagenNoValida } from './cuerpo-imagen';
 
@@ -19,19 +26,8 @@ const CALIDAD_JPEG = 85;
  * mismo 400 `IMAGEN_NO_VALIDA`. La usan la foto del alumno (800 píxeles) y el comprobante de pago (2000 píxeles, para que el número se lea).
  */
 export async function recodificarImagen(cuerpo: Buffer, tipo: FotoTipo, ladoMaximo: number): Promise<Buffer> {
-  const firma = tipo === 'image/jpeg' ? FIRMA_JPEG : FIRMA_PNG;
-  if (cuerpo.length < firma.length || !cuerpo.subarray(0, firma.length).equals(firma)) throw imagenNoValida();
   try {
-    const imagen = sharp(cuerpo, { limitInputPixels: FOTO_PIXELES_MAXIMOS, failOn: 'error' });
-    const { format, width, height } = await imagen.metadata();
-    if (format !== FORMATO_DE_SHARP[tipo] || width === undefined || height === undefined) throw imagenNoValida();
-    if (
-      Math.min(width, height) < FOTO_LADO_MINIMO ||
-      Math.max(width, height) > FOTO_LADO_MAXIMO ||
-      width * height > FOTO_PIXELES_MAXIMOS
-    ) {
-      throw imagenNoValida();
-    }
+    const imagen = await abrirImagenValida(cuerpo, tipo);
     return await imagen
       .rotate()
       .resize({ width: ladoMaximo, height: ladoMaximo, fit: 'inside', withoutEnlargement: true })
@@ -42,6 +38,60 @@ export async function recodificarImagen(cuerpo: Buffer, tipo: FotoTipo, ladoMaxi
   } catch {
     throw imagenNoValida();
   }
+}
+
+/** Un logo ya recodificado: el PNG que se guarda y sus medidas, que son las del PNG devuelto (spec 022a, criterio 11). */
+export interface LogoRecodificado {
+  readonly png: Buffer;
+  readonly ancho: number;
+  readonly alto: number;
+}
+
+/**
+ * Valida el logo que sube el administrador y lo vuelve a codificar (criterios 6 y 7 de 022a; DT-3 a DT-5). La validación es la misma de `recodificarImagen` (firma coherente con el tipo
+ * declarado, formato reconocido igual al declarado, `sharp` la decodifica, también una cortada, lados de 100 a 8000 píxeles y como mucho 40 megapíxeles, tal como vienen en el archivo).
+ * Sale un PNG nuevo de como mucho `LOGO_LADO_GUARDADO` píxeles de lado mayor (sin agrandar), con la orientación aplicada, en sRGB de 8 bits por canal con canal alfa (la transparencia
+ * se conserva: no se aplana) y sin metadatos (`sharp` no copia ninguno si no se le pide: ni EXIF, ni XMP, ni ICC, ni texto del PNG). De una imagen con varios cuadros queda el primero, y
+ * los bytes que vengan después del final de la imagen no llegan al resultado. Cualquier fallo, de lo que sea, es el mismo 400 `IMAGEN_NO_VALIDA`.
+ */
+export async function recodificarLogo(cuerpo: Buffer, tipo: LogoTipo): Promise<LogoRecodificado> {
+  try {
+    const imagen = await abrirImagenValida(cuerpo, tipo, { pages: 1 });
+    const { data, info } = await imagen
+      .rotate()
+      .resize({ width: LOGO_LADO_GUARDADO, height: LOGO_LADO_GUARDADO, fit: 'inside', withoutEnlargement: true })
+      .toColourspace('srgb')
+      .ensureAlpha()
+      .png({ compressionLevel: 9, adaptiveFiltering: true })
+      .toBuffer({ resolveWithObject: true });
+    return { png: data, ancho: info.width, alto: info.height };
+  } catch {
+    throw imagenNoValida();
+  }
+}
+
+/**
+ * La parte común de la validación (foto, comprobante y logo): la firma de los primeros bytes tiene que ser la del tipo declarado, `sharp` tiene que decodificar la imagen (y reconocerla como
+ * del formato declarado) y sus lados tienen que estar dentro de los límites. Devuelve la imagen lista para transformar; cualquier fallo es el 400 `IMAGEN_NO_VALIDA`.
+ */
+async function abrirImagenValida(
+  cuerpo: Buffer,
+  tipo: FotoTipo,
+  opciones: { pages?: number } = {},
+): Promise<sharp.Sharp> {
+  const firma = tipo === 'image/jpeg' ? FIRMA_JPEG : FIRMA_PNG;
+  if (cuerpo.length < firma.length || !cuerpo.subarray(0, firma.length).equals(firma)) throw imagenNoValida();
+  const imagen = sharp(cuerpo, { limitInputPixels: FOTO_PIXELES_MAXIMOS, failOn: 'error', ...opciones });
+  const { format, width, height } = await imagen.metadata();
+  if (format !== FORMATO_DE_SHARP[tipo] || width === undefined || height === undefined) throw imagenNoValida();
+  if (
+    Math.min(width, height) < FOTO_LADO_MINIMO ||
+    Math.max(width, height) > FOTO_LADO_MAXIMO ||
+    width * height > FOTO_PIXELES_MAXIMOS
+  ) {
+    throw imagenNoValida();
+  }
+  return imagen;
 }
 
 /**

@@ -399,6 +399,19 @@ export {
   type FotoTipo,
 } from './fotos';
 export {
+  LOGO_LADO_GUARDADO,
+  LOGO_LADO_MAXIMO,
+  LOGO_LADO_MINIMO,
+  LOGO_PIXELES_MAXIMOS,
+  LOGO_TAMANO_MAXIMO,
+  LOGO_TIPOS,
+  logoAcademiaSchema,
+  respuestaLogoSchema,
+  type LogoAcademia,
+  type LogoTipo,
+  type RespuestaLogo,
+} from './logo';
+export {
   alumnoEncontradoSchema,
   buscarAlumnosSchema,
   carnetSchema,

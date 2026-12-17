@@ -1,9 +1,10 @@
 import {
   type ActualizarConfiguracion,
   respuestaConfiguracionSchema,
+  respuestaLogoSchema,
   respuestaMiAcademiaSchema,
 } from '@aquagestion/contratos';
-import { enviarJson, pedirJson } from '../../api/cliente';
+import { enviarJson, enviarSinRespuesta, pedirJson, subirArchivoConRespuesta } from '../../api/cliente';
 
 /** Llamadas de la configuración de la academia. La academia sale de la sesión: ninguna ruta la lleva (criterio 4). */
 
@@ -18,4 +19,27 @@ export async function actualizarConfiguracion(cambios: ActualizarConfiguracion) 
 
 export async function obtenerMiAcademia() {
   return (await pedirJson('/api/mi-academia', respuestaMiAcademiaSchema)).datos.academia;
+}
+
+/** `GET /api/configuracion/logo` (spec 022a, criterio 13): el logo vigente o `null` si la academia no tiene. Solo el administrador. */
+export async function obtenerLogo() {
+  return (await pedirJson('/api/configuracion/logo', respuestaLogoSchema)).datos.logo;
+}
+
+/** `PUT /api/configuracion/logo` (criterio 4): la imagen como cuerpo binario (`image/jpeg` o `image/png`); responde 200 con el logo guardado. */
+export async function subirLogo(imagen: File) {
+  const respuesta = await subirArchivoConRespuesta(
+    '/api/configuracion/logo',
+    imagen,
+    imagen.type,
+    {},
+    respuestaLogoSchema,
+    [200],
+  );
+  return respuesta.datos.logo;
+}
+
+/** `DELETE /api/configuracion/logo` (criterio 8): responde 204, haya o no logo. */
+export async function quitarLogo(): Promise<void> {
+  await enviarSinRespuesta('DELETE', '/api/configuracion/logo');
 }

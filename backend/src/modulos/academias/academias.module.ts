@@ -9,6 +9,8 @@ import { AcademiasPlataformaController } from './academias-plataforma.controller
 import { AcademiasService } from './academias.service';
 import { AvisosDeLimites } from './avisos-de-limites';
 import { LIMITE_INICIO_SESION } from './limite-inicio-sesion';
+import { LogoPublicoController } from './logo-publico.controller';
+import { LogoPublicoService } from './logo-publico.service';
 import { ResolverAcademiaPipe } from './resolver-academia.pipe';
 import { SesionPlataformaController } from './sesion-plataforma.controller';
 import { SesionPlataformaGuard } from './sesion-plataforma.guard';
@@ -27,8 +29,16 @@ import { SesionPlataformaService } from './sesion-plataforma.service';
     AcademiasPlataformaController,
     AdministradoresPlataformaController,
     AcademiaPublicaController,
+    LogoPublicoController,
   ],
-  providers: [SesionPlataformaService, SesionPlataformaGuard, AcademiasService, ResolverAcademiaPipe, AvisosDeLimites],
+  providers: [
+    SesionPlataformaService,
+    SesionPlataformaGuard,
+    AcademiasService,
+    ResolverAcademiaPipe,
+    AvisosDeLimites,
+    LogoPublicoService,
+  ],
   exports: [ResolverAcademiaPipe, SesionPlataformaService, AvisosDeLimites],
 })
 export class AcademiasModule {}

@@ -1,5 +1,6 @@
-import type { ConfiguracionAcademia } from '@aquagestion/contratos';
+import type { ConfiguracionAcademia, LogoAcademia } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { fijarVersionDeLogo, marcarLogoQuitado } from '../../lib/logo';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
@@ -59,6 +60,60 @@ export function useActualizarConfiguracion(alGuardar?: (configuracion: Configura
       // La cabecera se actualiza en segundo plano: la mutación no espera esa petición, así el formulario se desbloquea
       // apenas responde el PATCH aunque `mi-academia` tarde o no responda (criterio 31).
       void cliente.invalidateQueries({ queryKey: CLAVE_MI_ACADEMIA }).catch(() => undefined);
+    },
+  });
+}
+
+/** La clave del logo, aparte de la de la configuración: guardar la configuración no cancela ni toca la lectura del logo. */
+function claveDelLogo(usuario: { id: string; academia: { nombreCorto: string } }) {
+  return ['logo-academia', usuario.academia.nombreCorto, usuario.id] as const;
+}
+
+/** El logo vigente de la academia (`null` sin logo), para la sección «Logo» de la configuración (spec 022a, criterio 21). */
+export function useLogo() {
+  const usuario = useUsuario();
+  return useQuery({
+    queryKey: claveDelLogo(usuario),
+    queryFn: api.obtenerLogo,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Guarda el logo (criterio 22). Antes confirma que la sesión sigue siendo la de la página. Con la respuesta fija en memoria la versión del
+ * logo de esta pestaña (`?v=`, criterio 28): la cabecera y la vista previa lo muestran enseguida, sin recargar.
+ */
+export function useSubirLogo() {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async (imagen: File): Promise<LogoAcademia | null> => {
+      await confirmarSesion();
+      return api.subirLogo(imagen);
+    },
+    onSuccess: (logo) => {
+      cliente.setQueryData(claveDelLogo(usuario), logo);
+      if (logo) fijarVersionDeLogo(usuario.academia.nombreCorto, logo.actualizadoEn);
+    },
+  });
+}
+
+/** Quita el logo (criterio 23): la academia vuelve al distintivo genérico, en la vista previa y en la cabecera, sin recargar. */
+export function useQuitarLogo() {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async () => {
+      await confirmarSesion();
+      return api.quitarLogo();
+    },
+    onSuccess: () => {
+      cliente.setQueryData(claveDelLogo(usuario), null);
+      marcarLogoQuitado(usuario.academia.nombreCorto);
     },
   });
 }

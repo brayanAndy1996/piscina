@@ -71,7 +71,7 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
     >
       <header>
         <div className={`mx-auto ${columna} px-4 py-4`}>
-          <MarcaAcademia nombre={academia.data.nombre}>
+          <MarcaAcademia nombre={academia.data.nombre} nombreCorto={nombreCorto}>
             <TelefonoAcademia telefono={academia.data.telefono} />
           </MarcaAcademia>
         </div>

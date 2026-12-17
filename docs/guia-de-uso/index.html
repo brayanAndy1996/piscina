@@ -1269,7 +1269,7 @@ npm ci</code></pre>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
-    <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono y los datos de pago (Yape, transferencia y WhatsApp para comprobantes).</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
+    <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes) y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
     <tr><td>Planes</td><td>Definir los planes: precio, clases por mes, días, franjas y niveles.</td><td><span class="rol admin">Administrador</span></td><td><a href="#planes">Planes</a></td></tr>
     <tr><td>Códigos de descuento</td><td>Crear y controlar los códigos: valor, fechas, usos, planes y cuánto se descontó.</td><td><span class="rol admin">Administrador</span></td><td><a href="#descuentos">Descuentos</a></td></tr>
     <tr><td>Clases y horarios</td><td>Armar la semana: nivel, día, hora, entrenador y aforo de cada clase.</td><td><span class="rol admin">Administrador</span></td><td><a href="#clases">Clases</a></td></tr>
@@ -1431,7 +1431,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="configuracion">
   <h2><span class="icono">⚙️</span> Configuración de la academia</h2>
-  <p class="resumen">Aquí ajustas los valores que cambian cómo se comporta el sistema en tu academia: la tolerancia de tardanza, los días de aviso de las mensualidades, el bloqueo de cuentas, el teléfono y los datos de pago (Yape, transferencia y WhatsApp para comprobantes) que ve quien se inscribe.</p>
+  <p class="resumen">Aquí ajustas los valores que cambian cómo se comporta el sistema en tu academia: la tolerancia de tardanza, los días de aviso de las mensualidades, el bloqueo de cuentas, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes) que ve quien se inscribe, y el logo de tu academia.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span></div>
 
   <h3>Entrar a la configuración</h3>
@@ -1530,6 +1530,16 @@ npm ci</code></pre>
     <figcaption>Los datos de ejemplo son inventados. Cada dato de pago tiene su botón «Quitar este dato».</figcaption>
   </figure>
   <div class="consejo"><p>Revisa bien el número de Yape, la cuenta y el WhatsApp antes de guardar: son los datos que verá cada cliente al pagar. El WhatsApp puede ir solo, pero conviene llenar también el Yape o la transferencia: si solo pones el WhatsApp, la página de seguimiento sigue diciendo que la academia no publicó sus datos de pago, y muestra el WhatsApp debajo.</p></div>
+
+  <h3>Subir el logo de la academia</h3>
+  <p>El logo va debajo del formulario, en la sección <strong>Logo</strong>, y se guarda aparte: <kbd>Guardar cambios</kbd> no lo toca, y <kbd>Guardar logo</kbd> no guarda los demás valores.</p>
+  <ol class="pasos">
+    <li>Haz clic en <kbd>Elegir imagen</kbd> y elige un logo en JPG o PNG, de hasta 5 MB y de al menos 100 × 100 píxeles.</li>
+    <li>Revisa la vista previa. Si no es el que quieres, haz clic en <kbd>Cancelar</kbd>.</li>
+    <li>Haz clic en <kbd>Guardar logo</kbd>. Cuando salga el mensaje «Logo guardado.», el logo aparece en la cabecera del panel, en la inscripción, la consulta y el seguimiento de tu academia, y en su página de ingreso.</li>
+  </ol>
+  <p>Para quitarlo, haz clic en <kbd>Quitar logo</kbd> y confirma con <kbd>Quitar</kbd> en el diálogo «¿Quitar el logo?». Tu academia vuelve a mostrar el distintivo genérico.</p>
+  <div class="regla"><p>El logo es público: cualquiera que conozca el nombre corto de tu academia lo puede ver. Un logo cuadrado y con fondo transparente se ve mejor, porque se muestra en un cuadro pequeño. Si la página dice «La imagen no es válida», elige otro archivo: un JPG o PNG real, de al menos 100 × 100 píxeles. Los SVG, GIF, WebP y HEIC no se aceptan.</p></div>
 
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
   <p>Si otro administrador guarda cambios mientras tú tienes la pantalla abierta, el sistema actualiza los campos que tú no tocaste y conserva los tuyos. Te avisa con este mensaje: «Otro administrador cambió la configuración mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.» Revisa tus campos y guarda.</p>
