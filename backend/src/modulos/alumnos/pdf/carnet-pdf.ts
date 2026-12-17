@@ -22,6 +22,8 @@ export interface DatosPdfCarnet {
   readonly fechaDatos: string;
   /** El instante de la descarga (la fecha de creación del documento). */
   readonly generadoEn: Date;
+  /** Los bytes del logo de la academia (PNG, spec 022 criterio 31), o ausente/`null` si no tiene o no se pudo leer: el PDF sale sin logo. No forma parte del `Carnet`. */
+  readonly logo?: Buffer | null;
 }
 
 /** El generador que el módulo provee con `GENERADOR_PDF_CARNET` y que las pruebas reemplazan. */
@@ -37,6 +39,9 @@ const FUENTE_NEGRITA = 'Helvetica-Bold';
 const PT_POR_MM = 72 / 25.4;
 const ANCHO_TARJETA = 85.6 * PT_POR_MM;
 const ALTO_TARJETA = 54 * PT_POR_MM;
+/** El cuadro del logo en el encabezado: 6 mm de alto (y de ancho), con el logo entero dentro (spec 022, criterio 31). */
+const LADO_LOGO = 6 * PT_POR_MM;
+const SEPARACION_LOGO = 4;
 const MENSAJE_SIN_QR = 'QR sin generar: pide en recepción que lo generen';
 
 /** `AAAA-MM-DD` → `dd/mm/aaaa`. */
@@ -54,6 +59,17 @@ function ajustado(doc: PDFKit.PDFDocument, texto: string, ancho: number, maxLine
   let corte = limpio.length;
   while (corte > 0 && alto(`${limpio.slice(0, corte).trimEnd()}...`) > maximo) corte -= 1;
   return `${limpio.slice(0, corte).trimEnd()}...`;
+}
+
+/** Dibuja el logo en su cuadro, entero y centrado. `false` si los bytes no son una imagen que se pueda dibujar: el encabezado queda como el de siempre. */
+function dibujarLogo(doc: PDFKit.PDFDocument, logo: Buffer | null | undefined, x: number, y: number): boolean {
+  if (!logo || logo.length === 0) return false;
+  try {
+    doc.image(logo, x, y, { fit: [LADO_LOGO, LADO_LOGO], align: 'center', valign: 'center' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function dibujarFoto(
@@ -141,10 +157,14 @@ export async function generarPdfCarnet(datos: DatosPdfCarnet): Promise<Buffer> {
       .undash()
       .restore();
 
-    // Encabezado: la academia.
+    // Encabezado: el logo (si hay) a la izquierda y el nombre de la academia en el ancho que queda.
+    const tieneLogo = dibujarLogo(doc, datos.logo, x + 8, y + 5);
+    const xNombre = tieneLogo ? x + 8 + LADO_LOGO + SEPARACION_LOGO : x + 8;
+    const anchoNombre = ANCHO_TARJETA - 8 - (xNombre - x);
     doc.font(FUENTE_NEGRITA).fontSize(9).fillColor('#000000');
-    doc.text(ajustado(doc, carnet.academia.nombre, ANCHO_TARJETA - 16, 1), x + 8, y + 7, {
-      width: ANCHO_TARJETA - 16,
+    const yNombre = tieneLogo ? y + 5 + (LADO_LOGO - doc.currentLineHeight(true)) / 2 : y + 7;
+    doc.text(ajustado(doc, carnet.academia.nombre, anchoNombre, 1), xNombre, yNombre, {
+      width: anchoNombre,
       lineBreak: false,
     });
 
