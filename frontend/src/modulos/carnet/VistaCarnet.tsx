@@ -1,7 +1,9 @@
 import { type Carnet, NOMBRE_NIVEL, resumenDeHorario } from '@aquagestion/contratos';
 import type { ReactNode } from 'react';
+import { LogoDeAcademia } from '../../componentes/Distintivo';
 import { Insignia } from '../../componentes/ui';
 import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
+import { useUsuario } from '../sesion/contexto';
 import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from './etiquetas';
 import { QrDelCarnet } from './QrDelCarnet';
 
@@ -19,12 +21,17 @@ interface Propiedades {
 export function VistaCarnet({ carnet, acciones }: Propiedades) {
   const { academia, alumno, foto, matricula, qr } = carnet;
   const nombre = `${alumno.nombres} ${alumno.apellidos}`;
+  const { nombreCorto } = useUsuario().academia;
 
   return (
     <article aria-label={`Carnet de ${nombre}`} className="tarjeta destacada mx-auto w-full max-w-md overflow-hidden">
-      <header className="bg-aqua-profundo px-4 py-3 text-center text-sobre-aqua">
-        <p className="break-words text-etiqueta font-semibold uppercase tracking-wide">Carnet de alumno</p>
-        <p className="titulo-tarjeta break-words text-sobre-aqua">{academia.nombre}</p>
+      <header className="flex items-center justify-center gap-3 bg-aqua-profundo px-4 py-3 text-center text-sobre-aqua">
+        {/* El logo de la academia (spec 022b, criterio 32): solo cuando carga; sin logo el encabezado es el de siempre. */}
+        <LogoDeAcademia nombreCorto={nombreCorto} />
+        <div className="min-w-0">
+          <p className="break-words text-etiqueta font-semibold uppercase tracking-wide">Carnet de alumno</p>
+          <p className="titulo-tarjeta break-words text-sobre-aqua">{academia.nombre}</p>
+        </div>
       </header>
 
       <div className="space-y-5 p-4 sm:p-5">
