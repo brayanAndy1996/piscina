@@ -515,7 +515,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Pantallas de la 021b:** la recepción (inicio, caja, pagos, ticket y solicitudes), los alumnos y su ficha, las mensualidades y las clases particulares ya usan los tokens y componentes de la 021a. Un cobro confirmado muestra el check, y con Tab el control enfocado queda entero a la vista, también dentro de los diálogos.
 - **Pantallas de la 021c:** los dos inicios ya tienen su contenido. El del alumno muestra el carnet con su QR, el anillo de la mensualidad, el calendario de «Mi asistencia» (con la marca de las clases autorizadas fuera de horario) y la barra de nivel; el del entrenador, «Tus clases de hoy». «Mi carnet», «Mi horario» con sus secciones, la ficha y la evaluación del entrenador, «Mis pagos» y la asistencia (cámara, resultado y «Autorizar» fuera de horario) usan los tokens y componentes de la 021a. Desde el menú del alumno se llega a «Mi asistencia» y a «Mi nivel», y en el celular, en el menú del Admin y de la Secretaria, «Menú» queda a la izquierda de «Inicio».
 - **Pantallas de la 021d:** las páginas sin sesión (`/`, la página no encontrada y los dos ingresos), `/cambiar-clave`, la inscripción, el seguimiento y la plataforma usan los tokens y componentes de la 021a. La inscripción muestra «Paso N de M», una barra que se llena y, desde 640 px, la lista de pasos; sus botones quedan pegados abajo en el celular. El seguimiento marca cada estado con un ícono en su insignia (salvo «Comprobante en revisión», que late) y un borde de color. La plataforma lista cada academia en una tarjeta con su insignia. Con Tab, el campo enfocado se lleva entero a la vista también en las páginas públicas.
-- **Lo que todavía no trae:** el logo de la academia (lo trae la 022a, en PR; el del carnet y el ticket, la 022b) y el modo oscuro, que no se adopta (DR-4). Las deudas están en `specs/backlog.md`, en la nota de la 021.
+- **Lo que todavía no trae:** el logo de la academia (lo trae la 022a; el del carnet y el ticket, la 022b) y el modo oscuro, que no se adopta (DR-4). Las deudas están en `specs/backlog.md`, en la nota de la 021.
 - **Capturas:** `npm run capturas -w @aquagestion/e2e -- antes` (o `-- despues`) guarda las pantallas del panel en `e2e/capturas/salida/`, que no se versiona.
 
 **021e · Administración, configuración y retiro del puente** está construida, en PR (pendiente de unirse a `main`; la 021 se marca ✅ al unirlo). Trae:
@@ -580,14 +580,22 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** contadores compartidos entre instancias (P-2) y un límite por bloques IPv6 mayores que /64 (P-6). Las deudas están en `specs/backlog.md`, en la nota de la 027.
 - **Cómo probarla en tu PC:** sin cambios. La guía local tiene «Después de traer la historia 027», y el servidor tiene su guía en [`docs/guia-despliegue-proxy.md`](docs/guia-despliegue-proxy.md).
 
-**022a · Logo de la academia** está construida, en PR (pendiente de unirse a `main`). La 022b, el logo en el carnet y en el ticket, va en su propia entrega. Trae:
+**022a · Logo de la academia** está unida a `main` (PR 60, 17/12/2026). Trae:
 
 - **Logo en Configuración:** el administrador sube un JPG o un PNG de hasta 5 MB desde **Configuración**, en la sección **Logo**, debajo del formulario; puede cambiarlo o quitarlo. El archivo se guarda como PNG de hasta 512 píxeles, con la transparencia y sin metadatos; el original no se guarda.
 - **Dónde se ve:** en la cabecera del panel, en la cabecera de la inscripción, la consulta y el seguimiento de la academia, y en su página de ingreso. Sin logo, sigue el distintivo genérico. `/` y la plataforma del Superadmin no lo muestran.
 - **Dirección pública:** `GET /api/a/{nombreCorto}/logo`, sin sesión, con revalidación por `ETag` y 120 peticiones por minuto por conexión. Una academia suspendida responde 403.
 - **Tabla y permisos:** `logos_academia`, con RLS y `CHECK` en la base. Solo `CONFIGURAR_ACADEMIA` (el administrador) puede cambiar el logo.
-- **Lo que todavía no trae:** el logo en el carnet y en el ticket (022b). Las deudas de la ronda adversarial y de la revisión están en `specs/022-logo-academia/rondas.md` y en la nota de la 022 de `specs/backlog.md`.
+- **Lo que todavía no trae:** el logo en el carnet y en el ticket, que trae la 022b (abajo). Las deudas de la ronda adversarial y de la revisión están en `specs/022-logo-academia/rondas.md` y en la nota de la 022 de `specs/backlog.md`.
 - **Cómo verlo en tu PC:** sigue «Probar el logo de la academia» en la guía local (`docs/guia-local-windows.md`).
+
+**022b · Logo en el carnet y en el ticket** está construida, en PR (pendiente de unirse a `main`; la 022 se marca ✅ al unirla). Trae:
+
+- **Carnet en pantalla:** el logo de la academia va a la izquierda de su nombre, en el encabezado del carnet: en **Mi carnet**, en la página del carnet de cada alumno y en su diálogo desde la lista. Sin logo, el encabezado es el de siempre.
+- **PDF del carnet:** el mismo logo va a la izquierda del nombre, en un cuadro de 6 mm con el logo entero dentro. Si el archivo no se puede leer, el PDF sale sin logo y el servidor deja un aviso en el registro. `carnetSchema` no cambia.
+- **Ticket impreso:** el logo va encima del nombre de la academia, también al imprimir. Es el único cambio visible del ticket (cambia DR-8 de la 021): el número, la leyenda y el resto no cambian.
+- **Lo que todavía no trae:** el logo no sale en los correos, en el PDF del cierre de caja, en los reportes ni en los certificados, ni en `/` ni en la plataforma del Superadmin (PQ-1 y PQ-4). Las deudas de la revisión y el hueco de las pruebas E2E están en la nota de la 022 de `specs/backlog.md`.
+- **Cómo verlo en tu PC:** sigue «Probar el logo de la academia» en la guía local; el paso a paso incluye el carnet y el ticket.
 
 ## Cómo levantarlo en Windows
 

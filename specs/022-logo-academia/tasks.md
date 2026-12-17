@@ -70,20 +70,20 @@ Cada tarea indica su rol y los criterios de aceptación que cubre. Orden según 
 
 - [x] T22 · documentador · `docs/arquitectura.md` (criterio 34), nota de la 026c (criterio 35), comentarios de
   `Distintivo` y `MarcaAcademia`, tareas marcadas y backlog. Último commit.
-- [ ] T23 · orquestador · Push, PR hacia `main` y pedir a Bryan unirlo; al unir, 022a en ✅.
+- [x] T23 · orquestador · Push, PR hacia `main` y pedir a Bryan unirlo; al unir, 022a en ✅. PR 60 unido a `main` el 17/12/2026 (merge `bbf550a`).
 
-## Entrega 022b (solo si se aprueba en PQ-1; no crítica)
+## Entrega 022b (aprobada por Bryan en DR-1 y PQ-1; no crítica)
 
-- [ ] T24 · backend · Logo en el carnet PDF, leído después de la transacción, sin cambiar `carnetSchema` (criterio 31).
-- [ ] T25 · frontend · Logo en `VistaCarnet` (criterio 32) y, si Bryan lo aprueba, en `PaginaTicket` (criterio 33).
-- [ ] T26 · backend y frontend · Pruebas necesarias de T24 y T25 (PDF con y sin logo, archivo ilegible, pantalla).
-- [ ] T27 · revisor y tester · Revisión y suite completa.
-- [ ] T28 · documentador · Documentación y cierre de la 022b.
+- [x] T24 · backend · Logo en el carnet PDF, leído después de la transacción, sin cambiar `carnetSchema` (criterio 31). Commit `43c5be7`.
+- [x] T25 · frontend · Logo en `VistaCarnet` (criterio 32) y en `PaginaTicket` (criterio 33, aprobado por Bryan en PQ-1). Commit `989ab19`.
+- [x] T26 · backend y frontend · Pruebas necesarias de T24 y T25 (PDF con y sin logo, archivo ilegible, pantalla y ticket). Van en los commits `43c5be7` y `989ab19`.
+- [x] T27 · revisor y tester · Revisión y suite completa. Revisión sin hallazgos críticos, altos ni medios; quedan tres deudas bajas en la nota de la 022 de `specs/backlog.md` (B-5, B-6 y el hueco E2E). Suite local de la 022b sin fallas: format, lint, tipos, build, frontend 2138, backend-unit 3011, contratos, eslint y scripts; integración de carnet, logo y pagos 1757; E2E de logo, carnet y ticket 239. Pruebas protegidas intactas: ningún commit de la 022b las toca.
+- [x] T28 · documentador · Documentación y cierre de la 022b: `docs/arquitectura.md` (sección «Lo que construye la historia 022b»), README, guía de uso, guía local, backlog y el estado de `spec.md`. Último commit.
 
 ## Solo ruta crítica
 
 - [x] Pruebas escritas por test-writer y confirmadas en rojo (T3 a T7)
-- [ ] Pruebas en verde tras la implementación
-  Pendiente: la integración del backend que no corrió en local la confirma la CI (T21, criterio 36).
+- [x] Pruebas en verde tras la implementación
+  CI del PR 60 (commit `d83a011`) en verde: Linux, Windows, integración 1 a 4 y pruebas protegidas (T21, criterio 36). La 022b no es crítica: su revisión es T27.
 - [x] Ataque adversarial sin fallas abiertas (T18)
   Ronda 1: sin fallas críticas ni altas. R1-1 (media), R1-2 y R1-3 (bajas) quedan como deuda en `specs/backlog.md`.
