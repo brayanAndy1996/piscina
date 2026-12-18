@@ -122,6 +122,22 @@ Si el proyecto lo justifica, se pueden agregar roles; por ejemplo, un `movil` pa
 8. **Cierre.** El documentador marca las tareas, actualiza la documentación y hace el último commit.
    El orquestador pide al responsable unir a la rama principal.
 
+### Lote de ajustes (D-38)
+
+Los cambios que salen de probar el sistema no llevan una especificación por cambio. Se agrupan en un lote
+(`specs/NNN-ajustes-…/ajustes.md`), una tabla con una fila por cambio y un criterio de una línea cada uno, y el
+orquestador clasifica cada fila:
+
+| Nivel | Ejemplos | Qué se hace |
+| --- | --- | --- |
+| A. Trivial | opciones de un campo, textos, etiquetas, estilos | Directo; lint y tipos, y una prueba si cambia un contrato o un enum. |
+| B. Normal | un filtro, una validación, un dato más en pantalla | El criterio de la tabla y las pruebas que el desarrollador considere. |
+| C. Ruta crítica | cobro, caja, pagos, aforo, asistencia, permisos, aislamiento | Pruebas protegidas primero y una tanda adversarial para todos los C juntos (máx. 3 rondas). |
+| D. Grande | un módulo o flujo nuevo | Sale del lote: historia propia con el flujo completo. |
+
+El lote lleva una tanda de preguntas, una revisión y un PR; si pasa de unos 10 a 15 cambios o tiene varios C, se
+parte en entregas.
+
 ## 4. La ruta crítica
 
 La ruta crítica es la lista de funciones donde un error **cuesta dinero, problemas legales, filtración

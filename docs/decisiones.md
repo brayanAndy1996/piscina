@@ -535,3 +535,34 @@ prometía correos que no llegaban. El comprobante del Yape ya llega por WhatsApp
 
 Se aplica en la historia 028.
 
+
+## D-38. Lote de ajustes para los cambios que salen de probar el sistema
+
+**Fecha:** 18/12/2026. Complementa D-31.
+
+**Contexto:** al probar el sistema aparecen muchos cambios, la mayoría pequeños (por ejemplo, agregar opciones a un
+campo). Hacer una especificación completa por cada uno, con `spec.md`, `plan.md` y `tasks.md`, cuesta más que el cambio.
+
+**Decisión:**
+
+1. Los cambios que salen de las pruebas del responsable se agrupan en un **lote de ajustes**: una sola carpeta
+   `specs/NNN-ajustes-…/` con un único `ajustes.md`, que tiene una tabla con una fila por cambio: número, descripción,
+   nivel, criterio de aceptación de una línea y el HU, RN o D que afecta. No lleva `plan.md` ni `tasks.md` por cambio.
+2. El orquestador clasifica cada cambio en un nivel, y el responsable lo ve antes de que se escriba código:
+   - **A. Trivial** (opciones de un campo, textos, etiquetas, orden de columnas, estilos): se implementa directo, con
+     lint y tipos, y una prueba si cambia un contrato o un enum de la base.
+   - **B. Normal** (un filtro, una validación, un dato más en una pantalla o un reporte): el criterio de la tabla y las
+     pruebas que el desarrollador considere necesarias.
+   - **C. Ruta crítica** (cobro, caja, pagos, aforo, asistencia, permisos, aislamiento, autenticación, entradas
+     públicas): pruebas protegidas primero y **una sola tanda de ataque adversarial para todos los C del lote juntos**,
+     con el tope de 3 rondas y el filtro por gravedad de D-31. Que parezca trivial no lo saca del nivel C: una opción
+     nueva en un campo que toca la caja o los pagos es C.
+   - **D. Grande** (un módulo o flujo nuevo): sale del lote y va como historia propia, con el flujo normal.
+3. Todo el lote lleva **una sola tanda de preguntas**, **una sola revisión** (revisor y tester a la vez, con la suite
+   completa una vez) y **un solo PR**. Si el lote pasa de unos 10 a 15 cambios o tiene varios de nivel C, se parte en
+   entregas (por ejemplo, 029a y 029b), cada una con su PR.
+4. Si un cambio modifica una regla de negocio de los requerimientos, se anota además como decisión en este archivo.
+5. Si un cambio obliga a modificar una prueba protegida existente, se hace en un commit «Pruebas protegidas (NNN): …»
+   del lote, que el revisor comprueba.
+
+**Lo que no cambia:** la aprobación del responsable antes de escribir código y antes de unir a `main`.

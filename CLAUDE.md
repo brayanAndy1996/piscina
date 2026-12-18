@@ -77,6 +77,12 @@ Los subagentes no lanzan otros subagentes: toda la coordinación pasa por el orq
 Las historias no críticas se saltan los pasos 4 y 6 y llevan solo las pruebas que el desarrollador considere
 necesarias.
 
+**Lote de ajustes (D-38):** los cambios que salen de probar el sistema no llevan una especificación cada uno. Van en
+un lote, `specs/NNN-ajustes-…/ajustes.md`, con una fila por cambio, y el orquestador clasifica cada uno: **A trivial**
+(directo), **B normal** (criterio de una línea y las pruebas necesarias), **C ruta crítica** (pruebas protegidas y una
+tanda adversarial para todos los C juntos) o **D grande** (sale como historia propia). Una tanda de preguntas, una
+revisión y un PR por lote. El detalle está en `docs/metodologia.md`.
+
 **Economía de tiempo y tokens (D-31):**
 
 - `spec.md` tiene solo los criterios vigentes y no pasa de unas 800 líneas por entrega; si crece más, la historia
