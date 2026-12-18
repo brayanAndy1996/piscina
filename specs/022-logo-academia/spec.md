@@ -13,7 +13,7 @@
   validación y recodificación de imágenes, guardar primero y borrar lo anterior después de confirmar).
 - **Ruta crítica:** en parte. Suma una entrada pública nueva y una subida de archivos que se sirven sin sesión, con
   aislamiento entre academias y un permiso de un solo rol. La parte de pantallas no es crítica.
-- **Estado:** aprobada por Bryan el 16/12/2026, con las propuestas de PQ-1 a PQ-7 (al final). La 022a está unida a `main` (PR 60, 17/12/2026); la 022b (carnet y ticket) está construida, en PR (pendiente de unirse a `main`).
+- **Estado:** aprobada por Bryan el 16/12/2026, con las propuestas de PQ-1 a PQ-7 (al final). La 022a está unida a `main` (PR 60, 17/12/2026); la 022b (carnet y ticket), también (PR 61, 18/12/2026). Historia terminada.
 
 ## Objetivo
 

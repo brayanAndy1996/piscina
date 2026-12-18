@@ -436,7 +436,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 019 | Pagos a entrenadores | En parte | ✅ |
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | ✅ |
-| 022 | Logo de la academia | En parte | 🟨 (022a ✅ en main; 022b en PR) |
+| 022 | Logo de la academia | En parte | ✅ |
 | 026 | Pruebas de carga y dimensionamiento del servidor | No | ✅ (026a y 026b; 026c pendiente) |
 | 027 | Límite de peticiones detrás del proxy | Sí | ✅ |
 
@@ -618,7 +618,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     `GET /api/a/{nombreCorto}/logo` y el logo en la cabecera del panel, las páginas públicas y el ingreso) y 022b (no
     crítica: carnet y ticket, aprobada por Bryan en PQ-1 y DR-1). Preguntas PQ-1 a PQ-7 en la spec.
   - **022a unida a `main` el 17/12/2026** (PR 60). Las pruebas protegidas (T3 a T7) pasan, la CI del PR está en verde en Linux, Windows, integración 1 a 4 y pruebas protegidas (criterio 36), y la ronda 1 del ataque no tuvo fallas críticas ni altas. La suite local de T21 estaba en verde en las carpetas que lista [`tasks.md`](022-logo-academia/tasks.md).
-  - **022b construida el 17/12/2026, en PR** (pendiente de unirse a `main`; la 022 se marca ✅ al unirla). El logo va en el carnet, en pantalla y en el PDF (criterios 31 y 32), y en el ticket impreso (criterio 33, que cambia DR-8 de la 021). La revisión (T27) no tuvo hallazgos críticos, altos ni medios, y la suite local de la 022b está en verde.
+  - **022b unida a `main` el 18/12/2026** (PR 61, CI en verde); con ella la 022 queda ✅. El logo va en el carnet, en pantalla y en el PDF (criterios 31 y 32), y en el ticket impreso (criterio 33, que cambia DR-8 de la 021). La revisión (T27) no tuvo hallazgos críticos, altos ni medios, y la suite local de la 022b está en verde.
   - **Deuda de la 022a** (ronda 1 del ataque y revisión, 17/12/2026; las medias y las bajas no abren ronda, D-31; el detalle de la ronda está en [`rondas.md`](022-logo-academia/rondas.md)):
     - **R1-1 (media).** Con una cookie de `ADMIN` o `SECRETARIA`, la dirección pública del logo se salta el límite de 120 por minuto: la exención `esDeRecepcion` de `proteccion-de-prefijos.ts` no excluye la regla `logo`. Contradice los criterios 14 y 18, y añade una consulta a la base por carga. Arreglo: excluir la regla `logo` de esa exención.
     - **R1-2 (baja).** Un `GET` en vuelo durante un cambio de logo devuelve 404. Arreglo: releer la fila una vez si `leer` falla.
