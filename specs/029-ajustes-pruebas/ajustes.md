@@ -3,18 +3,20 @@
 - **Método:** lote de ajustes (D-38). Sin `plan.md` ni `tasks.md` por cambio; las tareas por rol van al final y el
   registro adversarial del cambio 2 (único de nivel C) va en [`rondas.md`](rondas.md).
 - **Aprobado por Bryan:** 18/12/2026, los cuatro cambios con su nivel. **Entregas:** una sola (4 cambios, un solo C).
+- **Estado:** ✅ implementado y documentado el 18/12/2026; el PR está pendiente de unirse a `main`. La nota del lote está en
+  [`specs/backlog.md`](../backlog.md), en la sección de mejoras posteriores al MVP de recepción.
 - **Decisiones que el orquestador anota en `docs/decisiones.md` (D-38, punto 4):** los cambios 2 y 4 modifican reglas de
   los requerimientos o de specs anteriores (el nivel general ya no cambia solo por recomendación, 013; el contacto de
   emergencia deja de ser obligatorio, HU-01 y 005); el cambio 1 amplía la lista de grados de 005.
 
 ## Cambios
 
-| # | Cambio | Nivel | Criterio de aceptación (resumen; detalle abajo) | Afecta |
-| --- | --- | --- | --- | --- |
-| 1 | Grado: «Superior técnico» y «Universidad» | A | El campo opcional del formulario ofrece las dos opciones después de «5.° de secundaria» y antes de «No estudia»; la API y la base las aceptan y la ficha las muestra con su nombre. | HU-01, 005 (N5) |
-| 2 | Cambio de nivel directo por recepción, con clases opcionales | C | Admin o secretaria cambian `alumnos.nivel` con motivo y auditoría, y en el mismo paso, si quieren, las clases de una matrícula (reglas de la 010c); el entrenador no puede. | HU-03, HU-21, RN-11, RN-22, sección 2.1, 010c, 013 |
-| 3 | Borrador de la inscripción en la pestaña | B | Al recargar `/a/{nombreCorto}/inscripcion` se recupera lo escrito (sin archivos ni consentimientos); se borra al enviar, al cerrar la pestaña o con «Borrar datos y empezar de nuevo». | HU-01, D-27 |
-| 4 | Contacto de emergencia opcional | B | Se puede enviar la inscripción sin contacto; si se llena, nombre y celular van juntos; las fichas muestran «No registrado». | HU-01, 005, 012 |
+| # | Cambio | Nivel | Criterio de aceptación (resumen; detalle abajo) | Afecta | Estado |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Grado: «Superior técnico» y «Universidad» | A | El campo opcional del formulario ofrece las dos opciones después de «5.° de secundaria» y antes de «No estudia»; la API y la base las aceptan y la ficha las muestra con su nombre. | HU-01, 005 (N5) | ✅ |
+| 2 | Cambio de nivel directo por recepción, con clases opcionales | C | Admin o secretaria cambian `alumnos.nivel` con motivo y auditoría, y en el mismo paso, si quieren, las clases de una matrícula (reglas de la 010c); el entrenador no puede. | HU-03, HU-21, RN-11, RN-22, sección 2.1, 010c, 013 | ✅ |
+| 3 | Borrador de la inscripción en la pestaña | B | Al recargar `/a/{nombreCorto}/inscripcion` se recupera lo escrito (sin archivos ni consentimientos); se borra al enviar, al cerrar la pestaña o con «Borrar datos y empezar de nuevo». | HU-01, D-27 | ✅ |
+| 4 | Contacto de emergencia opcional | B | Se puede enviar la inscripción sin contacto; si se llena, nombre y celular van juntos; las fichas muestran «No registrado». | HU-01, 005, 012 | ✅ |
 
 ## Criterios
 
@@ -207,13 +209,13 @@ Ninguna. DT-1 cambia un texto visible: el orquestador lo muestra a Bryan junto c
 
 ## Tareas por rol
 
-1. **test-writer:** el commit de pruebas protegidas de arriba; luego las protegidas nuevas de 2.2 a 2.7 (en rojo).
-2. **tester:** confirma que las nuevas fallan por la razón esperada.
-3. **backend:** cambios 1 (contrato, migración), 4 (contrato, migración, servicio, ficha) y 2 (contratos
+1. ✅ **test-writer:** el commit de pruebas protegidas de arriba; luego las protegidas nuevas de 2.2 a 2.7 (en rojo). (`9c5a684`)
+2. ✅ **tester:** confirma que las nuevas fallan por la razón esperada.
+3. ✅ **backend:** cambios 1 (contrato, migración), 4 (contrato, migración, servicio, ficha) y 2 (contratos
    `cambiarNivelSchema`, `opcionesCambioDeNivelSchema`, respuesta y error `PLAN_NO_APLICA_AL_NIVEL`; servicio y
    controlador en `backend/src/modulos/evaluaciones/` o `mensualidades/`; OpenAPI), con pruebas no protegidas de 1.2,
    2.1, 2.8, 2.9, 4.1 a 4.4.
-4. **frontend:** 1.3, 2.10, 3.1 a 3.5 y 4.5, con pruebas de componentes.
-5. **adversarial:** una tanda sobre el cambio 2 (registro en `rondas.md`, máximo 3 rondas).
-6. **revisor y tester:** una revisión del lote y la suite completa una vez. **documentador:** `docs/arquitectura.md`
+4. ✅ **frontend:** 1.3, 2.10, 3.1 a 3.5 y 4.5, con pruebas de componentes.
+5. ✅ **adversarial:** una tanda sobre el cambio 2 (registro en `rondas.md`, máximo 3 rondas; una ronda, sin críticas ni altas).
+6. ✅ **revisor y tester:** una revisión del lote y la suite completa una vez. **documentador:** `docs/arquitectura.md`
    (cambio de nivel directo, contacto opcional), la guía de Windows y la nota del lote en `specs/backlog.md`.

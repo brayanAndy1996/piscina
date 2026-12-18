@@ -712,6 +712,11 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 024 | Crear una clase en varios días | En parte | ✅ |
 | 025 | Lista de alumnos con filtros | Sí | ✅ |
 | 028 | Correo desactivado hasta tener proveedor | No | ✅ |
+| 029 | Lote de ajustes de las pruebas del 18/12/2026 (D-38) | Sí (cambio 2) | 🟨 (PR pendiente de unir) |
+| 030a | Caja por turnos: la caja de cada persona | Sí | ⬜ |
+| 030b | Caja por turnos: resumen del día | En parte | ⬜ |
+| 031a | Inscripción anticipada: vigencia de las clases | Sí | ⬜ |
+| 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ⬜ |
 
 ### Notas
 
@@ -849,6 +854,72 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       la barra final de la ruta.
     - (c) `frontend/src/modulos/inscripcion/CorreoEnInscripcion.test.tsx` no comprueba el campo del apoderado (criterio
       12) ni que el correo vaya en el cuerpo del envío.
+- **029 · Lote de ajustes de las pruebas del 18/12/2026.** HU-01, HU-03, HU-21, 005, 010c, 012 y 013; RN-11 y RN-22; D-27;
+  **D-38** (el método: un lote con una fila por cambio) y **D-41** (las decisiones de este lote). Ruta crítica: solo el
+  cambio 2.
+  - Aprobado por Bryan el 18/12/2026, los cuatro cambios con su nivel. Spec en
+    [`specs/029-ajustes-pruebas/`](029-ajustes-pruebas/ajustes.md): `ajustes.md` (la tabla, los criterios y las decisiones
+    DT-1 a DT-5) y [`rondas.md`](029-ajustes-pruebas/rondas.md). Una sola entrega, con cuatro cambios:
+    - **Cambio 1 · grado de estudios (A).** «Superior técnico» y «Universidad» entre «5.° de secundaria» y «No estudia»
+      (migración `20261218120000_grados_superiores`). La etiqueta pasa a «Grado de estudios» (DT-1).
+    - **Cambio 2 · cambio de nivel directo (C).** Administrador y secretaria cambian el nivel de un alumno con motivo y
+      auditoría, y en el mismo paso, si el plan aplica al nivel nuevo, sus clases de la matrícula vigente (`GET` y `POST`
+      `/api/alumnos/{id}/cambio-de-nivel`, con `MODIFICAR_HORARIO_ALUMNO`; DT-2 y DT-3). El entrenador no puede. Comparte
+      la lógica de cupo y escritura de la 010c (`backend/src/modulos/mensualidades/cambio-de-clases.ts`).
+    - **Cambio 3 · borrador de la inscripción (B).** Lo escrito se guarda en `sessionStorage` por academia y vence a las 2
+      horas (DT-4 y DT-5); botón «Borrar datos y empezar de nuevo».
+    - **Cambio 4 · contacto de emergencia opcional (B).** Migración `20261218120100_contacto_emergencia_opcional`, con el
+      CHECK `fichas_medicas_contacto_completo`; las fichas sin contacto muestran «No registrado».
+  - Estado: 🟨 **PR pendiente de unir a `main`.** Commits: `9c5a684` (pruebas protegidas, en rojo), `6ef5eec` (borrador),
+    `83c53cd` y `3959943` (backend y frontend), `40bd182` (ronda 1 del ataque), `2ee433d` (corrección de la revisión) y
+    `433ca92` (la E2E de la barra pegada empieza sin borrador). Ronda 1 del ataque (18/12/2026,
+    [`rondas.md`](029-ajustes-pruebas/rondas.md)): sin fallas críticas ni altas; la F1 (media) queda como deuda y no se
+    abre otra ronda (D-31). Se marca ✅ al unir el PR.
+  - **Deuda de la 029** (ronda 1 del ataque y revisión; las medias y las bajas no abren ronda, D-31):
+    - **F1 (media).** Una reserva de prioridad (D-06) sigue apartando el cupo de M+1 para un titular que cambió de nivel y
+      ya no puede renovar en esa clase (`SELECCION_NO_VALIDA`), y otro alumno recibe `SIN_CUPO`. Causa:
+      `contarReservasDePrioridad` (`backend/src/modulos/matriculas/ocupacion.ts`) no mira el nivel actual del alumno; ya
+      pasaba desde la 013 al aprobar una recomendación. Arreglo posible: no contar la reserva si el nivel de la clase no es
+      el nivel actual del alumno.
+    - **Baja (cumple 2.4).** Enviar en `horario` las mismas clases del nivel anterior responde 409 `SELECCION_NO_VALIDA`, a
+      diferencia de la 010c. La pantalla no debe ofrecerlas.
+    - **Menores del revisor, no aplicados:**
+      - (a) `cambiar` toma los bloqueos de las clases antes de comprobar `MATRICULA_NO_MODIFICABLE` (criterios 2.4 y 2.7).
+        Un rechazo no escribe nada, así que es inocuo.
+      - (b) La validación del borrador que descarta un `guardadoEn` más de 5 minutos en el futuro
+        (`frontend/src/modulos/inscripcion/borrador.ts`) no está en la especificación: confirmarla o quitarla.
+      - (c) Texto largo para el estado `EN_VERIFICACION`: el revisor lo señaló; falta ubicarlo y acortarlo.
+- **030 · Caja por turnos.** HU-25 a HU-27 (cambiadas por **D-39**), RN-17, RN-22, RNF-06 y RNF-12; D-04 (adaptada por
+  D-39), D-23, D-29 y D-31. Ruta crítica: sí (030a) y en parte (030b).
+  - Aprobado por Bryan el 18/12/2026 (D-39, con las preguntas P1 a P4 en su propuesta). Las decisiones técnicas DT-1 a
+    DT-14 están anotadas en [`plan.md`](030-caja-por-turnos/plan.md). Spec en
+    [`specs/030-caja-por-turnos/`](030-caja-por-turnos/spec.md). Pendiente de implementar, en dos entregas con su PR cada una:
+    - **030a · caja de cada persona.** Cada usuario con permiso de caja abre su propia caja: pueden estar varias abiertas
+      a la vez, pero solo una por persona. Cada cobro, egreso, pago a entrenador y Yape verificado entra a la caja de quien
+      lo hace. Una caja cerrada no se reabre: el administrador corrige con un ajuste en efectivo en su caja abierta, con
+      motivo y auditoría. Criterios 1 a 30 críticos; 31 a 33, con prueba obligatoria.
+    - **030b · resumen del día.** `GET /api/cajas/resumen-del-dia` («Cajas del día» para el administrador) y el filtro por
+      persona del historial. Solo lee, no tiene migración y empieza con la 030a unida. Criterios 34 y 35 críticos (alcance
+      de lectura); 36 y 37, con prueba obligatoria.
+  - Pendiente de documentación: la cabecera de `spec.md` todavía dice «borrador»; la aprobación consta en D-39 y en las
+    preguntas resueltas. Lo actualiza el especificador al empezar.
+- **031 · Inscripción anticipada para el mes siguiente.** HU-01, HU-02, HU-12, HU-17, HU-19, RN-07 a RN-11, RN-28, D-03,
+  D-04, D-05, **D-06** (aclarada por D-40), D-23, D-31 y **D-40**. Ruta crítica: sí (031a y 031b).
+  - Aprobado por Bryan el 18/12/2026 (D-40, con las preguntas P1 a P7 en su propuesta; la P0 solo confirma el síntoma y no
+    bloquea). Las decisiones técnicas DT-1 a DT-14 están anotadas en [`plan.md`](031-inscripcion-anticipada/plan.md).
+    Spec en [`specs/031-inscripcion-anticipada/`](031-inscripcion-anticipada/spec.md). Pendiente de implementar, en dos
+    entregas con su PR cada una; la 031a va primero, porque sin ella abrir enero antes ofrecería en diciembre las clases
+    nuevas.
+    - **031a · vigencia de las clases.** Cada clase puede tener una vigencia por meses («de enero a marzo»); sin vigencia,
+      vale todo el año. Una clase solo se ofrece y solo admite alumnos en los meses de su vigencia, y no hay dos clases del
+      mismo nivel, día y hora con vigencias distintas (D-40, 4 y 5). Criterios 1, 2 y 4 a 10 críticos; 3, 11 y 12, con
+      prueba obligatoria.
+    - **031b · apertura anticipada.** El administrador abre la inscripción del mes siguiente desde la fecha que elija
+      («Abrir desde…», «Abrir hoy» o «Quitar»). Desde la apertura, los lugares de los alumnos actuales en su mismo horario
+      quedan apartados (D-06), y el día 1 se liberan los que nadie renovó (D-40, 1 a 3). Criterios 14 a 23 críticos; 24 a
+      26, con prueba obligatoria.
+  - Pendiente de documentación: la cabecera de `spec.md` todavía dice «borrador»; la aprobación consta en D-40 y en las
+    preguntas resueltas. Lo actualiza el especificador al empezar.
 
 ## Después del MVP
 
