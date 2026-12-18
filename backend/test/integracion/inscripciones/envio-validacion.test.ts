@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por el lote 029 (specs/029-ajustes-pruebas, cambio 4, contacto de emergencia opcional, aprobado por Bryan el 18/12/2026): el criterio 12 quita `fichaMedica.contactoEmergencia` de los campos obligatorios y suma dos casos (el contacto con solo el nombre responde 400 en `…telefono` y con solo el teléfono, en `…nombre`). No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria, fijarEstadoDeAcademia } from '../../utilidades/usuarios';
 import {
@@ -146,6 +147,17 @@ describe('envío: validación del formulario (criterios 12, 13 y 14)', () => {
         { fichaMedica: { contactoEmergencia: { nombre: '' } } },
         'fichaMedica.contactoEmergencia.nombre',
       ],
+      // Lote 029, criterio 4.1: el contacto de emergencia es opcional, pero si viene, nombre y teléfono van juntos.
+      [
+        'contacto de emergencia con solo el nombre (falta el teléfono)',
+        { fichaMedica: { contactoEmergencia: { telefono: undefined } } },
+        'fichaMedica.contactoEmergencia.telefono',
+      ],
+      [
+        'contacto de emergencia con solo el teléfono (falta el nombre)',
+        { fichaMedica: { contactoEmergencia: { nombre: undefined } } },
+        'fichaMedica.contactoEmergencia.nombre',
+      ],
       ['claseIds vacío', { inscripcion: { claseIds: [] } }, 'inscripcion.claseIds'],
       ['claseIds que no son UUID', { inscripcion: { claseIds: ['uno', 'dos', 'tres'] } }, 'inscripcion.claseIds'],
       ['planId que no es UUID', { inscripcion: { planId: 'plan-1' } }, 'inscripcion.planId'],
@@ -197,7 +209,6 @@ describe('envío: validación del formulario (criterios 12, 13 y 14)', () => {
       ['alumno.telefono', 'alumno.telefono'],
       ['alumno.nivel', 'alumno.nivel'],
       ['fichaMedica.tipoSangre', 'fichaMedica.tipoSangre'],
-      ['fichaMedica.contactoEmergencia', 'fichaMedica.contactoEmergencia'],
       ['inscripcion.planId', 'inscripcion.planId'],
       ['inscripcion.claseIds', 'inscripcion.claseIds'],
       ['inscripcion.mes', 'inscripcion.mes'],
