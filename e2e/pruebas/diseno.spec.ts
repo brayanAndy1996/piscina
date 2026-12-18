@@ -3096,7 +3096,10 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
       if (paso === 'plan') await llenarElPaso(page, 'plan', personaAdulta());
       await revisarConTab(paso);
     });
-    // El paso «Apoderado» solo existe para un menor.
+    // El paso «Apoderado» solo existe para un menor. La primera recorrida dejó un borrador en la sesión de la pestaña (D-41): se sale de la
+    // inscripción (al salir guarda lo pendiente) y se borra el almacenamiento, para que la segunda empiece en «Datos personales» y no restaurada.
+    await page.goto('/');
+    await page.evaluate(() => sessionStorage.clear());
     await page.goto(rutaDeInscripcion());
     await recorrer(page, personaMenor(), revisarConTab, 'apoderado');
     expect(fallas).toEqual([]);

@@ -785,6 +785,20 @@ function Asistente({
           </div>
         ) : null}
 
+        {/* Antes de la barra pegada, que va al final del formulario: así el foco con Tab del botón nunca queda debajo de ella. */}
+        {borrador.hayEscrito ? (
+          <div className="border-b border-borde-suave pb-3">
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={empezarDeNuevo}
+              className={`${ESTILO_ENLACE} text-sm disabled:opacity-60`}
+            >
+              Borrar datos y empezar de nuevo
+            </button>
+          </div>
+        ) : null}
+
         <BarraDeAcciones className="justify-between">
           {indice > 0 ? (
             <button
@@ -809,19 +823,6 @@ function Asistente({
             {etiquetaBoton}
           </button>
         </BarraDeAcciones>
-
-        {borrador.hayEscrito ? (
-          <div className="border-t border-borde-suave pt-3">
-            <button
-              type="button"
-              disabled={ocupado}
-              onClick={empezarDeNuevo}
-              className={`${ESTILO_ENLACE} text-sm disabled:opacity-60`}
-            >
-              Borrar datos y empezar de nuevo
-            </button>
-          </div>
-        ) : null}
       </form>
     </div>
   );
