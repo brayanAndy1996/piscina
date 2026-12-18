@@ -16,12 +16,13 @@ import { Link, useParams } from 'react-router';
 import { ErrorDeApi, esErrorDeApi } from '../../api/cliente';
 import { MarcoPublico } from '../../componentes/MarcoPublico';
 import { frasePorTelefono } from '../../componentes/Telefono';
-import { Alerta, Aviso, BarraDeAcciones, Cargando, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Aviso, BarraDeAcciones, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearDiaYMes, formatearMes, mesSiguiente, nombreDelMes } from '../../lib/fechas';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { mensajeDeDescuento } from '../descuentos/formato';
 import { useFotoElegida, useSubirFoto } from '../foto/hooks';
+import { AVISO_DE_RECUPERACION, conSeleccionVigente, recuperarBorrador } from './borrador';
 import {
   CAMPOS_INICIALES,
   type CamposInscripcion,
@@ -45,6 +46,7 @@ import {
 } from './errores';
 import { IndicadorDeAvance } from './IndicadorDeAvance';
 import { useCotizar, useEnviarInscripcion, useFormularioInscripcion, useMesesInscripcion } from './hooks';
+import { useBorrador } from './useBorrador';
 import { PasoApoderado } from './pasos/PasoApoderado';
 import { PasoDatos } from './pasos/PasoDatos';
 import { PasoFicha } from './pasos/PasoFicha';
@@ -86,7 +88,7 @@ function ContenidoInscripcion({ nombreCorto }: { nombreCorto: string }) {
     const resultado = await meses.refetch();
     return resultado.isError ? undefined : resultado.data;
   };
-  return <Asistente nombreCorto={nombreCorto} meses={meses.data} recargarMeses={recargarMeses} />;
+  return <Asistente key={nombreCorto} nombreCorto={nombreCorto} meses={meses.data} recargarMeses={recargarMeses} />;
 }
 
 /** Lo que se ve cuando no cargaron los meses o la oferta: el motivo y la forma de intentar de nuevo. */
@@ -133,13 +135,17 @@ function Asistente({
   meses: MesesInscripcion;
   recargarMeses: () => Promise<MesesInscripcion | undefined>;
 }) {
-  const form = useForm<CamposInscripcion>({ defaultValues: CAMPOS_INICIALES });
-  const { control, getValues, setError: marcarError, setValue } = form;
-  // La clave se crea una vez por formulario: un doble clic o un reintento no duplica la solicitud (criterio 43).
-  const [claveDeEnvio] = useState(nuevaClaveDeEnvio);
-  const clienteDeConsultas = useQueryClient();
   const conElegirMes = meses.meses.length > 1;
-  const [pasoActual, setPaso] = useState<Paso>(conElegirMes ? 'mes' : 'datos');
+  // El borrador de la pestaña (lote 029, cambio 3): si lo hay y es válido, se restauran los campos, la clave y el paso.
+  const [recuperado] = useState(() =>
+    recuperarBorrador(nombreCorto, { hoy: meses.hoy, mesesOfrecidos: meses.meses.map((ofrecido) => ofrecido.mes) }),
+  );
+  const form = useForm<CamposInscripcion>({ defaultValues: recuperado?.campos ?? CAMPOS_INICIALES });
+  const { control, getValues, setError: marcarError, setValue } = form;
+  // La clave se crea una vez por formulario: un doble clic o un reintento no duplica la solicitud (criterio 43). El borrador la conserva (DT-4).
+  const [claveDeEnvio, setClaveDeEnvio] = useState(() => recuperado?.claveIdempotencia ?? nuevaClaveDeEnvio());
+  const clienteDeConsultas = useQueryClient();
+  const [pasoActual, setPaso] = useState<Paso>(recuperado?.paso ?? (conElegirMes ? 'mes' : 'datos'));
   const [recargandoMeses, setRecargandoMeses] = useState(false);
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
   const [creada, setCreada] = useState<RespuestaInscripcionCreada | null>(null);
@@ -147,7 +153,7 @@ function Asistente({
   const [descuento, setDescuento] = useState<DescuentoAplicado | null>(null);
   const [errorCodigo, setErrorCodigo] = useState<string | null>(null);
   const [llenas, setLlenas] = useState<ClasePublica[]>([]);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(recuperado ? AVISO_DE_RECUPERACION : null);
   const [error, setError] = useState<DetalleDeError | null>(null);
   // Tras un cambio de monto o de mes, enviar de nuevo pide una confirmación explícita (criterio 43).
   const [pideConfirmar, setPideConfirmar] = useState(false);
@@ -183,6 +189,20 @@ function Asistente({
   const recargarOferta = () => {
     if (mesElegido !== null) void consultaOferta.refetch();
   };
+  const borrador = useBorrador({ nombreCorto, form, paso: pasoActual, claveIdempotencia: claveDeEnvio });
+
+  // Con la oferta del mes ya cargada, lo que se restauró del borrador se revisa una sola vez: el plan que ya no se ofrece y las clases que
+  // ya no existen o no tienen cupo se descartan sin error (criterio 3.3).
+  const porRevisar = useRef(recuperado !== null);
+  useEffect(() => {
+    if (!porRevisar.current || oferta === undefined) return;
+    porRevisar.current = false;
+    const actuales = getValues();
+    const vigentes = conSeleccionVigente(actuales, oferta);
+    if (vigentes === actuales) return;
+    setValue('inscripcion.planId', vigentes.inscripcion.planId);
+    setValue('inscripcion.claseIds', vigentes.inscripcion.claseIds);
+  }, [oferta, getValues, setValue]);
 
   const menor = esMenor(fechaNacimiento, hoy);
   const pasos = pasosDeInscripcion(menor, conElegirMes);
@@ -292,6 +312,23 @@ function Asistente({
     setValue('inscripcion.claseIds', []);
     setCotizacion(null);
     setLlenas([]);
+    setPideConfirmar(false);
+    setAviso(null);
+    setError(null);
+  };
+
+  /** «Borrar datos y empezar de nuevo» (criterio 3.4): sin borrador, con el formulario vacío, otra clave y en el primer paso. */
+  const empezarDeNuevo = () => {
+    borrador.reiniciar();
+    form.reset(CAMPOS_INICIALES);
+    fotoElegida.elegir(null);
+    setClaveDeEnvio(nuevaClaveDeEnvio());
+    setPaso(conElegirMes ? 'mes' : 'datos');
+    setCotizacion(null);
+    setDescuento(null);
+    setErrorCodigo(null);
+    setLlenas([]);
+    setTextosNuevos(null);
     setPideConfirmar(false);
     setAviso(null);
     setError(null);
@@ -496,6 +533,7 @@ function Asistente({
     }
     if (esErrorDeApi(falla, 409, 'SOLICITUD_YA_REGISTRADA')) {
       const codigo = codigoDeSolicitudYaRegistrada(falla.detalles);
+      if (codigo) borrador.cerrar();
       setError({
         texto: codigo
           ? `Tu solicitud ya se registró. Tu código es ${codigo}. Para seguirla, usa tu código y tu DNI.`
@@ -558,6 +596,7 @@ function Asistente({
         if (fotoElegida.foto) subirFoto.mutate({ token: solicitud.token, archivo: fotoElegida.foto.archivo });
         fotoElegida.elegir(null);
         // Lo escrito no se queda en la página: solo el código y el enlace.
+        borrador.cerrar();
         form.reset({ ...CAMPOS_INICIALES, inscripcion: { ...CAMPOS_INICIALES.inscripcion, mes: mesElegido ?? '' } });
         setCreada({ solicitud, ...(descuentoAplicado ? { descuento: descuentoAplicado } : {}) });
       },
@@ -770,6 +809,19 @@ function Asistente({
             {etiquetaBoton}
           </button>
         </BarraDeAcciones>
+
+        {borrador.hayEscrito ? (
+          <div className="border-t border-borde-suave pt-3">
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={empezarDeNuevo}
+              className={`${ESTILO_ENLACE} text-sm disabled:opacity-60`}
+            >
+              Borrar datos y empezar de nuevo
+            </button>
+          </div>
+        ) : null}
       </form>
     </div>
   );

@@ -1,0 +1,277 @@
+import type { ClasePublica, PlanPublico } from '@aquagestion/contratos';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  borrarBorrador,
+  camposDeBorrador,
+  claveDelBorrador,
+  conMesVigente,
+  conSeleccionVigente,
+  guardarBorrador,
+  hayAlgoEscrito,
+  leerBorrador,
+  pasoRestaurado,
+  recuperarBorrador,
+  VIGENCIA_DEL_BORRADOR_MS,
+} from './borrador';
+import { CAMPOS_INICIALES, type CamposInscripcion } from './campos';
+
+// Lote 029, cambio 3 (criterios 3.1 a 3.5): el borrador de la inscripción en el `sessionStorage` de la pestaña. Lógica pura y de almacenamiento.
+
+const AHORA = 1_800_000_000_000;
+const CLAVE = '6f0f8b5e-1c0a-4f6e-9a63-7a3d1b2c4d5e';
+
+function escrito(extra: Partial<CamposInscripcion['alumno']> = {}): CamposInscripcion {
+  return { ...CAMPOS_INICIALES, alumno: { ...CAMPOS_INICIALES.alumno, nombres: 'Lucía', ...extra } };
+}
+
+function sinConsentimientos({ alumno, fichaMedica, apoderado, inscripcion }: CamposInscripcion) {
+  return { alumno, fichaMedica, apoderado, inscripcion };
+}
+
+function guardar(campos: CamposInscripcion = escrito(), paso: 'datos' | 'ficha' | 'plan' | 'resumen' = 'ficha') {
+  guardarBorrador('delfines', { claveIdempotencia: CLAVE, paso, campos: sinConsentimientos(campos) }, AHORA);
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe('Borrador: guardar y leer', () => {
+  it('guarda con la clave por academia en minúsculas y la forma pedida, sin consentimientos', () => {
+    expect(claveDelBorrador('DelFines')).toBe('aquagestion:inscripcion:delfines');
+    guardar(escrito());
+    const guardado = JSON.parse(sessionStorage.getItem('aquagestion:inscripcion:delfines') ?? 'null') as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(guardado).sort()).toEqual(['campos', 'claveIdempotencia', 'guardadoEn', 'paso', 'version']);
+    expect(guardado['version']).toBe(1);
+    expect(guardado['guardadoEn']).toBe(AHORA);
+    expect(guardado['claveIdempotencia']).toBe(CLAVE);
+    expect(Object.keys(guardado['campos'] as object).sort()).toEqual([
+      'alumno',
+      'apoderado',
+      'fichaMedica',
+      'inscripcion',
+    ]);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('restaura lo guardado: campos, clave y paso', () => {
+    guardar(escrito({ dni: '45678912' }), 'plan');
+    const leido = leerBorrador('delfines', AHORA + 1000);
+    expect(leido?.paso).toBe('plan');
+    expect(leido?.claveIdempotencia).toBe(CLAVE);
+    expect(leido?.campos.alumno.dni).toBe('45678912');
+    expect(camposDeBorrador(leido!.campos).consentimientos).toEqual({
+      datosPersonales: false,
+      deslinde: false,
+      imagen: false,
+    });
+  });
+
+  it('otra academia no ve el borrador', () => {
+    guardar();
+    expect(leerBorrador('otra', AHORA)).toBeNull();
+    expect(leerBorrador('DELFINES', AHORA)).not.toBeNull();
+  });
+
+  it('sin nada escrito no deja borrador y borra el anterior', () => {
+    guardar();
+    expect(leerBorrador('delfines', AHORA)).not.toBeNull();
+    guardar(CAMPOS_INICIALES);
+    expect(sessionStorage.getItem(claveDelBorrador('delfines'))).toBeNull();
+  });
+
+  it('la versión distinta, el JSON roto, otra forma o un campo de otro tipo se borran y se ignoran', () => {
+    const base = { version: 1, guardadoEn: AHORA, claveIdempotencia: CLAVE, paso: 'ficha', campos: escrito() };
+    const casos: unknown[] = [
+      { ...base, version: 2 },
+      { ...base, paso: 'inventado' },
+      { ...base, campos: { alumno: {} } },
+      { ...base, campos: { ...escrito(), alumno: { ...escrito().alumno, dni: 45678912 } } },
+      { ...base, guardadoEn: 'ayer' },
+      ['no', 'es', 'un', 'borrador'],
+    ];
+    for (const caso of casos) {
+      sessionStorage.setItem(claveDelBorrador('delfines'), JSON.stringify(caso));
+      expect(leerBorrador('delfines', AHORA)).toBeNull();
+      expect(sessionStorage.getItem(claveDelBorrador('delfines'))).toBeNull();
+    }
+    sessionStorage.setItem(claveDelBorrador('delfines'), '{no es json');
+    expect(leerBorrador('delfines', AHORA)).toBeNull();
+    expect(sessionStorage.getItem(claveDelBorrador('delfines'))).toBeNull();
+  });
+
+  it('un consentimiento guardado por error no se restaura', () => {
+    guardar();
+    const crudo = JSON.parse(sessionStorage.getItem(claveDelBorrador('delfines')) ?? '{}') as {
+      campos: Record<string, unknown>;
+    };
+    crudo.campos['consentimientos'] = { datosPersonales: true, deslinde: true, imagen: true };
+    sessionStorage.setItem(claveDelBorrador('delfines'), JSON.stringify(crudo));
+    const leido = leerBorrador('delfines', AHORA);
+    expect(leido).not.toBeNull();
+    expect(camposDeBorrador(leido!.campos).consentimientos.datosPersonales).toBe(false);
+  });
+
+  it('vence a las 2 horas del último cambio', () => {
+    guardar();
+    expect(leerBorrador('delfines', AHORA + VIGENCIA_DEL_BORRADOR_MS)).not.toBeNull();
+    expect(leerBorrador('delfines', AHORA + VIGENCIA_DEL_BORRADOR_MS + 1)).toBeNull();
+    expect(sessionStorage.getItem(claveDelBorrador('delfines'))).toBeNull();
+  });
+
+  it('borrarBorrador lo quita', () => {
+    guardar();
+    borrarBorrador('delfines');
+    expect(leerBorrador('delfines', AHORA)).toBeNull();
+  });
+});
+
+describe('Borrador: sin almacenamiento (criterio 3.5)', () => {
+  it('un almacenamiento lleno no lanza error', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('lleno', 'QuotaExceededError');
+    });
+    expect(() => guardar()).not.toThrow();
+  });
+
+  it('un almacenamiento que no se puede leer no lanza error y no hay borrador', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('bloqueado', 'SecurityError');
+    });
+    expect(leerBorrador('delfines', AHORA)).toBeNull();
+    expect(() => borrarBorrador('delfines')).not.toThrow();
+  });
+});
+
+describe('Borrador: qué cuenta como escrito', () => {
+  it('los consentimientos y el mes solos no cuentan; un texto, un plan o una clase, sí', () => {
+    expect(hayAlgoEscrito(CAMPOS_INICIALES)).toBe(false);
+    expect(
+      hayAlgoEscrito({
+        ...CAMPOS_INICIALES,
+        inscripcion: { ...CAMPOS_INICIALES.inscripcion, mes: '2026-12' },
+        consentimientos: { datosPersonales: true, deslinde: true, imagen: true },
+      }),
+    ).toBe(false);
+    expect(hayAlgoEscrito(escrito({ nombres: '   ' }))).toBe(false);
+    expect(hayAlgoEscrito(escrito())).toBe(true);
+    expect(
+      hayAlgoEscrito({ ...CAMPOS_INICIALES, inscripcion: { ...CAMPOS_INICIALES.inscripcion, claseIds: ['x'] } }),
+    ).toBe(true);
+    expect(
+      hayAlgoEscrito({
+        ...CAMPOS_INICIALES,
+        fichaMedica: { ...CAMPOS_INICIALES.fichaMedica, contactoEmergencia: { nombre: 'Marta', telefono: '' } },
+      }),
+    ).toBe(true);
+  });
+});
+
+describe('Borrador: paso y mes al restaurar (criterio 3.3)', () => {
+  const ADULTO = ['datos', 'ficha', 'plan', 'foto', 'resumen'] as const;
+
+  it('lo posterior al plan vuelve al plan; un paso que no existe vuelve a Datos', () => {
+    expect(pasoRestaurado('foto', ADULTO)).toBe('plan');
+    expect(pasoRestaurado('resumen', ADULTO)).toBe('plan');
+    expect(pasoRestaurado('ficha', ADULTO)).toBe('ficha');
+    expect(pasoRestaurado('apoderado', ADULTO)).toBe('datos');
+    expect(pasoRestaurado('mes', ADULTO)).toBe('datos');
+  });
+
+  it('un mes que ya no se ofrece descarta mes, plan y clases', () => {
+    const campos: CamposInscripcion = {
+      ...escrito(),
+      inscripcion: { planId: 'p', claseIds: ['c'], mes: '2026-11' },
+    };
+    expect(conMesVigente(campos, ['2026-11', '2026-12'])).toBe(campos);
+    expect(conMesVigente(campos, ['2026-12']).inscripcion).toEqual({ planId: '', claseIds: [], mes: '' });
+    expect(conMesVigente(escrito(), ['2026-12']).inscripcion.mes).toBe('');
+  });
+
+  it('recuperarBorrador junta lo anterior: el adulto con paso de apoderado vuelve a Datos y el de la foto, al plan', () => {
+    guardar(escrito({ fechaNacimiento: '2000-05-10' }), 'resumen');
+    expect(recuperarBorrador('delfines', { hoy: '2026-11-20', mesesOfrecidos: ['2026-11'] }, AHORA)?.paso).toBe('plan');
+    sessionStorage.clear();
+    guardarBorrador(
+      'delfines',
+      {
+        claveIdempotencia: CLAVE,
+        paso: 'apoderado',
+        campos: sinConsentimientos(escrito({ fechaNacimiento: '2000-05-10' })),
+      },
+      AHORA,
+    );
+    const recuperado = recuperarBorrador('delfines', { hoy: '2026-11-20', mesesOfrecidos: ['2026-11'] }, AHORA);
+    expect(recuperado?.paso).toBe('datos');
+    expect(recuperado?.claveIdempotencia).toBe(CLAVE);
+  });
+});
+
+describe('Borrador: la selección contra la oferta del mes (criterio 3.3)', () => {
+  const plan = (id: string, extra: Partial<PlanPublico> = {}): PlanPublico => ({
+    id,
+    nombre: id,
+    vecesPorSemana: 2,
+    clasesPorMes: 8,
+    duracionMinutos: 60,
+    precio: '90.00',
+    diasPermitidos: [1, 3],
+    franjasPermitidas: ['18:00'],
+    nivelesAplicables: ['BASICO'],
+    ...extra,
+  });
+  const clase = (id: string, diaSemana: ClasePublica['diaSemana'], cuposRestantes = 5): ClasePublica => ({
+    id,
+    nivel: 'BASICO',
+    diaSemana,
+    horaInicio: '18:00',
+    horaFin: '19:00',
+    cuposRestantes,
+  });
+  const seleccion = (planId: string, claseIds: string[]): CamposInscripcion => ({
+    ...escrito({ nivel: 'BASICO' }),
+    inscripcion: { planId, claseIds, mes: '' },
+  });
+
+  it('sin cambios devuelve el mismo objeto', () => {
+    const campos = seleccion('p1', ['lunes', 'miercoles']);
+    expect(
+      conSeleccionVigente(campos, { planes: [plan('p1')], clases: [clase('lunes', 1), clase('miercoles', 3)] }),
+    ).toBe(campos);
+  });
+
+  it('un plan que ya no está descarta plan y clases', () => {
+    const resultado = conSeleccionVigente(seleccion('p1', ['lunes']), {
+      planes: [plan('p2')],
+      clases: [clase('lunes', 1)],
+    });
+    expect(resultado.inscripcion).toEqual({ planId: '', claseIds: [], mes: '' });
+    expect(resultado.alumno.nombres).toBe('Lucía');
+  });
+
+  it('un plan que no aplica al nivel también se descarta', () => {
+    const resultado = conSeleccionVigente(seleccion('p1', ['lunes']), {
+      planes: [plan('p1', { nivelesAplicables: ['AVANZADO'] })],
+      clases: [clase('lunes', 1)],
+    });
+    expect(resultado.inscripcion.planId).toBe('');
+  });
+
+  it('una clase que no está o tiene 0 cupos se quita y el plan se conserva', () => {
+    const resultado = conSeleccionVigente(seleccion('p1', ['lunes', 'miercoles']), {
+      planes: [plan('p1')],
+      clases: [clase('lunes', 1, 0), clase('otra', 3)],
+    });
+    expect(resultado.inscripcion.planId).toBe('p1');
+    expect(resultado.inscripcion.claseIds).toEqual([]);
+    const conUna = conSeleccionVigente(seleccion('p1', ['lunes', 'miercoles']), {
+      planes: [plan('p1')],
+      clases: [clase('lunes', 1), clase('miercoles', 3, 0)],
+    });
+    expect(conUna.inscripcion.claseIds).toEqual(['lunes']);
+  });
+});
