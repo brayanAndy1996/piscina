@@ -13,7 +13,7 @@
   [024](../024-clase-varios-dias/spec.md) (clases en lote).
 - **Ruta crítica:** sí. Toca aforo y reservas, la prioridad de D-06, el cálculo del cobro del mes siguiente, la entrada
   pública, el aislamiento entre academias y fechas en America/Lima. Las pantallas no son críticas.
-- **Estado:** borrador (18/12/2026), con las preguntas P1 a P7 para Bryan.
+- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P7 resueltas (D-40). Pendiente de implementar.
 
 ## Objetivo
 
