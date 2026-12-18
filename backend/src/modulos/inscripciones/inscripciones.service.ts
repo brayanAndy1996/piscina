@@ -643,7 +643,7 @@ export class InscripcionesService {
                                   contacto_emergencia_nombre, contacto_emergencia_telefono, creado_en, actualizado_en)
       VALUES (${alumnoId}::uuid, ${tx.academiaId}::uuid, ${fichaMedica.tipoSangre}::tipo_sangre, ${fichaMedica.enfermedades ?? null},
               ${fichaMedica.alergias ?? null}, ${fichaMedica.medicamentos ?? null}, ${fichaMedica.seguro ?? null},
-              ${fichaMedica.contactoEmergencia.nombre}, ${fichaMedica.contactoEmergencia.telefono},
+              ${fichaMedica.contactoEmergencia?.nombre ?? null}, ${fichaMedica.contactoEmergencia?.telefono ?? null},
               ${ahora}::timestamptz, ${ahora}::timestamptz)
       ON CONFLICT (academia_id, alumno_id) DO UPDATE
         SET tipo_sangre = EXCLUDED.tipo_sangre, enfermedades = EXCLUDED.enfermedades, alergias = EXCLUDED.alergias,

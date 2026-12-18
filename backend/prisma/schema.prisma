@@ -364,6 +364,8 @@ enum GradoColegio {
   SECUNDARIA_3
   SECUNDARIA_4
   SECUNDARIA_5
+  SUPERIOR_TECNICO
+  UNIVERSIDAD
   NO_ESTUDIA
 
   @@map("grado_colegio")
@@ -457,8 +459,8 @@ model FichaMedica {
   alergias                   String?
   medicamentos               String?
   seguro                     String?
-  contactoEmergenciaNombre   String     @map("contacto_emergencia_nombre")
-  contactoEmergenciaTelefono String     @map("contacto_emergencia_telefono")
+  contactoEmergenciaNombre   String?    @map("contacto_emergencia_nombre")
+  contactoEmergenciaTelefono String?    @map("contacto_emergencia_telefono")
   creadoEn                   DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn              DateTime   @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 

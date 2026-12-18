@@ -489,6 +489,11 @@ export {
 } from './asistencia-fuera-de-horario';
 export {
   cambiarHorarioSchema,
+  cambiarNivelSchema,
+  consultaCambioDeNivelSchema,
+  matriculaDelCambioDeNivelSchema,
+  opcionesCambioDeNivelSchema,
+  respuestaCambiarNivelSchema,
   CABECERA_DATOS_RENOVACION,
   claseDeLaOfertaSchema,
   claseDeMensualidadSchema,
@@ -511,6 +516,11 @@ export {
   respuestaCotizacionRenovacionSchema,
   respuestaRenovacionSchema,
   type CambiarHorario,
+  type CambiarNivel,
+  type ConsultaCambioDeNivel,
+  type MatriculaDelCambioDeNivel,
+  type OpcionesCambioDeNivel,
+  type RespuestaCambiarNivel,
   type ClaseDeLaOferta,
   type ClaseDeMensualidad,
   type ConsultaListadoMensualidades,

@@ -22,8 +22,8 @@ interface FilaDeFichaMedica {
   enfermedades: string | null;
   medicamentos: string | null;
   seguro: string | null;
-  contacto_nombre: string;
-  contacto_telefono: string;
+  contacto_nombre: string | null;
+  contacto_telefono: string | null;
 }
 
 /** La ficha médica del alumno tal como la ven el entrenador y recepción, o `null` si no tiene (el alumno sin ficha de una inscripción anterior). */
@@ -41,7 +41,11 @@ export async function leerFichaMedica(tx: TransaccionAcademia, alumnoId: string)
     enfermedades: fila.enfermedades,
     medicamentos: fila.medicamentos,
     seguro: fila.seguro,
-    contactoEmergencia: { nombre: fila.contacto_nombre, telefono: fila.contacto_telefono },
+    // Opcional desde el lote 029: el CHECK de la base garantiza que van los dos o ninguno.
+    contactoEmergencia:
+      fila.contacto_nombre !== null && fila.contacto_telefono !== null
+        ? { nombre: fila.contacto_nombre, telefono: fila.contacto_telefono }
+        : null,
   };
 }
 

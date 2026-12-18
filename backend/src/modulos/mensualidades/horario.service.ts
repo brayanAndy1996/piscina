@@ -8,40 +8,28 @@ import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearClasesParaCupo } from '../clases';
-import { ordenDeClases } from '../clases/dominio/clase';
-import { type ErrorDeSeleccion, validarSeleccion } from '../inscripciones/dominio/seleccion';
-import { leerClasesActivas, leerClasesPorIds, leerPlan } from '../inscripciones/lectura';
-import { type ClaseElegida, clasesRestantes } from '../matriculas';
-import { cuposDelHorario } from './cupo-del-horario';
+import { validarSeleccion } from '../inscripciones/dominio/seleccion';
+import { leerClasesPorIds, leerPlan } from '../inscripciones/lectura';
+import {
+  ACCION_HORARIO_CAMBIADO,
+  erroresUniformes,
+  escribirCambioDeClases,
+  exigir,
+  exigirCupoDeLasQueEntran,
+  leerMatriculasConOferta,
+  responderMatricula,
+} from './cambio-de-clases';
 import { diferenciaDeClases, sePuedeCambiarElHorario } from './dominio/horario';
-import { inicioDelMesEnLima, textoDelMes } from './dominio/ventana';
-import { matriculaNoModificable, seleccionNoValida, sinCupoParaRenovar } from './errores';
+import { matriculaNoModificable, seleccionNoValida } from './errores';
 import {
   bloquearMatriculaParaElCambio,
   leerAlumno,
   leerAlumnoDeLaMatricula,
   leerClaseIdsDeLaMatricula,
-  leerClasesDeLaMatricula,
-  leerMatriculasParaElCambio,
-  type MatriculaParaElCambio,
 } from './lectura';
 import { bloquearAlumno } from './nucleo';
 
-/** Un dato que las comprobaciones anteriores garantizan: si falta, es un error interno y no un caso de negocio. */
-function exigir<T>(valor: T | undefined, descripcion: string): T {
-  if (valor === undefined) throw new Error(`Error interno del cambio de horario: falta ${descripcion}.`);
-  return valor;
-}
-
-export const ACCION_HORARIO_CAMBIADO = 'MATRICULA_HORARIO_CAMBIADO';
-
-/**
- * Los errores de la selección sin la posición de la clase: el cuerpo de un rechazo no distingue una clase que no existe de una de otra academia ni cuál de
- * las pedidas falló (criterio 41), así que cada mensaje sale una sola vez, en el campo de la lista.
- */
-function erroresUniformes(errores: readonly ErrorDeSeleccion[]): ErrorDeSeleccion[] {
-  return [...new Set(errores.map((error) => error.mensaje))].map((mensaje) => ({ campo: 'claseIds', mensaje }));
-}
+export { ACCION_HORARIO_CAMBIADO };
 
 /**
  * El cambio de horario de una matrícula (spec 010c, criterios 35 a 41; HU-03, RN-08, RN-11, RN-22, D-23, DT-15, DT-16, DT-20). Una sola transacción de la
@@ -73,55 +61,13 @@ export class HorarioService {
   async leer(academiaId: string, alumnoIdPedido: string): Promise<HorarioDelAlumno> {
     return this.baseDatos.conAcademia(academiaId, async (tx) => {
       const alumno = await leerAlumno(tx, alumnoIdPedido);
-      const ahora = this.reloj.ahora();
-      const mesEnCurso = anioYMesEnLima(ahora);
-      const matriculas = (await leerMatriculasParaElCambio(tx, alumno.id)).filter((matricula) =>
-        sePuedeCambiarElHorario(matricula, mesEnCurso),
-      );
-      const activas = (await leerClasesActivas(tx)).filter((clase) => clase.nivel === alumno.nivel).sort(ordenDeClases);
-
-      const salida: HorarioDelAlumno['matriculas'] = [];
-      for (const matricula of matriculas) {
-        // El plan de una matrícula existe siempre: la llave foránea compuesta (academia_id, plan_id) lo garantiza.
-        const plan = exigir((await leerPlan(tx, matricula.planId)) ?? undefined, 'el plan de la matrícula');
-        const clases = await leerClasesDeLaMatricula(tx, matricula.id);
-        const delPlan = activas.filter(
-          (clase) => plan.diasPermitidos.includes(clase.diaSemana) && plan.franjasPermitidas.includes(clase.horaInicio),
-        );
-        const { cupoLibrePorClase, esMesSiguiente, titulares } = await cuposDelHorario(tx, {
-          alumnoId: alumno.id,
-          mesDeLaMatricula: { anio: matricula.anio, mes: matricula.mes },
-          mesEnCurso,
-          ahora,
-          clases: delPlan,
-          propias: new Set(clases.map((clase) => clase.id)),
-        });
-        salida.push({
-          id: matricula.id,
-          mes: textoDelMes(matricula),
-          estado: matricula.estado === 'VIGENTE' ? 'VIGENTE' : 'EN_VERIFICACION',
-          plan: {
-            id: plan.id,
-            nombre: plan.nombre,
-            vecesPorSemana: plan.vecesPorSemana,
-            diasPermitidos: [...plan.diasPermitidos],
-            franjasPermitidas: [...plan.franjasPermitidas],
-          },
-          clases,
-          clasesTotales: matricula.clasesTotales,
-          clasesUsadas: matricula.clasesUsadas,
-          clasesDelPlan: delPlan.map((clase) => ({
-            id: clase.id,
-            nivel: clase.nivel,
-            diaSemana: clase.diaSemana,
-            horaInicio: clase.horaInicio,
-            horaFin: clase.horaFin,
-            cuposRestantes: Math.max(0, exigir(cupoLibrePorClase.get(clase.id), 'el cupo de una clase del plan')),
-            conPrioridad: esMesSiguiente && titulares.has(clase.id),
-          })),
-        });
-      }
-      return { alumno: { id: alumno.id, nivel: alumno.nivel }, matriculas: salida };
+      const matriculas = await leerMatriculasConOferta(tx, {
+        alumnoId: alumno.id,
+        nivel: alumno.nivel,
+        ahora: this.reloj.ahora(),
+        vaciarSiElPlanNoAplica: false,
+      });
+      return { alumno: { id: alumno.id, nivel: alumno.nivel }, matriculas: matriculas.map((fila) => fila.matricula) };
     });
   }
 
@@ -165,7 +111,7 @@ export class HorarioService {
 
     // Un cambio sin diferencias (como conjunto): 200 con lo que hay, sin escribir ni auditar (criterio 37, DT-16).
     if (diferencia.salen.length === 0 && diferencia.entran.length === 0) {
-      return this.responder(tx, matricula, mesEnCurso, ahora);
+      return { matricula: await responderMatricula(tx, matricula, mesEnCurso, ahora) };
     }
 
     // El plan de la matrícula tal como está hoy y el nivel actual del alumno (criterio 4, DT-20).
@@ -176,36 +122,18 @@ export class HorarioService {
 
     // El cupo de cada clase que entra, para este alumno y en el mes de la matrícula (criterio 36); las que se quedan no se vuelven a comprobar.
     // La misma cuenta que la lectura del horario (criterio 46).
-    const aforos = new Map(bloqueadas.map((clase) => [clase.id, clase.aforo]));
-    const { cupoLibrePorClase } = await cuposDelHorario(tx, {
+    await exigirCupoDeLasQueEntran(tx, {
       alumnoId: alumno.id,
-      mesDeLaMatricula: { anio: matricula.anio, mes: matricula.mes },
+      matricula,
       mesEnCurso,
       ahora,
-      clases: diferencia.entran.map((id) => ({
-        id,
-        aforo: exigir(aforos.get(id), 'una clase que entra, ya validada'),
-      })),
+      entran: diferencia.entran,
+      aforos: new Map(bloqueadas.map((clase) => [clase.id, clase.aforo])),
       propias: new Set(actuales),
     });
-    const sinLugar = diferencia.entran.filter(
-      (id) => exigir(cupoLibrePorClase.get(id), 'el cupo de una clase que entra') < 1,
-    );
-    if (sinLugar.length > 0) throw sinCupoParaRenovar(sinLugar);
 
     // Escrituras: las filas de las clases que salen se borran y las que entran se insertan con «ahora»; las que se quedan no cambian.
-    if (diferencia.salen.length > 0) {
-      await tx.cliente.$executeRaw`
-        DELETE FROM matricula_clases
-         WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matricula.id}::uuid
-           AND clase_id = ANY(${[...diferencia.salen]}::uuid[])`;
-    }
-    if (diferencia.entran.length > 0) {
-      await tx.cliente.$executeRaw`
-        INSERT INTO matricula_clases (academia_id, matricula_id, clase_id, agregada_en)
-        SELECT ${tx.academiaId}::uuid, ${matricula.id}::uuid, clase.id, ${ahora}::timestamptz
-          FROM unnest(${[...diferencia.entran]}::uuid[]) AS clase(id)`;
-    }
+    await escribirCambioDeClases(tx, matricula.id, diferencia, ahora);
     // La auditoría (criterio 40): quién, cuándo, por qué y las clases de antes y de después. Sin DNI, nombres ni datos médicos.
     await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
       actorTipo: 'USUARIO',
@@ -218,33 +146,6 @@ export class HorarioService {
       datosDespues: { claseIds: pedidas },
       ip,
     });
-    return this.responder(tx, matricula, mesEnCurso, ahora);
-  }
-
-  /** La matrícula tal como queda (criterio 35): sus clases, las que le quedan por usar sin cambios y las ocurrencias del nuevo horario que faltan. */
-  private async responder(
-    tx: TransaccionAcademia,
-    matricula: MatriculaParaElCambio,
-    mesEnCurso: { anio: number; mes: number },
-    ahora: Date,
-  ): Promise<RespuestaCambioHorario> {
-    const clases = await leerClasesDeLaMatricula(tx, matricula.id);
-    const elegidas: ClaseElegida[] = clases.map((clase) => ({
-      diaSemana: clase.diaSemana,
-      horaInicio: clase.horaInicio,
-    }));
-    // Del mes en curso se cuenta desde «ahora» (la clase de hoy cuenta si todavía no empezó); del siguiente, desde las 00:00 de Lima del día 1 (DT-6).
-    const esDelMesEnCurso = matricula.anio === mesEnCurso.anio && matricula.mes === mesEnCurso.mes;
-    const desde = esDelMesEnCurso ? ahora : inicioDelMesEnLima({ anio: matricula.anio, mes: matricula.mes });
-    return {
-      matricula: {
-        id: matricula.id,
-        mes: textoDelMes(matricula),
-        clases,
-        clasesTotales: matricula.clasesTotales,
-        clasesUsadas: matricula.clasesUsadas,
-        ocurrenciasRestantes: clasesRestantes(elegidas, desde),
-      },
-    };
+    return { matricula: await responderMatricula(tx, matricula, mesEnCurso, ahora) };
   }
 }

@@ -41,7 +41,7 @@ export const NOMBRE_TIPO_SANGRE: Readonly<Record<TipoSangre, string>> = {
   NO_SABE: 'No sé',
 };
 
-/** Grado del colegio: de inicial a 5.° de secundaria, o "no estudia". */
+/** Grado de estudios: de inicial a 5.° de secundaria, superior técnico, universidad, o "no estudia". */
 export const GRADOS_COLEGIO = [
   'INICIAL',
   'PRIMARIA_1',
@@ -55,6 +55,8 @@ export const GRADOS_COLEGIO = [
   'SECUNDARIA_3',
   'SECUNDARIA_4',
   'SECUNDARIA_5',
+  'SUPERIOR_TECNICO',
+  'UNIVERSIDAD',
   'NO_ESTUDIA',
 ] as const;
 export type GradoColegio = (typeof GRADOS_COLEGIO)[number];
@@ -71,6 +73,8 @@ export const NOMBRE_GRADO_COLEGIO: Readonly<Record<GradoColegio, string>> = {
   SECUNDARIA_3: '3.° de secundaria',
   SECUNDARIA_4: '4.° de secundaria',
   SECUNDARIA_5: '5.° de secundaria',
+  SUPERIOR_TECNICO: 'Superior técnico',
+  UNIVERSIDAD: 'Universidad',
   NO_ESTUDIA: 'No estudia',
 };
 
@@ -194,7 +198,7 @@ const alumnoSchema = z.strictObject({
   telefono: telefonoCelularSchema,
   correo: correoSchema.optional(),
   direccion: direccionSchema.optional(),
-  gradoColegio: z.enum(GRADOS_COLEGIO, 'El grado del colegio no es válido.').optional(),
+  gradoColegio: z.enum(GRADOS_COLEGIO, 'El grado de estudios no es válido.').optional(),
   nivel: nivelNatacionSchema,
 });
 
@@ -204,10 +208,13 @@ const fichaMedicaSchema = z.strictObject({
   alergias: textoMedicoSchema('Las alergias').optional(),
   medicamentos: textoMedicoSchema('Los medicamentos').optional(),
   seguro: textoVisibleSchema({ sujeto: 'El seguro', min: 2, max: 100, visibles: 2 }).optional(),
-  contactoEmergencia: z.strictObject({
-    nombre: textoVisibleSchema({ sujeto: 'El nombre del contacto', min: 2, max: 80, visibles: 2 }),
-    telefono: telefonoCelularSchema,
-  }),
+  /** Opcional (lote 029, cambio 4): si se envía, nombre y celular van juntos; no se acepta `null`. */
+  contactoEmergencia: z
+    .strictObject({
+      nombre: textoVisibleSchema({ sujeto: 'El nombre del contacto', min: 2, max: 80, visibles: 2 }),
+      telefono: telefonoCelularSchema,
+    })
+    .optional(),
 });
 
 const apoderadoSchema = z.strictObject({
