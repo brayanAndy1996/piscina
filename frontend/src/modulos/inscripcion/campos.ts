@@ -133,9 +133,11 @@ function alumnoDe(campos: CamposInscripcion, incluirNivel: boolean): Record<stri
   return sinVacios(incluirNivel ? { ...resto, nivel } : resto);
 }
 
+/** El contacto de emergencia es opcional (lote 029, cambio 4): sin nombre ni celular no se envía el objeto; con uno de los dos, se envía y la API (o el paso) pide el otro. */
 function fichaDe(campos: CamposInscripcion): Record<string, unknown> {
   const { contactoEmergencia, ...resto } = campos.fichaMedica;
-  return { ...sinVacios(resto), contactoEmergencia: { ...contactoEmergencia } };
+  const sinContacto = contactoEmergencia.nombre.trim() === '' && contactoEmergencia.telefono.trim() === '';
+  return sinContacto ? sinVacios(resto) : { ...sinVacios(resto), contactoEmergencia: { ...contactoEmergencia } };
 }
 
 export interface DatosDelEnvio {
@@ -262,6 +264,13 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
         campos,
       );
       pedirElegir(errores, 'fichaMedica.tipoSangre', campos.fichaMedica.tipoSangre);
+      // Si se llena uno de los dos datos del contacto, se pide el otro (criterio 4.5).
+      const { nombre, telefono } = campos.fichaMedica.contactoEmergencia;
+      if (nombre.trim() === '' && telefono.trim() !== '') {
+        errores['fichaMedica.contactoEmergencia.nombre'] = 'Completa también el nombre del contacto.';
+      } else if (telefono.trim() === '' && nombre.trim() !== '') {
+        errores['fichaMedica.contactoEmergencia.telefono'] = 'Completa también el celular del contacto.';
+      }
       return errores;
     }
     case 'apoderado': {

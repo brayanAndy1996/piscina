@@ -13,7 +13,7 @@ import { erroresPorCampo } from '../../lib/errores';
 import { formatearMes } from '../../lib/fechas';
 import { alternarClase } from '../inscripcion/campos';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
-import { textoDeCupos } from './campos';
+import { ClasesPorDia } from './ClasesPorDia';
 import { useCambiarHorario, useHorarioDelAlumno } from './hooks';
 import { clasesSinCupo, esCambioDeHorarioSinSalida, mensajeDeCambioDeHorario } from './mensajes';
 
@@ -30,7 +30,7 @@ interface Campos {
   motivo: string;
 }
 
-function textoDeClase(clase: ClaseDeMensualidad): string {
+export function textoDeClase(clase: ClaseDeMensualidad): string {
   return `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`;
 }
 
@@ -66,7 +66,6 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
   const noDisponibles = inicial.clases.filter(
     (actual) => !clasesDelPlan.some((candidata) => candidata.id === actual.id),
   );
-  const dias = [...new Set(clasesDelPlan.map((clase) => clase.diaSemana))];
   const completa = claseIds.length === plan.vecesPorSemana;
   const igualAlActual = completa && claseIds.length === actuales.size && claseIds.every((id) => actuales.has(id));
 
@@ -195,52 +194,14 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
                 })}
               </div>
             ) : null}
-            {dias.map((dia) => {
-              const delDia = clasesDelPlan.filter((clase) => clase.diaSemana === dia);
-              const diaConElegida = delDia.some((otra) => claseIds.includes(otra.id));
-              const completo = claseIds.length >= plan.vecesPorSemana && !diaConElegida;
-              return (
-                <div
-                  key={dia}
-                  role="group"
-                  aria-label={NOMBRE_DIA[dia]}
-                  className="rounded-control border border-borde-suave bg-superficie p-3"
-                >
-                  <p className="text-sm font-semibold text-noche">{NOMBRE_DIA[dia]}</p>
-                  <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
-                    {delDia.map((clase) => {
-                      const marcada = claseIds.includes(clase.id);
-                      const llena = clase.cuposRestantes === 0;
-                      const esActual = actuales.has(clase.id);
-                      const marcadaSinCupo = sinCupo.includes(clase.id);
-                      const bloqueada = ((llena && !esActual) || completo) && !marcada;
-                      return (
-                        <label
-                          key={clase.id}
-                          className={`flex min-h-11 items-center gap-3 text-base ${bloqueada ? 'cursor-not-allowed text-pizarra' : 'cursor-pointer text-noche'}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={marcada}
-                            disabled={bloqueada}
-                            onChange={() => elegirClase(clase.id)}
-                            className="size-5 shrink-0 accent-aqua-profundo"
-                          />
-                          <span className="tabular-nums">
-                            {clase.horaInicio} a {clase.horaFin}
-                            <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
-                              {llena ? 'Llena' : textoDeCupos(clase.cuposRestantes)}
-                              {esActual ? <Insignia color="azul">Su horario</Insignia> : null}
-                              {marcadaSinCupo ? <Insignia color="rojo">Sin cupo</Insignia> : null}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
+            <ClasesPorDia
+              clasesDelPlan={clasesDelPlan}
+              claseIds={claseIds}
+              actuales={actuales}
+              sinCupo={sinCupo}
+              vecesPorSemana={plan.vecesPorSemana}
+              alElegir={elegirClase}
+            />
           </fieldset>
 
           <CampoAreaTexto

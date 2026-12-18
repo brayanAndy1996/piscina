@@ -432,6 +432,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
     'Cambiar foto',
     'Renovar',
     'Cambiar horario',
+    'Cambiar nivel',
     'Regenerar QR',
     'Ficha',
     'Progreso',
@@ -511,7 +512,15 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
     const textos = within(fila)
       .getAllByRole('menuitem')
       .map((opcion) => opcion.textContent);
-    expect(textos).toEqual(['Ver carnet', 'Cambiar horario', 'Ficha', 'Progreso', 'Clases recuperables', 'Asistencia']);
+    expect(textos).toEqual([
+      'Ver carnet',
+      'Cambiar horario',
+      'Cambiar nivel',
+      'Ficha',
+      'Progreso',
+      'Clases recuperables',
+      'Asistencia',
+    ]);
   });
 
   it('sin MODIFICAR_HORARIO_ALUMNO, AGENDAR_RECUPERACION ni VER_REPORTES_ASISTENCIA tampoco salen esas opciones', async () => {
@@ -525,6 +534,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
       .getAllByRole('menuitem')
       .map((opcion) => opcion.textContent);
     expect(textos).not.toContain('Cambiar horario');
+    expect(textos).not.toContain('Cambiar nivel');
     expect(textos).not.toContain('Clases recuperables');
     expect(textos).toContain('Asistencia');
   });
@@ -1084,6 +1094,7 @@ describe('«el alumno ya no está disponible» al guardar solo mira la foto o el
             nombres="Lucía Fernanda"
             apellidos="Prado Quispe"
             tieneFoto={false}
+            nivel="BASICO"
             accion={accion}
             alCerrar={vi.fn()}
             alHecho={vi.fn()}

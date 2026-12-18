@@ -1,5 +1,5 @@
-import { NOMBRE_GRADO_COLEGIO, NOMBRE_NIVEL, NOMBRE_PARENTESCO } from '@aquagestion/contratos';
-import { useId, type ReactNode } from 'react';
+import { NOMBRE_GRADO_COLEGIO, NOMBRE_NIVEL, NOMBRE_PARENTESCO, puede } from '@aquagestion/contratos';
+import { useId, useState, type ReactNode } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { enlaceTelefono } from '../../componentes/Telefono';
 import { Alerta, Cargando, ESTILO_BOTON } from '../../componentes/ui';
@@ -7,7 +7,9 @@ import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
 import { textoDeEdad } from '../panel-alumno/etiquetas';
+import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
+import { DialogoCambiarNivel } from './DialogoCambiarNivel';
 import { DatosMedicos, TEXTO_SIN_DATOS } from './DatosMedicos';
 import { useFichaDelPersonal } from './hooks';
 
@@ -54,6 +56,10 @@ export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
   const consulta = useFichaDelPersonal(alumnoId);
   useAlPerderSesion(consulta.error);
   const ficha = consulta.data;
+  const { rol } = useUsuario();
+  // «Cambiar nivel» es de `MODIFICAR_HORARIO_ALUMNO` (administrador y secretaria; lote 029, criterio 2.10): esconderlo es comodidad, la API lo vuelve a comprobar.
+  const puedeCambiarNivel = puede(rol, 'MODIFICAR_HORARIO_ALUMNO');
+  const [cambiandoNivel, setCambiandoNivel] = useState(false);
 
   return (
     <section aria-labelledby={idTitulo} className="flex flex-col gap-4">
@@ -79,10 +85,23 @@ export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
               </Fila>
               <Fila etiqueta="Correo">{ficha.alumno.correo ?? TEXTO_SIN_DATOS}</Fila>
               <Fila etiqueta="Dirección">{ficha.alumno.direccion ?? TEXTO_SIN_DATOS}</Fila>
-              <Fila etiqueta="Grado del colegio">
+              <Fila etiqueta="Grado de estudios">
                 {ficha.alumno.gradoColegio ? NOMBRE_GRADO_COLEGIO[ficha.alumno.gradoColegio] : TEXTO_SIN_DATOS}
               </Fila>
-              <Fila etiqueta="Nivel">{NOMBRE_NIVEL[ficha.alumno.nivel]}</Fila>
+              <Fila etiqueta="Nivel">
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {NOMBRE_NIVEL[ficha.alumno.nivel]}
+                  {puedeCambiarNivel ? (
+                    <button
+                      type="button"
+                      onClick={() => setCambiandoNivel(true)}
+                      className="inline-flex min-h-11 items-center rounded-control font-semibold text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
+                    >
+                      Cambiar nivel
+                    </button>
+                  ) : null}
+                </span>
+              </Fila>
               <Fila etiqueta="Estado">{ETIQUETA_ESTADO_ALUMNO[ficha.alumno.estado]}</Fila>
             </Lista>
             {ficha.apoderado ? (
@@ -99,6 +118,14 @@ export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
               </Lista>
             ) : null}
           </div>
+          {cambiandoNivel ? (
+            <DialogoCambiarNivel
+              alumnoId={ficha.alumno.id}
+              nombre={`${ficha.alumno.nombres} ${ficha.alumno.apellidos}`}
+              nivelActual={ficha.alumno.nivel}
+              alCerrar={() => setCambiandoNivel(false)}
+            />
+          ) : null}
         </>
       ) : consulta.isError ? (
         esErrorDeApi(consulta.error, 401) ? null : (

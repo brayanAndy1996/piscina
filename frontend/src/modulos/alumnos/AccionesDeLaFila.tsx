@@ -74,6 +74,7 @@ export function AccionesDeLaFila({ alumno, alAvisar }: Propiedades) {
   if (puedeCobrar) elegir('foto', alumno.tieneFoto ? 'Cambiar foto' : 'Agregar foto');
   if (puedeCobrar && alumno.estado !== 'INACTIVO') elegir('renovar', 'Renovar');
   if (puede(rol, 'MODIFICAR_HORARIO_ALUMNO')) elegir('horario', 'Cambiar horario');
+  if (puede(rol, 'MODIFICAR_HORARIO_ALUMNO')) elegir('nivel', 'Cambiar nivel');
   if (puedeCobrar) elegir('qr', 'Regenerar QR');
 
   const secciones: (keyof typeof SECCIONES)[] = [];
@@ -102,6 +103,7 @@ export function AccionesDeLaFila({ alumno, alAvisar }: Propiedades) {
               nombres={alumno.nombres}
               apellidos={alumno.apellidos}
               tieneFoto={alumno.tieneFoto}
+              nivel={alumno.nivel}
               accion={accion}
               alCerrar={alCerrar}
               alHecho={alHecho}

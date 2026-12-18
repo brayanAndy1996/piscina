@@ -71,6 +71,22 @@ describe('Borrador: guardar y leer', () => {
     });
   });
 
+  it('restaura sin contacto de emergencia (lote 029, criterio 4.5) y con un grado superior (criterio 1.3)', () => {
+    guardar(escrito({ gradoColegio: 'UNIVERSIDAD' }));
+    const leido = leerBorrador('delfines', AHORA + 1000);
+    expect(leido?.campos.alumno.gradoColegio).toBe('UNIVERSIDAD');
+    expect(leido?.campos.fichaMedica.contactoEmergencia).toEqual({ nombre: '', telefono: '' });
+    const conContactoMedio = escrito();
+    guardar({
+      ...conContactoMedio,
+      fichaMedica: { ...conContactoMedio.fichaMedica, contactoEmergencia: { nombre: 'Marta', telefono: '' } },
+    });
+    expect(leerBorrador('delfines', AHORA + 1000)?.campos.fichaMedica.contactoEmergencia).toEqual({
+      nombre: 'Marta',
+      telefono: '',
+    });
+  });
+
   it('otra academia no ve el borrador', () => {
     guardar();
     expect(leerBorrador('otra', AHORA)).toBeNull();

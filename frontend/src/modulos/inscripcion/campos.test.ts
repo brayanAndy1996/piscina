@@ -134,11 +134,13 @@ describe('validación por paso con los esquemas compartidos', () => {
     expect(errores['alumno.fechaNacimiento']).toBe('La fecha de nacimiento no puede ser de hace más de 100 años.');
   });
 
-  it('ficha: tipo de sangre y contacto de emergencia son obligatorios', () => {
+  it('ficha: solo el tipo de sangre es obligatorio; el contacto de emergencia es opcional (criterio 4.5)', () => {
     const errores = validarPaso('ficha', CAMPOS_INICIALES, CONTEXTO);
     expect(errores['fichaMedica.tipoSangre']).toBe('Elige una opción.');
-    expect(errores['fichaMedica.contactoEmergencia.nombre']).toBe('Este dato es obligatorio.');
-    expect(errores['fichaMedica.contactoEmergencia.telefono']).toBe('Este dato es obligatorio.');
+    expect(errores).not.toHaveProperty('fichaMedica.contactoEmergencia.nombre');
+    expect(errores).not.toHaveProperty('fichaMedica.contactoEmergencia.telefono');
+    const sinContacto = campos({ fichaMedica: { ...CAMPOS_INICIALES.fichaMedica, tipoSangre: 'NO_SABE' } });
+    expect(validarPaso('ficha', sinContacto, CONTEXTO)).toEqual({});
     const bien = campos({
       fichaMedica: {
         ...CAMPOS_INICIALES.fichaMedica,
@@ -147,6 +149,26 @@ describe('validación por paso con los esquemas compartidos', () => {
       },
     });
     expect(validarPaso('ficha', bien, CONTEXTO)).toEqual({});
+  });
+
+  it('ficha: con solo uno de los dos datos del contacto se pide el otro (criterio 4.5)', () => {
+    const conContacto = (nombre: string, telefono: string) =>
+      campos({
+        fichaMedica: {
+          ...CAMPOS_INICIALES.fichaMedica,
+          tipoSangre: 'NO_SABE',
+          contactoEmergencia: { nombre, telefono },
+        },
+      });
+    expect(validarPaso('ficha', conContacto('Marta Prado', ''), CONTEXTO)).toEqual({
+      'fichaMedica.contactoEmergencia.telefono': 'Completa también el celular del contacto.',
+    });
+    expect(validarPaso('ficha', conContacto('   ', '955443322'), CONTEXTO)).toEqual({
+      'fichaMedica.contactoEmergencia.nombre': 'Completa también el nombre del contacto.',
+    });
+    expect(
+      validarPaso('ficha', conContacto('Marta Prado', '12345'), CONTEXTO)['fichaMedica.contactoEmergencia.telefono'],
+    ).not.toBe('Completa también el celular del contacto.');
   });
 
   it('apoderado: el DNI no puede ser el de la persona que se inscribe', () => {
@@ -209,6 +231,35 @@ describe('cuerpo del envío', () => {
     expect(cuerpo['alumno']).not.toHaveProperty('gradoColegio');
     expect(cuerpo).not.toHaveProperty('apoderado');
     expect(cuerpo['fichaMedica']).not.toHaveProperty('alergias');
+  });
+
+  it('sin contacto de emergencia no envía el objeto; con contacto lo envía completo (criterio 4.5)', () => {
+    const datos = {
+      claveIdempotencia: 'a1111111-1111-4111-8111-111111111111',
+      mes: '2026-11',
+      montoMostrado: '34.00',
+      version: 'v1',
+      menor: false,
+    };
+    const sin = construirEnvio(campos(), datos) as Record<string, Record<string, unknown>>;
+    expect(sin['fichaMedica']).not.toHaveProperty('contactoEmergencia');
+    const con = construirEnvio(
+      campos({
+        fichaMedica: {
+          ...CAMPOS_INICIALES.fichaMedica,
+          contactoEmergencia: { nombre: 'Marta Prado', telefono: '955443322' },
+        },
+      }),
+      datos,
+    ) as Record<string, Record<string, unknown>>;
+    expect(con['fichaMedica']?.['contactoEmergencia']).toEqual({ nombre: 'Marta Prado', telefono: '955443322' });
+  });
+
+  it('los grados superiores pasan el esquema del envío (criterio 1.3)', () => {
+    for (const grado of ['SUPERIOR_TECNICO', 'UNIVERSIDAD']) {
+      const errores = validarPaso('datos', campos({ alumno: { ...campos().alumno, gradoColegio: grado } }), CONTEXTO);
+      expect(errores).not.toHaveProperty('alumno.gradoColegio');
+    }
   });
 
   it('lleva el apoderado de un menor', () => {
