@@ -543,7 +543,7 @@ Decisiones de Bryan del 08/12/2026, al aprobar la referencia:
   check de confirmación, sacudida en rechazo, anillos y barras que se llenan, esqueletos de carga, latido en lo
   pendiente, modales desde abajo en el celular y al centro en PC, totales que cuentan; de 120 a 500 ms; todas se apagan
   con `prefers-reduced-motion`.
-- **DR-8.** El ticket impreso (`@media print`, 007a) no cambia.
+- **DR-8.** El ticket impreso (`@media print`, 007a) no cambia. *(La 022b lo cambia en una sola cosa, aprobada por Bryan: el logo de la academia encima del nombre, también al imprimir; el JSON y el resto del ticket siguen igual.)*
 
 Decisiones de Bryan del 08/12/2026, al aprobar esta especificación (eligió la propuesta en todas):
 

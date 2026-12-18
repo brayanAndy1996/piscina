@@ -20,6 +20,7 @@ import { elegirMatriculaDelCarnet, vigenteHoy } from './dominio/matricula-del-ca
 import { nuevoTokenQr } from './dominio/token-qr';
 import { alumnoNoEncontrado } from './errores';
 import { leerFotoComoData } from './foto-como-data';
+import { leerLogoParaCarnet } from './logo-para-carnet';
 import { GENERADOR_PDF_CARNET, type GeneradorPdfCarnet } from './pdf/carnet-pdf';
 
 /** A quién pertenece el carnet que se lee: un alumno por su id (rutas del personal) o el alumno de una cuenta (`/api/mi-carnet`). */
@@ -61,6 +62,8 @@ interface FilaParaRegenerar {
 interface CarnetLeido {
   readonly carnet: Carnet;
   readonly ahora: Date;
+  /** Los bytes del logo de la academia, solo cuando se pidieron (el PDF). No forma parte del `Carnet`. */
+  readonly logo: Buffer | null;
 }
 
 /**
@@ -89,17 +92,21 @@ export class CarnetService {
 
   /** El carnet de un alumno de la academia, o 404 `NO_ENCONTRADO` si no hay uno (id que no es UUID, inexistente, de otra academia o `CLIENTE`). */
   async leer(academiaId: string, criterio: CriterioDeCarnet): Promise<Carnet> {
-    return (await this.leerConFecha(academiaId, criterio)).carnet;
+    return (await this.leerConFecha(academiaId, criterio, false)).carnet;
   }
 
-  /** El PDF del carnet: los datos se leen con `leer` (la transacción ya terminó) y después se dibuja con el generador inyectado. */
+  /**
+   * El PDF del carnet: los datos se leen como en `leer` (la transacción ya terminó) y después se dibuja con el generador inyectado. Con logo (spec 022b, criterio 31), la fila
+   * de `logos_academia` se lee en la misma transacción y el archivo después de cerrarla; si no se puede leer, el PDF sale sin logo y queda un `warn`.
+   */
   async pdf(academiaId: string, criterio: CriterioDeCarnet): Promise<Buffer> {
-    const { carnet, ahora } = await this.leerConFecha(academiaId, criterio);
+    const { carnet, ahora, logo } = await this.leerConFecha(academiaId, criterio, true);
     return this.generador.generar({
       carnet,
       contenidoQr: carnet.qr?.contenido ?? null,
       fechaDatos: fechaCortaEnLima(ahora),
       generadoEn: ahora,
+      logo,
     });
   }
 
@@ -148,7 +155,7 @@ export class CarnetService {
     return this.leer(actor.academiaId, { alumnoId: idPedido });
   }
 
-  private async leerConFecha(academiaId: string, criterio: CriterioDeCarnet): Promise<CarnetLeido> {
+  private async leerConFecha(academiaId: string, criterio: CriterioDeCarnet, conLogo: boolean): Promise<CarnetLeido> {
     const porId = 'alumnoId' in criterio;
     const valor = porId ? criterio.alumnoId : criterio.usuarioId;
     // Un id que no es UUID no se consulta: el mismo 404 (criterio 5).
@@ -185,7 +192,12 @@ export class CarnetService {
                ), '[]'::json) AS clases
           FROM matriculas m JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
          WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumno.id}::uuid AND m.estado IN ('VIGENTE', 'FINALIZADA')`;
-      return { alumno, matriculas };
+      // El logo de la academia (solo para el PDF): la fila en la misma transacción, el archivo después de cerrarla.
+      const filasDeLogo = conLogo
+        ? await tx.cliente.$queryRaw<{ clave: string }[]>`
+            SELECT clave FROM logos_academia WHERE academia_id = ${tx.academiaId}::uuid AND clave IS NOT NULL`
+        : [];
+      return { alumno, matriculas, claveDeLogo: filasDeLogo[0]?.clave ?? null };
     });
     const { alumno } = leido;
     const elegida = elegirMatriculaDelCarnet(
@@ -205,6 +217,9 @@ export class CarnetService {
     // La foto, fuera de toda transacción y con la academia de la sesión (DT-6, criterio 9).
     const foto = await leerFotoComoData(this.almacen, this.registro, academiaId, alumno.foto_clave);
 
+    // El logo, también fuera de toda transacción y con la academia de la sesión (spec 022b, criterio 31).
+    const logo = await leerLogoParaCarnet(this.almacen, this.registro, academiaId, leido.claveDeLogo);
+
     const carnet = carnetSchema.parse({
       academia: { nombre: alumno.academia_nombre },
       alumno: {
@@ -222,7 +237,7 @@ export class CarnetService {
           ? { contenido: contenidoQr(alumno.qr_token), generadoEn: alumno.qr_generado_en.toISOString() }
           : null,
     });
-    return { carnet, ahora };
+    return { carnet, ahora, logo };
   }
 }
 

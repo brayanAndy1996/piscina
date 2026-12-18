@@ -1536,10 +1536,10 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Haz clic en <kbd>Elegir imagen</kbd> y elige un logo en JPG o PNG, de hasta 5 MB y de al menos 100 × 100 píxeles.</li>
     <li>Revisa la vista previa. Si no es el que quieres, haz clic en <kbd>Cancelar</kbd>.</li>
-    <li>Haz clic en <kbd>Guardar logo</kbd>. Cuando salga el mensaje «Logo guardado.», el logo aparece en la cabecera del panel, en la inscripción, la consulta y el seguimiento de tu academia, y en su página de ingreso.</li>
+    <li>Haz clic en <kbd>Guardar logo</kbd>. Cuando salga el mensaje «Logo guardado.», el logo aparece en la cabecera del panel, en la inscripción, la consulta y el seguimiento de tu academia, y en su página de ingreso. También sale en el carnet de cada alumno, en pantalla y en el PDF, y en el ticket impreso.</li>
   </ol>
   <p>Para quitarlo, haz clic en <kbd>Quitar logo</kbd> y confirma con <kbd>Quitar</kbd> en el diálogo «¿Quitar el logo?». Tu academia vuelve a mostrar el distintivo genérico.</p>
-  <div class="regla"><p>El logo es público: cualquiera que conozca el nombre corto de tu academia lo puede ver. Un logo cuadrado y con fondo transparente se ve mejor, porque se muestra en un cuadro pequeño. Si la página dice «La imagen no es válida», elige otro archivo: un JPG o PNG real, de al menos 100 × 100 píxeles. Los SVG, GIF, WebP y HEIC no se aceptan.</p></div>
+  <div class="regla"><p>El logo es público: cualquiera que conozca el nombre corto de tu academia lo puede ver. Un logo cuadrado y con fondo transparente se ve mejor, porque se muestra en un cuadro pequeño (en el PDF del carnet, de solo 6 mm). Si la página dice «La imagen no es válida», elige otro archivo: un JPG o PNG real, de al menos 100 × 100 píxeles. Los SVG, GIF, WebP y HEIC no se aceptan.</p></div>
 
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
   <p>Si otro administrador guarda cambios mientras tú tienes la pantalla abierta, el sistema actualiza los campos que tú no tocaste y conserva los tuyos. Te avisa con este mensaje: «Otro administrador cambió la configuración mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.» Revisa tus campos y guarda.</p>
@@ -2548,7 +2548,7 @@ npm ci</code></pre>
   <h3>Imprimir el ticket</h3>
   <ol class="pasos">
     <li>Después de aprobar (o de cobrar en efectivo), pulsa <kbd>Imprimir ticket</kbd>. También puedes entrar desde <a href="#solicitudes">la tarjeta de una solicitud confirmada</a>.</li>
-    <li>Se abre <code>/panel/pagos/…/ticket</code> con «Ticket N.º …». Pulsa <kbd>Imprimir</kbd> para mandarlo a la impresora.</li>
+    <li>Se abre <code>/panel/pagos/…/ticket</code> con «Ticket N.º …». Si la academia tiene logo, aparece encima de su nombre. Pulsa <kbd>Imprimir</kbd> para mandarlo a la impresora; el logo también sale en el papel.</li>
   </ol>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Pagos por verificar → Ticket</div>
@@ -2567,7 +2567,7 @@ npm ci</code></pre>
       </table>
       <div class="m-aviso">El precio ya incluye IGV. Comprobante interno de pago. No es un comprobante electrónico SUNAT.</div>
     </div>
-    <figcaption>El ticket trae el nombre de la academia, la hora de Lima y, si hubo descuento, las líneas «Precio» y «Descuento». Al imprimir solo sale el ticket.</figcaption>
+    <figcaption>El ticket trae el logo de la academia (si tiene), encima de su nombre; el nombre de la academia, la hora de Lima y, si hubo descuento, las líneas «Precio» y «Descuento». Al imprimir solo sale el ticket, con su logo.</figcaption>
   </figure>
   <div class="atencion"><p>El ticket es un comprobante interno: no es una boleta ni una factura electrónica SUNAT. Solo los pagos confirmados tienen ticket.</p></div>
   <div class="consejo"><p>Si cierras la pantalla sin imprimir, no se pierde: vuelve a abrir la solicitud confirmada y pulsa <kbd>Imprimir el ticket</kbd>.</p></div>
@@ -3242,10 +3242,11 @@ npm ci</code></pre>
   <h3>Ver y descargar el carnet de un alumno</h3>
   <ol class="pasos">
     <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> (mira <a href="#alumnos">Alumnos y ficha</a>), o elige <kbd>Acciones → Ver carnet</kbd> en su fila de la lista.</li>
-    <li>El carnet aparece arriba, con el título «Carnet de alumno» y el nombre de la academia.</li>
+    <li>El carnet aparece arriba, con el título «Carnet de alumno» y el nombre de la academia. Si la academia tiene logo, aparece a la izquierda de ese nombre.</li>
     <li>Haz clic en <kbd>Descargar PDF</kbd>. El botón dice «Preparando el PDF…» unos segundos.</li>
     <li>Imprime el PDF en papel y entrégalo al alumno.</li>
   </ol>
+  <p>El PDF sale con el mismo logo, a la izquierda del nombre de la academia, en un cuadro de 6 mm. Si la academia no tiene logo, sale como antes, sin él.</p>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe</div>
     <div class="maqueta-cuerpo">
@@ -3324,7 +3325,7 @@ npm ci</code></pre>
   <h3>El alumno ve su propio carnet</h3>
   <ol class="pasos">
     <li>El alumno (o su apoderado) entra a su cuenta y elige <span class="ruta">Menú → Mi carnet</span>.</li>
-    <li>Ve su carnet con el QR grande, listo para mostrar en la entrada de la piscina desde el celular.</li>
+    <li>Ve su carnet con el QR grande, listo para mostrar en la entrada de la piscina desde el celular. Si la academia tiene logo, aparece a la izquierda de su nombre.</li>
     <li>Con <kbd>Descargar PDF</kbd> lo guarda o lo imprime.</li>
   </ol>
   <p>Esta pantalla es de solo lectura: el alumno no puede cambiar su foto ni regenerar su QR. Si necesita alguna de las dos cosas, debe pedirlo en recepción.</p>

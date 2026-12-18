@@ -1,12 +1,14 @@
 import { type Ticket } from '@aquagestion/contratos';
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
+import { LogoDeAcademia } from '../../componentes/Distintivo';
 import { Alerta, BarraDeAcciones, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearFechaHora, formatearMes } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { formatearValorDeDescuento } from '../descuentos/formato';
+import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { useTicket } from './hooks';
@@ -98,14 +100,17 @@ function ContenidoTicket() {
   );
 }
 
-/** El ticket tal como se imprime (criterio 26): sin DNI y con la leyenda fija de que no es un comprobante electrónico SUNAT. */
+/** El ticket tal como se imprime (criterio 26; el logo de la academia, criterio 33 de 022): sin DNI y con la leyenda fija de que no es un comprobante electrónico SUNAT. */
 function TicketImpreso({ ticket }: { ticket: Ticket }) {
+  const { nombreCorto } = useUsuario().academia;
   return (
     <article
       aria-label="Ticket de pago"
       className="ticket mx-auto w-full max-w-sm space-y-3 rounded-tarjeta bg-superficie p-5 text-noche shadow-tarjeta ring-1 ring-borde-suave"
     >
-      <header className="space-y-1 text-center">
+      <header className="flex flex-col items-center space-y-1 text-center">
+        {/* El logo encima del nombre (spec 022b, criterio 33; cambia DR-8 de 021): también al imprimir. Sin logo no hay nada. */}
+        <LogoDeAcademia nombreCorto={nombreCorto} className="print:shadow-none" />
         <p className="break-words text-lg font-semibold">{ticket.academia.nombre}</p>
         {ticket.academia.telefono ? <p className="text-sm">Teléfono: {ticket.academia.telefono}</p> : null}
         <p className="text-base font-semibold">Ticket N.º {ticket.numero}</p>

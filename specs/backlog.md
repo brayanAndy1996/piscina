@@ -436,7 +436,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 019 | Pagos a entrenadores | En parte | ✅ |
 | 020 | Asistencia autorizada en otro horario | En parte | ✅ |
 | 021 | Diseño visual, pantallas adaptables y animaciones | No | ✅ |
-| 022 | Logo de la academia | En parte | 🟨 (022a construida, en PR; falta 022b) |
+| 022 | Logo de la academia | En parte | 🟨 (022a ✅ en main; 022b en PR) |
 | 026 | Pruebas de carga y dimensionamiento del servidor | No | ✅ (026a y 026b; 026c pendiente) |
 | 027 | Límite de peticiones detrás del proxy | Sí | ✅ |
 
@@ -616,8 +616,9 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   - 🟨 **Spec aprobada por Bryan el 16/12/2026** (PQ-1 a PQ-7 con las propuestas): [`specs/022-logo-academia/`](022-logo-academia/spec.md). Dos entregas:
     022a (en parte crítica: tabla `logos_academia`, `PUT`, `DELETE` y `GET /api/configuracion/logo`, dirección pública
     `GET /api/a/{nombreCorto}/logo` y el logo en la cabecera del panel, las páginas públicas y el ingreso) y 022b (no
-    crítica: carnet y ticket, aprobada y pendiente). Preguntas PQ-1 a PQ-7 en la spec.
-  - **022a construida el 17/12/2026, en PR** (pendiente de unirse a `main`). Las pruebas protegidas (T3 a T7) pasan en local, y la ronda 1 del ataque no tuvo fallas críticas ni altas. La suite local está en verde en las carpetas que lista [`tasks.md`](022-logo-academia/tasks.md) (T21): el resto de la integración del backend corre en la CI, también en Windows (criterio 36). La 022 se marca ✅ al terminar la 022b.
+    crítica: carnet y ticket, aprobada por Bryan en PQ-1 y DR-1). Preguntas PQ-1 a PQ-7 en la spec.
+  - **022a unida a `main` el 17/12/2026** (PR 60). Las pruebas protegidas (T3 a T7) pasan, la CI del PR está en verde en Linux, Windows, integración 1 a 4 y pruebas protegidas (criterio 36), y la ronda 1 del ataque no tuvo fallas críticas ni altas. La suite local de T21 estaba en verde en las carpetas que lista [`tasks.md`](022-logo-academia/tasks.md).
+  - **022b construida el 17/12/2026, en PR** (pendiente de unirse a `main`; la 022 se marca ✅ al unirla). El logo va en el carnet, en pantalla y en el PDF (criterios 31 y 32), y en el ticket impreso (criterio 33, que cambia DR-8 de la 021). La revisión (T27) no tuvo hallazgos críticos, altos ni medios, y la suite local de la 022b está en verde.
   - **Deuda de la 022a** (ronda 1 del ataque y revisión, 17/12/2026; las medias y las bajas no abren ronda, D-31; el detalle de la ronda está en [`rondas.md`](022-logo-academia/rondas.md)):
     - **R1-1 (media).** Con una cookie de `ADMIN` o `SECRETARIA`, la dirección pública del logo se salta el límite de 120 por minuto: la exención `esDeRecepcion` de `proteccion-de-prefijos.ts` no excluye la regla `logo`. Contradice los criterios 14 y 18, y añade una consulta a la base por carga. Arreglo: excluir la regla `logo` de esa exención.
     - **R1-2 (baja).** Un `GET` en vuelo durante un cambio de logo devuelve 404. Arreglo: releer la fila una vez si `leer` falla.
@@ -626,6 +627,10 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     - **B-2 (baja, revisión).** `comprobarActorVigente` de `backend/src/modulos/configuracion/logo.service.ts` duplica `bloquearActorVigente` de `modulos/autenticacion/actor-vigente.ts`.
     - **B-3 (baja, revisión).** `olvidarVersionesDeLogo` de `frontend/src/lib/logo.ts` es una exportación solo para las pruebas.
     - **B-4 (baja, revisión; aceptable).** El `HEAD` del logo lee el archivo completo. El PNG guardado mide 512 píxeles como mucho.
+  - **Deuda de la 022b** (revisión, 17/12/2026; baja, no abre ronda, D-31):
+    - **B-5 (baja, revisión de la 022b).** `dibujarLogo` en `backend/src/modulos/alumnos/pdf/carnet-pdf.ts` (aprox. 64 a 73) solo captura los errores síncronos de `doc.image`. No es alcanzable porque el logo siempre se recodifica con `sharp`.
+    - **B-6 (baja, revisión de la 022b).** Las pruebas del PDF usan PNG RGB. Falta un caso RGBA con transparencia, que es lo que se guarda (DT-3). Se probó a mano y funciona.
+    - **Hueco E2E (baja).** Ningún E2E cubre el logo en el carnet ni en el ticket. Lo cubren las pruebas de Vitest de la web (`frontend/src/modulos/carnet/LogoEnCarnet.test.tsx` y `frontend/src/modulos/pagos/LogoEnTicket.test.tsx`) y las del PDF del carnet.
 - **026 · Pruebas de carga y dimensionamiento del servidor.** RNF-02, D-21, D-23, D-26 y la elección del hosting de la
   014b. Fuera de la ruta crítica: no cambia reglas de negocio, solo mide. Va como 026 porque la 024 y la 025 ya están
   reservadas en la rama de la 023 (decidido por Bryan el 11/12/2026). No depende de la 021, la 022 ni la 023, y puede

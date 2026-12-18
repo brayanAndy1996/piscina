@@ -11,11 +11,21 @@ const MEDIDA: Record<Tamano, string> = { normal: 'size-11', grande: 'size-14' };
  * radio de la marca y la sombra de relieve, y la imagen entera dentro (`object-contain`, sin recortar ni deformar). Sin `alt` es decorativo
  * (`aria-hidden`): el nombre de la academia va al lado. Con `alt` (la vista previa de la configuración) lo lee el lector de pantalla.
  */
-export function CuadroDeLogo({ src, tamano = 'normal', alt = '' }: { src: string; tamano?: Tamano; alt?: string }) {
+export function CuadroDeLogo({
+  src,
+  tamano = 'normal',
+  alt = '',
+  className = '',
+}: {
+  src: string;
+  tamano?: Tamano;
+  alt?: string;
+  className?: string;
+}) {
   return (
     <span
       {...(alt === '' ? { 'aria-hidden': true } : {})}
-      className={`grid ${MEDIDA[tamano]} shrink-0 place-items-center overflow-hidden rounded-marca bg-superficie shadow-relieve`}
+      className={`grid ${MEDIDA[tamano]} shrink-0 place-items-center overflow-hidden rounded-marca bg-superficie shadow-relieve${className ? ` ${className}` : ''}`}
     >
       <img src={src} alt={alt} className="size-full object-contain p-1" />
     </span>
@@ -51,6 +61,23 @@ function useLogoCargado(nombreCorto: string | undefined): string | null {
   }, [nombreCorto, version]);
 
   return nombreCorto !== undefined && cargado?.nombreCorto === nombreCorto ? cargado.direccion : null;
+}
+
+/**
+ * Solo el logo de la academia (spec 022b, criterios 32 y 33): el cuadro del logo en cuanto carga y, sin logo, nada (a diferencia de
+ * `Distintivo`, que cae al distintivo genérico). Lo usan el carnet en pantalla y el ticket, que sin logo se ven como siempre.
+ */
+export function LogoDeAcademia({
+  nombreCorto,
+  tamano = 'normal',
+  className = '',
+}: {
+  nombreCorto: string;
+  tamano?: Tamano;
+  className?: string;
+}) {
+  const logo = useLogoCargado(nombreCorto);
+  return logo ? <CuadroDeLogo src={logo} tamano={tamano} className={className} /> : null;
 }
 
 /**

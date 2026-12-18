@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import { type Carnet, contenidoQr } from '@aquagestion/contratos';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { generarPdfCarnet } from './carnet-pdf';
 
@@ -131,5 +132,66 @@ describe('generarPdfCarnet', () => {
     const pdf = await generarPdfCarnet(datos({ matricula: null }));
 
     expect(texto(pdf)).toContain('Sin matrícula');
+  });
+
+  // Spec 022b, criterio 31 (prueba obligatoria, no protegida): el logo va a la izquierda del nombre de la academia; sin logo o con un archivo que no es imagen, el PDF es el de hoy.
+  describe('el logo de la academia (022b, criterio 31)', () => {
+    const imagenes = (pdf: Buffer): number => (pdf.toString('latin1').match(/\/Subtype\s*\/Image/g) ?? []).length;
+    const logoPng = (ancho: number, alto: number): Promise<Buffer> =>
+      sharp({ create: { width: ancho, height: alto, channels: 3, background: { r: 10, g: 80, b: 200 } } })
+        .png()
+        .toBuffer();
+
+    it('con logo dibuja una imagen más que sin logo y sigue escribiendo el nombre de la academia', async () => {
+      const sin = await generarPdfCarnet(datos());
+      const con = await generarPdfCarnet({ ...datos(), logo: await logoPng(300, 100) });
+
+      expect(con.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      expect(imagenes(con)).toBe(imagenes(sin) + 1);
+      expect(texto(con)).toContain('Academia de Prueba');
+      expect(texto(con)).toContain('Datos al 25/11/2026');
+    });
+
+    it('con un logo cuadrado y con uno muy alto también sale un PDF con el logo', async () => {
+      const sin = await generarPdfCarnet(datos());
+
+      for (const [ancho, alto] of [
+        [200, 200],
+        [40, 500],
+      ] as const) {
+        const con = await generarPdfCarnet({ ...datos(), logo: await logoPng(ancho, alto) });
+        expect(imagenes(con)).toBe(imagenes(sin) + 1);
+      }
+    });
+
+    it('con una academia de nombre larguísimo y logo, el nombre se acorta y el documento sale bien', async () => {
+      const largo = 'Academia de Natación Los Delfines del Pacífico Sur '.repeat(10);
+      const pdf = await generarPdfCarnet({
+        ...datos({ academia: { nombre: largo } }),
+        logo: await logoPng(100, 100),
+      });
+
+      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      expect(texto(pdf)).toContain('...');
+    });
+
+    it('sin logo (ausente, null o vacío) el PDF no dibuja ninguna imagen más', async () => {
+      const base = imagenes(await generarPdfCarnet(datos()));
+
+      for (const logo of [null, Buffer.alloc(0)]) {
+        const pdf = await generarPdfCarnet({ ...datos(), logo });
+        expect(imagenes(pdf)).toBe(base);
+        expect(texto(pdf)).toContain('Academia de Prueba');
+      }
+    });
+
+    it('con bytes que no son una imagen sale sin logo, sin romper el documento', async () => {
+      const base = imagenes(await generarPdfCarnet(datos()));
+      const pdf = await generarPdfCarnet({ ...datos(), logo: Buffer.from('esto no es un png') });
+
+      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+      expect(imagenes(pdf)).toBe(base);
+      expect(texto(pdf)).toContain('Academia de Prueba');
+    });
   });
 });
