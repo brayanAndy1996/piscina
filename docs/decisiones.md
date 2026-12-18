@@ -45,6 +45,10 @@ Estados: ✅ aprobada · ⏳ pendiente de confirmar. No quedan dudas abiertas.
 | D-35 | Nombres de los alumnos visibles para el personal | ✅ | 10/12/2026 |
 | D-36 | Crear una clase en varios días a la vez | ✅ | 11/12/2026 |
 | D-37 | Correo desactivado hasta tener proveedor | ✅ | 11/12/2026 |
+| D-38 | Lote de ajustes para los cambios que salen de probar el sistema | ✅ | 18/12/2026 |
+| D-39 | Caja por turnos y sin reapertura | ✅ | 18/12/2026 |
+| D-40 | Inscripción anticipada al mes siguiente y vigencia de las clases | ✅ | 18/12/2026 |
+| D-41 | Ajustes del lote 029 | ✅ | 18/12/2026 |
 
 ---
 
@@ -566,3 +570,67 @@ campo). Hacer una especificación completa por cada uno, con `spec.md`, `plan.md
    del lote, que el revisor comprueba.
 
 **Lo que no cambia:** la aprobación del responsable antes de escribir código y antes de unir a `main`.
+
+## D-39. Caja por turnos y sin reapertura
+
+**Fecha:** 18/12/2026. Cambia HU-25 a HU-27, D-04 y la reapertura de la sección de estados de los requerimientos.
+
+**Contexto:** en una academia hay varios turnos de caja al día (por ejemplo, de 8 a 13 h y de 13 a 20 h, o tres), cada
+trabajador con su usuario, y los turnos pueden superponerse.
+
+**Decisión:**
+
+1. Cada usuario con permiso de caja abre **su propia caja** con su monto inicial. Puede haber **varias cajas abiertas a
+   la vez**, pero **solo una abierta por usuario**; un usuario puede abrir varias en el mismo día, una tras otra.
+2. Cada cobro, egreso, pago a entrenador desde caja y Yape o transferencia verificado entra a la **caja abierta de
+   quien hace la operación** (D-04 pasa a ser «la caja abierta de quien verifica»). Sin caja propia abierta no se cobra
+   ni se verifica.
+3. **Una caja cerrada no se reabre nunca.** Un error que se descubre después del cierre lo corrige solo el
+   administrador con un **ajuste** en efectivo en su propia caja abierta, como ingreso o egreso, con motivo obligatorio,
+   la caja cerrada que corrige y auditoría; el egreso no puede dejar su efectivo en negativo.
+4. La secretaria cierra solo su caja; el administrador puede cerrar la de otra persona (por ejemplo, si se fue sin
+   cerrar), contando el efectivo.
+5. Desde las 00:00 de Lima, la caja del día anterior no admite movimientos: quien sigue trabajando la cierra y abre otra.
+6. El administrador ve todas las cajas y un resumen del día; la secretaria, las suyas.
+7. Con turnos superpuestos, cada caja tiene su propio cajón, sobre o bolsa de efectivo (va en la guía de uso).
+
+Se aplica en la historia 030.
+
+## D-40. Inscripción anticipada al mes siguiente y vigencia de las clases
+
+**Fecha:** 18/12/2026. Aclara D-06.
+
+**Contexto:** en enero, por las vacaciones, se inscriben muchos alumnos, y la academia necesita crear con anticipación
+los planes y las clases de la temporada y que la gente se vaya inscribiendo. La solución vale para todo el año.
+
+**Decisión:**
+
+1. El administrador elige la fecha desde la que se abre la inscripción del **mes siguiente** («Abrir desde…», «Abrir
+   hoy» o «Quitar»), y puede dejarla programada. Sin fecha, todo sigue como hoy (la ventana de renovación de los
+   últimos días del mes sigue abriéndolo sola). No se abren dos meses adelante por ahora.
+2. Una inscripción es por un solo mes; los siguientes se renuevan en recepción.
+3. Desde que se abre el mes siguiente, los lugares de los alumnos actuales en su mismo horario quedan apartados (D-06);
+   el día 1 se liberan los que nadie renovó. Los alumnos actuales pueden renovar en recepción desde la apertura.
+4. Cada clase puede tener una **vigencia por mes**, opcional («de enero a marzo»); sin vigencia, vale todo el año. Una
+   clase solo se ofrece y solo admite alumnos en los meses de su vigencia.
+5. No hay dos clases del mismo nivel en el mismo día y hora con vigencias distintas: si el horario continúa, se usa la
+   misma clase y sus alumnos conservan la prioridad.
+
+Se aplica en la historia 031.
+
+## D-41. Ajustes del lote 029
+
+**Fecha:** 18/12/2026. Cambia HU-01 y la 013.
+
+1. **Grado de estudios:** el campo opcional del formulario se llama «Grado de estudios» y suma «Superior técnico» y
+   «Universidad», entre «5.° de secundaria» y «No estudia».
+2. **Cambio de nivel directo:** además de aprobar la recomendación de un entrenador (013), la secretaria y el
+   administrador pueden cambiar el nivel general de un alumno directamente, con motivo obligatorio y auditoría, y en el
+   mismo paso, si el plan aplica al nuevo nivel, sus clases de la matrícula vigente (con las reglas del cambio de
+   horario y del aforo). El entrenador no puede.
+3. **Borrador de la inscripción:** lo escrito en el formulario se conserva en esa pestaña del navegador si se recarga
+   la página, sin la foto, el comprobante ni los consentimientos, y vence a las 2 horas; se borra al enviar o con
+   «Borrar datos y empezar de nuevo».
+4. **Contacto de emergencia opcional** para todos, también menores; si se llena, van juntos el nombre y el teléfono.
+
+Se aplica en el lote 029.
