@@ -125,6 +125,8 @@ function respuestaCambio(conMatricula: boolean) {
   };
 }
 
+let nivelDeLaFicha = 'BASICO';
+
 function servidor(
   rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO' = 'SECRETARIA',
   extra: Record<string, Manejador> = {},
@@ -132,7 +134,7 @@ function servidor(
   return simularApi({
     'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol) }),
     [`GET /api/alumnos/${ID_ALUMNO}/carnet`]: () => ({ estado: 200, cuerpo: carnetDePrueba() }),
-    [RUTA_FICHA]: () => ({ estado: 200, cuerpo: FICHA }),
+    [RUTA_FICHA]: () => ({ estado: 200, cuerpo: { ...FICHA, alumno: { ...FICHA.alumno, nivel: nivelDeLaFicha } } }),
     [RUTA_OPCIONES_INTERMEDIO]: () => ({ estado: 200, cuerpo: opciones() }),
     [RUTA_CAMBIO]: () => ({ estado: 200, cuerpo: respuestaCambio(false) }),
     ...extra,
@@ -140,6 +142,7 @@ function servidor(
 }
 
 beforeEach(() => {
+  nivelDeLaFicha = 'BASICO';
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -242,6 +245,25 @@ describe('«Cambiar nivel» en la ficha (lote 029, criterio 2.10)', () => {
     ]);
     // La ficha se vuelve a pedir para ver el nivel nuevo.
     await waitFor(() => expect(llamadas(api, RUTA_FICHA).length).toBeGreaterThan(1));
+  });
+
+  it('el resultado dice el nivel con que se abrió el diálogo aunque la ficha se vuelva a pedir con el nivel nuevo', async () => {
+    const api = servidor('SECRETARIA', {
+      [RUTA_CAMBIO]: () => {
+        nivelDeLaFicha = 'INTERMEDIO';
+        return { estado: 200, cuerpo: respuestaCambio(false) };
+      },
+    });
+    const { usuario, dialogo } = await abrirDialogo();
+    await elegirIntermedio(usuario, dialogo);
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Aprobó la evaluación');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar nivel' }));
+    await screen.findByRole('dialog', { name: 'Nivel cambiado' });
+    await waitFor(() => expect(llamadas(api, RUTA_FICHA).length).toBeGreaterThan(1));
+    await new Promise((alcanzar) => setTimeout(alcanzar, 50));
+    const resultado = screen.getByRole('dialog', { name: 'Nivel cambiado' });
+    expect(resultado).toHaveTextContent('de Básico a Intermedio.');
+    expect(resultado).not.toHaveTextContent('de Intermedio a Intermedio');
   });
 
   it('si el plan no es para el nivel nuevo lo dice y no ofrece clases', async () => {

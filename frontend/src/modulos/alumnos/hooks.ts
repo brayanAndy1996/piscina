@@ -127,7 +127,7 @@ export function useOpcionesCambioDeNivel(alumnoId: string, nivel: NivelNatacion 
  * que pase vuelve a pedir lo que cambia: la ficha, el carnet, la lista de alumnos, la mensualidad y el horario con los cupos, las evaluaciones y la bandeja de cambios de
  * nivel, la asistencia del mes y la ocupación de las clases (un 409 significa que lo que se veía ya no es lo que hay).
  */
-export function useCambiarNivel(alumnoId: string) {
+export function useCambiarNivel(alumnoId: string, { refrescarLista = true }: { refrescarLista?: boolean } = {}) {
   const cliente = useQueryClient();
   const usuario = useUsuario();
   const clavesMensualidades = useClavesMensualidades();
@@ -150,7 +150,7 @@ export function useCambiarNivel(alumnoId: string) {
         cliente.invalidateQueries({ queryKey: clavesMensualidades.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesMensualidades.listados }),
         cliente.invalidateQueries({ queryKey: clavesCarnet.de(alumnoId) }),
-        cliente.invalidateQueries({ queryKey: clavesLista.todas }),
+        ...(refrescarLista ? [cliente.invalidateQueries({ queryKey: clavesLista.todas })] : []),
         cliente.invalidateQueries({ queryKey: clavesAsistencia.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
         cliente.invalidateQueries({ queryKey: clavesEvaluaciones.todas }),

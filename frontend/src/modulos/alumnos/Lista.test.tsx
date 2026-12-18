@@ -762,6 +762,46 @@ describe('los diálogos (criterio 19)', () => {
     expect(within(filaDe('Prado Quispe')).getByRole('button', { name: /^Acciones de / })).toHaveFocus();
   });
 
+  it('«Cambiar nivel» muestra el resultado aunque la lista ya no traiga la fila (filtro por nivel); pide la lista al cerrar y avisa', async () => {
+    const OPCIONES = `GET /api/alumnos/${ID_LUCIA}/cambio-de-nivel?nivel=AVANZADO`;
+    const CAMBIO = `POST /api/alumnos/${ID_LUCIA}/cambio-de-nivel`;
+    const { api, cambiarLista } = listaMas({
+      [OPCIONES]: () => ({
+        estado: 200,
+        cuerpo: {
+          alumno: { id: ID_LUCIA, nivel: 'INTERMEDIO' },
+          nivel: 'AVANZADO',
+          recomendacionPendiente: null,
+          matriculas: [],
+        },
+      }),
+      [CAMBIO]: () => {
+        // Con un filtro por nivel, el alumno ya no sale en la lista.
+        cambiarLista([MARIO]);
+        return { estado: 200, cuerpo: { alumno: { id: ID_LUCIA, nivel: 'AVANZADO' }, matricula: null } };
+      },
+    });
+    mostrar('/panel/alumnos');
+    await screen.findByRole('list', { name: 'Alumnos encontrados' });
+    const { usuario, fila } = await abrirMenu('Prado Quispe');
+    await usuario.click(within(fila).getByRole('menuitem', { name: 'Cambiar nivel' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Cambiar nivel' });
+    await usuario.selectOptions(within(dialogo).getByLabelText('Nivel nuevo'), 'AVANZADO');
+    await within(dialogo).findByRole('region', { name: 'Clases del nivel nuevo' });
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Aprobó la evaluación');
+    const antes = llamadas(api, RUTA_LISTA).length;
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar nivel' }));
+    const resultado = await screen.findByRole('dialog', { name: 'Nivel cambiado' });
+    expect(resultado).toHaveTextContent('de Intermedio a Avanzado');
+    // La lista no se volvió a pedir mientras el resultado estaba a la vista.
+    await new Promise((alcanzar) => setTimeout(alcanzar, 50));
+    expect(llamadas(api, RUTA_LISTA)).toHaveLength(antes);
+    expect(screen.getByRole('dialog', { name: 'Nivel cambiado' })).toBeInTheDocument();
+    await usuario.click(within(resultado).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(llamadas(api, RUTA_LISTA).length).toBeGreaterThan(antes));
+    expect(screen.getByText('Se cambió el nivel de Lucía Fernanda Prado Quispe a Avanzado.')).toBeInTheDocument();
+  });
+
   it('«Cambiar horario» sin matrículas lo dice', async () => {
     listaMas({
       [RUTA_HORARIO]: () => ({

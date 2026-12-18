@@ -1,6 +1,6 @@
 import type { MatriculaDelHorario, NivelNatacion, OfertaRenovacion } from '@aquagestion/contratos';
 import { NOMBRE_NIVEL } from '@aquagestion/contratos';
-import { useMutationState } from '@tanstack/react-query';
+import { useMutationState, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, Modal } from '../../componentes/ui';
@@ -18,7 +18,7 @@ import { mensajeDeOferta } from '../mensualidades/mensajes';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { DialogoCambiarNivel } from './DialogoCambiarNivel';
 import { DialogoRegenerarQr } from './DialogoRegenerarQr';
-import { CLAVE_REGENERAR_QR } from './hooks';
+import { CLAVE_REGENERAR_QR, useClavesListaAlumnos } from './hooks';
 
 /** Las acciones de la fila que abren un diálogo (spec 025a, criterio 18; «Cambiar nivel», lote 029, criterio 2.10). */
 export type AccionDeLaFila = 'carnet' | 'foto' | 'renovar' | 'horario' | 'nivel' | 'qr';
@@ -77,6 +77,8 @@ export function DialogosDeLaFila(propiedades: Propiedades) {
   // Lo que se guardó con el diálogo todavía abierto (renovar y cambiar horario muestran su resultado antes de cerrarse).
   const guardado = useRef<string | null>(null);
   const [abiertoEn] = useState(() => Date.now());
+  const cliente = useQueryClient();
+  const clavesLista = useClavesListaAlumnos();
 
   const cerrar = () => {
     const aviso = guardado.current;
@@ -152,7 +154,12 @@ export function DialogosDeLaFila(propiedades: Propiedades) {
           alumnoId={alumnoId}
           nombre={nombre}
           nivelActual={propiedades.nivel}
-          alCerrar={cerrar}
+          alCerrar={() => {
+            // La lista no se volvió a pedir mientras el diálogo estaba abierto (`refrescarLista`): se pide al cerrarlo, con o sin cambios.
+            void cliente.invalidateQueries({ queryKey: clavesLista.todas });
+            cerrar();
+          }}
+          refrescarLista={false}
           alCambiar={(respuesta) =>
             guardar(`Se cambió el nivel de ${nombre} a ${NOMBRE_NIVEL[respuesta.alumno.nivel]}.`)
           }

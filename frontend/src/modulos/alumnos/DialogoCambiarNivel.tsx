@@ -37,6 +37,8 @@ interface Propiedades {
   alCerrar: () => void;
   /** Se llama cuando la API aceptó el cambio (con el resultado a la vista); la lista de alumnos la usa para volver a pedirse y avisar. */
   alCambiar?: (respuesta: RespuestaCambiarNivel) => void;
+  /** Si al terminar se vuelve a pedir la lista de alumnos. La fila de la lista lo apaga: al volver a pedirla, la fila (y este diálogo) podría desaparecer del filtro antes de leer el resultado; la fila la pide al cerrar. */
+  refrescarLista?: boolean;
 }
 
 interface Campos {
@@ -44,6 +46,8 @@ interface Campos {
 }
 
 interface Hecho {
+  /** El nivel que tenía al abrir: el prop `nivelActual` cambia cuando la ficha o la lista se vuelven a pedir, y el resultado no debe leerlo. */
+  nivelAnterior: NivelNatacion;
   respuesta: RespuestaCambiarNivel;
   hayRecomendacionPendiente: boolean;
 }
@@ -55,7 +59,16 @@ interface Hecho {
  * La API decide todo (qué plan aplica, qué cupos hay, si el nivel sigue siendo el que se vio) y lo cambia todo o nada; la web solo lo muestra. Mientras el envío va en camino
  * no se manda otro.
  */
-export function DialogoCambiarNivel({ alumnoId, nombre, nivelActual, alCerrar, alCambiar }: Propiedades) {
+export function DialogoCambiarNivel({
+  alumnoId,
+  nombre,
+  nivelActual: nivelAlAbrir,
+  alCerrar,
+  alCambiar,
+  refrescarLista = true,
+}: Propiedades) {
+  // Se congela al abrir: es el control optimista del envío y lo que dice el resultado, aunque la ficha o la lista se vuelvan a pedir con otro nivel.
+  const [nivelActual] = useState(nivelAlAbrir);
   const [nivel, setNivel] = useState<NivelNatacion | ''>('');
   const [cambiarClases, setCambiarClases] = useState(false);
   const [claseIds, setClaseIds] = useState<string[]>([]);
@@ -64,7 +77,7 @@ export function DialogoCambiarNivel({ alumnoId, nombre, nivelActual, alCerrar, a
   const [errorDeNivel, setErrorDeNivel] = useState<string | null>(null);
   const enCurso = useRef(false);
   const opciones = useOpcionesCambioDeNivel(alumnoId, hecho || nivel === '' ? null : nivel);
-  const cambiar = useCambiarNivel(alumnoId);
+  const cambiar = useCambiarNivel(alumnoId, { refrescarLista });
   useAlPerderSesion(cambiar.error, opciones.error);
   const { register, handleSubmit, setError, clearErrors, formState } = useForm<Campos>({
     defaultValues: { motivo: '' },
@@ -126,7 +139,7 @@ export function DialogoCambiarNivel({ alumnoId, nombre, nivelActual, alCerrar, a
     const hayRecomendacionPendiente = lectura.recomendacionPendiente !== null;
     cambiar.mutate(validado.data, {
       onSuccess: (respuesta) => {
-        setHecho({ respuesta, hayRecomendacionPendiente });
+        setHecho({ respuesta, hayRecomendacionPendiente, nivelAnterior: nivelActual });
         alCambiar?.(respuesta);
       },
       onError: (falla) => {
@@ -155,7 +168,7 @@ export function DialogoCambiarNivel({ alumnoId, nombre, nivelActual, alCerrar, a
   };
 
   if (hecho) {
-    return <ResultadoDelCambio nombre={nombre} nivelAnterior={nivelActual} hecho={hecho} alCerrar={alCerrar} />;
+    return <ResultadoDelCambio nombre={nombre} hecho={hecho} alCerrar={alCerrar} />;
   }
 
   const errorGeneral =
@@ -336,18 +349,9 @@ function MatriculaPrimera({
   );
 }
 
-function ResultadoDelCambio({
-  nombre,
-  nivelAnterior,
-  hecho,
-  alCerrar,
-}: {
-  nombre: string;
-  nivelAnterior: NivelNatacion;
-  hecho: Hecho;
-  alCerrar: () => void;
-}) {
+function ResultadoDelCambio({ nombre, hecho, alCerrar }: { nombre: string; hecho: Hecho; alCerrar: () => void }) {
   const { alumno, matricula } = hecho.respuesta;
+  const { nivelAnterior } = hecho;
   return (
     <Modal titulo="Nivel cambiado" alCerrar={alCerrar}>
       <div className="mt-2 space-y-4">
