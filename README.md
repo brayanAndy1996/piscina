@@ -654,7 +654,7 @@ Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas crít
 - **Lo que todavía no trae:** la exportación del resumen, que es de la Fase 3. La deuda de la 030b (F1, media, y una menor) está en `specs/backlog.md`, en la nota de la 030.
 - **Cómo probarlo en tu PC:** sigue «Probar dos cajas a la vez» en la guía local, que termina con «Cajas del día».
 
-**031a · Vigencia de las clases** está construida, en PR (pendiente de unirse a `main`; la 031 se marca ✅ al unir la 031b).
+**031a · Vigencia de las clases** está unida a `main` (PR #66); la 031 se marca ✅ al unir la 031b.
 Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera, con una falla alta, que se corrigió; la segunda,
 sin fallas críticas ni altas), la revisión y las pruebas. Trae:
 

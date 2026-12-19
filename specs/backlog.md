@@ -715,7 +715,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 029 | Lote de ajustes de las pruebas del 18/12/2026 (D-38) | Sí (cambio 2) | ✅ |
 | 030a | Caja por turnos: la caja de cada persona | Sí | ✅ (PR #64) |
 | 030b | Caja por turnos: resumen del día | En parte | ✅ (PR #65) |
-| 031a | Inscripción anticipada: vigencia de las clases | Sí | 🟨 (PR pendiente de unir) |
+| 031a | Inscripción anticipada: vigencia de las clases | Sí | ✅ (031a unida en el PR #66) |
 | 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ⬜ |
 
 ### Notas
