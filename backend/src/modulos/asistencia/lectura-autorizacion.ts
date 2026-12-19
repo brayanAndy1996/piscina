@@ -1,6 +1,7 @@
 import type { NivelNatacion } from '@aquagestion/contratos';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { claseVigenteEnMesSql } from '../clases/vigencia';
 import { type CierreVigente, ocurrenciaCerrada } from '../cierres';
 import { dentroDeLaVentana, ventanaDeLaClase } from './dominio/ventana';
 import { leerClasesDelDia } from './lectura';
@@ -9,6 +10,12 @@ import { leerClasesDelDia } from './lectura';
  * Lecturas y la escritura de la falta de la autorización fuera de horario (spec 020), sin Nest, con la `tx` de quien llama. Todas filtran por la academia de `tx` (y la RLS lo repite en la base). Las lecturas no
  * bloquean; el bloqueo de las filas lo toma el servicio (`bloquearClasesParaCupo` y `bloquearFaltasDelDia`) antes de leer «ahora».
  */
+
+/** El mes (Lima) de un día `AAAA-MM-DD`: la vigencia de una clase es por mes (031a). */
+export function mesDelDia(dia: string): { anio: number; mes: number } {
+  const [anio = 0, mes = 0] = dia.slice(0, 7).split('-').map(Number);
+  return { anio, mes };
+}
 
 /** Una clase en curso en la que se puede autorizar (criterio 20), con lo que hace falta para armar la respuesta. */
 export interface ClaseEnCurso {
@@ -31,7 +38,7 @@ interface FilaDeClaseEnCurso {
 }
 
 /**
- * Las clases activas de la academia con `dia_semana` de hoy cuya ventana `[inicio, fin)` contiene «ahora» y cuya ocurrencia de hoy no está cerrada (con los `cierres` vigentes de hoy), menos las de la matrícula del
+ * Las clases activas y vigentes en el mes de hoy (031a, criterio 9) de la academia con `dia_semana` de hoy cuya ventana `[inicio, fin)` contiene «ahora» y cuya ocurrencia de hoy no está cerrada (con los `cierres` vigentes de hoy), menos las de la matrícula del
  * día del alumno (criterio 20). Ordenadas por hora de inicio, nivel e id. La ventana se compara en TypeScript con `ventanaDeLaClase` (Lima), no con la hora de la base.
  */
 export async function leerClasesEnCurso(
@@ -49,7 +56,7 @@ export async function leerClasesEnCurso(
            c.aforo::int AS aforo, u.nombres, u.apellidos
       FROM clases c
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND c.activo AND c.dia_semana = ${entrada.diaIso}::int
+     WHERE c.academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('c', mesDelDia(entrada.hoy))} AND c.dia_semana = ${entrada.diaIso}::int
        AND NOT EXISTS (SELECT 1 FROM matricula_clases mc
                         WHERE mc.academia_id = c.academia_id AND mc.matricula_id = ${entrada.matriculaId}::uuid AND mc.clase_id = c.id)
      ORDER BY c.hora_inicio, c.nivel, c.id`;

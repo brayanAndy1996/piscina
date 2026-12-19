@@ -16,7 +16,7 @@ import { ordenDeClases } from '../clases/dominio/clase';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { cotizarDescuento } from '../descuentos/aplicacion';
 import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
-import { leerClasesActivas, leerClasesPorIds, leerPlan, leerPlanes } from '../inscripciones/lectura';
+import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes } from '../inscripciones/lectura';
 import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
 import { descuentoAplicadoDe } from '../pagos';
 import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
@@ -135,7 +135,10 @@ export class RenovacionService {
       const planes = (await leerPlanes(tx))
         .filter((plan) => estadoDelPlan(plan, fechaInicio) === 'VIGENTE' && planAplicaAlNivel(plan, alumno.nivel))
         .sort((a, b) => compararPlanes(a, b, COMPARADOR));
-      const clases = (await leerClasesActivas(tx)).filter((clase) => clase.nivel === alumno.nivel).sort(ordenDeClases);
+      // Las clases vigentes en el mes de la renovación (031a, criterio 7).
+      const clases = (await leerClasesVigentes(tx, mesDeTexto(mes)))
+        .filter((clase) => clase.nivel === alumno.nivel)
+        .sort(ordenDeClases);
       const ids = clases.map((clase) => clase.id);
       const ocupacion = await contarOcupacion(tx, ids, mesDeTexto(mes), ahora);
       const reservas = esMesSiguiente
@@ -205,7 +208,7 @@ export class RenovacionService {
       if (!plan || estadoDelPlan(plan, fechaInicio) !== 'VIGENTE' || !planAplicaAlNivel(plan, alumno.nivel)) {
         throw planNoDisponible();
       }
-      const clases = await leerClasesPorIds(tx, datos.claseIds);
+      const clases = await leerClasesPorIds(tx, datos.claseIds, mesDeTexto(datos.mes));
       const errores = validarSeleccion(plan, alumno.nivel, clases, datos.claseIds, 'claseIds');
       if (errores.length > 0) throw seleccionNoValida(errores);
       const porId = new Map(clases.map((clase) => [clase.id, clase]));

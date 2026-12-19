@@ -31,6 +31,8 @@ function clase(extra: Partial<Clase>): Clase {
     horaFin: '19:00',
     aforo: 30,
     activo: true,
+    vigenciaInicio: null,
+    vigenciaFin: null,
     entrenador: MARIO,
     ...extra,
   };

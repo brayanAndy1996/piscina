@@ -24,6 +24,8 @@ const CLASE: Clase = {
   horaFin: '19:00',
   aforo: 30,
   activo: true,
+  vigenciaInicio: null,
+  vigenciaFin: null,
   entrenador: { id: ENTRENADOR, nombres: 'Mario', apellidos: 'Castro Vega', activo: true },
 };
 

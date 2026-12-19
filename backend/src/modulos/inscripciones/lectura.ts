@@ -2,6 +2,8 @@ import type { Bloque, DiaSemana, NivelNatacion } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../comun/dinero';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { claseVigenteEnMesSql } from '../clases/vigencia';
+import type { MesDeVigencia } from '../clases/dominio/vigencia';
 import { type DatosDePlan, normalizarPlan } from '../planes/dominio/plan';
 
 /**
@@ -108,25 +110,34 @@ function aClase(fila: FilaClase): ClaseLeida {
   };
 }
 
-/** Las clases activas de la academia. */
-export async function leerClasesActivas(tx: TransaccionAcademia): Promise<ClaseLeida[]> {
+/**
+ * Las clases de la academia vigentes en el mes (spec 031a, D-40): activas y con el mes dentro de su vigencia (`claseVigenteEnMesSql`, la regla única).
+ * Es la oferta de clases del formulario, de la renovación y del cambio de horario; el orden y la forma de la respuesta no cambian.
+ */
+export async function leerClasesVigentes(tx: TransaccionAcademia, mes: MesDeVigencia): Promise<ClaseLeida[]> {
   const filas = await tx.cliente.$queryRaw<FilaClase[]>`
     SELECT id::text AS id, nivel::text AS nivel, dia_semana::int AS dia_semana,
            to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_fin, 'HH24:MI') AS hora_fin, aforo::int AS aforo, activo
-      FROM clases WHERE academia_id = ${tx.academiaId}::uuid AND activo`;
+      FROM clases WHERE academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('clases', mes)}`;
   return filas.map(aClase);
 }
 
 /**
  * Las clases de la academia que están en `claseIds` (sin bloquearlas): las de otra academia, las que no existen y los ids que no son UUID
- * no vuelven. Solo para la cotización; el envío las bloquea con `bloquearClasesParaCupo`.
+ * no vuelven. Solo para la cotización; el envío las bloquea con `bloquearClasesParaCupo`. `activo` es «activa y vigente en el mes» (031a, DT-7):
+ * una clase que no se dicta en ese mes sale como una inactiva, sin distinguir los casos.
  */
-export async function leerClasesPorIds(tx: TransaccionAcademia, claseIds: readonly string[]): Promise<ClaseLeida[]> {
+export async function leerClasesPorIds(
+  tx: TransaccionAcademia,
+  claseIds: readonly string[],
+  mes: MesDeVigencia,
+): Promise<ClaseLeida[]> {
   const ids = [...new Set(claseIds.filter((id) => PATRON_UUID.test(id)).map((id) => id.toLowerCase()))];
   if (ids.length === 0) return [];
   const filas = await tx.cliente.$queryRaw<FilaClase[]>`
     SELECT id::text AS id, nivel::text AS nivel, dia_semana::int AS dia_semana,
-           to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_fin, 'HH24:MI') AS hora_fin, aforo::int AS aforo, activo
+           to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_fin, 'HH24:MI') AS hora_fin, aforo::int AS aforo,
+           ${claseVigenteEnMesSql('clases', mes)} AS activo
       FROM clases WHERE academia_id = ${tx.academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
   return filas.map(aClase);
 }

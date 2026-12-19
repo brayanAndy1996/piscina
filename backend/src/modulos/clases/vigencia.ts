@@ -76,3 +76,21 @@ export async function clasesFueraDeVigencia(
   for (const [id, vigencia] of vigencias) if (!vigenciaCubreElMes(vigencia, mes)) fuera.add(id);
   return fuera;
 }
+
+/**
+ * Las mismas clases, con `activo: false` las que no se dictan en el mes (031a, DT-3 y DT-7): así `validarSeleccion` (inscripción, renovación, cambio de
+ * horario) responde el mismo `SELECCION_NO_VALIDA` que con una clase inactiva, sin cambiar la función pura ni distinguir los casos. Lee la vigencia de las
+ * clases ya bloqueadas con `bloquearClasesParaCupo`; no cambia el orden ni las demás claves.
+ */
+export async function marcarClasesNoVigentes<T extends { id: string; activo: boolean }>(
+  tx: TransaccionAcademia,
+  clases: readonly T[],
+  mes: MesDeVigencia,
+): Promise<T[]> {
+  const fuera = await clasesFueraDeVigencia(
+    tx,
+    clases.map((clase) => clase.id),
+    mes,
+  );
+  return clases.map((clase) => (fuera.has(clase.id) ? { ...clase, activo: false } : clase));
+}
