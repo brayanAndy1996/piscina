@@ -356,7 +356,7 @@ async function imagenDeEjemploDelComprobante(): Promise<Buffer> {
 /**
  * Caja de ejemplo de `delfines` (spec 006, criterio 45): una caja cerrada en una fecha fija pasada (no depende del día en que se ejecuta la
  * semilla), abierta y cerrada por la secretaria de ejemplo, con un egreso y un cierre con un sobrante pequeño y su observación. Ninguna caja
- * queda abierta, y `tiburones` queda sin cajas. Las claves de idempotencia son fijas: repetir la semilla no duplica ni falla.
+ * queda abierta por esta (la de la administradora de ejemplo, `CAJA_DEL_ADMINISTRADOR_DE_EJEMPLO`, también queda cerrada), y `tiburones` queda sin cajas. Las claves de idempotencia son fijas: repetir la semilla no duplica ni falla.
  */
 const CAJA_DE_EJEMPLO = {
   fecha: '2026-11-02',
@@ -375,6 +375,21 @@ const CAJA_DE_EJEMPLO = {
   claveDeLaCaja: '6a1c0000-0000-4000-8000-000000000001',
   claveDelEgreso: '6a1c0000-0000-4000-8000-000000000002',
   claveDelCierre: '6a1c0000-0000-4000-8000-000000000003',
+} as const;
+
+/**
+ * Caja del administrador de ejemplo de `delfines` (spec 030, criterio 38; D-39): una caja cerrada de hoy (la fecha de Lima del momento en que se ejecuta la
+ * semilla), abierta y cerrada por la administradora de ejemplo, con un ajuste de ejemplo que corrige la caja cerrada de la secretaria (`CAJA_DE_EJEMPLO`). El ajuste
+ * es un ingreso en efectivo; el cierre cuadra. Las claves de idempotencia son fijas: repetir la semilla no duplica ni falla, y si la administradora ya tiene una caja
+ * abierta (la abrió quien probó el sistema), no se agrega nada.
+ */
+const CAJA_DEL_ADMINISTRADOR_DE_EJEMPLO = {
+  dniAdministradora: '10000001',
+  montoInicial: '50.00',
+  ajuste: { monto: '20.00', motivo: 'Faltó registrar un sobre de efectivo de la caja del 2 de noviembre' },
+  claveDeLaCaja: '6a1c0000-0000-4000-8000-000000000004',
+  claveDelAjuste: '6a1c0000-0000-4000-8000-000000000005',
+  claveDelCierre: '6a1c0000-0000-4000-8000-000000000006',
 } as const;
 
 async function sembrar(): Promise<number> {
@@ -811,6 +826,82 @@ async function sembrar(): Promise<number> {
         : cajaSembrada
           ? 'Caja de ejemplo cerrada agregada a delfines'
           : 'La caja de ejemplo de delfines ya existía (o hay una caja abierta que impide agregarla)',
+    );
+    // La caja del administrador de ejemplo (spec 030, criterio 38): se abre hoy, se registra su ajuste (que corrige la caja cerrada de la secretaria), se cierra y
+    // recién entonces queda cerrada. Se agrega solo si la caja de la secretaria existe (es la que el ajuste corrige) y nada choca (clave fija, una abierta por persona).
+    const ejemploDelAdministrador = CAJA_DEL_ADMINISTRADOR_DE_EJEMPLO;
+    const administradoresDeLaCaja = await enAcademia(
+      cliente,
+      delfinesId,
+      (tx) =>
+        tx.$queryRaw<{ id: string }[]>`
+          SELECT id::text AS id FROM usuarios
+           WHERE academia_id = ${delfinesId}::uuid AND dni = ${ejemploDelAdministrador.dniAdministradora} AND rol = 'ADMIN'::rol_usuario`,
+    );
+    const administradorDeLaCajaId = administradoresDeLaCaja[0]?.id;
+    const cajaDeLaSecretariaId = secretariaId
+      ? (
+          await enAcademia(
+            cliente,
+            delfinesId,
+            (tx) =>
+              tx.$queryRaw<{ id: string }[]>`
+                SELECT id::text AS id FROM cajas
+                 WHERE academia_id = ${delfinesId}::uuid AND clave_idempotencia = ${CAJA_DE_EJEMPLO.claveDeLaCaja}::uuid
+                   AND estado = 'CERRADA'::estado_caja`,
+          )
+        )[0]?.id
+      : undefined;
+    const cajaDelAdministradorSembrada =
+      administradorDeLaCajaId && cajaDeLaSecretariaId
+        ? await enAcademia(cliente, delfinesId, async (tx) => {
+            const cajas = await tx.$queryRaw<{ id: string }[]>`
+              INSERT INTO cajas (id, academia_id, fecha, estado, monto_inicial, abierta_por, abierta_en, clave_idempotencia, creado_en, actualizado_en)
+              VALUES (gen_random_uuid(), ${delfinesId}::uuid, (${ahora}::timestamptz AT TIME ZONE 'America/Lima')::date, 'ABIERTA'::estado_caja,
+                      ${ejemploDelAdministrador.montoInicial}::numeric, ${administradorDeLaCajaId}::uuid, ${ahora}::timestamptz,
+                      ${ejemploDelAdministrador.claveDeLaCaja}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz)
+              ON CONFLICT DO NOTHING
+              RETURNING id::text AS id`;
+            const caja = cajas[0];
+            if (!caja) return false;
+            await tx.$executeRaw`
+              INSERT INTO movimientos_caja (id, academia_id, caja_id, numero, tipo, concepto, metodo, monto, descripcion, registrado_por, registrado_en,
+                                            clave_idempotencia, caja_corregida_id)
+              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${caja.id}::uuid, 1, 'INGRESO'::tipo_movimiento_caja, 'AJUSTE'::concepto_movimiento_caja,
+                      'EFECTIVO'::metodo_pago, ${ejemploDelAdministrador.ajuste.monto}::numeric, ${ejemploDelAdministrador.ajuste.motivo},
+                      ${administradorDeLaCajaId}::uuid, ${ahora}::timestamptz, ${ejemploDelAdministrador.claveDelAjuste}::uuid,
+                      ${cajaDeLaSecretariaId}::uuid)`;
+            // Las cuentas del cierre son las del dominio (la misma función que la API), no literales.
+            const resumen = calcularResumen({
+              montoInicial: new Decimal(ejemploDelAdministrador.montoInicial),
+              movimientos: [
+                { tipo: 'INGRESO', metodo: 'EFECTIVO', monto: new Decimal(ejemploDelAdministrador.ajuste.monto) },
+              ],
+            });
+            const declarado = resumen.esperado.efectivo;
+            const { diferencia } = calcularDiferencia(declarado, resumen.esperado.efectivo);
+            await tx.$executeRaw`
+              INSERT INTO cierres_caja (id, academia_id, caja_id, numero, movimientos_hasta, monto_inicial, ingresos_efectivo, ingresos_yape,
+                                        ingresos_transferencia, egresos_efectivo, esperado_efectivo, monto_declarado, diferencia, observacion,
+                                        tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en)
+              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${caja.id}::uuid, 1, 1, ${aTextoMonto(ejemploDelAdministrador.montoInicial)}::numeric,
+                      ${aTextoMonto(resumen.ingresos.efectivo)}::numeric, ${aTextoMonto(resumen.ingresos.yape)}::numeric,
+                      ${aTextoMonto(resumen.ingresos.transferencia)}::numeric, ${aTextoMonto(resumen.egresos.efectivo)}::numeric,
+                      ${aTextoMonto(resumen.esperado.efectivo)}::numeric, ${aTextoMonto(declarado)}::numeric, ${aTextoMonto(diferencia)}::numeric,
+                      NULL, false, ${administradorDeLaCajaId}::uuid, ${ahora}::timestamptz, ${ejemploDelAdministrador.claveDelCierre}::uuid,
+                      ${ahora}::timestamptz)`;
+            await tx.$executeRaw`
+              UPDATE cajas SET estado = 'CERRADA'::estado_caja, actualizado_en = ${ahora}::timestamptz
+               WHERE academia_id = ${delfinesId}::uuid AND id = ${caja.id}::uuid`;
+            return true;
+          })
+        : false;
+    console.log(
+      !administradorDeLaCajaId || !cajaDeLaSecretariaId
+        ? 'No se agregó la caja del administrador de ejemplo a delfines: falta la administradora o la caja de la secretaria'
+        : cajaDelAdministradorSembrada
+          ? 'Caja cerrada con un ajuste de ejemplo agregada a delfines'
+          : 'La caja del administrador de ejemplo de delfines ya existía (o la administradora tiene una caja abierta que impide agregarla)',
     );
     // Los códigos de descuento de ejemplo (spec 015, criterio 36): del texto y la academia, `ON CONFLICT DO NOTHING`; sin auditoría.
     const administradores = await enAcademia(

@@ -232,8 +232,10 @@ export async function verificarCorrida(opciones: {
              GROUP BY matricula_id HAVING count(*) > 1) d`;
         const inscripciones = await tx.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM solicitudes_inscripcion WHERE creado_en >= ${opciones.desde}::timestamptz`;
+        // Desde la 030 (D-39) hay una caja abierta por persona, y varias a la vez: lo que no puede haber es más de una abierta de la misma persona.
         const cajasAbiertas = await tx.$queryRaw<{ n: number }[]>`
-          SELECT count(*)::int AS n FROM cajas WHERE estado = 'ABIERTA'::estado_caja`;
+          SELECT count(*)::int AS n FROM (
+            SELECT abierta_por FROM cajas WHERE estado = 'ABIERTA'::estado_caja GROUP BY abierta_por HAVING count(*) > 1) d`;
         const excedidas = await tx.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM (
             SELECT mc.clase_id, m.anio, m.mes
@@ -294,8 +296,8 @@ export async function verificarCorrida(opciones: {
       if (resultado.excedidas > 0) {
         problemas.push(`${nombre}: ${resultado.excedidas} clase(s) pasan su aforo en algún mes`);
       }
-      if (resultado.cajasAbiertas > 1) {
-        problemas.push(`${nombre}: ${resultado.cajasAbiertas} cajas abiertas a la vez`);
+      if (resultado.cajasAbiertas > 0) {
+        problemas.push(`${nombre}: ${resultado.cajasAbiertas} persona(s) con más de una caja abierta a la vez`);
       }
       const de = (metodo: (m: string) => boolean, estado: (e: string) => boolean) =>
         resultado.pagos.filter((f) => metodo(f.metodo) && estado(f.estado));

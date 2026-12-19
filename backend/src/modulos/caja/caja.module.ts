@@ -8,7 +8,7 @@ import { GENERADOR_PDF_CIERRE, generarPdfCierre } from './pdf/cierre-pdf';
 import { ColaPdfCierre } from './pdf/cola-pdf';
 
 /**
- * La caja del día de cada academia (spec 006a): apertura, egresos, cierre y reapertura; y su historial (spec 006b): la lista de cajas, el
+ * La caja de cada persona de la academia (spec 006a y 030): apertura, egresos, cierre y ajustes (sin reapertura); y su historial (spec 006b): la lista de cajas, el
  * detalle y el PDF de cada cierre. Los cobros de la 007 entran por `registrarIngresoEnCaja`. El generador del PDF se provee con un token para
  * que las pruebas de integración lo reemplacen con `overrideProvider(GENERADOR_PDF_CIERRE)` (PQ8). `ColaPdfCierre` es una sola por proceso: acota
  * las generaciones a la vez y las descargas en espera, con sus límites por persona y por academia (criterios 49 b y c, y 52). Importa

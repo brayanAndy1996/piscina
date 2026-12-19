@@ -615,7 +615,19 @@ async function sembrarAcademia(
     const mesesConCaja = [...new Set(dias.map(mesDe))].sort();
     for (const claveDelMes of mesesConCaja) {
       const diasDelMes = dias.filter((fecha) => mesDe(fecha) === claveDelMes);
-      const idCaja = new Map(diasDelMes.map((fecha) => [fecha, randomUUID()]));
+      // Cada persona tiene su caja (030, D-39): una por día y por secretaria que cobra ese día, y siempre la de la primera secretaria (la de los egresos), aunque ese
+      // día nadie cobre. Cada movimiento va a la caja de quien lo registra (la base lo exige).
+      const cajasDelMes = new Map<string, { id: string; fecha: string; usuario: string }>();
+      const cajaDe = (fecha: string, usuario: string): string => {
+        const clave = `${fecha}|${usuario}`;
+        let caja = cajasDelMes.get(clave);
+        if (!caja) {
+          caja = { id: randomUUID(), fecha, usuario };
+          cajasDelMes.set(clave, caja);
+        }
+        return caja.id;
+      };
+      for (const fecha of diasDelMes) cajaDe(fecha, idsSecretarias[0] as string);
       const pagosDelMes = pagos.filter((p) => mesDe(p.fecha) === claveDelMes);
       const egresosDelMes = egresos.filter((e) => mesDe(e.fecha) === claveDelMes);
       type Movimiento = {
@@ -635,13 +647,12 @@ async function sembrarAcademia(
       const movimientos: Movimiento[] = [];
       const montoInicial = new Map<string, string>();
       for (const fecha of diasDelMes) {
-        montoInicial.set(fecha, ['50.00', '100.00', '150.00'][entero(rng, 0, 2)] as string);
         const delDia: Omit<Movimiento, 'numero'>[] = [
           ...pagosDelMes
             .filter((p) => p.fecha === fecha)
             .map((p) => ({
               id: randomUUID(),
-              caja: idCaja.get(fecha) as string,
+              caja: cajaDe(fecha, p.registradoPor),
               tipo: 'INGRESO' as const,
               metodo: p.metodo,
               monto: p.monto,
@@ -656,7 +667,7 @@ async function sembrarAcademia(
             .filter((e) => e.fecha === fecha)
             .map((e) => ({
               id: e.id,
-              caja: idCaja.get(fecha) as string,
+              caja: cajaDe(fecha, e.registradoPor),
               tipo: 'EGRESO' as const,
               metodo: 'EFECTIVO',
               monto: e.monto,
@@ -668,12 +679,22 @@ async function sembrarAcademia(
               fecha,
             })),
         ].sort((a, b) => a.minuto - b.minuto || a.id.localeCompare(b.id));
-        delDia.forEach((m, i) => movimientos.push({ ...m, numero: i + 1 }));
+        // El número de cada movimiento es el de su caja (1, 2, 3…).
+        const porCaja = new Map<string, number>();
+        for (const m of delDia) {
+          const numero = (porCaja.get(m.caja) ?? 0) + 1;
+          porCaja.set(m.caja, numero);
+          movimientos.push({ ...m, numero });
+        }
+      }
+      for (const caja of cajasDelMes.values()) {
+        montoInicial.set(caja.id, ['50.00', '100.00', '150.00'][entero(rng, 0, 2)] as string);
       }
       // El cierre de cada caja con las mismas cuentas que hace la API (`calcularResumen` y `calcularDiferencia`).
-      const cierres = diasDelMes.map((fecha) => {
-        const delDia = movimientos.filter((m) => m.fecha === fecha);
-        const inicial = new Decimal(montoInicial.get(fecha) as string);
+      const cierres = [...cajasDelMes.values()].map((cajaDelDia) => {
+        const { fecha } = cajaDelDia;
+        const delDia = movimientos.filter((m) => m.caja === cajaDelDia.id);
+        const inicial = new Decimal(montoInicial.get(cajaDelDia.id) as string);
         const resumen = calcularResumen({
           montoInicial: inicial,
           movimientos: delDia.map((m) => ({
@@ -687,7 +708,7 @@ async function sembrarAcademia(
         const { diferencia } = calcularDiferencia(declarado, resumen.esperado.efectivo);
         return {
           id: randomUUID(),
-          caja: idCaja.get(fecha) as string,
+          caja: cajaDelDia.id,
           fecha,
           inicial: inicial.toFixed(2),
           movimientosHasta: delDia.length,
@@ -699,15 +720,16 @@ async function sembrarAcademia(
           declarado: declarado.toFixed(2),
           diferencia: diferencia.toFixed(2),
           observacion: diferencia.isZero() ? '' : 'Diferencia de la caja de carga',
-          secretaria: idsSecretarias[0] as string,
+          secretaria: cajaDelDia.usuario,
         };
       });
 
       // Una transacción por mes. Los pagos van primero (la llave del movimiento hacia el pago es diferida y el disparador diferido comprueba al
-      // confirmar que cada pago confirmado tiene su movimiento). Después, día por día y en el orden de la vida real: se abre la caja (el índice único
-      // deja una sola abierta a la vez), se registran sus movimientos (el disparador exige la caja abierta) y se cierra; los cierres se escriben al final.
-      const movimientosPorDia = new Map<string, Movimiento[]>();
-      for (const m of movimientos) movimientosPorDia.set(m.fecha, [...(movimientosPorDia.get(m.fecha) ?? []), m]);
+      // confirmar que cada pago confirmado tiene su movimiento). Después, caja por caja y en el orden de la vida real: se abre la caja (el índice
+      // único deja una sola abierta por persona), se registran sus movimientos (el disparador exige la caja abierta y que el movimiento sea de quien la abrió) y se
+      // cierra; los cierres se escriben al final.
+      const movimientosPorCaja = new Map<string, Movimiento[]>();
+      for (const m of movimientos) movimientosPorCaja.set(m.caja, [...(movimientosPorCaja.get(m.caja) ?? []), m]);
       await escribir(async (tx) => {
         for (const lote of porLotes(pagosDelMes, 1200)) {
           const n2 = await tx.$executeRaw`
@@ -739,7 +761,7 @@ async function sembrarAcademia(
                     ((${c.fecha}::date + make_interval(hours => 8))::timestamp AT TIME ZONE 'America/Lima'),
                     ((${c.fecha}::date + make_interval(hours => 8))::timestamp AT TIME ZONE 'America/Lima'))`;
           cuenta.sumar(nombre, 'cajas', nCaja);
-          const delDia = movimientosPorDia.get(c.fecha) ?? [];
+          const delDia = movimientosPorCaja.get(c.caja) ?? [];
           if (delDia.length > 0) {
             const n3 = await tx.$executeRaw`
               INSERT INTO movimientos_caja (id, academia_id, caja_id, numero, tipo, concepto, metodo, monto, descripcion, alumno_id, pago_id,
