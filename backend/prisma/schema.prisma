@@ -263,17 +263,21 @@ model Plan {
 /// cambia el nivel, el día ni la hora, y no borra filas: una clase se desactiva (spec 004). Es el lugar donde las historias siguientes
 /// bloquean el cupo (`bloquearClasesParaCupo`).
 model Clase {
-  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId    String        @map("academia_id") @db.Uuid
-  nivel         NivelNatacion
-  diaSemana     Int           @map("dia_semana") @db.SmallInt
-  horaInicio    DateTime      @map("hora_inicio") @db.Time(0)
-  horaFin       DateTime      @map("hora_fin") @db.Time(0)
-  entrenadorId  String        @map("entrenador_id") @db.Uuid
-  aforo         Int           @db.SmallInt
-  activo        Boolean       @default(true)
-  creadoEn      DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String        @map("academia_id") @db.Uuid
+  nivel          NivelNatacion
+  diaSemana      Int           @map("dia_semana") @db.SmallInt
+  horaInicio     DateTime      @map("hora_inicio") @db.Time(0)
+  horaFin        DateTime      @map("hora_fin") @db.Time(0)
+  entrenadorId   String        @map("entrenador_id") @db.Uuid
+  aforo          Int           @db.SmallInt
+  activo         Boolean       @default(true)
+  /// Historia 031a (D-40): el día 1 del primer mes en que se dicta la clase (nula: sin inicio). El CHECK `clases_vigencia_por_mes` va a mano en la migración.
+  vigenciaInicio DateTime?     @map("vigencia_inicio") @db.Date
+  /// Historia 031a (D-40): el último día del último mes en que se dicta la clase (nula: sin fin).
+  vigenciaFin    DateTime?     @map("vigencia_fin") @db.Date
+  creadoEn       DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
   academia        Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   entrenador      Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
