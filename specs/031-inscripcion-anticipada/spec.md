@@ -412,11 +412,12 @@ están en `plan.md`: DT-1 (dos entregas), DT-2 (vigencia en columnas `date` por 
 vigencia, pura y SQL), DT-7 (una clase no vigente da el mismo error que una inactiva), DT-8 (motivos sin cambios en 018b y
 020), DT-9 (tabla `aperturas_inscripcion` con `abre_el` nula y sin `DELETE`), DT-10 (`mesesPermitidos` con la apertura
 como argumento opcional), DT-11 (la apertura se lee en la transacción, sin bloqueo), DT-12 (`ventana.desde` como inicio
-de la inscripción de M+1), DT-13 (pantalla en `/panel/clases`) y DT-14 (una E2E).
+de la inscripción de M+1), DT-13 (pantalla en `/panel/clases`), DT-14 (una E2E) y DT-15 (el trigger mira solo las fechas, no `activo`).
 
 ## Preguntas abiertas
 
 **Resueltas el 18/12/2026:** Bryan aprobó todas las propuestas de esta sección (registradas en D-40). La P0 de la 031 solo confirmaba el síntoma y queda sin respuesta.
+El 19/12/2026 Bryan aprobó además cinco pruebas protegidas A3 (privilegios de `clases` en `rol-app-ronda3` y `privilegios-app`, y las respuestas y la auditoría de crear una clase y del lote), que solo suman las dos columnas de vigencia.
 
 Para Bryan, en una sola tanda. Cada una tiene una propuesta; los valores provisionales son las propuestas.
 
