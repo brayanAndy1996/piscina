@@ -71,7 +71,7 @@ function hojas(valor: unknown, camino = ''): { camino: string; valor: unknown }[
 
 const PATRON_MONTO = /^-?\d+\.\d{2}$/;
 const NO_SON_MONTOS =
-  /(^|\.)(id|estado|fecha|abiertaEn|cerradoEn|resultado|nombres|apellidos|numero|deOtroDia|tardio|cajasAbiertas|cajasCerradas)$/;
+  /(^|\.)(id|estado|fecha|abiertaEn|cerradoEn|resultado|nombres|apellidos|numero|deOtroDia|tardio|cierre|cajasAbiertas|cajasCerradas)$/;
 
 describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36)', () => {
   let ctx: AppHistorial;
