@@ -9,17 +9,15 @@ import {
   type RespuestaHistorialCajas,
 } from '@aquagestion/contratos';
 import { aDecimal, aTextoMonto } from '../../comun/dinero';
-import { ErrorNegocio } from '../../comun/errores';
 import { fechaDeBase, hoyEnLima } from '../../comun/fechas';
-import { MENSAJE_SOLICITUD_INVALIDA } from '../../comun/validacion';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
-import { BaseDatos, type Fragmento, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
+import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { alcanceDeCajas } from './alcance';
+import { condicionDeAlcance } from './alcance';
 import { esDeOtroDia } from './dominio/dia';
 import { calcularDiferencia } from './dominio/esperado';
-import { noEncontrado } from './errores';
+import { consultaInvalida, noEncontrado } from './errores';
 import { leerCaja } from './lectura';
 import { GENERADOR_PDF_CIERRE, type DatosPdfCierre, type GeneradorPdfCierre } from './pdf/cierre-pdf';
 import { errorDeAborto } from './pdf/aborto';
@@ -72,32 +70,6 @@ interface FilaDeLista {
   cierre_cerrado_por_nombres: string | null;
   cierre_cerrado_por_apellidos: string | null;
   cierre_cerrado_en: Date | null;
-}
-
-/**
- * El alcance de quien lee el historial (spec 006b, PQ2; spec 030, criterio 30), como una condición sobre `cajas c` que se agrega al `WHERE`. Sale de
- * la matriz de permisos (`alcanceDeCajas`), no del nombre del rol:
- * - `TODO`: todas las cajas de la academia;
- * - `SU_CAJA`: las que abrió y las que cerró alguna vez (algún cierre, vigente o reabierto, anteriores a la 030). Ya no ve la caja abierta de otra persona ni
- *   la caja de hoy de otra persona (D-39, DT-9);
- * - cualquier otro valor, o ninguno: nada (falla cerrada).
- * Una sola función para la lista, el detalle y el PDF (y para el resumen del día de la 030b): no pueden desviarse. La condición de la academia
- * (`c.academia_id`) la pone quien llama.
- */
-export function condicionDeAlcance(rol: string, usuarioId: string): Fragmento {
-  const alcance = alcanceDeCajas(rol);
-  if (alcance === 'TODO') return vacio;
-  if (alcance === 'SU_CAJA') {
-    return sql`AND (c.abierta_por = ${usuarioId}::uuid
-                 OR EXISTS (SELECT 1 FROM cierres_caja k
-                             WHERE k.academia_id = c.academia_id AND k.caja_id = c.id AND k.cerrado_por = ${usuarioId}::uuid))`;
-  }
-  return sql`AND false`;
-}
-
-/** El 400 de la consulta de la lista: el mismo formato de los esquemas (`detalles.errores[].campo`). */
-function consultaInvalida(campo: string, mensaje: string): ErrorNegocio {
-  return new ErrorNegocio(400, 'SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, { errores: [{ campo, mensaje }] });
 }
 
 /**

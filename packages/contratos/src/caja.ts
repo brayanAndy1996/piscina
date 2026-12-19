@@ -374,3 +374,60 @@ export const respuestaHistorialCajasSchema = z.strictObject({
   cajas: z.array(cajaHistorialSchema),
 });
 export type RespuestaHistorialCajas = z.infer<typeof respuestaHistorialCajasSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Resumen del día (spec 030b, criterios 34 a 36; D-39 punto 4)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * La consulta de `GET /api/cajas/resumen-del-dia` (criterio 34): solo `fecha` (AAAA-MM-DD, una fecha que existe); los demás parámetros (también
+ * `academiaId`) se ignoran y no se devuelven. Un valor repetido, vacío o con otro formato es un error en `fecha`. Que la fecha no sea posterior a
+ * hoy lo decide la API con el reloj de Lima (400 en `fecha`). Sin `fecha`, el servicio usa hoy en Lima.
+ */
+export const filtroResumenDelDiaSchema = z.object({ fecha: fechaDeConsultaSchema.optional() });
+export type FiltroResumenDelDia = z.infer<typeof filtroResumenDelDiaSchema>;
+
+/** El mensaje del 400 de una fecha del resumen posterior a hoy en Lima. */
+export const MENSAJE_FECHA_FUTURA_DEL_RESUMEN = 'La fecha no puede ser posterior a hoy.';
+
+/**
+ * Una caja del resumen del día: sus montos de ahora (no la foto del cierre) y su cierre vigente (el que no se reabrió; el mismo `ultimoCierre` de la
+ * lista del historial) o `null`. Sin DNI.
+ */
+export const cajaDelDiaSchema = z.strictObject({
+  id: z.uuid(),
+  estado: estadoCajaSchema,
+  deOtroDia: z.boolean(),
+  abiertaPor: personaCajaSchema,
+  abiertaEn: z.iso.datetime(),
+  montoInicial: montoDeLecturaSchema,
+  ingresos: ingresosPorMetodoSchema,
+  egresos: z.strictObject({ efectivo: montoDeLecturaSchema }),
+  esperado: ingresosPorMetodoSchema,
+  cierre: ultimoCierreDeHistorialSchema.nullable(),
+});
+export type CajaDelDia = z.infer<typeof cajaDelDiaSchema>;
+
+/**
+ * Los totales del día: la suma de `montoInicial`, `ingresos`, `egresos` y `esperado` de las cajas del resumen; `declarado` y `diferencia` (con signo)
+ * sumados solo de las cerradas; y cuántas cajas hay abiertas y cerradas. Todo con `Decimal` en la API: nunca coma flotante.
+ */
+export const totalesDelDiaSchema = z.strictObject({
+  montoInicial: montoDeLecturaSchema,
+  ingresos: ingresosPorMetodoSchema,
+  egresos: z.strictObject({ efectivo: montoDeLecturaSchema }),
+  esperado: ingresosPorMetodoSchema,
+  declarado: montoDeLecturaSchema,
+  diferencia: montoConSignoSchema,
+  cajasAbiertas: z.number().int().min(0),
+  cajasCerradas: z.number().int().min(0),
+});
+export type TotalesDelDia = z.infer<typeof totalesDelDiaSchema>;
+
+/** `GET /api/cajas/resumen-del-dia`: la fecha que se aplicó, las cajas de ese día (por hora de apertura) y sus totales. */
+export const respuestaResumenDelDiaSchema = z.strictObject({
+  fecha: fechaSchema,
+  cajas: z.array(cajaDelDiaSchema),
+  totales: totalesDelDiaSchema,
+});
+export type RespuestaResumenDelDia = z.infer<typeof respuestaResumenDelDiaSchema>;
