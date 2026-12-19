@@ -56,7 +56,6 @@ async function montoDeLaSolicitud(pagina: Page, codigo: string): Promise<string>
 
 test('dos personas cobran a la vez, cada cobro entra a su caja; el administrador ajusta una caja cerrada y cierra la que quedó abierta; nadie reabre', async ({
   browser,
-  request,
 }) => {
   // Tres ingresos (el administrador y las dos secretarias): si la corrida ya gastó los del minuto, `pulsarIngresar` espera.
   test.setTimeout(300_000);
@@ -71,16 +70,17 @@ test('dos personas cobran a la vez, cada cobro entra a su caja; el administrador
   const s1 = await nuevaSesion(browser);
   const s2 = await nuevaSesion(browser);
 
-  // Dos inscripciones públicas por cobrar, una para cada secretaria.
-  const solicitudDeS1 = await inscribir(request, datos.nombreCorto, 1);
-  const solicitudDeS2 = await inscribir(request, datos.nombreCorto, 2);
-
   // El administrador entra y crea a la segunda secretaria (su contraseña inicial es su DNI).
   await ingresarYCambiarClave(administrador, datos.nombreCorto, datos.administrador.dni, clave());
   const creada = await administrador.request.post('/api/usuarios', {
     data: { dni: segunda.dni, nombres: segunda.nombres, apellidos: segunda.apellidos, rol: 'SECRETARIA' },
   });
   expect(creada.ok(), await creada.text()).toBe(true);
+
+  // Dos inscripciones por cobrar, una para cada secretaria. Se envían por el mismo formulario, pero con la sesión del administrador (recepción, spec 007, criterio 33): esas peticiones
+  // no suman en el límite de 10 envíos públicos por hora y por conexión, que toda la corrida de la E2E comparte (`diseno.spec.ts` y otras lo necesitan).
+  const solicitudDeS1 = await inscribir(administrador.request, datos.nombreCorto, 1);
+  const solicitudDeS2 = await inscribir(administrador.request, datos.nombreCorto, 2);
 
   // 1. S1 abre su caja con S/ 100 y cobra su inscripción en efectivo.
   await ingresarYCambiarClave(s1, datos.nombreCorto, datos.secretaria.dni, clave());
