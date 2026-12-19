@@ -601,7 +601,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** el logo no sale en los correos, en el PDF del cierre de caja, en los reportes ni en los certificados, ni en `/` ni en la plataforma del Superadmin (PQ-1 y PQ-4). Las deudas de la revisión y el hueco de las pruebas E2E están en la nota de la 022 de `specs/backlog.md`.
 - **Cómo verlo en tu PC:** sigue «Probar el logo de la academia» en la guía local; el paso a paso incluye el carnet y el ticket.
 
-**029 · Lote de ajustes de las pruebas (18/12/2026)** está terminado, pendiente de unirse a `main`; la 029 se marca ✅ al unirlo. Pasó la ronda 1 del ataque adversarial del cambio de nivel, sin fallas críticas ni altas. Trae:
+**029 · Lote de ajustes de las pruebas (18/12/2026)** está unido a `main` (PR #63, 19/12/2026). Pasó la ronda 1 del ataque adversarial del cambio de nivel, sin fallas críticas ni altas. Trae:
 
 - **Grado de estudios:** el campo opcional del formulario suma «Superior técnico» y «Universidad», entre «5.° de secundaria» y «No estudia». La ficha dice «Grado de estudios».
 - **Cambiar nivel:** el administrador y la secretaria cambian el nivel general de un alumno desde su ficha o desde el menú **Acciones** de la lista, con un motivo y auditoría. Si el plan de su mensualidad es para el nivel nuevo, puede cambiar también sus clases de ese mes, con las mismas reglas de cupo que «Cambiar horario». El entrenador no lo ve.

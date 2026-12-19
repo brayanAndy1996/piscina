@@ -712,7 +712,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 024 | Crear una clase en varios días | En parte | ✅ |
 | 025 | Lista de alumnos con filtros | Sí | ✅ |
 | 028 | Correo desactivado hasta tener proveedor | No | ✅ |
-| 029 | Lote de ajustes de las pruebas del 18/12/2026 (D-38) | Sí (cambio 2) | 🟨 (PR pendiente de unir) |
+| 029 | Lote de ajustes de las pruebas del 18/12/2026 (D-38) | Sí (cambio 2) | ✅ |
 | 030a | Caja por turnos: la caja de cada persona | Sí | 🟨 (PR pendiente de unir) |
 | 030b | Caja por turnos: resumen del día | En parte | ⬜ |
 | 031a | Inscripción anticipada: vigencia de las clases | Sí | ⬜ |
