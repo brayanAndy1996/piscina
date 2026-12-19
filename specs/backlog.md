@@ -714,7 +714,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 028 | Correo desactivado hasta tener proveedor | No | ✅ |
 | 029 | Lote de ajustes de las pruebas del 18/12/2026 (D-38) | Sí (cambio 2) | ✅ |
 | 030a | Caja por turnos: la caja de cada persona | Sí | ✅ (PR #64) |
-| 030b | Caja por turnos: resumen del día | En parte | 🟨 (PR pendiente de unir) |
+| 030b | Caja por turnos: resumen del día | En parte | ✅ (PR #65) |
 | 031a | Inscripción anticipada: vigencia de las clases | Sí | ⬜ |
 | 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ⬜ |
 
@@ -890,7 +890,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
         (`frontend/src/modulos/inscripcion/borrador.ts`) no está en la especificación: confirmarla o quitarla.
       - (c) Texto largo para el estado `EN_VERIFICACION`: el revisor lo señaló; falta ubicarlo y acortarlo.
 - **030 · Caja por turnos.** HU-25 a HU-27 (cambiadas por **D-39**), RN-17, RN-22, RNF-06 y RNF-12; D-04 (adaptada por
-  D-39), D-23, D-29 y D-31. Ruta crítica: sí (030a) y en parte (030b). La 030 se marca ✅ al unir la 030b.
+  D-39), D-23, D-29 y D-31. Ruta crítica: sí (030a) y en parte (030b). La 030 está ✅: la 030b se unió a `main` (PR #65, 19/12/2026).
   - Aprobado por Bryan el 18/12/2026 (D-39, con las preguntas P1 a P4 en su propuesta). Las decisiones técnicas DT-1 a
     DT-14 están anotadas en [`plan.md`](030-caja-por-turnos/plan.md). Spec en
     [`specs/030-caja-por-turnos/`](030-caja-por-turnos/spec.md). Dos entregas, con su PR cada una:
@@ -916,7 +916,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       de lectura); 36 y 37, con prueba obligatoria.
       Estado: 🟨 **PR pendiente de unir a `main`.** Commits de la entrega: `712d9f0` (pruebas protegidas, en rojo) hasta
       `4718dfa`, más el de documentación y cierre. Ronda 1 del ataque (19/12/2026, [`rondas.md`](030-caja-por-turnos/rondas.md)):
-      sin fallas críticas ni altas. Al unir el PR, la 030 se marca ✅.
+      sin fallas críticas ni altas. Unida a `main` (PR #65, 19/12/2026).
       - **Deuda de la 030b** (no abre ronda, D-31):
         - **F1 (media, viene de la 030a).** Si antes de la 030 S1 cerró una caja de S2, y esa caja se reabrió y quedó
           abierta, S1 sigue viéndola en la lista, el detalle, el PDF y el resumen, con sus cobros en vivo. La causa es que la

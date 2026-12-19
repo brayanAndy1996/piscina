@@ -612,7 +612,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** la reserva de prioridad de M+1 que queda apartada para un alumno que cambió de nivel (F1, media). Está en la nota de la 029 de `specs/backlog.md`.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 029» en la guía local.
 
-**030a · Caja de cada persona** está construida y unida a `main` (PR #64, 19/12/2026). La 030 se marca ✅ al unir la 030b.
+**030a · Caja de cada persona** está construida y unida a `main` (PR #64, 19/12/2026). La 030b también está unida (PR #65), así que la 030 está completa.
 Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
 - **Una caja por persona:** cada persona con permiso de caja (la secretaria o el administrador) abre **su propia caja**, con
@@ -641,10 +641,10 @@ Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas crít
   `npm run db:preparar`. `npm ci` no hace falta: no hay paquetes ni variables nuevos.
 - **Datos de ejemplo:** la semilla de `delfines` deja la caja de la secretaria del 2 de noviembre cerrada, y una caja cerrada
   de hoy del administrador con el ajuste de S/ 20.00 que la corrige. La semilla no deja ninguna caja abierta.
-- **Lo que todavía no trae:** el resumen del día («Cajas del día») y el filtro por persona del historial, que son la 030b y se describen abajo.
+- **Lo que trae la 030b:** el resumen del día («Cajas del día») y el filtro por persona del historial, que se describen abajo.
 - **Cómo probarlo en tu PC:** sigue «Probar la caja del día» y «Probar dos cajas a la vez» en la guía local.
 
-**030b · Resumen del día** está construida, en PR (pendiente de unirse a `main`; al unirla, la 030 se marca ✅). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Trae:
+**030b · Resumen del día** está construida y unida a `main` (PR #65, 19/12/2026). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Trae:
 
 - **Cajas del día:** `/panel/cajas/dia`, en el menú con «Cajas del día», para quien ve los reportes financieros. Eliges el día (hoy, por defecto) y ves una fila por caja: quién la abrió, su horario, el efectivo, el Yape y la transferencia esperados, lo contado y la diferencia, y una fila de totales. Cada caja cuenta en el día en que se abrió, aunque se haya cerrado después.
 - **Alcance:** el administrador ve todas las cajas del día, y la secretaria, solo las que abrió o cerró. El historial y el resumen usan la misma regla (`backend/src/modulos/caja/alcance.ts`).
