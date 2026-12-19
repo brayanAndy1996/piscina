@@ -2,6 +2,8 @@
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: el trigger BEFORE
 // `matricula_clases_solo_matricula_abierta` responde 23514 antes que la RLS (42501) y la llave foránea (23503) cuando la matrícula de la fila no existe o la sesión no la ve;
 // solo cambia el código esperado de esas filas (siguen rechazadas y no queda nada escrito).
+// A4 de 031-inscripcion-anticipada, aprobado por Bryan el 19/12/2026: el trigger BEFORE `matricula_clases_clase_vigente` (criterio 1 de la 031) cierra por defecto con 23514
+// cuando no ve la clase, así que la fila con el clase_id de B puede rechazarse con 23514 en vez de 23503; sigue rechazada y no queda nada escrito.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type AcademiaDePrueba, crearAcademiaDePrueba } from '../../utilidades/academias';
 import { ejecutarComo, limpiarBase } from '../../utilidades/base-datos';
@@ -269,14 +271,16 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la inscripción',
     );
 
     it.each(['propietario', 'app'] as const)(
-      'criterio 3: una fila de matricula_clases de A con el clase_id de una clase de B falla con 23503 (%s)',
+      'criterio 3: una fila de matricula_clases de A con el clase_id de una clase de B falla con 23503 o 23514 (%s)',
       async (rol) => {
-        await expect(
-          insertarFila(rol, 'matricula_clases', A.academia.id, {
-            matricula_id: A.cliente.matriculaId,
-            clase_id: B.claseId,
-          }),
-        ).rejects.toMatchObject({ code: '23503' });
+        const error: unknown = await insertarFila(rol, 'matricula_clases', A.academia.id, {
+          matricula_id: A.cliente.matriculaId,
+          clase_id: B.claseId,
+        }).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(['23503', '23514']).toContain((error as { code?: string } | null)?.code);
 
         expect((await leerMatriculaClases(A.academia.id)).length).toBe(1);
       },
