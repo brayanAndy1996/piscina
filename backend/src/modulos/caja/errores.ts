@@ -20,7 +20,7 @@ export function cajaYaAbierta(cajaId?: string, fecha?: string): ErrorNegocio {
   return new ErrorNegocio(
     409,
     'CAJA_YA_ABIERTA',
-    'Ya hay una caja abierta. Úsala o ciérrala antes de abrir otra.',
+    'Ya tienes una caja abierta. Úsala o ciérrala antes de abrir otra.',
     detallesDeCaja(cajaId, fecha),
   );
 }
@@ -29,22 +29,30 @@ export function cajaPendienteDeCierre(cajaId: string, fecha: string): ErrorNegoc
   return new ErrorNegocio(
     409,
     'CAJA_PENDIENTE_DE_CIERRE',
-    `La caja del ${fecha} sigue abierta. Ciérrala antes de abrir la de hoy.`,
+    `Tu caja del ${fecha} sigue abierta. Ciérrala antes de abrir la de hoy.`,
     { cajaId, fecha },
   );
 }
 
-export function cajaDelDiaCerrada(cajaId?: string, fecha?: string): ErrorNegocio {
+/** Una caja cerrada no se reabre (D-39): se abre una nueva y, si hay que corregir algo, el administrador registra un ajuste. */
+export function cajaCerrada(): ErrorNegocio {
   return new ErrorNegocio(
     409,
-    'CAJA_DEL_DIA_CERRADA',
-    'La caja de hoy ya se cerró. Pide al administrador que la reabra para seguir cobrando.',
-    detallesDeCaja(cajaId, fecha),
+    'CAJA_CERRADA',
+    'La caja está cerrada. Abre una caja nueva para seguir; si hay que corregir algo, el administrador registra un ajuste.',
   );
 }
 
-export function cajaCerrada(): ErrorNegocio {
-  return new ErrorNegocio(409, 'CAJA_CERRADA', 'La caja está cerrada. Pide al administrador que la reabra.');
+/**
+ * Del ajuste (spec 030, criterio 26): la caja que se corrige no existe en la academia (o es de otra: la misma respuesta, para no revelar cajas ajenas), no está
+ * cerrada o es la misma donde se registra.
+ */
+export function cajaCorregidaNoValida(): ErrorNegocio {
+  return new ErrorNegocio(
+    409,
+    'CAJA_CORREGIDA_NO_VALIDA',
+    'La caja que quieres corregir no es válida: elige una caja cerrada, distinta de la tuya.',
+  );
 }
 
 export function cajaDeOtroDia(cajaId: string, fecha: string): ErrorNegocio {
@@ -84,17 +92,6 @@ export function cajaCambio(ultimoMovimiento: number): ErrorNegocio {
 
 export function claveYaUsada(): ErrorNegocio {
   return new ErrorNegocio(409, 'CLAVE_YA_USADA', 'Esta operación ya se registró con otros datos.');
-}
-
-export function hayOtraCajaAbierta(cajaId?: string, fecha?: string): ErrorNegocio {
-  return new ErrorNegocio(
-    409,
-    'HAY_OTRA_CAJA_ABIERTA',
-    fecha === undefined
-      ? 'Hay otra caja abierta. Ciérrala antes de reabrir esta.'
-      : `Hay otra caja abierta (la del ${fecha}). Ciérrala antes de reabrir esta.`,
-    detallesDeCaja(cajaId, fecha),
-  );
 }
 
 /** El 400 de un cierre con diferencia y sin observación (criterio 30): sigue al `CAJA_CAMBIO`, así que no sale del esquema. */

@@ -101,6 +101,12 @@ interface FilaDeMovimiento {
   registrado_por_id: string;
   registrado_por_nombres: string;
   registrado_por_apellidos: string;
+  /** Solo en los movimientos `AJUSTE` (spec 030): la caja que corrigen. */
+  corregida_id: string | null;
+  corregida_fecha: string | null;
+  corregida_por_id: string | null;
+  corregida_por_nombres: string | null;
+  corregida_por_apellidos: string | null;
 }
 
 interface FilaDeCierre {
@@ -130,6 +136,19 @@ interface FilaDeCierre {
 const persona = (id: string, nombres: string, apellidos: string): PersonaCaja => ({ id, nombres, apellidos });
 
 function movimientoDeFila(fila: FilaDeMovimiento): MovimientoCaja {
+  // La clave `cajaCorregida` va solo en los ajustes (DT-10): los demás movimientos conservan su forma de siempre.
+  const corregida =
+    fila.corregida_id === null || fila.corregida_fecha === null || fila.corregida_por_id === null
+      ? undefined
+      : {
+          id: fila.corregida_id,
+          fecha: fila.corregida_fecha,
+          abiertaPor: persona(
+            fila.corregida_por_id,
+            fila.corregida_por_nombres ?? '',
+            fila.corregida_por_apellidos ?? '',
+          ),
+        };
   return {
     id: fila.id,
     numero: fila.numero,
@@ -143,6 +162,7 @@ function movimientoDeFila(fila: FilaDeMovimiento): MovimientoCaja {
       fila.alumno_id === null ? null : persona(fila.alumno_id, fila.alumno_nombres ?? '', fila.alumno_apellidos ?? ''),
     registradoPor: persona(fila.registrado_por_id, fila.registrado_por_nombres, fila.registrado_por_apellidos),
     registradoEn: fechaDeBase(fila.registrado_en).toISOString(),
+    ...(corregida === undefined ? {} : { cajaCorregida: corregida }),
   };
 }
 
@@ -206,10 +226,14 @@ export async function leerCaja(tx: TransaccionAcademia, cajaId: string, ahora: D
     SELECT m.id::text AS id, m.numero, m.tipo::text AS tipo, m.concepto::text AS concepto, m.metodo::text AS metodo,
            m.monto::text AS monto, m.descripcion, m.comprobante, m.registrado_en,
            a.id::text AS alumno_id, a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos,
-           r.id::text AS registrado_por_id, r.nombres AS registrado_por_nombres, r.apellidos AS registrado_por_apellidos
+           r.id::text AS registrado_por_id, r.nombres AS registrado_por_nombres, r.apellidos AS registrado_por_apellidos,
+           cc.id::text AS corregida_id, cc.fecha::text AS corregida_fecha, cu.id::text AS corregida_por_id,
+           cu.nombres AS corregida_por_nombres, cu.apellidos AS corregida_por_apellidos
       FROM movimientos_caja m
       LEFT JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
       JOIN usuarios r ON r.academia_id = m.academia_id AND r.id = m.registrado_por
+      LEFT JOIN cajas cc ON cc.academia_id = m.academia_id AND cc.id = m.caja_corregida_id
+      LEFT JOIN usuarios cu ON cu.academia_id = cc.academia_id AND cu.id = cc.abierta_por
      WHERE m.academia_id = ${tx.academiaId}::uuid AND m.caja_id = ${cajaId}::uuid
      ORDER BY m.numero`;
 

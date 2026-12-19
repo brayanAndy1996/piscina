@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   AbrirCaja,
   CerrarCaja,
-  ReabrirCaja,
+  RegistrarAjuste,
   RegistrarEgreso,
   RespuestaCaja,
   RespuestaCajaActual,
@@ -11,7 +11,6 @@ import type {
 import { PinoLogger } from 'nestjs-pino';
 import { aDecimal, aTextoMonto, montosIguales } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
-import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import {
   BaseDatos,
   errorParaRegistro,
@@ -24,43 +23,43 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
+import { alcanceDeCajas } from './alcance';
 import { esCierreTardio } from './dominio/dia';
 import { calcularDiferencia } from './dominio/esperado';
 import {
   cajaCambio,
   cajaCerrada,
-  cajaDelDiaCerrada,
   cajaPendienteDeCierre,
   cajaYaAbierta,
   claveYaUsada,
-  hayOtraCajaAbierta,
   noEncontrado,
   observacionObligatoria,
 } from './errores';
 import { leerCaja, leerResumen } from './lectura';
-import { bloquearCaja, registrarEgresoEnCaja } from './movimientos';
+import { bloquearCaja, registrarAjusteEnCaja, registrarEgresoEnCaja } from './movimientos';
 
 /** Los choques de los índices únicos que la apertura traduce a su 409 (regla «El 409 de un choque» de 004). */
-const RESTRICCION_UNA_ABIERTA = 'cajas_una_abierta_por_academia';
-const RESTRICCION_UNA_POR_DIA = 'cajas_academia_id_fecha_key';
+const RESTRICCION_UNA_ABIERTA = 'cajas_una_abierta_por_usuario';
 const RESTRICCION_CLAVE_DE_CAJA = 'cajas_academia_id_clave_idempotencia_key';
 const RESTRICCION_CLAVE_DE_EGRESO = 'movimientos_caja_academia_id_clave_idempotencia_key';
 const RESTRICCION_CLAVE_DE_CIERRE = 'cierres_caja_academia_id_clave_idempotencia_key';
 const RESTRICCION_UN_CIERRE_VIGENTE = 'cierres_caja_un_vigente_por_caja';
 
 /**
- * El bloqueo consultivo `'caja:' || academia_id`, el segundo en el orden de bloqueos (después del actor, antes de la fila de la caja): ordena
- * la apertura y la reapertura, las dos operaciones que pueden dejar una caja abierta. Un solo sitio para que el orden no se desvíe.
+ * El bloqueo consultivo `'caja:' || academia_id || ':' || usuario_id`, el segundo en el orden de bloqueos (después del actor, antes de la fila de la
+ * caja): ordena las aperturas de una misma persona y decide sus 409 en un orden fijo. Ya no hay un bloqueo de toda la academia (spec 030, DT-1): dos
+ * personas abren a la vez sin esperarse; la garantía de una sola caja abierta por persona sigue en el índice único parcial.
  */
-async function bloquearCajasDeLaAcademia(tx: TransaccionAcademia): Promise<void> {
+async function bloquearAperturaDeLaPersona(tx: TransaccionAcademia, usuarioId: string): Promise<void> {
   await tx.cliente.$executeRaw`
-    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`caja:${tx.academiaId}`}::text, 0))`;
+    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`caja:${tx.academiaId}:${usuarioId}`}::text, 0))`;
 }
 
 interface FilaDeCaja {
   id: string;
   fecha: string;
   monto_inicial: string;
+  abierta_por: string;
 }
 
 /** Resultado de la apertura: la caja y si se creó ahora (201) o ya existía con esa clave (200). */
@@ -76,13 +75,13 @@ export interface ResultadoDeEgreso {
 }
 
 /**
- * La caja del día (spec 006a; HU-25 a HU-27, RN-17, RN-22; D-04, D-23). Todo corre con `conAcademia(<academia de la sesión>, …)`: la academia
- * nunca viene de la dirección, la consulta ni el cuerpo. Cada escritura va en una sola transacción, con este orden de bloqueos (el de la
- * 007: la caja, al final):
+ * La caja de cada persona (spec 006a y 030; HU-25 a HU-27, RN-17, RN-22; D-04, D-23, D-39). Todo corre con `conAcademia(<academia de la sesión>, …)`: la
+ * academia nunca viene de la dirección, la consulta ni el cuerpo. Cada persona abre, usa y cierra la suya; puede haber varias abiertas a la vez, una por
+ * persona. Cada escritura va en una sola transacción, con este orden de bloqueos (el de la 007: la caja, al final):
  * 1. `bloquearActorVigente`, primera sentencia (DT-5 de 002);
- * 2. solo la apertura y la reapertura: el bloqueo consultivo `'caja:' || academia_id`, que ordena las dos operaciones que pueden dejar una caja
- *    abierta y decide los 409 de la apertura en un orden fijo;
- * 3. la fila de la caja con `FOR UPDATE` (egreso, cierre y reapertura);
+ * 2. solo la apertura: el bloqueo consultivo `'caja:' || academia_id || ':' || usuario_id`, que ordena las aperturas de una misma persona y decide los 409
+ *    de la apertura en un orden fijo;
+ * 3. la fila de la caja con `FOR UPDATE` (egreso, ajuste y cierre; solo la de quien opera, salvo el cierre del administrador, P1);
  * 4. escrituras y auditoría. Ninguna transacción de esta historia bloquea `alumnos`, `solicitudes_inscripcion`, `matriculas` ni `clases`.
  *
  * Los 23505 que lleguen igual (una escritura fuera del bloqueo) se traducen por el nombre de la restricción después del `ROLLBACK`: nunca un
@@ -99,17 +98,18 @@ export class CajasService {
   }
 
   /**
-   * `GET /api/cajas/actual` (criterio 28): la caja `ABIERTA` de la academia (de hoy o de otro día); si no hay, la de hoy ya cerrada; si
-   * tampoco, `null`. Lectura sin bloqueos, sin escritura y sin auditoría.
+   * `GET /api/cajas/actual` (criterio 14 de 030; antes, 28 de 006): la caja `ABIERTA` de quien pide (de hoy o de otro día); si no tiene, su caja de hoy
+   * cerrada más reciente (mayor `abierta_en`); si tampoco, `null`. Nunca la de otra persona. Lectura sin bloqueos, sin escritura y sin auditoría.
    */
-  async actual(academiaId: string): Promise<RespuestaCajaActual> {
+  async actual(sesion: SesionVerificada): Promise<RespuestaCajaActual> {
     const ahora = this.reloj.ahora();
     const hoy = hoyEnLima(ahora);
-    const caja = await this.baseDatos.conAcademia(academiaId, async (tx) => {
+    const caja = await this.baseDatos.conAcademia(sesion.usuario.academiaId, async (tx) => {
       const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
         SELECT id::text AS id FROM cajas
-         WHERE academia_id = ${tx.academiaId}::uuid AND (estado = 'ABIERTA'::estado_caja OR fecha = ${hoy}::date)
-         ORDER BY CASE WHEN estado = 'ABIERTA'::estado_caja THEN 0 ELSE 1 END
+         WHERE academia_id = ${tx.academiaId}::uuid AND abierta_por = ${sesion.usuario.id}::uuid
+           AND (estado = 'ABIERTA'::estado_caja OR fecha = ${hoy}::date)
+         ORDER BY CASE WHEN estado = 'ABIERTA'::estado_caja THEN 0 ELSE 1 END, abierta_en DESC
          LIMIT 1`;
       const fila = filas[0];
       return fila ? leerCaja(tx, fila.id, ahora) : null;
@@ -118,8 +118,9 @@ export class CajasService {
   }
 
   /**
-   * `POST /api/cajas` (criterios 10 a 16): abre la caja de hoy. Orden de los errores: `CLAVE_YA_USADA` (o el 200 de la clave repetida) →
-   * `CAJA_YA_ABIERTA` → `CAJA_PENDIENTE_DE_CIERRE` → `CAJA_DEL_DIA_CERRADA`. La fecha sale del reloj en America/Lima, nunca del cliente.
+   * `POST /api/cajas` (criterios 10 a 13 de 030): abre la caja de hoy de quien pide. Orden de los errores: `CLAVE_YA_USADA` (o el 200 de la clave repetida
+   * de la misma persona) → `CAJA_YA_ABIERTA` / `CAJA_PENDIENTE_DE_CIERRE` (solo mirando la caja abierta de esa persona). La fecha sale del reloj en
+   * America/Lima, nunca del cliente.
    */
   async abrir(sesion: SesionVerificada, datos: AbrirCaja, ip: string | null): Promise<ResultadoDeApertura> {
     const academiaId = sesion.usuario.academiaId;
@@ -131,10 +132,10 @@ export class CajasService {
         try {
           return await this.abrirEnTransaccion(sesion, datos, ip);
         } catch (otro) {
-          throw await this.traducirChoque(otro, academiaId, 'apertura');
+          throw await this.traducirChoque(otro, academiaId, 'apertura', sesion.usuario.id);
         }
       }
-      throw await this.traducirChoque(error, academiaId, 'apertura');
+      throw await this.traducirChoque(error, academiaId, 'apertura', sesion.usuario.id);
     }
   }
 
@@ -150,36 +151,34 @@ export class CajasService {
         { id: actor.id, versionToken: actor.versionToken },
         { registro: this.registro, ip },
       );
-      await bloquearCajasDeLaAcademia(tx);
+      await bloquearAperturaDeLaPersona(tx, actor.id);
       const ahora = this.reloj.ahora();
       const hoy = hoyEnLima(ahora);
 
       const conLaClave = await tx.cliente.$queryRaw<FilaDeCaja[]>`
-        SELECT id::text AS id, fecha::text AS fecha, monto_inicial::text AS monto_inicial FROM cajas
+        SELECT id::text AS id, fecha::text AS fecha, monto_inicial::text AS monto_inicial, abierta_por::text AS abierta_por FROM cajas
          WHERE academia_id = ${tx.academiaId}::uuid AND clave_idempotencia = ${datos.claveIdempotencia}::uuid`;
       const repetida = conLaClave[0];
       if (repetida) {
-        if (!montosIguales(repetida.monto_inicial, datos.montoInicial)) throw claveYaUsada();
+        // La clave es de la caja de quien la abrió: otra persona con la misma clave no recibe esa caja (criterio 13).
+        if (repetida.abierta_por !== actor.id || !montosIguales(repetida.monto_inicial, datos.montoInicial)) {
+          throw claveYaUsada();
+        }
         const caja = await leerCaja(tx, repetida.id, ahora);
         if (!caja) throw noEncontrado();
         return { caja, creada: false };
       }
 
+      // Solo cuenta la caja abierta de esta persona: las de las demás nunca impiden abrir (criterio 11).
       const abiertas = await tx.cliente.$queryRaw<FilaDeCaja[]>`
-        SELECT id::text AS id, fecha::text AS fecha, monto_inicial::text AS monto_inicial FROM cajas
-         WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'ABIERTA'::estado_caja`;
+        SELECT id::text AS id, fecha::text AS fecha, monto_inicial::text AS monto_inicial, abierta_por::text AS abierta_por FROM cajas
+         WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'ABIERTA'::estado_caja AND abierta_por = ${actor.id}::uuid`;
       const abierta = abiertas[0];
       if (abierta) {
         throw abierta.fecha === hoy
           ? cajaYaAbierta(abierta.id, abierta.fecha)
           : cajaPendienteDeCierre(abierta.id, abierta.fecha);
       }
-
-      const delDia = await tx.cliente.$queryRaw<FilaDeCaja[]>`
-        SELECT id::text AS id, fecha::text AS fecha, monto_inicial::text AS monto_inicial FROM cajas
-         WHERE academia_id = ${tx.academiaId}::uuid AND fecha = ${hoy}::date`;
-      const cerradaDeHoy = delDia[0];
-      if (cerradaDeHoy) throw cajaDelDiaCerrada(cerradaDeHoy.id, cerradaDeHoy.fecha);
 
       const montoInicial = aTextoMonto(aDecimal(datos.montoInicial));
       const creadas = await tx.cliente.$queryRaw<{ id: string }[]>`
@@ -243,14 +242,15 @@ export class CajasService {
         return { respuesta: { movimiento, caja }, creado: !registrado.repetido };
       });
     } catch (error) {
-      throw await this.traducirChoque(error, actor.academiaId, 'egreso');
+      throw await this.traducirChoque(error, actor.academiaId, 'egreso', actor.id);
     }
   }
 
   /**
-   * `POST /api/cajas/{id}/cierre` (criterios 29 a 34): calcula el resumen con los movimientos de la caja (ya bloqueada), crea el cierre con la
-   * foto de lo calculado, pasa la caja a `CERRADA` y audita, todo en una transacción. Orden de los errores: 404 → `CLAVE_YA_USADA` (o el 200
-   * de la clave repetida, aunque la caja se haya reabierto) → `CAJA_CERRADA` → `CAJA_CAMBIO` → 400 `observacion`.
+   * `POST /api/cajas/{id}/cierre` (criterios 29 a 34 de 006; 23 y 24 de 030): calcula el resumen con los movimientos de la caja (ya bloqueada), crea el
+   * cierre con la foto de lo calculado, pasa la caja a `CERRADA` y audita, todo en una transacción. Cada persona cierra solo la suya; quien ve todas las cajas
+   * (`VER_REPORTES_FINANCIEROS` en `TODO`: el administrador, P1) puede cerrar la caja abierta de otra persona, contando el efectivo. Orden de los errores: 404
+   * (no existe, es de otra academia o es de otra persona) → `CLAVE_YA_USADA` (o el 200 de la clave repetida) → `CAJA_CERRADA` → `CAJA_CAMBIO` → 400 `observacion`.
    */
   async cerrar(
     sesion: SesionVerificada,
@@ -261,13 +261,18 @@ export class CajasService {
     const actor = actorDeSesion(sesion);
     try {
       return await this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
-        await bloquearActorVigente(
+        const { actor: filaDelActor } = await bloquearActorVigente(
           tx,
           { id: actor.id, versionToken: actor.versionToken },
           { registro: this.registro, ip },
         );
         const ahora = this.reloj.ahora();
-        const caja = await bloquearCaja(tx, idPedido);
+        // La caja de otra persona es como una inexistente (DT-6), salvo para quien ve todas las cajas (decide la matriz de permisos, no el nombre del rol).
+        const caja = await bloquearCaja(
+          tx,
+          idPedido,
+          alcanceDeCajas(filaDelActor.rol) === 'TODO' ? undefined : actor.id,
+        );
         if (!caja) throw noEncontrado();
 
         const previos = await tx.cliente.$queryRaw<{ caja_id: string; monto_declarado: string }[]>`
@@ -332,21 +337,21 @@ export class CajasService {
         return this.respuestaDeCaja(tx, caja.id, ahora);
       });
     } catch (error) {
-      throw await this.traducirChoque(error, actor.academiaId, 'cierre');
+      throw await this.traducirChoque(error, actor.academiaId, 'cierre', actor.id);
     }
   }
 
   /**
-   * `POST /api/cajas/{id}/reapertura` (criterios 35 y 36; solo el administrador, `REABRIR_CAJA`): el cierre vigente guarda quién, cuándo y el
-   * motivo, y la caja pasa a `ABIERTA`. Orden: 404 → 200 si ya está abierta (sin escribir ni auditar) → 409 `HAY_OTRA_CAJA_ABIERTA`. Toma
-   * el bloqueo consultivo de la academia antes que la fila de la caja, como la apertura, para que nunca queden dos cajas abiertas.
+   * `POST /api/cajas/{id}/ajustes` (criterios 25 a 29 de 030; solo el administrador, `AJUSTAR_CAJA`): `registrarAjusteEnCaja` en la caja de la dirección (la
+   * abierta de hoy de quien pide) y, después, la caja como está ahora con el movimiento. El `{id}` lo valida la transacción después de `bloquearActorVigente`:
+   * un id que no es UUID, de otra academia o de otra persona responde el mismo 404 que uno inexistente. 201 con el ajuste nuevo; 200 si repite la clave.
    */
-  async reabrir(
+  async registrarAjuste(
     sesion: SesionVerificada,
     idPedido: string,
-    datos: ReabrirCaja,
+    datos: RegistrarAjuste,
     ip: string | null,
-  ): Promise<RespuestaCaja> {
+  ): Promise<ResultadoDeEgreso> {
     const actor = actorDeSesion(sesion);
     try {
       return await this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
@@ -355,58 +360,28 @@ export class CajasService {
           { id: actor.id, versionToken: actor.versionToken },
           { registro: this.registro, ip },
         );
-        if (!PATRON_UUID.test(idPedido)) throw noEncontrado();
-        await bloquearCajasDeLaAcademia(tx);
         const ahora = this.reloj.ahora();
-        const caja = await bloquearCaja(tx, idPedido);
-        if (!caja) throw noEncontrado();
-        if (caja.estado === 'ABIERTA') return this.respuestaDeCaja(tx, caja.id, ahora);
-
-        const otras = await tx.cliente.$queryRaw<{ id: string; fecha: string }[]>`
-          SELECT id::text AS id, fecha::text AS fecha FROM cajas
-           WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'ABIERTA'::estado_caja AND id <> ${caja.id}::uuid`;
-        const otra = otras[0];
-        if (otra) throw hayOtraCajaAbierta(otra.id, otra.fecha);
-
-        // `reabierto_en` nunca precede a `cerrado_en` (CHECK `cierres_caja_reapertura_posterior`): con el reloj de otra instancia unos
-        // milisegundos atrás, o tras un ajuste de la hora del servidor, se toma el instante del cierre en lugar de fallar con un 500.
-        const reabiertos = await tx.cliente.$queryRaw<
-          { numero: number; monto_declarado: string; diferencia: string; reabierto_en: Date }[]
-        >`
-          UPDATE cierres_caja
-             SET reabierto_por = ${actor.id}::uuid, reabierto_en = GREATEST(${ahora}::timestamptz, cerrado_en),
-                 motivo_reapertura = ${datos.motivo}
-           WHERE academia_id = ${tx.academiaId}::uuid AND caja_id = ${caja.id}::uuid AND reabierto_en IS NULL
-          RETURNING numero::int AS numero, monto_declarado::text AS monto_declarado, diferencia::text AS diferencia,
-                    reabierto_en`;
-        const cierre = reabiertos[0];
-        // Una caja `CERRADA` tiene siempre un cierre vigente (lo garantizan el cierre y las pruebas): si no lo tiene, algo escribió fuera del servicio.
-        if (!cierre) throw new Error('La caja cerrada no tiene un cierre vigente que reabrir.');
-        // La misma hora que quedó en `reabierto_en` (la de `ahora`, o la del cierre si el `GREATEST` la subió) para la caja y la auditoría.
-        const reabiertoEn = cierre.reabierto_en;
-        await tx.cliente.$executeRaw`
-          UPDATE cajas SET estado = 'ABIERTA'::estado_caja, actualizado_en = ${reabiertoEn}::timestamptz
-           WHERE academia_id = ${tx.academiaId}::uuid AND id = ${caja.id}::uuid`;
-        await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, reabiertoEn, {
-          actorTipo: 'USUARIO',
-          actorId: actor.id,
-          accion: 'CAJA_REABIERTA',
-          entidad: 'caja',
-          entidadId: caja.id,
-          motivo: datos.motivo,
-          datosAntes: {
-            estado: 'CERRADA',
-            numeroCierre: cierre.numero,
-            montoDeclarado: aTextoMonto(cierre.monto_declarado),
-            diferencia: aTextoMonto(cierre.diferencia),
+        const registrado = await registrarAjusteEnCaja(
+          tx,
+          {
+            cajaId: idPedido,
+            claveIdempotencia: datos.claveIdempotencia,
+            tipo: datos.tipo,
+            monto: aDecimal(datos.monto),
+            motivo: datos.motivo,
+            cajaCorregidaId: datos.cajaCorregidaId,
+            usuarioId: actor.id,
+            ip,
           },
-          datosDespues: { estado: 'ABIERTA' },
-          ip,
-        });
-        return this.respuestaDeCaja(tx, caja.id, ahora);
+          ahora,
+        );
+        const caja = await leerCaja(tx, registrado.cajaId, ahora);
+        const movimiento = caja?.movimientos.find((candidato) => candidato.id === registrado.id);
+        if (!caja || !movimiento) throw noEncontrado();
+        return { respuesta: { movimiento, caja }, creado: !registrado.repetido };
       });
     } catch (error) {
-      throw await this.traducirChoque(error, actor.academiaId, 'reapertura');
+      throw await this.traducirChoque(error, actor.academiaId, 'ajuste', actor.id);
     }
   }
 
@@ -424,7 +399,8 @@ export class CajasService {
   private async traducirChoque(
     error: unknown,
     academiaId: string,
-    operacion: 'apertura' | 'egreso' | 'cierre' | 'reapertura',
+    operacion: 'apertura' | 'egreso' | 'ajuste' | 'cierre',
+    usuarioId: string,
   ): Promise<unknown> {
     const restriccion = restriccionDeUnicidadViolada(error);
     if (restriccion === null) return error;
@@ -436,16 +412,15 @@ export class CajasService {
       case RESTRICCION_UN_CIERRE_VIGENTE:
         return cajaCerrada();
       case RESTRICCION_UNA_ABIERTA: {
-        const abierta = await this.cajaDeLaRestriccion(academiaId, sql`estado = 'ABIERTA'::estado_caja`);
-        if (operacion === 'reapertura') return hayOtraCajaAbierta(abierta?.id, abierta?.fecha);
-        if (abierta !== null && abierta.fecha !== hoyEnLima(this.reloj.ahora())) {
+        // La caja abierta de esta persona (solo de quien pide): nunca la de otra.
+        const abierta = await this.cajaDeLaRestriccion(
+          academiaId,
+          sql`estado = 'ABIERTA'::estado_caja AND abierta_por = ${usuarioId}::uuid`,
+        );
+        if (operacion === 'apertura' && abierta !== null && abierta.fecha !== hoyEnLima(this.reloj.ahora())) {
           return cajaPendienteDeCierre(abierta.id, abierta.fecha);
         }
         return cajaYaAbierta(abierta?.id, abierta?.fecha);
-      }
-      case RESTRICCION_UNA_POR_DIA: {
-        const delDia = await this.cajaDeLaRestriccion(academiaId, sql`fecha = ${hoyEnLima(this.reloj.ahora())}::date`);
-        return cajaDelDiaCerrada(delDia?.id, delDia?.fecha);
       }
       default:
         return error;

@@ -67,6 +67,7 @@ const NOMBRE_DE_CONCEPTO: Readonly<Record<MovimientoCaja['concepto'], string>> =
   CLASE_PARTICULAR: 'Clase particular',
   EGRESO_MENOR: 'Egreso menor',
   PAGO_ENTRENADOR: 'Pago a entrenador',
+  AJUSTE: 'Ajuste',
 };
 
 const NOMBRE_DE_METODO: Readonly<Record<MetodoPago, string>> = {
@@ -143,17 +144,30 @@ function textoDeDiferencia(diferencia: string, resultado: ResultadoCierre): stri
   return `${negativa ? '-' : ''}${formatearSoles(sinSigno)} (${NOMBRE_DE_RESULTADO[resultado]})`;
 }
 
-/** Las celdas de un movimiento, en el orden de `COLUMNAS` (PQ10). */
+/** `AAAA-MM-DD` como `DD/MM/AAAA` (la fecha de una caja ya es de Lima: sin zona horaria de por medio). */
+function fechaDeCaja(fecha: string): string {
+  const [anio, mes, dia] = fecha.split('-');
+  return `${dia ?? ''}/${mes ?? ''}/${anio ?? ''}`;
+}
+
+/** Las celdas de un movimiento, en el orden de `COLUMNAS` (PQ10). Un ajuste (030) lista su motivo y la caja que corrige, ingreso o egreso. */
 function celdasDeMovimiento(movimiento: MovimientoCaja): string[] {
   const esIngreso = movimiento.tipo === 'INGRESO';
-  const conceptoODescripcion = esIngreso
-    ? NOMBRE_DE_CONCEPTO[movimiento.concepto]
-    : (movimiento.descripcion ?? NOMBRE_DE_CONCEPTO[movimiento.concepto]);
-  const alumnoOComprobante = esIngreso
-    ? movimiento.alumno === null
+  const esAjuste = movimiento.concepto === 'AJUSTE';
+  const conceptoODescripcion = esAjuste
+    ? `${NOMBRE_DE_CONCEPTO.AJUSTE}: ${movimiento.descripcion ?? ''}`
+    : esIngreso
+      ? NOMBRE_DE_CONCEPTO[movimiento.concepto]
+      : (movimiento.descripcion ?? NOMBRE_DE_CONCEPTO[movimiento.concepto]);
+  const alumnoOComprobante = esAjuste
+    ? movimiento.cajaCorregida === undefined
       ? ''
-      : nombreCompleto(movimiento.alumno)
-    : (movimiento.comprobante ?? 'Sin comprobante');
+      : `Corrige la caja del ${fechaDeCaja(movimiento.cajaCorregida.fecha)} de ${nombreCompleto(movimiento.cajaCorregida.abiertaPor)}`
+    : esIngreso
+      ? movimiento.alumno === null
+        ? ''
+        : nombreCompleto(movimiento.alumno)
+      : (movimiento.comprobante ?? 'Sin comprobante');
   return [
     String(movimiento.numero),
     horaEnLima(new Date(movimiento.registradoEn)),
