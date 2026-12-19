@@ -224,7 +224,7 @@ describe('inicio del panel (criterio 37)', () => {
   it.each(['ADMIN', 'SECRETARIA'] as const)('%s ve "Caja", que lleva a /panel/caja', async (rol) => {
     simularApi({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol) }) });
     mostrar('/panel');
-    const enlace = await screen.findByRole('link', { name: /^Caja/ });
+    const enlace = await screen.findByRole('link', { name: /^Caja$/ });
     expect(enlace).toHaveAttribute('href', '/panel/caja');
   });
 
@@ -232,13 +232,13 @@ describe('inicio del panel (criterio 37)', () => {
     simularApi({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol) }) });
     mostrar('/panel');
     expect(await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Caja/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Caja$/ })).not.toBeInTheDocument();
   });
 
   it('desde el inicio se llega a la caja', async () => {
     servidor(null);
     mostrar('/panel');
-    await userEvent.setup().click(await screen.findByRole('link', { name: /^Caja/ }));
+    await userEvent.setup().click(await screen.findByRole('link', { name: /^Caja$/ }));
     expect(await estaPagina()).toBeInTheDocument();
   });
 });

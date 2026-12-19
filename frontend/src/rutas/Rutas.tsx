@@ -4,6 +4,7 @@ import { PaginaCarnetAlumno } from '../modulos/alumnos/PaginaCarnetAlumno';
 import { PaginaAlumnos } from '../modulos/alumnos/PaginaAlumnos';
 import { PaginaAsistencia } from '../modulos/asistencia/PaginaAsistencia';
 import { PaginaCaja } from '../modulos/caja/PaginaCaja';
+import { PaginaCajasDelDia } from '../modulos/caja/PaginaCajasDelDia';
 import { PaginaHistorialCajas } from '../modulos/caja/PaginaHistorialCajas';
 import { PaginaMiCarnet } from '../modulos/carnet/PaginaMiCarnet';
 import { DetalleCierre } from '../modulos/cierres/DetalleCierre';
@@ -67,6 +68,7 @@ export function Rutas() {
         <Route path="/panel/mis-pagos" element={<PaginaMisPagos />} />
         <Route path="/panel/caja" element={<PaginaCaja />} />
         <Route path="/panel/cajas" element={<PaginaHistorialCajas />} />
+        <Route path="/panel/cajas/dia" element={<PaginaCajasDelDia />} />
         <Route path="/panel/cajas/:id" element={<DetalleCaja />} />
         <Route path="/panel/alumnos" element={<PaginaAlumnos />} />
         <Route path="/panel/alumnos/:id" element={<PaginaCarnetAlumno />} />

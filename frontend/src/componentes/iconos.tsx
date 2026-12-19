@@ -29,6 +29,7 @@ export {
   Medal,
   Menu,
   Percent,
+  Receipt,
   ScanLine,
   Settings,
   TrendingUp,

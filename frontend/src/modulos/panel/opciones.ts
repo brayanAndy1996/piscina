@@ -16,6 +16,7 @@ import {
   Layers,
   Medal,
   Percent,
+  Receipt,
   ScanLine,
   Settings,
   TrendingUp,
@@ -187,6 +188,13 @@ export const OPCIONES: readonly Opcion[] = [
     etiquetaCorta: 'Historial',
     icono: History,
     ruta: () => '/panel/cajas',
+  },
+  {
+    permiso: 'VER_REPORTES_FINANCIEROS',
+    texto: 'Cajas del día',
+    etiquetaCorta: 'Cajas del día',
+    icono: Receipt,
+    ruta: () => '/panel/cajas/dia',
   },
   {
     permiso: 'GESTIONAR_USUARIOS',
