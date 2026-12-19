@@ -1,3 +1,4 @@
+// spec: 030-caja-por-turnos (pruebas protegidas)
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';

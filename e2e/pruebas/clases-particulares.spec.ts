@@ -1,5 +1,6 @@
 // spec: 016-clases-particulares (pruebas protegidas)
 // A5 aprobado por Bryan el 04/12/2026: las pestañas incluyen «Por registrar» (criterio 40).
+// Actualizada por la 030 (criterio 32): el aviso de cobro dice «tu caja».
 // A6 aprobado por Bryan el 04/12/2026: el paso del entrenador no depende de la hora.
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
@@ -123,7 +124,7 @@ test('el administrador crea y autoriza una clase particular, la secretaria la co
   await expect(dialogoDeCobro).toContainText('Total a cobrar');
   await expect(dialogoDeCobro).toContainText('S/ 50.00');
   await expect(dialogoDeCobro).toContainText(`${horario} · Entrenador ${entrenador}`);
-  await expect(dialogoDeCobro).toContainText('Abre la caja antes de cobrar.');
+  await expect(dialogoDeCobro).toContainText('Abre tu caja antes de cobrar.');
   await expect(dialogoDeCobro.getByRole('button', { name: 'Cobrar S/ 50.00' })).toBeDisabled();
 
   // Abre la caja del día y vuelve a cobrar.
@@ -135,7 +136,7 @@ test('el administrador crea y autoriza una clase particular, la secretaria la co
   await secretaria.goto('/panel/clases-particulares');
   await botonDeCobro.click();
   await expect(dialogoDeCobro).toContainText('S/ 50.00');
-  await expect(dialogoDeCobro).not.toContainText('Abre la caja antes de cobrar.');
+  await expect(dialogoDeCobro).not.toContainText('Abre tu caja antes de cobrar.');
   await dialogoDeCobro.getByRole('button', { name: 'Cobrar S/ 50.00' }).click();
   const cobroHecho = secretaria.getByRole('dialog', { name: 'Cobro registrado' });
   await expect(cobroHecho).toContainText(`Se cobró S/ 50.00 en efectivo a ${persona}.`);
