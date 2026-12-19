@@ -417,7 +417,7 @@ de la inscripción de M+1), DT-13 (pantalla en `/panel/clases`), DT-14 (una E2E)
 ## Preguntas abiertas
 
 **Resueltas el 18/12/2026:** Bryan aprobó todas las propuestas de esta sección (registradas en D-40). La P0 de la 031 solo confirmaba el síntoma y queda sin respuesta.
-El 19/12/2026 Bryan aprobó además cinco pruebas protegidas A3 (privilegios de `clases` en `rol-app-ronda3` y `privilegios-app`, y las respuestas y la auditoría de crear una clase y del lote), que solo suman las dos columnas de vigencia.
+El 19/12/2026 Bryan aprobó además cinco pruebas protegidas A3 (privilegios de `clases` en `rol-app-ronda3` y `privilegios-app`, y las respuestas y la auditoría de crear una clase y del lote), que solo suman las dos columnas de vigencia. El mismo día aprobó la A4: en `inscripciones/rls-llaves.test.ts` (005), la fila de `matricula_clases` con una clase de otra academia se rechaza con 23503 o 23514, porque el trigger de vigencia cierra por defecto.
 
 Para Bryan, en una sola tanda. Cada una tiene una propuesta; los valores provisionales son las propuestas.
 
