@@ -52,6 +52,7 @@
         <li><a href="#pagos">Verificación de pagos</a></li>
         <li><a href="#caja">Tu caja</a></li>
         <li><a href="#historial-cajas">Historial de cajas</a></li>
+        <li><a href="#cajas-del-dia">Cajas del día</a></li>
       </ul>
 
       <h2>Alumnos</h2>
@@ -109,7 +110,7 @@
               <td><span class="rol admin">Administrador</span></td>
               <td>
                 <a href="#configuracion">Configuración</a>, <a href="#planes">Planes</a> y
-                <a href="#clases">Clases</a>; luego <a href="#caja">Caja</a> y <a href="#historial-cajas">Historial</a>.
+                <a href="#clases">Clases</a>; luego <a href="#caja">Caja</a>, <a href="#historial-cajas">Historial</a> y <a href="#cajas-del-dia">Cajas del día</a>.
               </td>
             </tr>
             <tr>
@@ -562,8 +563,15 @@ docker compose ps</code></pre>
       </tr>
       <tr>
         <td><strong>Caja</strong></td>
-        <td>Una caja ya cerrada del 02/11/2026, con un egreso y un sobrante pequeño. No hay ninguna caja abierta</td>
-        <td><a href="#caja">Caja</a> e <a href="#historial-cajas">Historial</a></td>
+        <td>
+          Dos cajas cerradas; la semilla no deja ninguna abierta. La de la secretaria, del 02/11/2026, con
+          un egreso de S/ 15.50 y un sobrante de S/ 0.50. Y la del administrador, del día en que ejecutaste la semilla, con un
+          ajuste de S/ 20.00 que corrige la de la secretaria. Si ese día el administrador ya tenía una caja abierta, la semilla
+          no agrega la suya.<br />
+          En <strong>Cajas del día</strong>: la de la secretaria aparece con la fecha 02/11/2026, y la del administrador, con la
+          fecha en que la sembraste (hoy, si la sembraste hoy).
+        </td>
+        <td><a href="#caja">Caja</a>, <a href="#historial-cajas">Historial</a> y <a href="#cajas-del-dia">Cajas del día</a></td>
       </tr>
       <tr>
         <td><strong>Clases particulares</strong></td>
@@ -668,8 +676,9 @@ docker compose ps</code></pre>
       <p>Ver <a href="#inscripcion">Inscripción en línea</a> y <a href="#seguimiento">Seguimiento</a>.</p>
     </li>
     <li>
-      <strong>Cierra la caja</strong> contando el efectivo y revisa el historial y su PDF.
-      <p>Ver <a href="#caja">Tu caja</a> y <a href="#historial-cajas">Historial de cajas</a>.</p>
+      <strong>Cierra la caja</strong> contando el efectivo y revisa el historial y su PDF. Luego entra como administrador y
+      abre <strong>Cajas del día</strong> para ver las cajas de hoy con sus totales.
+      <p>Ver <a href="#caja">Tu caja</a>, <a href="#historial-cajas">Historial de cajas</a> y <a href="#cajas-del-dia">Cajas del día</a>.</p>
     </li>
   </ol>
 
@@ -1183,6 +1192,7 @@ npm ci</code></pre>
     <tr><td>Abrir y cerrar la caja (<a href="#caja">Caja</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar un ajuste sobre una caja cerrada (solo administrador)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Reportes de caja e historial (<a href="#historial-cajas">Historial de caja</a>)</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo su caja)</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver las cajas de un día y sus totales (<a href="#cajas-del-dia">Cajas del día</a>)</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo las suyas)</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Cobrar una clase particular (<a href="#clases-particulares">Clases particulares</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Autorizar clases particulares</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar asistencia (<a href="#asistencia">Asistencia</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1267,6 +1277,7 @@ npm ci</code></pre>
     <tr><td>Pagos a entrenadores</td><td>Registrar pagos en efectivo a los entrenadores (desde la caja o por fuera) y anular los hechos por error.</td><td><span class="rol admin">Administrador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Mis pagos</td><td>Ver lo que la academia te pagó: periodo, fecha, concepto y monto.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
+    <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes) y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
@@ -1279,7 +1290,7 @@ npm ci</code></pre>
   <h3>Qué opciones ves según el rol</h3>
   <ul>
     <li><span class="rol admin">Administrador</span>: todas las opciones, salvo las personales: «Mi carnet», «Mi asistencia», «Mi nivel», «Mi horario» y «Mis pagos».</li>
-    <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Cambios de nivel, Asistencia, Nueva inscripción, Caja, Historial de caja y Restablecer contraseña.</li>
+    <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Cambios de nivel, Asistencia, Nueva inscripción, Caja, Historial de caja, Cajas del día y Restablecer contraseña.</li>
     <li><span class="rol entrenador">Entrenador</span>: Mi horario y Mis pagos.</li>
     <li><span class="rol alumno">Alumno / apoderado</span>: Mi carnet, Mi asistencia y Mi nivel. En el inicio, además, su panel de consulta (datos, mensualidad, clases recuperables, progreso, fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>).</li>
   </ul>
@@ -2762,7 +2773,7 @@ npm ci</code></pre>
   <h3>Cerrar la caja de otra persona (solo administrador)</h3>
   <p>Si una persona se fue sin cerrar su caja, el administrador la cierra desde el historial, contando el efectivo.</p>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Menú → Historial de caja</span> y abre el detalle de la caja abierta de esa persona.</li>
+    <li>Entra a <span class="ruta">Menú → Historial de caja</span> (o a <span class="ruta">Menú → Cajas del día</span>, con la fecha de hoy) y abre el detalle de la caja abierta de esa persona.</li>
     <li>Haz clic en <kbd>Cerrar caja</kbd>. Se abre la misma ventana de cierre: cuenta el efectivo, escríbelo y confirma (ver «Cerrar tu caja»).</li>
   </ol>
   <div class="regla"><p>La secretaria cierra solo su caja. Cuando el administrador cierra la caja de otra persona, la auditoría registra su nombre como quien cerró.</p></div>
@@ -2842,6 +2853,18 @@ npm ci</code></pre>
   </table></div>
   <p>Si no hay cajas en las fechas elegidas, verás «No hay cajas en estas fechas».</p>
 
+  <h3>Filtrar por persona («Abierta por»)</h3>
+  <ol class="pasos">
+    <li>Arriba de la lista está el filtro <strong>Abierta por</strong>. Por defecto dice «Todas las personas».</li>
+    <li>Elige a una persona: la lista muestra solo las cajas que abrió. Debajo aparece el conteo, por ejemplo «3 cajas de Lucia Benites Rojas.»</li>
+    <li>Para volver a ver todas, elige «Todas las personas».</li>
+  </ol>
+  <ul>
+    <li>Las personas aparecen en orden alfabético, una vez cada una, según las cajas de las fechas que estás viendo.</li>
+    <li>El filtro trabaja con las cajas que ya cargaste: no vuelve a pedirlas. Si cambias las fechas con <kbd>Filtrar</kbd>, la lista se actualiza.</li>
+    <li>Si la persona elegida no tiene cajas en el rango nuevo, la lista vuelve a mostrar todas.</li>
+  </ul>
+
   <h3>Ver el detalle de una caja</h3>
   <ol class="pasos">
     <li>Haz clic en una tarjeta del historial. Se abre «Detalle de la caja».</li>
@@ -2882,6 +2905,87 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar el historial. Lo que ves puede estar desactualizado.»?</summary><div><p>Se cortó la conexión. Vuelve a hacer clic en <kbd>Filtrar</kbd>. Si el historial no cargó, usa <kbd>Reintentar</kbd>.</p></div></details>
 
   <p>Para abrir y cerrar tu caja, mira <a href="#caja">Tu caja</a>.</p>
+  <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
+</section>
+
+<section class="modulo" id="cajas-del-dia">
+  <h2><span class="icono">🧾</span> Cajas del día</h2>
+  <p class="resumen">Aquí ves las cajas de un día, una por fila: quién la abrió, cuánto había que contar, cuánto se contó y la diferencia. Abajo, los totales del día.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: todas las cajas</span> <span class="rol secretaria">Secretaria: solo las suyas</span></div>
+
+  <div class="regla"><p>Cada caja cuenta en el día en que se abrió, aunque se haya cerrado después. Una caja abierta el 30/11 y cerrada tarde, el 1/12, aparece en la lista del 30/11, con la etiqueta <span class="m-estado pend">Tardío</span>.</p></div>
+
+  <h3>Elegir el día</h3>
+  <ol class="pasos">
+    <li>Entra a <span class="ruta">Menú → Cajas del día</span>. La pantalla se titula «Cajas del día».</li>
+    <li>En <strong>Fecha</strong> elige el día. Al entrar, la fecha es hoy, según la hora de Lima. Puedes elegir cualquier día anterior.
+      <p>No se puede elegir un día posterior a hoy: si lo escribes, la web dice «La fecha no puede ser posterior a hoy.»</p>
+    </li>
+    <li>Arriba de la lista dice «Mostrando las cajas del dd/mm/aaaa.» Si ese día no hay cajas que puedas ver, dice «No hay cajas en esta fecha».</li>
+  </ol>
+
+  <figure class="maqueta">
+    <div class="maqueta-barra">Menú → Cajas del día</div>
+    <div class="maqueta-cuerpo">
+      <h5>Cajas del día</h5>
+      <label class="m-campo"><span>Fecha</span><span>02/11/2026</span></label>
+      <p>Mostrando las cajas del 02/11/2026.</p>
+      <div>
+        <strong>Caja de Lucia Benites Rojas</strong> <span class="m-estado gris">Cerrada</span>
+        <p>Apertura 09:00 · Cierre 18:00</p>
+        <table class="m-tabla">
+          <tr><th>Efectivo esperado</th><th>Efectivo contado</th><th>Diferencia</th></tr>
+          <tr><td>S/ 84.50<br>Yape S/ 0.00 · Transferencia S/ 0.00</td><td>S/ 85.00</td><td>Sobrante de S/ 0.50</td></tr>
+        </table>
+      </div>
+      <p><strong>Totales del día:</strong> Cajas: 0 abiertas y 1 cerrada. Monto inicial S/ 100.00. Efectivo esperado S/ 84.50. Efectivo contado S/ 85.00. Diferencia Sobrante de S/ 0.50.</p>
+    </div>
+    <figcaption>Con la semilla recién hecha, así se ve la caja de la secretaria del 02/11/2026. La fila de totales suma las cajas del día.</figcaption>
+  </figure>
+
+  <h3>Qué muestra cada caja</h3>
+  <div class="tabla-envoltura"><table class="tabla">
+    <tr><th>Dato</th><th>Significado</th></tr>
+    <tr><td><strong>Caja de …</strong></td><td>Quién la abrió. Su nombre es el enlace a su detalle.</td></tr>
+    <tr><td><strong>Cerrada por …</strong></td><td>Aparece solo si la cerró otra persona, por ejemplo el administrador al cerrar la caja de una secretaria que se fue sin cerrarla.</td></tr>
+    <tr><td>Etiqueta de estado</td><td><span class="m-estado ok">Abierta</span> (caja de hoy en curso), <span class="m-estado pend">Abierta de otro día</span> (quedó sin cerrar), o <span class="m-estado gris">Cerrada</span>.</td></tr>
+    <tr><td>Tardío</td><td>El último cierre se hizo después del día de la caja.</td></tr>
+    <tr><td>Apertura y Cierre</td><td>La hora en que se abrió y la hora en que se cerró. Si se cerró otro día, la hora va con la fecha. Si sigue abierta, dice «Sin cerrar».</td></tr>
+    <tr><td>Efectivo esperado, Yape esperado y Transferencia esperada</td><td>Lo que debería haber, por cada medio. El efectivo esperado es el monto inicial, más los ingresos en efectivo, menos los egresos.</td></tr>
+    <tr><td>Efectivo contado y Diferencia</td><td>Lo que se contó al cerrar y el resultado: Cuadra, Sobrante de S/ … o Faltante de S/ …. Si la caja sigue abierta, dice «—».</td></tr>
+  </table></div>
+
+  <h3>Los totales del día</h3>
+  <p>La fila <strong>Totales del día</strong> suma las cajas que ves:</p>
+  <ul>
+    <li><strong>Cajas</strong>: cuántas están abiertas y cuántas cerradas, por ejemplo «1 abierta y 2 cerradas».</li>
+    <li><strong>Monto inicial</strong> y los <strong>esperados</strong> (efectivo, Yape y transferencia): suman todas las cajas, también las abiertas.</li>
+    <li><strong>Efectivo contado</strong> y <strong>Diferencia</strong>: suman solo las cajas ya cerradas. Una caja abierta todavía no tiene nada contado.</li>
+  </ul>
+  <div class="consejo"><p>Por eso, mientras haya cajas abiertas, el efectivo contado puede ser menor que el esperado sin que falte dinero: las cajas abiertas no entran al conteo.</p></div>
+
+  <h3>Ver el detalle de una caja</h3>
+  <ol class="pasos">
+    <li>Haz clic en el nombre de la caja o en cualquier parte de su tarjeta. Se abre el <strong>Detalle de la caja</strong>, el mismo que en el historial.</li>
+    <li>El enlace <kbd>← Volver al historial de caja</kbd> te lleva al historial. Para volver a esta página, entra otra vez a <span class="ruta">Menú → Cajas del día</span>.</li>
+  </ol>
+  <p>Como administrador, desde el detalle de una caja abierta de otra persona puedes cerrarla (ver «Cerrar la caja de otra persona» en <a href="#caja">Tu caja</a>).</p>
+
+  <h3>Qué ve cada rol</h3>
+  <ul>
+    <li><span class="rol admin">Administrador</span>: todas las cajas de la academia de ese día, de todas las personas, abiertas y cerradas.</li>
+    <li><span class="rol secretaria">Secretaria</span>: solo las cajas que abrió o cerró ella, y los totales suman solo esas. La página lo dice: «Ves las cajas que abriste o cerraste tú.» La caja abierta de otra persona no aparece, ni la de hoy de otra persona.</li>
+  </ul>
+
+  <h3>Preguntas frecuentes</h3>
+  <details class="faq"><summary>¿Por qué me sale «La fecha no puede ser posterior a hoy.»?</summary><div><p>Escribiste un día que todavía no llega. Elige hoy o un día anterior.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La fecha no existe en el calendario.»?</summary><div><p>Escribiste un día que no existe, por ejemplo el 31 de febrero. Corrígelo.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Elige una fecha.»?</summary><div><p>El campo Fecha quedó vacío. Elige un día.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo una caja que sé que existió ese día?</summary><div><p>Si eres secretaria, solo ves las cajas que abriste o cerraste tú. Pídele al administrador que la revise.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar las cajas. Lo que ves puede estar desactualizado.»?</summary><div><p>Se cortó la conexión al cambiar la fecha. Vuelve a elegirla o recarga la página.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No se pudieron cargar las cajas.»?</summary><div><p>La lista no llegó. Usa el botón <kbd>Reintentar</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué el efectivo contado de los totales es menor que el esperado?</summary><div><p>Porque hay cajas abiertas: no tienen efectivo contado, pero sí suman en el esperado. La fila «Cajas» dice cuántas están abiertas.</p></div></details>
+
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 

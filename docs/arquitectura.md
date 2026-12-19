@@ -1205,7 +1205,7 @@ guarda. Vale lo de la 006a (`bloquearActorVigente` como primera sentencia en las
 
 Sale de `specs/030-caja-por-turnos/spec.md` (criterios de la 030a: 1 a 33 y 38, en lo que toca a esta entrega; D-39). Cambia
 la caja de la 006a: cada persona abre su propia caja, la reapertura desaparece y el administrador corrige con un ajuste. El
-resumen del día y el filtro por persona son de la 030b.
+resumen del día y el filtro por persona son de la 030b, en la sección siguiente.
 
 - **Migraciones** (`backend/prisma/migrations/`). `20261219120000_concepto_ajuste` agrega el valor `AJUSTE` a
   `concepto_movimiento_caja` y va sola en su migración: PostgreSQL no deja usar un valor nuevo de un enum en la transacción
@@ -1258,9 +1258,10 @@ resumen del día y el filtro por persona son de la 030b.
   en la academia, no está `CERRADA` o es la propia; 409 `EFECTIVO_INSUFICIENTE` si un egreso dejaría el efectivo esperado
   por debajo de cero. Con la misma clave y los mismos datos responde 200, sin otra fila ni otra auditoría, también si la caja
   ya está cerrada. Los ajustes no se editan ni se borran.
-- **Alcance de lectura** (criterio 30). `condicionDeAlcance(rol, usuarioId)` (`backend/src/modulos/caja/historial.service.ts`)
-  es la única condición para la lista, el detalle y el PDF. `TODO` ve todas las cajas. `SU_CAJA` (la secretaria) ve las que
-  abrió y las que cerró alguna vez, y no la caja abierta ni la de hoy de otra persona.
+- **Alcance de lectura** (criterio 30). `condicionDeAlcance(rol, usuarioId)` (`backend/src/modulos/caja/alcance.ts`, desde la
+  030b; antes estaba en `historial.service.ts`) es la única condición para la lista, el detalle y el PDF del historial, y para
+  el resumen del día. `TODO` ve todas las cajas. `SU_CAJA` (la secretaria) ve las que abrió y las que cerró alguna vez, y no
+  la caja abierta ni la de hoy de otra persona.
 - **Web** (criterios 31 a 33; `frontend/src/modulos/caja/`). `PaginaCaja.tsx` se titula «Tu caja»: sin caja, «Abrir tu caja»;
   con la de hoy abierta, «Registrar egreso», «Registrar ajuste» (solo el administrador) y «Cerrar caja»; con la de otro día
   abierta, el aviso y «Cerrar caja»; cerrada hoy, el resultado del cierre y «Abrir otra caja». `DialogoAjuste.tsx` pide si
@@ -1271,7 +1272,31 @@ resumen del día y el filtro por persona son de la 030b.
 - **Semilla y E2E** (criterio 38). La semilla de `delfines` deja cerrada la caja de la secretaria del 2 de noviembre de 2026
   y agrega una caja cerrada de hoy del administrador, con un ajuste de S/ 20.00 (`INGRESO`, `EFECTIVO`) que corrige aquella.
   No deja ninguna caja abierta. Las E2E siembran la caja de la secretaria con su sesión.
-- **Lo que queda para la 030b:** `GET /api/cajas/resumen-del-dia`, «Cajas del día» y el filtro por persona del historial.
+### Resumen del día (030b)
+
+Sale de `specs/030-caja-por-turnos/spec.md` (criterios 34 a 38, en lo que toca a esta entrega; D-39, punto 4). Solo lee: no
+tiene migración, paquetes ni variables nuevos, y empieza con la 030a unida a `main`.
+
+- **Ruta** (criterio 34). `GET /api/cajas/resumen-del-dia?fecha=AAAA-MM-DD`, con `VER_REPORTES_FINANCIEROS`. Está declarada en
+  `cajas.controller.ts` antes de `GET /api/cajas/{id}`, para que `resumen-del-dia` no se lea como un `{id}`. Responde 200 con
+  `{ fecha, cajas, totales }`. Sin `fecha`, es hoy en America/Lima; una fecha que no existe o es posterior a hoy responde 400
+  en `fecha`. Los demás parámetros, `academiaId` incluido, se ignoran.
+- **Servicio** (`backend/src/modulos/caja/resumen-del-dia.service.ts`). Una sola consulta, dentro de `conAcademia` con la
+  academia de la sesión, sobre las cajas cuya `fecha` (la de su apertura en Lima) es la pedida. Los montos viajan como texto y
+  se suman con `Decimal` (`dominio/resumen-del-dia.ts`). El cierre que se muestra es el vigente (`reabierto_en IS NULL`). Es
+  solo lectura: sin `bloquearActorVigente`, sin `FOR UPDATE`, sin escritura y sin auditoría.
+- **Alcance compartido** (criterio 30). El resumen usa la misma `condicionDeAlcance` de `backend/src/modulos/caja/alcance.ts`
+  que la lista, el detalle y el PDF del historial, así que no muestra nada que el historial no muestre. El administrador ve
+  todas las cajas del día; la secretaria, solo las que abrió o cerró alguna vez.
+- **Totales** (criterio 36). `cajas` trae una fila por caja, ordenada por `abiertaEn`, con su `cierre` vigente o `null`.
+  `totales` suma `montoInicial`, `ingresos`, `egresos` y `esperado` de todas las cajas; `declarado` y `diferencia`, solo de las
+  cerradas; y cuenta `cajasAbiertas` y `cajasCerradas`. Una caja abierta el 30/11 y cerrada tarde el 1/12 cuenta en el 30/11.
+- **Web** (criterio 37; `frontend/src/modulos/caja/PaginaCajasDelDia.tsx`). `/panel/cajas/dia`, «Cajas del día» en el menú con
+  `VER_REPORTES_FINANCIEROS`: el campo «Fecha» (hoy, por defecto, y no se puede pasar de hoy), una fila por caja con su enlace
+  al detalle y la fila «Totales del día». La consulta sale de `obtenerResumenDelDia` (`api.ts`) y `useResumenDelDia`
+  (`hooks.ts`). El historial suma la columna «Abierta por» y el filtro por persona, que trabaja sobre la lista ya cargada
+  (`PaginaHistorialCajas.tsx`), sin pedirla otra vez.
+- **Fuera de esta entrega.** La exportación del resumen (R3) es de la Fase 3: aquí solo hay consulta.
 
 ### Pagos y cobro en recepción (007a)
 

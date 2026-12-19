@@ -1165,6 +1165,17 @@ necesitas dos sesiones: dos navegadores (por ejemplo, Chrome y Edge), o una vent
    secretaria, ya cerrada. El ajuste aparece en la caja del administrador como «Ajuste», y la de la secretaria no cambia.
 6. En la sesión de la secretaria, **Caja** dice que su caja de hoy ya está cerrada y no se reabre. Para seguir cobrando,
    pulsa **Abrir otra caja**.
+7. Para ver las dos cajas juntas, entra como el administrador (`10000001`) y abre **Cajas del día** (`/panel/cajas/dia`). La
+   fecha que muestra es la de hoy, y verás una fila por cada caja de hoy, en el orden en que se abrieron:
+   - la de la secretaria, **Caja de Lucia Benites Rojas**, **Cerrada**, con el **Efectivo contado** y la **Diferencia** del paso 4;
+   - tu caja del paso 2, **Abierta**, sin efectivo contado ni diferencia: dice **Sin cerrar** y **—**;
+   - si sembraste la semilla hoy, la caja cerrada de la administradora de ejemplo, **Caja de Rosa Alvarez Prado** (el mismo
+     nombre que el tuyo), **Cerrada** y **Cuadra**, con el ajuste de S/ 20.00.
+
+   La fila **Totales del día** dice, por ejemplo, **1 abierta y 2 cerradas**. El efectivo esperado suma todas las cajas, pero el
+   **Efectivo contado** y la **Diferencia** suman solo las cerradas. Si cambias la **Fecha** al 02/11/2026, y acabas de sembrar
+   la semilla, solo aparece la caja de la secretaria de ejemplo, con un sobrante de S/ 0.50. En la sesión de la secretaria,
+   **Cajas del día** muestra solo las cajas que ella abrió o cerró: su caja de hoy, y no la del administrador.
 
 Si una persona sin caja abierta intenta cobrar, la web le pide abrirla («Abre tu caja antes de cobrar.») y no confirma nada.
 La prueba de navegador de dos cajas corre con `npm run e2e`.
