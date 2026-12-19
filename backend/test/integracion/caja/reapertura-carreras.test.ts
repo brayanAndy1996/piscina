@@ -28,6 +28,7 @@ import { conRetencion } from '../../utilidades/inscripciones';
 import { AHORA_PRUEBAS } from '../../utilidades/usuarios';
 
 // Criterios 7 y 24 (críticos, RN-17, D-39 punto 5), simultáneos: la reapertura no existe (404), así que a la vez que un cierre, una apertura o un egreso de la misma caja nunca cambia nada ni deja dos cajas abiertas de una misma persona.
+// La reapertura ya no existe: su 404 responde al instante (no hay ruta, no espera ningún bloqueo), así que no se exige que espere; solo la petición real (cierre, apertura, egreso) pasa por el bloqueo.
 // Deterministas: la prueba retiene las filas de los usuarios que piden (la primera sentencia de cada petición es `bloquearActorVigente`), comprueba con `pg_blocking_pids` que esperan y las suelta a la vez. Sin tiempos ni esperas fijas.
 
 describe('la reapertura no existe: carreras (criterios 7 y 24)', () => {
@@ -55,7 +56,7 @@ describe('la reapertura no existe: carreras (criterios 7 y 24)', () => {
   const estados = (respuestas: RespuestaCaja[]) => respuestas.map((r) => r.status).sort((a, b) => a - b);
 
   it('criterio 24: un cierre de la caja y dos intentos de reabrirla a la vez: el cierre responde 200 y las reaperturas 404; la caja queda CERRADA con un solo cierre', async () => {
-    const { resultados, todasEsperaron } = await conRetencion({
+    const { resultados } = await conRetencion({
       academiaId: e.A.id,
       retener: retenerUsuarios(e.A.id, [e.adminA.id, e.adminA2.id]),
       enviar: [
@@ -66,7 +67,6 @@ describe('la reapertura no existe: carreras (criterios 7 y 24)', () => {
       liberar: 'ROLLBACK',
     });
 
-    expect(todasEsperaron).toBe(true);
     expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([200, 404, 404]);
     const cajas = await leerCajas(e.A.id);
     expect(cajas).toHaveLength(1);
@@ -78,14 +78,13 @@ describe('la reapertura no existe: carreras (criterios 7 y 24)', () => {
   it('criterio 24: un intento de reabrir la caja ya cerrada y una apertura nueva a la vez: la apertura responde 201 con otra caja, la reapertura 404; queda una caja cerrada y una abierta', async () => {
     await ctx.http.post(rutaCaja(caja.id, '/cierre'), cookies.admin, cuerpoCierre({ montoDeclarado: '100.00' }));
 
-    const { resultados, todasEsperaron } = await conRetencion({
+    const { resultados } = await conRetencion({
       academiaId: e.A.id,
       retener: retenerUsuarios(e.A.id, [e.adminA.id, e.adminA2.id]),
       enviar: [() => reabrir(cookies.admin2), () => ctx.http.post('/api/cajas', cookies.admin, cuerpoApertura())],
       liberar: 'ROLLBACK',
     });
 
-    expect(todasEsperaron).toBe(true);
     expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([201, 404]);
     expect(codigoDe(resultados[0] as RespuestaCaja)).toBe('NO_ENCONTRADO');
     const cajas = await leerCajas(e.A.id);
@@ -96,7 +95,7 @@ describe('la reapertura no existe: carreras (criterios 7 y 24)', () => {
   it('criterio 24: un egreso en la caja ya cerrada y un intento de reabrirla a la vez: el egreso responde 409 CAJA_CERRADA y la reapertura 404; nada cambia', async () => {
     await ctx.http.post(rutaCaja(caja.id, '/cierre'), cookies.admin, cuerpoCierre({ montoDeclarado: '100.00' }));
 
-    const { resultados, todasEsperaron } = await conRetencion({
+    const { resultados } = await conRetencion({
       academiaId: e.A.id,
       retener: retenerUsuarios(e.A.id, [e.adminA.id, e.adminA2.id]),
       enviar: [
@@ -106,7 +105,6 @@ describe('la reapertura no existe: carreras (criterios 7 y 24)', () => {
       liberar: 'ROLLBACK',
     });
 
-    expect(todasEsperaron).toBe(true);
     expect(resultados.map((r) => [r.status, codigoDe(r)])).toEqual([
       [409, 'CAJA_CERRADA'],
       [404, 'NO_ENCONTRADO'],

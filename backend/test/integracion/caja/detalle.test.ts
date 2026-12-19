@@ -123,7 +123,7 @@ describe('el detalle de una caja (criterio 41, PQ5)', () => {
 
     for (const cookie of [cookies.admin, cookies.secretaria]) {
       const delDetalle = await detalle(caja.id, cookie);
-      const delDia = await actual(cookie);
+      const delDia = await actual(cookies.secretaria);
 
       expect(delDetalle.status, delDetalle.texto).toBe(200);
       expect(delDetalle.cacheControl).toBe('no-store');
@@ -143,7 +143,7 @@ describe('el detalle de una caja (criterio 41, PQ5)', () => {
     });
 
     const delDetalle = await detalle(caja.id);
-    const delDia = await actual();
+    const delDia = await actual(cookies.secretaria);
 
     expect(delDetalle.status, delDetalle.texto).toBe(200);
     expect(delDetalle.body).toEqual(delDia.body);
@@ -157,7 +157,7 @@ describe('el detalle de una caja (criterio 41, PQ5)', () => {
     const delDetalle = await detalle(caja.id);
 
     expect(delDetalle.status, delDetalle.texto).toBe(200);
-    expect(delDetalle.body).toEqual((await actual()).body);
+    expect(delDetalle.body).toEqual((await actual(cookies.secretaria)).body);
     expect(cajaDe(delDetalle)).toMatchObject({ estado: 'ABIERTA', deOtroDia: true, fecha: AYER });
   });
 
@@ -168,7 +168,7 @@ describe('el detalle de una caja (criterio 41, PQ5)', () => {
 
     const respuesta = await detalle(caja.id);
 
-    expect((await actual()).body).toEqual({ caja: null });
+    expect((await actual(cookies.secretaria)).body).toEqual({ caja: null });
     expect(respuesta.status, respuesta.texto).toBe(200);
     const delDia = cajaDe(respuesta);
     expect(delDia).toMatchObject({ id: caja.id, fecha: AYER, estado: 'CERRADA', deOtroDia: true });
@@ -222,7 +222,7 @@ describe('el detalle de una caja (criterio 41, PQ5)', () => {
     const respuesta = await detalle(caja.id);
 
     expect(respuesta.status, respuesta.texto).toBe(200);
-    expect(respuesta.body).toEqual((await actual()).body);
+    expect(respuesta.body).toEqual((await actual(cookies.secretaria)).body);
     const delDia = cajaDe(respuesta);
     expect(delDia.estado).toBe('ABIERTA');
     expect(delDia.movimientos.map((m) => m.numero)).toEqual([1, 2, 3, 4]);

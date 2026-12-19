@@ -114,7 +114,8 @@ describe('criterio 8: aislamiento de la caja en la API', () => {
     it('criterio 8: con caja en A, trae la de A (nunca la de B, aunque las dos sean de hoy)', async () => {
       const deA = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '55.00' });
 
-      const respuesta = await ctx.http.get('/api/cajas/actual', cookies.admin);
+      // Criterio 14 (030): `actual` es siempre la caja de quien pide, así que se pide con la cookie de quien la abrió.
+      const respuesta = await ctx.http.get('/api/cajas/actual', cookies.secretaria);
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       const caja = cajaDe(respuesta);
@@ -124,8 +125,9 @@ describe('criterio 8: aislamiento de la caja en la API', () => {
       sinDatosDeB(respuesta.texto);
     });
 
-    it('criterio 8: el ADMIN de B trae solo la caja de B', async () => {
-      const respuesta = await ctx.http.get('/api/cajas/actual', cookies.adminB);
+    it('criterio 8: quien abrió la caja de B (su secretaria) trae solo la caja de B', async () => {
+      // Criterio 14 (030): `actual` es la caja de quien pide.
+      const respuesta = await ctx.http.get('/api/cajas/actual', cookies.secretariaB);
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       const caja = cajaDe(respuesta);
