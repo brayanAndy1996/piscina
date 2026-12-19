@@ -16,8 +16,8 @@ import {
 
 // Criterio 2 (crítico, D-23): privilegios mínimos del rol aquagestion_app sobre las tablas nuevas. En `planes`: SELECT, INSERT y UPDATE de
 // nombre, veces_por_semana, clases_por_mes, duracion_minutos, precio, dias_permitidos, franjas_permitidas, niveles_aplicables,
-// vigencia_inicio, vigencia_fin, activo y actualizado_en. En `clases`: SELECT, INSERT y UPDATE de entrenador_id, aforo, activo y
-// actualizado_en (no puede cambiar el nivel, el día ni la hora de una clase, ni la academia_id de ninguna fila). Sin DELETE, TRUNCATE,
+// vigencia_inicio, vigencia_fin, activo y actualizado_en. En `clases`: SELECT, INSERT y UPDATE de entrenador_id, aforo, activo,
+// vigencia_inicio, vigencia_fin (031, D-40) y actualizado_en (no puede cambiar el nivel, el día ni la hora de una clase, ni la academia_id de ninguna fila). Sin DELETE, TRUNCATE,
 // REFERENCES ni TRIGGER. PRIVILEGIOS_APP y scripts/lib/rol-app.mjs se amplían igual (las pruebas protegidas de la 001 que comparan la
 // lista exacta se actualizaron en este mismo cambio) y la API sigue atendiendo (criterio 102 de la 001).
 
@@ -37,7 +37,7 @@ const UPDATE_DE_PLANES = [
   'vigencia_fin',
   'vigencia_inicio',
 ];
-const UPDATE_DE_CLASES = ['activo', 'actualizado_en', 'aforo', 'entrenador_id'];
+const UPDATE_DE_CLASES = ['activo', 'actualizado_en', 'aforo', 'entrenador_id', 'vigencia_fin', 'vigencia_inicio'];
 
 describe.each([
   ['planes', UPDATE_DE_PLANES],
