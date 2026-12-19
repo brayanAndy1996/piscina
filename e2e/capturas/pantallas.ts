@@ -43,7 +43,10 @@ export interface DatosDeCapturas {
   alumnoARenovarId: string | null;
   /** Los ids que salen de las lecturas de la API; `null` si esa parte no se pudo sembrar (la pantalla se captura igual, sin datos). */
   pagoId: string | null;
+  /** La caja que abrió el administrador, con un egreso e ingresos por los tres métodos. Cada persona tiene su propia caja (030a): la secretaria solo ve las que abrió o cerró. */
   cajaId: string | null;
+  /** La caja que abrió la secretaria con su propia sesión: la única de la que ve el detalle y la que usa para cobrar y aprobar. `null` si no se pudo sembrar. */
+  cajaIdSecretaria: string | null;
   cierreId: string | null;
   /** El token del enlace de seguimiento de una solicitud real. */
   tokenSeguimiento: string | null;

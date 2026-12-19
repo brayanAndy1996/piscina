@@ -161,6 +161,7 @@ export async function sembrarCapturas(
     alumnoARenovarId: null,
     pagoId: null,
     cajaId: null,
+    cajaIdSecretaria: null,
     cierreId: null,
     tokenSeguimiento: null,
     seguimientos: {},
@@ -260,6 +261,16 @@ export async function sembrarCapturas(
       await intentar('comprobante de transferencia por aprobar', () =>
         subirComprobante(transferenciaAprobada, 'TRANSFERENCIA', 'TR'),
       );
+
+    // Cada persona tiene su propia caja (D-39): la secretaria abre la suya con su sesión (la primera de la academia: la siembra de clases particulares, que registra su cobro por SQL a nombre de ella, usa la primera caja y el movimiento tiene que ser de quien la abrió), porque cobra y aprueba comprobantes con ella y solo ve las cajas que abrió o cerró.
+    await intentar('abrir la caja de la secretaria', async () => {
+      const secretaria = await iniciarSesion(base.nombreCorto, base.secretaria.dni);
+      const abierta = await llamar<{ caja: { id: string } }>(
+        secretaria.post('/api/cajas', { data: { claveIdempotencia: randomUUID(), montoInicial: '50.00' } }),
+        'abrir la caja de la secretaria',
+      );
+      datos.cajaIdSecretaria = abierta.caja.id;
+    });
 
     await intentar('abrir la caja', async () => {
       const abierta = await llamar<{ caja: { id: string } }>(

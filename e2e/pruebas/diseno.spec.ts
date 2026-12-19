@@ -1018,7 +1018,7 @@ async function revisarZona(page: Page, zona: string, etiqueta: string) {
 
 interface PantallaDeRecepcion {
   nombre: string;
-  ruta: (datos: Recepcion['datos']) => string;
+  ruta: (datos: Recepcion['datos'], rol: RolDeRecepcion) => string;
   roles: readonly RolDeRecepcion[];
 }
 
@@ -1026,7 +1026,12 @@ const PANTALLAS_DE_RECEPCION: readonly PantallaDeRecepcion[] = [
   { nombre: 'inicio', ruta: () => '/panel', roles: ROLES_DE_RECEPCION },
   { nombre: 'caja', ruta: () => '/panel/caja', roles: ROLES_DE_RECEPCION },
   { nombre: 'historial de caja', ruta: () => '/panel/cajas', roles: ROLES_DE_RECEPCION },
-  { nombre: 'detalle de caja', ruta: (d) => `/panel/cajas/${d.cajaId}`, roles: ROLES_DE_RECEPCION },
+  {
+    nombre: 'detalle de caja',
+    // Cada persona tiene su caja (030a): la secretaria ve el detalle de la que abrió ella, no de la del administrador.
+    ruta: (d, rol) => `/panel/cajas/${rol === 'SECRETARIA' ? d.cajaIdSecretaria : d.cajaId}`,
+    roles: ROLES_DE_RECEPCION,
+  },
   { nombre: 'pagos por verificar', ruta: () => '/panel/pagos', roles: ROLES_DE_RECEPCION },
   { nombre: 'ticket', ruta: (d) => `/panel/pagos/${d.pagoId}/ticket`, roles: ROLES_DE_RECEPCION },
   { nombre: 'solicitudes', ruta: () => '/panel/solicitudes', roles: ROLES_DE_RECEPCION },
@@ -1170,7 +1175,7 @@ test.describe('021b-1: inicio, caja, pagos, ticket y solicitudes (criterios 62 y
         for (const ancho of ANCHOS) {
           test(`${rol} a ${ancho} px: ${pantalla.nombre}`, async () => {
             const page = await paginaDeRecepcion(rol);
-            await abrirPantalla(page, pantalla.ruta(recepcion.datos), ancho);
+            await abrirPantalla(page, pantalla.ruta(recepcion.datos, rol), ancho);
             await revisarZona(page, 'main', `${rol} · ${pantalla.nombre} · ${ancho} px`);
             await page.close();
           });
