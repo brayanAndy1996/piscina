@@ -225,6 +225,53 @@ export async function contarOcupacion(
 }
 
 /**
+ * La ocupación de cada clase en cada mes desde el mes en curso (el de la fecha de Lima de `ahora`) en adelante, con la de cada mes calculada como en
+ * `contarOcupacion` (matrículas que ocupan cupo más el mayor número de agendadas y autorizadas en un mismo día de ese mes, desde hoy). Los meses
+ * pasados no cuentan y solo salen los meses con ocupación mayor que 0: `clase -> ('AAAA-MM' -> ocupación)`. Es lo que comparten `contarInscritos`
+ * (DR-5 de 004) y `mesesConOcupacion` (031a), para que no haya dos formas de decir qué meses tienen gente. Cuenta sin bloquear.
+ */
+async function contarOcupacionPorMes(
+  tx: TransaccionAcademia,
+  ids: readonly string[],
+  ahora: Date,
+): Promise<Map<string, Map<string, number>>> {
+  const porClase = new Map<string, Map<string, number>>();
+  if (ids.length === 0) return porClase;
+  const { anio, mes } = anioYMesEnLima(ahora);
+  const filas = await tx.cliente.$queryRaw<FilaPorMes[]>`
+    SELECT mc.clase_id::text AS clase_id, m.anio::int AS anio, m.mes::int AS mes, count(*)::int AS ocupacion
+      FROM matricula_clases mc
+      JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
+     WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.clase_id = ANY(${[...ids]}::uuid[])
+       AND (m.anio::int, m.mes::int) >= (${anio}::int, ${mes}::int)
+       AND (m.estado = 'VIGENTE'::estado_matricula
+            OR (m.estado = 'RESERVADA'::estado_matricula
+                AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))
+     GROUP BY mc.clase_id, m.anio, m.mes`;
+  // La ocupación de cada (clase, mes): las matrículas más el mayor número de agendadas y autorizadas de un mismo día de ese mes.
+  const sumar = (claseId: string, texto: string, cantidad: number): void => {
+    const meses = porClase.get(claseId) ?? new Map<string, number>();
+    meses.set(texto, (meses.get(texto) ?? 0) + cantidad);
+    porClase.set(claseId, meses);
+  };
+  for (const fila of filas) sumar(fila.clase_id, `${fila.anio}-${dos(fila.mes)}`, fila.ocupacion);
+  const excepciones = await contarExcepcionesPorFecha(tx, ids, hoyEnLima(ahora), null);
+  const mayoresPorMes = new Map<string, { claseId: string; texto: string; mayor: number }>();
+  for (const fila of excepciones) {
+    const texto = fila.fecha.slice(0, 7);
+    const llave = `${fila.clase_id}|${texto}`;
+    const actual = mayoresPorMes.get(llave);
+    mayoresPorMes.set(llave, {
+      claseId: fila.clase_id,
+      texto,
+      mayor: Math.max(actual?.mayor ?? 0, fila.excepciones),
+    });
+  }
+  for (const { claseId, texto, mayor } of mayoresPorMes.values()) sumar(claseId, texto, mayor);
+  return porClase;
+}
+
+/**
  * Los inscritos de cada clase para DR-5 de 004: la mayor ocupación de la clase entre el mes en curso (el de la fecha de Lima de `ahora`)
  * y los meses siguientes, con la de cada mes calculada como en `contarOcupacion` (matrículas más el mayor número de agendadas y autorizadas en un mismo día de ese mes, desde hoy). Los meses pasados no cuentan.
  */
@@ -235,34 +282,24 @@ export async function contarInscritos(
 ): Promise<Map<string, number>> {
   const ids = idsValidos(claseIds);
   const mapa = new Map<string, number>(ids.map((id) => [id, 0]));
-  if (ids.length === 0) return mapa;
-  const { anio, mes } = anioYMesEnLima(ahora);
-  const filas = await tx.cliente.$queryRaw<FilaPorMes[]>`
-    SELECT mc.clase_id::text AS clase_id, m.anio::int AS anio, m.mes::int AS mes, count(*)::int AS ocupacion
-      FROM matricula_clases mc
-      JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
-     WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.clase_id = ANY(${ids}::uuid[])
-       AND (m.anio::int, m.mes::int) >= (${anio}::int, ${mes}::int)
-       AND (m.estado = 'VIGENTE'::estado_matricula
-            OR (m.estado = 'RESERVADA'::estado_matricula
-                AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))
-     GROUP BY mc.clase_id, m.anio, m.mes`;
-  // La ocupación de cada (clase, mes): las matrículas más el mayor número de agendadas y autorizadas de un mismo día de ese mes.
-  const porMes = new Map<string, number>();
-  const clave = (claseId: string, texto: string): string => `${claseId}|${texto}`;
-  for (const fila of filas) porMes.set(clave(fila.clase_id, `${fila.anio}-${dos(fila.mes)}`), fila.ocupacion);
-  const excepciones = await contarExcepcionesPorFecha(tx, ids, hoyEnLima(ahora), null);
-  const mayoresPorMes = new Map<string, number>();
-  for (const fila of excepciones) {
-    const llave = clave(fila.clase_id, fila.fecha.slice(0, 7));
-    mayoresPorMes.set(llave, Math.max(mayoresPorMes.get(llave) ?? 0, fila.excepciones));
-  }
-  for (const [llave, mayor] of mayoresPorMes) porMes.set(llave, (porMes.get(llave) ?? 0) + mayor);
-  for (const [llave, ocupacion] of porMes) {
-    const claseId = llave.slice(0, llave.indexOf('|'));
-    mapa.set(claseId, Math.max(mapa.get(claseId) ?? 0, ocupacion));
+  const porClase = await contarOcupacionPorMes(tx, ids, ahora);
+  for (const [claseId, meses] of porClase) {
+    for (const ocupacion of meses.values()) mapa.set(claseId, Math.max(mapa.get(claseId) ?? 0, ocupacion));
   }
   return mapa;
+}
+
+/**
+ * Los meses `AAAA-MM`, en orden, en los que la clase tiene ocupación (spec 031a, definición «Meses con ocupación»): los meses X ≥ M (el mes en curso de
+ * Lima) en los que `contarOcupacion(clase, X)` es mayor que 0, es decir, con matrículas `VIGENTE` o `RESERVADA` sin vencer, o con recuperaciones agendadas
+ * o asistencias autorizadas desde hoy. Los meses anteriores a M no cuentan. Es la misma cuenta que `contarInscritos` (comparten `contarOcupacionPorMes`).
+ * Cuenta sin bloquear: quien llama ya bloqueó la clase con `bloquearClasesParaCupo`. Un id que no es UUID o es de otra academia devuelve una lista vacía.
+ */
+export async function mesesConOcupacion(tx: TransaccionAcademia, claseId: string, ahora: Date): Promise<string[]> {
+  const ids = idsValidos([claseId]);
+  const porClase = await contarOcupacionPorMes(tx, ids, ahora);
+  const meses = porClase.get(ids[0] ?? '');
+  return meses === undefined ? [] : [...meses.keys()].sort();
 }
 
 /**
