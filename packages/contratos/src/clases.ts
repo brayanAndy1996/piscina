@@ -13,6 +13,24 @@ import { mesSchema } from './inscripcion';
  */
 export const MENSAJE_VIGENCIA_DE_CLASE_INVERTIDA = 'El mes de fin no puede ser anterior al de inicio.';
 
+/** El año de la vigencia de entrada va de 2000 a 2100 (DT-16 de 031a): se exige aquí y no en `mesSchema`, que comparten otros contratos. */
+export const ANIO_MINIMO_DE_VIGENCIA = 2000;
+export const ANIO_MAXIMO_DE_VIGENCIA = 2100;
+export const MENSAJE_ANIO_DE_VIGENCIA = `El mes debe ser de un año entre ${ANIO_MINIMO_DE_VIGENCIA} y ${ANIO_MAXIMO_DE_VIGENCIA}.`;
+
+/** Un texto mal formado ya tiene el error del formato de `mesSchema`; el del rango solo sale con un `AAAA-MM` bien formado. */
+const vigenciaDeEntradaSchema = mesSchema
+  .refine(
+    (mes) =>
+      !/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(mes) ||
+      (Number(mes.slice(0, 4)) >= ANIO_MINIMO_DE_VIGENCIA && Number(mes.slice(0, 4)) <= ANIO_MAXIMO_DE_VIGENCIA),
+    {
+      message: MENSAJE_ANIO_DE_VIGENCIA,
+    },
+  )
+  .nullable();
+
+/** La vigencia tal como se devuelve (sin rango: lo guardado puede venir de antes). */
 const vigenciaDeClaseSchema = mesSchema.nullable();
 
 interface PedidoConVigencia {
@@ -48,8 +66,8 @@ export const crearClaseSchema = z
     horaInicio: horaBloqueSchema,
     entrenadorId: entrenadorIdSchema,
     aforo: aforoSchema,
-    vigenciaInicio: vigenciaDeClaseSchema.optional(),
-    vigenciaFin: vigenciaDeClaseSchema.optional(),
+    vigenciaInicio: vigenciaDeEntradaSchema.optional(),
+    vigenciaFin: vigenciaDeEntradaSchema.optional(),
   })
   .superRefine(exigirVigenciaOrdenada);
 export type CrearClase = z.infer<typeof crearClaseSchema>;
@@ -75,8 +93,8 @@ export const crearClasesLoteSchema = z
     horaInicio: horaBloqueSchema,
     entrenadorId: entrenadorIdSchema,
     aforo: aforoSchema,
-    vigenciaInicio: vigenciaDeClaseSchema.optional(),
-    vigenciaFin: vigenciaDeClaseSchema.optional(),
+    vigenciaInicio: vigenciaDeEntradaSchema.optional(),
+    vigenciaFin: vigenciaDeEntradaSchema.optional(),
   })
   .superRefine(exigirVigenciaOrdenada);
 export type CrearClasesLote = z.infer<typeof crearClasesLoteSchema>;
@@ -92,8 +110,8 @@ export const actualizarClaseSchema = z
     activo: z.boolean('El estado debe ser verdadero o falso.').optional(),
     confirmarAforoMenor: z.boolean('La confirmación debe ser verdadera o falsa.').optional(),
     /** 031a (D-40): solo los que vienen cambian; `null` quita el inicio o el fin. */
-    vigenciaInicio: vigenciaDeClaseSchema.optional(),
-    vigenciaFin: vigenciaDeClaseSchema.optional(),
+    vigenciaInicio: vigenciaDeEntradaSchema.optional(),
+    vigenciaFin: vigenciaDeEntradaSchema.optional(),
   })
   .superRefine((cuerpo, contexto) => {
     const campos = [cuerpo.entrenadorId, cuerpo.aforo, cuerpo.activo, cuerpo.vigenciaInicio, cuerpo.vigenciaFin];
