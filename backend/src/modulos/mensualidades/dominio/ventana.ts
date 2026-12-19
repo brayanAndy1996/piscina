@@ -17,7 +17,7 @@ const dos = (n: number): string => String(n).padStart(2, '0');
 
 /** `AAAA-MM`. */
 export function textoDelMes({ anio, mes }: MesDeCalendario): string {
-  return `${anio}-${dos(mes)}`;
+  return `${String(anio).padStart(4, '0')}-${dos(mes)}`;
 }
 
 /** El mes que le sigue (diciembre → enero del año siguiente). */

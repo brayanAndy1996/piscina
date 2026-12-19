@@ -38,6 +38,7 @@ import {
   esCampoClase,
   MENSAJE_SIN_CREAR,
   mensajeDeChoqueDeLote,
+  mensajeVigenciaConInscritos,
   sonIgualesClases,
   validarCambiosDeClase,
   validarClasesNuevas,
@@ -74,6 +75,10 @@ interface AforoPorConfirmar {
   cambios: ActualizarClase;
   inscritos: number | null;
 }
+
+export const AYUDA_VIGENCIA =
+  'Déjalos vacíos si la clase se dicta todo el año. Si la clase sigue igual el mes siguiente, no le pongas fin: sus alumnos conservan la prioridad para renovar.';
+const IDENTIFICADOR_AYUDA_VIGENCIA = 'ayuda-vigencia-de-la-clase';
 
 const AVISO_BASE_NUEVA =
   'Otro administrador cambió esta clase mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.';
@@ -137,7 +142,12 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
 
   // Los choques del bloque dependen del nivel, el día, la hora, el entrenador y el estado: al cambiar uno, el aviso de choque ya no vale.
   const alEditar = (campo: CampoClase) => {
-    clearErrors(campo === 'aforo' ? campo : ['nivel', 'entrenadorId', 'activo', 'diasSemana', campo]);
+    if (campo === 'vigenciaInicio' || campo === 'vigenciaFin') {
+      // Los dos meses se juzgan juntos (fin ≥ inicio, y los meses con alumnos): al tocar uno, el aviso del otro ya no vale.
+      clearErrors(['vigenciaInicio', 'vigenciaFin']);
+    } else {
+      clearErrors(campo === 'aforo' ? campo : ['nivel', 'entrenadorId', 'activo', 'diasSemana', campo]);
+    }
     setGuardado(false);
   };
 
@@ -156,6 +166,12 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
     if (esErrorDeApi(error, 409) || esErrorDeApi(error, 400)) setPorConfirmar(null);
     if (esErrorDeApi(error, 409, 'CLASE_CON_INSCRITOS')) {
       setError('activo', { message: mensajeClaseConInscritos(inscritosDe(error)) });
+      return;
+    }
+    if (esErrorDeApi(error, 409, 'VIGENCIA_CON_INSCRITOS')) {
+      // El aviso va en el campo que se tocó: en el fin si solo cambió el fin, y en el inicio en cualquier otro caso (criterio 12 de 031a).
+      const soloElFin = cambios?.vigenciaFin !== undefined && cambios.vigenciaInicio === undefined;
+      setError(soloElFin ? 'vigenciaFin' : 'vigenciaInicio', { message: mensajeVigenciaConInscritos(error.detalles) });
       return;
     }
     if (esErrorDeApi(error, 409, 'ENTRENADOR_NO_VALIDO')) {
@@ -363,6 +379,26 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
             error={error('aforo')}
             {...register('aforo', { onChange: () => alEditar('aforo') })}
           />
+          <fieldset aria-describedby={IDENTIFICADOR_AYUDA_VIGENCIA} className="min-w-0 space-y-3">
+            <legend className="text-etiqueta font-semibold text-noche">Vigencia de la clase</legend>
+            <p id={IDENTIFICADOR_AYUDA_VIGENCIA} className="text-etiqueta text-pizarra">
+              {AYUDA_VIGENCIA}
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CampoTexto
+                etiqueta="Se dicta desde"
+                type="month"
+                error={error('vigenciaInicio')}
+                {...register('vigenciaInicio', { onChange: () => alEditar('vigenciaInicio') })}
+              />
+              <CampoTexto
+                etiqueta="Hasta"
+                type="month"
+                error={error('vigenciaFin')}
+                {...register('vigenciaFin', { onChange: () => alEditar('vigenciaFin') })}
+              />
+            </div>
+          </fieldset>
           {editando ? (
             <CampoCasilla
               etiqueta="Clase activa"

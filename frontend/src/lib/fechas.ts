@@ -97,6 +97,28 @@ export function formatearMes(mes: string): string {
   return partes && nombre ? `${nombre} de ${partes[1]}` : mes;
 }
 
+const NOMBRE_MES_CORTO = [
+  'ene.',
+  'feb.',
+  'mar.',
+  'abr.',
+  'may.',
+  'jun.',
+  'jul.',
+  'ago.',
+  'set.',
+  'oct.',
+  'nov.',
+  'dic.',
+] as const;
+
+/** Un mes `AAAA-MM` abreviado: "ene. 2027", "dic. 2026". Es texto: no pasa por zona horaria. Si no es un mes, se muestra tal cual. */
+export function formatearMesCorto(mes: string): string {
+  const partes = /^([0-9]{4})-(0[1-9]|1[0-2])$/.exec(mes);
+  const nombre = partes ? NOMBRE_MES_CORTO[Number(partes[2]) - 1] : undefined;
+  return partes && nombre ? `${nombre} ${partes[1]}` : mes;
+}
+
 /** El mes `AAAA-MM` de hoy en America/Lima, sin depender de la zona del navegador. */
 export function mesActualEnLima(instante: Date = new Date()): string {
   return hoyEnLima(instante).slice(0, 7);

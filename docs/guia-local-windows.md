@@ -686,6 +686,30 @@ un ajuste. Tiene dos migraciones nuevas: `20261219120000_concepto_ajuste` (el co
   la secretaria del 2 de noviembre de 2026. Repetir la semilla no duplica nada, y no deja ninguna caja abierta.
 - Para probar la caja nueva, sigue "Probar la caja del día" y "Probar dos cajas a la vez".
 
+## Después de traer la historia 031a
+
+La 031a agrega la vigencia a las clases. Tiene dos migraciones nuevas: `20261219130000_vigencia_clases` (las columnas, la
+regla de los meses y el trigger de las matrículas) y `20261219140000_vigencia_clases_sin_zona` (la regla de los meses sin
+depender de la zona horaria).
+
+Si ya tenías el proyecto con la historia 030b, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación.
+- `npm run db:preparar` aplica las dos migraciones a la base de desarrollo y a la de pruebas, y después corre la semilla.
+  Repetirla no duplica nada.
+- No hay variables ni paquetes nuevos: el `.env` sigue igual. La semilla no cambia: las clases de ejemplo no tienen
+  vigencia y se dictan todo el año, como antes.
+
+Para probarlo, sigue «Probar la vigencia de las clases».
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -909,6 +933,46 @@ Otras comprobaciones:
   nombre: si cambias el nombre de **3 veces por semana** o de **2 veces por semana**, la siguiente ejecución lo vuelve a
   crear. Las clases de ejemplo se reconocen por su nivel, día y bloque: si las desactivas o cambias su entrenador, no se
   vuelven a crear.
+
+## Probar la vigencia de las clases
+
+La vigencia de una clase (historia 031a) dice desde qué mes se dicta y hasta qué mes. Así, una clase de enero no aparece en
+diciembre. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y abre
+   **Clases y horarios**.
+2. Pulsa **Nueva clase** y crea una clase que empieza en enero: **Nivel** Intermedio, **Días** Martes, **Bloque** 19:00 a
+   20:00, **Entrenador** «Fuentes Ibarra, Paula» y **Aforo (alumnos)** `20`. En **Vigencia de la clase**, en **Se dicta
+   desde**, elige enero de 2027: en Chrome o Edge el campo se escribe `mm/aaaa`, así que escribe `01/2027`. Deja **Hasta**
+   vacío y pulsa **Crear clase**. Debe aparecer «Clase creada: Intermedio, martes de 19:00 a 20:00.». Si ya creaste esta
+   clase antes, usa el jueves a la misma hora.
+3. En la grilla, el bloque del **martes de 19:00 a 20:00** muestra la clase con **Desde ene. 2027**.
+4. Compara la oferta de diciembre con la de enero. La inscripción pública ofrece el mes siguiente solo durante la ventana
+   de renovación, que con la configuración por defecto (5 días) empieza el 27/12. Para probarlo hoy, entra a
+   **Configuración**, pon **Días de prioridad para renovar** en `15` y pulsa **Guardar cambios**: desde el 17/12 se abre
+   enero, como en «Probar la inscripción al mes siguiente». Luego abre http://localhost:5173/a/delfines/inscripcion:
+   - Elige **Este mes, desde hoy** (diciembre). En **Plan y horario**, elige el **Nivel** Intermedio y el plan
+     **2 veces por semana** (martes y jueves). La clase del martes de 19:00 **no** aparece: el paso dice «No hay clases con
+     cupo para este plan y nivel.».
+   - Vuelve al primer paso y elige **Enero completo, desde el 1**. Con el mismo nivel y plan, la clase del martes de 19:00
+     **sí** aparece, con **20 cupos**.
+   - No envíes la inscripción: esta prueba es solo de la oferta.
+5. Acorta la vigencia de una clase con alumnos. En la grilla, busca una clase con **Ver alumnos (N)** y N mayor que 0: son
+   los alumnos de este mes. En los datos de ejemplo es la **Básico** del **lunes a las 18:00**, con Castro Vega, Mario, si
+   `npm run db:preparar` se corrió este mes. Ábrela con **Editar clase**, escribe `01/2027` en **Se dicta desde** y pulsa
+   **Guardar cambios**. No se guarda nada: junto a **Se dicta desde** aparece «Tiene alumnos en diciembre de 2026: muévelos
+   antes de cambiar la vigencia.». Pulsa **Cerrar** y comprueba que la clase no muestra **Desde ene. 2027**.
+6. Deja la academia como estaba: en **Configuración**, vuelve a poner **Días de prioridad para renovar** en `5` (vale para
+   toda la academia) y pulsa **Guardar cambios**. Si no vas a usar la clase de prueba, desactívala con **Editar clase**:
+   quita **Clase activa** y pulsa **Guardar cambios**. No tiene alumnos, así que se puede.
+
+Otras comprobaciones:
+
+- Las clases de ejemplo no tienen vigencia: la grilla no les pone ninguna marca, y se dictan todos los meses.
+- Dos clases del mismo nivel, o del mismo entrenador, en el mismo bloque chocan aunque sus meses no se crucen. Si el horario
+  sigue igual en enero, usa la misma clase y súbele el aforo; sus alumnos de diciembre conservan la prioridad. Para cambiar
+  de entrenador desde enero, edita la clase el 01/01.
+- Las pruebas automáticas de la 031a corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Probar la inscripción pública
 

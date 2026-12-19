@@ -16,7 +16,7 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, leerCierresVigentesDelDia } from '../cierres';
-import { bloquearClasesParaCupo } from '../clases';
+import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
 import { contarAgendadasDelDia, contarMatriculasQueOcupan, contarReservasDePrioridad } from '../matriculas';
 import { mesSiguiente } from '../mensualidades/dominio/ventana';
 import {
@@ -140,13 +140,14 @@ export class AgendaService {
           fechaLimite: habilitacion.fecha_limite,
         } as const;
         if (!ofertaPermitida(datos, habilitacion.apartadas ?? 0, hoy, fecha)) return [];
+        const mes = mesDeLaFecha(fecha);
         const candidatas = await leerClasesCandidatasDeLaOferta(tx, {
           nivel: alumno.nivel,
           diaIso: diaIsoEnLima(fecha),
+          mes,
         });
         if (candidatas.length === 0) return [];
         const cierres = await leerCierresVigentesDelDia(tx, fecha);
-        const mes = mesDeLaFecha(fecha);
         const matriculas = await leerMatriculasDelMes(tx, alumno.id, mes, ahora);
         const propias = await leerIdsDeClasesDeLasMatriculas(
           tx,
@@ -257,8 +258,10 @@ export class AgendaService {
     // 4. La habilitación con `FOR UPDATE`, ya con el alumno, y las clases para el cupo (404 si no devuelve la clase: no existe o es de otra academia).
     const habilitacion = await bloquearHabilitacion(tx, habilitacionId);
     if (habilitacion === null) throw noEncontrado();
-    const clase = (await bloquearClasesParaCupo(tx, [claseId]))[0];
-    if (clase === undefined) throw noEncontrado();
+    const bloqueada = (await bloquearClasesParaCupo(tx, [claseId]))[0];
+    if (bloqueada === undefined) throw noEncontrado();
+    // Una clase que no se dicta en el mes del día pedido se trata como inactiva (031a, criterio 9, DT-3 y DT-8): `CLASE_INACTIVA`.
+    const clase = (await marcarClasesNoVigentes(tx, [bloqueada], mesDeLaFecha(datos.fecha)))[0] ?? bloqueada;
     // 5. «Ahora», después de bloquear: toda decisión de la transacción usa este instante.
     const ahora = this.reloj.ahora();
     const hoy = hoyEnLima(ahora);

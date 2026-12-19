@@ -167,6 +167,8 @@ describe('criterio 1: la tabla clases', () => {
       hora_fin: { tipo: /^time\(0\) without time zone$/, obligatoria: true },
       entrenador_id: { tipo: /^uuid$/, obligatoria: true },
       aforo: { tipo: /^smallint$/, obligatoria: true },
+      vigencia_inicio: { tipo: /^date$/, obligatoria: false },
+      vigencia_fin: { tipo: /^date$/, obligatoria: false },
       activo: { tipo: /^boolean$/, obligatoria: true, porDefecto: /^true$/ },
       creado_en: { tipo: /^timestamp(\(\d\))? with time zone$/, obligatoria: true },
       actualizado_en: { tipo: /^timestamp(\(\d\))? with time zone$/, obligatoria: true },

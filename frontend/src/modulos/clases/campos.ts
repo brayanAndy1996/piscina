@@ -5,10 +5,13 @@ import {
   type CrearClasesLote,
   crearClasesLoteSchema,
   type DiaSemana,
+  detallesVigenciaConInscritosSchema,
+  MENSAJE_VIGENCIA_DE_CLASE_INVERTIDA,
   NOMBRE_DIA,
   NOMBRE_NIVEL,
 } from '@aquagestion/contratos';
 
+import { formatearMes, formatearMesCorto } from '../../lib/fechas';
 import { numeroODeTexto } from '../../lib/numeros';
 
 /**
@@ -22,6 +25,9 @@ export interface CamposClase {
   entrenadorId: string;
   aforo: string;
   activo: boolean;
+  /** Los meses `AAAA-MM` de «Se dicta desde» y «Hasta» (031a); vacío: sin inicio o sin fin. */
+  vigenciaInicio: string;
+  vigenciaFin: string;
 }
 
 export type CampoClase = keyof CamposClase;
@@ -33,6 +39,8 @@ export const CAMPOS_CLASE: readonly CampoClase[] = [
   'entrenadorId',
   'aforo',
   'activo',
+  'vigenciaInicio',
+  'vigenciaFin',
 ];
 
 export function esCampoClase(nombre: unknown): nombre is CampoClase {
@@ -41,7 +49,18 @@ export function esCampoClase(nombre: unknown): nombre is CampoClase {
 
 /** Los campos con los valores de una clase (`null`: clase nueva, con lo que se eligió en la grilla si se indica). */
 export function aCamposClase(clase: Clase | null): CamposClase {
-  if (!clase) return { nivel: '', diasSemana: [], horaInicio: '', entrenadorId: '', aforo: '', activo: true };
+  if (!clase) {
+    return {
+      nivel: '',
+      diasSemana: [],
+      horaInicio: '',
+      entrenadorId: '',
+      aforo: '',
+      activo: true,
+      vigenciaInicio: '',
+      vigenciaFin: '',
+    };
+  }
   return {
     nivel: clase.nivel,
     diasSemana: [clase.diaSemana],
@@ -49,16 +68,27 @@ export function aCamposClase(clase: Clase | null): CamposClase {
     entrenadorId: clase.entrenador.id,
     aforo: String(clase.aforo),
     activo: clase.activo,
+    vigenciaInicio: clase.vigenciaInicio ?? '',
+    vigenciaFin: clase.vigenciaFin ?? '',
   };
 }
 
-/** Los campos que el formulario cambió frente a la clase con la que se llenó: solo el entrenador, el aforo y el estado (DR-4 de 004). */
+/** Un mes vacío del formulario es «sin límite»: `null` en la API. */
+function mesONulo(texto: string): string | null {
+  return texto === '' ? null : texto;
+}
+
+/** Los campos que el formulario cambió frente a la clase con la que se llenó: el entrenador, el aforo, el estado (DR-4 de 004) y la vigencia (031a). */
 export function cambiosDeClase(campos: CamposClase, base: Clase): Record<string, unknown> {
   const cambios: Record<string, unknown> = {};
   if (campos.entrenadorId !== base.entrenador.id) cambios['entrenadorId'] = campos.entrenadorId;
   const aforo = numeroODeTexto(campos.aforo);
   if (aforo !== base.aforo) cambios['aforo'] = aforo;
   if (campos.activo !== base.activo) cambios['activo'] = campos.activo;
+  const inicio = mesONulo(campos.vigenciaInicio);
+  if (inicio !== base.vigenciaInicio) cambios['vigenciaInicio'] = inicio;
+  const fin = mesONulo(campos.vigenciaFin);
+  if (fin !== base.vigenciaFin) cambios['vigenciaFin'] = fin;
   return cambios;
 }
 
@@ -76,6 +106,8 @@ export function sonIgualesClases(a: Clase | null, b: Clase | null): boolean {
     a.horaInicio === b.horaInicio &&
     a.aforo === b.aforo &&
     a.activo === b.activo &&
+    a.vigenciaInicio === b.vigenciaInicio &&
+    a.vigenciaFin === b.vigenciaFin &&
     a.entrenador.id === b.entrenador.id &&
     a.entrenador.activo === b.entrenador.activo
   );
@@ -114,6 +146,9 @@ export function validarClasesNuevas(campos: CamposClase): ResultadoValidacion<Cr
     horaInicio: campos.horaInicio,
     entrenadorId: campos.entrenadorId,
     aforo: numeroODeTexto(campos.aforo),
+    // Sin vigencia no se envía nada: la clase se dicta todos los meses, como siempre (criterio 3 de 031a).
+    ...(campos.vigenciaInicio === '' ? {} : { vigenciaInicio: campos.vigenciaInicio }),
+    ...(campos.vigenciaFin === '' ? {} : { vigenciaFin: campos.vigenciaFin }),
   });
   if (resultado.success) return { correcto: true, datos: resultado.data };
   return { correcto: false, errores: { ...erroresDe(resultado.error.issues), ...vacios } };
@@ -149,8 +184,46 @@ export function mensajeDeChoqueDeLote(codigo: 'CLASE_DUPLICADA' | 'ENTRENADOR_OC
 
 /** Valida los cambios de una clase con el esquema compartido. */
 export function validarCambiosDeClase(campos: CamposClase, base: Clase): ResultadoValidacion<ActualizarClase> {
-  const resultado = actualizarClaseSchema.safeParse(cambiosDeClase(campos, base));
-  return resultado.success
-    ? { correcto: true, datos: resultado.data }
-    : { correcto: false, errores: erroresDe(resultado.error.issues) };
+  const cambios = cambiosDeClase(campos, base);
+  const resultado = actualizarClaseSchema.safeParse(cambios);
+  const errores: ErroresClase = resultado.success ? {} : erroresDe(resultado.error.issues);
+  // El esquema solo ve lo que cambió: un fin anterior al inicio que no se tocó se comprueba aquí con los dos meses del formulario. El servidor
+  // responde en el campo que vino, y aquí también (criterio 4 de 031a).
+  const { vigenciaInicio, vigenciaFin } = campos;
+  const cambioElInicio = 'vigenciaInicio' in cambios;
+  const cambioElFin = 'vigenciaFin' in cambios;
+  if (vigenciaInicio !== '' && vigenciaFin !== '' && vigenciaFin < vigenciaInicio && (cambioElInicio || cambioElFin)) {
+    const campo = cambioElFin ? 'vigenciaFin' : 'vigenciaInicio';
+    errores[campo] ??= MENSAJE_VIGENCIA_DE_CLASE_INVERTIDA;
+  }
+  if (Object.keys(errores).length > 0) return { correcto: false, errores };
+  return resultado.success ? { correcto: true, datos: resultado.data } : { correcto: false, errores };
+}
+
+/** Los meses con una conjunción: "diciembre de 2026", "diciembre de 2026 y enero de 2027", "a, b y c". */
+function listaDeMeses(meses: readonly string[]): string {
+  const nombres = meses.map(formatearMes);
+  if (nombres.length <= 1) return nombres.join('');
+  return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+}
+
+/** Lo que se dice ante `VIGENCIA_CON_INSCRITOS` (criterio 12 de 031a): los meses que la vigencia nueva dejaría sin sus alumnos. */
+export function mensajeVigenciaConInscritos(detalles: unknown): string {
+  const leidos = detallesVigenciaConInscritosSchema.safeParse(detalles);
+  const donde = leidos.success ? `en ${listaDeMeses(leidos.data.meses)}` : 'en meses que la vigencia deja fuera';
+  return `Tiene alumnos ${donde}: muévelos antes de cambiar la vigencia.`;
+}
+
+/**
+ * Lo que dice la grilla de la vigencia de una clase (criterio 12 de 031a): «Desde ene. 2027» y «Hasta dic. 2026», o «Terminó en nov. 2026» si el
+ * último mes ya pasó. `mesEnCurso` es el de hoy en Lima (`AAAA-MM`). Una clase sin vigencia no dice nada.
+ */
+export function textosDeVigencia(clase: Pick<Clase, 'vigenciaInicio' | 'vigenciaFin'>, mesEnCurso: string): string[] {
+  const textos: string[] = [];
+  if (clase.vigenciaInicio) textos.push(`Desde ${formatearMesCorto(clase.vigenciaInicio)}`);
+  if (clase.vigenciaFin) {
+    const fin = formatearMesCorto(clase.vigenciaFin);
+    textos.push(clase.vigenciaFin < mesEnCurso ? `Terminó en ${fin}` : `Hasta ${fin}`);
+  }
+  return textos;
 }

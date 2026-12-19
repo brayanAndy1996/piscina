@@ -6,6 +6,7 @@ import type {
 } from '@aquagestion/contratos';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { sql, type TransaccionAcademia } from '../../infraestructura/prisma';
+import { claseVigenteEnMesSql } from '../clases/vigencia';
 import type { ClaseParaAgendar, SesionDelAlumno } from './dominio/agenda';
 import { estadoVisibleDeLaAgendada } from './dominio/agenda';
 
@@ -256,17 +257,20 @@ interface FilaDeClaseDeLaOferta {
   apellidos: string;
 }
 
-/** Las clases activas de la academia de un nivel y un día de la semana, por hora de inicio e id, con el nombre de su entrenador. Sin bloquear. */
+/**
+ * Las clases de la academia de un nivel y un día de la semana que están activas y vigentes en el mes de la fecha pedida (031a, criterio 9: una clase que no se dicta ese mes se trata
+ * como inactiva), por hora de inicio e id, con el nombre de su entrenador. Sin bloquear.
+ */
 export async function leerClasesCandidatasDeLaOferta(
   tx: TransaccionAcademia,
-  filtro: { nivel: NivelNatacion; diaIso: number },
+  filtro: { nivel: NivelNatacion; diaIso: number; mes: { anio: number; mes: number } },
 ): Promise<ClaseDeLaOferta[]> {
   const filas = await tx.cliente.$queryRaw<FilaDeClaseDeLaOferta[]>`
     SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio,
            to_char(c.hora_fin, 'HH24:MI') AS hora_fin, c.activo, c.aforo::int AS aforo, u.nombres, u.apellidos
       FROM clases c
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND c.activo AND c.nivel = ${filtro.nivel}::nivel_natacion AND c.dia_semana = ${filtro.diaIso}::int
+     WHERE c.academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('c', filtro.mes)} AND c.nivel = ${filtro.nivel}::nivel_natacion AND c.dia_semana = ${filtro.diaIso}::int
      ORDER BY c.hora_inicio, c.id`;
   return filas.map((fila) => ({
     id: fila.id,

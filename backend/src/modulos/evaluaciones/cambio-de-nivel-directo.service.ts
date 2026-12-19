@@ -19,6 +19,7 @@ import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/se
 import { leerClasesPorIds, leerPlan } from '../inscripciones/lectura';
 import {
   ACCION_HORARIO_CAMBIADO,
+  clasesDelCambioConVigencia,
   erroresUniformes,
   escribirCambioDeClases,
   exigir,
@@ -146,9 +147,12 @@ export class CambioDeNivelDirectoService {
       // El plan de la matrícula tal como está hoy: si no se ofrece para el nivel nuevo, las clases no se cambian aquí (se cambian al renovar).
       const plan = exigir((await leerPlan(tx, matricula.planId)) ?? undefined, 'el plan de la matrícula');
       if (!planAplicaAlNivel(plan, datos.nivel)) throw planNoAplicaAlNivel();
-      const quedan = await leerClasesPorIds(tx, diferencia.seQuedan);
-      const errores = validarSeleccion(plan, datos.nivel, [...bloqueadas, ...quedan], pedidas, 'claseIds');
-      if (errores.length > 0) throw seleccionNoValida(erroresUniformes(errores));
+      // Las clases que entran deben dictarse en el mes de la matrícula (031a, DT-3 y DT-7), igual que en el cambio de horario de la 010c.
+      const mesDeLaMatricula = { anio: matricula.anio, mes: matricula.mes };
+      const quedan = await leerClasesPorIds(tx, diferencia.seQuedan, mesDeLaMatricula);
+      const { disponibles, conPosicion } = await clasesDelCambioConVigencia(tx, bloqueadas, pedidas, mesDeLaMatricula);
+      const errores = validarSeleccion(plan, datos.nivel, [...disponibles, ...quedan], pedidas, 'claseIds');
+      if (errores.length > 0) throw seleccionNoValida(erroresUniformes(errores, conPosicion));
       await exigirCupoDeLasQueEntran(tx, {
         alumnoId: alumno.id,
         matricula,

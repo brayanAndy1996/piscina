@@ -139,6 +139,8 @@ que pide P4.
 | DT-12. `ventana.desde` de la oferta de la renovación pasa a ser el inicio de la inscripción de M+1 | Un campo nuevo `inscripcionDesde` | La oferta es un esquema estricto y sus pruebas protegidas fijan las claves; sin apertura, el valor no cambia |
 | DT-13. La pantalla de la apertura va en `/panel/clases` | En Configuración | Es donde el administrador arma la temporada; mismo permiso (`CONFIGURAR_PLANES_HORARIOS_AFORO`) |
 | DT-14. Una E2E en la 031b (abrir enero, inscribir, cobrar) | Sin E2E, como la 010d | Es el flujo que Bryan probó; la deuda de la 010d pedía probar el flujo completo |
+| DT-15. El trigger `matricula_clases_clase_vigente` comprueba solo las fechas de vigencia, no `activo` (orquestador, 19/12/2026) | Que también rechace las clases inactivas | `activo` ya lo cubre la regla única (criterio 2); rechazarlo en el trigger cambiaría pruebas protegidas de 005 y de la lista de alumnos que matriculan en clases inactivas |
+| DT-16. El año de la vigencia de las clases va de 2000 a 2100, solo en los esquemas de clases (orquestador, 19/12/2026; ataque ronda 1, F2) | Cambiar `mesSchema` o solo rellenar el año con ceros | `mesSchema` lo comparten unos quince contratos de otras historias; rellenar con ceros dejaría guardar una clase «desde el año 99» |
 
 ## Migraciones
 

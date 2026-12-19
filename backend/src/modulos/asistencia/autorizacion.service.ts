@@ -20,7 +20,7 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, horarioCerrado, leerCierresVigentesDelDia, ocurrenciaCerrada } from '../cierres';
-import { bloquearClasesParaCupo } from '../clases';
+import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { contarOcupacionDelDia } from '../matriculas';
 import {
@@ -56,6 +56,7 @@ import {
   leerIdDeLaMatriculaDelDia,
   leerNombresDelUsuario,
   leerQuienRegistro,
+  mesDelDia,
 } from './lectura-autorizacion';
 import { type ClasesDeLaMatricula, contar, datosDeLaClase } from './marcado.service';
 
@@ -259,6 +260,8 @@ export class AutorizacionService {
     const cierres = await leerCierresVigentesDelDia(tx, hoy);
     const cierreDeC = cierres.find((cierre) => ocurrenciaCerrada(hoy, clase.horaInicio, clase.horaFin, [cierre]));
     const ocupacion = (await contarOcupacionDelDia(tx, [clase.id], hoy, ahora)).get(clase.id) ?? 0;
+    // Una clase que no se dicta en el mes de hoy se trata como inactiva (031a, criterio 9, DT-3 y DT-8): `CLASE_INACTIVA`, con la vigencia leída de la fila ya bloqueada.
+    const claseDeHoy = (await marcarClasesNoVigentes(tx, [clase], mesDelDia(hoy)))[0] ?? clase;
 
     const decision = decidirAutorizacion({
       ahora,
@@ -273,7 +276,7 @@ export class AutorizacionService {
       pagoEnVerificacion,
       sesionesDeHoy: sesionesDelDia.map((sesion) => ({ horaInicio: sesion.hora_inicio, horaFin: sesion.hora_fin })),
       clase: {
-        activo: clase.activo,
+        activo: claseDeHoy.activo,
         diaSemana: clase.diaSemana,
         horaInicio: clase.horaInicio,
         horaFin: clase.horaFin,

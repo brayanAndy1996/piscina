@@ -13,7 +13,9 @@
   [024](../024-clase-varios-dias/spec.md) (clases en lote).
 - **Ruta crítica:** sí. Toca aforo y reservas, la prioridad de D-06, el cálculo del cobro del mes siguiente, la entrada
   pública, el aislamiento entre academias y fechas en America/Lima. Las pantallas no son críticas.
-- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P7 resueltas (D-40). Pendiente de implementar.
+- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P7 resueltas (D-40). 031a implementada y atacada en dos
+  rondas (19/12/2026, `rondas.md`): la ronda 1 corrigió F1 (criterio 8 b), F2 (criterios 3 y 11) y F4 (criterio 1); la
+  ronda 2 no encontró fallas críticas ni altas. 031a revisada y probada, PR pendiente de unir a `main`. 031b pendiente.
 
 ## Objetivo
 
@@ -43,8 +45,9 @@ ofrece y se usa en diciembre.
 
 Llevan pruebas protegidas y ataque adversarial los criterios marcados _(crítico)_:
 
-- **Aforo y vigencia (1, 2, 4 a 9):** ninguna matrícula, recuperación ni autorización queda en una clase que no se dicta en
-  ese mes, tampoco con operaciones a la vez. Cambiar la vigencia no deja a nadie fuera.
+- **Aforo y vigencia (1, 2, 4 a 9, con 8 b):** ninguna matrícula, recuperación ni autorización queda en una clase que no
+  se dicta en ese mes o que está inactiva, tampoco con operaciones a la vez ni al pagar después de un rechazo. Cambiar la
+  vigencia no deja a nadie fuera.
 - **Entrada pública y fechas en Lima (6, 16, 17):** qué meses se ofrecen y desde qué instante, y qué clases.
 - **Aforo y prioridad (18, 19, 20):** desde la apertura, quien se inscribe al mes siguiente nunca toma el lugar apartado
   de un titular (D-06), aunque haya varias operaciones a la vez.
@@ -63,7 +66,7 @@ protegidas (031): 031a, …».
 
 | Entrega | Qué trae | Críticos | Prueba obligatoria | Revisor |
 | --- | --- | --- | --- | --- |
-| **031a** · vigencia de las clases | columnas y trigger, crear y editar con vigencia, filtro en todas las ofertas y escrituras | 1, 2, 4 a 10 | 3, 11, 12 | 13 |
+| **031a** · vigencia de las clases | columnas y trigger, crear y editar con vigencia, filtro en todas las ofertas y escrituras | 1, 2, 4 a 10 (con 8 b) | 3, 11, 12 | 13 |
 | **031b** · apertura anticipada | tabla de aperturas, meses de inscripción, D-06 desde la apertura, renovación anticipada, pantallas | 14 a 23 | 24, 25, 26 | 27 |
 
 La 031a va primero: sin ella, abrir enero antes ofrecería en diciembre las clases nuevas. La 031b necesita la 031a unida.
@@ -106,8 +109,13 @@ nueva, cotización del mes siguiente, plan disponible para el mes X, reserva sin
    matrícula, y cierra por defecto si no ve la clase o la matrícula. Pruebas como app y como dueño, con v (vigencia de
    2027-01 a 2027-03): insertar v en una matrícula de 2026-12 o de 2027-04 responde 23514, y en una de 2027-01, no; un
    `vigencia_inicio` del 2027-01-15, un `vigencia_fin` del 2027-03-30 o un inicio posterior al fin responden 23514. Las
-   clases existentes quedan con las dos nulas. Cambia las pruebas protegidas A1 y A2 («Impacto»). _(crítico)_ (RN-11,
-   D-40)
+   clases existentes quedan con las dos nulas. El CHECK no depende de la zona horaria de la sesión (ataque ronda 1 de
+   031a, F4): calcula el último día del mes con `date_trunc('month', vigencia_fin::timestamp)`, sin pasar por
+   `timestamptz`. Lo cambia una migración nueva (`<marca>_vigencia_clases_sin_zona`, que borra y vuelve a crear el CHECK
+   con el mismo nombre); la migración `<marca>_vigencia_clases` ya aplicada no se edita. Prueba como dueño: los casos de
+   este criterio y un `vigencia_fin` histórico (1900-12-31 se acepta; 1900-12-30, 23514) dan el mismo resultado con
+   `SET TIME ZONE` en `UTC`, `America/Lima` y `Asia/Tokyo`. Cambia las pruebas protegidas A1 y A2 («Impacto»).
+   _(crítico)_ (RN-11, D-40)
 2. **[031a] Una sola regla de vigencia.** `claseVigenteEnMes(clase, mes)` (pura, en `clases/dominio/`) y su fragmento SQL
    dan el mismo resultado en una tabla de casos escrita a mano: las dos nulas; solo inicio; solo fin; inicio y fin en el
    mismo mes; el mes justo antes del inicio y justo después del fin; cambio de año (2026-12 → 2027-01); clase inactiva.
@@ -116,8 +124,11 @@ nueva, cotización del mes siguiente, plan disponible para el mes X, reserva sin
 3. **[031a] Crear con vigencia.** `POST /api/clases` y `POST /api/clases/lote` (024) aceptan `vigenciaInicio` y
    `vigenciaFin` opcionales (`AAAA-MM` o `null`; los esquemas siguen estrictos). Sin ellas, las dos quedan nulas, como hoy.
    Un `vigenciaFin` anterior a `vigenciaInicio` responde 400 `SOLICITUD_INVALIDA` en el campo `vigenciaFin`, sin escribir.
-   La respuesta (`claseSchema`), `GET /api/clases` y la auditoría `CLASE_CREADA` llevan `vigenciaInicio` y `vigenciaFin`.
-   Los choques del bloque no cambian (P7): una clase activa ocupa su bloque, tenga o no vigencia, y otra del mismo nivel o
+   El año de `vigenciaInicio` y de `vigenciaFin` va de 2000 a 2100, los dos incluidos (ataque ronda 1 de 031a, F2): fuera
+   de ese rango (`'1999-12'`, `'0099-02'`, `'0000-01'`, `'2101-01'`), `POST /api/clases`, `POST /api/clases/lote` y el
+   `PATCH` del criterio 4 responden 400 `SOLICITUD_INVALIDA` en ese campo, sin escribir ni auditar, nunca 500;
+   `'2000-01'` y `'2100-12'` se aceptan. La respuesta (`claseSchema`), `GET /api/clases` y la auditoría `CLASE_CREADA`
+   llevan `vigenciaInicio` y `vigenciaFin`. Los choques del bloque no cambian (P7): una clase activa ocupa su bloque, tenga o no vigencia, y otra del mismo nivel o
    del mismo entrenador en ese bloque responde `CLASE_DUPLICADA` o `ENTRENADOR_OCUPADO`, aunque sus vigencias no se crucen.
    _(prueba obligatoria)_ (HU-17, P6, P7)
 4. **[031a] Editar la vigencia sin dejar fuera a nadie.** `PATCH /api/clases/{id}` acepta también `vigenciaInicio` y
@@ -161,6 +172,16 @@ nueva, cotización del mes siguiente, plan disponible para el mes X, reserva sin
    vuelven a pedir el cupo (criterios 18 c y 41 de 007; criterio 10 de 010d), una clase de la matrícula que ya no está
    vigente en su mes cuenta como sin cupo: 409 `SIN_CUPO` con esa clase en `detalles.clasesSinCupo`, sin pago, sin
    archivo, sin movimiento de caja y sin auditoría. _(crítico)_ (RN-28, D-05)
+
+   8 b. **[031a] Clase desactivada después de un rechazo** (ataque ronda 1 de 031a, F1). Una clase inactiva no está
+   vigente en ningún mes (definición «clase vigente en el mes X»), así que para el criterio 8 cuenta como sin cupo, igual
+   que una clase fuera de sus fechas. Dada una solicitud con la matrícula `CANCELADA` y el pago `RECHAZADO` en la clase x,
+   y el ADMIN que hace `PATCH /api/clases/{x}` con `{ activo: false }` (200, porque una matrícula cancelada no ocupa
+   cupo): cuando se envía un nuevo comprobante, entonces responde 409 `SIN_CUPO` con x en `detalles.clasesSinCupo`, sin
+   pago, sin archivo guardado y sin auditoría; cuando se cobra en efectivo, entonces responde el mismo 409, sin pago, sin
+   movimiento de caja y sin auditoría. En los dos casos la matrícula sigue `CANCELADA` y nunca queda `RESERVADA` ni
+   `VIGENTE` en x. La comprobación usa la regla completa de `claseVigenteEnMes` (criterio 2: activa y fechas) sobre las
+   clases ya bloqueadas con `bloquearClasesParaCupo`, no solo las fechas. _(crítico)_ (RN-28, RN-11, D-05)
 9. **[031a] Recuperación agendada y asistencia en otro horario.** Una clase no vigente en el mes del día pedido se trata
    como inactiva: la agenda de recuperación (018b) no la ofrece para ese día y su registro responde 409
    `HORARIO_NO_PERMITIDO` con `motivo: 'CLASE_INACTIVA'`; la autorización en otro horario (020) no la ofrece y responde
@@ -172,8 +193,12 @@ nueva, cotización del mes siguiente, plan disponible para el mes X, reserva sin
     matrículas, agendadas y autorizadas de A; el trigger del criterio 1 no ve clases de B. _(crítico)_ (sección 2.1, D-23)
 11. **[031a] Contratos.** En `packages/contratos/src/clases.ts`: `vigenciaInicio` y `vigenciaFin` (`mesSchema` o `null`,
     opcionales) en `crearClaseSchema`, `crearClasesLoteSchema` y `actualizarClaseSchema`, con la regla «fin ≥ inicio»
-    cuando vienen las dos; `claseSchema` las lleva siempre (nulas si no hay). El código `VIGENCIA_CON_INSCRITOS`. Pruebas
-    de los esquemas. _(prueba obligatoria)_
+    cuando vienen las dos; `claseSchema` las lleva siempre (nulas si no hay). El código `VIGENCIA_CON_INSCRITOS`. El
+    esquema de la vigencia de entrada exige un año de 2000 a 2100, los dos incluidos, con el error en el campo
+    (`vigenciaInicio` o `vigenciaFin`) y el mensaje «El mes debe ser de un año entre 2000 y 2100.» (ataque ronda 1 de 031a,
+    F2). El rango va solo en los esquemas de clases: `mesSchema` no cambia, porque lo comparten otras historias (DT-16).
+    Pruebas de los esquemas, con `'1999-12'`, `'0099-02'`, `'0000-01'` y `'2101-01'` rechazados y `'2000-01'` y
+    `'2100-12'` aceptados en los tres esquemas de entrada. _(prueba obligatoria)_
 12. **[031a] Web de clases.** En `/panel/clases`, el formulario de crear y el de editar tienen «Se dicta desde» y «Hasta»
     (mes y año, opcionales), con la ayuda «Déjalos vacíos si la clase se dicta todo el año. Si la clase sigue igual el mes
     siguiente, no le pongas fin: sus alumnos conservan la prioridad para renovar.». La grilla marca cada clase con
@@ -353,8 +378,9 @@ reglas de `LIMITES_PUBLICOS`.
 ## Cambios al modelo de datos
 
 - **031a:** `clases.vigencia_inicio` y `clases.vigencia_fin` (`date`, nulas), `CHECK clases_vigencia_por_mes`, `UPDATE`
-  de las dos columnas para la app y el trigger `matricula_clases_clase_vigente`. Los índices únicos del bloque
-  (`clases_nivel_bloque_activo_key`, `clases_entrenador_bloque_activo_key`) no cambian (P7).
+  de las dos columnas para la app y el trigger `matricula_clases_clase_vigente`. Una segunda migración,
+  `<marca>_vigencia_clases_sin_zona`, vuelve a crear el CHECK sin depender de la zona de la sesión (criterio 1). Los
+  índices únicos del bloque (`clases_nivel_bloque_activo_key`, `clases_entrenador_bloque_activo_key`) no cambian (P7).
 - **031b:** la tabla `aperturas_inscripcion` (criterio 14), con RLS, sus privilegios y su sembrador.
 
 ## Fuera de alcance
@@ -382,7 +408,7 @@ reglas de `LIMITES_PUBLICOS`.
   cambia, se lista como A3 y se pide la aprobación antes de tocarla.
 - **005 y 010d:** «meses de inscripción» se amplía con la apertura, y la oferta, la cotización y el envío filtran por
   vigencia. Sin apertura y sin vigencias, todo es igual: sus pruebas protegidas no cambian (lo confirma T1).
-- **007:** `exigirCupoDeLaMatricula` cuenta una clase no vigente como sin cupo (criterio 8).
+- **007:** `exigirCupoDeLaMatricula` cuenta una clase no vigente o inactiva como sin cupo (criterios 8 y 8 b).
 - **010a:** meses permitidos de la renovación y el sentido de `ventana.desde` con una apertura (criterio 20, DT-12). Sin
   apertura, no cambia.
 - **010c, 018b y 020:** las clases no vigentes se tratan como inactivas (criterios 7 y 9). Sus códigos y motivos no
@@ -412,11 +438,19 @@ están en `plan.md`: DT-1 (dos entregas), DT-2 (vigencia en columnas `date` por 
 vigencia, pura y SQL), DT-7 (una clase no vigente da el mismo error que una inactiva), DT-8 (motivos sin cambios en 018b y
 020), DT-9 (tabla `aperturas_inscripcion` con `abre_el` nula y sin `DELETE`), DT-10 (`mesesPermitidos` con la apertura
 como argumento opcional), DT-11 (la apertura se lee en la transacción, sin bloqueo), DT-12 (`ventana.desde` como inicio
-de la inscripción de M+1), DT-13 (pantalla en `/panel/clases`) y DT-14 (una E2E).
+de la inscripción de M+1), DT-13 (pantalla en `/panel/clases`), DT-14 (una E2E) y DT-15 (el trigger mira solo las fechas, no `activo`).
+
+DT-16 (especificador, ronda 1 de 031a, F2): el año de la vigencia de una clase va de 2000 a 2100 y se exige en los
+esquemas de clases, no en `mesSchema`. Alternativas descartadas: (a) restringir `mesSchema`, que usan unos quince
+contratos de otras historias (evaluaciones, pagos a entrenadores, multimedia, recuperables…) y cambiaría respuestas y
+pruebas que no son de esta entrega; (b) solo rellenar el año con ceros en `textoDelMes`, que evita el 500 pero deja
+guardar una clase «desde el año 99». El backend puede además rellenar el año con ceros como defensa, sin que eso cambie
+ningún criterio. Va también en `plan.md` cuando el orquestador lo acepte.
 
 ## Preguntas abiertas
 
 **Resueltas el 18/12/2026:** Bryan aprobó todas las propuestas de esta sección (registradas en D-40). La P0 de la 031 solo confirmaba el síntoma y queda sin respuesta.
+El 19/12/2026 Bryan aprobó además cinco pruebas protegidas A3 (privilegios de `clases` en `rol-app-ronda3` y `privilegios-app`, y las respuestas y la auditoría de crear una clase y del lote), que solo suman las dos columnas de vigencia. El mismo día aprobó la A4: en `inscripciones/rls-llaves.test.ts` (005), la fila de `matricula_clases` con una clase de otra academia se rechaza con 23503 o 23514, porque el trigger de vigencia cierra por defecto.
 
 Para Bryan, en una sola tanda. Cada una tiene una propuesta; los valores provisionales son las propuestas.
 

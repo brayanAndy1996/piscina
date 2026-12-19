@@ -7,6 +7,7 @@ import {
   type CrearClasesLote,
   type DiaSemana,
   horaFinDe,
+  MENSAJE_VIGENCIA_DE_CLASE_INVERTIDA,
   NOMBRE_DIA,
   type NivelNatacion,
   type RespuestaListaClases,
@@ -15,6 +16,7 @@ import {
 import { PinoLogger } from 'nestjs-pino';
 import { ErrorNegocio } from '../../comun/errores';
 import { anioYMesEnLima } from '../../comun/fechas';
+import { MENSAJE_SOLICITUD_INVALIDA } from '../../comun/validacion';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import {
   BaseDatos,
@@ -25,10 +27,18 @@ import {
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
-import { contarInscritos, contarOcupacion } from '../matriculas';
+import { contarInscritos, contarOcupacion, mesesConOcupacion } from '../matriculas';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { cambiosPedidosClase, diasDelLoteEnOrden, esReactivacion, ordenDeClases } from './dominio/clase';
+import {
+  cambiosDeVigencia,
+  fechaDeFinDeVigencia,
+  fechaDeInicioDeVigencia,
+  mesesFueraDeVigencia,
+  vigenciaEnMeses,
+} from './dominio/vigencia';
 import { bloquearClasesParaCupo } from './cupo';
+import { leerVigenciaDeClases } from './vigencia';
 
 interface FilaClase {
   id: string;
@@ -38,6 +48,9 @@ interface FilaClase {
   hora_fin: string;
   aforo: number;
   activo: boolean;
+  /** `AAAA-MM` o `null` (031a). */
+  vigencia_inicio: string | null;
+  vigencia_fin: string | null;
   entrenador_id: string;
   entrenador_nombres: string;
   entrenador_apellidos: string;
@@ -84,6 +97,24 @@ function aforoMenorQueInscritos(inscritos: number): ErrorNegocio {
   );
 }
 
+/** 409 de la 031a (criterio 4): la vigencia nueva dejaría fuera a alumnos de esos meses (`AAAA-MM`, en orden). Nadie pierde su lugar. */
+function vigenciaConInscritos(meses: string[]): ErrorNegocio {
+  const nombres = meses.join(', ');
+  return new ErrorNegocio(
+    409,
+    'VIGENCIA_CON_INSCRITOS',
+    `La clase tiene alumnos inscritos en ${nombres}: primero muévelos o cancela sus solicitudes para cambiar la vigencia.`,
+    { meses },
+  );
+}
+
+/** 400 de la 031a (criterio 4): con lo guardado y lo pedido, el fin de la vigencia queda antes del inicio. */
+function vigenciaInvertida(campo: 'vigenciaInicio' | 'vigenciaFin'): ErrorNegocio {
+  return new ErrorNegocio(400, 'SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, {
+    errores: [{ campo, mensaje: MENSAJE_VIGENCIA_DE_CLASE_INVERTIDA }],
+  });
+}
+
 /** 409 de DR-5 (criterio 42): una clase con inscritos no se desactiva. */
 function claseConInscritos(inscritos: number): ErrorNegocio {
   return new ErrorNegocio(
@@ -122,6 +153,8 @@ function aClase(fila: FilaClase): Clase {
     horaFin: fila.hora_fin,
     aforo: fila.aforo,
     activo: fila.activo,
+    vigenciaInicio: fila.vigencia_inicio,
+    vigenciaFin: fila.vigencia_fin,
     entrenador: {
       id: fila.entrenador_id,
       nombres: fila.entrenador_nombres,
@@ -142,6 +175,8 @@ function datosDeCreacion(clase: Clase) {
     entrenadorId: clase.entrenador.id,
     aforo: clase.aforo,
     activo: clase.activo,
+    vigenciaInicio: clase.vigenciaInicio,
+    vigenciaFin: clase.vigenciaFin,
   };
 }
 
@@ -171,7 +206,8 @@ export class ClasesService {
         tx.cliente.$queryRaw<FilaClase[]>`
         SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
                to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-               c.aforo::int AS aforo, c.activo, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
+               c.aforo::int AS aforo, c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
+               to_char(c.vigencia_fin, 'YYYY-MM') AS vigencia_fin, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
                u.apellidos AS entrenador_apellidos, (u.estado = 'ACTIVO'::estado_usuario) AS entrenador_activo
           FROM clases c
           JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
@@ -244,12 +280,14 @@ export class ClasesService {
 
     const ahora = this.reloj.ahora();
     const horaFin = horaFinDe(datos.horaInicio);
+    const vigenciaInicio = fechaDeInicioDeVigencia(datos.vigenciaInicio ?? null);
+    const vigenciaFin = fechaDeFinDeVigencia(datos.vigenciaFin ?? null);
     const creadas = await tx.cliente.$queryRaw<{ id: string }[]>`
-      INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en,
-                          actualizado_en)
+      INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, vigencia_inicio,
+                          vigencia_fin, creado_en, actualizado_en)
       VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.nivel}::nivel_natacion, ${datos.diaSemana}::smallint,
               ${datos.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, ${datos.aforo}::smallint, true,
-              ${ahora}::timestamptz, ${ahora}::timestamptz)
+              ${vigenciaInicio}::date, ${vigenciaFin}::date, ${ahora}::timestamptz, ${ahora}::timestamptz)
       RETURNING id::text AS id`;
     const creada = creadas[0];
     if (!creada) throw new Error('La inserción de una clase no devolvió ninguna fila.');
@@ -306,15 +344,17 @@ export class ClasesService {
 
     const ahora = this.reloj.ahora();
     const horaFin = horaFinDe(datos.horaInicio);
+    const vigenciaInicio = fechaDeInicioDeVigencia(datos.vigenciaInicio ?? null);
+    const vigenciaFin = fechaDeFinDeVigencia(datos.vigenciaFin ?? null);
     const ids: string[] = [];
     for (const dia of diasDelLoteEnOrden(datos.diasSemana)) {
       progreso.diaEnCurso = dia;
       const creadas = await tx.cliente.$queryRaw<{ id: string }[]>`
-        INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en,
-                            actualizado_en)
+        INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, vigencia_inicio,
+                            vigencia_fin, creado_en, actualizado_en)
         VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.nivel}::nivel_natacion, ${dia}::smallint,
                 ${datos.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, ${datos.aforo}::smallint, true,
-                ${ahora}::timestamptz, ${ahora}::timestamptz)
+                ${vigenciaInicio}::date, ${vigenciaFin}::date, ${ahora}::timestamptz, ${ahora}::timestamptz)
         RETURNING id::text AS id`;
       const creada = creadas[0];
       if (!creada) throw new Error('La inserción de una clase del lote no devolvió ninguna fila.');
@@ -461,6 +501,13 @@ export class ClasesService {
     if (!guardada) throw noEncontrado();
     bloque.actual = { id, nivel: guardada.nivel, diaSemana: guardada.diaSemana, horaInicio: guardada.horaInicio };
 
+    // La vigencia (031a) se lee aparte de `bloquearClasesParaCupo` (DT-3), de la fila ya bloqueada; «ahora» después del bloqueo (criterio 4).
+    const ahora = this.reloj.ahora();
+    const vigenciaGuardada = (await leerVigenciaDeClases(tx, [id])).get(id);
+    if (!vigenciaGuardada) throw new Error('La clase bloqueada no devolvió su vigencia.');
+    const vigencia = cambiosDeVigencia(vigenciaEnMeses(vigenciaGuardada), pedido);
+    if (vigencia.invertida !== null) throw vigenciaInvertida(vigencia.invertida);
+
     const cambios = cambiosPedidosClase(guardada, pedido);
     const cambiaElEntrenador = cambios.campos.includes('entrenadorId');
     const reactiva = esReactivacion(guardada, cambios.resultante);
@@ -470,7 +517,7 @@ export class ClasesService {
       // Reactivar con el mismo entrenador: la clase no vuelve a tomar su fila, así que no se bloquea (decisión D11).
       if (!(await this.esEntrenadorValido(tx, cambios.resultante.entrenadorId))) throw entrenadorNoValido();
     }
-    if (cambios.campos.length === 0) return this.leerClase(tx, id);
+    if (cambios.campos.length === 0 && vigencia.campos.length === 0) return this.leerClase(tx, id);
 
     // Los índices únicos parciales solo cubren las clases activas: una clase que queda inactiva no choca con nadie.
     if (cambios.resultante.activo && (cambiaElEntrenador || reactiva)) {
@@ -486,8 +533,7 @@ export class ClasesService {
 
     // DR-5 de 004 (criterios 41 y 42 de 005): los inscritos se cuentan DESPUÉS de bloquear la clase (arriba), así que un envío público
     // simultáneo se ordena con este cambio: o entra primero y se cuenta, o entra después y ya ve el aforo nuevo o la clase inactiva.
-    const despues: Record<string, unknown> = { ...cambios.despues };
-    const ahora = this.reloj.ahora();
+    const despues: Record<string, unknown> = { ...cambios.despues, ...vigencia.despues };
     const desactiva = guardada.activo && !cambios.resultante.activo;
     const cambiaElAforo = cambios.campos.includes('aforo');
     if (desactiva || cambiaElAforo) {
@@ -503,10 +549,17 @@ export class ClasesService {
       }
     }
 
+    // 031a (criterio 4): ningún mes con ocupación de la clase puede quedar fuera de la vigencia nueva. La ocupación se cuenta con la clase ya bloqueada.
+    if (vigencia.campos.length > 0) {
+      const fuera = mesesFueraDeVigencia(await mesesConOcupacion(tx, id, ahora), vigencia.resultante);
+      if (fuera.length > 0) throw vigenciaConInscritos(fuera);
+    }
+
     const actualizadas = await tx.cliente.$queryRaw<{ id: string }[]>`
       UPDATE clases
          SET entrenador_id = ${cambios.resultante.entrenadorId}::uuid, aforo = ${cambios.resultante.aforo}::smallint,
-             activo = ${cambios.resultante.activo}, actualizado_en = ${ahora}::timestamptz
+             activo = ${cambios.resultante.activo}, vigencia_inicio = ${fechaDeInicioDeVigencia(vigencia.resultante.vigenciaInicio)}::date,
+             vigencia_fin = ${fechaDeFinDeVigencia(vigencia.resultante.vigenciaFin)}::date, actualizado_en = ${ahora}::timestamptz
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid
       RETURNING id::text AS id`;
     if (actualizadas.length !== 1) throw new Error('La clase bloqueada no devolvió fila al actualizarla.');
@@ -517,7 +570,7 @@ export class ClasesService {
       accion: 'CLASE_ACTUALIZADA',
       entidad: 'clase',
       entidadId: id,
-      datosAntes: cambios.antes,
+      datosAntes: { ...cambios.antes, ...vigencia.antes },
       datosDespues: despues,
       ip,
     });
@@ -571,7 +624,8 @@ export class ClasesService {
     const filas = await tx.cliente.$queryRaw<FilaClase[]>`
       SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
              to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-             c.aforo::int AS aforo, c.activo, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
+             c.aforo::int AS aforo, c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
+               to_char(c.vigencia_fin, 'YYYY-MM') AS vigencia_fin, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
              u.apellidos AS entrenador_apellidos, (u.estado = 'ACTIVO'::estado_usuario) AS entrenador_activo
         FROM clases c
         JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
@@ -586,7 +640,8 @@ export class ClasesService {
     const filas = await tx.cliente.$queryRaw<FilaClase[]>`
       SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
              to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-             c.aforo::int AS aforo, c.activo, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
+             c.aforo::int AS aforo, c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
+               to_char(c.vigencia_fin, 'YYYY-MM') AS vigencia_fin, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
              u.apellidos AS entrenador_apellidos, (u.estado = 'ACTIVO'::estado_usuario) AS entrenador_activo
         FROM clases c
         JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id

@@ -35,7 +35,7 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService, ipParaAuditoria } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { bloquearClasesParaCupo } from '../clases';
+import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { cotizarDescuento, type DescuentoLeido, exigirDescuento } from '../descuentos/aplicacion';
 import { type ClaseElegida, cuposParaInscripcionNueva, vencimientoDeReservaDelMes } from '../matriculas';
@@ -68,7 +68,7 @@ import {
   solicitudYaRegistrada,
   textosActualizados,
 } from './errores';
-import { leerClasesActivas, leerClasesPorIds, leerPlan, leerPlanes, type PlanLeido } from './lectura';
+import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes, type PlanLeido } from './lectura';
 import { ordenDeClases } from '../clases/dominio/clase';
 
 /** Cuántas solicitudes sin pagar puede tener a la vez una misma conexión (criterio 59) en una academia (DR-8 de 005). */
@@ -182,10 +182,13 @@ export class InscripcionesService {
             .filter((plan) => estadoDelPlan(plan, fechaDePlan) === 'VIGENTE')
             .sort((a, b) => compararPlanes(a, b, COMPARADOR))
         : [];
-      const clasesActivas = permitido ? (await leerClasesActivas(tx)).sort(ordenDeClases) : [];
-      const cupos = await cuposParaInscripcionNueva(tx, clasesActivas, mesDeTexto(mesElegido), ahora);
+      // Las clases vigentes en el mes elegido (031a, criterio 6): activas y dentro de su vigencia.
+      const clasesVigentes = permitido
+        ? (await leerClasesVigentes(tx, mesDeTexto(mesElegido))).sort(ordenDeClases)
+        : [];
+      const cupos = await cuposParaInscripcionNueva(tx, clasesVigentes, mesDeTexto(mesElegido), ahora);
       const clasesConCupo: ClasePublica[] = [];
-      for (const clase of clasesActivas) {
+      for (const clase of clasesVigentes) {
         const cuposRestantes = Math.max(0, cupos.get(clase.id) ?? 0);
         if (cuposRestantes <= 0) continue;
         clasesConCupo.push({
@@ -242,7 +245,7 @@ export class InscripcionesService {
       const fechaDePlan = fechaDelPlan(mesElegido, mesActual, hoy);
       const plan = await leerPlan(tx, datos.planId);
       if (!plan || !planDisponible(plan, datos.nivel, fechaDePlan)) throw planNoDisponible();
-      const clases = await leerClasesPorIds(tx, datos.claseIds);
+      const clases = await leerClasesPorIds(tx, datos.claseIds, mesDeTexto(mesElegido));
       const errores = validarSeleccion(plan, datos.nivel, clases, datos.claseIds, 'claseIds');
       if (errores.length > 0) throw seleccionNoValida(errores);
       const cotizacion = cotizarDelMes(plan, clasesElegidas(clases, datos.claseIds), mesElegido, mesActual, ahora);
@@ -404,7 +407,12 @@ export class InscripcionesService {
     }
 
     // 7. Las clases, bloqueadas con UNA sola llamada y antes de contar la ocupación o escribir (regla "Cupo de una clase" de 004).
-    const bloqueadas = await bloquearClasesParaCupo(tx, claseIds);
+    //    La vigencia se lee de las filas ya bloqueadas (031a, criterio 6, DT-3): una clase que no se dicta en el mes elegido es una clase no disponible (DT-7).
+    const bloqueadas = await marcarClasesNoVigentes(
+      tx,
+      await bloquearClasesParaCupo(tx, claseIds),
+      mesDeTexto(mesElegido),
+    );
     const errores = validarSeleccion(plan, datos.alumno.nivel, bloqueadas, claseIds, 'inscripcion.claseIds');
     if (errores.length > 0) throw seleccionNoValida(errores);
     const elegidas = clasesElegidas(bloqueadas, claseIds);

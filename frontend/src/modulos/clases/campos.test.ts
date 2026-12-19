@@ -24,6 +24,8 @@ const CLASE: Clase = {
   horaFin: '19:00',
   aforo: 30,
   activo: true,
+  vigenciaInicio: null,
+  vigenciaFin: null,
   entrenador: { id: ENTRENADOR, nombres: 'Mario', apellidos: 'Castro Vega', activo: true },
 };
 
@@ -67,6 +69,8 @@ describe('validación con los esquemas compartidos', () => {
     entrenadorId: ENTRENADOR,
     aforo: '20',
     activo: true,
+    vigenciaInicio: '',
+    vigenciaFin: '',
   };
 
   it('una clase nueva válida da el cuerpo del lote de la API, también con un solo día', () => {

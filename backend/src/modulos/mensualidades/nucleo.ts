@@ -13,7 +13,7 @@ import type { Reloj } from '../../infraestructura/reloj';
 import { ipParaAuditoria } from '../auditoria';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
-import { bloquearClasesParaCupo } from '../clases';
+import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { exigirDescuento } from '../descuentos/aplicacion';
 import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
@@ -234,7 +234,9 @@ export async function registrarRenovacion(
   if (!plan || estadoDelPlan(plan, fechaInicio) !== 'VIGENTE' || !planAplicaAlNivel(plan, alumno.nivel)) {
     throw planNoDisponible();
   }
-  const errores = validarSeleccion(plan, alumno.nivel, bloqueadas, pedido.claseIds, 'claseIds');
+  // La vigencia se lee de las filas ya bloqueadas (031a, criterio 7, DT-3): una clase que no se dicta en el mes es una clase no disponible (DT-7).
+  const disponibles = await marcarClasesNoVigentes(tx, bloqueadas, mes);
+  const errores = validarSeleccion(plan, alumno.nivel, disponibles, pedido.claseIds, 'claseIds');
   if (errores.length > 0) throw seleccionNoValida(errores);
   const porId = new Map(bloqueadas.map((clase) => [clase.id, clase]));
   const elegidas: ClaseElegida[] = claseIds.flatMap((id) => {

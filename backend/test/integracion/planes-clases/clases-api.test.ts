@@ -1,3 +1,4 @@
+// Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la respuesta de crear una clase (criterio 16) lleva `vigenciaInicio` y `vigenciaFin`, nulas si no se indican. No se quitó ni se cambió nada más.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -81,6 +82,8 @@ describe('clases: API de la academia', () => {
         horaFin: '11:00',
         aforo: 30,
         activo: true,
+        vigenciaInicio: null,
+        vigenciaFin: null,
         entrenador: { id: e.entrenadorA.id, nombres: 'Mario', apellidos: 'Castro', activo: true },
       });
       expect(JSON.stringify(respuesta.body)).not.toContain(e.entrenadorA.dni);

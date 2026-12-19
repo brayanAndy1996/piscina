@@ -5,3 +5,11 @@
 export { ClasesModule } from './clases.module';
 export { ClasesService } from './clases.service';
 export { bloquearClasesParaCupo, type ClaseBloqueada } from './cupo';
+// Vigencia de las clases (spec 031a, D-40):
+//   claseVigenteEnMes(clase, { anio, mes })      la regla única, pura (`dominio/vigencia.ts`): activa, con inicio nulo o ≤ el día 1 del mes y fin nulo o ≥ el día 1.
+//   claseVigenteEnMesSql(alias, { anio, mes })   la misma regla como fragmento de SQL sobre `<alias>.activo`, `<alias>.vigencia_inicio` y `<alias>.vigencia_fin`.
+//   leerVigenciaDeClases(tx, claseIds)           la vigencia de clases ya bloqueadas con `bloquearClasesParaCupo` (que no cambia su resultado, DT-3).
+//   clasesFueraDeVigencia(tx, claseIds, mes)     los ids de esas clases que no se dictan en el mes.
+//   marcarClasesNoVigentes(tx, clases, mes)      las mismas clases con `activo: false` las que no se dictan en el mes (para `validarSeleccion`, DT-7).
+export { claseVigenteEnMes, vigenciaCubreElMes } from './dominio/vigencia';
+export { claseVigenteEnMesSql, clasesFueraDeVigencia, leerVigenciaDeClases, marcarClasesNoVigentes } from './vigencia';

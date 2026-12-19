@@ -163,6 +163,9 @@ export const PRIVILEGIOS_APP = Object.freeze(
     { tabla: 'clases', columna: 'aforo', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'activo', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'actualizado_en', privilegio: 'UPDATE' },
+    // Historia 031a (criterio 1, D-40): la vigencia de la clase (se dicta desde y hasta un mes).
+    { tabla: 'clases', columna: 'vigencia_inicio', privilegio: 'UPDATE' },
+    { tabla: 'clases', columna: 'vigencia_fin', privilegio: 'UPDATE' },
     // Historia 005 (criterio 2): las siete tablas de la inscripción. `apoderados` es la única con DELETE.
     { tabla: 'alumnos', columna: null, privilegio: 'SELECT' },
     { tabla: 'alumnos', columna: null, privilegio: 'INSERT' },

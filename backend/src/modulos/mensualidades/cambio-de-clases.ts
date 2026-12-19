@@ -1,9 +1,10 @@
 import type { MatriculaDelHorario, NivelNatacion, RespuestaCambioHorario } from '@aquagestion/contratos';
 import { anioYMesEnLima } from '../../comun/fechas';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { clasesFueraDeVigencia } from '../clases';
 import { ordenDeClases } from '../clases/dominio/clase';
 import { type ErrorDeSeleccion } from '../inscripciones/dominio/seleccion';
-import { leerClasesActivas, leerPlan } from '../inscripciones/lectura';
+import { leerClasesVigentes, leerPlan } from '../inscripciones/lectura';
 import { type ClaseElegida, clasesRestantes } from '../matriculas';
 import { cuposDelHorario } from './cupo-del-horario';
 import { type DiferenciaDeClases, sePuedeCambiarElHorario } from './dominio/horario';
@@ -27,10 +28,44 @@ export function exigir<T>(valor: T | undefined, descripcion: string): T {
 
 /**
  * Los errores de la selección sin la posición de la clase: el cuerpo de un rechazo no distingue una clase que no existe de una de otra academia ni cuál de
- * las pedidas falló (criterio 41), así que cada mensaje sale una sola vez, en el campo de la lista.
+ * las pedidas falló (criterio 41), así que cada mensaje sale una sola vez, en el campo de la lista. La excepción es una clase de la academia que no se dicta
+ * en el mes de la matrícula (031a, criterio 7): se ve y se encuentra con sus propios ids, así que conserva su posición (`claseIds.N`, en `conPosicion`).
  */
-export function erroresUniformes(errores: readonly ErrorDeSeleccion[]): ErrorDeSeleccion[] {
-  return [...new Set(errores.map((error) => error.mensaje))].map((mensaje) => ({ campo: 'claseIds', mensaje }));
+export function erroresUniformes(
+  errores: readonly ErrorDeSeleccion[],
+  conPosicion: ReadonlySet<string> = new Set(),
+): ErrorDeSeleccion[] {
+  const vistos = new Set<string>();
+  const salida: ErrorDeSeleccion[] = [];
+  for (const error of errores) {
+    if (conPosicion.has(error.campo)) {
+      salida.push(error);
+    } else if (!vistos.has(error.mensaje)) {
+      vistos.add(error.mensaje);
+      salida.push({ campo: 'claseIds', mensaje: error.mensaje });
+    }
+  }
+  return salida;
+}
+
+/**
+ * Las clases que entran al cambio, ya bloqueadas, con `activo: false` las que no se dictan en el mes de la matrícula (031a, criterio 7, DT-3 y DT-7), y las posiciones
+ * (`claseIds.N`, según `pedidas`) de esas clases, que el rechazo conserva (`erroresUniformes`). La vigencia se lee de las filas ya bloqueadas.
+ */
+export async function clasesDelCambioConVigencia<T extends { id: string; activo: boolean }>(
+  tx: TransaccionAcademia,
+  bloqueadas: readonly T[],
+  pedidas: readonly string[],
+  mes: { anio: number; mes: number },
+): Promise<{ disponibles: T[]; conPosicion: Set<string> }> {
+  const fuera = await clasesFueraDeVigencia(
+    tx,
+    bloqueadas.map((clase) => clase.id),
+    mes,
+  );
+  const disponibles = bloqueadas.map((clase) => (fuera.has(clase.id) ? { ...clase, activo: false } : clase));
+  const conPosicion = new Set(pedidas.flatMap((id, posicion) => (fuera.has(id) ? [`claseIds.${posicion}`] : [])));
+  return { disponibles, conPosicion };
 }
 
 export interface MatriculaConOferta {
@@ -58,7 +93,6 @@ export async function leerMatriculasConOferta(
   const matriculas = (await leerMatriculasParaElCambio(tx, alumnoId)).filter((matricula) =>
     sePuedeCambiarElHorario(matricula, mesEnCurso),
   );
-  const activas = (await leerClasesActivas(tx)).filter((clase) => clase.nivel === nivel).sort(ordenDeClases);
 
   const salida: MatriculaConOferta[] = [];
   for (const matricula of matriculas) {
@@ -66,6 +100,10 @@ export async function leerMatriculasConOferta(
     const plan = exigir((await leerPlan(tx, matricula.planId)) ?? undefined, 'el plan de la matrícula');
     const planAplica = plan.nivelesAplicables.includes(nivel);
     const clases = await leerClasesDeLaMatricula(tx, matricula.id);
+    // Las clases vigentes en el mes de esta matrícula (031a, criterio 7): cada matrícula tiene su mes.
+    const activas = (await leerClasesVigentes(tx, { anio: matricula.anio, mes: matricula.mes }))
+      .filter((clase) => clase.nivel === nivel)
+      .sort(ordenDeClases);
     const delPlan =
       entrada.vaciarSiElPlanNoAplica && !planAplica
         ? []

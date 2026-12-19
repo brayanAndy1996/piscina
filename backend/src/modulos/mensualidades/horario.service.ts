@@ -12,6 +12,7 @@ import { validarSeleccion } from '../inscripciones/dominio/seleccion';
 import { leerClasesPorIds, leerPlan } from '../inscripciones/lectura';
 import {
   ACCION_HORARIO_CAMBIADO,
+  clasesDelCambioConVigencia,
   erroresUniformes,
   escribirCambioDeClases,
   exigir,
@@ -116,9 +117,12 @@ export class HorarioService {
 
     // El plan de la matrícula tal como está hoy y el nivel actual del alumno (criterio 4, DT-20).
     const plan = exigir((await leerPlan(tx, matricula.planId)) ?? undefined, 'el plan de la matrícula');
-    const quedan = await leerClasesPorIds(tx, diferencia.seQuedan);
-    const errores = validarSeleccion(plan, alumno.nivel, [...bloqueadas, ...quedan], pedidas, 'claseIds');
-    if (errores.length > 0) throw seleccionNoValida(erroresUniformes(errores));
+    // Las clases que entran deben dictarse en el mes de la matrícula (031a, criterio 7, DT-3 y DT-7): se lee la vigencia de las filas ya bloqueadas.
+    const mesDeLaMatricula = { anio: matricula.anio, mes: matricula.mes };
+    const quedan = await leerClasesPorIds(tx, diferencia.seQuedan, mesDeLaMatricula);
+    const { disponibles, conPosicion } = await clasesDelCambioConVigencia(tx, bloqueadas, pedidas, mesDeLaMatricula);
+    const errores = validarSeleccion(plan, alumno.nivel, [...disponibles, ...quedan], pedidas, 'claseIds');
+    if (errores.length > 0) throw seleccionNoValida(erroresUniformes(errores, conPosicion));
 
     // El cupo de cada clase que entra, para este alumno y en el mes de la matrícula (criterio 36); las que se quedan no se vuelven a comprobar.
     // La misma cuenta que la lectura del horario (criterio 46).
