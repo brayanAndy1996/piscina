@@ -1,10 +1,32 @@
 import { z } from 'zod';
 import { diaSemanaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
+import { mesSchema } from './inscripcion';
 
 /**
  * Clases de la semana (spec 004, HU-17): nivel, día, bloque de 1 hora, entrenador y aforo. Un `PATCH` solo cambia el entrenador, el
- * aforo y si está activa (DR-4 de 004): para mover una clase se desactiva y se crea otra.
+ * aforo, si está activa (DR-4 de 004) y, desde la 031a, su vigencia: para mover una clase se desactiva y se crea otra.
  */
+
+/**
+ * Vigencia de una clase (spec 031a, D-40): el mes desde el que se dicta y el mes hasta el que se dicta, `AAAA-MM`. Los dos son opcionales y `null`
+ * significa «sin inicio» o «sin fin»: sin vigencia, la clase se dicta todos los meses. La base guarda el día 1 y el último día de esos meses.
+ */
+export const MENSAJE_VIGENCIA_DE_CLASE_INVERTIDA = 'El mes de fin no puede ser anterior al de inicio.';
+
+const vigenciaDeClaseSchema = mesSchema.nullable();
+
+interface PedidoConVigencia {
+  vigenciaInicio?: string | null | undefined;
+  vigenciaFin?: string | null | undefined;
+}
+
+/** «fin ≥ inicio» cuando vienen los dos (criterio 11 de 031a): el error sale en `vigenciaFin`. */
+function exigirVigenciaOrdenada(cuerpo: PedidoConVigencia, contexto: z.RefinementCtx): void {
+  const { vigenciaInicio, vigenciaFin } = cuerpo;
+  if (typeof vigenciaInicio === 'string' && typeof vigenciaFin === 'string' && vigenciaFin < vigenciaInicio) {
+    contexto.addIssue({ code: 'custom', path: ['vigenciaFin'], message: MENSAJE_VIGENCIA_DE_CLASE_INVERTIDA });
+  }
+}
 
 /** Aforo de cada clase (RN-11): entero de 20 a 50, con los dos extremos incluidos. */
 export const AFORO_MINIMO = 20;
@@ -19,13 +41,17 @@ const aforoSchema = z
 const entrenadorIdSchema = z.uuid('El entrenador no es válido.');
 
 /** `POST /api/clases`: estricto; la academia sale de la sesión, nunca del cuerpo. */
-export const crearClaseSchema = z.strictObject({
-  nivel: nivelNatacionSchema,
-  diaSemana: diaSemanaSchema,
-  horaInicio: horaBloqueSchema,
-  entrenadorId: entrenadorIdSchema,
-  aforo: aforoSchema,
-});
+export const crearClaseSchema = z
+  .strictObject({
+    nivel: nivelNatacionSchema,
+    diaSemana: diaSemanaSchema,
+    horaInicio: horaBloqueSchema,
+    entrenadorId: entrenadorIdSchema,
+    aforo: aforoSchema,
+    vigenciaInicio: vigenciaDeClaseSchema.optional(),
+    vigenciaFin: vigenciaDeClaseSchema.optional(),
+  })
+  .superRefine(exigirVigenciaOrdenada);
 export type CrearClase = z.infer<typeof crearClaseSchema>;
 
 /**
@@ -42,13 +68,17 @@ const diasSemanaSchema = z
  * `POST /api/clases/lote` (spec 024): una clase independiente por cada día de `diasSemana`, con el mismo nivel, hora, entrenador y
  * aforo. Estricto; la academia sale de la sesión, nunca del cuerpo.
  */
-export const crearClasesLoteSchema = z.strictObject({
-  nivel: nivelNatacionSchema,
-  diasSemana: diasSemanaSchema,
-  horaInicio: horaBloqueSchema,
-  entrenadorId: entrenadorIdSchema,
-  aforo: aforoSchema,
-});
+export const crearClasesLoteSchema = z
+  .strictObject({
+    nivel: nivelNatacionSchema,
+    diasSemana: diasSemanaSchema,
+    horaInicio: horaBloqueSchema,
+    entrenadorId: entrenadorIdSchema,
+    aforo: aforoSchema,
+    vigenciaInicio: vigenciaDeClaseSchema.optional(),
+    vigenciaFin: vigenciaDeClaseSchema.optional(),
+  })
+  .superRefine(exigirVigenciaOrdenada);
 export type CrearClasesLote = z.infer<typeof crearClasesLoteSchema>;
 
 /**
@@ -61,9 +91,16 @@ export const actualizarClaseSchema = z
     aforo: aforoSchema.optional(),
     activo: z.boolean('El estado debe ser verdadero o falso.').optional(),
     confirmarAforoMenor: z.boolean('La confirmación debe ser verdadera o falsa.').optional(),
+    /** 031a (D-40): solo los que vienen cambian; `null` quita el inicio o el fin. */
+    vigenciaInicio: vigenciaDeClaseSchema.optional(),
+    vigenciaFin: vigenciaDeClaseSchema.optional(),
   })
-  .refine((cuerpo) => [cuerpo.entrenadorId, cuerpo.aforo, cuerpo.activo].some((valor) => valor !== undefined), {
-    message: 'Envía al menos un campo de la clase.',
+  .superRefine((cuerpo, contexto) => {
+    const campos = [cuerpo.entrenadorId, cuerpo.aforo, cuerpo.activo, cuerpo.vigenciaInicio, cuerpo.vigenciaFin];
+    if (campos.every((valor) => valor === undefined)) {
+      contexto.addIssue({ code: 'custom', message: 'Envía al menos un campo de la clase.' });
+    }
+    exigirVigenciaOrdenada(cuerpo, contexto);
   });
 export type ActualizarClase = z.infer<typeof actualizarClaseSchema>;
 
@@ -85,6 +122,10 @@ export const claseSchema = z.strictObject({
   horaFin: z.string(),
   aforo: aforoSchema,
   activo: z.boolean(),
+  /** 031a (D-40): el mes desde el que se dicta (`AAAA-MM`) o `null` si no tiene inicio. */
+  vigenciaInicio: vigenciaDeClaseSchema,
+  /** 031a (D-40): el mes hasta el que se dicta (`AAAA-MM`) o `null` si no tiene fin. */
+  vigenciaFin: vigenciaDeClaseSchema,
   entrenador: entrenadorDeClaseSchema,
 });
 export type Clase = z.infer<typeof claseSchema>;
@@ -99,6 +140,10 @@ export type RespuestaClasesLote = z.infer<typeof respuestaClasesLoteSchema>;
 /** `detalles` del 409 `CLASE_DUPLICADA` o `ENTRENADOR_OCUPADO` de un lote: el primer día (1 a 7) que chocó. */
 export const detallesChoqueDeLoteSchema = z.strictObject({ diaSemana: diaSemanaSchema });
 export type DetallesChoqueDeLote = z.infer<typeof detallesChoqueDeLoteSchema>;
+
+/** `detalles` del 409 `VIGENCIA_CON_INSCRITOS` (031a, criterio 4): los meses (`AAAA-MM`, en orden) con alumnos que la vigencia nueva deja fuera. */
+export const detallesVigenciaConInscritosSchema = z.strictObject({ meses: z.array(mesSchema).min(1) });
+export type DetallesVigenciaConInscritos = z.infer<typeof detallesVigenciaConInscritosSchema>;
 
 export const respuestaListaClasesSchema = z.strictObject({ clases: z.array(claseSchema) });
 export type RespuestaListaClases = z.infer<typeof respuestaListaClasesSchema>;

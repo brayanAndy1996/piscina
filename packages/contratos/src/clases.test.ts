@@ -71,6 +71,8 @@ describe('claseSchema', () => {
       horaFin: '20:00',
       aforo: 25,
       activo: true,
+      vigenciaInicio: null,
+      vigenciaFin: null,
       entrenador: { id: ENTRENADOR, nombres: 'Ana', apellidos: 'Pérez', activo: true },
     });
 
@@ -164,6 +166,8 @@ describe('respuestaClasesLoteSchema y detallesChoqueDeLoteSchema (spec 024)', ()
     horaFin: '20:00',
     aforo: 30,
     activo: true,
+    vigenciaInicio: null,
+    vigenciaFin: null,
     entrenador: { id: ENTRENADOR, nombres: 'Rosa', apellidos: 'Quispe', activo: true },
   });
 
