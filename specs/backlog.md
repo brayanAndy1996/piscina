@@ -715,7 +715,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 029 | Lote de ajustes de las pruebas del 18/12/2026 (D-38) | Sí (cambio 2) | ✅ |
 | 030a | Caja por turnos: la caja de cada persona | Sí | ✅ (PR #64) |
 | 030b | Caja por turnos: resumen del día | En parte | ✅ (PR #65) |
-| 031a | Inscripción anticipada: vigencia de las clases | Sí | ⬜ |
+| 031a | Inscripción anticipada: vigencia de las clases | Sí | 🟨 (PR pendiente de unir) |
 | 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ⬜ |
 
 ### Notas
@@ -929,20 +929,43 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 - **031 · Inscripción anticipada para el mes siguiente.** HU-01, HU-02, HU-12, HU-17, HU-19, RN-07 a RN-11, RN-28, D-03,
   D-04, D-05, **D-06** (aclarada por D-40), D-23, D-31 y **D-40**. Ruta crítica: sí (031a y 031b).
   - Aprobado por Bryan el 18/12/2026 (D-40, con las preguntas P1 a P7 en su propuesta; la P0 solo confirma el síntoma y no
-    bloquea). Las decisiones técnicas DT-1 a DT-14 están anotadas en [`plan.md`](031-inscripcion-anticipada/plan.md).
-    Spec en [`specs/031-inscripcion-anticipada/`](031-inscripcion-anticipada/spec.md). Pendiente de implementar, en dos
-    entregas con su PR cada una; la 031a va primero, porque sin ella abrir enero antes ofrecería en diciembre las clases
-    nuevas.
+    bloquea). Las decisiones técnicas DT-1 a DT-16 están anotadas en [`plan.md`](031-inscripcion-anticipada/plan.md).
+    Spec en [`specs/031-inscripcion-anticipada/`](031-inscripcion-anticipada/spec.md). Dos entregas, con su PR cada una; la
+    031a va primero, porque sin ella abrir enero antes ofrecería en diciembre las clases nuevas. La 031a está construida
+    (PR pendiente de unir a `main`); la 031b, pendiente. La 031 se marca ✅ al unir la 031b.
     - **031a · vigencia de las clases.** Cada clase puede tener una vigencia por meses («de enero a marzo»); sin vigencia,
       vale todo el año. Una clase solo se ofrece y solo admite alumnos en los meses de su vigencia, y no hay dos clases del
       mismo nivel, día y hora con vigencias distintas (D-40, 4 y 5). Criterios 1, 2 y 4 a 10 críticos; 3, 11 y 12, con
       prueba obligatoria.
+      Estado: 🟨 **construida, PR pendiente de unir a `main`.** Commits de la entrega: `500f2cb` (pruebas protegidas, A1 y A2)
+      hasta `ed55c63`, más el de documentación y cierre. Ronda 1 del ataque (19/12/2026, [`rondas.md`](031-inscripcion-anticipada/rondas.md)): una alta (F1,
+      criterio 8 b), una media (F2, criterios 3 y 11) y una baja (F4, criterio 1), corregidas. Ronda 2: sin fallas críticas ni
+      altas. Revisada y probada. No se abre otra ronda (D-31).
+      - **Deuda de la 031a** (las bajas de `rondas.md`, las observaciones y las menores de la revisión; no abren ronda, D-31):
+        - **F3 (baja, ronda 1 de 031a).** En el cambio de horario (`horario.service.ts`, línea 103) y en el cambio de nivel
+          directo, la posición `claseIds.N` del error de vigencia se calcula sobre el arreglo ordenado
+          (`cambio-de-clases.ts:60-69`). Arreglo: calcularla sobre `datos.claseIds` sin ordenar.
+        - **B1 (baja, ronda 2 de 031a).** Aprobar un Yape que estaba en verificación de un mes ya pasado (por ejemplo,
+          noviembre, aprobado el 01/12) deja la matrícula `VIGENTE` en una clase desactivada o cuya vigencia empieza en
+          diciembre. `confirmarPagoEnTransaccion` (`backend/src/modulos/pagos/confirmacion.ts`) no revisa la vigencia, y los
+          meses anteriores a M no cuentan como ocupación. Desactivar ya fallaba así antes de la 031a. No toca el aforo ni el
+          dinero.
+        - **B2 (baja, ronda 2 de 031a).** El CHECK `clases_vigencia_por_mes` acepta `infinity` y `-infinity` si se escribe
+          directo en la base; la API no puede enviarlos. Arreglo: `isfinite()` en el CHECK, con una migración nueva.
+        - **Observación (ronda 1 de 031a, F2).** `mesSchema` en otros endpoints puede dar 500 con años menores que 0100
+          (F2 se arregló solo en clases y en `textoDelMes`). Revisar aparte.
+        - **Menores de la revisión** (no abren ronda):
+          - El mensaje del 409 `VIGENCIA_CON_INSCRITOS` (`clases.service.ts:100-107`) arma los meses en crudo (`2026-12`); la
+            web sí los pone en texto.
+          - Regla duplicada: el mes de un día `AAAA-MM-DD` está en `mesDelDia` (`asistencia/lectura-autorizacion.ts`) y en
+            `mesDeLaFecha` (`recuperables/agenda.service.ts`), y la condición SQL de `clases` se escribe dos veces, en
+            `CONDICION_POR_ALIAS` (`clases/vigencia.ts`).
+          - Una consulta por matrícula en `cambio-de-clases.ts:103-106`.
+          - El campo de mes (`<input type="month">`) no indica el formato `AAAA-MM` en Firefox ni en Safari de escritorio.
     - **031b · apertura anticipada.** El administrador abre la inscripción del mes siguiente desde la fecha que elija
       («Abrir desde…», «Abrir hoy» o «Quitar»). Desde la apertura, los lugares de los alumnos actuales en su mismo horario
       quedan apartados (D-06), y el día 1 se liberan los que nadie renovó (D-40, 1 a 3). Criterios 14 a 23 críticos; 24 a
       26, con prueba obligatoria.
-  - Pendiente de documentación: la cabecera de `spec.md` todavía dice «borrador»; la aprobación consta en D-40 y en las
-    preguntas resueltas. Lo actualiza el especificador al empezar.
 
 ## Después del MVP
 

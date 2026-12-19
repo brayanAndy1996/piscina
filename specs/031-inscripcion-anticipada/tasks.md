@@ -5,30 +5,30 @@ siguiente; la 031b empieza con la 031a unida a `main`.
 
 ## 031a · Vigencia de las clases
 
-- [ ] T1 · test-writer · Revisar qué pruebas protegidas existentes cambian (A1 y A2 ya listadas; buscar comparaciones
+- [x] T1 · test-writer · Revisar qué pruebas protegidas existentes cambian (A1 y A2 ya listadas; buscar comparaciones
   exactas de una clase en 004 y 024, y confirmar que 005, 010d, 010a, 010c, 018b y 020 no cambian). Listar con `grep` los
   `FROM clases` del backend para el revisor. Si aparece A3, parar y pedir aprobación (criterios 1, 3, «Impacto»)
-- [ ] T2 · test-writer · Commit «Pruebas protegidas (031): A1 y A2» con solo esos dos cambios, después de la aprobación
+- [x] T2 · test-writer · Commit «Pruebas protegidas (031): A1 y A2» con solo esos dos cambios, después de la aprobación
   de Bryan (criterio 1)
-- [ ] T3 · test-writer · Pruebas protegidas en rojo: modelo, `CHECK` y trigger como app y como dueño; regla única con
+- [x] T3 · test-writer · Pruebas protegidas en rojo: modelo, `CHECK` y trigger como app y como dueño; regla única con
   `TZ=Asia/Tokyo` (criterios 1, 2)
-- [ ] T4 · test-writer · Pruebas protegidas en rojo: `PATCH` de la vigencia con meses con ocupación y cruces deterministas
+- [x] T4 · test-writer · Pruebas protegidas en rojo: `PATCH` de la vigencia con meses con ocupación y cruces deterministas
   (criterios 4, 5)
-- [ ] T5 · test-writer · Pruebas protegidas en rojo: formulario, cotización y envío; renovación y horario; pago tras un
+- [x] T5 · test-writer · Pruebas protegidas en rojo: formulario, cotización y envío; renovación y horario; pago tras un
   rechazo; agenda y autorización; permisos y aislamiento (criterios 6 a 10)
-- [ ] T6 · tester · Confirmar que T3 a T5 fallan por la razón esperada
-- [ ] T7 · backend · Migración `<marca>_vigencia_clases`, `schema.prisma` y `rol-app.mjs` (criterio 1)
-- [ ] T8 · backend · `clases/dominio/vigencia.ts`, `clases/vigencia.ts` y contratos de clases (criterios 2, 11)
-- [ ] T9 · backend · Crear, lote, lista y `PATCH` con la vigencia; `mesesConOcupacion` en `matriculas/ocupacion.ts`
+- [x] T6 · tester · Confirmar que T3 a T5 fallan por la razón esperada
+- [x] T7 · backend · Migración `<marca>_vigencia_clases`, `schema.prisma` y `rol-app.mjs` (criterio 1)
+- [x] T8 · backend · `clases/dominio/vigencia.ts`, `clases/vigencia.ts` y contratos de clases (criterios 2, 11)
+- [x] T9 · backend · Crear, lote, lista y `PATCH` con la vigencia; `mesesConOcupacion` en `matriculas/ocupacion.ts`
   (criterios 3, 4, 5, 10)
-- [ ] T10 · backend · Filtro y comprobación de vigencia en la inscripción, la renovación, el horario, `pagos/cupo.ts`, la
+- [x] T10 · backend · Filtro y comprobación de vigencia en la inscripción, la renovación, el horario, `pagos/cupo.ts`, la
   agenda y la autorización (criterios 6 a 9)
-- [ ] T11 · frontend · Formulario y grilla de `/panel/clases` con la vigencia y el 409 nuevo (criterio 12)
-- [ ] T12 · adversarial · Ataque de la 031a (bordes de mes en Lima, cambio de año, carreras `PATCH` contra cupo, cada
+- [x] T11 · frontend · Formulario y grilla de `/panel/clases` con la vigencia y el 409 nuevo (criterio 12)
+- [x] T12 · adversarial · Ataque de la 031a (bordes de mes en Lima, cambio de año, carreras `PATCH` contra cupo, cada
   oferta de clases, aislamiento); registrar en `rondas.md`
-- [ ] T13 · revisor y tester (a la vez) · Revisión contra la spec (incluida la lista de `FROM clases` de T1); suite
+- [x] T13 · revisor y tester (a la vez) · Revisión contra la spec (incluida la lista de `FROM clases` de T1); suite
   completa, lint y tipos
-- [ ] T14 · documentador · `docs/arquitectura.md`, guía de Windows, guía de uso y la nota de la 031 en `specs/backlog.md`
+- [x] T14 · documentador · `docs/arquitectura.md`, guía de Windows, guía de uso y la nota de la 031 en `specs/backlog.md`
   (criterio 13)
 
 ## 031b · Apertura anticipada

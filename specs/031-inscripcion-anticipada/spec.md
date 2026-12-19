@@ -13,9 +13,9 @@
   [024](../024-clase-varios-dias/spec.md) (clases en lote).
 - **Ruta crítica:** sí. Toca aforo y reservas, la prioridad de D-06, el cálculo del cobro del mes siguiente, la entrada
   pública, el aislamiento entre academias y fechas en America/Lima. Las pantallas no son críticas.
-- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P7 resueltas (D-40). 031a implementada y atacada en la
-  ronda 1 (19/12/2026, `rondas.md`): se corrigen F1 (criterio 8 b), F2 (criterios 3 y 11) y F4 (criterio 1). 031b
-  pendiente.
+- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P7 resueltas (D-40). 031a implementada y atacada en dos
+  rondas (19/12/2026, `rondas.md`): la ronda 1 corrigió F1 (criterio 8 b), F2 (criterios 3 y 11) y F4 (criterio 1); la
+  ronda 2 no encontró fallas críticas ni altas. 031a revisada y probada, PR pendiente de unir a `main`. 031b pendiente.
 
 ## Objetivo
 

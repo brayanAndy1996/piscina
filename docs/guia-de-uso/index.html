@@ -1782,7 +1782,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="clases">
   <h2><span class="icono">🗓️</span> Clases y horarios</h2>
-  <p class="resumen">Aquí armas la semana de la piscina: cada clase tiene un nivel, un día, una hora, un entrenador y un aforo (cuántos alumnos caben). Desde aquí ves cuántos alumnos tiene cada clase, y puedes crear la misma clase en varios días a la vez.</p>
+  <p class="resumen">Aquí armas la semana de la piscina: cada clase tiene un nivel, un día, una hora, un entrenador y un aforo (cuántos alumnos caben). Desde aquí ves cuántos alumnos tiene cada clase, y puedes crear la misma clase en varios días a la vez. Cada clase puede dictarse solo en un tramo de meses.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span></div>
 
   <h3>Ver la semana</h3>
@@ -1814,6 +1814,7 @@ npm ci</code></pre>
         <tr><td><span class="m-estado pend">Entrenador inactivo</span></td><td>El entrenador de la clase fue desactivado. La clase sigue activa, pero tienes que asignarle otro entrenador.</td></tr>
         <tr><td>Inscritos X / Y (en ámbar)</td><td>Hay más inscritos que el aforo (por ejemplo, porque bajaste el aforo después). Nadie pierde su lugar.</td></tr>
         <tr><td>Aforo Y</td><td>Aparece cuando todavía no se pudo cargar el número de inscritos.</td></tr>
+        <tr><td>Desde ene. 2027, Hasta dic. 2026, Terminó en nov. 2026</td><td>La clase tiene vigencia: se dicta desde ese mes, hasta ese mes, o ya terminó (su último mes ya pasó). Si no tiene vigencia, no lleva ninguna de estas marcas.</td></tr>
       </tbody>
     </table>
   </div>
@@ -1833,6 +1834,7 @@ npm ci</code></pre>
     <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado), marca el día o los días en <strong>Días</strong> y elige el <strong>Bloque</strong> (por ejemplo «08:00 a 09:00»).</li>
     <li>Elige el <strong>Entrenador</strong> de la lista. Solo salen entrenadores activos. Si no hay ninguno, el sistema te lo dice y te manda a crear uno en <a href="#usuarios">Usuarios</a>.</li>
     <li>Escribe el <strong>Aforo (alumnos)</strong>: de 20 a 50.</li>
+    <li>Si la clase no se dicta todo el año, completa la <strong>Vigencia de la clase</strong>: <strong>Se dicta desde</strong> y <strong>Hasta</strong>, en mes y año. Los dos son opcionales (mira «La vigencia de una clase», más abajo).</li>
     <li>Haz clic en <kbd>Crear clase</kbd> (con un día marcado) o en <kbd>Crear 3 clases</kbd> (con varios, el número de días marcados). Verás «Clase creada: …» con el nivel, el día y la hora, o «Se crearon 3 clases: …» con los días.</li>
   </ol>
   <div class="regla"><p>En un mismo bloque pueden darse a la vez clases de distinto nivel (por ejemplo, Básico, Intermedio y Avanzado), cada una con su entrenador. Pero un entrenador no puede tener dos clases activas en el mismo bloque, y no puede haber dos clases activas del mismo nivel el mismo día y a la misma hora.</p></div>
@@ -1874,6 +1876,17 @@ npm ci</code></pre>
   </ol>
   <div class="peligro"><p>No se puede desactivar una clase que tiene alumnos inscritos. Primero hay que moverlos a otra clase o cancelar sus solicitudes. Al reactivar una clase, el sistema vuelve a revisar que no choque con otra clase del mismo nivel ni con otra del mismo entrenador.</p></div>
 
+  <h3>La vigencia de una clase</h3>
+  <p>Una clase puede dictarse solo en un tramo de meses. Por ejemplo, una clase de vacaciones de enero se dicta desde enero de 2027 y no tiene fin. La vigencia es por mes, no por día.</p>
+  <ol class="pasos">
+    <li>Al crear o editar una clase, en <strong>Vigencia de la clase</strong> elige el mes y el año de <strong>Se dicta desde</strong> y de <strong>Hasta</strong>. Son opcionales.</li>
+    <li>Déjalos vacíos si la clase se dicta todo el año. Si la clase sigue igual el mes siguiente, no le pongas fin: sus alumnos conservan la prioridad para renovar.</li>
+    <li>Haz clic en <kbd>Guardar cambios</kbd> (o en <kbd>Crear clase</kbd>). La grilla muestra la vigencia en la clase: <strong>Desde ene. 2027</strong>, <strong>Hasta dic. 2026</strong> o <strong>Terminó en nov. 2026</strong>.</li>
+  </ol>
+  <div class="regla"><p>Una clase solo se ofrece en la inscripción y se usa en la renovación, el cambio de horario, la recuperación y la asistencia en los meses de su vigencia. Una clase de enero no se ofrece en diciembre, y una que termina en diciembre no se ofrece para enero: sus titulares renuevan en otra clase con los cupos libres.</p></div>
+  <div class="atencion"><p>Si la clase tiene alumnos en un mes que el cambio dejaría fuera, no se guarda nada. Junto al campo aparece «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.». Mueve a esos alumnos a otra clase (o cancela sus solicitudes) y vuelve a guardar. Los meses que ya pasaron no cuentan para este aviso.</p></div>
+  <div class="regla"><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, y un entrenador no puede tener dos en el mismo bloque, aunque sus meses no se crucen. Si el horario sigue igual en enero, usa la misma clase y súbele el aforo: sus alumnos de diciembre conservan la prioridad. Para cambiar de entrenador desde enero, edita la clase el 01/01.</p></div>
+
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Ese entrenador ya tiene otra clase activa a esa hora.»?</summary><div><p>Un entrenador no puede estar en dos clases a la vez. Elige otro entrenador o cambia la hora de una de las clases.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya hay una clase activa de ese nivel el mismo día y a la misma hora.»?</summary><div><p>Esa clase ya existe. Edítala en la grilla, o elige otro nivel, día u hora. Si la clase que choca está inactiva, edítala y reactívala.</p></div></details>
@@ -1887,6 +1900,11 @@ npm ci</code></pre>
   <details class="faq"><summary>Veo «No pudimos cargar los inscritos de cada clase. Por ahora se ve solo el aforo.»</summary><div><p>Falló la carga de los números de inscritos. Las clases se ven igual, solo con el aforo. Actualiza la página en un momento.</p></div></details>
   <details class="faq"><summary>¿Por qué el enlace dice solo «Ver alumnos», sin número?</summary><div><p>Todavía no llegó el conteo de esa clase, o falló la carga. La lista de alumnos se ve igual. Actualiza la página en un momento.</p></div></details>
   <details class="faq"><summary>Veo «Todavía no hay clases. Crea la primera con «Nueva clase».»</summary><div><p>La grilla está vacía. Crea tus clases con <kbd>Nueva clase</kbd>. Antes necesitas al menos un entrenador activo y un plan (mira <a href="#planes">Planes</a>).</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.»?</summary><div><p>La clase tiene alumnos inscritos en un mes que el cambio dejaría fuera de su vigencia. Muévelos a otra clase o cancela sus solicitudes, y vuelve a guardar. Mientras tanto, nadie pierde su lugar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El mes de fin no puede ser anterior al de inicio.»?</summary><div><p>«Hasta» es anterior a «Se dicta desde». Elige un mes igual o posterior, o quita el fin.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El mes debe ser de un año entre 2000 y 2100.»?</summary><div><p>La vigencia solo acepta años de 2000 a 2100. Escribe el mes y el año completos, por ejemplo 01/2027.</p></div></details>
+  <details class="faq"><summary>¿Por qué la clase de enero no aparece al inscribirse en diciembre?</summary><div><p>Porque no se dicta en diciembre. Aparece cuando el cliente elige el mes siguiente, si ya está abierto para inscribirse (los últimos días de diciembre, según los días de prioridad de <a href="#configuracion">Configuración</a>).</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel a esa hora» si la clase nueva es para enero?</summary><div><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, aunque sus meses no se crucen. Usa la misma clase (súbele el aforo) o cambia el bloque.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -2112,7 +2130,7 @@ npm ci</code></pre>
     </div>
     <figcaption>Elige un plan y una clase por día. Las clases llenas aparecen bloqueadas.</figcaption>
   </figure>
-  <div class="regla"><p>Solo se ofrecen los planes que aplican al nivel elegido y las clases de ese nivel con cupo. Si cambias el nivel o el plan, las clases elegidas se borran y se vuelven a escoger. Una vez inscrito, el horario no se puede cambiar hasta fin de mes.</p></div>
+  <div class="regla"><p>Solo se ofrecen los planes que aplican al nivel elegido y las clases de ese nivel con cupo que se dictan en ese mes (en <a href="#clases">Clases y horarios</a>, mira «La vigencia de una clase»). Si cambias el nivel o el plan, las clases elegidas se borran y se vuelven a escoger. Una vez inscrito, el horario no se puede cambiar hasta fin de mes.</p></div>
 
   <h3>Paso «Foto (opcional)»</h3>
   <ol class="pasos">
