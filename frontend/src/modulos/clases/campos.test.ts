@@ -69,6 +69,8 @@ describe('validación con los esquemas compartidos', () => {
     entrenadorId: ENTRENADOR,
     aforo: '20',
     activo: true,
+    vigenciaInicio: '',
+    vigenciaFin: '',
   };
 
   it('una clase nueva válida da el cuerpo del lote de la API, también con un solo día', () => {

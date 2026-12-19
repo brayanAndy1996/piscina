@@ -11,7 +11,8 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { estiloSegmento, Insignia } from '../../componentes/ui';
-import { diaDeLaSemanaEnLima } from '../../lib/fechas';
+import { diaDeLaSemanaEnLima, mesActualEnLima } from '../../lib/fechas';
+import { textosDeVigencia } from './campos';
 
 /** Nombre y primer apellido: cabe en una celda de la grilla. */
 function nombreCorto(entrenador: { nombres: string; apellidos: string }): string {
@@ -31,6 +32,8 @@ interface Propiedades {
   ocupacion?: OcupacionPorClase | undefined;
   /** Las personas de cada clase para «Ver alumnos (N)». Sin ella (todavía no llega o falló), el enlace dice «Ver alumnos» sin número. */
   alumnos?: AlumnosPorClase | undefined;
+  /** El mes en curso en Lima (`AAAA-MM`), de la API, para decir «Terminó en…» o «Hasta…» (031a). Sin él, el de hoy en Lima según el reloj. */
+  mesEnCurso?: string | undefined;
 }
 
 /**
@@ -38,9 +41,10 @@ interface Propiedades {
  * aforo). En pantallas anchas se ven los siete días; en el celular, un día a la vez con un selector (RNF-01). Es la misma tabla: el
  * CSS solo oculta las columnas de los demás días.
  */
-export function GrillaSemanal({ clases, alElegir, ocupacion, alumnos }: Propiedades) {
+export function GrillaSemanal({ clases, alElegir, ocupacion, alumnos, mesEnCurso }: Propiedades) {
   const [diaMovil, setDiaMovil] = useState<number>(() => diaDeLaSemanaEnLima());
   const columna = (dia: number) => (dia === diaMovil ? '' : 'hidden md:table-cell');
+  const mes = mesEnCurso ?? mesActualEnLima();
 
   return (
     <div className="space-y-3">
@@ -88,6 +92,7 @@ export function GrillaSemanal({ clases, alElegir, ocupacion, alumnos }: Propieda
                       alElegir={alElegir}
                       ocupacion={ocupacion}
                       alumnos={alumnos}
+                      mesEnCurso={mes}
                     />
                   </td>
                 ))}
@@ -107,6 +112,7 @@ function CeldaDelBloque({
   alElegir,
   ocupacion,
   alumnos,
+  mesEnCurso,
 }: {
   clases: readonly Clase[];
   dia: DiaSemana;
@@ -114,6 +120,7 @@ function CeldaDelBloque({
   alElegir: (clase: Clase) => void;
   ocupacion: OcupacionPorClase | undefined;
   alumnos: AlumnosPorClase | undefined;
+  mesEnCurso: string;
 }) {
   if (clases.length === 0) {
     return <span className="block px-1 py-2 text-sm text-pizarra md:hidden">Sin clases</span>;
@@ -128,6 +135,7 @@ function CeldaDelBloque({
         const nivel = NOMBRE_NIVEL[clase.nivel];
         const lineaDeOcupacion =
           inscritos === undefined ? `Aforo ${clase.aforo}` : `Inscritos ${inscritos} / ${clase.aforo}`;
+        const vigencia = textosDeVigencia(clase, mesEnCurso);
         // El nombre accesible empieza con la descripción completa y termina con el texto que se ve en el botón, para que lo contenga (WCAG 2.5.3; PQ-E1).
         const etiqueta = [
           `Editar la clase ${nivel} del ${NOMBRE_DIA[dia].toLowerCase()} de ${bloque} a ${horaFinDe(bloque)}`,
@@ -139,6 +147,7 @@ function CeldaDelBloque({
           nivel,
           nombre,
           lineaDeOcupacion,
+          ...vigencia,
           inactiva ? 'Inactiva' : null,
           entrenadorInactivo ? 'Entrenador inactivo' : null,
         ]
@@ -162,6 +171,11 @@ function CeldaDelBloque({
               >
                 {lineaDeOcupacion}
               </span>{' '}
+              {vigencia.map((texto) => (
+                <span key={texto}>
+                  <span className="block text-pizarra">{texto}</span>{' '}
+                </span>
+              ))}
               {inactiva || entrenadorInactivo ? (
                 <span className="flex flex-wrap gap-1 pt-0.5">
                   {inactiva ? <Insignia color="gris">Inactiva</Insignia> : null}

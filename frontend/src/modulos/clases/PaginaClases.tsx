@@ -103,6 +103,7 @@ function ContenidoClases() {
             clases={clases}
             ocupacion={ocupacion}
             alumnos={alumnos}
+            mesEnCurso={ocupacionConsulta.data?.mes}
             alElegir={(clase) => setDialogo({ tipo: 'editar', id: clase.id })}
           />
         </>
