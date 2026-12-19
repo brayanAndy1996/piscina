@@ -623,6 +623,8 @@ enum ConceptoMovimientoCaja {
   EGRESO_MENOR
   /// Historia 019: el egreso de un pago a un entrenador desde la caja (RN-35). Solo se registra con `registrarEgresoEnCaja`.
   PAGO_ENTRENADOR
+  /// Historia 030: el movimiento con que el administrador corrige una caja ya cerrada (D-39). Solo entra por `POST /api/cajas/{id}/ajustes`.
+  AJUSTE
 
   @@map("concepto_movimiento_caja")
 }
@@ -635,8 +637,9 @@ enum MetodoPago {
   @@map("metodo_pago")
 }
 
-/// La caja del día de una academia: una abierta a la vez y una por día (DR-1). `fecha` es la de America/Lima de `abiertaEn`. El rol de la
-/// API solo cambia el estado y `actualizadoEn`, y no borra filas (spec 006, criterio 2).
+/// La caja de una persona (historia 030, D-39; antes, la del día de la academia, DR-1 de 006): cada persona abre, usa y cierra la suya, y puede haber varias abiertas a la vez
+/// (una por persona). `fecha` es la de America/Lima de `abiertaEn`. El rol de la API solo cambia el estado y `actualizadoEn`, y no borra filas (spec 006, criterio 2); una caja
+/// cerrada no se reabre (trigger `cajas_cerrada_no_se_reabre`).
 model Caja {
   id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId        String     @map("academia_id") @db.Uuid
@@ -651,12 +654,15 @@ model Caja {
 
   academia    Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   abiertaPor  Usuario          @relation("CajaAbiertaPor", fields: [academiaId, abiertaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  movimientos MovimientoCaja[]
+  movimientos MovimientoCaja[] @relation("MovimientoCajaDeCaja")
   cierres     CierreCaja[]
+  /// Los ajustes (historia 030) que corrigen esta caja, ya cerrada.
+  ajustesRecibidos MovimientoCaja[] @relation("MovimientoCajaCorregida")
 
   @@unique([academiaId, id])
   @@unique([academiaId, claveIdempotencia])
-  @@unique([academiaId, fecha])
+  /// Historia 030: ya no hay una sola caja por día. Los índices únicos parciales (`cajas_una_abierta_por_usuario`) van a mano.
+  @@index([academiaId, fecha])
   @@map("cajas")
 }
 
@@ -678,9 +684,12 @@ model MovimientoCaja {
   registradoPorId   String                 @map("registrado_por") @db.Uuid
   registradoEn      DateTime               @map("registrado_en") @db.Timestamptz(3)
   claveIdempotencia String?                @map("clave_idempotencia") @db.Uuid
+  /// Historia 030: la caja cerrada que corrige un movimiento `AJUSTE` (y solo ese).
+  cajaCorregidaId   String?                @map("caja_corregida_id") @db.Uuid
 
   academia       Academia        @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  caja           Caja            @relation(fields: [academiaId, cajaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  caja           Caja            @relation("MovimientoCajaDeCaja", fields: [academiaId, cajaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  cajaCorregida  Caja?           @relation("MovimientoCajaCorregida", fields: [academiaId, cajaCorregidaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   alumno         Alumno?         @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   registradoPor  Usuario         @relation(fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   pago           Pago?           @relation(fields: [academiaId, pagoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
