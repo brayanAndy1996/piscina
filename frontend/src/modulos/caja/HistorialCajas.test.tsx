@@ -565,6 +565,15 @@ describe('/panel/cajas/:id: cerrar la caja de otra persona y ajustes (030, crite
     expect(screen.queryByRole('link', { name: 'Ir a tu caja' })).not.toBeInTheDocument();
   });
 
+  it('quien no ve todas las cajas (la secretaria) no ofrece "Cerrar caja" sobre la abierta de otra persona', async () => {
+    servidor('SECRETARIA');
+    mostrar(`/panel/cajas/${ID_ABIERTA_VIEJA}`);
+    expect(await screen.findByRole('heading', { name: 'Detalle de la caja' })).toBeInTheDocument();
+    await screen.findByText(/^Abierta por /);
+    expect(screen.queryByRole('button', { name: 'Cerrar caja' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ir a tu caja' })).not.toBeInTheDocument();
+  });
+
   it('el administrador cierra la caja de otra persona con el mismo diálogo y ve el cierre; su caja no cambia', async () => {
     let cerrada = false;
     const cerradaPorAdmin = caja({

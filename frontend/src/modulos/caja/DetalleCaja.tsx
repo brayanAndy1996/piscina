@@ -6,6 +6,7 @@ import { Alerta, Aviso, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../comp
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
+import { alcanceDe } from '../../lib/permisos';
 import { useAnchoDePagina } from '../panel/ancho';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -54,7 +55,9 @@ function ContenidoDelDetalle({ id }: { id: string }) {
   const deOtroDia = caja !== undefined && (caja.deOtroDia || caja.fecha !== hoy);
   // La caja abierta de otra persona: solo el administrador la cierra desde aquí (la propia se usa en «Tu caja»).
   const esDeOtraPersona = caja !== undefined && caja.abiertaPor.id !== usuario.id;
-  const puedeCerrarLaDeOtra = usuario.rol === 'ADMIN' && puede(usuario.rol, 'ABRIR_CERRAR_CAJA');
+  // Igual que la API (`alcanceDeCajas`): sale de la matriz, no del nombre del rol. Quien ve todas las cajas y puede cerrar cajas, cierra también la de otra persona.
+  const puedeCerrarLaDeOtra =
+    puede(usuario.rol, 'ABRIR_CERRAR_CAJA') && alcanceDe(usuario.rol, 'VER_REPORTES_FINANCIEROS') === 'TODO';
 
   /** Un error que dejó la caja distinta de como se veía: la consulta ya se vuelve a pedir; aquí solo se explica y se cierra el diálogo. */
   const alFallar = (error: unknown) => {
