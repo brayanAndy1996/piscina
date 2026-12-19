@@ -40,3 +40,27 @@ fechas en America/Lima, y los permisos y el aislamiento entre academias.
   esta ronda; si el orquestador lo considera, va al backlog como revisión aparte.
 
 Se abre la ronda 2 después de corregir F1, F2 y F4, sobre lo cambiado.
+
+## 031a · Ronda 2 (19/12/2026): sin fallas críticas ni altas
+
+Se atacó el commit `8a42adb`, con las correcciones de F1, F2 y F4 de la ronda 1. Las tres resisten.
+
+- **Sin fallas en F1 (criterio 8 b):** se probaron las tres puertas que reactivan una matrícula `CANCELADA` en una clase
+  desactivada: el cobro en efectivo, el comprobante público y el comprobante desde recepción
+  (`PUT /api/solicitudes/{id}/comprobante`). También una matrícula con dos clases, una de ellas desactivada, y carreras
+  deterministas entre el `PATCH` que desactiva la clase y el pago, en 8 combinaciones de orden, sin interbloqueos
+  (`40P01`) ni respuestas 500.
+- **Sin fallas en F2 (criterios 3 y 11):** los bordes `1999-12`, `2000-01`, `2100-12` y `2101-01` y formatos inválidos
+  dan lo esperado en la creación, el lote y el `PATCH`.
+- **Sin fallas en F4 (criterio 1):** el CHECK `clases_vigencia_por_mes` da el mismo resultado en 10 zonas horarias de
+  sesión, y el trigger de vigencia es coherente con él.
+- **B1 (baja, deuda):** aprobar un Yape que estaba en verificación para un mes ya pasado (por ejemplo, noviembre, aprobado
+  el 01/12) deja la matrícula `VIGENTE` en una clase que se desactivó o cuya vigencia empieza en diciembre.
+  `confirmarPagoEnTransaccion` no revisa la vigencia, y los meses anteriores a M no cuentan como ocupación. Desactivar ya
+  fallaba así antes de la 031a. No toca el aforo actual ni el dinero. Va a las notas de la historia en
+  `specs/backlog.md`.
+- **B2 (baja, deuda):** el CHECK `clases_vigencia_por_mes` acepta `infinity` y `-infinity` si se escribe directo en la
+  base; la API no puede enviarlos. Arreglo posible: agregar `isfinite(...)` al CHECK con una migración nueva. Va a las
+  notas de la historia en `specs/backlog.md`.
+
+Se cierran las rondas de la 031a: la ronda 2 no encontró fallas críticas ni altas (D-31).
