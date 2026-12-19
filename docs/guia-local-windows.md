@@ -647,6 +647,29 @@ npm run dev
 - Tiene una variable nueva, `PROXIES_DE_CONFIANZA`, que no hace falta poner: sin ella vale vacía, que es lo correcto en tu PC. La API usa la dirección de la conexión (127.0.0.1, porque la web pasa por Vite) y las cabeceras `X-Forwarded-For` no cambian nada. `npm run env:completar` no la agrega, porque en `.env.example` está comentada. Solo hace falta en el servidor, detrás de un proxy: ver [`docs/guia-despliegue-proxy.md`](guia-despliegue-proxy.md).
 - Lo que cambia en la API: el límite del ingreso a una academia. Ahora son 60 peticiones por minuto y 10 fallos por minuto desde cada conexión, y un rechazo no alarga el bloqueo. En la web no cambia nada que se vea.
 
+## Después de traer la historia 029
+
+Si ya tenías el proyecto (con la historia 027 o la 028), haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- La 029 tiene dos migraciones nuevas. `20261218120000_grados_superiores` agrega a `grado_colegio` los valores «Superior técnico» y «Universidad». `20261218120100_contacto_emergencia_opcional` deja opcional el contacto de emergencia de la ficha médica: el nombre y el celular van juntos, o ninguno. Las fichas que ya existen tienen los dos datos, así que no cambia ninguna. `npm run db:preparar` las aplica a la base de desarrollo y a la de pruebas.
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación.
+- No hay variables ni paquetes nuevos: el `.env` sigue igual. La semilla no cambia, así que repetir `npm run db:preparar` no duplica nada.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. El grado nuevo, el contacto opcional y el borrador de la inscripción: sigue «Probar la inscripción pública», pasos 2 y 8 a 11.
+2. El cambio de nivel desde la ficha y desde la lista: sigue «Probar el cambio de nivel».
+3. La recomendación que ya no se puede aprobar: sigue «Probar las evaluaciones», en «Otros casos».
+4. «No registrado»: inscribe a un alumno sin llenar el contacto de emergencia (paso 2 de «Probar la inscripción pública»), cóbrale la inscripción en efectivo (ver «Probar el cobro en efectivo, el ajuste y el ticket») y abre su ficha desde **Alumnos y carnets**. En **Datos médicos**, el contacto de emergencia dice «No registrado».
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -879,8 +902,10 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
    **Inscripción**, en pasos: **Datos personales**, **Ficha médica**, **Apoderado** (solo si la persona es menor de 18 años),
    **Plan y horario**, **Foto (opcional)** y **Resumen y confirmación**.
 2. En **Datos personales**, escribe un DNI que no esté en `delfines`, por ejemplo `30000001`, y los nombres, los apellidos,
-   la fecha de nacimiento y el celular. En **Ficha médica**, elige el tipo de sangre y escribe el nombre y el celular del
-   contacto de emergencia; lo demás es opcional. Pulsa **Siguiente** en cada paso.
+   la fecha de nacimiento y el celular. El **Grado de estudios** es opcional, y ahora tiene también **Superior técnico** y
+   **Universidad**, entre «5.° de secundaria» y «No estudia». En **Ficha médica**, elige el tipo de sangre. El **contacto de
+   emergencia** también es opcional: si escribes el nombre, escribe también el celular (y al revés); si no tienes a nadie,
+   deja los dos vacíos. Lo demás es opcional. Pulsa **Siguiente** en cada paso.
 3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Solo verás los planes vigentes de ese nivel, y
    solo las clases con cupo. Elige un plan y una clase por cada día, tantas como indique el plan (en el de 3 veces por
    semana, tres). Pulsa **Siguiente**: la página calcula el monto.
@@ -894,6 +919,10 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
    monto y la fecha límite de la reserva.
 7. Para consultar con el código, abre **http://localhost:5173/a/delfines/solicitud**, escribe el código y tu DNI, y pulsa
    **Consultar**.
+8. **El borrador.** Lo que escribes se guarda en esta pestaña, así que recargar la página no lo borra. Abre **http://localhost:5173/a/delfines/inscripcion**, escribe un DNI que no esté en `delfines`, por ejemplo `30000002`, los nombres, los apellidos, la fecha de nacimiento y el celular, y pasa a **Ficha médica**.
+9. Recarga la página (F5). Aparece «Recuperamos los datos que habías escrito. Si elegiste una foto, vuelve a elegirla.», el formulario vuelve al paso en el que estabas (si ibas más adelante, al de **Plan y horario**, para cotizar de nuevo) y los datos están escritos. Las fotos y los consentimientos no se guardan: vuelve a elegir la foto y a marcar las casillas.
+10. Pulsa **Borrar datos y empezar de nuevo**, que aparece justo antes de la barra de **Atrás** y **Siguiente** mientras hay algo escrito. El formulario queda vacío y vuelve al primer paso.
+11. Abre una pestaña nueva y escribe la misma dirección a mano: el formulario sale vacío, porque el borrador es de cada pestaña y vence a las 2 horas del último cambio.
 
 Solicitudes de ejemplo (los DNI y los nombres son inventados). Se consultan con el código y el DNI, porque sus enlaces de
 seguimiento no se guardan en claro:
@@ -1429,7 +1458,7 @@ Con `npm run dev` encendido:
 5. **Mi horario** dice, por ejemplo, «Hoy es lunes 30/11/2026. Alumnos de noviembre de 2026.». Tiene dos pestañas: **Hoy**, que se abre primero, y **Semana**. En **Hoy** salen las clases del día; si hoy no hay ninguna, dice «Hoy no tienes clases». En **Semana** están los siete días, con **Hoy** junto al día de hoy, y los días sin clases dicen «Sin clases».
 6. Cada clase es un botón con su hora («18:00 a 19:00»), el nivel y «0 alumnos» o «1 alumno». Al tocarlo se despliega la lista de sus alumnos: el nombre (con un enlace a su ficha), la edad («30 años»), el nivel y, cuando la ficha tiene alergias, enfermedades o medicamentos, la marca **Aviso médico**. Si la clase no tiene alumnos este mes, dice «Esta clase no tiene alumnos este mes.». Después de cobrar a Valeria, la clase de los lunes a las 18:00 dice «1 alumno» y su nombre sale **sin** la marca: las fichas de ejemplo de la semilla dejan las alergias vacías (D-32), y solo un texto escrito en alergias, enfermedades o medicamentos cuenta como aviso. Para ver la marca, inscribe a un alumno nuevo desde el formulario público y escribe una alergia (por ejemplo «Alergia a la penicilina»). El sistema no interpreta textos como «ninguna»: cualquier texto visible es un aviso.
 7. Justo después de las clases dice «Para corregir un dato del alumno, avisa a recepción.». Más abajo está **Mis clases particulares** (016b, ver "Probar las clases particulares").
-8. Al tocar el nombre de Valeria se abre su ficha, en **/panel/mis-alumnos/{id}**, con el enlace «← Volver a mi horario». Arriba están los **Datos médicos** (con fondo ámbar): alergias, enfermedades y medicamentos, y el tipo de sangre, el seguro y el contacto de emergencia con su teléfono. Después, sus datos (la edad, «Nivel: Básico» y la foto, o «Foto pendiente»), sus clases con este entrenador («Lunes 18:00 a 19:00 · Básico», y el viernes) y **Asistencia en tus clases**, con el selector **Mes** y la lista de los días. Las **clases restantes** cuentan toda la matrícula del mes, y los registros solo los de sus clases (ver la deuda de la 012 en `specs/backlog.md`). Como Valeria es adulta, no sale la sección **Apoderado**.
+8. Al tocar el nombre de Valeria se abre su ficha, en **/panel/mis-alumnos/{id}**, con el enlace «← Volver a mi horario». Arriba están los **Datos médicos** (con fondo ámbar): alergias, enfermedades y medicamentos, y el tipo de sangre, el seguro y el contacto de emergencia con su teléfono (si el alumno no dejó ninguno, dice «No registrado»). Después, sus datos (la edad, «Nivel: Básico» y la foto, o «Foto pendiente»), sus clases con este entrenador («Lunes 18:00 a 19:00 · Básico», y el viernes) y **Asistencia en tus clases**, con el selector **Mes** y la lista de los días. Las **clases restantes** cuentan toda la matrícula del mes, y los registros solo los de sus clases (ver la deuda de la 012 en `specs/backlog.md`). Como Valeria es adulta, no sale la sección **Apoderado**.
 9. Si abres a mano `/panel/mis-alumnos/{id}` con el id de un alumno que no es tuyo, o con uno inventado, la página dice «No encontramos a este alumno entre los tuyos.».
 
 **Otros casos**
@@ -1475,11 +1504,44 @@ Con `npm run dev` encendido:
 
 - Si el entrenador manda otra recomendación mientras hay una pendiente, la web dice «Este alumno ya tiene una recomendación pendiente. Recepción la resolverá antes de que puedas hacer otra.». Si elige el nivel que el alumno ya tiene, dice «El alumno ya está en ese nivel. Elige otro.». Si repite la misma recomendación, recibe la que ya existe, sin duplicarla.
 - Si recepción intenta aprobar o rechazar una recomendación que otra persona ya resolvió, la web dice «Otra persona ya la resolvió.» y recarga la lista.
+- Si el nivel del alumno ya cambió después de la recomendación (por ejemplo, con **Cambiar nivel**, ver «Probar el cambio de nivel»), la tarjeta dice «El nivel ya cambió a Intermedio: esta recomendación quedó desactualizada. Ya no se puede aprobar; recházala para quitarla de la bandeja.». No tiene el botón **Aprobar**, solo **Rechazar**. Si la aprobación llega igual (por ejemplo, desde otra pestaña), la web dice «El nivel del alumno cambió desde que el entrenador hizo la recomendación. Recházala y pídele que haga otra.». Cambiar el nivel no resuelve la recomendación: sigue en la bandeja hasta que la rechaces.
 - Con la cuenta de la secretaria o del alumno, **Mi horario** no aparece, y la API responde 403 si piden las rutas del entrenador. Si el entrenador abre la ficha de un alumno que no es suyo, la página dice «No encontramos a este alumno entre los tuyos.».
 - Las observaciones y los motivos son de una sola línea: los saltos de línea se guardan como espacios.
 - Las pruebas automáticas de las evaluaciones corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-evaluaciones.ts`; no usa los de la semilla.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el cambio de nivel
+
+Recepción (la secretaria o el administrador) cambia el nivel general de un alumno sin esperar una recomendación del entrenador. Está en la ficha del alumno, junto a **Nivel**, con el enlace **Cambiar nivel**, y en el menú **Acciones** de su fila en **Alumnos y carnets**. El entrenador no lo ve, y la API responde 403 si lo pide. El motivo queda en la auditoría.
+
+Con `npm run dev` encendido:
+
+**Preparar el alumno**
+
+1. Haz el paso 1 de «Probar las evaluaciones»: con la caja de hoy abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) tenga su mensualidad del mes en curso.
+
+**Cambiar el nivel**
+
+2. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**.
+3. En **Alumnos y carnets**, en la fila de Valeria, abre **Acciones** y elige **Cambiar nivel**. Se abre el diálogo **Cambiar nivel**, con «Alumno: Valeria Andrea Mendoza Salas · Nivel actual: Básico».
+4. Elige **Nivel nuevo**: **Intermedio**. Escribe el **Motivo** (de 3 a 200 caracteres), por ejemplo «Aprobó la evaluación de nivel».
+5. Si su mensualidad es de un plan para Intermedio, aparece la casilla **Cambiar también sus clases de {mes}**, con las clases del nivel nuevo y sus cupos. Déjala desmarcada para cambiar solo el nivel, o márcala y elige una clase por día. Si el plan es de otro nivel, el diálogo dice que sus clases se cambian al renovar. Si tiene otra mensualidad, dice que su horario se cambia después con **Cambiar horario**.
+6. Pulsa **Cambiar nivel**. Aparece **Nivel cambiado**: «Se cambió el nivel de Valeria Andrea Mendoza Salas: de Básico a Intermedio.». Si cambiaste clases, muestra el horario nuevo; si no, dice que sus clases no cambiaron y que sigue marcando asistencia en ellas hasta que cambies su horario o renueve con clases del nivel nuevo.
+7. Cierra el diálogo. En la ficha de Valeria, **Nivel** dice **Intermedio**.
+
+**Otros casos**
+
+- Con la cuenta del entrenador (`10000003`) no aparece **Cambiar nivel**, y la API responde 403 `SIN_PERMISO` si lo pide.
+- Un alumno inactivo no cambia de nivel: el diálogo dice «El alumno está inactivo: no se le puede cambiar el nivel.».
+- Si otra persona cambió el nivel mientras tienes el diálogo abierto, dice «El nivel del alumno cambió mientras tanto. Actualizamos su ficha: cierra esta ventana y vuelve a elegir con el nivel de ahora.». Lo que elegiste no se guarda.
+- Si una clase que elegiste se llena antes de guardar, se marca **Sin cupo** y sale de la selección: elige otra y vuelve a guardar.
+- Si el alumno no tiene una mensualidad cuyo horario se pueda cambiar, el diálogo dice «No tiene una mensualidad cuyo horario se pueda cambiar: solo cambia el nivel.».
+- Si el alumno tiene una recomendación pendiente de un entrenador, el diálogo lo avisa. Cambiar el nivel no la resuelve: si la apruebas después, la web dice que el nivel ya cambió (ver «Probar las evaluaciones»).
+
+Las pruebas automáticas del cambio corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar las fotos
 

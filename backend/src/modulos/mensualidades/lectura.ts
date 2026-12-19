@@ -363,12 +363,15 @@ export async function leerAlumnoDeLaMatricula(tx: TransaccionAcademia, matricula
   return fila.alumno_id;
 }
 
-/** La matrícula del alumno con `FOR UPDATE` (después del alumno): 404 si dejó de existir. */
-export async function bloquearMatriculaParaElCambio(
+/**
+ * La matrícula del alumno con `FOR UPDATE` (después del alumno), o `null` si no existe, es de otra academia o es de otro alumno (el cambio de nivel directo, 029,
+ * responde lo mismo en los tres casos). `matriculaId` tiene que ser un UUID: quien llama lo comprueba.
+ */
+export async function bloquearMatriculaDelAlumno(
   tx: TransaccionAcademia,
   matriculaId: string,
   alumnoId: string,
-): Promise<MatriculaParaElCambio> {
+): Promise<MatriculaParaElCambio | null> {
   const filas = await tx.cliente.$queryRaw<FilaParaElCambio[]>`
     SELECT id::text AS id, alumno_id::text AS alumno_id, anio::int AS anio, mes::int AS mes, estado::text AS estado, reserva_vence_en,
            plan_id::text AS plan_id, clases_totales::int AS clases_totales, clases_usadas::int AS clases_usadas
@@ -376,8 +379,18 @@ export async function bloquearMatriculaParaElCambio(
      WHERE academia_id = ${tx.academiaId}::uuid AND id = ${matriculaId}::uuid AND alumno_id = ${alumnoId}::uuid
        FOR UPDATE`;
   const fila = filas[0];
-  if (!fila) throw alumnoNoEncontrado();
-  return aMatriculaParaElCambio(fila);
+  return fila ? aMatriculaParaElCambio(fila) : null;
+}
+
+/** La matrícula del alumno con `FOR UPDATE` (después del alumno): 404 si dejó de existir. */
+export async function bloquearMatriculaParaElCambio(
+  tx: TransaccionAcademia,
+  matriculaId: string,
+  alumnoId: string,
+): Promise<MatriculaParaElCambio> {
+  const matricula = await bloquearMatriculaDelAlumno(tx, matriculaId, alumnoId);
+  if (!matricula) throw alumnoNoEncontrado();
+  return matricula;
 }
 
 /** Los ids de las clases de la matrícula, ordenados, sin bloquear (quien llama ya tiene la matrícula con `FOR UPDATE`). */

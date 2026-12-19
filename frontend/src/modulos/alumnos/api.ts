@@ -1,8 +1,12 @@
 import {
+  type CambiarNivel,
   type ConsultaListaAlumnosEntrada,
+  type NivelNatacion,
   clasesDeLaListaSchema,
   fichaDelPersonalSchema,
   listaAlumnosSchema,
+  opcionesCambioDeNivelSchema,
+  respuestaCambiarNivelSchema,
 } from '@aquagestion/contratos';
 import { enviarJson, pedirJson } from '../../api/cliente';
 
@@ -25,4 +29,26 @@ export async function listarAlumnos(consulta: ConsultaListaAlumnosEntrada) {
  */
 export async function listarClasesDeLaLista() {
   return (await pedirJson('/api/alumnos/clases', clasesDeLaListaSchema)).datos;
+}
+
+/**
+ * `GET /api/alumnos/{id}/cambio-de-nivel?nivel=N` (lote 029, criterio 2.1): lo que necesita la pantalla «Cambiar nivel»: las matrículas que se pueden cambiar con
+ * `planAplica`, las clases del nivel nuevo con su cupo y si hay una recomendación pendiente. No escribe nada.
+ */
+export async function obtenerOpcionesCambioDeNivel(alumnoId: string, nivel: NivelNatacion) {
+  const ruta = `/api/alumnos/${encodeURIComponent(alumnoId)}/cambio-de-nivel?nivel=${encodeURIComponent(nivel)}`;
+  return (await pedirJson(ruta, opcionesCambioDeNivelSchema)).datos;
+}
+
+/** `POST /api/alumnos/{id}/cambio-de-nivel` (lote 029, criterio 2.2): cambia el nivel y, si va `horario`, las clases de una matrícula, todo o nada. */
+export async function cambiarNivel(alumnoId: string, datos: CambiarNivel) {
+  return (
+    await enviarJson(
+      'POST',
+      `/api/alumnos/${encodeURIComponent(alumnoId)}/cambio-de-nivel`,
+      datos,
+      respuestaCambiarNivelSchema,
+      [200],
+    )
+  ).datos;
 }

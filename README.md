@@ -378,7 +378,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 - **Mi horario** (`/panel/mi-horario`) para el entrenador: sus clases de hoy o de la semana, con el nivel y los alumnos de cada clase. Son sus alumnos quienes tienen pagada la mensualidad del mes en curso en una de sus clases; los clientes, los inactivos y quien tiene el pago en verificación no salen.
 - **Solo sus alumnos:** `GET /api/mi-horario`, `GET /api/mis-alumnos/{id}` y `GET /api/mis-alumnos/{id}/asistencias` no reciben ningún id del entrenador; él sale de la sesión. Un alumno que no es suyo responde 404, igual que uno que no existe.
-- **La ficha del alumno para el entrenador** (`/panel/mis-alumnos/{id}`): los datos médicos arriba (alergias, enfermedades, medicamentos, tipo de sangre, seguro y contacto de emergencia), el nombre, la edad, el nivel y la foto, el apoderado (nombre, parentesco y teléfono), sus clases con este entrenador y su asistencia en esas clases del mes en curso y del anterior. No ve el DNI, la fecha de nacimiento, el teléfono, el correo, la dirección ni el colegio del alumno, ni el DNI o el correo del apoderado, ni pagos.
+- **La ficha del alumno para el entrenador** (`/panel/mis-alumnos/{id}`): los datos médicos arriba (alergias, enfermedades, medicamentos, tipo de sangre, seguro y contacto de emergencia; si el alumno no dejó contacto, dice «No registrado»), el nombre, la edad, el nivel y la foto, el apoderado (nombre, parentesco y teléfono), sus clases con este entrenador y su asistencia en esas clases del mes en curso y del anterior. No ve el DNI, la fecha de nacimiento, el teléfono, el correo, la dirección ni el colegio del alumno, ni el DNI o el correo del apoderado, ni pagos.
 - **Aviso médico** en la lista de cada clase, cuando la ficha tiene alergias, enfermedades o medicamentos.
 - **Solo lectura:** el entrenador no marca asistencia, no cobra y no ve carnets. Sus rutas no escriben nada, salvo que cambie su propia contraseña.
 - **La ficha para recepción:** la sección **Ficha** de la página de cada alumno, para el administrador y la secretaria, con los datos médicos, los personales y el apoderado, en solo lectura (`GET /api/alumnos/{id}/ficha`).
@@ -596,6 +596,17 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Ticket impreso:** el logo va encima del nombre de la academia, también al imprimir. Es el único cambio visible del ticket (cambia DR-8 de la 021): el número, la leyenda y el resto no cambian.
 - **Lo que todavía no trae:** el logo no sale en los correos, en el PDF del cierre de caja, en los reportes ni en los certificados, ni en `/` ni en la plataforma del Superadmin (PQ-1 y PQ-4). Las deudas de la revisión y el hueco de las pruebas E2E están en la nota de la 022 de `specs/backlog.md`.
 - **Cómo verlo en tu PC:** sigue «Probar el logo de la academia» en la guía local; el paso a paso incluye el carnet y el ticket.
+
+**029 · Lote de ajustes de las pruebas (18/12/2026)** está terminado, pendiente de unirse a `main`; la 029 se marca ✅ al unirlo. Pasó la ronda 1 del ataque adversarial del cambio de nivel, sin fallas críticas ni altas. Trae:
+
+- **Grado de estudios:** el campo opcional del formulario suma «Superior técnico» y «Universidad», entre «5.° de secundaria» y «No estudia». La ficha dice «Grado de estudios».
+- **Cambiar nivel:** el administrador y la secretaria cambian el nivel general de un alumno desde su ficha o desde el menú **Acciones** de la lista, con un motivo y auditoría. Si el plan de su mensualidad es para el nivel nuevo, puede cambiar también sus clases de ese mes, con las mismas reglas de cupo que «Cambiar horario». El entrenador no lo ve.
+- **Recomendación obsoleta:** si el nivel del alumno ya cambió, la bandeja de **Cambios de nivel** dice «El nivel ya cambió a…» y no deja aprobar la recomendación; solo se puede rechazar.
+- **Borrador de la inscripción:** lo escrito en el formulario público se conserva si recargas la página, en esa misma pestaña, hasta 2 horas. Se borra al enviar, con **Borrar datos y empezar de nuevo** o al cerrar la pestaña. No guarda la foto, los archivos ni los consentimientos.
+- **Contacto de emergencia opcional:** la inscripción se envía sin él. Si se llena, van juntos el nombre y el celular, y las fichas sin contacto dicen «No registrado».
+- **Dos migraciones:** `20261218120000_grados_superiores` y `20261218120100_contacto_emergencia_opcional`, sin tablas nuevas. Hace falta `npm ci` y `npm run db:preparar`.
+- **Lo que todavía no trae:** la reserva de prioridad de M+1 que queda apartada para un alumno que cambió de nivel (F1, media). Está en la nota de la 029 de `specs/backlog.md`.
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 029» en la guía local.
 
 ## Cómo levantarlo en Windows
 

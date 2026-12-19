@@ -1,4 +1,4 @@
-import type { ConsultaListaAlumnosEntrada } from '@aquagestion/contratos';
+import type { CambiarNivel, ConsultaListaAlumnosEntrada, NivelNatacion } from '@aquagestion/contratos';
 import { useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUsuario } from '../sesion/contexto';
@@ -6,6 +6,10 @@ import { useConfirmarSesion } from '../sesion/hooks';
 import * as apiCarnet from '../carnet/api';
 import * as apiFicha from './api';
 import { useClavesCarnet } from '../carnet/hooks';
+import { useClavesAsistenciaDelMes } from '../asistencia/hooks';
+import { useClavesClases } from '../clases/hooks';
+import { useClavesEvaluaciones } from '../evaluaciones/hooks';
+import { useClavesMensualidades } from '../mensualidades/hooks';
 
 /** La clave de la mutación de regenerar el QR: quien mira sus fallas (la lista de alumnos) las separa de las de otras mutaciones. */
 export const CLAVE_REGENERAR_QR = ['carnet', 'regenerar-qr'] as const;
@@ -98,5 +102,58 @@ export function useClasesDeLaLista() {
     retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Las opciones del cambio de nivel (lote 029, criterio 2.1): las matrículas que se pueden cambiar con las clases del nivel nuevo y sus cupos. Se pide al elegir el nivel
+ * (`nivel` `null` = todavía no hay nada que pedir) y siempre se vuelve a pedir al entrar: los cupos cambian. La clave cuelga de las de la mensualidad del alumno, así que
+ * cualquier cambio de horario o renovación la invalida.
+ */
+export function useOpcionesCambioDeNivel(alumnoId: string, nivel: NivelNatacion | null) {
+  const claves = useClavesMensualidades();
+  return useQuery({
+    queryKey: [...claves.de(alumnoId), 'cambio-de-nivel', nivel] as const,
+    queryFn: () => apiFicha.obtenerOpcionesCambioDeNivel(alumnoId, nivel as NivelNatacion),
+    enabled: nivel !== null,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Cambia el nivel de un alumno, con las clases de una matrícula si se quiere (lote 029, criterio 2.2). Antes confirma que la sesión sigue siendo la de la página. Pase lo
+ * que pase vuelve a pedir lo que cambia: la ficha, el carnet, la lista de alumnos, la mensualidad y el horario con los cupos, las evaluaciones y la bandeja de cambios de
+ * nivel, la asistencia del mes y la ocupación de las clases (un 409 significa que lo que se veía ya no es lo que hay).
+ */
+export function useCambiarNivel(alumnoId: string, { refrescarLista = true }: { refrescarLista?: boolean } = {}) {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const clavesMensualidades = useClavesMensualidades();
+  const clavesCarnet = useClavesCarnet();
+  const clavesLista = useClavesListaAlumnos();
+  const clavesAsistencia = useClavesAsistenciaDelMes();
+  const clavesClases = useClavesClases();
+  const clavesEvaluaciones = useClavesEvaluaciones();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async (datos: CambiarNivel) => {
+      await confirmarSesion();
+      return apiFicha.cambiarNivel(alumnoId, datos);
+    },
+    onSettled: () =>
+      Promise.all([
+        cliente.invalidateQueries({
+          queryKey: ['ficha-del-personal', usuario.academia.nombreCorto, usuario.id, alumnoId],
+        }),
+        cliente.invalidateQueries({ queryKey: clavesMensualidades.de(alumnoId) }),
+        cliente.invalidateQueries({ queryKey: clavesMensualidades.listados }),
+        cliente.invalidateQueries({ queryKey: clavesCarnet.de(alumnoId) }),
+        ...(refrescarLista ? [cliente.invalidateQueries({ queryKey: clavesLista.todas })] : []),
+        cliente.invalidateQueries({ queryKey: clavesAsistencia.de(alumnoId) }),
+        cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
+        cliente.invalidateQueries({ queryKey: clavesEvaluaciones.todas }),
+      ]),
   });
 }

@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por el lote 029 (specs/029-ajustes-pruebas, cambio 4, contacto de emergencia opcional, aprobado por Bryan el 18/12/2026): `contacto_emergencia_nombre` y `contacto_emergencia_telefono` de `fichas_medicas` pasan a `obligatoria: false`. No se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterio 2 y A1-bis, aprobado por Bryan el 30/11/2026): la lista exacta de llaves foráneas de `matriculas` suma `academia_id,descuento_id->descuentos(academia_id,id)` (el descuento aplicado). No se quitó ni se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 7 y «Pruebas protegidas anteriores que amplía la 007a»): el tipo `estado_solicitud` suma `CONFIRMADA`,
 // `solicitudes_inscripcion` suma la columna `registrada_por` (uuid, nula) y su llave compuesta a `usuarios`, y `matriculas` suma el único
@@ -168,8 +169,8 @@ describe('criterio 1: columnas de cada tabla', () => {
       alergias: { tipo: /^text$/, obligatoria: false },
       medicamentos: { tipo: /^text$/, obligatoria: false },
       seguro: { tipo: /^text$/, obligatoria: false },
-      contacto_emergencia_nombre: { tipo: /^text$/, obligatoria: true },
-      contacto_emergencia_telefono: { tipo: /^text$/, obligatoria: true },
+      contacto_emergencia_nombre: { tipo: /^text$/, obligatoria: false },
+      contacto_emergencia_telefono: { tipo: /^text$/, obligatoria: false },
       ...FECHAS,
     });
   });

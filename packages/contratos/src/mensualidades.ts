@@ -276,3 +276,54 @@ export const horarioDelAlumnoSchema = z.strictObject({
   matriculas: z.array(matriculaDelHorarioSchema),
 });
 export type HorarioDelAlumno = z.infer<typeof horarioDelAlumnoSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 029 · Cambio de nivel directo por recepción, con clases opcionales (HU-03, HU-21, RN-11, RN-22)
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/**
+ * `POST /api/alumnos/{id}/cambio-de-nivel` (criterio 2.2 del lote 029): `nivelActual` es el que vio quien cambia (control optimista), `nivel` el nuevo (distinto), el
+ * motivo de 3 a 200 caracteres visibles y, si se quiere, `horario`: las clases de UNA matrícula con las reglas del cambio de horario (010c). Estricto: la academia, el
+ * alumno (va en la dirección) y el estado no se aceptan del cliente.
+ */
+export const cambiarNivelSchema = z
+  .strictObject({
+    nivelActual: nivelNatacionSchema,
+    nivel: nivelNatacionSchema,
+    motivo: textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }),
+    horario: z.strictObject({ matriculaId: z.uuid(), claseIds: claseIdsSchema }).optional(),
+  })
+  .refine((cuerpo) => cuerpo.nivel !== cuerpo.nivelActual, {
+    path: ['nivel'],
+    message: 'El nivel nuevo debe ser distinto del actual.',
+  });
+export type CambiarNivel = z.infer<typeof cambiarNivelSchema>;
+
+/** `200` del cambio de nivel: el nivel del alumno y, si vino `horario`, la matrícula tal como queda (la misma forma que la respuesta del cambio de horario); si no, `null`. */
+export const respuestaCambiarNivelSchema = z.strictObject({
+  alumno: z.strictObject({ id: z.uuid(), nivel: nivelNatacionSchema }),
+  matricula: respuestaCambioHorarioSchema.shape.matricula.nullable(),
+});
+export type RespuestaCambiarNivel = z.infer<typeof respuestaCambiarNivelSchema>;
+
+/** Una matrícula modificable en la lectura del cambio de nivel: la del horario más `planAplica` (¿el plan se ofrece para el nivel nuevo?). Si no aplica, `clasesDelPlan` es `[]`. */
+export const matriculaDelCambioDeNivelSchema = matriculaDelHorarioSchema.extend({ planAplica: z.boolean() });
+export type MatriculaDelCambioDeNivel = z.infer<typeof matriculaDelCambioDeNivelSchema>;
+
+/**
+ * `GET /api/alumnos/{id}/cambio-de-nivel?nivel={N}` (criterio 2.1 del lote 029): lo que la pantalla de «Cambiar nivel» necesita. `recomendacionPendiente` es la de la 013
+ * del alumno (el cambio directo no la toca), o `null`. Sin DNI, datos médicos ni datos de otros alumnos.
+ */
+export const opcionesCambioDeNivelSchema = z.strictObject({
+  alumno: z.strictObject({ id: z.uuid(), nivel: nivelNatacionSchema }),
+  /** El nivel pedido (N). */
+  nivel: nivelNatacionSchema,
+  recomendacionPendiente: z.strictObject({ id: z.uuid(), nivelPropuesto: nivelNatacionSchema }).nullable(),
+  /** Ordenadas por mes; vacío si el alumno no tiene ninguna que se pueda cambiar. */
+  matriculas: z.array(matriculaDelCambioDeNivelSchema),
+});
+export type OpcionesCambioDeNivel = z.infer<typeof opcionesCambioDeNivelSchema>;
+
+/** La consulta del `GET` (criterio 2.1): `?nivel=` obligatorio. No es estricta: el resto de los parámetros se ignora (`?academiaId=` no cambia nada). */
+export const consultaCambioDeNivelSchema = z.object({ nivel: nivelNatacionSchema });
+export type ConsultaCambioDeNivel = z.infer<typeof consultaCambioDeNivelSchema>;

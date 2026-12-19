@@ -58,7 +58,7 @@ export function PasoDatos({ form }: { form: FormularioInscripcion }) {
         autoComplete="street-address"
         {...propiedadesDe(form, 'alumno.direccion')}
       />
-      <CampoSelect etiqueta="Grado del colegio (opcional)" {...propiedadesDe(form, 'alumno.gradoColegio')}>
+      <CampoSelect etiqueta="Grado de estudios (opcional)" {...propiedadesDe(form, 'alumno.gradoColegio')}>
         <option value="">Sin indicar</option>
         {GRADOS_COLEGIO.map((grado) => (
           <option key={grado} value={grado}>

@@ -2010,12 +2010,22 @@ npm ci</code></pre>
     <tr><th>Paso</th><th>Cuándo aparece</th><th>Qué se hace</th></tr>
     <tr><td>¿Desde cuándo?</td><td>Solo cuando la academia ofrece dos meses (ver «Inscribirse para el mes siguiente»).</td><td>Elegir si empieza este mes o el siguiente completo.</td></tr>
     <tr><td>Datos personales</td><td>Siempre.</td><td>Datos de quien va a nadar.</td></tr>
-    <tr><td>Ficha médica</td><td>Siempre.</td><td>Tipo de sangre, salud y contacto de emergencia.</td></tr>
+    <tr><td>Ficha médica</td><td>Siempre.</td><td>Tipo de sangre, salud y contacto de emergencia (opcional).</td></tr>
     <tr><td>Apoderado</td><td>Solo si la persona es menor de 18 años.</td><td>Datos del padre, madre o apoderado.</td></tr>
     <tr><td>Plan y horario</td><td>Siempre.</td><td>Nivel, plan y clases.</td></tr>
     <tr><td>Foto (opcional)</td><td>Siempre.</td><td>Foto del alumno para su carnet; se puede omitir. No es el comprobante de pago.</td></tr>
     <tr><td>Resumen y confirmación</td><td>Siempre.</td><td>Revisar, código de descuento, consentimientos y enviar.</td></tr>
   </table></div>
+
+  <h3>Si recargas la página</h3>
+  <p>Lo que escribes en el formulario se guarda en esta pestaña del navegador. Si recargas la página, vuelve con lo que habías escrito y en el mismo paso, con el aviso «Recuperamos los datos que habías escrito. Si elegiste una foto, vuelve a elegirla.».</p>
+  <ul>
+    <li>La foto, el comprobante y los consentimientos no se guardan: vuelve a elegir la foto y a marcar las casillas.</li>
+    <li>Lo escrito vence a las 2 horas del último cambio, y se borra al enviar la inscripción.</li>
+    <li>Para empezar de cero, usa <kbd>Borrar datos y empezar de nuevo</kbd>, que aparece justo antes de la barra de <kbd>Atrás</kbd> y <kbd>Siguiente</kbd> mientras hay algo escrito.</li>
+    <li>Cada pestaña tiene su propio borrador, y al cerrarla se borra. Lo que escribió una persona no aparece en el formulario de la siguiente.</li>
+  </ul>
+  <div class="consejo"><p>En la PC de recepción, usa <kbd>Borrar datos y empezar de nuevo</kbd> al terminar cada inscripción, sobre todo si la siguiente persona va a usar el formulario de inmediato.</p></div>
 
   <h3>Paso «Datos personales»</h3>
   <ol class="pasos">
@@ -2025,7 +2035,7 @@ npm ci</code></pre>
       <p>Si cambias la fecha de nacimiento, las casillas de consentimiento del último paso se desmarcan y hay que aceptarlas de nuevo.</p>
     </li>
     <li>Escribe el <strong>Celular</strong>: 9 dígitos que empiezan con 9.</li>
-    <li>Opcionales: <strong>Correo (opcional)</strong>, <strong>Dirección (opcional)</strong> y <strong>Grado del colegio (opcional)</strong>, que se elige de una lista (de Inicial a 5.° de secundaria, o «No estudia»).</li>
+    <li>Opcionales: <strong>Correo (opcional)</strong>, <strong>Dirección (opcional)</strong> y <strong>Grado de estudios (opcional)</strong>, que se elige de una lista (de Inicial a 5.° de secundaria, Superior técnico, Universidad o «No estudia»).</li>
   </ol>
   <figure class="maqueta">
     <div class="maqueta-barra">/a/delfines/inscripcion → Paso 1 de 6</div>
@@ -2053,7 +2063,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Elige el <strong>Tipo de sangre</strong> (A+, A−, B+, B−, AB+, AB−, O+, O− o «No sé»). Es obligatorio.</li>
     <li>Opcionales, en texto libre: <strong>Enfermedades (opcional)</strong>, <strong>Alergias (opcional)</strong>, <strong>Medicamentos (opcional)</strong> y <strong>Seguro de salud (opcional)</strong>. Si no hay nada que informar, déjalos vacíos.</li>
-    <li>En <strong>Contacto de emergencia</strong> escribe el <strong>Nombre del contacto</strong> y el <strong>Celular del contacto</strong> (9 dígitos, empieza con 9). Los dos son obligatorios.</li>
+    <li>En <strong>Contacto de emergencia</strong> (opcional) puedes escribir el <strong>Nombre del contacto</strong> y el <strong>Celular del contacto</strong> (9 dígitos, empieza con 9). Si escribes uno, escribe también el otro; si no tienes a nadie, deja los dos vacíos.</li>
   </ol>
   <div class="regla"><p>Son datos de salud, así que solo los ve el personal autorizado de la academia. Por eso el formulario lo avisa antes de pedirlos.</p></div>
 
@@ -3152,12 +3162,13 @@ npm ci</code></pre>
       <tr><td>Agregar foto o Cambiar foto</td><td>Sube o cambia la foto del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Renovar</td><td>Registra la renovación de su mensualidad. No sale si el alumno está inactivo. Ver <a href="#mensualidades">Mensualidades</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Cambiar horario</td><td>Cambia el horario de una de sus mensualidades, la de este mes o la del siguiente.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Cambiar nivel</td><td>Cambia el nivel general del alumno, con un motivo y, si quieres, sus clases de este mes. Ver <a href="#evaluaciones">Cambiar nivel (recepción)</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Regenerar QR</td><td>Da un QR nuevo; el anterior deja de valer. Ver <a href="#carnet">Carnet digital</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Ficha, Progreso, Mensualidad, Uso de imagen, Clases recuperables y Asistencia</td><td>Enlaces a esa sección de la página del alumno.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Fotos</td><td>Enlace a la galería de fotos del alumno.</td><td class="si">✔</td><td class="no">—</td></tr>
     </table>
   </div>
-  <p>Al guardar una foto, una renovación, un cambio de horario o un QR, la lista se vuelve a cargar y arriba aparece un aviso de éxito. Si el alumno ya no está disponible, la pantalla dice «Este alumno ya no está disponible.».</p>
+  <p>Al guardar una foto, una renovación, un cambio de horario, un cambio de nivel o un QR, la lista se vuelve a cargar y arriba aparece un aviso de éxito. Si el alumno ya no está disponible, la pantalla dice «Este alumno ya no está disponible.».</p>
 
   <h3>Qué muestra la página del alumno</h3>
   <p>Al abrir un alumno ves la página <kbd>Carnet del alumno</kbd>, con estas partes de arriba hacia abajo. Qué parte ves depende de tu rol.</p>
@@ -3194,7 +3205,7 @@ npm ci</code></pre>
         <tr><td>Fecha de nacimiento</td><td>14/03/2015</td></tr>
         <tr><td>Edad</td><td>11 años · Menor de edad</td></tr>
         <tr><td>Teléfono · Correo · Dirección</td><td>987 654 321 · Sin datos registrados · Sin datos registrados</td></tr>
-        <tr><td>Grado del colegio · Nivel · Estado</td><td>5.° de primaria · Básico · Activo</td></tr>
+        <tr><td>Grado de estudios · Nivel · Estado</td><td>5.° de primaria · Básico · Activo</td></tr>
       </table>
     </div>
     <figcaption>Los datos médicos van primero y bien visibles para que nadie se los pierda. Todo es solo lectura. Los datos de ejemplo son inventados.</figcaption>
@@ -3202,8 +3213,8 @@ npm ci</code></pre>
   <div class="tabla-envoltura">
     <table class="tabla">
       <tr><th>Bloque</th><th>Qué muestra</th></tr>
-      <tr><td>Datos médicos</td><td>Alergias, Enfermedades, Medicamentos, Tipo de sangre, Seguro y Contacto de emergencia con su teléfono.</td></tr>
-      <tr><td>Datos personales</td><td>DNI, Fecha de nacimiento, Edad (con «Menor de edad» si corresponde), Teléfono, Correo, Dirección, Grado del colegio, Nivel y Estado.</td></tr>
+      <tr><td>Datos médicos</td><td>Alergias, Enfermedades, Medicamentos, Tipo de sangre, Seguro y Contacto de emergencia con su teléfono (o «No registrado», si el alumno no dejó contacto).</td></tr>
+      <tr><td>Datos personales</td><td>DNI, Fecha de nacimiento, Edad (con «Menor de edad» si corresponde), Teléfono, Correo, Dirección, Grado de estudios, Nivel y Estado.</td></tr>
       <tr><td>Apoderado</td><td>Solo aparece si el alumno tiene apoderado: Nombre, Parentesco, DNI, Teléfono y Correo.</td></tr>
     </table>
   </div>
@@ -3728,7 +3739,32 @@ npm ci</code></pre>
   </figure>
 
   <div class="atencion"><p>Aprobar cambia solo el nivel del alumno, <strong>no</strong> lo cambia de clase. Si hace falta, cambia sus clases desde su ficha (ver <a href="#alumnos">Alumnos y carnet</a>).</p></div>
+  <div class="regla"><p>Si el nivel del alumno ya cambió después de la recomendación (por ejemplo, con <kbd>Cambiar nivel</kbd>, en la sección siguiente), la tarjeta dice «El nivel ya cambió a Intermedio: esta recomendación quedó desactualizada. Ya no se puede aprobar; recházala para quitarla de la bandeja.». Ya no tiene <kbd>Aprobar</kbd>: solo queda <kbd>Rechazar</kbd>.</p></div>
   <div class="consejo"><p>Si hay más de 200 pendientes, la lista muestra «Se muestran las 200 más antiguas.». Resuelve esas y vuelve a actualizar.</p></div>
+
+  <h3>Cambiar nivel (recepción)</h3>
+  <p>La secretaria y el administrador pueden cambiar el nivel general de un alumno sin esperar una recomendación del entrenador. Hay dos lugares: la ficha del alumno, con el enlace <kbd>Cambiar nivel</kbd> junto a <em>Nivel</em>, y el menú <kbd>Acciones</kbd> de su fila en <span class="ruta">Menú → Alumnos y carnets</span>. El entrenador no lo ve.</p>
+  <ol class="pasos">
+    <li>Elige el <em>Nivel nuevo</em>. El nivel que el alumno ya tiene no aparece en la lista.</li>
+    <li>Escribe el <em>Motivo</em> (de 3 a 200 caracteres). Queda en la auditoría. Por ejemplo: «Aprobó la evaluación de nivel».</li>
+    <li>Si el alumno tiene una mensualidad que se puede cambiar (la del mes en curso o la del siguiente) y su plan es para el nivel nuevo, aparece la casilla <em>Cambiar también sus clases de …</em>. Márcala para elegir una clase por día, con sus cupos; si la dejas desmarcada, sus clases no cambian. Si tiene otra mensualidad, el diálogo dice que su horario se cambia después con <kbd>Cambiar horario</kbd>.</li>
+    <li>Haz clic en <kbd>Cambiar nivel</kbd>. Verás «Se cambió el nivel de … : de … a …». Si no cambiaste clases, dice que siguen igual hasta que se cambie su horario o renueve con clases del nivel nuevo.</li>
+  </ol>
+
+  <figure class="maqueta">
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Acciones → Cambiar nivel</div>
+    <div class="maqueta-cuerpo">
+      <h5>Cambiar nivel</h5>
+      <p>Alumno: <strong>Lucía Quispe</strong> · Nivel actual: <strong>Básico</strong></p>
+      <p><strong>Nivel nuevo</strong>: Intermedio</p>
+      <p><strong>Motivo</strong>: Aprobó la evaluación de nivel</p>
+      <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Cambiar nivel</span></div>
+    </div>
+    <figcaption>El diálogo para cambiar el nivel. Si el alumno tiene una mensualidad que se puede cambiar, la casilla de sus clases aparece debajo del motivo.</figcaption>
+  </figure>
+
+  <div class="atencion"><p>Las clases de sus mensualidades no cambian si no las marcas. Los alumnos siguen marcando asistencia en las clases de antes hasta que cambies su horario o renueves con clases del nivel nuevo.</p></div>
+  <div class="consejo"><p>Si otra persona cambió el nivel mientras tienes el diálogo abierto, la web lo dice y no guarda nada: cierra la ventana y vuelve a elegir con el nivel de ahora.</p></div>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «El mes terminó: esta evaluación ya no se puede guardar.»?</summary><div><p>Dejaste el formulario abierto y el mes se acabó. No se guardó nada en el mes nuevo y la evaluación vieja quedó como estaba. Vuelve a la ficha y haz clic en «Evaluar» del mes nuevo.</p></div></details>
@@ -3740,6 +3776,9 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Otra persona ya la resolvió.»?</summary><div><p>Otra persona de recepción aprobó o rechazó esa recomendación antes que tú. Haz clic en «Actualizar» para ver la lista al día.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El nivel del alumno cambió desde que el entrenador hizo la recomendación…»?</summary><div><p>Ya no corresponde aprobarla, porque el nivel del alumno es otro. Recházala y pídele al entrenador que haga una nueva.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno está inactivo, así que no se puede cambiar su nivel.»?</summary><div><p>A un alumno inactivo no se le cambia el nivel. Puedes rechazar la recomendación.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El nivel del alumno cambió mientras tanto…» al cambiar el nivel?</summary><div><p>Otra persona cambió el nivel del alumno mientras tenías el diálogo abierto. No se guardó nada tuyo. Cierra la ventana, vuelve a abrirla y elige con el nivel de ahora.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Alguna de las clases elegidas se llenó mientras elegías.»?</summary><div><p>Una clase se llenó antes de que guardaras. Sale marcada como <em>Sin cupo</em> y ya no está elegida: elige otra clase para ese día y vuelve a guardar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El plan de esa mensualidad no es para el nivel elegido…»?</summary><div><p>El plan de la mensualidad es de otro nivel, así que sus clases no se cambian con el nivel nuevo. Vuelve a elegir: si no marcas la casilla de las clases, solo cambia el nivel, y las clases se cambian al renovar.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -3803,7 +3842,7 @@ npm ci</code></pre>
     <li>La ficha se abre en <span class="ruta">/panel/mis-alumnos/…</span>. Con <kbd>← Volver a mi horario</kbd> regresas.</li>
     <li>De arriba hacia abajo verás:
       <ul>
-        <li><strong>Datos médicos</strong>, resaltados en color ámbar: <em>Alergias</em>, <em>Enfermedades</em>, <em>Medicamentos</em>, <em>Tipo de sangre</em>, <em>Seguro</em> y <em>Contacto de emergencia</em> (con teléfono). Lo que no se registró dice «Sin datos registrados». Si no hay ficha, dice «Sin ficha médica registrada. Avisa a recepción.».</li>
+        <li><strong>Datos médicos</strong>, resaltados en color ámbar: <em>Alergias</em>, <em>Enfermedades</em>, <em>Medicamentos</em>, <em>Tipo de sangre</em>, <em>Seguro</em> y <em>Contacto de emergencia</em> (con teléfono; si el alumno no dejó contacto, dice «No registrado»). Lo que no se registró dice «Sin datos registrados». Si no hay ficha, dice «Sin ficha médica registrada. Avisa a recepción.».</li>
         <li>Los datos del alumno: foto (o «Foto pendiente»), edad, <em>Nivel</em> y la insignia <span class="m-estado">Menor de edad</span> si corresponde.</li>
         <li><strong>Apoderado</strong> (solo en menores): nombre, parentesco y teléfono.</li>
         <li><strong>Tus clases con este alumno</strong>: día, hora y nivel.</li>

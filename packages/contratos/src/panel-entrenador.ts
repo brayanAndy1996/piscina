@@ -107,7 +107,8 @@ export const fichaMedicaVisibleSchema = z.strictObject({
   enfermedades: z.string().nullable(),
   medicamentos: z.string().nullable(),
   seguro: z.string().nullable(),
-  contactoEmergencia: z.strictObject({ nombre: z.string(), telefono: z.string() }),
+  /** `null` si la inscripción no trajo contacto de emergencia (opcional desde el lote 029). */
+  contactoEmergencia: z.strictObject({ nombre: z.string(), telefono: z.string() }).nullable(),
 });
 export type FichaMedicaVisible = z.infer<typeof fichaMedicaVisibleSchema>;
 

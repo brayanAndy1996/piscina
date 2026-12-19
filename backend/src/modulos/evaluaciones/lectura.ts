@@ -159,6 +159,21 @@ export async function leerRecomendacionesDelAlumno(
   return filas.map(recomendacionLeida);
 }
 
+/** La recomendación `PENDIENTE` del alumno (como mucho una: la 013 no deja dos), sin bloquear; `null` si no tiene. Solo `id` y `nivelPropuesto`. */
+export async function leerRecomendacionPendienteDelAlumno(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+): Promise<{ readonly id: string; readonly nivelPropuesto: NivelNatacion } | null> {
+  const filas = await tx.cliente.$queryRaw<{ id: string; nivel_propuesto: NivelNatacion }[]>`
+    SELECT id::text AS id, nivel_propuesto::text AS nivel_propuesto
+      FROM solicitudes_cambio_nivel
+     WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid AND estado = 'PENDIENTE'::estado_solicitud_cambio_nivel
+     ORDER BY creado_en DESC, id DESC
+     LIMIT 1`;
+  const fila = filas[0];
+  return fila ? { id: fila.id, nivelPropuesto: fila.nivel_propuesto } : null;
+}
+
 /** Una recomendación por id, sin bloquear (`null` si no existe o es de otra academia). El id tiene que ser un UUID: quien llama lo comprueba. */
 export async function leerRecomendacion(tx: TransaccionAcademia, id: string): Promise<RecomendacionLeida | null> {
   const filas = await tx.cliente.$queryRaw<FilaDeRecomendacion[]>`

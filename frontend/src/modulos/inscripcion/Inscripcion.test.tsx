@@ -1275,3 +1275,59 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     expect(await screen.findByRole('heading', { name: 'Datos personales' })).toBeInTheDocument();
   });
 });
+
+describe('Formulario de inscripción: contacto de emergencia opcional y grado de estudios (lote 029, criterios 1.3 y 4.5)', () => {
+  it('el contacto se titula «(opcional)» y se puede seguir y enviar sin llenarlo: el envío no lleva contactoEmergencia', async () => {
+    const api = servidor();
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    expect(screen.getByText('Contacto de emergencia (opcional)')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Tipo de sangre'), 'O_POSITIVO');
+    await siguiente(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await pasarPorLaFotoAlResumen(user);
+    await aceptarYEnviar(user);
+
+    await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
+    expect(cuerpoDeEnvio(api)['fichaMedica']).toEqual({ tipoSangre: 'O_POSITIVO' });
+  });
+
+  it('si se llena solo uno de los dos datos del contacto, pide el otro y no avanza', async () => {
+    servidor();
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await user.selectOptions(screen.getByLabelText('Tipo de sangre'), 'O_POSITIVO');
+    escribir('Nombre del contacto', 'Marta Prado');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByText('Completa también el celular del contacto.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ficha médica' })).toBeInTheDocument();
+
+    escribir('Nombre del contacto', '');
+    escribir('Celular del contacto', '955443322');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByText('Completa también el nombre del contacto.')).toBeInTheDocument();
+  });
+
+  it('el grado de estudios ofrece Superior técnico y Universidad antes de «No estudia» y los envía', async () => {
+    const api = servidor();
+    const user = await abrir();
+    const selector = screen.getByLabelText('Grado de estudios (opcional)');
+    const opciones = within(selector)
+      .getAllByRole('option')
+      .map((opcion) => opcion.textContent);
+    const posicion = (texto: string) => opciones.indexOf(texto);
+    expect(posicion('5.° de secundaria')).toBeGreaterThan(-1);
+    expect(posicion('Superior técnico')).toBe(posicion('5.° de secundaria') + 1);
+    expect(posicion('Universidad')).toBe(posicion('Superior técnico') + 1);
+    expect(posicion('No estudia')).toBe(posicion('Universidad') + 1);
+
+    await user.selectOptions(selector, 'UNIVERSIDAD');
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await pasarPorLaFotoAlResumen(user);
+    await aceptarYEnviar(user);
+    await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
+    expect((cuerpoDeEnvio(api)['alumno'] as Record<string, unknown>)['gradoColegio']).toBe('UNIVERSIDAD');
+  });
+});

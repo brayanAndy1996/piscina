@@ -55,3 +55,15 @@ export function alumnoInactivo(): ErrorNegocio {
 export function recomendacionNoEncontrada(): ErrorNegocio {
   return alumnoNoEncontrado();
 }
+
+/**
+ * 409 (criterio 2.4 del lote 029): el plan de la matrícula no se ofrece para el nivel nuevo, así que sus clases no se pueden cambiar junto con el nivel. Sin `detalles`:
+ * el mismo cuerpo para cualquier plan y cualquier matrícula.
+ */
+export function planNoAplicaAlNivel(): ErrorNegocio {
+  return new ErrorNegocio(
+    409,
+    'PLAN_NO_APLICA_AL_NIVEL',
+    'El plan de esta mensualidad no es para el nivel nuevo: sus clases se cambian al renovar.',
+  );
+}

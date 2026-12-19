@@ -170,6 +170,8 @@ interface PropiedadesTarjeta {
 
 function Tarjeta({ pendiente, ocupado, aprobando, alAprobar, alRechazar }: PropiedadesTarjeta) {
   const nombre = nombreDe(pendiente);
+  // Recepción pudo cambiar el nivel directamente (lote 029, criterios 2.8 y 2.10): si el nivel de ahora ya no es el de la recomendación, aprobarla daría un 409.
+  const nivelCambio = pendiente.alumno.nivel !== pendiente.nivelActual;
   return (
     <article aria-label={`Cambio de nivel de ${nombre}`} className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -191,6 +193,15 @@ function Tarjeta({ pendiente, ocupado, aprobando, alAprobar, alRechazar }: Propi
         <dt className="font-medium text-pizarra">Motivo</dt>
         <dd className="break-words text-noche">{pendiente.motivo}</dd>
       </dl>
+      {nivelCambio ? (
+        <p
+          role="note"
+          className="rounded-control border border-atencion/30 bg-atencion-fondo p-3 text-sm text-atencion"
+        >
+          El nivel ya cambió a <strong>{NOMBRE_NIVEL[pendiente.alumno.nivel]}</strong>: esta recomendación quedó
+          desactualizada. Ya no se puede aprobar; recházala para quitarla de la bandeja.
+        </p>
+      ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
         <Link
           to={`/panel/alumnos/${encodeURIComponent(pendiente.alumno.id)}`}
@@ -208,15 +219,17 @@ function Tarjeta({ pendiente, ocupado, aprobando, alAprobar, alRechazar }: Propi
         >
           Rechazar
         </button>
-        <button
-          type="button"
-          onClick={alAprobar}
-          disabled={ocupado}
-          aria-label={`Aprobar el cambio de nivel de ${nombre}`}
-          className={ESTILO_BOTON.primario}
-        >
-          {aprobando ? 'Aprobando…' : 'Aprobar'}
-        </button>
+        {nivelCambio ? null : (
+          <button
+            type="button"
+            onClick={alAprobar}
+            disabled={ocupado}
+            aria-label={`Aprobar el cambio de nivel de ${nombre}`}
+            className={ESTILO_BOTON.primario}
+          >
+            {aprobando ? 'Aprobando…' : 'Aprobar'}
+          </button>
+        )}
       </div>
     </article>
   );

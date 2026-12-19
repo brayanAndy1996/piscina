@@ -110,12 +110,32 @@ describe('/panel/alumnos/{id}: sección «Ficha» (criterio 26)', () => {
     expect(within(ficha).queryByRole('region', { name: 'Apoderado' })).not.toBeInTheDocument();
   });
 
-  it('es de solo lectura: no agrega campos ni botones a la sección', async () => {
+  it('sin contacto de emergencia muestra «No registrado» (lote 029, criterio 4.5)', async () => {
+    servidor('ADMIN', {
+      [RUTA_FICHA]: () => ({
+        estado: 200,
+        cuerpo: { ...FICHA, fichaMedica: { ...FICHA.fichaMedica, contactoEmergencia: null } },
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const ficha = await screen.findByRole('region', { name: 'Ficha' });
+    const medicos = await within(ficha).findByRole('region', { name: 'Datos médicos' });
+    const contacto = within(medicos).getByText('Contacto de emergencia').closest('div');
+    expect(contacto).toHaveTextContent('No registrado');
+    expect(within(medicos).queryByRole('link', { name: '987 654 321' })).not.toBeInTheDocument();
+  });
+
+  it('es de solo lectura: no agrega campos y su único botón es «Cambiar nivel» (lote 029, criterio 2.10)', async () => {
     servidor('ADMIN');
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const ficha = await screen.findByRole('region', { name: 'Ficha' });
     await within(ficha).findByRole('region', { name: 'Datos personales' });
-    expect(ficha.querySelector('input, textarea, select, form, button')).toBeNull();
+    expect(ficha.querySelector('input, textarea, select, form')).toBeNull();
+    expect(
+      within(ficha)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Cambiar nivel']);
     expect(
       within(ficha)
         .getAllByRole('link')

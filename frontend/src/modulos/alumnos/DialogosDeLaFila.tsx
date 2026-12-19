@@ -1,5 +1,6 @@
-import type { MatriculaDelHorario, OfertaRenovacion } from '@aquagestion/contratos';
-import { useMutationState } from '@tanstack/react-query';
+import type { MatriculaDelHorario, NivelNatacion, OfertaRenovacion } from '@aquagestion/contratos';
+import { NOMBRE_NIVEL } from '@aquagestion/contratos';
+import { useMutationState, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, Modal } from '../../componentes/ui';
@@ -15,11 +16,12 @@ import { HorarioDeLasMatriculas } from '../mensualidades/HorarioDeLasMatriculas'
 import { useHorarioDelAlumno, useOfertaRenovacion } from '../mensualidades/hooks';
 import { mensajeDeOferta } from '../mensualidades/mensajes';
 import { useAlPerderSesion } from '../sesion/hooks';
+import { DialogoCambiarNivel } from './DialogoCambiarNivel';
 import { DialogoRegenerarQr } from './DialogoRegenerarQr';
-import { CLAVE_REGENERAR_QR } from './hooks';
+import { CLAVE_REGENERAR_QR, useClavesListaAlumnos } from './hooks';
 
-/** Las cinco acciones de la fila que abren un diálogo (spec 025a, criterio 18). */
-export type AccionDeLaFila = 'carnet' | 'foto' | 'renovar' | 'horario' | 'qr';
+/** Las acciones de la fila que abren un diálogo (spec 025a, criterio 18; «Cambiar nivel», lote 029, criterio 2.10). */
+export type AccionDeLaFila = 'carnet' | 'foto' | 'renovar' | 'horario' | 'nivel' | 'qr';
 
 export const TEXTO_ALUMNO_NO_DISPONIBLE = 'Este alumno ya no está disponible.';
 
@@ -28,6 +30,8 @@ interface Propiedades {
   nombres: string;
   apellidos: string;
   tieneFoto: boolean;
+  /** El nivel general que muestra la fila: «Cambiar nivel» lo manda como el nivel que vio quien cambia. */
+  nivel: NivelNatacion;
   accion: AccionDeLaFila;
   /** Cierra el diálogo sin cambios. */
   alCerrar: () => void;
@@ -73,6 +77,8 @@ export function DialogosDeLaFila(propiedades: Propiedades) {
   // Lo que se guardó con el diálogo todavía abierto (renovar y cambiar horario muestran su resultado antes de cerrarse).
   const guardado = useRef<string | null>(null);
   const [abiertoEn] = useState(() => Date.now());
+  const cliente = useQueryClient();
+  const clavesLista = useClavesListaAlumnos();
 
   const cerrar = () => {
     const aviso = guardado.current;
@@ -140,6 +146,23 @@ export function DialogosDeLaFila(propiedades: Propiedades) {
           alCerrar={cerrar}
           alCambiar={() => guardar(`Se cambió el horario de ${nombre}.`)}
           alNoDisponible={alNoDisponible}
+        />
+      );
+    case 'nivel':
+      return (
+        <DialogoCambiarNivel
+          alumnoId={alumnoId}
+          nombre={nombre}
+          nivelActual={propiedades.nivel}
+          alCerrar={() => {
+            // La lista no se volvió a pedir mientras el diálogo estaba abierto (`refrescarLista`): se pide al cerrarlo, con o sin cambios.
+            void cliente.invalidateQueries({ queryKey: clavesLista.todas });
+            cerrar();
+          }}
+          refrescarLista={false}
+          alCambiar={(respuesta) =>
+            guardar(`Se cambió el nivel de ${nombre} a ${NOMBRE_NIVEL[respuesta.alumno.nivel]}.`)
+          }
         />
       );
     case 'qr':

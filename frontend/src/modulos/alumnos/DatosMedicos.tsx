@@ -52,14 +52,20 @@ export function DatosMedicos({ ficha }: { ficha: FichaMedicaVisible | null }) {
             <div className="min-w-0 sm:col-span-2">
               <dt className="text-etiqueta font-semibold text-atencion">Contacto de emergencia</dt>
               <dd className="break-words text-noche">
-                {ficha.contactoEmergencia.nombre}
-                {' · '}
-                <a
-                  href={enlaceTelefono(ficha.contactoEmergencia.telefono)}
-                  className="inline-flex min-h-11 items-center rounded-control font-semibold text-aqua-oscuro underline"
-                >
-                  {ficha.contactoEmergencia.telefono}
-                </a>
+                {ficha.contactoEmergencia === null ? (
+                  'No registrado'
+                ) : (
+                  <>
+                    {ficha.contactoEmergencia.nombre}
+                    {' · '}
+                    <a
+                      href={enlaceTelefono(ficha.contactoEmergencia.telefono)}
+                      className="inline-flex min-h-11 items-center rounded-control font-semibold text-aqua-oscuro underline"
+                    >
+                      {ficha.contactoEmergencia.telefono}
+                    </a>
+                  </>
+                )}
               </dd>
             </div>
           </dl>

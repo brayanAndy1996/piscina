@@ -432,6 +432,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
     'Cambiar foto',
     'Renovar',
     'Cambiar horario',
+    'Cambiar nivel',
     'Regenerar QR',
     'Ficha',
     'Progreso',
@@ -511,7 +512,15 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
     const textos = within(fila)
       .getAllByRole('menuitem')
       .map((opcion) => opcion.textContent);
-    expect(textos).toEqual(['Ver carnet', 'Cambiar horario', 'Ficha', 'Progreso', 'Clases recuperables', 'Asistencia']);
+    expect(textos).toEqual([
+      'Ver carnet',
+      'Cambiar horario',
+      'Cambiar nivel',
+      'Ficha',
+      'Progreso',
+      'Clases recuperables',
+      'Asistencia',
+    ]);
   });
 
   it('sin MODIFICAR_HORARIO_ALUMNO, AGENDAR_RECUPERACION ni VER_REPORTES_ASISTENCIA tampoco salen esas opciones', async () => {
@@ -525,6 +534,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
       .getAllByRole('menuitem')
       .map((opcion) => opcion.textContent);
     expect(textos).not.toContain('Cambiar horario');
+    expect(textos).not.toContain('Cambiar nivel');
     expect(textos).not.toContain('Clases recuperables');
     expect(textos).toContain('Asistencia');
   });
@@ -750,6 +760,46 @@ describe('los diálogos (criterio 19)', () => {
     await usuario.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(within(filaDe('Prado Quispe')).getByRole('button', { name: /^Acciones de / })).toHaveFocus();
+  });
+
+  it('«Cambiar nivel» muestra el resultado aunque la lista ya no traiga la fila (filtro por nivel); pide la lista al cerrar y avisa', async () => {
+    const OPCIONES = `GET /api/alumnos/${ID_LUCIA}/cambio-de-nivel?nivel=AVANZADO`;
+    const CAMBIO = `POST /api/alumnos/${ID_LUCIA}/cambio-de-nivel`;
+    const { api, cambiarLista } = listaMas({
+      [OPCIONES]: () => ({
+        estado: 200,
+        cuerpo: {
+          alumno: { id: ID_LUCIA, nivel: 'INTERMEDIO' },
+          nivel: 'AVANZADO',
+          recomendacionPendiente: null,
+          matriculas: [],
+        },
+      }),
+      [CAMBIO]: () => {
+        // Con un filtro por nivel, el alumno ya no sale en la lista.
+        cambiarLista([MARIO]);
+        return { estado: 200, cuerpo: { alumno: { id: ID_LUCIA, nivel: 'AVANZADO' }, matricula: null } };
+      },
+    });
+    mostrar('/panel/alumnos');
+    await screen.findByRole('list', { name: 'Alumnos encontrados' });
+    const { usuario, fila } = await abrirMenu('Prado Quispe');
+    await usuario.click(within(fila).getByRole('menuitem', { name: 'Cambiar nivel' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Cambiar nivel' });
+    await usuario.selectOptions(within(dialogo).getByLabelText('Nivel nuevo'), 'AVANZADO');
+    await within(dialogo).findByRole('region', { name: 'Clases del nivel nuevo' });
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Aprobó la evaluación');
+    const antes = llamadas(api, RUTA_LISTA).length;
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar nivel' }));
+    const resultado = await screen.findByRole('dialog', { name: 'Nivel cambiado' });
+    expect(resultado).toHaveTextContent('de Intermedio a Avanzado');
+    // La lista no se volvió a pedir mientras el resultado estaba a la vista.
+    await new Promise((alcanzar) => setTimeout(alcanzar, 50));
+    expect(llamadas(api, RUTA_LISTA)).toHaveLength(antes);
+    expect(screen.getByRole('dialog', { name: 'Nivel cambiado' })).toBeInTheDocument();
+    await usuario.click(within(resultado).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(llamadas(api, RUTA_LISTA).length).toBeGreaterThan(antes));
+    expect(screen.getByText('Se cambió el nivel de Lucía Fernanda Prado Quispe a Avanzado.')).toBeInTheDocument();
   });
 
   it('«Cambiar horario» sin matrículas lo dice', async () => {
@@ -1084,6 +1134,7 @@ describe('«el alumno ya no está disponible» al guardar solo mira la foto o el
             nombres="Lucía Fernanda"
             apellidos="Prado Quispe"
             tieneFoto={false}
+            nivel="BASICO"
             accion={accion}
             alCerrar={vi.fn()}
             alHecho={vi.fn()}

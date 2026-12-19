@@ -3,8 +3,8 @@ import { CampoAreaTexto, CampoSelect, CampoTexto } from '../../../componentes/ui
 import { type FormularioInscripcion, propiedadesDe } from './comun';
 
 /**
- * Paso 2: la ficha médica (HU-01). Son datos de salud, de acceso restringido (RN-21, RNF-05). Obligatorios: el tipo de sangre (con "No sé")
- * y el contacto de emergencia; el resto es opcional (DR-5 de 005).
+ * Paso 2: la ficha médica (HU-01). Son datos de salud, de acceso restringido (RN-21, RNF-05). Obligatorio: el tipo de sangre (con "No sé"); el resto es opcional (DR-5 de 005), también el contacto
+ * de emergencia, aunque si se llena uno de sus dos datos se pide el otro (lote 029, cambio 4).
  */
 export function PasoFicha({ form }: { form: FormularioInscripcion }) {
   return (
@@ -26,7 +26,7 @@ export function PasoFicha({ form }: { form: FormularioInscripcion }) {
       <CampoAreaTexto etiqueta="Medicamentos (opcional)" {...propiedadesDe(form, 'fichaMedica.medicamentos')} />
       <CampoTexto etiqueta="Seguro de salud (opcional)" {...propiedadesDe(form, 'fichaMedica.seguro')} />
       <fieldset className="min-w-0 space-y-4 border-0 p-0">
-        <legend className="titulo-tarjeta">Contacto de emergencia</legend>
+        <legend className="titulo-tarjeta">Contacto de emergencia (opcional)</legend>
         <div className="grid gap-4 md:grid-cols-2">
           <CampoTexto
             etiqueta="Nombre del contacto"
