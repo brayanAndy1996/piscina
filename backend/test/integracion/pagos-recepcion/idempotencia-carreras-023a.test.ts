@@ -1,4 +1,5 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): en las pruebas donde cobra el administrador (por omisión de `cobrar`), la caja abierta es la del administrador (cada persona cobra con la suya). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -371,7 +372,7 @@ describe('la idempotencia y las carreras del registro del comprobante de una sol
     );
 
     it('criterio 15: recepción y el cobro en efectivo a la vez: uno gana y el otro responde 409 PAGO_EN_VERIFICACION o SOLICITUD_YA_PAGADA, sin 500', async () => {
-      await abrirCajaDeHoy(e);
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const cliente = await sembrarCobrable(e);
 
       const respuestas = await Promise.all([registro(cliente, { numeroOperacion: '9201' }), cobrar(cliente)]);
@@ -401,7 +402,7 @@ describe('la idempotencia y las carreras del registro del comprobante de una sol
     ] as const)(
       'criterio 15: con la matrícula retenida, %s: el primero gana y el segundo recibe 409 %s',
       async (_nombre, registroPrimero, _status, codigoDelPerdedor) => {
-        await abrirCajaDeHoy(e);
+        await abrirCajaDeHoy(e, {}, e.adminA);
         const cliente = await sembrarCobrable(e);
         const porRegistro = () => registro(cliente, { numeroOperacion: '9301' });
         const porCobro = () => cobrar(cliente);

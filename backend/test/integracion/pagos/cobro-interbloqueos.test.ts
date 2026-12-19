@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 15, 17 y 20 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): cada persona cobra con su caja (las que cobran abren la suya) y el egreso de la caja de la secretaria lo hace ella; el cierre de la caja puede hacerlo el administrador (P1). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerMovimientos, retenerCaja, retenerUsuarios } from '../../utilidades/caja';
@@ -88,7 +89,7 @@ describe('el cobro en efectivo contra otras operaciones a la vez: sin interbloqu
         ctx.http.post(
           `/api/cajas/${cajaId}/egresos`,
           { claveIdempotencia: randomUUID(), descripcion: 'Compra de útiles de limpieza', monto: '10.00' },
-          { cookie: cookies.admin },
+          { cookie: cookies.secretaria },
         ),
       validar: (cobro, egreso) => {
         expect(cobro.status, cobro.texto).toBe(201);
@@ -202,6 +203,7 @@ describe('el cobro en efectivo contra otras operaciones a la vez: sin interbloqu
   });
 
   it('criterio 19: dos cobros de solicitudes distintas de la misma clase, a la vez: los dos 201, con los tickets 1 y 2 y sin 40P01', async () => {
+    await abrirCajaDeHoy(e, {}, e.adminA);
     const uno = await sembrarCobrable(e);
     const dos = await sembrarCobrable(e);
 
@@ -233,6 +235,8 @@ describe('el cobro en efectivo contra otras operaciones a la vez: sin interbloqu
     ];
     const actores = [e.secretariaA.id, e.secretariaA2.id, e.adminA.id, e.adminA2.id];
     const cookie = [cookies.secretaria, cookies.secretaria2, cookies.admin, cookies.admin2];
+    // Cada persona cobra con su caja (030): las otras tres abren la suya (la de la secretaria ya está abierta).
+    for (const quien of [e.secretariaA2, e.adminA, e.adminA2]) await abrirCajaDeHoy(e, {}, quien);
 
     const { resultados, todasEsperaron } = await conRetencion({
       academiaId: e.A.id,
@@ -245,7 +249,7 @@ describe('el cobro en efectivo contra otras operaciones a la vez: sin interbloqu
           ctx.http.post(
             `/api/cajas/${cajaId}/egresos`,
             { claveIdempotencia: randomUUID(), descripcion: 'Compra de útiles de limpieza', monto: '10.00' },
-            { cookie: cookies.admin },
+            { cookie: cookies.secretaria },
           ),
       ],
       liberar: 'COMMIT',

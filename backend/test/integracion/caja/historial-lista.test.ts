@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 3 y 4 y «Pruebas protegidas existentes que cambian»; D-39): los movimientos sembrados los registra quien abrió la caja; la caja reabierta con movimientos posteriores (PQ4) se siembra como quedó antes de la 030
+// (la caja ABIERTA con su cierre 1 ya reabierto) porque una caja cerrada no vuelve a abrirse. Lo que comprueban (totales, último cierre, claves del contrato) no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AYER,
@@ -9,6 +11,8 @@ import {
   crearEgresoDePrueba,
   crearEscenarioDeCaja,
   crearIngresoDePrueba,
+  filaCierreValida,
+  insertarFilaCaja,
   enLima,
   type EscenarioCaja,
   HOY,
@@ -84,7 +88,7 @@ describe('cada caja de la lista (criterio 40, PQ4)', () => {
   /** Ingresos de S/ 42.00 en efectivo, S/ 88.00 por Yape y S/ 120.00 por transferencia, y un egreso de S/ 15.50, con la caja abierta. */
   async function conMovimientos(cajaId: string, fecha = HOY): Promise<void> {
     const registrado_en = enLima(fecha, '09:30');
-    await crearIngresoDePrueba(e.A.id, cajaId, e.adminA.id, alumno.id, { monto: '42.00', registrado_en });
+    await crearIngresoDePrueba(e.A.id, cajaId, e.secretariaA.id, alumno.id, { monto: '42.00', registrado_en });
     await crearIngresoDePrueba(e.A.id, cajaId, e.secretariaA.id, alumno.id, {
       monto: '88.00',
       metodo: 'YAPE',
@@ -222,14 +226,36 @@ describe('cada caja de la lista (criterio 40, PQ4)', () => {
     expect(Date.parse(dosCierres.ultimoCierre?.cerradoEn ?? '')).toBe(enLima('2026-11-07', '20:00:00').getTime());
   });
 
-  it('PQ4: los totales son la suma de todos los movimientos de ahora, no la foto del último cierre: una caja reabierta (ABIERTA con ultimoCierre) con un ingreso nuevo', async () => {
+  it('PQ4 (030): los totales son la suma de todos los movimientos de ahora, no la foto del último cierre: una caja histórica ABIERTA con un cierre ya reabierto (de antes de la 030) y movimientos posteriores', async () => {
     const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '100.00' });
     await conMovimientos(caja.id);
-    await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id, {
-      montoDeclarado: '120.00',
-      cerradoEn: enLima(HOY, '09:40'),
-    });
-    await reabrirCajaDePrueba(e.A.id, caja.id, 1, e.adminA.id, enLima(HOY, '09:45'));
+    // El cierre 1 (la foto de las 09:40, ya reabierto) se siembra tal como quedó antes de la 030: la caja nunca pasa de CERRADA a ABIERTA, la base no lo permite.
+    await insertarFilaCaja(
+      'propietario',
+      'cierres_caja',
+      e.A.id,
+      filaCierreValida(
+        caja.id,
+        e.secretariaA.id,
+        {
+          montoInicial: '100.00',
+          ingresosEfectivo: '42.00',
+          ingresosYape: '88.00',
+          ingresosTransferencia: '120.00',
+          egresosEfectivo: '15.50',
+          montoDeclarado: '120.00',
+        },
+        {
+          numero: 1,
+          movimientos_hasta: 4,
+          cerrado_en: enLima(HOY, '09:40'),
+          creado_en: enLima(HOY, '09:40'),
+          reabierto_por: e.adminA.id,
+          reabierto_en: enLima(HOY, '09:45'),
+          motivo_reapertura: 'Se cerró por error',
+        },
+      ),
+    );
     await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id, {
       monto: '10.00',
       registrado_en: enLima(HOY, '09:46'),

@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 3, 4 y 30 y «Pruebas protegidas existentes que cambian»; D-39): los movimientos sembrados en el escenario de alcance los registra quien abrió la caja (la base lo exige);
+// `reabrirCajaDePrueba` ya no pasa la caja de CERRADA a ABIERTA (la base no deja reabrir): solo marca el cierre con su reapertura, como una fila histórica de antes de la 030, y la caja queda como estaba.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -382,7 +384,10 @@ export interface EscenarioDeAlcance {
   c5: CajaDePrueba;
 }
 
-/** Marca como reabierto el cierre `numero` de una caja y devuelve la caja a `ABIERTA` (lo que haría la reapertura), como dueño. */
+/**
+ * Marca como reabierto el cierre `numero` de una caja, como dueño (una fila histórica: desde la 030 la reapertura no existe y la caja nunca vuelve a `ABIERTA`, el trigger
+ * `cajas_cerrada_no_se_reabre` lo impide). La caja queda en el estado que tenía; el cierre siguiente, si hace falta, lo crea `cerrarCajaDePrueba`.
+ */
 export async function reabrirCajaDePrueba(
   academiaId: string,
   cajaId: string,
@@ -398,18 +403,11 @@ export async function reabrirCajaDePrueba(
     { caja_id: cajaId, numero: numeroDelCierre },
     { reabierto_por: reabiertoPor, reabierto_en: reabiertoEn, motivo_reapertura: motivo },
   );
-  await actualizarFilasCaja(
-    'propietario',
-    'cajas',
-    academiaId,
-    { id: cajaId },
-    { estado: 'ABIERTA', actualizado_en: reabiertoEn },
-  );
 }
 
 /**
  * El escenario de PQ2 en A, con cajas creadas como dueño: C1 a C5 con las fechas `FECHA_C1` a `FECHA_C5` (las cuatro primeras, antes de
- * hoy) y S1 = `secretariaA`, S2 = `secretariaA2`, ADMIN = `adminA`. C1 trae un ingreso del ADMIN y un egreso de S2; C5, un Yape de S2. Solo
+ * hoy) y S1 = `secretariaA`, S2 = `secretariaA2`, ADMIN = `adminA`. C1 trae un ingreso y un egreso de S1; C5, un Yape de S2. Solo
  * C4 queda abierta.
  */
 export async function crearEscenarioDeAlcance(e: EscenarioCaja): Promise<EscenarioDeAlcance> {
@@ -419,11 +417,12 @@ export async function crearEscenarioDeAlcance(e: EscenarioCaja): Promise<Escenar
   const alumno = await crearAlumnoDeCaja(e.A.id, 'Ana María', 'Quispe Rojas');
 
   const c1 = await crearCajaDePrueba(e.A.id, s1.id, { fecha: FECHA_C1, monto_inicial: '100.00' });
-  await crearIngresoDePrueba(e.A.id, c1.id, admin.id, alumno.id, {
+  // Los movimientos de una caja los registra quien la abrió (criterio 3 de la 030).
+  await crearIngresoDePrueba(e.A.id, c1.id, s1.id, alumno.id, {
     monto: '42.00',
     registrado_en: enLima(FECHA_C1, '10:00'),
   });
-  await crearEgresoDePrueba(e.A.id, c1.id, s2.id, { monto: '10.00', registrado_en: enLima(FECHA_C1, '11:00') });
+  await crearEgresoDePrueba(e.A.id, c1.id, s1.id, { monto: '10.00', registrado_en: enLima(FECHA_C1, '11:00') });
   await cerrarCajaDePrueba(e.A.id, c1.id, s1.id, { cerradoEn: enLima(FECHA_C1, '18:00') });
 
   const c2 = await crearCajaDePrueba(e.A.id, s2.id, { fecha: FECHA_C2, monto_inicial: '50.00' });
@@ -443,7 +442,7 @@ export async function crearEscenarioDeAlcance(e: EscenarioCaja): Promise<Escenar
   });
   await cerrarCajaDePrueba(e.A.id, c5.id, admin.id, { cerradoEn: enLima(FECHA_C5, '09:50') });
 
-  // La única abierta (el índice `cajas_una_abierta_por_academia` exige que sea la última en crearse abierta).
+  // La única abierta: C4, de S2 (S2 ya cerró C2 y C5; una abierta por persona).
   const c4 = await crearCajaDePrueba(e.A.id, s2.id, { fecha: FECHA_C4, monto_inicial: '20.00' });
 
   return { s1, s2, admin, alumno, c1, c2, c3, c4, c5 };

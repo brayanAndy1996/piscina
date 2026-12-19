@@ -1,4 +1,5 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): las dos pruebas deterministas en las que cobra el administrador abren la caja del administrador (cada persona cobra con la suya). Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -262,7 +263,7 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
     });
 
     it('determinista: el cobro en efectivo de otra rechazada llega primero; el registro responde 409 SIN_CUPO (y al revés: el registro gana y el cobro responde 409 SIN_CUPO)', async () => {
-      await abrirCajaDeHoy(e);
+      await abrirCajaDeHoy(e, {}, e.adminA);
       await llenarClase(A(), e.lunes.id, e.plan.id, 19);
       const quienCobra = await sembrarRechazada(e);
       const quienRegistra = await sembrarRechazada(e);
@@ -282,7 +283,7 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
     });
 
     it('determinista: el registro llega primero y el cobro en efectivo de otra rechazada responde 409 SIN_CUPO', async () => {
-      await abrirCajaDeHoy(e);
+      await abrirCajaDeHoy(e, {}, e.adminA);
       await llenarClase(A(), e.lunes.id, e.plan.id, 19);
       const quienRegistra = await sembrarRechazada(e);
       const quienCobra = await sembrarRechazada(e);

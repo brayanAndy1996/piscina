@@ -1,8 +1,10 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el administrador que aprueba abre su caja de hoy (la aprobación entra a la caja de quien verifica). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cajaDe, enLima, leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
+import { crearCajaDePrueba } from '../../utilidades/caja';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   ACCION_CAJA_INGRESO,
@@ -274,6 +276,8 @@ describe('bandeja, aprobación y rechazo de los pagos de clases particulares (cr
     );
 
     it('la aprobación la hace también el administrador, y el ticket es el siguiente de la academia (después de una clase cobrada en efectivo)', async () => {
+      // Cada persona verifica con su caja (030): el administrador abre la suya.
+      await crearCajaDePrueba(esc.e.A.id, esc.e.adminA.id, { monto_inicial: '100.00' });
       await sembrarClase(esc, { estado: 'PAGADA', horaInicio: '08:00' });
       const clase = await autorizada();
       const pendiente = await sembrarPagoDeClase(esc, clase);

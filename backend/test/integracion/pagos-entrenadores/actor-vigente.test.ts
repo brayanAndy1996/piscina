@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conFilaRetenida } from '../../utilidades/carreras';
 import { crearCajaDePrueba } from '../../utilidades/caja';
@@ -41,7 +42,7 @@ type Enviar = (cookie: string) => Promise<RespuestaPagos>;
 interface Peticion {
   nombre: string;
   /** Prepara las filas que la petición necesita y devuelve cómo enviarla. */
-  preparar: (e: EscenarioPagosEntrenadores, ctx: AppPagos) => Promise<Enviar>;
+  preparar: (e: EscenarioPagosEntrenadores, ctx: AppPagos, actorId: string) => Promise<Enviar>;
   accion: string;
   /** El estado con el que responde si se acepta. */
   exito: 200 | 201;
@@ -61,8 +62,8 @@ const PETICIONES: Peticion[] = [
   },
   {
     nombre: 'POST /api/pagos-entrenadores (desde caja)',
-    preparar: async (e, ctx) => {
-      await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '500.00' });
+    preparar: async (e, ctx, actorId) => {
+      await crearCajaDePrueba(e.A.id, actorId, { monto_inicial: '500.00' });
       return (cookie) => registrarPago(ctx, cookie, cuerpoPagoDesdeCaja(e.e1.id));
     },
     accion: ACCION_PAGO_REGISTRADO,
@@ -119,7 +120,7 @@ describe('criterio 7: quien pide sigue vigente dentro de la transacción de los 
       async ({ indice, cambio, estado }) => {
         const peticion = PETICIONES[indice] as Peticion;
         const x = await nuevoAdmin();
-        const enviar = await peticion.preparar(e, ctx);
+        const enviar = await peticion.preparar(e, ctx, x.id);
         const antes = await instantaneaDeLasDos(e);
         const versionAntes = (await leerUsuario(e.A.id, x.id))?.version_token ?? 0;
 
@@ -157,7 +158,7 @@ describe('criterio 7: quien pide sigue vigente dentro de la transacción de los 
       async ({ indice }) => {
         const peticion = PETICIONES[indice] as Peticion;
         const x = await nuevoAdmin();
-        const enviar = await peticion.preparar(e, ctx);
+        const enviar = await peticion.preparar(e, ctx, x.id);
 
         const { resultado, esperoElBloqueo } = await conFilaRetenida({
           academiaId: e.A.id,
@@ -188,7 +189,7 @@ describe('criterio 7: quien pide sigue vigente dentro de la transacción de los 
     ])(
       'criterio 7 (control, %s): con la fila del entrenador retenida sin cambiarla, el registro espera el bloqueo y, al liberarlo, se acepta con 201',
       async (origen, cuerpo) => {
-        if (origen === 'desde caja') await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '500.00' });
+        if (origen === 'desde caja') await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '500.00' });
 
         const { resultado, esperoElBloqueo } = await conFilaRetenida({
           academiaId: e.A.id,

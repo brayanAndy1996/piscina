@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 2 y 4 y «Pruebas protegidas existentes que cambian»; D-39 puntos 1, 2 y 5): una caja abierta por persona (`cajas_una_abierta_por_usuario`) en lugar de una por academia, varias cajas
+// de la misma fecha en lugar de una por día, y una caja cerrada no vuelve a ABIERTA (decide el trigger `cajas_cerrada_no_se_reabre`, no el índice). Las demás aserciones no cambian.
 // Actualizada por la 007 (spec 007-pagos, criterios 1, 3 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): las utilidades de la 006 crean ahora el pago
 // `CONFIRMADO` de todo ingreso con `pago_id` en la misma transacción. CAMBIO APROBADO POR EL ORQUESTADOR (no solo suma, DT-19): la prueba «en B se aceptan la
 // misma clave, el mismo numero y el mismo pago_id que en A» quita la parte del `pago_id` (con la llave compuesta hacia `pagos` y `pagos.id` como llave primaria,
@@ -62,23 +64,27 @@ describe('criterio 5: índices únicos', () => {
   const reabierto = (): Columnas => ({ ...motivo, reabierto_por: e.adminA.id });
 
   describe.each(ROLES)('cajas, como %s', (rol) => {
-    it('criterio 5: una segunda caja ABIERTA en la misma academia falla con 23505 (cajas_una_abierta_por_academia)', async () => {
+    it('criterio 5 (030): una segunda caja ABIERTA de la misma persona en la academia falla con 23505 (cajas_una_abierta_por_usuario); la de otra persona se acepta', async () => {
       const otra = filaCajaValida(e.secretariaA.id, { fecha: AYER, estado: 'ABIERTA' });
 
       await expect(insertarFilaCaja(rol, 'cajas', e.A.id, otra)).rejects.toMatchObject({
         code: '23505',
-        constraint: 'cajas_una_abierta_por_academia',
+        constraint: 'cajas_una_abierta_por_usuario',
       });
       expect(await leerCajas(e.A.id)).toHaveLength(1);
+      await expect(
+        insertarFilaCaja(rol, 'cajas', e.A.id, filaCajaValida(e.secretariaA2.id, { fecha: AYER })),
+      ).resolves.toBeDefined();
     });
 
-    it('criterio 5: una segunda caja con la misma fecha en la misma academia falla con 23505 (cajas_academia_id_fecha_key)', async () => {
-      const otra = filaCajaValida(e.secretariaA.id, { fecha: HOY, estado: 'CERRADA' });
-
-      await expect(insertarFilaCaja(rol, 'cajas', e.A.id, otra)).rejects.toMatchObject({
-        code: '23505',
-        constraint: 'cajas_academia_id_fecha_key',
-      });
+    it('criterio 5 (030): una segunda caja con la misma fecha en la misma academia se acepta, de la misma persona o de otra (ya no hay una caja por día)', async () => {
+      await expect(
+        insertarFilaCaja(rol, 'cajas', e.A.id, filaCajaValida(e.secretariaA.id, { fecha: HOY, estado: 'CERRADA' })),
+      ).resolves.toBeDefined();
+      await expect(
+        insertarFilaCaja(rol, 'cajas', e.A.id, filaCajaValida(e.secretariaA2.id, { fecha: HOY, estado: 'CERRADA' })),
+      ).resolves.toBeDefined();
+      expect((await leerCajas(e.A.id)).map((caja) => caja.fecha)).toEqual([HOY, HOY, HOY]);
     });
 
     it('criterio 5: la misma clave_idempotencia en dos cajas de la academia falla con 23505', async () => {
@@ -92,7 +98,7 @@ describe('criterio 5: índices únicos', () => {
     });
 
     it('criterio 5: en B se aceptan la misma fecha y la misma clave de A, y B tiene su propia caja abierta aunque A tenga la suya', async () => {
-      // La caja de B ya existe con la misma fecha; otra academia puede repetir la clave de A en una fecha distinta.
+      // La caja de B ya existe con la misma fecha; otra academia puede repetir la clave de A.
       const deB = filaCajaValida(e.secretariaB.id, {
         fecha: AYER,
         estado: 'CERRADA',
@@ -106,13 +112,21 @@ describe('criterio 5: índices únicos', () => {
   });
 
   describe('cajas: UPDATE', () => {
-    it('criterio 5: pasar a ABIERTA una caja cerrada cuando otra está abierta falla con 23505 (cajas_una_abierta_por_academia)', async () => {
+    it('criterio 5 (030): pasar a ABIERTA una caja cerrada falla con 23514 (cajas_cerrada_no_se_reabre), también cuando la misma persona tiene otra abierta: la rechaza el trigger, antes que el índice', async () => {
       const cerrada = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha: AYER, estado: 'CERRADA' });
 
       await expect(
         actualizarFilasCaja('app', 'cajas', e.A.id, { id: cerrada.id }, { estado: 'ABIERTA' }),
-      ).rejects.toMatchObject({ code: '23505', constraint: 'cajas_una_abierta_por_academia' });
+      ).rejects.toMatchObject({ code: '23514', constraint: 'cajas_cerrada_no_se_reabre' });
       expect((await leerCajas(e.A.id)).filter((caja) => caja.estado === 'ABIERTA')).toHaveLength(1);
+    });
+
+    it('criterio 5 (030): cambiar, como dueño, el abierta_por de una caja abierta al de otra persona que ya tiene la suya abierta falla con 23505 (cajas_una_abierta_por_usuario)', async () => {
+      const deLaOtra = await crearCajaDePrueba(e.A.id, e.secretariaA2.id);
+
+      await expect(
+        actualizarFilasCaja('propietario', 'cajas', e.A.id, { id: deLaOtra.id }, { abierta_por: e.secretariaA.id }),
+      ).rejects.toMatchObject({ code: '23505', constraint: 'cajas_una_abierta_por_usuario' });
     });
 
     it('criterio 5: cambiar la fecha o la clave de una caja a las de otra de la academia falla con 23505 (como dueño)', async () => {

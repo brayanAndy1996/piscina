@@ -1,4 +1,5 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 3 y 4 y «Pruebas protegidas existentes que cambian»; D-39): el ingreso sembrado lo registra quien abrió la caja (la base lo exige) y `reabrirCajaDePrueba` solo marca el cierre con su reapertura. No se cambió nada más.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -258,7 +259,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
     it('PQ10 y PQ11: nunca sale un DNI (ni del alumno ni de quien abrió, cerró o reabrió), ni en el texto ni en el archivo', async () => {
       const alumno = await crearAlumnoDeCaja(e.A.id, 'Ana María', 'Quispe Rojas');
       const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha: '2026-11-03', monto_inicial: '100.00' });
-      await crearIngresoDePrueba(e.A.id, caja.id, e.adminA.id, alumno.id, {
+      await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id, {
         monto: '42.00',
         registrado_en: enLima('2026-11-03', '10:00'),
       });

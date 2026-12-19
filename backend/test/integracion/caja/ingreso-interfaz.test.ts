@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 15, 17, 18 y 19 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el ingreso entra a la caja abierta de `usuarioId` (quien cobra), así que los ingresos de la caja de la secretaria los hace ella;
+// `leerCajaAbierta(tx, usuarioId, ahora)` recibe a la persona. Lo demás no cambia (lo nuevo está en `caja-turnos/interfaces-turnos` y `caja-turnos/caja-propia-*`).
 // Actualizada por la 007 (spec 007-pagos, criterios 1, 3 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): la función local `ingresar` inserta el pago `CONFIRMADO`
 // del ingreso en la misma transacción, después de `registrarIngresoEnCaja` (si lanza, no se inserta nada; si devuelve `repetido`, el pago ya existía). CAMBIO
 // APROBADO POR EL ORQUESTADOR (no solo suma, DT-19): la prueba del criterio 24 b «un pagoId de otra academia no cuenta» espera ahora que el ingreso en A con el
@@ -146,7 +148,7 @@ describe('interfaz de la caja para la 007 (criterios 20 d, 24 y 25)', () => {
       expect(await leerAuditoriaDeAcademia(e.A.id, ACCION_CAJA_INGRESO)).toHaveLength(0);
     });
 
-    it('criterio 24 a: con la caja de hoy ya cerrada lanza SIN_CAJA_ABIERTA (la secretaria pide al administrador que reabra)', async () => {
+    it('criterio 24 a: con la caja de hoy ya cerrada lanza SIN_CAJA_ABIERTA (hay que abrir una caja nueva: no hay reapertura)', async () => {
       const cerrada = await conCaja();
       await cerrarCajaDePrueba(e.A.id, cerrada.id, e.secretariaA.id);
 
@@ -260,7 +262,7 @@ describe('interfaz de la caja para la 007 (criterios 20 d, 24 y 25)', () => {
       'criterio 24 c: un ingreso de %s por %s se inserta con su alumno, su pago, su usuario y el número 1, y devuelve { id, cajaId, numero, registradoEn, repetido: false }',
       async (concepto, metodo) => {
         await conCaja();
-        const ingreso = ingresoDeEjemplo(alumno.id, e.adminA.id, { concepto, metodo, monto: decimal('42.5') });
+        const ingreso = ingresoDeEjemplo(alumno.id, e.secretariaA.id, { concepto, metodo, monto: decimal('42.5') });
 
         const resultado = await ingresar(ingreso);
 
@@ -280,7 +282,7 @@ describe('interfaz de la caja para la 007 (criterios 20 d, 24 y 25)', () => {
           comprobante: null,
           alumno_id: alumno.id,
           pago_id: ingreso.pagoId,
-          registrado_por: e.adminA.id,
+          registrado_por: e.secretariaA.id,
           clave_idempotencia: null,
         });
         expect(filas[0]?.registrado_en.getTime()).toBe(AHORA_PRUEBAS.getTime());
@@ -551,7 +553,7 @@ describe('interfaz de la caja para la 007 (criterios 20 d, 24 y 25)', () => {
   describe('leerCajaAbierta (lectura sin bloqueo para que la 007 avise antes de empezar)', () => {
     async function leer(ahora: Date = AHORA_PRUEBAS) {
       const baseDatos = await ctx.baseDatos();
-      return baseDatos.conAcademia(e.A.id, (tx) => modulo.leerCajaAbierta(tx, ahora));
+      return baseDatos.conAcademia(e.A.id, (tx) => modulo.leerCajaAbierta(tx, e.secretariaA.id, ahora));
     }
 
     it('criterio 24: sin caja abierta devuelve null (también con la caja de hoy cerrada y con una abierta en B)', async () => {

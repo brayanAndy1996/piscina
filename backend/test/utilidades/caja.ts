@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, D-39; «Pruebas protegidas existentes que cambian»): `caja_corregida_id`, la acción `CAJA_AJUSTE_REGISTRADO`, la ruta de los ajustes en lugar de la
+// reapertura y `leerCajaAbierta(tx, usuarioId, ahora)`. No cambia lo que comprueban las pruebas que usan estas utilidades.
 // Actualizada por la 007 (spec 007-pagos, criterios 1 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): todo ingreso con `pago_id` crea, en la misma
 // transacción, su pago `CONFIRMADO` del mismo alumno, método, monto y concepto (`insertarFilaCaja`, `crearIngresoDePrueba` y `cobroImitado`), como exige la
 // base desde la 007. `sqlDeInsercion` se exporta como `sqlDeInsercionCaja`. No cambia lo que comprueban las pruebas que usan estas utilidades.
@@ -56,12 +58,14 @@ export const ACCION_CAJA_CERRADA = 'CAJA_CERRADA';
 export const ACCION_CAJA_REABIERTA = 'CAJA_REABIERTA';
 export const ACCION_CAJA_EGRESO = 'CAJA_EGRESO_REGISTRADO';
 export const ACCION_CAJA_INGRESO = 'CAJA_INGRESO_REGISTRADO';
+export const ACCION_CAJA_AJUSTE = 'CAJA_AJUSTE_REGISTRADO';
 export const ACCIONES_DE_CAJA = [
   ACCION_CAJA_ABIERTA,
   ACCION_CAJA_CERRADA,
   ACCION_CAJA_REABIERTA,
   ACCION_CAJA_EGRESO,
   ACCION_CAJA_INGRESO,
+  ACCION_CAJA_AJUSTE,
 ] as const;
 
 export const IP_LOCAL = /^(::ffff:)?127\.0\.0\.1$/;
@@ -165,6 +169,7 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   creado_en: 'timestamptz',
   actualizado_en: 'timestamptz',
   caja_id: 'uuid',
+  caja_corregida_id: 'uuid',
   numero: 'integer',
   tipo: 'tipo_movimiento_caja',
   concepto: 'concepto_movimiento_caja',
@@ -690,6 +695,7 @@ export interface FilaMovimiento {
   registrado_por: string;
   registrado_en: Date;
   clave_idempotencia: string | null;
+  caja_corregida_id: string | null;
 }
 
 export interface FilaCierre {
@@ -733,7 +739,8 @@ export const leerCajas = (academiaId: string) =>
 export const leerMovimientos = (academiaId: string) =>
   leerFilas<FilaMovimiento>(
     `SELECT id, academia_id, caja_id, numero, tipo::text AS tipo, concepto::text AS concepto, metodo::text AS metodo,
-            monto::text AS monto, descripcion, comprobante, alumno_id, pago_id, registrado_por, registrado_en, clave_idempotencia
+            monto::text AS monto, descripcion, comprobante, alumno_id, pago_id, registrado_por, registrado_en, clave_idempotencia,
+            caja_corregida_id
        FROM movimientos_caja WHERE academia_id = $1::uuid ORDER BY caja_id, numero, id`,
     academiaId,
   );
@@ -882,13 +889,13 @@ export async function crearAppCaja(ahora: Date = AHORA_PRUEBAS): Promise<AppCaja
   };
 }
 
-/** Las cinco rutas de la 006a (con `:id` como cualquier nombre de parámetro). */
+/** Las cinco rutas de la caja (con `:id` como cualquier nombre de parámetro): desde la 030 el ajuste reemplaza a la reapertura. */
 const RUTAS_DE_LA_006A: readonly RegExp[] = [
   /^GET \/api\/cajas\/actual$/,
   /^POST \/api\/cajas$/,
   /^POST \/api\/cajas\/:\w+\/egresos$/,
   /^POST \/api\/cajas\/:\w+\/cierre$/,
-  /^POST \/api\/cajas\/:\w+\/reapertura$/,
+  /^POST \/api\/cajas\/:\w+\/ajustes$/,
 ];
 
 /**
@@ -954,8 +961,6 @@ export const cuerpoCierre = (sobre: Objeto = {}): Objeto => ({
   ...sobre,
 });
 
-export const cuerpoReapertura = (sobre: Objeto = {}): Objeto => ({ motivo: 'Se cerró por error a mediodía', ...sobre });
-
 /** `/api/cajas/{id}{sufijo}`. */
 export const rutaCaja = (id: string, sufijo = ''): string => `/api/cajas/${id}${sufijo}`;
 
@@ -1007,6 +1012,8 @@ export interface MovimientoApi {
   alumno: PersonaCajaApi | null;
   registradoPor: PersonaCajaApi;
   registradoEn: string;
+  /** Solo en los movimientos `AJUSTE` (spec 030, DT-10). */
+  cajaCorregida?: { id: string; fecha: string; abiertaPor: PersonaCajaApi };
 }
 export interface CierreApi {
   numero: number;
@@ -1122,6 +1129,8 @@ export interface EgresoEnCajaPrueba {
   comprobante: string | null;
   usuarioId: string;
   ip: string | null;
+  /** `'EGRESO_MENOR'` (por omisión) o `'PAGO_ENTRENADOR'`; otro valor (por ejemplo `'AJUSTE'`) lanza `RangeError`. */
+  concepto?: string;
 }
 
 export interface ModuloCaja {
@@ -1135,8 +1144,10 @@ export interface ModuloCaja {
     egreso: EgresoEnCajaPrueba,
     ahora: Date,
   ): Promise<MovimientoRegistradoPrueba>;
+  /** Desde la 030 (DT-8): la caja abierta de `usuarioId`, nunca la de otra persona. */
   leerCajaAbierta(
     tx: TransaccionAcademiaPrueba,
+    usuarioId: string,
     ahora: Date,
   ): Promise<{ id: string; fecha: string; deOtroDia: boolean } | null>;
 }

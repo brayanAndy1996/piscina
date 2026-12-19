@@ -1,5 +1,7 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): en las dos pruebas del cobro y la renovación a la vez, la segunda secretaria (la que renueva) abre su caja del mismo día. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { crearCajaDePrueba } from '../../utilidades/caja';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   asistenciasDe,
@@ -528,6 +530,8 @@ describe('los cierres a la vez con el marcado, las faltas, las particulares y lo
     async function prepararAlumnoYCaja() {
       const sesion = sesiones(INSTANTES.jueves26.toISOString());
       await abrirCajaPara(esc, INSTANTES.jueves26);
+      // Cada persona cobra con su caja (030): la secretaria que renueva abre la suya, del mismo día.
+      await crearCajaDePrueba(esc.e.A.id, esc.e.secretariaA2.id, { fecha: '2026-11-26', monto_inicial: '100.00' });
       const alumno = await crearAlumnoDeNoviembre(ctx, esc);
       const particular = await sembrarClase(esc, {
         alumnoId: alumno.alumnoId,

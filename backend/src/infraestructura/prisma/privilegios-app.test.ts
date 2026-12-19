@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): la lista exacta de `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`. No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 2 y «Pruebas protegidas anteriores que amplía la 007a»): la lista exacta suma `pagos` (SELECT, INSERT y
 // UPDATE solo de `estado`, `verificado_por`, `verificado_en`, `motivo_rechazo`, `numero_ticket` y `actualizado_en`), el UPDATE de `alumnos.estado` y
 // `alumnos.usuario_id` y el de `matriculas.monto_ajustado` y `matriculas.motivo_ajuste`. No se quitó ni se cambió nada de lo anterior.
@@ -156,7 +157,7 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('movimientos_caja', null, 'INSERT'),
   efectivo('cierres_caja', null, 'SELECT'),
   efectivo('cierres_caja', null, 'INSERT'),
-  ...['reabierto_por', 'reabierto_en', 'motivo_reapertura'].map((c) => efectivo('cierres_caja', c, 'UPDATE')),
+  // Historia 030 (criterio 1; D-39): la reapertura se elimina y la app pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura` (las columnas se quedan con su historia).
   // Historia 007, criterio 2: la lista exacta suma `pagos` (sin DELETE; el monto, el método, el número de operación, el comprobante, la fecha de
   // operación, la matrícula y el alumno de un pago no cambian).
   efectivo('pagos', null, 'SELECT'),

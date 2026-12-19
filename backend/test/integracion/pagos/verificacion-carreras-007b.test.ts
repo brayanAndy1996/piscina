@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): en las dos pruebas de la aprobación simultánea de la secretaria y del administrador, el administrador abre también su caja (cada persona verifica con la suya). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerMovimientos, retenerCaja } from '../../utilidades/caja';
@@ -85,6 +86,7 @@ describe('aprobar y rechazar a la vez: sin interbloqueos y con un solo ganador (
 
   describe('criterio 48: dos aprobaciones del mismo pago', () => {
     it('criterio 48: dos aprobaciones simultáneas (la secretaria y el administrador) responden 200 las dos con el mismo pago y dejan un movimiento, una cuenta, un ticket y una auditoría', async () => {
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const cliente = await sembrarEnVerificacion(e);
 
       const [uno, otro] = await Promise.all([aprobar(cliente.pagoId), aprobar(cliente.pagoId, cookies.admin)]);
@@ -100,6 +102,7 @@ describe('aprobar y rechazar a la vez: sin interbloqueos y con un solo ganador (
     });
 
     it('criterio 48 (determinista): con las filas del pago retenidas, las dos aprobaciones esperan; al soltarlas responden 200 las dos y dejan un movimiento, una cuenta y una auditoría', async () => {
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const cliente = await sembrarEnVerificacion(e);
 
       const { resultados, todasEsperaron } = await conRetencion({
@@ -295,7 +298,7 @@ describe('aprobar y rechazar a la vez: sin interbloqueos y con un solo ganador (
           ctx.http.post(
             `/api/cajas/${cajaId}/egresos`,
             { claveIdempotencia: randomUUID(), descripcion: 'Compra de útiles de limpieza', monto: '10.00' },
-            { cookie: cookies.admin },
+            { cookie: cookies.secretaria },
           ),
         validar: (aprobacion, egreso) => {
           expect(aprobacion.status, aprobacion.texto).toBe(200);

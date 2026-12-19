@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearCajaDePrueba } from '../../utilidades/caja';
@@ -61,7 +62,7 @@ describe('criterio 11: el entrenador del pago', () => {
     it.each(['EXTERNO', 'DESDE_CAJA'] as const)(
       'criterio 11: con origen %s, los cinco casos responden 409 ENTRENADOR_NO_VALIDO con el mismo cuerpo byte a byte, sin escribir ni auditar',
       async (origen) => {
-        await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '500.00' });
+        await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '500.00' });
         const antes = await estado();
         const textos: string[] = [];
 
@@ -95,7 +96,7 @@ describe('criterio 11: el entrenador del pago', () => {
           apellidos: 'Lara Vidal',
           estado: 'INACTIVO',
         });
-        await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '500.00' });
+        await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '500.00' });
         const cuerpo = origen === 'EXTERNO' ? cuerpoPagoExterno(inactivo.id) : cuerpoPagoDesdeCaja(inactivo.id);
 
         const respuesta = await registrarPago(ctx, cookies.admin, cuerpo);

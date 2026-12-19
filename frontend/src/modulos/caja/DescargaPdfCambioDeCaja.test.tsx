@@ -1,6 +1,8 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 24 y 32 y «Pruebas protegidas existentes que cambian»; D-39 punto 5): la reapertura se eliminó. El caso 5 («los avisos de la reapertura y el diálogo no pasan a otra caja») ahora comprueba lo mismo con el
+// diálogo «Cerrar caja» que el administrador abre en el detalle de una caja abierta de otra persona (criterio 32): no pasa a la caja 2. Los demás casos no cambian.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router';
@@ -14,7 +16,7 @@ import { Rutas } from '../../rutas/Rutas';
 //   a) Cambiar el id del detalle (enlace, `navigate` con otra dirección, "atrás" o "adelante") cancela (`abort()`) y no entrega, también durante
 //      `useConfirmarSesion` (no se pide el PDF).
 //   b) "Preparando el PDF…", el botón desactivado y el error de una descarga se muestran solo en su caja y su cierre.
-//   c) Los avisos de la reapertura y el diálogo no pasan a otra caja.
+//   c) (030) El diálogo «Cerrar caja» del detalle de una caja abierta de otra persona no pasa a otra caja (antes, los avisos de la reapertura).
 //   d) Al entrar al detalle, también al cambiar de id sin desmontar, la página muestra "Cargando la caja…" hasta tener la respuesta de la petición hecha
 //      al entrar; nunca los datos de la caché.
 // La API se simula: un `fetch` retiene la respuesta del PDF (un 200 `application/pdf`) y, cuando la prueba lo pide, el `GET` de cada caja. La caja 2
@@ -26,7 +28,6 @@ const ID_CAJA_1 = 'c0000000-0000-4000-8000-000000000001';
 const ID_CAJA_2 = 'c0000000-0000-4000-8000-000000000002';
 const ID_LUCIA = 'd1111111-1111-4111-8111-111111111111';
 const LUCIA = { id: ID_LUCIA, nombres: 'Lucía', apellidos: 'Benites Rojas' };
-const YO = { id: ID_YO, nombres: 'Rosa', apellidos: 'Quispe Mamani' };
 const CERO = '0.00';
 const MENSAJE_ERROR_PDF = 'No se pudo generar el PDF. Inténtalo de nuevo.';
 
@@ -74,12 +75,24 @@ function caja(id: string, fecha: string, observacion: string | null, extra: Reco
 const CAJA_1 = caja(ID_CAJA_1, '2026-11-02', 'Caja uno');
 const CAJA_2_PRIMERA = caja(ID_CAJA_2, '2026-11-03', 'Primera');
 const CAJA_2_SEGUNDA = caja(ID_CAJA_2, '2026-11-03', 'Segunda');
-const CAJA_1_REABIERTA = caja(ID_CAJA_1, '2026-11-02', 'Caja uno', {
+/** La caja 1 abierta por otra persona (Lucía) desde un día anterior, sin cierres y con un egreso que sirve de marca visible: el administrador (la sesión) ve «Cerrar caja». */
+const CAJA_1_ABIERTA_DE_OTRA = caja(ID_CAJA_1, '2026-11-02', null, {
   estado: 'ABIERTA',
-  cierres: [
-    cierre('Caja uno', {
-      reapertura: { reabiertaPor: YO, reabiertaEn: '2026-11-22T15:00:00.000Z', motivo: 'Faltaba registrar un gasto' },
-    }),
+  cierres: [],
+  movimientos: [
+    {
+      id: 'e0000000-0000-4000-8000-000000000001',
+      numero: 1,
+      tipo: 'EGRESO',
+      concepto: 'EGRESO_MENOR',
+      metodo: 'EFECTIVO',
+      monto: '10.00',
+      descripcion: 'Compra de la caja uno',
+      comprobante: null,
+      alumno: null,
+      registradoPor: LUCIA,
+      registradoEn: '2026-11-02T15:00:00.000Z',
+    },
   ],
 });
 
@@ -106,8 +119,6 @@ interface ApiDeCajas {
   estadoDelPdf: number | null;
   /** Lo que responde `GET /api/cajas/{id}` de la caja 1 a partir de ahora. */
   cajaUno: () => unknown;
-  /** Las veces que se llamó a `POST /api/cajas/{id}/reapertura`. */
-  reaperturas: string[];
 }
 
 /** La API simulada: la sesión de un ADMIN, dos cajas cerradas con un cierre cada una y el PDF retenido. */
@@ -126,7 +137,6 @@ function montarApi(): ApiDeCajas {
   const pedidos: Record<string, number> = {};
   let retenerLasCajas = false;
   let retenerLaSesion = false;
-  const reaperturas: string[] = [];
   const api: ApiDeCajas = {
     pedidosPdf,
     soltarPdf: () => {
@@ -148,7 +158,6 @@ function montarApi(): ApiDeCajas {
     },
     estadoDelPdf: null,
     cajaUno: () => CAJA_1,
-    reaperturas,
   };
 
   vi.stubGlobal(
@@ -174,11 +183,6 @@ function montarApi(): ApiDeCajas {
         return new Promise<Response>((resolver) => {
           cajasPendientes.push(() => resolver(json(cuerpo())));
         });
-      }
-      if (metodo === 'POST' && url === `/api/cajas/${ID_CAJA_1}/reapertura`) {
-        reaperturas.push(url);
-        api.cajaUno = () => CAJA_1_REABIERTA;
-        return Promise.resolve(json({ caja: CAJA_1_REABIERTA }));
       }
       if (metodo === 'GET' && /\/cierres\/[^/]+\/pdf$/.test(url)) {
         const senal = opciones?.signal;
@@ -425,16 +429,18 @@ describe('pasar a otra caja en el detalle cancela la descarga de la anterior (cr
     expect(boton).toHaveTextContent('Descargar PDF');
   });
 
-  it('5. el aviso de la reapertura es de su caja: no aparece en la caja 2', async () => {
+  it('5. el diálogo «Cerrar caja» es de su caja: no aparece en la caja 2', async () => {
     const api = montarApi();
-    await abrirLaCaja2YLlegarALaCaja1();
+    api.cajaUno = () => CAJA_1_ABIERTA_DE_OTRA;
+    montar(rutaDeCaja(ID_CAJA_2));
+    expect(await screen.findByText('Primera')).toBeInTheDocument();
+    navegar('/panel/cajas');
+    await waitFor(() => expect(screen.queryByText('Primera')).not.toBeInTheDocument());
+    navegar(rutaDeCaja(ID_CAJA_1));
+    expect(await screen.findByText(/Compra de la caja uno/)).toBeInTheDocument();
     const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole('button', { name: 'Reabrir caja' }));
-    const dialogo = screen.getByRole('dialog', { name: 'Reabrir caja' });
-    await usuario.type(within(dialogo).getByLabelText('Motivo de la reapertura'), 'Faltaba registrar un gasto');
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Reabrir caja' }));
-    expect(await screen.findByText(/Caja reabierta\./)).toBeInTheDocument();
-    expect(api.reaperturas).toHaveLength(1);
+    await usuario.click(await screen.findByRole('button', { name: 'Cerrar caja' }));
+    expect(await screen.findByRole('dialog', { name: 'Cerrar caja' })).toBeInTheDocument();
     api.retenerCajas(true);
 
     navegar(-2);
@@ -443,8 +449,8 @@ describe('pasar a otra caja en el detalle cancela la descarga de la anterior (cr
 
     expect(await screen.findByText('Segunda')).toBeInTheDocument();
     await asentar();
-    expect(screen.queryByText(/Caja reabierta/), 'el aviso de la reapertura es de la caja 1').not.toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog'), 'el diálogo de cierre es de la caja 1').not.toBeInTheDocument();
+    expect(screen.queryByText(/Compra de la caja uno/)).not.toBeInTheDocument();
   });
 
   it('6. control: en la caja 2, sin cambiar de caja, el PDF se entrega una vez, con el nombre de esa caja', async () => {

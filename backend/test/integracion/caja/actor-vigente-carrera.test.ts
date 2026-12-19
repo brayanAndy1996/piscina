@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 8 y «Pruebas protegidas existentes que cambian»; D-39): la carrera suma el ajuste (401 NO_AUTENTICADO sin escribir ni auditar) y deja de usar la reapertura; cada petición
+// se prueba sobre la caja del propio actor X (el egreso y el ajuste son de la caja propia; el cierre de la propia caja). Lo que comprueba la prueba no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conFilaRetenida } from '../../utilidades/carreras';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -6,16 +8,14 @@ import {
   ACCION_CAJA_ABIERTA,
   ACCION_CAJA_CERRADA,
   ACCION_CAJA_EGRESO,
-  ACCION_CAJA_REABIERTA,
+  ACCION_CAJA_AJUSTE,
   type AppCaja,
-  cerrarCajaDePrueba,
   crearAppCaja,
   crearCajaDePrueba,
   crearEscenarioDeCaja,
   cuerpoApertura,
   cuerpoCierre,
   cuerpoEgreso,
-  cuerpoReapertura,
   type EscenarioCaja,
   exigirRutasDeCaja,
   instantaneaDeCaja,
@@ -25,6 +25,7 @@ import {
   type RespuestaCaja,
   rutaCaja,
 } from '../../utilidades/caja';
+import { crearCajaCerradaDePrueba, cuerpoAjuste, rutaAjusteDeCaja } from '../../utilidades/caja-turnos';
 import {
   AHORA_PRUEBAS,
   CLAVE_COMUN,
@@ -33,13 +34,14 @@ import {
   crearUsuarioDePrueba,
   leerUsuario,
   type RolUsuario,
+  type UsuarioDePrueba,
 } from '../../utilidades/usuarios';
 
-// Criterio 9 (crítico, DT-5 de 002): la apertura, el egreso, el cierre y la reapertura llaman a `bloquearActorVigente` como primera sentencia
+// Criterio 9 (crítico, DT-5 de 002): la apertura, el egreso, el cierre y el ajuste (desde la 030, en lugar de la reapertura) llaman a `bloquearActorVigente` como primera sentencia
 // de su `conAcademia`. Carrera determinista, como la del criterio 7 de 004: la prueba desactiva a la SECRETARIA X (`estado = 'INACTIVO'`,
 // `version_token + 1`) en una transacción sin confirmar; X envía una apertura, un egreso y un cierre válidos, que pasan el middleware y quedan
 // esperando; la prueba confirma. Entonces los tres responden 401 NO_AUTENTICADO, sin crear ni cambiar filas ni auditar. Lo mismo con el ADMIN
-// que reabre, y si solo sube `version_token`. Sin tiempos ni esperas fijas: el límite de seguridad de `carreras.ts` solo evita que una prueba
+// que ajusta, y si solo sube `version_token`. Sin tiempos ni esperas fijas: el límite de seguridad de `carreras.ts` solo evita que una prueba
 // se cuelgue.
 
 interface Peticion {
@@ -47,17 +49,19 @@ interface Peticion {
   /** El rol de X. */
   rol: RolUsuario;
   /** Prepara las filas que la petición necesita. */
-  preparar: (e: EscenarioCaja) => Promise<void>;
-  enviar: (ctx: AppCaja, cookie: string, e: EscenarioCaja) => Promise<RespuestaCaja>;
+  preparar: (e: EscenarioCaja, x: UsuarioDePrueba) => Promise<void>;
+  enviar: (ctx: AppCaja, cookie: string, e: EscenarioCaja, x: UsuarioDePrueba) => Promise<RespuestaCaja>;
   accion: string;
   /** Qué cambia si la petición se acepta, para el caso de control. */
   comprobarExito: (e: EscenarioCaja) => Promise<void>;
 }
 
-const unaCajaAbierta = async (e: EscenarioCaja) => {
-  await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '100.00' });
+/** La caja abierta de hoy de X (cada persona opera con la suya, 030). */
+const unaCajaAbierta = async (e: EscenarioCaja, x: UsuarioDePrueba) => {
+  await crearCajaDePrueba(e.A.id, x.id, { monto_inicial: '100.00' });
 };
-const idDeLaCaja = async (e: EscenarioCaja) => (await leerCajas(e.A.id))[0]?.id ?? '';
+const idDeLaCaja = async (e: EscenarioCaja, x: UsuarioDePrueba) =>
+  (await leerCajas(e.A.id)).find((caja) => caja.abierta_por === x.id)?.id ?? '';
 
 const PETICIONES: Peticion[] = [
   {
@@ -74,7 +78,8 @@ const PETICIONES: Peticion[] = [
     nombre: 'POST /api/cajas/{id}/egresos',
     rol: 'SECRETARIA',
     preparar: unaCajaAbierta,
-    enviar: async (ctx, cookie, e) => ctx.http.post(rutaCaja(await idDeLaCaja(e), '/egresos'), cookie, cuerpoEgreso()),
+    enviar: async (ctx, cookie, e, x) =>
+      ctx.http.post(rutaCaja(await idDeLaCaja(e, x), '/egresos'), cookie, cuerpoEgreso()),
     accion: ACCION_CAJA_EGRESO,
     comprobarExito: async (e) => {
       expect(await leerMovimientos(e.A.id)).toHaveLength(1);
@@ -84,7 +89,8 @@ const PETICIONES: Peticion[] = [
     nombre: 'POST /api/cajas/{id}/cierre',
     rol: 'SECRETARIA',
     preparar: unaCajaAbierta,
-    enviar: async (ctx, cookie, e) => ctx.http.post(rutaCaja(await idDeLaCaja(e), '/cierre'), cookie, cuerpoCierre()),
+    enviar: async (ctx, cookie, e, x) =>
+      ctx.http.post(rutaCaja(await idDeLaCaja(e, x), '/cierre'), cookie, cuerpoCierre()),
     accion: ACCION_CAJA_CERRADA,
     comprobarExito: async (e) => {
       expect((await leerCajas(e.A.id))[0]?.estado).toBe('CERRADA');
@@ -92,17 +98,20 @@ const PETICIONES: Peticion[] = [
     },
   },
   {
-    nombre: 'POST /api/cajas/{id}/reapertura',
+    nombre: 'POST /api/cajas/{id}/ajustes',
     rol: 'ADMIN',
-    preparar: async (e) => {
-      const caja = await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '100.00' });
-      await cerrarCajaDePrueba(e.A.id, caja.id, e.adminA.id);
+    // La caja cerrada que corrige se crea antes de abrir la de X, y es de otra persona (del administrador de la escena).
+    preparar: async (e, x) => {
+      await crearCajaCerradaDePrueba(e.A.id, e.adminA.id, { fecha: '2026-11-10' });
+      await unaCajaAbierta(e, x);
     },
-    enviar: async (ctx, cookie, e) =>
-      ctx.http.post(rutaCaja(await idDeLaCaja(e), '/reapertura'), cookie, cuerpoReapertura()),
-    accion: ACCION_CAJA_REABIERTA,
+    enviar: async (ctx, cookie, e, x) => {
+      const corregida = (await leerCajas(e.A.id)).find((caja) => caja.estado === 'CERRADA');
+      return ctx.http.post(rutaAjusteDeCaja(await idDeLaCaja(e, x)), cookie, cuerpoAjuste(corregida?.id ?? ''));
+    },
+    accion: ACCION_CAJA_AJUSTE,
     comprobarExito: async (e) => {
-      expect((await leerCajas(e.A.id))[0]?.estado).toBe('ABIERTA');
+      expect(await leerMovimientos(e.A.id)).toHaveLength(1);
     },
   },
 ];
@@ -146,7 +155,7 @@ describe('criterio 9: quien pide sigue vigente dentro de la transacción de la c
         const peticion = PETICIONES[indice] as Peticion;
         const x = await crearUsuarioDePrueba({ academiaId: e.A.id, rol: peticion.rol, clave: CLAVE_COMUN });
         const cookieX = cookieDeUsuario(x, AHORA_PRUEBAS);
-        await peticion.preparar(e);
+        await peticion.preparar(e, x);
         const antes = await instantanea();
         const versionAntes = (await leerUsuario(e.A.id, x.id))?.version_token ?? 0;
 
@@ -155,7 +164,7 @@ describe('criterio 9: quien pide sigue vigente dentro de la transacción de la c
           actorId: x.id,
           cambio,
           liberar: 'COMMIT',
-          enviar: () => peticion.enviar(ctx, cookieX, e),
+          enviar: () => peticion.enviar(ctx, cookieX, e, x),
         });
 
         expect
@@ -183,14 +192,14 @@ describe('criterio 9: quien pide sigue vigente dentro de la transacción de la c
         const peticion = PETICIONES[indice] as Peticion;
         const x = await crearUsuarioDePrueba({ academiaId: e.A.id, rol: peticion.rol, clave: CLAVE_COMUN });
         const cookieX = cookieDeUsuario(x, AHORA_PRUEBAS);
-        await peticion.preparar(e);
+        await peticion.preparar(e, x);
 
         const { resultado, esperoElBloqueo } = await conFilaRetenida({
           academiaId: e.A.id,
           actorId: x.id,
           cambio: 'bloquear-sin-cambiar',
           liberar: 'ROLLBACK',
-          enviar: () => peticion.enviar(ctx, cookieX, e),
+          enviar: () => peticion.enviar(ctx, cookieX, e, x),
         });
 
         expect

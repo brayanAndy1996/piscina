@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 9 y «Pruebas protegidas existentes que cambian»; D-39): la ruta de la reapertura (eliminada) se reemplaza por la de los ajustes, y el ajuste con la caja cerrada de B como
+// caja corregida responde igual que con un id que no existe (409 CAJA_CORREGIDA_NO_VALIDA). Los egresos y cierres de A se prueban sobre la caja de la persona que los pide. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -19,7 +21,6 @@ import {
   cuerpoApertura,
   cuerpoCierre,
   cuerpoEgreso,
-  cuerpoReapertura,
   enLima,
   type EscenarioCaja,
   exigirRutasDeCaja,
@@ -27,10 +28,16 @@ import {
   leerCajas,
   rutaCaja,
 } from '../../utilidades/caja';
+import {
+  crearCajaCerradaDePrueba,
+  cuerpoAjuste,
+  exigirRutaDeAjustes,
+  rutaAjusteDeCaja,
+} from '../../utilidades/caja-turnos';
 import { AHORA_PRUEBAS } from '../../utilidades/usuarios';
 
 // Criterio 8 (crítico, D-23): aislamiento en la API. Dadas cajas en A y en B, cuando un ADMIN o una SECRETARIA de A usa las rutas:
-// GET /api/cajas/actual nunca devuelve la caja de B, aunque A no tenga caja y B tenga una abierta; un POST de egreso, cierre o reapertura sobre
+// GET /api/cajas/actual nunca devuelve la caja de B, aunque A no tenga caja y B tenga una abierta; un POST de egreso, cierre o ajuste sobre
 // el id de una caja de B responde 404 NO_ENCONTRADO, con el mismo cuerpo que un id que no existe y que uno que no es UUID; un cuerpo con
 // `academiaId`, `cajaId`, `fecha`, `abiertaPor` o cualquier campo que no sea del contrato responde 400 sin escribir; un parámetro
 // `?academiaId=<id de B>` se ignora o responde 400, pero nunca muestra ni escribe datos de B. Abrir la caja en A no cuenta la caja abierta de
@@ -177,10 +184,10 @@ describe('criterio 8: aislamiento de la caja en la API', () => {
         cookie: () => cookies.secretaria,
       },
       {
-        nombre: 'reapertura',
-        sufijo: '/reapertura',
-        cuerpo: () => cuerpoReapertura(),
-        objetivo: () => cajaCerradaB.id,
+        nombre: 'ajuste',
+        sufijo: '/ajustes',
+        cuerpo: () => cuerpoAjuste(cajaCerradaB.id),
+        objetivo: () => cajaAbiertaB.id,
         cookie: () => cookies.admin,
       },
     ];
@@ -226,15 +233,23 @@ describe('criterio 8: aislamiento de la caja en la API', () => {
       },
     );
 
-    it('criterio 8: la reapertura de una caja cerrada de B por el ADMIN de A responde 404 aunque en A no haya otra caja abierta (no 409)', async () => {
-      const respuesta = await ctx.http.post(
-        rutaCaja(cajaCerradaB.id, '/reapertura'),
-        cookies.admin,
-        cuerpoReapertura(),
-      );
+    it('criterio 8 y 9 (030): el ajuste del ADMIN de A que corrige la caja cerrada de B responde 409 CAJA_CORREGIDA_NO_VALIDA, igual que con un id que no existe, y no escribe', async () => {
+      exigirRutaDeAjustes(ctx.app);
+      const deAdmin = await crearCajaDePrueba(e.A.id, e.adminA.id);
+      const antesA = await estadoDeA();
+      const antesB = await estadoDeB();
 
-      expect(respuesta.status, respuesta.texto).toBe(404);
-      expect(codigoDe(respuesta)).toBe('NO_ENCONTRADO');
+      const deB = await ctx.http.post(rutaAjusteDeCaja(deAdmin.id), cookies.admin, cuerpoAjuste(cajaCerradaB.id));
+      const inexistente = await ctx.http.post(rutaAjusteDeCaja(deAdmin.id), cookies.admin, cuerpoAjuste(randomUUID()));
+
+      for (const respuesta of [deB, inexistente]) {
+        expect(respuesta.status, respuesta.texto).toBe(409);
+        expect(codigoDe(respuesta)).toBe('CAJA_CORREGIDA_NO_VALIDA');
+        sinDatosDeB(respuesta.texto);
+      }
+      expect(deB.body).toEqual(inexistente.body);
+      expect(await estadoDeA()).toEqual(antesA);
+      expect(await estadoDeB()).toEqual(antesB);
     });
 
     it('criterio 8: lo mismo al revés: el ADMIN de B no toca la caja de A', async () => {
@@ -337,17 +352,18 @@ describe('criterio 8: aislamiento de la caja en la API', () => {
     );
 
     it.each(CAMPOS_DE_MAS)(
-      'criterio 8: POST …/reapertura con %s de más responde 400 SOLICITUD_INVALIDA sin escribir',
+      'criterio 8: POST …/ajustes con %s de más responde 400 SOLICITUD_INVALIDA sin escribir',
       async (campo, v) => {
-        const deA = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha: AYER });
-        await cerrarCajaDePrueba(e.A.id, deA.id, e.secretariaA.id, { cerradoEn: enLima(AYER, '18:00') });
+        exigirRutaDeAjustes(ctx.app);
+        const corregida = await crearCajaCerradaDePrueba(e.A.id, e.secretariaA.id, { fecha: AYER });
+        const deAdmin = await crearCajaDePrueba(e.A.id, e.adminA.id);
         const antesA = await estadoDeA();
         const antesB = await estadoDeB();
 
         const respuesta = await ctx.http.post(
-          rutaCaja(deA.id, '/reapertura'),
+          rutaAjusteDeCaja(deAdmin.id),
           cookies.admin,
-          cuerpoReapertura({ [campo]: valor(v) }),
+          cuerpoAjuste(corregida.id, { [campo]: valor(v) }),
         );
 
         expect(respuesta.status, respuesta.texto).toBe(400);

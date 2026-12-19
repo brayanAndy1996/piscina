@@ -1,4 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 30 y «Pruebas protegidas existentes que cambian»; D-39 punto 4, DT-9): el alcance de la secretaria (`SU_CAJA`) pasa a ser las cajas que abrió y las que cerró alguna vez; ya no ve la caja abierta de otra
+// persona (DR-9) ni la de hoy de otra persona (DR-13). C4 y C5 las ve S2 (las abrió) y el ADMIN, no S1. Los movimientos de C1 los registra quien la abrió (la base lo exige) y la caja reabierta de PQ2 c ya no existe (no hay reapertura): se prueba, en su lugar,
+// que una caja que S1 cerró alguna vez (cierre anterior a este cambio) la ve. Lo demás (el 404 único, el aislamiento entre academias, el ADMIN) no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -26,23 +29,22 @@ import {
   FECHA_C4,
   GeneradorDePrueba,
   idsDeLista,
-  reabrirCajaDePrueba,
   rutaPdf,
 } from '../../utilidades/caja-historial';
 import { AHORA_PRUEBAS } from '../../utilidades/usuarios';
 
 // Criterios 40, 41 y 42 en su parte crítica (alcance y 404), criterio 8 en su parte de la 006b, PQ1 y PQ2 (crítico, sección 2.1, HU-27, D-23, DR-9 y DR-13).
 // El servicio lee el alcance de la matriz (VER_REPORTES_FINANCIEROS): TODO ve todas las cajas de la academia; SU_CAJA ve una caja si se cumple al menos
-// una de estas condiciones, evaluadas en cada petición: a) la abrió ella; b) algún cierre de esa caja, vigente o ya reabierto, lo hizo ella; c) la caja
-// está ABIERTA ahora (de hoy o de otro día); d) (DR-13) la fecha de la caja es hoy en Lima. Dentro de una caja que puede ver, ve todo. El alcance se
+// una de estas condiciones, evaluadas en cada petición: a) la abrió ella; b) algún cierre de esa caja, vigente o ya reabierto, lo hizo ella. (Desde la 030 ya no cuentan
+// la caja abierta ahora ni la de hoy de otra persona.) Dentro de una caja que puede ver, ve todo. El alcance se
 // aplica igual en la lista (filtra), en el detalle y en el PDF (404). Todo lo que no se puede mostrar responde el mismo 404 NO_ENCONTRADO (el cuerpo
 // JSON, comparado entero): un id que no es UUID, uno que no existe, uno de otra academia y uno fuera del alcance de la secretaria.
 // Escenario de PQ2 (cajas creadas como dueño, en días anteriores a hoy, en A, con SECRETARIA S1 y S2):
 //   C1: la abrió y la cerró S1 -> la ven S1 y el ADMIN; S2, 404.
 //   C2: la abrió S2 y la cerró el ADMIN -> S2 sí; S1, 404.
 //   C3: la abrió el ADMIN, S1 hizo el cierre 1, el ADMIN la reabrió e hizo el cierre 2 -> S1 sí (cerró alguna vez), también el PDF del cierre 2; S2, 404.
-//   C4: la abrió S2 y sigue abierta (de otro día) -> la ven S1 y S2.
-//   C5 (DR-13): la de hoy, cerrada, que abrió S2 y cerró el ADMIN -> la ven S1 y S2.
+//   C4: la abrió S2 y sigue abierta (de otro día) -> la ve S2 (030: S1, 404).
+//   C5: la de hoy, cerrada, que abrió S2 y cerró el ADMIN -> la ve S2 (030: S1, 404).
 //   El ADMIN ve las cinco; una caja de B no la ve nadie de A.
 // El generador del PDF se reemplaza (PQ8): aquí solo importa si la descarga responde 200 o 404.
 
@@ -89,8 +91,8 @@ describe('alcance del historial, el detalle y el PDF (criterios 40 a 42, PQ1 y P
     [x.c1.id]: ['admin', 'admin2', 's1'],
     [x.c2.id]: ['admin', 'admin2', 's2'],
     [x.c3.id]: ['admin', 'admin2', 's1'],
-    [x.c4.id]: ['admin', 'admin2', 's1', 's2'],
-    [x.c5.id]: ['admin', 'admin2', 's1', 's2'],
+    [x.c4.id]: ['admin', 'admin2', 's2'],
+    [x.c5.id]: ['admin', 'admin2', 's2'],
   });
 
   describe('la lista filtra por el alcance', () => {
@@ -103,14 +105,14 @@ describe('alcance del historial, el detalle y el PDF (criterios 40 a 42, PQ1 y P
       }
     });
 
-    it('PQ2: S1 ve C5, C4, C3 y C1 (abrió C1, cerró C1 y C3 alguna vez, C4 está abierta y C5 es de hoy), pero no C2', async () => {
+    it('PQ2 (030): S1 ve C3 y C1 (abrió y cerró C1, cerró C3 alguna vez), pero no C2, ni C4 (abierta de otra persona) ni C5 (la de hoy de otra persona)', async () => {
       const respuesta = await lista('s1');
 
       expect(respuesta.status, respuesta.texto).toBe(200);
-      expect(idsDeLista(respuesta)).toEqual([x.c5.id, x.c4.id, x.c3.id, x.c1.id]);
+      expect(idsDeLista(respuesta)).toEqual([x.c3.id, x.c1.id]);
     });
 
-    it('PQ2: S2 ve C5, C4 y C2 (abrió C2 y C4, y C5 es de hoy), pero no C1 ni C3', async () => {
+    it('PQ2 (030): S2 ve C5, C4 y C2 (las abrió ella), pero no C1 ni C3', async () => {
       const respuesta = await lista('s2');
 
       expect(respuesta.status, respuesta.texto).toBe(200);
@@ -181,7 +183,7 @@ describe('alcance del historial, el detalle y el PDF (criterios 40 a 42, PQ1 y P
       expect(fuera.body).toEqual((await detalle('s2', randomUUID())).body);
     });
 
-    it('PQ2: dentro de una caja que puede ver, la secretaria ve todo: los movimientos que registró otra persona y todos los cierres con sus reaperturas', async () => {
+    it('PQ2 (030): dentro de una caja que puede ver, la secretaria ve todo: todos sus movimientos y todos los cierres con sus reaperturas, también el que hizo otra persona', async () => {
       const c1 = (await detalle('s1', x.c1.id)).body?.['caja'] as {
         movimientos: { registradoPor: { id: string }; tipo: string }[];
       };
@@ -190,8 +192,8 @@ describe('alcance del historial, el detalle y el PDF (criterios 40 a 42, PQ1 y P
       };
 
       expect(c1.movimientos.map((m) => [m.tipo, m.registradoPor.id])).toEqual([
-        ['INGRESO', x.admin.id],
-        ['EGRESO', x.s2.id],
+        ['INGRESO', x.s1.id],
+        ['EGRESO', x.s1.id],
       ]);
       expect(c3.cierres.map((c) => [c.numero, c.cerradoPor.id])).toEqual([
         [1, x.s1.id],
@@ -239,12 +241,13 @@ describe('alcance del historial, el detalle y el PDF (criterios 40 a 42, PQ1 y P
       }
     });
 
-    it('PQ2 d (DR-13): S1 y S2 descargan el PDF de C5, la caja de hoy, aunque ninguna la abrió ni la cerró (S2 la abrió; S1 no tuvo nada que ver)', async () => {
-      for (const quien of ['s1', 's2'] as const) {
-        const respuesta = await pdf(quien, x.c5.id, 1);
+    it('PQ2 d (030): S2 descarga el PDF de C5, la caja de hoy que abrió; S1, que no la abrió ni la cerró, recibe el 404 (DR-13 ya no vale)', async () => {
+      const deS2 = await pdf('s2', x.c5.id, 1);
+      const deS1 = await pdf('s1', x.c5.id, 1);
 
-        expect(respuesta.status, `${quien}: ${respuesta.texto}`).toBe(200);
-      }
+      expect(deS2.status, deS2.texto).toBe(200);
+      expect(deS1.status, deS1.texto).toBe(404);
+      expect(codigoDe(deS1)).toBe('NO_ENCONTRADO');
     });
 
     it('PQ6: una caja que nunca se cerró (C4) no tiene PDF: 404 para todos, también para el ADMIN y para quien la abrió', async () => {
@@ -275,8 +278,8 @@ describe('alcance del historial, el detalle y el PDF (criterios 40 a 42, PQ1 y P
   });
 
   describe('el alcance se evalúa en cada petición (PQ2)', () => {
-    it('PQ2: cuando otra persona cierra la caja abierta (C4), S1 la pierde (ya no está abierta ni es de hoy y no la abrió ni la cerró ella) y S2, que la abrió, la conserva', async () => {
-      expect((await detalle('s1', x.c4.id)).status).toBe(200);
+    it('PQ2 (030): C4, la caja abierta de S2, no la ve S1 ni antes ni después de que el ADMIN la cierre; S2, que la abrió, la conserva', async () => {
+      expect((await detalle('s1', x.c4.id)).status).toBe(404);
 
       await cerrarCajaDePrueba(e.A.id, x.c4.id, x.admin.id, { cerradoEn: enLima(FECHA_C4, '18:00') });
 
@@ -284,30 +287,25 @@ describe('alcance del historial, el detalle y el PDF (criterios 40 a 42, PQ1 y P
       expect(s1.status, s1.texto).toBe(404);
       expect(codigoDe(s1)).toBe('NO_ENCONTRADO');
       expect((await pdf('s1', x.c4.id, 1)).status).toBe(404);
-      expect(idsDeLista(await lista('s1'))).toEqual([x.c5.id, x.c3.id, x.c1.id]);
+      expect(idsDeLista(await lista('s1'))).toEqual([x.c3.id, x.c1.id]);
       expect((await detalle('s2', x.c4.id)).status).toBe(200);
       expect((await pdf('s2', x.c4.id, 1)).status).toBe(200);
       expect(idsDeLista(await lista('s2'))).toEqual([x.c5.id, x.c4.id, x.c2.id]);
     });
 
-    it('PQ2 c: una caja cerrada por otra persona que se reabre pasa a estar ABIERTA y la ve S1 (C2 reabierta; el cierre 1 sigue teniendo PDF)', async () => {
-      expect((await detalle('s1', x.c2.id)).status).toBe(404);
-      await cerrarCajaDePrueba(e.A.id, x.c4.id, x.admin.id, { cerradoEn: enLima(FECHA_C4, '18:00') });
-      await reabrirCajaDePrueba(e.A.id, x.c2.id, 1, x.admin.id, enLima(HOY, '09:30'), 'Falto un conteo');
+    it('PQ2 b (030): una caja que S1 cerró alguna vez (un cierre anterior a este cambio) la ve aunque la abriera otra persona y esté abierta o cerrada: C4 pasa a verla S1 cuando su cierre lo hizo ella', async () => {
+      expect((await detalle('s1', x.c4.id)).status).toBe(404);
 
-      const respuesta = await detalle('s1', x.c2.id);
+      await cerrarCajaDePrueba(e.A.id, x.c4.id, x.s1.id, { cerradoEn: enLima(FECHA_C4, '18:00') });
 
+      const respuesta = await detalle('s1', x.c4.id);
       expect(respuesta.status, respuesta.texto).toBe(200);
-      expect((respuesta.body?.['caja'] as { estado: string }).estado).toBe('ABIERTA');
-      expect(
-        (await pdf('s1', x.c2.id, 1)).status,
-        'tiene PDF cualquier cierre de una caja que se puede ver, aunque esté abierta otra vez',
-      ).toBe(200);
-      expect(idsDeLista(await lista('s1'))).toContain(x.c2.id);
+      expect((await pdf('s1', x.c4.id, 1)).status).toBe(200);
+      expect(idsDeLista(await lista('s1'))).toEqual([x.c4.id, x.c3.id, x.c1.id]);
     });
 
-    it('PQ2 d: cuando cambia el día, C5 deja de ser la caja de hoy: S1 la pierde (nunca la abrió ni la cerró) y S2, que la abrió, y el ADMIN la conservan', async () => {
-      expect((await detalle('s1', x.c5.id)).status).toBe(200);
+    it('PQ2 d (030): el cambio de día no cambia el alcance: C5, la de hoy de S2, no la ve S1 ni hoy ni mañana; S2 y el ADMIN la ven los dos días', async () => {
+      expect((await detalle('s1', x.c5.id)).status).toBe(404);
       const manana = enLima('2026-11-12', '10:00');
       ctx.reloj.fijar(manana);
       const galletaDeManana = cookiesDeCaja(e, manana);
@@ -323,23 +321,19 @@ describe('alcance del historial, el detalle y el PDF (criterios 40 a 42, PQ1 y P
       expect((await ctx.http.get(rutaPdf(x.c5.id, 1), galletaDeManana.secretaria)).status).toBe(404);
       expect((await ctx.http.get(rutaPdf(x.c5.id, 1), galletaDeManana.secretaria2)).status).toBe(200);
       expect(idsDeLista(await ctx.http.get(`/api/cajas${rango}`, galletaDeManana.secretaria))).toEqual([
-        x.c4.id,
         x.c3.id,
         x.c1.id,
       ]);
     });
 
-    it('PQ2 d con el borde de la medianoche de Lima: a las 23:59:59.999 del 11 de noviembre en Lima C5 todavía es de hoy; a las 00:00 del 12, ya no', async () => {
-      const antes = enLima(HOY, '23:59:59.999');
-      ctx.reloj.fijar(antes);
-      const conCookieAntes = cookiesDeCaja(e, antes);
-      expect((await ctx.http.get(`/api/cajas/${x.c5.id}`, conCookieAntes.secretaria)).status).toBe(200);
+    it('PQ2 d (030) con el borde de la medianoche de Lima: a las 23:59:59.999 del 11 de noviembre y a las 00:00 del 12, S1 no ve C5 (la de hoy de S2) y S2 sí', async () => {
+      for (const instante of [enLima(HOY, '23:59:59.999'), enLima('2026-11-12', '00:00:00')]) {
+        ctx.reloj.fijar(instante);
+        const galletas = cookiesDeCaja(e, instante);
 
-      const despues = enLima('2026-11-12', '00:00:00');
-      ctx.reloj.fijar(despues);
-      const conCookieDespues = cookiesDeCaja(e, despues);
-
-      expect((await ctx.http.get(`/api/cajas/${x.c5.id}`, conCookieDespues.secretaria)).status).toBe(404);
+        expect((await ctx.http.get(`/api/cajas/${x.c5.id}`, galletas.secretaria)).status).toBe(404);
+        expect((await ctx.http.get(`/api/cajas/${x.c5.id}`, galletas.secretaria2)).status).toBe(200);
+      }
     });
   });
 

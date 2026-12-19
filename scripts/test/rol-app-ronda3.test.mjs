@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`. No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 2 y «Pruebas protegidas anteriores que amplía la 007a»): la lista exacta de `PRIVILEGIOS_APP` suma `pagos` (SELECT, INSERT y UPDATE solo de `estado`, `verificado_por`, `verificado_en`, `motivo_rechazo`, `numero_ticket` y `actualizado_en`), `alumnos.estado`, `alumnos.usuario_id`, `matriculas.monto_ajustado` y `matriculas.motivo_ajuste`. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 008 (spec 008-carnet-qr, criterio 1): la lista exacta suma `alumnos.qr_token`, `alumnos.qr_generado_en` y `alumnos.qr_clave_idempotencia` (UPDATE). No se quitó ni se cambió nada más.
 // Actualizada por la 009 (spec 009-asistencia, criterio 1 e «Impacto en especificaciones anteriores»; cambio aprobado por Bryan el 25/11/2026): la lista exacta suma `asistencias` (SELECT e INSERT) y `matriculas.clases_usadas` (UPDATE). No se quitó ni se cambió nada de lo anterior.
@@ -254,9 +255,7 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'movimientos_caja|*|INSERT',
       'cierres_caja|*|SELECT',
       'cierres_caja|*|INSERT',
-      'cierres_caja|reabierto_por|UPDATE',
-      'cierres_caja|reabierto_en|UPDATE',
-      'cierres_caja|motivo_reapertura|UPDATE',
+      // Historia 030 (criterio 1; D-39): sin UPDATE de las columnas de la reapertura (la reapertura se eliminó; las columnas se quedan).
       // Historia 007, criterio 2: `pagos` (sin DELETE; solo cambian al resolverse el estado, quién y cuándo, el motivo y el ticket).
       'pagos|*|SELECT',
       'pagos|*|INSERT',

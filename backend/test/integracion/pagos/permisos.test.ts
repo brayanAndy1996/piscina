@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): al preparar la caja, el administrador abre también la suya (cada persona cobra y verifica con la suya) para que el éxito de su ruta sea el de siempre. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria } from '../../utilidades/datos';
@@ -73,7 +74,14 @@ describe('criterio 8: permisos de las rutas de pagos de la 007a', () => {
     await ctx?.http.cerrar();
   });
 
-  const conCaja = async (): Promise<string> => (cajaId ??= (await abrirCajaDeHoy(e)).id);
+  const conCaja = async (): Promise<string> => {
+    if (cajaId === undefined) {
+      cajaId = (await abrirCajaDeHoy(e)).id;
+      // Cada persona cobra y verifica con su caja (030): el administrador abre la suya junto a la de la secretaria.
+      await abrirCajaDeHoy(e, {}, e.adminA);
+    }
+    return cajaId;
+  };
 
   const RUTAS: RutaDelContrato[] = [
     {

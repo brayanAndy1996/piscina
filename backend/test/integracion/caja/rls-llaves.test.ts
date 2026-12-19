@@ -1,4 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 1, 3, 4 y 6 y «Pruebas protegidas existentes que cambian»; D-39): (1) la app ya no puede cambiar las columnas de la reapertura de `cierres_caja` (el UPDATE falla con 42501 antes de llegar a la
+// RLS: sin privilegio no hay UPDATE permitido que probar); (2) un movimiento de A registrado por un usuario de B en la caja de A lo rechaza ahora el trigger de la caja de quien abrió (23514, `movimientos_caja_de_quien_abrio`) antes que la llave compuesta;
+// (3) el movimiento de control se registra con quien abrió la caja. Las políticas, las llaves y lo demás no cambian.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -147,12 +150,8 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la caja', () => {
   });
 
   describe('UPDATE', () => {
-    const CAMBIOS_PERMITIDOS: Record<'cajas' | 'cierres_caja', { donde: (d: Datos) => Columnas; cambio: Columnas }> = {
+    const CAMBIOS_PERMITIDOS: Record<'cajas', { donde: (d: Datos) => Columnas; cambio: Columnas }> = {
       cajas: { donde: (d) => ({ id: d.cajaAbiertaId }), cambio: { estado: 'CERRADA' } },
-      cierres_caja: {
-        donde: (d) => ({ id: d.cierreId }),
-        cambio: { motivo_reapertura: 'Se cerró por error' },
-      },
     };
 
     it.each(TABLAS_006)(
@@ -174,7 +173,7 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la caja', () => {
       },
     );
 
-    it.each(['cajas', 'cierres_caja'] as const)(
+    it.each(['cajas'] as const)(
       'criterio 3: un UPDATE permitido sobre filas de B desde el contexto de A no cambia ninguna fila (0 filas), %s',
       async (tabla) => {
         const regla = CAMBIOS_PERMITIDOS[tabla];
@@ -183,11 +182,10 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la caja', () => {
 
         expect(filas).toBe(0);
         expect((await leerCajas(B.academiaId)).filter((c) => c.estado === 'ABIERTA')).toHaveLength(1);
-        expect((await leerCierres(B.academiaId))[0]?.motivo_reapertura).toBeNull();
       },
     );
 
-    it.each(['cajas', 'cierres_caja'] as const)(
+    it.each(['cajas'] as const)(
       'criterio 3: en contexto de plataforma o sin contexto, un UPDATE permitido no cambia ninguna fila (0 filas), %s',
       async (tabla) => {
         const regla = CAMBIOS_PERMITIDOS[tabla];
@@ -201,6 +199,37 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la caja', () => {
         expect((await leerCajas(A.academiaId)).filter((c) => c.estado === 'ABIERTA')).toHaveLength(1);
       },
     );
+
+    it('criterio 3 y 4 (030): sobre cierres_caja la app no tiene ningún UPDATE de columnas: con la academia de B, la de A, la plataforma o sin contexto falla con 42501 y no cambia nada', async () => {
+      for (const [academiaId, d] of [
+        [A.academiaId, B],
+        [A.academiaId, A],
+      ] as const) {
+        await expect(
+          actualizarFilasCaja(
+            'app',
+            'cierres_caja',
+            academiaId,
+            { id: d.cierreId },
+            { motivo_reapertura: 'Se cerró por error' },
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
+      }
+      for (const contexto of [{ plataforma: true }, {}] as const) {
+        await expect(
+          actualizarFilasCaja(
+            'app',
+            'cierres_caja',
+            A.academiaId,
+            { id: A.cierreId },
+            { motivo_reapertura: 'Se cerró por error' },
+            { contexto },
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
+      }
+      expect((await leerCierres(B.academiaId))[0]?.motivo_reapertura).toBeNull();
+      expect((await leerCierres(A.academiaId))[0]?.motivo_reapertura).toBeNull();
+    });
   });
 
   describe('llaves foráneas compuestas, aunque quien escriba sea el dueño de las tablas (23503)', () => {
@@ -229,12 +258,26 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la caja', () => {
       await expect(comoDueno('movimientos_caja', A, fila)).rejects.toMatchObject({ code: '23503' });
     });
 
-    it('criterio 3: un movimiento de A con un registrado_por de B falla con 23503', async () => {
+    it('criterio 3 (030): un movimiento de A con un registrado_por de B falla con 23514 (movimientos_caja_de_quien_abrio: el trigger de la caja de quien abrió lo ve antes que la llave compuesta) y no se registra', async () => {
       const ingreso = filaIngresoValida(A.cajaAbiertaId, B.secretariaId, A.alumnoId, 20);
       const egreso = filaEgresoValida(A.cajaAbiertaId, B.secretariaId, 21);
 
+      await expect(comoDueno('movimientos_caja', A, ingreso)).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'movimientos_caja_de_quien_abrio',
+      });
+      await expect(comoDueno('movimientos_caja', A, egreso)).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'movimientos_caja_de_quien_abrio',
+      });
+      expect(await leerMovimientos(A.academiaId)).toHaveLength(2);
+    });
+
+    it('criterio 3 (030): un movimiento de A en una caja que no se ve (de B) con un registrado_por de B sigue fallando con 23503: nunca entra', async () => {
+      const ingreso = filaIngresoValida(B.cajaAbiertaId, B.secretariaId, A.alumnoId, 20);
+
       await expect(comoDueno('movimientos_caja', A, ingreso)).rejects.toMatchObject({ code: '23503' });
-      await expect(comoDueno('movimientos_caja', A, egreso)).rejects.toMatchObject({ code: '23503' });
+      expect(await leerMovimientos(B.academiaId)).toHaveLength(2);
     });
 
     it('criterio 3: una caja de A con un abierta_por de B falla con 23503', async () => {
@@ -267,7 +310,7 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la caja', () => {
     });
 
     it('criterio 3: con usuarios, alumno y caja de la propia academia las mismas filas se aceptan (control)', async () => {
-      await comoDueno('movimientos_caja', A, filaIngresoValida(A.cajaAbiertaId, A.adminId, A.alumnoId, 20));
+      await comoDueno('movimientos_caja', A, filaIngresoValida(A.cajaAbiertaId, A.secretariaId, A.alumnoId, 20));
       await comoDueno('cajas', A, filaCajaValida(A.adminId, { fecha: '2026-10-01', estado: 'CERRADA' }));
       await comoDueno(
         'cierres_caja',

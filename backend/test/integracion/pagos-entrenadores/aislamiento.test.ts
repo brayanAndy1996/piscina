@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja del administrador que paga, así que la caja de A de las pruebas la abre el administrador. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -84,7 +85,7 @@ describe('criterio 5: aislamiento entre academias', () => {
     });
 
     it('criterio 5: lo mismo desde caja (con la caja de A abierta) y con el administrador de B como "entrenador"', async () => {
-      await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '500.00' });
+      await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '500.00' });
       const antes = await estado();
 
       const inexistente = await registrarPago(ctx, cookies.admin, cuerpoPagoDesdeCaja(randomUUID()));
@@ -188,7 +189,7 @@ describe('criterio 5: aislamiento entre academias', () => {
     });
 
     it('criterio 5: con cajas abiertas en las dos academias, el egreso entra a la caja de A y la de B queda igual', async () => {
-      const cajaA = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '500.00' });
+      const cajaA = await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '500.00' });
       await cajaAbiertaDeB();
       const deBAntes = await instantaneaDeAcademia(e.B.id);
 
@@ -208,7 +209,7 @@ describe('criterio 5: aislamiento entre academias', () => {
     ])(
       'criterio 5: un cuerpo con %s responde 400 SOLICITUD_INVALIDA sin escribir, en el pago externo y en el pago desde caja',
       async (_campo, extra) => {
-        await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '500.00' });
+        await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '500.00' });
         await cajaAbiertaDeB();
         const antes = await estado();
 

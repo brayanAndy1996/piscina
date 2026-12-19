@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 3 y 4 y «Pruebas protegidas existentes que cambian»; D-39): los movimientos sembrados los registra quien abrió la caja y las cajas con cierres ya reabiertos se siembran como quedaron antes de la 030 (la caja ABIERTA con
+// sus cierres 1 y 2 ya reabiertos), porque una caja cerrada no vuelve a abrirse. Lo que comprueban (la forma de la caja, sus cierres con la reapertura, los movimientos) no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AYER,
@@ -11,6 +13,8 @@ import {
   crearEgresoDePrueba,
   crearEscenarioDeCaja,
   crearIngresoDePrueba,
+  filaCierreValida,
+  insertarFilaCaja,
   enLima,
   type EscenarioCaja,
   HOY,
@@ -22,7 +26,6 @@ import {
   crearAppHistorial,
   type EsquemaPrueba,
   exigirRutasDeHistorial,
-  reabrirCajaDePrueba,
 } from '../../utilidades/caja-historial';
 import { AHORA_PRUEBAS } from '../../utilidades/usuarios';
 
@@ -99,7 +102,7 @@ describe('el detalle de una caja (criterio 41, PQ5)', () => {
 
   async function conMovimientos(cajaId: string, fecha = HOY): Promise<void> {
     const registrado_en = enLima(fecha, '09:30');
-    await crearIngresoDePrueba(e.A.id, cajaId, e.adminA.id, alumno.id, { monto: '42.00', registrado_en });
+    await crearIngresoDePrueba(e.A.id, cajaId, e.secretariaA.id, alumno.id, { monto: '42.00', registrado_en });
     await crearIngresoDePrueba(e.A.id, cajaId, e.secretariaA.id, alumno.id, {
       monto: '88.00',
       metodo: 'YAPE',
@@ -181,11 +184,36 @@ describe('el detalle de una caja (criterio 41, PQ5)', () => {
     });
   });
 
-  it('PQ5: una caja reabierta trae todos sus movimientos (también los posteriores al último cierre), su cierre con la reapertura (quién, cuándo y el motivo) y el estado ABIERTA', async () => {
+  it('PQ5 (030): una caja histórica con un cierre ya reabierto trae todos sus movimientos (también los posteriores al último cierre), su cierre con la reapertura (quién, cuándo y el motivo) y el estado ABIERTA', async () => {
     const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '100.00' });
     await conMovimientos(caja.id);
-    await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id, { cerradoEn: enLima(HOY, '09:40') });
-    await reabrirCajaDePrueba(e.A.id, caja.id, 1, e.adminA.id, enLima(HOY, '09:45'), 'Falto contar un sobre');
+    // El cierre 1 (ya reabierto) se siembra como quedó antes de la 030: la caja nunca pasa de CERRADA a ABIERTA, la base no lo permite.
+    await insertarFilaCaja(
+      'propietario',
+      'cierres_caja',
+      e.A.id,
+      filaCierreValida(
+        caja.id,
+        e.secretariaA.id,
+        {
+          montoInicial: '100.00',
+          ingresosEfectivo: '42.00',
+          ingresosYape: '88.00',
+          ingresosTransferencia: '0.00',
+          egresosEfectivo: '15.50',
+          montoDeclarado: '126.50',
+        },
+        {
+          numero: 1,
+          movimientos_hasta: 3,
+          cerrado_en: enLima(HOY, '09:40'),
+          creado_en: enLima(HOY, '09:40'),
+          reabierto_por: e.adminA.id,
+          reabierto_en: enLima(HOY, '09:45'),
+          motivo_reapertura: 'Falto contar un sobre',
+        },
+      ),
+    );
     await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id, {
       monto: '10.00',
       registrado_en: enLima(HOY, '09:46'),
@@ -211,18 +239,52 @@ describe('el detalle de una caja (criterio 41, PQ5)', () => {
     expect(delDia.resumen.esperado.efectivo).toBe('136.50');
   });
 
-  it('PQ5: una caja reabierta dos veces trae los cierres 1, 2 y 3 en orden ascendente; los dos primeros con su reapertura y el vigente (el último, solo si la caja está CERRADA) con reapertura null', async () => {
+  it('PQ5 (030): una caja con dos cierres ya reabiertos (histórica) trae los cierres 1, 2 y 3 en orden ascendente; los dos primeros con su reapertura y el vigente (el último, solo si la caja está CERRADA) con reapertura null', async () => {
     const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha: AYER, monto_inicial: '100.00' });
-    await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id, {
-      montoDeclarado: '90.00',
-      cerradoEn: enLima(AYER, '18:00'),
-    });
-    await reabrirCajaDePrueba(e.A.id, caja.id, 1, e.adminA.id, enLima(AYER, '19:00'), 'Primera reapertura');
-    await cerrarCajaDePrueba(e.A.id, caja.id, e.adminA.id, {
-      montoDeclarado: '95.00',
-      cerradoEn: enLima(AYER, '20:00'),
-    });
-    await reabrirCajaDePrueba(e.A.id, caja.id, 2, e.adminA2.id, enLima(AYER, '21:00'), 'Segunda reapertura');
+    const sinMovimientos = {
+      montoInicial: '100.00',
+      ingresosEfectivo: '0.00',
+      ingresosYape: '0.00',
+      ingresosTransferencia: '0.00',
+      egresosEfectivo: '0.00',
+    };
+    // Los cierres 1 y 2, ya reabiertos, se siembran como quedaron antes de la 030 (la caja sigue ABIERTA, nunca pasó de CERRADA a ABIERTA).
+    await insertarFilaCaja(
+      'propietario',
+      'cierres_caja',
+      e.A.id,
+      filaCierreValida(
+        caja.id,
+        e.secretariaA.id,
+        { ...sinMovimientos, montoDeclarado: '90.00' },
+        {
+          numero: 1,
+          cerrado_en: enLima(AYER, '18:00'),
+          creado_en: enLima(AYER, '18:00'),
+          reabierto_por: e.adminA.id,
+          reabierto_en: enLima(AYER, '19:00'),
+          motivo_reapertura: 'Primera reapertura',
+        },
+      ),
+    );
+    await insertarFilaCaja(
+      'propietario',
+      'cierres_caja',
+      e.A.id,
+      filaCierreValida(
+        caja.id,
+        e.adminA.id,
+        { ...sinMovimientos, montoDeclarado: '95.00' },
+        {
+          numero: 2,
+          cerrado_en: enLima(AYER, '20:00'),
+          creado_en: enLima(AYER, '20:00'),
+          reabierto_por: e.adminA2.id,
+          reabierto_en: enLima(AYER, '21:00'),
+          motivo_reapertura: 'Segunda reapertura',
+        },
+      ),
+    );
 
     const abierta = cajaDe(await detalle(caja.id));
     await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id, { cerradoEn: enLima(AYER, '22:00') });

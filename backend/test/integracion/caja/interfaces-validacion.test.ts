@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 007 (spec 007-pagos, criterios 1 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): la función local `ingresar` inserta el pago `CONFIRMADO`
 // del ingreso en la misma transacción, después de `registrarIngresoEnCaja` (si lanza, no se inserta nada). No se quitó ni se cambió nada más.
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 17 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el egreso es solo de la caja propia, así que un `usuarioId` ajeno a quien abrió la caja lanza 404 NO_ENCONTRADO (antes, 23503). No se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { codigoDeErrorDeBase } from '../../../src/infraestructura/prisma';
@@ -202,13 +203,16 @@ describe('interfaces de la caja: validación de las entradas (criterio 48)', () 
       expect(await filas()).toBe(antes);
     });
 
-    it('criterio 48 e: un usuarioId con forma de UUID que no es de la academia falla con 23503 (la interfaz no comprueba el rol) y no deja nada', async () => {
+    it('criterio 48 e (030): un usuarioId con forma de UUID que no es de quien abrió la caja (ni siquiera de la academia) lanza 404 NO_ENCONTRADO (el egreso es solo de la caja propia, criterio 17) y no deja nada', async () => {
       const antes = await filas();
 
       const resultado = await egresar(egresoDe({ usuarioId: randomUUID() }));
 
       expect(resultado.ok).toBe(false);
-      if (!resultado.ok) expect(codigoDeErrorDeBase(resultado.error)).toBe('23503');
+      if (!resultado.ok) {
+        expect(codigoDeError(resultado.error)).toBe('NO_ENCONTRADO');
+        expect(codigoDeErrorDeBase(resultado.error)).toBeNull();
+      }
       expect(await filas()).toBe(antes);
     });
 

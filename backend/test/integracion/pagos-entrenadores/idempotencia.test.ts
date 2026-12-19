@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -57,8 +58,7 @@ describe('doble clic y reintento de un pago a entrenador (criterio 14)', () => {
   const A = () => x.e.A.id;
   const registrar = (cuerpo: Objeto, cookie: string = x.cookies.admin) =>
     ctx.http.post(RUTA_PAGOS_ENTRENADORES, cookie, cuerpo);
-  const abrirCaja = (montoInicial = '500.00') =>
-    crearCajaDePrueba(A(), x.e.secretariaA.id, { monto_inicial: montoInicial });
+  const abrirCaja = (montoInicial = '500.00') => crearCajaDePrueba(A(), x.e.adminA.id, { monto_inicial: montoInicial });
 
   describe('el mismo envío otra vez: 200 con el pago tal como está ahora, sin escribir ni auditar', () => {
     it('criterio 14: un pago externo repetido con los mismos datos responde 200 con el mismo pagoEntrenador; queda un pago, una auditoría y la caja no cambia', async () => {
@@ -305,7 +305,7 @@ describe('doble clic y reintento de un pago a entrenador (criterio 14)', () => {
       const clave = randomUUID();
       const egreso = await ctx.http.post(
         rutaCaja(caja.id, '/egresos'),
-        x.cookies.secretaria,
+        x.cookies.admin,
         cuerpoEgreso({ claveIdempotencia: clave, monto: '20.00' }),
       );
       expect(egreso.status, egreso.texto).toBe(201);
@@ -332,7 +332,7 @@ describe('doble clic y reintento de un pago a entrenador (criterio 14)', () => {
 
       const egreso = await ctx.http.post(
         rutaCaja(caja.id, '/egresos'),
-        x.cookies.secretaria,
+        x.cookies.admin,
         cuerpoEgreso({ claveIdempotencia: clave, monto: '20.00' }),
       );
 

@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 12 y 13 y «Pruebas protegidas existentes que cambian»; D-39 puntos 1 y 2): las aperturas simultáneas de personas distintas responden 201 las dos (cada una abre la suya) y solo las de la misma
+// persona se excluyen (`CAJA_YA_ABIERTA`); la clave de una apertura es de la caja de quien la abrió: otra persona con la misma clave recibe 409 CLAVE_YA_USADA. Lo demás (doble clic de la misma persona, claves de B) no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -16,10 +18,8 @@ import {
   crearEscenarioDeCaja,
   crearIngresoDePrueba,
   cuerpoApertura,
-  detallesDe,
   type EscenarioCaja,
   exigirRutasDeCaja,
-  HOY,
   instantaneaDeCaja,
   leerCajas,
   type RespuestaCaja,
@@ -31,8 +31,8 @@ import { AHORA_PRUEBAS } from '../../utilidades/usuarios';
 // Criterio 13 (simultáneas) y criterio 16 (crítico, regla de idempotencia de CLAUDE.md, RN-17, D-04). Carreras deterministas: la prueba retiene
 // con su propia transacción las filas de los usuarios que piden (la primera sentencia de cada petición es `bloquearActorVigente`), envía las
 // peticiones sin esperarlas, comprueba con `pg_blocking_pids` que todas quedaron esperando y las suelta a la vez. Sin tiempos ni esperas fijas.
-//  13. Dos aperturas simultáneas en A (dos personas, claves distintas): exactamente una responde 201 y la otra 409 CAJA_YA_ABIERTA (nunca 500 ni
-//      40P01); queda una fila y un CAJA_ABIERTA.
+//  13. (030) Dos aperturas simultáneas de dos personas con claves distintas responden 201 las dos; las de la misma persona, una 201 y la otra 409 CAJA_YA_ABIERTA (nunca 500 ni
+//      40P01).
 //  16. Una apertura con la misma clave K y el mismo monto responde 200 con { caja } de la caja ya creada tal como está ahora (aunque tenga movimientos
 //      o esté cerrada), sin crear otra caja ni auditar otra vez; con K y otro monto, 409 CLAVE_YA_USADA. Dos envíos simultáneos con la misma clave
 //      dejan una sola caja y un solo CAJA_ABIERTA: uno responde 201 y el otro 200. Una clave de B no choca con una de A.
@@ -60,7 +60,7 @@ describe('apertura: carreras e idempotencia (criterios 13 y 16)', () => {
   const estados = (respuestas: RespuestaCaja[]) => respuestas.map((r) => r.status).sort((a, b) => a - b);
 
   describe('criterio 13: aperturas simultáneas', () => {
-    it('criterio 13: dos personas abren a la vez con claves distintas: una responde 201 y la otra 409 CAJA_YA_ABIERTA; queda una fila y un CAJA_ABIERTA', async () => {
+    it('criterio 13 (030): dos personas abren a la vez con claves distintas: las dos responden 201 (cada una abre la suya); quedan dos cajas y dos CAJA_ABIERTA', async () => {
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: e.A.id,
         retener: retenerUsuarios(e.A.id, [e.secretariaA.id, e.adminA.id]),
@@ -72,18 +72,13 @@ describe('apertura: carreras e idempotencia (criterios 13 y 16)', () => {
       });
 
       expect(todasEsperaron, 'las dos aperturas no quedaron esperando la fila del actor').toBe(true);
-      expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([201, 409]);
-      const perdedora = resultados.find((r) => r.status === 409) as RespuestaCaja;
-      expect(codigoDe(perdedora)).toBe('CAJA_YA_ABIERTA');
+      expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([201, 201]);
       const filas = await leerCajas(e.A.id);
-      expect(filas).toHaveLength(1);
-      const ganadora = resultados.find((r) => r.status === 201) as RespuestaCaja;
-      expect(cajaDe(ganadora).id).toBe(filas[0]?.id);
-      expect(detallesDe(perdedora)).toEqual({ cajaId: filas[0]?.id, fecha: HOY });
-      expect(await auditorias()).toHaveLength(1);
+      expect(filas.map((caja) => caja.abierta_por).sort()).toEqual([e.secretariaA.id, e.adminA.id].sort());
+      expect(await auditorias()).toHaveLength(2);
     });
 
-    it('criterio 13: cuatro personas abren a la vez: una responde 201 y las otras tres 409 CAJA_YA_ABIERTA, ninguna 500', async () => {
+    it('criterio 13 (030): cuatro personas abren a la vez: las cuatro responden 201, ninguna 500; una caja abierta por persona', async () => {
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: e.A.id,
         retener: retenerUsuarios(e.A.id, [e.secretariaA.id, e.secretariaA2.id, e.adminA.id, e.adminA2.id]),
@@ -94,10 +89,22 @@ describe('apertura: carreras e idempotencia (criterios 13 y 16)', () => {
       });
 
       expect(todasEsperaron).toBe(true);
-      expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([201, 409, 409, 409]);
-      for (const perdedora of resultados.filter((r) => r.status === 409)) {
-        expect(codigoDe(perdedora)).toBe('CAJA_YA_ABIERTA');
-      }
+      expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([201, 201, 201, 201]);
+      expect(await leerCajas(e.A.id)).toHaveLength(4);
+      expect(await auditorias()).toHaveLength(4);
+    });
+
+    it('criterio 13: dos aperturas simultáneas de la misma persona con claves distintas: una responde 201 y la otra 409 CAJA_YA_ABIERTA', async () => {
+      const { resultados, todasEsperaron } = await conRetencion({
+        academiaId: e.A.id,
+        retener: retenerUsuarios(e.A.id, [e.secretariaA.id]),
+        enviar: [() => abrir(cuerpoApertura(), cookies.secretaria), () => abrir(cuerpoApertura(), cookies.secretaria)],
+        liberar: 'ROLLBACK',
+      });
+
+      expect(todasEsperaron).toBe(true);
+      expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([201, 409]);
+      expect(codigoDe(resultados.find((r) => r.status === 409) as RespuestaCaja)).toBe('CAJA_YA_ABIERTA');
       expect(await leerCajas(e.A.id)).toHaveLength(1);
       expect(await auditorias()).toHaveLength(1);
     });
@@ -110,7 +117,7 @@ describe('apertura: carreras e idempotencia (criterios 13 y 16)', () => {
       expect(primera.status, primera.texto).toBe(201);
       const antes = await instantaneaDeCaja(e.A.id);
 
-      const repetida = await abrir(cuerpo, cookies.admin);
+      const repetida = await abrir(cuerpo);
 
       expect(repetida.status, repetida.texto).toBe(200);
       expect(repetida.cacheControl).toBe('no-store');
@@ -192,7 +199,7 @@ describe('apertura: carreras e idempotencia (criterios 13 y 16)', () => {
       expect(await auditorias()).toHaveLength(1);
     });
 
-    it('criterio 16: dos envíos simultáneos de dos personas con la misma clave también dejan una sola caja: 201 y 200', async () => {
+    it('criterio 13 y 16 (030): dos envíos simultáneos de dos personas con la misma clave dejan una sola caja: uno responde 201 y el otro 409 CLAVE_YA_USADA (la clave es de la caja de quien la abrió)', async () => {
       const cuerpo = cuerpoApertura({ montoInicial: '100.00' });
 
       const { resultados } = await conRetencion({
@@ -202,7 +209,8 @@ describe('apertura: carreras e idempotencia (criterios 13 y 16)', () => {
         liberar: 'ROLLBACK',
       });
 
-      expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([200, 201]);
+      expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([201, 409]);
+      expect(codigoDe(resultados.find((r) => r.status === 409) as RespuestaCaja)).toBe('CLAVE_YA_USADA');
       expect(await leerCajas(e.A.id)).toHaveLength(1);
       expect(await auditorias()).toHaveLength(1);
     });

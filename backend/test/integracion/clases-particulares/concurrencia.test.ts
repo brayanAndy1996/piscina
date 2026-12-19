@@ -1,7 +1,9 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el administrador abre su caja de hoy (cada persona cobra con la suya) para los cobros que hace. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cuerpoCierre, leerCajas, leerMovimientos, retenerCaja, rutaCaja } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
+import { crearCajaDePrueba } from '../../utilidades/caja';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   ACCION_CAJA_INGRESO,
@@ -65,6 +67,8 @@ describe('las clases particulares a la vez: orden de bloqueos, un solo ganador y
   });
   beforeEach(async () => {
     esc = await prepararEscenarioDe016(ctx);
+    // Cada persona cobra con su caja (030): el administrador abre la suya además de la de la secretaria de la escena.
+    await crearCajaDePrueba(esc.e.A.id, esc.e.adminA.id, { monto_inicial: '100.00' });
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();

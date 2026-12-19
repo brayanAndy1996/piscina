@@ -1,4 +1,5 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): la aprobación entra a la caja de quien aprueba: la transferencia la aprueba la secretaria dueña de la caja y, donde aprueba también el administrador, abre su caja. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -527,7 +528,7 @@ describe('lo que escribe el registro del comprobante de una solicitud y lo que s
       await abrirCajaDeHoy(e);
       const { pagoId } = await registrado({ metodo: 'TRANSFERENCIA' });
 
-      const respuesta = await aprobar(pagoId, cookies.admin);
+      const respuesta = await aprobar(pagoId);
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect((await leerMovimientos(A()))[0]).toMatchObject({ metodo: 'TRANSFERENCIA', monto: '42.00' });
@@ -570,6 +571,7 @@ describe('lo que escribe el registro del comprobante de una solicitud y lo que s
 
     it('criterio 18: la misma persona que lo registró puede aprobarlo (D-34 P2), y el administrador también', async () => {
       await abrirCajaDeHoy(e);
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const uno = await registrado({ numeroOperacion: '3001' }, cookies.secretaria);
       const otro = await registrado({ numeroOperacion: '3002' }, cookies.admin);
 
