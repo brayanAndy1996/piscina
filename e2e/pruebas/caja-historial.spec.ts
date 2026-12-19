@@ -10,7 +10,7 @@ import {
 
 // Historia 006b, criterio 44: el historial de caja de punta a punta. El administrador de una academia nueva abre la caja, registra un
 // egreso y la cierra con un faltante; después entra al historial desde el inicio, filtra por fechas, abre el detalle, descarga el PDF del
-// cierre (un archivo que empieza con %PDF-), reabre la caja con un motivo y descarga otra vez el PDF del cierre ya reabierto. Cada corrida
+// cierre (un archivo que empieza con %PDF-) y comprueba que la caja cerrada no ofrece «Reabrir» (030, D-39); el PDF de un cierre reabierto antes de la 030 lo prueban las pruebas de integración. Cada corrida
 // crea su propia academia y su propio DNI: no depende de la semilla ni de lo que dejaron otras corridas.
 
 /** La fecha de hoy en Lima, como la ve la web (`dd/MM/aaaa`) y como la pide la API (`AAAA-MM-DD`). */
@@ -56,7 +56,7 @@ async function descargarPdf(page: Page, numeroDeCierre: number) {
   return { nombre: archivo.suggestedFilename(), contenido };
 }
 
-test('el administrador consulta el historial, filtra, descarga el PDF del cierre y reabre la caja desde el detalle', async ({
+test('el administrador consulta el historial, filtra, descarga el PDF del cierre y no puede reabrir la caja desde el detalle', async ({
   page,
 }) => {
   const nombreCorto = `e2e-${randomBytes(4).toString('hex')}`;
@@ -124,29 +124,13 @@ test('el administrador consulta el historial, filtra, descarga el PDF del cierre
   expect(primero.contenido.length).toBeGreaterThan(500);
   await expect(page.getByRole('alert')).toHaveCount(0);
 
-  // 5. El administrador reabre la caja desde el detalle: pide el motivo y la caja de hoy vuelve a admitir egresos.
-  await page.getByRole('button', { name: 'Reabrir caja' }).click();
-  const reapertura = page.getByRole('dialog', { name: 'Reabrir caja' });
-  await expect(reapertura).toContainText('Volverá a admitir egresos y cobros.');
-  await reapertura.getByRole('button', { name: 'Reabrir caja' }).click();
-  await expect(reapertura.getByLabel('Motivo de la reapertura')).toHaveAttribute('aria-invalid', 'true');
-  await reapertura.getByLabel('Motivo de la reapertura').fill('Faltaba registrar un gasto');
-  await reapertura.getByRole('button', { name: 'Reabrir caja' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Caja reabierta. Ya admite egresos y cobros.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ir a la caja del día' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Reabrir caja' })).toHaveCount(0);
-  await expect(cierre1).toContainText('Reabierto por Rosa Quispe Mamani');
-  await expect(cierre1).toContainText('Motivo: Faltaba registrar un gasto');
+  // 5. Una caja cerrada no se reabre (D-39): el detalle no ofrece «Reabrir», ni «Cerrar caja» (ya está cerrada), y el cierre se queda como estaba.
+  await expect(page.getByRole('button', { name: /Reabrir/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cerrar caja' })).toHaveCount(0);
+  await expect(cierre1).not.toContainText('Reabierto');
 
-  // 6. El cierre reabierto sigue teniendo su PDF.
-  const reabierto = await descargarPdf(page, 1);
-  expect(reabierto.nombre).toBe(`cierre-caja-${hoy.iso}-1.pdf`);
-  expect(reabierto.contenido.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-
-  // 7. La lista refleja la caja abierta otra vez (con su último cierre) y ninguna sesión se guardó en el navegador.
+  // 6. La lista sigue mostrando la caja cerrada y ninguna sesión se guardó en el navegador.
   await page.getByRole('link', { name: /Volver al historial de caja/ }).click();
-  await expect(fila).toContainText('Abierta');
-  await expect(fila).not.toContainText('Cerrada');
+  await expect(fila).toContainText('Cerrada');
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
