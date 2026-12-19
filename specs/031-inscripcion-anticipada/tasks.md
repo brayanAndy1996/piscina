@@ -57,9 +57,9 @@ siguiente; la 031b empieza con la 031a unida a `main`.
 
 ## Solo ruta crítica
 
-- [ ] 031a: pruebas escritas por test-writer y confirmadas en rojo
-- [ ] 031a: pruebas en verde tras la implementación
-- [ ] 031a: ataque adversarial sin fallas críticas ni altas abiertas
+- [x] 031a: pruebas escritas por test-writer y confirmadas en rojo
+- [x] 031a: pruebas en verde tras la implementación
+- [x] 031a: ataque adversarial sin fallas críticas ni altas abiertas
 - [ ] 031b: pruebas escritas por test-writer y confirmadas en rojo
 - [ ] 031b: pruebas en verde tras la implementación
 - [ ] 031b: ataque adversarial sin fallas críticas ni altas abiertas
