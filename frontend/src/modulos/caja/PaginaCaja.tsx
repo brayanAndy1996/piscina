@@ -1,4 +1,3 @@
-import { puede } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
@@ -8,12 +7,10 @@ import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { useAnchoDePagina } from '../panel/ancho';
-import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { DialogoCierre } from './DialogoCierre';
 import { DialogoEgreso } from './DialogoEgreso';
-import { DialogoReapertura } from './DialogoReapertura';
 import { esCajaCerradaDeOtroDia, esCajaDeOtroDia } from './estado';
 import { FormularioApertura } from './FormularioApertura';
 import { useCajaActual, useHoyEnLima } from './hooks';
@@ -35,7 +32,6 @@ export function PaginaCaja() {
 
 function ContenidoCaja() {
   useAnchoDePagina('amplio');
-  const usuario = useUsuario();
   const consulta = useCajaActual();
   useAlPerderSesion(consulta.error);
   const verCaja = useRecienPedida(consulta);
@@ -43,7 +39,6 @@ function ContenidoCaja() {
   const [hecho, setHecho] = useState<string | null>(null);
   const [problema, setProblema] = useState<string | null>(null);
   const caja = consulta.data;
-  const puedeReabrir = puede(usuario.rol, 'REABRIR_CAJA');
   // "Hoy" es el de Lima: una página que sigue abierta pasada la medianoche no llama "de hoy" a la caja de ayer.
   const hoy = useHoyEnLima();
   const deOtroDia = caja !== undefined && caja !== null && esCajaDeOtroDia(caja, hoy);
@@ -131,19 +126,9 @@ function ContenidoCaja() {
                     Cerrar caja
                   </button>
                 </BarraDeAcciones>
-              ) : puedeReabrir ? (
-                <BarraDeAcciones className="max-sm:order-last">
-                  <button
-                    type="button"
-                    onClick={() => abrirDialogo('reapertura')}
-                    className={`${ESTILO_BOTON.secundario} max-sm:flex-1`}
-                  >
-                    Reabrir caja
-                  </button>
-                </BarraDeAcciones>
               ) : (
                 <p className="text-noche">
-                  La caja de hoy ya está cerrada. Si hace falta seguir cobrando, pide al administrador que la reabra.
+                  La caja ya está cerrada y no se reabre. Para seguir cobrando, abre una caja nueva.
                 </p>
               )}
 
@@ -168,14 +153,6 @@ function ContenidoCaja() {
               recargar={async () => (await recargar()) ?? null}
               alCerrar={() => setDialogo(null)}
               alCerrarLaCaja={() => terminar('Caja cerrada. Este es el resultado del cierre.')}
-              alFallar={alFallar}
-            />
-          ) : null}
-          {caja && dialogo === 'reapertura' && caja.estado === 'CERRADA' && !cerradaDeOtroDia && puedeReabrir ? (
-            <DialogoReapertura
-              caja={caja}
-              alCerrar={() => setDialogo(null)}
-              alReabrir={() => terminar('Caja reabierta. Ya admite egresos y cobros.')}
               alFallar={alFallar}
             />
           ) : null}

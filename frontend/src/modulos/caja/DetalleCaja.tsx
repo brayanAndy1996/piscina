@@ -1,5 +1,4 @@
 import { puede } from '@aquagestion/contratos';
-import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
@@ -11,10 +10,8 @@ import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { CierresDeLaCaja } from './CierresDeLaCaja';
-import { DialogoReapertura } from './DialogoReapertura';
 import { useDetalleCaja, useHoyEnLima } from './hooks';
 import { ListaMovimientos } from './ListaMovimientos';
-import { mensajeDeCaja } from './mensajes';
 import { ResumenCaja } from './ResumenCaja';
 
 /** `/panel/cajas/:id`: una caja del historial, de solo lectura (HU-27, criterio 41). Quien tiene `VER_REPORTES_FINANCIEROS`. */
@@ -42,29 +39,10 @@ function ContenidoDelDetalle({ id }: { id: string }) {
   const consulta = useDetalleCaja(id);
   useAlPerderSesion(consulta.error);
   const verCaja = useRecienPedida(consulta);
-  const [reabriendo, setReabriendo] = useState(false);
-  const [hecho, setHecho] = useState<string | null>(null);
-  const [problema, setProblema] = useState<string | null>(null);
   const hoy = useHoyEnLima();
   const caja = consulta.data;
   // "De otro día" se decide con el "hoy" de Lima de esta página, no solo con lo que la API dijo al responder.
   const deOtroDia = caja !== undefined && (caja.deOtroDia || caja.fecha !== hoy);
-
-  const alReabrir = () => {
-    setProblema(null);
-    setHecho(
-      deOtroDia
-        ? 'Caja reabierta. Es la caja de un día anterior: solo se puede volver a contar el efectivo y cerrarla.'
-        : 'Caja reabierta. Ya admite egresos y cobros.',
-    );
-    setReabriendo(false);
-  };
-  /** Un error que dejó la caja distinta de como se veía: la consulta ya se vuelve a pedir; aquí solo se explica y se cierra el diálogo. */
-  const alFallar = (error: unknown) => {
-    setHecho(null);
-    setProblema(mensajeDeCaja(error));
-    setReabriendo(false);
-  };
 
   if (consulta.isError && !verCaja) {
     return (
@@ -92,13 +70,6 @@ function ContenidoDelDetalle({ id }: { id: string }) {
       <VolverAlHistorial />
       <h1 className="titulo-pagina">Detalle de la caja</h1>
 
-      {hecho ? (
-        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
-          {hecho}
-        </p>
-      ) : null}
-      {problema ? <Alerta>{problema}</Alerta> : null}
-
       {verCaja && caja !== undefined ? (
         <>
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
@@ -119,28 +90,12 @@ function ContenidoDelDetalle({ id }: { id: string }) {
                 </Link>
               ) : null}
             </div>
-          ) : puede(usuario.rol, 'REABRIR_CAJA') ? (
-            <div>
-              <button type="button" onClick={() => setReabriendo(true)} className={ESTILO_BOTON.secundario}>
-                Reabrir caja
-              </button>
-            </div>
           ) : null}
 
           <ResumenCaja caja={caja} />
           <CierresDeLaCaja caja={caja} />
           <h2 className="titulo-seccion">Movimientos</h2>
           <ListaMovimientos movimientos={caja.movimientos} />
-
-          {reabriendo && caja.estado === 'CERRADA' && puede(usuario.rol, 'REABRIR_CAJA') ? (
-            <DialogoReapertura
-              caja={caja}
-              deOtroDia={deOtroDia}
-              alCerrar={() => setReabriendo(false)}
-              alReabrir={alReabrir}
-              alFallar={alFallar}
-            />
-          ) : null}
         </>
       ) : (
         <Cargando texto="Cargando la caja…" />

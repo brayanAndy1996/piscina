@@ -2,7 +2,6 @@ import {
   type AbrirCaja,
   type CerrarCaja,
   type FiltroHistorialCajas,
-  type ReabrirCaja,
   type RegistrarEgresoEntrada,
   respuestaCajaActualSchema,
   respuestaCajaSchema,
@@ -30,11 +29,6 @@ export async function registrarEgreso({ cajaId, datos }: { cajaId: string; datos
 
 export async function cerrarCaja({ cajaId, datos }: { cajaId: string; datos: CerrarCaja }) {
   const ruta = `/api/cajas/${encodeURIComponent(cajaId)}/cierre`;
-  return (await enviarJson('POST', ruta, datos, respuestaCajaSchema, [200])).datos.caja;
-}
-
-export async function reabrirCaja({ cajaId, datos }: { cajaId: string; datos: ReabrirCaja }) {
-  const ruta = `/api/cajas/${encodeURIComponent(cajaId)}/reapertura`;
   return (await enviarJson('POST', ruta, datos, respuestaCajaSchema, [200])).datos.caja;
 }
 

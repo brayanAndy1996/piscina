@@ -10,6 +10,7 @@ const ETIQUETA_CONCEPTO: Readonly<Record<ConceptoMovimiento, string>> = {
   CLASE_PARTICULAR: 'Clase particular',
   EGRESO_MENOR: 'Egreso',
   PAGO_ENTRENADOR: 'Pago a entrenador',
+  AJUSTE: 'Ajuste',
 };
 
 /**

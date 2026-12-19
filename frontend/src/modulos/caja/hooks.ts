@@ -104,10 +104,6 @@ export function useCerrarCaja() {
   return useEscrituraDeCaja(api.cerrarCaja, (caja) => caja);
 }
 
-export function useReabrirCaja() {
-  return useEscrituraDeCaja(api.reabrirCaja, (caja) => caja);
-}
-
 /** El historial de cajas del filtro pedido (criterio 40). Siempre se vuelve a pedir al entrar; no se reintenta. */
 export function useHistorialCajas(filtro: FiltroHistorialCajas) {
   const claves = useClavesCaja();
