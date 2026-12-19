@@ -26,6 +26,7 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Caja', '/panel/caja'],
     ['Pagos a entrenadores', '/panel/pagos-entrenadores'],
     ['Historial de caja', '/panel/cajas'],
+    ['Cajas del día', '/panel/cajas/dia'],
     ['Usuarios', '/panel/usuarios'],
     ['Restablecer contraseña', '/panel/restablecer'],
     ['Configuración', '/panel/configuracion'],
@@ -44,6 +45,7 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Nueva inscripción', '/a/delfines/inscripcion'],
     ['Caja', '/panel/caja'],
     ['Historial de caja', '/panel/cajas'],
+    ['Cajas del día', '/panel/cajas/dia'],
     ['Restablecer contraseña', '/panel/restablecer'],
   ],
   ENTRENADOR: [

@@ -666,7 +666,7 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     const page = await paginaDe('ADMIN');
     await abrirInicio(page, 1024);
     const enlaces = page.locator('nav[aria-label="Opciones"]').getByRole('link');
-    await expect(enlaces).toHaveCount(18);
+    await expect(enlaces).toHaveCount(19);
     const solicitudes = page.getByRole('link', { name: 'Solicitudes de inscripción' });
     expect((await solicitudes.boundingBox())!.width).toBeGreaterThanOrEqual(200);
     // El texto completo se ve (no solo está para el lector): ocupa más que un ícono.
@@ -684,7 +684,7 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     for (const ancho of [640, 1023]) {
       await abrirInicio(page, ancho);
       const opciones = page.locator('nav[aria-label="Opciones"]').getByRole('link');
-      await expect(opciones).toHaveCount(18);
+      await expect(opciones).toHaveCount(19);
       await expect(page.getByRole('link', { name: 'Historial de caja' })).toBeVisible();
       expect(
         (await page.getByRole('link', { name: 'Solicitudes de inscripción' }).boundingBox())!.width,
@@ -1026,6 +1026,7 @@ const PANTALLAS_DE_RECEPCION: readonly PantallaDeRecepcion[] = [
   { nombre: 'inicio', ruta: () => '/panel', roles: ROLES_DE_RECEPCION },
   { nombre: 'caja', ruta: () => '/panel/caja', roles: ROLES_DE_RECEPCION },
   { nombre: 'historial de caja', ruta: () => '/panel/cajas', roles: ROLES_DE_RECEPCION },
+  { nombre: 'cajas del día', ruta: () => '/panel/cajas/dia', roles: ROLES_DE_RECEPCION },
   {
     nombre: 'detalle de caja',
     // Cada persona tiene su caja (030a): la secretaria ve el detalle de la que abrió ella, no de la del administrador.

@@ -11,6 +11,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import {
   Alerta,
   Cargando,
+  CampoSelect,
   CampoTexto,
   ESTILO_BOTON,
   ESTILO_ENLACE,
@@ -25,6 +26,7 @@ import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { mensajesPorCampo } from './campos';
+import { etiquetaDelEstado } from './estado';
 import { useHistorialCajas, useHoyEnLima } from './hooks';
 import { describirDiferencia } from './montos';
 
@@ -53,6 +55,8 @@ function filtroDeCampos({ desde, hasta }: CamposDelFiltro): FiltroHistorialCajas
 function ContenidoDelHistorial() {
   useAnchoDePagina('amplio');
   const [filtro, setFiltro] = useState<FiltroHistorialCajas>({});
+  // El filtro por persona trabaja sobre la lista ya cargada (030b, criterio 37): no pide nada a la API.
+  const [personaElegida, setPersonaElegida] = useState('');
   const consulta = useHistorialCajas(filtro);
   useAlPerderSesion(consulta.error);
   const verLista = useRecienPedida(consulta);
@@ -133,11 +137,12 @@ function ContenidoDelHistorial() {
           {respuesta.cajas.length === 0 ? (
             <p className="tarjeta p-6 text-center text-pizarra">No hay cajas en estas fechas</p>
           ) : (
-            <ul aria-label="Cajas" className="grid gap-3 lg:tarjeta lg:gap-0 lg:divide-y lg:divide-separador">
-              {respuesta.cajas.map((caja, indice) => (
-                <FilaDeCaja key={caja.id} caja={caja} hoy={hoy} indice={indice} />
-              ))}
-            </ul>
+            <ListaFiltrada
+              cajas={respuesta.cajas}
+              personaElegida={personaElegida}
+              alElegirPersona={setPersonaElegida}
+              hoy={hoy}
+            />
           )}
         </>
       ) : consulta.isError ? (
@@ -156,11 +161,64 @@ function ContenidoDelHistorial() {
   );
 }
 
-function etiquetaDelEstado(caja: CajaHistorial, hoy: string): { texto: string; color: 'verde' | 'ambar' | 'gris' } {
-  if (caja.estado === 'CERRADA') return { texto: 'Cerrada', color: 'gris' };
-  return caja.deOtroDia || caja.fecha !== hoy
-    ? { texto: 'Abierta de otro día', color: 'ambar' }
-    : { texto: 'Abierta', color: 'verde' };
+type PersonaDeCaja = CajaHistorial['abiertaPor'];
+
+function nombreDe(persona: PersonaDeCaja): string {
+  return `${persona.nombres} ${persona.apellidos}`;
+}
+
+/** Las personas que abrieron las cajas de la lista, sin repetir y en orden alfabético por apellidos y nombres. */
+function personasDe(cajas: readonly CajaHistorial[]): PersonaDeCaja[] {
+  const porId = new Map<string, PersonaDeCaja>();
+  for (const { abiertaPor } of cajas) porId.set(abiertaPor.id, abiertaPor);
+  return [...porId.values()].sort((a, b) =>
+    `${a.apellidos} ${a.nombres}`.localeCompare(`${b.apellidos} ${b.nombres}`, 'es'),
+  );
+}
+
+/** La lista con su filtro por persona ("Abierta por"). Una persona que ya no está en la lista (otro rango de fechas) equivale a "Todas". */
+function ListaFiltrada({
+  cajas,
+  personaElegida,
+  alElegirPersona,
+  hoy,
+}: {
+  cajas: readonly CajaHistorial[];
+  personaElegida: string;
+  alElegirPersona: (id: string) => void;
+  hoy: string;
+}) {
+  const personas = personasDe(cajas);
+  const persona = personas.find(({ id }) => id === personaElegida);
+  const visibles = persona ? cajas.filter((caja) => caja.abiertaPor.id === persona.id) : cajas;
+  return (
+    <>
+      <div className="max-w-sm">
+        <CampoSelect
+          etiqueta="Abierta por"
+          value={persona?.id ?? ''}
+          onChange={(evento) => alElegirPersona(evento.target.value)}
+        >
+          <option value="">Todas las personas</option>
+          {personas.map((otra) => (
+            <option key={otra.id} value={otra.id}>
+              {nombreDe(otra)}
+            </option>
+          ))}
+        </CampoSelect>
+      </div>
+      {persona ? (
+        <p aria-live="polite" className="text-sm text-pizarra">
+          {visibles.length === 1 ? '1 caja' : `${visibles.length} cajas`} de {nombreDe(persona)}.
+        </p>
+      ) : null}
+      <ul aria-label="Cajas" className="grid gap-3 lg:tarjeta lg:gap-0 lg:divide-y lg:divide-separador">
+        {visibles.map((caja, indice) => (
+          <FilaDeCaja key={caja.id} caja={caja} hoy={hoy} indice={indice} />
+        ))}
+      </ul>
+    </>
+  );
 }
 
 function Dato({ titulo, children }: { titulo: string; children: string }) {

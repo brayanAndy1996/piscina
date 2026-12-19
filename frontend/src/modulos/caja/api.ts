@@ -8,6 +8,7 @@ import {
   respuestaCajaSchema,
   respuestaEgresoSchema,
   respuestaHistorialCajasSchema,
+  respuestaResumenDelDiaSchema,
 } from '@aquagestion/contratos';
 import { enviarJson, pedirArchivo, pedirJson } from '../../api/cliente';
 
@@ -52,6 +53,15 @@ export async function obtenerHistorial(filtro: FiltroHistorialCajas) {
   if (filtro.hasta) consulta.set('hasta', filtro.hasta);
   const texto = consulta.toString();
   return (await pedirJson(`/api/cajas${texto ? `?${texto}` : ''}`, respuestaHistorialCajasSchema)).datos;
+}
+
+/**
+ * Las cajas de un día y sus totales (030b, criterio 34). La API aplica el alcance de quien pide (la secretaria solo ve las suyas); la academia sale
+ * de la sesión.
+ */
+export async function obtenerResumenDelDia(fecha: string) {
+  const consulta = new URLSearchParams({ fecha });
+  return (await pedirJson(`/api/cajas/resumen-del-dia?${consulta.toString()}`, respuestaResumenDelDiaSchema)).datos;
 }
 
 /** Una caja por su id, con todos sus movimientos y cierres (criterio 41). */

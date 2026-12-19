@@ -253,7 +253,7 @@ describe('inicio del panel: "Historial de caja" (criterio 44)', () => {
   it('/panel/caja no cambia: "Caja" sigue llevando a la caja de quien entra', async () => {
     servidor('SECRETARIA');
     mostrar('/panel');
-    expect(await screen.findByRole('link', { name: /^Caja/ })).toHaveAttribute('href', '/panel/caja');
+    expect(await screen.findByRole('link', { name: /^Caja$/ })).toHaveAttribute('href', '/panel/caja');
   });
 });
 

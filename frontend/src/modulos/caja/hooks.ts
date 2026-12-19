@@ -20,6 +20,8 @@ export function useClavesCaja() {
     historialTodos: ['cajas-historial', ...identidad] as const,
     historial: (filtro: FiltroHistorialCajas) =>
       ['cajas-historial', ...identidad, filtro.desde ?? null, filtro.hasta ?? null] as const,
+    resumenDelDiaTodos: ['cajas-resumen-del-dia', ...identidad] as const,
+    resumenDelDia: (fecha: string) => ['cajas-resumen-del-dia', ...identidad, fecha] as const,
     detalleTodos: ['caja', ...identidad] as const,
     detalle: (id: string) => ['caja', ...identidad, id] as const,
   };
@@ -84,11 +86,12 @@ function useEscrituraDeCaja<Entrada, Salida>(
       if (caja.abiertaPor.id === usuario.id) cliente.setQueryData(claves.actual, caja);
       cliente.setQueryData(claves.detalle(caja.id), caja);
     },
-    // El historial y el detalle también cambian con cada escritura: se vuelven a pedir cuando se abran.
+    // El historial, el resumen del día y el detalle también cambian con cada escritura: se vuelven a pedir cuando se abran.
     onSettled: () =>
       Promise.all([
         cliente.invalidateQueries({ queryKey: claves.actual }),
         cliente.invalidateQueries({ queryKey: claves.historialTodos }),
+        cliente.invalidateQueries({ queryKey: claves.resumenDelDiaTodos }),
         cliente.invalidateQueries({ queryKey: claves.detalleTodos }),
       ]),
   });
@@ -116,6 +119,22 @@ export function useHistorialCajas(filtro: FiltroHistorialCajas) {
   return useQuery({
     queryKey: claves.historial(filtro),
     queryFn: () => api.obtenerHistorial(filtro),
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Las cajas de un día (030b, criterio 37). Con `fecha` en `null` (lo escrito no vale) no se pide nada. Siempre se vuelve a pedir al entrar; no se
+ * reintenta.
+ */
+export function useResumenDelDia(fecha: string | null) {
+  const claves = useClavesCaja();
+  return useQuery({
+    queryKey: claves.resumenDelDia(fecha ?? ''),
+    queryFn: () => api.obtenerResumenDelDia(fecha as string),
+    enabled: fecha !== null,
     retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,

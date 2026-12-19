@@ -100,3 +100,8 @@ export function observacionObligatoria(): ErrorNegocio {
     errores: [{ campo: 'observacion', mensaje: MENSAJE_EXPLICA_LA_DIFERENCIA }],
   });
 }
+
+/** El 400 de una consulta de lectura (la lista del historial y el resumen del día): el mismo formato de los esquemas (`detalles.errores[].campo`). */
+export function consultaInvalida(campo: string, mensaje: string): ErrorNegocio {
+  return new ErrorNegocio(400, 'SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, { errores: [{ campo, mensaje }] });
+}

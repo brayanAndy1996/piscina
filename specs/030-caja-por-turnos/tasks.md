@@ -35,16 +35,16 @@ Cada tarea indica su rol y los criterios de aceptación que cubre. Las dos entre
 
 ## 030b · Resumen del día
 
-- [ ] T20 · test-writer · pruebas protegidas del resumen del día: alcance, aislamiento, permisos y `HEAD` (criterios 34
+- [x] T20 · test-writer · pruebas protegidas del resumen del día: alcance, aislamiento, permisos y `HEAD` (criterios 34
   y 35); tester confirma el rojo
-- [ ] T21 · backend · contratos y `resumen-del-dia.service.ts`, ruta antes de `:id` (criterios 34 a 36)
-- [ ] T22 · frontend · "Cajas del día" y filtro por persona del historial (criterio 37)
-- [ ] T23 · adversarial · ataque a la 030b
-- [ ] T24 · revisor y tester · revisión y suite completa
-- [ ] T25 · documentador · guía de uso y tareas marcadas (criterio 38)
+- [x] T21 · backend · contratos y `resumen-del-dia.service.ts`, ruta antes de `:id` (criterios 34 a 36)
+- [x] T22 · frontend · "Cajas del día" y filtro por persona del historial (criterio 37)
+- [x] T23 · adversarial · ataque a la 030b
+- [x] T24 · revisor y tester · revisión y suite completa
+- [x] T25 · documentador · guía de uso y tareas marcadas (criterio 38)
 
 ## Solo ruta crítica
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo (030a y 030b)
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas críticas ni altas abiertas (030a y 030b)
+- [x] Pruebas escritas por test-writer y confirmadas en rojo (030a y 030b)
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas críticas ni altas abiertas (030a y 030b)

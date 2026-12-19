@@ -6,6 +6,7 @@ import { CajasService } from './cajas.service';
 import { HistorialService } from './historial.service';
 import { GENERADOR_PDF_CIERRE, generarPdfCierre } from './pdf/cierre-pdf';
 import { ColaPdfCierre } from './pdf/cola-pdf';
+import { ResumenDelDiaService } from './resumen-del-dia.service';
 
 /**
  * La caja de cada persona de la academia (spec 006a y 030): apertura, egresos, cierre y ajustes (sin reapertura); y su historial (spec 006b): la lista de cajas, el
@@ -20,6 +21,7 @@ import { ColaPdfCierre } from './pdf/cola-pdf';
   providers: [
     CajasService,
     HistorialService,
+    ResumenDelDiaService,
     ColaPdfCierre,
     { provide: GENERADOR_PDF_CIERRE, useValue: { generar: generarPdfCierre } },
   ],

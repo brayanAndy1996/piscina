@@ -24,7 +24,7 @@ test('el administrador abre su caja, registra un egreso, cierra con un faltante 
   await ingresarYCambiarClave(page, nombreCorto, dni, claveNueva);
 
   // 1. Desde el inicio se llega a la caja, que todavía no está abierta.
-  await page.getByRole('link', { name: /^Caja/ }).click();
+  await page.getByRole('link', { name: /^Caja$/ }).click();
   await expect(page).toHaveURL(/\/panel\/caja$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Tu caja' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Abrir caja' })).toBeVisible();

@@ -6,6 +6,7 @@ import {
   type CerrarCaja,
   cerrarCajaSchema,
   filtroHistorialCajasSchema,
+  filtroResumenDelDiaSchema,
   type RegistrarAjuste,
   registrarAjusteSchema,
   type RegistrarEgreso,
@@ -14,6 +15,7 @@ import {
   type RespuestaCajaActual,
   type RespuestaEgreso,
   type RespuestaHistorialCajas,
+  type RespuestaResumenDelDia,
 } from '@aquagestion/contratos';
 import type { Request, Response } from 'express';
 import { PinoLogger } from 'nestjs-pino';
@@ -27,6 +29,7 @@ import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { CajasService } from './cajas.service';
 import { HistorialService } from './historial.service';
 import { esErrorDeAborto } from './pdf/aborto';
+import { ResumenDelDiaService } from './resumen-del-dia.service';
 
 /**
  * `true` si la conexión de una descarga ya se cerró (criterios 55 a y 55 h, DT-20): la respuesta se cerró sin terminar de enviarse, o el socket de
@@ -61,10 +64,12 @@ function conexionCerrada(solicitud: Request, respuesta: Response): boolean {
 @Controller('cajas')
 export class CajasController {
   private readonly validarConsultaDelHistorial = new ValidarCon(filtroHistorialCajasSchema);
+  private readonly validarConsultaDelResumen = new ValidarCon(filtroResumenDelDiaSchema);
 
   constructor(
     private readonly servicio: CajasService,
     private readonly historial: HistorialService,
+    private readonly resumen: ResumenDelDiaService,
     private readonly sesiones: SesionAcademiaService,
     private readonly registro: PinoLogger,
   ) {
@@ -84,6 +89,18 @@ export class CajasController {
       hasta: parametroCrudo(solicitud, 'hasta'),
     });
     return this.historial.listar(sesion, consulta);
+  }
+
+  /**
+   * `GET /api/cajas/resumen-del-dia?fecha=AAAA-MM-DD` (030b, criterios 34 a 36): las cajas del día con sus totales, dentro del alcance del rol
+   * (`VER_REPORTES_FINANCIEROS`: el administrador todas, la secretaria las suyas). Solo se lee `fecha`; los demás parámetros (también `?academiaId=`)
+   * se ignoran. Declarada antes de `:id` (si no, "resumen-del-dia" se leería como un id). Es una lectura: sin bloqueos, sin escritura y sin auditoría.
+   */
+  @Get('resumen-del-dia')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  resumenDelDia(@SesionActual() sesion: SesionVerificada, @Req() solicitud: Request): Promise<RespuestaResumenDelDia> {
+    const consulta = this.validarConsultaDelResumen.transform({ fecha: parametroCrudo(solicitud, 'fecha') });
+    return this.resumen.resumir(sesion, consulta);
   }
 
   /** Tu caja (criterio 14 de 030). Declarada antes de cualquier ruta con `:id` (`GET /api/cajas/{id}`, 006b). Los parámetros de consulta se ignoran. */

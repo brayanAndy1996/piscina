@@ -190,6 +190,7 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/caja',
       '/panel/pagos-entrenadores',
       '/panel/cajas',
+      '/panel/cajas/dia',
       '/panel/usuarios',
       '/panel/restablecer',
       '/panel/configuracion',
