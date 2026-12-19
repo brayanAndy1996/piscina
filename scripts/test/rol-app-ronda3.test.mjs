@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la lista exacta de `PRIVILEGIOS_APP` suma el UPDATE de `clases.vigencia_inicio` y `clases.vigencia_fin`. No se quitó ni se cambió nada más.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`. No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 2 y «Pruebas protegidas anteriores que amplía la 007a»): la lista exacta de `PRIVILEGIOS_APP` suma `pagos` (SELECT, INSERT y UPDATE solo de `estado`, `verificado_por`, `verificado_en`, `motivo_rechazo`, `numero_ticket` y `actualizado_en`), `alumnos.estado`, `alumnos.usuario_id`, `matriculas.monto_ajustado` y `matriculas.motivo_ajuste`. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 008 (spec 008-carnet-qr, criterio 1): la lista exacta suma `alumnos.qr_token`, `alumnos.qr_generado_en` y `alumnos.qr_clave_idempotencia` (UPDATE). No se quitó ni se cambió nada más.
@@ -184,6 +185,8 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'clases|aforo|UPDATE',
       'clases|activo|UPDATE',
       'clases|actualizado_en|UPDATE',
+      'clases|vigencia_inicio|UPDATE',
+      'clases|vigencia_fin|UPDATE',
       // Historia 005, criterio 2: se suman los privilegios de las siete tablas de la inscripción (no se quita nada de lo anterior).
       // `apoderados` es la única tabla con DELETE. El rol no tiene UPDATE sobre `creado_en` de `apoderados` ni de `fichas_medicas` (P4).
       'alumnos|*|SELECT',

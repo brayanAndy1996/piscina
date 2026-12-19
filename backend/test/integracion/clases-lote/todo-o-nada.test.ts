@@ -1,4 +1,5 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
+// Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): el `datosDespues` de `CLASE_CREADA` (criterio 15) lleva `vigenciaInicio` y `vigenciaFin`, nulas si no se indican. No se quitó ni se cambió nada más.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -252,6 +253,8 @@ describe('criterios 9 y 15: todo o nada y una auditoría por clase', () => {
           entrenadorId: e.entrenadorA.id,
           aforo: 25,
           activo: true,
+          vigenciaInicio: null,
+          vigenciaFin: null,
         });
       }
       expect(new Set(auditoria.map((fila) => fila.ip)).size, 'la misma IP en las tres').toBe(1);

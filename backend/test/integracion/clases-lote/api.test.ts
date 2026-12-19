@@ -1,3 +1,4 @@
+// Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la respuesta del lote (criterio 1) lleva `vigenciaInicio` y `vigenciaFin` en cada clase, nulas si no se indican. No se quitó ni se cambió nada más.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -83,6 +84,8 @@ describe('clases en varios días: API de la academia', () => {
           horaFin: '11:00',
           aforo: 25,
           activo: true,
+          vigenciaInicio: null,
+          vigenciaFin: null,
           entrenador: { id: e.entrenadorA.id, nombres: 'Mario', apellidos: 'Castro', activo: true },
         });
       }
