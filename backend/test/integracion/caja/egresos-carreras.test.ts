@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 17 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el egreso es solo de la caja propia, así que las carreras sobre la caja de la secretaria las hace ella misma (con otras claves);
+// otra persona con la misma clave recibe 404 y la caja propia sigue registrando. Lo que comprueban (efectivo, clave, auditoría) no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -65,7 +67,7 @@ describe('egresos simultáneos (criterios 21 y 22)', () => {
       retener: retenerCaja(e.A.id, caja.id),
       enviar: [
         egreso(cuerpoEgreso({ monto: '30.00' }), cookies.secretaria),
-        egreso(cuerpoEgreso({ monto: '30.00' }), cookies.admin),
+        egreso(cuerpoEgreso({ monto: '30.00' }), cookies.secretaria),
       ],
       liberar: 'ROLLBACK',
       enOrden: true,
@@ -89,7 +91,7 @@ describe('egresos simultáneos (criterios 21 y 22)', () => {
     const { resultados, todasEsperaron } = await conRetencion({
       academiaId: e.A.id,
       retener: retenerCaja(e.A.id, caja.id),
-      enviar: [cookies.secretaria, cookies.secretaria2, cookies.admin, cookies.admin2].map((cookie) =>
+      enviar: [cookies.secretaria, cookies.secretaria, cookies.secretaria, cookies.secretaria].map((cookie) =>
         egreso(cuerpoEgreso({ monto: '20.00' }), cookie),
       ),
       liberar: 'ROLLBACK',
@@ -134,7 +136,7 @@ describe('egresos simultáneos (criterios 21 y 22)', () => {
     expect(cajaDe(segundo).resumen.esperado.efectivo).toBe('30.00');
   });
 
-  it('criterio 22: dos envíos simultáneos con la misma clave de dos personas distintas también dejan una sola fila y una sola auditoría', async () => {
+  it('criterio 22 y 17 (030): dos envíos simultáneos con la misma clave de dos personas distintas: el de la dueña de la caja responde 201 y el de otra persona 404; queda una sola fila y una sola auditoría', async () => {
     const cuerpo = cuerpoEgreso({ claveIdempotencia: randomUUID(), monto: '20.00' });
 
     const { resultados } = await conRetencion({
@@ -145,7 +147,8 @@ describe('egresos simultáneos (criterios 21 y 22)', () => {
       enOrden: true,
     });
 
-    expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([200, 201]);
+    expect(estados(resultados), resultados.map((r) => r.texto).join(' | ')).toEqual([201, 404]);
+    expect(codigoDe(resultados.find((r) => r.status === 404) as RespuestaCaja)).toBe('NO_ENCONTRADO');
     expect(await leerMovimientos(e.A.id)).toHaveLength(1);
     expect(await leerAuditoriaDeAcademia(e.A.id, ACCION_CAJA_EGRESO)).toHaveLength(1);
   });

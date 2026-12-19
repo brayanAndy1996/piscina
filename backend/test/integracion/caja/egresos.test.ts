@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 17 y 24 y «Pruebas protegidas existentes que cambian»; D-39 puntos 3 y 5): el egreso entra solo a la caja de quien lo registra (el administrador registra en la suya; en la de otra persona, 404) y, sin reapertura,
+// una caja cerrada no recibe egresos: hay que abrir una nueva. Lo demás (validación, caja de otro día, efectivo, clave, movimientos que no cambian) no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -20,7 +22,6 @@ import {
   crearEscenarioDeCaja,
   crearIngresoDePrueba,
   cuerpoEgreso,
-  cuerpoReapertura,
   detallesDe,
   enLima,
   type EscenarioCaja,
@@ -93,6 +94,9 @@ describe('egresos (criterios 17 a 23)', () => {
       'criterio 17: una %s registra un egreso: 201 con { movimiento, caja }, el movimiento en efectivo con el número 1 y la caja con el resumen al día',
       async (rol, nombres, apellidos) => {
         const actor = rol === 'admin' ? e.adminA : e.secretariaA;
+        // Cada persona registra en su propia caja (030): el administrador abre la suya.
+        const cajaDelActor =
+          rol === 'admin' ? await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '100.00' }) : caja;
 
         const respuesta = await egreso(
           {
@@ -102,6 +106,7 @@ describe('egresos (criterios 17 a 23)', () => {
             comprobante: 'Boleta B001-123',
           },
           cookies[rol],
+          cajaDelActor.id,
         );
 
         expect(respuesta.status, respuesta.texto).toBe(201);
@@ -121,7 +126,7 @@ describe('egresos (criterios 17 a 23)', () => {
         });
         expect(Date.parse(movimiento.registradoEn)).toBe(AHORA_PRUEBAS.getTime());
         const deLaCaja = cajaDe(respuesta);
-        expect(deLaCaja.id).toBe(caja.id);
+        expect(deLaCaja.id).toBe(cajaDelActor.id);
         expect(deLaCaja.movimientos.map((m) => m.id)).toEqual([movimiento.id]);
         expect(deLaCaja.resumen).toEqual({
           ingresos: { efectivo: '0.00', yape: '0.00', transferencia: '0.00' },
@@ -192,7 +197,7 @@ describe('egresos (criterios 17 a 23)', () => {
       await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id);
 
       const primero = await egreso(cuerpoEgreso({ monto: '1.00' }));
-      const segundo = await egreso(cuerpoEgreso({ monto: '1.00' }), cookies.admin);
+      const segundo = await egreso(cuerpoEgreso({ monto: '1.00' }));
 
       expect(movimientoDe(primero).numero).toBe(2);
       expect(movimientoDe(segundo).numero).toBe(3);
@@ -409,16 +414,21 @@ describe('egresos (criterios 17 a 23)', () => {
       expect(await auditorias()).toHaveLength(0);
     });
 
-    it('criterio 19: si el administrador reabre la caja, el egreso se acepta', async () => {
+    it('criterio 19 y 24 (030): sin reapertura, la caja cerrada sigue rechazando egresos; abrir una caja nueva permite seguir, y el egreso entra a la nueva', async () => {
       await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id);
       expect((await egreso(cuerpoEgreso())).status).toBe(409);
 
-      const reapertura = await ctx.http.post(rutaCaja(caja.id, '/reapertura'), cookies.admin, cuerpoReapertura());
-      expect(reapertura.status, reapertura.texto).toBe(200);
-      const respuesta = await egreso(cuerpoEgreso({ monto: '5.00' }));
+      const nueva = await ctx.http.post('/api/cajas', cookies.secretaria, {
+        claveIdempotencia: randomUUID(),
+        montoInicial: '50.00',
+      });
+      expect(nueva.status, nueva.texto).toBe(201);
+      const respuesta = await egreso(cuerpoEgreso({ monto: '5.00' }), cookies.secretaria, cajaDe(nueva).id);
 
       expect(respuesta.status, respuesta.texto).toBe(201);
-      expect(await leerMovimientos(e.A.id)).toHaveLength(1);
+      expect(cajaDe(respuesta).id).toBe(cajaDe(nueva).id);
+      expect((await leerMovimientos(e.A.id)).map((m) => m.caja_id)).toEqual([cajaDe(nueva).id]);
+      expect((await egreso(cuerpoEgreso())).status, 'la cerrada sigue cerrada').toBe(409);
     });
   });
 
@@ -581,7 +591,7 @@ describe('egresos (criterios 17 a 23)', () => {
       expect(primera.status, primera.texto).toBe(201);
       const antes = await estado();
 
-      const repetida = await egreso(cuerpo, cookies.admin);
+      const repetida = await egreso(cuerpo);
 
       expect(repetida.status, repetida.texto).toBe(200);
       expect(repetida.cacheControl).toBe('no-store');

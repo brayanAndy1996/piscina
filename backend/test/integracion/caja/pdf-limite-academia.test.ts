@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 30 y «Pruebas protegidas existentes que cambian»; D-39 punto 4): una secretaria solo descarga el PDF de las cajas que abrió o cerró, así que la segunda y la tercera secretaria de A descargan el de su propia caja de hoy (cerrada).
+// Lo que comprueban (el tope por persona y por academia de la cola de PDF) no cambia.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { codigoDe, cookiesDeCaja, crearEscenarioDeCaja, type EscenarioCaja } from '../../utilidades/caja';
 import {
@@ -44,6 +46,9 @@ describe('una academia no ocupa toda la cola de PDF (criterio 52)', () => {
   let e: EscenarioCaja;
   let cookies: ReturnType<typeof cookiesDeCaja>;
   let kA: { id: string };
+  /** Las cajas de hoy ya cerradas de la segunda y de la tercera secretaria de A: cada secretaria ve las suyas (030), no las de las demás. */
+  let kA2: { id: string };
+  let kA3: { id: string };
   let kB: { id: string };
   /** Las personas de más que pide la spec: la tercera SECRETARIA de A y la tercera persona de B. */
   let secretariaA3: PersonaConCookie;
@@ -71,6 +76,8 @@ describe('una academia no ocupa toda la cola de PDF (criterio 52)', () => {
     kA = await crearCajaDeHoyCerrada(e.A.id, e.secretariaA.id, e.adminA.id, '100.00');
     kB = await crearCajaDeHoyCerrada(e.B.id, e.secretariaB.id, e.adminB.id, '50.00');
     secretariaA3 = await crearPersonaConCookie(e.A.id, 'SECRETARIA', 'Tercera', 'Secretaria de A');
+    kA2 = await crearCajaDeHoyCerrada(e.A.id, e.secretariaA2.id, e.adminA.id, '70.00');
+    kA3 = await crearCajaDeHoyCerrada(e.A.id, secretariaA3.usuario.id, e.adminA.id, '60.00');
     secretariaB2 = await crearPersonaConCookie(e.B.id, 'SECRETARIA', 'Tercera', 'Persona de B');
     const c = await crearAcademiaConPersonas('academia-c', 'Academia C', ['ADMIN', 'SECRETARIA']);
     [cAdmin, cSecretaria] = c.personas as [PersonaConCookie, PersonaConCookie];
@@ -149,14 +156,14 @@ describe('una academia no ocupa toda la cola de PDF (criterio 52)', () => {
       lanzar(kA.id, cookies.admin),
       lanzar(kA.id, cookies.admin2),
       lanzar(kA.id, cookies.secretaria),
-      lanzar(kA.id, cookies.secretaria2),
+      lanzar(kA2.id, cookies.secretaria2),
     ];
     await conLimite(generador.esperarEnCurso(2), 'las dos primeras descargas de A no llegaron al generador');
     await pausa(300);
     await esperan(cuatroDeA.slice(2), 'la 3.ª y la 4.ª de A');
 
     // La quinta cuenta de A responde 429 enseguida y no llama al generador, aunque la cola global tiene lugar (2 en curso y 2 esperando).
-    await rechazada(kA.id, secretariaA3.cookie, 'la quinta descarga de A (de la quinta cuenta)');
+    await rechazada(kA3.id, secretariaA3.cookie, 'la quinta descarga de A (de la quinta cuenta)');
     expect(generador.llamadas, 'solo hay dos llamadas en el generador').toHaveLength(2);
 
     // A la vez, el ADMIN y la SECRETARIA de B lanzan dos descargas cada uno: las cuatro esperan su turno, no 429.
@@ -182,13 +189,13 @@ describe('una academia no ocupa toda la cola de PDF (criterio 52)', () => {
     await pausa(300);
 
     for (const vez of [1, 2, 3])
-      await rechazada(kA.id, secretariaA3.cookie, `el rechazo ${vez} de la quinta persona de A`);
+      await rechazada(kA3.id, secretariaA3.cookie, `el rechazo ${vez} de la quinta persona de A`);
 
     // Terminan las dos descargas que estaban en curso (la cola avanza y entran las otras dos): A queda con dos.
     expect(generador.soltarTodo(), 'se sueltan las dos descargas en curso').toBe(2);
     await conLimite(generador.esperarLlamadas(4), 'las otras dos descargas de A no entraron al generador');
     // Ahora ella lanza dos: A vuelve a tener cuatro (dos en curso y dos esperando). Si los rechazos hubieran sumado, estas recibirían 429.
-    const dosDeElla = lanzarVarias(2, kA.id, secretariaA3.cookie);
+    const dosDeElla = lanzarVarias(2, kA3.id, secretariaA3.cookie);
     await pausa(300);
     await esperan(dosDeElla, 'las dos descargas de la quinta persona de A');
 
@@ -204,12 +211,12 @@ describe('una academia no ocupa toda la cola de PDF (criterio 52)', () => {
     generador.restablecer();
 
     // Cuatro descargas nuevas de A, de otras personas: se aceptan (esperan su turno, no 429).
-    const nuevas = [...lanzarVarias(2, kA.id, cookies.secretaria), ...lanzarVarias(2, kA.id, cookies.secretaria2)];
+    const nuevas = [...lanzarVarias(2, kA.id, cookies.secretaria), ...lanzarVarias(2, kA2.id, cookies.secretaria2)];
     await conLimite(generador.esperarEnCurso(2), 'las dos primeras descargas nuevas de A no llegaron al generador');
     await pausa(300);
     await esperan(nuevas.slice(2), 'la 3.ª y la 4.ª descarga nuevas de A');
     // Ni una más: la quinta de A (de una persona sin descargas) responde 429.
-    await rechazada(kA.id, secretariaA3.cookie, 'la quinta descarga nueva de A');
+    await rechazada(kA3.id, secretariaA3.cookie, 'la quinta descarga nueva de A');
 
     await terminanConUn200(nuevas, 'las cuatro descargas nuevas de A');
     expect(generador.llamadas).toHaveLength(4);

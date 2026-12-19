@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el administrador que confirma un cobro abre su caja de hoy (cada persona cobra con la suya). Lo demás no cambia.
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { urlPropietarioPruebas } from '../../utilidades/base-datos';
@@ -104,6 +105,7 @@ describe('paso de cliente a alumno al confirmar el cobro (criterios 20, 21 y 23)
     });
 
     it('criterio 20 a: audita USUARIO_CREADO con el actor que confirma (la secretaria o el administrador)', async () => {
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const uno = await sembrarCobrable(e);
       const dos = await sembrarCobrable(e);
 

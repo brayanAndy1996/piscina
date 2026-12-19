@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 1 y 4 y «Pruebas protegidas existentes que cambian»; D-39): `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`
+// (el UPDATE de una columna de la reapertura responde 42501); una caja CERRADA no pasa a ABIERTA, y el cambio de `estado` que se prueba es el de cerrar. Lo demás no cambia.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -26,7 +28,7 @@ const ROL = 'aquagestion_app';
 const UPDATE_EXACTO: Record<Tabla006, string[]> = {
   cajas: ['actualizado_en', 'estado'],
   movimientos_caja: [],
-  cierres_caja: ['motivo_reapertura', 'reabierto_en', 'reabierto_por'],
+  cierres_caja: [],
 };
 
 describe.each(TABLAS_006)('criterio 2: privilegios exactos de aquagestion_app sobre %s', (tabla) => {
@@ -107,11 +109,19 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
   });
 
   it('criterio 2: sí puede cambiar el estado y actualizado_en de una caja (control; la coherencia con el cierre la cuida el servicio)', async () => {
-    const resultado = await comoApp("UPDATE cajas SET estado = 'ABIERTA', actualizado_en = now() WHERE id = $1::uuid", [
-      cajaId,
+    const abierta = await crearCajaDePrueba(e.A.id, e.secretariaA2.id);
+
+    const resultado = await comoApp("UPDATE cajas SET estado = 'CERRADA', actualizado_en = now() WHERE id = $1::uuid", [
+      abierta.id,
     ]);
 
     expect(resultado.rowCount).toBe(1);
+  });
+
+  it('criterio 4 (030): una caja CERRADA no pasa a ABIERTA ni siquiera con el privilegio de cambiar el estado (23514, cajas_cerrada_no_se_reabre)', async () => {
+    await expect(
+      comoApp("UPDATE cajas SET estado = 'ABIERTA', actualizado_en = now() WHERE id = $1::uuid", [cajaId]),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'cajas_cerrada_no_se_reabre' });
   });
 
   it.each([
@@ -143,14 +153,14 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
     await expect(comoApp(sql, [cierreId])).rejects.toMatchObject({ code: '42501' });
   });
 
-  it('criterio 2: sí puede registrar la reapertura de un cierre (reabierto_por, reabierto_en y motivo_reapertura)', async () => {
-    const resultado = await comoApp(
-      `UPDATE cierres_caja SET reabierto_por = $2::uuid, reabierto_en = now() + interval '1 minute',
-              motivo_reapertura = 'Se cerró por error' WHERE id = $1::uuid`,
-      [cierreId, e.adminA.id],
-    );
-
-    expect(resultado.rowCount).toBe(1);
+  it('criterio 2 (030): ya no puede registrar la reapertura de un cierre (reabierto_por, reabierto_en y motivo_reapertura: 42501)', async () => {
+    await expect(
+      comoApp(
+        `UPDATE cierres_caja SET reabierto_por = $2::uuid, reabierto_en = now() + interval '1 minute',
+                motivo_reapertura = 'Se cerró por error' WHERE id = $1::uuid`,
+        [cierreId, e.adminA.id],
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 
   it.each(TABLAS_006)('criterio 2: TRUNCATE de %s falla con 42501', async (tabla) => {

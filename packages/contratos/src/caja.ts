@@ -15,16 +15,28 @@ export const METODOS_PAGO = ['EFECTIVO', 'YAPE', 'TRANSFERENCIA'] as const;
 export const metodoPagoSchema = z.enum(METODOS_PAGO);
 export type MetodoPago = z.infer<typeof metodoPagoSchema>;
 
-/** Los conceptos de un movimiento de la caja: tres de ingreso (HU-26), el egreso menor (DR-3) y el pago a un entrenador (019, RN-35). */
+/**
+ * Los conceptos de un movimiento de la caja: tres de ingreso (HU-26), el egreso menor (DR-3), el pago a un entrenador (019, RN-35) y el ajuste con que el
+ * administrador corrige una caja ya cerrada (030, D-39; ingreso o egreso, solo en efectivo).
+ */
 export const CONCEPTOS_MOVIMIENTO = [
   'INSCRIPCION',
   'MENSUALIDAD',
   'CLASE_PARTICULAR',
   'EGRESO_MENOR',
   'PAGO_ENTRENADOR',
+  'AJUSTE',
 ] as const;
 export const conceptoMovimientoSchema = z.enum(CONCEPTOS_MOVIMIENTO);
 export type ConceptoMovimiento = z.infer<typeof conceptoMovimientoSchema>;
+
+/**
+ * Los conceptos de un cobro: los de un ingreso que entra por `registrarIngresoEnCaja` (007, 010 y 016), con su alumno y su pago. El `AJUSTE` entra solo por su ruta
+ * (spec 030, criterios 19 y 25).
+ */
+export const CONCEPTOS_COBRO = ['INSCRIPCION', 'MENSUALIDAD', 'CLASE_PARTICULAR'] as const;
+export const conceptoCobroSchema = z.enum(CONCEPTOS_COBRO);
+export type ConceptoCobro = z.infer<typeof conceptoCobroSchema>;
 
 /**
  * Los conceptos de un egreso de la caja (spec 019, criterio 16): el egreso menor (`POST /api/cajas/{id}/egresos`, que solo crea este) y el pago a un entrenador (que crea el módulo
@@ -38,7 +50,7 @@ export const TIPOS_MOVIMIENTO = ['INGRESO', 'EGRESO'] as const;
 export const tipoMovimientoSchema = z.enum(TIPOS_MOVIMIENTO);
 export type TipoMovimiento = z.infer<typeof tipoMovimientoSchema>;
 
-/** Estado de la caja (sección 8.8): `ABIERTA` → `CERRADA`; el administrador puede reabrirla. */
+/** Estado de la caja (sección 8.8, cambiada por D-39): `ABIERTA` → `CERRADA`; una caja cerrada no se reabre (un error se corrige con un ajuste). */
 export const ESTADOS_CAJA = ['ABIERTA', 'CERRADA'] as const;
 export const estadoCajaSchema = z.enum(ESTADOS_CAJA);
 export type EstadoCaja = z.infer<typeof estadoCajaSchema>;
@@ -122,11 +134,20 @@ export const cerrarCajaSchema = z.strictObject({
 export type CerrarCaja = z.infer<typeof cerrarCajaSchema>;
 export type CerrarCajaEntrada = z.input<typeof cerrarCajaSchema>;
 
-/** `POST /api/cajas/{id}/reapertura` (criterio 35): el motivo queda en el cierre y en la auditoría (sección 11.4). */
-export const reabrirCajaSchema = z.strictObject({
+/**
+ * `POST /api/cajas/{id}/ajustes` (030, criterios 25 y 26; solo el administrador): corrige una caja ya cerrada con un movimiento en la caja abierta de hoy del administrador
+ * (la `{id}` de la dirección). `tipo` `INGRESO` (aparece dinero) o `EGRESO` (falta dinero o se registró de más); siempre en efectivo, así que no lleva método, concepto,
+ * comprobante ni alumno. El motivo queda en el movimiento y en la auditoría (sección 11.4).
+ */
+export const registrarAjusteSchema = z.strictObject({
+  claveIdempotencia: claveIdempotenciaSchema,
+  tipo: tipoMovimientoSchema,
+  monto: montoSchema,
   motivo: textoVisibleSchema({ sujeto: 'El motivo', ...LIMITES_CAJA.motivo }),
+  cajaCorregidaId: z.uuid('La caja que se corrige no es válida.'),
 });
-export type ReabrirCaja = z.infer<typeof reabrirCajaSchema>;
+export type RegistrarAjuste = z.infer<typeof registrarAjusteSchema>;
+export type RegistrarAjusteEntrada = z.input<typeof registrarAjusteSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Respuestas
@@ -140,6 +161,14 @@ export const personaCajaSchema = z.strictObject({
 });
 export type PersonaCaja = z.infer<typeof personaCajaSchema>;
 
+/** La caja que corrige un ajuste (030, DT-10): cuándo fue y quién la abrió. */
+export const cajaCorregidaSchema = z.strictObject({
+  id: z.uuid(),
+  fecha: fechaSchema,
+  abiertaPor: personaCajaSchema,
+});
+export type CajaCorregida = z.infer<typeof cajaCorregidaSchema>;
+
 export const movimientoCajaSchema = z.strictObject({
   id: z.uuid(),
   numero: z.number().int().min(1),
@@ -152,6 +181,8 @@ export const movimientoCajaSchema = z.strictObject({
   alumno: personaCajaSchema.nullable(),
   registradoPor: personaCajaSchema,
   registradoEn: z.iso.datetime(),
+  /** Solo en los movimientos `AJUSTE` (030, DT-10): la caja cerrada que corrigen. */
+  cajaCorregida: cajaCorregidaSchema.optional(),
 });
 export type MovimientoCaja = z.infer<typeof movimientoCajaSchema>;
 

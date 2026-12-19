@@ -1,6 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): la renovación en efectivo y la aprobación de un comprobante entran a la caja de quien las hace; la aprobación del cruce con la caja retenida la hace la
+// secretaria dueña de esa caja y la persona nueva del control abre la suya. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { enLima, leerCajas, leerMovimientos, retenerCaja } from '../../utilidades/caja';
+import { crearCajaDePrueba, enLima, leerCajas, leerMovimientos, retenerCaja } from '../../utilidades/caja';
 import { conFilaRetenida } from '../../utilidades/carreras';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -187,7 +189,8 @@ describe.each(VIAS)('el orden de bloqueos de la renovación por %s (criterio 13)
           claseIds: [esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id],
           ahora: LUNES_30,
         });
-        const aprobar = () => ctx.http.post(rutaAprobacion(otro.pagoId), {}, { cookie: cookies.admin });
+        // Cada persona verifica con su caja (030): la aprobación la hace quien tiene la caja abierta que retiene la prueba, la misma de la renovación.
+        const aprobar = () => ctx.http.post(rutaAprobacion(otro.pagoId), {}, { cookie: cookies.secretaria });
         const caja = (await leerCajas(esc.e.A.id)).find((c) => c.estado === 'ABIERTA');
 
         const resultados = await cruce(
@@ -252,6 +255,8 @@ describe.each(VIAS)('el orden de bloqueos de la renovación por %s (criterio 13)
     it('criterio 13 (control): si la prueba solo bloquea la fila del actor y hace ROLLBACK, la renovación espera y responde lo suyo (201)', async () => {
       const alumno = await crearAlumnoDeNoviembre(ctx, esc);
       const x = await crearUsuarioDePrueba({ academiaId: esc.e.A.id, rol: 'SECRETARIA', clave: CLAVE_COMUN });
+      // La renovación en efectivo entra a la caja de quien cobra (030): X abre la suya.
+      await crearCajaDePrueba(esc.e.A.id, x.id, { fecha: '2026-11-30', monto_inicial: '100.00' });
       const cookieX = cookieDeUsuario(x, LUNES_30);
 
       const { resultado, esperoElBloqueo } = await conFilaRetenida({

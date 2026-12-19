@@ -106,9 +106,10 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
 - **Pagos y verificación:** efectivo confirmado al instante; Yape o transferencia con comprobante, pendiente hasta
   que la secretaria lo apruebe o rechace; número de operación sin duplicados; paso de cliente a alumno con usuario
   y carnet solo con el pago confirmado (RN-01 a RN-05, RN-28, HU-04, HU-07 a HU-09, D-04).
-- **Caja:** apertura, ingresos y egresos, cierre con esperado por método y diferencia, reapertura solo por el
-  administrador; ningún cobro con la caja cerrada; un Yape entra a la caja abierta al momento de verificarlo
-  (RN-17, HU-25 a HU-27, D-04).
+- **Caja:** cada persona abre y cierra su propia caja y puede haber varias abiertas a la vez; ingresos y egresos,
+  cierre con esperado por método y diferencia; una caja cerrada no se reabre y se corrige con un ajuste del
+  administrador; ningún cobro sin la caja abierta de quien cobra; un Yape entra a la caja abierta de quien lo verifica
+  (RN-17, HU-25 a HU-27, D-04, D-39).
 - **Aforo y reservas:** nunca más inscritos que el aforo, aunque dos personas tomen el último cupo a la vez; el cupo
   queda reservado mientras el pago está pendiente; prioridad para conservar el horario al renovar (RN-11, RN-28,
   HU-02, HU-03, D-06).

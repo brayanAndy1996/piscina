@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  abrirCajaSchema,
-  cerrarCajaSchema,
-  MENSAJE_EXPLICA_LA_DIFERENCIA,
-  reabrirCajaSchema,
-  registrarEgresoSchema,
-} from './caja';
+import { abrirCajaSchema, cerrarCajaSchema, MENSAJE_EXPLICA_LA_DIFERENCIA, registrarEgresoSchema } from './caja';
 import { montoConSignoSchema, montoDeLecturaSchema, restarMontos } from './dinero';
 
 // Spec 006a, criterios 11, 18, 30 y 35 (prueba no protegida): los bordes de los esquemas de entrada de la caja y los formatos de lectura.
@@ -77,15 +71,6 @@ describe('cerrarCajaSchema', () => {
 
   it('el mensaje de la diferencia sin explicar es el del contrato', () => {
     expect(MENSAJE_EXPLICA_LA_DIFERENCIA).toBe('Explica la diferencia (sobrante o faltante)');
-  });
-});
-
-describe('reabrirCajaSchema', () => {
-  it('pide un motivo de 3 a 200 caracteres visibles', () => {
-    expect(reabrirCajaSchema.safeParse({ motivo: 'abc' }).success).toBe(true);
-    expect(reabrirCajaSchema.safeParse({ motivo: 'ab' }).success).toBe(false);
-    expect(reabrirCajaSchema.safeParse({ motivo: 'a'.repeat(201) }).success).toBe(false);
-    expect(reabrirCajaSchema.safeParse({ motivo: 'abc', extra: 1 }).success).toBe(false);
   });
 });
 

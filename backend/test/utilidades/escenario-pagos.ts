@@ -1,4 +1,6 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, «Pruebas protegidas existentes que cambian»; D-39): `abrirCajaDeHoy` recibe, como tercer parámetro, quién abre la caja (por omisión, la secretaria): cada cobro y cada verificación entra a la caja abierta de quien la hace,
+// así que una prueba en la que cobra o aprueba el administrador abre también la caja del administrador. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -78,9 +80,13 @@ export function cookiesDePagos(e: EscenarioPagos, ahora: Date = AHORA_007) {
   };
 }
 
-/** La caja de A abierta hoy (por defecto S/ 100.00 iniciales, abierta por la secretaria). */
-export function abrirCajaDeHoy(e: EscenarioPagos, sobre: Record<string, unknown> = {}): Promise<CajaDePrueba> {
-  return crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '100.00', ...sobre });
+/** La caja de A abierta hoy (por defecto S/ 100.00 iniciales, abierta por la secretaria; `quien` es otra persona: cada una abre la suya, 030). */
+export function abrirCajaDeHoy(
+  e: EscenarioPagos,
+  sobre: Record<string, unknown> = {},
+  quien: { id: string } = e.secretariaA,
+): Promise<CajaDePrueba> {
+  return crearCajaDePrueba(e.A.id, quien.id, { monto_inicial: '100.00', ...sobre });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

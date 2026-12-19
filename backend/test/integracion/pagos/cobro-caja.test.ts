@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): ya no da igual quién abrió la caja: cada cobro entra a la caja abierta de quien cobra; la prueba «quien cobra puede ser otro distinto de quien abrió la caja» se reemplaza por su contraria. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AYER, cerrarCajaDePrueba, crearCajaDePrueba, enLima, leerMovimientos } from '../../utilidades/caja';
 import {
@@ -120,13 +121,25 @@ describe('el cobro solo con la caja de hoy abierta (criterio 14)', () => {
     expect((await leerAlumnos(e.A.id)).every((a) => a.estado === 'CLIENTE')).toBe(true);
   });
 
-  it('criterio 14: la caja de la secretaria o del administrador da igual: quien cobra puede ser otro distinto de quien abrió la caja', async () => {
-    await abrirCajaDeHoy(e);
+  it('criterio 14 (030): cada persona cobra con su propia caja: el administrador no cobra con la caja abierta de la secretaria (409 SIN_CAJA_ABIERTA sin escribir); con la suya abierta, cobra y el ingreso entra a la del administrador', async () => {
+    const deLaSecretaria = await abrirCajaDeHoy(e);
     const cliente = await sembrarCobrable(e);
+    const antes = await instantaneaDeLaAcademia(e.A.id);
 
-    const respuesta = await cobrar(cliente.solicitudId, cookies.admin);
+    const sinCajaPropia = await cobrar(cliente.solicitudId, cookies.admin);
 
-    expect(respuesta.status, respuesta.texto).toBe(201);
+    expect([sinCajaPropia.status, codigoDeRespuesta(sinCajaPropia)], sinCajaPropia.texto).toEqual([
+      409,
+      'SIN_CAJA_ABIERTA',
+    ]);
+    await exigirSinCambios(antes);
+
+    const deLaAdmin = await abrirCajaDeHoy(e, {}, e.adminA);
+    const conCajaPropia = await cobrar(cliente.solicitudId, cookies.admin);
+
+    expect(conCajaPropia.status, conCajaPropia.texto).toBe(201);
+    expect((await leerMovimientos(e.A.id))[0]?.caja_id).toBe(deLaAdmin.id);
+    expect((await leerMovimientos(e.A.id))[0]?.caja_id).not.toBe(deLaSecretaria.id);
   });
 
   describe.each(['UTC', 'Asia/Tokyo'])('con el proceso en TZ=%s: el día de la caja es el de America/Lima', (zona) => {

@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 18 y 23 y «Pruebas protegidas existentes que cambian»; D-39 puntos 3 y 6): la caja de las pruebas es la del administrador que paga; la cierran él y el otro administrador (puede cerrar la de otra persona, P1); la secretaria ya no la cierra ni la ve. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type CajaDePrueba,
@@ -51,9 +52,9 @@ describe('criterio 17: el pago desde caja aparece en el cierre, el detalle y el 
     ctx.reloj.fijar(AHORA_PRUEBAS);
     e = await crearEscenarioDePagosEntrenadores();
     cookies = cookiesDePagos(e);
-    caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '400.00' });
-    await sembrarIngresoEnCaja(e.A.id, caja, e.secretariaA.id, '100.00', 'EFECTIVO');
-    await sembrarIngresoEnCaja(e.A.id, caja, e.secretariaA.id, '80.00', 'YAPE');
+    caja = await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '400.00' });
+    await sembrarIngresoEnCaja(e.A.id, caja, e.adminA.id, '100.00', 'EFECTIVO');
+    await sembrarIngresoEnCaja(e.A.id, caja, e.adminA.id, '80.00', 'YAPE');
   });
   afterAll(async () => {
     await ctx?.http.cerrar();
@@ -81,8 +82,8 @@ describe('criterio 17: el pago desde caja aparece en el cierre, el detalle y el 
   };
 
   describe('el cierre', () => {
-    it.each(['secretaria', 'admin'] as const)(
-      'criterio 17: la %s cierra la caja: los 300.00 cuentan en egresos.efectivo y en el esperado, y el cierre queda con la foto',
+    it.each(['admin', 'admin2'] as const)(
+      'criterio 17: el %s cierra la caja: los 300.00 cuentan en egresos.efectivo y en el esperado, y el cierre queda con la foto',
       async (rol) => {
         await pagar300();
 
@@ -128,7 +129,7 @@ describe('criterio 17: el pago desde caja aparece en el cierre, el detalle y el 
     it('criterio 17: si el cierre declara lo que habría sin el pago (S/ 500.00), el pago ya cuenta: sobran S/ 300.00 contra lo esperado de S/ 200.00', async () => {
       await pagar300();
 
-      const respuesta = await cerrar(cookies.secretaria, '500.00', 'Devolvieron el pago al cajón');
+      const respuesta = await cerrar(cookies.admin, '500.00', 'Devolvieron el pago al cajón');
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       const cierre = cajaDe(respuesta).cierres[0];
@@ -146,7 +147,7 @@ describe('criterio 17: el pago desde caja aparece en el cierre, el detalle y el 
       await pagar300();
 
       const antes = cajaDe(await detalle());
-      expect((await cerrar(cookies.secretaria)).status).toBe(200);
+      expect((await cerrar(cookies.admin)).status).toBe(200);
       const despues = cajaDe(await detalle());
 
       for (const caja of [antes, despues]) {
@@ -170,7 +171,7 @@ describe('criterio 17: el pago desde caja aparece en el cierre, el detalle y el 
   describe('el PDF del cierre', () => {
     it('criterio 17: el PDF del cierre lista el pago con su descripción y su monto', async () => {
       await pagar300();
-      expect((await cerrar(cookies.secretaria)).status).toBe(200);
+      expect((await cerrar(cookies.admin)).status).toBe(200);
 
       const texto = await textoDelPdf();
 
@@ -184,7 +185,7 @@ describe('criterio 17: el pago desde caja aparece en el cierre, el detalle y el 
   describe('anular el pago después (criterio 18) no cambia la caja ni un cierre ya hecho', () => {
     it('criterio 17: anular un pago de una caja ya cerrada no cambia nada de la caja (movimientos, resumen, cierre), ni el detalle ni el PDF', async () => {
       const pagoId = await pagar300();
-      expect((await cerrar(cookies.secretaria)).status).toBe(200);
+      expect((await cerrar(cookies.admin)).status).toBe(200);
       const cajaAntes = await instantaneaDeCaja(e.A.id);
       const detalleAntes = cajaDe(await detalle());
       const pdfAntes = await textoDelPdf();
@@ -200,18 +201,18 @@ describe('criterio 17: el pago desde caja aparece en el cierre, el detalle y el 
 
     it('criterio 17: anular un pago de la caja abierta no cambia su resumen: los 300.00 siguen en egresos y el cierre posterior los cuenta', async () => {
       const pagoId = await pagar300();
-      const actualAntes = cajaDe(await ctx.http.get('/api/cajas/actual', cookies.secretaria));
+      const actualAntes = cajaDe(await ctx.http.get('/api/cajas/actual', cookies.admin));
       const cajaAntes = await instantaneaDeCaja(e.A.id);
 
       const anulado = await anularPago(ctx, cookies.admin, pagoId);
 
       expect(anulado.status, anulado.texto).toBe(200);
       expect(await instantaneaDeCaja(e.A.id), 'ningún movimiento nuevo ni cambiado: no hay reversa').toBe(cajaAntes);
-      const actualDespues = cajaDe(await ctx.http.get('/api/cajas/actual', cookies.secretaria));
+      const actualDespues = cajaDe(await ctx.http.get('/api/cajas/actual', cookies.admin));
       expect(actualDespues).toEqual(actualAntes);
       expect(actualDespues.resumen.egresos.efectivo).toBe('300.00');
       expect(actualDespues.resumen.esperado.efectivo).toBe('200.00');
-      const cierre = await cerrar(cookies.secretaria);
+      const cierre = await cerrar(cookies.admin);
       expect(cierre.status, cierre.texto).toBe(200);
       expect(cajaDe(cierre).cierres[0]).toMatchObject({
         egresos: { efectivo: '300.00' },

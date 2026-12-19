@@ -211,7 +211,7 @@ vencida y espera el rechazo 409.
 
 | Escenario | Qué hace | Duración por defecto | Multiplicador por defecto |
 | --- | --- | --- | --- |
-| `cobros` | Hora pico de renovaciones (unas 100 entre las academias) comprimida en `--minutos`: 60 % con comprobante (Yape o transferencia), aprobado desde la bandeja; 40 % en efectivo, y unos 5 % de rechazos. Abre la caja de cada academia. Al final, la verificación comprueba que la caja cuadre y que no haya duplicados | 10 min | ×1 |
+| `cobros` | Hora pico de renovaciones (unas 100 entre las academias) comprimida en `--minutos`: 60 % con comprobante (Yape o transferencia), aprobado desde la bandeja; 40 % en efectivo, y unos 5 % de rechazos. La secretaria de cada academia abre su caja. Al final, la verificación comprueba que la caja cuadre y que no haya duplicados | 10 min | ×1 |
 | `inscripciones` | Día pico de inscripciones públicas (unas 40 por hora) en `--minutos`: el 50 % con foto y el 60 % con comprobante, cada una desde su propia IP, más las renovaciones de recepción. Nunca más inscritos que el aforo | 10 min | ×1 |
 | `subidas` | Subidas a la vez de foto de celular, de la peor imagen (unos 40 megapíxeles) y de captura de Yape: 1, 4, 8 y 16 a la vez, con un tramo sin subidas como base. En paralelo, un goteo de ingresos (uno cada 2 segundos) y, si hay clase con tiempo, de QR. Mide cuánto frenan las subidas al ingreso y al QR | Unos 24 min (13 tramos) | ×1 |
 | `paneles` | Hora pico de los paneles del alumno y del apoderado (unas 150 visitas por hora, 4 peticiones cada una) y de los entrenadores de la franja pico, en `--minutos`. Comprueba que cada panel sea del alumno que entró | 10 min | ×1 |
@@ -224,7 +224,7 @@ vencida y espera el rechazo 409.
 
 **Qué usa cada escenario:**
 
-- **Caja.** `cobros`, `inscripciones`, `subidas`, `mixto-pico`, `resistencia` y `estres` abren la caja de cada academia.
+- **Caja.** `cobros`, `inscripciones`, `subidas`, `mixto-pico`, `resistencia` y `estres` abren la caja de la secretaria de cada academia (desde la 030a, cada persona tiene su propia caja).
   Por eso tienen la regla de medianoche de la sección «Medianoche y fin de mes» más abajo.
 - **IP propia.** `inscripciones`, `subidas`, `paneles`, `ingreso-masivo`, `mixto-pico`, `resistencia` y `estres` hacen que
   cada usuario virtual salga desde su propia dirección del rango de loopback `127.0.0.0/8` (con `K6_LOCAL_IPS`). El comando
@@ -390,7 +390,7 @@ y el informe las usa para el veredicto. En milisegundos:
 | Tipo (`tipo`) | Qué incluye | p95 | p99 |
 | --- | --- | --- | --- |
 | `qr` | `POST /api/asistencias/qr` | 300 | 1 000 |
-| `lectura` | Paneles, listados, búsquedas, cotizaciones y la caja del día | 500 | 1 500 |
+| `lectura` | Paneles, listados, búsquedas, cotizaciones y la caja propia | 500 | 1 500 |
 | `escritura` | Cobros, renovaciones, aprobaciones, rechazos, envío del formulario y apertura de caja | 800 | 2 000 |
 | `subida` | Comprobantes, fotos y multimedia | 3 000 | 6 000 |
 | `ingreso` | Inicio de sesión y cambio de clave | 1 000 | 2 000 |

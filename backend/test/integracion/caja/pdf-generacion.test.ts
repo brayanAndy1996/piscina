@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 7 y 25 y «Pruebas protegidas existentes que cambian»; D-39): la reapertura (eliminada) se reemplaza, entre las escrituras que no llaman al generador, por un ajuste del administrador en su propia caja; la
+// reapertura de PQ9 d es la fila histórica de un cierre (`reabrirCajaDePrueba`, que ya no cambia el estado de la caja). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -15,7 +17,6 @@ import {
   cuerpoApertura,
   cuerpoCierre,
   cuerpoEgreso,
-  cuerpoReapertura,
   enLima,
   type EscenarioCaja,
   instantaneaDeCaja,
@@ -33,13 +34,14 @@ import {
   reabrirCajaDePrueba,
   rutaPdf,
 } from '../../utilidades/caja-historial';
+import { cuerpoAjuste, rutaAjusteDeCaja } from '../../utilidades/caja-turnos';
 import { leerInfoPdf, tieneFormaDePdf } from '../../utilidades/pdf';
 import { conLimite, observar } from '../../utilidades/planes-clases';
 import { AHORA_PRUEBAS } from '../../utilidades/usuarios';
 
 // Criterio 43, PQ8 y PQ9 (crítico, regla "los efectos secundarios ocurren después de confirmar" de CLAUDE.md; D-10; DT-2): el PDF se arma bajo pedido con lo que
 // ya está confirmado, sin guardar archivos. El generador es inyectable (`GENERADOR_PDF_CIERRE`, reemplazado con `overrideProvider`).
-//   a) con un generador espía, un POST …/cierre (y una apertura, un egreso y una reapertura) no lo llama ni una vez, y en ALMACEN_DIRECTORIO no aparece
+//   a) con un generador espía, un POST …/cierre (y una apertura, un egreso y un ajuste) no lo llama ni una vez, y en ALMACEN_DIRECTORIO no aparece
 //      ningún archivo nuevo;
 //   b) con un generador que rechaza su promesa y con otro que lanza al llamarlo, la descarga responde 500 ERROR_INTERNO (JSON, sin Content-Disposition); las
 //      filas de `cajas`, `movimientos_caja`, `cierres_caja` y `auditoria` de la academia quedan iguales; con el generador real de nuevo, la misma descarga
@@ -111,7 +113,7 @@ describe('el PDF se genera fuera de la escritura (criterio 43, PQ8 y PQ9)', () =
   });
 
   describe('a) ninguna escritura genera el PDF ni guarda archivos', () => {
-    it('PQ9 a: abrir, registrar un egreso, cerrar y reabrir la caja no llaman al generador ni crean ningún archivo en ALMACEN_DIRECTORIO', async () => {
+    it('PQ9 a: abrir, registrar un egreso, cerrar y registrar un ajuste no llaman al generador ni crean ningún archivo en ALMACEN_DIRECTORIO', async () => {
       const archivosAntes = archivosDelAlmacen();
 
       const apertura = await ctx.http.enviar(
@@ -136,13 +138,20 @@ describe('el PDF se genera fuera de la escritura (criterio 43, PQ8 y PQ9)', () =
         cuerpoCierre({ montoDeclarado: '90.00', ultimoMovimientoVisto: 1 }),
       );
       expect(cierre.status, cierre.texto).toBe(200);
-      const reapertura = await ctx.http.enviar(
+      const aperturaDelAdmin = await ctx.http.enviar(
         'POST',
-        rutaCaja(cajaId, '/reapertura'),
+        '/api/cajas',
         cookies.admin,
-        cuerpoReapertura(),
+        cuerpoApertura({ montoInicial: '100.00' }),
       );
-      expect(reapertura.status, reapertura.texto).toBe(200);
+      expect(aperturaDelAdmin.status, aperturaDelAdmin.texto).toBe(201);
+      const ajuste = await ctx.http.enviar(
+        'POST',
+        rutaAjusteDeCaja(cajaDe(aperturaDelAdmin).id),
+        cookies.admin,
+        cuerpoAjuste(cajaId),
+      );
+      expect(ajuste.status, ajuste.texto).toBe(201);
 
       expect(generador.llamadas, 'una escritura llamó al generador del PDF').toHaveLength(0);
       expect(archivosDelAlmacen()).toEqual(archivosAntes);
@@ -306,7 +315,7 @@ describe('el PDF se genera fuera de la escritura (criterio 43, PQ8 y PQ9)', () =
       }
     });
 
-    it('PQ9 d: el contenido cambia solo si ese cierre se reabre: tras la reapertura, el PDF del cierre 1 es distinto; el de otro cierre no se mezcla', async () => {
+    it('PQ9 d: el contenido cambia solo si ese cierre trae una reapertura (fila histórica): con ella, el PDF del cierre 1 es distinto; el de otro cierre no se mezcla', async () => {
       generador.modo = 'real';
       const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha: AYER, monto_inicial: '50.00' });
       await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id, { cerradoEn: enLima(AYER, '18:00:00') });

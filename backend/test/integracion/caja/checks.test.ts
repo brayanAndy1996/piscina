@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 1 y 4 y «Pruebas protegidas existentes que cambian»; D-39): la app ya no puede registrar la reapertura de un cierre (42501), así que el control del `UPDATE` de la reapertura completa lo hace el dueño
+// (las columnas se quedan con su historia). No se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RolPruebas } from '../../utilidades/base-datos';
@@ -384,12 +386,12 @@ describe('criterio 4: CHECK de las tres tablas', () => {
       expect((await leerCierres(e.A.id))[0]?.monto_declarado).toBe('126.50');
     });
 
-    it('criterio 4 c: la reapertura completa (reabierto_por, reabierto_en y motivo) sí se acepta en un UPDATE (control)', async () => {
+    it('criterio 4 c (030): la reapertura completa (reabierto_por, reabierto_en y motivo) sigue aceptándose en un UPDATE del dueño (control; la app ya no puede, 42501)', async () => {
       const cierre = filaCierreValida(cajaId, e.secretariaA.id);
       await insertar('propietario', 'cierres_caja', cierre);
 
       const filas = await actualizarFilasCaja(
-        'app',
+        'propietario',
         'cierres_caja',
         e.A.id,
         { id: cierre['id'] },

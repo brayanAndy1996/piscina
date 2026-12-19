@@ -50,7 +50,7 @@
         <li><a href="#seguimiento">Seguimiento y comprobante</a></li>
         <li><a href="#solicitudes">Solicitudes y cobro</a></li>
         <li><a href="#pagos">Verificación de pagos</a></li>
-        <li><a href="#caja">Caja del día</a></li>
+        <li><a href="#caja">Tu caja</a></li>
         <li><a href="#historial-cajas">Historial de cajas</a></li>
       </ul>
 
@@ -115,7 +115,7 @@
             <tr>
               <td><span class="rol secretaria">Secretaria</span></td>
               <td>
-                <a href="#caja">Caja del día</a>, <a href="#solicitudes">Solicitudes</a>,
+                <a href="#caja">Tu caja</a>, <a href="#solicitudes">Solicitudes</a>,
                 <a href="#pagos">Verificación de pagos</a> y <a href="#asistencia">Asistencia</a>.
               </td>
             </tr>
@@ -628,9 +628,9 @@ docker compose ps</code></pre>
       <p>Ver <a href="#configuracion">Configuración</a>, <a href="#planes">Planes</a> y <a href="#clases">Clases</a>.</p>
     </li>
     <li>
-      <strong>Secretaria (<code>10000002</code>): abre la caja del día.</strong>
+      <strong>Secretaria (<code>10000002</code>): abre su caja del día.</strong>
       <p>
-        Sin caja abierta no se puede cobrar. Hazlo antes de los pasos siguientes. Ver <a href="#caja">Caja del día</a>.
+        Sin caja abierta no se puede cobrar. Hazlo antes de los pasos siguientes. Ver <a href="#caja">Tu caja</a>.
       </p>
     </li>
     <li>
@@ -669,7 +669,7 @@ docker compose ps</code></pre>
     </li>
     <li>
       <strong>Cierra la caja</strong> contando el efectivo y revisa el historial y su PDF.
-      <p>Ver <a href="#caja">Caja del día</a> y <a href="#historial-cajas">Historial de cajas</a>.</p>
+      <p>Ver <a href="#caja">Tu caja</a> y <a href="#historial-cajas">Historial de cajas</a>.</p>
     </li>
   </ol>
 
@@ -986,8 +986,8 @@ npm ci</code></pre>
             <p>Ver <a href="#usuarios">Usuarios y claves</a>.</p>
           </li>
           <li>
-            <strong>La secretaria abre la caja del día.</strong>
-            <p>Sin caja abierta no se puede cobrar. Ver <a href="#caja">Caja del día</a>.</p>
+            <strong>La secretaria abre su caja del día.</strong>
+            <p>Sin caja abierta no se puede cobrar. Ver <a href="#caja">Tu caja</a>.</p>
           </li>
           <li>
             <strong>Comparte el enlace de inscripción</strong> con los clientes y empieza a recibir solicitudes.
@@ -1032,8 +1032,8 @@ npm ci</code></pre>
         <div class="regla">
           <p>
             <strong>El dinero siempre pasa por la caja.</strong> No se cobra con la caja cerrada, y un Yape o una
-            transferencia entra a la caja abierta en el momento en que la secretaria lo aprueba. Por eso el
-            <a href="#caja">primer paso del día</a> es abrir la caja.
+            transferencia entra a la caja abierta de quien lo aprueba. Por eso el
+            <a href="#caja">primer paso del día</a> es abrir tu caja.
           </p>
         </div>
       </section>
@@ -1181,7 +1181,7 @@ npm ci</code></pre>
     <tr><td>Ajustar el monto de un cobro</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Verificar pagos de Yape y transferencia (<a href="#pagos">Pagos</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Abrir y cerrar la caja (<a href="#caja">Caja</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Reabrir una caja cerrada</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Registrar un ajuste sobre una caja cerrada (solo administrador)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Reportes de caja e historial (<a href="#historial-cajas">Historial de caja</a>)</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo su caja)</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Cobrar una clase particular (<a href="#clases-particulares">Clases particulares</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Autorizar clases particulares</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1230,7 +1230,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li><strong>Barra de arriba:</strong> «AquaGestión», el nombre de tu academia, su teléfono (si lo configuró, como enlace para llamar) y el botón <kbd>Cerrar sesión</kbd>. Está en todas las pantallas.</li>
     <li><strong>Tu panel:</strong> tu nombre y apellidos, <em>Rol</em>, <em>Academia</em> y el botón <kbd>Cambiar contraseña</kbd> (<a href="#acceso">ver Ingresar y cerrar sesión</a>).</li>
-    <li><strong>El resumen de tu rol:</strong> debajo de tu panel. La secretaria y el administrador ven la caja de hoy, los comprobantes por verificar y las solicitudes activas, cada uno con un enlace a su pantalla. El entrenador ve sus clases de hoy, y el alumno, su carnet y su mensualidad.</li>
+    <li><strong>El resumen de tu rol:</strong> debajo de tu panel. La secretaria y el administrador ven su caja de hoy, los comprobantes por verificar y las solicitudes activas, cada uno con un enlace a su pantalla. El entrenador ve sus clases de hoy, y el alumno, su carnet y su mensualidad.</li>
     <li><strong>El menú:</strong> las opciones que tu rol puede usar. Para abrir una pantalla, elige su opción. Dónde queda el menú en cada ancho está en <a href="#como-leer">Cómo leer esta guía</a>.</li>
   </ol>
   <figure class="maqueta">
@@ -1240,7 +1240,7 @@ npm ci</code></pre>
       <p><strong>Mateo Rojas</strong> · Rol: Secretaria · Academia: Delfines</p>
       <div class="m-fila"><span class="m-boton suave">Cambiar contraseña</span></div>
       <table class="m-tabla">
-        <tr><td><strong>Caja de hoy</strong><br>Hora de apertura e ingresos</td><td><strong>Comprobantes por verificar</strong><br>Cuántos hay y los más antiguos</td><td><strong>Solicitudes activas</strong><br>Total y desglose</td></tr>
+        <tr><td><strong>Tu caja</strong><br>Hora de apertura e ingresos</td><td><strong>Comprobantes por verificar</strong><br>Cuántos hay y los más antiguos</td><td><strong>Solicitudes activas</strong><br>Total y desglose</td></tr>
         <tr><td><span class="m-boton suave">Ver la caja</span></td><td><span class="m-boton suave">Ir a la bandeja</span></td><td><span class="m-boton suave">Ir a las solicitudes</span></td></tr>
       </table>
     </div>
@@ -1263,7 +1263,7 @@ npm ci</code></pre>
     <tr><td>Mi nivel</td><td>Ver tu nivel y tu progreso.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a></td></tr>
     <tr><td>Mi horario</td><td>Ver tus clases de hoy y de la semana, los alumnos de cada una y sus avisos médicos.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#entrenador">Panel del entrenador</a></td></tr>
     <tr><td>Nueva inscripción</td><td>Abrir el formulario público para inscribir a un cliente en recepción, sin los límites por conexión. Se abre en otra pestaña.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#inscripcion">Inscripción en línea</a></td></tr>
-    <tr><td>Caja</td><td>Abrir la caja del día, registrar egresos y cerrarla contando el efectivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#caja">Caja</a></td></tr>
+    <tr><td>Caja</td><td>Abrir su caja, registrar egresos y cerrarla contando el efectivo. El administrador registra ajustes y cierra la caja de otra persona.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#caja">Caja</a></td></tr>
     <tr><td>Pagos a entrenadores</td><td>Registrar pagos en efectivo a los entrenadores (desde la caja o por fuera) y anular los hechos por error.</td><td><span class="rol admin">Administrador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Mis pagos</td><td>Ver lo que la academia te pagó: periodo, fecha, concepto y monto.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
@@ -2195,7 +2195,7 @@ npm ci</code></pre>
   </figure>
   <div class="regla"><p>El cupo queda reservado para que nadie más lo tome mientras la persona paga. Si paga en efectivo o no sube comprobante, la reserva dura 24 horas, pero nunca pasa del último día del mes de la inscripción. Si el pago es por Yape o transferencia y ya se envió el comprobante, el cupo sigue reservado mientras la academia lo revisa. Si se vence la reserva sin pago, el cupo se libera.</p></div>
   <div class="atencion"><p>El código y el enlace son la única forma de seguir la solicitud, y el enlace da acceso a los datos de la persona. No lo compartas ni lo publiques.</p></div>
-  <div class="consejo"><p>Cuando inscribe la secretaria, la pantalla agrega el cuadro «Recepción» con el botón <kbd>Ir a cobrar en las solicitudes</kbd>. Para cobrar en efectivo, primero hay que tener la caja de hoy abierta: mira <a href="#solicitudes">Solicitudes de inscripción</a> y <a href="#caja">Caja</a>.</p></div>
+  <div class="consejo"><p>Cuando inscribe la secretaria, la pantalla agrega el cuadro «Recepción» con el botón <kbd>Ir a cobrar en las solicitudes</kbd>. Para cobrar en efectivo, primero hay que tener tu caja abierta: mira <a href="#solicitudes">Solicitudes de inscripción</a> y <a href="#caja">Caja</a>.</p></div>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Este dato es obligatorio.»?</summary><div><p>Dejaste vacío un campo que se pide sí o sí. Los que dicen «(opcional)» no hacen falta. El sistema te lleva al primer campo con problema.</p></div></details>
@@ -2379,7 +2379,7 @@ npm ci</code></pre>
       <div class="m-aviso">Total a cobrar: S/ 120.00. En efectivo. El precio ya incluye IGV.</div>
       <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Cobrar S/ 120.00</span></div>
     </div>
-    <figcaption>Si la caja no está abierta, en lugar del botón activo verás «Abre la caja antes de cobrar.» y el botón <kbd>Ir a la caja</kbd>.</figcaption>
+    <figcaption>Si la caja no está abierta, en lugar del botón activo verás «Abre tu caja antes de cobrar.» y el botón <kbd>Ir a tu caja</kbd>.</figcaption>
   </figure>
   <div class="regla"><p>El efectivo se confirma al instante: apenas cobras, la persona pasa de cliente a alumno. Se le crea el usuario (su DNI) con la contraseña inicial igual al DNI, que debe cambiar en el primer ingreso. También se genera su <a href="#carnet">carnet</a>. El cobro entra a la caja abierta de hoy.</p></div>
   <div class="atencion"><p>Esta pantalla no tiene un botón para deshacer un cobro. Revisa la persona y el total antes de pulsar <kbd>Cobrar</kbd>; si te equivocaste, avisa al administrador.</p></div>
@@ -2456,9 +2456,9 @@ npm ci</code></pre>
   <div class="regla"><p>Una solicitud sin pagar guarda sus cupos hasta que vence su reserva. Si el cliente ya no va a venir, cancélala para que otra persona pueda usar el cupo.</p></div>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «Abre la caja antes de cobrar.»?</summary><div><p>No hay caja abierta. Usa el botón <kbd>Ir a la caja</kbd> y ábrela. Mira <a href="#caja">Caja</a>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja abierta es del …. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Quedó abierta la caja de otro día. Ciérrala y abre la de hoy: no se puede cobrar en la caja de otra fecha.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja de hoy ya se cerró: el administrador puede reabrirla.»?</summary><div><p>La caja de hoy ya tuvo su cierre. Solo el administrador puede reabrirla.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de cobrar.»?</summary><div><p>No hay caja abierta. Usa el botón <kbd>Ir a tu caja</kbd> y ábrela. Mira <a href="#caja">Caja</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Tu caja abierta es del …. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Quedó abierta tu caja de otro día. Ciérrala y abre la de hoy: no se puede cobrar en una caja de otra fecha.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de cobrar. Tu caja de hoy ya se cerró: abre una caja nueva para seguir cobrando.»?</summary><div><p>Tu caja de hoy ya tuvo su cierre. Abre otra caja con «Abrir otra caja» en Menú → Caja: nadie tiene que reabrirla.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El monto cambió desde que lo viste: ahora es S/ …»?</summary><div><p>Mientras mirabas la solicitud, le aplicaron un código o un ajuste. El total en pantalla ya se actualizó: revísalo con el cliente y pulsa de nuevo el botón de cobrar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud ya no se puede cobrar: venció o se canceló. La persona debe volver a inscribirse.»?</summary><div><p>La reserva terminó o alguien la canceló. Pide a la persona que llene el formulario otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Hay un comprobante en revisión: apruébalo o recházalo antes de cobrar.»?</summary><div><p>El cliente ya mandó un comprobante de Yape o transferencia. Resuélvelo primero en <a href="#pagos">Pagos por verificar</a>.</p></div></details>
@@ -2521,9 +2521,9 @@ npm ci</code></pre>
 
   <h3>Aprobar un pago</h3>
   <ol class="pasos">
-    <li>Antes, abre la <a href="#caja">caja</a> de hoy. Aprobar exige tener la caja abierta.</li>
+    <li>Antes, abre <a href="#caja">tu caja</a>. Aprobar exige tener tu caja abierta.</li>
     <li>Pulsa <kbd>Aprobar</kbd> en la tarjeta.</li>
-    <li>Se abre «Aprobar el pago: …» con el monto a confirmar y el texto «Entra a la caja de hoy como Yape» (o como Transferencia).</li>
+    <li>Se abre «Aprobar el pago: …» con el monto a confirmar y el texto «Entra a tu caja de hoy como Yape» (o como Transferencia).</li>
     <li>Pulsa <kbd>Aprobar S/ 120.00</kbd>.</li>
     <li>Sale «Pago aprobado» con el monto y el número de ticket. Pulsa <kbd>Imprimir ticket</kbd> o <kbd>Cerrar</kbd>.</li>
   </ol>
@@ -2532,10 +2532,10 @@ npm ci</code></pre>
     <div class="maqueta-cuerpo">
       <h5>Aprobar el pago: AQ-7F3K9X</h5>
       <p>Cliente: Mateo Rojas · Yape · Operación 12345678 del 07/12/2026</p>
-      <div class="m-aviso">Monto a confirmar: S/ 120.00. Entra a la caja de hoy como Yape.</div>
+      <div class="m-aviso">Monto a confirmar: S/ 120.00. Entra a tu caja de hoy como Yape.</div>
       <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Aprobar S/ 120.00</span></div>
     </div>
-    <figcaption>Antes de aprobar, comprueba que el dinero llegó. Si no hay caja abierta, el botón queda desactivado y aparece «Abre la caja antes de aprobar el pago.»</figcaption>
+    <figcaption>Antes de aprobar, comprueba que el dinero llegó. Si no hay caja abierta, el botón queda desactivado y aparece «Abre tu caja antes de aprobar el pago.»</figcaption>
   </figure>
   <div class="regla"><p>Un Yape o una transferencia enviados por la web, o registrados por recepción desde Solicitudes, se registran sin caja, porque el comprobante puede llegar a cualquier hora. Entran a la <strong>caja que esté abierta en el momento en que apruebas</strong>, con su método (Yape o Transferencia). Por eso no suman al efectivo esperado del cierre. Si no hay caja abierta, no puedes aprobar. Mira <a href="#caja">Caja</a>.</p></div>
   <div class="regla"><p>Al aprobar una inscripción, la persona pasa de cliente a alumno: se le crea su usuario (su DNI, con contraseña inicial igual al DNI y cambio obligatorio al entrar) y se genera su <a href="#carnet">carnet</a>. Si el pago es una renovación, la mensualidad queda vigente; si es una clase particular, la clase queda pagada y no se crea ningún usuario.</p></div>
@@ -2583,9 +2583,9 @@ npm ci</code></pre>
   <div class="consejo"><p>Si cierras la pantalla sin imprimir, no se pierde: vuelve a abrir la solicitud confirmada y pulsa <kbd>Imprimir el ticket</kbd>.</p></div>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «Abre la caja antes de aprobar el pago.»?</summary><div><p>Un pago por Yape o transferencia entra a la caja abierta en el momento de aprobar. Abre la caja con el botón <kbd>Ir a la caja</kbd> y vuelve.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja abierta es del …. Ciérrala y abre la de hoy antes de aprobar el pago.»?</summary><div><p>Quedó una caja abierta de otro día. Ciérrala y abre la de hoy.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Abre la caja antes de aprobar el pago. La caja de hoy ya se cerró: el administrador puede reabrirla.»?</summary><div><p>La caja de hoy ya se cerró. Pídele al administrador que la reabra, o espera a abrir la del día siguiente.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de aprobar el pago.»?</summary><div><p>Un pago por Yape o transferencia entra a la caja abierta de quien lo aprueba, en el momento de aprobar. Abre tu caja con el botón <kbd>Ir a tu caja</kbd> y vuelve.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Tu caja abierta es del …. Ciérrala y abre la de hoy antes de aprobar el pago.»?</summary><div><p>Quedó una caja abierta de otro día. Ciérrala y abre la de hoy.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de aprobar el pago. Tu caja de hoy ya se cerró: abre una caja nueva para seguir.»?</summary><div><p>Tu caja de hoy ya se cerró. Abre otra caja con «Abrir otra caja» en Menú → Caja; no hace falta que nadie la reabra.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Este comprobante ya se había rechazado, así que no se puede aprobar.»?</summary><div><p>Otra persona lo rechazó antes. Si el cliente envía un comprobante nuevo, aparecerá otra tarjeta.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Este pago ya se había confirmado, así que no se puede rechazar.»?</summary><div><p>Ya lo aprobó otra persona. No se puede rechazar un pago confirmado.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya existe un usuario de la academia con el DNI de esta persona.»?</summary><div><p>Ese DNI ya pertenece a otro usuario. No se puede aprobar hasta que el administrador lo resuelva.</p></div></details>
@@ -2598,16 +2598,17 @@ npm ci</code></pre>
 </section>
 
 <section class="modulo" id="caja">
-  <h2><span class="icono">💵</span> Caja del día</h2>
-  <p class="resumen">La caja es el registro del dinero que entra y sale cada día en la academia. Se abre al empezar, se cobra y se pagan gastos durante el día, y se cierra al final contando el efectivo del cajón.</p>
+  <h2><span class="icono">💵</span> Tu caja</h2>
+  <p class="resumen">Tu caja es el registro del dinero que entra y sale en la caja que abres tú. Cada persona abre y cierra la suya: se abre al empezar el turno, se cobra y se pagan gastos mientras dura, y se cierra al final contando el efectivo del cajón.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></div>
 
-  <div class="regla"><p>Sin caja abierta no se puede cobrar. Así, cada sol que entra queda anotado en el día correcto y al cerrar se puede comparar lo que debería haber con lo que de verdad hay.</p></div>
+  <div class="regla"><p>Sin tu caja abierta no puedes cobrar ni aprobar un Yape. Así, cada sol que entra queda en la caja de quien lo cobró, y al cerrar cada persona cuadra solo lo suyo.</p></div>
+  <div class="regla"><p>Varias personas pueden tener su caja abierta a la vez, por ejemplo en dos turnos que se superponen. Cada persona tiene una sola caja abierta a la vez.</p></div>
 
-  <h3>Abrir la caja del día</h3>
+  <h3>Abrir tu caja</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Menú → Caja</span>. La pantalla se llama «Caja del día».</li>
-    <li>Si todavía no hay caja de hoy, verás el cuadro «Abrir caja» con el texto «Todavía no abriste la caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.»</li>
+    <li>Entra a <span class="ruta">Menú → Caja</span>. La pantalla se llama «Tu caja».</li>
+    <li>Si todavía no abriste tu caja de hoy, verás el cuadro «Abrir tu caja» con el texto «Todavía no abriste tu caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.»</li>
     <li>Escribe el efectivo con el que empiezas en <strong>Monto inicial (S/)</strong>. Puede ser 0.
       <p>Usa hasta dos decimales, por ejemplo <code>50.00</code>. El máximo es S/ 99999.99.</p>
     </li>
@@ -2617,33 +2618,34 @@ npm ci</code></pre>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Caja</div>
     <div class="maqueta-cuerpo">
-      <h5>Caja del día</h5>
-      <div class="m-aviso">Todavía no abriste la caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.</div>
+      <h5>Tu caja</h5>
+      <div class="m-aviso">Todavía no abriste tu caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.</div>
       <div class="m-fila">
         <label class="m-campo"><span>Monto inicial (S/)</span><span>50.00</span></label>
         <span class="m-boton">Abrir caja</span>
       </div>
     </div>
-    <figcaption>Al empezar el día: escribe el efectivo del cajón y haz clic en «Abrir caja».</figcaption>
+    <figcaption>Al empezar el turno: escribe el efectivo del cajón y haz clic en «Abrir caja».</figcaption>
   </figure>
 
   <div class="consejo"><p>Si haces doble clic sin querer, no se abren dos cajas: el sistema reconoce que es el mismo envío.</p></div>
+  <div class="consejo"><p>Si ya tienes tu caja abierta, el sistema no te deja abrir otra: úsala, o ciérrala antes de abrir una nueva.</p></div>
 
-  <h3>Ver cómo va la caja durante el día</h3>
-  <p>Con la caja abierta, la pantalla muestra:</p>
+  <h3>Ver cómo va tu caja durante el día</h3>
+  <p>Con tu caja abierta, la pantalla muestra:</p>
   <ul>
-    <li><strong>Caja del dd/mm/aaaa</strong>, quién la abrió y a qué hora, con la etiqueta <span class="m-estado ok">Abierta</span> o <span class="m-estado pend">Cerrada</span>.</li>
+    <li><strong>Tu caja</strong>, con la fecha, quién la abrió (<em>Abierta por …</em>) y a qué hora, y la etiqueta <span class="m-estado ok">Abierta</span> o <span class="m-estado pend">Cerrada</span>.</li>
     <li><strong>Efectivo esperado</strong>: lo que debería haber en el cajón. Se calcula como monto inicial + ingresos en efectivo − egresos.</li>
     <li><strong>Yape esperado</strong> y <strong>Transferencia esperada</strong>: lo que entró por esos medios.</li>
-    <li><strong>Movimientos</strong>: la lista de todo lo que entró y salió, en el orden en que ocurrió. Cada movimiento muestra su concepto (Inscripción, Mensualidad, Clase particular, Egreso o Pago a entrenador), la hora, el número, el método (Efectivo, Yape o Transferencia), quién lo registró y el monto. Los ingresos llevan «+» y los egresos «−». Si no hay ninguno, dice «Todavía no hay movimientos en esta caja.»</li>
+    <li><strong>Movimientos</strong>: la lista de todo lo que entró y salió, en el orden en que ocurrió. Cada movimiento muestra su concepto (Inscripción, Mensualidad, Clase particular, Egreso, Pago a entrenador o Ajuste), la hora, el número, el método (Efectivo, Yape o Transferencia), quién lo registró y el monto. Los ingresos llevan «+» y los egresos «−». Si no hay ninguno, dice «Todavía no hay movimientos en esta caja.»</li>
   </ul>
 
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Caja</div>
     <div class="maqueta-cuerpo">
-      <h5>Caja del 07/12/2026 <span class="m-estado ok">Abierta</span></h5>
+      <h5>Tu caja · 07/12/2026 <span class="m-estado ok">Abierta</span></h5>
       <div class="m-fila">
-        <span class="m-boton suave">Registrar egreso</span> <span class="m-boton">Cerrar caja</span>
+        <span class="m-boton suave">Registrar egreso</span> <span class="m-boton suave">Registrar ajuste</span> <span class="m-boton">Cerrar caja</span>
       </div>
       <table class="m-tabla">
         <tr><th>Efectivo esperado</th><th>Yape esperado</th><th>Transferencia esperada</th></tr>
@@ -2655,15 +2657,15 @@ npm ci</code></pre>
         <tr><td>Mensualidad: Mateo Rojas<br>10:02 a. m. · N.º 2</td><td>Yape</td><td>+ S/ 88.00</td></tr>
       </table>
     </div>
-    <figcaption>Una caja abierta. Yape y transferencia se anotan, pero no suman al efectivo del cajón.</figcaption>
+    <figcaption>Una caja abierta. Yape y transferencia se anotan, pero no suman al efectivo del cajón. «Registrar ajuste» solo lo ve el administrador.</figcaption>
   </figure>
 
-  <div class="regla"><p>Yape y transferencia se registran en la caja, pero no suman al efectivo que debe haber en el cajón: ese dinero no está en tus manos, está en la cuenta. Un Yape con comprobante entra a la caja que esté abierta en el momento en que lo apruebas (ver <a href="#pagos">Pagos</a>).</p></div>
+  <div class="regla"><p>Yape y transferencia se registran en tu caja, pero no suman al efectivo que debe haber en el cajón: ese dinero no está en tus manos, está en la cuenta. Un Yape con comprobante entra a la caja abierta de quien lo aprueba (ver <a href="#pagos">Pagos</a>).</p></div>
 
   <h3>Registrar un egreso (un gasto)</h3>
   <p>Un egreso es plata que sale del cajón, por ejemplo para comprar útiles de limpieza. Siempre sale del <strong>efectivo</strong>.</p>
   <ol class="pasos">
-    <li>Con la caja abierta y de hoy, haz clic en <kbd>Registrar egreso</kbd>. Se abre una ventana con el texto «El egreso sale del efectivo de la caja. Efectivo disponible: S/ …».</li>
+    <li>Con tu caja abierta y de hoy, haz clic en <kbd>Registrar egreso</kbd>. Se abre una ventana con el texto «El egreso sale del efectivo de la caja. Efectivo disponible: S/ …».</li>
     <li>Escribe la <strong>Descripción</strong>: para qué fue el gasto (de 3 a 200 caracteres).</li>
     <li>Escribe el <strong>Monto (S/)</strong>.</li>
     <li>Si tienes boleta o recibo, escribe su número en <strong>Comprobante (opcional)</strong> (hasta 60 caracteres).</li>
@@ -2683,12 +2685,12 @@ npm ci</code></pre>
     <figcaption>Escribe para qué fue el gasto y cuánto. El comprobante es opcional.</figcaption>
   </figure>
 
-  <div class="regla"><p>No puedes sacar más efectivo del que hay en la caja. Si lo intentas, el sistema dice «No hay tanto efectivo en la caja: solo hay S/ …». Así el cajón nunca queda en negativo.</p></div>
+  <div class="regla"><p>No puedes sacar más efectivo del que hay en tu caja. Si lo intentas, el sistema dice «No hay tanto efectivo en la caja: solo hay S/ …». Así el cajón nunca queda en negativo.</p></div>
   <div class="atencion"><p>Un egreso no se puede borrar ni editar. Si te equivocas, no lo corrijas por tu cuenta: al cerrar la caja explica el error en la observación.</p></div>
 
-  <h3>Cerrar la caja</h3>
+  <h3>Cerrar tu caja</h3>
   <ol class="pasos">
-    <li>Al terminar el día, cuenta el efectivo del cajón.</li>
+    <li>Al terminar el turno, cuenta el efectivo del cajón.</li>
     <li>Haz clic en <kbd>Cerrar caja</kbd>. Se abre la ventana «Cerrar caja», que ya te muestra el «Efectivo esperado en el cajón», el Yape esperado y la Transferencia esperada.</li>
     <li>Escribe lo que contaste en <strong>Efectivo contado (S/)</strong>.
       <p>Mientras escribes, el sistema muestra «Diferencia: Cuadra», «Diferencia: Sobrante de S/ 1.00» o «Diferencia: Faltante de S/ 4.50».</p>
@@ -2696,6 +2698,7 @@ npm ci</code></pre>
     <li>Si hay sobrante o faltante, la <strong>Observación</strong> pasa a ser «(obligatoria)»: explica qué pasó (de 3 a 500 caracteres). Si cuadra, es opcional.</li>
     <li>Haz clic en <kbd>Cerrar caja</kbd>. Verás «Caja cerrada. Este es el resultado del cierre.» y el cuadro «Cierre de caja» con el resultado.</li>
   </ol>
+  <p>Cierras solo tu caja. El administrador puede cerrar la caja abierta de otra persona (ver «Cerrar la caja de otra persona», más abajo).</p>
 
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Caja → Cerrar caja</div>
@@ -2719,66 +2722,83 @@ npm ci</code></pre>
   </table></div>
 
   <div class="regla"><p>Ves el efectivo esperado antes de contar. Es una decisión del negocio: lo importante es que la diferencia quede escrita y explicada, no que nadie la oculte.</p></div>
-  <div class="atencion"><p>Si mientras contabas entró otro movimiento (por ejemplo, un cobro de otra persona), el sistema avisa «Entró un movimiento nuevo: revisa el conteo.» y te muestra el esperado actualizado. Vuelve a revisar tu conteo y haz clic otra vez en el botón. Si dice «No se pudo actualizar la caja. Vuelve a intentarlo.», el botón cambia a <kbd>Actualizar caja</kbd>: haz clic para refrescar.</p></div>
+  <div class="atencion"><p>Si mientras contabas entró otro movimiento (por ejemplo, un cobro tuyo), el sistema avisa «Entró un movimiento nuevo: revisa el conteo.» y te muestra el esperado actualizado. Vuelve a revisar tu conteo y haz clic otra vez en el botón. Si dice «No se pudo actualizar la caja. Vuelve a intentarlo.», el botón cambia a <kbd>Actualizar caja</kbd>: haz clic para refrescar.</p></div>
 
-  <h3>Qué pasa con la caja cerrada</h3>
+  <h3>Qué pasa después del cierre</h3>
   <ul>
-    <li>La caja cerrada no admite cobros ni egresos.</li>
-    <li>La secretaria ve: «La caja de hoy ya está cerrada. Si hace falta seguir cobrando, pide al administrador que la reabra.»</li>
-    <li>El administrador ve el botón <kbd>Reabrir caja</kbd> (ver <a href="#historial-cajas">Historial de cajas</a>). Pide un motivo de 3 a 200 caracteres y la caja vuelve a admitir egresos y cobros.</li>
-    <li>Si ya cerraste y quieres abrir otra vez, la pantalla muestra «Abrir caja» con el aviso «La caja del dd/mm/aaaa ya está cerrada. Todavía no hay una caja de hoy: ábrela para empezar el día.» al día siguiente.</li>
+    <li>Una caja cerrada no admite cobros ni egresos, y no se vuelve a abrir: una caja cerrada no se reabre.</li>
+    <li>Si después del cierre llega un cobro, abre otra caja. La pantalla dice «Tu caja de hoy ya está cerrada y no se reabre. Para seguir cobrando, abre una caja nueva.», con el botón <kbd>Abrir otra caja</kbd>. No hace falta que nadie la reabra.</li>
+    <li>Si descubres un error después del cierre, el administrador lo corrige con un ajuste en su caja abierta (ver «Corregir un error con un ajuste», más abajo).</li>
+    <li>Puedes abrir otra caja el mismo día, una después de otra. Solo puede haber una abierta a la vez por persona.</li>
   </ul>
 
-  <h3>Una caja de un día anterior sin cerrar</h3>
-  <p>Si ayer se olvidó cerrar la caja, hoy la pantalla muestra: «La caja del dd/mm/aaaa sigue abierta. Ciérrala antes de abrir la de hoy. Mientras tanto no admite egresos ni cobros.»</p>
+  <h3>Corregir un error con un ajuste (solo administrador)</h3>
+  <p>Una caja cerrada no se reabre. Si después del cierre se descubre un error, por ejemplo un billete que no se registró, el administrador lo corrige con un <strong>ajuste</strong> en su propia caja abierta de hoy.</p>
   <ol class="pasos">
-    <li>Haz clic en <kbd>Cerrar caja</kbd>. En una caja de otro día solo está disponible el cierre: no aparece <kbd>Registrar egreso</kbd>.</li>
-    <li>Cuenta el efectivo, escríbelo y cierra como siempre.</li>
-    <li>Ese cierre queda marcado como <span class="m-estado pend">Cierre tardío</span>, porque se hizo después del día de la caja. Es solo una marca informativa; sirve para que el administrador sepa que se cerró tarde.</li>
-    <li>Ahora ya puedes abrir la caja de hoy con <kbd>Abrir caja</kbd>.</li>
+    <li>Con tu caja de hoy abierta, entra a <span class="ruta">Menú → Caja</span> y pulsa <kbd>Registrar ajuste</kbd>. Este botón solo lo ve el administrador.</li>
+    <li>Elige <strong>Entra dinero</strong> («Apareció efectivo que no se había registrado.») o <strong>Sale dinero</strong> («Faltó efectivo o se registró de más.»).</li>
+    <li>Escribe el <strong>Monto (S/)</strong>.</li>
+    <li>Elige la <strong>Caja que corriges</strong>: una caja cerrada de los últimos 31 días, con su fecha y la persona que la abrió.</li>
+    <li>Escribe el motivo: qué se corrige y por qué (de 3 a 200 caracteres).</li>
+    <li>Haz clic en <kbd>Registrar ajuste</kbd>. Verás «Ajuste registrado: entran S/ 20.00.» (o «salen», si es una salida).</li>
   </ol>
-  <div class="regla"><p>No se abre la caja de hoy hasta cerrar la anterior. Así no se mezcla el dinero de dos días y cada cierre cuenta lo que le tocó.</p></div>
 
-  <h3>¿Por qué no puedo cobrar con la caja cerrada?</h3>
-  <p>Cobrar en efectivo (inscripciones, <a href="#mensualidades">renovaciones</a>, clases particulares) exige una <strong>caja de hoy abierta</strong>. Según el caso, el sistema te dice:</p>
-  <div class="tabla-envoltura"><table class="tabla">
-    <tr><th>Mensaje</th><th>Qué hacer</th></tr>
-    <tr><td>Abre la caja antes de cobrar.</td><td>Aún no abriste la caja de hoy: ve a <span class="ruta">Menú → Caja</span> y haz clic en <kbd>Abrir caja</kbd>. En las pantallas de cobro hay un botón <kbd>Ir a la caja</kbd>.</td></tr>
-    <tr><td>La caja de hoy ya se cerró: el administrador puede reabrirla.</td><td>Pídele al administrador que la reabra.</td></tr>
-    <tr><td>La caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.</td><td>Hay una caja vieja sin cerrar: ciérrala primero y abre la de hoy.</td></tr>
-  </table></div>
-  <div class="consejo"><p>Abre la caja a primera hora, antes de que llegue el primer cliente. Así nunca te quedas sin poder cobrar.</p></div>
+  <figure class="maqueta">
+    <div class="maqueta-barra">Menú → Caja → Registrar ajuste</div>
+    <div class="maqueta-cuerpo">
+      <h5>Registrar ajuste</h5>
+      <p>Qué pasó con el dinero: <strong>Entra dinero</strong> (Apareció efectivo que no se había registrado.) o Sale dinero (Faltó efectivo o se registró de más).</p>
+      <label class="m-campo"><span>Monto (S/)</span><span>20.00</span></label>
+      <label class="m-campo"><span>Caja que corriges</span><span>Caja del 02/11/2026 · la de la secretaria</span></label>
+      <label class="m-campo"><span>Motivo</span><span>Faltó registrar un sobre de efectivo</span></label>
+      <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Registrar ajuste</span></div>
+    </div>
+    <figcaption>El motivo es obligatorio. El ajuste se anota en tu caja; la caja que corriges no cambia.</figcaption>
+  </figure>
+
+  <div class="regla"><p>El ajuste no edita ni borra nada. Si te equivocas, corrígelo con otro ajuste en sentido contrario. Queda en la auditoría de la academia.</p></div>
+  <div class="atencion"><p>Un ajuste de salida no puede dejar el efectivo de tu caja en negativo: si no alcanza, el sistema dice cuánto hay disponible. Un ajuste corrige solo una caja ya cerrada, nunca una caja abierta: los errores de una caja abierta se explican en su observación de cierre.</p></div>
+
+  <h3>Cerrar la caja de otra persona (solo administrador)</h3>
+  <p>Si una persona se fue sin cerrar su caja, el administrador la cierra desde el historial, contando el efectivo.</p>
+  <ol class="pasos">
+    <li>Entra a <span class="ruta">Menú → Historial de caja</span> y abre el detalle de la caja abierta de esa persona.</li>
+    <li>Haz clic en <kbd>Cerrar caja</kbd>. Se abre la misma ventana de cierre: cuenta el efectivo, escríbelo y confirma (ver «Cerrar tu caja»).</li>
+  </ol>
+  <div class="regla"><p>La secretaria cierra solo su caja. Cuando el administrador cierra la caja de otra persona, la auditoría registra su nombre como quien cerró.</p></div>
 
   <h3>Qué puede hacer cada rol</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Acción</th><th>Administrador</th><th>Secretaria</th></tr>
-    <tr><td>Abrir la caja del día</td><td class="si">✔</td><td class="si">✔</td></tr>
-    <tr><td>Registrar egresos</td><td class="si">✔</td><td class="si">✔</td></tr>
-    <tr><td>Cerrar la caja</td><td class="si">✔</td><td class="si">✔</td></tr>
-    <tr><td>Reabrir una caja cerrada</td><td class="si">✔</td><td class="no">—</td></tr>
+    <tr><td>Abrir su propia caja</td><td class="si">✔</td><td class="si">✔</td></tr>
+    <tr><td>Registrar egresos y cerrar su caja</td><td class="si">✔</td><td class="si">✔</td></tr>
+    <tr><td>Cerrar la caja abierta de otra persona</td><td class="si">✔</td><td class="no">—</td></tr>
+    <tr><td>Registrar un ajuste sobre una caja cerrada</td><td class="si">✔</td><td class="no">—</td></tr>
   </table></div>
-  <p>El entrenador y el alumno no ven esta pantalla.</p>
+  <p>El entrenador y el alumno no ven esta pantalla. Ningún rol puede reabrir una caja cerrada.</p>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «Ya hay una caja abierta. Actualizamos la pantalla.»?</summary><div><p>Otra persona abrió la caja antes que tú. No pasa nada: la pantalla se actualiza y ya puedes trabajar con esa caja.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No hay tanto efectivo en la caja: solo hay S/ …»?</summary><div><p>Quisiste registrar un egreso mayor al efectivo que hay en la caja. Revisa el monto. Si el gasto es real y falta efectivo, revisa los movimientos de la caja antes de seguir.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya tienes una caja abierta. Úsala o ciérrala antes de abrir otra.»?</summary><div><p>Ya tienes tu caja abierta. Puedes seguir con ella, o cerrarla y luego abrir otra. Una persona tiene una sola caja abierta a la vez.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No hay tanto efectivo en la caja: solo hay S/ …»?</summary><div><p>Quisiste registrar un egreso mayor al efectivo que hay en tu caja. Revisa el monto. Si el gasto es real y falta efectivo, revisa los movimientos de tu caja antes de seguir.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Explica la diferencia (sobrante o faltante)»?</summary><div><p>Lo que contaste no coincide con lo esperado y dejaste vacía la observación. Escribe de 3 a 500 caracteres explicando qué pudo pasar.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Entró un movimiento nuevo: revisa el conteo.»?</summary><div><p>Mientras contabas, alguien registró un cobro o un egreso. Mira el nuevo efectivo esperado, confirma tu conteo y vuelve a cerrar.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja del dd/mm/aaaa sigue abierta. Ciérrala antes de abrir la de hoy.»?</summary><div><p>Se quedó una caja sin cerrar de un día anterior. Haz clic en <kbd>Cerrar caja</kbd> sobre esa caja, cuenta el efectivo y ciérrala. Luego abre la de hoy.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja de hoy ya se cerró. Pide al administrador que la reabra para seguir cobrando.»?</summary><div><p>Cerraste la caja y luego llegó un cobro. Solo el administrador puede reabrirla.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Entró un movimiento nuevo: revisa el conteo.»?</summary><div><p>Mientras contabas, alguien registró un cobro o un egreso en tu caja. Mira el nuevo efectivo esperado, confirma tu conteo y vuelve a cerrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Tu caja del dd/mm/aaaa sigue abierta. Ciérrala antes de abrir la de hoy.»?</summary><div><p>Se quedó tu caja de un día anterior sin cerrar. Haz clic en <kbd>Cerrar caja</kbd> sobre esa caja, cuenta el efectivo y ciérrala. Luego abre la de hoy.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La caja está cerrada. Abre una caja nueva para seguir; si hay que corregir algo, el administrador registra un ajuste.»?</summary><div><p>Cerraste la caja y luego llegó un cobro. Abre otra caja con <kbd>Abrir otra caja</kbd>. Si hay que corregir lo que ya cerraste, el administrador lo hace con un ajuste.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La caja del dd/mm/aaaa ya no admite movimientos: solo se puede cerrar.»?</summary><div><p>Esa caja es de otro día. Ciérrala; después abre tu caja de hoy.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La caja que quieres corregir no es válida: elige una caja cerrada, distinta de la tuya.»?</summary><div><p>Para un ajuste, elige una caja ya cerrada de los últimos 31 días. No se puede corregir una caja abierta.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese envío ya se había registrado con otros datos. Actualizamos la caja: revisa cómo quedó.»?</summary><div><p>El mismo envío ya se había guardado antes, con otros datos. Mira la caja actualizada para ver qué quedó registrado y no repitas la operación a ciegas.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar la caja. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión un momento. Espera unos segundos o recarga la página. Si sale «No se pudo cargar la caja», usa el botón <kbd>Reintentar</kbd>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja ya no existe o no es de tu academia. Actualizamos la pantalla.»?</summary><div><p>La caja que mirabas ya no está disponible para ti. Actualizamos la pantalla; vuelve a empezar desde <span class="ruta">Menú → Caja</span>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La caja ya no existe o no tienes acceso a ella. Actualizamos la pantalla.»?</summary><div><p>La caja que mirabas ya no está disponible para ti. Actualizamos la pantalla; vuelve a empezar desde <span class="ruta">Menú → Caja</span>.</p></div></details>
 
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
 <section class="modulo" id="historial-cajas">
   <h2><span class="icono">🗂️</span> Historial de cajas</h2>
-  <p class="resumen">Aquí consultas las cajas de días anteriores: cuánto entró, cuánto salió, cómo cerraron, quién las manejó, y descargas el PDF de cada cierre. El administrador, además, puede reabrir una caja cerrada.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: todas las cajas</span> <span class="rol secretaria">Secretaria: solo su caja</span></div>
+  <p class="resumen">Aquí consultas las cajas de días anteriores: cuánto entró, cuánto salió, cómo cerraron, quién las manejó, y descargas el PDF de cada cierre. El administrador, además, puede cerrar la caja abierta de otra persona.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: todas las cajas</span> <span class="rol secretaria">Secretaria: solo las suyas</span></div>
 
-  <div class="regla"><p>La secretaria no ve todo el dinero de la academia. Ve las cajas que ella abrió, las que ella cerró, la caja abierta del momento y la caja de hoy. El administrador ve todas.</p></div>
+  <div class="regla"><p>La secretaria no ve todo el dinero de la academia. Ve las cajas que ella abrió y las que ella cerró alguna vez. No ve la caja abierta de otra persona, ni la de hoy de otra persona. El administrador ve todas.</p></div>
 
   <h3>Buscar cajas por fechas</h3>
   <ol class="pasos">
@@ -2826,11 +2846,11 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Haz clic en una tarjeta del historial. Se abre «Detalle de la caja».</li>
     <li>Arriba verás el resumen (efectivo esperado, Yape esperado, Transferencia esperada).</li>
-    <li>Luego, la sección <strong>Cierres</strong>: un bloque por cada cierre («Cierre 1», «Cierre 2»…). Cada uno muestra efectivo esperado, efectivo contado, diferencia, Yape y transferencia esperados, la observación y quién la cerró y cuándo. Los cierres que luego se reabrieron llevan la etiqueta «Reabierto», con quién la reabrió, cuándo y el motivo.</li>
+    <li>Luego, la sección <strong>Cierres</strong>: un bloque por cada cierre («Cierre 1», «Cierre 2»…). Cada uno muestra efectivo esperado, efectivo contado, diferencia, Yape y transferencia esperados, la observación y quién la cerró y cuándo. Los cierres de antes de la 030a que luego se reabrieron llevan la etiqueta «Reabierto», con quién la reabrió, cuándo y el motivo.</li>
     <li>Al final, los <strong>Movimientos</strong> de esa caja, en orden.</li>
     <li>Para volver, haz clic en «← Volver al historial de caja».</li>
   </ol>
-  <p>Si la caja sigue abierta, el detalle muestra el botón <kbd>Ir a la caja del día</kbd>. Si es de un día anterior, avisa «La caja del dd/mm/aaaa sigue abierta. No admite egresos ni cobros: solo se puede cerrar.»</p>
+  <p>Si es tu caja abierta, el detalle muestra el botón <kbd>Ir a tu caja</kbd>. Si la caja abierta es de otra persona, el administrador ve el botón <kbd>Cerrar caja</kbd>. Si es de un día anterior, avisa «La caja del dd/mm/aaaa sigue abierta. No admite egresos ni cobros: solo se puede cerrar.»</p>
 
   <h3>Descargar el PDF del cierre</h3>
   <ol class="pasos">
@@ -2840,49 +2860,28 @@ npm ci</code></pre>
   </ol>
   <div class="consejo"><p>Descarga el PDF para archivarlo o mostrárselo al dueño de la academia: es el comprobante del cierre del día.</p></div>
 
-  <h3>Reabrir una caja cerrada (solo administrador)</h3>
-  <p>Se usa cuando después de cerrar hay que seguir cobrando o corregir el conteo.</p>
-  <ol class="pasos">
-    <li>Abre el detalle de la caja cerrada (o, si es la de hoy, entra a <span class="ruta">Menú → Caja</span>).</li>
-    <li>Haz clic en <kbd>Reabrir caja</kbd>. Se abre la ventana «Reabrir caja» con el texto «Vas a reabrir la caja del dd/mm/aaaa…».</li>
-    <li>Escribe el <strong>Motivo de la reapertura</strong> (de 3 a 200 caracteres). Queda registrado en la auditoría.</li>
-    <li>Haz clic en <kbd>Reabrir caja</kbd>. Verás «Caja reabierta. Ya admite egresos y cobros.»</li>
-  </ol>
-
-  <figure class="maqueta">
-    <div class="maqueta-barra">Menú → Historial de caja → Detalle de la caja</div>
-    <div class="maqueta-cuerpo">
-      <h5>Reabrir caja</h5>
-      <p>Vas a reabrir la caja del 05/12/2026. Volverá a admitir egresos y cobros. El cierre anterior queda guardado con tu motivo.</p>
-      <label class="m-campo"><span>Motivo de la reapertura</span><span>Falta registrar un cobro en efectivo</span></label>
-      <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Reabrir caja</span></div>
-    </div>
-    <figcaption>El motivo es obligatorio y el cierre anterior no se pierde: queda visible en el detalle.</figcaption>
-  </figure>
-
-  <div class="atencion"><p>Si reabres la caja de un día anterior, solo podrás volver a contar el efectivo y cerrarla. No admite egresos ni cobros nuevos. El mensaje al terminar lo confirma: «Caja reabierta. Es la caja de un día anterior: solo se puede volver a contar el efectivo y cerrarla.»</p></div>
-  <div class="regla"><p>Solo se puede tener una caja abierta a la vez. Si hay otra abierta, ciérrala antes de reabrir esta.</p></div>
+  <h3>Una caja cerrada no se reabre</h3>
+  <p>Desde la 030a, el historial no tiene reapertura. Para corregir un error de una caja cerrada, el administrador registra un ajuste en su caja de hoy (ver «Corregir un error con un ajuste» en <a href="#caja">Tu caja</a>). Los cierres de antes de la 030a que se reabrieron siguen mostrando su reapertura en el detalle.</p>
 
   <h3>Qué puede hacer cada rol</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Acción</th><th>Administrador</th><th>Secretaria</th></tr>
-    <tr><td>Ver el historial de cajas</td><td class="si">✔ todas</td><td class="si">✔ solo su caja</td></tr>
+    <tr><td>Ver el historial de cajas</td><td class="si">✔ todas</td><td class="si">✔ solo las suyas</td></tr>
     <tr><td>Ver el detalle y los movimientos</td><td class="si">✔</td><td class="si">✔ de sus cajas</td></tr>
     <tr><td>Descargar el PDF del cierre</td><td class="si">✔</td><td class="si">✔ de sus cajas</td></tr>
-    <tr><td>Reabrir una caja</td><td class="si">✔</td><td class="no">—</td></tr>
+    <tr><td>Cerrar la caja abierta de otra persona</td><td class="si">✔</td><td class="no">—</td></tr>
   </table></div>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué no veo una caja que sé que existió?</summary><div><p>Si eres secretaria, solo ves las cajas que abriste o cerraste tú, la caja abierta del momento y la de hoy. Pídele al administrador que la revise.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo una caja que sé que existió?</summary><div><p>Si eres secretaria, solo ves las cajas que abriste o cerraste tú. Las de otra persona no aparecen. Pídele al administrador que la revise.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La fecha inicial no puede ser posterior a la final.»?</summary><div><p>Pusiste «Desde» después de «Hasta». Cámbialas.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El rango puede ser de como mucho 366 días.»?</summary><div><p>Elegiste un periodo demasiado largo. Pide menos días: por ejemplo, un año como máximo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No se encontró la caja. Puede que no exista o que no tengas acceso a ella.»?</summary><div><p>El enlace es de una caja que no existe o que no es de tu alcance. Vuelve al historial con «← Volver al historial de caja».</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No se pudo generar el PDF. Inténtalo de nuevo.»?</summary><div><p>Falló la preparación del archivo. Haz clic otra vez en <kbd>Descargar PDF</kbd>. Si dice «Hay muchas descargas de PDF en curso. Espera un momento e inténtalo de nuevo.», espera unos segundos.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No se encontró el cierre»?</summary><div><p>Ese cierre ya no está disponible. Actualiza la página y vuelve a intentar.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Hay otra caja abierta, la del dd/mm/aaaa. Ciérrala antes de reabrir esta.»?</summary><div><p>Solo puede haber una caja abierta. Ve a <span class="ruta">Menú → Caja</span>, ciérrala y luego reabre la que querías.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar el historial. Lo que ves puede estar desactualizado.»?</summary><div><p>Se cortó la conexión. Vuelve a hacer clic en <kbd>Filtrar</kbd>. Si el historial no cargó, usa <kbd>Reintentar</kbd>.</p></div></details>
 
-  <p>Para abrir y cerrar la caja de hoy, mira <a href="#caja">Caja del día</a>.</p>
+  <p>Para abrir y cerrar tu caja, mira <a href="#caja">Tu caja</a>.</p>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -2965,7 +2964,7 @@ npm ci</code></pre>
     <li>Si tiene un código, escríbelo en «Código de descuento (opcional)» y aplícalo. El total se actualiza.</li>
     <li>Revisa el cuadro con el «Total a cobrar». Dice cuántas clases, de qué fecha a qué fecha, y «El precio ya incluye IGV». Si se renueva a mitad de mes, dice «Monto proporcional: … de … clases del mes (precio del plan S/ …)».</li>
     <li>Elige el <strong>Método de pago</strong>: Efectivo, Yape o Transferencia bancaria.</li>
-    <li>Si es efectivo, haz clic en <kbd>Cobrar S/ 88.00</kbd>. Requiere la <a href="#caja">caja de hoy abierta</a>.</li>
+    <li>Si es efectivo, haz clic en <kbd>Cobrar S/ 88.00</kbd>. Requiere <a href="#caja">tu caja abierta</a>.</li>
     <li>Si es Yape o transferencia, completa <strong>Número de operación</strong>, <strong>Monto pagado (S/)</strong> (igual al total), <strong>Fecha de la operación</strong> y la <strong>Imagen del comprobante (cámara o galería)</strong> (JPG o PNG de hasta 5 MB). Luego haz clic en <kbd>Enviar a verificación</kbd>.</li>
   </ol>
 
@@ -3053,8 +3052,8 @@ npm ci</code></pre>
   </table></div>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «Abre la caja antes de cobrar.»?</summary><div><p>No hay caja de hoy abierta. Haz clic en <kbd>Ir a la caja</kbd> y abre la caja. Si dice «La caja de hoy ya se cerró: el administrador puede reabrirla», pídele que la reabra. Mira <a href="#caja">Caja del día</a>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Se quedó una caja de otro día sin cerrar. Ciérrala en <span class="ruta">Menú → Caja</span> y abre la de hoy.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de cobrar.»?</summary><div><p>No tienes tu caja de hoy abierta. Haz clic en <kbd>Ir a tu caja</kbd> y ábrela. Si dice «Tu caja de hoy ya se cerró», abre otra caja con <kbd>Abrir otra caja</kbd>. Mira <a href="#caja">Tu caja</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Tu caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Se quedó una caja de otro día sin cerrar. Ciérrala en <span class="ruta">Menú → Caja</span> y abre la de hoy.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Alguna de las clases elegidas se llenó mientras elegías. Quitamos esas clases: elige otra opción.»?</summary><div><p>Otra persona tomó el último cupo mientras tú elegías. Elige otra clase con cupo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno ya tiene la mensualidad de ese mes, pagada o por verificar.»?</summary><div><p>Ya se había renovado ese mes. No cobres otra vez: revisa la ficha del alumno.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese mes no se puede renovar ahora»?</summary><div><p>Solo se puede renovar el mes en curso (si el alumno no lo tiene) y, durante la ventana, el mes siguiente. El mensaje te dice qué meses están permitidos.</p></div></details>
@@ -3991,7 +3990,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="pagos-entrenadores">
   <h2><span class="icono">💵</span> Pagos a entrenadores</h2>
-  <p class="resumen">El administrador deja constancia de cada pago en efectivo que hace a un entrenador, desde la caja del día o por fuera de ella. El entrenador ve en <strong>Mis pagos</strong> lo que la academia le registró.</p>
+  <p class="resumen">El administrador deja constancia de cada pago en efectivo que hace a un entrenador, desde la caja abierta de quien lo registra o por fuera de ella. El entrenador ve en <strong>Mis pagos</strong> lo que la academia le registró.</p>
   <div class="para-quien"><span>Quién lo usa:</span>
     <span class="rol admin">Administrador (registra, filtra y anula)</span>
     <span class="rol entrenador">Entrenador (solo mira sus propios pagos)</span>
@@ -4008,7 +4007,7 @@ npm ci</code></pre>
     <li>Escribe el <em>Concepto</em> (de 3 a 200 caracteres) o toca una sugerencia: <kbd>Sueldo</kbd>, <kbd>Adelanto</kbd> o <kbd>Clases particulares</kbd>.</li>
     <li>En <em>Origen del pago</em> elige:
       <ul>
-        <li><strong>Desde caja</strong>: sale del efectivo de la caja abierta del día y queda en su cierre.</li>
+        <li><strong>Desde caja</strong>: sale del efectivo de la caja abierta de quien lo registra y queda en su cierre.</li>
         <li><strong>Externo</strong>: se pagó por fuera de la caja y no la toca. Aparece el campo <em>Fecha del pago</em> (día en que se pagó, no puede ser futuro).</li>
       </ul>
     </li>
@@ -4081,8 +4080,8 @@ npm ci</code></pre>
   <p>El entrenador solo ve sus propios pagos. Si no hay ninguno, dice «Todavía no tienes pagos registrados.».</p>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «No hay caja abierta. Abre la caja del día para pagar desde caja o registra el pago como «Externo».»?</summary><div><p>Para pagar «Desde caja» hace falta la caja abierta. Ábrela en <a href="#caja">Caja</a> o cambia el origen a «Externo».</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La caja abierta es del … : solo se puede cerrar»?</summary><div><p>Quedó abierta la caja de un día anterior. Ciérrala, abre la de hoy y vuelve a registrar, o usa «Externo».</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No hay caja abierta. Abre tu caja para pagar desde caja o registra el pago como «Externo».»?</summary><div><p>Para pagar «Desde caja» hace falta la caja abierta. Ábrela en <a href="#caja">Tu caja</a> o cambia el origen a «Externo».</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Tu caja del … sigue abierta, pero es de otro día y solo se puede cerrar»?</summary><div><p>Quedó abierta la caja de un día anterior. Ciérrala, abre la de hoy y vuelve a registrar, o usa «Externo».</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No hay tanto efectivo en la caja: solo hay S/ …»?</summary><div><p>El monto es mayor que el efectivo de la caja. Baja el monto o registra el pago como «Externo».</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese usuario ya no es un entrenador de tu academia. Elige otro de la lista.»?</summary><div><p>El usuario cambió de rol o ya no pertenece a la academia. Elige otro de la lista.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese pago ya no existe o no es de tu academia. Actualizamos la lista.»?</summary><div><p>El pago ya no está disponible. Revisa la lista actualizada.</p></div></details>
@@ -4216,7 +4215,7 @@ npm ci</code></pre>
     <li>Abre la pestaña <kbd>Por cobrar</kbd>. Ahí están las clases autorizadas que todavía no se pagan, de cualquier fecha. Una clase con fecha ya pasada lleva la marca «Fecha pasada».</li>
     <li>Haz clic en <kbd>Cobrar</kbd> en la clase. Se abre «Cobrar la clase particular» con el «Total a cobrar» (el precio ya incluye IGV).</li>
     <li>Elige el <strong>Método de pago</strong>: <em>Efectivo</em>, <em>Yape</em> o <em>Transferencia bancaria</em>.</li>
-    <li><strong>Efectivo:</strong> la caja de hoy debe estar abierta. Haz clic en <kbd>Cobrar S/ 50.00</kbd> (el botón muestra el monto). El pago queda confirmado al instante.</li>
+    <li><strong>Efectivo:</strong> tu caja debe estar abierta. Haz clic en <kbd>Cobrar S/ 50.00</kbd> (el botón muestra el monto). El pago queda confirmado al instante.</li>
     <li><strong>Yape o transferencia:</strong> escribe el <strong>Número de operación</strong>, revisa el <strong>Monto pagado (S/)</strong> (debe ser igual al total), elige la <strong>Fecha de la operación</strong> y adjunta la <strong>Imagen del comprobante (cámara o galería)</strong>, JPG o PNG de hasta 5 MB. Haz clic en <kbd>Enviar a verificación</kbd>.</li>
     <li>Al terminar verás «Cobro registrado» (efectivo) o «Cobro enviado a verificación» (comprobante), con el número de ticket si lo hay. En efectivo, haz clic en <kbd>Imprimir ticket</kbd> si el cliente lo quiere.</li>
   </ol>
@@ -4244,7 +4243,7 @@ npm ci</code></pre>
 
   <div class="regla"><p>El comprobante queda en <a href="#pagos">Pagos por verificar</a>. La clase sigue «Autorizada» (la lista dice «Pago en verificación») hasta que se apruebe. El ingreso entra a la caja que esté abierta en el momento de aprobarlo.</p></div>
   <div class="atencion"><p>Si rechazan el comprobante, la clase vuelve a «Por cobrar» y muestra «El último comprobante se rechazó:» con el motivo. Se cobra otra vez con otro comprobante o en efectivo.</p></div>
-  <div class="peligro"><p>Para cobrar en efectivo necesitas la <a href="#caja">caja</a> de hoy abierta. Si no, la pantalla dice «Abre la caja antes de cobrar.» y te ofrece <kbd>Ir a la caja</kbd>. Si la caja abierta es de otro día, ciérrala y abre la de hoy. El administrador puede reabrir una caja cerrada.</p></div>
+  <div class="peligro"><p>Para cobrar en efectivo necesitas <a href="#caja">tu caja</a> abierta. Si no, la pantalla dice «Abre tu caja antes de cobrar.» y te ofrece <kbd>Ir a tu caja</kbd>. Si tu caja abierta es de otro día, ciérrala y abre la de hoy. Una caja cerrada no se reabre: el administrador corrige con un ajuste.</p></div>
   <div class="regla"><p>El cobro de una clase particular usa el precio autorizado: no lleva descuentos ni ajustes. Un doble clic no cobra dos veces.</p></div>
 
   <h3>Registrar que la clase se realizó</h3>
@@ -4266,7 +4265,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «La piscina está cerrada en ese horario»?</summary><div><p>Hay un <a href="#dias-cierre">día de cierre</a> registrado a esa hora. El mensaje dice cuál es. Elige otra fecha u hora.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La clase debe empezar después de este momento.»?</summary><div><p>Elegiste un horario que ya pasó. Elige una hora posterior a la actual (hora de Lima).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Elige a un alumno o cliente registrado en la academia y que no esté dado de baja.»?</summary><div><p>La persona no está registrada o está dada de baja. Búscala otra vez y elige un resultado de la lista, o regístrala primero por <a href="#inscripcion">inscripción</a>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Abre la caja antes de cobrar.»?</summary><div><p>Para cobrar en efectivo la caja de hoy tiene que estar abierta. Haz clic en <kbd>Ir a la caja</kbd> y ábrela (ver <a href="#caja">Caja</a>).</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de cobrar.»?</summary><div><p>Para cobrar en efectivo tu caja de hoy tiene que estar abierta. Haz clic en <kbd>Ir a tu caja</kbd> y ábrela (ver <a href="#caja">Tu caja</a>).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El precio cambió desde que lo viste»?</summary><div><p>El precio de la clase cambió mientras tenías el cobro abierto. La pantalla te muestra el nuevo total: revísalo y vuelve a confirmar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese número de operación ya se registró»?</summary><div><p>Ese comprobante ya se usó antes. Revisa el número que escribiste; un mismo pago no se puede registrar dos veces.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La fecha de la operación no puede ser posterior a hoy ni anterior al día en que se creó la clase.»?</summary><div><p>Corrige la fecha de la operación: debe estar entre el día en que se creó la clase y hoy.</p></div></details>

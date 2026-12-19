@@ -1,4 +1,5 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): la fila `REABRIR_CAJA` de la matriz pasa a ser `AJUSTAR_CAJA` (mismo número de filas, 28). No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, DT-12 y criterio 8): la matriz pasa de 25 a 26 filas con `AJUSTAR_MONTO_COBRO` (solo ADMIN); solo cambia el conteo de la matriz.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 2 y A2, aprobado por Bryan el 05/12/2026): la matriz pasa de 26 a 28 filas con `HABILITAR_CLASES_RECUPERABLES` (solo ADMIN) y `AGENDAR_RECUPERACION` (ADMIN y SECRETARIA); solo cambia el conteo de la matriz.
 import { MATRIZ_PERMISOS, puede } from '@aquagestion/contratos';
@@ -362,10 +363,11 @@ describe('criterio 5: permisos de planes y clases', () => {
   });
 
   describe('la matriz de permisos', () => {
-    it('criterio 5: CONFIGURAR_PLANES_HORARIOS_AFORO sigue solo con ADMIN: TODO y la matriz sigue con 24 filas más REABRIR_CAJA de la 006 (DT-2)', () => {
+    it('criterio 5: CONFIGURAR_PLANES_HORARIOS_AFORO sigue solo con ADMIN: TODO y la matriz sigue con 28 filas (REABRIR_CAJA de la 006 pasó a ser AJUSTAR_CAJA en la 030)', () => {
       expect(MATRIZ_PERMISOS['CONFIGURAR_PLANES_HORARIOS_AFORO']).toEqual({ ADMIN: 'TODO' });
       // Historia 006 (DT-1): la matriz suma la fila REABRIR_CAJA (de 24 a 25); historia 007 (DT-12): suma AJUSTAR_MONTO_COBRO (de 25 a 26).
       // Historia 018a (A2): suma HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION (de 26 a 28).
+      // Historia 030 (D-39): REABRIR_CAJA se reemplaza por AJUSTAR_CAJA (la matriz sigue con 28 filas).
       expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(28);
       expect(puede('ADMIN', 'CONFIGURAR_PLANES_HORARIOS_AFORO')).toBe(true);
       for (const rol of ['SECRETARIA', 'ENTRENADOR', 'ALUMNO']) {

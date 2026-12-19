@@ -20,6 +20,7 @@ const ETIQUETA_CONCEPTO: Readonly<Record<Ticket['concepto'], string>> = {
   EGRESO_MENOR: 'Egreso menor',
   // Un ticket es de un cobro a un alumno: los egresos nunca llegan aquí, pero `ticketSchema.concepto` acepta todos los conceptos de la caja.
   PAGO_ENTRENADOR: 'Pago a entrenador',
+  AJUSTE: 'Ajuste',
 };
 
 /**

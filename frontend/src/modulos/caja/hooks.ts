@@ -46,7 +46,7 @@ export function useHoyEnLima(): string {
 }
 
 /**
- * La caja del día. Siempre se vuelve a pedir al entrar y al volver a la ventana (una página abierta pasada la medianoche no debe seguir
+ * La caja de quien pide (030, criterio 14). Siempre se vuelve a pedir al entrar y al volver a la ventana (una página abierta pasada la medianoche no debe seguir
  * mostrando la caja de ayer como la de hoy); no se reintenta.
  */
 export function useCajaActual() {
@@ -61,7 +61,7 @@ export function useCajaActual() {
 }
 
 /**
- * Las cuatro escrituras de la caja comparten la forma: antes confirman que la sesión sigue siendo la de la página (criterio 59 b de 002)
+ * Las escrituras de la caja comparten la forma: antes confirman que la sesión sigue siendo la de la página (criterio 59 b de 002)
  * y, con la respuesta, dejan la caja nueva en la consulta. Pase lo que pase, al terminar vuelven a pedir la caja: un 409 significa que lo que
  * se veía ya no es lo que hay.
  */
@@ -71,6 +71,7 @@ function useEscrituraDeCaja<Entrada, Salida>(
 ) {
   const cliente = useQueryClient();
   const claves = useClavesCaja();
+  const usuario = useUsuario();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
     mutationFn: async (entrada: Entrada) => {
@@ -79,7 +80,8 @@ function useEscrituraDeCaja<Entrada, Salida>(
     },
     onSuccess: (salida) => {
       const caja = cajaDe(salida);
-      cliente.setQueryData(claves.actual, caja);
+      // `actual` es la caja de quien pide: el cierre que hace el administrador sobre la caja de otra persona no la reemplaza (030, criterio 23).
+      if (caja.abiertaPor.id === usuario.id) cliente.setQueryData(claves.actual, caja);
       cliente.setQueryData(claves.detalle(caja.id), caja);
     },
     // El historial y el detalle también cambian con cada escritura: se vuelven a pedir cuando se abran.
@@ -100,12 +102,12 @@ export function useRegistrarEgreso() {
   return useEscrituraDeCaja(api.registrarEgreso, (respuesta) => respuesta.caja);
 }
 
-export function useCerrarCaja() {
-  return useEscrituraDeCaja(api.cerrarCaja, (caja) => caja);
+export function useRegistrarAjuste() {
+  return useEscrituraDeCaja(api.registrarAjuste, (respuesta) => respuesta.caja);
 }
 
-export function useReabrirCaja() {
-  return useEscrituraDeCaja(api.reabrirCaja, (caja) => caja);
+export function useCerrarCaja() {
+  return useEscrituraDeCaja(api.cerrarCaja, (caja) => caja);
 }
 
 /** El historial de cajas del filtro pedido (criterio 40). Siempre se vuelve a pedir al entrar; no se reintenta. */

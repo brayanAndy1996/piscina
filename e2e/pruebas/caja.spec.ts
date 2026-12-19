@@ -7,12 +7,12 @@ import {
   verificarSinDesplazamientoHorizontal,
 } from '../ayudas-caja';
 
-// Historia 006a, criterio 38: la caja del día de punta a punta. El superadmin crea una academia y su administrador; el administrador entra,
-// cambia su contraseña, abre la caja con S/ 100, registra un egreso de S/ 15.50, cierra con S/ 80 (faltante de S/ 4.50) con su
-// observación y ve el resultado; después la reabre con un motivo. Cada corrida crea su propia academia y su propio DNI: no depende de la
+// Historia 006a, criterio 38 (cambiado por la 030, D-39: la caja de cada persona y sin reapertura): la caja de punta a punta. El superadmin crea una academia y su administrador; el administrador entra,
+// cambia su contraseña, abre su caja con S/ 100, registra un egreso de S/ 15.50, cierra con S/ 80 (faltante de S/ 4.50) con su
+// observación y ve el resultado; una caja cerrada no se reabre: abre otra caja nueva. Cada corrida crea su propia academia y su propio DNI: no depende de la
 // semilla ni de lo que dejaron corridas anteriores (en la base de pruebas no hay caja de ninguna otra academia que pueda estorbar).
 
-test('el administrador abre la caja, registra un egreso, cierra con un faltante y su observación, ve el resultado y la reabre', async ({
+test('el administrador abre su caja, registra un egreso, cierra con un faltante y su observación, ve el resultado y abre otra caja (sin reapertura)', async ({
   page,
 }) => {
   const nombreCorto = `e2e-${randomBytes(4).toString('hex')}`;
@@ -26,7 +26,7 @@ test('el administrador abre la caja, registra un egreso, cierra con un faltante 
   // 1. Desde el inicio se llega a la caja, que todavía no está abierta.
   await page.getByRole('link', { name: /^Caja/ }).click();
   await expect(page).toHaveURL(/\/panel\/caja$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Caja del día' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu caja' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Abrir caja' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cerrar caja' })).toHaveCount(0);
 
@@ -86,21 +86,21 @@ test('el administrador abre la caja, registra un egreso, cierra con un faltante 
 
   await verificarSinDesplazamientoHorizontal(page);
 
-  // 6. Recargar la página muestra lo mismo: la caja del día cerrada, no una caja nueva.
+  // 6. Recargar la página muestra lo mismo: tu caja cerrada, no una caja nueva, y sin «Reabrir caja» (una caja cerrada no se reabre, D-39).
   await page.reload();
   await expect(page.getByRole('region', { name: 'Resultado del cierre' })).toContainText('Faltante de S/ 4.50');
+  await expect(page.getByRole('button', { name: /Reabrir/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Abrir otra caja' })).toBeVisible();
 
-  // 7. El administrador reabre la caja con su motivo (obligatorio) y vuelve a admitir egresos.
-  await page.getByRole('button', { name: 'Reabrir caja' }).click();
-  const reapertura = page.getByRole('dialog', { name: 'Reabrir caja' });
-  await reapertura.getByRole('button', { name: 'Reabrir caja' }).click();
-  await expect(reapertura.getByLabel('Motivo de la reapertura')).toHaveAttribute('aria-invalid', 'true');
-  await reapertura.getByLabel('Motivo de la reapertura').fill('Faltaba registrar un gasto');
-  await reapertura.getByRole('button', { name: 'Reabrir caja' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Caja reabierta. Ya admite egresos y cobros.')).toBeVisible();
+  // 7. «Abrir otra caja» empieza una caja nueva, aparte de la cerrada, que se queda como estaba.
+  await page.getByRole('button', { name: 'Abrir otra caja' }).click();
+  await page.getByLabel('Monto inicial (S/)').fill('50');
+  await page.getByRole('button', { name: 'Abrir caja' }).click();
+  await expect(page.getByText('Caja abierta con S/ 50.00.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Registrar egreso' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Registrar ajuste' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cerrar caja' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Reabrir/ })).toHaveCount(0);
 
   // Ninguna sesión se guardó en el navegador (solo vive en la cookie httpOnly).
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);

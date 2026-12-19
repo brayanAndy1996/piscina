@@ -1,4 +1,5 @@
 // spec: 002-autenticacion-roles (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): `REABRIR_CAJA` se reemplaza por `AJUSTAR_CAJA` con `ADMIN: 'TODO'` (la reapertura se eliminó); la matriz sigue con 28 filas. No se cambió nada más.
 import { describe, expect, it } from 'vitest';
 
 // Criterio 26: `MATRIZ_PERMISOS` tiene exactamente las filas, roles y alcances de la tabla "Matriz de permisos" del contrato de la
@@ -80,7 +81,7 @@ const MATRIZ_ESPERADA: Readonly<Record<string, Fila>> = {
   GESTIONAR_USUARIOS: { ADMIN: 'TODO' },
   RESTABLECER_CLAVE: { ADMIN: 'TODO', SECRETARIA: 'ALUMNOS' },
   CONFIGURAR_ACADEMIA: { ADMIN: 'TODO' },
-  REABRIR_CAJA: { ADMIN: 'TODO' },
+  AJUSTAR_CAJA: { ADMIN: 'TODO' },
   AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO' },
   HABILITAR_CLASES_RECUPERABLES: { ADMIN: 'TODO' },
   AGENDAR_RECUPERACION: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
@@ -94,7 +95,7 @@ function sinVacias(fila: Fila | undefined): Fila {
 }
 
 describe('criterio 26: matriz de permisos', () => {
-  it('criterio 26: la tabla esperada tiene las 28 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, REABRIR_CAJA de la 006, AJUSTAR_MONTO_COBRO de la 007 y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018)', () => {
+  it('criterio 26: la tabla esperada tiene las 28 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, AJUSTAR_CAJA de la 030 (que reemplaza a REABRIR_CAJA de la 006), AJUSTAR_MONTO_COBRO de la 007 y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018)', () => {
     expect(PERMISOS_ESPERADOS).toHaveLength(28);
   });
 
@@ -165,11 +166,12 @@ describe('criterio 26: matriz de permisos', () => {
     expect(sinVacias(MATRIZ_PERMISOS['CONFIGURAR_ACADEMIA'])).toStrictEqual({ ADMIN: 'TODO' });
   });
 
-  it('006, criterio 7: solo el administrador reabre un cierre de caja; la secretaria, el entrenador y el alumno no (DT-1)', async () => {
+  it('030, criterio 7: solo el administrador registra un ajuste de caja (AJUSTAR_CAJA, que reemplaza a REABRIR_CAJA); la secretaria, el entrenador y el alumno no (D-39, DT-5)', async () => {
     const { MATRIZ_PERMISOS, puede } = await cargar();
 
-    expect(ROLES.filter((rol) => puede(rol, 'REABRIR_CAJA'))).toEqual(['ADMIN']);
-    expect(sinVacias(MATRIZ_PERMISOS['REABRIR_CAJA'])).toStrictEqual({ ADMIN: 'TODO' });
+    expect(ROLES.filter((rol) => puede(rol, 'AJUSTAR_CAJA'))).toEqual(['ADMIN']);
+    expect(sinVacias(MATRIZ_PERMISOS['AJUSTAR_CAJA'])).toStrictEqual({ ADMIN: 'TODO' });
+    expect(Object.keys(MATRIZ_PERMISOS)).not.toContain('REABRIR_CAJA');
     expect(ROLES.filter((rol) => puede(rol, 'ABRIR_CERRAR_CAJA'))).toEqual(['ADMIN', 'SECRETARIA']);
   });
 

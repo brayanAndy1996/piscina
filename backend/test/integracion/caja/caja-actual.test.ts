@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 14 y «Pruebas protegidas existentes que cambian»; D-39): `GET /api/cajas/actual` es la caja de quien pide: los movimientos de la caja de la secretaria los registra ella misma (la base lo exige) y
+// las pruebas que pedían la caja de la secretaria con la sesión del administrador piden con la de ella. Lo nuevo (la caja de cada persona, nunca la de otra) está en `caja-turnos/caja-actual-propia`. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -109,7 +111,7 @@ describe('criterio 28: la caja del día', () => {
     const alumno = await crearAlumnoDeCaja(e.A.id, 'Ana María', 'Quispe Rojas');
     const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '100.00' });
     await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id, { monto: '42.00', metodo: 'EFECTIVO' });
-    await crearIngresoDePrueba(e.A.id, caja.id, e.adminA.id, alumno.id, {
+    await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id, {
       monto: '88.00',
       metodo: 'YAPE',
       concepto: 'MENSUALIDAD',
@@ -162,7 +164,11 @@ describe('criterio 28: la caja del día', () => {
     expect(ingreso?.alumno).toEqual({ id: alumno.id, nombres: 'Ana María', apellidos: 'Quispe Rojas' });
     expect(ingreso?.descripcion).toBeNull();
     expect(ingreso?.registradoPor.id).toBe(e.secretariaA.id);
-    expect(delDia.movimientos[1]?.registradoPor).toEqual({ id: e.adminA.id, nombres: 'Rosa', apellidos: 'Alvarez' });
+    expect(delDia.movimientos[1]?.registradoPor).toEqual({
+      id: e.secretariaA.id,
+      nombres: 'Lucia',
+      apellidos: 'Benites',
+    });
     expect(egreso?.alumno).toBeNull();
     expect(egreso?.descripcion).toBe('Compra de jabón');
     expect(egreso?.comprobante).toBe('Boleta 7');
@@ -202,7 +208,7 @@ describe('criterio 28: la caja del día', () => {
       cerradoEn: enLima(HOY, '09:30'),
     });
 
-    const respuesta = await actual(cookies.admin);
+    const respuesta = await actual();
 
     expect(respuesta.status, respuesta.texto).toBe(200);
     const delDia = cajaDe(respuesta);
@@ -284,8 +290,8 @@ describe('criterio 28: la caja del día', () => {
     const deA = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '11.00' });
     const deB = await crearCajaDePrueba(e.B.id, e.secretariaB.id, { monto_inicial: '22.00' });
 
-    const a = cajaDe(await actual(cookies.admin));
-    const b = cajaDe(await actual(cookies.adminB));
+    const a = cajaDe(await actual());
+    const b = cajaDe(await actual(cookies.secretariaB));
 
     expect(a.id).toBe(deA.id);
     expect(b.id).toBe(deB.id);

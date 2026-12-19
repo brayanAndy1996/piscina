@@ -17,9 +17,11 @@ import { dniDelPersonal } from './errores';
  *
  * 1. si el alumno es `CLIENTE`, que no haya ya un usuario de la academia con su DNI (409 `DNI_DEL_PERSONAL`, sin escribir nada): se decide
  *    antes de bloquear la caja, que va al final;
- * 2. `registrarIngresoEnCaja` (bloquea la caja al final): 409 `SIN_CAJA_ABIERTA` o `CAJA_DE_OTRO_DIA`;
- * 3. el siguiente `numero_ticket` de la academia (seguro con la caja bloqueada: toda confirmación pasa por ella; el índice único es el
- *    respaldo, DT-13);
+ * 2. `registrarIngresoEnCaja` (bloquea la caja de quien cobra o verifica al final): 409 `SIN_CAJA_ABIERTA` o `CAJA_DE_OTRO_DIA`;
+ * 3. el bloqueo consultivo de transacción `'ticket:' || academia_id` y, con él, el siguiente `numero_ticket` de la academia. Desde la 030 cada persona
+ *    tiene su caja, así que la caja ya no ordena las confirmaciones de la academia (antes, DT-13 de 007: toda confirmación bloqueaba la única caja
+ *    abierta): este bloqueo las ordena, sin dejar huecos en los tickets (una secuencia los dejaría al revertir). Quien lo toma ya tiene su caja y después
+ *    solo inserta: nadie toma el del ticket y luego espera una caja, así que no hay interbloqueo; el índice único es el respaldo (criterio 20 de 030);
  * 4. el pago queda `CONFIRMADO`, con `verificado_por`, `verificado_en` y su ticket: `INSERT` si es un cobro en efectivo (nace confirmado y va
  *    después de su movimiento porque el `CHECK` exige el ticket; la llave y el trigger del criterio 5 se comprueban al `COMMIT`), o `UPDATE`
  *    del pago pendiente (007b);
@@ -116,7 +118,9 @@ export async function confirmarPagoEnTransaccion(
     ahora,
   );
 
-  // 3. El siguiente número de ticket de la academia.
+  // 3. El siguiente número de ticket de la academia, con el bloqueo del ticket: va después de la caja y antes de calcular el número.
+  await tx.cliente.$executeRaw`
+    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`ticket:${tx.academiaId}`}::text, 0))`;
   const numeros = await tx.cliente.$queryRaw<{ numero: number }[]>`
     SELECT (coalesce(max(numero_ticket), 0) + 1)::int AS numero FROM pagos WHERE academia_id = ${tx.academiaId}::uuid`;
   const numeroTicket = numeros[0]?.numero ?? 1;

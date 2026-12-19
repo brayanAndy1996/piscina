@@ -1,4 +1,6 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador y la secretaria ya no ve la caja de él
+// (`GET /api/cajas/actual` es la caja de quien pide). Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type CajaDePrueba, cajaDe, crearCajaDePrueba, HOY, IP_LOCAL, leerMovimientos } from '../../utilidades/caja';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -55,9 +57,10 @@ describe('criterio 12: registrar un pago desde caja', () => {
     ctx.reloj.fijar(AHORA_PRUEBAS);
     e = await crearEscenarioDePagosEntrenadores();
     cookies = cookiesDePagos(e);
-    caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '400.00' });
-    await sembrarIngresoEnCaja(e.A.id, caja, e.secretariaA.id, '100.00', 'EFECTIVO');
-    await sembrarIngresoEnCaja(e.A.id, caja, e.secretariaA.id, '80.00', 'YAPE');
+    // El pago desde caja sale de la caja del administrador que paga (030): la abre él y los ingresos que ya tiene los registró él.
+    caja = await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '400.00' });
+    await sembrarIngresoEnCaja(e.A.id, caja, e.adminA.id, '100.00', 'EFECTIVO');
+    await sembrarIngresoEnCaja(e.A.id, caja, e.adminA.id, '80.00', 'YAPE');
   });
   afterAll(async () => {
     await ctx?.http.cerrar();
@@ -180,8 +183,8 @@ describe('criterio 12: registrar un pago desde caja', () => {
   });
 
   describe('la caja lo muestra: GET /api/cajas/actual', () => {
-    it.each(['admin', 'secretaria'] as const)(
-      'criterio 12: para la %s, el movimiento sale con concepto PAGO_ENTRENADOR, la descripción y alumno null, y el resumen sube 300.00 de egresos y baja el esperado en efectivo a 200.00 (Yape y transferencia no cambian)',
+    it.each(['admin'] as const)(
+      'criterio 12: para la %s (dueña de la caja, 030), el movimiento sale con concepto PAGO_ENTRENADOR, la descripción y alumno null, y el resumen sube 300.00 de egresos y baja el esperado en efectivo a 200.00 (Yape y transferencia no cambian)',
       async (rol) => {
         const antes = cajaDe(await ctx.http.get('/api/cajas/actual', cookies[rol]));
         expect(antes.resumen).toEqual({
@@ -218,6 +221,16 @@ describe('criterio 12: registrar un pago desde caja', () => {
         });
       },
     );
+
+    it('criterio 12 (030): la secretaria no ve ni el pago ni la caja del administrador: su caja de hoy es la suya y, sin ella, GET /api/cajas/actual responde { caja: null }', async () => {
+      expect((await pagarDesdeCaja()).status).toBe(201);
+
+      const respuesta = await ctx.http.get('/api/cajas/actual', cookies.secretaria);
+
+      expect(respuesta.status, respuesta.texto).toBe(200);
+      expect(respuesta.body).toEqual({ caja: null });
+      expect(respuesta.texto).not.toContain('PAGO_ENTRENADOR');
+    });
 
     it('criterio 12: un segundo pago desde caja es el movimiento n.º 4 y cada uno resta de lo que queda de efectivo', async () => {
       const primero = await pagarDesdeCaja({ monto: '300.00' });
@@ -317,7 +330,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       'criterio 12: %s la caja sigue siendo de hoy: 201, fechaPago y la fecha del movimiento son las de Lima, y registrado_en es ese instante',
       async (_nombre, fecha, instante, periodo) => {
         const ahora = new Date(instante);
-        const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha, monto_inicial: '500.00' });
+        const caja = await crearCajaDePrueba(e.A.id, e.adminA.id, { fecha, monto_inicial: '500.00' });
         ctx.reloj.fijar(ahora);
 
         const respuesta = await registrarPago(

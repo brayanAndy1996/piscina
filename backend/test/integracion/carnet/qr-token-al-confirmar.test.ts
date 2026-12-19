@@ -1,4 +1,5 @@
 // spec: 008-carnet-qr (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el reintento de la aprobación lo hace la secretaria dueña de la caja y, en los dos cobros simultáneos, el administrador abre su caja (cada persona cobra con la suya). Lo demás no cambia.
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, crearCajaDePrueba } from '../../utilidades/caja';
@@ -223,7 +224,7 @@ describe('el QR nace con el pago confirmado (criterios 2 y 3)', () => {
       const antes = await leerQr(esc.e.A.id, cliente.alumnoId);
       ctx.reloj.avanzar(60 * 60 * 1000);
 
-      const segunda = await aprobar(cliente.pagoId, esc.cookies.admin);
+      const segunda = await aprobar(cliente.pagoId);
 
       expect(segunda.status, segunda.texto).toBe(200);
       const despues = await leerQr(esc.e.A.id, cliente.alumnoId);
@@ -232,6 +233,7 @@ describe('el QR nace con el pago confirmado (criterios 2 y 3)', () => {
     });
 
     it('criterio 2: dos cobros simultáneos con la misma clave dejan un solo token', async () => {
+      await crearCajaDePrueba(esc.e.A.id, esc.e.adminA.id, { monto_inicial: '100.00' });
       const cliente = await sembrarCobrable(esc.e);
       const cuerpo = cuerpoCobro('42.00');
 

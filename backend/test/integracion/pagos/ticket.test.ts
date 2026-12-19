@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el administrador que cobra abre su caja de hoy (cada persona cobra con la suya). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { fijarConfiguracion } from '../../utilidades/configuracion';
@@ -92,6 +93,7 @@ describe('ticket interno del pago (criterio 26)', () => {
     });
 
     it('criterio 26: lleva quién cobró (nombres y apellidos de la secretaria o del administrador) y nunca el DNI de nadie', async () => {
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const uno = await cobrado({}, cookies.secretaria);
       const dos = await cobrado({}, cookies.admin);
 

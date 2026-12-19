@@ -30,7 +30,7 @@ interface CobroHecho {
  * `montoMostrado`: si el administrador lo cambió mientras el diálogo estaba abierto, la API responde 409 `MONTO_CAMBIO` con el total nuevo,
  * que se muestra y obliga a confirmar otra vez (nunca se cobra un monto que quien cobra no vio). La clave de idempotencia se genera al abrir
  * y no cambia entre intentos, y mientras el cobro va en camino no se envía otro: un doble clic no cobra dos veces. Sin la caja de hoy
- * abierta avisa «Abre la caja antes de cobrar» y no deja confirmar. Al terminar ofrece imprimir el ticket.
+ * abierta avisa «Abre tu caja antes de cobrar» y no deja confirmar. Al terminar ofrece imprimir el ticket.
  */
 export function DialogoCobrarEfectivo({ solicitud, alCerrar }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
@@ -149,13 +149,13 @@ export function DialogoCobrarEfectivo({ solicitud, alCerrar }: Propiedades) {
           <div className="space-y-2">
             <Alerta>
               {caja != null && caja.estado === 'ABIERTA'
-                ? `La caja abierta es del ${formatearFechaCalendario(caja.fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
+                ? `Tu caja abierta es del ${formatearFechaCalendario(caja.fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
                 : caja != null
-                  ? 'Abre la caja antes de cobrar. La caja de hoy ya se cerró: el administrador puede reabrirla.'
-                  : 'Abre la caja antes de cobrar.'}
+                  ? 'Abre tu caja antes de cobrar. Tu caja de hoy ya se cerró: abre una caja nueva para seguir cobrando.'
+                  : 'Abre tu caja antes de cobrar.'}
             </Alerta>
             <Link to="/panel/caja" className={ESTILO_BOTON.secundario}>
-              Ir a la caja
+              Ir a tu caja
             </Link>
           </div>
         ) : null}
@@ -165,7 +165,7 @@ export function DialogoCobrarEfectivo({ solicitud, alCerrar }: Propiedades) {
           <div className="space-y-2">
             <Alerta>{mensajeDeCobro(cobrar.error)}</Alerta>
             <Link to="/panel/caja" className={ESTILO_BOTON.secundario}>
-              Ir a la caja
+              Ir a tu caja
             </Link>
           </div>
         ) : null}

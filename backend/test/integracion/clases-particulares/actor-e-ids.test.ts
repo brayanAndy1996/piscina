@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el actor nuevo de cada caso abre su caja de hoy (el cobro entra a la caja de quien cobra). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conFilaRetenida } from '../../utilidades/carreras';
@@ -27,6 +28,7 @@ import {
   sembrarPersona,
   subirComprobanteDeClase,
 } from '../../utilidades/escenario-clases-particulares';
+import { crearCajaDePrueba } from '../../utilidades/caja';
 import { type RespuestaApi, sinUuid } from '../../utilidades/inscripciones';
 import {
   CLAVE_COMUN,
@@ -229,6 +231,8 @@ describe('quien escribe sigue vigente dentro de la transacción (criterio 6)', (
 
   const nuevoActor = async (rol: RolUsuario) => {
     const x = await crearUsuarioDePrueba({ academiaId: esc.e.A.id, rol, clave: CLAVE_COMUN });
+    // Cada persona cobra con su caja (030): el actor nuevo abre la suya, de hoy.
+    await crearCajaDePrueba(esc.e.A.id, x.id, { monto_inicial: '100.00' });
     return { x, cookie: cookieDeUsuario(x, AHORA_016) };
   };
 

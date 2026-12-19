@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): la aprobación entra a la caja abierta de quien aprueba, así que las que antes hacía el administrador con la caja de la secretaria las hace la secretaria dueña de la caja. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AYER, cerrarCajaDePrueba, crearCajaDePrueba, leerMovimientos } from '../../utilidades/caja';
@@ -170,7 +171,7 @@ describe('aprobar un comprobante de Yape o transferencia (criterios 47, 48 y 52)
       await abrirCajaDeHoy(e);
       const cliente = await sembrarEnVerificacion(e, { metodo: 'TRANSFERENCIA' });
 
-      const respuesta = await aprobar(cliente.pagoId, cookies.admin);
+      const respuesta = await aprobar(cliente.pagoId);
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect(pagoDe(respuesta)).toMatchObject({ metodo: 'TRANSFERENCIA', estado: 'CONFIRMADO' });
@@ -262,7 +263,7 @@ describe('aprobar un comprobante de Yape o transferencia (criterios 47, 48 y 52)
       const transferencia = await sembrarEnVerificacion(e, { metodo: 'TRANSFERENCIA' });
 
       const a = await aprobar(yape.pagoId);
-      const b = await aprobar(transferencia.pagoId, cookies.admin);
+      const b = await aprobar(transferencia.pagoId);
 
       expect([pagoDe(a).numeroTicket, pagoDe(b).numeroTicket]).toEqual([2, 3]);
     });

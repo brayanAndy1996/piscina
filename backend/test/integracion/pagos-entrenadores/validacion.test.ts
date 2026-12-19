@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { camposConError, crearCajaDePrueba, type Objeto } from '../../utilidades/caja';
@@ -50,7 +51,7 @@ describe('criterio 9: validación del cuerpo de POST /api/pagos-entrenadores', (
     e = await crearEscenarioDePagosEntrenadores();
     cookies = cookiesDePagos(e);
     // Con la caja abierta y con efectivo, un cuerpo de pago desde caja que se aceptara no fallaría por la caja.
-    await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '500.00' });
+    await crearCajaDePrueba(e.A.id, e.adminA.id, { monto_inicial: '500.00' });
   });
   afterAll(async () => {
     await ctx?.http.cerrar();

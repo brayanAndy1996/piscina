@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conFilaRetenida } from '../../utilidades/carreras';
@@ -75,7 +76,7 @@ describe('anular un pago a entrenador (criterio 18)', () => {
   const anular = (id: string, cuerpo: unknown, cookie: string = x.cookies.admin) =>
     ctx.http.post(rutaAnulacion(id), cookie, cuerpo);
   const externo = (sobre: Record<string, unknown> = {}) => sembrarPagoExterno(A(), x.e1.id, x.e.adminA.id, sobre);
-  const abrirCaja = () => crearCajaDePrueba(A(), x.e.secretariaA.id, { monto_inicial: '500.00' });
+  const abrirCaja = () => crearCajaDePrueba(A(), x.e.adminA.id, { monto_inicial: '500.00' });
   const MOTIVO = 'Monto equivocado';
 
   describe('la respuesta, la fila y la auditoría', () => {

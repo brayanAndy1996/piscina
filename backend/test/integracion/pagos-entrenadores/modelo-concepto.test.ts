@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): la lista de valores de `concepto_movimiento_caja` suma `AJUSTE` (solo de la caja). No se cambió nada más.
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -103,6 +104,7 @@ describe('criterio 1: la migración <marca>_concepto_pago_entrenador', () => {
     );
 
     expect((rows as { valor: string }[]).map((fila) => fila.valor)).toEqual([
+      'AJUSTE',
       'CLASE_PARTICULAR',
       'EGRESO_MENOR',
       'INSCRIPCION',

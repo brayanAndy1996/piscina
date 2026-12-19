@@ -72,7 +72,7 @@ function ContenidoPagos() {
       <p className="max-w-4xl text-pizarra">
         Comprobantes de Yape y transferencia que enviaron los clientes y los que registró recepción (renovaciones y
         clases particulares). Compara la imagen y el número de operación con tu Yape o tu estado de cuenta y apruébalos
-        (el ingreso entra a la caja abierta de hoy) o recházalos con un motivo. Mientras un comprobante está en
+        (el ingreso entra a tu caja abierta de hoy) o recházalos con un motivo. Mientras un comprobante está en
         revisión, su cupo sigue reservado.
       </p>
 

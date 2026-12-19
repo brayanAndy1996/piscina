@@ -1,7 +1,7 @@
 import type { ConceptoMovimiento, MovimientoCaja } from '@aquagestion/contratos';
 import { Insignia, retrasoEscalonado } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
-import { formatearHora } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearHora } from '../../lib/fechas';
 import { ETIQUETA_METODO } from './montos';
 
 const ETIQUETA_CONCEPTO: Readonly<Record<ConceptoMovimiento, string>> = {
@@ -10,6 +10,7 @@ const ETIQUETA_CONCEPTO: Readonly<Record<ConceptoMovimiento, string>> = {
   CLASE_PARTICULAR: 'Clase particular',
   EGRESO_MENOR: 'Egreso',
   PAGO_ENTRENADOR: 'Pago a entrenador',
+  AJUSTE: 'Ajuste',
 };
 
 /**
@@ -49,6 +50,12 @@ export function ListaMovimientos({ movimientos }: { movimientos: readonly Movimi
                 {movimiento.comprobante ? ` · Comprobante: ${movimiento.comprobante}` : ''} · Registró{' '}
                 {movimiento.registradoPor.nombres} {movimiento.registradoPor.apellidos}
               </p>
+              {movimiento.cajaCorregida ? (
+                <p className="break-words text-sm tabular-nums text-pizarra">
+                  Corrige la caja del {formatearFechaCalendario(movimiento.cajaCorregida.fecha)} de{' '}
+                  {movimiento.cajaCorregida.abiertaPor.nombres} {movimiento.cajaCorregida.abiertaPor.apellidos}
+                </p>
+              ) : null}
             </div>
             <div className="flex items-center gap-3">
               <Insignia color="gris">{ETIQUETA_METODO[movimiento.metodo]}</Insignia>

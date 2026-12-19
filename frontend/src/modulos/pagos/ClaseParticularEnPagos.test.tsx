@@ -160,7 +160,7 @@ describe('la bandeja con una clase particular (criterios 22 y 39)', () => {
     });
     expect(within(resultado).getByText(/Ticket N\.º 12/)).toBeInTheDocument();
     expect(
-      within(resultado).getByText(/La clase quedó pagada y el ingreso quedó en la caja de hoy/),
+      within(resultado).getByText(/La clase quedó pagada y el ingreso quedó en tu caja de hoy/),
     ).toBeInTheDocument();
     expect(within(resultado).queryByText(/Ya es alumno/)).not.toBeInTheDocument();
     expect(within(resultado).getByRole('link', { name: 'Imprimir ticket' })).toHaveAttribute(
@@ -219,7 +219,7 @@ describe('la bandeja con una clase particular (criterios 22 y 39)', () => {
       }),
     );
     const dialogo = await screen.findByRole('dialog', { name: /^Aprobar el pago: Clase particular/ });
-    expect(await within(dialogo).findByText('Abre la caja antes de aprobar el pago.')).toBeInTheDocument();
+    expect(await within(dialogo).findByText('Abre tu caja antes de aprobar el pago.')).toBeInTheDocument();
     expect(within(dialogo).getByRole('button', { name: 'Aprobar S/ 50.00' })).toBeDisabled();
   });
 });

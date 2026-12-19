@@ -1,4 +1,5 @@
 // spec: 011-panel-alumno (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): la escritura `POST /api/cajas/:p/reapertura` (eliminada) se reemplaza por `POST /api/cajas/:p/ajustes` (permiso AJUSTAR_CAJA, solo ADMIN) en el inventario de escrituras. No se cambió nada más.
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { RequestMethod } from '@nestjs/common';
@@ -42,7 +43,7 @@ const ESCRITURAS_QUE_EXISTEN_HOY = [
   'POST /api/cajas',
   'POST /api/cajas/:p/cierre',
   'POST /api/cajas/:p/egresos',
-  'POST /api/cajas/:p/reapertura',
+  'POST /api/cajas/:p/ajustes',
   'POST /api/matriculas/:p/horario',
   'POST /api/alumnos/:p/renovacion/efectivo',
   'PUT /api/alumnos/:p/renovacion/comprobante',

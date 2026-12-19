@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type AppCaja,
@@ -57,7 +58,8 @@ describe('«Mis pagos» del entrenador (criterio 20)', () => {
       nombres: 'RegistradorUnicoZq019',
       apellidos: 'ApellidoDelRegistradorZq019',
     });
-    caja = await crearCajaDePrueba(x.e.A.id, x.e.secretariaA.id, { monto_inicial: '500.00' });
+    // El pago desde caja lo registra `registrante` (el ADMIN con nombre único): la caja es la suya (cada persona opera con la suya, 030).
+    caja = await crearCajaDePrueba(x.e.A.id, registrante.id, { monto_inicial: '500.00' });
   });
   afterAll(async () => {
     await ctx?.http.cerrar();

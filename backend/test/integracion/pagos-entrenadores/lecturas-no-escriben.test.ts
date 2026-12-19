@@ -1,4 +1,5 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AppCaja, type CajaDePrueba, crearAppCaja, crearCajaDePrueba } from '../../utilidades/caja';
@@ -37,7 +38,7 @@ describe('las lecturas de pagos a entrenadores solo leen (criterio 21)', () => {
   });
   beforeEach(async () => {
     x = await prepararEscenario019(ctx);
-    caja = await crearCajaDePrueba(x.e.A.id, x.e.secretariaA.id, { monto_inicial: '500.00' });
+    caja = await crearCajaDePrueba(x.e.A.id, x.e.adminA.id, { monto_inicial: '500.00' });
     const A = x.e.A.id;
     await sembrarPagoExterno(A, x.e1.id, x.e.adminA.id, { concepto: 'Sueldo de noviembre' });
     await sembrarPagoDesdeCaja(A, x.e1.id, x.e.adminA.id, caja);

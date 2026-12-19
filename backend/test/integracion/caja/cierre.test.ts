@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 23 y 24 y «Pruebas protegidas existentes que cambian»; D-39 punto 6, P1): cada persona cierra la suya; otra secretaria sobre la caja de la secretaria responde 404 (el administrador sí puede cerrarla);
+// sin reapertura, el reintento tardío de la clave del cierre se prueba con la caja CERRADA y otra abierta después. Lo demás (el resumen, la diferencia, `CAJA_CAMBIO`, el cierre tardío, la clave) no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -35,7 +37,7 @@ import {
 import { AHORA_PRUEBAS } from '../../utilidades/usuarios';
 
 // Criterios 29, 30, 31, 32 y 34 (secuenciales) (crítico, HU-27, RN-17, RN-22, RNF-12, D3 y DT-6): el cierre de la caja.
-//  29. POST /api/cajas/{C}/cierre con { claveIdempotencia, montoDeclarado, ultimoMovimientoVisto, observacion? }, en una sola transacción, calcula el resumen
+//  29. (030: S1 cierra la suya; un ADMIN de A puede cerrar la de otra persona; otra secretaria, 404) POST /api/cajas/{C}/cierre con { claveIdempotencia, montoDeclarado, ultimoMovimientoVisto, observacion? }, en una sola transacción, calcula el resumen
 //      con los movimientos de C (después de bloquearla), crea el cierre número 1 (o el siguiente) con la foto de lo calculado (`montoInicial`, ingresos por
 //      método, egresos, esperado por método, `montoDeclarado`, `diferencia` con signo, `resultado`, `observacion`, `tardio`, `movimientosHasta`,
 //      `cerradoPor`, `cerradoEn`), pasa C a CERRADA y responde 200 con { caja } (con el cierre en `cierres`). Registra CAJA_CERRADA (entidad `caja`) con
@@ -108,13 +110,12 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
   describe('criterio 29: cerrar la caja', () => {
     it.each([
       ['la secretaria que la abrió', 'secretaria', 'Lucia', 'Benites'],
-      ['otra secretaria', 'secretaria2', 'Marta', 'Huaman'],
-      ['el administrador', 'admin', 'Rosa', 'Alvarez'],
+      ['el administrador (puede cerrar la de otra persona, P1)', 'admin', 'Rosa', 'Alvarez'],
     ] as const)(
       'criterio 29: %s cierra la caja con lo que cuadra: 200 con { caja } CERRADA y el cierre número 1 con la foto del resumen',
       async (_quien, rol, nombres, apellidos) => {
         await prepararCaja();
-        const actor = { secretaria: e.secretariaA, secretaria2: e.secretariaA2, admin: e.adminA }[rol];
+        const actor = { secretaria: e.secretariaA, admin: e.adminA }[rol];
 
         const respuesta = await cerrar(CUADRA(), cookies[rol]);
 
@@ -150,6 +151,18 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
         expect(respuesta.texto, 'el DNI nunca sale en la caja').not.toContain(actor.dni);
       },
     );
+
+    it('criterio 23 (030): otra secretaria sobre la caja de la secretaria responde 404 NO_ENCONTRADO sin escribir ni auditar', async () => {
+      await prepararCaja();
+      const antes = await estado();
+
+      const respuesta = await cerrar(CUADRA(), cookies.secretaria2);
+
+      expect(respuesta.status, respuesta.texto).toBe(404);
+      expect(codigoDe(respuesta)).toBe('NO_ENCONTRADO');
+      expect(await estado()).toEqual(antes);
+      expect(await auditorias()).toHaveLength(0);
+    });
 
     it('criterio 29: en la base queda el cierre con la foto (todos los montos) y la caja pasa a CERRADA', async () => {
       await prepararCaja();
@@ -687,20 +700,18 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
       expect(respuesta.status, respuesta.texto).toBe(200);
     });
 
-    it('criterio 34: la clave se mira antes que el estado: tras reabrir la caja, un reintento tardío de la clave del cierre responde 200 con la caja como está (abierta) y no la cierra otra vez', async () => {
+    it('criterio 34 (030): la clave se mira antes que el estado: con la caja ya CERRADA y otra caja abierta después, un reintento tardío de la clave del cierre responde 200 con la caja cerrada y no la toca', async () => {
       await prepararCaja();
       const cuerpo = CUADRA();
       expect((await cerrar(cuerpo)).status).toBe(200);
-      const reapertura = await ctx.http.post(rutaCaja(caja.id, '/reapertura'), cookies.admin, {
-        motivo: 'Se cerró por error a mediodía',
-      });
-      expect(reapertura.status, reapertura.texto).toBe(200);
+      const nueva = await ctx.http.post('/api/cajas', cookies.secretaria, cuerpoApertura());
+      expect(nueva.status, nueva.texto).toBe(201);
 
       const repetida = await cerrar(cuerpo);
 
       expect(repetida.status, repetida.texto).toBe(200);
-      expect(cajaDe(repetida).estado).toBe('ABIERTA');
-      expect((await leerCajas(e.A.id))[0]?.estado).toBe('ABIERTA');
+      expect(cajaDe(repetida)).toMatchObject({ id: caja.id, estado: 'CERRADA' });
+      expect((await leerCajas(e.A.id)).find((c) => c.id === caja.id)?.estado).toBe('CERRADA');
       expect(await leerCierres(e.A.id)).toHaveLength(1);
     });
   });

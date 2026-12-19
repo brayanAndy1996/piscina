@@ -1,6 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el administrador abre su caja del día (cada persona cobra con la suya) para que el éxito de la renovación en efectivo sea 201. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { crearCajaDePrueba } from '../../utilidades/caja';
 import { type AlumnoDeAsistencia, en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -60,6 +62,8 @@ describe('permisos de las rutas de la renovación (criterio 17)', () => {
     esc = await prepararEscenarioDeRenovacion(ctx);
     alumno = await crearAlumnoDeNoviembre(ctx, esc);
     await abrirCajaPara(esc, INSTANTES.viernes27);
+    // Cada persona cobra con su caja (030): el administrador abre la suya, del mismo día, junto a la de la secretaria.
+    await crearCajaDePrueba(esc.e.A.id, esc.e.adminA.id, { fecha: '2026-11-27', monto_inicial: '100.00' });
     galletas = en(ctx, esc, INSTANTES.viernes27);
   });
   afterAll(async () => {

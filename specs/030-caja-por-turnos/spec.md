@@ -13,7 +13,7 @@
 - **Ruta crítica:** sí. Es el punto "Caja" de `CLAUDE.md` (apertura, ingresos y egresos, cierre, ningún cobro sin caja
   abierta, un Yape entra a la caja abierta al verificarlo), más aislamiento entre academias, permisos y auditoría. La
   web y la documentación no son críticas.
-- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P4 resueltas (D-39). Pendiente de implementar.
+- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P4 resueltas (D-39). **030a implementada (19/12/2026); 030b pendiente.**
 
 ## Objetivo
 
@@ -348,7 +348,7 @@ siguen valiendo, aplicados a cada caja. Los montos viajan como texto con dos dec
 
 ### J. Semilla y documentación
 
-38. La semilla de `delfines` deja la caja abierta de la secretaria (como hoy) y una caja cerrada de hoy del
+38. La semilla de `delfines` deja la caja cerrada de la secretaria (como hoy, ninguna abierta) y una caja cerrada de hoy del
     administrador con un ajuste de ejemplo (030a). La guía de uso explica la caja por persona, el ajuste y "Cajas del
     día"; la guía local, cómo probar dos cajas a la vez; `docs/arquitectura.md` actualiza «Ningún cobro sin la caja
     abierta» y «Orden de bloqueos con la caja» (el bloqueo del ticket). _(revisor)_

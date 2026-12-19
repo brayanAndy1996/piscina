@@ -6,8 +6,8 @@ import {
   type CerrarCaja,
   cerrarCajaSchema,
   filtroHistorialCajasSchema,
-  type ReabrirCaja,
-  reabrirCajaSchema,
+  type RegistrarAjuste,
+  registrarAjusteSchema,
   type RegistrarEgreso,
   registrarEgresoSchema,
   type RespuestaCaja,
@@ -47,9 +47,10 @@ function conexionCerrada(solicitud: Request, respuesta: Response): boolean {
 }
 
 /**
- * La caja del día (spec 006a, HU-25 a HU-27). La academia sale siempre de la sesión: ninguna ruta la recibe en la dirección, la consulta o el
- * cuerpo, y los esquemas son estrictos. Abrir, cerrar y registrar egresos: administrador y secretaria (`ABRIR_CERRAR_CAJA`, sección 2.1);
- * reabrir un cierre, solo el administrador (`REABRIR_CAJA`, DT-1). El Superadmin no tiene ruta aquí (D-29).
+ * La caja de cada persona (spec 006a y 030, HU-25 a HU-27, D-39). La academia sale siempre de la sesión: ninguna ruta la recibe en la dirección, la consulta o el
+ * cuerpo, y los esquemas son estrictos. Abrir, cerrar y registrar egresos: administrador y secretaria (`ABRIR_CERRAR_CAJA`, sección 2.1), cada uno en su
+ * propia caja; registrar un ajuste que corrige una caja ya cerrada, solo el administrador (`AJUSTAR_CAJA`). Ya no hay reapertura: una caja cerrada no vuelve a
+ * abrirse y `POST /api/cajas/{id}/reapertura` no existe (404). El Superadmin no tiene ruta aquí (D-29).
  *
  * Orden de las comprobaciones (el de 002): sesión → academia activa → cambio obligatorio → permiso → cuerpo (o consulta) → operación. No hay
  * rutas para cambiar ni borrar un movimiento ni un cierre (criterio 23, PQ15): esas direcciones responden 404, igual que cualquier método que no
@@ -72,7 +73,7 @@ export class CajasController {
 
   /**
    * `GET /api/cajas?desde=&hasta=` (006b, criterio 40): el historial de cajas con el alcance del rol (`VER_REPORTES_FINANCIEROS`: el
-   * administrador todas, la secretaria las suyas y la de hoy, DR-9 y DR-13). Solo se leen `desde` y `hasta`; los demás parámetros (también
+   * administrador todas, la secretaria las que abrió o cerró, 030 criterio 30). Solo se leen `desde` y `hasta`; los demás parámetros (también
    * `?academiaId=`) se ignoran. Es una lectura: sin bloqueos, sin escritura y sin auditoría.
    */
   @Get()
@@ -85,11 +86,11 @@ export class CajasController {
     return this.historial.listar(sesion, consulta);
   }
 
-  /** Declarada antes de cualquier ruta con `:id` (`GET /api/cajas/{id}`, 006b). Los parámetros de consulta se ignoran. */
+  /** Tu caja (criterio 14 de 030). Declarada antes de cualquier ruta con `:id` (`GET /api/cajas/{id}`, 006b). Los parámetros de consulta se ignoran. */
   @Get('actual')
   @Permiso('ABRIR_CERRAR_CAJA')
   actual(@SesionActual() sesion: SesionVerificada): Promise<RespuestaCajaActual> {
-    return this.servicio.actual(sesion.usuario.academiaId);
+    return this.servicio.actual(sesion);
   }
 
   /**
@@ -231,15 +232,22 @@ export class CajasController {
     return this.servicio.cerrar(sesion, id, datos, solicitud.ip ?? null);
   }
 
-  @Post(':id/reapertura')
-  @HttpCode(200)
-  @Permiso('REABRIR_CAJA')
-  reabrir(
+  /**
+   * `POST /api/cajas/{id}/ajustes` (030, criterios 25 a 29): el administrador corrige una caja ya cerrada con un movimiento en su propia caja abierta de hoy
+   * (la `{id}`). El `id` no pasa por `IdDeRuta`: uno que no es UUID, de otra academia o de otra persona responde el mismo 404 que uno inexistente, después
+   * del permiso, del cuerpo y de `bloquearActorVigente`. 201 con el ajuste nuevo; 200 si repite la clave.
+   */
+  @Post(':id/ajustes')
+  @Permiso('AJUSTAR_CAJA')
+  async registrarAjuste(
     @SesionActual() sesion: SesionVerificada,
-    @Body(new ValidarCon(reabrirCajaSchema)) datos: ReabrirCaja,
+    @Body(new ValidarCon(registrarAjusteSchema)) datos: RegistrarAjuste,
     @Param('id') id: string,
     @Req() solicitud: Request,
-  ): Promise<RespuestaCaja> {
-    return this.servicio.reabrir(sesion, id, datos, solicitud.ip ?? null);
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<RespuestaEgreso> {
+    const { respuesta: cuerpo, creado } = await this.servicio.registrarAjuste(sesion, id, datos, solicitud.ip ?? null);
+    if (!creado) respuesta.status(200);
+    return cuerpo;
   }
 }

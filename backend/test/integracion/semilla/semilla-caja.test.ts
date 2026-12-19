@@ -8,6 +8,7 @@ import { leerUsuarios } from '../../utilidades/usuarios';
 // Spec 006, criterio 45 (verificación del revisor, prueba no protegida): la semilla deja a `delfines` con una caja de ejemplo cerrada en una
 // fecha fija pasada (2026-11-02), abierta y cerrada por la secretaria de ejemplo, con un egreso y un cierre con un sobrante pequeño y su
 // observación; ninguna caja abierta; `tiburones` sin cajas; y se puede ejecutar dos veces sin duplicar ni fallar.
+// Spec 030, criterio 38 (D-39): además, una caja cerrada de hoy de la administradora de ejemplo con un ajuste de ejemplo que corrige la de la secretaria.
 
 const TIMEOUT = 120_000;
 const VARIABLES = {
@@ -33,18 +34,18 @@ describe('semilla: caja de ejemplo (criterio 45)', () => {
       expect(resultado.estado, resultado.salida).toBe(0);
       const delfinesId = await idDe('delfines');
       const secretaria = (await leerUsuarios(delfinesId)).find((usuario) => usuario.rol === 'SECRETARIA');
-      const cajas = await leerCajas(delfinesId);
+      const cajas = (await leerCajas(delfinesId)).filter((caja) => caja.fecha === '2026-11-02');
       expect(cajas).toHaveLength(1);
       expect(cajas[0]).toMatchObject({ fecha: '2026-11-02', estado: 'CERRADA', monto_inicial: '100.00' });
       expect(cajas[0]?.abierta_por).toBe(secretaria?.id);
       expect(
-        cajas.filter((caja) => caja.estado === 'ABIERTA'),
+        (await leerCajas(delfinesId)).filter((caja) => caja.estado === 'ABIERTA'),
         'ninguna caja abierta',
       ).toHaveLength(0);
-      const movimientos = await leerMovimientos(delfinesId);
+      const movimientos = (await leerMovimientos(delfinesId)).filter((m) => m.concepto === 'EGRESO_MENOR');
       expect(movimientos).toHaveLength(1);
       expect(movimientos[0]).toMatchObject({ tipo: 'EGRESO', metodo: 'EFECTIVO', numero: 1, monto: '15.50' });
-      const cierres = await leerCierres(delfinesId);
+      const cierres = (await leerCierres(delfinesId)).filter((cierre) => cierre.caja_id === cajas[0]?.id);
       expect(cierres).toHaveLength(1);
       expect(cierres[0]).toMatchObject({
         numero: 1,
@@ -62,6 +63,38 @@ describe('semilla: caja de ejemplo (criterio 45)', () => {
   );
 
   it(
+    'delfines queda también con una caja cerrada de hoy de la administradora, con un ajuste de ejemplo que corrige la caja de la secretaria (030, criterio 38)',
+    async () => {
+      const resultado = ejecutarComando('db:semilla', VARIABLES);
+
+      expect(resultado.estado, resultado.salida).toBe(0);
+      const delfinesId = await idDe('delfines');
+      const usuarios = await leerUsuarios(delfinesId);
+      const administradora = usuarios.find((usuario) => usuario.rol === 'ADMIN');
+      const cajas = await leerCajas(delfinesId);
+      const deLaSecretaria = cajas.find((caja) => caja.fecha === '2026-11-02');
+      const deLaAdministradora = cajas.find((caja) => caja.abierta_por === administradora?.id);
+      expect(cajas).toHaveLength(2);
+      expect(deLaAdministradora).toMatchObject({ estado: 'CERRADA', monto_inicial: '50.00' });
+      expect(deLaAdministradora?.fecha, 'la fecha de hoy en Lima').toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const ajustes = (await leerMovimientos(delfinesId)).filter((m) => m.concepto === 'AJUSTE');
+      expect(ajustes).toHaveLength(1);
+      expect(ajustes[0]).toMatchObject({
+        tipo: 'INGRESO',
+        metodo: 'EFECTIVO',
+        monto: '20.00',
+        caja_id: deLaAdministradora?.id,
+        caja_corregida_id: deLaSecretaria?.id,
+        registrado_por: administradora?.id,
+      });
+      const cierre = (await leerCierres(delfinesId)).find((c) => c.caja_id === deLaAdministradora?.id);
+      expect(cierre).toMatchObject({ esperado_efectivo: '70.00', monto_declarado: '70.00', diferencia: '0.00' });
+      expect(await leerMovimientos(await idDe('tiburones'))).toHaveLength(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
     'se puede ejecutar dos veces sin duplicar ni fallar',
     async () => {
       expect(ejecutarComando('db:semilla', VARIABLES).estado).toBe(0);
@@ -69,9 +102,9 @@ describe('semilla: caja de ejemplo (criterio 45)', () => {
 
       expect(segunda.estado, segunda.salida).toBe(0);
       const delfinesId = await idDe('delfines');
-      expect(await leerCajas(delfinesId)).toHaveLength(1);
-      expect(await leerMovimientos(delfinesId)).toHaveLength(1);
-      expect(await leerCierres(delfinesId)).toHaveLength(1);
+      expect(await leerCajas(delfinesId)).toHaveLength(2);
+      expect(await leerMovimientos(delfinesId)).toHaveLength(2);
+      expect(await leerCierres(delfinesId)).toHaveLength(2);
     },
     TIMEOUT,
   );

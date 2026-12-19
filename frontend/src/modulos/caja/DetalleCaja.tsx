@@ -6,18 +6,22 @@ import { Alerta, Aviso, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../comp
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
+import { alcanceDe } from '../../lib/permisos';
 import { useAnchoDePagina } from '../panel/ancho';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { CierresDeLaCaja } from './CierresDeLaCaja';
-import { DialogoReapertura } from './DialogoReapertura';
+import { DialogoCierre } from './DialogoCierre';
 import { useDetalleCaja, useHoyEnLima } from './hooks';
 import { ListaMovimientos } from './ListaMovimientos';
 import { mensajeDeCaja } from './mensajes';
 import { ResumenCaja } from './ResumenCaja';
 
-/** `/panel/cajas/:id`: una caja del historial, de solo lectura (HU-27, criterio 41). Quien tiene `VER_REPORTES_FINANCIEROS`. */
+/**
+ * `/panel/cajas/:id`: una caja del historial, de solo lectura (HU-27, criterio 41); el administrador puede cerrar aquí la caja abierta de otra persona
+ * (030, criterio 32). Quien tiene `VER_REPORTES_FINANCIEROS`.
+ */
 export function DetalleCaja() {
   const { id = '' } = useParams();
   return (
@@ -42,29 +46,26 @@ function ContenidoDelDetalle({ id }: { id: string }) {
   const consulta = useDetalleCaja(id);
   useAlPerderSesion(consulta.error);
   const verCaja = useRecienPedida(consulta);
-  const [reabriendo, setReabriendo] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
   const [hecho, setHecho] = useState<string | null>(null);
   const [problema, setProblema] = useState<string | null>(null);
   const hoy = useHoyEnLima();
   const caja = consulta.data;
   // "De otro día" se decide con el "hoy" de Lima de esta página, no solo con lo que la API dijo al responder.
   const deOtroDia = caja !== undefined && (caja.deOtroDia || caja.fecha !== hoy);
+  // La caja abierta de otra persona: solo el administrador la cierra desde aquí (la propia se usa en «Tu caja»).
+  const esDeOtraPersona = caja !== undefined && caja.abiertaPor.id !== usuario.id;
+  // Igual que la API (`alcanceDeCajas`): sale de la matriz, no del nombre del rol. Quien ve todas las cajas y puede cerrar cajas, cierra también la de otra persona.
+  const puedeCerrarLaDeOtra =
+    puede(usuario.rol, 'ABRIR_CERRAR_CAJA') && alcanceDe(usuario.rol, 'VER_REPORTES_FINANCIEROS') === 'TODO';
 
-  const alReabrir = () => {
-    setProblema(null);
-    setHecho(
-      deOtroDia
-        ? 'Caja reabierta. Es la caja de un día anterior: solo se puede volver a contar el efectivo y cerrarla.'
-        : 'Caja reabierta. Ya admite egresos y cobros.',
-    );
-    setReabriendo(false);
-  };
   /** Un error que dejó la caja distinta de como se veía: la consulta ya se vuelve a pedir; aquí solo se explica y se cierra el diálogo. */
   const alFallar = (error: unknown) => {
     setHecho(null);
     setProblema(mensajeDeCaja(error));
-    setReabriendo(false);
+    setCerrando(false);
   };
+  const recargar = async () => (await consulta.refetch()).data ?? null;
 
   if (consulta.isError && !verCaja) {
     return (
@@ -113,17 +114,20 @@ function ContenidoDelDetalle({ id }: { id: string }) {
                   puede cerrar.
                 </Aviso>
               ) : null}
-              {puede(usuario.rol, 'ABRIR_CERRAR_CAJA') ? (
+              {esDeOtraPersona ? (
+                // El administrador cierra la caja que otra persona dejó abierta (D-39, criterio 23): el mismo diálogo de cierre.
+                puedeCerrarLaDeOtra ? (
+                  <div>
+                    <button type="button" onClick={() => setCerrando(true)} className={ESTILO_BOTON.primario}>
+                      Cerrar caja
+                    </button>
+                  </div>
+                ) : null
+              ) : puede(usuario.rol, 'ABRIR_CERRAR_CAJA') ? (
                 <Link to="/panel/caja" className={ESTILO_BOTON.primario}>
-                  Ir a la caja del día
+                  Ir a tu caja
                 </Link>
               ) : null}
-            </div>
-          ) : puede(usuario.rol, 'REABRIR_CAJA') ? (
-            <div>
-              <button type="button" onClick={() => setReabriendo(true)} className={ESTILO_BOTON.secundario}>
-                Reabrir caja
-              </button>
             </div>
           ) : null}
 
@@ -132,12 +136,16 @@ function ContenidoDelDetalle({ id }: { id: string }) {
           <h2 className="titulo-seccion">Movimientos</h2>
           <ListaMovimientos movimientos={caja.movimientos} />
 
-          {reabriendo && caja.estado === 'CERRADA' && puede(usuario.rol, 'REABRIR_CAJA') ? (
-            <DialogoReapertura
+          {cerrando && caja.estado === 'ABIERTA' && puedeCerrarLaDeOtra ? (
+            <DialogoCierre
               caja={caja}
-              deOtroDia={deOtroDia}
-              alCerrar={() => setReabriendo(false)}
-              alReabrir={alReabrir}
+              recargar={recargar}
+              alCerrar={() => setCerrando(false)}
+              alCerrarLaCaja={() => {
+                setProblema(null);
+                setHecho('Caja cerrada. Este es el resultado del cierre.');
+                setCerrando(false);
+              }}
               alFallar={alFallar}
             />
           ) : null}

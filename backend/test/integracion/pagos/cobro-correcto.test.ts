@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 15 y 20 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): cada persona cobra con su propia caja (quien cobra y no es la secretaria de la caja de la escena abre la suya) y el número del ticket lo ordena el bloqueo del ticket de la academia, no la caja. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearCajaDePrueba, leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -80,6 +81,8 @@ describe('cobro en efectivo en recepción (criterios 13 y 25)', () => {
     ] as const)(
       'criterio 13: %s cobra: 201 con { pago, solicitud } y Cache-Control: no-store',
       async (_nombre, cookie, usuario) => {
+        // Cada persona cobra con su propia caja (030): quien no es la secretaria de la caja de la escena abre la suya.
+        if (usuario !== 'secretariaA') await abrirCajaDeHoy(e, {}, e[usuario]);
         const cliente = await sembrarCobrable(e);
 
         const respuesta = await cobrar(cliente, cuerpoCobro('42.00'), cookies[cookie]);
@@ -241,6 +244,7 @@ describe('cobro en efectivo en recepción (criterios 13 y 25)', () => {
 
   describe('criterio 25: el número del ticket', () => {
     it('criterio 25: los cobros de la academia reciben 1, 2, 3… sin saltos ni repetidos', async () => {
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const numeros: number[] = [];
       for (let i = 0; i < 3; i++) {
         const cliente = await sembrarCobrable(e);
@@ -252,7 +256,7 @@ describe('cobro en efectivo en recepción (criterios 13 y 25)', () => {
       expect(numeros).toEqual([1, 2, 3]);
     });
 
-    it('criterio 25: tres cobros simultáneos de la misma academia reciben 1, 2 y 3 (la caja abierta, bloqueada al final, ordena las confirmaciones)', async () => {
+    it('criterio 25: tres cobros simultáneos de la misma academia reciben 1, 2 y 3 (desde la 030, el bloqueo del ticket de la academia ordena las confirmaciones)', async () => {
       const clientes = [await sembrarCobrable(e), await sembrarCobrable(e), await sembrarCobrable(e)];
 
       const respuestas = await Promise.all(clientes.map((c) => cobrar(c, cuerpoCobro('42.00'))));

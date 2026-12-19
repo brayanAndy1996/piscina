@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): `REABRIR_CAJA` se reemplaza por `AJUSTAR_CAJA` y la ruta de la reapertura, por la de los ajustes
+// (`POST /api/cajas/{id}/ajustes`, solo ADMIN); el egreso del ADMIN se prueba en su propia caja (cada persona usa la suya) y el cierre, en la de la secretaria (el administrador puede cerrar cualquiera). La matriz sigue con 28 filas.
 // Actualizada por la 007 (spec 007-pagos, DT-12 y criterio 8): la matriz pasa de 25 a 26 filas con `AJUSTAR_MONTO_COBRO` (solo ADMIN); solo cambia el conteo de la matriz.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 2 y A2, aprobado por Bryan el 05/12/2026): la matriz pasa de 26 a 28 filas con `HABILITAR_CLASES_RECUPERABLES` (solo ADMIN) y `AGENDAR_RECUPERACION` (ADMIN y SECRETARIA); solo cambia el conteo de la matriz.
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
@@ -8,11 +10,10 @@ import {
   ACCION_CAJA_ABIERTA,
   ACCION_CAJA_CERRADA,
   ACCION_CAJA_EGRESO,
-  ACCION_CAJA_REABIERTA,
+  ACCION_CAJA_AJUSTE,
   type AppCaja,
   AYER,
   type CajaDePrueba,
-  cerrarCajaDePrueba,
   codigoDe,
   cookiesDeCaja,
   crearAppCaja,
@@ -21,13 +22,12 @@ import {
   cuerpoApertura,
   cuerpoCierre,
   cuerpoEgreso,
-  cuerpoReapertura,
-  enLima,
   type EscenarioCaja,
   exigirRutasDeCaja,
   instantaneaDeCaja,
   rutaCaja,
 } from '../../utilidades/caja';
+import { cuerpoAjuste, crearCajaCerradaDePrueba, rutaAjusteDeCaja } from '../../utilidades/caja-turnos';
 import { cookieDeSesion } from '../../utilidades/superadmins';
 import {
   actualizarUsuario,
@@ -41,12 +41,12 @@ import {
 // Criterio 7 (crítico, sección 2.1, HU-27, D-29): dadas sesiones válidas de cada rol de A:
 //   - GET /api/cajas/actual, POST /api/cajas, POST /api/cajas/{id}/egresos y POST /api/cajas/{id}/cierre (permiso ABRIR_CERRAR_CAJA)
 //     responden a ADMIN y SECRETARIA, y 403 SIN_PERMISO a ENTRENADOR y ALUMNO;
-//   - POST /api/cajas/{id}/reapertura (permiso nuevo REABRIR_CAJA, solo ADMIN: 'TODO', DT-1) responde al ADMIN y 403 SIN_PERMISO a SECRETARIA,
+//   - POST /api/cajas/{id}/ajustes (permiso AJUSTAR_CAJA, solo ADMIN: 'TODO', desde la 030; reemplaza a la reapertura) responde al ADMIN y 403 SIN_PERMISO a SECRETARIA,
 //     ENTRENADOR y ALUMNO.
 // Ningún 403 escribe ni audita. Sin sesión, 401 NO_AUTENTICADO; con el cambio de contraseña pendiente, 403 CAMBIO_DE_CLAVE_OBLIGATORIO; con A
 // suspendida, 403 ACADEMIA_SUSPENDIDA, en el orden de comprobaciones de la 002 (sesión -> academia activa -> cambio obligatorio -> permiso ->
 // cuerpo -> operación). La cookie del Superadmin (aq_plataforma) responde 401 y el Superadmin no tiene rutas de caja (D-29). La matriz pasa
-// de 24 a 25 filas con REABRIR_CAJA (la prueba de la matriz está en packages/contratos/src/permisos.test.ts).
+// de 24 a 25 filas con REABRIR_CAJA y, desde la 030, con AJUSTAR_CAJA en su lugar (la prueba de la matriz está en packages/contratos/src/permisos.test.ts).
 // Las rutas de la 006b (historial, detalle y PDF) las prueba la 006b.
 
 type Rol = 'admin' | 'secretaria' | 'entrenador' | 'alumno';
@@ -58,7 +58,7 @@ interface RutaDelContrato {
   roles: readonly Rol[];
   exito: 200 | 201;
   /** Prepara el estado que la ruta necesita (otra caja abierta, una cerrada…) y devuelve la dirección y el cuerpo válidos. */
-  preparar: () => Promise<{ ruta: string; cuerpo?: Record<string, unknown> }>;
+  preparar: (rol?: Rol) => Promise<{ ruta: string; cuerpo?: Record<string, unknown> }>;
   /** La acción que una escritura exitosa deja en la auditoría. */
   accion?: string;
 }
@@ -67,19 +67,16 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
   let ctx: AppCaja;
   let e: EscenarioCaja;
   let cookies: ReturnType<typeof cookiesDeCaja>;
-  // Una academia admite una sola caja por día y una sola abierta a la vez (criterios 1 y 5): las cajas que preparan las rutas se crean
-  // una vez por prueba y se reutilizan cuando una prueba prepara varias rutas seguidas. Egreso y cierre comparten la caja abierta de hoy
-  // (los rechazos no la cambian) y la reapertura usa la caja cerrada de ayer (criterio 36 c).
+  // Cada persona tiene su propia caja (030): las cajas que preparan las rutas se crean una vez por prueba y se reutilizan cuando una prueba prepara varias rutas seguidas. El cierre usa la caja
+  // abierta de hoy de la secretaria (el administrador también puede cerrarla, P1); el egreso, la de quien lo hace (el administrador, la suya); el ajuste, la del administrador y una caja cerrada
+  // de la otra secretaria, que es la que corrige.
   let cajaAbiertaDeHoy: Promise<CajaDePrueba> | undefined;
-  let cajaCerradaDeAyer: Promise<CajaDePrueba> | undefined;
+  let cajaDelAdmin: Promise<CajaDePrueba> | undefined;
+  let cajaCorregida: Promise<CajaDePrueba> | undefined;
   const abiertaDeHoy = () => (cajaAbiertaDeHoy ??= crearCajaDePrueba(e.A.id, e.secretariaA.id));
-  const cerradaDeAyer = () =>
-    (cajaCerradaDeAyer ??= (async () => {
-      // Nace ya CERRADA: así no choca con la caja abierta de hoy (`cajas_una_abierta_por_academia`) si esa se creó antes.
-      const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha: AYER, estado: 'CERRADA' });
-      await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id, { cerradoEn: enLima(AYER, '18:00') });
-      return caja;
-    })());
+  const abiertaDelAdmin = () => (cajaDelAdmin ??= crearCajaDePrueba(e.A.id, e.adminA.id));
+  const corregidaDeAyer = () =>
+    (cajaCorregida ??= crearCajaCerradaDePrueba(e.A.id, e.secretariaA2.id, { fecha: AYER }));
 
   beforeAll(async () => {
     ctx = await crearAppCaja();
@@ -90,7 +87,8 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
     e = await crearEscenarioDeCaja();
     cookies = cookiesDeCaja(e);
     cajaAbiertaDeHoy = undefined;
-    cajaCerradaDeAyer = undefined;
+    cajaDelAdmin = undefined;
+    cajaCorregida = undefined;
     // Auditoría previa en A: "no audita nada" tiene que poder verse.
     await insertarAuditoria(e.A.id, 'ACCION_PREVIA_A');
   });
@@ -120,8 +118,8 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
       roles: ['admin', 'secretaria'],
       exito: 201,
       accion: ACCION_CAJA_EGRESO,
-      preparar: async () => {
-        const caja = await abiertaDeHoy();
+      preparar: async (rol) => {
+        const caja = rol === 'admin' ? await abiertaDelAdmin() : await abiertaDeHoy();
         return { ruta: rutaCaja(caja.id, '/egresos'), cuerpo: cuerpoEgreso() };
       },
     },
@@ -137,14 +135,15 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
       },
     },
     {
-      nombre: 'POST /api/cajas/{id}/reapertura',
+      nombre: 'POST /api/cajas/{id}/ajustes',
       metodo: 'post',
       roles: ['admin'],
-      exito: 200,
-      accion: ACCION_CAJA_REABIERTA,
+      exito: 201,
+      accion: ACCION_CAJA_AJUSTE,
       preparar: async () => {
-        const caja = await cerradaDeAyer();
-        return { ruta: rutaCaja(caja.id, '/reapertura'), cuerpo: cuerpoReapertura() };
+        const caja = await abiertaDelAdmin();
+        const corregida = await corregidaDeAyer();
+        return { ruta: rutaAjusteDeCaja(caja.id), cuerpo: cuerpoAjuste(corregida.id) };
       },
     },
   ];
@@ -165,8 +164,8 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
       ? ctx.http.get(preparada.ruta, cookie)
       : ctx.http.post(preparada.ruta, cookie, cuerpo === undefined ? preparada.cuerpo : cuerpo);
   /** Prepara y envía. */
-  const enviar = async (ruta: RutaDelContrato, cookie: string | undefined, cuerpo?: unknown) =>
-    enviarPreparada(ruta, await ruta.preparar(), cookie, cuerpo);
+  const enviar = async (ruta: RutaDelContrato, cookie: string | undefined, cuerpo?: unknown, rol?: Rol) =>
+    enviarPreparada(ruta, await ruta.preparar(rol), cookie, cuerpo);
 
   async function estado() {
     return {
@@ -185,7 +184,7 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
       async ({ indice, rol }) => {
         const ruta = RUTAS[indice] as RutaDelContrato;
         const pasa = ruta.roles.includes(rol);
-        const preparada = await ruta.preparar();
+        const preparada = await ruta.preparar(rol);
         const antes = await estado();
 
         const respuesta = await enviarPreparada(ruta, preparada, cookies[rol]);
@@ -207,19 +206,19 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
       async (indice) => {
         const ruta = RUTAS[indice] as RutaDelContrato;
 
-        const respuesta = await enviar(ruta, cookies.admin);
+        const respuesta = await enviar(ruta, cookies.admin, undefined, 'admin');
 
         expect(respuesta.status, `${ruta.nombre}: ${respuesta.texto}`).toBe(ruta.exito);
         expect(await leerAuditoriaDeAcademia(e.A.id, ruta.accion)).toHaveLength(1);
       },
     );
 
-    it('criterio 7: solo el ADMIN reabre: la SECRETARIA que abrió y cerró la caja recibe 403 SIN_PERMISO al reabrirla', async () => {
+    it('criterio 7: solo el ADMIN ajusta: la SECRETARIA que abrió y cerró la caja corregida recibe 403 SIN_PERMISO al registrar un ajuste, aunque la caja sea la suya', async () => {
       const caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id);
-      await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id);
+      const corregida = await crearCajaCerradaDePrueba(e.A.id, e.secretariaA2.id, { fecha: AYER });
       const antes = await estado();
 
-      const respuesta = await ctx.http.post(rutaCaja(caja.id, '/reapertura'), cookies.secretaria, cuerpoReapertura());
+      const respuesta = await ctx.http.post(rutaAjusteDeCaja(caja.id), cookies.secretaria, cuerpoAjuste(corregida.id));
 
       expect(respuesta.status).toBe(403);
       expect(codigoDe(respuesta)).toBe('SIN_PERMISO');
@@ -314,7 +313,7 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
       },
     );
 
-    it('criterio 7: el cambio pendiente se comprueba antes que el permiso: una secretaria con el cambio pendiente recibe CAMBIO_DE_CLAVE_OBLIGATORIO, también al reabrir', async () => {
+    it('criterio 7: el cambio pendiente se comprueba antes que el permiso: una secretaria con el cambio pendiente recibe CAMBIO_DE_CLAVE_OBLIGATORIO, también al ajustar', async () => {
       await actualizarUsuario(e.A.id, e.secretariaA.id, { debe_cambiar_clave: true });
 
       for (const ruta of RUTAS) {
@@ -413,8 +412,9 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
     // La fila nueva todavía no está en el tipo de la matriz: se lee como un registro de texto (falta la funcionalidad, no un error de tipos).
     const matriz = MATRIZ_PERMISOS as Readonly<Record<string, unknown>>;
 
-    it('criterio 7: REABRIR_CAJA es solo de ADMIN y ABRIR_CERRAR_CAJA de ADMIN y SECRETARIA (la API y la web leen la misma matriz)', () => {
-      expect(matriz['REABRIR_CAJA']).toEqual({ ADMIN: 'TODO' });
+    it('criterio 7: AJUSTAR_CAJA es solo de ADMIN (y REABRIR_CAJA ya no existe) y ABRIR_CERRAR_CAJA de ADMIN y SECRETARIA (la API y la web leen la misma matriz)', () => {
+      expect(matriz['AJUSTAR_CAJA']).toEqual({ ADMIN: 'TODO' });
+      expect(Object.keys(matriz)).not.toContain('REABRIR_CAJA');
       expect(matriz['ABRIR_CERRAR_CAJA']).toEqual({ ADMIN: 'TODO', SECRETARIA: 'TODO' });
       // Historia 018a (A2): la matriz suma HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION (de 26 a 28).
       expect(Object.keys(matriz)).toHaveLength(28);

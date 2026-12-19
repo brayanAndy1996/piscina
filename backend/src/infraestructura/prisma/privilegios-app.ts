@@ -123,7 +123,7 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     // Historia 010c (criterio 34): el cambio de horario borra las clases que salen (segunda excepción a «sin DELETE», junto a `apoderados`).
     { tabla: 'matricula_clases', columna: null, privilegio: 'DELETE' },
     // Historia 006 (criterio 2): las tres tablas de la caja. Nada se borra y los movimientos no cambian (sin UPDATE). En `cajas` solo
-    // cambian el estado y `actualizado_en`; en `cierres_caja`, solo los datos de la reapertura (ningún monto de un cierre cambia).
+    // cambian el estado y `actualizado_en`; en `cierres_caja`, nada (ningún monto de un cierre cambia y, desde la 030, tampoco se registra una reapertura).
     { tabla: 'cajas', columna: null, privilegio: 'SELECT' },
     { tabla: 'cajas', columna: null, privilegio: 'INSERT' },
     { tabla: 'cajas', columna: 'estado', privilegio: 'UPDATE' },
@@ -132,9 +132,7 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'movimientos_caja', columna: null, privilegio: 'INSERT' },
     { tabla: 'cierres_caja', columna: null, privilegio: 'SELECT' },
     { tabla: 'cierres_caja', columna: null, privilegio: 'INSERT' },
-    { tabla: 'cierres_caja', columna: 'reabierto_por', privilegio: 'UPDATE' },
-    { tabla: 'cierres_caja', columna: 'reabierto_en', privilegio: 'UPDATE' },
-    { tabla: 'cierres_caja', columna: 'motivo_reapertura', privilegio: 'UPDATE' },
+    // Historia 030 (criterio 1; D-39): sin UPDATE de la reapertura; las columnas se quedan con su historia, la app ya no las cambia.
     // Historia 007 (criterio 2): `pagos` (sin DELETE; solo cambian al resolverse el estado, quién y cuándo, el motivo y el ticket). La
     // confirmación pasa al alumno a `ALUMNO_ACTIVO` con su cuenta (`alumnos.estado` y `usuario_id`) y el ajuste del administrador cambia
     // `matriculas.monto_ajustado` y `motivo_ajuste`.

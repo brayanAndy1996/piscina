@@ -182,11 +182,11 @@ Trae:
 La historia 005 (la 005a y la 005b) está en [`specs/005-inscripcion-publica/`](specs/005-inscripcion-publica/spec.md). Su estado
 está en [`specs/backlog.md`](specs/backlog.md).
 
-**006a · Caja del día** está construida y unida a `main`. Trae:
+**006a · Caja del día** está construida y unida a `main`; la 030a cambió la apertura, la reapertura y el alcance (ver la 030a más abajo). Trae:
 
-- **Apertura:** la secretaria o el administrador abren la caja del día con su monto inicial, que puede ser cero. Hay una
-  caja por día y una abierta a la vez en cada academia. Si la caja de un día anterior sigue abierta, hay que cerrarla
-  antes de abrir la de hoy.
+- **Apertura:** la secretaria o el administrador abren su caja del día con su monto inicial, que puede ser cero. Desde la
+  030a, cada persona tiene su propia caja abierta: pueden estar varias abiertas en la academia, pero solo una por persona.
+  Si la caja de un día anterior sigue abierta, hay que cerrarla antes de abrir la de hoy.
 - **Egresos:** siempre en efectivo, con una descripción (de 3 a 200 caracteres), un monto y un comprobante opcional (hasta
   60 caracteres, por ejemplo «Boleta B001-123»). No pueden superar el efectivo esperado: el sistema responde 409
   `EFECTIVO_INSUFICIENTE`. Los movimientos no se editan ni se borran.
@@ -194,22 +194,25 @@ está en [`specs/backlog.md`](specs/backlog.md).
   al efectivo). Al declarar el efectivo contado, la diferencia se ve mientras se escribe, y si no cuadra, la observación es
   obligatoria. El cierre guarda una foto de lo calculado y su resultado: cuadra, sobrante o faltante. Un cierre de una caja
   de un día anterior queda marcado como «tardío».
-- **Reapertura:** solo el administrador puede reabrir una caja cerrada, con un motivo de 3 a 200 caracteres. Cada cierre
-  queda guardado, también los anteriores a la reapertura. No se puede reabrir si hay otra caja abierta.
+- **Sin reapertura (desde la 030a):** una caja cerrada no se vuelve a abrir, y la ruta de reapertura ya no existe (404).
+  Cada cierre queda guardado, también los de las cajas que se reabrieron antes de la 030a. Un error que se descubre después
+  del cierre se corrige con un ajuste del administrador (030a).
 - **Ningún movimiento en una caja cerrada ni de otro día:** la aplicación lo comprueba con la fecha de Lima, y la base de
   datos rechaza además cualquier movimiento en una caja que no esté abierta (un trigger).
-- **Auditoría:** cada apertura, egreso, cierre y reapertura queda en la auditoría de la academia, con quién, cuándo y qué.
+- **Auditoría:** cada apertura, egreso, cierre y ajuste queda en la auditoría de la academia, con quién, cuándo y qué.
   Todavía no hay pantalla para verla.
-- **Web:** `/panel/caja`, con la opción **Caja** del menú del panel, para el administrador y la secretaria. La reapertura
-  solo la ve el administrador.
-- **API:** `GET /api/cajas/actual`, `POST /api/cajas`, `POST /api/cajas/{id}/egresos`, `POST /api/cajas/{id}/cierre` y
-  `POST /api/cajas/{id}/reapertura`. Esta última usa el permiso nuevo `REABRIR_CAJA`, que solo tiene el administrador.
+- **Web:** `/panel/caja`, con la opción **Caja** del menú del panel, para el administrador y la secretaria. Muestra
+  **Tu caja**, la de quien entra.
+- **API:** `GET /api/cajas/actual`, `POST /api/cajas`, `POST /api/cajas/{id}/egresos` y `POST /api/cajas/{id}/cierre`.
+  La 030a suma `POST /api/cajas/{id}/ajustes`, solo para el administrador (`AJUSTAR_CAJA`), y quita la reapertura:
+  `POST /api/cajas/{id}/reapertura` responde 404.
 - **Interfaz para los cobros:** `registrarIngresoEnCaja`, `registrarEgresoEnCaja`, `registrarEgresoEnCajaAbierta` y `leerCajaAbierta` (en
   `backend/src/modulos/caja/`) son la forma en que la 007, la 016 y la 019 registran dinero en la caja. Los cobros en efectivo ya la usan
   desde la 007a; los de Yape y transferencia llegaron con la 007b. Sus reglas están en [`docs/arquitectura.md`](docs/arquitectura.md).
-- **Datos de ejemplo:** `delfines` tiene una caja cerrada del 2 de noviembre de 2026, con un egreso de S/ 15.50 y un
-  sobrante de S/ 0.50. `/panel/caja` solo muestra la caja de hoy, así que esa se ve en el historial (`/panel/cajas`, desde
-  la 006b). `tiburones` queda sin cajas.
+- **Datos de ejemplo:** `delfines` tiene una caja cerrada de la secretaria del 2 de noviembre de 2026, con un egreso de
+  S/ 15.50 y un sobrante de S/ 0.50. Desde la 030a, tiene también una caja cerrada de hoy del administrador con un ajuste de
+  S/ 20.00 que corrige la del 2 de noviembre. `/panel/caja` solo muestra tu caja, así que esas se ven en el historial
+  (`/panel/cajas`, desde la 006b). `tiburones` queda sin cajas.
 - **Sin paquetes ni variables nuevas.** La migración es `20261122120000_caja`.
 - **Lo que llegó después:** los cobros de la 010 y la 016, y el egreso desde caja de los
   pagos a entrenadores (019). Las verificaciones de Yape y transferencia llegaron con la 007b. El historial y el PDF llegaron con la 006b.
@@ -222,11 +225,12 @@ está en [`specs/backlog.md`](specs/backlog.md).
   secretaria. Lista las cajas entre dos fechas. Sin fechas, muestra los últimos 31 días hasta hoy, en la hora de Lima;
   el rango puede ser de como mucho 366 días. Cada caja muestra su estado, quién la abrió, los ingresos por método, los
   egresos y el último cierre (lo declarado, la diferencia y si fue tardío).
-- **Alcance:** el administrador ve todas las cajas de la academia. La secretaria ve las que abrió, las que cerró alguna
-  vez, la que está abierta y la de hoy. Lo que no le corresponde no aparece en la lista, y un enlace directo responde
-  como si la caja no existiera.
+- **Alcance:** el administrador ve todas las cajas de la academia. La secretaria ve las que abrió y las que cerró alguna
+  vez; desde la 030a, ya no ve la caja abierta ni la de hoy de otra persona. Lo que no le corresponde no aparece en la
+  lista, y un enlace directo responde como si la caja no existiera.
 - **Detalle:** `/panel/cajas/:id` muestra la caja con sus movimientos y todos sus cierres, cada uno con su reapertura si la
-  tuvo. Es de solo lectura. El administrador puede reabrir desde aquí una caja cerrada, con un motivo.
+  tuvo (solo los cierres anteriores a la 030a). Es de solo lectura, salvo que el administrador cierre desde aquí la caja
+  abierta de otra persona (030a).
 - **PDF del cierre:** un botón **Descargar PDF** por cada cierre. El PDF (A4) trae la academia, la fecha de la caja, los
   movimientos hasta el cierre, los totales, el esperado, lo declarado, la diferencia, la observación y quién cerró. Se
   arma al pedirlo y no se guarda en ningún lado. Solo muestra caracteres latinos: lo demás sale como `?` en el PDF, aunque
@@ -244,7 +248,7 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 
 **007a · Cobro en recepción y cuenta del alumno** está construida. Falta la verificación final (la suite completa, el lint, los tipos y la integración continua en Windows) y el PR para unirse a `main`. Trae:
 
-- **Cobro en efectivo** en `/panel/solicitudes`, con el botón **Cobrar en efectivo**, para el administrador y la secretaria. Exige la caja de hoy abierta: sin ella, la web dice «Abre la caja antes de cobrar» y la API responde 409 `SIN_CAJA_ABIERTA`. El cobro confirma el pago, registra su ingreso en la caja (suma al efectivo esperado), deja al alumno como `ALUMNO_ACTIVO` con su cuenta y la matrícula `VIGENTE`, todo en una sola transacción. Un doble clic no cobra dos veces.
+- **Cobro en efectivo** en `/panel/solicitudes`, con el botón **Cobrar en efectivo**, para el administrador y la secretaria. Exige tu caja abierta (la de quien cobra): sin ella, la web dice «Abre tu caja antes de cobrar» y la API responde 409 `SIN_CAJA_ABIERTA`. El cobro confirma el pago, registra su ingreso en la caja (suma al efectivo esperado), deja al alumno como `ALUMNO_ACTIVO` con su cuenta y la matrícula `VIGENTE`, todo en una sola transacción. Un doble clic no cobra dos veces.
 - **Cuenta del alumno:** su usuario y su contraseña inicial son su DNI, y el sistema le pide cambiar la contraseña al entrar. Si el DNI ya es de alguien del personal de la academia, el cobro responde 409 `DNI_DEL_PERSONAL` y no escribe nada.
 - **Total a cobrar:** sale de lo guardado en la matrícula, redondeado hacia arriba al sol entero una sola vez. Si el monto cambió mientras la persona cobra, la API responde 409 `MONTO_CAMBIO` y la web muestra el total nuevo.
 - **Ajuste del monto** (solo el administrador, con **Ajustar el monto**): un monto entero de soles y un motivo. Solo se ajusta antes de cobrar, y queda en la auditoría de la academia.
@@ -256,14 +260,14 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 - **Auditoría:** el cobro, el ajuste y las inscripciones de recepción quedan auditados. Los ids de la auditoría de la academia siguen el orden del instante en que se registraron.
 - **Datos de ejemplo:** `delfines` tiene un ajuste de monto de ejemplo en la solicitud `AQ-SM0001`. Los datos de ejemplo no se auditan.
 - **Lo que todavía no trae:** el carnet (008); las renovaciones y las mensualidades (010). La facturación SUNAT es el último módulo.
-- **Cómo probarlo en tu PC:** con `npm run dev` encendido, entra como la secretaria, abre la caja y pulsa **Solicitudes de inscripción**. El paso a paso está en la guía, en «Probar el cobro en efectivo, el ajuste y el ticket».
+- **Cómo probarlo en tu PC:** con `npm run dev` encendido, entra como la secretaria, abre tu caja y pulsa **Solicitudes de inscripción**. El paso a paso está en la guía, en «Probar el cobro en efectivo, el ajuste y el ticket».
 
 **007b · Yape y transferencia** está construida y pasó la suite completa, el E2E, el lint, el formato, los tipos y el build. Falta el PR para unirse a `main` y que pase la integración continua en Windows. Trae:
 
 - **Pagar desde el seguimiento:** cuando la solicitud está en **Pendiente de pago** o en **Pago rechazado**, el enlace de seguimiento muestra **Pagar con Yape o transferencia**, con los datos de pago de la academia y el formulario del comprobante: método, número de operación, monto (igual al total a pagar), fecha de la operación y una imagen JPG o PNG de hasta 5 MB. La consulta con código y DNI solo muestra el estado: el formulario está en el enlace de seguimiento que da la inscripción.
 - **Número de operación sin duplicados:** un número ya usado en un pago abierto del mismo método no se acepta otra vez, aunque se escriba con espacios, con ceros al inicio o en minúsculas. La web dice «Ese número de operación ya se registró».
 - **Comprobante en revisión:** mientras la academia lo revisa, el seguimiento dice **Comprobante en revisión** y el cupo sigue reservado, sin fecha de vencimiento.
-- **Bandeja «Pagos por verificar»** (`/panel/pagos`, para el administrador y la secretaria): los comprobantes pendientes, del más antiguo al más nuevo, con **Ver el comprobante**, **Aprobar** y **Rechazar**. Aprobar exige la caja de hoy abierta («Abre la caja antes de aprobar el pago»); confirma el pago, crea la cuenta del alumno si es nuevo, registra el ingreso como Yape o transferencia (no suma al efectivo) y ofrece **Imprimir ticket**. Rechazar pide un motivo de 3 a 200 caracteres, que ve el cliente en su seguimiento y en su correo; libera el cupo y no necesita caja.
+- **Bandeja «Pagos por verificar»** (`/panel/pagos`, para el administrador y la secretaria): los comprobantes pendientes, del más antiguo al más nuevo, con **Ver el comprobante**, **Aprobar** y **Rechazar**. Aprobar exige tu caja abierta («Abre tu caja antes de aprobar el pago»); confirma el pago, crea la cuenta del alumno si es nuevo, registra el ingreso como Yape o transferencia (no suma al efectivo) y ofrece **Imprimir ticket**. Rechazar pide un motivo de 3 a 200 caracteres, que ve el cliente en su seguimiento y en su correo; libera el cupo y no necesita caja.
 - **Datos de pago** en **Configuración** (grupo **Datos de pago**): número y titular del Yape; banco, número de cuenta, CCI y titular de la transferencia. Desde la 023b, también el WhatsApp de la academia para enviar comprobantes (ver la 023). Los que quedan vacíos no se muestran al cliente.
 - **Correos:** el de pago rechazado iría al alumno y, si es menor, a su apoderado, después de rechazar. Hoy está apagado (028): no sale ningún correo, y el motivo lo ve el cliente en su seguimiento.
 - **Datos de ejemplo:** `delfines` tiene un Yape pendiente de verificación para la solicitud `AQ-SM0003` (DNI `20000003`), con un comprobante de ejemplo, y datos de pago de ejemplo.
@@ -328,8 +332,8 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 
 - **La mensualidad del alumno** (`/panel/alumnos/{id}`, sección **Mensualidad**, para el administrador y la secretaria): el estado del alumno, la mensualidad del mes en curso con su plan y sus clases, y **Renovación**, con los meses que se pueden renovar. Si no hay ninguno, dice «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.».
 - **La ventana de prioridad.** En los últimos días del mes (5 por defecto; la configuración de la academia la cambia de 1 a 15), la sección dice, por ejemplo, «La renovación del mes siguiente está abierta del 26/11/2026 al 30/11/2026: el lugar de cada alumno vigente queda apartado para él hasta el día 1.». Quien tiene su mensualidad del mes en curso pagada conserva su lugar en sus clases para el mes siguiente, y el diálogo marca esas clases con **Su horario**. Si una clase no tiene lugar, dice **Llena**.
-- **Renovar** (el botón **Renovar**): el diálogo **Renovar la mensualidad** elige el **Mes a renovar**, el plan y las clases, y muestra el monto proporcional. Con **Método de pago** en **Efectivo**, el botón **Cobrar** registra la renovación en la caja abierta de hoy, y «Renovación registrada» ofrece **Imprimir ticket**. Sin caja de hoy abierta, dice «Abre la caja antes de cobrar.». Con **Yape** o **Transferencia bancaria**, recepción sube la foto del comprobante, escribe el **Número de operación**, la **Fecha de la operación** y el **Monto pagado (S/)**, y pulsa **Enviar a verificación**: la renovación queda pendiente hasta que se apruebe.
-- **La bandeja** (**Pagos por verificar**): la renovación aparece como «Renovación de diciembre de 2026», sin código de solicitud. Al aprobarla, queda vigente y su ingreso entra a la caja de hoy; al rechazarla, queda cancelada, se libera el cupo y se puede registrar otra renovación del mismo mes. En los dos casos, el alumno recibe un correo, y su apoderado también si es menor de edad, sin credenciales.
+- **Renovar** (el botón **Renovar**): el diálogo **Renovar la mensualidad** elige el **Mes a renovar**, el plan y las clases, y muestra el monto proporcional. Con **Método de pago** en **Efectivo**, el botón **Cobrar** registra la renovación en tu caja abierta, y «Renovación registrada» ofrece **Imprimir ticket**. Sin caja abierta, dice «Abre tu caja antes de cobrar.». Con **Yape** o **Transferencia bancaria**, recepción sube la foto del comprobante, escribe el **Número de operación**, la **Fecha de la operación** y el **Monto pagado (S/)**, y pulsa **Enviar a verificación**: la renovación queda pendiente hasta que se apruebe.
+- **La bandeja** (**Pagos por verificar**): la renovación aparece como «Renovación de diciembre de 2026», sin código de solicitud. Al aprobarla, queda vigente y su ingreso entra a la caja de quien la aprueba; al rechazarla, queda cancelada, se libera el cupo y se puede registrar otra renovación del mismo mes. En los dos casos, el alumno recibe un correo, y su apoderado también si es menor de edad, sin credenciales.
 - **Reglas de la renovación:** el aforo nunca se pasa, aunque dos personas tomen el último lugar a la vez. Un número de operación no se repite, aunque se escriba con espacios, ceros o mayúsculas distintas. Un alumno inactivo no renueva, y un alumno vencido que paga la mensualidad del mes en curso vuelve a estar activo.
 - **Migración:** `20261126140000_renovaciones`, un `CHECK` que impide que una renovación lleve vencimiento de reserva. No hay dependencias ni variables nuevas.
 - **Lo que todavía no trae:** el listado de estados y el cierre de mes (010b), el cambio de horario (010c), la inscripción pública al mes siguiente (010d) y los ajustes de monto (015). La deuda de la 010a (menores de la revisión y la prueba intermitente) está en `specs/backlog.md`.
@@ -425,7 +429,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 - **Gestión del administrador** (`/panel/clases-particulares`, solo para el administrador): busca a la persona por DNI o nombre (un alumno o un cliente, no una persona dada de baja), elige entrenador, fecha, hora, duración y precio en soles enteros, y guarda la clase como **Creada** o la deja **Autorizada** con **Guardar y autorizar**. Una creada se edita, se autoriza o se cancela; una autorizada se reprograma o se cancela; una pagada solo se reprograma.
 - **Choque del entrenador:** no se puede programar una clase que se cruce con otra clase particular del entrenador (no cancelada) ni con sus clases grupales activas del mismo día de la semana.
-- **Cobro en recepción:** la secretaria cobra la autorizada en efectivo, con la caja de hoy abierta, o con Yape o transferencia. El comprobante pasa por **Pagos por verificar** hasta que se aprueba o se rechaza. El ticket dice «Clase particular», y el ingreso entra a la caja de hoy.
+- **Cobro en recepción:** la secretaria cobra la autorizada en efectivo, con su caja abierta, o con Yape o transferencia. El comprobante pasa por **Pagos por verificar** hasta que se aprueba o se rechaza. El ticket dice «Clase particular», y el ingreso entra a la caja de quien cobra.
 - **Lo que la base garantiza:** solo se paga una clase autorizada, por su precio, y una clase está pagada si y solo si tiene un pago confirmado. Un pago es de una matrícula o de una clase, nunca de las dos.
 - **Una migración:** `20261201120000_clases_particulares`, con la tabla `clases_particulares`, sus restricciones, la seguridad a nivel de fila y los cambios de `pagos`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae dos clases de ejemplo, de Valeria (autorizada) y Rodrigo (creada).
 - **Lo que todavía no trae:** sin códigos de descuento (DR-7 de 015), sin devoluciones ni cancelar una pagada (DR-7), sin pago desde el enlace de seguimiento (DR-8) y sin la clase en el panel del alumno y del apoderado (DR-11). La deuda de la 016 está en `specs/backlog.md`, en la nota de la 016.
@@ -487,7 +491,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 **019 · Pagos a entrenadores** está unida a `main` (PR #37, 07/12/2026). Trae:
 
-- **Registrar un pago a un entrenador:** en **/panel/pagos-entrenadores**, el administrador registra un pago en efectivo: el entrenador, el periodo (el mes, como «noviembre 2026»), el monto, el concepto y el origen. **Desde caja** crea un egreso en la caja abierta de hoy, que aparece en su cierre. **Externo** no toca la caja, y su fecha es la que indica el administrador: hoy o una anterior, nunca futura. Si el entrenador ya tiene un pago de ese periodo, la web avisa, pero no lo impide. Un entrenador desactivado también puede recibir un pago, y la web lo marca «(inactivo)».
+- **Registrar un pago a un entrenador:** en **/panel/pagos-entrenadores**, el administrador registra un pago en efectivo: el entrenador, el periodo (el mes, como «noviembre 2026»), el monto, el concepto y el origen. **Desde caja** crea un egreso en la caja abierta de quien lo registra, que aparece en su cierre. **Externo** no toca la caja, y su fecha es la que indica el administrador: hoy o una anterior, nunca futura. Si el entrenador ya tiene un pago de ese periodo, la web avisa, pero no lo impide. Un entrenador desactivado también puede recibir un pago, y la web lo marca «(inactivo)».
 - **Anular:** con un motivo, que queda en la auditoría. El entrenador lo ve como «Anulado». Anular no devuelve el dinero a la caja: si el dinero vuelve, el cierre lo muestra como sobrante.
 - **Mis pagos:** en **/panel/mis-pagos**, el entrenador ve sus pagos en solo lectura, como «Cancelado» o «Anulado», con el periodo, la fecha, el concepto y el monto. No ve si salieron de la caja ni quién los registró.
 - **Lo que la base garantiza:** un pago desde caja no existe sin su egreso igual en la caja, y un egreso de pago no existe sin su pago. Un pago anulado no vuelve a cambiar. Ningún pago desde caja entra en una caja cerrada, de otro día, ni por más efectivo del que hay.
@@ -511,7 +515,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 - **Tokens y componentes:** los colores, la tipografía, las sombras y las animaciones de la guía de estilo están en `frontend/src/estilos.css`. Los componentes propios (botones, campos, `Modal`, `Cargando`, `Anillo`, `MontoAnimado` y otros) están en `frontend/src/componentes/`, sin librería de componentes (DR-15 de la 021). La fuente Plus Jakarta Sans viene con la propia web, sin Google Fonts.
 - **Menú por rol:** un solo menú, con tres formas: una barra inferior en el celular, un riel de íconos en tablet y un menú lateral con los textos en PC. Admin y Secretaria tienen menú largo: en el celular, la barra muestra las opciones principales y el resto va detrás del botón «Menú». Entrenador y Alumno tienen menú corto, con todas sus opciones en la barra. Las opciones de cada rol salen de la misma matriz de permisos de siempre.
-- **Inicio:** el inicio de cada rol muestra los datos de la cuenta. Desde la 021b-1, el de la secretaria y el del administrador suman el resumen de recepción: la caja de hoy, los comprobantes por verificar y las solicitudes activas, cada uno con un enlace a su pantalla. Las pantallas se abren desde el menú. Desde la 021c, el del alumno y el del entrenador suman su contenido (ver «Pantallas de la 021c»).
+- **Inicio:** el inicio de cada rol muestra los datos de la cuenta. Desde la 021b-1, el de la secretaria y el del administrador suman el resumen de recepción: tu caja, los comprobantes por verificar y las solicitudes activas, cada uno con un enlace a su pantalla. Las pantallas se abren desde el menú. Desde la 021c, el del alumno y el del entrenador suman su contenido (ver «Pantallas de la 021c»).
 - **Pantallas de la 021b:** la recepción (inicio, caja, pagos, ticket y solicitudes), los alumnos y su ficha, las mensualidades y las clases particulares ya usan los tokens y componentes de la 021a. Un cobro confirmado muestra el check, y con Tab el control enfocado queda entero a la vista, también dentro de los diálogos.
 - **Pantallas de la 021c:** los dos inicios ya tienen su contenido. El del alumno muestra el carnet con su QR, el anillo de la mensualidad, el calendario de «Mi asistencia» (con la marca de las clases autorizadas fuera de horario) y la barra de nivel; el del entrenador, «Tus clases de hoy». «Mi carnet», «Mi horario» con sus secciones, la ficha y la evaluación del entrenador, «Mis pagos» y la asistencia (cámara, resultado y «Autorizar» fuera de horario) usan los tokens y componentes de la 021a. Desde el menú del alumno se llega a «Mi asistencia» y a «Mi nivel», y en el celular, en el menú del Admin y de la Secretaria, «Menú» queda a la izquierda de «Inicio».
 - **Pantallas de la 021d:** las páginas sin sesión (`/`, la página no encontrada y los dos ingresos), `/cambiar-clave`, la inscripción, el seguimiento y la plataforma usan los tokens y componentes de la 021a. La inscripción muestra «Paso N de M», una barra que se llena y, desde 640 px, la lista de pasos; sus botones quedan pegados abajo en el celular. El seguimiento marca cada estado con un ícono en su insignia (salvo «Comprobante en revisión», que late) y un borde de color. La plataforma lista cada academia en una tarjeta con su insignia. Con Tab, el campo enfocado se lleva entero a la vista también en las páginas públicas.
@@ -597,7 +601,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** el logo no sale en los correos, en el PDF del cierre de caja, en los reportes ni en los certificados, ni en `/` ni en la plataforma del Superadmin (PQ-1 y PQ-4). Las deudas de la revisión y el hueco de las pruebas E2E están en la nota de la 022 de `specs/backlog.md`.
 - **Cómo verlo en tu PC:** sigue «Probar el logo de la academia» en la guía local; el paso a paso incluye el carnet y el ticket.
 
-**029 · Lote de ajustes de las pruebas (18/12/2026)** está terminado, pendiente de unirse a `main`; la 029 se marca ✅ al unirlo. Pasó la ronda 1 del ataque adversarial del cambio de nivel, sin fallas críticas ni altas. Trae:
+**029 · Lote de ajustes de las pruebas (18/12/2026)** está unido a `main` (PR #63, 19/12/2026). Pasó la ronda 1 del ataque adversarial del cambio de nivel, sin fallas críticas ni altas. Trae:
 
 - **Grado de estudios:** el campo opcional del formulario suma «Superior técnico» y «Universidad», entre «5.° de secundaria» y «No estudia». La ficha dice «Grado de estudios».
 - **Cambiar nivel:** el administrador y la secretaria cambian el nivel general de un alumno desde su ficha o desde el menú **Acciones** de la lista, con un motivo y auditoría. Si el plan de su mensualidad es para el nivel nuevo, puede cambiar también sus clases de ese mes, con las mismas reglas de cupo que «Cambiar horario». El entrenador no lo ve.
@@ -607,6 +611,38 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Dos migraciones:** `20261218120000_grados_superiores` y `20261218120100_contacto_emergencia_opcional`, sin tablas nuevas. Hace falta `npm ci` y `npm run db:preparar`.
 - **Lo que todavía no trae:** la reserva de prioridad de M+1 que queda apartada para un alumno que cambió de nivel (F1, media). Está en la nota de la 029 de `specs/backlog.md`.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 029» en la guía local.
+
+**030a · Caja de cada persona** está construida, en PR (pendiente de unirse a `main`; la 030 se marca ✅ al unir la 030b).
+Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
+
+- **Una caja por persona:** cada persona con permiso de caja (la secretaria o el administrador) abre **su propia caja**, con
+  su monto inicial. Pueden estar varias abiertas a la vez en la academia, pero solo una por persona, y un usuario puede abrir
+  varias el mismo día, una después de otra. Si su caja de un día anterior sigue abierta, hay que cerrarla antes de abrir otra.
+- **Tu caja:** `/panel/caja` muestra **Tu caja**, la de quien entra. Sin caja, muestra **Abrir tu caja**. Si ya cerró la de
+  hoy, muestra el resultado del cierre y **Abrir otra caja**. No hay reapertura.
+- **Cada movimiento entra a la caja de quien lo hace:** los cobros en efectivo, las aprobaciones de Yape o transferencia, los
+  egresos y los pagos a entrenadores desde caja van a la caja abierta de quien opera. Sin caja propia abierta no se cobra ni
+  se aprueba: la web dice «Abre tu caja antes de cobrar», y la API responde 409 `SIN_CAJA_ABIERTA`. La base también rechaza
+  un movimiento que no sea de quien abrió la caja.
+- **Sin reapertura:** una caja cerrada no se vuelve a abrir, ni desde la API ni desde la base. La ruta de reapertura responde
+  404 y el permiso `REABRIR_CAJA` se cambia por `AJUSTAR_CAJA`.
+- **Ajuste:** el administrador corrige un error ya cerrado con **Registrar ajuste**, en su caja abierta: entra o sale
+  efectivo, con un monto, un motivo de 3 a 200 caracteres y la caja cerrada que corrige (de los últimos 31 días). Aparece como
+  «Ajuste» en la caja y en el cierre, y queda en la auditoría como `CAJA_AJUSTE_REGISTRADO`. Un egreso no puede dejar el
+  efectivo en negativo, y un ajuste no se edita ni se borra: se corrige con otro en sentido contrario.
+- **Cerrar la caja de otra persona:** el administrador puede cerrar la caja abierta de otra persona, por ejemplo la de una
+  secretaria que se fue sin cerrarla, contando el efectivo. La secretaria solo cierra la suya.
+- **Alcance:** el administrador ve todas las cajas de la academia. La secretaria ve las que abrió y las que cerró alguna vez,
+  y no ve la caja abierta de otra persona.
+- **Dos cajas a la vez:** cada cobro entra a su caja sin tocar la de otra persona. Los dos cobros a la vez esperan un
+  instante por el número de ticket, que sigue sin saltos ni repetidos.
+- **Migraciones:** `20261219120000_concepto_ajuste` (el concepto `AJUSTE`, sola en su migración) y
+  `20261219120100_caja_por_turnos` (índices, la columna `caja_corregida_id`, los `CHECK` y los triggers). Hace falta
+  `npm run db:preparar`. `npm ci` no hace falta: no hay paquetes ni variables nuevos.
+- **Datos de ejemplo:** la semilla de `delfines` deja la caja de la secretaria del 2 de noviembre cerrada, y una caja cerrada
+  de hoy del administrador con el ajuste de S/ 20.00 que la corrige. La semilla no deja ninguna caja abierta.
+- **Lo que todavía no trae:** el resumen del día («Cajas del día») y el filtro por persona del historial, que son la 030b.
+- **Cómo probarlo en tu PC:** sigue «Probar la caja del día» y «Probar dos cajas a la vez» en la guía local.
 
 ## Cómo levantarlo en Windows
 
@@ -676,7 +712,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 | `npm run db:crear`                                                      | Crea solo el rol `aquagestion_app` y las bases que falten (lo usa `db:preparar`).                                 |
 | `npm run db:migrar`, `npm run db:migrar:pruebas`                        | Aplica las migraciones pendientes a la base de desarrollo o a la de pruebas.                                      |
 | `npm run db:migracion`                                                  | Crea una migración nueva a partir de un cambio en el esquema de Prisma.                                           |
-| `npm run db:semilla`                                                    | Crea las academias de ejemplo, el superadmin de desarrollo, los usuarios de ejemplo, el teléfono de ejemplo de `delfines`, sus planes, clases y clientes con solicitud (con un ajuste de monto de ejemplo), su caja cerrada de ejemplo, un Yape pendiente de verificación y los datos de pago de ejemplo, si no existen.              |
+| `npm run db:semilla`                                                    | Crea las academias de ejemplo, el superadmin de desarrollo, los usuarios de ejemplo, el teléfono de ejemplo de `delfines`, sus planes, clases y clientes con solicitud (con un ajuste de monto de ejemplo), su caja cerrada de ejemplo y su ajuste de caja, un Yape pendiente de verificación y los datos de pago de ejemplo, si no existen.              |
 | `npm run env:completar`                                                 | Agrega a `.env` las variables de `.env.example` que falten, sin cambiar las que ya tienes.                        |
 | `npm run plataforma:superadmin`                                         | Crea el superadmin de la plataforma o le restablece la clave, con `SUPERADMIN_CORREO`, `SUPERADMIN_NOMBRE` y `SUPERADMIN_CLAVE`. |
 | `npm run verificar:pruebas-protegidas`, `npm run verificar:sin-secretos` | Verificaciones del método y de seguridad del repositorio.                                                         |
@@ -705,7 +741,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Recuperaciones de los días de cierre (017b):** una recuperación es la sesión de reemplazo de una clase afectada por un cierre. No cuenta para «una asistencia por día» (D-33), así que cada sesión descuenta su clase. Dos sesiones que empiezan a la misma hora cuentan como una (P-1), y la clase normal solo gana si su ocurrencia está incluida en la mensualidad. Las reglas están en `docs/arquitectura.md`.
 - **Clases recuperables (018a):** el administrador habilita las clases no usadas del mes anterior de un alumno, con cuántas, hasta cuándo y por qué. La base impide habilitar más de lo no usado, y una habilitación no se edita: se anula y se hace otra. Las reglas están en `docs/arquitectura.md`.
 - **Agenda de recuperación (018b):** recepción agenda una clase recuperable en otra clase del mismo nivel con cupo, y el aforo cuenta ese día. Un cierre cancela las agendadas de su franja. Las reglas están en `docs/arquitectura.md`.
-- **Pagos a entrenadores (019):** el administrador registra cada pago en efectivo a un entrenador: desde caja, con su egreso en la caja abierta de hoy, o externo, sin tocar la caja. El entrenador ve sus pagos en solo lectura. El pago y su egreso se guardan en la misma transacción, y la base rechaza un egreso de pago sin su pago. Las reglas están en `docs/arquitectura.md`.
+- **Pagos a entrenadores (019):** el administrador registra cada pago en efectivo a un entrenador: desde caja, con su egreso en la caja abierta de quien lo registra, o externo, sin tocar la caja. El entrenador ve sus pagos en solo lectura. El pago y su egreso se guardan en la misma transacción, y la base rechaza un egreso de pago sin su pago. Las reglas están en `docs/arquitectura.md`.
 - **Asistencia en otro horario (020):** recepción puede dejar entrar a un alumno a una clase que está en curso y no es la suya, si esa clase tiene un lugar libre ese día. Es su asistencia del día: descuenta una clase del plan, se ve como «Autorizada fuera de horario» y queda en la auditoría con el motivo. Las reglas están en `docs/arquitectura.md`.
 - **Lista de alumnos y asistencia de hoy (025):** la lista y la vista por clase leen en una sola transacción de la academia, en `REPEATABLE READ`, sin escribir ni auditar. El conteo de cada clase y su vista por clase salen de la misma regla de quién ocupa cupo (`matriculas/ocupacion.ts`), así que coinciden. La asistencia de hoy del entrenador es solo de lectura y solo de sus clases. Las reglas están en `docs/arquitectura.md`.
 - **Dinero y caja:** los montos son `Decimal` en la base y en el código, y viajan como texto (`"120.00"`). Las

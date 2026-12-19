@@ -1,4 +1,6 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 3 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): los movimientos sembrados (el cobro confirmado y la aprobación de una clase particular) los registra quien abrió la caja (la base lo exige),
+// y con varias cajas abiertas se siembra en la de la secretaria. No cambia lo que comprueban las pruebas que las usan.
 // A4 aprobado por Bryan el 03/12/2026: la siembra de REALIZADA lleva su asistencia (criterio 29).
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -372,7 +374,11 @@ export async function sembrarClase(
   ];
   let pagoId: string | null = null;
   if (estado === 'PAGADA' || estado === 'REALIZADA') {
-    const caja = (await leerCajas(academiaId)).find((c) => c.estado === 'ABIERTA');
+    const abiertas = (await leerCajas(academiaId)).filter((c) => c.estado === 'ABIERTA');
+    // Con varias cajas abiertas (una por persona, 030), la de la secretaria de la academia si la hay.
+    const caja =
+      abiertas.find((c) => c.abierta_por === esc.e.secretariaA.id || c.abierta_por === esc.e.secretariaB.id) ??
+      abiertas[0];
     if (caja === undefined) throw new Error('Para sembrar una clase pagada la academia necesita una caja abierta.');
     const instante = enLima(HOY_016, '09:30');
     const confirmacion = await pasosDeConfirmacion(esc, { id, academiaId, alumnoId, precio }, caja.id, {
@@ -659,6 +665,11 @@ export function filaDePagoDeClase(
  * Las sentencias (en orden) que confirman un pago de una clase: el pago `CONFIRMADO` y su ingreso en la caja `cajaId` con el siguiente número de la caja. No cambian la clase
  * (la prueba agrega su `UPDATE` a `PAGADA` en la misma transacción). El ticket es el siguiente de la academia.
  */
+/** Quién abrió la caja `cajaId` (o `porOmision` si no se encuentra): el que registra sus movimientos. */
+async function quienAbrioLaCaja(academiaId: string, cajaId: string, porOmision: string): Promise<string> {
+  return (await leerCajas(academiaId)).find((c) => c.id === cajaId)?.abierta_por ?? porOmision;
+}
+
 export async function pasosDeConfirmacion(
   esc: Pick<Escenario016, 'e'>,
   clase: Pick<ClaseSembrada, 'id' | 'academiaId' | 'alumnoId' | 'precio'>,
@@ -666,7 +677,12 @@ export async function pasosDeConfirmacion(
   opciones: { metodo?: MetodoDePago; instante?: Date; monto?: string } = {},
 ): Promise<{ pasos: Paso[]; pagoId: string }> {
   const { e } = esc;
-  const secretariaId = clase.academiaId === e.A.id ? e.secretariaA.id : e.secretariaB.id;
+  // El movimiento lo registra quien abrió la caja (la base lo exige, 030): por omisión la secretaria de la academia.
+  const secretariaId = await quienAbrioLaCaja(
+    clase.academiaId,
+    cajaId,
+    clase.academiaId === e.A.id ? e.secretariaA.id : e.secretariaB.id,
+  );
   const metodo = opciones.metodo ?? 'EFECTIVO';
   const instante = opciones.instante ?? enLima(HOY_016, '09:30');
   const monto = opciones.monto ?? `${clase.precio}.00`;
@@ -706,7 +722,12 @@ export async function pasosDeAprobacion(
   opciones: { metodo?: MetodoDePago; instante?: Date } = {},
 ): Promise<Paso[]> {
   const { e } = esc;
-  const secretariaId = clase.academiaId === e.A.id ? e.secretariaA.id : e.secretariaB.id;
+  // El movimiento lo registra quien abrió la caja (la base lo exige, 030): por omisión la secretaria de la academia.
+  const secretariaId = await quienAbrioLaCaja(
+    clase.academiaId,
+    cajaId,
+    clase.academiaId === e.A.id ? e.secretariaA.id : e.secretariaB.id,
+  );
   const instante = opciones.instante ?? enLima(HOY_016, '09:50');
   const numero = await siguienteNumeroDeMovimiento(clase.academiaId, cajaId);
   const movimiento = filaIngresoValida(cajaId, secretariaId, clase.alumnoId, numero, {

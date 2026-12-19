@@ -1,4 +1,6 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 17 y 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el egreso y el pago desde caja son de la caja de quien los hace (el administrador que paga), así que la caja de las pruebas la abre y la
+// cierra el administrador y los ingresos sembrados los registra él. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { codigoDeErrorDeBase } from '../../../src/infraestructura/prisma';
@@ -91,7 +93,7 @@ describe('interfaz de la caja para la 019 (criterio 16)', () => {
 
   const A = () => x.e.A.id;
   const conCaja = async (sobre: Record<string, unknown> = {}): Promise<CajaDePrueba> => {
-    caja = await crearCajaDePrueba(A(), x.e.secretariaA.id, { monto_inicial: '500.00', ...sobre });
+    caja = await crearCajaDePrueba(A(), x.e.adminA.id, { monto_inicial: '500.00', ...sobre });
     return caja;
   };
   /** La caja que abrió la prueba (falla si no abrió ninguna). */
@@ -402,7 +404,7 @@ describe('interfaz de la caja para la 019 (criterio 16)', () => {
 
       it('criterio 16 b: con la caja de hoy ya cerrada lanza SIN_CAJA_ABIERTA y no escribe', async () => {
         const cerrada = await conCaja();
-        await cerrarCajaDePrueba(A(), cerrada.id, x.e.secretariaA.id);
+        await cerrarCajaDePrueba(A(), cerrada.id, x.e.adminA.id);
         const antes = await filas();
 
         const resultado = await egresarEnLaAbierta(sinCajaId(egresoDe()));
@@ -651,7 +653,7 @@ describe('interfaz de la caja para la 019 (criterio 16)', () => {
       it('criterio 16 b: los ingresos por Yape no cuentan como efectivo disponible: con S/ 100.00 de efectivo y S/ 500.00 por Yape, un egreso de "100.01" lanza EFECTIVO_INSUFICIENTE con { disponible: "100.00" }', async () => {
         await conCaja({ monto_inicial: '100.00' });
         const alumno = await crearAlumnoDeCaja(A());
-        await crearIngresoDePrueba(A(), laCaja().id, x.e.secretariaA.id, alumno.id, {
+        await crearIngresoDePrueba(A(), laCaja().id, x.e.adminA.id, alumno.id, {
           metodo: 'YAPE',
           monto: '500.00',
         });
@@ -674,7 +676,7 @@ describe('interfaz de la caja para la 019 (criterio 16)', () => {
       const baseDatos = await ctx.baseDatos();
       for (const concepto of ['PAGO_ENTRENADOR', 'EGRESO_MENOR']) {
         const ingreso = {
-          ...ingresoDeEjemplo(alumno.id, x.e.secretariaA.id),
+          ...ingresoDeEjemplo(alumno.id, x.e.adminA.id),
           concepto,
         } as unknown as IngresoEnCajaPrueba;
 
@@ -688,7 +690,7 @@ describe('interfaz de la caja para la 019 (criterio 16)', () => {
   // -------------------------------------------------------------------------------------------------------------------
   describe('d) la ruta de egresos sigue creando solo EGRESO_MENOR', () => {
     const egresoPorLaRuta = (cuerpo: Record<string, unknown>) =>
-      ctx.http.post(rutaCaja(laCaja().id, '/egresos'), x.cookies.secretaria, cuerpo);
+      ctx.http.post(rutaCaja(laCaja().id, '/egresos'), x.cookies.admin, cuerpo);
 
     it.each(['PAGO_ENTRENADOR', 'EGRESO_MENOR'])(
       'criterio 16 d: un cuerpo con concepto "%s" responde 400 SOLICITUD_INVALIDA sin escribir ni auditar',

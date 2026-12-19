@@ -307,7 +307,8 @@ npm run dev
 ```
 
 - `npm run db:preparar` aplica la migración de la caja (`20261122120000_caja`), que crea sus tres tablas, y ejecuta la
-  semilla, que agrega a `delfines` una caja cerrada de ejemplo. Si esa caja ya existe, no agrega nada, así que puedes
+  semilla, que agrega a `delfines` una caja cerrada de ejemplo (la de la secretaria; desde la 030a, también la del administrador,
+  ver «Después de traer la historia 030a»). Si esa caja ya existe, no agrega nada, así que puedes
   repetirlo.
 - La 006a no trae paquetes ni variables nuevas: `npm ci` y `npm run env:completar` no hacen falta.
 - Si `npm run db:preparar` se detiene, lee el mensaje que muestra y vuelve a ejecutarlo.
@@ -628,7 +629,7 @@ Para probarlo, con `npm run dev` encendido. Los datos de ejemplo son del mes en 
 1. Entra como el administrador (`10000001`) en http://localhost:5173/a/delfines/ingresar y pulsa **Clases y horarios**. Busca la clase de Básico de los lunes de 18:00 a 19:00 (la de Mario Castro Vega) y pulsa **Ver alumnos (N)**. Con la semilla recién hecha, N es 2: **Mendoza Salas, Valeria Andrea** (`AQ-SM0001`) y **Quispe Rojas, Mateo** (`AQ-SM0003`, con su Yape pendiente). Las dos salen con **Inscripción nueva** y **Pago pendiente**, y sin el menú **Acciones**.
 2. Pulsa **Mes siguiente**. Con los datos de ejemplo, esa clase no tiene a nadie el mes que viene: dice «Esta clase no tiene alumnos en este mes.».
 3. Entra como la secretaria (`10000002`) y pulsa **Alumnos y carnets** (la pantalla se titula **Alumnos**). En **Clase**, elige «Lunes 18:00 a 19:00 · Básico»: sale la misma lista, con el título de la clase arriba. **Quitar filtros** no quita la clase; para volver a la lista de todos, elige **Todas**.
-4. Una inscripción nueva no tiene menú ni enlace a su ficha. **Ver en Solicitudes** lleva a **Solicitudes de inscripción**, donde está el Yape de `AQ-SM0003` (ver «Probar el pago con Yape o transferencia»). Si lo apruebas con la caja de hoy abierta, Mateo pasa a ser alumno: su fila gana el menú **Acciones** y deja de tener **Inscripción nueva** y **Pago pendiente**.
+4. Una inscripción nueva no tiene menú ni enlace a su ficha. **Ver en Solicitudes** lleva a **Solicitudes de inscripción**, donde está el Yape de `AQ-SM0003` (ver «Probar el pago con Yape o transferencia»). Si lo apruebas con tu caja abierta, Mateo pasa a ser alumno: su fila gana el menú **Acciones** y deja de tener **Inscripción nueva** y **Pago pendiente**.
 5. Entra como Mario (`10000003`) y pulsa **Mi horario**. Si hoy es lunes, miércoles o viernes, verás **Asistencia de hoy** encima de la lista de tus clases. Con la semilla tal como viene, los clientes todavía no son alumnos para su horario, así que la clase dice «Esta clase no tiene alumnos este mes.».
 6. Para ver una marca, hace falta un alumno vigente de la clase que haya marcado durante la clase: cobra en efectivo `AQ-SM0001` (ver «Probar el carnet y el QR», pasos 1 y 2) o aprueba el Yape del paso 4, y la secretaria registra su asistencia dentro del horario de la clase (ver «Probar la asistencia»). Después, como Mario, pulsa **Actualizar** en **Asistencia de hoy**: verás **Puntual · HH:MM** o **Tarde · HH:MM**, con la hora de llegada. Un alumno sin marca dice **Sin registro**; si la clase ya terminó y no marcó, la falta aparece cuando el sistema la registra.
 7. Cambia de pestaña y vuelve a **Mi horario**: la asistencia se vuelve a pedir sola. Si no llega, verás el aviso «No pudimos cargar la asistencia de hoy.» y las listas se ven como siempre.
@@ -669,6 +670,21 @@ Para probarlo, con `npm run dev` encendido:
 2. El cambio de nivel desde la ficha y desde la lista: sigue «Probar el cambio de nivel».
 3. La recomendación que ya no se puede aprobar: sigue «Probar las evaluaciones», en «Otros casos».
 4. «No registrado»: inscribe a un alumno sin llenar el contacto de emergencia (paso 2 de «Probar la inscripción pública»), cóbrale la inscripción en efectivo (ver «Probar el cobro en efectivo, el ajuste y el ticket») y abre su ficha desde **Alumnos y carnets**. En **Datos médicos**, el contacto de emergencia dice «No registrado».
+
+## Después de traer la historia 030a
+
+La 030a cambia la caja de la 006a: cada persona abre su propia caja, la reapertura desaparece y el administrador corrige con
+un ajuste. Tiene dos migraciones nuevas: `20261219120000_concepto_ajuste` (el concepto `AJUSTE`) y
+`20261219120100_caja_por_turnos` (la caja de cada persona y sin reapertura).
+
+- Antes de actualizar, cierra la caja abierta que haya, si la hay. Después de la 030a, cada persona cobra con su propia caja,
+  y una caja abierta de antes mezclaría los movimientos de varias personas hasta su cierre.
+- Con la base de desarrollo encendida, ejecuta `npm run db:preparar`. Aplica las dos migraciones a las dos bases y después
+  corre la semilla.
+- `npm ci` no hace falta: no hay paquetes nuevos ni variables nuevas en el `.env`.
+- La semilla agrega a `delfines` una caja cerrada de hoy del administrador, con un ajuste de S/ 20.00 que corrige la caja de
+  la secretaria del 2 de noviembre de 2026. Repetir la semilla no duplica nada, y no deja ninguna caja abierta.
+- Para probar la caja nueva, sigue "Probar la caja del día" y "Probar dos cajas a la vez".
 
 ## Entrar a la plataforma y crear una academia de prueba
 
@@ -771,7 +787,8 @@ La contraseña inicial de cada uno es su DNI, y debe cambiarla al entrar. El DNI
 `delfines` también tiene un teléfono de ejemplo, `+51 999 000 111`, que se ve en **Configuración** (ver "Probar la
 configuración de la academia"). Además tiene un segundo entrenador (Paula Fuentes Ibarra), dos planes y ocho clases de
 ejemplo (ver "Probar planes y clases"), y tres clientes con una solicitud de inscripción (ver "Probar la inscripción pública"). Además tiene una caja cerrada de
-ejemplo del 2 de noviembre de 2026 (ver "Probar la caja del día"). Además, la solicitud `AQ-SM0001` tiene un ajuste de monto de ejemplo (ver "Probar el cobro en efectivo, el ajuste y el ticket").
+ejemplo del 2 de noviembre de 2026, de la secretaria, y una caja cerrada de hoy del administrador con un ajuste de S/ 20.00
+que la corrige (ver "Probar la caja del día"). Además, la solicitud `AQ-SM0001` tiene un ajuste de monto de ejemplo (ver "Probar el cobro en efectivo, el ajuste y el ticket").
 
 Lo que ves en `/panel` depende del rol:
 
@@ -1080,18 +1097,20 @@ La variable `CORREO_PROVEEDOR` de tu `.env` dice si la instalación manda correo
 
 ## Probar la caja del día
 
-La caja del día (historia 006a) la usan el administrador y la secretaria. Con `npm run dev` encendido:
+Cada persona con permiso de caja (la secretaria y el administrador) abre y cierra **su propia caja** (historia 006a, cambiada
+por la 030a). Con `npm run dev` encendido:
 
 1. Abre **http://localhost:5173/a/delfines/ingresar** y entra como la secretaria (`10000002`) o como el administrador
    (`10000001`), de la tabla de "Entrar como usuario de una academia".
-2. En el menú del panel, pulsa **Caja** (`/panel/caja`). La página muestra la caja de hoy, o la que siga abierta de un
-   día anterior, y lo que ves depende de su estado:
-   - **Sin caja de hoy:** el formulario **Abrir caja**. Escribe el **Monto inicial (S/)**, el efectivo con el que empiezas
-     el día. Puede ser 0.
-   - **Caja de hoy abierta:** el resumen, la lista de movimientos y los botones **Registrar egreso** y **Cerrar caja**.
-   - **Caja de hoy cerrada:** el resultado del cierre (esperado, contado, diferencia y observación). El administrador ve
-     **Reabrir caja**. La secretaria ve el aviso de pedirle al administrador que la reabra.
-   - **Caja de un día anterior abierta:** un aviso para cerrarla. Mientras siga abierta no admite egresos ni cobros, y
+2. En el menú del panel, pulsa **Caja** (`/panel/caja`). La página se titula **Tu caja** y muestra la caja de quien entra.
+   Lo que ves depende de su estado:
+   - **Sin caja abierta:** el formulario **Abrir tu caja**. Escribe el **Monto inicial (S/)**, el efectivo con el que
+     empiezas el día. Puede ser 0.
+   - **Tu caja de hoy abierta:** el resumen, la lista de movimientos y los botones **Registrar egreso** y **Cerrar caja**.
+     El administrador ve además **Registrar ajuste**.
+   - **Tu caja de hoy cerrada:** el resultado del cierre (esperado, contado, diferencia y observación) y el botón **Abrir
+     otra caja**. Una caja cerrada no se vuelve a abrir: para seguir cobrando, abre otra.
+   - **Tu caja de un día anterior abierta:** un aviso para cerrarla. Mientras siga abierta no admite egresos ni cobros, y
      solo aparece **Cerrar caja**. Antes de abrir la de hoy, hay que cerrarla.
 3. Para registrar un **egreso**, pulsa **Registrar egreso** y completa la **Descripción** (de 3 a 200 caracteres), el
    **Monto (S/)** y, si quieres, el **Comprobante (opcional)**, por ejemplo `Boleta B001-123`. Un egreso sale siempre del
@@ -1100,24 +1119,55 @@ La caja del día (historia 006a) la usan el administrador y la secretaria. Con `
 4. Para **cerrar la caja**, pulsa **Cerrar caja**. Antes de contar, el diálogo muestra el **Efectivo esperado en el cajón**
    y el esperado de Yape y de transferencia, que no suman al efectivo. Escribe el **Efectivo contado (S/)**: la diferencia
    aparece mientras escribes. Si no cuadra, la **Observación (obligatoria)** es obligatoria (de 3 a 500 caracteres). Pulsa
-   **Cerrar caja** para confirmar. Si entró un movimiento mientras el diálogo estaba abierto, la página lo avisa ("Entró
-   un movimiento nuevo: revisa el conteo.") y vuelve a cargar la caja antes de cerrar.
-5. Para **reabrir** la caja de hoy (solo el administrador): con la caja cerrada, pulsa **Reabrir caja**, escribe el motivo
-   (de 3 a 200 caracteres) y confirma. La caja vuelve a estar abierta, con sus movimientos y los cierres anteriores, para
-   que puedas volver a contar y cerrar. No puede haber otra caja abierta.
+   **Cerrar caja** para confirmar. Si entró un movimiento mientras el diálogo estaba abierto, la página lo avisa ("Entró un
+   movimiento nuevo: revisa el conteo.") y vuelve a cargar la caja antes de cerrar.
+5. Para **corregir un error de una caja ya cerrada** (solo el administrador): una caja cerrada no se reabre. Con tu caja de
+   hoy abierta, pulsa **Registrar ajuste** y elige **Entra dinero** (apareció efectivo que no se había registrado) o **Sale
+   dinero** (faltó efectivo o se registró de más). Escribe el **Monto (S/)**, elige la **Caja que corriges** (una caja
+   cerrada de los últimos 31 días, con su fecha y su persona) y escribe el motivo (de 3 a 200 caracteres). El ajuste aparece
+   en tu caja como «Ajuste», con su motivo y la caja que corrige; la caja corregida no cambia. Un egreso que dejaría el
+   efectivo en negativo se rechaza, y el sistema dice cuánto hay disponible.
+6. Para **cerrar la caja de otra persona** (solo el administrador), abre el detalle de su caja abierta desde **Historial de
+   caja** (`/panel/cajas`) y pulsa **Cerrar caja**. Cuenta el efectivo como en el paso 4.
 
 Un ejemplo para probar un faltante: abre la caja con **S/ 100.00**, registra un egreso de **S/ 15.50** (por ejemplo,
 "Compra de útiles de limpieza") y cierra con **S/ 80.00** contados. El esperado es S/ 84.50, así que faltan **S/ 4.50**.
 Escribe una observación y confirma: el resultado del cierre queda como **Faltante de S/ 4.50**.
 
-Cada apertura, egreso, cierre y reapertura queda en la auditoría de la academia. La pantalla de auditoría llega en la
-Fase 3.
+Cada apertura, egreso, cierre y ajuste queda en la auditoría de la academia. La pantalla de auditoría llega en la Fase 3.
 
-La caja de ejemplo de `delfines` (2 de noviembre de 2026) no aparece en **Caja**: la pantalla solo muestra la caja de hoy o
-la que siga abierta. Su historial y su PDF están en «Probar el historial y el PDF del cierre». Desde la 007a, los cobros en efectivo entran a esta caja como ingresos y suman al efectivo esperado (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Los de Yape y transferencia entran a la caja al aprobarlos desde «Pagos por verificar» (ver "Probar el pago con Yape o transferencia").
+La caja de ejemplo de `delfines` (2 de noviembre de 2026) es de la secretaria: no aparece en **Caja**, que solo muestra tu
+caja de hoy o la que tengas abierta. Su historial y su PDF están en «Probar el historial y el PDF del cierre». La semilla
+también deja una caja cerrada de hoy del administrador, con un ajuste de S/ 20.00 que corrige la de la secretaria. Desde la
+007a, los cobros en efectivo entran a **tu caja** como ingresos y suman al efectivo esperado (ver "Probar el cobro en
+efectivo, el ajuste y el ticket"). Los de Yape y transferencia entran a la caja de quien los aprueba, al aprobarlos desde
+«Pagos por verificar» (ver "Probar el pago con Yape o transferencia").
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. La prueba
 de navegador de la caja corre con `npm run e2e`.
+
+## Probar dos cajas a la vez
+
+Varias personas pueden tener su caja abierta al mismo tiempo, por ejemplo en dos turnos que se superponen. Para verlo a mano
+necesitas dos sesiones: dos navegadores (por ejemplo, Chrome y Edge), o una ventana de incógnito además de la normal. Con
+`npm run dev` encendido:
+
+1. En la primera sesión, entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y abre
+   **Caja**. Como la semilla no deja su caja abierta, pulsa **Abrir tu caja** con S/ 100.00.
+2. En la segunda sesión, entra como el administrador (`10000001`) y abre **Caja**. La semilla deja su caja de hoy cerrada:
+   pulsa **Abrir otra caja** y ábrela con S/ 50.00 (si no tienes ninguna caja de hoy, pulsa **Abrir tu caja**). Las dos cajas
+   están abiertas a la vez, y cada sesión ve solo la suya.
+3. Desde la sesión de la secretaria, cobra en efectivo la inscripción de **AQ-SM0001** (ver "Probar el cobro en efectivo, el
+   ajuste y el ticket"). El ingreso entra a su caja: en la sesión del administrador, **Caja** no cambia.
+4. Desde la sesión de la secretaria, pulsa **Cerrar caja** y cuenta el efectivo. Su cierre incluye solo lo que cobró ella.
+5. Desde la sesión del administrador, abre **Caja** y pulsa **Registrar ajuste**: elige **Entra dinero**, escribe S/ 20.00 y
+   un motivo (por ejemplo, «Sobre de efectivo no registrado»), y elige como **Caja que corriges** la caja de hoy de la
+   secretaria, ya cerrada. El ajuste aparece en la caja del administrador como «Ajuste», y la de la secretaria no cambia.
+6. En la sesión de la secretaria, **Caja** dice que su caja de hoy ya está cerrada y no se reabre. Para seguir cobrando,
+   pulsa **Abrir otra caja**.
+
+Si una persona sin caja abierta intenta cobrar, la web le pide abrirla («Abre tu caja antes de cobrar.») y no confirma nada.
+La prueba de navegador de dos cajas corre con `npm run e2e`.
 
 ## Probar el historial y el PDF del cierre
 
@@ -1143,10 +1193,11 @@ El historial de caja (historia 006b) lo usan el administrador y la secretaria. C
    - el egreso de las 10:30, y los totales: el esperado en efectivo de **S/ 84.50**, lo declarado de **S/ 85.00** y la
      diferencia de **S/ 0.50 (Sobrante)**;
    - la observación, y quién cerró la caja, el 02/11/2026 a las 18:00.
-7. Si entras como la **secretaria**, solo ves las cajas que abriste o cerraste, la abierta y la de hoy. La caja de ejemplo
-   sí la ves, porque la abrió y la cerró ella. Un enlace a una caja que no te corresponde muestra "No se encontró la caja".
-8. Como **administrador**, en el detalle de una caja cerrada puedes pulsar **Reabrir caja** y escribir el motivo. Si
-   pruebas esto con la caja de ejemplo, vuelve a contar el efectivo y a cerrarla al terminar: la semilla no la restaura.
+7. Si entras como la **secretaria**, solo ves las cajas que abriste o cerraste. La caja de ejemplo sí la ves, porque la
+   abrió y la cerró ella; la caja de hoy del administrador no aparece. Un enlace a una caja que no te corresponde muestra "No se encontró la caja".
+8. Como **administrador**, en el detalle de la caja abierta de otra persona puedes pulsar **Cerrar caja** y contar el
+   efectivo (por ejemplo, la de una secretaria que se fue sin cerrarla). Una caja cerrada no se reabre: para corregirla,
+   registra un ajuste (ver "Probar la caja del día").
 9. Si al descargar aparece "Hay muchas descargas de PDF en curso. Espera un momento e inténtalo de nuevo.", espera unos segundos
    y vuelve a pulsar **Descargar PDF**. La API arma pocos PDF a la vez.
 
@@ -1154,9 +1205,9 @@ La prueba de navegador del historial (`e2e/pruebas/caja-historial.spec.ts`) corr
 
 ## Probar el cobro en efectivo, el ajuste y el ticket
 
-El cobro en efectivo (historia 007a) lo hacen el administrador y la secretaria desde el panel de solicitudes, con la caja de hoy abierta. Con `npm run dev` encendido:
+El cobro en efectivo (historia 007a) lo hacen el administrador y la secretaria desde el panel de solicitudes, con **su propia caja** abierta. Con `npm run dev` encendido:
 
-1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En **Caja** (`/panel/caja`), abre la caja de hoy con el monto inicial que quieras (ver "Probar la caja del día"). Sin caja de hoy abierta no se cobra.
+1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En **Caja** (`/panel/caja`), abre **tu caja** con el monto inicial que quieras (ver "Probar la caja del día"). Sin tu caja abierta no se cobra.
 2. En el menú del panel, pulsa **Solicitudes de inscripción**. Con el filtro **Activas**, busca la tarjeta **AQ-SM0001**, de Valeria Andrea Mendoza Salas. Verás **Pendiente de pago** y el total de **S/ 60.00**. La misma tarjeta dice que el monto lo ajustó el administrador (calculado: S/ 80.00) y muestra el motivo: es el ajuste de ejemplo de la semilla.
 3. Pulsa **Cobrar en efectivo**. El diálogo muestra el **Total a cobrar** y «En efectivo. El precio ya incluye IGV.». Pulsa **Cobrar S/ 60.00**. Debe aparecer **Cobro registrado: AQ-SM0001**, con «Ticket N.º» y su número.
 4. Pulsa **Imprimir ticket**. Se abre la página del ticket, con la academia y su teléfono, el número, la fecha y la hora de Lima, el alumno, el plan, el mes, el método (Efectivo), el total, quién atendió y la leyenda «Comprobante interno de pago. No es un comprobante electrónico SUNAT». El DNI no aparece. Pulsa **Imprimir**: los botones no salen en el papel.
@@ -1205,11 +1256,11 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En el menú del panel, pulsa **Pagos por verificar**. Verás la tarjeta de **AQ-SM0003**, con el número de operación `00123456`, el monto de la solicitud y la fecha de la operación.
 2. Pulsa **Ver el comprobante**. Se abre **Comprobante de AQ-SM0003** con la imagen de ejemplo, que es una imagen generada, sin datos reales.
 
-**Aprobar** (necesita la caja de hoy abierta)
+**Aprobar** (necesita tu caja abierta)
 
-3. Abre la caja de hoy en **Caja** (ver "Probar la caja del día"). Sin ella, el diálogo dice «Abre la caja antes de aprobar el pago» y no deja confirmar.
+3. Abre tu caja en **Caja** (ver "Probar la caja del día"). Sin ella, el diálogo dice «Abre tu caja antes de aprobar el pago» y no deja confirmar.
 4. En la tarjeta de **AQ-SM0003**, pulsa **Aprobar**. En el diálogo **Aprobar el pago: AQ-SM0003**, revisa el monto y pulsa el botón de aprobar, que lleva el monto (**Aprobar S/ …**).
-5. Aparece **Pago aprobado: AQ-SM0003**, con el monto, el número de ticket y los botones **Cerrar** e **Imprimir ticket**. El ingreso queda en la caja de hoy como Yape, así que no suma al efectivo esperado del cierre.
+5. Aparece **Pago aprobado: AQ-SM0003**, con el monto, el número de ticket y los botones **Cerrar** e **Imprimir ticket**. El ingreso queda en tu caja de hoy como Yape, así que no suma al efectivo esperado del cierre.
 6. El alumno de **AQ-SM0003** (DNI `20000003`) ya tiene cuenta: entra con su DNI como usuario y como contraseña inicial, y el sistema le pide cambiarla.
 
 **Rechazar** (no necesita caja)
@@ -1226,7 +1277,7 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 
 11. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y pulsa **Solicitudes de inscripción**. Busca una tarjeta **Pendiente de pago** o **Pago rechazado**, por ejemplo la que inscribiste desde recepción (ver "Inscribir desde recepción"), y pulsa **Registrar el Yape o la transferencia**. La tarjeta de **AQ-SM0003** ya tiene un comprobante en revisión y no sirve para esto.
 12. En el diálogo **Registrar Yape o transferencia: AQ-…**, elige el **Método de pago**, escribe el **Número de operación**, deja el **Monto pagado (S/)** con el total, pon la **Fecha de la operación** (entre el día de la solicitud y hoy) y elige una imagen JPG o PNG de hasta 5 MB. Pulsa **Registrar comprobante**. Aparece **Comprobante registrado. Queda en Pagos por verificar.**
-13. Ese comprobante aparece en **Pagos por verificar**. Registrarlo no pide caja: funciona aunque la caja de hoy esté cerrada. Para inscribir a la persona, apruébalo allí con la caja de hoy abierta, como en los pasos 3 a 5.
+13. Ese comprobante aparece en **Pagos por verificar**. Registrarlo no pide caja: funciona aunque tu caja esté cerrada. Para inscribir a la persona, apruébalo allí con tu caja abierta, como en los pasos 3 a 5.
 
 **Datos de pago**
 
@@ -1237,7 +1288,7 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 - La secretaria y el administrador ven **Pagos por verificar**. El entrenador y el alumno no, y la API responde 403 si la piden directamente.
 - Un comprobante de un mes que ya terminó aparece con la marca **Mes terminado**. Se puede aprobar o rechazar; si lo rechazas, el cliente ya no podrá volver a pagar.
 - Un comprobante ya rechazado no se puede aprobar: la web dice «Este comprobante ya se había rechazado, así que no se puede aprobar. Actualizamos la lista».
-- Con la caja de hoy cerrada, el botón **Aprobar** no se activa, y el rechazo sigue funcionando.
+- Con tu caja cerrada, el botón **Aprobar** no se activa, y el rechazo sigue funcionando.
 - El WhatsApp de la academia solo aparece en **Pendiente de pago** y en **Pago rechazado**. Lo que envías por WhatsApp no cambia el estado: la solicitud sigue como está hasta que subas el comprobante en el seguimiento o recepción lo registre desde **Solicitudes de inscripción**.
 
 **Datos de ejemplo**
@@ -1251,7 +1302,7 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 
 **Confirmar el pago de AQ-SM0001**
 
-1. Si todavía no cobraste a **AQ-SM0001** (ver "Probar el cobro en efectivo, el ajuste y el ticket"), entra como la secretaria (`10000002`), abre la caja de hoy en **Caja** (ver "Probar la caja del día") y cóbrala en efectivo. Así la cuenta de **Valeria Andrea Mendoza Salas** (DNI `20000001`) pasa a ser de alumna, con su QR. Si la reserva de ejemplo ya venció, usa otra inscripción (ver "Inscribir desde recepción").
+1. Si todavía no cobraste a **AQ-SM0001** (ver "Probar el cobro en efectivo, el ajuste y el ticket"), entra como la secretaria (`10000002`), abre tu caja en **Caja** (ver "Probar la caja del día") y cóbrala en efectivo. Así la cuenta de **Valeria Andrea Mendoza Salas** (DNI `20000001`) pasa a ser de alumna, con su QR. Si la reserva de ejemplo ya venció, usa otra inscripción (ver "Inscribir desde recepción").
 2. También sirve aprobar el Yape de **AQ-SM0003** (DNI `20000003`, Mateo Quispe Rojas) en **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"). Los pasos de abajo son los mismos, con su DNI.
 
 **Buscar al alumno y ver su carnet**
@@ -1310,7 +1361,7 @@ Con `npm run dev` encendido:
 **Preparar la clase y el alumno**
 
 1. Mira la hora de Lima. En `delfines`, de lunes a viernes hay una clase de Básico a las 18:00 (ver "Probar planes y clases"). Si todavía no son las 18:00, esa es la clase de prueba: inscribe y cobra al alumno antes de las 18:00, y marca desde las 18:00 hasta las 19:00. Si es sábado o domingo, o ya no hay tiempo, pide al administrador (`10000001`) una clase nueva con **Nueva clase**, en un bloque que empiece después de la inscripción.
-2. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y abre la caja de hoy en **Caja** (ver "Probar la caja del día"). Sin caja abierta no se cobra.
+2. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y abre tu caja en **Caja** (ver "Probar la caja del día"). Sin tu caja abierta no se cobra.
 3. En el menú del panel, pulsa **Nueva inscripción**, que abre el formulario público en otra pestaña. Llénalo como en "Probar la inscripción pública", con el plan que incluya el día de la clase: en `delfines`, **2 veces por semana** para martes y jueves, o **3 veces por semana** para lunes, miércoles y viernes. Elige la clase de 18:00 y pulsa **Enviar inscripción**.
 4. Cobra la inscripción en efectivo desde **Solicitudes de inscripción** (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Con el cobro, la matrícula queda vigente.
 
@@ -1360,20 +1411,20 @@ Las pruebas automáticas de la asistencia corren con `npm test` (necesita Postgr
 
 ## Probar la renovación de la mensualidad
 
-La renovación (historia 010a) la registran la secretaria o el administrador desde la ficha del alumno, en **Alumnos y carnets** (`/panel/alumnos/{id}`, sección **Mensualidad**). El entrenador y el alumno no la ven, y la API responde 403 si la piden. En efectivo hace falta la caja de hoy abierta (ver "Probar la caja del día"); sin ella, la web dice «Abre la caja antes de cobrar.». Con Yape o transferencia, la renovación llega a **Pagos por verificar**, como cualquier otro pago (ver "Probar el pago con Yape o transferencia").
+La renovación (historia 010a) la registran la secretaria o el administrador desde la ficha del alumno, en **Alumnos y carnets** (`/panel/alumnos/{id}`, sección **Mensualidad**). El entrenador y el alumno no la ven, y la API responde 403 si la piden. En efectivo hace falta tu caja abierta (ver "Probar la caja del día"); sin ella, la web dice «Abre tu caja antes de cobrar.». Con Yape o transferencia, la renovación llega a **Pagos por verificar**, como cualquier otro pago (ver "Probar el pago con Yape o transferencia").
 
 Con `npm run dev` encendido:
 
 **Preparar el alumno y la ventana**
 
-1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, abre la caja de hoy en **Caja** y cobra en efectivo la inscripción de `AQ-SM0001` (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Así, Valeria Andrea Mendoza Salas (DNI `20000001`) queda como alumna, con la mensualidad del mes en curso. La mensualidad de la semilla es del mes en que la semilla se hizo: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
+1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, abre tu caja en **Caja** y cobra en efectivo la inscripción de `AQ-SM0001` (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Así, Valeria Andrea Mendoza Salas (DNI `20000001`) queda como alumna, con la mensualidad del mes en curso. La mensualidad de la semilla es del mes en que la semilla se hizo: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
 2. La renovación del mes siguiente solo se ofrece dentro de la ventana, que son los últimos días del mes en la hora de Lima. Con la configuración por defecto son los últimos 5 días (en noviembre, del 26 al 30). Para probarla cualquier día, en **Configuración** (ver "Probar la configuración de la academia") pon **Días de prioridad para renovar** en 15: la ventana pasa a ser los últimos 15 días (en noviembre, del 16 al 30). Con 1, la ventana es solo el último día del mes. Vuelve a poner 5 cuando termines, porque el valor es de toda la academia.
 3. Fuera de la ventana, la sección **Mensualidad** dice «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.» y, si el mes siguiente todavía no se abre, «La renovación del mes siguiente se abre el …». Dentro de la ventana, dice «Se puede renovar: diciembre de 2026.».
 
 **Renovar en efectivo**
 
 4. En la sección **Mensualidad**, pulsa **Renovar**. El **Mes a renovar** es diciembre de 2026. Las clases en las que Valeria ya tiene su lugar aparecen con **Su horario**: en la ventana, ese lugar queda apartado para ella. Una clase con **Llena** no tiene lugar.
-5. Elige el plan y las clases. Con **Método de pago** en **Efectivo**, pulsa **Cobrar** con el monto que muestra el diálogo. Aparece «Renovación registrada», con el botón **Imprimir ticket**, y el ingreso entra a la caja de hoy.
+5. Elige el plan y las clases. Con **Método de pago** en **Efectivo**, pulsa **Cobrar** con el monto que muestra el diálogo. Aparece «Renovación registrada», con el botón **Imprimir ticket**, y el ingreso entra a tu caja de hoy.
 6. Vuelve a abrir la sección: ya muestra la mensualidad de diciembre y, como no quedan meses por renovar, **Renovar** queda desactivado. Un doble clic no cobra dos veces: si la misma clave vuelve a llegar, el diálogo dice «Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.».
 
 **Renovar con Yape o transferencia**
@@ -1384,7 +1435,7 @@ Con `npm run dev` encendido:
 
 **Ver la renovación en la bandeja**
 
-10. Entra a **Pagos por verificar** como la secretaria o el administrador. La renovación aparece como «Renovación de diciembre de 2026», con el nombre del alumno, y sin código de solicitud. Antes de **Aprobar**, comprueba en tu Yape que el dinero llegó: al aprobar, la renovación queda vigente y el ingreso entra a la caja de hoy. Con **Rechazar** (y su motivo), la renovación queda cancelada, se libera su cupo y se puede registrar otra del mismo mes.
+10. Entra a **Pagos por verificar** como la secretaria o el administrador. La renovación aparece como «Renovación de diciembre de 2026», con el nombre del alumno, y sin código de solicitud. Antes de **Aprobar**, comprueba en tu Yape que el dinero llegó: al aprobar, la renovación queda vigente y el ingreso entra a tu caja de hoy. Con **Rechazar** (y su motivo), la renovación queda cancelada, se libera su cupo y se puede registrar otra del mismo mes.
 11. Al aprobar o rechazar, hoy no sale ningún correo, ni al alumno ni a su apoderado (ver «El correo (CORREO_PROVEEDOR)»). Si rechazas, avísale tú al alumno el motivo: el diálogo te lo recuerda.
 
 Las pruebas automáticas de la renovación corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
@@ -1411,7 +1462,7 @@ Con `npm run dev` encendido:
 
 **Preparar una cuenta de alumno**
 
-1. Ninguna cuenta de ejemplo tiene ficha de alumno: la semilla no liga ninguna cuenta a un alumno (ver "Probar el carnet y el QR"). Para tener uno, cobra en efectivo **AQ-SM0001**, como en "Probar el carnet y el QR" (paso 1), con la caja de hoy abierta. Así la cuenta de **Valeria Andrea Mendoza Salas** (DNI `20000001`) pasa a ser de alumna.
+1. Ninguna cuenta de ejemplo tiene ficha de alumno: la semilla no liga ninguna cuenta a un alumno (ver "Probar el carnet y el QR"). Para tener uno, cobra en efectivo **AQ-SM0001**, como en "Probar el carnet y el QR" (paso 1), con tu caja abierta. Así la cuenta de **Valeria Andrea Mendoza Salas** (DNI `20000001`) pasa a ser de alumna.
 2. Para ver el caso de un menor con apoderado, aprueba el Yape de **AQ-SM0003**, como en "Probar el pago con Yape o transferencia" (pasos 1 a 6). El alumno es Mateo Quispe Rojas (DNI `20000003`). Su apoderada entra con el DNI de Mateo y su contraseña, porque la cuenta es la del alumno.
 
 **Entrar como el alumno**
@@ -1449,7 +1500,7 @@ Con `npm run dev` encendido:
 **Preparar el entrenador**
 
 1. La semilla (`backend/prisma/seed.ts`) tiene dos entrenadores en `delfines`: **Mario Castro Vega** (DNI `10000003`) y **Paula Fuentes Ibarra** (DNI `10000005`). Sus clases de ejemplo son estas: Mario, los lunes a las 18:00 (Básico) y a las 19:00 (Intermedio), los miércoles a las 18:00 (Avanzado) y los viernes a las 18:00 (Básico); Paula, los lunes a las 18:00 (Intermedio) y los martes, miércoles y jueves a las 18:00 (Básico). No hace falta asignarlas. Si quieres cambiar el entrenador de una clase, el administrador lo hace en **Clases y horarios** (ver "Probar planes y clases").
-2. Los alumnos de la semilla todavía no cuentan para el horario: sus matrículas están reservadas hasta que se cobran. Para ver alumnos en el horario de Mario, entra como la secretaria (`10000002`), abre la caja de hoy y cobra en efectivo **AQ-SM0001** (ver "Probar el carnet y el QR", paso 1). Así **Valeria Andrea Mendoza Salas** (DNI `20000001`) queda como alumna del mes en curso, en la clase de Mario de los lunes y los viernes a las 18:00, y en la de Paula de los miércoles a las 18:00 (son las clases del plan «3 veces por semana»). Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
+2. Los alumnos de la semilla todavía no cuentan para el horario: sus matrículas están reservadas hasta que se cobran. Para ver alumnos en el horario de Mario, entra como la secretaria (`10000002`), abre tu caja y cobra en efectivo **AQ-SM0001** (ver "Probar el carnet y el QR", paso 1). Así **Valeria Andrea Mendoza Salas** (DNI `20000001`) queda como alumna del mes en curso, en la clase de Mario de los lunes y los viernes a las 18:00, y en la de Paula de los miércoles a las 18:00 (son las clases del plan «3 veces por semana»). Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
 3. Entra en **http://localhost:5173/a/delfines/ingresar** con el DNI `10000003` y, como contraseña inicial, el mismo DNI. Sigue el paso 3 de "Entrar como usuario de una academia" para cambiarla.
 
 **Qué se ve**
@@ -1478,7 +1529,7 @@ Con `npm run dev` encendido:
 
 **Preparar el alumno**
 
-1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con la caja de hoy abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
+1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
 
 **Evaluar y recomendar (entrenador)**
 
@@ -1519,7 +1570,7 @@ Con `npm run dev` encendido:
 
 **Preparar el alumno**
 
-1. Haz el paso 1 de «Probar las evaluaciones»: con la caja de hoy abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) tenga su mensualidad del mes en curso.
+1. Haz el paso 1 de «Probar las evaluaciones»: con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) tenga su mensualidad del mes en curso.
 
 **Cambiar el nivel**
 
@@ -1551,7 +1602,7 @@ Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie r
 
 **Preparar el alumno**
 
-1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con la caja de hoy abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
+1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
 2. Entra como la secretaria (DNI `10000002`). En **Alumnos y carnets** busca a Valeria por su DNI y abre su tarjeta. En la página del alumno, la sección **Uso de imagen** dice «Uso de imagen: no autorizado»; toca **Registrar autorización** y confirma en el diálogo. Aparece «Se registró la autorización de uso de imagen de Valeria Andrea Mendoza Salas.».
 
 **Subir y ver**
@@ -1644,8 +1695,8 @@ el total no cambia.
 Acepta los dos consentimientos y pulsa **Enviar inscripción**. Aparece **Tu solicitud quedó registrada**, con el código
 **AQ-…** y «Paga S/ … en recepción», por el total con descuento. Apunta el código.
 
-**3. Recepción aplica o quita el código, y cobra.** Entra como la secretaria (DNI `10000002`). En **Caja**, abre la caja de
-hoy (ver "Probar la caja del día"). En **Solicitudes de inscripción**, busca la tarjeta de la solicitud nueva: si el
+**3. Recepción aplica o quita el código, y cobra.** Entra como la secretaria (DNI `10000002`). En **Caja**, abre tu caja
+de hoy (ver "Probar la caja del día"). En **Solicitudes de inscripción**, busca la tarjeta de la solicitud nueva: si el
 cliente aplicó un código, la tarjeta muestra **Descuento aplicado** con el monto descontado y el total.
 
 - **Aplicar un código**, en la tarjeta de una solicitud sin pagar, abre el diálogo «Aplicar un código a la solicitud …».
@@ -1712,14 +1763,14 @@ En **Todas**, una **Autorizada** dice **Autorizada**, con su horario, su entrena
 
 **2. La secretaria cobra en efectivo.** Entra como la secretaria (DNI `10000002`) y pulsa **Clases particulares**. Solo ve **Por cobrar** y **Por registrar**, sin pestañas de gestión.
 
-- Con la caja de hoy sin abrir, pulsa **Cobrar** en la clase de Valeria: el diálogo **Cobrar la clase particular** muestra el **Total a cobrar** y «Abre la caja antes de cobrar.», y el botón **Cobrar S/ 50.00** no se activa.
-- Abre la caja de hoy (ver "Probar la caja del día") y vuelve a **Por cobrar**. Pulsa **Cobrar** otra vez, deja **Método de pago** en **Efectivo** y pulsa **Cobrar S/ 50.00**.
-- Aparece «Cobro registrado», con «Se cobró S/ 50.00 en efectivo a …» y «La clase del … quedó pagada y el ingreso quedó en la caja de hoy.». Pulsa **Imprimir ticket**: el ticket dice en **Concepto** «Clase particular · 15/01/2027, 10:00 a 11:00 · Entrenador …» y muestra el total.
+- Sin tu caja abierta, pulsa **Cobrar** en la clase de Valeria: el diálogo **Cobrar la clase particular** muestra el **Total a cobrar** y «Abre tu caja antes de cobrar.», y el botón **Cobrar S/ 50.00** no se activa.
+- Abre tu caja (ver "Probar la caja del día") y vuelve a **Por cobrar**. Pulsa **Cobrar** otra vez, deja **Método de pago** en **Efectivo** y pulsa **Cobrar S/ 50.00**.
+- Aparece «Cobro registrado», con «Se cobró S/ 50.00 en efectivo a …» y «La clase del … quedó pagada y el ingreso quedó en tu caja de hoy.». Pulsa **Imprimir ticket**: el ticket dice en **Concepto** «Clase particular · 15/01/2027, 10:00 a 11:00 · Entrenador …» y muestra el total.
 - La clase sale de **Por cobrar**. En **Caja**, el movimiento dice «Clase particular: …», con el ingreso en efectivo, y el esperado sube.
 
 **3. Con Yape o transferencia, el comprobante pasa por la bandeja.** En el mismo diálogo, elige **Método de pago** «Yape» o «Transferencia bancaria», escribe el **Número de operación**, pon la **Fecha de la operación** y elige la imagen del comprobante (JPG o PNG de hasta 5 MB). Pulsa **Enviar a verificación**: aparece «Cobro enviado a verificación», y la clase sigue en **Por cobrar**, con **Pago en verificación**, hasta que se apruebe el comprobante.
 
-- El comprobante aparece en **Pagos por verificar** (en el menú del panel, como en "Probar el pago con Yape o transferencia"), con el rótulo «Clase particular · fecha y hora». **Aprobar** necesita la caja de hoy abierta: al aprobarlo, la clase pasa a **Pagada** y el ingreso entra a la caja de hoy como Yape, que no suma al efectivo esperado del cierre.
+- El comprobante aparece en **Pagos por verificar** (en el menú del panel, como en "Probar el pago con Yape o transferencia"), con el rótulo «Clase particular · fecha y hora». **Aprobar** necesita tu caja abierta: al aprobarlo, la clase pasa a **Pagada** y el ingreso entra a tu caja de hoy como Yape, que no suma al efectivo esperado del cierre.
 - **Rechazar**, con un motivo, devuelve la clase a **Por cobrar** con ese motivo. Se puede cobrar otra vez, en efectivo o con otro comprobante.
 
 **4. Recepción registra que la sesión se dio (016b).** Para probarlo necesitas una clase de hoy, porque la API no programa clases en el pasado. Como administrador, en **Nueva clase**, programa una clase de hoy para dentro de unos minutos, con **Valeria** (DNI `20000001`) como persona, **Mario Castro Vega** como entrenador y una **Duración** de 30 minutos, la mínima. Si el entrenador ya tiene otra clase a esa hora, la web lo dice y puedes elegir otra hora. Pulsa **Guardar y autorizar** y cóbrala en efectivo, como en el paso 2. Si ya pasaron las 19:30 hora de Lima, no queda horario para una clase de hoy: prueba otro día.
@@ -1960,7 +2011,7 @@ npm run dev
 
 **1. Entrar como administrador.** Abre **http://localhost:5173/a/delfines/ingresar** y entra como el administrador (DNI `10000001`), como en «Entrar como usuario de una academia». En el menú del panel, pulsa **Pagos a entrenadores**. Por omisión, la lista va desde 11 meses atrás hasta el mes siguiente, así que aparecen los tres pagos de ejemplo. Los de octubre y noviembre de 2026 dicen **Cancelado**, con origen **Externo**. El de noviembre dice **Anulado**, con la línea «Anulado por Rosa Alvarez Prado el …» y el motivo «Monto equivocado».
 
-**2. Sin caja abierta, un pago desde caja no se registra.** Antes de abrir la caja de hoy, pulsa **Registrar pago**. Elige a **Mario Castro Vega** y, en **Origen del pago**, **Desde caja**. El diálogo dice **No hay caja abierta.**, pero no te bloquea. Pulsa **Revisar el pago** y luego **Confirmar y registrar**. El sistema lo rechaza: vuelves al formulario con tus datos y, al pie, aparece «No hay caja abierta. Abre la caja del día para pagar desde caja o registra el pago como «Externo».». No aparece ningún pago nuevo. Pulsa **Volver** para cerrar el diálogo.
+**2. Sin caja abierta, un pago desde caja no se registra.** Antes de abrir tu caja, pulsa **Registrar pago**. Elige a **Mario Castro Vega** y, en **Origen del pago**, **Desde caja**. El diálogo dice **No hay caja abierta.**, pero no te bloquea. Pulsa **Revisar el pago** y luego **Confirmar y registrar**. El sistema lo rechaza: vuelves al formulario con tus datos y, al pie, aparece «No hay caja abierta. Abre la caja del día para pagar desde caja o registra el pago como «Externo».». No aparece ningún pago nuevo. Pulsa **Volver** para cerrar el diálogo.
 
 **3. Registrar un pago externo.** Pulsa **Registrar pago** y completa **Entrenador** (Mario Castro Vega), **Periodo (mes y año)** (ya viene el mes actual, diciembre de 2026), **Monto (S/)** `1200.00`, **Concepto** `Sueldo de diciembre` y **Origen del pago** **Externo**. Con «Externo» aparece **Fecha del pago**, que ya trae hoy y no admite fechas futuras. Pulsa **Revisar el pago**: el resumen dice que el pago no toca la caja. Pulsa **Confirmar y registrar**. El aviso dice «Pago registrado: S/ 1,200.00 a Mario Castro Vega (periodo diciembre 2026).», y el pago aparece como **Cancelado**, con origen **Externo**.
 
@@ -1976,7 +2027,7 @@ Ahora mira **Caja**: el **Efectivo esperado** baja a S/ 200.00, y la lista de mo
 
 **8. Avisos y errores que puedes provocar.** La web los muestra en el formulario o junto al campo:
 
-- **Caja de hoy cerrada:** el formulario dice «La caja del 07/12 está cerrada. Para pagar desde caja, hay que reabrirla; o registra el pago como «Externo».». Al confirmar, el sistema responde como en el paso 2.
+- **Tu caja de hoy cerrada:** el formulario dice «Tu caja del 07/12 está cerrada. Para pagar desde caja, abre una caja nueva; o registra el pago como «Externo».». Al confirmar, el sistema responde como en el paso 2.
 - **Monto mayor que el efectivo disponible**, con la caja abierta: el aviso dice «El monto es mayor que el efectivo disponible: el sistema lo rechazará.», pero no bloquea el envío. Al confirmar, aparece «No hay tanto efectivo en la caja: solo hay S/ 500.00. Baja el monto o registra el pago como «Externo».».
 - **Otro pago del mismo periodo:** si eliges noviembre de 2026 para Mario, aparece «Mario Castro Vega ya tiene 1 pago del periodo noviembre 2026 (S/ 1,200.00). Puedes registrar otro si corresponde, por ejemplo una segunda quincena o un adelanto.». No impide registrarlo.
 - **Motivo vacío o de menos de 3 caracteres** al anular: la web no envía la anulación y marca el campo.
@@ -2000,7 +2051,7 @@ npm run dev
 - La 020 no tiene migraciones, dependencias ni variables nuevas: no hace falta `npm ci` ni `npm run db:preparar`. Si `npm run dev` estaba encendido, deténlo con Ctrl+C antes del `git pull` y vuelve a encenderlo después.
 - **La hora importa.** El botón solo sale si hay una clase en curso ahora, en hora de Lima. Con la semilla de `delfines`, las clases de lunes a viernes empiezan a las 18:00, y los lunes también hay una a las 19:00. Fuera de esas horas, o los sábados y domingos, la lista dice «No hay clases en curso en este momento.», y no hay nada que autorizar.
 
-**Los datos de prueba.** Son inventados y vienen de la semilla de `delfines`. Para tener una alumna con su mensualidad del mes en curso, cobra en efectivo la inscripción de **AQ-SM0001** a **Valeria Andrea Mendoza Salas** (DNI `20000001`), como en "Probar el carnet y el QR" (paso 1), con la caja de hoy abierta. Su plan es de 3 veces por semana: los lunes y los viernes con Mario Castro Vega, y los miércoles con Paula Fuentes Ibarra, todas de Básico y a las 18:00. Por eso no tiene clase los martes ni los jueves. Si ya marcaste a Valeria hoy, no aparece el botón: usa a Mateo Quispe Rojas (DNI `20000003`), que tiene el mismo plan, después de aprobar su Yape de ejemplo (ver "Probar el pago con Yape o transferencia"), o inscribe a un alumno nuevo.
+**Los datos de prueba.** Son inventados y vienen de la semilla de `delfines`. Para tener una alumna con su mensualidad del mes en curso, cobra en efectivo la inscripción de **AQ-SM0001** a **Valeria Andrea Mendoza Salas** (DNI `20000001`), como en "Probar el carnet y el QR" (paso 1), con tu caja abierta. Su plan es de 3 veces por semana: los lunes y los viernes con Mario Castro Vega, y los miércoles con Paula Fuentes Ibarra, todas de Básico y a las 18:00. Por eso no tiene clase los martes ni los jueves. Si ya marcaste a Valeria hoy, no aparece el botón: usa a Mateo Quispe Rojas (DNI `20000003`), que tiene el mismo plan, después de aprobar su Yape de ejemplo (ver "Probar el pago con Yape o transferencia"), o inscribe a un alumno nuevo.
 
 **1. Escanear o buscar a la alumna.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y en el menú del panel pulsa **Asistencia**. Escanea el QR de Valeria con la lectora, o pulsa **Buscar alumno**, escribe `20000001`, pulsa **Buscar** y después **Registrar asistencia**. Si es martes o jueves entre las 18:00 y las 18:59 (hora de Lima), Valeria no tiene clase hoy: la tarjeta amarilla dice «Atención», «Está fuera del horario de su clase.» y «Hoy no tiene clase.», y debajo aparece el botón **Autorizar**. Un lunes, miércoles o viernes a esa hora, la clase es la suya: se marca como siempre y no hay botón.
 

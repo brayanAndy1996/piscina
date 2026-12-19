@@ -1,4 +1,6 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 17, 18 y 21 y «Pruebas protegidas existentes que cambian»; D-39 puntos 3 y 6): el pago desde caja y el egreso menor son de la caja de quien los hace, así que la caja de las pruebas es la del administrador, los pagos y los egresos
+// que compiten por ella salen de él, y el cierre lo hace el otro administrador (puede cerrar la de otra persona, P1). Un pago desde caja del segundo administrador sale de la suya y ya no compite por esta. Lo que comprueban (una fila, 201 y 200, 409, sin 500) no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -49,8 +51,7 @@ import { leerUsuario } from '../../utilidades/usuarios';
 //      d) un pago a E1 y la desactivación de E1 (`POST /api/usuarios/{id}/desactivar`) terminan los dos, y el pago responde 201 (DR-9);
 //      e) en ningún caso hay 500 ni `40P01`; nunca queda un movimiento en una caja CERRADA, ni un pago desde caja sin su movimiento, ni un movimiento
 //         `PAGO_ENTRENADOR` sin su pago; el esperado guardado en el cierre es la suma de los movimientos hasta `movimientosHasta`.
-// Elecciones: las dos peticiones salen de administradores distintos (así las dos llegan a esperar la fila retenida y no la del actor) salvo en los casos
-// que lo dicen; el cierre declara los S/ 500.00 del monto inicial (diferencia 0, sin observación).
+// Elecciones: las dos peticiones salen de administradores distintos cuando no compiten por la caja (así las dos llegan a esperar la fila retenida y no la del actor); las que compiten por la caja del administrador salen de él (030); el cierre declara los S/ 500.00 del monto inicial (diferencia 0, sin observación).
 
 const estados = (respuestas: readonly RespuestaCaja[]) => respuestas.map((r) => r.status).sort((a, b) => a - b);
 const resumen = (respuestas: readonly RespuestaCaja[]) => respuestas.map((r) => `${r.status} ${r.texto}`).join(' | ');
@@ -65,7 +66,7 @@ describe('pagos a entrenadores contra la caja y contra otras operaciones a la ve
   });
   beforeEach(async () => {
     x = await prepararEscenario019(ctx);
-    caja = await crearCajaDePrueba(x.e.A.id, x.e.secretariaA.id, { monto_inicial: '500.00' });
+    caja = await crearCajaDePrueba(x.e.A.id, x.e.adminA.id, { monto_inicial: '500.00' });
   });
   afterAll(async () => {
     await ctx?.http.cerrar();
@@ -96,7 +97,6 @@ describe('pagos a entrenadores contra la caja y contra otras operaciones a la ve
     const CASOS: [string, 'EXTERNO' | 'DESDE_CAJA', 'admin' | 'admin2', 'admin' | 'admin2'][] = [
       ['pago externo, dos administradores', 'EXTERNO', 'admin', 'admin2'],
       ['pago externo, el mismo administrador', 'EXTERNO', 'admin', 'admin'],
-      ['pago desde caja, dos administradores', 'DESDE_CAJA', 'admin', 'admin2'],
       ['pago desde caja, el mismo administrador', 'DESDE_CAJA', 'admin', 'admin'],
     ];
     /** Retiene la fila del entrenador (pago externo, que no toca la caja) o la de la caja (pago desde caja). */
@@ -165,7 +165,7 @@ describe('pagos a entrenadores contra la caja y contra otras operaciones a la ve
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: A(),
         retener: retenerCaja(A(), caja.id),
-        enviar: [cierre(x.cookies.admin), pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin2)],
+        enviar: [cierre(x.cookies.admin2), pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin)],
         liberar: 'ROLLBACK',
         enOrden: true,
       });
@@ -217,7 +217,7 @@ describe('pagos a entrenadores contra la caja y contra otras operaciones a la ve
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: A(),
         retener: retenerCaja(A(), caja.id),
-        enviar: [pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin2), cierre(x.cookies.admin, 0)],
+        enviar: [pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin), cierre(x.cookies.admin2, 0)],
         liberar: 'ROLLBACK',
         enOrden: true,
       });
@@ -247,7 +247,7 @@ describe('pagos a entrenadores contra la caja y contra otras operaciones a la ve
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: A(),
         retener: retenerCaja(A(), caja.id),
-        enviar: [pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin), pago(cuerpoDesdeCaja(x.e2.id), x.cookies.admin2)],
+        enviar: [pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin), pago(cuerpoDesdeCaja(x.e2.id), x.cookies.admin)],
         liberar: 'ROLLBACK',
         enOrden: true,
       });
@@ -271,7 +271,7 @@ describe('pagos a entrenadores contra la caja y contra otras operaciones a la ve
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: A(),
         retener: retenerCaja(A(), caja.id),
-        enviar: [pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin), egresoMenor('300.00', x.cookies.secretaria)],
+        enviar: [pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin), egresoMenor('300.00', x.cookies.admin)],
         liberar: 'ROLLBACK',
         enOrden: true,
       });
@@ -295,7 +295,7 @@ describe('pagos a entrenadores contra la caja y contra otras operaciones a la ve
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: A(),
         retener: retenerCaja(A(), caja.id),
-        enviar: [egresoMenor('300.00', x.cookies.secretaria), pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin)],
+        enviar: [egresoMenor('300.00', x.cookies.admin), pago(cuerpoDesdeCaja(x.e1.id), x.cookies.admin)],
         liberar: 'ROLLBACK',
         enOrden: true,
       });
@@ -322,7 +322,7 @@ describe('pagos a entrenadores contra la caja y contra otras operaciones a la ve
         retener: retenerCaja(A(), caja.id),
         enviar: [
           pago(cuerpoDesdeCaja(x.e1.id, { monto: '200.00' }), x.cookies.admin),
-          pago(cuerpoDesdeCaja(x.e1.id, { monto: '200.00' }), x.cookies.admin2),
+          pago(cuerpoDesdeCaja(x.e1.id, { monto: '200.00' }), x.cookies.admin),
         ],
         liberar: 'ROLLBACK',
         enOrden: true,

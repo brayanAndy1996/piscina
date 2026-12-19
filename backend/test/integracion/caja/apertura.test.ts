@@ -1,4 +1,6 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterios 10, 11 y 13 y «Pruebas protegidas existentes que cambian»; D-39 puntos 1 y 2): cada persona abre la suya, una abierta por persona, y ya no hay una caja por día (`CAJA_DEL_DIA_CERRADA` deja de existir).
+// Los criterios 10 a 12 y 14 de 006 siguen valiendo aplicados a cada caja; el 13 pasa de «por academia» a «por persona» y el 15 se reemplaza por su contrario. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -34,10 +36,10 @@ import { AHORA_PRUEBAS } from '../../utilidades/usuarios';
 //      esperado en efectivo igual al monto inicial y Yape y transferencia en "0.00". Registra CAJA_ABIERTA (entidad `caja`, actor USUARIO, IP) con
 //      datosDespues { fecha, montoInicial }.
 //  11. `montoInicial` es un texto de `montoNoNegativoSchema` ("0" a "99999.99", hasta dos decimales); `claveIdempotencia` es un UUID.
-//  13. Con una caja abierta de hoy, otra apertura con otra clave responde 409 CAJA_YA_ABIERTA con detalles { cajaId, fecha }, sin escribir ni auditar.
+//  13. (030: por persona) Con la caja abierta de hoy de la misma persona, otra apertura con otra clave responde 409 CAJA_YA_ABIERTA con detalles { cajaId, fecha } de SU caja, sin escribir ni auditar; la caja de otra persona no impide abrir.
 //  14. Con una caja de otro día sin cerrar, 409 CAJA_PENDIENTE_DE_CIERRE con detalles { cajaId, fecha de la caja pendiente }.
-//  15. Con la caja de hoy ya cerrada, 409 CAJA_DEL_DIA_CERRADA con detalles { cajaId, fecha } (una caja por día, DR-1).
-// El orden de los 409 de la apertura es: CLAVE_YA_USADA -> CAJA_YA_ABIERTA -> CAJA_PENDIENTE_DE_CIERRE -> CAJA_DEL_DIA_CERRADA. Las aperturas
+//  15. (030) Con la caja de hoy ya cerrada, otra apertura responde 201 con una caja nueva de la misma fecha (ya no hay una caja por día; `CAJA_DEL_DIA_CERRADA` no existe).
+// El orden de los 409 de la apertura es: CLAVE_YA_USADA -> CAJA_YA_ABIERTA -> CAJA_PENDIENTE_DE_CIERRE. Las aperturas
 // simultáneas y la clave repetida están en `apertura-carreras.test.ts`; la fecha de Lima en los bordes, en `apertura-fecha-lima.test.ts`.
 
 describe('apertura de la caja (criterios 10, 11, 13, 14 y 15)', () => {
@@ -242,18 +244,28 @@ describe('apertura de la caja (criterios 10, 11, 13, 14 y 15)', () => {
     });
   });
 
-  describe('criterio 13: una sola caja abierta por academia', () => {
-    it('criterio 13: con una caja abierta de hoy, otra apertura con otra clave responde 409 CAJA_YA_ABIERTA con { cajaId, fecha } y no escribe ni audita', async () => {
+  describe('criterio 13: una sola caja abierta por persona', () => {
+    it('criterio 13: con una caja abierta de hoy de la misma persona, otra apertura con otra clave responde 409 CAJA_YA_ABIERTA con { cajaId, fecha } y no escribe ni audita', async () => {
       const abierta = await crearCajaDePrueba(e.A.id, e.secretariaA.id);
       const antes = await estado();
 
-      const respuesta = await abrir(cuerpoApertura({ montoInicial: '5.00' }), cookies.admin);
+      const respuesta = await abrir(cuerpoApertura({ montoInicial: '5.00' }), cookies.secretaria);
 
       expect(respuesta.status, respuesta.texto).toBe(409);
       expect(codigoDe(respuesta)).toBe('CAJA_YA_ABIERTA');
       expect(detallesDe(respuesta)).toEqual({ cajaId: abierta.id, fecha: HOY });
       expect(await estado()).toEqual(antes);
       expect(await auditorias()).toHaveLength(0);
+    });
+
+    it('criterio 13 (030): la caja abierta de otra persona no impide abrir la propia: el administrador abre la suya con la de la secretaria abierta', async () => {
+      await crearCajaDePrueba(e.A.id, e.secretariaA.id);
+
+      const respuesta = await abrir(cuerpoApertura({ montoInicial: '5.00' }), cookies.admin);
+
+      expect(respuesta.status, respuesta.texto).toBe(201);
+      expect(cajaDe(respuesta).abiertaPor).toMatchObject({ id: e.adminA.id });
+      expect((await leerCajas(e.A.id)).filter((caja) => caja.estado === 'ABIERTA')).toHaveLength(2);
     });
 
     it('criterio 13: una caja abierta en B no impide abrir en A', async () => {
@@ -306,22 +318,23 @@ describe('apertura de la caja (criterios 10, 11, 13, 14 y 15)', () => {
     });
   });
 
-  describe('criterio 15: una caja por día', () => {
-    it('criterio 15: con la caja de hoy ya cerrada, otra apertura responde 409 CAJA_DEL_DIA_CERRADA con { cajaId, fecha } y no escribe ni audita', async () => {
+  describe('criterio 15: ya no hay una caja por día', () => {
+    it('criterio 15 (030): con la caja de hoy ya cerrada, otra apertura responde 201 con una caja nueva de la misma fecha (no 409 CAJA_DEL_DIA_CERRADA)', async () => {
       const cerrada = await crearCajaDePrueba(e.A.id, e.secretariaA.id);
       await cerrarCajaDePrueba(e.A.id, cerrada.id, e.secretariaA.id, { cerradoEn: enLima(HOY, '09:30') });
-      const antes = await estado();
 
       const respuesta = await abrir(cuerpoApertura());
 
-      expect(respuesta.status, respuesta.texto).toBe(409);
-      expect(codigoDe(respuesta)).toBe('CAJA_DEL_DIA_CERRADA');
-      expect(detallesDe(respuesta)).toEqual({ cajaId: cerrada.id, fecha: HOY });
-      expect(await estado()).toEqual(antes);
-      expect(await auditorias()).toHaveLength(0);
+      expect(respuesta.status, respuesta.texto).toBe(201);
+      expect(cajaDe(respuesta).id).not.toBe(cerrada.id);
+      expect(cajaDe(respuesta).fecha).toBe(HOY);
+      expect((await leerCajas(e.A.id)).map((caja) => [caja.fecha, caja.estado]).sort()).toEqual([
+        [HOY, 'ABIERTA'],
+        [HOY, 'CERRADA'],
+      ]);
     });
 
-    it('criterio 15: con la caja de ayer cerrada, abrir la de hoy se acepta (una caja por día, no una sola caja)', async () => {
+    it('criterio 15: con la caja de ayer cerrada, abrir la de hoy se acepta', async () => {
       const cerrada = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha: AYER });
       await cerrarCajaDePrueba(e.A.id, cerrada.id, e.secretariaA.id, { cerradoEn: enLima(AYER, '18:00') });
 
@@ -333,7 +346,7 @@ describe('apertura de la caja (criterios 10, 11, 13, 14 y 15)', () => {
   });
 
   describe('orden de los 409 de la apertura', () => {
-    it('criterio 14 y 15: con una caja de ayer sin cerrar y la de hoy ya cerrada, gana CAJA_PENDIENTE_DE_CIERRE sobre CAJA_DEL_DIA_CERRADA', async () => {
+    it('criterio 14 (030): con una caja de ayer sin cerrar y otra de hoy ya cerrada de la misma persona, responde CAJA_PENDIENTE_DE_CIERRE (la de hoy cerrada ya no pesa)', async () => {
       const pendiente = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { fecha: AYER });
       const hoy = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { estado: 'CERRADA' });
       expect(hoy.fecha).toBe(HOY);

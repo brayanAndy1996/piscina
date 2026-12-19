@@ -2,7 +2,7 @@ import {
   type AbrirCaja,
   type CerrarCaja,
   type FiltroHistorialCajas,
-  type ReabrirCaja,
+  type RegistrarAjusteEntrada,
   type RegistrarEgresoEntrada,
   respuestaCajaActualSchema,
   respuestaCajaSchema,
@@ -11,7 +11,7 @@ import {
 } from '@aquagestion/contratos';
 import { enviarJson, pedirArchivo, pedirJson } from '../../api/cliente';
 
-/** Llamadas de la caja del día. La academia sale de la sesión: ninguna ruta la lleva (criterio 8 de 006). */
+/** Llamadas de la caja de cada persona (030). La academia sale de la sesión: ninguna ruta la lleva (criterio 8 de 006). */
 
 export async function obtenerCajaActual() {
   return (await pedirJson('/api/cajas/actual', respuestaCajaActualSchema)).datos.caja;
@@ -28,13 +28,17 @@ export async function registrarEgreso({ cajaId, datos }: { cajaId: string; datos
   return (await enviarJson('POST', ruta, datos, respuestaEgresoSchema, [200, 201])).datos;
 }
 
-export async function cerrarCaja({ cajaId, datos }: { cajaId: string; datos: CerrarCaja }) {
-  const ruta = `/api/cajas/${encodeURIComponent(cajaId)}/cierre`;
-  return (await enviarJson('POST', ruta, datos, respuestaCajaSchema, [200])).datos.caja;
+/**
+ * El ajuste del administrador (030, criterio 25): un movimiento en su caja abierta que corrige una caja ya cerrada. 201 al registrar; 200 si es el
+ * reintento de la misma clave (criterio 27).
+ */
+export async function registrarAjuste({ cajaId, datos }: { cajaId: string; datos: RegistrarAjusteEntrada }) {
+  const ruta = `/api/cajas/${encodeURIComponent(cajaId)}/ajustes`;
+  return (await enviarJson('POST', ruta, datos, respuestaEgresoSchema, [200, 201])).datos;
 }
 
-export async function reabrirCaja({ cajaId, datos }: { cajaId: string; datos: ReabrirCaja }) {
-  const ruta = `/api/cajas/${encodeURIComponent(cajaId)}/reapertura`;
+export async function cerrarCaja({ cajaId, datos }: { cajaId: string; datos: CerrarCaja }) {
+  const ruta = `/api/cajas/${encodeURIComponent(cajaId)}/cierre`;
   return (await enviarJson('POST', ruta, datos, respuestaCajaSchema, [200])).datos.caja;
 }
 

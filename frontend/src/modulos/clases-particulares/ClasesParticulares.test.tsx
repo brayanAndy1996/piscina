@@ -812,15 +812,15 @@ describe('el cobro de una clase (criterios 18 a 21 y 39)', () => {
 
   it('sin la caja abierta avisa, ofrece ir a la caja y no deja cobrar en efectivo', async () => {
     const { api, dialogo } = await abrirCobro({ caja: null });
-    expect(await within(dialogo).findByText('Abre la caja antes de cobrar.')).toBeInTheDocument();
-    expect(within(dialogo).getByRole('link', { name: 'Ir a la caja' })).toHaveAttribute('href', '/panel/caja');
+    expect(await within(dialogo).findByText('Abre tu caja antes de cobrar.')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('link', { name: 'Ir a tu caja' })).toHaveAttribute('href', '/panel/caja');
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 50.00' })).toBeDisabled();
     expect(llamadas(api, RUTA_EFECTIVO)).toHaveLength(0);
   });
 
   it('una caja abierta de otro día dice de qué día es', async () => {
     const { dialogo } = await abrirCobro({ caja: caja({ fecha: '2026-11-20', deOtroDia: true }) });
-    expect(await within(dialogo).findByText(/La caja abierta es del 20\/11\/2026/)).toBeInTheDocument();
+    expect(await within(dialogo).findByText(/Tu caja abierta es del 20\/11\/2026/)).toBeInTheDocument();
   });
 
   it('si el precio cambió (MONTO_CAMBIO) muestra el total nuevo y el siguiente cobro lleva ese monto', async () => {
@@ -871,7 +871,7 @@ describe('el cobro de una clase (criterios 18 a 21 y 39)', () => {
     // No puede ser anterior al día de Lima en que se creó la clase (20/11/2026 10:00 en Lima).
     expect(fecha).toHaveAttribute('min', '2026-11-20');
     expect(fecha).toHaveAttribute('max', '2026-11-24');
-    expect(within(dialogo).queryByText(/Abre la caja/)).not.toBeInTheDocument();
+    expect(within(dialogo).queryByText(/Abre tu caja/)).not.toBeInTheDocument();
     await usuario.click(within(dialogo).getByRole('button', { name: 'Enviar a verificación' }));
     expect(await within(dialogo).findByText('Escribe el número de operación.')).toBeInTheDocument();
     expect(within(dialogo).getByText('Elige la imagen del comprobante.')).toBeInTheDocument();

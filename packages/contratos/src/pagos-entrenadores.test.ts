@@ -71,6 +71,7 @@ describe('conceptos de la caja (criterio 22)', () => {
       'CLASE_PARTICULAR',
       'EGRESO_MENOR',
       'PAGO_ENTRENADOR',
+      'AJUSTE', // la 030 (D-39) suma el ajuste de caja
     ]);
     expect([...CONCEPTOS_EGRESO]).toEqual(['EGRESO_MENOR', 'PAGO_ENTRENADOR']);
     for (const concepto of CONCEPTOS_EGRESO) expect(CONCEPTOS_MOVIMIENTO).toContain(concepto);

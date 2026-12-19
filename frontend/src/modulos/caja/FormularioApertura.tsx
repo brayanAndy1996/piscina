@@ -15,13 +15,15 @@ interface Propiedades {
   alAbrir: (caja: Caja) => void;
   /** Un error que cambió la caja (ya estaba abierta, la de ayer sigue sin cerrar…): la página se actualiza y muestra el mensaje. */
   alFallar: (error: unknown) => void;
+  /** Después de cerrar la caja de hoy: se abre una caja nueva, no la misma. */
+  otra?: boolean;
 }
 
 /**
- * "Abrir caja" (HU-25, criterio 38 a de 006): pide el efectivo con el que empieza el día. La clave de idempotencia se genera al mostrar el
+ * "Abrir tu caja" (HU-25, criterio 38 a de 006): pide el efectivo con el que empieza el día. La clave de idempotencia se genera al mostrar el
  * formulario y se conserva en los reintentos: un doble clic o una respuesta perdida no abre dos cajas (criterio 16).
  */
-export function FormularioApertura({ alAbrir, alFallar }: Propiedades) {
+export function FormularioApertura({ alAbrir, alFallar, otra = false }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
   const form = useForm<{ montoInicial: string }>({ defaultValues: { montoInicial: '' } });
   const { register, handleSubmit, setError, clearErrors, formState } = form;
@@ -59,9 +61,11 @@ export function FormularioApertura({ alAbrir, alFallar }: Propiedades) {
 
   return (
     <section aria-label="Abrir caja" className="seccion space-y-4 p-4 sm:p-6">
-      <h2 className="titulo-seccion">Abrir caja</h2>
+      <h2 className="titulo-seccion">{otra ? 'Abrir otra caja' : 'Abrir tu caja'}</h2>
       <p className="text-pizarra">
-        Todavía no abriste la caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.
+        {otra
+          ? 'Tu caja anterior ya está cerrada. La nueva empieza aparte: registra el efectivo con el que empiezas.'
+          : 'Todavía no abriste tu caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.'}
       </p>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="space-y-4">
         <fieldset disabled={pendiente} className="min-w-0">

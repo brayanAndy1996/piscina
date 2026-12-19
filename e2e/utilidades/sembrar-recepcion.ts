@@ -19,6 +19,7 @@ export async function sembrarRecepcion(
   // La E2E necesita estos datos: sin ellos la prueba no comprueba lo que dice, así que falla en vez de omitir pantallas.
   const faltan = [
     sembrado.datos.cajaId ? null : 'la caja abierta',
+    sembrado.datos.cajaIdSecretaria ? null : 'la caja abierta de la secretaria',
     sembrado.datos.pagoId ? null : 'el cobro en efectivo con su ticket',
   ].filter((falta) => falta !== null);
   if (faltan.length > 0) {

@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): la aprobación de la renovación la hace la secretaria dueña de la caja abierta (la aprobación entra a la caja de quien verifica). Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerMovimientos } from '../../utilidades/caja';
 import { conRetencion, type RespuestaApi } from '../../utilidades/inscripciones';
@@ -170,7 +171,8 @@ describe('el cierre de mes y las demás operaciones del alumno (criterio 29)', (
           ).respuesta,
         );
         expect(renovacion.renovacion.estado).toBe('EN_VERIFICACION');
-        const aprobar = () => ctx.http.post(rutaAprobacion(renovacion.pago.id), {}, { cookie: cookies.admin });
+        // Cada persona verifica con su caja (030): aprueba la secretaria dueña de la caja abierta del día.
+        const aprobar = () => ctx.http.post(rutaAprobacion(renovacion.pago.id), {}, { cookie: cookies.secretaria });
 
         const resultado = await cruce(alumno.alumnoId, retencion, orden, DIA_1_A_LAS_8, aprobar);
 

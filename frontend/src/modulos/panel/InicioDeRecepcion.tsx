@@ -133,8 +133,8 @@ function BloqueCaja({ indice }: { indice: number }) {
   if (caja === null || esCajaCerradaDeOtroDia(caja, hoy)) {
     return (
       <Bloque titulo="Caja de hoy" indice={indice} ocupaLaFila>
-        <p className="text-pizarra">Todavía no se abrió la caja de hoy.</p>
-        <EnlaceDelBloque ruta="/panel/caja" texto="Abrir la caja" primario />
+        <p className="text-pizarra">Todavía no abriste tu caja de hoy.</p>
+        <EnlaceDelBloque ruta="/panel/caja" texto="Abrir tu caja" primario />
       </Bloque>
     );
   }
@@ -164,7 +164,7 @@ function ResumenDeLaCajaDeHoy({ caja, hoy, indice }: { caja: Caja; hoy: string; 
       {deOtroDia ? (
         <p className="font-semibold text-atencion">Sigue abierta: ciérrala antes de abrir la de hoy.</p>
       ) : cerrada ? (
-        <p className="text-pizarra">La caja de hoy ya está cerrada.</p>
+        <p className="text-pizarra">Tu caja de hoy ya está cerrada.</p>
       ) : null}
       <div>
         <p className="text-etiqueta font-semibold text-pizarra">Ingresos</p>

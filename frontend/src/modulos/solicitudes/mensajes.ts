@@ -50,11 +50,11 @@ export function esErrorDeCajaAlCobrar(error: unknown): boolean {
  */
 export function mensajeDeCobro(error: unknown): string {
   const { total, fecha } = detallesDeError(error);
-  if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return 'Abre la caja antes de cobrar.';
+  if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return 'Abre tu caja antes de cobrar.';
   if (esErrorDeApi(error, 409, 'CAJA_DE_OTRO_DIA')) {
     return fecha
-      ? `La caja abierta es del ${formatearFechaCalendario(fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
-      : 'La caja abierta es de otro día. Ciérrala y abre la de hoy antes de cobrar.';
+      ? `Tu caja abierta es del ${formatearFechaCalendario(fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
+      : 'Tu caja abierta es de otro día. Ciérrala y abre la de hoy antes de cobrar.';
   }
   if (esErrorDeApi(error, 409, 'MONTO_CAMBIO')) {
     return total

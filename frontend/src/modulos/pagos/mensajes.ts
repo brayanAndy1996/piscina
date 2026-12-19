@@ -12,12 +12,12 @@ export function esErrorDeCajaAlAprobar(error: unknown): boolean {
 }
 
 export function mensajeDeAprobacion(error: unknown): string {
-  if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return 'Abre la caja antes de aprobar el pago.';
+  if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return 'Abre tu caja antes de aprobar el pago.';
   if (esErrorDeApi(error, 409, 'CAJA_DE_OTRO_DIA')) {
     const { fecha } = detallesDeError(error);
     return fecha
-      ? `La caja abierta es del ${formatearFechaCalendario(fecha)}. Ciérrala y abre la de hoy antes de aprobar el pago.`
-      : 'La caja abierta es de otro día. Ciérrala y abre la de hoy antes de aprobar el pago.';
+      ? `Tu caja abierta es del ${formatearFechaCalendario(fecha)}. Ciérrala y abre la de hoy antes de aprobar el pago.`
+      : 'Tu caja abierta es de otro día. Ciérrala y abre la de hoy antes de aprobar el pago.';
   }
   if (esErrorDeApi(error, 409, 'PAGO_YA_RECHAZADO')) {
     return 'Este comprobante ya se había rechazado, así que no se puede aprobar. Actualizamos la lista.';

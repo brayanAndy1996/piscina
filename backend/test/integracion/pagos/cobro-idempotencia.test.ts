@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): en los dos cobros a la vez de la secretaria y del administrador, el administrador abre también su caja (cada persona cobra con la suya). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, crearCajaDePrueba, leerMovimientos } from '../../utilidades/caja';
@@ -239,6 +240,7 @@ describe('doble clic y reintento del cobro en efectivo (criterio 17)', () => {
 
   describe('dos cobros a la vez, con las dos peticiones esperando la clase', () => {
     it('criterio 17: con la misma clave dejan un solo pago (uno 201 y el otro 200 con el mismo cuerpo) y un solo movimiento', async () => {
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const cliente = await sembrarCobrable(e);
       const cuerpo = cuerpoCobro('42.00');
 
@@ -259,6 +261,7 @@ describe('doble clic y reintento del cobro en efectivo (criterio 17)', () => {
     });
 
     it('criterio 17: con claves distintas sobre la misma solicitud dejan un solo pago (uno 201 y el otro 409 SOLICITUD_YA_PAGADA) y un solo movimiento', async () => {
+      await abrirCajaDeHoy(e, {}, e.adminA);
       const cliente = await sembrarCobrable(e);
 
       const { resultados, todasEsperaron } = await conRetencion({
