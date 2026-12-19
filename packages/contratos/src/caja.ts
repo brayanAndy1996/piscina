@@ -391,8 +391,8 @@ export type FiltroResumenDelDia = z.infer<typeof filtroResumenDelDiaSchema>;
 export const MENSAJE_FECHA_FUTURA_DEL_RESUMEN = 'La fecha no puede ser posterior a hoy.';
 
 /**
- * Una caja del resumen del día: sus montos de ahora (no la foto del cierre) y su cierre vigente (el que no se reabrió; el mismo `ultimoCierre` de la
- * lista del historial) o `null`. Sin DNI.
+ * Una caja del resumen del día: sus montos de ahora (no la foto del cierre) y su cierre vigente (el que no se reabrió, con la misma forma que el
+ * `ultimoCierre` del historial, que en cambio toma el último aunque esté reabierto) o `null`. Sin DNI.
  */
 export const cajaDelDiaSchema = z.strictObject({
   id: z.uuid(),
