@@ -13,7 +13,7 @@
 - **Ruta crítica:** sí. Es el punto "Caja" de `CLAUDE.md` (apertura, ingresos y egresos, cierre, ningún cobro sin caja
   abierta, un Yape entra a la caja abierta al verificarlo), más aislamiento entre academias, permisos y auditoría. La
   web y la documentación no son críticas.
-- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P4 resueltas (D-39). Pendiente de implementar.
+- **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P4 resueltas (D-39). **030a implementada (19/12/2026); 030b pendiente.**
 
 ## Objetivo
 

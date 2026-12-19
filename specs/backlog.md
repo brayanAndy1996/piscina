@@ -713,7 +713,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 025 | Lista de alumnos con filtros | Sí | ✅ |
 | 028 | Correo desactivado hasta tener proveedor | No | ✅ |
 | 029 | Lote de ajustes de las pruebas del 18/12/2026 (D-38) | Sí (cambio 2) | 🟨 (PR pendiente de unir) |
-| 030a | Caja por turnos: la caja de cada persona | Sí | ⬜ |
+| 030a | Caja por turnos: la caja de cada persona | Sí | 🟨 (PR pendiente de unir) |
 | 030b | Caja por turnos: resumen del día | En parte | ⬜ |
 | 031a | Inscripción anticipada: vigencia de las clases | Sí | ⬜ |
 | 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ⬜ |
@@ -890,19 +890,29 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
         (`frontend/src/modulos/inscripcion/borrador.ts`) no está en la especificación: confirmarla o quitarla.
       - (c) Texto largo para el estado `EN_VERIFICACION`: el revisor lo señaló; falta ubicarlo y acortarlo.
 - **030 · Caja por turnos.** HU-25 a HU-27 (cambiadas por **D-39**), RN-17, RN-22, RNF-06 y RNF-12; D-04 (adaptada por
-  D-39), D-23, D-29 y D-31. Ruta crítica: sí (030a) y en parte (030b).
+  D-39), D-23, D-29 y D-31. Ruta crítica: sí (030a) y en parte (030b). La 030 se marca ✅ al unir la 030b.
   - Aprobado por Bryan el 18/12/2026 (D-39, con las preguntas P1 a P4 en su propuesta). Las decisiones técnicas DT-1 a
     DT-14 están anotadas en [`plan.md`](030-caja-por-turnos/plan.md). Spec en
-    [`specs/030-caja-por-turnos/`](030-caja-por-turnos/spec.md). Pendiente de implementar, en dos entregas con su PR cada una:
+    [`specs/030-caja-por-turnos/`](030-caja-por-turnos/spec.md). Dos entregas, con su PR cada una:
     - **030a · caja de cada persona.** Cada usuario con permiso de caja abre su propia caja: pueden estar varias abiertas
       a la vez, pero solo una por persona. Cada cobro, egreso, pago a entrenador y Yape verificado entra a la caja de quien
       lo hace. Una caja cerrada no se reabre: el administrador corrige con un ajuste en efectivo en su caja abierta, con
       motivo y auditoría. Criterios 1 a 30 críticos; 31 a 33, con prueba obligatoria.
+      Estado: 🟨 **PR pendiente de unir a `main`.** Commits de la entrega: `67989bb` (pruebas protegidas, en rojo) hasta
+      `534fe13`. Ronda 1 del ataque (19/12/2026, [`rondas.md`](030-caja-por-turnos/rondas.md)): sin fallas críticas ni
+      altas; las dos bajas (F1 y F2) quedan como deuda y no se abre otra ronda (D-31). Se marca ✅ al unir el PR.
+      - **Deuda de la 030a** (las bajas de `rondas.md` y las menores de la revisión; no abren ronda, D-31):
+        - **F1 (baja, viene de la 006).** Con el rol de la API, un `INSERT` de una caja ya `CERRADA` o un
+          `UPDATE cajas SET estado = 'CERRADA'` sin cierre vigente se aceptan. No se llega por la API. Arreglo posible: un
+          disparador o una restricción diferida que exija el cierre vigente.
+        - **F2 (baja, solo pruebas).** `GET /api/cajas/actual` con dos cajas cerradas hoy con el mismo `abierta_en` no tiene
+          orden definido. Arreglo posible: `id` como desempate en el `ORDER BY`.
+        - **M2 (menor del revisor).** `traducirChoque` (`backend/src/modulos/caja/cajas.service.ts`) tiene ramas casi muertas.
+        - **M3 (menor del revisor).** `condicionDeAlcance` y `bloquearCajaAbierta` se exportan sin consumidor externo. La
+          primera la usará la 030b.
     - **030b · resumen del día.** `GET /api/cajas/resumen-del-dia` («Cajas del día» para el administrador) y el filtro por
       persona del historial. Solo lee, no tiene migración y empieza con la 030a unida. Criterios 34 y 35 críticos (alcance
       de lectura); 36 y 37, con prueba obligatoria.
-  - Pendiente de documentación: la cabecera de `spec.md` todavía dice «borrador»; la aprobación consta en D-39 y en las
-    preguntas resueltas. Lo actualiza el especificador al empezar.
 - **031 · Inscripción anticipada para el mes siguiente.** HU-01, HU-02, HU-12, HU-17, HU-19, RN-07 a RN-11, RN-28, D-03,
   D-04, D-05, **D-06** (aclarada por D-40), D-23, D-31 y **D-40**. Ruta crítica: sí (031a y 031b).
   - Aprobado por Bryan el 18/12/2026 (D-40, con las preguntas P1 a P7 en su propuesta; la P0 solo confirma el síntoma y no

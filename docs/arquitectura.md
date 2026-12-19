@@ -404,9 +404,10 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Tipos.** `estado_caja` (`ABIERTA`, `CERRADA`), `tipo_movimiento_caja` (`INGRESO`, `EGRESO`),
     `concepto_movimiento_caja` (`INSCRIPCION`, `MENSUALIDAD`, `CLASE_PARTICULAR`, `EGRESO_MENOR`; la 019 suma `PAGO_ENTRENADOR`, ver «Pagos a entrenadores (019)») y
     `metodo_pago` (`EFECTIVO`, `YAPE`, `TRANSFERENCIA`), que la 007 reutiliza en `pagos`.
-  - **Una caja por día y una abierta a la vez.** `UNIQUE (academia_id, fecha)` (`cajas_academia_id_fecha_key`, DR-1) y el
+  - **Una caja por día y una abierta a la vez (006a; la 030a lo cambia).** `UNIQUE (academia_id, fecha)` (`cajas_academia_id_fecha_key`, DR-1) y el
     índice único parcial `cajas_una_abierta_por_academia` (`WHERE estado = 'ABIERTA'`). El `CHECK` `cajas_fecha_de_lima`
-    exige que la `fecha` sea la de Lima de `abierta_en`.
+    exige que la `fecha` sea la de Lima de `abierta_en`. La 030a quita los dos índices y pone una caja abierta por persona
+    («Caja de cada persona (030a)», más abajo).
   - **Invariantes con `CHECK`** (criterio 4), para cualquiera que escriba en la base: `monto_inicial` no negativo y sin
     `NaN`, y montos de movimiento mayores que 0. Un ingreso tiene concepto de cobro, alumno y pago, y no tiene descripción,
     comprobante ni clave. Un egreso es `EGRESO_MENOR` o `PAGO_ENTRENADOR` (019) en `EFECTIVO`, con descripción y clave, y sin alumno ni pago. En
@@ -419,41 +420,44 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Trigger `movimientos_caja_solo_caja_abierta`** (criterio 6, DT-4). Antes de insertar un movimiento toma la fila de la
     caja con `FOR SHARE` y rechaza con `23514` si la caja que ve no está `ABIERTA`. Si no la ve (no existe, es de otra
     academia o la RLS la oculta), deja pasar la fila, y responden la llave compuesta (`23503`) o la política (`42501`)
-    (PP1). Es `SECURITY INVOKER`, con `search_path` fijo, y tiene `REVOKE ALL … FROM PUBLIC`, porque nadie la llama a mano.
+    (PP1). Es `SECURITY INVOKER`, con `search_path` fijo, y tiene `REVOKE ALL … FROM PUBLIC`, porque nadie la llama a mano. La
+    030a amplía sus reglas (la caja de quien registra y el ajuste; criterio 3 de la 030).
   - **Privilegios de `aquagestion_app`** (criterio 2). `cajas`: `SELECT` e `INSERT`, y `UPDATE` solo de `estado` y
-    `actualizado_en`. `movimientos_caja`: `SELECT` e `INSERT`. `cierres_caja`: `SELECT` e `INSERT`, y `UPDATE` solo de
+    `actualizado_en`. `movimientos_caja`: `SELECT` e `INSERT`. `cierres_caja`: `SELECT` e `INSERT`. La 030a le quita el `UPDATE` de
     `reabierto_por`, `reabierto_en` y `motivo_reapertura`. Ninguna fecha, ningún monto y quién abrió no cambian.
-  - **Permiso `REABRIR_CAJA`** (DT-1): `ADMIN: 'TODO'`. La matriz pasa de 24 a 25 filas (criterio 26 de 002).
+  - **Permiso `REABRIR_CAJA`** (DT-1 de la 006a; la 030a lo quita y lo cambia por `AJUSTAR_CAJA: { ADMIN: 'TODO' }`, con el
+    mismo número de filas). En la 006a, `ADMIN: 'TODO'`, y la matriz pasó de 24 a 25 filas (criterio 26 de 002).
     `ABRIR_CERRAR_CAJA` (`ADMIN` y `SECRETARIA`) cubre la consulta de la caja, la apertura, los egresos y el cierre;
-    `REABRIR_CAJA`, solo la reapertura.
+    `AJUSTAR_CAJA`, solo los ajustes (030a).
   - **Módulo `backend/src/modulos/caja/`.** `caja.module.ts`, `cajas.controller.ts` y `cajas.service.ts` (apertura, caja
-    actual, egreso, cierre y reapertura). `movimientos.ts`, sin Nest, tiene las tres funciones de la interfaz de los cobros
+    actual, egreso, cierre y, desde la 030a, ajuste; la reapertura se quitó en la 030a). `movimientos.ts`, sin Nest, tiene las tres funciones de la interfaz de los cobros
     (sección «Caja del día (006a)», más abajo) y sus bloqueos internos. `lectura.ts` arma la caja (resumen, movimientos y cierres). En `dominio/`,
     `esperado.ts` (`calcularResumen` y `calcularDiferencia`, con `Decimal`) y `dia.ts` (`esDeOtroDia` y `esCierreTardio`)
     son funciones puras. `index.ts` reexporta las interfaces y `CajaModule`.
-  - **Rutas.** `GET /api/cajas/actual` (la caja abierta, o la de hoy, o `null`; sin bloqueos ni auditoría), `POST
-    /api/cajas` (apertura), `POST /api/cajas/{id}/egresos`, `POST /api/cajas/{id}/cierre` y `POST
-    /api/cajas/{id}/reapertura`, con `REABRIR_CAJA`. Un `{id}` que no es UUID responde 404, como uno que no existe o es de
-    otra academia. Los errores de negocio siguen el orden de «Orden de los errores de negocio» de la spec.
-  - **Auditoría.** `CAJA_ABIERTA`, `CAJA_EGRESO_REGISTRADO`, `CAJA_CERRADA` y `CAJA_REABIERTA` (con su motivo), y
-    `CAJA_INGRESO_REGISTRADO` desde la interfaz. Los montos van como texto con dos decimales, y la IP es nula si no hay. Una
+  - **Rutas.** `GET /api/cajas/actual` (la caja abierta, o la de hoy, o `null`; sin bloqueos ni auditoría; desde la 030a, la
+    de quien pide), `POST /api/cajas` (apertura), `POST /api/cajas/{id}/egresos`, `POST /api/cajas/{id}/cierre` y, desde la
+    030a, `POST /api/cajas/{id}/ajustes`, con `AJUSTAR_CAJA`. La reapertura de la 006a (`POST /api/cajas/{id}/reapertura`) se
+    quitó en la 030a y responde 404. Un `{id}` que no es UUID responde 404, como uno que no existe o es de otra academia. Los errores de negocio siguen el orden de «Orden de los errores de negocio» de la spec.
+  - **Auditoría.** `CAJA_ABIERTA`, `CAJA_EGRESO_REGISTRADO`, `CAJA_CERRADA` y `CAJA_REABIERTA` (con su motivo; esta última ya no
+    se produce desde la 030a), y `CAJA_INGRESO_REGISTRADO` desde la interfaz. La 030a suma `CAJA_AJUSTE_REGISTRADO`. Los montos van como texto con dos decimales, y la IP es nula si no hay. Una
     respuesta 200 de una clave repetida no audita.
   - **Contratos** (`packages/contratos/src/caja.ts` y `dinero.ts`). `montoNoNegativoSchema`, `montoConSignoSchema` (tope
     `9999999999.99` en valor absoluto) y `restarMontos`, que trabaja en céntimos con `bigint`; los esquemas de apertura,
-    egreso, cierre y reapertura, y `METODOS_PAGO`. El comprobante del egreso rechaza los caracteres de dirección del texto y
+    egreso, cierre y ajuste (`registrarAjusteSchema`, de la 030a; `reabrirCajaSchema` se quitó), y `METODOS_PAGO`. El comprobante del egreso rechaza los caracteres de dirección del texto y
     los separadores, y se guarda `null` si no tiene nada visible (criterio 47).
-  - **Web** (`/panel/caja`, en `frontend/src/modulos/caja/`). Cuatro estados: sin caja de hoy (formulario de apertura), caja
-    de hoy abierta (egresos y cierre), caja abierta de otro día (solo cierre) y caja de hoy cerrada (resultado del cierre y,
-    para el administrador, «Reabrir caja»). El cierre muestra el esperado por método antes de contar, y la diferencia
-    mientras se escribe. Cada diálogo guarda su clave de idempotencia, y las consultas llevan la identidad de la sesión.
-    Una caja cerrada de un día anterior se muestra como «sin caja de hoy», sin ofrecer reabrirla (desviación del plan).
+  - **Web** (`/panel/caja`, en `frontend/src/modulos/caja/`). En la 006a, cuatro estados: sin caja de hoy (formulario de
+    apertura), caja de hoy abierta (egresos y cierre), caja abierta de otro día (solo cierre) y caja de hoy cerrada (resultado
+    del cierre y, para el administrador, «Reabrir caja»). La 030a cambia la página a «Tu caja» y quita la reapertura (ver «Caja
+    de cada persona (030a)»). El cierre muestra el esperado por método antes de contar, y la diferencia mientras se escribe.
+    Cada diálogo guarda su clave de idempotencia, y las consultas llevan la identidad de la sesión.
   - **Semilla.** En `delfines`, una caja cerrada del 2026-11-02, abierta y cerrada por la secretaria de ejemplo (DNI
     `10000002`), con un egreso de S/ 15.50 y un cierre con un sobrante de S/ 0.50 y su observación. Las claves de
-    idempotencia son fijas: repetir la semilla no duplica nada. `tiburones` queda sin cajas. `/panel/caja` solo muestra la
-    caja de hoy o la abierta, así que esta se ve en el historial (006b).
+    idempotencia son fijas: repetir la semilla no duplica nada. `tiburones` queda sin cajas. `/panel/caja` solo muestra tu
+    caja de hoy o la abierta, así que esta se ve en el historial (006b). Desde la 030a, la semilla agrega además una caja
+    cerrada de hoy del administrador (DNI `10000001`) con un ajuste de S/ 20.00 que corrige la del 2026-11-02.
   - **Lo que llegó después.** Los cobros de la 010 y la 016, y el egreso desde caja
     de la 019 (ver «Pagos a entrenadores (019)», más abajo). Las verificaciones de Yape y transferencia llegaron con la 007b. El historial, el detalle y el PDF del cierre llegaron con la 006b, y la reapertura de un día anterior desde
-    la web también.
+    la web también (la 030a la quitó).
 - **Lo que construye la historia 006b** (historial y PDF del cierre; sin migraciones, con `pdfkit`). Las tres lecturas de
   la caja, con el alcance por rol, los 404 iguales, el PDF por tramos, la cola de generación y la web del historial. Su
   detalle está en «Historial y PDF del cierre (006b)», más abajo.
@@ -471,12 +475,15 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Estado de la solicitud.** `estado_solicitud` suma `CONFIRMADA`, que se guarda en la fila (DT-4). `EN_VERIFICACION` y `PAGO_RECHAZADO` se calculan al leer, con el último pago de la matrícula, y los produce la 007b. `estadoVisible` (en JS) y `estadoVisibleSql` (en SQL) aplican la misma regla. Una solicitud `CONFIRMADA` no es activa, y su matrícula está `VIGENTE`, que ocupa cupo del mes. La vista de seguimiento de `CONFIRMADA` no lleva la foto y muestra el método, el monto, la fecha de confirmación y el número de ticket del pago confirmado (criterio 28). El filtro del panel `CONFIRMADAS` (**Confirmadas**) suma la lista.
   - **Permisos** (DT-12, criterio 8). `AJUSTAR_MONTO_COBRO` con `ADMIN: 'TODO'`: la matriz pasa de 25 a 26 filas (criterio 26 de 002). `REGISTRAR_INSCRIPCION_Y_COBRO` (`ADMIN` y `SECRETARIA`) cubre el cobro en efectivo, el ticket y el panel de solicitudes. El ajuste del monto es solo del administrador (RN-25): la secretaria recibe 403 `SIN_PERMISO`.
   - **Módulo `backend/src/modulos/pagos/`.** `pagos.module.ts`, `pagos.controller.ts` (cobro, ajuste y ticket), `cobros.service.ts` (el cobro en efectivo y el ajuste), `ticket.service.ts` y `errores.ts`. Sin Nest: `confirmacion.ts` (`confirmarPagoEnTransaccion`), `bloqueos.ts` (`leerDniDeLaSolicitud` y `bloquearFilasDelCobro`) y `dominio/total.ts` (`totalACobrar`, pura). `index.ts` reexporta lo que usarán la 007b, la 010 y la 016. `dominio/numero-operacion.ts` reexporta `normalizarNumeroOperacion`, la misma función de `packages/contratos/src/pagos.ts` que usan la API, la web y las pruebas.
-  - **Orden de bloqueos del cobro** (criterio 19; «Orden de bloqueos con la caja» de la 006). Cobro y ajuste toman las mismas filas en el mismo orden, así que se ordenan entre sí (criterio 12). Con `bloquearActorVigente` como primera sentencia: (1) `usuarios`, el actor, con `FOR SHARE`; (2) el bloqueo consultivo `inscripcion-dni:` + academia + DNI, el mismo del envío de la 005 y de la creación de personal (DT-16); (3) `alumnos`, con `FOR UPDATE`, comprobando que su DNI sea el leído; (4) `solicitudes_inscripcion`; (5) `matriculas`; (6) `pagos`; (7) las clases, con `bloquearClasesParaCupo` en una sola llamada (solo el cobro, porque el ajuste no mueve cupo), y «ahora» se lee después de bloquearlas (DT-10); (8) la caja, al final, dentro de `confirmarPagoEnTransaccion`. El DNI se lee antes, sin bloquear, porque el bloqueo consultivo lo necesita; por eso el hash argon2 de la contraseña inicial se calcula antes de abrir la transacción (criterio 23). Después de la caja solo se insertan filas o se actualizan las que la transacción ya bloqueó.
+  - **Orden de bloqueos del cobro** (criterio 19; «Orden de bloqueos con la caja» de la 006). Cobro y ajuste toman las mismas filas en el mismo orden, así que se ordenan entre sí (criterio 12). Con `bloquearActorVigente` como primera sentencia: (1) `usuarios`, el actor, con `FOR SHARE`; (2) el bloqueo consultivo `inscripcion-dni:` + academia + DNI, el mismo del envío de la 005 y de la creación de personal (DT-16); (3) `alumnos`, con `FOR UPDATE`, comprobando que su DNI sea el leído; (4) `solicitudes_inscripcion`; (5) `matriculas`; (6) `pagos`; (7) las clases, con `bloquearClasesParaCupo` en una sola llamada (solo el cobro, porque el ajuste no mueve cupo), y «ahora» se lee después de bloquearlas (DT-10); (8) la caja de quien cobra, al final, dentro de `confirmarPagoEnTransaccion` (`registrarIngresoEnCaja` bloquea su caja
+  abierta, 030a), y (9) el bloqueo consultivo `'ticket:' || academia_id` para el número de ticket (030a). El DNI se lee antes, sin bloquear, porque el bloqueo consultivo lo necesita; por eso el hash argon2 de la contraseña inicial se calcula antes de abrir la transacción (criterio 23). Después de la caja solo se insertan filas o se actualizan las que la transacción ya bloqueó.
   - **Cobro en efectivo** (criterios 13 a 19; `POST /api/solicitudes/{id}/pago-efectivo`, cuerpo `{ claveIdempotencia, montoMostrado }`, con `cobrarEnEfectivoSchema`, estricto). Responde 201 con `{ pago, solicitud }`, o 200 con lo mismo si la clave ya cobró esa solicitud con el mismo monto: un doble clic o un reintento no crea otro pago, otro movimiento, otro usuario ni otra auditoría, aunque la caja esté cerrada. Los errores salen en el orden del contrato: actor (401), solicitud (404), clave (`CLAVE_YA_USADA`), estado (`SOLICITUD_YA_PAGADA`, `PAGO_EN_VERIFICACION`, `SOLICITUD_NO_COBRABLE`), monto (`MONTO_CAMBIO`, con el total), cupo (`SIN_CUPO`, para un pago rechazado, que la 007a no produce), DNI del personal (`DNI_DEL_PERSONAL`) y, al final, la caja (`SIN_CAJA_ABIERTA` o `CAJA_DE_OTRO_DIA`). Una `PENDIENTE_PAGO` cuya reserva venció mientras el cobro esperaba las clases responde `SOLICITUD_NO_COBRABLE` (estado `VENCIDA`), no `SIN_CUPO`. Si dos cobros chocan a la vez con una restricción única, el cobro se decide otra vez una sola vez con lo que ya confirmó la otra transacción; si sigue el choque, el 409 sale del nombre de la restricción (`SOLICITUD_YA_PAGADA` o `CLAVE_YA_USADA`).
   - **Ajuste del monto** (criterios 11 y 12; `POST /api/solicitudes/{id}/ajuste-monto`, solo `ADMIN`). Cuerpo `{ montoAjustado, motivo }` (`ajustarMontoSchema`): un entero de soles de `"1"` a `"99999"`, sin céntimos, y un motivo de 3 a 200 caracteres. Responde 200 con `{ solicitud }`. Solo se ajusta una solicitud `PENDIENTE_PAGO` (la 007b suma `PAGO_RECHAZADO`); las demás, incluida `CONFIRMADA`, responden 409 `SOLICITUD_NO_AJUSTABLE`. Guarda `monto_ajustado` y `motivo_ajuste` en la matrícula, sin tocar el cupo, la reserva ni las clases totales (DR-11), y audita `MATRICULA_MONTO_AJUSTADO` con `datosAntes` y `datosDespues` de `{ montoAjustado, total }`. El mismo monto con el mismo motivo responde 200 sin escribir ni auditar.
   - **Total a cobrar** (criterio 10; D-03, HU-19). `totalACobrar({ montoCalculado, montoAjustado })` (`dominio/total.ts`) sale de lo guardado en la matrícula. Sin ajuste, es el `monto_calculado` que se cotizó al inscribirse, sin volver a calcularlo con el plan. Con ajuste, es el monto ajustado. `calcularTotal` (`matriculas/dominio/cobro.ts`) lo redondea hacia arriba al sol entero, una sola vez, al final. Todo el camino usa `Decimal`, y el monto del pago, del movimiento de caja, del seguimiento, del panel y del ticket es ese total.
   - **Paso de cliente a alumno** (criterios 20 a 24; HU-04, RN-01, RN-02). Al confirmar el pago, el alumno pasa de `CLIENTE` a `ALUMNO_ACTIVO` con su cuenta: usuario igual a su DNI y contraseña inicial igual a su DNI, con argon2 y el cambio obligatorio en el primer ingreso. La cuenta la crea `UsuariosService.crearEnTransaccion` (rol `ALUMNO`) y se audita `USUARIO_CREADO` con quien confirma. Un cliente sin pago confirmado no tiene cuenta, así que su DNI no entra. Si ya hay un usuario de la academia con ese DNI (personal, DR-1), el cobro responde 409 `DNI_DEL_PERSONAL` y no escribe nada. Del lado del personal, `POST /api/usuarios` (`crearPersonal`) toma el mismo bloqueo consultivo del DNI y responde 409 `DNI_EN_USO` con el DNI de un alumno que no está en `CLIENTE`, o de un cliente con solicitud activa (criterio 22 b).
-  - **Ticket interno** (criterios 25 a 27; HU-07, D-09, DR-4). Cada pago `CONFIRMADO` recibe el siguiente `numero_ticket` de su academia (1, 2, 3…) con `coalesce(max(numero_ticket), 0) + 1`, dentro de la caja bloqueada: no hay saltos ni repetidos aunque cobren varias personas a la vez, y el índice único es el respaldo (DT-13). `GET /api/pagos/{id}/ticket` (`REGISTRAR_INSCRIPCION_Y_COBRO`) responde `{ ticket }` (`ticketSchema`, estricto): la academia y su teléfono, el número, la fecha y hora de la confirmación, el alumno (nombres y apellidos, sin DNI), el concepto, el plan, el mes, el método, el número de operación (solo Yape y transferencia), el total, quién cobró y la leyenda fija «Comprobante interno de pago. No es un comprobante electrónico SUNAT» (`LEYENDA_TICKET`). Un pago pendiente o rechazado, de otra academia o con un id que no es UUID responde 404 `NO_ENCONTRADO`. La lectura no escribe ni audita. La página `/panel/pagos/{id}/ticket` lo imprime con estilos para 80 mm y A4 (DT-14): no se genera ningún archivo. `HEAD` sobre `/api/pagos` responde 404 desde la 007b (DT-15).
+  - **Ticket interno** (criterios 25 a 27; HU-07, D-09, DR-4). Cada pago `CONFIRMADO` recibe el siguiente `numero_ticket` de su academia (1, 2, 3…) con `coalesce(max(numero_ticket), 0) + 1`, con el bloqueo consultivo `'ticket:' || academia_id` que toma `confirmarPagoEnTransaccion` después de la caja (030a; en la
+  007 lo daba la caja única de la academia, DT-13): no hay saltos ni repetidos aunque cobren varias personas a la vez, y el
+  índice único es el respaldo. `GET /api/pagos/{id}/ticket` (`REGISTRAR_INSCRIPCION_Y_COBRO`) responde `{ ticket }` (`ticketSchema`, estricto): la academia y su teléfono, el número, la fecha y hora de la confirmación, el alumno (nombres y apellidos, sin DNI), el concepto, el plan, el mes, el método, el número de operación (solo Yape y transferencia), el total, quién cobró y la leyenda fija «Comprobante interno de pago. No es un comprobante electrónico SUNAT» (`LEYENDA_TICKET`). Un pago pendiente o rechazado, de otra academia o con un id que no es UUID responde 404 `NO_ENCONTRADO`. La lectura no escribe ni audita. La página `/panel/pagos/{id}/ticket` lo imprime con estilos para 80 mm y A4 (DT-14): no se genera ningún archivo. `HEAD` sobre `/api/pagos` responde 404 desde la 007b (DT-15).
   - **Recepción sin los límites por conexión** (criterios 33 a 35; DR-20 de 005, DT-11). Una petición pública a `/api/a/{nombreCorto}/…` con límite propio (`LIMITES_PUBLICOS`: lecturas, cotización, envío, consulta y foto) que trae la cookie `aq_sesion` de un `ADMIN` o una `SECRETARIA` activos, sin cambio de contraseña pendiente y de la academia de ese nombre corto, no suma en esos contadores. El middleware (`proteccion-de-prefijos.ts`) lee esa sesión con una variante de `SesionAcademiaService` que no lanza, y la deja en `req.sesionDeRecepcion`. Cualquier otra cookie (ausente, inválida, vencida, de otra versión del token, de otra academia, de un `ENTRENADOR` o un `ALUMNO`, o con el cambio pendiente) cuenta como antes, y ninguna responde 401 ni 403 por la cookie. El envío con esa sesión llama a `bloquearActorVigente` como primera sentencia (401 `NO_AUTENTICADO` si el actor ya no está vigente), no aplica el límite de cinco solicitudes sin pagar, guarda `registrada_por` y audita `SOLICITUD_INSCRIPCION_CREADA` con actor `USUARIO`. Esas solicitudes no cuentan en el límite de reservas de la conexión (el conteo exige `registrada_por IS NULL`). La foto de recepción tampoco cuenta en su regla. El límite del ingreso (002) no cambia.
   - **Ids de la auditoría ordenados** (criterio 59; `backend/src/modulos/auditoria/id-ordenado.ts`). `idDeAuditoriaOrdenado(fechaHora)` da un UUID versión 7: 48 bits con los milisegundos de la fecha de la fila, 12 bits de un contador que no retrocede dentro del proceso y el resto al azar. `insertarEnAuditoriaDeAcademia` lo usa para `auditoria`, así que, leída `ORDER BY fecha_hora, id`, las filas de un mismo milisegundo salen en el orden en que se registraron. `auditoria_plataforma` sigue con `gen_random_uuid()`: es una pregunta técnica abierta para la historia que la lea (spec 007, «Preguntas técnicas para historias futuras»).
     - Una fecha no válida lanza `RangeError` antes de tocar el estado, que no cambia: no es un `Date` con su valor, es `NaN`, es anterior a 1970 o no cabe en 48 bits. La operación falla y su transacción se revierte; las siguientes siguen bien.
@@ -1002,14 +1009,16 @@ ronda adversarial 1 sobre la fila del alumno. Valen también las reglas generale
 como primera sentencia, `@Permiso` en cada manejador, `await` en cada paso, sin caché, `errorParaRegistro` y el 409 por el
 nombre de la restricción. Las interfaces están en `backend/src/modulos/caja/movimientos.ts`, reexportadas en `caja/index.ts`.
 
-- **Ningún cobro sin caja abierta (007, 016 y 019).** Todo cobro en efectivo y toda verificación de Yape o transferencia
-  llama a `registrarIngresoEnCaja(tx, ingreso, ahora)` dentro de su propia transacción, antes de confirmar. Si lanza
-  `SIN_CAJA_ABIERTA` o `CAJA_DE_OTRO_DIA` (un `ErrorNegocio` 409), quien llama lo deja subir y `conAcademia` revierte la
+- **Ningún cobro sin la caja abierta de quien opera (007, 016 y 019; 030a).** Todo cobro en efectivo y toda verificación de
+  Yape o transferencia llama a `registrarIngresoEnCaja(tx, ingreso, ahora)` dentro de su propia transacción, antes de
+  confirmar. La caja es la abierta de `ingreso.usuarioId`. Si lanza `SIN_CAJA_ABIERTA` (quien opera no tiene caja abierta) o
+  `CAJA_DE_OTRO_DIA` (un `ErrorNegocio` 409), quien llama lo deja subir y `conAcademia` revierte la
   transacción completa: no queda un pago confirmado sin su movimiento. Una caja de otro día, aunque siga abierta, tampoco
   admite cobros (DR-2). Un pago entra una sola vez: `pagoId` es único en la academia, y una segunda llamada con el mismo
   devuelve el movimiento anterior con `repetido: true`, sin insertar ni auditar. La 007a creó `pagos` y la llave foránea de
-  `movimientos_caja.pago_id` (ver «Pagos y cobro en recepción (007a)», más abajo). El egreso desde caja de la 019 llama a `registrarEgresoEnCajaAbierta`, que bloquea la caja abierta y luego llama a
-  `registrarEgresoEnCaja`. `leerCajaAbierta` sirve para avisar «abre la caja antes de cobrar» sin decidir con él.
+  `movimientos_caja.pago_id` (ver «Pagos y cobro en recepción (007a)», más abajo). El egreso desde caja de la 019 llama a `registrarEgresoEnCajaAbierta`, que bloquea la caja abierta de `egreso.usuarioId` y luego llama
+  a `registrarEgresoEnCaja`. `leerCajaAbierta(tx, usuarioId, ahora)` (030a) sirve para avisar «Abre tu caja antes de cobrar» sin
+  decidir con ella.
 - **Orden de bloqueos con la caja.** En toda transacción que registre un ingreso o un egreso, en este orden, y la caja
   siempre al final:
   1. `usuarios`: `bloquearActorVigente` como primera sentencia (DT-5 de 002).
@@ -1018,11 +1027,13 @@ nombre de la restricción. Las interfaces están en `backend/src/modulos/caja/mo
      cambie esa fila, y también en la verificación de un Yape o una transferencia.
   4. Las filas de `pagos`, `solicitudes_inscripcion` y `matriculas` que toque la operación.
   5. Las clases, con `bloquearClasesParaCupo` en una sola llamada.
-  6. La caja: `registrarIngresoEnCaja` y `registrarEgresoEnCaja` la bloquean con `FOR UPDATE`. Después solo se insertan
-     filas y auditoría.
+  6. La caja: `registrarIngresoEnCaja` y `registrarEgresoEnCaja` bloquean con `FOR UPDATE` la caja abierta de `usuarioId`
+     (030a). Después solo se insertan filas y auditoría; en un cobro, antes del número de ticket, va el bloqueo consultivo
+     `'ticket:' || academia_id` (030a).
 
-  Ninguna transacción bloquea la caja y luego otra fila del negocio. La apertura y la reapertura toman antes el bloqueo
-  consultivo `'caja:' || academia_id`, después del actor y antes de la fila de la caja; los cobros y los egresos no lo
+  Ninguna transacción bloquea la caja y luego otra fila del negocio. La apertura toma antes el bloqueo
+  consultivo `'caja:' || academia_id || ':' || usuario_id` (por persona desde la 030a; la reapertura ya no existe), después del
+  actor y antes de la fila de la caja; los cobros y los egresos no lo
   toman. Motivo de la fila del alumno: el `INSERT` de un ingreso toma un `FOR KEY SHARE` implícito sobre la fila del alumno
   (llave compuesta) y sobre `usuarios` (`registrado_por`), con la caja ya bloqueada. Si otra transacción tiene la fila del
   alumno con `FOR UPDATE` y espera la caja, las dos se esperan entre sí, y PostgreSQL aborta una con `40P01`. Por eso la
@@ -1059,8 +1070,8 @@ guarda. Vale lo de la 006a (`bloquearActorVigente` como primera sentencia en las
   comprobaciones es el de 002: sesión, academia activa, cambio obligatorio y permiso; después, la consulta o la operación.
   El alcance sale de `MATRIZ_PERMISOS.VER_REPORTES_FINANCIEROS[rol]` y no del nombre del rol (`HistorialService`):
   - `TODO` (el administrador) ve todas las cajas de la academia.
-  - `SU_CAJA` (la secretaria) ve una caja si la abrió ella, si alguna vez la cerró (vigente o reabierta), si está abierta
-    ahora o si es la de hoy en America/Lima (DR-9 y DR-13).
+  - `SU_CAJA` (la secretaria) ve una caja si la abrió ella o si alguna vez la cerró (algún cierre, vigente o reabierto).
+    Desde la 030a ya no ve la caja abierta ni la de hoy de otra persona (DR-9 y DR-13 de la 006b; criterio 30 de la 030).
   - Cualquier otro valor no ve nada.
   - `ENTRENADOR` y `ALUMNO` reciben 403 `SIN_PERMISO`, también con un id o un número inválidos. El Superadmin no tiene estas
     rutas (D-29).
@@ -1079,13 +1090,14 @@ guarda. Vale lo de la 006a (`bloquearActorVigente` como primera sentencia en las
   `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="cierre-caja-AAAA-MM-DD-N.pdf"` y
   `Cache-Control: no-store`. El documento trae la academia, la fecha de la caja, «Cierre N» (y «Cierre tardío», si lo es), la
   apertura, los movimientos hasta `movimientosHasta`, los totales, el esperado, lo declarado, la diferencia con su resultado,
-  la observación, quién cerró y, si hubo, la reapertura. Nunca muestra un DNI.
+  la observación, quién cerró y, si el cierre se reabrió antes de la 030a, la reapertura. Nunca muestra un DNI. Desde la
+  030a, un ajuste sale como «Ajuste», con su motivo y la caja que corrige.
   - **Fuera de la escritura (criterio 43).** Nada se guarda en el disco ni en la base (DT-2). El servicio lee en una transacción
     corta que solo lee y la termina; el PDF se arma después, así que ninguna conexión queda ocupada mientras se dibuja. Si el
     generador falla, responde 500 `ERROR_INTERNO` y no cambia nada.
   - **Determinista (PQ9 d).** `info.CreationDate` es `cerradoEn`, no la hora de la descarga, y `pdfkit` calcula el `/ID` con
     los datos que recibe en el constructor. Las horas salen en America/Lima. Dos descargas del mismo cierre dan los mismos
-    bytes, también con el proceso en `TZ=Asia/Tokyo`. Los bytes cambian solo si el cierre se reabre o si cambia un nombre
+    bytes, también con el proceso en `TZ=Asia/Tokyo`. Los bytes cambian solo si cambia un nombre
     (PQ10 muestra los nombres de hoy).
   - **Por tramos (criterio 49 a).** `generarPdfCierre` (`backend/src/modulos/caja/pdf/cierre-pdf.ts`) dibuja en el hilo
     principal, pero en tramos de unos 5 ms medidos con `performance.now()`. Entre tramos cede el bucle con
@@ -1160,8 +1172,9 @@ guarda. Vale lo de la 006a (`bloquearActorVigente` como primera sentencia en las
 - **Web (criterios 44 y 54 a 57; PQ12; DT-13, DT-16, DT-17 y DT-19).** `/panel/cajas` (la lista, con los campos «Desde» y
   «Hasta») y `/panel/cajas/:id` (el detalle) van dentro de `RequierePermiso` con `VER_REPORTES_FINANCIEROS`. La opción
   «Historial de caja» del inicio usa `puede(rol, 'VER_REPORTES_FINANCIEROS')`. El detalle reutiliza `ResumenCaja`,
-  `ListaMovimientos` y `ResultadoDelCierre` en solo lectura. «Reabrir caja» aparece solo en las cajas cerradas y solo para
-  quien tiene `REABRIR_CAJA`.
+  `ListaMovimientos` y `ResultadoDelCierre` en solo lectura. Desde la 030a no hay «Reabrir caja»: el administrador ve «Cerrar
+  caja» en la caja abierta de otra persona, con la misma regla de la API (`ABRIR_CERRAR_CAJA` y alcance `TODO` de
+  `VER_REPORTES_FINANCIEROS`).
   - **Registro de descargas en curso** (`frontend/src/lib/descargas-en-curso.ts`). Cada descarga tiene su propio
     `AbortController`, que se registra al pulsar «Descargar PDF» (no al empezar su mutación, que sin conexión queda en pausa).
     `pedirArchivo` acepta una señal opcional. Al terminar, con éxito o sin él, la descarga se quita del registro.
@@ -1187,6 +1200,78 @@ guarda. Vale lo de la 006a (`bloquearActorVigente` como primera sentencia en las
   general de peticiones por usuario o por academia queda pendiente antes de producción, anotado en `specs/backlog.md`), los
   límites del PDF por proceso, la fuente estándar (solo Latin-1), los nombres de hoy en el PDF y el cierre de sesión en
   otra pestaña.
+
+### Caja de cada persona (030a)
+
+Sale de `specs/030-caja-por-turnos/spec.md` (criterios de la 030a: 1 a 33 y 38, en lo que toca a esta entrega; D-39). Cambia
+la caja de la 006a: cada persona abre su propia caja, la reapertura desaparece y el administrador corrige con un ajuste. El
+resumen del día y el filtro por persona son de la 030b.
+
+- **Migraciones** (`backend/prisma/migrations/`). `20261219120000_concepto_ajuste` agrega el valor `AJUSTE` a
+  `concepto_movimiento_caja` y va sola en su migración: PostgreSQL no deja usar un valor nuevo de un enum en la transacción
+  que lo crea. `20261219120100_caja_por_turnos` hace el resto. Las migraciones ya aplicadas no se editan.
+- **Índices de `cajas`.** Salen `cajas_una_abierta_por_academia` y `cajas_academia_id_fecha_key`. Entran
+  `cajas_una_abierta_por_usuario` (único parcial sobre `(academia_id, abierta_por)` con `WHERE estado = 'ABIERTA'`) y
+  `cajas_academia_id_fecha_idx` (no único, sobre `(academia_id, fecha)`). Así hay una caja abierta por persona y puede haber
+  varias cajas con la misma fecha.
+- **Una caja cerrada no se reabre** (`cajas_cerrada_no_se_reabre`, `BEFORE UPDATE` en `cajas`). Rechaza con `23514` todo
+  `UPDATE` que saque de `CERRADA` a una fila, también con el dueño de las tablas. La app pierde el `UPDATE` de
+  `reabierto_por`, `reabierto_en` y `motivo_reapertura` en `cierres_caja`, así que lo que lo intente falla con `42501`. Las
+  columnas se quedan con la historia de los cierres anteriores.
+- **Cada movimiento entra a la caja de quien lo registra** (`movimientos_caja_solo_caja_abierta`, misma función con
+  `CREATE OR REPLACE`; criterio 3, DT-2). Lee la caja con `FOR SHARE` y, si la ve, rechaza con `23514`: si no está
+  `ABIERTA` (`movimientos_caja_solo_caja_abierta`); si `registrado_por` no es su `abierta_por`
+  (`movimientos_caja_de_quien_abrio`); o si es un `AJUSTE` y la caja corregida no está `CERRADA`
+  (`movimientos_caja_ajuste_de_caja_cerrada`). Si no la ve, deja pasar la fila y decide la llave (`23503`) o la RLS (`42501`),
+  como en la 006a.
+- **Forma del ajuste** (criterio 5; RN-22). `movimientos_caja_ingreso_coherente` y `movimientos_caja_egreso_coherente` aceptan
+  un `AJUSTE` en `EFECTIVO`, con `descripcion` y `clave_idempotencia`, y sin alumno, pago ni comprobante.
+  `movimientos_caja_ajuste_coherente` exige `concepto = 'AJUSTE'` si y solo si hay `caja_corregida_id`, y que la caja
+  corregida no sea la propia. `caja_corregida_id` tiene la llave compuesta `(academia_id, caja_corregida_id)` hacia
+  `cajas (academia_id, id)`, con `ON DELETE RESTRICT`. `pagos` no tiene concepto `AJUSTE`.
+- **Privilegios de `aquagestion_app`** (criterio 1). `PRIVILEGIOS_APP` y `scripts/lib/rol-app.mjs` dicen lo mismo: sin el
+  `UPDATE` de la reapertura. La API sigue atendiendo con este rol.
+- **La caja de quien opera** (criterios 14 a 19). `leerCajaAbierta(tx, usuarioId, ahora)` devuelve la caja abierta de esa
+  persona o `null`, sin bloquear. `registrarIngresoEnCaja`, `registrarEgresoEnCaja` y `registrarEgresoEnCajaAbierta`
+  bloquean con `FOR UPDATE` la caja abierta de `usuarioId`, y nunca la de otra persona. Un egreso o un ajuste sobre la caja
+  de otra persona, también si quien pide es el administrador, responde 404 `NO_ENCONTRADO`. Las interfaces lanzan
+  `RangeError` si `concepto` es `AJUSTE`: el ajuste solo entra por su ruta.
+- **Apertura por persona** (criterios 10 a 13). Una caja abierta por persona: si la de hoy ya está abierta, otra apertura de
+  esa persona responde 409 `CAJA_YA_ABIERTA` con su caja; si hay una de un día anterior abierta, 409
+  `CAJA_PENDIENTE_DE_CIERRE`. `CAJA_DEL_DIA_CERRADA` ya no existe: con la de hoy cerrada, se abre otra (201, con la misma
+  fecha). El bloqueo consultivo de la apertura es `'caja:' || academia_id || ':' || usuario_id`. La clave de idempotencia
+  pertenece a la caja de quien la abrió (`CLAVE_YA_USADA` si la usa otra persona).
+- **Número de ticket** (criterios 20 y 21). `confirmarPagoEnTransaccion` toma, después de `registrarIngresoEnCaja` y antes de
+  calcular el número, el bloqueo consultivo `'ticket:' || academia_id` (`pg_advisory_xact_lock(hashtextextended(…))`). Dos
+  cobros de cajas distintas no chocan en el número ni se interbloquean.
+- **Cierre** (criterios 23 y 24). La caja la cierra quien la abrió. El administrador, que ve todas las cajas según la matriz
+  (`VER_REPORTES_FINANCIEROS` en `TODO`), puede cerrar la caja abierta de otra persona contando el efectivo: `cerrado_por` es
+  el administrador y se audita `CAJA_CERRADA`. Quien no ve la caja recibe 404. Una caja cerrada no recibe movimientos y
+  responde `CAJA_CERRADA`: «La caja está cerrada. Abre una caja nueva para seguir; si hay que corregir algo, el administrador
+  registra un ajuste.».
+- **Ajuste** (criterios 7 y 25 a 29). `POST /api/cajas/{id}/ajustes`, con `AJUSTAR_CAJA` (solo el `ADMIN`). El cuerpo es
+  `registrarAjusteSchema` (estricto): `claveIdempotencia`, `tipo` (`INGRESO` o `EGRESO`), `monto`, `motivo` de 3 a 200
+  caracteres y `cajaCorregidaId`. Responde 201 con `{ movimiento, caja }`, en una transacción. El movimiento es `AJUSTE` en
+  `EFECTIVO`, sin alumno ni comprobante, y lleva `cajaCorregida: { id, fecha, abiertaPor }`. Se audita
+  `CAJA_AJUSTE_REGISTRADO` con el motivo. Orden de los rechazos: 400 por el esquema; 401 por el actor; 404 si la caja no es de
+  quien pide; la clave; 409 `CAJA_CERRADA` o `CAJA_DE_OTRO_DIA`; 409 `CAJA_CORREGIDA_NO_VALIDA` si la caja corregida no existe
+  en la academia, no está `CERRADA` o es la propia; 409 `EFECTIVO_INSUFICIENTE` si un egreso dejaría el efectivo esperado
+  por debajo de cero. Con la misma clave y los mismos datos responde 200, sin otra fila ni otra auditoría, también si la caja
+  ya está cerrada. Los ajustes no se editan ni se borran.
+- **Alcance de lectura** (criterio 30). `condicionDeAlcance(rol, usuarioId)` (`backend/src/modulos/caja/historial.service.ts`)
+  es la única condición para la lista, el detalle y el PDF. `TODO` ve todas las cajas. `SU_CAJA` (la secretaria) ve las que
+  abrió y las que cerró alguna vez, y no la caja abierta ni la de hoy de otra persona.
+- **Web** (criterios 31 a 33; `frontend/src/modulos/caja/`). `PaginaCaja.tsx` se titula «Tu caja»: sin caja, «Abrir tu caja»;
+  con la de hoy abierta, «Registrar egreso», «Registrar ajuste» (solo el administrador) y «Cerrar caja»; con la de otro día
+  abierta, el aviso y «Cerrar caja»; cerrada hoy, el resultado del cierre y «Abrir otra caja». `DialogoAjuste.tsx` pide si
+  entra o sale dinero, el monto, la caja cerrada que se corrige (de los últimos 31 días) y el motivo. En el detalle de una
+  caja, el administrador cierra la de otra persona. Los ajustes salen como «Ajuste» con «Corrige la caja del dd/mm/aaaa de
+  {persona}». Los avisos de cobro, aprobación, renovación y pago desde caja dicen «Abre tu caja antes de cobrar» (o de
+  aprobar, o de pagar).
+- **Semilla y E2E** (criterio 38). La semilla de `delfines` deja cerrada la caja de la secretaria del 2 de noviembre de 2026
+  y agrega una caja cerrada de hoy del administrador, con un ajuste de S/ 20.00 (`INGRESO`, `EFECTIVO`) que corrige aquella.
+  No deja ninguna caja abierta. Las E2E siembran la caja de la secretaria con su sesión.
+- **Lo que queda para la 030b:** `GET /api/cajas/resumen-del-dia`, «Cajas del día» y el filtro por persona del historial.
 
 ### Pagos y cobro en recepción (007a)
 
@@ -1278,7 +1363,7 @@ Salen de las reglas de `specs/006-caja/spec.md` y `specs/007-pagos/spec.md`, de 
   - `pagos_concepto_de_ingreso`: el concepto de un pago de alumno es uno de esos tres.
 
   En el contrato (`packages/contratos/src/caja.ts`), `CONCEPTOS_MOVIMIENTO` suma `PAGO_ENTRENADOR`, y `CONCEPTOS_EGRESO` lista `EGRESO_MENOR` y `PAGO_ENTRENADOR`. En el backend, `ConceptoIngreso` excluye los dos de egreso, así que `registrarIngresoEnCaja` con `PAGO_ENTRENADOR` lanza `RangeError` antes de tocar la base. No hay migración de datos: las filas que hay cumplen las listas nuevas.
-- **Interfaz de la caja** (criterio 16; DT-5). `registrarEgresoEnCaja` (`backend/src/modulos/caja/movimientos.ts`) recibe un `concepto` opcional, `EGRESO_MENOR` por omisión. Lo valida contra `CONCEPTOS_EGRESO` antes de tocar la base, lo compara al buscar la clave de idempotencia y lo escribe como parámetro. `registrarEgresoEnCajaAbierta(tx, egreso, ahora)` no recibe la caja: valida, bloquea la caja abierta con `FOR UPDATE` y, si no hay ninguna, responde 409 `SIN_CAJA_ABIERTA` con el mensaje «Abre la caja antes de pagar desde caja». Si la hay, sigue como `registrarEgresoEnCaja`, con `CAJA_DE_OTRO_DIA` y `EFECTIVO_INSUFICIENTE`. `CAJA_CERRADA` no puede salir, porque la fila bloqueada está abierta. La ruta `POST /api/cajas/{id}/egresos` no cambia: solo crea `EGRESO_MENOR`.
+- **Interfaz de la caja** (criterio 16; DT-5). `registrarEgresoEnCaja` (`backend/src/modulos/caja/movimientos.ts`) recibe un `concepto` opcional, `EGRESO_MENOR` por omisión. Lo valida contra `CONCEPTOS_EGRESO` antes de tocar la base, lo compara al buscar la clave de idempotencia y lo escribe como parámetro. `registrarEgresoEnCajaAbierta(tx, egreso, ahora)` no recibe la caja: valida, bloquea con `FOR UPDATE` la caja abierta de `egreso.usuarioId` (030a) y, si no hay ninguna, responde 409 `SIN_CAJA_ABIERTA` con el mensaje «Abre la caja antes de pagar desde caja». Si la hay, sigue como `registrarEgresoEnCaja`, con `CAJA_DE_OTRO_DIA` y `EFECTIVO_INSUFICIENTE`. `CAJA_CERRADA` no puede salir, porque la fila bloqueada está abierta. La ruta `POST /api/cajas/{id}/egresos` no cambia: solo crea `EGRESO_MENOR`.
 - **Rutas y permisos** (criterio 4; DT-10; DR-1). Son rutas de academia, con sesión y `Cache-Control: no-store`:
   - `GET /api/pagos-entrenadores` (filtros `entrenadorId`, `desde` y `hasta`, por periodo), `POST /api/pagos-entrenadores` y `POST /api/pagos-entrenadores/{id}/anulacion` llevan `@Permiso('REGISTRAR_PAGOS_ENTRENADORES')`: solo el administrador.
   - `GET /api/mis-pagos` lleva `@Permiso('VER_PAGOS_RECIBIDOS')` con alcance `PROPIO`: solo el entrenador. Sale de la sesión, y ni un parámetro ni una cabecera cambian la respuesta.
@@ -1287,7 +1372,8 @@ Salen de las reglas de `specs/006-caja/spec.md` y `specs/007-pagos/spec.md`, de 
 - **Registrar** (criterios 8 a 15; DT-6 a DT-8). Cada escritura va en una sola transacción, con este orden de bloqueos (la caja, al final, como en la 006):
   1. `usuarios`: `bloquearActorVigente` es la primera sentencia; al registrar, el entrenador va como `objetivoId`, y las dos filas se bloquean en una sola sentencia (`ORDER BY id FOR UPDATE`).
   2. `pagos_entrenadores`: solo al anular, la fila del pago con `FOR UPDATE`.
-  3. La caja: solo al pagar desde caja, la caja abierta con `FOR UPDATE` (`registrarEgresoEnCajaAbierta`).
+  3. La caja: solo al pagar desde caja, la caja abierta de quien paga, con `FOR UPDATE` (`registrarEgresoEnCajaAbierta`;
+     030a).
   4. El `INSERT` o el `UPDATE` del pago, y su auditoría.
 
   Ninguna transacción bloquea la caja y después un pago a un entrenador. «Ahora» se lee después de `bloquearActorVigente` y antes de la caja; esa lectura es el riesgo R1-2 de la ronda 1, que está en la deuda de la 019.
@@ -1378,7 +1464,7 @@ La 021a es la base visual de la historia 021 (`specs/021-diseno-visual/`, criter
 La 021b-1 es la primera de las dos entregas de la 021b (`specs/021-diseno-visual/spec-021b.md`, criterios 51 a 71 y 76 a 86 sobre sus pantallas). Migra el inicio de recepción y las pantallas de caja, pagos, ticket y solicitudes a los tokens y componentes de la 021a. Solo toca el frontend, el script de capturas y las pruebas: no cambia ninguna ruta de la API, `packages/contratos/` ni la base, ni las reglas de caja, pagos o aforo.
 
 - **Inicio de recepción** (criterios 51 a 59; DT-19 y DT-21). `frontend/src/modulos/panel/InicioDeRecepcion.tsx` lo dibuja `PaginaPanel` debajo de la sección de la cuenta, si el rol tiene `ABRIR_CERRAR_CAJA`, `VERIFICAR_PAGOS` o `REGISTRAR_INSCRIPCION_Y_COBRO`. Tiene un bloque por permiso, en el ancho amplio:
-  - **Caja de hoy** (`ABRIR_CERRAR_CAJA`): `GET /api/cajas/actual`, con `useCajaActual`. Muestra la hora de apertura, los ingresos con una barra por método y «Ver la caja». Si la caja sigue abierta de otro día, lo dice; sin caja de hoy, ofrece «Abrir la caja».
+  - **Caja de hoy** (`ABRIR_CERRAR_CAJA`): `GET /api/cajas/actual`, con `useCajaActual`. Muestra la hora de apertura, los ingresos con una barra por método y «Ver la caja». Si la caja sigue abierta de otro día, lo dice; sin caja de hoy, ofrece «Abrir tu caja» (la de quien entra, desde la 030a).
   - **Comprobantes por verificar** (`VERIFICAR_PAGOS`): `GET /api/pagos/pendientes`, con `usePagosPendientes`. El número y los cinco más antiguos, sin DNI, número de operación ni imagen, y sin botones de aprobar o rechazar; «Ir a la bandeja».
   - **Solicitudes activas** (`REGISTRAR_INSCRIPCION_Y_COBRO`): `GET /api/solicitudes?estado=ACTIVAS`, con `useSolicitudes('ACTIVAS')`. El total y el desglose por cobrar, en verificación y con pago rechazado; «Ir a las solicitudes».
 
