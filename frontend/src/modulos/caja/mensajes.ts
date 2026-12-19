@@ -6,9 +6,11 @@ import { mensajeGeneral } from '../../lib/errores';
 import { esErrorDeCambioDeSesion } from '../sesion/hooks';
 import { z } from 'zod';
 
-/** Lo que se dice ante cada error de la caja (criterios 13 a 15, 19 a 22, 31, 34 y 36 de 006). Los textos van en español y sin códigos. */
+/** Lo que se dice ante cada error de la caja (criterios 13 a 15, 19 a 22, 31 y 34 de 006; 22 y 26 de 030). Los textos van en español y sin códigos. */
 
 const MENSAJE_CAJA_CAMBIO = 'Entró un movimiento nuevo: revisa el conteo.';
+const MENSAJE_CAJA_CERRADA =
+  'La caja está cerrada. Abre una caja nueva para seguir; si hay que corregir algo, el administrador registra un ajuste.';
 
 const detallesSchema = z.looseObject({
   fecha: z.string().optional(),
@@ -26,10 +28,8 @@ const CODIGOS_QUE_CAMBIAN_LA_CAJA = [
   'CLAVE_YA_USADA',
   'CAJA_YA_ABIERTA',
   'CAJA_PENDIENTE_DE_CIERRE',
-  'CAJA_DEL_DIA_CERRADA',
   'CAJA_CERRADA',
   'CAJA_DE_OTRO_DIA',
-  'HAY_OTRA_CAJA_ABIERTA',
 ] as const;
 
 /**
@@ -53,30 +53,23 @@ export function mensajeDeCaja(error: unknown): string {
     return 'Ese envío ya se había registrado con otros datos. Actualizamos la caja: revisa cómo quedó.';
   }
   if (esErrorDeApi(error, 409, 'CAJA_YA_ABIERTA')) {
-    return 'Ya hay una caja abierta. Actualizamos la pantalla.';
+    return 'Ya tienes una caja abierta. Úsala o ciérrala antes de abrir otra.';
   }
   if (esErrorDeApi(error, 409, 'CAJA_PENDIENTE_DE_CIERRE')) {
     return dia
-      ? `La caja del ${dia} sigue abierta. Ciérrala antes de abrir la de hoy.`
-      : 'Hay una caja de otro día sin cerrar. Ciérrala antes de abrir la de hoy.';
+      ? `Tu caja del ${dia} sigue abierta. Ciérrala antes de abrir la de hoy.`
+      : 'Tu caja de otro día sigue abierta. Ciérrala antes de abrir la de hoy.';
   }
-  if (esErrorDeApi(error, 409, 'CAJA_DEL_DIA_CERRADA')) {
-    return 'La caja de hoy ya se cerró. Pide al administrador que la reabra para seguir cobrando.';
-  }
-  if (esErrorDeApi(error, 409, 'CAJA_CERRADA')) {
-    return 'La caja ya está cerrada y no admite movimientos. Pide al administrador que la reabra.';
-  }
+  if (esErrorDeApi(error, 409, 'CAJA_CERRADA')) return MENSAJE_CAJA_CERRADA;
   if (esErrorDeApi(error, 409, 'CAJA_DE_OTRO_DIA')) {
     return dia
-      ? `La caja del ${dia} ya no admite egresos: solo se puede cerrar.`
-      : 'Esa caja es de otro día y ya no admite egresos: solo se puede cerrar.';
+      ? `La caja del ${dia} ya no admite movimientos: solo se puede cerrar.`
+      : 'Esa caja es de otro día y ya no admite movimientos: solo se puede cerrar.';
   }
-  if (esErrorDeApi(error, 409, 'HAY_OTRA_CAJA_ABIERTA')) {
-    return dia
-      ? `Hay otra caja abierta, la del ${dia}. Ciérrala antes de reabrir esta.`
-      : 'Hay otra caja abierta. Ciérrala antes de reabrir esta.';
+  if (esErrorDeApi(error, 409, 'CAJA_CORREGIDA_NO_VALIDA')) {
+    return 'La caja que quieres corregir no es válida: elige una caja cerrada, distinta de la tuya.';
   }
-  if (esErrorDeApi(error, 404)) return 'La caja ya no existe o no es de tu academia. Actualizamos la pantalla.';
+  if (esErrorDeApi(error, 404)) return 'La caja ya no existe o no tienes acceso a ella. Actualizamos la pantalla.';
   if (esErrorDeApi(error, 403, 'SIN_PERMISO')) return 'No tienes permiso para esta acción.';
   return mensajeGeneral(error);
 }

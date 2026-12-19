@@ -7,8 +7,8 @@ import { error, llamadas, type Manejador, mostrar, sesionDe, simularApi } from '
 import { Rutas } from '../../rutas/Rutas';
 import { describirDiferencia, diferenciaEnVivo, resultadoDeDiferencia } from './montos';
 
-// Spec 006a, criterios 37 a 39: el inicio del panel ("Caja"), la página /panel/caja con sus cuatro estados, la apertura, el egreso, el
-// cierre con la diferencia en vivo, la reapertura del administrador y los mensajes de los 409. La API se simula; los criterios 1 a 36 los
+// Spec 006a, criterios 37 a 39, y 030a, criterio 31: el inicio del panel ("Caja"), la página /panel/caja («Tu caja») con sus cuatro estados, la apertura, el egreso, el
+// cierre con la diferencia en vivo, el ajuste del administrador y los mensajes de los 409. La API se simula; los criterios 1 a 36 los
 // prueba el backend. Los montos se escriben y se comparan siempre como texto.
 
 const ID_YO = '3e4f5a6b-7c8d-4d9e-8f0a-2b3c4d5e6f70';
@@ -199,10 +199,6 @@ function servidor(inicial: CajaApi, rol: 'ADMIN' | 'SECRETARIA' = 'SECRETARIA', 
       estado.caja = CERRADA;
       return { estado: 200, cuerpo: { caja: estado.caja } };
     },
-    [`POST /api/cajas/${ID_CAJA}/reapertura`]: () => {
-      estado.caja = caja({ ...CON_EGRESO, cierres: [cierreFaltante({ reapertura: REAPERTURA })] });
-      return { estado: 200, cuerpo: { caja: estado.caja } };
-    },
     ...extra,
   });
   return { api, estado };
@@ -222,7 +218,7 @@ function diferido() {
   return { promesa, resolver };
 }
 
-const estaPagina = () => screen.findByRole('heading', { level: 1, name: 'Caja del día' });
+const estaPagina = () => screen.findByRole('heading', { level: 1, name: 'Tu caja' });
 
 describe('inicio del panel (criterio 37)', () => {
   it.each(['ADMIN', 'SECRETARIA'] as const)('%s ve "Caja", que lleva a /panel/caja', async (rol) => {
@@ -341,7 +337,9 @@ describe('/panel/caja: sin caja, apertura (criterio 38 a)', () => {
     const usuario = userEvent.setup();
     await usuario.type(await screen.findByLabelText('Monto inicial (S/)'), '100');
     await usuario.click(screen.getByRole('button', { name: 'Abrir caja' }));
-    expect(await screen.findByText('Ya hay una caja abierta. Actualizamos la pantalla.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Ya tienes una caja abierta. Úsala o ciérrala antes de abrir otra.'),
+    ).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Cerrar caja' })).toBeInTheDocument();
   });
 
@@ -359,7 +357,7 @@ describe('/panel/caja: sin caja, apertura (criterio 38 a)', () => {
     await usuario.type(await screen.findByLabelText('Monto inicial (S/)'), '100');
     await usuario.click(screen.getByRole('button', { name: 'Abrir caja' }));
     expect(
-      await screen.findAllByText('La caja del 20/11/2026 sigue abierta. Ciérrala antes de abrir la de hoy.', {
+      await screen.findAllByText('Tu caja del 20/11/2026 sigue abierta. Ciérrala antes de abrir la de hoy.', {
         exact: false,
       }),
     ).not.toHaveLength(0);
@@ -487,7 +485,7 @@ describe('/panel/caja: caja abierta de otro día (criterio 38 c)', () => {
     servidor(DE_OTRO_DIA);
     mostrar('/panel/caja');
     expect(
-      await screen.findByText(/La caja del 20\/11\/2026 sigue abierta\. Ciérrala antes de abrir la de hoy\./),
+      await screen.findByText(/Tu caja del 20\/11\/2026 sigue abierta\. Ciérrala antes de abrir la de hoy\./),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar caja' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Registrar egreso' })).not.toBeInTheDocument();
@@ -498,20 +496,20 @@ describe('/panel/caja: caja abierta de otro día (criterio 38 c)', () => {
 describe('/panel/caja: la caja de ayer nunca se llama "de hoy" (criterio 38 c y d, medianoche)', () => {
   const CERRADA_AYER = caja({ ...CERRADA, id: ID_OTRA, fecha: '2026-11-21' });
 
-  it('una caja cerrada de ayer ofrece abrir la de hoy y no dice "de hoy ya está cerrada" ni ofrece reabrir', async () => {
+  it('una caja cerrada de ayer ofrece abrir la de hoy y no dice "de hoy ya está cerrada" ni ofrece abrir otra', async () => {
     servidor(CERRADA_AYER, 'ADMIN');
     mostrar('/panel/caja');
     expect(await screen.findByRole('region', { name: 'Abrir caja' })).toBeInTheDocument();
-    expect(screen.getByText(/La caja del 21\/11\/2026 ya está cerrada/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu caja del 21\/11\/2026 ya está cerrada/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Resultado del cierre' })).toBeInTheDocument();
-    expect(screen.queryByText(/La caja de hoy ya está cerrada/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reabrir caja' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tu caja de hoy ya está cerrada/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir otra caja' })).not.toBeInTheDocument();
   });
 
   it('una caja abierta con una fecha anterior a hoy no admite egresos aunque la API no la marque como de otro día', async () => {
     servidor(caja({ id: ID_OTRA, fecha: '2026-11-21', deOtroDia: false }));
     mostrar('/panel/caja');
-    expect(await screen.findByText(/La caja del 21\/11\/2026 sigue abierta/)).toBeInTheDocument();
+    expect(await screen.findByText(/Tu caja del 21\/11\/2026 sigue abierta/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar caja' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Registrar egreso' })).not.toBeInTheDocument();
   });
@@ -519,7 +517,7 @@ describe('/panel/caja: la caja de ayer nunca se llama "de hoy" (criterio 38 c y 
   it('al volver a la ventana pasada la medianoche, vuelve a pedir la caja y ofrece abrir la de hoy', async () => {
     const { estado, api } = servidor(CERRADA, 'ADMIN');
     mostrar('/panel/caja');
-    expect(await screen.findByRole('button', { name: 'Reabrir caja' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Abrir otra caja' })).toBeInTheDocument();
     expect(llamadas(api, 'GET /api/cajas/actual')).toHaveLength(1);
 
     // Pasa la medianoche de Lima (23/11 00:30) y la API ya no devuelve una caja de hoy.
@@ -528,19 +526,19 @@ describe('/panel/caja: la caja de ayer nunca se llama "de hoy" (criterio 38 c y 
     document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 
     expect(await screen.findByRole('region', { name: 'Abrir caja' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reabrir caja' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir otra caja' })).not.toBeInTheDocument();
     await waitFor(() => expect(llamadas(api, 'GET /api/cajas/actual')).toHaveLength(2));
   });
 
   it('pasada la medianoche, la pantalla se corrige aunque la API siga devolviendo la misma caja', async () => {
     servidor(CERRADA, 'ADMIN');
     mostrar('/panel/caja');
-    expect(await screen.findByRole('button', { name: 'Reabrir caja' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Abrir otra caja' })).toBeInTheDocument();
     vi.setSystemTime(new Date('2026-11-23T05:30:00.000Z'));
     document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
     expect(await screen.findByRole('region', { name: 'Abrir caja' })).toBeInTheDocument();
-    expect(screen.queryByText(/La caja de hoy ya está cerrada/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reabrir caja' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tu caja de hoy ya está cerrada/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir otra caja' })).not.toBeInTheDocument();
   });
 });
 
@@ -573,18 +571,32 @@ describe('/panel/caja: caja de hoy cerrada (criterio 38 d)', () => {
     expect(within(resultado).getAllByText('Cuadra')).not.toHaveLength(0);
   });
 
-  it('la secretaria no puede reabrir: se le dice que pida al administrador', async () => {
-    servidor(CERRADA, 'SECRETARIA');
-    mostrar('/panel/caja');
-    await screen.findByRole('region', { name: 'Resultado del cierre' });
-    expect(screen.queryByRole('button', { name: 'Reabrir caja' })).not.toBeInTheDocument();
-    expect(screen.getByText(/pide al administrador que la reabra/)).toBeInTheDocument();
-  });
+  it.each(['ADMIN', 'SECRETARIA'] as const)(
+    '%s ve "Abrir otra caja" y nunca "Reabrir caja": una caja cerrada no se reabre (D-39)',
+    async (rol) => {
+      servidor(CERRADA, rol);
+      mostrar('/panel/caja');
+      await screen.findByRole('region', { name: 'Resultado del cierre' });
+      expect(screen.getByRole('button', { name: 'Abrir otra caja' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Reabrir/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Registrar ajuste' })).not.toBeInTheDocument();
+      expect(screen.getByText(/no se reabre/)).toBeInTheDocument();
+    },
+  );
 
-  it('el administrador ve "Reabrir caja"', async () => {
-    servidor(CERRADA, 'ADMIN');
+  it('"Abrir otra caja" muestra el formulario y abre una caja nueva con una clave de idempotencia', async () => {
+    const { api } = servidor(CERRADA, 'SECRETARIA');
     mostrar('/panel/caja');
-    expect(await screen.findByRole('button', { name: 'Reabrir caja' })).toBeInTheDocument();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir otra caja' }));
+    expect(screen.getByRole('heading', { name: 'Abrir otra caja' })).toBeInTheDocument();
+    await usuario.type(screen.getByLabelText('Monto inicial (S/)'), '50');
+    await usuario.click(screen.getByRole('button', { name: 'Abrir caja' }));
+    expect(await screen.findByText('Caja abierta con S/ 50.00.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Cerrar caja' })).toBeInTheDocument();
+    const [cuerpo] = llamadas(api, 'POST /api/cajas') as { montoInicial: string; claveIdempotencia: string }[];
+    expect(cuerpo?.montoInicial).toBe('50');
+    expect(cuerpo?.claveIdempotencia).toMatch(UUID);
   });
 
   it('un cierre anterior reabierto se ve con quién lo reabrió y el motivo', async () => {
@@ -751,7 +763,9 @@ describe('/panel/caja: registrar un egreso (criterios 17 a 22)', () => {
     await usuario.type(within(dialogo).getByLabelText('Monto (S/)'), '5');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar egreso' }));
     expect(
-      await screen.findByText('La caja ya está cerrada y no admite movimientos. Pide al administrador que la reabra.'),
+      await screen.findByText(
+        'La caja está cerrada. Abre una caja nueva para seguir; si hay que corregir algo, el administrador registra un ajuste.',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Resultado del cierre' })).toBeInTheDocument();
@@ -1022,54 +1036,188 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
   });
 });
 
-describe('/panel/caja: reabrir la caja, solo el administrador (criterios 35 y 36)', () => {
-  async function abrirReapertura() {
-    const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole('button', { name: 'Reabrir caja' }));
-    const dialogo = await screen.findByRole('dialog', { name: 'Reabrir caja' });
-    return { usuario, dialogo };
-  }
+const ID_CERRADA_AYER = 'c0000000-0000-4000-8000-000000000003';
+const ID_CERRADA_ANTES = 'c0000000-0000-4000-8000-000000000004';
 
-  it('el motivo es obligatorio y no se envía nada sin él', async () => {
-    const { api } = servidor(CERRADA, 'ADMIN');
-    mostrar('/panel/caja');
-    const { usuario, dialogo } = await abrirReapertura();
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Reabrir caja' }));
-    expect(within(dialogo).getByLabelText('Motivo de la reapertura')).toHaveAttribute('aria-invalid', 'true');
-    await usuario.type(within(dialogo).getByLabelText('Motivo de la reapertura'), 'ab');
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Reabrir caja' }));
-    expect(within(dialogo).getByRole('alert')).toBeInTheDocument();
-    expect(llamadas(api, `POST /api/cajas/${ID_CAJA}/reapertura`)).toHaveLength(0);
-  });
+function cajaDelHistorial(id: string, fecha: string, estado: 'ABIERTA' | 'CERRADA') {
+  return {
+    id,
+    fecha,
+    estado,
+    deOtroDia: fecha !== '2026-11-22',
+    montoInicial: '100.00',
+    abiertaPor: LUCIA,
+    totalIngresos: { efectivo: CERO, yape: CERO, transferencia: CERO },
+    totalEgresos: { efectivo: CERO },
+    ultimoCierre: null,
+  };
+}
 
-  it('reabre con el motivo, cierra el diálogo, avisa y vuelve a admitir egresos', async () => {
-    const { api } = servidor(CERRADA, 'ADMIN');
-    mostrar('/panel/caja');
-    const { usuario, dialogo } = await abrirReapertura();
-    await usuario.type(within(dialogo).getByLabelText('Motivo de la reapertura'), '  Faltaba registrar un cobro ');
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Reabrir caja' }));
+const HISTORIAL = {
+  desde: '2026-10-23',
+  hasta: '2026-11-22',
+  cajas: [
+    cajaDelHistorial(ID_CAJA, '2026-11-22', 'ABIERTA'),
+    cajaDelHistorial(ID_CERRADA_AYER, '2026-11-21', 'CERRADA'),
+    cajaDelHistorial(ID_CERRADA_ANTES, '2026-11-18', 'CERRADA'),
+  ],
+};
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(llamadas(api, `POST /api/cajas/${ID_CAJA}/reapertura`)).toEqual([{ motivo: 'Faltaba registrar un cobro' }]);
-    expect(await screen.findByText('Caja reabierta. Ya admite egresos y cobros.')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Registrar egreso' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cerrar caja' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reabrir caja' })).not.toBeInTheDocument();
-  });
+const AJUSTE = {
+  id: 'e4444444-4444-4444-8444-444444444444',
+  numero: 1,
+  tipo: 'INGRESO',
+  concepto: 'AJUSTE',
+  metodo: 'EFECTIVO',
+  monto: '20.00',
+  descripcion: 'Faltó contar un sobre',
+  comprobante: null,
+  alumno: null,
+  registradoPor: LUCIA,
+  registradoEn: '2026-11-22T14:00:00.000Z',
+  cajaCorregida: { id: ID_CERRADA_AYER, fecha: '2026-11-21', abiertaPor: LUCIA },
+};
 
-  it('si hay otra caja abierta (409), lo explica con su fecha y cierra el diálogo', async () => {
-    servidor(CERRADA, 'ADMIN', {
-      [`POST /api/cajas/${ID_CAJA}/reapertura`]: () =>
-        error('HAY_OTRA_CAJA_ABIERTA', 409, { cajaId: ID_OTRA, fecha: '2026-11-20' }),
+describe('/panel/caja: registrar un ajuste, solo el administrador (030, criterio 31)', () => {
+  const rutaAjuste = `POST /api/cajas/${ID_CAJA}/ajustes`;
+
+  async function abrirAjuste(historial: Record<string, unknown> = HISTORIAL, ajuste?: Manejador) {
+    const { api, estado } = servidor(caja(), 'ADMIN', {
+      'GET /api/cajas': () => ({ estado: 200, cuerpo: historial }),
+      [rutaAjuste]:
+        ajuste ??
+        (() => {
+          estado.caja = caja({
+            movimientos: [AJUSTE],
+            resumen: resumen({ esperado: { efectivo: '120.00', yape: CERO, transferencia: CERO } }),
+          });
+          return { estado: 201, cuerpo: { movimiento: AJUSTE, caja: estado.caja } };
+        }),
     });
     mostrar('/panel/caja');
-    const { usuario, dialogo } = await abrirReapertura();
-    await usuario.type(within(dialogo).getByLabelText('Motivo de la reapertura'), 'Faltaba registrar un cobro');
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Reabrir caja' }));
-    expect(
-      await screen.findByText('Hay otra caja abierta, la del 20/11/2026. Ciérrala antes de reabrir esta.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('button', { name: 'Registrar ajuste' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Registrar ajuste' });
+    return { api, estado, usuario, dialogo };
+  }
+
+  it('la secretaria no ve "Registrar ajuste"; el administrador sí, y solo en una caja abierta de hoy', async () => {
+    servidor(caja(), 'SECRETARIA');
+    mostrar('/panel/caja');
+    expect(await screen.findByRole('button', { name: 'Registrar egreso' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registrar ajuste' })).not.toBeInTheDocument();
+  });
+
+  it('el administrador no ve "Registrar ajuste" con la caja de otro día', async () => {
+    servidor(DE_OTRO_DIA, 'ADMIN');
+    mostrar('/panel/caja');
+    expect(await screen.findByRole('button', { name: 'Cerrar caja' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registrar ajuste' })).not.toBeInTheDocument();
+  });
+
+  it('ofrece solo las cajas cerradas de la lista, con su fecha y su persona, y valida sin enviar nada', async () => {
+    const { api, usuario, dialogo } = await abrirAjuste();
+    const opciones = await within(dialogo).findAllByRole('option');
+    expect(opciones.map((opcion) => opcion.textContent)).toEqual([
+      'Elige una caja cerrada',
+      '21/11/2026 · Lucía Benites Rojas',
+      '18/11/2026 · Lucía Benites Rojas',
+    ]);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar ajuste' }));
+    expect(within(dialogo).getByLabelText('Monto (S/)')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialogo).getByLabelText('Motivo')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialogo).getByLabelText('Caja que corriges')).toHaveAttribute('aria-invalid', 'true');
+    expect(llamadas(api, rutaAjuste)).toHaveLength(0);
+  });
+
+  it('registra el ajuste con el tipo, el monto como texto, el motivo recortado, la caja y una clave; avisa y lo lista como «Ajuste»', async () => {
+    const { api, usuario, dialogo } = await abrirAjuste();
+    await within(dialogo).findAllByRole('option');
+    await usuario.type(within(dialogo).getByLabelText('Monto (S/)'), '20');
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), '  Faltó contar un sobre ');
+    await usuario.selectOptions(within(dialogo).getByLabelText('Caja que corriges'), ID_CERRADA_AYER);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar ajuste' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const [cuerpo] = llamadas(api, rutaAjuste) as Record<string, unknown>[];
+    expect(cuerpo).toMatchObject({
+      tipo: 'INGRESO',
+      monto: '20',
+      motivo: 'Faltó contar un sobre',
+      cajaCorregidaId: ID_CERRADA_AYER,
+    });
+    expect(cuerpo?.['claveIdempotencia']).toMatch(UUID);
+    // Nunca viaja el método ni el concepto: los fija la API.
+    expect(Object.keys(cuerpo ?? {}).sort()).toEqual([
+      'cajaCorregidaId',
+      'claveIdempotencia',
+      'monto',
+      'motivo',
+      'tipo',
+    ]);
+    expect(await screen.findByText('Ajuste registrado: entran S/ 20.00.')).toBeInTheDocument();
+    expect(await screen.findByText('Ajuste: Faltó contar un sobre')).toBeInTheDocument();
+    expect(screen.getByText('Corrige la caja del 21/11/2026 de Lucía Benites Rojas')).toBeInTheDocument();
+  });
+
+  it('«Sale dinero» envía el tipo EGRESO', async () => {
+    const { api, usuario, dialogo } = await abrirAjuste();
+    await within(dialogo).findAllByRole('option');
+    await usuario.click(within(dialogo).getByRole('radio', { name: /Sale dinero/ }));
+    await usuario.type(within(dialogo).getByLabelText('Monto (S/)'), '5.50');
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Se registró de más');
+    await usuario.selectOptions(within(dialogo).getByLabelText('Caja que corriges'), ID_CERRADA_ANTES);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar ajuste' }));
+    await waitFor(() => expect(llamadas(api, rutaAjuste)).toHaveLength(1));
+    expect(llamadas(api, rutaAjuste)[0]).toMatchObject({ tipo: 'EGRESO', monto: '5.50' });
+  });
+
+  it('sin cajas cerradas en los últimos 31 días, lo dice y no deja enviar', async () => {
+    const { dialogo } = await abrirAjuste({
+      ...HISTORIAL,
+      cajas: [cajaDelHistorial(ID_CAJA, '2026-11-22', 'ABIERTA')],
+    });
+    expect(await within(dialogo).findByText(/No hay cajas cerradas en los últimos 31 días/)).toBeInTheDocument();
+    expect(within(dialogo).getByRole('button', { name: 'Registrar ajuste' })).toBeDisabled();
+  });
+
+  async function llenarYEnviar(usuario: ReturnType<typeof userEvent.setup>, dialogo: HTMLElement, monto = '20') {
+    await within(dialogo).findAllByRole('option');
+    await usuario.type(within(dialogo).getByLabelText('Monto (S/)'), monto);
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Faltó contar un sobre');
+    await usuario.selectOptions(within(dialogo).getByLabelText('Caja que corriges'), ID_CERRADA_AYER);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar ajuste' }));
+  }
+
+  it('CAJA_CORREGIDA_NO_VALIDA (409) se explica en el diálogo, que sigue abierto', async () => {
+    const { usuario, dialogo } = await abrirAjuste(HISTORIAL, () => error('CAJA_CORREGIDA_NO_VALIDA', 409));
+    await llenarYEnviar(usuario, dialogo);
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+      'La caja que quieres corregir no es válida: elige una caja cerrada, distinta de la tuya.',
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('un egreso mayor que el efectivo (409 EFECTIVO_INSUFICIENTE) muestra el disponible y reutiliza la clave al reintentar', async () => {
+    let intentos = 0;
+    const { api, usuario, dialogo } = await abrirAjuste(HISTORIAL, () =>
+      ++intentos === 1
+        ? error('EFECTIVO_INSUFICIENTE', 409, { disponible: '100.00' })
+        : { estado: 201, cuerpo: { movimiento: AJUSTE, caja: caja() } },
+    );
+    await llenarYEnviar(usuario, dialogo, '500');
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+      'No hay tanto efectivo en la caja: solo hay S/ 100.00.',
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const monto = within(dialogo).getByLabelText('Monto (S/)');
+    await usuario.clear(monto);
+    await usuario.type(monto, '50');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar ajuste' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const [primero, segundo] = llamadas(api, rutaAjuste) as { claveIdempotencia: string }[];
+    expect(primero?.claveIdempotencia).toMatch(UUID);
+    expect(segundo?.claveIdempotencia).toBe(primero?.claveIdempotencia);
   });
 });
 

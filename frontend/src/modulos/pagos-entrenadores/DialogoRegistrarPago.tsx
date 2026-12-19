@@ -182,7 +182,7 @@ export function DialogoRegistrarPago({ alCerrar, alRegistrar, alFallar }: Propie
           </dl>
           <p className="rounded-control border border-informacion/25 bg-informacion-fondo px-3 py-2 text-sm text-informacion">
             {porConfirmar.origen === 'DESDE_CAJA'
-              ? 'El pago sale del efectivo de la caja abierta y queda en su cierre. Un pago no se edita: si te equivocas, se anula y se registra otro.'
+              ? 'El pago sale del efectivo de tu caja abierta y queda en su cierre. Un pago no se edita: si te equivocas, se anula y se registra otro.'
               : 'El pago no toca la caja. Un pago no se edita: si te equivocas, se anula y se registra otro.'}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -283,7 +283,7 @@ export function DialogoRegistrarPago({ alCerrar, alRegistrar, alFallar }: Propie
               <OpcionDeOrigen
                 valor="DESDE_CAJA"
                 titulo="Desde caja"
-                detalle="Sale del efectivo de la caja abierta del día y queda en su cierre."
+                detalle="Sale del efectivo de tu caja abierta y queda en su cierre."
                 registro={register('origen', { onChange: alEditar })}
               />
               <OpcionDeOrigen
@@ -346,7 +346,7 @@ function OpcionDeOrigen({
 }
 
 /**
- * El estado de la caja del día, solo para informar: «Caja del 07/12 abierta · efectivo disponible S/ 500.00» o «No hay caja abierta». Quien decide es
+ * El estado de tu caja, solo para informar: «Caja del 07/12 abierta · efectivo disponible S/ 500.00» o «No hay caja abierta». Quien decide es
  * la API al registrar (criterio 13). Si el monto escrito supera el efectivo, lo avisa sin impedir el envío.
  */
 function EstadoDeLaCaja({ monto }: { monto: string }) {
@@ -359,8 +359,8 @@ function EstadoDeLaCaja({ monto }: { monto: string }) {
   if (!caja) {
     return (
       <Aviso>
-        <strong>No hay caja abierta.</strong> Para pagar desde caja, abre primero la caja del día; o registra el pago
-        como «Externo».
+        <strong>No hay caja abierta.</strong> Para pagar desde caja, abre primero tu caja; o registra el pago como
+        «Externo».
       </Aviso>
     );
   }
@@ -368,7 +368,7 @@ function EstadoDeLaCaja({ monto }: { monto: string }) {
   if (caja.estado === 'CERRADA') {
     return (
       <Aviso>
-        <strong>La caja del {dia} está cerrada.</strong> Para pagar desde caja, hay que reabrirla; o registra el pago
+        <strong>Tu caja del {dia} está cerrada.</strong> Para pagar desde caja, abre una caja nueva; o registra el pago
         como «Externo».
       </Aviso>
     );
@@ -376,7 +376,7 @@ function EstadoDeLaCaja({ monto }: { monto: string }) {
   if (caja.deOtroDia) {
     return (
       <Aviso>
-        <strong>La caja del {dia} sigue abierta,</strong> pero es de otro día y solo se puede cerrar. Ciérrala y abre la
+        <strong>Tu caja del {dia} sigue abierta,</strong> pero es de otro día y solo se puede cerrar. Ciérrala y abre la
         de hoy para pagar desde caja; o registra el pago como «Externo».
       </Aviso>
     );

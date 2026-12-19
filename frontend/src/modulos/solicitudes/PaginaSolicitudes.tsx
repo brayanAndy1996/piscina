@@ -94,7 +94,7 @@ function ContenidoSolicitudes() {
       </Link>
       <h1 className="titulo-pagina">Solicitudes de inscripción</h1>
       <p className="max-w-4xl text-pizarra">
-        Lo que enviaron los clientes desde el formulario. En recepción cobra en efectivo (con la caja de hoy abierta) o
+        Lo que enviaron los clientes desde el formulario. En recepción cobra en efectivo (con tu caja de hoy abierta) o
         registra el comprobante de Yape o transferencia, que queda en «Pagos por verificar» para aprobarlo. Una
         solicitud sin pagar guarda sus cupos hasta que vence su reserva; si el cliente ya no va a venir, cancélala para
         liberar el cupo.

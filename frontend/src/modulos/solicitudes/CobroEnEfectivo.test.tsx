@@ -274,8 +274,8 @@ describe('cobrar en efectivo (criterios 13, 14, 16, 17 y 54)', () => {
     const api = servidor({ caja: null });
     mostrar('/panel/solicitudes');
     const { dialogo } = await abrirCobro();
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Abre la caja antes de cobrar.');
-    expect(within(dialogo).getByRole('link', { name: 'Ir a la caja' })).toHaveAttribute('href', '/panel/caja');
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Abre tu caja antes de cobrar.');
+    expect(within(dialogo).getByRole('link', { name: 'Ir a tu caja' })).toHaveAttribute('href', '/panel/caja');
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 88.00' })).toBeDisabled();
     expect(llamadas(api, `POST /api/solicitudes/${S1}/pago-efectivo`)).toHaveLength(0);
   });
@@ -284,7 +284,7 @@ describe('cobrar en efectivo (criterios 13, 14, 16, 17 y 54)', () => {
     servidor({ caja: caja({ estado: 'CERRADA' }) });
     mostrar('/panel/solicitudes');
     const { dialogo } = await abrirCobro();
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Abre la caja antes de cobrar.');
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Abre tu caja antes de cobrar.');
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 88.00' })).toBeDisabled();
   });
 
@@ -292,7 +292,7 @@ describe('cobrar en efectivo (criterios 13, 14, 16, 17 y 54)', () => {
     servidor({ caja: caja({ fecha: '2026-11-23', deOtroDia: true }) });
     mostrar('/panel/solicitudes');
     const { dialogo } = await abrirCobro();
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('La caja abierta es del 23/11/2026');
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Tu caja abierta es del 23/11/2026');
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 88.00' })).toBeDisabled();
   });
 
@@ -353,8 +353,8 @@ describe('cobrar en efectivo (criterios 13, 14, 16, 17 y 54)', () => {
   });
 
   it.each([
-    ['SIN_CAJA_ABIERTA', undefined, 'Abre la caja antes de cobrar.'],
-    ['CAJA_DE_OTRO_DIA', { cajaId: ID_CAJA, fecha: '2026-11-23' }, 'La caja abierta es del 23/11/2026'],
+    ['SIN_CAJA_ABIERTA', undefined, 'Abre tu caja antes de cobrar.'],
+    ['CAJA_DE_OTRO_DIA', { cajaId: ID_CAJA, fecha: '2026-11-23' }, 'Tu caja abierta es del 23/11/2026'],
   ])('409 %s: lo explica, ofrece ir a la caja y deja volver a intentar', async (codigo, detalles, texto) => {
     servidor({
       extra: { [`POST /api/solicitudes/${S1}/pago-efectivo`]: () => error(codigo, 409, detalles) },
@@ -365,7 +365,7 @@ describe('cobrar en efectivo (criterios 13, 14, 16, 17 y 54)', () => {
     await waitFor(() => expect(confirmar).toBeEnabled());
     await usuario.click(confirmar);
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent(texto);
-    expect(within(dialogo).getByRole('link', { name: 'Ir a la caja' })).toHaveAttribute('href', '/panel/caja');
+    expect(within(dialogo).getByRole('link', { name: 'Ir a tu caja' })).toHaveAttribute('href', '/panel/caja');
   });
 
   it.each([

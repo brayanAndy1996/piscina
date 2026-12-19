@@ -20,7 +20,7 @@ function detallesDe(error: unknown): { fecha?: string | undefined; disponible?: 
 export const MENSAJE_ENTRENADOR_NO_VALIDO =
   'Ese usuario ya no es un entrenador de tu academia. Elige otro de la lista.';
 export const MENSAJE_SIN_CAJA_ABIERTA =
-  'No hay caja abierta. Abre la caja del día para pagar desde caja o registra el pago como «Externo».';
+  'No hay caja abierta. Abre tu caja para pagar desde caja o registra el pago como «Externo».';
 export const MENSAJE_PAGO_YA_REGISTRADO =
   'Ese envío ya se había registrado con otros datos. Actualizamos la lista: revisa cómo quedó.';
 
@@ -37,7 +37,7 @@ export function mensajeDeRegistroDePago(error: unknown): string {
   if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return MENSAJE_SIN_CAJA_ABIERTA;
   if (esErrorDeApi(error, 409, 'CAJA_DE_OTRO_DIA')) {
     const dia = fecha ? ` del ${formatearDiaDeCaja(fecha)}` : ' de otro día';
-    return `La caja abierta es${dia}: solo se puede cerrar. Ciérrala y abre la de hoy para pagar desde caja, o registra el pago como «Externo».`;
+    return `Tu caja abierta es${dia}: solo se puede cerrar. Ciérrala y abre la de hoy para pagar desde caja, o registra el pago como «Externo».`;
   }
   if (esErrorDeApi(error, 409, 'EFECTIVO_INSUFICIENTE')) {
     return disponible

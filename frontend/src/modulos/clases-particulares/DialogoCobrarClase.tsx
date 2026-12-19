@@ -269,13 +269,13 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
                 <div className="space-y-2">
                   <Alerta>
                     {caja != null && caja.estado === 'ABIERTA'
-                      ? `La caja abierta es del ${formatearFechaCalendario(caja.fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
+                      ? `Tu caja abierta es del ${formatearFechaCalendario(caja.fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
                       : caja != null
-                        ? 'Abre la caja antes de cobrar. La caja de hoy ya se cerró: el administrador puede reabrirla.'
-                        : 'Abre la caja antes de cobrar.'}
+                        ? 'Abre tu caja antes de cobrar. Tu caja de hoy ya se cerró: abre una caja nueva para seguir cobrando.'
+                        : 'Abre tu caja antes de cobrar.'}
                   </Alerta>
                   <Link to="/panel/caja" className={ESTILO_BOTON.secundario}>
-                    Ir a la caja
+                    Ir a tu caja
                   </Link>
                 </div>
               ) : null}
@@ -284,7 +284,7 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
             <div className="space-y-4">
               <p className="text-sm text-pizarra">
                 El comprobante queda por verificar en «Pagos por verificar». La clase sigue autorizada hasta que se
-                apruebe el pago; el ingreso entra a la caja abierta en ese momento.
+                apruebe el pago; el ingreso entra a tu caja abierta en ese momento.
               </p>
               <CampoTexto
                 etiqueta="Número de operación"
@@ -349,7 +349,7 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
           <div className="space-y-2">
             <Alerta>{mensajeDeCobroDeClase(falla)}</Alerta>
             <Link to="/panel/caja" className={ESTILO_BOTON.secundario}>
-              Ir a la caja
+              Ir a tu caja
             </Link>
           </div>
         ) : null}
@@ -395,7 +395,7 @@ function ResultadoDelCobro({ cobro, alCerrar }: { cobro: Cobro; alCerrar: () => 
         <p className="text-sm text-pizarra">
           {enVerificacion
             ? 'La clase sigue autorizada hasta que se apruebe el comprobante en «Pagos por verificar».'
-            : `La clase del ${fechaYHoraDeLaClase(claseParticular)} quedó pagada y el ingreso quedó en la caja de hoy.`}
+            : `La clase del ${fechaYHoraDeLaClase(claseParticular)} quedó pagada y el ingreso quedó en tu caja de hoy.`}
         </p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>

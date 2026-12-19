@@ -181,7 +181,7 @@ describe('el diálogo (criterio 20)', () => {
     expect(fecha).toHaveAttribute('max', '2026-11-24');
     expect(within(dialogo).getByLabelText(/Imagen del comprobante/)).toBeInTheDocument();
     expect(within(dialogo).getByRole('button', { name: /^Registrar/ })).toBeEnabled();
-    expect(within(dialogo).queryByText(/Abre la caja/)).not.toBeInTheDocument();
+    expect(within(dialogo).queryByText(/Abre tu caja/)).not.toBeInTheDocument();
     expect(llamadas(api, 'GET /api/cajas/actual')).toHaveLength(0);
   });
 

@@ -26,7 +26,7 @@ interface Propiedades {
 
 /**
  * Aprobar un comprobante (HU-09, D-04, criterio 47 de 007b). Confirma el pago: la persona pasa a alumno, se le crea su usuario y su ingreso
- * entra a la caja abierta de hoy. Sin la caja de hoy abierta avisa «Abre la caja antes de aprobar» y no deja confirmar (la API vuelve a
+ * entra a la caja abierta de hoy. Sin la caja de hoy abierta avisa «Abre tu caja antes de aprobar» y no deja confirmar (la API vuelve a
  * comprobarlo). El cuerpo es `{}`: no hay clave de idempotencia que mandar porque aprobar es idempotente en la API (un pago ya
  * confirmado responde 200 con el mismo pago), y mientras la aprobación va en camino no se envía otra: un doble clic no aprueba dos veces.
  */
@@ -76,10 +76,10 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
           </div>
           <p className="text-sm text-pizarra">
             {clase
-              ? 'La clase quedó pagada y el ingreso quedó en la caja de hoy. La persona sigue como estaba: no se crea ningún usuario.'
+              ? 'La clase quedó pagada y el ingreso quedó en tu caja de hoy. La persona sigue como estaba: no se crea ningún usuario.'
               : renovacion
-                ? `La mensualidad de ${formatearMes(pago.mes)} ya está vigente y el ingreso quedó en la caja de hoy.`
-                : 'Ya es alumno de la academia y el ingreso quedó en la caja de hoy. Entra con su DNI como usuario y contraseña inicial, y el sistema le pide cambiarla al ingresar.'}
+                ? `La mensualidad de ${formatearMes(pago.mes)} ya está vigente y el ingreso quedó en tu caja de hoy.`
+                : 'Ya es alumno de la academia y el ingreso quedó en tu caja de hoy. Entra con su DNI como usuario y contraseña inicial, y el sistema le pide cambiarla al ingresar.'}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>
@@ -112,7 +112,7 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
           <span className="block text-sm text-pizarra">Monto a confirmar</span>
           <span className="block text-3xl font-extrabold tabular-nums text-noche">{formatearSoles(pago.monto)}</span>
           <span className="block text-sm text-pizarra">
-            Entra a la caja de hoy como {ETIQUETA_METODO[pago.metodo]}.
+            Entra a tu caja de hoy como {ETIQUETA_METODO[pago.metodo]}.
           </span>
         </p>
         {pago.descuento ? <LineasDeDescuento descuento={pago.descuento} className="tarjeta p-3" /> : null}
@@ -146,13 +146,13 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
           <div className="space-y-2">
             <Alerta>
               {caja != null && caja.estado === 'ABIERTA'
-                ? `La caja abierta es del ${formatearFechaCalendario(caja.fecha)}. Ciérrala y abre la de hoy antes de aprobar el pago.`
+                ? `Tu caja abierta es del ${formatearFechaCalendario(caja.fecha)}. Ciérrala y abre la de hoy antes de aprobar el pago.`
                 : caja != null
-                  ? 'Abre la caja antes de aprobar el pago. La caja de hoy ya se cerró: el administrador puede reabrirla.'
-                  : 'Abre la caja antes de aprobar el pago.'}
+                  ? 'Abre tu caja antes de aprobar el pago. Tu caja de hoy ya se cerró: abre una caja nueva para seguir.'
+                  : 'Abre tu caja antes de aprobar el pago.'}
             </Alerta>
             <Link to="/panel/caja" className={ESTILO_BOTON.secundario}>
-              Ir a la caja
+              Ir a tu caja
             </Link>
           </div>
         ) : null}
@@ -161,7 +161,7 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
           <div className="space-y-2">
             <Alerta>{mensajeDeAprobacion(aprobar.error)}</Alerta>
             <Link to="/panel/caja" className={ESTILO_BOTON.secundario}>
-              Ir a la caja
+              Ir a tu caja
             </Link>
           </div>
         ) : null}

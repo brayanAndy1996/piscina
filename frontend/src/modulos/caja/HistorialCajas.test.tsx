@@ -16,7 +16,7 @@ import {
 import { Rutas } from '../../rutas/Rutas';
 
 // Spec 006b, criterio 44 y PQ12: la opción "Historial de caja" del inicio, la lista con su filtro de fechas, el detalle de solo lectura
-// con sus cierres y reaperturas, la descarga del PDF de cada cierre y "Reabrir" para el administrador. La API se simula; los criterios 40 a
+// con sus cierres y reaperturas, la descarga del PDF de cada cierre y el cierre del administrador sobre la caja abierta de otra persona (030). La API se simula; los criterios 40 a
 // 43 los prueba el backend. Los montos se comparan siempre como texto.
 
 const ID_YO = '3e4f5a6b-7c8d-4d9e-8f0a-2b3c4d5e6f70';
@@ -250,7 +250,7 @@ describe('inicio del panel: "Historial de caja" (criterio 44)', () => {
     },
   );
 
-  it('/panel/caja no cambia: "Caja" sigue llevando a la caja del día', async () => {
+  it('/panel/caja no cambia: "Caja" sigue llevando a la caja de quien entra', async () => {
     servidor('SECRETARIA');
     mostrar('/panel');
     expect(await screen.findByRole('link', { name: /^Caja/ })).toHaveAttribute('href', '/panel/caja');
@@ -464,7 +464,6 @@ describe('/panel/cajas/:id: el detalle de solo lectura', () => {
     expect(screen.queryByRole('button', { name: 'Registrar egreso' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cerrar caja' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reabrir caja' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Ir a la caja del día' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Volver al historial de caja/ })).toHaveAttribute('href', '/panel/cajas');
   });
 
@@ -479,14 +478,19 @@ describe('/panel/cajas/:id: el detalle de solo lectura', () => {
     expect(await screen.findByText('Esta caja todavía no se cerró.')).toBeInTheDocument();
   });
 
-  it('una caja abierta ofrece "Ir a la caja del día" a quien abre y cierra la caja, y avisa si es de otro día', async () => {
-    servidor('SECRETARIA');
+  it('la caja abierta propia ofrece "Ir a tu caja" y avisa si es de otro día; sin egresos ni cierre aquí', async () => {
+    servidor('SECRETARIA', {
+      [`GET /api/cajas/${ID_ABIERTA_VIEJA}`]: () => ({
+        estado: 200,
+        cuerpo: { caja: { ...ABIERTA_VIEJA, abiertaPor: YO } },
+      }),
+    });
     mostrar(`/panel/cajas/${ID_ABIERTA_VIEJA}`);
-    expect(await screen.findByRole('link', { name: 'Ir a la caja del día' })).toHaveAttribute('href', '/panel/caja');
+    expect(await screen.findByRole('link', { name: 'Ir a tu caja' })).toHaveAttribute('href', '/panel/caja');
     expect(
       screen.getByText(/La caja del 20\/11\/2026 sigue abierta\. No admite egresos ni cobros/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reabrir caja' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Reabrir/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Registrar egreso' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cerrar caja' })).not.toBeInTheDocument();
   });
@@ -518,99 +522,102 @@ describe('/panel/cajas/:id: el detalle de solo lectura', () => {
   });
 });
 
-describe('/panel/cajas/:id: reabrir (PQ12)', () => {
-  const REABIERTA_HOY = caja({
-    id: ID_HOY,
-    fecha: '2026-11-22',
-    deOtroDia: false,
-    estado: 'ABIERTA',
-    cierres: [
-      cierre({ reapertura: { reabiertaPor: YO, reabiertaEn: '2026-11-22T15:00:00.000Z', motivo: 'Faltó un cobro' } }),
+describe('/panel/cajas/:id: cerrar la caja de otra persona y ajustes (030, criterio 32)', () => {
+  const ABIERTA_PROPIA = caja({ ...ABIERTA_VIEJA, abiertaPor: YO });
+  const CON_AJUSTE = caja({
+    movimientos: [
+      {
+        id: 'e4444444-4444-4444-8444-444444444444',
+        numero: 1,
+        tipo: 'INGRESO',
+        concepto: 'AJUSTE',
+        metodo: 'EFECTIVO',
+        monto: '20.00',
+        descripcion: 'Faltó contar un sobre',
+        comprobante: null,
+        alumno: null,
+        registradoPor: YO,
+        registradoEn: '2026-11-22T14:00:00.000Z',
+        cajaCorregida: { id: ID_ABIERTA_VIEJA, fecha: '2026-11-20', abiertaPor: LUCIA },
+      },
     ],
   });
-  const CERRADA_HOY = caja({ id: ID_HOY, fecha: '2026-11-22', deOtroDia: false });
 
-  it('solo el administrador ve "Reabrir caja", y solo en una caja cerrada', async () => {
+  it('una caja cerrada nunca ofrece "Reabrir caja", tampoco al administrador', async () => {
     servidor('ADMIN');
     mostrar(`/panel/cajas/${ID_VIEJA}`);
-    expect(await screen.findByRole('button', { name: 'Reabrir caja' })).toBeInTheDocument();
+    await screen.findByRole('region', { name: 'Resumen de la caja' });
+    expect(screen.queryByRole('button', { name: /Reabrir/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cerrar caja' })).not.toBeInTheDocument();
   });
 
-  it('de un día anterior, el diálogo dice que solo podrá contar el efectivo y cerrarla, y al reabrir muestra la caja que devuelve la API', async () => {
-    const reabierta = caja({ estado: 'ABIERTA', cierres: CERRADA_CON_REAPERTURA.cierres });
-    let actual = CERRADA_CON_REAPERTURA;
+  it('el movimiento de ajuste se lee como «Ajuste», con su motivo y la caja que corrige', async () => {
+    servidor('ADMIN', { [`GET /api/cajas/${ID_VIEJA}`]: () => ({ estado: 200, cuerpo: { caja: CON_AJUSTE } }) });
+    mostrar(`/panel/cajas/${ID_VIEJA}`);
+    expect(await screen.findByText('Ajuste: Faltó contar un sobre')).toBeInTheDocument();
+    expect(screen.getByText('Corrige la caja del 20/11/2026 de Lucía Benites Rojas')).toBeInTheDocument();
+  });
+
+  it('la caja abierta de otra persona: el administrador ve "Cerrar caja" y no "Ir a tu caja"', async () => {
+    servidor('ADMIN');
+    mostrar(`/panel/cajas/${ID_ABIERTA_VIEJA}`);
+    expect(await screen.findByRole('button', { name: 'Cerrar caja' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ir a tu caja' })).not.toBeInTheDocument();
+  });
+
+  it('el administrador cierra la caja de otra persona con el mismo diálogo y ve el cierre; su caja no cambia', async () => {
+    let cerrada = false;
+    const cerradaPorAdmin = caja({
+      ...ABIERTA_VIEJA,
+      estado: 'CERRADA',
+      cierres: [cierre({ cerradoPor: YO })],
+    });
     const api = servidor('ADMIN', {
-      [`GET /api/cajas/${ID_VIEJA}`]: () => ({ estado: 200, cuerpo: { caja: actual } }),
-      [`POST /api/cajas/${ID_VIEJA}/reapertura`]: () => {
-        actual = reabierta;
-        return { estado: 200, cuerpo: { caja: reabierta } };
+      [`GET /api/cajas/${ID_ABIERTA_VIEJA}`]: () => ({
+        estado: 200,
+        cuerpo: { caja: cerrada ? cerradaPorAdmin : ABIERTA_VIEJA },
+      }),
+      [`POST /api/cajas/${ID_ABIERTA_VIEJA}/cierre`]: () => {
+        cerrada = true;
+        return { estado: 200, cuerpo: { caja: cerradaPorAdmin } };
       },
     });
-    mostrar(`/panel/cajas/${ID_VIEJA}`);
+    mostrar(`/panel/cajas/${ID_ABIERTA_VIEJA}`);
     const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole('button', { name: 'Reabrir caja' }));
-    const dialogo = screen.getByRole('dialog', { name: 'Reabrir caja' });
-    expect(
-      within(dialogo).getByText(/Es la caja de un día anterior: solo podrás volver a contar el efectivo y cerrarla\./),
-    ).toBeInTheDocument();
-    expect(within(dialogo).queryByText(/volverá a admitir egresos y cobros/i)).not.toBeInTheDocument();
-
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Reabrir caja' }));
-    expect(within(dialogo).getByLabelText('Motivo de la reapertura')).toHaveAttribute('aria-invalid', 'true');
-    expect(llamadas(api, `POST /api/cajas/${ID_VIEJA}/reapertura`)).toHaveLength(0);
-    await usuario.type(within(dialogo).getByLabelText('Motivo de la reapertura'), 'Faltaba registrar un gasto');
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Reabrir caja' }));
-
-    expect(await screen.findByText(/Caja reabierta\. Es la caja de un día anterior/)).toBeInTheDocument();
-    const [cuerpo] = llamadas(api, `POST /api/cajas/${ID_VIEJA}/reapertura`) as { motivo: string }[];
-    expect(cuerpo).toEqual({ motivo: 'Faltaba registrar un gasto' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reabrir caja' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Ir a la caja del día' })).toBeInTheDocument();
+    await usuario.click(await screen.findByRole('button', { name: 'Cerrar caja' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Cerrar caja' });
+    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '126.50');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(llamadas(api, `POST /api/cajas/${ID_ABIERTA_VIEJA}/cierre`)).toHaveLength(1);
+    expect(await screen.findByText('Caja cerrada. Este es el resultado del cierre.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cerrar caja' })).not.toBeInTheDocument();
   });
 
-  it('de hoy, el diálogo dice que volverá a admitir egresos y cobros', async () => {
-    servidor('ADMIN', { [`GET /api/cajas/${ID_HOY}`]: () => ({ estado: 200, cuerpo: { caja: CERRADA_HOY } }) });
-    mostrar(`/panel/cajas/${ID_HOY}`);
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Reabrir caja' }));
-    const dialogo = screen.getByRole('dialog', { name: 'Reabrir caja' });
-    expect(within(dialogo).getByText(/Volverá a admitir egresos y cobros\./)).toBeInTheDocument();
-    expect(within(dialogo).queryByText(/Es la caja de un día anterior/)).not.toBeInTheDocument();
-  });
-
-  it('al reabrir la caja de hoy se invalidan la lista y la caja del día', async () => {
-    let estado = CERRADA_HOY;
+  it('un 409 al cerrar se explica, cierra el diálogo y la caja se vuelve a pedir', async () => {
     const api = servidor('ADMIN', {
-      [`GET /api/cajas/${ID_HOY}`]: () => ({ estado: 200, cuerpo: { caja: estado } }),
-      [`POST /api/cajas/${ID_HOY}/reapertura`]: () => {
-        estado = REABIERTA_HOY;
-        return { estado: 200, cuerpo: { caja: REABIERTA_HOY } };
-      },
+      [`POST /api/cajas/${ID_ABIERTA_VIEJA}/cierre`]: () => error('CAJA_CERRADA', 409),
     });
-    mostrar(`/panel/cajas/${ID_HOY}`);
+    mostrar(`/panel/cajas/${ID_ABIERTA_VIEJA}`);
     const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole('button', { name: 'Reabrir caja' }));
-    await usuario.type(screen.getByLabelText('Motivo de la reapertura'), 'Faltó un cobro');
-    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reabrir caja' }));
-    expect(await screen.findByText('Caja reabierta. Ya admite egresos y cobros.')).toBeInTheDocument();
-    expect(llamadas(api, `POST /api/cajas/${ID_HOY}/reapertura`)).toHaveLength(1);
-  });
-
-  it('un 409 se explica con su mensaje, se cierra el diálogo y la caja se vuelve a pedir', async () => {
-    const api = servidor('ADMIN', {
-      [`POST /api/cajas/${ID_VIEJA}/reapertura`]: () =>
-        error('HAY_OTRA_CAJA_ABIERTA', 409, { cajaId: ID_HOY, fecha: '2026-11-22' }),
-    });
-    mostrar(`/panel/cajas/${ID_VIEJA}`);
-    const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole('button', { name: 'Reabrir caja' }));
-    await usuario.type(screen.getByLabelText('Motivo de la reapertura'), 'Faltaba registrar un gasto');
-    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reabrir caja' }));
+    await usuario.click(await screen.findByRole('button', { name: 'Cerrar caja' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Cerrar caja' });
+    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '126.50');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     expect(
-      await screen.findByText('Hay otra caja abierta, la del 22/11/2026. Ciérrala antes de reabrir esta.'),
+      await screen.findByText(/La caja está cerrada\. Abre una caja nueva para seguir; si hay que corregir algo/),
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await waitFor(() => expect(llamadas(api, `GET /api/cajas/${ID_VIEJA}`).length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(llamadas(api, `GET /api/cajas/${ID_ABIERTA_VIEJA}`).length).toBeGreaterThanOrEqual(2));
+  });
+
+  it('quien abrió la caja la usa en «Tu caja»: ve "Ir a tu caja" y no "Cerrar caja" aquí', async () => {
+    servidor('SECRETARIA', {
+      [`GET /api/cajas/${ID_ABIERTA_VIEJA}`]: () => ({ estado: 200, cuerpo: { caja: ABIERTA_PROPIA } }),
+    });
+    mostrar(`/panel/cajas/${ID_ABIERTA_VIEJA}`);
+    expect(await screen.findByRole('link', { name: 'Ir a tu caja' })).toHaveAttribute('href', '/panel/caja');
+    expect(screen.queryByRole('button', { name: 'Cerrar caja' })).not.toBeInTheDocument();
   });
 });
 

@@ -185,7 +185,7 @@ export function DialogoRegistrarComprobante({ solicitud, puedeVerificar, alCerra
         ) : null}
 
         <p className="text-sm text-pizarra">
-          El comprobante queda en «Pagos por verificar» hasta que se apruebe; el ingreso entra a la caja abierta en ese
+          El comprobante queda en «Pagos por verificar» hasta que se apruebe; el ingreso entra a tu caja abierta en ese
           momento, así que no hace falta abrirla para registrarlo.
         </p>
 
@@ -298,7 +298,7 @@ function ResultadoDelRegistro({
           <strong className="tabular-nums text-noche">{formatearSoles(pago.monto)}</strong> de {solicitud.nombres}{' '}
           {solicitud.apellidos}
           {pago.numeroOperacion ? ` · Operación ${pago.numeroOperacion}` : ''}. La reserva del cupo se mantiene mientras
-          se revisa; al aprobarlo, la persona queda inscrita y el ingreso entra a la caja abierta.
+          se revisa; al aprobarlo, la persona queda inscrita y el ingreso entra a tu caja abierta.
         </p>
         {repetida ? (
           <Aviso>Este comprobante ya estaba registrado con la misma clave: no se registró otra vez.</Aviso>

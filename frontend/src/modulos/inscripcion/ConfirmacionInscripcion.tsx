@@ -60,7 +60,7 @@ function EnlaceDeRecepcion() {
   return (
     <section aria-label="Recepción" className="tarjeta space-y-3 p-4">
       <p className="text-noche">
-        Inscribiste desde recepción. En las solicitudes del panel cobras en efectivo (con la caja de hoy abierta) o
+        Inscribiste desde recepción. En las solicitudes del panel cobras en efectivo (con tu caja de hoy abierta) o
         registras el Yape o la transferencia.
       </p>
       <Link to="/panel/solicitudes" className={ESTILO_BOTON.primario}>

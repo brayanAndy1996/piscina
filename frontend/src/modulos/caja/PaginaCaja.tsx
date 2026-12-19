@@ -1,3 +1,4 @@
+import { puede } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
@@ -7,8 +8,10 @@ import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { useAnchoDePagina } from '../panel/ancho';
+import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { DialogoAjuste } from './DialogoAjuste';
 import { DialogoCierre } from './DialogoCierre';
 import { DialogoEgreso } from './DialogoEgreso';
 import { esCajaCerradaDeOtroDia, esCajaDeOtroDia } from './estado';
@@ -19,9 +22,9 @@ import { mensajeDeCaja } from './mensajes';
 import { ResultadoDelCierre } from './ResultadoDelCierre';
 import { ResumenCaja } from './ResumenCaja';
 
-type Dialogo = 'egreso' | 'cierre' | 'reapertura';
+type Dialogo = 'egreso' | 'ajuste' | 'cierre';
 
-/** `/panel/caja`: la caja del día de la academia (HU-25 a HU-27). `ADMIN` y `SECRETARIA` (sección 2.1). */
+/** `/panel/caja`: tu caja, la de quien pide (D-39; HU-25 a HU-27). `ADMIN` y `SECRETARIA` (sección 2.1). Cada persona abre, usa y cierra la suya. */
 export function PaginaCaja() {
   return (
     <RequierePermiso permiso="ABRIR_CERRAR_CAJA">
@@ -32,13 +35,17 @@ export function PaginaCaja() {
 
 function ContenidoCaja() {
   useAnchoDePagina('amplio');
+  const usuario = useUsuario();
   const consulta = useCajaActual();
   useAlPerderSesion(consulta.error);
   const verCaja = useRecienPedida(consulta);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
   const [problema, setProblema] = useState<string | null>(null);
+  // Después de cerrar la caja de hoy, "Abrir otra caja" muestra el formulario de apertura (la caja cerrada no se reabre).
+  const [abriendoOtra, setAbriendoOtra] = useState(false);
   const caja = consulta.data;
+  const puedeAjustar = puede(usuario.rol, 'AJUSTAR_CAJA');
   // "Hoy" es el de Lima: una página que sigue abierta pasada la medianoche no llama "de hoy" a la caja de ayer.
   const hoy = useHoyEnLima();
   const deOtroDia = caja !== undefined && caja !== null && esCajaDeOtroDia(caja, hoy);
@@ -67,7 +74,7 @@ function ContenidoCaja() {
       <Link to="/panel" className={ESTILO_ENLACE}>
         ← Volver al inicio
       </Link>
-      <h1 className="titulo-pagina">Caja del día</h1>
+      <h1 className="titulo-pagina">Tu caja</h1>
 
       {hecho ? (
         <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
@@ -86,7 +93,7 @@ function ContenidoCaja() {
             <>
               {caja ? (
                 <Aviso>
-                  La caja del {formatearFechaCalendario(caja.fecha)} ya está cerrada. Todavía no hay una caja de hoy:
+                  Tu caja del {formatearFechaCalendario(caja.fecha)} ya está cerrada. Todavía no hay una caja de hoy:
                   ábrela para empezar el día.
                 </Aviso>
               ) : null}
@@ -101,7 +108,7 @@ function ContenidoCaja() {
             <>
               {caja.estado === 'ABIERTA' && deOtroDia ? (
                 <Aviso>
-                  La caja del {formatearFechaCalendario(caja.fecha)} sigue abierta. Ciérrala antes de abrir la de hoy.
+                  Tu caja del {formatearFechaCalendario(caja.fecha)} sigue abierta. Ciérrala antes de abrir la de hoy.
                   Mientras tanto no admite egresos ni cobros.
                 </Aviso>
               ) : null}
@@ -118,6 +125,15 @@ function ContenidoCaja() {
                       Registrar egreso
                     </button>
                   ) : null}
+                  {!deOtroDia && puedeAjustar ? (
+                    <button
+                      type="button"
+                      onClick={() => abrirDialogo('ajuste')}
+                      className={`${ESTILO_BOTON.secundario} max-sm:flex-1`}
+                    >
+                      Registrar ajuste
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => abrirDialogo('cierre')}
@@ -126,10 +142,37 @@ function ContenidoCaja() {
                     Cerrar caja
                   </button>
                 </BarraDeAcciones>
+              ) : abriendoOtra ? (
+                <FormularioApertura
+                  otra
+                  alAbrir={(abierta) => {
+                    setAbriendoOtra(false);
+                    terminar(`Caja abierta con ${formatearSoles(abierta.montoInicial)}.`);
+                  }}
+                  alFallar={(error) => {
+                    setAbriendoOtra(false);
+                    alFallar(error);
+                  }}
+                />
               ) : (
-                <p className="text-noche">
-                  La caja ya está cerrada y no se reabre. Para seguir cobrando, abre una caja nueva.
-                </p>
+                <div className="space-y-3">
+                  <p className="text-noche">
+                    Tu caja de hoy ya está cerrada y no se reabre. Para seguir cobrando, abre una caja nueva.
+                  </p>
+                  <BarraDeAcciones className="max-sm:order-last">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHecho(null);
+                        setProblema(null);
+                        setAbriendoOtra(true);
+                      }}
+                      className={`${ESTILO_BOTON.primario} max-sm:flex-1`}
+                    >
+                      Abrir otra caja
+                    </button>
+                  </BarraDeAcciones>
+                </div>
               )}
 
               {caja.estado === 'CERRADA' ? <ResultadoDelCierre caja={caja} /> : null}
@@ -144,6 +187,16 @@ function ContenidoCaja() {
               caja={caja}
               alCerrar={() => setDialogo(null)}
               alRegistrar={(monto) => terminar(`Egreso registrado: ${formatearSoles(monto)}.`)}
+              alFallar={alFallar}
+            />
+          ) : null}
+          {caja && dialogo === 'ajuste' && caja.estado === 'ABIERTA' && !deOtroDia && puedeAjustar ? (
+            <DialogoAjuste
+              caja={caja}
+              alCerrar={() => setDialogo(null)}
+              alRegistrar={({ tipo, monto }) =>
+                terminar(`Ajuste registrado: ${tipo === 'INGRESO' ? 'entran' : 'salen'} ${formatearSoles(monto)}.`)
+              }
               alFallar={alFallar}
             />
           ) : null}

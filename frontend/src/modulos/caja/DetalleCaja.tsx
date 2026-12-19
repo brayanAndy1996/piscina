@@ -1,4 +1,5 @@
 import { puede } from '@aquagestion/contratos';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
@@ -10,11 +11,16 @@ import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { CierresDeLaCaja } from './CierresDeLaCaja';
+import { DialogoCierre } from './DialogoCierre';
 import { useDetalleCaja, useHoyEnLima } from './hooks';
 import { ListaMovimientos } from './ListaMovimientos';
+import { mensajeDeCaja } from './mensajes';
 import { ResumenCaja } from './ResumenCaja';
 
-/** `/panel/cajas/:id`: una caja del historial, de solo lectura (HU-27, criterio 41). Quien tiene `VER_REPORTES_FINANCIEROS`. */
+/**
+ * `/panel/cajas/:id`: una caja del historial, de solo lectura (HU-27, criterio 41); el administrador puede cerrar aquí la caja abierta de otra persona
+ * (030, criterio 32). Quien tiene `VER_REPORTES_FINANCIEROS`.
+ */
 export function DetalleCaja() {
   const { id = '' } = useParams();
   return (
@@ -39,10 +45,24 @@ function ContenidoDelDetalle({ id }: { id: string }) {
   const consulta = useDetalleCaja(id);
   useAlPerderSesion(consulta.error);
   const verCaja = useRecienPedida(consulta);
+  const [cerrando, setCerrando] = useState(false);
+  const [hecho, setHecho] = useState<string | null>(null);
+  const [problema, setProblema] = useState<string | null>(null);
   const hoy = useHoyEnLima();
   const caja = consulta.data;
   // "De otro día" se decide con el "hoy" de Lima de esta página, no solo con lo que la API dijo al responder.
   const deOtroDia = caja !== undefined && (caja.deOtroDia || caja.fecha !== hoy);
+  // La caja abierta de otra persona: solo el administrador la cierra desde aquí (la propia se usa en «Tu caja»).
+  const esDeOtraPersona = caja !== undefined && caja.abiertaPor.id !== usuario.id;
+  const puedeCerrarLaDeOtra = usuario.rol === 'ADMIN' && puede(usuario.rol, 'ABRIR_CERRAR_CAJA');
+
+  /** Un error que dejó la caja distinta de como se veía: la consulta ya se vuelve a pedir; aquí solo se explica y se cierra el diálogo. */
+  const alFallar = (error: unknown) => {
+    setHecho(null);
+    setProblema(mensajeDeCaja(error));
+    setCerrando(false);
+  };
+  const recargar = async () => (await consulta.refetch()).data ?? null;
 
   if (consulta.isError && !verCaja) {
     return (
@@ -70,6 +90,13 @@ function ContenidoDelDetalle({ id }: { id: string }) {
       <VolverAlHistorial />
       <h1 className="titulo-pagina">Detalle de la caja</h1>
 
+      {hecho ? (
+        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
+          {hecho}
+        </p>
+      ) : null}
+      {problema ? <Alerta>{problema}</Alerta> : null}
+
       {verCaja && caja !== undefined ? (
         <>
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
@@ -84,9 +111,18 @@ function ContenidoDelDetalle({ id }: { id: string }) {
                   puede cerrar.
                 </Aviso>
               ) : null}
-              {puede(usuario.rol, 'ABRIR_CERRAR_CAJA') ? (
+              {esDeOtraPersona ? (
+                // El administrador cierra la caja que otra persona dejó abierta (D-39, criterio 23): el mismo diálogo de cierre.
+                puedeCerrarLaDeOtra ? (
+                  <div>
+                    <button type="button" onClick={() => setCerrando(true)} className={ESTILO_BOTON.primario}>
+                      Cerrar caja
+                    </button>
+                  </div>
+                ) : null
+              ) : puede(usuario.rol, 'ABRIR_CERRAR_CAJA') ? (
                 <Link to="/panel/caja" className={ESTILO_BOTON.primario}>
-                  Ir a la caja del día
+                  Ir a tu caja
                 </Link>
               ) : null}
             </div>
@@ -96,6 +132,20 @@ function ContenidoDelDetalle({ id }: { id: string }) {
           <CierresDeLaCaja caja={caja} />
           <h2 className="titulo-seccion">Movimientos</h2>
           <ListaMovimientos movimientos={caja.movimientos} />
+
+          {cerrando && caja.estado === 'ABIERTA' && puedeCerrarLaDeOtra ? (
+            <DialogoCierre
+              caja={caja}
+              recargar={recargar}
+              alCerrar={() => setCerrando(false)}
+              alCerrarLaCaja={() => {
+                setProblema(null);
+                setHecho('Caja cerrada. Este es el resultado del cierre.');
+                setCerrando(false);
+              }}
+              alFallar={alFallar}
+            />
+          ) : null}
         </>
       ) : (
         <Cargando texto="Cargando la caja…" />

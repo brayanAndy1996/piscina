@@ -288,12 +288,12 @@ describe('aprobar (criterio 56)', () => {
     expect(screen.getByRole('link', { name: 'Imprimir ticket' })).toHaveAttribute('href', `/panel/pagos/${P1}/ticket`);
   });
 
-  it('sin la caja abierta avisa «Abre la caja antes de aprobar» y no deja confirmar', async () => {
+  it('sin la caja abierta avisa «Abre tu caja antes de aprobar» y no deja confirmar', async () => {
     const api = servidor({ caja: null });
     mostrar('/panel/pagos');
     const { dialogo } = await abrirAprobar();
-    expect(await within(dialogo).findByText('Abre la caja antes de aprobar el pago.')).toBeInTheDocument();
-    expect(within(dialogo).getByRole('link', { name: 'Ir a la caja' })).toHaveAttribute('href', '/panel/caja');
+    expect(await within(dialogo).findByText('Abre tu caja antes de aprobar el pago.')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('link', { name: 'Ir a tu caja' })).toHaveAttribute('href', '/panel/caja');
     expect(within(dialogo).getByRole('button', { name: 'Aprobar S/ 88.00' })).toBeDisabled();
     expect(llamadas(api, `POST /api/pagos/${P1}/aprobacion`)).toHaveLength(0);
   });
@@ -302,7 +302,7 @@ describe('aprobar (criterio 56)', () => {
     servidor({ caja: caja({ fecha: '2026-11-23', deOtroDia: true }) });
     mostrar('/panel/pagos');
     const { dialogo } = await abrirAprobar();
-    expect(await within(dialogo).findByText(/La caja abierta es del 23\/11\/2026/)).toBeInTheDocument();
+    expect(await within(dialogo).findByText(/Tu caja abierta es del 23\/11\/2026/)).toBeInTheDocument();
     expect(within(dialogo).getByRole('button', { name: 'Aprobar S/ 88.00' })).toBeDisabled();
   });
 
@@ -332,8 +332,8 @@ describe('aprobar (criterio 56)', () => {
     const confirmar = await within(dialogo).findByRole('button', { name: 'Aprobar S/ 88.00' });
     await waitFor(() => expect(confirmar).toBeEnabled());
     await usuario.click(confirmar);
-    expect(await within(dialogo).findByText('Abre la caja antes de aprobar el pago.')).toBeInTheDocument();
-    expect(within(dialogo).getByRole('link', { name: 'Ir a la caja' })).toBeInTheDocument();
+    expect(await within(dialogo).findByText('Abre tu caja antes de aprobar el pago.')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('link', { name: 'Ir a tu caja' })).toBeInTheDocument();
   });
 });
 

@@ -170,7 +170,7 @@ describe('aprobar una renovación (criterio 22)', () => {
     const hecho = await screen.findByRole('dialog', { name: 'Pago aprobado: Renovación de diciembre de 2026' });
     expect(
       within(hecho).getByText(
-        /La mensualidad de diciembre de 2026 ya está vigente y el ingreso quedó en la caja de hoy\./,
+        /La mensualidad de diciembre de 2026 ya está vigente y el ingreso quedó en tu caja de hoy\./,
       ),
     ).toBeInTheDocument();
     expect(within(hecho).queryByText(/Entra con su DNI/)).not.toBeInTheDocument();

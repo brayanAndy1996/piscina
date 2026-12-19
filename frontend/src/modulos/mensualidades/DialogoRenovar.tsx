@@ -588,13 +588,13 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                   <div className="space-y-2">
                     <Alerta>
                       {caja != null && caja.estado === 'ABIERTA'
-                        ? `La caja abierta es del ${formatearFechaCalendario(caja.fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
+                        ? `Tu caja abierta es del ${formatearFechaCalendario(caja.fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
                         : caja != null
-                          ? 'Abre la caja antes de cobrar. La caja de hoy ya se cerró: el administrador puede reabrirla.'
-                          : 'Abre la caja antes de cobrar.'}
+                          ? 'Abre tu caja antes de cobrar. Tu caja de hoy ya se cerró: abre una caja nueva para seguir cobrando.'
+                          : 'Abre tu caja antes de cobrar.'}
                     </Alerta>
                     <Link to="/panel/caja" className={ESTILO_BOTON.secundario}>
-                      Ir a la caja
+                      Ir a tu caja
                     </Link>
                   </div>
                 ) : null}
@@ -603,7 +603,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
               <div className="space-y-4">
                 <p className="text-sm text-pizarra">
                   El comprobante queda por verificar en «Pagos por verificar». El lugar queda reservado y la mensualidad
-                  empieza a valer cuando se aprueba el pago; el ingreso entra a la caja abierta en ese momento.
+                  empieza a valer cuando se aprueba el pago; el ingreso entra a tu caja abierta en ese momento.
                 </p>
                 <CampoTexto
                   etiqueta="Número de operación"
@@ -670,7 +670,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
         <div className="space-y-2">
           <Alerta>{mensajeDeRenovacion(falla)}</Alerta>
           <Link to="/panel/caja" className={ESTILO_BOTON.secundario}>
-            Ir a la caja
+            Ir a tu caja
           </Link>
         </div>
       ) : null}
@@ -749,7 +749,7 @@ function ResultadoDeRenovacion({
         <p className="text-sm text-pizarra">
           {enVerificacion
             ? 'El lugar queda reservado. La mensualidad empieza a valer cuando se apruebe el comprobante en «Pagos por verificar».'
-            : 'La mensualidad ya está vigente y el ingreso quedó en la caja de hoy.'}
+            : 'La mensualidad ya está vigente y el ingreso quedó en tu caja de hoy.'}
         </p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>

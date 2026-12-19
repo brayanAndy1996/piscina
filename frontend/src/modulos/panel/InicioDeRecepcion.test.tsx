@@ -383,7 +383,7 @@ describe('bloque de la caja (criterio 54)', () => {
     const region = within(await bloque('Caja de hoy'));
     expect(region.getByText('Cerrada')).toBeInTheDocument();
     expect(region.queryByText('Abierta')).not.toBeInTheDocument();
-    expect(region.getByText('La caja de hoy ya está cerrada.')).toBeInTheDocument();
+    expect(region.getByText('Tu caja de hoy ya está cerrada.')).toBeInTheDocument();
     expect(region.getByText('S/ 50.00')).toBeInTheDocument();
     expect(region.getAllByRole('progressbar')).toHaveLength(3);
     expect(region.getByRole('link', { name: 'Ver la caja' })).toHaveAttribute('href', '/panel/caja');
@@ -404,7 +404,7 @@ describe('bloque de la caja (criterio 54)', () => {
     expect(region.getByText('S/ 15.00')).toBeInTheDocument();
     expect(region.getAllByRole('progressbar')).toHaveLength(3);
     expect(region.getByRole('link', { name: 'Ver la caja' })).toHaveAttribute('href', '/panel/caja');
-    expect(region.queryByRole('link', { name: 'Abrir la caja' })).not.toBeInTheDocument();
+    expect(region.queryByRole('link', { name: 'Abrir tu caja' })).not.toBeInTheDocument();
   });
 
   it('una caja de un día anterior que la API aún no marca «deOtroDia» se trata como de otro día', async () => {
@@ -414,12 +414,12 @@ describe('bloque de la caja (criterio 54)', () => {
     expect(region.getByText('Sigue abierta: ciérrala antes de abrir la de hoy.')).toBeInTheDocument();
   });
 
-  it('sin caja: «Todavía no se abrió la caja de hoy.» y «Abrir la caja», sin barras ni ingresos', async () => {
+  it('sin caja: «Todavía no abriste tu caja de hoy.» y «Abrir tu caja», sin barras ni ingresos', async () => {
     servidor({ caja: null });
     mostrar('/panel');
     const region = within(await bloque('Caja de hoy'));
-    expect(region.getByText('Todavía no se abrió la caja de hoy.')).toBeInTheDocument();
-    expect(region.getByRole('link', { name: 'Abrir la caja' })).toHaveAttribute('href', '/panel/caja');
+    expect(region.getByText('Todavía no abriste tu caja de hoy.')).toBeInTheDocument();
+    expect(region.getByRole('link', { name: 'Abrir tu caja' })).toHaveAttribute('href', '/panel/caja');
     expect(region.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(region.queryByText('Ingresos')).not.toBeInTheDocument();
     expect(region.queryByRole('link', { name: 'Ver la caja' })).not.toBeInTheDocument();
@@ -431,8 +431,8 @@ describe('bloque de la caja (criterio 54)', () => {
     });
     mostrar('/panel');
     const region = within(await bloque('Caja de hoy'));
-    expect(region.getByText('Todavía no se abrió la caja de hoy.')).toBeInTheDocument();
-    expect(region.getByRole('link', { name: 'Abrir la caja' })).toHaveAttribute('href', '/panel/caja');
+    expect(region.getByText('Todavía no abriste tu caja de hoy.')).toBeInTheDocument();
+    expect(region.getByRole('link', { name: 'Abrir tu caja' })).toHaveAttribute('href', '/panel/caja');
     expect(screen.queryByRole('region', { name: /^Caja del / })).not.toBeInTheDocument();
   });
 });
@@ -694,7 +694,7 @@ describe('carga, errores y sesión (criterio 58)', () => {
 
     // Se sale del inicio a la caja (que comparte la caché de la caja) y se vuelve con los datos ya cambiados y la respuesta retenida.
     await usuario.click(within(primera.caja).getByRole('link', { name: 'Ver la caja' }));
-    await screen.findByRole('heading', { level: 1, name: 'Caja del día' });
+    await screen.findByRole('heading', { level: 1, name: 'Tu caja' });
     version = 2;
     let liberar: () => void = () => undefined;
     retener = new Promise<void>((resolver) => {

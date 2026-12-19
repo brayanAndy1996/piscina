@@ -316,7 +316,7 @@ describe('«Registrar pago» (criterio 23 b y c)', () => {
   });
 
   it.each([
-    ['no hay caja', null, 'No tienes una caja abierta.'],
+    ['no hay caja', null, 'No hay caja abierta.'],
     ['la caja es de otro día', caja({ fecha: '2026-12-06', deOtroDia: true }), /Tu caja del 06\/12 sigue abierta,/],
     ['la caja está cerrada', caja({ estado: 'CERRADA' }), /Tu caja del 07\/12 está cerrada\./],
   ])('con «Desde caja», cuando %s, lo dice sin bloquear el envío', async (_caso, laCaja, texto) => {
@@ -514,7 +514,7 @@ describe('«Registrar pago» (criterio 23 b y c)', () => {
     [
       'SIN_CAJA_ABIERTA',
       error('SIN_CAJA_ABIERTA', 409),
-      'No tienes una caja abierta. Abre tu caja para pagar desde caja o registra el pago como «Externo».',
+      'No hay caja abierta. Abre tu caja para pagar desde caja o registra el pago como «Externo».',
     ],
     [
       'CAJA_DE_OTRO_DIA',
@@ -565,7 +565,7 @@ describe('«Registrar pago» (criterio 23 b y c)', () => {
     await within(otra).findByRole('alert');
     await usuario.click(within(otra).getByRole('radio', { name: /Externo/ }));
     // El mensaje del intento anterior ya no vale.
-    expect(within(otra).queryByText(/No tienes una caja abierta\. Abre tu caja/)).not.toBeInTheDocument();
+    expect(within(otra).queryByText(/No hay caja abierta\. Abre tu caja/)).not.toBeInTheDocument();
     await usuario.click(within(otra).getByRole('button', { name: 'Revisar el pago' }));
     await usuario.click(await screen.findByRole('button', { name: 'Confirmar y registrar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

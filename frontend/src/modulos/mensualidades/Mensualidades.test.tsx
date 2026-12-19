@@ -502,13 +502,13 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
     ).toBeInTheDocument();
   });
 
-  it('sin la caja de hoy avisa «Abre la caja antes de cobrar» y no deja cobrar', async () => {
+  it('sin la caja de hoy avisa «Abre tu caja antes de cobrar» y no deja cobrar', async () => {
     const api = servidor({ caja: null });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { dialogo } = await abrirDialogo();
     await esperarCotizacion(dialogo);
-    expect(await within(dialogo).findByText('Abre la caja antes de cobrar.')).toBeInTheDocument();
-    expect(within(dialogo).getByRole('link', { name: 'Ir a la caja' })).toHaveAttribute('href', '/panel/caja');
+    expect(await within(dialogo).findByText('Abre tu caja antes de cobrar.')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('link', { name: 'Ir a tu caja' })).toHaveAttribute('href', '/panel/caja');
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 120.00' })).toBeDisabled();
     expect(llamadas(api, RUTA_EFECTIVO)).toHaveLength(0);
   });
@@ -518,7 +518,7 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { dialogo } = await abrirDialogo();
     await esperarCotizacion(dialogo);
-    expect(await within(dialogo).findByText(/La caja abierta es del 25\/11\/2026/)).toBeInTheDocument();
+    expect(await within(dialogo).findByText(/Tu caja abierta es del 25\/11\/2026/)).toBeInTheDocument();
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 120.00' })).toBeDisabled();
   });
 
@@ -593,9 +593,9 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo, cobrar } = await abrirYCobrar();
     await usuario.click(cobrar);
-    const alertas = await within(dialogo).findAllByText('Abre la caja antes de cobrar.');
+    const alertas = await within(dialogo).findAllByText('Abre tu caja antes de cobrar.');
     expect(alertas.length).toBeGreaterThan(0);
-    expect(within(dialogo).getByRole('link', { name: 'Ir a la caja' })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('link', { name: 'Ir a tu caja' })).toBeInTheDocument();
   });
 
   it('un 409 MES_NO_PERMITIDO nombra los meses que sí se pueden renovar', async () => {
@@ -656,7 +656,7 @@ describe('diálogo «Renovar»: Yape o transferencia (criterio 20)', () => {
     expect(fecha).toHaveAttribute('min', '2026-11-26');
     expect(fecha).toHaveAttribute('max', '2026-11-26');
     expect(within(dialogo).getByLabelText(/Imagen del comprobante/)).toBeInTheDocument();
-    expect(within(dialogo).queryByText(/Abre la caja/)).not.toBeInTheDocument();
+    expect(within(dialogo).queryByText(/Abre tu caja/)).not.toBeInTheDocument();
     expect(within(dialogo).getByRole('button', { name: 'Enviar a verificación' })).toBeEnabled();
   });
 

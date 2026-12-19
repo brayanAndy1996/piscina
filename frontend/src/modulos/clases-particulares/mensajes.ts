@@ -125,12 +125,12 @@ export { esCambioDeMonto, esErrorDeCampoDelComprobante, esErrorDeCajaAlCobrar as
 
 /** Lo que se dice de un cobro de clase que no se pudo hacer (criterios 19 a 21). */
 export function mensajeDeCobroDeClase(error: unknown): string {
-  if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return 'Abre la caja antes de cobrar.';
+  if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return 'Abre tu caja antes de cobrar.';
   if (esErrorDeApi(error, 409, 'CAJA_DE_OTRO_DIA')) {
     const { fecha } = detallesDeError(error);
     return fecha
-      ? `La caja abierta es del ${formatearFechaCalendario(fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
-      : 'La caja abierta es de otro día. Ciérrala y abre la de hoy antes de cobrar.';
+      ? `Tu caja abierta es del ${formatearFechaCalendario(fecha)}. Ciérrala y abre la de hoy antes de cobrar.`
+      : 'Tu caja abierta es de otro día. Ciérrala y abre la de hoy antes de cobrar.';
   }
   if (esCambioDeMonto(error)) {
     const total = totalDelCobroDeClase(error);
