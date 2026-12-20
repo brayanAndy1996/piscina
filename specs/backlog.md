@@ -1000,7 +1000,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
 | 032 | Dashboard del administrador | En parte | ✅ (PR #69) |
-| 033 | Reportes de dinero y exportación a Excel y PDF | En parte | ⬜ |
+| 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | 🟨 |
+| 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ⬜ |
 | 034 | Reportes de asistencia y mensualidades | En parte | ⬜ |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
 | 036 | Auditoría avanzada | Sí | ⬜ |

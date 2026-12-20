@@ -19,7 +19,7 @@
 - **Entregas (D-31):** **033a**, la base común (acceso, rango, exportación a Excel y PDF, opciones de filtro) con R1, R2 y
   R3 (criterios 1 a 7, 9 a 26, 32 a 40 y 41 a 45 para esos tres); **033b**, R8, R9 y R14 (criterios 8, 27 a 31 y 41 a 45
   para esos tres). Cada entrega tiene su PR y hasta 3 rondas de ataque.
-- **Estado:** borrador, pendiente de la aprobación de Bryan (preguntas P1 a P6).
+- **Estado:** aprobada (20/12/2026). Bryan aprobó las dos entregas (033a y 033b) y las propuestas de P1 a P6.
 
 ## Objetivo
 
@@ -529,7 +529,9 @@ Esquemas nuevos en `packages/contratos/src/reportes.ts`, todos estrictos. Montos
 
 Las decisiones técnicas están en `plan.md` (DT-1 a DT-20). Las de negocio son las respuestas a P1 a P6.
 
-## Preguntas abiertas
+## Preguntas resueltas
+
+Bryan aprobó las seis propuestas el 20/12/2026. Los «valores provisionales» quedan como definitivos.
 
 - **P1. ¿Qué ve la secretaria en el reporte de Yape y transferencias pendientes y rechazados (R8)?** Propuesta: todos los
   pendientes de la academia (ya los ve en su bandeja para verificarlos) y solo los rechazados que rechazó ella.
