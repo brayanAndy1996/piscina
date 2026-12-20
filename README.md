@@ -675,7 +675,7 @@ sin fallas críticas ni altas), la revisión y las pruebas. Trae:
   esquema de Prisma cambió) y `npm run db:preparar`. La semilla no cambia.
 - **Cómo probarlo en tu PC:** sigue «Probar la vigencia de las clases» en la guía local.
 
-**031b · Apertura anticipada del mes siguiente** se construye y se une a `main` con este PR, y con ella la 031 queda completa:
+**031b · Apertura anticipada del mes siguiente** está unida a `main` (PR #67), y con ella la 031 queda completa:
 el mes siguiente se abre cuando decide el administrador, sin esperar a los últimos días del mes. Pasó las pruebas
 protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas; la media que apareció, el mes por defecto de la
 renovación, se corrigió con el criterio 20 b, por decisión de Bryan) y la revisión. Trae la E2E de abrir enero, inscribir y

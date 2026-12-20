@@ -20,7 +20,7 @@
   renovación) se corrigió con el criterio 20 b por decisión de Bryan (20/12/2026); la baja B1 queda como deuda, y la
   observación del cupo, como riesgo aceptado, en `specs/backlog.md`. La A1 de la 031b (las listas exactas de tablas y
   privilegios suman `aperturas_inscripcion`) la aprobó Bryan el 20/12/2026. 031b revisada y probada. **031 completa:** se
-  une a `main` con la 031b, en este PR.
+  une a `main` con la 031b, en el PR #67.
 
 ## Objetivo
 

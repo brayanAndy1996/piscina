@@ -716,7 +716,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 030a | Caja por turnos: la caja de cada persona | Sí | ✅ (PR #64) |
 | 030b | Caja por turnos: resumen del día | En parte | ✅ (PR #65) |
 | 031a | Inscripción anticipada: vigencia de las clases | Sí | ✅ (031a unida en el PR #66) |
-| 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ✅ (en este PR, con la 031 completa) |
+| 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ✅ (PR #67, con la 031 completa) |
 
 ### Notas
 
@@ -933,7 +933,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     bloquea). Las decisiones técnicas DT-1 a DT-16 están anotadas en [`plan.md`](031-inscripcion-anticipada/plan.md).
     Spec en [`specs/031-inscripcion-anticipada/`](031-inscripcion-anticipada/spec.md). Dos entregas, con su PR cada una; la
     031a va primero, porque sin ella abrir enero antes ofrecería en diciembre las clases nuevas. La 031a se unió a `main`
-    (PR #66); la 031b, en este PR.
+    (PR #66); la 031b, en el PR #67.
     - **031a · vigencia de las clases.** Cada clase puede tener una vigencia por meses («de enero a marzo»); sin vigencia,
       vale todo el año. Una clase solo se ofrece y solo admite alumnos en los meses de su vigencia, y no hay dos clases del
       mismo nivel, día y hora con vigencias distintas (D-40, 4 y 5). Criterios 1, 2 y 4 a 10 críticos; 3, 11 y 12, con
@@ -986,6 +986,10 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
           cambia los privilegios del rol compartido (REVOKE/GRANT) y corre en `backend-integracion`; si coincide con otra
           corrida sobre `aquagestion_pruebas`, deja a `aquagestion_app` sin permisos por un momento. Revisar si debe pasar a
           `backend-aislado` (criterio 107 de la configuración de Vitest).
+        - **Integración continua (PR #67).** Los cuatro trabajos de integración tardan entre 32 y 58 minutos con un límite de 60
+          (`timeout-minutes` en `.github/workflows/ci.yml`). En el PR #67 la parte 2 de la corrida `push` y la parte 3 de la
+          corrida `pull_request` se cortaron por tiempo. Las mismas partes pasaron en la otra corrida del mismo commit. Hace falta
+          subir el límite o repartir en más partes.
       - **Riesgo aceptado (observación de la ronda 1 de 031b).** Un cambio de horario (010c) o una inscripción al mes en curso
         durante la apertura crea un titular nuevo sin mirar el cupo del mes siguiente (criterio 44 de la 010 y casos límite de
         la 010d). Nunca se pasa del aforo: la apertura solo deja esa situación abierta más tiempo.
