@@ -68,6 +68,7 @@ function servidor(rutas: Record<string, Manejador> = {}) {
     }),
     'GET /api/clases': () => ({ estado: 200, cuerpo: { clases: CLASES } }),
     'GET /api/clases/ocupacion': () => ({ estado: 200, cuerpo: OCUPACION }),
+    'GET /api/inscripciones/aperturas': () => ({ estado: 200, cuerpo: { hoy: '2026-12-18', meses: [] } }),
     'GET /api/alumnos/clases': () => ({ estado: 200, cuerpo: CLASES_CON_ALUMNOS }),
     // La lista de alumnos, a la que llega el enlace.
     'POST /api/alumnos/lista': () => ({
