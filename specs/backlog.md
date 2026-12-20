@@ -995,9 +995,57 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
         durante la apertura crea un titular nuevo sin mirar el cupo del mes siguiente (criterio 44 de la 010 y casos límite de
         la 010d). Nunca se pasa del aforo: la apertura solo deja esa situación abierta más tiempo.
 
+## Fase 3: inteligencia del negocio (D-42)
+
+| N.º | Historia | Ruta crítica | Estado |
+| --- | --- | --- | --- |
+| 032 | Dashboard del administrador | En parte | ✅ (en este PR) |
+| 033 | Reportes de dinero y exportación a Excel y PDF | En parte | ⬜ |
+| 034 | Reportes de asistencia y mensualidades | En parte | ⬜ |
+| 035 | Asistencia de los entrenadores | Sí | ⬜ |
+| 036 | Auditoría avanzada | Sí | ⬜ |
+
+### Notas
+
+- **Permisos de todos los reportes (D-42, punto 2):** manda la matriz de permisos. Administrador, todo; secretaria, los
+  de asistencia y, de dinero, solo su propia caja; entrenador, la asistencia de sus clases desde su panel; Superadmin,
+  nada de una academia (D-29). Tope de 12 meses por consulta (punto 7).
+- **032 · Dashboard del administrador.** HU-32: ingresos del día y del mes, alumnos activos (mensualidad del mes en
+  curso pagada y vigente, D-42 punto 3), pagos pendientes de verificar, ocupación por clase y alumnos por vencer. Ruta
+  crítica en parte: aislamiento entre academias y permisos. La secretaria ya tiene su panel de recepción.
+  Estado: ✅ **se une a `main` en este PR** (20/12/2026). Revisada y probada. Commits de la entrega: `7111a53` (pruebas
+  protegidas, en rojo) hasta `c5d0d84`, más el de cierre. Ronda 1 del ataque (20/12/2026,
+  [`rondas.md`](032-dashboard/rondas.md)): sin fallas. La revisión no tiene bloqueantes ni mayores. No se abre otra ronda
+  (D-31). Spec en [`specs/032-dashboard/`](032-dashboard/spec.md).
+  - **Deuda de la 032** (no abre ronda, D-31):
+    - **Exportaciones sobrantes.** `backend/src/modulos/clases/index.ts` exporta `ordenDeClases` y `ClaseOrdenable`, y
+      `backend/src/modulos/mensualidades/index.ts` exporta `elegirMensualidades`, `MensualidadElegible`, `ultimoDiaDelMes`
+      y `FilaDeMatricula`, con comentarios que dicen que las usa el dashboard. Ningún consumidor las importa por el
+      `index.ts`: el dominio del dashboard (`dashboard/dominio/indicadores.ts`) las toma directo de `dominio/`, para no
+      traer Nest a una función pura, pero contra la regla del plan (importar siempre desde el `index.ts`). Arreglo: quitar
+      las exportaciones que sobran y dejar anotada la excepción del dominio en el plan.
+    - **Tipo duplicado.** `IngresosPorMetodo` está en `backend/src/modulos/caja/ingresos.ts` (con `Decimal`) y en
+      `packages/contratos/src/dashboard.ts` (con texto). `IngresosSumados` en `backend/src/modulos/dashboard/dominio/indicadores.ts`
+      repite el tipo de caja.
+    - **«Ahora» antes de la transacción** (observación de la ronda 1). `DashboardService.leer` toma «ahora» antes de
+      `conAcademia`. Arreglo: calcularlo dentro de la transacción, junto con `hoy`, el mes y la ocupación.
+    - **Sin «Reintentar» tras un 401 o un 403.** El bloque muestra «No se pueden mostrar los indicadores». Es aceptable.
+    - **Lectura más amplia de lo necesario.** `leerMensualidadesParaEstado` trae nombres, plan y clases de cada matrícula, y
+      el dashboard solo los usa para contar. Se puede hacer una variante que lea solo ids y meses.
+- **033 · Reportes de dinero y exportación.** HU-28, HU-29, RNF-11 y la sección 10: R1, R2, R3, R8, R9 y R14. Crea la base
+  de exportación a Excel (`exceljs`, dependencia nueva) y PDF (`pdfkit`) que usan las demás. Reutiliza lo que ya existe:
+  historial y PDF de caja (006b), resumen del día (030b) y pagos a entrenadores (019). Los montos deben cuadrar con la
+  caja.
+- **034 · Reportes de asistencia y mensualidades.** HU-30 y HU-31: R4, R5, R7, R10, R11, R13 y R15.
+- **035 · Asistencia de los entrenadores.** HU-16 y R6, con D-02 (no calcula sueldos) y D-42 puntos 4 y 5: QR propio en el
+  escáner de recepción, registro manual de la secretaria con motivo y auditoría, tardanza con la tolerancia de D-11,
+  falta al terminar la clase y reemplazo anotado.
+- **036 · Auditoría avanzada.** D-42 punto 6: consulta de solo lectura para el administrador, con filtros, detalle y
+  exportación a Excel.
+
 ## Después del MVP
 
-- **Fase 3:** reportes exportables, dashboard, asistencia de entrenadores (D-02) y auditoría avanzada.
+- **Fase 3:** en curso; ver la sección «Fase 3: inteligencia del negocio» (D-42).
 - **Fase 4:** PWA, QR dinámico y certificados.
 - **Último módulo:** facturación electrónica SUNAT (D-09), por academia (D-23).
 
