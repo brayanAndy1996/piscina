@@ -29,6 +29,8 @@ CREATE TABLE "aperturas_inscripcion" (
     "actualizado_en" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "aperturas_inscripcion_pkey" PRIMARY KEY ("id"),
+    -- Llave compuesta de la forma de 001 (criterio 12 y 131): toda tabla con `academia_id` e `id` es única por (`academia_id`, `id`).
+    CONSTRAINT "aperturas_inscripcion_academia_id_id_key" UNIQUE ("academia_id", "id"),
     -- Una fila por academia y mes: la API traduce el 23505 de dos `PUT` a la vez sobre un mes sin fila.
     CONSTRAINT "aperturas_inscripcion_academia_id_anio_mes_key" UNIQUE ("academia_id", "anio", "mes"),
     CONSTRAINT "aperturas_mes_valido" CHECK ("mes" BETWEEN 1 AND 12 AND "anio" BETWEEN 2000 AND 2100),

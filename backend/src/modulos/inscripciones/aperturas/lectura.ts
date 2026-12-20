@@ -1,5 +1,6 @@
 import type { TransaccionAcademia } from '../../../infraestructura/prisma';
-import { type MesDeCalendario, textoDelMes } from '../../mensualidades/dominio/ventana';
+import { anioYMesEnLima } from '../../../comun/fechas';
+import { type MesDeCalendario, mesSiguiente, textoDelMes } from '../../mensualidades/dominio/ventana';
 
 /**
  * Lecturas de las aperturas anticipadas de la inscripción (spec 031b, criterio 14). Sin Nest: cualquier módulo las usa dentro de la transacción de su operación.
@@ -16,6 +17,14 @@ export async function leerAperturaDe(tx: TransaccionAcademia, mes: MesDeCalendar
       FROM aperturas_inscripcion
      WHERE academia_id = ${tx.academiaId}::uuid AND anio = ${mes.anio}::smallint AND mes = ${mes.mes}::smallint`;
   return filas[0]?.abre_el ?? null;
+}
+
+/**
+ * La apertura de M+1 con «ahora» (el mes que sigue al mes de Lima de `ahora`), o `null`. Es la que deciden `mesSiguienteAbierto`, `inicioInscripcionMesSiguiente` y `mesesPermitidos`: una apertura de
+ * otro mes no abre nada (031b, criterio 16). Sin bloqueo y en la transacción de la operación (DT-11).
+ */
+export function leerAperturaDelMesSiguiente(tx: TransaccionAcademia, ahora: Date): Promise<string | null> {
+  return leerAperturaDe(tx, mesSiguiente(anioYMesEnLima(ahora)));
 }
 
 /** Las aperturas de varios meses de la academia de la transacción, por `AAAA-MM`, solo las que tienen fecha. Una sola consulta, sin bloqueo. */

@@ -1385,6 +1385,7 @@ model AperturaInscripcion {
   academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   actualizadoPor Usuario  @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([academiaId, id])
   @@unique([academiaId, anio, mes])
   @@map("aperturas_inscripcion")
 }

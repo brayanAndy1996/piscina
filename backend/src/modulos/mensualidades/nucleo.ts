@@ -16,12 +16,20 @@ import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { exigirDescuento } from '../descuentos/aplicacion';
+import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
 import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
 import { confirmarPagoEnTransaccion, type CreadorDeCuentas, descuentoAplicadoDe, totalACobrar } from '../pagos';
 import { estadoDelPlan } from '../planes/dominio/plan';
 import { cotizarRenovacion } from './dominio/cotizacion';
 import { hayCupo } from './dominio/cupo';
-import { mesDeTexto, mesesPermitidos, primerDiaDelMes, textoDelMes, ventanaDeRenovacion } from './dominio/ventana';
+import {
+  inicioInscripcionMesSiguiente,
+  mesDeTexto,
+  mesesPermitidos,
+  primerDiaDelMes,
+  textoDelMes,
+  ventanaDeRenovacion,
+} from './dominio/ventana';
 import {
   alumnoInactivo,
   alumnoNoEncontrado,
@@ -222,7 +230,9 @@ export async function registrarRenovacion(
   // El mes (criterio 3): uno de los permitidos con «ahora»; el detalle del error no lista los que ya tienen su mensualidad.
   const ventana = ventanaDeRenovacion(ahora, configuracion.diasPrioridadRenovacion);
   const registrados = new Set(matriculas.filter(registraElMes).map((m) => textoDelMes(m)));
-  const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion);
+  // La apertura anticipada de M+1 (031b, criterio 20), leída en esta transacción y sin bloqueo (DT-11).
+  const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
+  const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura);
   if (!permitidos.includes(pedido.mes)) throw mesNoPermitido(permitidos.filter((mes) => !registrados.has(mes)));
   if (registrados.has(pedido.mes)) throw mensualidadYaRegistrada();
   const esMesSiguiente = pedido.mes !== textoDelMes(ventana.mes);
@@ -297,8 +307,10 @@ export async function registrarRenovacion(
     if (!montosIguales(via.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
   } else {
     if (!montosIguales(via.datos.monto, total)) throw montoDistinto(aTextoMonto(total));
-    // La fecha de la operación (DR-1): ni futura ni anterior al primer día de la ventana (mes siguiente) o al día 1 del mes en curso.
-    const primerDia = esMesSiguiente ? ventana.desde : primerDiaDelMes(ventana.mes);
+    // La fecha de la operación (DR-1): ni futura ni anterior al inicio de la inscripción de M+1 (el menor entre la apertura y el primer día de la ventana, 031b) o al día 1 del mes en curso.
+    const primerDia = esMesSiguiente
+      ? inicioInscripcionMesSiguiente(ahora, configuracion.diasPrioridadRenovacion, apertura)
+      : primerDiaDelMes(ventana.mes);
     if (via.datos.fechaOperacion > hoy || via.datos.fechaOperacion < primerDia) throw fechaOperacionNoValida();
     // El número de operación sin duplicados entre los pagos abiertos del mismo método (DR-9 de 007). El índice único lo vuelve a decidir
     // si dos renovaciones de alumnos distintos llegan a la vez (cada una tiene su propio bloqueo del alumno).

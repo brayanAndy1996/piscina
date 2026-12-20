@@ -41,15 +41,18 @@ import { cotizarDescuento, type DescuentoLeido, exigirDescuento } from '../descu
 import { type ClaseElegida, cuposParaInscripcionNueva, vencimientoDeReservaDelMes } from '../matriculas';
 import { cotizarRenovacion } from '../mensualidades/dominio/cotizacion';
 import {
+  inicioInscripcionMesSiguiente,
   mesDeTexto,
   mesEnCurso,
   mesesPermitidos,
   mesSiguiente,
+  mesSiguienteAbierto,
   primerDiaDelMes,
   textoDelMes,
   ventanaDeRenovacion,
 } from '../mensualidades/dominio/ventana';
 import { descuentoAplicadoDe } from '../pagos/dominio/total';
+import { leerAperturaDelMesSiguiente } from './aperturas/lectura';
 import { estadoDelPlan, compararPlanes } from '../planes/dominio/plan';
 import { cotizarInscripcion } from './dominio/cotizacion';
 import { hashDeToken, nuevoCodigo, nuevoToken } from './dominio/codigos';
@@ -137,17 +140,22 @@ export class InscripcionesService {
   // -------------------------------------------------------------------------------------------------------------------------------
 
   /**
-   * Los meses para los que se puede inscribir hoy: M siempre (desde hoy) y M+1 si la ventana de renovación está abierta (desde su día 1). La
-   * configuración se lee en la transacción, sin caché (un cambio confirmado vale para la petición siguiente). No escribe, no bloquea y no audita.
+   * Los meses para los que se puede inscribir hoy: M siempre (desde hoy) y M+1 si el mes siguiente está abierto (desde su día 1): con la ventana de renovación
+   * abierta (010d) o con la apertura anticipada de M+1 ya cumplida (031b, criterio 16). `aperturaMesSiguiente` es el inicio de la inscripción de M+1 mientras no está
+   * abierto y `null` cuando sí. La configuración y la apertura se leen en la transacción, sin caché (un cambio confirmado vale para la petición siguiente). No
+   * escribe, no bloquea y no audita.
    */
   async leerMeses(academia: AcademiaResuelta): Promise<MesesInscripcion> {
     const ahora = this.reloj.ahora();
     const hoy = hoyEnLima(ahora);
     return this.baseDatos.conAcademia(academia.id, async (tx) => {
       const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-      const ventana = ventanaDeRenovacion(ahora, configuracion.diasPrioridadRenovacion);
+      const dias = configuracion.diasPrioridadRenovacion;
+      const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
+      const ventana = ventanaDeRenovacion(ahora, dias);
+      const abierto = mesSiguienteAbierto(ahora, dias, apertura);
       const meses = [{ mes: textoDelMes(ventana.mes), fechaInicio: hoy, inscripcionHasta: ventana.hasta }];
-      if (ventana.abierta) {
+      if (abierto) {
         const siguiente = mesSiguiente(ventana.mes);
         meses.push({
           mes: textoDelMes(siguiente),
@@ -155,7 +163,11 @@ export class InscripcionesService {
           inscripcionHasta: ventana.hasta,
         });
       }
-      return { hoy, meses, aperturaMesSiguiente: ventana.abierta ? null : ventana.desde };
+      return {
+        hoy,
+        meses,
+        aperturaMesSiguiente: abierto ? null : inicioInscripcionMesSiguiente(ahora, dias, apertura),
+      };
     });
   }
 
@@ -174,8 +186,10 @@ export class InscripcionesService {
     const mesElegido = mesPedido ?? mesActual;
     return this.baseDatos.conAcademia(academia.id, async (tx) => {
       const configuracion = await leerConfiguracion(tx, { registro: this.registro });
+      const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
       const permitido =
-        mesElegido === mesActual || mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion).includes(mesElegido);
+        mesElegido === mesActual ||
+        mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura).includes(mesElegido);
       const fechaDePlan = fechaDelPlan(mesElegido, mesActual, hoy);
       const planes = permitido
         ? (await leerPlanes(tx))
@@ -512,7 +526,7 @@ export class InscripcionesService {
   }
 
   /**
-   * El mes elegido tiene que ser un mes de inscripción (010d, criterio 4): M siempre y M+1 con la ventana abierta, con la configuración leída en la
+   * El mes elegido tiene que ser un mes de inscripción (010d, criterio 4): M siempre y M+1 con el mes siguiente abierto (la ventana o la apertura anticipada, 031b), con la configuración y la apertura leídas en la
    * transacción (solo si no es M) y el «ahora» de la petición (DT-6). Cualquier otro: 409 `MES_CAMBIO` con el mes en curso.
    */
   private async exigirMesDeInscripcion(
@@ -523,7 +537,8 @@ export class InscripcionesService {
   ): Promise<void> {
     if (mesElegido === mesActual) return;
     const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-    if (!mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion).includes(mesElegido)) {
+    const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
+    if (!mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura).includes(mesElegido)) {
       throw mesCambio(mesActual);
     }
   }
