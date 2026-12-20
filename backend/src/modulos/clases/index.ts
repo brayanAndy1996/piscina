@@ -13,3 +13,5 @@ export { bloquearClasesParaCupo, type ClaseBloqueada } from './cupo';
 //   marcarClasesNoVigentes(tx, clases, mes)      las mismas clases con `activo: false` las que no se dictan en el mes (para `validarSeleccion`, DT-7).
 export { claseVigenteEnMes, vigenciaCubreElMes } from './dominio/vigencia';
 export { claseVigenteEnMesSql, clasesFueraDeVigencia, leerVigenciaDeClases, marcarClasesNoVigentes } from './vigencia';
+// El orden de la grilla de clases (día, hora de inicio, nivel e id), que reutiliza el dashboard (032).
+export { type ClaseOrdenable, ordenDeClases } from './dominio/clase';
