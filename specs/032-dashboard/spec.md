@@ -15,7 +15,7 @@
   D-29) y el aislamiento entre academias (D-23). Las cifras son un tablero de consulta, fuera de la ruta crítica según
   `CLAUDE.md` («dashboard»), pero llevan prueba obligatoria contra PostgreSQL real porque deben cuadrar con la caja, la
   bandeja y el listado de mensualidades.
-- **Estado:** borrador (20/12/2026), con las preguntas P1 a P4 pendientes de Bryan.
+- **Estado:** aprobada (20/12/2026). Bryan aprobó las propuestas de P1 a P4.
 
 ## Objetivo
 
@@ -334,9 +334,11 @@ dos decimales y se suman con `Decimal`, nunca con `number`.
 
 ## Decisiones
 
-Las decisiones técnicas están en `plan.md` (DT-1 a DT-10). Las de negocio dependen de las preguntas abiertas.
+Las decisiones técnicas están en `plan.md` (DT-1 a DT-10). Las de negocio son las respuestas a P1 a P4, abajo.
 
-## Preguntas abiertas
+## Preguntas resueltas
+
+Bryan aprobó las cuatro propuestas el 20/12/2026. Los «valores provisionales» quedan como definitivos.
 
 - **P1. ¿Qué cuenta como «ingreso»?** Propuesta: todos los ingresos de caja (cobros en efectivo, Yape y transferencias
   verificados y ajustes de ingreso del administrador), por la fecha de la caja en que entraron, sin restar egresos, con el
