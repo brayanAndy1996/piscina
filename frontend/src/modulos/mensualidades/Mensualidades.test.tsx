@@ -309,6 +309,60 @@ describe('/panel/alumnos/{id}: sección «Mensualidad» (criterio 20)', () => {
   });
 });
 
+// Spec 031b, criterio 26: con la apertura anticipada de enero, la renovación sale de lo que dice la API (`mesesPermitidos` y `ventana`), no del reloj.
+describe('renovación anticipada con la apertura de enero (031b, criterio 26)', () => {
+  const RUTA_OFERTA_ENE = `GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=2027-01`;
+  // El 05/12/2026 la ventana de renovación (del 27 al 31) aún no abre; la apertura de enero desde el 01/12 sí: la API da `desde` 2026-12-01.
+  const ofertaEnero = () =>
+    oferta({
+      mesesPermitidos: ['2027-01'],
+      mes: '2027-01',
+      ventana: { desde: '2026-12-01', hasta: '2026-12-31' },
+      mensualidadActual: { mes: '2026-12', plan: { id: PLAN3, nombre: 'Plan 3 veces' }, clases: CLASES_DEL_MES },
+    });
+  const servidorEnero = () =>
+    servidor({
+      oferta: ofertaEnero(),
+      extra: {
+        [RUTA_OFERTA_ENE]: () => ({ estado: 200, cuerpo: ofertaEnero() }),
+        [RUTA_COTIZACION]: () => ({
+          estado: 200,
+          cuerpo: cotizacion({ mes: '2027-01', fechaInicio: '2027-01-01', fechaFin: '2027-01-31' }),
+        }),
+        [`GET /api/alumnos/${ID_ALUMNO}/asistencias?mes=2026-12`]: () => ({
+          estado: 200,
+          cuerpo: { mes: '2026-12', matricula: null, registros: [] },
+        }),
+      },
+    });
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date('2026-12-05T15:00:00.000Z'));
+  });
+
+  it('la sección ofrece enero y dice desde cuándo está abierta, con las fechas de la API', async () => {
+    servidorEnero();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const region = await seccion();
+    expect(await within(region).findByText('Se puede renovar: enero de 2027.')).toBeInTheDocument();
+    expect(within(region).getByText(/abierta del 01\/12\/2026 al 31\/12\/2026/)).toBeInTheDocument();
+    expect(within(region).getByRole('button', { name: 'Renovar' })).toBeEnabled();
+  });
+
+  it('el diálogo avisa que enero es el mes siguiente y la fecha de la operación no admite días antes de la apertura', async () => {
+    servidorEnero();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await esperarCotizacion(dialogo);
+    expect(within(dialogo).getByLabelText('Mes a renovar')).toHaveValue('2027-01');
+    expect(within(dialogo).getByText(/Estás renovando enero de 2027, el mes siguiente/)).toBeInTheDocument();
+    await usuario.selectOptions(within(dialogo).getByLabelText('Método de pago'), 'YAPE');
+    const fecha = within(dialogo).getByLabelText('Fecha de la operación');
+    expect(fecha).toHaveAttribute('min', '2026-12-01');
+    expect(fecha).toHaveAttribute('max', '2026-12-05');
+  });
+});
+
 describe('las consultas de la renovación llevan la identidad de la sesión (criterio 20)', () => {
   it('la oferta y la cotización se guardan con la academia y la persona de la sesión', async () => {
     servidor();

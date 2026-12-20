@@ -23,7 +23,7 @@ import {
 } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
-import { formatearFechaCalendario, formatearMes, hoyEnLima, mesActualEnLima } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearMes, hoyEnLima } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { CampoCodigoDescuento } from '../descuentos/CampoCodigoDescuento';
 import { mensajeDeDescuento } from '../descuentos/formato';
@@ -84,7 +84,8 @@ const NOMBRE_COMPROBANTE = {
  */
 export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
-  const mesEnCurso = mesActualEnLima();
+  // El mes en curso es el de `ventana.hasta` (su último día), que viene de la API: M+1 abierto por la apertura anticipada también es «mes siguiente» (031b).
+  const mesEnCurso = ofertaInicial.ventana.hasta.slice(0, 7);
   const permitidos = ofertaInicial.mesesPermitidos;
   const [mes, setMes] = useState(permitidos.includes(ofertaInicial.mes) ? ofertaInicial.mes : (permitidos[0] ?? ''));
   const [hecho, setHecho] = useState<RespuestaRenovacion | null>(null);
@@ -236,7 +237,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const monto = montoEscrito ?? total ?? '';
   const pendiente = mutacion.isPending;
   const sinSalida = mutacion.isError && esRenovacionSinSalida(mutacion.error);
-  const futuro = oferta.mes > mesActualEnLima();
+  const futuro = oferta.mes > oferta.ventana.hasta.slice(0, 7);
   const minimaFecha = futuro ? oferta.ventana.desde : `${oferta.mes}-01`;
   const hoy = hoyEnLima();
 
