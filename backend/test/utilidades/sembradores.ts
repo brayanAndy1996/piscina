@@ -13,11 +13,13 @@
 // Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): se suma el sembrador de `public.recuperaciones_agendadas`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): se suma el sembrador de `public.pagos_entrenadores` (un pago externo a un entrenador nuevo), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): se suma el sembrador de `public.logos_academia` (una fila con logo vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): se suma el sembrador de `public.aperturas_inscripcion`, que delega en `sembrarAperturaDeCatalogo` de `aperturas-inscripcion.ts`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada de lo anterior.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
 import { crearAlumnoSolo, filaValida, insertarFila, sembrarSolicitud } from './inscripciones';
 import { insertarClase, insertarPlan } from './planes-clases';
+import { sembrarAperturaDeCatalogo } from './aperturas-inscripcion';
 
 /**
  * Sembradores por tabla de academia (criterio 133, precision P-33). La prueba de ejecucion de `rls-todas-las-tablas.test.ts`
@@ -603,6 +605,8 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       { academiaId },
     );
   },
+  // Historia 031b, criterio 14: una apertura de enero de 2027 que abre el 10/12/2026, programada por un administrador nuevo de la misma academia.
+  'public.aperturas_inscripcion': sembrarAperturaDeCatalogo,
   // Un cierre vigente con todos los montos en cero (las cuentas cuadran).
   'public.cierres_caja': async (academiaId) => {
     const { cajaId, usuarioId } = await sembrarCaja(academiaId);
