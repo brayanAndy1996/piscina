@@ -10,13 +10,16 @@
 //   registrarEgresoEnCajaAbierta(tx, egreso, ahora)  la 019 (pago a un entrenador desde caja, RN-35): bloquea la caja ABIERTA de `usuarioId`, como el
 //     ingreso, y lanza 409 SIN_CAJA_ABIERTA si no tiene; después sigue como `registrarEgresoEnCaja` con esa caja. Quien llama inserta en la misma
 //     transacción el pago que apunta al egreso (la base lo exige al confirmar).
+//   sumarIngresosPorMetodo(tx, desde, hasta)    la 032 (dashboard): los ingresos por método de las cajas de la academia con `fecha` entre dos días, como `Decimal`, sin bloqueos.
 //   leerCajaAbierta(tx, usuarioId, ahora)       lectura sin bloqueo de la caja abierta de esa persona, para avisar "abre tu caja" sin decidir con ella.
+//   alcanceDeCajas(rol)                         el alcance de un rol sobre las cajas (`TODO`, `SU_CAJA` o `NADA`), salido de la matriz de permisos: lo usan el historial, el resumen del día y el dashboard (032).
 // El ajuste (`registrarAjusteEnCaja`) es interno del módulo: solo lo usa la ruta `POST /api/cajas/{id}/ajustes` y no se exporta.
 // El PDF del cierre (006b):
 //   generarPdfCierre(datos, senal?)  pura respecto de la base; arma el PDF por tramos y se puede abandonar con una señal (`AbortError`).
 //   GENERADOR_PDF_CIERRE             el token con el que `CajaModule` provee el generador (las pruebas lo reemplazan).
 //   ColaPdfCierre, LIMITES_PDF_CIERRE  la cola por proceso que limita las generaciones a la vez y las descargas por persona y por academia (429).
 //   textoParaPdf(texto)              deja un texto de usuario seguro para la fuente estándar (solo Latin-1, sin cambiar la estructura del PDF).
+export { type AlcanceDeCajas, alcanceDeCajas } from './alcance';
 export { CajaModule } from './caja.module';
 export { CajasService } from './cajas.service';
 export { instalarHeadSinRutasDeCaja, PREFIJOS_SIN_HEAD } from './head-sin-ruta';
@@ -32,6 +35,7 @@ export {
   registrarEgresoEnCajaAbierta,
   registrarIngresoEnCaja,
 } from './movimientos';
+export { type IngresosPorMetodo, sumarIngresosPorMetodo } from './ingresos';
 export { type DatosPdfCierre, GENERADOR_PDF_CIERRE, type GeneradorPdfCierre, generarPdfCierre } from './pdf/cierre-pdf';
 export { ColaPdfCierre, LIMITES_PDF_CIERRE } from './pdf/cola-pdf';
 export { textoParaPdf } from './pdf/texto-pdf';
