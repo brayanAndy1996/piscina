@@ -176,7 +176,7 @@ export class InscripcionesService {
   // -------------------------------------------------------------------------------------------------------------------------------
 
   /**
-   * Los datos del formulario. Sin `mes` o con M, lo de la 005. Con M+1 y la ventana abierta, los planes vigentes el día 1 y las clases con el cupo libre
+   * Los datos del formulario. Sin `mes` o con M, lo de la 005. Con el mes siguiente abierto (ventana o apertura anticipada), los planes vigentes el día 1 y las clases con el cupo libre
    * para una inscripción nueva en M+1 (con las reservas de prioridad, D-06). Un `mes` que no es de inscripción: `planes` y `clases` vacíos (DT-5).
    */
   async leerFormulario(academia: AcademiaResuelta, mesPedido?: string): Promise<RespuestaFormularioInscripcion> {
@@ -397,7 +397,7 @@ export class InscripcionesService {
     if (datos.consentimientos.version !== VERSION_CONSENTIMIENTOS) {
       throw textosActualizados(VERSION_CONSENTIMIENTOS, textosConsentimiento(academia.nombre, { menor }));
     }
-    //    Los meses de inscripción (010d, criterio 4): M siempre y M+1 con la ventana abierta, con la configuración leída en esta transacción
+    //    Los meses de inscripción (010d, criterio 4): M siempre y M+1 con el mes siguiente abierto (ventana o apertura anticipada), con la configuración leída en esta transacción
     //    y el «ahora» de la petición (DT-6). Cualquier otro mes es `MES_CAMBIO`, en el mismo lugar del orden de siempre.
     const mesElegido = datos.inscripcion.mes;
     await this.exigirMesDeInscripcion(tx, mesElegido, mesActual, ahora);

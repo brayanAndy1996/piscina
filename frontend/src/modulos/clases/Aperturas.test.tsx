@@ -123,6 +123,34 @@ describe('Inscripción anticipada en /panel/clases (criterio 25)', () => {
     expect(llamadas(api, 'PUT /api/inscripciones/aperturas/2027-01')).toEqual([{ abreEl: '2026-12-20' }]);
   });
 
+  it('al volver a pulsar «Abrir desde…» el campo muestra la apertura vigente y no una fecha vieja', async () => {
+    const programado = {
+      hoy: '2026-12-18',
+      meses: [mesDe({ abreEl: '2026-12-20', inscripcionDesde: '2026-12-20' }), SIN_APERTURAS.meses[1]],
+    };
+    let escrituras = 0;
+    servidor(SIN_APERTURAS, {
+      'PUT /api/inscripciones/aperturas/2027-01': () => ({
+        estado: 200,
+        cuerpo: ++escrituras === 1 ? programado : SIN_APERTURAS,
+      }),
+    });
+    mostrar('/panel/clases');
+    const dentro = await seccion();
+    const enero = within(dentro.getByRole('article', { name: /enero de 2027/ }));
+    await userEvent.click(enero.getByRole('button', { name: 'Abrir desde…' }));
+    await userEvent.type(enero.getByLabelText('Abrir enero de 2027 desde'), '2026-12-20');
+    await userEvent.click(enero.getByRole('button', { name: 'Guardar' }));
+    await dentro.findByText('Las inscripciones para enero se abren el 20/12, la fecha que elegiste.');
+    await userEvent.click(enero.getByRole('button', { name: 'Abrir desde…' }));
+    expect(enero.getByLabelText('Abrir enero de 2027 desde')).toHaveValue('2026-12-20');
+    await userEvent.click(enero.getByRole('button', { name: 'Cancelar' }));
+    await userEvent.click(enero.getByRole('button', { name: 'Quitar apertura' }));
+    await dentro.findByText('Las inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).');
+    await userEvent.click(enero.getByRole('button', { name: 'Abrir desde…' }));
+    expect(enero.getByLabelText('Abrir enero de 2027 desde')).toHaveValue('');
+  });
+
   it('sin elegir el día no envía nada y lo dice junto al campo', async () => {
     const api = servidor();
     mostrar('/panel/clases');

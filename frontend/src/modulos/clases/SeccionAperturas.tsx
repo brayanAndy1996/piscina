@@ -140,6 +140,8 @@ function TarjetaDeApertura({ mes, hoy }: { mes: MesDeApertura; hoy: string }) {
             type="button"
             onClick={() => {
               setErrorGeneral(null);
+              clearErrors();
+              reset({ abreEl: mes.abreEl ?? '' });
               setEligiendo(true);
             }}
             disabled={pendiente}

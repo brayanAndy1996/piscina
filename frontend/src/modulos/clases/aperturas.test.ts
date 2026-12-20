@@ -45,6 +45,12 @@ describe('textoDeLaApertura', () => {
     );
   });
 
+  it('una apertura igual a la ventana no dice que la fecha elegida es posterior', () => {
+    expect(textoDeLaApertura(mes({ abreEl: '2026-12-27' }))).toBe(
+      'Las inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).',
+    );
+  });
+
   it('con un solo día de ventana dice «último día» y cuenta el mes de 30 días', () => {
     expect(textoDeLaApertura(mes({ mes: '2026-12', ventanaDesde: '2026-11-30', inscripcionDesde: '2026-11-30' }))).toBe(
       'Las inscripciones para diciembre se abren el 30/11 (último día de noviembre).',

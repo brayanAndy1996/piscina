@@ -12,11 +12,6 @@ function diasDeLaVentana(ventanaDesde: string): number {
   return ultimo - dia + 1;
 }
 
-/** El mes `AAAA-MM` en que se abre la inscripción de `mes`: el anterior. */
-export function mesDeLaApertura(mes: string): string {
-  return mesAnterior(mes);
-}
-
 /** El primer y el último día que admite «Abrir desde…»: los del mes anterior al que se abre. Salen del mes, no del reloj del navegador. */
 export function limitesDeLaApertura(mes: string): { min: string; max: string } {
   const anterior = mesAnterior(mes);
@@ -35,7 +30,9 @@ export function textoDeLaApertura(mes: MesDeApertura): string {
     const dias = diasDeLaVentana(mes.ventanaDesde);
     const cola = dias === 1 ? 'último día' : `últimos ${dias} días`;
     const base = `Las inscripciones para ${nombre} se abren el ${desde} (${cola} de ${nombreDelMes(mesAnterior(mes.mes))}).`;
-    return mes.abreEl ? `${base} La fecha que elegiste, el ${formatearDiaYMes(mes.abreEl)}, es posterior.` : base;
+    return mes.abreEl && mes.abreEl > mes.ventanaDesde
+      ? `${base} La fecha que elegiste, el ${formatearDiaYMes(mes.abreEl)}, es posterior.`
+      : base;
   }
   return `Las inscripciones para ${nombre} se abren el ${desde}, la fecha que elegiste.`;
 }
