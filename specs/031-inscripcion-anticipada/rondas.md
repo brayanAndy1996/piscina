@@ -83,13 +83,15 @@ la apertura y sobre el último cupo, los pagos con la apertura y la lectura de l
   `MES_NO_PERMITIDO`.
 - **Sin fallas en la revisión del código:** todos los caminos leen la apertura dentro de la transacción; se revisaron
   también el cierre de mes, el marcado de asistencia, la RLS de `aperturas_inscripcion` y el frontend.
-- **M1 (media, deuda):** con la apertura, un alumno vencido que no tiene la mensualidad del mes en curso recibe en
+- **M1 (media, se corrige en esta entrega):** con la apertura, un alumno vencido que no tiene la mensualidad del mes en curso recibe en
   `GET /api/alumnos/{id}/renovacion` sin `mes` el mes siguiente por defecto (`renovacion.service.ts`,
   `mesPedido ?? (permitidos.includes(siguiente) ? siguiente : enCurso)`), y `DialogoRenovar` lo preselecciona. Si se
   cobra el mes siguiente, el alumno sigue vencido en el mes en curso. Antes el riesgo duraba los N días de la ventana;
   con la apertura dura todo el mes. No incumple la especificación, porque el criterio 20 dice que esa regla no cambia.
-  Arreglo sugerido: por defecto, el mes en curso cuando el alumno no tiene su mensualidad. Va a las notas de la historia
-  en `specs/backlog.md`.
+  Arreglo sugerido: por defecto, el mes en curso cuando el alumno no tiene su mensualidad. **Decisión:** por pedido de
+  Bryan (20/12/2026), M1 se corrige dentro de la 031b con el criterio nuevo 20 b (mes por defecto de la renovación) y la
+  tarea T25 b; ya no queda como deuda ni va a `specs/backlog.md`. No abre otra ronda: la corrección la cubren su prueba
+  protegida y la revisión (T26).
 - **Observación (riesgo ya aceptado):** un cambio de horario (010c) o una inscripción al mes en curso durante la apertura
   crea un titular nuevo sin mirar el cupo del mes siguiente. Nunca se pasa del aforo (criterio 44 de la 010 y casos límite
   de la 010d); la apertura solo deja esa situación abierta más tiempo.

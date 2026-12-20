@@ -51,6 +51,13 @@ siguiente; la 031b empieza con la 031a unida a `main`.
   (criterio 26)
 - [ ] T25 · adversarial · Ataque de la 031b (bordes de la apertura en Lima, apertura de otra academia, D-06 con la
   apertura, último cupo, quitar la apertura en medio de un envío); registrar en `rondas.md`
+- [ ] T25 b · test-writer y luego backend · Corrección de M1 (ronda 1 de 031b, decisión de Bryan del 20/12/2026).
+  test-writer: confirmar que ninguna prueba protegida de 010a fija el mes por defecto de la oferta sin `mes` (si alguna
+  cambia, parar y pedir aprobación) y escribir la prueba protegida en rojo de los casos del criterio 20 b (vencido sin
+  diciembre con y sin apertura, con diciembre `VIGENTE` y en verificación, `?mes=` explícito); tester la confirma en rojo.
+  backend: en `renovacion.service.ts` (`oferta`), elegir M si está en `mesesPermitidos`, si no M+1 si está permitido, si
+  no M, sin tocar `mesesPermitidos`; actualizar el comentario de `obtenerOferta` en
+  `frontend/src/modulos/mensualidades/api.ts`. `DialogoRenovar` ya preselecciona `oferta.mes` y no cambia (criterio 20 b)
 - [ ] T26 · revisor y tester (a la vez) · Revisión contra la spec; suite completa, lint y tipos
 - [ ] T27 · documentador · `docs/arquitectura.md`, guía de Windows («Probar la inscripción anticipada»), guía de uso y
   la nota de la 031 en `specs/backlog.md` (criterio 27)
