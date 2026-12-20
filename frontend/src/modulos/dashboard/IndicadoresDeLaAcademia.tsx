@@ -74,8 +74,13 @@ export function IndicadoresDeLaAcademia() {
       ) : consulta.isError ? (
         <div className="seccion space-y-3 p-5">
           <p className="font-semibold text-noche">No se pudieron cargar los indicadores</p>
-          <button type="button" onClick={() => void consulta.refetch()} className={ESTILO_BOTON.secundario}>
-            Reintentar
+          <button
+            type="button"
+            onClick={() => void consulta.refetch()}
+            disabled={consulta.isFetching}
+            className={ESTILO_BOTON.secundario}
+          >
+            {consulta.isFetching ? 'Reintentando…' : 'Reintentar'}
           </button>
         </div>
       ) : (
@@ -265,7 +270,7 @@ function FilaDeClase({ clase }: { clase: ClaseDelDashboard }) {
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Link
           to={`/panel/alumnos?clase=${encodeURIComponent(clase.id)}`}
-          className="min-w-0 break-words font-semibold text-noche underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 min-w-0 items-center break-words rounded-control font-semibold text-noche underline-offset-2 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
         >
           {NOMBRE_NIVEL[clase.nivel]} · {clase.horaInicio} a {clase.horaFin}
         </Link>
