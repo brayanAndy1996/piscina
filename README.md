@@ -702,7 +702,7 @@ cobrar. Trae:
   que usa el reloj del navegador, dos menores y un riesgo aceptado) está en la nota de la 031 de `specs/backlog.md`.
 - **Cómo probarlo en tu PC:** sigue «Probar la inscripción anticipada» en la guía local.
 
-**032 · Dashboard del administrador** se une a `main` con este PR. Pasó las pruebas protegidas, una ronda del ataque
+**032 · Dashboard del administrador** está unida a `main` (PR #69). Pasó las pruebas protegidas, una ronda del ataque
 adversarial (sin fallas), la revisión y las pruebas. Trae:
 
 - **Indicadores de la academia:** al entrar a `/panel`, el administrador ve arriba de su inicio cinco bloques: ingresos de
