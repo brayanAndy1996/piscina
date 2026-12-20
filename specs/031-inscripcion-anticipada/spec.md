@@ -15,7 +15,12 @@
   pública, el aislamiento entre academias y fechas en America/Lima. Las pantallas no son críticas.
 - **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P7 resueltas (D-40). 031a implementada y atacada en dos
   rondas (19/12/2026, `rondas.md`): la ronda 1 corrigió F1 (criterio 8 b), F2 (criterios 3 y 11) y F4 (criterio 1); la
-  ronda 2 no encontró fallas críticas ni altas. 031a revisada y probada, unida a `main` en el PR #66. 031b pendiente.
+  ronda 2 no encontró fallas críticas ni altas. 031a revisada y probada, unida a `main` en el PR #66. 031b implementada y
+  atacada en una ronda (20/12/2026, `rondas.md`), sin fallas críticas ni altas: la media M1 (el mes por defecto de la
+  renovación) se corrigió con el criterio 20 b por decisión de Bryan (20/12/2026); la baja B1 queda como deuda, y la
+  observación del cupo, como riesgo aceptado, en `specs/backlog.md`. La A1 de la 031b (las listas exactas de tablas y
+  privilegios suman `aperturas_inscripcion`) la aprobó Bryan el 20/12/2026. 031b revisada y probada. **031 completa:** se
+  une a `main` con la 031b, en este PR.
 
 ## Objetivo
 

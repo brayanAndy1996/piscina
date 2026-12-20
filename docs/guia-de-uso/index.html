@@ -41,6 +41,7 @@
         <li><a href="#usuarios">Usuarios y claves</a></li>
         <li><a href="#planes">Planes</a></li>
         <li><a href="#clases">Clases y aforo</a></li>
+        <li><a href="#inscripcion-anticipada">Inscripción anticipada</a></li>
         <li><a href="#descuentos">Códigos de descuento</a></li>
       </ul>
 
@@ -1903,8 +1904,62 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.»?</summary><div><p>La clase tiene alumnos inscritos en un mes que el cambio dejaría fuera de su vigencia. Muévelos a otra clase o cancela sus solicitudes, y vuelve a guardar. Mientras tanto, nadie pierde su lugar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El mes de fin no puede ser anterior al de inicio.»?</summary><div><p>«Hasta» es anterior a «Se dicta desde». Elige un mes igual o posterior, o quita el fin.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El mes debe ser de un año entre 2000 y 2100.»?</summary><div><p>La vigencia solo acepta años de 2000 a 2100. Escribe el mes y el año completos, por ejemplo 01/2027.</p></div></details>
-  <details class="faq"><summary>¿Por qué la clase de enero no aparece al inscribirse en diciembre?</summary><div><p>Porque no se dicta en diciembre. Aparece cuando el cliente elige el mes siguiente, si ya está abierto para inscribirse (los últimos días de diciembre, según los días de prioridad de <a href="#configuracion">Configuración</a>).</p></div></details>
+  <details class="faq"><summary>¿Por qué la clase de enero no aparece al inscribirse en diciembre?</summary><div><p>Porque no se dicta en diciembre. Aparece cuando el cliente elige el mes siguiente, si ya está abierto para inscribirse: desde la fecha que abriste en <a href="#inscripcion-anticipada">Inscripción anticipada</a>, o en los últimos días de diciembre, según los días de prioridad de <a href="#configuracion">Configuración</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel a esa hora» si la clase nueva es para enero?</summary><div><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, aunque sus meses no se crucen. Usa la misma clase (súbele el aforo) o cambia el bloque.</p></div></details>
+  <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
+</section>
+
+<section class="modulo" id="inscripcion-anticipada">
+  <h2><span class="icono">📆</span> Inscripción anticipada</h2>
+  <p class="resumen">Aquí decides desde qué día se pueden inscribir personas nuevas al mes siguiente, sin esperar a los últimos días del mes. Sirve para preparar una temporada, por ejemplo enero por vacaciones.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (esta última, al renovar)</div>
+
+  <h3>Qué hace la apertura</h3>
+  <p>Eliges desde qué día del mes anterior se abre la inscripción de un mes. Desde ese día:</p>
+  <ul>
+    <li>El formulario de <a href="#inscripcion">Inscripción en línea</a>, y <strong>Nueva inscripción</strong> en recepción, ofrecen el mes completo además del mes en curso.</li>
+    <li>Las personas nuevas toman solo los cupos libres. Los lugares de los alumnos que ya estudian en sus mismas clases quedan apartados para que renueven su horario, hasta el día 1.</li>
+    <li>Los alumnos también pueden renovar el mes siguiente en recepción desde esa fecha.</li>
+  </ul>
+  <div class="regla"><p>Abrir antes no le quita el lugar a quien ya estudia. El día 1 se liberan los lugares que nadie renovó.</p></div>
+  <div class="regla"><p>Si no abres nada, todo sigue como antes: el mes siguiente se ofrece solo en los últimos días del mes (por defecto, los últimos 5). Quitar la apertura no borra lo que ya se inscribió ni lo que ya se pagó.</p></div>
+
+  <h3>Abrir un mes</h3>
+  <ol class="pasos">
+    <li>Entra a <span class="ruta">Menú → Clases y horarios</span> y baja hasta la sección <strong>Inscripción anticipada</strong>, debajo de la grilla. Hay una tarjeta para el mes siguiente y otra para el que le sigue.</li>
+    <li>Lee lo que dice la tarjeta: «Abiertas desde el 1/12.», o «Las inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).». Las fechas salen de la configuración de la academia.</li>
+    <li>Haz clic en <kbd>Abrir desde…</kbd>, elige un día del mes anterior en el campo que aparece (para enero, un día de diciembre) y haz clic en <kbd>Guardar</kbd>.</li>
+    <li>Si hoy es un día del mes anterior, <kbd>Abrir hoy</kbd> abre el mes desde hoy.</li>
+    <li>Para quitarla, haz clic en <kbd>Quitar apertura</kbd>. La tarjeta vuelve a decir cuándo se abre por la ventana de renovación.</li>
+  </ol>
+
+  <figure class="maqueta">
+    <div class="maqueta-barra">Menú → Clases y horarios → Inscripción anticipada</div>
+    <div class="maqueta-cuerpo">
+      <h5>Inscripción anticipada</h5>
+      <p>Enero de 2027. Abiertas desde el 1/12.</p>
+      <div class="m-fila"><span class="m-boton suave">Abrir desde…</span> <span class="m-boton suave">Quitar apertura</span></div>
+    </div>
+    <figcaption>Cada tarjeta dice desde cuándo se inscriben personas nuevas en ese mes, y tiene los botones para cambiarlo.</figcaption>
+  </figure>
+
+  <div class="consejo"><p>Puedes dejar programada la apertura del mes que sigue al siguiente: en diciembre, la de febrero desde un día de enero. El formulario no ofrece febrero hasta que sea el mes siguiente.</p></div>
+
+  <h3>Lo que ve la secretaria al renovar</h3>
+  <p>Con el mes siguiente abierto, la secretaria puede renovar ese mes desde la ficha del alumno, sin esperar a los últimos días del mes. Lo que ve:</p>
+  <ul>
+    <li>En la sección <strong>Mensualidad</strong>, la línea <strong>Renovación</strong> dice qué meses se pueden renovar, por ejemplo «Se puede renovar: diciembre de 2026 y enero de 2027.», y desde cuándo está abierta la renovación del mes siguiente («La renovación del mes siguiente está abierta del 01/12/2026 al 31/12/2026»).</li>
+    <li>Al hacer clic en <kbd>Renovar</kbd>, el <strong>Mes a renovar</strong> ya viene elegido. Es el mes en curso si el alumno todavía no tiene su mensualidad de ese mes, y el mes siguiente si ya la tiene. Si necesita el otro mes, lo cambia en esa misma lista.</li>
+    <li>Con Yape o transferencia, la <strong>Fecha de la operación</strong> no puede ser anterior al día desde el que se abrió el mes siguiente.</li>
+  </ul>
+  <div class="atencion"><p>Si el alumno ya tiene la mensualidad de ese mes, no hay nada que renovar: «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.».</p></div>
+
+  <h3>Preguntas frecuentes</h3>
+  <details class="faq"><summary>¿Por qué me sale «Solo se puede programar la apertura de … Actualizamos la lista.»?</summary><div><p>Solo se puede abrir el mes siguiente y el que le sigue. La web actualiza la lista con los meses que sí se pueden abrir; elige uno de ellos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La fecha debe ser un día del mes anterior al que se abre.»?</summary><div><p>Para abrir enero, la fecha tiene que ser de diciembre. Elige un día de ese mes.</p></div></details>
+  <details class="faq"><summary>¿Por qué la tarjeta dice «se abren el 15/12, la fecha que elegiste» y el formulario todavía no ofrece enero?</summary><div><p>Porque esa fecha todavía no llegó. Cuando llegue, el formulario ofrece enero completo. Mientras tanto, solo se ofrece el mes en curso.</p></div></details>
+  <details class="faq"><summary>¿Quitar la apertura cancela lo que ya se inscribió o se pagó?</summary><div><p>No. Las inscripciones, las reservas y los pagos que ya existen siguen. Solo cambia lo que se ofrece desde ese momento.</p></div></details>
+  <details class="faq"><summary>¿Por qué, al renovar a un alumno que no tiene su mensualidad de diciembre, sale diciembre y no enero?</summary><div><p>Porque el mes que le falta es diciembre, que es el mes en curso. Si se cobra enero primero, el alumno sigue vencido en diciembre. Cambia el <strong>Mes a renovar</strong> solo si de verdad quiere pagar enero.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -2186,12 +2241,12 @@ npm ci</code></pre>
   <div class="atencion"><p>Si el monto cambió mientras llenabas el formulario (por ejemplo, se venció el descuento), el sistema te muestra el aviso con el monto de antes y el de ahora, y el botón pasa a decir <kbd>Confirmar el nuevo monto y enviar</kbd>. Revisa el monto antes de confirmar.</p></div>
 
   <h3>Inscribirse para el mes siguiente</h3>
-  <p>En los últimos días del mes (por defecto, los últimos 5) el formulario ofrece dos opciones en el paso «¿Desde cuándo?». Las dos se muestran con el mismo peso; el sistema no sugiere ninguna.</p>
+  <p>Cuando el mes siguiente está abierto, el formulario ofrece dos opciones en el paso «¿Desde cuándo?». Está abierto en los últimos días del mes (por defecto, los últimos 5) o desde la fecha que la academia abrió en <a href="#inscripcion-anticipada">Inscripción anticipada</a>. Las dos opciones se muestran con el mismo peso; el sistema no sugiere ninguna.</p>
   <ol class="pasos">
     <li><strong>Este mes, desde hoy</strong>: empiezas hoy y pagas solo las clases que quedan del mes.</li>
     <li><strong>Mes siguiente completo, desde el 1</strong> (por ejemplo «Diciembre completo, desde el 1»): empiezas el día 1 con el mes entero. El paso indica hasta qué día se puede elegir.</li>
   </ol>
-  <div class="regla"><p>Mientras la ventana del mes siguiente no esté abierta, el formulario solo ofrece el mes actual. Si ya no quedan clases este mes con las clases elegidas, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
+  <div class="regla"><p>Mientras el mes siguiente no esté abierto (ni por la ventana ni por la fecha que abrió la academia), el formulario solo ofrece el mes actual. Si ya no quedan clases este mes con las clases elegidas, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
   <div class="atencion"><p>Los planes y los cupos son de un mes concreto, y aparece «Los planes y los cupos son de …». Si cambias de mes, el plan y las clases elegidos se borran y hay que elegirlos otra vez.</p></div>
 
   <h3>Al enviar: código, enlace, reserva y cómo pagar</h3>
@@ -3115,8 +3170,8 @@ npm ci</code></pre>
   <div class="consejo"><p>Un doble clic no cobra dos veces: si repites el envío, el sistema avisa «Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.»</p></div>
 
   <h3>Renovar el mes siguiente: la prioridad para conservar el horario</h3>
-  <p>Durante los últimos días del mes (por defecto 5; el administrador lo cambia en «Días de prioridad para renovar»), se abre la renovación del mes siguiente. La sección «Mensualidad» te dice las fechas: «La renovación del mes siguiente está abierta del dd/mm/aaaa al dd/mm/aaaa». Antes de que se abra dice «La renovación del mes siguiente se abre el dd/mm/aaaa».</p>
-  <div class="regla"><p>En esos días, el lugar de cada alumno que sigue vigente queda apartado para él en sus mismas clases, hasta el día 1. Las personas nuevas que se inscriben solo pueden usar los cupos libres. Así, quien renueva a tiempo no pierde su horario. El día 1 se liberan los lugares que nadie renovó.</p></div>
+  <p>Durante los últimos días del mes (por defecto 5; el administrador lo cambia en «Días de prioridad para renovar»), se abre la renovación del mes siguiente. Si el administrador abrió la inscripción antes, en <a href="#inscripcion-anticipada">Inscripción anticipada</a>, se abre desde esa fecha. La sección «Mensualidad» te dice las fechas: «La renovación del mes siguiente está abierta del dd/mm/aaaa al dd/mm/aaaa». Antes de que se abra dice «La renovación del mes siguiente se abre el dd/mm/aaaa».</p>
+  <div class="regla"><p>Desde que se abre (por la ventana o por la apertura), el lugar de cada alumno que sigue vigente queda apartado para él en sus mismas clases, hasta el día 1. Las personas nuevas que se inscriben solo pueden usar los cupos libres. Así, quien renueva a tiempo no pierde su horario. El día 1 se liberan los lugares que nadie renovó.</p></div>
   <p>Al renovar el mes siguiente, la ventana muestra: «Estás renovando enero 2027, el mes siguiente. Hasta el día 1, el lugar de cada alumno vigente en sus clases queda apartado para él: las clases con «Su horario» son las que este alumno ya tenía.»</p>
   <div class="atencion"><p>Si el alumno ya pagó o ya envió su comprobante para ese mes, no hay nada que renovar: «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.» Un alumno inactivo no puede renovar.</p></div>
 
@@ -3162,7 +3217,7 @@ npm ci</code></pre>
   <div class="consejo"><p>Un Yape del mes anterior que se apruebe después del día 1 igual se cuenta: la mensualidad del mes anterior queda vigente hasta el siguiente cierre.</p></div>
 
   <h3>Inscripción de una persona nueva al mes siguiente</h3>
-  <p>En la ventana de renovación, el formulario de <a href="#inscripcion">Inscripción</a> pregunta desde cuándo empieza la persona: este mes o el mes siguiente completo. Para el mes siguiente solo se ofrecen los cupos que quedan libres después de las reservas de los alumnos vigentes, y el lugar se reserva mientras se paga. En recepción usas el mismo formulario.</p>
+  <p>Cuando el mes siguiente está abierto (en la ventana de renovación o desde la fecha que abrió el administrador), el formulario de <a href="#inscripcion">Inscripción</a> pregunta desde cuándo empieza la persona: este mes o el mes siguiente completo. Para el mes siguiente solo se ofrecen los cupos que quedan libres después de las reservas de los alumnos vigentes, y el lugar se reserva mientras se paga. En recepción usas el mismo formulario.</p>
 
   <h3>Qué puede hacer cada rol</h3>
   <div class="tabla-envoltura"><table class="tabla">
@@ -3178,7 +3233,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Tu caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Se quedó una caja de otro día sin cerrar. Ciérrala en <span class="ruta">Menú → Caja</span> y abre la de hoy.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Alguna de las clases elegidas se llenó mientras elegías. Quitamos esas clases: elige otra opción.»?</summary><div><p>Otra persona tomó el último cupo mientras tú elegías. Elige otra clase con cupo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno ya tiene la mensualidad de ese mes, pagada o por verificar.»?</summary><div><p>Ya se había renovado ese mes. No cobres otra vez: revisa la ficha del alumno.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Ese mes no se puede renovar ahora»?</summary><div><p>Solo se puede renovar el mes en curso (si el alumno no lo tiene) y, durante la ventana, el mes siguiente. El mensaje te dice qué meses están permitidos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese mes no se puede renovar ahora»?</summary><div><p>Solo se puede renovar el mes en curso (si el alumno no lo tiene) y, cuando el mes siguiente está abierto, el mes siguiente. El mensaje te dice qué meses están permitidos.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese número de operación ya se registró. Revisa el número del comprobante.»?</summary><div><p>Ese número de Yape o transferencia ya se usó antes. Revisa que lo copiaste bien del comprobante. No se puede registrar el mismo pago dos veces.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La fecha de la operación no puede ser posterior a hoy ni anterior al inicio de la renovación.»?</summary><div><p>Corrige la «Fecha de la operación»: debe ser de hoy o anterior, pero no antes del día 1 del mes que renuevas (o del primer día de la ventana, si renuevas el mes siguiente).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La imagen pesa más de 5 MB. Elige una más liviana.»?</summary><div><p>El comprobante debe ser JPG o PNG de hasta 5 MB. Toma otra foto o captura con menos peso.</p></div></details>

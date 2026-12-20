@@ -710,6 +710,30 @@ npm run dev
 
 Para probarlo, sigue «Probar la vigencia de las clases».
 
+## Después de traer la historia 031b
+
+La 031b agrega la apertura anticipada del mes siguiente. Tiene una migración nueva, `20261220120000_aperturas_inscripcion`,
+que crea la tabla `aperturas_inscripcion`: una fila por academia y mes, con la fecha desde la que se abre la inscripción de
+ese mes.
+
+Si ya tenías el proyecto con la historia 031a, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación.
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y vuelve a revisar los permisos del rol
+  de la API, que ahora incluyen la tabla nueva. Después corre la semilla. Repetirla no duplica nada.
+- No hay variables ni paquetes nuevos: el `.env` sigue igual. La semilla no cambia, y las academias de ejemplo empiezan sin
+  apertura: todo se ve como antes hasta que abras un mes.
+
+Para probarlo, sigue «Probar la inscripción anticipada».
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -950,7 +974,8 @@ diciembre. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 4. Compara la oferta de diciembre con la de enero. La inscripción pública ofrece el mes siguiente solo durante la ventana
    de renovación, que con la configuración por defecto (5 días) empieza el 27/12. Para probarlo hoy, entra a
    **Configuración**, pon **Días de prioridad para renovar** en `15` y pulsa **Guardar cambios**: desde el 17/12 se abre
-   enero, como en «Probar la inscripción al mes siguiente». Luego abre http://localhost:5173/a/delfines/inscripcion:
+   enero, como en «Probar la inscripción al mes siguiente». Desde la 031b hay otra forma, sin subir los días: abre enero en
+   **Clases y horarios** (ver «Probar la inscripción anticipada»). Luego abre http://localhost:5173/a/delfines/inscripcion:
    - Elige **Este mes, desde hoy** (diciembre). En **Plan y horario**, elige el **Nivel** Intermedio y el plan
      **2 veces por semana** (martes y jueves). La clase del martes de 19:00 **no** aparece: el paso dice «No hay clases con
      cupo para este plan y nivel.».
@@ -973,6 +998,69 @@ Otras comprobaciones:
   sigue igual en enero, usa la misma clase y súbele el aforo; sus alumnos de diciembre conservan la prioridad. Para cambiar
   de entrenador desde enero, edita la clase el 01/01.
 - Las pruebas automáticas de la 031a corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Probar la inscripción anticipada
+
+La inscripción anticipada (historia 031b) la decide el administrador. Desde la fecha que elija, el mes siguiente se puede
+inscribir completo, aunque todavía no empiece la ventana de renovación. **No hace falta subir «Días de prioridad para
+renovar»**: la apertura se pone en **Clases y horarios**.
+
+Este recorrido supone que hoy es diciembre de 2026, porque abre enero. Si ya estás en enero de 2027, cambia enero por febrero
+y febrero por marzo en los pasos. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+**Abrir enero desde Clases**
+
+1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y abre
+   **Clases y horarios**.
+2. Baja hasta la sección **Inscripción anticipada**, debajo de la grilla. Tiene una tarjeta para **Enero de 2027** y otra para
+   **Febrero de 2027**. Sin apertura, la de enero dice «Las inscripciones para enero se abren el 27/12 (últimos 5 días de
+   diciembre).», con la configuración por defecto.
+3. Pulsa **Abrir desde…** en la tarjeta de enero. En el campo **Abrir enero de 2027 desde** elige el 1 de diciembre de 2026
+   (en Chrome o Edge se escribe `01/12/2026`) y pulsa **Guardar**. La tarjeta dice «Abiertas desde el 1/12.». Si hoy es
+   diciembre, **Abrir hoy** también sirve: abre enero desde hoy.
+4. En la tarjeta de febrero, la apertura solo acepta un día de enero. Si eliges otra fecha, la web dice «La fecha debe ser un
+   día del mes anterior al que se abre.». Una apertura de febrero, guardada ahora, no cambia lo que se ofrece en diciembre.
+
+**Ver el formulario público con los dos meses**
+
+5. Abre http://localhost:5173/a/delfines/inscripcion en una ventana privada. En el paso **¿Desde cuándo?** aparecen dos
+   opciones: **Este mes, desde hoy** (diciembre) y **Enero completo, desde el 1**. Debajo dice «Puedes elegir enero hasta el
+   31/12.». Sin la apertura y fuera de la ventana, el paso no aparece.
+6. Elige **Enero completo, desde el 1**, el **Nivel** Intermedio y el plan **2 veces por semana** (martes y jueves). Dice «Los
+   planes y los cupos son de enero de 2027.». Si creaste la clase de «Probar la vigencia de las clases» (martes de 19:00),
+   aparece con **20 cupos**; si no, elige otra clase con cupo para enero.
+
+**Inscribir y cobrar**
+
+7. Completa los datos como en «Probar la inscripción pública», con un DNI que no esté en `delfines` y que no hayas usado antes,
+   por ejemplo `30000003`. En **Resumen y confirmación**, la fila **Mes** dice «Enero de 2027, desde el 1/01».
+8. Cobra en efectivo como recepción: entra como la secretaria (`10000002`), abre **Solicitudes de inscripción** y cobra la
+   solicitud como en «Probar el cobro en efectivo, el ajuste y el ticket». Hace falta tu caja abierta (ver «Probar la caja del
+   día»). Al cobrar, la persona pasa a alumna con la mensualidad de enero, aunque todavía sea diciembre.
+
+**Renovar con el mes por defecto**
+
+9. Como la secretaria, entra a **Alumnos y carnets** y busca `huaman`. Sale **Huamán Torres, Camila Sofía** (DNI `20000004`),
+   con la insignia **Vencido** y sin mensualidad de diciembre. En su ficha, la sección **Renovación** dice «Se puede renovar:
+   diciembre de 2026 y enero de 2027.» y que la renovación del mes siguiente está abierta del 01/12/2026 al 31/12/2026.
+10. Pulsa **Renovar**. El **Mes a renovar** es **diciembre de 2026**, no enero: a Camila le falta la mensualidad de diciembre, y
+    el mes por defecto es ese. Para renovar enero, cambia el **Mes a renovar** a **enero de 2027**. Después cierra la ventana
+    sin cobrar.
+11. Si el alumno ya tiene su mensualidad de diciembre (por ejemplo, después de cobrarle la renovación de «Probar la renovación de
+    la mensualidad»), el mes por defecto es **enero de 2027**.
+
+**Quitar la apertura**
+
+12. Vuelve a **Clases y horarios** y pulsa **Quitar apertura** en la tarjeta de enero. La tarjeta vuelve a decir «Las
+    inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).». Recarga el formulario público: el paso
+    **¿Desde cuándo?** ya no aparece. Si hoy ya está la ventana de renovación (los últimos 5 días de diciembre), enero sigue
+    ofreciéndose por la ventana.
+13. Quitar la apertura no borra lo que ya se hizo: la inscripción de enero de los pasos 7 y 8, con su cobro, sigue valiendo.
+    Al dejar la academia como estaba, quita también la apertura de febrero si la pusiste.
+
+Otras comprobaciones:
+
+- Las pruebas automáticas de la 031b corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Probar la inscripción pública
 
@@ -1037,8 +1125,9 @@ Otras comprobaciones:
 ## Probar la inscripción al mes siguiente
 
 Durante la ventana de renovación (los últimos días del mes, en la hora de Lima), la inscripción pública y **Nueva inscripción**
-de recepción ofrecen también el mes siguiente completo (historia 010d). Quien se inscribe para ese mes toma solo los lugares
-que no están apartados para los alumnos que renuevan (ver "Probar la renovación de la mensualidad"). Con `npm run dev`
+de recepción ofrecen también el mes siguiente completo (historia 010d). También lo ofrecen desde la fecha que el administrador
+abra en **Clases y horarios** (historia 031b, «Probar la inscripción anticipada»). Quien se inscribe para ese mes toma solo los
+lugares que no están apartados para los alumnos que renuevan (ver "Probar la renovación de la mensualidad"). Con `npm run dev`
 encendido:
 
 **Ver el paso «¿Desde cuándo?»**
@@ -1052,7 +1141,7 @@ El paso solo aparece dentro de la ventana, que depende de la configuración de l
 - Probar en los últimos días del mes: con la configuración por defecto (5 días), la ventana son los últimos 5 días del mes (en
   noviembre, del 26 al 30).
 
-Fuera de la ventana, el formulario es el de siempre: no hay paso **¿Desde cuándo?** y solo se inscribe para el mes en curso.
+Fuera de la ventana y sin apertura del administrador, el formulario es el de siempre: no hay paso **¿Desde cuándo?** y solo se inscribe para el mes en curso.
 
 **Recorrer la inscripción**
 
@@ -1493,8 +1582,8 @@ Con `npm run dev` encendido:
 **Preparar el alumno y la ventana**
 
 1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, abre tu caja en **Caja** y cobra en efectivo la inscripción de `AQ-SM0001` (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Así, Valeria Andrea Mendoza Salas (DNI `20000001`) queda como alumna, con la mensualidad del mes en curso. La mensualidad de la semilla es del mes en que la semilla se hizo: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
-2. La renovación del mes siguiente solo se ofrece dentro de la ventana, que son los últimos días del mes en la hora de Lima. Con la configuración por defecto son los últimos 5 días (en noviembre, del 26 al 30). Para probarla cualquier día, en **Configuración** (ver "Probar la configuración de la academia") pon **Días de prioridad para renovar** en 15: la ventana pasa a ser los últimos 15 días (en noviembre, del 16 al 30). Con 1, la ventana es solo el último día del mes. Vuelve a poner 5 cuando termines, porque el valor es de toda la academia.
-3. Fuera de la ventana, la sección **Mensualidad** dice «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.» y, si el mes siguiente todavía no se abre, «La renovación del mes siguiente se abre el …». Dentro de la ventana, dice «Se puede renovar: diciembre de 2026.».
+2. La renovación del mes siguiente se ofrece dentro de la ventana, que son los últimos días del mes en la hora de Lima, o desde la fecha que el administrador abra en **Clases y horarios** (ver «Probar la inscripción anticipada»). Con la configuración por defecto, la ventana son los últimos 5 días (en noviembre, del 26 al 30). Para probarla cualquier día, en **Configuración** (ver "Probar la configuración de la academia") pon **Días de prioridad para renovar** en 15: la ventana pasa a ser los últimos 15 días (en noviembre, del 16 al 30). Con 1, la ventana es solo el último día del mes. Vuelve a poner 5 cuando termines, porque el valor es de toda la academia.
+3. Fuera de la ventana y sin apertura, la sección **Mensualidad** dice «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.» y, si el mes siguiente todavía no se abre, «La renovación del mes siguiente se abre el …». Dentro de la ventana, dice «Se puede renovar: diciembre de 2026.».
 
 **Renovar en efectivo**
 
