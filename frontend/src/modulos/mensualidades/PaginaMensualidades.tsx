@@ -11,7 +11,7 @@ import {
   nivelNatacionSchema,
 } from '@aquagestion/contratos';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import {
   Alerta,
@@ -56,6 +56,12 @@ function consultaDe(filtros: Filtros): ConsultaListadoMensualidades {
     ...(nivel.success ? { nivel: nivel.data } : {}),
     ...(filtros.claseId ? { claseId: filtros.claseId } : {}),
   };
+}
+
+/** El estado de `?estado=` si es uno de los cuatro; si no, «Todos» (texto vacío). */
+function estadoInicial(valor: string | null): string {
+  const estado = estadoMensualidadSchema.safeParse(valor);
+  return estado.success ? estado.data : '';
 }
 
 function mesesParaElegir(mesEnCurso: string): string[] {
@@ -119,7 +125,13 @@ export function PaginaMensualidades() {
 function ContenidoMensualidades() {
   useAnchoDePagina('amplio');
   const mesEnCurso = mesActualEnLima();
-  const [filtros, setFiltros] = useState<Filtros>({ mes: mesEnCurso, ...SIN_FILTROS });
+  // `?estado=` (032, criterio 18) solo elige el filtro inicial: un valor que no es un estado se ignora y los cambios posteriores no se escriben en la dirección.
+  const [parametros] = useSearchParams();
+  const [filtros, setFiltros] = useState<Filtros>(() => ({
+    mes: mesEnCurso,
+    ...SIN_FILTROS,
+    estado: estadoInicial(parametros.get('estado')),
+  }));
   const consulta = useListadoMensualidades(consultaDe(filtros));
   // Las opciones salen del listado del mes sin otros filtros: con uno elegido seguirían apareciendo todas las demás.
   const catalogo = useListadoMensualidades({ mes: filtros.mes });

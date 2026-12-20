@@ -1,6 +1,8 @@
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { Link } from 'react-router';
 import { ESTILO_BOTON } from '../../componentes/ui';
+import { alcanceDe } from '../../lib/permisos';
+import { IndicadoresDeLaAcademia } from '../dashboard/IndicadoresDeLaAcademia';
 import { PanelDelAlumno } from '../panel-alumno/PanelDelAlumno';
 import { InicioDelEntrenador } from '../panel-entrenador/InicioDelEntrenador';
 import { FechaDeHoy, InicioDeRecepcion, veInicioDeRecepcion } from './InicioDeRecepcion';
@@ -10,7 +12,7 @@ import { RUTA_CAMBIAR_CLAVE } from '../sesion/hooks';
 
 /**
  * `/panel`: el inicio con los datos de la cuenta. La navegación es el menú del marco (`MenuPrincipal`, DR-13); el alumno ve además su
- * panel de consulta, el entrenador sus clases de hoy (021c), y quien puede abrir la caja, verificar pagos o cobrar inscripciones ve el resumen de recepción (021b).
+ * panel de consulta, el entrenador sus clases de hoy (021c), el administrador los indicadores de la academia (032), y quien puede abrir la caja, verificar pagos o cobrar inscripciones ve el resumen de recepción (021b).
  *
  * Importa la matriz directamente de `@aquagestion/contratos`: la prueba protegida del criterio 65 b de la 005b
  * (`scripts/test/vite-no-sirve-enlaces-ronda2-005b.test.mjs`) pide este módulo para comprobar cómo Vite sirve los contratos.
@@ -18,6 +20,8 @@ import { RUTA_CAMBIAR_CLAVE } from '../sesion/hooks';
 export function PaginaPanel() {
   const usuario = useUsuario();
   const conResumen = veInicioDeRecepcion(usuario.rol);
+  // Los indicadores de la academia son solo del alcance `TODO` (hoy, el administrador): para los demás roles ni se monta ni se pide (032, criterio 17).
+  const verIndicadores = alcanceDe(usuario.rol, 'VER_REPORTES_FINANCIEROS') === 'TODO';
 
   return (
     <div className="space-y-6">
@@ -39,6 +43,8 @@ export function PaginaPanel() {
           </Link>
         </div>
       </section>
+
+      {verIndicadores ? <IndicadoresDeLaAcademia /> : null}
 
       {conResumen ? <InicioDeRecepcion /> : null}
 

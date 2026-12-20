@@ -230,7 +230,7 @@ describe('quién lo ve (criterio 51)', () => {
 
 describe('peticiones del inicio (criterio 57)', () => {
   it.each(['ADMIN', 'SECRETARIA'] as const)(
-    '%s en /panel pide la sesión, mi academia, la caja actual, los pagos pendientes y las solicitudes activas, una vez cada una',
+    '%s en /panel pide la sesión, mi academia, la caja actual, los pagos pendientes y las solicitudes activas, una vez cada una (el administrador suma los indicadores de la 032)',
     async (rol) => {
       const api = servidor({ rol });
       mostrar('/panel');
@@ -238,15 +238,18 @@ describe('peticiones del inicio (criterio 57)', () => {
       // Se deja pasar el tiempo para que cualquier consulta periódica o repetida tuviera ocasión de salir.
       await new Promise((resolver) => setTimeout(resolver, 50));
       const pedidas = api.mock.calls.map(([url, opciones]) => `${opciones?.method ?? 'GET'} ${url}`);
+      // spec 032, criterio 16: el administrador pide además `GET /api/dashboard`, una sola vez; la secretaria no.
       expect([...new Set(pedidas)].sort()).toEqual(
         [
           'GET /api/cajas/actual',
+          ...(rol === 'ADMIN' ? ['GET /api/dashboard'] : []),
           'GET /api/mi-academia',
           'GET /api/pagos/pendientes',
           'GET /api/sesion',
           'GET /api/solicitudes?estado=ACTIVAS',
         ].sort(),
       );
+      if (rol === 'ADMIN') expect(llamadas(api, 'GET /api/dashboard')).toHaveLength(1);
       for (const ruta of [RUTA_CAJA, RUTA_PAGOS, RUTA_SOLICITUDES, 'GET /api/mi-academia']) {
         expect(llamadas(api, ruta), ruta).toHaveLength(1);
       }
