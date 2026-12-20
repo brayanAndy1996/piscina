@@ -15,7 +15,12 @@
   pública, el aislamiento entre academias y fechas en America/Lima. Las pantallas no son críticas.
 - **Estado:** aprobada por Bryan (18/12/2026), preguntas P1 a P7 resueltas (D-40). 031a implementada y atacada en dos
   rondas (19/12/2026, `rondas.md`): la ronda 1 corrigió F1 (criterio 8 b), F2 (criterios 3 y 11) y F4 (criterio 1); la
-  ronda 2 no encontró fallas críticas ni altas. 031a revisada y probada, PR pendiente de unir a `main`. 031b pendiente.
+  ronda 2 no encontró fallas críticas ni altas. 031a revisada y probada, unida a `main` en el PR #66. 031b implementada y
+  atacada en una ronda (20/12/2026, `rondas.md`), sin fallas críticas ni altas: la media M1 (el mes por defecto de la
+  renovación) se corrigió con el criterio 20 b por decisión de Bryan (20/12/2026); la baja B1 queda como deuda, y la
+  observación del cupo, como riesgo aceptado, en `specs/backlog.md`. La A1 de la 031b (las listas exactas de tablas y
+  privilegios suman `aperturas_inscripcion`) la aprobó Bryan el 20/12/2026. 031b revisada y probada. **031 completa:** se
+  une a `main` con la 031b, en este PR.
 
 ## Objetivo
 
@@ -52,6 +57,8 @@ Llevan pruebas protegidas y ataque adversarial los criterios marcados _(crítico
 - **Aforo y prioridad (18, 19, 20):** desde la apertura, quien se inscribe al mes siguiente nunca toma el lugar apartado
   de un titular (D-06), aunque haya varias operaciones a la vez.
 - **Cobro (17):** el mes siguiente se cotiza desde el día 1, con el tope del plan y redondeo una sola vez (D-03).
+- **Cobro del mes correcto (20 b):** la renovación no propone por defecto cobrar M+1 a quien no tiene M; si se cobra, la
+  persona paga y sigue vencida en el mes en curso.
 - **Estado y asistencia (21):** quien paga el mes siguiente semanas antes sigue activo y no marca hasta el día 1.
 - **Permisos y aislamiento (10, 14, 15, 22, 23):** matriz 2.1, D-23 y D-29.
 
@@ -67,7 +74,7 @@ protegidas (031): 031a, …».
 | Entrega | Qué trae | Críticos | Prueba obligatoria | Revisor |
 | --- | --- | --- | --- | --- |
 | **031a** · vigencia de las clases | columnas y trigger, crear y editar con vigencia, filtro en todas las ofertas y escrituras | 1, 2, 4 a 10 (con 8 b) | 3, 11, 12 | 13 |
-| **031b** · apertura anticipada | tabla de aperturas, meses de inscripción, D-06 desde la apertura, renovación anticipada, pantallas | 14 a 23 | 24, 25, 26 | 27 |
+| **031b** · apertura anticipada | tabla de aperturas, meses de inscripción, D-06 desde la apertura, renovación anticipada, pantallas | 14 a 23 (con 20 b) | 24, 25, 26 | 27 |
 
 La 031a va primero: sin ella, abrir enero antes ofrecería en diciembre las clases nuevas. La 031b necesita la 031a unida.
 
@@ -285,11 +292,21 @@ nueva, cotización del mes siguiente, plan disponible para el mes X, reserva sin
 20. **[031b] Renovación anticipada (P5).** Los meses permitidos de la renovación (010a) son M y, si el mes siguiente está
     abierto (también por la apertura), M+1. `ventana.desde` de la oferta de la renovación pasa a ser el inicio de la
     inscripción de M+1 (DT-12); sin apertura, no cambia. La `fechaOperacion` de un comprobante de M+1 no puede ser
-    anterior a ese día (criterio 7 de 010a). Las reglas de titular, del cupo libre y del criterio 44 de 010a no cambian.
-    Con `RELOJ` fijo el 05/12/2026 y la apertura de enero desde el 01/12, para un alumno con diciembre pagado: la oferta
+    anterior a ese día (criterio 7 de 010a). Las reglas de titular, del cupo libre y del criterio 44 de 010a no cambian;
+    el mes que la oferta elige sin `mes` lo fija el criterio 20 b. Con `RELOJ` fijo el 05/12/2026 y la apertura de enero desde el 01/12, para un alumno con diciembre pagado: la oferta
     trae `mesesPermitidos: ['2027-01']`; renovar enero en efectivo responde 201 con la caja abierta de hoy; un Yape con
     `fechaOperacion` `2026-11-30` responde 409 `FECHA_OPERACION_NO_VALIDA`. Sin apertura, el 05/12 enero responde 409
     `MES_NO_PERMITIDO`, como hoy. _(crítico)_ (HU-12, D-06, RN-17, D-04)
+
+    20 b. **[031b] Mes por defecto de la renovación** (decisión de Bryan del 20/12/2026, ataque ronda 1 de 031b, M1). Sin
+    `mes`, la oferta de la renovación (`GET /api/alumnos/{id}/renovacion`) elige M cuando el alumno no tiene registrada la
+    mensualidad de M (ni `VIGENTE` ni `RESERVADA` en verificación) y M está en `mesesPermitidos`; si ya la tiene, elige
+    M+1 cuando está permitido, como hasta ahora, y si no, M. `mesesPermitidos` no cambia, y el diálogo «Renovar»
+    (`DialogoRenovar`) preselecciona el `mes` de la oferta, sin lógica propia ni el reloj del navegador. Con `RELOJ` fijo
+    el 05/12/2026 y la apertura de enero desde el 01/12: un alumno `ALUMNO_VENCIDO` sin diciembre recibe `mes` `2026-12`
+    con `mesesPermitidos` `['2026-12', '2027-01']`; uno con diciembre `VIGENTE` o en verificación recibe `2027-01` con
+    `['2027-01']`. Sin apertura, el 28/12/2026 (N = 5, ventana abierta), el alumno vencido sin diciembre también recibe
+    `2026-12`. Pedir `?mes=2027-01` explícito sigue trayendo enero. _(crítico)_ (HU-12, D-06, criterio 2 de 010a)
 21. **[031b] Pagar con semanas de anticipación.** Los criterios 9, 11 y 12 de 010d valen para todo el tiempo en que M+1
     está abierto. Con `RELOJ` fijo y `TZ=Asia/Tokyo`, un cliente que pagó enero en efectivo el 10/12/2026 pasa a
     `ALUMNO_ACTIVO` con su usuario y su QR. Las vueltas de la tarea del cierre de mes del 10/12, del 31/12 a las
@@ -410,7 +427,10 @@ reglas de `LIMITES_PUBLICOS`.
   vigencia. Sin apertura y sin vigencias, todo es igual: sus pruebas protegidas no cambian (lo confirma T1).
 - **007:** `exigirCupoDeLaMatricula` cuenta una clase no vigente o inactiva como sin cupo (criterios 8 y 8 b).
 - **010a:** meses permitidos de la renovación y el sentido de `ventana.desde` con una apertura (criterio 20, DT-12). Sin
-  apertura, no cambia.
+  apertura, no cambian. El mes por defecto de la oferta (criterio 2 de 010a: «M+1 si la ventana está abierta y está
+  permitido») cambia también sin apertura (criterio 20 b): un alumno sin la mensualidad de M recibe M. La búsqueda del
+  especificador no encontró pruebas protegidas que fijen ese valor por defecto (las de la oferta piden `mes` explícito, y
+  las de componentes simulan la respuesta); el test-writer lo confirma en T25 b y, si alguna cambia, se pide aprobación.
 - **010c, 018b y 020:** las clases no vigentes se tratan como inactivas (criterios 7 y 9). Sus códigos y motivos no
   cambian, porque `MOTIVOS_CLASE_NO_EN_CURSO` lo fija una prueba protegida de la 020.
 - **024:** el lote acepta la vigencia (criterio 3).

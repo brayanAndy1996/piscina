@@ -372,6 +372,30 @@ export const mesesInscripcionSchema = z.strictObject({
 });
 export type MesesInscripcion = z.infer<typeof mesesInscripcionSchema>;
 
+/**
+ * Las aperturas anticipadas del mes siguiente (031b, criterios 15 y 24): `GET /api/inscripciones/aperturas` y la respuesta de `PUT /api/inscripciones/aperturas/{mes}`.
+ * `meses` trae M+1 y M+2 en orden; cada uno con su `abreEl` (o `null`), el primer día de la ventana del mes anterior (`ventanaDesde`), el inicio de la inscripción de ese
+ * mes (`inscripcionDesde`: el menor de los dos) y si ya está abierta (`abierta`: solo M+1 puede estarlo).
+ */
+export const mesDeAperturaSchema = z.strictObject({
+  mes: mesSchema,
+  abreEl: fechaSchema.nullable(),
+  ventanaDesde: fechaSchema,
+  inscripcionDesde: fechaSchema,
+  abierta: z.boolean(),
+});
+export type MesDeApertura = z.infer<typeof mesDeAperturaSchema>;
+
+export const aperturasInscripcionSchema = z.strictObject({
+  hoy: fechaSchema,
+  meses: z.array(mesDeAperturaSchema),
+});
+export type AperturasInscripcion = z.infer<typeof aperturasInscripcionSchema>;
+
+/** El cuerpo de `PUT /api/inscripciones/aperturas/{mes}`: la fecha desde la que se abre (un día del mes anterior) o `null` para quitar la apertura. La clave es obligatoria. */
+export const programarAperturaSchema = z.strictObject({ abreEl: fechaSchema.nullable() });
+export type ProgramarApertura = z.infer<typeof programarAperturaSchema>;
+
 /** `201` del envío: el código, el token (solo aquí y en el correo), el enlace de seguimiento y la cotización guardada. */
 export const respuestaInscripcionCreadaSchema = z.strictObject({
   solicitud: z.strictObject({

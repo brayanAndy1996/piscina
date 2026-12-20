@@ -91,13 +91,32 @@ export function estaPorVencer(hoy: string, dias: number): boolean {
 }
 
 /**
- * Los meses que se pueden renovar con «ahora»: M (renovación tardía de quien no tiene la de M, DR-4) y, dentro de la ventana, M+1 (DR-2), en
- * orden cronológico y como `AAAA-MM`. No mira las matrículas del alumno: quien llama quita los que ya tienen una que ocupa cupo.
+ * El inicio de la inscripción de M+1 (spec 031b, criterios 15 y 16; DT-12): el menor entre `abreEl` (el día de la apertura anticipada de M+1, `AAAA-MM-DD`, o `null` si no hay
+ * apertura) y el primer día de la ventana de renovación de M. Desde las 00:00:00.000 de Lima de ese día, M+1 está abierto. Sin apertura es el primer día de la ventana, como en la 010d.
  */
-export function mesesPermitidos(ahora: Date, dias: number): string[] {
+export function inicioInscripcionMesSiguiente(ahora: Date, dias: number, abreEl: string | null): string {
+  const { desde } = ventanaDeRenovacion(ahora, dias);
+  return abreEl !== null && abreEl < desde ? abreEl : desde;
+}
+
+/**
+ * ¿Está abierto M+1 con «ahora»? Sí cuando la ventana de renovación de M está abierta (010d) o cuando hay una apertura anticipada con `abreEl` ≤ hoy (031b): hoy (día de Lima) es
+ * mayor o igual que el inicio de la inscripción de M+1. Una apertura de otro mes distinto de M+1 no cuenta: quien llama pasa solo la de M+1.
+ */
+export function mesSiguienteAbierto(ahora: Date, dias: number, abreEl: string | null): boolean {
+  const { anio, mes, dia } = fechaEnLima(ahora);
+  return `${textoDelMes({ anio, mes })}-${dos(dia)}` >= inicioInscripcionMesSiguiente(ahora, dias, abreEl);
+}
+
+/**
+ * Los meses que se pueden renovar con «ahora»: M (renovación tardía de quien no tiene la de M, DR-4) y, si M+1 está abierto (dentro de la ventana, DR-2, o desde la apertura anticipada
+ * `abreEl` de M+1, 031b), M+1; en orden cronológico y como `AAAA-MM`. Sin `abreEl` (o con `null`) es la regla de la 010a. No mira las matrículas del alumno: quien llama quita los que
+ * ya tienen una que ocupa cupo.
+ */
+export function mesesPermitidos(ahora: Date, dias: number, abreEl: string | null = null): string[] {
   const ventana = ventanaDeRenovacion(ahora, dias);
   const meses = [textoDelMes(ventana.mes)];
-  if (ventana.abierta) meses.push(textoDelMes(mesSiguiente(ventana.mes)));
+  if (mesSiguienteAbierto(ahora, dias, abreEl)) meses.push(textoDelMes(mesSiguiente(ventana.mes)));
   return meses;
 }
 

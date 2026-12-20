@@ -715,8 +715,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 029 | Lote de ajustes de las pruebas del 18/12/2026 (D-38) | Sí (cambio 2) | ✅ |
 | 030a | Caja por turnos: la caja de cada persona | Sí | ✅ (PR #64) |
 | 030b | Caja por turnos: resumen del día | En parte | ✅ (PR #65) |
-| 031a | Inscripción anticipada: vigencia de las clases | Sí | 🟨 (PR pendiente de unir) |
-| 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ⬜ |
+| 031a | Inscripción anticipada: vigencia de las clases | Sí | ✅ (031a unida en el PR #66) |
+| 031b | Inscripción anticipada: apertura del mes siguiente | Sí | ✅ (en este PR, con la 031 completa) |
 
 ### Notas
 
@@ -927,17 +927,18 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
         - **Menor.** La consulta y el armado del cierre de `resumen-del-dia.service.ts` duplican los de
           `historial.service.ts`. Arreglo posible: una sola función compartida.
 - **031 · Inscripción anticipada para el mes siguiente.** HU-01, HU-02, HU-12, HU-17, HU-19, RN-07 a RN-11, RN-28, D-03,
-  D-04, D-05, **D-06** (aclarada por D-40), D-23, D-31 y **D-40**. Ruta crítica: sí (031a y 031b).
+  D-04, D-05, **D-06** (aclarada por D-40), D-23, D-31 y **D-40**. Ruta crítica: sí (031a y 031b). La 031 está ✅: la 031a
+  se unió a `main` con el PR #66, y la 031b se une con este PR.
   - Aprobado por Bryan el 18/12/2026 (D-40, con las preguntas P1 a P7 en su propuesta; la P0 solo confirma el síntoma y no
     bloquea). Las decisiones técnicas DT-1 a DT-16 están anotadas en [`plan.md`](031-inscripcion-anticipada/plan.md).
     Spec en [`specs/031-inscripcion-anticipada/`](031-inscripcion-anticipada/spec.md). Dos entregas, con su PR cada una; la
-    031a va primero, porque sin ella abrir enero antes ofrecería en diciembre las clases nuevas. La 031a está construida
-    (PR pendiente de unir a `main`); la 031b, pendiente. La 031 se marca ✅ al unir la 031b.
+    031a va primero, porque sin ella abrir enero antes ofrecería en diciembre las clases nuevas. La 031a se unió a `main`
+    (PR #66); la 031b, en este PR.
     - **031a · vigencia de las clases.** Cada clase puede tener una vigencia por meses («de enero a marzo»); sin vigencia,
       vale todo el año. Una clase solo se ofrece y solo admite alumnos en los meses de su vigencia, y no hay dos clases del
       mismo nivel, día y hora con vigencias distintas (D-40, 4 y 5). Criterios 1, 2 y 4 a 10 críticos; 3, 11 y 12, con
       prueba obligatoria.
-      Estado: 🟨 **construida, PR pendiente de unir a `main`.** Commits de la entrega: `500f2cb` (pruebas protegidas, A1 y A2)
+      Estado: ✅ **unida a `main` (PR #66, 19/12/2026).** Commits de la entrega: `500f2cb` (pruebas protegidas, A1 y A2)
       hasta `ed55c63`, más el de documentación y cierre. Ronda 1 del ataque (19/12/2026, [`rondas.md`](031-inscripcion-anticipada/rondas.md)): una alta (F1,
       criterio 8 b), una media (F2, criterios 3 y 11) y una baja (F4, criterio 1), corregidas. Ronda 2: sin fallas críticas ni
       altas. Revisada y probada. No se abre otra ronda (D-31).
@@ -966,6 +967,28 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       («Abrir desde…», «Abrir hoy» o «Quitar»). Desde la apertura, los lugares de los alumnos actuales en su mismo horario
       quedan apartados (D-06), y el día 1 se liberan los que nadie renovó (D-40, 1 a 3). Criterios 14 a 23 críticos; 24 a
       26, con prueba obligatoria.
+      Estado: ✅ **unida a `main` con este PR** (20/12/2026). Commits de la entrega: `4da067f` (pruebas protegidas, en rojo)
+      hasta `9693e8e`, con la A1 en `03a69e2`, más el de documentación y cierre. Ronda 1 del ataque (20/12/2026,
+      [`rondas.md`](031-inscripcion-anticipada/rondas.md)): sin fallas críticas ni altas. La media M1 (el mes por defecto de la
+      renovación) se corrigió con el criterio 20 b, por decisión de Bryan. Revisada y probada. No se abre otra ronda (D-31).
+      - **Deuda de la 031b** (no abre ronda, D-31):
+        - **B1 (baja, ronda 1 de 031b).** El aviso «La renovación del mes siguiente se abre el…» de
+          `frontend/src/modulos/mensualidades/SeccionMensualidad.tsx` usa el reloj del navegador, porque la oferta de renovación
+          no trae `hoy`.
+        - **Menores de la revisión** (no abren ronda):
+          - `menor()` de `backend/src/modulos/inscripciones/aperturas/aperturas.service.ts` repite la lógica de
+            `inicioInscripcionMesSiguiente` (`backend/src/modulos/mensualidades/dominio/ventana.ts`).
+          - El E2E `e2e/pruebas/inscripcion-anticipada.spec.ts` inscribe por API con la sesión del administrador, no recorre el
+            formulario público completo, y comprueba menos si corre dentro de la ventana de renovación.
+          - `frontend/src/modulos/mensualidades/DialogoRenovar.tsx` usa `hoyEnLima()` (reloj del navegador) para la fecha
+            por defecto de la operación y el máximo del campo (desde la 010a; el backend decide igual).
+        - **Pruebas (observación del tester de la 031b).** `backend/test/integracion/aislamiento/privilegios-de-mas.test.ts`
+          cambia los privilegios del rol compartido (REVOKE/GRANT) y corre en `backend-integracion`; si coincide con otra
+          corrida sobre `aquagestion_pruebas`, deja a `aquagestion_app` sin permisos por un momento. Revisar si debe pasar a
+          `backend-aislado` (criterio 107 de la configuración de Vitest).
+      - **Riesgo aceptado (observación de la ronda 1 de 031b).** Un cambio de horario (010c) o una inscripción al mes en curso
+        durante la apertura crea un titular nuevo sin mirar el cupo del mes siguiente (criterio 44 de la 010 y casos límite de
+        la 010d). Nunca se pasa del aforo: la apertura solo deja esa situación abierta más tiempo.
 
 ## Después del MVP
 

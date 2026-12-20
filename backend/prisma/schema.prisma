@@ -96,6 +96,7 @@ model Academia {
   recuperacionesAgendadas RecuperacionAgendada[]
   pagosEntrenadores       PagoEntrenador[]
   logo                    LogoAcademia?
+  aperturasInscripcion    AperturaInscripcion[]
 
   @@map("academias")
 }
@@ -223,6 +224,7 @@ model Usuario {
   pagosEntrenadoresRegistrados   PagoEntrenador[]       @relation("PagoEntrenadorRegistradoPor")
   pagosEntrenadoresAnulados      PagoEntrenador[]       @relation("PagoEntrenadorAnuladoPor")
   logosActualizados              LogoAcademia[]
+  aperturasActualizadas          AperturaInscripcion[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -1365,4 +1367,25 @@ model LogoAcademia {
   actualizadoPor Usuario? @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("logos_academia")
+}
+
+/// La apertura anticipada de la inscripción de un mes (spec 031b, D-40): una fila por academia y mes con `abre_el`, un día del mes anterior desde el que se abre ese mes. `abre_el` nula es «sin apertura»:
+/// quitarla no borra la fila. El CHECK `aperturas_abre_el_mes_anterior` y el de `mes` (1 a 12) viven en la base. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `abre_el`,
+/// `actualizado_por` y `actualizado_en`; nunca `DELETE`.
+model AperturaInscripcion {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId       String    @map("academia_id") @db.Uuid
+  anio             Int       @db.SmallInt
+  mes              Int       @db.SmallInt
+  abreEl           DateTime? @map("abre_el") @db.Date
+  actualizadoPorId String    @map("actualizado_por") @db.Uuid
+  creadoEn         DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime  @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actualizadoPor Usuario  @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, anio, mes])
+  @@map("aperturas_inscripcion")
 }

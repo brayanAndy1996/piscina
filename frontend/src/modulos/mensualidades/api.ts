@@ -19,7 +19,7 @@ import { jsonParaCabecera } from '../../lib/cabecera-json';
 
 const base = (alumnoId: string) => `/api/alumnos/${encodeURIComponent(alumnoId)}/renovacion`;
 
-/** La oferta (criterio 2). Sin `mes`, la API elige el siguiente si la ventana está abierta y se permite; si no, el mes en curso. */
+/** La oferta (criterio 2). Sin `mes`, la API elige el mes en curso si el alumno no lo tiene registrado; si ya lo tiene, el siguiente si se permite; si no, el mes en curso (031b, criterio 20 b). */
 export async function obtenerOferta(alumnoId: string, mes?: string) {
   const ruta = mes === undefined ? base(alumnoId) : `${base(alumnoId)}?mes=${encodeURIComponent(mes)}`;
   return (await pedirJson(ruta, ofertaRenovacionSchema)).datos;

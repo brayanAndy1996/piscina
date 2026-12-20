@@ -22,8 +22,12 @@ interface Propiedades {
   alumnoId: string;
 }
 
-/** La ventana de renovación abierta es la que permite un mes posterior al en curso: lo decide la API en `mesesPermitidos`. */
-function haySiguientePermitido(oferta: OfertaRenovacion, mesEnCurso: string): boolean {
+/**
+ * ¿La API permite renovar el mes siguiente (por la ventana de renovación o por la apertura anticipada, 031b)? Lo decide `mesesPermitidos`; el mes en
+ * curso es el de `ventana.hasta` (su último día), no el del reloj del navegador.
+ */
+function haySiguientePermitido(oferta: OfertaRenovacion): boolean {
+  const mesEnCurso = oferta.ventana.hasta.slice(0, 7);
   return oferta.mesesPermitidos.some((mes) => mes > mesEnCurso);
 }
 
@@ -161,7 +165,7 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
                 No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.
               </p>
             )}
-            {haySiguientePermitido(oferta, mesEnCurso) ? (
+            {haySiguientePermitido(oferta) ? (
               <p className="text-sm tabular-nums text-pizarra">
                 La renovación del mes siguiente está abierta del {formatearFechaCalendario(oferta.ventana.desde)} al{' '}
                 {formatearFechaCalendario(oferta.ventana.hasta)}: el lugar de cada alumno vigente queda apartado para él

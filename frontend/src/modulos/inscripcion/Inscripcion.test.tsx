@@ -1331,3 +1331,50 @@ describe('Formulario de inscripción: contacto de emergencia opcional y grado de
     expect((cuerpoDeEnvio(api)['alumno'] as Record<string, unknown>)['gradoColegio']).toBe('UNIVERSIDAD');
   });
 });
+
+// --- Spec 031b, criterio 26: el mes siguiente abierto por la apertura anticipada ------------------------------------------------------
+
+describe('Formulario de inscripción con la apertura anticipada (031b, criterio 26)', () => {
+  // El 10/12/2026 la ventana (del 27 al 31) aún no abre, pero el administrador abrió enero desde el 10/12: la API ofrece los dos meses.
+  const MESES_APERTURA = {
+    hoy: '2026-12-10',
+    meses: [
+      { mes: '2026-12', fechaInicio: '2026-12-10', inscripcionHasta: '2026-12-31' },
+      { mes: '2027-01', fechaInicio: '2027-01-01', inscripcionHasta: '2026-12-31' },
+    ],
+    aperturaMesSiguiente: null,
+  };
+
+  it('pregunta ¿Desde cuándo? con enero y su fecha límite, tal como lo dice la API', async () => {
+    servidor({ [GET_MESES]: () => ({ estado: 200, cuerpo: MESES_APERTURA }) });
+    mostrar('/a/delfines/inscripcion');
+    await screen.findByRole('heading', { name: '¿Desde cuándo?' });
+    expect(screen.getByLabelText(/Este mes, desde hoy/)).not.toBeChecked();
+    expect(screen.getByLabelText(/Enero completo, desde el 1/)).not.toBeChecked();
+    expect(screen.getByText('Puedes elegir enero hasta el 31/12.')).toBeInTheDocument();
+    expect(screen.getByText(/Empiezas el 1\/01 con el mes entero/)).toBeInTheDocument();
+  });
+
+  it('SIN_CLASES_EN_EL_MES usa la fecha de apertura que da la API, aunque sea anterior a la ventana', async () => {
+    servidor({
+      [GET_MESES]: () => ({
+        estado: 200,
+        cuerpo: {
+          hoy: '2026-12-05',
+          meses: [{ mes: '2026-12', fechaInicio: '2026-12-05', inscripcionHasta: '2026-12-31' }],
+          aperturaMesSiguiente: '2026-12-10',
+        },
+      }),
+      [GET_OFERTA_DICIEMBRE]: () => ({ estado: 200, cuerpo: oferta({ mes: '2026-12', hoy: '2026-12-05' }) }),
+      [POST_COTIZACION]: () => error('SIN_CLASES_EN_EL_MES', 409),
+    });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent('Ya no quedan clases este mes con las clases elegidas.');
+    expect(alerta).toHaveTextContent('Las inscripciones para enero se abren el 10/12.');
+  });
+});

@@ -76,6 +76,7 @@ function servidor(
     'GET /api/usuarios': () => ({ estado: 200, cuerpo: { usuarios: USUARIOS } }),
     'GET /api/clases': () => ({ estado: 200, cuerpo: { clases: [CLASE_1, CLASE_2] } }),
     'GET /api/clases/ocupacion': ocupacion,
+    'GET /api/inscripciones/aperturas': () => ({ estado: 200, cuerpo: { hoy: '2026-12-18', meses: [] } }),
     ...extra,
   });
 }

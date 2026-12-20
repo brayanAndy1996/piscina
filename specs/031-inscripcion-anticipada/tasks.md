@@ -33,26 +33,33 @@ siguiente; la 031b empieza con la 031a unida a `main`.
 
 ## 031b · Apertura anticipada
 
-- [ ] T15 · test-writer · Pruebas protegidas en rojo: tabla, RLS y privilegios; `GET` y `PUT` de las aperturas;
+- [x] T15 · test-writer · Pruebas protegidas en rojo: tabla, RLS y privilegios; `GET` y `PUT` de las aperturas;
   permisos y aislamiento (criterios 14, 15, 22, 23)
-- [ ] T16 · test-writer · Pruebas protegidas en rojo: meses de inscripción con bordes en Lima; formulario, cotización y
+- [x] T16 · test-writer · Pruebas protegidas en rojo: meses de inscripción con bordes en Lima; formulario, cotización y
   envío con la apertura; D-06 desde la apertura; último cupo fuera de la ventana (criterios 16 a 19)
-- [ ] T17 · test-writer · Pruebas protegidas en rojo: renovación anticipada; pagar con semanas de anticipación, el cierre
+- [x] T17 · test-writer · Pruebas protegidas en rojo: renovación anticipada; pagar con semanas de anticipación, el cierre
   de mes y la asistencia (criterios 20, 21)
-- [ ] T18 · tester · Confirmar que T15 a T17 fallan por la razón esperada
-- [ ] T19 · backend · Migración `<marca>_aperturas_inscripcion`, `rol-app.mjs` y el sembrador de catálogo (criterio 14)
-- [ ] T20 · backend · Dominio de `ventana.ts` (`inicioInscripcionMesSiguiente`, `mesSiguienteAbierto`,
+- [x] T18 · tester · Confirmar que T15 a T17 fallan por la razón esperada
+- [x] T19 · backend · Migración `<marca>_aperturas_inscripcion`, `rol-app.mjs` y el sembrador de catálogo (criterio 14)
+- [x] T20 · backend · Dominio de `ventana.ts` (`inicioInscripcionMesSiguiente`, `mesSiguienteAbierto`,
   `mesesPermitidos` con la apertura) y contratos (criterios 16, 24)
-- [ ] T21 · backend · Módulo `inscripciones/aperturas/` con `GET` y `PUT` (criterios 15, 22, 23)
-- [ ] T22 · backend · Meses de inscripción, formulario, cotización y envío con la apertura; renovación y `fechaOperacion`
+- [x] T21 · backend · Módulo `inscripciones/aperturas/` con `GET` y `PUT` (criterios 15, 22, 23)
+- [x] T22 · backend · Meses de inscripción, formulario, cotización y envío con la apertura; renovación y `fechaOperacion`
   (criterios 16 a 21)
-- [ ] T23 · frontend · Sección «Inscripción anticipada» en `/panel/clases` (criterio 25)
-- [ ] T24 · frontend · Textos del formulario y la renovación según la API; E2E «abrir enero, inscribir y cobrar»
+- [x] T23 · frontend · Sección «Inscripción anticipada» en `/panel/clases` (criterio 25)
+- [x] T24 · frontend · Textos del formulario y la renovación según la API; E2E «abrir enero, inscribir y cobrar»
   (criterio 26)
-- [ ] T25 · adversarial · Ataque de la 031b (bordes de la apertura en Lima, apertura de otra academia, D-06 con la
+- [x] T25 · adversarial · Ataque de la 031b (bordes de la apertura en Lima, apertura de otra academia, D-06 con la
   apertura, último cupo, quitar la apertura en medio de un envío); registrar en `rondas.md`
-- [ ] T26 · revisor y tester (a la vez) · Revisión contra la spec; suite completa, lint y tipos
-- [ ] T27 · documentador · `docs/arquitectura.md`, guía de Windows («Probar la inscripción anticipada»), guía de uso y
+- [x] T25 b · test-writer y luego backend · Corrección de M1 (ronda 1 de 031b, decisión de Bryan del 20/12/2026).
+  test-writer: confirmar que ninguna prueba protegida de 010a fija el mes por defecto de la oferta sin `mes` (si alguna
+  cambia, parar y pedir aprobación) y escribir la prueba protegida en rojo de los casos del criterio 20 b (vencido sin
+  diciembre con y sin apertura, con diciembre `VIGENTE` y en verificación, `?mes=` explícito); tester la confirma en rojo.
+  backend: en `renovacion.service.ts` (`oferta`), elegir M si está en `mesesPermitidos`, si no M+1 si está permitido, si
+  no M, sin tocar `mesesPermitidos`; actualizar el comentario de `obtenerOferta` en
+  `frontend/src/modulos/mensualidades/api.ts`. `DialogoRenovar` ya preselecciona `oferta.mes` y no cambia (criterio 20 b)
+- [x] T26 · revisor y tester (a la vez) · Revisión contra la spec; suite completa, lint y tipos
+- [x] T27 · documentador · `docs/arquitectura.md`, guía de Windows («Probar la inscripción anticipada»), guía de uso y
   la nota de la 031 en `specs/backlog.md` (criterio 27)
 
 ## Solo ruta crítica
@@ -60,6 +67,6 @@ siguiente; la 031b empieza con la 031a unida a `main`.
 - [x] 031a: pruebas escritas por test-writer y confirmadas en rojo
 - [x] 031a: pruebas en verde tras la implementación
 - [x] 031a: ataque adversarial sin fallas críticas ni altas abiertas
-- [ ] 031b: pruebas escritas por test-writer y confirmadas en rojo
-- [ ] 031b: pruebas en verde tras la implementación
-- [ ] 031b: ataque adversarial sin fallas críticas ni altas abiertas
+- [x] 031b: pruebas escritas por test-writer y confirmadas en rojo
+- [x] 031b: pruebas en verde tras la implementación
+- [x] 031b: ataque adversarial sin fallas críticas ni altas abiertas

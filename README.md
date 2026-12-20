@@ -654,7 +654,7 @@ Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas crít
 - **Lo que todavía no trae:** la exportación del resumen, que es de la Fase 3. La deuda de la 030b (F1, media, y una menor) está en `specs/backlog.md`, en la nota de la 030.
 - **Cómo probarlo en tu PC:** sigue «Probar dos cajas a la vez» en la guía local, que termina con «Cajas del día».
 
-**031a · Vigencia de las clases** está construida, en PR (pendiente de unirse a `main`; la 031 se marca ✅ al unir la 031b).
+**031a · Vigencia de las clases** está unida a `main` (PR #66). La 031b completa la 031 (abajo).
 Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera, con una falla alta, que se corrigió; la segunda,
 sin fallas críticas ni altas), la revisión y las pruebas. Trae:
 
@@ -669,11 +669,38 @@ sin fallas críticas ni altas), la revisión y las pruebas. Trae:
   agenda de recuperación y la autorización en otro horario solo usan las clases vigentes en el mes que corresponde. Después
   de un rechazo, una clase desactivada o fuera de su vigencia cuenta como sin cupo (409 `SIN_CUPO`). La base rechaza además
   una matrícula en una clase que no se dicta en su mes.
-- **Lo que todavía no trae:** la apertura anticipada del mes siguiente (031b). Por ahora, un mes futuro se ofrece solo en la
-  ventana de renovación. Las deudas de las dos rondas están en la nota de la 031 de `specs/backlog.md`.
+- **Lo que trae después:** la apertura anticipada del mes siguiente, de la 031b (abajo). Las deudas de las dos rondas están
+  en la nota de la 031 de `specs/backlog.md`.
 - **Migraciones:** `20261219130000_vigencia_clases` y `20261219140000_vigencia_clases_sin_zona`. Hace falta `npm ci` (el
   esquema de Prisma cambió) y `npm run db:preparar`. La semilla no cambia.
 - **Cómo probarlo en tu PC:** sigue «Probar la vigencia de las clases» en la guía local.
+
+**031b · Apertura anticipada del mes siguiente** se construye y se une a `main` con este PR, y con ella la 031 queda completa:
+el mes siguiente se abre cuando decide el administrador, sin esperar a los últimos días del mes. Pasó las pruebas
+protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas; la media que apareció, el mes por defecto de la
+renovación, se corrigió con el criterio 20 b, por decisión de Bryan) y la revisión. Trae la E2E de abrir enero, inscribir y
+cobrar. Trae:
+
+- **Abrir el mes siguiente:** en **Clases y horarios**, la sección **Inscripción anticipada** (debajo de la grilla) tiene una
+  tarjeta para el mes siguiente y otra para el que le sigue. El administrador elige desde qué día del mes anterior se
+  inscriben los clientes nuevos (**Abrir desde…**), o abre hoy (**Abrir hoy**), y puede quitarla (**Quitar apertura**).
+- **Desde la apertura:** el formulario público y **Nueva inscripción** ofrecen el mes completo, con los cupos libres. Los
+  lugares de los alumnos que ya estudian siguen apartados hasta el día 1 (D-06). Sin apertura, todo es como antes.
+- **Renovar desde la apertura:** la renovación del mes siguiente se abre desde esa fecha, en efectivo o con comprobante. La
+  fecha de la operación no puede ser anterior a ella.
+- **Mes por defecto de la renovación:** si el alumno no tiene la mensualidad del mes en curso, la oferta propone ese mes; si ya
+  la tiene, propone el siguiente (criterio 20 b).
+- **Quién puede:** solo el administrador (`CONFIGURAR_PLANES_HORARIOS_AFORO`). La secretaria, el entrenador y el alumno reciben
+  403, y el Superadmin no entra (D-29). No hay filas nuevas en la matriz de permisos.
+- **Lo que no cambia:** quitar la apertura no borra lo que ya se inscribió ni lo que ya se pagó. Abrir un mes no le quita el
+  lugar a quien ya estudia.
+- **Auditoría:** cada cambio de la apertura queda como `APERTURA_INSCRIPCION_ACTUALIZADA`, con el mes y la fecha antes y después.
+- **Migraciones:** `20261220120000_aperturas_inscripcion`, que crea la tabla `aperturas_inscripcion` (una fila por academia y
+  mes, con RLS y sin `DELETE`). Hace falta `npm ci` (el esquema de Prisma cambió) y `npm run db:preparar`. La semilla no cambia.
+- **Lo que todavía no trae:** inscribirse para dos meses adelante (P2) ni elegir varios meses en una inscripción (P3). El
+  administrador sí puede dejar programada la apertura del mes que sigue al siguiente. Lo que queda abierto de la 031b (un aviso
+  que usa el reloj del navegador, dos menores y un riesgo aceptado) está en la nota de la 031 de `specs/backlog.md`.
+- **Cómo probarlo en tu PC:** sigue «Probar la inscripción anticipada» en la guía local.
 
 ## Cómo levantarlo en Windows
 

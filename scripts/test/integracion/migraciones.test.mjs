@@ -28,10 +28,12 @@ const servidor = servidorDePruebas();
 // Actualizada por la 018b (spec 018-clases-recuperables, criterio 19 y A1 segunda parte, aprobado por Bryan el 05/12/2026): suma `recuperaciones_agendadas`. No se quitó ni se cambió nada más.
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): suma `pagos_entrenadores`. No se quitó ni se cambió nada más.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): suma `logos_academia`. No se quitó ni se cambió nada más.
+// Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): suma `aperturas_inscripcion`. No se quitó ni se cambió nada de lo anterior.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
   'alumnos',
+  'aperturas_inscripcion',
   'apoderados',
   'asistencias',
   'auditoria',

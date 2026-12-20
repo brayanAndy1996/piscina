@@ -17,6 +17,7 @@ import { leerConfiguracion } from '../configuracion/lectura';
 import { cotizarDescuento } from '../descuentos/aplicacion';
 import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
 import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes } from '../inscripciones/lectura';
+import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
 import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
 import { descuentoAplicadoDe } from '../pagos';
 import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
@@ -24,6 +25,7 @@ import { UsuariosService } from '../usuarios/usuarios.service';
 import { cotizarRenovacion } from './dominio/cotizacion';
 import { cuposParaMostrar } from './dominio/cupo';
 import {
+  inicioInscripcionMesSiguiente,
   mesDeTexto,
   mesesPermitidos,
   mesSiguiente,
@@ -97,12 +99,16 @@ export class RenovacionService {
       const ventana = ventanaDeRenovacion(ahora, configuracion.diasPrioridadRenovacion);
       const matriculas = await leerMatriculasDelAlumno(tx, alumno.id);
       const registrados = new Set(matriculas.filter(registraElMes).map((m) => textoDelMes(m)));
-      const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion).filter(
+      // La apertura anticipada de M+1 (031b, criterio 20): con ella el mes siguiente se puede renovar desde su inicio de inscripción, no solo en la ventana.
+      const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
+      const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura).filter(
         (mes) => !registrados.has(mes),
       );
       const enCurso = textoDelMes(ventana.mes);
       const siguiente = textoDelMes(mesSiguiente(ventana.mes));
-      const mes = mesPedido ?? (permitidos.includes(siguiente) ? siguiente : enCurso);
+      // Sin `mes` (031b, criterio 20 b): M si el alumno no lo tiene registrado (está en `permitidos`); si no, M+1 si se permite; si no, M.
+      const mes =
+        mesPedido ?? (permitidos.includes(enCurso) ? enCurso : permitidos.includes(siguiente) ? siguiente : enCurso);
 
       const actual = matriculas.find((m) => textoDelMes(m) === enCurso && registraElMes(m)) ?? null;
       const planActual = actual === null ? null : await leerPlan(tx, actual.planId);
@@ -125,7 +131,11 @@ export class RenovacionService {
         },
         mesesPermitidos: permitidos,
         mes,
-        ventana: { desde: ventana.desde, hasta: ventana.hasta },
+        // `desde` es el inicio de la inscripción de M+1 (DT-12 de 031): el menor entre la apertura y el primer día de la ventana; sin apertura, el de la ventana.
+        ventana: {
+          desde: inicioInscripcionMesSiguiente(ahora, configuracion.diasPrioridadRenovacion, apertura),
+          hasta: ventana.hasta,
+        },
         mensualidadActual,
       };
       if (!permitidos.includes(mes)) return { ...base, planes: [], clases: [] };
@@ -198,7 +208,8 @@ export class RenovacionService {
       const registrados = new Set(
         (await leerMatriculasDelAlumno(tx, alumno.id)).filter(registraElMes).map((m) => textoDelMes(m)),
       );
-      const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion);
+      const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
+      const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura);
       if (!permitidos.includes(datos.mes)) throw mesNoPermitido(permitidos.filter((mes) => !registrados.has(mes)));
 
       const esMesSiguiente =
