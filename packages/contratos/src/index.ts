@@ -940,3 +940,13 @@ export {
   type ListaAlumnos,
   type MesDeLaLista,
 } from './lista-alumnos';
+export {
+  claseDelDashboardSchema,
+  consultaDashboardSchema,
+  ingresosPorMetodoSchema,
+  respuestaDashboardSchema,
+  type ClaseDelDashboard,
+  type ConsultaDashboard,
+  type IngresosPorMetodo,
+  type RespuestaDashboard,
+} from './dashboard';
