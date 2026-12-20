@@ -702,6 +702,22 @@ cobrar. Trae:
   que usa el reloj del navegador, dos menores y un riesgo aceptado) está en la nota de la 031 de `specs/backlog.md`.
 - **Cómo probarlo en tu PC:** sigue «Probar la inscripción anticipada» en la guía local.
 
+**032 · Dashboard del administrador** se une a `main` con este PR. Pasó las pruebas protegidas, una ronda del ataque
+adversarial (sin fallas), la revisión y las pruebas. Trae:
+
+- **Indicadores de la academia:** al entrar a `/panel`, el administrador ve arriba de su inicio cinco bloques: ingresos de
+  hoy y del mes (en efectivo, Yape y transferencia), alumnos activos, pagos por verificar, alumnos por vencer y la
+  ocupación de cada clase del mes. Cada bloque enlaza a su pantalla.
+- **Solo el administrador:** `GET /api/dashboard` exige `VER_REPORTES_FINANCIEROS` con alcance `TODO`. La secretaria, el
+  entrenador, el alumno y el Superadmin no lo ven. No hay migraciones, paquetes ni variables nuevos.
+- **Cifras que cuadran:** los ingresos son los de Cajas del día; los alumnos activos y por vencer, los del listado de
+  Mensualidades; y los cupos libres de cada clase, los de la ocupación de clases. Todo se lee en una sola foto de la base,
+  sin bloquear nada.
+- **Lo que todavía no trae:** los reportes y su exportación (033 y 034), los egresos y el saldo neto, y la actualización
+  automática. La deuda de la 032 está en la nota de la historia en `specs/backlog.md`.
+- **Cómo verlo en tu PC:** entra como administrador. La guía de uso lo explica en «Indicadores de la academia», dentro de
+  «Panel de inicio».
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en

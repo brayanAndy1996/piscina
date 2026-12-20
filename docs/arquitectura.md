@@ -1774,6 +1774,58 @@ Sale de `specs/031-inscripcion-anticipada/spec.md` (criterios 14 a 27; D-40) y d
 - **Decisiones que conviene conocer.** DT-9: la apertura se quita con `abre_el` nula, sin `DELETE`; quitarla no toca lo ya inscrito ni lo pagado. DT-11: la apertura se lee sin bloqueo, así que un envío que ya la leyó puede confirmarse después de que el administrador la quite; nunca pasa del aforo (riesgo aceptado). DT-13: la pantalla va en `/panel/clases`, con el mismo permiso que los planes, los horarios y el aforo.
 - **Deuda** (nota de la 031 en `specs/backlog.md`): B1 de la ronda 1 (el aviso del reloj del navegador), la observación del cambio de horario y de la inscripción al mes en curso durante la apertura (riesgo aceptado), y las menores de la revisión (`menor()` repetido en `aperturas.service.ts` y la E2E que inscribe por API).
 
+## Lo que construye la historia 032 (dashboard del administrador)
+
+Sale de `specs/032-dashboard/spec.md` (criterios 1 a 20; HU-32 y D-42) y de `plan.md` (DT-1 a DT-10). Es una sola entrega y solo
+lee: no tiene migraciones, tablas, paquetes ni variables nuevos. La ruta crítica está en los criterios 1 a 6 (permisos,
+aislamiento entre academias y datos personales); el resto tiene pruebas obligatorias contra PostgreSQL real.
+
+- **Ruta y permiso** (criterios 1 a 3; DT-1). `GET /api/dashboard` (`backend/src/modulos/dashboard/dashboard.controller.ts`)
+  pide el permiso `VER_REPORTES_FINANCIEROS` con alcance `TODO`. Antes de leer la dirección exige que `alcanceDeCajas(rol)` sea `TODO` (`caja/alcance.ts`, la
+  misma función del historial y del resumen del día); si no, 403 `SIN_PERMISO`. Hoy solo el administrador tiene ese alcance: la
+  secretaria, el entrenador y el alumno reciben 403; sin sesión, o solo con la cookie del Superadmin, 401. `MATRIZ_PERMISOS` no
+  cambia. La ruta no recibe parámetros: cualquiera responde 400 `SOLICITUD_INVALIDA`, después del 403. La respuesta lleva
+  `Cache-Control: no-store`, `HEAD` responde 404 (`/dashboard` está en `PREFIJOS_SIN_HEAD`) y ninguna respuesta escribe ni audita.
+- **Respuesta** (criterio 6). `packages/contratos/src/dashboard.ts` define `consultaDashboardSchema` (objeto vacío estricto) y
+  `respuestaDashboardSchema`, estricto en todos sus objetos. Trae solo agregados y, por clase, su id, nivel, día, horas, aforo,
+  ocupados, libres y los nombres de su entrenador. No lleva alumnos, pagos, matrículas, cajas, números de operación ni montos
+  individuales.
+- **Una sola foto** (criterios 5 y 7; DT-2). `DashboardService.leer` (`backend/src/modulos/dashboard/dashboard.service.ts`) lee
+  todo en una sola transacción `REPEATABLE READ` con `conAcademia(academiaId, …, { aislamiento: 'RepeatableRead' })`, sin bloqueos (`FOR UPDATE` ni
+  `FOR SHARE`), sin escribir y sin auditar. Cada consulta filtra `academia_id = tx.academiaId`, también en los `JOIN`, y la RLS lo
+  refuerza.
+- **De dónde sale cada cifra:**
+  - **Ingresos de hoy y del mes** (criterios 8 y 9; DT-3). `sumarIngresosPorMetodo(tx, desde, hasta)` (`caja/ingresos.ts`, nueva
+    en la 032) suma los movimientos `INGRESO` de todas las cajas de la academia cuya `fecha` (la de Lima de su apertura) está en
+    el rango, abiertas o cerradas, de cualquier persona. Hoy es de `hoy` a `hoy`; el mes, del día 1 a hoy. Es la misma cuenta de
+    `ingresos` del resumen del día (030b). Los egresos no se restan (P1). `ingresosParaLaRespuesta`
+    (`dashboard/dominio/indicadores.ts`) suma el total con `Decimal`.
+  - **Alumnos activos y por vencer** (criterios 12 y 13; DT-4 y DT-5). `leerMensualidadesParaEstado(tx, [M−1, M, M+1], null)` y
+    `agruparPorMes` (`mensualidades/lectura-de-estado.ts`) son la misma lectura del listado de la 010b. `contarAlumnos` llama a
+    `elegirMensualidades` (`mensualidades/dominio/mensualidad-elegida.ts`) por alumno, con `diasPorVencer` de `leerConfiguracion`:
+    activo si la mensualidad de M está pagada; por vencer si el estado es `POR_VENCER`. Por eso la cifra es `totales.POR_VENCER`
+    del listado. `inicioDePorVencer` calcula `porVencerDesde`: el último día de M menos `diasPorVencer` más 1, y como mínimo el día 1.
+  - **Pagos por verificar** (criterio 11). Una consulta sobre `pagos` con `estado = 'PENDIENTE_VERIFICACION'`: cantidad, suma de
+    montos como texto y `registrado_en` más antiguo. No tiene el tope de 200 de la bandeja.
+  - **Ocupación por clase** (criterio 14; DT-7). Las clases de la academia con `claseVigenteEnMesSql('c', M)` (`clases/vigencia.ts`,
+    la regla de la 031a), con su entrenador. `contarOcupacion(tx, ids, M, ahora)` (`matriculas/ocupacion.ts`) da los ocupados;
+    `cuposLibres` es `max(0, aforo − ocupados)`, la misma cifra que `cuposRestantes` de `GET /api/clases/ocupacion`. `armarClases`
+    ordena con `ordenDeClases` (`clases/dominio/clase.ts`).
+- **Fechas** (criterio 10). «Ahora» viene de `RELOJ`; `hoy` y el mes son los de Lima (`hoyEnLima`), y `generadoEn` es ese mismo
+  «ahora». Nada depende de la zona del servidor ni de la de la base.
+- **Web** (criterios 16 a 19; `frontend/src/modulos/dashboard/`). `PaginaPanel` monta `IndicadoresDeLaAcademia` solo con el alcance
+  `TODO`, antes de `InicioDeRecepcion`; para los demás roles no se monta y no hay petición. `useDashboard` pide la respuesta una vez
+  al entrar y con «Actualizar» (DT-6), y la clave lleva la academia y la persona. Ante un 401 o un 403 no queda ninguna cifra a la
+  vista. `PaginaMensualidades` acepta `?estado=` como filtro inicial (DT-10); un valor que no es de los cuatro se ignora.
+- **Fuera de esta entrega.** Los reportes y su exportación (033 y 034), egresos y saldo neto (P1), la ocupación de M+1 y los
+  lugares apartados (P3), la lista de nombres de los alumnos por vencer (P4, que está en Mensualidades) y la actualización
+  automática (DT-6). No hay E2E de Playwright (DT-9).
+- **Pruebas.** Unitarias: `backend/src/modulos/dashboard/dominio/indicadores.test.ts`. Integración contra PostgreSQL real:
+  `backend/test/integracion/dashboard/`. Web: `frontend/src/modulos/dashboard/IndicadoresDeLaAcademia.test.tsx`.
+- **Deuda** (nota de la 032 en `specs/backlog.md`): exportaciones que sobran en `clases/index.ts` y `mensualidades/index.ts`, el tipo
+  `IngresosPorMetodo` duplicado (caja y contratos), «ahora» tomado antes de la transacción (observación de la ronda 1), la falta de
+  «Reintentar» tras un 401 o un 403 (aceptada) y una lectura de mensualidades más amplia de lo que necesita el conteo.
+
 ## Estructura de carpetas
 
 ```
@@ -1802,7 +1854,7 @@ piscina/
 │   │       ├── academias/        Alta de academias, Superadmin; la dirección pública del logo (022a, `logo-publico.controller.ts`)
 │   │       ├── salud/            `GET /api/salud` (000) y `GET /api/salud/correo` (028, `correo.controller.ts`)
 │   │       ├── autenticacion/ · usuarios/ · auditoria/ · configuracion/ (022a: el logo, `logo.controller.ts` y `logo.service.ts`)
-│   │       ├── planes/ · clases/ · matriculas/ · inscripciones/ · caja/ · pagos/ · alumnos/ (022b: el logo del PDF del carnet, `logo-para-carnet.ts`; 025a: `lista.service.ts` y `dominio/lista.ts`; 025b: `clases-de-la-lista.service.ts`) · asistencia/ · panel-alumno/ · panel-entrenador/ · evaluaciones/ · multimedia/ · descuentos/ · clases-particulares/ · cierres/ · recuperables/ · pagos-entrenadores/   (004, 005a, 005b, 006a, 006b, 007a, 007b, 008a, 008b, 009a, 011, 012, 013, 014a, 015, 016a, 017a, 017b, 018a, 018b, 019, 020 y 029; matriculas/ no tiene controlador; caja/ tiene el historial, el detalle y el PDF de la 006b, en `pdf/`)
+│   │       ├── planes/ · clases/ · matriculas/ · inscripciones/ · caja/ · pagos/ · alumnos/ (022b: el logo del PDF del carnet, `logo-para-carnet.ts`; 025a: `lista.service.ts` y `dominio/lista.ts`; 025b: `clases-de-la-lista.service.ts`) · asistencia/ · panel-alumno/ · panel-entrenador/ · evaluaciones/ · multimedia/ · descuentos/ · clases-particulares/ · cierres/ · recuperables/ · pagos-entrenadores/ · dashboard/   (004, 005a, 005b, 006a, 006b, 007a, 007b, 008a, 008b, 009a, 011, 012, 013, 014a, 015, 016a, 017a, 017b, 018a, 018b, 019, 020, 029 y 032; matriculas/ no tiene controlador; caja/ tiene el historial, el detalle y el PDF de la 006b, en `pdf/`)
 │   │       │   recuperables/ (018a y 018b; DT-13): `recuperables.module.ts`, `recuperables.controller.ts`, `recuperables.service.ts` (habilitar y anular), `agenda.service.ts` (agendar y cancelar), `cancelar-por-cierre.ts` (un cierre cancela las agendadas de su franja, DT-25), `lectura.ts` y `lectura-agenda.ts` (ficha, panel, escaneo, oferta, detalle y sesiones del día), `errores.ts` e `index.ts`; `dominio/`: `meses.ts`, `estado.ts`, `habilitacion.ts`, `agenda.ts` y `motivo-cancelacion.ts`, puros y con pruebas unitarias
 │   │       │   pagos-entrenadores/ (019; DT-12): `pagos-entrenadores.module.ts`, `pagos-entrenadores.controller.ts` y `mis-pagos.controller.ts`, `pagos-entrenadores.service.ts` (registrar y anular), `lectura.ts` (el listado y «mis pagos»), `errores.ts` e `index.ts`; `dominio/`: `periodo.ts`, `descripcion.ts` y `rango.ts`, puros y con pruebas unitarias
 │   │       │   asistencia/ (020; DT-4): `autorizacion.controller.ts` (las dos rutas), `autorizacion.service.ts` (el caso de uso y la consulta de las clases en curso), `lectura-autorizacion.ts`, `errores-autorizacion.ts` y `dominio/autorizacion.ts` (`decidirAutorizacion` y `cuposLibres`, puros y con pruebas unitarias)
