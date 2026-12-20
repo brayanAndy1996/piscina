@@ -106,7 +106,9 @@ export class RenovacionService {
       );
       const enCurso = textoDelMes(ventana.mes);
       const siguiente = textoDelMes(mesSiguiente(ventana.mes));
-      const mes = mesPedido ?? (permitidos.includes(siguiente) ? siguiente : enCurso);
+      // Sin `mes` (031b, criterio 20 b): M si el alumno no lo tiene registrado (está en `permitidos`); si no, M+1 si se permite; si no, M.
+      const mes =
+        mesPedido ?? (permitidos.includes(enCurso) ? enCurso : permitidos.includes(siguiente) ? siguiente : enCurso);
 
       const actual = matriculas.find((m) => textoDelMes(m) === enCurso && registraElMes(m)) ?? null;
       const planActual = actual === null ? null : await leerPlan(tx, actual.planId);
