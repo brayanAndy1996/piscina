@@ -56,7 +56,7 @@ export const ofertaRenovacionSchema = z.strictObject({
   mesesPermitidos: z.array(mesSchema),
   /** El mes de esta oferta: el pedido o, sin `mes`, el siguiente si la ventana está abierta y se permite; si no, el mes en curso. */
   mes: mesSchema,
-  /** La ventana de renovación del mes en curso: los últimos `diasPrioridadRenovacion` días (ambos incluidos). */
+  /** La ventana para renovar el mes siguiente: `desde` es el inicio de su inscripción (los últimos `diasPrioridadRenovacion` días del mes en curso, o antes si hay una apertura anticipada, 031b) y `hasta` es el último día del mes en curso (ambos incluidos). */
   ventana: z.strictObject({ desde: fechaSchema, hasta: fechaSchema }),
   /** La matrícula del alumno del mes en curso (la vigente o la que está en verificación), o `null`. */
   mensualidadActual: z
