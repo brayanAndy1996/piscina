@@ -988,8 +988,9 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
           `backend-aislado` (criterio 107 de la configuración de Vitest).
         - **Integración continua (PR #67).** Los cuatro trabajos de integración tardan entre 32 y 58 minutos con un límite de 60
           (`timeout-minutes` en `.github/workflows/ci.yml`). En el PR #67 la parte 2 de la corrida `push` y la parte 3 de la
-          corrida `pull_request` se cortaron por tiempo. Las mismas partes pasaron en la otra corrida del mismo commit. Hace falta
-          subir el límite o repartir en más partes.
+          corrida `pull_request` se cortaron por tiempo. Las mismas partes pasaron en la otra corrida del mismo commit.
+          **Hecho (20/12/2026, aprobado por Bryan):** el límite de los trabajos de integración sube a 90 minutos. Si vuelven a
+          acercarse al límite, el siguiente paso es repartir en más partes (`--shard`).
       - **Riesgo aceptado (observación de la ronda 1 de 031b).** Un cambio de horario (010c) o una inscripción al mes en curso
         durante la apertura crea un titular nuevo sin mirar el cupo del mes siguiente (criterio 44 de la 010 y casos límite de
         la 010d). Nunca se pasa del aforo: la apertura solo deja esa situación abierta más tiempo.
