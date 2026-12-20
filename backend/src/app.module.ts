@@ -20,6 +20,7 @@ import { ClasesModule } from './modulos/clases';
 import { CierresModule } from './modulos/cierres';
 import { ClasesParticularesModule } from './modulos/clases-particulares';
 import { ConfiguracionModule } from './modulos/configuracion';
+import { DashboardModule } from './modulos/dashboard';
 import { EvaluacionesModule } from './modulos/evaluaciones';
 import { InscripcionesModule } from './modulos/inscripciones';
 import { MensualidadesModule, TareasMensualidadesModule } from './modulos/mensualidades';
@@ -82,6 +83,7 @@ export class AppModule {
         PanelEntrenadorModule,
         EvaluacionesModule,
         MultimediaModule,
+        DashboardModule,
         SaludModule,
         // Las tareas programadas (las faltas de la 009b, el cierre de mes de la 010b y la limpieza de multimedia de la 014) solo se cargan con `TAREAS_PROGRAMADAS=activas`; las pruebas las apagan (criterio 33).
         ...(entorno.TAREAS_PROGRAMADAS === 'activas'
