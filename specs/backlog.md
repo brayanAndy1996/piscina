@@ -999,7 +999,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
-| 032 | Dashboard del administrador | En parte | ✅ (en este PR) |
+| 032 | Dashboard del administrador | En parte | ✅ (PR #69) |
 | 033 | Reportes de dinero y exportación a Excel y PDF | En parte | ⬜ |
 | 034 | Reportes de asistencia y mensualidades | En parte | ⬜ |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
@@ -1013,7 +1013,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 - **032 · Dashboard del administrador.** HU-32: ingresos del día y del mes, alumnos activos (mensualidad del mes en
   curso pagada y vigente, D-42 punto 3), pagos pendientes de verificar, ocupación por clase y alumnos por vencer. Ruta
   crítica en parte: aislamiento entre academias y permisos. La secretaria ya tiene su panel de recepción.
-  Estado: ✅ **se une a `main` en este PR** (20/12/2026). Revisada y probada. Commits de la entrega: `7111a53` (pruebas
+  Estado: ✅ **unida a `main` en el PR #69** (20/12/2026). Revisada y probada. Commits de la entrega: `7111a53` (pruebas
   protegidas, en rojo) hasta `c5d0d84`, más el de cierre. Ronda 1 del ataque (20/12/2026,
   [`rondas.md`](032-dashboard/rondas.md)): sin fallas. La revisión no tiene bloqueantes ni mayores. No se abre otra ronda
   (D-31). Spec en [`specs/032-dashboard/`](032-dashboard/spec.md).

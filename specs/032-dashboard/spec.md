@@ -15,7 +15,7 @@
   D-29) y el aislamiento entre academias (D-23). Las cifras son un tablero de consulta, fuera de la ruta crítica según
   `CLAUDE.md` («dashboard»), pero llevan prueba obligatoria contra PostgreSQL real porque deben cuadrar con la caja, la
   bandeja y el listado de mensualidades.
-- **Estado:** revisada y probada; se une a `main` en este PR. Aprobada por Bryan el 20/12/2026, con las propuestas de P1 a P4.
+- **Estado:** revisada y probada; unida a `main` en el PR #69. Aprobada por Bryan el 20/12/2026, con las propuestas de P1 a P4.
 
 ## Objetivo
 
