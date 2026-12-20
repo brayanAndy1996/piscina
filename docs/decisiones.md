@@ -49,6 +49,7 @@ Estados: ✅ aprobada · ⏳ pendiente de confirmar. No quedan dudas abiertas.
 | D-39 | Caja por turnos y sin reapertura | ✅ | 18/12/2026 |
 | D-40 | Inscripción anticipada al mes siguiente y vigencia de las clases | ✅ | 18/12/2026 |
 | D-41 | Ajustes del lote 029 | ✅ | 18/12/2026 |
+| D-42 | Fase 3: historias, permisos de los reportes, asistencia de entrenadores y auditoría | ✅ | 20/12/2026 |
 
 ---
 
@@ -634,3 +635,27 @@ Se aplica en la historia 031.
 4. **Contacto de emergencia opcional** para todos, también menores; si se llena, van juntos el nombre y el teléfono.
 
 Se aplica en el lote 029.
+
+## D-42. Fase 3: historias, permisos de los reportes, asistencia de entrenadores y auditoría
+
+**Fecha:** 20/12/2026. Aprobado por Bryan. Ordena la Fase 3 (inteligencia del negocio) y responde las preguntas de
+negocio que los requerimientos dejaban abiertas.
+
+1. **Historias, en este orden:** 032 dashboard del administrador (HU-32); 033 reportes de dinero y exportación a Excel y
+   PDF (R1, R2, R3, R8, R9, R14); 034 reportes de asistencia y mensualidades (R4, R5, R7, R10, R11, R13, R15); 035
+   asistencia de los entrenadores (HU-16 y R6, sin calcular sueldos, D-02); 036 auditoría avanzada. Quedan fuera R12
+   (SUNAT, último módulo, D-09) y R16 (eliminado por D-08).
+2. **Quién ve qué reporte:** manda la matriz de permisos (sección 2.1). El administrador ve todos. La secretaria ve
+   los de asistencia y, de los de dinero, solo los de su propia caja. El entrenador ve la asistencia de sus clases
+   desde su panel. El Superadmin no ve ningún reporte de una academia (D-29).
+3. **Alumno activo (dashboard):** el que tiene la mensualidad del mes en curso pagada y vigente. Los que están en
+   verificación se cuentan aparte, como pagos por verificar.
+4. **Asistencia del entrenador:** marca su llegada con un QR propio en el mismo escáner de recepción que los alumnos;
+   la secretaria también puede registrarla a mano, con motivo y auditoría. Es tarde si llega después de la misma
+   tolerancia que los alumnos (D-11).
+5. **Falta del entrenador:** al terminar la clase, si no marcó, queda la falta. Si otro entrenador lo reemplaza, la
+   secretaria registra al reemplazo a mano; la falta del titular se mantiene, anotada como reemplazada.
+6. **Auditoría avanzada:** pantalla del administrador para consultar la auditoría con filtros por fecha, usuario y
+   tipo de operación (caja, pagos, cambios de horario, ajustes de monto, usuarios), con el detalle de qué cambió y
+   exportación a Excel. Solo lectura: nadie borra ni edita el registro.
+7. **Tope de los reportes:** hasta 12 meses por consulta; un periodo mayor se exporta en partes.
