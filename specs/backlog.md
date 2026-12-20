@@ -980,6 +980,12 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
             `inicioInscripcionMesSiguiente` (`backend/src/modulos/mensualidades/dominio/ventana.ts`).
           - El E2E `e2e/pruebas/inscripcion-anticipada.spec.ts` inscribe por API con la sesión del administrador, no recorre el
             formulario público completo, y comprueba menos si corre dentro de la ventana de renovación.
+          - `frontend/src/modulos/mensualidades/DialogoRenovar.tsx` usa `hoyEnLima()` (reloj del navegador) para la fecha
+            por defecto de la operación y el máximo del campo (desde la 010a; el backend decide igual).
+        - **Pruebas (observación del tester de la 031b).** `backend/test/integracion/aislamiento/privilegios-de-mas.test.ts`
+          cambia los privilegios del rol compartido (REVOKE/GRANT) y corre en `backend-integracion`; si coincide con otra
+          corrida sobre `aquagestion_pruebas`, deja a `aquagestion_app` sin permisos por un momento. Revisar si debe pasar a
+          `backend-aislado` (criterio 107 de la configuración de Vitest).
       - **Riesgo aceptado (observación de la ronda 1 de 031b).** Un cambio de horario (010c) o una inscripción al mes en curso
         durante la apertura crea un titular nuevo sin mirar el cupo del mes siguiente (criterio 44 de la 010 y casos límite de
         la 010d). Nunca se pasa del aforo: la apertura solo deja esa situación abierta más tiempo.
