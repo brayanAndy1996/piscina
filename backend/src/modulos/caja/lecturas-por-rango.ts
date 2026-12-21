@@ -1,6 +1,6 @@
 import type { ConceptoMovimiento, EstadoCaja, MetodoPago, TipoDescuento } from '@aquagestion/contratos';
 import { type Fragmento, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
-import { condicionDeAlcance } from './alcance';
+import { alcanceDeCajas, condicionDeAlcance } from './alcance';
 
 /**
  * Las lecturas de la caja por rango de fechas para los reportes de dinero (spec 033, DT-3): los ingresos (agregados y con detalle), los egresos y las cajas con su cierre
@@ -36,9 +36,15 @@ export interface FiltrosDeEgresosPorRango extends AlcanceDeLectura, RangoDeLectu
   readonly concepto?: ConceptoMovimiento | undefined;
 }
 
+/**
+ * El alcance y, opcional, la persona. Con `SU_CAJA` el filtro por persona no se aplica: el acceso de los reportes ya exigió que sea la propia (criterio 7 e) y el alcance limita
+ * a las cajas que abrió o cerró; agregar `abierta_por` le quitaría las que solo cerró (cajas de antes de la 030).
+ */
 const alcanceYPersona = (f: AlcanceDeLectura): Fragmento =>
   sql`${condicionDeAlcance(f.rol, f.usuarioId)} ${
-    f.personaId === undefined ? vacio : sql`AND c.abierta_por = ${f.personaId}::uuid`
+    f.personaId === undefined || alcanceDeCajas(f.rol) === 'SU_CAJA'
+      ? vacio
+      : sql`AND c.abierta_por = ${f.personaId}::uuid`
   }`;
 
 /** Las uniones de un ingreso con su pago, su matrícula y el código; cada tabla con la academia de la transacción. */

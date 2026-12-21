@@ -85,6 +85,7 @@ const filaDeTotal = (largo: number, cola: readonly CeldaDeReporte[]): CeldaDeRep
 function filtrosEnPalabras(
   filtros: Readonly<Record<string, string | undefined>> | null,
   etiquetas: EtiquetasDeFiltros,
+  alcance: AlcanceDeReporte,
 ): FiltroEnPalabras[] {
   const palabras: FiltroEnPalabras[] = [];
   const dice = (etiqueta: string, valor: string | undefined) => {
@@ -100,7 +101,10 @@ function filtrosEnPalabras(
   );
   // El plan, la persona y el código salen de las etiquetas leídas en la misma lectura: la respuesta no devuelve los que no existen en la academia.
   dice('Plan', etiquetas.plan === undefined ? undefined : (etiquetas.plan ?? SIN_COINCIDENCIA));
-  dice('Persona', etiquetas.persona === undefined ? undefined : (etiquetas.persona ?? SIN_COINCIDENCIA));
+  // Con `SU_CAJA` la persona solo puede ser la propia y la línea del alcance ya dice de quién son las cajas: no se repite (el archivo es igual con o sin ese filtro, criterio 7 e).
+  if (alcance !== 'SU_CAJA') {
+    dice('Persona', etiquetas.persona === undefined ? undefined : (etiquetas.persona ?? SIN_COINCIDENCIA));
+  }
   dice('Código', etiquetas.codigo === undefined ? undefined : (etiquetas.codigo ?? SIN_COINCIDENCIA));
   return palabras;
 }
@@ -116,7 +120,11 @@ function documento(
     tituloDelArchivo: `${titulo} ${respuesta.desde} ${respuesta.hasta}`,
     academia: contexto.academia,
     periodo: textoDelPeriodo(respuesta.desde, respuesta.hasta),
-    filtros: filtrosEnPalabras(respuesta.filtros as Record<string, string | undefined> | null, contexto.etiquetas),
+    filtros: filtrosEnPalabras(
+      respuesta.filtros as Record<string, string | undefined> | null,
+      contexto.etiquetas,
+      respuesta.alcance,
+    ),
     alcance:
       respuesta.alcance === 'SU_CAJA'
         ? `Solo las cajas de ${contexto.usuario.nombres} ${contexto.usuario.apellidos}`

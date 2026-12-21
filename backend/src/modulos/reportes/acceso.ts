@@ -58,9 +58,12 @@ export function alcanceExigido(rol: string): AlcanceDeReporte {
   return alcance;
 }
 
-/** Con `SU_CAJA`, solo la persona misma: cualquier otro `personaId`, existente o no, es el mismo 403. */
+/** El UUID en minúsculas, la forma en que se guarda: así «el propio id» no depende de cómo lo escribió quien llama (criterio 7 e). */
+const enMinusculas = (personaId: string | undefined): string | undefined => personaId?.toLowerCase();
+
+/** Con `SU_CAJA`, solo la persona misma (sin distinguir mayúsculas): cualquier otro `personaId`, existente o no, es el mismo 403. */
 function exigirPersonaPropia(alcance: AlcanceDeReporte, usuarioId: string, personaId: string | undefined): void {
-  if (alcance === 'SU_CAJA' && personaId !== undefined && personaId !== usuarioId) throw sinPermiso();
+  if (alcance === 'SU_CAJA' && personaId !== undefined && personaId !== usuarioId.toLowerCase()) throw sinPermiso();
 }
 
 /** Aplica los valores por omisión del rango y lo comprueba contra hoy en Lima (criterio 10). */
@@ -91,7 +94,8 @@ export function resolverConsulta(
   const { rol, id: usuarioId } = sesion.usuario;
   const alcance = alcanceExigido(rol);
   if (reporte === 'INGRESOS') {
-    const consulta = new ValidarCon(consultaIngresosSchema).transform(cruda);
+    const validada = new ValidarCon(consultaIngresosSchema).transform(cruda);
+    const consulta = { ...validada, personaId: enMinusculas(validada.personaId) };
     exigirPersonaPropia(alcance, usuarioId, consulta.personaId);
     const rango = rangoResuelto(consulta, ahora, false);
     return {
@@ -109,7 +113,8 @@ export function resolverConsulta(
       }),
     };
   }
-  const consulta = new ValidarCon(consultaDeCajasSchema).transform(cruda);
+  const validada = new ValidarCon(consultaDeCajasSchema).transform(cruda);
+  const consulta = { ...validada, personaId: enMinusculas(validada.personaId) };
   exigirPersonaPropia(alcance, usuarioId, consulta.personaId);
   const rango = rangoResuelto(consulta, ahora, reporte === 'INGRESOS_DIARIOS');
   return { reporte, alcance, rol, usuarioId, ...rango, filtros: sinAusentes({ personaId: consulta.personaId }) };
