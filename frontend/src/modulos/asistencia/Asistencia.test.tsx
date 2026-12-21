@@ -132,7 +132,8 @@ describe('el inicio y el permiso (criterio 19)', () => {
       servidor({}, rol);
       const { unmount } = mostrar('/panel');
       expect(await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' })).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /Asistencia/ })).not.toBeInTheDocument();
+      // Solo la opción de recepción, «Asistencia»: el entrenador sí tiene «Asistencia de mis clases» (034, criterio 38).
+      expect(screen.queryByRole('link', { name: 'Asistencia' })).not.toBeInTheDocument();
       unmount();
       const api = servidor({}, rol);
       mostrar('/panel/asistencia');
