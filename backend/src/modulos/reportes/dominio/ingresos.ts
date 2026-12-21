@@ -10,7 +10,7 @@ import {
 import { aTextoMonto } from '../../../comun/dinero';
 import { Decimal } from '../../../infraestructura/prisma';
 import type { FilaDeEgresoAgregado, FilaDeIngresoAgregado, FilaDeIngresoConCodigo } from '../../caja';
-import { datosDelTotalDeLaFila, montoDescontado, totalSinDescuento } from '../../pagos/dominio/total';
+import { datosDelTotalDeLaFila, montoDescontado, totalSinDescuento } from '../../pagos';
 import {
   acumularMonto,
   type MontosAcumulados,

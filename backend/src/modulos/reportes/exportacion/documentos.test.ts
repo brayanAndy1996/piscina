@@ -86,6 +86,41 @@ describe('el documento de R1', () => {
     expect(tablas[3]).toMatchObject({ filas: [], vacia: 'No aplica con este filtro' });
     expect(JSON.stringify(documento)).not.toMatch(UUID);
   });
+
+  it('criterio 13: sin ingresos ni egresos en el rango, todas las tablas de todas las hojas dicen «Sin datos en el periodo», sin filas ni total', () => {
+    const documento = documentoDeIngresos(ingresos(), CONTEXTO);
+
+    const tablas = documento.hojas.flatMap((hoja) => hoja.tablas);
+    expect(tablas).toHaveLength(7);
+    for (const tabla of tablas) {
+      expect(tabla).toMatchObject({ filas: [], total: null, vacia: 'Sin datos en el periodo' });
+    }
+    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Resumen', 'Por día', 'Por semana', 'Por mes']);
+  });
+
+  it('criterio 13: con un filtro que hace que los egresos no apliquen y sin ingresos, Egresos y Neto siguen diciendo «No aplica con este filtro»', () => {
+    const tablas = documentoDeIngresos(ingresos({ egresos: null, neto: null }), CONTEXTO).hojas[0]?.tablas ?? [];
+
+    expect(tablas[0]).toMatchObject({ filas: [], vacia: 'Sin datos en el periodo' });
+    expect(tablas[2]).toMatchObject({ filas: [], vacia: 'No aplica con este filtro' });
+    expect(tablas[3]).toMatchObject({ filas: [], vacia: 'No aplica con este filtro' });
+  });
+
+  it('con un solo egreso y ningún ingreso, el documento no está vacío', () => {
+    const documento = documentoDeIngresos(
+      ingresos({
+        egresos: { total: '20.00', porConcepto: [{ concepto: 'EGRESO_MENOR', cantidad: 1, monto: '20.00' }] },
+        neto: '-20.00',
+      }),
+      CONTEXTO,
+    );
+
+    const resumen = documento.hojas[0]?.tablas ?? [];
+    expect(resumen[0]?.filas).toHaveLength(4);
+    expect(resumen[2]?.filas).toHaveLength(1);
+    expect(resumen[3]?.filas).toEqual([['Ingresos menos egresos', '-20.00']]);
+    expect(documento.hojas[1]?.tablas[0]?.filas).toHaveLength(1);
+  });
 });
 
 describe('el documento de R2 y el de R3', () => {

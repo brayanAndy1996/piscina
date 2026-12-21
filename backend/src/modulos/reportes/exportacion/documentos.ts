@@ -141,13 +141,16 @@ function documento(
 
 export function documentoDeIngresos(respuesta: RespuestaIngresos, contexto: ContextoDeDocumento): DocumentoDeReporte {
   const { ingresos, egresos, neto, descuentos } = respuesta;
+  // Criterio 13: sin ningún ingreso ni egreso en el rango, el JSON trae las filas en cero pero el documento dice «Sin datos en el periodo» en cada tabla.
+  const sinDatos = ingresos.total.cantidad === 0 && (egresos === null || egresos.porConcepto.length === 0);
+  const filasSiHay = <T>(filas: readonly T[]): readonly T[] => (sinDatos ? [] : filas);
   const resumen: HojaDeReporte = {
     nombre: 'Resumen',
     tablas: [
       tabla(
         'Ingresos por concepto',
         [col('Concepto', 'texto', 22), ...COLUMNAS_DE_MONTOS],
-        ingresos.porConcepto.map((fila) => [NOMBRE_DE_CONCEPTO[fila.concepto], ...celdasDeMontos(fila)]),
+        filasSiHay(ingresos.porConcepto).map((fila) => [NOMBRE_DE_CONCEPTO[fila.concepto], ...celdasDeMontos(fila)]),
         ['Total', ...celdasDeMontos(ingresos.total)],
       ),
       tabla(
@@ -158,7 +161,9 @@ export function documentoDeIngresos(respuesta: RespuestaIngresos, contexto: Cont
           col('Monto descontado', 'monto', 20),
           col('Total cobrado', 'monto', 18),
         ],
-        [[descuentos.cantidad, descuentos.totalSinDescuento, descuentos.montoDescontado, descuentos.totalCobrado]],
+        filasSiHay([
+          [descuentos.cantidad, descuentos.totalSinDescuento, descuentos.montoDescontado, descuentos.totalCobrado],
+        ]),
         null,
       ),
       tabla(
@@ -168,14 +173,14 @@ export function documentoDeIngresos(respuesta: RespuestaIngresos, contexto: Cont
           ? []
           : egresos.porConcepto.map((fila) => [NOMBRE_DE_CONCEPTO[fila.concepto], fila.cantidad, fila.monto]),
         egresos === null ? null : ['Total', null, egresos.total],
-        NO_APLICA,
+        egresos === null ? NO_APLICA : SIN_DATOS,
       ),
       tabla(
         'Neto',
         [col('Concepto', 'texto', 28), col('Monto', 'montoConSigno', 16)],
-        neto === null ? [] : [['Ingresos menos egresos', neto]],
+        neto === null ? [] : filasSiHay([['Ingresos menos egresos', neto]]),
         null,
-        NO_APLICA,
+        neto === null ? NO_APLICA : SIN_DATOS,
       ),
     ],
   };
@@ -185,7 +190,7 @@ export function documentoDeIngresos(respuesta: RespuestaIngresos, contexto: Cont
       tabla(
         null,
         [col('Fecha', 'fecha', 14), ...COLUMNAS_DE_MONTOS],
-        respuesta.porDia.map((fila) => [fila.fecha, ...celdasDeMontos(fila)]),
+        filasSiHay(respuesta.porDia).map((fila) => [fila.fecha, ...celdasDeMontos(fila)]),
         ['Total', ...celdasDeMontos(ingresos.total)],
       ),
     ],
@@ -196,7 +201,7 @@ export function documentoDeIngresos(respuesta: RespuestaIngresos, contexto: Cont
       tabla(
         null,
         [col('Desde', 'fecha', 14), col('Hasta', 'fecha', 14), ...COLUMNAS_DE_MONTOS],
-        respuesta.porSemana.map((fila) => [fila.desde, fila.hasta, ...celdasDeMontos(fila)]),
+        filasSiHay(respuesta.porSemana).map((fila) => [fila.desde, fila.hasta, ...celdasDeMontos(fila)]),
         ['Total', null, ...celdasDeMontos(ingresos.total)],
       ),
     ],
@@ -207,7 +212,7 @@ export function documentoDeIngresos(respuesta: RespuestaIngresos, contexto: Cont
       tabla(
         null,
         [col('Mes', 'mes', 18), col('Desde', 'fecha', 14), col('Hasta', 'fecha', 14), ...COLUMNAS_DE_MONTOS],
-        respuesta.porMes.map((fila) => [fila.mes, fila.desde, fila.hasta, ...celdasDeMontos(fila)]),
+        filasSiHay(respuesta.porMes).map((fila) => [fila.mes, fila.desde, fila.hasta, ...celdasDeMontos(fila)]),
         ['Total', null, null, ...celdasDeMontos(ingresos.total)],
       ),
     ],
