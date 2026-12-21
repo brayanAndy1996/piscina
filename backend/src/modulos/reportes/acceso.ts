@@ -92,7 +92,7 @@ export function alcanceExigido(rol: string): AlcanceDeReporte {
 }
 
 /** El UUID en minúsculas, la forma en que se guarda: así «el propio id» no depende de cómo lo escribió quien llama (criterio 7 e). */
-const enMinusculas = (personaId: string | undefined): string | undefined => personaId?.toLowerCase();
+export const enMinusculas = (personaId: string | undefined): string | undefined => personaId?.toLowerCase();
 
 /** Con `SU_CAJA`, solo la persona misma (sin distinguir mayúsculas): cualquier otro `personaId`, existente o no, es el mismo 403. */
 function exigirPersonaPropia(alcance: AlcanceDeReporte, usuarioId: string, personaId: string | undefined): void {
@@ -100,7 +100,7 @@ function exigirPersonaPropia(alcance: AlcanceDeReporte, usuarioId: string, perso
 }
 
 /** Aplica los valores por omisión del rango y lo comprueba contra hoy en Lima (criterio 10). */
-function rangoResuelto(
+export function rangoResuelto(
   filtro: { desde?: string | undefined; hasta?: string | undefined },
   ahora: Date,
   unSoloDia: boolean,
@@ -113,7 +113,7 @@ function rangoResuelto(
 }
 
 /** Aplica los valores por omisión del rango de meses de R14 y lo comprueba contra el mes de hoy en Lima (criterio 10 d). */
-function mesesResueltos(
+export function mesesResueltos(
   filtro: { desde?: string | undefined; hasta?: string | undefined },
   ahora: Date,
 ): { desde: string; hasta: string } {
@@ -125,7 +125,7 @@ function mesesResueltos(
 }
 
 /** Los filtros que llegaron como los lleva la respuesta: solo los presentes. */
-function sinAusentes<T extends object>(filtros: T): T {
+export function sinAusentes<T extends object>(filtros: T): T {
   return Object.fromEntries(Object.entries(filtros).filter(([, valor]) => valor !== undefined)) as T;
 }
 
