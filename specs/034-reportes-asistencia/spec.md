@@ -194,7 +194,7 @@ rutas de la tabla del criterio 1, en JSON o en sus exportaciones (`/xlsx` y `/pd
     id), con `clase`, `entrenador`, `aforo`, `sesiones` (cantidad) y las sumas de `asistentes`, `puntuales`, `tardes`,
     `deOtroHorario`, `recuperando` y `faltas`, `promedioPorSesion` (asistentes ÷ sesiones, un decimal, texto) y
     `porcentajeOcupacion` (definición). `totales` trae lo mismo de todas las sesiones. Ejemplo: c1 de aforo 20 con dos
-    sesiones de 15 y 9 asistentes da 60.0 % y 37.5 %, `promedioPorSesion` `"12.0"` y 60.0 % de la clase (24 × 100 ÷ 40).
+    sesiones de 15 y 9 asistentes da 75.0 % y 45.0 %, `promedioPorSesion` `"12.0"` y 60.0 % de la clase (24 × 100 ÷ 40).
     _(prueba obligatoria)_ (sección 10, P3)
 17. **Cuadra con la asistencia.** En el mismo instante y sin filtros, para A:
     - a) `totales.asistentes` es el número de asistencias de clase de A con fecha en el rango, y `totales.faltas`, el de
