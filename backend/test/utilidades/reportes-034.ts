@@ -518,8 +518,8 @@ async function alumnoDe(
  *   - c2: 21/10 (falta de AL1); 28/10 (AL1 puntual, AL2 tarde); 04/11 (AL1 puntual, AL4 tarde, AL8 recuperando de una agendada).
  *   - c3: 02/11 (AL5 puntual, AL6 puntual, AL7 tarde); 09/11 (falta de AL5).
  *   - una clase particular realizada de AL1 el 05/11 (no entra en R4 ni en R5).
- * B: b1 (lunes 18:00, BASICO, aforo 20, Bernardo Zavaleta Ponce) con cuatro alumnos: 26/10 (BL1 puntual); 02/11 (BL1 puntual, BL2 tarde, BL3 en otro horario, falta de BL4); 09/11 (BL1 y BL2 puntuales, BL2 con su falta
- *   cubierta por un registro posterior). b2 (miércoles 18:00): 07/11 recuperación del cierre del 04/11 (BL1 puntual).
+ * B: b1 (lunes 18:00, BASICO, aforo 20, Bernardo Zavaleta Ponce) con cinco alumnos: 26/10 (BL1 puntual); 02/11 (BL1 puntual, BL2 tarde, BL3 en otro horario, falta de BL4); 09/11 (BL1 puntual, BL2 con su falta
+ *   cubierta por un registro posterior, BL5 en otro horario: así B tiene 2 asistencias de otro horario y A solo 1). b2 (miércoles 18:00): 07/11 recuperación del cierre del 04/11 (BL1 puntual).
  */
 export async function sembrar034(e: EscenarioPagos): Promise<Sembrado034> {
   const esc = { e };
@@ -705,6 +705,8 @@ export async function sembrar034(e: EscenarioPagos): Promise<Sembrado034> {
   await nuevoB('BL2', 'Camila Ines', 'Yupanqui Ortega', [mes(NOVIEMBRE, 'VIGENTE', 3)]);
   await nuevoB('BL3', 'Daniel Juan', 'Xavier Montoya', [mes(NOVIEMBRE, 'VIGENTE', 1)], [e.miercolesB.id]);
   await nuevoB('BL4', 'Estela Rosa', 'Wong Pinedo', [mes(NOVIEMBRE, 'VIGENTE', 0)]);
+  // BL5: otro alumno de B que viene a b1 desde otro horario (el de b2), para que B tenga 2 asistencias de otro horario y A solo 1 (la premisa del criterio 5).
+  await nuevoB('BL5', 'Fernando Ivan', 'Vargas Nieto', [mes(NOVIEMBRE, 'VIGENTE', 1)], [e.miercolesB.id]);
   const b = sembradorDeEventos(B, e.secretariaB.id);
   await b.asistir({ alumno: 'BL1', clase: 'b1', mes: '2026-10', fecha: '2026-10-26', hora: '18:02' });
   await b.asistir({ alumno: 'BL1', clase: 'b1', mes: '2026-11', fecha: '2026-11-02', hora: '18:03' });
@@ -728,6 +730,15 @@ export async function sembrar034(e: EscenarioPagos): Promise<Sembrado034> {
     hora: '18:35',
     motivo: MOTIVO_POSTERIOR_B,
     registradoEn: enLima('2026-11-10', '09:30'),
+  });
+  await b.asistir({
+    alumno: 'BL5',
+    clase: 'b1',
+    mes: '2026-11',
+    fecha: '2026-11-09',
+    hora: '18:12',
+    tipo: 'FUERA_HORARIO',
+    metodo: 'MANUAL',
   });
   const cierreB = await sembrarCierre(esc, {
     academia: 'B',
