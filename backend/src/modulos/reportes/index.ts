@@ -1,0 +1,30 @@
+// Reportes de dinero (spec 033): R1 «Ingresos y finanzas», R2 «Ingresos diarios» y R3 «Cierres de caja» con sus opciones de filtro (033a), y la base de exportación a
+// Excel y PDF que reutilizan la 034 y la 036 (sin Nest las funciones de documento y los generadores):
+//   DocumentoDeReporte                el modelo común que arma la función de documento de cada reporte y leen los dos generadores.
+//   GENERADOR_EXCEL_REPORTE y GENERADOR_PDF_REPORTE  los tokens de los generadores (las pruebas los reemplazan); `generarExcelDeReporte` y `generarPdfDeReporte` son los reales.
+//   ColaDeExportacion                 la cola por proceso de las exportaciones (2 a la vez, 8 en espera, 2 por persona y 4 por academia).
+//   ExportacionService.exportar(...)  turno, nueva comprobación de la sesión, lectura, documento, generación y nombre del archivo.
+//   atenderDescarga(...)              la respuesta de una descarga abandonable, con las cabeceras escritas con el `Buffer` completo.
+export { ColaDeExportacion, LIMITES_DE_EXPORTACION } from './exportacion/cola';
+export { atenderDescarga } from './exportacion/descarga';
+export {
+  type CeldaDeReporte,
+  type ColumnaDeReporte,
+  type DocumentoDeReporte,
+  type FiltroEnPalabras,
+  GENERADOR_EXCEL_REPORTE,
+  GENERADOR_PDF_REPORTE,
+  type GeneradorDeReporte,
+  type HojaDeReporte,
+  type TablaDeReporte,
+  type TipoDeColumna,
+} from './exportacion/documento';
+export { generarExcelDeReporte } from './exportacion/excel';
+export {
+  type ArchivoExportado,
+  ExportacionService,
+  type FormatoDeArchivo,
+  type OpcionesDeLaExportacion,
+} from './exportacion/exportacion.service';
+export { generarPdfDeReporte } from './exportacion/pdf';
+export { ReportesModule } from './reportes.module';

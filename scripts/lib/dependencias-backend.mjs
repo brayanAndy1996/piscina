@@ -29,6 +29,7 @@ export const DEPENDENCIAS_BACKEND_PERMITIDAS = Object.freeze([
   '@prisma/client',
   'date-fns',
   'dotenv',
+  'exceljs',
   'express',
   'helmet',
   'jsonwebtoken',

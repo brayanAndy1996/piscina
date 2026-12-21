@@ -269,7 +269,7 @@ const MS_POR_DIA = 86_400_000;
 const PRIMERA_FECHA = '0001-01-01';
 
 /** Los días de calendario desde 1970-01-01 de una fecha `AAAA-MM-DD` ya comprobada. Sin zona horaria: solo UTC sobre el calendario. */
-function diaDeCalendario(fecha: string): number {
+export function diaDeCalendario(fecha: string): number {
   const [anio = 0, mes = 1, dia = 1] = fecha.split('-').map(Number);
   const instante = new Date(0);
   // `setUTCFullYear` con las tres partes no desplaza los años 0 a 99 como lo hace `Date.UTC`.
@@ -278,7 +278,7 @@ function diaDeCalendario(fecha: string): number {
 }
 
 /** La fecha `AAAA-MM-DD` de unos días de calendario desde 1970-01-01. */
-function fechaDeDiaDeCalendario(dias: number): string {
+export function fechaDeDiaDeCalendario(dias: number): string {
   const instante = new Date(dias * MS_POR_DIA);
   const anio = String(instante.getUTCFullYear()).padStart(4, '0');
   const mes = String(instante.getUTCMonth() + 1).padStart(2, '0');

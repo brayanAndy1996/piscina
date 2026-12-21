@@ -1,0 +1,138 @@
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef } from 'react';
+import { DescargaCanceladaError, iniciarDescarga } from '../../lib/descargas-en-curso';
+import { entregarArchivo } from '../caja/descarga';
+import { useUsuario } from '../sesion/contexto';
+import { CLAVE_CERRAR_SESION, useConfirmarSesion, useVigilanteDeLaSesion } from '../sesion/hooks';
+import * as api from './api';
+import { textoDeLaConsulta } from './consulta';
+
+/** Las claves llevan la identidad de la sesión: las cifras de otra academia o de otra persona nunca se reutilizan (criterio 5). */
+function useIdentidad() {
+  const usuario = useUsuario();
+  return [usuario.academia.nombreCorto, usuario.id] as const;
+}
+
+/** Lo que cada alcance puede elegir en los filtros. Se pide al entrar y no se reintenta. */
+export function useOpcionesDeReportes() {
+  const identidad = useIdentidad();
+  return useQuery({
+    queryKey: ['reportes', 'opciones', ...identidad],
+    queryFn: api.obtenerOpciones,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+/**
+ * Un reporte con sus filtros. Solo se pide cuando hay un pedido (al pulsar «Ver reporte», no al escribir). Sin copia en la memoria al dejar de
+ * mirarlo (`gcTime: 0`): una cifra que ya no se ve no se reutiliza, y cada «Ver reporte» lee la base de nuevo.
+ */
+export function useReporte(pedido: api.PedidoDeReporte | null) {
+  const identidad = useIdentidad();
+  return useQuery({
+    queryKey: ['reportes', 'reporte', ...identidad, pedido?.reporte ?? null, textoDeLaConsulta(pedido?.consulta ?? {})],
+    queryFn: () => api.obtenerReporte(pedido as api.PedidoDeReporte),
+    enabled: pedido !== null,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+interface DescargaPedida {
+  pedido: api.PedidoDeReporte;
+  formato: api.FormatoDeArchivo;
+  controlador: AbortController;
+  sigue: () => boolean;
+  soltar: () => void;
+}
+
+/**
+ * Descarga el Excel o el PDF de un reporte (criterio 43), como la del PDF del cierre (006b, criterio 54): antes confirma que la sesión sigue siendo la de la
+ * página, pide el archivo con la misma cookie y se lo entrega al navegador con el nombre que manda la API. Una descarga a la vez desde la pantalla; se
+ * cancela si la persona pulsa «Cerrar sesión», si la sesión se pierde o cambia de identidad o si la página se desmonta, y entonces no entrega nada ni dice
+ * nada (`DescargaCanceladaError`). El archivo nunca se guarda en el almacenamiento local.
+ */
+export function useDescargarReporte() {
+  const cliente = useQueryClient();
+  const confirmarSesion = useConfirmarSesion();
+  const vigilarLaSesion = useVigilanteDeLaSesion();
+  const propias = useRef(new Map<AbortController, () => void>());
+  useEffect(() => {
+    const descargas = propias.current;
+    return () => {
+      for (const [controlador, soltar] of descargas) {
+        controlador.abort();
+        soltar();
+      }
+      descargas.clear();
+    };
+  }, []);
+  const seEstaCerrandoLaSesion = useCallback(
+    () => cliente.isMutating({ mutationKey: CLAVE_CERRAR_SESION }) > 0,
+    [cliente],
+  );
+  // Una descarga a la vez: se marca en el mismo paso del clic, antes de que el botón se pinte desactivado.
+  const enCurso = useRef(false);
+  const mutacion = useMutation({
+    mutationFn: async ({ pedido, formato, controlador, sigue, soltar }: DescargaPedida) => {
+      const cancelada = () => {
+        if (seEstaCerrandoLaSesion()) controlador.abort();
+        return controlador.signal.aborted;
+      };
+      try {
+        if (cancelada()) throw new DescargaCanceladaError();
+        await confirmarSesion();
+        if (cancelada()) throw new DescargaCanceladaError();
+        const { contenido, nombre } = await api.obtenerArchivoDelReporte(pedido, formato, controlador.signal);
+        // Comprobación final: la respuesta ya llegó, pero ya no corresponde si se canceló, si se cierra la sesión o si la identidad cambió.
+        if (cancelada() || !sigue()) throw new DescargaCanceladaError();
+        entregarArchivo(contenido, nombre ?? api.nombreDeRespaldo(pedido, formato));
+      } catch (error) {
+        if (controlador.signal.aborted || error instanceof DescargaCanceladaError) throw new DescargaCanceladaError();
+        throw error;
+      } finally {
+        soltar();
+        propias.current.delete(controlador);
+        enCurso.current = false;
+      }
+    },
+  });
+  const { mutate, reset } = mutacion;
+  const descargar = useCallback(
+    (pedido: api.PedidoDeReporte, formato: api.FormatoDeArchivo) => {
+      if (seEstaCerrandoLaSesion()) return;
+      if (enCurso.current) return;
+      enCurso.current = true;
+      const { sigue, vigilar } = vigilarLaSesion();
+      const { controlador, terminar } = iniciarDescarga();
+      const dejarDeVigilar = vigilar(() => controlador.abort());
+      const soltar = () => {
+        dejarDeVigilar();
+        terminar();
+      };
+      propias.current.set(controlador, soltar);
+      mutate({ pedido, formato, controlador, sigue, soltar });
+    },
+    [mutate, vigilarLaSesion, seEstaCerrandoLaSesion],
+  );
+  const cerrandoLaSesion = useIsMutating({ mutationKey: CLAVE_CERRAR_SESION }) > 0;
+  return {
+    descargar,
+    reiniciar: reset,
+    cerrandoLaSesion,
+    isPending: mutacion.isPending,
+    isError: mutacion.isError,
+    error: mutacion.error,
+    /** Lo que se está descargando (o se descargó por última vez): el botón que se pulsó dice «Preparando el archivo…». */
+    formato: mutacion.variables?.formato,
+  };
+}

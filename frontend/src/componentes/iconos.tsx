@@ -13,6 +13,7 @@ export {
   CalendarRange,
   CalendarX,
   Camera,
+  ChartColumn,
   Check,
   ChevronDown,
   ClipboardList,

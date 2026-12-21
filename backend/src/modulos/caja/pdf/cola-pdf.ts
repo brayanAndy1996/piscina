@@ -10,6 +10,14 @@ import { errorDeAborto } from './aborto';
  */
 export const LIMITES_PDF_CIERRE = { simultaneos: 2, enEspera: 8, porPersona: 2, porAcademia: 4 } as const;
 
+/** Los límites de una cola de generación (los mismos cuatro de `LIMITES_PDF_CIERRE`). */
+export interface LimitesDeCola {
+  readonly simultaneos: number;
+  readonly enEspera: number;
+  readonly porPersona: number;
+  readonly porAcademia: number;
+}
+
 /** Lo que devuelve `turno`: libera el lugar. Se puede llamar más de una vez; solo la primera cuenta. */
 export type LiberarTurno = () => void;
 
@@ -30,7 +38,7 @@ interface Pedido {
 }
 
 /**
- * La cola de generación del PDF del cierre (spec 006b, criterios 49 b y c, 51 y 52). Una sola instancia por proceso de la API (proveedor de Nest):
+ * La cola de generación de archivos (spec 006b, criterios 49 b y c, 51 y 52; generalizada por la 033, DT-6). Una instancia por uso y por proceso de la API (proveedor de Nest):
  * lleva cuántas generaciones hay en curso, la fila de las que esperan (en orden de llegada) y cuántas tiene cada persona y cada academia en curso o
  * en espera. Es memoria del proceso, como los contadores de `@nestjs/throttler` (PO-6): con varias instancias de la API, cada una tiene los suyos.
  *
@@ -44,13 +52,14 @@ interface Pedido {
  *
  * Una descarga abandonada (criterio 51) libera su lugar: si su señal se activa mientras espera, sale de la fila y descuenta persona y academia.
  */
-@Injectable()
-export class ColaPdfCierre {
+export class ColaDeGeneracion {
   private enCurso = 0;
   /** La fila de espera, en orden de llegada. Solo tiene pedidos `esperando`: el que se retira sale al instante. */
   private readonly espera: Pedido[] = [];
   private readonly porPersona = new Map<string, number>();
   private readonly porAcademia = new Map<string, number>();
+
+  constructor(private readonly limites: LimitesDeCola) {}
 
   /**
    * Pide un turno para generar un PDF. Resuelve con la función que lo libera cuando hay lugar para generar (enseguida si hay menos de
@@ -65,10 +74,10 @@ export class ColaPdfCierre {
   async turno(solicitante: SolicitanteDeTurno, senal?: AbortSignal): Promise<LiberarTurno> {
     if (senal?.aborted) throw errorDeAborto();
     const { usuarioId, academiaId } = solicitante;
-    if ((this.porPersona.get(usuarioId) ?? 0) >= LIMITES_PDF_CIERRE.porPersona) throw demasiadasSolicitudes();
-    if ((this.porAcademia.get(academiaId) ?? 0) >= LIMITES_PDF_CIERRE.porAcademia) throw demasiadasSolicitudes();
-    const hayLugarYa = this.enCurso < LIMITES_PDF_CIERRE.simultaneos;
-    if (!hayLugarYa && this.espera.length >= LIMITES_PDF_CIERRE.enEspera) throw demasiadasSolicitudes();
+    if ((this.porPersona.get(usuarioId) ?? 0) >= this.limites.porPersona) throw demasiadasSolicitudes();
+    if ((this.porAcademia.get(academiaId) ?? 0) >= this.limites.porAcademia) throw demasiadasSolicitudes();
+    const hayLugarYa = this.enCurso < this.limites.simultaneos;
+    if (!hayLugarYa && this.espera.length >= this.limites.enEspera) throw demasiadasSolicitudes();
 
     sumar(this.porPersona, usuarioId);
     sumar(this.porAcademia, academiaId);
@@ -139,4 +148,15 @@ function restar(contador: Map<string, number>, clave: string): void {
 /** El 429 que el filtro de errores convierte en `DEMASIADAS_SOLICITUDES` con su mensaje de siempre. */
 function demasiadasSolicitudes(): HttpException {
   return new HttpException('Too Many Requests', HttpStatus.TOO_MANY_REQUESTS);
+}
+
+/**
+ * La cola del PDF del cierre de caja (spec 006b): `ColaDeGeneracion` con `LIMITES_PDF_CIERRE`. Una sola por proceso; la de las exportaciones de los reportes (033) es otra, con
+ * sus propias cuentas, para que una no frene a la otra.
+ */
+@Injectable()
+export class ColaPdfCierre extends ColaDeGeneracion {
+  constructor() {
+    super(LIMITES_PDF_CIERRE);
+  }
 }
