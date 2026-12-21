@@ -18,7 +18,7 @@
 - **Entregas (D-31):** **034a**, R4, R5, R7, la vista del entrenador y las opciones (criterios 1 a 22 y 31 a 40 para esos
   reportes); **034b**, R10, R11, R13 y R15 (criterios 23 a 30, y 1 a 6, 9, 11 a 14 y 31 a 40 para esos cuatro). Cada entrega
   tiene su PR y hasta 3 rondas de ataque.
-- **Estado:** borrador (21/12/2026). Pendiente de aprobación: entregas y preguntas P1 a P7.
+- **Estado:** aprobada (21/12/2026). Bryan aprobó las dos entregas (034a y 034b) y las propuestas de P1 a P7.
 
 ## Objetivo
 
@@ -505,7 +505,7 @@ Las decisiones técnicas están en `plan.md` (DT-1 a DT-21). Las de negocio son 
 
 ## Preguntas abiertas
 
-Cada una con su propuesta, que sirve de valor provisional para no bloquear.
+Resueltas el 21/12/2026: Bryan aprobó la propuesta de cada una (no las alternativas).
 
 - **P1. ¿Qué reportes ve la secretaria?** La matriz le da «Ver reportes de asistencia» completo, y D-42 dice «los de
   asistencia». Propuesta: R4 y R5 (asistencia) y R7 (ya ve ese listado en Mensualidades); no R10, R11, R13 ni R15, porque

@@ -1002,7 +1002,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 032 | Dashboard del administrador | En parte | ✅ (PR #69) |
 | 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | ✅ (PR #70) |
 | 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ✅ (PR #71) |
-| 034 | Reportes de asistencia y mensualidades | En parte | ⬜ |
+| 034a | Reportes de asistencia: R4, R5, R7 y la vista del entrenador | En parte | 🟨 |
+| 034b | Reportes de asistencia: clases particulares, aforo, excepciones y cierres (R10, R11, R13 y R15) | En parte | ⬜ |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
 | 036 | Auditoría avanzada | Sí | ⬜ |
 
@@ -1079,7 +1080,9 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       todos los nombres que manda la API están en `CATALOGO`. Es una defensa inofensiva.
     - **(e) Insignia partida.** En pantalla, la insignia «Pendiente de verificación» de «Pagos por Yape y transferencia» se
       parte en tres líneas (`ResultadoPagosYapeTransferencia.tsx`).
-- **034 · Reportes de asistencia y mensualidades.** HU-30 y HU-31: R4, R5, R7, R10, R11, R13 y R15.
+- **034 · Reportes de asistencia y mensualidades.** HU-30 y HU-31: R4, R5, R7, R10, R11, R13 y R15. Spec aprobada el
+  21/12/2026 con P1 a P7 en [`specs/034-reportes-asistencia/`](034-reportes-asistencia/spec.md). Dos entregas: 034a (R4,
+  R5, R7 y «Asistencia de mis clases» del entrenador) y 034b (R10, R11, R13 y R15, solo del administrador).
 - **035 · Asistencia de los entrenadores.** HU-16 y R6, con D-02 (no calcula sueldos) y D-42 puntos 4 y 5: QR propio en el
   escáner de recepción, registro manual de la secretaria con motivo y auditoría, tardanza con la tolerancia de D-11,
   falta al terminar la clase y reemplazo anotado.
