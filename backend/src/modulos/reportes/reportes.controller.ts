@@ -252,15 +252,16 @@ export class ReportesController {
     solicitud: Request,
     respuesta: Response,
   ): Promise<void> {
+    const definicion = this.reportes.definicion(reporte);
     return atenderDescarga({
       solicitud,
       respuesta,
       registro: this.registro,
       contexto: { usuarioId: sesion.usuario.id, academiaId: sesion.usuario.academiaId },
       generar: (senal) =>
-        this.exportacion.exportar(sesion, reporte, consultaCruda(solicitud), formato, {
+        this.exportacion.exportar(sesion, definicion, consultaCruda(solicitud), formato, {
           senal,
-          volverAVerificar: () => this.sesiones.volverAVerificar(solicitud, 'VER_REPORTES_FINANCIEROS'),
+          volverAVerificar: () => this.sesiones.volverAVerificar(solicitud, definicion.permiso),
         }),
     });
   }
