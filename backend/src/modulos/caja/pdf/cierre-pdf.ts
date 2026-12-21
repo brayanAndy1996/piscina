@@ -117,7 +117,7 @@ const cederElBucle = (): Promise<void> => new Promise((resolver) => setImmediate
  * generaciones a la vez no comparten el reloj. Después de ceder (que es cuando la señal puede haberse activado), comprueba la señal y lanza el
  * `AbortError` (criterio 51 b).
  */
-class Tramos {
+export class Tramos {
   private inicio = performance.now();
 
   constructor(private readonly senal?: AbortSignal) {}

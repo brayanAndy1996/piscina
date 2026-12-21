@@ -39,7 +39,13 @@ export {
   registrarIngresoEnCaja,
 } from './movimientos';
 export { type IngresosPorMetodo, sumarIngresosPorMetodo } from './ingresos';
-export { type DatosPdfCierre, GENERADOR_PDF_CIERRE, type GeneradorPdfCierre, generarPdfCierre } from './pdf/cierre-pdf';
+export {
+  type DatosPdfCierre,
+  GENERADOR_PDF_CIERRE,
+  type GeneradorPdfCierre,
+  generarPdfCierre,
+  Tramos,
+} from './pdf/cierre-pdf';
 export {
   ColaDeGeneracion,
   ColaPdfCierre,
@@ -49,6 +55,7 @@ export {
   type SolicitanteDeTurno,
 } from './pdf/cola-pdf';
 export { errorDeAborto, esErrorDeAborto } from './pdf/aborto';
+export { conexionCerrada } from './pdf/conexion';
 export { calcularDiferencia } from './dominio/esperado';
 export { esperadoDeCaja, sumarTotalesDelDia, type CajaParaTotales } from './dominio/resumen-del-dia';
 export {
