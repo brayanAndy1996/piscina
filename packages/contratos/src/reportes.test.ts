@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   consultaCierresCajaSchema,
+  consultaDescuentosSchema,
   consultaIngresosDiariosSchema,
   consultaIngresosSchema,
   consultaOpcionesSchema,
+  consultaPagosEntrenadoresSchema,
+  consultaPagosYapeTransferenciaSchema,
   errorDelRangoDeMesesDeReporte,
   errorDelRangoDeReporte,
   MENSAJE_FECHA_FUTURA_DE_REPORTE,
@@ -13,6 +16,9 @@ import {
   rangoDeMesesDeReporte,
   rangoDeReporte,
   respuestaOpcionesDeReportesSchema,
+  respuestaPagosEntrenadoresSchema,
+  respuestaPagosYapeTransferenciaSchema,
+  respuestaUsoDeDescuentosSchema,
   sumarMesesAUnaFecha,
   TOPE_DE_FILAS_DE_REPORTE,
   ultimoDiaDelPeriodo,
@@ -181,5 +187,160 @@ describe('las consultas de R2, R3 y las opciones', () => {
       }).success,
     ).toBe(false);
     expect(respuestaOpcionesDeReportesSchema.safeParse({ ...base, reportes: ['OTRO'] }).success).toBe(false);
+  });
+});
+
+describe('las consultas de R8, R9 y R14 (033b: criterios 4, 10, 22 y 27 a 31)', () => {
+  const UUID = '5c1e4a3b-0a65-4d7e-9f0c-2b8f6b6f1a11';
+
+  it('R8 acepta el rango de días y el estado (uno de los dos), y nada más', () => {
+    const esquema = consultaPagosYapeTransferenciaSchema;
+    expect(esquema.safeParse({}).success).toBe(true);
+    expect(esquema.safeParse({ desde: '2026-11-01', hasta: '2026-11-11', estado: 'RECHAZADO' }).success).toBe(true);
+    expect(esquema.safeParse({ estado: 'PENDIENTE_VERIFICACION' }).success).toBe(true);
+    for (const sobra of [
+      { estado: 'CONFIRMADO' },
+      { estado: 'rechazado' },
+      { estado: '' },
+      { estado: ['RECHAZADO', 'PENDIENTE_VERIFICACION'] },
+      { academiaId: UUID },
+      { personaId: UUID },
+      { codigo: 'VERANO26' },
+      { desde: '2026-11' },
+    ]) {
+      expect(esquema.safeParse(sobra).success, JSON.stringify(sobra)).toBe(false);
+    }
+    expect(campos(esquema.safeParse({ estado: 'X' }))).toEqual(['estado']);
+  });
+
+  it('R8 y R9 comprueban el tope de 12 meses y el orden de las fechas en desde, como R1', () => {
+    for (const esquema of [consultaPagosYapeTransferenciaSchema, consultaDescuentosSchema]) {
+      expect(esquema.safeParse({ desde: '2026-01-01', hasta: '2026-12-31' }).success).toBe(true);
+      expect(campos(esquema.safeParse({ desde: '2026-01-01', hasta: '2027-01-01' }))).toEqual(['desde']);
+      expect(campos(esquema.safeParse({ desde: '2026-11-11', hasta: '2026-11-01' }))).toEqual(['desde']);
+      expect(campos(esquema.safeParse({ hasta: '2026-02-30' }))).toEqual(['hasta']);
+    }
+  });
+
+  it('R9 normaliza el código como la 015 (mayúsculas, sin espacios) y rechaza uno de largo o caracteres inválidos', () => {
+    expect(consultaDescuentosSchema.parse({ codigo: ' verano26 ' })).toEqual({ codigo: 'VERANO26' });
+    for (const codigo of ['ab', 'ABC$%', 'A'.repeat(21), '']) {
+      expect(campos(consultaDescuentosSchema.safeParse({ codigo })), codigo).toEqual(['codigo']);
+    }
+    expect(consultaDescuentosSchema.safeParse({ codigo: ['VERANO26', 'INVIERNO26'] }).success).toBe(false);
+    expect(consultaDescuentosSchema.safeParse({ estado: 'RECHAZADO' }).success).toBe(false);
+  });
+
+  it('R14 recibe meses AAAA-MM: hasta 12 contando los dos, sin días y con el entrenador como UUID', () => {
+    const esquema = consultaPagosEntrenadoresSchema;
+    expect(esquema.safeParse({}).success).toBe(true);
+    expect(esquema.safeParse({ desde: '2026-01', hasta: '2026-12', entrenadorId: UUID }).success).toBe(true);
+    expect(campos(esquema.safeParse({ desde: '2026-01', hasta: '2027-01' }))).toEqual(['desde']);
+    expect(campos(esquema.safeParse({ desde: '2026-10', hasta: '2026-09' }))).toEqual(['desde']);
+    expect(campos(esquema.safeParse({ desde: '2026-11-01' }))).toEqual(['desde']);
+    expect(campos(esquema.safeParse({ hasta: '2026-13' }))).toEqual(['hasta']);
+    expect(campos(esquema.safeParse({ desde: '1999-12' }))).toEqual(['desde']);
+    expect(campos(esquema.safeParse({ entrenadorId: 'no-es-uuid' }))).toEqual(['entrenadorId']);
+    expect(esquema.safeParse({ entrenadorId: [UUID, UUID] }).success).toBe(false);
+    expect(esquema.safeParse({ academiaId: UUID }).success).toBe(false);
+    expect(esquema.safeParse({ codigo: 'VERANO26' }).success).toBe(false);
+  });
+
+  const CABECERA = { desde: '2026-11-01', hasta: '2026-11-11', generadoEn: '2026-11-11T15:00:00.000Z' } as const;
+
+  it('la respuesta de R8 es estricta: nombres y apellidos, sin DNI ni datos del comprobante', () => {
+    const pago = {
+      enviadoEn: '2026-11-05T15:15:00.000Z',
+      metodo: 'YAPE',
+      estado: 'PENDIENTE_VERIFICACION',
+      monto: '42.00',
+      persona: { nombres: 'Alicia', apellidos: 'Pendiente Uno' },
+      concepto: 'INSCRIPCION',
+      mes: '2026-11',
+      numeroOperacion: 'ya-00-7101',
+      fechaOperacion: '2026-11-05',
+      verificadoPor: null,
+      verificadoEn: null,
+      motivoRechazo: null,
+    };
+    const base = {
+      reporte: 'PAGOS_YAPE_TRANSFERENCIA',
+      ...CABECERA,
+      alcance: 'TODO',
+      filtros: null,
+      pagos: [pago],
+      totales: { pendientes: { cantidad: 1, monto: '42.00' }, rechazados: { cantidad: 0, monto: '0.00' } },
+    };
+    expect(respuestaPagosYapeTransferenciaSchema.safeParse(base).success).toBe(true);
+    expect(
+      respuestaPagosYapeTransferenciaSchema.safeParse({
+        ...base,
+        pagos: [{ ...pago, persona: { ...pago.persona, dni: '12345678' } }],
+      }).success,
+    ).toBe(false);
+    expect(
+      respuestaPagosYapeTransferenciaSchema.safeParse({ ...base, pagos: [{ ...pago, estado: 'CONFIRMADO' }] }).success,
+    ).toBe(false);
+    expect(respuestaPagosYapeTransferenciaSchema.safeParse({ ...base, pagos: [{ ...pago, monto: 42 }] }).success).toBe(
+      false,
+    );
+  });
+
+  it('la respuesta de R9 trae una fila por código y los totales con montos en texto', () => {
+    const base = {
+      reporte: 'DESCUENTOS',
+      ...CABECERA,
+      alcance: 'TODO',
+      filtros: { codigo: 'VERANO26' },
+      codigos: [
+        {
+          codigo: 'VERANO26',
+          tipo: 'PORCENTAJE',
+          valor: '15.00',
+          usos: 1,
+          totalSinDescuento: '120.00',
+          montoDescontado: '18.00',
+          totalCobrado: '102.00',
+        },
+      ],
+      usos: [
+        {
+          fecha: '2026-11-03',
+          codigo: 'VERANO26',
+          alumno: { nombres: 'Cajera', apellidos: 'Del cobro' },
+          plan: 'Intermedio',
+          mes: '2026-11',
+          metodo: 'EFECTIVO',
+          totalSinDescuento: '120.00',
+          montoDescontado: '18.00',
+          totalCobrado: '102.00',
+        },
+      ],
+      totales: { usos: 1, totalSinDescuento: '120.00', montoDescontado: '18.00', totalCobrado: '102.00' },
+    };
+    expect(respuestaUsoDeDescuentosSchema.safeParse(base).success).toBe(true);
+    expect(respuestaUsoDeDescuentosSchema.safeParse({ ...base, totales: { ...base.totales, usos: '1' } }).success).toBe(
+      false,
+    );
+    expect(respuestaUsoDeDescuentosSchema.safeParse({ ...base, reporte: 'INGRESOS' }).success).toBe(false);
+  });
+
+  it('la respuesta de R14 lleva los meses como rango y los totales como montos', () => {
+    const base = {
+      reporte: 'PAGOS_ENTRENADORES',
+      desde: '2026-09',
+      hasta: '2026-11',
+      generadoEn: CABECERA.generadoEn,
+      alcance: 'TODO',
+      filtros: null,
+      pagos: [],
+      porEntrenador: [],
+      totales: { cantidad: 0, monto: '0.00', desdeCaja: '0.00', externo: '0.00' },
+    };
+    expect(respuestaPagosEntrenadoresSchema.safeParse(base).success).toBe(true);
+    expect(respuestaPagosEntrenadoresSchema.safeParse({ ...base, desde: '2026-09-01' }).success).toBe(false);
+    expect(
+      respuestaPagosEntrenadoresSchema.safeParse({ ...base, totales: { ...base.totales, externo: 0 } }).success,
+    ).toBe(false);
   });
 });
