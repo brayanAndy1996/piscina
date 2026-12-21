@@ -19,6 +19,7 @@
 //   GENERADOR_PDF_CIERRE             el token con el que `CajaModule` provee el generador (las pruebas lo reemplazan).
 //   ColaPdfCierre, LIMITES_PDF_CIERRE  la cola por proceso que limita las generaciones a la vez y las descargas por persona y por academia (429).
 //   textoParaPdf(texto)              deja un texto de usuario seguro para la fuente estándar (solo Latin-1, sin cambiar la estructura del PDF).
+//   Tramos, conexionCerrada, errorDeAborto y esErrorDeAborto  lo que comparten el PDF del cierre y los archivos de los reportes (033): ceder el bucle por tramos, ver si el cliente cortó y abandonar una generación.
 //   ColaDeGeneracion(limites)        la cola genérica de la que `ColaPdfCierre` es el caso del cierre; la 033 tiene la suya para las exportaciones de los reportes.
 // Las lecturas por rango de la 033 (reportes de dinero), solo lectura y con el alcance de quien lee (`condicionDeAlcance`): `leerIngresosAgregadosPorRango`,
 //   `leerEgresosAgregadosPorRango`, `leerIngresosConCodigoPorRango`, `contarIngresosPorRango`, `leerIngresosConDetallePorRango`, `contarCajasPorRango` y `leerCajasPorRango`.
