@@ -19,7 +19,10 @@
 //   GENERADOR_PDF_CIERRE             el token con el que `CajaModule` provee el generador (las pruebas lo reemplazan).
 //   ColaPdfCierre, LIMITES_PDF_CIERRE  la cola por proceso que limita las generaciones a la vez y las descargas por persona y por academia (429).
 //   textoParaPdf(texto)              deja un texto de usuario seguro para la fuente estándar (solo Latin-1, sin cambiar la estructura del PDF).
-export { type AlcanceDeCajas, alcanceDeCajas } from './alcance';
+//   ColaDeGeneracion(limites)        la cola genérica de la que `ColaPdfCierre` es el caso del cierre; la 033 tiene la suya para las exportaciones de los reportes.
+// Las lecturas por rango de la 033 (reportes de dinero), solo lectura y con el alcance de quien lee (`condicionDeAlcance`): `leerIngresosAgregadosPorRango`,
+//   `leerEgresosAgregadosPorRango`, `leerIngresosConCodigoPorRango`, `contarIngresosPorRango`, `leerIngresosConDetallePorRango`, `contarCajasPorRango` y `leerCajasPorRango`.
+export { type AlcanceDeCajas, alcanceDeCajas, condicionDeAlcance } from './alcance';
 export { CajaModule } from './caja.module';
 export { CajasService } from './cajas.service';
 export { instalarHeadSinRutasDeCaja, PREFIJOS_SIN_HEAD } from './head-sin-ruta';
@@ -37,5 +40,33 @@ export {
 } from './movimientos';
 export { type IngresosPorMetodo, sumarIngresosPorMetodo } from './ingresos';
 export { type DatosPdfCierre, GENERADOR_PDF_CIERRE, type GeneradorPdfCierre, generarPdfCierre } from './pdf/cierre-pdf';
-export { ColaPdfCierre, LIMITES_PDF_CIERRE } from './pdf/cola-pdf';
+export {
+  ColaDeGeneracion,
+  ColaPdfCierre,
+  LIMITES_PDF_CIERRE,
+  type LimitesDeCola,
+  type LiberarTurno,
+  type SolicitanteDeTurno,
+} from './pdf/cola-pdf';
+export { errorDeAborto, esErrorDeAborto } from './pdf/aborto';
+export { calcularDiferencia } from './dominio/esperado';
+export { esperadoDeCaja, sumarTotalesDelDia, type CajaParaTotales } from './dominio/resumen-del-dia';
+export {
+  type AlcanceDeLectura,
+  contarCajasPorRango,
+  contarIngresosPorRango,
+  type FilaDeCajaDelRango,
+  type FilaDeCobro,
+  type FilaDeEgresoAgregado,
+  type FilaDeIngresoAgregado,
+  type FilaDeIngresoConCodigo,
+  type FiltrosDeEgresosPorRango,
+  type FiltrosDeIngresosPorRango,
+  leerCajasPorRango,
+  leerEgresosAgregadosPorRango,
+  leerIngresosAgregadosPorRango,
+  leerIngresosConCodigoPorRango,
+  leerIngresosConDetallePorRango,
+  type RangoDeLectura,
+} from './lecturas-por-rango';
 export { textoParaPdf } from './pdf/texto-pdf';
