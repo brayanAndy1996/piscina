@@ -1,5 +1,4 @@
 import type { CobroDeReporte, RespuestaIngresosDiarios } from '@aquagestion/contratos';
-import { fechaDeBase, horaEnLima } from '../../../comun/fechas';
 import type { FilaDeCobro } from '../../caja';
 import { acumularMonto, type MontosAcumulados, montosEnCero, montosParaLaRespuesta } from './montos';
 import { diasDelRango } from './periodos';
@@ -8,11 +7,11 @@ import { diasDelRango } from './periodos';
  * El armado de R2 «Ingresos diarios» (spec 033, criterios 23 y 24): los cobros uno por uno con su hora de Lima, y los totales por día y del rango con `Decimal`.
  */
 
-/** Un ingreso de la lectura como el cobro de la respuesta. La hora es la de Lima de `registrado_en`, sin depender de la zona del proceso. */
+/** Un ingreso de la lectura como el cobro de la respuesta. La hora (`HH:MM`) ya es la de Lima: la calcula la lectura con `AT TIME ZONE 'America/Lima'`, sin depender de la zona del proceso ni de la de la base. */
 export function cobroDeLaFila(fila: FilaDeCobro): CobroDeReporte {
   return {
     fecha: fila.fecha,
-    hora: horaEnLima(fechaDeBase(fila.registrado_en)),
+    hora: fila.hora,
     persona: { nombres: fila.persona_nombres, apellidos: fila.persona_apellidos },
     concepto: fila.concepto as CobroDeReporte['concepto'],
     metodo: fila.metodo,

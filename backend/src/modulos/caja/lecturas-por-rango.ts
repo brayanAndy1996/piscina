@@ -175,7 +175,8 @@ export async function contarIngresosPorRango(
 
 export interface FilaDeCobro {
   readonly fecha: string;
-  readonly registrado_en: Date;
+  /** `HH:MM` de Lima del instante del movimiento. */
+  readonly hora: string;
   readonly numero: number;
   readonly persona_nombres: string;
   readonly persona_apellidos: string;
@@ -199,7 +200,7 @@ export async function leerIngresosConDetallePorRango(
   filtros: AlcanceDeLectura & RangoDeLectura,
 ): Promise<FilaDeCobro[]> {
   return tx.cliente.$queryRaw<FilaDeCobro[]>`
-    SELECT c.fecha::text AS fecha, m.registrado_en AS registrado_en, m.numero::int AS numero,
+    SELECT c.fecha::text AS fecha, to_char(m.registrado_en AT TIME ZONE 'America/Lima', 'HH24:MI') AS hora, m.numero::int AS numero,
            u.nombres AS persona_nombres, u.apellidos AS persona_apellidos,
            m.concepto::text AS concepto, m.metodo::text AS metodo, m.monto::text AS monto,
            a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos, pl.nombre AS plan,

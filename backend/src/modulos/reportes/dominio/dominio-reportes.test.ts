@@ -212,7 +212,7 @@ describe('R2: los cobros y sus totales por día (criterio 23)', () => {
   const cobro = (fecha: string, registrado: string, metodo: string, monto: string): FilaDeCobro =>
     ({
       fecha,
-      registrado_en: new Date(registrado),
+      hora: registrado,
       numero: 1,
       persona_nombres: 'Rosa',
       persona_apellidos: 'Alvarez',
@@ -227,19 +227,13 @@ describe('R2: los cobros y sus totales por día (criterio 23)', () => {
       detalle: null,
     }) as FilaDeCobro;
 
-  it('la hora es la de Lima, también con el proceso en Asia/Tokyo: 02:30 UTC es 21:30 del día anterior en Lima', () => {
-    process.env['TZ'] = 'Asia/Tokyo';
-
-    expect(cobroDeLaFila(cobro('2026-11-10', '2026-11-11T02:30:00Z', 'EFECTIVO', '5.00')).hora).toBe('21:30');
-    expect(cobroDeLaFila(cobro('2026-11-11', '2026-11-11T15:05:00Z', 'EFECTIVO', '5.00')).hora).toBe('10:05');
+  it('la hora que trae la lectura (HH:MM de Lima) pasa tal cual a la respuesta', () => {
+    expect(cobroDeLaFila(cobro('2026-11-10', '21:30', 'EFECTIVO', '5.00')).hora).toBe('21:30');
   });
 
   it('suma por día y el total del rango, con un día en cero', () => {
     const r = armarIngresosDiarios(
-      [
-        cobro('2026-11-10', '2026-11-10T15:00:00Z', 'EFECTIVO', '0.10'),
-        cobro('2026-11-10', '2026-11-10T16:00:00Z', 'EFECTIVO', '0.20'),
-      ],
+      [cobro('2026-11-10', '10:00', 'EFECTIVO', '0.10'), cobro('2026-11-10', '11:00', 'EFECTIVO', '0.20')],
       '2026-11-09',
       '2026-11-11',
     );
