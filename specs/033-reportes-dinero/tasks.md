@@ -48,6 +48,14 @@ Cada tarea indica su rol y los criterios de aceptación que cubre. Las pruebas p
       descarga), `personaId`, parámetros, otra academia y RLS, cuadre con la caja en bordes de día y mes, contenido y
       metadatos de los archivos, fórmulas en textos, archivos en disco, cola y descargas abandonadas. Hasta 3 rondas;
       registro en `rondas.md`. (1 a 7, 9, 21, 23, 25, 34 a 38, 40)
+- [ ] T11 b · test-writer · Prueba protegida en rojo del criterio 7 e (ataque ronda 1 de 033a, F1 y F2): S con una caja
+      de S2 cerrada por S y una caja propia; R1, R2 y R3 en JSON, Excel y PDF con `personaId` propio en minúsculas, en
+      MAYÚSCULAS y mezclado, iguales a la lectura sin filtro salvo `filtros.personaId`; R1 de cada día con `personaId=S`
+      igual a `totales.ingresos` del resumen del día de S. Commit «Pruebas protegidas (033a): … (en rojo)». (7 e, 21 a)
+- [ ] T11 c · backend · Corrección de F1 y F2: con `SU_CAJA` y `personaId` igual al `usuarioId` de la sesión (sin distinguir
+      mayúsculas, o normalizado a minúsculas en el contrato), el filtro por persona no se aplica a las lecturas
+      (`alcanceYPersona` en `lecturas-por-rango.ts` y `exigirPersonaPropia`); `filtros.personaId` se sigue devolviendo. Hacer
+      pasar T11 b sin tocar las pruebas protegidas. (7 b, 7 c, 7 e)
 - [ ] T12 · revisor y tester, a la vez · El revisor compara con `spec.md` y las convenciones (una lectura por reporte,
       reutilización sin copias, montos con `Decimal`, nada en disco) y revisa con `git diff` que ningún commit de
       implementación tocó pruebas protegidas, tampoco las de la cola de la 006b. El tester corre la suite completa, el lint

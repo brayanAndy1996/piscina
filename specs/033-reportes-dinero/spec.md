@@ -126,12 +126,23 @@ decimales (`montoDeLecturaSchema`) y se suman con `Decimal`, nunca con `number`.
    cliente del dueño de la base ni `$queryRawUnsafe`. _(crítico)_ (D-23)
 7. **La secretaria solo ve su caja (R1, R2 y R3).** Con cajas de S, S2 y AD en el rango, cada una con ingresos, egresos y
    cierre:
-   - a) S solo recibe cifras y filas de las cajas que abrió o cerró; nada de S2 ni de AD (tampoco un ajuste de AD que corrige
-     una caja de S: está en la caja de AD);
-   - b) sin `personaId`, el resultado es el de sus cajas; con `personaId` igual a su propio id, el mismo;
+   - a) S solo recibe cifras y filas de sus cajas visibles: las que abrió o cerró, igual que en el historial y en el resumen
+     del día (`condicionDeAlcance`). Nada de las cajas de S2 o de AD en las que S no intervino (tampoco un ajuste de AD que
+     corrige una caja de S: está en la caja de AD). Una caja que abrió S2 (o AD) y cerró S sí es visible para S, completa:
+     con la persona de la caja, sus cobros y sus montos, como ya la ve en el historial (por ejemplo, las cajas compartidas de
+     antes de la 030). Limitarlo a las que abrió rompería el cuadre del criterio 21 a. (Aclarado en el ataque ronda 1 de 033a,
+     sin cambiar el comportamiento);
+   - b) sin `personaId`, el resultado es el de sus cajas; con `personaId` igual a su propio id, el mismo (detalle en e);
    - c) con `personaId` de S2, de AD, de B o inventado (con forma de UUID), 403 `SIN_PERMISO` antes de leer, el mismo para
      todos;
-   - d) lo mismo vale para `/xlsx` y `/pdf`: el archivo de S no tiene datos de otra persona.
+   - d) lo mismo vale para `/xlsx` y `/pdf`: el archivo de S no tiene datos de otra persona;
+   - e) con `personaId` igual a su propio id, escrito en minúsculas, en MAYÚSCULAS o mezclado, S obtiene exactamente lo mismo
+     que sin el filtro en R1, R2 y R3, en JSON, Excel y PDF (salvo `filtros.personaId`, que se devuelve): incluidas las cajas
+     que solo cerró. Ejemplo: una caja de S2 del 05/11 con 77.70 en efectivo, cerrada por S, y una caja de S del 06/11 con
+     10.00 por Yape; R1 de S da 87.70 con y sin `personaId=S`, R3 lista las 2 cajas en los dos casos, y R1 del 05/11 con
+     `personaId=S` da 77.70, igual que `totales.ingresos` de su resumen del día de esa fecha (21 a). Con `SU_CAJA`, el alcance
+     ya limita a sus cajas visibles: el filtro por persona no se aplica además a las lecturas. Ningún id propio da 403.
+     _(crítico)_ (Ataque ronda 1 (033a), F1 y F2)
 
    _(crítico)_ (2.1 «Parcial (su caja)», D-39 punto 6, D-42 punto 2)
 8. **R8 para la secretaria (P1).** S ve todos los pagos `PENDIENTE_VERIFICACION` de la academia (los mismos que ya ve en su
@@ -403,7 +414,7 @@ decimales (`montoDeLecturaSchema`) y se suman con `Decimal`, nunca con `number`.
 - **Ajuste que corrige la caja de una secretaria:** está en la caja del administrador; S no lo ve (7 a) y en R3 la caja de S
   conserva sus montos y su diferencia originales.
 - **Cajas de antes de la 030 con un cierre reabierto:** R3 usa el cierre vigente, como el resumen del día; una caja de esas
-  que cerró S aparece para S (`condicionDeAlcance`).
+  que cerró S aparece para S (`condicionDeAlcance`), también con `personaId` igual a su propio id (7 e).
 - **Varias cajas de una persona en un día (turnos):** salen todas en R3 y suman en R1 y R2 (26).
 - **Rango de un solo día y rango de 12 meses exactos:** válidos (10 c).
 - **Filtros sin resultados** (plan sin cobros, código que no existe, persona de otra academia): 200 en cero (5, 13).
