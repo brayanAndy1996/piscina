@@ -25,6 +25,7 @@ import { PaginaPagosEntrenadores } from '../modulos/pagos-entrenadores/PaginaPag
 import { PaginaPagos } from '../modulos/pagos/PaginaPagos';
 import { PaginaTicket } from '../modulos/pagos/PaginaTicket';
 import { PaginaDescuentos } from '../modulos/descuentos/PaginaDescuentos';
+import { PaginaReportes } from '../modulos/reportes/PaginaReportes';
 import { PaginaPlanes } from '../modulos/planes/PaginaPlanes';
 import { PaginaAcademias } from '../modulos/plataforma/PaginaAcademias';
 import { PaginaIngresar } from '../modulos/plataforma/PaginaIngresar';
@@ -70,6 +71,7 @@ export function Rutas() {
         <Route path="/panel/cajas" element={<PaginaHistorialCajas />} />
         <Route path="/panel/cajas/dia" element={<PaginaCajasDelDia />} />
         <Route path="/panel/cajas/:id" element={<DetalleCaja />} />
+        <Route path="/panel/reportes" element={<PaginaReportes />} />
         <Route path="/panel/alumnos" element={<PaginaAlumnos />} />
         <Route path="/panel/alumnos/:id" element={<PaginaCarnetAlumno />} />
         <Route path="/panel/mensualidades" element={<PaginaMensualidades />} />

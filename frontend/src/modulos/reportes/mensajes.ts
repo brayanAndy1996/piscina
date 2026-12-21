@@ -1,0 +1,37 @@
+import { MENSAJE_REPORTE_DEMASIADO_GRANDE } from '@aquagestion/contratos';
+import { esErrorDeApi } from '../../api/cliente';
+import { DescargaCanceladaError } from '../../lib/descargas-en-curso';
+import { mensajeGeneral } from '../../lib/errores';
+import { esErrorDeCambioDeSesion } from '../sesion/hooks';
+
+/** Lo que se dice ante cada error de los reportes (criterio 43). Los textos van en español y sin códigos. */
+
+export const MENSAJE_MUCHAS_DESCARGAS = 'Hay muchas descargas en curso. Intenta en unos segundos.';
+export const MENSAJE_DESCARGA_FALLIDA = 'No se pudo descargar el archivo';
+export const MENSAJE_SIN_ACCESO = 'No se pueden mostrar los reportes.';
+
+/** 401 y 403: la sesión ya no vale o el rol ya no tiene el permiso. No queda ninguna cifra a la vista (criterio 43). */
+export function esSinAcceso(...errores: unknown[]): boolean {
+  return errores.some((error) => esErrorDeApi(error, 401) || esErrorDeApi(error, 403));
+}
+
+/**
+ * Lo que se dice cuando falla un archivo. `null` si no hay nada que decir aquí: la descarga se canceló, la sesión cambió (la web ya lleva a la página que
+ * corresponde), o es un 400 (sus mensajes van junto a cada campo) o un 401 o 403 (la pantalla se vacía).
+ */
+export function mensajeDeDescarga(error: unknown): string | null {
+  if (error === null || error === undefined) return null;
+  if (error instanceof DescargaCanceladaError || esErrorDeCambioDeSesion(error) || esSinAcceso(error)) return null;
+  if (esErrorDeApi(error, 400)) return null;
+  if (esErrorDeApi(error, 422, 'REPORTE_DEMASIADO_GRANDE')) return MENSAJE_REPORTE_DEMASIADO_GRANDE;
+  if (esErrorDeApi(error, 429, 'DEMASIADAS_SOLICITUDES')) return MENSAJE_MUCHAS_DESCARGAS;
+  return MENSAJE_DESCARGA_FALLIDA;
+}
+
+/** Lo que se dice cuando falla la lectura de un reporte en pantalla (el 400 va junto a los campos y el 401 y el 403 vacían la pantalla). */
+export function mensajeDelReporte(error: unknown): string | null {
+  if (error === null || error === undefined) return null;
+  if (esErrorDeApi(error, 400) || esSinAcceso(error)) return null;
+  if (esErrorDeApi(error, 422, 'REPORTE_DEMASIADO_GRANDE')) return MENSAJE_REPORTE_DEMASIADO_GRANDE;
+  return `No se pudo cargar el reporte. ${mensajeGeneral(error)}`;
+}

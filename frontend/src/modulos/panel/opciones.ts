@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CalendarRange,
   CalendarX,
+  ChartColumn,
   ClipboardList,
   type ComponenteIcono,
   Coins,
@@ -195,6 +196,14 @@ export const OPCIONES: readonly Opcion[] = [
     etiquetaCorta: 'Cajas del día',
     icono: Receipt,
     ruta: () => '/panel/cajas/dia',
+  },
+  {
+    // La ven el administrador (`TODO`) y la secretaria (`SU_CAJA`): sin `alcance`, igual que «Historial de caja» (spec 033, criterio 41).
+    permiso: 'VER_REPORTES_FINANCIEROS',
+    texto: 'Reportes',
+    etiquetaCorta: 'Reportes',
+    icono: ChartColumn,
+    ruta: () => '/panel/reportes',
   },
   {
     permiso: 'GESTIONAR_USUARIOS',

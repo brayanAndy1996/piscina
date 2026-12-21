@@ -125,6 +125,18 @@ export async function enviarJson<T>(
  * decide qué hacer con una descarga cancelada.
  */
 export async function pedirArchivo(ruta: string, tipo: string, senal?: AbortSignal): Promise<Blob> {
+  return (await pedirArchivoConNombre(ruta, tipo, senal)).contenido;
+}
+
+/**
+ * Como `pedirArchivo`, pero también devuelve el nombre que manda la API en `Content-Disposition` (`attachment; filename="…"`), o `null` si no
+ * lo trae o no tiene la forma de un nombre de archivo sencillo (solo letras, números, punto, guion y guion bajo): quien lo usa pone el suyo.
+ */
+export async function pedirArchivoConNombre(
+  ruta: string,
+  tipo: string,
+  senal?: AbortSignal,
+): Promise<{ contenido: Blob; nombre: string | null }> {
   let respuesta: Response;
   try {
     respuesta = await fetch(ruta, { method: 'GET', credentials: 'same-origin', ...(senal ? { signal: senal } : {}) });
@@ -132,7 +144,10 @@ export async function pedirArchivo(ruta: string, tipo: string, senal?: AbortSign
       respuesta.status === 200 &&
       respuesta.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() === tipo
     ) {
-      return await respuesta.blob();
+      return {
+        contenido: await respuesta.blob(),
+        nombre: nombreDeArchivoDe(respuesta.headers.get('Content-Disposition')),
+      };
     }
   } catch {
     throw new ErrorDeRespuesta('No se pudo contactar al servidor.');
@@ -145,6 +160,12 @@ export async function pedirArchivo(ruta: string, tipo: string, senal?: AbortSign
     // Sin cuerpo legible: se informa solo el código.
   }
   lanzarErrorDeRespuesta(respuesta.status, texto);
+}
+
+/** El nombre de `Content-Disposition: attachment; filename="…"`, solo si es un nombre sencillo (sin rutas ni caracteres raros). */
+function nombreDeArchivoDe(cabecera: string | null): string | null {
+  const nombre = /filename="([A-Za-z0-9._-]{1,150})"/.exec(cabecera ?? '')?.[1];
+  return nombre === undefined || nombre.startsWith('.') ? null : nombre;
 }
 
 /** Envía una petición cuya respuesta correcta no tiene cuerpo (204), por ejemplo `DELETE`. */
