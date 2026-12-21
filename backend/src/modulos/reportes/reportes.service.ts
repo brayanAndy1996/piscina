@@ -30,7 +30,7 @@ import {
 import { armarCierresDeCaja } from './dominio/cajas';
 import { armarIngresosDiarios } from './dominio/cobros';
 import { armarDescuentos, armarEgresos, armarIngresos, calcularNeto, losEgresosAplican } from './dominio/ingresos';
-import { type EtiquetasDeFiltros, leerEtiquetasDeFiltros } from './etiquetas';
+import { type EtiquetasDeFiltros, filtrosParaLaRespuesta, leerEtiquetasDeFiltros } from './etiquetas';
 import { reporteDemasiadoGrande } from './errores';
 import type { SesionVerificada } from '../autenticacion/tipos';
 
@@ -129,7 +129,7 @@ export class ReportesService {
           hasta: consulta.hasta,
           generadoEn: ahora.toISOString(),
           alcance: consulta.alcance,
-          filtros: Object.keys(filtros).length === 0 ? null : filtros,
+          filtros: filtrosParaLaRespuesta(filtros, etiquetas),
           ...ingresos,
           descuentos: armarDescuentos(conCodigo),
           egresos,
@@ -163,7 +163,7 @@ export class ReportesService {
           hasta: consulta.hasta,
           generadoEn: ahora.toISOString(),
           alcance: consulta.alcance,
-          filtros: Object.keys(consulta.filtros).length === 0 ? null : consulta.filtros,
+          filtros: filtrosParaLaRespuesta(consulta.filtros, etiquetas),
           ...armarIngresosDiarios(filas, consulta.desde, consulta.hasta),
         });
         return { reporte: 'INGRESOS_DIARIOS' as const, respuesta, etiquetas };
@@ -193,7 +193,7 @@ export class ReportesService {
           hasta: consulta.hasta,
           generadoEn: ahora.toISOString(),
           alcance: consulta.alcance,
-          filtros: Object.keys(consulta.filtros).length === 0 ? null : consulta.filtros,
+          filtros: filtrosParaLaRespuesta(consulta.filtros, etiquetas),
           ...armarCierresDeCaja(filas),
         });
         return { reporte: 'CIERRES_CAJA' as const, respuesta, etiquetas };

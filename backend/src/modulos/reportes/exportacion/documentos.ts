@@ -90,20 +90,18 @@ function filtrosEnPalabras(
   const dice = (etiqueta: string, valor: string | undefined) => {
     if (valor !== undefined) palabras.push({ etiqueta, valor });
   };
-  if (filtros === null) return palabras;
-  dice(
-    'Método',
-    filtros['metodo'] === undefined ? undefined : NOMBRE_DE_METODO[filtros['metodo'] as keyof typeof NOMBRE_DE_METODO],
-  );
+  const SIN_COINCIDENCIA = 'No se encontró';
+  const metodo = filtros?.['metodo'];
+  const concepto = filtros?.['concepto'];
+  dice('Método', metodo === undefined ? undefined : NOMBRE_DE_METODO[metodo as keyof typeof NOMBRE_DE_METODO]);
   dice(
     'Concepto',
-    filtros['concepto'] === undefined
-      ? undefined
-      : NOMBRE_DE_CONCEPTO[filtros['concepto'] as keyof typeof NOMBRE_DE_CONCEPTO],
+    concepto === undefined ? undefined : NOMBRE_DE_CONCEPTO[concepto as keyof typeof NOMBRE_DE_CONCEPTO],
   );
-  dice('Plan', filtros['planId'] === undefined ? undefined : (etiquetas.plan ?? 'No se encontró'));
-  dice('Persona', filtros['personaId'] === undefined ? undefined : (etiquetas.persona ?? 'No se encontró'));
-  dice('Código', filtros['codigo']);
+  // El plan, la persona y el código salen de las etiquetas leídas en la misma lectura: la respuesta no devuelve los que no existen en la academia.
+  dice('Plan', etiquetas.plan === undefined ? undefined : (etiquetas.plan ?? SIN_COINCIDENCIA));
+  dice('Persona', etiquetas.persona === undefined ? undefined : (etiquetas.persona ?? SIN_COINCIDENCIA));
+  dice('Código', etiquetas.codigo === undefined ? undefined : (etiquetas.codigo ?? SIN_COINCIDENCIA));
   return palabras;
 }
 
