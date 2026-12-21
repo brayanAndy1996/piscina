@@ -3,32 +3,49 @@ import {
   respuestaCierresCajaSchema,
   respuestaIngresosDiariosSchema,
   respuestaIngresosSchema,
+  respuestaPagosEntrenadoresSchema,
+  respuestaPagosYapeTransferenciaSchema,
+  respuestaUsoDeDescuentosSchema,
   TOPE_DE_FILAS_DE_REPORTE,
   type RespuestaCierresCaja,
   type RespuestaIngresos,
   type RespuestaIngresosDiarios,
+  type RespuestaPagosEntrenadores,
+  type RespuestaPagosYapeTransferencia,
+  type RespuestaUsoDeDescuentos,
 } from '@aquagestion/contratos';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import {
   contarCajasPorRango,
   contarIngresosPorRango,
+  contarUsosDeDescuentoPorRango,
   leerCajasPorRango,
   leerEgresosAgregadosPorRango,
   leerIngresosAgregadosPorRango,
   leerIngresosConCodigoPorRango,
   leerIngresosConDetallePorRango,
+  leerUsosDeDescuentoPorRango,
 } from '../caja';
+import { contarPagosPorVerificarPorRango, leerPagosPorVerificarPorRango } from '../pagos';
+import { contarPagos, listarPagos } from '../pagos-entrenadores';
 import {
   type ConsultaCruda,
   type ConsultaResuelta,
   type ConsultaResueltaDeCajas,
+  type ConsultaResueltaDeDescuentos,
   type ConsultaResueltaDeIngresos,
+  type ConsultaResueltaDePagosEntrenadores,
+  type ConsultaResueltaDePagosYape,
   type ReporteDeDinero,
   resolverConsulta,
 } from './acceso';
 import { armarCierresDeCaja } from './dominio/cajas';
 import { armarIngresosDiarios } from './dominio/cobros';
+import { armarUsosDeDescuento } from './dominio/descuentos';
+import { instantesDelRangoEnLima } from './dominio/instantes';
+import { armarPagosEntrenadores } from './dominio/pagos-entrenadores';
+import { armarPagosYape } from './dominio/pagos-yape';
 import { armarDescuentos, armarEgresos, armarIngresos, calcularNeto, losEgresosAplican } from './dominio/ingresos';
 import { type EtiquetasDeFiltros, filtrosParaLaRespuesta, leerEtiquetasDeFiltros } from './etiquetas';
 import { reporteDemasiadoGrande } from './errores';
@@ -46,12 +63,27 @@ export type LecturaDeReporte =
       readonly reporte: 'CIERRES_CAJA';
       readonly respuesta: RespuestaCierresCaja;
       readonly etiquetas: EtiquetasDeFiltros;
+    }
+  | {
+      readonly reporte: 'PAGOS_YAPE_TRANSFERENCIA';
+      readonly respuesta: RespuestaPagosYapeTransferencia;
+      readonly etiquetas: EtiquetasDeFiltros;
+    }
+  | {
+      readonly reporte: 'DESCUENTOS';
+      readonly respuesta: RespuestaUsoDeDescuentos;
+      readonly etiquetas: EtiquetasDeFiltros;
+    }
+  | {
+      readonly reporte: 'PAGOS_ENTRENADORES';
+      readonly respuesta: RespuestaPagosEntrenadores;
+      readonly etiquetas: EtiquetasDeFiltros;
     };
 
 const OPCIONES_DE_LECTURA = { aislamiento: 'RepeatableRead' } as const;
 
 /**
- * Los reportes de dinero R1, R2 y R3 (spec 033a). Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base, criterio 14),
+ * Los reportes de dinero R1, R2 y R3 (spec 033a) y R8, R9 y R14 (spec 033b). Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base, criterio 14),
  * sin `bloquearActorVigente`, sin `FOR UPDATE` y sin auditoría (P5), con el «ahora» de la lectura tomado dentro de la transacción (DT-20). Las cifras salen de la caja
  * (`lecturas-por-rango`) y se arman con `Decimal` en el dominio; cada respuesta se valida con su esquema estricto antes de salir. Antes de traer el detalle se cuentan las
  * filas y, pasadas 5 000, responde 422 (criterio 12). La respuesta del JSON y la de los archivos son la misma lectura.
@@ -87,6 +119,12 @@ export class ReportesService {
         return this.leerIngresosDiarios(academiaId, consulta);
       case 'CIERRES_CAJA':
         return this.leerCierresDeCaja(academiaId, consulta);
+      case 'PAGOS_YAPE_TRANSFERENCIA':
+        return this.leerPagosYape(academiaId, consulta);
+      case 'DESCUENTOS':
+        return this.leerDescuentos(academiaId, consulta);
+      case 'PAGOS_ENTRENADORES':
+        return this.leerPagosEntrenadores(academiaId, consulta);
     }
   }
 
@@ -197,6 +235,105 @@ export class ReportesService {
           ...armarCierresDeCaja(filas),
         });
         return { reporte: 'CIERRES_CAJA' as const, respuesta, etiquetas };
+      },
+      OPCIONES_DE_LECTURA,
+    );
+  }
+
+  /**
+   * R8 (criterios 8, 27 y 28): los pagos de Yape o transferencia pendientes o rechazados cuyo envío cae en el rango (en hora de Lima). Con `SU_CAJA`, los pendientes de todos y
+   * solo los rechazados que rechazó quien lee, y lo mismo en los archivos.
+   */
+  private leerPagosYape(academiaId: string, consulta: ConsultaResueltaDePagosYape): Promise<LecturaDeReporte> {
+    return this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const ahora = this.reloj.ahora();
+        const { inicio, finExclusivo } = instantesDelRangoEnLima(consulta.desde, consulta.hasta);
+        const lectura = {
+          desde: inicio,
+          hastaExclusivo: finExclusivo,
+          estado: consulta.filtros.estado,
+          soloRechazadosPor: consulta.alcance === 'SU_CAJA' ? consulta.usuarioId : undefined,
+        };
+        if ((await contarPagosPorVerificarPorRango(tx, lectura)) > TOPE_DE_FILAS_DE_REPORTE)
+          throw reporteDemasiadoGrande();
+        const filas = await leerPagosPorVerificarPorRango(tx, lectura);
+        const respuesta = respuestaPagosYapeTransferenciaSchema.parse({
+          reporte: 'PAGOS_YAPE_TRANSFERENCIA',
+          desde: consulta.desde,
+          hasta: consulta.hasta,
+          generadoEn: ahora.toISOString(),
+          alcance: consulta.alcance,
+          filtros: filtrosParaLaRespuesta(consulta.filtros, {}),
+          ...armarPagosYape(filas),
+        });
+        return { reporte: 'PAGOS_YAPE_TRANSFERENCIA' as const, respuesta, etiquetas: {} };
+      },
+      OPCIONES_DE_LECTURA,
+    );
+  }
+
+  /** R9 (criterios 29 y 30): los usos de códigos (ingresos con código y pago confirmado) de las cajas con fecha en el rango. Solo con `TODO`. */
+  private leerDescuentos(academiaId: string, consulta: ConsultaResueltaDeDescuentos): Promise<LecturaDeReporte> {
+    return this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const ahora = this.reloj.ahora();
+        const lectura = {
+          desde: consulta.desde,
+          hasta: consulta.hasta,
+          rol: consulta.rol,
+          usuarioId: consulta.usuarioId,
+          codigo: consulta.filtros.codigo,
+        };
+        if ((await contarUsosDeDescuentoPorRango(tx, lectura)) > TOPE_DE_FILAS_DE_REPORTE)
+          throw reporteDemasiadoGrande();
+        const filas = await leerUsosDeDescuentoPorRango(tx, lectura);
+        const etiquetas = await leerEtiquetasDeFiltros(tx, consulta.filtros);
+        const respuesta = respuestaUsoDeDescuentosSchema.parse({
+          reporte: 'DESCUENTOS',
+          desde: consulta.desde,
+          hasta: consulta.hasta,
+          generadoEn: ahora.toISOString(),
+          alcance: consulta.alcance,
+          filtros: filtrosParaLaRespuesta(consulta.filtros, etiquetas),
+          ...armarUsosDeDescuento(filas),
+        });
+        return { reporte: 'DESCUENTOS' as const, respuesta, etiquetas };
+      },
+      OPCIONES_DE_LECTURA,
+    );
+  }
+
+  /** R14 (criterio 31): los pagos a entrenadores `CANCELADO` con periodo en el rango de meses, con la lectura de la 019. Solo con `TODO`. */
+  private leerPagosEntrenadores(
+    academiaId: string,
+    consulta: ConsultaResueltaDePagosEntrenadores,
+  ): Promise<LecturaDeReporte> {
+    return this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const ahora = this.reloj.ahora();
+        const filtro = {
+          desde: consulta.desde,
+          hasta: consulta.hasta,
+          entrenadorId: consulta.filtros.entrenadorId,
+          estado: 'CANCELADO' as const,
+        };
+        if ((await contarPagos(tx, filtro)) > TOPE_DE_FILAS_DE_REPORTE) throw reporteDemasiadoGrande();
+        const filas = await listarPagos(tx, filtro);
+        const etiquetas = await leerEtiquetasDeFiltros(tx, consulta.filtros);
+        const respuesta = respuestaPagosEntrenadoresSchema.parse({
+          reporte: 'PAGOS_ENTRENADORES',
+          desde: consulta.desde,
+          hasta: consulta.hasta,
+          generadoEn: ahora.toISOString(),
+          alcance: consulta.alcance,
+          filtros: filtrosParaLaRespuesta(consulta.filtros, etiquetas),
+          ...armarPagosEntrenadores(filas),
+        });
+        return { reporte: 'PAGOS_ENTRENADORES' as const, respuesta, etiquetas };
       },
       OPCIONES_DE_LECTURA,
     );

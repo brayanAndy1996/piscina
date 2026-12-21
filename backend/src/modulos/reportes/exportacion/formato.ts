@@ -1,4 +1,11 @@
-import type { ConceptoMovimiento, EstadoCaja, MetodoPago, ResultadoCierre } from '@aquagestion/contratos';
+import type {
+  ConceptoMovimiento,
+  EstadoCaja,
+  EstadoDePagoDeReporte,
+  MetodoPago,
+  ResultadoCierre,
+  TipoDescuento,
+} from '@aquagestion/contratos';
 import { fechaDeBase, hoyEnLima, horaEnLima } from '../../../comun/fechas';
 
 /**
@@ -30,6 +37,21 @@ export const NOMBRE_DE_RESULTADO: Readonly<Record<ResultadoCierre, string>> = {
 export const NOMBRE_DE_ESTADO_DE_CAJA: Readonly<Record<EstadoCaja, string>> = {
   ABIERTA: 'Abierta',
   CERRADA: 'Cerrada',
+};
+
+export const NOMBRE_DE_ESTADO_DE_PAGO: Readonly<Record<EstadoDePagoDeReporte, string>> = {
+  PENDIENTE_VERIFICACION: 'Pendiente de verificación',
+  RECHAZADO: 'Rechazado',
+};
+
+export const NOMBRE_DE_TIPO_DE_DESCUENTO: Readonly<Record<TipoDescuento, string>> = {
+  PORCENTAJE: 'Porcentaje',
+  MONTO_FIJO: 'Monto fijo',
+};
+
+export const NOMBRE_DE_ORIGEN_DE_PAGO_A_ENTRENADOR: Readonly<Record<'DESDE_CAJA' | 'EXTERNO', string>> = {
+  DESDE_CAJA: 'Desde la caja',
+  EXTERNO: 'Externo',
 };
 
 const MESES = [
@@ -74,4 +96,10 @@ export function textoDeGeneracion(instanteIso: string, quien: { nombres: string;
 /** «Del 01/11/2026 al 11/11/2026». */
 export function textoDelPeriodo(desde: string, hasta: string): string {
   return `Del ${fechaCorta(desde)} al ${fechaCorta(hasta)}`;
+}
+
+/** «De septiembre de 2026 a noviembre de 2026»: el rango de meses `AAAA-MM` de R14 (criterio 33). */
+export function textoDelPeriodoEnMeses(desde: string, hasta: string): string {
+  const enMinuscula = (texto: string): string => texto.charAt(0).toLowerCase() + texto.slice(1);
+  return `De ${enMinuscula(mesEnPalabras(desde))} a ${enMinuscula(mesEnPalabras(hasta))}`;
 }

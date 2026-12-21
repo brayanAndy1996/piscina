@@ -6,7 +6,12 @@ import type {
   RespuestaCierresCaja,
   RespuestaIngresos,
   RespuestaIngresosDiarios,
+  RespuestaPagosEntrenadores,
+  RespuestaPagosYapeTransferencia,
+  RespuestaUsoDeDescuentos,
 } from '@aquagestion/contratos';
+import { aTextoMonto } from '../../../comun/dinero';
+import { Decimal } from '../../../infraestructura/prisma';
 import type { LecturaDeReporte } from '../reportes.service';
 import type { EtiquetasDeFiltros } from '../etiquetas';
 import type {
@@ -22,14 +27,18 @@ import {
   fechaYHoraEnLima,
   NOMBRE_DE_CONCEPTO,
   NOMBRE_DE_ESTADO_DE_CAJA,
+  NOMBRE_DE_ESTADO_DE_PAGO,
   NOMBRE_DE_METODO,
+  NOMBRE_DE_ORIGEN_DE_PAGO_A_ENTRENADOR,
   NOMBRE_DE_RESULTADO,
+  NOMBRE_DE_TIPO_DE_DESCUENTO,
   textoDeGeneracion,
   textoDelPeriodo,
+  textoDelPeriodoEnMeses,
 } from './formato';
 
 /**
- * Las funciones de documento de R1, R2 y R3 (spec 033, criterios 33 y 34, DT-4): convierten la respuesta ya validada del JSON, la misma que se entrega en pantalla, en un
+ * Las funciones de documento de R1, R2 y R3 (033a) y de R8, R9 y R14 (033b) (spec 033, criterios 33 y 34, DT-4): convierten la respuesta ya validada del JSON, la misma que se entrega en pantalla, en un
  * `DocumentoDeReporte` común para el Excel y el PDF. Puras: sin Nest, sin base de datos y sin la zona del servidor. Nada de lo que escribe es un id interno ni un DNI: de la
  * respuesta solo toman lo que se ve (nombres, conceptos en palabras, montos y fechas).
  */
@@ -106,7 +115,20 @@ function filtrosEnPalabras(
     dice('Persona', etiquetas.persona === undefined ? undefined : (etiquetas.persona ?? SIN_COINCIDENCIA));
   }
   dice('Código', etiquetas.codigo === undefined ? undefined : (etiquetas.codigo ?? SIN_COINCIDENCIA));
+  // R8 (033b): el estado del filtro; R14: el entrenador, leído en la misma lectura.
+  const estado = filtros?.['estado'];
+  dice(
+    'Estado',
+    estado === undefined ? undefined : NOMBRE_DE_ESTADO_DE_PAGO[estado as keyof typeof NOMBRE_DE_ESTADO_DE_PAGO],
+  );
+  dice('Entrenador', etiquetas.entrenador === undefined ? undefined : (etiquetas.entrenador ?? SIN_COINCIDENCIA));
   return palabras;
+}
+
+/** Lo que cambia de un reporte a otro en el encabezado: el periodo en palabras (R14, en meses) y qué dice del alcance `SU_CAJA` (R8, que no es de cajas). */
+interface OpcionesDeEncabezado {
+  readonly periodo?: string;
+  readonly alcanceSuCaja?: string;
 }
 
 function documento(
@@ -114,12 +136,13 @@ function documento(
   respuesta: { desde: string; hasta: string; generadoEn: string; alcance: AlcanceDeReporte; filtros: object | null },
   contexto: ContextoDeDocumento,
   hojas: readonly HojaDeReporte[],
+  opciones: OpcionesDeEncabezado = {},
 ): DocumentoDeReporte {
   return {
     titulo,
     tituloDelArchivo: `${titulo} ${respuesta.desde} ${respuesta.hasta}`,
     academia: contexto.academia,
-    periodo: textoDelPeriodo(respuesta.desde, respuesta.hasta),
+    periodo: opciones.periodo ?? textoDelPeriodo(respuesta.desde, respuesta.hasta),
     filtros: filtrosEnPalabras(
       respuesta.filtros as Record<string, string | undefined> | null,
       contexto.etiquetas,
@@ -127,7 +150,7 @@ function documento(
     ),
     alcance:
       respuesta.alcance === 'SU_CAJA'
-        ? `Solo las cajas de ${contexto.usuario.nombres} ${contexto.usuario.apellidos}`
+        ? (opciones.alcanceSuCaja ?? `Solo las cajas de ${contexto.usuario.nombres} ${contexto.usuario.apellidos}`)
         : null,
     generado: textoDeGeneracion(respuesta.generadoEn, contexto.usuario),
     instante: respuesta.generadoEn,
@@ -369,7 +392,231 @@ export function documentoDeCierresDeCaja(
   return documento('Cierres de caja', respuesta, contexto, [cajas]);
 }
 
-/** El documento de cualquier lectura de la 033a. */
+// ---------------------------------------------------------------------------------------------------------------------
+// R8 · Pagos por Yape y transferencia
+// ---------------------------------------------------------------------------------------------------------------------
+
+const COLUMNAS_DE_PAGO_YAPE: readonly ColumnaDeReporte[] = [
+  col('Enviado el', 'fechaHora', 18),
+  col('Método', 'texto', 14),
+  col('Estado', 'texto', 24),
+  col('Alumno (nombres)', 'texto', 20),
+  col('Alumno (apellidos)', 'texto', 20),
+  col('Concepto', 'texto', 18),
+  col('Mes', 'mes', 16),
+  col('N.° de operación', 'texto', 18),
+  col('Fecha de la operación', 'fecha', 14),
+  col('Monto', 'monto', 14),
+  col('Rechazado por', 'texto', 24),
+  col('Rechazado el', 'fechaHora', 18),
+  col('Motivo del rechazo', 'texto', 30),
+];
+
+export function documentoDePagosYapeTransferencia(
+  respuesta: RespuestaPagosYapeTransferencia,
+  contexto: ContextoDeDocumento,
+): DocumentoDeReporte {
+  const pagos: HojaDeReporte = {
+    nombre: 'Pagos',
+    tablas: [
+      tabla(
+        null,
+        COLUMNAS_DE_PAGO_YAPE,
+        respuesta.pagos.map((pago) => [
+          fechaYHoraEnLima(pago.enviadoEn),
+          NOMBRE_DE_METODO[pago.metodo],
+          NOMBRE_DE_ESTADO_DE_PAGO[pago.estado],
+          pago.persona.nombres,
+          pago.persona.apellidos,
+          NOMBRE_DE_CONCEPTO[pago.concepto],
+          pago.mes,
+          pago.numeroOperacion,
+          pago.fechaOperacion,
+          pago.monto,
+          pago.verificadoPor === null ? null : `${pago.verificadoPor.nombres} ${pago.verificadoPor.apellidos}`,
+          pago.verificadoEn === null ? null : fechaYHoraEnLima(pago.verificadoEn),
+          pago.motivoRechazo,
+        ]),
+        null,
+      ),
+    ],
+  };
+  const { pendientes, rechazados } = respuesta.totales;
+  const totales: HojaDeReporte = {
+    nombre: 'Totales',
+    tablas: [
+      tabla(
+        null,
+        [col('Estado', 'texto', 24), col('Cantidad', 'entero', 10), col('Monto', 'monto', 14)],
+        [
+          ['Pendientes de verificación', pendientes.cantidad, pendientes.monto],
+          ['Rechazados', rechazados.cantidad, rechazados.monto],
+        ],
+        null,
+      ),
+    ],
+  };
+  return documento('Pagos por Yape y transferencia', respuesta, contexto, [pagos, totales], {
+    // R8 no es de cajas: la secretaria ve los pendientes de todos y solo los rechazados que rechazó ella (criterio 8).
+    alcanceSuCaja: `Pendientes de toda la academia y solo los rechazados por ${contexto.usuario.nombres} ${contexto.usuario.apellidos}`,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R9 · Uso de descuentos
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** El valor de un código en palabras: «15 %» o «S/ 20.00 fijo» (no es un monto de una celda: lo lee quien abre el Excel). */
+function valorDelCodigo(tipo: 'PORCENTAJE' | 'MONTO_FIJO', valor: string): string {
+  return tipo === 'PORCENTAJE' ? `${new Decimal(valor).toString()} %` : `S/ ${aTextoMonto(valor)} fijo`;
+}
+
+export function documentoDeUsoDeDescuentos(
+  respuesta: RespuestaUsoDeDescuentos,
+  contexto: ContextoDeDocumento,
+): DocumentoDeReporte {
+  const { totales } = respuesta;
+  const codigos: HojaDeReporte = {
+    nombre: 'Códigos',
+    tablas: [
+      tabla(
+        null,
+        [
+          col('Código', 'texto', 18),
+          col('Tipo', 'texto', 14),
+          col('Valor', 'texto', 16),
+          col('Usos', 'entero', 8),
+          col('Total sin descuento', 'monto', 20),
+          col('Monto descontado', 'monto', 20),
+          col('Total cobrado', 'monto', 18),
+        ],
+        respuesta.codigos.map((codigo) => [
+          codigo.codigo,
+          NOMBRE_DE_TIPO_DE_DESCUENTO[codigo.tipo],
+          valorDelCodigo(codigo.tipo, codigo.valor),
+          codigo.usos,
+          codigo.totalSinDescuento,
+          codigo.montoDescontado,
+          codigo.totalCobrado,
+        ]),
+        ['Total', null, null, totales.usos, totales.totalSinDescuento, totales.montoDescontado, totales.totalCobrado],
+      ),
+    ],
+  };
+  const usos: HojaDeReporte = {
+    nombre: 'Usos',
+    tablas: [
+      tabla(
+        null,
+        [
+          col('Fecha', 'fecha', 12),
+          col('Código', 'texto', 18),
+          col('Alumno (nombres)', 'texto', 20),
+          col('Alumno (apellidos)', 'texto', 20),
+          col('Plan', 'texto', 22),
+          col('Mes', 'mes', 16),
+          col('Método', 'texto', 14),
+          col('Total sin descuento', 'monto', 20),
+          col('Monto descontado', 'monto', 20),
+          col('Total cobrado', 'monto', 18),
+        ],
+        respuesta.usos.map((uso) => [
+          uso.fecha,
+          uso.codigo,
+          uso.alumno.nombres,
+          uso.alumno.apellidos,
+          uso.plan,
+          uso.mes,
+          NOMBRE_DE_METODO[uso.metodo],
+          uso.totalSinDescuento,
+          uso.montoDescontado,
+          uso.totalCobrado,
+        ]),
+        [
+          'Total',
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          totales.totalSinDescuento,
+          totales.montoDescontado,
+          totales.totalCobrado,
+        ],
+      ),
+    ],
+  };
+  return documento('Uso de descuentos', respuesta, contexto, [codigos, usos]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R14 · Pagos a entrenadores
+// ---------------------------------------------------------------------------------------------------------------------
+
+export function documentoDePagosAEntrenadores(
+  respuesta: RespuestaPagosEntrenadores,
+  contexto: ContextoDeDocumento,
+): DocumentoDeReporte {
+  const { totales } = respuesta;
+  const pagos: HojaDeReporte = {
+    nombre: 'Pagos',
+    tablas: [
+      tabla(
+        null,
+        [
+          col('Periodo', 'mes', 18),
+          col('Fecha de pago', 'fecha', 14),
+          col('Entrenador', 'texto', 26),
+          col('Concepto', 'texto', 30),
+          col('Origen', 'texto', 16),
+          col('Fecha de la caja', 'fecha', 14),
+          col('Registrado por', 'texto', 26),
+          col('Monto', 'monto', 14),
+        ],
+        respuesta.pagos.map((pago) => [
+          pago.periodo,
+          pago.fechaPago,
+          `${pago.entrenador.nombres} ${pago.entrenador.apellidos}`,
+          pago.concepto,
+          NOMBRE_DE_ORIGEN_DE_PAGO_A_ENTRENADOR[pago.origen],
+          pago.cajaFecha,
+          `${pago.registradoPor.nombres} ${pago.registradoPor.apellidos}`,
+          pago.monto,
+        ]),
+        ['Total', null, null, null, null, null, null, totales.monto],
+      ),
+    ],
+  };
+  const porEntrenador: HojaDeReporte = {
+    nombre: 'Por entrenador',
+    tablas: [
+      tabla(
+        null,
+        [
+          col('Entrenador', 'texto', 28),
+          col('Cantidad', 'entero', 10),
+          col('Monto', 'monto', 14),
+          col('Desde la caja', 'monto', 16),
+          col('Externo', 'monto', 16),
+        ],
+        respuesta.porEntrenador.map((fila) => [
+          `${fila.entrenador.nombres} ${fila.entrenador.apellidos}`,
+          fila.cantidad,
+          fila.monto,
+          null,
+          null,
+        ]),
+        ['Total', totales.cantidad, totales.monto, totales.desdeCaja, totales.externo],
+      ),
+    ],
+  };
+  return documento('Pagos a entrenadores', respuesta, contexto, [pagos, porEntrenador], {
+    periodo: textoDelPeriodoEnMeses(respuesta.desde, respuesta.hasta),
+  });
+}
+
+/** El documento de cualquier lectura de reportes de dinero. */
 export function documentoDeLectura(
   lectura: LecturaDeReporte,
   contexto: Omit<ContextoDeDocumento, 'etiquetas'>,
@@ -382,5 +629,11 @@ export function documentoDeLectura(
       return documentoDeIngresosDiarios(lectura.respuesta, completo);
     case 'CIERRES_CAJA':
       return documentoDeCierresDeCaja(lectura.respuesta, completo);
+    case 'PAGOS_YAPE_TRANSFERENCIA':
+      return documentoDePagosYapeTransferencia(lectura.respuesta, completo);
+    case 'DESCUENTOS':
+      return documentoDeUsoDeDescuentos(lectura.respuesta, completo);
+    case 'PAGOS_ENTRENADORES':
+      return documentoDePagosAEntrenadores(lectura.respuesta, completo);
   }
 }
