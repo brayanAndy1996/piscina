@@ -22,7 +22,7 @@
 //   Tramos, conexionCerrada, errorDeAborto y esErrorDeAborto  lo que comparten el PDF del cierre y los archivos de los reportes (033): ceder el bucle por tramos, ver si el cliente cortó y abandonar una generación.
 //   ColaDeGeneracion(limites)        la cola genérica de la que `ColaPdfCierre` es el caso del cierre; la 033 tiene la suya para las exportaciones de los reportes.
 // Las lecturas por rango de la 033 (reportes de dinero), solo lectura y con el alcance de quien lee (`condicionDeAlcance`): `leerIngresosAgregadosPorRango`,
-//   `leerEgresosAgregadosPorRango`, `leerIngresosConCodigoPorRango`, `contarIngresosPorRango`, `leerIngresosConDetallePorRango`, `contarCajasPorRango` y `leerCajasPorRango`.
+//   `leerEgresosAgregadosPorRango`, `leerIngresosConCodigoPorRango`, `contarIngresosPorRango`, `leerIngresosConDetallePorRango`, `contarCajasPorRango` y `leerCajasPorRango` (y, de la 033b, los usos de códigos de descuento de R9: `contarUsosDeDescuentoPorRango` y `leerUsosDeDescuentoPorRango`).
 export { type AlcanceDeCajas, alcanceDeCajas, condicionDeAlcance } from './alcance';
 export { CajaModule } from './caja.module';
 export { CajasService } from './cajas.service';
@@ -63,18 +63,22 @@ export {
   type AlcanceDeLectura,
   contarCajasPorRango,
   contarIngresosPorRango,
+  contarUsosDeDescuentoPorRango,
   type FilaDeCajaDelRango,
   type FilaDeCobro,
   type FilaDeEgresoAgregado,
   type FilaDeIngresoAgregado,
   type FilaDeIngresoConCodigo,
+  type FilaDeUsoDeDescuento,
   type FiltrosDeEgresosPorRango,
   type FiltrosDeIngresosPorRango,
+  type FiltrosDeUsosDeDescuento,
   leerCajasPorRango,
   leerEgresosAgregadosPorRango,
   leerIngresosAgregadosPorRango,
   leerIngresosConCodigoPorRango,
   leerIngresosConDetallePorRango,
+  leerUsosDeDescuentoPorRango,
   type RangoDeLectura,
 } from './lecturas-por-rango';
 export { textoParaPdf } from './pdf/texto-pdf';

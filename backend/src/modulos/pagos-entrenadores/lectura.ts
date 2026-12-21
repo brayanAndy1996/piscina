@@ -166,20 +166,42 @@ export async function bloquearPago(tx: TransaccionAcademia, id: string): Promise
   return fila ? { id: fila.id, estado: fila.estado, registradoEn: fechaDeBase(fila.registrado_en) } : null;
 }
 
-/** El listado del administrador (criterio 19): los pagos de la academia con `periodo` entre `desde` y `hasta` (`AAAA-MM`), de todos los entrenadores o del indicado. */
-export async function listarPagos(
-  tx: TransaccionAcademia,
-  filtro: { readonly desde: string; readonly hasta: string; readonly entrenadorId?: string | undefined },
-): Promise<PagoEntrenador[]> {
+/** Los filtros del listado del administrador: el rango de meses `AAAA-MM`, el entrenador y, para los reportes (033), el estado. */
+export interface FiltroDeListadoDePagos {
+  readonly desde: string;
+  readonly hasta: string;
+  readonly entrenadorId?: string | undefined;
+  /** Sin él, los pagos en cualquier estado (la pantalla de la 019); R14 pide solo los `CANCELADO`. */
+  readonly estado?: PagoEntrenador['estado'] | undefined;
+}
+
+function condicionesDelListado(tx: TransaccionAcademia, filtro: FiltroDeListadoDePagos): Fragmento {
   const delEntrenador: Fragmento =
     filtro.entrenadorId === undefined ? vacio : sql`AND p.entrenador_id = ${filtro.entrenadorId}::uuid`;
-  const filas = await tx.cliente.$queryRaw<FilaDePago[]>`
-    ${SELECCION_DEL_PAGO}
-   WHERE p.academia_id = ${tx.academiaId}::uuid
+  const delEstado: Fragmento =
+    filtro.estado === undefined ? vacio : sql`AND p.estado = ${filtro.estado}::estado_pago_entrenador`;
+  return sql`p.academia_id = ${tx.academiaId}::uuid
      AND p.periodo BETWEEN ${`${filtro.desde}-01`}::date AND ${`${filtro.hasta}-01`}::date
      ${delEntrenador}
+     ${delEstado}`;
+}
+
+/**
+ * El listado del administrador (criterio 19): los pagos de la academia con `periodo` entre `desde` y `hasta` (`AAAA-MM`), de todos los entrenadores o del indicado, y, si se pide (el reporte R14 de la 033), solo los de un estado.
+ */
+export async function listarPagos(tx: TransaccionAcademia, filtro: FiltroDeListadoDePagos): Promise<PagoEntrenador[]> {
+  const filas = await tx.cliente.$queryRaw<FilaDePago[]>`
+    ${SELECCION_DEL_PAGO}
+   WHERE ${condicionesDelListado(tx, filtro)}
    ${ORDEN_DE_LOS_PAGOS}`;
   return filas.map(pagoDeFila);
+}
+
+/** Cuántos pagos tendría `listarPagos` con el mismo filtro (para el tope de filas de los reportes, antes de traer el detalle). */
+export async function contarPagos(tx: TransaccionAcademia, filtro: FiltroDeListadoDePagos): Promise<number> {
+  const [fila] = await tx.cliente.$queryRaw<{ cantidad: number }[]>`
+    SELECT count(*)::int AS cantidad FROM pagos_entrenadores p WHERE ${condicionesDelListado(tx, filtro)}`;
+  return fila?.cantidad ?? 0;
 }
 
 /**
