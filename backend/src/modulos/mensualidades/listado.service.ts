@@ -1,11 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type {
-  ConsultaListadoMensualidades,
-  EstadoMensualidad,
-  FilaDelListadoMensualidades,
-  ListadoMensualidades,
-  MensualidadDelListado,
-} from '@aquagestion/contratos';
+import type { ConsultaListadoMensualidades, ListadoMensualidades } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { ErrorNegocio } from '../../comun/errores';
 import { hoyEnLima } from '../../comun/fechas';
@@ -13,26 +7,12 @@ import { MENSAJE_SOLICITUD_INVALIDA } from '../../comun/validacion';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { elegirMensualidades } from './dominio/mensualidad-elegida';
+import { armarListado } from './armar-listado';
 import { mesAnterior, mesDeTexto, mesSiguiente } from './dominio/ventana';
-import {
-  agruparPorMes,
-  claveDelMes,
-  type FilaDeMatricula,
-  indiceDelMes,
-  leerMensualidadesParaEstado,
-} from './lectura-de-estado';
+import { claveDelMes, indiceDelMes, leerMensualidadesParaEstado } from './lectura-de-estado';
 
 /** Como mucho estas filas por respuesta (DT-14); `hayMas` avisa si había más. */
 export const MAXIMO_DE_FILAS_DEL_LISTADO = 500;
-
-const COMPARADOR = new Intl.Collator('es');
-
-interface Candidato {
-  readonly fila: FilaDelListadoMensualidades;
-  readonly planId: string;
-  readonly claseIds: readonly string[];
-}
 
 const clave = claveDelMes;
 
@@ -73,75 +53,20 @@ export class ListadoDeMensualidadesService {
         esElMesEnCurso ? [anterior, pedido, siguiente] : [anterior, pedido],
         consulta.alumnoId?.toLowerCase() ?? null,
       );
-      const porAlumno = agruparPorMes(filas);
-
-      const candidatos: (Candidato & { estado: EstadoMensualidad })[] = [];
-      for (const [alumnoId, meses] of porAlumno) {
-        const {
-          estado,
-          actual,
-          siguiente: delSiguiente,
-        } = elegirMensualidades({
-          hoy,
-          mes: clave(pedido),
-          diasPorVencer: configuracion.diasPorVencer,
-          meses,
-        });
-        if (estado === null || actual === null) continue;
-        candidatos.push({
-          estado,
-          planId: actual.plan_id,
-          claseIds: actual.clases.map((clase) => clase.id),
-          fila: {
-            alumnoId,
-            nombres: actual.nombres,
-            apellidos: actual.apellidos,
-            nivel: actual.nivel,
-            estado,
-            mensualidad: aMensualidad(actual),
-            siguiente: delSiguiente === null ? null : { mes: delSiguiente.mes, estado: delSiguiente.estado },
-          },
-        });
-      }
-
-      // Los filtros de plan, clase y nivel (por la mensualidad de la fila y por el nivel del alumno); los totales los cuentan antes del filtro de estado.
-      const planId = consulta.planId?.toLowerCase();
-      const claseId = consulta.claseId?.toLowerCase();
-      const conFiltros = candidatos.filter(
-        (candidato) =>
-          (planId === undefined || candidato.planId === planId) &&
-          (claseId === undefined || candidato.claseIds.includes(claseId)) &&
-          (consulta.nivel === undefined || candidato.fila.nivel === consulta.nivel),
-      );
-      const totales = { AL_DIA: 0, POR_VENCER: 0, VENCIDO: 0, PENDIENTE_VERIFICACION: 0 };
-      for (const candidato of conFiltros) totales[candidato.estado] += 1;
-
-      const mostradas = conFiltros
-        .filter((candidato) => consulta.estado === undefined || candidato.estado === consulta.estado)
-        .map((candidato) => candidato.fila)
-        .sort(
-          (a, b) =>
-            COMPARADOR.compare(a.apellidos, b.apellidos) ||
-            COMPARADOR.compare(a.nombres, b.nombres) ||
-            (a.alumnoId < b.alumnoId ? -1 : a.alumnoId > b.alumnoId ? 1 : 0),
-        );
+      const armado = armarListado({
+        filas,
+        hoy,
+        mes: clave(pedido),
+        diasPorVencer: configuracion.diasPorVencer,
+        filtros: { estado: consulta.estado, planId: consulta.planId, claseId: consulta.claseId, nivel: consulta.nivel },
+      });
       return {
         mes: clave(pedido),
         hoy,
-        totales,
-        alumnos: mostradas.slice(0, MAXIMO_DE_FILAS_DEL_LISTADO),
-        hayMas: mostradas.length > MAXIMO_DE_FILAS_DEL_LISTADO,
+        totales: { ...armado.totales },
+        alumnos: armado.alumnos.slice(0, MAXIMO_DE_FILAS_DEL_LISTADO).map(({ fila }) => fila),
+        hayMas: armado.alumnos.length > MAXIMO_DE_FILAS_DEL_LISTADO,
       };
     });
   }
-}
-
-function aMensualidad(fila: FilaDeMatricula): MensualidadDelListado {
-  return {
-    mes: clave({ anio: fila.anio, mes: fila.mes }),
-    plan: { id: fila.plan_id, nombre: fila.plan_nombre },
-    clases: fila.clases,
-    clasesUsadas: fila.clases_usadas,
-    clasesTotales: fila.clases_totales,
-  };
 }

@@ -105,10 +105,25 @@ export class ConsultaDeAsistenciaService {
   }
 
   private mesPedido(mes: string | undefined): MesPedido {
-    const { anio, mes: numeroDeMes } = mes === undefined ? anioYMesEnLima(this.reloj.ahora()) : partesDelMes(mes);
-    const texto = `${String(anio).padStart(4, '0')}-${String(numeroDeMes).padStart(2, '0')}`;
-    return { anio, mes: numeroDeMes, texto, desde: `${texto}-01` };
+    return pedidoDelMes(mes === undefined ? anioYMesEnLima(this.reloj.ahora()) : partesDelMes(mes));
   }
+}
+
+function pedidoDelMes({ anio, mes }: { anio: number; mes: number }): MesPedido {
+  const texto = `${String(anio).padStart(4, '0')}-${String(mes).padStart(2, '0')}`;
+  return { anio, mes, texto, desde: `${texto}-01` };
+}
+
+/**
+ * La asistencia de un alumno ya comprobado en un mes `AAAA-MM`, dentro de la transacción de quien llama (la 034 la reutiliza en R5, DT-8): exactamente el cuerpo de `delMes` de
+ * la 009b, de modo que R5, la ficha y el panel del alumno no puedan separarse (criterio 20). No comprueba al alumno: quien llama ya lo hizo en la misma transacción.
+ */
+export function leerAsistenciaDelMes(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  mes: string,
+): Promise<AsistenciaDelMes> {
+  return leerDelMes(tx, alumnoId, pedidoDelMes(partesDelMes(mes)));
 }
 
 interface MesPedido {

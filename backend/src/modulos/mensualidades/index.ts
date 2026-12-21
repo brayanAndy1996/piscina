@@ -27,6 +27,14 @@ export { estadoDeMensualidad, type EntradaDeEstado } from './dominio/estado';
 // Las lecturas del estado de la mensualidad que reutiliza el dashboard (032, DT-4), las mismas del listado de 010b y del panel del alumno:
 //   leerMensualidadesParaEstado(tx, meses, alumnoId), agruparPorMes(filas)  la lectura de las matrículas pagadas o en verificación y su agrupación por alumno y mes.
 //   elegirMensualidades(entrada)  la mensualidad y el estado de un alumno en un mes (pura).
+//   armarListado(entrada)  el listado completo (estados, filtros, totales y orden) sin cortar: el listado de 010b corta en 500 y R7 de la 034 en 5 000 (pura).
 //   mesDeTexto, mesAnterior, mesSiguiente, primerDiaDelMes, ultimoDiaDelMes  el calendario de meses (`AAAA-MM`).
 export { elegirMensualidades, type MensualidadDeUnMes as MensualidadElegible } from './dominio/mensualidad-elegida';
+export {
+  armarListado,
+  type EntradaDeArmarListado,
+  type FilaArmada,
+  type FiltrosDelListado,
+  type ListadoArmado,
+} from './armar-listado';
 export { agruparPorMes, leerMensualidadesParaEstado, type FilaDeMatricula } from './lectura-de-estado';
