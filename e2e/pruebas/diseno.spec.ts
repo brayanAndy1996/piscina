@@ -1036,6 +1036,8 @@ const PANTALLAS_DE_RECEPCION: readonly PantallaDeRecepcion[] = [
   { nombre: 'pagos por verificar', ruta: () => '/panel/pagos', roles: ROLES_DE_RECEPCION },
   { nombre: 'ticket', ruta: (d) => `/panel/pagos/${d.pagoId}/ticket`, roles: ROLES_DE_RECEPCION },
   { nombre: 'solicitudes', ruta: () => '/panel/solicitudes', roles: ROLES_DE_RECEPCION },
+  // Reportes de dinero (033a): el administrador y la secretaria, con su alcance.
+  { nombre: 'reportes', ruta: () => '/panel/reportes', roles: ROLES_DE_RECEPCION },
 ];
 
 interface DialogoDeRecepcion {
