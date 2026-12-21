@@ -65,28 +65,28 @@ Cada tarea indica su rol y los criterios de aceptación que cubre. Las pruebas p
 
 ## Entrega 033b: R8, R9 y R14
 
-- [ ] T14 · test-writer · Pruebas protegidas: quién ve `pagos-yape-transferencia`, `descuentos` y `pagos-entrenadores` y sus
+- [x] T14 · test-writer · Pruebas protegidas: quién ve `pagos-yape-transferencia`, `descuentos` y `pagos-entrenadores` y sus
       archivos (S en R9 y R14, 403); R8 de la secretaria (pendientes de todos, rechazados solo suyos); A y B con el mismo
       texto de código; RLS con el `academiaId` cambiado; sin datos sensibles (DNI, comprobante, IP) en el JSON y en el Excel.
       (1, 2, 5, 6, 8, 9, 34, 35)
-- [ ] T15 · tester · Confirmar que T14 falla por la razón esperada. (1, 2, 5, 6, 8, 9, 34, 35)
-- [ ] T16 · backend · Contratos, servicios y funciones de documento de R8, R9 y R14; exportaciones desde `pagos`,
+- [x] T15 · tester · Confirmar que T14 falla por la razón esperada. (1, 2, 5, 6, 8, 9, 34, 35)
+- [x] T16 · backend · Contratos, servicios y funciones de documento de R8, R9 y R14; exportaciones desde `pagos`,
       `descuentos` y `pagos-entrenadores`. Hacer pasar T14. (8, 27 a 31, 34)
-- [ ] T17 · backend · Pruebas de integración obligatorias: bordes de Lima en el envío, 201 pendientes contra la bandeja y el
+- [x] T17 · backend · Pruebas de integración obligatorias: bordes de Lima en el envío, 201 pendientes contra la bandeja y el
       dashboard, R9 contra R1 y contra `GET /api/descuentos`, R14 contra `GET /api/pagos-entrenadores` y sin anulados, rango
       de meses. (10, 27 a 31)
-- [ ] T18 · frontend · Filtros y resultados de R8, R9 y R14 en la misma pantalla; S no ve R9 ni R14. (41 a 44)
-- [ ] T19 · adversarial · Ataque a los criterios críticos de 033b: rechazados de otra persona para la secretaria, R9 y R14
+- [x] T18 · frontend · Filtros y resultados de R8, R9 y R14 en la misma pantalla; S no ve R9 ni R14. (41 a 44)
+- [x] T19 · adversarial · Ataque a los criterios críticos de 033b: rechazados de otra persona para la secretaria, R9 y R14
       para quien no es administrador, códigos con el mismo texto en dos academias, datos del comprobante en los archivos.
       Hasta 3 rondas; registro en `rondas.md`. (1, 2, 5, 6, 8, 9, 34, 35)
-- [ ] T20 · revisor y tester, a la vez · Revisión y suite completa, lint y tipos. (todos los de 033b)
-- [ ] T21 · documentador · Guía de uso de R8, R9 y R14, notas en `specs/backlog.md` y tareas marcadas. (45)
+- [x] T20 · revisor y tester, a la vez · Revisión y suite completa, lint y tipos. (todos los de 033b)
+- [x] T21 · documentador · Guía de uso de R8, R9 y R14, notas en `specs/backlog.md` y tareas marcadas. (45)
 
 ## Solo ruta crítica
 
 - [x] 033a: pruebas escritas por test-writer y confirmadas en rojo
 - [x] 033a: pruebas en verde tras la implementación
 - [x] 033a: ataque adversarial sin fallas abiertas
-- [ ] 033b: pruebas escritas por test-writer y confirmadas en rojo
-- [ ] 033b: pruebas en verde tras la implementación
-- [ ] 033b: ataque adversarial sin fallas abiertas
+- [x] 033b: pruebas escritas por test-writer y confirmadas en rojo
+- [x] 033b: pruebas en verde tras la implementación
+- [x] 033b: ataque adversarial sin fallas abiertas

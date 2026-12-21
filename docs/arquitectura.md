@@ -660,7 +660,7 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Aplicar, quitar y validar** (criterios 14 a 23; DT-8, DT-9, DT-12 a DT-14 y DT-16). `exigirDescuento` valida y bloquea; su 409 `DESCUENTO_NO_APLICABLE` trae `detalles.motivo`, con este orden de motivos: `NO_EXISTE`, `NO_VIGENTE`, `NO_APLICA_AL_PLAN`, `AGOTADO` y `LIMITE_DEL_ALUMNO`. `cotizarDescuento` valida sin bloquear ni escribir, y `escribirDescuentoAplicado` escribe las tres columnas a la vez. Lo usan el envío público y el del mes siguiente (`inscripciones/inscripciones.service.ts`), la renovación (`mensualidades/nucleo.ts` y `renovacion.service.ts`) y recepción, con `PUT` y `DELETE /api/solicitudes/{id}/descuento` (`pagos/descuento-solicitud.service.ts`). Al volver a pagar tras un rechazo, `exigirUsoAlVolverAPagar` pide otra vez el uso, con el código bloqueado. Con un pago abierto, la API no cambia el descuento (DT-16).
   - **Gestión y auditoría** (criterios 3 a 10; DT-10, DT-11 y DT-15). `/api/descuentos` lo usa solo quien tiene `CREAR_CODIGOS_DESCUENTO`, que es el administrador. La lista trae como mucho 500 códigos, con `hayMas`, y calcula el estado (**Vigente**, **Programado**, **Vencido**, **Agotado** o **Inactivo**) al leer, con el día de Lima. La auditoría registra `DESCUENTO_CREADO` y `DESCUENTO_ACTUALIZADO` (entidad `descuento`), y `MATRICULA_DESCUENTO_APLICADO` y `MATRICULA_DESCUENTO_QUITADO` (entidad `matricula`). `/descuentos` está en `PREFIJOS_SIN_HEAD`.
   - **Contratos, web, semilla y E2E** (criterios 32 a 37; DT-20). `packages/contratos/src/descuentos.ts` trae `normalizarCodigoDescuento` (quita espacios y guiones, y pasa las letras a mayúsculas) y `descuentoAplicadoSchema`. La web tiene `/panel/descuentos`, el campo del código y las líneas del descuento en el formulario de inscripción, las líneas en el seguimiento, y «Aplicar un código» y «Quitar el código» en recepción. La semilla de `delfines` trae `BIENVENIDA10` y `VERANO20` (`backend/prisma/seed.ts`). `e2e/pruebas/descuentos.spec.ts` siembra sus datos por SQL (`e2e/utilidades/sembrar-descuentos.ts`), sin depender de la semilla.
-  - **Lo que todavía no trae.** Los códigos en clases particulares (no los llevan: DR-7 de 015, confirmado en la 016) y en el enlace de seguimiento; el reporte R9 y el filtro por código de los reportes (Fase 3, DR-11); el borrado de códigos (DR-8) y la beca completa de S/ 0 (DR-2); y el desglose del IGV del descuento, con la facturación (D-09). La deuda de la 015 está en `specs/backlog.md`, en la nota de la 015: B-1 a B-3, M-1, M-2 y M-5, y el tamaño del paquete de la web.
+  - **Lo que todavía no trae.** Los códigos en clases particulares (no los llevan: DR-7 de 015, confirmado en la 016) y en el enlace de seguimiento; el reporte R9 y el filtro por código de los reportes (Fase 3, DR-11; lo trae la 033b); el borrado de códigos (DR-8) y la beca completa de S/ 0 (DR-2); y el desglose del IGV del descuento, con la facturación (D-09). La deuda de la 015 está en `specs/backlog.md`, en la nota de la 015: B-1 a B-3, M-1, M-2 y M-5, y el tamaño del paquete de la web.
 
 - **Lo que construye la historia 016** (clases particulares, en dos entregas de `specs/016-clases-particulares/spec.md`: la 016a, con los criterios 1 a 28, 37 a 39 y 41 y la parte [016a] de 42 y 43; y la 016b, con los criterios 29 a 36 y 40 y la parte [016b] de 37, 42 y 43, que se describe en las viñetas [016b] de abajo). La 016a tiene una migración, `20261201120000_clases_particulares`, que crea el tipo `estado_clase_particular`, la tabla `clases_particulares` y los cambios de `pagos`. El módulo nuevo es `backend/src/modulos/clases-particulares/` (`clases-particulares.module.ts`, registrado en `app.module.ts`): `clases-particulares.controller.ts` (`/api/clases-particulares`), `gestion.service.ts` (alta, edición, autorización, reprogramación y cancelación), `cobro.service.ts` (el cobro en efectivo), `comprobante.service.ts` (el comprobante de Yape o transferencia), `lectura.ts` (la lista del administrador y «Por cobrar»), `disponibilidad.ts` (el choque del entrenador), `errores.ts`, `dominio/` (horario, choque y transiciones, sin base de datos) e `index.ts`, que es el contrato público para las historias siguientes. Los contratos están en `packages/contratos/src/clases-particulares.ts`; la web, en `frontend/src/modulos/clases-particulares/`, y el cobro, la bandeja y el ticket, en `frontend/src/modulos/pagos/`.
   - **Tabla `clases_particulares`, transiciones y RLS** (criterios 1 y 2; DT-1 y DT-34). Llaves compuestas a `academias`, `alumnos` (la persona) y `usuarios` (el entrenador, y quién la creó, autorizó y canceló), sin cascada. Los `CHECK` no dependen del reloj: precio de soles enteros de 1 a 99 999, con IGV incluido; duración de 30 a 120 minutos en pasos de 15; inicio de 08:00 a 19:30 en pasos de 15, con fin a más tardar a las 20:00 (RN-09); y la coherencia del estado con la autorización y la cancelación, que lleva un motivo de 3 a 200 caracteres. El trigger `clases_particulares_transiciones` (`BEFORE UPDATE`, por fila) solo deja `CREADA → AUTORIZADA | CANCELADA`, `AUTORIZADA → PAGADA | CANCELADA` y `PAGADA → REALIZADA`, además de quedarse en el mismo estado (la reprogramación); una `REALIZADA` o `CANCELADA` no cambia nunca; la persona y el precio solo cambian mientras está `CREADA`, y quién autorizó y cuándo no cambia una vez escritos. La RLS está activada y forzada, sin política de `DELETE`: una clase se cancela, no se borra. `aquagestion_app` tiene `SELECT` e `INSERT`, y `UPDATE` solo de los campos que cambian (nunca la academia, quién la creó, cuándo ni la clave de idempotencia), en `PRIVILEGIOS_APP` (`backend/src/infraestructura/prisma/privilegios-app.ts`) y en `scripts/lib/rol-app.mjs`.
@@ -1826,15 +1826,17 @@ aislamiento entre academias y datos personales); el resto tiene pruebas obligato
   `IngresosPorMetodo` duplicado (caja y contratos), «ahora» tomado antes de la transacción (observación de la ronda 1), la falta de
   «Reintentar» tras un 401 o un 403 (aceptada) y una lectura de mensualidades más amplia de lo que necesita el conteo.
 
-## Lo que construye la historia 033a (reportes de dinero y exportación)
+## Lo que construye la historia 033 (reportes de dinero y exportación)
 
-Sale de `specs/033-reportes-dinero/spec.md` (criterios 1 a 7, 9 a 26, 32 a 40 y 41 a 45 para R1, R2 y R3) y de `plan.md`
-(DT-1 a DT-22). Es la primera de las dos entregas de la 033: la 033b suma R8, R9 y R14 sobre la misma base. Solo lee: no
-tiene migraciones, tablas ni políticas nuevas. La única dependencia nueva es `exceljs`, en `backend/`. La ruta crítica está
-en los criterios 1 a 7, 21, 23, 25 y 34 a 38 (permisos, aislamiento, datos personales, cuadre con la caja y archivos).
+Sale de `specs/033-reportes-dinero/spec.md` (033a: criterios 1 a 7, 9 a 26, 32 a 40 y 41 a 45 para R1, R2 y R3; 033b:
+criterios 8, 27 a 31 y 41 a 45 para R8, R9 y R14) y de `plan.md` (DT-1 a DT-27). Son sus dos entregas: la 033a, la base de
+exportación y R1 a R3, y la 033b, R8, R9 y R14 sobre esa misma base. Solo leen: ninguna tiene migraciones, tablas ni políticas
+nuevas. La única dependencia nueva es `exceljs`, en `backend/`. La ruta crítica está en los criterios 1 a 9, 21, 23, 25, 34 a
+38 y 40 (permisos, aislamiento, datos personales, cuadre con la caja y archivos).
 
-- **Módulo** (`backend/src/modulos/reportes/`). `reportes.controller.ts` (`@Controller('reportes')`) tiene `opciones`,
-  `ingresos`, `ingresos-diarios` y `cierres-caja`, y para cada una `/xlsx` y `/pdf`. `acceso.ts` decide en este orden: el
+- **Módulo** (`backend/src/modulos/reportes/`). `reportes.controller.ts` (`@Controller('reportes')`) tiene `opciones` y las
+  seis rutas de reporte (`ingresos`, `ingresos-diarios`, `cierres-caja`, `pagos-yape-transferencia`, `descuentos` y
+  `pagos-entrenadores`), y para cada una `/xlsx` y `/pdf`. `acceso.ts` decide en este orden: el
   alcance de `alcanceDeCajas(rol)` (no el nombre del rol), los parámetros con el esquema estricto, el `personaId` propio con
   `SU_CAJA` y el rango con el reloj de Lima. `etiquetas.ts` lee en la misma transacción los nombres de los filtros.
   `reportes.service.ts` lee cada reporte en una sola transacción `conAcademia` con `RepeatableRead`, sin bloqueos ni
@@ -1843,10 +1845,29 @@ en los criterios 1 a 7, 21, 23, 25 y 34 a 38 (permisos, aislamiento, datos perso
 - **Lecturas de caja** (`backend/src/modulos/caja/lecturas-por-rango.ts`, DT-3). Ingresos agregados y con detalle, egresos y
   cajas del rango con su cierre vigente. Usan `condicionDeAlcance`, la misma función del historial y del resumen del día, que
   no cambian.
+- **Lecturas de R8, R9 y R14** (033b; DT-23 a DT-25, y DT-3 para las de caja). Cada módulo dueño de sus tablas da su lectura,
+  exportada desde su `index.ts`, y el reporte la llama dentro de su transacción: R8, con `contarPagosPorVerificarPorRango` y
+  `leerPagosPorVerificarPorRango` (`pagos/lectura-por-rango.ts`); R9, con `contarUsosDeDescuentoPorRango` y
+  `leerUsosDeDescuentoPorRango` (`caja/lecturas-por-rango.ts`, la base de R2 con los ingresos de pagos confirmados que llevan
+  código); R14, con `listarPagos` y `contarPagos` (`pagos-entrenadores/lectura.ts`). `listarPagos` de la 019 gana un `estado`
+  opcional: sin él, su consulta no cambia.
+- **Dominio y documentos de la 033b.** `dominio/pagos-yape.ts`, `dominio/descuentos.ts` y `dominio/pagos-entrenadores.ts`
+  arman los totales con `Decimal`. `exportacion/documentos.ts` tiene una función de documento por reporte
+  (`documentoDePagosYapeTransferencia`, `documentoDeUsoDeDescuentos` y `documentoDePagosAEntrenadores`), que usan por igual el
+  JSON, el Excel y el PDF. R8 es la excepción de cajas para la secretaria: con `SU_CAJA` trae todos los pendientes de la
+  academia y solo los `RECHAZADO` cuyo `verificado_por` es quien lee (criterio 8). R9 y R14 exigen `TODO` en `acceso.ts`, así
+  que a la secretaria le dan 403.
+- **Instantes de Lima** (`backend/src/modulos/reportes/dominio/instantes.ts`, criterios 11 y 27). `instantesDelRangoEnLima`
+  devuelve el inicio y el fin exclusivo de un rango de días en America/Lima, y R8 filtra `registrado_en` con ese rango: un
+  envío del 31/12 a las 23:59 de Lima es del 31. `fechaYHoraAIso` pasa un instante de la base a ISO 8601. Nada depende de la
+  zona del proceso ni de la base.
+- **Contratos de la 033b** (`packages/contratos/src/reportes.ts`): `consultaPagosYapeTransferenciaSchema` y
+  `respuestaPagosYapeTransferenciaSchema`, `consultaDescuentosSchema` y `respuestaUsoDeDescuentosSchema` (la de R9; la de la 015
+  es `respuestaDescuentosSchema`, DT-23), y `consultaPagosEntrenadoresSchema` y `respuestaPagosEntrenadoresSchema`.
 - **Base de exportación** (`backend/src/modulos/reportes/exportacion/`):
   - `documento.ts`: el modelo neutro `DocumentoDeReporte` (título, filtros en palabras, periodo, hojas con columnas, filas y
     fila de total) y los tokens `GENERADOR_EXCEL_REPORTE` y `GENERADOR_PDF_REPORTE`.
-  - `documentos.ts`: la función de documento de R1, R2 y R3. Es pura: convierte la respuesta ya validada del JSON, la misma
+  - `documentos.ts`: la función de documento de R1, R2 y R3 (033a) y de R8, R9 y R14 (033b). Es pura: convierte la respuesta ya validada del JSON, la misma
     que ve la pantalla, en el documento. Por eso el Excel y el PDF dicen lo mismo que el JSON.
   - `excel.ts` (`exceljs`, con `writeBuffer`) y `pdf.ts` (`pdfkit`, A4 horizontal, por tramos): los dos generadores. Los
     montos llegan como texto de dos decimales y el Excel los escribe como número con formato `"S/ "#,##0.00`.
@@ -1866,16 +1887,21 @@ en los criterios 1 a 7, 21, 23, 25 y 34 a 38 (permisos, aislamiento, datos perso
   memoria. Las pruebas leen solo los que genera el propio sistema.
 - **Web** (criterios 41 a 44; `frontend/src/modulos/reportes/`). La ruta `/panel/reportes`, con la opción «Reportes» del menú
   para `VER_REPORTES_FINANCIEROS`, pide `opciones`, muestra el selector y los filtros de cada reporte, y descarga con los
-  filtros que se ven. Ante un 401 o un 403 no queda ninguna cifra a la vista. La secretaria ve el aviso «Ves solo tus cajas»
-  y no el filtro de persona.
+  filtros que se ven. Ante un 401 o un 403 no queda ninguna cifra a la vista. La secretaria ve el aviso «Ves solo tus cajas.» en R1 a R3 y, en
+  R8, «Ves todos los pagos pendientes de verificar y solo los rechazados por ti.»; no ve el filtro de persona, R9 ni R14. El
+  catálogo (`catalogo.ts`) tiene los seis reportes, y las opciones que da la API deciden cuáles salen.
 - **Pruebas.** Unitarias: `backend/src/modulos/reportes/dominio/dominio-reportes.test.ts` y
   `backend/src/modulos/reportes/exportacion/` (`documentos.test.ts` y `generadores.test.ts`). Integración contra PostgreSQL
-  real: `backend/test/integracion/reportes/`. Web: `frontend/src/modulos/reportes/Reportes.test.tsx`.
-- **Fuera de esta entrega.** R8, R9 y R14 (033b); R4 a R7, R10, R11, R13 y R15 (034 y 035); la auditoría de las consultas
+  real: `backend/test/integracion/reportes/`. Web: `frontend/src/modulos/reportes/Reportes.test.tsx`. De la 033b:
+  `backend/src/modulos/reportes/dominio/dominio-reportes-033b.test.ts`, `backend/src/modulos/reportes/exportacion/documentos-033b.test.ts`,
+  `packages/contratos/src/reportes.test.ts` y los `*-033b.test.ts` de `backend/test/integracion/reportes/`, con su sembrado en
+  `backend/test/utilidades/reportes-033b.ts`.
+- **Fuera de esta entrega.** R4 a R7, R10, R11, R13 y R15 (034 y 035); la auditoría de las consultas
   (P5).
-- **Deuda** (notas de la 033a en `specs/backlog.md`): el Excel no cede el bucle de eventos, `atenderDescarga` repite la
-  descarga del PDF del cierre, hay duplicaciones menores y código de la 033b adelantado, y falta decidir el corte de las
-  cajas que cerró la secretaria (criterio 30 de la 030, pendiente de consultar con Bryan).
+- **Deuda** (notas de la 033a y de la 033b en `specs/backlog.md`): el Excel no cede el bucle de eventos, `atenderDescarga`
+  repite la descarga del PDF del cierre, hay duplicaciones menores, y falta decidir el corte de las cajas que cerró la
+  secretaria (criterio 30 de la 030, pendiente de consultar con Bryan). De la 033b, las columnas «Desde la caja» y «Externo»
+  de «Por entrenador» salen vacías por fila (DT-27).
 
 ## Estructura de carpetas
 

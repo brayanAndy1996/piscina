@@ -1195,7 +1195,7 @@ npm ci</code></pre>
     <tr><td>Registrar un ajuste sobre una caja cerrada (solo administrador)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Reportes de caja e historial (<a href="#historial-cajas">Historial de caja</a>)</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo su caja)</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver las cajas de un día y sus totales (<a href="#cajas-del-dia">Cajas del día</a>)</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo las suyas)</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Ver los reportes de dinero (<a href="#reportes">Reportes</a>)</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo su caja)</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver los reportes de dinero (<a href="#reportes">Reportes</a>)</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo su caja; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados)</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Cobrar una clase particular (<a href="#clases-particulares">Clases particulares</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Autorizar clases particulares</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar asistencia (<a href="#asistencia">Asistencia</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1292,7 +1292,7 @@ npm ci</code></pre>
     <tr><td>Mis pagos</td><td>Ver lo que la academia te pagó: periodo, fecha, concepto y monto.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
-    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#reportes">Reportes</a></td></tr>
+    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, el uso de descuentos y los pagos a entrenadores. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados)</td><td><a href="#reportes">Reportes</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes) y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
@@ -1305,7 +1305,7 @@ npm ci</code></pre>
   <h3>Qué opciones ves según el rol</h3>
   <ul>
     <li><span class="rol admin">Administrador</span>: todas las opciones, salvo las personales: «Mi carnet», «Mi asistencia», «Mi nivel», «Mi horario» y «Mis pagos».</li>
-    <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Cambios de nivel, Asistencia, Nueva inscripción, Caja, Historial de caja, Cajas del día, Reportes (solo su caja) y Restablecer contraseña.</li>
+    <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Cambios de nivel, Asistencia, Nueva inscripción, Caja, Historial de caja, Cajas del día, Reportes (solo su caja; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados) y Restablecer contraseña.</li>
     <li><span class="rol entrenador">Entrenador</span>: Mi horario y Mis pagos.</li>
     <li><span class="rol alumno">Alumno / apoderado</span>: Mi carnet, Mi asistencia y Mi nivel. En el inicio, además, su panel de consulta (datos, mensualidad, clases recuperables, progreso, fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>).</li>
   </ul>
@@ -3081,10 +3081,10 @@ npm ci</code></pre>
 
 <section class="modulo" id="reportes">
   <h2><span class="icono">📊</span> Reportes</h2>
-  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro y cómo cerró cada caja. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia</span> <span class="rol secretaria">Secretaria: solo su caja</span></div>
+  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se descontó con códigos y cuánto se pagó a los entrenadores. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados)</span></div>
 
-  <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos.</p></div>
+  <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos.</p></div>
 
   <h3>Qué reportes hay</h3>
   <div class="tabla-envoltura"><table class="tabla">
@@ -3092,13 +3092,16 @@ npm ci</code></pre>
     <tr><td><strong>Ingresos y finanzas</strong></td><td>Cuánto entró por día, por semana y por mes, por método (efectivo, Yape o transferencia) y por concepto. También los descuentos otorgados con código, los egresos (lo que salió de la caja) y el neto: ingresos menos egresos.</td></tr>
     <tr><td><strong>Ingresos diarios</strong></td><td>Cada cobro del periodo, con su fecha, su hora, la persona cuya caja lo recibió, el concepto, el método, el alumno, el plan, el mes, el número de operación y el detalle. Al final, el total de cada día.</td></tr>
     <tr><td><strong>Cierres de caja</strong></td><td>Una fila por caja: quién la abrió y con cuánto, lo que entró y lo que salió, lo que se esperaba en efectivo, Yape y transferencia, lo que se contó al cerrar y la diferencia.</td></tr>
+    <tr><td><strong>Pagos por Yape y transferencia</strong></td><td>Los pagos que todavía no están confirmados: los pendientes de verificar y los rechazados, con la fecha de envío, el monto, el número de operación y, si fue rechazado, quién lo rechazó y el motivo. Los pagos confirmados no salen aquí: están en «Ingresos y finanzas».</td></tr>
+    <tr><td><strong>Uso de descuentos</strong></td><td>Cuánto se descontó con cada código y cada vez que se usó: el total sin descuento, lo descontado y lo cobrado. Solo lo ve el administrador.</td></tr>
+    <tr><td><strong>Pagos a entrenadores</strong></td><td>Los pagos ya cancelados a los entrenadores, por mes de trabajo, con su origen (desde la caja o externo) y su monto. Los anulados no salen. Solo lo ve el administrador.</td></tr>
   </table></div>
 
   <h3>Ver un reporte</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Reportes</span>.</li>
-    <li>En el selector <strong>Reporte</strong>, elige uno: «Ingresos y finanzas», «Ingresos diarios» o «Cierres de caja».</li>
-    <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los otros dos, desde el día 1 del mes hasta hoy.</li>
+    <li>En el selector <strong>Reporte</strong>, elige uno: «Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» o «Pagos a entrenadores». Los dos últimos solo salen si eres administrador.</li>
+    <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los demás reportes, desde el día 1 del mes hasta hoy. «Pagos a entrenadores» usa meses (<strong>Desde el mes</strong> y <strong>Hasta el mes</strong>): si los dejas vacíos, muestra el mes de hoy.</li>
     <li>Elige los filtros que quieras (mira la tabla de <a href="#reportes-filtros">Los filtros</a>).</li>
     <li>Haz clic en <kbd>Ver reporte</kbd>. Arriba salen los totales y, debajo, las tablas.</li>
   </ol>
@@ -3145,20 +3148,46 @@ npm ci</code></pre>
     <li>En la columna <strong>Cierre</strong> sale cuándo se cerró la caja y, si la cerró otra persona (el administrador, por ejemplo), «por» su nombre. Un cierre hecho después del día de la caja lleva la etiqueta <strong>Tardío</strong>.</li>
   </ul>
 
+  <h3>Pagos por Yape y transferencia</h3>
+  <ul>
+    <li>Arriba están los totales: cuántos pagos hay pendientes de verificar y cuánto suman, y lo mismo con los rechazados.</li>
+    <li>Debajo, cada pago con la fecha en que se envió, el método, el estado, el monto, el alumno o cliente, el concepto, el mes, el número de operación y la fecha de la operación. Si fue rechazado, también salen quién lo rechazó, cuándo y el motivo.</li>
+    <li>Un pago entra según el día en que se envió (hora de Lima). El filtro <strong>Estado del pago</strong> muestra solo los pendientes, solo los rechazados o los dos (por omisión).</li>
+  </ul>
+  <div class="consejo"><p>Los pagos en efectivo y los ya confirmados no salen aquí: los confirmados están en «Ingresos y finanzas» y en «Ingresos diarios».</p></div>
+
+  <h3>Uso de descuentos</h3>
+  <ul>
+    <li>Arriba están los totales del periodo: cuántos usos hubo, el total sin descuento, lo descontado y lo cobrado.</li>
+    <li>Luego sale una fila por código, con su tipo, su valor, cuántas veces se usó y los tres montos. Debajo, cada uso: la fecha, el alumno, el plan, el mes, el método y los montos.</li>
+    <li>Un uso es un cobro ya confirmado que llevó un código, en el día de la caja en la que entró. Una matrícula reservada o con el pago todavía en verificación no cuenta. Con el filtro <strong>Código de descuento</strong> ves solo ese código.</li>
+  </ul>
+
+  <h3>Pagos a entrenadores</h3>
+  <ul>
+    <li>Arriba están los totales del periodo: cuántos pagos hubo, el total pagado, cuánto salió de la caja («Desde caja») y cuánto fue externo.</li>
+    <li>Después, el total de cada entrenador, y debajo, cada pago: el periodo (el mes de trabajo que se paga), la fecha del pago, el concepto, el origen, el monto, la fecha de la caja si salió de caja, y quién lo registró.</li>
+    <li>Con <strong>Desde el mes</strong> y <strong>Hasta el mes</strong> eliges el rango de meses, y con <strong>Entrenador</strong>, los pagos de una persona. Los anulados no salen: siguen en la pantalla de <a href="#pagos-entrenadores">Pagos a entrenadores</a>.</li>
+  </ul>
+  <div class="consejo"><p>Un pago de diciembre que se paga desde la caja el 5 de enero sale en el reporte de diciembre, y su salida de caja sale en «Ingresos y finanzas» de enero.</p></div>
+
   <h3 id="reportes-filtros">Los filtros</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Filtro</th><th>En qué reportes</th><th>Qué hace</th></tr>
-    <tr><td><strong>Desde</strong> y <strong>Hasta</strong></td><td>Los tres</td><td>Las fechas que incluye, las dos. «Hasta» no puede ser posterior a hoy.</td></tr>
+    <tr><td><strong>Desde</strong> y <strong>Hasta</strong></td><td>Todos, salvo «Pagos a entrenadores»</td><td>Las fechas que incluye, las dos. «Hasta» no puede ser posterior a hoy.</td></tr>
     <tr><td><strong>Método de pago</strong></td><td>Ingresos y finanzas</td><td>Solo los cobros en efectivo, por Yape o por transferencia.</td></tr>
     <tr><td><strong>Concepto</strong></td><td>Ingresos y finanzas</td><td>Solo ese tipo de movimiento: Inscripción, Mensualidad, Clase particular, Ajuste, Egreso menor o Pago a entrenador.</td></tr>
     <tr><td><strong>Plan</strong></td><td>Ingresos y finanzas</td><td>Solo los cobros de ese plan. Los planes desactivados salen con «(inactivo)».</td></tr>
-    <tr><td><strong>Persona de la caja</strong></td><td>Los tres</td><td>Solo lo ve el administrador. Muestra las cajas de esa persona; si no eliges ninguna, salen todas.</td></tr>
-    <tr><td><strong>Código de descuento</strong></td><td>Ingresos y finanzas</td><td>Solo los cobros que llevaron ese código. El administrador lo elige de una lista; la secretaria lo escribe (de 4 a 20 letras o números). Da igual si escribes en minúsculas o con espacios.</td></tr>
+    <tr><td><strong>Persona de la caja</strong></td><td>Ingresos y finanzas, Ingresos diarios y Cierres de caja</td><td>Solo lo ve el administrador. Muestra las cajas de esa persona; si no eliges ninguna, salen todas.</td></tr>
+    <tr><td><strong>Código de descuento</strong></td><td>Ingresos y finanzas, y Uso de descuentos</td><td>Solo los cobros que llevaron ese código. El administrador lo elige de una lista; la secretaria lo escribe (de 4 a 20 letras o números). Da igual si escribes en minúsculas o con espacios.</td></tr>
+    <tr><td><strong>Desde el mes</strong> y <strong>Hasta el mes</strong></td><td>Pagos a entrenadores</td><td>Los meses que incluye, los dos. Son como mucho 12 meses, contando el primero y el último. «Hasta el mes» no puede ser posterior al mes de hoy.</td></tr>
+    <tr><td><strong>Estado del pago</strong></td><td>Pagos por Yape y transferencia</td><td>Pendientes y rechazados (por omisión), solo los pendientes de verificar o solo los rechazados.</td></tr>
+    <tr><td><strong>Entrenador</strong></td><td>Pagos a entrenadores</td><td>Solo los pagos de ese entrenador. Por omisión, todos.</td></tr>
   </table></div>
 
   <h3 id="reportes-periodo">El periodo: como mucho 12 meses</h3>
-  <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre.</p>
-  <p>«Ingresos diarios» y «Cierres de caja» admiten como máximo 5 000 filas por consulta. Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
+  <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre. En «Pagos a entrenadores», el periodo se cuenta en meses y el límite es el mismo.</p>
+  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta. Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
 
   <h3 id="reportes-descargar">Descargar en Excel o en PDF</h3>
   <ol class="pasos">
@@ -3166,11 +3195,14 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Descargar Excel</kbd> o en <kbd>Descargar PDF</kbd>. Mientras se arma, el botón dice «Preparando el archivo…». No hace falta hacer clic otra vez.</li>
     <li>El archivo se guarda en tu computadora. Su nombre lleva la academia, el reporte y las fechas: por ejemplo, «delfines-ingresos-2026-01-01-al-2026-03-31.xlsx».</li>
   </ol>
-  <p>El archivo trae un encabezado con el nombre de la academia, el reporte, las fechas y los filtros en palabras. Al final, cuándo se generó y quién lo pidió. Si eres secretaria, dice «Solo las cajas de» tu nombre y no repite el filtro de persona.</p>
+  <p>El archivo trae un encabezado con el nombre de la academia, el reporte, las fechas y los filtros en palabras. Al final, cuándo se generó y quién lo pidió. Si eres secretaria, dice «Solo las cajas de» tu nombre y no repite el filtro de persona; en «Pagos por Yape y transferencia», dice «Pendientes de toda la academia y solo los rechazados por» tu nombre.</p>
   <ul>
     <li><strong>Ingresos y finanzas</strong>: las hojas «Resumen», «Por día», «Por semana» y «Por mes».</li>
     <li><strong>Ingresos diarios</strong>: las hojas «Cobros» y «Por día».</li>
     <li><strong>Cierres de caja</strong>: la hoja «Cajas», con una fila por caja y la fila «Total».</li>
+    <li><strong>Pagos por Yape y transferencia</strong>: las hojas «Pagos» y «Totales».</li>
+    <li><strong>Uso de descuentos</strong>: las hojas «Códigos» y «Usos».</li>
+    <li><strong>Pagos a entrenadores</strong>: las hojas «Pagos» y «Por entrenador».</li>
     <li>En Excel, los montos son números con formato de soles y las fechas son fechas. En el PDF, cada página dice «Página N de M» y los títulos de columna se repiten.</li>
   </ul>
   <div class="consejo"><p>El archivo no se guarda en el sistema: cada descarga se arma con los datos de ese momento. Si alguien cobra entre «Ver reporte» y «Descargar», el archivo trae ese cobro y dice a qué hora se generó.</p></div>
@@ -3179,12 +3211,16 @@ npm ci</code></pre>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Acción</th><th>Administrador</th><th>Secretaria</th></tr>
     <tr><td>Ver «Ingresos y finanzas», «Ingresos diarios» y «Cierres de caja»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo su caja)</td></tr>
+    <tr><td>Ver «Pagos por Yape y transferencia»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (todos los pendientes y solo sus rechazados)</td></tr>
+    <tr><td>Ver «Uso de descuentos» y «Pagos a entrenadores»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Filtrar por «Persona de la caja»</td><td class="si">✔</td><td class="no">—</td></tr>
-    <tr><td>Descargar en Excel y en PDF</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo su caja)</td></tr>
+    <tr><td>Descargar en Excel y en PDF</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (lo que ve en pantalla)</td></tr>
   </table></div>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué no veo todas las cajas, si soy secretaria?</summary><div><p>Ves solo las cajas que abriste o cerraste tú, igual que en el historial de caja. Para ver las de otra persona, pídele al administrador el reporte.</p></div></details>
+  <details class="faq"><summary>¿Por qué veo pagos pendientes que no cobré yo?</summary><div><p>Los pagos pendientes de verificar son de toda la academia, porque el administrador y la secretaria los pueden aprobar o rechazar. Los rechazados solo salen si los rechazaste tú.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo «Uso de descuentos» ni «Pagos a entrenadores»?</summary><div><p>Solo los ve el administrador, porque los códigos de descuento y los pagos a entrenadores los maneja él. Pídele el reporte si lo necesitas.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.»?</summary><div><p>Pediste más de 12 meses. Divide el periodo: por ejemplo, de enero a junio y de julio a diciembre.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.»?</summary><div><p>Ese periodo tiene más de 5 000 cobros o cajas. Elige fechas más cortas, por ejemplo un mes, y revisa cada parte por separado.</p></div></details>
   <details class="faq"><summary>¿Por qué dice «Sin datos en el periodo»?</summary><div><p>No hubo movimientos en esas fechas con esos filtros. Revisa las fechas y quita algún filtro.</p></div></details>
@@ -3194,7 +3230,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Qué hago si sale «No se pudo cargar el reporte»?</summary><div><p>Haz clic en <kbd>Reintentar</kbd>. Si vuelve a fallar, revisa que el sistema siga encendido y que tengas conexión.</p></div></details>
   <details class="faq"><summary>¿Por qué no veo el filtro «Persona de la caja»?</summary><div><p>Solo lo ve el administrador. La secretaria siempre ve sus propias cajas.</p></div></details>
 
-  <p>Para las cajas de un día, mira <a href="#cajas-del-dia">Cajas del día</a>; para las de días anteriores, <a href="#historial-cajas">Historial de caja</a>.</p>
+  <p>Para las cajas de un día, mira <a href="#cajas-del-dia">Cajas del día</a>; para las de días anteriores, <a href="#historial-cajas">Historial de caja</a>. Para aprobar o rechazar un pago, mira <a href="#pagos">Verificación de pagos</a>.</p>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -4887,7 +4923,7 @@ npm ci</code></pre>
         <p class="resumen">Lo que el sistema todavía no hace, para que no lo busques.</p>
         <ul class="lista">
           <li>Videos de los alumnos: hoy solo se suben fotos.</li>
-          <li>Más reportes de dinero (pagos por Yape o transferencia, descuentos y pagos a entrenadores), los reportes de asistencia y mensualidades, la asistencia de entrenadores y la auditoría avanzada.</li>
+          <li>Los reportes de asistencia y mensualidades, la asistencia de entrenadores y la auditoría avanzada.</li>
           <li>Aplicación instalable (PWA), QR dinámico y certificados.</li>
           <li>Facturación electrónica SUNAT.</li>
           <li>Avisos por WhatsApp: el sistema no envía mensajes por WhatsApp. Se eliminaron a propósito, y el panel del apoderado los reemplaza. Solo hay un enlace que abre WhatsApp en tu teléfono con un mensaje ya escrito (ver «Pagar con Yape o transferencia»).</li>
