@@ -1,7 +1,12 @@
 import {
   consultaDeCajasSchema,
+  consultaDescuentosSchema,
   consultaIngresosSchema,
+  consultaPagosEntrenadoresSchema,
+  consultaPagosYapeTransferenciaSchema,
+  errorDelRangoDeMesesDeReporte,
   errorDelRangoDeReporte,
+  rangoDeMesesDeReporte,
   rangoDeReporte,
 } from '@aquagestion/contratos';
 import { mensajesPorCampo } from '../caja/campos';
@@ -21,6 +26,10 @@ export interface CamposDeFiltros {
   planId: string;
   personaId: string;
   codigo: string;
+  /** R8: `PENDIENTE_VERIFICACION` o `RECHAZADO`; vacío, los dos. */
+  estado: string;
+  /** R14: el entrenador; vacío, todos. */
+  entrenadorId: string;
 }
 
 export const CAMPOS_VACIOS: CamposDeFiltros = {
@@ -31,6 +40,8 @@ export const CAMPOS_VACIOS: CamposDeFiltros = {
   planId: '',
   personaId: '',
   codigo: '',
+  estado: '',
+  entrenadorId: '',
 };
 
 /** La consulta ya validada, lista para la dirección: solo los parámetros del reporte y solo los que tienen valor. */
@@ -41,10 +52,26 @@ export const CAMPOS_POR_REPORTE: Readonly<Record<ReporteDeLaPantalla, readonly (
   INGRESOS: ['desde', 'hasta', 'metodo', 'concepto', 'planId', 'personaId', 'codigo'],
   INGRESOS_DIARIOS: ['desde', 'hasta', 'personaId'],
   CIERRES_CAJA: ['desde', 'hasta', 'personaId'],
+  PAGOS_YAPE_TRANSFERENCIA: ['desde', 'hasta', 'estado'],
+  DESCUENTOS: ['desde', 'hasta', 'codigo'],
+  PAGOS_ENTRENADORES: ['desde', 'hasta', 'entrenadorId'],
 };
 
-/** Los valores por omisión del criterio 10 a: el mes en curso hasta hoy, o solo hoy en R2. */
+const ESQUEMA_POR_REPORTE = {
+  INGRESOS: consultaIngresosSchema,
+  INGRESOS_DIARIOS: consultaDeCajasSchema,
+  CIERRES_CAJA: consultaDeCajasSchema,
+  PAGOS_YAPE_TRANSFERENCIA: consultaPagosYapeTransferenciaSchema,
+  DESCUENTOS: consultaDescuentosSchema,
+  PAGOS_ENTRENADORES: consultaPagosEntrenadoresSchema,
+} as const;
+
+/** Los valores por omisión del criterio 10 a: el mes en curso hasta hoy, solo hoy en R2 y el mes de hoy en R14 (criterio 10 d). */
 export function camposPorOmision(reporte: ReporteDeLaPantalla, hoy: string): CamposDeFiltros {
+  if (CATALOGO[reporte].porMeses === true) {
+    const { desde, hasta } = rangoDeMesesDeReporte({}, hoy.slice(0, 7));
+    return { ...CAMPOS_VACIOS, desde, hasta };
+  }
   const { desde, hasta } = rangoDeReporte({}, hoy, { unSoloDia: CATALOGO[reporte].unSoloDia });
   return { ...CAMPOS_VACIOS, desde, hasta };
 }
@@ -66,16 +93,16 @@ export function consultaDeCampos(
     const valor = campos[nombre].trim();
     if (valor !== '') crudos[nombre] = valor;
   }
-  const esquema = reporte === 'INGRESOS' ? consultaIngresosSchema : consultaDeCajasSchema;
-  const resultado = esquema.safeParse(crudos);
+  const resultado = ESQUEMA_POR_REPORTE[reporte].safeParse(crudos);
   if (!resultado.success) {
     return { ok: false, errores: mensajesPorCampo(resultado.error) };
   }
   const datos: Record<string, string | undefined> = { ...resultado.data };
-  const rango = rangoDeReporte({ desde: datos['desde'], hasta: datos['hasta'] }, hoy, {
-    unSoloDia: CATALOGO[reporte].unSoloDia,
-  });
-  const problema = errorDelRangoDeReporte(rango, hoy);
+  const filtro = { desde: datos['desde'], hasta: datos['hasta'] };
+  const problema =
+    CATALOGO[reporte].porMeses === true
+      ? errorDelRangoDeMesesDeReporte(rangoDeMesesDeReporte(filtro, hoy.slice(0, 7)), hoy.slice(0, 7))
+      : errorDelRangoDeReporte(rangoDeReporte(filtro, hoy, { unSoloDia: CATALOGO[reporte].unSoloDia }), hoy);
   if (problema) return { ok: false, errores: { [problema.campo]: problema.mensaje } };
   const consulta: Record<string, string> = {};
   for (const [nombre, valor] of Object.entries(datos)) {

@@ -3,6 +3,9 @@ import {
   respuestaIngresosDiariosSchema,
   respuestaIngresosSchema,
   respuestaOpcionesDeReportesSchema,
+  respuestaPagosEntrenadoresSchema,
+  respuestaPagosYapeTransferenciaSchema,
+  respuestaUsoDeDescuentosSchema,
 } from '@aquagestion/contratos';
 import { z } from 'zod';
 import { pedirArchivoConNombre, pedirJson } from '../../api/cliente';
@@ -16,6 +19,9 @@ export const respuestaDeReporteSchema = z.discriminatedUnion('reporte', [
   respuestaIngresosSchema,
   respuestaIngresosDiariosSchema,
   respuestaCierresCajaSchema,
+  respuestaPagosYapeTransferenciaSchema,
+  respuestaUsoDeDescuentosSchema,
+  respuestaPagosEntrenadoresSchema,
 ]);
 export type RespuestaDeReporte = z.infer<typeof respuestaDeReporteSchema>;
 

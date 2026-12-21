@@ -14,17 +14,20 @@ import { type PedidoDeReporte, type RespuestaDeReporte } from './api';
 import { CATALOGO, esReporteDeLaPantalla, type ReporteDeLaPantalla } from './catalogo';
 import { CAMPOS_POR_REPORTE, type CamposDeFiltros, textoDeLaConsulta } from './consulta';
 import { FiltrosDeReporte } from './FiltrosDeReporte';
-import { rangoEnPalabras } from './formato';
+import { mesesEnPalabras, rangoEnPalabras } from './formato';
 import { useDescargarReporte, useOpcionesDeReportes, useReporte } from './hooks';
 import { esSinAcceso, MENSAJE_SIN_ACCESO, mensajeDeDescarga, mensajeDelReporte } from './mensajes';
 import { ResultadoCierres } from './ResultadoCierres';
 import { ResultadoIngresos } from './ResultadoIngresos';
 import { ResultadoIngresosDiarios } from './ResultadoIngresosDiarios';
+import { ResultadoPagosAEntrenadores } from './ResultadoPagosAEntrenadores';
+import { ResultadoPagosYapeTransferencia } from './ResultadoPagosYapeTransferencia';
+import { ResultadoUsoDeDescuentos } from './ResultadoUsoDeDescuentos';
 
 /**
  * `/panel/reportes`: los reportes de dinero (spec 033, criterios 41 a 44; DT-18). Quien tiene `VER_REPORTES_FINANCIEROS`: el administrador ve todas las cajas
  * y la secretaria, las suyas. Una sola pantalla con un selector de reporte, su formulario de filtros, los resultados y las descargas a Excel y PDF; la 033b
- * suma R8, R9 y R14 al catálogo. Todas las cifras las calcula la API; aquí solo se muestran.
+ * suma R8, R9 y R14 al catálogo (R9 y R14 solo para el administrador, y R14 se pide por meses). Todas las cifras las calcula la API; aquí solo se muestran.
  */
 export function PaginaReportes() {
   return (
@@ -112,7 +115,13 @@ function ContenidoDeReportes() {
         <p className="tarjeta p-6 text-center text-pizarra">No tienes reportes disponibles.</p>
       ) : (
         <>
-          {alcance === 'SU_CAJA' ? <Aviso>Ves solo tus cajas.</Aviso> : null}
+          {alcance === 'SU_CAJA' ? (
+            reporte === 'PAGOS_YAPE_TRANSFERENCIA' ? (
+              <Aviso>Ves todos los pagos pendientes de verificar y solo los rechazados por ti.</Aviso>
+            ) : (
+              <Aviso>Ves solo tus cajas.</Aviso>
+            )
+          ) : null}
           <section className="seccion space-y-2 p-4 sm:p-6">
             <div className="max-w-md">
               <CampoSelect
@@ -178,7 +187,9 @@ function Resultado({
           <div>
             <h2 className="titulo-seccion">{CATALOGO[pedido.reporte].titulo}</h2>
             <p role="status" className="text-noche">
-              Del {rangoEnPalabras(datos.desde, datos.hasta)}.{' '}
+              {datos.reporte === 'PAGOS_ENTRENADORES'
+                ? `De ${mesesEnPalabras(datos.desde, datos.hasta)}.`
+                : `Del ${rangoEnPalabras(datos.desde, datos.hasta)}.`}{' '}
               <span className="text-sm tabular-nums text-pizarra">Datos de las {formatearHora(datos.generadoEn)}</span>
             </p>
           </div>
@@ -241,5 +252,11 @@ function CuerpoDelReporte({ datos }: { datos: RespuestaDeReporte }) {
       return <ResultadoIngresosDiarios key={datos.generadoEn} datos={datos} />;
     case 'CIERRES_CAJA':
       return <ResultadoCierres key={datos.generadoEn} datos={datos} />;
+    case 'PAGOS_YAPE_TRANSFERENCIA':
+      return <ResultadoPagosYapeTransferencia key={datos.generadoEn} datos={datos} />;
+    case 'DESCUENTOS':
+      return <ResultadoUsoDeDescuentos key={datos.generadoEn} datos={datos} />;
+    case 'PAGOS_ENTRENADORES':
+      return <ResultadoPagosAEntrenadores key={datos.generadoEn} datos={datos} />;
   }
 }

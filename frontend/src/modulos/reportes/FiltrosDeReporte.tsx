@@ -3,8 +3,14 @@ import { useForm } from 'react-hook-form';
 import { CampoSelect, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { CATALOGO, type ReporteDeLaPantalla } from './catalogo';
-import { camposPorOmision, type CamposDeFiltros, consultaDeCampos, type ConsultaDeReporte } from './consulta';
-import { ETIQUETA_DE_CONCEPTO } from './formato';
+import {
+  CAMPOS_POR_REPORTE,
+  camposPorOmision,
+  type CamposDeFiltros,
+  consultaDeCampos,
+  type ConsultaDeReporte,
+} from './consulta';
+import { ETIQUETA_DE_CONCEPTO, ETIQUETA_DE_ESTADO_DE_PAGO } from './formato';
 
 interface PropiedadesFiltros {
   reporte: ReporteDeLaPantalla;
@@ -26,6 +32,8 @@ export function FiltrosDeReporte({ reporte, opciones, alcance, hoy, erroresDelSe
   const form = useForm<CamposDeFiltros>({ defaultValues: camposPorOmision(reporte, hoy) });
   const { register, handleSubmit, setError, clearErrors, formState } = form;
   const esAdministrador = alcance === 'TODO';
+  const porMeses = CATALOGO[reporte].porMeses === true;
+  const tiene = (nombre: keyof CamposDeFiltros) => CAMPOS_POR_REPORTE[reporte].includes(nombre);
   const error = (campo: keyof CamposDeFiltros) => formState.errors[campo]?.message ?? erroresDelServidor[campo];
   const campo = (nombre: keyof CamposDeFiltros) => register(nombre, { onChange: () => clearErrors(nombre) });
 
@@ -48,8 +56,53 @@ export function FiltrosDeReporte({ reporte, opciones, alcance, hoy, erroresDelSe
       className="seccion space-y-4 p-4 sm:p-6"
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <CampoTexto etiqueta="Desde" type="date" max={hoy} error={error('desde')} {...campo('desde')} />
-        <CampoTexto etiqueta="Hasta" type="date" max={hoy} error={error('hasta')} {...campo('hasta')} />
+        {porMeses ? (
+          <>
+            <CampoTexto
+              etiqueta="Desde el mes"
+              type="month"
+              placeholder="AAAA-MM"
+              max={hoy.slice(0, 7)}
+              error={error('desde')}
+              {...campo('desde')}
+            />
+            <CampoTexto
+              etiqueta="Hasta el mes"
+              type="month"
+              placeholder="AAAA-MM"
+              max={hoy.slice(0, 7)}
+              error={error('hasta')}
+              {...campo('hasta')}
+            />
+          </>
+        ) : (
+          <>
+            <CampoTexto etiqueta="Desde" type="date" max={hoy} error={error('desde')} {...campo('desde')} />
+            <CampoTexto etiqueta="Hasta" type="date" max={hoy} error={error('hasta')} {...campo('hasta')} />
+          </>
+        )}
+
+        {reporte === 'PAGOS_YAPE_TRANSFERENCIA' ? (
+          <CampoSelect etiqueta="Estado del pago" error={error('estado')} {...campo('estado')}>
+            <option value="">Pendientes y rechazados</option>
+            {Object.entries(ETIQUETA_DE_ESTADO_DE_PAGO).map(([valor, texto]) => (
+              <option key={valor} value={valor}>
+                {texto}
+              </option>
+            ))}
+          </CampoSelect>
+        ) : null}
+
+        {reporte === 'PAGOS_ENTRENADORES' ? (
+          <CampoSelect etiqueta="Entrenador" error={error('entrenadorId')} {...campo('entrenadorId')}>
+            <option value="">Todos los entrenadores</option>
+            {opciones.entrenadores.map((entrenador) => (
+              <option key={entrenador.id} value={entrenador.id}>
+                {entrenador.nombres} {entrenador.apellidos}
+              </option>
+            ))}
+          </CampoSelect>
+        ) : null}
 
         {reporte === 'INGRESOS' ? (
           <>
@@ -80,7 +133,7 @@ export function FiltrosDeReporte({ reporte, opciones, alcance, hoy, erroresDelSe
           </>
         ) : null}
 
-        {esAdministrador ? (
+        {esAdministrador && tiene('personaId') ? (
           <CampoSelect etiqueta="Persona de la caja" error={error('personaId')} {...campo('personaId')}>
             <option value="">Todas las personas</option>
             {opciones.personas.map((persona) => (
@@ -91,7 +144,7 @@ export function FiltrosDeReporte({ reporte, opciones, alcance, hoy, erroresDelSe
           </CampoSelect>
         ) : null}
 
-        {reporte === 'INGRESOS' ? (
+        {tiene('codigo') ? (
           esAdministrador ? (
             <CampoSelect etiqueta="Código de descuento" error={error('codigo')} {...campo('codigo')}>
               <option value="">Todos los códigos</option>
@@ -115,9 +168,11 @@ export function FiltrosDeReporte({ reporte, opciones, alcance, hoy, erroresDelSe
         ) : null}
       </div>
       <p className="text-sm text-pizarra">
-        {CATALOGO[reporte].unSoloDia
-          ? 'Si dejas las fechas vacías, se muestra el día de hoy.'
-          : 'Si dejas las fechas vacías, se muestra desde el día 1 del mes hasta hoy.'}{' '}
+        {porMeses
+          ? 'Si dejas los meses vacíos, se muestra el mes de hoy.'
+          : CATALOGO[reporte].unSoloDia
+            ? 'Si dejas las fechas vacías, se muestra el día de hoy.'
+            : 'Si dejas las fechas vacías, se muestra desde el día 1 del mes hasta hoy.'}{' '}
         Puedes pedir hasta 12 meses.
       </p>
       <div className="flex sm:justify-end">
