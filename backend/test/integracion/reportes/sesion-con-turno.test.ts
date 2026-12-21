@@ -264,11 +264,14 @@ describe('la sesión se vuelve a comprobar cuando le toca el turno a la descarga
     await actualizarUsuario(c.e.A.id, c.e.adminA2.id, { rol: 'SECRETARIA' });
 
     expect(generador.soltarUno()).toBe(0);
-    const respuesta = await esperarHasta(deQuienSePrueba.resultado, 3000);
-
-    expect(respuesta, 'la descarga respondió al llegarle el turno').toBeDefined();
-    expect((respuesta as RespuestaReporte).status, (respuesta as RespuestaReporte).texto.slice(0, 200)).toBe(200);
+    // Con permiso todavía, la descarga pasa la nueva comprobación al llegarle el turno y entra al generador (llamada 2, detrás de las dos del administrador de B); el generador falso la retiene hasta que se suelte.
+    expect(
+      await esperarCondicion(() => generador.llamadas.length >= 3, 3000),
+      'la descarga no llegó al generador al tocarle el turno',
+    ).toBe(true);
     expect(await generador.soltarHastaQueTerminen([...delAdminB, deQuienSePrueba].map((d) => d.resultado))).toBe(true);
+    const respuesta = await deQuienSePrueba.resultado;
+    expect(respuesta.status, respuesta.texto.slice(0, 200)).toBe(200);
     const documento = JSON.stringify(generador.llamadas[2]?.datos);
     expect(documento, 'el documento de quien pasó a SU_CAJA no lleva la caja de la secretaria').not.toContain('777.77');
     expect(documento, 'ni la del administrador').not.toContain('888.88');

@@ -280,6 +280,8 @@ describe('la cola de generación de las descargas (criterio 37)', () => {
 
       expect(await generador.soltarHastaQueTerminen([...deA, deB, deC].map((d) => d.resultado))).toBe(true);
       for (const d of [...deA, deB, deC]) expect((await d.resultado).status).toBe(200);
+      // Las anteriores ya terminaron: la descarga nueva no necesita que nadie la suelte (con el generador todavía en `retiene` quedaría colgada con cualquier implementación).
+      generador.modo = 'falso';
       const nueva = await ctx.http.get(rutaDe('ingresos-diarios', 'xlsx', RANGO_DE_NOVIEMBRE), cookies.secretaria);
       expect(nueva.status, 'al terminar, el cupo de A vuelve').toBe(200);
     });
