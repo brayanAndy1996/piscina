@@ -1,4 +1,4 @@
-import type { ConceptoMovimiento } from '@aquagestion/contratos';
+import type { ConceptoMovimiento, EstadoDePagoDeReporte } from '@aquagestion/contratos';
 import { formatearSoles } from '../../lib/dinero';
 import { capitalizar, formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 
@@ -25,4 +25,15 @@ export function mesEnPalabras(mes: string): string {
 /** Un rango de días como `01/12/2026 al 31/12/2026`. */
 export function rangoEnPalabras(desde: string, hasta: string): string {
   return `${formatearFechaCalendario(desde)} al ${formatearFechaCalendario(hasta)}`;
+}
+
+/** El estado de un pago de R8 en palabras. */
+export const ETIQUETA_DE_ESTADO_DE_PAGO: Readonly<Record<EstadoDePagoDeReporte, string>> = {
+  PENDIENTE_VERIFICACION: 'Pendiente de verificación',
+  RECHAZADO: 'Rechazado',
+};
+
+/** Un rango de meses como `diciembre de 2026 a diciembre de 2026` (R14). */
+export function mesesEnPalabras(desde: string, hasta: string): string {
+  return `${formatearMes(desde)} a ${formatearMes(hasta)}`;
 }

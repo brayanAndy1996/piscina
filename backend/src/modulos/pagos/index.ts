@@ -35,4 +35,13 @@ export {
   type FilaDeMatriculaConDescuento,
 } from './dominio/total';
 export { leerPago } from './cobros.service';
+// Lectura de los pagos de Yape o transferencia sin confirmar para el reporte R8 de la 033b (sin Nest, solo lectura, sin el tope de 200 de la bandeja):
+//   contarPagosPorVerificarPorRango(tx, filtro)  cuántos pagos trae la lectura (el tope de filas del reporte, antes de traer el detalle).
+//   leerPagosPorVerificarPorRango(tx, filtro)    los `PENDIENTE_VERIFICACION` y `RECHAZADO` cuyo envío cae en un rango de instantes, con el alcance de quien lee.
+export {
+  contarPagosPorVerificarPorRango,
+  type FilaDePagoPorVerificar,
+  type FiltroDePagosPorVerificar,
+  leerPagosPorVerificarPorRango,
+} from './lectura-por-rango';
 export { PagosModule } from './pagos.module';

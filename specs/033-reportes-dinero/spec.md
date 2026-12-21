@@ -314,8 +314,10 @@ decimales (`montoDeLecturaSchema`) y se suman con `Decimal`, nunca con `number`.
 33. **Formato del Excel.** Un libro por reporte, con las hojas de la tabla del criterio 34. Cada hoja empieza con el
     encabezado: nombre de la academia, título del reporte, «Del DD/MM/AAAA al DD/MM/AAAA» (o «De enero de 2026 a marzo de
     2026» en R14), los filtros aplicados en palabras (por ejemplo, «Método: Yape»; con `SU_CAJA`, la secretaria viendo su propia caja, no va
-    la línea «Persona», porque la persona es siempre ella), «Solo las cajas de {nombres} {apellidos}»
-    si el alcance es `SU_CAJA`, y «Generado el DD/MM/AAAA a las HH:MM (hora de Lima) por {nombres} {apellidos}». Debajo, la
+    la línea «Persona», porque la persona es siempre ella), «Solo las cajas de {nombres} {apellidos}» si el alcance es `SU_CAJA` en R1, R2 y R3 (en R8 con `SU_CAJA`, la línea es
+    «Pendientes de toda la academia y solo los rechazados por {nombres} {apellidos}», porque R8 no es de cajas; R9 y R14 solo
+    los ven con `TODO` y no llevan línea de alcance), y «Generado el DD/MM/AAAA a las HH:MM (hora de Lima) por {nombres}
+    {apellidos}». Debajo, la
     fila de títulos de columna en negrita, fija al desplazar, y las filas. Además:
     - a) **montos:** celdas numéricas (no texto) con formato `"S/ "#,##0.00`, con el mismo valor que el texto del JSON; las
       diferencias y el neto, con signo;
@@ -399,8 +401,9 @@ decimales (`montoDeLecturaSchema`) y se suman con `Decimal`, nunca con `number`.
     vez desde el mismo botón). Errores: 400, los mensajes junto a cada campo; 422, el mensaje del tope; 429, «Hay muchas
     descargas en curso. Intenta en unos segundos.»; otro, «No se pudo descargar el archivo». Ante un 401 o un 403 no queda
     ninguna cifra a la vista. _(prueba obligatoria)_ (RNF-11)
-44. **La secretaria y el celular.** S ve el aviso «Ves solo tus cajas», sin el filtro de persona en R1, R2 y R3, y sin R9 ni
-    R14 en el selector. En 360 px de ancho los filtros van uno debajo de otro y las tablas se desplazan dentro de su
+44. **La secretaria y el celular.** S ve el aviso «Ves solo tus cajas.» en R1, R2 y R3, sin el filtro de persona; en R8, el aviso
+    «Ves todos los pagos pendientes de verificar y solo los rechazados por ti.»; y no ve R9 ni R14 en el selector. En 360 px
+    de ancho los filtros van uno debajo de otro y las tablas se desplazan dentro de su
     recuadro, sin desplazar la página; cada tabla tiene su título y sus encabezados de columna. _(prueba obligatoria)_ (021)
 
 ### L. Documentación
@@ -542,7 +545,7 @@ Esquemas nuevos en `packages/contratos/src/reportes.ts`, todos estrictos. Montos
 
 ## Decisiones
 
-Las decisiones técnicas están en `plan.md` (DT-1 a DT-22). Las de negocio son las respuestas a P1 a P6.
+Las decisiones técnicas están en `plan.md` (DT-1 a DT-27). Las de negocio son las respuestas a P1 a P6.
 
 ## Preguntas resueltas
 

@@ -230,6 +230,86 @@ export async function leerIngresosConDetallePorRango(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Usos de códigos de descuento (R9)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** El rango, el alcance y el código opcional (ya normalizado) de los usos de R9. */
+export interface FiltrosDeUsosDeDescuento extends AlcanceDeLectura, RangoDeLectura {
+  readonly codigo?: string | undefined;
+}
+
+/**
+ * Un uso de un código (criterio 29): un ingreso con código cuyo pago está confirmado, con la fecha de la caja en que entró. Trae las columnas de `FilaDeMatriculaConDescuento`
+ * (lo guardado en la matrícula, con lo que la 015 calcula el total sin descuento y el monto descontado) y el tipo y valor actuales del código para la tabla por código.
+ */
+export interface FilaDeUsoDeDescuento extends FilaDeIngresoConCodigo {
+  readonly fecha: string;
+  readonly alumno_nombres: string | null;
+  readonly alumno_apellidos: string | null;
+  readonly plan: string | null;
+  readonly mes: string;
+  readonly metodo: MetodoPago;
+  /** El tipo y el valor del código tal como están hoy en `descuentos`. */
+  readonly codigo_tipo: TipoDescuento;
+  readonly codigo_valor: string;
+}
+
+/** Los ingresos con código de la matrícula y con el pago confirmado, del rango y del alcance (una matrícula reservada o con el pago en verificación no es un uso, P6). */
+function usosDeDescuentoDesde(tx: TransaccionAcademia, filtros: FiltrosDeUsosDeDescuento): Fragmento {
+  return sql`
+      FROM cajas c
+      JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
+      JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
+      JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
+      JOIN descuentos d ON d.academia_id = c.academia_id AND d.id = mt.descuento_id AND d.academia_id = ${tx.academiaId}::uuid
+     WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
+       AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
+       AND m.tipo = 'INGRESO'::tipo_movimiento_caja
+       AND p.estado = 'CONFIRMADO'::estado_pago
+       ${alcanceYPersona(filtros)}
+       ${filtros.codigo === undefined ? vacio : sql`AND d.codigo = ${filtros.codigo}`}`;
+}
+
+/** Cuántos usos hay en el rango (para el tope de filas, antes de traer el detalle). */
+export async function contarUsosDeDescuentoPorRango(
+  tx: TransaccionAcademia,
+  filtros: FiltrosDeUsosDeDescuento,
+): Promise<number> {
+  const [fila] = await tx.cliente.$queryRaw<{ cantidad: number }[]>`
+    SELECT count(*)::int AS cantidad ${usosDeDescuentoDesde(tx, filtros)}`;
+  return fila?.cantidad ?? 0;
+}
+
+/** Los usos del rango uno por uno, por fecha de la caja, hora y número de movimiento. Nunca el DNI ni el comprobante del alumno. */
+export async function leerUsosDeDescuentoPorRango(
+  tx: TransaccionAcademia,
+  filtros: FiltrosDeUsosDeDescuento,
+): Promise<FilaDeUsoDeDescuento[]> {
+  return tx.cliente.$queryRaw<FilaDeUsoDeDescuento[]>`
+    SELECT c.fecha::text AS fecha, m.metodo::text AS metodo, m.monto::text AS monto,
+           a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos, pl.nombre AS plan,
+           lpad(mt.anio::text, 4, '0') || '-' || lpad(mt.mes::text, 2, '0') AS mes,
+           mt.monto_calculado::text AS monto_calculado, mt.monto_ajustado::text AS monto_ajustado,
+           mt.precio_plan::text AS precio_plan, mt.clases_por_mes_plan::int AS clases_por_mes_plan, mt.clases_totales::int AS clases_totales,
+           d.codigo AS descuento_codigo, mt.descuento_tipo::text AS descuento_tipo, mt.descuento_valor::text AS descuento_valor,
+           d.tipo::text AS codigo_tipo, d.valor::text AS codigo_valor
+      FROM cajas c
+      JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
+      JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
+      JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
+      JOIN descuentos d ON d.academia_id = c.academia_id AND d.id = mt.descuento_id AND d.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = p.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = mt.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
+     WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
+       AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
+       AND m.tipo = 'INGRESO'::tipo_movimiento_caja
+       AND p.estado = 'CONFIRMADO'::estado_pago
+       ${alcanceYPersona(filtros)}
+       ${filtros.codigo === undefined ? vacio : sql`AND d.codigo = ${filtros.codigo}`}
+     ORDER BY c.fecha, m.registrado_en, m.numero, c.id`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Cajas con su cierre vigente (R3)
 // ---------------------------------------------------------------------------------------------------------------------
 

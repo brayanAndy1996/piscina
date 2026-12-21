@@ -1000,8 +1000,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
 | 032 | Dashboard del administrador | En parte | ✅ (PR #69) |
-| 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | 🟨 |
-| 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ⬜ |
+| 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | ✅ (PR #70) |
+| 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | 🟨 |
 | 034 | Reportes de asistencia y mensualidades | En parte | ⬜ |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
 | 036 | Auditoría avanzada | Sí | ⬜ |
@@ -1039,8 +1039,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   caja.
 - **033a · Reportes de dinero: base de exportación, R1, R2 y R3.** Primera entrega de la 033 (criterios 1 a 7, 9 a 26, 32 a
   40 y 41 a 45 para R1, R2 y R3). Ruta crítica en parte: permisos y alcance de la secretaria, aislamiento entre academias,
-  datos personales en los archivos y cuadre con la caja. Estado: 🟨 en la rama `claude/great-fermat-92ycdg`; pasa a ✅ al
-  unirla a `main`. Spec en [`specs/033-reportes-dinero/`](033-reportes-dinero/spec.md) y rondas del ataque en
+  datos personales en los archivos y cuadre con la caja. Estado: ✅ unida a `main` (PR #70). Spec en [`specs/033-reportes-dinero/`](033-reportes-dinero/spec.md) y rondas del ataque en
   [`rondas.md`](033-reportes-dinero/rondas.md).
   - **Deuda de la 033a** (no abre ronda, D-31):
     - **(a) El Excel no cede el bucle de eventos.** `generarExcelDeReporte`
@@ -1061,6 +1060,25 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       `condicionDeAlcance` (`backend/src/modulos/caja/alcance.ts`), que usan el historial de la 030 y los reportes, no aplica
       el límite del criterio 30 de la 030 («cierres anteriores a este cambio»). Si Bryan confirma el límite, cambian a la vez
       el historial y los reportes.
+- **033b · Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores.** Segunda entrega de la 033
+  (criterios 8, 27 a 31 y 41 a 45 para R8, R9 y R14). Ruta crítica en parte: la secretaria solo ve los rechazados que rechazó
+  ella (criterio 8), R9 y R14 son solo del administrador, y los archivos no llevan datos personales ni del comprobante.
+  Estado: 🟨 en curso; pasa a ✅ al unir su PR. Ronda 1 del ataque (21/12/2026, sin fallas críticas ni altas; el detalle está en
+  [`rondas.md`](033-reportes-dinero/rondas.md)): B1 (baja) se aclaró en los criterios 33 y 44 de la spec, y B2 (baja) es la
+  deuda (a). Spec en [`specs/033-reportes-dinero/`](033-reportes-dinero/spec.md).
+  - **Deuda de la 033b** (no abre ronda, D-31):
+    - **(a) Columnas vacías en «Por entrenador» de R14 (B2).** En el Excel, las columnas «Desde la caja» y «Externo» de cada
+      fila de la hoja «Por entrenador» salen vacías, y solo el Total las llena (`documentoDePagosAEntrenadores`, en
+      `backend/src/modulos/reportes/exportacion/documentos.ts`). `porEntrenador` no separa esos montos por entrenador (DT-27).
+      Arreglo: repartirlos por entrenador (cambia el contrato) o quitar esas dos columnas de esa hoja.
+    - **(b) Dos textos para lo mismo.** La web dice «Desde caja» (`ResultadoPagosAEntrenadores.tsx`) y el archivo «Desde la
+      caja» (`backend/src/modulos/reportes/exportacion/formato.ts`). La web sigue el texto de la pantalla de la 019.
+    - **(c) Importaciones repetidas.** `backend/src/modulos/reportes/dominio/instantes.ts` importa dos veces de
+      `comun/fechas`. Arreglo: una sola importación.
+    - **(d) Defensa sin efecto.** `esReporteDeLaPantalla` (`frontend/src/modulos/reportes/catalogo.ts`) ya no filtra nada:
+      todos los nombres que manda la API están en `CATALOGO`. Es una defensa inofensiva.
+    - **(e) Insignia partida.** En pantalla, la insignia «Pendiente de verificación» de «Pagos por Yape y transferencia» se
+      parte en tres líneas (`ResultadoPagosYapeTransferencia.tsx`).
 - **034 · Reportes de asistencia y mensualidades.** HU-30 y HU-31: R4, R5, R7, R10, R11, R13 y R15.
 - **035 · Asistencia de los entrenadores.** HU-16 y R6, con D-02 (no calcula sueldos) y D-42 puntos 4 y 5: QR propio en el
   escáner de recepción, registro manual de la secretaria con motivo y auditoría, tardanza con la tolerancia de D-11,

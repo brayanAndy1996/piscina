@@ -14,10 +14,11 @@ import { OpcionesDeReportesService } from './opciones.service';
 import { type LecturaDeReporte, ReportesService } from './reportes.service';
 
 /**
- * Los reportes de dinero (spec 033a; HU-28, HU-29, RNF-11, D-42): R1 «Ingresos y finanzas» (`ingresos`), R2 «Ingresos diarios» (`ingresos-diarios`), R3 «Cierres de
- * caja» (`cierres-caja`) y las `opciones` de filtro, cada uno en JSON y, salvo las opciones, en Excel (`/xlsx`) y PDF (`/pdf`). Todas piden `VER_REPORTES_FINANCIEROS` con el
- * alcance de la matriz (`alcanceDeCajas`): el administrador (`TODO`) ve todas las cajas y la secretaria (`SU_CAJA`), solo las suyas; el entrenador, el alumno y el
- * Superadmin, nada. La academia sale siempre de la sesión: ninguna ruta la recibe y los esquemas son estrictos.
+ * Los reportes de dinero (spec 033; HU-28, HU-29, RNF-11, D-42): R1 «Ingresos y finanzas» (`ingresos`), R2 «Ingresos diarios» (`ingresos-diarios`), R3 «Cierres de
+ * caja» (`cierres-caja`), R8 «Pagos por Yape y transferencia» (`pagos-yape-transferencia`), R9 «Uso de descuentos» (`descuentos`), R14 «Pagos a entrenadores»
+ * (`pagos-entrenadores`) y las `opciones` de filtro, cada uno en JSON y, salvo las opciones, en Excel (`/xlsx`) y PDF (`/pdf`). Todas piden `VER_REPORTES_FINANCIEROS` con el
+ * alcance de la matriz (`alcanceDeCajas`): el administrador (`TODO`) ve todas las cajas y la secretaria (`SU_CAJA`), solo las suyas (y en R8, los pendientes de todos y
+ * sus rechazados); R9 y R14 exigen `TODO`; el entrenador, el alumno y el Superadmin, nada. La academia sale siempre de la sesión: ninguna ruta la recibe y los esquemas son estrictos.
  *
  * Orden de las comprobaciones: sesión → academia activa → cambio obligatorio → permiso (middleware y guard) → alcance → parámetros → persona propia → lectura (criterio 2).
  * Solo `GET`: `HEAD` y los demás métodos responden 404 (`/reportes` está en `PREFIJOS_SIN_HEAD`). Todas las respuestas, también las de error y las de archivo, llevan
@@ -137,6 +138,99 @@ export class ReportesController {
     @Res() respuesta: Response,
   ): Promise<void> {
     return this.archivo('CIERRES_CAJA', 'pdf', sesion, solicitud, respuesta);
+  }
+
+  /** R8 · Pagos por Yape y transferencia (033b): pendientes y rechazados; la secretaria ve los pendientes de todos y solo los rechazados que rechazó ella. */
+  @Get('pagos-yape-transferencia')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  @Header('Cache-Control', 'no-store')
+  pagosYapeTransferencia(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+  ): Promise<LecturaDeReporte['respuesta']> {
+    return this.json('PAGOS_YAPE_TRANSFERENCIA', sesion, solicitud);
+  }
+
+  @Get('pagos-yape-transferencia/xlsx')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  pagosYapeTransferenciaXlsx(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('PAGOS_YAPE_TRANSFERENCIA', 'xlsx', sesion, solicitud, respuesta);
+  }
+
+  @Get('pagos-yape-transferencia/pdf')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  pagosYapeTransferenciaPdf(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('PAGOS_YAPE_TRANSFERENCIA', 'pdf', sesion, solicitud, respuesta);
+  }
+
+  /** R9 · Uso de descuentos (033b): solo con el alcance `TODO` (el administrador). */
+  @Get('descuentos')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  @Header('Cache-Control', 'no-store')
+  descuentos(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+  ): Promise<LecturaDeReporte['respuesta']> {
+    return this.json('DESCUENTOS', sesion, solicitud);
+  }
+
+  @Get('descuentos/xlsx')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  descuentosXlsx(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('DESCUENTOS', 'xlsx', sesion, solicitud, respuesta);
+  }
+
+  @Get('descuentos/pdf')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  descuentosPdf(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('DESCUENTOS', 'pdf', sesion, solicitud, respuesta);
+  }
+
+  /** R14 · Pagos a entrenadores (033b): solo con el alcance `TODO` (el administrador), por meses. */
+  @Get('pagos-entrenadores')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  @Header('Cache-Control', 'no-store')
+  pagosEntrenadores(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+  ): Promise<LecturaDeReporte['respuesta']> {
+    return this.json('PAGOS_ENTRENADORES', sesion, solicitud);
+  }
+
+  @Get('pagos-entrenadores/xlsx')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  pagosEntrenadoresXlsx(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('PAGOS_ENTRENADORES', 'xlsx', sesion, solicitud, respuesta);
+  }
+
+  @Get('pagos-entrenadores/pdf')
+  @Permiso('VER_REPORTES_FINANCIEROS')
+  pagosEntrenadoresPdf(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('PAGOS_ENTRENADORES', 'pdf', sesion, solicitud, respuesta);
   }
 
   private json(

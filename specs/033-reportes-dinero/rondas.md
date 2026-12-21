@@ -42,8 +42,27 @@ de `spec.md`; las medias o bajas quedan como deuda en las notas de la historia e
 
 ## Entrega 033b · Ronda 1
 
-- **Fecha:** pendiente.
-- **Qué se atacó:** pendiente.
+- **Fecha:** 21/12/2026.
+- **Resultado:** sin fallas críticas ni altas; dos bajas (B1 y B2). B1 se aclara en los criterios 33 y 44 de `spec.md`, y B2
+  queda como deuda (a) de la 033b en `specs/backlog.md`. No se abre otra ronda (D-31).
+- **Qué se atacó** (criterios 1, 2, 5, 6, 8, 9, 34 y 35 para R8, R9 y R14):
+  - la secretaria no ve ni suma rechazados ajenos (criterio 8), en JSON, Excel y PDF;
+  - R9 y R14 dan 403 a quien no es administrador, también con variantes de mayúsculas y en las descargas;
+  - un código con el mismo texto en A y en B no se mezcla: cada academia ve sus usos y sus montos;
+  - no salen datos del comprobante, la IP ni el DNI, ni en el JSON ni en los archivos;
+  - las fórmulas en el Excel quedan como texto: un nombre o un motivo que empieza con `=`, `+`, `-` o `@` se ve tal cual;
+  - las fechas siguen en hora de Lima aunque el servidor esté en otra zona;
+  - ningún parámetro inválido llega a un 500.
+- **Corrección de pruebas protegidas en `672eeff`** (posterior a la implementación, no es el commit en rojo de la 033b). Dos
+  filtros de prueba contradecían la spec; el revisor confirmó que no debilitan las pruebas:
+  - `backend/test/integracion/reportes/datos-sensibles-033b.test.ts`: la comprobación de las claves de R8 con «operacion»
+    excluye `fechaOperacion`, que el criterio 27 pide en cada pago. Sigue vigente: ninguna otra clave con «operacion», y el
+    número normalizado no aparece en el JSON.
+  - `backend/test/integracion/reportes/rls-033b.test.ts`: el archivo de A con el `academiaId` de B ya no cuenta como nombres de
+    A «Rosa» y «Alvarez», que son los del administrador que lo pide y que el encabezado lleva (criterio 33). Ningún otro
+    nombre de A deja de vigilarse en esa prueba.
 
 | Falla | Gravedad | Qué pasó | Decisión |
 | --- | --- | --- | --- |
+| B1 | Baja | El encabezado de los archivos de R8 para la secretaria dice «Pendientes de toda la academia y solo los rechazados por {nombres} {apellidos}», no «Solo las cajas de …». El criterio 33 solo pedía la línea de cajas para `SU_CAJA`, y R8 no es de cajas. | Sin cambio de código: el texto del archivo es el correcto. Se aclara el criterio 33 (una línea por reporte) y el 44 (el aviso de la pantalla). |
+| B2 | Baja | En el Excel de R14, la hoja «Por entrenador» deja vacías en cada fila las columnas «Desde la caja» y «Externo», y solo las llena en el Total. | Deuda (a) de la 033b en `specs/backlog.md`. Ver DT-27 de `plan.md`. |

@@ -1,11 +1,17 @@
 import {
   type AlcanceDeReporte,
   consultaDeCajasSchema,
+  consultaDescuentosSchema,
   consultaIngresosSchema,
   consultaOpcionesSchema,
+  consultaPagosEntrenadoresSchema,
+  consultaPagosYapeTransferenciaSchema,
+  type EstadoDePagoDeReporte,
+  errorDelRangoDeMesesDeReporte,
   errorDelRangoDeReporte,
   type FiltrosDeCajas,
   type FiltrosDeIngresos,
+  rangoDeMesesDeReporte,
   rangoDeReporte,
 } from '@aquagestion/contratos';
 import { hoyEnLima } from '../../comun/fechas';
@@ -25,8 +31,12 @@ import { consultaInvalida } from './errores';
  * Una función pura: la usan igual la lectura en JSON y las descargas (que la repiten con la sesión vigente cuando les toca el turno, criterio 38).
  */
 
-/** Los reportes de la 033a. */
-export type ReporteDeDinero = 'INGRESOS' | 'INGRESOS_DIARIOS' | 'CIERRES_CAJA';
+/** Los reportes de dinero: R1, R2 y R3 (033a) y R8, R9 y R14 (033b). */
+export type ReporteDeDinero =
+  'INGRESOS' | 'INGRESOS_DIARIOS' | 'CIERRES_CAJA' | 'PAGOS_YAPE_TRANSFERENCIA' | 'DESCUENTOS' | 'PAGOS_ENTRENADORES';
+
+/** Los reportes que solo lee quien tiene el alcance `TODO` (el administrador): la secretaria, 403 (criterio 1, P2). */
+const REPORTES_SOLO_CON_TODO: ReadonlySet<ReporteDeDinero> = new Set(['DESCUENTOS', 'PAGOS_ENTRENADORES']);
 
 /** Quién lee y con qué alcance; el rol y el id deciden `condicionDeAlcance`. */
 interface ConsultaBase {
@@ -47,7 +57,30 @@ export interface ConsultaResueltaDeCajas extends ConsultaBase {
   readonly filtros: FiltrosDeCajas;
 }
 
-export type ConsultaResuelta = ConsultaResueltaDeIngresos | ConsultaResueltaDeCajas;
+/** R8: el rango de días y el estado opcional. Con `SU_CAJA`, los rechazados son solo los que rechazó `usuarioId` (criterio 8). */
+export interface ConsultaResueltaDePagosYape extends ConsultaBase {
+  readonly reporte: 'PAGOS_YAPE_TRANSFERENCIA';
+  readonly filtros: { readonly estado?: EstadoDePagoDeReporte };
+}
+
+/** R9: el rango de días y el código opcional, ya normalizado. */
+export interface ConsultaResueltaDeDescuentos extends ConsultaBase {
+  readonly reporte: 'DESCUENTOS';
+  readonly filtros: { readonly codigo?: string };
+}
+
+/** R14: `desde` y `hasta` son meses `AAAA-MM`, y el entrenador opcional (en minúsculas). */
+export interface ConsultaResueltaDePagosEntrenadores extends ConsultaBase {
+  readonly reporte: 'PAGOS_ENTRENADORES';
+  readonly filtros: { readonly entrenadorId?: string };
+}
+
+export type ConsultaResuelta =
+  | ConsultaResueltaDeIngresos
+  | ConsultaResueltaDeCajas
+  | ConsultaResueltaDePagosYape
+  | ConsultaResueltaDeDescuentos
+  | ConsultaResueltaDePagosEntrenadores;
 
 export type ConsultaCruda = Record<string, string | string[]>;
 
@@ -79,6 +112,18 @@ function rangoResuelto(
   return rango;
 }
 
+/** Aplica los valores por omisión del rango de meses de R14 y lo comprueba contra el mes de hoy en Lima (criterio 10 d). */
+function mesesResueltos(
+  filtro: { desde?: string | undefined; hasta?: string | undefined },
+  ahora: Date,
+): { desde: string; hasta: string } {
+  const mesDeHoy = hoyEnLima(ahora).slice(0, 7);
+  const rango = rangoDeMesesDeReporte(filtro, mesDeHoy);
+  const error = errorDelRangoDeMesesDeReporte(rango, mesDeHoy);
+  if (error !== null) throw consultaInvalida(error.campo, error.mensaje);
+  return rango;
+}
+
 /** Los filtros que llegaron como los lleva la respuesta: solo los presentes. */
 function sinAusentes<T extends object>(filtros: T): T {
   return Object.fromEntries(Object.entries(filtros).filter(([, valor]) => valor !== undefined)) as T;
@@ -93,6 +138,41 @@ export function resolverConsulta(
 ): ConsultaResuelta {
   const { rol, id: usuarioId } = sesion.usuario;
   const alcance = alcanceExigido(rol);
+  // R9 y R14 exigen `TODO` (criterio 2): con `SU_CAJA` son 403, también antes de mirar los parámetros.
+  if (REPORTES_SOLO_CON_TODO.has(reporte) && alcance !== 'TODO') throw sinPermiso();
+  if (reporte === 'PAGOS_YAPE_TRANSFERENCIA') {
+    const consulta = new ValidarCon(consultaPagosYapeTransferenciaSchema).transform(cruda);
+    return {
+      reporte,
+      alcance,
+      rol,
+      usuarioId,
+      ...rangoResuelto(consulta, ahora, false),
+      filtros: sinAusentes({ estado: consulta.estado }),
+    };
+  }
+  if (reporte === 'DESCUENTOS') {
+    const consulta = new ValidarCon(consultaDescuentosSchema).transform(cruda);
+    return {
+      reporte,
+      alcance,
+      rol,
+      usuarioId,
+      ...rangoResuelto(consulta, ahora, false),
+      filtros: sinAusentes({ codigo: consulta.codigo }),
+    };
+  }
+  if (reporte === 'PAGOS_ENTRENADORES') {
+    const consulta = new ValidarCon(consultaPagosEntrenadoresSchema).transform(cruda);
+    return {
+      reporte,
+      alcance,
+      rol,
+      usuarioId,
+      ...mesesResueltos(consulta, ahora),
+      filtros: sinAusentes({ entrenadorId: enMinusculas(consulta.entrenadorId) }),
+    };
+  }
   if (reporte === 'INGRESOS') {
     const validada = new ValidarCon(consultaIngresosSchema).transform(cruda);
     const consulta = { ...validada, personaId: enMinusculas(validada.personaId) };

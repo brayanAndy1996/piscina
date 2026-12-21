@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, mostrar, sesionDe, simularApi, simularUrlLocal } from '../../pruebas-api';
 
-// spec 033, criterios 41 a 44 (pruebas no protegidas): la pantalla «Reportes» de la 033a (R1, R2 y R3): quién la ve, el selector y los filtros con sus
+// spec 033, criterios 41 a 44 (pruebas no protegidas): la pantalla «Reportes» de la 033a (R1, R2 y R3) y de la 033b (R8, R9 y R14): quién la ve, el selector y los filtros con sus
 // valores por omisión, los resultados, las descargas con sus errores, el aviso de la secretaria y la estructura legible en celular. jsdom no aplica CSS:
 // los 360 px se miran en el navegador. La API se simula.
 
@@ -11,12 +11,20 @@ const ID_YO = '3e4f5a6b-7c8d-4d9e-8f0a-2b3c4d5e6f70';
 const ID_LUCIA = 'd1111111-1111-4111-8111-111111111111';
 const ID_PLAN = 'a1111111-1111-4111-8111-111111111111';
 const ID_CAJA = 'c0000000-0000-4000-8000-000000000002';
+const ID_ENTRENADOR = 'e1111111-1111-4111-8111-111111111111';
 // Domingo 20/12/2026 10:00 en Lima.
 const AHORA = new Date('2026-12-20T15:00:00.000Z');
 const GENERADO = '2026-12-20T15:42:00.000Z';
 
 const OPCIONES = {
-  reportes: ['INGRESOS', 'INGRESOS_DIARIOS', 'CIERRES_CAJA'],
+  reportes: [
+    'INGRESOS',
+    'INGRESOS_DIARIOS',
+    'CIERRES_CAJA',
+    'PAGOS_YAPE_TRANSFERENCIA',
+    'DESCUENTOS',
+    'PAGOS_ENTRENADORES',
+  ],
   personas: [
     { id: ID_YO, nombres: 'Rosa', apellidos: 'Quispe Mamani' },
     { id: ID_LUCIA, nombres: 'Lucía', apellidos: 'Benites Rojas' },
@@ -25,12 +33,14 @@ const OPCIONES = {
     { id: ID_PLAN, nombre: 'Básico mensual', activo: true },
     { id: 'a2222222-2222-4222-8222-222222222222', nombre: 'Intermedio 2026', activo: false },
   ],
-  entrenadores: [],
+  entrenadores: [{ id: ID_ENTRENADOR, nombres: 'Jorge', apellidos: 'Salazar Ruiz' }],
   codigos: ['AMIGOS10', 'VERANO26'],
 };
 const OPCIONES_DE_SECRETARIA = {
   ...OPCIONES,
+  reportes: ['INGRESOS', 'INGRESOS_DIARIOS', 'CIERRES_CAJA', 'PAGOS_YAPE_TRANSFERENCIA'],
   personas: [OPCIONES.personas[0]],
+  entrenadores: [],
   codigos: [],
 };
 
@@ -164,6 +174,135 @@ function cierres() {
   };
 }
 
+const LUCIA = { nombres: 'Lucía', apellidos: 'Benites Rojas' };
+
+function pagosYape(extra: Record<string, unknown> = {}) {
+  return {
+    reporte: 'PAGOS_YAPE_TRANSFERENCIA',
+    desde: '2026-12-01',
+    hasta: '2026-12-20',
+    generadoEn: GENERADO,
+    alcance: 'TODO',
+    filtros: null,
+    pagos: [
+      {
+        // 19/12 21:30 en Lima.
+        enviadoEn: '2026-12-20T02:30:00.000Z',
+        metodo: 'YAPE',
+        estado: 'PENDIENTE_VERIFICACION',
+        monto: '88.00',
+        persona: { nombres: 'Marco', apellidos: 'Huamán Paz' },
+        concepto: 'MENSUALIDAD',
+        mes: '2026-12',
+        numeroOperacion: '00451234',
+        fechaOperacion: '2026-12-19',
+        verificadoPor: null,
+        verificadoEn: null,
+        motivoRechazo: null,
+      },
+      {
+        enviadoEn: '2026-12-18T15:00:00.000Z',
+        metodo: 'TRANSFERENCIA',
+        estado: 'RECHAZADO',
+        monto: '1200.50',
+        persona: { nombres: 'Ana', apellidos: 'Torres Gil' },
+        concepto: 'INSCRIPCION',
+        mes: null,
+        numeroOperacion: null,
+        fechaOperacion: null,
+        verificadoPor: LUCIA,
+        verificadoEn: '2026-12-18T16:10:00.000Z',
+        motivoRechazo: 'El monto no coincide con el comprobante.',
+      },
+    ],
+    totales: { pendientes: { cantidad: 1, monto: '88.00' }, rechazados: { cantidad: 1, monto: '1200.50' } },
+    ...extra,
+  };
+}
+
+function descuentos(extra: Record<string, unknown> = {}) {
+  return {
+    reporte: 'DESCUENTOS',
+    desde: '2026-12-01',
+    hasta: '2026-12-20',
+    generadoEn: GENERADO,
+    alcance: 'TODO',
+    filtros: null,
+    codigos: [
+      {
+        codigo: 'AMIGOS10',
+        tipo: 'PORCENTAJE',
+        valor: '10.00',
+        usos: 2,
+        totalSinDescuento: '176.00',
+        montoDescontado: '17.60',
+        totalCobrado: '158.40',
+      },
+      {
+        codigo: 'VERANO26',
+        tipo: 'MONTO_FIJO',
+        valor: '20.00',
+        usos: 1,
+        totalSinDescuento: '100.00',
+        montoDescontado: '20.00',
+        totalCobrado: '80.00',
+      },
+    ],
+    usos: [
+      {
+        fecha: '2026-12-19',
+        codigo: 'AMIGOS10',
+        alumno: { nombres: 'Marco', apellidos: 'Huamán Paz' },
+        plan: 'Básico mensual',
+        mes: '2026-12',
+        metodo: 'YAPE',
+        totalSinDescuento: '88.00',
+        montoDescontado: '8.80',
+        totalCobrado: '79.20',
+      },
+    ],
+    totales: { usos: 3, totalSinDescuento: '276.00', montoDescontado: '37.60', totalCobrado: '238.40' },
+    ...extra,
+  };
+}
+
+function pagosAEntrenadores(extra: Record<string, unknown> = {}) {
+  const jorge = { nombres: 'Jorge', apellidos: 'Salazar Ruiz' };
+  return {
+    reporte: 'PAGOS_ENTRENADORES',
+    desde: '2026-12',
+    hasta: '2026-12',
+    generadoEn: GENERADO,
+    alcance: 'TODO',
+    filtros: null,
+    pagos: [
+      {
+        periodo: '2026-11',
+        fechaPago: '2026-12-05',
+        entrenador: jorge,
+        concepto: 'Honorarios de noviembre',
+        origen: 'DESDE_CAJA',
+        monto: '1500.00',
+        cajaFecha: '2026-12-05',
+        registradoPor: LUCIA,
+      },
+      {
+        periodo: '2026-12',
+        fechaPago: '2026-12-18',
+        entrenador: jorge,
+        concepto: 'Adelanto',
+        origen: 'EXTERNO',
+        monto: '300.00',
+        cajaFecha: null,
+        registradoPor: LUCIA,
+      },
+    ],
+    porEntrenador: [{ entrenador: jorge, cantidad: 2, monto: '1800.00' }],
+    totales: { cantidad: 2, monto: '1800.00', desdeCaja: '1500.00', externo: '300.00' },
+    ...extra,
+  };
+}
+
 type Manejador = Parameters<typeof simularApi>[0][string];
 
 interface Opciones {
@@ -172,6 +311,9 @@ interface Opciones {
   ingresos?: Manejador;
   diarios?: Manejador;
   cierres?: Manejador;
+  yape?: Manejador;
+  descuentos?: Manejador;
+  entrenadores?: Manejador;
   /** Lo que responden `/xlsx` y `/pdf`: por omisión, el archivo. */
   archivo?: (url: string) => Response | Promise<Response>;
 }
@@ -205,6 +347,12 @@ function servidor(cfg: Opciones = {}) {
     [/^\/api\/reportes\/ingresos(\?|$)/, cfg.ingresos ?? (() => ({ estado: 200, cuerpo: ingresos() }))],
     [/^\/api\/reportes\/ingresos-diarios(\?|$)/, cfg.diarios ?? (() => ({ estado: 200, cuerpo: diarios(3) }))],
     [/^\/api\/reportes\/cierres-caja(\?|$)/, cfg.cierres ?? (() => ({ estado: 200, cuerpo: cierres() }))],
+    [/^\/api\/reportes\/pagos-yape-transferencia(\?|$)/, cfg.yape ?? (() => ({ estado: 200, cuerpo: pagosYape() }))],
+    [/^\/api\/reportes\/descuentos(\?|$)/, cfg.descuentos ?? (() => ({ estado: 200, cuerpo: descuentos() }))],
+    [
+      /^\/api\/reportes\/pagos-entrenadores(\?|$)/,
+      cfg.entrenadores ?? (() => ({ estado: 200, cuerpo: pagosAEntrenadores() })),
+    ],
   ];
 
   vi.stubGlobal(
@@ -274,7 +422,14 @@ describe('quién ve «Reportes» y el selector (criterio 41)', () => {
     const textos = within(selector)
       .getAllByRole('option')
       .map((opcion) => opcion.textContent);
-    expect(textos).toEqual(['Ingresos y finanzas', 'Ingresos diarios', 'Cierres de caja']);
+    expect(textos).toEqual([
+      'Ingresos y finanzas',
+      'Ingresos diarios',
+      'Cierres de caja',
+      'Pagos por Yape y transferencia',
+      'Uso de descuentos',
+      'Pagos a entrenadores',
+    ]);
     expect(screen.getByLabelText('Desde')).toHaveValue('2026-12-01');
     expect(screen.getByLabelText('Hasta')).toHaveValue('2026-12-20');
     for (const filtro of ['Método de pago', 'Concepto', 'Plan', 'Persona de la caja', 'Código de descuento']) {
@@ -286,10 +441,16 @@ describe('quién ve «Reportes» y el selector (criterio 41)', () => {
     expect(pedidos()).toEqual(['/api/reportes/opciones']);
   });
 
-  it('un reporte que la web no conoce no se ofrece', async () => {
-    await abrir({ opciones: () => ({ estado: 200, cuerpo: { ...OPCIONES, reportes: ['INGRESOS', 'DESCUENTOS'] } }) });
+  it('solo se ofrecen los reportes que llegan de las opciones, en ese orden', async () => {
+    await abrir({
+      opciones: () => ({ estado: 200, cuerpo: { ...OPCIONES, reportes: ['INGRESOS', 'DESCUENTOS'] } }),
+    });
     const selector = screen.getByLabelText('Reporte', { selector: 'select' });
-    expect(within(selector).getAllByRole('option')).toHaveLength(1);
+    expect(
+      within(selector)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['Ingresos y finanzas', 'Uso de descuentos']);
   });
 
   it('en «Ingresos diarios» las fechas por omisión son solo hoy', async () => {
@@ -633,6 +794,352 @@ describe('la secretaria y el celular (criterio 44)', () => {
     for (const tabla of await screen.findAllByRole('table')) {
       expect(tabla.querySelector('caption')?.textContent).toBeTruthy();
       expect(within(tabla).getAllByRole('columnheader').length).toBeGreaterThan(1);
+    }
+  });
+});
+
+describe('R8 · pagos por Yape y transferencia (criterios 27, 28, 41 y 42)', () => {
+  const elegirR8 = () =>
+    userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'PAGOS_YAPE_TRANSFERENCIA');
+
+  it('sus filtros son las fechas del mes y el estado; no pide persona ni código', async () => {
+    await abrir();
+    await elegirR8();
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-12-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-12-20');
+    const estado = screen.getByLabelText('Estado del pago');
+    expect(
+      within(estado)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['Pendientes y rechazados', 'Pendiente de verificación', 'Rechazado']);
+    expect(screen.queryByLabelText('Persona de la caja')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Código de descuento')).not.toBeInTheDocument();
+  });
+
+  it('pide la consulta con el estado y muestra totales, estados en palabras y montos en soles', async () => {
+    await abrir();
+    await elegirR8();
+    await userEvent.selectOptions(screen.getByLabelText('Estado del pago'), 'RECHAZADO');
+    await verReporte();
+    const totales = await screen.findByRole('region', { name: 'Totales del periodo' });
+    expect(totales).toHaveTextContent('S/ 88.00');
+    expect(totales).toHaveTextContent('S/ 1,200.50');
+    expect(pedidos()).toContain(
+      '/api/reportes/pagos-yape-transferencia?desde=2026-12-01&estado=RECHAZADO&hasta=2026-12-20',
+    );
+    const pagos = screen.getByRole('region', { name: 'Pagos' });
+    const filas = within(pagos).getAllByRole('row');
+    expect(filas).toHaveLength(3);
+    for (const texto of [
+      '19/12/2026 21:30',
+      'Yape',
+      'Pendiente de verificación',
+      'S/ 88.00',
+      'Marco Huamán Paz',
+      'Mensualidad',
+      'dic. 2026',
+      '00451234',
+      '19/12/2026',
+    ]) {
+      expect(filas[1]).toHaveTextContent(texto);
+    }
+    for (const texto of [
+      'Transferencia',
+      'Rechazado',
+      'S/ 1,200.50',
+      'Inscripción',
+      'Lucía Benites Rojas',
+      'El monto no coincide con el comprobante.',
+    ]) {
+      expect(filas[2]).toHaveTextContent(texto);
+    }
+    // Un pago sin dato lleva la raya, no un texto inventado.
+    expect(filas[2]).toHaveTextContent('—');
+  });
+
+  it('un mensaje escrito por una persona se muestra como texto, no como código', async () => {
+    const pago = pagosYape().pagos[1] as Record<string, unknown>;
+    await abrir({
+      yape: () => ({
+        estado: 200,
+        cuerpo: pagosYape({ pagos: [{ ...pago, motivoRechazo: '<img src=x onerror=alert(1)>' }] }),
+      }),
+    });
+    await elegirR8();
+    await verReporte();
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('sin pagos dice «Sin datos en el periodo»', async () => {
+    await abrir({
+      yape: () => ({
+        estado: 200,
+        cuerpo: pagosYape({
+          pagos: [],
+          totales: { pendientes: { cantidad: 0, monto: '0.00' }, rechazados: { cantidad: 0, monto: '0.00' } },
+        }),
+      }),
+    });
+    await elegirR8();
+    await verReporte();
+    expect(await screen.findByText('Sin datos en el periodo')).toBeInTheDocument();
+  });
+
+  it('descarga el Excel y el PDF con los filtros que se ven', async () => {
+    await abrir();
+    await elegirR8();
+    await userEvent.selectOptions(screen.getByLabelText('Estado del pago'), 'PENDIENTE_VERIFICACION');
+    await verReporte();
+    await screen.findByRole('region', { name: 'Pagos' });
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }));
+    await waitFor(() =>
+      expect(pedidos()).toContain(
+        '/api/reportes/pagos-yape-transferencia/pdf?desde=2026-12-01&estado=PENDIENTE_VERIFICACION&hasta=2026-12-20',
+      ),
+    );
+    await waitFor(() => expect(entregas.clicks).toHaveLength(1));
+  });
+
+  it('la secretaria lo ve en el selector, con un aviso que dice qué rechazados ve, no el de «solo tus cajas»', async () => {
+    await abrir({ rol: 'SECRETARIA' });
+    const selector = screen.getByLabelText('Reporte', { selector: 'select' });
+    expect(
+      within(selector)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['Ingresos y finanzas', 'Ingresos diarios', 'Cierres de caja', 'Pagos por Yape y transferencia']);
+    await elegirR8();
+    expect(
+      screen.getByText('Ves todos los pagos pendientes de verificar y solo los rechazados por ti.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Ves solo tus cajas.')).not.toBeInTheDocument();
+    await verReporte();
+    expect(await screen.findByRole('region', { name: 'Pagos' })).toBeInTheDocument();
+  });
+
+  it('una fecha final posterior a hoy se dice en «Hasta» y no se pide nada', async () => {
+    await abrir();
+    await elegirR8();
+    await userEvent.clear(screen.getByLabelText('Hasta'));
+    await userEvent.type(screen.getByLabelText('Hasta'), '2026-12-21');
+    await verReporte();
+    expect(await screen.findByText('La fecha no puede ser posterior a hoy.')).toBeInTheDocument();
+    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+  });
+});
+
+describe('R9 · uso de descuentos (criterios 29, 30, 41 y 42)', () => {
+  const elegirR9 = () =>
+    userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'DESCUENTOS');
+
+  it('sus filtros son las fechas y el código como lista con los códigos de la academia', async () => {
+    await abrir();
+    await elegirR9();
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-12-01');
+    const codigo = screen.getByLabelText('Código de descuento');
+    expect(codigo.tagName).toBe('SELECT');
+    expect(
+      within(codigo)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['Todos los códigos', 'AMIGOS10', 'VERANO26']);
+    expect(screen.queryByLabelText('Método de pago')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Persona de la caja')).not.toBeInTheDocument();
+  });
+
+  it('muestra los totales, la tabla de códigos con su valor y la de usos', async () => {
+    await abrir();
+    await elegirR9();
+    await userEvent.selectOptions(screen.getByLabelText('Código de descuento'), 'AMIGOS10');
+    await verReporte();
+    const totales = await screen.findByRole('region', { name: 'Totales del periodo' });
+    for (const texto of ['S/ 276.00', 'S/ 37.60', 'S/ 238.40']) expect(totales).toHaveTextContent(texto);
+    expect(pedidos()).toContain('/api/reportes/descuentos?codigo=AMIGOS10&desde=2026-12-01&hasta=2026-12-20');
+    const codigos = screen.getByRole('region', { name: 'Códigos' });
+    const [, porcentaje, fijo] = within(codigos).getAllByRole<HTMLElement>('row');
+    for (const texto of ['AMIGOS10', 'Porcentaje', '10 %', 'S/ 176.00', 'S/ 17.60', 'S/ 158.40']) {
+      expect(porcentaje).toHaveTextContent(texto);
+    }
+    for (const texto of ['VERANO26', 'Monto fijo', 'S/ 20.00', 'S/ 80.00']) expect(fijo).toHaveTextContent(texto);
+    const usos = screen.getByRole('region', { name: 'Usos' });
+    const uso = within(usos).getAllByRole('row')[1] as HTMLElement;
+    for (const texto of [
+      '19/12/2026',
+      'AMIGOS10',
+      'Marco Huamán Paz',
+      'Básico mensual',
+      'dic. 2026',
+      'Yape',
+      'S/ 8.80',
+      'S/ 79.20',
+    ]) {
+      expect(uso).toHaveTextContent(texto);
+    }
+  });
+
+  it('sin usos dice «Sin datos en el periodo»', async () => {
+    await abrir({
+      descuentos: () => ({
+        estado: 200,
+        cuerpo: descuentos({
+          codigos: [],
+          usos: [],
+          totales: { usos: 0, totalSinDescuento: '0.00', montoDescontado: '0.00', totalCobrado: '0.00' },
+        }),
+      }),
+    });
+    await elegirR9();
+    await verReporte();
+    expect(await screen.findByText('Sin datos en el periodo')).toBeInTheDocument();
+  });
+
+  it('la secretaria no lo ve en el selector', async () => {
+    await abrir({ rol: 'SECRETARIA' });
+    const selector = screen.getByLabelText('Reporte', { selector: 'select' });
+    expect(within(selector).queryByRole('option', { name: 'Uso de descuentos' })).not.toBeInTheDocument();
+    expect(within(selector).queryByRole('option', { name: 'Pagos a entrenadores' })).not.toBeInTheDocument();
+  });
+
+  it('descarga el Excel con el código elegido', async () => {
+    await abrir();
+    await elegirR9();
+    await userEvent.selectOptions(screen.getByLabelText('Código de descuento'), 'VERANO26');
+    await verReporte();
+    await screen.findByRole('region', { name: 'Códigos' });
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar Excel' }));
+    await waitFor(() =>
+      expect(pedidos()).toContain('/api/reportes/descuentos/xlsx?codigo=VERANO26&desde=2026-12-01&hasta=2026-12-20'),
+    );
+  });
+});
+
+describe('R14 · pagos a entrenadores (criterios 31, 41 y 42)', () => {
+  const elegirR14 = () =>
+    userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'PAGOS_ENTRENADORES');
+
+  it('se filtra por meses (el de hoy por omisión) y por entrenador, no por días', async () => {
+    await abrir();
+    await elegirR14();
+    expect(screen.getByLabelText('Desde el mes')).toHaveAttribute('type', 'month');
+    expect(screen.getByLabelText('Desde el mes')).toHaveValue('2026-12');
+    expect(screen.getByLabelText('Hasta el mes')).toHaveValue('2026-12');
+    expect(screen.queryByLabelText('Desde')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Hasta')).not.toBeInTheDocument();
+    const entrenador = screen.getByLabelText('Entrenador');
+    expect(
+      within(entrenador)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['Todos los entrenadores', 'Jorge Salazar Ruiz']);
+    expect(
+      screen.getByText('Si dejas los meses vacíos, se muestra el mes de hoy.', { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it('pide los meses y el entrenador, y muestra el periodo en palabras, los totales y las tablas', async () => {
+    await abrir();
+    await elegirR14();
+    await userEvent.selectOptions(screen.getByLabelText('Entrenador'), ID_ENTRENADOR);
+    await verReporte();
+    const resultado = await screen.findByRole('region', { name: 'Resultado' });
+    await within(resultado).findByRole('region', { name: 'Totales del periodo' });
+    expect(pedidos()).toContain(
+      `/api/reportes/pagos-entrenadores?desde=2026-12&entrenadorId=${ID_ENTRENADOR}&hasta=2026-12`,
+    );
+    expect(resultado).toHaveTextContent('De diciembre de 2026 a diciembre de 2026.');
+    const totales = within(resultado).getByRole('region', { name: 'Totales del periodo' });
+    for (const texto of ['S/ 1,800.00', 'S/ 1,500.00', 'S/ 300.00']) expect(totales).toHaveTextContent(texto);
+    const porEntrenador = within(resultado).getByRole('region', { name: 'Por entrenador' });
+    expect(porEntrenador).toHaveTextContent('Jorge Salazar Ruiz');
+    expect(porEntrenador).toHaveTextContent('S/ 1,800.00');
+    const filas = within(within(resultado).getByRole('region', { name: 'Pagos' })).getAllByRole('row');
+    for (const texto of [
+      'Noviembre de 2026',
+      '05/12/2026',
+      'Honorarios de noviembre',
+      'Desde caja',
+      'S/ 1,500.00',
+      'Lucía Benites Rojas',
+    ]) {
+      expect(filas[1]).toHaveTextContent(texto);
+    }
+    for (const texto of ['Diciembre de 2026', 'Externo', 'S/ 300.00', '—']) expect(filas[2]).toHaveTextContent(texto);
+  });
+
+  it('más de 12 meses se rechaza con el mensaje del periodo y no se pide', async () => {
+    await abrir();
+    await elegirR14();
+    await userEvent.clear(screen.getByLabelText('Desde el mes'));
+    await userEvent.type(screen.getByLabelText('Desde el mes'), '2025-12');
+    await verReporte();
+    expect(
+      await screen.findByText('El periodo no puede pasar de 12 meses. Consulta o exporta en partes.'),
+    ).toBeInTheDocument();
+    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+  });
+
+  it('un mes inicial posterior al final o un mes futuro se dicen junto al campo', async () => {
+    await abrir();
+    await elegirR14();
+    await userEvent.clear(screen.getByLabelText('Hasta el mes'));
+    await userEvent.type(screen.getByLabelText('Hasta el mes'), '2027-01');
+    await verReporte();
+    expect(await screen.findByText('El mes no puede ser posterior al mes de hoy.')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Hasta el mes'));
+    await userEvent.type(screen.getByLabelText('Hasta el mes'), '2026-10');
+    await verReporte();
+    expect(await screen.findByText('El mes inicial no puede ser posterior al final.')).toBeInTheDocument();
+    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+  });
+
+  it('sin pagos dice «Sin datos en el periodo»', async () => {
+    await abrir({
+      entrenadores: () => ({
+        estado: 200,
+        cuerpo: pagosAEntrenadores({
+          pagos: [],
+          porEntrenador: [],
+          totales: { cantidad: 0, monto: '0.00', desdeCaja: '0.00', externo: '0.00' },
+        }),
+      }),
+    });
+    await elegirR14();
+    await verReporte();
+    expect(await screen.findByText('Sin datos en el periodo')).toBeInTheDocument();
+  });
+
+  it('descarga el PDF con los meses que se ven', async () => {
+    await abrir();
+    await elegirR14();
+    await verReporte();
+    await screen.findByRole('region', { name: 'Pagos' });
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }));
+    await waitFor(() =>
+      expect(pedidos()).toContain('/api/reportes/pagos-entrenadores/pdf?desde=2026-12&hasta=2026-12'),
+    );
+  });
+
+  it('un 422 dice el mensaje del tope', async () => {
+    await abrir({ entrenadores: () => error('REPORTE_DEMASIADO_GRANDE', 422, { tope: 5000 }) });
+    await elegirR14();
+    await verReporte();
+    expect(await screen.findByText(/El reporte tiene más de 5 000 filas/)).toBeInTheDocument();
+  });
+});
+
+describe('estructura de los reportes nuevos (criterio 44)', () => {
+  it('cada tabla de R8, R9 y R14 tiene su título y sus encabezados de columna', async () => {
+    for (const reporte of ['PAGOS_YAPE_TRANSFERENCIA', 'DESCUENTOS', 'PAGOS_ENTRENADORES']) {
+      await abrir();
+      await userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), reporte);
+      await verReporte();
+      for (const tabla of await screen.findAllByRole('table')) {
+        expect(tabla.querySelector('caption')?.textContent).toBeTruthy();
+        expect(within(tabla).getAllByRole('columnheader').length).toBeGreaterThan(1);
+      }
+      cleanup();
     }
   });
 });

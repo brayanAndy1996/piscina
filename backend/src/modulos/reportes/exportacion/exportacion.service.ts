@@ -32,6 +32,9 @@ const NOMBRE_EN_EL_ARCHIVO: Readonly<Record<ReporteDeDinero, string>> = {
   INGRESOS: 'ingresos',
   INGRESOS_DIARIOS: 'ingresos-diarios',
   CIERRES_CAJA: 'cierres-caja',
+  PAGOS_YAPE_TRANSFERENCIA: 'pagos-yape-transferencia',
+  DESCUENTOS: 'descuentos',
+  PAGOS_ENTRENADORES: 'pagos-entrenadores',
 };
 
 /** Lanza el `AbortError` de la descarga abandonada si el cliente ya cortó la conexión. */
