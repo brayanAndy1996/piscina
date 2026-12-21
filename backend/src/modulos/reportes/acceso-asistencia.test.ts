@@ -81,7 +81,12 @@ describe('el orden: el 403 va antes que el 400 (criterio 2)', () => {
   });
 
   it('un parámetro de más, uno repetido o academiaId son un 400', () => {
-    for (const cruda of [{ academiaId: OTRO }, { x: '1' }, { desde: ['2026-11-01', '2026-11-02'] }]) {
+    const crudas: Record<string, string | string[]>[] = [
+      { academiaId: OTRO },
+      { x: '1' },
+      { desde: ['2026-11-01', '2026-11-02'] },
+    ];
+    for (const cruda of crudas) {
       expect(
         falla(() => resolverConsultaDeAsistencia('ASISTENCIA_GENERAL', sesion('ADMIN'), cruda, AHORA)).codigo,
       ).toBe('SOLICITUD_INVALIDA');
