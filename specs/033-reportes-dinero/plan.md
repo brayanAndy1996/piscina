@@ -159,6 +159,8 @@ unitaria del generador.
 | DT-18. Una sola pantalla `/panel/reportes` con selector de reporte. | Una página por reporte en el menú. | Seis opciones más en el menú lo saturan; el selector deja espacio para los de la 034. |
 | DT-19. Sin E2E de Playwright. | Un flujo E2E de descarga. | No es un flujo crítico de punta a punta; bastan integración contra PostgreSQL real, unitarias de los generadores y componentes. |
 | DT-20. «Ahora» se calcula dentro de la transacción de lectura. | Antes de abrirla, como la 032. | Cierra la observación de la ronda 1 de la 032 sin costo. |
+| DT-21. Los generadores arrancan en el orden de los turnos. `ExportacionService.exportar` guarda en `ultimoArranque` la promesa de la última descarga que recibió turno: cada una espera a que la anterior llame a su generador (o termine sin llamarlo) antes de llamar al suyo (`exportacion/exportacion.service.ts`). | Llamar al generador en cuanto termina su lectura. | La cola es justa de punta a punta: una lectura más rápida no adelanta a una descarga que recibió su turno antes. |
+| DT-22. Con `SU_CAJA` no va la línea «Persona» de los filtros en palabras, ni en el Excel ni en el PDF (`filtrosEnPalabras`, en `exportacion/documentos.ts`): la persona es quien pide el archivo, y la línea «Solo las cajas de …» ya lo dice. Un plan, una persona o un código que no existe en la academia aparece como «No se encontró» (la respuesta JSON no lo devuelve, criterio 15). | Mostrar «Persona: {quien pide}» también a la secretaria. | Repetir su nombre no aporta nada, y el archivo queda igual con o sin el filtro propio (criterio 7 e). |
 
 ## Migraciones
 

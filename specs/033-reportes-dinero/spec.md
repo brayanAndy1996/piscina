@@ -185,7 +185,10 @@ decimales (`montoDeLecturaSchema`) y se suman con `Decimal`, nunca con `number`.
     `FOR SHARE`: con otra transacción que tiene bloqueada una caja abierta de A, el reporte responde sin esperar. Un pago
     que se aprueba mientras se arma R8 aparece como pendiente o no aparece, nunca a medias. _(prueba obligatoria)_
 15. **Respuesta común.** Todo reporte trae `reporte` (su nombre), `desde`, `hasta`, `generadoEn` (el «ahora» de la lectura,
-    ISO 8601), `alcance` (`TODO` o `SU_CAJA`) y `filtros` (los filtros aplicados tal como llegaron, o `null`).
+    ISO 8601), `alcance` (`TODO` o `SU_CAJA`) y `filtros`: los filtros aplicados, ya validados y normalizados (el código como en la
+    015, en mayúsculas y sin espacios ni guiones; el `personaId` en minúsculas). Un plan, una persona o un código que no
+    existe en la academia no se devuelve, igual que en el criterio 5; `filtros` es `null` si no queda ninguno. El encabezado
+    de los archivos muestra los filtros ya resueltos y validados, con nombres en lugar de ids (criterio 33).
     _(prueba obligatoria)_
 
 ### C. R1 · Ingresos y finanzas (033a)
@@ -310,7 +313,8 @@ decimales (`montoDeLecturaSchema`) y se suman con `Decimal`, nunca con `number`.
     Un error (400, 403, 422, 429) responde el JSON de error de siempre, sin archivo. _(prueba obligatoria)_ (RNF-11)
 33. **Formato del Excel.** Un libro por reporte, con las hojas de la tabla del criterio 34. Cada hoja empieza con el
     encabezado: nombre de la academia, título del reporte, «Del DD/MM/AAAA al DD/MM/AAAA» (o «De enero de 2026 a marzo de
-    2026» en R14), los filtros aplicados en palabras (por ejemplo, «Método: Yape»), «Solo las cajas de {nombres} {apellidos}»
+    2026» en R14), los filtros aplicados en palabras (por ejemplo, «Método: Yape»; con `SU_CAJA`, la secretaria viendo su propia caja, no va
+    la línea «Persona», porque la persona es siempre ella), «Solo las cajas de {nombres} {apellidos}»
     si el alcance es `SU_CAJA`, y «Generado el DD/MM/AAAA a las HH:MM (hora de Lima) por {nombres} {apellidos}». Debajo, la
     fila de títulos de columna en negrita, fija al desplazar, y las filas. Además:
     - a) **montos:** celdas numéricas (no texto) con formato `"S/ "#,##0.00`, con el mismo valor que el texto del JSON; las
@@ -538,7 +542,7 @@ Esquemas nuevos en `packages/contratos/src/reportes.ts`, todos estrictos. Montos
 
 ## Decisiones
 
-Las decisiones técnicas están en `plan.md` (DT-1 a DT-20). Las de negocio son las respuestas a P1 a P6.
+Las decisiones técnicas están en `plan.md` (DT-1 a DT-22). Las de negocio son las respuestas a P1 a P6.
 
 ## Preguntas resueltas
 

@@ -1037,6 +1037,30 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   de exportación a Excel (`exceljs`, dependencia nueva) y PDF (`pdfkit`) que usan las demás. Reutiliza lo que ya existe:
   historial y PDF de caja (006b), resumen del día (030b) y pagos a entrenadores (019). Los montos deben cuadrar con la
   caja.
+- **033a · Reportes de dinero: base de exportación, R1, R2 y R3.** Primera entrega de la 033 (criterios 1 a 7, 9 a 26, 32 a
+  40 y 41 a 45 para R1, R2 y R3). Ruta crítica en parte: permisos y alcance de la secretaria, aislamiento entre academias,
+  datos personales en los archivos y cuadre con la caja. Estado: 🟨 en la rama `claude/great-fermat-92ycdg`; pasa a ✅ al
+  unirla a `main`. Spec en [`specs/033-reportes-dinero/`](033-reportes-dinero/spec.md) y rondas del ataque en
+  [`rondas.md`](033-reportes-dinero/rondas.md).
+  - **Deuda de la 033a** (no abre ronda, D-31):
+    - **(a) El Excel no cede el bucle de eventos.** `generarExcelDeReporte`
+      (`backend/src/modulos/reportes/exportacion/excel.ts`) escribe todas las filas de una vez: unos 445 ms con 5 000 filas
+      de 12 columnas. El PDF cede por tramos (criterio 39). Arreglo: escribir por tramos, como el PDF.
+    - **(b) `atenderDescarga` duplica `CajasController.descargarPdf`.** `backend/src/modulos/reportes/exportacion/descarga.ts`
+      repite la lógica de la descarga abandonable del PDF del cierre (`backend/src/modulos/caja/cajas.controller.ts`): la
+      comprobación de la conexión, los oyentes de `close`, la señal, la reescritura de cabeceras y el `catch`. Arreglo: una
+      sola función para las dos, sin tocar las pruebas protegidas de la 006b.
+    - **(c) Pendientes menores.** Duplicaciones pequeñas, un docstring desactualizado y código de la 033b adelantado:
+      `NOMBRES_DE_REPORTE` (`packages/contratos/src/reportes.ts`) ya lista `PAGOS_YAPE_TRANSFERENCIA`, `DESCUENTOS` y
+      `PAGOS_ENTRENADORES`, que todavía no tienen esquema. Arreglo: cada nombre entra en la 033b con su esquema, y las
+      duplicaciones y el docstring se corrigen al tocar esos archivos.
+    - **(d) Historial del ataque.** Ronda 1 (21/12/2026): sin fallas críticas ni altas. Halló F1 (media: con su propio
+      `personaId`, la secretaria perdía las cajas que solo cerró) y F2 (baja: su id en mayúsculas daba 403). Ambas se
+      corrigieron con el criterio 7 e, sin abrir otra ronda.
+    - **(e) Pendiente de consultar con Bryan.** La secretaria ve, en cualquier fecha, las cajas que cerró.
+      `condicionDeAlcance` (`backend/src/modulos/caja/alcance.ts`), que usan el historial de la 030 y los reportes, no aplica
+      el límite del criterio 30 de la 030 («cierres anteriores a este cambio»). Si Bryan confirma el límite, cambian a la vez
+      el historial y los reportes.
 - **034 · Reportes de asistencia y mensualidades.** HU-30 y HU-31: R4, R5, R7, R10, R11, R13 y R15.
 - **035 · Asistencia de los entrenadores.** HU-16 y R6, con D-02 (no calcula sueldos) y D-42 puntos 4 y 5: QR propio en el
   escáner de recepción, registro manual de la secretaria con motivo y auditoría, tardanza con la tolerancia de D-11,

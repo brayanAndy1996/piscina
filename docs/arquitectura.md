@@ -1826,6 +1826,57 @@ aislamiento entre academias y datos personales); el resto tiene pruebas obligato
   `IngresosPorMetodo` duplicado (caja y contratos), «ahora» tomado antes de la transacción (observación de la ronda 1), la falta de
   «Reintentar» tras un 401 o un 403 (aceptada) y una lectura de mensualidades más amplia de lo que necesita el conteo.
 
+## Lo que construye la historia 033a (reportes de dinero y exportación)
+
+Sale de `specs/033-reportes-dinero/spec.md` (criterios 1 a 7, 9 a 26, 32 a 40 y 41 a 45 para R1, R2 y R3) y de `plan.md`
+(DT-1 a DT-22). Es la primera de las dos entregas de la 033: la 033b suma R8, R9 y R14 sobre la misma base. Solo lee: no
+tiene migraciones, tablas ni políticas nuevas. La única dependencia nueva es `exceljs`, en `backend/`. La ruta crítica está
+en los criterios 1 a 7, 21, 23, 25 y 34 a 38 (permisos, aislamiento, datos personales, cuadre con la caja y archivos).
+
+- **Módulo** (`backend/src/modulos/reportes/`). `reportes.controller.ts` (`@Controller('reportes')`) tiene `opciones`,
+  `ingresos`, `ingresos-diarios` y `cierres-caja`, y para cada una `/xlsx` y `/pdf`. `acceso.ts` decide en este orden: el
+  alcance de `alcanceDeCajas(rol)` (no el nombre del rol), los parámetros con el esquema estricto, el `personaId` propio con
+  `SU_CAJA` y el rango con el reloj de Lima. `etiquetas.ts` lee en la misma transacción los nombres de los filtros.
+  `reportes.service.ts` lee cada reporte en una sola transacción `conAcademia` con `RepeatableRead`, sin bloqueos ni
+  auditoría, y `opciones.service.ts` da las opciones de filtro según el alcance. `dominio/` (periodos, ingresos, cobros, cajas
+  y montos) son funciones puras, con `Decimal` en las sumas.
+- **Lecturas de caja** (`backend/src/modulos/caja/lecturas-por-rango.ts`, DT-3). Ingresos agregados y con detalle, egresos y
+  cajas del rango con su cierre vigente. Usan `condicionDeAlcance`, la misma función del historial y del resumen del día, que
+  no cambian.
+- **Base de exportación** (`backend/src/modulos/reportes/exportacion/`):
+  - `documento.ts`: el modelo neutro `DocumentoDeReporte` (título, filtros en palabras, periodo, hojas con columnas, filas y
+    fila de total) y los tokens `GENERADOR_EXCEL_REPORTE` y `GENERADOR_PDF_REPORTE`.
+  - `documentos.ts`: la función de documento de R1, R2 y R3. Es pura: convierte la respuesta ya validada del JSON, la misma
+    que ve la pantalla, en el documento. Por eso el Excel y el PDF dicen lo mismo que el JSON.
+  - `excel.ts` (`exceljs`, con `writeBuffer`) y `pdf.ts` (`pdfkit`, A4 horizontal, por tramos): los dos generadores. Los
+    montos llegan como texto de dos decimales y el Excel los escribe como número con formato `"S/ "#,##0.00`.
+  - `exportacion.service.ts` (`ExportacionService.exportar`): pide el turno de la cola, vuelve a comprobar la sesión, lee una
+    sola vez, arma el documento fuera de la transacción y genera el archivo. `ultimoArranque` (DT-21) hace que los generadores
+    arranquen en el orden de los turnos.
+  - `cola.ts` (`ColaDeExportacion`): una instancia por proceso, con los límites de la exportación (2 a la vez, 8 en espera,
+    2 por persona y 4 por academia). Extiende la cola genérica `ColaDeGeneracion`, de `caja/pdf/cola-pdf.ts`, que también usa
+    el PDF del cierre (`ColaPdfCierre`). Cada una tiene sus propias cuentas.
+  - `descarga.ts` (`atenderDescarga`): la respuesta de la descarga abandonable. Escribe las cabeceras con el `Buffer`
+    completo y `Cache-Control: no-store`. El archivo se arma en memoria: no se escribe en disco ni pasa por `AlmacenArchivos`.
+- **Tope de periodo y de filas** (D-42, punto 7; criterios 10 y 12). `packages/contratos/src/reportes.ts` admite como mucho 12
+  meses: `hasta` puede ser `desde` más 12 meses menos un día (`sumarMesesAUnaFecha`). Si no, 400 con «El periodo no puede
+  pasar de 12 meses. Consulta o exporta en partes.». El tope de detalle son 5 000 filas (`TOPE_DE_FILAS_DE_REPORTE`): si se
+  pasa, 422 antes de armar nada.
+- **Archivos externos** (DT-5 b). Ningún código de producción lee `.xlsx` de afuera: el sistema solo escribe archivos en
+  memoria. Las pruebas leen solo los que genera el propio sistema.
+- **Web** (criterios 41 a 44; `frontend/src/modulos/reportes/`). La ruta `/panel/reportes`, con la opción «Reportes» del menú
+  para `VER_REPORTES_FINANCIEROS`, pide `opciones`, muestra el selector y los filtros de cada reporte, y descarga con los
+  filtros que se ven. Ante un 401 o un 403 no queda ninguna cifra a la vista. La secretaria ve el aviso «Ves solo tus cajas»
+  y no el filtro de persona.
+- **Pruebas.** Unitarias: `backend/src/modulos/reportes/dominio/dominio-reportes.test.ts` y
+  `backend/src/modulos/reportes/exportacion/` (`documentos.test.ts` y `generadores.test.ts`). Integración contra PostgreSQL
+  real: `backend/test/integracion/reportes/`. Web: `frontend/src/modulos/reportes/Reportes.test.tsx`.
+- **Fuera de esta entrega.** R8, R9 y R14 (033b); R4 a R7, R10, R11, R13 y R15 (034 y 035); la auditoría de las consultas
+  (P5).
+- **Deuda** (notas de la 033a en `specs/backlog.md`): el Excel no cede el bucle de eventos, `atenderDescarga` repite la
+  descarga del PDF del cierre, hay duplicaciones menores y código de la 033b adelantado, y falta decidir el corte de las
+  cajas que cerró la secretaria (criterio 30 de la 030, pendiente de consultar con Bryan).
+
 ## Estructura de carpetas
 
 ```
