@@ -28,6 +28,21 @@ export function useOpcionesDeReportes() {
   });
 }
 
+/** Lo que cada alcance puede elegir en los filtros de los reportes de asistencia y operación (034, criterio 34). Se pide al entrar y no se reintenta. */
+export function useOpcionesDeAsistencia() {
+  const identidad = useIdentidad();
+  return useQuery({
+    queryKey: ['reportes', 'opciones-asistencia', ...identidad],
+    queryFn: api.obtenerOpcionesDeAsistencia,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
 /**
  * Un reporte con sus filtros. Solo se pide cuando hay un pedido (al pulsar «Ver reporte», no al escribir). Sin copia en la memoria al dejar de
  * mirarlo (`gcTime: 0`): una cifra que ya no se ve no se reutiliza, y cada «Ver reporte» lee la base de nuevo.

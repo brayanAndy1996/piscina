@@ -25,6 +25,7 @@ import { PaginaPagosEntrenadores } from '../modulos/pagos-entrenadores/PaginaPag
 import { PaginaPagos } from '../modulos/pagos/PaginaPagos';
 import { PaginaTicket } from '../modulos/pagos/PaginaTicket';
 import { PaginaDescuentos } from '../modulos/descuentos/PaginaDescuentos';
+import { PaginaAsistenciaDeMisClases } from '../modulos/reportes/PaginaAsistenciaDeMisClases';
 import { PaginaReportes } from '../modulos/reportes/PaginaReportes';
 import { PaginaPlanes } from '../modulos/planes/PaginaPlanes';
 import { PaginaAcademias } from '../modulos/plataforma/PaginaAcademias';
@@ -78,6 +79,7 @@ export function Rutas() {
         <Route path="/panel/asistencia" element={<PaginaAsistencia />} />
         <Route path="/panel/mi-carnet" element={<PaginaMiCarnet />} />
         <Route path="/panel/mi-horario" element={<PaginaMiHorario />} />
+        <Route path="/panel/asistencia-de-mis-clases" element={<PaginaAsistenciaDeMisClases />} />
         <Route path="/panel/mis-alumnos/:id" element={<PaginaFichaDelEntrenador />} />
         <Route path="/panel/mis-alumnos/:id/evaluacion" element={<PaginaEvaluacion />} />
         <Route path="/panel/cambios-de-nivel" element={<PaginaCambiosDeNivel />} />

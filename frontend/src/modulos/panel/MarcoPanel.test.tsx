@@ -52,6 +52,8 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
   ],
   ENTRENADOR: [
     ['Mi horario', '/panel/mi-horario'],
+    // spec 034, criterio 38: el menú del entrenador suma «Asistencia de mis clases» (de `VER_REPORTES_ASISTENCIA` con `SUS_CLASES`) entre «Mi horario» y «Mis pagos».
+    ['Asistencia de mis clases', '/panel/asistencia-de-mis-clases'],
     ['Mis pagos', '/panel/mis-pagos'],
   ],
   // spec 021c, criterio 116: el menú del Alumno suma «Mi asistencia» y «Mi nivel» después de «Mi carnet» (criterio 94); se amplía lo esperado.
@@ -454,7 +456,7 @@ describe('cambio de contraseña obligatorio (criterio 27)', () => {
       within(menuDeOpciones())
         .getAllByRole('link')
         .map((e) => e.getAttribute('href')),
-    ).toEqual(['/panel/mi-horario', '/panel/mis-pagos']);
+    ).toEqual(['/panel/mi-horario', '/panel/asistencia-de-mis-clases', '/panel/mis-pagos']);
   });
 });
 

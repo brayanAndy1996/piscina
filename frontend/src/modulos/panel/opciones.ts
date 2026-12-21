@@ -152,6 +152,15 @@ export const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/mi-horario',
   },
   {
+    // El entrenador ve la asistencia de sus clases (034, criterio 38; D-42 punto 2). Administración y secretaria la ven en «Reportes».
+    permiso: 'VER_REPORTES_ASISTENCIA',
+    alcance: 'SUS_CLASES',
+    texto: 'Asistencia de mis clases',
+    etiquetaCorta: 'Asistencia',
+    icono: ChartColumn,
+    ruta: () => '/panel/asistencia-de-mis-clases',
+  },
+  {
     permiso: 'REGISTRAR_INSCRIPCION_Y_COBRO',
     texto: 'Nueva inscripción',
     etiquetaCorta: 'Inscripción',
