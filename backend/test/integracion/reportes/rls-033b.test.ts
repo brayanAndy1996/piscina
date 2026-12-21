@@ -154,7 +154,8 @@ describe('dos capas, filtro y RLS: una transacción de A con el academiaId de B 
             : extraerTextoPdf(respuesta.cuerpo).texto;
         for (const huella of [...sembrado.B.huellas, ...NOMBRES_DE_B_033B])
           expect(texto, `una huella (${huella}) en ${reporte}.${formato}`).not.toContain(huella);
-        for (const nombre of NOMBRES_DE_A_033B.filter((n) => n !== 'Academia A'))
+        // El encabezado del archivo dice quién lo generó («Rosa Alvarez», el administrador de A) y la academia: no cuentan como filas de A.
+        for (const nombre of NOMBRES_DE_A_033B.filter((n) => !['Academia A', 'Rosa', 'Alvarez'].includes(n)))
           expect(texto, `un nombre de A (${nombre}) en ${reporte}.${formato}`).not.toContain(nombre);
       }
     }

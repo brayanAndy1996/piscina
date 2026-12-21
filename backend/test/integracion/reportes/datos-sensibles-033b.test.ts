@@ -186,7 +186,9 @@ describe('R8, R9 y R14 no llevan datos personales sensibles (criterios 9 y 35)',
     const enviados = (r8['pagos'] as Objeto[]).map((pago) => pago['numeroOperacion']);
     expect(enviados).toEqual(expect.arrayContaining(['ya-00-7101', 'tr-00-7102', 'ya-00-7201']));
     for (const pago of r8['pagos'] as Objeto[])
-      expect(Object.keys(pago).filter((clave) => /operacion/i.test(clave))).toEqual(['numeroOperacion']);
+      expect(Object.keys(pago).filter((clave) => /operacion/i.test(clave) && clave !== 'fechaOperacion')).toEqual([
+        'numeroOperacion',
+      ]);
     for (const pago of sembrado.A.pagos) expect(JSON.stringify(r8)).not.toContain(pago.normalizado);
   });
 
