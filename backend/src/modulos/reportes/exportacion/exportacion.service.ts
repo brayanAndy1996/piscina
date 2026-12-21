@@ -53,6 +53,13 @@ function exigirQueSigaViva(senal: AbortSignal): void {
  */
 @Injectable()
 export class ExportacionService {
+  /**
+   * El orden de arranque de los generadores: la última descarga que recibió su turno completa esta promesa cuando llama a su generador (o termina sin llamarlo). Cada descarga
+   * espera a la anterior antes de llamar al suyo, así los generadores se llaman en el orden en que la cola dio los turnos aunque la lectura de una tarde más que la de otra:
+   * la cola es justa de punta a punta y no depende de qué consulta fue más rápida.
+   */
+  private ultimoArranque: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly reportes: ReportesService,
     private readonly cola: ColaDeExportacion,
@@ -74,6 +81,12 @@ export class ExportacionService {
       { usuarioId: sesion.usuario.id, academiaId: sesion.usuario.academiaId },
       senal,
     );
+    // El lugar en el orden de arranque se toma en el mismo paso síncrono en que se recibe el turno.
+    const anterior = this.ultimoArranque;
+    let yaArranco: () => void = () => undefined;
+    this.ultimoArranque = new Promise<void>((resolver) => {
+      yaArranco = resolver;
+    });
     try {
       exigirQueSigaViva(senal);
       // Con el turno, la sesión se vuelve a comprobar: una descarga puede haber esperado decenas de segundos (criterio 38).
@@ -86,7 +99,11 @@ export class ExportacionService {
       // La transacción ya terminó: nada de la base queda abierto mientras se arma el archivo.
       const documento = documentoDeLectura(lectura, { academia: vigente.academia.nombre, usuario: vigente.usuario });
       const generador = formato === 'xlsx' ? this.excel : this.pdf;
-      const contenido = await generador.generar(documento, senal);
+      await anterior;
+      exigirQueSigaViva(senal);
+      const generacion = generador.generar(documento, senal);
+      yaArranco();
+      const contenido = await generacion;
       // Un generador que ignora la señal termina como sea: si el cliente ya cortó, el resultado no se entrega.
       exigirQueSigaViva(senal);
       const { desde, hasta } = lectura.respuesta;
@@ -96,6 +113,7 @@ export class ExportacionService {
         contenido,
       };
     } finally {
+      yaArranco();
       liberarTurno();
     }
   }
