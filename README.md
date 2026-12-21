@@ -718,6 +718,19 @@ adversarial (sin fallas), la revisión y las pruebas. Trae:
 - **Cómo verlo en tu PC:** entra como administrador. La guía de uso lo explica en «Indicadores de la academia», dentro de
   «Panel de inicio».
 
+**033a · Reportes de dinero (primera entrega)** está unida a `main` (PR #70). Pasó las pruebas protegidas, una ronda del
+ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. Trae:
+
+- **Pantalla Reportes** (`/panel/reportes`): ingresos y egresos (R1), cobros con filtros por plan, persona, método y código
+  (R2) y cierres de caja (R3), con rangos de hasta 12 meses.
+- **Descarga en Excel y PDF:** los archivos se arman en memoria, nunca se guardan, y llevan el encabezado con los filtros.
+  Un periodo sin movimientos dice «Sin datos en el periodo».
+- **Permisos:** el administrador ve todo; la secretaria, solo su caja; el entrenador, el alumno y el Superadmin, nada. Sin
+  migraciones; paquete nuevo `exceljs`.
+- **Lo que todavía no trae:** pagos pendientes y rechazados, descuentos y pagos a entrenadores (033b). La deuda está en la
+  nota de la 033a en `specs/backlog.md`.
+- **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes».
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en

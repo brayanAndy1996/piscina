@@ -1000,7 +1000,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
 | 032 | Dashboard del administrador | En parte | ✅ (PR #69) |
-| 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | 🟨 |
+| 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | ✅ (PR #70) |
 | 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ⬜ |
 | 034 | Reportes de asistencia y mensualidades | En parte | ⬜ |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
@@ -1039,8 +1039,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   caja.
 - **033a · Reportes de dinero: base de exportación, R1, R2 y R3.** Primera entrega de la 033 (criterios 1 a 7, 9 a 26, 32 a
   40 y 41 a 45 para R1, R2 y R3). Ruta crítica en parte: permisos y alcance de la secretaria, aislamiento entre academias,
-  datos personales en los archivos y cuadre con la caja. Estado: 🟨 en la rama `claude/great-fermat-92ycdg`; pasa a ✅ al
-  unirla a `main`. Spec en [`specs/033-reportes-dinero/`](033-reportes-dinero/spec.md) y rondas del ataque en
+  datos personales en los archivos y cuadre con la caja. Estado: ✅ unida a `main` (PR #70). Spec en [`specs/033-reportes-dinero/`](033-reportes-dinero/spec.md) y rondas del ataque en
   [`rondas.md`](033-reportes-dinero/rondas.md).
   - **Deuda de la 033a** (no abre ronda, D-31):
     - **(a) El Excel no cede el bucle de eventos.** `generarExcelDeReporte`
