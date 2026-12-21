@@ -52,10 +52,10 @@ export interface ContextoDeDocumento {
   readonly etiquetas: EtiquetasDeFiltros;
 }
 
-const SIN_DATOS = 'Sin datos en el periodo';
+export const SIN_DATOS = 'Sin datos en el periodo';
 const NO_APLICA = 'No aplica con este filtro';
 
-const col = (titulo: string, tipo: TipoDeColumna, ancho: number): ColumnaDeReporte => ({ titulo, tipo, ancho });
+export const col = (titulo: string, tipo: TipoDeColumna, ancho: number): ColumnaDeReporte => ({ titulo, tipo, ancho });
 
 const COLUMNAS_DE_MONTOS: readonly ColumnaDeReporte[] = [
   col('Efectivo', 'monto', 14),
@@ -74,7 +74,7 @@ const celdasDeMontos = (montos: MontosDeReporte): CeldaDeReporte[] => [
 ];
 
 /** Una tabla con su fila «Total» (la etiqueta va en la primera columna). Sin filas, ni total ni columnas de más: el texto de «sin datos». */
-function tabla(
+export function tabla(
   titulo: string | null,
   columnas: readonly ColumnaDeReporte[],
   filas: readonly (readonly CeldaDeReporte[])[],

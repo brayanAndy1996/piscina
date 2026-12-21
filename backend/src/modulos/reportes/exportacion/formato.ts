@@ -2,6 +2,7 @@ import type {
   ConceptoMovimiento,
   EstadoCaja,
   EstadoDePagoDeReporte,
+  EstadoMensualidad,
   MetodoPago,
   ResultadoCierre,
   TipoDescuento,
@@ -52,6 +53,14 @@ export const NOMBRE_DE_TIPO_DE_DESCUENTO: Readonly<Record<TipoDescuento, string>
 export const NOMBRE_DE_ORIGEN_DE_PAGO_A_ENTRENADOR: Readonly<Record<'DESDE_CAJA' | 'EXTERNO', string>> = {
   DESDE_CAJA: 'Desde la caja',
   EXTERNO: 'Externo',
+};
+
+/** Los estados de la mensualidad en palabras (034, R7). */
+export const NOMBRE_DE_ESTADO_DE_MENSUALIDAD: Readonly<Record<EstadoMensualidad, string>> = {
+  AL_DIA: 'Al día',
+  POR_VENCER: 'Por vencer',
+  VENCIDO: 'Vencido',
+  PENDIENTE_VERIFICACION: 'Pendiente de verificación',
 };
 
 const MESES = [

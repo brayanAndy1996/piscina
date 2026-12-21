@@ -18,6 +18,9 @@ import { mesEnPalabras } from './formato';
 export const FORMATO_DE_SOLES = '"S/ "#,##0.00';
 export const FORMATO_DE_FECHA = 'dd/mm/yyyy';
 export const FORMATO_DE_FECHA_Y_HORA = 'dd/mm/yyyy hh:mm';
+/** Un porcentaje con un decimal (034): el número es el porcentaje mismo («45.0» se escribe 45.0 y se ve «45.0%»), no una fracción. */
+export const FORMATO_DE_PORCENTAJE = '0.0"%"';
+export const FORMATO_DE_DECIMAL = '0.0';
 const PRODUCTO = 'AquaGestión';
 const MAXIMO_DEL_NOMBRE_DE_HOJA = 31;
 
@@ -44,6 +47,14 @@ function escribirCelda(celda: ExcelJS.Cell, valor: CeldaDeReporte, tipo: TipoDeC
     case 'entero':
       celda.value = Number(valor);
       celda.numFmt = '0';
+      return;
+    case 'porcentaje':
+      celda.value = Number(valor);
+      celda.numFmt = FORMATO_DE_PORCENTAJE;
+      return;
+    case 'decimal':
+      celda.value = Number(valor);
+      celda.numFmt = FORMATO_DE_DECIMAL;
       return;
     case 'fecha':
       celda.value = instanteDeLaFecha(String(valor));

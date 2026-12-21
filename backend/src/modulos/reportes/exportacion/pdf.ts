@@ -37,11 +37,13 @@ function textoDeMonto(monto: string): string {
   return monto.startsWith('-') ? `-${formatearSoles(monto.slice(1))}` : formatearSoles(monto);
 }
 
+/** Las columnas de cifras: se alinean a la derecha y su valor en la fila «Total» se escribe con su tipo (y no como el texto de una etiqueta). */
+const TIPOS_DE_CIFRA: ReadonlySet<string> = new Set(['monto', 'montoConSigno', 'entero', 'decimal', 'porcentaje']);
+
 function textoDeCelda(valor: CeldaDeReporte, columna: ColumnaDeReporte, esTotal: boolean): string {
   if (valor === null) return '';
   const texto = String(valor);
-  if (esTotal && columna.tipo !== 'monto' && columna.tipo !== 'montoConSigno' && columna.tipo !== 'entero')
-    return textoParaPdf(texto);
+  if (esTotal && !TIPOS_DE_CIFRA.has(columna.tipo)) return textoParaPdf(texto);
   switch (columna.tipo) {
     case 'monto':
     case 'montoConSigno':
@@ -55,14 +57,17 @@ function textoDeCelda(valor: CeldaDeReporte, columna: ColumnaDeReporte, esTotal:
     case 'mes':
       return textoParaPdf(mesEnPalabras(texto));
     case 'entero':
+    case 'decimal':
       return texto;
+    case 'porcentaje':
+      return `${texto} %`;
     case 'texto':
       return textoParaPdf(texto);
   }
 }
 
 const alineacionDe = (columna: ColumnaDeReporte): 'left' | 'right' =>
-  columna.tipo === 'monto' || columna.tipo === 'montoConSigno' || columna.tipo === 'entero' ? 'right' : 'left';
+  TIPOS_DE_CIFRA.has(columna.tipo) ? 'right' : 'left';
 
 /** Una línea (o párrafo) a todo el ancho, debajo de lo último escrito. */
 function linea(doc: Documento, texto: string, fuente: string = FUENTE, tamano = 10): void {
