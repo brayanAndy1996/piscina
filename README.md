@@ -731,6 +731,16 @@ ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. 
   nota de la 033a en `specs/backlog.md`.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes».
 
+**033b · Reportes de dinero (segunda entrega)** está unida a `main` (PR #71). Pasó las pruebas protegidas, una ronda del
+ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. Trae:
+
+- **Tres reportes más en Reportes:** pagos por Yape y transferencia (R8), uso de descuentos (R9) y pagos a entrenadores
+  por meses (R14), con descarga en Excel y PDF.
+- **Permisos:** la secretaria ve R8 con todos los pendientes y solo los rechazados por ella; R9 y R14 son solo del
+  administrador. Sin migraciones ni paquetes nuevos.
+- **Lo que todavía no trae:** los reportes de asistencia y mensualidades (034). La deuda está en la nota de la 033b en
+  `specs/backlog.md`.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en

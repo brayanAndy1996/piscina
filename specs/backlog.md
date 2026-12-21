@@ -1001,7 +1001,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | --- | --- | --- | --- |
 | 032 | Dashboard del administrador | En parte | ✅ (PR #69) |
 | 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | ✅ (PR #70) |
-| 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | 🟨 |
+| 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ✅ (PR #71) |
 | 034 | Reportes de asistencia y mensualidades | En parte | ⬜ |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
 | 036 | Auditoría avanzada | Sí | ⬜ |
@@ -1063,7 +1063,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 - **033b · Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores.** Segunda entrega de la 033
   (criterios 8, 27 a 31 y 41 a 45 para R8, R9 y R14). Ruta crítica en parte: la secretaria solo ve los rechazados que rechazó
   ella (criterio 8), R9 y R14 son solo del administrador, y los archivos no llevan datos personales ni del comprobante.
-  Estado: 🟨 en curso; pasa a ✅ al unir su PR. Ronda 1 del ataque (21/12/2026, sin fallas críticas ni altas; el detalle está en
+  Estado: ✅ unida a `main` (PR #71). Ronda 1 del ataque (21/12/2026, sin fallas críticas ni altas; el detalle está en
   [`rondas.md`](033-reportes-dinero/rondas.md)): B1 (baja) se aclaró en los criterios 33 y 44 de la spec, y B2 (baja) es la
   deuda (a). Spec en [`specs/033-reportes-dinero/`](033-reportes-dinero/spec.md).
   - **Deuda de la 033b** (no abre ronda, D-31):
