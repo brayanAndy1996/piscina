@@ -8,7 +8,8 @@ import { PRESENTACION_ESTADO } from './presentacion-estado';
 
 // Spec 021d, criterio 158 (pruebas no protegidas; criterios 141 y 144, DT-64 y DT-65): la tarjeta de la solicitud en cada estado. La insignia lleva el color de
 // `ESTADO_EN_PALABRAS` y un ícono decorativo dentro, y su texto propio es el del estado; el latido es solo de «Comprobante en revisión»; el borde superior es del color
-// del estado; la vista reducida no tiene saludo y empieza por «Código de la solicitud»; y el token no aparece en el texto, en los atributos ni en el título.
+// del estado; la vista reducida no tiene saludo y empieza por el estado; y el token no aparece en el texto, en los atributos ni en el título.
+// Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, criterio 5.2): el estado va primero y luego el monto, la reserva, el código y el plan.
 
 const TOKEN = 'dUg8U3s15Gr1QAQy0Rjl0cG5bd86JkGqUa__duZr1Ew';
 const POST_CONSULTA = 'POST /api/a/delfines/solicitudes/consulta';
@@ -242,7 +243,15 @@ describe('Tarjeta de la solicitud en cada estado (criterio 141)', () => {
     const dl = tarjeta.querySelector('dl') as HTMLElement;
     expect(dl).not.toBeNull();
     const terminos = [...dl.querySelectorAll('dt')].map((dt) => dt.textContent);
-    expect(terminos).toEqual(['Plan', 'Días y horas', 'Mes', 'Clases', 'Monto', 'Reserva hasta']);
+    expect(terminos).toEqual([
+      'Monto',
+      'Reserva hasta',
+      'Código de la solicitud',
+      'Plan',
+      'Días y horas',
+      'Mes',
+      'Clases',
+    ]);
     expect(dl.querySelectorAll('dd')).toHaveLength(terminos.length);
     expect(dl).toHaveClass('tabular-nums');
   });
@@ -250,10 +259,10 @@ describe('Tarjeta de la solicitud en cada estado (criterio 141)', () => {
 
 describe('Vista reducida (criterios 141 y 144)', () => {
   it.each(['VENCIDA', 'CANCELADA'] as const)(
-    '%s: sin saludo, con el texto del `article` empezando por «Código de la solicitud» y con su borde del estado',
+    '%s: sin saludo, con el texto del `article` empezando por el estado y con su borde del estado',
     async (estado) => {
       const tarjeta = await verSolicitud(estado);
-      expect(tarjeta.textContent?.startsWith('Código de la solicitud')).toBe(true);
+      expect(tarjeta.textContent?.startsWith(ESTADO_EN_PALABRAS[estado].titulo)).toBe(true);
       expect(tarjeta.textContent).not.toMatch(/Hola/);
       expect(within(tarjeta).queryByText(/Hola/)).not.toBeInTheDocument();
       expect(tarjeta).toHaveClass('border-t-pizarra');
@@ -263,14 +272,14 @@ describe('Vista reducida (criterios 141 y 144)', () => {
     },
   );
 
-  it('con nombre, el saludo va antes del código', async () => {
+  it('con nombre, el saludo va primero y antes del código', async () => {
     const conNombre = await verSolicitud('CONFIRMADA');
     expect(conNombre.textContent?.startsWith('Hola, Lucía')).toBe(true);
   });
 });
 
 describe('Vista reducida de la consulta con código y DNI (criterios 139 y 141)', () => {
-  it('la consulta de una solicitud cancelada muestra la misma tarjeta: sin saludo, empezando por «Código de la solicitud», con su insignia con ícono y su borde', async () => {
+  it('la consulta de una solicitud cancelada muestra la misma tarjeta: sin saludo, empezando por el estado, con su insignia con ícono y su borde', async () => {
     servidor('CANCELADA');
     const user = userEvent.setup();
     mostrar('/a/delfines/solicitud');
@@ -280,7 +289,7 @@ describe('Vista reducida de la consulta con código y DNI (criterios 139 y 141)'
     await user.click(screen.getByRole('button', { name: 'Consultar' }));
 
     const tarjeta = await screen.findByRole('article', { name: 'Tu solicitud' });
-    expect(tarjeta.textContent?.startsWith('Código de la solicitud')).toBe(true);
+    expect(tarjeta.textContent?.startsWith('Cancelada')).toBe(true);
     expect(tarjeta.textContent).not.toMatch(/Hola/);
     expect(tarjeta).toHaveClass('border-t-4', 'border-t-pizarra');
     const insignia = insigniaDe(tarjeta, 'Cancelada');

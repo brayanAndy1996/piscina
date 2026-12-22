@@ -399,3 +399,54 @@ describe('los errores de la API (criterio 20)', () => {
     await waitFor(() => expect(within(dialogo).getByRole('alert')).toHaveTextContent(/pesa más de 5 MB/));
   });
 });
+
+// Lote 037b, criterio 6.10 (specs/037-ajustes-inscripcion-y-panel): «Mostrar QR de Yape» en los diálogos de cobro con Yape elegido.
+describe('«Mostrar QR de Yape» (037b, criterio 6.10)', () => {
+  /** La API simulada más la imagen (`GET /api/qr-yape`), que no es JSON; sin QR, la ruta simulada responde 404. */
+  function conQr() {
+    const api = servidor();
+    const simulado = vi.fn((url: string, opciones?: RequestInit) => {
+      if (url !== '/api/qr-yape') return api(url, opciones);
+      return Promise.resolve(new Response('png', { status: 200, headers: { 'Content-Type': 'image/png' } }));
+    });
+    vi.stubGlobal('fetch', simulado);
+    return simulado;
+  }
+  const pedidos = (api: ReturnType<typeof conQr>) => api.mock.calls.filter(([url]) => url === '/api/qr-yape');
+
+  it('pide la imagen una sola vez, la abre grande y Escape cierra solo esa pantalla', async () => {
+    const api = conQr();
+    mostrar('/panel/solicitudes');
+    const { usuario, dialogo } = await abrirRegistro();
+
+    const boton = await within(dialogo).findByRole('button', { name: 'Mostrar QR de Yape' });
+    await usuario.click(boton);
+    const pantalla = screen.getByRole('dialog', { name: 'QR de Yape' });
+    expect(within(pantalla).getByRole('img', { name: 'Código QR de Yape de la academia' })).toBeInTheDocument();
+    expect(within(pantalla).getByRole('button', { name: 'Cerrar el QR' })).toHaveFocus();
+    await usuario.tab();
+    expect(within(pantalla).getByRole('button', { name: 'Cerrar el QR' })).toHaveFocus();
+
+    await usuario.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'QR de Yape' })).not.toBeInTheDocument();
+    expect(dialogo).toBeInTheDocument();
+    expect(boton).toHaveFocus();
+
+    // Cambiar a transferencia lo quita y volver a Yape no lo pide de nuevo.
+    await usuario.selectOptions(within(dialogo).getByLabelText('Método de pago'), 'TRANSFERENCIA');
+    expect(within(dialogo).queryByRole('button', { name: 'Mostrar QR de Yape' })).not.toBeInTheDocument();
+    await usuario.selectOptions(within(dialogo).getByLabelText('Método de pago'), 'YAPE');
+    expect(within(dialogo).getByRole('button', { name: 'Mostrar QR de Yape' })).toBeInTheDocument();
+    expect(pedidos(api)).toHaveLength(1);
+  });
+
+  it('sin QR (404) no muestra nada, ni un error', async () => {
+    const api = servidor();
+    mostrar('/panel/solicitudes');
+    const { dialogo } = await abrirRegistro();
+
+    await waitFor(() => expect(api.mock.calls.some(([url]) => url === '/api/qr-yape')).toBe(true));
+    expect(within(dialogo).queryByRole('button', { name: 'Mostrar QR de Yape' })).not.toBeInTheDocument();
+    expect(within(dialogo).queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

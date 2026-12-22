@@ -104,12 +104,29 @@ describe('Confirmación: datos de pago de la academia (criterio 29)', () => {
     expect(within(transferencia).getByText('BCP')).toBeInTheDocument();
     expect(within(transferencia).getByText('19412345678901')).toBeInTheDocument();
     expect(within(transferencia).getByText('00219400123456789012')).toBeInTheDocument();
-    expect(within(bloque).getByText('S/ 88.00')).toBeInTheDocument();
-    expect(
-      within(bloque).getByRole('heading', { name: '¿Dudas o ya pagaste? Escríbenos por WhatsApp' }),
-    ).toBeInTheDocument();
-    expect(within(bloque).getByText('955512345')).toBeInTheDocument();
-    expect(within(bloque).getByRole('link', { name: /Escribir por WhatsApp al 955512345/ })).toBeInTheDocument();
+    // Lote 037b, criterio 5.1: un solo WhatsApp, arriba de «Cómo pagar»; el monto y el código van después.
+    const titulo = screen.getByRole('heading', { name: '¿Dudas o ya pagaste? Escríbenos por WhatsApp' });
+    expect(bloque).not.toContainElement(titulo);
+    expect(screen.getByText('955512345')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /WhatsApp/ })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /Escribir por WhatsApp al 955512345/ })).toBeInTheDocument();
+    const monto = screen.getByRole('region', { name: 'Monto a pagar' });
+    expect(within(monto).getByText('S/ 88.00')).toBeInTheDocument();
+    const orden = [
+      titulo,
+      bloque,
+      monto,
+      screen.getByText(/Tu cupo queda reservado/),
+      screen.getByText(/Guarda tu código y tu enlace/),
+      screen.getByRole('region', { name: 'Tu código' }),
+      screen.getByRole('region', { name: 'Tu enlace' }),
+    ];
+    orden.slice(1).forEach((elemento, i) => {
+      const anterior = orden[i] as Element;
+      expect(Boolean(anterior.compareDocumentPosition(elemento) & Node.DOCUMENT_POSITION_FOLLOWING), `${i + 1}`).toBe(
+        true,
+      );
+    });
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(TOKEN);
   });
 

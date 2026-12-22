@@ -1,5 +1,4 @@
 import {
-  type DatosDePago,
   datosComprobanteSchema,
   type MetodoConComprobante,
   type VistaSolicitudCompleta,
@@ -16,7 +15,6 @@ import { nuevaClaveUuid } from '../../lib/uuid';
 import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
-import { BloqueWhatsApp, type DatosDelMensaje } from './EnlaceWhatsApp';
 import { useSubirComprobante } from './hooks';
 import {
   esFalloQueCambiaLaSolicitud,
@@ -29,8 +27,6 @@ interface Propiedades {
   /** El token de la dirección: solo en la memoria de la página. */
   token: string;
   solicitud: VistaSolicitudCompleta | VistaSolicitudPagoRechazado;
-  /** Los datos de pago de la academia que tienen valor (criterio 53). */
-  datosDePago: DatosDePago | undefined;
   telefono: string | null;
   /** Vuelve a consultar la solicitud (después de enviar, o si dejó de poder pagarse). */
   alActualizar: () => Promise<unknown>;
@@ -59,113 +55,12 @@ const NOMBRE_COMPROBANTE = {
 };
 
 /**
- * Los datos de pago de la academia, solo los que tienen valor (criterio 53 de 007b), y, si la academia tiene un WhatsApp para los
- * comprobantes, el enlace para enviarlo (criterios 27 y 28 de 023). La confirmación de la inscripción reutiliza este bloque con
- * `conAvisoSinDatos` en `false`: sin datos que mostrar no dice nada.
- */
-export function DatosDePagoDeLaAcademia({
-  datos,
-  telefono,
-  mensaje,
-  conAvisoSinDatos = true,
-}: {
-  datos: DatosDePago | undefined;
-  telefono: string | null;
-  /** Lo que lleva el mensaje de WhatsApp; sin él no se ofrece el enlace. */
-  mensaje?: DatosDelMensaje;
-  conAvisoSinDatos?: boolean;
-}) {
-  const yape = datos?.yapeNumero || datos?.yapeTitular;
-  const transferencia =
-    datos?.transferenciaBanco || datos?.transferenciaCuenta || datos?.transferenciaCci || datos?.transferenciaTitular;
-  const whatsapp = datos?.whatsappComprobantes && mensaje ? { celular: datos.whatsappComprobantes, mensaje } : null;
-  if (!datos || (!yape && !transferencia)) {
-    return (
-      <>
-        {conAvisoSinDatos ? (
-          <p className="text-sm text-pizarra">
-            La academia todavía no publicó sus datos de pago en esta página.
-            {telefono ? ` Pídelos llamando al ${telefono}.` : ' Pídelos en recepción.'}
-          </p>
-        ) : null}
-        {whatsapp ? <BloqueWhatsApp celular={whatsapp.celular} datos={whatsapp.mensaje} /> : null}
-      </>
-    );
-  }
-  return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        {yape ? (
-          <section aria-label="Datos para pagar con Yape" className="hundido p-4">
-            <h3 className="titulo-tarjeta">Yape</h3>
-            <dl className="mt-1 space-y-1 text-sm">
-              {datos.yapeNumero ? (
-                <div>
-                  <dt className="text-pizarra">Número</dt>
-                  <dd className="font-mono text-lg font-semibold text-noche tabular-nums">{datos.yapeNumero}</dd>
-                </div>
-              ) : null}
-              {datos.yapeTitular ? (
-                <div>
-                  <dt className="text-pizarra">A nombre de</dt>
-                  <dd className="break-words text-noche">{datos.yapeTitular}</dd>
-                </div>
-              ) : null}
-            </dl>
-          </section>
-        ) : null}
-        {transferencia ? (
-          <section aria-label="Datos para pagar por transferencia" className="hundido p-4">
-            <h3 className="titulo-tarjeta">Transferencia</h3>
-            <dl className="mt-1 space-y-1 text-sm">
-              {datos.transferenciaBanco ? (
-                <div>
-                  <dt className="text-pizarra">Banco</dt>
-                  <dd className="break-words text-noche">{datos.transferenciaBanco}</dd>
-                </div>
-              ) : null}
-              {datos.transferenciaCuenta ? (
-                <div>
-                  <dt className="text-pizarra">Número de cuenta</dt>
-                  <dd className="font-mono break-all text-noche tabular-nums">{datos.transferenciaCuenta}</dd>
-                </div>
-              ) : null}
-              {datos.transferenciaCci ? (
-                <div>
-                  <dt className="text-pizarra">CCI</dt>
-                  <dd className="font-mono break-all text-noche tabular-nums">{datos.transferenciaCci}</dd>
-                </div>
-              ) : null}
-              {datos.transferenciaTitular ? (
-                <div>
-                  <dt className="text-pizarra">Titular</dt>
-                  <dd className="break-words text-noche">{datos.transferenciaTitular}</dd>
-                </div>
-              ) : null}
-            </dl>
-          </section>
-        ) : null}
-      </div>
-      {whatsapp ? <BloqueWhatsApp celular={whatsapp.celular} datos={whatsapp.mensaje} /> : null}
-    </div>
-  );
-}
-
-/**
- * «Pagar con Yape o transferencia» (HU-08, D-05, criterios 36 a 42 y 55 de 007b): los datos de pago de la academia y el formulario del
- * comprobante, en `PENDIENTE_PAGO` y `PAGO_RECHAZADO`. El monto viene con el total ya escrito. La clave de idempotencia se genera al abrir
+ * «Pagar con Yape o transferencia» (HU-08, D-05, criterios 36 a 42 y 55 de 007b): el formulario del comprobante, en `PENDIENTE_PAGO` y
+ * `PAGO_RECHAZADO`; los datos de pago van más arriba en la página (lote 037b, criterio 5.2). El monto viene con el total ya escrito. La clave de idempotencia se genera al abrir
  * el formulario y no cambia entre intentos, y mientras el envío va en camino no se manda otro: un doble clic o un reintento no duplican el
  * pago. El monto, el método y el estado los decide la API; aquí solo se avisa lo que se puede comprobar sin llamarla.
  */
-export function SeccionComprobante({
-  nombreCorto,
-  token,
-  solicitud,
-  datosDePago,
-  telefono,
-  alActualizar,
-  alAvisar,
-}: Propiedades) {
+export function SeccionComprobante({ nombreCorto, token, solicitud, telefono, alActualizar, alAvisar }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
   const hoy = hoyEnLima();
   const desde = hoyEnLima(new Date(solicitud.creadaEn));
@@ -262,15 +157,10 @@ export function SeccionComprobante({
       <div>
         <h2 className="titulo-seccion">Pagar con Yape o transferencia</h2>
         <p className="mt-1 text-sm text-pizarra">
-          Paga {formatearSoles(solicitud.monto)} a la academia con los datos de abajo y sube aquí la imagen del
-          comprobante. La academia lo revisa y confirma tu inscripción.
+          Cuando hayas pagado {formatearSoles(solicitud.monto)} a la academia, sube aquí la imagen del comprobante. La
+          academia lo revisa y confirma tu inscripción.
         </p>
       </div>
-      <DatosDePagoDeLaAcademia
-        datos={datosDePago}
-        telefono={telefono}
-        mensaje={{ codigo: solicitud.codigo, nombre: solicitud.nombres, monto: solicitud.monto }}
-      />
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="space-y-4">
         <fieldset disabled={pendiente} className="min-w-0 space-y-4">
           <legend className="sr-only">Datos del comprobante</legend>

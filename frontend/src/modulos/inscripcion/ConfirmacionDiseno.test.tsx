@@ -139,10 +139,11 @@ describe('Confirmación de la inscripción: ningún `status` ni `alert` nuevo (c
     ['cargada', 'Foto cargada.'],
   ] as const)('con la foto %s suma un solo `status` con «%s» y ningún `alert`', (foto, texto) => {
     mostrarConfirmacion(foto);
+    // Lote 037b, criterio 5.1: el estado de la foto va arriba y el aviso de guardar, junto al código.
     const estados = screen.getAllByRole('status');
     expect(estados).toHaveLength(2);
-    expect(estados[0]).toHaveTextContent(AVISO_DE_GUARDAR);
-    expect(estados[1]).toHaveTextContent(texto);
+    expect(estados[0]).toHaveTextContent(texto);
+    expect(estados[1]).toHaveTextContent(AVISO_DE_GUARDAR);
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
   });
 

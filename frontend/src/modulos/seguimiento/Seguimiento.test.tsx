@@ -208,7 +208,9 @@ describe('Vista reducida de una solicitud vencida o cancelada (criterios 44 y 58
     servidor(() => ({ estado: 200, cuerpo: reducida('VENCIDA') }));
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
     const solicitud = await screen.findByRole('article', { name: 'Tu solicitud' });
-    expect(solicitud.textContent?.startsWith('Código de la solicitud')).toBe(true);
+    // Lote 037b, criterio 5.2: el estado va primero y el código, más abajo. Antes del estado no queda nada.
+    expect(solicitud.textContent?.startsWith('Vencida')).toBe(true);
+    expect(solicitud.textContent).not.toMatch(/Hola|, AQ-/);
   });
 
   it('regreso por un tercero: la solicitud vencida muestra sus datos y ningún nombre; la nueva sí saluda', async () => {

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mostrar, simularApi } from '../../pruebas-api';
 
-// Spec 023b, criterio 28 (pruebas no protegidas): el bloque de WhatsApp de la página de seguimiento, junto a los datos de pago. El mensaje y la dirección del enlace los fija
+// Spec 023b, criterio 28 (pruebas no protegidas): el bloque de WhatsApp de la página de seguimiento. El mensaje y la dirección del enlace los fija
 // `EnlaceWhatsApp.test.tsx` (protegida). La API se simula.
 // Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 5, criterio 5.3; D-43 P2 y P13): cambian los textos del bloque y del botón, y el caso sin
 // WhatsApp usa un teléfono fijo (con un celular, el WhatsApp va al teléfono de la academia).
@@ -45,28 +45,45 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
-describe('Seguimiento: WhatsApp junto a los datos de pago (criterio 28)', () => {
-  it('con whatsappComprobantes muestra «¿Dudas o ya pagaste? Escríbenos por WhatsApp», el número y el enlace, dentro de «Pagar con Yape o transferencia»', async () => {
-    servidor({ yapeNumero: '987654321', whatsappComprobantes: '955512345' });
+describe('Seguimiento: un solo WhatsApp, arriba de los datos de pago (037b, criterios 5.2 y 5.3)', () => {
+  const vaAntes = (uno: Element, otro: Element) =>
+    Boolean(uno.compareDocumentPosition(otro) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('el orden es estado, WhatsApp, Yape, monto, reserva, código, plan y formulario, con un solo enlace de WhatsApp', async () => {
+    servidor({ yapeNumero: '987654321', transferenciaBanco: 'BCP', whatsappComprobantes: '955512345' });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
-    const seccion = await screen.findByRole('region', { name: 'Pagar con Yape o transferencia' });
-    expect(
-      within(seccion).getByRole('heading', { name: '¿Dudas o ya pagaste? Escríbenos por WhatsApp' }),
-    ).toBeInTheDocument();
-    expect(within(seccion).getByText('955512345')).toBeInTheDocument();
-    expect(within(seccion).getByRole('link', { name: /Escribir por WhatsApp al 955512345/ })).toBeInTheDocument();
-    // El formulario para subir el comprobante desde la página sigue igual.
-    expect(within(seccion).getByRole('button', { name: 'Enviar comprobante' })).toBeInTheDocument();
+    const solicitud = await screen.findByRole('article', { name: 'Tu solicitud' });
+    const titulo = screen.getByRole('heading', { name: '¿Dudas o ya pagaste? Escríbenos por WhatsApp' });
+    const orden = [
+      within(solicitud).getByText('Hola, Lucía'),
+      within(solicitud).getByText(/Tu cupo está reservado/),
+      titulo,
+      screen.getByRole('region', { name: 'Datos para pagar con Yape' }),
+      screen.getByRole('region', { name: 'Datos para pagar por transferencia' }),
+      within(solicitud).getByText('Monto'),
+      within(solicitud).getByText('Reserva hasta'),
+      within(solicitud).getByText('Código de la solicitud'),
+      within(solicitud).getByText('Plan'),
+      screen.getByRole('region', { name: 'Pagar con Yape o transferencia' }),
+    ];
+    orden
+      .slice(1)
+      .forEach((elemento, i) => expect(vaAntes(orden[i] as Element, elemento), `posición ${i + 1}`).toBe(true));
+
+    expect(screen.getAllByRole('link', { name: /WhatsApp/ })).toHaveLength(1);
+    expect(screen.getByText('955512345')).toBeInTheDocument();
+    const formulario = screen.getByRole('region', { name: 'Pagar con Yape o transferencia' });
+    expect(within(formulario).queryByText(/WhatsApp/)).not.toBeInTheDocument();
+    expect(within(formulario).getByRole('button', { name: 'Enviar comprobante' })).toBeInTheDocument();
   });
 
   it('con solo el WhatsApp (sin Yape ni transferencia) lo muestra junto al aviso de que faltan los datos', async () => {
     servidor({ whatsappComprobantes: '955512345' });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
-    const seccion = await screen.findByRole('region', { name: 'Pagar con Yape o transferencia' });
-    expect(within(seccion).getByText(/todavía no publicó sus datos de pago/)).toBeInTheDocument();
-    expect(within(seccion).getByRole('link', { name: /Escribir por WhatsApp al 955512345/ })).toBeInTheDocument();
+    expect(await screen.findByText(/todavía no publicó sus datos de pago/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Escribir por WhatsApp al 955512345/ })).toBeInTheDocument();
   });
 
   it('sin whatsappComprobantes y con un teléfono fijo no dice nada de WhatsApp', async () => {

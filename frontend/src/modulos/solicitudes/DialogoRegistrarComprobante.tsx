@@ -11,6 +11,8 @@ import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
+import { BotonQrDeRecepcion } from '../qr-yape/BotonQrDeRecepcion';
+import { useQrDeRecepcion } from '../qr-yape/hooks';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useRegistrarComprobante } from './hooks';
 import {
@@ -70,6 +72,7 @@ export function DialogoRegistrarComprobante({ solicitud, puedeVerificar, alCerra
   const enCurso = useRef(false);
   const registrar = useRegistrarComprobante();
   useAlPerderSesion(registrar.error);
+  const urlDelQr = useQrDeRecepcion(metodo === 'YAPE');
 
   const pendiente = registrar.isPending;
   const falla: unknown = registrar.isError ? registrar.error : null;
@@ -202,6 +205,7 @@ export function DialogoRegistrarComprobante({ solicitud, puedeVerificar, alCerra
               </option>
             ))}
           </CampoSelect>
+          <BotonQrDeRecepcion url={urlDelQr} />
           <CampoTexto
             etiqueta="Número de operación"
             autoComplete="off"

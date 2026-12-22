@@ -33,6 +33,8 @@ import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
 import { useCajaDeHoyAbierta } from '../pagos/hooks';
+import { BotonQrDeRecepcion } from '../qr-yape/BotonQrDeRecepcion';
+import { useQrDeRecepcion } from '../qr-yape/hooks';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { clasesDelPlan, textoDeCupos } from './campos';
 import {
@@ -203,6 +205,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const efectivo = useRenovarEnEfectivo(alumnoId);
   const comprobante = useRenovarConComprobante(alumnoId);
   const mutacion = metodo === 'EFECTIVO' ? efectivo : comprobante;
+  const urlDelQr = useQrDeRecepcion(metodo === 'YAPE');
   const falla: unknown = mutacion.isError ? mutacion.error : null;
   const { consulta: consultaCaja, caja, revisada, abierta, fallo } = useCajaDeHoyAbierta();
 
@@ -569,6 +572,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                 </option>
               ))}
             </CampoSelect>
+            <BotonQrDeRecepcion url={urlDelQr} />
 
             {metodo === 'EFECTIVO' ? (
               <>
