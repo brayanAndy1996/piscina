@@ -8,7 +8,7 @@
   [014](../014-multimedia/spec.md), [025](../025-lista-alumnos/spec.md), [029](../029-ajustes-pruebas/ajustes.md) y
   [037](../037-ajustes-inscripcion-y-panel/ajustes.md) (cambio 4).
 - **Ruta crítica:** sí. Datos de salud y de menores (Ley 29733), usuario de ingreso y aislamiento entre academias.
-- **Estado:** borrador, pendiente de aprobación.
+- **Estado:** aprobada por Bryan el 22/12/2026, con las propuestas de P-1 y P-2.
 
 ## Objetivo
 
@@ -309,7 +309,7 @@ auditoría de las demás historias. Si el test-writer encuentra otra que falla, 
 
 ## Decisiones
 
-Técnicas, para que las acepte el orquestador; las alternativas están en `plan.md`.
+Técnicas, aceptadas por el orquestador; las alternativas están en `plan.md`.
 
 - **DT-1.** Se reutiliza `REGISTRAR_INSCRIPCION_Y_COBRO`, que ya cubre a quien registra estos mismos datos, la foto y la autorización de imagen.
 - **DT-2.** Los valores van en `cambios_datos_alumno`, que la app escribe y no lee.
@@ -322,10 +322,9 @@ Técnicas, para que las acepte el orquestador; las alternativas están en `plan.
 
 ## Preguntas abiertas
 
-- **P-1. ¿Se puede editar a quien se inscribió y todavía no paga?** Propuesta: **no.** Todavía no es alumno (RN-05), no tiene cuenta, y su
-  confirmación de pago usa el DNI. Si algún dato está mal, se corrige apenas se confirma el pago, o se cancela la solicitud y se inscribe de
-  nuevo. Provisional: 404, como la ficha de hoy.
-- **P-2. Si al corregir la fecha un alumno pasa a ser menor, ¿quién respalda los consentimientos que dio él mismo?** Propuesta: **la secretaria
-  confirma en esa pantalla que el apoderado leyó y aceptó los textos**, y queda registrado a nombre del apoderado (22). En los demás casos
-  (cambia el apoderado, se quita, o el alumno pasa a ser mayor) no se vuelve a pedir nada. Provisional: la propuesta. Si la respuesta es «no
-  hace falta», salen los criterios 3 y 22 y su prueba protegida no cambia.
+Ninguna. Decidido por Bryan el 22/12/2026, con la propuesta:
+
+- **P-1.** No se edita a quien se inscribió y todavía no paga: se corrige apenas se confirma el pago, o se cancela la solicitud y se
+  inscribe de nuevo (criterio 6).
+- **P-2.** Si al corregir la fecha un alumno pasa a ser menor, la secretaria confirma en esa pantalla que el apoderado leyó y aceptó los
+  textos, y queda registrado a nombre del apoderado. En los demás casos no se vuelve a pedir nada (criterios 3, 22 y 23).
