@@ -174,7 +174,7 @@ Ruta crítica: aislamiento entre academias (un `DELETE` nuevo para el rol de la 
      Responde 204, `no-store`. Activo o desactivado, da igual. Repetirlo responde 404 sin auditar de nuevo. Un rechazo no
      escribe ni audita. _(crítico)_ (D-43, 18)
 7.3. **Base.** Migración `<marca>_eliminar_planes`: `GRANT DELETE ON planes TO aquagestion_app` y una política `FOR
-     DELETE USING (academia_id = (SELECT app_academia_actual()))` con la forma del criterio 132 de 001. La llave de
+     DELETE USING (academia_id = app_academia_actual())` con la forma exacta de las demás políticas (criterio 132 de 001). La llave de
      `matriculas` hacia `planes` sigue `RESTRICT` (última garantía). `PRIVILEGIOS_APP` y `rol-app.mjs` suman
      `planes|*|DELETE`. Con la academia A, un `DELETE` directo de un plan de B borra 0 filas. _(crítico)_ (D-23)
 7.4. **A la vez.** Pruebas deterministas: eliminar y, a la vez, una inscripción pública, una desde recepción o una
