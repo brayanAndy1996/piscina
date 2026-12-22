@@ -62,7 +62,7 @@ Cada tarea indica su rol y los criterios de aceptación que cubre. Las pruebas p
 - [ ] T17 · backend · Pruebas de integración obligatorias: R10 contra `GET /api/clases-particulares` (sin su tope) y en
       verificación; R13 con cada tipo, ajuste repetido y bordes de Lima en `autorizado_en`; R15 contra `GET /api/cierres` y
       `GET /api/cierres/{id}`, cierre anulado; R10 y R15 con fechas futuras. (11, 12, 23, 24, 27 a 30)
-- [ ] T18 · frontend · Filtros y resultados de R10, R11, R13 y R15 en el mismo grupo; S no los ve. (35, 36, 39)
+- [x] T18 · frontend · Filtros y resultados de R10, R11, R13 y R15 en el mismo grupo; S no los ve. (35, 36, 39)
 - [ ] T19 · adversarial · Ataque a los criterios críticos de 034b: los cuatro reportes para la secretaria y el entrenador
       (también con el rol cambiado durante una descarga), otra academia y RLS, montos y motivos en los archivos, ocupación en
       el borde del mes. Hasta 3 rondas; registro en `rondas.md`. (1 a 6, 9, 26, 32, 33)

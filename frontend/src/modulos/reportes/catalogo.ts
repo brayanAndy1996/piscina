@@ -2,8 +2,8 @@ import type { NombreDeReporte, NombreDeReporteDeAsistencia } from '@aquagestion/
 
 /**
  * Los reportes que la pantalla `/panel/reportes` sabe mostrar (spec 033, DT-18). La 033a trae R1, R2 y R3; la 033b suma R8, R9 y R14; la 034a suma R4, R5 y R7 en el
- * grupo «Asistencia y operación»: cada reporte es una entrada de `CATALOGO` (con su filtro en `consulta.ts` y su resultado en `visor.tsx`). Lo que llega de
- * `opciones.reportes` y no está en el catálogo no se ofrece (por ejemplo, R10, R11, R13 y R15 hasta la 034b).
+ * grupo «Asistencia y operación» y la 034b, R10, R11, R13 y R15: cada reporte es una entrada de `CATALOGO` (con su filtro en `consulta.ts` y su resultado en
+ * `visor.tsx`). Lo que llega de `opciones.reportes` y no está en el catálogo no se ofrece.
  */
 export type ReporteDeDinero = Extract<
   NombreDeReporte,
@@ -11,7 +11,13 @@ export type ReporteDeDinero = Extract<
 >;
 export type ReporteDeAsistencia = Extract<
   NombreDeReporteDeAsistencia,
-  'ASISTENCIA_GENERAL' | 'ASISTENCIA_ALUMNO' | 'MENSUALIDADES'
+  | 'ASISTENCIA_GENERAL'
+  | 'ASISTENCIA_ALUMNO'
+  | 'MENSUALIDADES'
+  | 'CLASES_PARTICULARES'
+  | 'OCUPACION_AFORO'
+  | 'EXCEPCIONES'
+  | 'CIERRES_RECUPERACIONES'
 >;
 export type ReporteDeLaPantalla = ReporteDeDinero | ReporteDeAsistencia;
 
@@ -37,6 +43,10 @@ export interface DefinicionDeReporte {
   porMeses?: boolean;
   /** El periodo es un solo mes `mes=AAAA-MM` (R7, criterio 11 b de la 034). */
   unMes?: boolean;
+  /** R10 y R15: `hasta` puede ser futuro (hasta hoy + 12 meses − 1 día) y, sin él, es el último día del mes de hoy (034, criterio 11 d). */
+  conFuturo?: boolean;
+  /** R11: no tiene periodo, siempre es el mes de hoy (034, criterio 11 c). */
+  sinPeriodo?: boolean;
   grupo: GrupoDeReporte;
 }
 
@@ -116,6 +126,43 @@ export const CATALOGO: Readonly<Record<ReporteDeLaPantalla, DefinicionDeReporte>
     ruta: 'mensualidades',
     unSoloDia: false,
     unMes: true,
+    grupo: 'ASISTENCIA',
+  },
+  CLASES_PARTICULARES: {
+    nombre: 'CLASES_PARTICULARES',
+    titulo: 'Clases particulares',
+    descripcion:
+      'Cuántas clases particulares se generaron, autorizaron, cobraron y realizaron, con lo cobrado y el detalle de cada una.',
+    ruta: 'clases-particulares',
+    unSoloDia: false,
+    conFuturo: true,
+    grupo: 'ASISTENCIA',
+  },
+  OCUPACION_AFORO: {
+    nombre: 'OCUPACION_AFORO',
+    titulo: 'Ocupación de aforo',
+    descripcion: 'Cuántos lugares están ocupados y cuántos libres en cada clase del mes de hoy frente a su aforo.',
+    ruta: 'ocupacion-aforo',
+    unSoloDia: false,
+    sinPeriodo: true,
+    grupo: 'ASISTENCIA',
+  },
+  EXCEPCIONES: {
+    nombre: 'EXCEPCIONES',
+    titulo: 'Excepciones del administrador',
+    descripcion:
+      'Las clases recuperables, recuperaciones agendadas, asistencias en otro horario y ajustes de monto, con quién los hizo y por qué.',
+    ruta: 'excepciones',
+    unSoloDia: false,
+    grupo: 'ASISTENCIA',
+  },
+  CIERRES_RECUPERACIONES: {
+    nombre: 'CIERRES_RECUPERACIONES',
+    titulo: 'Cierres y recuperaciones',
+    descripcion: 'Los días de cierre del periodo, las clases que afectaron y cuáles ya tienen su recuperación.',
+    ruta: 'cierres-recuperaciones',
+    unSoloDia: false,
+    conFuturo: true,
     grupo: 'ASISTENCIA',
   },
 };

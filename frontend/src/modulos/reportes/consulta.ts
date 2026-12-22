@@ -1,15 +1,21 @@
 import {
   consultaAsistenciaAlumnoSchema,
   consultaAsistenciaGeneralSchema,
+  consultaCierresYRecuperacionesSchema,
+  consultaClasesParticularesDeReporteSchema,
   consultaDeCajasSchema,
   consultaDescuentosSchema,
+  consultaExcepcionesSchema,
   consultaIngresosSchema,
   consultaMensualidadesSchema,
+  consultaOcupacionDeAforoSchema,
   consultaPagosEntrenadoresSchema,
   consultaPagosYapeTransferenciaSchema,
   errorDelRangoDeMesesDeReporte,
+  errorDelRangoConFuturo,
   errorDelRangoDeReporte,
   MENSAJE_MES_FUTURO_DE_REPORTE,
+  rangoConFuturo,
   rangoDeMesesDeReporte,
   rangoDeReporte,
 } from '@aquagestion/contratos';
@@ -30,15 +36,17 @@ export interface CamposDeFiltros {
   planId: string;
   personaId: string;
   codigo: string;
-  /** R8: `PENDIENTE_VERIFICACION` o `RECHAZADO`; vacío, los dos. */
+  /** R8: `PENDIENTE_VERIFICACION` o `RECHAZADO`; vacío, los dos. R7: el estado de la mensualidad. R10: el estado de la clase particular. */
   estado: string;
-  /** R14 y R4: el entrenador; vacío, todos. */
+  /** R13: el tipo de excepción; vacío, los cuatro. */
+  tipo: string;
+  /** R14, R4, R10 y R11: el entrenador; vacío, todos. */
   entrenadorId: string;
-  /** R4 y R7: una clase (en R7, el «horario»); vacío, todas. */
+  /** R4, R7 y R11: una clase (en R7, el «horario»); vacío, todas. */
   claseId: string;
-  /** R4 y R7: el nivel; vacío, todos. */
+  /** R4, R7 y R11: el nivel; vacío, todos. */
   nivel: string;
-  /** R4: la hora de inicio de las clases `HH:MM`; vacío, todas. */
+  /** R4 y R11: la hora de inicio de las clases `HH:MM`; vacío, todas. */
   horaInicio: string;
   /** R5: el alumno elegido con el buscador (su id, nunca su DNI). */
   alumnoId: string;
@@ -55,6 +63,7 @@ export const CAMPOS_VACIOS: CamposDeFiltros = {
   personaId: '',
   codigo: '',
   estado: '',
+  tipo: '',
   entrenadorId: '',
   claseId: '',
   nivel: '',
@@ -77,6 +86,10 @@ export const CAMPOS_POR_REPORTE: Readonly<Record<ReporteDeLaPantalla, readonly (
   ASISTENCIA_GENERAL: ['desde', 'hasta', 'claseId', 'nivel', 'horaInicio', 'entrenadorId'],
   ASISTENCIA_ALUMNO: ['alumnoId', 'desde', 'hasta'],
   MENSUALIDADES: ['mes', 'estado', 'planId', 'nivel', 'claseId'],
+  CLASES_PARTICULARES: ['desde', 'hasta', 'entrenadorId', 'estado'],
+  OCUPACION_AFORO: ['claseId', 'nivel', 'horaInicio', 'entrenadorId'],
+  EXCEPCIONES: ['desde', 'hasta', 'tipo'],
+  CIERRES_RECUPERACIONES: ['desde', 'hasta'],
 };
 
 const ESQUEMA_POR_REPORTE = {
@@ -89,13 +102,25 @@ const ESQUEMA_POR_REPORTE = {
   ASISTENCIA_GENERAL: consultaAsistenciaGeneralSchema,
   ASISTENCIA_ALUMNO: consultaAsistenciaAlumnoSchema,
   MENSUALIDADES: consultaMensualidadesSchema,
+  CLASES_PARTICULARES: consultaClasesParticularesDeReporteSchema,
+  OCUPACION_AFORO: consultaOcupacionDeAforoSchema,
+  EXCEPCIONES: consultaExcepcionesSchema,
+  CIERRES_RECUPERACIONES: consultaCierresYRecuperacionesSchema,
 } as const;
 
 export const MENSAJE_ELEGIR_ALUMNO = 'Elige al alumno.';
 
-/** Los valores por omisión del criterio 10 a: el mes en curso hasta hoy, solo hoy en R2 y el mes de hoy en R14 (criterio 10 d). */
+/**
+ * Los valores por omisión del criterio 10 a: el mes en curso hasta hoy, solo hoy en R2 y el mes de hoy en R14 (criterio 10 d). En R10 y R15 (034, criterio 11 d) el
+ * mes en curso entero, con el futuro; R11 no tiene fechas.
+ */
 export function camposPorOmision(reporte: ReporteDeLaPantalla, hoy: string): CamposDeFiltros {
   if (CATALOGO[reporte].unMes === true) return { ...CAMPOS_VACIOS, mes: hoy.slice(0, 7) };
+  if (CATALOGO[reporte].sinPeriodo === true) return CAMPOS_VACIOS;
+  if (CATALOGO[reporte].conFuturo === true) {
+    const { desde, hasta } = rangoConFuturo({}, hoy);
+    return { ...CAMPOS_VACIOS, desde, hasta };
+  }
   if (CATALOGO[reporte].porMeses === true) {
     const { desde, hasta } = rangoDeMesesDeReporte({}, hoy.slice(0, 7));
     return { ...CAMPOS_VACIOS, desde, hasta };
@@ -142,11 +167,15 @@ export function consultaDeCampos(
     }
     return { ok: true, consulta: soloLosConValor(datos) };
   }
+  // R11 no tiene periodo: nada que comprobar.
+  if (CATALOGO[reporte].sinPeriodo === true) return { ok: true, consulta: soloLosConValor(datos) };
   const filtro = { desde: datos['desde'], hasta: datos['hasta'] };
   const problema =
     CATALOGO[reporte].porMeses === true
       ? errorDelRangoDeMesesDeReporte(rangoDeMesesDeReporte(filtro, hoy.slice(0, 7)), hoy.slice(0, 7))
-      : errorDelRangoDeReporte(rangoDeReporte(filtro, hoy, { unSoloDia: CATALOGO[reporte].unSoloDia }), hoy);
+      : CATALOGO[reporte].conFuturo === true
+        ? errorDelRangoConFuturo(rangoConFuturo(filtro, hoy), hoy)
+        : errorDelRangoDeReporte(rangoDeReporte(filtro, hoy, { unSoloDia: CATALOGO[reporte].unSoloDia }), hoy);
   if (problema) return { ok: false, errores: { [problema.campo]: problema.mensaje } };
   return { ok: true, consulta: soloLosConValor(datos) };
 }

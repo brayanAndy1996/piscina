@@ -12,9 +12,13 @@ import { mensajeDeDescarga, mensajeDelReporte } from './mensajes';
 import { ResultadoAsistenciaAlumno } from './ResultadoAsistenciaAlumno';
 import { ResultadoAsistenciaGeneral } from './ResultadoAsistenciaGeneral';
 import { ResultadoCierres } from './ResultadoCierres';
+import { ResultadoCierresYRecuperaciones } from './ResultadoCierresYRecuperaciones';
+import { ResultadoClasesParticulares } from './ResultadoClasesParticulares';
+import { ResultadoExcepciones } from './ResultadoExcepciones';
 import { ResultadoIngresos } from './ResultadoIngresos';
 import { ResultadoIngresosDiarios } from './ResultadoIngresosDiarios';
 import { ResultadoMensualidades } from './ResultadoMensualidades';
+import { ResultadoOcupacionDeAforo } from './ResultadoOcupacionDeAforo';
 import { ResultadoPagosAEntrenadores } from './ResultadoPagosAEntrenadores';
 import { ResultadoPagosYapeTransferencia } from './ResultadoPagosYapeTransferencia';
 import { ResultadoUsoDeDescuentos } from './ResultadoUsoDeDescuentos';
@@ -75,10 +79,10 @@ export function useVisorDeReporte() {
 
 export type Visor = ReturnType<typeof useVisorDeReporte>;
 
-/** El periodo que dice la línea de estado: días, meses (R5, R14) o el mes de R7. */
+/** El periodo que dice la línea de estado: días, meses (R5, R14) o el mes de R7 y R11. */
 function periodoEnPalabras(pedido: PedidoDeReporte, desde: string, hasta: string): string {
   const definicion = CATALOGO[pedido.reporte];
-  if (definicion.unMes === true) return `Del mes de ${formatearMes(desde)}.`;
+  if (definicion.unMes === true || definicion.sinPeriodo === true) return `Del mes de ${formatearMes(desde)}.`;
   if (definicion.porMeses === true) return `De ${mesesEnPalabras(desde, hasta)}.`;
   return `Del ${rangoEnPalabras(desde, hasta)}.`;
 }
@@ -195,5 +199,13 @@ function CuerpoDelReporte({
           alElegirEstado={alCambiarFiltro ? (estado) => alCambiarFiltro({ estado }) : undefined}
         />
       );
+    case 'CLASES_PARTICULARES':
+      return <ResultadoClasesParticulares key={datos.generadoEn} datos={datos} />;
+    case 'OCUPACION_AFORO':
+      return <ResultadoOcupacionDeAforo key={datos.generadoEn} datos={datos} />;
+    case 'EXCEPCIONES':
+      return <ResultadoExcepciones key={datos.generadoEn} datos={datos} />;
+    case 'CIERRES_RECUPERACIONES':
+      return <ResultadoCierresYRecuperaciones key={datos.generadoEn} datos={datos} />;
   }
 }

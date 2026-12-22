@@ -2,9 +2,13 @@ import {
   respuestaAsistenciaAlumnoSchema,
   respuestaAsistenciaGeneralSchema,
   respuestaCierresCajaSchema,
+  respuestaCierresYRecuperacionesSchema,
+  respuestaClasesParticularesDeReporteSchema,
+  respuestaExcepcionesSchema,
   respuestaIngresosDiariosSchema,
   respuestaIngresosSchema,
   respuestaMensualidadesSchema,
+  respuestaOcupacionDeAforoSchema,
   respuestaOpcionesDeAsistenciaSchema,
   respuestaOpcionesDeReportesSchema,
   respuestaPagosEntrenadoresSchema,
@@ -29,6 +33,10 @@ export const respuestaDeReporteSchema = z.discriminatedUnion('reporte', [
   respuestaAsistenciaGeneralSchema,
   respuestaAsistenciaAlumnoSchema,
   respuestaMensualidadesSchema,
+  respuestaClasesParticularesDeReporteSchema,
+  respuestaOcupacionDeAforoSchema,
+  respuestaExcepcionesSchema,
+  respuestaCierresYRecuperacionesSchema,
 ]);
 export type RespuestaDeReporte = z.infer<typeof respuestaDeReporteSchema>;
 
