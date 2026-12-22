@@ -8,7 +8,7 @@
   [037](../037-ajustes-inscripcion-y-panel/ajustes.md) (parte del orden datos → apoderado → ficha y del borrador versión 2)
   y de la 034b (R11 ya en `main`), y antes de la 039.
 - **Ruta crítica:** sí. Aforo y reservas, asistencia, aislamiento entre academias y entrada pública.
-- **Estado:** borrador (22/12/2026), pendiente de aprobación: el reparto en tres entregas y las preguntas P-1 y P-2.
+- **Estado:** aprobada por Bryan el 22/12/2026, con las tres entregas y las propuestas de P-1 y P-2. Empieza con la 037 en `main`.
 
 ## Objetivo
 
@@ -443,7 +443,7 @@ regla distinta falla, para y avisa.
 
 ## Decisiones
 
-Técnicas, propuestas para que el orquestador las acepte; el detalle y las alternativas, en `plan.md`: DT-1 (tres entregas),
+Técnicas, aceptadas por el orquestador; el detalle y las alternativas, en `plan.md`: DT-1 (tres entregas),
 DT-2 (la clase se calcula, no se guarda), DT-3 (bloqueo en la fila de la hora), DT-4 (vista con `security_invoker`), DT-5 (lo
 registrado no se reescribe), DT-6 (hora cerrada = cupo 0), DT-7 (cupo de 1 a 500), DT-8 (una clase con alumnos sigue sin
 poder desactivarse), DT-9 (R11 conserva ruta y nombre técnico), DT-10 (migraciones sin conservar domingos), DT-11 (la
@@ -451,10 +451,9 @@ respuesta de «¿A quién inscribes?» no se envía), DT-12 (los planes de otro 
 
 ## Preguntas abiertas
 
-- **P-1. La recuperación de un día de cierre, ¿ocupa cupo de la hora a la que se mueve?** D-43 dice que las recuperaciones
-  ocupan cupo de esa hora «igual que hoy», pero hoy la de un cierre (017b, DR-9) no mira el cupo, porque era de la misma clase.
-  **Propuesta (y valor provisional):** sí: la clase solo se mueve a una hora donde quepan todos sus alumnos, y desde ahí ocupa.
-  Alternativa: que el administrador decida, con un aviso si se pasa.
-- **P-2. ¿Se puede recuperar una clase, o asistir en otro horario, en una hora que todavía no tiene clase con entrenador?**
-  **Propuesta (y valor provisional):** no por ahora: se sigue eligiendo una clase, como hoy; el alumno en su horario normal sí
-  asiste sin entrenador (P4). Alternativa: permitirlo en cualquier hora abierta.
+Ninguna. Decidido por Bryan el 22/12/2026, con la propuesta:
+
+- **P-1.** La recuperación de un día de cierre ocupa cupo de la hora a la que se mueve: solo se mueve a una hora donde quepan
+  todos sus alumnos (criterio 30; cambia DR-9 de 017).
+- **P-2.** Por ahora no se puede recuperar una clase ni asistir en otro horario en una hora sin clase con entrenador: se elige
+  una clase, como hoy. El alumno en su horario normal sí asiste sin entrenador (P4).
