@@ -2,7 +2,7 @@ import type { Alcance, RespuestaOpcionesDeReportes } from '@aquagestion/contrato
 import { useForm } from 'react-hook-form';
 import { CampoSelect, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
 import { ETIQUETA_METODO } from '../caja/montos';
-import { CATALOGO, type ReporteDeLaPantalla } from './catalogo';
+import { CATALOGO, type ReporteDeDinero } from './catalogo';
 import {
   CAMPOS_POR_REPORTE,
   camposPorOmision,
@@ -13,7 +13,7 @@ import {
 import { ETIQUETA_DE_CONCEPTO, ETIQUETA_DE_ESTADO_DE_PAGO } from './formato';
 
 interface PropiedadesFiltros {
-  reporte: ReporteDeLaPantalla;
+  reporte: ReporteDeDinero;
   opciones: RespuestaOpcionesDeReportes;
   /** `TODO` (el administrador) o `SU_CAJA` (la secretaria): la secretaria no elige persona y escribe el código en vez de elegirlo. */
   alcance: Alcance | undefined;

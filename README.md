@@ -731,6 +731,30 @@ ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. 
   nota de la 033a en `specs/backlog.md`.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes».
 
+**033b · Reportes de dinero (segunda entrega)** está unida a `main` (PR #71). Pasó las pruebas protegidas, una ronda del
+ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. Trae:
+
+- **Tres reportes más en Reportes:** pagos por Yape y transferencia (R8), uso de descuentos (R9) y pagos a entrenadores
+  por meses (R14), con descarga en Excel y PDF.
+- **Permisos:** la secretaria ve R8 con todos los pendientes y solo los rechazados por ella; R9 y R14 son solo del
+  administrador. Sin migraciones ni paquetes nuevos.
+- **Lo que todavía no trae:** los reportes de asistencia y mensualidades (034). La deuda está en la nota de la 033b en
+  `specs/backlog.md`.
+
+**034a · Reportes de asistencia (primera entrega)** está lista para unir (su PR, pendiente). Pasó las pruebas protegidas, una
+ronda del ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. Trae:
+
+- **Tres reportes de asistencia** en la pantalla Reportes, en el grupo «Asistencia y operación»: la asistencia general por
+  clase y por sesión (R4), la asistencia de un alumno mes a mes (R5) y las mensualidades de un mes (R7), con descarga en
+  Excel y PDF.
+- **«Asistencia de mis clases»** para el entrenador (`/panel/asistencia-de-mis-clases`): R4 solo de sus clases de ahora, sin
+  nombres de alumnos.
+- **Permisos:** el administrador y la secretaria ven los tres; el entrenador, solo R4 de sus clases; el alumno y el
+  Superadmin, nada. Sin migraciones ni paquetes nuevos.
+- **Lo que todavía no trae:** clases particulares, ocupación de aforo, excepciones y cierres (034b). La deuda está en la
+  nota de la 034a en `specs/backlog.md`.
+- **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», con la vista del entrenador al final.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en

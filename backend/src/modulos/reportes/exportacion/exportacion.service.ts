@@ -1,10 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SesionVerificada } from '../../autenticacion/tipos';
 import { errorDeAborto } from '../../caja';
-import { type ConsultaCruda, type ReporteDeDinero } from '../acceso';
-import { ReportesService } from '../reportes.service';
+import type { ConsultaCruda } from '../acceso';
 import { ColaDeExportacion } from './cola';
-import { documentoDeLectura } from './documentos';
+import type { DefinicionDeReporte } from './definicion';
 import { GENERADOR_EXCEL_REPORTE, GENERADOR_PDF_REPORTE, type GeneradorDeReporte } from './documento';
 
 export type FormatoDeArchivo = 'xlsx' | 'pdf';
@@ -27,16 +26,6 @@ const TIPO_DE_CONTENIDO: Readonly<Record<FormatoDeArchivo, string>> = {
   pdf: 'application/pdf',
 };
 
-/** El nombre de la ruta de cada reporte en el nombre del archivo (DT-16). */
-const NOMBRE_EN_EL_ARCHIVO: Readonly<Record<ReporteDeDinero, string>> = {
-  INGRESOS: 'ingresos',
-  INGRESOS_DIARIOS: 'ingresos-diarios',
-  CIERRES_CAJA: 'cierres-caja',
-  PAGOS_YAPE_TRANSFERENCIA: 'pagos-yape-transferencia',
-  DESCUENTOS: 'descuentos',
-  PAGOS_ENTRENADORES: 'pagos-entrenadores',
-};
-
 /** Lanza el `AbortError` de la descarga abandonada si el cliente ya cortó la conexión. */
 function exigirQueSigaViva(senal: AbortSignal): void {
   if (senal.aborted) throw errorDeAborto();
@@ -44,8 +33,8 @@ function exigirQueSigaViva(senal: AbortSignal): void {
 
 /**
  * La base de la exportación a Excel y PDF (spec 033, criterios 32 a 39; DT-4): calcada de `HistorialService.pdf`. La reutilizan la 034 y la 036: cada reporte nuevo solo
- * aporta su lectura y su función de documento. Orden:
- * 1. el acceso y los parámetros (`ReportesService.resolver`): 403 o 400, sin ocupar la cola ni leer nada;
+ * aporta su `DefinicionDeReporte` (permiso, resolución, lectura, documento y nombre en el archivo, 034 DT-5). Orden:
+ * 1. el acceso y los parámetros (`definicion.resolver`): 403 o 400, sin ocupar la cola ni leer nada;
  * 2. el turno de la cola de exportación (`ColaDeExportacion`, una sola para los dos formatos): 429 `DEMASIADAS_SOLICITUDES` si no hay lugar, sin leer;
  * 3. la espera del turno, sin ninguna transacción abierta;
  * 4. la sesión se vuelve a comprobar (criterio 38) y la consulta se resuelve otra vez con el rol vigente: 401 o 403 igual que una petición nueva, o el archivo sale con el
@@ -64,20 +53,19 @@ export class ExportacionService {
   private ultimoArranque: Promise<void> = Promise.resolve();
 
   constructor(
-    private readonly reportes: ReportesService,
     private readonly cola: ColaDeExportacion,
     @Inject(GENERADOR_EXCEL_REPORTE) private readonly excel: GeneradorDeReporte,
     @Inject(GENERADOR_PDF_REPORTE) private readonly pdf: GeneradorDeReporte,
   ) {}
 
-  async exportar(
+  async exportar<Consulta, Lectura>(
     sesion: SesionVerificada,
-    reporte: ReporteDeDinero,
+    definicion: DefinicionDeReporte<Consulta, Lectura>,
     cruda: ConsultaCruda,
     formato: FormatoDeArchivo,
     opciones: OpcionesDeLaExportacion,
   ): Promise<ArchivoExportado> {
-    this.reportes.resolver(reporte, sesion, cruda);
+    definicion.resolver(sesion, cruda);
 
     const { senal } = opciones;
     const liberarTurno = await this.cola.turno(
@@ -95,12 +83,12 @@ export class ExportacionService {
       // Con el turno, la sesión se vuelve a comprobar: una descarga puede haber esperado decenas de segundos (criterio 38).
       const vigente = await opciones.volverAVerificar();
       exigirQueSigaViva(senal);
-      const consulta = this.reportes.resolver(reporte, vigente, cruda);
-      const lectura = await this.reportes.leer(vigente.usuario.academiaId, consulta);
+      const consulta = definicion.resolver(vigente, cruda);
+      const lectura = await definicion.leer(vigente.usuario.academiaId, consulta);
       exigirQueSigaViva(senal);
 
       // La transacción ya terminó: nada de la base queda abierto mientras se arma el archivo.
-      const documento = documentoDeLectura(lectura, { academia: vigente.academia.nombre, usuario: vigente.usuario });
+      const documento = definicion.documento(lectura, { academia: vigente.academia.nombre, usuario: vigente.usuario });
       const generador = formato === 'xlsx' ? this.excel : this.pdf;
       await anterior;
       exigirQueSigaViva(senal);
@@ -109,9 +97,8 @@ export class ExportacionService {
       const contenido = await generacion;
       // Un generador que ignora la señal termina como sea: si el cliente ya cortó, el resultado no se entrega.
       exigirQueSigaViva(senal);
-      const { desde, hasta } = lectura.respuesta;
       return {
-        nombreArchivo: `${vigente.academia.nombreCorto}-${NOMBRE_EN_EL_ARCHIVO[reporte]}-${desde}-al-${hasta}.${formato}`,
+        nombreArchivo: `${vigente.academia.nombreCorto}-${definicion.nombreEnArchivo}-${definicion.periodoEnElNombre(lectura)}.${formato}`,
         tipo: TIPO_DE_CONTENIDO[formato],
         contenido,
       };

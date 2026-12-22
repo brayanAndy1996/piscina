@@ -50,6 +50,8 @@ import { armarDescuentos, armarEgresos, armarIngresos, calcularNeto, losEgresosA
 import { type EtiquetasDeFiltros, filtrosParaLaRespuesta, leerEtiquetasDeFiltros } from './etiquetas';
 import { reporteDemasiadoGrande } from './errores';
 import type { SesionVerificada } from '../autenticacion/tipos';
+import type { DefinicionDeReporte } from './exportacion/definicion';
+import { documentoDeLectura } from './exportacion/documentos';
 
 /** Lo que lee un reporte: su respuesta ya validada y los nombres de sus filtros (para decirlos en palabras en los archivos). */
 export type LecturaDeReporte =
@@ -82,6 +84,16 @@ export type LecturaDeReporte =
 
 const OPCIONES_DE_LECTURA = { aislamiento: 'RepeatableRead' } as const;
 
+/** El nombre de la ruta de cada reporte de dinero en el nombre del archivo (033, DT-16). */
+const NOMBRE_EN_EL_ARCHIVO: Readonly<Record<ReporteDeDinero, string>> = {
+  INGRESOS: 'ingresos',
+  INGRESOS_DIARIOS: 'ingresos-diarios',
+  CIERRES_CAJA: 'cierres-caja',
+  PAGOS_YAPE_TRANSFERENCIA: 'pagos-yape-transferencia',
+  DESCUENTOS: 'descuentos',
+  PAGOS_ENTRENADORES: 'pagos-entrenadores',
+};
+
 /**
  * Los reportes de dinero R1, R2 y R3 (spec 033a) y R8, R9 y R14 (spec 033b). Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base, criterio 14),
  * sin `bloquearActorVigente`, sin `FOR UPDATE` y sin auditoría (P5), con el «ahora» de la lectura tomado dentro de la transacción (DT-20). Las cifras salen de la caja
@@ -98,6 +110,18 @@ export class ReportesService {
   /** Las comprobaciones de acceso y de parámetros de un reporte, antes de leer nada (criterio 2). */
   resolver(reporte: ReporteDeDinero, sesion: SesionVerificada, cruda: ConsultaCruda): ConsultaResuelta {
     return resolverConsulta(reporte, sesion, cruda, this.reloj.ahora());
+  }
+
+  /** La definición de un reporte de dinero para `ExportacionService` (034, DT-5): `VER_REPORTES_FINANCIEROS` y el código de siempre. */
+  definicion(reporte: ReporteDeDinero): DefinicionDeReporte<ConsultaResuelta, LecturaDeReporte> {
+    return {
+      permiso: 'VER_REPORTES_FINANCIEROS',
+      nombreEnArchivo: NOMBRE_EN_EL_ARCHIVO[reporte],
+      resolver: (sesion, cruda) => this.resolver(reporte, sesion, cruda),
+      leer: (academiaId, consulta) => this.leer(academiaId, consulta),
+      documento: (lectura, contexto) => documentoDeLectura(lectura, contexto),
+      periodoEnElNombre: ({ respuesta }) => `${respuesta.desde}-al-${respuesta.hasta}`,
+    };
   }
 
   /** `GET /api/reportes/{reporte}`: la respuesta en JSON. */

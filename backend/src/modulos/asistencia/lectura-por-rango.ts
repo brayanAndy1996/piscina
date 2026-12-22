@@ -1,0 +1,172 @@
+import type { DiaSemana } from '@aquagestion/contratos';
+import type { TransaccionAcademia } from '../../infraestructura/prisma';
+
+/**
+ * Las lecturas de asistencia que usan los reportes de la 034 (DT-21: cada tabla con su `academia_id` vive con su módulo). Solo lectura: sin bloqueos, sin escribir y sin auditar,
+ * dentro de la transacción de quien llama. Toda tabla de cada consulta lleva `academia_id = tx.academiaId` (RLS y filtro, criterio 6).
+ */
+
+/** Los filtros de las sesiones de R4 (criterio 15); todos opcionales. */
+export interface FiltrosDeSesiones {
+  /** Días `AAAA-MM-DD`, los dos incluidos. */
+  readonly desde: string;
+  readonly hasta: string;
+  readonly claseId?: string | undefined;
+  readonly nivel?: string | undefined;
+  /** `HH:MM`: todas las clases que empiezan a esa hora. */
+  readonly horaInicio?: string | undefined;
+  readonly entrenadorId?: string | undefined;
+  /** Con un valor, solo las clases activas de ese entrenador (el alcance `SUS_CLASES`, 012 DR-4). */
+  readonly soloDelEntrenador?: string | undefined;
+  /** Como mucho estas sesiones: quien llama pide una más que su tope para saber si se pasó. */
+  readonly limite: number;
+}
+
+/** Una sesión leída: un par (clase, fecha) con sus cuentas, la clase de ahora y las horas de la sesión. */
+export interface SesionLeida {
+  readonly fecha: string;
+  readonly claseId: string;
+  readonly nivel: 'BASICO' | 'INTERMEDIO' | 'AVANZADO';
+  readonly diaSemana: DiaSemana;
+  readonly claseHoraInicio: string;
+  readonly claseHoraFin: string;
+  readonly aforo: number;
+  /** Las horas de la sesión: las de la recuperación de cierre vigente de ese día o, si no hay, las de la clase. */
+  readonly horaInicio: string;
+  readonly horaFin: string;
+  readonly deRecuperacionDeCierre: boolean;
+  readonly entrenadorNombres: string;
+  readonly entrenadorApellidos: string;
+  readonly asistentes: number;
+  readonly puntuales: number;
+  readonly tardes: number;
+  readonly deOtroHorario: number;
+  readonly recuperando: number;
+  readonly faltas: number;
+}
+
+interface FilaDeSesion {
+  fecha: string;
+  clase_id: string;
+  nivel: SesionLeida['nivel'];
+  dia_semana: number;
+  clase_hora_inicio: string;
+  clase_hora_fin: string;
+  aforo: number;
+  hora_inicio: string;
+  hora_fin: string;
+  de_recuperacion: boolean;
+  nombres: string;
+  apellidos: string;
+  asistentes: number;
+  puntuales: number;
+  tardes: number;
+  de_otro_horario: number;
+  recuperando: number;
+  faltas: number;
+}
+
+/**
+ * Las sesiones del rango (spec 034, criterios 15 y 17): un par (clase, fecha) con al menos una asistencia de clase (`clase_id` no nulo: las `PARTICULAR` no entran, P4) o una falta
+ * sin cubrir (DT-6), de las clases que cumplen los filtros, ordenadas por fecha, hora de inicio de la sesión, nivel (el orden de D-15) e id de la clase. En una sesión de
+ * recuperación de cierre (017b: ese día la clase tiene una recuperación vigente) solo cuentan las asistencias `RECUPERACION` (P4) y sus horas son las de la recuperación; en una
+ * normal cuentan las `NORMAL`, las `FUERA_HORARIO` y las `RECUPERACION` de una agendada. Una falta cubierta ya es una asistencia (la fila de `inasistencias` lleva `asistencia_id`).
+ * El aforo, el nivel, las horas y el entrenador son los de ahora (no hay historial, 012 DR-4); puntual o tarde es lo guardado al marcar (D-11).
+ */
+export async function leerSesionesPorRango(
+  tx: TransaccionAcademia,
+  filtros: FiltrosDeSesiones,
+): Promise<SesionLeida[]> {
+  const claseId = filtros.claseId?.toLowerCase() ?? null;
+  const entrenadorId = filtros.entrenadorId?.toLowerCase() ?? null;
+  const soloDelEntrenador = filtros.soloDelEntrenador?.toLowerCase() ?? null;
+  const nivel = filtros.nivel ?? null;
+  const horaInicio = filtros.horaInicio ?? null;
+  const filas = await tx.cliente.$queryRaw<FilaDeSesion[]>`
+    WITH visibles AS (
+      SELECT c.id, c.nivel, c.dia_semana, c.hora_inicio, c.hora_fin, c.aforo, c.entrenador_id
+        FROM clases c
+       WHERE c.academia_id = ${tx.academiaId}::uuid
+         AND (${claseId}::uuid IS NULL OR c.id = ${claseId}::uuid)
+         AND (${nivel}::text IS NULL OR c.nivel::text = ${nivel}::text)
+         AND (${horaInicio}::text IS NULL OR to_char(c.hora_inicio, 'HH24:MI') = ${horaInicio}::text)
+         AND (${entrenadorId}::uuid IS NULL OR c.entrenador_id = ${entrenadorId}::uuid)
+         AND (${soloDelEntrenador}::uuid IS NULL OR (c.entrenador_id = ${soloDelEntrenador}::uuid AND c.activo))
+    ), registros AS (
+      SELECT s.clase_id, s.fecha, s.estado_llegada::text AS estado_llegada, s.tipo::text AS tipo, false AS falta
+        FROM asistencias s
+        JOIN visibles v ON v.id = s.clase_id
+       WHERE s.academia_id = ${tx.academiaId}::uuid AND s.clase_id IS NOT NULL
+         AND s.fecha >= ${filtros.desde}::date AND s.fecha <= ${filtros.hasta}::date
+         AND (s.tipo = 'RECUPERACION'::tipo_asistencia
+              OR NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r
+                              WHERE r.academia_id = s.academia_id AND r.clase_id = s.clase_id AND r.fecha = s.fecha AND r.vigente))
+      UNION ALL
+      SELECT i.clase_id, i.fecha, NULL, NULL, true
+        FROM inasistencias i
+        JOIN visibles v ON v.id = i.clase_id
+       WHERE i.academia_id = ${tx.academiaId}::uuid AND i.asistencia_id IS NULL
+         AND i.fecha >= ${filtros.desde}::date AND i.fecha <= ${filtros.hasta}::date
+    )
+    SELECT to_char(g.fecha, 'YYYY-MM-DD') AS fecha, g.clase_id::text AS clase_id, v.nivel::text AS nivel, v.dia_semana::int AS dia_semana,
+           to_char(v.hora_inicio, 'HH24:MI') AS clase_hora_inicio, to_char(v.hora_fin, 'HH24:MI') AS clase_hora_fin, v.aforo::int AS aforo,
+           to_char(COALESCE(r.hora_inicio, v.hora_inicio), 'HH24:MI') AS hora_inicio, to_char(COALESCE(r.hora_fin, v.hora_fin), 'HH24:MI') AS hora_fin,
+           (r.id IS NOT NULL) AS de_recuperacion, u.nombres, u.apellidos,
+           g.asistentes, g.puntuales, g.tardes, g.de_otro_horario, g.recuperando, g.faltas
+      FROM (SELECT clase_id, fecha,
+                   (count(*) FILTER (WHERE NOT falta))::int AS asistentes,
+                   (count(*) FILTER (WHERE NOT falta AND estado_llegada = 'PUNTUAL'))::int AS puntuales,
+                   (count(*) FILTER (WHERE NOT falta AND estado_llegada = 'TARDE'))::int AS tardes,
+                   (count(*) FILTER (WHERE tipo = 'FUERA_HORARIO'))::int AS de_otro_horario,
+                   (count(*) FILTER (WHERE tipo = 'RECUPERACION'))::int AS recuperando,
+                   (count(*) FILTER (WHERE falta))::int AS faltas
+              FROM registros GROUP BY clase_id, fecha) g
+      JOIN visibles v ON v.id = g.clase_id
+      JOIN usuarios u ON u.academia_id = ${tx.academiaId}::uuid AND u.id = v.entrenador_id
+      LEFT JOIN recuperaciones_cierre r
+        ON r.academia_id = ${tx.academiaId}::uuid AND r.clase_id = g.clase_id AND r.fecha = g.fecha AND r.vigente
+     ORDER BY g.fecha, COALESCE(r.hora_inicio, v.hora_inicio), v.nivel, v.id
+     LIMIT ${filtros.limite}::int`;
+  return filas.map((fila) => ({
+    fecha: fila.fecha,
+    claseId: fila.clase_id,
+    nivel: fila.nivel,
+    diaSemana: fila.dia_semana as DiaSemana,
+    claseHoraInicio: fila.clase_hora_inicio,
+    claseHoraFin: fila.clase_hora_fin,
+    aforo: fila.aforo,
+    horaInicio: fila.hora_inicio,
+    horaFin: fila.hora_fin,
+    deRecuperacionDeCierre: fila.de_recuperacion,
+    entrenadorNombres: fila.nombres,
+    entrenadorApellidos: fila.apellidos,
+    asistentes: fila.asistentes,
+    puntuales: fila.puntuales,
+    tardes: fila.tardes,
+    deOtroHorario: fila.de_otro_horario,
+    recuperando: fila.recuperando,
+    faltas: fila.faltas,
+  }));
+}
+
+/** El alumno de R5, sin su DNI ni datos de contacto (criterio 9). */
+export interface AlumnoParaReporte {
+  readonly nombres: string;
+  readonly apellidos: string;
+  readonly nivel: 'BASICO' | 'INTERMEDIO' | 'AVANZADO';
+  readonly estado: 'ALUMNO_ACTIVO' | 'ALUMNO_VENCIDO' | 'INACTIVO';
+}
+
+/**
+ * El alumno de R5 (criterio 8): con la misma condición de `ConsultaDeAsistenciaService.delMes` (la academia de la transacción y que no sea `CLIENTE`); `null` si no se puede mostrar
+ * (no existe, es de otra academia o es un cliente). Un `INACTIVO` o `ALUMNO_VENCIDO` se puede consultar: su historia sigue.
+ */
+export async function leerAlumnoParaReporte(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+): Promise<AlumnoParaReporte | null> {
+  const [alumno] = await tx.cliente.$queryRaw<{ nombres: string; apellidos: string; nivel: string; estado: string }[]>`
+    SELECT nombres, apellidos, nivel::text AS nivel, estado::text AS estado FROM alumnos
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${alumnoId}::uuid AND estado <> 'CLIENTE'`;
+  return alumno === undefined ? null : (alumno as unknown as AlumnoParaReporte);
+}

@@ -8,8 +8,12 @@
  * DNI ni datos de contacto (criterio 35).
  */
 
-/** Cómo se escribe cada columna: `monto` y `montoConSigno` (la diferencia y el neto) como moneda, `fecha` y `fechaHora` como fechas, `mes` (`AAAA-MM`) como «Enero de 2026». */
-export type TipoDeColumna = 'texto' | 'monto' | 'montoConSigno' | 'entero' | 'fecha' | 'fechaHora' | 'mes';
+/**
+ * Cómo se escribe cada columna: `monto` y `montoConSigno` (la diferencia y el neto) como moneda, `fecha` y `fechaHora` como fechas, `mes` (`AAAA-MM`) como «Enero de 2026»,
+ * `porcentaje` (034: texto con un decimal, como número con el formato `0.0"%"`) y `decimal` (texto con un decimal, como número con el formato `0.0`).
+ */
+export type TipoDeColumna =
+  'texto' | 'monto' | 'montoConSigno' | 'entero' | 'fecha' | 'fechaHora' | 'mes' | 'porcentaje' | 'decimal';
 
 export interface ColumnaDeReporte {
   readonly titulo: string;

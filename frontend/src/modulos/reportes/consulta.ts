@@ -1,11 +1,15 @@
 import {
+  consultaAsistenciaAlumnoSchema,
+  consultaAsistenciaGeneralSchema,
   consultaDeCajasSchema,
   consultaDescuentosSchema,
   consultaIngresosSchema,
+  consultaMensualidadesSchema,
   consultaPagosEntrenadoresSchema,
   consultaPagosYapeTransferenciaSchema,
   errorDelRangoDeMesesDeReporte,
   errorDelRangoDeReporte,
+  MENSAJE_MES_FUTURO_DE_REPORTE,
   rangoDeMesesDeReporte,
   rangoDeReporte,
 } from '@aquagestion/contratos';
@@ -28,8 +32,18 @@ export interface CamposDeFiltros {
   codigo: string;
   /** R8: `PENDIENTE_VERIFICACION` o `RECHAZADO`; vacío, los dos. */
   estado: string;
-  /** R14: el entrenador; vacío, todos. */
+  /** R14 y R4: el entrenador; vacío, todos. */
   entrenadorId: string;
+  /** R4 y R7: una clase (en R7, el «horario»); vacío, todas. */
+  claseId: string;
+  /** R4 y R7: el nivel; vacío, todos. */
+  nivel: string;
+  /** R4: la hora de inicio de las clases `HH:MM`; vacío, todas. */
+  horaInicio: string;
+  /** R5: el alumno elegido con el buscador (su id, nunca su DNI). */
+  alumnoId: string;
+  /** R7: el mes `AAAA-MM`; vacío, el mes de hoy. */
+  mes: string;
 }
 
 export const CAMPOS_VACIOS: CamposDeFiltros = {
@@ -42,6 +56,11 @@ export const CAMPOS_VACIOS: CamposDeFiltros = {
   codigo: '',
   estado: '',
   entrenadorId: '',
+  claseId: '',
+  nivel: '',
+  horaInicio: '',
+  alumnoId: '',
+  mes: '',
 };
 
 /** La consulta ya validada, lista para la dirección: solo los parámetros del reporte y solo los que tienen valor. */
@@ -55,6 +74,9 @@ export const CAMPOS_POR_REPORTE: Readonly<Record<ReporteDeLaPantalla, readonly (
   PAGOS_YAPE_TRANSFERENCIA: ['desde', 'hasta', 'estado'],
   DESCUENTOS: ['desde', 'hasta', 'codigo'],
   PAGOS_ENTRENADORES: ['desde', 'hasta', 'entrenadorId'],
+  ASISTENCIA_GENERAL: ['desde', 'hasta', 'claseId', 'nivel', 'horaInicio', 'entrenadorId'],
+  ASISTENCIA_ALUMNO: ['alumnoId', 'desde', 'hasta'],
+  MENSUALIDADES: ['mes', 'estado', 'planId', 'nivel', 'claseId'],
 };
 
 const ESQUEMA_POR_REPORTE = {
@@ -64,10 +86,16 @@ const ESQUEMA_POR_REPORTE = {
   PAGOS_YAPE_TRANSFERENCIA: consultaPagosYapeTransferenciaSchema,
   DESCUENTOS: consultaDescuentosSchema,
   PAGOS_ENTRENADORES: consultaPagosEntrenadoresSchema,
+  ASISTENCIA_GENERAL: consultaAsistenciaGeneralSchema,
+  ASISTENCIA_ALUMNO: consultaAsistenciaAlumnoSchema,
+  MENSUALIDADES: consultaMensualidadesSchema,
 } as const;
+
+export const MENSAJE_ELEGIR_ALUMNO = 'Elige al alumno.';
 
 /** Los valores por omisión del criterio 10 a: el mes en curso hasta hoy, solo hoy en R2 y el mes de hoy en R14 (criterio 10 d). */
 export function camposPorOmision(reporte: ReporteDeLaPantalla, hoy: string): CamposDeFiltros {
+  if (CATALOGO[reporte].unMes === true) return { ...CAMPOS_VACIOS, mes: hoy.slice(0, 7) };
   if (CATALOGO[reporte].porMeses === true) {
     const { desde, hasta } = rangoDeMesesDeReporte({}, hoy.slice(0, 7));
     return { ...CAMPOS_VACIOS, desde, hasta };
@@ -93,22 +121,42 @@ export function consultaDeCampos(
     const valor = campos[nombre].trim();
     if (valor !== '') crudos[nombre] = valor;
   }
+  // R5 es de un solo alumno: sin él no hay nada que pedir (el contrato lo pide como texto; aquí se dice con palabras, junto a las demás fallas).
+  if (reporte === 'ASISTENCIA_ALUMNO' && crudos['alumnoId'] === undefined) {
+    const otras = ESQUEMA_POR_REPORTE[reporte].safeParse({ ...crudos, alumnoId: 'pendiente' });
+    return {
+      ok: false,
+      errores: { ...(otras.success ? {} : mensajesPorCampo(otras.error)), alumnoId: MENSAJE_ELEGIR_ALUMNO },
+    };
+  }
   const resultado = ESQUEMA_POR_REPORTE[reporte].safeParse(crudos);
   if (!resultado.success) {
     return { ok: false, errores: mensajesPorCampo(resultado.error) };
   }
   const datos: Record<string, string | undefined> = { ...resultado.data };
+  if (CATALOGO[reporte].unMes === true) {
+    // R7: un solo mes; sin él, el de hoy. Uno posterior al de hoy lo rechaza la API; aquí se dice antes de pedir.
+    const mes = datos['mes'];
+    if (mes !== undefined && mes > hoy.slice(0, 7)) {
+      return { ok: false, errores: { mes: MENSAJE_MES_FUTURO_DE_REPORTE } };
+    }
+    return { ok: true, consulta: soloLosConValor(datos) };
+  }
   const filtro = { desde: datos['desde'], hasta: datos['hasta'] };
   const problema =
     CATALOGO[reporte].porMeses === true
       ? errorDelRangoDeMesesDeReporte(rangoDeMesesDeReporte(filtro, hoy.slice(0, 7)), hoy.slice(0, 7))
       : errorDelRangoDeReporte(rangoDeReporte(filtro, hoy, { unSoloDia: CATALOGO[reporte].unSoloDia }), hoy);
   if (problema) return { ok: false, errores: { [problema.campo]: problema.mensaje } };
+  return { ok: true, consulta: soloLosConValor(datos) };
+}
+
+function soloLosConValor(datos: Record<string, string | undefined>): ConsultaDeReporte {
   const consulta: Record<string, string> = {};
   for (const [nombre, valor] of Object.entries(datos)) {
     if (valor !== undefined) consulta[nombre] = valor;
   }
-  return { ok: true, consulta };
+  return consulta;
 }
 
 /** Los parámetros de la dirección, siempre en el mismo orden (así dos consultas iguales tienen la misma clave). */

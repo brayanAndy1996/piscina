@@ -518,7 +518,7 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     expect(screen.queryByRole('button', { name: prohibidos })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: prohibidos })).not.toBeInTheDocument();
     // Spec 021, criterio 47: el marco del panel suma «Saltar al contenido», «Inicio» y los accesos del menú del entrenador
-    // («Mi horario», además de «Volver a mi horario», y «Mis pagos»); la ficha sigue sin acciones nuevas.
+    // («Mi horario», además de «Volver a mi horario», «Asistencia de mis clases» —034— y «Mis pagos»); la ficha sigue sin acciones nuevas.
     expect(
       screen
         .getAllByRole('link')
@@ -527,6 +527,7 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     ).toEqual([
       '#contenido',
       '/panel',
+      '/panel/asistencia-de-mis-clases',
       '/panel/mi-horario',
       '/panel/mi-horario',
       `/panel/mis-alumnos/${ID_LUCIA}/evaluacion`,

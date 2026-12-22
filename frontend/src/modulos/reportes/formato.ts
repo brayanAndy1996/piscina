@@ -1,4 +1,11 @@
-import type { ConceptoMovimiento, EstadoDePagoDeReporte } from '@aquagestion/contratos';
+import {
+  type ClaseDeReporte,
+  type ConceptoMovimiento,
+  type EstadoDePagoDeReporte,
+  NOMBRE_DIA,
+  NOMBRE_NIVEL,
+  type TipoDeSesion,
+} from '@aquagestion/contratos';
 import { formatearSoles } from '../../lib/dinero';
 import { capitalizar, formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 
@@ -37,3 +44,24 @@ export const ETIQUETA_DE_ESTADO_DE_PAGO: Readonly<Record<EstadoDePagoDeReporte, 
 export function mesesEnPalabras(desde: string, hasta: string): string {
   return `${formatearMes(desde)} a ${formatearMes(hasta)}`;
 }
+
+/** «Jorge Salazar Ruiz»: los nombres y apellidos de una persona de un reporte. */
+export function nombreCompleto(persona: { nombres: string; apellidos: string }): string {
+  return `${persona.nombres} ${persona.apellidos}`;
+}
+
+/** Un porcentaje o un promedio de la API (texto con un decimal) como `45.0 %`. Nunca se recalcula aquí. */
+export function formatearPorcentaje(texto: string): string {
+  return `${texto} %`;
+}
+
+/** La clase como se lee en una tabla o en una lista: «Lunes 18:00 a 19:00 · Básico». */
+export function clasePorEscrito(clase: Pick<ClaseDeReporte, 'diaSemana' | 'horaInicio' | 'horaFin' | 'nivel'>): string {
+  return `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin} · ${NOMBRE_NIVEL[clase.nivel]}`;
+}
+
+/** El tipo de una sesión de R4 en palabras (034, criterio 36). */
+export const ETIQUETA_DE_TIPO_DE_SESION: Readonly<Record<TipoDeSesion, string>> = {
+  NORMAL: 'Normal',
+  RECUPERACION_CIERRE: 'Recuperación de cierre',
+};

@@ -305,6 +305,10 @@ function pagosAEntrenadores(extra: Record<string, unknown> = {}) {
 
 type Manejador = Parameters<typeof simularApi>[0][string];
 
+// Con la 034 la pantalla pide también `opciones-asistencia`; estas pruebas son de los reportes de dinero y no le piden reportes de asistencia.
+const OPCIONES_DE_ASISTENCIA_SIN_REPORTES = { reportes: [], clases: [], entrenadores: [], planes: [] };
+const PEDIDOS_DE_OPCIONES = ['/api/reportes/opciones', '/api/reportes/opciones-asistencia'];
+
 interface Opciones {
   rol?: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR';
   opciones?: Manejador;
@@ -339,6 +343,7 @@ function servidor(cfg: Opciones = {}) {
       cuerpo: { academia: { nombre: 'Academia de Natación Los Delfines', nombreCorto: 'delfines', telefono: null } },
     }),
     'GET /api/cajas/actual': () => ({ estado: 200, cuerpo: { caja: null } }),
+    'GET /api/reportes/opciones-asistencia': () => ({ estado: 200, cuerpo: OPCIONES_DE_ASISTENCIA_SIN_REPORTES }),
     'GET /api/reportes/opciones':
       cfg.opciones ?? (() => ({ estado: 200, cuerpo: rol === 'ADMIN' ? OPCIONES : OPCIONES_DE_SECRETARIA })),
   });
@@ -438,7 +443,7 @@ describe('quién ve «Reportes» y el selector (criterio 41)', () => {
     // El código es una lista para el administrador.
     expect(screen.getByLabelText('Código de descuento').tagName).toBe('SELECT');
     expect(screen.getByRole('option', { name: 'Intermedio 2026 (inactivo)' })).toBeInTheDocument();
-    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
   });
 
   it('solo se ofrecen los reportes que llegan de las opciones, en ese orden', async () => {
@@ -465,11 +470,11 @@ describe('quién ve «Reportes» y el selector (criterio 41)', () => {
   it('no pide el reporte al escribir: solo al pulsar «Ver reporte»', async () => {
     await abrir();
     await userEvent.selectOptions(screen.getByLabelText('Método de pago'), 'YAPE');
-    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
     await verReporte();
     await screen.findByRole('heading', { name: 'Ingresos por concepto' });
     expect(pedidos()).toEqual([
-      '/api/reportes/opciones',
+      ...PEDIDOS_DE_OPCIONES,
       '/api/reportes/ingresos?desde=2026-12-01&hasta=2026-12-20&metodo=YAPE',
     ]);
   });
@@ -484,7 +489,7 @@ describe('validación de los filtros (criterios 10 y 22)', () => {
     await userEvent.type(screen.getByLabelText('Hasta'), '2026-12-10');
     await verReporte();
     expect(await screen.findByText('La fecha inicial no puede ser posterior a la final.')).toBeInTheDocument();
-    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
   });
 
   it('más de 12 meses se rechaza con el mensaje del periodo', async () => {
@@ -495,7 +500,7 @@ describe('validación de los filtros (criterios 10 y 22)', () => {
     expect(
       await screen.findByText('El periodo no puede pasar de 12 meses. Consulta o exporta en partes.'),
     ).toBeInTheDocument();
-    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
   });
 
   it('una fecha final posterior a hoy se dice en «Hasta»', async () => {
@@ -513,7 +518,7 @@ describe('validación de los filtros (criterios 10 y 22)', () => {
     expect(
       await screen.findByText('El código debe tener de 4 a 20 letras o números, sin tildes ni símbolos.'),
     ).toBeInTheDocument();
-    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
   });
 
   it('el código escrito con minúsculas y espacios viaja normalizado', async () => {
@@ -926,7 +931,7 @@ describe('R8 · pagos por Yape y transferencia (criterios 27, 28, 41 y 42)', () 
     await userEvent.type(screen.getByLabelText('Hasta'), '2026-12-21');
     await verReporte();
     expect(await screen.findByText('La fecha no puede ser posterior a hoy.')).toBeInTheDocument();
-    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
   });
 });
 
@@ -1077,7 +1082,7 @@ describe('R14 · pagos a entrenadores (criterios 31, 41 y 42)', () => {
     expect(
       await screen.findByText('El periodo no puede pasar de 12 meses. Consulta o exporta en partes.'),
     ).toBeInTheDocument();
-    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
   });
 
   it('un mes inicial posterior al final o un mes futuro se dicen junto al campo', async () => {
@@ -1091,7 +1096,7 @@ describe('R14 · pagos a entrenadores (criterios 31, 41 y 42)', () => {
     await userEvent.type(screen.getByLabelText('Hasta el mes'), '2026-10');
     await verReporte();
     expect(await screen.findByText('El mes inicial no puede ser posterior al final.')).toBeInTheDocument();
-    expect(pedidos()).toEqual(['/api/reportes/opciones']);
+    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
   });
 
   it('sin pagos dice «Sin datos en el periodo»', async () => {

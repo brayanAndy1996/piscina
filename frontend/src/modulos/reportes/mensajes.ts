@@ -9,6 +9,8 @@ import { esErrorDeCambioDeSesion } from '../sesion/hooks';
 export const MENSAJE_MUCHAS_DESCARGAS = 'Hay muchas descargas en curso. Intenta en unos segundos.';
 export const MENSAJE_DESCARGA_FALLIDA = 'No se pudo descargar el archivo';
 export const MENSAJE_SIN_ACCESO = 'No se pueden mostrar los reportes.';
+/** R5: un alumno que no existe, es de otra academia o es un cliente responde el mismo 404 (034, criterio 8). */
+export const MENSAJE_ALUMNO_NO_ENCONTRADO = 'No se encontró al alumno';
 
 /** 401 y 403: la sesión ya no vale o el rol ya no tiene el permiso. No queda ninguna cifra a la vista (criterio 43). */
 export function esSinAcceso(...errores: unknown[]): boolean {
@@ -23,6 +25,7 @@ export function mensajeDeDescarga(error: unknown): string | null {
   if (error === null || error === undefined) return null;
   if (error instanceof DescargaCanceladaError || esErrorDeCambioDeSesion(error) || esSinAcceso(error)) return null;
   if (esErrorDeApi(error, 400)) return null;
+  if (esErrorDeApi(error, 404)) return MENSAJE_ALUMNO_NO_ENCONTRADO;
   if (esErrorDeApi(error, 422, 'REPORTE_DEMASIADO_GRANDE')) return MENSAJE_REPORTE_DEMASIADO_GRANDE;
   if (esErrorDeApi(error, 429, 'DEMASIADAS_SOLICITUDES')) return MENSAJE_MUCHAS_DESCARGAS;
   return MENSAJE_DESCARGA_FALLIDA;
@@ -32,6 +35,7 @@ export function mensajeDeDescarga(error: unknown): string | null {
 export function mensajeDelReporte(error: unknown): string | null {
   if (error === null || error === undefined) return null;
   if (esErrorDeApi(error, 400) || esSinAcceso(error)) return null;
+  if (esErrorDeApi(error, 404)) return MENSAJE_ALUMNO_NO_ENCONTRADO;
   if (esErrorDeApi(error, 422, 'REPORTE_DEMASIADO_GRANDE')) return MENSAJE_REPORTE_DEMASIADO_GRANDE;
   return `No se pudo cargar el reporte. ${mensajeGeneral(error)}`;
 }

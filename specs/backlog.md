@@ -1001,8 +1001,9 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | --- | --- | --- | --- |
 | 032 | Dashboard del administrador | En parte | ✅ (PR #69) |
 | 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | ✅ (PR #70) |
-| 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | 🟨 |
-| 034 | Reportes de asistencia y mensualidades | En parte | ⬜ |
+| 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ✅ (PR #71) |
+| 034a | Reportes de asistencia: R4, R5, R7 y la vista del entrenador | En parte | 🟨 |
+| 034b | Reportes de asistencia: clases particulares, aforo, excepciones y cierres (R10, R11, R13 y R15) | En parte | ⬜ |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
 | 036 | Auditoría avanzada | Sí | ⬜ |
 
@@ -1063,7 +1064,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 - **033b · Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores.** Segunda entrega de la 033
   (criterios 8, 27 a 31 y 41 a 45 para R8, R9 y R14). Ruta crítica en parte: la secretaria solo ve los rechazados que rechazó
   ella (criterio 8), R9 y R14 son solo del administrador, y los archivos no llevan datos personales ni del comprobante.
-  Estado: 🟨 en curso; pasa a ✅ al unir su PR. Ronda 1 del ataque (21/12/2026, sin fallas críticas ni altas; el detalle está en
+  Estado: ✅ unida a `main` (PR #71). Ronda 1 del ataque (21/12/2026, sin fallas críticas ni altas; el detalle está en
   [`rondas.md`](033-reportes-dinero/rondas.md)): B1 (baja) se aclaró en los criterios 33 y 44 de la spec, y B2 (baja) es la
   deuda (a). Spec en [`specs/033-reportes-dinero/`](033-reportes-dinero/spec.md).
   - **Deuda de la 033b** (no abre ronda, D-31):
@@ -1079,7 +1080,42 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
       todos los nombres que manda la API están en `CATALOGO`. Es una defensa inofensiva.
     - **(e) Insignia partida.** En pantalla, la insignia «Pendiente de verificación» de «Pagos por Yape y transferencia» se
       parte en tres líneas (`ResultadoPagosYapeTransferencia.tsx`).
-- **034 · Reportes de asistencia y mensualidades.** HU-30 y HU-31: R4, R5, R7, R10, R11, R13 y R15.
+- **034 · Reportes de asistencia y mensualidades.** HU-30 y HU-31: R4, R5, R7, R10, R11, R13 y R15. Spec aprobada el
+  21/12/2026 con P1 a P7 en [`specs/034-reportes-asistencia/`](034-reportes-asistencia/spec.md). Dos entregas: 034a (R4,
+  R5, R7 y «Asistencia de mis clases» del entrenador) y 034b (R10, R11, R13 y R15, solo del administrador).
+  - **034a · Reportes de asistencia: R4, R5, R7 y «Asistencia de mis clases».** Primera entrega de la 034 (criterios 1 a
+    22 y 31 a 40 para esos reportes, la vista del entrenador y las opciones). Ruta crítica en parte: el alcance (la
+    secretaria, el entrenador solo con sus clases, el alumno y el Superadmin nada), el aislamiento entre academias y entre
+    alumnos, los datos de menores y médicos en las respuestas y en los archivos, y el cuadre con la ficha, el listado y el
+    dashboard. Estado: 🟨 lista para unir; pasa a ✅ al unir su PR. Ronda 1 del ataque (22/12/2026, sin fallas críticas ni
+    altas; el detalle está en [`rondas.md`](034-reportes-asistencia/rondas.md)): B1 (baja) es la deuda (a). Spec en
+    [`specs/034-reportes-asistencia/`](034-reportes-asistencia/spec.md).
+    - **Deuda de la 034a** (no abre ronda, D-31):
+      - **(a) Mes por omisión en el borde de medianoche (B1).** Sin `mes` o sin `hasta`, el periodo por omisión se calcula
+        con un «ahora» anterior al de la transacción (`backend/src/modulos/reportes/acceso-asistencia.ts` y
+        `asistencia/reportes-asistencia.service.ts`); en el borde de medianoche de Lima, R7 puede salir con el mes
+        anterior. Arreglo: un solo «ahora» por petición.
+      - **(b) Filtro de entrenador sin rol (O1).** El filtro `entrenadorId` de R4
+        (`backend/src/modulos/asistencia/lectura-por-rango.ts`) no mira el rol, mientras la etiqueta exige rol ENTRENADOR
+        (`backend/src/modulos/reportes/etiquetas.ts`). Solo es alcanzable editando la base.
+      - **(c) Sin límite de frecuencia en las lecturas JSON (O2).** Heredado de la 033: las rutas JSON de reportes no tienen
+        límite de frecuencia.
+      - **(d) Recuperación de cierre y faltas.** En una sesión de recuperación de cierre, `leerSesionesPorRango`
+        (`backend/src/modulos/asistencia/lectura-por-rango.ts`) descarta las asistencias que no son `RECUPERACION`, pero no
+        las faltas de esa clase y fecha. Hoy no puede darse: una recuperación no cae el día de la semana de su clase
+        (lo confirmó el adversarial).
+      - **(e) Campo sin uso.** El campo `rol` de `ConsultaBase` (`backend/src/modulos/reportes/acceso-asistencia.ts`) se
+        rellena, pero nadie lo lee.
+      - **(f) Duplicados.** `{ aislamiento: 'RepeatableRead' }` está escrito en tres sitios de `reportes/`:
+        `OPCIONES_DE_LECTURA` en `reportes.service.ts` y en `asistencia/reportes-asistencia.service.ts`, y en línea en
+        `asistencia/opciones-asistencia.service.ts`. Las expresiones de hora `HH:MM` y de mes `AAAA-MM` se repiten en
+        `packages/contratos/src/reportes-asistencia.ts`.
+      - **(g) Conversión forzada.** `as unknown as AlumnoParaReporte` en
+        `backend/src/modulos/asistencia/lectura-por-rango.ts`.
+      - **(h) Cero con formato.** `(0).toFixed(UN_DECIMAL)` en `backend/src/modulos/reportes/dominio/asistencia.ts`, en vez
+        del literal `'0.0'`.
+      - **(i) Tiempo de la CI.** La integración completa tarda unas 4 h 43 min en una sola máquina; conviene vigilar el
+        tiempo de la CI.
 - **035 · Asistencia de los entrenadores.** HU-16 y R6, con D-02 (no calcula sueldos) y D-42 puntos 4 y 5: QR propio en el
   escáner de recepción, registro manual de la secretaria con motivo y auditoría, tardanza con la tolerancia de D-11,
   falta al terminar la clase y reemplazo anotado.
