@@ -6,7 +6,7 @@
 - **Specs que cambia:** [012](../012-panel-entrenador/spec.md), [013](../013-evaluaciones-nivel/spec.md) y
   [014](../014-multimedia/spec.md). Detalle en «Impacto en especificaciones anteriores».
 - **Ruta crítica:** sí. Permisos, datos de salud y de menores (Ley 29733), panel del alumno y aislamiento entre academias.
-- **Estado:** borrador. Falta la aprobación de Bryan y sus respuestas a P-1 a P-4.
+- **Estado:** aprobada por Bryan el 22/12/2026, con las dos entregas y las propuestas de P-1 a P-4.
 
 ## Objetivo
 
@@ -352,7 +352,7 @@ administrador; S, una secretaria; E1 y E2, entrenadores de A; X1 tiene una clase
 ## Impacto en especificaciones anteriores
 
 - **012:** cambian los criterios 1, 2 y 5 (la ficha ya no depende de la clase), 4, 9, 14, 15 y 24; DR-1 y DR-2 quedan para el horario y la
-  asistencia, y DR-8 («no se registra quién mira») cambia solo si se acepta P-2. **013:** 4, 5, 7, 8, 10, 12, 16 y 29, y DR-6 en
+  asistencia, y DR-8 («no se registra quién mira») cambia por P-2. **013:** 4, 5, 7, 8, 10, 12, 16 y 29, y DR-6 en
   quién recomienda. **014:** 1, 3, 4, 5, 7, 12, 17, 20, 21, 24, 25 y 30, y DR-7 y DR-9. **025b, 029 y 034:** ninguno.
 - **037:** la 041 no depende de ella.
   - Si se une primero, su `tipoSangre: null` en la ficha del entrenador (4.4 y 4.9) desaparece con la 041: esos casos se quedan solo en
@@ -411,7 +411,7 @@ componentes y los E2E `evaluaciones`, `multimedia`, `panel-entrenador` y `diseno
 
 ## Decisiones
 
-Técnicas, para el orquestador; la alternativa descartada está en `plan.md`.
+Técnicas, aceptadas por el orquestador; la alternativa descartada está en `plan.md`.
 
 - **DT-1.** Las evaluaciones pendientes van en otra tabla: `evaluaciones` queda solo con lo confirmado y ninguna lectura de hoy puede filtrar una pendiente.
 - **DT-2.** Cada versión es una fila inmutable; se confirma por id, así que nadie confirma algo que cambió mientras lo leía.
@@ -426,16 +426,11 @@ Técnicas, para el orquestador; la alternativa descartada está en `plan.md`.
 
 ## Preguntas abiertas
 
-Cada una tiene su propuesta como valor provisional: los criterios ya están escritos con ella.
+Ninguna. Decidido por Bryan el 22/12/2026, con la propuesta:
 
-- **P-1. ¿La ficha lleva algo más que la lista de la D-43?** La lista dice «solo» y hoy hay tres cosas más. **Propuesta:** a) la foto del
-  carnet, sí, de cualquier alumno, para no confundir a dos niños al leer una alergia; b) las evaluaciones y los comentarios confirmados de
-  otros entrenadores y el nivel por estilo, sí, porque sin eso no puede proponer un nivel; c) las clases y la asistencia, solo si el alumno está en sus clases, como
-  hoy. Sin (a) o (b), se quita la clave de los criterios 3 o 27.
-- **P-2. ¿Se registra qué entrenador abre la ficha de un alumno que no es de sus clases?** En la 012 decidiste no registrar quién mira una
-  ficha, cuando cada uno solo veía a los suyos. **Propuesta:** sí, solo en ese caso y una vez al día por alumno (criterio 8). Sin
-  esto, no habría forma de saber si alguien estuvo mirando datos de salud de otros niños.
-- **P-3. ¿Se puede quitar un comentario ya confirmado?** Por ejemplo, si se escribió en el alumno equivocado. **Propuesta:** la secretaria o el
-  administrador lo anulan con motivo y auditoría (criterio 21). La evaluación no lo necesita: el entrenador envía otra versión en el mes.
-- **P-4. ¿Qué fotos ve la secretaria?** La D-43 dice «las ve, para aprobarlas». **Propuesta:** las pendientes y las ya aprobadas, en la ficha
-  del alumno, para comparar y atender a la familia; sin subir ni borrar. La alternativa es solo las pendientes.
+- **P-1.** La ficha del entrenador lleva además la foto del carnet y las evaluaciones, los comentarios confirmados y el nivel por
+  estilo de cualquier alumno; las clases y la asistencia, solo de sus clases (criterios 3, 5 y 27).
+- **P-2.** Se registra qué entrenador abre la ficha de un alumno que no es de sus clases, una vez al día por alumno (criterio 8;
+  cambia DR-8 de 012 solo en ese caso).
+- **P-3.** La secretaria o el administrador anulan un comentario confirmado, con motivo y auditoría (criterio 21).
+- **P-4.** La secretaria ve las fotos pendientes y las aprobadas, sin subir ni borrar (criterios 37 y 38).
