@@ -50,6 +50,64 @@ export function aRecuperacionAgendada(fila: FilaDeAgendada, ahora: Date): Recupe
   };
 }
 
+/** Una agendada del reporte R13 (spec 034b): la clase donde se recupera, los nombres del alumno y de quien la agendó, y cuándo, con su estado visible. */
+export interface AgendadaDelRango {
+  readonly id: string;
+  readonly agendadaEn: Date;
+  readonly fecha: string;
+  readonly estadoVisible: RecuperacionAgendada['estadoVisible'];
+  readonly clase: { id: string; nivel: NivelNatacion; diaSemana: number; horaInicio: string; horaFin: string };
+  readonly alumno: { nombres: string; apellidos: string };
+  readonly agendadaPor: { nombres: string; apellidos: string };
+}
+
+interface FilaDeAgendadaDelRango extends FilaDeAgendada {
+  dia_semana: number;
+  agendada_en: Date;
+  alumno_nombres: string;
+  alumno_apellidos: string;
+  agendada_por_nombres: string;
+  agendada_por_apellidos: string;
+}
+
+/**
+ * Las agendadas con `agendada_en` en el rango `[desde, hasta]` de fechas de Lima (incluidas), también las canceladas, por instante de agenda e id: como mucho `limite` (quien llama pide una más que su
+ * tope). Es la lectura del reporte R13 de la 034b (criterios 27 y 28), con el estado visible calculado con `ahora` como en la 018b. Sin bloquear, sin DNI, ficha médica ni apoderado.
+ */
+export async function leerAgendadasDelRango(
+  tx: TransaccionAcademia,
+  rango: { desde: string; hasta: string },
+  ahora: Date,
+  limite: number,
+): Promise<AgendadaDelRango[]> {
+  const filas = await tx.cliente.$queryRaw<FilaDeAgendadaDelRango[]>(
+    sql`SELECT ${COLUMNAS_DE_LA_AGENDADA}, c.dia_semana::int AS dia_semana, a.agendada_en, al.nombres AS alumno_nombres, al.apellidos AS alumno_apellidos,
+               u.nombres AS agendada_por_nombres, u.apellidos AS agendada_por_apellidos
+          ${DESDE_LA_AGENDADA}
+          JOIN alumnos al ON al.academia_id = a.academia_id AND al.id = a.alumno_id
+          JOIN usuarios u ON u.academia_id = a.academia_id AND u.id = a.agendada_por
+         WHERE a.academia_id = ${tx.academiaId}::uuid
+           AND (a.agendada_en AT TIME ZONE 'America/Lima')::date BETWEEN ${rango.desde}::date AND ${rango.hasta}::date
+         ORDER BY a.agendada_en, a.id
+         LIMIT ${limite}::int`,
+  );
+  return filas.map((fila) => ({
+    id: fila.id,
+    agendadaEn: fila.agendada_en,
+    fecha: fila.fecha,
+    estadoVisible: aRecuperacionAgendada(fila, ahora).estadoVisible,
+    clase: {
+      id: fila.clase_id,
+      nivel: fila.nivel,
+      diaSemana: fila.dia_semana,
+      horaInicio: fila.hora_inicio,
+      horaFin: fila.hora_fin,
+    },
+    alumno: { nombres: fila.alumno_nombres, apellidos: fila.alumno_apellidos },
+    agendadaPor: { nombres: fila.agendada_por_nombres, apellidos: fila.agendada_por_apellidos },
+  }));
+}
+
 /** La agendada con `FOR UPDATE` (solo su fila: `OF a`), con el alumno y la habilitación ya bloqueados, o `null` si no existe, es de otra academia o `id` no es un UUID. */
 export async function bloquearAgendada(tx: TransaccionAcademia, id: string): Promise<FilaDeAgendada | null> {
   if (!PATRON_UUID.test(id)) return null;

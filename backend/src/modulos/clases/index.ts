@@ -15,3 +15,5 @@ export { claseVigenteEnMes, vigenciaCubreElMes } from './dominio/vigencia';
 export { claseVigenteEnMesSql, clasesFueraDeVigencia, leerVigenciaDeClases, marcarClasesNoVigentes } from './vigencia';
 // El orden de la grilla de clases (día, hora de inicio, nivel e id), que reutiliza el dashboard (032).
 export { type ClaseOrdenable, ordenDeClases } from './dominio/clase';
+// Las clases de la grilla de un mes (spec 032 y 034b): `leerClasesVigentesDelMes(tx, mes, filtros?)` las vigentes en el mes con su aforo y su entrenador (nombres), que reutilizan el dashboard y el reporte R11.
+export { type ClaseVigenteDelMes, type FiltrosDeClasesVigentes, leerClasesVigentesDelMes } from './lectura-vigentes';

@@ -10,7 +10,6 @@ import {
   type RespuestaMensualidades,
 } from '@aquagestion/contratos';
 import type { EtiquetasDeAsistencia } from '../asistencia/etiquetas-asistencia';
-import type { LecturaDeAsistencia } from '../asistencia/lectura-de-asistencia';
 import type { ContextoDelArchivo } from './definicion';
 import type { CeldaDeReporte, DocumentoDeReporte, FiltroEnPalabras, HojaDeReporte } from './documento';
 import { col, SIN_DATOS, tabla as tablaComun } from './documentos';
@@ -29,25 +28,25 @@ import {
  */
 
 /** Lo que el documento necesita además de la respuesta: la academia, quién lo pide, a qué hora de Lima y el nombre de los filtros. */
-interface ContextoDeAsistencia extends ContextoDelArchivo {
+export interface ContextoDeAsistencia extends ContextoDelArchivo {
   readonly etiquetas: EtiquetasDeAsistencia;
 }
 
 const SIN_COINCIDENCIA = 'No se encontró';
 
 /** Una tabla con su fila «Total»: el texto de «sin datos» solo viaja en el documento si la tabla no tiene filas (un archivo con filas no lo dice en ninguna parte). */
-const tabla: typeof tablaComun = (titulo, columnas, filas, total, vacia = SIN_DATOS) =>
+export const tabla: typeof tablaComun = (titulo, columnas, filas, total, vacia = SIN_DATOS) =>
   tablaComun(titulo, columnas, filas, total, filas.length === 0 ? vacia : '');
 
 const NOMBRE_DEL_TIPO_DE_SESION = { NORMAL: 'Normal', RECUPERACION_CIERRE: 'Recuperación de cierre' } as const;
 
-interface OpcionesDeEncabezado {
+export interface OpcionesDeEncabezado {
   readonly periodo: string;
   readonly filtros: readonly FiltroEnPalabras[];
 }
 
 /** El encabezado común: la academia, el periodo, los filtros en palabras y, con `SUS_CLASES`, «Solo las clases de {nombres} {apellidos}» (criterio 32). */
-function documento(
+export function documento(
   titulo: string,
   respuesta: { desde: string; hasta: string; generadoEn: string; alcance: AlcanceDeReporteDeAsistencia },
   contexto: ContextoDeAsistencia,
@@ -71,7 +70,7 @@ function documento(
 }
 
 /** Los filtros en palabras de un reporte: solo los pedidos, con el nombre leído en la misma lectura (el id nunca va en el archivo). */
-function filtrosEnPalabras(
+export function filtrosEnPalabras(
   filtros: Readonly<Record<string, string | undefined>> | null,
   etiquetas: EtiquetasDeAsistencia,
 ): FiltroEnPalabras[] {
@@ -95,8 +94,8 @@ function filtrosEnPalabras(
   return palabras;
 }
 
-const nombreDelDia = (dia: number): string => NOMBRE_DIA[dia as DiaSemana];
-const horario = (inicio: string, fin: string): string => `${inicio} a ${fin}`;
+export const nombreDelDia = (dia: number): string => NOMBRE_DIA[dia as DiaSemana];
+export const horario = (inicio: string, fin: string): string => `${inicio} a ${fin}`;
 
 /** El mes `AAAA-MM` como `MM/AAAA` (sin el nombre del mes: el periodo de R5 no repite las palabras de la columna «Mes»). */
 const mesCorto = (mes: string): string => `${mes.slice(5, 7)}/${mes.slice(0, 4)}`;
@@ -411,20 +410,4 @@ export function documentoDeMensualidades(
     ],
     { periodo: mesEnPalabras(respuesta.desde), filtros: filtrosEnPalabras(respuesta.filtros, contexto.etiquetas) },
   );
-}
-
-/** El documento de cualquier reporte de asistencia ya leído (R4, R5 o R7). */
-export function documentoDeLecturaDeAsistencia(
-  lectura: LecturaDeAsistencia,
-  contexto: ContextoDelArchivo,
-): DocumentoDeReporte {
-  const completo = { ...contexto, etiquetas: lectura.etiquetas };
-  switch (lectura.reporte) {
-    case 'ASISTENCIA_GENERAL':
-      return documentoDeAsistenciaGeneral(lectura.respuesta, completo);
-    case 'ASISTENCIA_ALUMNO':
-      return documentoDeAsistenciaAlumno(lectura.respuesta, completo);
-    case 'MENSUALIDADES':
-      return documentoDeMensualidades(lectura.respuesta, completo);
-  }
 }

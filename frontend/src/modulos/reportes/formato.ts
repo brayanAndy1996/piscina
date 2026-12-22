@@ -2,8 +2,10 @@ import {
   type ClaseDeReporte,
   type ConceptoMovimiento,
   type EstadoDePagoDeReporte,
+  type EstadoPago,
   NOMBRE_DIA,
   NOMBRE_NIVEL,
+  type TipoDeExcepcion,
   type TipoDeSesion,
 } from '@aquagestion/contratos';
 import { formatearSoles } from '../../lib/dinero';
@@ -64,4 +66,18 @@ export function clasePorEscrito(clase: Pick<ClaseDeReporte, 'diaSemana' | 'horaI
 export const ETIQUETA_DE_TIPO_DE_SESION: Readonly<Record<TipoDeSesion, string>> = {
   NORMAL: 'Normal',
   RECUPERACION_CIERRE: 'Recuperación de cierre',
+};
+
+/** El estado de un pago de una clase particular (R10) en palabras. */
+export const ETIQUETA_DE_ESTADO_DEL_PAGO: Readonly<Record<EstadoPago, string>> = {
+  ...ETIQUETA_DE_ESTADO_DE_PAGO,
+  CONFIRMADO: 'Confirmado',
+};
+
+/** El tipo de una excepción de R13 en palabras (034, criterios 27 y 36). */
+export const ETIQUETA_DE_TIPO_DE_EXCEPCION: Readonly<Record<TipoDeExcepcion, string>> = {
+  RECUPERABLE: 'Clases recuperables',
+  RECUPERACION: 'Recuperación agendada',
+  FUERA_HORARIO: 'Otro horario',
+  AJUSTE_MONTO: 'Ajuste de monto',
 };

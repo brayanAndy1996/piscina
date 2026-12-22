@@ -113,17 +113,22 @@ export async function leerClaseParticular(tx: TransaccionAcademia, id: string): 
   return fila ? aClaseParticular(fila) : null;
 }
 
-/** Las clases con `fecha` entre `desde` y `hasta` (incluidas) y, si se pide, de un `estado`: como mucho `tope`; `hayMas` si había más (criterio 16). */
+/**
+ * Las clases con `fecha` entre `desde` y `hasta` (incluidas) y, si se pide, de un `estado` y de un `entrenadorId`: como mucho `tope`; `hayMas` si había más (criterio 16). La lista de
+ * la 016 la usa con su tope de 500; el reporte R10 de la 034 la usa con el de los reportes y el filtro por entrenador, para que sus filas sean las de esa pantalla.
+ */
 export async function leerClasesDelRango(
   tx: TransaccionAcademia,
-  filtro: { desde: string; hasta: string; estado?: EstadoClaseParticular },
+  filtro: { desde: string; hasta: string; estado?: EstadoClaseParticular; entrenadorId?: string },
   tope: number,
 ): Promise<{ clases: ClaseParticular[]; hayMas: boolean }> {
   const porEstado =
     filtro.estado === undefined ? vacio : sql`AND cp.estado = ${filtro.estado}::estado_clase_particular`;
+  const porEntrenador =
+    filtro.entrenadorId === undefined ? vacio : sql`AND cp.entrenador_id = ${filtro.entrenadorId}::uuid`;
   const filas = await leerFilas(
     tx,
-    sql`AND cp.fecha BETWEEN ${filtro.desde}::date AND ${filtro.hasta}::date ${porEstado}`,
+    sql`AND cp.fecha BETWEEN ${filtro.desde}::date AND ${filtro.hasta}::date ${porEstado} ${porEntrenador}`,
     tope,
   );
   return { clases: filas.slice(0, tope).map(aClaseParticular), hayMas: filas.length > tope };

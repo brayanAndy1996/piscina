@@ -2,14 +2,22 @@ import {
   type AlcanceDeReporteDeAsistencia,
   consultaAsistenciaAlumnoSchema,
   consultaAsistenciaGeneralSchema,
+  consultaCierresYRecuperacionesSchema,
+  consultaClasesParticularesDeReporteSchema,
+  consultaExcepcionesSchema,
   consultaMensualidadesSchema,
+  consultaOcupacionDeAforoSchema,
   consultaOpcionesDeAsistenciaSchema,
+  errorDelRangoConFuturo,
   type FiltrosDeAsistenciaGeneral,
+  type FiltrosDeClasesParticulares,
+  type FiltrosDeExcepciones,
   type FiltrosDeMensualidades,
   MENSAJE_MES_FUTURO_DE_REPORTE,
   type NombreDeReporteDeAsistencia,
   type Permiso,
   puede,
+  rangoConFuturo,
 } from '@aquagestion/contratos';
 import { hoyEnLima } from '../../comun/fechas';
 import { ValidarCon } from '../../comun/validacion';
@@ -31,11 +39,8 @@ import { consultaInvalida } from './errores';
  * Una función pura: la usan igual la lectura en JSON y las descargas (que la repiten con la sesión vigente cuando les toca el turno, criterio 33).
  */
 
-/** Los reportes de asistencia que atiende esta entrega (034a); la 034b suma R10, R11, R13 y R15. */
-export type ReporteDeAsistencia = Extract<
-  NombreDeReporteDeAsistencia,
-  'ASISTENCIA_GENERAL' | 'ASISTENCIA_ALUMNO' | 'MENSUALIDADES'
->;
+/** Los siete reportes de asistencia y operación: R4, R5 y R7 (034a) y R10, R11, R13 y R15 (034b). */
+export type ReporteDeAsistencia = NombreDeReporteDeAsistencia;
 
 /** Lo que cada reporte exige además del permiso `VER_REPORTES_ASISTENCIA` (criterio 1). */
 interface Requisitos {
@@ -83,8 +88,37 @@ export interface ConsultaResueltaDeMensualidades extends ConsultaBase {
   readonly filtros: FiltrosDeMensualidades;
 }
 
+/** R10: el rango (con futuro acotado) y los filtros del entrenador y del estado de la clase. */
+export interface ConsultaResueltaDeClasesParticulares extends ConsultaBase {
+  readonly reporte: 'CLASES_PARTICULARES';
+  readonly filtros: FiltrosDeClasesParticulares;
+}
+
+/** R11: siempre el mes de hoy (`desde` = `hasta` = M) y los filtros de la clase. */
+export interface ConsultaResueltaDeOcupacionDeAforo extends ConsultaBase {
+  readonly reporte: 'OCUPACION_AFORO';
+  readonly filtros: FiltrosDeAsistenciaGeneral;
+}
+
+/** R13: el rango de días hasta hoy y el tipo opcional. */
+export interface ConsultaResueltaDeExcepciones extends ConsultaBase {
+  readonly reporte: 'EXCEPCIONES';
+  readonly filtros: FiltrosDeExcepciones;
+}
+
+/** R15: el rango (con futuro acotado); sin filtros. */
+export interface ConsultaResueltaDeCierresYRecuperaciones extends ConsultaBase {
+  readonly reporte: 'CIERRES_RECUPERACIONES';
+}
+
 export type ConsultaResueltaDeAsistencia =
-  ConsultaResueltaDeAsistenciaGeneral | ConsultaResueltaDeAsistenciaAlumno | ConsultaResueltaDeMensualidades;
+  | ConsultaResueltaDeAsistenciaGeneral
+  | ConsultaResueltaDeAsistenciaAlumno
+  | ConsultaResueltaDeMensualidades
+  | ConsultaResueltaDeClasesParticulares
+  | ConsultaResueltaDeOcupacionDeAforo
+  | ConsultaResueltaDeExcepciones
+  | ConsultaResueltaDeCierresYRecuperaciones;
 
 /**
  * El alcance de quien lee (1 y 2): 403 `SIN_PERMISO` si la celda de su rol no es `TODO` ni `SUS_CLASES` (falla cerrada), si es `SUS_CLASES` y el reporte no la atiende, o si le
@@ -119,6 +153,18 @@ function mesResuelto(mes: string | undefined, ahora: Date): string {
   const pedido = mes ?? mesDeHoy;
   if (pedido > mesDeHoy) throw consultaInvalida('mes', MENSAJE_MES_FUTURO_DE_REPORTE);
   return pedido;
+}
+
+/** El rango de R10 y R15 (criterio 11 d): hasta puede ser futuro, como mucho hoy + 12 meses − 1 día; sin `hasta`, el fin del mes de hoy. */
+function rangoConFuturoResuelto(
+  filtro: { desde?: string | undefined; hasta?: string | undefined },
+  ahora: Date,
+): { desde: string; hasta: string } {
+  const hoy = hoyEnLima(ahora);
+  const rango = rangoConFuturo(filtro, hoy);
+  const error = errorDelRangoConFuturo(rango, hoy);
+  if (error !== null) throw consultaInvalida(error.campo, error.mensaje);
+  return rango;
 }
 
 /** Resuelve la consulta de un reporte para quien lee; lanza 403 o 400 antes de que nadie lea nada. */
@@ -158,6 +204,50 @@ export function resolverConsultaDeAsistencia(
         claseId: enMinusculas(consulta.claseId),
       }),
     };
+  }
+  if (reporte === 'CLASES_PARTICULARES') {
+    const consulta = new ValidarCon(consultaClasesParticularesDeReporteSchema).transform(cruda);
+    return {
+      reporte,
+      alcance,
+      rol,
+      usuarioId,
+      ...rangoConFuturoResuelto(consulta, ahora),
+      filtros: sinAusentes({ entrenadorId: enMinusculas(consulta.entrenadorId), estado: consulta.estado }),
+    };
+  }
+  if (reporte === 'OCUPACION_AFORO') {
+    const consulta = new ValidarCon(consultaOcupacionDeAforoSchema).transform(cruda);
+    const mes = hoyEnLima(ahora).slice(0, 7);
+    return {
+      reporte,
+      alcance,
+      rol,
+      usuarioId,
+      desde: mes,
+      hasta: mes,
+      filtros: sinAusentes({
+        claseId: enMinusculas(consulta.claseId),
+        nivel: consulta.nivel,
+        horaInicio: consulta.horaInicio,
+        entrenadorId: enMinusculas(consulta.entrenadorId),
+      }),
+    };
+  }
+  if (reporte === 'EXCEPCIONES') {
+    const consulta = new ValidarCon(consultaExcepcionesSchema).transform(cruda);
+    return {
+      reporte,
+      alcance,
+      rol,
+      usuarioId,
+      ...rangoResuelto(consulta, ahora, false),
+      filtros: sinAusentes({ tipo: consulta.tipo }),
+    };
+  }
+  if (reporte === 'CIERRES_RECUPERACIONES') {
+    const consulta = new ValidarCon(consultaCierresYRecuperacionesSchema).transform(cruda);
+    return { reporte, alcance, rol, usuarioId, ...rangoConFuturoResuelto(consulta, ahora) };
   }
   const consulta = new ValidarCon(consultaAsistenciaGeneralSchema).transform(cruda);
   const entrenadorId = enMinusculas(consulta.entrenadorId);

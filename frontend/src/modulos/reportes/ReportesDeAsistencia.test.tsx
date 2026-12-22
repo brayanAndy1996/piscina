@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, mostrar, rutaActual, sesionDe, simularApi, simularUrlLocal } from '../../pruebas-api';
 
-// spec 034, criterios 35 a 39 (pruebas no protegidas): R4, R5 y R7 en «Reportes» (grupo «Asistencia y operación») y «Asistencia de mis clases» del entrenador: el
+// spec 034, criterios 35 a 39 (pruebas no protegidas): R4, R5, R7, R10, R11, R13 y R15 en «Reportes» (grupo «Asistencia y operación») y «Asistencia de mis clases» del entrenador: el
 // selector en dos grupos, los filtros con sus valores por omisión, los resultados, el buscador de alumno de R5, los filtros rápidos de R7, las descargas y quién ve
 // qué. jsdom no aplica CSS: los 360 px se miran en el navegador. La API se simula.
 
@@ -30,7 +30,6 @@ const REPORTES_DE_ADMIN = [
   'ASISTENCIA_GENERAL',
   'ASISTENCIA_ALUMNO',
   'MENSUALIDADES',
-  // R10, R11, R13 y R15 llegan con la 034b: la pantalla todavía no los conoce y no los muestra.
   'CLASES_PARTICULARES',
   'OCUPACION_AFORO',
   'EXCEPCIONES',
@@ -238,6 +237,182 @@ function mensualidades(extra: Record<string, unknown> = {}) {
   };
 }
 
+function clasesParticulares(extra: Record<string, unknown> = {}) {
+  return {
+    ...cabecera('CLASES_PARTICULARES', '2026-12-01', '2026-12-31'),
+    clases: [
+      {
+        fecha: '2026-12-15',
+        horaInicio: '10:00',
+        horaFin: '11:00',
+        duracionMinutos: 60,
+        alumno: { nombres: 'Lucía', apellidos: 'Benites Rojas' },
+        entrenador: JORGE,
+        estado: 'REALIZADA',
+        precio: '60.00',
+        pago: { metodo: 'YAPE', estado: 'CONFIRMADO', monto: '60.00' },
+      },
+      {
+        fecha: '2026-12-28',
+        horaInicio: '16:00',
+        horaFin: '16:45',
+        duracionMinutos: 45,
+        alumno: { nombres: 'Marco', apellidos: 'Huamán Paz' },
+        entrenador: ANA,
+        estado: 'AUTORIZADA',
+        precio: '45.00',
+        pago: { metodo: 'TRANSFERENCIA', estado: 'PENDIENTE_VERIFICACION', monto: '45.00' },
+      },
+    ],
+    porEntrenador: [
+      {
+        entrenador: ANA,
+        generadas: 1,
+        autorizadas: 1,
+        cobradas: 0,
+        realizadas: 0,
+        canceladas: 0,
+        montoCobrado: '0.00',
+      },
+      {
+        entrenador: JORGE,
+        generadas: 3,
+        autorizadas: 2,
+        cobradas: 1,
+        realizadas: 1,
+        canceladas: 1,
+        montoCobrado: '60.00',
+      },
+    ],
+    totales: { generadas: 4, autorizadas: 3, cobradas: 1, realizadas: 1, canceladas: 1, montoCobrado: '60.00' },
+    ...extra,
+  };
+}
+
+function ocupacionDeAforo(extra: Record<string, unknown> = {}) {
+  return {
+    ...cabecera('OCUPACION_AFORO', '2026-12', '2026-12'),
+    clases: [
+      {
+        clase: CLASE_1,
+        entrenador: JORGE,
+        aforo: 20,
+        pagados: 12,
+        reservados: 3,
+        extras: 1,
+        ocupados: 16,
+        libres: 4,
+        porcentajeOcupacion: '80.0',
+      },
+      {
+        clase: CLASE_2,
+        entrenador: ANA,
+        aforo: 10,
+        pagados: 10,
+        reservados: 0,
+        extras: 1,
+        ocupados: 11,
+        libres: 0,
+        porcentajeOcupacion: '110.0',
+      },
+    ],
+    totales: { clases: 2, aforo: 30, ocupados: 27, libres: 4, porcentajeOcupacion: '90.0' },
+    ...extra,
+  };
+}
+
+const LUCIA = { nombres: 'Lucía', apellidos: 'Benites Rojas' };
+const ROSA = { nombres: 'Rosa', apellidos: 'Quispe Mamani' };
+
+function excepciones(extra: Record<string, unknown> = {}) {
+  const base = { alumno: LUCIA, registradoPor: ROSA };
+  return {
+    ...cabecera('EXCEPCIONES', '2026-12-01', '2026-12-20'),
+    excepciones: [
+      {
+        ...base,
+        fecha: '2026-12-03',
+        hora: '09:15',
+        tipo: 'RECUPERABLE',
+        motivo: 'Viaje del alumno',
+        detalle: { mesOrigen: '2026-11', cantidad: 2, usadas: 1, fechaLimite: '2027-01-03', estado: 'VIGENTE' },
+      },
+      {
+        ...base,
+        fecha: '2026-12-05',
+        hora: '10:30',
+        tipo: 'RECUPERACION',
+        motivo: null,
+        detalle: { clase: CLASE_1, fecha: '2026-12-14', estado: 'PENDIENTE' },
+      },
+      {
+        ...base,
+        fecha: '2026-12-08',
+        hora: '19:05',
+        tipo: 'FUERA_HORARIO',
+        motivo: 'La piscina estaba llena a su hora',
+        detalle: { clase: CLASE_2, horaLlegada: '19:05' },
+      },
+      {
+        ...base,
+        fecha: '2026-12-09',
+        hora: '11:00',
+        tipo: 'AJUSTE_MONTO',
+        motivo: 'Descuento por hermanos',
+        detalle: {
+          mes: '2026-12',
+          plan: { nombre: 'Básico mensual' },
+          montoCalculado: '88.00',
+          montoAnterior: '80.00',
+          montoAjustado: '75.00',
+        },
+      },
+    ],
+    totales: { RECUPERABLE: 1, RECUPERACION: 1, FUERA_HORARIO: 1, AJUSTE_MONTO: 1 },
+    ...extra,
+  };
+}
+
+function cierres(extra: Record<string, unknown> = {}) {
+  return {
+    ...cabecera('CIERRES_RECUPERACIONES', '2026-12-01', '2026-12-31'),
+    cierres: [
+      {
+        fecha: '2026-12-24',
+        todoElDia: true,
+        horaInicio: null,
+        horaFin: null,
+        motivo: 'FERIADO',
+        detalle: 'Nochebuena',
+        estado: 'VIGENTE',
+        anulacion: null,
+        clases: [
+          {
+            clase: CLASE_1,
+            entrenador: JORGE,
+            alumnosAfectados: 14,
+            recuperacion: { fecha: '2026-12-30', horaInicio: '18:00', horaFin: '19:00' },
+          },
+          { clase: CLASE_2, entrenador: ANA, alumnosAfectados: 9, recuperacion: null },
+        ],
+      },
+      {
+        fecha: '2026-12-26',
+        todoElDia: false,
+        horaInicio: '10:00',
+        horaFin: '12:00',
+        motivo: 'MANTENIMIENTO',
+        detalle: null,
+        estado: 'ANULADO',
+        anulacion: { en: '2026-12-21T02:30:00.000Z', motivo: 'Se resolvió antes' },
+        clases: [],
+      },
+    ],
+    totales: { cierres: 2, anulados: 1, clasesAfectadas: 2, conRecuperacion: 1, sinRecuperacion: 1 },
+    ...extra,
+  };
+}
+
 type Manejador = () => { estado: number; cuerpo?: unknown } | Promise<{ estado: number; cuerpo?: unknown }>;
 
 interface Configuracion {
@@ -247,6 +422,10 @@ interface Configuracion {
   general?: (url: string) => ReturnType<Manejador>;
   alumno?: (url: string) => ReturnType<Manejador>;
   mensualidades?: (url: string) => ReturnType<Manejador>;
+  particulares?: (url: string) => ReturnType<Manejador>;
+  ocupacion?: (url: string) => ReturnType<Manejador>;
+  excepciones?: (url: string) => ReturnType<Manejador>;
+  cierres?: (url: string) => ReturnType<Manejador>;
   busqueda?: (cuerpo: unknown) => { estado: number; cuerpo?: unknown };
   archivo?: (url: string) => Response | Promise<Response>;
 }
@@ -313,6 +492,10 @@ function servidor(cfg: Configuracion = {}) {
     '/api/reportes/asistencia-general': cfg.general ?? (() => ({ estado: 200, cuerpo: asistenciaGeneral() })),
     '/api/reportes/asistencia-alumno': cfg.alumno ?? (() => ({ estado: 200, cuerpo: asistenciaAlumno() })),
     '/api/reportes/mensualidades': cfg.mensualidades ?? (() => ({ estado: 200, cuerpo: mensualidades() })),
+    '/api/reportes/clases-particulares': cfg.particulares ?? (() => ({ estado: 200, cuerpo: clasesParticulares() })),
+    '/api/reportes/ocupacion-aforo': cfg.ocupacion ?? (() => ({ estado: 200, cuerpo: ocupacionDeAforo() })),
+    '/api/reportes/excepciones': cfg.excepciones ?? (() => ({ estado: 200, cuerpo: excepciones() })),
+    '/api/reportes/cierres-recuperaciones': cfg.cierres ?? (() => ({ estado: 200, cuerpo: cierres() })),
   };
   const archivo = cfg.archivo ?? archivoDeLaApi;
 
@@ -385,7 +568,7 @@ afterEach(() => {
 });
 
 describe('el selector en dos grupos (criterio 35)', () => {
-  it('el administrador ve «Dinero» y «Asistencia y operación», y no los reportes que la pantalla todavía no conoce', async () => {
+  it('el administrador ve «Dinero» y «Asistencia y operación» con los siete reportes, en el orden de la API', async () => {
     await abrir();
     const selector = screen.getByLabelText('Reporte', { selector: 'select' });
     const grupos = within(selector)
@@ -398,7 +581,18 @@ describe('el selector en dos grupos (criterio 35)', () => {
       ]);
     expect(grupos).toEqual([
       ['Dinero', ['Ingresos y finanzas', 'Uso de descuentos']],
-      ['Asistencia y operación', ['Asistencia general', 'Asistencia por alumno', 'Mensualidades']],
+      [
+        'Asistencia y operación',
+        [
+          'Asistencia general',
+          'Asistencia por alumno',
+          'Mensualidades',
+          'Clases particulares',
+          'Ocupación de aforo',
+          'Excepciones del administrador',
+          'Cierres y recuperaciones',
+        ],
+      ],
     ]);
     expect(pedidos()).toEqual(['/api/reportes/opciones', '/api/reportes/opciones-asistencia']);
   });
@@ -808,6 +1002,362 @@ describe('R7 · Mensualidades (criterios 35 y 36)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }));
     await waitFor(() => expect(entregas.clicks).toHaveLength(1));
     expect(pedidos()).toContain('/api/reportes/mensualidades/pdf?mes=2026-12');
+  });
+});
+
+describe('R10 · Clases particulares (criterios 11 d, 35 y 36)', () => {
+  it('el rango por omisión es el mes de hoy entero (con el futuro) y los filtros son entrenador y estado de la clase', async () => {
+    await abrir();
+    await elegir('CLASES_PARTICULARES');
+    expect(screen.getByRole('form', { name: 'Filtros de Clases particulares' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-12-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-12-31');
+    expect(screen.getByLabelText('Hasta')).toHaveAttribute('max', '2027-12-19');
+    expect(
+      within(screen.getByLabelText('Estado de la clase'))
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['Todos los estados', 'Creada', 'Autorizada', 'Pagada', 'Realizada', 'Cancelada']);
+    expect(screen.getByLabelText('Entrenador')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Clase')).not.toBeInTheDocument();
+  });
+
+  it('pide el reporte con los filtros y muestra el embudo y lo cobrado arriba, y las dos tablas debajo con el pago de cada clase', async () => {
+    await abrir();
+    await elegir('CLASES_PARTICULARES');
+    await userEvent.selectOptions(screen.getByLabelText('Entrenador'), ID_ENTRENADOR);
+    await userEvent.selectOptions(screen.getByLabelText('Estado de la clase'), 'AUTORIZADA');
+    await verReporte();
+    const totales = await screen.findByRole('region', { name: 'Totales del periodo' });
+    for (const texto of [
+      'Generadas4',
+      'Autorizadas3',
+      'Cobradas1',
+      'Realizadas1',
+      'Canceladas1',
+      'Monto cobradoS/ 60.00',
+    ]) {
+      expect(totales).toHaveTextContent(texto);
+    }
+    expect(pedidos()).toContain(
+      `/api/reportes/clases-particulares?desde=2026-12-01&entrenadorId=${ID_ENTRENADOR}&estado=AUTORIZADA&hasta=2026-12-31`,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Del 01/12/2026 al 31/12/2026.');
+    const porEntrenador = screen.getByRole('region', { name: 'Por entrenador' });
+    expect(within(porEntrenador).getAllByRole('row')[2]).toHaveTextContent('Jorge Salazar Ruiz');
+    expect(within(porEntrenador).getAllByRole('row')[2]).toHaveTextContent('S/ 60.00');
+    const clases = within(screen.getByRole('region', { name: 'Clases particulares' })).getAllByRole('row');
+    expect(clases).toHaveLength(3);
+    expect(clases[1]).toHaveTextContent('15/12/2026');
+    expect(clases[1]).toHaveTextContent('10:00 a 11:00');
+    expect(clases[1]).toHaveTextContent('Realizada');
+    expect(clases[1]).toHaveTextContent('Yape · S/ 60.00');
+    expect(clases[1]).toHaveTextContent('Confirmado');
+    expect(clases[2]).toHaveTextContent('Autorizada');
+    expect(clases[2]).toHaveTextContent('Transferencia · S/ 45.00');
+    expect(clases[2]).toHaveTextContent('Pendiente de verificación');
+  });
+
+  it('una fecha final a más de 12 meses desde hoy se dice junto al campo y no se pide nada', async () => {
+    await abrir();
+    await elegir('CLASES_PARTICULARES');
+    await userEvent.clear(screen.getByLabelText('Desde'));
+    await userEvent.type(screen.getByLabelText('Desde'), '2027-01-01');
+    await userEvent.clear(screen.getByLabelText('Hasta'));
+    await userEvent.type(screen.getByLabelText('Hasta'), '2027-12-20');
+    await verReporte();
+    expect(await screen.findByText('La fecha no puede ser posterior a dentro de 12 meses.')).toBeInTheDocument();
+    expect(pedidos()).toEqual(['/api/reportes/opciones', '/api/reportes/opciones-asistencia']);
+  });
+
+  it('sin clases dice «Sin datos en el periodo» y «Descargar Excel» pide el archivo con los mismos filtros', async () => {
+    await abrir({
+      particulares: () => ({
+        estado: 200,
+        cuerpo: clasesParticulares({
+          clases: [],
+          porEntrenador: [],
+          totales: { generadas: 0, autorizadas: 0, cobradas: 0, realizadas: 0, canceladas: 0, montoCobrado: '0.00' },
+        }),
+      }),
+    });
+    await elegir('CLASES_PARTICULARES');
+    await verReporte();
+    expect(await screen.findByText('Sin datos en el periodo')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar Excel' }));
+    await waitFor(() =>
+      expect(entregas.clicks).toEqual(['delfines-clases-particulares-2026-12-01-al-2026-12-20.xlsx']),
+    );
+    expect(pedidos()).toContain('/api/reportes/clases-particulares/xlsx?desde=2026-12-01&hasta=2026-12-31');
+  });
+});
+
+describe('R11 · Ocupación de aforo (criterios 11 c, 25, 26 y 36)', () => {
+  it('no tiene fechas: sus filtros son nivel, clase, hora de inicio y entrenador', async () => {
+    await abrir();
+    await elegir('OCUPACION_AFORO');
+    expect(screen.getByRole('form', { name: 'Filtros de Ocupación de aforo' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Desde')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Hasta')).not.toBeInTheDocument();
+    for (const etiqueta of ['Nivel', 'Clase', 'Hora de inicio', 'Entrenador']) {
+      expect(screen.getByLabelText(etiqueta)).toBeInTheDocument();
+    }
+  });
+
+  it('pide solo los filtros (sin fechas) y muestra la ocupación del mes con los libres y el porcentaje sobre el aforo', async () => {
+    await abrir();
+    await elegir('OCUPACION_AFORO');
+    await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
+    await verReporte();
+    const totales = await screen.findByRole('region', { name: 'Totales del mes' });
+    for (const texto of ['Clases2', 'Aforo30', 'Ocupados27', 'Libres4', 'Ocupación90.0 %']) {
+      expect(totales).toHaveTextContent(texto);
+    }
+    expect(pedidos()).toContain('/api/reportes/ocupacion-aforo?nivel=BASICO');
+    expect(screen.getByRole('status')).toHaveTextContent('Del mes de diciembre de 2026.');
+    const filas = within(screen.getByRole('region', { name: 'Ocupación por clase' })).getAllByRole('row');
+    expect(filas).toHaveLength(3);
+    for (const texto of ['Lunes 18:00 a 19:00 · Básico', 'Jorge Salazar Ruiz', '20', '12', '3', '16', '4', '80.0 %']) {
+      expect(filas[1]).toHaveTextContent(texto);
+    }
+    // Una clase pasada de su aforo muestra sus ocupados tal cual y 0 libres.
+    expect(filas[2]).toHaveTextContent('11');
+    expect(filas[2]).toHaveTextContent('110.0 %');
+  });
+
+  it('«Descargar PDF» pide el archivo sin fechas', async () => {
+    await abrir();
+    await elegir('OCUPACION_AFORO');
+    await verReporte();
+    await screen.findByRole('region', { name: 'Ocupación por clase' });
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }));
+    await waitFor(() => expect(entregas.clicks).toHaveLength(1));
+    expect(pedidos()).toContain('/api/reportes/ocupacion-aforo/pdf');
+  });
+
+  it('sin clases dice «Sin datos en el periodo»', async () => {
+    await abrir({
+      ocupacion: () => ({
+        estado: 200,
+        cuerpo: ocupacionDeAforo({
+          clases: [],
+          totales: { clases: 0, aforo: 0, ocupados: 0, libres: 0, porcentajeOcupacion: '0.0' },
+        }),
+      }),
+    });
+    await elegir('OCUPACION_AFORO');
+    await verReporte();
+    expect(await screen.findByText('Sin datos en el periodo')).toBeInTheDocument();
+  });
+});
+
+describe('R13 · Excepciones del administrador (criterios 27, 35 y 36)', () => {
+  it('el rango por omisión es el mes en curso hasta hoy y el filtro es el tipo de excepción', async () => {
+    await abrir();
+    await elegir('EXCEPCIONES');
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-12-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-12-20');
+    expect(
+      within(screen.getByLabelText('Tipo de excepción'))
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['Todos los tipos', 'Clases recuperables', 'Recuperación agendada', 'Otro horario', 'Ajuste de monto']);
+    await userEvent.clear(screen.getByLabelText('Hasta'));
+    await userEvent.type(screen.getByLabelText('Hasta'), '2026-12-21');
+    await verReporte();
+    expect(await screen.findByText('La fecha no puede ser posterior a hoy.')).toBeInTheDocument();
+  });
+
+  it('muestra la cantidad de cada tipo arriba y cada excepción con su detalle según el tipo; el motivo que falta es un guion', async () => {
+    await abrir();
+    await elegir('EXCEPCIONES');
+    await userEvent.selectOptions(screen.getByLabelText('Tipo de excepción'), 'AJUSTE_MONTO');
+    await verReporte();
+    const totales = await screen.findByRole('region', { name: 'Excepciones del periodo' });
+    for (const texto of [
+      'Clases recuperables otorgadas1',
+      'Recuperaciones agendadas1',
+      'Asistencias en otro horario1',
+      'Ajustes de monto1',
+    ]) {
+      expect(totales).toHaveTextContent(texto);
+    }
+    expect(pedidos()).toContain('/api/reportes/excepciones?desde=2026-12-01&hasta=2026-12-20&tipo=AJUSTE_MONTO');
+    const filas = within(screen.getByRole('region', { name: 'Excepciones' })).getAllByRole('row');
+    expect(filas).toHaveLength(5);
+    expect(filas[1]).toHaveTextContent('03/12/2026');
+    expect(filas[1]).toHaveTextContent('09:15');
+    expect(filas[1]).toHaveTextContent('Clases recuperables');
+    expect(filas[1]).toHaveTextContent('Lucía Benites Rojas');
+    expect(filas[1]).toHaveTextContent('Rosa Quispe Mamani');
+    expect(filas[1]).toHaveTextContent('Viaje del alumno');
+    expect(filas[1]).toHaveTextContent('2 clases de Noviembre de 2026, 1 usada');
+    expect(filas[1]).toHaveTextContent('Hasta el 03/01/2027');
+    expect(filas[1]).toHaveTextContent('Vigente');
+    expect(filas[2]).toHaveTextContent('Recuperación agendada');
+    expect(within(filas[2] as HTMLElement).getAllByRole('cell')[5]).toHaveTextContent('—');
+    expect(filas[2]).toHaveTextContent('Lunes 18:00 a 19:00 · Básico');
+    expect(filas[2]).toHaveTextContent('El 14/12/2026');
+    expect(filas[2]).toHaveTextContent('Pendiente');
+    expect(filas[3]).toHaveTextContent('Otro horario');
+    expect(filas[3]).toHaveTextContent('Miércoles 19:00 a 20:00 · Intermedio');
+    expect(filas[3]).toHaveTextContent('Llegó a las 19:05');
+    expect(filas[4]).toHaveTextContent('Ajuste de monto');
+    expect(filas[4]).toHaveTextContent('Básico mensual, Diciembre de 2026');
+    expect(filas[4]).toHaveTextContent('Calculado S/ 88.00, antes S/ 80.00');
+    expect(filas[4]).toHaveTextContent('Ajustado a S/ 75.00');
+  });
+
+  it('un primer ajuste no dice «antes» y un 400 de la API se dice junto a su campo', async () => {
+    await abrir({
+      excepciones: () => ({
+        estado: 200,
+        cuerpo: excepciones({
+          excepciones: [
+            {
+              alumno: LUCIA,
+              registradoPor: ROSA,
+              fecha: '2026-12-09',
+              hora: '11:00',
+              tipo: 'AJUSTE_MONTO',
+              motivo: 'Descuento por hermanos',
+              detalle: {
+                mes: '2026-12',
+                plan: { nombre: 'Básico mensual' },
+                montoCalculado: '88.00',
+                montoAnterior: null,
+                montoAjustado: '75.00',
+              },
+            },
+          ],
+        }),
+      }),
+    });
+    await elegir('EXCEPCIONES');
+    await verReporte();
+    const tabla = await screen.findByRole('region', { name: 'Excepciones' });
+    expect(tabla).toHaveTextContent('Calculado S/ 88.00');
+    expect(tabla).not.toHaveTextContent('antes');
+    cleanup();
+    await abrir({
+      excepciones: () =>
+        error('SOLICITUD_INVALIDA', 400, { errores: [{ campo: 'tipo', mensaje: 'El tipo no es válido.' }] }),
+    });
+    await elegir('EXCEPCIONES');
+    await verReporte();
+    expect(await screen.findByText('El tipo no es válido.')).toBeInTheDocument();
+  });
+
+  it('«Descargar Excel» y «Descargar PDF» piden los archivos con los filtros', async () => {
+    await abrir();
+    await elegir('EXCEPCIONES');
+    await verReporte();
+    await screen.findByRole('region', { name: 'Excepciones' });
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar Excel' }));
+    await waitFor(() => expect(entregas.clicks).toHaveLength(1));
+    await userEvent.click(await screen.findByRole('button', { name: 'Descargar PDF' }));
+    await waitFor(() => expect(entregas.clicks).toHaveLength(2));
+    expect(pedidos()).toContain('/api/reportes/excepciones/xlsx?desde=2026-12-01&hasta=2026-12-20');
+    expect(pedidos()).toContain('/api/reportes/excepciones/pdf?desde=2026-12-01&hasta=2026-12-20');
+  });
+});
+
+describe('R15 · Cierres y recuperaciones (criterios 11 d, 29, 35 y 36)', () => {
+  it('el rango por omisión es el mes de hoy entero, con el futuro', async () => {
+    await abrir();
+    await elegir('CIERRES_RECUPERACIONES');
+    expect(screen.getByRole('form', { name: 'Filtros de Cierres y recuperaciones' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-12-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-12-31');
+  });
+
+  it('muestra las cifras arriba, cada cierre con su horario, motivo y estado, y las clases afectadas con su recuperación', async () => {
+    await abrir();
+    await elegir('CIERRES_RECUPERACIONES');
+    await verReporte();
+    const totales = await screen.findByRole('region', { name: 'Totales del periodo' });
+    for (const texto of ['Cierres2', 'Anulados1', 'Clases afectadas2', 'Con recuperación1', 'Sin recuperación1']) {
+      expect(totales).toHaveTextContent(texto);
+    }
+    expect(pedidos()).toContain('/api/reportes/cierres-recuperaciones?desde=2026-12-01&hasta=2026-12-31');
+    const cierresFilas = within(screen.getByRole('region', { name: 'Cierres' })).getAllByRole('row');
+    expect(cierresFilas).toHaveLength(3);
+    expect(cierresFilas[1]).toHaveTextContent('24/12/2026');
+    expect(cierresFilas[1]).toHaveTextContent('Todo el día');
+    expect(cierresFilas[1]).toHaveTextContent('FeriadoNochebuena');
+    expect(cierresFilas[1]).toHaveTextContent('Vigente');
+    expect(cierresFilas[2]).toHaveTextContent('26/12/2026');
+    expect(cierresFilas[2]).toHaveTextContent('De 10:00 a 12:00');
+    expect(cierresFilas[2]).toHaveTextContent('Mantenimiento');
+    // El instante de la anulación se dice en hora de Lima: las 02:30 UTC del 21/12 son las 21:30 del 20/12.
+    expect(cierresFilas[2]).toHaveTextContent('Anulado el 20/12/2026 21:30: Se resolvió antes');
+    const clasesFilas = within(screen.getByRole('region', { name: 'Clases afectadas' })).getAllByRole('row');
+    expect(clasesFilas).toHaveLength(3);
+    expect(clasesFilas[1]).toHaveTextContent('24/12/2026');
+    expect(clasesFilas[1]).toHaveTextContent('Lunes 18:00 a 19:00 · Básico');
+    expect(clasesFilas[1]).toHaveTextContent('14');
+    expect(clasesFilas[1]).toHaveTextContent('30/12/2026');
+    expect(clasesFilas[1]).toHaveTextContent('18:00 a 19:00');
+    expect(clasesFilas[2]).toHaveTextContent('Ana Paredes Díaz');
+    expect(clasesFilas[2]).toHaveTextContent('Sin recuperación');
+  });
+
+  it('sin cierres dice «Sin datos en el periodo»; con solo cierres anulados no muestra la tabla de clases', async () => {
+    await abrir({
+      cierres: () => ({
+        estado: 200,
+        cuerpo: cierres({
+          cierres: [],
+          totales: { cierres: 0, anulados: 0, clasesAfectadas: 0, conRecuperacion: 0, sinRecuperacion: 0 },
+        }),
+      }),
+    });
+    await elegir('CIERRES_RECUPERACIONES');
+    await verReporte();
+    expect(await screen.findByText('Sin datos en el periodo')).toBeInTheDocument();
+    cleanup();
+    await abrir({
+      cierres: () => ({ estado: 200, cuerpo: cierres({ cierres: [cierres().cierres[1]] }) }),
+    });
+    await elegir('CIERRES_RECUPERACIONES');
+    await verReporte();
+    expect(await screen.findByRole('region', { name: 'Cierres' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Clases afectadas' })).not.toBeInTheDocument();
+    expect(screen.getByText('Ningún cierre vigente del periodo afecta clases.')).toBeInTheDocument();
+  });
+
+  it('un 403 deja la pantalla sin ninguna cifra y «Descargar PDF» pide el archivo con las fechas', async () => {
+    await abrir();
+    await elegir('CIERRES_RECUPERACIONES');
+    await verReporte();
+    await screen.findByRole('region', { name: 'Cierres' });
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }));
+    await waitFor(() => expect(entregas.clicks).toHaveLength(1));
+    expect(pedidos()).toContain('/api/reportes/cierres-recuperaciones/pdf?desde=2026-12-01&hasta=2026-12-31');
+    cleanup();
+    await abrir({ cierres: () => error('SIN_PERMISO', 403) });
+    await elegir('CIERRES_RECUPERACIONES');
+    await verReporte();
+    expect(await screen.findByText('No se pueden mostrar los reportes.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Totales del periodo' })).not.toBeInTheDocument();
+  });
+});
+
+describe('la secretaria no ve R10, R11, R13 ni R15 (criterio 39)', () => {
+  it('su selector no los ofrece y sus rutas no se piden', async () => {
+    await abrir({ rol: 'SECRETARIA' });
+    const textos = within(screen.getByLabelText('Reporte', { selector: 'select' }))
+      .getAllByRole('option')
+      .map((opcion) => opcion.textContent);
+    for (const titulo of [
+      'Clases particulares',
+      'Ocupación de aforo',
+      'Excepciones del administrador',
+      'Cierres y recuperaciones',
+    ]) {
+      expect(textos).not.toContain(titulo);
+    }
+    expect(pedidos()).toEqual(['/api/reportes/opciones', '/api/reportes/opciones-asistencia']);
   });
 });
 

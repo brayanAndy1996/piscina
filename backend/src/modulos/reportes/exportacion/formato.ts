@@ -1,10 +1,17 @@
 import type {
   ConceptoMovimiento,
   EstadoCaja,
+  EstadoCierre,
+  EstadoClaseParticular,
   EstadoDePagoDeReporte,
   EstadoMensualidad,
+  EstadoPago,
+  EstadoVisibleAgendada,
+  EstadoVisibleRecuperable,
   MetodoPago,
+  MotivoCierre,
   ResultadoCierre,
+  TipoDeExcepcion,
   TipoDescuento,
 } from '@aquagestion/contratos';
 import { fechaDeBase, hoyEnLima, horaEnLima } from '../../../comun/fechas';
@@ -61,6 +68,53 @@ export const NOMBRE_DE_ESTADO_DE_MENSUALIDAD: Readonly<Record<EstadoMensualidad,
   POR_VENCER: 'Por vencer',
   VENCIDO: 'Vencido',
   PENDIENTE_VERIFICACION: 'Pendiente de verificación',
+};
+
+/** Las palabras de R10, R13 y R15 (034b): estados de la clase particular y de su pago, tipos de excepción, estados de las habilitaciones y recuperaciones, y motivos y estados de los cierres. */
+export const NOMBRE_DE_ESTADO_DE_CLASE_PARTICULAR: Readonly<Record<EstadoClaseParticular, string>> = {
+  CREADA: 'Creada',
+  AUTORIZADA: 'Autorizada',
+  PAGADA: 'Pagada',
+  REALIZADA: 'Realizada',
+  CANCELADA: 'Cancelada',
+};
+
+export const NOMBRE_DE_ESTADO_DEL_PAGO: Readonly<Record<EstadoPago, string>> = {
+  PENDIENTE_VERIFICACION: 'Pendiente de verificación',
+  CONFIRMADO: 'Confirmado',
+  RECHAZADO: 'Rechazado',
+};
+
+export const NOMBRE_DE_TIPO_DE_EXCEPCION: Readonly<Record<TipoDeExcepcion, string>> = {
+  RECUPERABLE: 'Clase recuperable',
+  RECUPERACION: 'Recuperación agendada',
+  FUERA_HORARIO: 'Otro horario',
+  AJUSTE_MONTO: 'Ajuste de monto',
+};
+
+export const NOMBRE_DE_ESTADO_DE_RECUPERABLE: Readonly<Record<EstadoVisibleRecuperable, string>> = {
+  VIGENTE: 'Vigente',
+  AGOTADA: 'Agotada',
+  VENCIDA: 'Vencida',
+  ANULADA: 'Anulada',
+};
+
+export const NOMBRE_DE_ESTADO_DE_RECUPERACION: Readonly<Record<EstadoVisibleAgendada, string>> = {
+  PENDIENTE: 'Pendiente',
+  ASISTIDA: 'Asistida',
+  FALTA: 'Falta',
+  CANCELADA: 'Cancelada',
+};
+
+export const NOMBRE_DE_MOTIVO_DE_CIERRE: Readonly<Record<MotivoCierre, string>> = {
+  FERIADO: 'Feriado',
+  MANTENIMIENTO: 'Mantenimiento',
+  OTRO: 'Otro',
+};
+
+export const NOMBRE_DE_ESTADO_DE_CIERRE: Readonly<Record<EstadoCierre, string>> = {
+  VIGENTE: 'Vigente',
+  ANULADO: 'Anulado',
 };
 
 const MESES = [

@@ -1210,6 +1210,7 @@ npm ci</code></pre>
     <tr><td>Subir fotos y videos (<a href="#multimedia">Multimedia</a>)</td><td class="si">✔</td><td class="no">—</td><td class="si">✔ (solo sus alumnos)</td><td class="no">—</td></tr>
     <tr><td>Ver fotos y videos</td><td class="si">✔ (todos)</td><td class="no">—</td><td class="si">✔ (solo los que subió)</td><td class="si">✔ (solo los propios)</td></tr>
     <tr><td>Ver reportes de asistencia (<a href="#mi-panel">Mi panel</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo sus clases)</td><td class="si">✔ (solo la propia)</td></tr>
+    <tr><td>Ver clases particulares, ocupación de aforo, excepciones y cierres (<a href="#reportes">Reportes</a>)</td><td class="si">✔ (toda la academia)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar pagos a entrenadores (<a href="#pagos-entrenadores">Pagos a entrenadores</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver los pagos que recibió</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo los propios)</td><td class="no">—</td></tr>
     <tr><td>Emitir certificados</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1292,7 +1293,7 @@ npm ci</code></pre>
     <tr><td>Mis pagos</td><td>Ver lo que la academia te pagó: periodo, fecha, concepto y monto.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
-    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, el uso de descuentos y los pagos a entrenadores. Y, en «Asistencia y operación», la asistencia por clase y por alumno, y las mensualidades. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
+    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, el uso de descuentos y los pagos a entrenadores. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades y, solo para el administrador, las clases particulares, la ocupación de aforo, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes) y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
@@ -3081,10 +3082,10 @@ npm ci</code></pre>
 
 <section class="modulo" id="reportes">
   <h2><span class="icono">📊</span> Reportes</h2>
-  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se descontó con códigos y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos y sus mensualidades. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
+  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se descontó con códigos y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y, si eres administrador, las clases particulares, la ocupación de aforo, las excepciones y los cierres. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia; las clases particulares, la ocupación de aforo, las excepciones y los cierres y recuperaciones, solo él</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
 
-  <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos. En la asistencia y las mensualidades salen también su nivel y su estado, y en mensualidades, su plan y su horario.</p></div>
+  <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos. En la asistencia y las mensualidades salen también su nivel y su estado, y en mensualidades, su plan y su horario. Las clases particulares, la ocupación de aforo, las excepciones y los cierres y recuperaciones son solo del administrador: la secretaria no los ve.</p></div>
 
   <h3>Qué reportes hay</h3>
   <p>Los reportes están en dos grupos del selector: <strong>Dinero</strong>, con los de dinero, y <strong>Asistencia y operación</strong>, con los de asistencia y mensualidades.</p>
@@ -3099,13 +3100,17 @@ npm ci</code></pre>
     <tr><td><strong>Asistencia general</strong></td><td>Cuántos alumnos asistieron a cada clase y en cada día, cuántos faltaron y qué tan llena estuvo cada clase frente a su aforo. No trae nombres de alumnos.</td></tr>
     <tr><td><strong>Asistencia por alumno</strong></td><td>La asistencia de un alumno mes por mes: cada clase a la que vino, cada falta, su hora de llegada y sus totales, con las clases que le quedan de su matrícula.</td></tr>
     <tr><td><strong>Mensualidades</strong></td><td>Quién está al día, por vencer, vencido o con el pago en verificación en un mes, con su plan, su horario y las clases que usó.</td></tr>
+    <tr><td><strong>Clases particulares</strong></td><td>Cuántas clases particulares se generaron, se autorizaron, se cobraron y se realizaron en el periodo, cuánto se cobró y el detalle de cada una: fecha, horario, alumno, entrenador, estado, precio y último pago. Solo lo ve el administrador.</td></tr>
+    <tr><td><strong>Ocupación de aforo</strong></td><td>Cuántos lugares están ocupados y cuántos libres en cada clase del mes de hoy, frente a su aforo. Solo lo ve el administrador.</td></tr>
+    <tr><td><strong>Excepciones del administrador</strong></td><td>Las clases recuperables otorgadas, las recuperaciones agendadas, las asistencias en otro horario y los ajustes de monto, con la fecha, quién lo hizo y el motivo, cuando lo tiene. Solo lo ve el administrador.</td></tr>
+    <tr><td><strong>Cierres y recuperaciones</strong></td><td>Los días de cierre del periodo, las clases que afectaron, cuántos alumnos quedaron afectados y cuáles ya tienen su recuperación. Solo lo ve el administrador.</td></tr>
   </table></div>
 
   <h3>Ver un reporte</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Reportes</span>.</li>
-    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» o «Pagos a entrenadores») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). «Uso de descuentos» y «Pagos a entrenadores» solo salen si eres administrador.</li>
-    <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los demás reportes, desde el día 1 del mes hasta hoy. «Pagos a entrenadores» y «Asistencia por alumno» usan meses (<strong>Desde el mes</strong> y <strong>Hasta el mes</strong>): si los dejas vacíos, muestra el mes de hoy. «Asistencia por alumno» necesita un alumno, y «Mensualidades» usa un solo mes (<strong>Mes</strong>): si lo dejas vacío, es el mes de hoy.</li>
+    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» o «Pagos a entrenadores») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). Solo el administrador ve «Uso de descuentos», «Pagos a entrenadores», «Clases particulares», «Ocupación de aforo», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
+    <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los demás reportes, desde el día 1 del mes hasta hoy. «Pagos a entrenadores» y «Asistencia por alumno» usan meses (<strong>Desde el mes</strong> y <strong>Hasta el mes</strong>): si los dejas vacíos, muestra el mes de hoy. «Asistencia por alumno» necesita un alumno, y «Mensualidades» usa un solo mes (<strong>Mes</strong>): si lo dejas vacío, es el mes de hoy. «Clases particulares» y «Cierres y recuperaciones» admiten un <strong>Hasta</strong> futuro, de hasta 12 meses menos un día desde hoy; si los dejas vacíos, van del día 1 del mes hasta el último día del mes de hoy. «Ocupación de aforo» no tiene fechas: siempre es el mes de hoy.</li>
     <li>Elige los filtros que quieras (mira la tabla de <a href="#reportes-filtros">Los filtros</a>).</li>
     <li>Haz clic en <kbd>Ver reporte</kbd>. Arriba salen los totales y, debajo, las tablas.</li>
   </ol>
@@ -3204,10 +3209,39 @@ npm ci</code></pre>
     <li>Ve los resultados de «Asistencia general» (por clase y por sesión) y los descarga en Excel o en PDF. El encabezado dice «Solo las clases de» su nombre.</li>
   </ul>
 
+  <h3>Clases particulares</h3>
+  <ul>
+    <li>Arriba están los totales del periodo: las clases generadas, autorizadas, cobradas, realizadas y canceladas, y el monto cobrado. «Autorizadas» cuenta también las que ya se pagaron o se realizaron, porque antes pasaron por la autorización.</li>
+    <li>Debajo, <kbd>Por entrenador</kbd> da una fila por entrenador, y <kbd>Clases particulares</kbd> da el detalle de cada clase: su fecha, su horario, su duración, el alumno, el entrenador, su estado, su precio y su último pago.</li>
+    <li>El monto cobrado suma solo los pagos confirmados. Una clase en verificación (autorizada, con el pago pendiente) no cuenta como cobrada.</li>
+  </ul>
+
+  <h3>Ocupación de aforo</h3>
+  <ul>
+    <li>Muestra el mes de hoy, igual que el dashboard. No tiene fechas: no se puede elegir otro mes.</li>
+    <li>Cada clase sale con sus <strong>pagados</strong>, sus <strong>reservados</strong> (los que ocupan cupo mientras su pago está en verificación o su reserva de 24 horas no vence), sus <strong>extras</strong> (el mayor número de recuperaciones agendadas y asistencias en otro horario que hay en un mismo día del mes, desde hoy), sus ocupados, sus libres y el porcentaje de ocupación.</li>
+    <li>Arriba, los totales del mes: las clases, el aforo, los ocupados, los libres y el porcentaje del conjunto.</li>
+  </ul>
+
+  <h3>Excepciones del administrador</h3>
+  <ul>
+    <li>Una fila por cada excepción del periodo, por fecha y hora: una clase recuperable otorgada, una recuperación agendada, una asistencia en otro horario o un ajuste de monto. Cada una dice el alumno, quién la registró y el motivo, cuando lo hay.</li>
+    <li>El detalle cambia según el tipo: una clase recuperable dice el mes de origen, cuántas tenía, cuántas usó, hasta cuándo puede usarla y su estado; una recuperación agendada dice la clase, la fecha de la recuperación y su estado; una asistencia en otro horario dice a qué clase vino y a qué hora llegó; un ajuste de monto dice el plan, el monto calculado, el monto anterior y el monto ajustado.</li>
+    <li>El filtro «Tipo de excepción» deja solo un tipo; los totales salen siempre por los cuatro tipos (los que no se leyeron, en 0). Un ajuste repetido sale una vez por cada vez que se hizo.</li>
+    <li>La fecha es la del acto (cuándo se autorizó, se agendó, llegó o se ajustó). El periodo no puede tener fechas futuras.</li>
+  </ul>
+
+  <h3>Cierres y recuperaciones</h3>
+  <ul>
+    <li>Arriba están los totales del periodo: los cierres, los anulados, las clases afectadas, cuántas tienen recuperación y cuántas no.</li>
+    <li>Debajo, cada cierre con su fecha, su horario (todo el día, o la franja que se cerró), su motivo y su estado. Un cierre anulado sale sin clases. En un cierre vigente salen sus clases afectadas, con su entrenador, cuántos alumnos quedaron afectados (sin nombres) y la recuperación, si la tiene.</li>
+    <li>«Hasta» puede ser una fecha futura, de hasta 12 meses menos un día desde hoy, porque los cierres se programan con anticipación.</li>
+  </ul>
+
   <h3 id="reportes-filtros">Los filtros</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Filtro</th><th>En qué reportes</th><th>Qué hace</th></tr>
-    <tr><td><strong>Desde</strong> y <strong>Hasta</strong></td><td>Todos, salvo «Pagos a entrenadores», «Asistencia por alumno» y «Mensualidades»</td><td>Las fechas que incluye, las dos. «Hasta» no puede ser posterior a hoy.</td></tr>
+    <tr><td><strong>Desde</strong> y <strong>Hasta</strong></td><td>Todos, salvo «Pagos a entrenadores», «Asistencia por alumno», «Mensualidades» y «Ocupación de aforo»</td><td>Las fechas que incluye, las dos. «Hasta» no puede ser posterior a hoy, salvo en «Clases particulares» y «Cierres y recuperaciones», que admiten fechas futuras (hasta 12 meses menos un día desde hoy).</td></tr>
     <tr><td><strong>Método de pago</strong></td><td>Ingresos y finanzas</td><td>Solo los cobros en efectivo, por Yape o por transferencia.</td></tr>
     <tr><td><strong>Concepto</strong></td><td>Ingresos y finanzas</td><td>Solo ese tipo de movimiento: Inscripción, Mensualidad, Clase particular, Ajuste, Egreso menor o Pago a entrenador.</td></tr>
     <tr><td><strong>Plan</strong></td><td>Ingresos y finanzas, y Mensualidades</td><td>Solo los cobros de ese plan, o en Mensualidades, los alumnos de ese plan. Los planes desactivados salen con «(inactivo)».</td></tr>
@@ -3215,18 +3249,20 @@ npm ci</code></pre>
     <tr><td><strong>Código de descuento</strong></td><td>Ingresos y finanzas, y Uso de descuentos</td><td>Solo los cobros que llevaron ese código. El administrador lo elige de una lista; la secretaria lo escribe (de 4 a 20 letras o números). Da igual si escribes en minúsculas o con espacios.</td></tr>
     <tr><td><strong>Desde el mes</strong> y <strong>Hasta el mes</strong></td><td>Pagos a entrenadores y Asistencia por alumno</td><td>Los meses que incluye, los dos. Son como mucho 12 meses, contando el primero y el último. «Hasta el mes» no puede ser posterior al mes de hoy.</td></tr>
     <tr><td><strong>Estado del pago</strong></td><td>Pagos por Yape y transferencia</td><td>Pendientes y rechazados (por omisión), solo los pendientes de verificar o solo los rechazados.</td></tr>
-    <tr><td><strong>Entrenador</strong></td><td>Pagos a entrenadores y Asistencia general</td><td>En pagos, solo los de ese entrenador. En asistencia, solo sus clases. Por omisión, todos.</td></tr>
-    <tr><td><strong>Clase</strong> (en Mensualidades, <strong>Horario</strong>)</td><td>Asistencia general y Mensualidades</td><td>En asistencia, solo las sesiones de esa clase. En Mensualidades, solo los alumnos de esa clase. Por omisión, todas.</td></tr>
-    <tr><td><strong>Nivel</strong></td><td>Asistencia general y Mensualidades</td><td>Solo las clases o los alumnos de ese nivel: Básico, Intermedio o Avanzado. Por omisión, todos.</td></tr>
-    <tr><td><strong>Hora de inicio</strong></td><td>Asistencia general</td><td>Todas las clases que empiezan a esa hora, de cualquier día. Por omisión, todas las horas.</td></tr>
+    <tr><td><strong>Entrenador</strong></td><td>Pagos a entrenadores, Asistencia general, Clases particulares y Ocupación de aforo</td><td>En pagos, solo los de ese entrenador. En asistencia, en clases particulares y en ocupación, solo sus clases. Por omisión, todos.</td></tr>
+    <tr><td><strong>Clase</strong> (en Mensualidades, <strong>Horario</strong>)</td><td>Asistencia general, Mensualidades y Ocupación de aforo</td><td>En asistencia, solo las sesiones de esa clase. En ocupación, solo esa clase. En Mensualidades, solo los alumnos de esa clase. Por omisión, todas.</td></tr>
+    <tr><td><strong>Nivel</strong></td><td>Asistencia general, Mensualidades y Ocupación de aforo</td><td>Solo las clases o los alumnos de ese nivel: Básico, Intermedio o Avanzado. Por omisión, todos.</td></tr>
+    <tr><td><strong>Hora de inicio</strong></td><td>Asistencia general y Ocupación de aforo</td><td>Todas las clases que empiezan a esa hora, de cualquier día. Por omisión, todas las horas.</td></tr>
     <tr><td><strong>Alumno</strong></td><td>Asistencia por alumno</td><td>El alumno cuya asistencia quieres ver. Lo buscas por DNI o por nombre; es obligatorio.</td></tr>
     <tr><td><strong>Mes</strong></td><td>Mensualidades</td><td>El mes del listado. Si lo dejas vacío, es el mes de hoy. No puede ser posterior al mes de hoy.</td></tr>
     <tr><td><strong>Estado de la mensualidad</strong></td><td>Mensualidades</td><td>Solo los alumnos en ese estado: Al día, Por vencer, Vencido o Pendiente de verificación. Por omisión, todos.</td></tr>
+    <tr><td><strong>Estado de la clase</strong></td><td>Clases particulares</td><td>Solo las clases en ese estado: Creada, Autorizada, Pagada, Realizada o Cancelada. Por omisión, todas.</td></tr>
+    <tr><td><strong>Tipo de excepción</strong></td><td>Excepciones del administrador</td><td>Solo ese tipo: Clases recuperables, Recuperación agendada, Otro horario o Ajuste de monto. Por omisión, todos.</td></tr>
   </table></div>
 
   <h3 id="reportes-periodo">El periodo: como mucho 12 meses</h3>
-  <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre. En «Pagos a entrenadores» y en «Asistencia por alumno», el periodo se cuenta en meses y el límite es el mismo. «Mensualidades» es siempre de un solo mes.</p>
-  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite. Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
+  <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre. En «Pagos a entrenadores» y en «Asistencia por alumno», el periodo se cuenta en meses y el límite es el mismo. «Mensualidades» es siempre de un solo mes, y «Ocupación de aforo», siempre el mes de hoy.</p>
+  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación de aforo», «Excepciones del administrador» y «Cierres y recuperaciones». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
 
   <h3 id="reportes-descargar">Descargar en Excel o en PDF</h3>
   <ol class="pasos">
@@ -3245,6 +3281,10 @@ npm ci</code></pre>
     <li><strong>Asistencia general</strong>: las hojas «Por clase» y «Sesiones».</li>
     <li><strong>Asistencia por alumno</strong>: las hojas «Resumen» y «Registros».</li>
     <li><strong>Mensualidades</strong>: las hojas «Alumnos» y «Totales».</li>
+    <li><strong>Clases particulares</strong>: las hojas «Clases» y «Por entrenador».</li>
+    <li><strong>Ocupación de aforo</strong>: la hoja «Clases».</li>
+    <li><strong>Excepciones del administrador</strong>: las hojas «Excepciones» y «Totales».</li>
+    <li><strong>Cierres y recuperaciones</strong>: las hojas «Cierres» y «Clases afectadas».</li>
     <li>En Excel, los montos son números con formato de soles y las fechas son fechas. En el PDF, cada página dice «Página N de M» y los títulos de columna se repiten.</li>
   </ul>
   <div class="consejo"><p>El archivo no se guarda en el sistema: cada descarga se arma con los datos de ese momento. Si alguien cobra entre «Ver reporte» y «Descargar», el archivo trae ese cobro y dice a qué hora se generó.</p></div>
@@ -3256,6 +3296,7 @@ npm ci</code></pre>
     <tr><td>Ver «Pagos por Yape y transferencia»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (todos los pendientes y solo sus rechazados)</td></tr>
     <tr><td>Ver «Uso de descuentos» y «Pagos a entrenadores»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Ver «Asistencia general», «Asistencia por alumno» y «Mensualidades»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (toda la academia)</td></tr>
+    <tr><td>Ver «Clases particulares», «Ocupación de aforo», «Excepciones del administrador» y «Cierres y recuperaciones»</td><td class="si">✔ (toda la academia)</td><td class="no">—</td></tr>
     <tr><td>Filtrar por «Persona de la caja»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Descargar en Excel y en PDF</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (lo que ve en pantalla)</td></tr>
   </table></div>
@@ -4966,7 +5007,7 @@ npm ci</code></pre>
         <p class="resumen">Lo que el sistema todavía no hace, para que no lo busques.</p>
         <ul class="lista">
           <li>Videos de los alumnos: hoy solo se suben fotos.</li>
-          <li>Los reportes de clases particulares, de ocupación de las clases, de excepciones y de cierres (034b), la asistencia de entrenadores y la auditoría avanzada.</li>
+          <li>La asistencia de los entrenadores (035) y la auditoría avanzada (036).</li>
           <li>Aplicación instalable (PWA), QR dinámico y certificados.</li>
           <li>Facturación electrónica SUNAT.</li>
           <li>Avisos por WhatsApp: el sistema no envía mensajes por WhatsApp. Se eliminaron a propósito, y el panel del apoderado los reemplaza. Solo hay un enlace que abre WhatsApp en tu teléfono con un mensaje ya escrito (ver «Pagar con Yape o transferencia»).</li>

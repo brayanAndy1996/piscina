@@ -26,9 +26,10 @@ import {
 import { armarAsistenciaGeneral, mesesDelPeriodo, totalesDelPeriodo, totalesDeRegistros } from '../dominio/asistencia';
 import { reporteDemasiadoGrande } from '../errores';
 import type { DefinicionDeReporte } from '../exportacion/definicion';
-import { documentoDeLecturaDeAsistencia } from '../exportacion/documentos-asistencia';
+import { documentoDeLecturaDeAsistencia } from '../exportacion/documentos-operacion';
 import { filtrosDeAsistenciaParaLaRespuesta, leerEtiquetasDeAsistencia } from './etiquetas-asistencia';
 import type { LecturaDeAsistencia } from './lectura-de-asistencia';
+import { ReportesDeOperacionService } from './reportes-operacion.service';
 
 const OPCIONES_DE_LECTURA = { aislamiento: 'RepeatableRead' } as const;
 
@@ -37,10 +38,14 @@ const NOMBRE_EN_EL_ARCHIVO: Readonly<Record<ReporteDeAsistencia, string>> = {
   ASISTENCIA_GENERAL: 'asistencia-general',
   ASISTENCIA_ALUMNO: 'asistencia-alumno',
   MENSUALIDADES: 'mensualidades',
+  CLASES_PARTICULARES: 'clases-particulares',
+  OCUPACION_AFORO: 'ocupacion-aforo',
+  EXCEPCIONES: 'excepciones',
+  CIERRES_RECUPERACIONES: 'cierres-recuperaciones',
 };
 
 /**
- * Los reportes de asistencia y mensualidades R4, R5 y R7 (spec 034a). Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base,
+ * Los reportes de asistencia y mensualidades R4, R5 y R7 (spec 034a); los de operación R10, R11, R13 y R15 (034b) los lee `ReportesDeOperacionService`, con la misma definición y el mismo despacho. Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base,
  * criterio 13), sin `bloquearActorVigente`, sin `FOR UPDATE` y sin auditoría, con el «ahora» de la lectura tomado dentro de la transacción. Las cifras salen de las lecturas de cada
  * módulo (asistencia y mensualidades) y se arman con `Decimal` en el dominio; cada respuesta se valida con su esquema estricto antes de salir. Antes de responder se cuentan las
  * filas de detalle y, pasadas 5 000, responde 422 (criterio 13). La respuesta del JSON y la de los archivos son la misma lectura.
@@ -51,6 +56,7 @@ export class ReportesDeAsistenciaService {
     private readonly baseDatos: BaseDatos,
     @Inject(RELOJ) private readonly reloj: Reloj,
     private readonly registro: PinoLogger,
+    private readonly operacion: ReportesDeOperacionService,
   ) {
     this.registro.setContext(ReportesDeAsistenciaService.name);
   }
@@ -93,6 +99,14 @@ export class ReportesDeAsistenciaService {
         return this.leerAsistenciaAlumno(academiaId, consulta);
       case 'MENSUALIDADES':
         return this.leerMensualidades(academiaId, consulta);
+      case 'CLASES_PARTICULARES':
+        return this.operacion.leerClasesParticulares(academiaId, consulta);
+      case 'OCUPACION_AFORO':
+        return this.operacion.leerOcupacionDeAforo(academiaId, consulta);
+      case 'EXCEPCIONES':
+        return this.operacion.leerExcepciones(academiaId, consulta);
+      case 'CIERRES_RECUPERACIONES':
+        return this.operacion.leerCierresYRecuperaciones(academiaId, consulta);
     }
   }
 

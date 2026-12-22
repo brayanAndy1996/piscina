@@ -1961,6 +1961,61 @@ alumnos, datos de menores y médicos, cuadre con la ficha, el listado y el dashb
   de entrenador sin rol en R4 (b), la falta de límite de frecuencia en las lecturas JSON (c), la sesión de recuperación de
   cierre con faltas (d), los duplicados y campos menores (e a h) y el tiempo de la CI (i).
 
+## Lo que construye la historia 034b (clases particulares, aforo, excepciones y cierres)
+
+Sale de `specs/034-reportes-asistencia/spec.md` (034b: criterios 23 a 30, y 1 a 6, 9, 11 a 14 y 31 a 40 para R10, R11, R13 y
+R15) y de `plan.md` (DT-1 a DT-35). Solo leen: no hay tablas, migraciones, políticas ni paquetes nuevos. La ruta crítica está
+en los criterios 1 a 6, 9, 26, 32 y 33: el acceso solo del administrador, el aislamiento entre academias, los datos sensibles
+en las respuestas y en los archivos, y el cuadre de la ocupación con el dashboard y con `GET /api/clases/ocupacion`.
+
+- **Módulo** (`backend/src/modulos/reportes/`). `reportes-asistencia.controller.ts` suma doce rutas: `clases-particulares`,
+  `ocupacion-aforo`, `excepciones` y `cierres-recuperaciones`, cada una con `/xlsx` y `/pdf`, con los mismos parámetros y la
+  misma validación que la 034a. `asistencia/reportes-operacion.service.ts` lee cada reporte en una sola transacción
+  `conAcademia` con `RepeatableRead`, con el «ahora» tomado dentro de ella, y valida cada respuesta con su esquema antes de
+  salir.
+- **Acceso** (`backend/src/modulos/reportes/acceso-asistencia.ts`). Los cuatro piden alcance `TODO` y el permiso del dato de
+  su pantalla: `AUTORIZAR_CLASES_PARTICULARES` (R10), `CONFIGURAR_PLANES_HORARIOS_AFORO` (R11), `AJUSTAR_MONTO_COBRO` (R13) y
+  `REGISTRAR_DIAS_CIERRE` (R15). En la matriz, todos son solo del administrador: la secretaria, el entrenador y el alumno
+  reciben 403. El periodo sigue el criterio 11: R10 y R15 admiten `hasta` futuro, como mucho hoy + 12 meses − 1 día (DT-12 de
+  la 034); R13 no admite fechas futuras; R11 es siempre el mes de hoy, y sus `mes`, `desde` y `hasta` responden 400 (DT-34).
+- **Lecturas por módulo dueño**, exportadas por su `index.ts` (DT-35):
+  - `clases-particulares/lectura.ts`: el listado de la 016 con su último pago, sin el tope de 500 (R10).
+  - `recuperables/lectura.ts` y `recuperables/lectura-agenda.ts`: las habilitaciones de la 018a y las agendadas de la 018b,
+    con sus estados (R13).
+  - `auditoria/lectura-reportes.ts`: solo `MATRICULA_MONTO_AJUSTADO` y `ASISTENCIA_FUERA_DE_HORARIO_AUTORIZADA`, por rango, sin
+    exponer la tabla de auditoría (R13).
+  - `matriculas/lectura-reportes.ts`: la matrícula y su plan para cada ajuste de monto (R13).
+  - `asistencia/lectura-por-rango.ts`: `leerAsistenciasEnOtroHorario` (R13).
+  - `clases/lectura-vigentes.ts`: `leerClasesVigentesDelMes`, las clases vigentes del mes con su aforo y su entrenador. R11 y
+    el dashboard (032) la usan.
+  - `cierres/lectura.ts`: `leerCierresDelRango` y `leerClasesAfectadasParaReporte`, que cuenta a los alumnos afectados sin sus
+    nombres (R15).
+- **Dominio** (`backend/src/modulos/reportes/dominio/operacion.ts`, puro). Las cifras de clases particulares con `Decimal`
+  (DT-30), la ocupación por clase (`ocupados`, `libres` y el porcentaje sobre el aforo), las excepciones ordenadas por fecha,
+  hora e id con sus totales por tipo (DT-31) y los totales de los cierres.
+- **Exportación** (`backend/src/modulos/reportes/exportacion/documentos-operacion.ts`). Una función por reporte
+  (`documentoDeClasesParticulares`, `documentoDeOcupacionDeAforo`, `documentoDeExcepciones` y
+  `documentoDeCierresYRecuperaciones`), con sus hojas: «Clases» y «Por entrenador»; «Clases»; «Excepciones» y «Totales»;
+  «Cierres» y «Clases afectadas». `exportacion/formato.ts` pone en palabras los estados, los tipos y los motivos. Los cuatro
+  salen por el mismo `ExportacionService` que la 034a (DT-5 de la 034).
+- **Contratos** (`packages/contratos/src/reportes-asistencia.ts`). Las consultas estrictas y las respuestas de R10, R11, R13 y
+  R15.
+- **Web** (`frontend/src/modulos/reportes/`). `catalogo.ts` suma los cuatro reportes al grupo «Asistencia y operación»;
+  `consulta.ts` define sus filtros; `ResultadoClasesParticulares.tsx`, `ResultadoOcupacionDeAforo.tsx`,
+  `ResultadoExcepciones.tsx` y `ResultadoCierresYRecuperaciones.tsx` muestran los resultados; `visor.tsx` pone «Del mes de …»
+  en R11, que no tiene periodo.
+- **Pruebas.** Unitarias: `backend/src/modulos/reportes/dominio/operacion.test.ts`,
+  `backend/src/modulos/reportes/exportacion/documentos-operacion.test.ts` y `packages/contratos/src/reportes-asistencia-034b.test.ts`.
+  Integración contra PostgreSQL real: `backend/test/integracion/reportes-asistencia/` (permisos, RLS, aislamiento, datos
+  sensibles, cuadre de la ocupación, cierres, excepciones, clases particulares, archivos y la sesión con turno), con el sembrado
+  de `backend/test/utilidades/reportes-034b.ts`. Web: `frontend/src/modulos/reportes/ReportesDeAsistencia.test.tsx`. Sin E2E de
+  Playwright (DT-20 de la 034).
+- **Fuera de esta entrega.** La asistencia de los entrenadores (035) y la auditoría avanzada (036).
+- **Deuda** (notas de la 034b en `specs/backlog.md`, letras a a g): los alumnos afectados de R15 en meses cerrados (a), la
+  auditoría mal formada de R13 y su `toLowerCase` (b), las dos consultas por cierre de R15 (c), la clave de React por apellidos
+  y nombres (d), el Excel de R11 (e), los nombres que R15 lee y descarta (f) y las pruebas de volumen de la 033 en el entorno
+  de la nube (g).
+
 ## Estructura de carpetas
 
 ```
