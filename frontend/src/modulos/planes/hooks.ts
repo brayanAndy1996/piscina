@@ -1,5 +1,6 @@
 import type { Plan } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { esErrorDeApi } from '../../api/cliente';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
@@ -67,4 +68,28 @@ export function useCrearPlan(alGuardar?: (plan: Plan) => void) {
 
 export function useActualizarPlan(alGuardar?: (plan: Plan) => void) {
   return useGuardarPlan(api.actualizarPlan, alGuardar);
+}
+
+/**
+ * Elimina un plan (lote 037, criterio 7.5). Con el 204 sale de la lista; con un 404 (otro administrador ya lo eliminó) se vuelve a pedir
+ * la lista. Antes confirma la sesión, como al guardar.
+ */
+export function useEliminarPlan() {
+  const cliente = useQueryClient();
+  const clave = useClavePlanes();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    onMutate: () => cliente.cancelQueries({ queryKey: clave }),
+    mutationFn: async (id: string) => {
+      await confirmarSesion();
+      return api.eliminarPlan(id);
+    },
+    onSuccess: async (_, id) => {
+      await cliente.cancelQueries({ queryKey: clave });
+      cliente.setQueryData<Plan[]>(clave, (lista) => lista?.filter((plan) => plan.id !== id));
+    },
+    onError: (error) => {
+      if (esErrorDeApi(error, 404)) void cliente.invalidateQueries({ queryKey: clave });
+    },
+  });
 }
