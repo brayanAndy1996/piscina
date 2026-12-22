@@ -5,6 +5,7 @@ import {
   type FotoTipo,
   LOGO_LADO_GUARDADO,
   type LogoTipo,
+  QR_YAPE_LADO_GUARDADO,
 } from '@aquagestion/contratos';
 import sharp from 'sharp';
 import { imagenNoValida } from './cuerpo-imagen';
@@ -70,8 +71,33 @@ export async function recodificarLogo(cuerpo: Buffer, tipo: LogoTipo): Promise<L
   }
 }
 
+/** Un QR de Yape ya recodificado: el PNG que se guarda y sus medidas, que son las del PNG devuelto (lote 037b, criterio 6.2). */
+export type QrYapeRecodificado = LogoRecodificado;
+
 /**
- * La parte común de la validación (foto, comprobante y logo): la firma de los primeros bytes tiene que ser la del tipo declarado, `sharp` tiene que decodificar la imagen (y reconocerla como
+ * Valida el QR de Yape que sube el administrador y lo vuelve a codificar (criterio 6.2 del lote 037b). La validación es la misma del logo (mismos límites de entrada).
+ * Cambia lo que sale: un PNG sin pérdida (sin paleta) de como mucho `QR_YAPE_LADO_GUARDADO` píxeles de lado mayor (sin agrandar), con la orientación aplicada **antes** de
+ * quitar los metadatos, aplanado sobre blanco y sin canal alfa (un fondo transparente se vería negro en algunos lectores), en sRGB de 8 bits, sin metadatos, solo el primer
+ * cuadro y sin bytes después del final. Cualquier fallo, de lo que sea, es el mismo 400 `IMAGEN_NO_VALIDA`.
+ */
+export async function recodificarQrYape(cuerpo: Buffer, tipo: LogoTipo): Promise<QrYapeRecodificado> {
+  try {
+    const imagen = await abrirImagenValida(cuerpo, tipo, { pages: 1 });
+    const { data, info } = await imagen
+      .rotate()
+      .resize({ width: QR_YAPE_LADO_GUARDADO, height: QR_YAPE_LADO_GUARDADO, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .toColourspace('srgb')
+      .png({ compressionLevel: 9, adaptiveFiltering: true, palette: false })
+      .toBuffer({ resolveWithObject: true });
+    return { png: data, ancho: info.width, alto: info.height };
+  } catch {
+    throw imagenNoValida();
+  }
+}
+
+/**
+ * La parte común de la validación (foto, comprobante, logo y QR de Yape): la firma de los primeros bytes tiene que ser la del tipo declarado, `sharp` tiene que decodificar la imagen (y reconocerla como
  * del formato declarado) y sus lados tienen que estar dentro de los límites. Devuelve la imagen lista para transformar; cualquier fallo es el 400 `IMAGEN_NO_VALIDA`.
  */
 async function abrirImagenValida(

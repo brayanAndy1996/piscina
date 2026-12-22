@@ -1,15 +1,16 @@
-import { Body, Controller, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
   CABECERA_TOKEN_SOLICITUD,
   type ConsultarSolicitud,
   consultarSolicitudSchema,
   type RespuestaConsultaSolicitud,
 } from '@aquagestion/contratos';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { tipoDeMedio } from '../../comun/http/cuerpo-imagen';
 import { ValidarCon } from '../../comun/validacion';
 import type { AcademiaResuelta } from '../../infraestructura/prisma';
 import { ResolverAcademiaPipe } from '../academias/resolver-academia.pipe';
+import { enviarImagenDelQr } from '../configuracion/qr-yape.lectura';
 import { FotoService } from './foto.service';
 import { SeguimientoService } from './seguimiento.service';
 
@@ -24,6 +25,9 @@ const CABECERA_TOKEN = CABECERA_TOKEN_SOLICITUD.toLowerCase();
  * Y la foto opcional (005b, criterios 34 a 37): `PUT /api/a/{nombreCorto}/solicitudes/foto`, con el token en `X-Token-Solicitud` (tampoco en
  * la dirección) y la imagen como cuerpo binario. El tipo, la codificación y el tamaño ya los decidió el lector binario (`cuerpo-imagen.ts`),
  * antes de buscar la academia.
+ *
+ * Y el QR de Yape para pagar (037b, criterio 6.6): `GET /api/a/{nombreCorto}/solicitudes/qr-yape`, también con el token en `X-Token-Solicitud` y nunca en la dirección
+ * (una consulta `?token=` se ignora).
  */
 @Controller('a/:nombreCorto/solicitudes')
 export class SeguimientoController {
@@ -43,6 +47,16 @@ export class SeguimientoController {
   ): Promise<RespuestaConsultaSolicitud> {
     const datos: ConsultarSolicitud = this.validarConsulta.transform(cuerpo);
     return this.servicio.consultar(academia, datos);
+  }
+
+  /** El PNG, con `no-store`; 404 si el token no es de una solicitud que puede pagarse o la academia no tiene QR. La academia se resuelve antes (404 o 403). */
+  @Get('qr-yape')
+  async qrYape(
+    @Param('nombreCorto', ResolverAcademiaPipe) academia: AcademiaResuelta,
+    @Headers(CABECERA_TOKEN) token: unknown,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    enviarImagenDelQr(respuesta, await this.servicio.imagenDelQr(academia, token));
   }
 
   /** 204 sin cuerpo. La academia se resuelve antes (404 o 403); el token, el estado y la imagen los comprueba `FotoService`, en ese orden. */

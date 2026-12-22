@@ -96,6 +96,7 @@ model Academia {
   recuperacionesAgendadas RecuperacionAgendada[]
   pagosEntrenadores       PagoEntrenador[]
   logo                    LogoAcademia?
+  qrYape                  QrYapeAcademia?
   aperturasInscripcion    AperturaInscripcion[]
 
   @@map("academias")
@@ -224,6 +225,7 @@ model Usuario {
   pagosEntrenadoresRegistrados   PagoEntrenador[]       @relation("PagoEntrenadorRegistradoPor")
   pagosEntrenadoresAnulados      PagoEntrenador[]       @relation("PagoEntrenadorAnuladoPor")
   logosActualizados              LogoAcademia[]
+  qrsYapeActualizados            QrYapeAcademia[]
   aperturasActualizadas          AperturaInscripcion[]
 
   @@unique([academiaId, id])
@@ -1367,6 +1369,26 @@ model LogoAcademia {
   actualizadoPor Usuario? @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("logos_academia")
+}
+
+/// El QR de Yape vigente de cada academia (lote 037b, D-43 punto 12, D-23): la forma de `LogoAcademia` más la huella `sha256` del PNG guardado. Una fila
+/// con `clave` nula es una academia sin QR. Las seis columnas del QR son todas nulas o ninguna, y la clave es exactamente
+/// `academias/{academia_id}/qr-yape/qr-yape-{version}.png` (CHECK en la base). El rol de la API no borra filas (sin DELETE).
+model QrYapeAcademia {
+  academiaId       String   @id @map("academia_id") @db.Uuid
+  clave            String?
+  version          String?  @db.Uuid
+  ancho            Int?
+  alto             Int?
+  bytes            Int?
+  sha256           String?
+  actualizadoEn    DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPorId String?  @map("actualizado_por") @db.Uuid
+
+  academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actualizadoPor Usuario? @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("qrs_yape_academia")
 }
 
 /// La apertura anticipada de la inscripción de un mes (spec 031b, D-40): una fila por academia y mes con `abre_el`, un día del mes anterior desde el que se abre ese mes. `abre_el` nula es «sin apertura»:

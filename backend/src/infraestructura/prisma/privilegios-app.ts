@@ -282,6 +282,10 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'logos_academia', columna: null, privilegio: 'SELECT' },
     { tabla: 'logos_academia', columna: null, privilegio: 'INSERT' },
     { tabla: 'logos_academia', columna: null, privilegio: 'UPDATE' },
+    // Lote 037b (criterio 6.1): `qrs_yape_academia`, con los mismos privilegios que el logo (sin `DELETE`).
+    { tabla: 'qrs_yape_academia', columna: null, privilegio: 'SELECT' },
+    { tabla: 'qrs_yape_academia', columna: null, privilegio: 'INSERT' },
+    { tabla: 'qrs_yape_academia', columna: null, privilegio: 'UPDATE' },
     // Historia 031b (criterio 14, D-40): `aperturas_inscripcion` (una fila por academia y mes con la fecha de apertura del mes siguiente; se crea y se cambia su apertura, sin cambiar su academia, su mes ni su
     // creación, y la app no la borra: `SELECT`, `INSERT` y `UPDATE` solo de `abre_el`, `actualizado_por` y `actualizado_en`; sin `DELETE`).
     { tabla: 'aperturas_inscripcion', columna: null, privilegio: 'SELECT' },

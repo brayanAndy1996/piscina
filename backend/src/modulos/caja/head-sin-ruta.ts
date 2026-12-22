@@ -32,6 +32,8 @@ export const PREFIJOS_SIN_HEAD: readonly string[] = [
   '/inscripciones',
   '/dashboard',
   '/reportes',
+  // La imagen del QR de Yape para recepción (037b, criterio 6.5): `HEAD` no lee el archivo.
+  '/qr-yape',
 ];
 
 /**

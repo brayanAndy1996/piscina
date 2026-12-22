@@ -34,6 +34,9 @@ const RUTA_MULTIMEDIA = /^\/multimedia\/alumnos\/[^/]+\/?$/i;
 /** `PUT /api/configuracion/logo` (022a, criterio 5): el logo de la academia de la sesión, con sesión y `CONFIGURAR_ACADEMIA`. No lleva ningún segmento variable. */
 const RUTA_LOGO = /^\/configuracion\/logo\/?$/i;
 
+/** `PUT /api/configuracion/qr-yape` (lote 037b, criterio 6.2): el QR de Yape de la academia de la sesión, con las mismas reglas que el logo. */
+const RUTA_QR_YAPE = /^\/configuracion\/qr-yape\/?$/i;
+
 /** El mismo mensaje para todo `IMAGEN_NO_VALIDA`: nada distingue por qué se rechazó una imagen (criterio 34). */
 export const MENSAJE_IMAGEN_NO_VALIDA = 'La imagen no es válida. Sube una foto en JPEG o PNG de buen tamaño.';
 
@@ -85,6 +88,11 @@ export function esSubidaDeLogo(metodo: string, rutaBajoElPrefijo: string): boole
   return metodo === 'PUT' && RUTA_LOGO.test(rutaBajoElPrefijo);
 }
 
+/** ¿Es la subida del QR de Yape de la academia (037b)? Es una ruta con sesión: `rutaBajoElPrefijo` es la ruta sin `/api`. */
+export function esSubidaDeQrYape(metodo: string, rutaBajoElPrefijo: string): boolean {
+  return metodo === 'PUT' && RUTA_QR_YAPE.test(rutaBajoElPrefijo);
+}
+
 /**
  * ¿Es una subida de imagen (la foto o el comprobante de la solicitud, públicos, o la foto y el comprobante de la renovación del panel)? Todas usan
  * el lector binario y no el lector JSON.
@@ -98,7 +106,8 @@ export function esSubidaDeImagen(metodo: string, rutaBajoElPrefijo: string): boo
     esSubidaDeComprobanteDeClaseParticular(metodo, rutaBajoElPrefijo) ||
     esSubidaDeComprobanteDeSolicitudDelPanel(metodo, rutaBajoElPrefijo) ||
     esSubidaDeMultimedia(metodo, rutaBajoElPrefijo) ||
-    esSubidaDeLogo(metodo, rutaBajoElPrefijo)
+    esSubidaDeLogo(metodo, rutaBajoElPrefijo) ||
+    esSubidaDeQrYape(metodo, rutaBajoElPrefijo)
   );
 }
 
@@ -127,7 +136,7 @@ function largoDeclarado(solicitud: Request): number | null {
  * (criterio 24 d). Desde la 010a también en `PUT /api/alumnos/{id}/renovacion/comprobante` (con sesión y el mismo permiso), desde la 016a en `PUT /api/clases-particulares/{id}/comprobante` (con sesión y `COBRAR_CLASE_PARTICULAR`: administrador y secretaria) y, desde la 014a, en
  * `PUT /api/solicitudes/{id}/comprobante` desde la 023a (con sesión y `REGISTRAR_INSCRIPCION_Y_COBRO`: recepción registra el Yape o la transferencia) y en
  * `POST /api/multimedia/alumnos/{id}` (con sesión y el permiso `SUBIR_MULTIMEDIA`: administrador y entrenador; la secretaria y el alumno no lo tienen, criterio 10 a) y, desde la 022a, en
- * `PUT /api/configuracion/logo` (con sesión y `CONFIGURAR_ACADEMIA`: solo el administrador). Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
+ * `PUT /api/configuracion/logo` (con sesión y `CONFIGURAR_ACADEMIA`: solo el administrador) y, desde la 037b, en `PUT /api/configuracion/qr-yape` (igual que el logo). Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
  * cuerpo) y antes del lector JSON, que deja esa ruta sin tocar (`noLeerCuerpoEn` de `crear-app.ts`). En este orden, la primera
  * comprobación que falla decide la respuesta, siempre antes de buscar la academia:
  *
@@ -162,7 +171,7 @@ export function instalarLectorDeImagen(app: NestExpressApplication, prefijoApi: 
     // instaló), igual: el guard responde 401 (008b, criterio 24 a y d).
     const permisoDeLaRuta = esSubidaDeMultimedia(solicitud.method, solicitud.path)
       ? 'SUBIR_MULTIMEDIA'
-      : esSubidaDeLogo(solicitud.method, solicitud.path)
+      : esSubidaDeLogo(solicitud.method, solicitud.path) || esSubidaDeQrYape(solicitud.method, solicitud.path)
         ? 'CONFIGURAR_ACADEMIA'
         : esSubidaDeComprobanteDeClaseParticular(solicitud.method, solicitud.path)
           ? 'COBRAR_CLASE_PARTICULAR'

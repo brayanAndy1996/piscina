@@ -90,3 +90,11 @@ export function estadoVisibleSql(ahora: Date): Fragmento {
            AND m.reserva_vence_en <= ${ahora}::timestamptz THEN 'VENCIDA'
       ELSE 'PENDIENTE_PAGO' END)`;
 }
+
+/**
+ * ¿Puede pagarse la solicitud en este instante? Es la regla que decide qué se le muestra a quien consulta para pagar (007, criterio 53; 023b, criterio 26): los datos de
+ * pago y, desde la 037b (criterios 6.6 y 6.7), el QR de Yape. Los bordes de la reserva y del fin de mes ya los decidió `estadoVisible`.
+ */
+export function puedePagarse(estado: EstadoSolicitud): boolean {
+  return estado === 'PENDIENTE_PAGO' || estado === 'PAGO_RECHAZADO';
+}

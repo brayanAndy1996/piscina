@@ -4,6 +4,7 @@ import {
   type ConfiguracionAcademia,
   type ConsultarSolicitud,
   type DatosDePago,
+  type DatosDePagoPublicos,
   type EstadoSolicitud,
   PATRON_CODIGO,
   PATRON_TOKEN,
@@ -12,6 +13,7 @@ import {
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { aTextoMonto } from '../../comun/dinero';
+import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
 import {
   type AcademiaResuelta,
   BaseDatos,
@@ -21,10 +23,11 @@ import {
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { leerArchivoDelQr, leerClaveDelQr, qrNoEncontrado } from '../configuracion/qr-yape.lectura';
 import { finDelMesEnLima } from '../matriculas';
 import { datosDelTotalDeLaFila, descuentoAplicadoDeLaFila, totalACobrar } from '../pagos/dominio/total';
 import { hashDeToken } from './dominio/codigos';
-import { estadoVisible, unirUltimoPago } from './estado-visible';
+import { estadoVisible, puedePagarse, unirUltimoPago } from './estado-visible';
 import { solicitudNoEncontrada } from './errores';
 
 interface FilaVista {
@@ -76,6 +79,7 @@ export class SeguimientoService {
   constructor(
     private readonly baseDatos: BaseDatos,
     @Inject(RELOJ) private readonly reloj: Reloj,
+    @Inject(ALMACEN_ARCHIVOS) private readonly almacen: AlmacenArchivos,
     private readonly registro: PinoLogger,
   ) {
     this.registro.setContext(SeguimientoService.name);
@@ -94,12 +98,31 @@ export class SeguimientoService {
         academia: { nombre: academia.nombre, telefono: configuracion.telefono },
       };
       // Los datos de pago (007b, criterio 53) solo mientras la persona todavía puede pagar, y solo los que tienen valor.
-      if (vista.estado === 'PENDIENTE_PAGO' || vista.estado === 'PAGO_RECHAZADO') {
-        const datosDePago = datosDePagoDe(configuracion);
+      if (puedePagarse(vista.estado)) {
+        const datosDePago: DatosDePagoPublicos = datosDePagoDe(configuracion);
+        // El aviso del QR (037b, criterio 6.7): la clave solo existe con QR; la imagen se pide aparte, con el token.
+        if ((await leerClaveDelQr(tx)) !== null) datosDePago.qrYape = true;
         if (Object.keys(datosDePago).length > 0) respuesta.academia.datosDePago = datosDePago;
       }
       return respuesta;
     });
+  }
+
+  /**
+   * La imagen del QR de Yape para quien paga (037b, criterio 6.6; DT-6): solo con el token de una solicitud de la academia que puede pagarse en este instante, con la
+   * misma regla que los datos de pago. `token` es la cabecera cruda. Todo lo demás (token con otra forma, inexistente, de otra academia o que ya no puede pagarse, sin
+   * QR o con el archivo ilegible) es el mismo 404. Solo lee; el archivo se lee después de cerrar la transacción.
+   */
+  async imagenDelQr(academia: AcademiaResuelta, token: unknown): Promise<Buffer> {
+    const ahora = this.reloj.ahora();
+    const busqueda = typeof token === 'string' ? this.porToken(token) : null;
+    if (busqueda === null) throw qrNoEncontrado();
+    const clave = await this.baseDatos.conAcademia(academia.id, async (tx) => {
+      const vista = await leerVistaDeSolicitud(tx, busqueda, ahora);
+      return vista && puedePagarse(vista.estado) ? leerClaveDelQr(tx) : null;
+    });
+    if (clave === null) throw qrNoEncontrado();
+    return leerArchivoDelQr({ almacen: this.almacen, registro: this.registro }, academia.id, clave);
   }
 
   /** El token solo se busca si tiene la forma exacta (43 caracteres base64url): cualquier otra cosa es "no encontrada". */
