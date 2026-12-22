@@ -1002,8 +1002,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 032 | Dashboard del administrador | En parte | ✅ (PR #69) |
 | 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | ✅ (PR #70) |
 | 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ✅ (PR #71) |
-| 034a | Reportes de asistencia: R4, R5, R7 y la vista del entrenador | En parte | 🟨 |
-| 034b | Reportes de asistencia: clases particulares, aforo, excepciones y cierres (R10, R11, R13 y R15) | En parte | ⬜ |
+| 034a | Reportes de asistencia: R4, R5, R7 y la vista del entrenador | En parte | ✅ (PR #72) |
+| 034b | Reportes de asistencia: clases particulares, aforo, excepciones y cierres (R10, R11, R13 y R15) | En parte | 🟨 |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
 | 036 | Auditoría avanzada | Sí | ⬜ |
 
@@ -1087,7 +1087,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     22 y 31 a 40 para esos reportes, la vista del entrenador y las opciones). Ruta crítica en parte: el alcance (la
     secretaria, el entrenador solo con sus clases, el alumno y el Superadmin nada), el aislamiento entre academias y entre
     alumnos, los datos de menores y médicos en las respuestas y en los archivos, y el cuadre con la ficha, el listado y el
-    dashboard. Estado: 🟨 lista para unir; pasa a ✅ al unir su PR. Ronda 1 del ataque (22/12/2026, sin fallas críticas ni
+    dashboard. Estado: ✅ unida a `main` (PR #72). Ronda 1 del ataque (22/12/2026, sin fallas críticas ni
     altas; el detalle está en [`rondas.md`](034-reportes-asistencia/rondas.md)): B1 (baja) es la deuda (a). Spec en
     [`specs/034-reportes-asistencia/`](034-reportes-asistencia/spec.md).
     - **Deuda de la 034a** (no abre ronda, D-31):

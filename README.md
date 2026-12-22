@@ -741,7 +741,7 @@ ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. 
 - **Lo que todavía no trae:** los reportes de asistencia y mensualidades (034). La deuda está en la nota de la 033b en
   `specs/backlog.md`.
 
-**034a · Reportes de asistencia (primera entrega)** está lista para unir (su PR, pendiente). Pasó las pruebas protegidas, una
+**034a · Reportes de asistencia (primera entrega)** está unida a `main` (PR #72). Pasó las pruebas protegidas, una
 ronda del ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. Trae:
 
 - **Tres reportes de asistencia** en la pantalla Reportes, en el grupo «Asistencia y operación»: la asistencia general por
