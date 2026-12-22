@@ -258,9 +258,9 @@ Cada grupo en su commit «Pruebas protegidas (037a|037b): …», antes de la imp
   caso «sin whatsappComprobantes no se muestra nada de WhatsApp» (línea ~167): su academia tiene el teléfono `987654321`,
   un celular. Pasa a dos casos: con teléfono fijo no hay WhatsApp; con celular, el enlace va a ese número.
 
-- **037b · Texto del WhatsApp (solo si se aprueba P13):** `EnlaceWhatsApp.test.tsx` (protegida de 023b) fija el
-  botón y el mensaje de hoy: cambia solo el texto; se queda lo que comprueba que no lleva DNI, enlace, token ni datos de
-  salud. `SeguimientoWhatsApp.test.tsx` y `ConfirmacionDatosDePago.test.tsx` no son protegidas y se actualizan igual.
+- **037b · Texto del WhatsApp (solo si se aprueba P13):** las protegidas de 023b que fijan el botón o el mensaje de hoy, en
+  `EnlaceWhatsApp.test.tsx`, `SeguimientoWhatsApp.test.tsx` y `ConfirmacionDatosDePago.test.tsx`: cambia solo el texto; se
+  quedan las que comprueban que no lleva DNI, enlace, token ni datos de salud.
 
 Revisadas y **sin cambios:** las de 005 que envían un contacto completo (también los menores: la utilidad lo trae),
 `ficha-del-entrenador`, `ficha-del-personal`, `seguimiento`, `carnet-contenido`, `datos-sensibles`, las de 007b y 023b de
