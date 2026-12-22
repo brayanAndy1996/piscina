@@ -1,9 +1,8 @@
-# D-43 final (propuesta para Bryan)
+# D-43 final (aprobada)
 
-> **Pendiente de aprobación.** Parte del borrador de `claude/determined-planck-qoeeew` (d4ca822), contrastado con `main`
-> (e59c951, con la 034a) y con la spec de la 034b. Cuando la 034b esté en `main` y Bryan apruebe, este texto pasa a
-> `docs/decisiones.md` (con su fila en la tabla) y este archivo se borra. Lo que cambia respecto del borrador está
-> marcado con **[N]** (nuevo) y las propuestas sin responder, con **(P1)** a **(P13)**.
+> **Aprobada por Bryan el 22/12/2026**, con el orden de las entregas y las propuestas P1 a P13. Cuando Bryan confirme que
+> la 034b está en `main`, el texto desde «## D-43» pasa a `docs/decisiones.md`, con su fila en la tabla, y este archivo se
+> borra.
 
 ## D-43. Cambios del 21 y 22/12/2026: ingreso, inscripción, cupo por hora, cobro, caja, entrenador y pagos pendientes
 
@@ -47,12 +46,12 @@ y RN-06 para «una asistencia por día» y «rechazo por vencida»; las reglas c
    el paso, queda el apoderado. Cambia D-41 punto 4.
 5. **Planes en la inscripción:** se muestran todos los planes creados y vigentes, aunque no tengan clases; los
    vencidos y los desactivados no se muestran. Un plan se crea con sus días, sus horas y su monto, y con eso se puede
-   elegir y pagar. No se borran las clases ni los horarios que ya existen. **[N]** Se guarda el día y la hora del
+   elegir y pagar. No se borran las clases ni los horarios que ya existen. Se guarda el día y la hora del
    alumno, y la clase con su entrenador se une sola si existe o cuando se cree **(P4)**.
 6. **Inscripción por adelantado y por varios meses:** se puede inscribir en cualquier plan futuro (en enero, a un plan
    de marzo) y pagar uno, varios meses o el año completo en una sola inscripción. Desaparece el botón «Abrir hoy /
    Abrir desde…» del administrador. Los lugares de los alumnos que renuevan se apartan primero, también para meses
-   lejanos (D-06) **(P5)**. Cambia D-40 puntos 1 y 2. **[N]** Los meses son seguidos y como máximo 12; hay un solo
+   lejanos (D-06) **(P5)**. Cambia D-40 puntos 1 y 2. Los meses son seguidos y como máximo 12; hay un solo
    pago por todos, y se reserva, se confirma o se libera todo junto. Si en uno de los meses no hay cupo, no se
    inscribe en ninguno.
 7. **Mes en curso desde el día 15:** desde el 15 (hora de Lima) el mes en curso ya no se puede elegir en línea; solo
@@ -66,7 +65,7 @@ y RN-06 para «una asistencia por día» y «rechazo por vencida»; las reglas c
    y todos los planes, igual de lunes a sábado. Lo edita el administrador en una tabla «Cupos por hora» de la
    configuración de la academia. Reemplaza el aforo de cada clase (RN-09 a RN-11). Si se baja por debajo de los
    inscritos, nadie pierde su lugar y no entran nuevos hasta que se libere cupo (como DR-5 de 004). Sigue siendo ruta
-   crítica: nunca más inscritos que el cupo, aunque dos personas tomen el último a la vez. **[N]** Las recuperaciones
+   crítica: nunca más inscritos que el cupo, aunque dos personas tomen el último a la vez. Las recuperaciones
    y las asistencias en otro horario ocupan cupo de esa hora, y las clases particulares no: igual que hoy. El
    dashboard y los reportes R4 (034a) y R11 (034b) pasan a medir la ocupación por hora.
 10. **Precio fijo:** el precio del plan es el mismo para todos, aunque falten dos días para terminar el mes.
@@ -79,18 +78,18 @@ y RN-06 para «una asistencia por día» y «rechazo por vencida»; las reglas c
     el chat con el número que configura el administrador, para consultas y para enviar el voucher, como alternativa a
     subirlo en el seguimiento); Yape con su QR y su número; la cuenta bancaria; el monto; la reserva; el código; el
     enlace. El QR de Yape es nuevo: lo sube el administrador en la configuración y también se muestra en recepción.
-    **[N]** Sin WhatsApp configurado, ver P2.
+    Sin WhatsApp configurado, ver P2.
 
 ### Parte 2: otras áreas
 
 13. **Descuento manual:** lo aplican en recepción la secretaria o el administrador con un ajuste del monto, con motivo
     y auditoría (`AJUSTAR_MONTO_COBRO` pasa a ADMIN y SECRETARIA). El reporte R9 pasa a listar esos ajustes en vez de
-    los usos de códigos. **[N]** También vale al renovar: hoy el ajuste solo existe para las inscripciones, y sin
-    códigos una renovación se quedaría sin descuento. **[N]** El reporte R13 (034b) sigue siendo solo del
+    los usos de códigos. También vale al renovar: hoy el ajuste solo existe para las inscripciones, y sin
+    códigos una renovación se quedaría sin descuento. El reporte R13 (034b) sigue siendo solo del
     administrador (D-42): hoy usa ese mismo permiso, así que pasa a tener el suyo.
 14. **Edición de datos del alumno:** solo la secretaria y el administrador, de todos los datos (DNI, nombres, fecha de
     nacimiento, contacto, ficha médica, apoderado), con auditoría del valor anterior y el nuevo. El alumno no edita:
-    su panel sigue en solo lectura (D-14). **[N]** Cambiar el DNI cambia también su usuario de ingreso y cierra sus
+    su panel sigue en solo lectura (D-14). Cambiar el DNI cambia también su usuario de ingreso y cierra sus
     sesiones; la contraseña no cambia. Si con la nueva fecha de nacimiento pasa a ser menor, se exigen el apoderado y
     el contacto.
 15. **Clases del plan:** el alumno va a su horario; si le faltan clases para completar las del mes, la secretaria le
@@ -100,13 +99,13 @@ y RN-06 para «una asistencia por día» y «rechazo por vencida»; las reglas c
 16. **Entrenador:** de cualquier alumno ve solo nombre, edad, nivel, enfermedades, alergias, medicamentos, el nombre
     del apoderado y sus fotos y videos aprobados. No ve DNI, celulares, tipo de sangre, dirección, correo ni otros
     datos. Puede proponer cambio de nivel, escribir comentarios y subir fotos y videos de cualquier alumno; todo queda
-    pendiente hasta que la secretaria lo confirme, sea su alumno o no **(P6, P7)**. **[N]** El administrador también
+    pendiente hasta que la secretaria lo confirme, sea su alumno o no **(P6, P7)**. El administrador también
     puede confirmar. Sigue sin poder subirse la foto de un alumno sin autorización de imagen (014). Los videos todavía
     no existen (014b espera al hosting): por ahora, solo fotos.
 17. **Cierre de caja:** se declaran el efectivo, el Yape y la transferencia; la caja cuadra solo si cuadran los tres.
     El efectivo se cuenta por denominación (monedas de S/ 0.10, 0.20, 0.50, 1, 2 y 5; billetes de S/ 10, 20, 50, 100 y
     200) y la suma llena el efectivo contado. Se cuenta todo el efectivo, se entrega y se registra el nombre de quien
-    lo recibió **(P8)**. **[N]** Si algo no cuadra, se puede cerrar igual con la diferencia y una observación, como
+    lo recibió **(P8)**. Si algo no cuadra, se puede cerrar igual con la diferencia y una observación, como
     hoy. Cada cierre lleva un reporte de lo que entró por Yape, transferencia y efectivo. El monto inicial de la
     siguiente caja lo escribe la secretaria con lo que le entrega el dueño o el administrador.
 18. **Eliminar planes:** solo un plan sin alumnos inscritos (creado por error), con confirmación y auditoría. Uno con
@@ -119,12 +118,12 @@ y RN-06 para «una asistencia por día» y «rechazo por vencida»; las reglas c
     bloqueará en 3 días. Por favor, cancela tu pago o acércate a la academia». A los 15 días sin pagar, la cuenta se
     bloquea: solo se ve el mensaje para pagar y se puede cambiar la contraseña. Después del pago, la secretaria pulsa
     «Reactivar cuenta», con auditoría. Un alumno con el permiso del punto 19 no se bloquea mientras dure su tope. Los
-    avisos salen en el propio perfil (no hay WhatsApp, D-08, ni correo, D-37). **[N]** Con enero pagado, el conteo va
+    avisos salen en el propio perfil (no hay WhatsApp, D-08, ni correo, D-37). Con enero pagado, el conteo va
     del 1 al 15 de febrero, el aviso final sale el 13, 14 y 15 («en 3 días», «en 2 días», «mañana») y la cuenta se
     bloquea el 16 a las 00:00 de Lima. Quien pagó un mes futuro no se bloquea mientras espera a que empiece.
 21. **Reporte de inscripciones en línea:** un reporte propio de pagos, solo de las inscripciones en línea pagadas por
     Yape o transferencia, con sus datos, el voucher y la foto, en Excel; solo lo descarga el administrador; por rango
-    de fechas si pesa mucho **(P10)**. **[N]** Sin la ficha médica.
+    de fechas si pesa mucho **(P10)**. Sin la ficha médica.
 22. **Fotos en el panel del alumno:** el alumno puede descargar cada una de sus fotos y todas de golpe.
 
 ### Orden de las entregas
@@ -139,45 +138,29 @@ y RN-06 para «una asistencia por día» y «rechazo por vencida»; las reglas c
 | 042 · Edición de datos del alumno | 14 | Sí (datos sensibles, acceso) | Independiente |
 | 043 · Pagos pendientes y bloqueo | 19, 20 | Sí (asistencia, autenticación) | Después de la 039: necesita los meses pagados por adelantado |
 | 044 · Reporte de inscripciones en línea | 21 | Sí (datos de menores) | Después de la 039: un pago puede ser de varios meses |
-| Más adelante | 15 y sus avisos | Sí (asistencia) | P11 |
+| Antes del lanzamiento | 15 y sus avisos | Sí (asistencia) | P11 |
 
 La 038 y la 039 son grandes y pueden partirse en entregas a y b al especificarlas. 040, 041 y 042 se pueden especificar en
 paralelo. Las pruebas protegidas que dejan de valer se retiran o reescriben en commits propios «Pruebas protegidas (NNN): …».
 
-## Preguntas para Bryan (una sola tanda)
+### Respuestas de Bryan (22/12/2026)
 
-**Del borrador**
-
-- **P1. Pantallas.** ¿Apruebas lo de la maqueta: el botón «Inscripción» secundario, bajo «¿Todavía no eres alumno?», y la
-  pregunta «¿A quién inscribes?» al inicio? *Propuesta: sí a las dos.*
-- **P2. WhatsApp sin configurar.** *Propuesta: usar el teléfono de la academia solo si es un celular. Si es un fijo, WhatsApp
-  no abre: se muestra el teléfono, sin botón.*
-- **P8. Cierre de caja.** ¿Es obligatorio el nombre de quien recibe el dinero? *Propuesta: sí, también si cierra el
-  administrador.*
-- **P10. Reporte en Excel.** ¿Imágenes dentro o enlaces? *Propuesta: dentro, partido por fechas.*
-
-**Choques encontrados**
-
-- **P3. Horas de la piscina.** Tu ejemplo es «50 a las 7:00», pero hoy el sistema solo admite de 8:00 a 20:00, y también
-  domingos. ¿De qué hora a qué hora, y hay domingo? *Propuesta: de 6:00 a 21:00 y de lunes a sábado; una hora sin cupo
-  escrito está cerrada.*
-- **P4. Horario sin clase creada.** Si alguien elige lunes a las 9:00 y no hay clase ni entrenador, ¿qué pasa? *Propuesta: se
-  inscribe y asiste normal, y sale como «Sin entrenador asignado» hasta que el administrador cree la clase de ese nivel,
-  día y hora; entonces el alumno queda unido a ella.*
-- **P5. Lugares apartados en meses lejanos.** Si todos los alumnos de enero apartan su lugar en marzo, una hora llena en enero
-  no admite nuevos para marzo. *Propuesta: así se cumple lo que pediste. Cada alumno con el mes en curso pagado conserva su
-  hora en los meses siguientes en que su plan siga vigente, y si no renueva, el día 1 se liberan todos.*
-- **P6. Evaluación mensual.** El borrador habla de nivel, comentarios y fotos, pero no de la evaluación (niveles por estilo y
-  tiempos). *Propuesta: la misma regla: de cualquier alumno y pendiente hasta que se confirme.*
-- **P7. Comentarios del entrenador.** ¿Quién los ve al confirmarlos? *Propuesta: el alumno y su apoderado, en su panel, y el
-  personal.*
-- **P9. Clases sin pago.** Si después paga ese mes, ¿las clases a las que ya asistió se descuentan de su plan? *Propuesta: sí,
-  de las clases del mes que paga.*
-- **P11. Inscrito a fin de mes.** Con precio fijo, quien entra en recepción el día 28 paga 12 clases y alcanza a pocas. Pasar
-  las que falten es el punto 15, que va después. *Propuesta: desde la 039 recibe las 12 clases; mientras tanto, el
-  administrador usa las «clases recuperables» que ya existen, y el punto 15 se hace antes del lanzamiento.*
-- **P13. Texto del WhatsApp.** Hoy el botón dice «Enviar comprobante por WhatsApp» y el mensaje empieza con «les envío el
-  comprobante», y ahora también sirve para consultas. *Propuesta: botón «Escribir por WhatsApp al {número}» y mensaje «Hola,
-  les escribo por la solicitud {código} de {nombre}, por {monto}.», con los mismos datos de D-34.*
-- **P12. Historias pendientes 035 (asistencia de entrenadores) y 036 (auditoría avanzada).** *Propuesta: van después de la
-  044.*
+- **P1.** El botón «Inscripción» es secundario, bajo «¿Todavía no eres alumno?», y el formulario empieza con «¿A quién
+  inscribes?».
+- **P2.** Sin WhatsApp configurado se usa el teléfono de la academia solo si es un celular; si es un fijo, se muestra el
+  teléfono, sin botón.
+- **P3.** La piscina puede abrir de 6:00 a 21:00, de lunes a sábado. Una hora sin cupo escrito está cerrada.
+- **P4.** Un horario sin clase creada se puede elegir: el alumno asiste normal y sale como «Sin entrenador asignado» hasta que
+  el administrador cree la clase de ese nivel, día y hora; entonces queda unido a ella.
+- **P5.** Cada alumno con el mes en curso pagado conserva su hora en los meses siguientes en que su plan siga vigente. Si no
+  renueva, el día 1 se liberan todos.
+- **P6.** La evaluación mensual sigue la misma regla que las fotos: de cualquier alumno y pendiente hasta que se confirme.
+- **P7.** Los comentarios confirmados del entrenador los ven el alumno y su apoderado, en su panel, y el personal.
+- **P8.** El nombre de quien recibe el dinero es obligatorio para cerrar la caja, también si cierra el administrador.
+- **P9.** Las clases a las que asistió sin pagar se descuentan de las clases del mes, si después paga ese mes.
+- **P10.** Las imágenes van dentro del Excel, partido por fechas.
+- **P11.** Desde la 039, quien se inscribe a fin de mes recibe todas las clases del plan. Las que falten las recupera el
+  administrador con las «clases recuperables» que ya existen, y el punto 15 se hace antes del lanzamiento.
+- **P12.** Las historias 035 y 036 van después de la 044.
+- **P13.** El botón es «Escribir por WhatsApp al {número}» y el mensaje, «Hola, les escribo por la solicitud {código} de
+  {nombre}, por {monto}.», con los mismos datos de D-34.

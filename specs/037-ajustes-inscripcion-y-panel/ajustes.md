@@ -2,10 +2,10 @@
 
 - **Método:** lote de ajustes (D-38). Sin `spec.md`, `plan.md` ni `tasks.md`; las tareas por rol van al final y el registro
   adversarial de los cambios C va en `rondas.md` (uno por entrega).
-- **Fuente:** D-43 (borrador; propuesta final en [`decision-d43.md`](decision-d43.md)), puntos 1, 3, 4, 11 (solo el
+- **Fuente:** D-43 (aprobada, en [`decision-d43.md`](decision-d43.md)), puntos 1, 3, 4, 11 (solo el
   comentario), 12, 18 y 22. Cambia D-41 punto 4 (contacto de emergencia), el tipo de sangre obligatorio de 005 y «el plan no
   se borra, se desactiva» de 004. El sistema no está lanzado: no hay datos que migrar.
-- **Estado:** ⏳ **pendiente de aprobación de Bryan** (niveles, partición y DT). No se escribe código antes.
+- **Estado:** **aprobado por Bryan el 22/12/2026** (niveles, partición y DT). El código empieza cuando la 034b esté en `main`.
 - **Entregas (D-38, punto 3: tres cambios C):** **037a** = cambios 1, 2, 3, 4, 7 y 8 (C: 4 y 7, una tanda adversarial);
   **037b** = cambios 5 y 6 (C: 6, otra tanda). Cada una con su revisión y su PR. 037b va después de 037a.
 
@@ -105,7 +105,7 @@ Ruta crítica: entrada pública (formulario) y datos médicos y de menores (Ley 
      comprobante o tu consulta al {celular}.» y el enlace `wa.me/51…` de hoy (`noopener noreferrer`), con el botón «Escribir
      por WhatsApp al {celular}» y el mensaje «Hola, les escribo por la solicitud {código} de {nombre}, por {monto}.»: los
      datos de D-34 P6, sin DNI, enlace, token ni datos de salud (P13). Número: `whatsappComprobantes`; si no hay
-     y P2 se aprueba, el teléfono de la academia solo si, sin espacios, guiones ni paréntesis y sin un `+51` o `51`
+     el teléfono de la academia solo si, sin espacios, guiones ni paréntesis y sin un `+51` o `51`
      delante, queda en 9 dígitos que empiezan con 9; si no, sin botón y, con teléfono, «¿Dudas o ya pagaste? Llama a la
      academia al {teléfono}.». Una función pura `celularParaWhatsApp` con pruebas unitarias (fijo, `+51 987…`, `(01)…`).
 
@@ -212,7 +212,6 @@ Ruta crítica: aislamiento entre academias (un `DELETE` nuevo para el rol de la 
 - **DT-4.** «Saltar este paso» vacía la ficha (con confirmación si había algo). Descartado: saltar sin vaciar, que enviaría
   datos que la persona creyó descartados.
 - **DT-5.** El botón y el mensaje de WhatsApp pasan a ser neutros, porque D-43 lo pide también para consultas (P13).
-  Alternativa si Bryan no lo aprueba: conservar los textos de hoy («Enviar comprobante por WhatsApp»).
 - **DT-6.** El QR público se sirve con el token, no por nombre corto como el logo: hoy los datos de pago solo salen con
   una solicitud en espera de pago y las protegidas de 023b exigen que `GET /api/a/{nombreCorto}` y el formulario no los
   muestren. Se pide con `fetch` y la cabecera, como el comprobante. Descartado: `GET /api/a/{nombreCorto}/qr-yape`
@@ -254,11 +253,11 @@ Cada grupo en su commit «Pruebas protegidas (037a|037b): …», antes de la imp
     sin ella.
 - **037b · QR de Yape (solo suma):** `privilegios-app.test.ts` y `rol-app-ronda3.test.mjs` suman `qrs_yape_academia`
   (`SELECT`, `INSERT`, `UPDATE`); `scripts/test/integracion/migraciones.test.mjs` suma la tabla.
-- **037b · WhatsApp sin configurar (solo si se aprueba P2):** `frontend/src/modulos/seguimiento/EnlaceWhatsApp.test.tsx`,
+- **037b · WhatsApp sin configurar:** `frontend/src/modulos/seguimiento/EnlaceWhatsApp.test.tsx`,
   caso «sin whatsappComprobantes no se muestra nada de WhatsApp» (línea ~167): su academia tiene el teléfono `987654321`,
   un celular. Pasa a dos casos: con teléfono fijo no hay WhatsApp; con celular, el enlace va a ese número.
 
-- **037b · Texto del WhatsApp (solo si se aprueba P13):** las protegidas de 023b que fijan el botón o el mensaje de hoy, en
+- **037b · Texto del WhatsApp:** las protegidas de 023b que fijan el botón o el mensaje de hoy, en
   `EnlaceWhatsApp.test.tsx`, `SeguimientoWhatsApp.test.tsx` y `ConfirmacionDatosDePago.test.tsx`: cambia solo el texto; se
   quedan las que comprueban que no lleva DNI, enlace, token ni datos de salud.
 
@@ -283,9 +282,7 @@ test-writer encuentra otra protegida que falla, para y avisa.
 
 ## Preguntas abiertas
 
-Dependen de tres preguntas planteadas en [`decision-d43.md`](decision-d43.md): **P1** (estilo del botón
-«Inscripción»; valor provisional: secundario bajo «¿Todavía no eres alumno?») y **P2** (WhatsApp sin configurar; valor
-provisional: el teléfono de la academia solo si es celular, 5.3) y **P13** (texto del WhatsApp; valor provisional: neutro).
+Ninguna. Bryan aprobó P1, P2 y P13 (en [`decision-d43.md`](decision-d43.md)) el 22/12/2026.
 
 ## Tareas por rol
 
@@ -303,7 +300,7 @@ provisional: el teléfono de la academia solo si es celular, 5.3) y **P13** (tex
 
 **037b**
 
-7. **test-writer:** protegidas que suman (QR) y, si P2 se aprueba, la de WhatsApp; luego las nuevas de 6.1 a 6.7.
+7. **test-writer:** protegidas que suman (QR) y las de WhatsApp; luego las nuevas de 6.1 a 6.7.
 8. **tester:** confirma el rojo.
 9. **backend:** 6.1 a 6.7 (contrato `qr-yape.ts`, migración, recodificación, servicios y controladores, límite público,
    `datosDePagoPublicosSchema`, OpenAPI).
