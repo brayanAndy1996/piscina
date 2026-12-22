@@ -14,6 +14,7 @@
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): se suma el sembrador de `public.pagos_entrenadores` (un pago externo a un entrenador nuevo), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): se suma el sembrador de `public.logos_academia` (una fila con logo vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): se suma el sembrador de `public.aperturas_inscripcion`, que delega en `sembrarAperturaDeCatalogo` de `aperturas-inscripcion.ts`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 037b (spec 037-ajustes-inscripcion-y-panel, criterio 6.1; D-43 punto 12, aprobado por Bryan el 22/12/2026): se suma el sembrador de `public.qrs_yape_academia` (una fila con QR vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -602,6 +603,28 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
          SET clave = EXCLUDED.clave, version = EXCLUDED.version, ancho = EXCLUDED.ancho, alto = EXCLUDED.alto, bytes = EXCLUDED.bytes,
              actualizado_en = EXCLUDED.actualizado_en, actualizado_por = EXCLUDED.actualizado_por`,
       [academiaId, version, actualizadoPor, `academias/${academiaId}/logo/logo-${version}.png`],
+      { academiaId },
+    );
+  },
+  // Lote 037b, criterio 6.1: la forma de `logos_academia` más la huella `sha256`. Una fila por academia, con una versión nueva en cada llamada y la clave
+  // `academias/{academia_id}/qr-yape/qr-yape-{version}.png`.
+  'public.qrs_yape_academia': async (academiaId) => {
+    const actualizadoPor = await sembrarUsuarioDeCaja(academiaId);
+    const version = randomUUID();
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.qrs_yape_academia (academia_id, clave, version, ancho, alto, bytes, sha256, actualizado_en, actualizado_por)
+       VALUES ($1::uuid, $4::text, $2::uuid, 600, 600, 4096, $5::text, TIMESTAMPTZ '2026-12-10 10:00:00-05', $3::uuid)
+       ON CONFLICT (academia_id) DO UPDATE
+         SET clave = EXCLUDED.clave, version = EXCLUDED.version, ancho = EXCLUDED.ancho, alto = EXCLUDED.alto, bytes = EXCLUDED.bytes,
+             sha256 = EXCLUDED.sha256, actualizado_en = EXCLUDED.actualizado_en, actualizado_por = EXCLUDED.actualizado_por`,
+      [
+        academiaId,
+        version,
+        actualizadoPor,
+        `academias/${academiaId}/qr-yape/qr-yape-${version}.png`,
+        randomBytes(32).toString('hex'),
+      ],
       { academiaId },
     );
   },
