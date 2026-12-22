@@ -952,6 +952,8 @@ describe('eliminar un plan (lote 037, criterio 7.5)', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }));
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent(CON_ALUMNOS);
     expect(within(dialogo).queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument();
+    // El foco no se queda en el `body` al desaparecer «Eliminar».
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Desactivar' })).toHaveFocus());
     await usuario.click(within(dialogo).getByRole('button', { name: 'Desactivar' }));
     expect(await screen.findByText(`Plan «${PLAN_A.nombre}» desactivado.`)).toBeInTheDocument();
     expect(llamadas(api, `PATCH /api/planes/${ID_A}`)).toEqual([{ activo: false }]);
@@ -966,7 +968,7 @@ describe('eliminar un plan (lote 037, criterio 7.5)', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }));
     expect(await within(dialogo).findByText('Este plan ya está desactivado.')).toBeInTheDocument();
     expect(within(dialogo).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument();
-    expect(within(dialogo).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cerrar' })).toHaveFocus());
   });
 
   it('PLAN_EN_CODIGO_DE_DESCUENTO muestra el mensaje y el plan se queda', async () => {

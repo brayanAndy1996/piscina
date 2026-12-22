@@ -7,7 +7,7 @@ import { useDescargaDeFotos } from './useDescargaDeFotos';
 
 /** «Descargar» una foto propia (lote 037, criterio 8.1): la pide con la ruta de siempre y la guarda con la fecha y la hora de Lima. */
 export function DescargarFoto({ foto }: { foto: Multimedia }) {
-  const { pendiente, mensaje, descargar } = useDescargaDeFotos(mensajeDeDescarga);
+  const { pendiente, mensaje, cerrandoLaSesion, descargar } = useDescargaDeFotos(mensajeDeDescarga);
 
   const empezar = () =>
     void descargar(async ({ senal, sigue }) => {
@@ -18,7 +18,12 @@ export function DescargarFoto({ foto }: { foto: Multimedia }) {
 
   return (
     <>
-      <button type="button" onClick={empezar} disabled={pendiente} className={ESTILO_BOTON.primario}>
+      <button
+        type="button"
+        onClick={empezar}
+        disabled={pendiente || cerrandoLaSesion}
+        className={ESTILO_BOTON.primario}
+      >
         {pendiente ? 'Descargando…' : 'Descargar'}
       </button>
       {mensaje ? (

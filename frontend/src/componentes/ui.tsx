@@ -192,7 +192,7 @@ export function CampoCasilla({ etiqueta, ayuda, error, ...entrada }: Propiedades
           className="size-5 shrink-0 accent-aqua-profundo"
           {...entrada}
         />
-        <span>{etiqueta}</span>
+        <span className="min-w-0 break-words">{etiqueta}</span>
       </label>
       {ayuda ? (
         <p id={idAyuda} className="text-etiqueta text-pizarra">

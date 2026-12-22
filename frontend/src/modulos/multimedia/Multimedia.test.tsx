@@ -790,6 +790,86 @@ describe('«Mis fotos»: descargar (lote 037, cambio 8)', () => {
     expect(within(seccion).queryByText(/No se pudo/)).not.toBeInTheDocument();
   });
 
+  it('el foco va a «Cancelar» al empezar y vuelve a «Descargar todas» al cancelar, sin caer al body', async () => {
+    galeria({ espera: new Promise<void>(() => undefined) });
+    const seccion = await seccionDeFotos();
+    const persona = usuario();
+    await persona.click(botonTodas(seccion));
+    const cancelar = await within(seccion).findByRole('button', { name: 'Cancelar' });
+    await waitFor(() => expect(cancelar).toHaveFocus());
+    await persona.click(cancelar);
+    await waitFor(() => expect(botonTodas(seccion)).toHaveFocus());
+  });
+
+  it('pide las fotos de tres en tres: la cuarta espera a que termine una', async () => {
+    const ids = [1, 2, 3, 4, 5].map((numero) => `f0000000-0000-4000-8000-00000000000${numero}`);
+    const json = servidor('ALUMNO', {
+      [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: ids.map((id) => foto(id)) }) }),
+    });
+    const porResponder: (() => void)[] = [];
+    let pedidas = 0;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/archivo')) return json(url, init);
+      pedidas += 1;
+      await new Promise<void>((resolver) => porResponder.push(resolver));
+      return new Response('jpeg', { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+    });
+    const seccion = await seccionDeFotos();
+    await usuario().click(within(seccion).getByRole('button', { name: 'Descargar todas (5)' }));
+    await waitFor(() => expect(pedidas).toBe(3));
+    await new Promise((resolver) => setTimeout(resolver, 20));
+    expect(pedidas).toBe(3);
+    porResponder.shift()!();
+    await waitFor(() => expect(pedidas).toBe(4));
+    await new Promise((resolver) => setTimeout(resolver, 20));
+    expect(pedidas).toBe(4);
+    for (let numero = 0; numero < 4; numero += 1) {
+      await waitFor(() => expect(porResponder.length).toBeGreaterThan(0));
+      porResponder.shift()!();
+    }
+    await waitFor(() => expect(entregados).toHaveLength(1));
+    expect(pedidas).toBe(5);
+  });
+
+  it('un 401 corta sin ZIP y sigue la regla de sesión perdida', async () => {
+    let conSesion = true;
+    const json = servidor('ALUMNO', {
+      [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos() }),
+      'GET /api/sesion': () => (conSesion ? { estado: 200, cuerpo: sesionDe('ALUMNO') } : error('NO_AUTENTICADO', 401)),
+    });
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/archivo')) return json(url, init);
+      conSesion = false;
+      return new Response(JSON.stringify({ codigo: 'NO_AUTENTICADO', mensaje: 'x' }), { status: 401 });
+    });
+    const seccion = await seccionDeFotos();
+    await usuario().click(botonTodas(seccion));
+    expect(await screen.findByRole('heading', { name: 'Entra por el enlace de tu academia' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Mis fotos' })).not.toBeInTheDocument();
+    expect(entregados).toHaveLength(0);
+  });
+
+  it('mientras se cierra la sesión, los botones de descargar quedan desactivados y no se pide nada', async () => {
+    const json = servidor('ALUMNO', {
+      [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos() }),
+      'DELETE /api/sesion': () => new Promise<never>(() => undefined),
+    });
+    const pedidas: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/archivo')) pedidas.push(url);
+      return json(url, init);
+    });
+    const seccion = await seccionDeFotos();
+    const persona = usuario();
+    await persona.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    await waitFor(() => expect(botonTodas(seccion)).toBeDisabled());
+    await persona.click(within(seccion).getByRole('button', { name: /Ver la foto del 20\/11\/2026/ }));
+    const descargarUna = within(screen.getByRole('dialog')).getByRole('button', { name: 'Descargar' });
+    expect(descargarUna).toBeDisabled();
+    // La galería ya cargada pide sus miniaturas por `<img>`, no por `fetch`: aquí no debe haber ninguna petición de archivo.
+    expect(pedidas).toHaveLength(0);
+  });
+
   it('sin fotos no hay botón', async () => {
     galeria({ fotos: misFotos({ multimedia: [] }) });
     mostrar('/panel');

@@ -1,4 +1,5 @@
 import type { Plan } from '@aquagestion/contratos';
+import { useEffect, useRef } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
@@ -29,6 +30,13 @@ export function DialogoEliminarPlan({ plan, alCerrar, alTerminar }: Propiedades)
   const mensaje =
     fallo === null || esErrorDeApi(fallo, 401) || esErrorDeCambioDeSesion(fallo) ? null : mensajeGeneral(fallo);
 
+  // Con el 409, «Eliminar» desaparece (y «Desactivar» se apaga mientras guarda): el foco no debe caer al `body`.
+  const botonCerrar = useRef<HTMLButtonElement>(null);
+  const botonDesactivar = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (rechazado && !pendiente) (botonDesactivar.current ?? botonCerrar.current)?.focus();
+  }, [rechazado, pendiente]);
+
   const cerrar = () => {
     if (!pendiente) alCerrar();
   };
@@ -53,11 +61,18 @@ export function DialogoEliminarPlan({ plan, alCerrar, alTerminar }: Propiedades)
         {mensaje ? <Alerta>{mensaje}</Alerta> : null}
         {conMatriculas && !plan.activo ? <p className="text-noche">Este plan ya está desactivado.</p> : null}
         <div className="flex flex-wrap justify-end gap-3">
-          <button type="button" disabled={pendiente} onClick={cerrar} className={ESTILO_BOTON.secundario}>
+          <button
+            ref={botonCerrar}
+            type="button"
+            disabled={pendiente}
+            onClick={cerrar}
+            className={ESTILO_BOTON.secundario}
+          >
             {rechazado ? 'Cerrar' : 'Cancelar'}
           </button>
           {conMatriculas && plan.activo ? (
             <button
+              ref={botonDesactivar}
               type="button"
               disabled={pendiente}
               onClick={() =>
