@@ -1,6 +1,6 @@
 # 040 · Tareas
 
-Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada y P-1 a P-3 respondidas. No espera a la 038 ni a la
+Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada. No espera a la 038 ni a la
 039.
 
 ## Pruebas primero
@@ -9,7 +9,7 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada
   modelos de historial, resumen del día y R3. Commit propio (criterios 1, 6, 18, 20)
 - [ ] T2 · test-writer · Protegidas que cambian por el cierre, según la tabla de `spec.md`, con su motivo. Commit propio (criterios 2, 3,
   6 a 9, 11, 17 a 20)
-- [ ] T3 · test-writer · Protegidas que cambian por el múltiplo de 0.10. Commit propio, para poder dejarlo fuera si P-1 cambia
+- [ ] T3 · test-writer · Protegidas que cambian por el múltiplo de 0.10. Commit propio
   (criterio 15)
 - [ ] T4 · test-writer · Nuevas en rojo: modelo y migración con cierres existentes, suma y diferencias, entrada, quién recibió,
   observación por método (criterios 1 a 5, 7 a 9, 16)
