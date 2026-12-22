@@ -367,12 +367,19 @@ export const consultaClasesParticularesDeReporteSchema = z
   .superRefine(comprobarElRangoDeDias);
 export type ConsultaClasesParticularesDeReporte = z.infer<typeof consultaClasesParticularesDeReporteSchema>;
 
-/** `GET /api/reportes/ocupacion-aforo` (R11, criterios 11 c y 25): sin periodo (siempre es el mes de hoy: `mes`, `desde` y `hasta` son un 400) y los filtros de la clase. */
+/**
+ * `GET /api/reportes/ocupacion-aforo` (R11, criterios 11 c y 25): sin periodo (siempre es el mes de hoy) y los filtros de la clase. `mes`, `desde` y `hasta` se declaran para que un valor
+ * suyo sea un 400 que los nombra («R11 no tiene periodo»), y no el error anónimo de un parámetro de más.
+ */
+const MENSAJE_SIN_PERIODO = 'La ocupación de aforo no tiene periodo: siempre es la del mes de hoy.';
 export const consultaOcupacionDeAforoSchema = z.strictObject({
   claseId: z.uuid('La clase no es válida.').optional(),
   nivel: nivelNatacionSchema.optional(),
   horaInicio: horaDeFiltroSchema.optional(),
   entrenadorId: z.uuid('El entrenador no es válido.').optional(),
+  mes: z.never(MENSAJE_SIN_PERIODO).optional(),
+  desde: z.never(MENSAJE_SIN_PERIODO).optional(),
+  hasta: z.never(MENSAJE_SIN_PERIODO).optional(),
 });
 export type ConsultaOcupacionDeAforo = z.infer<typeof consultaOcupacionDeAforoSchema>;
 
