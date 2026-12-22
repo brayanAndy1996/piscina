@@ -6,7 +6,7 @@
 - **Specs que cambia:** [006](../006-caja/spec.md), [030](../030-caja-por-turnos/spec.md), [019](../019-pagos-entrenadores/spec.md)
   y [033](../033-reportes-dinero/spec.md) (R3). Detalle en «Impacto en especificaciones anteriores».
 - **Ruta crítica:** sí. Es el punto «Caja» de `CLAUDE.md`, más aislamiento, permisos y auditoría.
-- **Estado:** borrador, pendiente de aprobación. Quedan tres preguntas (P-1 a P-3), con valor provisional.
+- **Estado:** aprobada por Bryan el 22/12/2026, con las propuestas de P-1 a P-3.
 
 ## Objetivo
 
@@ -309,7 +309,7 @@ columnas nuevas. Una prueba que solo usa esas utilidades no se edita.
 | `caja/checks.test.ts` | 4 c: 126.49, 126.51 y 99999.99 no se pueden formar; pasan a 126.40, 126.60 y 99999.90 para fallar por su propio `CHECK`; los `NaN` suman las columnas nuevas |
 | `caja/tablas.test.ts`, `caja/privilegios.test.ts` | Lista exacta de columnas obligatorias; el `UPDATE` prohibido suma las nuevas |
 | `caja/caja-actual`, `caja/detalle`, `caja/historial-lista`, `caja-turnos/resumen-del-dia-fecha-y-totales`, `caja-turnos/resumen-del-dia-alcance`; `packages/contratos/src/caja-historial-protegido.test.ts` y `caja-resumen-del-dia-protegido.test.ts` | Claves exactas del cierre y de los totales. En la de fecha y totales, los declarados 13.25 y 0.23 pasan a montos que se pueden contar, sin tocar los esperados con céntimos |
-| `caja/apertura`, `caja/apertura-carreras`, `caja/egresos`, `caja/ingreso-interfaz` (solo sus egresos), `caja-turnos/apertura-por-persona`, `caja-turnos/ajuste-registrar`, `caja-turnos/ajuste-idempotencia`; `pagos-entrenadores/caja-rechazos`, `idempotencia` (solo desde caja), `interfaces-caja` | P-1: «un céntimo más» pasa a «diez céntimos más» (100.01 → 100.10; 99999.99 → 99999.90) y cada borde sigue probándose. **Si P-1 se responde que no, no cambian** |
+| `caja/apertura`, `caja/apertura-carreras`, `caja/egresos`, `caja/ingreso-interfaz` (solo sus egresos), `caja-turnos/apertura-por-persona`, `caja-turnos/ajuste-registrar`, `caja-turnos/ajuste-idempotencia`; `pagos-entrenadores/caja-rechazos`, `idempotencia` (solo desde caja), `interfaces-caja` | P-1: «un céntimo más» pasa a «diez céntimos más» (100.01 → 100.10; 99999.99 → 99999.90) y cada borde sigue probándose. |
 | `pagos-entrenadores/cierre-con-pago`, y toda prueba que cierre por la API una caja con Yape o transferencia | Declaran esos métodos para que el cierre siga cuadrando |
 | `reportes/cuadre.test.ts` y las que comparan las claves o las hojas de R3 | Claves nuevas y la hoja «Cierres» |
 | `backend/src/modulos/caja/pdf/cierre-pdf-senal-protegido.test.ts`; `frontend/src/modulos/caja/DescargaPdf*.test.tsx` | Solo el cierre de ejemplo, con los campos nuevos |
@@ -329,7 +329,7 @@ de la 030, `rls-llaves`, `indices-unicos` ni las de permisos, alcance y cola del
 
 ## Decisiones
 
-Técnicas, propuestas al orquestador; la alternativa descartada está en `plan.md`.
+Técnicas, aceptadas por el orquestador; la alternativa descartada está en `plan.md`.
 
 - **DT-1.** El desglose va en once columnas de `cierres_caja`: la misma fila comprueba que suma el efectivo contado.
 - **DT-2.** `montoDeclarado` y `diferencia` conservan su nombre y su sentido (efectivo); lo nuevo se agrega al lado.
@@ -343,16 +343,11 @@ Técnicas, propuestas al orquestador; la alternativa descartada está en `plan.m
 
 ## Preguntas abiertas
 
-- **P-1. Céntimos que no se pueden contar.** Si alguien abre con S/ 50.05 o registra un egreso de S/ 12.35, la caja nunca puede
-  cuadrar, porque la moneda más pequeña es de 0.10. **Propuesta:** el monto inicial, los egresos, los ajustes y los pagos a
-  entrenador desde caja solo aceptan montos de diez en diez céntimos: se escribe lo que de verdad salió del cajón (12.30, aunque
-  la boleta diga 12.35). Alternativa: aceptarlos y que ese cierre siempre pida explicar la diferencia. **Provisional:** la
-  propuesta (criterios 15 y 26).
-- **P-2. Cobro anotado con el método equivocado.** Se ve al cerrar: falta en uno lo mismo que sobra en el otro. El ajuste de D-39
-  no sirve, porque mueve efectivo en la caja del administrador y aquí no falta dinero: descuadraría esa caja. **Propuesta:** en esta
-  entrega se explica en la observación y el cobro queda como se registró, también en los reportes de ingresos. Si pasa seguido, una
-  historia aparte para que el administrador corrija el método, con motivo y auditoría. **Provisional:** la propuesta (criterio 13).
-- **P-3. ¿Contra qué se declara el Yape?** La cuenta de Yape es una sola y puede haber varias cajas a la vez; además, un Yape de
-  anoche entra a la caja de quien lo aprueba hoy. **Propuesta:** cada persona declara la suma de los Yape y transferencias que
-  entraron a **su** caja, comprobados uno por uno en la aplicación, y no el total del día; el diálogo le muestra la lista.
-  **Provisional:** la propuesta (criterio 22).
+Ninguna. Decidido por Bryan el 22/12/2026, con la propuesta:
+
+- **P-1.** El monto inicial, los egresos, los ajustes y los pagos a entrenador desde caja solo aceptan montos de diez en diez
+  céntimos: se escribe lo que de verdad salió del cajón (criterios 15 y 26).
+- **P-2.** Un cobro anotado con el método equivocado se explica en la observación y queda como se registró, también en los
+  reportes de ingresos (criterio 13). Si pasa seguido, una historia aparte para que el administrador corrija el método.
+- **P-3.** Cada persona declara los Yape y transferencias que entraron a su caja, no el total del día; el diálogo le muestra la
+  lista (criterio 22).
