@@ -46,6 +46,8 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'usuarios', columna: 'actualizado_en', privilegio: 'UPDATE' },
     { tabla: 'planes', columna: null, privilegio: 'SELECT' },
     { tabla: 'planes', columna: null, privilegio: 'INSERT' },
+    // Lote 037a (criterio 7.3, D-43): un plan sin matrículas se elimina.
+    { tabla: 'planes', columna: null, privilegio: 'DELETE' },
     { tabla: 'planes', columna: 'nombre', privilegio: 'UPDATE' },
     { tabla: 'planes', columna: 'veces_por_semana', privilegio: 'UPDATE' },
     { tabla: 'planes', columna: 'clases_por_mes', privilegio: 'UPDATE' },
@@ -67,7 +69,7 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     // Historia 031a (criterio 1, D-40): la vigencia de la clase (se dicta desde y hasta un mes).
     { tabla: 'clases', columna: 'vigencia_inicio', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'vigencia_fin', privilegio: 'UPDATE' },
-    // Historia 005 (criterio 2): las siete tablas de la inscripción. `apoderados` es la única con DELETE.
+    // Historia 005 (criterio 2): las siete tablas de la inscripción. `apoderados` es la única de ellas con DELETE.
     { tabla: 'alumnos', columna: null, privilegio: 'SELECT' },
     { tabla: 'alumnos', columna: null, privilegio: 'INSERT' },
     { tabla: 'alumnos', columna: 'nombres', privilegio: 'UPDATE' },

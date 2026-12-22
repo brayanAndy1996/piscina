@@ -26,6 +26,7 @@ import { claveDeConexion } from '../../comun/http/conexion';
 import {
   BaseDatos,
   type AcademiaResuelta,
+  restriccionDeLlaveForaneaViolada,
   restriccionDeUnicidadViolada,
   sql,
   type TransaccionAcademia,
@@ -85,6 +86,8 @@ const COMPARADOR = new Intl.Collator('es');
 
 /** Las restricciones únicas que, al chocar, se convierten en un 409 después del `ROLLBACK` (por su nombre, nunca por el mensaje). */
 const RESTRICCION_DE_CLAVE = 'solicitudes_inscripcion_academia_id_clave_idempotencia_key';
+/** La llave de la matrícula hacia su plan: choca si el plan se eliminó mientras se registraba la inscripción (037, criterio 7.4). */
+const LLAVE_DEL_PLAN = 'matriculas_academia_id_plan_id_fkey';
 const RESTRICCIONES_DE_DNI: readonly string[] = [
   'alumnos_academia_id_dni_key',
   'solicitudes_inscripcion_alumno_pendiente_key',
@@ -320,7 +323,8 @@ export class InscripcionesService {
 
   /**
    * Los 400 que dependen de la fecha de hoy en Lima (criterios 12 y 13): la fecha de nacimiento no es futura ni de hace más de 100 años,
-   * el apoderado es obligatorio para menores y no va en mayores, y su DNI no es el de la persona. Devuelve si es menor de edad.
+   * el apoderado es obligatorio para menores y no va en mayores, y su DNI no es el de la persona. Un menor lleva además el contacto de
+   * emergencia en la ficha (037, criterio 4.3): la API lo exige, no lo copia del apoderado (DT-2). Devuelve si es menor de edad.
    */
   private validarDatosDeHoy(datos: EnviarInscripcion, hoy: string): boolean {
     const errores: { campo: string; mensaje: string }[] = [];
@@ -333,6 +337,12 @@ export class InscripcionesService {
       }
       if (!menor && datos.apoderado) {
         errores.push({ campo: 'apoderado', mensaje: 'Solo las personas menores de edad llevan apoderado.' });
+      }
+      if (menor && !datos.fichaMedica.contactoEmergencia) {
+        errores.push({
+          campo: 'fichaMedica.contactoEmergencia',
+          mensaje: 'Para una persona menor de edad, el contacto de emergencia es obligatorio; puede ser su apoderado.',
+        });
       }
     }
     if (datos.apoderado && datos.apoderado.dni === datos.alumno.dni) {
@@ -664,7 +674,7 @@ export class InscripcionesService {
     await tx.cliente.$executeRaw`
       INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, enfermedades, alergias, medicamentos, seguro,
                                   contacto_emergencia_nombre, contacto_emergencia_telefono, creado_en, actualizado_en)
-      VALUES (${alumnoId}::uuid, ${tx.academiaId}::uuid, ${fichaMedica.tipoSangre}::tipo_sangre, ${fichaMedica.enfermedades ?? null},
+      VALUES (${alumnoId}::uuid, ${tx.academiaId}::uuid, ${fichaMedica.tipoSangre ?? null}::tipo_sangre, ${fichaMedica.enfermedades ?? null},
               ${fichaMedica.alergias ?? null}, ${fichaMedica.medicamentos ?? null}, ${fichaMedica.seguro ?? null},
               ${fichaMedica.contactoEmergencia?.nombre ?? null}, ${fichaMedica.contactoEmergencia?.telefono ?? null},
               ${ahora}::timestamptz, ${ahora}::timestamptz)
@@ -791,12 +801,14 @@ export class InscripcionesService {
   }
 
   /**
-   * El error que sale de una transacción que falló por una restricción única, decidido después del `ROLLBACK` por el nombre de la
+   * El error que sale de una transacción que falló por una restricción única o por la llave del plan (`PLAN_NO_DISPONIBLE`: se
+   * eliminó a la vez), decidido después del `ROLLBACK` por el nombre de la
    * restricción (nunca por el mensaje) y sin releer las filas que la otra transacción pudo cambiar (criterio 32 de 004): la clave de
    * idempotencia repetida es `SOLICITUD_YA_REGISTRADA`; el DNI, la solicitud en espera o la matrícula del mes repetidos, `DNI_YA_REGISTRADO`.
    * Los bloqueos consultivos hacen que esto casi nunca ocurra (una sola conexión y un solo DNI a la vez); es la red de seguridad.
    */
   private async errorDeEscritura(academiaId: string, error: unknown, datos: EnviarInscripcion): Promise<unknown> {
+    if (restriccionDeLlaveForaneaViolada(error) === LLAVE_DEL_PLAN) return planNoDisponible();
     const restriccion = restriccionDeUnicidadViolada(error);
     if (restriccion === RESTRICCION_DE_CLAVE) {
       return solicitudYaRegistrada(await this.codigoDeLaClave(academiaId, datos));

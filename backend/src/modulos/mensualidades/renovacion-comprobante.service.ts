@@ -170,7 +170,7 @@ export class RenovacionComprobanteService {
     return datosRenovacionComprobanteSchema.parse(valor);
   }
 
-  /** Los índices únicos que, al chocar en el `INSERT`, dicen por qué se rechazó: el nombre del índice, nunca un 500. */
+  /** Los índices únicos y la llave del plan que, al chocar en el `INSERT`, dicen por qué se rechazó: el nombre, nunca un 500. */
   private rechazoDeLaBase(error: unknown): Error | null {
     if (restriccionDeUnicidadViolada(error) === 'pagos_numero_operacion_abierto_key') return numeroOperacionYaUsado();
     return errorDeRestriccion(error);

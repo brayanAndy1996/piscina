@@ -436,14 +436,13 @@ describe('planes: API de la academia', () => {
       );
     });
 
-    it('criterio 13: DELETE /api/planes/{id} y DELETE /api/clases/{id} responden 404 y no tocan nada', async () => {
+    // Lote 037a (D-43, punto 18): los planes ya tienen `DELETE` (lo cubre `eliminar-plan-037a.test.ts`); las clases siguen sin él.
+    it('criterio 13: DELETE /api/clases/{id} responde 404 y no toca nada', async () => {
       const plan = await crearPlanDePrueba(e.A.id);
       const antes = await estadoDeA();
 
-      const planes = await pedir(app, 'delete', `/api/planes/${plan.id}`, { cookie: admin });
       const clases = await pedir(app, 'delete', `/api/clases/${plan.id}`, { cookie: admin });
 
-      expect(planes.status).toBe(404);
       expect(clases.status).toBe(404);
       expect(await estadoDeA()).toEqual(antes);
     });

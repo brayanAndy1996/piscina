@@ -8,7 +8,12 @@ import type {
 import { PinoLogger } from 'nestjs-pino';
 import { aDecimal } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
-import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
+import {
+  BaseDatos,
+  restriccionDeLlaveForaneaViolada,
+  restriccionDeUnicidadViolada,
+  type TransaccionAcademia,
+} from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { actorDeSesion } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
@@ -62,8 +67,12 @@ export const RESTRICCIONES_DE_CARRERA: readonly string[] = [
   'matriculas_alumno_mes_ocupa_cupo_key',
 ];
 
-/** El 409 que corresponde a una restricción única que sigue chocando después de decidir otra vez. */
+/**
+ * El 409 que corresponde a una restricción de la base: la única que sigue chocando después de decidir otra vez, o la llave de la matrícula
+ * hacia su plan, que choca si el plan se eliminó mientras se registraba la renovación (037, criterio 7.4).
+ */
 export function errorDeRestriccion(error: unknown): Error | null {
+  if (restriccionDeLlaveForaneaViolada(error) === 'matriculas_academia_id_plan_id_fkey') return planNoDisponible();
   const restriccion = restriccionDeUnicidadViolada(error);
   if (restriccion === 'matriculas_alumno_mes_ocupa_cupo_key') return mensualidadYaRegistrada();
   if (restriccion === 'pagos_academia_id_clave_idempotencia_key') return claveYaUsada();
