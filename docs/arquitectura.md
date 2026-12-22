@@ -1903,6 +1903,64 @@ nuevas. La única dependencia nueva es `exceljs`, en `backend/`. La ruta crític
   secretaria (criterio 30 de la 030, pendiente de consultar con Bryan). De la 033b, las columnas «Desde la caja» y «Externo»
   de «Por entrenador» salen vacías por fila (DT-27).
 
+## Lo que construye la historia 034a (reportes de asistencia y «Asistencia de mis clases»)
+
+Sale de `specs/034-reportes-asistencia/spec.md` (034a: criterios 1 a 22 y 31 a 40 para R4, R5 y R7, la vista del entrenador y
+las opciones de filtro) y de `plan.md` (DT-1 a DT-29). Solo leen: no hay tablas, migraciones, políticas ni paquetes nuevos. La
+ruta crítica está en los criterios 1 a 9, 17, 20, 22, 32, 33 y 34 (permisos y alcance, aislamiento entre academias y entre
+alumnos, datos de menores y médicos, cuadre con la ficha, el listado y el dashboard, y archivos).
+
+- **Módulo** (`backend/src/modulos/reportes/`). `reportes-asistencia.controller.ts` (`@Controller('reportes')`) tiene
+  `asistencia-general`, `asistencia-alumno`, `mensualidades` y `opciones-asistencia`, y para cada reporte `/xlsx` y `/pdf`,
+  con los mismos parámetros y la misma validación. `asistencia/reportes-asistencia.service.ts` lee cada reporte en una sola
+  transacción `conAcademia` con `RepeatableRead`, sin bloqueos ni auditoría, con el «ahora» tomado dentro de la transacción;
+  cada respuesta se valida con su esquema estricto antes de salir. `asistencia/opciones-asistencia.service.ts` da las opciones
+  de filtro, y `asistencia/etiquetas-asistencia.ts` lee en la misma transacción los nombres de los filtros, para la respuesta
+  y para los archivos.
+- **Acceso por alcance** (`backend/src/modulos/reportes/acceso-asistencia.ts`, DT-2 y DT-17). Es una función pura que usan igual
+  la lectura en JSON y las descargas. Decide en este orden: el alcance es la celda de `VER_REPORTES_ASISTENCIA` en
+  `MATRIZ_PERMISOS` (`TODO` o `SUS_CLASES`, no el nombre del rol); el permiso del dato, con `puede(rol, permiso)`, es el de la
+  pantalla de la que sale el reporte; los parámetros pasan el esquema estricto; con `SUS_CLASES` (solo R4 y las opciones), un
+  `entrenadorId` ajeno es 403; y el periodo se calcula con el reloj de Lima. Cualquier otra celda es 403.
+- **Lecturas reutilizadas, sin copias.**
+  - `leerAsistenciaDelMes` (`backend/src/modulos/asistencia/consulta.service.ts`, exportada por `asistencia/index.ts` del
+    módulo de asistencia) es el cuerpo de `delMes` de la 009b, sin cambios de comportamiento. R5 la llama una vez por mes del periodo (como mucho 12) dentro de la misma
+    transacción, así que la matrícula y los registros son los de la ficha del alumno y de su panel (criterio 20, DT-8).
+  - `armarListado` (`backend/src/modulos/mensualidades/armar-listado.ts`, pura, DT-10) arma el listado de la 010b. El listado corta en 500; R7 no
+    corta, y su tope es el de los reportes (5 000, con 422). Las dos usan la misma función, así que los estados y los filtros
+    son los mismos (criterio 22).
+  - Lecturas por rango en `backend/src/modulos/asistencia/lectura-por-rango.ts`: `leerSesionesPorRango` (las sesiones de R4, con los filtros, el
+    alcance del entrenador y `LIMIT` 5 001 en la misma consulta, DT-22) y `leerAlumnoParaReporte` (el alumno de R5, sin DNI ni
+    datos de contacto). R7 además lee el estado de cada mensualidad con `leerMensualidadesParaEstado` y los días por vencer con
+    `leerConfiguracion`.
+- **Dominio** (`backend/src/modulos/reportes/dominio/asistencia.ts`, puro). Sesiones, sumas por clase y totales, promedios y
+  porcentajes con `Decimal` (un decimal, mitad hacia arriba, como texto), y los totales de R5 (DT-7). R5 devuelve
+  `filtros: null`, porque el alumno es el sujeto del reporte y no un filtro (DT-24).
+- **Exportación** (`backend/src/modulos/reportes/exportacion/`). `ExportacionService.exportar` recibe una `DefinicionDeReporte`
+  (`definicion.ts`): el permiso con el que vuelve a comprobar la sesión (`VER_REPORTES_ASISTENCIA` para estos tres), cómo
+  resuelve y lee la consulta, cómo arma el documento y cómo se llama el archivo (`nombreEnArchivo` y `periodoEnElNombre`, DT-26).
+  Los seis de dinero se registran igual que antes, con su permiso; la cola, sus límites y el orden de arranque no cambian
+  (DT-5). `documentos-asistencia.ts` tiene una función por reporte (`documentoDeAsistenciaGeneral`,
+  `documentoDeAsistenciaAlumno` y `documentoDeMensualidades`) y `documentoDeLecturaDeAsistencia`, que elige la de cada lectura.
+  El porcentaje va como número con formato `0.0"%"` (`FORMATO_DE_PORCENTAJE`, en `excel.ts`).
+- **Web** (`frontend/src/modulos/reportes/`, criterios 35 a 39). `catalogo.ts` suma el grupo «Asistencia y operación» (R4, R5 y
+  R7), y `PaginaReportes.tsx` muestra los dos grupos con sus propias opciones (`opciones` y `opciones-asistencia`). R5 elige al
+  alumno con la búsqueda de siempre (`POST /api/alumnos/buscar`). La página `PaginaAsistenciaDeMisClases.tsx` está en
+  `/panel/asistencia-de-mis-clases` (`frontend/src/rutas/Rutas.tsx`), con `RequierePermiso` para `VER_REPORTES_ASISTENCIA` con
+  alcance `SUS_CLASES`; su opción del menú está en `frontend/src/modulos/panel/opciones.ts` y solo la ve el entrenador. Los
+  nombres de reporte que la API manda y el catálogo no conoce no se ofrecen (DT-29).
+- **Pruebas.** Unitarias: `backend/src/modulos/reportes/acceso-asistencia.test.ts`,
+  `backend/src/modulos/reportes/dominio/asistencia.test.ts`,
+  `backend/src/modulos/reportes/exportacion/documentos-asistencia.test.ts`,
+  `backend/src/modulos/mensualidades/armar-listado.test.ts` y `packages/contratos/src/reportes-asistencia.test.ts`.
+  Integración contra PostgreSQL real: `backend/test/integracion/reportes-asistencia/`, con el sembrado de
+  `backend/test/utilidades/reportes-034.ts`. Web: `frontend/src/modulos/reportes/ReportesDeAsistencia.test.tsx`. Sin E2E de
+  Playwright (DT-20).
+- **Fuera de esta entrega.** R10, R11, R13 y R15 (034b), la asistencia de los entrenadores (035) y la auditoría avanzada (036).
+- **Deuda** (notas de la 034a en `specs/backlog.md`, letras a a i): el mes por omisión en el borde de medianoche (a), el filtro
+  de entrenador sin rol en R4 (b), la falta de límite de frecuencia en las lecturas JSON (c), la sesión de recuperación de
+  cierre con faltas (d), los duplicados y campos menores (e a h) y el tiempo de la CI (i).
+
 ## Estructura de carpetas
 
 ```

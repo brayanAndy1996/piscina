@@ -18,7 +18,9 @@
 - **Entregas (D-31):** **034a**, R4, R5, R7, la vista del entrenador y las opciones (criterios 1 a 22 y 31 a 40 para esos
   reportes); **034b**, R10, R11, R13 y R15 (criterios 23 a 30, y 1 a 6, 9, 11 a 14 y 31 a 40 para esos cuatro). Cada entrega
   tiene su PR y hasta 3 rondas de ataque.
-- **Estado:** aprobada (21/12/2026). Bryan aprobó las dos entregas (034a y 034b) y las propuestas de P1 a P7.
+- **Estado:** aprobada (21/12/2026). Bryan aprobó las dos entregas (034a y 034b) y las propuestas de P1 a P7. **034a**
+  implementada, revisada y probada, pendiente de unir (ronda 1 del ataque sin fallas críticas ni altas: `rondas.md`).
+  **034b** pendiente.
 
 ## Objetivo
 
@@ -354,8 +356,9 @@ rutas de la tabla del criterio 1, en JSON o en sus exportaciones (`/xlsx` y `/pd
 
 35. **Pantalla «Reportes».** `/panel/reportes` (033) pide también `opciones-asistencia` y muestra en el selector dos grupos,
     «Dinero» (los de la 033) y «Asistencia y operación» (los que lleguen); si una de las dos opciones falla, la otra se sigue
-    mostrando. Cada reporte nuevo tiene su formulario de filtros con los valores por omisión del criterio 11, «Ver reporte» y
-    las descargas con los mensajes de la 033 (criterio 43). _(prueba obligatoria)_
+    mostrando. Esa regla vale para errores distintos de 401 y 403; ante un 401 o un 403 en cualquiera de las dos, manda el
+    criterio 39 y la pantalla queda sin cifras. Cada reporte nuevo tiene su formulario de filtros con los valores por omisión
+    del criterio 11, «Ver reporte» y las descargas con los mensajes de la 033 (criterio 43). _(prueba obligatoria)_
 36. **Resultados en pantalla.** Cada reporte muestra sus totales arriba y sus tablas debajo, paginadas de 50 en 50, con fechas
     `DD/MM/AAAA`, estados y tipos en palabras («Al día», «Por vencer», «Recuperación de cierre», «Otro horario») y los
     porcentajes con un decimal. R4 alterna entre «Por clase» y «Sesiones»; R5 muestra un bloque por mes; R7 muestra los
@@ -501,7 +504,7 @@ porcentajes y promedios son texto con un decimal; los montos, `montoDeLecturaSch
 
 ## Decisiones
 
-Las decisiones técnicas están en `plan.md` (DT-1 a DT-21). Las de negocio son las respuestas a P1 a P7.
+Las decisiones técnicas están en `plan.md` (DT-1 a DT-29). Las de negocio son las respuestas a P1 a P7.
 
 ## Preguntas abiertas
 
