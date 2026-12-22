@@ -1,17 +1,21 @@
 import {
   type AlcanceDeReporteDeAsistencia,
   type AlumnoEncontrado,
+  ESTADOS_CLASE_PARTICULAR,
   ESTADOS_MENSUALIDAD,
   NIVELES,
   type NivelNatacion,
   NOMBRE_DIA,
   NOMBRE_NIVEL,
   type RespuestaOpcionesDeAsistencia,
+  TIPOS_DE_EXCEPCION,
+  ultimoDiaDelPeriodo,
 } from '@aquagestion/contratos';
 import { useEffect, useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { CampoSelect, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
 import { BuscadorDeAlumnos } from '../alumnos/BuscadorDeAlumnos';
+import { ETIQUETA_ESTADO as ETIQUETA_ESTADO_CLASE_PARTICULAR } from '../clases-particulares/etiquetas';
 import { ETIQUETA_ESTADO_MENSUALIDAD } from '../mensualidades/etiquetas';
 import { CATALOGO, type ReporteDeAsistencia } from './catalogo';
 import {
@@ -21,7 +25,7 @@ import {
   consultaDeCampos,
   type ConsultaDeReporte,
 } from './consulta';
-import { nombreCompleto } from './formato';
+import { ETIQUETA_DE_TIPO_DE_EXCEPCION, nombreCompleto } from './formato';
 
 /** Del alumno encontrado solo se guarda lo que se muestra y su id: ni el DNI ni nada más (criterio 37). */
 interface AlumnoElegido {
@@ -55,7 +59,7 @@ interface PropiedadesFiltros {
 }
 
 /**
- * El formulario de filtros de R4, R5 y R7 (spec 034, criterios 35, 37 y 38): las fechas, los meses o el mes con sus valores por omisión (criterio 11), los
+ * El formulario de filtros de R4, R5, R7, R10, R11, R13 y R15 (spec 034, criterios 35, 37 y 38): las fechas, los meses o el mes con sus valores por omisión (criterio 11), los
  * filtros de cada reporte con las opciones que dio la API y «Ver reporte». En R5 el alumno se busca con la búsqueda de alumnos que ya existe. Lo escrito se
  * valida con los esquemas del contrato antes de pedir nada.
  */
@@ -74,6 +78,8 @@ export function FiltrosDeAsistencia({
   const soloSusClases = alcance === 'SUS_CLASES';
   const conEntrenadores = !soloSusClases;
   const porMeses = CATALOGO[reporte].porMeses === true;
+  const conFuturo = CATALOGO[reporte].conFuturo === true;
+  const sinPeriodo = CATALOGO[reporte].sinPeriodo === true;
   const tiene = (nombre: keyof CamposDeFiltros) => CAMPOS_POR_REPORTE[reporte].includes(nombre);
   const error = (campo: keyof CamposDeFiltros) => formState.errors[campo]?.message ?? erroresDelServidor[campo];
   const campo = (nombre: keyof CamposDeFiltros) => register(nombre, { onChange: () => clearErrors(nombre) });
@@ -144,12 +150,24 @@ export function FiltrosDeAsistencia({
                 {...campo('hasta')}
               />
             </>
-          ) : (
+          ) : tiene('desde') ? (
             <>
-              <CampoTexto etiqueta="Desde" type="date" max={hoy} error={error('desde')} {...campo('desde')} />
-              <CampoTexto etiqueta="Hasta" type="date" max={hoy} error={error('hasta')} {...campo('hasta')} />
+              <CampoTexto
+                etiqueta="Desde"
+                type="date"
+                max={conFuturo ? ultimoDiaDelPeriodo(hoy) : hoy}
+                error={error('desde')}
+                {...campo('desde')}
+              />
+              <CampoTexto
+                etiqueta="Hasta"
+                type="date"
+                max={conFuturo ? ultimoDiaDelPeriodo(hoy) : hoy}
+                error={error('hasta')}
+                {...campo('hasta')}
+              />
             </>
-          )}
+          ) : null}
 
           {reporte === 'MENSUALIDADES' ? (
             <CampoSelect etiqueta="Estado de la mensualidad" error={error('estado')} {...campo('estado')}>
@@ -157,6 +175,28 @@ export function FiltrosDeAsistencia({
               {ESTADOS_MENSUALIDAD.map((estado) => (
                 <option key={estado} value={estado}>
                   {ETIQUETA_ESTADO_MENSUALIDAD[estado]}
+                </option>
+              ))}
+            </CampoSelect>
+          ) : null}
+
+          {reporte === 'CLASES_PARTICULARES' ? (
+            <CampoSelect etiqueta="Estado de la clase" error={error('estado')} {...campo('estado')}>
+              <option value="">Todos los estados</option>
+              {ESTADOS_CLASE_PARTICULAR.map((estado) => (
+                <option key={estado} value={estado}>
+                  {ETIQUETA_ESTADO_CLASE_PARTICULAR[estado]}
+                </option>
+              ))}
+            </CampoSelect>
+          ) : null}
+
+          {reporte === 'EXCEPCIONES' ? (
+            <CampoSelect etiqueta="Tipo de excepción" error={error('tipo')} {...campo('tipo')}>
+              <option value="">Todos los tipos</option>
+              {TIPOS_DE_EXCEPCION.map((tipo) => (
+                <option key={tipo} value={tipo}>
+                  {ETIQUETA_DE_TIPO_DE_EXCEPCION[tipo]}
                 </option>
               ))}
             </CampoSelect>
@@ -226,7 +266,11 @@ export function FiltrosDeAsistencia({
             ? 'Si dejas el mes vacío, se muestra el mes de hoy.'
             : porMeses
               ? 'Si dejas los meses vacíos, se muestra el mes de hoy. Puedes pedir hasta 12 meses.'
-              : 'Si dejas las fechas vacías, se muestra desde el día 1 del mes hasta hoy. Puedes pedir hasta 12 meses.'}
+              : sinPeriodo
+                ? 'La ocupación es la del mes de hoy, la misma que ves en el inicio.'
+                : conFuturo
+                  ? 'Si dejas las fechas vacías, se muestra el mes de hoy completo. Puedes pedir fechas por venir y hasta 12 meses.'
+                  : 'Si dejas las fechas vacías, se muestra desde el día 1 del mes hasta hoy. Puedes pedir hasta 12 meses.'}
         </p>
         <div className="flex sm:justify-end">
           <button type="submit" className={`${ESTILO_BOTON.primario} max-sm:flex-1`}>

@@ -1,17 +1,26 @@
 import { z } from 'zod';
 import { asistenciaDelMesSchema, mesDeAsistenciaSchema } from './asistencia';
+import { diaDeCalendario, fechaDeDiaDeCalendario, metodoPagoSchema } from './caja';
+import { estadoCierreSchema, motivoCierreSchema } from './cierres';
+import { estadoClaseParticularSchema } from './clases-particulares';
+import { montoDeLecturaSchema } from './dinero';
 import { diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
 import { estadoMensualidadSchema } from './mensualidades';
+import { estadoPagoSchema } from './pagos';
+import { estadoVisibleAgendadaSchema, estadoVisibleRecuperableSchema } from './recuperables';
 import {
   fechaDeReporteSchema,
   mensajeDelRangoDeMeses,
   mensajeDelRangoDeReporte,
   mesDeReporteSchema,
   personaDeReporteSchema,
+  sumarMesesAUnaFecha,
+  ultimoDiaDelPeriodo,
 } from './reportes';
 
 /**
- * Reportes de asistencia y mensualidades (spec 034, entrega 034a: R4 «Asistencia general», R5 «Asistencia por alumno», R7 «Mensualidades», y las opciones de filtro). Los
+ * Reportes de asistencia y operación (spec 034, entrega 034a: R4 «Asistencia general», R5 «Asistencia por alumno», R7 «Mensualidades» y las opciones de filtro; entrega 034b: R10 «Clases
+ * particulares», R11 «Ocupación de aforo», R13 «Excepciones del administrador» y R15 «Cierres y recuperaciones»). Los
  * esquemas son estrictos en todos los niveles: una consulta con un parámetro de más (también `academiaId`), repetido o con forma inválida es un 400 (criterio 4), y una
  * respuesta solo lleva lo que dice la sección «Contrato» (criterio 9): de una persona, nombres y apellidos; nunca el DNI, datos de contacto, médicos ni del apoderado.
  * Los porcentajes y los promedios viajan como texto con un decimal (`"45.0"`): se calculan con `Decimal` en la API, nunca con coma flotante.
@@ -309,3 +318,290 @@ export const respuestaOpcionesDeAsistenciaSchema = z.strictObject({
   planes: z.array(z.strictObject({ id: z.uuid(), nombre: z.string(), activo: z.boolean() })),
 });
 export type RespuestaOpcionesDeAsistencia = z.infer<typeof respuestaOpcionesDeAsistenciaSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 034b · El periodo con futuro acotado (R10 y R15, criterio 11 d)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const MENSAJE_FECHA_MUY_FUTURA_DE_REPORTE = 'La fecha no puede ser posterior a dentro de 12 meses.';
+
+/** El último día del mes de `hoy` (`AAAA-MM-DD`). */
+export function ultimoDiaDelMesDeHoy(hoy: string): string {
+  return fechaDeDiaDeCalendario(diaDeCalendario(sumarMesesAUnaFecha(`${hoy.slice(0, 7)}-01`, 1)) - 1);
+}
+
+/**
+ * El rango de R10 y R15 (criterio 11 d): sin `hasta`, el último día del mes de hoy; sin `desde`, el día 1 del mes de `hasta`. Como `rangoDeReporte`, pero con el futuro
+ * permitido: las clases particulares y los cierres se programan por adelantado. No valida nada: `errorDelRangoConFuturo` lo hace.
+ */
+export function rangoConFuturo(
+  filtro: { readonly desde?: string | undefined; readonly hasta?: string | undefined },
+  hoy: string,
+): { desde: string; hasta: string } {
+  const hasta = filtro.hasta ?? ultimoDiaDelMesDeHoy(hoy);
+  return { desde: filtro.desde ?? `${hasta.slice(0, 7)}-01`, hasta };
+}
+
+/** El primer error del rango de R10 y R15: `hasta` posterior a hoy + 12 meses − 1 día (en `hasta`), o el del rango de 12 meses (en `desde`). `null` si vale. */
+export function errorDelRangoConFuturo(
+  rango: { readonly desde: string; readonly hasta: string },
+  hoy: string,
+): { campo: 'desde' | 'hasta'; mensaje: string } | null {
+  if (rango.hasta > ultimoDiaDelPeriodo(hoy)) return { campo: 'hasta', mensaje: MENSAJE_FECHA_MUY_FUTURA_DE_REPORTE };
+  const mensaje = mensajeDelRangoDeReporte(rango.desde, rango.hasta);
+  return mensaje === null ? null : { campo: 'desde', mensaje };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 034b · Las consultas (estrictas)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** `GET /api/reportes/clases-particulares` (R10, criterios 11 d y 23): el rango (con futuro acotado), el entrenador y el estado de la clase. */
+export const consultaClasesParticularesDeReporteSchema = z
+  .strictObject({
+    desde: fechaDeReporteSchema.optional(),
+    hasta: fechaDeReporteSchema.optional(),
+    entrenadorId: z.uuid('El entrenador no es válido.').optional(),
+    estado: estadoClaseParticularSchema.optional(),
+  })
+  .superRefine(comprobarElRangoDeDias);
+export type ConsultaClasesParticularesDeReporte = z.infer<typeof consultaClasesParticularesDeReporteSchema>;
+
+/**
+ * `GET /api/reportes/ocupacion-aforo` (R11, criterios 11 c y 25): sin periodo (siempre es el mes de hoy) y los filtros de la clase. `mes`, `desde` y `hasta` se declaran para que un valor
+ * suyo sea un 400 que los nombra («R11 no tiene periodo»), y no el error anónimo de un parámetro de más.
+ */
+const MENSAJE_SIN_PERIODO = 'La ocupación de aforo no tiene periodo: siempre es la del mes de hoy.';
+export const consultaOcupacionDeAforoSchema = z.strictObject({
+  claseId: z.uuid('La clase no es válida.').optional(),
+  nivel: nivelNatacionSchema.optional(),
+  horaInicio: horaDeFiltroSchema.optional(),
+  entrenadorId: z.uuid('El entrenador no es válido.').optional(),
+  mes: z.never(MENSAJE_SIN_PERIODO).optional(),
+  desde: z.never(MENSAJE_SIN_PERIODO).optional(),
+  hasta: z.never(MENSAJE_SIN_PERIODO).optional(),
+});
+export type ConsultaOcupacionDeAforo = z.infer<typeof consultaOcupacionDeAforoSchema>;
+
+/** Los cuatro tipos de excepción de R13 (criterio 27). */
+export const TIPOS_DE_EXCEPCION = ['RECUPERABLE', 'RECUPERACION', 'FUERA_HORARIO', 'AJUSTE_MONTO'] as const;
+export const tipoDeExcepcionSchema = z.enum(TIPOS_DE_EXCEPCION);
+export type TipoDeExcepcion = z.infer<typeof tipoDeExcepcionSchema>;
+
+/** `GET /api/reportes/excepciones` (R13, criterios 11 y 27): el rango de días hasta hoy y el tipo. */
+export const consultaExcepcionesSchema = z
+  .strictObject({
+    desde: fechaDeReporteSchema.optional(),
+    hasta: fechaDeReporteSchema.optional(),
+    tipo: tipoDeExcepcionSchema.optional(),
+  })
+  .superRefine(comprobarElRangoDeDias);
+export type ConsultaExcepciones = z.infer<typeof consultaExcepcionesSchema>;
+
+/** `GET /api/reportes/cierres-recuperaciones` (R15, criterios 11 d y 29): el rango, con futuro acotado. */
+export const consultaCierresYRecuperacionesSchema = z
+  .strictObject({
+    desde: fechaDeReporteSchema.optional(),
+    hasta: fechaDeReporteSchema.optional(),
+  })
+  .superRefine(comprobarElRangoDeDias);
+export type ConsultaCierresYRecuperaciones = z.infer<typeof consultaCierresYRecuperacionesSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R10 · Clases particulares
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** El último pago de la clase, como en la 016: solo su método, su estado y su monto (nunca el número de operación ni el comprobante). */
+export const pagoDeClaseParticularDeReporteSchema = z.strictObject({
+  metodo: metodoPagoSchema,
+  estado: estadoPagoSchema,
+  monto: montoDeLecturaSchema,
+});
+
+export const claseParticularDeReporteSchema = z.strictObject({
+  fecha: fechaSchema,
+  horaInicio: horaSchema,
+  horaFin: horaSchema,
+  duracionMinutos: cantidadSchema,
+  alumno: personaDeReporteSchema,
+  entrenador: personaDeReporteSchema,
+  estado: estadoClaseParticularSchema,
+  precio: montoDeLecturaSchema,
+  pago: pagoDeClaseParticularDeReporteSchema.nullable(),
+});
+export type ClaseParticularDeReporte = z.infer<typeof claseParticularDeReporteSchema>;
+
+/**
+ * Las cifras de R10 (criterio 23). `generadas` son todas las del rango (también las canceladas); `autorizadas`, las que llegaron a autorizarse (`AUTORIZADA`, `PAGADA` y
+ * `REALIZADA`, el embudo generadas → autorizadas → cobradas → realizadas); `cobradas`, las `PAGADA` o `REALIZADA`; `realizadas`, las `REALIZADA`; `canceladas`, las `CANCELADA`;
+ * `montoCobrado`, la suma de los pagos confirmados de las cobradas (con `Decimal`).
+ */
+const CIFRAS_DE_CLASES_PARTICULARES = {
+  generadas: cantidadSchema,
+  autorizadas: cantidadSchema,
+  cobradas: cantidadSchema,
+  realizadas: cantidadSchema,
+  canceladas: cantidadSchema,
+  montoCobrado: montoDeLecturaSchema,
+} as const;
+
+export const clasesParticularesPorEntrenadorSchema = z.strictObject({
+  entrenador: personaDeReporteSchema,
+  ...CIFRAS_DE_CLASES_PARTICULARES,
+});
+export type ClasesParticularesPorEntrenador = z.infer<typeof clasesParticularesPorEntrenadorSchema>;
+
+export const totalesDeClasesParticularesSchema = z.strictObject(CIFRAS_DE_CLASES_PARTICULARES);
+export type TotalesDeClasesParticulares = z.infer<typeof totalesDeClasesParticularesSchema>;
+
+const filtrosDeClasesParticularesSchema = z.strictObject({
+  entrenadorId: z.uuid().optional(),
+  estado: estadoClaseParticularSchema.optional(),
+});
+export type FiltrosDeClasesParticulares = z.infer<typeof filtrosDeClasesParticularesSchema>;
+
+export const respuestaClasesParticularesDeReporteSchema = z.strictObject({
+  ...cabeceraDe('CLASES_PARTICULARES', filtrosDeClasesParticularesSchema),
+  clases: z.array(claseParticularDeReporteSchema),
+  porEntrenador: z.array(clasesParticularesPorEntrenadorSchema),
+  totales: totalesDeClasesParticularesSchema,
+});
+export type RespuestaClasesParticularesDeReporte = z.infer<typeof respuestaClasesParticularesDeReporteSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R11 · Ocupación de aforo
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Una clase de la grilla del mes de hoy (criterio 25): `ocupados` = `pagados` + `reservados` + `extras`; `libres` nunca baja de 0. */
+export const ocupacionDeClaseSchema = z.strictObject({
+  clase: claseDeReporteSchema,
+  entrenador: personaDeReporteSchema,
+  aforo: cantidadSchema,
+  pagados: cantidadSchema,
+  reservados: cantidadSchema,
+  extras: cantidadSchema,
+  ocupados: cantidadSchema,
+  libres: cantidadSchema,
+  porcentajeOcupacion: decimalDeUnDigitoSchema,
+});
+export type OcupacionDeClase = z.infer<typeof ocupacionDeClaseSchema>;
+
+export const respuestaOcupacionDeAforoSchema = z.strictObject({
+  ...cabeceraDe('OCUPACION_AFORO', filtrosDeAsistenciaGeneralSchema, mesTextoSchema),
+  clases: z.array(ocupacionDeClaseSchema),
+  totales: z.strictObject({
+    clases: cantidadSchema,
+    aforo: cantidadSchema,
+    ocupados: cantidadSchema,
+    libres: cantidadSchema,
+    porcentajeOcupacion: decimalDeUnDigitoSchema,
+  }),
+});
+export type RespuestaOcupacionDeAforo = z.infer<typeof respuestaOcupacionDeAforoSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R13 · Excepciones del administrador
+// ---------------------------------------------------------------------------------------------------------------------
+
+const baseDeExcepcion = {
+  fecha: fechaSchema,
+  hora: horaSchema,
+  alumno: personaDeReporteSchema,
+  /** Quien la hizo: el administrador o la secretaria. */
+  registradoPor: personaDeReporteSchema,
+  /** El motivo escrito al hacerla, o `null` si ese tipo no lo guarda (la recuperación agendada). */
+  motivo: z.string().nullable(),
+} as const;
+
+/** Una excepción con su `detalle` según el tipo (criterio 27). */
+export const excepcionDeReporteSchema = z.discriminatedUnion('tipo', [
+  z.strictObject({
+    ...baseDeExcepcion,
+    tipo: z.literal('RECUPERABLE'),
+    detalle: z.strictObject({
+      mesOrigen: mesTextoSchema,
+      cantidad: cantidadSchema,
+      usadas: cantidadSchema,
+      fechaLimite: fechaSchema,
+      estado: estadoVisibleRecuperableSchema,
+    }),
+  }),
+  z.strictObject({
+    ...baseDeExcepcion,
+    tipo: z.literal('RECUPERACION'),
+    detalle: z.strictObject({ clase: claseDeReporteSchema, fecha: fechaSchema, estado: estadoVisibleAgendadaSchema }),
+  }),
+  z.strictObject({
+    ...baseDeExcepcion,
+    tipo: z.literal('FUERA_HORARIO'),
+    detalle: z.strictObject({ clase: claseDeReporteSchema, horaLlegada: horaSchema }),
+  }),
+  z.strictObject({
+    ...baseDeExcepcion,
+    tipo: z.literal('AJUSTE_MONTO'),
+    detalle: z.strictObject({
+      mes: mesTextoSchema,
+      plan: z.strictObject({ nombre: z.string() }),
+      montoCalculado: montoDeLecturaSchema,
+      /** El ajuste previo de la misma matrícula, o `null` si es el primero. */
+      montoAnterior: montoDeLecturaSchema.nullable(),
+      montoAjustado: montoDeLecturaSchema,
+    }),
+  }),
+]);
+export type ExcepcionDeReporte = z.infer<typeof excepcionDeReporteSchema>;
+
+const filtrosDeExcepcionesSchema = z.strictObject({ tipo: tipoDeExcepcionSchema.optional() });
+export type FiltrosDeExcepciones = z.infer<typeof filtrosDeExcepcionesSchema>;
+
+export const respuestaExcepcionesSchema = z.strictObject({
+  ...cabeceraDe('EXCEPCIONES', filtrosDeExcepcionesSchema),
+  excepciones: z.array(excepcionDeReporteSchema),
+  totales: z.strictObject({
+    RECUPERABLE: cantidadSchema,
+    RECUPERACION: cantidadSchema,
+    FUERA_HORARIO: cantidadSchema,
+    AJUSTE_MONTO: cantidadSchema,
+  }),
+});
+export type RespuestaExcepciones = z.infer<typeof respuestaExcepcionesSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R15 · Cierres y recuperaciones
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Una clase afectada por un cierre vigente: cuántos alumnos afecta (solo la cantidad, sin nombres) y su recuperación, si la tiene. */
+export const claseAfectadaDeReporteSchema = z.strictObject({
+  clase: claseDeReporteSchema,
+  entrenador: personaDeReporteSchema,
+  alumnosAfectados: cantidadSchema,
+  recuperacion: z.strictObject({ fecha: fechaSchema, horaInicio: horaSchema, horaFin: horaSchema }).nullable(),
+});
+export type ClaseAfectadaDeReporte = z.infer<typeof claseAfectadaDeReporteSchema>;
+
+export const cierreDeReporteDeAsistenciaSchema = z.strictObject({
+  fecha: fechaSchema,
+  todoElDia: z.boolean(),
+  horaInicio: horaSchema.nullable(),
+  horaFin: horaSchema.nullable(),
+  motivo: motivoCierreSchema,
+  detalle: z.string().nullable(),
+  estado: estadoCierreSchema,
+  anulacion: z.strictObject({ en: z.iso.datetime(), motivo: z.string() }).nullable(),
+  /** Las clases afectadas de un cierre vigente; un cierre anulado sale con la lista vacía. */
+  clases: z.array(claseAfectadaDeReporteSchema),
+});
+export type CierreDeReporteDeAsistencia = z.infer<typeof cierreDeReporteDeAsistenciaSchema>;
+
+export const respuestaCierresYRecuperacionesSchema = z.strictObject({
+  ...cabeceraDe('CIERRES_RECUPERACIONES', z.strictObject({})),
+  cierres: z.array(cierreDeReporteDeAsistenciaSchema),
+  totales: z.strictObject({
+    cierres: cantidadSchema,
+    anulados: cantidadSchema,
+    clasesAfectadas: cantidadSchema,
+    conRecuperacion: cantidadSchema,
+    sinRecuperacion: cantidadSchema,
+  }),
+});
+export type RespuestaCierresYRecuperaciones = z.infer<typeof respuestaCierresYRecuperacionesSchema>;

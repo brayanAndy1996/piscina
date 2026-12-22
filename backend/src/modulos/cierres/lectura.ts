@@ -302,6 +302,43 @@ export async function leerClasesAfectadas(
   }));
 }
 
+/** Una clase afectada por un cierre vigente en el reporte R15 (spec 034b, criterio 29): como `ClaseAfectada`, pero con la cantidad de alumnos afectados y no su lista; sin ids de personas. */
+export interface ClaseAfectadaParaReporte {
+  readonly id: string;
+  readonly nivel: ClaseAfectada['nivel'];
+  readonly diaSemana: number;
+  readonly horaInicio: string;
+  readonly horaFin: string;
+  readonly entrenador: { readonly nombres: string; readonly apellidos: string };
+  readonly alumnosAfectados: number;
+  readonly recuperacion: { readonly fecha: string; readonly horaInicio: string; readonly horaFin: string } | null;
+}
+
+/**
+ * Las clases afectadas por un cierre vigente como las ve el reporte R15: las mismas de `leerClasesAfectadas` (y de `GET /api/cierres/{id}`, criterio 30: la misma función y la misma
+ * cuenta de alumnos afectados), pero con `alumnosAfectados` como cantidad y sin los nombres de los alumnos. Una lectura: no bloquea.
+ */
+export async function leerClasesAfectadasParaReporte(
+  tx: TransaccionAcademia,
+  cierre: Cierre,
+  ahora: Date,
+): Promise<ClaseAfectadaParaReporte[]> {
+  const clases = await leerClasesAfectadas(tx, cierre, ahora);
+  return clases.map(({ recuperacion, ...clase }) => ({
+    id: clase.id,
+    nivel: clase.nivel,
+    diaSemana: clase.diaSemana,
+    horaInicio: clase.horaInicio,
+    horaFin: clase.horaFin,
+    entrenador: clase.entrenador,
+    alumnosAfectados: clase.alumnos.length,
+    recuperacion:
+      recuperacion === null || recuperacion === undefined
+        ? null
+        : { fecha: recuperacion.fecha, horaInicio: recuperacion.horaInicio, horaFin: recuperacion.horaFin },
+  }));
+}
+
 /**
  * Las clases particulares afectadas por un cierre vigente (criterio 12): las `CREADA`, `AUTORIZADA` o `PAGADA` de la fecha del cierre cuyo `[inicio, fin)` se cruza con él, por hora de inicio e id. Con la
  * persona y el entrenador por su nombre; sin DNI, ficha médica, apoderado ni contacto.

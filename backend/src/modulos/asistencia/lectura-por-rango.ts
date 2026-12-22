@@ -170,3 +170,71 @@ export async function leerAlumnoParaReporte(
      WHERE academia_id = ${tx.academiaId}::uuid AND id = ${alumnoId}::uuid AND estado <> 'CLIENTE'`;
   return alumno === undefined ? null : (alumno as unknown as AlumnoParaReporte);
 }
+
+/** Una asistencia en otro horario (`FUERA_HORARIO`, 020) para R13 (spec 034b, criterio 27): la clase a la que vino, la persona y cuándo llegó; la autorización (quién y por qué) la lee `auditoria`. */
+export interface AsistenciaEnOtroHorario {
+  readonly id: string;
+  readonly fecha: string;
+  readonly llegadaEn: Date;
+  readonly registradaPor: { readonly nombres: string; readonly apellidos: string };
+  readonly alumno: { readonly nombres: string; readonly apellidos: string };
+  readonly clase: {
+    readonly id: string;
+    readonly nivel: 'BASICO' | 'INTERMEDIO' | 'AVANZADO';
+    readonly diaSemana: DiaSemana;
+    readonly horaInicio: string;
+    readonly horaFin: string;
+  };
+}
+
+interface FilaDeOtroHorario {
+  id: string;
+  fecha: string;
+  llegada_en: Date;
+  alumno_nombres: string;
+  alumno_apellidos: string;
+  registrada_por_nombres: string;
+  registrada_por_apellidos: string;
+  clase_id: string;
+  nivel: AsistenciaEnOtroHorario['clase']['nivel'];
+  dia_semana: number;
+  hora_inicio: string;
+  hora_fin: string;
+}
+
+/**
+ * Las asistencias `FUERA_HORARIO` con `fecha` (la de Lima de la llegada) en `[desde, hasta]`, por instante de llegada e id, como mucho `limite` (quien llama pide una más que su tope): la lectura
+ * de R13 de la 034b (criterios 27 y 28). Sin bloquear, sin DNI, ficha médica ni apoderado; el motivo de la autorización no se lee aquí (vive en `auditoria`, DT-13).
+ */
+export async function leerAsistenciasEnOtroHorario(
+  tx: TransaccionAcademia,
+  rango: { desde: string; hasta: string },
+  limite: number,
+): Promise<AsistenciaEnOtroHorario[]> {
+  const filas = await tx.cliente.$queryRaw<FilaDeOtroHorario[]>`
+    SELECT s.id::text AS id, to_char(s.fecha, 'YYYY-MM-DD') AS fecha, s.llegada_en, a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos,
+           u.nombres AS registrada_por_nombres, u.apellidos AS registrada_por_apellidos, c.id::text AS clase_id, c.nivel::text AS nivel,
+           c.dia_semana::int AS dia_semana, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin
+      FROM asistencias s
+      JOIN clases c ON c.academia_id = s.academia_id AND c.id = s.clase_id
+      JOIN alumnos a ON a.academia_id = s.academia_id AND a.id = s.alumno_id
+      JOIN usuarios u ON u.academia_id = s.academia_id AND u.id = s.registrado_por
+     WHERE s.academia_id = ${tx.academiaId}::uuid AND s.tipo = 'FUERA_HORARIO'::tipo_asistencia
+       AND s.fecha >= ${rango.desde}::date AND s.fecha <= ${rango.hasta}::date
+     ORDER BY s.llegada_en, s.id
+     LIMIT ${limite}::int`;
+  return filas.map((fila) => ({
+    id: fila.id,
+    fecha: fila.fecha,
+    llegadaEn: fila.llegada_en,
+    registradaPor: { nombres: fila.registrada_por_nombres, apellidos: fila.registrada_por_apellidos },
+    alumno: { nombres: fila.alumno_nombres, apellidos: fila.alumno_apellidos },
+    clase: {
+      id: fila.clase_id,
+      nivel: fila.nivel,
+      diaSemana: fila.dia_semana as DiaSemana,
+      horaInicio: fila.hora_inicio,
+      horaFin: fila.hora_fin,
+    },
+  }));
+}

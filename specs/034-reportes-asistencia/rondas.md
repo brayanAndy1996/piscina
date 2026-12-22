@@ -29,6 +29,26 @@ Criterios críticos de 034a: 1 a 9, 17, 20, 22, 32, 33 y 34. De 034b: 1 a 6, 9, 
 Las observaciones de la revisión (d a h) y la del tester (i) no son de esta ronda: quedan como deuda de la 034a en
 `specs/backlog.md`.
 
-## Entrega 034b
+## Entrega 034b · Ronda 1
 
-Sin rondas todavía.
+- **Fecha:** 22/12/2026.
+- **Resultado:** sin fallas críticas ni altas. Una media (M1), que queda como deuda (a) de la 034b en `specs/backlog.md`; una
+  baja (B1), que queda como deuda (b); y una baja plausible (dos consultas por cierre en R15), que queda como deuda (c). No
+  hubo más rondas: la entrega cierra en la ronda 1 (D-31).
+- **Alcance del ataque** (T19; criterios 1 a 6, 9, 26, 32 y 33):
+  - los cuatro reportes, para la secretaria y el entrenador, también con el rol cambiado durante una descarga;
+  - otra academia y RLS;
+  - montos y motivos en los archivos;
+  - ocupación en el borde del mes.
+
+| Falla | Gravedad | Qué pasó | Decisión |
+| --- | --- | --- | --- |
+| M1 | Media | En R15, `alumnosAfectados` da 0 para los cierres de meses ya cerrados, porque sus matrículas pasan a `FINALIZADA` y el conteo solo cuenta las `VIGENTE`. Es coherente con 017 (criterio 30), pero el reporte pierde la cifra. Una clase desactivada después de un cierre también desaparece del reporte. | Deuda (a) de la 034b en `specs/backlog.md`: viene de 017 y de R15. |
+| B1 | Baja | En R13, un registro de auditoría `MATRICULA_MONTO_AJUSTADO` mal formado hace que el reporte responda 500. Solo se alcanza editando la base a mano. El revisor añadió que `reportes-operacion.service.ts:265` llama `matriculaId.toLowerCase()`, que lanza `TypeError` si `entidad_id` es nulo (misma familia). | Deuda (b) de la 034b, junto con ese `toLowerCase`. |
+| — | Baja (plausible) | R15 hace dos consultas por cierre (las de las clases afectadas y las de sus alumnos). No se midió. | Deuda (c) de la 034b. |
+
+Verificado sin falla: con `TZ=Asia/Tokyo`, R11, el dashboard y `GET /api/clases/ocupacion` coinciden en el borde de mes, y el
+dashboard no cambió al pasar a `leerClasesVigentesDelMes`.
+
+Las observaciones de la revisión (d a f) y la del tester (g) no son de esta ronda: quedan como deuda de la 034b en
+`specs/backlog.md`.

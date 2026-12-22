@@ -37,3 +37,5 @@ export {
   vencimientoDeReservaDelMes,
 } from './dominio/reserva';
 export { cuposParaInscripcionNueva } from './cupo-para-nuevos';
+// Desde la 034b: `leerMatriculasAjustadas(tx, ids)` la matrícula (mes, plan, persona y monto calculado) de cada ajuste de monto del reporte R13; sin bloquear.
+export { leerMatriculasAjustadas, type MatriculaAjustada } from './lectura-reportes';

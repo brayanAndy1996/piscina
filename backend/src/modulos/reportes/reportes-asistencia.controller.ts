@@ -15,15 +15,16 @@ import { atenderDescarga } from './exportacion/descarga';
 import { ExportacionService, type FormatoDeArchivo } from './exportacion/exportacion.service';
 
 /**
- * Los reportes de asistencia y mensualidades (spec 034a; HU-30, HU-31, RNF-11, D-42): R4 «Asistencia general» (`asistencia-general`), R5 «Asistencia por alumno»
- * (`asistencia-alumno`), R7 «Mensualidades» (`mensualidades`) y las `opciones-asistencia`, cada uno en JSON y, salvo las opciones, en Excel (`/xlsx`) y PDF (`/pdf`). Todas piden
+ * Los reportes de asistencia y operación (spec 034; HU-30, HU-31, RNF-11, D-42): R4 «Asistencia general» (`asistencia-general`), R5 «Asistencia por alumno»
+ * (`asistencia-alumno`), R7 «Mensualidades» (`mensualidades`) y las `opciones-asistencia` (034a), y R10 `clases-particulares`, R11 `ocupacion-aforo`, R13 `excepciones` y R15
+ * `cierres-recuperaciones` (034b), cada uno en JSON y, salvo las opciones, en Excel (`/xlsx`) y PDF (`/pdf`). Todas piden
  * `VER_REPORTES_ASISTENCIA`; el alcance sale de la celda del rol en la matriz y no de su nombre: `TODO` (administrador y secretaria) ve todo, `SUS_CLASES` (el entrenador) solo R4
- * de sus clases y las opciones, y `PROPIO` (el alumno) y el Superadmin, nada. R7 pide además el permiso de su pantalla de origen (`REGISTRAR_INSCRIPCION_Y_COBRO`). La academia sale
+ * de sus clases y las opciones, y `PROPIO` (el alumno) y el Superadmin, nada. R7, R10, R11, R13 y R15 piden además el permiso de su pantalla de origen (cobro, clases particulares, planes y aforo, ajuste de monto y días de cierre): la secretaria solo lee R4, R5 y R7. La academia sale
  * siempre de la sesión: ninguna ruta la recibe y los esquemas son estrictos.
  *
  * Orden de las comprobaciones: sesión → academia activa → cambio obligatorio → permiso (middleware y guard) → alcance → permiso del dato → parámetros → entrenador propio →
  * lectura (criterio 2). Solo `GET`: `HEAD` y los demás métodos responden 404 (`/reportes` está en `PREFIJOS_SIN_HEAD`). Todas las respuestas, también las de error y las de
- * archivo, llevan `Cache-Control: no-store`. Ningún reporte escribe, audita ni toma bloqueos de filas. La 034b suma R10, R11, R13 y R15 en este mismo controlador.
+ * archivo, llevan `Cache-Control: no-store`. Ningún reporte escribe, audita ni toma bloqueos de filas.
  */
 @Controller('reportes')
 export class ReportesDeAsistenciaController {
@@ -139,6 +140,130 @@ export class ReportesDeAsistenciaController {
     @Res() respuesta: Response,
   ): Promise<void> {
     return this.archivo('MENSUALIDADES', 'pdf', sesion, solicitud, respuesta);
+  }
+
+  /** R10 · Clases particulares: las generadas, cobradas y realizadas del rango, con sus cifras por entrenador; solo el administrador (permiso de las clases particulares). */
+  @Get('clases-particulares')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  clasesParticulares(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+  ): Promise<LecturaDeAsistencia['respuesta']> {
+    return this.json('CLASES_PARTICULARES', sesion, solicitud);
+  }
+
+  @Get('clases-particulares/xlsx')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  clasesParticularesXlsx(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('CLASES_PARTICULARES', 'xlsx', sesion, solicitud, respuesta);
+  }
+
+  @Get('clases-particulares/pdf')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  clasesParticularesPdf(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('CLASES_PARTICULARES', 'pdf', sesion, solicitud, respuesta);
+  }
+
+  /** R11 · Ocupación de aforo: las clases de la grilla del mes de hoy frente a su aforo, sin periodo; solo el administrador (permiso de planes, horarios y aforo). */
+  @Get('ocupacion-aforo')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  ocupacionDeAforo(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+  ): Promise<LecturaDeAsistencia['respuesta']> {
+    return this.json('OCUPACION_AFORO', sesion, solicitud);
+  }
+
+  @Get('ocupacion-aforo/xlsx')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  ocupacionDeAforoXlsx(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('OCUPACION_AFORO', 'xlsx', sesion, solicitud, respuesta);
+  }
+
+  @Get('ocupacion-aforo/pdf')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  ocupacionDeAforoPdf(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('OCUPACION_AFORO', 'pdf', sesion, solicitud, respuesta);
+  }
+
+  /** R13 · Excepciones del administrador: clases recuperables, recuperaciones agendadas, asistencias en otro horario y ajustes de monto; solo el administrador (permiso de ajustar el monto). */
+  @Get('excepciones')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  excepciones(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+  ): Promise<LecturaDeAsistencia['respuesta']> {
+    return this.json('EXCEPCIONES', sesion, solicitud);
+  }
+
+  @Get('excepciones/xlsx')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  excepcionesXlsx(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('EXCEPCIONES', 'xlsx', sesion, solicitud, respuesta);
+  }
+
+  @Get('excepciones/pdf')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  excepcionesPdf(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('EXCEPCIONES', 'pdf', sesion, solicitud, respuesta);
+  }
+
+  /** R15 · Cierres y recuperaciones: los días de cierre con sus clases afectadas y sus recuperaciones; solo el administrador (permiso de los días de cierre). */
+  @Get('cierres-recuperaciones')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  cierresYRecuperaciones(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+  ): Promise<LecturaDeAsistencia['respuesta']> {
+    return this.json('CIERRES_RECUPERACIONES', sesion, solicitud);
+  }
+
+  @Get('cierres-recuperaciones/xlsx')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  cierresYRecuperacionesXlsx(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('CIERRES_RECUPERACIONES', 'xlsx', sesion, solicitud, respuesta);
+  }
+
+  @Get('cierres-recuperaciones/pdf')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  cierresYRecuperacionesPdf(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('CIERRES_RECUPERACIONES', 'pdf', sesion, solicitud, respuesta);
   }
 
   private json(
