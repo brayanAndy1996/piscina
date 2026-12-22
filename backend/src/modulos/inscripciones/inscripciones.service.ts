@@ -39,7 +39,12 @@ import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { cotizarDescuento, type DescuentoLeido, exigirDescuento } from '../descuentos/aplicacion';
-import { type ClaseElegida, cuposParaInscripcionNueva, vencimientoDeReservaDelMes } from '../matriculas';
+import {
+  type ClaseElegida,
+  cuposParaInscripcionNueva,
+  LLAVE_DEL_PLAN,
+  vencimientoDeReservaDelMes,
+} from '../matriculas';
 import { cotizarRenovacion } from '../mensualidades/dominio/cotizacion';
 import {
   inicioInscripcionMesSiguiente,
@@ -86,8 +91,6 @@ const COMPARADOR = new Intl.Collator('es');
 
 /** Las restricciones únicas que, al chocar, se convierten en un 409 después del `ROLLBACK` (por su nombre, nunca por el mensaje). */
 const RESTRICCION_DE_CLAVE = 'solicitudes_inscripcion_academia_id_clave_idempotencia_key';
-/** La llave de la matrícula hacia su plan: choca si el plan se eliminó mientras se registraba la inscripción (037, criterio 7.4). */
-const LLAVE_DEL_PLAN = 'matriculas_academia_id_plan_id_fkey';
 const RESTRICCIONES_DE_DNI: readonly string[] = [
   'alumnos_academia_id_dni_key',
   'solicitudes_inscripcion_alumno_pendiente_key',

@@ -23,7 +23,7 @@ import { cotizarDescuento } from '../descuentos/aplicacion';
 import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
 import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes } from '../inscripciones/lectura';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
-import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
+import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad, LLAVE_DEL_PLAN } from '../matriculas';
 import { descuentoAplicadoDe } from '../pagos';
 import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
 import { UsuariosService } from '../usuarios/usuarios.service';
@@ -72,7 +72,7 @@ export const RESTRICCIONES_DE_CARRERA: readonly string[] = [
  * hacia su plan, que choca si el plan se eliminó mientras se registraba la renovación (037, criterio 7.4).
  */
 export function errorDeRestriccion(error: unknown): Error | null {
-  if (restriccionDeLlaveForaneaViolada(error) === 'matriculas_academia_id_plan_id_fkey') return planNoDisponible();
+  if (restriccionDeLlaveForaneaViolada(error) === LLAVE_DEL_PLAN) return planNoDisponible();
   const restriccion = restriccionDeUnicidadViolada(error);
   if (restriccion === 'matriculas_alumno_mes_ocupa_cupo_key') return mensualidadYaRegistrada();
   if (restriccion === 'pagos_academia_id_clave_idempotencia_key') return claveYaUsada();
