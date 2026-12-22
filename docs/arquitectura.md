@@ -121,8 +121,9 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
 - **Lo que construye la historia 004** (planes y clases de cada academia, D-23; migraciones `<marca>_planes_clases` y
   `<marca>_planes_clases_invariantes`, y los módulos `planes/` y `clases/`):
   - **Tablas `planes` y `clases` con RLS.** Cada fila lleva `academia_id`. Las dos tienen RLS activada y forzada, con
-    políticas de `SELECT`, `INSERT` y `UPDATE` de la forma de 001: solo se ve y se escribe la academia del contexto. No
-    hay política ni privilegio de `DELETE`: los planes y las clases se desactivan (`activo`), no se borran (D8 de 004).
+    políticas de `SELECT`, `INSERT` y `UPDATE` de la forma de 001: solo se ve y se escribe la academia del contexto. Las
+    clases no tienen política ni privilegio de `DELETE`: se desactivan (`activo`), no se borran (D8 de 004). Los planes se
+    desactivan; desde la 037a se borran solo si nunca tuvieron matrículas (ver «Lo que construye la historia 037a»).
   - **Llaves y restricciones.** `UNIQUE (academia_id, id)` en las dos. La llave foránea compuesta
     `clases (academia_id, entrenador_id)` → `usuarios (academia_id, id)` impide que una clase apunte al entrenador de otra
     academia, aunque la API fallara. Que el usuario sea un `ENTRENADOR` `ACTIVO` lo comprueba la API, porque una llave no
@@ -639,7 +640,7 @@ Tabla de claves (valores por defecto y rangos aprobados en DR-1 de 003):
   - **Recomendación pendiente** (criterios 2.8 y 2.10). El cambio directo no la resuelve. Si después se aprueba y el nivel del alumno ya cambió, la 013 responde 409 `NIVEL_DESACTUALIZADO` (criterio 17 de la 013, sin cambio de código). `PaginaCambiosDeNivel.tsx` muestra «El nivel ya cambió a …» y oculta «Aprobar».
   - **Web** (criterio 2.10). `DialogoCambiarNivel.tsx`, con los mensajes de `mensajesCambioDeNivel.ts`, se abre desde `SeccionFicha.tsx` (junto al nivel, en `/panel/alumnos/{id}`) y desde `AccionesDeLaFila.tsx` (el menú «Acciones» de la lista de alumnos, 025a). `ClasesPorDia.tsx` es el selector de clases que comparten «Cambiar horario» y «Cambiar nivel». La lectura va en `frontend/src/modulos/alumnos/api.ts`.
   - **Borrador de la inscripción** (cambio 3; criterios 3.1 a 3.5; DT-4 y DT-5). `frontend/src/modulos/inscripcion/borrador.ts` valida el borrador con zod y define la clave `aquagestion:inscripcion:{nombreCorto}` en `sessionStorage` (nunca `localStorage`), la versión 1, la vigencia de 2 horas y el aviso de recuperación. `useBorrador.ts` guarda con una espera de 500 ms. `PaginaInscripcion.tsx` restaura los campos, el paso y la `claveIdempotencia`; muestra «Borrar datos y empezar de nuevo» mientras hay algo escrito, y borra el borrador con el 201 del envío y con `SOLICITUD_YA_REGISTRADA`. No guarda la foto, los archivos, la cotización, el código de descuento, el token ni los consentimientos. Un borrador con otra versión, JSON roto, otra forma, más de 2 horas o un `guardadoEn` más de 5 minutos en el futuro se borra y se ignora. Si `sessionStorage` no está disponible, el formulario funciona igual, sin borrador.
-  - **Contacto de emergencia opcional** (cambio 4; criterios 4.1 a 4.5; D-41). `fichaMedicaSchema.contactoEmergencia` es `.optional()`, sin `null`. La migración `20261218120100_contacto_emergencia_opcional` deja `contacto_emergencia_nombre` y `contacto_emergencia_telefono` de `fichas_medicas` en `NULL` y agrega el CHECK `fichas_medicas_contacto_completo`, `(contacto_emergencia_nombre IS NULL) = (contacto_emergencia_telefono IS NULL)`: los dos llenos o los dos vacíos. `schema.prisma` tiene `String?`. `inscripciones.service.ts` guarda `NULL` sin contacto, y una inscripción nueva del mismo DNI (D-28) reemplaza la ficha también en eso. `leerFichaMedica` (`backend/src/modulos/alumnos/ficha.ts`) devuelve `null` si las columnas están vacías, y `fichaMedicaVisibleSchema.contactoEmergencia` (`packages/contratos/src/panel-entrenador.ts`) pasa a `{ nombre, telefono } | null`. La ficha del entrenador y la del personal muestran «No registrado» (`DatosMedicos.tsx`). El paso de la ficha se titula «Contacto de emergencia (opcional)» (`PasoFicha.tsx`), y `construirEnvio` (`campos.ts`) omite el objeto si los dos campos están vacíos. El carnet, la bandeja de verificación y la lista de alumnos no muestran el contacto.
+  - **Contacto de emergencia opcional** (cambio 4; criterios 4.1 a 4.5; D-41). `fichaMedicaSchema.contactoEmergencia` es `.optional()`, sin `null`. La migración `20261218120100_contacto_emergencia_opcional` deja `contacto_emergencia_nombre` y `contacto_emergencia_telefono` de `fichas_medicas` en `NULL` y agrega el CHECK `fichas_medicas_contacto_completo`, `(contacto_emergencia_nombre IS NULL) = (contacto_emergencia_telefono IS NULL)`: los dos llenos o los dos vacíos. `schema.prisma` tiene `String?`. `inscripciones.service.ts` guarda `NULL` sin contacto, y una inscripción nueva del mismo DNI (D-28) reemplaza la ficha también en eso. `leerFichaMedica` (`backend/src/modulos/alumnos/ficha.ts`) devuelve `null` si las columnas están vacías, y `fichaMedicaVisibleSchema.contactoEmergencia` (`packages/contratos/src/panel-entrenador.ts`) pasa a `{ nombre, telefono } | null`. La ficha del entrenador y la del personal muestran «No registrado» (`DatosMedicos.tsx`). El paso de la ficha se titula «Contacto de emergencia (opcional)» (`PasoFicha.tsx`), y `construirEnvio` (`campos.ts`) omite el objeto si los dos campos están vacíos. El carnet, la bandeja de verificación y la lista de alumnos no muestran el contacto. Desde la 037a, la API exige el contacto a un menor de edad (ver «Lo que construye la historia 037a»).
   - **Lo que todavía no trae.** La reserva de prioridad de M+1 que queda apartada para un titular que cambió de nivel y ya no puede renovar en esa clase (F1 de la ronda 1, media): `contarReservasDePrioridad` (`backend/src/modulos/matriculas/ocupacion.ts`) no mira el nivel actual del alumno. Queda en la nota de la 029 de `specs/backlog.md`, con las menores del revisor.
 - **Lo que construye la historia 014a** (fotos, consentimiento de imagen y galería; criterios 1 a 33 de `specs/014-multimedia/spec.md`, en la entrega 014a; los videos, la 014b, van en su propia carpeta). Una migración, `20261130120000_multimedia`, que crea los tipos `tipo_multimedia` (`FOTO`) y `estado_multimedia`, la tabla `multimedia` y los cambios de `consentimientos`. El módulo nuevo es `backend/src/modulos/multimedia/` (`multimedia.module.ts`, y `tareas-multimedia.module.ts` para la tarea, registrados en `app.module.ts`; DT-1). Sus controladores son `multimedia.controller.ts` (`/api/multimedia`), `mi-multimedia.controller.ts` (`/api/mi-panel/multimedia`) y `consentimiento-imagen.controller.ts` (`/api/alumnos/{id}/consentimiento-imagen`); sus servicios, `subida`, `borrado`, `consentimiento`, `lectura` y `limpieza`; `archivos-en-dos-pasos.ts`, con los pasos de archivo (DT-18); `dominio/`, con `visibilidad.ts`, `limite.ts` y `limpieza.ts`, y `errores.ts`. Los contratos están en `packages/contratos/src/multimedia.ts`, y la web, en `frontend/src/modulos/multimedia/`. El paquete `e2e/` suma `sharp`, que genera las imágenes de prueba. Sin variables nuevas: `TAREAS_PROGRAMADAS=activas` ya existía desde la 009b.
   - **Tablas, trigger y migración** (criterios 1 y 2; DT-9, DT-19, DT-20 y DT-26). `multimedia` tiene llaves compuestas a `alumnos` y a `usuarios` (`subido_por` y `eliminada_por`), `UNIQUE (academia_id, id)` y los únicos de sus claves del almacén con la academia; no tiene `DELETE`. Las claves del archivo y de la miniatura empiezan con `academias/{academia}/alumnos/{alumno}/multimedia/`. El único de idempotencia excluye las `DESCARTADA`. El trigger `multimedia_estados` (`BEFORE INSERT OR UPDATE`) solo admite los cambios de estado de la subida, el borrado y el descarte, y rechaza un `UPDATE` que no cambia nada. En `consentimientos`, `solicitud_id` admite nulo y hay una columna `registrado_por`, con dos `CHECK`: exactamente uno de los dos orígenes, y solo el tipo `IMAGEN` para recepción. RLS activada y forzada, y privilegios mínimos para la API (`PRIVILEGIOS_APP` y `scripts/lib/rol-app.mjs`).
@@ -2015,6 +2016,53 @@ en las respuestas y en los archivos, y el cuadre de la ocupación con el dashboa
   auditoría mal formada de R13 y su `toLowerCase` (b), las dos consultas por cierre de R15 (c), la clave de React por apellidos
   y nombres (d), el Excel de R11 (e), los nombres que R15 lee y descarta (f) y las pruebas de volumen de la 033 en el entorno
   de la nube (g).
+
+## Lo que construye la historia 037a (lote de ajustes, primera entrega)
+
+Sale de `specs/037-ajustes-inscripcion-y-panel/ajustes.md` (cambios 1, 2, 3, 4, 7 y 8; D-43, puntos 1, 3, 4, 11, 18 y 22) y de
+`rondas.md`. Tiene dos migraciones: `20261222120000_ficha_medica_opcional` y `20261222120100_eliminar_planes`. La ruta crítica
+está en los cambios 4 y 7: los datos médicos y de menores (Ley 29733), la entrada pública de la inscripción y un `DELETE` nuevo
+para el rol de la API, que compite con la inscripción.
+
+- **Ficha médica opcional (cambio 4).** `fichas_medicas.tipo_sangre` admite `NULL`, «no lo indicó». `NO_SABE` («No sé») sigue
+  siendo una respuesta distinta (DT-1). `fichaMedicaSchema.tipoSangre` es opcional, y `null` responde 400. La fila de la ficha se
+  escribe siempre (`inscripciones.service.ts`). `fichaMedicaVisibleSchema.tipoSangre` es `null` si no se indicó, y la ficha del
+  entrenador y la de recepción lo muestran como «No registrado» (`DatosMedicos.tsx`). El nombre del contacto admite 121
+  caracteres, los de un apoderado completo (DT-3).
+- **Contacto del menor (cambio 4).** `validarDatosDeHoy`, con la fecha de Lima, exige `fichaMedica.contactoEmergencia` a una
+  persona menor de edad: 400 `SOLICITUD_INVALIDA`, sin escribir nada. La API no copia los datos del apoderado (DT-2); «Es el
+  apoderado» es de la web, que los envía al enviar la inscripción.
+- **Pasos (cambio 4).** Con un menor, el orden es datos → apoderado → ficha → plan → foto → resumen; con un mayor, no hay
+  apoderado (`pasosDeInscripcion`, en `campos.ts`). «Saltar este paso» vacía la ficha, con confirmación si había algo escrito, y
+  a un menor le marca «Es el apoderado» (DT-4).
+- **Eliminar un plan (cambio 7).** `DELETE /api/planes/{id}`, con `CONFIGURAR_PLANES_HORARIOS_AFORO` (solo el administrador),
+  responde 204 con `no-store`. En una transacción: el actor vigente; el plan con `FOR UPDATE` (404 si no existe, es de otra
+  academia o el id no es UUID); 409 `PLAN_CON_MATRICULAS` si alguna matrícula de cualquier estado lo usa; 409
+  `PLAN_EN_CODIGO_DE_DESCUENTO` si un código lo tiene en `plan_ids`; y si no hay ninguno, el `DELETE` y la auditoría
+  `PLAN_ELIMINADO`. Un rechazo no escribe ni audita (`planes.service.ts`).
+- **Base y permisos (cambio 7).** La migración `20261222120100_eliminar_planes` da a `aquagestion_app` el `DELETE` sobre `planes`,
+  con la política `planes_borrar` de la forma de 001 (`academia_id = app_academia_actual()`). La llave de `matriculas` hacia
+  `planes` sigue `RESTRICT`: es la última garantía de que no quede una matrícula sin plan. `PRIVILEGIOS_APP`
+  (`privilegios-app.ts`) y `scripts/lib/rol-app.mjs` suman `planes|*|DELETE`. `clases` no cambia: sigue sin `DELETE`.
+- **Carrera con la inscripción (cambio 7).** Si el plan se borra mientras se registra una matrícula, la llave responde SQLSTATE
+  `23503` (`matriculas_academia_id_plan_id_fkey`). La inscripción (pública o desde recepción) y la renovación lo traducen después
+  del `ROLLBACK` a 409 `PLAN_NO_DISPONIBLE`, nunca 500 (`restriccionDeLlaveForaneaViolada`, `errorDeEscritura` y
+  `errorDeRestriccion`).
+- **Descargar mis fotos (cambio 8).** Sin cambios en el servidor: la descarga usa `GET /api/mi-panel/multimedia/{id}/archivo`, la
+  ruta de siempre. El ZIP (`mis-fotos.zip`) se arma en el navegador con `fflate`, sin compresión y de tres en tres (DT-8). Sus
+  nombres son `AAAA-MM/foto-AAAA-MM-DD-HHMM.jpg`, en hora de Lima, sin nombres, DNI, autor ni ids. Un 404 salta la foto; cualquier
+  otro error corta la descarga. El botón solo está en «Mis fotos» (`VisorDeFoto.tsx` con `origen="propio"`).
+- **Ingreso y textos (cambios 1, 2 y 3).** El botón «Inscripción» de `PaginaIngresarAcademia.tsx` aparece con la academia cargada
+  y lleva a `/a/{nombreCorto}/inscripcion`. El título del paso de datos es «Datos personales del alumno» (`ETIQUETA_PASO`, que
+  usan el título y el indicador de avance). El resumen trae el comentario del descuento por hermanos, con el teléfono de la
+  academia (`PasoResumen.tsx`).
+- **Pruebas protegidas y ronda adversarial.** Los commits «Pruebas protegidas (037a): …» van antes de la implementación: la ficha
+  opcional, el borrado de planes, los privilegios de `DELETE` y la excepción a «ninguna tabla tiene DELETE» de la 001. La ronda 1
+  del ataque (`rondas.md`) no encontró fallas críticas ni altas. La deuda media o baja está en la nota del lote de
+  `specs/backlog.md`: F1, un código de descuento creado a la vez que se elimina uno de sus planes queda con un id sin plan
+  (`exigirPlanes` lee sin bloquear), y F2, un código con un solo plan no permite quitarlo. La 039 quita los códigos de descuento.
+- **Lo que todavía no trae.** Los cambios 5 y 6 (orden de la confirmación y del seguimiento, WhatsApp y QR de Yape) van en la
+  037b. Un plan con solo una reserva vencida no se puede eliminar: se desactiva (riesgo aceptado).
 
 ## Estructura de carpetas
 

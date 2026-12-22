@@ -1076,7 +1076,7 @@ npm ci</code></pre>
       <p>¿Olvidaste tu contraseña? Pide en recepción que la restablezcan.</p>
       <p>La primera vez, tu contraseña es tu DNI y se te pedirá cambiarla.</p>
     </div>
-    <figcaption>Pantalla de ingreso de la academia. Solo hay dos campos y un botón.</figcaption>
+    <figcaption>Pantalla de ingreso de la academia. Solo hay dos campos y un botón. Debajo, para quien todavía no es alumno, hay un botón «Inscripción».</figcaption>
   </figure>
   <div class="regla"><p>La contraseña inicial es el DNI para que nadie tenga que anotar claves por ti. Por eso el sistema te obliga a cambiarla de inmediato: tu DNI no es un secreto.</p></div>
   <div class="consejo"><p>Si eres apoderado, usas la misma cuenta que tu hijo o hija: su DNI y su contraseña. Verás su panel en solo lectura.</p></div>
@@ -1785,7 +1785,7 @@ npm ci</code></pre>
     <li>Desmarca o marca la casilla <strong>Plan activo</strong>.</li>
     <li>Haz clic en <kbd>Guardar cambios</kbd>.</li>
   </ol>
-  <div class="consejo"><p>Un plan inactivo se conserva, pero no se ofrece en inscripciones nuevas. Si ya no quieres vender un plan, desactívalo en vez de intentar borrarlo: así no pierdes el historial. La casilla «Plan activo» solo aparece al editar, no al crear.</p></div>
+  <div class="consejo"><p>Un plan inactivo se conserva, pero no se ofrece en inscripciones nuevas. Si ya no quieres vender un plan, desactívalo: así no pierdes el historial. Un plan que nunca tuvo alumnos se puede eliminar con el botón <kbd>Eliminar</kbd>; si ya tuvo alumnos, el sistema no lo deja borrar y te ofrece desactivarlo. La casilla «Plan activo» solo aparece al editar, no al crear.</p></div>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Ya hay un plan con ese nombre en tu academia (se comparan sin distinguir mayúsculas).»?</summary><div><p>Ya existe un plan con ese nombre; «Delfín 3 veces» y «DELFÍN 3 VECES» cuentan como el mismo. Cámbialo un poco o edita el plan que ya existe.</p></div></details>
@@ -2111,9 +2111,9 @@ npm ci</code></pre>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Paso</th><th>Cuándo aparece</th><th>Qué se hace</th></tr>
     <tr><td>¿Desde cuándo?</td><td>Solo cuando la academia ofrece dos meses (ver «Inscribirse para el mes siguiente»).</td><td>Elegir si empieza este mes o el siguiente completo.</td></tr>
-    <tr><td>Datos personales</td><td>Siempre.</td><td>Datos de quien va a nadar.</td></tr>
-    <tr><td>Ficha médica</td><td>Siempre.</td><td>Tipo de sangre, salud y contacto de emergencia (opcional).</td></tr>
-    <tr><td>Apoderado</td><td>Solo si la persona es menor de 18 años.</td><td>Datos del padre, madre o apoderado.</td></tr>
+    <tr><td>Datos personales del alumno</td><td>Siempre.</td><td>Datos de quien va a nadar.</td></tr>
+    <tr><td>Ficha médica</td><td>Siempre.</td><td>Tipo de sangre (opcional), salud y contacto de emergencia (opcional; obligatorio para un menor).</td></tr>
+    <tr><td>Apoderado</td><td>Solo si la persona es menor de 18 años. Para un menor va antes de la ficha médica.</td><td>Datos del padre, madre o apoderado.</td></tr>
     <tr><td>Plan y horario</td><td>Siempre.</td><td>Nivel, plan y clases.</td></tr>
     <tr><td>Foto (opcional)</td><td>Siempre.</td><td>Foto del alumno para su carnet; se puede omitir. No es el comprobante de pago.</td></tr>
     <tr><td>Resumen y confirmación</td><td>Siempre.</td><td>Revisar, código de descuento, consentimientos y enviar.</td></tr>
@@ -2129,7 +2129,7 @@ npm ci</code></pre>
   </ul>
   <div class="consejo"><p>En la PC de recepción, usa <kbd>Borrar datos y empezar de nuevo</kbd> al terminar cada inscripción, sobre todo si la siguiente persona va a usar el formulario de inmediato.</p></div>
 
-  <h3>Paso «Datos personales»</h3>
+  <h3>Paso «Datos personales del alumno»</h3>
   <ol class="pasos">
     <li>Escribe <strong>Nombres</strong> y <strong>Apellidos</strong>.</li>
     <li>Escribe el <strong>DNI</strong>: son 8 dígitos exactos. Si empieza con cero, escríbelo igual (por ejemplo <code>01234567</code>).</li>
@@ -2142,7 +2142,7 @@ npm ci</code></pre>
   <figure class="maqueta">
     <div class="maqueta-barra">/a/delfines/inscripcion → Paso 1 de 6</div>
     <div class="maqueta-cuerpo">
-      <h5>Datos personales</h5>
+      <h5>Datos personales del alumno</h5>
       <div class="m-fila">
         <label class="m-campo"><span>Nombres</span><span>Mateo</span></label>
         <label class="m-campo"><span>Apellidos</span><span>Rojas</span></label>
@@ -2163,9 +2163,11 @@ npm ci</code></pre>
 
   <h3>Paso «Ficha médica»</h3>
   <ol class="pasos">
-    <li>Elige el <strong>Tipo de sangre</strong> (A+, A−, B+, B−, AB+, AB−, O+, O− o «No sé»). Es obligatorio.</li>
+    <li>Elige el <strong>Tipo de sangre</strong> (A+, A−, B+, B−, AB+, AB−, O+, O− o «No sé»). Es opcional: si no quieres ponerlo, deja <strong>Sin indicar</strong>. «No sé» es otra respuesta, distinta de no indicarlo.</li>
     <li>Opcionales, en texto libre: <strong>Enfermedades (opcional)</strong>, <strong>Alergias (opcional)</strong>, <strong>Medicamentos (opcional)</strong> y <strong>Seguro de salud (opcional)</strong>. Si no hay nada que informar, déjalos vacíos.</li>
-    <li>En <strong>Contacto de emergencia</strong> (opcional) puedes escribir el <strong>Nombre del contacto</strong> y el <strong>Celular del contacto</strong> (9 dígitos, empieza con 9). Si escribes uno, escribe también el otro; si no tienes a nadie, deja los dos vacíos.</li>
+    <li>En <strong>Contacto de emergencia</strong> (opcional para una persona mayor de edad) puedes escribir el <strong>Nombre del contacto</strong> y el <strong>Celular del contacto</strong> (9 dígitos, empieza con 9). Si escribes uno, escribe también el otro; si no tienes a nadie, deja los dos vacíos.</li>
+    <li>Si la persona es menor de edad, el contacto es obligatorio: marca <strong>Es el apoderado</strong> para usar los datos del apoderado, o escribe otro contacto. Si no hay contacto, el formulario no avanza y dice «Para un menor de edad, el contacto de emergencia es obligatorio. Puedes usar los datos del apoderado.».</li>
+    <li>Si no quieres llenar la ficha, pulsa <strong>Saltar este paso</strong>, junto a <strong>Siguiente</strong>. Si ya escribiste algo, pide confirmar, porque la ficha se vacía.</li>
   </ol>
   <div class="regla"><p>Son datos de salud, así que solo los ve el personal autorizado de la academia. Por eso el formulario lo avisa antes de pedirlos.</p></div>
 
@@ -2175,7 +2177,7 @@ npm ci</code></pre>
     <li>En <strong>Parentesco</strong> elige «Padre», «Madre» u «Otro apoderado».</li>
     <li>Opcional: <strong>Correo del apoderado (opcional)</strong>.</li>
   </ol>
-  <div class="regla"><p>Si la persona es menor, el apoderado es obligatorio y es quien acepta los consentimientos. Su DNI no puede ser igual al de la persona que se inscribe: el formulario avisa «El DNI del apoderado no puede ser igual al de la persona que se inscribe.»</p></div>
+  <div class="regla"><p>Si la persona es menor, el apoderado es obligatorio, va antes de la ficha médica y es quien acepta los consentimientos. Su DNI no puede ser igual al de la persona que se inscribe: el formulario avisa «El DNI del apoderado no puede ser igual al de la persona que se inscribe.»</p></div>
 
   <h3>Paso «Plan y horario»</h3>
   <ol class="pasos">
@@ -3645,7 +3647,7 @@ npm ci</code></pre>
   <div class="tabla-envoltura">
     <table class="tabla">
       <tr><th>Bloque</th><th>Qué muestra</th></tr>
-      <tr><td>Datos médicos</td><td>Alergias, Enfermedades, Medicamentos, Tipo de sangre, Seguro y Contacto de emergencia con su teléfono (o «No registrado», si el alumno no dejó contacto).</td></tr>
+      <tr><td>Datos médicos</td><td>Alergias, Enfermedades, Medicamentos, Tipo de sangre (o «No registrado», si no lo indicó), Seguro y Contacto de emergencia con su teléfono (o «No registrado», si el alumno no dejó contacto).</td></tr>
       <tr><td>Datos personales</td><td>DNI, Fecha de nacimiento, Edad (con «Menor de edad» si corresponde), Teléfono, Correo, Dirección, Grado de estudios, Nivel y Estado.</td></tr>
       <tr><td>Apoderado</td><td>Solo aparece si el alumno tiene apoderado: Nombre, Parentesco, DNI, Teléfono y Correo.</td></tr>
     </table>
@@ -4009,7 +4011,7 @@ npm ci</code></pre>
       <tr><td>Clases recuperables</td><td>Solo aparece si la academia te habilitó clases recuperables: cuántas te quedan, hasta cuándo valen y el motivo. Ver <a href="#recuperables">Clases recuperables</a>.</td></tr>
       <tr><td>Mis recuperaciones</td><td>Solo aparece si tienes recuperaciones agendadas. Llega y marca con tu carnet como en una clase normal.</td></tr>
       <tr><td>Mi progreso</td><td>Tu nivel y la evolución mes a mes. Ver más abajo y <a href="#evaluaciones">Evaluaciones</a>.</td></tr>
-      <tr><td>Mis fotos</td><td>Las fotos de tus clases que subió la academia. Ver <a href="#multimedia">Multimedia</a>.</td></tr>
+      <tr><td>Mis fotos</td><td>Las fotos de tus clases que subió la academia. Puedes descargarlas, una a una o todas en un ZIP. Ver <a href="#multimedia">Multimedia</a>.</td></tr>
       <tr><td>Mi asistencia</td><td>Tu asistencia día por día del mes. Ver más abajo.</td></tr>
     </table>
   </div>
@@ -4274,7 +4276,7 @@ npm ci</code></pre>
     <li>La ficha se abre en <span class="ruta">/panel/mis-alumnos/…</span>. Con <kbd>← Volver a mi horario</kbd> regresas.</li>
     <li>De arriba hacia abajo verás:
       <ul>
-        <li><strong>Datos médicos</strong>, resaltados en color ámbar: <em>Alergias</em>, <em>Enfermedades</em>, <em>Medicamentos</em>, <em>Tipo de sangre</em>, <em>Seguro</em> y <em>Contacto de emergencia</em> (con teléfono; si el alumno no dejó contacto, dice «No registrado»). Lo que no se registró dice «Sin datos registrados». Si no hay ficha, dice «Sin ficha médica registrada. Avisa a recepción.».</li>
+        <li><strong>Datos médicos</strong>, resaltados en color ámbar: <em>Alergias</em>, <em>Enfermedades</em>, <em>Medicamentos</em>, <em>Tipo de sangre</em>, <em>Seguro</em> y <em>Contacto de emergencia</em> (con teléfono; si el alumno no dejó contacto, dice «No registrado»). Lo que no se registró dice «Sin datos registrados», salvo el tipo de sangre, que dice «No registrado». Si no hay ficha, dice «Sin ficha médica registrada. Avisa a recepción.».</li>
         <li>Los datos del alumno: foto (o «Foto pendiente»), edad, <em>Nivel</em> y la insignia <span class="m-estado">Menor de edad</span> si corresponde.</li>
         <li><strong>Apoderado</strong> (solo en menores): nombre, parentesco y teléfono.</li>
         <li><strong>Tus clases con este alumno</strong>: día, hora y nivel.</li>
@@ -4328,7 +4330,7 @@ npm ci</code></pre>
   <div class="para-quien"><span>Quién lo usa:</span>
     <span class="rol admin">Administrador (sube, ve y borra las de todos)</span>
     <span class="rol entrenador">Entrenador (sube, ve y borra las suyas, solo de sus alumnos)</span>
-    <span class="rol alumno">Alumno o apoderado (solo mira sus fotos)</span>
+    <span class="rol alumno">Alumno o apoderado (mira y descarga sus fotos)</span>
     <span class="rol secretaria">Secretaria (registra la autorización de uso de imagen)</span>
   </div>
 

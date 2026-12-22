@@ -105,7 +105,8 @@ Trae:
   caracteres invisibles que se ven iguales); de 1 a 7 veces por semana; de 1 a 31 clases por mes; duración de 15 a 60
   minutos (60 por defecto, informativa); precio con IGV incluido, de S/ 0.01 a S/ 99,999.99 y con hasta dos decimales; días,
   franjas (bloques de 1 hora) y niveles permitidos; vigencia opcional, y activo o inactivo. El estado (Vigente, Programado,
-  Vencido o Inactivo) se calcula con la fecha de Lima. Los planes no se borran: se desactivan.
+  Vencido o Inactivo) se calcula con la fecha de Lima. Los planes se desactivan; desde la 037a, un plan que nunca tuvo
+  alumnos se puede eliminar (ver la 037a más abajo).
 - **Clases y horarios** (`/panel/clases`): la semana en una grilla de 08:00 a 20:00, en bloques de 1 hora (en el celular, un
   día a la vez). Cada clase tiene nivel (Básico, Intermedio o Avanzado), día, bloque, entrenador y aforo de 20 a 50. Un
   entrenador no tiene dos clases en el mismo bloque, y hay como mucho una clase por nivel en cada bloque: la base lo
@@ -125,7 +126,8 @@ Trae:
 
 - **Formulario público** en `/a/{nombreCorto}/inscripcion`, sin sesión, para el celular y para la PC de recepción. Pasos:
   datos personales, ficha médica, apoderado (solo si la persona es menor de 18 años), plan y horario, y resumen con los
-  consentimientos. Solo se ofrecen las clases con cupo del nivel elegido, una por día. El monto es proporcional si entra a
+  consentimientos. Desde la 037a, el apoderado va antes de la ficha, y la ficha médica es opcional (ver la 037a más abajo).
+  Solo se ofrecen las clases con cupo del nivel elegido, una por día. El monto es proporcional si entra a
   mitad de mes, con IGV incluido y redondeado hacia arriba al sol entero.
 - **Reserva del cupo:** al enviar, la solicitud reserva su lugar con un código (`AQ-` y seis caracteres) y un enlace de
   seguimiento. La reserva vence a las 24 horas o al fin del mes en Lima, lo que ocurra primero. Ninguna clase pasa de su
@@ -607,7 +609,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Cambiar nivel:** el administrador y la secretaria cambian el nivel general de un alumno desde su ficha o desde el menú **Acciones** de la lista, con un motivo y auditoría. Si el plan de su mensualidad es para el nivel nuevo, puede cambiar también sus clases de ese mes, con las mismas reglas de cupo que «Cambiar horario». El entrenador no lo ve.
 - **Recomendación obsoleta:** si el nivel del alumno ya cambió, la bandeja de **Cambios de nivel** dice «El nivel ya cambió a…» y no deja aprobar la recomendación; solo se puede rechazar.
 - **Borrador de la inscripción:** lo escrito en el formulario público se conserva si recargas la página, en esa misma pestaña, hasta 2 horas. Se borra al enviar, con **Borrar datos y empezar de nuevo** o al cerrar la pestaña. No guarda la foto, los archivos ni los consentimientos.
-- **Contacto de emergencia opcional:** la inscripción se envía sin él. Si se llena, van juntos el nombre y el celular, y las fichas sin contacto dicen «No registrado».
+- **Contacto de emergencia opcional:** la inscripción se envía sin él, salvo la de un menor de edad desde la 037a (ver la 037a más abajo). Si se llena, van juntos el nombre y el celular, y las fichas sin contacto dicen «No registrado».
 - **Dos migraciones:** `20261218120000_grados_superiores` y `20261218120100_contacto_emergencia_opcional`, sin tablas nuevas. Hace falta `npm ci` y `npm run db:preparar`.
 - **Lo que todavía no trae:** la reserva de prioridad de M+1 que queda apartada para un alumno que cambió de nivel (F1, media). Está en la nota de la 029 de `specs/backlog.md`.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 029» en la guía local.
@@ -755,7 +757,7 @@ ronda del ataque adversarial (sin fallas críticas ni altas), la revisión y las
   nota de la 034a en `specs/backlog.md`.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», con la vista del entrenador al final.
 
-**034b · Reportes de clases particulares, aforo, excepciones y cierres (segunda entrega)** está en revisión (su PR, pendiente).
+**034b · Reportes de clases particulares, aforo, excepciones y cierres (segunda entrega)** está unida a `main` (PR #73).
 Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Las pruebas pasan,
 salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la deuda está en la nota de la 034b en
 `specs/backlog.md`). Trae:
@@ -771,6 +773,16 @@ salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la d
   la 034b en `specs/backlog.md`.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», en el grupo «Asistencia y operación», solo para el
   administrador.
+
+**037a · Lote de ajustes: inscripción, ficha médica, planes y fotos** está implementada, pendiente de unirse a `main`; la 037a se marca ✅ al unirla. Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera entrega del lote 037 (D-38 y D-43); la 037b (orden de la confirmación, WhatsApp y QR de Yape) va después. Trae:
+
+- **Ingreso:** en la página de ingreso de la academia, el botón **Inscripción** para quien todavía no es alumno.
+- **Inscripción:** el paso de datos se llama **Datos personales del alumno**, y el resumen explica el descuento por hermanos con el teléfono de la academia. El tipo de sangre es opcional. Para un menor, el apoderado va antes de la ficha y el contacto de emergencia es obligatorio; la casilla **Es el apoderado** usa sus datos. **Saltar este paso** vacía la ficha.
+- **Planes:** `DELETE /api/planes/{id}` elimina un plan que nunca tuvo alumnos. Si lo tuvo, responde 409 y la web ofrece desactivarlo; si un código de descuento lo usa, responde 409 y pide quitarlo del código. La base lo garantiza con la llave `RESTRICT` de las matrículas.
+- **Fotos:** en **Mis fotos**, **Descargar** baja una foto, y **Descargar todas** baja un ZIP armado en el navegador. El servidor no cambia.
+- **Dos migraciones:** `20261222120000_ficha_medica_opcional` y `20261222120100_eliminar_planes`. Hace falta `npm ci` (hay un paquete nuevo, `fflate`, y el esquema de Prisma cambió) y `npm run db:migrar` (ver la guía). Sin variables nuevas.
+- **Lo que todavía no trae:** la 037b. Un código de descuento que se crea a la vez que se elimina uno de sus planes puede quedar con un id sin plan hasta la 039 (F1 de la ronda 1; ver la nota de la 037 en `specs/backlog.md`).
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 037a» en la guía local.
 
 ## Cómo levantarlo en Windows
 

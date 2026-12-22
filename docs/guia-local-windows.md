@@ -669,7 +669,7 @@ Para probarlo, con `npm run dev` encendido:
 1. El grado nuevo, el contacto opcional y el borrador de la inscripción: sigue «Probar la inscripción pública», pasos 2 y 8 a 11.
 2. El cambio de nivel desde la ficha y desde la lista: sigue «Probar el cambio de nivel».
 3. La recomendación que ya no se puede aprobar: sigue «Probar las evaluaciones», en «Otros casos».
-4. «No registrado»: inscribe a un alumno sin llenar el contacto de emergencia (paso 2 de «Probar la inscripción pública»), cóbrale la inscripción en efectivo (ver «Probar el cobro en efectivo, el ajuste y el ticket») y abre su ficha desde **Alumnos y carnets**. En **Datos médicos**, el contacto de emergencia dice «No registrado».
+4. «No registrado»: inscribe a una persona mayor de edad sin llenar el contacto de emergencia (paso 2 de «Probar la inscripción pública»), cóbrale la inscripción en efectivo (ver «Probar el cobro en efectivo, el ajuste y el ticket») y abre su ficha desde **Alumnos y carnets**. En **Datos médicos**, el contacto de emergencia dice «No registrado».
 
 ## Después de traer la historia 030a
 
@@ -733,6 +733,60 @@ npm run dev
   apertura: todo se ve como antes hasta que abras un mes.
 
 Para probarlo, sigue «Probar la inscripción anticipada».
+
+## Después de traer la historia 037a
+
+La 037a es la primera entrega del lote de ajustes del 21 y 22/12/2026 (037, D-43). Cambia el botón de inscripción del ingreso,
+la ficha médica (opcional, salvo el contacto de un menor), la eliminación de planes y la descarga de «Mis fotos». Tiene dos
+migraciones nuevas: `20261222120000_ficha_medica_opcional` (el tipo de sangre puede quedar vacío) y
+`20261222120100_eliminar_planes` (la API puede borrar planes de su academia).
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:migrar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y porque `frontend/` suma un paquete nuevo, `fflate`, que arma el ZIP de
+  las fotos en el navegador.
+- `npm run db:migrar` aplica las dos migraciones a la base de desarrollo. Las pruebas de integración aplican las migraciones a
+  su propia base al correrse, así que no hace falta más.
+- No hay variables nuevas en el `.env`, y la semilla no cambia.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. **Botón de inscripción.** Abre **http://localhost:5173/a/delfines/ingresar**. Debajo de los dos textos de ayuda hay una
+   línea, «¿Todavía no eres alumno?» y el botón **Inscripción**, que lleva a **http://localhost:5173/a/delfines/inscripcion**.
+   En la dirección de una academia que no existe, la página no muestra el botón.
+2. **Título del paso.** El primer paso de la inscripción se llama **Datos personales del alumno**, en el título y en el
+   indicador de pasos de arriba.
+3. **Comentario de hermanos.** En **Resumen y confirmación**, debajo de **Monto a pagar**, dice «¿Inscribes a hermanos? Para el
+   descuento por hermanos, comunícate con la academia al …» con el teléfono de la academia, o «… acércate a la academia.» si no
+   tiene teléfono. El sistema no calcula ese descuento.
+4. **Ficha médica opcional.** En **Ficha médica**, **Tipo de sangre (opcional)** empieza en **Sin indicar**, y puedes avanzar sin
+   elegirlo; **No sé** es otra respuesta. Para una persona mayor de edad, el contacto de emergencia es opcional. Para un menor
+   (una fecha de nacimiento de menos de 18 años y un DNI que no esté en `delfines`, por ejemplo `30000003`), el orden es
+   **Datos personales del alumno**, **Apoderado** y **Ficha médica**, y el contacto es obligatorio: marca **Es el apoderado**
+   para usar los datos del apoderado, o escribe otro contacto. Sin contacto no avanza, y dice «Para un menor de edad, el contacto
+   de emergencia es obligatorio. Puedes usar los datos del apoderado.». Prueba también **Saltar este paso**, junto a
+   **Siguiente**: si escribiste algo en la ficha, pide confirmar con «Se borrará lo que escribiste en la ficha médica.», y
+   después pasa al paso siguiente con la ficha vacía (a un menor le marca **Es el apoderado**). Con la inscripción cobrada (ver
+   «Probar el cobro en efectivo, el ajuste y el ticket»), su ficha en **Alumnos y carnets** dice «No registrado» en
+   **Tipo de sangre** si no lo indicó, y «No sé» si eligió esa opción.
+5. **Eliminar un plan.** En **Planes**, el plan que creaste en «Probar planes y clases» (**Plan de prueba**, sin alumnos) tiene el
+   botón **Eliminar**. Pide confirmar con «¿Eliminar el plan Plan de prueba? Solo se elimina un plan que nunca tuvo alumnos. No se
+   puede deshacer.», y al confirmar la página dice «Plan «Plan de prueba» eliminado.». Un plan que ya tuvo alumnos responde
+   «Este plan tiene o tuvo alumnos: no se puede eliminar. Desactívalo para que no se ofrezca más.», y ofrece **Desactivar** si
+   está activo. Si un código de descuento lo usa, responde «Quita este plan del código de descuento antes de eliminarlo.».
+6. **Descargar mis fotos.** Entra como Valeria (DNI `20000001`) y abre **Mis fotos**, después de «Probar las fotos». Abre una foto
+   y pulsa **Descargar**: el navegador la guarda como `foto-AAAA-MM-DD-HHMM.jpg`, con la fecha y la hora de Lima. Con al menos una
+   foto, **Descargar todas (n)** arma `mis-fotos.zip` en el navegador: muestra «Preparando 1 de n…», puedes pulsar **Cancelar**, y
+   el ZIP tiene una carpeta por mes (`AAAA-MM`). Si una foto se borró después de cargar la lista, el ZIP la deja fuera y avisa
+   «No se pudo incluir 1 foto(s): puede que las hayan borrado.». Sin fotos no hay botón.
 
 ## Entrar a la plataforma y crear una academia de prueba
 
@@ -950,7 +1004,7 @@ Otras comprobaciones:
 
 - Con una cuenta de secretaria, entrenador o alumno, **Planes** y **Clases y horarios** no aparecen en el menú del
   panel. Si entran a `/panel/planes` o `/panel/clases`, la página dice «No tienes permiso para ver esta página».
-- Los planes y las clases no tienen botón para borrarlos: se desactivan.
+- Las clases no tienen botón para borrarlas: se desactivan. Un plan se desactiva; uno que nunca tuvo alumnos se puede eliminar desde la 037a (ver «Después de traer la historia 037a»).
 - Crea o edita un plan con **Vigente desde** en una fecha futura: aparece como **Programado**. Con **Vigente hasta** en una
   fecha pasada, aparece como **Vencido**.
 - Repetir `npm run db:semilla` no duplica nada ni cambia lo que hayas editado. Los planes de ejemplo se reconocen por su
@@ -1068,13 +1122,15 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
 `npm run dev` encendido, prueba el flujo completo con `delfines`:
 
 1. Abre **http://localhost:5173/a/delfines/inscripcion**. Verás el nombre de la academia, su teléfono y el formulario
-   **Inscripción**, en pasos: **Datos personales**, **Ficha médica**, **Apoderado** (solo si la persona es menor de 18 años),
-   **Plan y horario**, **Foto (opcional)** y **Resumen y confirmación**.
-2. En **Datos personales**, escribe un DNI que no esté en `delfines`, por ejemplo `30000001`, y los nombres, los apellidos,
-   la fecha de nacimiento y el celular. El **Grado de estudios** es opcional, y ahora tiene también **Superior técnico** y
-   **Universidad**, entre «5.° de secundaria» y «No estudia». En **Ficha médica**, elige el tipo de sangre. El **contacto de
-   emergencia** también es opcional: si escribes el nombre, escribe también el celular (y al revés); si no tienes a nadie,
-   deja los dos vacíos. Lo demás es opcional. Pulsa **Siguiente** en cada paso.
+   **Inscripción**, en pasos: **Datos personales del alumno**, **Apoderado** (solo si la persona es menor de 18 años, y va antes
+   de la ficha), **Ficha médica**, **Plan y horario**, **Foto (opcional)** y **Resumen y confirmación**.
+2. En **Datos personales del alumno**, escribe un DNI que no esté en `delfines`, por ejemplo `30000001`, y los nombres, los
+   apellidos, la fecha de nacimiento y el celular. El **Grado de estudios** es opcional, y ahora tiene también **Superior
+   técnico** y **Universidad**, entre «5.° de secundaria» y «No estudia». En **Ficha médica**, el tipo de sangre es opcional:
+   deja **Sin indicar** si no quieres ponerlo («No sé» es otra respuesta). El **contacto de emergencia** también es opcional
+   para una persona mayor de edad: si escribes el nombre, escribe también el celular (y al revés); si no tienes a nadie,
+   deja los dos vacíos. Un menor de edad sí debe tener contacto (ver «Después de traer la historia 037a»). Lo demás es
+   opcional. Pulsa **Siguiente** en cada paso.
 3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Solo verás los planes vigentes de ese nivel, y
    solo las clases con cupo. Elige un plan y una clase por cada día, tantas como indique el plan (en el de 3 veces por
    semana, tres). Pulsa **Siguiente**: la página calcula el monto.
@@ -1773,7 +1829,7 @@ Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie r
 
 3. Entra como Mario (DNI `10000003`), abre **Mi horario**, la clase de los lunes a las 18:00 y el nombre de Valeria. En su ficha, la sección **Fotos** tiene **Subir fotos**: pulsa **Elegir fotos** y elige una o varias imágenes (en el celular puedes usar también **Abrir la cámara**). Después de subir una, aparece «1 de 20 este mes».
 4. Toca la miniatura para verla en grande.
-5. Entra como Valeria (DNI `20000001`), como en "Entrar como usuario de una academia" (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** muestra la foto con «Subida por Mario Castro Vega». Solo se ve: no hay botones de subir ni de borrar.
+5. Entra como Valeria (DNI `20000001`), como en "Entrar como usuario de una academia" (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** muestra la foto con «Subida por Mario Castro Vega». No hay botones de subir ni de borrar; desde la 037a también puede descargarla (ver «Después de traer la historia 037a»).
 
 **Otros casos y retirar**
 

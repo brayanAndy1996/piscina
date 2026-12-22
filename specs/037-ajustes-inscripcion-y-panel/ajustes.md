@@ -5,7 +5,9 @@
 - **Fuente:** D-43 (aprobada, en [`docs/decisiones.md`](../../docs/decisiones.md)), puntos 1, 3, 4, 11 (solo el
   comentario), 12, 18 y 22. Cambia D-41 punto 4 (contacto de emergencia), el tipo de sangre obligatorio de 005 y «el plan no
   se borra, se desactiva» de 004. El sistema no está lanzado: no hay datos que migrar.
-- **Estado:** **aprobado por Bryan el 22/12/2026** (niveles, partición y DT). El código empieza cuando la 034b esté en `main`.
+- **Estado:** **aprobado por Bryan el 22/12/2026** (niveles, partición y DT). La 034b ya está en `main`. **037a: implementada,
+  pendiente de unir** (commits de `dfa39a4` al de cierre; la ronda 1 de [`rondas.md`](rondas.md) no tiene fallas críticas ni
+  altas). La 037b, pendiente.
 - **Entregas (D-38, punto 3: tres cambios C):** **037a** = cambios 1, 2, 3, 4, 7 y 8 (C: 4 y 7, una tanda adversarial);
   **037b** = cambios 5 y 6 (C: 6, otra tanda). Cada una con su revisión y su PR. 037b va después de 037a.
 
@@ -290,14 +292,14 @@ Ninguna. Bryan aprobó P1, P2 y P13 (en [`docs/decisiones.md`](../../docs/decisi
 
 **037a**
 
-1. **test-writer:** los commits de protegidas que cambian (ficha, planes); luego las nuevas de 4.1 a 4.4, 4.9 y 7.1 a 7.4.
-2. **tester:** confirma que las nuevas fallan por la razón esperada.
-3. **backend:** 4.1 a 4.4 (contrato, migración, servicio, lectura de la ficha) y 7.1 a 7.4 (contrato del error, migración,
+1. ✅ **test-writer:** los commits de protegidas que cambian (ficha, planes); luego las nuevas de 4.1 a 4.4, 4.9 y 7.1 a 7.4.
+2. ✅ **tester:** confirma que las nuevas fallan por la razón esperada.
+3. ✅ **backend:** 4.1 a 4.4 (contrato, migración, servicio, lectura de la ficha) y 7.1 a 7.4 (contrato del error, migración,
    `PRIVILEGIOS_APP`, `rol-app.mjs`, servicio, controlador, traducción del 23503, OpenAPI).
-4. **frontend:** 1.1, 2.1, 3.1, 4.4 (`DatosMedicos`), 4.5 a 4.8, 7.5 y 8.1 a 8.4 (`fflate` en `frontend/package.json`),
+4. ✅ **frontend:** 1.1, 2.1, 3.1, 4.4 (`DatosMedicos`), 4.5 a 4.8, 7.5 y 8.1 a 8.4 (`fflate` en `frontend/package.json`),
    con pruebas de componentes; e2e no protegidas del orden del menor.
-5. **adversarial:** una tanda sobre 4 y 7 (`rondas.md`, máximo 3 rondas).
-6. **revisor y tester:** revisión y suite completa una vez. **documentador:** `docs/arquitectura.md`, guía de Windows si
+5. ✅ **adversarial:** una tanda sobre 4 y 7 (`rondas.md`, máximo 3 rondas).
+6. ✅ **revisor y tester:** revisión y suite completa una vez. **documentador:** `docs/arquitectura.md`, guía de Windows si
    hace falta y la nota del lote en `specs/backlog.md` (cuando esté libre).
 
 **037b**
