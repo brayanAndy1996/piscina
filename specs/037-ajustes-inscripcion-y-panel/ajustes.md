@@ -245,7 +245,9 @@ Cada grupo en su commit «Pruebas protegidas (037a|037b): …», antes de la imp
 - **037a · eliminar planes:**
   - `backend/src/infraestructura/prisma/privilegios-app.test.ts`: la lista exacta suma `planes|*|DELETE`, y la prueba de
     las excepciones a «sin DELETE» (línea ~325) suma `planes|*|DELETE`.
-  - `scripts/test/rol-app-ronda3.test.mjs`: las mismas dos listas (excepciones, línea ~251).
+  - `scripts/test/rol-app-ronda3.test.mjs`: la lista exacta.
+  - `backend/test/integracion/aislamiento/rol-app.test.ts` (001): la excepción a «ninguna tabla tiene DELETE» suma `planes`
+    (la encontró el test-writer; misma autorización).
   - `backend/test/integracion/planes-clases/privilegios.test.ts`: `planes` pasa a `DELETE: true` (el `describe.each`
     se separa: `clases` sigue en `false`) y se quita el intento `DELETE` de planes (línea ~97); `TRUNCATE`, el de clases y
     los demás se quedan.

@@ -202,16 +202,17 @@ const alumnoSchema = z.strictObject({
   nivel: nivelNatacionSchema,
 });
 
+/** Todo es opcional (lote 037, cambio 4; D-43): `{}` es válido. Sin `tipoSangre` no se indicó; `NO_SABE` es una respuesta. Que el contacto sea obligatorio para un menor depende de hoy: lo comprueba el servicio. */
 const fichaMedicaSchema = z.strictObject({
-  tipoSangre: z.enum(TIPOS_SANGRE, 'El tipo de sangre no es válido.'),
+  tipoSangre: z.enum(TIPOS_SANGRE, 'El tipo de sangre no es válido.').optional(),
   enfermedades: textoMedicoSchema('Las enfermedades').optional(),
   alergias: textoMedicoSchema('Las alergias').optional(),
   medicamentos: textoMedicoSchema('Los medicamentos').optional(),
   seguro: textoVisibleSchema({ sujeto: 'El seguro', min: 2, max: 100, visibles: 2 }).optional(),
-  /** Opcional (lote 029, cambio 4): si se envía, nombre y celular van juntos; no se acepta `null`. */
+  /** Opcional para un mayor (lote 029, cambio 4): si se envía, nombre y celular van juntos; no se acepta `null`. El nombre admite el de un apoderado completo: 60 + espacio + 60 (037, DT-3). */
   contactoEmergencia: z
     .strictObject({
-      nombre: textoVisibleSchema({ sujeto: 'El nombre del contacto', min: 2, max: 80, visibles: 2 }),
+      nombre: textoVisibleSchema({ sujeto: 'El nombre del contacto', min: 2, max: 121, visibles: 2 }),
       telefono: telefonoCelularSchema,
     })
     .optional(),
