@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterios 7.2 y 7.3; D-43, punto 18): la lista exacta suma `planes` con `DELETE` (un plan sin matrículas se elimina). No se quitó ni se cambió nada más.
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la lista exacta suma el UPDATE de `clases.vigencia_inicio` y `clases.vigencia_fin`. No se quitó ni se cambió nada más.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): la lista exacta de `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`. No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 2 y «Pruebas protegidas anteriores que amplía la 007a»): la lista exacta suma `pagos` (SELECT, INSERT y
@@ -81,6 +82,8 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   // Historia 004, criterio 2: la lista exacta suma los privilegios de `planes` y `clases` (no se quita nada de lo anterior).
   efectivo('planes', null, 'SELECT'),
   efectivo('planes', null, 'INSERT'),
+  // Lote 037a, criterio 7.3 (D-43, 18): un plan sin matrículas se elimina.
+  efectivo('planes', null, 'DELETE'),
   ...[
     'nombre',
     'veces_por_semana',
@@ -317,12 +320,12 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP', () => {
   it('criterio 102: ninguna entrada concede DELETE, TRUNCATE, REFERENCES ni TRIGGER', async () => {
     const { PRIVILEGIOS_APP } = await cargarDeLaApi();
 
-    // Historia 005: la excepción es DELETE sobre `apoderados` (se borra al apoderado de quien vuelve a inscribirse como mayor). Historia 010c (A2): también DELETE sobre `matricula_clases`.
+    // Historia 005: la excepción es DELETE sobre `apoderados` (se borra al apoderado de quien vuelve a inscribirse como mayor). Historia 010c (A2): también DELETE sobre `matricula_clases`. Lote 037a (criterio 7.3): también DELETE sobre `planes`.
     expect(
       PRIVILEGIOS_APP.filter((p) => ['DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'].includes(p.privilegio))
         .map(clave)
         .sort(),
-    ).toEqual(['apoderados|*|DELETE', 'matricula_clases|*|DELETE']);
+    ).toEqual(['apoderados|*|DELETE', 'matricula_clases|*|DELETE', 'planes|*|DELETE']);
   });
 
   it('criterio 102: la lista de la API y la de scripts/lib/rol-app.mjs son iguales', async () => {

@@ -1,4 +1,5 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 7.3; D-43, punto 18): `planes` suma `DELETE` para `aquagestion_app` (se quita el intento de borrar un plan); `clases` sigue sin `DELETE`. No se quitó ni se cambió nada más.
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba } from '../../utilidades/academias';
@@ -40,12 +41,12 @@ const UPDATE_DE_PLANES = [
 const UPDATE_DE_CLASES = ['activo', 'actualizado_en', 'aforo', 'entrenador_id', 'vigencia_fin', 'vigencia_inicio'];
 
 describe.each([
-  ['planes', UPDATE_DE_PLANES],
-  ['clases', UPDATE_DE_CLASES],
-] as const)('criterio 2: privilegios exactos de aquagestion_app sobre %s', (tabla, columnasConUpdate) => {
+  ['planes', UPDATE_DE_PLANES, true],
+  ['clases', UPDATE_DE_CLASES, false],
+] as const)('criterio 2: privilegios exactos de aquagestion_app sobre %s', (tabla, columnasConUpdate, conDelete) => {
   beforeAll(exigirTablasDePlanesYClases);
 
-  it('criterio 2: sobre la tabla tiene exactamente SELECT e INSERT (sin UPDATE de tabla entera, DELETE, TRUNCATE, REFERENCES ni TRIGGER)', async () => {
+  it('criterio 2: sobre la tabla tiene exactamente SELECT e INSERT, y DELETE solo en planes (lote 037a); sin UPDATE de tabla entera, TRUNCATE, REFERENCES ni TRIGGER', async () => {
     const { rows } = await ejecutarComo(
       'propietario',
       `SELECT pg_catalog.has_table_privilege($1::name, $2, 'SELECT') AS "SELECT",
@@ -59,7 +60,15 @@ describe.each([
     );
 
     expect(rows).toEqual([
-      { SELECT: true, INSERT: true, UPDATE: false, DELETE: false, TRUNCATE: false, REFERENCES: false, TRIGGER: false },
+      {
+        SELECT: true,
+        INSERT: true,
+        UPDATE: false,
+        DELETE: conDelete,
+        TRUNCATE: false,
+        REFERENCES: false,
+        TRIGGER: false,
+      },
     ]);
   });
 
@@ -84,7 +93,7 @@ describe.each([
 describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => {
   beforeAll(exigirTablasDePlanesYClases);
 
-  it('criterio 2: no puede cambiar la academia_id, el id ni creado_en de un plan, ni borrarlo (42501)', async () => {
+  it('criterio 2: no puede cambiar la academia_id, el id ni creado_en de un plan, ni vaciar la tabla (42501)', async () => {
     await limpiarBase();
     const A = await crearAcademiaDePrueba();
     const B = await crearAcademiaDePrueba();
@@ -94,7 +103,6 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
       ['academia_id', 'UPDATE planes SET academia_id = $2::uuid WHERE id = $1::uuid', [plan.id, B.id]],
       ['id', 'UPDATE planes SET id = gen_random_uuid() WHERE id = $1::uuid', [plan.id]],
       ['creado_en', 'UPDATE planes SET creado_en = now() WHERE id = $1::uuid', [plan.id]],
-      ['DELETE', 'DELETE FROM planes WHERE id = $1::uuid', [plan.id]],
       ['TRUNCATE', 'TRUNCATE planes', []],
     ];
     for (const [nombre, sql, parametros] of intentos) {
