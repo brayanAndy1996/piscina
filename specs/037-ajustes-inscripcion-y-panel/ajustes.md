@@ -123,7 +123,8 @@ Ruta crítica: pagos (un QR cambiado desvía el dinero), aislamiento entre acade
 6.2. **`PUT /api/configuracion/qr-yape`.** Como los criterios 4 a 11 de 022 (solo `CONFIGURAR_ACADEMIA`; orden de las
      comprobaciones; JPEG o PNG de hasta 5 MB; validación; guardar primero y borrar después; cambios a la vez), con otra
      recodificación (`recodificarQrYape`): PNG sin pérdida, lado mayor de hasta 1600 px sin agrandar, aplanado sobre blanco,
-     sRGB de 8 bits, sin metadatos, solo el primer cuadro y sin bytes después del final. Audita `QR_YAPE_ACTUALIZADO`
+     sin canal alfa, sRGB de 8 bits, con la
+     orientación aplicada y sin metadatos, solo el primer cuadro y sin bytes después del final. Audita `QR_YAPE_ACTUALIZADO`
      (entidad `qr_yape_academia`, id de la academia, actor e IP, `datosAntes: { tieneQr, ancho, alto, sha256 }` y
      `datosDespues` igual con `tieneQr: true`, el SHA-256 del PNG guardado). Responde 200 `{ qrYape: { ancho, alto,
      actualizadoEn } }`, `no-store`. _(crítico)_
@@ -261,9 +262,11 @@ Cada grupo en su commit «Pruebas protegidas (037a|037b): …», antes de la imp
   caso «sin whatsappComprobantes no se muestra nada de WhatsApp» (línea ~167): su academia tiene el teléfono `987654321`,
   un celular. Pasa a dos casos: con teléfono fijo no hay WhatsApp; con celular, el enlace va a ese número.
 
-- **037b · Texto del WhatsApp:** las protegidas de 023b que fijan el botón o el mensaje de hoy, en
-  `EnlaceWhatsApp.test.tsx`, `SeguimientoWhatsApp.test.tsx` y `ConfirmacionDatosDePago.test.tsx`: cambia solo el texto; se
-  quedan las que comprueban que no lleva DNI, enlace, token ni datos de salud.
+- **037b · Texto del WhatsApp:** `EnlaceWhatsApp.test.tsx`, protegida de 023b, fija el botón y el mensaje de hoy:
+  cambia solo el texto y se queda lo que comprueba que no lleva DNI, enlace, token ni datos de salud.
+  `SeguimientoWhatsApp.test.tsx` y `ConfirmacionDatosDePago.test.tsx` no llevan la cabecera de protegidas y cambian igual.
+- **037b · Encontradas por el test-writer (solo suman):** `backend/test/integracion/logo/publica-limite.test.ts` (022, la lista de
+  reglas suma `qr-yape`) y `backend/test/utilidades/sembradores.ts` (001, el sembrador de la tabla nueva).
 
 Revisadas y **sin cambios:** las de 005 que envían un contacto completo (también los menores: la utilidad lo trae),
 `ficha-del-entrenador`, `ficha-del-personal`, `seguimiento`, `carnet-contenido`, `datos-sensibles`, las de 007b y 023b de

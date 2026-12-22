@@ -436,6 +436,15 @@ export {
   type RespuestaLogo,
 } from './logo';
 export {
+  datosDePagoPublicosSchema,
+  QR_YAPE_LADO_GUARDADO,
+  qrYapeSchema,
+  respuestaQrYapeSchema,
+  type DatosDePagoPublicos,
+  type QrYape,
+  type RespuestaQrYape,
+} from './qr-yape';
+export {
   alumnoEncontradoSchema,
   buscarAlumnosSchema,
   carnetSchema,
