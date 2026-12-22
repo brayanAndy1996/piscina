@@ -46,7 +46,7 @@ describe('Borrador: guardar y leer', () => {
       unknown
     >;
     expect(Object.keys(guardado).sort()).toEqual(['campos', 'claveIdempotencia', 'guardadoEn', 'paso', 'version']);
-    expect(guardado['version']).toBe(1);
+    expect(guardado['version']).toBe(2);
     expect(guardado['guardadoEn']).toBe(AHORA);
     expect(guardado['claveIdempotencia']).toBe(CLAVE);
     expect(Object.keys(guardado['campos'] as object).sort()).toEqual([
@@ -87,6 +87,12 @@ describe('Borrador: guardar y leer', () => {
     });
   });
 
+  it('guarda «Es el apoderado» y lo restaura (lote 037, criterio 4.8)', () => {
+    const marcado = escrito();
+    guardar({ ...marcado, fichaMedica: { ...marcado.fichaMedica, contactoEsApoderado: true } });
+    expect(leerBorrador('delfines', AHORA + 1000)?.campos.fichaMedica.contactoEsApoderado).toBe(true);
+  });
+
   it('otra academia no ve el borrador', () => {
     guardar();
     expect(leerBorrador('otra', AHORA)).toBeNull();
@@ -101,9 +107,10 @@ describe('Borrador: guardar y leer', () => {
   });
 
   it('la versión distinta, el JSON roto, otra forma o un campo de otro tipo se borran y se ignoran', () => {
-    const base = { version: 1, guardadoEn: AHORA, claveIdempotencia: CLAVE, paso: 'ficha', campos: escrito() };
+    const base = { version: 2, guardadoEn: AHORA, claveIdempotencia: CLAVE, paso: 'ficha', campos: escrito() };
     const casos: unknown[] = [
-      { ...base, version: 2 },
+      { ...base, version: 1 },
+      { ...base, campos: { ...escrito(), fichaMedica: { ...escrito().fichaMedica, contactoEsApoderado: 'si' } } },
       { ...base, paso: 'inventado' },
       { ...base, campos: { alumno: {} } },
       { ...base, campos: { ...escrito(), alumno: { ...escrito().alumno, dni: 45678912 } } },

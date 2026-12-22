@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
 import { TarjetaCentrada } from '../../componentes/TarjetaCentrada';
@@ -102,6 +102,12 @@ export function PaginaIngresarAcademia() {
       </form>
       <p className="mt-4 text-sm text-pizarra">¿Olvidaste tu contraseña? Pide en recepción que la restablezcan.</p>
       <p className="mt-2 text-sm text-pizarra">La primera vez, tu contraseña es tu DNI y se te pedirá cambiarla.</p>
+      {/* Quien todavía no es alumno entra por aquí a la inscripción en línea (lote 037, criterio 1.1). */}
+      <hr className="mt-5 border-borde-suave" />
+      <p className="mt-4 mb-2 text-center text-noche">¿Todavía no eres alumno?</p>
+      <Link to={`/a/${encodeURIComponent(nombreCorto)}/inscripcion`} className={`${ESTILO_BOTON.secundario} w-full`}>
+        Inscripción
+      </Link>
     </TarjetaCentrada>
   );
 }

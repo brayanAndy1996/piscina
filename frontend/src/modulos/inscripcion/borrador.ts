@@ -19,7 +19,8 @@ import {
  * `SOLICITUD_YA_REGISTRADA` con su código en vez de chocar con su propio DNI. Vence a las 2 horas del último cambio (DT-5).
  */
 
-export const VERSION_DEL_BORRADOR = 1;
+/** La 2 suma `contactoEsApoderado` (lote 037, criterio 4.8): un borrador de la 1 se descarta. */
+export const VERSION_DEL_BORRADOR = 2;
 /** Lo que dura un borrador desde su último cambio. */
 export const VIGENCIA_DEL_BORRADOR_MS = 2 * 60 * 60 * 1000;
 /** La espera antes de guardar, para no escribir en cada tecla. */
@@ -52,6 +53,7 @@ const esquemaDeCampos = z.object({
     medicamentos: texto,
     seguro: texto,
     contactoEmergencia: z.object({ nombre: texto, telefono: texto }),
+    contactoEsApoderado: z.boolean(),
   }),
   apoderado: z.object({
     nombres: texto,

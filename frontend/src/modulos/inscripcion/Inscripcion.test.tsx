@@ -177,7 +177,7 @@ function escribir(etiqueta: string, valor: string) {
 async function abrir() {
   const user = userEvent.setup();
   mostrar('/a/delfines/inscripcion');
-  await screen.findByRole('heading', { name: 'Datos personales' });
+  await screen.findByRole('heading', { name: 'Datos personales del alumno' });
   return user;
 }
 
@@ -196,7 +196,7 @@ async function llenarDatos(user: ReturnType<typeof userEvent.setup>, fecha: stri
 }
 
 async function llenarFicha(user: ReturnType<typeof userEvent.setup>, titulo: string) {
-  await user.selectOptions(screen.getByLabelText('Tipo de sangre'), 'O_POSITIVO');
+  await user.selectOptions(screen.getByLabelText('Tipo de sangre (opcional)'), 'O_POSITIVO');
   escribir('Nombre del contacto', 'Marta Prado');
   escribir('Celular del contacto', '955443322');
   await siguiente(user, titulo);
@@ -208,7 +208,7 @@ async function llenarApoderado(user: ReturnType<typeof userEvent.setup>) {
   escribir('DNI del apoderado', '41234567');
   escribir('Celular del apoderado', '955443322');
   await user.selectOptions(screen.getByLabelText('Parentesco'), 'MADRE');
-  await siguiente(user, 'Plan y horario');
+  await siguiente(user, 'Ficha médica');
 }
 
 async function elegirClase(user: ReturnType<typeof userEvent.setup>, dia: string, horario: RegExp) {
@@ -271,7 +271,7 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     const user = await abrir();
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(screen.getAllByText('Este dato es obligatorio.')).toHaveLength(5);
-    expect(screen.getByRole('heading', { name: 'Datos personales' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Datos personales del alumno' })).toBeInTheDocument();
 
     escribir('Nombres', 'Lucía');
     escribir('Apellidos', 'Prado');
@@ -281,7 +281,7 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(screen.getByText('El DNI debe tener exactamente 8 dígitos.')).toBeInTheDocument();
     expect(screen.getByText('El celular debe tener 9 dígitos y empezar con 9.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Datos personales' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Datos personales del alumno' })).toBeInTheDocument();
   });
 
   it('una fecha de nacimiento futura se rechaza con la fecha de hoy que dio la API', async () => {
@@ -305,17 +305,15 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     await user.click(screen.getByRole('button', { name: 'Atrás' }));
     // Cumple 18 mañana: todavía es menor, aparece el paso del apoderado.
     escribir('Fecha de nacimiento', '2008-11-21');
-    await siguiente(user, 'Ficha médica');
+    await siguiente(user, 'Apoderado');
     expect(screen.getByText('Paso 2 de 6')).toBeInTheDocument();
-    await llenarFicha(user, 'Apoderado');
     expect(screen.getByText(/menor de 18 años/)).toBeInTheDocument();
   });
 
   it('exige los datos del apoderado de un menor y que su DNI no sea el de la persona que se inscribe', async () => {
     servidor();
     const user = await abrir();
-    await llenarDatos(user, '2014-05-10', 'Ficha médica');
-    await llenarFicha(user, 'Apoderado');
+    await llenarDatos(user, '2014-05-10', 'Apoderado');
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(screen.getAllByText('Este dato es obligatorio.').length).toBeGreaterThanOrEqual(4);
     expect(screen.getByText('Elige una opción.')).toBeInTheDocument();
@@ -531,9 +529,9 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
   it('un menor envía los datos del apoderado y ve los textos que acepta el apoderado', async () => {
     const api = servidor();
     const user = await abrir();
-    await llenarDatos(user, '2014-05-10', 'Ficha médica');
-    await llenarFicha(user, 'Apoderado');
+    await llenarDatos(user, '2014-05-10', 'Apoderado');
     await llenarApoderado(user);
+    await llenarFicha(user, 'Plan y horario');
     await elegirPlanDeDos(user);
     await pasarPorLaFotoAlResumen(user);
     expect(screen.getByText(textosConsentimiento(NOMBRE, { menor: true }).DATOS_PERSONALES)).toBeInTheDocument();
@@ -581,7 +579,7 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
     const user = await abrir();
     await llegarAlResumen(user);
     await aceptarYEnviar(user);
-    await screen.findByRole('heading', { name: 'Datos personales' });
+    await screen.findByRole('heading', { name: 'Datos personales del alumno' });
     expect(screen.getByText('El DNI no es válido.')).toBeInTheDocument();
     expect(screen.getByText('Revisa los datos marcados en rojo.')).toBeInTheDocument();
   });
@@ -812,7 +810,7 @@ describe('Formulario de inscripción: academia y errores de carga', () => {
     simularApi({ [GET_ACADEMIA]: () => error('ACADEMIA_NO_ENCONTRADA', 404) });
     mostrar('/a/delfines/inscripcion');
     expect(await screen.findByText(/No encontramos esa academia/)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Datos personales' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Datos personales del alumno' })).not.toBeInTheDocument();
   });
 
   it('una academia suspendida muestra que no está disponible', async () => {
@@ -832,7 +830,7 @@ describe('Formulario de inscripción: academia y errores de carga', () => {
     const user = userEvent.setup();
     mostrar('/a/delfines/inscripcion');
     await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
-    expect(await screen.findByRole('heading', { name: 'Datos personales' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Datos personales del alumno' })).toBeInTheDocument();
   });
 });
 
@@ -841,7 +839,7 @@ describe('Formulario de inscripción: paso de la foto (criterio 43, 005b)', () =
   async function abrirEnLaFoto() {
     const user = userEvent.setup({ applyAccept: false });
     mostrar('/a/delfines/inscripcion');
-    await screen.findByRole('heading', { name: 'Datos personales' });
+    await screen.findByRole('heading', { name: 'Datos personales del alumno' });
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
     await llenarFicha(user, 'Plan y horario');
     await elegirPlanDeDos(user);
@@ -1072,7 +1070,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
   async function elegirMes(user: ReturnType<typeof userEvent.setup>, opcion: RegExp) {
     await user.click(screen.getByLabelText(opcion));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled());
-    await siguiente(user, 'Datos personales');
+    await siguiente(user, 'Datos personales del alumno');
   }
 
   it('el primer paso pregunta ¿Desde cuándo? con las dos opciones y la fecha límite, sin sugerir ninguna (DR-5)', async () => {
@@ -1155,7 +1153,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     await user.click(screen.getByLabelText(/Diciembre completo, desde el 1/));
     await waitFor(() => expect(llamadas(api, GET_OFERTA_DICIEMBRE)).toHaveLength(1));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled());
-    await siguiente(user, 'Datos personales');
+    await siguiente(user, 'Datos personales del alumno');
     // Lo escrito en los datos sigue ahí; el plan y las clases no.
     expect(screen.getByLabelText('Nombres')).toHaveValue('Lucía Fernanda');
     await siguiente(user, 'Ficha médica');
@@ -1178,7 +1176,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     await user.click(screen.getByLabelText(/Diciembre completo, desde el 1/));
     await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled());
-    await siguiente(user, 'Datos personales');
+    await siguiente(user, 'Datos personales del alumno');
   });
 
   it('MES_CAMBIO pide la oferta otra vez aunque no se puedan recargar los meses', async () => {
@@ -1272,17 +1270,17 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     const user = userEvent.setup();
     mostrar('/a/delfines/inscripcion');
     await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
-    expect(await screen.findByRole('heading', { name: 'Datos personales' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Datos personales del alumno' })).toBeInTheDocument();
   });
 });
 
 describe('Formulario de inscripción: contacto de emergencia opcional y grado de estudios (lote 029, criterios 1.3 y 4.5)', () => {
-  it('el contacto se titula «(opcional)» y se puede seguir y enviar sin llenarlo: el envío no lleva contactoEmergencia', async () => {
+  it('de un mayor, el contacto se titula «(opcional)» y se puede seguir y enviar sin llenarlo: el envío no lleva contactoEmergencia', async () => {
     const api = servidor();
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
     expect(screen.getByText('Contacto de emergencia (opcional)')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Tipo de sangre'), 'O_POSITIVO');
+    await user.selectOptions(screen.getByLabelText('Tipo de sangre (opcional)'), 'O_POSITIVO');
     await siguiente(user, 'Plan y horario');
     await elegirPlanDeDos(user);
     await pasarPorLaFotoAlResumen(user);
@@ -1296,7 +1294,7 @@ describe('Formulario de inscripción: contacto de emergencia opcional y grado de
     servidor();
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
-    await user.selectOptions(screen.getByLabelText('Tipo de sangre'), 'O_POSITIVO');
+    await user.selectOptions(screen.getByLabelText('Tipo de sangre (opcional)'), 'O_POSITIVO');
     escribir('Nombre del contacto', 'Marta Prado');
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(await screen.findByText('Completa también el celular del contacto.')).toBeInTheDocument();
@@ -1376,5 +1374,150 @@ describe('Formulario de inscripción con la apertura anticipada (031b, criterio 
     const alerta = await screen.findByRole('alert');
     expect(alerta).toHaveTextContent('Ya no quedan clases este mes con las clases elegidas.');
     expect(alerta).toHaveTextContent('Las inscripciones para enero se abren el 10/12.');
+  });
+});
+
+// --- Lote 037, cambios 2 a 4 --------------------------------------------------------------------------------------------------------
+
+describe('Formulario de inscripción: ficha médica opcional y contacto del menor (037, criterios 4.5 a 4.7)', () => {
+  const MENSAJE_DEL_MENOR =
+    'Para un menor de edad, el contacto de emergencia es obligatorio. Puedes usar los datos del apoderado.';
+  const CASILLA = 'Es el apoderado (Marta Quispe Rojas, 955443322)';
+  const DEL_APODERADO = { nombre: 'Marta Quispe Rojas', telefono: '955443322' };
+
+  async function menorEnLaFicha() {
+    const user = await abrir();
+    await llenarDatos(user, '2014-05-10', 'Apoderado');
+    await llenarApoderado(user);
+    return user;
+  }
+
+  async function enviarDesdeElPlan(user: ReturnType<typeof userEvent.setup>) {
+    await elegirPlanDeDos(user);
+    await pasarPorLaFotoAlResumen(user);
+    await user.click(screen.getByLabelText(/tratamiento de datos personales/));
+    await user.click(screen.getByLabelText(/deslinde de responsabilidad/));
+    await user.click(screen.getByRole('button', { name: 'Enviar inscripción' }));
+    await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
+  }
+
+  it('un menor sin contacto no avanza; con «Es el apoderado» los campos se desactivan y se envían sus datos', async () => {
+    const api = servidor();
+    const user = await menorEnLaFicha();
+    expect(screen.getByText('Contacto de emergencia')).toBeInTheDocument();
+    expect(screen.queryByText('Contacto de emergencia (opcional)')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_DEL_MENOR);
+    expect(screen.getByRole('heading', { name: 'Ficha médica' })).toBeInTheDocument();
+    expect(screen.getByLabelText(CASILLA)).toHaveFocus();
+
+    await user.click(screen.getByLabelText(CASILLA));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre del contacto')).toBeDisabled();
+    expect(screen.getByLabelText('Nombre del contacto')).toHaveValue('Marta Quispe Rojas');
+    expect(screen.getByLabelText('Celular del contacto')).toBeDisabled();
+    expect(screen.getByLabelText('Celular del contacto')).toHaveValue('955443322');
+
+    await siguiente(user, 'Plan y horario');
+    await enviarDesdeElPlan(user);
+    expect(cuerpoDeEnvio(api)['fichaMedica']).toEqual({ contactoEmergencia: DEL_APODERADO });
+  });
+
+  it('al desmarcar la casilla vuelve lo que se había escrito', async () => {
+    servidor();
+    const user = await menorEnLaFicha();
+    escribir('Nombre del contacto', 'Rosa Prado');
+    await user.click(screen.getByLabelText(CASILLA));
+    await user.click(screen.getByLabelText(CASILLA));
+    expect(screen.getByLabelText('Nombre del contacto')).toBeEnabled();
+    expect(screen.getByLabelText('Nombre del contacto')).toHaveValue('Rosa Prado');
+  });
+
+  it('«Saltar este paso» sin nada escrito no pregunta; a un menor le usa el apoderado', async () => {
+    const api = servidor();
+    const user = await menorEnLaFicha();
+    await user.click(screen.getByRole('button', { name: 'Saltar este paso' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Plan y horario' });
+    expect(screen.queryByRole('button', { name: 'Saltar este paso' })).not.toBeInTheDocument();
+    await enviarDesdeElPlan(user);
+    expect(cuerpoDeEnvio(api)['fichaMedica']).toEqual({ contactoEmergencia: DEL_APODERADO });
+  });
+
+  it('con algo escrito pide confirmar: «Cancelar» no borra y al saltar se envía la ficha vacía', async () => {
+    const api = servidor();
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await user.selectOptions(screen.getByLabelText('Tipo de sangre (opcional)'), 'O_POSITIVO');
+    escribir('Alergias (opcional)', 'Penicilina');
+    escribir('Nombre del contacto', 'Marta Prado');
+
+    await user.click(screen.getByRole('button', { name: 'Saltar este paso' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Saltar este paso' });
+    expect(dialogo).toHaveTextContent('Se borrará lo que escribiste en la ficha médica');
+    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByLabelText('Alergias (opcional)')).toHaveValue('Penicilina');
+
+    await user.click(screen.getByRole('button', { name: 'Saltar este paso' }));
+    await user.click(screen.getByRole('button', { name: 'Borrar y saltar' }));
+    await screen.findByRole('heading', { name: 'Plan y horario' });
+    await user.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(screen.getByLabelText('Alergias (opcional)')).toHaveValue('');
+    expect(screen.getByLabelText('Tipo de sangre (opcional)')).toHaveValue('');
+    await siguiente(user, 'Plan y horario');
+    await enviarDesdeElPlan(user);
+    expect(cuerpoDeEnvio(api)['fichaMedica']).toEqual({});
+  });
+
+  it('si deja de ser menor, la casilla se ignora y el contacto vuelve a ser opcional', async () => {
+    const api = servidor();
+    const user = await menorEnLaFicha();
+    await user.click(screen.getByLabelText(CASILLA));
+    await user.click(screen.getByRole('button', { name: 'Atrás' }));
+    await user.click(screen.getByRole('button', { name: 'Atrás' }));
+    escribir('Fecha de nacimiento', '2000-05-10');
+    await siguiente(user, 'Ficha médica');
+    expect(screen.getByText('Contacto de emergencia (opcional)')).toBeInTheDocument();
+    expect(screen.queryByLabelText(CASILLA)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre del contacto')).toHaveValue('');
+    await siguiente(user, 'Plan y horario');
+    await enviarDesdeElPlan(user);
+    expect(cuerpoDeEnvio(api)['fichaMedica']).toEqual({});
+  });
+
+  it('un 400 en fichaMedica.contactoEmergencia se ve en el paso de la ficha', async () => {
+    const mensaje = 'Para una persona menor de edad, el contacto de emergencia es obligatorio; puede ser su apoderado.';
+    servidor({
+      [POST_ENVIO]: () =>
+        error('SOLICITUD_INVALIDA', 400, { errores: [{ campo: 'fichaMedica.contactoEmergencia', mensaje }] }),
+    });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    await aceptarYEnviar(user);
+    await screen.findByRole('heading', { name: 'Ficha médica' });
+    expect(screen.getByText(mensaje)).toBeInTheDocument();
+    expect(screen.getByText('Revisa los datos marcados en rojo.')).toBeInTheDocument();
+  });
+});
+
+describe('Formulario de inscripción: descuento por hermanos (037, criterio 3.1)', () => {
+  const texto = () => screen.getByText(/¿Inscribes a hermanos\?/).textContent;
+
+  it('dice el teléfono de la academia', async () => {
+    servidor();
+    const user = await abrir();
+    await llegarAlResumen(user);
+    expect(texto()).toBe(
+      '¿Inscribes a hermanos? Para el descuento por hermanos, comunícate con la academia al 987654321 o acércate a ella.',
+    );
+  });
+
+  it('sin teléfono, pide acercarse a la academia', async () => {
+    servidor({
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ academia: { nombre: NOMBRE, telefono: null } }) }),
+    });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    expect(texto()).toBe('¿Inscribes a hermanos? Para el descuento por hermanos, acércate a la academia.');
   });
 });

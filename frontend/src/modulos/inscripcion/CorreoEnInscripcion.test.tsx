@@ -51,7 +51,7 @@ beforeEach(() => {
 
 async function abrir() {
   mostrar('/a/delfines/inscripcion');
-  await screen.findByRole('heading', { name: 'Datos personales' });
+  await screen.findByRole('heading', { name: 'Datos personales del alumno' });
 }
 
 describe('con el correo activo (criterio 12)', () => {

@@ -30,6 +30,8 @@ export function PasoDatos({ form }: { form: FormularioInscripcion }) {
           {...fecha}
           onChange={(evento) => {
             void fecha.onChange(evento);
+            // Si deja de ser menor, el contacto de emergencia vuelve a ser opcional (lote 037, criterio 4.7).
+            form.clearErrors('fichaMedica.contactoEmergencia');
             // Quien acepta cambia con la edad (la persona o su apoderado): los consentimientos se vuelven a aceptar.
             form.setValue('consentimientos.datosPersonales', false);
             form.setValue('consentimientos.deslinde', false);

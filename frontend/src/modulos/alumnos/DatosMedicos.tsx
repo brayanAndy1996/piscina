@@ -5,7 +5,14 @@ import { enlaceTelefono } from '../../componentes/Telefono';
 export const TEXTO_SIN_DATOS = 'Sin datos registrados';
 export const TEXTO_SIN_FICHA = 'Sin ficha médica registrada. Avisa a recepción.';
 
-function Dato({ etiqueta, valor, destacado = false }: { etiqueta: string; valor: string | null; destacado?: boolean }) {
+interface PropiedadesDato {
+  etiqueta: string;
+  valor: string | null;
+  destacado?: boolean;
+  sinDato?: string;
+}
+
+function Dato({ etiqueta, valor, destacado = false, sinDato = TEXTO_SIN_DATOS }: PropiedadesDato) {
   // Un valor vacío o solo con espacios o caracteres invisibles cuenta como «sin datos» (misma regla que `tieneAvisoMedico`).
   const hayValor = tieneTextoVisible(valor);
   return (
@@ -16,7 +23,7 @@ function Dato({ etiqueta, valor, destacado = false }: { etiqueta: string; valor:
           !hayValor ? 'text-pizarra' : destacado ? 'text-lg font-bold text-noche' : 'text-noche'
         }`}
       >
-        {hayValor ? valor : TEXTO_SIN_DATOS}
+        {hayValor ? valor : sinDato}
       </dd>
     </div>
   );
@@ -24,7 +31,7 @@ function Dato({ etiqueta, valor, destacado = false }: { etiqueta: string; valor:
 
 /**
  * Los datos médicos de un alumno, destacados arriba de la ficha (RN-21, DR-1 y DR-6 de 012): alergias, enfermedades y medicamentos (o «Sin datos
- * registrados»), el tipo de sangre, el seguro y el contacto de emergencia con su teléfono para llamar. La comparten la ficha del entrenador y la
+ * registrados»), el tipo de sangre (o «No registrado»), el seguro y el contacto de emergencia con su teléfono para llamar. La comparten la ficha del entrenador y la
  * de recepción (DT-17). Solo muestra: sin campos ni acciones de edición.
  */
 export function DatosMedicos({ ficha }: { ficha: FichaMedicaVisible | null }) {
@@ -47,7 +54,12 @@ export function DatosMedicos({ ficha }: { ficha: FichaMedicaVisible | null }) {
             <Dato etiqueta="Medicamentos" valor={ficha.medicamentos} destacado />
           </dl>
           <dl className="grid gap-3 sm:grid-cols-2">
-            <Dato etiqueta="Tipo de sangre" valor={NOMBRE_TIPO_SANGRE[ficha.tipoSangre]} />
+            {/* `null`: no lo indicó; «No sé» es una respuesta (lote 037, criterio 4.4 y DT-1). */}
+            <Dato
+              etiqueta="Tipo de sangre"
+              valor={ficha.tipoSangre === null ? null : NOMBRE_TIPO_SANGRE[ficha.tipoSangre]}
+              sinDato="No registrado"
+            />
             <Dato etiqueta="Seguro" valor={ficha.seguro} />
             <div className="min-w-0 sm:col-span-2">
               <dt className="text-etiqueta font-semibold text-atencion">Contacto de emergencia</dt>

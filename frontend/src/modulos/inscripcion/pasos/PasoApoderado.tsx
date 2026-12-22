@@ -2,7 +2,7 @@ import { NOMBRE_PARENTESCO, PARENTESCOS } from '@aquagestion/contratos';
 import { CampoSelect, CampoTexto } from '../../../componentes/ui';
 import { type FormularioInscripcion, propiedadesDe } from './comun';
 
-/** Paso 3, solo si la persona es menor de 18 años en la fecha de Lima: los datos de su padre, madre o apoderado (RN-20). */
+/** Antes de la ficha médica y solo si la persona es menor de 18 años en la fecha de Lima: los datos de su padre, madre o apoderado (RN-20). */
 export function PasoApoderado({ form }: { form: FormularioInscripcion }) {
   return (
     <div className="space-y-4">

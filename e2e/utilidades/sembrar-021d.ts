@@ -142,7 +142,7 @@ export type PasoDeInscripcion = 'mes' | 'datos' | 'ficha' | 'apoderado' | 'plan'
 /** El título (`h2`) de cada paso, como lo escribe la web. */
 export const TITULO_DEL_PASO: Readonly<Record<PasoDeInscripcion, string>> = {
   mes: '¿Desde cuándo?',
-  datos: 'Datos personales',
+  datos: 'Datos personales del alumno',
   ficha: 'Ficha médica',
   apoderado: 'Apoderado',
   plan: 'Plan y horario',
@@ -239,8 +239,8 @@ export function pasosDelRecorrido(conMes: boolean, menor: boolean): PasoDeInscri
   return [
     ...(conMes ? (['mes'] as const) : []),
     'datos',
-    'ficha',
     ...(menor ? (['apoderado'] as const) : []),
+    'ficha',
     'plan',
     'foto',
     'resumen',

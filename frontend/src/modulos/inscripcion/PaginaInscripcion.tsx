@@ -16,7 +16,7 @@ import { Link, useParams } from 'react-router';
 import { ErrorDeApi, esErrorDeApi } from '../../api/cliente';
 import { MarcoPublico } from '../../componentes/MarcoPublico';
 import { frasePorTelefono } from '../../componentes/Telefono';
-import { Alerta, Aviso, BarraDeAcciones, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
+import { Alerta, Aviso, BarraDeAcciones, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Modal } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearDiaYMes, formatearMes, mesSiguiente, nombreDelMes } from '../../lib/fechas';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
@@ -31,6 +31,8 @@ import {
   erroresDeEsquema,
   ETIQUETA_PASO,
   esMenor,
+  fichaSaltada,
+  hayAlgoEnLaFicha,
   nuevaClaveDeEnvio,
   type Paso,
   pasoDeCampo,
@@ -58,7 +60,7 @@ import { mensajeDeError } from './pasos/comun';
 
 /**
  * `/a/{nombreCorto}/inscripcion`: el formulario público de inscripción (HU-01, HU-02; criterio 43 de 005), sin sesión, para el celular y
- * para la PC de recepción. Guía por pasos: datos personales, ficha médica, apoderado (solo si es menor), nivel, plan y clases, la
+ * para la PC de recepción. Guía por pasos: datos personales, apoderado (solo si es menor), ficha médica (se puede saltar), nivel, plan y clases, la
  * foto opcional (que se sube aparte, después del 201) y el resumen con la cotización y los consentimientos. Si la academia está en la ventana
  * de renovación, el primer paso pregunta desde cuándo empieza la persona: este mes o el siguiente completo (010d, criterio 17). Es el mismo
  * formulario para el cliente y para la secretaria que inscribe desde «Nueva inscripción» (DR-3).
@@ -157,6 +159,8 @@ function Asistente({
   const [error, setError] = useState<DetalleDeError | null>(null);
   // Tras un cambio de monto o de mes, enviar de nuevo pide una confirmación explícita (criterio 43).
   const [pideConfirmar, setPideConfirmar] = useState(false);
+  // «Saltar este paso» con algo escrito en la ficha médica pide confirmar (lote 037, criterio 4.7).
+  const [confirmaSalto, setConfirmaSalto] = useState(false);
   const [textosNuevos, setTextosNuevos] = useState<{
     menor: boolean;
     version: string;
@@ -611,8 +615,11 @@ function Asistente({
     const errores = validarPaso(paso, getValues(), { hoy, plan, mesesOfrecidos });
     if (Object.keys(errores).length > 0) {
       marcarErrores(errores);
+      // El error del contacto de un menor es del grupo, no de un campo: el foco va a la casilla que lo resuelve.
+      if (errores['fichaMedica.contactoEmergencia']) form.setFocus('fichaMedica.contactoEsApoderado');
       return;
     }
+    if (paso === 'ficha') form.clearErrors('fichaMedica');
     if (paso === 'plan') {
       setPideConfirmar(false);
       setErrorCodigo(null);
@@ -625,6 +632,25 @@ function Asistente({
     }
     const siguiente = pasos[indice + 1];
     if (siguiente) irA(siguiente);
+  };
+
+  /** Deja la ficha vacía (a un menor, con «Es el apoderado») y pasa al paso siguiente (criterio 4.7, DT-4). */
+  const saltarFicha = () => {
+    setConfirmaSalto(false);
+    setValue('fichaMedica', fichaSaltada(menor), { shouldDirty: true });
+    form.clearErrors('fichaMedica');
+    const errores = validarPaso('ficha', getValues(), { hoy, plan });
+    if (Object.keys(errores).length > 0) {
+      marcarErrores(errores);
+      return;
+    }
+    const siguiente = pasos[indice + 1];
+    if (siguiente) irA(siguiente);
+  };
+
+  const pedirSalto = () => {
+    if (hayAlgoEnLaFicha(getValues('fichaMedica'))) setConfirmaSalto(true);
+    else saltarFicha();
   };
 
   const alEnviarForm = (evento: FormEvent) => {
@@ -720,7 +746,7 @@ function Asistente({
           ) : null}
           {paso === 'ficha' ? (
             <div className="animate-entrar">
-              <PasoFicha form={form} />
+              <PasoFicha form={form} menor={menor} />
             </div>
           ) : null}
           {paso === 'apoderado' ? (
@@ -759,6 +785,7 @@ function Asistente({
                 }}
                 menor={menor}
                 textos={textosVigentes.textos}
+                telefono={telefonoAcademia}
               />
             </div>
           ) : null}
@@ -815,15 +842,40 @@ function Asistente({
           ) : (
             <span className="max-sm:hidden" />
           )}
+          {paso === 'ficha' ? (
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={pedirSalto}
+              className={`${ESTILO_BOTON.secundario} max-sm:flex-[2] max-sm:px-2 sm:ml-auto`}
+            >
+              Saltar este paso
+            </button>
+          ) : null}
           <button
             type="submit"
             disabled={ocupado || (esperandoOferta && !consultaOferta.isError)}
-            className={`${ESTILO_BOTON.primario} max-sm:flex-1`}
+            // En el paso de la ficha hay tres botones: en el celular, el principal va solo en su fila.
+            className={`${ESTILO_BOTON.primario} ${paso === 'ficha' ? 'max-sm:basis-full' : 'max-sm:flex-1'}`}
           >
             {etiquetaBoton}
           </button>
         </BarraDeAcciones>
       </form>
+
+      {confirmaSalto ? (
+        <Modal titulo="Saltar este paso" alCerrar={() => setConfirmaSalto(false)}>
+          <p className="mt-3 text-noche">Se borrará lo que escribiste en la ficha médica.</p>
+          <div className="mt-4 flex flex-wrap justify-end gap-3">
+            <button type="button" onClick={() => setConfirmaSalto(false)} className={ESTILO_BOTON.secundario}>
+              Cancelar
+            </button>
+            <button type="button" onClick={saltarFicha} className={ESTILO_BOTON.primario}>
+              Borrar y saltar
+            </button>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }

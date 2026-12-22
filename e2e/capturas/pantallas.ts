@@ -326,7 +326,7 @@ type PasoDeInscripcion = 'mes' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'fot
 /** El título (`h2`) de cada paso, como lo escribe la web. */
 const TITULO_DEL_PASO: Readonly<Record<PasoDeInscripcion, string>> = {
   mes: '¿Desde cuándo?',
-  datos: 'Datos personales',
+  datos: 'Datos personales del alumno',
   ficha: 'Ficha médica',
   apoderado: 'Apoderado',
   plan: 'Plan y horario',
@@ -457,8 +457,8 @@ async function recorrerLaInscripcion(
   const pasos: PasoDeInscripcion[] = [
     ...(conMes ? (['mes'] as const) : []),
     'datos',
-    'ficha',
     ...(menor ? (['apoderado'] as const) : []),
+    'ficha',
     'plan',
     'foto',
     'resumen',
