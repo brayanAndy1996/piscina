@@ -755,7 +755,7 @@ ronda del ataque adversarial (sin fallas críticas ni altas), la revisión y las
   nota de la 034a en `specs/backlog.md`.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», con la vista del entrenador al final.
 
-**034b · Reportes de clases particulares, aforo, excepciones y cierres (segunda entrega)** está en revisión (su PR, pendiente).
+**034b · Reportes de clases particulares, aforo, excepciones y cierres (segunda entrega)** está unida a `main` (PR #73).
 Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Las pruebas pasan,
 salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la deuda está en la nota de la 034b en
 `specs/backlog.md`). Trae:

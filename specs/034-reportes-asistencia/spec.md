@@ -19,7 +19,7 @@
   reportes); **034b**, R10, R11, R13 y R15 (criterios 23 a 30, y 1 a 6, 9, 11 a 14 y 31 a 40 para esos cuatro). Cada entrega
   tiene su PR y hasta 3 rondas de ataque.
 - **Estado:** aprobada (21/12/2026). Bryan aprobó las dos entregas (034a y 034b) y las propuestas de P1 a P7. **034a**
-  unida a `main` (PR #72). **034b** implementada, revisada y probada, pendiente de unir (ronda 1 del ataque sin fallas
+  unida a `main` (PR #72). **034b** implementada, revisada y probada, unida a `main` (PR #73) (ronda 1 del ataque sin fallas
   críticas ni altas: `rondas.md`). La suite está en verde salvo tres pruebas de volumen de la 033 que responden 500 en el
   contenedor de la nube (deuda (g) de la 034b en `specs/backlog.md`).
 
