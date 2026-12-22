@@ -194,6 +194,26 @@ async function aplicar(usuario: ReturnType<typeof userEvent.setup>, dialogo: HTM
   await usuario.click(within(dialogo).getByRole('button', { name: 'Aplicar' }));
 }
 
+// Lote 037b, criterio 6.10: el QR en la renovación se pide solo al elegir Yape.
+describe('«Renovar»: «Mostrar QR de Yape» (037b)', () => {
+  it('no lo pide en efectivo; al elegir Yape lo pide una vez y lo ofrece', async () => {
+    const api = servidor();
+    const simulado = vi.fn((url: string, opciones?: RequestInit) => {
+      if (url !== '/api/qr-yape') return api(url, opciones);
+      return Promise.resolve(new Response('png', { status: 200, headers: { 'Content-Type': 'image/png' } }));
+    });
+    vi.stubGlobal('fetch', simulado);
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    const pedidos = () => simulado.mock.calls.filter(([url]) => url === '/api/qr-yape');
+    expect(pedidos()).toHaveLength(0);
+
+    await usuario.selectOptions(within(dialogo).getByLabelText('Método de pago'), 'YAPE');
+    expect(await within(dialogo).findByRole('button', { name: 'Mostrar QR de Yape' })).toBeInTheDocument();
+    expect(pedidos()).toHaveLength(1);
+  });
+});
+
 describe('«Renovar» con código de descuento (criterios 24 y 35)', () => {
   it('ofrece el campo del código con «Aplicar» una vez elegido el plan y el horario, sin mandar nada si no se usa', async () => {
     const api = servidor({

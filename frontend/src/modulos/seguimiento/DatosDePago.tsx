@@ -61,7 +61,8 @@ export function DatosDePago({
 }) {
   if (!datos || !hayDatosDePago(datos, qr)) return null;
   return (
-    <div className="grid items-start gap-3 sm:grid-cols-2">
+    // Con QR, una sola columna: a media anchura el código queda chico para escanearlo desde otra pantalla.
+    <div className={`grid items-start gap-3 ${qr && qr.imagen.estado !== 'error' ? '' : 'sm:grid-cols-2'}`}>
       {hayYape(datos, qr) ? (
         <section aria-label="Datos para pagar con Yape" className="hundido min-w-0 space-y-3 p-3">
           <Titulo className="titulo-tarjeta">Yape</Titulo>

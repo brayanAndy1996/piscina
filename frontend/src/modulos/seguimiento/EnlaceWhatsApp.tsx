@@ -61,7 +61,7 @@ export function BloqueWhatsApp({
         href={enlaceDeWhatsApp(celular, mensaje)}
         target="_blank"
         rel="noopener noreferrer"
-        className={`${ESTILO_BOTON.secundario} w-full text-center sm:w-auto`}
+        className={`${ESTILO_BOTON.secundario} w-full py-2 text-center sm:w-auto`}
       >
         Escribir por WhatsApp al {celular}
         <span className="sr-only"> (se abre en otra pestaña)</span>
