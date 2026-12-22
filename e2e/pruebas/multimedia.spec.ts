@@ -162,7 +162,10 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos sin meta
   await expect(misFotos.getByText(`Subida por ${nombreDelEntrenador}`)).toHaveCount(2);
   await imagenesCargadas(misFotos, 2);
   await expect(misFotos).not.toContainText('Para que el entrenador pueda subir fotos');
-  await expect(misFotos.locator('input, textarea, select, button:not([aria-label^="Ver la foto"])')).toHaveCount(0);
+  // Solo lectura: los únicos botones son los de ver cada foto y el de descargarlas (D-43, 22).
+  await expect(misFotos.locator('input, textarea, select, button:not([aria-label^="Ver la foto"])')).toHaveText([
+    'Descargar todas (2)',
+  ]);
   await expect(alumnaWeb.getByRole('main').locator('input, textarea')).toHaveCount(0);
   await verificarSinDesplazamientoHorizontal(alumnaWeb);
   await misFotos
