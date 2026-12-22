@@ -2,7 +2,7 @@
 
 - **Historias y requerimientos:** HU-01, HU-05, HU-06, RN-01, RN-02, RN-03, RN-05, RN-20 a RN-22, RNF-05, RNF-06, RNF-12 y sección 2.1;
   D-07, D-10, D-14, D-23, D-28, D-29, D-31, D-32, D-35, D-41, D-42 (punto 6) y **D-43, puntos 14 y 4**.
-- **Fuente:** [`decision-d43.md`](../037-ajustes-inscripcion-y-panel/decision-d43.md).
+- **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md) (D-43).
 - **Specs relacionadas:** [002](../002-autenticacion-roles/spec.md), [005](../005-inscripcion-publica/spec.md),
   [007](../007-pagos/spec.md), [008](../008-carnet-qr/spec.md), [012](../012-panel-entrenador/spec.md),
   [014](../014-multimedia/spec.md), [025](../025-lista-alumnos/spec.md), [029](../029-ajustes-pruebas/ajustes.md) y

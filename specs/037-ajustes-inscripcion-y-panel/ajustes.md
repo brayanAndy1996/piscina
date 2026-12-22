@@ -2,7 +2,7 @@
 
 - **Método:** lote de ajustes (D-38). Sin `spec.md`, `plan.md` ni `tasks.md`; las tareas por rol van al final y el registro
   adversarial de los cambios C va en `rondas.md` (uno por entrega).
-- **Fuente:** D-43 (aprobada, en [`decision-d43.md`](decision-d43.md)), puntos 1, 3, 4, 11 (solo el
+- **Fuente:** D-43 (aprobada, en [`docs/decisiones.md`](../../docs/decisiones.md)), puntos 1, 3, 4, 11 (solo el
   comentario), 12, 18 y 22. Cambia D-41 punto 4 (contacto de emergencia), el tipo de sangre obligatorio de 005 y «el plan no
   se borra, se desactiva» de 004. El sistema no está lanzado: no hay datos que migrar.
 - **Estado:** **aprobado por Bryan el 22/12/2026** (niveles, partición y DT). El código empieza cuando la 034b esté en `main`.
@@ -33,7 +33,7 @@ lectura nueva en el servidor; usa `GET /api/mi-panel/multimedia/{id}/archivo`, c
 1.1. En `PaginaIngresarAcademia.tsx`, solo con la academia cargada (no al cargar, suspendida, inexistente ni con error),
      después de los dos textos de ayuda, que no cambian: un separador, «¿Todavía no eres alumno?» y un `Link`
      «Inscripción» con `ESTILO_BOTON.secundario w-full` a `/a/{encodeURIComponent(nombreCorto)}/inscripcion`. El ingreso
-     del Superadmin no cambia. Estilo según P1 de `decision-d43.md`.
+     del Superadmin no cambia. Estilo según P1 de la D-43.
 
 ### Cambio 2 · Título del paso de datos (A)
 
@@ -282,7 +282,7 @@ test-writer encuentra otra protegida que falla, para y avisa.
 
 ## Preguntas abiertas
 
-Ninguna. Bryan aprobó P1, P2 y P13 (en [`decision-d43.md`](decision-d43.md)) el 22/12/2026.
+Ninguna. Bryan aprobó P1, P2 y P13 (en [`docs/decisiones.md`](../../docs/decisiones.md) (D-43)) el 22/12/2026.
 
 ## Tareas por rol
 

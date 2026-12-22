@@ -2,7 +2,7 @@
 
 - **Historias y requerimientos:** HU-18, HU-20 a HU-22, RN-05, RN-18, RN-19, RN-21, RN-22, RN-29, RNF-05, RNF-06, RNF-12 y sección
   2.1; D-14, D-15, D-23, D-28, D-29, D-31, D-32, D-35, D-41 (punto 2), D-42 (punto 2) y **D-43, punto 16, P6 y P7**.
-- **Fuente:** [`decision-d43.md`](../037-ajustes-inscripcion-y-panel/decision-d43.md).
+- **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md) (D-43).
 - **Specs que cambia:** [012](../012-panel-entrenador/spec.md), [013](../013-evaluaciones-nivel/spec.md) y
   [014](../014-multimedia/spec.md). Detalle en «Impacto en especificaciones anteriores».
 - **Ruta crítica:** sí. Permisos, datos de salud y de menores (Ley 29733), panel del alumno y aislamiento entre academias.

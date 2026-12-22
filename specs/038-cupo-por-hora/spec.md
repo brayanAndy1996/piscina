@@ -4,7 +4,7 @@
   (renovación con prioridad), HU-13 a HU-15 (asistencia y faltas), HU-17 (clases), HU-18 (horario del entrenador), HU-32
   (dashboard), HU-36, HU-38 y HU-41 (recuperaciones y otro horario), sección 10 (R4 y R11); RN-08, RN-09 a RN-11, RN-14 a
   RN-16, RN-18, RN-24, RN-28, RN-30, RN-33; D-06, D-23, D-31, D-33, D-40 y **D-43** (puntos 2, 5, 8 y 9; P3, P4).
-- **Fuente:** [`decision-d43.md`](../037-ajustes-inscripcion-y-panel/decision-d43.md). Va después de la
+- **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md) (D-43). Va después de la
   [037](../037-ajustes-inscripcion-y-panel/ajustes.md) (parte del orden datos → apoderado → ficha y del borrador versión 2)
   y de la 034b (R11 ya en `main`), y antes de la 039.
 - **Ruta crítica:** sí. Aforo y reservas, asistencia, aislamiento entre academias y entrada pública.

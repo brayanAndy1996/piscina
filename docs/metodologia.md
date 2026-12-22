@@ -30,13 +30,13 @@ las pruebas que el desarrollador considere necesarias.
 
 | Rol             | Dónde corre                 | Modelo     | Razonamiento | Qué hace                                                                        | Puede editar          |
 | --------------- | --------------------------- | ---------- | ------------ | ------------------------------------------------------------------------------- | --------------------- |
-| Orquestador     | La sesión principal         | Opus 5.5   | alto         | Elige la historia, delega cada paso, integra, pide aprobación al responsable    | Coordinación          |
-| Especificador   | Subagente `especificador`   | Opus 5.5   | alto         | Escribe `spec.md`, `plan.md` y `tasks.md`                                       | Solo `specs/`         |
-| Adversarial     | Subagente `adversarial`     | Opus 5.5   | alto         | Ataca la ruta crítica y reporta fallas reproducibles                            | Nada del repositorio  |
-| Backend         | Subagente `backend`         | Sonnet 5.5 | alto         | Implementa las tareas de servidor                                               | Código                |
-| Frontend        | Subagente `frontend`        | Sonnet 5.5 | alto         | Implementa las tareas de interfaz                                               | Código                |
-| Test writer     | Subagente `test-writer`     | Sonnet 5.5 | alto         | Escribe las pruebas protegidas (TDD) y convierte las fallas en pruebas          | Pruebas               |
-| Revisor         | Subagente `revisor`         | Sonnet 5.5 | alto         | Compara el cambio con la especificación y las convenciones                      | Nada                  |
+| Orquestador     | La sesión principal         | Opus 5.6   | alto         | Elige la historia, delega cada paso, integra, pide aprobación al responsable    | Coordinación          |
+| Especificador   | Subagente `especificador`   | Opus 5.6   | alto         | Escribe `spec.md`, `plan.md` y `tasks.md`                                       | Solo `specs/`         |
+| Adversarial     | Subagente `adversarial`     | Opus 5.6   | alto         | Ataca la ruta crítica y reporta fallas reproducibles                            | Nada del repositorio  |
+| Backend         | Subagente `backend`         | Sonnet 5.6 | alto         | Implementa las tareas de servidor                                               | Código                |
+| Frontend        | Subagente `frontend`        | Sonnet 5.6 | alto         | Implementa las tareas de interfaz                                               | Código                |
+| Test writer     | Subagente `test-writer`     | Sonnet 5.6 | alto         | Escribe las pruebas protegidas (TDD) y convierte las fallas en pruebas          | Pruebas               |
+| Revisor         | Subagente `revisor`         | Sonnet 5.6 | alto         | Compara el cambio con la especificación y las convenciones                      | Nada                  |
 | Tester          | Subagente `tester`          | Haiku 5.5  | max          | Ejecuta pruebas, lint y tipos, y reporta                                        | Nada                  |
 | Documentador    | Subagente `documentador`    | Haiku 5.5  | max          | Hace los commits y mantiene la documentación                                    | Documentación         |
 
@@ -281,7 +281,7 @@ con un valor provisional, para que no bloqueen el avance.
 4. Haz commit y push de todo **antes** de abrir la sesión del orquestador.
 5. Abre una sesión nueva: esa sesión es el orquestador.
 
-Los identificadores de modelo son los de Claude 5.5 (`claude-opus-5-5`, `claude-sonnet-5-5`,
+Los identificadores de modelo son los de Claude (`claude-opus-5-6`, `claude-sonnet-5-6`,
 `claude-haiku-5-5`). Si cambian las versiones, actualiza el campo `model` de cada rol y el de
 `.claude/settings.json`. El nivel `max` solo se puede asignar a los subagentes; en la sesión principal, el
 máximo es `xhigh`.

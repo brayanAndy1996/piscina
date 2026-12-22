@@ -35,13 +35,13 @@ El responsable del producto es Bryan. Comunícate con él en español.
 
 | Rol           | Subagente        | Modelo     | Razonamiento |
 | ------------- | ---------------- | ---------- | ------------ |
-| Orquestador   | sesión principal | Opus 5.5   | alto         |
-| Especificador | `especificador`  | Opus 5.5   | alto         |
-| Adversarial   | `adversarial`    | Opus 5.5   | alto         |
-| Backend       | `backend`        | Sonnet 5.5 | alto         |
-| Frontend      | `frontend`       | Sonnet 5.5 | alto         |
-| Test writer   | `test-writer`    | Sonnet 5.5 | alto         |
-| Revisor       | `revisor`        | Sonnet 5.5 | alto         |
+| Orquestador   | sesión principal | Opus 5.6   | alto         |
+| Especificador | `especificador`  | Opus 5.6   | alto         |
+| Adversarial   | `adversarial`    | Opus 5.6   | alto         |
+| Backend       | `backend`        | Sonnet 5.6 | alto         |
+| Frontend      | `frontend`       | Sonnet 5.6 | alto         |
+| Test writer   | `test-writer`    | Sonnet 5.6 | alto         |
+| Revisor       | `revisor`        | Sonnet 5.6 | alto         |
 | Tester        | `tester`         | Haiku 5.5  | max          |
 | Documentador  | `documentador`   | Haiku 5.5  | max          |
 

@@ -2,7 +2,7 @@
 
 - **Historias y requerimientos:** HU-27 (cierre), HU-25 (apertura), HU-26 (egresos), RN-17, RN-22, RNF-05, RNF-06, sección 4.3,
   sección 2.1 y R3; D-04, D-23, D-29, D-31, **D-39** (cambian sus puntos 4 y 6; los demás siguen) y **D-43, punto 17 y P8**.
-- **Fuente:** [`decision-d43.md`](../037-ajustes-inscripcion-y-panel/decision-d43.md).
+- **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md) (D-43).
 - **Specs que cambia:** [006](../006-caja/spec.md), [030](../030-caja-por-turnos/spec.md), [019](../019-pagos-entrenadores/spec.md)
   y [033](../033-reportes-dinero/spec.md) (R3). Detalle en «Impacto en especificaciones anteriores».
 - **Ruta crítica:** sí. Es el punto «Caja» de `CLAUDE.md`, más aislamiento, permisos y auditoría.
