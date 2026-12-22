@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 4.1; D-43, punto 4): el tipo de sangre deja de ser obligatorio. No se quitó ni se cambió nada más.
 // Actualizada por el lote 029 (specs/029-ajustes-pruebas, cambio 4, contacto de emergencia opcional, aprobado por Bryan el 18/12/2026): el criterio 12 quita `fichaMedica.contactoEmergencia` de los campos obligatorios y suma dos casos (el contacto con solo el nombre responde 400 en `…telefono` y con solo el teléfono, en `…nombre`). No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria, fijarEstadoDeAcademia } from '../../utilidades/usuarios';
@@ -208,7 +209,6 @@ describe('envío: validación del formulario (criterios 12, 13 y 14)', () => {
       ['alumno.fechaNacimiento', 'alumno.fechaNacimiento'],
       ['alumno.telefono', 'alumno.telefono'],
       ['alumno.nivel', 'alumno.nivel'],
-      ['fichaMedica.tipoSangre', 'fichaMedica.tipoSangre'],
       ['inscripcion.planId', 'inscripcion.planId'],
       ['inscripcion.claseIds', 'inscripcion.claseIds'],
       ['inscripcion.mes', 'inscripcion.mes'],
