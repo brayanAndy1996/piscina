@@ -19,6 +19,7 @@
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): la lista exacta suma `pagos_entrenadores` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): la lista exacta suma `logos_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): la lista exacta suma `aperturas_inscripcion` (SELECT e INSERT de la tabla entera, UPDATE solo de `abre_el`, `actualizado_por` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): la lista exacta suma `qrs_yape_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -387,6 +388,10 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'logos_academia|*|SELECT',
       'logos_academia|*|INSERT',
       'logos_academia|*|UPDATE',
+      // Lote 037b, criterio 6.1: `qrs_yape_academia`, con los privilegios de `logos_academia`.
+      'qrs_yape_academia|*|SELECT',
+      'qrs_yape_academia|*|INSERT',
+      'qrs_yape_academia|*|UPDATE',
       // Historia 031b, criterio 14: `aperturas_inscripcion` (SELECT e INSERT de la tabla entera, UPDATE solo de `abre_el`, `actualizado_por` y `actualizado_en`, sin DELETE).
       'aperturas_inscripcion|*|SELECT',
       'aperturas_inscripcion|*|INSERT',
