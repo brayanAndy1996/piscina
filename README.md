@@ -755,6 +755,23 @@ ronda del ataque adversarial (sin fallas críticas ni altas), la revisión y las
   nota de la 034a en `specs/backlog.md`.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», con la vista del entrenador al final.
 
+**034b · Reportes de clases particulares, aforo, excepciones y cierres (segunda entrega)** está en revisión (su PR, pendiente).
+Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Las pruebas pasan,
+salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la deuda está en la nota de la 034b en
+`specs/backlog.md`). Trae:
+
+- **Cuatro reportes del administrador** en el grupo «Asistencia y operación» de la pantalla Reportes: las clases particulares
+  (R10), la ocupación de aforo del mes (R11), las excepciones del administrador (R13) y los cierres con sus recuperaciones
+  (R15), con descarga en Excel y PDF.
+- **Permisos:** solo el administrador los ve; la secretaria, el entrenador y el alumno reciben 403. Sin migraciones ni paquetes
+  nuevos.
+- **Cuadre:** la ocupación coincide con el dashboard y con `GET /api/clases/ocupacion`; las clases particulares, con la lista de
+  la 016; los cierres, con la pantalla de cierres.
+- **Lo que todavía no trae:** la asistencia de los entrenadores (035) y la auditoría avanzada (036). La deuda está en la nota de
+  la 034b en `specs/backlog.md`.
+- **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», en el grupo «Asistencia y operación», solo para el
+  administrador.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en

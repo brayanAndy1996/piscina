@@ -1116,6 +1116,39 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
         del literal `'0.0'`.
       - **(i) Tiempo de la CI.** La integración completa tarda unas 4 h 43 min en una sola máquina; conviene vigilar el
         tiempo de la CI.
+  - **034b · Reportes de clases particulares, aforo, excepciones y cierres: R10, R11, R13 y R15.** Segunda entrega de la 034
+    (criterios 23 a 30, y 1 a 6, 9, 11 a 14 y 31 a 40 para esos cuatro), solo del administrador. Ruta crítica en parte: el
+    alcance (solo el administrador; la secretaria, el entrenador y el alumno reciben 403), el aislamiento entre academias y
+    la RLS, los montos y motivos de los archivos, y el cuadre de la ocupación con el dashboard y `GET /api/clases/ocupacion`.
+    Estado: 🟨 en revisión; pasa a ✅ al unir su PR. Ronda 1 del ataque (22/12/2026, sin fallas críticas ni altas; el detalle
+    está en [`rondas.md`](034-reportes-asistencia/rondas.md)): M1 (media) es la deuda (a) y B1 (baja), la (b). Spec en
+    [`specs/034-reportes-asistencia/`](034-reportes-asistencia/spec.md).
+    - **Deuda de la 034b** (no abre ronda, D-31):
+      - **(a) Alumnos afectados en R15 para meses cerrados (M1).** `alumnosAfectados` da 0 en los cierres de meses ya cerrados,
+        porque sus matrículas pasan a `FINALIZADA` y `leerAlumnosAfectados` (`backend/src/modulos/cierres/lectura.ts`) solo
+        cuenta las `VIGENTE`. Una clase desactivada después de un cierre también desaparece del reporte. Es coherente con 017
+        (criterio 30), pero el reporte pierde la cifra. Viene de 017 y de R15.
+      - **(b) Auditoría mal formada en R13 (B1).** Un registro `MATRICULA_MONTO_AJUSTADO` sin la forma que escribe `cobros.service`
+        hace que R13 responda 500; solo se alcanza editando la base a mano. El revisor añade que
+        `backend/src/modulos/reportes/asistencia/reportes-operacion.service.ts:265` llama `matriculaId.toLowerCase()`, que lanza
+        `TypeError` si `entidad_id` es nulo: la misma familia. Arreglo: tratar la fila sin `entidad_id` como inválida antes de
+        ese `toLowerCase`.
+      - **(c) Dos consultas por cierre en R15 (plausible).** `leerClasesAfectadasParaReporte`
+        (`backend/src/modulos/cierres/lectura.ts`) hace una consulta de clases y otra de alumnos por cada cierre. No se midió; el
+        costo crece con los cierres del periodo.
+      - **(d) Clave de React por apellidos y nombres (revisor).** En `frontend/src/modulos/reportes/ResultadoClasesParticulares.tsx:89`,
+        la tabla «Por entrenador» usa `apellidos-nombres` como clave: dos entrenadores homónimos chocan. Arreglo: usar el índice,
+        como la tabla de clases de la misma pantalla.
+      - **(e) Excel de R11 (revisor).** La columna «Clases» vale 1 en cada fila
+        (`backend/src/modulos/reportes/exportacion/documentos-operacion.ts:164,178`), y los totales de Pagados, Reservados y Extras
+        se suman en el documento (línea 194), porque el JSON no los trae. Hay que decidir si el JSON los trae o si el archivo deja
+        de sumarlos (criterio 32).
+      - **(f) Nombres leídos y descartados en R15 (revisor).** `backend/src/modulos/cierres/lectura.ts:326` lee los nombres de los
+        alumnos y del entrenador y los descarta antes de responder. El revisor lo da por aceptable: la respuesta no los lleva.
+      - **(g) Entorno: pruebas de volumen de la 033.** Tres pruebas de `backend/test/integracion/reportes/` (la de los 5 000
+        ingresos de `cuadre.test.ts`, `lectura-obligatoria.test.ts` y `rangos-obligatoria.test.ts`) responden 500 en el
+        contenedor de la nube, también en el commit anterior a la 034b. Pasan en la integración continua: el run del commit
+        7bf52ef termina en verde. No son de la 034b.
 - **035 · Asistencia de los entrenadores.** HU-16 y R6, con D-02 (no calcula sueldos) y D-42 puntos 4 y 5: QR propio en el
   escáner de recepción, registro manual de la secretaria con motivo y auditoría, tardanza con la tolerancia de D-11,
   falta al terminar la clase y reemplazo anotado.

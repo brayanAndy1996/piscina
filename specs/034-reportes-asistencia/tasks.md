@@ -52,28 +52,28 @@ Cada tarea indica su rol y los criterios de aceptación que cubre. Las pruebas p
 
 ## Entrega 034b: R10, R11, R13 y R15
 
-- [ ] T14 · test-writer · Pruebas protegidas: quién ve `clases-particulares`, `ocupacion-aforo`, `excepciones` y
+- [x] T14 · test-writer · Pruebas protegidas: quién ve `clases-particulares`, `ocupacion-aforo`, `excepciones` y
       `cierres-recuperaciones` y sus archivos (S, E y AL, 403; AD, 200); A y B; RLS con el `academiaId` cambiado; sin datos
       sensibles; R11 contra el dashboard y `GET /api/clases/ocupacion`; el Excel igual al JSON. (1 a 6, 9, 26, 32, 33)
-- [ ] T15 · tester · Confirmar que T14 falla por la razón esperada. (1 a 6, 9, 26, 32, 33)
-- [ ] T16 · backend · Contratos, lecturas exportadas desde `clases-particulares`, `recuperables`, `cierres`, `matriculas` y
+- [x] T15 · tester · Confirmar que T14 falla por la razón esperada. (1 a 6, 9, 26, 32, 33)
+- [x] T16 · backend · Contratos, lecturas exportadas desde `clases-particulares`, `recuperables`, `cierres`, `matriculas` y
       `auditoria`, servicios y documentos de R10, R11, R13 y R15; periodo con futuro acotado en R10 y R15. Hacer pasar T14.
       (11, 23 a 30, 32)
-- [ ] T17 · backend · Pruebas de integración obligatorias: R10 contra `GET /api/clases-particulares` (sin su tope) y en
+- [x] T17 · backend · Pruebas de integración obligatorias: R10 contra `GET /api/clases-particulares` (sin su tope) y en
       verificación; R13 con cada tipo, ajuste repetido y bordes de Lima en `autorizado_en`; R15 contra `GET /api/cierres` y
       `GET /api/cierres/{id}`, cierre anulado; R10 y R15 con fechas futuras. (11, 12, 23, 24, 27 a 30)
 - [x] T18 · frontend · Filtros y resultados de R10, R11, R13 y R15 en el mismo grupo; S no los ve. (35, 36, 39)
-- [ ] T19 · adversarial · Ataque a los criterios críticos de 034b: los cuatro reportes para la secretaria y el entrenador
+- [x] T19 · adversarial · Ataque a los criterios críticos de 034b: los cuatro reportes para la secretaria y el entrenador
       (también con el rol cambiado durante una descarga), otra academia y RLS, montos y motivos en los archivos, ocupación en
       el borde del mes. Hasta 3 rondas; registro en `rondas.md`. (1 a 6, 9, 26, 32, 33)
-- [ ] T20 · revisor y tester, a la vez · Revisión y suite completa, lint y tipos. (todos los de 034b)
-- [ ] T21 · documentador · Guía de uso de R10, R11, R13 y R15, notas en `specs/backlog.md` y tareas marcadas. (40)
+- [x] T20 · revisor y tester, a la vez · Revisión y suite completa, lint y tipos. (todos los de 034b)
+- [x] T21 · documentador · Guía de uso de R10, R11, R13 y R15, notas en `specs/backlog.md` y tareas marcadas. (40)
 
 ## Solo ruta crítica
 
 - [x] 034a: pruebas escritas por test-writer y confirmadas en rojo
 - [x] 034a: pruebas en verde tras la implementación
 - [x] 034a: ataque adversarial sin fallas abiertas
-- [ ] 034b: pruebas escritas por test-writer y confirmadas en rojo
-- [ ] 034b: pruebas en verde tras la implementación
-- [ ] 034b: ataque adversarial sin fallas abiertas
+- [x] 034b: pruebas escritas por test-writer y confirmadas en rojo
+- [x] 034b: pruebas en verde tras la implementación
+- [x] 034b: ataque adversarial sin fallas abiertas
