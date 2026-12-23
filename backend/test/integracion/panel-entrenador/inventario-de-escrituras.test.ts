@@ -2,6 +2,7 @@
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): la escritura `POST /api/cajas/:p/reapertura` (eliminada) se reemplaza por `POST /api/cajas/:p/ajustes` (permiso AJUSTAR_CAJA, solo ADMIN) en el inventario de escrituras. No se cambió nada más.
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterio 5 y A1, aprobado por Bryan el 29/11/2026): `PERMITIDAS_AL_ENTRENADOR` pasa de `['POST /api/sesion/clave']` a las tres escrituras del entrenador (`POST /api/mis-alumnos/:p/recomendacion-nivel`, `POST /api/sesion/clave` y `PUT /api/mis-alumnos/:p/evaluacion`: HU-21 y la matriz le dan la evaluación y la recomendación). Las escrituras nuevas de recepción (`POST /api/cambios-de-nivel/:p/aprobacion` y `.../rechazo`) no dejan pasar al entrenador, así que esta misma prueba las pide con su sesión y exige 4xx sin cambios. No se quitó ni se cambió nada más.
 // Actualizada por la 014 (spec 014-multimedia, criterio 7 y A1, aprobado por Bryan el 30/11/2026): `PERMITIDAS_AL_ENTRENADOR` pasa de tres a las cinco escrituras del entrenador (suma `DELETE /api/multimedia/:p` y `POST /api/multimedia/alumnos/:p`: HU-22 y la matriz le dan la subida y el borrado de las fotos que sube). La escritura nueva de recepción (`POST /api/alumnos/:p/consentimiento-imagen`) no deja pasar al entrenador, así que esta misma prueba la pide con su sesión y exige 4xx sin cambios. No se quitó ni se cambió nada más.
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterio 30): `PERMITIDAS_AL_ENTRENADOR` suma `POST /api/mis-alumnos/:p/comentarios` y `POST /api/mis-alumnos/buscar` (no escribe). Las resoluciones nuevas de recepción no dejan pasar al entrenador, así que esta misma prueba las pide con su sesión y exige 4xx sin cambios).
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { RequestMethod } from '@nestjs/common';
@@ -31,7 +32,9 @@ import { rutasRegistradas } from '../../utilidades/usuarios';
 
 const PERMITIDAS_AL_ENTRENADOR = [
   'DELETE /api/multimedia/:p',
+  'POST /api/mis-alumnos/:p/comentarios',
   'POST /api/mis-alumnos/:p/recomendacion-nivel',
+  'POST /api/mis-alumnos/buscar',
   'POST /api/multimedia/alumnos/:p',
   'POST /api/sesion/clave',
   'PUT /api/mis-alumnos/:p/evaluacion',

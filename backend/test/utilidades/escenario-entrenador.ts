@@ -1,5 +1,6 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 3 y 4; D-43, punto 16): la ficha del entrenador pierde `esMenor`, el tipo de sangre, el seguro, el contacto de emergencia y el parentesco y teléfono del apoderado, que pasan a lo prohibido; las claves de la ficha del personal no cambian).
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -281,15 +282,9 @@ export const CLAVES_DE_LA_FICHA_DEL_ENTRENADOR = ordenadas([
   'apoderado',
   'clases',
 ]);
-export const CLAVES_DEL_ALUMNO_DE_LA_FICHA = ordenadas([
-  'id',
-  'nombres',
-  'apellidos',
-  'edad',
-  'esMenor',
-  'nivel',
-  'foto',
-]);
+export const CLAVES_DEL_ALUMNO_DE_LA_FICHA = ordenadas(['id', 'nombres', 'apellidos', 'edad', 'nivel', 'foto']);
+/** Historia 041a: de la ficha médica, al entrenador solo le llegan estos tres datos. */
+export const CLAVES_DE_LA_FICHA_MEDICA_DEL_ENTRENADOR = ordenadas(['alergias', 'enfermedades', 'medicamentos']);
 export const CLAVES_DE_LA_FICHA_MEDICA = ordenadas([
   'tipoSangre',
   'alergias',
@@ -299,7 +294,7 @@ export const CLAVES_DE_LA_FICHA_MEDICA = ordenadas([
   'contactoEmergencia',
 ]);
 export const CLAVES_DEL_CONTACTO_DE_EMERGENCIA = ordenadas(['nombre', 'telefono']);
-export const CLAVES_DEL_APODERADO_DEL_ENTRENADOR = ordenadas(['nombres', 'apellidos', 'parentesco', 'telefono']);
+export const CLAVES_DEL_APODERADO_DEL_ENTRENADOR = ordenadas(['nombres', 'apellidos']);
 export const CLAVES_DE_LA_CLASE_DE_LA_FICHA = ordenadas(['id', 'nivel', 'diaSemana', 'horaInicio', 'horaFin']);
 
 export const CLAVES_DE_LA_FICHA_DEL_PERSONAL = ordenadas(['alumno', 'fichaMedica', 'apoderado']);
@@ -370,12 +365,11 @@ export interface FichaDelEntrenadorApi {
     nombres: string;
     apellidos: string;
     edad: number;
-    esMenor: boolean;
     nivel: string;
     foto: string | null;
   };
-  fichaMedica: FichaMedicaVisibleApi | null;
-  apoderado: { nombres: string; apellidos: string; parentesco: string; telefono: string } | null;
+  fichaMedica: Pick<FichaMedicaVisibleApi, 'alergias' | 'enfermedades' | 'medicamentos'> | null;
+  apoderado: { nombres: string; apellidos: string } | null;
   clases: { id: string; nivel: string; diaSemana: number; horaInicio: string; horaFin: string }[];
 }
 
@@ -446,9 +440,11 @@ export function conParametro(ruta: string, parametro: string): string {
 // Datos sensibles sembrados: lo que cada respuesta no puede traer (criterios 11, 15 y 21)
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Los textos únicos que `sembrarDatosSensibles` pone en la ficha médica y en el apoderado: lo que la ficha del entrenador sí muestra. */
-const VISIBLES_PARA_EL_ENTRENADOR =
-  /^(ENFERMEDAD-UNICA|ALERGIA-UNICA|MEDICAMENTO-UNICO|SEGURO-UNICO|CONTACTO-EMERGENCIA-UNICO|TEL-EMERGENCIA-UNICO|ApodNombre|ApodApellido|TEL-APODERADO-UNICO)/;
+/**
+ * Los textos únicos que `sembrarDatosSensibles` pone en la ficha médica y en el apoderado y que la ficha del entrenador sí muestra (041a: solo alergias,
+ * enfermedades, medicamentos y el nombre del apoderado; el seguro, el contacto de emergencia y los teléfonos pasaron a lo prohibido).
+ */
+const VISIBLES_PARA_EL_ENTRENADOR = /^(ENFERMEDAD-UNICA|ALERGIA-UNICA|MEDICAMENTO-UNICO|ApodNombre|ApodApellido)/;
 
 /** Lo que la ficha de recepción sí muestra además: el teléfono, el correo y la dirección del alumno y el DNI y el correo del apoderado. */
 const VISIBLES_PARA_RECEPCION =
@@ -468,7 +464,7 @@ export function prohibidosEnLaLista(
   };
 }
 
-/** Los textos y los identificadores que no pueden salir en la ficha del entrenador: todo menos la ficha médica y el apoderado que DR-1 le da. */
+/** Los textos y los identificadores que no pueden salir en la ficha del entrenador: todo menos los tres datos médicos y el nombre del apoderado. */
 export function prohibidosEnLaFichaDelEntrenador(
   datos: DatosSembrados,
   alumno: AlumnoDeAsistencia,

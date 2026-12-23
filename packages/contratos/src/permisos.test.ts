@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 // independiente de la implementación.
 //
 // Actualizada por la 003 (spec 003-configuracion-academia, DT-1 y criterio 5): suma la fila `CONFIGURAR_ACADEMIA` con `ADMIN: 'TODO'` y
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterio 1; D-43, punto 16): el entrenador pasa a `DATOS_LIMITADOS` en `VER_FICHA_ALUMNO` y a `CON_APROBACION` en `EDITAR_RENDIMIENTO`, y suma la fila `APROBAR_PROPUESTAS` con `ADMIN` y `SECRETARIA` (de 28 a 29 filas)).
 // nada más (de 23 a 24 filas). No se quitó ni se cambió nada de lo que la 002 comprobaba.
 //
 // Actualizada por la 006 (spec 006-caja, DT-1 y criterio 7): suma la fila `REABRIR_CAJA` con `ADMIN: 'TODO'` y nada más (de 24 a 25 filas):
@@ -20,7 +21,16 @@ import { describe, expect, it } from 'vitest';
 // solo el administrador habilita clases recuperables (HU-35) y el administrador y la secretaria agendan la recuperación (HU-36); el entrenador y el alumno no. No se quitó ni se cambió nada de lo anterior.
 
 type Rol = 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO';
-type Alcance = 'TODO' | 'SUS_ALUMNOS' | 'SUS_CLASES' | 'PROPIO' | 'SU_CAJA' | 'LOS_QUE_SUBE' | 'ALUMNOS';
+type Alcance =
+  | 'TODO'
+  | 'SUS_ALUMNOS'
+  | 'SUS_CLASES'
+  | 'PROPIO'
+  | 'SU_CAJA'
+  | 'LOS_QUE_SUBE'
+  | 'ALUMNOS'
+  | 'DATOS_LIMITADOS'
+  | 'CON_APROBACION';
 type Fila = Partial<Record<Rol, Alcance>>;
 
 interface ModuloPermisos {
@@ -66,8 +76,8 @@ const MATRIZ_ESPERADA: Readonly<Record<string, Fila>> = {
   ABRIR_CERRAR_CAJA: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   REGISTRAR_ASISTENCIA: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   MODIFICAR_HORARIO_ALUMNO: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
-  VER_FICHA_ALUMNO: { ADMIN: 'TODO', SECRETARIA: 'TODO', ENTRENADOR: 'SUS_ALUMNOS' },
-  EDITAR_RENDIMIENTO: { ENTRENADOR: 'SUS_ALUMNOS' },
+  VER_FICHA_ALUMNO: { ADMIN: 'TODO', SECRETARIA: 'TODO', ENTRENADOR: 'DATOS_LIMITADOS' },
+  EDITAR_RENDIMIENTO: { ENTRENADOR: 'CON_APROBACION' },
   SUBIR_MULTIMEDIA: { ADMIN: 'TODO', ENTRENADOR: 'SUS_ALUMNOS' },
   VER_REPORTES_FINANCIEROS: { ADMIN: 'TODO', SECRETARIA: 'SU_CAJA' },
   VER_REPORTES_ASISTENCIA: { ADMIN: 'TODO', SECRETARIA: 'TODO', ENTRENADOR: 'SUS_CLASES', ALUMNO: 'PROPIO' },
@@ -85,6 +95,7 @@ const MATRIZ_ESPERADA: Readonly<Record<string, Fila>> = {
   AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO' },
   HABILITAR_CLASES_RECUPERABLES: { ADMIN: 'TODO' },
   AGENDAR_RECUPERACION: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
+  APROBAR_PROPUESTAS: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
 };
 
 const PERMISOS_ESPERADOS = Object.keys(MATRIZ_ESPERADA).sort();
@@ -95,8 +106,8 @@ function sinVacias(fila: Fila | undefined): Fila {
 }
 
 describe('criterio 26: matriz de permisos', () => {
-  it('criterio 26: la tabla esperada tiene las 28 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, AJUSTAR_CAJA de la 030 (que reemplaza a REABRIR_CAJA de la 006), AJUSTAR_MONTO_COBRO de la 007 y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018)', () => {
-    expect(PERMISOS_ESPERADOS).toHaveLength(28);
+  it('criterio 26: la tabla esperada tiene las 29 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, AJUSTAR_CAJA de la 030 (que reemplaza a REABRIR_CAJA de la 006), AJUSTAR_MONTO_COBRO de la 007 y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018 y APROBAR_PROPUESTAS de la 041)', () => {
+    expect(PERMISOS_ESPERADOS).toHaveLength(29);
   });
 
   it('criterio 26: ROLES_USUARIO son exactamente ADMIN, SECRETARIA, ENTRENADOR y ALUMNO', async () => {
@@ -105,15 +116,25 @@ describe('criterio 26: matriz de permisos', () => {
     expect([...ROLES_USUARIO].sort()).toEqual([...ROLES].sort());
   });
 
-  it('criterio 26: ALCANCES son exactamente TODO, SUS_ALUMNOS, SUS_CLASES, PROPIO, SU_CAJA, LOS_QUE_SUBE y ALUMNOS', async () => {
+  it('criterio 26: ALCANCES son exactamente TODO, SUS_ALUMNOS, SUS_CLASES, PROPIO, SU_CAJA, LOS_QUE_SUBE, ALUMNOS, DATOS_LIMITADOS y CON_APROBACION', async () => {
     const { ALCANCES } = await cargar();
 
     expect([...ALCANCES].sort()).toEqual(
-      ['TODO', 'SUS_ALUMNOS', 'SUS_CLASES', 'PROPIO', 'SU_CAJA', 'LOS_QUE_SUBE', 'ALUMNOS'].sort(),
+      [
+        'TODO',
+        'SUS_ALUMNOS',
+        'SUS_CLASES',
+        'PROPIO',
+        'SU_CAJA',
+        'LOS_QUE_SUBE',
+        'ALUMNOS',
+        'DATOS_LIMITADOS',
+        'CON_APROBACION',
+      ].sort(),
     );
   });
 
-  it('criterio 26: PERMISOS y las claves de MATRIZ_PERMISOS son exactamente los 28 permisos del contrato, sin repetir', async () => {
+  it('criterio 26: PERMISOS y las claves de MATRIZ_PERMISOS son exactamente los 29 permisos del contrato, sin repetir', async () => {
     const { PERMISOS, MATRIZ_PERMISOS } = await cargar();
 
     expect([...PERMISOS].sort()).toEqual(PERMISOS_ESPERADOS);
@@ -184,11 +205,14 @@ describe('criterio 26: matriz de permisos', () => {
     expect(ROLES.filter((rol) => puede(rol, 'VERIFICAR_PAGOS'))).toEqual(['ADMIN', 'SECRETARIA']);
   });
 
-  it('criterio 26: el entrenador solo ve a sus alumnos y no verifica pagos ni abre la caja (CLAUDE.md, RN-18)', async () => {
+  it('criterio 26 y 041, criterio 1: el entrenador ve datos limitados, lo que edita espera aprobación y no aprueba, no verifica pagos ni abre la caja (D-43)', async () => {
     const { MATRIZ_PERMISOS, puede } = await cargar();
 
-    expect(MATRIZ_PERMISOS['VER_FICHA_ALUMNO']?.ENTRENADOR).toBe('SUS_ALUMNOS');
-    expect(MATRIZ_PERMISOS['EDITAR_RENDIMIENTO']?.ENTRENADOR).toBe('SUS_ALUMNOS');
+    expect(MATRIZ_PERMISOS['VER_FICHA_ALUMNO']?.ENTRENADOR).toBe('DATOS_LIMITADOS');
+    expect(MATRIZ_PERMISOS['EDITAR_RENDIMIENTO']?.ENTRENADOR).toBe('CON_APROBACION');
+    expect(ROLES.filter((rol) => puede(rol, 'APROBAR_PROPUESTAS'))).toEqual(['ADMIN', 'SECRETARIA']);
+    expect(puede('ENTRENADOR', 'REGISTRAR_ASISTENCIA')).toBe(false);
+    expect(puede('ENTRENADOR', 'VER_CARNET')).toBe(false);
     expect(puede('ENTRENADOR', 'VERIFICAR_PAGOS')).toBe(false);
     expect(puede('ENTRENADOR', 'ABRIR_CERRAR_CAJA')).toBe(false);
     expect(puede('ALUMNO', 'VERIFICAR_PAGOS')).toBe(false);
