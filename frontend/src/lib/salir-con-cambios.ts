@@ -2,6 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 /**
+ * El navegador llama a los oyentes de `popstate` en el orden en que se agregaron, y el del router se agrega al montar la aplicación. Este se agrega
+ * al cargar el módulo (antes), para poder detener «Atrás» antes de que el router cambie de página. Sin una página con cambios, no hace nada.
+ */
+let guardia: ((evento: PopStateEvent) => void) | null = null;
+window.addEventListener('popstate', (evento) => guardia?.(evento));
+
+/**
  * «Salir con cambios pide confirmar» (spec 042, criterio 31). La web usa `BrowserRouter`, sin el bloqueo de navegación de React Router, así que
  * se cubren las cuatro salidas: recargar o cerrar la pestaña (aviso del navegador), los enlaces de la página, «Atrás» y «Adelante» del navegador,
  * y los botones de la propia página (`pedirSalir`). Una redirección de la sesión (401, cambio de contraseña) no se frena.
@@ -54,7 +61,7 @@ export function useSalirConCambios(hayCambios: boolean) {
       }
       const alli = posicionDe(evento.state);
       if (!frenar() || aqui === null || alli === null || alli === aqui) return;
-      // En captura va antes que el oyente del router: se detiene, se vuelve aquí y se pregunta.
+      // Va antes que el oyente del router: se detiene, se vuelve aquí y se pregunta.
       evento.stopImmediatePropagation();
       ignorarUno = true;
       window.history.go(aqui - alli);
@@ -67,11 +74,11 @@ export function useSalirConCambios(hayCambios: boolean) {
     };
 
     window.addEventListener('beforeunload', alRecargar);
-    window.addEventListener('popstate', alRetroceder, true);
+    guardia = alRetroceder;
     document.addEventListener('click', alPulsar, true);
     return () => {
       window.removeEventListener('beforeunload', alRecargar);
-      window.removeEventListener('popstate', alRetroceder, true);
+      if (guardia === alRetroceder) guardia = null;
       document.removeEventListener('click', alPulsar, true);
     };
   }, [navegar]);
