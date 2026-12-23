@@ -17,6 +17,7 @@ import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { AvisoSinCupos } from '../configuracion/AvisoSinCupos';
 import { DialogoEliminarPlan } from './DialogoEliminarPlan';
 import { FormularioPlan } from './FormularioPlan';
 import { usePlanes } from './hooks';
@@ -90,6 +91,7 @@ function ContenidoPlanes() {
         Los precios ya incluyen IGV. Un cambio de precio vale solo para las inscripciones y renovaciones nuevas: no
         cambia lo que ya se cobró.
       </p>
+      <AvisoSinCupos />
       {hecho ? (
         <p
           ref={avisoDeHecho}

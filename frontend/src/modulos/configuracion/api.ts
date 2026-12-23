@@ -1,5 +1,7 @@
 import {
   type ActualizarConfiguracion,
+  cuposPorHoraSchema,
+  type GuardarCuposPorHora,
   respuestaConfiguracionSchema,
   respuestaLogoSchema,
   respuestaMiAcademiaSchema,
@@ -42,4 +44,14 @@ export async function subirLogo(imagen: File) {
 /** `DELETE /api/configuracion/logo` (criterio 8): responde 204, haya o no logo. */
 export async function quitarLogo(): Promise<void> {
   await enviarSinRespuesta('DELETE', '/api/configuracion/logo');
+}
+
+/** `GET /api/configuracion/cupos-por-hora` (038b, criterio 17): las 15 horas con su cupo (`null`: cerrada) y sus inscritos. Solo el administrador. */
+export async function obtenerCuposPorHora() {
+  return (await pedirJson('/api/configuracion/cupos-por-hora', cuposPorHoraSchema)).datos;
+}
+
+/** `PUT` (criterio 17): escribe solo las horas enviadas, todo o nada, y responde como el `GET`. */
+export async function guardarCuposPorHora(datos: GuardarCuposPorHora) {
+  return (await enviarJson('PUT', '/api/configuracion/cupos-por-hora', datos, cuposPorHoraSchema, [200])).datos;
 }
