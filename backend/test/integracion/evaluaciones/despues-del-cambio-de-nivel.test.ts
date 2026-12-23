@@ -24,6 +24,7 @@ import {
 } from '../../utilidades/escenario-evaluaciones';
 import { cambiarHorario, codigoDeRespuesta } from '../../utilidades/escenario-horario';
 import { RUTA_MI_PANEL, codigoDe, instantaneaDeTodasLasTablas, pedirCrudo } from '../../utilidades/escenario-panel';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { cotizarRenovacion, INSTANTES, MES_DICIEMBRE, pedirOferta } from '../../utilidades/escenario-renovacion';
 import { crearClaseDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
 
@@ -202,17 +203,17 @@ describe('después del cambio de nivel (criterio 20)', () => {
     const conPlanDeAvanzados = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
       planId: soloAvanzado.id,
-      claseIds: [nuevas.lunes.id, nuevas.miercoles.id],
+      horario: horarioDeClases([nuevas.lunes.id, nuevas.miercoles.id]),
     });
     const conUnSoloDia = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
       planId: esc.planDos.id,
-      claseIds: [nuevas.lunes.id],
+      horario: horarioDeClases([nuevas.lunes.id]),
     });
     const conLoNuevo = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
       planId: esc.planDos.id,
-      claseIds: [nuevas.lunes.id, nuevas.miercoles.id],
+      horario: horarioDeClases([nuevas.lunes.id, nuevas.miercoles.id]),
     });
 
     expect([conPlanDeAvanzados.status, codigoDe(conPlanDeAvanzados)]).toEqual([409, 'PLAN_NO_DISPONIBLE']);
