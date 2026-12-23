@@ -1163,8 +1163,8 @@ Van antes que la 035 y la 036 (D-43, P12).
 | --- | --- | --- | --- |
 | 037a | Lote de ajustes: botón de inscripción, ficha médica opcional, eliminar planes y descarga de fotos | Sí (4 y 7) | ✅ (PR #74) |
 | 037b | Lote de ajustes: orden de la confirmación y del seguimiento, y QR de Yape | Sí (6) | ✅ (PR #74) |
-| 038a | Día y hora del alumno, sin depender de la clase | Sí | 🟨 |
-| 038b | Cupo por hora de la piscina | Sí | ⬜ |
+| 038a | Día y hora del alumno, sin depender de la clase | Sí | ✅ (PR #77) |
+| 038b | Cupo por hora de la piscina | Sí | 🟨 |
 | 038c | Formulario: apoderado primero y todos los planes | En parte | ⬜ |
 | 039 | Cobro: varios meses, precio fijo, sin códigos y descuento manual | Sí | ⬜ (sin especificar) |
 | 040 | Cierre de caja por método y por denominación | Sí | ✅ (PR #75) |
@@ -1209,7 +1209,7 @@ Van antes que la 035 y la 036 (D-43, P12).
   puede usar desde la web (cancelar la solicitud no lo libera; unir registros es otra historia); una secretaria puede cambiar el
   DNI y restablecer la contraseña de un alumno (ya podía restablecerla, 002); la familia no recibe aviso del cambio de usuario
   (D-08, D-37).
-- **038 · Cupo por hora de la piscina y planes en la inscripción** (D-43; [`spec.md`](038-cupo-por-hora/spec.md), aprobada por Bryan el 22/12/2026). La **038a** (día y hora del alumno, criterios 1 a 15) está 🟨 **en revisión**: PR pendiente de unir a `main`. Sus commits van después de `5e8ca9a`, hasta el de cierre de esta entrega. La ronda 1 del ataque adversarial (`rondas.md`) encontró una falla alta, **F1** (al cambiar de nivel, el alumno heredaba las recuperaciones de cierre de su clase nueva), corregida con el criterio 13 b. Deuda de esa ronda, sin otra ronda: **F3** (baja), si la clase se crea el mismo día después de marcar, «Asistencia de hoy» del entrenador dice «Sin registro» para quien ya tenía asistencia o falta sin clase (la secretaria sí la ve); **F4** (baja), la lista por clase de una clase inactiva muestra a los alumnos de la clase activa de su mismo nivel, día y hora (DT-13). **F2** (baja, la auditoría del cambio de horario no nombra el día sin clase que se quitó) la resuelve la **038b** (criterio 34). La **038b** (criterios 16 a 43) y la **038c** (44 a 52) están ⬜ pendientes.
+- **038 · Cupo por hora de la piscina y planes en la inscripción** (D-43; [`spec.md`](038-cupo-por-hora/spec.md), aprobada por Bryan el 22/12/2026). La **038a** (día y hora del alumno, criterios 1 a 15) está ✅ unida a `main` (PR #77). Sus commits van después de `5e8ca9a`, hasta el de cierre de esta entrega. La ronda 1 del ataque adversarial (`rondas.md`) encontró una falla alta, **F1** (al cambiar de nivel, el alumno heredaba las recuperaciones de cierre de su clase nueva), corregida con el criterio 13 b. Las rondas 2 y 3 atacaron la corrección: la 2 encontró una alta más, ya corregida, y la 3 ninguna. Deuda: **F3** (baja), si la clase se crea el mismo día después de marcar, «Asistencia de hoy» del entrenador dice «Sin registro» para quien ya tenía asistencia o falta sin clase (la secretaria sí la ve); **F4** (baja), la lista por clase de una clase inactiva muestra a los alumnos de la clase activa de su mismo nivel, día y hora (DT-13). **F2** (baja, la auditoría del cambio de horario no nombra el día sin clase que se quitó) la resuelve la **038b** (criterio 34). **R2-F2** (baja), la falta de una recuperación anterior al cambio de nivel no se corrige con un registro posterior; **R3-F2** (baja), dos cierres separados el mismo día dan dos recuperaciones a quien cambia de hora. **R3-F1** (media, el cierre que desaparece del panel) se corrige en la 038b. La **038b** (criterios 16 a 43) y la **038c** (44 a 52) están ⬜ pendientes.
 - **Antes del lanzamiento:** el punto 15 de la D-43 (clases extra, varias por día y pase al mes siguiente), con sus avisos (P11).
 
 ## Después del MVP

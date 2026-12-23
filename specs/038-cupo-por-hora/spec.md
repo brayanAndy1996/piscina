@@ -128,7 +128,8 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     es posterior a `creado_en` y a `agregada_en`): **(1)** empieza después de `agregada_en` y de `nivel_desde`, si los hay; y
     **(2)** no tiene ya una asistencia o una falta de la recuperación de ese mismo cierre con otra clase, salvo que esa otra
     clase sea la de otra fila que sigue en su horario. Las dos valen siempre, sin mirar `nivel_desde` para (2). Si no es suya:
-    no se puede marcar (como quien no tiene clase), no genera falta ni cuenta en el detalle del cierre o en su panel. Además,
+    no se puede marcar (como quien no tiene clase), no genera falta ni cuenta en el detalle del cierre. Su panel sí muestra el
+    cierre si la clase cerrada es de su horario, con `recuperacion: null` (ronda 3, F1; se construye en la 038b). Además,
     con cualquier asistencia de grupo a la misma fecha y hora (normal, recuperación u otro horario), otra marca responde 409 de
     ya registrada y no descuenta, aunque sea de otra clase. _(crítico)_ (DT-15, P-1 de 017b)
 14. **[a] Días y horas (P3).** Los bloques van de `06:00` a `20:00` (el último termina a las `21:00`) y los días, de 1 a 6, en

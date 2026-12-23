@@ -822,7 +822,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
   persona o liberar un DNI de una inscripción que nunca se pagó.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 042» en la guía local.
 
-**038a · Día y hora del alumno** está construida, en PR (pendiente de unirse a `main`). Pasó la ronda 1 del ataque adversarial (una falla alta, F1, corregida con el criterio 13 b; las bajas quedan como deuda en la nota de la 038 de `specs/backlog.md`) y la revisión. Es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
+**038a · Día y hora del alumno** está unida a `main` (PR #77). Pasó tres rondas del ataque adversarial (dos fallas altas, corregidas con el criterio 13 b; lo demás queda como deuda en la nota de la 038 de `specs/backlog.md`) y la revisión. Es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
 
 - **Horario de la matrícula:** cada día y hora de una matrícula se guarda con su nivel en `matricula_horarios`, y la clase con entrenador se busca al leer. Si no hay clase para ese día y hora, el alumno queda sin entrenador: sigue marcando, su falta se registra y, cuando se crea la clase, se une sola.
 - **«Sin entrenador asignado»:** la web lo muestra en la asistencia, en la mensualidad, al renovar, al cambiar de horario o de nivel, en las solicitudes, en R4 y en el detalle de un cierre. Los horarios sin clase de un cierre no llevan recuperación hasta que exista su clase.
