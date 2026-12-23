@@ -643,12 +643,13 @@ interface FilaDeCierreDelAlumno {
   recuperacion_fecha: string | null;
   recuperacion_hora_inicio: string | null;
   recuperacion_hora_fin: string | null;
+  recuperacion_no_le_toca: boolean;
 }
 
 /**
  * Las ocurrencias cerradas que ve el alumno de la sesión (criterio 36, HU-41, D-14): de cada cierre vigente con `fecha` desde `desde` (el primer día del mes en curso), los días y horas (con clase o sin ella, 038a) de sus matrículas
  * `VIGENTE` del mes en curso o del siguiente (`anio`/`mes` por número de mes: `mesEnCurso` y `mesSiguiente` son `anio * 12 + mes`) cuya ocurrencia cerrada está incluida en su mensualidad
- * (`ocurrenciaEsDeSuMensualidadSql`), con su recuperación, o `null` si no la tiene o no es suya (`recuperacionEsDelAlumnoSql`: antes de sus cambios o de un cierre que ya recuperó). Por fecha y hora de la clase. Sin ids.
+ * (`ocurrenciaEsDeSuMensualidadSql`), con su recuperación, o `null` si no la tiene o no es suya (con `recuperacionNoLeToca`; `recuperacionEsDelAlumnoSql`: antes de sus cambios o de un cierre que ya recuperó). Por fecha y hora de la clase. Sin ids.
  */
 export async function leerCierresDelAlumno(
   tx: TransaccionAcademia,
@@ -660,7 +661,10 @@ export async function leerCierresDelAlumno(
            z.motivo::text AS motivo, z.detalle, h.dia_semana::int AS dia_semana, to_char(h.hora_inicio, 'HH24:MI') AS clase_hora_inicio,
            to_char(h.hora_fin, 'HH24:MI') AS clase_hora_fin, h.nivel::text AS nivel,
            to_char(r.fecha, 'YYYY-MM-DD') AS recuperacion_fecha, to_char(r.hora_inicio, 'HH24:MI') AS recuperacion_hora_inicio,
-           to_char(r.hora_fin, 'HH24:MI') AS recuperacion_hora_fin
+           to_char(r.hora_fin, 'HH24:MI') AS recuperacion_hora_fin,
+           (r.fecha IS NULL AND EXISTS (
+              SELECT 1 FROM recuperaciones_cierre ra WHERE ra.academia_id = z.academia_id AND ra.cierre_id = z.id AND ra.clase_id = h.clase_id
+           )) AS recuperacion_no_le_toca
       FROM matriculas m
       JOIN horarios_con_clase h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
       JOIN cierres z
@@ -696,6 +700,7 @@ export async function leerCierresDelAlumno(
             horaInicio: fila.recuperacion_hora_inicio,
             horaFin: fila.recuperacion_hora_fin,
           },
+    ...(fila.recuperacion_no_le_toca ? { recuperacionNoLeToca: true as const } : {}),
   }));
 }
 

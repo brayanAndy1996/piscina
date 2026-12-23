@@ -510,6 +510,13 @@ describe('/panel del alumno: «Cierres y recuperaciones» (017b, criterio 39)', 
     expect(region.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('si la recuperación de esa clase no le toca, no dice que está por definir', async () => {
+    panel([{ ...DEL_ALUMNO, recuperacionNoLeToca: true }]);
+    mostrar('/panel');
+    expect(await screen.findByText('Cerrado el 7/12 (feriado) · Ese día no hay clase.')).toBeInTheDocument();
+    expect(screen.queryByText(/Recuperación por definir/)).not.toBeInTheDocument();
+  });
+
   it('una recuperación que ya pasó se dice en pasado', async () => {
     panel(
       [{ ...DEL_ALUMNO, recuperacion: { fecha: '2026-12-12', horaInicio: '19:00', horaFin: '20:00' } }],

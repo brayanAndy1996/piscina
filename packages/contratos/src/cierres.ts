@@ -265,6 +265,8 @@ export const cierreDelAlumnoSchema = z.strictObject({
   recuperacion: z
     .strictObject({ fecha: fechaSchema, horaInicio: horaTextoSchema, horaFin: horaTextoSchema })
     .nullable(),
+  /** Con `recuperacion: null`: la clase ya tiene una recuperación, pero no le toca a este alumno (038, criterio 13 b). Sin el campo, falta definirla. */
+  recuperacionNoLeToca: z.literal(true).optional(),
 });
 export type CierreDelAlumno = z.infer<typeof cierreDelAlumnoSchema>;
 
