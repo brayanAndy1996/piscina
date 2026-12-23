@@ -7,32 +7,32 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada
 
 ### Pruebas primero
 
-- [ ] T1 · test-writer · Utilidades y listas exactas: sembradores de las dos tablas, `escenario-evaluaciones`, privilegios y migraciones.
+- [x] T1 · test-writer · Utilidades y listas exactas: sembradores de las dos tablas, `escenario-evaluaciones`, privilegios y migraciones.
   Commit propio (criterios 10, 11)
-- [ ] T2 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo y su caso de reemplazo. Commit propio (criterios
+- [x] T2 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo y su caso de reemplazo. Commit propio (criterios
   1 a 5, 12, 13, 17, 27, 30)
-- [ ] T3 · test-writer · Nuevas en rojo: visibles, claves de la ficha, lo prohibido, buscador y su límite, registro de consulta (criterios
+- [x] T3 · test-writer · Nuevas en rojo: visibles, claves de la ficha, lo prohibido, buscador y su límite, registro de consulta (criterios
   2 a 9)
-- [ ] T4 · test-writer · Nuevas en rojo: modelo, evaluación con versiones, comentarios y anulación (criterios 10 a 15, 19 a 21)
-- [ ] T5 · test-writer · Nuevas en rojo: bandeja, una sola vez, permisos, auditoría y quién ve cada estado (criterios 18, 22 a 28, 30)
-- [ ] T6 · tester · Confirma que las nuevas fallan por la razón esperada
+- [x] T4 · test-writer · Nuevas en rojo: modelo, evaluación con versiones, comentarios y anulación (criterios 10 a 15, 19 a 21)
+- [x] T5 · test-writer · Nuevas en rojo: bandeja, una sola vez, permisos, auditoría y quién ve cada estado (criterios 18, 22 a 28, 30)
+- [x] T6 · tester · Confirma que las nuevas fallan por la razón esperada
 
 ### Implementación
 
-- [ ] T7 · backend · Contratos y matriz (criterios 1, 3, 6, 19, 22)
-- [ ] T8 · backend · Migración, `schema.prisma` y privilegios (criterios 10, 11)
-- [ ] T9 · backend · Alumno visible, ficha recortada, buscador y registro de consulta (criterios 2 a 9)
-- [ ] T10 · backend · Evaluación, recomendación y comentarios del entrenador; «Mis propuestas» (criterios 12, 13, 16, 17, 19, 27, 29, 31)
-- [ ] T11 · backend · Resolución común, bandeja, anulación y lecturas del personal y de la familia (criterios 14, 15, 18, 20 a 26, 28, 30)
-- [ ] T12 · frontend · Buscador, ficha, propuestas y estados del entrenador (criterio 32)
-- [ ] T13 · frontend · «Aprobaciones», comentarios en la ficha y en el panel del alumno (criterios 33, 34)
-- [ ] T14 · frontend · E2E nuevo y los de `evaluaciones`, `panel-entrenador`, `diseno` y capturas (criterio 34)
+- [x] T7 · backend · Contratos y matriz (criterios 1, 3, 6, 19, 22)
+- [x] T8 · backend · Migración, `schema.prisma` y privilegios (criterios 10, 11)
+- [x] T9 · backend · Alumno visible, ficha recortada, buscador y registro de consulta (criterios 2 a 9)
+- [x] T10 · backend · Evaluación, recomendación y comentarios del entrenador; «Mis propuestas» (criterios 12, 13, 16, 17, 19, 27, 29, 31)
+- [x] T11 · backend · Resolución común, bandeja, anulación y lecturas del personal y de la familia (criterios 14, 15, 18, 20 a 26, 28, 30)
+- [x] T12 · frontend · Buscador, ficha, propuestas y estados del entrenador (criterio 32)
+- [x] T13 · frontend · «Aprobaciones», comentarios en la ficha y en el panel del alumno (criterios 33, 34)
+- [x] T14 · frontend · E2E nuevo y los de `evaluaciones`, `panel-entrenador`, `diseno` y capturas (criterio 34)
 
 ### Cierre
 
-- [ ] T15 · adversarial · `rondas.md`, máximo 3: claves de más en cualquier ruta del entrenador, volcado del padrón, DNI como oráculo,
+- [x] T15 · adversarial · `rondas.md`, máximo 3: claves de más en cualquier ruta del entrenador, volcado del padrón, DNI como oráculo,
   pendiente visible en `mi-panel` o en `estilos`, confirmar una versión que cambió, aprobar y rechazar a la vez, id de otro tipo o de B
-- [ ] T16 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T16 · revisor y tester a la vez, con la suite completa, el lint y los tipos
 - [ ] T17 · documentador · Criterio 35 y cierre, cuando `docs/`, `README.md` y `specs/backlog.md` estén libres
 
 ## 041b · Fotos con aprobación
@@ -51,7 +51,10 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada
 
 ## Solo ruta crítica (en cada entrega)
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
 - [ ] Ataque adversarial sin fallas abiertas
+
+Casillas de la 041a. La última queda sin marcar: F-2 y F-3 siguen abiertas como deuda en `specs/backlog.md`, y la 042 la marcó
+porque no tenía deuda. La 041b las marca en su entrega.
