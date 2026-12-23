@@ -153,7 +153,11 @@ describe('lo que ve cada entrenador (criterio 27 de la 041a)', () => {
 
     it('de E2 ve lo confirmado, y nada de sus pendientes, rechazos, reemplazos ni motivos', async () => {
       exigir();
-      await crearEvaluacionSembrada(A(), deE2(), { nivel_pecho: 'BASICO', observaciones: 'ConfirmadaDeE2Zq' });
+      await crearEvaluacionSembrada(A(), deE2(), {
+        nivel_crol: null,
+        nivel_pecho: 'BASICO',
+        observaciones: 'ConfirmadaDeE2Zq',
+      });
       for (const estado of ['REEMPLAZADA', 'RECHAZADA', 'PENDIENTE'] as const) {
         await insertarPropuestaEvaluacion({
           ...deE2(),
