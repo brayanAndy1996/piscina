@@ -35,7 +35,7 @@ export class BusquedaDelEntrenadorService {
   constructor(
     private readonly baseDatos: BaseDatos,
     @Inject(RELOJ) private readonly reloj: Reloj,
-    private readonly limites: ThrottlerStorage,
+    @Inject(ThrottlerStorage) private readonly limites: ThrottlerStorage,
   ) {}
 
   async buscar(academiaId: string, usuarioId: string, texto: string): Promise<ResultadoDeMisAlumnos> {
