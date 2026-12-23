@@ -19,6 +19,7 @@ import { CajaModule } from './modulos/caja';
 import { ClasesModule } from './modulos/clases';
 import { CierresModule } from './modulos/cierres';
 import { ClasesParticularesModule } from './modulos/clases-particulares';
+import { ComentariosModule } from './modulos/comentarios';
 import { ConfiguracionModule } from './modulos/configuracion';
 import { DashboardModule } from './modulos/dashboard';
 import { EvaluacionesModule } from './modulos/evaluaciones';
@@ -83,6 +84,7 @@ export class AppModule {
         PanelAlumnoModule,
         PanelEntrenadorModule,
         EvaluacionesModule,
+        ComentariosModule,
         MultimediaModule,
         DashboardModule,
         ReportesModule,

@@ -9,7 +9,6 @@ import {
   sesionesDe012,
 } from '../../utilidades/escenario-entrenador';
 import { cambiarHorario } from '../../utilidades/escenario-horario';
-import { codigoDe } from '../../utilidades/escenario-panel';
 import { fichaEn } from '../../utilidades/panel-entrenador-lima';
 import { crearClaseDePrueba } from '../../utilidades/planes-clases';
 
@@ -124,13 +123,9 @@ describe('las clases y los meses de la ficha del entrenador (criterio 16)', () =
 
     expect(fichaDelEntrenadorDe(dic)).toMatchObject({ hoy: '2026-12-31', mesesDeAsistencia: ['2026-12', '2026-11'] });
     expect(fichaDelEntrenadorDe(ene)).toMatchObject({ hoy: '2027-01-01', mesesDeAsistencia: ['2027-01', '2026-12'] });
-    expect(
-      [eneroEnDiciembre.status, codigoDe(eneroEnDiciembre)],
-      'quien solo pagó enero no es alumno el 31/12',
-    ).toEqual([404, 'NO_ENCONTRADO']);
-    expect([dicEnEnero.status, codigoDe(dicEnEnero)], 'quien solo pagó diciembre no es alumno el 1/1').toEqual([
-      404,
-      'NO_ENCONTRADO',
-    ]);
+    expect(fichaDelEntrenadorDe(eneroEnDiciembre).clases, 'quien solo pagó enero no es de sus clases el 31/12').toEqual(
+      [],
+    );
+    expect(fichaDelEntrenadorDe(dicEnEnero).clases, 'quien solo pagó diciembre no es de sus clases el 1/1').toEqual([]);
   });
 });

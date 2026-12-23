@@ -34,6 +34,9 @@ export const PREFIJOS_SIN_HEAD: readonly string[] = [
   '/reportes',
   // La imagen del QR de Yape para recepción (037b, criterio 6.5): `HEAD` no lee el archivo.
   '/qr-yape',
+  // La bandeja de aprobaciones y «Mis propuestas» (041a, criterio 30).
+  '/aprobaciones',
+  '/mis-propuestas',
 ];
 
 /**
