@@ -1,4 +1,5 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conFilaRetenida } from '../../utilidades/carreras';
@@ -61,7 +62,7 @@ describe('criterio 7: el administrador sigue vigente dentro de la transacción q
     cookieX = cookieDeUsuario(x, AHORA_PRUEBAS);
     // Filas previas en A y en B: "ninguna fila cambia" tiene que poder verse.
     plan = await crearPlanDePrueba(e.A.id, { nombre: 'Plan de A', precio: '120.00' });
-    clase = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { aforo: 30 });
+    clase = await crearClaseDePrueba(e.A.id, e.entrenadorA.id);
     await crearPlanDePrueba(e.B.id, { nombre: 'Plan de B' });
   });
   afterAll(async () => {
@@ -105,10 +106,10 @@ describe('criterio 7: el administrador sigue vigente dentro de la transacción q
     }),
     () => ({
       nombre: 'PATCH /api/clases/{id}',
-      enviar: () => http.patch(`/api/clases/${clase.id}`, cookieX, { aforo: 40 }),
+      enviar: () => http.patch(`/api/clases/${clase.id}`, cookieX, { activo: false }),
       accion: ACCION_CLASE_ACTUALIZADA,
       comprobarExito: async () => {
-        expect((await leerClase(e.A.id, clase.id))?.aforo).toBe(40);
+        expect((await leerClase(e.A.id, clase.id))?.activo).toBe(false);
       },
     }),
   ];

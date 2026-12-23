@@ -1,5 +1,6 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 7.3; D-43, punto 18): `planes` suma `DELETE` para `aquagestion_app` (se quita el intento de borrar un plan); `clases` sigue sin `DELETE`. No se quitó ni se cambió nada más.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba } from '../../utilidades/academias';
@@ -17,7 +18,7 @@ import {
 
 // Criterio 2 (crítico, D-23): privilegios mínimos del rol aquagestion_app sobre las tablas nuevas. En `planes`: SELECT, INSERT y UPDATE de
 // nombre, veces_por_semana, clases_por_mes, duracion_minutos, precio, dias_permitidos, franjas_permitidas, niveles_aplicables,
-// vigencia_inicio, vigencia_fin, activo y actualizado_en. En `clases`: SELECT, INSERT y UPDATE de entrenador_id, aforo, activo,
+// vigencia_inicio, vigencia_fin, activo y actualizado_en. En `clases`: SELECT, INSERT y UPDATE de entrenador_id, activo,
 // vigencia_inicio, vigencia_fin (031, D-40) y actualizado_en (no puede cambiar el nivel, el día ni la hora de una clase, ni la academia_id de ninguna fila). Sin DELETE, TRUNCATE,
 // REFERENCES ni TRIGGER. PRIVILEGIOS_APP y scripts/lib/rol-app.mjs se amplían igual (las pruebas protegidas de la 001 que comparan la
 // lista exacta se actualizaron en este mismo cambio) y la API sigue atendiendo (criterio 102 de la 001).
@@ -38,7 +39,7 @@ const UPDATE_DE_PLANES = [
   'vigencia_fin',
   'vigencia_inicio',
 ];
-const UPDATE_DE_CLASES = ['activo', 'actualizado_en', 'aforo', 'entrenador_id', 'vigencia_fin', 'vigencia_inicio'];
+const UPDATE_DE_CLASES = ['activo', 'actualizado_en', 'entrenador_id', 'vigencia_fin', 'vigencia_inicio'];
 
 describe.each([
   ['planes', UPDATE_DE_PLANES, true],
@@ -204,7 +205,7 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
     expect(rows).toEqual([{ duracion_minutos: 60, activo: true }]);
   });
 
-  it('criterio 2: sí puede cambiar el entrenador, el aforo y el estado de una clase y crear clases de su academia', async () => {
+  it('criterio 2: sí puede cambiar el entrenador y el estado de una clase y crear clases de su academia', async () => {
     await limpiarBase();
     const A = await crearAcademiaDePrueba();
     const uno = await crearEntrenadorDePrueba(A.id);
@@ -216,16 +217,16 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
       'clases',
       A.id,
       clase.id,
-      { entrenador_id: otro.id, aforo: 45, activo: false, actualizado_en: '2026-02-02T00:00:00.000Z' },
+      { entrenador_id: otro.id, activo: false, actualizado_en: '2026-02-02T00:00:00.000Z' },
       {},
     );
 
     expect(filas).toBe(1);
-    expect(await leerClase(A.id, clase.id)).toMatchObject({ entrenador_id: otro.id, aforo: 45, activo: false });
+    expect(await leerClase(A.id, clase.id)).toMatchObject({ entrenador_id: otro.id, activo: false });
     await ejecutarComo(
       'app',
-      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, creado_en, actualizado_en)
-       VALUES ($1::uuid, 'INTERMEDIO', 3, '19:00', '20:00', $2::uuid, 20, now(), now())`,
+      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, creado_en, actualizado_en)
+       VALUES ($1::uuid, 'INTERMEDIO', 3, '19:00', '20:00', $2::uuid, now(), now())`,
       [A.id, uno.id],
       { academiaId: A.id },
     );

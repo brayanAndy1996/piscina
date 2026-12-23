@@ -1,5 +1,6 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 7.3; D-43, punto 18): `planes` suma la política de `DELETE`; `clases` sigue sin ella. No se quitó ni se cambió nada más.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo, limpiarBase } from '../../utilidades/base-datos';
 import { crearAcademiaDePrueba } from '../../utilidades/academias';
@@ -167,7 +168,6 @@ describe('criterio 1: la tabla clases', () => {
       hora_inicio: { tipo: /^time\(0\) without time zone$/, obligatoria: true },
       hora_fin: { tipo: /^time\(0\) without time zone$/, obligatoria: true },
       entrenador_id: { tipo: /^uuid$/, obligatoria: true },
-      aforo: { tipo: /^smallint$/, obligatoria: true },
       vigencia_inicio: { tipo: /^date$/, obligatoria: false },
       vigencia_fin: { tipo: /^date$/, obligatoria: false },
       activo: { tipo: /^boolean$/, obligatoria: true, porDefecto: /^true$/ },

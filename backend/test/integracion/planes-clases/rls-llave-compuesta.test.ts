@@ -1,4 +1,5 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type AcademiaDePrueba, crearAcademiaDePrueba } from '../../utilidades/academias';
 import { ejecutarComo, limpiarBase } from '../../utilidades/base-datos';
@@ -142,26 +143,26 @@ describe('criterio 3: RLS y llave compuesta de planes y clases', () => {
 
     it('criterio 3: un UPDATE permitido sobre filas de B desde el contexto de A no cambia ninguna (0 filas)', async () => {
       const planes = await actualizarFila('app', 'planes', A.id, planesB[0] ?? '', { activo: false });
-      const clases = await actualizarFila('app', 'clases', A.id, clasesB[0] ?? '', { aforo: 21 });
+      const clases = await actualizarFila('app', 'clases', A.id, clasesB[0] ?? '', { activo: false });
 
       expect(planes).toBe(0);
       expect(clases).toBe(0);
       expect((await leerPlanes(B.id)).every((fila) => fila.activo)).toBe(true);
-      expect((await leerClases(B.id)).every((fila) => fila.aforo === 30)).toBe(true);
+      expect((await leerClases(B.id)).every((fila) => fila.activo)).toBe(true);
     });
 
     it('criterio 3: en contexto de plataforma o sin contexto, un UPDATE permitido no cambia ninguna fila (0 filas)', async () => {
       for (const contexto of [{ plataforma: true }, {}] as const) {
         expect(await actualizarFila('app', 'planes', A.id, planesA[0] ?? '', { activo: false }, { contexto })).toBe(0);
-        expect(await actualizarFila('app', 'clases', A.id, clasesA[0] ?? '', { aforo: 21 }, { contexto })).toBe(0);
+        expect(await actualizarFila('app', 'clases', A.id, clasesA[0] ?? '', { activo: false }, { contexto })).toBe(0);
       }
       expect((await leerPlanes(A.id)).every((fila) => fila.activo)).toBe(true);
-      expect((await leerClases(A.id)).every((fila) => fila.aforo === 30)).toBe(true);
+      expect((await leerClases(A.id)).every((fila) => fila.activo)).toBe(true);
     });
 
     it('criterio 3: en contexto de A, un UPDATE de una fila de A sí cambia la fila (control)', async () => {
       expect(await actualizarFila('app', 'planes', A.id, planesA[0] ?? '', { activo: false })).toBe(1);
-      expect(await actualizarFila('app', 'clases', A.id, clasesA[0] ?? '', { aforo: 21 })).toBe(1);
+      expect(await actualizarFila('app', 'clases', A.id, clasesA[0] ?? '', { activo: false })).toBe(1);
     });
   });
 
