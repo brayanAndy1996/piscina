@@ -326,6 +326,19 @@ describe('«Editar datos»: avisos (criterio 32)', () => {
     expect(rutaActual()).not.toContain('70000001');
   });
 
+  it('sin cuenta, cambiar el DNI no pide confirmar ni habla de usuario ni de sesiones', async () => {
+    const base = adulto({ cuenta: null });
+    const api = servidor(base, { [RUTA_GUARDAR]: () => guardado(base, ['alumno.dni'], { dni: '70000001' }) });
+    const user = await abrir();
+    await reemplazar(user, 'DNI', '70000001');
+    await user.click(guardar());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByText('Se guardaron los cambios.')).toBeInTheDocument();
+    expect(screen.getByText('Descarga el carnet de nuevo si lo tiene impreso; el QR es el mismo.')).toBeInTheDocument();
+    expect(screen.queryByText(/Avísale|sesiones|usuario de ingreso|contraseña inicial/)).not.toBeInTheDocument();
+    expect(llamadas(api, RUTA_GUARDAR)).toHaveLength(1);
+  });
+
   it('si tenía pendiente cambiar la contraseña inicial, lo recuerda con el enlace para restablecerla', async () => {
     const base = adulto({ cuenta: { debeCambiarClave: true } });
     servidor(base, { [RUTA_GUARDAR]: () => guardado(base, ['alumno.dni'], { dni: '70000001' }) }, 'SECRETARIA');
@@ -416,6 +429,31 @@ describe('«Editar datos»: errores (criterio 33)', () => {
     await waitFor(() => expect(campo('Celular')).toHaveValue('911111111'));
     expect(campo('Seguro de salud (opcional)')).toHaveValue('');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('si «Ver los datos de ahora» falla, lo dice, conserva lo escrito y deja repetir', async () => {
+    let vez = 0;
+    const deAhora = adulto({ version: 'b'.repeat(64), alumno: { ...adulto().alumno, telefono: '911111111' } });
+    const api = servidor(adulto(), {
+      [RUTA_DATOS]: () => {
+        vez += 1;
+        if (vez === 2) return Promise.reject(new TypeError('sin red'));
+        return { estado: 200, cuerpo: vez === 1 ? adulto() : deAhora };
+      },
+      [RUTA_GUARDAR]: () => error('DATOS_CAMBIARON', 409),
+    });
+    const user = await abrir();
+    await user.type(campo('Seguro de salud (opcional)'), 'EsSalud');
+    await user.click(guardar());
+    await user.click(await screen.findByRole('button', { name: 'Ver los datos de ahora' }));
+    expect(await screen.findByText(/No se pudo contactar al servidor/)).toBeInTheDocument();
+    expect(screen.getByText('Otra persona cambió estos datos mientras los editabas.')).toBeInTheDocument();
+    expect(campo('Seguro de salud (opcional)')).toHaveValue('EsSalud');
+
+    await user.click(screen.getByRole('button', { name: 'Ver los datos de ahora' }));
+    await waitFor(() => expect(campo('Celular')).toHaveValue('911111111'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(llamadas(api, RUTA_DATOS)).toHaveLength(3);
   });
 
   it('un error de red deja «Guardar cambios» listo para repetir', async () => {

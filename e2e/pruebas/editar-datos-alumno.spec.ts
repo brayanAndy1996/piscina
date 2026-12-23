@@ -13,7 +13,8 @@ import { hoyEnLima } from '../utilidades/sembrar-panel';
 // pasa a otro alumno a menor de edad: sin apoderado no puede guardar y con él y el contacto, sí. La academia se siembra con el escenario de 018a.
 //
 // La asistencia necesita una clase en curso y la API de las E2E no fija el reloj: dentro del horario de clases (de 08:00 a 20:00 de Lima) se siembra una
-// recuperación agendada en la clase de esta hora y el QR marca la asistencia; fuera de él, el escaneo reconoce al alumno y dice que no puede ingresar.
+// recuperación agendada en la clase de esta hora y el QR marca la asistencia; fuera de él y los domingos (no hay clases), no se siembra ninguna: el
+// escaneo reconoce al alumno y dice que no puede ingresar.
 
 const CELULAR = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
 const clave = () => `Clave-nueva-${randomBytes(4).toString('hex')}`;
@@ -33,11 +34,16 @@ function horaDeClaseEnCurso(): number | null {
   return hora >= 8 && hora < 20 && minuto < 56 ? hora : null;
 }
 
+/** El día de la semana de hoy en Lima: 1 es lunes y 7, domingo. */
+function diaDeLaSemanaHoy(): number {
+  const [anio = 0, mes = 1, dia = 1] = hoyEnLima().split('-').map(Number);
+  return ((new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() + 6) % 7) + 1;
+}
+
 /** Una clase de la hora en curso con el alumno B agendado en ella (su habilitación ya está sembrada). */
 async function agendarEnLaClaseDeAhora(datos: DatosDeLasClasesRecuperables, hora: number) {
   const hoy = hoyEnLima();
-  const [anio = 0, mes = 1, dia = 1] = hoy.split('-').map(Number);
-  const diaDeLaSemana = ((new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() + 6) % 7) + 1;
+  const diaDeLaSemana = diaDeLaSemanaHoy();
   await conLaAcademia(datos.academiaId, async (tx) => {
     const clase = await tx.query<{ id: string }>(
       `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
@@ -133,7 +139,14 @@ test('corregir el DNI cambia el usuario y el carnet, y pasar a menor exige apode
   await sinDesplazamientoHorizontal(alumno);
 
   // 4. El QR impreso sigue siendo el suyo.
-  const hora = horaDeClaseEnCurso();
+  const domingo = diaDeLaSemanaHoy() === 7;
+  if (domingo) {
+    test.info().annotations.push({
+      type: 'asistencia sin marcar',
+      description: 'Hoy es domingo en America/Lima y no hay clases: no se siembra la clase ni se marca asistencia.',
+    });
+  }
+  const hora = domingo ? null : horaDeClaseEnCurso();
   if (hora !== null) await agendarEnLaClaseDeAhora(datos, hora);
   await secretaria.goto('/panel/asistencia');
   await secretaria.getByLabel('Lectora de QR').fill(x.contenidoQr);

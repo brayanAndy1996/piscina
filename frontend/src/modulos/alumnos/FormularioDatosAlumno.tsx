@@ -72,8 +72,8 @@ function campoDeError(ruta: string, campos: CamposDatos): string | null {
 interface Propiedades {
   /** Lo guardado cuando se abrió la página. El formulario arranca con esto y no cambia solo. */
   datos: DatosDelAlumno;
-  /** «Ver los datos de ahora»: vuelve a pedirlos y arranca el formulario con ellos. */
-  alRecargar: () => Promise<boolean>;
+  /** «Ver los datos de ahora»: vuelve a pedirlos y arranca el formulario con ellos. Si no llegan, devuelve el error. */
+  alRecargar: () => Promise<Error | null>;
   /** Vuelve a la ficha (al guardar o al cancelar). */
   alSalir: () => void;
   alGuardar: (aviso: AvisoDeDatos) => void;
@@ -96,6 +96,7 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
   const [porConfirmarDni, setPorConfirmarDni] = useState<EditarDatosAlumnoEntrada | null>(null);
   const [textosNuevos, setTextosNuevos] = useState<ReturnType<typeof textosActualizadosDe>>(null);
   const [recargando, setRecargando] = useState(false);
+  const [falloAlRecargar, setFalloAlRecargar] = useState<Error | null>(null);
   const formulario = useRef<HTMLFormElement>(null);
 
   const situacion = situacionDe(valores, datos);
@@ -129,7 +130,8 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
         const dniCambio = cambios.includes('alumno.dni');
         salida.permitir();
         alGuardar({
-          dni: dniCambio ? guardados.alumno.dni : null,
+          // Sin cuenta no hay usuario de ingreso que avisarle.
+          dni: dniCambio && guardados.cuenta ? guardados.alumno.dni : null,
           claveInicial: dniCambio && datos.cuenta?.debeCambiarClave === true,
           carnet: dniCambio || cambios.includes('alumno.nombres') || cambios.includes('alumno.apellidos'),
         });
@@ -161,6 +163,7 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
     const campos = form.getValues();
     const nuevos = validarDatos(campos, datos);
     setErrores(nuevos);
+    setFalloAlRecargar(null);
     guardar.reset();
     if (Object.keys(nuevos).length > 0) {
       setIntento((n) => n + 1);
@@ -173,9 +176,12 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
 
   const verLosDeAhora = async () => {
     setRecargando(true);
-    const listo = await alRecargar();
+    setFalloAlRecargar(null);
+    const fallo = await alRecargar();
     // Si se recargó, este formulario ya no existe: el nuevo arranca con lo de ahora.
-    if (!listo) setRecargando(false);
+    if (!fallo) return;
+    setFalloAlRecargar(fallo);
+    setRecargando(false);
   };
 
   const cambiaron = esErrorDeApi(guardar.error, 409, 'DATOS_CAMBIARON');
@@ -188,6 +194,13 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
       ? esErrorDeApi(guardar.error, 404)
         ? 'No encontramos la ficha de este alumno.'
         : mensajeGeneral(guardar.error)
+      : null;
+  // Un 401 no se muestra: la sesión se cierra sola.
+  const sinLosDeAhora =
+    falloAlRecargar && !esErrorDeApi(falloAlRecargar, 401)
+      ? esErrorDeApi(falloAlRecargar, 404)
+        ? 'No encontramos la ficha de este alumno.'
+        : mensajeGeneral(falloAlRecargar)
       : null;
   const hayErrores = Object.keys(errores).length > 0;
 
@@ -441,6 +454,7 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
           {cambiaron ? (
             <div className="w-full space-y-2">
               <Alerta>{MENSAJE_DATOS_CAMBIARON}</Alerta>
+              {sinLosDeAhora ? <Alerta>{sinLosDeAhora}</Alerta> : null}
               <button
                 type="button"
                 onClick={() => void verLosDeAhora()}

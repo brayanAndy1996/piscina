@@ -50,9 +50,9 @@ function Editor({ alumnoId }: { alumnoId: string }) {
         datos={datos}
         alRecargar={async () => {
           const resultado = await consulta.refetch();
-          if (resultado.isError) return false;
+          if (resultado.isError) return resultado.error;
           setVuelta((n) => n + 1);
-          return true;
+          return null;
         }}
         alSalir={volverALaFicha}
         alGuardar={(aviso) => {
