@@ -10,6 +10,7 @@ import { hashearClave } from '../../infraestructura/seguridad';
 import { AuditoriaService } from '../auditoria';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { estaBloqueado } from '../academias/dominio/bloqueo';
+import { bloquearDnis } from '../inscripciones/bloqueo-dni';
 import {
   type ActorDeRestablecimiento,
   evaluarAlcanceDeRestablecimiento,
@@ -170,8 +171,7 @@ export class UsuariosService {
    */
   private async comprobarQueNoEsDeUnAlumno(tx: TransaccionAcademia, dni: string): Promise<void> {
     const ahora = this.reloj.ahora();
-    await tx.cliente.$executeRaw`
-      SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-dni:${tx.academiaId}:${dni}`}::text, 0))`;
+    await bloquearDnis(tx, [dni]);
     const filas = await tx.cliente.$queryRaw<{ estado: string; activa: boolean }[]>`
       SELECT a.estado::text AS estado,
              EXISTS (SELECT 1

@@ -2,6 +2,7 @@ import type { EstadoClaseParticular, EstadoSolicitud, TipoDescuento } from '@aqu
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { Decimal, type TransaccionAcademia } from '../../infraestructura/prisma';
 import type { ConceptoIngreso } from '../caja/movimientos';
+import { bloquearDnis } from '../inscripciones/bloqueo-dni';
 
 /**
  * Las filas que toma todo cobro y toda verificación de un pago, en el orden de bloqueos de la regla «Orden de bloqueos con la caja» de la 006
@@ -220,8 +221,7 @@ async function bloquearFilas(
 ): Promise<FilasDelPago | null> {
   const { alumnoId, dni, solicitudId, matriculaId } = entrada;
   // 1. El bloqueo consultivo del DNI: el mismo del envío de la 005 y de la creación de personal (DT-16).
-  await tx.cliente.$executeRaw`
-    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-dni:${tx.academiaId}:${dni}`}::text, 0))`;
+  await bloquearDnis(tx, [dni]);
   // 2. El alumno. Se comprueba que su DNI sea el leído (nunca cambia, pero lo que se bloquea es lo que se decidió).
   const alumnos = await tx.cliente.$queryRaw<
     {
