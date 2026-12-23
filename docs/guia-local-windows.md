@@ -835,6 +835,32 @@ Para probarlo, con `npm run dev` encendido:
    WhatsApp al 987654321**. Con un fijo (por ejemplo `(01) 234 5678`), no hay botón y la página dice «¿Dudas o ya pagaste? Llama a
    la academia al (01) 234 5678.». Al terminar, vuelve a poner los datos que quieras.
 
+## Después de traer la historia 040
+
+La 040 cambia el cierre de caja (D-43, punto 17): quien cierra cuenta el efectivo por monedas y billetes, declara el Yape y la
+transferencia que entraron a su caja, y escribe quién recibe el efectivo. La caja cuadra solo si cuadran los tres métodos.
+Tiene una migración nueva, `20261223051812_cierre_por_metodo`, que agrega a los cierres las columnas del desglose y de los
+tres métodos.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- **Antes de actualizar, cierra la caja abierta que haya, si la hay.** Desde la 040, el efectivo va de diez en diez céntimos. Una
+  caja abierta antes con céntimos sueltos (por ejemplo, un monto inicial de 12.35) sale con una diferencia de céntimos al
+  cerrarla, que hay que explicar en la observación. Cerrarla antes evita ese caso.
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla, que solo agrega
+  lo que falta. Los cierres de ejemplo que ya tenías se completan: su desglose usa los billetes más grandes posibles y «Efectivo
+  recibido por» dice «Sin registro». Si alguno tenía céntimos sueltos, se baja al múltiplo de 0.10 y se le anota «Ajustado al
+  actualizar el sistema».
+- No hay paquetes nuevos ni variables nuevas en el `.env`: `npm ci` y `npm run env:completar` no hacen falta.
+- Para probarlo, sigue "Probar la caja del día" y "Probar los pagos a entrenadores".
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1361,7 +1387,7 @@ por la 030a). Con `npm run dev` encendido:
 2. En el menú del panel, pulsa **Caja** (`/panel/caja`). La página se titula **Tu caja** y muestra la caja de quien entra.
    Lo que ves depende de su estado:
    - **Sin caja abierta:** el formulario **Abrir tu caja**. Escribe el **Monto inicial (S/)**, el efectivo con el que
-     empiezas el día. Puede ser 0.
+     empiezas el día, de diez en diez céntimos. Puede ser 0.
    - **Tu caja de hoy abierta:** el resumen, la lista de movimientos y los botones **Registrar egreso** y **Cerrar caja**.
      El administrador ve además **Registrar ajuste**.
    - **Tu caja de hoy cerrada:** el resultado del cierre (esperado, contado, diferencia y observación) y el botón **Abrir
@@ -1373,10 +1399,13 @@ por la 030a). Con `npm run dev` encendido:
    efectivo: el diálogo muestra el **Efectivo disponible**, y si el monto es mayor, el sistema lo rechaza. Un egreso no se
    edita ni se borra. Si te equivocas, explícalo en la observación del cierre.
 4. Para **cerrar la caja**, pulsa **Cerrar caja**. Antes de contar, el diálogo muestra el **Efectivo esperado en el cajón**
-   y el esperado de Yape y de transferencia, que no suman al efectivo. Escribe el **Efectivo contado (S/)**: la diferencia
-   aparece mientras escribes. Si no cuadra, la **Observación (obligatoria)** es obligatoria (de 3 a 500 caracteres). Pulsa
-   **Cerrar caja** para confirmar. Si entró un movimiento mientras el diálogo estaba abierto, la página lo avisa ("Entró un
-   movimiento nuevo: revisa el conteo.") y vuelve a cargar la caja antes de cerrar.
+   y el esperado de Yape y de transferencia, que no suman al efectivo. Cuenta las **Monedas** y los **Billetes** (cuántas hay
+   de cada valor): el **Efectivo contado** se suma solo. Escribe el **Yape declarado** y la **Transferencia declarada** que
+   entraron a tu caja (si no hubo, `0`) y el **Nombre de quien recibe el efectivo**. Las diferencias aparecen mientras
+   escribes. Si alguna no cuadra, la **Observación (obligatoria)** es obligatoria (de 3 a 500 caracteres). Pulsa **Cerrar caja**
+   para confirmar. Si entró un movimiento mientras el diálogo estaba abierto (también la aprobación de un Yape o una
+   transferencia), la página lo avisa ("Entró un movimiento nuevo: revisa el conteo.") y te muestra el esperado nuevo: revisa
+   tu conteo y pulsa **Cerrar caja** otra vez.
 5. Para **corregir un error de una caja ya cerrada** (solo el administrador): una caja cerrada no se reabre. Con tu caja de
    hoy abierta, pulsa **Registrar ajuste** y elige **Entra dinero** (apareció efectivo que no se había registrado) o **Sale
    dinero** (faltó efectivo o se registró de más). Escribe el **Monto (S/)**, elige la **Caja que corriges** (una caja
@@ -1387,8 +1416,9 @@ por la 030a). Con `npm run dev` encendido:
    caja** (`/panel/cajas`) y pulsa **Cerrar caja**. Cuenta el efectivo como en el paso 4.
 
 Un ejemplo para probar un faltante: abre la caja con **S/ 100.00**, registra un egreso de **S/ 15.50** (por ejemplo,
-"Compra de útiles de limpieza") y cierra con **S/ 80.00** contados. El esperado es S/ 84.50, así que faltan **S/ 4.50**.
-Escribe una observación y confirma: el resultado del cierre queda como **Faltante de S/ 4.50**.
+"Compra de útiles de limpieza") y cierra contando **S/ 80.00** (por ejemplo, 4 billetes de S/ 20), con `0` de Yape y de
+transferencia. El esperado en efectivo es S/ 84.50, así que faltan **S/ 4.50**. Escribe quién recibe el efectivo y una
+observación, y confirma: el resultado del cierre queda como **Faltante**, con la diferencia de **S/ 4.50** en efectivo.
 
 Cada apertura, egreso, cierre y ajuste queda en la auditoría de la academia. La pantalla de auditoría llega en la Fase 3.
 
@@ -2287,7 +2317,7 @@ npm run dev
 
 Ahora mira **Caja**: el **Efectivo esperado** baja a S/ 200.00, y la lista de movimientos muestra **Pago a entrenador: Mario Castro Vega (01/2027)** y, en rojo, S/ 300.00.
 
-**5. Cerrar la caja y ver el egreso en el cierre.** En **Caja**, pulsa **Cerrar caja**, escribe `200.00` en **Efectivo contado (S/)** y confirma. Como no hay diferencia, no hace falta observación. Luego, en **Historial de caja** (`/panel/cajas`), abre la **Caja del 07/12/2026** y pulsa **Descargar PDF** en el **Cierre 1**. El detalle y el PDF muestran el egreso **Pago a entrenador: Mario Castro Vega (01/2027)**, y en el PDF la columna de comprobante dice «Sin comprobante».
+**5. Cerrar la caja y ver el egreso en el cierre.** En **Caja**, pulsa **Cerrar caja**, cuenta `200.00` en billetes (por ejemplo, 10 de **S/ 20**), escribe `0` en **Yape declarado** y en **Transferencia declarada**, escribe quién recibe el efectivo y confirma. Como no hay diferencia, no hace falta observación. Luego, en **Historial de caja** (`/panel/cajas`), abre la **Caja del 07/12/2026** y pulsa **Descargar PDF** en el **Cierre 1**. El detalle y el PDF muestran el egreso **Pago a entrenador: Mario Castro Vega (01/2027)**, y en el PDF la columna de comprobante dice «Sin comprobante».
 
 **6. Anular un pago con motivo.** En **Pagos a entrenadores**, en la tarjeta de **Adelanto de enero**, pulsa **Anular**. En **Anular pago**, escribe el **Motivo de la anulación** (de 3 a 200 caracteres), por ejemplo `Monto equivocado de prueba`, y pulsa **Confirmar anulación**. El aviso dice «Pago anulado: S/ 300.00 a Mario Castro Vega (periodo enero 2027).». La tarjeta pasa a **Anulado**, con el monto tachado y la línea «Anulado por …» con el motivo. El diálogo avisa que, como salió de la caja, su egreso se queda en ella. En el historial de caja, el egreso sigue en el cierre. Si el dinero vuelve al cajón, el cierre mostrará un sobrante que se explica en la observación.
 
