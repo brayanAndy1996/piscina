@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
+import { asegurarCupo } from './cupos-por-hora';
 import { conClienteComo, ejecutarComo, type Contexto, type RolPruebas } from './base-datos';
 import type { AppCarnet } from './escenario-carnet';
 import type { EscenarioMesSiguiente } from './escenario-mes-siguiente';
@@ -350,6 +351,8 @@ export async function crearVerano(academiaId: string): Promise<EscenarioDeVerano
     vigencia_inicio: '2027-01-01',
     vigencia_fin: null,
   });
+  // 038b: la hora de las v queda con cupo 30 (el aforo que tenían las clases).
+  await asegurarCupo(academiaId, '16:00', 30);
   const v: ClaseDePrueba[] = [];
   for (const dia of [1, 3, 5]) {
     v.push(

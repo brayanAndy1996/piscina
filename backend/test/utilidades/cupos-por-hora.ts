@@ -139,3 +139,23 @@ export function retenerHoras(horas: readonly string[], academiaId: string) {
     }
   };
 }
+
+/**
+ * Los cupos restantes, en una respuesta del formulario público (`horas`, criterio 24), del día y la hora de una clase (`undefined`
+ * si esa hora no está abierta). Falla si la respuesta no trae `horas`.
+ */
+export function cuposEnFormulario(respuesta: { body: unknown }, claseId: string): number | undefined {
+  const horas = (respuesta.body as { horas?: unknown } | null)?.horas;
+  if (!Array.isArray(horas)) throw new Error('El formulario debe traer `horas` (038b, criterio 24).');
+  const { diaSemana, horaInicio } = diaYHoraDeClase(claseId);
+  return (horas as { diaSemana: number; horaInicio: string; cuposRestantes: number }[]).find(
+    (h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio,
+  )?.cuposRestantes;
+}
+
+/** `horarioDeClases` ordenado por día y hora (el orden de las auditorías, criterio 23). */
+export function horarioOrdenado(claseIds: readonly string[]): DiaYHora[] {
+  return horarioDeClases(claseIds).sort(
+    (a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio),
+  );
+}

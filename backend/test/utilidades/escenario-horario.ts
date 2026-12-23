@@ -419,8 +419,15 @@ export function lecturaDe(respuesta: Pick<RespuestaApi, 'status' | 'body' | 'tex
 /** La clave `día@HH:MM` de un día y una hora. */
 export const claveDeHora = (diaSemana: number, horaInicio: string): string => `${diaSemana}@${horaInicio}`;
 
+function exigirHorasDelPlan(matricula: Pick<MatriculaDeLaLectura, 'horasDelPlan'>): void {
+  expect(Array.isArray(matricula.horasDelPlan), 'la matrícula debe traer `horasDelPlan` (038b, criterio 27)').toBe(
+    true,
+  );
+}
+
 /** Los `cuposRestantes` de las `horasDelPlan` de una matrícula, por `día@HH:MM`. */
 export function cuposPorHora(matricula: Pick<MatriculaDeLaLectura, 'horasDelPlan'>): Record<string, number> {
+  exigirHorasDelPlan(matricula);
   return Object.fromEntries(
     matricula.horasDelPlan.map((h) => [claveDeHora(h.diaSemana, h.horaInicio), h.cuposRestantes]),
   );
@@ -428,6 +435,7 @@ export function cuposPorHora(matricula: Pick<MatriculaDeLaLectura, 'horasDelPlan
 
 /** Las `día@HH:MM` de las `horasDelPlan` con `conPrioridad` en `true`, ordenadas. */
 export function horasConPrioridad(matricula: Pick<MatriculaDeLaLectura, 'horasDelPlan'>): string[] {
+  exigirHorasDelPlan(matricula);
   return matricula.horasDelPlan
     .filter((h) => h.conPrioridad)
     .map((h) => claveDeHora(h.diaSemana, h.horaInicio))

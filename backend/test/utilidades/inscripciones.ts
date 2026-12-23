@@ -533,6 +533,7 @@ export interface ClienteInscripciones {
   post(ruta: string, cuerpo?: unknown, opciones?: OpcionesPeticion): Promise<RespuestaApi>;
   patch(ruta: string, cookie: string, cuerpo?: unknown): Promise<RespuestaApi>;
   cerrar(): Promise<void>;
+  put(ruta: string, cookie: string, cuerpo?: unknown): Promise<RespuestaApi>;
 }
 
 function leerJson(texto: string): Objeto | null {
@@ -583,6 +584,7 @@ async function crearCliente(app: NestExpressApplication, error?: Error): Promise
     get: (ruta, opciones) => enviar('GET', ruta, undefined, opciones),
     post: (ruta, cuerpo, opciones) => enviar('POST', ruta, cuerpo, opciones),
     patch: (ruta, cookie, cuerpo) => enviar('PATCH', ruta, cuerpo, { cookie }),
+    put: (ruta, cookie, cuerpo) => enviar('PUT', ruta, cuerpo, { cookie }),
     cerrar: () => escuchando.cerrar(),
   };
 }
