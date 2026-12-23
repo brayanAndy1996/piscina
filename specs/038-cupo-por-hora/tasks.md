@@ -10,12 +10,12 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 037 y la 034b
 - [x] T3 · test-writer · Protegidas nuevas en rojo (criterios 1 a 8, 10 a 14)
 - [x] T4 · test-writer · Confirmado: las nuevas fallan por la razón esperada
 - [x] T5 · backend · Contratos de horas y días, migración 1, `schema.prisma`, `PRIVILEGIOS_APP`, `rol-app.mjs` (criterios 1, 2, 6, 14)
-- [ ] T6 · backend · Escrituras: inscripción, renovación, horario y nivel guardan día, hora y nivel (criterios 5, 13)
-- [ ] T7 · backend · Ocupación por clase con la vista, clases y vigencia, entrenador, carnet, seguimiento, mensualidades, lista,
+- [x] T6 · backend · Escrituras: inscripción, renovación, horario y nivel guardan día, hora y nivel (criterios 5, 13)
+- [x] T7 · backend · Ocupación por clase con la vista, clases y vigencia, entrenador, carnet, seguimiento, mensualidades, lista,
   dashboard, R4, R5 y R7 (criterios 3 a 5, 11, 12)
-- [ ] T8 · backend · Marcado, posterior, otro horario, faltas, cierres, recuperaciones y agenda (criterios 7 a 10); semilla
+- [x] T8 · backend · Marcado, posterior, otro horario, faltas, cierres, recuperaciones y agenda (criterios 7 a 10); semilla
   y siembra de carga (`backend/carga/`)
-- [ ] T9 · frontend · Horas y días en los formularios; «Sin entrenador asignado» donde el id o el entrenador es `null` (criterios 7,
+- [x] T9 · frontend · Horas y días en los formularios; «Sin entrenador asignado» donde el id o el entrenador es `null` (criterios 7,
   10, 12, 15)
 - [ ] Ataque adversarial de la 038a (`rondas.md`, máximo 3 rondas), revisor y tester a la vez
 - [ ] documentador · Criterio 15 y cierre
