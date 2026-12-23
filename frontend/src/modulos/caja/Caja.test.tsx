@@ -1219,6 +1219,17 @@ describe('/panel/caja: registrar un ajuste, solo el administrador (030, criterio
     expect(llamadas(api, rutaAjuste)).toHaveLength(0);
   });
 
+  it('el ajuste explica junto al campo que el monto va de diez en diez céntimos y no envía uno con céntimos sueltos (040, criterio 26)', async () => {
+    const { api, usuario, dialogo } = await abrirAjuste();
+    expect(within(dialogo).getByText('En efectivo no hay monedas de menos de S/ 0.10.')).toBeInTheDocument();
+    await usuario.type(within(dialogo).getByLabelText('Monto (S/)'), '12.35');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar ajuste' }));
+    expect(
+      await within(dialogo).findByText('En efectivo no hay monedas de menos de S/ 0.10. Escribe, por ejemplo, 12.30.'),
+    ).toBeInTheDocument();
+    expect(llamadas(api, rutaAjuste)).toHaveLength(0);
+  });
+
   it('registra el ajuste con el tipo, el monto como texto, el motivo recortado, la caja y una clave; avisa y lo lista como «Ajuste»', async () => {
     const { api, usuario, dialogo } = await abrirAjuste();
     await within(dialogo).findAllByRole('option');
