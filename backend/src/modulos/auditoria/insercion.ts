@@ -49,21 +49,23 @@ export async function insertarEnAuditoriaPlataforma(
        ${entrada.motivo ?? null}, ${ip}::inet)`;
 }
 
-/** Inserta una fila en `auditoria` con el cliente de una transacción de la academia `academiaId`. */
+/** Inserta una fila en `auditoria` con el cliente de una transacción de la academia `academiaId` y devuelve su id. */
 export async function insertarEnAuditoriaDeAcademia(
   cliente: ClienteTransaccion,
   academiaId: string,
   fechaHora: Date,
   entrada: EntradaAuditoria,
-): Promise<void> {
+): Promise<string> {
   const ip = ipParaAuditoria(entrada.ip);
+  const id = idDeAuditoriaOrdenado(fechaHora);
   await cliente.$executeRaw`
     INSERT INTO auditoria
       (id, academia_id, fecha_hora, actor_tipo, actor_id, accion, entidad, entidad_id,
        datos_antes, datos_despues, motivo, ip)
     VALUES
-      (${idDeAuditoriaOrdenado(fechaHora)}::uuid, ${academiaId}::uuid, ${fechaHora}::timestamptz,
+      (${id}::uuid, ${academiaId}::uuid, ${fechaHora}::timestamptz,
        ${entrada.actorTipo}::tipo_actor, ${entrada.actorId}::uuid, ${entrada.accion}, ${entrada.entidad},
        ${entrada.entidadId}, ${comoJson(entrada.datosAntes)}::jsonb, ${comoJson(entrada.datosDespues)}::jsonb,
        ${entrada.motivo ?? null}, ${ip}::inet)`;
+  return id;
 }
