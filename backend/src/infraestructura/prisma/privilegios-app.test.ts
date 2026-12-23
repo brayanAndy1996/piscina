@@ -23,6 +23,7 @@
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): la lista exacta suma `logos_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): la lista exacta suma `aperturas_inscripcion` (SELECT e INSERT de la tabla entera, UPDATE solo de `abre_el`, `actualizado_por` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): la lista exacta suma `qrs_yape_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -102,9 +103,13 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ].map((c) => efectivo('planes', c, 'UPDATE')),
   efectivo('clases', null, 'SELECT'),
   efectivo('clases', null, 'INSERT'),
-  ...['entrenador_id', 'aforo', 'activo', 'actualizado_en', 'vigencia_inicio', 'vigencia_fin'].map((c) =>
+  ...['entrenador_id', 'activo', 'actualizado_en', 'vigencia_inicio', 'vigencia_fin'].map((c) =>
     efectivo('clases', c, 'UPDATE'),
   ),
+  // Historia 038b, criterio 16: el cupo por hora (sin DELETE; `clases` pierde `aforo`).
+  efectivo('cupos_por_hora', null, 'SELECT'),
+  efectivo('cupos_por_hora', null, 'INSERT'),
+  ...['cupo', 'actualizado_por', 'actualizado_en'].map((c) => efectivo('cupos_por_hora', c, 'UPDATE')),
   // Historia 005, criterio 2: la lista exacta suma los privilegios de las siete tablas de la inscripción (no se quita nada de lo anterior).
   // `apoderados` es la única tabla con DELETE. En `apoderados` y `fichas_medicas` el rol no tiene UPDATE sobre `creado_en` (P4).
   efectivo('alumnos', null, 'SELECT'),
