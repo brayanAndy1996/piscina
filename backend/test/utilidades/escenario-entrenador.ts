@@ -1,5 +1,6 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -117,7 +118,7 @@ export async function prepararEscenarioDelEntrenador(ctx: AppCarnet): Promise<Es
       niveles_aplicables: ['BASICO', 'INTERMEDIO', 'AVANZADO'],
     });
   const clase = (entrenadorId: string, dia: number, hora: string) =>
-    crearClaseDePrueba(e.A.id, entrenadorId, { nivel: 'AVANZADO', dia_semana: dia, hora_inicio: hora, aforo: 20 });
+    crearClaseDePrueba(e.A.id, entrenadorId, { nivel: 'AVANZADO', dia_semana: dia, hora_inicio: hora }, { cupo: 20 });
   const escenario: EscenarioDelEntrenador = {
     ...base,
     E1,

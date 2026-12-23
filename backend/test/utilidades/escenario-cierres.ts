@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -139,7 +140,7 @@ export async function prepararEscenarioDe017(ctx: AppCarnet): Promise<Escenario0
   await exigirFuncionalidadDe017a(ctx.app);
   const { e } = esc;
   const clase = (academiaId: string, entrenadorId: string, dia: number, hora: string) =>
-    crearClaseDePrueba(academiaId, entrenadorId, { nivel: 'BASICO', dia_semana: dia, hora_inicio: hora, aforo: 20 });
+    crearClaseDePrueba(academiaId, entrenadorId, { nivel: 'BASICO', dia_semana: dia, hora_inicio: hora }, { cupo: 20 });
   return {
     ...esc,
     lunes19: await clase(e.A.id, e.entrenadorA.id, 1, '19:00'),

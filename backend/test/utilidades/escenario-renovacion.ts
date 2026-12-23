@@ -1,8 +1,10 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
+import { diaYHoraDeClase, horarioDeClases, ponerCupo } from './cupos-por-hora';
 import { ejecutarComo } from './base-datos';
 import { enLima, leerMovimientos } from './caja';
 import { type AppCarnet, cambiarAlumno, fijarQr } from './escenario-carnet';
@@ -157,7 +159,7 @@ export function seleccionDeDiciembre(
 
 /** Un cuerpo de `cotizarRenovacionSchema`. */
 export const cuerpoCotizacionRenovacion = (sel: SeleccionDeRenovacion, sobre: Objeto = {}): Objeto =>
-  quitarIndefinidos({ mes: sel.mes, planId: sel.planId, claseIds: sel.claseIds, ...sobre });
+  quitarIndefinidos({ mes: sel.mes, planId: sel.planId, horario: horarioDeClases(sel.claseIds), ...sobre });
 
 /** Un cuerpo de `renovarEnEfectivoSchema` con una clave nueva. */
 export const cuerpoEfectivoRenovacion = (
@@ -169,7 +171,7 @@ export const cuerpoEfectivoRenovacion = (
     claveIdempotencia: randomUUID(),
     mes: sel.mes,
     planId: sel.planId,
-    claseIds: sel.claseIds,
+    horario: horarioDeClases(sel.claseIds),
     montoMostrado,
     ...sobre,
   });
@@ -185,7 +187,7 @@ export const datosComprobanteRenovacion = (
     claveIdempotencia: randomUUID(),
     mes: sel.mes,
     planId: sel.planId,
-    claseIds: sel.claseIds,
+    horario: horarioDeClases(sel.claseIds),
     metodo: 'YAPE',
     numeroOperacion: numeroDeOperacionInventado(),
     monto,
@@ -325,7 +327,8 @@ export interface RespuestaDeRenovacion {
     fechaFin: string;
     clasesTotales: number;
     total: string;
-    conPrioridad: string[];
+    /** El día y la hora en los que usó su prioridad (038b, criterio 27). */
+    conPrioridad: { diaSemana: number; horaInicio: string }[];
   };
   pago: {
     id: string;
@@ -604,14 +607,9 @@ export async function sembrarMatriculaDelMes(
   );
 }
 
-/** Cambia el aforo de una clase como dueño (el administrador lo bajó por debajo de los inscritos, DR-5 de 004). */
-export async function fijarAforo(academiaId: string, claseId: string, aforo: number): Promise<void> {
-  await ejecutarComo(
-    'propietario',
-    'UPDATE clases SET aforo = $3 WHERE academia_id = $1::uuid AND id = $2::uuid',
-    [academiaId, claseId, aforo],
-    { academiaId },
-  );
+/** Cambia el cupo de la hora de una clase como dueño (el administrador lo bajó por debajo de los inscritos, 038b, criterio 19). */
+export async function fijarCupoDeClase(academiaId: string, claseId: string, cupo: number): Promise<void> {
+  await ponerCupo(academiaId, diaYHoraDeClase(claseId).horaInicio, cupo);
 }
 
 /** Cambia el correo de un alumno y, si tiene, el de su apoderado (para los correos de la renovación). */

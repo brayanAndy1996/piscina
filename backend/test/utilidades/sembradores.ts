@@ -16,6 +16,7 @@
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): se suma el sembrador de `public.logos_academia` (una fila con logo vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): se suma el sembrador de `public.aperturas_inscripcion`, que delega en `sembrarAperturaDeCatalogo` de `aperturas-inscripcion.ts`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 037b (spec 037-ajustes-inscripcion-y-panel, criterio 6.1; D-43 punto 12, aprobado por Bryan el 22/12/2026): se suma el sembrador de `public.qrs_yape_academia` (una fila con QR vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): suma el sembrador de `public.cupos_por_hora` y las clases sembradas a mano ya no dependen de `aforo`. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -23,6 +24,11 @@ import { crearAlumnoSolo, filaValida, insertarFila, sembrarSolicitud } from './i
 import { insertarClase, insertarPlan } from './planes-clases';
 import { sembrarAperturaDeCatalogo } from './aperturas-inscripcion';
 import { insertarHorariosDeClases, sqlHoraDeSesion, sqlNivelDeSesion } from './horarios';
+import { asegurarCupo, hayColumnaAforo } from './cupos-por-hora';
+
+/** 038b (criterio 16): `clases.aforo` desaparece; mientras exista (antes de la migración) las inserciones a mano la llenan. */
+const columnaAforo = async () =>
+  (await hayColumnaAforo()) ? { columna: ', aforo', valor: ', 30' } : { columna: '', valor: '' };
 
 /**
  * Sembradores por tabla de academia (criterio 133, precision P-33). La prueba de ejecucion de `rls-todas-las-tablas.test.ts`
@@ -93,6 +99,7 @@ async function sembrarEntrenadorDeEvaluaciones(academiaId: string): Promise<stri
 let contadorDeRecuperaciones = 0;
 let contadorDeAgendadas = 0;
 let contadorDeCajas = 0;
+let contadorDeCupos = 0;
 const diaBaseDeCajas = Math.floor(Math.random() * 9_000);
 
 /**
@@ -176,16 +183,24 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       [entrenadorId, academiaId, dni],
       { academiaId },
     );
+    const aforo = await columnaAforo();
     await ejecutarComo(
       'propietario',
-      `INSERT INTO public.clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo,
+      `INSERT INTO public.clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id${aforo.columna}, activo,
                                   creado_en, actualizado_en)
-       VALUES ($1::uuid, $2::uuid, 'BASICO', 1, '08:00', '09:00', $3::uuid, 30, false, now(), now())`,
+       VALUES ($1::uuid, $2::uuid, 'BASICO', 1, '08:00', '09:00', $3::uuid${aforo.valor}, false, now(), now())`,
       [randomUUID(), academiaId, entrenadorId],
       { academiaId },
     );
   },
   // Historia 005 (criterio 1: las pruebas de catálogo de la 001 siguen pasando con las siete tablas nuevas).
+  // Historia 038 (criterio 16: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Una fila por academia y hora: cada
+  // llamada escribe la siguiente hora (o deja la que ya estaba).
+  'public.cupos_por_hora': async (academiaId) => {
+    const hora = 6 + (contadorDeCupos++ % 15);
+    await sembrarUsuarioDeCaja(academiaId);
+    await asegurarCupo(academiaId, `${String(hora).padStart(2, '0')}:00`);
+  },
   'public.alumnos': async (academiaId) => {
     await crearAlumnoSolo(academiaId);
   },
@@ -417,10 +432,11 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
     const registradoPor = await sembrarUsuarioDeCaja(academiaId);
     const claseId = randomUUID();
     const cierreId = randomUUID();
+    const aforo = await columnaAforo();
     await ejecutarComo(
       'propietario',
-      `INSERT INTO public.clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en, actualizado_en)
-       VALUES ($1::uuid, $2::uuid, 'AVANZADO', $3::smallint, $4::time, $5::time, $6::uuid, 30, true, now(), now())`,
+      `INSERT INTO public.clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id${aforo.columna}, activo, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, 'AVANZADO', $3::smallint, $4::time, $5::time, $6::uuid${aforo.valor}, true, now(), now())`,
       [claseId, academiaId, dia, `${dos(hora)}:00`, `${dos(hora + 1)}:00`, entrenadorId],
       { academiaId },
     );
@@ -551,10 +567,11 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       { academiaId },
     );
     const claseId = randomUUID();
+    const aforo = await columnaAforo();
     await ejecutarComo(
       'propietario',
-      `INSERT INTO public.clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en, actualizado_en)
-       VALUES ($1::uuid, $2::uuid, 'BASICO', $3::smallint, $4::time, $5::time, $6::uuid, 30, true, now(), now())`,
+      `INSERT INTO public.clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id${aforo.columna}, activo, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, 'BASICO', $3::smallint, $4::time, $5::time, $6::uuid${aforo.valor}, true, now(), now())`,
       [claseId, academiaId, dia, `${dos(hora)}:00`, `${dos(hora + 1)}:00`, entrenadorId],
       { academiaId },
     );

@@ -1,7 +1,9 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
+import { horarioDeClases } from './cupos-por-hora';
 import { ejecutarComo } from './base-datos';
 import { enLima } from './caja';
 import { type AppCarnet } from './escenario-carnet';
@@ -127,7 +129,7 @@ export async function ampliarEscenarioDeHorario(
     niveles_aplicables: ['BASICO', 'INTERMEDIO', 'AVANZADO'],
   });
   const clase = (dia: number, hora: string) =>
-    crearClaseDePrueba(e.A.id, e.entrenadorA.id, { nivel: 'BASICO', dia_semana: dia, hora_inicio: hora, aforo: 20 });
+    crearClaseDePrueba(e.A.id, e.entrenadorA.id, { nivel: 'BASICO', dia_semana: dia, hora_inicio: hora }, { cupo: 20 });
   return {
     ...esc,
     planUnDia,
@@ -199,7 +201,7 @@ interface ClienteDe {
 
 /** Un cuerpo válido de `cambiarHorarioSchema`; `sobre` cambia o agrega campos (`undefined` quita el campo). */
 export function cuerpoHorario(claseIds: readonly string[], sobre: Objeto = {}): Objeto {
-  const cuerpo: Objeto = { claseIds: [...claseIds], motivo: MOTIVO_POR_DEFECTO, ...sobre };
+  const cuerpo: Objeto = { horario: horarioDeClases(claseIds), motivo: MOTIVO_POR_DEFECTO, ...sobre };
   for (const [clave, valor] of Object.entries(cuerpo)) if (valor === undefined) delete cuerpo[clave];
   return cuerpo;
 }
@@ -260,10 +262,10 @@ export function detallesDe(respuesta: Pick<RespuestaApi, 'body'>): Objeto {
   return detalles !== null && typeof detalles === 'object' ? (detalles as Objeto) : {};
 }
 
-/** Los ids de las clases sin cupo que informa un 409 `SIN_CUPO` (`detalles.claseIds`), ordenados. */
-export function clasesSinCupo(respuesta: Pick<RespuestaApi, 'body'>): string[] {
-  const ids = detallesDe(respuesta)['claseIds'];
-  return Array.isArray(ids) ? ids.map(String).sort() : [];
+/** Los días y horas sin cupo que informa un 409 `SIN_CUPO` (`detalles.horas`, 038b, criterio 23), en el orden recibido. */
+export function horasSinCupo(respuesta: Pick<RespuestaApi, 'body'>): { diaSemana: number; horaInicio: string }[] {
+  const horas = detallesDe(respuesta)['horas'];
+  return Array.isArray(horas) ? (horas as { diaSemana: number; horaInicio: string }[]) : [];
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -358,29 +360,19 @@ export const CLAVES_DE_LA_LECTURA = ['alumno', 'matriculas'];
 export const CLAVES_DEL_ALUMNO_DE_LA_LECTURA = ['id', 'nivel'];
 export const CLAVES_DE_LA_MATRICULA_DE_LA_LECTURA = [
   'clases',
-  'clasesDelPlan',
   'clasesTotales',
   'clasesUsadas',
   'estado',
+  'horasDelPlan',
   'id',
   'mes',
   'plan',
 ];
 export const CLAVES_DEL_PLAN_DE_LA_LECTURA = ['diasPermitidos', 'franjasPermitidas', 'id', 'nombre', 'vecesPorSemana'];
 export const CLAVES_DE_LA_CLASE_ACTUAL = ['diaSemana', 'horaFin', 'horaInicio', 'id'];
-export const CLAVES_DE_LA_CLASE_DEL_PLAN = [
-  'conPrioridad',
-  'cuposRestantes',
-  'diaSemana',
-  'horaFin',
-  'horaInicio',
-  'id',
-  'nivel',
-];
+export const CLAVES_DE_LA_HORA_DEL_PLAN = ['conPrioridad', 'cuposRestantes', 'diaSemana', 'horaFin', 'horaInicio'];
 
-export interface ClaseDeLaLectura {
-  id: string;
-  nivel: string;
+export interface HoraDeLaLectura {
   diaSemana: number;
   horaInicio: string;
   horaFin: string;
@@ -396,7 +388,7 @@ export interface MatriculaDeLaLectura {
   clases: { id: string; diaSemana: number; horaInicio: string; horaFin: string }[];
   clasesTotales: number;
   clasesUsadas: number;
-  clasesDelPlan: ClaseDeLaLectura[];
+  horasDelPlan: HoraDeLaLectura[];
 }
 
 export interface LecturaDelHorario {
@@ -424,15 +416,20 @@ export function lecturaDe(respuesta: Pick<RespuestaApi, 'status' | 'body' | 'tex
   return respuesta.body as unknown as LecturaDelHorario;
 }
 
-/** Los `cuposRestantes` de las `clasesDelPlan` de una matrícula, por id de clase. */
-export function cuposPorClase(matricula: Pick<MatriculaDeLaLectura, 'clasesDelPlan'>): Record<string, number> {
-  return Object.fromEntries(matricula.clasesDelPlan.map((clase) => [clase.id, clase.cuposRestantes]));
+/** La clave `día@HH:MM` de un día y una hora. */
+export const claveDeHora = (diaSemana: number, horaInicio: string): string => `${diaSemana}@${horaInicio}`;
+
+/** Los `cuposRestantes` de las `horasDelPlan` de una matrícula, por `día@HH:MM`. */
+export function cuposPorHora(matricula: Pick<MatriculaDeLaLectura, 'horasDelPlan'>): Record<string, number> {
+  return Object.fromEntries(
+    matricula.horasDelPlan.map((h) => [claveDeHora(h.diaSemana, h.horaInicio), h.cuposRestantes]),
+  );
 }
 
-/** Los ids de las `clasesDelPlan` con `conPrioridad` en `true`, ordenados. */
-export function clasesConPrioridad(matricula: Pick<MatriculaDeLaLectura, 'clasesDelPlan'>): string[] {
-  return matricula.clasesDelPlan
-    .filter((clase) => clase.conPrioridad)
-    .map((clase) => clase.id)
+/** Las `día@HH:MM` de las `horasDelPlan` con `conPrioridad` en `true`, ordenadas. */
+export function horasConPrioridad(matricula: Pick<MatriculaDeLaLectura, 'horasDelPlan'>): string[] {
+  return matricula.horasDelPlan
+    .filter((h) => h.conPrioridad)
+    .map((h) => claveDeHora(h.diaSemana, h.horaInicio))
     .sort();
 }

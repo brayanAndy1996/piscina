@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -332,7 +333,7 @@ export async function cargarContratosDe031b(): Promise<ContratosDe031b> {
 export interface EscenarioDeVerano {
   /** El plan «Verano» (S/ 150.00, 12 clases, lunes, miércoles y viernes a las 16:00), vigente desde el 01/01/2027. */
   verano: PlanDePrueba;
-  /** Tres clases `BASICO` de los lunes, miércoles y viernes a las 16:00, aforo 30, vigentes de 2027-01 a 2027-03. */
+  /** Tres clases `BASICO` de los lunes, miércoles y viernes a las 16:00, vigentes de 2027-01 a 2027-03. */
   v: ClaseDePrueba[];
 }
 
@@ -356,7 +357,6 @@ export async function crearVerano(academiaId: string): Promise<EscenarioDeVerano
         dia,
         hora: '16:00',
         nivel: 'BASICO',
-        aforo: 30,
         inicio: '2027-01-01',
         fin: '2027-03-31',
       }),

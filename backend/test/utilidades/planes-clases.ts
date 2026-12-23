@@ -1,5 +1,6 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import { randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,6 +10,7 @@ import { expect } from 'vitest';
 import { type Contexto, ejecutarComo, type RolPruebas, urlPropietarioPruebas } from './base-datos';
 import { escucharAplicacion, LIMITE_DE_SEGURIDAD_MS } from './carreras';
 import type { TransaccionAcademiaPrueba } from './modulos';
+import { asegurarCupo, hayColumnaAforo, registrarClase, retenerHoras } from './cupos-por-hora';
 import { crearUsuarioDePrueba, rutasRegistradas, type UsuarioDePrueba } from './usuarios';
 
 /**
@@ -86,7 +88,6 @@ export interface ColumnasClase {
   hora_inicio: string;
   hora_fin: string;
   entrenador_id: string;
-  aforo: number;
   activo: boolean;
 }
 
@@ -110,7 +111,7 @@ export function planValido(): ColumnasPlan {
   };
 }
 
-/** Una clase válida de ejemplo del entrenador dado (lunes 08:00, nivel básico, aforo 30). */
+/** Una clase válida de ejemplo del entrenador dado (lunes 08:00, nivel básico). La clase ya no tiene aforo (038b, criterio 16). */
 export function claseValida(entrenadorId: string): ColumnasClase {
   return {
     nivel: 'BASICO',
@@ -118,7 +119,6 @@ export function claseValida(entrenadorId: string): ColumnasClase {
     hora_inicio: '08:00',
     hora_fin: '09:00',
     entrenador_id: entrenadorId,
-    aforo: 30,
     activo: true,
   };
 }
@@ -180,6 +180,8 @@ async function insertar(
     creado_en: ahora,
     actualizado_en: ahora,
   };
+  // 038b (criterio 16): `clases` pierde `aforo`. Mientras la columna exista (antes de la migración) se llena para que la siembra no falle.
+  if (tabla === 'clases' && !('aforo' in todas) && (await hayColumnaAforo())) todas['aforo'] = 50;
   const nombres = Object.keys(todas);
   const marcas = nombres.map((nombre, i) => `$${i + 1}::${tipoDe(nombre)}`);
   await ejecutarComo(
@@ -208,7 +210,7 @@ export function insertarPlan(
  * Inserta una clase con una conexión del rol indicado (por defecto, el contexto de `academiaId`). `hora_fin` vale una hora más que
  * `hora_inicio` si no se indica. `columnas` reemplaza valores, también inválidos. Devuelve el `id`.
  */
-export function insertarClase(
+export async function insertarClase(
   rol: RolPruebas,
   academiaId: string,
   entrenadorId: string,
@@ -217,7 +219,12 @@ export function insertarClase(
 ): Promise<string> {
   const base = claseValida(entrenadorId);
   const horaInicio = typeof columnas.hora_inicio === 'string' ? columnas.hora_inicio : base.hora_inicio;
-  return insertar(rol, 'clases', academiaId, { ...base, hora_fin: masUnaHora(horaInicio), ...columnas }, opciones);
+  const fila = { ...base, hora_fin: masUnaHora(horaInicio), ...columnas };
+  const id = await insertar(rol, 'clases', academiaId, fila, opciones);
+  if (typeof fila.dia_semana === 'number' && typeof fila.hora_inicio === 'string') {
+    registrarClase(id, fila.dia_semana, fila.hora_inicio);
+  }
+  return id;
 }
 
 /**
@@ -302,11 +309,14 @@ export async function crearClaseDePrueba(
   academiaId: string,
   entrenadorId: string,
   columnas: Partial<ColumnasClase> = {},
+  opciones: { cupo?: number } = {},
 ): Promise<ClaseDePrueba> {
   const base = claseValida(entrenadorId);
   const inicio = columnas.hora_inicio ?? base.hora_inicio;
   const clase: ColumnasClase = { ...base, hora_fin: masUnaHora(inicio), ...columnas };
   const id = await conMensajeDeFuncionalidad(() => insertarClase('propietario', academiaId, entrenadorId, clase));
+  // 038b: la hora de la clase queda abierta (por defecto, con un cupo amplio), salvo que la prueba ya haya escrito el suyo.
+  await asegurarCupo(academiaId, clase.hora_inicio, opciones.cupo);
   return { ...clase, id, academiaId };
 }
 
@@ -351,7 +361,6 @@ export interface FilaClase {
   hora_inicio: string;
   hora_fin: string;
   entrenador_id: string;
-  aforo: number;
   activo: boolean;
   creado_en: Date;
   actualizado_en: Date;
@@ -366,7 +375,7 @@ const COLUMNAS_PLAN = `id, academia_id, nombre, veces_por_semana, clases_por_mes
   activo, creado_en, actualizado_en`;
 
 const COLUMNAS_CLASE = `id, academia_id, nivel::text AS nivel, dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
-  to_char(hora_fin, 'HH24:MI') AS hora_fin, entrenador_id, aforo, activo, creado_en, actualizado_en`;
+  to_char(hora_fin, 'HH24:MI') AS hora_fin, entrenador_id, activo, creado_en, actualizado_en`;
 
 /** Todos los planes de una academia, ordenados por id (filtra por `academia_id` y fija el contexto). */
 export async function leerPlanes(academiaId: string): Promise<FilaPlan[]> {
@@ -431,7 +440,6 @@ export interface ClaseApi {
   diaSemana: number;
   horaInicio: string;
   horaFin: string;
-  aforo: number;
   activo: boolean;
   entrenador: { id: string; nombres: string; apellidos: string; activo: boolean };
 }
@@ -541,9 +549,9 @@ export function cuerpoPlan(sobrescribir: Record<string, unknown> = {}): Record<s
   };
 }
 
-/** Un cuerpo válido de `crearClaseSchema` del entrenador dado (lunes 08:00, nivel básico, aforo 30). */
+/** Un cuerpo válido de `crearClaseSchema` del entrenador dado (lunes 08:00, nivel básico). Sin aforo (038b, criterio 31). */
 export function cuerpoClase(entrenadorId: string, sobrescribir: Record<string, unknown> = {}): Record<string, unknown> {
-  return { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId, aforo: 30, ...sobrescribir };
+  return { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId, ...sobrescribir };
 }
 
 /** Una copia del cuerpo sin la propiedad indicada. */
@@ -680,49 +688,56 @@ export async function esperarEspera(
   return false;
 }
 
-/** Lo que la transacción de la prueba hace sobre la fila de la clase mientras retiene su bloqueo. */
-export type CambioDeLaClase =
-  /** `SELECT … FOR UPDATE` sin cambiar nada (el caso de control). */
-  | { tipo: 'bloquear' }
-  /** `SELECT … FOR UPDATE` y `UPDATE` del aforo, sin confirmar. */
-  | { tipo: 'aforo'; aforo: number };
-
-/** El instante que la prueba le pone a `actualizado_en` al cambiar el aforo: distinto de cualquier otro (la API usa `RELOJ`). */
+/** El instante que la prueba le pone a `actualizado_en` cuando escribe una clase a mano: distinto de cualquier otro (la API usa `RELOJ`). */
 export const ACTUALIZADO_EN_DE_LA_PRUEBA = '2026-01-01T00:00:00.000Z';
 
 /**
- * Criterio 22: retiene la fila de la clase en una transacción propia y sin confirmar (con `cambio`), envía las peticiones de
- * `enviar` sin esperarlas, espera a que todas queden esperando el bloqueo (directa o transitivamente) o a que alguna responda,
- * entonces confirma (`COMMIT`) o revierte (`ROLLBACK`) y devuelve las respuestas en el orden de `enviar`. Las peticiones deben
- * pasar por el middleware y por `bloquearActorVigente` (no bloquean la fila de la clase) y quedar esperando en
- * `bloquearClasesParaCupo`.
+ * Retiene la fila de la clase en una transacción propia y sin confirmar, envía las peticiones de `enviar` sin esperarlas, espera a
+ * que todas queden esperando el bloqueo (directa o transitivamente) o a que alguna responda, entonces confirma (`COMMIT`) o
+ * revierte (`ROLLBACK`) y devuelve las respuestas en el orden de `enviar`. Con la 038b la fila de la clase solo la esperan quienes
+ * la bloquean (la agenda, el otro horario y el `PATCH`), ya no las vías que cuentan cupo (`conHorasRetenidas`).
  */
 export async function conClaseRetenida<T>(opciones: {
   academiaId: string;
   claseId: string;
-  cambio: CambioDeLaClase;
   liberar: 'COMMIT' | 'ROLLBACK';
   enviar: (() => Promise<T>)[];
 }): Promise<{ resultados: T[]; todasEsperaron: boolean }> {
-  const retenedor = await abrirRetenedor(opciones.academiaId);
-  try {
+  return conRetencion(opciones, async (retenedor) => {
     await retenedor.consultar('SELECT id FROM clases WHERE academia_id = $1::uuid AND id = $2::uuid FOR UPDATE', [
       opciones.academiaId,
       opciones.claseId,
     ]);
-    if (opciones.cambio.tipo === 'aforo') {
-      await retenedor.consultar(
-        'UPDATE clases SET aforo = $3::smallint, actualizado_en = $4::timestamptz WHERE academia_id = $1::uuid AND id = $2::uuid',
-        [opciones.academiaId, opciones.claseId, opciones.cambio.aforo, ACTUALIZADO_EN_DE_LA_PRUEBA],
-      );
-    }
+  });
+}
+
+/**
+ * Criterio 32 (038b): como `conClaseRetenida`, pero retiene las filas de `cupos_por_hora` de las horas dadas, que es lo que bloquea
+ * toda operación que ocupa, libera o mueve cupo. `antesDeLiberar` corre con la fila tomada (por ejemplo, para mirar `pg_locks`).
+ */
+export async function conHorasRetenidas<T>(opciones: {
+  academiaId: string;
+  horas: readonly string[];
+  liberar: 'COMMIT' | 'ROLLBACK';
+  enviar: (() => Promise<T>)[];
+}): Promise<{ resultados: T[]; todasEsperaron: boolean }> {
+  return conRetencion(opciones, retenerHoras(opciones.horas, opciones.academiaId));
+}
+
+async function conRetencion<T>(
+  opciones: { academiaId: string; liberar: 'COMMIT' | 'ROLLBACK'; enviar: (() => Promise<T>)[] },
+  retener: (retenedor: Retenedor) => Promise<void>,
+): Promise<{ resultados: T[]; todasEsperaron: boolean }> {
+  const retenedor = await abrirRetenedor(opciones.academiaId);
+  try {
+    await retener(retenedor);
     const peticiones = opciones.enviar.map((enviar) => observar(enviar()));
     let todasEsperaron = false;
     try {
       todasEsperaron = await esperarEspera(
         async () => (await retenedor.sesionesEsperando()) >= peticiones.length,
         peticiones,
-        'las peticiones ni respondieron ni quedaron esperando el bloqueo de la clase.',
+        'las peticiones ni respondieron ni quedaron esperando el bloqueo de la prueba.',
       );
     } finally {
       await retenedor.liberar(opciones.liberar);
@@ -738,29 +753,18 @@ export async function conClaseRetenida<T>(opciones: {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Función de producción de la 004 (se carga con importación dinámica: antes de implementarla falla con un mensaje claro)
+// Función de producción del bloqueo por hora (038b, criterio 20; se carga con importación dinámica: antes de implementarla falla con
+// un mensaje claro)
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Lo que `bloquearClasesParaCupo` devuelve por cada clase que existe en la academia de la transacción (spec, criterio 23). */
-export interface ClaseBloqueada {
-  id: string;
-  nivel: NivelNatacion;
-  diaSemana: number;
-  horaInicio: string;
-  horaFin: string;
-  aforo: number;
-  activo: boolean;
-  entrenadorId: string;
-}
-
-export interface ModuloClases {
-  bloquearClasesParaCupo(tx: TransaccionAcademiaPrueba, claseIds: readonly string[]): Promise<ClaseBloqueada[]>;
+export interface ModuloCupos {
+  bloquearHorasParaCupo(tx: TransaccionAcademiaPrueba, horas: readonly string[]): Promise<unknown>;
 }
 
 const RAIZ_SRC = path.resolve(__dirname, '..', '..', 'src');
 
-/** `backend/src/modulos/clases/index.ts` (contrato: `bloquearClasesParaCupo`, reexportada desde `cupo.ts`). */
-export async function cargarModuloClases(): Promise<ModuloClases> {
+/** `backend/src/modulos/clases/index.ts`, que desde la 038b exporta `bloquearHorasParaCupo` en vez de `bloquearClasesParaCupo`. */
+export async function cargarModuloDeCupos(): Promise<ModuloCupos> {
   const ruta = 'modulos/clases/index.ts';
   let modulo: Record<string, unknown>;
   try {
@@ -770,12 +774,26 @@ export async function cargarModuloClases(): Promise<ModuloClases> {
     >;
   } catch (error) {
     const motivo = error instanceof Error ? error.message : String(error);
-    throw new Error(`Falta la funcionalidad de la 004: no se pudo cargar "backend/src/${ruta}" (${motivo}).`, {
+    throw new Error(`Falta la funcionalidad de la 038b: no se pudo cargar "backend/src/${ruta}" (${motivo}).`, {
       cause: error,
     });
   }
-  if (typeof modulo['bloquearClasesParaCupo'] !== 'function') {
-    throw new Error(`Falta la funcionalidad de la 004: "backend/src/${ruta}" no exporta bloquearClasesParaCupo.`);
+  if (typeof modulo['bloquearHorasParaCupo'] !== 'function') {
+    throw new Error(`Falta la funcionalidad de la 038b: "backend/src/${ruta}" no exporta bloquearHorasParaCupo.`);
   }
-  return modulo as unknown as ModuloClases;
+  return modulo as unknown as ModuloCupos;
+}
+
+/** El resultado de `bloquearHorasParaCupo` como `{ hora: cupo }`: admite un `Map`, un objeto o una lista `{ horaInicio, cupo }`. */
+export function cuposDevueltos(resultado: unknown): Record<string, number> {
+  if (resultado instanceof Map) return Object.fromEntries(resultado) as Record<string, number>;
+  if (Array.isArray(resultado)) {
+    return Object.fromEntries(
+      (resultado as { horaInicio?: string; hora?: string; cupo: number }[]).map((f) => [
+        f.horaInicio ?? f.hora,
+        f.cupo,
+      ]),
+    ) as Record<string, number>;
+  }
+  return { ...(resultado as Record<string, number>) };
 }
