@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterios 2 y 17): una caja cerrada sembrada puede declarar el Yape, la transferencia y quién recibió (por defecto, lo que entró).
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
@@ -70,6 +71,9 @@ export interface OpcionesDeCajaCerrada {
   cerradaPor?: string;
   /** El efectivo que declara al cerrar (por defecto, el esperado). */
   montoDeclarado?: string;
+  declaradoYape?: string;
+  declaradoTransferencia?: string;
+  recibidoPor?: string;
   cerradoEn?: Date;
 }
 
@@ -90,6 +94,11 @@ export async function crearCajaCerradaDePrueba(
   await cerrarCajaDePrueba(academiaId, caja.id, opciones.cerradaPor ?? abiertaPor, {
     cerradoEn: opciones.cerradoEn ?? enLima(fecha, '18:00'),
     ...(opciones.montoDeclarado === undefined ? {} : { montoDeclarado: opciones.montoDeclarado }),
+    ...(opciones.declaradoYape === undefined ? {} : { declaradoYape: opciones.declaradoYape }),
+    ...(opciones.declaradoTransferencia === undefined
+      ? {}
+      : { declaradoTransferencia: opciones.declaradoTransferencia }),
+    ...(opciones.recibidoPor === undefined ? {} : { recibidoPor: opciones.recibidoPor }),
   });
   return caja;
 }

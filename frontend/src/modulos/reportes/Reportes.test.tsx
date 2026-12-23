@@ -140,6 +140,12 @@ function cierres() {
         cierre: {
           montoDeclarado: '137.50',
           diferencia: '-4.50',
+          declaradoYape: '0.00',
+          declaradoTransferencia: '0.00',
+          diferenciaYape: '0.00',
+          diferenciaTransferencia: '0.00',
+          diferenciaTotal: '-4.50',
+          recibidoPor: 'Marta Salas',
           resultado: 'FALTANTE',
           tardio: false,
           cerradoPor: lucia,
@@ -170,6 +176,12 @@ function cierres() {
       esperado: { efectivo: '192.00', yape: '0.00', transferencia: '0.00' },
       declarado: '137.50',
       diferencia: '-4.50',
+      declaradoYape: '0.00',
+      declaradoTransferencia: '0.00',
+      diferenciaYape: '0.00',
+      diferenciaTransferencia: '0.00',
+      diferenciaTotal: '-4.50',
+      cajasConDiferencia: 1,
     },
   };
 }
@@ -633,8 +645,45 @@ describe('resultados (criterio 42)', () => {
     const enlace = within(cajas).getByRole('link', { name: 'Caja del 18/12/2026 de Lucía Benites Rojas' });
     expect(enlace).toHaveAttribute('href', `/panel/cajas/${ID_CAJA}`);
     expect(within(cajas).getByText('Abierta')).toBeInTheDocument();
-    expect(within(cajas).getByText('Faltante de S/ 4.50')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Totales del periodo' })).toHaveTextContent('1 abierta y 1 cerrada');
+    expect(within(cajas).getByText('Efectivo: faltante de S/ 4.50')).toBeInTheDocument();
+    const totales = screen.getByRole('region', { name: 'Totales del periodo' });
+    expect(totales).toHaveTextContent('1 abierta y 1 cerrada');
+    expect(totales).toHaveTextContent('Cajas que no cuadran1');
+  });
+
+  it('R3: una caja MIXTA dice qué método sobra y cuál falta, y la suma en cero no es «Cuadra» (040, criterio 25)', async () => {
+    const base = cierres();
+    const [cerrada, abierta] = base.cajas;
+    await abrir({
+      cierres: () => ({
+        estado: 200,
+        cuerpo: {
+          ...base,
+          cajas: [
+            {
+              ...cerrada,
+              cierre: {
+                ...cerrada?.cierre,
+                diferencia: '-80.00',
+                declaradoYape: '80.00',
+                diferenciaYape: '80.00',
+                diferenciaTotal: '0.00',
+                resultado: 'MIXTO',
+              },
+            },
+            abierta,
+          ],
+          totales: { ...base.totales, diferencia: '0.00', diferenciaTotal: '0.00' },
+        },
+      }),
+    });
+    await userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'CIERRES_CAJA');
+    await verReporte();
+    const cajas = await screen.findByRole('region', { name: 'Cajas' });
+    expect(within(cajas).getByText('Efectivo: faltante de S/ 80.00 · Yape: sobrante de S/ 80.00')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Totales del periodo' })).queryByText('Cuadra'),
+    ).not.toBeInTheDocument();
   });
 
   it('un 422 dice el mensaje del tope y no ofrece descargas', async () => {

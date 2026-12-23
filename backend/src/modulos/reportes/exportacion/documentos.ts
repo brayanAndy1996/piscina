@@ -325,8 +325,8 @@ const COLUMNAS_DE_CAJA: readonly ColumnaDeReporte[] = [
   col('Esperado en efectivo', 'monto', 14),
   col('Esperado en Yape', 'monto', 14),
   col('Esperado en transferencia', 'monto', 16),
-  col('Declarado', 'monto', 14),
-  col('Diferencia', 'montoConSigno', 14),
+  col('Efectivo contado', 'monto', 14),
+  col('Diferencia en efectivo', 'montoConSigno', 14),
   col('Resultado', 'texto', 12),
   col('Cerrada por', 'texto', 24),
   col('Cerrada el', 'fechaHora', 18),
@@ -359,6 +359,43 @@ function celdasDeCaja(caja: CajaDeReporte): CeldaDeReporte[] {
   ];
 }
 
+// La hoja «Cierres» (spec 040, criterio 20; DT-6): lo declarado y las diferencias de los tres métodos, el resultado y quién recibió, solo de las cerradas.
+const COLUMNAS_DE_CIERRE: readonly ColumnaDeReporte[] = [
+  col('Fecha', 'fecha', 12),
+  col('Persona', 'texto', 24),
+  col('Efectivo contado', 'monto', 14),
+  col('Yape declarado', 'monto', 14),
+  col('Transferencia declarada', 'monto', 16),
+  col('Diferencia en efectivo', 'montoConSigno', 14),
+  col('Diferencia en Yape', 'montoConSigno', 14),
+  col('Diferencia en transferencia', 'montoConSigno', 16),
+  col('Diferencia total', 'montoConSigno', 14),
+  col('Resultado', 'texto', 14),
+  col('Recibido por', 'texto', 30),
+];
+
+function filasDeCierres(cajas: readonly CajaDeReporte[]): CeldaDeReporte[][] {
+  return cajas.flatMap(({ fecha, persona, cierre }) =>
+    cierre === null
+      ? []
+      : [
+          [
+            fecha,
+            `${persona.nombres} ${persona.apellidos}`,
+            cierre.montoDeclarado,
+            cierre.declaradoYape,
+            cierre.declaradoTransferencia,
+            cierre.diferencia,
+            cierre.diferenciaYape,
+            cierre.diferenciaTransferencia,
+            cierre.diferenciaTotal,
+            NOMBRE_DE_RESULTADO[cierre.resultado],
+            cierre.recibidoPor,
+          ],
+        ],
+  );
+}
+
 export function documentoDeCierresDeCaja(
   respuesta: RespuestaCierresCaja,
   contexto: ContextoDeDocumento,
@@ -389,7 +426,25 @@ export function documentoDeCierresDeCaja(
     nombre: 'Cajas',
     tablas: [tabla(null, COLUMNAS_DE_CAJA, respuesta.cajas.map(celdasDeCaja), total)],
   };
-  return documento('Cierres de caja', respuesta, contexto, [cajas]);
+  const cierres: HojaDeReporte = {
+    nombre: 'Cierres',
+    tablas: [
+      tabla(null, COLUMNAS_DE_CIERRE, filasDeCierres(respuesta.cajas), [
+        'Total',
+        null,
+        totales.declarado,
+        totales.declaradoYape,
+        totales.declaradoTransferencia,
+        totales.diferencia,
+        totales.diferenciaYape,
+        totales.diferenciaTransferencia,
+        totales.diferenciaTotal,
+        null,
+        null,
+      ]),
+    ],
+  };
+  return documento('Cierres de caja', respuesta, contexto, [cajas, cierres]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -245,6 +245,7 @@ export function DialogoRegistrarPago({ alCerrar, alRegistrar, alFallar }: Propie
               inputMode="decimal"
               autoComplete="off"
               placeholder="0.00"
+              ayuda={origen === 'DESDE_CAJA' ? 'En efectivo no hay monedas de menos de S/ 0.10.' : undefined}
               error={error('monto')}
               {...register('monto', { onChange: alEditar })}
             />

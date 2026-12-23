@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { fechaSchema } from './horario';
-import { montoConSignoSchema, montoDeLecturaSchema, montoNoNegativoSchema, montoSchema } from './dinero';
+import { desgloseSchema } from './denominaciones';
+import {
+  montoConSignoSchema,
+  montoDeclaradoSchema,
+  montoDeLecturaSchema,
+  montoEnEfectivoSchema,
+  montoInicialSchema,
+} from './dinero';
 import { contarVisibles, sinControles, textoVisibleSchema, tieneBidiOSeparadores } from './texto';
 
 /**
@@ -55,8 +62,11 @@ export const ESTADOS_CAJA = ['ABIERTA', 'CERRADA'] as const;
 export const estadoCajaSchema = z.enum(ESTADOS_CAJA);
 export type EstadoCaja = z.infer<typeof estadoCajaSchema>;
 
-/** Resultado de un cierre: el efectivo contado frente al esperado (sección 4.3). */
-export const RESULTADOS_CIERRE = ['CUADRA', 'SOBRANTE', 'FALTANTE'] as const;
+/**
+ * Resultado de un cierre: lo declarado frente a lo esperado en los tres métodos (sección 4.3; spec 040, D-43). `MIXTO` («Sobra y falta») si hay un
+ * sobrante y un faltante a la vez, aunque la diferencia total sea cero.
+ */
+export const RESULTADOS_CIERRE = ['CUADRA', 'SOBRANTE', 'FALTANTE', 'MIXTO'] as const;
 export const resultadoCierreSchema = z.enum(RESULTADOS_CIERRE);
 export type ResultadoCierre = z.infer<typeof resultadoCierreSchema>;
 
@@ -67,6 +77,7 @@ export const LIMITES_CAJA = {
   observacion: { min: 3, max: 500 },
   motivo: { min: 3, max: 200 },
   ultimoMovimientoVisto: { min: 0, max: 1_000_000 },
+  recibidoPor: { min: 3, max: 120 },
 } as const;
 
 /** El mensaje del 400 de un cierre con diferencia y sin observación (criterio 30). */
@@ -81,7 +92,7 @@ const claveIdempotenciaSchema = z.uuid('La clave del envío no es válida.');
 /** `POST /api/cajas` (criterios 10, 11 y 16): la fecha nunca viene del cliente. */
 export const abrirCajaSchema = z.strictObject({
   claveIdempotencia: claveIdempotenciaSchema,
-  montoInicial: montoNoNegativoSchema,
+  montoInicial: montoInicialSchema,
 });
 export type AbrirCaja = z.infer<typeof abrirCajaSchema>;
 
@@ -114,16 +125,22 @@ const comprobanteSchema = sinControles(
 export const registrarEgresoSchema = z.strictObject({
   claveIdempotencia: claveIdempotenciaSchema,
   descripcion: textoVisibleSchema({ sujeto: 'La descripción', ...LIMITES_CAJA.descripcion }),
-  monto: montoSchema,
+  monto: montoEnEfectivoSchema,
   comprobante: comprobanteSchema,
 });
 export type RegistrarEgreso = z.infer<typeof registrarEgresoSchema>;
 export type RegistrarEgresoEntrada = z.input<typeof registrarEgresoSchema>;
 
-/** `POST /api/cajas/{id}/cierre` (criterios 29 a 31 y 34). La observación vacía no cuenta como ausente (PP6 c). */
+/**
+ * `POST /api/cajas/{id}/cierre` (006, criterios 29 a 31 y 34; spec 040, criterios 6 a 9): el efectivo por denominación (el total nunca viene del
+ * cliente), lo declarado por Yape y transferencia y el nombre de quien recibió el dinero. La observación vacía no cuenta como ausente (PP6 c).
+ */
 export const cerrarCajaSchema = z.strictObject({
   claveIdempotencia: claveIdempotenciaSchema,
-  montoDeclarado: montoNoNegativoSchema,
+  desglose: desgloseSchema,
+  declaradoYape: montoDeclaradoSchema,
+  declaradoTransferencia: montoDeclaradoSchema,
+  recibidoPor: textoVisibleSchema({ sujeto: 'El nombre de quien recibe', ...LIMITES_CAJA.recibidoPor }),
   ultimoMovimientoVisto: z
     .number('El último movimiento visto debe ser un número entero.')
     .int('El último movimiento visto debe ser un número entero.')
@@ -142,7 +159,7 @@ export type CerrarCajaEntrada = z.input<typeof cerrarCajaSchema>;
 export const registrarAjusteSchema = z.strictObject({
   claveIdempotencia: claveIdempotenciaSchema,
   tipo: tipoMovimientoSchema,
-  monto: montoSchema,
+  monto: montoEnEfectivoSchema,
   motivo: textoVisibleSchema({ sujeto: 'El motivo', ...LIMITES_CAJA.motivo }),
   cajaCorregidaId: z.uuid('La caja que se corrige no es válida.'),
 });
@@ -210,6 +227,19 @@ export const reaperturaCierreSchema = z.strictObject({
   motivo: z.string(),
 });
 
+/**
+ * Lo declarado por Yape y transferencia, sus diferencias, la total y quién recibió (spec 040, criterios 17 y 18). `montoDeclarado` y `diferencia` siguen
+ * siendo los del efectivo, y `resultado` es el de los tres métodos.
+ */
+const FORMA_DE_METODOS_DEL_CIERRE = {
+  declaradoYape: montoDeLecturaSchema,
+  declaradoTransferencia: montoDeLecturaSchema,
+  diferenciaYape: montoConSignoSchema,
+  diferenciaTransferencia: montoConSignoSchema,
+  diferenciaTotal: montoConSignoSchema,
+  recibidoPor: z.string(),
+} as const;
+
 /** La foto de lo calculado al cerrar, con la reapertura si ese cierre se reabrió (D1). */
 export const cierreCajaSchema = z.strictObject({
   numero: z.number().int().min(1),
@@ -219,8 +249,10 @@ export const cierreCajaSchema = z.strictObject({
   ingresos: ingresosPorMetodoSchema,
   egresos: z.strictObject({ efectivo: montoDeLecturaSchema }),
   esperado: ingresosPorMetodoSchema,
+  desglose: desgloseSchema,
   montoDeclarado: montoDeLecturaSchema,
   diferencia: montoConSignoSchema,
+  ...FORMA_DE_METODOS_DEL_CIERRE,
   resultado: resultadoCierreSchema,
   observacion: z.string().nullable(),
   tardio: z.boolean(),
@@ -344,6 +376,7 @@ const ultimoCierreDeHistorialSchema = z.strictObject({
   numero: z.number().int().min(1),
   montoDeclarado: montoDeLecturaSchema,
   diferencia: montoConSignoSchema,
+  ...FORMA_DE_METODOS_DEL_CIERRE,
   resultado: resultadoCierreSchema,
   tardio: z.boolean(),
   cerradoPor: personaCajaSchema,
@@ -409,8 +442,9 @@ export const cajaDelDiaSchema = z.strictObject({
 export type CajaDelDia = z.infer<typeof cajaDelDiaSchema>;
 
 /**
- * Los totales del día: la suma de `montoInicial`, `ingresos`, `egresos` y `esperado` de las cajas del resumen; `declarado` y `diferencia` (con signo)
- * sumados solo de las cerradas; y cuántas cajas hay abiertas y cerradas. Todo con `Decimal` en la API: nunca coma flotante.
+ * Los totales del día: la suma de `montoInicial`, `ingresos`, `egresos` y `esperado` de las cajas del resumen; `declarado` y `diferencia` (los del
+ * efectivo, con signo), los de Yape y transferencia y la `diferenciaTotal`, sumados solo de las cerradas; `cajasConDiferencia`, las cerradas cuyo
+ * resultado no es `CUADRA` (spec 040, criterio 18); y cuántas cajas hay abiertas y cerradas. Todo con `Decimal` en la API: nunca coma flotante.
  */
 export const totalesDelDiaSchema = z.strictObject({
   montoInicial: montoDeLecturaSchema,
@@ -419,6 +453,12 @@ export const totalesDelDiaSchema = z.strictObject({
   esperado: ingresosPorMetodoSchema,
   declarado: montoDeLecturaSchema,
   diferencia: montoConSignoSchema,
+  declaradoYape: montoDeLecturaSchema,
+  declaradoTransferencia: montoDeLecturaSchema,
+  diferenciaYape: montoConSignoSchema,
+  diferenciaTransferencia: montoConSignoSchema,
+  diferenciaTotal: montoConSignoSchema,
+  cajasConDiferencia: z.number().int().min(0),
   cajasAbiertas: z.number().int().min(0),
   cajasCerradas: z.number().int().min(0),
 });
