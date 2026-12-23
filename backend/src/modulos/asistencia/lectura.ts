@@ -282,7 +282,7 @@ export async function leerClasesDelDia(
 /**
  * Las sesiones del día `dia` del alumno (017b, criterio 29; 018b, criterio 28), de la más temprana a la más tarde (a igual hora, la clase normal, luego las recuperaciones por fecha cerrada y `clase_id` y luego
  * las agendadas por `agendada_en` e `id`, P-1): las clases normales de la matrícula de ese día de la semana, las recuperaciones vigentes con fecha `dia` de las clases de la matrícula para las que es «alumno con la
- * recuperación» (`recuperacionEsDelAlumnoSql`: su ocurrencia cerrada está incluida en su mensualidad y, si cambió de nivel, no la recuperó ya) y las recuperaciones agendadas `AGENDADA` del
+ * recuperación» (`recuperacionEsDelAlumnoSql`: su ocurrencia cerrada está incluida en su mensualidad, la recuperación es posterior a sus cambios y no recuperó ya ese cierre) y las recuperaciones agendadas `AGENDADA` del
  * alumno con fecha `dia` de habilitaciones `VIGENTE` (asistidas o no: así «ya tiene su asistencia» se ve). Sin matrícula del día, solo las agendadas. La clase normal se devuelve aunque esté cerrada: el cierre se
  * decide con `ocurrenciaCerrada`.
  */

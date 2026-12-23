@@ -161,10 +161,19 @@ export const telefonoCelularSchema = z
   .transform((texto) => texto.trim().replace(/[\s-]/g, ''))
   .pipe(z.string().regex(/^9[0-9]{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'));
 
-const nombresSchema = textoVisibleSchema({ sujeto: 'Los nombres', min: 2, max: 60, visibles: 2 });
-const apellidosSchema = textoVisibleSchema({ sujeto: 'Los apellidos', min: 2, max: 60, visibles: 2 });
-const direccionSchema = textoVisibleSchema({ sujeto: 'La dirección', min: 3, max: 200 });
-const textoMedicoSchema = (sujeto: string) => textoVisibleSchema({ sujeto, min: 2, max: 500, visibles: 2 });
+// Las reglas de cada campo: las comparten el formulario de inscripción y la edición de los datos del alumno (042, criterio 8).
+export const nombresSchema = textoVisibleSchema({ sujeto: 'Los nombres', min: 2, max: 60, visibles: 2 });
+export const apellidosSchema = textoVisibleSchema({ sujeto: 'Los apellidos', min: 2, max: 60, visibles: 2 });
+export const direccionSchema = textoVisibleSchema({ sujeto: 'La dirección', min: 3, max: 200 });
+export const textoMedicoSchema = (sujeto: string) => textoVisibleSchema({ sujeto, min: 2, max: 500, visibles: 2 });
+export const seguroSchema = textoVisibleSchema({ sujeto: 'El seguro', min: 2, max: 100, visibles: 2 });
+export const gradoColegioSchema = z.enum(GRADOS_COLEGIO, 'El grado de estudios no es válido.');
+export const tipoSangreSchema = z.enum(TIPOS_SANGRE, 'El tipo de sangre no es válido.');
+export const parentescoSchema = z.enum(PARENTESCOS, 'El parentesco no es válido.');
+/** La versión de los textos de consentimiento que aceptó la persona. */
+export const versionConsentimientosSchema = sinControles(
+  z.string('La versión debe ser un texto.').min(1, 'Falta la versión.').max(100),
+);
 
 /** Correo en minúsculas, recortado, de como mucho 254 caracteres. */
 export const correoSchema = z
@@ -191,24 +200,25 @@ const alumnoSchema = z.strictObject({
   telefono: telefonoCelularSchema,
   correo: correoSchema.optional(),
   direccion: direccionSchema.optional(),
-  gradoColegio: z.enum(GRADOS_COLEGIO, 'El grado de estudios no es válido.').optional(),
+  gradoColegio: gradoColegioSchema.optional(),
   nivel: nivelNatacionSchema,
+});
+
+/** Nombre y celular del contacto de emergencia; el nombre admite el de un apoderado completo: 60 + espacio + 60 (037, DT-3). */
+export const contactoEmergenciaSchema = z.strictObject({
+  nombre: textoVisibleSchema({ sujeto: 'El nombre del contacto', min: 2, max: 121, visibles: 2 }),
+  telefono: telefonoCelularSchema,
 });
 
 /** Todo es opcional (lote 037, cambio 4; D-43): `{}` es válido. Sin `tipoSangre` no se indicó; `NO_SABE` es una respuesta. Que el contacto sea obligatorio para un menor depende de hoy: lo comprueba el servicio. */
 const fichaMedicaSchema = z.strictObject({
-  tipoSangre: z.enum(TIPOS_SANGRE, 'El tipo de sangre no es válido.').optional(),
+  tipoSangre: tipoSangreSchema.optional(),
   enfermedades: textoMedicoSchema('Las enfermedades').optional(),
   alergias: textoMedicoSchema('Las alergias').optional(),
   medicamentos: textoMedicoSchema('Los medicamentos').optional(),
-  seguro: textoVisibleSchema({ sujeto: 'El seguro', min: 2, max: 100, visibles: 2 }).optional(),
-  /** Opcional para un mayor (lote 029, cambio 4): si se envía, nombre y celular van juntos; no se acepta `null`. El nombre admite el de un apoderado completo: 60 + espacio + 60 (037, DT-3). */
-  contactoEmergencia: z
-    .strictObject({
-      nombre: textoVisibleSchema({ sujeto: 'El nombre del contacto', min: 2, max: 121, visibles: 2 }),
-      telefono: telefonoCelularSchema,
-    })
-    .optional(),
+  seguro: seguroSchema.optional(),
+  /** Opcional para un mayor (lote 029, cambio 4): si se envía, nombre y celular van juntos; no se acepta `null`. */
+  contactoEmergencia: contactoEmergenciaSchema.optional(),
 });
 
 const apoderadoSchema = z.strictObject({
@@ -216,7 +226,7 @@ const apoderadoSchema = z.strictObject({
   apellidos: apellidosSchema,
   dni: dniSchema,
   telefono: telefonoCelularSchema,
-  parentesco: z.enum(PARENTESCOS, 'El parentesco no es válido.'),
+  parentesco: parentescoSchema,
   correo: correoSchema.optional(),
 });
 
@@ -231,7 +241,7 @@ const inscripcionSchema = z.strictObject({
 });
 
 const consentimientosSchema = z.strictObject({
-  version: sinControles(z.string('La versión debe ser un texto.').min(1, 'Falta la versión.').max(100)),
+  version: versionConsentimientosSchema,
   datosPersonales: z.literal(true, 'Debes aceptar el tratamiento de datos personales.'),
   deslinde: z.literal(true, 'Debes aceptar el deslinde de responsabilidad.'),
   imagen: z.boolean('El uso de imagen debe ser verdadero o falso.').optional(),

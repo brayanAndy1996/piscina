@@ -36,7 +36,7 @@ import {
   type CodigoDeRechazoDeLaAutorizacion,
   type DecisionDeAutorizacion,
 } from './dominio/autorizacion';
-import { asistenciaDeLaSesionElegida, elegirSesion, recuperacionAsistidaEn } from './dominio/sesiones';
+import { asistenciaDeGrupoEn, asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
 import { dentroDeLaVentana, diaIsoEnLima, ventanaDeLaClase } from './dominio/ventana';
 import { claveYaUsada, qrNoReconocido, rechazoDeAsistencia } from './errores';
 import { claseNoEnCurso, enSuHorario } from './errores-autorizacion';
@@ -272,12 +272,12 @@ export class AutorizacionService {
     const ocupacion = await contarOcupacionDeLaHoraElDia(tx, clase.horaInicio, hoy, ahora);
     // Una clase que no se dicta en el mes de hoy se trata como inactiva (031a, criterio 9, DT-3 y DT-8): `CLASE_INACTIVA`, con la vigencia leída de la fila ya bloqueada.
     const claseDeHoy = (await marcarClasesNoVigentes(tx, [clase], mesDelDia(hoy)))[0] ?? clase;
-    // 038a (criterio 13 b): una recuperación asistida a esta hora cuyo horario ya no es suyo (cambió de nivel) también es «ya registrada»; con la sesión aún en su horario responde `EN_SU_HORARIO`, como hoy.
-    const recuperadaAhora = sesionesDelDia.some((sesion) =>
+    // 038a (criterio 13 b): una asistencia de grupo a esta hora cuya sesión ya no está en su horario también es «ya registrada»; con la sesión aún en su horario responde `EN_SU_HORARIO`, como hoy.
+    const asistidaAEstaHora = sesionesDelDia.some((sesion) =>
       dentroDeLaVentana(ahora, ventanaDeLaClase(hoy, sesion.hora_inicio, sesion.hora_fin)),
     )
       ? null
-      : recuperacionAsistidaEn(asistenciasDelDia, hoy, ahora);
+      : asistenciaDeGrupoEn(asistenciasDelDia, hoy, ahora);
 
     const decision = decidirAutorizacion({
       ahora,
@@ -286,7 +286,7 @@ export class AutorizacionService {
       toleranciaMinutos: configuracion.toleranciaTardanzaMinutos,
       alumnoInactivo: alumno.estado === 'INACTIVO',
       yaTieneAsistenciaHoy:
-        recuperadaAhora !== null ||
+        asistidaAEstaHora !== null ||
         asistenciasDelDia.some((asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO'),
       matricula: matricula ? { clasesTotales: matricula.clases_totales, clasesUsadas: matricula.clases_usadas } : null,
       pagoEnVerificacion,
@@ -307,7 +307,7 @@ export class AutorizacionService {
       const elegida = elegirSesion(sesionesDelDia, hoy, ahora);
       const delDia =
         asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, elegida) ??
-        recuperadaAhora ??
+        asistidaAEstaHora ??
         (decision.codigo === 'ASISTENCIA_YA_REGISTRADA'
           ? (asistenciasDelDia.find(
               (asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO',

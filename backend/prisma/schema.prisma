@@ -98,8 +98,9 @@ model Academia {
   logo                    LogoAcademia?
   qrYape                  QrYapeAcademia?
   aperturasInscripcion    AperturaInscripcion[]
+  cambiosDatosAlumno      CambioDatosAlumno[]
+  cuposPorHora            CupoPorHora[]
 
-  cuposPorHora CupoPorHora[]
   @@map("academias")
 }
 
@@ -134,7 +135,8 @@ model Auditoria {
   motivo       String?
   ip           String?   @db.Inet
 
-  academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  academia Academia            @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cambios  CambioDatosAlumno[]
 
   @@unique([academiaId, id])
   @@index([academiaId, fechaHora(sort: Desc)])
@@ -174,7 +176,8 @@ model Configuracion {
 
 /// Una cuenta de una academia (D-17, D-28): el personal (administrador, secretaria, entrenador) y los alumnos. El usuario es el
 /// DNI, único dentro de cada academia. La contraseña inicial es el DNI y debe cambiarse en el primer ingreso (RN-02).
-/// El rol de la API no puede cambiar el DNI, el rol, los nombres ni la academia, ni borrar filas (spec 002, criterio 2).
+/// El rol de la API no puede cambiar el rol ni la academia, ni borrar filas (spec 002, criterio 2). El DNI, los nombres y los apellidos solo los cambia de una
+/// cuenta `ALUMNO`, y el DNI subiendo `version_token` (042, lo exige un trigger).
 model Usuario {
   id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId       String        @map("academia_id") @db.Uuid
@@ -230,6 +233,7 @@ model Usuario {
   aperturasActualizadas          AperturaInscripcion[]
 
   cuposPorHora CupoPorHora[]
+
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
   @@index([academiaId, rol, apellidos, nombres])
@@ -284,12 +288,12 @@ model Clase {
   creadoEn       DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia        Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entrenador      Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  asistencias     Asistencia[]
-  inasistencias   Inasistencia[]
-  recuperaciones  RecuperacionCierre[]
-  agendadas       RecuperacionAgendada[]
+  academia       Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador     Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  asistencias    Asistencia[]
+  inasistencias  Inasistencia[]
+  recuperaciones RecuperacionCierre[]
+  agendadas      RecuperacionAgendada[]
 
   @@unique([academiaId, id])
   @@index([academiaId, diaSemana, horaInicio])
@@ -388,7 +392,7 @@ enum Parentesco {
 }
 
 /// La persona que se inscribe (RN-01: es cliente hasta que su primer pago se confirme). El DNI es único por academia (D-28). El rol de la
-/// API no cambia el DNI, el estado ni la academia, y no borra filas. `fotoClave` es la clave del archivo en `AlmacenArchivos` (005b).
+/// API no cambia la academia ni borra filas, y el DNI de un `CLIENTE` tampoco (042: el de un alumno se corrige). `fotoClave` es la clave del archivo en `AlmacenArchivos` (005b).
 model Alumno {
   id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId          String        @map("academia_id") @db.Uuid
@@ -428,6 +432,7 @@ model Alumno {
   multimedia             Multimedia[]
   clasesParticulares     ClaseParticular[]
   clasesRecuperables     ClaseRecuperable[]
+  cambiosDeDatos         CambioDatosAlumno[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -460,17 +465,17 @@ model Apoderado {
 
 /// Datos de salud: sensibles (Ley 29733, RN-21). Una ficha por alumno.
 model FichaMedica {
-  alumnoId                   String     @map("alumno_id") @db.Uuid
-  academiaId                 String     @map("academia_id") @db.Uuid
+  alumnoId                   String      @map("alumno_id") @db.Uuid
+  academiaId                 String      @map("academia_id") @db.Uuid
   tipoSangre                 TipoSangre? @map("tipo_sangre")
   enfermedades               String?
   alergias                   String?
   medicamentos               String?
   seguro                     String?
-  contactoEmergenciaNombre   String?    @map("contacto_emergencia_nombre")
-  contactoEmergenciaTelefono String?    @map("contacto_emergencia_telefono")
-  creadoEn                   DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn              DateTime   @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+  contactoEmergenciaNombre   String?     @map("contacto_emergencia_nombre")
+  contactoEmergenciaTelefono String?     @map("contacto_emergencia_telefono")
+  creadoEn                   DateTime    @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn              DateTime    @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
   academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno   Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -479,8 +484,9 @@ model FichaMedica {
   @@map("fichas_medicas")
 }
 
-/// Evidencia de los consentimientos (D-07, RNF-05): solo se agrega, nunca se modifica ni se borra. Una fila viene de la inscripción (con `solicitudId`) o, solo el uso de
-/// imagen, de recepción (con `registradoPor`, 014, DR-5); el CHECK `consentimientos_origen` exige exactamente uno de los dos.
+/// Evidencia de los consentimientos (D-07, RNF-05): solo se agrega, nunca se modifica ni se borra. Una fila viene de la inscripción (con `solicitudId`) o de
+/// recepción (con `registradoPor`: el uso de imagen, 014, DR-5, y los tres cuando un alumno pasa a ser menor, 042); el CHECK `consentimientos_origen` exige
+/// exactamente uno de los dos.
 model Consentimiento {
   id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId    String                  @map("academia_id") @db.Uuid
@@ -664,10 +670,10 @@ model Caja {
   creadoEn          DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn     DateTime   @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia    Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  abiertaPor  Usuario          @relation("CajaAbiertaPor", fields: [academiaId, abiertaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  movimientos MovimientoCaja[] @relation("MovimientoCajaDeCaja")
-  cierres     CierreCaja[]
+  academia         Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  abiertaPor       Usuario          @relation("CajaAbiertaPor", fields: [academiaId, abiertaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  movimientos      MovimientoCaja[] @relation("MovimientoCajaDeCaja")
+  cierres          CierreCaja[]
   /// Los ajustes (historia 030) que corrigen esta caja, ya cerrada.
   ajustesRecibidos MovimientoCaja[] @relation("MovimientoCajaCorregida")
 
@@ -1454,4 +1460,26 @@ model CupoPorHora {
 
   @@id([academiaId, horaInicio])
   @@map("cupos_por_hora")
+}
+
+/// Historial de la edición de los datos del alumno (042, criterio 2): el valor anterior y el nuevo de cada campo que cambió, unido a su entrada de auditoría.
+/// El rol de la API la escribe y NO puede leer `valores_antes` ni `valores_despues` (datos de salud y de menores, Ley 29733): nunca se usa este delegado
+/// (`findMany` o `create` sin `select` leerían los valores y fallan con 42501), sino un `INSERT` sin `RETURNING`.
+model CambioDatosAlumno {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String   @map("academia_id") @db.Uuid
+  auditoriaId    String   @map("auditoria_id") @db.Uuid
+  alumnoId       String   @map("alumno_id") @db.Uuid
+  valoresAntes   Json     @map("valores_antes")
+  valoresDespues Json     @map("valores_despues")
+  creadoEn       DateTime @map("creado_en") @db.Timestamptz(3)
+
+  academia  Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno    Alumno    @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  auditoria Auditoria @relation(fields: [academiaId, auditoriaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, auditoriaId])
+  @@index([academiaId, alumnoId, creadoEn])
+  @@map("cambios_datos_alumno")
 }

@@ -122,13 +122,16 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     filas: el alumno sigue en su clase de antes. Un cambio de horario (010c) o de nivel con horario (029) deja **todas** las
     filas de esa matrícula con el nivel vigente; una fila que conserva día y hora solo cambia `nivel` y no `agregada_en`, así
     que no pierde ninguna clase del mes. _(crítico)_ (HU-21)
-    **13 b (ronda 1, F1).** Un alumno recupera cada cierre **una sola vez** por hora de su horario, también si cambia de nivel.
-    Al cambiar el `nivel` de una fila que conserva día y hora, `nivel_desde` queda en «ahora» (nulo si nunca cambió). Si la
-    ocurrencia cerrada empezó antes de `nivel_desde`, la recuperación de su clase de ahora es suya solo si empieza después de
-    `nivel_desde` y no tiene ya una asistencia o una falta de la recuperación de ese mismo cierre con otra clase de ese día y
-    hora. Si no es suya: no se puede marcar (como quien no tiene clase), no genera falta ni cuenta en el detalle del cierre, el
-    carnet o su panel. Además, con una asistencia de recuperación a la misma fecha y hora, otra marca responde 409 de ya
-    registrada y no descuenta, aunque sea de otra clase. _(crítico)_ (DT-15, P-1 de 017b)
+    **13 b (rondas 1 y 2).** Un alumno recupera cada cierre **una sola vez**, también si cambia de nivel, de día o de hora, haya
+    pasado ya el día cerrado o no. Al cambiar el `nivel` de una fila que conserva día y hora, `nivel_desde` queda en «ahora»
+    (nulo si nunca cambió). La recuperación de la clase de una fila es suya solo si, además de lo de hoy (la ocurrencia cerrada
+    es posterior a `creado_en` y a `agregada_en`): **(1)** empieza después de `agregada_en` y de `nivel_desde`, si los hay; y
+    **(2)** no tiene ya una asistencia o una falta de la recuperación de ese mismo cierre con otra clase, salvo que esa otra
+    clase sea la de otra fila que sigue en su horario. Las dos valen siempre, sin mirar `nivel_desde` para (2). Si no es suya:
+    no se puede marcar (como quien no tiene clase), no genera falta ni cuenta en el detalle del cierre. Su panel sí muestra el
+    cierre si la clase cerrada es de su horario, con `recuperacion: null` (ronda 3, F1; se construye en la 038b). Además,
+    con cualquier asistencia de grupo a la misma fecha y hora (normal, recuperación u otro horario), otra marca responde 409 de
+    ya registrada y no descuenta, aunque sea de otra clase. _(crítico)_ (DT-15, P-1 de 017b)
 14. **[a] Días y horas (P3).** Los bloques van de `06:00` a `20:00` (el último termina a las `21:00`) y los días, de 1 a 6, en
     los planes, las clases, el lote, los cierres por franja (06:00 a 21:00), las recuperaciones de cierre y las clases
     particulares, en el contrato (400) y en la base (23514). `05:00`, `21:00` y el día 7 se rechazan. Un plan tiene de 1 a 6

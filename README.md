@@ -805,7 +805,24 @@ Trae:
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Tu caja», «Historial de cajas» y «Cajas del día», y la guía local en
   «Después de traer la historia 040».
 
-**038a · Día y hora del alumno** está construida, en PR (pendiente de unirse a `main`). Pasó la ronda 1 del ataque adversarial (una falla alta, F1, corregida con el criterio 13 b; las bajas quedan como deuda en la nota de la 038 de `specs/backlog.md`) y la revisión. Es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
+**042 · Edición de los datos del alumno** está unida a `main` (PR #76). Ronda del ataque
+adversarial: una, sin fallas críticas ni altas. Trae:
+
+- **Editar datos:** la secretaria y el administrador corrigen los datos personales, la ficha médica y el apoderado de un alumno
+  desde su ficha, con **Editar datos**. Se guarda todo junto o nada.
+- **Cambiar el DNI:** el DNI es el usuario de ingreso. Al cambiarlo, el alumno entra con el DNI nuevo, sus sesiones se cierran y
+  su contraseña no cambia; el QR sigue igual. El sistema no avisa a la familia: lo recuerda la pantalla.
+- **Menores:** un menor lleva apoderado y contacto de emergencia. Si la fecha corregida lo hace menor, el apoderado confirma los
+  textos y queda registrado a su nombre.
+- **Historial:** cada edición queda en auditoría con los campos que cambiaron, sin los valores. Los valores anteriores y nuevos se
+  guardan en una tabla que la aplicación escribe y no puede leer.
+- **Migración:** `20261223054940_edicion_datos_alumno`. Hace falta `npm ci` (el esquema de Prisma cambió) y `npm run db:preparar`.
+  Sin variables ni paquetes nuevos.
+- **Lo que todavía no trae:** editar a quien todavía no paga, ver el historial en pantalla (036), unir dos registros de la misma
+  persona o liberar un DNI de una inscripción que nunca se pagó.
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 042» en la guía local.
+
+**038a · Día y hora del alumno** está unida a `main` (PR #77). Pasó tres rondas del ataque adversarial (dos fallas altas, corregidas con el criterio 13 b; lo demás queda como deuda en la nota de la 038 de `specs/backlog.md`) y la revisión. Es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
 
 - **Horario de la matrícula:** cada día y hora de una matrícula se guarda con su nivel en `matricula_horarios`, y la clase con entrenador se busca al leer. Si no hay clase para ese día y hora, el alumno queda sin entrenador: sigue marcando, su falta se registra y, cuando se crea la clase, se une sola.
 - **«Sin entrenador asignado»:** la web lo muestra en la asistencia, en la mensualidad, al renovar, al cambiar de horario o de nivel, en las solicitudes, en R4 y en el detalle de un cierre. Los horarios sin clase de un cierre no llevan recuperación hasta que exista su clase.

@@ -740,6 +740,7 @@ export const PANTALLAS: readonly Pantalla[] = [
   },
   // La ficha de la alumna con fotos, uso de imagen, clases recuperables, asistencia y mensualidad sembradas (021b-2, criterios 73 y 85).
   { nombre: 'alumno-ficha', rol: 'ADMIN', ruta: (d) => `/panel/alumnos/${d.alumnoId}` },
+  { nombre: 'alumno-editar', rol: 'ADMIN', ruta: (d) => `/panel/alumnos/${d.alumnoId}/editar` },
   // Los diálogos de la ficha, abiertos por el nombre accesible de su botón y sin confirmar nada (no cambian datos).
   ...(
     [

@@ -91,10 +91,10 @@ export interface AsistenciaConHora {
 }
 
 /**
- * La asistencia de recuperación cuya hora contiene `instante` (038a, criterio 13 b): otra marca a esa fecha y hora ya está registrada aunque sea de otra clase, también cuando su sesión ya no está en el
- * horario del alumno (cambió de nivel). `null` si no hay.
+ * La asistencia de grupo (normal, recuperación o en otro horario) cuya hora contiene `instante` (038a, criterio 13 b): otra marca a esa fecha y hora ya está registrada aunque sea de otra clase, también
+ * cuando su sesión ya no está en el horario del alumno. `null` si no hay.
  */
-export function recuperacionAsistidaEn<A extends AsistenciaConHora>(
+export function asistenciaDeGrupoEn<A extends AsistenciaConHora>(
   asistenciasDelDia: readonly A[],
   dia: string,
   instante: Date,
@@ -102,7 +102,7 @@ export function recuperacionAsistidaEn<A extends AsistenciaConHora>(
   return (
     asistenciasDelDia.find(
       (asistencia) =>
-        asistencia.tipo === 'RECUPERACION' &&
+        asistencia.tipo !== 'PARTICULAR' &&
         asistencia.hora_inicio !== null &&
         asistencia.hora_fin !== null &&
         dentroDeLaVentana(instante, ventanaDeLaClase(dia, asistencia.hora_inicio, asistencia.hora_fin)),

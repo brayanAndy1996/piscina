@@ -63,6 +63,7 @@ import {
 } from '../mensualidades/dominio/ventana';
 import { descuentoAplicadoDe } from '../pagos/dominio/total';
 import { leerAperturaDelMesSiguiente } from './aperturas/lectura';
+import { bloquearDnis } from './bloqueo-dni';
 import { estadoDelPlan, compararPlanes } from '../planes/dominio/plan';
 import { cotizarInscripcion } from './dominio/cotizacion';
 import { hashDeToken, nuevoCodigo, nuevoToken } from './dominio/codigos';
@@ -392,8 +393,7 @@ export class InscripcionesService {
     const conexion = claveDeConexion(ipOrigen ?? '');
     await tx.cliente.$executeRaw`
       SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-ip:${tx.academiaId}:${conexion}`}::text, 0))`;
-    await tx.cliente.$executeRaw`
-      SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-dni:${tx.academiaId}:${dni}`}::text, 0))`;
+    await bloquearDnis(tx, [dni]);
 
     // 2. Idempotencia: la misma clave ya creó una solicitud (doble clic o reintento). Con el mismo DNI se devuelve su código (nunca el
     //    token); con otro DNI, nada (no se revela el código de otra persona).
