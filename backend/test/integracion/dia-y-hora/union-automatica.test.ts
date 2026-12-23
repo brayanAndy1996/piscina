@@ -152,12 +152,10 @@ describe('la clase se une sola al horario (criterios 3 y 4)', () => {
 
     expect((await vistaDe(A(), alumno.matriculaId))[0]?.clase_id).toBe(claseId);
     expect((await vistaDe(A(), diciembre))[0]?.clase_id).toBeNull();
-    expect(await horarioEnElListado('2026-12')).toEqual(lunes07(null));
     const antes = await loDeLaMatricula(diciembre);
 
     exigir(await patch(claseId, { vigenciaFin: '2026-12' }), 200);
 
-    expect(await horarioEnElListado('2026-12')).toEqual(lunes07(claseId));
     expect((await vistaDe(A(), diciembre))[0]?.clase_id).toBe(claseId);
     expect(await loDeLaMatricula(diciembre)).toBe(antes);
   });

@@ -206,7 +206,7 @@ describe('criterio 22: el cambio de aforo se ordena con el cupo', () => {
       const entrenador = await crearEntrenadorDePrueba(e.A.id);
       for (let ronda = 0; ronda < 6; ronda++) {
         const otra = await crearClaseDePrueba(e.A.id, entrenador.id, {
-          dia_semana: 2 + (ronda % 6),
+          dia_semana: 1 + (ronda % 6),
           nivel: 'AVANZADO',
           aforo: 30,
         });

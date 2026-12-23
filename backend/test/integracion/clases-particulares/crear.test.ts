@@ -202,11 +202,11 @@ describe('crear una clase particular (criterio 8)', () => {
       expect(await instantaneaCompleta(ctx, esc)).toBe(antes);
     });
 
-    it('una clase que termina después de las 20:00 (19:15 con 60 minutos, 18:15 con 120) responde 400 SOLICITUD_INVALIDA', async () => {
+    it('una clase que termina después de las 21:00 (20:15 con 60 minutos, 19:15 con 120) responde 400 SOLICITUD_INVALIDA', async () => {
       for (const sobre of [
-        { horaInicio: '19:15', duracionMinutos: 60 },
-        { horaInicio: '18:15', duracionMinutos: 120 },
-        { horaInicio: '19:30', duracionMinutos: 60 },
+        { horaInicio: '20:15', duracionMinutos: 60 },
+        { horaInicio: '19:15', duracionMinutos: 120 },
+        { horaInicio: '20:30', duracionMinutos: 60 },
       ]) {
         const respuesta = await alta(sobre);
 

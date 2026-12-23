@@ -168,7 +168,7 @@ describe('clases en varios días: API de la academia', () => {
   });
 
   describe('criterio 3: los demás campos, como una clase sola', () => {
-    it.each(['07:00', '20:00', '08:30', '8:00', '08:00:00'])(
+    it.each(['05:00', '21:00', '08:30', '8:00', '08:00:00'])(
       'criterio 3: la hora de inicio %s responde 400 con el error en horaInicio y no escribe nada',
       async (hora) => {
         const antes = await estado();
