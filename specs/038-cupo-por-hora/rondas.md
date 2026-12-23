@@ -18,3 +18,16 @@ Registro de los ataques según D-31 (máximo 3 rondas por entrega). Las fallas c
 Resistió: aislamiento por SQL con el rol de la aplicación, permisos del entrenador, migración con datos existentes, marcado y
 tarea de faltas mientras se crea la clase, último cupo tras rechazos, bordes de hora y de mes, cierres con horario sin clase y
 cambio de horario repetido.
+
+## 038a · Ronda 2 (23/12/2026): una alta
+
+Atacó solo la corrección de la ronda 1.
+
+- **R2-F1 (alta):** con el cierre anunciado para más adelante y la recuperación antes, quien cambiaba de nivel (o quitaba el día y
+  lo volvía a poner con otro nivel) recuperaba el mismo cierre dos veces o recibía la falta de una sesión anterior al cambio. La
+  condición solo miraba los cierres ya pasados. El criterio 13 b se simplificó: una recuperación por cierre, siempre.
+- **R2-F2 (baja, deuda):** la falta de la recuperación de la clase anterior ya no se puede corregir con un registro posterior
+  después de cambiar de nivel (409 `FUERA_DE_HORARIO`).
+
+Resistió: ida y vuelta de nivel, clase recreada, falta cubierta, cambio de nivel a la vez que las marcas, «otro horario», quien
+nunca cambió de nivel, privilegios y R4 con porcentaje nulo.
