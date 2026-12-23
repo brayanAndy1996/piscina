@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 042 (la app edita el DNI de un alumno, spec 042-edicion-datos-alumno, criterio 1; D-43 punto 14): `alumnos.dni` sale de la lista «sigue sin UPDATE» y el intento de cambiar el DNI se hace con el alumno todavía en `CLIENTE` y da 23514 (lo impide un trigger). No se quitó ni se cambió nada más.
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { crearAppDePruebas } from '../../utilidades/aplicacion';
@@ -79,7 +80,6 @@ describe('criterio 2: privilegios exactos de aquagestion_app sobre pagos', () =>
       false,
     );
     for (const [tabla, columna] of [
-      ['alumnos', 'dni'],
       ['alumnos', 'academia_id'],
       ['matriculas', 'precio_plan'],
       ['matriculas', 'monto_calculado'],
@@ -176,7 +176,12 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir en pagos
     expect(await leerPagos(e.A.id)).toHaveLength(2);
   });
 
-  it('criterio 2: sí puede cambiar alumnos.estado y alumnos.usuario_id, y matriculas.monto_ajustado y matriculas.motivo_ajuste; no el DNI ni la academia_id', async () => {
+  it('criterio 2: sí puede cambiar alumnos.estado y alumnos.usuario_id, y matriculas.monto_ajustado y matriculas.motivo_ajuste; no el DNI de un cliente (23514, 042) ni la academia_id', async () => {
+    // 042: la app tiene UPDATE de `alumnos.dni`, pero un trigger no deja usarlo mientras el alumno es `CLIENTE`.
+    await expect(
+      comoApp("UPDATE alumnos SET dni = '99999999' WHERE id = $1::uuid", [cliente.alumnoId]),
+    ).rejects.toMatchObject({ code: '23514' });
+
     await comoApp(
       `UPDATE alumnos SET estado = 'ALUMNO_ACTIVO', usuario_id = $2::uuid, actualizado_en = now() WHERE id = $1::uuid`,
       [cliente.alumnoId, e.alumnoA.id],
@@ -195,11 +200,6 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir en pagos
       monto_ajustado: '35.00',
       motivo_ajuste: 'Descuento autorizado',
       precio_plan: '100.00',
-    });
-    await expect(
-      comoApp("UPDATE alumnos SET dni = '99999999' WHERE id = $1::uuid", [cliente.alumnoId]),
-    ).rejects.toMatchObject({
-      code: '42501',
     });
     await expect(
       comoApp('UPDATE matriculas SET academia_id = $2::uuid WHERE id = $1::uuid', [cliente.matriculaId, e.B.id]),

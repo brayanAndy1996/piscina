@@ -17,6 +17,7 @@ import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { exigirDescuento } from '../descuentos/aplicacion';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
+import { bloquearDnis } from '../inscripciones/bloqueo-dni';
 import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad, insertarHorarioDeClases } from '../matriculas';
 import { confirmarPagoEnTransaccion, type CreadorDeCuentas, descuentoAplicadoDe, totalACobrar } from '../pagos';
 import { estadoDelPlan } from '../planes/dominio/plan';
@@ -208,8 +209,7 @@ export async function registrarRenovacion(
   );
   // 2. El alumno (404 con un id que no es UUID, inexistente, de otra academia o de un `CLIENTE`): lectura sin bloqueo, que da el DNI del consultivo.
   const previo = await leerAlumno(tx, pedido.alumnoIdPedido);
-  await tx.cliente.$executeRaw`
-    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-dni:${tx.academiaId}:${previo.dni}`}::text, 0))`;
+  await bloquearDnis(tx, [previo.dni]);
   // 3. El alumno con `FOR UPDATE`.
   const alumno = await bloquearAlumno(tx, previo.id);
   // 4. La clave de idempotencia (criterio 12): decide 200 o 409 antes de todo lo demás, también con la caja cerrada.

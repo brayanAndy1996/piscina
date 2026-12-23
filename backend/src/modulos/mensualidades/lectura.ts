@@ -38,7 +38,7 @@ interface FilaDelAlumno {
 
 /**
  * El alumno, sin bloquear nada: 404 `NO_ENCONTRADO` si el id no es un UUID, no existe, es de otra academia o es un `CLIENTE` (RN-05). El DNI es el
- * dato que necesita el bloqueo consultivo (no cambia nunca) y no sale de aquí.
+ * dato que necesita el bloqueo consultivo y no sale de aquí. Se puede corregir (042): lo que protege al alumno es el bloqueo de su fila.
  */
 export async function leerAlumno(tx: TransaccionAcademia, idPedido: string): Promise<AlumnoLeido> {
   if (!PATRON_UUID.test(idPedido)) throw alumnoNoEncontrado();

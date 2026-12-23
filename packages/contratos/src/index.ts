@@ -1148,3 +1148,20 @@ export {
   type TotalesDeAsistenciaDeAlumno,
   type TotalesDeClasesParticulares,
 } from './reportes-asistencia';
+export {
+  alumnoEditableSchema,
+  apoderadoEditableSchema,
+  datosDelAlumnoSchema,
+  DUENOS_DE_UN_DNI,
+  editarDatosAlumnoSchema,
+  ESTADOS_DE_ALUMNO_EDITABLE,
+  fichaMedicaEditableSchema,
+  respuestaEdicionDatosSchema,
+  versionDeDatosSchema,
+  type DatosDelAlumno,
+  type DuenoDeUnDni,
+  type EditarDatosAlumno,
+  type EditarDatosAlumnoEntrada,
+  type EstadoDeAlumnoEditable,
+  type RespuestaEdicionDatos,
+} from './datos-alumno';

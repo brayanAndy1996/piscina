@@ -14,6 +14,7 @@
 // Actualizada por la 010c (spec 010-mensualidades, criterio 34 y A2, aprobado por Bryan el 26/11/2026): `aquagestion_app` suma `DELETE` en `matricula_clases` (el cambio de horario borra las clases que salen). Se quita el intento de
 // `DELETE` de `matricula_clases` que esperaba 42501 y se agrega que la app sí puede borrar las filas de una matrícula abierta (el trigger y la RLS están en `mensualidades/horario-modelo.test.ts`). `UPDATE` de `matricula_clases` sigue
 // prohibido y comprobado, y `UPDATE_EXACTO` no cambia. No se quitó ni se cambió nada más.
+// Actualizada por la 042 (la app edita el DNI de un alumno, spec 042-edicion-datos-alumno, criterio 1; D-43 punto 14): `UPDATE_EXACTO.alumnos` suma `dni` y el intento de cambiar el DNI de un `CLIENTE` pasa de 42501 a 23514 (lo impide un trigger). No se quitó ni se cambió nada más.
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba } from '../../utilidades/academias';
@@ -49,6 +50,7 @@ const UPDATE_EXACTO: Record<Tabla005, string[]> = {
     'apellidos',
     'correo',
     'direccion',
+    'dni',
     'estado',
     'fecha_nacimiento',
     'foto_clave',
@@ -158,9 +160,8 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
   const comoApp = (sql: string, parametros: unknown[] = []) =>
     ejecutarComo('app', sql, parametros, { academiaId: A.id });
 
-  it('criterio 2: no puede cambiar el DNI, la academia_id, el id ni creado_en de un alumno, ni borrarlo (42501)', async () => {
+  it('criterio 2: no puede cambiar la academia_id, el id ni creado_en de un alumno, ni borrarlo (42501), ni el DNI de un cliente (23514, 042)', async () => {
     const intentos: [string, string, unknown[]][] = [
-      ['dni', "UPDATE alumnos SET dni = '99999999' WHERE id = $1::uuid", [cliente.alumnoId]],
       ['academia_id', 'UPDATE alumnos SET academia_id = $2::uuid WHERE id = $1::uuid', [cliente.alumnoId, B.id]],
       ['id', 'UPDATE alumnos SET id = gen_random_uuid() WHERE id = $1::uuid', [cliente.alumnoId]],
       ['creado_en', 'UPDATE alumnos SET creado_en = now() WHERE id = $1::uuid', [cliente.alumnoId]],
@@ -170,6 +171,11 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
     for (const [nombre, sql, parametros] of intentos) {
       await expect(comoApp(sql, parametros), nombre).rejects.toMatchObject({ code: '42501' });
     }
+    // 042: la app tiene UPDATE de `alumnos.dni`, pero un trigger no deja usarlo mientras el alumno es `CLIENTE`.
+    await expect(
+      comoApp("UPDATE alumnos SET dni = '99999999' WHERE id = $1::uuid", [cliente.alumnoId]),
+      'dni',
+    ).rejects.toMatchObject({ code: '23514' });
     expect((await leerAlumnos(A.id))[0]).toMatchObject({ dni: cliente.dni, estado: 'CLIENTE', usuario_id: null });
   });
 
