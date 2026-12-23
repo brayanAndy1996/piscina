@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterios 18 y 20): el cuadre de R3 con el resumen del día compara además los declarados y diferencias de Yape y transferencia, la diferencia total, quién recibió y las cajas que no cuadran. No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cajaDe, HOY, type Objeto, sumarMontos } from '../../utilidades/caja';
 import { listaDe } from '../../utilidades/caja-historial';
@@ -33,6 +34,15 @@ import { crearAlumnoDeCaja } from '../../utilidades/caja';
 // (3) R3 trae `egresos` como un monto (el contrato lo lista suelto) y los totales como montos o `{ efectivo }`: se aceptan las dos formas de un egreso; (4) los 5 000 ingresos se siembran en una sola sentencia SQL y no tienen cierre.
 
 type Persona = { nombres: string; apellidos: string };
+/** Lo que la 040 suma a cada cierre del resumen del día y de R3. */
+const CAMPOS_DEL_CIERRE_040 = [
+  'declaradoYape',
+  'declaradoTransferencia',
+  'diferenciaYape',
+  'diferenciaTransferencia',
+  'diferenciaTotal',
+  'recibidoPor',
+] as const;
 
 describe('los reportes cuadran con el resumen del día y el historial de caja (criterios 21, 23 y 25)', () => {
   let ctx: AppReportes;
@@ -196,6 +206,10 @@ describe('los reportes cuadran con el resumen del día y el historial de caja (c
             esperada.cierre.resultado,
             esperada.cierre.tardio,
           ]);
+          expect(
+            CAMPOS_DEL_CIERRE_040.map((campo) => cierre[campo]),
+            `${contexto}: Yape, transferencia y quién recibió, contra el resumen del día`,
+          ).toEqual(CAMPOS_DEL_CIERRE_040.map((campo) => esperada.cierre?.[campo]));
           const cerradoPor = cierre['cerradoPor'] as Persona;
           expect([cerradoPor.nombres, cerradoPor.apellidos], contexto).toEqual([
             esperada.cierre.cerradoPor.nombres,
@@ -257,6 +271,19 @@ describe('los reportes cuadran con el resumen del día y el historial de caja (c
           ),
           dia,
         ).toBe(total.diferencia);
+        const cierresDelDia = delDeDia.filter((c) => c['cierre'] !== null).map((c) => c['cierre'] as Objeto);
+        for (const campo of [
+          'declaradoYape',
+          'declaradoTransferencia',
+          'diferenciaYape',
+          'diferenciaTransferencia',
+          'diferenciaTotal',
+        ] as const) {
+          expect(sumarMontos('0.00', ...cierresDelDia.map((c) => String(c[campo]))), `${dia}: ${campo}`).toBe(
+            total[campo],
+          );
+        }
+        expect(cierresDelDia.filter((c) => c['resultado'] !== 'CUADRA').length, dia).toBe(total.cajasConDiferencia);
         expect(delDeDia.filter((c) => c['estado'] === 'ABIERTA').length, dia).toBe(total.cajasAbiertas);
         expect(delDeDia.filter((c) => c['estado'] === 'CERRADA').length, dia).toBe(total.cajasCerradas);
       }
