@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo (solo cambia la siembra).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -74,7 +75,6 @@ describe('quiénes son sus alumnos (criterio 1)', () => {
         nivel: 'AVANZADO',
         dia_semana: 5,
         hora_inicio: '18:00',
-        aforo: 20,
         activo: false,
       })
     ).id;
