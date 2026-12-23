@@ -139,16 +139,30 @@ export {
 } from './horario';
 export { PATRON_UUID } from './identificadores';
 export {
+  MENSAJE_MONTO_EN_EFECTIVO,
   MONTO_COTIZADO_MAXIMO,
   formatearSoles,
   MONTO_MAXIMO,
   montoConSignoSchema,
   montoCotizadoSchema,
+  montoDeclaradoSchema,
   montoDeLecturaSchema,
+  montoEnEfectivoSchema,
+  montoInicialSchema,
   montoNoNegativoSchema,
   montoSchema,
   restarMontos,
 } from './dinero';
+export {
+  CANTIDAD_MAXIMA_POR_DENOMINACION,
+  DENOMINACIONES,
+  desgloseSchema,
+  sumarDesglose,
+  type ClaveDenominacion,
+  type Denominacion,
+  type Desglose,
+  type TipoDenominacion,
+} from './denominaciones';
 export {
   abrirCajaSchema,
   cajaCorregidaSchema,

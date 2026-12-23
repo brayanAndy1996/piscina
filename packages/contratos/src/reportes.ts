@@ -385,6 +385,12 @@ export type RespuestaIngresosDiarios = z.infer<typeof respuestaIngresosDiariosSc
 export const cierreDeReporteSchema = z.strictObject({
   montoDeclarado: montoDeLecturaSchema,
   diferencia: montoConSignoSchema,
+  declaradoYape: montoDeLecturaSchema,
+  declaradoTransferencia: montoDeLecturaSchema,
+  diferenciaYape: montoConSignoSchema,
+  diferenciaTransferencia: montoConSignoSchema,
+  diferenciaTotal: montoConSignoSchema,
+  recibidoPor: z.string(),
   resultado: resultadoCierreSchema,
   tardio: z.boolean(),
   cerradoPor: personaDeReporteSchema,
@@ -421,6 +427,12 @@ export const respuestaCierresCajaSchema = z.strictObject({
     esperado: tresMetodosSchema,
     declarado: montoDeLecturaSchema,
     diferencia: montoConSignoSchema,
+    declaradoYape: montoDeLecturaSchema,
+    declaradoTransferencia: montoDeLecturaSchema,
+    diferenciaYape: montoConSignoSchema,
+    diferenciaTransferencia: montoConSignoSchema,
+    diferenciaTotal: montoConSignoSchema,
+    cajasConDiferencia: cantidadSchema,
   }),
 });
 export type RespuestaCierresCaja = z.infer<typeof respuestaCierresCajaSchema>;

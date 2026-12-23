@@ -1,4 +1,6 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 18): el cierre del resumen y los totales del día suman Yape, transferencia, la diferencia total, quién recibió y las cajas que no cuadran;
+// `sembrarCajaDelDia` puede declarar el Yape, la transferencia y quién recibió.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import {
@@ -64,7 +66,13 @@ export interface CierreDelDiaApi {
   numero: number;
   montoDeclarado: string;
   diferencia: string;
-  resultado: 'CUADRA' | 'SOBRANTE' | 'FALTANTE';
+  resultado: 'CUADRA' | 'SOBRANTE' | 'FALTANTE' | 'MIXTO';
+  declaradoYape: string;
+  declaradoTransferencia: string;
+  diferenciaYape: string;
+  diferenciaTransferencia: string;
+  diferenciaTotal: string;
+  recibidoPor: string;
   tardio: boolean;
   cerradoPor: PersonaCajaApi;
   cerradoEn: string;
@@ -90,6 +98,12 @@ export interface TotalesDelDiaApi {
   esperado: MontosPorMetodoApi;
   declarado: string;
   diferencia: string;
+  declaradoYape: string;
+  declaradoTransferencia: string;
+  diferenciaYape: string;
+  diferenciaTransferencia: string;
+  diferenciaTotal: string;
+  cajasConDiferencia: number;
   cajasAbiertas: number;
   cajasCerradas: number;
 }
@@ -126,6 +140,12 @@ export const TOTALES_VACIOS: TotalesDelDiaApi = {
   esperado: { efectivo: '0.00', yape: '0.00', transferencia: '0.00' },
   declarado: '0.00',
   diferencia: '0.00',
+  declaradoYape: '0.00',
+  declaradoTransferencia: '0.00',
+  diferenciaYape: '0.00',
+  diferenciaTransferencia: '0.00',
+  diferenciaTotal: '0.00',
+  cajasConDiferencia: 0,
   cajasAbiertas: 0,
   cajasCerradas: 0,
 };
@@ -145,8 +165,16 @@ export interface OpcionesDeCajaDelDia {
   alumnoId?: string;
   /** Los egresos de la caja, en efectivo. */
   egresos?: readonly string[];
-  /** Si se indica, la caja se cierra: quién, qué efectivo declara (por defecto, el esperado), cuándo (por defecto, 30 minutos después de abrir) y si es tardío. */
-  cierre?: { por: string; montoDeclarado?: string; cerradoEn?: Date; tardio?: boolean };
+  /** Si se indica, la caja se cierra: quién, qué declara por cada método (por defecto, el esperado) y quién recibió, cuándo (por defecto, 30 minutos después de abrir) y si es tardío. */
+  cierre?: {
+    por: string;
+    montoDeclarado?: string;
+    declaradoYape?: string;
+    declaradoTransferencia?: string;
+    recibidoPor?: string;
+    cerradoEn?: Date;
+    tardio?: boolean;
+  };
 }
 
 /**
@@ -182,6 +210,11 @@ export async function sembrarCajaDelDia(
     await cerrarCajaDePrueba(academiaId, caja.id, opciones.cierre.por, {
       cerradoEn: opciones.cierre.cerradoEn ?? new Date(apertura.getTime() + 30 * 60_000),
       ...(opciones.cierre.montoDeclarado === undefined ? {} : { montoDeclarado: opciones.cierre.montoDeclarado }),
+      ...(opciones.cierre.declaradoYape === undefined ? {} : { declaradoYape: opciones.cierre.declaradoYape }),
+      ...(opciones.cierre.declaradoTransferencia === undefined
+        ? {}
+        : { declaradoTransferencia: opciones.cierre.declaradoTransferencia }),
+      ...(opciones.cierre.recibidoPor === undefined ? {} : { recibidoPor: opciones.cierre.recibidoPor }),
       ...(opciones.cierre.tardio === undefined ? {} : { tardio: opciones.cierre.tardio }),
     });
   }

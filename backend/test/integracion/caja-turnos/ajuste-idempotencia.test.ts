@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): «otro monto» de la clave repetida pasa de un céntimo más a diez céntimos más ("20.10").
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -135,7 +136,7 @@ describe('doble clic en el ajuste (criterio 27)', () => {
 
   it.each([
     ['otro tipo', { tipo: 'EGRESO' }],
-    ['otro monto', { monto: '20.01' }],
+    ['otro monto', { monto: '20.10' }],
     ['otro motivo', { motivo: 'Otro motivo distinto' }],
   ] as [string, Objeto][])(
     'criterio 27: la misma clave con %s responde 409 CLAVE_YA_USADA sin escribir ni auditar',

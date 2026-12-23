@@ -57,8 +57,14 @@ export {
 } from './pdf/cola-pdf';
 export { errorDeAborto, esErrorDeAborto } from './pdf/aborto';
 export { conexionCerrada } from './pdf/conexion';
-export { calcularDiferencia } from './dominio/esperado';
-export { esperadoDeCaja, sumarTotalesDelDia, type CajaParaTotales } from './dominio/resumen-del-dia';
+export { calcularDiferencia, type Diferencias } from './dominio/esperado';
+export { diferenciasDelCierre, filaDelCierreDeCaja, montosDelCierre } from './dominio/cierre';
+export {
+  esperadoDeCaja,
+  sumarTotalesDelDia,
+  totalesDeCierresATexto,
+  type CajaParaTotales,
+} from './dominio/resumen-del-dia';
 export {
   type AlcanceDeLectura,
   contarCajasPorRango,

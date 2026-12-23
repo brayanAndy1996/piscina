@@ -787,6 +787,24 @@ salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la d
 - **Lo que todavía no trae:** un código de descuento que se crea a la vez que se elimina uno de sus planes puede quedar con un id sin plan hasta la 039 (F1 de la ronda 1 de la 037a; ver la nota de la 037 en `specs/backlog.md`). El sistema no lee el QR que se sube: si la imagen no es de Yape, solo se nota en la vista previa. Un administrador puede cambiar el QR por el de otra cuenta; queda auditado.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 037a» y «Después de traer la historia 037b» en la guía local.
 
+**040 · Cierre de caja por método y por denominación** está unida a `main` (PR #75).
+Trae:
+
+- **Cierre por tres métodos:** quien cierra cuenta el efectivo por monedas y billetes (de S/ 0.10 a S/ 200), declara el Yape y la
+  transferencia que entraron a su caja y escribe quién recibe el efectivo. La caja cuadra solo si cuadran los tres métodos. Si no
+  cuadra, se cierra con una observación. El resultado puede ser «Cuadra», «Sobrante», «Faltante» o «Sobra y falta».
+- **Montos de diez en diez céntimos:** la apertura, los egresos, los ajustes y los pagos a entrenador desde caja aceptan solo
+  múltiplos de S/ 0.10. Los cobros siguen siendo soles enteros.
+- **Lecturas:** el detalle, «Tu caja», el historial, «Cajas del día», R3 y el PDF del cierre muestran los tres métodos y quién
+  recibió el efectivo. R3 suma la hoja «Cierres» en el Excel y en el PDF.
+- **Auditoría:** `CAJA_CERRADA` guarda el desglose, los tres declarados, las diferencias y quién recibió.
+- **Una migración nueva,** `20261223051812_cierre_por_metodo`. Hace falta `npm ci` (el esquema de Prisma cambió) y
+  `npm run db:preparar`. Sin paquetes ni variables nuevas.
+- **Lo que todavía no trae:** la deuda está en la nota de la 040 en `specs/backlog.md`: el diálogo que desaparece si otra persona
+  cierra la caja, el error de la observación que sigue visible y los nombres fuera de Latin-1 en el PDF.
+- **Cómo verlo en tu PC:** la guía de uso lo explica en «Tu caja», «Historial de cajas» y «Cajas del día», y la guía local en
+  «Después de traer la historia 040».
+
 **038a · Día y hora del alumno** está construida, en PR (pendiente de unirse a `main`). Pasó la ronda 1 del ataque adversarial (una falla alta, F1, corregida con el criterio 13 b; las bajas quedan como deuda en la nota de la 038 de `specs/backlog.md`) y la revisión. Es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
 
 - **Horario de la matrícula:** cada día y hora de una matrícula se guarda con su nivel en `matricula_horarios`, y la clase con entrenador se busca al leer. Si no hay clase para ese día y hora, el alumno queda sin entrenador: sigue marcando, su falta se registra y, cuando se crea la clase, se une sola.

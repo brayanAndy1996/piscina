@@ -71,7 +71,7 @@ export const CATALOGO: Readonly<Record<ReporteDeLaPantalla, DefinicionDeReporte>
   CIERRES_CAJA: {
     nombre: 'CIERRES_CAJA',
     titulo: 'Cierres de caja',
-    descripcion: 'Una fila por caja: lo que entró, lo que se esperaba, lo que se contó y la diferencia.',
+    descripcion: 'Una fila por caja: lo que entró, lo que se esperaba, lo declarado y qué método sobra o falta.',
     ruta: 'cierres-caja',
     unSoloDia: false,
     grupo: 'DINERO',

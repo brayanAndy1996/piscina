@@ -678,7 +678,7 @@ docker compose ps</code></pre>
       <p>Ver <a href="#inscripcion">Inscripción en línea</a> y <a href="#seguimiento">Seguimiento</a>.</p>
     </li>
     <li>
-      <strong>Cierra la caja</strong> contando el efectivo y revisa el historial y su PDF. Luego entra como administrador y
+      <strong>Cierra la caja</strong> contando el efectivo por monedas y billetes, y declarando el Yape y la transferencia. Revisa el historial y su PDF. Luego entra como administrador y
       abre <strong>Cajas del día</strong> para ver las cajas de hoy con sus totales.
       <p>Ver <a href="#caja">Tu caja</a>, <a href="#historial-cajas">Historial de cajas</a> y <a href="#cajas-del-dia">Cajas del día</a>.</p>
     </li>
@@ -2731,7 +2731,7 @@ npm ci</code></pre>
     <li>Entra a <span class="ruta">Menú → Caja</span>. La pantalla se llama «Tu caja».</li>
     <li>Si todavía no abriste tu caja de hoy, verás el cuadro «Abrir tu caja» con el texto «Todavía no abriste tu caja de hoy. Antes de cobrar, registra el efectivo con el que empiezas el día.»</li>
     <li>Escribe el efectivo con el que empiezas en <strong>Monto inicial (S/)</strong>. Puede ser 0.
-      <p>Usa hasta dos decimales, por ejemplo <code>50.00</code>. El máximo es S/ 99999.99.</p>
+      <p>Es lo que te entregan el dueño o el administrador. En efectivo no hay monedas de menos de S/ 0.10, así que el monto va de diez en diez céntimos: <code>50.00</code> o <code>12.30</code> sí, <code>12.35</code> no. El máximo es S/ 99999.90.</p>
     </li>
     <li>Haz clic en <kbd>Abrir caja</kbd>. Verás el mensaje «Caja abierta con S/ 50.00.»</li>
   </ol>
@@ -2757,7 +2757,7 @@ npm ci</code></pre>
   <ul>
     <li><strong>Tu caja</strong>, con la fecha, quién la abrió (<em>Abierta por …</em>) y a qué hora, y la etiqueta <span class="m-estado ok">Abierta</span> o <span class="m-estado pend">Cerrada</span>.</li>
     <li><strong>Efectivo esperado</strong>: lo que debería haber en el cajón. Se calcula como monto inicial + ingresos en efectivo − egresos.</li>
-    <li><strong>Yape esperado</strong> y <strong>Transferencia esperada</strong>: lo que entró por esos medios.</li>
+    <li><strong>Yape esperado</strong> y <strong>Transferencia esperada</strong>: lo que entró a tu caja por esos medios. Un Yape o una transferencia que todavía se está verificando no cuenta hasta que se apruebe.</li>
     <li><strong>Movimientos</strong>: la lista de todo lo que entró y salió, en el orden en que ocurrió. Cada movimiento muestra su concepto (Inscripción, Mensualidad, Clase particular, Egreso, Pago a entrenador o Ajuste), la hora, el número, el método (Efectivo, Yape o Transferencia), quién lo registró y el monto. Los ingresos llevan «+» y los egresos «−». Si no hay ninguno, dice «Todavía no hay movimientos en esta caja.»</li>
   </ul>
 
@@ -2788,7 +2788,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Con tu caja abierta y de hoy, haz clic en <kbd>Registrar egreso</kbd>. Se abre una ventana con el texto «El egreso sale del efectivo de la caja. Efectivo disponible: S/ …».</li>
     <li>Escribe la <strong>Descripción</strong>: para qué fue el gasto (de 3 a 200 caracteres).</li>
-    <li>Escribe el <strong>Monto (S/)</strong>.</li>
+    <li>Escribe el <strong>Monto (S/)</strong>. Va de diez en diez céntimos: <code>12.30</code> sí, <code>12.35</code> no.</li>
     <li>Si tienes boleta o recibo, escribe su número en <strong>Comprobante (opcional)</strong> (hasta 60 caracteres).</li>
     <li>Haz clic en <kbd>Registrar egreso</kbd>. Verás «Egreso registrado: S/ 20.00.» Para salir sin registrar, haz clic en <kbd>Volver</kbd>.</li>
   </ol>
@@ -2811,39 +2811,61 @@ npm ci</code></pre>
 
   <h3>Cerrar tu caja</h3>
   <ol class="pasos">
-    <li>Al terminar el turno, cuenta el efectivo del cajón.</li>
+    <li>Al terminar el turno, cuenta el efectivo del cajón por monedas y billetes: cuántas hay de cada una.</li>
     <li>Haz clic en <kbd>Cerrar caja</kbd>. Se abre la ventana «Cerrar caja», que ya te muestra el «Efectivo esperado en el cajón», el Yape esperado y la Transferencia esperada.</li>
-    <li>Escribe lo que contaste en <strong>Efectivo contado (S/)</strong>.
-      <p>Mientras escribes, el sistema muestra «Diferencia: Cuadra», «Diferencia: Sobrante de S/ 1.00» o «Diferencia: Faltante de S/ 4.50».</p>
+    <li>Escribe cuántas <strong>Monedas</strong> y cuántos <strong>Billetes</strong> hay de cada valor, de 0 a 9999. Vacío cuenta como 0. Cada fila muestra su subtotal, y abajo, <strong>Efectivo contado</strong>, se suma sola: no se escribe.
+      <p>Con el teclado, Enter pasa a la siguiente cantidad y no envía la ventana.</p>
     </li>
-    <li>Si hay sobrante o faltante, la <strong>Observación</strong> pasa a ser «(obligatoria)»: explica qué pasó (de 3 a 500 caracteres). Si cuadra, es opcional.</li>
+    <li>Escribe el <strong>Yape declarado (S/)</strong> y la <strong>Transferencia declarada (S/)</strong>: cuánto entró a tu caja por cada uno. Si no hubo, escribe 0.
+      <p>Suma solo los pagos que entraron a esta caja y ya están aprobados en la aplicación. Los que siguen por verificar no cuentan. Si hubo cobros, la lista plegada «Cobros por Yape de esta caja» (o por transferencia) muestra la hora, el alumno y el monto de cada uno.</p>
+    </li>
+    <li>Escribe el <strong>Nombre de quien recibe el efectivo</strong>: a quién le entregas todo el efectivo contado. También es obligatorio si cierra el administrador.
+      <p>Todo el efectivo contado se entrega: el monto inicial del día siguiente es lo que te entregan de nuevo.</p>
+    </li>
+    <li>Mientras escribes, cada diferencia aparece en palabras: «Diferencia en efectivo», «Diferencia de Yape» y «Diferencia de transferencia», con «Cuadra», «Sobrante de S/ …» o «Faltante de S/ …». Abajo, el veredicto: «La caja cuadra.», o «La caja no cuadra» con «sobra dinero», «falta dinero» o «sobra en un método y falta en otro».
+      <p>La caja cuadra solo si cuadran los tres métodos. Un sobrante no tapa un faltante.</p>
+    </li>
+    <li>Si alguna diferencia no cuadra, la <strong>Observación</strong> pasa a ser «(obligatoria)»: explica qué pasó (de 3 a 500 caracteres). Si cuadran las tres, es opcional.</li>
     <li>Haz clic en <kbd>Cerrar caja</kbd>. Verás «Caja cerrada. Este es el resultado del cierre.» y el cuadro «Cierre de caja» con el resultado.</li>
   </ol>
   <p>Cierras solo tu caja. El administrador puede cerrar la caja abierta de otra persona (ver «Cerrar la caja de otra persona», más abajo).</p>
+  <div class="consejo"><p>Si ya escribiste algo, Escape o un clic fuera de la ventana no la cierran, para no perder el conteo. Para salir, usa <kbd>Volver</kbd>.</p></div>
 
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Caja → Cerrar caja</div>
     <div class="maqueta-cuerpo">
       <h5>Cerrar caja</h5>
-      <p>Efectivo esperado en el cajón: <strong>S/ 118.00</strong><br>Yape esperado: S/ 88.00. Transferencia esperada: S/ 0.00. No suman al efectivo.</p>
-      <label class="m-campo"><span>Efectivo contado (S/)</span><span>114.00</span></label>
-      <div class="m-aviso">Diferencia: Faltante de S/ 4.00</div>
+      <p>Efectivo esperado en el cajón: <strong>S/ 84.50</strong><br>Yape esperado: S/ 0.00. Transferencia esperada: S/ 0.00. No suman al efectivo.</p>
+      <div class="m-fila">
+        <label class="m-campo"><span>Billetes de S/ 20</span><span>4</span></label>
+        <label class="m-campo"><span>Efectivo contado</span><span>S/ 80.00</span></label>
+      </div>
+      <label class="m-campo"><span>Yape declarado (S/)</span><span>0</span></label>
+      <label class="m-campo"><span>Transferencia declarada (S/)</span><span>0</span></label>
+      <div class="m-aviso">Diferencia en efectivo: Faltante de S/ 4.50<br>Diferencia de Yape: Cuadra<br>Diferencia de transferencia: Cuadra</div>
+      <p><strong>La caja no cuadra: falta dinero.</strong></p>
+      <label class="m-campo"><span>Nombre de quien recibe el efectivo</span><span>Rosa Paredes</span></label>
       <label class="m-campo"><span>Observación (obligatoria)</span><span>Se dio vuelto de más a un apoderado</span></label>
       <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Cerrar caja</span></div>
     </div>
-    <figcaption>Primero cuenta, luego escribe. El sistema te dice al instante si hay sobrante o faltante.</figcaption>
+    <figcaption>Primero cuenta, luego escribe. Las diferencias aparecen mientras escribes, y cada método se revisa por separado.</figcaption>
   </figure>
 
   <p>El resultado del cierre puede ser:</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Resultado</th><th>Qué significa</th></tr>
-    <tr><td><span class="m-estado ok">Cuadra</span></td><td>Lo contado es igual a lo esperado.</td></tr>
-    <tr><td><span class="m-estado pend">Sobrante</span></td><td>Hay más efectivo del esperado. Pide observación.</td></tr>
-    <tr><td><span class="m-estado err">Faltante</span></td><td>Hay menos efectivo del esperado. Pide observación.</td></tr>
+    <tr><td><span class="m-estado ok">Cuadra</span></td><td>Los tres métodos son iguales a lo esperado: efectivo, Yape y transferencia.</td></tr>
+    <tr><td><span class="m-estado pend">Sobrante</span></td><td>Algún método tiene más de lo esperado y ninguno tiene menos. Pide observación.</td></tr>
+    <tr><td><span class="m-estado err">Faltante</span></td><td>Algún método tiene menos de lo esperado y ninguno tiene más. Pide observación.</td></tr>
+    <tr><td><span class="m-estado err">Sobra y falta</span></td><td>Un método tiene más y otro tiene menos, aunque la suma dé 0.00. Pide observación.</td></tr>
   </table></div>
 
   <div class="regla"><p>Ves el efectivo esperado antes de contar. Es una decisión del negocio: lo importante es que la diferencia quede escrita y explicada, no que nadie la oculte.</p></div>
-  <div class="atencion"><p>Si mientras contabas entró otro movimiento (por ejemplo, un cobro tuyo), el sistema avisa «Entró un movimiento nuevo: revisa el conteo.» y te muestra el esperado actualizado. Vuelve a revisar tu conteo y haz clic otra vez en el botón. Si dice «No se pudo actualizar la caja. Vuelve a intentarlo.», el botón cambia a <kbd>Actualizar caja</kbd>: haz clic para refrescar.</p></div>
+  <div class="atencion"><p>Si mientras contabas entró otro movimiento (un cobro en efectivo, un egreso, o la aprobación de un Yape o una transferencia en tu caja), el sistema avisa «Entró un movimiento nuevo: revisa el conteo.» y te muestra el esperado actualizado. Tus cantidades siguen escritas: vuelve a revisarlas y haz clic otra vez en el botón. Si dice «No se pudo actualizar la caja. Vuelve a intentarlo.», el botón cambia a <kbd>Actualizar caja</kbd>: haz clic para refrescar.</p></div>
+
+  <h3>Un cobro anotado con otro método</h3>
+  <p>Si un cobro se registró con el método equivocado (por ejemplo, en efectivo, cuando en realidad llegó por Yape), no lo corrijas con un ajuste. Explícalo en la observación del cierre. El cobro queda con el método con que se registró, también en los reportes de ingresos.</p>
+  <div class="regla"><p>Ejemplo: se anotó en efectivo un cobro de S/ 80.00 que llegó por Yape. Al contar S/ 100.00 en el cajón y declarar S/ 80.00 de Yape, el efectivo falta S/ 80.00 y el Yape sobra S/ 80.00. La caja sale «Sobra y falta» aunque la suma dé 0.00, y en la observación escribes qué pasó.</p></div>
 
   <h3>Qué pasa después del cierre</h3>
   <ul>
@@ -2858,7 +2880,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Con tu caja de hoy abierta, entra a <span class="ruta">Menú → Caja</span> y pulsa <kbd>Registrar ajuste</kbd>. Este botón solo lo ve el administrador.</li>
     <li>Elige <strong>Entra dinero</strong> («Apareció efectivo que no se había registrado.») o <strong>Sale dinero</strong> («Faltó efectivo o se registró de más.»).</li>
-    <li>Escribe el <strong>Monto (S/)</strong>.</li>
+    <li>Escribe el <strong>Monto (S/)</strong>. Va de diez en diez céntimos: <code>12.30</code> sí, <code>12.35</code> no.</li>
     <li>Elige la <strong>Caja que corriges</strong>: una caja cerrada de los últimos 31 días, con su fecha y la persona que la abrió.</li>
     <li>Escribe el motivo: qué se corrige y por qué (de 3 a 200 caracteres).</li>
     <li>Haz clic en <kbd>Registrar ajuste</kbd>. Verás «Ajuste registrado: entran S/ 20.00.» (o «salen», si es una salida).</li>
@@ -2878,13 +2900,14 @@ npm ci</code></pre>
   </figure>
 
   <div class="regla"><p>El ajuste no edita ni borra nada. Si te equivocas, corrígelo con otro ajuste en sentido contrario. Queda en la auditoría de la academia.</p></div>
+  <div class="regla"><p>Un ajuste corrige dinero que sobra o falta en una caja cerrada. No cambia el método de un cobro: si un cobro se anotó con otro método, se explica en la observación del cierre (ver «Un cobro anotado con otro método», más arriba).</p></div>
   <div class="atencion"><p>Un ajuste de salida no puede dejar el efectivo de tu caja en negativo: si no alcanza, el sistema dice cuánto hay disponible. Un ajuste corrige solo una caja ya cerrada, nunca una caja abierta: los errores de una caja abierta se explican en su observación de cierre.</p></div>
 
   <h3>Cerrar la caja de otra persona (solo administrador)</h3>
-  <p>Si una persona se fue sin cerrar su caja, el administrador la cierra desde el historial, contando el efectivo.</p>
+  <p>Si una persona se fue sin cerrar su caja, el administrador la cierra desde el historial, contando el efectivo y declarando el Yape y la transferencia de esa caja.</p>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Historial de caja</span> (o a <span class="ruta">Menú → Cajas del día</span>, con la fecha de hoy) y abre el detalle de la caja abierta de esa persona.</li>
-    <li>Haz clic en <kbd>Cerrar caja</kbd>. Se abre la misma ventana de cierre: cuenta el efectivo, escríbelo y confirma (ver «Cerrar tu caja»).</li>
+    <li>Haz clic en <kbd>Cerrar caja</kbd>. Se abre la misma ventana de cierre: cuenta el efectivo por monedas y billetes, declara el Yape y la transferencia de esa caja, escribe quién recibe el efectivo y confirma (ver «Cerrar tu caja»).</li>
   </ol>
   <div class="regla"><p>La secretaria cierra solo su caja. Cuando el administrador cierra la caja de otra persona, la auditoría registra su nombre como quien cerró.</p></div>
 
@@ -2901,8 +2924,11 @@ npm ci</code></pre>
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Ya tienes una caja abierta. Úsala o ciérrala antes de abrir otra.»?</summary><div><p>Ya tienes tu caja abierta. Puedes seguir con ella, o cerrarla y luego abrir otra. Una persona tiene una sola caja abierta a la vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No hay tanto efectivo en la caja: solo hay S/ …»?</summary><div><p>Quisiste registrar un egreso mayor al efectivo que hay en tu caja. Revisa el monto. Si el gasto es real y falta efectivo, revisa los movimientos de tu caja antes de seguir.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Explica la diferencia (sobrante o faltante)»?</summary><div><p>Lo que contaste no coincide con lo esperado y dejaste vacía la observación. Escribe de 3 a 500 caracteres explicando qué pudo pasar.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Entró un movimiento nuevo: revisa el conteo.»?</summary><div><p>Mientras contabas, alguien registró un cobro o un egreso en tu caja. Mira el nuevo efectivo esperado, confirma tu conteo y vuelve a cerrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Explica la diferencia (sobrante o faltante)»?</summary><div><p>Algún método no cuadra (efectivo, Yape o transferencia) y dejaste vacía la observación. Escribe de 3 a 500 caracteres explicando qué pudo pasar. Si lo que sobra es igual a lo que falta, puede ser un cobro anotado con otro método.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Entró un movimiento nuevo: revisa el conteo.»?</summary><div><p>Mientras contabas, se registró un cobro en efectivo o un egreso en tu caja, o se aprobó un Yape o una transferencia que entró a tu caja. Mira el nuevo esperado, confirma tu conteo y vuelve a cerrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Escribe el nombre de quien recibe el efectivo.»?</summary><div><p>Falta quién recibe el efectivo que entregas. Escribe su nombre. Es obligatorio también si cierra el administrador.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Escribe un número entero de 0 a 9999.»?</summary><div><p>Una cantidad de monedas o de billetes es un número entero, sin decimales ni signo, de 0 a 9999. Si no hay ninguno, deja vacío o escribe 0.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «En efectivo no hay monedas de menos de S/ 0.10. Escribe, por ejemplo, 12.30.»?</summary><div><p>La apertura, un egreso, un ajuste y un pago a entrenador desde caja van de diez en diez céntimos. Cambia, por ejemplo, 12.35 por 12.30 o 12.40.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tu caja del dd/mm/aaaa sigue abierta. Ciérrala antes de abrir la de hoy.»?</summary><div><p>Se quedó tu caja de un día anterior sin cerrar. Haz clic en <kbd>Cerrar caja</kbd> sobre esa caja, cuenta el efectivo y ciérrala. Luego abre la de hoy.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La caja está cerrada. Abre una caja nueva para seguir; si hay que corregir algo, el administrador registra un ajuste.»?</summary><div><p>Cerraste la caja y luego llegó un cobro. Abre otra caja con <kbd>Abrir otra caja</kbd>. Si hay que corregir lo que ya cerraste, el administrador lo hace con un ajuste.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La caja del dd/mm/aaaa ya no admite movimientos: solo se puede cerrar.»?</summary><div><p>Esa caja es de otro día. Ciérrala; después abre tu caja de hoy.</p></div></details>
@@ -2941,9 +2967,9 @@ npm ci</code></pre>
       </div>
       <p>Mostrando las cajas del 01/12/2026 al 07/12/2026.</p>
       <table class="m-tabla">
-        <tr><th>Caja</th><th>Estado</th><th>Monto inicial</th><th>Ingresos (efectivo / Yape / transf.)</th><th>Egresos</th><th>Efectivo contado</th><th>Diferencia</th></tr>
-        <tr><td>Caja del 05/12/2026<br>Abierta por Rosa Paredes</td><td><span class="m-estado ok">Cerrada</span> <span class="m-estado pend">Tardío</span></td><td>S/ 50.00</td><td>S/ 264.00 / S/ 88.00 / S/ 0.00</td><td>S/ 20.00</td><td>S/ 294.00</td><td>Cuadra</td></tr>
-        <tr><td>Caja del 06/12/2026<br>Abierta por Rosa Paredes</td><td><span class="m-estado pend">Abierta de otro día</span></td><td>S/ 50.00</td><td>S/ 88.00 / S/ 0.00 / S/ 0.00</td><td>S/ 0.00</td><td>Cierre: Sin cerrar</td><td>—</td></tr>
+        <tr><th>Caja</th><th>Estado</th><th>Monto inicial</th><th>Egresos</th><th>Efectivo contado</th><th>Yape y transferencia declarados</th><th>Diferencia</th></tr>
+        <tr><td>Caja del 05/12/2026<br>Abierta por Rosa Paredes</td><td><span class="m-estado ok">Cerrada</span> <span class="m-estado pend">Tardío</span></td><td>S/ 50.00</td><td>S/ 20.00</td><td>S/ 294.00</td><td>S/ 88.00 / S/ 0.00</td><td>Cuadra</td></tr>
+        <tr><td>Caja del 06/12/2026<br>Abierta por Rosa Paredes</td><td><span class="m-estado pend">Abierta de otro día</span></td><td>S/ 50.00</td><td>S/ 0.00</td><td colspan="3">Cierre: Sin cerrar</td></tr>
       </table>
     </div>
     <figcaption>Cada caja es una tarjeta. Haz clic en cualquier parte de la tarjeta para abrir su detalle.</figcaption>
@@ -2959,7 +2985,8 @@ npm ci</code></pre>
     <tr><td>Monto inicial</td><td>El efectivo con el que se abrió.</td></tr>
     <tr><td>Ingresos en efectivo, por Yape y por transferencia</td><td>Lo que entró por cada método.</td></tr>
     <tr><td>Egresos</td><td>Lo que salió del efectivo.</td></tr>
-    <tr><td>Efectivo contado y Diferencia</td><td>Lo que se contó al cerrar y el resultado: Cuadra, Sobrante de S/ … o Faltante de S/ …. Si no se cerró, dice «Cierre: Sin cerrar».</td></tr>
+    <tr><td>Efectivo contado, Yape declarado y Transferencia declarada</td><td>Lo que declaró quien cerró: el efectivo contado y los Yape y transferencias que entraron a esa caja.</td></tr>
+    <tr><td>Diferencia</td><td>«Cuadra» si los tres métodos cuadran. Si no, dice qué método sobra y cuál falta, por ejemplo «Efectivo: faltante de S/ 80.00 · Yape: sobrante de S/ 80.00». Si no se cerró, dice «Cierre: Sin cerrar».</td></tr>
   </table></div>
   <p>Si no hay cajas en las fechas elegidas, verás «No hay cajas en estas fechas».</p>
 
@@ -2979,7 +3006,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Haz clic en una tarjeta del historial. Se abre «Detalle de la caja».</li>
     <li>Arriba verás el resumen (efectivo esperado, Yape esperado, Transferencia esperada).</li>
-    <li>Luego, la sección <strong>Cierres</strong>: un bloque por cada cierre («Cierre 1», «Cierre 2»…). Cada uno muestra efectivo esperado, efectivo contado, diferencia, Yape y transferencia esperados, la observación y quién la cerró y cuándo. Los cierres de antes de la 030a que luego se reabrieron llevan la etiqueta «Reabierto», con quién la reabrió, cuándo y el motivo.</li>
+    <li>Luego, la sección <strong>Cierres</strong>: un bloque por cada cierre («Cierre 1», «Cierre 2»…). Cada uno muestra, por método, lo esperado, lo declarado y la diferencia; el efectivo contado por monedas y billetes (sin las que van en cero); quién recibió el efectivo; la observación, y quién la cerró y cuándo. Su resultado aparece como «Cuadra», «Sobrante», «Faltante» o «Sobra y falta». Los cierres de antes de la 030a que luego se reabrieron llevan la etiqueta «Reabierto», con quién la reabrió, cuándo y el motivo.</li>
     <li>Al final, los <strong>Movimientos</strong> de esa caja, en orden.</li>
     <li>Para volver, haz clic en «← Volver al historial de caja».</li>
   </ol>
@@ -2991,6 +3018,7 @@ npm ci</code></pre>
     <li>En el bloque del cierre que quieres, haz clic en <kbd>Descargar PDF</kbd>. Mientras se arma dice «Preparando el PDF…».</li>
     <li>El archivo se guarda en tu computadora. Cada cierre tiene su propio PDF.</li>
   </ol>
+  <p>El PDF trae: «Lo que entró por método», con el «N° de cobros», lo que entró, lo esperado, lo declarado y la diferencia de cada método; la diferencia total con el resultado; «Efectivo contado», con cada moneda y billete que se contó y su subtotal; y «Efectivo recibido por», con el nombre de quien lo recibió. Un ajuste de ingreso en efectivo también cuenta en el «N° de cobros» de efectivo.</p>
   <div class="consejo"><p>Descarga el PDF para archivarlo o mostrárselo al dueño de la academia: es el comprobante del cierre del día.</p></div>
 
   <h3>Una caja cerrada no se reabre</h3>
@@ -3020,7 +3048,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="cajas-del-dia">
   <h2><span class="icono">🧾</span> Cajas del día</h2>
-  <p class="resumen">Aquí ves las cajas de un día, una por fila: quién la abrió, cuánto había que contar, cuánto se contó y la diferencia. Abajo, los totales del día.</p>
+  <p class="resumen">Aquí ves las cajas de un día, una por fila: quién la abrió, cuánto había que contar, lo que se declaró de efectivo, Yape y transferencia, y la diferencia de cada método. Abajo, los totales del día.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: todas las cajas</span> <span class="rol secretaria">Secretaria: solo las suyas</span></div>
 
   <div class="regla"><p>Cada caja cuenta en el día en que se abrió, aunque se haya cerrado después. Una caja abierta el 30/11 y cerrada tarde, el 1/12, aparece en la lista del 30/11, con la etiqueta <span class="m-estado pend">Tardío</span>.</p></div>
@@ -3044,11 +3072,11 @@ npm ci</code></pre>
         <strong>Caja de Lucia Benites Rojas</strong> <span class="m-estado gris">Cerrada</span>
         <p>Apertura 09:00 · Cierre 18:00</p>
         <table class="m-tabla">
-          <tr><th>Efectivo esperado</th><th>Efectivo contado</th><th>Diferencia</th></tr>
-          <tr><td>S/ 84.50<br>Yape S/ 0.00 · Transferencia S/ 0.00</td><td>S/ 85.00</td><td>Sobrante de S/ 0.50</td></tr>
+          <tr><th>Efectivo esperado</th><th>Efectivo contado</th><th>Yape declarado</th><th>Transferencia declarada</th><th>Diferencia</th></tr>
+          <tr><td>S/ 84.50<br>Yape S/ 0.00 · Transferencia S/ 0.00</td><td>S/ 85.00</td><td>S/ 0.00</td><td>S/ 0.00</td><td>Sobrante de S/ 0.50</td></tr>
         </table>
       </div>
-      <p><strong>Totales del día:</strong> Cajas: 0 abiertas y 1 cerrada. Monto inicial S/ 100.00. Efectivo esperado S/ 84.50. Efectivo contado S/ 85.00. Diferencia Sobrante de S/ 0.50.</p>
+      <p><strong>Totales del día:</strong> Cajas: 0 abiertas y 1 cerrada. Monto inicial S/ 100.00. Efectivo esperado S/ 84.50. Efectivo contado S/ 85.00. Diferencia en efectivo: Sobrante de S/ 0.50. Cajas que no cuadran: 1.</p>
     </div>
     <figcaption>Con la semilla recién hecha, así se ve la caja de la secretaria del 02/11/2026. La fila de totales suma las cajas del día.</figcaption>
   </figure>
@@ -3062,7 +3090,8 @@ npm ci</code></pre>
     <tr><td>Tardío</td><td>El último cierre se hizo después del día de la caja.</td></tr>
     <tr><td>Apertura y Cierre</td><td>La hora en que se abrió y la hora en que se cerró. Si se cerró otro día, la hora va con la fecha. Si sigue abierta, dice «Sin cerrar».</td></tr>
     <tr><td>Efectivo esperado, Yape esperado y Transferencia esperada</td><td>Lo que debería haber, por cada medio. El efectivo esperado es el monto inicial, más los ingresos en efectivo, menos los egresos.</td></tr>
-    <tr><td>Efectivo contado y Diferencia</td><td>Lo que se contó al cerrar y el resultado: Cuadra, Sobrante de S/ … o Faltante de S/ …. Si la caja sigue abierta, dice «—».</td></tr>
+    <tr><td>Efectivo contado, Yape declarado y Transferencia declarada</td><td>Lo que declaró quien cerró. Si la caja sigue abierta, dice «—».</td></tr>
+    <tr><td>Diferencia</td><td>«Cuadra», o qué método sobra y cuál falta, por ejemplo «Efectivo: faltante de S/ 80.00 · Yape: sobrante de S/ 80.00». Si la caja sigue abierta, dice «—».</td></tr>
   </table></div>
 
   <h3>Los totales del día</h3>
@@ -3070,9 +3099,11 @@ npm ci</code></pre>
   <ul>
     <li><strong>Cajas</strong>: cuántas están abiertas y cuántas cerradas, por ejemplo «1 abierta y 2 cerradas».</li>
     <li><strong>Monto inicial</strong> y los <strong>esperados</strong> (efectivo, Yape y transferencia): suman todas las cajas, también las abiertas.</li>
-    <li><strong>Efectivo contado</strong> y <strong>Diferencia</strong>: suman solo las cajas ya cerradas. Una caja abierta todavía no tiene nada contado.</li>
+    <li><strong>Efectivo contado</strong>, <strong>Yape declarado</strong> y <strong>Transferencia declarada</strong>, y las <strong>diferencias</strong> (en efectivo, de Yape, de transferencia y total): suman solo las cajas ya cerradas. Una caja abierta todavía no tiene nada contado.</li>
+    <li><strong>Cajas que no cuadran</strong>: cuántas de las cerradas tienen algún método que no cuadra.</li>
   </ul>
   <div class="consejo"><p>Por eso, mientras haya cajas abiertas, el efectivo contado puede ser menor que el esperado sin que falte dinero: las cajas abiertas no entran al conteo.</p></div>
+  <div class="regla"><p>Si una caja no cuadra, una suma de diferencias que da cero aparece como «S/ 0.00», no como «Cuadra»: un sobrante de una caja no tapa el faltante de otra.</p></div>
 
   <h3>Ver el detalle de una caja</h3>
   <ol class="pasos">
@@ -3112,7 +3143,7 @@ npm ci</code></pre>
     <tr><th>Reporte</th><th>Qué responde</th></tr>
     <tr><td><strong>Ingresos y finanzas</strong></td><td>Cuánto entró por día, por semana y por mes, por método (efectivo, Yape o transferencia) y por concepto. También los descuentos otorgados con código, los egresos (lo que salió de la caja) y el neto: ingresos menos egresos.</td></tr>
     <tr><td><strong>Ingresos diarios</strong></td><td>Cada cobro del periodo, con su fecha, su hora, la persona cuya caja lo recibió, el concepto, el método, el alumno, el plan, el mes, el número de operación y el detalle. Al final, el total de cada día.</td></tr>
-    <tr><td><strong>Cierres de caja</strong></td><td>Una fila por caja: quién la abrió y con cuánto, lo que entró y lo que salió, lo que se esperaba en efectivo, Yape y transferencia, lo que se contó al cerrar y la diferencia.</td></tr>
+    <tr><td><strong>Cierres de caja</strong></td><td>Una fila por caja: quién la abrió y con cuánto, lo que entró y lo que salió, lo que se esperaba en efectivo, Yape y transferencia, lo que se declaró al cerrar por cada uno, y la diferencia. El Excel y el PDF suman quién recibió el efectivo y la diferencia de cada método.</td></tr>
     <tr><td><strong>Pagos por Yape y transferencia</strong></td><td>Los pagos que todavía no están confirmados: los pendientes de verificar y los rechazados, con la fecha de envío, el monto, el número de operación y, si fue rechazado, quién lo rechazó y el motivo. Los pagos confirmados no salen aquí: están en «Ingresos y finanzas».</td></tr>
     <tr><td><strong>Uso de descuentos</strong></td><td>Cuánto se descontó con cada código y cada vez que se usó: el total sin descuento, lo descontado y lo cobrado. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Pagos a entrenadores</strong></td><td>Los pagos ya cancelados a los entrenadores, por mes de trabajo, con su origen (desde la caja o externo) y su monto. Los anulados no salen. Solo lo ve el administrador.</td></tr>
@@ -3172,7 +3203,8 @@ npm ci</code></pre>
   <ul>
     <li>Cada fila es una caja. Su fecha lleva al <strong>detalle</strong> de esa caja.</li>
     <li>Una caja que sigue abierta sale como <strong>Abierta</strong>, sin cierre. Sus cobros ya cuentan en «Ingresos y finanzas» y en «Ingresos diarios».</li>
-    <li>La <strong>diferencia</strong> dice <strong>Cuadra</strong>, <strong>Sobrante de S/ …</strong> o <strong>Faltante de S/ …</strong>. En los totales, el efectivo contado y la diferencia suman solo las cajas ya cerradas.</li>
+    <li>La <strong>diferencia</strong> dice <strong>Cuadra</strong> o qué método sobra y cuál falta, por ejemplo <strong>Efectivo: faltante de S/ 80.00 · Yape: sobrante de S/ 80.00</strong>. En los totales, lo declarado y las diferencias suman solo las cajas ya cerradas, y <strong>Cajas que no cuadran</strong> dice cuántas no cuadran.</li>
+    <li>El Excel y el PDF tienen además la hoja <strong>Cierres</strong>, con una fila por cierre: fecha, persona, lo declarado en efectivo, Yape y transferencia, las diferencias, el resultado y quién recibió el efectivo, y su fila <strong>Total</strong>.</li>
     <li>En la columna <strong>Cierre</strong> sale cuándo se cerró la caja y, si la cerró otra persona (el administrador, por ejemplo), «por» su nombre. Un cierre hecho después del día de la caja lleva la etiqueta <strong>Tardío</strong>.</li>
   </ul>
 
@@ -3294,7 +3326,7 @@ npm ci</code></pre>
   <ul>
     <li><strong>Ingresos y finanzas</strong>: las hojas «Resumen», «Por día», «Por semana» y «Por mes».</li>
     <li><strong>Ingresos diarios</strong>: las hojas «Cobros» y «Por día».</li>
-    <li><strong>Cierres de caja</strong>: la hoja «Cajas», con una fila por caja y la fila «Total».</li>
+    <li><strong>Cierres de caja</strong>: las hojas «Cajas», con una fila por caja y la fila «Total», y «Cierres», con una fila por cierre y su fila «Total».</li>
     <li><strong>Pagos por Yape y transferencia</strong>: las hojas «Pagos» y «Totales».</li>
     <li><strong>Uso de descuentos</strong>: las hojas «Códigos» y «Usos».</li>
     <li><strong>Pagos a entrenadores</strong>: las hojas «Pagos» y «Por entrenador».</li>
@@ -4458,7 +4490,7 @@ npm ci</code></pre>
     <li>Entra a <span class="ruta">Menú → Pagos a entrenadores</span> y haz clic en <kbd>Registrar pago</kbd>.</li>
     <li>Elige el <em>Entrenador</em> en la lista (los inactivos aparecen con «(inactivo)»).</li>
     <li>Elige el <em>Periodo (mes y año)</em>: el mes al que corresponde el pago. Puede ser hasta el mes siguiente, para un adelanto.</li>
-    <li>Escribe el <em>Monto (S/)</em>, por ejemplo <code>850.00</code> (mayor que 0 y hasta 99999.99, con hasta dos decimales).</li>
+    <li>Escribe el <em>Monto (S/)</em>, por ejemplo <code>850.00</code> (mayor que 0 y hasta 99999.99, con hasta dos decimales). Si el origen es <em>Desde caja</em>, el monto va de diez en diez céntimos (<code>850.30</code> sí, <code>850.35</code> no) y el máximo es 99999.90.</li>
     <li>Escribe el <em>Concepto</em> (de 3 a 200 caracteres) o toca una sugerencia: <kbd>Sueldo</kbd>, <kbd>Adelanto</kbd> o <kbd>Clases particulares</kbd>.</li>
     <li>En <em>Origen del pago</em> elige:
       <ul>
