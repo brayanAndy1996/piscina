@@ -181,15 +181,13 @@ interface PropiedadesFormulario {
 
 type CampoComprobante = 'numeroOperacion' | 'monto' | 'fechaOperacion';
 
-/** El plan y el horario con los que se abre el formulario: los de la mensualidad actual, si siguen en la oferta y tienen lugar. */
+/** El plan y el horario con los que se abre el formulario: los de la mensualidad actual, si siguen en la oferta; una hora sin lugar se quita y los días se conservan. */
 function seleccionInicial(oferta: OfertaRenovacion): { planId: string; seleccion: SeleccionDeHorario } {
   const actual = oferta.mensualidadActual;
   const plan = actual ? oferta.planes.find((candidato) => candidato.id === actual.plan.id) : undefined;
   if (!actual || !plan) return { planId: '', seleccion: SIN_SELECCION };
   const partida = seleccionDeHorario(actual.clases, plan);
-  const { seleccion, quitadas } = sinHorasLlenas(partida, plan, oferta.horas);
-  const completa = quitadas.length === 0 && horarioCompleto(seleccion, plan.vecesPorSemana) !== null;
-  return { planId: plan.id, seleccion: completa ? seleccion : seleccionNueva(plan) };
+  return { planId: plan.id, seleccion: sinHorasLlenas(partida, plan, oferta.horas).seleccion };
 }
 
 function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar, alTerminar }: PropiedadesFormulario) {

@@ -248,12 +248,8 @@ function ContenidoAlumnos() {
             />
           ) : filtros.dia !== '' && respuestaDeAhora ? (
             <CabeceraDeLaClase
-              titulo={
-                lista.clase
-                  ? tituloDeLaClase(lista.clase, lista.mes)
-                  : tituloDeLaHora(filtros.dia, filtros.hora, filtros.grupo, lista.mes)
-              }
-              inactiva={lista.clase?.activo === false}
+              titulo={tituloDeLaHora(filtros.dia, filtros.hora, filtros.grupo, lista.mes)}
+              inactiva={false}
               mesPedido={filtros.mes}
               alElegirMes={cambiarMes}
             />

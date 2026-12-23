@@ -417,6 +417,28 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     expect(within(lunes).getByRole('radio', { name: /19:00 a 20:00/ })).toBeDisabled();
   });
 
+  it('si la hora de su horario está llena un día, abre con sus días y deja elegir otra hora', async () => {
+    servidor({
+      oferta: oferta({
+        horas: [
+          ...[1, 3, 5].map((dia) => hora(dia, '19:00', 4)),
+          hora(1, '18:00', 1, true),
+          hora(3, '18:00', 0, true),
+          hora(5, '18:00', 12, true),
+        ],
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { dialogo } = await abrirDialogo();
+    expect(await within(dialogo).findByRole('radio', { name: /19:00 a 20:00/ })).toBeEnabled();
+    for (const dia of ['Lunes', 'Miércoles', 'Viernes']) {
+      expect(within(dialogo).getByRole('checkbox', { name: dia })).toBeChecked();
+    }
+    const suya = within(dialogo).getByRole('radio', { name: /18:00 a 19:00/ });
+    expect(suya).toBeDisabled();
+    expect(suya).not.toBeChecked();
+  });
+
   it('cambiar de plan borra el horario y la cotización se vuelve a pedir con la elección nueva', async () => {
     const api = servidor({
       extra: {
