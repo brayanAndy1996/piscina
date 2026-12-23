@@ -1,4 +1,5 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +32,8 @@ export type NivelNatacion = 'BASICO' | 'INTERMEDIO' | 'AVANZADO';
 export const NIVELES: readonly NivelNatacion[] = ['BASICO', 'INTERMEDIO', 'AVANZADO'];
 /** Los bloques de 1 hora de 08:00 a 19:00 (RN-09), escritos a mano. */
 export const BLOQUES: readonly string[] = [
+  '06:00',
+  '07:00',
   '08:00',
   '09:00',
   '10:00',
@@ -43,6 +46,7 @@ export const BLOQUES: readonly string[] = [
   '17:00',
   '18:00',
   '19:00',
+  '20:00',
 ];
 
 export const ACCION_PLAN_CREADO = 'PLAN_CREADO';

@@ -1,10 +1,12 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { hoyEnLima } from './sembrar-panel';
+import { SQL_HORARIO_DE_LA_CLASE_AGREGADA } from './horarios';
 
 // Sembrador de la E2E de las recuperaciones (historia 017b, criterio 39). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo) y
 // no depende de la semilla ni de la hora a la que corre: una academia propia con nombre único por corrida, un administrador (clave inicial igual al DNI y cambio
@@ -237,10 +239,7 @@ export async function sembrarRecuperaciones(hoy: string = hoyEnLima()): Promise<
           ],
         )
       ).rows[0]?.id as string;
-      await tx.query(
-        'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id, agregada_en) VALUES ($1::uuid, $2::uuid, $3::uuid, $4::timestamptz)',
-        [academiaId, matriculaId, claseId, creadoEn],
-      );
+      await tx.query(SQL_HORARIO_DE_LA_CLASE_AGREGADA, [academiaId, matriculaId, claseId, creadoEn]);
     };
     const cierre = async (fecha: string, registradoEn: string) =>
       (

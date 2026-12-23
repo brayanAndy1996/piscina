@@ -1,5 +1,6 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // de matrículas cerradas (`sembrarSolicitud`; `sembrarEnMasa` en la 005b; `sembrarAlumno` en escenario-cierre) siembran la matrícula abierta (`VIGENTE`), insertan sus clases y
 // después la pasan a su estado final (mismas columnas y valores que antes).
 import { randomUUID } from 'node:crypto';
@@ -14,6 +15,7 @@ import { exigirRutasDe010a } from './escenario-renovacion';
 import { prepararEscenarioDe009b } from './escenario-faltas';
 import { leerAlumnos, leerMatriculas, type RespuestaApi } from './inscripciones';
 import { dniInventado, rutasRegistradas } from './usuarios';
+import { insertarHorariosDeClases } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 010b (cierre de mes y listado de mensualidades). Solo usan SQL, HTTP y los contratos públicos
@@ -212,13 +214,7 @@ export async function sembrarAlumno(
       ],
       { academiaId },
     );
-    await ejecutarComo(
-      'propietario',
-      `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-       SELECT $1::uuid, $2::uuid, c FROM unnest($3::uuid[]) AS c`,
-      [academiaId, id, [...claseIds]],
-      { academiaId },
-    );
+    await insertarHorariosDeClases(academiaId, id, claseIds);
     // 010c (criterio 34): las clases de una matrícula cerrada no se insertan; se siembra `VIGENTE` y, con sus clases ya puestas, pasa a su estado final.
     if (matricula.estado !== 'VIGENTE') {
       await ejecutarComo(

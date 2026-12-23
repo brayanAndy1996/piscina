@@ -1,10 +1,12 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { hoyEnLima } from './sembrar-panel';
+import { SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E de las clases recuperables (historia 018a, criterio 16). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo)
 // y no depende de la semilla ni de la hora a la que corre: una academia propia con nombre único por corrida, todo calculado con el día de hoy de Lima (el reloj del
@@ -196,10 +198,7 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
           ],
         )
       ).rows[0]?.id as string;
-      await tx.query(
-        'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
-        [academiaId, matriculaId, claseId],
-      );
+      await tx.query(SQL_HORARIO_DE_LA_CLASE, [academiaId, matriculaId, claseId]);
       await tx.query("UPDATE matriculas SET estado = 'FINALIZADA' WHERE academia_id = $1::uuid AND id = $2::uuid", [
         academiaId,
         matriculaId,

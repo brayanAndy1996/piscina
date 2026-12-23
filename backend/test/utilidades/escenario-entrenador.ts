@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -12,6 +13,7 @@ import { filaValida, insertarFila, sembrarSolicitud, type SolicitudSembrada } fr
 import { filaPagoValida, insertarPago } from './pagos';
 import { type ClaseDePrueba, crearClaseDePrueba, crearPlanDePrueba, type PlanDePrueba } from './planes-clases';
 import { cookieDeUsuario, crearUsuarioDePrueba, rutasRegistradas, type UsuarioDePrueba } from './usuarios';
+import { insertarHorariosDeClases } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 012 (panel del entrenador y ficha del alumno). Solo usan SQL, HTTP y los contratos públicos: no importan nada
@@ -248,7 +250,7 @@ export async function crearAlumnoSinFicha(
     estado: 'VIGENTE',
   });
   for (const claseId of opciones.claseIds) {
-    await insertarFila('propietario', 'matricula_clases', academiaId, { matricula_id: matriculaId, clase_id: claseId });
+    await insertarHorariosDeClases(academiaId, matriculaId, [claseId]);
   }
   return { alumnoId, matriculaId };
 }

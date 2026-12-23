@@ -1,4 +1,5 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -8,6 +9,7 @@ import { AHORA_012, type EscenarioDelEntrenador } from './escenario-entrenador';
 import { type Objeto } from './inscripciones';
 import { insertarFila } from './inscripciones';
 import { rutasRegistradas } from './usuarios';
+import { insertarHorariosDeClases } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 013 (evaluaciones, nivel por estilo y cambio de nivel). Solo usan SQL, HTTP y los contratos públicos de `spec.md`: no
@@ -511,12 +513,7 @@ export async function agregarMatriculaDeDiciembre(
     creado_en: new Date('2026-11-11T15:00:00.000Z'),
     actualizado_en: new Date('2026-11-11T15:00:00.000Z'),
   });
-  for (const claseId of claseIds) {
-    await insertarFila('propietario', 'matricula_clases', alumno.academiaId, {
-      matricula_id: matriculaId,
-      clase_id: claseId,
-    });
-  }
+  await insertarHorariosDeClases(alumno.academiaId, matriculaId, claseIds);
   return matriculaId;
 }
 

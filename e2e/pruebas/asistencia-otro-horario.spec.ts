@@ -1,7 +1,9 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { conLaAcademia, sembrarEvaluaciones, type DatosDeLasEvaluaciones } from '../utilidades/sembrar-evaluaciones';
+import { diaDeClase, SQL_COPIAR_HORARIO } from '../utilidades/horarios';
 
 // Historia 020, criterio 36 (E2E no protegida): una asistencia autorizada en otro horario muestra «Autorizada fuera de horario» en la ficha del
 // alumno (secretaria, en PC) y en «Mi asistencia» del panel del alumno (celular). La fila `FUERA_HORARIO` se siembra por SQL: el flujo en vivo (la
@@ -30,7 +32,7 @@ async function sembrarLaAutorizada(datos: DatosDeLasEvaluaciones): Promise<Autor
   const [anioEnCurso = 0, mesEnCurso = 1] = datos.mesEnCurso.split('-').map(Number);
   const [anio, mes] = mesEnCurso === 1 ? [anioEnCurso - 1, 12] : [anioEnCurso, mesEnCurso - 1];
   const fecha = `${anio}-${dos(mes)}-14`;
-  const diaDeLaSemana = ((new Date(Date.UTC(anio, mes - 1, 14)).getUTCDay() + 6) % 7) + 1;
+  const diaDeLaSemana = diaDeClase(((new Date(Date.UTC(anio, mes - 1, 14)).getUTCDay() + 6) % 7) + 1);
   const ultimoDia = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
 
   await conLaAcademia(datos.academiaId, async (cliente) => {
@@ -77,11 +79,7 @@ async function sembrarLaAutorizada(datos: DatosDeLasEvaluaciones): Promise<Autor
       );
       matriculaId = nueva.rows[0]?.id;
       // Las clases de una matrícula solo cambian mientras está abierta: se copian las de la del mes en curso antes de finalizarla.
-      await cliente.query(
-        `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-         SELECT academia_id, $2::uuid, clase_id FROM matricula_clases WHERE academia_id = $1::uuid AND matricula_id = $3::uuid`,
-        [datos.academiaId, matriculaId, base.id],
-      );
+      await cliente.query(SQL_COPIAR_HORARIO, [datos.academiaId, matriculaId, base.id]);
       await cliente.query(
         "UPDATE matriculas SET estado = 'FINALIZADA' WHERE academia_id = $1::uuid AND id = $2::uuid",
         [datos.academiaId, matriculaId],
@@ -95,9 +93,10 @@ async function sembrarLaAutorizada(datos: DatosDeLasEvaluaciones): Promise<Autor
     );
     await cliente.query(
       `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
-                                registrado_por, clave_idempotencia, tipo)
+                                registrado_por, clave_idempotencia, tipo, nivel, hora_inicio)
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'),
-               (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO')`,
+               (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO',
+               (SELECT nivel FROM clases WHERE id = $4::uuid), (SELECT hora_inicio FROM clases WHERE id = $4::uuid))`,
       [datos.academiaId, alumna.id, matriculaId, clase.rows[0]?.id, fecha, secretariaId, randomUUID()],
     );
   });

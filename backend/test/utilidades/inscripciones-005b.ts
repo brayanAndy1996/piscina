@@ -1,5 +1,6 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // de matrículas cerradas (`sembrarSolicitud`; `sembrarEnMasa` en la 005b; `sembrarAlumno` en escenario-cierre) siembran la matrícula abierta (`VIGENTE`), insertan sus clases y
 // después la pasan a su estado final (mismas columnas y valores que antes).
 import fs from 'node:fs';
@@ -598,8 +599,8 @@ export async function sembrarEnMasa(
               $8::timestamptz + make_interval(secs => x.n), $8::timestamptz + make_interval(secs => x.n)
          FROM unnest($2::uuid[], $4::uuid[], $7::uuid[], $6::int[]) AS x(alumno, solicitud, matricula, n)
        RETURNING id)
-     INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-     SELECT $1::uuid, m.id, $11::uuid FROM m`,
+     INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+     SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel FROM m JOIN clases c ON c.academia_id = $1::uuid AND c.id = $11::uuid`,
     [
       academiaId,
       alumnos,

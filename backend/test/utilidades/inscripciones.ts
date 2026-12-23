@@ -1,5 +1,6 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // de matrículas cerradas (`sembrarSolicitud`; `sembrarEnMasa` en la 005b; `sembrarAlumno` en escenario-cierre) siembran la matrícula abierta (`VIGENTE`), insertan sus clases y
 // después la pasan a su estado final (mismas columnas y valores que antes).
 // Actualizada por la 007 (spec 007-pagos, criterio 7): `TIPO_DE_COLUMNA` suma `registrada_por` (uuid) para escribir esa columna de `solicitudes_inscripcion`. No se quitó ni se cambió nada más.
@@ -29,6 +30,7 @@ import {
 } from './planes-clases';
 import { AHORA_PRUEBAS, crearAppConReloj, crearEscenario, dniInventado, type Escenario } from './usuarios';
 import type { RelojFijo } from '../../src/infraestructura/reloj';
+import { insertarHorariosDeClases } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la historia 005a (spec.md, "Contrato" y "Cambios al modelo de datos"): un escenario con
@@ -282,7 +284,7 @@ const TABLAS_005 = [
   'consentimientos',
   'solicitudes_inscripcion',
   'matriculas',
-  'matricula_clases',
+  'matricula_horarios',
 ] as const;
 export type Tabla005 = (typeof TABLAS_005)[number];
 export { TABLAS_005 };
@@ -810,7 +812,11 @@ const PROYECCION: Record<Tabla005, { columnas: string; orden: string }> = {
       monto_ajustado::text AS monto_ajustado, motivo_ajuste, estado::text AS estado, reserva_vence_en, creado_en, actualizado_en`,
     orden: 'creado_en, id',
   },
-  matricula_clases: { columnas: 'academia_id, matricula_id, clase_id', orden: 'matricula_id, clase_id' },
+  matricula_horarios: {
+    columnas: `academia_id, matricula_id, dia_semana::int AS dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
+      nivel::text AS nivel, agregada_en`,
+    orden: 'matricula_id, dia_semana, hora_inicio',
+  },
 };
 
 async function leerTabla<T>(tabla: Tabla005, academiaId: string): Promise<T[]> {
@@ -830,8 +836,19 @@ export const leerFichas = (academiaId: string) => leerTabla<FilaFicha>('fichas_m
 export const leerConsentimientos = (academiaId: string) => leerTabla<FilaConsentimiento>('consentimientos', academiaId);
 export const leerSolicitudes = (academiaId: string) => leerTabla<FilaSolicitud>('solicitudes_inscripcion', academiaId);
 export const leerMatriculas = (academiaId: string) => leerTabla<FilaMatricula>('matriculas', academiaId);
-export const leerMatriculaClases = (academiaId: string) =>
-  leerTabla<FilaMatriculaClase>('matricula_clases', academiaId);
+/**
+ * La clase unida a cada fila del horario (038a, criterio 2: la vista `horarios_con_clase`), con la forma que tenía `matricula_clases`;
+ * `clase_id` es `null` en una fila sin clase (nunca en las que siembran estas utilidades con una clase activa y vigente).
+ */
+export async function leerMatriculaClases(academiaId: string): Promise<FilaMatriculaClase[]> {
+  const { rows } = await ejecutarComo(
+    'propietario',
+    `SELECT academia_id, matricula_id, clase_id FROM horarios_con_clase WHERE academia_id = $1::uuid ORDER BY matricula_id, clase_id`,
+    [academiaId],
+    { academiaId },
+  );
+  return rows as FilaMatriculaClase[];
+}
 
 export async function leerAlumnoPorDni(academiaId: string, dni: string): Promise<FilaAlumno | undefined> {
   return (await leerAlumnos(academiaId)).find((fila) => fila.dni === dni);
@@ -876,7 +893,7 @@ export async function ocupacionDeClase(
   const { rows } = await ejecutarComo(
     'propietario',
     `SELECT count(*)::int AS n
-       FROM matricula_clases mc JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
+       FROM horarios_con_clase mc JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
       WHERE mc.academia_id = $1::uuid AND mc.clase_id = $2::uuid AND m.anio = $3 AND m.mes = $4
         AND (m.estado = 'VIGENTE' OR (m.estado = 'RESERVADA' AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > $5::timestamptz)))`,
     [academiaId, claseId, mes.anio, mes.mes, ahora],
@@ -897,6 +914,9 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   plan_id: 'uuid',
   matricula_id: 'uuid',
   clase_id: 'uuid',
+  dia_semana: 'smallint',
+  hora_inicio: 'time',
+  agregada_en: 'timestamptz',
   usuario_id: 'uuid',
   registrada_por: 'uuid',
   clave_idempotencia: 'uuid',
@@ -1100,8 +1120,9 @@ export async function filaValida(tabla: Tabla005, padres: Partial<PadresDeFila>)
         creado_en: ahora,
         actualizado_en: ahora,
       };
-    case 'matricula_clases':
-      return { matricula_id: padres.matriculaId, clase_id: padres.claseId };
+    case 'matricula_horarios':
+      // Un día y una hora que no usan las clases por defecto de los escenarios, para no repetir la clave de la fila sembrada.
+      return { matricula_id: padres.matriculaId, dia_semana: 4, hora_inicio: '11:00', nivel: 'BASICO' };
   }
 }
 
@@ -1240,9 +1261,7 @@ export async function sembrarSolicitud(academiaId: string, opciones: OpcionesSem
     creado_en: creada,
     actualizado_en: creada,
   });
-  for (const claseId of opciones.claseIds) {
-    await insertarFila('propietario', 'matricula_clases', academiaId, { matricula_id: matriculaId, clase_id: claseId });
-  }
+  await insertarHorariosDeClases(academiaId, matriculaId, opciones.claseIds);
   if (!reservada) {
     await ejecutarComo(
       'propietario',
@@ -1318,8 +1337,8 @@ export function sqlLlenarClase(
                    false, 120.00, 12, 120.00, $8::estado_matricula, NULL, now(), now()
               FROM a
             RETURNING id)
-          INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-          SELECT $1::uuid, m.id, $9::uuid FROM m`,
+          INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+          SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel FROM m JOIN clases c ON c.academia_id = $1::uuid AND c.id = $9::uuid`,
       parametros: [...comunes, claseId],
     };
   }
@@ -1351,8 +1370,8 @@ export function sqlLlenarClase(
                    12, 0, false, 120.00, 12, 120.00, $8::estado_matricula, $12::timestamptz, now(), now()
               FROM f
             RETURNING id)
-          INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-          SELECT $1::uuid, m.id, $9::uuid FROM m`,
+          INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+          SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel FROM m JOIN clases c ON c.academia_id = $1::uuid AND c.id = $9::uuid`,
     parametros: [...comunes, claseId, codigos, hashes, opciones.reservaVenceEn],
   };
 }

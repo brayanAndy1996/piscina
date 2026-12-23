@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -543,8 +544,9 @@ async function sembrarAlumnosYMatriculas(
               false, 120.00, 12, 120.00, $10::estado_matricula, NULL, now(), now()
          FROM a
        RETURNING id)
-     INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-     SELECT $1::uuid, m.id, c FROM m CROSS JOIN unnest($11::uuid[]) AS c`,
+     INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+     SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel
+       FROM m CROSS JOIN unnest($11::uuid[]) AS x(clase) JOIN clases c ON c.academia_id = $1::uuid AND c.id = x.clase`,
     [
       academiaId,
       opciones.estadoAlumno ?? 'ALUMNO_ACTIVO',
@@ -584,8 +586,9 @@ export async function sembrarMatriculaDelMes(
               false, 120.00, 12, 120.00, $7::estado_matricula, NULL, now(), now()
          FROM unnest($8::uuid[]) AS a
        RETURNING id)
-     INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-     SELECT $1::uuid, m.id, c FROM m CROSS JOIN unnest($9::uuid[]) AS c`,
+     INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+     SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel
+       FROM m CROSS JOIN unnest($9::uuid[]) AS x(clase) JOIN clases c ON c.academia_id = $1::uuid AND c.id = x.clase`,
     [
       academiaId,
       planId,

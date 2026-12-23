@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -24,6 +25,7 @@ import type { Objeto, RespuestaApi } from './inscripciones';
 import { instantaneaDeTodasLasTablas } from './escenario-panel';
 import { ejecutarTransaccion } from './pagos';
 import { rutasRegistradas } from './usuarios';
+import { insertarHorariosDeClases } from './horarios';
 
 export { camposConError, codigoDe, detallesDe, resumen, sinErroresDelServidor } from './escenario-clases-particulares';
 export { DICIEMBRE, ENERO_2027, NOVIEMBRE, OCTUBRE } from './escenario-cierre';
@@ -166,12 +168,7 @@ export async function sembrarMatriculaDeOrigen(
     ],
     { academiaId },
   );
-  await ejecutarComo(
-    'propietario',
-    `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) SELECT $1::uuid, $2::uuid, c FROM unnest($3::uuid[]) AS c`,
-    [academiaId, id, [...claseIds]],
-    { academiaId },
-  );
+  await insertarHorariosDeClases(academiaId, id, claseIds);
   if (estado !== 'VIGENTE') {
     await ejecutarComo(
       'propietario',

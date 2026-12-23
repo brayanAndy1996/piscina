@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { dniInventado } from '../ayudas-caja';
@@ -42,7 +43,7 @@ async function crearClaseEnAlgunDia(
   clase: { nivel: string; horaInicio: string; entrenadorId: string; aforo: number },
 ): Promise<{ id: string; diaSemana: number }> {
   const intentos: string[] = [];
-  for (let diaSemana = 1; diaSemana <= 7; diaSemana += 1) {
+  for (let diaSemana = 1; diaSemana <= 6; diaSemana += 1) {
     const respuesta = await admin.post('/api/clases', { data: { ...clase, diaSemana } });
     if (respuesta.ok()) {
       const { clase: creada } = (await respuesta.json()) as { clase: { id: string } };
