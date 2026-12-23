@@ -1,4 +1,5 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import type { APIRequestContext } from '@playwright/test';
@@ -20,8 +21,8 @@ import { diaDeClase, SQL_COPIAR_HORARIO, SQL_HORARIO_DE_LA_CLASE } from '../util
 // Para las páginas públicas, el ingreso y la plataforma (021d, criterio 159; DT-69) suma: los datos de Yape y de transferencia de la academia (`PATCH /api/configuracion`), una solicitud en
 // cada estado del seguimiento (pendiente, en verificación, rechazada y confirmada, que ya salen de lo anterior; cancelada por la API de recepción y vencida con la reserva movida al pasado
 // por SQL, porque el reloj de la API no se fija), una cuenta recién creada que conserva el cambio de contraseña obligatorio y una academia creada y suspendida por el Superadmin.
-// Para administración y configuración (021e, criterio 204; DT-84) suma, siempre con la sesión del administrador o del entrenador y sin inscripciones públicas nuevas: una clase de aforo 30
-// (para «El aforo es menor que los inscritos»), un cambio de nivel pendiente, un cierre anulado y un usuario inactivo.
+// Para administración y configuración (021e, criterio 204; DT-84) suma, siempre con la sesión del administrador o del entrenador y sin inscripciones públicas nuevas: otra clase
+// a las 11:00, un cambio de nivel pendiente, un cierre anulado y un usuario inactivo.
 // Todo lo que viene por la API es de mejor esfuerzo: si una parte falla se anota en `avisos` y la pantalla se captura igual, sin esos datos.
 
 /** Una llamada a la API que debe responder 2xx; si no, falla con el estado y el cuerpo (para el aviso). */
@@ -63,7 +64,7 @@ interface FormularioInscripcion {
     franjasPermitidas: string[];
     nivelesAplicables: string[];
   }[];
-  clases: { id: string; nivel: string; diaSemana: number; horaInicio: string; cuposRestantes: number }[];
+  horas: { diaSemana: number; horaInicio: string; cuposRestantes: number }[];
   consentimientos: { version: string };
 }
 
@@ -80,20 +81,23 @@ export async function inscribir(
   const plan = formulario.planes[0];
   if (!plan) throw new Error('no hay planes vigentes');
   const nivel = plan.nivelesAplicables[0] ?? 'BASICO';
-  // Las clases del plan: una por día distinto (el plan de las pruebas es de 2 veces por semana), de ese nivel y con cupo.
-  const elegidas: string[] = [];
-  const dias = new Set<number>();
-  for (const clase of formulario.clases) {
-    if (elegidas.length >= plan.vecesPorSemana) break;
-    if (clase.nivel !== nivel || clase.cuposRestantes < 1 || dias.has(clase.diaSemana)) continue;
-    if (!plan.diasPermitidos.includes(clase.diaSemana) || !plan.franjasPermitidas.includes(clase.horaInicio)) continue;
-    dias.add(clase.diaSemana);
-    elegidas.push(clase.id);
-  }
-  if (elegidas.length === 0) throw new Error('no hay clases con cupo para el plan');
+  // El horario (038b): tantos días como veces por semana, todos a la primera hora del plan que tenga lugar en ellos.
+  const horario = plan.franjasPermitidas
+    .map((horaInicio) =>
+      plan.diasPermitidos
+        .filter((diaSemana) =>
+          formulario.horas.some(
+            (h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio && h.cuposRestantes > 0,
+          ),
+        )
+        .slice(0, plan.vecesPorSemana)
+        .map((diaSemana) => ({ diaSemana, horaInicio })),
+    )
+    .find((filas) => filas.length === plan.vecesPorSemana);
+  if (!horario) throw new Error('no hay horas con cupo para el plan');
   const cotizacion = await llamar<{ cotizacion: { monto: string } }>(
     publico.post(`/api/a/${nombreCorto}/inscripcion/cotizacion`, {
-      data: { planId: plan.id, nivel, claseIds: elegidas, mes: formulario.mes },
+      data: { planId: plan.id, nivel, horario, mes: formulario.mes },
     }),
     'cotización',
   );
@@ -116,7 +120,7 @@ export async function inscribir(
         },
         inscripcion: {
           planId: plan.id,
-          claseIds: elegidas,
+          horario,
           mes: formulario.mes,
           montoMostrado: cotizacion.cotizacion.monto,
         },
@@ -610,8 +614,8 @@ export async function sembrarCapturas(
         const matriculaId = matricula.rows[0]?.id;
         if (!matriculaId) throw new Error('la alumna no tiene la mensualidad del mes anterior');
         const clase = await cliente.query<{ id: string }>(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, '12:00', '13:00', $3::uuid, 20) RETURNING id::text AS id`,
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'BASICO', $2, '12:00', '13:00', $3::uuid) RETURNING id::text AS id`,
           [base.academiaId, diaDeClase(diaIsoDe(anioAnterior, mesAnterior, 14)), entrenadorId],
         );
         await cliente.query(
@@ -652,8 +656,8 @@ export async function sembrarCapturas(
         );
         const alumnoId = alumno.rows[0]?.id as string;
         const clase = await cliente.query<{ id: string }>(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid, 20) RETURNING id::text AS id`,
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid) RETURNING id::text AS id`,
           [base.academiaId, (hoyIso % 6) + 1, entrenadorId],
         );
         const matricula = await cliente.query<{ id: string }>(
@@ -696,8 +700,8 @@ export async function sembrarCapturas(
           [base.academiaId, dniDelEntrenador, claveHash],
         );
         await cliente.query(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'INTERMEDIO', $2, $3::time, $4::time, $5::uuid, 20)`,
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'INTERMEDIO', $2, $3::time, $4::time, $5::uuid)`,
           [base.academiaId, diaDeClase(hoyIso), inicio, fin, entrenador.rows[0]?.id],
         );
       });
@@ -846,8 +850,8 @@ export async function sembrarCapturas(
 
     // --- Lo que suma la 021e (criterio 204): administración y configuración ---
     // Todo por la API con la sesión del administrador o del entrenador (recepción y entrenador no gastan el límite de 10 inscripciones públicas por hora y por conexión).
-    // Una clase de aforo 30 (las de las pruebas son de 20, el mínimo): «Editar clase» puede bajar el aforo y abrir «El aforo es menor que los inscritos» (con el 409 simulado en el navegador).
-    await intentar('clase con aforo de 30', async () => {
+    // Una clase de la otra entrenadora, de otro nivel, para que la grilla tenga más de una clase por ver.
+    await intentar('clase de las 11:00', async () => {
       const otraEntrenadoraId = await idDelUsuario(base.otroEntrenador.dni);
       await llamar(
         api.post('/api/clases', {
@@ -856,10 +860,9 @@ export async function sembrarCapturas(
             diaSemana: ((hoyIso + 1) % 6) + 1,
             horaInicio: '11:00',
             entrenadorId: otraEntrenadoraId,
-            aforo: 30,
           },
         }),
-        'crear la clase de 30',
+        'crear la clase de las 11:00',
       );
     });
 

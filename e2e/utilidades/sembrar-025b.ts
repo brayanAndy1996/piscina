@@ -1,4 +1,5 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
@@ -69,8 +70,8 @@ export async function sembrarListaPorClase(): Promise<DatosDeLaVistaPorClase> {
     const id = deHoy.rows[0]?.id;
     if (!entrenadorId || !id) throw new Error('la semilla no trae la clase de hoy de 18:00 a 19:00 del entrenador');
     const otra = await cliente.query<{ id: string }>(
-      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-       VALUES ($1::uuid, 'BASICO', $2, '17:00'::time, '18:00'::time, $3::uuid, 20) RETURNING id::text AS id`,
+      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+       VALUES ($1::uuid, 'BASICO', $2, '17:00'::time, '18:00'::time, $3::uuid) RETURNING id::text AS id`,
       [datos.academiaId, otroDia, entrenadorId],
     );
     const otraId = otra.rows[0]?.id;
