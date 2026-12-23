@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 37; D-43 punto 9, aprobada por Bryan el 22/12/2026): las filas de R11 son días y horas, sin entrenadores.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Objeto } from '../../utilidades/caja';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -175,9 +176,8 @@ describe('R10, R11, R13 y R15 no llevan datos personales sensibles (criterio 9)'
         expect(clavesDe(fila['pago']), 'R10: del pago solo método, estado y monto').toEqual(CLAVES_DE_PAGO_R10);
     }
     const r11 = (await ctx.http.get(rutaDe034b(R11), cookies.admin)).body as Objeto;
-    for (const fila of r11['clases'] as Objeto[]) {
-      expect(clavesDe(fila), 'R11: una clase').toEqual(CLAVES_DE_FILA_R11);
-      expect(clavesDe(fila['entrenador']), 'R11: el entrenador').toEqual(['apellidos', 'nombres']);
+    for (const fila of r11['horas'] as Objeto[]) {
+      expect(clavesDe(fila), 'R11: un día y una hora, sin personas').toEqual(CLAVES_DE_FILA_R11);
     }
     const r13 = (await ctx.http.get(rutaDe034b(R13, undefined, consultaDe034b(R13)), cookies.admin)).body as Objeto;
     for (const fila of r13['excepciones'] as Objeto[]) {

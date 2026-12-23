@@ -159,3 +159,8 @@ export function horarioOrdenado(claseIds: readonly string[]): DiaYHora[] {
     (a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio),
   );
 }
+
+/** Como `ponerCupo`, pero sin fallar antes de la migración de la 038b (para sembrados compartidos con pruebas que no miran el cupo). */
+export async function ponerCupoSiHayTabla(academiaId: string, horaInicio: string, cupo: number | null): Promise<void> {
+  if (await hayTablaDeCupos()) await ponerCupo(academiaId, horaInicio, cupo);
+}

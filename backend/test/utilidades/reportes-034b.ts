@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 30 y 37; D-43 punto 9 y P-1, aprobada por Bryan el 22/12/2026): R11 es «Ocupación por hora» (filas por día y hora, sin clases ni entrenadores) y cuenta también como extras a los afectados de una recuperación de cierre.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type ExcelJS from 'exceljs';
@@ -37,7 +38,6 @@ import {
   AHORA_034,
   type AlumnoModelo,
   CLAVES_DE_CABECERA_034,
-  type ClaseModelo,
   type PersonaModelo,
   porcentajeTexto,
   renombrarUsuario,
@@ -90,7 +90,7 @@ export const PERMISO_DEL_DATO_034B: Readonly<Record<ReporteDe034b, string>> = {
 /** Las hojas del Excel de cada reporte (criterio 32), en orden. */
 export const HOJAS_034B: Readonly<Record<ReporteDe034b, readonly string[]>> = {
   [R10]: ['Clases', 'Por entrenador'],
-  [R11]: ['Clases'],
+  [R11]: [], // 038b: una sola hoja, sin nombre fijado (`comprobarExcelDeR11`).
   [R13]: ['Excepciones', 'Totales'],
   [R15]: ['Cierres', 'Clases afectadas'],
 };
@@ -124,7 +124,7 @@ export function exigirRutasDe034b(app: NestExpressApplication): void {
 }
 
 export const CLAVES_R10 = [...CLAVES_DE_CABECERA_034, 'clases', 'porEntrenador', 'totales'].sort();
-export const CLAVES_R11 = [...CLAVES_DE_CABECERA_034, 'clases', 'totales'].sort();
+export const CLAVES_R11 = [...CLAVES_DE_CABECERA_034, 'horas', 'totales'].sort();
 export const CLAVES_R13 = [...CLAVES_DE_CABECERA_034, 'excepciones', 'totales'].sort();
 export const CLAVES_R15 = [...CLAVES_DE_CABECERA_034, 'cierres', 'totales'].sort();
 export const CLAVES_DE_FILA_R10 = [
@@ -157,17 +157,18 @@ export const CLAVES_DE_TOTALES_R10 = [
   'realizadas',
 ];
 export const CLAVES_DE_FILA_R11 = [
-  'aforo',
-  'clase',
-  'entrenador',
+  'cupo',
+  'diaSemana',
   'extras',
+  'horaFin',
+  'horaInicio',
   'libres',
   'ocupados',
   'pagados',
   'porcentajeOcupacion',
   'reservados',
 ];
-export const CLAVES_DE_TOTALES_R11 = ['aforo', 'clases', 'libres', 'ocupados', 'porcentajeOcupacion'];
+export const CLAVES_DE_TOTALES_R11 = ['cupo', 'horas', 'libres', 'ocupados', 'porcentajeOcupacion'];
 export const CLAVES_DE_FILA_R13 = ['alumno', 'detalle', 'fecha', 'hora', 'motivo', 'registradoPor', 'tipo'];
 export const CLAVES_DE_TOTALES_R13 = ['AJUSTE_MONTO', 'FUERA_HORARIO', 'RECUPERABLE', 'RECUPERACION'];
 export const CLAVES_DE_CIERRE_R15 = [
@@ -218,15 +219,13 @@ export interface ExcepcionModelo {
   detalle?: Objeto;
 }
 
+/** Una fila de R11 (038b, criterio 37): un día y una hora, con el cupo de la hora (`null` = cerrada, solo sale con gente). */
 export interface OcupacionModelo {
   clave: string;
-  claseId: string;
-  nivel: string;
   diaSemana: number;
   horaInicio: string;
   horaFin: string;
-  aforo: number;
-  entrenador: PersonaModelo;
+  cupo: number | null;
   pagados: number;
   reservados: number;
   extras: number;
@@ -329,11 +328,39 @@ async function matriculaEnVerificacion(academiaId: string, alumnoId: string, mat
 }
 
 /** Ordena las clases como la grilla: día, hora de inicio, nivel e id. */
-const ordenDeGrilla = (x: OcupacionModelo, y: OcupacionModelo): number =>
-  x.diaSemana - y.diaSemana ||
-  x.horaInicio.localeCompare(y.horaInicio) ||
-  x.nivel.localeCompare(y.nivel) ||
-  x.claseId.localeCompare(y.claseId);
+/** Las filas de R11: cada hora abierta los seis días, más las cerradas con gente, por día y hora. */
+function horasDeR11(
+  cupos: Readonly<Record<string, number | null>>,
+  gente: readonly { dia: number; hora: string; pagados?: number; reservados?: number; extras?: number }[],
+): OcupacionModelo[] {
+  const filas = new Map<string, OcupacionModelo>();
+  const fila = (dia: number, hora: string): OcupacionModelo => {
+    const clave = `${dia}@${hora}`;
+    const horaFin = `${String(Number(hora.slice(0, 2)) + 1).padStart(2, '0')}:00`;
+    const actual = filas.get(clave) ?? {
+      clave,
+      diaSemana: dia,
+      horaInicio: hora,
+      horaFin,
+      cupo: cupos[hora] ?? null,
+      pagados: 0,
+      reservados: 0,
+      extras: 0,
+    };
+    filas.set(clave, actual);
+    return actual;
+  };
+  for (const [hora, cupo] of Object.entries(cupos)) {
+    if (cupo !== null) for (let dia = 1; dia <= 6; dia++) fila(dia, hora);
+  }
+  for (const g of gente) {
+    const f = fila(g.dia, g.hora);
+    f.pagados += g.pagados ?? 0;
+    f.reservados += g.reservados ?? 0;
+    f.extras += g.extras ?? 0;
+  }
+  return [...filas.values()].sort((a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio));
+}
 
 /**
  * Siembra A y B de modo que cada cifra de R10, R11, R13 y R15 de B sea distinta de cero y de la de A (criterio 5), encima de lo de la 034a (`sembrar034`: «ahora» es el 11/11/2026 a las 10:00 de Lima).
@@ -549,7 +576,6 @@ export async function sembrar034b(e: EscenarioPagos): Promise<Sembrado034b> {
     nivel: 'BASICO',
     dia_semana: 4,
     hora_inicio: '18:00',
-    aforo: 20,
   });
   await llenarClase(e.A.id, c5.id, e.plan.id, 22, { ahora: AHORA_034 });
   const enVerificacionA = await sembrarAlumno(esc, {
@@ -1151,63 +1177,24 @@ export async function sembrar034b(e: EscenarioPagos): Promise<Sembrado034b> {
   cierresA.sort(ordenDeCierres);
   cierresB.sort(ordenDeCierres);
 
-  // ------------------------------------------------------------------------------------------------ La grilla de M (R11)
-  const claseDe = (
-    clave: string,
-    c: { id: string; nivel: string; dia_semana: number; hora_inicio: string; hora_fin: string; aforo: number },
-    entrenador: PersonaModelo,
-    pagados: number,
-    reservados: number,
-    extras: number,
-  ): OcupacionModelo => ({
-    clave,
-    claseId: c.id,
-    nivel: c.nivel,
-    diaSemana: c.dia_semana,
-    horaInicio: c.hora_inicio.slice(0, 5),
-    horaFin: c.hora_fin.slice(0, 5),
-    aforo: c.aforo,
-    entrenador,
-    pagados,
-    reservados,
-    extras,
-  });
-  const claseDeModelo = (
-    clave: string,
-    c: ClaseModelo,
-    entrenador: PersonaModelo,
-    pagados: number,
-    reservados: number,
-    extras: number,
-  ): OcupacionModelo => ({
-    clave,
-    claseId: c.id,
-    nivel: c.nivel,
-    diaSemana: c.diaSemana,
-    horaInicio: c.horaInicio,
-    horaFin: c.horaFin,
-    aforo: c.aforo,
-    entrenador,
-    pagados,
-    reservados,
-    extras,
-  });
-  const ocupacionA = [
-    claseDe('lunes08', e.lunes08, E1, 0, 0, 0),
-    claseDe('lunes17', e.lunes17, E1, 0, 0, 0),
-    claseDe('c1', e.lunes, E1, 4, 2, 0),
-    claseDe('intermedioLunes', e.intermedioLunes, TERESA, 0, 0, 0),
-    claseDeModelo('c3', baseA.clases['c3'] as ClaseModelo, E2, 3, 0, 0),
-    claseDe('c4', e.martes, E1, 0, 0, 0),
-    claseDe('c2', e.miercoles, E1, 5, 0, 2),
-    claseDe('c5', c5, E1, 22, 0, 0),
-    claseDe('viernes', e.viernes, E1, 4, 0, 0),
-  ].sort(ordenDeGrilla);
-  const ocupacionB = [
-    claseDe('b1', e.lunesB, BERNARDO, 3, 0, 1),
-    claseDe('b2', e.miercolesB, BERNARDO, 5, 1, 0),
-    claseDe('viernesB', e.viernesB, BERNARDO, 3, 0, 0),
-  ].sort(ordenDeGrilla);
+  // ------------------------------------------------------------------------------------------------ Las horas de M (R11)
+  // 038b: por día y hora. A (cupo 20 a las 08:00, 17:00 y 18:00; 25 a las 19:00; 10:00 cerrada): c1 (lunes 18:00) con 4 pagados y 2
+  // reservados; c3 (lunes 19:00) con 3; c2 (miércoles 18:00) con 5 pagados y 2 extras de un mismo día; los jueves a las 18:00, 22
+  // pagados (por encima del cupo); el viernes a las 18:00 con 4; y el sábado a las 10:00, cerrada, los 6 afectados de c1 que
+  // recuperan el 21/11 el cierre del 16/11 (P-1: la recuperación de un cierre ocupa cupo).
+  const ocupacionA = horasDeR11(baseA.cupos, [
+    { dia: 1, hora: '18:00', pagados: 4, reservados: 2 },
+    { dia: 1, hora: '19:00', pagados: 3 },
+    { dia: 3, hora: '18:00', pagados: 5, extras: 2 },
+    { dia: 4, hora: '18:00', pagados: 22 },
+    { dia: 5, hora: '18:00', pagados: 4 },
+    { dia: 6, hora: '10:00', extras: 6 },
+  ]);
+  const ocupacionB = horasDeR11(baseB.cupos, [
+    { dia: 1, hora: '18:00', pagados: 3, extras: 1 },
+    { dia: 3, hora: '18:00', pagados: 5, reservados: 1 },
+    { dia: 5, hora: '18:00', pagados: 3 },
+  ]);
 
   // ------------------------------------------------------------------------------------------------ Huellas y secretos
   const huellasDe = (
@@ -1451,64 +1438,62 @@ export function comprobarR10EnCero(cuerpo: Objeto | null, contexto: string): voi
 export function filaDeR11Json(o: OcupacionModelo) {
   const ocupados = o.pagados + o.reservados + o.extras;
   return {
-    clase: { id: o.claseId, nivel: o.nivel, diaSemana: o.diaSemana, horaInicio: o.horaInicio, horaFin: o.horaFin },
-    entrenador: o.entrenador,
-    aforo: o.aforo,
+    diaSemana: o.diaSemana,
+    horaInicio: o.horaInicio,
+    horaFin: o.horaFin,
+    cupo: o.cupo,
     pagados: o.pagados,
     reservados: o.reservados,
     extras: o.extras,
     ocupados,
-    libres: Math.max(0, o.aforo - ocupados),
-    porcentajeOcupacion: porcentajeTexto(ocupados, o.aforo),
+    libres: o.cupo === null ? 0 : Math.max(0, o.cupo - ocupados),
+    porcentajeOcupacion: o.cupo === null ? null : porcentajeTexto(ocupados, o.cupo),
   };
 }
 
+/** Los totales: todas las filas; el porcentaje, con las horas abiertas (sus ocupados sobre su cupo). */
 export function totalesDeR11(lista: readonly OcupacionModelo[]) {
   const filas = lista.map(filaDeR11Json);
-  const aforo = filas.reduce((suma, f) => suma + f.aforo, 0);
-  const ocupados = filas.reduce((suma, f) => suma + f.ocupados, 0);
+  const abiertas = filas.filter((f) => f.cupo !== null);
+  const cupo = abiertas.reduce((suma, f) => suma + (f.cupo as number), 0);
   return {
-    clases: filas.length,
-    aforo,
-    ocupados,
+    horas: filas.length,
+    cupo,
+    ocupados: filas.reduce((suma, f) => suma + f.ocupados, 0),
     libres: filas.reduce((suma, f) => suma + f.libres, 0),
-    porcentajeOcupacion: porcentajeTexto(ocupados, aforo),
+    porcentajeOcupacion:
+      cupo === 0
+        ? null
+        : porcentajeTexto(
+            abiertas.reduce((suma, f) => suma + f.ocupados, 0),
+            cupo,
+          ),
   };
 }
 
-/** R11 contra el modelo: forma exacta, cada clase de la grilla y los totales; `desde` y `hasta` son el mes de hoy. */
+/** R11 contra el modelo: forma exacta, cada día y hora y los totales; `desde` y `hasta` son el mes de hoy. */
 export function comprobarR11(cuerpo: Objeto, m: Academia034b, mes: string, contexto = 'R11'): void {
   expect(clavesDe(cuerpo), `${contexto}: claves`).toEqual(CLAVES_R11);
   expect(cuerpo['reporte'], contexto).toBe('OCUPACION_AFORO');
   expect(cuerpo['desde'], contexto).toBe(mes);
   expect(cuerpo['hasta'], contexto).toBe(mes);
   expect(cuerpo['alcance'], contexto).toBe('TODO');
-  const clases = cuerpo['clases'] as Objeto[];
-  for (const fila of clases) {
-    expect(clavesDe(fila), `${contexto}: claves de una clase`).toEqual(CLAVES_DE_FILA_R11);
-    expect(clavesDe(fila['clase']), `${contexto}: claves de la clase`).toEqual([
-      'diaSemana',
-      'horaFin',
-      'horaInicio',
-      'id',
-      'nivel',
-    ]);
-    expect(clavesDe(fila['entrenador']), `${contexto}: claves del entrenador`).toEqual(['apellidos', 'nombres']);
-  }
-  expect(clases, `${contexto}: clases`).toEqual(m.ocupacion.map(filaDeR11Json));
+  const horas = cuerpo['horas'] as Objeto[];
+  for (const fila of horas) expect(clavesDe(fila), `${contexto}: claves de una hora`).toEqual(CLAVES_DE_FILA_R11);
+  expect(horas, `${contexto}: horas`).toEqual(m.ocupacion.map(filaDeR11Json));
   expect(clavesDe(cuerpo['totales']), `${contexto}: claves de totales`).toEqual(CLAVES_DE_TOTALES_R11);
   expect(cuerpo['totales'], `${contexto}: totales`).toEqual(totalesDeR11(m.ocupacion));
 }
 
-/** R11 de una consulta que no coincide con ninguna clase: sin clases y con los totales en cero. */
+/** R11 de una consulta que no coincide con ninguna hora: sin filas y con los totales en cero. */
 export function comprobarR11EnCero(cuerpo: Objeto | null, contexto: string): void {
   expect(cuerpo, `${contexto}: debe ser un objeto`).not.toBeNull();
   const c = cuerpo as Objeto;
-  expect(c['clases'], `${contexto}: clases`).toEqual([]);
+  expect(c['horas'], `${contexto}: horas`).toEqual([]);
   const t = c['totales'] as Objeto;
-  for (const clave of ['clases', 'aforo', 'ocupados', 'libres'])
+  for (const clave of ['horas', 'cupo', 'ocupados', 'libres'])
     expect(t[clave], `${contexto}: totales.${clave}`).toBe(0);
-  expect(Number(t['porcentajeOcupacion']), `${contexto}: totales.porcentajeOcupacion`).toBe(0);
+  expect(t['porcentajeOcupacion'], `${contexto}: totales.porcentajeOcupacion`).toBeNull();
 }
 
 export function totalesDeR13(lista: readonly ExcepcionModelo[]) {
@@ -1830,60 +1815,39 @@ export function comprobarExcelDeR10(libro: ExcelJS.Workbook, json: Objeto): void
   expect(esNegrita(hojaDeEntrenadores, total as FilaLeida), 'la fila «Total» va en negrita').toBe(true);
 }
 
-/** El Excel de R11 coincide con su JSON: «Clases» (una fila por clase y la fila «Total»), con los porcentajes como número con formato `0.0"%"`. */
+/** El Excel de R11 coincide con su JSON: una hoja con una fila por día y hora y la fila «Total», con los porcentajes como número con formato `0.0"%"`. */
 export function comprobarExcelDeR11(libro: ExcelJS.Workbook, json: Objeto): void {
-  comprobarHojas(libro, HOJAS_034B[R11]);
+  expect(libro.worksheets, 'R11 lleva una sola hoja').toHaveLength(1);
   sinFormulas(libro);
-  const clases = json['clases'] as Objeto[];
-  const hoja = hojaDe(libro, 'Clases');
-  const filas = filasDe(hoja).filter((f) => numerosDe(f).length >= 6 && !esFilaDeTotal(f));
-  expect(filas, 'Clases: una fila por clase, sin filas de más ni de menos').toHaveLength(clases.length);
-  for (const [i, fila] of clases.entries()) {
+  const horas = json['horas'] as Objeto[];
+  const hoja = libro.worksheets[0] as ExcelJS.Worksheet;
+  const filas = filasDe(hoja).filter((f) => numerosDe(f).length >= 5 && !esFilaDeTotal(f));
+  expect(filas, 'una fila por día y hora, sin filas de más ni de menos').toHaveLength(horas.length);
+  for (const [i, fila] of horas.entries()) {
     const leida = filas[i] as FilaLeida;
-    const contexto = `Clases, fila ${i + 1}`;
-    const clase = fila['clase'] as Objeto;
-    const entrenador = fila['entrenador'] as Objeto;
-    expect(
-      contieneNumeros(numerosDe(leida), [
-        Number(fila['aforo']),
-        Number(fila['pagados']),
-        Number(fila['reservados']),
-        Number(fila['extras']),
-        Number(fila['ocupados']),
-        Number(fila['libres']),
-      ]).falta,
-      `${contexto}: cifras que faltan en la fila`,
-    ).toEqual([]);
+    const contexto = `R11, fila ${i + 1}`;
+    const cifras = ['pagados', 'reservados', 'extras', 'ocupados', 'libres'].map((clave) => Number(fila[clave]));
+    if (fila['cupo'] !== null) cifras.push(Number(fila['cupo']));
+    expect(contieneNumeros(numerosDe(leida), cifras).falta, `${contexto}: cifras que faltan en la fila`).toEqual([]);
     expect(porcentajeDeLaFila(leida), `${contexto}: el porcentaje, con el formato 0.0"%"`).toBe(
-      Number(fila['porcentajeOcupacion']),
+      fila['porcentajeOcupacion'] === null ? undefined : Number(fila['porcentajeOcupacion']),
     );
-    filaConTodo(
-      leida,
-      [
-        String(clase['horaInicio']),
-        String(clase['horaFin']),
-        String(clase['nivel']).toLowerCase(),
-        String(entrenador['nombres']),
-        String(entrenador['apellidos']),
-      ],
-      contexto,
-    );
+    filaConTodo(leida, [String(fila['horaInicio'])], contexto);
     sinCodigosCrudos034b(leida, contexto);
   }
   const total = filaDeTotal(hoja);
-  expect(total, 'la fila «Total» de Clases').toBeDefined();
+  expect(total, 'la fila «Total»').toBeDefined();
   const totales = json['totales'] as Objeto;
   expect(
     contieneNumeros(numerosDe(total as FilaLeida), [
-      Number(totales['clases']),
-      Number(totales['aforo']),
+      Number(totales['cupo']),
       Number(totales['ocupados']),
       Number(totales['libres']),
     ]).falta,
-    'el total de Clases',
+    'el total',
   ).toEqual([]);
   expect(porcentajeDeLaFila(total as FilaLeida), 'el porcentaje del total').toBe(
-    Number(totales['porcentajeOcupacion']),
+    totales['porcentajeOcupacion'] === null ? undefined : Number(totales['porcentajeOcupacion']),
   );
   expect(esNegrita(hoja, total as FilaLeida), 'la fila «Total» va en negrita').toBe(true);
 }

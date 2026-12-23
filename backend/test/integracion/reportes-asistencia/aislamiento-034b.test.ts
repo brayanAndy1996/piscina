@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 37; D-43 punto 9, aprobada por Bryan el 22/12/2026): R11 es por día y hora: se filtra por día y hora, y los filtros de clase o entrenador son 400.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Objeto } from '../../utilidades/caja';
@@ -24,6 +25,7 @@ import {
   sembrar034b,
   type Sembrado034b,
   totalesDeR11,
+  filaDeR11Json,
   totalesDeR13,
   totalesDeR15,
 } from '../../utilidades/reportes-034b';
@@ -84,7 +86,7 @@ describe('R10, R11, R13 y R15: cada academia ve solo lo suyo (criterio 5)', () =
       expect(deB.particulares[cifra], `R10 B ${cifra} distinta de A`).not.toBe(deA.particulares[cifra]);
     }
     expect(deB.particulares.montoCobrado).not.toBe(deA.particulares.montoCobrado);
-    for (const cifra of ['clases', 'aforo', 'ocupados', 'libres'] as const) {
+    for (const cifra of ['horas', 'cupo', 'ocupados', 'libres'] as const) {
       expect(deB.ocupacion[cifra], `R11 B ${cifra}`).toBeGreaterThan(0);
       expect(deB.ocupacion[cifra], `R11 B ${cifra} distinta de A`).not.toBe(deA.ocupacion[cifra]);
     }
@@ -115,14 +117,14 @@ describe('R10, R11, R13 y R15: cada academia ve solo lo suyo (criterio 5)', () =
     },
   );
 
-  it('criterio 5: los filtros de R10 (entrenador, estado) y de R11 (clase, nivel, hora) se aplican dentro de la academia: el administrador de B filtra sus propios entrenadores y clases', async () => {
+  it('criterio 5: los filtros de R10 (entrenador, estado) y de R11 (día, hora) se aplican dentro de la academia: el administrador de B filtra sus propios entrenadores y horas', async () => {
     const bernardo = s.B.particulares.find((p) => p.entrenador.nombres === 'Bernardo');
     expect(bernardo, 'premisa: Bernardo tiene clases particulares en B').toBeDefined();
     const idDeBernardo = s.base.B.clases['b1']!.entrenadorId;
 
     const deBernardo = await json(R10, cookies.adminB, `${consultaDe034b(R10)}&entrenadorId=${idDeBernardo}`);
     const pagadas = await json(R10, cookies.adminB, `${consultaDe034b(R10)}&estado=PAGADA`);
-    const claseB1 = await json(R11, cookies.adminB, `claseId=${s.base.B.clases['b1']!.id}`);
+    const lunesDeB = await json(R11, cookies.adminB, 'diaSemana=1');
 
     expect(deBernardo.status, deBernardo.texto.slice(0, 300)).toBe(200);
     expect(
@@ -134,11 +136,10 @@ describe('R10, R11, R13 y R15: cada academia ve solo lo suyo (criterio 5)', () =
       (pagadas.body?.['clases'] as Objeto[]).map((c) => c['estado']),
       'solo las pagadas',
     ).toEqual(s.B.particulares.filter((p) => p.estado === 'PAGADA').map(() => 'PAGADA'));
-    expect(claseB1.status, claseB1.texto.slice(0, 300)).toBe(200);
-    expect(
-      (claseB1.body?.['clases'] as Objeto[]).map((c) => (c['clase'] as Objeto)['id']),
-      'solo la clase b1',
-    ).toEqual([s.base.B.clases['b1']!.id]);
+    expect(lunesDeB.status, lunesDeB.texto.slice(0, 300)).toBe(200);
+    expect(lunesDeB.body?.['horas'], 'solo el lunes de B').toEqual(
+      s.B.ocupacion.filter((o) => o.diaSemana === 1).map(filaDeR11Json),
+    );
   });
 
   it.each(REPORTES_034B)(
@@ -167,8 +168,6 @@ describe('R10, R11, R13 y R15: cada academia ve solo lo suyo (criterio 5)', () =
     const inventado = randomUUID();
     const casos: [ReporteDe034b, string, string][] = [
       [R10, `${consultaDe034b(R10)}&entrenadorId=${entrenadorDeB}`, `${consultaDe034b(R10)}&entrenadorId=${inventado}`],
-      [R11, `entrenadorId=${entrenadorDeB}`, `entrenadorId=${inventado}`],
-      [R11, `claseId=${claseDeB}`, `claseId=${inventado}`],
     ];
 
     for (const [reporte, deB, inexistente] of casos) {
@@ -184,6 +183,14 @@ describe('R10, R11, R13 y R15: cada academia ve solo lo suyo (criterio 5)', () =
       );
       expect(conIdDeB.texto, 'no repite el id de B').not.toContain(entrenadorDeB);
       expect(conIdDeB.texto, 'no repite el id de B').not.toContain(claseDeB);
+    }
+    // R11 ya no filtra por clase ni por entrenador (038b, criterio 37): 400 sin repetir el id de B.
+    for (const consulta of [`claseId=${claseDeB}`, `entrenadorId=${entrenadorDeB}`]) {
+      const respuesta = await json(R11, cookies.admin, consulta);
+
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(400);
+      expect(respuesta.texto).not.toContain(claseDeB);
+      expect(respuesta.texto).not.toContain(entrenadorDeB);
     }
   });
 
