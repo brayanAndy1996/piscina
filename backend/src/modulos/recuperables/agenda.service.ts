@@ -16,7 +16,6 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, leerCierresVigentesDelDia } from '../cierres';
-import { sumarDias } from '../cierres/dominio/calendario';
 import { sinCupoEnHoras } from '../../comun/errores';
 import {
   bloquearClase,
@@ -25,13 +24,7 @@ import {
   leerHoraDeClase,
   marcarClasesNoVigentes,
 } from '../clases';
-import {
-  claveDeDiaYHora,
-  contarMatriculasPorHora,
-  contarReservasDePrioridadPorHora,
-  leerDiasYHorasDeMatriculas,
-  leerExtras,
-} from '../matriculas';
+import { claveDeDiaYHora, leerDiasYHorasDeMatriculas, leerOcupacionDelDia } from '../matriculas';
 import { mesSiguiente } from '../mensualidades/dominio/ventana';
 import {
   claseEnLaOferta,
@@ -202,28 +195,11 @@ export class AgendaService {
     fecha: string,
     ahora: Date,
   ): Promise<Map<string, OcupacionDelDia>> {
-    const enCurso = anioYMesEnLima(ahora);
-    const siguiente = mesSiguiente(enCurso);
-    const mes = mesDeLaFecha(fecha);
-    const esMesSiguiente = mes.anio === siguiente.anio && mes.mes === siguiente.mes;
-    const dia = diaIsoEnLima(fecha);
-    // Las reservas se leen antes que la ocupación: si alguien renueva entre las lecturas, se cuenta dos veces y nunca ninguna.
-    const reservas = esMesSiguiente
-      ? await contarReservasDePrioridadPorHora(tx, horas, enCurso, ahora)
-      : new Map<string, number>();
-    const matriculas = await contarMatriculasPorHora(tx, horas, mes, ahora);
-    const extras = await leerExtras(tx, horas, fecha, sumarDias(fecha, 1), ahora);
+    // Matrículas, extras y reservas salen de una sola sentencia (criterio 30 b).
+    const { esMesSiguiente } = vacia(fecha, ahora);
+    const lugares = await leerOcupacionDelDia(tx, horas, fecha, ahora);
     const resultado = new Map<string, OcupacionDelDia>();
-    for (const hora of horas) {
-      const clave = claveDeDiaYHora(dia, hora);
-      const delDia = matriculas.get(clave);
-      resultado.set(hora, {
-        matriculas: (delDia?.pagados ?? 0) + (delDia?.reservados ?? 0),
-        extras: extras.find((fila) => fila.horaInicio === hora)?.extras ?? 0,
-        reservas: reservas.get(clave) ?? 0,
-        esMesSiguiente,
-      });
-    }
+    for (const [hora, lugar] of lugares) resultado.set(hora, { ...lugar, esMesSiguiente });
     return resultado;
   }
 

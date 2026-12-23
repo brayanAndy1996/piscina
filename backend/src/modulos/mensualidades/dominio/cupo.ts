@@ -13,9 +13,9 @@
 export interface EntradaDelCupo {
   /** El cupo de la hora (0 si está cerrada). */
   readonly cupo: number;
-  /** La ocupación del día y la hora en el mes pedido (`contarOcupacionPorHora`). */
+  /** La ocupación del día y la hora en el mes pedido (`leerOcupacionDeUnMes`). */
   readonly ocupacion: number;
-  /** Los titulares de prioridad del día y la hora (`contarReservasDePrioridadPorHora`); solo cuentan para el mes siguiente. */
+  /** Los titulares de prioridad del día y la hora (las `reservas` de `leerOcupacionDeUnMes`); solo cuentan para el mes siguiente. */
   readonly reservas: number;
   /** ¿El alumno es titular de prioridad en ese día y hora? Solo suma para el mes siguiente. */
   readonly esTitular: boolean;

@@ -4,7 +4,7 @@ import { sumarDias } from '../cierres/dominio/calendario';
 import { recuperacionEsDelAlumnoSql } from '../cierres/recuperacion-del-alumno';
 import { cupoLibre } from '../mensualidades/dominio/cupo';
 import { mesSiguiente } from '../mensualidades/dominio/ventana';
-import { ocupaCupo, ocupaCupoEnElMes } from './ocupacion';
+import { ocupaCupo } from './ocupacion';
 
 /**
  * La ocupación por **día y hora** (spec 038b, criterios 21, 22 y 35 a 39; D-43 punto 9, D-06, P-1). El cupo es de toda la piscina en esa hora: cuentan las matrículas de cualquier nivel y plan, tengan o no
@@ -17,6 +17,8 @@ import { ocupaCupo, ocupaCupoEnElMes } from './ocupacion';
  *
  * Las clases particulares no cuentan. La ocupación de (día d, hora h) en el mes X es el número de matrículas que ocupan de X con ese día y hora, más el mayor número de extras de un mismo día de X que cae
  * en d, desde hoy de Lima. Sin Nest y sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo`, en una sola llamada.
+ *
+ * Matrículas, reservas y extras se leen siempre en **una sola sentencia** (`leerLugares`, criterio 30 b): quien pasa de una cuenta a otra en ese instante (se rechaza su pago, renueva) no queda fuera de todas.
  */
 
 /** Un día (1 lunes a 6 sábado) y una hora de inicio `HH:MM`. */
@@ -34,6 +36,8 @@ export interface OcupacionDeDiaYHora {
   readonly extras: number;
   /** Los extras del día con más sin contar las recuperaciones de cierre: lo que le ocupa a un titular que renueva su propio día y hora (criterio 30 b). */
   readonly extrasSinCierres: number;
+  /** Los titulares de prioridad del día y la hora (D-06), que no son ocupación; 0 si el mes no es M+1. */
+  readonly reservas: number;
 }
 
 export const ocupadosDe = (ocupacion: OcupacionDeDiaYHora | undefined): number =>
@@ -56,26 +60,6 @@ function enLasHoras(columna: Fragmento, horas: readonly string[] | null): Fragme
   return horas === null ? vacio : sql`AND ${columna} = ANY(${[...horas]}::time(0)[])`;
 }
 
-/** Las matrículas que ocupan cupo del mes, por día y hora: pagadas y reservadas. `horas` `null` = todas. */
-export async function contarMatriculasPorHora(
-  tx: TransaccionAcademia,
-  horas: readonly string[] | null,
-  mes: Mes,
-  ahora: Date,
-): Promise<Map<string, { pagados: number; reservados: number }>> {
-  const filas = await tx.cliente.$queryRaw<{ dia: number; hora: string; pagados: number; reservados: number }[]>`
-    SELECT h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora,
-           (count(*) FILTER (WHERE m.estado = 'VIGENTE'::estado_matricula))::int AS pagados,
-           (count(*) FILTER (WHERE m.estado = 'RESERVADA'::estado_matricula))::int AS reservados
-      FROM matricula_horarios h
-      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-     WHERE h.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`h.hora_inicio`, horas)} AND ${ocupaCupoEnElMes(mes, ahora)}
-     GROUP BY h.dia_semana, h.hora_inicio`;
-  return new Map(
-    filas.map((fila) => [claveDeDiaYHora(fila.dia, fila.hora), { pagados: fila.pagados, reservados: fila.reservados }]),
-  );
-}
-
 /** Los extras de un día concreto a una hora. */
 export interface ExtrasDeUnDia {
   readonly fecha: string;
@@ -94,12 +78,10 @@ export interface RecuperacionSimulada {
   readonly horaInicio: string;
 }
 
-export interface OpcionesDeExtras {
+export interface CambioDeRecuperacion {
   /** La recuperación que se está cambiando: sus afectados no cuentan. */
   readonly excluirRecuperacionId?: string | null;
   readonly simulada?: RecuperacionSimulada | null;
-  /** `false` si quien llama no suma las reservas de M+1 (los «inscritos»): un afectado que además es reserva de esa hora se cuenta entonces aquí. */
-  readonly conReservas?: boolean;
 }
 
 /**
@@ -119,9 +101,9 @@ function extrasSql(
   desde: string,
   hasta: string | null,
   ahora: Date,
-  opciones: OpcionesDeExtras,
+  opciones: CambioDeRecuperacion & { readonly conReservas: boolean },
 ): Fragmento {
-  const { excluirRecuperacionId = null, simulada = null, conReservas = true } = opciones;
+  const { excluirRecuperacionId = null, simulada = null, conReservas } = opciones;
   const enCurso = anioYMesEnLima(ahora);
   const siguiente = mesSiguiente(enCurso);
   const enElRango = (fecha: Fragmento): Fragmento =>
@@ -184,90 +166,200 @@ function extrasSql(
        AND ${enElRango(sql`s.fecha`)} ${enLasHoras(sql`s.hora_inicio`, horas)}`;
 }
 
-/** Los extras de `extrasSql` por fecha y hora, contando cada alumno una vez. */
-export async function leerExtras(
-  tx: TransaccionAcademia,
-  horas: readonly string[] | null,
-  desde: string,
-  hasta: string | null,
-  ahora: Date,
-  opciones: OpcionesDeExtras = {},
-): Promise<ExtrasDeUnDia[]> {
-  const filas = await tx.cliente.$queryRaw<
-    { fecha: string; dia: number; hora: string; extras: number; sin_cierres: number }[]
-  >`
-    SELECT to_char(x.fecha, 'YYYY-MM-DD') AS fecha, EXTRACT(ISODOW FROM x.fecha)::int AS dia, to_char(x.hora_inicio, 'HH24:MI') AS hora,
-           count(DISTINCT x.alumno_id)::int AS extras, (count(DISTINCT x.alumno_id) FILTER (WHERE NOT x.de_cierre))::int AS sin_cierres
-      FROM (${extrasSql(tx, horas, desde, hasta, ahora, opciones)}) AS x
-     GROUP BY x.fecha, x.hora_inicio`;
-  return filas.map((fila) => ({
-    fecha: fila.fecha,
-    diaSemana: fila.dia,
-    horaInicio: fila.hora,
-    extras: fila.extras,
-    extrasSinCierres: fila.sin_cierres,
-  }));
+interface PedidoDeLugares extends CambioDeRecuperacion {
+  /** `null` = todas las horas. */
+  readonly horas: readonly string[] | null;
+  /** Qué matrículas (`m`) se cuentan. */
+  readonly meses: Fragmento;
+  /** Los extras, de `desde` (incluida) a `hasta` (excluida; `null` = sin tope). */
+  readonly desde: string;
+  readonly hasta: string | null;
+  /** Suma las reservas de prioridad de M+1 (y entonces un afectado que además es reserva de esa hora no se repite como extra). */
+  readonly conReservas: boolean;
+  /** Pide también los días y horas que, entre `desde` y `hasta`, reciben la recuperación de un cierre de ese mes. */
+  readonly cierresDelMes?: Mes | null;
 }
 
-/** La ocupación de cada (día, hora) del mes `mes`: matrículas más el mayor número de extras de un mismo día de ese mes que cae en ese día de la semana, desde hoy de Lima. `horas` `null` = todas. */
-export async function contarOcupacionPorHora(
+interface Lugares {
+  readonly matriculas: readonly { mes: string; clave: string; hora: string; pagados: number; reservados: number }[];
+  readonly reservas: ReadonlyMap<string, number>;
+  readonly extras: readonly ExtrasDeUnDia[];
+  readonly conRecuperacionDeCierre: ReadonlySet<string>;
+}
+
+/** La única lectura de la ocupación: matrículas, reservas, extras y horas que reciben una recuperación, en **una sola sentencia** (la misma foto de la base para todo). */
+async function leerLugares(tx: TransaccionAcademia, pedido: PedidoDeLugares, ahora: Date): Promise<Lugares> {
+  const { horas, desde, hasta, conReservas, cierresDelMes = null } = pedido;
+  const enCurso = anioYMesEnLima(ahora);
+  const filas = await tx.cliente.$queryRaw<
+    { tipo: 'M' | 'R' | 'E' | 'C'; fecha: string | null; dia: number; hora: string; n: number; otro: number }[]
+  >`
+    SELECT 'M' AS tipo, m.anio::text || '-' || lpad(m.mes::text, 2, '0') AS fecha, h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora,
+           (count(*) FILTER (WHERE m.estado = 'VIGENTE'::estado_matricula))::int AS n, (count(*) FILTER (WHERE m.estado = 'RESERVADA'::estado_matricula))::int AS otro
+      FROM matricula_horarios h
+      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+     WHERE h.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`h.hora_inicio`, horas)} AND ${pedido.meses} AND ${ocupaCupo(ahora)}
+     GROUP BY m.anio, m.mes, h.dia_semana, h.hora_inicio
+    UNION ALL
+    SELECT 'R', NULL, h.dia_semana::int, to_char(h.hora_inicio, 'HH24:MI'), count(DISTINCT m.alumno_id)::int, 0
+      FROM matricula_horarios h
+      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+      JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
+     WHERE ${conReservas}::boolean AND h.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`h.hora_inicio`, horas)} AND ${esTitularSinRenovarSql(enCurso, ahora)}
+     GROUP BY h.dia_semana, h.hora_inicio
+    UNION ALL
+    SELECT 'E', to_char(x.fecha, 'YYYY-MM-DD'), EXTRACT(ISODOW FROM x.fecha)::int, to_char(x.hora_inicio, 'HH24:MI'),
+           count(DISTINCT x.alumno_id)::int, (count(DISTINCT x.alumno_id) FILTER (WHERE NOT x.de_cierre))::int
+      FROM (${extrasSql(tx, horas, desde, hasta, ahora, pedido)}) AS x
+     GROUP BY x.fecha, x.hora_inicio
+    UNION ALL
+    SELECT 'C', NULL, EXTRACT(ISODOW FROM r.fecha)::int, to_char(r.hora_inicio, 'HH24:MI'), 0, 0
+      FROM recuperaciones_cierre r
+      JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
+     WHERE ${cierresDelMes !== null}::boolean AND r.academia_id = ${tx.academiaId}::uuid AND r.vigente ${enLasHoras(sql`r.hora_inicio`, horas)}
+       AND r.fecha >= ${desde}::date AND (${hasta}::date IS NULL OR r.fecha < ${hasta}::date)
+       AND EXTRACT(YEAR FROM z.fecha)::int = ${cierresDelMes?.anio ?? 0}::int AND EXTRACT(MONTH FROM z.fecha)::int = ${cierresDelMes?.mes ?? 0}::int
+     GROUP BY r.fecha, r.hora_inicio`;
+
+  const matriculas: { mes: string; clave: string; hora: string; pagados: number; reservados: number }[] = [];
+  const reservas = new Map<string, number>();
+  const extras: ExtrasDeUnDia[] = [];
+  const conRecuperacionDeCierre = new Set<string>();
+  for (const fila of filas) {
+    const clave = claveDeDiaYHora(fila.dia, fila.hora);
+    if (fila.tipo === 'M') {
+      matriculas.push({ mes: fila.fecha ?? '', clave, hora: fila.hora, pagados: fila.n, reservados: fila.otro });
+    } else if (fila.tipo === 'R') {
+      reservas.set(clave, fila.n);
+    } else if (fila.tipo === 'C') {
+      conRecuperacionDeCierre.add(clave);
+    } else {
+      extras.push({
+        fecha: fila.fecha ?? '',
+        diaSemana: fila.dia,
+        horaInicio: fila.hora,
+        extras: fila.n,
+        extrasSinCierres: fila.otro,
+      });
+    }
+  }
+  return { matriculas, reservas, extras, conRecuperacionDeCierre };
+}
+
+export interface OcupacionDeUnMes {
+  /** La ocupación y las reservas de cada día y hora (`día@HH:MM`). */
+  readonly ocupacion: ReadonlyMap<string, OcupacionDeDiaYHora>;
+  /** Con `conCierresDelMes`: los días y horas que reciben, en ese mes y desde hoy, la recuperación de un cierre de ese mes (criterio 30 b). */
+  readonly conRecuperacionDeCierre: ReadonlySet<string>;
+}
+
+/**
+ * La ocupación de cada (día, hora) del mes `mes`: matrículas más el mayor número de extras de un mismo día de ese mes que cae en ese día de la semana, desde hoy de Lima; y, si `mes` es M+1, sus reservas.
+ * Todo en una sola sentencia. `horas` `null` = todas.
+ */
+export async function leerOcupacionDeUnMes(
   tx: TransaccionAcademia,
   horas: readonly string[] | null,
   mes: Mes,
   ahora: Date,
-): Promise<Map<string, OcupacionDeDiaYHora>> {
-  const matriculas = await contarMatriculasPorHora(tx, horas, mes, ahora);
+  opciones: { readonly conCierresDelMes?: boolean } = {},
+): Promise<OcupacionDeUnMes> {
   const hoy = hoyEnLima(ahora);
   const inicio = primerDia(mes);
-  const extras = await leerExtras(tx, horas, hoy > inicio ? hoy : inicio, primerDia(mesSiguiente(mes)), ahora);
+  const siguiente = mesSiguiente(anioYMesEnLima(ahora));
+  const lugares = await leerLugares(
+    tx,
+    {
+      horas,
+      meses: sql`m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint`,
+      desde: hoy > inicio ? hoy : inicio,
+      hasta: primerDia(mesSiguiente(mes)),
+      conReservas: mes.anio === siguiente.anio && mes.mes === siguiente.mes,
+      cierresDelMes: opciones.conCierresDelMes === true ? mes : null,
+    },
+    ahora,
+  );
   const mayores = new Map<string, number>();
   const mayoresSinCierres = new Map<string, number>();
-  for (const fila of extras) {
+  for (const fila of lugares.extras) {
     const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
     mayores.set(clave, Math.max(mayores.get(clave) ?? 0, fila.extras));
     mayoresSinCierres.set(clave, Math.max(mayoresSinCierres.get(clave) ?? 0, fila.extrasSinCierres));
   }
+  const matriculas = new Map(lugares.matriculas.map((fila) => [fila.clave, fila]));
   const ocupacion = new Map<string, OcupacionDeDiaYHora>();
-  for (const clave of new Set([...matriculas.keys(), ...mayores.keys()])) {
+  for (const clave of new Set([...matriculas.keys(), ...mayores.keys(), ...lugares.reservas.keys()])) {
     ocupacion.set(clave, {
       pagados: matriculas.get(clave)?.pagados ?? 0,
       reservados: matriculas.get(clave)?.reservados ?? 0,
       extras: mayores.get(clave) ?? 0,
       extrasSinCierres: mayoresSinCierres.get(clave) ?? 0,
+      reservas: lugares.reservas.get(clave) ?? 0,
     });
   }
-  return ocupacion;
+  return { ocupacion, conRecuperacionDeCierre: lugares.conRecuperacionDeCierre };
+}
+
+/** Lo que ocupa cada hora un día concreto. */
+export interface LugaresDelDia {
+  readonly matriculas: number;
+  readonly extras: number;
+  /** Las reservas de prioridad de ese día de la semana y esa hora; 0 si el día no es de M+1. */
+  readonly reservas: number;
 }
 
 /**
- * La ocupación del día `fecha` a la hora `horaInicio` (definición «Ocupación del día D a la hora h»): las matrículas que ocupan del mes de `fecha` con (su día de la semana, la hora), más los extras de ese
- * día. Con `sumarReservas` y `fecha` en M+1, también las reservas de prioridad de ese día y hora (criterio 30). Se lee en **una sola sentencia**: nadie que renueve o cambie a la vez, y deje de ser
- * reserva o pase de titular pendiente a matriculado, puede quedar fuera de la cuenta entre dos lecturas.
+ * La ocupación del día `fecha` a cada una de las `horas` (definición «Ocupación del día D a la hora h»): las matrículas que ocupan del mes de `fecha` con (su día de la semana, la hora), los extras de ese día
+ * y, si `fecha` es de M+1, las reservas de prioridad. En una sola sentencia.
  */
+export async function leerOcupacionDelDia(
+  tx: TransaccionAcademia,
+  horas: readonly string[],
+  fecha: string,
+  ahora: Date,
+  cambio: CambioDeRecuperacion = {},
+): Promise<Map<string, LugaresDelDia>> {
+  const [anio = 0, mes = 0] = fecha.split('-').map(Number);
+  const dia = diaDeLaSemana(fecha);
+  const siguiente = mesSiguiente(anioYMesEnLima(ahora));
+  const lugares = await leerLugares(
+    tx,
+    {
+      ...cambio,
+      horas,
+      meses: sql`m.anio = ${anio}::smallint AND m.mes = ${mes}::smallint`,
+      desde: fecha,
+      hasta: sumarDias(fecha, 1),
+      conReservas: anio === siguiente.anio && mes === siguiente.mes,
+    },
+    ahora,
+  );
+  return new Map(
+    horas.map((hora) => {
+      const clave = claveDeDiaYHora(dia, hora);
+      const matriculas = lugares.matriculas.find((fila) => fila.clave === clave);
+      return [
+        hora,
+        {
+          matriculas: (matriculas?.pagados ?? 0) + (matriculas?.reservados ?? 0),
+          extras: lugares.extras.find((fila) => fila.horaInicio === hora)?.extras ?? 0,
+          reservas: lugares.reservas.get(clave) ?? 0,
+        },
+      ];
+    }),
+  );
+}
+
+/** Todo lo que toma lugar el día `fecha` a la hora `horaInicio`: `leerOcupacionDelDia` de una sola hora, sumado (con las reservas si el día es de M+1). */
 export async function contarOcupacionDeLaHoraElDia(
   tx: TransaccionAcademia,
   horaInicio: string,
   fecha: string,
   ahora: Date,
-  opciones: Omit<OpcionesDeExtras, 'conReservas'> & { readonly sumarReservas?: boolean } = {},
+  cambio: CambioDeRecuperacion = {},
 ): Promise<number> {
-  const [anio = 0, mes = 0] = fecha.split('-').map(Number);
-  const dia = diaDeLaSemana(fecha);
-  const enCurso = anioYMesEnLima(ahora);
-  const siguiente = mesSiguiente(enCurso);
-  const conReservas = opciones.sumarReservas === true && anio === siguiente.anio && mes === siguiente.mes;
-  const delBloque = sql`h.academia_id = ${tx.academiaId}::uuid AND h.dia_semana = ${dia}::smallint AND h.hora_inicio = ${horaInicio}::time(0)`;
-  const extras = extrasSql(tx, [horaInicio], fecha, sumarDias(fecha, 1), ahora, opciones);
-  const filas = await tx.cliente.$queryRaw<{ n: number }[]>`
-    SELECT ((SELECT count(*) FROM matricula_horarios h
-               JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-              WHERE ${delBloque} AND ${ocupaCupoEnElMes({ anio, mes }, ahora)})
-          + (SELECT count(DISTINCT x.alumno_id) FROM (${extras}) AS x)
-          + (SELECT count(DISTINCT m.alumno_id) FROM matricula_horarios h
-               JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-               JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-              WHERE ${conReservas}::boolean AND ${delBloque} AND ${esTitularSinRenovarSql(enCurso, ahora)}))::int AS n`;
-  return filas[0]?.n ?? 0;
+  const lugares = (await leerOcupacionDelDia(tx, [horaInicio], fecha, ahora, cambio)).get(horaInicio);
+  return lugares === undefined ? 0 : lugares.matriculas + lugares.extras + lugares.reservas;
 }
 
 /** El día de la semana ISO (1 lunes … 7 domingo) de una fecha `AAAA-MM-DD`, sin zona. */
@@ -294,24 +386,6 @@ function esTitularSinRenovarSql(mesEnCurso: Mes, ahora: Date): Fragmento {
                          AND (s.reserva_vence_en IS NULL OR s.reserva_vence_en > ${ahora}::timestamptz))))`;
 }
 
-/** Los titulares de prioridad por (día, hora) (D-06, por día y hora desde la 038b), sin importar el nivel, el plan ni si hay clase. */
-export async function contarReservasDePrioridadPorHora(
-  tx: TransaccionAcademia,
-  horas: readonly string[] | null,
-  mesEnCurso: Mes,
-  ahora: Date,
-): Promise<Map<string, number>> {
-  const filas = await tx.cliente.$queryRaw<{ dia: number; hora: string; n: number }[]>`
-    SELECT h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora, count(DISTINCT m.alumno_id)::int AS n
-      FROM matricula_horarios h
-      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-      JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-     WHERE h.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`h.hora_inicio`, horas)}
-       AND ${esTitularSinRenovarSql(mesEnCurso, ahora)}
-     GROUP BY h.dia_semana, h.hora_inicio`;
-  return new Map(filas.map((fila) => [claveDeDiaYHora(fila.dia, fila.hora), fila.n]));
-}
-
 /**
  * El cupo libre de cada (día, hora) del `horario` para una **inscripción nueva** (010d, DT-8; D-06): quien se inscribe nunca es titular de prioridad, así que para M+1 restan las reservas. El menor entre
  * los `meses` pedidos (una lista para que la 039 no cambie la forma). `cupos` son los de esas horas (leídos con `bloquearHorasParaCupo` al escribir, sin bloqueo en el formulario); una hora sin cupo da 0 o
@@ -329,21 +403,16 @@ export async function cuposParaInscripcionNueva(
   const libres = new Map<string, number>();
   if (entrada.horario.length === 0) return libres;
   const horas = [...new Set(entrada.horario.map((fila) => fila.horaInicio))];
-  const enCurso = anioYMesEnLima(ahora);
-  const siguiente = mesSiguiente(enCurso);
+  const siguiente = mesSiguiente(anioYMesEnLima(ahora));
   for (const mes of entrada.meses) {
     const esMesSiguiente = mes.anio === siguiente.anio && mes.mes === siguiente.mes;
-    // Las reservas se leen antes que la ocupación: si alguien renueva entre las dos lecturas, se cuenta dos veces y nunca ninguna.
-    const reservas = esMesSiguiente
-      ? await contarReservasDePrioridadPorHora(tx, horas, enCurso, ahora)
-      : new Map<string, number>();
-    const ocupacion = await contarOcupacionPorHora(tx, horas, mes, ahora);
+    const { ocupacion } = await leerOcupacionDeUnMes(tx, horas, mes, ahora);
     for (const fila of entrada.horario) {
       const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
       const libre = cupoLibre({
         cupo: entrada.cupos.get(fila.horaInicio) ?? 0,
         ocupacion: ocupadosDe(ocupacion.get(clave)),
-        reservas: reservas.get(clave) ?? 0,
+        reservas: ocupacion.get(clave)?.reservas ?? 0,
         esTitular: false,
         esMesSiguiente,
       });
@@ -363,20 +432,24 @@ export async function contarInscritosPorHora(
   ahora: Date,
 ): Promise<Map<string, number>> {
   const enCurso = anioYMesEnLima(ahora);
-  const matriculas = await tx.cliente.$queryRaw<{ mes: string; dia: number; hora: string; n: number }[]>`
-    SELECT m.anio::text || '-' || lpad(m.mes::text, 2, '0') AS mes, h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora, count(*)::int AS n
-      FROM matricula_horarios h
-      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-     WHERE h.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`h.hora_inicio`, horas)}
-       AND (m.anio::int, m.mes::int) >= (${enCurso.anio}::int, ${enCurso.mes}::int) AND ${ocupaCupo(ahora)}
-     GROUP BY m.anio, m.mes, h.dia_semana, h.hora_inicio`;
+  const lugares = await leerLugares(
+    tx,
+    {
+      horas,
+      meses: sql`(m.anio::int, m.mes::int) >= (${enCurso.anio}::int, ${enCurso.mes}::int)`,
+      desde: hoyEnLima(ahora),
+      hasta: null,
+      conReservas: false,
+    },
+    ahora,
+  );
   const porMesDiaYHora = new Map<string, { hora: string; n: number }>();
-  for (const fila of matriculas) {
-    porMesDiaYHora.set(`${fila.mes}|${fila.dia}|${fila.hora}`, { hora: fila.hora, n: fila.n });
+  for (const fila of lugares.matriculas) {
+    porMesDiaYHora.set(`${fila.mes}|${fila.clave}`, { hora: fila.hora, n: fila.pagados + fila.reservados });
   }
   const mayores = new Map<string, { hora: string; n: number }>();
-  for (const fila of await leerExtras(tx, horas, hoyEnLima(ahora), null, ahora, { conReservas: false })) {
-    const llave = `${fila.fecha.slice(0, 7)}|${fila.diaSemana}|${fila.horaInicio}`;
+  for (const fila of lugares.extras) {
+    const llave = `${fila.fecha.slice(0, 7)}|${claveDeDiaYHora(fila.diaSemana, fila.horaInicio)}`;
     mayores.set(llave, { hora: fila.horaInicio, n: Math.max(mayores.get(llave)?.n ?? 0, fila.extras) });
   }
   for (const [llave, { hora, n }] of mayores) {
