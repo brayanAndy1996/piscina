@@ -19,6 +19,7 @@ export {
   contarOcupacionDelDia,
   contarReservasDePrioridad,
   leerMatriculasQueOcupan,
+  leerMatriculasQueOcupanElBloque,
   mesesConOcupacion,
   type MatriculaQueOcupa,
 } from './ocupacion';

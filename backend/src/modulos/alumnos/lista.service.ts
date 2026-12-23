@@ -12,7 +12,7 @@ import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { leerMatriculasQueOcupan } from '../matriculas';
+import { leerMatriculasQueOcupan, leerMatriculasQueOcupanElBloque } from '../matriculas';
 import { elegirMensualidades } from '../mensualidades/dominio/mensualidad-elegida';
 import { mesAnterior, mesSiguiente } from '../mensualidades/dominio/ventana';
 import { agruparPorMes, claveDelMes, leerMensualidadesParaEstado } from '../mensualidades/lectura-de-estado';
@@ -87,7 +87,18 @@ export class ListaDeAlumnosService {
               FROM clases
              WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseId}::uuid`;
           clase = clases[0] ?? null;
-          const ocupan = clase === null ? [] : await leerMatriculasQueOcupan(tx, [clase.id], mesPedido, ahora);
+          // Una clase inactiva ya no tiene filas unidas en la vista: se buscan las de su nivel, día y hora (038a, DT-13).
+          const ocupan =
+            clase === null
+              ? []
+              : clase.activo
+                ? await leerMatriculasQueOcupan(tx, [clase.id], mesPedido, ahora)
+                : await leerMatriculasQueOcupanElBloque(
+                    tx,
+                    { nivel: clase.nivel, diaSemana: clase.dia_semana, horaInicio: clase.hora_inicio },
+                    mesPedido,
+                    ahora,
+                  );
           pendientes = new Set(
             ocupan.filter((matricula) => matricula.reservada).map((matricula) => matricula.alumnoId),
           );

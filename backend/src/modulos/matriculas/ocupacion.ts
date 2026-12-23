@@ -75,10 +75,36 @@ function matriculasQueOcupan(
       FROM horarios_con_clase mc
       JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
      WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.clase_id = ANY(${[...ids]}::uuid[])
-       AND m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint
+       AND ${ocupaCupoEnElMes(mes, ahora)}`;
+}
+
+/** La matrícula `m` es del mes `mes` y ocupa cupo con «ahora»: `VIGENTE`, o `RESERVADA` sin vencer. */
+function ocupaCupoEnElMes(mes: { anio: number; mes: number }, ahora: Date): Fragmento {
+  return sql`m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint
        AND (m.estado = 'VIGENTE'::estado_matricula
             OR (m.estado = 'RESERVADA'::estado_matricula
                 AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))`;
+}
+
+/**
+ * Las personas con una matrícula que ocupa cupo en el mes `mes` y un horario de ese nivel, día y hora, tengan clase o no (038a, DT-13): la lista por clase de una clase **inactiva**, a la que la
+ * vista ya no une ninguna fila. Una fila por persona, como `leerMatriculasQueOcupan`.
+ */
+export async function leerMatriculasQueOcupanElBloque(
+  tx: TransaccionAcademia,
+  bloque: { nivel: string; diaSemana: number; horaInicio: string },
+  mes: { anio: number; mes: number },
+  ahora: Date,
+): Promise<{ alumnoId: string; reservada: boolean }[]> {
+  const filas = await tx.cliente.$queryRaw<{ alumno_id: string; reservada: boolean }[]>`
+    SELECT m.alumno_id::text AS alumno_id, (m.estado = 'RESERVADA'::estado_matricula) AS reservada
+      FROM matricula_horarios h
+      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+     WHERE h.academia_id = ${tx.academiaId}::uuid AND h.nivel = ${bloque.nivel}::nivel_natacion
+       AND h.dia_semana = ${bloque.diaSemana}::smallint AND h.hora_inicio = ${bloque.horaInicio}::time(0)
+       AND ${ocupaCupoEnElMes(mes, ahora)}
+     ORDER BY m.alumno_id`;
+  return filas.map((fila) => ({ alumnoId: fila.alumno_id, reservada: fila.reservada }));
 }
 
 /**

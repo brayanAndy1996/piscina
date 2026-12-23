@@ -60,18 +60,29 @@ function sumar(destino: Cifras, parte: Cifras): void {
   destino.faltas += parte.faltas;
 }
 
-const claseDe = (sesion: SesionLeida): ClaseDeReporte => ({
-  id: sesion.claseId,
+/** Una sesión de una clase (no de un horario sin clase): tiene id, aforo y entrenador. */
+type SesionConClase = SesionLeida & {
+  readonly claseId: string;
+  readonly aforo: number;
+  readonly entrenadorNombres: string;
+  readonly entrenadorApellidos: string;
+};
+
+const esConClase = (sesion: SesionLeida): sesion is SesionConClase => sesion.claseId !== null;
+
+const horarioDe = (sesion: SesionLeida) => ({
   nivel: sesion.nivel,
   diaSemana: sesion.diaSemana,
   horaInicio: sesion.claseHoraInicio,
   horaFin: sesion.claseHoraFin,
 });
 
+const claseDe = (sesion: SesionConClase): ClaseDeReporte => ({ id: sesion.claseId, ...horarioDe(sesion) });
+
 const ORDEN_DE_NIVEL: ReadonlyMap<string, number> = new Map(NIVELES.map((nivel, indice) => [nivel, indice]));
 
 /** El orden de la grilla (día, hora, nivel e id de la clase). */
-function enOrdenDeGrilla(a: SesionLeida, b: SesionLeida): number {
+function enOrdenDeGrilla(a: SesionConClase, b: SesionConClase): number {
   return (
     a.diaSemana - b.diaSemana ||
     a.claseHoraInicio.localeCompare(b.claseHoraInicio) ||
@@ -83,29 +94,35 @@ function enOrdenDeGrilla(a: SesionLeida, b: SesionLeida): number {
 /**
  * R4 (criterios 15 y 16): las sesiones tal como llegan (ya ordenadas por fecha, hora de la sesión, nivel e id), una fila por clase con sesiones (en el orden de la grilla) y los totales.
  * El porcentaje de una sesión es `asistentes × 100 ÷ aforo`; el de varias, la suma de asistentes × 100 ÷ la suma de aforos (P3); el promedio, asistentes ÷ sesiones.
+ * Una sesión sin clase (038a, criterio 12) sale con `clase.id`, `entrenador`, `aforo` y porcentaje nulos, no entra en `porClase` y no suma aforo: cuenta en las cifras y en el promedio de los totales,
+ * pero el porcentaje de los totales compara solo las sesiones que tienen aforo (sus asistentes contra su aforo).
  */
 export function armarAsistenciaGeneral(
   sesiones: readonly SesionLeida[],
 ): Pick<RespuestaAsistenciaGeneral, 'sesiones' | 'porClase' | 'totales'> {
-  const delReporte: SesionDeReporte[] = sesiones.map((sesion) => ({
-    fecha: sesion.fecha,
-    tipo: sesion.deRecuperacionDeCierre ? 'RECUPERACION_CIERRE' : 'NORMAL',
-    clase: claseDe(sesion),
-    horaInicio: sesion.horaInicio,
-    horaFin: sesion.horaFin,
-    entrenador: { nombres: sesion.entrenadorNombres, apellidos: sesion.entrenadorApellidos },
-    aforo: sesion.aforo,
-    asistentes: sesion.asistentes,
-    puntuales: sesion.puntuales,
-    tardes: sesion.tardes,
-    deOtroHorario: sesion.deOtroHorario,
-    recuperando: sesion.recuperando,
-    faltas: sesion.faltas,
-    porcentajeOcupacion: porcentajeDeTexto(sesion.asistentes, sesion.aforo),
-  }));
+  const delReporte: SesionDeReporte[] = sesiones.map((sesion) => {
+    const conClase = esConClase(sesion) ? sesion : null;
+    return {
+      fecha: sesion.fecha,
+      tipo: sesion.deRecuperacionDeCierre ? 'RECUPERACION_CIERRE' : 'NORMAL',
+      clase: { id: sesion.claseId, ...horarioDe(sesion) },
+      horaInicio: sesion.horaInicio,
+      horaFin: sesion.horaFin,
+      entrenador:
+        conClase === null ? null : { nombres: conClase.entrenadorNombres, apellidos: conClase.entrenadorApellidos },
+      aforo: conClase === null ? null : conClase.aforo,
+      asistentes: sesion.asistentes,
+      puntuales: sesion.puntuales,
+      tardes: sesion.tardes,
+      deOtroHorario: sesion.deOtroHorario,
+      recuperando: sesion.recuperando,
+      faltas: sesion.faltas,
+      porcentajeOcupacion: conClase === null ? null : porcentajeDeTexto(conClase.asistentes, conClase.aforo),
+    };
+  });
 
   interface Acumulado {
-    muestra: SesionLeida;
+    muestra: SesionConClase;
     sesiones: number;
     sumaDeAforos: number;
     cifras: Cifras;
@@ -113,7 +130,12 @@ export function armarAsistenciaGeneral(
   const porClase = new Map<string, Acumulado>();
   const total = cifrasEnCero();
   let sumaDeAforosTotal = 0;
+  let asistentesConAforo = 0;
   for (const sesion of sesiones) {
+    sumar(total, sesion);
+    if (!esConClase(sesion)) continue;
+    sumaDeAforosTotal += sesion.aforo;
+    asistentesConAforo += sesion.asistentes;
     const acumulado = porClase.get(sesion.claseId) ?? {
       muestra: sesion,
       sesiones: 0,
@@ -124,8 +146,6 @@ export function armarAsistenciaGeneral(
     acumulado.sesiones += 1;
     acumulado.sumaDeAforos += sesion.aforo;
     sumar(acumulado.cifras, sesion);
-    sumar(total, sesion);
-    sumaDeAforosTotal += sesion.aforo;
   }
 
   const filas: AsistenciaPorClase[] = [...porClase.values()]
@@ -147,7 +167,7 @@ export function armarAsistenciaGeneral(
       sesiones: sesiones.length,
       ...total,
       promedioPorSesion: promedioDeTexto(total.asistentes, sesiones.length),
-      porcentajeOcupacion: porcentajeDeTexto(total.asistentes, sumaDeAforosTotal),
+      porcentajeOcupacion: porcentajeDeTexto(asistentesConAforo, sumaDeAforosTotal),
     },
   };
 }
