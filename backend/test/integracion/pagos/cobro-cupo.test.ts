@@ -1,6 +1,7 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 26; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo que se vuelve a pedir es el de la hora y `SIN_CUPO` informa `detalles.horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ejecutarComo } from '../../utilidades/base-datos';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import { leerMovimientos } from '../../utilidades/caja';
 import {
   abrirCajaDeHoy,
@@ -69,18 +70,11 @@ describe('el cupo al cobrar (criterio 18)', () => {
   const ocupacion = (claseId: string, ahora = AHORA_007) => ocupacionDeClase(e.A.id, claseId, mes, ahora);
 
   describe('criterio 18 a: con la reserva vigente, el cupo ya es suyo', () => {
-    it('criterio 18 a: con el aforo bajado por debajo de la ocupación (24 de 20), el cobro se acepta y la ocupación sigue en 24', async () => {
+    it('criterio 18 a: con el cupo de la hora bajado por debajo de la ocupación (24 de 20), el cobro se acepta y la ocupación sigue en 24', async () => {
       await llenarClase(e.A.id, e.lunes.id, e.plan.id, 23);
       const cliente = await sembrarCobrable(e);
-      await ejecutarComo(
-        'propietario',
-        'UPDATE clases SET aforo = 20 WHERE academia_id = $1::uuid AND id = $2::uuid',
-        [e.A.id, e.lunes.id],
-        {
-          academiaId: e.A.id,
-        },
-      );
-      expect(await ocupacion(e.lunes.id), 'la clase ya tenía 24 con el aforo en 20').toBe(24);
+      await ponerCupo(e.A.id, '18:00', 20);
+      expect(await ocupacion(e.lunes.id), 'la clase ya tenía 24 con el cupo en 20').toBe(24);
 
       const respuesta = await cobrar(cliente);
 

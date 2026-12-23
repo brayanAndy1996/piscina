@@ -1,5 +1,7 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 26; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo que se vuelve a pedir es el de la hora y `SIN_CUPO` informa `detalles.horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -56,7 +58,7 @@ import { leerUsuarioPorDni, leerUsuarios } from '../../utilidades/usuarios';
 
 // Criterio 11, parte [007b] (crítico, RN-25, HU-34, RN-22, D-03): solo se ajusta una solicitud con estado visible `PENDIENTE_PAGO` o `PAGO_RECHAZADO`; en `EN_VERIFICACION` responde 409 `SOLICITUD_NO_AJUSTABLE` con `detalles: { estado }`, sin escribir.
 // Criterio 15, parte [007b] (crítico, RN-28, D-05): se cobra una solicitud `PAGO_RECHAZADO` (dentro del mes de su matrícula y con cupo); con `EN_VERIFICACION` responde 409 `PAGO_EN_VERIFICACION`, sin escribir.
-// Criterio 18 c [007b] (crítico, RN-11, RN-28): una solicitud `PAGO_RECHAZADO` vuelve a pedir cupo: si alguna clase está llena, 409 `SIN_CUPO` con `detalles.clasesSinCupo`; dos cobros o reintentos de solicitudes distintas por el último cupo dejan exactamente uno.
+// Criterio 18 c [007b] (crítico, RN-11, RN-28): una solicitud `PAGO_RECHAZADO` vuelve a pedir cupo: si alguna clase está llena, 409 `SIN_CUPO` con `detalles.horas`; dos cobros o reintentos de solicitudes distintas por el último cupo dejan exactamente uno.
 // Criterio 21, parte [007b] (crítico, RN-01, RN-05): mientras el pago está `PENDIENTE_VERIFICACION` o después de `RECHAZADO`, la persona sigue en `CLIENTE`, sin cuenta (el ingreso con su DNI responde como uno que no existe) y sin cambios en su matrícula salvo la reserva.
 // Criterio 29, parte [007b] (crítico, HU-09, RN-21): el panel muestra `EN_VERIFICACION` y `PAGO_RECHAZADO` con el último pago; el filtro `ACTIVAS` los incluye.
 // Criterio 30, parte [007b] (crítico, RN-28): cancelar con `EN_VERIFICACION` responde 409 `SOLICITUD_CON_PAGO_PENDIENTE` sin escribir; con `PAGO_RECHAZADO` cancela como una `PENDIENTE_PAGO`.
@@ -269,7 +271,7 @@ describe('los estados EN_VERIFICACION y PAGO_RECHAZADO en el ajuste, el cobro, l
       const respuesta = await cobrar(cliente);
 
       expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDeRespuesta(respuesta)['clasesSinCupo']).toEqual([e.lunes.id]);
+      expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([e.lunes.id]));
       expect(await snapshot()).toBe(antes);
       expect(await estadoVisibleDe(ctx, cliente.token)).toBe('PAGO_RECHAZADO');
     });

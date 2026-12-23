@@ -1,6 +1,8 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): las dos pruebas deterministas en las que cobra el administrador abren la caja del administrador (cada persona cobra con la suya). Lo demás no cambia.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 26; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo que se vuelve a pedir es el de la hora y `SIN_CUPO` informa `detalles.horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -52,7 +54,7 @@ import {
 import { leerPagos } from '../../utilidades/pagos';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 
-// Criterio 11 (crítico, RN-11, RN-28; «Cupo de una clase» de 004): con la solicitud `PAGO_RECHAZADO` (su matrícula está `CANCELADA` y su cupo se liberó), el registro vuelve a pedir el cupo de todas sus clases con `exigirCupoDeLaMatricula` (409 `SIN_CUPO` con `clasesSinCupo`) y, si tiene un
+// Criterio 11 (crítico, RN-11, RN-28; «Cupo de una clase» de 004): con la solicitud `PAGO_RECHAZADO` (su matrícula está `CANCELADA` y su cupo se liberó), el registro vuelve a pedir el cupo de todas sus clases con `exigirCupoDeLaMatricula` (409 `SIN_CUPO` con `detalles.horas`) y, si tiene un
 // código, su uso con `exigirUsoAlVolverAPagar` (409 `DESCUENTO_NO_APLICABLE`), igual que el comprobante público y el cobro en efectivo. Con la reserva vigente (`PENDIENTE_PAGO`) el cupo ya es suyo y no se cuenta. Nunca hay más inscritos que el aforo, aunque recepción registre para una rechazada a la vez
 // que otra persona toma el último cupo (inscripción pública, otro registro, cobro en efectivo): uno responde 201 y el otro su 409.
 // Lecturas estrictas elegidas: (1) la clase del lunes tiene aforo 20; «última cupo» es 19 matrículas ocupando cupo más la rechazada; (2) el orden, como en el cobro: `SIN_CUPO` antes que `DESCUENTO_NO_APLICABLE`; el uso del código se pide antes que nada se escriba (sin pago, sin archivo, sin auditoría);
@@ -101,13 +103,13 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
       const respuesta = await registro(cliente);
 
       expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDeRespuesta(respuesta)['clasesSinCupo']).toEqual([e.lunes.id]);
+      expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([e.lunes.id]));
       expect(await snapshot()).toBe(antes);
       expect(archivosBajo(ctx.raiz)).toEqual([]);
       expect(await estadoVisibleDe(ctx, cliente.token)).toBe('PAGO_RECHAZADO');
     });
 
-    it('con tres clases y dos llenas, clasesSinCupo trae las dos y no la que tiene lugar', async () => {
+    it('con tres días y dos llenos, detalles.horas trae los dos y no la que tiene lugar', async () => {
       const cliente = await sembrarRechazada(e, {
         claseIds: [e.lunes.id, e.miercoles.id, e.viernes.id],
         clasesTotales: 12,
@@ -122,8 +124,7 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
       const respuesta = await registro(cliente, { monto: '120.00' });
 
       expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      const sinCupo = detallesDeRespuesta(respuesta)['clasesSinCupo'] as string[];
-      expect([...sinCupo].sort()).toEqual([e.lunes.id, e.viernes.id].sort());
+      expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([e.lunes.id, e.viernes.id]));
       expect(await leerPagos(A()), 'solo queda el pago rechazado de la siembra').toEqual(pagosAntes);
     });
 
@@ -150,17 +151,10 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
       expect(await ocupacion(e.lunes.id)).toBe(20);
     });
 
-    it('con la reserva vigente y el aforo bajado por debajo de la ocupación (24 de 20), el registro se acepta y la ocupación sigue en 24 (nadie pierde su lugar)', async () => {
+    it('con la reserva vigente y el cupo de la hora bajado por debajo de la ocupación (24 de 20), el registro se acepta y la ocupación sigue en 24 (nadie pierde su lugar)', async () => {
       await llenarClase(A(), e.lunes.id, e.plan.id, 23);
       const cliente = await sembrarCobrable(e);
-      await ejecutarComo(
-        'propietario',
-        'UPDATE clases SET aforo = 20 WHERE academia_id = $1::uuid AND id = $2::uuid',
-        [A(), e.lunes.id],
-        {
-          academiaId: A(),
-        },
-      );
+      await ponerCupo(A(), '18:00', 20);
       expect(await ocupacion(e.lunes.id)).toBe(24);
 
       const respuesta = await registro(cliente);
@@ -386,7 +380,7 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
       const respuesta = await registro(rechazada, { monto: '38.00' });
 
       expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDeRespuesta(respuesta)['clasesSinCupo']).toEqual([e.lunes.id]);
+      expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([e.lunes.id]));
     });
 
     it('con la reserva vigente (PENDIENTE_PAGO) el uso del código ya es suyo y no se vuelve a pedir: con usos_maximos 1 el registro se acepta (201)', async () => {
