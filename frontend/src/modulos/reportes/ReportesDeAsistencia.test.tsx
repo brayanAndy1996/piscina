@@ -84,14 +84,12 @@ function sesion(extra: Record<string, unknown> = {}) {
     horaInicio: '18:00',
     horaFin: '19:00',
     entrenador: JORGE,
-    aforo: 20,
     asistentes: 15,
     puntuales: 12,
     tardes: 3,
     deOtroHorario: 1,
     recuperando: 0,
     faltas: 2,
-    porcentajeOcupacion: '75.0',
     ...extra,
   };
 }
@@ -110,7 +108,6 @@ function asistenciaGeneral(
       deOtroHorario: 0,
       recuperando: 4,
       faltas: 0,
-      porcentajeOcupacion: '45.0',
     }),
   ],
   extra: Record<string, unknown> = {},
@@ -125,7 +122,6 @@ function asistenciaGeneral(
             {
               clase: CLASE_1,
               entrenador: JORGE,
-              aforo: 20,
               sesiones: 2,
               asistentes: 24,
               puntuales: 19,
@@ -134,6 +130,19 @@ function asistenciaGeneral(
               recuperando: 4,
               faltas: 2,
               promedioPorSesion: '12.0',
+            },
+          ],
+    porHora:
+      sesiones.length === 0
+        ? []
+        : [
+            {
+              diaSemana: 1,
+              horaInicio: '18:00',
+              fechas: 2,
+              cupo: 20,
+              asistentes: 24,
+              promedioPorFecha: '12.0',
               porcentajeOcupacion: '60.0',
             },
           ],
@@ -293,11 +302,12 @@ function clasesParticulares(extra: Record<string, unknown> = {}) {
 function ocupacionDeAforo(extra: Record<string, unknown> = {}) {
   return {
     ...cabecera('OCUPACION_AFORO', '2026-12', '2026-12'),
-    clases: [
+    horas: [
       {
-        clase: CLASE_1,
-        entrenador: JORGE,
-        aforo: 20,
+        diaSemana: 1,
+        horaInicio: '18:00',
+        horaFin: '19:00',
+        cupo: 20,
         pagados: 12,
         reservados: 3,
         extras: 1,
@@ -306,18 +316,19 @@ function ocupacionDeAforo(extra: Record<string, unknown> = {}) {
         porcentajeOcupacion: '80.0',
       },
       {
-        clase: CLASE_2,
-        entrenador: ANA,
-        aforo: 10,
+        diaSemana: 2,
+        horaInicio: '07:00',
+        horaFin: '08:00',
+        cupo: null,
         pagados: 10,
         reservados: 0,
         extras: 1,
         ocupados: 11,
         libres: 0,
-        porcentajeOcupacion: '110.0',
+        porcentajeOcupacion: null,
       },
     ],
-    totales: { clases: 2, aforo: 30, ocupados: 27, libres: 4, porcentajeOcupacion: '90.0' },
+    totales: { horas: 2, cupo: 20, ocupados: 27, libres: 4, porcentajeOcupacion: '80.0' },
     ...extra,
   };
 }
@@ -589,7 +600,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
           'Asistencia por alumno',
           'Mensualidades',
           'Clases particulares',
-          'Ocupación de aforo',
+          'Ocupación por hora',
           'Excepciones del administrador',
           'Cierres y recuperaciones',
         ],
@@ -684,10 +695,18 @@ describe('R4 · Asistencia general (criterios 35 y 36)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Del 01/12/2026 al 20/12/2026.');
     const porClase = screen.getByRole('region', { name: 'Asistencia por clase' });
     const fila = within(porClase).getAllByRole('row')[1] as HTMLElement;
-    for (const texto of ['Lunes 18:00 a 19:00 · Básico', 'Jorge Salazar Ruiz', '20', '24', '12.0', '60.0 %']) {
+    for (const texto of ['Lunes 18:00 a 19:00 · Básico', 'Jorge Salazar Ruiz', '24', '12.0']) {
       expect(fila).toHaveTextContent(texto);
     }
+    expect(porClase).not.toHaveTextContent('Aforo');
     expect(screen.getByRole('button', { name: 'Por clase' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Por hora' }));
+    const porHora = screen.getByRole('region', { name: 'Asistencia por día y hora' });
+    const hora = within(porHora).getAllByRole('row')[1] as HTMLElement;
+    for (const texto of ['Lunes', '18:00', '2', '20', '24', '12.0', '60.0 %']) {
+      expect(hora).toHaveTextContent(texto);
+    }
   });
 
   it('«Sesiones» muestra una fila por sesión con su tipo en palabras, sin nombres de alumnos', async () => {
@@ -700,11 +719,10 @@ describe('R4 · Asistencia general (criterios 35 y 36)', () => {
     expect(filas).toHaveLength(3);
     expect(filas[1]).toHaveTextContent('14/12/2026');
     expect(filas[1]).toHaveTextContent('Normal');
-    expect(filas[1]).toHaveTextContent('75.0 %');
+    expect(within(sesiones).queryByRole('columnheader', { name: 'Ocupación' })).not.toBeInTheDocument();
     expect(filas[2]).toHaveTextContent('16/12/2026');
     expect(filas[2]).toHaveTextContent('Recuperación de cierre');
     expect(filas[2]).toHaveTextContent('17:00 a 18:00');
-    expect(filas[2]).toHaveTextContent('45.0 %');
     expect(within(sesiones).getByRole('columnheader', { name: 'Otro horario' })).toBeInTheDocument();
   });
 
@@ -1094,55 +1112,60 @@ describe('R10 · Clases particulares (criterios 11 d, 35 y 36)', () => {
 });
 
 describe('R11 · Ocupación de aforo (criterios 11 c, 25, 26 y 36)', () => {
-  it('no tiene fechas: sus filtros son nivel, clase, hora de inicio y entrenador', async () => {
+  it('no tiene fechas: sus filtros son el día y la hora de inicio', async () => {
     await abrir();
     await elegir('OCUPACION_AFORO');
-    expect(screen.getByRole('form', { name: 'Filtros de Ocupación de aforo' })).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Filtros de Ocupación por hora' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Desde')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Hasta')).not.toBeInTheDocument();
-    for (const etiqueta of ['Nivel', 'Clase', 'Hora de inicio', 'Entrenador']) {
+    for (const etiqueta of ['Día', 'Hora de inicio']) {
       expect(screen.getByLabelText(etiqueta)).toBeInTheDocument();
+    }
+    for (const etiqueta of ['Nivel', 'Clase', 'Entrenador']) {
+      expect(screen.queryByLabelText(etiqueta)).not.toBeInTheDocument();
     }
   });
 
-  it('pide solo los filtros (sin fechas) y muestra la ocupación del mes con los libres y el porcentaje sobre el aforo', async () => {
+  it('pide solo los filtros (sin fechas) y muestra la ocupación del mes por día y hora, con las cerradas sin porcentaje', async () => {
     await abrir();
     await elegir('OCUPACION_AFORO');
-    await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
+    await userEvent.selectOptions(screen.getByLabelText('Día'), '1');
+    await userEvent.selectOptions(screen.getByLabelText('Hora de inicio'), '18:00');
     await verReporte();
     const totales = await screen.findByRole('region', { name: 'Totales del mes' });
-    for (const texto of ['Clases2', 'Aforo30', 'Ocupados27', 'Libres4', 'Ocupación90.0 %']) {
+    for (const texto of ['Horas2', 'Cupo20', 'Ocupados27', 'Libres4', 'Ocupación80.0 %']) {
       expect(totales).toHaveTextContent(texto);
     }
-    expect(pedidos()).toContain('/api/reportes/ocupacion-aforo?nivel=BASICO');
+    expect(pedidos()).toContain('/api/reportes/ocupacion-aforo?diaSemana=1&horaInicio=18%3A00');
     expect(screen.getByRole('status')).toHaveTextContent('Del mes de diciembre de 2026.');
-    const filas = within(screen.getByRole('region', { name: 'Ocupación por clase' })).getAllByRole('row');
+    const filas = within(screen.getByRole('region', { name: 'Ocupación por día y hora' })).getAllByRole('row');
     expect(filas).toHaveLength(3);
-    for (const texto of ['Lunes 18:00 a 19:00 · Básico', 'Jorge Salazar Ruiz', '20', '12', '3', '16', '4', '80.0 %']) {
+    for (const texto of ['Lunes', '18:00 a 19:00', '20', '12', '3', '16', '4', '80.0 %']) {
       expect(filas[1]).toHaveTextContent(texto);
     }
-    // Una clase pasada de su aforo muestra sus ocupados tal cual y 0 libres.
+    // Una hora cerrada con gente muestra sus ocupados tal cual, 0 libres y sin porcentaje.
+    expect(filas[2]).toHaveTextContent('Cerrada');
     expect(filas[2]).toHaveTextContent('11');
-    expect(filas[2]).toHaveTextContent('110.0 %');
+    expect(filas[2]).toHaveTextContent('—');
   });
 
   it('«Descargar PDF» pide el archivo sin fechas', async () => {
     await abrir();
     await elegir('OCUPACION_AFORO');
     await verReporte();
-    await screen.findByRole('region', { name: 'Ocupación por clase' });
+    await screen.findByRole('region', { name: 'Ocupación por día y hora' });
     await userEvent.click(screen.getByRole('button', { name: 'Descargar PDF' }));
     await waitFor(() => expect(entregas.clicks).toHaveLength(1));
     expect(pedidos()).toContain('/api/reportes/ocupacion-aforo/pdf');
   });
 
-  it('sin clases dice «Sin datos en el periodo»', async () => {
+  it('sin horas dice «Sin datos en el periodo»', async () => {
     await abrir({
       ocupacion: () => ({
         estado: 200,
         cuerpo: ocupacionDeAforo({
-          clases: [],
-          totales: { clases: 0, aforo: 0, ocupados: 0, libres: 0, porcentajeOcupacion: '0.0' },
+          horas: [],
+          totales: { horas: 0, cupo: 0, ocupados: 0, libres: 0, porcentajeOcupacion: null },
         }),
       }),
     });
@@ -1352,7 +1375,7 @@ describe('la secretaria no ve R10, R11, R13 ni R15 (criterio 39)', () => {
       .map((opcion) => opcion.textContent);
     for (const titulo of [
       'Clases particulares',
-      'Ocupación de aforo',
+      'Ocupación por hora',
       'Excepciones del administrador',
       'Cierres y recuperaciones',
     ]) {
@@ -1423,10 +1446,9 @@ describe('«Asistencia de mis clases» del entrenador (criterio 38)', () => {
 });
 
 describe('R4 con sesiones de un horario sin entrenador (038a, criterio 12)', () => {
-  const sinClase = () =>
-    sesion({ clase: { ...CLASE_1, id: null }, entrenador: null, aforo: null, porcentajeOcupacion: null });
+  const sinClase = () => sesion({ clase: { ...CLASE_1, id: null }, entrenador: null });
 
-  it('en «Sesiones» dice «Sin entrenador asignado» y no muestra aforo ni ocupación', async () => {
+  it('en «Sesiones» dice «Sin entrenador asignado» y ya no hay columnas de aforo ni ocupación', async () => {
     await abrirGeneral({ general: () => ({ estado: 200, cuerpo: asistenciaGeneral([sinClase()]) }) });
     await verReporte();
     await screen.findByRole('region', { name: 'Totales del periodo' });
@@ -1437,11 +1459,27 @@ describe('R4 con sesiones de un horario sin entrenador (038a, criterio 12)', () 
       .getAllByRole('cell')
       .map((celda) => celda.textContent);
     expect(celdas[4]).toBe('Sin entrenador asignado');
-    expect(celdas[5]).toBe('—');
-    expect(celdas.at(-1)).toBe('—');
+    expect(sesiones).not.toHaveTextContent(/Aforo|Ocupación/);
     expect(screen.getByRole('region', { name: 'Totales del periodo' })).toHaveTextContent(
-      'Las sesiones sin entrenador asignado no tienen aforo',
+      'Las sesiones sin entrenador asignado no salen en «Por clase»',
     );
+  });
+
+  it('con un filtro (o para el entrenador) no hay «Por hora» ni ocupación', async () => {
+    await abrirGeneral({
+      general: () => ({
+        estado: 200,
+        cuerpo: asistenciaGeneral(undefined, {
+          porHora: null,
+          totales: { ...asistenciaGeneral().totales, porcentajeOcupacion: null },
+        }),
+      }),
+    });
+    await verReporte();
+    const totales = await screen.findByRole('region', { name: 'Totales del periodo' });
+    expect(totales).not.toHaveTextContent('Ocupación60');
+    expect(totales).toHaveTextContent('Aquí no se calcula la ocupación');
+    expect(screen.queryByRole('button', { name: 'Por hora' })).not.toBeInTheDocument();
   });
 
   it('si ninguna sesión es de una clase, «Por clase» lo dice en vez de mostrar una tabla vacía', async () => {
