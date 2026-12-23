@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { abrirCajaSchema, cerrarCajaSchema, MENSAJE_EXPLICA_LA_DIFERENCIA, registrarEgresoSchema } from './caja';
+import { DENOMINACIONES } from './denominaciones';
 import { montoConSignoSchema, montoDeLecturaSchema, restarMontos } from './dinero';
 
 // Spec 006a, criterios 11, 18, 30 y 35 (prueba no protegida): los bordes de los esquemas de entrada de la caja y los formatos de lectura.
@@ -9,7 +10,7 @@ const CLAVE = '6f1c6d3e-3b52-4d4b-9a40-0a7a3d6c9f11';
 describe('abrirCajaSchema', () => {
   it('acepta la clave y el monto inicial, también cero', () => {
     expect(abrirCajaSchema.safeParse({ claveIdempotencia: CLAVE, montoInicial: '0' }).success).toBe(true);
-    expect(abrirCajaSchema.safeParse({ claveIdempotencia: CLAVE, montoInicial: '99999.99' }).success).toBe(true);
+    expect(abrirCajaSchema.safeParse({ claveIdempotencia: CLAVE, montoInicial: '99999.90' }).success).toBe(true);
   });
 
   it.each([{ fecha: '2026-11-11' }, { academiaId: CLAVE }, { cajaId: CLAVE }])(
@@ -52,9 +53,16 @@ describe('registrarEgresoSchema', () => {
 });
 
 describe('cerrarCajaSchema', () => {
-  const base = { claveIdempotencia: CLAVE, montoDeclarado: '0', ultimoMovimientoVisto: 0 };
+  const base = {
+    claveIdempotencia: CLAVE,
+    desglose: Object.fromEntries(DENOMINACIONES.map(({ clave }) => [clave, 0])),
+    declaradoYape: '0',
+    declaradoTransferencia: '0',
+    recibidoPor: 'Rosa Alvarez',
+    ultimoMovimientoVisto: 0,
+  };
 
-  it('acepta cero como efectivo contado y como último movimiento visto', () => {
+  it('acepta cero como efectivo contado, como declarado y como último movimiento visto', () => {
     expect(cerrarCajaSchema.safeParse(base).success).toBe(true);
   });
 
