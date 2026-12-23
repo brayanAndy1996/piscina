@@ -5,6 +5,7 @@ import {
   contarReservasDePrioridadPorHora,
   type DiaYHoraDeCupo,
   ocupadosDe,
+  ocupadosSinCierresDe,
 } from '../matriculas';
 import { cupoLibre } from './dominio/cupo';
 import { horarioDeLaTitularidad } from './lectura';
@@ -16,7 +17,7 @@ import { horarioDeLaTitularidad } from './lectura';
  *
  * Sin bloquear nada: quien escribe ya llamó a `bloquearHorasParaCupo` antes de contar. El cupo libre es el de la definición «Cupo libre» sin contar la matrícula que se cambia: en los días y horas que la
  * matrícula ya tiene (`propias`), su propio lugar se resta de la ocupación. En el mes siguiente, las reservas de prioridad restan a quien no es titular de ese día y hora y no a quien sí lo es (la
- * matrícula de M `VIGENTE` que lo incluye).
+ * matrícula de M `VIGENTE` que lo incluye). En su propio día y hora, al titular no le ocupan lugar los afectados de una recuperación de cierre (criterio 30 b); todo lo demás sí.
  */
 
 export interface EntradaDelCupoDelHorario {
@@ -59,13 +60,15 @@ export async function cuposDelHorario(
     : new Map<string, number>();
   for (const fila of entrada.horario) {
     const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
+    const esTitular = titulares.has(clave);
+    const ocupados = esTitular ? ocupadosSinCierresDe(ocupacion.get(clave)) : ocupadosDe(ocupacion.get(clave));
     cupoLibrePorClave.set(
       clave,
       cupoLibre({
         cupo: entrada.cupos.get(fila.horaInicio) ?? 0,
-        ocupacion: ocupadosDe(ocupacion.get(clave)) - (entrada.propias.has(clave) ? 1 : 0),
+        ocupacion: ocupados - (entrada.propias.has(clave) ? 1 : 0),
         reservas: reservas.get(clave) ?? 0,
-        esTitular: titulares.has(clave),
+        esTitular,
         esMesSiguiente,
       }),
     );

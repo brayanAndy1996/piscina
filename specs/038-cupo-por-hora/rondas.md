@@ -43,3 +43,33 @@ Atacó solo la corrección de la ronda 2.
 
 Resistió: las rondas 1 y 2 repetidas, 304 alumnos con cambios al azar contra un modelo del criterio 13 b, quien se inscribió o agregó
 un día hace poco, clases seguidas, particulares, agendadas y otro horario a la misma hora, y marcas simultáneas.
+
+## 038b · Ronda 1 (23/12/2026): una alta por corregir y una ya aceptada
+
+- **F1 (alta, riesgo ya aceptado en la especificación):** quien entra a una clase cerrada después de asignar su recuperación va
+  también a esa fecha, que puede pasar del cupo. Se precisó el riesgo: vale también para los cambios de horario y de nivel y para
+  una clase que se reactiva o amplía su vigencia.
+- **F2 (alta):** por esa recuperación, los titulares de la hora destino recibían `SIN_CUPO` al renovar su propio horario. Pasa a ser
+  el criterio 30 b.
+- **F3 (media, se corrige):** R4 filtrado por hora comparaba la hora de la clase y no la de la sesión: porcentajes falsos (criterio 36).
+- **F4 (baja, se corrige):** abrir una hora cerrada por debajo de sus inscritos no pedía confirmar (criterio 19).
+- **F5 (baja, deuda):** la recuperación o el «otro horario» que el propio alumno ya tiene en una hora cuenta en su contra si quiere
+  cambiar su horario a esa misma hora: con el cupo justo, recibe `SIN_CUPO` hasta que pase esa fecha.
+
+Resistió: el último cupo con las 11 vías mezcladas y sin forzar el orden, el orden de bloqueos (0 deadlocks), la primera fila de una
+hora, el vencimiento de la prioridad, el cobro con horas distintas, el aislamiento, los cambios de DNI y el cierre de caja a la vez, y
+la migración desde la 038a.
+
+## 038b · Ronda 2 (23/12/2026): una alta
+
+Atacó solo la corrección de la ronda 1.
+
+- **R2-F1 (alta):** los titulares de la clase cerrada que faltaban renovar se contaban al asignar la recuperación y después no: otra
+  clase del mismo feriado o una inscripción nueva ocupaban su lugar en la hora destino. El criterio 30 b pasa a una sola regla:
+  cuentan como extras de esa fecha para todas las vías.
+- **R2-F2 (media, se corrige):** la exención del titular valía también en un cambio de horario o de nivel de quien ya había
+  renovado en otra hora. Queda solo para la renovación.
+- **R2-F3 (baja, se corrige con la regla nueva):** los titulares pendientes se cuentan en la clase de su nivel actual.
+
+Resistió: dos titulares por un solo lugar real, el fin de la prioridad el 01/01 a las 00:00, los no titulares, asignar y renovar a la
+vez, el `PUT` de cupos en todos sus casos, R4 filtrado por hora y su cuadre, y el dashboard contra R11.

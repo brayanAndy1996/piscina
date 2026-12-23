@@ -13,7 +13,7 @@ export interface FiltrosDeSesiones {
   readonly hasta: string;
   readonly claseId?: string | undefined;
   readonly nivel?: string | undefined;
-  /** `HH:MM`: todas las clases que empiezan a esa hora. */
+  /** `HH:MM`: las sesiones de esa hora (la de la recuperación de cierre si la sesión es de una; no la de la clase de origen). */
   readonly horaInicio?: string | undefined;
   readonly entrenadorId?: string | undefined;
   /** Con un valor, solo las clases activas de ese entrenador (el alcance `SUS_CLASES`, 012 DR-4). */
@@ -90,7 +90,6 @@ export async function leerSesionesPorRango(
        WHERE c.academia_id = ${tx.academiaId}::uuid
          AND (${claseId}::uuid IS NULL OR c.id = ${claseId}::uuid)
          AND (${nivel}::text IS NULL OR c.nivel::text = ${nivel}::text)
-         AND (${horaInicio}::text IS NULL OR to_char(c.hora_inicio, 'HH24:MI') = ${horaInicio}::text)
          AND (${entrenadorId}::uuid IS NULL OR c.entrenador_id = ${entrenadorId}::uuid)
          AND (${soloDelEntrenador}::uuid IS NULL OR (c.entrenador_id = ${soloDelEntrenador}::uuid AND c.activo))
     ), registros AS (
@@ -100,8 +99,7 @@ export async function leerSesionesPorRango(
          AND s.fecha >= ${filtros.desde}::date AND s.fecha <= ${filtros.hasta}::date
          AND (s.clase_id IN (SELECT id FROM visibles)
               OR (s.clase_id IS NULL AND ${conSinClase}::boolean
-                  AND (${nivel}::text IS NULL OR s.nivel::text = ${nivel}::text)
-                  AND (${horaInicio}::text IS NULL OR to_char(s.hora_inicio, 'HH24:MI') = ${horaInicio}::text)))
+                  AND (${nivel}::text IS NULL OR s.nivel::text = ${nivel}::text)))
          AND (s.tipo = 'RECUPERACION'::tipo_asistencia
               OR NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r
                               WHERE r.academia_id = s.academia_id AND r.clase_id = s.clase_id AND r.fecha = s.fecha AND r.vigente))
@@ -112,8 +110,7 @@ export async function leerSesionesPorRango(
          AND i.fecha >= ${filtros.desde}::date AND i.fecha <= ${filtros.hasta}::date
          AND (i.clase_id IN (SELECT id FROM visibles)
               OR (i.clase_id IS NULL AND ${conSinClase}::boolean
-                  AND (${nivel}::text IS NULL OR i.nivel::text = ${nivel}::text)
-                  AND (${horaInicio}::text IS NULL OR to_char(i.hora_inicio, 'HH24:MI') = ${horaInicio}::text)))
+                  AND (${nivel}::text IS NULL OR i.nivel::text = ${nivel}::text)))
     )
     SELECT to_char(g.fecha, 'YYYY-MM-DD') AS fecha, g.clase_id::text AS clase_id, COALESCE(v.nivel, g.nivel_sin_clase)::text AS nivel,
            COALESCE(v.dia_semana, EXTRACT(ISODOW FROM g.fecha))::int AS dia_semana,
@@ -137,6 +134,8 @@ export async function leerSesionesPorRango(
       LEFT JOIN usuarios u ON u.academia_id = ${tx.academiaId}::uuid AND u.id = v.entrenador_id
       LEFT JOIN recuperaciones_cierre r
         ON r.academia_id = ${tx.academiaId}::uuid AND r.clase_id = g.clase_id AND r.fecha = g.fecha AND r.vigente
+     -- El filtro de hora es el de la sesión (038b, criterio 36): se aplica cuando ya se sabe si ese día fue una recuperación de cierre.
+     WHERE (${horaInicio}::text IS NULL OR to_char(COALESCE(r.hora_inicio, v.hora_inicio, g.hora_sin_clase), 'HH24:MI') = ${horaInicio}::text)
      ORDER BY g.fecha, COALESCE(r.hora_inicio, v.hora_inicio, g.hora_sin_clase), COALESCE(v.nivel, g.nivel_sin_clase), v.id
      LIMIT ${filtros.limite}::int`;
   return filas.map((fila) => ({
