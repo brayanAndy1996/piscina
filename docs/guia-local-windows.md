@@ -835,6 +835,45 @@ Para probarlo, con `npm run dev` encendido:
    WhatsApp al 987654321**. Con un fijo (por ejemplo `(01) 234 5678`), no hay botón y la página dice «¿Dudas o ya pagaste? Llama a
    la academia al (01) 234 5678.». Al terminar, vuelve a poner los datos que quieras.
 
+## Después de traer la historia 042
+
+La 042 permite que la secretaria y el administrador corrijan los datos personales, la ficha médica y el apoderado de un alumno, y que cambien su DNI, que es su usuario de ingreso. Tiene una migración nueva, `20261223054940_edicion_datos_alumno`. Da a la API el permiso de cambiar el DNI y los nombres de la cuenta de un alumno, con dos reglas que lo limitan, y crea la tabla donde se guardan los valores anteriores y nuevos de cada edición: la aplicación los escribe, pero no puede leerlos.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación. La 042 no trae paquetes nuevos.
+- `npm run db:preparar` aplica la migración `20261223054940_edicion_datos_alumno` a la base de desarrollo y a la de pruebas, y después corre la semilla, que no cambia en esta historia. Si todavía no aplicaste las migraciones de la 037a y la 037b, también se aplican, en orden. Repetirlo no duplica nada.
+- No hay variables nuevas en el `.env`.
+
+Para probarlo, con `npm run dev` encendido. Si todavía no cobraste en efectivo a **AQ-SM0001** (ver «Probar el cobro en efectivo, el ajuste y el ticket»), hazlo primero: así Valeria Andrea Mendoza Salas (DNI `20000001`) es alumna y tiene su usuario. Para entrar como Valeria, usa una **ventana privada** del navegador, para que tu sesión de secretaria no se cierre.
+
+1. **Abrir la ficha.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. Abre **Alumnos y carnets**, busca `20000001` y abre a Valeria. En la sección **Ficha**, pulsa **Editar datos**, arriba a la derecha. Hay dos bloques, **Datos personales** y **Ficha médica**. No hay apoderado, porque es mayor de edad.
+2. **Su contraseña.** En la ventana privada, entra con `20000001` como usuario y como contraseña. El sistema le pide cambiarla: en **Contraseña actual** escribe `20000001` y en la nueva, `valeria2026`. Déjala en su panel.
+3. **Un dato médico.** Como secretaria, en **Editar datos**, escribe `Polvo` en **Alergias (opcional)** y pulsa **Guardar cambios**. Aparece **Se guardaron los cambios.** y, en **Datos médicos** de la ficha, «Alergias: Polvo».
+4. **Cambiar el DNI.** Vuelve a **Editar datos**, cambia **DNI** a `40000001` (no existe en `delfines`) y pulsa **Guardar cambios**. Aparece la ventana **Cambiar el DNI**: «Su usuario de ingreso pasará a ser 40000001. Se cerrarán sus sesiones y su contraseña no cambia.». Pulsa **Cambiar el DNI**. La ficha dice «Avísale que ahora entra con 40000001.» y «Descarga el carnet de nuevo si lo tiene impreso; el QR es el mismo.».
+5. **La sesión de Valeria.** En su ventana privada, pulsa cualquier opción de su panel: la pantalla la lleva al ingreso, porque su sesión se cerró. Entra con `20000001` y `valeria2026`: aparece «DNI o contraseña incorrectos.». Entra con `40000001` y `valeria2026`: entra a su panel.
+6. **El carnet.** Como secretaria, abre a Valeria en **Alumnos y carnets** y pulsa **Ver carnet**: el DNI del carnet es `40000001`, y el QR es el mismo que tenía.
+7. **Restablecer.** Como secretaria, elige **Restablecer contraseña** en el menú. Busca `20000001`: aparece «No encontramos una cuenta con ese DNI que puedas restablecer. Revisa el número». Busca `40000001`, pulsa **Restablecer contraseña** y confirma: la contraseña vuelve a ser `40000001` y tendrá que cambiarla al entrar.
+8. **Menores.** Abre **Editar datos** de Camila Sofía Huamán Torres (`20000004`) y cambia **Fecha de nacimiento** a `14/03/2015`, que la hace menor de edad. Aparecen el bloque **Apoderado** y **Consentimientos del apoderado**. Pulsa **Guardar cambios** sin llenar el apoderado: la página dice «Revisa los campos marcados.», aparece «Este dato es obligatorio.» en los campos del apoderado y «Para guardar, el apoderado tiene que leer y aceptar los textos.» debajo de la casilla. Escribe el apoderado: **Nombres del apoderado** `Rosa`, **Apellidos del apoderado** `Rojas Vega`, **DNI del apoderado** `20000013`, **Celular del apoderado** `987000555` y **Parentesco** `Madre`. Marca **El apoderado los leyó y los aceptó** y pulsa **Guardar cambios**: aparece «Se guardaron los cambios.». Camila ya tiene un contacto de emergencia de ejemplo, así que no se pide otro.
+9. **Dos pestañas.** Abre **Editar datos** de Camila en dos pestañas. En la primera, escribe `Ninguno` en **Medicamentos (opcional)** y guarda. En la segunda, que todavía muestra los datos de antes, escribe `Seguro de prueba` en **Seguro de salud (opcional)** y pulsa **Guardar cambios**: aparece «Otra persona cambió estos datos mientras los editabas.». Pulsa **Ver los datos de ahora**: la página muestra lo que guardó la primera pestaña, y lo que escribiste en la segunda se pierde.
+10. **Ese DNI ya es de…** En **Editar datos** de Valeria (`40000001`), cambia **DNI** a cada uno de estos números, pulsa **Guardar cambios** y **Cambiar el DNI**, y lee el mensaje debajo del campo. Ninguno se guarda:
+    - `20000004` (Camila, alumna): «Ese DNI ya es de otro alumno.»
+    - `20000002` (Rodrigo Paredes Linares, que todavía no pagó): «Ese DNI ya es de una inscripción que no se pagó.» Si ya cobraste a Rodrigo, usa `20000003` (Mateo Quispe Rojas), que también espera su pago.
+    - `10000002` (Lucia Benites Rojas, del personal): «Ese DNI ya es de una persona del personal.»
+
+    Al terminar, pulsa **Cancelar** y después **Salir sin guardar**.
+11. **Pantalla de celular.** Abre la página desde el celular, o en una ventana angosta: los bloques quedan en una columna, y **Guardar cambios** y **Cancelar** siempre a la vista. Si sales con cambios sin guardar (**← Volver a la ficha**, **Cancelar** o el botón **Atrás** del navegador), la página pregunta «¿Salir sin guardar?».
+
+Quien todavía no pagó no tiene ficha: busca `20000002` en **Solicitudes de inscripción** y verás que no hay **Editar datos** (ver «Si la persona todavía no pagó» en la guía de uso).
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el

@@ -5,25 +5,25 @@ la 041; conviene empezar con la 037a en `main` (ver «Impacto»).
 
 ## Pruebas primero
 
-- [ ] T1 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo en la cabecera. Commit propio (criterios 1 a 3)
-- [ ] T2 · test-writer · Nuevas en rojo: modelo, triggers, tabla del historial y sus permisos (criterios 1 a 3)
-- [ ] T3 · test-writer · Nuevas en rojo: permisos, lectura, a quién se edita, dos academias, cuerpo, todo o nada, sin cambios y dos personas a la vez
+- [x] T1 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo en la cabecera. Commit propio (criterios 1 a 3)
+- [x] T2 · test-writer · Nuevas en rojo: modelo, triggers, tabla del historial y sus permisos (criterios 1 a 3)
+- [x] T3 · test-writer · Nuevas en rojo: permisos, lectura, a quién se edita, dos academias, cuerpo, todo o nada, sin cambios y dos personas a la vez
   (criterios 4 a 11, 30)
-- [ ] T4 · test-writer · Nuevas en rojo: DNI, sesiones, contraseña inicial, bloqueo, unicidad y carreras deterministas; restablecer, pagos y seguimiento
+- [x] T4 · test-writer · Nuevas en rojo: DNI, sesiones, contraseña inicial, bloqueo, unicidad y carreras deterministas; restablecer, pagos y seguimiento
   (criterios 12 a 20)
-- [ ] T5 · test-writer · Nuevas en rojo: menores, confirmación del apoderado, bordes de Lima, auditoría, historial y que no se filtre (criterios 21 a 28)
-- [ ] T6 · tester · Confirma que las nuevas fallan por la razón esperada
+- [x] T5 · test-writer · Nuevas en rojo: menores, confirmación del apoderado, bordes de Lima, auditoría, historial y que no se filtre (criterios 21 a 28)
+- [x] T6 · tester · Confirma que las nuevas fallan por la razón esperada
 
 ## Implementación
 
-- [ ] T7 · backend · Contratos: `datos-alumno.ts` con los campos compartidos de `inscripcion.ts`, y OpenAPI (criterios 5, 8)
-- [ ] T8 · backend · Migración, `schema.prisma`, `PRIVILEGIOS_APP` y `rol-app.mjs` (criterios 1 a 3)
-- [ ] T9 · backend · Dominio puro (comparar, huella, reglas de hoy) con unitarias; `bloquearDnis` y sus cuatro usos (criterios 10, 11, 17, 21 a 24)
-- [ ] T10 · backend · Lectura y edición con su transacción, consentimientos, auditoría e historial (criterios 4 a 16, 21 a 28, 30)
-- [ ] T11 · backend · `restablecer` y `bloquearFilas` con un DNI que cambia (criterios 18, 19)
-- [ ] T12 · backend · Pruebas de los datos nuevos en listas, carnet, reportes y panel (criterio 29)
-- [ ] T13 · frontend · Página de edición, avisos y errores, con pruebas de componentes (criterios 31 a 33)
-- [ ] T14 · frontend · E2E en tamaño de celular y capturas (criterio 34)
+- [x] T7 · backend · Contratos: `datos-alumno.ts` con los campos compartidos de `inscripcion.ts`, y OpenAPI (criterios 5, 8)
+- [x] T8 · backend · Migración, `schema.prisma`, `PRIVILEGIOS_APP` y `rol-app.mjs` (criterios 1 a 3)
+- [x] T9 · backend · Dominio puro (comparar, huella, reglas de hoy) con unitarias; `bloquearDnis` y sus cuatro usos (criterios 10, 11, 17, 21 a 24)
+- [x] T10 · backend · Lectura y edición con su transacción, consentimientos, auditoría e historial (criterios 4 a 16, 21 a 28, 30)
+- [x] T11 · backend · `restablecer` y `bloquearFilas` con un DNI que cambia (criterios 18, 19)
+- [x] T12 · backend · Pruebas de los datos nuevos en listas, carnet, reportes y panel (criterio 29)
+- [x] T13 · frontend · Página de edición, avisos y errores, con pruebas de componentes (criterios 31 a 33)
+- [x] T14 · frontend · E2E en tamaño de celular y capturas (criterio 34)
 
 ## Cierre
 
