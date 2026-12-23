@@ -9,8 +9,6 @@ import { error, llamadas, type Manejador, mostrar, simularApi, simularUrlLocal }
 
 const NOMBRE = 'Academia de Natación Los Delfines';
 const P2 = 'a1111111-1111-4111-8111-111111111111';
-const C_LUN_17 = 'c1111111-1111-4111-8111-111111111111';
-const C_MIE_18 = 'c3333333-3333-4333-8333-333333333333';
 const TOKEN = 'dUg8U3s15Gr1QAQy0Rjl0cG5bd86JkGqUa__duZr1Ew';
 
 const PLAN_2 = {
@@ -25,9 +23,13 @@ const PLAN_2 = {
   nivelesAplicables: ['BASICO', 'INTERMEDIO'],
 };
 
-const CLASES = [
-  { id: C_LUN_17, nivel: 'BASICO', diaSemana: 1, horaInicio: '17:00', horaFin: '18:00', cuposRestantes: 5 },
-  { id: C_MIE_18, nivel: 'BASICO', diaSemana: 3, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 5 },
+const HORAS = [
+  { diaSemana: 1, horaInicio: '17:00', cuposRestantes: 5 },
+  { diaSemana: 3, horaInicio: '17:00', cuposRestantes: 5 },
+];
+const HORARIO = [
+  { diaSemana: 1, horaInicio: '17:00' },
+  { diaSemana: 3, horaInicio: '17:00' },
 ];
 
 const OFERTA = {
@@ -35,7 +37,7 @@ const OFERTA = {
   mes: '2026-11',
   hoy: '2026-11-20',
   planes: [PLAN_2],
-  clases: CLASES,
+  horas: HORAS,
   consentimientos: {
     version: VERSION_CONSENTIMIENTOS,
     textos: textosConsentimiento(NOMBRE, { menor: false }),
@@ -151,8 +153,9 @@ async function llegarAlResumen(user: Usuario) {
   await siguiente(user, 'Plan y horario');
   await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
   await user.click(screen.getByLabelText(/Plan 2 veces/));
-  await user.click(within(screen.getByRole('group', { name: 'Lunes' })).getByLabelText(/17:00 a 18:00/));
-  await user.click(within(screen.getByRole('group', { name: 'Miércoles' })).getByLabelText(/18:00 a 19:00/));
+  await user.click(screen.getByRole('checkbox', { name: 'Lunes' }));
+  await user.click(screen.getByRole('checkbox', { name: 'Miércoles' }));
+  await user.click(screen.getByRole('radio', { name: /17:00 a 18:00/ }));
   await siguiente(user, 'Foto (opcional)');
   await siguiente(user, 'Resumen y confirmación');
 }
@@ -183,12 +186,10 @@ describe('Código de descuento en el formulario (criterio 34)', () => {
 
     await aceptarYEnviar(user);
     await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
-    expect(llamadas(api, POST_COTIZACION)).toEqual([
-      { planId: P2, nivel: 'BASICO', claseIds: [C_LUN_17, C_MIE_18], mes: '2026-11' },
-    ]);
+    expect(llamadas(api, POST_COTIZACION)).toEqual([{ planId: P2, nivel: 'BASICO', horario: HORARIO, mes: '2026-11' }]);
     expect(cuerpoDeEnvio(api).inscripcion).toEqual({
       planId: P2,
-      claseIds: [C_LUN_17, C_MIE_18],
+      horario: HORARIO,
       mes: '2026-11',
       montoMostrado: '34.00',
     });
@@ -204,7 +205,7 @@ describe('Código de descuento en el formulario (criterio 34)', () => {
     expect(llamadas(api, POST_COTIZACION)[1]).toEqual({
       planId: P2,
       nivel: 'BASICO',
-      claseIds: [C_LUN_17, C_MIE_18],
+      horario: HORARIO,
       mes: '2026-11',
       codigoDescuento: 'verano-10',
     });
@@ -229,7 +230,7 @@ describe('Código de descuento en el formulario (criterio 34)', () => {
     await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
     expect(cuerpoDeEnvio(api).inscripcion).toEqual({
       planId: P2,
-      claseIds: [C_LUN_17, C_MIE_18],
+      horario: HORARIO,
       mes: '2026-11',
       montoMostrado: '31.00',
       codigoDescuento: 'VERANO10',
@@ -255,7 +256,7 @@ describe('Código de descuento en el formulario (criterio 34)', () => {
     await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
     expect(cuerpoDeEnvio(api).inscripcion).toEqual({
       planId: P2,
-      claseIds: [C_LUN_17, C_MIE_18],
+      horario: HORARIO,
       mes: '2026-11',
       montoMostrado: '34.00',
     });
@@ -319,7 +320,7 @@ describe('Código de descuento en el formulario (criterio 34)', () => {
     expect(cuerpoDeEnvio(api, 0).inscripcion).toMatchObject({ montoMostrado: '31.00', codigoDescuento: 'VERANO10' });
     expect(cuerpoDeEnvio(api, 1).inscripcion).toEqual({
       planId: P2,
-      claseIds: [C_LUN_17, C_MIE_18],
+      horario: HORARIO,
       mes: '2026-11',
       montoMostrado: '34.00',
     });

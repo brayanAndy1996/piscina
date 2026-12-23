@@ -362,7 +362,7 @@ function oferta(extra: Record<string, unknown> = {}) {
     ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
     mensualidadActual: { mes: '2026-11', plan: { id: PLAN3, nombre: 'Plan 3 veces' }, clases: CLASES_BASICO },
     planes: [],
-    clases: [],
+    horas: [],
     ...extra,
   };
 }

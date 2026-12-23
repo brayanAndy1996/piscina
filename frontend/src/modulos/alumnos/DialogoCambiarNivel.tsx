@@ -1,5 +1,6 @@
 import {
   cambiarNivelSchema,
+  type DiaYHora,
   NIVELES,
   NOMBRE_NIVEL,
   type NivelNatacion,
@@ -21,12 +22,18 @@ import {
 } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
 import { formatearMes } from '../../lib/fechas';
-import { alternarClase } from '../inscripcion/campos';
-import { clasesSinCupo } from '../mensualidades/mensajes';
-import { ClasesPorDia } from '../mensualidades/ClasesPorDia';
-import { conClase, sinClase, textoDeClase } from '../mensualidades/campos';
+import {
+  horarioCompleto,
+  quitarHoras,
+  type SeleccionDeHorario,
+  seleccionDeHorario,
+  SIN_SELECCION,
+  sinHorasLlenas,
+} from '../horario/horario';
+import { horasSinCupo } from '../horario/mensajes';
+import { SelectorDeHorario } from '../horario/SelectorDeHorario';
+import { textoDeClase } from '../mensualidades/campos';
 import { quedanMenosOcurrenciasQueClases } from '../mensualidades/DialogoCambiarHorario';
-import { HorariosSinEntrenador } from '../mensualidades/HorariosSinEntrenador';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useCambiarNivel, useOpcionesCambioDeNivel } from './hooks';
 import { esCambioDeNivelSinSalida, mensajeDeCambioDeNivel, mensajeDeOpcionesDeNivel } from './mensajesCambioDeNivel';
@@ -73,8 +80,8 @@ export function DialogoCambiarNivel({
   const [nivelActual] = useState(nivelAlAbrir);
   const [nivel, setNivel] = useState<NivelNatacion | ''>('');
   const [cambiarClases, setCambiarClases] = useState(false);
-  const [claseIds, setClaseIds] = useState<string[]>([]);
-  const [sinCupo, setSinCupo] = useState<string[]>([]);
+  const [elegida, setElegida] = useState<SeleccionDeHorario>(SIN_SELECCION);
+  const [sinCupo, setSinCupo] = useState<DiaYHora[]>([]);
   const [hecho, setHecho] = useState<Hecho | null>(null);
   const [errorDeNivel, setErrorDeNivel] = useState<string | null>(null);
   const enCurso = useRef(false);
@@ -92,11 +99,13 @@ export function DialogoCambiarNivel({
   const primera = lectura?.matriculas[0];
   const otras = lectura?.matriculas.slice(1) ?? [];
   const ofreceClases = primera?.planAplica === true;
-  // Las clases elegidas que la lectura ya no ofrece (por ejemplo, se desactivó una al volver a leer) no se envían.
-  const elegidas = primera ? claseIds.filter((id) => primera.clasesDelPlan.some((clase) => clase.id === id)) : [];
-  const cantidad = primera?.plan.vecesPorSemana ?? 0;
+  // Si una hora dejó de tener lugar al volver a leer, no cuenta como elegida.
+  const seleccion = primera
+    ? sinHorasLlenas(elegida, primera.plan, primera.horasDelPlan, horarioActual(primera)).seleccion
+    : elegida;
+  const nuevo = primera ? horarioCompleto(seleccion, primera.plan.vecesPorSemana) : null;
   const conClases = cambiarClases && ofreceClases;
-  const completa = !conClases || elegidas.length === cantidad;
+  const completa = !conClases || nuevo !== null;
 
   const cerrar = () => {
     if (!pendiente) alCerrar();
@@ -105,19 +114,15 @@ export function DialogoCambiarNivel({
   const elegirNivel = (valor: string) => {
     setNivel(NIVELES.find((candidato) => candidato === valor) ?? '');
     setCambiarClases(false);
-    setClaseIds([]);
+    setElegida(SIN_SELECCION);
     setSinCupo([]);
     setErrorDeNivel(null);
     cambiar.reset();
   };
 
-  const elegirClase = (id: string) => {
-    if (!primera) return;
-    const elegibles = conClase(primera.clasesDelPlan);
-    const clase = elegibles.find((candidata) => candidata.id === id);
-    if (!clase) return;
-    setClaseIds((anteriores) => alternarClase(anteriores, clase, elegibles, primera.plan.vecesPorSemana));
-    setSinCupo((anteriores) => anteriores.filter((otra) => otra !== id));
+  const elegirHorario = (nueva: SeleccionDeHorario) => {
+    setElegida(nueva);
+    setSinCupo([]);
     cambiar.reset();
   };
 
@@ -128,7 +133,7 @@ export function DialogoCambiarNivel({
       nivelActual,
       nivel,
       motivo: campos.motivo,
-      ...(conClases && primera ? { horario: { matriculaId: primera.id, claseIds: elegidas } } : {}),
+      ...(conClases && primera && nuevo ? { horario: { matriculaId: primera.id, horario: nuevo } } : {}),
     });
     if (!validado.success) {
       for (const problema of validado.error.issues) {
@@ -146,11 +151,11 @@ export function DialogoCambiarNivel({
         alCambiar?.(respuesta);
       },
       onError: (falla) => {
-        // Las clases que se llenaron se marcan y se quitan de lo elegido: la lectura ya se volvió a pedir.
-        const llenas = clasesSinCupo(falla);
+        // Las horas que se llenaron se marcan y se quitan de lo elegido: la lectura ya se volvió a pedir.
+        const llenas = horasSinCupo(falla);
         if (llenas.length > 0) {
           setSinCupo(llenas);
-          setClaseIds((anteriores) => anteriores.filter((id) => !llenas.includes(id)));
+          setElegida((anterior) => quitarHoras(anterior, llenas));
         }
         // Lo que se vio de las mensualidades ya no es lo que hay: se vuelve a elegir con la lectura nueva.
         if (
@@ -158,7 +163,7 @@ export function DialogoCambiarNivel({
           esErrorDeApi(falla, 409, 'PLAN_NO_APLICA_AL_NIVEL')
         ) {
           setCambiarClases(false);
-          setClaseIds([]);
+          setElegida(SIN_SELECCION);
         }
         for (const { campo, mensaje } of erroresPorCampo(falla)) {
           if (campo === 'motivo') setError('motivo', { message: mensaje });
@@ -240,13 +245,14 @@ export function DialogoCambiarNivel({
                   cambiarClases={cambiarClases}
                   alAlternar={(valor) => {
                     setCambiarClases(valor);
-                    setClaseIds([]);
+                    // Se parte del horario actual (criterio 42).
+                    setElegida(valor ? seleccionDeHorario(horarioActual(primera), primera.plan) : SIN_SELECCION);
                     setSinCupo([]);
                     cambiar.reset();
                   }}
-                  elegidas={elegidas}
+                  seleccion={seleccion}
                   sinCupo={sinCupo}
-                  alElegirClase={elegirClase}
+                  alElegirHorario={elegirHorario}
                 />
               ) : (
                 <p className="text-sm text-pizarra">
@@ -291,73 +297,56 @@ export function DialogoCambiarNivel({
   );
 }
 
+/** El horario que tiene hoy la matrícula, como días y horas. */
+function horarioActual(matricula: OpcionesCambioDeNivel['matriculas'][number]): DiaYHora[] {
+  return matricula.clases.map(({ diaSemana, horaInicio }) => ({ diaSemana, horaInicio }));
+}
+
 function MatriculaPrimera({
   matricula,
   nivel,
   cambiarClases,
   alAlternar,
-  elegidas,
+  seleccion,
   sinCupo,
-  alElegirClase,
+  alElegirHorario,
 }: {
   matricula: OpcionesCambioDeNivel['matriculas'][number];
   nivel: NivelNatacion;
   cambiarClases: boolean;
   alAlternar: (valor: boolean) => void;
-  elegidas: string[];
-  sinCupo: string[];
-  alElegirClase: (id: string) => void;
+  seleccion: SeleccionDeHorario;
+  sinCupo: DiaYHora[];
+  alElegirHorario: (seleccion: SeleccionDeHorario) => void;
 }) {
   const { plan } = matricula;
   const mes = formatearMes(matricula.mes);
-  const horariosSinClase = sinClase(matricula.clases);
   if (!matricula.planAplica) {
     return (
-      <div className="min-w-0 space-y-3">
-        <p className="text-sm text-pizarra">
-          Mensualidad de <span className="tabular-nums">{mes}</span>: el plan {plan.nombre} no es para{' '}
-          {NOMBRE_NIVEL[nivel]}: sus clases se cambian al renovar.
-        </p>
-        <HorariosSinEntrenador horarios={horariosSinClase}>
-          Cambiar el nivel no toca su horario: lo conserva.
-        </HorariosSinEntrenador>
-      </div>
+      <p className="text-sm text-pizarra">
+        Mensualidad de <span className="tabular-nums">{mes}</span>: el plan {plan.nombre} no es para{' '}
+        {NOMBRE_NIVEL[nivel]}: sus clases se cambian al renovar.
+      </p>
     );
   }
   return (
     <div className="min-w-0 space-y-3">
       <CampoCasilla
         etiqueta={`Cambiar también sus clases de ${mes}`}
-        ayuda={`${plan.nombre}. Es opcional: sin esto, el alumno conserva sus clases actuales.`}
+        ayuda={`${plan.nombre}. Es opcional: sin esto, el alumno conserva sus clases actuales. Puede conservar los mismos días y hora.`}
         checked={cambiarClases}
         onChange={(evento) => alAlternar(evento.target.checked)}
       />
-      <HorariosSinEntrenador horarios={horariosSinClase}>
-        {cambiarClases
-          ? 'Aquí no se puede elegir porque todavía no hay clase. Si cambias sus clases, el alumno lo deja y queda solo con las que marques. Para conservarlo, desmarca «Cambiar también sus clases».'
-          : 'Si solo cambias el nivel, lo conserva. Si marcas «Cambiar también sus clases», lo deja y queda solo con las que marques.'}
-      </HorariosSinEntrenador>
       {cambiarClases ? (
-        <fieldset className="min-w-0 space-y-3">
-          <legend className="text-etiqueta font-semibold text-noche">
-            Días y horario (
-            {plan.vecesPorSemana === 1 ? 'elige 1 clase' : `elige ${plan.vecesPorSemana} clases, una por día`})
-          </legend>
-          <p className="text-sm text-pizarra" aria-live="polite">
-            Elegiste {elegidas.length} de {plan.vecesPorSemana}.
-          </p>
-          {conClase(matricula.clasesDelPlan).length === 0 ? (
-            <p className="text-sm text-pizarra">No hay clases de {NOMBRE_NIVEL[nivel]} para este plan.</p>
-          ) : null}
-          <ClasesPorDia
-            clasesDelPlan={matricula.clasesDelPlan}
-            claseIds={elegidas}
-            actuales={new Set()}
-            sinCupo={sinCupo}
-            vecesPorSemana={plan.vecesPorSemana}
-            alElegir={alElegirClase}
-          />
-        </fieldset>
+        <SelectorDeHorario
+          plan={plan}
+          horas={matricula.horasDelPlan}
+          seleccion={seleccion}
+          alCambiar={alElegirHorario}
+          permiteDistintas
+          actuales={horarioActual(matricula)}
+          sinCupo={sinCupo}
+        />
       ) : null}
     </div>
   );

@@ -1,56 +1,45 @@
-import {
-  type ClasePublica,
-  NIVELES,
-  NOMBRE_DIA,
-  NOMBRE_NIVEL,
-  type RespuestaFormularioInscripcion,
-} from '@aquagestion/contratos';
+import { type HoraConCupo, NIVELES, NOMBRE_NIVEL, type RespuestaFormularioInscripcion } from '@aquagestion/contratos';
+import type { ChangeEvent } from 'react';
+import type { Path } from 'react-hook-form';
 import { useWatch } from 'react-hook-form';
 import { frasePorTelefono } from '../../../componentes/Telefono';
-import { CampoSelect, Insignia } from '../../../componentes/ui';
+import { CampoSelect } from '../../../componentes/ui';
 import { formatearSoles } from '../../../lib/dinero';
-import { alternarClase, clasesParaPlan, planesParaNivel } from '../campos';
+import { type SeleccionDeHorario, seleccionNueva, SIN_SELECCION } from '../../horario/horario';
+import { SelectorDeHorario } from '../../horario/SelectorDeHorario';
+import { type CamposInscripcion, planesParaNivel } from '../campos';
 import { type FormularioInscripcion, mensajeDeError } from './comun';
 
 interface Propiedades {
   form: FormularioInscripcion;
   oferta: RespuestaFormularioInscripcion;
-  /** Clases que se llenaron mientras la persona elegía: se marcan como llenas y ya no se pueden elegir (HU-02). */
-  llenas: readonly ClasePublica[];
+  /** Las horas de la oferta que se pueden elegir. */
+  horas: readonly HoraConCupo[];
+  /** Con sesión de recepción se puede elegir una hora por día (criterios 25 y 42). */
+  permiteDistintas: boolean;
 }
 
-function textoDeCupos(cupos: number): string {
-  return cupos === 1 ? '1 cupo' : `${cupos} cupos`;
-}
+/** Los errores del horario no son de un campo registrado: se limpian por su ruta. */
+const ERRORES_DEL_HORARIO = ['inscripcion.dias', 'inscripcion.horario'] as unknown as Path<CamposInscripcion>[];
 
 /**
- * Paso 4: nivel, plan y clases (HU-02, RN-08, D-15). Solo se ofrecen los planes que aplican al nivel y las clases del nivel con cupo, en
- * los días y franjas del plan, una por día y tantas como las veces por semana del plan, cada una con sus cupos restantes.
+ * Paso del plan: nivel, plan, días y hora (HU-02, RN-08, D-15, D-43). Solo se ofrecen los planes que aplican al nivel; los días son los del plan y la
+ * hora, una sola para todos, entre las del plan que están abiertas.
  */
-export function PasoPlan({ form, oferta, llenas }: Propiedades) {
+export function PasoPlan({ form, oferta, horas, permiteDistintas }: Propiedades) {
   const { register, setValue, clearErrors, formState, control } = form;
   const nivel = useWatch({ control, name: 'alumno.nivel' });
   const planId = useWatch({ control, name: 'inscripcion.planId' });
-  const elegidas = useWatch({ control, name: 'inscripcion.claseIds' });
+  const seleccion = useWatch({ control, name: 'inscripcion.seleccion' });
 
   const planes = planesParaNivel(oferta.planes, nivel);
   const plan = planes.find((candidato) => candidato.id === planId);
-  const disponibles = plan ? clasesParaPlan(oferta.clases, plan, nivel) : [];
-  const idsDisponibles = new Set(disponibles.map((clase) => clase.id));
-  const sinCupo = plan ? clasesParaPlan(llenas, plan, nivel).filter((clase) => !idsDisponibles.has(clase.id)) : [];
-  const filas = [...disponibles, ...sinCupo].sort(
-    (a, b) => a.diaSemana - b.diaSemana || (a.horaInicio < b.horaInicio ? -1 : a.horaInicio > b.horaInicio ? 1 : 0),
-  );
-  const dias = [...new Set(filas.map((clase) => clase.diaSemana))];
-  const llenasIds = new Set(sinCupo.map((clase) => clase.id));
   const errorNivel = mensajeDeError(formState.errors, 'alumno.nivel');
   const errorPlan = mensajeDeError(formState.errors, 'inscripcion.planId');
-  const errorClases = mensajeDeError(formState.errors, 'inscripcion.claseIds');
 
-  const alElegir = (clase: ClasePublica) => {
-    if (!plan) return;
-    setValue('inscripcion.claseIds', alternarClase(elegidas, clase, filas, plan.vecesPorSemana), { shouldDirty: true });
-    clearErrors('inscripcion.claseIds');
+  const elegirHorario = (nueva: SeleccionDeHorario) => {
+    setValue('inscripcion.seleccion', nueva, { shouldDirty: true });
+    clearErrors(ERRORES_DEL_HORARIO);
   };
 
   return (
@@ -60,9 +49,9 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
         error={errorNivel}
         {...register('alumno.nivel', {
           onChange: () => {
-            clearErrors(['alumno.nivel', 'inscripcion.planId', 'inscripcion.claseIds']);
+            clearErrors(['alumno.nivel', 'inscripcion.planId', ...ERRORES_DEL_HORARIO]);
             setValue('inscripcion.planId', '');
-            setValue('inscripcion.claseIds', []);
+            setValue('inscripcion.seleccion', SIN_SELECCION);
           },
         })}
       >
@@ -93,9 +82,11 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
                     value={candidato.id}
                     className="mt-1 size-5 shrink-0 accent-aqua-profundo"
                     {...register('inscripcion.planId', {
-                      onChange: () => {
-                        clearErrors(['inscripcion.planId', 'inscripcion.claseIds']);
-                        setValue('inscripcion.claseIds', []);
+                      // Todos los radios comparten el registro: el plan elegido se lee del que cambió.
+                      onChange: (evento: ChangeEvent<HTMLInputElement>) => {
+                        clearErrors(['inscripcion.planId', ...ERRORES_DEL_HORARIO]);
+                        const elegido = planes.find((otro) => otro.id === evento.target.value);
+                        setValue('inscripcion.seleccion', elegido ? seleccionNueva(elegido) : SIN_SELECCION);
                       },
                     })}
                   />
@@ -119,67 +110,17 @@ export function PasoPlan({ form, oferta, llenas }: Propiedades) {
       ) : null}
 
       {plan ? (
-        <fieldset className="min-w-0 space-y-3" aria-describedby={errorClases ? 'error-clases' : undefined}>
-          <legend className="text-etiqueta font-semibold text-noche">
-            Días y horario (
-            {plan.vecesPorSemana === 1 ? 'elige 1 clase' : `elige ${plan.vecesPorSemana} clases, una por día`})
-          </legend>
-          <p className="text-sm tabular-nums text-pizarra" aria-live="polite">
-            Elegiste {elegidas.length} de {plan.vecesPorSemana}.
-          </p>
-          {filas.length === 0 ? (
-            <p className="text-sm text-pizarra">
-              No hay clases con cupo para este plan y nivel.{frasePorTelefono(oferta.academia.telefono)}
-            </p>
-          ) : null}
-          {dias.map((dia) => {
-            const delDia = filas.filter((clase) => clase.diaSemana === dia);
-            return (
-              <div
-                key={dia}
-                role="group"
-                aria-label={NOMBRE_DIA[dia]}
-                className="rounded-control border border-borde-suave bg-superficie p-3"
-              >
-                <p className="text-cuerpo font-semibold text-noche">{NOMBRE_DIA[dia]}</p>
-                <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
-                  {delDia.map((clase) => {
-                    const llena = llenasIds.has(clase.id);
-                    const marcada = elegidas.includes(clase.id);
-                    // Con todas las clases del plan ya elegidas, un día nuevo se bloquea hasta quitar alguna.
-                    const diaConElegida = delDia.some((otra) => elegidas.includes(otra.id));
-                    const completo = elegidas.length >= plan.vecesPorSemana && !diaConElegida;
-                    return (
-                      <label
-                        key={clase.id}
-                        className={`flex min-h-11 items-center gap-3 text-base ${llena || (completo && !marcada) ? 'cursor-not-allowed text-pizarra' : 'cursor-pointer text-noche'}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={marcada}
-                          disabled={llena || (completo && !marcada)}
-                          onChange={() => alElegir(clase)}
-                          className="size-5 shrink-0 accent-aqua-profundo"
-                        />
-                        <span className="tabular-nums">
-                          {clase.horaInicio} a {clase.horaFin}
-                          <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
-                            {llena ? <Insignia color="gris">Llena</Insignia> : textoDeCupos(clase.cuposRestantes)}
-                          </span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-          {errorClases ? (
-            <p id="error-clases" role="alert" className="text-etiqueta font-medium text-error">
-              {errorClases}
-            </p>
-          ) : null}
-        </fieldset>
+        <SelectorDeHorario
+          key={plan.id}
+          plan={plan}
+          horas={horas}
+          seleccion={seleccion}
+          alCambiar={elegirHorario}
+          permiteDistintas={permiteDistintas}
+          errorDias={mensajeDeError(formState.errors, 'inscripcion.dias')}
+          errorHoras={mensajeDeError(formState.errors, 'inscripcion.horario')}
+          telefono={oferta.academia.telefono}
+        />
       ) : null}
     </div>
   );

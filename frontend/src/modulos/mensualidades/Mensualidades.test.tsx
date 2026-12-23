@@ -36,20 +36,23 @@ const PLAN2 = 'b2222222-2222-4222-8222-222222222222';
 const C_LUN = 'c1111111-1111-4111-8111-111111111111';
 const C_MIE = 'c2222222-2222-4222-8222-222222222222';
 const C_VIE = 'c3333333-3333-4333-8333-333333333333';
-const C_MAR = 'c4444444-4444-4444-8444-444444444444';
-const C_MIE_19 = 'c5555555-5555-4555-8555-555555555555';
 const MATRICULA = 'd1111111-1111-4111-8111-111111111111';
 const PAGO = 'f1111111-1111-4111-8111-111111111111';
 const ID_CAJA = 'c0000000-0000-4000-8000-000000000001';
 // 26/11/2026 10:00 en Lima: la ventana de renovación (del 26 al 30) ya está abierta.
 const AHORA = new Date('2026-11-26T15:00:00.000Z');
 
-const HORARIO = { horaFin: '19:00', nivel: 'BASICO' } as const;
 const CLASES_DEL_MES = [
   { id: C_LUN, diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' },
   { id: C_MIE, diaSemana: 3, horaInicio: '18:00', horaFin: '19:00' },
   { id: C_VIE, diaSemana: 5, horaInicio: '18:00', horaFin: '19:00' },
 ];
+const HORARIO_DEL_MES = [1, 3, 5].map((diaSemana) => ({ diaSemana, horaInicio: '18:00' }));
+
+function hora(diaSemana: number, horaInicio: string, cuposRestantes: number, conPrioridad = false) {
+  const horaFin = `${String(Number(horaInicio.slice(0, 2)) + 1).padStart(2, '0')}:00`;
+  return { diaSemana, horaInicio, horaFin, cuposRestantes, conPrioridad };
+}
 
 function plan(id: string, nombre: string, veces: number, porMes: number, precio: string, dias: number[]) {
   return {
@@ -82,20 +85,12 @@ function oferta(extra: Record<string, unknown> = {}) {
       plan(PLAN2, 'Plan 2 veces', 2, 8, '90.00', [1, 2, 3, 4, 5]),
       plan(PLAN3, 'Plan 3 veces', 3, 12, '120.00', [1, 2, 3, 4, 5]),
     ],
-    clases: [
-      { id: C_LUN, ...HORARIO, diaSemana: 1, horaInicio: '18:00', cuposRestantes: 1, conPrioridad: true },
-      { id: C_MAR, ...HORARIO, diaSemana: 2, horaInicio: '18:00', cuposRestantes: 5, conPrioridad: false },
-      { id: C_MIE, ...HORARIO, diaSemana: 3, horaInicio: '18:00', cuposRestantes: 3, conPrioridad: true },
-      {
-        id: C_MIE_19,
-        ...HORARIO,
-        diaSemana: 3,
-        horaInicio: '19:00',
-        horaFin: '20:00',
-        cuposRestantes: 0,
-        conPrioridad: false,
-      },
-      { id: C_VIE, ...HORARIO, diaSemana: 5, horaInicio: '18:00', cuposRestantes: 12, conPrioridad: true },
+    horas: [
+      hora(1, '18:00', 1, true),
+      hora(2, '18:00', 5),
+      hora(3, '18:00', 3, true),
+      hora(3, '19:00', 0),
+      hora(5, '18:00', 12, true),
     ],
     ...extra,
   };
@@ -149,7 +144,7 @@ function respuestaRenovacion(
       fechaFin: '2026-12-31',
       clasesTotales: 12,
       total: '120.00',
-      conPrioridad: [C_LUN, C_MIE, C_VIE],
+      conPrioridad: HORARIO_DEL_MES,
       ...extra.renovacion,
     },
     pago: pago(extra.pago),
@@ -280,7 +275,7 @@ describe('/panel/alumnos/{id}: sección «Mensualidad» (criterio 20)', () => {
         mes: '2026-11',
         ventana: { desde: '2026-11-27', hasta: '2026-11-30' },
         planes: [],
-        clases: [],
+        horas: [],
       }),
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
@@ -388,36 +383,41 @@ describe('las consultas de la renovación llevan la identidad de la sesión (cri
 });
 
 describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', () => {
-  it('abre con el mes siguiente, el aviso de la ventana, el plan y las clases del alumno con «Su horario» y sus cupos', async () => {
+  it('abre con el mes siguiente, el aviso de la ventana, el plan y el horario del alumno con «Su horario» y sus cupos', async () => {
     const api = servidor();
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
-    const { dialogo } = await abrirDialogo();
+    const { usuario, dialogo } = await abrirDialogo();
     await esperarCotizacion(dialogo);
     expect(within(dialogo).getByLabelText('Mes a renovar')).toHaveValue('2026-12');
     expect(within(dialogo).getByText(/Estás renovando diciembre de 2026, el mes siguiente/)).toBeInTheDocument();
     expect(within(dialogo).getByRole('radio', { name: /Plan 3 veces/ })).toBeChecked();
     expect(within(dialogo).getByRole('radio', { name: /Plan 2 veces/ })).not.toBeChecked();
-    const lunes = within(dialogo).getByRole('group', { name: 'Lunes' });
-    expect(within(lunes).getByRole('checkbox', { name: /18:00 a 19:00/ })).toBeChecked();
-    expect(within(lunes).getByText('1 cupo')).toBeInTheDocument();
-    expect(within(lunes).getByText('Su horario')).toBeInTheDocument();
-    const martes = within(dialogo).getByRole('group', { name: 'Martes' });
-    expect(within(martes).getByText('5 cupos')).toBeInTheDocument();
-    expect(within(martes).queryByText('Su horario')).not.toBeInTheDocument();
-    // Una clase sin cupo aparece como llena y no se puede elegir.
-    const miercoles = within(dialogo).getByRole('group', { name: 'Miércoles' });
-    const llena = within(miercoles).getByRole('checkbox', { name: /19:00 a 20:00/ });
+    for (const dia of ['Lunes', 'Miércoles', 'Viernes']) {
+      expect(within(dialogo).getByRole('checkbox', { name: dia })).toBeChecked();
+    }
+    // La hora es la misma para los tres días: el menor cupo y «Su horario» porque los tres son suyos.
+    const suya = within(dialogo).getByRole('radio', { name: /18:00 a 19:00/ });
+    expect(suya).toBeChecked();
+    expect(suya).toHaveAccessibleName(/1 cupo.*Su horario/);
+    // Una hora sin cupo en alguno de los días sale como llena y no se puede elegir.
+    const llena = within(dialogo).getByRole('radio', { name: /19:00 a 20:00/ });
     expect(llena).toBeDisabled();
-    expect(within(miercoles).getByText('Llena')).toBeInTheDocument();
+    expect(llena).toHaveAccessibleName(/Llena/);
     expect(within(dialogo).getByText('Elegiste 3 de 3.')).toBeInTheDocument();
-    // La web no calcula el monto: lo pide a la API con el mes, el plan y las clases.
-    expect(llamadas(api, RUTA_COTIZACION)).toEqual([
-      { mes: '2026-12', planId: PLAN3, claseIds: [C_LUN, C_MIE, C_VIE] },
-    ]);
+    // La web no calcula el monto: lo pide a la API con el mes, el plan y el horario.
+    expect(llamadas(api, RUTA_COTIZACION)).toEqual([{ mes: '2026-12', planId: PLAN3, horario: HORARIO_DEL_MES }]);
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 120.00' })).toBeEnabled();
+
+    // En recepción se pueden poner horas distintas por día.
+    await usuario.click(within(dialogo).getByRole('checkbox', { name: /Horas distintas por día/ }));
+    const miercoles = within(dialogo).getByRole('group', { name: 'Miércoles' });
+    expect(within(miercoles).getByRole('radio', { name: /19:00 a 20:00/ })).toBeDisabled();
+    expect(within(miercoles).getByRole('radio', { name: /18:00 a 19:00/ })).toBeChecked();
+    const lunes = within(dialogo).getByRole('group', { name: 'Lunes' });
+    expect(within(lunes).queryByRole('radio', { name: /19:00 a 20:00/ })).toBeDisabled();
   });
 
-  it('cambiar de plan borra las clases y la cotización se vuelve a pedir con la elección nueva', async () => {
+  it('cambiar de plan borra el horario y la cotización se vuelve a pedir con la elección nueva', async () => {
     const api = servidor({
       extra: {
         [RUTA_COTIZACION]: (cuerpo) => {
@@ -438,10 +438,18 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     await usuario.click(within(dialogo).getByRole('radio', { name: /Plan 2 veces/ }));
     expect(within(dialogo).getByText('Elegiste 0 de 2.')).toBeInTheDocument();
     expect(within(dialogo).queryByRole('region', { name: 'Cotización' })).not.toBeInTheDocument();
-    await usuario.click(within(within(dialogo).getByRole('group', { name: 'Martes' })).getByRole('checkbox'));
-    await usuario.click(within(within(dialogo).getByRole('group', { name: 'Viernes' })).getByRole('checkbox'));
+    await usuario.click(within(dialogo).getByRole('checkbox', { name: 'Martes' }));
+    await usuario.click(within(dialogo).getByRole('checkbox', { name: 'Viernes' }));
+    await usuario.click(within(dialogo).getByRole('radio', { name: /18:00 a 19:00/ }));
     await esperarCotizacion(dialogo, 'S/ 90.00');
-    expect(llamadas(api, RUTA_COTIZACION).at(-1)).toEqual({ mes: '2026-12', planId: PLAN2, claseIds: [C_MAR, C_VIE] });
+    expect(llamadas(api, RUTA_COTIZACION).at(-1)).toEqual({
+      mes: '2026-12',
+      planId: PLAN2,
+      horario: [
+        { diaSemana: 2, horaInicio: '18:00' },
+        { diaSemana: 5, horaInicio: '18:00' },
+      ],
+    });
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 90.00' })).toBeInTheDocument();
   });
 
@@ -477,19 +485,16 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     const { usuario, dialogo } = await abrirDialogo();
     await esperarCotizacion(dialogo);
     await usuario.selectOptions(within(dialogo).getByLabelText('Mes a renovar'), '2026-11');
-    // El mes en curso no lleva el aviso del mes siguiente, y sin mensualidad actual no hay plan ni clases elegidos de antemano.
+    // El mes en curso no lleva el aviso del mes siguiente, y sin mensualidad actual no hay plan ni horario elegidos de antemano.
     await waitFor(() => expect(llamadas(api, RUTA_OFERTA_NOV)).toHaveLength(1));
     await waitFor(() => expect(within(dialogo).queryByText(/Cargando los planes/)).not.toBeInTheDocument());
     expect(within(dialogo).queryByText(/el mes siguiente/)).not.toBeInTheDocument();
     expect(within(dialogo).getByRole('radio', { name: /Plan 3 veces/ })).not.toBeChecked();
     await usuario.click(within(dialogo).getByRole('radio', { name: /Plan 3 veces/ }));
-    await usuario.click(within(within(dialogo).getByRole('group', { name: 'Lunes' })).getByRole('checkbox'));
-    await usuario.click(
-      within(within(dialogo).getByRole('group', { name: 'Miércoles' })).getByRole('checkbox', {
-        name: /18:00 a 19:00/,
-      }),
-    );
-    await usuario.click(within(within(dialogo).getByRole('group', { name: 'Viernes' })).getByRole('checkbox'));
+    for (const dia of ['Lunes', 'Miércoles', 'Viernes']) {
+      await usuario.click(within(dialogo).getByRole('checkbox', { name: dia }));
+    }
+    await usuario.click(within(dialogo).getByRole('radio', { name: /18:00 a 19:00/ }));
     await esperarCotizacion(dialogo, 'S/ 20.00');
     expect(
       within(dialogo).getByText(/Monto proporcional: 2 de 12 clases del mes \(precio del plan S\/ 120\.00\)/),
@@ -540,7 +545,7 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
       claveIdempotencia: expect.stringMatching(UUID) as unknown,
       mes: '2026-12',
       planId: PLAN3,
-      claseIds: [C_LUN, C_MIE, C_VIE],
+      horario: HORARIO_DEL_MES,
       montoMostrado: '120.00',
     });
   });
@@ -608,19 +613,18 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
     expect(segundo?.claveIdempotencia).toBe(primero?.claveIdempotencia);
   });
 
-  it('un 409 SIN_CUPO avisa, quita las clases llenas de la elección y vuelve a pedir la oferta', async () => {
+  it('un 409 SIN_CUPO dice qué día y hora se llenaron, quita la hora y vuelve a pedir la oferta', async () => {
     const api = servidor({
-      extra: { [RUTA_EFECTIVO]: () => error('SIN_CUPO', 409, { claseIds: [C_LUN] }) },
+      extra: { [RUTA_EFECTIVO]: () => error('SIN_CUPO', 409, { horas: [{ diaSemana: 1, horaInicio: '18:00' }] }) },
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo, cobrar } = await abrirYCobrar();
     const antes = llamadas(api, RUTA_OFERTA_DIC).length;
     await usuario.click(cobrar);
-    expect(await within(dialogo).findByText(/Alguna de las clases elegidas se llenó/)).toBeInTheDocument();
-    expect(within(dialogo).getByText('Elegiste 2 de 3.')).toBeInTheDocument();
-    expect(
-      within(within(dialogo).getByRole('group', { name: 'Lunes' })).getByRole('checkbox', { name: /18:00 a 19:00/ }),
-    ).not.toBeChecked();
+    expect(await within(dialogo).findByText('Se llenó: Lunes 18:00 a 19:00. Elige otra opción.')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Elegiste 3 de 3.')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('radio', { name: /18:00 a 19:00/ })).not.toBeChecked();
+    expect(within(dialogo).getByRole('radio', { name: /18:00 a 19:00/ })).toHaveAccessibleName(/Sin cupo/);
     await waitFor(() => expect(llamadas(api, RUTA_OFERTA_DIC).length).toBeGreaterThan(antes));
     expect(within(dialogo).getByRole('button', { name: 'Cobrar' })).toBeDisabled();
   });
@@ -764,7 +768,7 @@ describe('diálogo «Renovar»: Yape o transferencia (criterio 20)', () => {
       claveIdempotencia: expect.stringMatching(UUID) as unknown,
       mes: '2026-12',
       planId: PLAN3,
-      claseIds: [C_LUN, C_MIE, C_VIE],
+      horario: HORARIO_DEL_MES,
       metodo: 'YAPE',
       numeroOperacion: 'YP-778899',
       monto: '120.00',
@@ -844,43 +848,25 @@ describe('diálogo «Renovar»: Yape o transferencia (criterio 20)', () => {
   });
 });
 
-describe('horarios sin entrenador en «Mensualidad» y «Renovar» (038a, criterio 12)', () => {
-  const SIN_CLASE = { id: null, diaSemana: 2, horaInicio: '07:00', horaFin: '08:00' };
+describe('horarios sin entrenador en «Mensualidad» y «Renovar» (038a, criterio 12; 038b)', () => {
+  const SIN_CLASE = { id: null, diaSemana: 3, horaInicio: '18:00', horaFin: '19:00' };
   const conHorarioSinClase = () =>
     oferta({
       mensualidadActual: {
         mes: '2026-11',
         plan: { id: PLAN3, nombre: 'Plan 3 veces' },
-        clases: [...CLASES_DEL_MES.slice(0, 2), SIN_CLASE],
+        clases: [CLASES_DEL_MES[0], SIN_CLASE, CLASES_DEL_MES[2]],
       },
-      clases: [...oferta().clases, { ...SIN_CLASE, nivel: 'BASICO', cuposRestantes: 0, conPrioridad: false }],
     });
 
-  it('la sección lo marca y el diálogo lo muestra aparte, avisa que no pasa y no manda su id', async () => {
+  it('la sección lo marca y el diálogo lo elige como los demás: ya no se pierde al renovar', async () => {
     const api = servidor({ oferta: conHorarioSinClase() });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     expect(await screen.findByText('· Sin entrenador asignado')).toBeInTheDocument();
-    const { usuario, dialogo } = await abrirDialogo();
-    const aviso = within(dialogo).getByRole('group', { name: 'Sin entrenador asignado' });
-    expect(aviso).toHaveTextContent('Martes 07:00 a 08:00');
-    expect(aviso).toHaveTextContent('La mensualidad nueva tendrá solo las clases que marques');
-    // La fila sin clase no es una casilla, y con ella no se completa la selección inicial.
-    expect(within(dialogo).queryByRole('checkbox', { name: /^07:00/ })).not.toBeInTheDocument();
-    expect(within(dialogo).getByText('Elegiste 0 de 3.')).toBeInTheDocument();
-    for (const [dia, hora] of [
-      ['Lunes', '18:00'],
-      ['Martes', '18:00'],
-      ['Viernes', '18:00'],
-    ] as const) {
-      await usuario.click(
-        within(within(dialogo).getByRole('group', { name: dia })).getByRole('checkbox', {
-          name: new RegExp(`^${hora}`),
-        }),
-      );
-    }
+    const { dialogo } = await abrirDialogo();
     await esperarCotizacion(dialogo);
-    expect(llamadas(api, RUTA_COTIZACION)).toEqual([
-      { mes: '2026-12', planId: PLAN3, claseIds: [C_LUN, C_MAR, C_VIE] },
-    ]);
+    expect(within(dialogo).queryByText(/se puede elegir porque/)).not.toBeInTheDocument();
+    expect(within(dialogo).getByText('Elegiste 3 de 3.')).toBeInTheDocument();
+    expect(llamadas(api, RUTA_COTIZACION)).toEqual([{ mes: '2026-12', planId: PLAN3, horario: HORARIO_DEL_MES }]);
   });
 });

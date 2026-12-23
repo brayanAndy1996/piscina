@@ -1,5 +1,5 @@
 import { textosConsentimiento, VERSION_CONSENTIMIENTOS } from '@aquagestion/contratos';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, simularApi, simularUrlLocal } from '../../pruebas-api';
@@ -10,8 +10,6 @@ import { claveDelBorrador } from './borrador';
 const NOMBRE = 'Academia de Natación Los Delfines';
 const P2 = 'a1111111-1111-4111-8111-111111111111';
 const P3 = 'a2222222-2222-4222-8222-222222222222';
-const C_LUN_17 = 'c1111111-1111-4111-8111-111111111111';
-const C_MIE_18 = 'c3333333-3333-4333-8333-333333333333';
 const TOKEN = 'dUg8U3s15Gr1QAQy0Rjl0cG5bd86JkGqUa__duZr1Ew';
 const CLAVE_GUARDADA = '6f0f8b5e-1c0a-4f6e-9a63-7a3d1b2c4d5e';
 const CLAVE_STORAGE = claveDelBorrador('delfines');
@@ -30,10 +28,13 @@ const PLAN_2 = {
 };
 const PLAN_3 = { ...PLAN_2, id: P3, nombre: 'Plan 3 veces', vecesPorSemana: 3, franjasPermitidas: ['18:00'] };
 
-function clase(id: string, diaSemana: number, horaInicio: string, cuposRestantes = 12) {
-  const fin = `${String(Number(horaInicio.slice(0, 2)) + 1).padStart(2, '0')}:00`;
-  return { id, nivel: 'BASICO', diaSemana, horaInicio, horaFin: fin, cuposRestantes };
+function hora(diaSemana: number, horaInicio: string, cuposRestantes = 12) {
+  return { diaSemana, horaInicio, cuposRestantes };
 }
+
+const DIAS_DE_PLAN = [1, 3];
+/** Lunes y miércoles a las 17:00, tal como queda guardado el horario elegido. */
+const SELECCION = { dias: DIAS_DE_PLAN, hora: '17:00', distintas: false, porDia: {} };
 
 function oferta(extra: Record<string, unknown> = {}) {
   return {
@@ -41,7 +42,7 @@ function oferta(extra: Record<string, unknown> = {}) {
     mes: '2026-11',
     hoy: '2026-11-20',
     planes: [PLAN_2, PLAN_3],
-    clases: [clase(C_LUN_17, 1, '17:00'), clase(C_MIE_18, 3, '18:00')],
+    horas: [hora(1, '17:00'), hora(3, '17:00'), hora(1, '18:00'), hora(3, '18:00')],
     consentimientos: {
       version: VERSION_CONSENTIMIENTOS,
       textos: textosConsentimiento(NOMBRE, { menor: false }),
@@ -143,8 +144,9 @@ async function fichaYPlan(user: Usuario) {
 async function elegirPlanDeDos(user: Usuario) {
   await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
   await user.click(screen.getByLabelText(/Plan 2 veces/));
-  await user.click(within(screen.getByRole('group', { name: 'Lunes' })).getByLabelText(/17:00 a 18:00/));
-  await user.click(within(screen.getByRole('group', { name: 'Miércoles' })).getByLabelText(/18:00 a 19:00/));
+  await user.click(screen.getByRole('checkbox', { name: 'Lunes' }));
+  await user.click(screen.getByRole('checkbox', { name: 'Miércoles' }));
+  await user.click(screen.getByRole('radio', { name: /17:00 a 18:00/ }));
 }
 
 /** Espera a que el borrador guardado cumpla la condición (el guardado tiene una espera de unos 500 ms). */
@@ -183,7 +185,7 @@ function borradorSembrado(
       contactoEsApoderado: false,
     },
     apoderado: { nombres: '', apellidos: '', dni: '', telefono: '', parentesco: '', correo: '' },
-    inscripcion: { planId: '', claseIds: [], mes: '' },
+    inscripcion: { planId: '', seleccion: { dias: [], hora: '', distintas: false, porDia: {} }, mes: '' },
     ...extra.campos,
   };
   sessionStorage.setItem(
@@ -261,33 +263,41 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     servidor();
     borradorSembrado({
       paso: 'plan',
-      campos: { inscripcion: { planId: 'a9999999-9999-4999-8999-999999999999', claseIds: [C_LUN_17], mes: '' } },
+      campos: { inscripcion: { planId: 'a9999999-9999-4999-8999-999999999999', seleccion: SELECCION, mes: '' } },
     });
     await abrir('Plan y horario');
     expect(screen.getByText(AVISO)).toBeInTheDocument();
     expect(screen.getByLabelText('Nivel')).toHaveValue('BASICO');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(await screen.findByLabelText(/Plan 2 veces/)).not.toBeChecked();
-    expect(screen.queryByRole('group', { name: 'Lunes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Lunes' })).not.toBeInTheDocument();
   });
 
-  it('la clase sin cupo o que ya no existe se quita y el plan se conserva', async () => {
-    servidor({}, oferta({ clases: [clase(C_LUN_17, 1, '17:00', 0), clase(C_MIE_18, 3, '18:00')] }));
+  it('la hora que se llenó se quita, y los días y el plan se conservan', async () => {
+    servidor({}, oferta({ horas: [hora(1, '17:00', 0), hora(3, '17:00'), hora(1, '18:00'), hora(3, '18:00')] }));
     borradorSembrado({
       paso: 'plan',
-      campos: {
-        inscripcion: {
-          planId: P2,
-          claseIds: [C_LUN_17, C_MIE_18, 'c9999999-9999-4999-8999-999999999999'],
-          mes: '',
-        },
-      },
+      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '' } },
     });
     await abrir('Plan y horario');
     await waitFor(() => expect(screen.getByLabelText(/Plan 2 veces/)).toBeChecked());
-    const miercoles = within(screen.getByRole('group', { name: 'Miércoles' })).getByLabelText(/18:00 a 19:00/);
-    await waitFor(() => expect(miercoles).toBeChecked());
+    expect(screen.getByRole('checkbox', { name: 'Lunes' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Miércoles' })).toBeChecked();
+    await waitFor(() => expect(screen.getByRole('radio', { name: /17:00 a 18:00/ })).not.toBeChecked());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('un borrador de antes del cupo por hora (con clases) no rompe la página: conserva los datos y el plan', async () => {
+    servidor();
+    borradorSembrado({
+      paso: 'plan',
+      campos: { inscripcion: { planId: P2, claseIds: ['c1111111-1111-4111-8111-111111111111'], mes: '' } },
+    });
+    await abrir('Plan y horario');
+    expect(screen.getByText(AVISO)).toBeInTheDocument();
+    expect(screen.getByLabelText('Nivel')).toHaveValue('BASICO');
+    await waitFor(() => expect(screen.getByLabelText(/Plan 2 veces/)).toBeChecked());
+    expect(screen.getByText('Elegiste 0 de 2.')).toBeInTheDocument();
   });
 
   it('un borrador en el paso de apoderado de un adulto vuelve a Datos', async () => {
@@ -333,7 +343,7 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     const api = servidor();
     borradorSembrado({
       paso: 'plan',
-      campos: { inscripcion: { planId: P2, claseIds: [C_LUN_17, C_MIE_18], mes: '' } },
+      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '' } },
     });
     const user = await abrir('Plan y horario');
     await waitFor(() => expect(screen.getByLabelText(/Plan 2 veces/)).toBeChecked());
@@ -354,7 +364,7 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     servidor({ [POST_ENVIO]: () => error('SOLICITUD_YA_REGISTRADA', 409, { codigo: 'AQ-7F3K9X' }) });
     borradorSembrado({
       paso: 'plan',
-      campos: { inscripcion: { planId: P2, claseIds: [C_LUN_17, C_MIE_18], mes: '' } },
+      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '' } },
     });
     const user = await abrir('Plan y horario');
     await waitFor(() => expect(screen.getByLabelText(/Plan 2 veces/)).toBeChecked());

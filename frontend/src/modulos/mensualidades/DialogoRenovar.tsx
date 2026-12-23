@@ -1,7 +1,7 @@
 import {
   type CotizarRenovacion,
   datosRenovacionComprobanteSchema,
-  NOMBRE_DIA,
+  type DiaYHora,
   type OfertaRenovacion,
   type PlanPublico,
   renovarEnEfectivoSchema,
@@ -18,7 +18,6 @@ import {
   Cargando,
   ESTILO_BOTON,
   IconoResultado,
-  Insignia,
   Modal,
 } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
@@ -28,16 +27,26 @@ import { nuevaClaveUuid } from '../../lib/uuid';
 import { CampoCodigoDescuento } from '../descuentos/CampoCodigoDescuento';
 import { mensajeDeDescuento } from '../descuentos/formato';
 import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
-import { alternarClase } from '../inscripcion/campos';
 import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
+import {
+  claveDeHorario,
+  horarioCompleto,
+  quitarHoras,
+  type SeleccionDeHorario,
+  seleccionDeHorario,
+  seleccionNueva,
+  SIN_SELECCION,
+  sinHorasLlenas,
+} from '../horario/horario';
+import { horasSinCupo } from '../horario/mensajes';
+import { SelectorDeHorario } from '../horario/SelectorDeHorario';
 import { useCajaDeHoyAbierta } from '../pagos/hooks';
 import { BotonQrDeRecepcion } from '../qr-yape/BotonQrDeRecepcion';
 import { useQrDeRecepcion } from '../qr-yape/hooks';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
-import { clasesDelPlan, conClase, sinClase, textoDeClase, textoDeCupos } from './campos';
-import { HorariosSinEntrenador } from './HorariosSinEntrenador';
+import { textoDeClase } from './campos';
 import {
   useCotizacionDeRenovacion,
   useOfertaRenovacion,
@@ -45,7 +54,6 @@ import {
   useRenovarEnEfectivo,
 } from './hooks';
 import {
-  clasesSinCupo,
   esCambioDeMonto,
   esErrorDeCajaAlRenovar,
   esErrorDeCampoDelComprobante,
@@ -57,7 +65,7 @@ import {
 
 interface Propiedades {
   alumnoId: string;
-  /** La oferta que ya tiene a la vista la sección: de ahí salen el alumno y los meses; los planes y las clases se piden por mes. */
+  /** La oferta que ya tiene a la vista la sección: de ahí salen el alumno y los meses; los planes y las horas se piden por mes. */
   ofertaInicial: OfertaRenovacion;
   alCerrar: () => void;
   /** Se llama cuando la API aceptó la renovación (con el resultado a la vista); la lista de alumnos la usa para volver a pedirse y avisar. */
@@ -79,8 +87,8 @@ const NOMBRE_COMPROBANTE = {
 };
 
 /**
- * «Renovar» la mensualidad de un alumno (HU-12, D-03, D-04, D-06; criterio 20 de 010). Se elige el mes (los que la API permite ahora), el plan
- * y las clases (con los cupos y la marca «Su horario» en las que el alumno ya tenía), y se cobra: en efectivo (necesita la caja de hoy
+ * «Renovar» la mensualidad de un alumno (HU-12, D-03, D-04, D-06; criterio 20 de 010; 038b, criterios 27 y 42). Se elige el mes (los que la API permite
+ * ahora), el plan, los días y la hora (con los cupos y la marca «Su horario» en las que el alumno ya tenía), y se cobra: en efectivo (necesita la caja de hoy
  * abierta) o con el comprobante de Yape o transferencia, que queda en la bandeja de verificación. El monto sale de la cotización de la API:
  * la web no calcula nada. La `claveIdempotencia` se genera al abrir el diálogo y no cambia entre intentos; mientras el envío va en camino
  * no se manda otro, así que un doble clic o un reintento no cobra dos veces.
@@ -121,8 +129,8 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }:
         </fieldset>
         {mes > mesEnCurso ? (
           <Aviso>
-            Estás renovando {formatearMes(mes)}, el mes siguiente. Hasta el día 1, el lugar de cada alumno vigente en
-            sus clases queda apartado para él: las clases con «Su horario» son las que este alumno ya tenía.
+            Estás renovando {formatearMes(mes)}, el mes siguiente. Hasta el día 1, el lugar de cada alumno vigente en su
+            día y hora queda apartado para él: las horas con «Su horario» son las que este alumno ya tenía.
           </Aviso>
         ) : null}
 
@@ -154,7 +162,7 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }:
             </div>
           </div>
         ) : (
-          <Cargando texto="Cargando los planes y las clases…" />
+          <Cargando texto="Cargando los planes y los horarios…" />
         )}
       </div>
     </Modal>
@@ -172,24 +180,22 @@ interface PropiedadesFormulario {
 
 type CampoComprobante = 'numeroOperacion' | 'monto' | 'fechaOperacion';
 
-/** El plan y las clases con las que se abre el formulario: las de la mensualidad actual, si siguen en la oferta y tienen lugar. */
-function seleccionInicial(oferta: OfertaRenovacion): { planId: string; claseIds: string[] } {
+/** El plan y el horario con los que se abre el formulario: los de la mensualidad actual, si siguen en la oferta y tienen lugar. */
+function seleccionInicial(oferta: OfertaRenovacion): { planId: string; seleccion: SeleccionDeHorario } {
   const actual = oferta.mensualidadActual;
   const plan = actual ? oferta.planes.find((candidato) => candidato.id === actual.plan.id) : undefined;
-  if (!actual || !plan) return { planId: '', claseIds: [] };
-  const disponibles = new Map(clasesDelPlan(oferta.clases, plan).map((clase) => [clase.id, clase]));
-  const claseIds: string[] = [];
-  for (const clase of conClase(actual.clases)) {
-    const disponible = disponibles.get(clase.id);
-    if (disponible && disponible.cuposRestantes > 0) claseIds.push(disponible.id);
-  }
-  return { planId: plan.id, claseIds: claseIds.length === plan.vecesPorSemana ? claseIds : [] };
+  if (!actual || !plan) return { planId: '', seleccion: SIN_SELECCION };
+  const partida = seleccionDeHorario(actual.clases, plan);
+  const { seleccion, quitadas } = sinHorasLlenas(partida, plan, oferta.horas);
+  const completa = quitadas.length === 0 && horarioCompleto(seleccion, plan.vecesPorSemana) !== null;
+  return { planId: plan.id, seleccion: completa ? seleccion : seleccionNueva(plan) };
 }
 
 function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar, alTerminar }: PropiedadesFormulario) {
   const inicial = useState(() => seleccionInicial(oferta))[0];
   const [planId, setPlanId] = useState(inicial.planId);
-  const [claseIds, setClaseIds] = useState<string[]>(inicial.claseIds);
+  const [guardada, setElegida] = useState<SeleccionDeHorario>(inicial.seleccion);
+  const [sinCupo, setSinCupo] = useState<DiaYHora[]>([]);
   const [metodo, setMetodo] = useState<Metodo>('EFECTIVO');
   const [cambioDeMonto, setCambioDeMonto] = useState<{ firma: string; total: string } | null>(null);
   const [numeroOperacion, setNumeroOperacion] = useState('');
@@ -211,10 +217,11 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const { consulta: consultaCaja, caja, revisada, abierta, fallo } = useCajaDeHoyAbierta();
 
   const plan: PlanPublico | undefined = oferta.planes.find((candidato) => candidato.id === planId);
-  const filas = plan ? clasesDelPlan(oferta.clases, plan) : [];
-  const dias = [...new Set(filas.map((clase) => clase.diaSemana))];
-  const completa = plan !== undefined && claseIds.length === plan.vecesPorSemana;
-  const seleccion: CotizarRenovacion | null = completa ? { mes: oferta.mes, planId, claseIds } : null;
+  // Si una hora dejó de tener lugar al volver a leer la oferta, no cuenta como elegida.
+  const horarioElegido = plan ? sinHorasLlenas(guardada, plan, oferta.horas).seleccion : SIN_SELECCION;
+  const horario = plan ? horarioCompleto(horarioElegido, plan.vecesPorSemana) : null;
+  const completa = horario !== null;
+  const seleccion: CotizarRenovacion | null = horario ? { mes: oferta.mes, planId, horario } : null;
   const cotizacion = useCotizacionDeRenovacion(alumnoId, seleccion);
   const conCodigo = useCotizacionDeRenovacion(
     alumnoId,
@@ -231,7 +238,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   // Lo que se manda al registrar: el código solo si la API lo aceptó en la cotización (su texto normalizado).
   const seleccionDeEnvio = seleccion && descuento ? { ...seleccion, codigoDescuento: descuento.codigo } : seleccion;
   const firma = seleccion
-    ? `${seleccion.planId}|${[...seleccion.claseIds].sort().join(',')}|${descuento?.codigo ?? ''}`
+    ? `${seleccion.planId}|${seleccion.horario.map(claveDeHorario).sort().join(',')}|${descuento?.codigo ?? ''}`
     : '';
 
   const total =
@@ -283,15 +290,16 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   };
 
   const elegirPlan = (id: string) => {
+    const nuevo = oferta.planes.find((candidato) => candidato.id === id);
     setPlanId(id);
-    setClaseIds([]);
+    setElegida(nuevo ? seleccionNueva(nuevo) : SIN_SELECCION);
+    setSinCupo([]);
     limpiarResultado();
   };
 
-  const elegirClase = (id: string) => {
-    const clase = filas.find((candidata) => candidata.id === id);
-    if (!plan || !clase) return;
-    setClaseIds((actuales) => alternarClase(actuales, clase, filas, plan.vecesPorSemana));
+  const elegirHorario = (nueva: SeleccionDeHorario) => {
+    setElegida(nueva);
+    setSinCupo([]);
     limpiarResultado();
   };
 
@@ -309,9 +317,12 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
       setMontoEscrito(null);
       if (metodo !== 'EFECTIVO') setErrores({ monto: mensajeDeRenovacion(error) });
     }
-    // Las clases que se llenaron se quitan de lo elegido: la oferta ya se volvió a pedir.
-    const llenas = clasesSinCupo(error);
-    if (llenas.length > 0) setClaseIds((actuales) => actuales.filter((id) => !llenas.includes(id)));
+    // Las horas que se llenaron se quitan de lo elegido: la oferta ya se volvió a pedir.
+    const llenas = horasSinCupo(error);
+    if (llenas.length > 0) {
+      setSinCupo(llenas);
+      setElegida((anterior) => quitarHoras(anterior, llenas));
+    }
     const delServidor: Partial<Record<CampoComprobante, string>> = {};
     if (esErrorDeApi(error, 409, 'NUMERO_OPERACION_YA_USADO')) delServidor.numeroOperacion = mensajeDeRenovacion(error);
     if (esErrorDeApi(error, 409, 'FECHA_OPERACION_NO_VALIDA')) delServidor.fechaOperacion = mensajeDeRenovacion(error);
@@ -445,66 +456,15 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
         </fieldset>
 
         {plan ? (
-          <fieldset className="min-w-0 space-y-3">
-            <legend className="text-etiqueta font-semibold text-noche">
-              Días y horario (
-              {plan.vecesPorSemana === 1 ? 'elige 1 clase' : `elige ${plan.vecesPorSemana} clases, una por día`})
-            </legend>
-            <p className="text-sm text-pizarra" aria-live="polite">
-              Elegiste {claseIds.length} de {plan.vecesPorSemana}.
-            </p>
-            {filas.length === 0 ? (
-              <p className="text-sm text-pizarra">No hay clases para este plan y el nivel del alumno.</p>
-            ) : null}
-            <HorariosSinEntrenador horarios={sinClase(oferta.clases)}>
-              Es parte de su horario, pero no se puede elegir porque todavía no hay clase. La mensualidad nueva tendrá
-              solo las clases que marques. Para conservarlo, no renueves todavía: antes hay que crear su clase en
-              «Clases y horarios».
-            </HorariosSinEntrenador>
-            {dias.map((dia) => {
-              const delDia = filas.filter((clase) => clase.diaSemana === dia);
-              const diaConElegida = delDia.some((otra) => claseIds.includes(otra.id));
-              const completo = claseIds.length >= plan.vecesPorSemana && !diaConElegida;
-              return (
-                <div
-                  key={dia}
-                  role="group"
-                  aria-label={NOMBRE_DIA[dia]}
-                  className="rounded-control border border-borde-suave bg-superficie p-3"
-                >
-                  <p className="text-sm font-semibold text-noche">{NOMBRE_DIA[dia]}</p>
-                  <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
-                    {delDia.map((clase) => {
-                      const marcada = claseIds.includes(clase.id);
-                      const llena = clase.cuposRestantes === 0;
-                      const bloqueada = (llena || completo) && !marcada;
-                      return (
-                        <label
-                          key={clase.id}
-                          className={`flex min-h-11 items-center gap-3 text-base ${bloqueada ? 'cursor-not-allowed text-pizarra' : 'cursor-pointer text-noche'}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={marcada}
-                            disabled={bloqueada}
-                            onChange={() => elegirClase(clase.id)}
-                            className="size-5 shrink-0 accent-aqua-profundo"
-                          />
-                          <span className="tabular-nums">
-                            {clase.horaInicio} a {clase.horaFin}
-                            <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
-                              {llena ? 'Llena' : textoDeCupos(clase.cuposRestantes)}
-                              {clase.conPrioridad ? <Insignia color="azul">Su horario</Insignia> : null}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </fieldset>
+          <SelectorDeHorario
+            key={plan.id}
+            plan={plan}
+            horas={oferta.horas}
+            seleccion={horarioElegido}
+            alCambiar={elegirHorario}
+            permiteDistintas
+            sinCupo={sinCupo}
+          />
         ) : null}
 
         {completa && cotizacion.data ? (

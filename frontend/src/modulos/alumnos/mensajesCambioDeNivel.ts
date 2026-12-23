@@ -1,5 +1,6 @@
 import { esErrorDeApi } from '../../api/cliente';
 import { mensajeGeneral } from '../../lib/errores';
+import { horasSinCupo, mensajeDeHorasLlenas } from '../horario/mensajes';
 
 /** Lo que se dice ante cada error del cambio de nivel directo (lote 029, criterios 2.2 a 2.4 y 2.10). Textos en español y sin códigos. */
 
@@ -15,11 +16,9 @@ export function mensajeDeCambioDeNivel(error: unknown): string {
     return 'El plan de esa mensualidad no es para el nivel elegido: sus clases se cambian al renovar. Actualizamos las opciones.';
   }
   if (esErrorDeApi(error, 409, 'SELECCION_NO_VALIDA')) {
-    return 'Las clases elegidas no sirven para este plan y nivel. Revisa que sean una por día y de los horarios del plan.';
+    return 'Los días y la hora elegidos no sirven para este plan. Marca tantos días como veces por semana y una hora que el plan permita.';
   }
-  if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
-    return 'Alguna de las clases elegidas se llenó mientras elegías. Las marcamos «Sin cupo» y las quitamos de lo elegido: elige otra opción.';
-  }
+  if (esErrorDeApi(error, 409, 'SIN_CUPO')) return mensajeDeHorasLlenas(horasSinCupo(error));
   if (esErrorDeApi(error, 404)) return 'El alumno ya no existe o no es de tu academia. Actualizamos la página.';
   if (esErrorDeApi(error, 403)) return 'No tienes permiso para cambiar el nivel de un alumno.';
   return mensajeGeneral(error);

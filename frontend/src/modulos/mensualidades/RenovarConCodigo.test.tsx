@@ -24,12 +24,12 @@ const ID_CAJA = 'c0000000-0000-4000-8000-000000000001';
 // 26/11/2026 10:00 en Lima: la ventana de renovación (del 26 al 30) ya está abierta.
 const AHORA = new Date('2026-11-26T15:00:00.000Z');
 
-const HORARIO = { horaFin: '19:00', nivel: 'BASICO' } as const;
 const CLASES_DEL_MES = [
   { id: C_LUN, diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' },
   { id: C_MIE, diaSemana: 3, horaInicio: '18:00', horaFin: '19:00' },
   { id: C_VIE, diaSemana: 5, horaInicio: '18:00', horaFin: '19:00' },
 ];
+const HORARIO_DEL_MES = [1, 3, 5].map((diaSemana) => ({ diaSemana, horaInicio: '18:00' }));
 
 const DESCUENTO = {
   codigo: 'BECA20',
@@ -65,10 +65,10 @@ const OFERTA = {
       nivelesAplicables: ['BASICO'],
     },
   ],
-  clases: [
-    { id: C_LUN, ...HORARIO, diaSemana: 1, horaInicio: '18:00', cuposRestantes: 3, conPrioridad: true },
-    { id: C_MIE, ...HORARIO, diaSemana: 3, horaInicio: '18:00', cuposRestantes: 3, conPrioridad: true },
-    { id: C_VIE, ...HORARIO, diaSemana: 5, horaInicio: '18:00', cuposRestantes: 3, conPrioridad: true },
+  horas: [
+    { diaSemana: 1, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 3, conPrioridad: true },
+    { diaSemana: 3, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 3, conPrioridad: true },
+    { diaSemana: 5, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 3, conPrioridad: true },
   ],
 };
 
@@ -96,7 +96,7 @@ function respuestaRenovacion(conDescuento: boolean) {
       fechaFin: '2026-12-31',
       clasesTotales: 12,
       total: conDescuento ? '100.00' : '120.00',
-      conPrioridad: [C_LUN, C_MIE, C_VIE],
+      conPrioridad: HORARIO_DEL_MES,
       ...(conDescuento ? { descuento: DESCUENTO } : {}),
     },
     pago: {
@@ -229,7 +229,7 @@ describe('«Renovar» con código de descuento (criterios 24 y 35)', () => {
       expect.not.objectContaining({ codigoDescuento: expect.anything() as unknown }),
     ]);
     for (const pedido of llamadas(api, RUTA_COTIZACION)) {
-      expect(pedido).toEqual({ mes: '2026-12', planId: PLAN3, claseIds: [C_LUN, C_MIE, C_VIE] });
+      expect(pedido).toEqual({ mes: '2026-12', planId: PLAN3, horario: HORARIO_DEL_MES });
     }
   });
 
@@ -243,7 +243,7 @@ describe('«Renovar» con código de descuento (criterios 24 y 35)', () => {
     expect(llamadas(api, RUTA_COTIZACION)[1]).toEqual({
       mes: '2026-12',
       planId: PLAN3,
-      claseIds: [C_LUN, C_MIE, C_VIE],
+      horario: HORARIO_DEL_MES,
       codigoDescuento: 'beca-20',
     });
     const cotizada = within(within(dialogo).getByRole('region', { name: 'Cotización' }));
@@ -272,7 +272,7 @@ describe('«Renovar» con código de descuento (criterios 24 y 35)', () => {
       expect.objectContaining({
         mes: '2026-12',
         planId: PLAN3,
-        claseIds: [C_LUN, C_MIE, C_VIE],
+        horario: HORARIO_DEL_MES,
         montoMostrado: '100.00',
         codigoDescuento: 'BECA20',
       }),
