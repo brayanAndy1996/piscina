@@ -6,9 +6,13 @@ import { bloquearActorVigente, type actorDeSesion } from '../autenticacion/actor
 import { propuestaNoEncontrada } from './errores';
 
 /**
- * El orden común de toda resolución de la bandeja (spec 041a, criterios 14, 20, 21, 23 y 25; DT-2): `bloquearActorVigente` → la propuesta sin bloqueo, solo para conocer su alumno (404) →
- * la fila del alumno con `FOR UPDATE` → la propuesta con `FOR UPDATE` → «ahora» → las comprobaciones y escrituras de `trabajo` → la auditoría. Es el orden de la 013 y la 014, así que
- * no se forman ciclos. La tabla sale de la ruta, nunca del cliente: un id de comentario en las rutas de evaluaciones no existe.
+ * El orden común de toda resolución de la bandeja (spec 041a, criterios 14, 20, 21, 23 y 25; DT-2): la propuesta sin bloqueo, solo para conocer su alumno y su entrenador →
+ * `bloquearActorVigente` con el entrenador como objetivo (los dos usuarios en una sola sentencia ordenada por id, como `ClasesService.crear`) → 404 si no existe → la fila del alumno con
+ * `FOR UPDATE` → la propuesta con `FOR UPDATE` → «ahora» → las comprobaciones y escrituras de `trabajo` → la auditoría.
+ *
+ * El entrenador va desde el principio porque confirmar una evaluación escribe en `evaluaciones` una fila que apunta a él (la llave foránea toma `FOR KEY SHARE` sobre su usuario) y las
+ * operaciones que lo bloquean antes de esperar a un alumno o a quien resuelve (una clase particular, desactivarlo) se esperarían en cruz (`40P01`). La tabla sale de la ruta, nunca del
+ * cliente: un id de comentario en las rutas de evaluaciones no existe. El alumno y el entrenador de una propuesta no cambian nunca, así que leerlos antes del bloqueo no decide nada.
  */
 
 export interface AlumnoBloqueado {
@@ -33,9 +37,15 @@ export interface ContextoDeResolucion {
   readonly ahora: Date;
 }
 
+/** El alumno y el entrenador de una propuesta. */
+export interface PadresDeLaPropuesta {
+  readonly alumnoId: string;
+  readonly entrenadorId: string;
+}
+
 export interface Resolver<T> {
-  /** El `alumno_id` de la propuesta, sin bloquear, o `null` si no existe. */
-  readonly leerAlumnoId: (tx: TransaccionAcademia, id: string) => Promise<string | null>;
+  /** El alumno y el entrenador de la propuesta, sin bloquear, o `null` si no existe. */
+  readonly leerPadres: (tx: TransaccionAcademia, id: string) => Promise<PadresDeLaPropuesta | null>;
   /** La propuesta con `FOR UPDATE`, o `null`. */
   readonly bloquear: (tx: TransaccionAcademia, id: string) => Promise<T | null>;
   /** Comprueba el estado, escribe y devuelve lo que se audita. */
@@ -53,15 +63,19 @@ export async function resolver<T>(
   id: string,
   ip: string | null,
   { reloj, registro }: Dependencias,
-  { leerAlumnoId, bloquear, trabajo }: Resolver<T>,
+  { leerPadres, bloquear, trabajo }: Resolver<T>,
 ): Promise<void> {
-  await bloquearActorVigente(tx, { id: actor.id, versionToken: actor.versionToken }, { registro, ip });
-  if (!PATRON_UUID.test(id)) throw propuestaNoEncontrada();
-  const alumnoId = await leerAlumnoId(tx, id);
-  if (alumnoId === null) throw propuestaNoEncontrada();
+  const padres = PATRON_UUID.test(id) ? await leerPadres(tx, id) : null;
+  // El actor primero en las respuestas (su 401 gana al 404), y el entrenador bloqueado junto con él.
+  await bloquearActorVigente(
+    tx,
+    { id: actor.id, versionToken: actor.versionToken },
+    { objetivoId: padres?.entrenadorId, registro, ip },
+  );
+  if (padres === null) throw propuestaNoEncontrada();
   const alumnos = await tx.cliente.$queryRaw<AlumnoBloqueado[]>`
     SELECT id::text AS id, estado::text AS estado FROM alumnos
-     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${alumnoId}::uuid
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${padres.alumnoId}::uuid
        FOR UPDATE`;
   const propuesta = await bloquear(tx, id);
   const alumno = alumnos[0];

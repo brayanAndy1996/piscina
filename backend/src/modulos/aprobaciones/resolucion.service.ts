@@ -8,7 +8,7 @@ import type { SesionVerificada } from '../autenticacion/tipos';
 import { leerComentarioParaResolver } from '../comentarios';
 import { escribirEvaluacionConfirmada, leerPropuestaParaResolver, type PropuestaLeida } from '../evaluaciones';
 import { alumnoInactivo, propuestaYaResuelta } from './errores';
-import { type Resolver, resolver } from './resolucion';
+import { type PadresDeLaPropuesta, type Resolver, resolver } from './resolucion';
 
 export const ACCION_EVALUACION_CONFIRMADA = 'EVALUACION_CONFIRMADA';
 export const ACCION_EVALUACION_RECHAZADA = 'EVALUACION_RECHAZADA';
@@ -178,24 +178,28 @@ export class ResolucionService {
   }
 }
 
+function aPadres(fila: { alumno_id: string; entrenador_id: string } | undefined): PadresDeLaPropuesta | null {
+  return fila === undefined ? null : { alumnoId: fila.alumno_id, entrenadorId: fila.entrenador_id };
+}
+
 /** La evaluación se lee y se bloquea en `propuestas_evaluacion`. */
-const DE_UNA_EVALUACION: Pick<Resolver<PropuestaLeida>, 'leerAlumnoId' | 'bloquear'> = {
-  leerAlumnoId: async (tx, id) => {
-    const filas = await tx.cliente.$queryRaw<{ alumno_id: string }[]>`
-      SELECT alumno_id::text AS alumno_id FROM propuestas_evaluacion
+const DE_UNA_EVALUACION: Pick<Resolver<PropuestaLeida>, 'leerPadres' | 'bloquear'> = {
+  leerPadres: async (tx, id) => {
+    const filas = await tx.cliente.$queryRaw<{ alumno_id: string; entrenador_id: string }[]>`
+      SELECT alumno_id::text AS alumno_id, entrenador_id::text AS entrenador_id FROM propuestas_evaluacion
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
-    return filas[0]?.alumno_id ?? null;
+    return aPadres(filas[0]);
   },
   bloquear: leerPropuestaParaResolver,
 };
 
 /** El comentario, en `comentarios_alumno`. */
-const DE_UN_COMENTARIO: Pick<Resolver<Comentario>, 'leerAlumnoId' | 'bloquear'> = {
-  leerAlumnoId: async (tx, id) => {
-    const filas = await tx.cliente.$queryRaw<{ alumno_id: string }[]>`
-      SELECT alumno_id::text AS alumno_id FROM comentarios_alumno
+const DE_UN_COMENTARIO: Pick<Resolver<Comentario>, 'leerPadres' | 'bloquear'> = {
+  leerPadres: async (tx, id) => {
+    const filas = await tx.cliente.$queryRaw<{ alumno_id: string; entrenador_id: string }[]>`
+      SELECT alumno_id::text AS alumno_id, entrenador_id::text AS entrenador_id FROM comentarios_alumno
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
-    return filas[0]?.alumno_id ?? null;
+    return aPadres(filas[0]);
   },
   bloquear: leerComentarioParaResolver,
 };
