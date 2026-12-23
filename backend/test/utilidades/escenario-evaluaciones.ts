@@ -1,4 +1,5 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 12 y 13; D-43, P6): suma `propuestasDe`, que lee las versiones que envía el entrenador. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -352,6 +353,38 @@ export async function evaluacionesDe(
   return (await leerEvaluaciones(academiaId)).filter(
     (fila) => fila.alumno_id === alumnoId && fila.anio === anio && fila.mes === mes,
   );
+}
+
+/**
+ * Historia 041a (criterios 12 y 13): el `PUT` del entrenador ya no escribe en `evaluaciones` sino en `propuestas_evaluacion`, una fila por versión. Las versiones de un
+ * alumno en un mes (como dueño, con `estado`), de la más antigua a la más nueva; `contenidoDeLaFila` sirve igual. Falla con un mensaje claro si falta la tabla.
+ */
+export async function propuestasDe(
+  academiaId: string,
+  alumnoId: string,
+  anio = 2026,
+  mes = 11,
+): Promise<(FilaEvaluacion & { estado: string })[]> {
+  try {
+    const { rows } = await ejecutarComo(
+      'propietario',
+      `SELECT id, academia_id, alumno_id, entrenador_id, anio::int AS anio, mes::int AS mes,
+              nivel_crol::text AS nivel_crol, nivel_espalda::text AS nivel_espalda, nivel_pecho::text AS nivel_pecho,
+              nivel_mariposa::text AS nivel_mariposa, resistencia::text AS resistencia, respiracion::text AS respiracion,
+              tiempo_25m_cs, tiempo_50m_cs, observaciones, estado::text AS estado, creado_en, actualizado_en
+         FROM propuestas_evaluacion
+        WHERE academia_id = $1::uuid AND alumno_id = $2::uuid AND anio = $3 AND mes = $4 ORDER BY creado_en, id`,
+      [academiaId, alumnoId, anio, mes],
+      { academiaId },
+    );
+    return rows as (FilaEvaluacion & { estado: string })[];
+  } catch (error) {
+    const { code, message } = error as { code?: string; message?: string };
+    if (code === '42P01' && /propuestas_evaluacion/.test(message ?? '')) {
+      throw new Error('Falta la funcionalidad de la 041a: la tabla propuestas_evaluacion no existe.', { cause: error });
+    }
+    throw error;
+  }
 }
 
 /** El contenido de una fila con los nombres del cuerpo del `PUT` (para compararlo con lo que se mandó). */

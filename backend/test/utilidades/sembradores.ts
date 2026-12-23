@@ -18,6 +18,7 @@
 // Actualizada por la 037b (spec 037-ajustes-inscripcion-y-panel, criterio 6.1; D-43 punto 12, aprobado por Bryan el 22/12/2026): se suma el sembrador de `public.qrs_yape_academia` (una fila con QR vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterio 2; D-43 punto 14): se suma el sembrador de `public.cambios_datos_alumno` (una entrada de auditoría y su fila de historial), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 040 (spec 040-cierre-caja, «Cambios al modelo de datos»): el cierre que siembra `public.cierres_caja` llena las columnas nuevas. No se quitó ni se cambió nada más.
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): se suman los sembradores de `public.propuestas_evaluacion` y `public.comentarios_alumno`, para que la misma prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -672,6 +673,32 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       `INSERT INTO public.cambios_datos_alumno (id, academia_id, auditoria_id, alumno_id, valores_antes, valores_despues, creado_en)
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, '{"alumno.direccion": null}'::jsonb, '{"alumno.direccion": "Jr. Sembrado 1"}'::jsonb, now())`,
       [randomUUID(), academiaId, auditoriaId, alumnoId],
+      { academiaId },
+    );
+  },
+  // Historia 041a, criterios 10 y 11: una propuesta de evaluación `PENDIENTE` (el único estado en que nace) de un alumno y un entrenador nuevos: ninguna choca con el único parcial de las pendientes.
+  'public.propuestas_evaluacion': async (academiaId) => {
+    const cliente = await sembrarClienteConSolicitud(academiaId);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.propuestas_evaluacion (id, academia_id, alumno_id, entrenador_id, anio, mes, nivel_crol, estado, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 2026, 11, 'INTERMEDIO', 'PENDIENTE',
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, cliente.alumnoId, entrenadorId],
+      { academiaId },
+    );
+  },
+  // Historia 041a, criterio 11: un comentario `PENDIENTE` de un alumno y un entrenador nuevos, con su clave de idempotencia.
+  'public.comentarios_alumno': async (academiaId) => {
+    const cliente = await sembrarClienteConSolicitud(academiaId);
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.comentarios_alumno (id, academia_id, alumno_id, entrenador_id, texto, estado, clave_idempotencia, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'Comentario sembrado', 'PENDIENTE', $5::uuid,
+               TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
+      [randomUUID(), academiaId, cliente.alumnoId, entrenadorId, randomUUID()],
       { academiaId },
     );
   },

@@ -32,6 +32,7 @@ const servidor = servidorDePruebas();
 // Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): suma `qrs_yape_academia`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases` y se suma la vista `horarios_con_clase` (`information_schema.tables` también la lista). No se quitó ni se cambió nada más.
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterio 2; D-43 punto 14): suma `cambios_datos_alumno`. No se quitó ni se cambió nada más.
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): suma `propuestas_evaluacion` y `comentarios_alumno`. No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
@@ -70,6 +71,9 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'solicitudes_inscripcion',
   'superadmins',
   'usuarios',
+  // Historia 041a, criterios 10 y 11.
+  'comentarios_alumno',
+  'propuestas_evaluacion',
 ].sort();
 const creadas = [];
 
