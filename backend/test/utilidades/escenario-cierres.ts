@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
+import { asegurarCupo } from './cupos-por-hora';
 import { enLima } from './caja';
 import {
   type AlumnoDeAsistencia,
@@ -129,6 +130,8 @@ export interface Escenario017 extends Escenario016 {
  * El escenario de la 016 (A y B con sus usuarios, el plan, las clases, dos entrenadores más y la caja de hoy abierta), la comprobación de que existen la tabla y las cuatro rutas de la 017a, las rutas y las
  * tablas de la 009 (el marcado, el registro posterior y la tarea de faltas) y las tres clases de la 009: el lunes de 19:00 a 20:00 y el martes de 08:00 a 09:00 de A, y el lunes de 19:00 a 20:00 de B.
  */
+const HORAS_DEL_DIA = Array.from({ length: 15 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`);
+
 export async function prepararEscenarioDe017(ctx: AppCarnet): Promise<Escenario017> {
   await exigirTablaDeCierres();
   const esc = await prepararEscenarioDe016(ctx);
@@ -141,12 +144,17 @@ export async function prepararEscenarioDe017(ctx: AppCarnet): Promise<Escenario0
   const { e } = esc;
   const clase = (academiaId: string, entrenadorId: string, dia: number, hora: string) =>
     crearClaseDePrueba(academiaId, entrenadorId, { nivel: 'BASICO', dia_semana: dia, hora_inicio: hora }, { cupo: 20 });
-  return {
-    ...esc,
+  const clases = {
     lunes19: await clase(e.A.id, e.entrenadorA.id, 1, '19:00'),
     martes08: await clase(e.A.id, e.entrenadorA.id, 2, '08:00'),
     lunes19B: await clase(e.B.id, e.lunesB.entrenador_id, 1, '19:00'),
   };
+  // 038b, criterio 30: la recuperación de un cierre exige lugar en la hora destino. Se abren las demás horas (50) sin pisar
+  // los cupos que ya sembraron las clases.
+  for (const academiaId of [e.A.id, e.B.id]) {
+    for (const hora of HORAS_DEL_DIA) await asegurarCupo(academiaId, hora);
+  }
+  return { ...esc, ...clases };
 }
 
 /**
