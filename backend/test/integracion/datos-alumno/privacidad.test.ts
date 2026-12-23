@@ -89,13 +89,16 @@ const enteros = (leidosVersion: string, datos: DatosUnicos): CuerpoDeEdicion042 
 
 afterEach(quitarFallo);
 
+// La primera aplicación del proceso fija el destino del registro para todas las demás: las dos de este archivo se crean con el mismo.
+const { destino, lineas } = crearDestinoDeRegistro();
+
 describe('criterio 27: ninguna respuesta trae los valores anteriores', () => {
   let aplicacion: AppInscripciones;
   let app: NestExpressApplication;
   let e: EscenarioInscripcion;
 
   beforeAll(async () => {
-    aplicacion = await crearApp042();
+    aplicacion = await crearApp042({ nivelRegistro: 'trace', destinoRegistro: destino });
     app = aplicacion.app;
   });
   afterAll(async () => {
@@ -173,7 +176,6 @@ describe('criterio 27: ninguna respuesta trae los valores anteriores', () => {
 });
 
 describe('criterio 27: el registro técnico no trae los valores anteriores ni los nuevos', () => {
-  const { destino, lineas } = crearDestinoDeRegistro();
   let aplicacion: AppInscripciones;
   let app: NestExpressApplication;
   let e: EscenarioInscripcion;
