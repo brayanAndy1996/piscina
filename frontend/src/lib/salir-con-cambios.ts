@@ -8,14 +8,24 @@ import { useNavigate } from 'react-router';
 let guardia: ((evento: PopStateEvent) => void) | null = null;
 window.addEventListener('popstate', (evento) => guardia?.(evento));
 
+/** La página con cambios que hay montada, para las salidas que no son suyas. */
+let preguntar: ((salir: () => void) => void) | null = null;
+
+/** Para las salidas que se piden desde fuera de la página («Cerrar sesión», en la cabecera): si hay cambios sin guardar, primero pregunta. */
+export function salirPreguntando(salir: () => void): void {
+  if (preguntar) preguntar(salir);
+  else salir();
+}
+
 /**
  * «Salir con cambios pide confirmar» (spec 042, criterio 31). La web usa `BrowserRouter`, sin el bloqueo de navegación de React Router, así que
- * se cubren las cuatro salidas: recargar o cerrar la pestaña (aviso del navegador), los enlaces de la página, «Atrás» y «Adelante» del navegador,
- * y los botones de la propia página (`pedirSalir`). Una redirección de la sesión (401, cambio de contraseña) no se frena.
+ * se cubren las salidas: recargar o cerrar la pestaña (aviso del navegador), los enlaces de la página, «Atrás» y «Adelante» del navegador,
+ * los botones de la propia página (`pedirSalir`) y «Cerrar sesión» (`salirPreguntando`). Una redirección de la sesión (401, cambio de contraseña) no se frena.
  */
 export function useSalirConCambios(hayCambios: boolean) {
   const navegar = useNavigate();
-  const [pendiente, setPendiente] = useState<{ salir: () => void } | null>(null);
+  // `puedeFallar`: la salida puede no llegar a irse de la página (cerrar sesión sin red); entonces se sigue preguntando.
+  const [pendiente, setPendiente] = useState<{ salir: () => void; puedeFallar?: boolean } | null>(null);
   const activo = useRef(hayCambios);
   const permitido = useRef(false);
   useEffect(() => {
@@ -89,6 +99,17 @@ export function useSalirConCambios(hayCambios: boolean) {
     else salir();
   }, []);
 
+  useEffect(() => {
+    const desdeFuera = (salir: () => void) => {
+      if (activo.current && !permitido.current) setPendiente({ salir, puedeFallar: true });
+      else salir();
+    };
+    preguntar = desdeFuera;
+    return () => {
+      if (preguntar === desdeFuera) preguntar = null;
+    };
+  }, []);
+
   return {
     /** Hay una salida esperando confirmación. */
     preguntando: pendiente !== null,
@@ -96,7 +117,7 @@ export function useSalirConCambios(hayCambios: boolean) {
     confirmar: () => {
       const salida = pendiente;
       setPendiente(null);
-      permitido.current = true;
+      if (!salida?.puedeFallar) permitido.current = true;
       salida?.salir();
     },
     quedarse: () => setPendiente(null),

@@ -185,8 +185,9 @@ export function useDatosDelAlumno(alumnoId: string) {
 const NO_DEPENDEN_DEL_ALUMNO: readonly unknown[] = ['sesion', 'mi-academia', 'configuracion', 'datos-del-alumno'];
 
 /**
- * Guarda los datos (spec 042). Antes confirma que la sesión sigue siendo la de la página. Si algo cambió, descarta lo que había en memoria (ficha,
- * carnet, lista, mensualidades, solicitudes, pagos, reportes…): todo muestra los datos nuevos y nada enseña los de antes mientras llegan.
+ * Guarda los datos (spec 042). Antes confirma que la sesión sigue siendo la de la página. Al guardar descarta lo que había en memoria (ficha,
+ * carnet, lista, mensualidades, solicitudes, pagos, reportes…): todo muestra los datos nuevos y nada enseña los de antes mientras llegan. También
+ * cuando la API responde que no cambió nada: es lo que dice al repetir un guardado cuya respuesta se perdió.
  */
 export function useEditarDatosDelAlumno(alumnoId: string) {
   const cliente = useQueryClient();
@@ -197,8 +198,7 @@ export function useEditarDatosDelAlumno(alumnoId: string) {
       await confirmarSesion();
       return apiFicha.editarDatosDelAlumno(alumnoId, datos);
     },
-    onSuccess: ({ cambios }) => {
-      if (cambios.length === 0) return;
+    onSuccess: () => {
       cliente.removeQueries({ predicate: (consulta) => !NO_DEPENDEN_DEL_ALUMNO.includes(consulta.queryKey[0]) });
     },
   });
