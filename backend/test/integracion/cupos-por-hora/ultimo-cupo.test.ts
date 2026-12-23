@@ -5,7 +5,7 @@ import { ejecutarComo } from '../../utilidades/base-datos';
 import { enLima } from '../../utilidades/caja';
 import { ponerCupo, retenerHoras } from '../../utilidades/cupos-por-hora';
 import { agendarApi, crearAlumnoDeAgenda, cuerpoAgendar, LUNES_14_DIC } from '../../utilidades/escenario-agenda';
-import { cambiarMatricula, en } from '../../utilidades/escenario-asistencia';
+import { cambiarMatricula, crearAlumnoDeAsistencia, en, marcar } from '../../utilidades/escenario-asistencia';
 import { cambiarNivelConHorario } from '../../utilidades/escenario-cambio-nivel';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { sembrarCierre } from '../../utilidades/escenario-cierres';
@@ -17,13 +17,22 @@ import {
 } from '../../utilidades/escenario-mes-siguiente';
 import { cuerpoCobro, rutaCobro } from '../../utilidades/escenario-pagos';
 import { datosDeComprobante, sembrarRechazada, subirComprobante } from '../../utilidades/escenario-pagos-007b';
-import { abrirCajaPara } from '../../utilidades/escenario-renovacion';
+import {
+  abrirCajaPara,
+  cotizarRenovacion,
+  crearAlumnoVencido,
+  cuerpoCotizacionRenovacion,
+  diaDeLima,
+  registrarRenovacion,
+  seleccionDeDiciembre,
+} from '../../utilidades/escenario-renovacion';
 import { asignarRecuperacionApi, cuerpoRecuperacion } from '../../utilidades/escenario-recuperaciones';
 import {
   conRetencion,
   cuerpoInscripcion,
   llenarClase,
   type RespuestaApi,
+  retenerClases,
   rutaPublica,
   sembrarSolicitud,
 } from '../../utilidades/inscripciones';
@@ -38,10 +47,13 @@ import { RUTA_CUPOS } from './ayudantes';
 
 // Criterios 32 y 33 (críticos, RN-11 según D-43): con un lugar libre el lunes a las 07:00 de diciembre, por cada par de vías entra exactamente una y la otra recibe `SIN_CUPO`, sin 500 ni `40P01`, y la ocupación no pasa del cupo.
 // Sin tiempos: la prueba toma la fila de `cupos_por_hora` de las 07:00, comprueba con la cadena de bloqueos de PostgreSQL (`pg_locks`) que las dos quedan esperando, en orden, y la suelta.
-// «Ahora» es el martes 1/12/2026 a las 10:00 de Lima: diciembre es el mes en curso y todas las vías compiten por el mismo día, hora y mes. Las renovaciones y la asistencia en otro horario, que compiten en otro mes o en un instante de clase,
-// se cruzan en las pruebas protegidas de mensualidades y de fuera de horario.
+// «Ahora» es el martes 1/12/2026 a las 10:00 de Lima: diciembre es el mes en curso y todas las vías compiten por el mismo día, hora y mes (las renovaciones, de un alumno vencido que renueva diciembre). La asistencia en otro horario solo existe
+// mientras dura la clase: sus pares corren el lunes 14/12 a las 07:30, donde sigue compitiendo por las matrículas de diciembre.
+// Las once vías del criterio 32: las ocho primeras y las dos renovaciones, todas con todas; la asistencia en otro horario, con las que se pueden hacer a las 07:30 de ese lunes.
 
 const AHORA = enLima('2026-12-01', '10:00');
+/** El lunes 14/12 con la clase de las 07:00 en curso. */
+const EN_CLASE = enLima('2026-12-14', '07:30');
 const DIC = { anio: 2026, mes: 12 };
 const LUNES_7 = [{ diaSemana: 1, horaInicio: '07:00' }];
 
@@ -57,6 +69,8 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
   let cookies: ReturnType<typeof en>;
   let plan07: PlanDePrueba;
   let lunes07: ClaseDePrueba;
+  /** El «ahora» de la prueba en curso: `AHORA`, o `EN_CLASE` en las que marcan asistencia. */
+  let ahora: Date;
 
   const A = () => esc.e.A.id;
   /** Cada clase con su entrenador: nadie tiene dos en el mismo bloque. */
@@ -81,12 +95,17 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
       niveles_aplicables: ['BASICO', 'INTERMEDIO', 'AVANZADO'],
     });
     lunes07 = await clase(1, '07:00');
-    ctx.reloj.fijar(AHORA);
-    cookies = en(ctx, esc, AHORA);
+    situarEn(AHORA);
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();
   });
+
+  function situarEn(instante: Date): void {
+    ahora = instante;
+    cookies = en(ctx, esc, instante);
+    ctx.reloj.fijar(instante);
+  }
 
   /** Las matrículas y extras que ocupan el lunes a las 07:00 de diciembre (como dueño; el extra más alto de un solo día). */
   async function ocupacion(): Promise<number> {
@@ -100,15 +119,16 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
             + (SELECT count(*) FROM recuperaciones_cierre rc JOIN matricula_horarios h ON h.academia_id = rc.academia_id
                  JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
                  JOIN clases c ON c.academia_id = rc.academia_id AND c.id = rc.clase_id AND c.dia_semana = h.dia_semana AND c.hora_inicio = h.hora_inicio AND c.nivel = h.nivel
-                WHERE rc.academia_id = $1::uuid AND rc.fecha = DATE '2026-12-14' AND rc.hora_inicio = '07:00' AND m.mes = 12)::int AS n`,
-      [A(), AHORA],
+                WHERE rc.academia_id = $1::uuid AND rc.fecha = DATE '2026-12-14' AND rc.hora_inicio = '07:00' AND m.mes = 12)::int
+            + (SELECT count(*) FROM asistencias s WHERE s.academia_id = $1::uuid AND s.tipo = 'FUERA_HORARIO' AND s.fecha = DATE '2026-12-14' AND s.hora_inicio = '07:00')::int AS n`,
+      [A(), ahora],
       { academiaId: A() },
     );
     return (rows[0] as { n: number }).n;
   }
 
   async function envio(sobre: Record<string, unknown> = {}) {
-    return cuerpoInscripcion(esc.e, { plan: plan07, clases: [lunes07], ahora: AHORA, sobre });
+    return cuerpoInscripcion(esc.e, { plan: plan07, clases: [lunes07], ahora, sobre });
   }
   const guardarCupo0700 = (cupo: number) =>
     ctx.http.enviar('PUT', RUTA_CUPOS, { cuerpo: { cupos: [{ horaInicio: '07:00', cupo }] }, cookie: cookies.admin });
@@ -117,7 +137,7 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
 
   /** Un alumno de A con matrícula de diciembre `VIGENTE` los martes a las 08:00 (para cambiarlo al lunes a las 07:00). */
   async function alumnoDeMartes() {
-    ctx.reloj.fijar(AHORA);
+    ctx.reloj.fijar(ahora);
     const alumno = await crearAlumnoDeHorario(ctx, esc, { plan: plan07, claseIds: [esc.martes08.id] });
     await cambiarMatricula(A(), alumno.matriculaId, {
       anio: 2026,
@@ -126,12 +146,61 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
       fecha_fin: '2026-12-31',
       estado: 'VIGENTE',
     });
+    ctx.reloj.fijar(ahora);
     return alumno;
   }
-  const rechazada = () =>
-    sembrarRechazada(esc.e, { planId: plan07.id, claseIds: [lunes07.id], mes: DIC, ahora: AHORA });
+  const rechazada = () => sembrarRechazada(esc.e, { planId: plan07.id, claseIds: [lunes07.id], mes: DIC, ahora });
+
+  /** Un alumno vencido que renueva diciembre el lunes a las 07:00, con el total ya cotizado. */
+  async function renovacion(via: 'EFECTIVO' | 'YAPE'): Promise<() => Promise<RespuestaApi>> {
+    const alumno = await crearAlumnoVencido(ctx, esc);
+    ctx.reloj.fijar(ahora);
+    const seleccion = { planId: plan07.id, claseIds: [lunes07.id] };
+    const cotizacion = await cotizarRenovacion(
+      ctx,
+      cookies.secretaria,
+      alumno.alumnoId,
+      cuerpoCotizacionRenovacion(seleccionDeDiciembre(esc, seleccion)),
+    );
+    // La hora todavía está libre: cotizar no reserva.
+    expect(cotizacion.status, cotizacion.texto.slice(0, 300)).toBe(200);
+    const total = (cotizacion.body as { cotizacion: { monto: string } }).cotizacion.monto;
+    return async () =>
+      (
+        await registrarRenovacion(ctx, esc, via, cookies.secretaria, alumno.alumnoId, {
+          seleccion,
+          total,
+          fechaOperacion: diaDeLima(ahora),
+        })
+      ).respuesta;
+  }
 
   const vias: Record<string, Via> = {
+    renovacionEfectivo: {
+      nombre: 'la renovación en efectivo',
+      estadoSiGana: 201,
+      preparar: () => renovacion('EFECTIVO'),
+    },
+    renovacionComprobante: {
+      nombre: 'la renovación con comprobante',
+      estadoSiGana: 201,
+      preparar: () => renovacion('YAPE'),
+    },
+    otroHorario: {
+      nombre: 'la asistencia en otro horario',
+      estadoSiGana: 201,
+      preparar: async () => {
+        const alumno = await alumnoDeMartes();
+        const cuerpo = {
+          alumnoId: alumno.alumnoId,
+          claseId: lunes07.id,
+          motivo: 'Llegó a otra hora y pidió entrar a esta clase',
+          claveIdempotencia: randomUUID(),
+        };
+        return () =>
+          ctx.http.enviar('POST', '/api/asistencias/fuera-de-horario', { cuerpo, cookie: cookies.secretaria });
+      },
+    },
     publico: {
       nombre: 'la inscripción pública',
       estadoSiGana: 201,
@@ -181,7 +250,7 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
       estadoSiGana: 201,
       preparar: async () => {
         const solicitud = await rechazada();
-        const datos = datosDeComprobante({ claveIdempotencia: randomUUID(), fechaOperacion: '2026-12-01' });
+        const datos = datosDeComprobante({ claveIdempotencia: randomUUID(), fechaOperacion: diaDeLima(ahora) });
         return () => subirComprobante(ctx, 'academia-a', { token: solicitud.token, datos });
       },
     },
@@ -190,7 +259,7 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
       estadoSiGana: 201,
       preparar: async () => {
         const alumno = await crearAlumnoDeAgenda(ctx, esc);
-        ctx.reloj.fijar(AHORA);
+        ctx.reloj.fijar(ahora);
         return () => agendarApi(ctx, cookies.secretaria, alumno.h.id, cuerpoAgendar(lunes07.id, LUNES_14_DIC));
       },
     },
@@ -213,22 +282,32 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
     },
   };
 
-  const nombres = Object.keys(vias);
-  const pares = nombres.flatMap((primera, i) =>
-    nombres
-      .slice(i + 1)
-      .map((segunda, j): [string, string] => ((i + j) % 2 === 0 ? [primera, segunda] : [segunda, primera])),
-  );
+  const DE_SIEMPRE = ['publico', 'recepcion', 'horario', 'nivel', 'cobro', 'comprobante', 'agenda', 'cierre'];
+  const RENOVACIONES = ['renovacionEfectivo', 'renovacionComprobante'];
+  const CON_OTRO_HORARIO = ['publico', 'recepcion', 'horario', 'cobro', 'renovacionEfectivo'];
+  const nombres = [...DE_SIEMPRE, ...RENOVACIONES];
+  // Cada par una vez, alternando cuál llega primero.
+  const pares = [
+    ...nombres.flatMap((primera, i) =>
+      nombres
+        .slice(i + 1)
+        .map((segunda, j): [string, string] => ((i + j) % 2 === 0 ? [primera, segunda] : [segunda, primera])),
+    ),
+    ...CON_OTRO_HORARIO.map((otra, i): [string, string] =>
+      i % 2 === 0 ? ['otroHorario', otra] : [otra, 'otroHorario'],
+    ),
+  ];
 
   it.each(pares)(
     'criterio 32: %s y %s por el último lugar: entra la primera y la otra recibe SIN_CUPO',
     async (p, s) => {
       const primera = vias[p] as Via;
       const segunda = vias[s] as Via;
+      if (p === 'otroHorario' || s === 'otroHorario') situarEn(EN_CLASE);
       const enviar = [await primera.preparar(), await segunda.preparar()];
       // La caja de hoy, después de preparar: algún preparativo paga con la caja de otro día.
-      await abrirCajaPara(esc, AHORA);
-      ctx.reloj.fijar(AHORA);
+      await abrirCajaPara(esc, ahora);
+      ctx.reloj.fijar(ahora);
 
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: A(),
@@ -370,29 +449,104 @@ describe('el último cupo de una hora (criterios 32 y 33)', () => {
     });
   });
 
-  describe('criterio 33: sin interbloqueo', () => {
-    it('agendar en la clase y editarla a la vez (la agenda y el PATCH toman primero la hora y después la clase)', async () => {
-      const otro = await crearEntrenadorDePrueba(A());
-      const agendar = await vias['agenda']!.preparar();
-      ctx.reloj.fijar(AHORA);
+  describe('criterio 33: las cuatro combinaciones del orden de bloqueos, sin interbloqueo', () => {
+    const sinInterbloqueo = (respuestas: readonly RespuestaApi[]) => {
+      for (const r of respuestas) {
+        expect(r.status, r.texto.slice(0, 300)).toBeLessThan(500);
+        expect(r.texto).not.toMatch(/40P01|deadlock/i);
+      }
+    };
 
-      const { resultados } = await conRetencion({
+    /** Retiene lo que las dos van a pedir, las encola en el orden dado, suelta y devuelve las respuestas en ese orden. */
+    async function aLaVez(
+      enviar: readonly (() => Promise<RespuestaApi>)[],
+      retener: Parameters<typeof conRetencion>[0]['retener'],
+    ): Promise<RespuestaApi[]> {
+      ctx.reloj.fijar(ahora);
+      const { resultados, todasEsperaron } = await conRetencion({
         academiaId: A(),
-        retener: retenerHoras(['07:00'], A()),
-        enviar: [
-          agendar,
-          () =>
-            ctx.http.enviar('PATCH', `/api/clases/${lunes07.id}`, {
-              cuerpo: { entrenadorId: otro.id },
-              cookie: cookies.admin,
-            }),
-        ],
+        retener,
+        enviar,
         enOrden: true,
         liberar: 'COMMIT',
       });
+      expect(todasEsperaron, resultados.map((r) => r.texto.slice(0, 200)).join(' / ')).toBe(true);
+      const respuestas = resultados;
+      sinInterbloqueo(respuestas);
+      return respuestas;
+    }
+    const ordenados = <T>(primeroLaPrimera: boolean, a: T, b: T): T[] => (primeroLaPrimera ? [a, b] : [b, a]);
 
-      expect(resultados.map((r) => r.status)).toEqual([201, 200]);
-      for (const r of resultados) expect(r.texto).not.toMatch(/40P01|deadlock/i);
+    it.each([
+      ['la agenda primero', true],
+      ['el PATCH primero', false],
+    ])('agendar en la clase y editarla a la vez (%s): 201 y 200', async (_nombre, agendaPrimero) => {
+      const otro = await crearEntrenadorDePrueba(A());
+      const agendar = await (vias['agenda'] as Via).preparar();
+      const editar = () =>
+        ctx.http.enviar('PATCH', `/api/clases/${lunes07.id}`, {
+          cuerpo: { entrenadorId: otro.id },
+          cookie: cookies.admin,
+        });
+
+      const respuestas = await aLaVez(ordenados(agendaPrimero, agendar, editar), retenerHoras(['07:00'], A()));
+
+      expect(respuestas.map((r) => r.status)).toEqual(ordenados(agendaPrimero, 201, 200));
+    });
+
+    it.each([
+      ['la autorización primero', true],
+      ['la renovación primero', false],
+    ])('autorizar otro horario y renovar a la vez (%s): 201 los dos', async (_nombre, autorizaPrimero) => {
+      situarEn(EN_CLASE);
+      await ponerCupo(A(), '07:00', 20);
+      const autorizar = await (vias['otroHorario'] as Via).preparar();
+      const renovar = await (vias['renovacionEfectivo'] as Via).preparar();
+      await abrirCajaPara(esc, ahora);
+
+      const respuestas = await aLaVez(ordenados(autorizaPrimero, autorizar, renovar), retenerHoras(['07:00'], A()));
+
+      expect(respuestas.map((r) => r.status)).toEqual([201, 201]);
+    });
+
+    it.each([
+      ['la recuperación primero', true],
+      ['la inscripción primero', false],
+    ])('asignar la recuperación de un cierre e inscribir a la vez (%s): 200 y 201', async (_nombre, cierrePrimero) => {
+      await ponerCupo(A(), '07:00', 20);
+      const asignar = await (vias['cierre'] as Via).preparar();
+      const inscribir = await (vias['publico'] as Via).preparar();
+
+      const respuestas = await aLaVez(ordenados(cierrePrimero, asignar, inscribir), retenerHoras(['07:00'], A()));
+
+      expect(respuestas.map((r) => r.status)).toEqual(ordenados(cierrePrimero, 200, 201));
+    });
+
+    it.each([
+      ['el marcado primero', true],
+      ['el cobro primero', false],
+    ])('marcar asistencia y cobrar a la vez (%s): 201 los dos', async (_nombre, marcadoPrimero) => {
+      situarEn(EN_CLASE);
+      await ponerCupo(A(), '07:00', 20);
+      const alumno = await crearAlumnoDeAsistencia(ctx, esc, { claseIds: [lunes07.id] });
+      await cambiarMatricula(A(), alumno.matriculaId, {
+        anio: 2026,
+        mes: 12,
+        fecha_inicio: '2026-12-01',
+        fecha_fin: '2026-12-31',
+        estado: 'VIGENTE',
+      });
+      const cobrar = await (vias['cobro'] as Via).preparar();
+      await abrirCajaPara(esc, ahora);
+      const marcarAsistencia = () => marcar(ctx, 'MANUAL', cookies.secretaria, alumno);
+
+      // La fila de la clase (la toma el marcado) y la de la hora (la toma el cobro).
+      const respuestas = await aLaVez(
+        ordenados(marcadoPrimero, marcarAsistencia, cobrar),
+        retenerClases([lunes07.id], A()),
+      );
+
+      expect(respuestas.map((r) => r.status)).toEqual([201, 201]);
     });
   });
 });

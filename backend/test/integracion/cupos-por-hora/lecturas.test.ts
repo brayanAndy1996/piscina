@@ -1,5 +1,6 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ejecutarComo } from '../../utilidades/base-datos';
 import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import {
   AHORA_005,
@@ -15,7 +16,7 @@ import { listaDe, pedirLista } from '../../utilidades/lista-alumnos';
 import { type ClaseDePrueba, crearClaseDePrueba, crearEntrenadorDePrueba } from '../../utilidades/planes-clases';
 import { cookieDeUsuario } from '../../utilidades/usuarios';
 
-// Criterios 35 (crítico) y 39 (crítico el aislamiento; prueba obligatoria lo demás): el dashboard por día y hora y la lista de alumnos de una hora. Las formas de R4 (36) y R11 (37) se prueban en las protegidas de reportes reescritas.
+// Criterios 35 (crítico), 36 (su ejemplo) y 39 (crítico el aislamiento; prueba obligatoria lo demás): el dashboard por día y hora y la lista de alumnos de una hora. Las demás formas de R4 (36) y R11 (37) se prueban en las protegidas de reportes reescritas.
 
 interface HoraDelDashboard {
   diaSemana: number;
@@ -151,5 +152,73 @@ describe('lecturas por hora (criterios 35 y 39)', () => {
 
     expect(respuesta.status, respuesta.texto).toBe(400);
     expect(camposConError(respuesta).length).toBeGreaterThan(0);
+  });
+});
+
+describe('R4 por hora: el ejemplo del criterio 36', () => {
+  let ctx: AppInscripciones;
+  let e: EscenarioInscripcion;
+
+  beforeAll(async () => {
+    ctx = await crearAppInscripciones();
+  });
+  beforeEach(async () => {
+    e = await crearEscenarioInscripcion();
+    ctx.reloj.fijar(AHORA_005);
+  });
+  afterAll(async () => {
+    await ctx?.http.cerrar();
+  });
+
+  /** Marca como asistentes del lunes `fecha` a `cantidad` alumnos de la clase. */
+  async function asistieron(claseId: string, fecha: string, cantidad: number): Promise<void> {
+    const sembrada = await ejecutarComo(
+      'propietario',
+      `INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada,
+                                registrado_por, registro_posterior, motivo, clave_idempotencia, nivel, hora_inicio)
+       SELECT gen_random_uuid(), m.academia_id, m.alumno_id, m.id, c.id, $3::date, ($3::date + TIME '07:05') AT TIME ZONE 'America/Lima',
+              ($3::date + TIME '07:05') AT TIME ZONE 'America/Lima', 'QR', 'NORMAL', 'PUNTUAL', $5::uuid, false, NULL, gen_random_uuid(), h.nivel, h.hora_inicio
+         FROM matricula_horarios h
+         JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+         JOIN clases c ON c.academia_id = h.academia_id AND c.nivel = h.nivel AND c.dia_semana = h.dia_semana AND c.hora_inicio = h.hora_inicio
+        WHERE h.academia_id = $1::uuid AND c.id = $2::uuid
+        ORDER BY m.alumno_id
+        LIMIT $4::int`,
+      [e.A.id, claseId, fecha, cantidad, e.secretariaA.id],
+      { academiaId: e.A.id },
+    );
+    expect(sembrada.rowCount).toBe(cantidad);
+  }
+
+  it('criterio 36: cupo 50 y dos lunes con 30 y 20 asistentes a las 07:00, en tres clases: fechas 2, promedio 25.0 y 50.0 % de ocupación', async () => {
+    await ponerCupo(e.A.id, '07:00', 50);
+    const clases: ClaseDePrueba[] = [];
+    for (const nivel of ['BASICO', 'INTERMEDIO', 'AVANZADO']) {
+      const entrenador = await crearEntrenadorDePrueba(e.A.id);
+      const clase = await crearClaseDePrueba(e.A.id, entrenador.id, { nivel, dia_semana: 1, hora_inicio: '07:00' });
+      await llenarClase(e.A.id, clase.id, e.plan.id, 10);
+      clases.push(clase);
+    }
+    for (const clase of clases) await asistieron(clase.id, '2026-11-02', 10);
+    await asistieron((clases[0] as ClaseDePrueba).id, '2026-11-09', 10);
+    await asistieron((clases[1] as ClaseDePrueba).id, '2026-11-09', 10);
+
+    const respuesta = await ctx.http.get('/api/reportes/asistencia-general?desde=2026-11-01&hasta=2026-11-11', {
+      cookie: cookieDeUsuario(e.adminA, AHORA_005),
+    });
+
+    expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
+    expect(respuesta.body?.['porHora']).toEqual([
+      {
+        diaSemana: 1,
+        horaInicio: '07:00',
+        fechas: 2,
+        cupo: 50,
+        asistentes: 50,
+        promedioPorFecha: '25.0',
+        porcentajeOcupacion: '50.0',
+      },
+    ]);
+    expect(respuesta.body?.['totales']).toMatchObject({ asistentes: 50, porcentajeOcupacion: '50.0' });
   });
 });
