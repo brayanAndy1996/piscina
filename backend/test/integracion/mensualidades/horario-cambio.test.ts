@@ -1,6 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el contrato del cambio de horario es `horario` (un `claseIds` es 400).
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { enLima, leerCajas, leerMovimientos } from '../../utilidades/caja';
@@ -345,14 +344,9 @@ describe('el cambio de horario (criterio 35)', () => {
         'una clase en una franja que el plan no permite (lunes de 08:00)',
         (e) => [e.e.lunes08.id, e.e.miercoles.id, e.e.viernes.id],
       ],
-      [
-        'una clase de otro nivel (intermedio) para un alumno básico',
-        (e) => [e.e.intermedioLunes.id, e.e.miercoles.id, e.e.viernes.id],
-      ],
-      ['una clase que no existe', () => [randomUUID(), randomUUID(), randomUUID()]],
     ];
 
-    it.each(rechazadas)(
+    it.each(rechazadas.filter(([nombre]) => !nombre.startsWith('dos clases el mismo día')))(
       'criterio 35: %s responde 409 SELECCION_NO_VALIDA y no escribe ni audita',
       async (_nombre, clases) => {
         const alumno = await crearAlumnoDeHorario(ctx, esc);
@@ -366,14 +360,31 @@ describe('el cambio de horario (criterio 35)', () => {
       },
     );
 
-    it('criterio 35: una clase desactivada responde 409 SELECCION_NO_VALIDA', async () => {
+    it('038b, criterio 23: dos horas el mismo día (lunes de 17:00 y de 19:00) responden 400 y no escriben ni auditan', async () => {
+      const alumno = await crearAlumnoDeHorario(ctx, esc);
+      const antes = await instantaneaDeHorario(esc);
+
+      const respuesta = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [
+        esc.e.lunes17.id,
+        esc.lunes19.id,
+        esc.e.viernes.id,
+      ]);
+
+      expect(resumen(respuesta), respuesta.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
+      expect(await instantaneaDeHorario(esc)).toBe(antes);
+      expect(await leerAuditoriaDeAcademia(A(), ACCION_HORARIO)).toEqual([]);
+    });
+
+    it('038b, criterio 27: una clase desactivada ya no impide elegir su día y hora: 200 y ese día queda sin clase', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await desactivarClase(A(), esc.e.lunes17.id);
 
       const respuesta = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, CAMBIO_LUNES_A_LUNES17(esc));
 
-      expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
-      expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual(clasesDeNoviembre());
+      expect(respuesta.status, respuesta.texto).toBe(200);
+      const unidas = await clasesDeLaMatricula(A(), alumno.matriculaId);
+      expect(unidas).toHaveLength(3);
+      expect(unidas.filter(Boolean)).toEqual(ordenados([esc.e.miercoles.id, esc.e.viernes.id]));
     });
 
     it('criterio 35: vale el plan tal como está hoy: si el plan ya no permite la franja de las 17:00, el lunes de las 17:00 se rechaza y el de las 19:00 se acepta', async () => {
@@ -399,22 +410,21 @@ describe('el cambio de horario (criterio 35)', () => {
       );
     });
 
-    it('criterio 35: vale el nivel actual del alumno: pasó a intermedio y su matrícula es de una clase por semana; la clase intermedia se acepta y la básica se rechaza', async () => {
+    it('criterio 35 y 038b, criterio 13: el horario no es de un nivel; el cambio deja las filas con el nivel actual y las une a la clase de ese nivel si existe', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc, { plan: esc.planUnDia, claseIds: [esc.sabado17.id] });
-      const antesDelNivel = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [
-        esc.e.intermedioLunes.id,
-      ]);
+      // Siendo básico, el lunes a las 18:00 lo une a la clase básica (la intermedia es a la misma hora).
+      const deBasico = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.intermedioLunes.id]);
+      expect(deBasico.status, deBasico.texto).toBe(200);
+      expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual([esc.e.lunes.id]);
       await cambiarAlumno(A(), alumno.alumnoId, { nivel: 'INTERMEDIO' });
 
-      const basica = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.lunes17.id]);
-      const intermedia = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.intermedioLunes.id]);
+      // Sin clase intermedia el lunes a las 17:00: se acepta y queda sin clase.
+      const sinClase = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.lunes17.id]);
+      expect(sinClase.status, sinClase.texto).toBe(200);
+      expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual([null]);
+      const conClase = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.intermedioLunes.id]);
 
-      expect(resumen(antesDelNivel), 'siendo básico, la clase intermedia no es suya').toEqual([
-        409,
-        'SELECCION_NO_VALIDA',
-      ]);
-      expect(resumen(basica), 'siendo intermedio, la clase básica ya no es suya').toEqual([409, 'SELECCION_NO_VALIDA']);
-      expect(intermedia.status, intermedia.texto).toBe(200);
+      expect(conClase.status, conClase.texto).toBe(200);
       expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual([esc.e.intermedioLunes.id]);
     });
 

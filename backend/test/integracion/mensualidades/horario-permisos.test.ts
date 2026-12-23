@@ -1,5 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
-// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cuerpo manda `horario` (antes `claseIds`).
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cuerpo manda `horario` (antes `claseIds`).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
@@ -314,19 +314,18 @@ describe('permisos y aislamiento del cambio de horario (criterio 41)', () => {
       ['las tres clases de B', () => [esc.e.lunesB.id, esc.e.miercolesB.id, esc.e.viernesB.id]],
       ['una sola clase de B entre las de A', () => [esc.e.lunes17.id, esc.e.miercoles.id, esc.e.viernesB.id]],
     ])(
-      'con %s en la petición de A responde 409 SELECCION_NO_VALIDA, igual que clases que no existen en ninguna academia, sin escribir ni auditar',
+      '038b, criterio 23: con los ids de %s en `claseIds` en la petición de A responde 400, sin escribir, auditar ni repetir los ids',
       async (_nombre, clases) => {
         const antes = await instantaneaDeHorario(esc);
 
-        const deOtraAcademia = await cambiarHorario(ctx, galletas.secretaria, alumno.matriculaId, clases());
-        const inexistentes = await cambiarHorario(ctx, galletas.secretaria, alumno.matriculaId, [
-          randomUUID(),
-          randomUUID(),
-          randomUUID(),
-        ]);
+        const respuesta = await ctx.http.post(
+          rutaHorario(alumno.matriculaId),
+          { claseIds: clases(), motivo: 'Cambio pedido' },
+          { cookie: galletas.secretaria },
+        );
 
-        expect(resumen(deOtraAcademia), deOtraAcademia.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
-        expect(sinUuid(deOtraAcademia.texto)).toBe(sinUuid(inexistentes.texto));
+        expect(resumen(respuesta), respuesta.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
+        expect(respuesta.texto).not.toContain(esc.e.viernesB.id);
         expect(await instantaneaDeHorario(esc)).toBe(antes);
         expect(await leerAuditoriaDeAcademia(A(), ACCION_HORARIO)).toEqual([]);
       },
