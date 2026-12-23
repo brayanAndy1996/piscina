@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): la falta es única por alumno, fecha y hora (antes por alumno, clase y fecha): no se fija el nombre del único y la «otra clase el mismo día» es a otra hora. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -16,7 +17,7 @@ import { sembrarSolicitud } from '../../utilidades/inscripciones';
 
 // Criterio 22 (crítico, D-08, 9.1, D-23), parte del comportamiento: un INSERT o un UPDATE directo en `inasistencias`, como app y como dueño de las tablas (los CHECK, el único, el trigger y las llaves valen también
 // para el dueño), falla con:
-//   - 23505 (`inasistencias_una_por_clase_key`) con dos faltas del mismo alumno, la misma clase y la misma fecha; otra clase, otro día u otro alumno no chocan;
+//   - 23505 con dos faltas del mismo alumno, la misma fecha y la misma hora; otra hora, otro día u otro alumno no chocan;
 //   - 23514 (`inasistencias_cubierta_coherente`) si `asistencia_id` y `cubierta_en` no son nulos a la vez o no nulos a la vez (en un INSERT);
 //   - 23503 al cubrir con la asistencia de otro alumno o de otro día (la llave `(academia_id, asistencia_id, alumno_id, fecha)`), y con una matrícula de otro alumno, un alumno, una clase o una asistencia de otra academia;
 //   - 23514 del trigger `inasistencias_se_cubre_una_vez` al volver a cubrir una falta (con la misma asistencia, otra o la misma hora), al descubrirla, o con un UPDATE que no cambia nada sobre una falta ya cubierta;
@@ -105,20 +106,20 @@ describe.each(ROLES)('criterio 22: CHECK, único, trigger y llaves de inasistenc
     });
   });
 
-  describe('una falta por alumno, clase y fecha (inasistencias_una_por_clase_key)', () => {
-    it('criterio 22: dos faltas del mismo alumno, la misma clase y la misma fecha fallan con 23505 en inasistencias_una_por_clase_key', async () => {
+  describe('una falta por alumno, fecha y hora (038a)', () => {
+    it('criterio 22: dos faltas del mismo alumno, la misma clase y la misma fecha (la misma hora) fallan con 23505', async () => {
       const p = await padresNuevos();
       await insertar(p, fila(p));
 
-      await rechazada(p, fila(p), '23505', 'inasistencias_una_por_clase_key');
+      await rechazada(p, fila(p), '23505');
     });
 
-    it('criterio 22: el mismo alumno en otra clase el mismo día, en la misma clase otro día, y otro alumno en la misma clase y fecha, se aceptan', async () => {
+    it('criterio 22: el mismo alumno en otra clase el mismo día a otra hora, en la misma clase otro día, y otro alumno en la misma clase y fecha, se aceptan', async () => {
       const p = await padresNuevos();
       const otro = await padresNuevos();
       await insertar(p, fila(p));
 
-      await insertar(p, fila(p, { clase_id: e.miercoles.id }));
+      await insertar(p, fila(p, { clase_id: e.miercoles.id, hora_inicio: '17:00' }));
       await insertar(p, fila(p, { fecha: '2026-11-23' }));
       await insertar(otro, fila(otro));
 

@@ -1,5 +1,6 @@
 // spec: 009-asistencia (pruebas protegidas)
 // Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 41, D-33 y A7, aprobado por Bryan el 05/12/2026): la asistencia `RECUPERACION` sale de «una por día», así que el caso de una `NORMAL` con una `RECUPERACION` deja de exigir 23505 (queda en las pruebas del criterio 41, que exigen que se acepten). Siguen `NORMAL` y `FUERA_HORARIO`. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): las filas que se escriben a mano llevan `nivel` y `hora_inicio` (la utilidad los toma de la clase; la de Asia/Tokyo los escribe aquí). No cambia ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -231,7 +232,13 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de asistencias, como %
       const p = await padresNuevos();
       const llegada = new Date('2026-12-01T00:30:00.000Z');
       const sesionEnTokyo = async (fecha: string) => {
-        const columnas = fila(p, { fecha, llegada_en: llegada, registrado_en: llegada });
+        const columnas = fila(p, {
+          fecha,
+          llegada_en: llegada,
+          registrado_en: llegada,
+          nivel: 'BASICO',
+          hora_inicio: '18:00',
+        });
         const nombres = Object.keys({ academia_id: p.academiaId, ...columnas });
         const tipos: Record<string, string> = {
           id: 'uuid',
@@ -239,6 +246,8 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de asistencias, como %
           alumno_id: 'uuid',
           matricula_id: 'uuid',
           clase_id: 'uuid',
+          nivel: 'nivel_natacion',
+          hora_inicio: 'time',
           fecha: 'date',
           llegada_en: 'timestamptz',
           registrado_en: 'timestamptz',

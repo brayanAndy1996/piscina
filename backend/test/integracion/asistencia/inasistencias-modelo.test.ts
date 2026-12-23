@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `inasistencias` suma `nivel` y `hora_inicio` (obligatorias), `clase_id` admite nulos y la falta es única por alumno, fecha y hora (antes por alumno, clase y fecha; no se fija el nombre del único). No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablaDeInasistencias } from '../../utilidades/escenario-faltas';
@@ -13,7 +14,7 @@ import { type PoliticaLeida, problemasDeLaPolitica } from '../../utilidades/poli
 // El comportamiento (únicos, llaves, `CHECK` y trigger, como app y como dueño) está en `inasistencias-checks-unicos.test.ts`; los privilegios, en `inasistencias-privilegios.test.ts`; la RLS en ejecución, en
 // `inasistencias-rls.test.ts`.
 // Lecturas estrictas elegidas: las tres llaves compuestas de la spec deben existir tal cual y toda otra llave foránea (si la migración suma, por ejemplo, `(academia_id, alumno_id)` → `alumnos`) debe ser también
-// compuesta y empezar por `academia_id`; el único de la clase se comprueba como índice único (no se exige que sea una `CONSTRAINT UNIQUE` ni un índice a secas).
+// compuesta y empezar por `academia_id`; el único de la hora se comprueba como índice único (no se exige que sea una `CONSTRAINT UNIQUE` ni un índice a secas).
 
 interface ColumnaLeida {
   columna: string;
@@ -98,7 +99,9 @@ describe('criterio 22: columnas', () => {
       academia_id: { tipo: /^uuid$/, obligatoria: true },
       alumno_id: { tipo: /^uuid$/, obligatoria: true },
       matricula_id: { tipo: /^uuid$/, obligatoria: true },
-      clase_id: { tipo: /^uuid$/, obligatoria: true },
+      clase_id: { tipo: /^uuid$/, obligatoria: false },
+      nivel: { tipo: /nivel_natacion$/, obligatoria: true },
+      hora_inicio: { tipo: /^time(\(0\))? without time zone$/, obligatoria: true },
       fecha: { tipo: /^date$/, obligatoria: true },
       registrada_en: { tipo: /^timestamp\(3\) with time zone$/, obligatoria: true },
       asistencia_id: { tipo: /^uuid$/, obligatoria: false },
@@ -134,12 +137,12 @@ describe('criterio 22: claves, únicos y llaves foráneas', () => {
     expect(haciaAcademias[0]?.al_borrar, 'ON DELETE RESTRICT').toBe('r');
   });
 
-  it('criterio 22: inasistencias_una_por_clase_key es un único sobre (academia_id, alumno_id, clase_id, fecha), no parcial (una falta por alumno, clase y fecha)', async () => {
-    const indice = (await indicesDe('inasistencias')).find((i) => i.nombre === 'inasistencias_una_por_clase_key');
+  it('criterio 22: hay un único sobre (academia_id, alumno_id, fecha, hora_inicio), no parcial (una falta por alumno, fecha y hora, 038a)', async () => {
+    const indice = (await indicesDe('inasistencias')).find(
+      (i) => i.unico && i.columnas.join(',') === 'academia_id,alumno_id,fecha,hora_inicio',
+    );
 
-    expect(indice, 'falta el único inasistencias_una_por_clase_key').toBeDefined();
-    expect(indice?.unico).toBe(true);
-    expect(indice?.columnas).toEqual(['academia_id', 'alumno_id', 'clase_id', 'fecha']);
+    expect(indice, 'falta el único (academia_id, alumno_id, fecha, hora_inicio)').toBeDefined();
     expect(indice?.parcial, 'sin predicado: vale para todas las faltas').toBeNull();
   });
 

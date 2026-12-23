@@ -1,6 +1,7 @@
 // spec: 009-asistencia (pruebas protegidas)
 // Actualizada por la 016b (spec 016-clases-particulares, criterio 29 y cambio A3; aprobado por Bryan el 30/11/2026): `matricula_id` y `clase_id` pasan a nulas (la asistencia de una clase particular no tiene matrícula ni clase grupal; D-07 y 4.4) y la lista exacta de llaves de `asistencias`
 // suma `academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)`. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `asistencias` suma `nivel` y `hora_inicio`, nulas (las de una clase particular). No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablaDeAsistencias } from '../../utilidades/escenario-asistencia';
@@ -153,6 +154,8 @@ describe('criterio 1: columnas', () => {
       alumno_id: UUID,
       matricula_id: { tipo: /^uuid$/, obligatoria: false },
       clase_id: { tipo: /^uuid$/, obligatoria: false },
+      nivel: { tipo: /nivel_natacion$/, obligatoria: false },
+      hora_inicio: { tipo: /^time(\(0\))? without time zone$/, obligatoria: false },
       fecha: { tipo: /^date$/, obligatoria: true },
       llegada_en: MARCA_MS,
       registrado_en: MARCA_MS,
