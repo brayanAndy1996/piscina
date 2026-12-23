@@ -674,8 +674,8 @@ async function sembrar(): Promise<number> {
         if (!matricula) throw new Error('No se pudo crear la matrícula de un cliente de ejemplo.');
         for (const clase of CLASES_DE_LOS_CLIENTES) {
           await tx.$executeRaw`
-            INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-            SELECT ${delfinesId}::uuid, ${matricula.id}::uuid, c.id
+            INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+            SELECT ${delfinesId}::uuid, ${matricula.id}::uuid, c.dia_semana, c.hora_inicio, c.nivel
               FROM clases c
              WHERE c.academia_id = ${delfinesId}::uuid AND c.nivel = 'BASICO'::nivel_natacion AND c.dia_semana = ${clase.dia}::smallint
                AND c.hora_inicio = ${clase.hora}::time(0)`;
@@ -1153,7 +1153,7 @@ async function sembrar(): Promise<number> {
                      SELECT 1 FROM cierres z
                       WHERE z.academia_id = c.academia_id AND z.fecha = d.fecha::date AND z.estado = 'VIGENTE'::estado_cierre
                         AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin)))
-               AND c.aforo > (SELECT count(*) FROM matricula_clases mc
+               AND c.aforo > (SELECT count(*) FROM horarios_con_clase mc
                                 JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
                                WHERE mc.academia_id = c.academia_id AND mc.clase_id = c.id
                                  AND m.anio = EXTRACT(YEAR FROM d.fecha)::int AND m.mes = EXTRACT(MONTH FROM d.fecha)::int
