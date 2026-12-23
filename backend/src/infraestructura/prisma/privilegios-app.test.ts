@@ -334,7 +334,7 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP', () => {
       PRIVILEGIOS_APP.filter((p) => ['DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'].includes(p.privilegio))
         .map(clave)
         .sort(),
-    ).toEqual(['apoderados|*|DELETE', 'matricula_clases|*|DELETE', 'planes|*|DELETE']);
+    ).toEqual(['apoderados|*|DELETE', 'matricula_horarios|*|DELETE', 'planes|*|DELETE']);
   });
 
   it('criterio 102: la lista de la API y la de scripts/lib/rol-app.mjs son iguales', async () => {
