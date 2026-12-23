@@ -539,7 +539,7 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de clases_particulares
       ['precio', '0'],
       ['precio', '50.50'],
       ['duracion_minutos', '50'],
-      ['hora_inicio', "'19:30'"],
+      ['hora_inicio', "'19:45'"],
     ] as const) {
       await expect(
         ejecutarComo(

@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): no hay particulares en domingo; las sembradas de ese día van al lunes. No cambia ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -214,17 +215,23 @@ describe('el tope de 200 de las clases por registrar (criterio 35)', () => {
   /** El día `n` después del 1/5/2026, como `AAAA-MM-DD` (aritmética de calendario sin zona). */
   const dia = (n: number): string => new Date(Date.UTC(2026, 4, 1 + n)).toISOString().slice(0, 10);
 
+  /** La fecha y la hora de la clase número `n`: no hay particulares en domingo (038a), la de ese día va el lunes una hora antes, así se conserva el orden. */
+  const cuando = (n: number): { fecha: string; horaInicio: string } =>
+    new Date(`${dia(n)}T12:00:00Z`).getUTCDay() === 0
+      ? { fecha: dia(n + 1), horaInicio: '09:00' }
+      : { fecha: dia(n), horaInicio: '10:00' };
+
   it('con 200 pagadas trae las 200 y hayMas es false; con 201 trae las 200 más antiguas y hayMas es true', async () => {
     const sembradas: string[] = [];
     for (let i = 0; i < 200; i++) {
-      sembradas.push((await sembrarClase(esc, { estado: 'PAGADA', fecha: dia(i), horaInicio: '10:00' })).id);
+      sembradas.push((await sembrarClase(esc, { estado: 'PAGADA', ...cuando(i) })).id);
     }
     const cookie = sesionesEn(ctx, esc, MEDIODIA).secretaria;
     const pedir = async () =>
       (await ctx.http.get('/api/clases-particulares/por-registrar', { cookie })).body as unknown as ListaApi;
 
     const exacto = await pedir();
-    await sembrarClase(esc, { estado: 'PAGADA', fecha: dia(200), horaInicio: '10:00' });
+    await sembrarClase(esc, { estado: 'PAGADA', ...cuando(200) });
     const conUna = await pedir();
 
     expect(exacto.clasesParticulares.map((c) => c.id)).toEqual(sembradas);
