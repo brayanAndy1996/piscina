@@ -166,6 +166,7 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     `confirmarCupoMenor: true`, 200 y auditoría con `inscritos` y `confirmacion`. Después nadie pierde su lugar: siguen
     marcando, sus pagos se aprueban y sus faltas se registran; nadie nuevo entra a esa hora por ninguna vía hasta que la
     ocupación baje del cupo. Renovar sigue la regla de hoy (010, criterio 44): los titulares compiten por lo que quede.
+    Abrir una hora cerrada con un cupo menor que sus inscritos también pide confirmar; enviar el mismo valor, no.
     _(crítico)_ (D-43 punto 9, DR-5 de 004)
 20. **[b] Bloqueo por hora.** `bloquearHorasParaCupo(tx, horas)` bloquea con **una** sentencia (`… WHERE academia_id =
     tx.academiaId AND hora_inicio = ANY(…) ORDER BY hora_inicio FOR UPDATE`) y devuelve el cupo de cada hora pedida (0 si no
@@ -218,6 +219,12 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     quepan en la hora destino ese día: `ocupación del día (sin contar esta recuperación) + afectados ≤ cupo` (con las reservas
     si es de M+1); si no, 409 `SIN_CUPO`, sin escribir. Desde ahí cuenta como extra. Toma `bloquearHorasParaCupo` después del
     consultivo de cierres. Cambiar solo por lo mismo que ya hay sigue siendo 200 sin escribir. _(crítico)_ (RN-33)
+    **30 b (ronda 1, F2).** Si el día cerrado es de M+1, los afectados que deben caber suman a los titulares de la clase cerrada
+    que aún no renuevan (sus reservas; quien es titular también de la hora destino no se cuenta dos veces). Y un titular que
+    renueva su propio (d, h) nunca recibe `SIN_CUPO` por la recuperación de un cierre: para él la ocupación no cuenta esos
+    extras (sí los demás). Con cupo 2 a las 10:00, 2 titulares del jueves 10:00 y 2 del miércoles 12:00 cerrado el 06/01, asignar
+    el jueves 07/01 a las 10:00 responde 409; y si 2 personas nuevas entran a la clase cerrada después de asignarla, los
+    titulares del jueves renuevan igual, 201. _(crítico)_ (D-06)
 31. **[b] Clases sin aforo.** Crear, crear en lote y editar clases ya no llevan `aforo` ni `confirmarAforoMenor` (400 si vienen)
     y las respuestas no lo traen. Una clase se puede crear en una hora cerrada o llena: no da cupo. El `PATCH` toma primero la
     hora de la clase y después su fila, siempre. RN-10 sigue: varios niveles a la vez, cada clase con su entrenador, y los
@@ -252,7 +259,8 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
 36. **[b] R4.** Las sesiones y `porClase` siguen por clase (o sin clase, criterio 12), sin `aforo` ni porcentaje. El bloque
     nuevo `porHora` trae, por día y hora con sesiones en el rango, `fechas` (cuántos días hubo), `cupo` (el de ahora),
     `asistentes`, `promedioPorFecha` y `porcentajeOcupacion` = asistentes × 100 ÷ (cupo × fechas), o `null` si la hora está
-    cerrada; `totales.porcentajeOcupacion`, sobre la suma. Una recuperación de cierre cuenta en su día y hora. Con un filtro
+    cerrada; `totales.porcentajeOcupacion`, sobre la suma. Una recuperación de cierre cuenta en su día y hora. El filtro
+    `horaInicio` es el de la hora de la sesión, no el de la clase de origen: la fila de una hora no cambia al filtrarla. Con un filtro
     por clase, nivel o entrenador, y en el alcance `SUS_CLASES`, `porHora` y el porcentaje son `null`: medirían una parte
     contra el cupo de todos, o mostrarían al entrenador datos de otros. Ejemplo: cupo 50, dos lunes con 30 y 20 asistentes a
     las 07:00 en tres clases, `"50.0"`. _(crítico el alcance; prueba obligatoria lo demás)_ (sección 10)
@@ -449,7 +457,8 @@ regla distinta falla, para y avisa.
   milisegundos. Con el volumen medido en la 026 no pesa; la 038b repite esa corrida (T19).
 - **Inscribirse después de asignada la recuperación de un cierre futuro:** si el alumno nuevo entra a esa clase antes del día
   cerrado, también va a la recuperación, y esa fecha puede pasar del cupo en los que se sumaron. El detalle del cierre muestra
-  cuántos van.
+  cuántos van. Vale igual para quien llega a esa clase por un cambio de horario o de nivel, o porque la clase se reactiva o
+  amplía su vigencia (ronda 1, F1). Los titulares de la hora destino no pierden su lugar (criterio 30 b).
 - **La clase no se guarda en la matrícula:** un mes pasado se muestra con la clase que hoy cumple nivel, día, hora y vigencia.
   Es la regla de hoy para el entrenador (012 DR-4); lo asistido sí conserva su clase.
 - **El cupo de ahora mide el pasado** en R4.
