@@ -22,20 +22,20 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 037 y la 034b
 
 ## 038b · Cupo por hora
 
-- [ ] T10 · test-writer · Protegidas que se retiran o reescriben, un commit por grupo de la tabla de `spec.md`; utilidades con
+- [x] T10 · test-writer · Protegidas que se retiran o reescriben, un commit por grupo de la tabla de `spec.md`; utilidades con
   cupos por hora y traducción a `horario`
-- [ ] T11 · test-writer · Protegidas nuevas en rojo: tabla, rutas, permisos, bloqueo, ocupación y prioridad (criterios 16 a 22)
-- [ ] T12 · test-writer · Protegidas nuevas en rojo: contratos, vías, último cupo por pares y orden de bloqueos (criterios 23 a 34) y
+- [x] T11 · test-writer · Protegidas nuevas en rojo: tabla, rutas, permisos, bloqueo, ocupación y prioridad (criterios 16 a 22)
+- [x] T12 · test-writer · Protegidas nuevas en rojo: contratos, vías, último cupo por pares y orden de bloqueos (criterios 23 a 34) y
   lecturas (35 a 37, 39)
-- [ ] T13 · tester · Confirma el rojo
-- [ ] T14 · backend · Migración 2, `cupos-por-hora.ts`, `GET` y `PUT`, `bloquearHorasParaCupo`, conteos y prioridad por hora
+- [x] T13 · tester · Confirma el rojo
+- [x] T14 · backend · Migración 2, `cupos-por-hora.ts`, `GET` y `PUT`, `bloquearHorasParaCupo`, conteos y prioridad por hora
   (criterios 16 a 22, 34)
-- [ ] T15 · backend · Inscripción, solicitudes, pagos, renovación, horario y nivel con `horario` (criterios 23 a 28)
-- [ ] T16 · backend · Agenda, otro horario, recuperación de cierre y clases sin aforo; se borra `bloquearClasesParaCupo`
+- [x] T15 · backend · Inscripción, solicitudes, pagos, renovación, horario y nivel con `horario` (criterios 23 a 28)
+- [x] T16 · backend · Agenda, otro horario, recuperación de cierre y clases sin aforo; se borra `bloquearClasesParaCupo`
   (criterios 29 a 33)
-- [ ] T17 · backend · Dashboard, R4, R11, ocupación de la semana y lista por hora, con Excel y PDF; semilla y carga (criterios 35 a
+- [x] T17 · backend · Dashboard, R4, R11, ocupación de la semana y lista por hora, con Excel y PDF; semilla y carga (criterios 35 a
   39, 43)
-- [ ] T18 · frontend · «Cupos por hora», grilla de clases, dashboard, reportes y lista (criterios 35 a 41)
+- [x] T18 · frontend · «Cupos por hora», grilla de clases, dashboard, reportes y lista (criterios 35 a 41)
 - [ ] T19 · frontend · Paso del plan con días y hora; «Renovar», «Cambiar horario» y «Cambiar nivel» (criterio 42). backend · Corrida
   de carga de la 026 con cupos por hora
 - [ ] Ataque adversarial de la 038b (máximo 3 rondas), revisor y tester a la vez
