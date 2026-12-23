@@ -291,11 +291,23 @@ export { TABLAS_005 };
 
 /** Falla con un mensaje claro si la migración de la 005a todavía no creó las siete tablas. */
 export async function exigirTablasDeInscripcion(): Promise<void> {
+  await exigirTablas(TABLAS_005);
+}
+
+/**
+ * Como la anterior, sin `matricula_horarios` (038a): para los escenarios comunes, de modo que una prueba que no toca horarios no
+ * dependa de esa tabla; la que siembra una matrícula con clases falla en la siembra, nombrando la tabla.
+ */
+export async function exigirTablasDeInscripcionSinHorarios(): Promise<void> {
+  await exigirTablas(TABLAS_005.filter((tabla) => tabla !== 'matricula_horarios'));
+}
+
+async function exigirTablas(tablas: readonly Tabla005[]): Promise<void> {
   const { rows } = await ejecutarComo(
     'propietario',
     `SELECT t.nombre, pg_catalog.to_regclass('public.' || t.nombre) IS NOT NULL AS existe
        FROM unnest($1::text[]) AS t(nombre) ORDER BY t.nombre`,
-    [[...TABLAS_005]],
+    [[...tablas]],
   );
   const faltan = (rows as { nombre: string; existe: boolean }[]).filter((fila) => !fila.existe).map((f) => f.nombre);
   expect(faltan, 'Falta la funcionalidad de la 005a: la migración de las siete tablas no está aplicada').toEqual([]);
