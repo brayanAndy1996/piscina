@@ -77,6 +77,17 @@ describe('criterio 29: los datos nuevos se ven en todas partes', () => {
     const admin = esc.cookies.admin;
     ctx.correo.mensajes.length = 0;
 
+    // La bandeja de pagos por verificar, antes de aprobar.
+    const bandeja = await texto('/api/pagos/pendientes', secretaria);
+    expect(bandeja).toContain(pagoId);
+    expect(bandeja).toContain(dni);
+    expect(bandeja).toContain(NUEVOS.apellidos);
+    expect(bandeja).not.toContain(viejo.dni);
+    // El reporte de Yape y transferencia lista los pendientes y rechazados.
+    const reporte = await texto('/api/reportes/pagos-yape-transferencia', admin);
+    expect(reporte).toContain(NUEVOS.apellidos);
+    expect(reporte).not.toContain(viejo.apellidos);
+
     const aprobado = await ctx.http.post(rutaAprobacion(pagoId), {}, { cookie: secretaria });
     expect(aprobado.status, aprobado.texto).toBe(200);
     expect(ctx.correo.mensajes.map((mensaje) => mensaje.para).sort()).toEqual(
@@ -101,7 +112,7 @@ describe('criterio 29: los datos nuevos se ven en todas partes', () => {
     expect(lista.texto).toContain(alumnoId);
     expect(lista.texto).toContain(NUEVOS.apellidos);
 
-    // El ticket, las mensualidades y el reporte no muestran el DNI: se comprueban por el nombre.
+    // El ticket, las mensualidades y estos reportes se comprueban por el nombre.
     for (const [ruta, cookie] of [
       [`/api/pagos/${pagoId}/ticket`, secretaria],
       ['/api/mensualidades', secretaria],
