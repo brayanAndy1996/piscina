@@ -251,7 +251,6 @@ describe('permisos y aislamiento del cambio de horario (criterio 41)', () => {
         nivel: 'BASICO',
         dia_semana: 1,
         hora_inicio: '17:00',
-        aforo: 20,
       });
       const antesDeA = await clasesDeLaMatricula(A(), deA.matriculaId);
 

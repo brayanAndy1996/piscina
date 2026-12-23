@@ -123,7 +123,6 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
           nivel: 'INTERMEDIO',
           dia_semana: dia,
           hora_inicio: '18:00',
-          aforo: 20,
         });
       const cuerpo = await cuerpoInscripcion(e, {
         clases: [e.intermedioLunes, await intermedio(3), await intermedio(5)],

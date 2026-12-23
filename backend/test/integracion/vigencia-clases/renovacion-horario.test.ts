@@ -52,12 +52,11 @@ describe('la renovación y el cambio de horario con la vigencia de las clases (c
     v = await crearClaseConVigencia(esc.e.A.id, {
       dia: 4,
       hora: '08:00',
-      aforo: 30,
       inicio: '2027-01-01',
       fin: '2027-03-31',
     });
-    d = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '09:00', aforo: 30, fin: '2026-12-31' });
-    sinVigencia = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '11:00', aforo: 30 });
+    d = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '09:00', fin: '2026-12-31' });
+    sinVigencia = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '11:00' });
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();
