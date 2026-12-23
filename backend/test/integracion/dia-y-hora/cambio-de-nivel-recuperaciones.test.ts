@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { ponerHorario, sesionesAsistidas, sesionesFaltadas } from '../../utilidades/dia-y-hora';
@@ -35,14 +36,16 @@ import {
   leerMatriculas,
   rutaPublica,
 } from '../../utilidades/inscripciones';
-import { crearClaseDePrueba } from '../../utilidades/planes-clases';
+import { crearClaseDePrueba, crearEntrenadorDePrueba } from '../../utilidades/planes-clases';
 import { cookieDeUsuario } from '../../utilidades/usuarios';
 
-// Criterio 13 b (crítico, DT-15, P-1 de 017b; ronda 1, falla F1): cada cierre se recupera una sola vez por hora del horario, también al cambiar de nivel. Al cambiar el `nivel` de una fila que conserva día y
-// hora, `nivel_desde` queda en «ahora»; si la ocurrencia cerrada empezó antes, la recuperación de la clase de ahora es del alumno solo si empieza después de `nivel_desde` y no tiene ya una asistencia o una
-// falta de la recuperación de ese mismo cierre con otra clase de ese día y hora. Con una asistencia de recuperación a la misma fecha y hora, otra marca responde 409 y no descuenta.
-// Escenario: el cierre del lunes 16/11 de 18:00 a 19:00; el alumno BASICO de los lunes, miércoles y viernes a las 18:00 pasa a INTERMEDIO con las tres clases de ese nivel a las mismas horas.
-// Se cambia de nivel por las dos vías: el cambio de nivel con horario y el cambio de nivel sin horario seguido del cambio de horario.
+// Criterio 13 b (crítico, DT-15, P-1 de 017b; rondas 1 y 2, fallas F1 y R2-F1): cada cierre se recupera una sola vez, también al cambiar de nivel, de día o de hora, haya pasado o no el día cerrado. Al cambiar el
+// `nivel` de una fila que conserva día y hora, `nivel_desde` queda en «ahora». La recuperación de la clase de una fila es del alumno solo si, además de que la ocurrencia cerrada sea posterior a `creado_en` y a
+// `agregada_en`: (1) empieza después de `agregada_en` y de `nivel_desde`; y (2) no tiene ya una asistencia o una falta de la recuperación de ese cierre con otra clase, salvo que esa clase sea la de otra fila que
+// sigue en su horario. Con cualquier asistencia de grupo a la misma fecha y hora, otra marca responde 409 y no descuenta.
+// Escenario: el cierre de un lunes (el 16/11, ya pasado, o el 30/11, anunciado y recuperado antes); el alumno BASICO de los lunes, miércoles y viernes a las 18:00 pasa a INTERMEDIO con las tres clases de ese
+// nivel a las mismas horas, cambia de hora el lunes (18:00 por 19:00) o quita el día y lo vuelve a poner.
+// El cambio de nivel se prueba por las dos vías: con horario, y sin horario seguido del cambio de horario.
 // Lecturas elegidas: (1) «como quien no tiene clase» es `FUERA_DE_HORARIO`, al marcar y al registrar después; (2) «empieza después» es estricto: un cambio a la hora exacta de inicio ya no la da;
 // (3) las filas recién agregadas y las que ya tenían el nivel nuevo dejan `nivel_desde` nulo; un cambio posterior sin cambio de nivel conserva el que había.
 
@@ -50,6 +53,7 @@ const JUEVES = '2026-11-19';
 const VIERNES = '2026-11-20';
 const SABADO = '2026-11-21';
 const LUNES_SIGUIENTE = '2026-11-23';
+const LUNES_ANUNCIADO = '2026-11-30';
 
 type ViaDeCambio = 'cambio de nivel con horario' | 'cambio de nivel sin horario y después de horario';
 const VIAS_DE_CAMBIO: readonly ViaDeCambio[] = [
@@ -141,6 +145,38 @@ describe('cambio de nivel y recuperaciones de un cierre (criterio 13 b)', () => 
       .filter((s) => s.alumno_id === alumno.alumnoId && (s.hora === '08:00' || s.hora === '10:00'))
       .map((s) => [s.fecha, s.hora, s.clase_id]);
 
+  /** Cuántas veces sale el alumno en el detalle del cierre: en la clase `claseId` y en total. */
+  async function apariciones(cierreId: string, alumnoId: string, claseId: string) {
+    const respuesta = await detalleCierreApi(ctx, en(ctx, esc, enLima(VIERNES, '13:00')).admin, cierreId);
+    expect(respuesta.status, respuesta.texto.slice(0, 400)).toBe(200);
+    const detalle = respuesta.body as unknown as {
+      clases: { id: string; alumnos: { id: string }[] }[];
+      horariosSinClase: { alumnos: { id: string }[] }[];
+    };
+    const suyos = (grupos: { alumnos: { id: string }[] }[]) =>
+      grupos.flatMap((g) => g.alumnos).filter((a) => a.id === alumnoId).length;
+    return {
+      enLaNueva: suyos(detalle.clases.filter((c) => c.id === claseId)),
+      total: suyos([...detalle.clases, ...detalle.horariosSinClase]),
+    };
+  }
+
+  /** Las fechas de recuperación que el panel del alumno muestra para el cierre de `fechaDelCierre`. */
+  async function recuperacionesEnSuPanel(
+    alumno: AlumnoDeAsistencia,
+    fechaDelCierre: string = LUNES,
+  ): Promise<(string | null)[]> {
+    const instante = enLima(VIERNES, '13:00');
+    ctx.reloj.fijar(instante);
+    const respuesta = await ctx.http.get('/api/mi-panel/cierres', {
+      cookie: cookieDeUsuario({ id: alumno.usuarioId, academiaId: A(), rol: 'ALUMNO' }, instante),
+    });
+    expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
+    return (respuesta.body?.['cierres'] as { fecha: string; recuperacion: { fecha: string } | null }[])
+      .filter((c) => c.fecha === fechaDelCierre)
+      .map((c) => c.recuperacion?.fecha ?? null);
+  }
+
   describe('(a) dos recuperaciones a la misma fecha y hora: una sola clase usada', () => {
     const MISMA: Franja = { fecha: JUEVES, hora: '10:00' };
 
@@ -186,6 +222,20 @@ describe('cambio de nivel y recuperaciones de un cierre (criterio 13 b)', () => 
       expect(await asistenciasDelAlumno(alumno)).toHaveLength(1);
     });
   });
+
+  it.each(VIAS_DE_CAMBIO)(
+    'criterio 13 b: tras una asistencia normal, el %s no deja marcar otra vez a la misma fecha y hora',
+    async (viaDeCambio) => {
+      const alumno = await nuevoAlumno();
+      resultadoDe(await marcarA(alumno, VIERNES, '18:02'));
+      await pasarAIntermedio(viaDeCambio, alumno, enLima(VIERNES, '18:04'));
+
+      const segunda = await marcarA(alumno, VIERNES, '18:06');
+
+      rechazoDe(segunda, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
+    },
+  );
 
   describe.each(VIAS_DE_CAMBIO)('con el %s', (viaDeCambio) => {
     const DEL_BASICO: Franja = { fecha: JUEVES, hora: '10:00' };
@@ -350,36 +400,6 @@ describe('cambio de nivel y recuperaciones de un cierre (criterio 13 b)', () => 
   });
 
   describe('(e) el detalle del cierre y el panel del alumno', () => {
-    async function apariciones(cierreId: string, alumnoId: string) {
-      const respuesta = await detalleCierreApi(ctx, en(ctx, esc, enLima(VIERNES, '09:00')).admin, cierreId);
-      expect(respuesta.status, respuesta.texto.slice(0, 400)).toBe(200);
-      const detalle = respuesta.body as unknown as {
-        clases: { id: string; alumnos: { id: string }[] }[];
-        horariosSinClase: { alumnos: { id: string }[] }[];
-      };
-      return {
-        intermedio: detalle.clases
-          .filter((c) => c.id === esc.e.intermedioLunes.id)
-          .flatMap((c) => c.alumnos)
-          .filter((a) => a.id === alumnoId).length,
-        total: [...detalle.clases, ...detalle.horariosSinClase]
-          .flatMap((c) => c.alumnos)
-          .filter((a) => a.id === alumnoId).length,
-      };
-    }
-
-    async function recuperacionesEnSuPanel(alumno: AlumnoDeAsistencia): Promise<(string | null)[]> {
-      const instante = enLima(VIERNES, '09:00');
-      ctx.reloj.fijar(instante);
-      const respuesta = await ctx.http.get('/api/mi-panel/cierres', {
-        cookie: cookieDeUsuario({ id: alumno.usuarioId, academiaId: A(), rol: 'ALUMNO' }, instante),
-      });
-      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-      return (respuesta.body?.['cierres'] as { fecha: string; recuperacion: { fecha: string } | null }[])
-        .filter((c) => c.fecha === LUNES)
-        .map((c) => c.recuperacion?.fecha ?? null);
-    }
-
     async function recuperadoYCambiado(): Promise<{ cierreId: string; alumno: AlumnoDeAsistencia }> {
       const cierreId = await cierreConRecuperaciones(
         { fecha: JUEVES, hora: '10:00' },
@@ -394,9 +414,9 @@ describe('cambio de nivel y recuperaciones de un cierre (criterio 13 b)', () => 
     it('criterio 13 b (e): quien ya recuperó no cuenta otra vez en la clase nueva del detalle del cierre', async () => {
       const { cierreId, alumno } = await recuperadoYCambiado();
 
-      const cuenta = await apariciones(cierreId, alumno.alumnoId);
+      const cuenta = await apariciones(cierreId, alumno.alumnoId, esc.e.intermedioLunes.id);
 
-      expect(cuenta.intermedio).toBe(0);
+      expect(cuenta.enLaNueva).toBe(0);
       expect(cuenta.total).toBeLessThanOrEqual(1);
     });
 
@@ -414,7 +434,10 @@ describe('cambio de nivel y recuperaciones de un cierre (criterio 13 b)', () => 
       const alumno = await nuevoAlumno();
       await pasarAIntermedio('cambio de nivel con horario', alumno, enLima('2026-11-18', '12:00'));
 
-      expect(await apariciones(cierreId, alumno.alumnoId)).toEqual({ intermedio: 1, total: 1 });
+      expect(await apariciones(cierreId, alumno.alumnoId, esc.e.intermedioLunes.id)).toEqual({
+        enLaNueva: 1,
+        total: 1,
+      });
       expect(await recuperacionesEnSuPanel(alumno)).toEqual([SABADO]);
     });
   });
@@ -446,6 +469,355 @@ describe('cambio de nivel y recuperaciones de un cierre (criterio 13 b)', () => 
       await ejecutarFaltas(ctx, enLima(JUEVES, '11:00'));
 
       expect(await faltasDelAlumno(alumno)).toEqual([[JUEVES, '10:00', esc.e.lunes.id]]);
+    });
+  });
+
+  describe.each(VIAS_DE_CAMBIO)('(h) cierre anunciado y recuperado antes, con el %s (ronda 2)', (viaDeCambio) => {
+    /** El cierre del lunes 30/11: recuperó con la clase BASICO el jueves 19 y cambia de nivel el viernes 20; la de la INTERMEDIO es el sábado 21. */
+    async function yaRecupero(): Promise<{ cierreId: string; alumno: AlumnoDeAsistencia }> {
+      const cierreId = await cierreConRecuperaciones(
+        { fecha: JUEVES, hora: '10:00' },
+        { fecha: SABADO, hora: '10:00' },
+        LUNES_ANUNCIADO,
+      );
+      const alumno = await nuevoAlumno();
+      resultadoDe(await marcarA(alumno, JUEVES, '10:02'));
+      await pasarAIntermedio(viaDeCambio, alumno, enLima(VIERNES, '12:00'));
+      return { cierreId, alumno };
+    }
+
+    it('criterio 13 b (G1): quien ya recuperó no puede marcar la recuperación de su clase nueva', async () => {
+      const { alumno } = await yaRecupero();
+
+      const sabado = await marcarA(alumno, SABADO, '10:05');
+
+      rechazoDe(sabado, 'FUERA_DE_HORARIO', 'AMARILLA');
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
+      expect(await asistenciasDelAlumno(alumno)).toEqual([[JUEVES, '10:00', 'RECUPERACION', esc.e.lunes.id]]);
+    });
+
+    it('criterio 13 b (G1): no cuenta en la clase nueva del detalle del cierre ni la ve en su panel', async () => {
+      const { cierreId, alumno } = await yaRecupero();
+
+      const cuenta = await apariciones(cierreId, alumno.alumnoId, esc.e.intermedioLunes.id);
+
+      expect(cuenta.enLaNueva).toBe(0);
+      expect(cuenta.total).toBeLessThanOrEqual(1);
+      expect(await recuperacionesEnSuPanel(alumno, LUNES_ANUNCIADO)).not.toContain(SABADO);
+    });
+
+    it('criterio 13 b (G2): quien ya recuperó no recibe una falta por la recuperación de su clase nueva', async () => {
+      const { alumno } = await yaRecupero();
+
+      await ejecutarFaltas(ctx, enLima(SABADO, '11:00'));
+
+      expect(await faltasDelAlumno(alumno)).toEqual([]);
+    });
+
+    /** El cierre del lunes 30/11: la recuperación de la INTERMEDIO fue el jueves a las 08:00 y cambia de nivel ese día a las 12:00. */
+    async function cambiaDespuesDeLaNueva(): Promise<AlumnoDeAsistencia> {
+      await cierreConRecuperaciones(
+        { fecha: SABADO, hora: '10:00' },
+        { fecha: JUEVES, hora: '08:00' },
+        LUNES_ANUNCIADO,
+      );
+      const alumno = await nuevoAlumno();
+      await pasarAIntermedio(viaDeCambio, alumno, enLima(JUEVES, '12:00'));
+      return alumno;
+    }
+
+    it('criterio 13 b (G3): una recuperación de la clase nueva anterior al cambio no genera falta', async () => {
+      const alumno = await cambiaDespuesDeLaNueva();
+
+      await ejecutarFaltas(ctx, enLima(JUEVES, '12:05'));
+
+      expect(await faltasDelAlumno(alumno)).toEqual([]);
+    });
+
+    it('criterio 13 b (G3): una recuperación de la clase nueva anterior al cambio tampoco se registra después', async () => {
+      const alumno = await cambiaDespuesDeLaNueva();
+
+      const posterior = await registrarPosterior(
+        ctx,
+        en(ctx, esc, enLima(JUEVES, '13:00')).admin,
+        alumno.alumnoId,
+        JUEVES,
+        '08:05',
+      );
+
+      rechazoDe(posterior, 'FUERA_DE_HORARIO', 'AMARILLA');
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(0);
+      expect(await asistenciasDelAlumno(alumno)).toEqual([]);
+    });
+
+    it('criterio 13 b (G5): quien asistió en otro horario no puede marcar a esa misma hora la recuperación de su clase nueva', async () => {
+      const entrenador = await crearEntrenadorDePrueba(A());
+      const otra = await crearClaseDePrueba(A(), entrenador.id, {
+        nivel: 'INTERMEDIO',
+        dia_semana: 4,
+        hora_inicio: '10:00',
+        aforo: 20,
+      });
+      const cierre = await sembrarCierre(esc, { fecha: LUNES_ANUNCIADO, horaInicio: '18:00', horaFin: '19:00' });
+      await sembrarRecuperacion(esc, {
+        cierreId: cierre.id,
+        claseId: esc.e.intermedioLunes.id,
+        fecha: JUEVES,
+        horaInicio: '10:00',
+      });
+      const alumno = await nuevoAlumno();
+      const autorizada = await ctx.http.post(
+        '/api/asistencias/fuera-de-horario',
+        {
+          alumnoId: alumno.alumnoId,
+          claseId: otra.id,
+          motivo: 'Llegó a otra hora y pidió entrar a esta clase',
+          claveIdempotencia: randomUUID(),
+        },
+        { cookie: en(ctx, esc, enLima(JUEVES, '10:02')).admin },
+      );
+      expect(autorizada.status, autorizada.texto.slice(0, 500)).toBe(201);
+      await pasarAIntermedio(viaDeCambio, alumno, enLima(JUEVES, '10:04'));
+
+      const segunda = await marcarA(alumno, JUEVES, '10:06');
+
+      rechazoDe(segunda, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
+      expect(await asistenciasDelAlumno(alumno)).toEqual([[JUEVES, '10:00', 'FUERA_HORARIO', otra.id]]);
+    });
+  });
+
+  describe('(i) quita el día y lo vuelve a poner con otro nivel (ronda 2, D1)', () => {
+    /** Plan de una clase por semana: recupera como BASICO, pasa su lunes al sábado y vuelve al lunes como INTERMEDIO (la fila es nueva: `nivel_desde` nulo). */
+    async function yaRecuperoYVuelve(): Promise<{ cierreId: string; alumno: AlumnoDeAsistencia }> {
+      const cierreId = await cierreConRecuperaciones(
+        { fecha: JUEVES, hora: '10:00' },
+        { fecha: SABADO, hora: '10:00' },
+        LUNES_ANUNCIADO,
+      );
+      const alumno = await crearAlumnoPagadoDeHorario(ctx, esc, { claseIds: [esc.e.lunes.id], plan: esc.planUnDia });
+      resultadoDe(await marcarA(alumno, JUEVES, '10:02'));
+      const alSabado = await cambiarHorario(ctx, en(ctx, esc, enLima(JUEVES, '12:00')).admin, alumno.matriculaId, [
+        esc.sabado17.id,
+      ]);
+      expect(alSabado.status, alSabado.texto.slice(0, 500)).toBe(200);
+      const deVuelta = await cambiarNivelConHorario(
+        ctx,
+        en(ctx, esc, enLima(VIERNES, '12:00')).admin,
+        alumno.alumnoId,
+        alumno.matriculaId,
+        [esc.e.intermedioLunes.id],
+      );
+      expect(deVuelta.status, deVuelta.texto.slice(0, 500)).toBe(200);
+      return { cierreId, alumno };
+    }
+
+    it('criterio 13 b (D1): no puede marcar la recuperación de la clase nueva del mismo cierre', async () => {
+      const { alumno } = await yaRecuperoYVuelve();
+
+      const sabado = await marcarA(alumno, SABADO, '10:05');
+
+      rechazoDe(sabado, 'FUERA_DE_HORARIO', 'AMARILLA');
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
+      expect(await asistenciasDelAlumno(alumno)).toHaveLength(1);
+    });
+
+    it('criterio 13 b (D1): no recibe su falta ni cuenta en el detalle del cierre', async () => {
+      const { cierreId, alumno } = await yaRecuperoYVuelve();
+
+      await ejecutarFaltas(ctx, enLima(SABADO, '11:00'));
+
+      expect(await faltasDelAlumno(alumno)).toEqual([]);
+      expect((await apariciones(cierreId, alumno.alumnoId, esc.e.intermedioLunes.id)).enLaNueva).toBe(0);
+    });
+  });
+
+  describe('(j) cambia de hora el mismo día: el lunes de las 18:00 pasa a las 19:00 (ronda 2)', () => {
+    /** El lunes 30/11 cerrado todo el día, con la recuperación de la clase de las 18:00 y la de las 19:00. */
+    async function cierreDeTodoElDia(de18: Franja, de19: Franja): Promise<string> {
+      const cierre = await sembrarCierre(esc, { fecha: LUNES_ANUNCIADO, todoElDia: true });
+      for (const [claseId, franja] of [
+        [esc.e.lunes.id, de18],
+        [esc.lunes19.id, de19],
+      ] as const) {
+        await sembrarRecuperacion(esc, { cierreId: cierre.id, claseId, fecha: franja.fecha, horaInicio: franja.hora });
+      }
+      return cierre.id;
+    }
+
+    async function pasarALas19(alumno: AlumnoDeAsistencia, cuando: Date): Promise<void> {
+      const cambio = await cambiarHorario(ctx, en(ctx, esc, cuando).admin, alumno.matriculaId, [
+        esc.lunes19.id,
+        esc.e.miercoles.id,
+        esc.e.viernes.id,
+      ]);
+      expect(cambio.status, cambio.texto.slice(0, 500)).toBe(200);
+    }
+
+    async function yaRecupero(): Promise<{ cierreId: string; alumno: AlumnoDeAsistencia }> {
+      const cierreId = await cierreDeTodoElDia({ fecha: JUEVES, hora: '10:00' }, { fecha: SABADO, hora: '10:00' });
+      const alumno = await nuevoAlumno();
+      resultadoDe(await marcarA(alumno, JUEVES, '10:02'));
+      await pasarALas19(alumno, enLima(VIERNES, '12:00'));
+      return { cierreId, alumno };
+    }
+
+    it('criterio 13 b: quien ya recuperó no puede marcar la recuperación de la clase de las 19:00', async () => {
+      const { alumno } = await yaRecupero();
+
+      const sabado = await marcarA(alumno, SABADO, '10:05');
+
+      rechazoDe(sabado, 'FUERA_DE_HORARIO', 'AMARILLA');
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
+      expect(await asistenciasDelAlumno(alumno)).toHaveLength(1);
+    });
+
+    it('criterio 13 b: quien ya recuperó no recibe una falta, ni cuenta en la clase de las 19:00, ni la ve en su panel', async () => {
+      const { cierreId, alumno } = await yaRecupero();
+
+      await ejecutarFaltas(ctx, enLima(SABADO, '11:00'));
+
+      expect(await faltasDelAlumno(alumno)).toEqual([]);
+      expect((await apariciones(cierreId, alumno.alumnoId, esc.lunes19.id)).enLaNueva).toBe(0);
+      expect(await recuperacionesEnSuPanel(alumno, LUNES_ANUNCIADO)).not.toContain(SABADO);
+    });
+
+    it('criterio 13 b: con la falta de la recuperación de las 18:00 ya registrada, no hay una segunda falta', async () => {
+      await cierreDeTodoElDia({ fecha: JUEVES, hora: '10:00' }, { fecha: SABADO, hora: '10:00' });
+      const alumno = await nuevoAlumno();
+      await ejecutarFaltas(ctx, enLima(JUEVES, '11:00'));
+      await pasarALas19(alumno, enLima(VIERNES, '12:00'));
+
+      await ejecutarFaltas(ctx, enLima(SABADO, '11:00'));
+
+      expect(await faltasDelAlumno(alumno)).toEqual([[JUEVES, '10:00', esc.e.lunes.id]]);
+    });
+
+    it('criterio 13 b: una recuperación de la clase de las 19:00 anterior al cambio de hora no genera falta ni se registra después', async () => {
+      await cierreDeTodoElDia({ fecha: '2026-11-28', hora: '10:00' }, { fecha: JUEVES, hora: '08:00' });
+      const alumno = await nuevoAlumno();
+      await pasarALas19(alumno, enLima(JUEVES, '12:00'));
+
+      await ejecutarFaltas(ctx, enLima(JUEVES, '12:05'));
+      expect(await faltasDelAlumno(alumno)).toEqual([]);
+      const posterior = await registrarPosterior(
+        ctx,
+        en(ctx, esc, enLima(JUEVES, '13:00')).admin,
+        alumno.alumnoId,
+        JUEVES,
+        '08:05',
+      );
+
+      rechazoDe(posterior, 'FUERA_DE_HORARIO', 'AMARILLA');
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(0);
+    });
+
+    describe.each(['de nivel', 'de hora'])(
+      '(k) control: sin recuperar aún, cambia %s antes de la recuperación nueva',
+      (cambio) => {
+        /** El lunes 30/11 cerrado todo el día; cambia el miércoles 18, antes de las dos recuperaciones. Devuelve la clase nueva de su lunes. */
+        async function cambiaAntes(): Promise<{ alumno: AlumnoDeAsistencia; claseNueva: string }> {
+          const porNivel = cambio === 'de nivel';
+          const claseNueva = porNivel ? esc.e.intermedioLunes.id : esc.lunes19.id;
+          const cierre = await sembrarCierre(esc, { fecha: LUNES_ANUNCIADO, todoElDia: true });
+          for (const [claseId, fecha] of [
+            [esc.e.lunes.id, JUEVES],
+            [claseNueva, SABADO],
+          ] as const) {
+            await sembrarRecuperacion(esc, { cierreId: cierre.id, claseId, fecha, horaInicio: '10:00' });
+          }
+          const alumno = await nuevoAlumno();
+          const cuando = enLima('2026-11-18', '12:00');
+          if (porNivel) await pasarAIntermedio('cambio de nivel con horario', alumno, cuando);
+          else await pasarALas19(alumno, cuando);
+          return { alumno, claseNueva };
+        }
+
+        it('criterio 13 b: marca la recuperación de su clase nueva', async () => {
+          const { alumno, claseNueva } = await cambiaAntes();
+
+          resultadoDe(await marcarA(alumno, SABADO, '10:05'));
+
+          expect(await asistenciasDelAlumno(alumno)).toEqual([[SABADO, '10:00', 'RECUPERACION', claseNueva]]);
+        });
+
+        it('criterio 13 b: si no va, tiene la falta de su clase nueva y solo esa', async () => {
+          const { alumno, claseNueva } = await cambiaAntes();
+
+          await ejecutarFaltas(ctx, enLima(JUEVES, '11:00'));
+          await ejecutarFaltas(ctx, enLima(SABADO, '11:00'));
+
+          expect(await faltasDelAlumno(alumno)).toEqual([[SABADO, '10:00', claseNueva]]);
+        });
+      },
+    );
+
+    it('criterio 13 b (control): dos filas del mismo día que siguen en su horario recuperan cada una el cierre', async () => {
+      await cierreDeTodoElDia({ fecha: JUEVES, hora: '10:00' }, { fecha: SABADO, hora: '10:00' });
+      const alumno = await nuevoAlumno();
+      await ponerHorario(A(), alumno.matriculaId, [
+        { dia: 1, hora: '18:00' },
+        { dia: 1, hora: '19:00' },
+      ]);
+
+      resultadoDe(await marcarA(alumno, JUEVES, '10:02'));
+      resultadoDe(await marcarA(alumno, SABADO, '10:05'));
+
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(2);
+    });
+
+    it('criterio 13 b (control): dos cierres distintos dan una recuperación cada uno, también cambiando de hora entre los dos', async () => {
+      const primero = await sembrarCierre(esc, { fecha: LUNES_SIGUIENTE, todoElDia: true });
+      await sembrarRecuperacion(esc, {
+        cierreId: primero.id,
+        claseId: esc.e.lunes.id,
+        fecha: JUEVES,
+        horaInicio: '10:00',
+      });
+      await cierreDeTodoElDia({ fecha: '2026-11-28', hora: '10:00' }, { fecha: SABADO, hora: '10:00' });
+      const alumno = await nuevoAlumno();
+      resultadoDe(await marcarA(alumno, JUEVES, '10:02'));
+      await pasarALas19(alumno, enLima(VIERNES, '12:00'));
+
+      resultadoDe(await marcarA(alumno, SABADO, '10:05'));
+
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(2);
+    });
+  });
+
+  describe('(l) control: quien nunca cambió nada', () => {
+    async function dosCierres(): Promise<AlumnoDeAsistencia> {
+      for (const [cierre, fecha] of [
+        [LUNES_SIGUIENTE, JUEVES],
+        [LUNES_ANUNCIADO, SABADO],
+      ] as const) {
+        await cierreConRecuperaciones({ fecha, hora: '10:00' }, { fecha, hora: '10:00' }, cierre);
+      }
+      return nuevoAlumno();
+    }
+
+    it('criterio 13 b (control): recupera una vez cada uno de dos cierres distintos', async () => {
+      const alumno = await dosCierres();
+
+      resultadoDe(await marcarA(alumno, JUEVES, '10:02'));
+      resultadoDe(await marcarA(alumno, SABADO, '10:05'));
+
+      expect(await asistenciasDelAlumno(alumno)).toEqual([
+        [JUEVES, '10:00', 'RECUPERACION', esc.e.lunes.id],
+        [SABADO, '10:00', 'RECUPERACION', esc.e.lunes.id],
+      ]);
+    });
+
+    it('criterio 13 b (control): si no va, tiene una falta por cada cierre', async () => {
+      const alumno = await dosCierres();
+
+      await ejecutarFaltas(ctx, enLima(JUEVES, '11:00'));
+      await ejecutarFaltas(ctx, enLima(SABADO, '11:00'));
+
+      expect(await faltasDelAlumno(alumno)).toEqual([
+        [JUEVES, '10:00', esc.e.lunes.id],
+        [SABADO, '10:00', esc.e.lunes.id],
+      ]);
     });
   });
 
