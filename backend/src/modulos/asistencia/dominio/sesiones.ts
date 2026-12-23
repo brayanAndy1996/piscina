@@ -81,3 +81,31 @@ export function asistenciaDeLaSesionElegida<A extends AsistenciaParaComparar>(
   }
   return null;
 }
+
+/** Lo que hace falta saber de una asistencia para mirar su hora. */
+export interface AsistenciaConHora {
+  readonly tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR';
+  /** `HH:MM`, o nulo en una particular. */
+  readonly hora_inicio: string | null;
+  readonly hora_fin: string | null;
+}
+
+/**
+ * La asistencia de recuperación cuya hora contiene `instante` (038a, criterio 13 b): otra marca a esa fecha y hora ya está registrada aunque sea de otra clase, también cuando su sesión ya no está en el
+ * horario del alumno (cambió de nivel). `null` si no hay.
+ */
+export function recuperacionAsistidaEn<A extends AsistenciaConHora>(
+  asistenciasDelDia: readonly A[],
+  dia: string,
+  instante: Date,
+): A | null {
+  return (
+    asistenciasDelDia.find(
+      (asistencia) =>
+        asistencia.tipo === 'RECUPERACION' &&
+        asistencia.hora_inicio !== null &&
+        asistencia.hora_fin !== null &&
+        dentroDeLaVentana(instante, ventanaDeLaClase(dia, asistencia.hora_inicio, asistencia.hora_fin)),
+    ) ?? null
+  );
+}

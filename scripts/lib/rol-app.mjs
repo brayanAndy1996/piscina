@@ -226,8 +226,9 @@ export const PRIVILEGIOS_APP = Object.freeze(
     { tabla: 'matricula_horarios', columna: null, privilegio: 'INSERT' },
     // Historia 010c (criterio 34): el cambio de horario borra los días y horas que salen (segunda excepción a «sin DELETE», junto a `apoderados`).
     { tabla: 'matricula_horarios', columna: null, privilegio: 'DELETE' },
-    // Historia 038a (criterios 1 y 2): la app cambia solo el nivel de una fila del horario, y lee la vista con la clase unida (`security_invoker`).
+    // Historia 038a (criterios 1 y 2): la app cambia solo el nivel de una fila del horario (y `nivel_desde`, criterio 13 b), y lee la vista con la clase unida (`security_invoker`).
     { tabla: 'matricula_horarios', columna: 'nivel', privilegio: 'UPDATE' },
+    { tabla: 'matricula_horarios', columna: 'nivel_desde', privilegio: 'UPDATE' },
     { tabla: 'horarios_con_clase', columna: null, privilegio: 'SELECT' },
     // Historia 006 (criterio 2): las tres tablas de la caja. Nada se borra y los movimientos no cambian (sin UPDATE). En `cajas` solo
     // cambian el estado y `actualizado_en`; en `cierres_caja`, nada (ningún monto de un cierre cambia y, desde la 030, tampoco se registra una reapertura).

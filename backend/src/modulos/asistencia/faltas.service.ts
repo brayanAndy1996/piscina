@@ -9,7 +9,7 @@ import {
   type TransaccionAcademia,
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
-import { bloquearCierresCompartido } from '../cierres';
+import { bloquearCierresCompartido, recuperacionEsDelAlumnoSql } from '../cierres';
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
@@ -178,8 +178,8 @@ export class FaltasService {
 
   /**
    * Quién tiene una falta de una recuperación (spec 017b, criterio 31, RN-14): por cada fecha D de `fechas` y cada recuperación vigente (de un cierre `VIGENTE`) con fecha D de una clase activa de la
-   * matrícula del mes de D, las mismas condiciones que `candidatos` con la ventana de la recuperación: ya terminó (`hora_fin` de la recuperación, en Lima); la ocurrencia **cerrada** está incluida en la mensualidad
-   * (su inicio es posterior a `matriculas.creado_en` y a `matricula_horarios.agregada_en`); el pago `CONFIRMADO` no es posterior al inicio de la recuperación; sin la asistencia de esa recuperación (la `RECUPERACION` de su
+   * matrícula del mes de D, las mismas condiciones que `candidatos` con la ventana de la recuperación: ya terminó (`hora_fin` de la recuperación, en Lima); la recuperación es del alumno (`recuperacionEsDelAlumnoSql`:
+   * la ocurrencia **cerrada** está incluida en la mensualidad y, si cambió de nivel, no la recuperó ya, 038a, criterio 13 b); el pago `CONFIRMADO` no es posterior al inicio de la recuperación; sin la asistencia de esa recuperación (la `RECUPERACION` de su
    * clase y fecha, criterio 41, D-33: la de la clase normal no la evita) ni, con P-1, la de otra sesión del alumno que empieza a la misma hora; le quedan clases y no está `INACTIVO`; y la recuperación no está cerrada. La falta
    * es de la clase y la fecha de la recuperación: quien no va a la clase normal ni a la recuperación del mismo día (a distinta hora) recibe dos faltas. Como mucho una falta por hora (ronda 2, M-1, DT-51): no se genera
    * si el alumno tiene ese día su clase normal a la misma hora con la ocurrencia incluida en su mensualidad, ni si tiene otra recuperación vigente a la misma hora que P-1 elegiría antes (la de fecha cerrada más antigua y,
@@ -198,11 +198,10 @@ export class FaltasService {
           ON a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.estado NOT IN ('INACTIVO', 'CLIENTE')
         JOIN horarios_con_clase h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
         JOIN recuperaciones_cierre r ON r.academia_id = h.academia_id AND r.clase_id = h.clase_id AND r.fecha = f.fecha AND r.vigente
-        JOIN cierres zr ON zr.academia_id = r.academia_id AND zr.id = r.cierre_id AND zr.estado = 'VIGENTE'
+        JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'
         JOIN pagos p ON p.academia_id = m.academia_id AND p.matricula_id = m.id AND p.estado = 'CONFIRMADO'
        WHERE ((f.fecha + r.hora_fin) AT TIME ZONE 'America/Lima') <= ${ahora}::timestamptz
-         AND ((zr.fecha + h.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
-         AND (h.agregada_en IS NULL OR ((zr.fecha + h.hora_inicio) AT TIME ZONE 'America/Lima') > h.agregada_en)
+         AND ${recuperacionEsDelAlumnoSql('principal')}
          AND ((f.fecha + r.hora_inicio) AT TIME ZONE 'America/Lima') >= p.verificado_en
          AND NOT EXISTS (
                SELECT 1 FROM asistencias s
@@ -223,13 +222,13 @@ export class FaltasService {
                   AND (mn.agregada_en IS NULL OR ((f.fecha + mn.hora_inicio) AT TIME ZONE 'America/Lima') > mn.agregada_en))
          AND NOT EXISTS (
                SELECT 1 FROM horarios_con_clase mo
+                JOIN matriculas mm ON mm.academia_id = mo.academia_id AND mm.id = mo.matricula_id
                 JOIN recuperaciones_cierre ro
                   ON ro.academia_id = mo.academia_id AND ro.clase_id = mo.clase_id AND ro.fecha = f.fecha AND ro.vigente AND ro.hora_inicio = r.hora_inicio
                 JOIN cierres zo ON zo.academia_id = ro.academia_id AND zo.id = ro.cierre_id AND zo.estado = 'VIGENTE'
                 WHERE mo.academia_id = m.academia_id AND mo.matricula_id = m.id AND mo.clase_id <> h.clase_id
-                  AND ((zo.fecha + mo.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
-                  AND (mo.agregada_en IS NULL OR ((zo.fecha + mo.hora_inicio) AT TIME ZONE 'America/Lima') > mo.agregada_en)
-                  AND (zo.fecha < zr.fecha OR (zo.fecha = zr.fecha AND mo.clase_id < h.clase_id)))
+                  AND ${recuperacionEsDelAlumnoSql('interior')}
+                  AND (zo.fecha < z.fecha OR (zo.fecha = z.fecha AND mo.clase_id < h.clase_id)))
          AND NOT EXISTS (
                SELECT 1 FROM cierres z
                 WHERE z.academia_id = m.academia_id AND z.fecha = f.fecha AND z.estado = 'VIGENTE'
@@ -274,14 +273,13 @@ export class FaltasService {
          AND NOT EXISTS (
                SELECT 1 FROM recuperaciones_cierre ro
                 JOIN cierres zo ON zo.academia_id = ro.academia_id AND zo.id = ro.cierre_id AND zo.estado = 'VIGENTE'
-                JOIN horarios_con_clase cmo ON cmo.academia_id = ro.academia_id AND cmo.clase_id = ro.clase_id
-                JOIN matriculas mo ON mo.academia_id = cmo.academia_id AND mo.id = cmo.matricula_id
+                JOIN horarios_con_clase mo ON mo.academia_id = ro.academia_id AND mo.clase_id = ro.clase_id
+                JOIN matriculas mm ON mm.academia_id = mo.academia_id AND mm.id = mo.matricula_id
                 WHERE ro.academia_id = ra.academia_id AND ro.fecha = f.fecha AND ro.vigente AND ro.hora_inicio = c.hora_inicio
-                  AND mo.alumno_id = ra.alumno_id AND mo.estado IN ('VIGENTE', 'FINALIZADA')
-                  AND mo.anio = EXTRACT(YEAR FROM f.fecha)::int AND mo.mes = EXTRACT(MONTH FROM f.fecha)::int
-                  AND mo.fecha_inicio <= f.fecha AND mo.fecha_fin >= f.fecha
-                  AND ((zo.fecha + cmo.hora_inicio) AT TIME ZONE 'America/Lima') > mo.creado_en
-                  AND (cmo.agregada_en IS NULL OR ((zo.fecha + cmo.hora_inicio) AT TIME ZONE 'America/Lima') > cmo.agregada_en))
+                  AND mm.alumno_id = ra.alumno_id AND mm.estado IN ('VIGENTE', 'FINALIZADA')
+                  AND mm.anio = EXTRACT(YEAR FROM f.fecha)::int AND mm.mes = EXTRACT(MONTH FROM f.fecha)::int
+                  AND mm.fecha_inicio <= f.fecha AND mm.fecha_fin >= f.fecha
+                  AND ${recuperacionEsDelAlumnoSql('interior')})
          AND NOT EXISTS (
                SELECT 1 FROM cierres z
                 WHERE z.academia_id = ra.academia_id AND z.fecha = f.fecha AND z.estado = 'VIGENTE'

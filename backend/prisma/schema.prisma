@@ -595,6 +595,8 @@ model MatriculaHorario {
   nivel       NivelNatacion
   /// Historia 010c: el instante en que el día y la hora entraron a la matrícula con un cambio de horario (nulo en las filas de la inscripción y de la renovación).
   agregadaEn  DateTime?     @map("agregada_en") @db.Timestamptz(3)
+  /// Historia 038a (criterio 13 b): el instante del último cambio de nivel de la fila (nulo si nunca cambió). Quien cambia de nivel no recupera dos veces el mismo cierre.
+  nivelDesde  DateTime?     @map("nivel_desde") @db.Timestamptz(3)
 
   academia  Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   matricula Matricula @relation(fields: [academiaId, matriculaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
