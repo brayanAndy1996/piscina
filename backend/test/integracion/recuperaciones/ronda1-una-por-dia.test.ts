@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -115,7 +116,7 @@ describe('la recuperación y la clase normal el mismo día, con el proceso en TZ
     });
     await ejecutarComo(
       'propietario',
-      'UPDATE matricula_clases SET agregada_en = $3 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+      'UPDATE matricula_horarios SET agregada_en = $3 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
       [A(), alumno.matriculaId, enLima('2026-11-26', '10:00')],
       { academiaId: A() },
     );

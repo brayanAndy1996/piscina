@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearClaseDePrueba, crearEntrenadorDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -227,7 +228,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       expect(new Date(solicitudDe(respuesta).reservaVenceEn).getTime()).toBe(matricula?.reserva_vence_en?.getTime());
     });
 
-    it('criterio 16: crea una fila de matricula_clases por cada clase elegida', async () => {
+    it('criterio 16: crea una fila de matricula_horarios por cada clase elegida', async () => {
       await enviar(await cuerpoInscripcion(e));
 
       const [matricula] = await leerMatriculas(e.A.id);
@@ -283,7 +284,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
         consentimientos: 2,
         solicitudes_inscripcion: 1,
         matriculas: 1,
-        matricula_clases: 3,
+        matricula_horarios: 3,
       });
     });
   });

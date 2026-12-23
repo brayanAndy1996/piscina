@@ -1,5 +1,6 @@
 // spec: 016-clases-particulares (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el administrador que aprueba abre su caja de hoy (la aprobación entra a la caja de quien verifica). Lo demás no cambia.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cajaDe, enLima, leerMovimientos } from '../../utilidades/caja';
@@ -541,7 +542,7 @@ describe('bandeja, aprobación y rechazo de los pagos de clases particulares (cr
         'usuarios',
         'alumnos',
         'matriculas',
-        'matricula_clases',
+        'matricula_horarios',
         'clases',
         'solicitudes_inscripcion',
       ]) {
@@ -568,7 +569,7 @@ describe('bandeja, aprobación y rechazo de los pagos de clases particulares (cr
         'usuarios',
         'alumnos',
         'matriculas',
-        'matricula_clases',
+        'matricula_horarios',
         'solicitudes_inscripcion',
         'fichas_medicas',
         'consentimientos',

@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -135,7 +136,7 @@ describe('cabeceras, HEAD y registro técnico de las fotos (criterio 26)', () =>
 
   it('HEAD sobre /api/multimedia y lo que cuelga responde 404 sin cuerpo y sin leer las tablas del negocio, con la sesión del administrador, con la del entrenador y sin sesión', async () => {
     const TABLAS =
-      /\b(alumnos|matriculas|matricula_clases|asistencias|inasistencias|configuraciones|pagos|planes|clases|multimedia|consentimientos|fichas_medicas|apoderados)\b/i;
+      /\b(alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias|configuraciones|pagos|planes|clases|multimedia|consentimientos|fichas_medicas|apoderados)\b/i;
     const rutas = [
       rutaSubir(alumno.alumnoId),
       `${rutaSubir(alumno.alumnoId)}/`,

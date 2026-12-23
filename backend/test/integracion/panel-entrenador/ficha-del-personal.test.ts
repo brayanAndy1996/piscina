@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { edadEnFecha } from '@aquagestion/contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -321,7 +322,7 @@ describe('la ficha completa de recepción (criterio 21)', () => {
   describe('HEAD', () => {
     it('HEAD /api/alumnos/{id}/ficha responde 404 sin cuerpo y sin leer ninguna tabla del negocio', async () => {
       const TABLAS =
-        /\b(clases|alumnos|matriculas|matricula_clases|asistencias|inasistencias|fichas_medicas|apoderados)\b/i;
+        /\b(clases|alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias|fichas_medicas|apoderados)\b/i;
       await pedirCrudo(ctx.app, 'HEAD', rutaFichaDelPersonal(menor.alumnoId), { cookie: sesiones.admin });
 
       const { resultado, sentencias } = await grabarSentencias(() =>

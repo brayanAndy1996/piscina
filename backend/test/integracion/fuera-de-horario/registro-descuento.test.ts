@@ -1,4 +1,5 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -372,7 +373,7 @@ describe.each(ZONAS)(
         expect(diferencias['auditoria']?.cambiadas).toEqual([]);
       });
 
-      it('sin falta, solo cambian la autorizada, la matrícula del día y la auditoría: matricula_clases, clases, agendadas y recuperables no cambian', async () => {
+      it('sin falta, solo cambian la autorizada, la matrícula del día y la auditoría: matricula_horarios, clases, agendadas y recuperables no cambian', async () => {
         const alumno = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true });
         const antes = await fotoDeLasTablas(esc);
 

@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -485,7 +486,7 @@ async function ejecutarEstado(
     'propietario',
     `UPDATE matriculas SET estado = $3::estado_matricula, reserva_vence_en = NULL
       WHERE academia_id = $1::uuid AND id IN (
-        SELECT m.id FROM matriculas m JOIN matricula_clases mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
+        SELECT m.id FROM matriculas m JOIN horarios_con_clase mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
          WHERE m.academia_id = $1::uuid AND mc.clase_id = $2::uuid AND m.estado = 'VIGENTE' AND m.anio = 2026 AND m.mes = 11
          ORDER BY m.id LIMIT $4)`,
     [academiaId, claseId, estado, cantidad],

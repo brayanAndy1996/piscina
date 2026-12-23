@@ -1,4 +1,5 @@
 // spec: 025-lista-alumnos (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -342,7 +343,7 @@ describe('criterio 34: la asistencia de hoy nunca trae alumnos ni clases ajenas'
           JOIN clases c ON c.academia_id = i.academia_id AND c.id = i.clase_id
          WHERE c.entrenador_id = $1::uuid AND i.fecha = DATE '2026-11-16'`;
       const SQL_DE_SUS_ALUMNOS = `SELECT a.id::text AS id FROM clases c
-          JOIN matricula_clases mc ON mc.academia_id = c.academia_id AND mc.clase_id = c.id
+          JOIN horarios_con_clase mc ON mc.academia_id = c.academia_id AND mc.clase_id = c.id
           JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
           JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
          WHERE c.academia_id = $1::uuid AND c.entrenador_id = $2::uuid AND c.activo

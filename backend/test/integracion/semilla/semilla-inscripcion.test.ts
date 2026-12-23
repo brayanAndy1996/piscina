@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dniInventado } from '../../utilidades/usuarios';
@@ -146,7 +147,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
                 p.veces_por_semana::int AS veces_por_semana, p.dias_permitidos::int[] AS dias_permitidos,
                 ARRAY(SELECT to_char(f, 'HH24:MI') FROM unnest(p.franjas_permitidas) AS f) AS franjas_permitidas,
                 ARRAY(SELECT c.nivel::text || '|' || c.dia_semana::int || '|' || to_char(c.hora_inicio, 'HH24:MI')
-                        FROM matricula_clases mc
+                        FROM horarios_con_clase mc
                         JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
                        WHERE mc.academia_id = m.academia_id AND mc.matricula_id = m.id
                        ORDER BY c.dia_semana) AS clases

@@ -1,4 +1,5 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -38,7 +39,7 @@ import { crearUsuarioDePrueba } from '../../utilidades/usuarios';
 
 const NO_TOCA = [
   'matriculas',
-  'matricula_clases',
+  'matricula_horarios',
   'clases',
   'asistencias',
   'inasistencias',
@@ -177,7 +178,7 @@ describe('aprobar y rechazar un cambio de nivel (criterios 17, 18 y 19)', () => 
       expect(await nivelDelAlumno(A(), conClaveDeMas.alumno.alumnoId)).toBe('AVANZADO');
     });
 
-    it('no toca matrículas, matricula_clases, clases, asistencias, pagos ni la caja (el contenido de esas tablas es idéntico) y no bloquea ni escribe clases ni matrículas', async () => {
+    it('no toca matrículas, matricula_horarios, clases, asistencias, pagos ni la caja (el contenido de esas tablas es idéntico) y no bloquea ni escribe clases ni matrículas', async () => {
       const { solicitudId } = await conPendiente();
       const antes = soloTablas(await instantanea(), NO_TOCA);
 
@@ -185,7 +186,7 @@ describe('aprobar y rechazar un cambio de nivel (criterios 17, 18 y 19)', () => 
 
       expect(resultado.status, resultado.texto.slice(0, 300)).toBe(200);
       expect(soloTablas(await instantanea(), NO_TOCA)).toEqual(antes);
-      const tocanClases = /\b(clases|matriculas|matricula_clases)\b/i;
+      const tocanClases = /\b(clases|matriculas|matricula_horarios|horarios_con_clase)\b/i;
       const bloqueo = /\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b/i;
       const escritura = /^(insert|update|delete|truncate|merge)\b/i;
       expect(

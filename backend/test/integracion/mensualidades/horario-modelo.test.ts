@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (día, hora y nivel) reemplaza a `matricula_clases`; el trigger rechaza también cambiar una fila (antes «sin UPDATE»), la app suma `UPDATE (nivel)` (antes ninguno) y la política y el trigger no se buscan por nombre. Las filas se agregan y se quitan a partir de la clase. No se quitó ninguna otra comprobación.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba, type AcademiaDePrueba } from '../../utilidades/academias';
 import { conTransaccionRevertida, ejecutarComo, limpiarBase, type RolPruebas } from '../../utilidades/base-datos';
@@ -22,10 +23,9 @@ import { type PoliticaLeida, problemasDeLaPolitica } from '../../utilidades/poli
 // Prueba como app y como dueño: borrar o agregar una clase de una matrícula `FINALIZADA` o `CANCELADA` (23514); como app, borrar una fila de otra academia no borra nada (RLS). Los criterios 1 y 2 de 005 se ajustaron en `inscripciones/tablas.test.ts` y `inscripciones/privilegios.test.ts` (A2).
 // Lecturas estrictas elegidas: (1) el trigger se prueba por el código `23514` (la spec no fija el nombre de la restricción en el error); (2) «cierra por defecto si no la ve» es que agregar una clase a una matrícula que no existe, o que existe en otra academia (la academia de la sesión no la ve), responde 23514 y no 23503 ni 42501,
 // porque el trigger es `BEFORE` y corre antes de las llaves y de la política de inserción; (3) la columna no tiene valor por defecto (las filas de la inscripción y de la renovación la dejan nula, y el cambio de horario la escribe con «ahora»); (4) la política de `DELETE` se comprueba con el catálogo y con la ejecución como app, no como dueño
-// (el dueño puede estar exento de la RLS según cómo se haya creado el entorno); (5) el cierre de mes (`UPDATE matriculas SET estado = 'FINALIZADA'`) no se ve afectado: el trigger es solo de `INSERT` y `DELETE` de `matricula_clases`.
+// (el dueño puede estar exento de la RLS según cómo se haya creado el entorno); (5) el cierre de mes (`UPDATE matriculas SET estado = 'FINALIZADA'`) no se ve afectado: el trigger es solo de las filas de `matricula_horarios`.
 
 const ROLES: readonly RolPruebas[] = ['app', 'propietario'];
-const TRIGGER = 'matricula_clases_solo_matricula_abierta';
 const AGREGADA_EN = new Date('2026-11-27T15:00:00.123Z');
 
 interface TriggerLeido {
@@ -65,7 +65,7 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
     clienteB = await sembrarSolicitud(B.id, { planId: planB.id, claseIds: [claseB1.id] });
   });
 
-  /** Una fila de `matricula_clases` de la matrícula dada (con o sin `agregada_en`), con el rol y el contexto de la academia indicados. */
+  /** Una fila de `matricula_horarios` de la matrícula dada, con el día, la hora y el nivel de la clase (con o sin `agregada_en`), con el rol y el contexto de la academia indicados. */
   function agregarClase(
     rol: RolPruebas,
     matriculaId: string,
@@ -76,8 +76,8 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
     const conAgregada = opciones.agregadaEn !== undefined;
     return ejecutarComo(
       rol,
-      `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id${conAgregada ? ', agregada_en' : ''})
-       VALUES ($1::uuid, $2::uuid, $3::uuid${conAgregada ? ', $4::timestamptz' : ''})`,
+      `INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel${conAgregada ? ', agregada_en' : ''})
+       SELECT $1::uuid, $2::uuid, c.dia_semana, c.hora_inicio, c.nivel${conAgregada ? ', $4::timestamptz' : ''} FROM clases c WHERE c.id = $3::uuid`,
       conAgregada ? [academiaId, matriculaId, claseId, opciones.agregadaEn] : [academiaId, matriculaId, claseId],
       { academiaId: opciones.contexto ?? academiaId },
     );
@@ -86,8 +86,20 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
   function quitarClase(rol: RolPruebas, matriculaId: string, claseId: string, contexto: string = A.id) {
     return ejecutarComo(
       rol,
-      'DELETE FROM matricula_clases WHERE matricula_id = $1::uuid AND clase_id = $2::uuid',
+      `DELETE FROM matricula_horarios mh USING clases c
+        WHERE mh.matricula_id = $1::uuid AND c.id = $2::uuid AND c.academia_id = mh.academia_id
+          AND c.dia_semana = mh.dia_semana AND c.hora_inicio = mh.hora_inicio`,
       [matriculaId, claseId],
+      { academiaId: contexto },
+    );
+  }
+
+  /** Cambia el nivel de las filas del horario de la matrícula (la única columna que la app puede cambiar). */
+  function cambiarNivel(rol: RolPruebas, matriculaId: string, contexto: string = A.id) {
+    return ejecutarComo(
+      rol,
+      "UPDATE matricula_horarios SET nivel = 'INTERMEDIO' WHERE matricula_id = $1::uuid",
+      [matriculaId],
       { academiaId: contexto },
     );
   }
@@ -99,21 +111,21 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
     (await leerMatriculaClases(academiaId)).filter((fila) => fila.matricula_id === matriculaId).map((f) => f.clase_id);
 
   describe('en el catálogo', () => {
-    it('criterio 34: matricula_clases tiene la columna agregada_en, timestamptz(3), nula y sin valor por defecto', async () => {
+    it('criterio 34: matricula_horarios tiene la columna agregada_en, timestamptz(3), nula y sin valor por defecto', async () => {
       const { rows } = await ejecutarComo(
         'propietario',
         `SELECT pg_catalog.format_type(a.atttypid, a.atttypmod) AS tipo, a.attnotnull AS obligatoria,
                 pg_catalog.pg_get_expr(d.adbin, d.adrelid) AS por_defecto
            FROM pg_catalog.pg_attribute a
            LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-          WHERE a.attrelid = 'public.matricula_clases'::regclass AND a.attname = 'agregada_en' AND NOT a.attisdropped`,
+          WHERE a.attrelid = 'public.matricula_horarios'::regclass AND a.attname = 'agregada_en' AND NOT a.attisdropped`,
       );
 
-      expect(rows, 'falta la columna matricula_clases.agregada_en (010c)').toHaveLength(1);
+      expect(rows, 'falta la columna matricula_horarios.agregada_en').toHaveLength(1);
       expect(rows[0]).toEqual({ tipo: 'timestamp(3) with time zone', obligatoria: false, por_defecto: null });
     });
 
-    it('criterio 34: la política matricula_clases_borrar es de DELETE, permisiva, con la forma de la 001, y las demás políticas de la tabla siguen (SELECT, INSERT y UPDATE)', async () => {
+    it('criterio 34: la política de DELETE de matricula_horarios es permisiva, con la forma de la 001, y las demás políticas de la tabla siguen (SELECT, INSERT y UPDATE)', async () => {
       const politicas = await conTransaccionRevertida('propietario', undefined, async (cliente) => {
         await cliente.query('SET LOCAL search_path = pg_catalog, public');
         const { rows } = await cliente.query(
@@ -124,34 +136,45 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
              FROM pg_catalog.pg_policy p
              JOIN pg_catalog.pg_class c ON c.oid = p.polrelid
              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'public' AND c.relname = 'matricula_clases'`,
+            WHERE n.nspname = 'public' AND c.relname = 'matricula_horarios'`,
         );
         return rows as PoliticaLeida[];
       });
 
-      const borrar = politicas.find((politica) => politica.nombre === 'matricula_clases_borrar');
-      expect(borrar, 'falta la política matricula_clases_borrar (010c)').toBeDefined();
-      expect(borrar?.comando, 'DELETE').toBe('d');
+      const borrar = politicas.find((politica) => politica.comando === 'd');
+      expect(borrar, 'falta la política de DELETE de matricula_horarios').toBeDefined();
       expect(`${borrar?.usando ?? ''}`).toMatch(/academia_id\s*=\s*\(?\s*(SELECT )?\s*app_academia_actual\(\)/);
       expect(politicas.map((politica) => politica.comando).sort()).toEqual(['a', 'd', 'r', 'w']);
       expect(politicas.every((politica) => politica.permisiva)).toBe(true);
       expect(politicas.flatMap(problemasDeLaPolitica)).toEqual([]);
     });
 
-    it('criterio 34: aquagestion_app tiene DELETE en matricula_clases, y sigue sin UPDATE (ni de tabla ni de columna), TRUNCATE, REFERENCES ni TRIGGER', async () => {
+    it('criterio 34: aquagestion_app tiene DELETE en matricula_horarios y UPDATE solo de nivel, sin TRUNCATE, REFERENCES ni TRIGGER', async () => {
       const { rows } = await ejecutarComo(
         'propietario',
-        `SELECT pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_clases', 'DELETE') AS "DELETE",
-                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_clases', 'SELECT') AS "SELECT",
-                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_clases', 'INSERT') AS "INSERT",
-                pg_catalog.has_any_column_privilege('aquagestion_app', 'public.matricula_clases', 'UPDATE') AS "UPDATE",
-                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_clases', 'TRUNCATE') AS "TRUNCATE",
-                pg_catalog.has_any_column_privilege('aquagestion_app', 'public.matricula_clases', 'REFERENCES') AS "REFERENCES",
-                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_clases', 'TRIGGER') AS "TRIGGER"`,
+        `SELECT pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_horarios', 'DELETE') AS "DELETE",
+                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_horarios', 'SELECT') AS "SELECT",
+                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_horarios', 'INSERT') AS "INSERT",
+                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_horarios', 'UPDATE') AS "UPDATE",
+                (SELECT array_agg(a.attname::text ORDER BY a.attname)::text[] FROM pg_catalog.pg_attribute a
+                  WHERE a.attrelid = 'public.matricula_horarios'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+                    AND pg_catalog.has_column_privilege('aquagestion_app', a.attrelid, a.attnum, 'UPDATE')) AS "COLUMNAS_CON_UPDATE",
+                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_horarios', 'TRUNCATE') AS "TRUNCATE",
+                pg_catalog.has_any_column_privilege('aquagestion_app', 'public.matricula_horarios', 'REFERENCES') AS "REFERENCES",
+                pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_horarios', 'TRIGGER') AS "TRIGGER"`,
       );
 
       expect(rows).toEqual([
-        { DELETE: true, SELECT: true, INSERT: true, UPDATE: false, TRUNCATE: false, REFERENCES: false, TRIGGER: false },
+        {
+          DELETE: true,
+          SELECT: true,
+          INSERT: true,
+          UPDATE: false,
+          COLUMNAS_CON_UPDATE: ['nivel'],
+          TRUNCATE: false,
+          REFERENCES: false,
+          TRIGGER: false,
+        },
       ]);
     });
 
@@ -176,29 +199,39 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
     const AL_BORRAR = 8;
     const AL_ACTUALIZAR = 16;
 
-    it('criterio 34: matricula_clases tiene el trigger matricula_clases_solo_matricula_abierta, BEFORE INSERT OR DELETE por fila, habilitado y sin UPDATE', async () => {
-      const trigger = (await triggersDe('matricula_clases')).find((t) => t.nombre === TRIGGER);
+    /** Los triggers comunes `BEFORE` por fila de la tabla: los que pueden rechazar la escritura de una fila. */
+    const triggersAntesPorFila = async () =>
+      (await triggersDe('matricula_horarios')).filter((t) => t.tipo & POR_FILA && t.tipo & ANTES);
 
-      expect(trigger, `falta el trigger ${TRIGGER} (010c)`).toBeDefined();
-      expect(trigger!.tipo & POR_FILA, 'por fila').toBeTruthy();
-      expect(trigger!.tipo & ANTES, 'BEFORE').toBeTruthy();
-      expect(trigger!.tipo & AL_INSERTAR, 'INSERT').toBeTruthy();
-      expect(trigger!.tipo & AL_BORRAR, 'DELETE').toBeTruthy();
-      expect(trigger!.tipo & AL_ACTUALIZAR, 'no es de UPDATE').toBeFalsy();
-      expect(trigger!.es_restriccion, 'un trigger común, no de restricción').toBe(false);
-      expect(trigger!.habilitado, 'habilitado siempre (también para el dueño)').toBe('O');
+    it('criterio 34: matricula_horarios tiene triggers BEFORE por fila de INSERT, DELETE y UPDATE, habilitados y comunes', async () => {
+      const triggers = await triggersAntesPorFila();
+
+      for (const [evento, bit] of [
+        ['INSERT', AL_INSERTAR],
+        ['DELETE', AL_BORRAR],
+        ['UPDATE', AL_ACTUALIZAR],
+      ] as const) {
+        const delEvento = triggers.filter((t) => t.tipo & bit);
+        expect(delEvento.length, `falta el trigger BEFORE de ${evento} en matricula_horarios`).toBeGreaterThan(0);
+        for (const trigger of delEvento) {
+          expect(trigger.es_restriccion, `${trigger.nombre}: un trigger común, no de restricción`).toBe(false);
+          expect(trigger.habilitado, `${trigger.nombre}: habilitado siempre (también para el dueño)`).toBe('O');
+        }
+      }
     });
 
-    it('criterio 34: la función del trigger es SECURITY INVOKER, con search_path fijo y sin EXECUTE para PUBLIC (REVOKE ALL … FROM PUBLIC)', async () => {
-      const trigger = (await triggersDe('matricula_clases')).find((t) => t.nombre === TRIGGER);
+    it('criterio 34: las funciones de sus triggers son SECURITY INVOKER, con search_path fijo y sin EXECUTE para PUBLIC (REVOKE ALL … FROM PUBLIC)', async () => {
+      const triggers = await triggersAntesPorFila();
 
-      expect(trigger, `falta el trigger ${TRIGGER} (010c)`).toBeDefined();
-      expect(trigger!.security_definer, `${trigger!.funcion} no es SECURITY DEFINER`).toBe(false);
-      expect(
-        (trigger!.configuracion ?? []).some((valor) => /^search_path=/.test(valor)),
-        `${trigger!.funcion} fija su search_path`,
-      ).toBe(true);
-      expect(trigger!.ejecuta_public, `${trigger!.funcion}: REVOKE ALL … FROM PUBLIC`).toBe(false);
+      expect(triggers.length, 'falta el trigger de matricula_horarios').toBeGreaterThan(0);
+      for (const trigger of triggers) {
+        expect(trigger.security_definer, `${trigger.funcion} no es SECURITY DEFINER`).toBe(false);
+        expect(
+          (trigger.configuracion ?? []).some((valor) => /^search_path=/.test(valor)),
+          `${trigger.funcion} fija su search_path`,
+        ).toBe(true);
+        expect(trigger.ejecuta_public, `${trigger.funcion}: REVOKE ALL … FROM PUBLIC`).toBe(false);
+      }
     });
   });
 
@@ -208,7 +241,7 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
 
       const { rows } = await ejecutarComo(
         'propietario',
-        'SELECT clase_id, agregada_en FROM matricula_clases WHERE matricula_id = $1::uuid ORDER BY clase_id',
+        'SELECT clase_id, agregada_en FROM horarios_con_clase WHERE matricula_id = $1::uuid ORDER BY clase_id',
         [clienteA.matriculaId],
         { academiaId: A.id },
       );
@@ -221,7 +254,7 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
 
       const { rows } = await ejecutarComo(
         'propietario',
-        'SELECT agregada_en FROM matricula_clases WHERE matricula_id = $1::uuid AND clase_id = $2::uuid',
+        'SELECT agregada_en FROM horarios_con_clase WHERE matricula_id = $1::uuid AND clase_id = $2::uuid',
         [clienteA.matriculaId, claseA2.id],
         { academiaId: A.id },
       );
@@ -250,10 +283,16 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
         expect(await clasesDe(A.id, clienteA.matriculaId)).toEqual([claseA1.id]);
       });
 
+      it('criterio 34: cambiar una fila del horario falla con 23514 y no cambia', async () => {
+        await expect(cambiarNivel(rol, clienteA.matriculaId)).rejects.toMatchObject({ code: '23514' });
+
+        expect(await clasesDe(A.id, clienteA.matriculaId)).toEqual([claseA1.id]);
+      });
+
       it('criterio 34: borrar todas las clases de la academia con un DELETE sin filtro por matrícula también falla con 23514 y no borra ninguna', async () => {
-        await expect(ejecutarComo(rol, 'DELETE FROM matricula_clases', [], { academiaId: A.id })).rejects.toMatchObject(
-          { code: '23514' },
-        );
+        await expect(
+          ejecutarComo(rol, 'DELETE FROM matricula_horarios', [], { academiaId: A.id }),
+        ).rejects.toMatchObject({ code: '23514' });
 
         expect(await clasesDe(A.id, clienteA.matriculaId)).toEqual([claseA1.id]);
       });
@@ -272,6 +311,10 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
 
         expect(borradas.rowCount).toBe(1);
         expect(await clasesDe(A.id, clienteA.matriculaId)).toEqual([claseA2.id]);
+      });
+
+      it('criterio 34: cambiar el nivel de una fila se acepta', async () => {
+        expect((await cambiarNivel(rol, clienteA.matriculaId)).rowCount).toBe(1);
       });
     });
 
@@ -311,12 +354,17 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
 
     it('criterio 34: borrar con la academia de la sesión una fila de otra academia no borra nada (0 filas, sin error)', async () => {
       const porMatricula = await comoApp(
-        'DELETE FROM matricula_clases WHERE matricula_id = $1::uuid',
+        'DELETE FROM matricula_horarios WHERE matricula_id = $1::uuid',
         [clienteB.matriculaId],
         A.id,
       );
-      const porAcademia = await comoApp('DELETE FROM matricula_clases WHERE academia_id = $1::uuid', [B.id], A.id);
-      const porClase = await comoApp('DELETE FROM matricula_clases WHERE clase_id = $1::uuid', [claseB1.id], A.id);
+      const porAcademia = await comoApp('DELETE FROM matricula_horarios WHERE academia_id = $1::uuid', [B.id], A.id);
+      // El día y la hora de la fila de B (el lunes a las 08:00), filtrando también por su academia.
+      const porClase = await comoApp(
+        "DELETE FROM matricula_horarios WHERE academia_id = $1::uuid AND dia_semana = 1 AND hora_inicio = '08:00'",
+        [B.id],
+        A.id,
+      );
 
       expect([porMatricula.rowCount, porAcademia.rowCount, porClase.rowCount]).toEqual([0, 0, 0]);
       expect(await clasesDe(B.id, clienteB.matriculaId)).toEqual([claseB1.id]);
@@ -324,7 +372,7 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
     });
 
     it('criterio 34: un DELETE sin filtro con la academia A borra solo las filas de A y deja las de B', async () => {
-      const borradas = await comoApp('DELETE FROM matricula_clases', [], A.id);
+      const borradas = await comoApp('DELETE FROM matricula_horarios', [], A.id);
 
       expect(borradas.rowCount).toBe(1);
       expect(await clasesDe(A.id, clienteA.matriculaId)).toEqual([]);
@@ -332,7 +380,7 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
     });
 
     it('criterio 34: sin academia en la sesión, borrar no borra nada', async () => {
-      const borradas = await comoApp('DELETE FROM matricula_clases');
+      const borradas = await comoApp('DELETE FROM matricula_horarios');
 
       expect(borradas.rowCount).toBe(0);
       expect(await clasesDe(A.id, clienteA.matriculaId)).toEqual([claseA1.id]);
@@ -341,7 +389,7 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
 
     it('criterio 34 (control): con la academia B, la app sí borra la fila de B', async () => {
       const borradas = await comoApp(
-        'DELETE FROM matricula_clases WHERE matricula_id = $1::uuid',
+        'DELETE FROM matricula_horarios WHERE matricula_id = $1::uuid',
         [clienteB.matriculaId],
         B.id,
       );

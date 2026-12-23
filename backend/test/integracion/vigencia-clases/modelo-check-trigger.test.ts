@@ -1,27 +1,20 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
-import { randomUUID } from 'node:crypto';
+// Actualizada por la 038a (spec 038-cupo-por-hora, «Impacto en especificaciones anteriores» y «Pruebas protegidas que cambian»; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): se retira el trigger `matricula_clases_clase_vigente` con su tabla (la matrícula ya no guarda la clase; la vigencia por mes la comprueba la vista `horarios_con_clase`, criterio 2 de la 038). Queda el CHECK, sin cambios.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba, type AcademiaDePrueba } from '../../utilidades/academias';
 import { conClienteComo, ejecutarComo, limpiarBase, type RolPruebas } from '../../utilidades/base-datos';
-import { sembrarSolicitud } from '../../utilidades/inscripciones';
 import {
   crearClaseDePrueba,
   crearEntrenadorDePrueba,
   exigirTablasDePlanesYClases,
 } from '../../utilidades/planes-clases';
-import { crearClaseConVigencia, crearPlanDeVigencia, leerVigencia } from '../../utilidades/vigencia-clases';
+import { crearClaseConVigencia, leerVigencia } from '../../utilidades/vigencia-clases';
 
 // Criterio 1 (crítico, RN-11, D-40): la migración `vigencia_clases` agrega a `clases` `vigencia_inicio date` y `vigencia_fin date`, nulas y sin valor por defecto (las columnas y el
 // UPDATE de la app los fijan A1 y A2, de la 004). El CHECK `clases_vigencia_por_mes` exige que `vigencia_inicio` sea el día 1 de su mes, que `vigencia_fin` sea el último día de su mes y
-// que `vigencia_inicio <= vigencia_fin` cuando hay las dos. El trigger `matricula_clases_clase_vigente` (BEFORE INSERT, por fila, SECURITY INVOKER, con `search_path` fijo y sin EXECUTE
-// para PUBLIC) rechaza con 23514 una fila de `matricula_clases` cuya clase no está vigente en el mes (`anio`, `mes`) de su matrícula, y cierra por defecto si no ve la clase o la matrícula.
-// Pruebas como app y como dueño, y con la zona de la sesión en America/Lima y Asia/Tokyo (el CHECK y el trigger trabajan con `date`, no con la hora). Con v (vigencia de 2027-01 a
-// 2027-03): insertar v en una matrícula de 2026-12 o de 2027-04 responde 23514, y en una de 2027-01, no; un `vigencia_inicio` del 2027-01-15, un `vigencia_fin` del 2027-03-30 o un
-// inicio posterior al fin responden 23514. Las clases existentes quedan con las dos nulas.
-// Lecturas elegidas: (1) el trigger comprueba solo las fechas de vigencia, no `activo` (DT-15 de plan.md; `activo` lo cubre la regla única del criterio 2): una clase inactiva con la
-// vigencia de ese mes entra; (2) «no ve la clase o la matrícula» se prueba con una clase de otra academia, una clase que no existe y una matrícula que no existe, y las tres responden
-// 23514 (el trigger se dispara antes de las llaves foráneas y de la política de INSERT); (3) la clase v, de A, se siembra sin vigencia y se le fija después como dueño (sin matrículas
-// que lo impidan: el trigger es solo de INSERT).
+// que `vigencia_inicio <= vigencia_fin` cuando hay las dos.
+// Pruebas como app y como dueño, y con la zona de la sesión en America/Lima y Asia/Tokyo (el CHECK trabaja con `date`, no con la hora): un `vigencia_inicio` del 2027-01-15, un
+// `vigencia_fin` del 2027-03-30 o un inicio posterior al fin responden 23514. Las clases existentes quedan con las dos nulas.
 
 const ROLES: readonly RolPruebas[] = ['propietario', 'app'];
 const ZONAS = ['America/Lima', 'Asia/Tokyo'] as const;
@@ -188,165 +181,5 @@ describe('criterio 1: el CHECK clases_vigencia_por_mes', () => {
     ).rejects.toMatchObject({ code: '23514' });
 
     expect(await leerVigencia(A.id, clase.id)).toEqual({ vigencia_inicio: null, vigencia_fin: '2027-01-31' });
-  });
-});
-
-describe('criterio 1: el trigger matricula_clases_clase_vigente', () => {
-  let A: AcademiaDePrueba;
-  let B: AcademiaDePrueba;
-  let planId: string;
-  let comun: string;
-  let v: string;
-  let sinVigencia: string;
-  let desdeEnero: string;
-  let hastaDiciembre: string;
-  let inactivaDeEnero: string;
-  let claseDeB: string;
-  const matriculas: Record<'dic' | 'ene' | 'mar' | 'abr', string> = { dic: '', ene: '', mar: '', abr: '' };
-
-  beforeAll(exigirTablasDePlanesYClases);
-  beforeEach(async () => {
-    await limpiarBase();
-    A = await crearAcademiaDePrueba();
-    B = await crearAcademiaDePrueba();
-    planId = (await crearPlanDeVigencia(A.id)).id;
-    comun = (await crearClaseConVigencia(A.id, { dia: 1, hora: '08:00' })).id;
-    v = (await crearClaseConVigencia(A.id, { dia: 2, hora: '08:00', inicio: '2027-01-01', fin: '2027-03-31' })).id;
-    sinVigencia = (await crearClaseConVigencia(A.id, { dia: 3, hora: '08:00' })).id;
-    desdeEnero = (await crearClaseConVigencia(A.id, { dia: 4, hora: '08:00', inicio: '2027-01-01' })).id;
-    hastaDiciembre = (await crearClaseConVigencia(A.id, { dia: 5, hora: '08:00', fin: '2026-12-31' })).id;
-    inactivaDeEnero = (
-      await crearClaseConVigencia(A.id, {
-        dia: 6,
-        hora: '08:00',
-        inicio: '2027-01-01',
-        fin: '2027-03-31',
-        activo: false,
-      })
-    ).id;
-    claseDeB = (await crearClaseConVigencia(B.id, { dia: 2, hora: '08:00', inicio: '2027-01-01', fin: '2027-03-31' }))
-      .id;
-    // Cuatro matrículas de A (de alumnos distintos), cada una con la clase común sin vigencia.
-    for (const [clave, mes] of [
-      ['dic', { anio: 2026, mes: 12 }],
-      ['ene', { anio: 2027, mes: 1 }],
-      ['mar', { anio: 2027, mes: 3 }],
-      ['abr', { anio: 2027, mes: 4 }],
-    ] as const) {
-      matriculas[clave] = (await sembrarSolicitud(A.id, { planId, claseIds: [comun], mes })).matriculaId;
-    }
-  });
-
-  const SQL =
-    'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)';
-  const meter = (rol: RolPruebas, zona: string, matriculaId: string, claseId: string, academiaId = A.id) =>
-    conZona(rol, academiaId, zona, SQL, [A.id, matriculaId, claseId]);
-  const clasesDe = async (matriculaId: string): Promise<string[]> => {
-    const { rows } = await ejecutarComo(
-      'propietario',
-      'SELECT clase_id::text AS id FROM matricula_clases WHERE academia_id = $1::uuid AND matricula_id = $2::uuid ORDER BY 1',
-      [A.id, matriculaId],
-      { academiaId: A.id },
-    );
-    return (rows as { id: string }[]).map((fila) => fila.id).sort();
-  };
-
-  describe.each(ROLES)('como %s', (rol) => {
-    describe.each(ZONAS)('con la zona de la sesión en %s', (zona) => {
-      it('criterio 1: v (de 2027-01 a 2027-03) entra en una matrícula de 2027-01 y de 2027-03, y no en una de 2026-12 ni de 2027-04 (23514)', async () => {
-        await expect(meter(rol, zona, matriculas.dic, v)).rejects.toMatchObject({ code: '23514' });
-        await expect(meter(rol, zona, matriculas.abr, v)).rejects.toMatchObject({ code: '23514' });
-        expect(await meter(rol, zona, matriculas.ene, v)).toBe(1);
-        expect(await meter(rol, zona, matriculas.mar, v)).toBe(1);
-
-        expect(await clasesDe(matriculas.dic)).toEqual([comun]);
-        expect(await clasesDe(matriculas.abr)).toEqual([comun]);
-        expect(await clasesDe(matriculas.ene)).toEqual([comun, v].sort());
-        expect(await clasesDe(matriculas.mar)).toEqual([comun, v].sort());
-      });
-
-      it('criterio 1: una clase sin vigencia entra en cualquier mes', async () => {
-        for (const mes of ['dic', 'ene', 'abr'] as const)
-          expect(await meter(rol, zona, matriculas[mes], sinVigencia)).toBe(1);
-      });
-
-      it('criterio 1: una clase solo con inicio (2027-01) no entra en 2026-12 y sí en 2027-01 y 2027-04', async () => {
-        await expect(meter(rol, zona, matriculas.dic, desdeEnero)).rejects.toMatchObject({ code: '23514' });
-        expect(await meter(rol, zona, matriculas.ene, desdeEnero)).toBe(1);
-        expect(await meter(rol, zona, matriculas.abr, desdeEnero)).toBe(1);
-      });
-
-      it('criterio 1: una clase solo con fin (2026-12) entra en 2026-12 y no en 2027-01 (23514)', async () => {
-        expect(await meter(rol, zona, matriculas.dic, hastaDiciembre)).toBe(1);
-        await expect(meter(rol, zona, matriculas.ene, hastaDiciembre)).rejects.toMatchObject({ code: '23514' });
-      });
-
-      it('criterio 1 (DT-15): el trigger mira solo las fechas, no `activo`: una clase inactiva con la vigencia de ese mes entra', async () => {
-        expect(await meter(rol, zona, matriculas.ene, inactivaDeEnero)).toBe(1);
-        await expect(meter(rol, zona, matriculas.dic, inactivaDeEnero)).rejects.toMatchObject({ code: '23514' });
-      });
-
-      it('criterio 1: cierra por defecto si no ve la clase (de otra academia o que no existe) o la matrícula (que no existe): 23514', async () => {
-        await expect(meter(rol, zona, matriculas.ene, claseDeB)).rejects.toMatchObject({ code: '23514' });
-        await expect(meter(rol, zona, matriculas.ene, randomUUID())).rejects.toMatchObject({ code: '23514' });
-        await expect(meter(rol, zona, randomUUID(), v)).rejects.toMatchObject({ code: '23514' });
-
-        expect(await clasesDe(matriculas.ene)).toEqual([comun]);
-      });
-    });
-  });
-
-  it('criterio 1: como app con el contexto de B, ni la matrícula ni la clase de A se ven: 23514 (el trigger corre con la política de quien inserta)', async () => {
-    await expect(conZona('app', B.id, 'UTC', SQL, [A.id, matriculas.ene, v])).rejects.toMatchObject({
-      code: expect.stringMatching(/^(23514|42501)$/) as string,
-    });
-
-    expect(await clasesDe(matriculas.ene)).toEqual([comun]);
-  });
-
-  describe('lo que dice el catálogo', () => {
-    it('criterio 1: es un trigger BEFORE INSERT, por fila, solo de INSERT, activo, sobre matricula_clases', async () => {
-      const { rows } = await ejecutarComo(
-        'propietario',
-        `SELECT (t.tgtype & 1) = 1 AS por_fila, (t.tgtype & 2) = 2 AS antes, (t.tgtype & 4) = 4 AS insertar,
-                (t.tgtype & 8) = 8 AS borrar, (t.tgtype & 16) = 16 AS actualizar, (t.tgtype & 32) = 32 AS truncar,
-                (t.tgtype & 64) = 64 AS en_lugar_de, t.tgenabled::text AS habilitado, t.tgisinternal AS interno
-           FROM pg_catalog.pg_trigger t
-          WHERE t.tgrelid = 'public.matricula_clases'::regclass AND t.tgname = 'matricula_clases_clase_vigente'`,
-      );
-
-      expect(rows).toEqual([
-        {
-          por_fila: true,
-          antes: true,
-          insertar: true,
-          borrar: false,
-          actualizar: false,
-          truncar: false,
-          en_lugar_de: false,
-          habilitado: 'O',
-          interno: false,
-        },
-      ]);
-    });
-
-    it('criterio 1: su función es SECURITY INVOKER, con `search_path` fijo y sin EXECUTE para PUBLIC', async () => {
-      const { rows } = await ejecutarComo(
-        'propietario',
-        `SELECT p.prosecdef AS definidor, p.proconfig AS configuracion,
-                NOT EXISTS (SELECT 1 FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0) AS sin_public
-           FROM pg_catalog.pg_trigger t JOIN pg_catalog.pg_proc p ON p.oid = t.tgfoid
-          WHERE t.tgrelid = 'public.matricula_clases'::regclass AND t.tgname = 'matricula_clases_clase_vigente'`,
-      );
-
-      expect(rows).toHaveLength(1);
-      const fila = rows[0] as { definidor: boolean; configuracion: string[] | null; sin_public: boolean };
-      expect(fila.definidor, 'SECURITY INVOKER').toBe(false);
-      expect(fila.sin_public, 'REVOKE ALL ON FUNCTION … FROM PUBLIC').toBe(true);
-      expect(
-        (fila.configuracion ?? []).some((valor) => /^search_path=/.test(valor)),
-        'search_path fijo',
-      ).toBe(true);
-    });
   });
 });

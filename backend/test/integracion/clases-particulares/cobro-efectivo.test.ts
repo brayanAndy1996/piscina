@@ -1,5 +1,6 @@
 // spec: 016-clases-particulares (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): en el cobro correcto, quien no es la secretaria de la caja de la escena abre la suya (cada persona cobra con la suya). Lo demás no cambia.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cajaDe, cerrarCajaDePrueba, crearCajaDePrueba, leerCajas, leerMovimientos } from '../../utilidades/caja';
@@ -556,7 +557,7 @@ describe('cobro en efectivo de una clase particular (criterios 18, 19, 20, 23 y 
         'usuarios',
         'alumnos',
         'matriculas',
-        'matricula_clases',
+        'matricula_horarios',
         'solicitudes_inscripcion',
         'fichas_medicas',
         'consentimientos',
