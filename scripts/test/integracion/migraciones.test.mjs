@@ -1,3 +1,4 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): se suma la tabla `cupos_por_hora`. No se quitó ni se cambió nada más.
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   borrarBases,
@@ -48,6 +49,7 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'clases_recuperables',
   'configuraciones',
   'consentimientos',
+  'cupos_por_hora',
   'descuentos',
   'evaluaciones',
   'fichas_medicas',
