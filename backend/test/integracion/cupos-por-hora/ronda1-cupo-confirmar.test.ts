@@ -1,6 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ejecutarComo } from '../../utilidades/base-datos';
 import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
 import {
@@ -11,7 +10,7 @@ import {
   detallesDe,
   llenarClase,
 } from '../../utilidades/inscripciones';
-import { crearClaseDePrueba } from '../../utilidades/planes-clases';
+import { crearClaseDePrueba, insertarClase } from '../../utilidades/planes-clases';
 import { auditoriasDeCupos, exigirTablaDeCuposCreada, filasDeCupo, guardarCupos, horaDe } from './ayudantes';
 
 // Criterio 19 (crítico, D-43 punto 9, DR-5 de 004; ronda 1, F4): abrir una hora cerrada con un cupo menor que sus inscritos también pide confirmar; enviar el mismo valor, no.
@@ -30,8 +29,13 @@ describe('abrir una hora cerrada por debajo de sus inscritos (criterio 19)', () 
     e = await crearEscenarioDePagos();
     ctx.reloj.fijar(AHORA_005);
     admin = cookiesDePagos(e).admin;
-    const clase = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 1, hora_inicio: '07:00' });
-    await llenarClase(e.A.id, clase.id, e.plan.id, 3, { mes: { anio: 2026, mes: 11 } });
+    // La clase se inserta sin `crearClaseDePrueba`, que escribiría el cupo de las 07:00: aquí la hora empieza sin fila (la app y el
+    // dueño no pueden borrarla después: RLS sin política de borrado).
+    const claseId = await insertarClase('propietario', e.A.id, e.entrenadorA.id, {
+      dia_semana: 1,
+      hora_inicio: '07:00',
+    });
+    await llenarClase(e.A.id, claseId, e.plan.id, 3, { mes: { anio: 2026, mes: 11 } });
   });
   afterAll(async () => {
     await ctx?.http.cerrar();
@@ -39,16 +43,10 @@ describe('abrir una hora cerrada por debajo de sus inscritos (criterio 19)', () 
 
   /** Deja las 07:00 cerradas: con la fila en nulo, o sin fila. */
   async function cerrar(forma: 'con cupo nulo' | 'sin fila') {
-    if (forma === 'con cupo nulo') {
-      await ponerCupo(e.A.id, '07:00', null);
-      return;
-    }
-    await ejecutarComo(
-      'propietario',
-      `DELETE FROM cupos_por_hora WHERE academia_id = $1::uuid AND hora_inicio = '07:00'`,
-      [e.A.id],
-      { academiaId: e.A.id },
-    );
+    if (forma === 'con cupo nulo') await ponerCupo(e.A.id, '07:00', null);
+    const filas = await filasDeCupo(e.A.id);
+    expect(Object.keys(filas).includes('07:00'), `las 07:00 ${forma}`).toBe(forma === 'con cupo nulo');
+    expect(filas['07:00'] ?? null).toBeNull();
   }
 
   describe.each(['con cupo nulo', 'sin fila'] as const)('hora cerrada %s', (forma) => {

@@ -852,7 +852,6 @@ export function sesionesEsperadas(m: Academia034, f: FiltroDeR4): SesionEsperada
     (f.visibles === undefined || f.visibles.includes(clase.clave)) &&
     (f.claseId === undefined || clase.id === f.claseId) &&
     (f.nivel === undefined || clase.nivel === f.nivel) &&
-    (f.horaInicio === undefined || clase.horaInicio === f.horaInicio) &&
     (f.entrenadorId === undefined || clase.entrenadorId === f.entrenadorId);
   const sesiones = new Map<string, SesionEsperada>();
   const sesionDe = (clase: ClaseModelo, fecha: string): SesionEsperada => {
@@ -894,7 +893,10 @@ export function sesionesEsperadas(m: Academia034, f: FiltroDeR4): SesionEsperada
     if (!pasa(clase) || falta.fecha < f.desde || falta.fecha > f.hasta) continue;
     sesionDe(clase, falta.fecha).faltas += 1;
   }
-  return [...sesiones.values()].sort(
+  // El filtro por hora es el de la hora de la sesión, no el de la clase de origen (038b, criterio 36): una recuperación de cierre
+  // cuenta en la hora a la que se movió.
+  const delFiltro = [...sesiones.values()].filter((s) => f.horaInicio === undefined || s.horaInicio === f.horaInicio);
+  return delFiltro.sort(
     (x, y) =>
       x.fecha.localeCompare(y.fecha) ||
       x.horaInicio.localeCompare(y.horaInicio) ||
