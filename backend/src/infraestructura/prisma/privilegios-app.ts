@@ -309,6 +309,27 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
       columna,
       privilegio: 'SELECT',
     })),
+    // Historia 041a (criterios 10 y 11): `propuestas_evaluacion` y `comentarios_alumno` (se crean y se resuelven: `UPDATE` solo del estado, la resolución, la anulación del comentario y
+    // `actualizado_en`; el contenido no cambia; sin `DELETE`).
+    { tabla: 'propuestas_evaluacion', columna: null, privilegio: 'SELECT' },
+    { tabla: 'propuestas_evaluacion', columna: null, privilegio: 'INSERT' },
+    ...['estado', 'resuelta_por', 'resuelta_en', 'motivo_rechazo', 'actualizado_en'].map((columna) => ({
+      tabla: 'propuestas_evaluacion',
+      columna,
+      privilegio: 'UPDATE',
+    })),
+    { tabla: 'comentarios_alumno', columna: null, privilegio: 'SELECT' },
+    { tabla: 'comentarios_alumno', columna: null, privilegio: 'INSERT' },
+    ...[
+      'estado',
+      'resuelta_por',
+      'resuelta_en',
+      'motivo_rechazo',
+      'anulada_por',
+      'anulada_en',
+      'motivo_anulacion',
+      'actualizado_en',
+    ].map((columna) => ({ tabla: 'comentarios_alumno', columna, privilegio: 'UPDATE' })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
