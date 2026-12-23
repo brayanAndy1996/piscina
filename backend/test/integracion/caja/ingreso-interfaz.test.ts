@@ -5,6 +5,7 @@
 // del ingreso en la misma transacción, después de `registrarIngresoEnCaja` (si lanza, no se inserta nada; si devuelve `repetido`, el pago ya existía). CAMBIO
 // APROBADO POR EL ORQUESTADOR (no solo suma, DT-19): la prueba del criterio 24 b «un pagoId de otra academia no cuenta» espera ahora que el ingreso en A con el
 // `pagoId` de un pago de B falle al confirmar con 23503 y no deje nada en A (conserva la intención: un pago de otra academia nunca cuenta como de A).
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): solo sus egresos, que van de diez en diez céntimos: "100.10" en la ruta y "80.10" en `registrarEgresoEnCaja`. Los ingresos (`registrarIngresoEnCaja`) no cambian.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { codigoDeErrorDeBase } from '../../../src/infraestructura/prisma';
@@ -542,7 +543,7 @@ describe('interfaz de la caja para la 007 (criterios 20 d, 24 y 25)', () => {
       const respuesta = await ctx.http.post(
         rutaCaja(caja.id, '/egresos'),
         cookiesDeCaja(e).secretaria,
-        cuerpoEgreso({ monto: '100.01' }),
+        cuerpoEgreso({ monto: '100.10' }),
       );
 
       expect(respuesta.status, respuesta.texto).toBe(409);
@@ -631,7 +632,7 @@ describe('interfaz de la caja para la 007 (criterios 20 d, 24 y 25)', () => {
       expect((await egresar(egreso)).ok).toBe(true);
 
       const otrosDatos = await egresar({ ...egreso, monto: decimal('21') });
-      const sinEfectivo = await egresar(egresoDe({ monto: decimal('80.01') }));
+      const sinEfectivo = await egresar(egresoDe({ monto: decimal('80.10') }));
       const cajaB = await crearCajaDePrueba(e.B.id, e.secretariaB.id);
       const deOtraAcademia = await egresar(egresoDe({ cajaId: cajaB.id }));
       await cerrarCajaDePrueba(e.A.id, caja.id, e.secretariaA.id);
