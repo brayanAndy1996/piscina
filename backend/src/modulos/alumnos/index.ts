@@ -24,4 +24,15 @@ export {
   leerClasesDelEntrenador,
   type MesDelEntrenador,
 } from './alumnos-del-entrenador';
-export { type FilaDelApoderado, leerAlumnosConAvisoMedico, leerApoderado, leerFichaMedica } from './ficha';
+export {
+  type FilaDelApoderado,
+  leerAlumnosConAvisoMedico,
+  leerApoderado,
+  leerDatosMedicosDelEntrenador,
+  leerFichaMedica,
+  leerNombreDelApoderado,
+} from './ficha';
+//   leerAlumnoVisible (spec 041a, criterio 2): cualquier alumno de la academia que no es cliente ni inactivo; la ficha, las evaluaciones y los comentarios del entrenador deciden con él.
+export { type AlumnoVisible, leerAlumnoVisible } from './alumno-visible';
+//   BusquedaDelEntrenadorService (spec 041a, criterios 6 y 7): lo provee `PanelEntrenadorModule`.
+export { BusquedaDelEntrenadorService } from './busqueda-del-entrenador.service';
