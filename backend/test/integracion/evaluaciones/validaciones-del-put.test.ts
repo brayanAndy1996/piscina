@@ -9,8 +9,8 @@ import {
 import {
   contenidoDeLaFila,
   cuerpoEvaluacion,
-  evaluacionesDe,
   leerEvaluaciones,
+  propuestasDe,
   rutaEvaluacion,
 } from '../../utilidades/escenario-evaluaciones';
 import { camposConError, codigoDe, instantaneaDeTodasLasTablas, pedirCrudo } from '../../utilidades/escenario-panel';
@@ -109,7 +109,7 @@ describe('validaciones del PUT de la evaluación (criterio 9)', () => {
     const respuesta = await guardar(cuerpoEvaluacion(tiempos));
 
     expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-    expect(await leerEvaluaciones(esc.e.A.id)).toHaveLength(1);
+    expect(await propuestasDe(esc.e.A.id, alumnoId)).toHaveLength(1);
   });
 
   it('una evaluación con los nueve campos en null responde 400 con el campo evaluacion', async () => {
@@ -128,7 +128,7 @@ describe('validaciones del PUT de la evaluación (criterio 9)', () => {
     }
   });
 
-  it('el 400 va antes de buscar al alumno: un alumno que no existe, que no es suyo o que no es un UUID también responde 400 con un cuerpo inválido', async () => {
+  it('el 400 va antes de buscar al alumno: un alumno que no existe, que no es visible o que no es un UUID también responde 400 con un cuerpo inválido', async () => {
     const deE2 = (await crearAlumnoDe012(esc, { claseIds: [esc.c2.id] })).alumnoId;
 
     for (const id of ['no-es-un-uuid', '00000000-0000-4000-8000-000000000013', deE2]) {
@@ -152,7 +152,7 @@ describe('validaciones del PUT de la evaluación (criterio 9)', () => {
     );
 
     expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-    const filas = await evaluacionesDe(esc.e.A.id, alumnoId);
+    const filas = await propuestasDe(esc.e.A.id, alumnoId);
     expect(filas[0]?.observaciones).toBe('Mejoró la patada, ¡muy bien! Año nuevo');
     expect((respuesta.body?.['evaluacion'] as { observaciones: string }).observaciones).toBe(
       'Mejoró la patada, ¡muy bien! Año nuevo',
@@ -172,12 +172,13 @@ describe('validaciones del PUT de la evaluación (criterio 9)', () => {
 
       expect(respuesta.status, `${JSON.stringify(cuerpo).slice(0, 100)}: ${respuesta.texto.slice(0, 200)}`).toBe(200);
     }
-    const filas = await evaluacionesDe(esc.e.A.id, alumnoId);
-    expect(filas, 'cada PUT reemplaza la misma fila').toHaveLength(1);
-    expect(contenidoDeLaFila(filas[0]!)).toMatchObject({ mariposa: 'AVANZADO' });
+    const filas = await propuestasDe(esc.e.A.id, alumnoId);
+    const pendientes = filas.filter((fila) => fila.estado === 'PENDIENTE');
+    expect(pendientes, 'cada PUT reemplaza la pendiente anterior').toHaveLength(1);
+    expect(contenidoDeLaFila(pendientes[0]!)).toMatchObject({ mariposa: 'AVANZADO' });
   });
 
-  it('la respuesta es { evaluacion } con el mes, los nueve campos y actualizadaEn, sin ninguna clave más', async () => {
+  it('la respuesta es { evaluacion } con el mes, los nueve campos, actualizadaEn y estado, sin ninguna clave más', async () => {
     const respuesta = await guardar(cuerpoEvaluacion());
 
     expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
@@ -187,6 +188,7 @@ describe('validaciones del PUT de la evaluación (criterio 9)', () => {
         'actualizadaEn',
         'crol',
         'espalda',
+        'estado',
         'mariposa',
         'mes',
         'observaciones',
@@ -202,26 +204,28 @@ describe('validaciones del PUT de la evaluación (criterio 9)', () => {
       crol: 'INTERMEDIO',
       tiempo25m: 1845,
       actualizadaEn: '2026-11-15T15:00:00.000Z',
+      estado: 'PENDIENTE',
     });
   });
 
-  it('un PUT con el mismo contenido responde 200 sin escribir: actualizado_en no cambia (el reloj avanza una hora)', async () => {
+  it('un PUT con el mismo contenido responde 200 sin escribir (el reloj avanza una hora); uno distinto crea otra versión (041a, criterio 13)', async () => {
     const cuerpo = cuerpoEvaluacion();
     expect((await guardar(cuerpo)).status).toBe(200);
-    const antes = await leerEvaluaciones(esc.e.A.id);
+    const antes = await propuestasDe(esc.e.A.id, alumnoId);
     const mas = sesionesDe012(ctx, esc, new Date('2026-11-15T16:00:00.000Z'));
 
     const repetido = await guardar(cuerpo, alumnoId, mas.e1);
+    expect(repetido.status).toBe(200);
+    expect(await propuestasDe(esc.e.A.id, alumnoId), 'el mismo contenido no escribe').toEqual(antes);
+
     const corregido = await guardar(cuerpoEvaluacion({ crol: 'AVANZADO' }), alumnoId, mas.e1);
 
-    expect(repetido.status).toBe(200);
     expect(corregido.status).toBe(200);
-    const despues = await leerEvaluaciones(esc.e.A.id);
-    expect(antes[0]?.actualizado_en.toISOString()).toBe('2026-11-15T15:00:00.000Z');
-    expect(despues).toHaveLength(1);
-    expect(despues[0]?.actualizado_en.toISOString(), 'la corrección sí mueve actualizado_en').toBe(
+    const despues = await propuestasDe(esc.e.A.id, alumnoId);
+    expect(despues.map((fila) => fila.estado).sort()).toEqual(['PENDIENTE', 'REEMPLAZADA']);
+    expect(despues.find((fila) => fila.estado === 'PENDIENTE')?.creado_en.toISOString()).toBe(
       '2026-11-15T16:00:00.000Z',
     );
-    expect(despues[0]?.creado_en.toISOString(), 'creado_en no cambia').toBe(antes[0]?.creado_en.toISOString());
+    expect(await leerEvaluaciones(esc.e.A.id), 'nada confirmado').toEqual([]);
   });
 });

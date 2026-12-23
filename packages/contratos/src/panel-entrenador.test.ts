@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   alumnoDeMiClaseSchema,
+  buscarMisAlumnosSchema,
   claseDeMiHorarioSchema,
   fichaDelEntrenadorSchema,
   fichaDelPersonalSchema,
+  fichaMedicaDelEntrenadorSchema,
   fichaMedicaVisibleSchema,
   miHorarioSchema,
+  resultadoDeMisAlumnosSchema,
   tieneAvisoMedico,
 } from './index';
 
@@ -43,12 +46,14 @@ const fichaMedica = {
   contactoEmergencia: { nombre: 'Rosa Prueba', telefono: '987654321' },
 };
 
+const fichaMedicaDelEntrenador = { alergias: 'polen', enfermedades: null, medicamentos: null };
+
 const fichaDelEntrenador = {
   hoy: '2026-11-15',
   mesesDeAsistencia: ['2026-11', '2026-10'],
-  alumno: { id: ID_1, nombres: 'Ana', apellidos: 'Prueba', edad: 12, esMenor: true, nivel: 'AVANZADO', foto: null },
-  fichaMedica,
-  apoderado: { nombres: 'Rosa', apellidos: 'Prueba', parentesco: 'MADRE', telefono: '987654321' },
+  alumno: { id: ID_1, nombres: 'Ana', apellidos: 'Prueba', edad: 12, nivel: 'AVANZADO', foto: null },
+  fichaMedica: fichaMedicaDelEntrenador,
+  apoderado: { nombres: 'Rosa', apellidos: 'Prueba' },
   clases: [{ id: ID_2, nivel: 'AVANZADO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
 };
 
@@ -119,6 +124,7 @@ describe('criterio 22: los esquemas del panel del entrenador son estrictos', () 
       true,
     );
     expect(fichaMedicaVisibleSchema.safeParse(fichaMedica).success).toBe(true);
+    expect(fichaMedicaDelEntrenadorSchema.safeParse(fichaMedicaDelEntrenador).success).toBe(true);
     expect(fichaDelEntrenadorSchema.safeParse(fichaDelEntrenador).success).toBe(true);
     expect(fichaDelPersonalSchema.safeParse(fichaDelPersonal).success).toBe(true);
   });
@@ -187,6 +193,26 @@ describe('criterio 22: los esquemas del panel del entrenador son estrictos', () 
         }),
     ],
     [
+      'el teléfono o el parentesco del apoderado en la ficha del entrenador (041a)',
+      () =>
+        fichaDelEntrenadorSchema.safeParse({
+          ...fichaDelEntrenador,
+          apoderado: { ...fichaDelEntrenador.apoderado, telefono: '987654321' },
+        }),
+    ],
+    [
+      'el tipo de sangre en la ficha médica del entrenador (041a)',
+      () => fichaMedicaDelEntrenadorSchema.safeParse({ ...fichaMedicaDelEntrenador, tipoSangre: 'O_NEGATIVO' }),
+    ],
+    [
+      'la marca de menor de edad en la ficha del entrenador (041a)',
+      () =>
+        fichaDelEntrenadorSchema.safeParse({
+          ...fichaDelEntrenador,
+          alumno: { ...fichaDelEntrenador.alumno, esMenor: true },
+        }),
+    ],
+    [
       'una clave de más en la clase de la ficha',
       () =>
         fichaDelEntrenadorSchema.safeParse({
@@ -227,17 +253,34 @@ describe('criterio 22: los esquemas del panel del entrenador son estrictos', () 
     expect(validar().success).toBe(false);
   });
 
-  it('rechazan valores fuera de rango: día 8, hora que no es HH:MM, edad negativa, parentesco desconocido', () => {
+  it('rechazan valores fuera de rango: día 8, hora que no es HH:MM y edad negativa', () => {
     expect(miHorarioSchema.safeParse({ hoy: '2026-11-15', diaSemanaHoy: 8, mes: '2026-11', clases: [] }).success).toBe(
       false,
     );
     expect(claseDeMiHorarioSchema.safeParse({ ...claseDelHorario, horaInicio: '8:00' }).success).toBe(false);
     expect(alumnoDeMiClaseSchema.safeParse({ ...alumnoDeLaClase, edad: -1 }).success).toBe(false);
     expect(
-      fichaDelEntrenadorSchema.safeParse({
-        ...fichaDelEntrenador,
-        apoderado: { ...fichaDelEntrenador.apoderado, parentesco: 'TIO' },
+      fichaDelPersonalSchema.safeParse({
+        ...fichaDelPersonal,
+        apoderado: { ...fichaDelPersonal.apoderado, parentesco: 'TIO' },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('041a, criterios 6 y 7: el buscador de alumnos del entrenador', () => {
+  it.each(['ana', 'de ana', 'a e ana', '  Pérez   Ana  ', 'a'.repeat(60), '%%%'])('acepta «%s»', (texto) => {
+    expect(buscarMisAlumnosSchema.safeParse({ texto }).success).toBe(true);
+  });
+
+  it.each(['', '  ', 'an', '  an  ', 'a e i', 'de la', 'a'.repeat(61), 'a\u0301\u0301 de'])('rechaza «%s»', (texto) => {
+    expect(buscarMisAlumnosSchema.safeParse({ texto }).success).toBe(false);
+  });
+
+  it('no acepta páginas, límite ni otra clave, y la respuesta no tiene total', () => {
+    expect(buscarMisAlumnosSchema.safeParse({ texto: 'ana', pagina: 2 }).success).toBe(false);
+    expect(buscarMisAlumnosSchema.safeParse({}).success).toBe(false);
+    expect(resultadoDeMisAlumnosSchema.safeParse({ alumnos: [], hayMas: false }).success).toBe(true);
+    expect(resultadoDeMisAlumnosSchema.safeParse({ alumnos: [], hayMas: false, total: 0 }).success).toBe(false);
   });
 });

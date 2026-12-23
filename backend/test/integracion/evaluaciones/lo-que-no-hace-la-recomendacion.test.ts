@@ -122,7 +122,7 @@ describe('lo que el entrenador no puede hacer con una recomendación (criterio 1
     expect((otro.body?.['recomendacion'] as { nivelActual: string }).nivelActual).toBe('INTERMEDIO');
   });
 
-  it('si el alumno deja de ser de E1 (cambio de horario de la 010c), la recomendación pendiente sigue en la bandeja y recepción la resuelve', async () => {
+  it('si el alumno deja de ser de las clases de E1 (cambio de horario de la 010c), sigue visible (041a) y la recomendación pendiente sigue en la bandeja, donde recepción la resuelve', async () => {
     const alumno = await crearAlumnoDe012(esc, {
       claseIds: [esc.c1.id],
       plan: esc.planUno,
@@ -142,7 +142,8 @@ describe('lo que el entrenador no puede hacer con una recomendación (criterio 1
     const bandeja = await pedirCrudo(ctx.app, 'GET', RUTA_BANDEJA, { cookie: sesiones.secretaria });
     const aprobacion = await pedirCrudo(ctx.app, 'POST', rutaAprobar(solicitudId), { cookie: sesiones.secretaria });
 
-    expect([dePrimero.status, codigoDe(dePrimero)], 'E1 ya no puede recomendar').toEqual([404, 'NO_ENCONTRADO']);
+    expect(dePrimero.status, 'repetirla devuelve la misma: el alumno sigue visible').toBe(200);
+    expect((dePrimero.body?.['recomendacion'] as { id: string }).id).toBe(solicitudId);
     expect((bandeja.body?.['pendientes'] as { id: string }[]).map((pendiente) => pendiente.id)).toContain(solicitudId);
     expect(aprobacion.status, aprobacion.texto.slice(0, 300)).toBe(200);
     expect(await nivelDelAlumno(A(), alumno.alumnoId)).toBe('INTERMEDIO');
