@@ -916,7 +916,7 @@ npm run db:preparar
 npm run dev
 ```
 
-- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación. `package.json` solo cambió el script `npm run lint`, que ahora reserva 6 GB de memoria; no hay paquetes nuevos.
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación. También trae un paquete nuevo de desarrollo, `cross-env`: lo usa `npm run lint`, que ahora puede usar hasta 6 GB de memoria.
 - `npm run db:preparar` aplica la migración `20261223161512_propuestas_del_entrenador` a la base de desarrollo y a la de pruebas, y después corre la semilla, que no cambia en esta historia. Si te faltan migraciones de historias anteriores (por ejemplo, las de la 042), también se aplican, en orden. Repetirlo no duplica nada.
 - No hay variables nuevas en el `.env`.
 - Lo que cambia en la pantalla: el entrenador tiene **Alumnos** en el menú, con el buscador y **Mis propuestas**; su ficha muestra solo las alergias, enfermedades y medicamentos, el apoderado (solo su nombre) y sus clases, si son suyas. Recepción tiene **Aprobaciones** en el menú, con los filtros por tipo, y la ficha del alumno suma **Comentarios**, con **Anular**. La familia ve **Comentarios de los entrenadores** en **Mi progreso**, solo los confirmados.

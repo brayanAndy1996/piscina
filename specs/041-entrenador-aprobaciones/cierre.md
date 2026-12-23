@@ -89,7 +89,7 @@ Numeración propuesta (DT-11 a DT-14); la numera el orquestador.
 - **DT-11. El buscador cuenta todas las palabras.** `coincidePorNombre` exige que estén todas las palabras del texto, en vez de cualquiera; las palabras de más no se ignoran, para que «a e ana» no liste a casi todos los alumnos.
 - **DT-12. «Mis propuestas»: los 30 días aplican solo a lo rechazado.** Lo pendiente sale siempre; lo rechazado, solo si se resolvió en los últimos 30 días (`DIAS_DE_RECHAZADAS`), como mucho 100 (`TOPE_DE_MIS_PROPUESTAS`).
 - **DT-13. Una evaluación antigua sin propuesta se lee `CONFIRMADA`.** Una evaluación de antes de la 041a, sin ninguna versión, es la confirmada del mes para el entrenador (`progreso.service.ts`).
-- **DT-14. El lint usa un tope de 6 GB.** `package.json` pasa `--max-old-space-size=6144` a Node en el script `lint`, sin dependencia nueva, porque `main` ya usaba 3,9 de los 4 GB que da Node por defecto y la 041a lo cruza. Las reglas del lint no cambian. En la rama no hay `cross-env`: si se quiere usarlo, es un cambio de código aparte.
+- **DT-14. El lint usa un tope de 6 GB.** `package.json` pasa `--max-old-space-size=6144` a Node en el script `lint`, con `cross-env` (dependencia de desarrollo nueva: el criterio 96 de la 001 exige que el comando siga siendo `eslint . --max-warnings 0`), porque `main` ya usaba 3,9 de los 4 GB que da Node por defecto y la 041a lo cruza. Las reglas del lint no cambian. En la rama no hay `cross-env`: si se quiere usarlo, es un cambio de código aparte.
 
 ## 5. Fuera de esta conversación (no se editan aquí)
 
