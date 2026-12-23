@@ -1,17 +1,19 @@
 import { NOMBRE_GRADO_COLEGIO, NOMBRE_NIVEL, NOMBRE_PARENTESCO, puede } from '@aquagestion/contratos';
 import { useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { enlaceTelefono } from '../../componentes/Telefono';
-import { Alerta, Cargando, ESTILO_BOTON } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
 import { textoDeEdad } from '../panel-alumno/etiquetas';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
+import { AvisoDeDatosGuardados } from './AvisoDeDatosGuardados';
 import { DialogoCambiarNivel } from './DialogoCambiarNivel';
 import { DatosMedicos, TEXTO_SIN_DATOS } from './DatosMedicos';
-import { useFichaDelPersonal } from './hooks';
+import { useAvisoDeDatos, useFichaDelPersonal } from './hooks';
 
 const ESTILO_SECCION = 'tarjeta space-y-3 p-4 sm:p-6';
 
@@ -49,7 +51,8 @@ function Fila({ etiqueta, children }: { etiqueta: string; children: ReactNode })
 
 /**
  * La sección «Ficha» de `/panel/alumnos/{id}` para quien tiene `VER_FICHA_ALUMNO` con alcance `TODO` (spec 012, criterio 26; DR-6): los datos
- * médicos destacados primero, los datos personales y el apoderado. Solo lectura. Un error de la ficha no afecta al resto de la página.
+ * médicos destacados primero, los datos personales y el apoderado. Solo lectura, con «Editar datos» para quien registra inscripciones (spec 042,
+ * criterio 31). Un error de la ficha no afecta al resto de la página.
  */
 export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
   const idTitulo = useId();
@@ -60,12 +63,27 @@ export function SeccionFicha({ alumnoId }: { alumnoId: string }) {
   // «Cambiar nivel» es de `MODIFICAR_HORARIO_ALUMNO` (administrador y secretaria; lote 029, criterio 2.10): esconderlo es comodidad, la API lo vuelve a comprobar.
   const puedeCambiarNivel = puede(rol, 'MODIFICAR_HORARIO_ALUMNO');
   const [cambiandoNivel, setCambiandoNivel] = useState(false);
+  // La ficha nunca es de un `CLIENTE` (P-1); el permiso lo vuelve a comprobar la API.
+  const puedeEditar = puede(rol, 'REGISTRAR_INSCRIPCION_Y_COBRO') && ficha !== undefined;
+  const aviso = useAvisoDeDatos(alumnoId);
 
   return (
     <section aria-labelledby={idTitulo} className="flex flex-col gap-4">
-      <h2 id={idTitulo} className="titulo-seccion">
-        Ficha
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id={idTitulo} className="titulo-seccion">
+          Ficha
+        </h2>
+        {puedeEditar ? (
+          <Link
+            to={`/panel/alumnos/${encodeURIComponent(alumnoId)}/editar`}
+            state={{ desdeFicha: true }}
+            className={ESTILO_ENLACE}
+          >
+            Editar datos
+          </Link>
+        ) : null}
+      </div>
+      {aviso ? <AvisoDeDatosGuardados aviso={aviso} /> : null}
       {ficha ? (
         <>
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (

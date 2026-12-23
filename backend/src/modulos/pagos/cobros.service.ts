@@ -292,7 +292,7 @@ export class CobrosService {
         { id: actor.id, versionToken: actor.versionToken },
         { registro: this.registro, ip },
       );
-      // El DNI para el bloqueo consultivo se lee aquí, sin bloqueo: no cambia (criterio 12).
+      // El DNI para el bloqueo consultivo se lee aquí, sin bloqueo (criterio 12). El de un `CLIENTE` no cambia; el de un alumno se puede corregir (042).
       const previa = await leerDniDeLaSolicitud(tx, solicitudIdPedido);
       if (previa === null) throw noEncontrado();
       const filas = await bloquearFilasDelCobro(tx, {

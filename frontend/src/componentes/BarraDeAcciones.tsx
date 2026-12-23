@@ -24,7 +24,16 @@ function publicarAlto() {
  * variable `--alto-barra-acciones` con el mayor de las barras pegadas, para que `scroll-padding-bottom` (estilos.css) no deje el foco
  * con Tab debajo de ella. La variable solo se borra cuando ya no queda ninguna barra pegada.
  */
-export function BarraDeAcciones({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function BarraDeAcciones({
+  children,
+  className = '',
+  siempre = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** También desde tablet queda pegada abajo: los botones de un formulario largo siempre a la vista (042, criterio 31). */
+  siempre?: boolean;
+}) {
   const barra = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -52,7 +61,9 @@ export function BarraDeAcciones({ children, className = '' }: { children: ReactN
   return (
     <div
       ref={barra}
-      className={`sticky bottom-[calc(var(--alto-barra-inferior)+env(safe-area-inset-bottom)+0.5rem)] z-20 flex flex-wrap items-center gap-3 rounded-tarjeta bg-superficie p-3 shadow-elevado print:hidden sm:static sm:z-auto sm:rounded-none sm:bg-transparent sm:p-0 sm:shadow-none ${className}`}
+      className={`sticky bottom-[calc(var(--alto-barra-inferior)+env(safe-area-inset-bottom)+0.5rem)] z-20 flex flex-wrap items-center gap-3 rounded-tarjeta bg-superficie p-3 shadow-elevado print:hidden ${
+        siempre ? 'sm:bottom-4' : 'sm:static sm:z-auto sm:rounded-none sm:bg-transparent sm:p-0 sm:shadow-none'
+      } ${className}`}
     >
       {children}
     </div>
