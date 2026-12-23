@@ -359,7 +359,9 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     await elegirFechaYClase(dialogo, usuario);
     expect(llamadas(api, RUTA_OFERTA)).toHaveLength(1);
     await usuario.click(dialogo.getByRole('button', { name: 'Confirmar recuperación' }));
-    expect(await dialogo.findByText('Esa clase ya no tiene cupos para ese día. Elige otra.')).toBeInTheDocument();
+    expect(
+      await dialogo.findByText('La hora de esa clase ya no tiene cupo ese día. Elige otra hora.'),
+    ).toBeInTheDocument();
     await waitFor(() => expect(llamadas(api, RUTA_OFERTA)).toHaveLength(2));
     expect(await dialogo.findByRole('option', { name: /18:00 a 19:00/ })).toHaveTextContent('1 cupo');
     expect(dialogo.getByRole('option', { name: /17:00 a 18:00/ })).toHaveTextContent('sin cupos');

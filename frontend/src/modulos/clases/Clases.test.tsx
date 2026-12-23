@@ -56,8 +56,8 @@ function clase(extra: Record<string, unknown>) {
     horaInicio: '18:00',
     horaFin: '19:00',
     activo: true,
-    vigenciaInicio: null,
-    vigenciaFin: null,
+    vigenciaInicio: null as string | null,
+    vigenciaFin: null as string | null,
     entrenador: MARIO,
     ...extra,
   };

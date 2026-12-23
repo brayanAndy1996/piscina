@@ -71,7 +71,7 @@ export function mensajeDeCobro(error: unknown): string {
     return 'Hay un comprobante en revisión: apruébalo o recházalo antes de cobrar. Actualizamos la lista.';
   }
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
-    return 'Ya no hay cupo en alguna de las clases de esta solicitud. Actualizamos la lista.';
+    return 'Ya no hay cupo en alguno de los días y horas de esta solicitud. Actualizamos la lista.';
   }
   if (esErrorDeApi(error, 409, 'DNI_DEL_PERSONAL')) {
     return 'Ya existe un usuario de la academia con el DNI de esta persona. Consulta con el administrador antes de cobrar.';
@@ -126,7 +126,7 @@ export function mensajeDeRegistroDeComprobante(error: unknown): string {
     return 'Ya hay un comprobante en revisión: apruébalo o recházalo en «Pagos por verificar». Actualizamos la lista.';
   }
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
-    return 'Ya no hay cupo en alguna de las clases de esta solicitud. Actualizamos la lista.';
+    return 'Ya no hay cupo en alguno de los días y horas de esta solicitud. Actualizamos la lista.';
   }
   const motivoDelCodigo = mensajeDeDescuento(error);
   if (motivoDelCodigo) return `El código de descuento ya no se puede usar. ${motivoDelCodigo}`;
