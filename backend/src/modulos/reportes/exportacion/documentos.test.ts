@@ -173,7 +173,7 @@ describe('el documento de R2 y el de R3', () => {
     expect(vacio.hojas[0]?.tablas[0]).toMatchObject({ filas: [], total: null, vacia: 'Sin datos en el periodo' });
   });
 
-  it('R3: «Cajas»; una caja abierta sale con «Abierta» y sin cierre, y el total lleva la diferencia con signo', () => {
+  it('R3: «Cajas» y «Cierres»; una caja abierta sale con «Abierta» y sin cierre, y el total lleva la diferencia con signo', () => {
     const respuesta: RespuestaCierresCaja = {
       reporte: 'CIERRES_CAJA',
       ...CABECERA,
@@ -203,12 +203,19 @@ describe('el documento de R2 y el de R3', () => {
         esperado: { efectivo: '100.50', yape: '2.00', transferencia: '3.00' },
         declarado: '0.00',
         diferencia: '0.00',
+        declaradoYape: '0.00',
+        declaradoTransferencia: '0.00',
+        diferenciaYape: '0.00',
+        diferenciaTransferencia: '0.00',
+        diferenciaTotal: '0.00',
+        cajasConDiferencia: 0,
       },
     };
 
     const documento = documentoDeCierresDeCaja(respuesta, CONTEXTO);
 
-    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Cajas']);
+    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Cajas', 'Cierres']);
+    expect(documento.hojas[1]?.tablas[0]?.filas).toEqual([]);
     const fila = documento.hojas[0]?.tablas[0]?.filas[0] ?? [];
     expect(fila.slice(0, 5)).toEqual(['2026-11-10', 'Rosa Alvarez', 'Abierta', '08:00', '100.00']);
     expect(fila.slice(12)).toEqual([null, null, null, null, null, null, null]);

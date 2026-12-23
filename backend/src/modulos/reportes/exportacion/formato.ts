@@ -40,6 +40,7 @@ export const NOMBRE_DE_RESULTADO: Readonly<Record<ResultadoCierre, string>> = {
   CUADRA: 'Cuadra',
   SOBRANTE: 'Sobrante',
   FALTANTE: 'Faltante',
+  MIXTO: 'Sobra y falta',
 };
 
 export const NOMBRE_DE_ESTADO_DE_CAJA: Readonly<Record<EstadoCaja, string>> = {

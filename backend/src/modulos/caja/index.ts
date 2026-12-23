@@ -59,13 +59,21 @@ export { errorDeAborto, esErrorDeAborto } from './pdf/aborto';
 export { conexionCerrada } from './pdf/conexion';
 export { calcularDiferencia, calcularDiferencias, type Diferencias } from './dominio/esperado';
 export {
+  type ColumnasDeCierreDeCaja,
   desgloseDeFila,
   diferenciasDelCierre,
+  filaDelCierreDeCaja,
   type FilaDeMontosDelCierre,
   type MontosDelCierre,
   montosDelCierre,
 } from './dominio/cierre';
-export { esperadoDeCaja, sumarTotalesDelDia, type CajaParaTotales } from './dominio/resumen-del-dia';
+export {
+  esperadoDeCaja,
+  sumarTotalesDelDia,
+  totalesDeCierresATexto,
+  type CajaParaTotales,
+  type CierreParaTotales,
+} from './dominio/resumen-del-dia';
 export {
   type AlcanceDeLectura,
   contarCajasPorRango,

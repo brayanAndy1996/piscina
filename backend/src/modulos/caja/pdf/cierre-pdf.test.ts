@@ -52,8 +52,27 @@ function cierre(cambios: Partial<CierreCaja> = {}): CierreCaja {
     ingresos: { efectivo: '42.00', yape: '88.00', transferencia: '120.00' },
     egresos: { efectivo: '15.50' },
     esperado: { efectivo: '126.50', yape: '88.00', transferencia: '120.00' },
+    desglose: {
+      moneda010: 0,
+      moneda020: 0,
+      moneda050: 0,
+      moneda1: 0,
+      moneda2: 1,
+      moneda5: 0,
+      billete10: 0,
+      billete20: 1,
+      billete50: 0,
+      billete100: 1,
+      billete200: 0,
+    },
     montoDeclarado: '122.00',
     diferencia: '-4.50',
+    declaradoYape: '88.00',
+    declaradoTransferencia: '120.00',
+    diferenciaYape: '0.00',
+    diferenciaTransferencia: '0.00',
+    diferenciaTotal: '-4.50',
+    recibidoPor: 'Marta Huaman',
     resultado: 'FALTANTE',
     observacion: 'Faltó sencillo',
     tardio: false,
@@ -175,7 +194,7 @@ describe('generarPdfCierre: contenido (PQ10)', () => {
     expect(texto).not.toContain('Concepto o descripción');
   });
 
-  it('los totales por método, el esperado, el declarado, la diferencia con su signo y resultado, y la observación son los de la foto del cierre', async () => {
+  it('los totales por método, el esperado, lo declarado, las diferencias, quién recibió y la observación son los de la foto del cierre', async () => {
     const texto = await textoDe(datos());
 
     for (const esperado of [
@@ -184,8 +203,15 @@ describe('generarPdfCierre: contenido (PQ10)', () => {
       'Ingresos por transferencia: S/ 120.00',
       'Egresos: S/ 15.50',
       'Esperado en efectivo: S/ 126.50',
-      'Declarado: S/ 122.00',
-      'Diferencia: -S/ 4.50 (Faltante)',
+      'Lo que entró por método',
+      'S/ 122.00',
+      '-S/ 4.50 (Faltante)',
+      'S/ 0.00 (Cuadra)',
+      'Diferencia total: -S/ 4.50 (Faltante)',
+      'Efectivo contado',
+      'Billete de S/ 100',
+      'Moneda de S/ 0.10',
+      'Efectivo recibido por Marta Huaman',
       'Observación: Faltó sencillo',
       'Cerrado por Lucia Benites el 02/11/2026 a las 18:00',
     ]) {
@@ -194,12 +220,15 @@ describe('generarPdfCierre: contenido (PQ10)', () => {
   });
 
   it.each([
-    ['0.30', 'SOBRANTE', 'Diferencia: S/ 0.30 (Sobrante)'],
-    ['0.00', 'CUADRA', 'Diferencia: S/ 0.00 (Cuadra)'],
-    ['-4.50', 'FALTANTE', 'Diferencia: -S/ 4.50 (Faltante)'],
-    ['-1200.00', 'FALTANTE', 'Diferencia: -S/ 1,200.00 (Faltante)'],
-  ] as const)('la diferencia %s (%s) se escribe "%s"', async (diferencia, resultado, esperado) => {
-    const texto = await textoDe(datos({ cierre: cierre({ diferencia, resultado, observacion: null }) }));
+    ['0.30', 'SOBRANTE', 'Diferencia total: S/ 0.30 (Sobrante)'],
+    ['0.00', 'CUADRA', 'Diferencia total: S/ 0.00 (Cuadra)'],
+    ['-4.50', 'FALTANTE', 'Diferencia total: -S/ 4.50 (Faltante)'],
+    ['-1200.00', 'FALTANTE', 'Diferencia total: -S/ 1,200.00 (Faltante)'],
+    ['0.00', 'MIXTO', 'Diferencia total: S/ 0.00 (Sobra y falta)'],
+  ] as const)('la diferencia total %s (%s) se escribe "%s"', async (diferencia, resultado, esperado) => {
+    const texto = await textoDe(
+      datos({ cierre: cierre({ diferencia, diferenciaTotal: diferencia, resultado, observacion: null }) }),
+    );
 
     expect(texto).toContain(esperado);
     expect(texto).not.toContain('Observación:');
