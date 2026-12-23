@@ -4,7 +4,7 @@ import { diaDeCalendario, fechaDeDiaDeCalendario, metodoPagoSchema } from './caj
 import { estadoCierreSchema, motivoCierreSchema } from './cierres';
 import { estadoClaseParticularSchema } from './clases-particulares';
 import { montoDeLecturaSchema } from './dinero';
-import { diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
+import { diaDelCalendarioSchema, diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
 import { estadoMensualidadSchema } from './mensualidades';
 import { estadoPagoSchema } from './pagos';
 import { estadoVisibleAgendadaSchema, estadoVisibleRecuperableSchema } from './recuperables';
@@ -193,7 +193,8 @@ export type AsistenciaPorClase = z.infer<typeof asistenciaPorClaseSchema>;
 
 /** Un día y hora con sesiones en el rango (038b, criterio 36): `cupo` es el de ahora (`null` = cerrada) y `porcentajeOcupacion` = asistentes × 100 ÷ (cupo × fechas). */
 export const asistenciaPorHoraSchema = z.strictObject({
-  diaSemana: diaSemanaSchema,
+  /** El de la fecha de las sesiones: admite el domingo para que un registro antiguo con esa fecha salga y no rompa el reporte. */
+  diaSemana: diaDelCalendarioSchema,
   horaInicio: horaSchema,
   /** Cuántos días distintos hubo. */
   fechas: cantidadSchema,
