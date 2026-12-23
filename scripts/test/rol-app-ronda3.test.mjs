@@ -20,6 +20,7 @@
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): la lista exacta suma `logos_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): la lista exacta suma `aperturas_inscripcion` (SELECT e INSERT de la tabla entera, UPDATE solo de `abre_el`, `actualizado_por` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): la lista exacta suma `qrs_yape_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterios 1 y 2; D-43 punto 14): la lista exacta suma el UPDATE de `alumnos.dni` y de `usuarios.dni`, `nombres` y `apellidos`, y `cambios_datos_alumno` (INSERT de la tabla y SELECT solo de `id`, `academia_id`, `auditoria_id`, `alumno_id` y `creado_en`). No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -398,6 +399,18 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'aperturas_inscripcion|abre_el|UPDATE',
       'aperturas_inscripcion|actualizado_por|UPDATE',
       'aperturas_inscripcion|actualizado_en|UPDATE',
+      // Historia 042, criterio 1: el DNI de un alumno y el DNI, los nombres y los apellidos de su cuenta.
+      'alumnos|dni|UPDATE',
+      'usuarios|dni|UPDATE',
+      'usuarios|nombres|UPDATE',
+      'usuarios|apellidos|UPDATE',
+      // Historia 042, criterio 2: `cambios_datos_alumno` (INSERT, y SELECT solo de las columnas sin valores).
+      'cambios_datos_alumno|*|INSERT',
+      'cambios_datos_alumno|id|SELECT',
+      'cambios_datos_alumno|academia_id|SELECT',
+      'cambios_datos_alumno|auditoria_id|SELECT',
+      'cambios_datos_alumno|alumno_id|SELECT',
+      'cambios_datos_alumno|creado_en|SELECT',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });
