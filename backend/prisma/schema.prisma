@@ -98,6 +98,7 @@ model Academia {
   logo                    LogoAcademia?
   qrYape                  QrYapeAcademia?
   aperturasInscripcion    AperturaInscripcion[]
+  cambiosDatosAlumno      CambioDatosAlumno[]
 
   @@map("academias")
 }
@@ -134,6 +135,7 @@ model Auditoria {
   ip           String?   @db.Inet
 
   academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cambios  CambioDatosAlumno[]
 
   @@unique([academiaId, id])
   @@index([academiaId, fechaHora(sort: Desc)])
@@ -428,6 +430,7 @@ model Alumno {
   multimedia             Multimedia[]
   clasesParticulares     ClaseParticular[]
   clasesRecuperables     ClaseRecuperable[]
+  cambiosDeDatos         CambioDatosAlumno[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -1410,4 +1413,26 @@ model AperturaInscripcion {
   @@unique([academiaId, id])
   @@unique([academiaId, anio, mes])
   @@map("aperturas_inscripcion")
+}
+
+/// Historial de la edición de los datos del alumno (042, criterio 2): el valor anterior y el nuevo de cada campo que cambió, unido a su entrada de auditoría.
+/// El rol de la API la escribe y NO puede leer `valores_antes` ni `valores_despues` (datos de salud y de menores, Ley 29733): nunca se usa este delegado
+/// (`findMany` o `create` sin `select` leerían los valores y fallan con 42501), sino un `INSERT` sin `RETURNING`.
+model CambioDatosAlumno {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String   @map("academia_id") @db.Uuid
+  auditoriaId    String   @map("auditoria_id") @db.Uuid
+  alumnoId       String   @map("alumno_id") @db.Uuid
+  valoresAntes   Json     @map("valores_antes")
+  valoresDespues Json     @map("valores_despues")
+  creadoEn       DateTime @map("creado_en") @db.Timestamptz(3)
+
+  academia  Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno    Alumno    @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  auditoria Auditoria @relation(fields: [academiaId, auditoriaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, auditoriaId])
+  @@index([academiaId, alumnoId, creadoEn])
+  @@map("cambios_datos_alumno")
 }

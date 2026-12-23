@@ -10,6 +10,7 @@ import { hashearClave } from '../../infraestructura/seguridad';
 import { AuditoriaService } from '../auditoria';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { estaBloqueado } from '../academias/dominio/bloqueo';
+import { bloquearDnis } from '../inscripciones/bloqueo-dni';
 import {
   type ActorDeRestablecimiento,
   evaluarAlcanceDeRestablecimiento,
@@ -170,8 +171,7 @@ export class UsuariosService {
    */
   private async comprobarQueNoEsDeUnAlumno(tx: TransaccionAcademia, dni: string): Promise<void> {
     const ahora = this.reloj.ahora();
-    await tx.cliente.$executeRaw`
-      SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-dni:${tx.academiaId}:${dni}`}::text, 0))`;
+    await bloquearDnis(tx, [dni]);
     const filas = await tx.cliente.$queryRaw<{ estado: string; activa: boolean }[]>`
       SELECT a.estado::text AS estado,
              EXISTS (SELECT 1
@@ -184,6 +184,25 @@ export class UsuariosService {
        WHERE a.academia_id = ${tx.academiaId}::uuid AND a.dni = ${dni}`;
     const alumno = filas[0];
     if (alumno && (alumno.estado !== 'CLIENTE' || alumno.activa)) throw dniEnUso();
+  }
+
+  /**
+   * El DNI y el nombre de la cuenta de un alumno (042, criterios 12 a 15): el único `UPDATE` de esas columnas. Con un DNI nuevo sube
+   * `version_token` (sus sesiones dejan de valer) y, si `exigirCambioDeClave` (la contraseña que eligió es el DNI nuevo), deberá cambiarla al
+   * entrar. No toca la contraseña, el estado, los intentos fallidos ni el bloqueo. Quien llama tiene la fila bloqueada y audita.
+   */
+  async identidadDelAlumno(
+    tx: TransaccionAcademia,
+    cuentaId: string,
+    datos: { dni: string; nombres: string; apellidos: string; exigirCambioDeClave: boolean; ahora: Date },
+  ): Promise<void> {
+    await tx.cliente.$executeRaw`
+      UPDATE usuarios
+         SET version_token = version_token + CASE WHEN dni = ${datos.dni} THEN 0 ELSE 1 END,
+             dni = ${datos.dni}, nombres = ${datos.nombres}, apellidos = ${datos.apellidos},
+             debe_cambiar_clave = debe_cambiar_clave OR ${datos.exigirCambioDeClave}::boolean,
+             actualizado_en = ${datos.ahora}::timestamptz
+       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${cuentaId}::uuid`;
   }
 
   /** El personal de la academia (administradores, secretarias y entrenadores; también los inactivos), por apellidos y nombres. */
