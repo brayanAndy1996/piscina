@@ -1,4 +1,5 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo). No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -85,10 +86,10 @@ describe('criterio 4: el aforo en crearClasesLoteSchema', () => {
     }
   });
 
-  it('criterio 4: el aforo se acepta con uno y con siete días en el lote', async () => {
+  it('criterio 4: el aforo se acepta con uno y con seis días en el lote', async () => {
     const { crearClasesLoteSchema } = await cargarLote();
 
-    for (const diasSemana of [[4], [1, 2, 3, 4, 5, 6, 7]]) {
+    for (const diasSemana of [[4], [1, 2, 3, 4, 5, 6]]) {
       for (const aforo of [20, 50]) {
         const resultado = crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, diasSemana, aforo });
         expect(resultado.success, `${diasSemana.length} días, aforo ${aforo}`).toBe(true);
@@ -116,10 +117,10 @@ describe('criterio 4: el aforo en crearClasesLoteSchema', () => {
     expect(camposConError(resultado)).toContain('aforo');
   });
 
-  it('criterio 4: el aforo inválido se rechaza aunque los demás campos del lote sean válidos, con siete días también', async () => {
+  it('criterio 4: el aforo inválido se rechaza aunque los demás campos del lote sean válidos, con seis días también', async () => {
     const { crearClasesLoteSchema } = await cargarLote();
 
-    for (const diasSemana of [[1], [1, 2, 3, 4, 5, 6, 7]]) {
+    for (const diasSemana of [[1], [1, 2, 3, 4, 5, 6]]) {
       const resultado = crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, diasSemana, aforo: 51 });
 
       expect(resultado.success).toBe(false);

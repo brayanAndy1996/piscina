@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): las franjas van de 06:00 a 21:00 (antes de 08:00 a 20:00) y la lista de tablas nombra `matricula_horarios` (P4). No se quitó ninguna otra comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -64,7 +65,7 @@ describe('registrar un cierre (criterios 7 y 10)', () => {
       'asistencias',
       'inasistencias',
       'matriculas',
-      'matricula_clases',
+      'matricula_horarios',
       'clases_particulares',
       'clases',
     ]) {
@@ -185,13 +186,13 @@ describe('registrar un cierre (criterios 7 y 10)', () => {
       ['una hora que no es HH:MM (8:00)', { horaInicio: '8:00' }, ['horaInicio']],
       ['una hora con segundos (18:00:00)', { horaInicio: '18:00:00' }, ['horaInicio']],
       [
-        'una franja de 07:00 a 09:00',
-        { horaInicio: '07:00', horaFin: '09:00' },
+        'una franja de 05:00 a 07:00',
+        { horaInicio: '05:00', horaFin: '07:00' },
         ['horaInicio', 'horaFin', 'todoElDia'],
       ],
       [
-        'una franja de 19:00 a 21:00',
-        { horaInicio: '19:00', horaFin: '21:00' },
+        'una franja de 20:00 a 22:00',
+        { horaInicio: '20:00', horaFin: '22:00' },
         ['horaInicio', 'horaFin', 'todoElDia'],
       ],
       [

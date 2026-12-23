@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): las particulares van de 06:00 a 21:00 (antes de 08:00 a 20:00).
 import { afterEach, describe, expect, it } from 'vitest';
 import { horaFinDe, horarioPermitido, instantesDeLaClase, motivoDeHorarioNoPermitido, sumarDias } from './horario';
 
@@ -10,8 +11,11 @@ afterEach(() => {
 
 describe('el horario permitido de una clase particular (criterio 1, DR-4)', () => {
   it.each([
+    ['06:00', 30],
     ['08:00', 30],
     ['08:15', 45],
+    ['20:00', 60],
+    ['20:30', 30],
     ['19:00', 60],
     ['19:30', 30],
     ['18:00', 120],
@@ -20,15 +24,15 @@ describe('el horario permitido de una clase particular (criterio 1, DR-4)', () =
   });
 
   it.each([
-    ['07:45', 60],
+    ['05:45', 60],
     ['10:10', 60],
     ['10:00:30', 60],
     ['9:00', 60],
     ['25:00', 60],
-    ['19:15', 60],
-    ['19:30', 60],
-    ['18:15', 120],
-    ['20:00', 30],
+    ['20:15', 60],
+    ['20:30', 60],
+    ['19:15', 120],
+    ['21:00', 30],
     ['23:45', 30],
     ['10:00', 15],
     ['10:00', 135],

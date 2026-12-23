@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3): no hay particulares en domingo (el 20/12 pasa al 19/12). No cambia ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -14,8 +15,11 @@ import {
   sembrarClase,
   sembrarClasesEnMasa,
 } from '../../utilidades/escenario-clases-particulares';
+import { enLima } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
+import { cookiesDePagos } from '../../utilidades/escenario-pagos';
 
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3): no hay particulares en domingo; los bordes de los rangos se mueven a días con clases. No cambia lo que se comprueba.
 // Spec 016, criterio 16 (prueba obligatoria, no protegida): `GET /api/clases-particulares?desde=&hasta=&estado=` y DT-43: el rango por omisión (hoy − 31 a hoy + 92), un solo extremo (el otro se calcula con 123 días de ancho),
 // `desde ≤ hasta` y como mucho 366 días de diferencia contados en días y no como texto (F-1: años de cuatro cifras como 9999), el filtro por estado, el orden, los parámetros repetidos, con corchetes o desconocidos (400) y que
 // no escribe ni audita. Con el reloj en `AHORA_007` (11/11/2026), el rango por omisión es 2026-10-11 a 2027-02-11.
@@ -55,14 +59,18 @@ describe('la lista de clases particulares del administrador (criterio 16, DT-43)
 
   describe('el rango por omisión', () => {
     it('es de hoy − 31 días a hoy + 92 días, con los dos extremos incluidos', async () => {
+      // 038a: no hay particulares en domingo; desde el jueves 12/11 los dos extremos (12/10 y 12/02) caen en días con clases.
+      const ahora = enLima('2026-11-12', '10:00');
+      ctx.reloj.fijar(ahora);
+      esc.cookies.admin = cookiesDePagos(esc.e, ahora).admin;
       const antes = await sembrarClase(esc, { fecha: '2026-10-10' });
-      const primera = await sembrarClase(esc, { fecha: '2026-10-11' });
-      const ultima = await sembrarClase(esc, { fecha: '2027-02-11' });
-      const despues = await sembrarClase(esc, { fecha: '2027-02-12' });
+      const primera = await sembrarClase(esc, { fecha: '2026-10-12' });
+      const ultima = await sembrarClase(esc, { fecha: '2027-02-12' });
+      const despues = await sembrarClase(esc, { fecha: '2027-02-13' });
 
       const resultado = await lista();
 
-      expect([resultado.desde, resultado.hasta]).toEqual(['2026-10-11', '2027-02-11']);
+      expect([resultado.desde, resultado.hasta]).toEqual(['2026-10-12', '2027-02-12']);
       expect(ids(resultado)).toEqual([primera.id, ultima.id]);
       expect(ids(resultado)).not.toContain(antes.id);
       expect(ids(resultado)).not.toContain(despues.id);
@@ -85,13 +93,14 @@ describe('la lista de clases particulares del administrador (criterio 16, DT-43)
 
   describe('un solo extremo (DT-43)', () => {
     it('solo `desde`: el `hasta` es desde + 123 días', async () => {
-      const dentro = await sembrarClase(esc, { fecha: '2027-04-03' });
-      const fuera = await sembrarClase(esc, { fecha: '2027-04-04' });
-      const antes = await sembrarClase(esc, { fecha: '2026-11-30' });
+      // 038a: con `desde` el lunes 30/11, el `hasta` es el viernes 02/04 y ningún borde cae en domingo.
+      const dentro = await sembrarClase(esc, { fecha: '2027-04-02' });
+      const fuera = await sembrarClase(esc, { fecha: '2027-04-03' });
+      const antes = await sembrarClase(esc, { fecha: '2026-11-28' });
 
-      const resultado = await lista('?desde=2026-12-01');
+      const resultado = await lista('?desde=2026-11-30');
 
-      expect([resultado.desde, resultado.hasta]).toEqual(['2026-12-01', '2027-04-03']);
+      expect([resultado.desde, resultado.hasta]).toEqual(['2026-11-30', '2027-04-02']);
       expect(ids(resultado)).toEqual([dentro.id]);
       expect(ids(resultado)).not.toContain(fuera.id);
       expect(ids(resultado)).not.toContain(antes.id);
@@ -280,7 +289,7 @@ describe('la lista de clases particulares del administrador (criterio 16, DT-43)
   describe('es una lectura', () => {
     it('no escribe, no cambia ninguna fila y no audita, con o sin filtros', async () => {
       await sembrarClase(esc, { estado: 'AUTORIZADA' });
-      await sembrarClase(esc, { estado: 'CREADA', fecha: '2026-12-20' });
+      await sembrarClase(esc, { estado: 'CREADA', fecha: '2026-12-19' });
       const instantanea = await instantaneaCompleta(ctx, esc);
       const auditoriaAntes = await leerAuditoriaDeAcademia(esc.e.A.id);
 

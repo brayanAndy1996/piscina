@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
@@ -107,7 +108,7 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
         vecesPorSemana: 1,
         clasesPorMes: 4,
         precio: '150.00',
-        diasPermitidos: [1, 2, 3, 4, 5, 6, 7],
+        diasPermitidos: [1, 2, 3, 4, 5, 6],
         franjasPermitidas: ['19:00'],
         nivelesAplicables: ['BASICO'],
         vigenciaInicio: `${siguiente}-01`,

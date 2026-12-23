@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): un plan tiene de 1 a 6 veces por semana, de lunes a sábado, y franjas de 06:00 a 20:00.
 import { describe, expect, it } from 'vitest';
 import { actualizarPlanSchema, crearPlanSchema, planSchema, vigenciaInvertida } from './planes';
 
@@ -40,6 +41,7 @@ describe('crearPlanSchema (spec 004, criterios 8 y 9)', () => {
     ['nombre con controles', { nombre: 'Plan\u0000X' }, 'nombre'],
     ['nombre con menos de 3 visibles', { nombre: ' a b ' }, 'nombre'],
     ['vecesPorSemana 0', { vecesPorSemana: 0 }, 'vecesPorSemana'],
+    ['vecesPorSemana 7', { vecesPorSemana: 7 }, 'vecesPorSemana'],
     ['vecesPorSemana 8', { vecesPorSemana: 8 }, 'vecesPorSemana'],
     ['vecesPorSemana decimal', { vecesPorSemana: 2.5 }, 'vecesPorSemana'],
     ['clasesPorMes 32', { clasesPorMes: 32 }, 'clasesPorMes'],
@@ -48,11 +50,14 @@ describe('crearPlanSchema (spec 004, criterios 8 y 9)', () => {
     ['duracionMinutos null', { duracionMinutos: null }, 'duracionMinutos'],
     ['diasPermitidos vacío', { diasPermitidos: [] }, 'diasPermitidos'],
     ['diasPermitidos repetidos', { diasPermitidos: [1, 1, 3] }, 'diasPermitidos'],
+    ['diasPermitidos con el domingo', { diasPermitidos: [1, 3, 7] }, 'diasPermitidos.2'],
     ['diasPermitidos fuera de rango', { diasPermitidos: [1, 3, 8] }, 'diasPermitidos.2'],
     ['menos días que veces por semana', { diasPermitidos: [1, 3] }, 'diasPermitidos'],
     ['franjasPermitidas vacía', { franjasPermitidas: [] }, 'franjasPermitidas'],
     ['franjasPermitidas repetidas', { franjasPermitidas: ['08:00', '08:00'] }, 'franjasPermitidas'],
     ['franja que no es un bloque', { franjasPermitidas: ['08:30'] }, 'franjasPermitidas.0'],
+    ['franja de las 05:00', { franjasPermitidas: ['05:00'] }, 'franjasPermitidas.0'],
+    ['franja de las 21:00', { franjasPermitidas: ['21:00'] }, 'franjasPermitidas.0'],
     ['nivelesAplicables vacío', { nivelesAplicables: [] }, 'nivelesAplicables'],
     ['nivelesAplicables repetidos', { nivelesAplicables: ['BASICO', 'BASICO'] }, 'nivelesAplicables'],
     ['nivel desconocido', { nivelesAplicables: ['EXPERTO'] }, 'nivelesAplicables.0'],
@@ -68,15 +73,21 @@ describe('crearPlanSchema (spec 004, criterios 8 y 9)', () => {
     if (campo !== '') expect(campos(resultado)).toContain(campo);
   });
 
-  it('una vigencia de un solo día es válida y 7 veces por semana exige los 7 días', () => {
+  it('una vigencia de un solo día es válida y 6 veces por semana exige los 6 días', () => {
     expect(
       crearPlanSchema.safeParse({ ...PLAN, vigenciaInicio: '2026-03-01', vigenciaFin: '2026-03-01' }).success,
     ).toBe(true);
-    expect(crearPlanSchema.safeParse({ ...PLAN, vecesPorSemana: 7, diasPermitidos: [1, 2, 3, 4, 5, 6] }).success).toBe(
+    expect(crearPlanSchema.safeParse({ ...PLAN, vecesPorSemana: 6, diasPermitidos: [1, 2, 3, 4, 5] }).success).toBe(
       false,
     );
+    expect(crearPlanSchema.safeParse({ ...PLAN, vecesPorSemana: 6, diasPermitidos: [1, 2, 3, 4, 5, 6] }).success).toBe(
+      true,
+    );
     expect(
-      crearPlanSchema.safeParse({ ...PLAN, vecesPorSemana: 7, diasPermitidos: [1, 2, 3, 4, 5, 6, 7] }).success,
+      crearPlanSchema.safeParse({
+        ...PLAN,
+        franjasPermitidas: ['06:00', '20:00'],
+      }).success,
     ).toBe(true);
   });
 
