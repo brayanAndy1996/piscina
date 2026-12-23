@@ -69,17 +69,18 @@ export class CuposPorHoraService {
       const cambios = pedidos.filter((fila) => (actuales.get(fila.horaInicio) ?? null) !== fila.cupo);
       if (cambios.length === 0) return this.armar(tx, ahora);
 
-      // Solo pide confirmación bajar el cupo o cerrar una hora por debajo de sus inscritos (criterio 19): subirlo, aunque siga por debajo, no quita nada.
+      // Pide confirmación dejar menos cupo que inscritos al bajarlo, al cerrar la hora o al abrir una cerrada (criterio 19). Subir un cupo abierto, aunque siga por debajo, no quita nada.
+      // Aquí solo llegan las horas que cambian: enviar el mismo valor no pide nada.
       const inscritos = await contarInscritosPorHora(
         tx,
         cambios.map((fila) => fila.horaInicio),
         ahora,
       );
-      const menores = cambios.filter(
-        (fila) =>
-          (fila.cupo ?? 0) < (actuales.get(fila.horaInicio) ?? 0) &&
-          (fila.cupo ?? 0) < (inscritos.get(fila.horaInicio) ?? 0),
-      );
+      const menores = cambios.filter((fila) => {
+        const actual = actuales.get(fila.horaInicio) ?? null;
+        const nuevo = fila.cupo ?? 0;
+        return (actual === null || nuevo < actual) && nuevo < (inscritos.get(fila.horaInicio) ?? 0);
+      });
       if (menores.length > 0 && datos.confirmarCupoMenor !== true) {
         throw cupoMenorQueInscritos(
           menores.map(({ horaInicio }) => ({ horaInicio, inscritos: inscritos.get(horaInicio) ?? 0 })),
