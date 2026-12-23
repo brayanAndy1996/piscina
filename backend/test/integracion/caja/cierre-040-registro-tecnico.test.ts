@@ -106,7 +106,7 @@ describe('el registro técnico del cierre no lleva el nombre de quien recibió (
     ['un nombre de más de 120 caracteres', { recibidoPor: `${NOMBRE} ${'z'.repeat(120)}` }, 400],
     ['un nombre con un salto de línea', { recibidoPor: `Zenobia\nQuillahuaman` }, 400],
     ['otro campo inválido', { declaradoYape: '-1' }, 400],
-    ['un campo de más', { montoDeclarado: '100.00' }, 400],
+    ['un campo de más', { resultado: 'CUADRA' }, 400],
     ['una diferencia sin observación', { declaradoYape: '80' }, 400],
     ['el último movimiento visto viejo', { ultimoMovimientoVisto: 0 }, 409],
   ] as const)('criterio 14: con %s no deja el nombre en el registro', async (_nombre, sobre, status) => {

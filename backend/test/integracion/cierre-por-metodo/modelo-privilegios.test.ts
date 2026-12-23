@@ -10,6 +10,7 @@ import {
   filaCierreValida,
   insertarFilaCaja,
   leerCierres,
+  RECIBIDO_POR_SEMBRADO,
 } from '../../utilidades/caja';
 
 // Criterio 3 (crítico, D-23, D-39 punto 3): las políticas de `cierres_caja`, la llave compuesta y los índices no cambian (siguen probándose en
@@ -82,7 +83,7 @@ describe('criterio 3: RLS y privilegios de las columnas nuevas de cierres_caja',
     const deB = await ejecutarComo('app', sql, [cierreId], { academiaId: e.B.id });
     const sinContexto = await ejecutarComo('app', sql, [cierreId]);
 
-    expect(deA.rows).toEqual([{ recibido_por: 'Rosa Alvarez', declarado_yape: '88.00', billete_100: 1 }]);
+    expect(deA.rows).toEqual([{ recibido_por: RECIBIDO_POR_SEMBRADO, declarado_yape: '88.00', billete_100: 1 }]);
     expect(deB.rows).toEqual([]);
     expect(sinContexto.rows).toEqual([]);
   });
