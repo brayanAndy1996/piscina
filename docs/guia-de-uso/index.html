@@ -1149,7 +1149,7 @@ npm ci</code></pre>
   <p>El navegador guarda una sola sesión. Si en otra pestaña ingresas con otra persona u otra academia, al volver a la primera pestaña el sistema te lleva al panel y muestra un aviso amarillo: «Tu sesión cambió: ahora estás como Lucía Quispe en Delfines.» Haz clic en <kbd>Entendido</kbd> para cerrarlo. Lo que ibas a hacer no se envía, para no mezclar personas.</p>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «DNI o contraseña incorrectos.»?</summary><div><p>Revisa que el DNI esté bien escrito y la contraseña también (mayúsculas incluidas). Si ya cambiaste tu contraseña, tu DNI ya no sirve como contraseña.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «DNI o contraseña incorrectos.»?</summary><div><p>Revisa que el DNI esté bien escrito y la contraseña también (mayúsculas incluidas). Si ya cambiaste tu contraseña, tu DNI ya no sirve como contraseña. Si la academia cambió tu DNI, entra con el nuevo: tu contraseña no cambia (si nunca la cambiaste, sigue siendo tu DNI anterior).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Revisa el DNI (8 dígitos) y la contraseña.»?</summary><div><p>El DNI debe tener exactamente 8 dígitos, sin puntos ni letras. La pantalla también avisa «El DNI debe tener exactamente 8 dígitos.» y «La contraseña es obligatoria.» si dejas un campo vacío.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Hiciste demasiados intentos. Espera un minuto.»?</summary><div><p>Es un límite por conexión: se intentó ingresar muchas veces en poco tiempo desde el mismo lugar. Espera un minuto y vuelve a probar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tu cuenta está desactivada. Consulta en recepción.»?</summary><div><p>El administrador desactivó tu cuenta. Solo él puede reactivarla (<a href="#usuarios">ver Usuarios</a>).</p></div></details>
@@ -1205,6 +1205,7 @@ npm ci</code></pre>
     <tr><td>Habilitar clases recuperables</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Días de cierre (<a href="#dias-cierre">Días de cierre</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver la ficha de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo sus alumnos)</td><td class="no">—</td></tr>
+    <tr><td>Corregir los datos de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver el carnet (<a href="#carnet">Carnet</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="no">—</td><td class="si">✔ (solo el propio)</td></tr>
     <tr><td>Evaluar el rendimiento (<a href="#evaluaciones">Evaluaciones</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo sus alumnos)</td><td class="no">—</td></tr>
     <tr><td>Subir fotos y videos (<a href="#multimedia">Multimedia</a>)</td><td class="si">✔</td><td class="no">—</td><td class="si">✔ (solo sus alumnos)</td><td class="no">—</td></tr>
@@ -1277,7 +1278,7 @@ npm ci</code></pre>
     <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
     <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, buscar una solicitud por código, DNI o nombre, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
-    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar (también por clase), ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
+    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar (también por clase), ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha, donde el administrador y la secretaria corrigen sus datos.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
     <tr><td>Clases particulares</td><td>El administrador programa, autoriza, reprograma y cancela; recepción cobra las autorizadas.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#clases-particulares">Clases particulares</a></td></tr>
     <tr><td>Días de cierre</td><td>Registrar feriados y cierres por mantenimiento, ver qué clases y alumnos afectan y anularlos antes de que empiecen.</td><td><span class="rol admin">Administrador</span></td><td><a href="#dias-cierre">Días de cierre</a></td></tr>
@@ -1671,7 +1672,7 @@ npm ci</code></pre>
   <p>Es la forma más rápida cuando una persona (por ejemplo, un alumno) llega al mostrador y dice que olvidó su clave. Sirve a la secretaria y al administrador.</p>
   <ol class="pasos">
     <li>Elige <kbd>Restablecer contraseña</kbd> (<span class="ruta">Menú → Restablecer contraseña</span>).</li>
-    <li>Escribe el <strong>DNI de la persona</strong> y haz clic en <kbd>Buscar</kbd>.</li>
+    <li>Escribe el <strong>DNI de la persona</strong> y haz clic en <kbd>Buscar</kbd>. Si el alumno cambió su DNI hace poco, usa el <strong>DNI nuevo</strong>: con el anterior no aparece (ver «Cuando cambia el DNI», en Alumnos y ficha).</li>
     <li>Aparece la persona encontrada, con su estado (Activo, Inactivo o Bloqueado), su DNI y su rol.</li>
     <li>Haz clic en <kbd>Restablecer contraseña</kbd> y confirma en la ventana.</li>
     <li>Sale el mensaje verde: «Listo. La contraseña de … ahora es su DNI y tendrá que cambiarla al entrar.» La pantalla queda lista para buscar a otra persona.</li>
@@ -1714,7 +1715,7 @@ npm ci</code></pre>
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Ya existe una cuenta con ese DNI en esta academia.»?</summary><div><p>Esa persona ya tiene cuenta. Búscala en la lista de usuarios. Si está inactiva, usa <kbd>Reactivar</kbd> en vez de crearla otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El DNI debe tener exactamente 8 dígitos.»?</summary><div><p>Escribe solo los 8 números del DNI, sin puntos ni letras. Si el DNI empieza con cero, escríbelo también (por ejemplo <code>01234567</code>).</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos una cuenta con ese DNI que puedas restablecer. Revisa el número»?</summary><div><p>Hay tres posibilidades: el DNI está mal escrito, la persona no tiene cuenta en tu academia, o eres secretaria y la cuenta no es de un alumno («la secretaria solo restablece contraseñas de alumnos»). En ese último caso pide ayuda al administrador.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No encontramos una cuenta con ese DNI que puedas restablecer. Revisa el número»?</summary><div><p>Puede ser que el DNI esté mal escrito, que la persona no tenga cuenta en tu academia, que el alumno haya cambiado su DNI (busca con el nuevo) o que seas secretaria y la cuenta no sea de un alumno («la secretaria solo restablece contraseñas de alumnos»). En ese último caso pide ayuda al administrador.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No puedes hacer esto con tu propia cuenta.»?</summary><div><p>No puedes desactivar ni restablecer tu propia cuenta. Pide a otro administrador, o usa <kbd>Cambiar contraseña</kbd> en el inicio. Si estás en la búsqueda, el sistema te dice: «Esta es tu propia cuenta. Para cambiar tu contraseña usa «Cambiar contraseña» en el inicio.»</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La cuenta ya estaba desactivada.» o «La cuenta ya estaba activa.»?</summary><div><p>Otra persona hizo el cambio justo antes que tú. Cierra la ventana y mira la lista: ya muestra el estado actual.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La cuenta ya no existe o no tienes permiso sobre ella.»?</summary><div><p>La cuenta cambió o ya no está disponible para ti. Actualiza la lista y vuelve a intentar. Si sigue igual, avisa al administrador.</p></div></details>
@@ -3548,7 +3549,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="alumnos">
   <h2><span class="icono">🧑‍🎓</span> Alumnos y ficha</h2>
-  <p class="resumen">Aquí ves la lista de todos los alumnos de la academia, por apellidos, y también quiénes están en cada clase. Buscas por DNI o por nombre, filtras, actúas sobre cada alumno con su menú <kbd>Acciones</kbd> y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
+  <p class="resumen">Aquí ves la lista de todos los alumnos de la academia, por apellidos, y también quiénes están en cada clase. Buscas por DNI o por nombre, filtras, actúas sobre cada alumno con su menú <kbd>Acciones</kbd> y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Desde la ficha, el administrador y la secretaria corrigen esos datos. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol entrenador">Entrenador: solo la ficha de sus alumnos, desde <a href="#entrenador">su propio panel</a></span></div>
 
   <h3>Ver la lista y buscar a un alumno</h3>
@@ -3652,7 +3653,7 @@ npm ci</code></pre>
     <table class="tabla">
       <tr><th>Parte de la página</th><th>Qué contiene</th><th>Administrador</th><th>Secretaria</th></tr>
       <tr><td>Carnet</td><td>Foto, nombre, DNI, nivel, estado, plan, horario, vigencia y QR. Ver <a href="#carnet">Carnet digital</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
-      <tr><td>Ficha</td><td>Datos médicos, datos personales y apoderado (solo lectura).</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Ficha</td><td>Datos médicos, datos personales y apoderado. El administrador y la secretaria los corrigen con <kbd>Editar datos</kbd> (ver <a href="#corregir-datos">Corregir los datos de un alumno</a>).</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Progreso</td><td>Nivel y evaluaciones. Ver <a href="#evaluaciones">Evaluaciones</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Uso de imagen</td><td>Autorización para usar fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Fotos</td><td>Galería de fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="no">—</td></tr>
@@ -3663,7 +3664,7 @@ npm ci</code></pre>
   </div>
 
   <h3>Leer la ficha del alumno</h3>
-  <p>La sección <kbd>Ficha</kbd> es solo para leer: no tiene botones para editar. Si un dato está mal, corrígelo según lo que te indique el administrador. Si un dato no existe, la pantalla dice «Sin datos registrados».</p>
+  <p>La sección <kbd>Ficha</kbd> muestra los datos del alumno. Si un dato está mal, el administrador o la secretaria lo corrigen con <kbd>Editar datos</kbd> (ver <a href="#corregir-datos">Corregir los datos de un alumno</a>). Si un dato no existe, la pantalla dice «Sin datos registrados».</p>
   <ol class="pasos">
     <li>Abre al alumno desde la lista: pulsa su nombre o elige <kbd>Acciones → Ficha</kbd>.</li>
     <li>Baja hasta la sección <kbd>Ficha</kbd>. Primero aparece el recuadro amarillo <kbd>Datos médicos</kbd>.</li>
@@ -3684,7 +3685,7 @@ npm ci</code></pre>
         <tr><td>Grado de estudios · Nivel · Estado</td><td>5.° de primaria · Básico · Activo</td></tr>
       </table>
     </div>
-    <figcaption>Los datos médicos van primero y bien visibles para que nadie se los pierda. Todo es solo lectura. Los datos de ejemplo son inventados.</figcaption>
+    <figcaption>Los datos médicos van primero y bien visibles para que nadie se los pierda. Esta vista es solo para leer: para corregir un dato, usa <kbd>Editar datos</kbd>. Los datos de ejemplo son inventados.</figcaption>
   </figure>
   <div class="tabla-envoltura">
     <table class="tabla">
@@ -3696,6 +3697,55 @@ npm ci</code></pre>
   </div>
   <div class="atencion"><p>Si en <kbd>Datos médicos</kbd> ves «Sin ficha médica registrada. Avisa a recepción.», el alumno no tiene ficha médica. Avisa en recepción para que la completen antes de que entre a la piscina.</p></div>
   <div class="regla"><p>Los datos médicos y los de los menores de edad son datos sensibles (Ley 29733). Por eso solo los ven el personal que los necesita para cuidar al alumno. Úsalos únicamente para eso: no los copies ni los compartas.</p></div>
+
+  <h3 id="corregir-datos">Corregir los datos de un alumno</h3>
+  <p>El administrador y la secretaria corrigen los datos personales, la ficha médica y el apoderado de un alumno desde su ficha, sin pedir ayuda técnica. El alumno, su apoderado y el entrenador no pueden cambiar estos datos.</p>
+  <ol class="pasos">
+    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> y baja a la sección <kbd>Ficha</kbd>.</li>
+    <li>Pulsa <kbd>Editar datos</kbd>, arriba a la derecha de la sección. Se abre la página <kbd>Editar datos</kbd> con los bloques <kbd>Datos personales</kbd> y <kbd>Ficha médica</kbd>, y con <kbd>Apoderado</kbd> si el alumno es menor de edad o ya tiene uno.</li>
+    <li>Cambia lo que haga falta. Si borras un dato opcional, se quita de la ficha, que vuelve a decir «Sin datos registrados».</li>
+    <li>Pulsa <kbd>Guardar cambios</kbd>. Vuelves a la ficha con el aviso «Se guardaron los cambios.» y los datos nuevos.</li>
+  </ol>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <tr><th>Bloque</th><th>Qué puedes cambiar</th></tr>
+      <tr><td>Datos personales</td><td>DNI, nombres, apellidos, fecha de nacimiento, celular, correo (opcional), dirección (opcional) y grado de estudios (opcional).</td></tr>
+      <tr><td>Ficha médica</td><td>Tipo de sangre, enfermedades, alergias, medicamentos y seguro de salud (todos opcionales), y el contacto de emergencia: nombre y celular, obligatorio si el alumno es menor.</td></tr>
+      <tr><td>Apoderado</td><td>Nombres, apellidos, DNI, celular, parentesco y correo (opcional). Ver «Cuando el alumno es menor de edad», más abajo.</td></tr>
+    </table>
+  </div>
+  <p>Un alumno inactivo también se puede corregir, pero sigue inactivo: corregir sus datos no lo reactiva.</p>
+  <div class="regla"><p>Esta página no cambia el nivel, el estado, la foto, el QR, las matrículas, los pagos ni la asistencia: cada cosa tiene su lugar en <a href="#evaluaciones">Evaluaciones</a>, <a href="#multimedia">Multimedia</a>, <a href="#carnet">Carnet digital</a> y <a href="#mensualidades">Mensualidades</a>. Los datos anteriores no se ven en ninguna pantalla: la auditoría dice qué campo cambió, quién y cuándo, pero no el valor.</p></div>
+
+  <h3 id="cambiar-dni">Cuando cambia el DNI</h3>
+  <p>El DNI es el usuario con el que el alumno entra a la plataforma. Al cambiarlo en <kbd>Editar datos</kbd> y pulsar <kbd>Guardar cambios</kbd>, aparece la ventana <kbd>Cambiar el DNI</kbd>: «Su usuario de ingreso pasará a ser …. Se cerrarán sus sesiones y su contraseña no cambia.». Pulsa <kbd>Cambiar el DNI</kbd> para confirmar. Si el alumno todavía no tiene cuenta, esa ventana no aparece y solo cambia el DNI de su ficha. Si tiene cuenta, esto pasa después:</p>
+  <ul>
+    <li><strong>Usuario nuevo.</strong> Desde ese momento entra con el DNI nuevo. Con el anterior ya no entra.</li>
+    <li><strong>Sesiones cerradas.</strong> Si el alumno (o su apoderado, que usa la misma cuenta) tenía la sesión abierta, se cierra: su próxima acción lo lleva al ingreso.</li>
+    <li><strong>La misma contraseña.</strong> La contraseña no cambia. Si el alumno ya eligió la suya, sigue igual. Si nunca cambió la contraseña inicial, sigue siendo su DNI anterior, y el sistema le pedirá cambiarla al entrar. Si la contraseña que ya eligió es igual al DNI nuevo, también se la pedirá.</li>
+    <li><strong>Avisar a la familia.</strong> El sistema no avisa a nadie, ni por correo ni por WhatsApp. Avísale tú al alumno o a su apoderado que ahora entra con el DNI nuevo: la ficha lo recuerda con «Avísale que ahora entra con …».</li>
+    <li><strong>Restablecer la contraseña.</strong> Si el alumno todavía tiene su contraseña inicial y quieres que sea el DNI nuevo, pulsa <kbd>Restablecer contraseña</kbd> en el aviso que aparece en la ficha justo después de guardar. Después, la contraseña es el DNI nuevo y el sistema le pide cambiarla al entrar. Si ya cambió su contraseña, no hace falta. Restablecerla también desbloquea la cuenta si estaba bloqueada; cambiar el DNI no la desbloquea.</li>
+    <li><strong>El QR sigue igual.</strong> El QR del carnet no cambia y sigue marcando la asistencia. Pero el carnet impreso muestra el DNI anterior: si lo tiene impreso, descárgalo de nuevo con <kbd>Descargar PDF</kbd> y entrégaselo.</li>
+  </ul>
+  <p>Solo el administrador y la secretaria cambian el DNI de un alumno. Si el DNI nuevo ya es de otra persona de la academia, la página no guarda nada y lo dice debajo del campo DNI (ver las preguntas frecuentes de esta sección).</p>
+
+  <h3 id="menores-datos">Cuando el alumno es menor de edad</h3>
+  <p>La página decide con la fecha de hoy, en hora de Lima. Si el alumno tiene menos de 18 años:</p>
+  <ul>
+    <li>Aparece el bloque <kbd>Apoderado</kbd> con el aviso «Es menor de 18 años: los datos de su padre, madre o apoderado son obligatorios.». Hay que escribir sus nombres, apellidos, DNI, celular y parentesco. El correo es opcional.</li>
+    <li>El contacto de emergencia es obligatorio. Escribe otra persona, o marca <kbd>Es el apoderado</kbd> para usar los datos del apoderado.</li>
+    <li>El DNI del apoderado no puede ser el del alumno. Sí puede repetirse con el de otra persona.</li>
+  </ul>
+  <p>Si el cambio de fecha hace que el alumno <strong>pase a ser menor</strong> (antes era mayor de edad), el apoderado tiene que leer y aceptar los textos antes de guardar. Aparece el bloque <kbd>Consentimientos del apoderado</kbd> con los textos. Marca <kbd>El apoderado los leyó y los aceptó</kbd>: sin esa casilla, la página no guarda. Queda constancia a nombre del apoderado, con la fecha, la hora, la versión de los textos y quién lo registró. Si el uso de imagen ya estaba autorizado, también queda aceptado a su nombre. Si cambias la fecha después de marcar la casilla, se desmarca: vuelve a marcarla.</p>
+  <p>Si los textos cambiaron mientras tenías la página abierta, la página lo dice: «Los textos se actualizaron. El apoderado debe leerlos y aceptarlos otra vez.».</p>
+  <p>A un alumno mayor de edad no se le puede agregar un apoderado. Si ya tenía uno (por ejemplo, porque cumplió 18), el sistema lo conserva y nunca lo quita solo. Para quitarlo, pulsa <kbd>Quitar apoderado</kbd> y guarda; si cambias de idea, pulsa <kbd>No quitarlo</kbd> antes de guardar. Quitar o cambiar el apoderado no borra los consentimientos que ya dio.</p>
+
+  <h3 id="sin-pago">Si la persona todavía no pagó</h3>
+  <p>Quien pidió su inscripción y todavía no pagó no es alumno: no tiene ficha, no sale en la lista de alumnos y no se edita desde aquí. Sus datos se corrigen así:</p>
+  <ul>
+    <li>Si el pago ya se confirmó, ya es alumno: corrige sus datos desde su ficha.</li>
+    <li>Si todavía no pagó y los datos están mal, cancela la solicitud en <kbd>Solicitudes de inscripción</kbd> (con <kbd>Cancelar</kbd>, en una solicitud «Pendiente de pago» o «Vencida») y pide que se inscriba de nuevo con los datos bien. La cancelación no le avisa: avísale tú.</li>
+  </ul>
 
   <h3>Quién ve qué: entrenador, alumno y apoderado</h3>
   <div class="tabla-envoltura">
@@ -3717,7 +3767,15 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «No encontramos este carnet. Puede que el alumno ya no esté en tu academia.»?</summary><div><p>El alumno que intentas abrir no existe o no es de tu academia. Vuelve con <kbd>← Volver a la lista de alumnos</kbd> y elige otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No encontramos la ficha de este alumno.»?</summary><div><p>La ficha no se encontró. Vuelve a la lista y abre al alumno de nuevo. Si sigue igual, avisa al administrador.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar la ficha. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión mientras se refrescaba la página. Lo que ves es lo último que se pudo cargar. Recarga la página cuando vuelva el internet.</p></div></details>
-  <details class="faq"><summary>¿Puedo corregir un dato desde la ficha?</summary><div><p>No. La ficha es solo de lectura. Los datos médicos y personales los registra la persona al inscribirse; si hay un error, consulta con el administrador.</p></div></details>
+  <details class="faq"><summary>¿Puedo corregir un dato desde la ficha?</summary><div><p>Sí, si eres administrador o secretaria: pulsa <kbd>Editar datos</kbd> en la sección <kbd>Ficha</kbd> (ver <a href="#corregir-datos">Corregir los datos de un alumno</a>). El alumno, su apoderado y el entrenador no pueden cambiarlos. Si la persona todavía no pagó, no tiene ficha: ver <a href="#sin-pago">Si la persona todavía no pagó</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese DNI ya es de otro alumno.»?</summary><div><p>Otro alumno de tu academia ya tiene ese DNI, así que no se guarda el cambio. Revisa primero que lo hayas escrito bien. Si es correcto, busca ese DNI en <kbd>Alumnos y carnets</kbd>: la lista muestra a quién pertenece. Si es otra persona, ese DNI no sirve para este alumno. Si es la misma persona con dos fichas, la web todavía no las une: avisa al administrador.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese DNI ya es de una inscripción que no se pagó.»?</summary><div><p>Esa persona se inscribió, pero todavía no pagó, así que no es alumna. Busca su DNI en <kbd>Solicitudes de inscripción</kbd> para ver su solicitud. Si va a pagar, espera a que pague. Si no va a pagar, cancelar la solicitud no libera ese DNI en esta versión: avisa al administrador para que lo resuelva.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese DNI ya es de una persona del personal.»?</summary><div><p>Ese DNI es de alguien del personal de la academia (administración, secretaría o entrenador), esté activo o inactivo. Un DNI no puede ser de un alumno y del personal a la vez. Revisa que lo hayas escrito bien; si es el de esa persona, consulta con el administrador.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Otra persona cambió estos datos mientras los editabas.»?</summary><div><p>Alguien guardó cambios en esta ficha después de que abriste la página, y puede ser otra pestaña tuya. Para no pisar lo que ya se guardó, no se guarda lo tuyo. Pulsa <kbd>Ver los datos de ahora</kbd>: la página vuelve a cargar lo guardado. Lo que escribiste se queda en pantalla hasta que lo pulses; después se pierde, así que cópialo antes si lo necesitas, y vuelve a poner tus cambios sobre los datos de ahora.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Para guardar, el apoderado tiene que leer y aceptar los textos.»?</summary><div><p>El alumno pasó a ser menor con la fecha que escribiste. Marca <kbd>El apoderado los leyó y los aceptó</kbd> cuando el apoderado ya haya leído los textos de la pantalla.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Para un menor de edad, el contacto de emergencia es obligatorio. Puedes usar los datos del apoderado.»?</summary><div><p>Escribe el nombre y el celular de un contacto. O marca <kbd>Es el apoderado</kbd> después de escribir los datos del apoderado: así se usan sus datos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Revisa los campos marcados.»?</summary><div><p>Hay datos que no se pueden guardar. Cada campo con error dice qué pasa, y la página te lleva al primero. Corrígelos y pulsa <kbd>Guardar cambios</kbd> otra vez.</p></div></details>
+  <details class="faq"><summary>¿Qué pasa si se corta el internet al guardar?</summary><div><p>Aparece el aviso del error y <kbd>Guardar cambios</kbd> vuelve a estar listo: pulsa otra vez. Repetir el mismo envío no duplica nada. Si se venció tu sesión, la página te lleva al ingreso y no se guardó nada.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
