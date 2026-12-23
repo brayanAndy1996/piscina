@@ -4,9 +4,9 @@ import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../
 import { leerEstadoDelCambioDeNivel, sembrarEvaluaciones } from '../utilidades/sembrar-evaluaciones';
 import { esDomingoEnLima } from '../utilidades/horarios';
 
-// Historia 013, criterio 30: el entrenador ingresa, abre a su alumna, guarda la evaluación del mes con «Crol: Intermedio» y recomienda pasar a
-// Intermedio; la secretaria la ve en «Cambios de nivel» y la aprueba; la alumna ingresa y ve «Nivel: Intermedio», «Crol: Intermedio» y la evaluación
-// del mes; el entrenador no ve la ficha ni la evaluación del alumno de otro entrenador. Cada corrida siembra su propia academia por SQL
+// Historia 013, criterio 30, con la 041a: el entrenador ingresa, abre a su alumna, envía la evaluación del mes con «Crol: Intermedio» y recomienda
+// pasar a Intermedio (las dos quedan pendientes); la secretaria las ve en «Aprobaciones» y las aprueba; la alumna ingresa y ve «Nivel: Intermedio»,
+// «Crol: Intermedio» y la evaluación del mes; del alumno de otro entrenador, este solo ve la ficha limitada. Cada corrida siembra su propia academia por SQL
 // (`utilidades/sembrar-evaluaciones.ts`): no depende de la semilla ni de la hora a la que corre. Las pantallas del entrenador y de la alumna se
 // miran desde el celular (RNF-01), por eso también se revisan a 360 px.
 
@@ -61,15 +61,14 @@ test('el entrenador evalúa y recomienda, la secretaria aprueba y la alumna ve s
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText(/^Se guardó la evaluación de /)).toBeVisible();
 
-  // 4. De vuelta en la ficha: el estilo ya es «Intermedio», la evaluación es suya y ahora ofrece corregirla.
+  // 4. De vuelta en la ficha: la evaluación queda «Pendiente» con lo que envió, el estilo sigue «Sin evaluar» y ofrece corregirla.
   await page.getByRole('link', { name: '← Volver a la ficha' }).click();
-  await expect(estilos.getByRole('listitem').first()).toHaveText('Crol: Intermedio');
-  const evaluaciones = progreso.getByRole('list', { name: 'Evaluaciones por mes' });
-  await expect(evaluaciones).toContainText(`Entrenador: ${nombreDelEntrenador}`);
-  await expect(evaluaciones).toContainText('Tuya');
-  await expect(evaluaciones).toContainText('Tiempo en 25 m: 18,45 s');
-  await expect(evaluaciones).toContainText('Tiempo en 50 m: 1:05,30');
-  await expect(evaluaciones).toContainText(observaciones);
+  await expect(estilos.getByRole('listitem').first()).toHaveText('Crol: Sin evaluar');
+  const propia = progreso.getByRole('region', { name: /^Tu evaluación de / });
+  await expect(propia).toContainText('Pendiente');
+  await expect(propia).toContainText('Tiempo en 25 m: 18,45 s');
+  await expect(propia).toContainText('Tiempo en 50 m: 1:05,30');
+  await expect(propia).toContainText(observaciones);
   await expect(progreso.getByRole('link', { name: /^Corregir la evaluación de / })).toBeVisible();
   await verificarSinDesplazamientoHorizontal(page);
 
@@ -84,39 +83,36 @@ test('el entrenador evalúa y recomienda, la secretaria aprueba y la alumna ve s
   await expect(progreso.getByRole('button', { name: 'Recomendar cambio de nivel' })).toHaveCount(0);
   await expect(progreso).toContainText('Nivel: Básico');
 
-  // 6. No ve al alumno de otro entrenador: ni su ficha ni su evaluación.
-  for (const ruta of [
-    `/panel/mis-alumnos/${datos.alumnoAjeno.id}`,
-    `/panel/mis-alumnos/${datos.alumnoAjeno.id}/evaluacion`,
-  ]) {
-    await page.goto(ruta);
-    await expect(page.getByRole('alert')).toContainText('No encontramos a este alumno entre los tuyos.');
-    await expect(cuerpo).not.toContainText(datos.alumnoAjeno.nombres);
-    await expect(cuerpo).not.toContainText(datos.alumnoAjeno.dni);
-    await expect(page.getByRole('button', { name: 'Guardar' })).toHaveCount(0);
-  }
+  // 6. Del alumno de otro entrenador solo ve la ficha limitada, sin clases ni asistencia.
+  await page.goto(`/panel/mis-alumnos/${datos.alumnoAjeno.id}`);
+  await expect(page.getByRole('region', { name: 'Progreso' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Asistencia en tus clases' })).toHaveCount(0);
+  await expect(cuerpo).not.toContainText(datos.alumnoAjeno.dni);
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(new RegExp(`/a/${datos.nombreCorto}/ingresar$`));
 
-  // 7. La secretaria ve la recomendación en «Cambios de nivel» (sin datos del alumno de otro entrenador) y la aprueba.
+  // 7. La secretaria ve las dos en «Aprobaciones» (sin datos del alumno de otro entrenador) y las aprueba.
   await ingresarYCambiarClave(page, datos.nombreCorto, datos.secretaria.dni, clave());
-  await page.getByRole('link', { name: /Cambios de nivel/ }).click();
-  await expect(page).toHaveURL(/\/panel\/cambios-de-nivel$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Cambios de nivel' })).toBeVisible();
+  await page.getByRole('link', { name: /Aprobaciones/ }).click();
+  await expect(page).toHaveURL(/\/panel\/aprobaciones$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Aprobaciones' })).toBeVisible();
   const tarjeta = page.getByRole('article', { name: `Cambio de nivel de ${nombreDeLaAlumna}` });
   await expect(tarjeta).toContainText('Básico → Intermedio');
   await expect(tarjeta).toContainText(nombreDelEntrenador);
   await expect(tarjeta).toContainText(motivo);
-  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(page.getByRole('article')).toHaveCount(2);
   await expect(cuerpo).not.toContainText(datos.alumnoAjeno.nombres);
   await expect(cuerpo).not.toContainText(alumna.dni);
+  await page.getByRole('button', { name: `Aprobar la evaluación de ${nombreDeLaAlumna}` }).click();
+  await expect(page.getByText(/^Aprobaste la evaluación de /)).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(1);
   await page.getByRole('button', { name: `Aprobar el cambio de nivel de ${nombreDeLaAlumna}` }).click();
   await expect(
     page.getByText(
       `El nivel de ${nombreDeLaAlumna} ahora es Intermedio. Sus clases de este mes no cambian: si hace falta, cámbialas desde su ficha.`,
     ),
   ).toBeVisible();
-  await expect(page.getByText('No hay recomendaciones de cambio de nivel por resolver.')).toBeVisible();
+  await expect(page.getByText('No hay nada por aprobar.')).toBeVisible();
 
   // 8. Desde el aviso, la ficha de recepción: la sección «Progreso» en solo lectura, con la recomendación aprobada y quién la resolvió.
   await page.getByRole('link', { name: 'Ir a la ficha del alumno' }).click();

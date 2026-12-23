@@ -13,7 +13,7 @@ import { PaginaCierres } from '../modulos/cierres/PaginaCierres';
 import { PaginaClases } from '../modulos/clases/PaginaClases';
 import { PaginaClasesParticulares } from '../modulos/clases-particulares/PaginaClasesParticulares';
 import { PaginaConfiguracion } from '../modulos/configuracion/PaginaConfiguracion';
-import { PaginaCambiosDeNivel } from '../modulos/evaluaciones/PaginaCambiosDeNivel';
+import { PaginaAprobaciones } from '../modulos/aprobaciones/PaginaAprobaciones';
 import { PaginaEvaluacion } from '../modulos/evaluaciones/PaginaEvaluacion';
 import { Inicio } from '../modulos/inicio/Inicio';
 import { PaginaMensualidades } from '../modulos/mensualidades/PaginaMensualidades';
@@ -21,6 +21,7 @@ import { PaginaInscripcion } from '../modulos/inscripcion/PaginaInscripcion';
 import { PaginaPanel } from '../modulos/panel/PaginaPanel';
 import { PaginaFichaDelEntrenador } from '../modulos/panel-entrenador/PaginaFichaDelEntrenador';
 import { PaginaMiHorario } from '../modulos/panel-entrenador/PaginaMiHorario';
+import { PaginaMisAlumnos } from '../modulos/panel-entrenador/PaginaMisAlumnos';
 import { PaginaMisPagos } from '../modulos/pagos-entrenadores/PaginaMisPagos';
 import { PaginaPagosEntrenadores } from '../modulos/pagos-entrenadores/PaginaPagosEntrenadores';
 import { PaginaPagos } from '../modulos/pagos/PaginaPagos';
@@ -82,9 +83,12 @@ export function Rutas() {
         <Route path="/panel/mi-carnet" element={<PaginaMiCarnet />} />
         <Route path="/panel/mi-horario" element={<PaginaMiHorario />} />
         <Route path="/panel/asistencia-de-mis-clases" element={<PaginaAsistenciaDeMisClases />} />
+        <Route path="/panel/mis-alumnos" element={<PaginaMisAlumnos />} />
         <Route path="/panel/mis-alumnos/:id" element={<PaginaFichaDelEntrenador />} />
         <Route path="/panel/mis-alumnos/:id/evaluacion" element={<PaginaEvaluacion />} />
-        <Route path="/panel/cambios-de-nivel" element={<PaginaCambiosDeNivel />} />
+        <Route path="/panel/aprobaciones" element={<PaginaAprobaciones />} />
+        {/* La dirección de la bandeja de la 013 (041a, criterio 33). */}
+        <Route path="/panel/cambios-de-nivel" element={<Navigate to="/panel/aprobaciones" replace />} />
       </Route>
       <Route path="*" element={<PaginaNoEncontrada />} />
     </Routes>

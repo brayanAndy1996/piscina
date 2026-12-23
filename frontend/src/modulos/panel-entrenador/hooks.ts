@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useUsuario } from '../sesion/contexto';
+import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
 
 /** Las claves llevan la identidad de la sesión: lo de otra persona o de otra academia nunca se reutiliza (spec 012, criterios 23 y 24). */
@@ -12,6 +13,7 @@ export function useClavesPanelEntrenador() {
     clasesParticulares: [...base, 'clases-particulares'] as const,
     cierres: [...base, 'cierres'] as const,
     recuperaciones: [...base, 'recuperaciones'] as const,
+    propuestas: [...base, 'propuestas'] as const,
     ficha: (alumnoId: string) => [...base, 'ficha', alumnoId] as const,
     asistencia: (alumnoId: string, mes: string) => [...base, 'asistencia', alumnoId, mes] as const,
   };
@@ -28,7 +30,34 @@ export function useMiHorario() {
   });
 }
 
-/** La ficha de un alumno suyo. Un 404 (no es su alumno) no se arregla pidiendo otra vez. */
+/**
+ * Busca alumnos por nombre (041a, criterio 6). Viaja por `POST` y no pasa por la caché de consultas: el texto buscado no queda en la dirección ni en el
+ * almacenamiento del navegador. Un resultado de una búsqueda anterior que llega tarde se descarta (la mutación solo atiende a la última).
+ */
+export function useBuscarMisAlumnos() {
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (datos: Parameters<typeof api.buscarMisAlumnos>[0]) => {
+      await confirmarSesion();
+      return api.buscarMisAlumnos(datos);
+    },
+  });
+}
+
+/** «Mis propuestas» (041a, criterio 29). Se vuelve a pedir al entrar y al volver a la ventana: recepción las resuelve en otro lugar. */
+export function useMisPropuestas() {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.propuestas,
+    queryFn: api.obtenerMisPropuestas,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** La ficha de un alumno visible. Un 404 (no está en la academia o ya no es alumno) no se arregla pidiendo otra vez. */
 export function useFichaDelEntrenador(alumnoId: string) {
   const claves = useClavesPanelEntrenador();
   return useQuery({

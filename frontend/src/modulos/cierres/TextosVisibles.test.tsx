@@ -98,13 +98,15 @@ describe('cambios de nivel (criterio 185)', () => {
     simularApi({
       'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA', { id: ID_YO }) }),
       'GET /api/mi-academia': () => ({ estado: 200, cuerpo: MI_ACADEMIA }),
-      'GET /api/cambios-de-nivel': () => ({
+      'GET /api/aprobaciones': () => ({
         estado: 200,
         cuerpo: {
           hayMas: false,
+          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0 },
           pendientes: [
             {
               id: ID_SOLICITUD,
+              tipo: 'NIVEL',
               alumno: { id: ID_ALUMNO, nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe', nivel: 'BASICO' },
               nivelActual: 'BASICO',
               nivelPropuesto: 'INTERMEDIO',
@@ -116,7 +118,7 @@ describe('cambios de nivel (criterio 185)', () => {
         },
       }),
     });
-    mostrar('/panel/cambios-de-nivel');
+    mostrar('/panel/aprobaciones');
 
     const tarjeta = within(
       await screen.findByRole('article', { name: 'Cambio de nivel de Lucía Fernanda Prado Quispe' }),

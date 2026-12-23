@@ -26,7 +26,7 @@ const ESTILO_SECCION = 'space-y-4 seccion p-4 sm:p-6';
  * (las del entrenador, solo las que subió él; las del administrador, todas, con el nombre de quien las subió), «Subir fotos» con «N de 20 este mes»
  * y «Borrar» con confirmación en cada una. La subida y el borrado se muestran según la matriz de permisos (`SUBIR_MULTIMEDIA`); la API vuelve a
  * comprobarlo con la sesión. Sin autorización de uso de imagen no hay botón de subir. El mes sale de la API (`mesEnCurso`), nunca del reloj del
- * navegador. Un error de las fotos no afecta al resto de la página.
+ * navegador. Un error de las fotos no afecta al resto de la página; para el entrenador, un 404 (el alumno no es de sus clases) no muestra la sección.
  */
 export function SeccionFotos({ alumnoId }: { alumnoId: string }) {
   const id = useId();
@@ -41,13 +41,16 @@ export function SeccionFotos({ alumnoId }: { alumnoId: string }) {
   const puedeSubir = subeFotos(rol);
   const delTodos = veFotosDeTodos(rol);
 
+  // El entrenador abre la ficha de cualquier alumno, pero las fotos siguen siendo de los de sus clases (041a, criterio 32): con un 404 la sección no se muestra.
+  if (rol === 'ENTRENADOR' && esErrorDeApi(consulta.error, 404)) return null;
+
   if (!datos) {
     return (
       <CargaDelProgreso
         titulo="Fotos"
         cargando="las fotos"
         error={consulta.error}
-        mensaje={(error) => mensajeDeLasFotos(error, rol === 'ENTRENADOR')}
+        mensaje={mensajeDeLasFotos}
         reintentar={() => void consulta.refetch()}
       />
     );

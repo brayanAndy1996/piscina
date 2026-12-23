@@ -111,6 +111,7 @@ function servidor(rutas: Parameters<typeof simularApi>[0] = {}, rol: Parameters<
     [RUTA_RECUPERABLES]: () => ({ estado: 200, cuerpo: { hoy: '2026-11-26', claseRecuperables: [] } }),
     [RUTA_RECUPERACIONES]: () => ({ estado: 200, cuerpo: { hoy: '2026-11-26', recuperaciones: [] } }),
     [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }),
+    'GET /api/mi-panel/comentarios': () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
     [RUTA_CARNET]: () => ({ estado: 200, cuerpo: carnetDePrueba() }),
     ...rutas,
   });
@@ -488,6 +489,8 @@ describe('las peticiones del inicio del alumno (criterio 93)', () => {
         'GET /api/sesion',
         RUTA_CARNET,
         RUTA_CIERRES,
+        // Spec 041a, criterio 34: los comentarios de «Mi progreso».
+        'GET /api/mi-panel/comentarios',
         RUTA_MIS_FOTOS,
         RUTA_NOVIEMBRE,
         RUTA_PANEL,
