@@ -166,6 +166,14 @@ UPDATE "inasistencias" f
          c."hora_inicio")
   FROM "clases" c
  WHERE c."academia_id" = f."academia_id" AND c."id" = f."clase_id";
+-- Dos faltas del mismo alumno, fecha y hora (dos clases a la misma hora) no caben en el único por hora del paso 10: se detiene con un mensaje claro y no se borra ninguna.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.inasistencias GROUP BY academia_id, alumno_id, fecha, hora_inicio HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'Recrea la base de desarrollo: hay dos faltas del mismo alumno en la misma fecha y hora';
+  END IF;
+END
+$$;
 ALTER TABLE "inasistencias" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "asistencias" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "recuperaciones_cierre" FORCE ROW LEVEL SECURITY;
