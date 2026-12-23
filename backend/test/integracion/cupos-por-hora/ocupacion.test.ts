@@ -17,6 +17,7 @@ import {
   rutaPublica,
   sembrarSolicitud,
 } from '../../utilidades/inscripciones';
+import { sembrarTitulares } from '../../utilidades/escenario-renovacion';
 import { crearClaseDePrueba, crearEntrenadorDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { cookieDeUsuario } from '../../utilidades/usuarios';
 import { exigirTablaDeCuposCreada, horaDe, leerCuposApi } from './ayudantes';
@@ -105,7 +106,14 @@ describe('ocupación y prioridad por día y hora (criterios 21 y 22)', () => {
   it('criterio 21 y P-1: un extra del lunes 14/12 (recuperación de un cierre) resta un lugar en diciembre, deja de contar el 15/12 y no pesa en enero', async () => {
     await ponerCupo(e.A.id, '07:00', 3);
     const miercoles = await claseDe(3, '09:00');
-    await llenarClase(e.A.id, miercoles.id, e.plan.id, 1, { mes: DIC });
+    // Creada antes del cierre: `llenarClase` usa la hora real y quien se inscribe después de un cierre no es afectado.
+    await sembrarSolicitud(e.A.id, {
+      planId: e.plan.id,
+      claseIds: [miercoles.id],
+      mes: DIC,
+      reservaVenceEn: null,
+      creadaEn: instanteEnLima('2026-11-05', '10:00'),
+    });
     const cierre = await sembrarCierre({ e } as never, {
       fecha: '2026-12-09',
       todoElDia: true,
@@ -170,7 +178,7 @@ describe('ocupación y prioridad por día y hora (criterios 21 y 22)', () => {
         niveles_aplicables: ['BASICO', 'INTERMEDIO', 'AVANZADO'],
       });
       lunes = await claseDe(1, '07:00');
-      await llenarClase(e.A.id, lunes.id, e.plan.id, 18, { mes: DIC });
+      await sembrarTitulares(e.A.id, e.plan.id, 18, { claseIds: [lunes.id], mes: DIC });
     });
 
     const enviarParaEnero = async () =>
@@ -209,7 +217,7 @@ describe('ocupación y prioridad por día y hora (criterios 21 y 22)', () => {
     });
 
     it('las matrículas de noviembre no apartan nada en enero', async () => {
-      await llenarClase(e.A.id, lunes.id, e.plan.id, 5, { mes: NOV });
+      await sembrarTitulares(e.A.id, e.plan.id, 5, { claseIds: [lunes.id], mes: NOV });
       ctx.reloj.fijar(instanteEnLima('2026-12-28', '10:00'));
 
       expect(await libres(1, '07:00', '2027-01')).toBe(2);

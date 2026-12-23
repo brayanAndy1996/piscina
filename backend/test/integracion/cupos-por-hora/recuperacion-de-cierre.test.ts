@@ -12,6 +12,7 @@ import {
   leerRecuperaciones,
   prepararEscenarioDe017b,
 } from '../../utilidades/escenario-recuperaciones';
+import { sembrarTitulares } from '../../utilidades/escenario-renovacion';
 import { llenarClase, sembrarSolicitud } from '../../utilidades/inscripciones';
 import { crearClaseDePrueba, crearEntrenadorDePrueba } from '../../utilidades/planes-clases';
 import { cookieDeUsuario } from '../../utilidades/usuarios';
@@ -102,7 +103,7 @@ describe('el cupo de la recuperación de un cierre (criterio 30)', () => {
 
   it('cuenta las reservas de M+1: los titulares de noviembre del jueves a las 10:00 ocupan lugar en diciembre', async () => {
     const jueves = await claseDelJueves();
-    await llenarClase(esc.e.A.id, jueves.id, esc.e.plan.id, 2, { mes: { anio: 2026, mes: 11 } });
+    await sembrarTitulares(esc.e.A.id, esc.e.plan.id, 2, { claseIds: [jueves.id] });
     await ponerCupo(esc.e.A.id, '10:00', 4);
 
     expect(detalle(await asignar())).toEqual(SIN_CUPO);

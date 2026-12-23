@@ -1,7 +1,7 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23, 24 y 26 y «Pruebas protegidas que cambian»; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): el formulario público ofrece `horas` y no `clases`, y un horario sin clase vigente ya no se rechaza: queda «sin entrenador» hasta que la clase exista. Reemplaza el criterio 6 de la 031a en la oferta, la cotización y el envío.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { horarioDeClases } from '../../utilidades/cupos-por-hora';
+import { horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { vistaDe } from '../../utilidades/dia-y-hora';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -44,6 +44,8 @@ describe('formulario, cotización y envío públicos con la vigencia de las clas
     d = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '09:00', fin: '2026-12-31' });
     inactiva = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '10:00', activo: false });
     sinVigencia = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '11:00' });
+    // El mismo cupo en las cuatro horas (el escenario ya había escrito el de algunas).
+    for (const hora of ['08:00', '09:00', '10:00', '11:00']) await ponerCupo(esc.e.A.id, hora, 50);
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();

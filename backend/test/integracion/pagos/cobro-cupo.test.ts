@@ -240,7 +240,8 @@ describe('el cupo al cobrar (criterio 18)', () => {
       const cliente = await sembrarCobrable(e);
       const retenedor = await abrirRetenedor(e.A.id);
       try {
-        await retenerClases([e.miercoles.id], e.A.id)(retenedor);
+        // 038b: el cobro bloquea la hora; la clase retenida es de otra hora (lunes 17:00).
+        await retenerClases([e.lunes17.id], e.A.id)(retenedor);
 
         const respuesta = await conLimite(cobrar(cliente), 'el cobro esperó una clase que no es de su matrícula');
 

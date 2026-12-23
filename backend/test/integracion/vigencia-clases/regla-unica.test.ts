@@ -1,6 +1,7 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público ya no lista clases sino horas; la prueba de punta a punta comprueba el mes en Lima y que las horas no dependen de la vigencia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -139,6 +140,9 @@ describe.each(['UTC', 'Asia/Tokyo'])('criterio 2: la regla única de vigencia co
     it('criterio 2: el mes del formulario cambia a las 00:00:00.000 del 01/01 en Lima, y las horas abiertas no dependen de la vigencia de las clases (038b, criterio 24)', async () => {
       const termina = await crearClaseConVigencia(academiaId, { dia: 4, hora: '09:00', fin: '2026-12-31' });
       const empieza = await crearClaseConVigencia(academiaId, { dia: 4, hora: '08:00', inicio: '2027-01-01' });
+      // El mismo cupo en las dos horas (el escenario ya había escrito el de las 08:00).
+      await ponerCupo(academiaId, '08:00', 50);
+      await ponerCupo(academiaId, '09:00', 50);
       const leer = async (instante: Date) => {
         en(ctx, esc, instante);
         const respuesta = await pedirFormulario(ctx);

@@ -104,10 +104,7 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
       expect(detallesDe(k3)['horas']).toEqual(horarioDeClases([esc.c.id]));
       expect(await estado()).toEqual(antes);
       expect(cuposDe(await pedirFormulario(ctx), esc.c.id), 'noviembre: 20 − 18').toBe(2);
-      expect(
-        cuposDe(await pedirFormulario(ctx, `?mes=${MES_DIC}`), esc.c.id),
-        'diciembre: 20 − 2 − 18',
-      ).toBeUndefined();
+      expect(cuposDe(await pedirFormulario(ctx, `?mes=${MES_DIC}`), esc.c.id), 'diciembre: 20 − 2 − 18').toBe(0);
       expect(await ocupacion(esc.c.id, DICIEMBRE, INSTANTE.viernes27a11)).toBe(2);
       await laOcupacionNoPasaDelAforo(INSTANTE.viernes27a11);
     });
@@ -201,7 +198,7 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
       expect(
         cuposDe(await pedirFormulario(ctx, `?mes=${MES_DIC}`), esc.c.id),
         'los cupos mostrados se recortan a 0',
-      ).toBeUndefined();
+      ).toBe(0);
     });
 
     it('criterio 6: los titulares que ya renovaron diciembre no restan dos veces: con 18 titulares y 10 renovados en c, quedan 20 − 10 − 8 = 2 lugares: dos clientes entran y el tercero recibe SIN_CUPO', async () => {
