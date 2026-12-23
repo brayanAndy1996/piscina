@@ -108,11 +108,11 @@ Trae:
   Vencido o Inactivo) se calcula con la fecha de Lima. Los planes se desactivan; desde la 037a, un plan que nunca tuvo
   alumnos se puede eliminar (ver la 037a más abajo).
 - **Clases y horarios** (`/panel/clases`): la semana, de lunes a sábado, en una grilla de 06:00 a 21:00, en bloques de 1 hora (en el celular, un
-  día a la vez). Cada clase tiene nivel (Básico, Intermedio o Avanzado), día, bloque, entrenador y aforo de 20 a 50. Un
+  día a la vez). Cada clase tiene nivel (Básico, Intermedio o Avanzado), día, bloque, entrenador y aforo de 20 a 50 (hasta la 038b; desde ella, la clase no tiene aforo y el cupo es de la hora). Un
   entrenador no tiene dos clases en el mismo bloque, y hay como mucho una clase por nivel en cada bloque: la base lo
-  garantiza. Se cambian el entrenador, el aforo, la vigencia (desde la 031a) y si la clase está activa; el nivel, el día
+  garantiza. Se cambian el entrenador, el aforo (hasta la 038b), la vigencia (desde la 031a) y si la clase está activa; el nivel, el día
   y la hora no se cambian (para moverla, se desactiva y se crea otra). Las clases tampoco se borran.
-- **Cupo:** todavía no hay inscritos. Esta historia deja el bloqueo común del cupo (`bloquearClasesParaCupo`) y sus reglas
+- **Cupo:** todavía no hay inscritos. Esta historia deja el bloqueo común del cupo (`bloquearClasesParaCupo`, hasta la 038b; desde ella, `bloquearHorasParaCupo`) y sus reglas
   para las historias siguientes, en [`docs/arquitectura.md`](docs/arquitectura.md).
 - **API:** `GET` y `POST /api/planes`, `PATCH /api/planes/{id}`, `GET` y `POST /api/clases` y `PATCH /api/clases/{id}`,
   todas con el permiso `CONFIGURAR_PLANES_HORARIOS_AFORO` (solo el administrador). Cada cambio queda en la auditoría de la
@@ -131,7 +131,7 @@ Trae:
   mitad de mes, con IGV incluido y redondeado hacia arriba al sol entero.
 - **Reserva del cupo:** al enviar, la solicitud reserva su lugar con un código (`AQ-` y seis caracteres) y un enlace de
   seguimiento. La reserva vence a las 24 horas o al fin del mes en Lima, lo que ocurra primero. Ninguna clase pasa de su
-  aforo, aunque dos personas tomen el último cupo a la vez.
+  cupo (de la clase hasta la 038b; de la hora desde ella), aunque dos personas tomen el último lugar a la vez.
 - **Seguimiento:** `/a/{nombreCorto}/solicitud/{token}`, con el enlace, y `/a/{nombreCorto}/solicitud`, con el código y el
   DNI. El enlace lleva un token aleatorio, y la base guarda solo su SHA-256. El correo con el enlace está apagado por
   defecto (028): hoy no sale ningún correo, y el enlace se ve en la pantalla de confirmación.
@@ -140,7 +140,7 @@ Trae:
   [`docs/arquitectura.md`](docs/arquitectura.md).
 - **API nueva:** `GET /api/a/{nombreCorto}/inscripcion`, `POST /api/a/{nombreCorto}/inscripcion/cotizacion`,
   `POST /api/a/{nombreCorto}/inscripcion` y `POST /api/a/{nombreCorto}/solicitudes/consulta`. `GET /api/a/{nombreCorto}`
-  suma el teléfono. `PATCH /api/clases/{id}` acepta `confirmarAforoMenor` y responde 409 si el aforo baja de los inscritos
+  suma el teléfono. `PATCH /api/clases/{id}` acepta `confirmarAforoMenor` y responde 409 si el aforo baja de los inscritos (hasta la 038b; desde ella, el cupo de la hora se confirma con `confirmarCupoMenor`)
   o si se desactiva una clase con inscritos (DR-5 de 004).
 - **Teléfono público:** la página de ingreso, la de inscripción y la de seguimiento muestran el teléfono de la academia
   (DR-4 de 003).
@@ -170,7 +170,7 @@ Trae:
   **Cancelar** pide un motivo, libera el cupo y deja su auditoría. La persona no recibe correo, y su foto no se borra.
 - **«Nueva inscripción»** en el menú del panel abre, en otra pestaña, el formulario público de la academia, para inscribir a
   alguien en recepción. Desde recepción, la foto se elige en ese mismo paso.
-- **Ocupación:** la grilla de `/panel/clases` muestra "inscritos / aforo", y al bajar el aforo por debajo de los inscritos, o al
+- **Ocupación:** la grilla de `/panel/clases` muestra "inscritos / aforo" (hasta la 038b; desde ella, «{ocupados} de {cupo}» por hora), y al bajar el aforo (desde la 038b, el cupo de la hora) por debajo de los inscritos, o al
   desactivar una clase con inscritos, la web pide confirmación o explica qué hacer (DR-5 de 004).
 - **Almacén de archivos (`ALMACEN_DIRECTORIO`):** las fotos se guardan en la carpeta que indica esta variable, que por defecto es
   `backend/almacenamiento` (ignorada por git). Ninguna ruta de la API ni del servidor de desarrollo la sirve. La API no arranca si
@@ -336,7 +336,7 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 - **La ventana de prioridad.** En los últimos días del mes (5 por defecto; la configuración de la academia la cambia de 1 a 15), la sección dice, por ejemplo, «La renovación del mes siguiente está abierta del 26/11/2026 al 30/11/2026: el lugar de cada alumno vigente queda apartado para él hasta el día 1.». Quien tiene su mensualidad del mes en curso pagada conserva su lugar en sus clases para el mes siguiente, y el diálogo marca esas clases con **Su horario**. Si una clase no tiene lugar, dice **Llena**.
 - **Renovar** (el botón **Renovar**): el diálogo **Renovar la mensualidad** elige el **Mes a renovar**, el plan y las clases, y muestra el monto proporcional. Con **Método de pago** en **Efectivo**, el botón **Cobrar** registra la renovación en tu caja abierta, y «Renovación registrada» ofrece **Imprimir ticket**. Sin caja abierta, dice «Abre tu caja antes de cobrar.». Con **Yape** o **Transferencia bancaria**, recepción sube la foto del comprobante, escribe el **Número de operación**, la **Fecha de la operación** y el **Monto pagado (S/)**, y pulsa **Enviar a verificación**: la renovación queda pendiente hasta que se apruebe.
 - **La bandeja** (**Pagos por verificar**): la renovación aparece como «Renovación de diciembre de 2026», sin código de solicitud. Al aprobarla, queda vigente y su ingreso entra a la caja de quien la aprueba; al rechazarla, queda cancelada, se libera el cupo y se puede registrar otra renovación del mismo mes. En los dos casos, el alumno recibe un correo, y su apoderado también si es menor de edad, sin credenciales.
-- **Reglas de la renovación:** el aforo nunca se pasa, aunque dos personas tomen el último lugar a la vez. Un número de operación no se repite, aunque se escriba con espacios, ceros o mayúsculas distintas. Un alumno inactivo no renueva, y un alumno vencido que paga la mensualidad del mes en curso vuelve a estar activo.
+- **Reglas de la renovación:** el cupo nunca se pasa (hasta la 038b, el aforo de la clase), aunque dos personas tomen el último lugar a la vez. Un número de operación no se repite, aunque se escriba con espacios, ceros o mayúsculas distintas. Un alumno inactivo no renueva, y un alumno vencido que paga la mensualidad del mes en curso vuelve a estar activo.
 - **Migración:** `20261126140000_renovaciones`, un `CHECK` que impide que una renovación lleve vencimiento de reserva. No hay dependencias ni variables nuevas.
 - **Lo que todavía no trae:** el listado de estados y el cierre de mes (010b), el cambio de horario (010c), la inscripción pública al mes siguiente (010d) y los ajustes de monto (015). La deuda de la 010a (menores de la revisión y la prueba intermitente) está en `specs/backlog.md`.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, entra como la secretaria, abre un alumno en **Alumnos y carnets** y baja a **Mensualidad**. El paso a paso está en la guía, en «Probar la renovación de la mensualidad».
@@ -352,7 +352,7 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 **010c · Cambio de horario** está unida a `main` (PR #22, 27/11/2026). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas abiertas), la revisión y la suite completa (18817 pasan, 0 fallan y 95 se saltan; el E2E, 6 de 6). Trae:
 
 - **Cambiar horario** (en **Alumnos y carnets**, en la sección **Mensualidad** de cada mensualidad, para el administrador y la secretaria): el diálogo **Cambiar horario** elige las clases del plan de esa mensualidad, pide un motivo de 3 a 200 caracteres y avisa si con el nuevo horario quedan menos clases de las que le faltan por usar. El cambio no cobra nada: el monto y las clases ya usadas no cambian.
-- **Las reglas del cambio:** solo la mensualidad del mes en curso o del siguiente, vigente o en verificación. Cada clase nueva necesita cupo, y el aforo nunca se pasa. Desde el cambio, la asistencia y las faltas siguen el horario nuevo: una clase agregada cuenta solo desde ese momento, y una quitada ya no se marca ni genera faltas. Cada cambio queda en la auditoría, con su motivo.
+- **Las reglas del cambio:** solo la mensualidad del mes en curso o del siguiente, vigente o en verificación. Cada hora nueva necesita cupo (hasta la 038b, cada clase nueva), y el cupo nunca se pasa. Desde el cambio, la asistencia y las faltas siguen el horario nuevo: una clase agregada cuenta solo desde ese momento, y una quitada ya no se marca ni genera faltas. Cada cambio queda en la auditoría, con su motivo.
 - **Migraciones:** `20261127190000_cambio_horario` y `20261127200000_trigger_matricula_clases_bloqueo`. Un trigger impide cambiar las clases de una matrícula cerrada, también para el dueño de la base de datos. No hay dependencias ni variables nuevas.
 - **Lo que todavía no trae:** nada de lo que prometía la 010c. La inscripción pública al mes siguiente es de la 010d (abajo). La deuda de la 010c está en `specs/backlog.md`, en la nota de la 010.
 - **Cómo probarlo en tu PC:** con `npm run dev` encendido, abre un alumno con su mensualidad en **Alumnos y carnets** y pulsa **Cambiar horario** en la sección **Mensualidad**. El paso a paso está en la guía, en «Probar el cambio de horario».
@@ -360,7 +360,7 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 **010d · Inscripción pública al mes siguiente** está unida a `main` (28/11/2026, PR #23). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas de ninguna severidad), la revisión (seis menores corregidos) y la suite completa (19 223 pasan, 0 fallan y 95 se saltan; el E2E, 6 de 6). Trae:
 
 - **El mes siguiente en el formulario público** (`/a/{nombreCorto}/inscripcion`, y **Nueva inscripción** de recepción): durante la ventana de renovación, el primer paso **¿Desde cuándo?** ofrece **Este mes, desde hoy** o el mes siguiente completo, desde el día 1. Fuera de la ventana, el formulario es el de siempre.
-- **Solo los lugares libres:** quien se inscribe para el mes siguiente toma los lugares que no están apartados para los alumnos que renuevan. El aforo nunca se pasa, aunque varias personas pidan el último lugar a la vez.
+- **Solo los lugares libres:** quien se inscribe para el mes siguiente toma los lugares que no están apartados para los alumnos que renuevan. El cupo de la hora nunca se pasa (hasta la 038b, el aforo de la clase), aunque varias personas pidan el último lugar a la vez.
 - **Reserva y pago:** el cupo queda reservado 24 horas, también si la reserva cruza el día 1. Al aprobar el pago, la persona pasa a alumno de inmediato, con la mensualidad del mes siguiente, que empieza el día 1. Un pago rechazado deja la solicitud en **Pago rechazado** y permite subir otro comprobante, si todavía hay lugar.
 - **El mes en el seguimiento, en las solicitudes y en la bandeja:** «Diciembre de 2026, desde el 1/12», cuando el mes todavía no empieza.
 - **El cierre de mes** no vence a quien ya pagó el mes siguiente.
@@ -482,7 +482,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 **018b · Agenda de recuperación** está unida a `main` (PR #36, 06/12/2026). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la segunda, sin fallas críticas ni altas) y la revisión. Trae:
 
-- **Agendar una recuperación:** la secretaria y el administrador agendan una clase recuperable en otra clase del mismo nivel, con cupo, en una fecha entre hoy y la fecha límite. Ocupa un lugar en esa clase solo ese día, y ese día cuenta para el aforo: ninguna inscripción, renovación ni cambio de horario puede pasar del aforo.
+- **Agendar una recuperación:** la secretaria y el administrador agendan una clase recuperable en otra clase del mismo nivel, con cupo, en una fecha entre hoy y la fecha límite. Ocupa un lugar en esa clase solo ese día, y ese día cuenta para el cupo de la hora (hasta la 038b, el aforo de la clase): ninguna inscripción, renovación ni cambio de horario puede pasar del cupo.
 - **Cancelar:** con un motivo, antes de que empiece la clase. La clase vuelve a estar disponible.
 - **Marcar y faltar:** la recuperación se marca dentro de su hora, como cualquier clase, y descuenta de las clases recuperables, no del plan. Si el alumno no va, queda como falta, y la clase recuperable vuelve a estar disponible hasta la fecha límite.
 - **Un cierre la cancela:** si un cierre cubre la hora de una recuperación agendada, la recuperación pasa a cancelada y el motivo queda en la auditoría. Anular el cierre no la revive.
@@ -548,7 +548,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 **024 · Crear una clase en varios días** está terminada, pendiente de unirse a `main`; la 024 se marca ✅ al unirla. Trae:
 
 - **Varios días en «Nueva clase»** (`/panel/clases`): las casillas **Días** (de lunes a sábado, con **Marcar todo**; desde la 038a, sin domingo) reemplazan al selector de día. El botón dice **Crear clase** con un día y **Crear N clases** con varios. Con un solo día también se usa el lote.
-- **Una clase por día, todo o nada:** `POST /api/clases/lote` crea una clase independiente por cada día, con la misma hora, nivel, entrenador y aforo, en una sola transacción. Si un día choca, no se crea ninguna y el 409 nombra el primer día que choca, de lunes a sábado, con `detalles: { diaSemana }`.
+- **Una clase por día, todo o nada:** `POST /api/clases/lote` crea una clase independiente por cada día, con la misma hora, nivel y entrenador (hasta la 038b, también el aforo), en una sola transacción. Si un día choca, no se crea ninguna y el 409 nombra el primer día que choca, de lunes a sábado, con `detalles: { diaSemana }`.
 - **Auditoría:** una `CLASE_CREADA` por clase creada, igual que con una clase sola.
 - **Lo que no cambia:** «Editar clase» sigue con un solo día y sin casillas. `POST /api/clases` queda en la API con sus mismas respuestas; la web ya no lo usa.
 - **Sin migraciones, paquetes ni variables nuevas.** Los datos de ejemplo no cambian.
@@ -669,7 +669,7 @@ sin fallas críticas ni altas), la revisión y las pruebas. Trae:
   dice «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.» (409 `VIGENCIA_CON_INSCRITOS`).
 - **Una sola regla:** la inscripción pública, la renovación en efectivo y con comprobante, el cambio de horario y de nivel, la
   agenda de recuperación y la autorización en otro horario solo usan las clases vigentes en el mes que corresponde. Después
-  de un rechazo, una clase desactivada o fuera de su vigencia cuenta como sin cupo (409 `SIN_CUPO`). La base rechaza además
+  de un rechazo, una clase desactivada o fuera de su vigencia cuenta como sin cupo (409 `SIN_CUPO`; hasta la 038b. Desde ella, ya no lo impide: el alumno queda sin entrenador). La base rechaza además
   una matrícula en una clase que no se dicta en su mes.
 - **Lo que trae después:** la apertura anticipada del mes siguiente, de la 031b (abajo). Las deudas de las dos rondas están
   en la nota de la 031 de `specs/backlog.md`.
@@ -713,7 +713,7 @@ adversarial (sin fallas), la revisión y las pruebas. Trae:
 - **Solo el administrador:** `GET /api/dashboard` exige `VER_REPORTES_FINANCIEROS` con alcance `TODO`. La secretaria, el
   entrenador, el alumno y el Superadmin no lo ven. No hay migraciones, paquetes ni variables nuevos.
 - **Cifras que cuadran:** los ingresos son los de Cajas del día; los alumnos activos y por vencer, los del listado de
-  Mensualidades; y los cupos libres de cada clase, los de la ocupación de clases. Todo se lee en una sola foto de la base,
+  Mensualidades; y los cupos libres de cada clase, los de la ocupación de clases (hasta la 038b; desde ella, por día y hora). Todo se lee en una sola foto de la base,
   sin bloquear nada.
 - **Lo que todavía no trae:** los reportes y su exportación (033 y 034), los egresos y el saldo neto, y la actualización
   automática. La deuda de la 032 está en la nota de la historia en `specs/backlog.md`.
@@ -753,7 +753,7 @@ ronda del ataque adversarial (sin fallas críticas ni altas), la revisión y las
   nombres de alumnos.
 - **Permisos:** el administrador y la secretaria ven los tres; el entrenador, solo R4 de sus clases; el alumno y el
   Superadmin, nada. Sin migraciones ni paquetes nuevos.
-- **Lo que todavía no trae:** clases particulares, ocupación de aforo, excepciones y cierres (034b). La deuda está en la
+- **Lo que todavía no trae:** clases particulares, ocupación de aforo, excepciones y cierres (034b; la ocupación de aforo pasó a ser por hora en la 038b). La deuda está en la
   nota de la 034a en `specs/backlog.md`.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», con la vista del entrenador al final.
 
@@ -763,7 +763,7 @@ salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la d
 `specs/backlog.md`). Trae:
 
 - **Cuatro reportes del administrador** en el grupo «Asistencia y operación» de la pantalla Reportes: las clases particulares
-  (R10), la ocupación de aforo del mes (R11), las excepciones del administrador (R13) y los cierres con sus recuperaciones
+  (R10), la ocupación de aforo del mes (R11; desde la 038b, por día y hora), las excepciones del administrador (R13) y los cierres con sus recuperaciones
   (R15), con descarga en Excel y PDF.
 - **Permisos:** solo el administrador los ve; la secretaria, el entrenador y el alumno reciben 403. Sin migraciones ni paquetes
   nuevos.
@@ -829,8 +829,22 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Horas y días:** bloques de 1 hora de 06:00 a 20:00 (terminan a las 21:00) en planes, clases, cierres, recuperaciones y clases particulares. No hay domingo en planes, clases, recuperaciones ni clases particulares, y la base también lo exige. Un plan tiene de 1 a 6 veces por semana.
 - **Faltas por hora:** una falta por alumno, fecha y hora, también sin clase.
 - **Una migración:** `20261223120000_horario_de_matricula`. Hace falta `npm ci` y `npm run db:preparar`, que aplica la migración y corre la semilla (ver la guía). Sin variables nuevas. Si la base de desarrollo tiene algo en domingo, la migración se detiene y hay que recrearla.
-- **Lo que todavía no trae:** la inscripción sigue en clases existentes, con el aforo por clase y el formulario de antes (038b y 038c). Por eso, desde la web, todavía no se puede crear un horario sin clase.
+- **Lo que no trajo (resuelto en la 038b):** la inscripción seguía en clases existentes, con el aforo por clase y el formulario de antes. Por eso, desde la web, todavía no se podía crear un horario sin clase; la 038b lo permite.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 038a» en la guía local.
+
+**038b · Cupo por hora** está en revisión (todavía sin PR). Es la segunda entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
+
+- **Cupo por hora:** la piscina tiene un cupo para cada hora, de lunes a sábado, igual para todos los niveles y planes. El administrador lo escribe en **Configuración**, en **Cupos por hora**. Una hora sin cupo está cerrada, y una academia que todavía no escribe sus cupos no recibe inscripciones (la web lo avisa).
+- **Sin aforo por clase:** las clases ya no tienen aforo. Si se baja el cupo de una hora, o se cierra, por debajo de sus inscritos, la web pide confirmar: nadie pierde su lugar, pero nadie nuevo entra hasta que se libere cupo.
+- **Un día y una hora:** el alumno elige sus días y una sola hora, y puede inscribirse aunque la clase todavía no exista. Queda como «Sin entrenador asignado» y se une sola cuando se crea la clase. Con sesión de recepción se pueden elegir horas distintas por día.
+- **Todas las vías miden la hora:** la inscripción, la renovación, el cambio de horario y de nivel, el cobro, el comprobante, las recuperaciones (de cierre y agendadas) y la asistencia en otro horario usan el cupo de cada hora. Dos personas que toman el último lugar a la vez no pasan del cupo, y no hay errores de base de datos (`40P01`).
+- **Recuperaciones de cierre:** asignar una recuperación exige que sus alumnos quepan en la hora de destino ese día. Los titulares que renuevan conservan su lugar.
+- **Dashboard, reportes y lista:** el dashboard y R11 muestran la ocupación por día y hora; R4 trae el bloque `porHora`; la lista de alumnos puede filtrar por hora.
+- **Grilla de clases:** cada bloque muestra «ocupados de cupo» o «Cerrada», y los grupos sin entrenador tienen su botón «Crear clase».
+- **Una migración:** `20261223123500_cupos_por_hora`. Hace falta `npm run db:preparar` (ver la guía), que aplica la migración y corre la semilla. Todas las horas nacen cerradas. Sin variables nuevas.
+- **Semilla:** `delfines` abre de 08:00 a 19:00 con cupo 30 y tiene una alumna de ejemplo sin entrenador; `tiburones` queda con todas sus horas cerradas.
+- **Lo que todavía no trae:** la 038c, el formulario de inscripción con «¿A quién inscribes?» y todos los planes. Quedan fuera los cupos distintos por día, por nivel o por fecha.
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 038b» en la guía local.
 
 ## Cómo levantarlo en Windows
 
@@ -922,13 +936,13 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Cómo se trabaja:** cada historia tiene su carpeta `specs/NNN-nombre/` (especificación, plan y tareas) y entra al
   proyecto por pull request. Las pruebas protegidas (`// spec: NNN-nombre (pruebas protegidas)`) solo cambian en sus
   propios commits, y la CI lo verifica en cada pull request. Detalles en [`docs/metodologia.md`](docs/metodologia.md).
-- **Aforo y choques de clases:** el cupo de cada clase se bloquea con `bloquearClasesParaCupo` antes de contar u escribir, y
+- **Cupo por hora y choques de clases:** el cupo de cada hora se bloquea con `bloquearHorasParaCupo` (desde la 038b; antes, el de cada clase con `bloquearClasesParaCupo`) antes de contar u escribir, y
   los choques de clases (el mismo entrenador o el mismo nivel en un bloque) los decide la base con índices únicos. Un lote de varios días (024) se escribe en una sola transacción: si un día choca, no queda ninguna clase creada. Las reglas
   para las historias siguientes están en `docs/arquitectura.md`.
 - **Días de cierre (017a):** mientras un cierre está vigente, ninguna asistencia ni falta cae en esa clase. La API toma un bloqueo consultivo por academia (`cierres:{academia}`) antes de marcar, registrar faltas o programar una clase particular, y la base rechaza una asistencia o una falta dentro de un cierre vigente. Las reglas están en `docs/arquitectura.md`.
 - **Recuperaciones de los días de cierre (017b):** una recuperación es la sesión de reemplazo de una clase afectada por un cierre. No cuenta para «una asistencia por día» (D-33), así que cada sesión descuenta su clase. Dos sesiones que empiezan a la misma hora cuentan como una (P-1), y la clase normal solo gana si su ocurrencia está incluida en la mensualidad. Las reglas están en `docs/arquitectura.md`.
 - **Clases recuperables (018a):** el administrador habilita las clases no usadas del mes anterior de un alumno, con cuántas, hasta cuándo y por qué. La base impide habilitar más de lo no usado, y una habilitación no se edita: se anula y se hace otra. Las reglas están en `docs/arquitectura.md`.
-- **Agenda de recuperación (018b):** recepción agenda una clase recuperable en otra clase del mismo nivel con cupo, y el aforo cuenta ese día. Un cierre cancela las agendadas de su franja. Las reglas están en `docs/arquitectura.md`.
+- **Agenda de recuperación (018b):** recepción agenda una clase recuperable en otra clase del mismo nivel con cupo, y el cupo de la hora cuenta ese día (hasta la 038b, el aforo de la clase). Un cierre cancela las agendadas de su franja. Las reglas están en `docs/arquitectura.md`.
 - **Pagos a entrenadores (019):** el administrador registra cada pago en efectivo a un entrenador: desde caja, con su egreso en la caja abierta de quien lo registra, o externo, sin tocar la caja. El entrenador ve sus pagos en solo lectura. El pago y su egreso se guardan en la misma transacción, y la base rechaza un egreso de pago sin su pago. Las reglas están en `docs/arquitectura.md`.
 - **Asistencia en otro horario (020):** recepción puede dejar entrar a un alumno a una clase que está en curso y no es la suya, si esa clase tiene un lugar libre ese día. Es su asistencia del día: descuenta una clase del plan, se ve como «Autorizada fuera de horario» y queda en la auditoría con el motivo. Las reglas están en `docs/arquitectura.md`.
 - **Lista de alumnos y asistencia de hoy (025):** la lista y la vista por clase leen en una sola transacción de la academia, en `REPEATABLE READ`, sin escribir ni auditar. El conteo de cada clase y su vista por clase salen de la misma regla de quién ocupa cupo (`matriculas/ocupacion.ts`), así que coinciden. La asistencia de hoy del entrenador es solo de lectura y solo de sus clases. Las reglas están en `docs/arquitectura.md`.
@@ -1015,7 +1029,7 @@ Las librerías de negocio se agregan con la historia que las usa.
 
 El producto mínimo viable (MVP) incluye las Fases 1 y 2 (D-13).
 
-1. **Operación básica:** usuarios y roles, planes, clases y aforo, inscripción con seguimiento de la solicitud, pagos con
+1. **Operación básica:** usuarios y roles, planes, clases y cupo por hora (desde la 038b; antes, aforo por clase), inscripción con seguimiento de la solicitud, pagos con
    verificación, carnet QR, asistencia (puntual, tarde, falta), caja, mensualidades, cobro proporcional y panel del
    apoderado con su asistencia.
 2. **Gestión académica:** panel del entrenador, rendimiento y nivel por estilo en el panel del apoderado,
