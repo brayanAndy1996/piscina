@@ -1,3 +1,4 @@
+import { BLOQUES } from '@aquagestion/contratos';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -661,7 +662,7 @@ describe('R4 · Asistencia general (criterios 35 y 36)', () => {
       within(screen.getByLabelText('Hora de inicio'))
         .getAllByRole('option')
         .map((opcion) => opcion.textContent),
-    ).toEqual(['Todas las horas', '18:00', '19:00']);
+    ).toEqual(['Todas las horas', ...BLOQUES]);
     expect(screen.getByLabelText('Nivel')).toBeInTheDocument();
     expect(screen.getByLabelText('Entrenador')).toBeInTheDocument();
   });
