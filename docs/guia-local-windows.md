@@ -2706,7 +2706,7 @@ npm run db:preparar
 
 ### La migración `20261223120000_horario_de_matricula` se detiene
 
-Síntoma: `npm run db:preparar` se detiene en el paso «Migrando la base de desarrollo». Si hay algo en domingo, el mensaje es «Recrea la base de desarrollo: hay clases, planes o particulares en domingo». Si hay dos faltas del mismo alumno a la misma fecha y hora, PostgreSQL no puede crear la llave `inasistencias_una_por_hora_key` y lo dice con el código `23505`.
+Síntoma: `npm run db:preparar` se detiene en el paso «Migrando la base de desarrollo». Si hay algo en domingo, el mensaje es «Recrea la base de desarrollo: hay clases, planes o particulares en domingo». Si hay dos faltas del mismo alumno a la misma fecha y hora, el mensaje es «Recrea la base de desarrollo: hay dos faltas del mismo alumno en la misma fecha y hora».
 
 Causa: desde la 038a los planes, las clases, las clases particulares y las recuperaciones de cierre no aceptan domingo, y cada falta es única por alumno, fecha y hora. La migración no convierte ni borra esos datos en silencio, para no perderlos sin avisar. Volver a ejecutar `npm run db:preparar` no lo arregla.
 
