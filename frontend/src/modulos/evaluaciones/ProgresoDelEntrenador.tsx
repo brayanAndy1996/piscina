@@ -1,6 +1,6 @@
 import { NOMBRE_NIVEL, type ProgresoDelEntrenador as Progreso } from '@aquagestion/contratos';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, ESTILO_BOTON } from '../../componentes/ui';
 import { formatearMes, mesActualEnLima } from '../../lib/fechas';
@@ -23,6 +23,8 @@ import { DatosDeLaEvaluacion, SeccionProgreso } from './SeccionProgreso';
  */
 export function ProgresoDelEntrenador({ alumnoId }: { alumnoId: string }) {
   const usuario = useUsuario();
+  // Cómo se llegó a la ficha viaja a la evaluación, para que al volver «Volver» lleve al mismo lugar.
+  const estadoDeLaFicha: unknown = useLocation().state;
   const consulta = useProgresoDelEntrenador(alumnoId);
   useAlPerderSesion(consulta.error);
   const [dialogo, setDialogo] = useState<{ inicial?: RecomendacionInicial } | null>(null);
@@ -107,7 +109,12 @@ export function ProgresoDelEntrenador({ alumnoId }: { alumnoId: string }) {
         propuestas={
           <>
             {mia && mia.estado !== 'CONFIRMADA' ? (
-              <MiEvaluacion evaluacion={mia} puedeEnviar={puedeEnviar} rutaEvaluacion={rutaEvaluacion} />
+              <MiEvaluacion
+                evaluacion={mia}
+                puedeEnviar={puedeEnviar}
+                rutaEvaluacion={rutaEvaluacion}
+                estadoDeLaFicha={estadoDeLaFicha}
+              />
             ) : null}
             {pendienteDeOtro ? (
               <p className="rounded-control border border-informacion/30 bg-informacion-fondo p-3 text-noche">
@@ -121,7 +128,7 @@ export function ProgresoDelEntrenador({ alumnoId }: { alumnoId: string }) {
           puedeEnviar ? (
             <>
               {mia?.estado === 'RECHAZADA' ? null : (
-                <Link to={rutaEvaluacion} className={ESTILO_BOTON.primario}>
+                <Link to={rutaEvaluacion} state={estadoDeLaFicha} className={ESTILO_BOTON.primario}>
                   {mia ? `Corregir la evaluación de ${mes}` : `Evaluar ${mes}`}
                 </Link>
               )}
@@ -155,10 +162,11 @@ interface PropiedadesMiEvaluacion {
   evaluacion: NonNullable<Progreso['miEvaluacionDelMes']>;
   puedeEnviar: boolean;
   rutaEvaluacion: string;
+  estadoDeLaFicha: unknown;
 }
 
 /** La evaluación del mes que el entrenador envió y todavía no está confirmada, o que se rechazó, con lo que envió. */
-function MiEvaluacion({ evaluacion, puedeEnviar, rutaEvaluacion }: PropiedadesMiEvaluacion) {
+function MiEvaluacion({ evaluacion, puedeEnviar, rutaEvaluacion, estadoDeLaFicha }: PropiedadesMiEvaluacion) {
   const titulo = `Tu evaluación de ${formatearMes(evaluacion.mes)}`;
   return (
     <section aria-label={titulo} className="space-y-2 rounded-control border border-separador bg-suave p-3">
@@ -173,6 +181,7 @@ function MiEvaluacion({ evaluacion, puedeEnviar, rutaEvaluacion }: PropiedadesMi
       {evaluacion.estado === 'RECHAZADA' && puedeEnviar ? (
         <Link
           to={rutaEvaluacion}
+          state={estadoDeLaFicha}
           aria-label={`Corregir y enviar de nuevo la evaluación de ${formatearMes(evaluacion.mes)}`}
           className={ESTILO_BOTON.primario}
         >

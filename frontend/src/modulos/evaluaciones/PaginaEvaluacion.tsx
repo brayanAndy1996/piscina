@@ -7,7 +7,7 @@ import {
 } from '@aquagestion/contratos';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import {
   Alerta,
@@ -59,6 +59,8 @@ export function PaginaEvaluacion() {
 
 function ContenidoEvaluacion() {
   const { id = '' } = useParams();
+  // Cómo se llegó a la ficha (desde «Alumnos» o desde el horario) se conserva al volver a ella.
+  const estadoDeLaFicha: unknown = useLocation().state;
   const consulta = useProgresoDelEntrenador(id);
   useAlPerderSesion(consulta.error);
   // Lo que se muestra al abrir: la lectura que llegó de la API al entrar (no una copia vieja de la caché). Después no se reemplaza: si el mes
@@ -68,11 +70,11 @@ function ContenidoEvaluacion() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to={`/panel/mis-alumnos/${encodeURIComponent(id)}`} className={ESTILO_ENLACE}>
+      <Link to={`/panel/mis-alumnos/${encodeURIComponent(id)}`} state={estadoDeLaFicha} className={ESTILO_ENLACE}>
         ← Volver a la ficha
       </Link>
       {inicial ? (
-        <Formulario alumnoId={id} inicial={inicial} vivo={consulta.data ?? inicial} />
+        <Formulario alumnoId={id} inicial={inicial} vivo={consulta.data ?? inicial} estadoDeLaFicha={estadoDeLaFicha} />
       ) : consulta.isError ? (
         <>
           <h1 className="titulo-pagina">Evaluación del mes</h1>
@@ -101,9 +103,10 @@ interface PropiedadesFormulario {
   alumnoId: string;
   inicial: ProgresoDelEntrenador;
   vivo: ProgresoDelEntrenador;
+  estadoDeLaFicha: unknown;
 }
 
-function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
+function Formulario({ alumnoId, inicial, vivo, estadoDeLaFicha }: PropiedadesFormulario) {
   const mes = inicial.mesEnCurso;
   const nombre = `${inicial.alumno.nombres} ${inicial.alumno.apellidos}`;
   const { register, handleSubmit, setError, clearErrors, reset, formState } = useForm<CamposDeLaEvaluacion>({
@@ -271,7 +274,11 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
 
         {/* En el celular «Guardar» se ve arriba de «Volver a la ficha» aunque en el DOM va después, como hoy (`flex-col-reverse`). */}
         <BarraDeAcciones className="max-sm:flex-col-reverse max-sm:items-stretch sm:justify-end">
-          <Link to={`/panel/mis-alumnos/${encodeURIComponent(alumnoId)}`} className={ESTILO_BOTON.secundario}>
+          <Link
+            to={`/panel/mis-alumnos/${encodeURIComponent(alumnoId)}`}
+            state={estadoDeLaFicha}
+            className={ESTILO_BOTON.secundario}
+          >
             Volver a la ficha
           </Link>
           <button type="submit" disabled={deshabilitado} className={ESTILO_BOTON.primario}>
