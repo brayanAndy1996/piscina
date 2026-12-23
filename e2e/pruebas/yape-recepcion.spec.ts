@@ -4,6 +4,7 @@ import { type Browser, expect, type Page, test } from '@playwright/test';
 import sharp from 'sharp';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { type DatosDeLosDescuentos, sembrarDescuentos } from '../utilidades/sembrar-descuentos';
+import { fueraDeDomingo } from '../utilidades/horarios';
 
 // Historia 023a, criterio 23 (crítico, E2E; HU-07 a HU-09, D-04, D-34): recepción registra el Yape de una solicitud y lo aprueba, de punta a punta.
 // Siembra su propia academia por SQL (`utilidades/sembrar-descuentos.ts`: un administrador, una secretaria, un plan semanal de S/ 400.00 con 4 clases y una clase cada
@@ -55,7 +56,7 @@ async function inscribirDesdeElFormulario(
   datos: DatosDeLosDescuentos,
   persona: Persona,
 ): Promise<string> {
-  const manana = hoyEnLima(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const manana = fueraDeDomingo(hoyEnLima(new Date(Date.now() + 24 * 60 * 60 * 1000)), 1);
   await pagina.goto(`/a/${datos.nombreCorto}/inscripcion`);
   await expect(pagina.getByRole('heading', { level: 1, name: 'Inscripción' })).toBeVisible();
   const botonSiguiente = pagina.getByRole('button', { name: 'Siguiente', exact: true });

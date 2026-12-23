@@ -6,7 +6,7 @@ import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { hoyEnLima } from './sembrar-panel';
-import { SQL_HORARIO_DE_LA_CLASE_AGREGADA } from './horarios';
+import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE_AGREGADA } from './horarios';
 
 // Sembrador de la E2E de las recuperaciones (historia 017b, criterio 39). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo) y
 // no depende de la semilla ni de la hora a la que corre: una academia propia con nombre único por corrida, un administrador (clave inicial igual al DNI y cambio
@@ -125,7 +125,8 @@ export async function sembrarRecuperaciones(hoy: string = hoyEnLima()): Promise<
   const nombreCorto = `e2e-${sufijo}`;
   const fechaDelCierre = fechaDelCierreSiguiente(hoy);
   const fechaDeLaRecup = fechaDeLaRecuperacion(fechaDelCierre);
-  const ayer = sumarDias(hoy, -1);
+  // Sin domingos (038a, criterio 14): si ayer fue domingo, la recuperación ya terminada es la del sábado.
+  const ayer = fueraDeDomingo(sumarDias(hoy, -1), -1);
   const hayAyer = mesDe(ayer) === mesDe(hoy);
   const fechaDelCierreDeAyerOpcional = hayAyer ? fechaDelCierreDeAyer(ayer) : null;
 

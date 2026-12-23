@@ -6,7 +6,7 @@ import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { hoyEnLima } from './sembrar-panel';
-import { SQL_HORARIO_DE_LA_CLASE } from './horarios';
+import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E de las recuperaciones agendadas (historia 018b, criterio 40). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo) y no depende de la semilla ni de la hora a la que corre: una academia propia con nombre único por
 // corrida, todo calculado con el día de hoy de Lima (el reloj del sistema es el de la API: las E2E no fijan la hora). Datos inventados.
@@ -120,8 +120,9 @@ export async function sembrarRecuperacionesAgendadas(
 ): Promise<DatosDeLasRecuperacionesAgendadas> {
   const sufijo = randomBytes(4).toString('hex');
   const nombreCorto = `e2e-${sufijo}`;
-  const manana = sumarDias(hoy, 1);
-  const ayer = sumarDias(hoy, -1);
+  // Sin domingos (038a, criterio 14): «mañana» y «ayer» se corren un día si caen en domingo.
+  const manana = fueraDeDomingo(sumarDias(hoy, 1), 1);
+  const ayer = fueraDeDomingo(sumarDias(hoy, -1), -1);
   const hayAyer = mesDe(ayer) === mesDe(hoy);
   const [anioDeManana = 0, mesDeManana = 1] = partes(manana);
   const [anioDeHoy = 0, mesDeHoy = 1] = partes(hoy);

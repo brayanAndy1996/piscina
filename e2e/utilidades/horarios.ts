@@ -36,3 +36,13 @@ export function omitirSiEsDomingo(): void {
  * que necesitan que esa clase sea de hoy se omiten con `omitirSiEsDomingo`.
  */
 export const diaDeClase = (diaIso: number): number => Math.min(diaIso, 6);
+
+/**
+ * La fecha `AAAA-MM-DD` dada o, si es domingo, la del lunes siguiente (`paso` 1) o la del sábado anterior (`paso` -1): no hay clases,
+ * particulares ni recuperaciones en domingo, así que «mañana» y «ayer» se corren un día.
+ */
+export function fueraDeDomingo(fecha: string, paso: 1 | -1): string {
+  const instante = new Date(`${fecha}T00:00:00Z`);
+  if (instante.getUTCDay() === 0) instante.setUTCDate(instante.getUTCDate() + paso);
+  return instante.toISOString().slice(0, 10);
+}

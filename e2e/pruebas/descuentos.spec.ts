@@ -4,6 +4,7 @@ import { type Browser, expect, type Page, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { leerEstadoDelDescuento, sembrarDescuentos } from '../utilidades/sembrar-descuentos';
 import { hoyEnLima } from '../utilidades/sembrar-panel';
+import { fueraDeDomingo } from '../utilidades/horarios';
 
 // Historia 015, criterio 37: el flujo con código de descuento de punta a punta. Siembra su propia academia por SQL (`utilidades/sembrar-descuentos.ts`: un
 // administrador, una secretaria, un plan semanal de S/ 400.00 con 4 clases y una clase cada día): no depende de la semilla ni de la hora a la que corre.
@@ -67,7 +68,7 @@ test('el administrador crea un código, el cliente se inscribe con él, recepci�
   const cliente = await nuevaSesion(browser);
   const secretaria = await nuevaSesion(browser);
   const hoy = hoyEnLima();
-  const manana = hoyEnLima(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const manana = fueraDeDomingo(hoyEnLima(new Date(Date.now() + 24 * 60 * 60 * 1000)), 1);
   const finDeLaVigencia = hoyEnLima(new Date(Date.now() + 90 * 24 * 60 * 60 * 1000));
   const usados = new Set([datos.administrador.dni, datos.secretaria.dni]);
   let dniDelCliente = dniInventado();
