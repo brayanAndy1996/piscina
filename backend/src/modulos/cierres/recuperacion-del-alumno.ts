@@ -45,10 +45,18 @@ const COLUMNAS_POR_ALIAS = {
 
 export type AliasDeLaRecuperacion = keyof typeof COLUMNAS_POR_ALIAS;
 
+/**
+ * La condición 1 sola: la ocurrencia cerrada está incluida en su mensualidad. Con ella el panel del alumno decide qué cierres muestra, también cuando la recuperación no es suya.
+ */
+export function ocurrenciaEsDeSuMensualidadSql(alias: AliasDeLaRecuperacion): Fragmento {
+  const c = COLUMNAS_POR_ALIAS[alias];
+  return sql`((${c.cierreFecha} + ${c.horaInicio}) AT TIME ZONE 'America/Lima') > GREATEST(${c.creadoEn}, ${c.agregadaEn})`;
+}
+
 export function recuperacionEsDelAlumnoSql(alias: AliasDeLaRecuperacion): Fragmento {
   const c = COLUMNAS_POR_ALIAS[alias];
   // `GREATEST` ignora los nulos; sin ninguno de los dos, o sin recuperación, la comparación es nula y `IS NOT FALSE` la deja pasar.
-  return sql`(((${c.cierreFecha} + ${c.horaInicio}) AT TIME ZONE 'America/Lima') > GREATEST(${c.creadoEn}, ${c.agregadaEn})
+  return sql`(${ocurrenciaEsDeSuMensualidadSql(alias)}
     AND (((${c.recuperacionFecha} + ${c.recuperacionHora}) AT TIME ZONE 'America/Lima') > GREATEST(${c.agregadaEn}, ${c.nivelDesde})) IS NOT FALSE
     AND NOT EXISTS (
           SELECT 1 FROM recuperaciones_cierre rp
