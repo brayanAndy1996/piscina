@@ -18,7 +18,7 @@ import { MisRecuperacionesService } from './mis-recuperaciones.service';
 
 /**
  * El horario del entrenador (spec 012, criterio 10; HU-18): `GET /api/mi-horario` sin ningún id. El entrenador sale solo de la sesión: un `?entrenadorId=`, `?usuarioId=`,
- * `?academiaId=`, `?claseId=`, un cuerpo o una cabecera se ignoran (criterio 3). `VER_FICHA_ALUMNO` con alcance `SUS_ALUMNOS`. Orden de las comprobaciones (el de 002): sesión → academia
+ * `?academiaId=`, `?claseId=`, un cuerpo o una cabecera se ignoran (criterio 3). `VER_FICHA_ALUMNO` con alcance `DATOS_LIMITADOS`. Orden de las comprobaciones (el de 002): sesión → academia
  * activa → cambio obligatorio → permiso → alcance. Respuesta con `Cache-Control: no-store` (DT-14). Solo `GET`: otros métodos son una ruta inexistente (404) y `HEAD` también
  * (`/mi-horario` está en `PREFIJOS_SIN_HEAD`).
  */
@@ -42,7 +42,7 @@ export class MiHorarioController {
 
   /**
    * `GET /api/mi-horario/clases-particulares` (spec 016b, criterio 36; DR-10, DT-19): las clases particulares del entrenador de la sesión, de hoy en adelante. El mismo permiso y el
-   * mismo alcance que `GET /api/mi-horario`: `VER_FICHA_ALUMNO` con `SUS_ALUMNOS`; el administrador y la secretaria reciben 403. Un `?entrenadorId=` se ignora: el entrenador sale de
+   * mismo alcance que `GET /api/mi-horario`: `VER_FICHA_ALUMNO` con `DATOS_LIMITADOS`; el administrador y la secretaria reciben 403. Un `?entrenadorId=` se ignora: el entrenador sale de
    * la sesión. `Cache-Control: no-store`.
    */
   @Get('clases-particulares')
