@@ -131,8 +131,13 @@ export const DESGLOSE_CERO: Readonly<Desglose> = Object.freeze(
   Object.fromEntries(CLAVES_DESGLOSE.map((clave) => [clave, 0])) as Desglose,
 );
 
-/** El quién recibió de las pruebas (nombre inventado). */
+/** El quién recibió de `cuerpoCierre` (nombre inventado). */
 export const RECIBIDO_POR_DE_PRUEBA = 'Rosa Alvarez';
+/**
+ * El quién recibió de los cierres sembrados (`filaCierreValida` y `cerrarCajaDePrueba`): un nombre que no es de ningún usuario de las pruebas, para
+ * que las pruebas que comprueban que un nombre de A no sale en B (o el de otra persona en lo de una secretaria) no lo confundan con un usuario.
+ */
+export const RECIBIDO_POR_SEMBRADO = 'Nilda Quiñones';
 
 /** El desglose de un monto con los billetes más grandes posibles. Lanza `Error` si el monto no se puede formar (no es múltiplo de 0.10). */
 export function desgloseDe(monto: string): Desglose {
@@ -554,7 +559,7 @@ export function filaCierreValida(
     declarado_transferencia: declaradoTransferencia,
     diferencia_yape: montoTexto(diferenciaYape),
     diferencia_transferencia: montoTexto(diferenciaTransferencia),
-    recibido_por: b.recibidoPor ?? RECIBIDO_POR_DE_PRUEBA,
+    recibido_por: b.recibidoPor ?? RECIBIDO_POR_SEMBRADO,
     observacion: cuadra ? null : 'Diferencia de la prueba',
     tardio: false,
     cerrado_por: cerradoPor,
@@ -752,7 +757,7 @@ export async function cerrarCajaDePrueba(
   const diferenciaTransferencia = montoTexto(
     centimos(declaradoTransferencia) - centimos(totales.ingresosTransferencia),
   );
-  const recibidoPor = opciones.recibidoPor ?? RECIBIDO_POR_DE_PRUEBA;
+  const recibidoPor = opciones.recibidoPor ?? RECIBIDO_POR_SEMBRADO;
   const cuadra = [diferencia, diferenciaYape, diferenciaTransferencia].every((d) => centimos(d) === 0n);
   // Por defecto el cierre es del mismo día de la caja y nunca queda en el futuro del reloj de las pruebas (10:00 de hoy): una caja de
   // hoy se cierra a las 09:50 (así una reapertura con `AHORA_PRUEBAS` cumple `reabierto_en >= cerrado_en`); las de otros días, a las 18:00.
