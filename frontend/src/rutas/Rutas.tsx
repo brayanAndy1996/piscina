@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { DetalleCaja } from '../modulos/caja/DetalleCaja';
 import { PaginaCarnetAlumno } from '../modulos/alumnos/PaginaCarnetAlumno';
+import { PaginaEditarDatos } from '../modulos/alumnos/PaginaEditarDatos';
 import { PaginaAlumnos } from '../modulos/alumnos/PaginaAlumnos';
 import { PaginaAsistencia } from '../modulos/asistencia/PaginaAsistencia';
 import { PaginaCaja } from '../modulos/caja/PaginaCaja';
@@ -75,6 +76,7 @@ export function Rutas() {
         <Route path="/panel/reportes" element={<PaginaReportes />} />
         <Route path="/panel/alumnos" element={<PaginaAlumnos />} />
         <Route path="/panel/alumnos/:id" element={<PaginaCarnetAlumno />} />
+        <Route path="/panel/alumnos/:id/editar" element={<PaginaEditarDatos />} />
         <Route path="/panel/mensualidades" element={<PaginaMensualidades />} />
         <Route path="/panel/asistencia" element={<PaginaAsistencia />} />
         <Route path="/panel/mi-carnet" element={<PaginaMiCarnet />} />

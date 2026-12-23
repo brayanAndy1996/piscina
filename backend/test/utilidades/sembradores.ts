@@ -15,6 +15,7 @@
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): se suma el sembrador de `public.logos_academia` (una fila con logo vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): se suma el sembrador de `public.aperturas_inscripcion`, que delega en `sembrarAperturaDeCatalogo` de `aperturas-inscripcion.ts`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 037b (spec 037-ajustes-inscripcion-y-panel, criterio 6.1; D-43 punto 12, aprobado por Bryan el 22/12/2026): se suma el sembrador de `public.qrs_yape_academia` (una fila con QR vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterio 2; D-43 punto 14): se suma el sembrador de `public.cambios_datos_alumno` (una entrada de auditoría y su fila de historial), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 040 (spec 040-cierre-caja, «Cambios al modelo de datos»): el cierre que siembra `public.cierres_caja` llena las columnas nuevas. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
@@ -645,6 +646,26 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
        VALUES ($1::uuid, $2::uuid, $3::uuid, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, false, $4::uuid, now(), $5::uuid, now(),
                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Rosa Alvarez')`,
       [randomUUID(), academiaId, cajaId, usuarioId, randomUUID()],
+      { academiaId },
+    );
+  },
+  // Historia 042, criterio 2: cada llamada crea un alumno, su entrada de auditoría `ALUMNO_DATOS_EDITADOS` (una fila de historial por entrada) y los
+  // valores anterior y nuevo de un campo inventado.
+  'public.cambios_datos_alumno': async (academiaId) => {
+    const alumnoId = await crearAlumnoSolo(academiaId);
+    const auditoriaId = randomUUID();
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.auditoria (id, academia_id, fecha_hora, actor_tipo, accion, entidad, entidad_id)
+       VALUES ($1::uuid, $2::uuid, now(), 'SISTEMA', 'ALUMNO_DATOS_EDITADOS', 'alumno', $3)`,
+      [auditoriaId, academiaId, alumnoId],
+      { academiaId },
+    );
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.cambios_datos_alumno (id, academia_id, auditoria_id, alumno_id, valores_antes, valores_despues, creado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, '{"alumno.direccion": null}'::jsonb, '{"alumno.direccion": "Jr. Sembrado 1"}'::jsonb, now())`,
+      [randomUUID(), academiaId, auditoriaId, alumnoId],
       { academiaId },
     );
   },
