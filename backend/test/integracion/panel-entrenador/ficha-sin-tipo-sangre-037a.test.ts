@@ -1,4 +1,5 @@
 // spec: 037-ajustes-inscripcion-y-panel (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterio 3 e «Impacto en especificaciones anteriores», 037): `tipoSangre` sale de la ficha del entrenador, así que sus casos quedan solo en la del personal y para el entrenador se comprueba que no llega).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -14,8 +15,8 @@ import {
 } from '../../utilidades/escenario-entrenador';
 import { pedirCrudo } from '../../utilidades/escenario-panel';
 
-// Lote 037a, criterios 4.4 y 4.9 (crítico, datos médicos y de menores): la ficha del entrenador y la del personal traen
-// `tipoSangre: null` cuando no se indicó, y `NO_SABE` cuando se respondió «No sé». Las dos respuestas cumplen su contrato.
+// Lote 037a, criterios 4.4 y 4.9 (crítico, datos médicos y de menores): la ficha del personal trae `tipoSangre: null` cuando no se indicó, y `NO_SABE` cuando se
+// respondió «No sé»; la del entrenador, desde la 041a, no lleva el tipo de sangre. Las dos respuestas cumplen su contrato.
 
 describe('lote 037a: las fichas con el tipo de sangre sin indicar', () => {
   let ctx: AppCarnet;
@@ -77,10 +78,12 @@ describe('lote 037a: las fichas con el tipo de sangre sin indicar', () => {
     return ficha;
   };
 
-  it('4.4 y 4.9: la ficha del entrenador trae `tipoSangre: null`', async () => {
+  it('041a: la ficha del entrenador ya no lleva `tipoSangre`, tampoco cuando no se indicó', async () => {
     await fijarTipoDeSangre(null);
 
-    expect((await delEntrenador()).fichaMedica).toHaveProperty('tipoSangre', null);
+    const { fichaMedica } = await delEntrenador();
+    expect(fichaMedica).not.toBeNull();
+    expect(fichaMedica).not.toHaveProperty('tipoSangre');
   });
 
   it.each(['secretaria', 'admin'] as const)(
@@ -92,7 +95,7 @@ describe('lote 037a: las fichas con el tipo de sangre sin indicar', () => {
     },
   );
 
-  it('4.4: con la ficha saltada (todo en NULL), `fichaMedica` sigue siendo un objeto, con todos sus datos en null', async () => {
+  it('4.4: con la ficha saltada (todo en NULL), `fichaMedica` sigue siendo un objeto, con todos los datos que le tocan a cada uno en null', async () => {
     await fijarTipoDeSangre(null, true);
     const vacia = {
       tipoSangre: null,
@@ -103,14 +106,14 @@ describe('lote 037a: las fichas con el tipo de sangre sin indicar', () => {
       contactoEmergencia: null,
     };
 
-    expect((await delEntrenador()).fichaMedica).toEqual(vacia);
+    expect((await delEntrenador()).fichaMedica).toEqual({ alergias: null, enfermedades: null, medicamentos: null });
     expect((await delPersonal(sesiones.secretaria)).fichaMedica).toEqual(vacia);
   });
 
-  it('4.4: `NO_SABE` sigue llegando como `NO_SABE` en las dos fichas', async () => {
+  it('4.4 (041a): `NO_SABE` sigue llegando como `NO_SABE` en la ficha del personal y no sale en la del entrenador', async () => {
     await fijarTipoDeSangre('NO_SABE');
 
-    expect((await delEntrenador()).fichaMedica).toHaveProperty('tipoSangre', 'NO_SABE');
+    expect(JSON.stringify(await delEntrenador())).not.toContain('NO_SABE');
     expect((await delPersonal(sesiones.secretaria)).fichaMedica).toHaveProperty('tipoSangre', 'NO_SABE');
   });
 });
