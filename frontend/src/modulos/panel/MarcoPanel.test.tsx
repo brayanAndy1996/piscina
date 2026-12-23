@@ -20,7 +20,7 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Mensualidades', '/panel/mensualidades'],
     ['Clases particulares', '/panel/clases-particulares'],
     ['Días de cierre', '/panel/cierres'],
-    ['Cambios de nivel', '/panel/cambios-de-nivel'],
+    ['Aprobaciones', '/panel/aprobaciones'],
     ['Asistencia', '/panel/asistencia'],
     ['Nueva inscripción', '/a/delfines/inscripcion'],
     ['Caja', '/panel/caja'],
@@ -41,7 +41,7 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Alumnos y carnets', '/panel/alumnos'],
     ['Mensualidades', '/panel/mensualidades'],
     ['Clases particulares', '/panel/clases-particulares'],
-    ['Cambios de nivel', '/panel/cambios-de-nivel'],
+    ['Aprobaciones', '/panel/aprobaciones'],
     ['Asistencia', '/panel/asistencia'],
     ['Nueva inscripción', '/a/delfines/inscripcion'],
     ['Caja', '/panel/caja'],
@@ -52,6 +52,8 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
   ],
   ENTRENADOR: [
     ['Mi horario', '/panel/mi-horario'],
+    // spec 041a, criterio 32: el menú del entrenador suma «Alumnos».
+    ['Alumnos', '/panel/mis-alumnos'],
     // spec 034, criterio 38: el menú del entrenador suma «Asistencia de mis clases» (de `VER_REPORTES_ASISTENCIA` con `SUS_CLASES`) entre «Mi horario» y «Mis pagos».
     ['Asistencia de mis clases', '/panel/asistencia-de-mis-clases'],
     ['Mis pagos', '/panel/mis-pagos'],
@@ -456,7 +458,7 @@ describe('cambio de contraseña obligatorio (criterio 27)', () => {
       within(menuDeOpciones())
         .getAllByRole('link')
         .map((e) => e.getAttribute('href')),
-    ).toEqual(['/panel/mi-horario', '/panel/asistencia-de-mis-clases', '/panel/mis-pagos']);
+    ).toEqual(['/panel/mi-horario', '/panel/mis-alumnos', '/panel/asistencia-de-mis-clases', '/panel/mis-pagos']);
   });
 });
 

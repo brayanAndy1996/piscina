@@ -2,14 +2,22 @@ import type { AsistenciaDeHoy, EstadoAsistenciaDeHoy } from '@aquagestion/contra
 import { esErrorDeApi } from '../../api/cliente';
 import { mensajeGeneral } from '../../lib/errores';
 
-/** Los textos del panel del entrenador (spec 012, criterios 23 a 25). Todo en español y sin códigos. */
+/** Los textos del panel del entrenador (spec 012, criterios 23 a 25, y 041a, criterio 32). Todo en español y sin códigos. */
 
 export const TEXTO_SOLO_LECTURA = 'Para corregir un dato del alumno, avisa a recepción.';
 export const TEXTO_SIN_CLASES_HOY = 'Hoy no tienes clases';
 export const TEXTO_SIN_CLASES_ASIGNADAS = 'Todavía no tienes clases asignadas';
 export const TEXTO_SIN_ALUMNOS = 'Esta clase no tiene alumnos este mes.';
 export const TEXTO_SIN_CLASES_PARTICULARES = 'No tienes clases particulares programadas.';
-export const TEXTO_NO_ES_SU_ALUMNO = 'No encontramos a este alumno entre los tuyos.';
+export const TEXTO_NO_ES_SU_ALUMNO = 'No encontramos a este alumno.';
+
+/** El estado de navegación que dice que a la ficha se llegó desde «Alumnos», para volver allí. */
+export const DESDE_MIS_ALUMNOS = { desdeMisAlumnos: true } as const;
+
+export const TEXTO_EMERGENCIA = 'En una emergencia, avisa a recepción: allí están los teléfonos.';
+export const TEXTO_SIN_RESULTADOS = 'No encontramos alumnos con ese nombre.';
+export const TEXTO_HAY_MAS_ALUMNOS = 'Hay más resultados: escribe el nombre completo';
+export const TEXTO_SIN_PROPUESTAS = 'No tienes propuestas pendientes ni rechazadas en los últimos 30 días.';
 
 /** «1 alumno», «2 alumnos», «0 alumnos». */
 export function textoDeAlumnos(cantidad: number): string {

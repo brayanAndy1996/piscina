@@ -1,6 +1,10 @@
 import {
+  CAMPOS_DE_LA_EVALUACION,
+  type CampoDeLaEvaluacion,
+  type ContenidoDeEvaluacion,
   type EstadoRecomendacion,
   NIVELES,
+  NOMBRE_ESTILO,
   NOMBRE_NIVEL,
   type NivelNatacion,
   formatearTiempo,
@@ -10,19 +14,48 @@ import { esErrorDeApi } from '../../api/cliente';
 import { mensajeGeneral } from '../../lib/errores';
 import { capitalizar, formatearMes } from '../../lib/fechas';
 
-/** Los textos de las evaluaciones y los cambios de nivel (spec 013, criterios 27 a 29). Todo en español y sin códigos. */
+/** Los textos de las evaluaciones y las recomendaciones de cambio de nivel (spec 013, criterios 27 a 29). Todo en español y sin códigos. */
 
 export const TEXTO_SIN_EVALUAR = 'Sin evaluar';
-export const TEXTO_NO_ES_SU_ALUMNO = 'No encontramos a este alumno entre los tuyos.';
+export const TEXTO_NO_ES_SU_ALUMNO = 'No encontramos a este alumno.';
 export const TEXTO_SIN_EVALUACIONES_ALUMNO = 'Tu entrenador todavía no registró evaluaciones.';
 export const TEXTO_SIN_EVALUACIONES = 'Todavía no hay evaluaciones de este alumno.';
 export const TEXTO_MES_TERMINO = 'El mes terminó: esta evaluación ya no se puede guardar.';
-export const TEXTO_YA_RESUELTA = 'Otra persona ya la resolvió.';
-export const TEXTO_SIN_PENDIENTES = 'No hay recomendaciones de cambio de nivel por resolver.';
 
 /** «Intermedio» o «Sin evaluar». */
 export function textoDeNivel(nivel: NivelNatacion | null): string {
   return nivel === null ? TEXTO_SIN_EVALUAR : NOMBRE_NIVEL[nivel];
+}
+
+/** El nombre de cada uno de los nueve campos de la evaluación. */
+export const NOMBRE_CAMPO_DE_LA_EVALUACION: Readonly<Record<CampoDeLaEvaluacion, string>> = {
+  ...NOMBRE_ESTILO,
+  resistencia: 'Resistencia',
+  respiracion: 'Respiración',
+  tiempo25m: 'Tiempo en 25 m',
+  tiempo50m: 'Tiempo en 50 m',
+  observaciones: 'Observaciones',
+};
+
+export interface FilaDeLaEvaluacion {
+  campo: CampoDeLaEvaluacion;
+  nombre: string;
+  /** Como se muestra, o `null` si el campo quedó sin llenar. */
+  valor: string | null;
+}
+
+/** Los nueve campos de una evaluación tal como se muestran, en el orden de `CAMPOS_DE_LA_EVALUACION`. */
+export function filasDeLaEvaluacion(evaluacion: Omit<ContenidoDeEvaluacion, 'mes'>): FilaDeLaEvaluacion[] {
+  return CAMPOS_DE_LA_EVALUACION.map((campo) => {
+    const nombre = NOMBRE_CAMPO_DE_LA_EVALUACION[campo];
+    if (campo === 'observaciones') return { campo, nombre, valor: evaluacion.observaciones };
+    if (campo === 'tiempo25m' || campo === 'tiempo50m') {
+      const tiempo = evaluacion[campo];
+      return { campo, nombre, valor: tiempo === null ? null : formatearTiempo(tiempo) };
+    }
+    const nivel = evaluacion[campo];
+    return { campo, nombre, valor: nivel === null ? null : NOMBRE_NIVEL[nivel] };
+  });
 }
 
 /** La posición del nivel entre los tres, en el orden de `NIVELES`: Básico 1, Intermedio 2, Avanzado 3 (spec 021c, criterio 91; DT-47). */
@@ -106,27 +139,4 @@ export function mensajeDeRecomendar(error: unknown): string {
 /** Un error de la recomendación que no se arregla volviendo a enviar. */
 export function esRecomendacionSinSalida(error: unknown): boolean {
   return esErrorDeApi(error, 409, 'RECOMENDACION_PENDIENTE') || esErrorDeApi(error, 404) || esErrorDeApi(error, 403);
-}
-
-/** Si la recomendación ya la resolvió otra persona (409 `SOLICITUD_YA_RESUELTA`) o ya no existe (404): la web recarga la bandeja. */
-export function esResolucionYaHecha(error: unknown): boolean {
-  return esErrorDeApi(error, 409, 'SOLICITUD_YA_RESUELTA') || esErrorDeApi(error, 404);
-}
-
-export function mensajeDeResolver(error: unknown): string {
-  if (esErrorDeApi(error, 409, 'SOLICITUD_YA_RESUELTA')) return TEXTO_YA_RESUELTA;
-  if (esErrorDeApi(error, 404)) return 'Esta recomendación ya no existe.';
-  if (esErrorDeApi(error, 409, 'NIVEL_DESACTUALIZADO')) {
-    return 'El nivel del alumno cambió desde que el entrenador hizo la recomendación. Recházala y pídele que haga otra.';
-  }
-  if (esErrorDeApi(error, 409, 'ALUMNO_INACTIVO')) {
-    return 'El alumno está inactivo, así que no se puede cambiar su nivel. Puedes rechazar la recomendación.';
-  }
-  if (esErrorDeApi(error, 403)) return 'Tu rol no puede resolver cambios de nivel.';
-  return mensajeGeneral(error);
-}
-
-/** El aviso al aprobar (criterio 29). */
-export function avisoDeAprobacion(nombre: string, nivel: NivelNatacion): string {
-  return `El nivel de ${nombre} ahora es ${NOMBRE_NIVEL[nivel]}. Sus clases de este mes no cambian: si hace falta, cámbialas desde su ficha.`;
 }

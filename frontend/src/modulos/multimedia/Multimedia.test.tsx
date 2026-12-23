@@ -38,7 +38,6 @@ const FICHA = {
     nombres: 'Lucía Fernanda',
     apellidos: 'Prado Quispe',
     edad: 11,
-    esMenor: true,
     foto: null,
     nivel: 'BASICO',
   },
@@ -54,6 +53,7 @@ const PROGRESO = {
   miEvaluacionDelMes: null,
   evaluaciones: [],
   recomendacion: null,
+  pendienteDeOtro: null,
 };
 
 // El panel del alumno mínimo (sin mensualidad): lo que se prueba aquí es «Mis fotos»; el resto del panel lo prueba `panel-alumno/PanelDelAlumno.test.tsx`.
@@ -91,6 +91,13 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
       cuerpo: { mes: '2026-11', matricula: null, registros: [] },
     }),
     'GET /api/mi-panel/progreso': () => ({ estado: 200, cuerpo: MI_PROGRESO }),
+    // Spec 041a: los comentarios de cada pantalla (su contenido lo prueba `comentarios/Comentarios.test.tsx`); aquí no hay ninguno.
+    [`GET /api/mis-alumnos/${ID_ALUMNO}/comentarios`]: () => ({
+      estado: 200,
+      cuerpo: { comentarios: [], hayMas: false },
+    }),
+    [`GET /api/alumnos/${ID_ALUMNO}/comentarios`]: () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
+    'GET /api/mi-panel/comentarios': () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
     ...rutas,
   });
 }
@@ -199,13 +206,13 @@ describe('ficha del entrenador: sección «Fotos» (criterio 28)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('con un 404 dice que no es su alumno, sin ofrecer reintentar, y el resto de la ficha sigue', async () => {
-    servidor('ENTRENADOR', { [RUTA_FOTOS_DEL_ALUMNO]: () => error('NO_ENCONTRADO', 404) });
+  it('con un 404 (no es de sus clases) no muestra la sección «Fotos», y el resto de la ficha sigue (041a, criterio 32)', async () => {
+    const api = servidor('ENTRENADOR', { [RUTA_FOTOS_DEL_ALUMNO]: () => error('NO_ENCONTRADO', 404) });
     mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
-    const seccion = await seccionFotos();
-    expect(await within(seccion).findByText('No encontramos a este alumno entre los tuyos.')).toBeInTheDocument();
-    expect(within(seccion).queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Progreso' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Fotos' })).not.toBeInTheDocument());
+    expect(llamadas(api, RUTA_FOTOS_DEL_ALUMNO)).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('con otro error ofrece «Volver a intentar» y vuelve a pedir las fotos', async () => {
