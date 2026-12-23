@@ -5,7 +5,7 @@
 //   contarMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  solo las matrículas.
 //   leerMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  las personas detrás de ese conteo, una fila por (clase, persona), con el mismo fragmento SQL (025b, DT-7).
 //   leerMatriculasQueOcupanElBloque(tx, { nivel, diaSemana, horaInicio }, mes, ahora)  las personas de un día y una hora, tengan clase o no.
-//   Por día y hora (`ocupacion-por-hora.ts`, el cupo de la piscina): contarOcupacionPorHora, contarOcupacionDeLaHoraElDia, contarReservasDePrioridadPorHora, contarTitularesDeLaClaseSinRenovar, cuposParaInscripcionNueva y contarInscritosPorHora;
+//   Por día y hora (`ocupacion-por-hora.ts`, el cupo de la piscina): contarOcupacionPorHora, contarOcupacionDeLaHoraElDia, contarReservasDePrioridadPorHora, cuposParaInscripcionNueva y contarInscritosPorHora;
 //   leerOcupacionDeLaSemana (`ocupacion-semana.ts`) es la lectura única del dashboard, R11 y la ocupación de la semana.
 //   leerHorarioDeLaMatricula(tx, matriculaId), leerDiasYHorasDeMatriculas, insertarHorario y reemplazarHorario  el horario (día, hora y nivel) de una matrícula (038a, `horario.ts`).
 // Cuentan sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo` (de `clases/`). Sin Nest, como `leerConfiguracion`.
@@ -26,7 +26,6 @@ export {
   contarOcupacionDeLaHoraElDia,
   contarOcupacionPorHora,
   contarReservasDePrioridadPorHora,
-  contarTitularesDeLaClaseSinRenovar,
   cuposParaInscripcionNueva,
   type DiaYHoraDeCupo,
   type ExtrasDeUnDia,

@@ -4,7 +4,7 @@ import { enLima } from '../../utilidades/caja';
 import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import { crearAlumnoDeAgenda, sembrarAgendada } from '../../utilidades/escenario-agenda';
 import { cambiarMatricula, en } from '../../utilidades/escenario-asistencia';
-import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
+import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { sembrarCierre } from '../../utilidades/escenario-cierres';
 import { crearAlumnoDeHorario } from '../../utilidades/escenario-horario';
 import { type EscenarioMesSiguiente, prepararEscenarioDeMesSiguiente } from '../../utilidades/escenario-mes-siguiente';
@@ -225,7 +225,9 @@ describe('recuperación de un cierre y titulares (criterio 30 b)', () => {
     it('(c) solo cuentan los titulares de la clase cerrada, no los de otra clase a la misma hora: cupo 1, 200', async () => {
       await ponerCupo(A(), '10:00', 1);
       await titular([miercoles12]);
-      await titular([await clase(3, '12:00', 'INTERMEDIO')]);
+      const intermedio = await titular([await clase(3, '12:00', 'INTERMEDIO')]);
+      // Ronda 2: la clase de un titular sin renovar es la de su nivel actual (`alumnos.nivel`).
+      await cambiarAlumno(A(), intermedio.alumnoId, { nivel: 'INTERMEDIO' });
 
       const respuesta = await asignar();
 

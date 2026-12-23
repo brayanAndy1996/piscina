@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AsignarRecuperacion, Cierre, RespuestaRecuperacion } from '@aquagestion/contratos';
 import { sinCupoEnHoras } from '../../comun/errores';
-import { anioYMesEnLima } from '../../comun/fechas';
 import { PinoLogger } from 'nestjs-pino';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
@@ -12,13 +11,7 @@ import { diaIsoEnLima } from '../asistencia/dominio/ventana';
 import { bloquearHorasParaCupo } from '../clases';
 import { buscarChoque } from '../clases-particulares/disponibilidad';
 import { entrenadorOcupado } from '../clases-particulares/errores';
-import {
-  claveDeDiaYHora,
-  contarOcupacionDeLaHoraElDia,
-  contarReservasDePrioridadPorHora,
-  contarTitularesDeLaClaseSinRenovar,
-} from '../matriculas';
-import { mesSiguiente } from '../mensualidades/dominio/ventana';
+import { contarOcupacionDeLaHoraElDia } from '../matriculas';
 import { bloquearCierresExclusivo } from './bloqueo';
 import {
   horaFinDeLaRecuperacion,
@@ -37,7 +30,6 @@ import {
 import {
   buscarCierreQueSeCruza,
   claseYaSeDictaEseDia,
-  leerAlumnosAfectados,
   leerAlumnosConClaseEseDia,
   leerCierre,
   leerClaseAfectada,
@@ -199,9 +191,9 @@ export class RecuperacionesService {
   }
 
   /**
-   * Los alumnos afectados de la clase deben caber en la hora de destino ese día (criterio 30, P-1, RN-33): la ocupación del día, sin contar esta misma recuperación (y con las reservas de prioridad si el
-   * día es del mes siguiente), más ellos, no puede pasar del cupo. Si el día cerrado es del mes siguiente, a los afectados se suman los titulares de la clase cerrada que aún no renuevan (criterio 30 b),
-   * aunque el día de destino sea de este mes. Con la hora ya bloqueada. Si no, 409 `SIN_CUPO` con el día y la hora, sin escribir nada.
+   * Los afectados de la clase deben caber en la hora de destino ese día (criterios 30 y 30 b, P-1, RN-33): la ocupación del día con esta recuperación puesta en el destino (y sin donde estaba), más las
+   * reservas de prioridad si el día es del mes siguiente, no puede pasar del cupo. Quiénes son los afectados y que cada uno cuente una vez lo decide `contarOcupacionDeLaHoraElDia`, en una sola lectura y
+   * con la hora ya bloqueada. Si no, 409 `SIN_CUPO` con el día y la hora, sin escribir nada.
    */
   private async exigirCupo(
     tx: TransaccionAcademia,
@@ -212,38 +204,13 @@ export class RecuperacionesService {
     recuperacionActualId: string | null,
     ahora: Date,
   ): Promise<void> {
-    const dia = diaIsoEnLima(destino.fecha);
-    const enCurso = anioYMesEnLima(ahora);
-    const siguiente = mesSiguiente(enCurso);
-    const esDelMesSiguiente = (fecha: string): boolean => {
-      const [anio = 0, mes = 0] = fecha.split('-').map(Number);
-      return anio === siguiente.anio && mes === siguiente.mes;
-    };
-    // Los titulares se cuentan antes que los afectados: si uno renueva entre las dos lecturas (su renovación no bloquea la hora de destino), se cuenta dos veces y nunca ninguna.
-    const titulares = esDelMesSiguiente(cierre.fecha)
-      ? await contarTitularesDeLaClaseSinRenovar(
-          tx,
-          claseId,
-          { diaSemana: dia, horaInicio: destino.horaInicio },
-          enCurso,
-          ahora,
-        )
-      : 0;
-    // Sin mirar la fecha y la hora ya guardadas: se está eligiendo otra.
-    const afectados = await leerAlumnosAfectados(tx, cierre, [claseId], ahora, false);
-    let ocupacion = await contarOcupacionDeLaHoraElDia(
-      tx,
-      destino.horaInicio,
-      destino.fecha,
-      ahora,
-      recuperacionActualId,
-    );
-    if (esDelMesSiguiente(destino.fecha)) {
-      const reservas = await contarReservasDePrioridadPorHora(tx, [destino.horaInicio], enCurso, ahora);
-      ocupacion += reservas.get(claveDeDiaYHora(dia, destino.horaInicio)) ?? 0;
-    }
-    if (ocupacion + afectados.length + titulares > cupo) {
-      throw sinCupoEnHoras([{ diaSemana: dia, horaInicio: destino.horaInicio }]);
+    const ocupacion = await contarOcupacionDeLaHoraElDia(tx, destino.horaInicio, destino.fecha, ahora, {
+      excluirRecuperacionId: recuperacionActualId,
+      simulada: { cierreId: cierre.id, claseId, fecha: destino.fecha, horaInicio: destino.horaInicio },
+      sumarReservas: true,
+    });
+    if (ocupacion > cupo) {
+      throw sinCupoEnHoras([{ diaSemana: diaIsoEnLima(destino.fecha), horaInicio: destino.horaInicio }]);
     }
   }
 }

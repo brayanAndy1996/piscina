@@ -17,7 +17,8 @@ import { horarioDeLaTitularidad } from './lectura';
  *
  * Sin bloquear nada: quien escribe ya llamó a `bloquearHorasParaCupo` antes de contar. El cupo libre es el de la definición «Cupo libre» sin contar la matrícula que se cambia: en los días y horas que la
  * matrícula ya tiene (`propias`), su propio lugar se resta de la ocupación. En el mes siguiente, las reservas de prioridad restan a quien no es titular de ese día y hora y no a quien sí lo es (la
- * matrícula de M `VIGENTE` que lo incluye). En su propio día y hora, al titular no le ocupan lugar los afectados de una recuperación de cierre (criterio 30 b); todo lo demás sí.
+ * matrícula de M `VIGENTE` que lo incluye). Solo al **renovar**, al titular no le ocupan lugar en su propio día y hora los afectados de una recuperación de cierre (criterio 30 b); en un cambio de
+ * horario o de nivel de una matrícula que ya tiene, sí.
  */
 
 export interface EntradaDelCupoDelHorario {
@@ -31,6 +32,8 @@ export interface EntradaDelCupoDelHorario {
   readonly horario: readonly DiaYHoraDeCupo[];
   /** El cupo de cada una de esas horas (leído con bloqueo al escribir, sin él en las lecturas); sin él, la hora está cerrada. */
   readonly cupos: ReadonlyMap<string, number>;
+  /** `true` en la renovación (su oferta y su registro); `false` en un cambio de horario o de nivel. */
+  readonly renovacion: boolean;
   /** Las claves (`día@HH:MM`) que la matrícula que se cambia ya tiene: su propio lugar no cuenta. */
   readonly propias: ReadonlySet<string>;
 }
@@ -54,14 +57,16 @@ export async function cuposDelHorario(
   const cupoLibrePorClave = new Map<string, number>();
   if (entrada.horario.length === 0) return { cupoLibrePorClave, esMesSiguiente, titulares };
   const horas = [...new Set(entrada.horario.map((fila) => fila.horaInicio))];
-  const ocupacion = await contarOcupacionPorHora(tx, horas, mesDeLaMatricula, ahora);
+  // Las reservas se leen antes que la ocupación: si alguien renueva entre las dos lecturas, se cuenta dos veces y nunca ninguna.
   const reservas = esMesSiguiente
     ? await contarReservasDePrioridadPorHora(tx, horas, mesEnCurso, ahora)
     : new Map<string, number>();
+  const ocupacion = await contarOcupacionPorHora(tx, horas, mesDeLaMatricula, ahora);
   for (const fila of entrada.horario) {
     const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
     const esTitular = titulares.has(clave);
-    const ocupados = esTitular ? ocupadosSinCierresDe(ocupacion.get(clave)) : ocupadosDe(ocupacion.get(clave));
+    const ocupados =
+      entrada.renovacion && esTitular ? ocupadosSinCierresDe(ocupacion.get(clave)) : ocupadosDe(ocupacion.get(clave));
     cupoLibrePorClave.set(
       clave,
       cupoLibre({

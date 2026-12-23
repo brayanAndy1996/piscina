@@ -117,6 +117,7 @@ export async function leerMatriculasConOferta(
     // Con `vaciarSiElPlanNoAplica`, un plan que no vale para el nivel no ofrece nada.
     const delPlan = entrada.vaciarSiElPlanNoAplica && !planAplica ? [] : horarioDelPlan(plan, abiertas);
     const cupos = await cuposDelHorario(tx, {
+      renovacion: false,
       alumnoId,
       mesDeLaMatricula: { anio: matricula.anio, mes: matricula.mes },
       mesEnCurso,
@@ -166,6 +167,7 @@ export async function exigirCupoDeLasQueEntran(
 ): Promise<void> {
   if (entrada.entran.length === 0) return;
   const { cupoLibrePorClave } = await cuposDelHorario(tx, {
+    renovacion: false,
     alumnoId: entrada.alumnoId,
     mesDeLaMatricula: { anio: entrada.matricula.anio, mes: entrada.matricula.mes },
     mesEnCurso: entrada.mesEnCurso,

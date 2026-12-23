@@ -154,6 +154,7 @@ export class RenovacionService {
       const abiertas = await leerHorasAbiertas(tx);
       const horario = unirHorarios(planes.map((plan) => horarioDelPlan(plan, abiertas)));
       const cupos = await cuposDelHorario(tx, {
+        renovacion: true,
         alumnoId: alumno.id,
         mesDeLaMatricula: mesDeTexto(mes),
         mesEnCurso: ventana.mes,
