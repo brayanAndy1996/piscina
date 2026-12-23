@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterios 7.2 y 7.3; D-43, punto 18): la lista exacta suma `planes` con `DELETE` (un plan sin matrículas se elimina). No se quitó ni se cambió nada más.
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la lista exacta suma el UPDATE de `clases.vigencia_inicio` y `clases.vigencia_fin`. No se quitó ni se cambió nada más.
@@ -158,6 +159,7 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('matricula_horarios', null, 'DELETE'),
   efectivo('matricula_horarios', null, 'INSERT'),
   efectivo('matricula_horarios', 'nivel', 'UPDATE'),
+  efectivo('matricula_horarios', 'nivel_desde', 'UPDATE'),
   // Historia 038a, criterio 2: la vista con la clase unida (`security_invoker`): solo lectura.
   efectivo('horarios_con_clase', null, 'SELECT'),
   // Historia 006, criterio 2: la lista exacta suma los privilegios de las tres tablas de la caja (no se quita nada de lo anterior).

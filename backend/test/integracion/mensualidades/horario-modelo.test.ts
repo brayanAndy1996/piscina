@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (día, hora y nivel) reemplaza a `matricula_clases`; el trigger rechaza también cambiar una fila (antes «sin UPDATE»), la app suma `UPDATE (nivel)` (antes ninguno) y la política y el trigger no se buscan por nombre. Las filas se agregan y se quitan a partir de la clase. No se quitó ninguna otra comprobación.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba, type AcademiaDePrueba } from '../../utilidades/academias';
@@ -149,7 +150,7 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
       expect(politicas.flatMap(problemasDeLaPolitica)).toEqual([]);
     });
 
-    it('criterio 34: aquagestion_app tiene DELETE en matricula_horarios y UPDATE solo de nivel, sin TRUNCATE, REFERENCES ni TRIGGER', async () => {
+    it('criterio 34: aquagestion_app tiene DELETE en matricula_horarios y UPDATE solo de nivel y nivel_desde, sin TRUNCATE, REFERENCES ni TRIGGER', async () => {
       const { rows } = await ejecutarComo(
         'propietario',
         `SELECT pg_catalog.has_table_privilege('aquagestion_app', 'public.matricula_horarios', 'DELETE') AS "DELETE",
@@ -170,7 +171,7 @@ describe('el modelo del cambio de horario (criterio 34)', () => {
           SELECT: true,
           INSERT: true,
           UPDATE: false,
-          COLUMNAS_CON_UPDATE: ['nivel'],
+          COLUMNAS_CON_UPDATE: ['nivel', 'nivel_desde'],
           TRUNCATE: false,
           REFERENCES: false,
           TRIGGER: false,
