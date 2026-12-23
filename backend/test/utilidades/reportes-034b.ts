@@ -1182,7 +1182,8 @@ export async function sembrar034b(e: EscenarioPagos): Promise<Sembrado034b> {
   // reservados; c3 (lunes 19:00) con 3; c2 (miércoles 18:00) con 5 pagados y 2 extras de un mismo día; los jueves a las 18:00, 22
   // pagados (por encima del cupo); el viernes a las 18:00 con 4; y el sábado a las 10:00, cerrada, los 6 afectados de c1 que
   // recuperan el 21/11 el cierre del 16/11 (P-1: la recuperación de un cierre ocupa cupo).
-  const ocupacionA = horasDeR11(baseA.cupos, [
+  // Las 08:00 y las 17:00 las abre el escenario (sus clases del lunes), además de los cupos que escribe la 034a.
+  const ocupacionA = horasDeR11({ ...baseA.cupos, '08:00': 20, '17:00': 20 }, [
     { dia: 1, hora: '18:00', pagados: 4, reservados: 2 },
     { dia: 1, hora: '19:00', pagados: 3 },
     { dia: 3, hora: '18:00', pagados: 5, extras: 2 },

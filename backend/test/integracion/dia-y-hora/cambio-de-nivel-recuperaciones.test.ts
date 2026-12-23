@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 25 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo y el envío público usa una sola hora.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -562,7 +563,6 @@ describe('cambio de nivel y recuperaciones de un cierre (criterio 13 b)', () => 
         nivel: 'INTERMEDIO',
         dia_semana: 4,
         hora_inicio: '10:00',
-        aforo: 20,
       });
       const cierre = await sembrarCierre(esc, { fecha: LUNES_ANUNCIADO, horaInicio: '18:00', horaFin: '19:00' });
       await sembrarRecuperacion(esc, {
@@ -957,7 +957,6 @@ describe('cambio de nivel y recuperaciones de un cierre (criterio 13 b)', () => 
         nivel: 'INTERMEDIO',
         dia_semana: 5,
         hora_inicio: '17:00',
-        aforo: 20,
       });
       const alumno = await nuevoAlumno();
       await pasarAIntermedio('cambio de nivel con horario', alumno, AL_CAMBIAR);
@@ -992,7 +991,8 @@ describe('`nivel_desde` al inscribir (criterio 13 b)', () => {
   it('criterio 13 b (f): las filas de una inscripción nueva llevan `nivel_desde` nulo', async () => {
     ctx.reloj.fijar(AHORA_005);
     const e = await crearEscenarioInscripcion();
-    const cuerpo = await cuerpoInscripcion(e, { clases: [e.lunes17, e.miercoles, e.viernes] });
+    // 038b, criterio 25: en la entrada pública, una sola hora para todos los días.
+    const cuerpo = await cuerpoInscripcion(e, { clases: [e.lunes, e.miercoles, e.viernes] });
 
     const respuesta = await ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo);
 

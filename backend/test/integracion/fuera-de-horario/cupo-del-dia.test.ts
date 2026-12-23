@@ -208,9 +208,11 @@ describe.each(ZONAS)(
         expect(await ocupacionDe020(A(), esc.lunes19b.id, LUNES_14, AHORA_020)).toBe(1);
       });
 
-      it('una autorizada del alumno en otra clase D ocupa un lugar en D y ninguno en C', async () => {
+      it('038b, criterio 29: el cupo es de la hora: una autorizada en otra clase D de la misma hora también quita el lugar en C', async () => {
+        const hora = diaYHoraDeClase(C()).horaInicio;
         await ocuparClase(esc, esc.lunes19b.id, 19);
         await ocuparClase(esc, C(), 19);
+        await ponerCupo(A(), hora, 39);
         const alumno = await crearAlumno020(ctx, esc);
 
         const enD = await autorizar(ctx, cookies.secretaria, alumno, esc.lunes19b.id);
@@ -218,7 +220,10 @@ describe.each(ZONAS)(
         const enC = await autorizar(ctx, cookies.secretaria, otro, C());
 
         expect(enD.status, enD.texto.slice(0, 300)).toBe(201);
-        expect(enC.status, enC.texto.slice(0, 300)).toBe(201);
+        expect(resumen(enC), enC.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
+        await ponerCupo(A(), hora, 40);
+        const conLugar = await autorizar(ctx, cookies.secretaria, otro, C());
+        expect(conLugar.status, conLugar.texto.slice(0, 300)).toBe(201);
         expect(await ocupacionDe020(A(), C(), LUNES_14, AHORA_020)).toBe(20);
         expect(await ocupacionDe020(A(), esc.lunes19b.id, LUNES_14, AHORA_020)).toBe(20);
       });

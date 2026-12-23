@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 38; D-43 punto 9, aprobada por Bryan el 22/12/2026): `GET /api/clases/ocupacion` trae los inscritos en `clases`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -182,9 +183,8 @@ describe('la clase se une sola al horario (criterios 3 y 4)', () => {
     const inscritos = async (claseId: string): Promise<number | undefined> => {
       const respuesta = await ctx.http.get('/api/clases/ocupacion', { cookie: admin() });
       exigir(respuesta, 200);
-      return (respuesta.body?.['ocupacion'] as { claseId: string; inscritos: number }[]).find(
-        (o) => o.claseId === claseId,
-      )?.inscritos;
+      return (respuesta.body?.['clases'] as { claseId: string; inscritos: number }[]).find((o) => o.claseId === claseId)
+        ?.inscritos;
     };
 
     const rechazo = (respuesta: Pick<RespuestaApi, 'status' | 'body' | 'texto'>, codigo: string) =>

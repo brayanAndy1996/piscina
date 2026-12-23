@@ -193,7 +193,8 @@ describe('la auditoría del cambio de nivel directo (criterio 2.5)', () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       const finalizada = await crearAlumnoDeHorario(ctx, esc);
       await cambiarMatricula(A(), finalizada.matriculaId, { estado: 'FINALIZADA' });
-      await llenarClase(A(), esc.interViernes.id, esc.e.plan.id, 20, { mes: NOVIEMBRE });
+      // 038b: el cupo se comprueba en las horas que entran: el lunes a las 17:00 está lleno.
+      await llenarClase(A(), esc.interLunes17.id, esc.e.plan.id, 20, { mes: NOVIEMBRE });
       const antes = await leerAuditoriaDeAcademia(A());
 
       const respuestas = [
@@ -210,8 +211,13 @@ describe('la auditoría del cambio de nivel directo (criterio 2.5)', () => {
           finalizada.matriculaId,
           delIntermedio(esc),
         ),
-        await cambiarNivelConHorario(ctx, cookies.secretaria, alumno.alumnoId, alumno.matriculaId, delBasico(esc)),
-        await cambiarNivelConHorario(ctx, cookies.secretaria, alumno.alumnoId, alumno.matriculaId, delIntermedio(esc)),
+        // 038b, criterio 28: conservar las mismas horas se acepta; lo que no vale es un solo día en un plan de tres.
+        await cambiarNivelConHorario(ctx, cookies.secretaria, alumno.alumnoId, alumno.matriculaId, [esc.e.lunes.id]),
+        await cambiarNivelConHorario(ctx, cookies.secretaria, alumno.alumnoId, alumno.matriculaId, [
+          esc.interLunes17.id,
+          esc.interMiercoles.id,
+          esc.interViernes.id,
+        ]),
       ];
 
       expect(respuestas.map((respuesta) => respuesta.status)).toEqual([403, 403, 401, 400, 404, 409, 409, 409, 409]);

@@ -1,5 +1,5 @@
 // spec: 032-dashboard (pruebas protegidas)
-// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 35; D-43 punto 9, aprobada por Bryan el 22/12/2026): la ocupación del dashboard es por día y hora, sin clases ni entrenadores.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 35; D-43 punto 9, aprobada por Bryan el 22/12/2026): la ocupación del dashboard es por día y hora, sin clases ni entrenadores.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
 import {
@@ -132,9 +132,14 @@ describe('el dashboard de cada academia solo trae lo suyo (criterio 4)', () => {
     expect(antes.status, antes.texto).toBe(200);
     expect(despues.status, despues.texto).toBe(200);
     expect(despues.body).toEqual(antes.body);
+    // 038b, criterio 35: la ocupación es por hora. La clase nueva de B abre las 10:00 en B (cerrada en A): sale en B y no en A.
+    const horas = (respuesta: typeof antes) =>
+      (respuesta.body?.['ocupacion'] as { horas: { horaInicio: string }[] }).horas.map((h) => h.horaInicio);
+    expect(horas(despues)).not.toContain('10:00');
     expect(despues.texto).not.toContain(agregado.claseNueva);
     // Control: lo agregado sí se nota en B (si no, la prueba no probaría nada).
     expect(deBDespues.body).not.toEqual(deBAntes.body);
-    expect(deBDespues.texto).toContain(agregado.claseNueva);
+    expect(horas(deBAntes)).not.toContain('10:00');
+    expect(horas(deBDespues)).toContain('10:00');
   });
 });

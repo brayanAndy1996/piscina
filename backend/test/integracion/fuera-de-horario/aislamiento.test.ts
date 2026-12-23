@@ -1,7 +1,7 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas` (antes `claseIds`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { horarioDeClases } from '../../utilidades/cupos-por-hora';
+import { diaYHoraDeClase, horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { crearAlumnoDeAgenda, sembrarAgendada } from '../../utilidades/escenario-agenda';
 import {
@@ -305,7 +305,7 @@ describe('el aislamiento entre academias de la autorización y de la consulta (c
       expect(consulta.clases.map((clase) => clase.id)).toContain(C());
     });
 
-    it('las clases sin cupo salen con cuposLibres 0 y las demás con lo que queda (aforo menos la ocupación de hoy: matrículas, agendadas y autorizadas)', async () => {
+    it('038b, criterio 29: cuposLibres es el de la hora (cupo menos las matrículas, agendadas y autorizadas de hoy a esa hora): las tres clases del lunes a las 19:00 dicen lo mismo', async () => {
       await ocuparClase(esc, C(), 20);
       await ocuparClase(esc, esc.lunes19b.id, 18);
       const agendado = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true });
@@ -322,12 +322,19 @@ describe('el aislamiento entre academias de la autorización y de la consulta (c
         claseId: esc.lunes19b.id,
       });
 
-      const consulta = await lista();
+      const hora = diaYHoraDeClase(C()).horaInicio;
+      const libres = async (cupo: number) => {
+        await ponerCupo(A(), hora, cupo);
+        const consulta = await lista();
+        return [C(), esc.lunes19b.id, esc.lunes19Intermedio.id].map(
+          (id) => consulta.clases.find((clase) => clase.id === id)?.cuposLibres,
+        );
+      };
 
-      const cupos = (id: string) => consulta.clases.find((clase) => clase.id === id)?.cuposLibres;
-      expect(cupos(C())).toBe(0);
-      expect(cupos(esc.lunes19b.id)).toBe(0);
-      expect(cupos(esc.lunes19Intermedio.id)).toBe(20);
+      // A las 19:00 hay 20 de C, 18 de la otra clase básica, una agendada y una autorizada: 40.
+      expect(await libres(40)).toEqual([0, 0, 0]);
+      expect(await libres(45)).toEqual([5, 5, 5]);
+      expect(await libres(30), 'nunca negativo').toEqual([0, 0, 0]);
     });
 
     it('claseNormalPendiente: a las 17:30 es la de las 18:00; a las 19:30, null; con la de las 18:00 cerrada por un cierre, null', async () => {
