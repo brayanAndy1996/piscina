@@ -1,12 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  AbrirCaja,
-  CerrarCaja,
-  RegistrarAjuste,
-  RegistrarEgreso,
-  RespuestaCaja,
-  RespuestaCajaActual,
-  RespuestaEgreso,
+import {
+  type AbrirCaja,
+  type CerrarCaja,
+  type ClaveDenominacion,
+  DENOMINACIONES,
+  type RegistrarAjuste,
+  type RegistrarEgreso,
+  type RespuestaCaja,
+  type RespuestaCajaActual,
+  type RespuestaEgreso,
+  sumarDesglose,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { aDecimal, aTextoMonto, montosIguales } from '../../comun/dinero';
@@ -25,7 +28,7 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { alcanceDeCajas } from './alcance';
 import { esCierreTardio } from './dominio/dia';
-import { calcularDiferencia } from './dominio/esperado';
+import { calcularDiferencias } from './dominio/esperado';
 import {
   cajaCambio,
   cajaCerrada,
@@ -60,6 +63,24 @@ interface FilaDeCaja {
   fecha: string;
   monto_inicial: string;
   abierta_por: string;
+}
+
+/** Lo que define «los mismos datos» de un cierre repetido (spec 040, criterio 11), además de la caja. */
+interface FilaDeCierrePrevio extends Record<ClaveDenominacion, number> {
+  caja_id: string;
+  declarado_yape: string;
+  declarado_transferencia: string;
+  recibido_por: string;
+}
+
+/** Las once cantidades, los dos declarados (`"88"` y `"88.00"` son iguales) y el nombre recortado. La observación y lo visto no se comparan. */
+function sonLosMismosDatos(previo: FilaDeCierrePrevio, datos: CerrarCaja): boolean {
+  return (
+    DENOMINACIONES.every(({ clave }) => previo[clave] === datos.desglose[clave]) &&
+    montosIguales(previo.declarado_yape, datos.declaradoYape) &&
+    montosIguales(previo.declarado_transferencia, datos.declaradoTransferencia) &&
+    previo.recibido_por === datos.recibidoPor
+  );
 }
 
 /** Resultado de la apertura: la caja y si se creó ahora (201) o ya existía con esa clave (200). */
@@ -247,10 +268,12 @@ export class CajasService {
   }
 
   /**
-   * `POST /api/cajas/{id}/cierre` (criterios 29 a 34 de 006; 23 y 24 de 030): calcula el resumen con los movimientos de la caja (ya bloqueada), crea el
-   * cierre con la foto de lo calculado, pasa la caja a `CERRADA` y audita, todo en una transacción. Cada persona cierra solo la suya; quien ve todas las cajas
+   * `POST /api/cajas/{id}/cierre` (criterios 29 a 34 de 006; 23 y 24 de 030; 6 a 14 de 040): calcula el resumen con los movimientos de la caja (ya bloqueada),
+   * suma el efectivo del desglose (nunca un total del cliente), calcula la diferencia de los tres métodos contra ese resumen, crea el cierre con la foto de
+   * lo calculado, pasa la caja a `CERRADA` y audita, todo en una transacción. Cada persona cierra solo la suya; quien ve todas las cajas
    * (`VER_REPORTES_FINANCIEROS` en `TODO`: el administrador, P1) puede cerrar la caja abierta de otra persona, contando el efectivo. Orden de los errores: 404
    * (no existe, es de otra academia o es de otra persona) → `CLAVE_YA_USADA` (o el 200 de la clave repetida) → `CAJA_CERRADA` → `CAJA_CAMBIO` → 400 `observacion`.
+   * El nombre de quien recibió queda en el cierre y en la auditoría, nunca en el registro técnico.
    */
   async cerrar(
     sesion: SesionVerificada,
@@ -275,24 +298,30 @@ export class CajasService {
         );
         if (!caja) throw noEncontrado();
 
-        const previos = await tx.cliente.$queryRaw<{ caja_id: string; monto_declarado: string }[]>`
-          SELECT caja_id::text AS caja_id, monto_declarado::text AS monto_declarado FROM cierres_caja
+        const previos = await tx.cliente.$queryRaw<FilaDeCierrePrevio[]>`
+          SELECT caja_id::text AS caja_id, declarado_yape::text AS declarado_yape, declarado_transferencia::text AS declarado_transferencia, recibido_por,
+                 moneda_010::int AS moneda010, moneda_020::int AS moneda020, moneda_050::int AS moneda050, moneda_1::int AS moneda1,
+                 moneda_2::int AS moneda2, moneda_5::int AS moneda5, billete_10::int AS billete10, billete_20::int AS billete20,
+                 billete_50::int AS billete50, billete_100::int AS billete100, billete_200::int AS billete200
+            FROM cierres_caja
            WHERE academia_id = ${tx.academiaId}::uuid AND clave_idempotencia = ${datos.claveIdempotencia}::uuid`;
         const previo = previos[0];
         if (previo) {
-          if (previo.caja_id !== caja.id || !montosIguales(previo.monto_declarado, datos.montoDeclarado)) {
-            throw claveYaUsada();
-          }
+          if (previo.caja_id !== caja.id || !sonLosMismosDatos(previo, datos)) throw claveYaUsada();
           return this.respuestaDeCaja(tx, caja.id, ahora);
         }
 
         if (caja.estado === 'CERRADA') throw cajaCerrada();
         const resumen = await leerResumen(tx, caja.id, caja.monto_inicial);
         if (resumen.ultimoMovimiento !== datos.ultimoMovimientoVisto) throw cajaCambio(resumen.ultimoMovimiento);
-        const declarado = aDecimal(datos.montoDeclarado);
-        const { diferencia, resultado } = calcularDiferencia(declarado, resumen.montos.esperado.efectivo);
+        const declarado = {
+          efectivo: aDecimal(sumarDesglose(datos.desglose)),
+          yape: aDecimal(datos.declaradoYape),
+          transferencia: aDecimal(datos.declaradoTransferencia),
+        };
+        const diferencias = calcularDiferencias(declarado, resumen.montos.esperado);
         const observacion = datos.observacion ?? null;
-        if (!diferencia.isZero() && observacion === null) throw observacionObligatoria();
+        if (diferencias.resultado !== 'CUADRA' && observacion === null) throw observacionObligatoria();
 
         const numeros = await tx.cliente.$queryRaw<{ numero: number }[]>`
           SELECT (coalesce(max(numero), 0) + 1)::int AS numero FROM cierres_caja
@@ -304,16 +333,32 @@ export class CajasService {
           yape: aTextoMonto(resumen.montos.esperado.yape),
           transferencia: aTextoMonto(resumen.montos.esperado.transferencia),
         };
+        const conteo = datos.desglose;
+        const contado = {
+          montoDeclarado: aTextoMonto(declarado.efectivo),
+          diferencia: aTextoMonto(diferencias.efectivo),
+          declaradoYape: aTextoMonto(declarado.yape),
+          declaradoTransferencia: aTextoMonto(declarado.transferencia),
+          diferenciaYape: aTextoMonto(diferencias.yape),
+          diferenciaTransferencia: aTextoMonto(diferencias.transferencia),
+        };
         await tx.cliente.$executeRaw`
           INSERT INTO cierres_caja (academia_id, caja_id, numero, movimientos_hasta, monto_inicial, ingresos_efectivo, ingresos_yape,
                                     ingresos_transferencia, egresos_efectivo, esperado_efectivo, monto_declarado, diferencia, observacion,
-                                    tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en)
+                                    tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en, moneda_010, moneda_020, moneda_050,
+                                    moneda_1, moneda_2, moneda_5, billete_10, billete_20, billete_50, billete_100, billete_200,
+                                    declarado_yape, declarado_transferencia, diferencia_yape, diferencia_transferencia, recibido_por)
           VALUES (${tx.academiaId}::uuid, ${caja.id}::uuid, ${numero}::smallint, ${resumen.ultimoMovimiento}::int,
                   ${aTextoMonto(caja.monto_inicial)}::numeric, ${aTextoMonto(resumen.montos.ingresos.efectivo)}::numeric,
                   ${aTextoMonto(resumen.montos.ingresos.yape)}::numeric, ${aTextoMonto(resumen.montos.ingresos.transferencia)}::numeric,
                   ${aTextoMonto(resumen.montos.egresos.efectivo)}::numeric, ${esperado.efectivo}::numeric,
-                  ${aTextoMonto(declarado)}::numeric, ${aTextoMonto(diferencia)}::numeric, ${observacion}, ${tardio}::boolean,
-                  ${actor.id}::uuid, ${ahora}::timestamptz, ${datos.claveIdempotencia}::uuid, ${ahora}::timestamptz)`;
+                  ${contado.montoDeclarado}::numeric, ${contado.diferencia}::numeric, ${observacion}, ${tardio}::boolean,
+                  ${actor.id}::uuid, ${ahora}::timestamptz, ${datos.claveIdempotencia}::uuid, ${ahora}::timestamptz,
+                  ${conteo.moneda010}::smallint, ${conteo.moneda020}::smallint, ${conteo.moneda050}::smallint, ${conteo.moneda1}::smallint,
+                  ${conteo.moneda2}::smallint, ${conteo.moneda5}::smallint, ${conteo.billete10}::smallint, ${conteo.billete20}::smallint,
+                  ${conteo.billete50}::smallint, ${conteo.billete100}::smallint, ${conteo.billete200}::smallint,
+                  ${contado.declaradoYape}::numeric, ${contado.declaradoTransferencia}::numeric, ${contado.diferenciaYape}::numeric,
+                  ${contado.diferenciaTransferencia}::numeric, ${datos.recibidoPor})`;
         await tx.cliente.$executeRaw`
           UPDATE cajas SET estado = 'CERRADA'::estado_caja, actualizado_en = ${ahora}::timestamptz
            WHERE academia_id = ${tx.academiaId}::uuid AND id = ${caja.id}::uuid`;
@@ -326,9 +371,11 @@ export class CajasService {
           datosDespues: {
             numeroCierre: numero,
             esperado,
-            montoDeclarado: aTextoMonto(declarado),
-            diferencia: aTextoMonto(diferencia),
-            resultado,
+            desglose: conteo,
+            ...contado,
+            diferenciaTotal: aTextoMonto(diferencias.total),
+            resultado: diferencias.resultado,
+            recibidoPor: datos.recibidoPor,
             observacion,
             tardio,
           },
