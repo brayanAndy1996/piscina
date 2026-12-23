@@ -1,5 +1,7 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 29 y 38; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`, la grilla da `clases` y `horas`, y bajar el aforo pasa a ser bajar el cupo.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diaYHoraDeClase, horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import {
   agendadaDe,
   clasesDeLaOferta,
@@ -18,7 +20,6 @@ import { detallesDe, instantaneaCompleta, resumen } from '../../utilidades/escen
 import { filaInasistenciaValida, insertarInasistencia } from '../../utilidades/escenario-faltas';
 import { cuposDe, enviarPublico, pedirFormulario } from '../../utilidades/escenario-mes-siguiente';
 import { cuerpoInscripcion } from '../../utilidades/inscripciones';
-import { actualizarFila } from '../../utilidades/planes-clases';
 import {
   AHORA_020,
   autorizar,
@@ -102,14 +103,14 @@ describe.each(ZONAS)(
         expect(await ocupacionDe020(A(), C(), LUNES_14, AHORA_020)).toBe(20);
       });
 
-      it('con 19 matrículas y 1 agendada AGENDADA de C hoy: 409 SIN_CUPO con detalles.claseIds [C]', async () => {
+      it('con 19 matrículas y 1 agendada AGENDADA de C hoy: 409 SIN_CUPO con detalles.horas [C]', async () => {
         await ocuparClase(esc, C(), 19);
         await agendadaDeHoy();
 
         const respuesta = await intentar();
 
         expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
-        expect(detallesDe(respuesta)).toEqual({ claseIds: [C()] });
+        expect(detallesDe(respuesta)).toEqual({ horas: horarioDeClases([C()]) });
       });
 
       it('con la agendada cancelada: se autoriza', async () => {
@@ -137,7 +138,7 @@ describe.each(ZONAS)(
         const respuesta = await intentar();
 
         expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
-        expect(detallesDe(respuesta)).toEqual({ claseIds: [C()] });
+        expect(detallesDe(respuesta)).toEqual({ horas: horarioDeClases([C()]) });
       });
 
       it('con 19 matrículas y 1 autorizada en C el lunes pasado (7/12): se autoriza', async () => {
@@ -236,7 +237,7 @@ describe.each(ZONAS)(
           await cuerpoInscripcion(esc.e, { plan: esc.planUnDia, clases: [esc.lunes19], ahora: AHORA_020 }),
         );
 
-      it('la oferta y el envío de la inscripción pública: con 19 matrículas y una autorizada hoy, 0 cupos y el envío responde 409 SIN_CUPO con la clase en detalles.clasesSinCupo; sin la autorizada, 1 cupo y el envío entra', async () => {
+      it('la oferta y el envío de la inscripción pública: con 19 matrículas y una autorizada hoy, 0 cupos y el envío responde 409 SIN_CUPO con la clase en detalles.horas; sin la autorizada, 1 cupo y el envío entra', async () => {
         await ocuparClase(esc, C(), 19);
         expect(await cuposDelFormulario(), 'sin la autorizada queda 1 lugar').toBe(1);
         await autorizadaAjena();
@@ -246,7 +247,7 @@ describe.each(ZONAS)(
 
         expect(cupos, 'la oferta resta la autorizada de hoy').toBe(0);
         expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
-        expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([C()]);
+        expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([C()]));
       });
 
       it('con la autorizada de ayer (el lunes 7/12) no cuenta: la oferta tiene 1 cupo y el envío entra', async () => {
@@ -309,15 +310,20 @@ describe.each(ZONAS)(
         });
       });
 
-      describe('la grilla, el aforo menor que los inscritos y la desactivación', () => {
+      describe('la grilla, el cupo menor que los inscritos y la desactivación', () => {
         const grilla = async (): Promise<{ inscritos: number; cuposRestantes: number }> => {
           const respuesta = await ctx.http.get('/api/clases/ocupacion', { cookie: cookies.admin });
           expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-          const fila = (
-            respuesta.body?.['ocupacion'] as { claseId: string; inscritos: number; cuposRestantes: number }[]
-          ).find((x) => x.claseId === C());
+          // 038b (criterio 38): `inscritos` es de la clase; los lugares que quedan son los de su hora ese día.
+          const fila = (respuesta.body?.['clases'] as { claseId: string; inscritos: number }[]).find(
+            (x) => x.claseId === C(),
+          );
           expect(fila, 'la clase está en la grilla').toBeDefined();
-          return { inscritos: fila?.inscritos ?? -1, cuposRestantes: fila?.cuposRestantes ?? -1 };
+          const { diaSemana, horaInicio } = diaYHoraDeClase(C());
+          const hora = (respuesta.body?.['horas'] as { diaSemana: number; horaInicio: string; libres: number }[]).find(
+            (h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio,
+          );
+          return { inscritos: fila?.inscritos ?? -1, cuposRestantes: hora?.libres ?? -1 };
         };
         const cambiarClase = (cuerpo: Record<string, unknown>) =>
           ctx.http.enviar('PATCH', `/api/clases/${C()}`, { cookie: cookies.admin, cuerpo });
@@ -335,19 +341,25 @@ describe.each(ZONAS)(
           expect(deHoy).toEqual({ inscritos: 20, cuposRestantes: 0 });
         });
 
-        it('con el aforo en 21, 20 matrículas y una autorizada hoy, bajar el aforo a 20 sin confirmar responde 409 AFORO_MENOR_QUE_INSCRITOS con detalles.inscritos 21; sin la autorizada de hoy se guarda', async () => {
-          await actualizarFila('propietario', 'clases', A(), C(), { aforo: 21 });
+        it('con el cupo en 21, 20 matrículas y una autorizada hoy, bajar el cupo a 20 sin confirmar responde 409 CUPO_MENOR_QUE_INSCRITOS con 21 inscritos; sin la autorizada de hoy se guarda', async () => {
+          const { horaInicio } = diaYHoraDeClase(C());
+          const cambiarCupo = () =>
+            ctx.http.enviar('PUT', '/api/configuracion/cupos-por-hora', {
+              cookie: cookies.admin,
+              cuerpo: { cupos: [{ horaInicio, cupo: 20 }] },
+            });
+          await ponerCupo(A(), horaInicio, 21);
           await ocuparClase(esc, C(), 20);
           await autorizadaAjena(LUNES_7_DIC);
-          const conLaDeAyer = await cambiarClase({ aforo: 20 });
-          await actualizarFila('propietario', 'clases', A(), C(), { aforo: 21 });
+          const conLaDeAyer = await cambiarCupo();
+          await ponerCupo(A(), horaInicio, 21);
           await autorizadaAjena();
 
-          const rechazada = await cambiarClase({ aforo: 20 });
+          const rechazada = await cambiarCupo();
 
           expect(conLaDeAyer.status, conLaDeAyer.texto.slice(0, 300)).toBe(200);
-          expect(resumen(rechazada), rechazada.texto.slice(0, 300)).toEqual([409, 'AFORO_MENOR_QUE_INSCRITOS']);
-          expect(detallesDe(rechazada)['inscritos']).toBe(21);
+          expect(resumen(rechazada), rechazada.texto.slice(0, 300)).toEqual([409, 'CUPO_MENOR_QUE_INSCRITOS']);
+          expect(detallesDe(rechazada)['horas']).toEqual([{ horaInicio, inscritos: 21 }]);
         });
 
         it('una clase sin matrículas y con solo una autorizada de hoy cuenta como «con inscritos»: desactivarla responde 409 CLASE_CON_INSCRITOS con detalles.inscritos 1', async () => {

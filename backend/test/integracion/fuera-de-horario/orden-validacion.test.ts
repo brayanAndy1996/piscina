@@ -1,5 +1,7 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas` (antes `claseIds`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en, enLima, cambiarMatricula, type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { crearAlumnoDeAgenda, sembrarAgendada } from '../../utilidades/escenario-agenda';
 import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -23,7 +25,7 @@ import {
 // Criterio 4 (crítico, HU-38, RN-15, RN-30, D-16): `decidirAutorizacion` decide en este orden y el primer caso que aplica gana: a) alumno INACTIVO (409 `ALUMNO_INACTIVO`, roja); b) hoy ya tiene una asistencia `NORMAL` o `FUERA_HORARIO` de cualquier clase (409 `ASISTENCIA_YA_REGISTRADA`, amarilla);
 // c) sin matrícula del día y con un pago en verificación (409 `PAGO_EN_VERIFICACION`, roja); d) sin matrícula del día (409 `MENSUALIDAD_NO_VIGENTE`, roja); e) sin clases restantes (409 `SIN_CLASES_RESTANTES`, roja); f) alguna de sus sesiones de hoy, cerrada o no, contiene «ahora» (409 `EN_SU_HORARIO` con
 // `detalles: { sesion: { horaInicio, horaFin } }`); g) C inactiva, de otro día, que no empezó o que ya terminó (409 `CLASE_NO_EN_CURSO` con `detalles: { motivo }` en el orden `CLASE_INACTIVA`, `OTRO_DIA`, `NO_EMPIEZA`, `YA_TERMINO`); h) la ocurrencia de C hoy está cerrada (409 `HORARIO_CERRADO` con `detalles: { cierre }`);
-// i) ocupación de C hoy >= aforo (409 `SIN_CUPO` con `detalles: { claseIds: [C] }`); j) registra. Los pasos a a e usan los `detalles` de `rechazoAsistenciaSchema` (`alerta`, `alumno`, `claseDeHoy`, `asistenciaDeHoy`, `clases`, sin `recuperables`); los pasos f a i no. No se miran `CLASE_NO_INCLUIDA`, los días y franjas del plan ni el nivel.
+// i) ocupación de C hoy >= aforo (409 `SIN_CUPO` con `detalles.horas` (038b)); j) registra. Los pasos a a e usan los `detalles` de `rechazoAsistenciaSchema` (`alerta`, `alumno`, `claseDeHoy`, `asistenciaDeHoy`, `clases`, sin `recuperables`); los pasos f a i no. No se miran `CLASE_NO_INCLUIDA`, los días y franjas del plan ni el nivel.
 // Lecturas estrictas elegidas: (1) cada fila se prueba sola y contra las que van después (la primera gana); (2) «aforo» es el de la clase C de la escena: 20, con 20 matrículas de diciembre que la incluyen; (3) la sesión de una recuperación de cierre (017b) que contiene «ahora» no se prueba aquí: se prueban la normal, la agendada y las cerradas; (4) el rechazo de una fila que no es de a a e no lleva `alerta`.
 
 const CLAVES_DEL_RECHAZO = ['alerta', 'alumno', 'asistenciaDeHoy', 'claseDeHoy', 'clases'];
@@ -470,14 +472,14 @@ describe('el orden de validación de la autorización fuera de horario (criterio
   });
 
   describe('i: no hay cupo', () => {
-    it('con la clase llena (20 de 20): 409 SIN_CUPO con detalles.claseIds [C] y sin los detalles del rechazo', async () => {
+    it('con la clase llena (20 de 20): 409 SIN_CUPO con detalles.horas de C y sin los detalles del rechazo', async () => {
       await ocuparClase(esc, C(), 20);
       const antes = await instantanea();
 
       const respuesta = await intentar();
 
       expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)).toEqual({ claseIds: [C()] });
+      expect(detallesDe(respuesta)).toEqual({ horas: horarioDeClases([C()]) });
       expect(await instantanea()).toBe(antes);
     });
 

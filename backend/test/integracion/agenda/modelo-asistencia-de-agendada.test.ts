@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo; el cupo se siembra en la hora.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { RolPruebas } from '../../utilidades/base-datos';
@@ -35,12 +36,16 @@ describe.each(ROLES)('criterio 20: la asistencia de una agendada en la base, com
 
   beforeAll(async () => {
     e = await crearEscenarioDePagos();
-    lunes19 = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
-      nivel: 'BASICO',
-      dia_semana: 1,
-      hora_inicio: '19:00',
-      aforo: 20,
-    });
+    lunes19 = await crearClaseDePrueba(
+      e.A.id,
+      e.entrenadorA.id,
+      {
+        nivel: 'BASICO',
+        dia_semana: 1,
+        hora_inicio: '19:00',
+      },
+      { cupo: 20 },
+    );
   });
   beforeEach(exigirTablaDeAgendadas);
 
@@ -152,12 +157,16 @@ describe.each(ROLES)('criterio 20: la asistencia de una agendada en la base, com
 
   it('criterio 20: de otra clase, de otra fecha o de otro alumno que la agendada se rechaza con 23514 (no hay agendada de esa clase, fecha y alumno)', async () => {
     const c = await escenario();
-    const otraClase = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
-      nivel: 'BASICO',
-      dia_semana: 1,
-      hora_inicio: '09:00',
-      aforo: 20,
-    });
+    const otraClase = await crearClaseDePrueba(
+      e.A.id,
+      e.entrenadorA.id,
+      {
+        nivel: 'BASICO',
+        dia_semana: 1,
+        hora_inicio: '09:00',
+      },
+      { cupo: 20 },
+    );
 
     await rechazada(
       filaDeAsistenciaDeAgendada({ ...c.padres, claseId: otraClase.id }, conLlegada('2026-12-15T00:05:00.000Z')),
