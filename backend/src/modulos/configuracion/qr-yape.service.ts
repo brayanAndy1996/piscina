@@ -8,7 +8,7 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { type DefinicionDeImagen, type FilaDeImagen, ImagenDeAcademia } from './imagen-de-academia';
-import { leerArchivoDelQr, leerClaveDelQr, qrNoEncontrado } from './qr-yape.lectura';
+import { leerImagenDelQr, leerClaveDelQr } from './qr-yape.lectura';
 
 /** Acciones de auditoría del QR de Yape (lote 037b, criterios 6.2 y 6.4). La entidad es `qr_yape_academia` y su id es el de la academia. */
 export const ACCION_QR_YAPE_ACTUALIZADO = 'QR_YAPE_ACTUALIZADO';
@@ -106,9 +106,9 @@ export class QrYapeService {
   }
 
   /** `GET /api/qr-yape`: los bytes del PNG vigente de la academia de la sesión, o 404. */
-  async imagenDe(academiaId: string): Promise<Buffer> {
-    const clave = await this.baseDatos.conAcademia(academiaId, (tx) => leerClaveDelQr(tx));
-    if (clave === null) throw qrNoEncontrado();
-    return leerArchivoDelQr({ almacen: this.almacen, registro: this.registro }, academiaId, clave);
+  imagenDe(academiaId: string): Promise<Buffer> {
+    return leerImagenDelQr({ almacen: this.almacen, registro: this.registro }, academiaId, () =>
+      this.baseDatos.conAcademia(academiaId, (tx) => leerClaveDelQr(tx)),
+    );
   }
 }

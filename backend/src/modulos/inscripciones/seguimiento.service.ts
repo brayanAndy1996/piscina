@@ -23,7 +23,7 @@ import {
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { leerArchivoDelQr, leerClaveDelQr, qrNoEncontrado } from '../configuracion/qr-yape.lectura';
+import { leerImagenDelQr, leerClaveDelQr, qrNoEncontrado } from '../configuracion/qr-yape.lectura';
 import { finDelMesEnLima } from '../matriculas';
 import { datosDelTotalDeLaFila, descuentoAplicadoDeLaFila, totalACobrar } from '../pagos/dominio/total';
 import { hashDeToken } from './dominio/codigos';
@@ -117,12 +117,12 @@ export class SeguimientoService {
     const ahora = this.reloj.ahora();
     const busqueda = typeof token === 'string' ? this.porToken(token) : null;
     if (busqueda === null) throw qrNoEncontrado();
-    const clave = await this.baseDatos.conAcademia(academia.id, async (tx) => {
-      const vista = await leerVistaDeSolicitud(tx, busqueda, ahora);
-      return vista && puedePagarse(vista.estado) ? leerClaveDelQr(tx) : null;
-    });
-    if (clave === null) throw qrNoEncontrado();
-    return leerArchivoDelQr({ almacen: this.almacen, registro: this.registro }, academia.id, clave);
+    return leerImagenDelQr({ almacen: this.almacen, registro: this.registro }, academia.id, () =>
+      this.baseDatos.conAcademia(academia.id, async (tx) => {
+        const vista = await leerVistaDeSolicitud(tx, busqueda, ahora);
+        return vista && puedePagarse(vista.estado) ? leerClaveDelQr(tx) : null;
+      }),
+    );
   }
 
   /** El token solo se busca si tiene la forma exacta (43 caracteres base64url): cualquier otra cosa es "no encontrada". */

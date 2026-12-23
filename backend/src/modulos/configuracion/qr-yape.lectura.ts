@@ -19,15 +19,31 @@ export async function leerClaveDelQr(tx: TransaccionAcademia): Promise<string | 
   return filas[0]?.clave ?? null;
 }
 
-/** El PNG de la clave leída de la fila. Un archivo que no se puede leer es 404, con un aviso sin la clave ni la ruta (el error del almacén las lleva). */
-export async function leerArchivoDelQr(
+/**
+ * El PNG del QR vigente. `leerClave` lee la clave (o `null` si no corresponde mostrarlo) en su propia transacción corta, y el archivo se lee después de cerrarla. Entre las dos
+ * lecturas el administrador pudo cambiar el QR, y el archivo anterior se borra al confirmar: si no se puede leer, se vuelve a leer la clave una sola vez y, si es otra, se sirve
+ * esa. Un archivo vigente que no se puede leer es 404, con un aviso sin la clave ni la ruta (el error del almacén las lleva).
+ */
+export async function leerImagenDelQr(
   dependencias: { almacen: AlmacenArchivos; registro: PinoLogger },
   academiaId: string,
-  clave: string,
+  leerClave: () => Promise<string | null>,
 ): Promise<Buffer> {
+  const clave = await leerClave();
+  if (clave === null) throw qrNoEncontrado();
   try {
     return await dependencias.almacen.leer(academiaId, clave);
-  } catch (error) {
+  } catch (primerError) {
+    let error = primerError;
+    const vigente = await leerClave();
+    if (vigente === null) throw qrNoEncontrado();
+    if (vigente !== clave) {
+      try {
+        return await dependencias.almacen.leer(academiaId, vigente);
+      } catch (segundoError) {
+        error = segundoError;
+      }
+    }
     dependencias.registro.warn(
       { academiaId, error: { tipo: tipoDeError(error) } },
       'No se pudo leer el QR de Yape de la academia',
