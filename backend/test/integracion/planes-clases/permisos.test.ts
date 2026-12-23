@@ -363,12 +363,13 @@ describe('criterio 5: permisos de planes y clases', () => {
   });
 
   describe('la matriz de permisos', () => {
-    it('criterio 5: CONFIGURAR_PLANES_HORARIOS_AFORO sigue solo con ADMIN: TODO y la matriz sigue con 28 filas (REABRIR_CAJA de la 006 pasó a ser AJUSTAR_CAJA en la 030)', () => {
+    it('criterio 5: CONFIGURAR_PLANES_HORARIOS_AFORO sigue solo con ADMIN: TODO y la matriz tiene 29 filas (REABRIR_CAJA de la 006 pasó a ser AJUSTAR_CAJA en la 030)', () => {
       expect(MATRIZ_PERMISOS['CONFIGURAR_PLANES_HORARIOS_AFORO']).toEqual({ ADMIN: 'TODO' });
       // Historia 006 (DT-1): la matriz suma la fila REABRIR_CAJA (de 24 a 25); historia 007 (DT-12): suma AJUSTAR_MONTO_COBRO (de 25 a 26).
       // Historia 018a (A2): suma HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION (de 26 a 28).
       // Historia 030 (D-39): REABRIR_CAJA se reemplaza por AJUSTAR_CAJA (la matriz sigue con 28 filas).
-      expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(28);
+      // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
+      expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(29);
       expect(puede('ADMIN', 'CONFIGURAR_PLANES_HORARIOS_AFORO')).toBe(true);
       for (const rol of ['SECRETARIA', 'ENTRENADOR', 'ALUMNO']) {
         expect(puede(rol, 'CONFIGURAR_PLANES_HORARIOS_AFORO'), rol).toBe(false);
