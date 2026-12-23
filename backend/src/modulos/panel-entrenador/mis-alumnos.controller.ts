@@ -59,7 +59,7 @@ export class MisAlumnosController {
     @Req() solicitud: Request,
   ): Promise<FichaDelEntrenador> {
     exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
-    return this.fichas.leer(sesion.usuario.academiaId, sesion.usuario.id, id, solicitud.ip ?? null);
+    return this.fichas.leer(sesion, id, solicitud.ip ?? null);
   }
 
   @Get(':id/asistencias')
