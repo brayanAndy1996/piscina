@@ -4,6 +4,8 @@
 // Actualizada por la 007 (spec 007-pagos, criterios 1 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): todo ingreso con `pago_id` crea, en la misma
 // transacción, su pago `CONFIRMADO` del mismo alumno, método, monto y concepto (`insertarFilaCaja`, `crearIngresoDePrueba` y `cobroImitado`), como exige la
 // base desde la 007. `sqlDeInsercion` se exporta como `sqlDeInsercionCaja`. No cambia lo que comprueban las pruebas que usan estas utilidades.
+// Actualizada por la 040 (spec 040-cierre-caja, «Pruebas protegidas existentes que cambian»; D-43): el cierre declara el efectivo por denominación (`desglose`), el Yape, la
+// transferencia y quién recibió. `cuerpoCierre({ montoDeclarado })` arma el desglose de ese monto, y `filaCierreValida` y `cerrarCajaDePrueba` llenan las columnas nuevas.
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -76,6 +78,78 @@ export type MetodoPago = (typeof METODOS_PAGO)[number];
 export type ConceptoIngreso = 'INSCRIPCION' | 'MENSUALIDAD' | 'CLASE_PARTICULAR';
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Denominaciones (spec 040, «Definiciones»): escritas aquí, sin usar `DENOMINACIONES` ni `sumarDesglose` de los contratos
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Las once claves del desglose del contrato, en orden. */
+export const CLAVES_DESGLOSE = [
+  'moneda010',
+  'moneda020',
+  'moneda050',
+  'moneda1',
+  'moneda2',
+  'moneda5',
+  'billete10',
+  'billete20',
+  'billete50',
+  'billete100',
+  'billete200',
+] as const;
+export type ClaveDesglose = (typeof CLAVES_DESGLOSE)[number];
+export type Desglose = Record<ClaveDesglose, number>;
+
+export const CENTIMOS_POR_CLAVE: Readonly<Record<ClaveDesglose, number>> = {
+  moneda010: 10,
+  moneda020: 20,
+  moneda050: 50,
+  moneda1: 100,
+  moneda2: 200,
+  moneda5: 500,
+  billete10: 1_000,
+  billete20: 2_000,
+  billete50: 5_000,
+  billete100: 10_000,
+  billete200: 20_000,
+};
+
+/** La columna de `cierres_caja` de cada clave (spec 040, «Cambios al modelo de datos»). */
+export const COLUMNAS_DE_DESGLOSE: Readonly<Record<ClaveDesglose, string>> = {
+  moneda010: 'moneda_010',
+  moneda020: 'moneda_020',
+  moneda050: 'moneda_050',
+  moneda1: 'moneda_1',
+  moneda2: 'moneda_2',
+  moneda5: 'moneda_5',
+  billete10: 'billete_10',
+  billete20: 'billete_20',
+  billete50: 'billete_50',
+  billete100: 'billete_100',
+  billete200: 'billete_200',
+};
+
+export const DESGLOSE_CERO: Readonly<Desglose> = Object.freeze(
+  Object.fromEntries(CLAVES_DESGLOSE.map((clave) => [clave, 0])) as Desglose,
+);
+
+/** El quién recibió de las pruebas (nombre inventado). */
+export const RECIBIDO_POR_DE_PRUEBA = 'Rosa Alvarez';
+
+/** El desglose de un monto con los billetes más grandes posibles. Lanza `Error` si el monto no se puede formar (no es múltiplo de 0.10). */
+export function desgloseDe(monto: string): Desglose {
+  let resto = centimos(monto);
+  if (resto < 0n) throw new Error(`No se puede formar un desglose de un monto negativo: ${monto}`);
+  const desglose: Desglose = { ...DESGLOSE_CERO };
+  for (const clave of [...CLAVES_DESGLOSE].reverse()) {
+    const valor = BigInt(CENTIMOS_POR_CLAVE[clave]);
+    const cantidad = resto / valor > 9_999n ? 9_999n : resto / valor;
+    desglose[clave] = Number(cantidad);
+    resto -= cantidad * valor;
+  }
+  if (resto !== 0n) throw new Error(`El monto ${monto} no se puede formar con monedas y billetes (múltiplo de 0.10).`);
+  return desglose;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Fechas de Lima (UTC-5 todo el año, sin horario de verano) y montos en céntimos
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -137,12 +211,20 @@ export async function exigirTablasDeCaja(): Promise<void> {
 }
 
 const FALTA_LA_TABLA = new Set(['42P01', '42704']);
+/** 42703: falta una columna (las de la 040 en `cierres_caja`). */
+const FALTA_LA_COLUMNA = '42703';
 
 async function conMensajeDeFuncionalidad<T>(trabajo: () => Promise<T>): Promise<T> {
   try {
     return await trabajo();
   } catch (error) {
     const codigo = (error as { code?: string }).code;
+    if (codigo === FALTA_LA_COLUMNA) {
+      throw new Error(
+        `Falta la funcionalidad de la 040: las columnas nuevas de cierres_caja no existen (${(error as Error).message}).`,
+        { cause: error },
+      );
+    }
     // 42P01: la tabla no existe; 42704: falta uno de los tipos. Es la funcionalidad de la 006a sin implementar.
     if (codigo !== undefined && FALTA_LA_TABLA.has(codigo)) {
       throw new Error('Falta la funcionalidad de la 006a: la migración de las tablas de la caja no está aplicada.', {
@@ -196,6 +278,22 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   reabierto_por: 'uuid',
   reabierto_en: 'timestamptz',
   motivo_reapertura: 'text',
+  moneda_010: 'smallint',
+  moneda_020: 'smallint',
+  moneda_050: 'smallint',
+  moneda_1: 'smallint',
+  moneda_2: 'smallint',
+  moneda_5: 'smallint',
+  billete_10: 'smallint',
+  billete_20: 'smallint',
+  billete_50: 'smallint',
+  billete_100: 'smallint',
+  billete_200: 'smallint',
+  declarado_yape: 'numeric',
+  declarado_transferencia: 'numeric',
+  diferencia_yape: 'numeric',
+  diferencia_transferencia: 'numeric',
+  recibido_por: 'text',
 };
 
 function tipoDe(columna: string): string {
@@ -400,12 +498,19 @@ export interface BaseDeCierre {
   ingresosTransferencia: string;
   egresosEfectivo: string;
   montoDeclarado: string;
+  /** Desde la 040. Por defecto, lo que entró por Yape y por transferencia (cuadran). */
+  declaradoYape: string;
+  declaradoTransferencia: string;
+  /** Las once cantidades. Por defecto, el desglose de `montoDeclarado` (que entonces debe ser múltiplo de 0.10). */
+  desglose: Desglose;
+  recibidoPor: string;
 }
 
 /**
- * Un cierre coherente: calcula `esperado_efectivo` (= inicial + ingresos en efectivo − egresos) y `diferencia` (= declarado − esperado)
+ * Un cierre coherente: calcula `esperado_efectivo` (= inicial + ingresos en efectivo − egresos) y las tres diferencias (= declarado − esperado)
  * en céntimos. Por defecto: inicial 100.00, ingresos 42.00 en efectivo, 88.00 en Yape y 120.00 en transferencia, egreso de 15.50 y
- * declarado igual al esperado (126.50, la diferencia es 0). `sobre` reemplaza columnas ya calculadas (para fabricar un cierre incoherente).
+ * declarado igual al esperado en los tres (126.50, 88.00 y 120.00; las diferencias son 0). `sobre` reemplaza columnas ya calculadas (para
+ * fabricar un cierre incoherente).
  */
 export function filaCierreValida(
   cajaId: string,
@@ -413,7 +518,8 @@ export function filaCierreValida(
   base: Partial<BaseDeCierre> = {},
   sobre: Columnas = {},
 ): Columnas {
-  const b: BaseDeCierre = {
+  const b: Omit<BaseDeCierre, 'declaradoYape' | 'declaradoTransferencia' | 'desglose' | 'recibidoPor'> &
+    Partial<BaseDeCierre> = {
     montoInicial: '100.00',
     ingresosEfectivo: '42.00',
     ingresosYape: '88.00',
@@ -424,6 +530,12 @@ export function filaCierreValida(
   };
   const esperado = centimos(b.montoInicial) + centimos(b.ingresosEfectivo) - centimos(b.egresosEfectivo);
   const diferencia = centimos(b.montoDeclarado) - esperado;
+  const declaradoYape = b.declaradoYape ?? b.ingresosYape;
+  const declaradoTransferencia = b.declaradoTransferencia ?? b.ingresosTransferencia;
+  const diferenciaYape = centimos(declaradoYape) - centimos(b.ingresosYape);
+  const diferenciaTransferencia = centimos(declaradoTransferencia) - centimos(b.ingresosTransferencia);
+  const desglose = b.desglose ?? desgloseDe(b.montoDeclarado);
+  const cuadra = diferencia === 0n && diferenciaYape === 0n && diferenciaTransferencia === 0n;
   return {
     id: randomUUID(),
     caja_id: cajaId,
@@ -437,7 +549,13 @@ export function filaCierreValida(
     esperado_efectivo: montoTexto(esperado),
     monto_declarado: b.montoDeclarado,
     diferencia: montoTexto(diferencia),
-    observacion: diferencia === 0n ? null : 'Diferencia de la prueba',
+    ...Object.fromEntries(CLAVES_DESGLOSE.map((clave) => [COLUMNAS_DE_DESGLOSE[clave], desglose[clave]])),
+    declarado_yape: declaradoYape,
+    declarado_transferencia: declaradoTransferencia,
+    diferencia_yape: montoTexto(diferenciaYape),
+    diferencia_transferencia: montoTexto(diferenciaTransferencia),
+    recibido_por: b.recibidoPor ?? RECIBIDO_POR_DE_PRUEBA,
+    observacion: cuadra ? null : 'Diferencia de la prueba',
     tardio: false,
     cerrado_por: cerradoPor,
     cerrado_en: enLima(HOY, '18:00'),
@@ -574,18 +692,36 @@ export interface CierreDePrueba {
   claveIdempotencia: string;
   esperadoEfectivo: string;
   diferencia: string;
+  /** Desde la 040: lo declarado por cada método y las diferencias de Yape y transferencia. */
+  montoDeclarado: string;
+  declaradoYape: string;
+  declaradoTransferencia: string;
+  diferenciaYape: string;
+  diferenciaTransferencia: string;
+  recibidoPor: string;
 }
 
 /**
  * Cierra una caja como lo haría el servicio (para preparar casos): calcula los totales de sus movimientos, crea el cierre con el
- * número siguiente y pasa la caja a `CERRADA`. `montoDeclarado` por defecto es el esperado en efectivo (la diferencia es 0). `cerradoEn` por
+ * número siguiente y pasa la caja a `CERRADA`. Desde la 040 declara el esperado de cada método: `montoDeclarado` por defecto es el esperado en
+ * efectivo bajado al múltiplo de 0.10 (si sobra algo, queda como faltante, con observación), y `declaradoYape` y `declaradoTransferencia`, lo
+ * que entró por cada uno. `cerradoEn` por
  * defecto: 09:50 de Lima si la caja es de hoy (anterior a `AHORA_PRUEBAS`) y 18:00 de su fecha si es de otro día.
  */
 export async function cerrarCajaDePrueba(
   academiaId: string,
   cajaId: string,
   cerradoPor: string,
-  opciones: { montoDeclarado?: string; observacion?: string; cerradoEn?: Date; tardio?: boolean; clave?: string } = {},
+  opciones: {
+    montoDeclarado?: string;
+    declaradoYape?: string;
+    declaradoTransferencia?: string;
+    recibidoPor?: string;
+    observacion?: string;
+    cerradoEn?: Date;
+    tardio?: boolean;
+    clave?: string;
+  } = {},
 ): Promise<CierreDePrueba> {
   const { rows: filasCaja } = await ejecutarComo(
     'propietario',
@@ -608,8 +744,16 @@ export async function cerrarCajaDePrueba(
   const esperado = montoTexto(
     centimos(montoInicial) + centimos(totales.ingresosEfectivo) - centimos(totales.egresosEfectivo),
   );
-  const declarado = opciones.montoDeclarado ?? esperado;
+  const declarado = opciones.montoDeclarado ?? bajarADiezCentimos(esperado);
   const diferencia = montoTexto(centimos(declarado) - centimos(esperado));
+  const declaradoYape = opciones.declaradoYape ?? totales.ingresosYape;
+  const declaradoTransferencia = opciones.declaradoTransferencia ?? totales.ingresosTransferencia;
+  const diferenciaYape = montoTexto(centimos(declaradoYape) - centimos(totales.ingresosYape));
+  const diferenciaTransferencia = montoTexto(
+    centimos(declaradoTransferencia) - centimos(totales.ingresosTransferencia),
+  );
+  const recibidoPor = opciones.recibidoPor ?? RECIBIDO_POR_DE_PRUEBA;
+  const cuadra = [diferencia, diferenciaYape, diferenciaTransferencia].every((d) => centimos(d) === 0n);
   // Por defecto el cierre es del mismo día de la caja y nunca queda en el futuro del reloj de las pruebas (10:00 de hoy): una caja de
   // hoy se cierra a las 09:50 (así una reapertura con `AHORA_PRUEBAS` cumple `reabierto_en >= cerrado_en`); las de otros días, a las 18:00.
   const cerradoEn = opciones.cerradoEn ?? enLima(fechaDeLaCaja, fechaDeLaCaja === HOY ? '09:50' : '18:00');
@@ -623,11 +767,14 @@ export async function cerrarCajaDePrueba(
       ingresosTransferencia: totales.ingresosTransferencia,
       egresosEfectivo: totales.egresosEfectivo,
       montoDeclarado: declarado,
+      declaradoYape,
+      declaradoTransferencia,
+      recibidoPor,
     },
     {
       numero,
       movimientos_hasta: totales.ultimoMovimiento,
-      observacion: opciones.observacion ?? (diferencia === '0.00' ? null : 'Diferencia de la prueba'),
+      observacion: opciones.observacion ?? (cuadra ? null : 'Diferencia de la prueba'),
       tardio: opciones.tardio ?? false,
       cerrado_en: cerradoEn,
       creado_en: cerradoEn,
@@ -648,7 +795,19 @@ export async function cerrarCajaDePrueba(
     claveIdempotencia: fila['clave_idempotencia'] as string,
     esperadoEfectivo: esperado,
     diferencia,
+    montoDeclarado: declarado,
+    declaradoYape,
+    declaradoTransferencia,
+    diferenciaYape,
+    diferenciaTransferencia,
+    recibidoPor,
   };
+}
+
+/** El monto bajado al múltiplo de 0.10 (lo que se puede contar con monedas y billetes); nunca menos de cero. */
+export function bajarADiezCentimos(monto: string): string {
+  const valor = centimos(monto);
+  return montoTexto(valor <= 0n ? 0n : valor - (valor % 10n));
 }
 
 /** Un alumno de la academia con nombre, apellido y DNI conocidos (el DNI nunca debe salir en la caja). */
@@ -721,6 +880,22 @@ export interface FilaCierre {
   reabierto_en: Date | null;
   motivo_reapertura: string | null;
   creado_en: Date;
+  moneda_010: number;
+  moneda_020: number;
+  moneda_050: number;
+  moneda_1: number;
+  moneda_2: number;
+  moneda_5: number;
+  billete_10: number;
+  billete_20: number;
+  billete_50: number;
+  billete_100: number;
+  billete_200: number;
+  declarado_yape: string;
+  declarado_transferencia: string;
+  diferencia_yape: string;
+  diferencia_transferencia: string;
+  recibido_por: string;
 }
 
 async function leerFilas<T>(sql: string, academiaId: string): Promise<T[]> {
@@ -746,15 +921,20 @@ export const leerMovimientos = (academiaId: string) =>
   );
 
 export const leerCierres = (academiaId: string) =>
-  leerFilas<FilaCierre>(
-    `SELECT id, academia_id, caja_id, numero::int AS numero, movimientos_hasta, monto_inicial::text AS monto_inicial,
+  conMensajeDeFuncionalidad(() =>
+    leerFilas<FilaCierre>(
+      `SELECT id, academia_id, caja_id, numero::int AS numero, movimientos_hasta, monto_inicial::text AS monto_inicial,
             ingresos_efectivo::text AS ingresos_efectivo, ingresos_yape::text AS ingresos_yape,
             ingresos_transferencia::text AS ingresos_transferencia, egresos_efectivo::text AS egresos_efectivo,
             esperado_efectivo::text AS esperado_efectivo, monto_declarado::text AS monto_declarado,
             diferencia::text AS diferencia, observacion, tardio, cerrado_por, cerrado_en, clave_idempotencia,
-            reabierto_por, reabierto_en, motivo_reapertura, creado_en
+            reabierto_por, reabierto_en, motivo_reapertura, creado_en,
+            ${Object.values(COLUMNAS_DE_DESGLOSE).join(', ')},
+            declarado_yape::text AS declarado_yape, declarado_transferencia::text AS declarado_transferencia,
+            diferencia_yape::text AS diferencia_yape, diferencia_transferencia::text AS diferencia_transferencia, recibido_por
        FROM cierres_caja WHERE academia_id = $1::uuid ORDER BY caja_id, numero, id`,
-    academiaId,
+      academiaId,
+    ),
   );
 
 /** Todo lo que hay en las tres tablas de la academia, como texto: sirve para comprobar que una operación rechazada no cambió nada. */
@@ -953,13 +1133,25 @@ export const cuerpoEgreso = (sobre: Objeto = {}): Objeto => ({
   ...sobre,
 });
 
-/** Un cuerpo válido de `cerrarCajaSchema` con una clave nueva (el que vio la caja sin movimientos, con S/ 100.00 declarados). */
-export const cuerpoCierre = (sobre: Objeto = {}): Objeto => ({
-  claveIdempotencia: randomUUID(),
-  montoDeclarado: '100.00',
-  ultimoMovimientoVisto: 0,
-  ...sobre,
-});
+/**
+ * Un cuerpo válido de `cerrarCajaSchema` con una clave nueva (el que vio la caja sin movimientos, con S/ 100.00 contados, sin Yape ni
+ * transferencia). `montoDeclarado` NO se envía (ese campo salió del contrato en la 040): se convierte en el `desglose` de ese monto y lanza
+ * `Error` si no se puede formar. `desglose`, si se pasa, manda.
+ */
+export function cuerpoCierre(sobre: Objeto = {}): Objeto {
+  const { montoDeclarado, ...resto } = sobre;
+  return {
+    claveIdempotencia: randomUUID(),
+    ...('desglose' in resto
+      ? {}
+      : { desglose: desgloseDe(typeof montoDeclarado === 'string' ? montoDeclarado : '100.00') }),
+    declaradoYape: '0',
+    declaradoTransferencia: '0',
+    recibidoPor: RECIBIDO_POR_DE_PRUEBA,
+    ultimoMovimientoVisto: 0,
+    ...resto,
+  };
+}
 
 /** `/api/cajas/{id}{sufijo}`. */
 export const rutaCaja = (id: string, sufijo = ''): string => `/api/cajas/${id}${sufijo}`;
@@ -1025,10 +1217,17 @@ export interface CierreApi {
   esperado: { efectivo: string; yape: string; transferencia: string };
   montoDeclarado: string;
   diferencia: string;
-  resultado: 'CUADRA' | 'SOBRANTE' | 'FALTANTE';
+  resultado: 'CUADRA' | 'SOBRANTE' | 'FALTANTE' | 'MIXTO';
   observacion: string | null;
   tardio: boolean;
   movimientosHasta: number;
+  desglose: Desglose;
+  declaradoYape: string;
+  declaradoTransferencia: string;
+  diferenciaYape: string;
+  diferenciaTransferencia: string;
+  diferenciaTotal: string;
+  recibidoPor: string;
   reapertura: { reabiertaPor: PersonaCajaApi; reabiertaEn: string; motivo: string } | null;
 }
 export interface CajaApi {
