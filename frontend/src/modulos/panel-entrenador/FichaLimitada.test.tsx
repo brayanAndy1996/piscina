@@ -194,6 +194,32 @@ describe('«Alumnos»: el buscador (041a, criterio 32)', () => {
     expect(rutaActual()).toBe('/panel/mis-alumnos');
   });
 
+  it.each([
+    ['«Evaluar»', /^Evaluar /, null],
+    [
+      '«Corregir y enviar de nuevo»',
+      /^Corregir y enviar de nuevo la evaluación/,
+      { ...EVALUACION_PENDIENTE, estado: 'RECHAZADA', motivoRechazo: 'Revisa.' },
+    ],
+  ])('al ir a la evaluación por %s y volver, la ficha sigue ofreciendo volver a «Alumnos»', async (_n, enlace, mia) => {
+    servidor({
+      [RUTA_BUSCAR]: () => ({ estado: 200, cuerpo: resultado() }),
+      [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: progreso({ miEvaluacionDelMes: mia }) }),
+    });
+    mostrar('/panel/mis-alumnos');
+    const persona = await buscar('mario');
+    await persona.click(await screen.findByRole('link', { name: /Mario Rojas Díaz/ }));
+
+    // Vuelve con el enlace de arriba de la evaluación y, la segunda vez, con el botón de abajo.
+    for (const volver of ['← Volver a la ficha', 'Volver a la ficha']) {
+      await persona.click(await screen.findByRole('link', { name: enlace }));
+      await screen.findByRole('button', { name: 'Guardar' });
+      await persona.click(screen.getByRole('link', { name: volver }));
+      expect(await screen.findByRole('link', { name: '← Volver a Alumnos' })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('link', { name: '← Volver a mi horario' })).not.toBeInTheDocument();
+  });
+
   it.each(['ADMIN', 'SECRETARIA', 'ALUMNO'] as const)('el rol %s no tiene la página', async (rol) => {
     const api = servidor({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe(rol) }) });
     mostrar('/panel/mis-alumnos');

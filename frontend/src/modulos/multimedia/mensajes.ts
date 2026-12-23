@@ -1,7 +1,7 @@
 import { MULTIMEDIA_MAXIMO_POR_MES } from '@aquagestion/contratos';
 import { z } from 'zod';
 import { esErrorDeApi, ErrorDeApi } from '../../api/cliente';
-import { mensajeGeneral } from '../../lib/errores';
+import { mensajeGeneral, TEXTO_ALUMNO_NO_ENCONTRADO } from '../../lib/errores';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
 
 /** Los textos de las fotos, el consentimiento de imagen y la galería (spec 014a, criterios 28 a 30). Todo en español y sin códigos. */
@@ -28,7 +28,7 @@ export function textoDeSubidasDelMes(usadas: number, maximo: number): string {
 }
 
 export function mensajeDeLasFotos(error: unknown): string {
-  if (esErrorDeApi(error, 404)) return 'No encontramos a este alumno.';
+  if (esErrorDeApi(error, 404)) return TEXTO_ALUMNO_NO_ENCONTRADO;
   return mensajeGeneral(error);
 }
 

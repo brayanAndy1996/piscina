@@ -11,13 +11,12 @@ import {
 } from '@aquagestion/contratos';
 import { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
-import { mensajeGeneral } from '../../lib/errores';
+import { mensajeGeneral, TEXTO_ALUMNO_NO_ENCONTRADO } from '../../lib/errores';
 import { capitalizar, formatearMes } from '../../lib/fechas';
 
 /** Los textos de las evaluaciones y las recomendaciones de cambio de nivel (spec 013, criterios 27 a 29). Todo en español y sin códigos. */
 
 export const TEXTO_SIN_EVALUAR = 'Sin evaluar';
-export const TEXTO_NO_ES_SU_ALUMNO = 'No encontramos a este alumno.';
 export const TEXTO_SIN_EVALUACIONES_ALUMNO = 'Tu entrenador todavía no registró evaluaciones.';
 export const TEXTO_SIN_EVALUACIONES = 'Todavía no hay evaluaciones de este alumno.';
 export const TEXTO_MES_TERMINO = 'El mes terminó: esta evaluación ya no se puede guardar.';
@@ -99,7 +98,7 @@ export function mesDeMesCambio(error: unknown): string | null {
 }
 
 export function mensajeDelProgreso(error: unknown): string {
-  if (esErrorDeApi(error, 404)) return TEXTO_NO_ES_SU_ALUMNO;
+  if (esErrorDeApi(error, 404)) return TEXTO_ALUMNO_NO_ENCONTRADO;
   return mensajeGeneral(error);
 }
 
@@ -116,7 +115,7 @@ export function mensajeDeMiProgreso(error: unknown): string {
 /** Lo que se dice si guardar la evaluación falla por algo que no es de un campo. */
 export function mensajeDeGuardarEvaluacion(error: unknown): string {
   if (esErrorDeApi(error, 409, 'MES_CAMBIO')) return TEXTO_MES_TERMINO;
-  if (esErrorDeApi(error, 404)) return TEXTO_NO_ES_SU_ALUMNO;
+  if (esErrorDeApi(error, 404)) return TEXTO_ALUMNO_NO_ENCONTRADO;
   if (esErrorDeApi(error, 403)) return 'Tu rol no puede guardar evaluaciones.';
   return mensajeGeneral(error);
 }
@@ -131,7 +130,7 @@ export function mensajeDeRecomendar(error: unknown): string {
     return 'Este alumno ya tiene una recomendación pendiente. Recepción la resolverá antes de que puedas hacer otra.';
   }
   if (esErrorDeApi(error, 409, 'NIVEL_IGUAL_AL_ACTUAL')) return 'El alumno ya está en ese nivel. Elige otro.';
-  if (esErrorDeApi(error, 404)) return TEXTO_NO_ES_SU_ALUMNO;
+  if (esErrorDeApi(error, 404)) return TEXTO_ALUMNO_NO_ENCONTRADO;
   if (esErrorDeApi(error, 403)) return 'Tu rol no puede recomendar cambios de nivel.';
   return mensajeGeneral(error);
 }

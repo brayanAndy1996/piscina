@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, CampoAreaTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
-import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
+import { erroresPorCampo, mensajeGeneral, TEXTO_ALUMNO_NO_ENCONTRADO } from '../../lib/errores';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { TEXTO_LO_VERA_LA_FAMILIA } from '../aprobaciones/EstadoDePropuesta';
 import { aUnaLinea } from '../evaluaciones/campos';
@@ -24,7 +24,7 @@ interface Campos {
 }
 
 function mensajeDeEscribir(error: unknown): string {
-  return esErrorDeApi(error, 404) ? 'No encontramos a este alumno.' : mensajeGeneral(error);
+  return esErrorDeApi(error, 404) ? TEXTO_ALUMNO_NO_ENCONTRADO : mensajeGeneral(error);
 }
 
 /**
