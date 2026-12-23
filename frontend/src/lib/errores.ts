@@ -3,6 +3,9 @@ import { ErrorDeApi, esErrorDeApi } from '../api/cliente';
 
 export const MENSAJE_SIN_SERVIDOR = 'No se pudo contactar al servidor. Revisa tu conexión e inténtalo de nuevo.';
 
+/** Un 404 al pedir algo de un alumno: no está en la academia o ya no es alumno. */
+export const TEXTO_ALUMNO_NO_ENCONTRADO = 'No encontramos a este alumno.';
+
 /** Error de red o del servidor sin un caso propio. */
 export function mensajeGeneral(error: unknown): string {
   return error instanceof ErrorDeApi && error.estado < 500 ? error.message : MENSAJE_SIN_SERVIDOR;
