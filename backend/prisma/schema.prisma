@@ -390,7 +390,7 @@ enum Parentesco {
 }
 
 /// La persona que se inscribe (RN-01: es cliente hasta que su primer pago se confirme). El DNI es único por academia (D-28). El rol de la
-/// API no cambia el DNI, el estado ni la academia, y no borra filas. `fotoClave` es la clave del archivo en `AlmacenArchivos` (005b).
+/// API no cambia la academia ni borra filas, y el DNI de un `CLIENTE` tampoco (042: el de un alumno se corrige). `fotoClave` es la clave del archivo en `AlmacenArchivos` (005b).
 model Alumno {
   id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId          String        @map("academia_id") @db.Uuid
