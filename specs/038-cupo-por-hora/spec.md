@@ -42,7 +42,7 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
 - **Cupo de la hora h:** el que escribió el administrador, igual de lunes a sábado. Sin escribir, la hora está **cerrada** y
   vale 0 para quien quiere entrar.
 - **Extras del día D a la hora h:** recuperaciones agendadas `AGENDADA` de D (018b), asistencias `FUERA_HORARIO` de D (020)
-  y, por cada recuperación de cierre vigente de D (017b), los alumnos afectados de su clase (P-1); de clases o sesiones que
+  y, por cada recuperación de cierre vigente de D (017b), los alumnos afectados de su clase (P-1, 30 b); de clases o sesiones que
   empiezan a la hora h. Las clases particulares no cuentan.
 - **Ocupación de (d, h) en el mes X:** las matrículas que ocupan de X con (d, h) en su horario, de cualquier nivel y plan, más
   el mayor número de extras de un mismo día de X que cae en d, desde hoy.
@@ -219,12 +219,17 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     quepan en la hora destino ese día: `ocupación del día (sin contar esta recuperación) + afectados ≤ cupo` (con las reservas
     si es de M+1); si no, 409 `SIN_CUPO`, sin escribir. Desde ahí cuenta como extra. Toma `bloquearHorasParaCupo` después del
     consultivo de cierres. Cambiar solo por lo mismo que ya hay sigue siendo 200 sin escribir. _(crítico)_ (RN-33)
-    **30 b (ronda 1, F2).** Si el día cerrado es de M+1, los afectados que deben caber suman a los titulares de la clase cerrada
-    que aún no renuevan (sus reservas; quien es titular también de la hora destino no se cuenta dos veces). Y un titular que
-    renueva su propio (d, h) nunca recibe `SIN_CUPO` por la recuperación de un cierre: para él la ocupación no cuenta esos
-    extras (sí los demás). Con cupo 2 a las 10:00, 2 titulares del jueves 10:00 y 2 del miércoles 12:00 cerrado el 06/01, asignar
-    el jueves 07/01 a las 10:00 responde 409; y si 2 personas nuevas entran a la clase cerrada después de asignarla, los
-    titulares del jueves renuevan igual, 201. _(crítico)_ (D-06)
+    **30 b (rondas 1 y 2).** Los afectados de una recuperación cuyo cierre es de M+1 son, hasta que M+1 empieza, los que ya
+    tienen matrícula de M+1 en la clase cerrada **y** los titulares de esa clase que aún no renuevan (reservas de su día y hora
+    cuyo nivel actual, `alumnos.nivel`, es el de la clase). Cuentan así siempre: al asignar o cambiar cualquier recuperación y
+    después, como extras de esa fecha, para toda vía y toda lectura. Un alumno cuenta una sola vez por fecha y hora, aunque sea a la
+    vez afectado y reserva de la hora destino. Un titular que **renueva** su propio (d, h) nunca recibe `SIN_CUPO` por la
+    recuperación de un cierre: para él la ocupación no cuenta esos extras (sí los demás); en el cambio de horario o de nivel de
+    quien ya tiene la matrícula de ese mes, sí cuentan. Con cupo 2 a las 10:00 y el miércoles 06/01 cerrado: con 2 titulares del
+    jueves 10:00 y 2 del miércoles 12:00, asignar el jueves 07/01 a las 10:00 responde 409; sin titulares del jueves, 200, y
+    desde ahí otra clase con 2 titulares no cabe en esa fecha (409) y una inscripción nueva al jueves 10:00 de enero recibe
+    `SIN_CUPO`; y si 2 personas nuevas entran a la clase cerrada después de asignarla, los titulares del jueves renuevan igual,
+    201. _(crítico)_ (D-06)
 31. **[b] Clases sin aforo.** Crear, crear en lote y editar clases ya no llevan `aforo` ni `confirmarAforoMenor` (400 si vienen)
     y las respuestas no lo traen. Una clase se puede crear en una hora cerrada o llena: no da cupo. El `PATCH` toma primero la
     hora de la clase y después su fila, siempre. RN-10 sigue: varios niveles a la vez, cada clase con su entrenador, y los
