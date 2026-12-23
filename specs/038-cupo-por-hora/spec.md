@@ -114,7 +114,9 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     los incluye. R4 los muestra como sesiones con `clase.id: null` y `entrenador: null`; un filtro por clase o por entrenador
     no los trae, y el entrenador (`SUS_CLASES`) tampoco los ve. R4 sigue cuadrando con las asistencias (034, criterio 17).
     La lista por clase (025, criterio 28) de una clase **inactiva** trae las matrículas de su nivel, día y hora, aunque la vista
-    ya no las una (DT-13). _(crítico)_
+    ya no las una (DT-13). En R4, una sesión sin clase lleva `aforo` y `porcentajeOcupacion` en `null`, no suma aforo a los totales
+    y no entra en `porClase`, que es por clase. Las ofertas de horario, renovación y cambio de nivel (010, 029) traen también las
+    filas sin clase del horario actual, con `id: null`, para que la web no las pierda. _(crítico)_
 13. **[a] Cambio de nivel.** Aprobar una recomendación (013) o cambiar el nivel sin horario (029, 2.9) no toca el nivel de las
     filas: el alumno sigue en su clase de antes. Un cambio de horario (010c) o de nivel con horario (029) deja **todas** las
     filas de esa matrícula con el nivel vigente; una fila que conserva día y hora solo cambia `nivel` y no `agregada_en`, así
@@ -123,7 +125,7 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     los planes, las clases, el lote, los cierres por franja (06:00 a 21:00), las recuperaciones de cierre y las clases
     particulares, en el contrato (400) y en la base (23514). `05:00`, `21:00` y el día 7 se rechazan. Un plan tiene de 1 a 6
     veces por semana. Una particular en domingo, 400 en `fecha`; una recuperación de cierre en domingo, 409 con `motivo:
-    'DOMINGO'`. Un cierre de todo el día en domingo se acepta y no afecta nada. _(crítico en la base y la entrada pública)_
+    'DOMINGO'` (después de `PASADO` y antes de los demás motivos). Un cierre de todo el día en domingo se acepta y no afecta nada. _(crítico en la base y la entrada pública)_
     (P3; cambia RN-09 y DR-1 de 004)
 15. **[a] Web y documentación.** Los formularios de planes, clases, cierres, recuperaciones y particulares ofrecen las horas y
     días nuevos. `docs/arquitectura.md` explica la tabla, la vista, la regla «una clase se busca con `horarios_con_clase`,

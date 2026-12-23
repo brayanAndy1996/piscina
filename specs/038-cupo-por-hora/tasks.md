@@ -7,8 +7,8 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 037 y la 034b
 - [x] T1 · test-writer · Utilidades: sembrar `matricula_horarios` a partir de los ids de clase de hoy. Commit propio (criterio 5)
 - [x] T2 · test-writer · Protegidas que cambian en la 038a, por carpeta y con su motivo: listas exactas, modelos de asistencia y
   faltas, trigger de 031a, clase inactiva sin sesión, horas y domingo (criterios 1, 6, 14)
-- [ ] T3 · test-writer · Protegidas nuevas en rojo (criterios 1 a 8, 10 a 14)
-- [ ] T4 · tester · Confirma que las nuevas fallan por la razón esperada
+- [x] T3 · test-writer · Protegidas nuevas en rojo (criterios 1 a 8, 10 a 14)
+- [x] T4 · test-writer · Confirmado: las nuevas fallan por la razón esperada
 - [ ] T5 · backend · Contratos de horas y días, migración 1, `schema.prisma`, `PRIVILEGIOS_APP`, `rol-app.mjs` (criterios 1, 2, 6, 14)
 - [ ] T6 · backend · Escrituras: inscripción, renovación, horario y nivel guardan día, hora y nivel (criterios 5, 13)
 - [ ] T7 · backend · Ocupación por clase con la vista, clases y vigencia, entrenador, carnet, seguimiento, mensualidades, lista,
