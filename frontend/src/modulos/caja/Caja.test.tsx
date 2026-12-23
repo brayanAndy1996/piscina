@@ -5,9 +5,15 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, type Manejador, mostrar, sesionDe, simularApi } from '../../pruebas-api';
 import { Rutas } from '../../rutas/Rutas';
-import { describirDiferencia, diferenciaEnVivo, resultadoDeDiferencia } from './montos';
+import {
+  describirCierre,
+  describirDiferencia,
+  diferenciaDeclarada,
+  resultadoDeDiferencia,
+  resultadoDeDiferencias,
+} from './montos';
 
-// Spec 006a, criterios 37 a 39, y 030a, criterio 31: el inicio del panel ("Caja"), la página /panel/caja («Tu caja») con sus cuatro estados, la apertura, el egreso, el
+// Spec 006a, criterios 37 a 39, 030a, criterio 31, y 040 (conteo por denominación): el inicio del panel ("Caja"), la página /panel/caja («Tu caja») con sus cuatro estados, la apertura, el egreso, el
 // cierre con la diferencia en vivo, el ajuste del administrador y los mensajes de los 409. La API se simula; los criterios 1 a 36 los
 // prueba el backend. Los montos se escriben y se comparan siempre como texto.
 
@@ -133,6 +139,23 @@ const CON_MOVIMIENTOS = caja({
   ],
 });
 
+function desglose(cantidades: Record<string, number> = {}) {
+  return {
+    moneda010: 0,
+    moneda020: 0,
+    moneda050: 0,
+    moneda1: 0,
+    moneda2: 0,
+    moneda5: 0,
+    billete10: 0,
+    billete20: 0,
+    billete50: 0,
+    billete100: 0,
+    billete200: 0,
+    ...cantidades,
+  };
+}
+
 function cierreFaltante(extra: Record<string, unknown> = {}) {
   return {
     numero: 1,
@@ -143,8 +166,15 @@ function cierreFaltante(extra: Record<string, unknown> = {}) {
     ingresos: { efectivo: CERO, yape: CERO, transferencia: CERO },
     egresos: { efectivo: '15.50' },
     esperado: { efectivo: '84.50', yape: CERO, transferencia: CERO },
+    desglose: desglose({ billete50: 1, billete20: 1, billete10: 1 }),
     montoDeclarado: '80.00',
     diferencia: '-4.50',
+    declaradoYape: CERO,
+    declaradoTransferencia: CERO,
+    diferenciaYape: CERO,
+    diferenciaTransferencia: CERO,
+    diferenciaTotal: '-4.50',
+    recibidoPor: 'Marta Salas',
     resultado: 'FALTANTE',
     observacion: 'Faltó el vuelto de la compra',
     tardio: false,
@@ -562,7 +592,15 @@ describe('/panel/caja: caja de hoy cerrada (criterio 38 d)', () => {
     servidor(
       caja({
         estado: 'CERRADA',
-        cierres: [cierreFaltante({ tardio: true, diferencia: CERO, resultado: 'CUADRA', montoDeclarado: '84.50' })],
+        cierres: [
+          cierreFaltante({
+            tardio: true,
+            diferencia: CERO,
+            diferenciaTotal: CERO,
+            resultado: 'CUADRA',
+            montoDeclarado: '84.50',
+          }),
+        ],
       }),
     );
     mostrar('/panel/caja');
@@ -605,13 +643,19 @@ describe('/panel/caja: caja de hoy cerrada (criterio 38 d)', () => {
         estado: 'CERRADA',
         cierres: [
           cierreFaltante({ reapertura: REAPERTURA }),
-          cierreFaltante({ numero: 2, diferencia: CERO, resultado: 'CUADRA', montoDeclarado: '84.50' }),
+          cierreFaltante({
+            numero: 2,
+            diferencia: CERO,
+            diferenciaTotal: CERO,
+            resultado: 'CUADRA',
+            montoDeclarado: '84.50',
+          }),
         ],
       }),
     );
     mostrar('/panel/caja');
     const resultado = await screen.findByRole('region', { name: 'Resultado del cierre' });
-    expect(within(resultado).getByText(/Cierre 1: Faltante de S\/ 4\.50/)).toHaveTextContent(
+    expect(within(resultado).getByText(/Cierre 1: Efectivo: faltante de S\/ 4\.50/)).toHaveTextContent(
       'Reabierto por Rosa Quispe Mamani el 22/11/2026 18:30: Faltaba registrar un cobro',
     );
   });
@@ -683,7 +727,7 @@ describe('/panel/caja: registrar un egreso (criterios 17 a 22)', () => {
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirEgreso();
     await usuario.type(within(dialogo).getByLabelText('Descripción'), 'Compra grande');
-    await usuario.type(within(dialogo).getByLabelText('Monto (S/)'), '100.01');
+    await usuario.type(within(dialogo).getByLabelText('Monto (S/)'), '100.10');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar egreso' }));
 
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
@@ -794,6 +838,33 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
     return { usuario, dialogo };
   }
 
+  type Usuario = ReturnType<typeof userEvent.setup>;
+  const campo = (dialogo: HTMLElement, nombre: string) => within(dialogo).getByLabelText(nombre);
+
+  /** Cuenta por monedas y billetes: reemplaza todo lo que hubiera en el conteo. */
+  async function contar(usuario: Usuario, dialogo: HTMLElement, cantidades: Record<string, string>) {
+    for (const entrada of within(dialogo).getAllByLabelText(/^Cantidad de /)) await usuario.clear(entrada);
+    for (const [denominacion, cantidad] of Object.entries(cantidades)) {
+      await usuario.type(campo(dialogo, `Cantidad de ${denominacion}`), cantidad);
+    }
+  }
+
+  /** Lo demás que pide el cierre: Yape, transferencia y quién recibe. */
+  async function declarar(usuario: Usuario, dialogo: HTMLElement, yape = '0', transferencia = '0') {
+    await usuario.type(campo(dialogo, 'Yape declarado (S/)'), yape);
+    await usuario.type(campo(dialogo, 'Transferencia declarada (S/)'), transferencia);
+    await usuario.type(campo(dialogo, 'Nombre de quien recibe el efectivo'), 'Marta Salas');
+  }
+
+  const OCHENTA = { 'billetes de S/ 20': '4' };
+  const OCHENTA_Y_CUATRO_CINCUENTA = { 'billetes de S/ 20': '4', 'monedas de S/ 2': '2', 'monedas de S/ 0.50': '1' };
+  const NOVENTA_Y_CUATRO_CINCUENTA = {
+    'billetes de S/ 20': '4',
+    'monedas de S/ 5': '2',
+    'monedas de S/ 2': '2',
+    'monedas de S/ 0.50': '1',
+  };
+
   it('muestra el esperado por método antes de contar (conteo no ciego)', async () => {
     servidor(CON_MOVIMIENTOS);
     mostrar('/panel/caja');
@@ -804,64 +875,68 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
     ).toBeInTheDocument();
     expect(within(dialogo).getByText(/No suman al efectivo/)).toBeInTheDocument();
     // Todavía no hay conteo: tampoco hay diferencia.
-    expect(within(dialogo).queryByText(/^Diferencia:/)).not.toBeInTheDocument();
+    expect(within(dialogo).queryByText(/^Diferencia/)).not.toBeInTheDocument();
   });
 
   it('muestra la diferencia mientras se escribe, en céntimos y con palabras', async () => {
     servidor(CON_EGRESO);
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    const contado = within(dialogo).getByLabelText('Efectivo contado (S/)');
-    await usuario.type(contado, '80');
-    expect(within(dialogo).getByText('Diferencia: Faltante de S/ 4.50')).toBeInTheDocument();
-    await usuario.clear(contado);
-    await usuario.type(contado, '84.5');
-    expect(within(dialogo).getByText('Diferencia: Cuadra')).toBeInTheDocument();
-    await usuario.clear(contado);
-    await usuario.type(contado, '84.51');
-    expect(within(dialogo).getByText('Diferencia: Sobrante de S/ 0.01')).toBeInTheDocument();
-    await usuario.clear(contado);
-    await usuario.type(contado, '84.49');
-    expect(within(dialogo).getByText('Diferencia: Faltante de S/ 0.01')).toBeInTheDocument();
-    // Lo que no es un monto no inventa una diferencia.
-    await usuario.clear(contado);
-    await usuario.type(contado, '84,5');
-    expect(within(dialogo).queryByText(/^Diferencia:/)).not.toBeInTheDocument();
+    await contar(usuario, dialogo, OCHENTA);
+    expect(within(dialogo).getByText('Diferencia en efectivo: Faltante de S/ 4.50')).toBeInTheDocument();
+    await contar(usuario, dialogo, OCHENTA_Y_CUATRO_CINCUENTA);
+    expect(within(dialogo).getByText('Diferencia en efectivo: Cuadra')).toBeInTheDocument();
+    await usuario.type(campo(dialogo, 'Cantidad de monedas de S/ 0.10'), '1');
+    expect(within(dialogo).getByText('Diferencia en efectivo: Sobrante de S/ 0.10')).toBeInTheDocument();
+    // Yape y transferencia se pueden declarar con céntimos.
+    const yape = campo(dialogo, 'Yape declarado (S/)');
+    await usuario.type(yape, '0.01');
+    expect(within(dialogo).getByText('Diferencia de Yape: Sobrante de S/ 0.01')).toBeInTheDocument();
+    // Lo que no es un monto ni una cantidad no inventa una diferencia.
+    await usuario.clear(yape);
+    await usuario.type(yape, '8,5');
+    expect(within(dialogo).queryByText(/^Diferencia de Yape/)).not.toBeInTheDocument();
+    await usuario.type(campo(dialogo, 'Cantidad de monedas de S/ 1'), '1.5');
+    expect(within(dialogo).queryByText(/^Diferencia en efectivo/)).not.toBeInTheDocument();
+    expect(campo(dialogo, 'Cantidad de monedas de S/ 1')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('con diferencia exige la observación y no envía nada sin ella; con cuadre, la observación es opcional', async () => {
     const { api } = servidor(CON_EGRESO);
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '80');
-    expect(within(dialogo).getByLabelText('Observación (obligatoria)')).toBeInTheDocument();
+    await contar(usuario, dialogo, OCHENTA);
+    await declarar(usuario, dialogo);
+    expect(campo(dialogo, 'Observación (obligatoria)')).toBeInTheDocument();
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     expect(within(dialogo).getByText('Explica la diferencia (sobrante o faltante)')).toBeInTheDocument();
-    expect(within(dialogo).getByLabelText('Observación (obligatoria)')).toHaveAttribute('aria-invalid', 'true');
+    expect(campo(dialogo, 'Observación (obligatoria)')).toHaveAttribute('aria-invalid', 'true');
     // Solo espacios tampoco explica nada.
-    await usuario.type(within(dialogo).getByLabelText('Observación (obligatoria)'), '   ');
+    await usuario.type(campo(dialogo, 'Observación (obligatoria)'), '   ');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     expect(within(dialogo).getByText('Explica la diferencia (sobrante o faltante)')).toBeInTheDocument();
     expect(llamadas(api, `POST /api/cajas/${ID_CAJA}/cierre`)).toHaveLength(0);
 
-    const contado = within(dialogo).getByLabelText('Efectivo contado (S/)');
-    await usuario.clear(contado);
-    await usuario.type(contado, '84.50');
-    expect(within(dialogo).getByLabelText('Observación (opcional)')).toBeInTheDocument();
+    await contar(usuario, dialogo, OCHENTA_Y_CUATRO_CINCUENTA);
+    expect(campo(dialogo, 'Observación (opcional)')).toBeInTheDocument();
   });
 
-  it('cierra con faltante: envía el conteo como texto, el último movimiento visto y la observación, y muestra el resultado', async () => {
+  it('cierra con faltante: envía las cantidades, el último movimiento visto y la observación, y muestra el resultado', async () => {
     const { api } = servidor(CON_EGRESO);
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '80');
-    await usuario.type(within(dialogo).getByLabelText('Observación (obligatoria)'), '  Faltó el vuelto de la compra ');
+    await contar(usuario, dialogo, OCHENTA);
+    await declarar(usuario, dialogo);
+    await usuario.type(campo(dialogo, 'Observación (obligatoria)'), '  Faltó el vuelto de la compra ');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const [cuerpo] = llamadas(api, `POST /api/cajas/${ID_CAJA}/cierre`) as Record<string, unknown>[];
     expect(cuerpo).toMatchObject({
-      montoDeclarado: '80',
+      desglose: desglose({ billete20: 4 }),
+      declaradoYape: '0',
+      declaradoTransferencia: '0',
+      recibidoPor: 'Marta Salas',
       ultimoMovimientoVisto: 1,
       observacion: 'Faltó el vuelto de la compra',
     });
@@ -872,28 +947,36 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
     expect(within(resultado).getByText('Faltó el vuelto de la compra')).toBeInTheDocument();
   });
 
-  it('cuadrado y sin observación: no envía el campo observación', async () => {
+  it('cuadrado y sin observación: no envía el campo observación ni el total del efectivo', async () => {
     const { api } = servidor(CON_EGRESO);
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '84.50');
+    await contar(usuario, dialogo, OCHENTA_Y_CUATRO_CINCUENTA);
+    await declarar(usuario, dialogo);
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const [cuerpo] = llamadas(api, `POST /api/cajas/${ID_CAJA}/cierre`) as Record<string, unknown>[];
-    expect(Object.keys(cuerpo ?? {}).sort()).toEqual(['claveIdempotencia', 'montoDeclarado', 'ultimoMovimientoVisto']);
+    expect(Object.keys(cuerpo ?? {}).sort()).toEqual([
+      'claveIdempotencia',
+      'declaradoTransferencia',
+      'declaradoYape',
+      'desglose',
+      'recibidoPor',
+      'ultimoMovimientoVisto',
+    ]);
   });
 
-  it('el cero es un conteo válido', async () => {
+  it('el cero es un conteo válido: con los campos del conteo vacíos, falta todo el efectivo', async () => {
     const { api } = servidor(caja());
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '0');
-    expect(within(dialogo).getByText('Diferencia: Faltante de S/ 100.00')).toBeInTheDocument();
-    await usuario.type(within(dialogo).getByLabelText('Observación (obligatoria)'), 'Se llevaron todo el efectivo');
+    await declarar(usuario, dialogo);
+    expect(within(dialogo).getByText('Diferencia en efectivo: Faltante de S/ 100.00')).toBeInTheDocument();
+    await usuario.type(campo(dialogo, 'Observación (obligatoria)'), 'Se llevaron todo el efectivo');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(llamadas(api, `POST /api/cajas/${ID_CAJA}/cierre`)[0]).toMatchObject({
-      montoDeclarado: '0',
+      desglose: desglose(),
       ultimoMovimientoVisto: 0,
     });
   });
@@ -923,18 +1006,18 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
     expect(within(dialogo).getByText('S/ 84.50')).toBeInTheDocument();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '84.50');
+    await contar(usuario, dialogo, OCHENTA_Y_CUATRO_CINCUENTA);
+    await declarar(usuario, dialogo);
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
 
     expect(await within(dialogo).findByText('Entró un movimiento nuevo: revisa el conteo.')).toBeInTheDocument();
     expect(await within(dialogo).findByText('S/ 94.50')).toBeInTheDocument();
     // El conteo sigue escrito y la diferencia se recalcula contra el esperado nuevo.
-    expect(within(dialogo).getByLabelText('Efectivo contado (S/)')).toHaveValue('84.50');
-    expect(await within(dialogo).findByText('Diferencia: Faltante de S/ 10.00')).toBeInTheDocument();
+    expect(campo(dialogo, 'Cantidad de billetes de S/ 20')).toHaveValue('4');
+    expect(campo(dialogo, 'Nombre de quien recibe el efectivo')).toHaveValue('Marta Salas');
+    expect(await within(dialogo).findByText('Diferencia en efectivo: Faltante de S/ 10.00')).toBeInTheDocument();
 
-    const contado = within(dialogo).getByLabelText('Efectivo contado (S/)');
-    await usuario.clear(contado);
-    await usuario.type(contado, '94.50');
+    await contar(usuario, dialogo, NOVENTA_Y_CUATRO_CINCUENTA);
     await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cerrar caja' })).toBeEnabled());
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -960,7 +1043,8 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
     });
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '84.50');
+    await contar(usuario, dialogo, OCHENTA_Y_CUATRO_CINCUENTA);
+    await declarar(usuario, dialogo);
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
 
     expect(await within(dialogo).findByText('No se pudo actualizar la caja. Vuelve a intentarlo.')).toBeInTheDocument();
@@ -986,7 +1070,8 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
     });
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '84.50');
+    await contar(usuario, dialogo, OCHENTA_Y_CUATRO_CINCUENTA);
+    await declarar(usuario, dialogo);
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     expect(await within(dialogo).findByText('No se pudo actualizar la caja. Vuelve a intentarlo.')).toBeInTheDocument();
     expect(llamadas(api, `POST /api/cajas/${ID_CAJA}/cierre`)).toHaveLength(1);
@@ -1006,7 +1091,8 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
     });
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '100');
+    await contar(usuario, dialogo, { 'billetes de S/ 100': '1' });
+    await declarar(usuario, dialogo);
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(llamadas(api, `POST /api/cajas/${ID_OTRA}/cierre`)).toHaveLength(1);
@@ -1023,11 +1109,14 @@ describe('/panel/caja: cerrar la caja (criterios 29 a 34 y 38)', () => {
     });
     mostrar('/panel/caja');
     const { usuario, dialogo } = await abrirCierre();
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '84.50');
+    await contar(usuario, dialogo, OCHENTA_Y_CUATRO_CINCUENTA);
+    await declarar(usuario, dialogo);
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     const boton = await within(dialogo).findByRole('button', { name: 'Cerrando…' });
     expect(boton).toBeDisabled();
-    expect(within(dialogo).getByLabelText('Efectivo contado (S/)')).toBeDisabled();
+    expect(campo(dialogo, 'Cantidad de billetes de S/ 20')).toBeDisabled();
+    expect(campo(dialogo, 'Yape declarado (S/)')).toBeDisabled();
+    expect(campo(dialogo, 'Nombre de quien recibe el efectivo')).toBeDisabled();
     expect(within(dialogo).getByRole('button', { name: 'Volver' })).toBeDisabled();
     await usuario.click(boton);
     espera.resolver();
@@ -1223,17 +1312,18 @@ describe('/panel/caja: registrar un ajuste, solo el administrador (030, criterio
 
 describe('montos de la caja sin coma flotante (criterio 39)', () => {
   it('la diferencia se calcula en céntimos sobre el texto', () => {
-    expect(diferenciaEnVivo('126.50', '126.50')).toBe('0.00');
-    expect(diferenciaEnVivo('126.49', '126.50')).toBe('-0.01');
-    expect(diferenciaEnVivo('126.50', '126.49')).toBe('0.01');
-    expect(diferenciaEnVivo('0', '0.00')).toBe('0.00');
-    expect(diferenciaEnVivo(' 0.3 ', '0.10')).toBe('0.20');
-    expect(diferenciaEnVivo('80', '84.50')).toBe('-4.50');
+    expect(diferenciaDeclarada('126.50', '126.50')).toBe('0.00');
+    expect(diferenciaDeclarada('126.49', '126.50')).toBe('-0.01');
+    expect(diferenciaDeclarada('126.50', '126.49')).toBe('0.01');
+    expect(diferenciaDeclarada('0', '0.00')).toBe('0.00');
+    expect(diferenciaDeclarada(' 0.3 ', '0.10')).toBe('0.20');
+    expect(diferenciaDeclarada('80', '84.50')).toBe('-4.50');
+    expect(diferenciaDeclarada('9999999.99', '0.00')).toBe('9999999.99');
   });
 
   it('un texto que no es un monto no tiene diferencia', () => {
-    for (const texto of ['', ' ', '-1', '1e2', '84,5', '84.505', '100000', 'abc']) {
-      expect(diferenciaEnVivo(texto, '84.50')).toBeNull();
+    for (const texto of ['', ' ', '-1', '1e2', '84,5', '84.505', '10000000', 'abc']) {
+      expect(diferenciaDeclarada(texto, '84.50')).toBeNull();
     }
   });
 
@@ -1244,5 +1334,19 @@ describe('montos de la caja sin coma flotante (criterio 39)', () => {
     expect(describirDiferencia('0.00')).toBe('Cuadra');
     expect(describirDiferencia('1200.00')).toBe('Sobrante de S/ 1,200.00');
     expect(describirDiferencia('-4.50')).toBe('Faltante de S/ 4.50');
+  });
+
+  it('el resultado de los tres métodos es MIXTO si sobra en uno y falta en otro, aunque sumen cero', () => {
+    expect(resultadoDeDiferencias(['0.00', '0.00', '0.00'])).toBe('CUADRA');
+    expect(resultadoDeDiferencias(['-4.50', '0.00', '-10.00'])).toBe('FALTANTE');
+    expect(resultadoDeDiferencias(['0.00', '0.01', '0.00'])).toBe('SOBRANTE');
+    expect(resultadoDeDiferencias(['-80.00', '80.00', '0.00'])).toBe('MIXTO');
+    const mixto = {
+      resultado: 'MIXTO',
+      diferencia: '-80.00',
+      diferenciaYape: '80.00',
+      diferenciaTransferencia: '0.00',
+    } as const;
+    expect(describirCierre(mixto)).toBe('Efectivo: faltante de S/ 80.00 · Yape: sobrante de S/ 80.00');
   });
 });

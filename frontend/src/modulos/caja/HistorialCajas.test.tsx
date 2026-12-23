@@ -31,6 +31,23 @@ const LUCIA = { id: ID_LUCIA, nombres: 'Lucía', apellidos: 'Benites Rojas' };
 const ALUMNA = { id: ID_ALUMNA, nombres: 'Valeria', apellidos: 'Pinto Soto' };
 const YO = { id: ID_YO, nombres: 'Rosa', apellidos: 'Quispe Mamani' };
 
+/** Cuenta S/ 126.50 por monedas y billetes, declara el Yape esperado (S/ 88), transferencia en cero y escribe quién recibe (040). */
+async function contarYDeclarar(usuario: ReturnType<typeof userEvent.setup>, dialogo: HTMLElement) {
+  const conteo = {
+    'billetes de S/ 100': '1',
+    'billetes de S/ 20': '1',
+    'monedas de S/ 5': '1',
+    'monedas de S/ 1': '1',
+    'monedas de S/ 0.50': '1',
+  };
+  for (const [denominacion, cantidad] of Object.entries(conteo)) {
+    await usuario.type(within(dialogo).getByLabelText(`Cantidad de ${denominacion}`), cantidad);
+  }
+  await usuario.type(within(dialogo).getByLabelText('Yape declarado (S/)'), '88');
+  await usuario.type(within(dialogo).getByLabelText('Transferencia declarada (S/)'), '0');
+  await usuario.type(within(dialogo).getByLabelText('Nombre de quien recibe el efectivo'), 'Marta Salas');
+}
+
 const MI_ACADEMIA = {
   academia: { nombre: 'Academia de Natación Los Delfines', nombreCorto: 'delfines', telefono: null },
 };
@@ -48,8 +65,27 @@ function cierre(extra: Record<string, unknown> = {}) {
     ingresos: { efectivo: '42.00', yape: '88.00', transferencia: CERO },
     egresos: { efectivo: '15.50' },
     esperado: { efectivo: '126.50', yape: '88.00', transferencia: CERO },
+    desglose: {
+      moneda010: 1,
+      moneda020: 1,
+      moneda050: 1,
+      moneda1: 1,
+      moneda2: 0,
+      moneda5: 1,
+      billete10: 0,
+      billete20: 1,
+      billete50: 0,
+      billete100: 1,
+      billete200: 0,
+    },
     montoDeclarado: '126.80',
     diferencia: '0.30',
+    declaradoYape: '0.00',
+    declaradoTransferencia: '0.00',
+    diferenciaYape: '0.00',
+    diferenciaTransferencia: '0.00',
+    diferenciaTotal: '0.30',
+    recibidoPor: 'Marta Salas',
     resultado: 'SOBRANTE',
     observacion: 'Sobró un sol suelto',
     tardio: false,
@@ -124,8 +160,27 @@ const CERRADA_CON_REAPERTURA = caja({
     cierre({
       numero: 2,
       cerradoEn: '2026-11-03T15:30:00.000Z',
+      desglose: {
+        moneda010: 0,
+        moneda020: 0,
+        moneda050: 1,
+        moneda1: 1,
+        moneda2: 0,
+        moneda5: 1,
+        billete10: 0,
+        billete20: 1,
+        billete50: 0,
+        billete100: 1,
+        billete200: 0,
+      },
       montoDeclarado: '126.50',
       diferencia: '0.00',
+      declaradoYape: '0.00',
+      declaradoTransferencia: '0.00',
+      diferenciaYape: '0.00',
+      diferenciaTransferencia: '0.00',
+      diferenciaTotal: '0.00',
+      recibidoPor: 'Marta Salas',
       resultado: 'CUADRA',
       observacion: null,
       tardio: true,
@@ -157,6 +212,12 @@ function filaDeLista(extra: Record<string, unknown> = {}) {
       numero: 1,
       montoDeclarado: '126.80',
       diferencia: '0.30',
+      declaradoYape: '0.00',
+      declaradoTransferencia: '0.00',
+      diferenciaYape: '0.00',
+      diferenciaTransferencia: '0.00',
+      diferenciaTotal: '0.30',
+      recibidoPor: 'Marta Salas',
       resultado: 'SOBRANTE',
       tardio: false,
       cerradoPor: LUCIA,
@@ -188,6 +249,12 @@ const FILA_TARDIA = filaDeLista({
     numero: 2,
     montoDeclarado: '80.00',
     diferencia: '-4.50',
+    declaradoYape: '0.00',
+    declaradoTransferencia: '0.00',
+    diferenciaYape: '0.00',
+    diferenciaTransferencia: '0.00',
+    diferenciaTotal: '-4.50',
+    recibidoPor: 'Marta Salas',
     resultado: 'FALTANTE',
     tardio: true,
     cerradoPor: LUCIA,
@@ -290,7 +357,7 @@ describe('/panel/cajas: la lista', () => {
     const tardia = filas[2] as HTMLElement;
     expect(within(tardia).getByText('Cerrada')).toBeInTheDocument();
     expect(within(tardia).getByText('Tardío')).toBeInTheDocument();
-    expect(within(tardia).getByText('Faltante de S/ 4.50')).toBeInTheDocument();
+    expect(within(tardia).getByText('Efectivo: faltante de S/ 4.50')).toBeInTheDocument();
     expect(within(tardia).getByText('S/ 80.00')).toBeInTheDocument();
 
     const cerrada = filas[3] as HTMLElement;
@@ -302,7 +369,7 @@ describe('/panel/cajas: la lista', () => {
     expect(within(cerrada).getByText('S/ 1,200.00')).toBeInTheDocument();
     expect(within(cerrada).getByText('S/ 15.50')).toBeInTheDocument();
     expect(within(cerrada).getByText('S/ 126.80')).toBeInTheDocument();
-    expect(within(cerrada).getByText('Sobrante de S/ 0.30')).toBeInTheDocument();
+    expect(within(cerrada).getByText('Efectivo: sobrante de S/ 0.30')).toBeInTheDocument();
     expect(within(cerrada).queryByText('Tardío')).not.toBeInTheDocument();
     // Nunca un DNI.
     expect(lista.textContent).not.toMatch(/dni/i);
@@ -436,6 +503,29 @@ describe('/panel/cajas: la lista', () => {
   });
 });
 
+describe('/panel/cajas: qué método sobra y cuál falta (040, criterio 25)', () => {
+  it('una caja MIXTA se describe por método y con sus declarados; no dice que cuadra', async () => {
+    const mixta = {
+      ...FILA_TARDIA,
+      ultimoCierre: {
+        ...FILA_TARDIA.ultimoCierre,
+        montoDeclarado: '20.00',
+        diferencia: '-80.00',
+        declaradoYape: '168.00',
+        diferenciaYape: '80.00',
+        diferenciaTotal: CERO,
+        resultado: 'MIXTO',
+      },
+    };
+    servidor('ADMIN', { 'GET /api/cajas': () => ({ estado: 200, cuerpo: { ...HISTORIAL, cajas: [mixta] } }) });
+    mostrar('/panel/cajas');
+    const fila = within(await screen.findByRole('list', { name: 'Cajas' })).getByRole('listitem');
+    expect(within(fila).getByText('Efectivo: faltante de S/ 80.00 · Yape: sobrante de S/ 80.00')).toBeInTheDocument();
+    expect(within(fila).getByText('S/ 168.00')).toBeInTheDocument();
+    expect(within(fila).queryByText('Cuadra')).not.toBeInTheDocument();
+  });
+});
+
 describe('/panel/cajas/:id: el detalle de solo lectura', () => {
   it('muestra el resumen, cada cierre con su reapertura y los movimientos, sin egresos ni cierre', async () => {
     servidor('SECRETARIA');
@@ -454,7 +544,7 @@ describe('/panel/cajas/:id: el detalle de solo lectura', () => {
 
     const segundo = screen.getByRole('article', { name: 'Cierre 2' });
     expect(within(segundo).getByText('Cierre tardío')).toBeInTheDocument();
-    expect(within(segundo).getByText('Cuadra', { selector: 'dd' })).toBeInTheDocument();
+    expect(within(segundo).getAllByText('Cuadra', { selector: 'dd' })).toHaveLength(3);
     expect(within(segundo).queryByText(/Motivo:/)).not.toBeInTheDocument();
 
     const movimientos = screen.getByRole('list', { name: 'Movimientos' });
@@ -595,7 +685,7 @@ describe('/panel/cajas/:id: cerrar la caja de otra persona y ajustes (030, crite
     const usuario = userEvent.setup();
     await usuario.click(await screen.findByRole('button', { name: 'Cerrar caja' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Cerrar caja' });
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '126.50');
+    await contarYDeclarar(usuario, dialogo);
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(llamadas(api, `POST /api/cajas/${ID_ABIERTA_VIEJA}/cierre`)).toHaveLength(1);
@@ -611,7 +701,7 @@ describe('/panel/cajas/:id: cerrar la caja de otra persona y ajustes (030, crite
     const usuario = userEvent.setup();
     await usuario.click(await screen.findByRole('button', { name: 'Cerrar caja' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Cerrar caja' });
-    await usuario.type(within(dialogo).getByLabelText('Efectivo contado (S/)'), '126.50');
+    await contarYDeclarar(usuario, dialogo);
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar caja' }));
     expect(
       await screen.findByText(/La caja está cerrada\. Abre una caja nueva para seguir; si hay que corregir algo/),

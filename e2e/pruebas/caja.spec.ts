@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
+  contarEfectivo,
   crearAcademiaConAdministrador,
   dniInventado,
   ingresarYCambiarClave,
@@ -46,7 +47,7 @@ test('el administrador abre su caja, registra un egreso, cierra con un faltante 
   await page.getByRole('button', { name: 'Registrar egreso' }).click();
   const egreso = page.getByRole('dialog', { name: 'Registrar egreso' });
   await egreso.getByLabel('Descripción').fill('Compra de tizas');
-  await egreso.getByLabel('Monto (S/)').fill('100.01');
+  await egreso.getByLabel('Monto (S/)').fill('100.10');
   await egreso.getByRole('button', { name: 'Registrar egreso' }).click();
   await expect(egreso.getByRole('alert')).toContainText('No hay tanto efectivo en la caja: solo hay S/ 100.00.');
   await egreso.getByLabel('Monto (S/)').fill('15.50');
@@ -61,14 +62,19 @@ test('el administrador abre su caja, registra un egreso, cierra con un faltante 
 
   await verificarSinDesplazamientoHorizontal(page);
 
-  // 4. El cierre muestra el esperado antes de contar; con S/ 80 el faltante es de S/ 4.50 y pide la observación.
+  // 4. El cierre muestra el esperado antes de contar; contados S/ 80 por billetes, el faltante es de S/ 4.50 y pide la observación y quién recibe.
   await page.getByRole('button', { name: 'Cerrar caja' }).click();
   const cierre = page.getByRole('dialog', { name: 'Cerrar caja' });
   await expect(cierre).toContainText('S/ 84.50');
-  await cierre.getByLabel('Efectivo contado (S/)').fill('80');
-  await expect(cierre.getByText('Diferencia: Faltante de S/ 4.50')).toBeVisible();
+  await contarEfectivo(cierre, '80');
+  await expect(cierre.getByLabel('Efectivo contado')).toHaveText('S/ 80.00');
+  await expect(cierre.getByText('Diferencia en efectivo: Faltante de S/ 4.50')).toBeVisible();
+  await cierre.getByLabel('Yape declarado (S/)').fill('0');
+  await cierre.getByLabel('Transferencia declarada (S/)').fill('0');
   await cierre.getByRole('button', { name: 'Cerrar caja' }).click();
   await expect(cierre.getByText('Explica la diferencia (sobrante o faltante)')).toBeVisible();
+  await expect(cierre.getByText('Escribe el nombre de quien recibe el efectivo.')).toBeVisible();
+  await cierre.getByLabel('Nombre de quien recibe el efectivo').fill('Marta Salas');
   await cierre.getByLabel('Observación (obligatoria)').fill('Faltó el vuelto de la compra');
   await cierre.getByRole('button', { name: 'Cerrar caja' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -80,6 +86,8 @@ test('el administrador abre su caja, registra un egreso, cierra con un faltante 
   await expect(resultado).toContainText('S/ 84.50');
   await expect(resultado).toContainText('S/ 80.00');
   await expect(resultado).toContainText('Faltó el vuelto de la compra');
+  await expect(resultado).toContainText('1 × billete de S/ 50');
+  await expect(resultado).toContainText('Marta Salas');
   await expect(resultado).not.toContainText('Cierre tardío');
   await expect(page.getByRole('button', { name: 'Registrar egreso' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Cerrar caja' })).toHaveCount(0);
