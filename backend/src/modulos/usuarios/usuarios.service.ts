@@ -10,6 +10,7 @@ import { hashearClave } from '../../infraestructura/seguridad';
 import { AuditoriaService } from '../auditoria';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { estaBloqueado } from '../academias/dominio/bloqueo';
+import { datosCambiaron } from '../alumnos/errores';
 import { bloquearDnis } from '../inscripciones/bloqueo-dni';
 import {
   type ActorDeRestablecimiento,
@@ -308,7 +309,7 @@ export class UsuariosService {
         return this.aResumen(fila, ahora);
       }
     }
-    throw new ErrorNegocio(409, 'DATOS_CAMBIARON', 'Los datos de la cuenta cambiaron. Vuelve a intentarlo.');
+    throw datosCambiaron();
   }
 
   /** Un intento de restablecer: `null`, sin escribir nada, si el DNI cambió entre las dos transacciones. */

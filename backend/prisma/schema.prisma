@@ -175,7 +175,8 @@ model Configuracion {
 
 /// Una cuenta de una academia (D-17, D-28): el personal (administrador, secretaria, entrenador) y los alumnos. El usuario es el
 /// DNI, único dentro de cada academia. La contraseña inicial es el DNI y debe cambiarse en el primer ingreso (RN-02).
-/// El rol de la API no puede cambiar el DNI, el rol, los nombres ni la academia, ni borrar filas (spec 002, criterio 2).
+/// El rol de la API no puede cambiar el rol ni la academia, ni borrar filas (spec 002, criterio 2). El DNI, los nombres y los apellidos solo los cambia de una
+/// cuenta `ALUMNO`, y el DNI subiendo `version_token` (042, lo exige un trigger).
 model Usuario {
   id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId       String        @map("academia_id") @db.Uuid
@@ -482,8 +483,9 @@ model FichaMedica {
   @@map("fichas_medicas")
 }
 
-/// Evidencia de los consentimientos (D-07, RNF-05): solo se agrega, nunca se modifica ni se borra. Una fila viene de la inscripción (con `solicitudId`) o, solo el uso de
-/// imagen, de recepción (con `registradoPor`, 014, DR-5); el CHECK `consentimientos_origen` exige exactamente uno de los dos.
+/// Evidencia de los consentimientos (D-07, RNF-05): solo se agrega, nunca se modifica ni se borra. Una fila viene de la inscripción (con `solicitudId`) o de
+/// recepción (con `registradoPor`: el uso de imagen, 014, DR-5, y los tres cuando un alumno pasa a ser menor, 042); el CHECK `consentimientos_origen` exige
+/// exactamente uno de los dos.
 model Consentimiento {
   id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId    String                  @map("academia_id") @db.Uuid
