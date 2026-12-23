@@ -1,7 +1,9 @@
 import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { type Fragmento, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
+import { diaIsoEnLima } from '../asistencia/dominio/ventana';
 import { sumarDias } from '../cierres/dominio/calendario';
 import { recuperacionEsDelAlumnoSql } from '../cierres/recuperacion-del-alumno';
+import { claseVigenteEnMesSql } from '../clases/vigencia';
 import { cupoLibre } from '../mensualidades/dominio/cupo';
 import { mesSiguiente } from '../mensualidades/dominio/ventana';
 import { ocupaCupo } from './ocupacion';
@@ -90,7 +92,8 @@ export interface CambioDeRecuperacion {
  * **Los afectados de una recuperación de cierre** (criterios 30 y 30 b; la única definición) son:
  *
  * - los de la clase cerrada con matrícula del mes del cierre que ocupa cupo, si la recuperación es suya (`recuperacionEsDelAlumnoSql`);
- * - y, si el cierre es de M+1 (M+1 aún no empieza), los titulares que todavía no renuevan con el día y la hora de la clase en su horario y cuyo nivel actual (`alumnos.nivel`) es el de la clase.
+ * - y, si el cierre es de M+1 (M+1 aún no empieza) y la clase sigue activa y vigente en M+1, los titulares que todavía no renuevan con su día y hora en el horario y cuyo nivel actual (`alumnos.nivel`)
+ *   es el de la clase.
  *
  * No se repite a quien ya cuenta en esa fecha y hora por su matrícula o, con `conReservas`, por su reserva de M+1. Las fechas son `AAAA-MM-DD` de Lima: ni la zona del proceso ni la de la base
  * intervienen.
@@ -133,7 +136,7 @@ function extrasSql(
         FROM rec r
         JOIN cierres z ON z.academia_id = ${tx.academiaId}::uuid AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
           AND ${esDelMes(sql`z.fecha`, siguiente)}
-        JOIN clases c ON c.academia_id = z.academia_id AND c.id = r.clase_id
+        JOIN clases c ON c.academia_id = z.academia_id AND c.id = r.clase_id AND ${claseVigenteEnMesSql('c', siguiente)}
         JOIN matricula_horarios h ON h.academia_id = c.academia_id AND h.dia_semana = c.dia_semana AND h.hora_inicio = c.hora_inicio
         JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
         JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.nivel = c.nivel
@@ -320,7 +323,7 @@ export async function leerOcupacionDelDia(
   cambio: CambioDeRecuperacion = {},
 ): Promise<Map<string, LugaresDelDia>> {
   const [anio = 0, mes = 0] = fecha.split('-').map(Number);
-  const dia = diaDeLaSemana(fecha);
+  const dia = diaIsoEnLima(fecha);
   const siguiente = mesSiguiente(anioYMesEnLima(ahora));
   const lugares = await leerLugares(
     tx,
@@ -360,12 +363,6 @@ export async function contarOcupacionDeLaHoraElDia(
 ): Promise<number> {
   const lugares = (await leerOcupacionDelDia(tx, [horaInicio], fecha, ahora, cambio)).get(horaInicio);
   return lugares === undefined ? 0 : lugares.matriculas + lugares.extras + lugares.reservas;
-}
-
-/** El día de la semana ISO (1 lunes … 7 domingo) de una fecha `AAAA-MM-DD`, sin zona. */
-function diaDeLaSemana(fecha: string): number {
-  const [anio = 0, mes = 0, dia = 0] = fecha.split('-').map(Number);
-  return new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() || 7;
 }
 
 /**

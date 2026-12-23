@@ -12,6 +12,7 @@ import {
 } from '@aquagestion/contratos';
 import { Decimal } from '../../../infraestructura/prisma';
 import type { SesionLeida } from '../../asistencia';
+import { diaIsoEnLima } from '../../asistencia/dominio/ventana';
 
 /**
  * Las cifras de los reportes de asistencia (spec 034, criterios 15, 16 y 19; DT-7). Funciones puras, sin base de datos ni Nest y sin depender de la zona del proceso (las fechas
@@ -91,12 +92,6 @@ function enOrdenDeGrilla(a: SesionConClase, b: SesionConClase): number {
   );
 }
 
-/** El día de la semana (1 lunes … 7 domingo) de una fecha `AAAA-MM-DD`, sin zona. */
-function diaDeLaFecha(fecha: string): AsistenciaPorHora['diaSemana'] {
-  const [anio = 0, mes = 0, dia = 0] = fecha.split('-').map(Number);
-  return (new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() || 7) as AsistenciaPorHora['diaSemana'];
-}
-
 /**
  * R4 por día y hora (038b, criterio 36): por cada (día de la semana de la fecha, hora de la sesión) con sesiones, cuántos días distintos hubo, sus asistentes y el porcentaje contra `cupo × días`, con el
  * cupo de ahora (`null` si está cerrada). Una recuperación de cierre cuenta en su día y hora.
@@ -110,7 +105,7 @@ export function asistenciaPorHora(
     { diaSemana: AsistenciaPorHora['diaSemana']; horaInicio: string; fechas: Set<string>; asistentes: number }
   >();
   for (const sesion of sesiones) {
-    const diaSemana = diaDeLaFecha(sesion.fecha);
+    const diaSemana = diaIsoEnLima(sesion.fecha) as AsistenciaPorHora['diaSemana'];
     const llave = `${diaSemana}@${sesion.horaInicio}`;
     const fila = horas.get(llave) ?? { diaSemana, horaInicio: sesion.horaInicio, fechas: new Set(), asistentes: 0 };
     horas.set(llave, fila);

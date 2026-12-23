@@ -97,8 +97,8 @@ type PagoBloqueadoConSusFilas =
  *
  * - `aprobar`: una lectura corta previa (sin bloqueos) trae el alumno y su DNI desde el pago y, solo si todavía es un cliente, se calcula el
  *   hash argon2 de su contraseña inicial **antes** de abrir la transacción (criterio 23). La transacción toma `usuarios` (actor) → consultivo del
- *   DNI → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → la caja, al final (criterio 19): no mueve cupo, así que no bloquea las
- *   clases. Orden de las decisiones: 404 → 200 si ya está `CONFIRMADO` → `PAGO_YA_RECHAZADO` → `DNI_DEL_PERSONAL` → la caja.
+ *   DNI → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → las horas de la matrícula (`bloquearHorasParaCupo`: confirmada, aparta su lugar para el mes siguiente, D-06) → la caja, al final
+ *   (criterio 19). Orden de las decisiones: 404 → 200 si ya está `CONFIRMADO` → `PAGO_YA_RECHAZADO` → `DNI_DEL_PERSONAL` → la caja.
  * - `rechazar`: las mismas filas y, como libera el cupo de la matrícula, las horas antes de escribir (`bloquearHorasParaCupo`); no toca la caja.
  *
  * Los correos van después de confirmar, sin esperar (D-19). Un reintento (200) no escribe, no audita y no envía nada.
