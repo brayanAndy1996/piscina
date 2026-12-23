@@ -1,5 +1,10 @@
-import type { CambiarNivel, ConsultaListaAlumnosEntrada, NivelNatacion } from '@aquagestion/contratos';
-import { useMemo } from 'react';
+import type {
+  CambiarNivel,
+  ConsultaListaAlumnosEntrada,
+  EditarDatosAlumnoEntrada,
+  NivelNatacion,
+} from '@aquagestion/contratos';
+import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
@@ -156,4 +161,81 @@ export function useCambiarNivel(alumnoId: string, { refrescarLista = true }: { r
         cliente.invalidateQueries({ queryKey: clavesEvaluaciones.todas }),
       ]),
   });
+}
+
+/**
+ * Los datos editables de un alumno (spec 042, criterio 5). Se piden al abrir la página y solo se vuelven a pedir si la persona lo pide: el
+ * formulario no debe cambiar mientras se escribe. No se conservan al salir (son datos de salud y de menores).
+ */
+export function useDatosDelAlumno(alumnoId: string) {
+  const usuario = useUsuario();
+  return useQuery({
+    queryKey: ['datos-del-alumno', usuario.academia.nombreCorto, usuario.id, alumnoId] as const,
+    queryFn: () => apiFicha.obtenerDatosDelAlumno(alumnoId),
+    retry: false,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+/** Lo que no cambia con los datos de un alumno: la sesión y lo de la academia. */
+const NO_DEPENDEN_DEL_ALUMNO: readonly unknown[] = ['sesion', 'mi-academia', 'configuracion', 'datos-del-alumno'];
+
+/**
+ * Guarda los datos (spec 042). Antes confirma que la sesión sigue siendo la de la página. Si algo cambió, descarta lo que había en memoria (ficha,
+ * carnet, lista, mensualidades, solicitudes, pagos, reportes…): todo muestra los datos nuevos y nada enseña los de antes mientras llegan.
+ */
+export function useEditarDatosDelAlumno(alumnoId: string) {
+  const cliente = useQueryClient();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (datos: EditarDatosAlumnoEntrada) => {
+      await confirmarSesion();
+      return apiFicha.editarDatosDelAlumno(alumnoId, datos);
+    },
+    onSuccess: ({ cambios }) => {
+      if (cambios.length === 0) return;
+      cliente.removeQueries({ predicate: (consulta) => !NO_DEPENDEN_DEL_ALUMNO.includes(consulta.queryKey[0]) });
+    },
+  });
+}
+
+/** Lo que la ficha avisa después de guardar (spec 042, criterio 32). Vive solo en la memoria de la página: ni en la dirección ni en el navegador. */
+export interface AvisoDeDatos {
+  /** El DNI nuevo, si cambió. */
+  dni: string | null;
+  /** Todavía tenía pendiente cambiar su contraseña inicial al abrir la página y cambió el DNI. */
+  claveInicial: boolean;
+  /** Cambió algo que se imprime en el carnet. */
+  carnet: boolean;
+}
+
+function useClaveDelAviso(alumnoId: string) {
+  const usuario = useUsuario();
+  return useMemo(
+    () => ['aviso-de-datos', usuario.academia.nombreCorto, usuario.id, alumnoId] as const,
+    [usuario.academia.nombreCorto, usuario.id, alumnoId],
+  );
+}
+
+/** Deja el aviso para la ficha. */
+export function useDejarAvisoDeDatos(alumnoId: string) {
+  const cliente = useQueryClient();
+  const clave = useClaveDelAviso(alumnoId);
+  return (aviso: AvisoDeDatos) => cliente.setQueryData(clave, aviso);
+}
+
+/** El aviso que dejó la página de edición, una sola vez: al volver a entrar a la ficha ya no está. */
+export function useAvisoDeDatos(alumnoId: string): AvisoDeDatos | null {
+  const cliente = useQueryClient();
+  const clave = useClaveDelAviso(alumnoId);
+  const [aviso] = useState(() => cliente.getQueryData<AvisoDeDatos>(clave) ?? null);
+  useEffect(() => {
+    cliente.removeQueries({ queryKey: clave, exact: true });
+  }, [cliente, clave]);
+  return aviso;
 }
