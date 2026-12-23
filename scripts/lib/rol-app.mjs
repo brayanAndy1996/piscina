@@ -401,9 +401,33 @@ export const PRIVILEGIOS_APP = Object.freeze(
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
+/**
+ * Lo que la app podía hacer con tablas o columnas que una migración quita. `db:crear` corre antes de migrar, así que una base que
+ * viene de una versión anterior todavía los tiene: se aceptan solo ahí, porque desaparecen con la migración (la API, que revisa
+ * con `PRIVILEGIOS_APP` después de migrar, no los acepta). No se agregan a `PRIVILEGIOS_APP`.
+ */
+const PRIVILEGIOS_POR_RETIRAR = Object.freeze(
+  [
+    // Historia 038a: `matricula_horarios` reemplaza a `matricula_clases` (20261223120000_horario_de_matricula).
+    { tabla: 'matricula_clases', columna: null, privilegio: 'SELECT' },
+    { tabla: 'matricula_clases', columna: null, privilegio: 'INSERT' },
+    { tabla: 'matricula_clases', columna: null, privilegio: 'DELETE' },
+  ].map((privilegio) => Object.freeze(privilegio)),
+);
+
+/** ¿El privilegio es de una tabla o columna que quita una migración que todavía no se aplicó en esa base? */
+export function esPrivilegioPorRetirar(efectivo) {
+  return estaEn(PRIVILEGIOS_POR_RETIRAR, efectivo);
+}
+
 /** ¿Está permitido el privilegio efectivo? `(t, null, p)` si está `(t, null, p)`; `(t, c, p)` si está `(t, null, p)` o `(t, c, p)`. */
-function estaPermitido({ tabla, columna, privilegio }) {
-  return PRIVILEGIOS_APP.some(
+function estaPermitido(efectivo) {
+  return estaEn(PRIVILEGIOS_APP, efectivo);
+}
+
+/** La misma regla sobre cualquier lista de privilegios. */
+function estaEn(lista, { tabla, columna, privilegio }) {
+  return lista.some(
     (permitido) =>
       permitido.tabla === tabla &&
       permitido.privilegio === privilegio &&
