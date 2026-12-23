@@ -20,7 +20,7 @@ interface Propiedades {
 }
 
 /**
- * "Abrir tu caja" (HU-25, criterio 38 a de 006): pide el efectivo con el que empieza el día. La clave de idempotencia se genera al mostrar el
+ * "Abrir tu caja" (HU-25, criterio 38 a de 006 y 26 de 040): pide el efectivo con el que empieza el día, sin proponer ningún monto. La clave de idempotencia se genera al mostrar el
  * formulario y se conserva en los reintentos: un doble clic o una respuesta perdida no abre dos cajas (criterio 16).
  */
 export function FormularioApertura({ alAbrir, alFallar, otra = false }: Propiedades) {
@@ -74,8 +74,7 @@ export function FormularioApertura({ alAbrir, alFallar, otra = false }: Propieda
             etiqueta="Monto inicial (S/)"
             inputMode="decimal"
             autoComplete="off"
-            placeholder="0.00"
-            ayuda="El efectivo con el que empiezas el día. Puede ser 0."
+            ayuda="El efectivo con el que empiezas el día: lo que te entregan el dueño o el administrador. Puede ser 0. En efectivo no hay monedas de menos de S/ 0.10."
             error={formState.errors.montoInicial?.message}
             {...register('montoInicial', { onChange: () => clearErrors('montoInicial') })}
           />

@@ -340,8 +340,12 @@ export interface FilaDeCajaDelRango {
   readonly ingresos_transferencia: string;
   readonly egresos_efectivo: string;
   readonly cierre_monto_declarado: string | null;
-  readonly cierre_diferencia: string | null;
   readonly cierre_esperado_efectivo: string | null;
+  readonly cierre_ingresos_yape: string | null;
+  readonly cierre_ingresos_transferencia: string | null;
+  readonly cierre_declarado_yape: string | null;
+  readonly cierre_declarado_transferencia: string | null;
+  readonly cierre_recibido_por: string | null;
   readonly cierre_tardio: boolean | null;
   readonly cierre_observacion: string | null;
   readonly cierre_cerrado_por_nombres: string | null;
@@ -362,8 +366,10 @@ export async function leerCajasPorRango(
            u.nombres AS persona_nombres, u.apellidos AS persona_apellidos,
            s.ingresos_efectivo::text AS ingresos_efectivo, s.ingresos_yape::text AS ingresos_yape,
            s.ingresos_transferencia::text AS ingresos_transferencia, s.egresos_efectivo::text AS egresos_efectivo,
-           uc.monto_declarado::text AS cierre_monto_declarado, uc.diferencia::text AS cierre_diferencia,
-           uc.esperado_efectivo::text AS cierre_esperado_efectivo, uc.tardio AS cierre_tardio, uc.observacion AS cierre_observacion,
+           uc.monto_declarado::text AS cierre_monto_declarado, uc.esperado_efectivo::text AS cierre_esperado_efectivo,
+           uc.ingresos_yape::text AS cierre_ingresos_yape, uc.ingresos_transferencia::text AS cierre_ingresos_transferencia,
+           uc.declarado_yape::text AS cierre_declarado_yape, uc.declarado_transferencia::text AS cierre_declarado_transferencia,
+           uc.recibido_por AS cierre_recibido_por, uc.tardio AS cierre_tardio, uc.observacion AS cierre_observacion,
            uc.nombres AS cierre_cerrado_por_nombres, uc.apellidos AS cierre_cerrado_por_apellidos, uc.cerrado_en AS cierre_cerrado_en
       FROM cajas c
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.abierta_por AND u.academia_id = ${tx.academiaId}::uuid
@@ -376,7 +382,8 @@ export async function leerCajasPorRango(
          WHERE m.academia_id = c.academia_id AND m.caja_id = c.id AND m.academia_id = ${tx.academiaId}::uuid
       ) s
       LEFT JOIN LATERAL (
-        SELECT k.monto_declarado, k.diferencia, k.esperado_efectivo, k.tardio, k.observacion, k.cerrado_en, cp.nombres, cp.apellidos
+        SELECT k.monto_declarado, k.esperado_efectivo, k.ingresos_yape, k.ingresos_transferencia, k.declarado_yape, k.declarado_transferencia,
+               k.recibido_por, k.tardio, k.observacion, k.cerrado_en, cp.nombres, cp.apellidos
           FROM cierres_caja k
           JOIN usuarios cp ON cp.academia_id = k.academia_id AND cp.id = k.cerrado_por AND cp.academia_id = ${tx.academiaId}::uuid
          WHERE k.academia_id = c.academia_id AND k.caja_id = c.id AND k.reabierto_en IS NULL AND k.academia_id = ${tx.academiaId}::uuid

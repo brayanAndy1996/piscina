@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  contarYDeclarar,
   crearAcademiaConAdministrador,
   dniInventado,
   ingresarYCambiarClave,
@@ -40,7 +41,7 @@ async function abrirYCerrarConFaltante(page: Page) {
 
   await page.getByRole('button', { name: 'Cerrar caja' }).click();
   const cierre = page.getByRole('dialog', { name: 'Cerrar caja' });
-  await cierre.getByLabel('Efectivo contado (S/)').fill('80');
+  await contarYDeclarar(cierre, '80');
   await cierre.getByLabel('Observación (obligatoria)').fill('Faltó el vuelto de la compra');
   await cierre.getByRole('button', { name: 'Cerrar caja' }).click();
   await expect(page.getByRole('region', { name: 'Resultado del cierre' })).toContainText('Faltante de S/ 4.50');
@@ -81,7 +82,7 @@ test('el administrador consulta el historial, filtra, descarga el PDF del cierre
   await expect(fila).toContainText(`Caja del ${hoy.vista}`);
   await expect(fila).toContainText('Cerrada');
   await expect(fila).toContainText('Abierta por Rosa Quispe Mamani');
-  await expect(fila).toContainText('Faltante de S/ 4.50');
+  await expect(fila).toContainText('Efectivo: faltante de S/ 4.50');
   await expect(fila).toContainText('S/ 80.00');
   await expect(fila).toContainText('S/ 15.50');
   await expect(fila).not.toContainText('Tardío');
@@ -110,6 +111,8 @@ test('el administrador consulta el historial, filtra, descarga el PDF del cierre
   const cierre1 = page.getByRole('article', { name: 'Cierre 1' });
   await expect(cierre1).toContainText('Faltante de S/ 4.50');
   await expect(cierre1).toContainText('Faltó el vuelto de la compra');
+  await expect(cierre1).toContainText('1 × billete de S/ 50');
+  await expect(cierre1).toContainText('Marta Salas');
   await expect(cierre1).not.toContainText('Reabierto');
   await expect(page.getByRole('list', { name: 'Movimientos' })).toContainText('Egreso: Compra de tizas');
   await expect(page.getByRole('button', { name: 'Registrar egreso' })).toHaveCount(0);

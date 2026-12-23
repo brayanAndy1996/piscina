@@ -7,7 +7,7 @@
 // la caja mientras está abierta y solo después el cierre; las clases de una matrícula antes de finalizarla).
 // Con una clave aleatoria y un solo hash argon2 para todas las cuentas inventadas (DT-3).
 // Uso: tsx backend/carga/sembrar.ts [--semilla N] [--ahora ISO] [--academias N] [--alumnos N] [--meses-historia N] [--mes-anterior-abierto] [--estado carpeta]
-import { contenidoQr } from '@aquagestion/contratos';
+import { contenidoQr, DENOMINACIONES, type Desglose } from '@aquagestion/contratos';
 import { randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,6 +45,20 @@ import {
 } from './generador';
 
 type Tx = ClienteTransaccion;
+
+/** Quién recibe el efectivo en los cierres de la carga (spec 040, criterio 28): nombres inventados, sin usar el generador aleatorio. */
+const RECEPTORES_DE_CARGA = ['Carmen Salazar', 'Jorge Paredes', 'Milagros Rojas'] as const;
+
+/** Las monedas y billetes de un monto múltiplo de S/ 0.10, con los más grandes primero. */
+function desgloseDeCarga(monto: Decimal): Desglose {
+  let restante = BigInt(monto.times(100).toFixed(0));
+  const cantidades = [...DENOMINACIONES].reverse().map(({ clave, centimos }) => {
+    const cantidad = restante / BigInt(centimos);
+    restante -= cantidad * BigInt(centimos);
+    return [clave, Number(cantidad)] as const;
+  });
+  return Object.fromEntries(cantidades) as Desglose;
+}
 
 /** Cuántas filas lleva como mucho cada transacción de asistencias o faltas: cada una tiene que terminar dentro del límite de 5 s de Prisma. */
 const FILAS_POR_TRANSACCION = 1500;
@@ -694,7 +708,7 @@ async function sembrarAcademia(
         montoInicial.set(caja.id, ['50.00', '100.00', '150.00'][entero(rng, 0, 2)] as string);
       }
       // El cierre de cada caja con las mismas cuentas que hace la API (`calcularResumen` y `calcularDiferencia`).
-      const cierres = [...cajasDelMes.values()].map((cajaDelDia) => {
+      const cierres = [...cajasDelMes.values()].map((cajaDelDia, indice) => {
         const { fecha } = cajaDelDia;
         const delDia = movimientos.filter((m) => m.caja === cajaDelDia.id);
         const inicial = new Decimal(montoInicial.get(cajaDelDia.id) as string);
@@ -707,7 +721,11 @@ async function sembrarAcademia(
           })),
         });
         const desvio = rng() < 0.08 ? new Decimal(entero(rng, -8, 8)) : new Decimal(0);
-        const declarado = Decimal.max(resumen.esperado.efectivo.plus(desvio), new Decimal(0));
+        // En efectivo no hay monedas de menos de S/ 0.10 (spec 040): lo contado se baja al múltiplo.
+        const declarado = Decimal.max(resumen.esperado.efectivo.plus(desvio), new Decimal(0)).toDecimalPlaces(
+          1,
+          Decimal.ROUND_DOWN,
+        );
         const { diferencia } = calcularDiferencia(declarado, resumen.esperado.efectivo);
         return {
           id: randomUUID(),
@@ -722,6 +740,8 @@ async function sembrarAcademia(
           esperado: resumen.esperado.efectivo.toFixed(2),
           declarado: declarado.toFixed(2),
           diferencia: diferencia.toFixed(2),
+          desglose: desgloseDeCarga(declarado),
+          recibidoPor: RECEPTORES_DE_CARGA[indice % RECEPTORES_DE_CARGA.length] as string,
           observacion: diferencia.isZero() ? '' : 'Diferencia de la caja de carga',
           secretaria: cajaDelDia.usuario,
         };
@@ -787,18 +807,29 @@ async function sembrarAcademia(
         const n4 = await tx.$executeRaw`
           INSERT INTO cierres_caja (id, academia_id, caja_id, numero, movimientos_hasta, monto_inicial, ingresos_efectivo, ingresos_yape,
                                     ingresos_transferencia, egresos_efectivo, esperado_efectivo, monto_declarado, diferencia, observacion, tardio,
-                                    cerrado_por, cerrado_en, clave_idempotencia, creado_en)
+                                    cerrado_por, cerrado_en, clave_idempotencia, creado_en, moneda_010, moneda_020, moneda_050, moneda_1,
+                                    moneda_2, moneda_5, billete_10, billete_20, billete_50, billete_100, billete_200, declarado_yape,
+                                    declarado_transferencia, diferencia_yape, diferencia_transferencia, recibido_por)
           SELECT c.id, ${academiaId}::uuid, c.caja, 1, c.hasta, c.inicial::numeric(12,2), c.efectivo::numeric(12,2), c.yape::numeric(12,2),
                  c.transferencia::numeric(12,2), c.egresos::numeric(12,2), c.esperado::numeric(12,2), c.declarado::numeric(12,2),
                  c.diferencia::numeric(12,2), NULLIF(c.observacion, ''), false, c.secretaria,
                  ((c.fecha::date + make_interval(hours => 20, mins => 30))::timestamp AT TIME ZONE 'America/Lima'), gen_random_uuid(),
-                 ((c.fecha::date + make_interval(hours => 20, mins => 30))::timestamp AT TIME ZONE 'America/Lima')
+                 ((c.fecha::date + make_interval(hours => 20, mins => 30))::timestamp AT TIME ZONE 'America/Lima'),
+                 c.moneda010, c.moneda020, c.moneda050, c.moneda1, c.moneda2, c.moneda5, c.billete10, c.billete20, c.billete50, c.billete100,
+                 c.billete200, c.yape::numeric(12,2), c.transferencia::numeric(12,2), 0, 0, c.recibido_por
             FROM unnest(${cierres.map((c) => c.id)}::uuid[], ${cierres.map((c) => c.caja)}::uuid[], ${cierres.map((c) => c.movimientosHasta)}::int[],
                         ${cierres.map((c) => c.inicial)}::text[], ${cierres.map((c) => c.efectivo)}::text[], ${cierres.map((c) => c.yape)}::text[],
                         ${cierres.map((c) => c.transferencia)}::text[], ${cierres.map((c) => c.egresos)}::text[], ${cierres.map((c) => c.esperado)}::text[],
                         ${cierres.map((c) => c.declarado)}::text[], ${cierres.map((c) => c.diferencia)}::text[], ${cierres.map((c) => c.observacion)}::text[],
-                        ${cierres.map((c) => c.secretaria)}::uuid[], ${cierres.map((c) => c.fecha)}::text[])
-                 AS c(id, caja, hasta, inicial, efectivo, yape, transferencia, egresos, esperado, declarado, diferencia, observacion, secretaria, fecha)`;
+                        ${cierres.map((c) => c.secretaria)}::uuid[], ${cierres.map((c) => c.fecha)}::text[],
+                        ${cierres.map((c) => c.desglose.moneda010)}::int[], ${cierres.map((c) => c.desglose.moneda020)}::int[],
+                        ${cierres.map((c) => c.desglose.moneda050)}::int[], ${cierres.map((c) => c.desglose.moneda1)}::int[],
+                        ${cierres.map((c) => c.desglose.moneda2)}::int[], ${cierres.map((c) => c.desglose.moneda5)}::int[],
+                        ${cierres.map((c) => c.desglose.billete10)}::int[], ${cierres.map((c) => c.desglose.billete20)}::int[],
+                        ${cierres.map((c) => c.desglose.billete50)}::int[], ${cierres.map((c) => c.desglose.billete100)}::int[],
+                        ${cierres.map((c) => c.desglose.billete200)}::int[], ${cierres.map((c) => c.recibidoPor)}::text[])
+                 AS c(id, caja, hasta, inicial, efectivo, yape, transferencia, egresos, esperado, declarado, diferencia, observacion, secretaria, fecha,
+                      moneda010, moneda020, moneda050, moneda1, moneda2, moneda5, billete10, billete20, billete50, billete100, billete200, recibido_por)`;
         cuenta.sumar(nombre, 'cierres_caja', n4);
 
         // Auditoría (RN-22): un registro por cada pago, por la apertura y el cierre de cada caja y por cada egreso.

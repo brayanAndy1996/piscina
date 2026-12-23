@@ -211,7 +211,8 @@ export const respuestaAsistenciaGeneralSchema = z.strictObject({
     sesiones: cantidadSchema,
     ...CIFRAS_DE_ASISTENCIA,
     promedioPorSesion: decimalDeUnDigitoSchema,
-    porcentajeOcupacion: decimalDeUnDigitoSchema,
+    /** `null` si hay sesiones y ninguna tiene aforo (038a, criterio 12); sin sesiones, `"0.0"`. */
+    porcentajeOcupacion: decimalDeUnDigitoSchema.nullable(),
   }),
 });
 export type RespuestaAsistenciaGeneral = z.infer<typeof respuestaAsistenciaGeneralSchema>;

@@ -41,6 +41,8 @@ CREATE TABLE "matricula_horarios" (
     "nivel" "nivel_natacion" NOT NULL,
     -- El instante en que el día y la hora entraron a la matrícula con un cambio de horario (nulo en las filas de la inscripción y de la renovación).
     "agregada_en" TIMESTAMPTZ(3),
+    -- El instante del último cambio de nivel de la fila (nulo si nunca cambió): quien cambia de nivel no recupera dos veces el mismo cierre (criterio 13 b, DT-15).
+    "nivel_desde" TIMESTAMPTZ(3),
 
     CONSTRAINT "matricula_horarios_pkey" PRIMARY KEY ("academia_id", "matricula_id", "dia_semana", "hora_inicio"),
     CONSTRAINT "matricula_horarios_dia_semana_rango" CHECK ("dia_semana" BETWEEN 1 AND 6),
@@ -64,7 +66,7 @@ SELECT DISTINCT ON (mc."academia_id", mc."matricula_id", c."dia_semana", c."hora
   JOIN "clases" c ON c."academia_id" = mc."academia_id" AND c."id" = mc."clase_id"
  ORDER BY mc."academia_id", mc."matricula_id", c."dia_semana", c."hora_inicio", mc."agregada_en" DESC NULLS LAST, c."id";
 
--- 5. Seguridad a nivel de fila (forma de la 001, criterio 132) y privilegios mínimos: la app lee, agrega, quita y cambia solo el nivel.
+-- 5. Seguridad a nivel de fila (forma de la 001, criterio 132) y privilegios mínimos: la app lee, agrega, quita y cambia solo el nivel (y desde cuándo lo tiene).
 ALTER TABLE "matricula_horarios" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "matricula_horarios" FORCE ROW LEVEL SECURITY;
 CREATE POLICY "matricula_horarios_leer" ON "matricula_horarios" FOR SELECT
@@ -78,7 +80,7 @@ CREATE POLICY "matricula_horarios_borrar" ON "matricula_horarios" FOR DELETE
   USING ("academia_id" = public.app_academia_actual());
 
 GRANT SELECT, INSERT, DELETE ON "matricula_horarios" TO "aquagestion_app";
-GRANT UPDATE ("nivel") ON "matricula_horarios" TO "aquagestion_app";
+GRANT UPDATE ("nivel", "nivel_desde") ON "matricula_horarios" TO "aquagestion_app";
 
 -- 6. Solo se agregan, se quitan o se cambian filas de una matrícula `RESERVADA` o `VIGENTE` (el trigger de 010c, con el mismo `FOR SHARE`: si otra transacción está cerrando la matrícula, el cambio espera
 -- y falla al confirmarse el cierre). Cierra por defecto si no ve la matrícula. `BEFORE`, SECURITY INVOKER, con `search_path` fijo y sin EXECUTE para PUBLIC.
@@ -125,7 +127,7 @@ DROP FUNCTION public.matricula_clases_clase_vigente();
 -- 8. La clase unida a cada fila del horario (criterio 2): la clase activa del mismo nivel, día y hora, vigente en el mes de la matrícula; como mucho una (`clases_nivel_bloque_activo_key`).
 CREATE VIEW "horarios_con_clase" WITH (security_invoker = true) AS
 SELECT mh."academia_id", mh."matricula_id", mh."dia_semana", mh."hora_inicio", (mh."hora_inicio" + INTERVAL '1 hour')::time(0) AS "hora_fin",
-       mh."nivel", mh."agregada_en", c."id" AS "clase_id", c."entrenador_id"
+       mh."nivel", mh."agregada_en", c."id" AS "clase_id", c."entrenador_id", mh."nivel_desde"
   FROM "matricula_horarios" mh
   JOIN "matriculas" m ON m."academia_id" = mh."academia_id" AND m."id" = mh."matricula_id"
   LEFT JOIN "clases" c ON c."academia_id" = mh."academia_id" AND c."activo" AND c."nivel" = mh."nivel"
@@ -164,6 +166,14 @@ UPDATE "inasistencias" f
          c."hora_inicio")
   FROM "clases" c
  WHERE c."academia_id" = f."academia_id" AND c."id" = f."clase_id";
+-- Dos faltas del mismo alumno, fecha y hora (dos clases a la misma hora) no caben en el único por hora del paso 10: se detiene con un mensaje claro y no se borra ninguna.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.inasistencias GROUP BY academia_id, alumno_id, fecha, hora_inicio HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'Recrea la base de desarrollo: hay dos faltas del mismo alumno en la misma fecha y hora';
+  END IF;
+END
+$$;
 ALTER TABLE "inasistencias" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "asistencias" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "recuperaciones_cierre" FORCE ROW LEVEL SECURITY;

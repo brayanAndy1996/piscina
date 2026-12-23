@@ -1,5 +1,6 @@
 import type { NivelNatacion } from '@aquagestion/contratos';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { recuperacionEsDelAlumnoSql } from '../cierres';
 import { ocurrenciaIncluida } from './dominio/validaciones';
 import { instanteEnLima } from './dominio/ventana';
 
@@ -281,7 +282,7 @@ export async function leerClasesDelDia(
 /**
  * Las sesiones del día `dia` del alumno (017b, criterio 29; 018b, criterio 28), de la más temprana a la más tarde (a igual hora, la clase normal, luego las recuperaciones por fecha cerrada y `clase_id` y luego
  * las agendadas por `agendada_en` e `id`, P-1): las clases normales de la matrícula de ese día de la semana, las recuperaciones vigentes con fecha `dia` de las clases de la matrícula para las que es «alumno con la
- * recuperación» (la clase sigue activa y su ocurrencia cerrada está incluida en su mensualidad: inicio posterior a la creación de la matrícula y a cuando la clase entró) y las recuperaciones agendadas `AGENDADA` del
+ * recuperación» (`recuperacionEsDelAlumnoSql`: su ocurrencia cerrada está incluida en su mensualidad y, si cambió de nivel, no la recuperó ya) y las recuperaciones agendadas `AGENDADA` del
  * alumno con fecha `dia` de habilitaciones `VIGENTE` (asistidas o no: así «ya tiene su asistencia» se ve). Sin matrícula del día, solo las agendadas. La clase normal se devuelve aunque esté cerrada: el cierre se
  * decide con `ocurrenciaCerrada`.
  */
@@ -365,8 +366,7 @@ async function leerSesionesDeLaMatricula(
       JOIN recuperaciones_cierre r ON r.academia_id = c.academia_id AND r.clase_id = c.id AND r.fecha = ${dia}::date AND r.vigente
       JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
      WHERE m.academia_id = ${tx.academiaId}::uuid AND m.id = ${matriculaId}::uuid
-       AND ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
-       AND (h.agregada_en IS NULL OR ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > h.agregada_en)
+       AND ${recuperacionEsDelAlumnoSql('principal')}
      ORDER BY r.hora_inicio, z.fecha, c.id`;
   return [
     ...normales.map((clase) => {

@@ -17,6 +17,7 @@
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): se suma el sembrador de `public.aperturas_inscripcion`, que delega en `sembrarAperturaDeCatalogo` de `aperturas-inscripcion.ts`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 037b (spec 037-ajustes-inscripcion-y-panel, criterio 6.1; D-43 punto 12, aprobado por Bryan el 22/12/2026): se suma el sembrador de `public.qrs_yape_academia` (una fila con QR vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): suma el sembrador de `public.cupos_por_hora` y las clases sembradas a mano ya no dependen de `aforo`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 040 (spec 040-cierre-caja, «Cambios al modelo de datos»): el cierre que siembra `public.cierres_caja` llena las columnas nuevas. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -660,8 +661,12 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       'propietario',
       `INSERT INTO public.cierres_caja (id, academia_id, caja_id, numero, movimientos_hasta, monto_inicial, ingresos_efectivo,
                                        ingresos_yape, ingresos_transferencia, egresos_efectivo, esperado_efectivo, monto_declarado,
-                                       diferencia, observacion, tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, false, $4::uuid, now(), $5::uuid, now())`,
+                                       diferencia, observacion, tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en,
+                                       moneda_010, moneda_020, moneda_050, moneda_1, moneda_2, moneda_5, billete_10, billete_20,
+                                       billete_50, billete_100, billete_200, declarado_yape, declarado_transferencia, diferencia_yape,
+                                       diferencia_transferencia, recibido_por)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, false, $4::uuid, now(), $5::uuid, now(),
+               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Rosa Alvarez')`,
       [randomUUID(), academiaId, cajaId, usuarioId, randomUUID()],
       { academiaId },
     );

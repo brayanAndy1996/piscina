@@ -1,4 +1,6 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 20): R3 suma los declarados y las diferencias de Yape y transferencia, la total y quién recibió, y en los totales las cajas que no cuadran;
+// el sembrado declara el esperado de cada método (el efectivo bajado al 0.10) y el modelo guarda lo que de verdad se declaró.
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -426,18 +428,30 @@ export const CLAVES_DE_CAJA_R3 = [
 export const CLAVES_DE_CIERRE_R3 = [
   'cerradoEn',
   'cerradoPor',
+  'declaradoTransferencia',
+  'declaradoYape',
   'diferencia',
+  'diferenciaTotal',
+  'diferenciaTransferencia',
+  'diferenciaYape',
   'montoDeclarado',
   'observacion',
+  'recibidoPor',
   'resultado',
   'tardio',
 ];
 export const CLAVES_DE_TOTALES_R3 = [
   'abiertas',
   'cajas',
+  'cajasConDiferencia',
   'cerradas',
   'declarado',
+  'declaradoTransferencia',
+  'declaradoYape',
   'diferencia',
+  'diferenciaTotal',
+  'diferenciaTransferencia',
+  'diferenciaYape',
   'egresos',
   'esperado',
   'ingresos',
@@ -502,6 +516,12 @@ export interface CajaModelo {
   estado: 'ABIERTA' | 'CERRADA';
   declarado: string | null;
   diferencia: string | null;
+  /** Desde la 040; `null` si la caja sigue abierta. */
+  declaradoYape: string | null;
+  declaradoTransferencia: string | null;
+  diferenciaYape: string | null;
+  diferenciaTransferencia: string | null;
+  recibidoPor: string | null;
   cerradoEn: Date | null;
 }
 
@@ -543,7 +563,13 @@ export interface CajaSpec {
   ingresos?: IngresoSpec[];
   egresos?: string[];
   ajustes?: AjusteSpec[];
-  cierre?: { por: string; declarado?: string };
+  cierre?: {
+    por: string;
+    declarado?: string;
+    declaradoYape?: string;
+    declaradoTransferencia?: string;
+    recibidoPor?: string;
+  };
 }
 
 export const ingreso = (
@@ -589,6 +615,11 @@ export async function sembrarCajasDe(
       estado: 'ABIERTA',
       declarado: null,
       diferencia: null,
+      declaradoYape: null,
+      declaradoTransferencia: null,
+      diferenciaYape: null,
+      diferenciaTransferencia: null,
+      recibidoPor: null,
       cerradoEn: null,
     };
     cajas[spec.clave] = modelo;
@@ -663,12 +694,22 @@ export async function sembrarCajasDe(
       const cierre = await cerrarCajaDePrueba(academiaId, caja.id, spec.cierre.por, {
         cerradoEn,
         ...(spec.cierre.declarado === undefined ? {} : { montoDeclarado: spec.cierre.declarado }),
+        ...(spec.cierre.declaradoYape === undefined ? {} : { declaradoYape: spec.cierre.declaradoYape }),
+        ...(spec.cierre.declaradoTransferencia === undefined
+          ? {}
+          : { declaradoTransferencia: spec.cierre.declaradoTransferencia }),
+        ...(spec.cierre.recibidoPor === undefined ? {} : { recibidoPor: spec.cierre.recibidoPor }),
       });
       modelo.estado = 'CERRADA';
       modelo.cerradaPor = spec.cierre.por;
       modelo.cerradoEn = cerradoEn;
       modelo.diferencia = cierre.diferencia;
-      modelo.declarado = spec.cierre.declarado ?? cierre.esperadoEfectivo;
+      modelo.declarado = cierre.montoDeclarado;
+      modelo.declaradoYape = cierre.declaradoYape;
+      modelo.declaradoTransferencia = cierre.declaradoTransferencia;
+      modelo.diferenciaYape = cierre.diferenciaYape;
+      modelo.diferenciaTransferencia = cierre.diferenciaTransferencia;
+      modelo.recibidoPor = cierre.recibidoPor;
     }
   }
   for (const movimiento of movimientos) movimiento.cerradaPor = cajas[movimiento.cajaClave]?.cerradaPor ?? null;
@@ -947,6 +988,11 @@ export async function sembrarIngresosMasivos(
     estado: 'ABIERTA',
     declarado: null,
     diferencia: null,
+    declaradoYape: null,
+    declaradoTransferencia: null,
+    diferenciaYape: null,
+    diferenciaTransferencia: null,
+    recibidoPor: null,
     cerradoEn: null,
   };
 }

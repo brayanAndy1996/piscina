@@ -595,6 +595,8 @@ model MatriculaHorario {
   nivel       NivelNatacion
   /// Historia 010c: el instante en que el día y la hora entraron a la matrícula con un cambio de horario (nulo en las filas de la inscripción y de la renovación).
   agregadaEn  DateTime?     @map("agregada_en") @db.Timestamptz(3)
+  /// Historia 038a (criterio 13 b): el instante del último cambio de nivel de la fila (nulo si nunca cambió). Quien cambia de nivel no recupera dos veces el mismo cierre.
+  nivelDesde  DateTime?     @map("nivel_desde") @db.Timestamptz(3)
 
   academia  Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   matricula Matricula @relation(fields: [academiaId, matriculaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -713,28 +715,44 @@ model MovimientoCaja {
 /// Cada cierre de una caja: la foto de lo calculado al cerrar (D1). Solo cambia para registrar su reapertura (quién, cuándo y el motivo).
 /// Los CHECK de las cuentas y el índice único parcial del cierre vigente van a mano.
 model CierreCaja {
-  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId            String    @map("academia_id") @db.Uuid
-  cajaId                String    @map("caja_id") @db.Uuid
-  numero                Int       @db.SmallInt
-  movimientosHasta      Int       @map("movimientos_hasta")
-  montoInicial          Decimal   @map("monto_inicial") @db.Decimal(12, 2)
-  ingresosEfectivo      Decimal   @map("ingresos_efectivo") @db.Decimal(12, 2)
-  ingresosYape          Decimal   @map("ingresos_yape") @db.Decimal(12, 2)
-  ingresosTransferencia Decimal   @map("ingresos_transferencia") @db.Decimal(12, 2)
-  egresosEfectivo       Decimal   @map("egresos_efectivo") @db.Decimal(12, 2)
-  esperadoEfectivo      Decimal   @map("esperado_efectivo") @db.Decimal(12, 2)
-  montoDeclarado        Decimal   @map("monto_declarado") @db.Decimal(12, 2)
-  diferencia            Decimal   @db.Decimal(12, 2)
-  observacion           String?
-  tardio                Boolean
-  cerradoPorId          String    @map("cerrado_por") @db.Uuid
-  cerradoEn             DateTime  @map("cerrado_en") @db.Timestamptz(3)
-  claveIdempotencia     String    @map("clave_idempotencia") @db.Uuid
-  reabiertoPorId        String?   @map("reabierto_por") @db.Uuid
-  reabiertoEn           DateTime? @map("reabierto_en") @db.Timestamptz(3)
-  motivoReapertura      String?   @map("motivo_reapertura")
-  creadoEn              DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId              String    @map("academia_id") @db.Uuid
+  cajaId                  String    @map("caja_id") @db.Uuid
+  numero                  Int       @db.SmallInt
+  movimientosHasta        Int       @map("movimientos_hasta")
+  montoInicial            Decimal   @map("monto_inicial") @db.Decimal(12, 2)
+  ingresosEfectivo        Decimal   @map("ingresos_efectivo") @db.Decimal(12, 2)
+  ingresosYape            Decimal   @map("ingresos_yape") @db.Decimal(12, 2)
+  ingresosTransferencia   Decimal   @map("ingresos_transferencia") @db.Decimal(12, 2)
+  egresosEfectivo         Decimal   @map("egresos_efectivo") @db.Decimal(12, 2)
+  esperadoEfectivo        Decimal   @map("esperado_efectivo") @db.Decimal(12, 2)
+  montoDeclarado          Decimal   @map("monto_declarado") @db.Decimal(12, 2)
+  diferencia              Decimal   @db.Decimal(12, 2)
+  moneda010               Int       @map("moneda_010") @db.SmallInt
+  moneda020               Int       @map("moneda_020") @db.SmallInt
+  moneda050               Int       @map("moneda_050") @db.SmallInt
+  moneda1                 Int       @map("moneda_1") @db.SmallInt
+  moneda2                 Int       @map("moneda_2") @db.SmallInt
+  moneda5                 Int       @map("moneda_5") @db.SmallInt
+  billete10               Int       @map("billete_10") @db.SmallInt
+  billete20               Int       @map("billete_20") @db.SmallInt
+  billete50               Int       @map("billete_50") @db.SmallInt
+  billete100              Int       @map("billete_100") @db.SmallInt
+  billete200              Int       @map("billete_200") @db.SmallInt
+  declaradoYape           Decimal   @map("declarado_yape") @db.Decimal(12, 2)
+  declaradoTransferencia  Decimal   @map("declarado_transferencia") @db.Decimal(12, 2)
+  diferenciaYape          Decimal   @map("diferencia_yape") @db.Decimal(12, 2)
+  diferenciaTransferencia Decimal   @map("diferencia_transferencia") @db.Decimal(12, 2)
+  recibidoPor             String    @map("recibido_por")
+  observacion             String?
+  tardio                  Boolean
+  cerradoPorId            String    @map("cerrado_por") @db.Uuid
+  cerradoEn               DateTime  @map("cerrado_en") @db.Timestamptz(3)
+  claveIdempotencia       String    @map("clave_idempotencia") @db.Uuid
+  reabiertoPorId          String?   @map("reabierto_por") @db.Uuid
+  reabiertoEn             DateTime? @map("reabierto_en") @db.Timestamptz(3)
+  motivoReapertura        String?   @map("motivo_reapertura")
+  creadoEn                DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   academia     Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   caja         Caja     @relation(fields: [academiaId, cajaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1144,7 +1162,7 @@ enum EstadoCierre {
   @@map("estado_cierre")
 }
 
-/// Un día de cierre de una academia (017a, HU-41): una fecha de Lima y, o todo el día, o una franja de horas enteras entre las 08:00 y las 20:00 (DT-1). El rol de la API tiene `SELECT`,
+/// Un día de cierre de una academia (017a, HU-41): una fecha de Lima y, o todo el día, o una franja de horas enteras entre las 06:00 y las 21:00 (DT-1; 038a, P3). El rol de la API tiene `SELECT`,
 /// `INSERT` y `UPDATE` solo de `estado` y las columnas de la anulación; nunca `DELETE`. Un cierre no se edita: se anula y se registra otro (DR-4).
 model Cierre {
   id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1180,7 +1198,7 @@ model Cierre {
 // privilegios van a mano en la migración `recuperaciones_cierre`; Prisma no los conoce.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/// La sesión de reemplazo de una clase afectada por un cierre (017b, DR-7): una fecha del mismo mes y una hora en punto de 08:00 a 19:00 (una hora de duración, con el entrenador de la clase), como
+/// La sesión de reemplazo de una clase afectada por un cierre (017b, DR-7): una fecha del mismo mes y una hora en punto de 06:00 a 20:00 (038a, P3; una hora de duración, con el entrenador de la clase), como
 /// mucho una por cierre y clase y una por clase y fecha (DT-5). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de la fecha, las horas y quién la cambió; nunca `DELETE`.
 model RecuperacionCierre {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

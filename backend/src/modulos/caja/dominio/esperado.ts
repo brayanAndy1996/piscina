@@ -67,3 +67,24 @@ export function calcularDiferencia(
   const resultado: ResultadoCierre = diferencia.isZero() ? 'CUADRA' : diferencia.gt(CERO) ? 'SOBRANTE' : 'FALTANTE';
   return { diferencia, resultado };
 }
+
+/** La diferencia de cada método, la total (la suma, con signo, de las tres) y el resultado del cierre (spec 040, criterio 5). */
+export interface Diferencias extends MontosPorMetodo {
+  readonly total: Decimal;
+  readonly resultado: ResultadoCierre;
+}
+
+/**
+ * `declarado - esperado` de cada método. `CUADRA` si las tres son cero; `SOBRANTE` si hay sobrante y ningún faltante; `FALTANTE` si hay faltante y ningún
+ * sobrante; `MIXTO` si hay de los dos, aunque la total sea cero: un sobrante nunca tapa un faltante (D-43).
+ */
+export function calcularDiferencias(declarado: MontosPorMetodo, esperado: MontosPorMetodo): Diferencias {
+  const efectivo = declarado.efectivo.minus(esperado.efectivo);
+  const yape = declarado.yape.minus(esperado.yape);
+  const transferencia = declarado.transferencia.minus(esperado.transferencia);
+  const todas = [efectivo, yape, transferencia];
+  const sobra = todas.some((diferencia) => diferencia.gt(CERO));
+  const falta = todas.some((diferencia) => diferencia.lt(CERO));
+  const resultado: ResultadoCierre = sobra && falta ? 'MIXTO' : sobra ? 'SOBRANTE' : falta ? 'FALTANTE' : 'CUADRA';
+  return { efectivo, yape, transferencia, total: efectivo.plus(yape).plus(transferencia), resultado };
+}

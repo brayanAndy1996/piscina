@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { fechaSchema } from './horario';
-import { montoDeLecturaSchema, montoSchema } from './dinero';
+import { montoDeLecturaSchema, montoEnEfectivoSchema, montoSchema } from './dinero';
 import { mesSchema } from './inscripcion';
 import { textoVisibleSchema } from './texto';
 
@@ -80,7 +80,8 @@ const camposComunes = {
 export const registrarPagoEntrenadorSchema = z.discriminatedUnion(
   'origen',
   [
-    z.strictObject({ ...camposComunes, origen: z.literal('DESDE_CAJA') }),
+    // Lo que sale del cajón se paga con monedas: múltiplo de S/ 0.10 (spec 040, criterio 15). El externo no cambia.
+    z.strictObject({ ...camposComunes, monto: montoEnEfectivoSchema, origen: z.literal('DESDE_CAJA') }),
     z.strictObject({ ...camposComunes, origen: z.literal('EXTERNO'), fechaPago: fechaSchema }),
   ],
   { error: 'El origen debe ser DESDE_CAJA o EXTERNO.' },

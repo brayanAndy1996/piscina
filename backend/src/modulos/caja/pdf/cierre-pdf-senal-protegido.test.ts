@@ -1,4 +1,5 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, «Pruebas protegidas existentes que cambian»): el cierre de ejemplo suma el desglose, los declarados y diferencias de Yape y transferencia, la diferencia total y quién recibió. No se cambió nada más.
 import type { CierreCaja, MovimientoCaja, PersonaCaja } from '@aquagestion/contratos';
 import { describe, expect, it } from 'vitest';
 import { tieneFormaDePdf } from '../../../../test/utilidades/pdf';
@@ -52,6 +53,25 @@ function cierre(movimientosHasta: number): CierreCaja {
     egresos: { efectivo: '15.50' },
     esperado: { efectivo: '10026.50', yape: '88.00', transferencia: '120.00' },
     montoDeclarado: '10026.50',
+    desglose: {
+      moneda010: 0,
+      moneda020: 0,
+      moneda050: 1,
+      moneda1: 1,
+      moneda2: 0,
+      moneda5: 1,
+      billete10: 0,
+      billete20: 1,
+      billete50: 0,
+      billete100: 0,
+      billete200: 50,
+    },
+    declaradoYape: '88.00',
+    declaradoTransferencia: '120.00',
+    diferenciaYape: '0.00',
+    diferenciaTransferencia: '0.00',
+    diferenciaTotal: '0.00',
+    recibidoPor: 'Nilda Quiñones',
     diferencia: '0.00',
     resultado: 'CUADRA',
     observacion: null,

@@ -28,7 +28,7 @@ import { bloquearCierresCompartido, leerCierresVigentesDelDia, ocurrenciaCerrada
 import { leerConfiguracion } from '../configuracion/lectura';
 import { contarApartadas, resumenParaElEscaneo } from '../recuperables';
 import { textoDelMes } from '../mensualidades/dominio/ventana';
-import { asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
+import { asistenciaDeLaSesionElegida, elegirSesion, recuperacionAsistidaEn } from './dominio/sesiones';
 import { decidirMarcado, decidirPosterior } from './dominio/validaciones';
 import { diaIsoEnLima, instanteEnLima } from './dominio/ventana';
 import { claveYaUsada, qrNoReconocido, rechazoDeAsistencia } from './errores';
@@ -288,7 +288,10 @@ export class MarcadoService {
     const instanteDeLaSesion = entrada.tipo === 'POSTERIOR' ? instanteEnLima(dia, entrada.horaLlegada) : ahora;
     const clase = elegirSesion(sesionesDelDia, dia, instanteDeLaSesion);
     // Criterio 41 (D-33): la validación `e` mira la asistencia de **esa** sesión (o la de otra que empieza a la misma hora, P-1), no cualquiera del día.
-    const asistenciaDelDia = asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, clase);
+    // 038a (criterio 13 b): con una recuperación ya asistida a esa hora, otra marca no descuenta, aunque sea de otra clase o de una sesión que ya no está en su horario.
+    const asistenciaDelDia =
+      asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, clase) ??
+      recuperacionAsistidaEn(asistenciasDelDia, dia, instanteDeLaSesion);
     const datosDeLaMatricula = matricula
       ? {
           clasesTotales: matricula.clases_totales,

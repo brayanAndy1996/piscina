@@ -52,7 +52,7 @@ sin clase en cada consumidor que nadie revisara.
 | Ocupación y prioridad (`matriculas/ocupacion.ts`) | `matricula_clases.clase_id` | (a) la vista, por `clase_id`; (b) `matricula_horarios` por día y hora |
 | Inscripción, renovación, horario, nivel (escriben) | Insertan ids | (a) traducen los ids a día, hora y nivel; (b) reciben `horario` |
 | Marcado (`asistencia/lectura.ts`) | Sesión = clase | Sesión = fila del horario, con `clase_id` o nulo; se identifica por la hora. `FOR KEY SHARE` solo sobre las clases que existan |
-| Otro horario (`lectura-autorizacion.ts`) | «No es su clase» por id | Por día y hora; la clase pedida sigue siendo obligatoria (P-2) |
+| Otro horario (`lectura-autorizacion.ts`) | «No es su clase» por id | Por el id de las clases unidas a su horario con la vista (030); un horario suyo sin clase lo rechaza el `POST` con `EN_SU_HORARIO`; la clase pedida sigue siendo obligatoria (P-2) |
 | Faltas (`faltas.service.ts`) | `JOIN clases … activo` | La vista con `LEFT JOIN`; conflicto por alumno, fecha y hora; las comparaciones de hora usan `asistencias.hora_inicio` |
 | Consulta del mes, R5 | `JOIN clases` | `hora_inicio` de la fila |
 | Cierres (`cierres/lectura.ts`) | Clases y sus alumnos | La vista; los sin clase, en `horariosSinClase` |

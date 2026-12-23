@@ -1,7 +1,7 @@
 // Semilla de datos de ejemplo para desarrollo (spec 001, criterio 61): las academias `delfines` y `tiburones` y el
 // superadmin de desarrollo. Solo agrega lo que falta: repetirla no falla ni duplica ni modifica lo que ya existe.
 // Nunca corre con NODE_ENV=production. No imprime la contraseña.
-import { VERSION_CONSENTIMIENTOS } from '@aquagestion/contratos';
+import { sumarDesglose, VERSION_CONSENTIMIENTOS, type Desglose } from '@aquagestion/contratos';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import QRCode from 'qrcode';
@@ -240,12 +240,14 @@ const RECUPERACIONES_DE_EJEMPLO = [
   },
 ] as const;
 
+/** La hora sin clase de ejemplo (038a, P4): el horario de la matrícula de origen de la clase recuperable queda «sin entrenador asignado». */
+const HORA_SIN_ENTRENADOR_DE_EJEMPLO = '08:00';
+
 /**
  * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna con la mensualidad vencida (`ALUMNO_VENCIDO`, el caso de DR-8: sin matrícula del mes en curso) con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
  * de 2 clases hasta el último día del mes siguiente (DR-2; ataque ronda 1 de la 018b, F2: así siempre queda un día hábil para su agendada de ejemplo, también el último día del mes), autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
  * pisa lo que el administrador haya hecho (anular la habilitación, por ejemplo), y no deja auditoría. `tiburones` queda sin habilitaciones.
  */
-const HORA_SIN_ENTRENADOR_DE_EJEMPLO = '08:00';
 const RECUPERABLE_DE_EJEMPLO = {
   dni: '20000004',
   nombres: 'Camila Sofía',
@@ -374,6 +376,21 @@ async function imagenDeEjemploDelComprobante(): Promise<Buffer> {
   return sharp(Buffer.from(svg)).jpeg({ quality: 80 }).toBuffer();
 }
 
+/** Sin monedas ni billetes: la base de cada desglose de ejemplo (spec 040, criterio 28). */
+const DESGLOSE_EN_CERO: Desglose = {
+  moneda010: 0,
+  moneda020: 0,
+  moneda050: 0,
+  moneda1: 0,
+  moneda2: 0,
+  moneda5: 0,
+  billete10: 0,
+  billete20: 0,
+  billete50: 0,
+  billete100: 0,
+  billete200: 0,
+};
+
 /**
  * Caja de ejemplo de `delfines` (spec 006, criterio 45): una caja cerrada en una fecha fija pasada (no depende del día en que se ejecuta la
  * semilla), abierta y cerrada por la secretaria de ejemplo, con un egreso y un cierre con un sobrante pequeño y su observación. Ninguna caja
@@ -390,7 +407,9 @@ const CAJA_DE_EJEMPLO = {
     comprobante: 'Boleta B001-123',
     registradoEn: new Date('2026-11-02T10:30:00-05:00'),
   },
-  montoDeclarado: '85.00',
+  // Lo contado (S/ 85.00): el efectivo se escribe por monedas y billetes, nunca como total.
+  desglose: { ...DESGLOSE_EN_CERO, billete50: 1, billete20: 1, billete10: 1, moneda5: 1 },
+  recibidoPor: 'Carmen Salazar',
   observacion: 'Sobró medio sol del vuelto de la compra',
   cerradoEn: new Date('2026-11-02T18:00:00-05:00'),
   claveDeLaCaja: '6a1c0000-0000-4000-8000-000000000001',
@@ -410,6 +429,9 @@ const CAJA_DEL_ADMINISTRADOR_DE_EJEMPLO = {
   ajuste: { monto: '20.00', motivo: 'Faltó registrar un sobre de efectivo de la caja del 2 de noviembre' },
   claveDeLaCaja: '6a1c0000-0000-4000-8000-000000000004',
   claveDelAjuste: '6a1c0000-0000-4000-8000-000000000005',
+  // Los S/ 70.00 que quedan en la caja (los S/ 50.00 iniciales más el ajuste), contados.
+  desglose: { ...DESGLOSE_EN_CERO, billete50: 1, billete20: 1 },
+  recibidoPor: 'Carmen Salazar',
   claveDelCierre: '6a1c0000-0000-4000-8000-000000000006',
 } as const;
 
@@ -854,17 +876,25 @@ async function sembrar(): Promise<number> {
             montoInicial: new Decimal(ejemplo.montoInicial),
             movimientos: [{ tipo: 'EGRESO', metodo: 'EFECTIVO', monto: new Decimal(ejemplo.egreso.monto) }],
           });
-          const { diferencia } = calcularDiferencia(new Decimal(ejemplo.montoDeclarado), resumen.esperado.efectivo);
+          const montoDeclarado = new Decimal(sumarDesglose(ejemplo.desglose));
+          const { diferencia } = calcularDiferencia(montoDeclarado, resumen.esperado.efectivo);
+          const d = ejemplo.desglose;
           await tx.$executeRaw`
             INSERT INTO cierres_caja (id, academia_id, caja_id, numero, movimientos_hasta, monto_inicial, ingresos_efectivo, ingresos_yape,
                                       ingresos_transferencia, egresos_efectivo, esperado_efectivo, monto_declarado, diferencia, observacion,
-                                      tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en)
+                                      tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en, moneda_010, moneda_020, moneda_050,
+                                      moneda_1, moneda_2, moneda_5, billete_10, billete_20, billete_50, billete_100, billete_200,
+                                      declarado_yape, declarado_transferencia, diferencia_yape, diferencia_transferencia, recibido_por)
             VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${caja.id}::uuid, 1, 1, ${aTextoMonto(ejemplo.montoInicial)}::numeric,
                     ${aTextoMonto(resumen.ingresos.efectivo)}::numeric, ${aTextoMonto(resumen.ingresos.yape)}::numeric,
                     ${aTextoMonto(resumen.ingresos.transferencia)}::numeric, ${aTextoMonto(resumen.egresos.efectivo)}::numeric,
-                    ${aTextoMonto(resumen.esperado.efectivo)}::numeric, ${aTextoMonto(ejemplo.montoDeclarado)}::numeric,
+                    ${aTextoMonto(resumen.esperado.efectivo)}::numeric, ${aTextoMonto(montoDeclarado)}::numeric,
                     ${aTextoMonto(diferencia)}::numeric, ${ejemplo.observacion}, false, ${secretariaId}::uuid,
-                    ${ejemplo.cerradoEn}::timestamptz, ${ejemplo.claveDelCierre}::uuid, ${ejemplo.cerradoEn}::timestamptz)`;
+                    ${ejemplo.cerradoEn}::timestamptz, ${ejemplo.claveDelCierre}::uuid, ${ejemplo.cerradoEn}::timestamptz,
+                    ${d.moneda010}::smallint, ${d.moneda020}::smallint, ${d.moneda050}::smallint, ${d.moneda1}::smallint, ${d.moneda2}::smallint,
+                    ${d.moneda5}::smallint, ${d.billete10}::smallint, ${d.billete20}::smallint, ${d.billete50}::smallint,
+                    ${d.billete100}::smallint, ${d.billete200}::smallint, ${aTextoMonto(resumen.ingresos.yape)}::numeric,
+                    ${aTextoMonto(resumen.ingresos.transferencia)}::numeric, 0, 0, ${ejemplo.recibidoPor})`;
           await tx.$executeRaw`
             UPDATE cajas SET estado = 'CERRADA'::estado_caja, actualizado_en = ${ejemplo.cerradoEn}::timestamptz
              WHERE academia_id = ${delfinesId}::uuid AND id = ${caja.id}::uuid`;
@@ -929,18 +959,25 @@ async function sembrar(): Promise<number> {
                 { tipo: 'INGRESO', metodo: 'EFECTIVO', monto: new Decimal(ejemploDelAdministrador.ajuste.monto) },
               ],
             });
-            const declarado = resumen.esperado.efectivo;
+            const declarado = new Decimal(sumarDesglose(ejemploDelAdministrador.desglose));
             const { diferencia } = calcularDiferencia(declarado, resumen.esperado.efectivo);
+            const d = ejemploDelAdministrador.desglose;
             await tx.$executeRaw`
               INSERT INTO cierres_caja (id, academia_id, caja_id, numero, movimientos_hasta, monto_inicial, ingresos_efectivo, ingresos_yape,
                                         ingresos_transferencia, egresos_efectivo, esperado_efectivo, monto_declarado, diferencia, observacion,
-                                        tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en)
+                                        tardio, cerrado_por, cerrado_en, clave_idempotencia, creado_en, moneda_010, moneda_020, moneda_050,
+                                        moneda_1, moneda_2, moneda_5, billete_10, billete_20, billete_50, billete_100, billete_200,
+                                        declarado_yape, declarado_transferencia, diferencia_yape, diferencia_transferencia, recibido_por)
               VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${caja.id}::uuid, 1, 1, ${aTextoMonto(ejemploDelAdministrador.montoInicial)}::numeric,
                       ${aTextoMonto(resumen.ingresos.efectivo)}::numeric, ${aTextoMonto(resumen.ingresos.yape)}::numeric,
                       ${aTextoMonto(resumen.ingresos.transferencia)}::numeric, ${aTextoMonto(resumen.egresos.efectivo)}::numeric,
                       ${aTextoMonto(resumen.esperado.efectivo)}::numeric, ${aTextoMonto(declarado)}::numeric, ${aTextoMonto(diferencia)}::numeric,
                       NULL, false, ${administradorDeLaCajaId}::uuid, ${ahora}::timestamptz, ${ejemploDelAdministrador.claveDelCierre}::uuid,
-                      ${ahora}::timestamptz)`;
+                      ${ahora}::timestamptz, ${d.moneda010}::smallint, ${d.moneda020}::smallint, ${d.moneda050}::smallint, ${d.moneda1}::smallint,
+                      ${d.moneda2}::smallint, ${d.moneda5}::smallint, ${d.billete10}::smallint, ${d.billete20}::smallint,
+                      ${d.billete50}::smallint, ${d.billete100}::smallint, ${d.billete200}::smallint,
+                      ${aTextoMonto(resumen.ingresos.yape)}::numeric, ${aTextoMonto(resumen.ingresos.transferencia)}::numeric, 0, 0,
+                      ${ejemploDelAdministrador.recibidoPor})`;
             await tx.$executeRaw`
               UPDATE cajas SET estado = 'CERRADA'::estado_caja, actualizado_en = ${ahora}::timestamptz
                WHERE academia_id = ${delfinesId}::uuid AND id = ${caja.id}::uuid`;

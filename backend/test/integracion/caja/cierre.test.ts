@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 23 y 24 y «Pruebas protegidas existentes que cambian»; D-39 punto 6, P1): cada persona cierra la suya; otra secretaria sobre la caja de la secretaria responde 404 (el administrador sí puede cerrarla);
 // sin reapertura, el reintento tardío de la clave del cierre se prueba con la caja CERRADA y otra abierta después. Lo demás (el resumen, la diferencia, `CAJA_CAMBIO`, el cierre tardío, la clave) no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, «Pruebas protegidas existentes que cambian»; D-43, P-1): el total del efectivo ya no se escribe (los 400 de `montoDeclarado` pasan al desglose y a los declarados), el cierre declara Yape, transferencia y quién recibió, el caso de un céntimo pasa a una caja con céntimos y «otro monto» pasa a otro desglose.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -22,6 +23,7 @@ import {
   crearIngresoDePrueba,
   cuerpoApertura,
   cuerpoCierre,
+  desgloseDe,
   detallesDe,
   type EscenarioCaja,
   esperadoEfectivoDeAuditoria,
@@ -97,7 +99,13 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
   const cerrar = (cuerpo: unknown, cookie = cookies.secretaria, id = caja.id) =>
     ctx.http.post(rutaCaja(id, '/cierre'), cookie, cuerpo);
   const auditorias = () => leerAuditoriaDeAcademia(e.A.id, ACCION_CAJA_CERRADA);
-  const CUADRA = () => cuerpoCierre({ montoDeclarado: '126.50', ultimoMovimientoVisto: 4 });
+  const CUADRA = () =>
+    cuerpoCierre({
+      montoDeclarado: '126.50',
+      declaradoYape: '88.00',
+      declaradoTransferencia: '120.00',
+      ultimoMovimientoVisto: 4,
+    });
 
   async function estado() {
     return {
@@ -226,12 +234,13 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
       await prepararCaja(false);
       await crearEgresoDePrueba(e.A.id, caja.id, e.secretariaA.id, { monto: '15.50' });
 
-      const respuesta = await cerrar({
-        claveIdempotencia: randomUUID(),
-        montoDeclarado: '80',
-        ultimoMovimientoVisto: 1,
-        observacion: 'Faltaron 4.50 en el cajón',
-      });
+      const respuesta = await cerrar(
+        cuerpoCierre({
+          montoDeclarado: '80',
+          ultimoMovimientoVisto: 1,
+          observacion: 'Faltaron 4.50 en el cajón',
+        }),
+      );
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect(cajaDe(respuesta).cierres[0]).toMatchObject({
@@ -255,12 +264,15 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
     it('criterio 29: con un sobrante, la diferencia es positiva y el resultado SOBRANTE', async () => {
       await prepararCaja();
 
-      const respuesta = await cerrar({
-        claveIdempotencia: randomUUID(),
-        montoDeclarado: '130.5',
-        ultimoMovimientoVisto: 4,
-        observacion: 'Sobraron cuatro soles',
-      });
+      const respuesta = await cerrar(
+        cuerpoCierre({
+          montoDeclarado: '130.5',
+          declaradoYape: '88',
+          declaradoTransferencia: '120',
+          ultimoMovimientoVisto: 4,
+          observacion: 'Sobraron cuatro soles',
+        }),
+      );
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect(cajaDe(respuesta).cierres[0]).toMatchObject({
@@ -270,13 +282,25 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
       });
     });
 
-    it('criterio 29: el esperado de Yape y de transferencia no cuentan para el efectivo: declarar 126.50 cuadra aunque hay 208.00 por otros métodos', async () => {
+    it('criterio 29: el esperado de Yape y de transferencia no cuentan para el efectivo: contar 334.50 en efectivo sobra 208.00 y el Yape y la transferencia faltan cada uno lo suyo', async () => {
       await prepararCaja();
 
-      const respuesta = await cerrar({ ...CUADRA(), montoDeclarado: '334.50', observacion: 'Contó todo junto' });
+      const respuesta = await cerrar({
+        ...CUADRA(),
+        desglose: desgloseDe('334.50'),
+        declaradoYape: '0',
+        declaradoTransferencia: '0',
+        observacion: 'Contó todo junto',
+      });
 
       expect(respuesta.status, respuesta.texto).toBe(200);
-      expect(cajaDe(respuesta).cierres[0]).toMatchObject({ diferencia: '208.00', resultado: 'SOBRANTE' });
+      expect(cajaDe(respuesta).cierres[0]).toMatchObject({
+        diferencia: '208.00',
+        diferenciaYape: '-88.00',
+        diferenciaTransferencia: '-120.00',
+        diferenciaTotal: '0.00',
+        resultado: 'MIXTO',
+      });
     });
 
     it('criterio 29: una caja sin movimientos se cierra igual: el esperado es el monto inicial y ultimoMovimientoVisto es 0', async () => {
@@ -323,42 +347,72 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
       });
     });
 
-    it.each([
-      ['un número JSON', 150],
-      ['negativo', '-1'],
-      ['menos cero', '-0'],
-      ['con tres decimales', '150.505'],
-      ['en notación científica', '1e2'],
-      ['con coma', '150,50'],
-      ['con un espacio al inicio', ' 150'],
-      ['sobre el máximo', '100000'],
-      ['vacío', ''],
-      ['nulo', null],
-    ])(
-      'criterio 30: un montoDeclarado %s responde 400 SOLICITUD_INVALIDA en montoDeclarado sin escribir ni auditar',
-      async (_nombre, monto) => {
+    it.each(
+      (['declaradoYape', 'declaradoTransferencia'] as const).flatMap((campo) =>
+        (
+          [
+            ['un número JSON', 150],
+            ['negativo', '-1'],
+            ['menos cero', '-0'],
+            ['con tres decimales', '150.505'],
+            ['en notación científica', '1e2'],
+            ['con coma', '150,50'],
+            ['con un espacio al inicio', ' 150'],
+            ['sobre el máximo', '10000000'],
+            ['vacío', ''],
+            ['nulo', null],
+          ] as const
+        ).map(([nombre, monto]) => [campo, nombre, monto] as const),
+      ),
+    )(
+      'criterio 30: un %s %s responde 400 SOLICITUD_INVALIDA en ese campo sin escribir ni auditar',
+      async (campo, _nombre, monto) => {
         await prepararCaja(false);
         const antes = await estado();
 
-        const respuesta = await cerrar(cuerpoCierre({ montoDeclarado: monto }));
+        const respuesta = await cerrar(cuerpoCierre({ [campo]: monto }));
 
         expect(respuesta.status, respuesta.texto).toBe(400);
         expect(codigoDe(respuesta)).toBe('SOLICITUD_INVALIDA');
-        expect(camposConError(respuesta)).toContain('montoDeclarado');
+        expect(camposConError(respuesta)).toContain(campo);
         expect(await estado()).toEqual(antes);
       },
     );
 
-    it('criterio 30: sin montoDeclarado responde 400 en montoDeclarado', async () => {
-      await prepararCaja(false);
-      const cuerpo = cuerpoCierre();
-      delete cuerpo['montoDeclarado'];
+    it.each([
+      ['un texto', '1'],
+      ['negativa', -1],
+      ['con decimales', 1.5],
+      ['sobre el máximo', 10_000],
+      ['nula', null],
+    ])(
+      'criterio 30: una cantidad del desglose %s responde 400 SOLICITUD_INVALIDA en el desglose sin escribir ni auditar',
+      async (_nombre, cantidad) => {
+        await prepararCaja(false);
+        const antes = await estado();
 
-      const respuesta = await cerrar(cuerpo);
+        const respuesta = await cerrar(cuerpoCierre({ desglose: { ...desgloseDe('0'), billete100: cantidad } }));
 
-      expect(respuesta.status, respuesta.texto).toBe(400);
-      expect(camposConError(respuesta)).toContain('montoDeclarado');
-    });
+        expect(respuesta.status, respuesta.texto).toBe(400);
+        expect(codigoDe(respuesta)).toBe('SOLICITUD_INVALIDA');
+        expect(camposConError(respuesta).join(',')).toMatch(/(^|,)desglose(\.billete100)?(,|$)/);
+        expect(await estado()).toEqual(antes);
+      },
+    );
+
+    it.each(['desglose', 'declaradoYape', 'declaradoTransferencia'])(
+      'criterio 30: sin %s responde 400 en ese campo',
+      async (campo) => {
+        await prepararCaja(false);
+        const cuerpo = cuerpoCierre();
+        delete cuerpo[campo];
+
+        const respuesta = await cerrar(cuerpo);
+
+        expect(respuesta.status, respuesta.texto).toBe(400);
+        expect(camposConError(respuesta)).toContain(campo);
+      },
+    );
 
     it.each([
       ['negativo', -1],
@@ -459,8 +513,8 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
     });
 
     it.each([
-      ['faltante', '99.99'],
-      ['sobrante', '100.01'],
+      ['faltante', '99.90'],
+      ['sobrante', '100.10'],
     ])(
       'criterio 30: con diferencia distinta de 0 (%s, declarado %s) y sin observación responde 400 SOLICITUD_INVALIDA con errores[0].campo "observacion" y el mensaje "Explica la diferencia (sobrante o faltante)", sin escribir ni auditar',
       async (_nombre, declarado) => {
@@ -478,10 +532,11 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
       },
     );
 
-    it('criterio 30: la diferencia de un céntimo cuenta como diferencia ("-0.01" y "0.01") y con observación se registra', async () => {
-      await prepararCaja(false);
+    it('criterio 30: la diferencia de un céntimo cuenta como diferencia ("-0.01" en una caja con céntimos) y con observación se registra', async () => {
+      // Un céntimo no se puede contar con monedas: la caja tiene que tener el céntimo (040, criterio 16).
+      caja = await crearCajaDePrueba(e.A.id, e.secretariaA.id, { monto_inicial: '100.01' });
 
-      const faltante = await cerrar(cuerpoCierre({ montoDeclarado: '99.99', observacion: 'Un céntimo menos' }));
+      const faltante = await cerrar(cuerpoCierre({ montoDeclarado: '100.00', observacion: 'Un céntimo menos' }));
 
       expect(faltante.status, faltante.texto).toBe(200);
       expect(cajaDe(faltante).cierres[0]).toMatchObject({ diferencia: '-0.01', resultado: 'FALTANTE' });
@@ -651,25 +706,30 @@ describe('cierre de la caja (criterios 29 a 32 y 34)', () => {
       expect(await leerCierres(e.A.id)).toHaveLength(1);
     });
 
-    it('criterio 34: el monto equivalente ("126.5" y "126.50") es el mismo monto: 200', async () => {
+    it('criterio 34: un declarado equivalente ("88" y "88.00", "120" y "120.00") es el mismo monto: 200', async () => {
       await prepararCaja();
       const clave = randomUUID();
-      const primera = await cerrar({ ...CUADRA(), claveIdempotencia: clave, montoDeclarado: '126.5' });
+      const primera = await cerrar({
+        ...CUADRA(),
+        claveIdempotencia: clave,
+        declaradoYape: '88',
+        declaradoTransferencia: '120',
+      });
       expect(primera.status, primera.texto).toBe(200);
 
-      const repetida = await cerrar({ ...CUADRA(), claveIdempotencia: clave, montoDeclarado: '126.50' });
+      const repetida = await cerrar({ ...CUADRA(), claveIdempotencia: clave });
 
       expect(repetida.status, repetida.texto).toBe(200);
       expect(await leerCierres(e.A.id)).toHaveLength(1);
     });
 
-    it('criterio 34: la misma clave con otro monto responde 409 CLAVE_YA_USADA y el cierre guardado es el primero', async () => {
+    it('criterio 34: la misma clave con otro desglose responde 409 CLAVE_YA_USADA y el cierre guardado es el primero', async () => {
       await prepararCaja();
       const cuerpo = CUADRA();
       await cerrar(cuerpo);
       const antes = await estado();
 
-      const repetida = await cerrar({ ...cuerpo, montoDeclarado: '126.51', observacion: 'Otro conteo' });
+      const repetida = await cerrar({ ...cuerpo, desglose: desgloseDe('126.60'), observacion: 'Otro conteo' });
 
       expect(repetida.status, repetida.texto).toBe(409);
       expect(codigoDe(repetida)).toBe('CLAVE_YA_USADA');

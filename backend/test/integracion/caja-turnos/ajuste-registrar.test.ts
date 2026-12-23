@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): los ajustes van de diez en diez céntimos, así que "100.01" y "50.01" pasan a "100.10" y "50.10", y el ajuste de ingreso más alto, a "99999.90". Cada borde del efectivo se sigue probando.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -418,7 +419,7 @@ describe('el ajuste del administrador (criterios 25 y 26)', () => {
     it('criterio 26: un ajuste EGRESO mayor que el efectivo esperado de C responde 409 EFECTIVO_INSUFICIENTE con { disponible } sin escribir ni auditar', async () => {
       const antes = await estado();
 
-      const respuesta = await ajustar(cuerpoAjuste(corregida.id, { tipo: 'EGRESO', monto: '100.01' }));
+      const respuesta = await ajustar(cuerpoAjuste(corregida.id, { tipo: 'EGRESO', monto: '100.10' }));
 
       expect(respuesta.status, respuesta.texto).toBe(409);
       expect(codigoDe(respuesta)).toBe('EFECTIVO_INSUFICIENTE');
@@ -431,7 +432,7 @@ describe('el ajuste del administrador (criterios 25 y 26)', () => {
       expect(exacto.status, exacto.texto).toBe(201);
       expect(cajaDe(exacto).resumen.esperado.efectivo).toBe('0.00');
 
-      const ingreso = await ajustar(cuerpoAjuste(corregida.id, { tipo: 'INGRESO', monto: '99999.99' }));
+      const ingreso = await ajustar(cuerpoAjuste(corregida.id, { tipo: 'INGRESO', monto: '99999.90' }));
       expect(ingreso.status, ingreso.texto).toBe(201);
     });
 
@@ -439,7 +440,7 @@ describe('el ajuste del administrador (criterios 25 y 26)', () => {
       await crearEgresoDePrueba(e.A.id, cajaAdmin.id, e.adminA.id, { monto: '60.00' });
       await ajustar(cuerpoAjuste(corregida.id, { tipo: 'INGRESO', monto: '10.00' }));
 
-      const demasiado = await ajustar(cuerpoAjuste(corregida.id, { tipo: 'EGRESO', monto: '50.01' }));
+      const demasiado = await ajustar(cuerpoAjuste(corregida.id, { tipo: 'EGRESO', monto: '50.10' }));
       const justo = await ajustar(cuerpoAjuste(corregida.id, { tipo: 'EGRESO', monto: '50.00' }));
 
       expect(demasiado.status, demasiado.texto).toBe(409);

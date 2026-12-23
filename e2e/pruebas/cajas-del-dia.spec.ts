@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import {
+  contarYDeclarar,
   crearAcademiaConAdministrador,
   dniInventado,
   ingresarYCambiarClave,
@@ -59,7 +60,7 @@ async function abrirYCerrarConFaltante(pagina: Page) {
 
   await pagina.getByRole('button', { name: 'Cerrar caja' }).click();
   const cierre = pagina.getByRole('dialog', { name: 'Cerrar caja' });
-  await cierre.getByLabel('Efectivo contado (S/)').fill('80');
+  await contarYDeclarar(cierre, '80');
   await cierre.getByLabel('Observación (obligatoria)').fill('Faltó el vuelto de la compra');
   await cierre.getByRole('button', { name: 'Cerrar caja' }).click();
   await expect(pagina.getByRole('region', { name: 'Resultado del cierre' })).toContainText('Faltante de S/ 4.50');
@@ -106,7 +107,7 @@ test('el administrador ve las cajas del día con sus totales y filtra el histori
   await expect(filaDelAdministrador).toContainText('Cerrada');
   await expect(filaDelAdministrador).toContainText('S/ 84.50');
   await expect(filaDelAdministrador).toContainText('S/ 80.00');
-  await expect(filaDelAdministrador).toContainText('Faltante de S/ 4.50');
+  await expect(filaDelAdministrador).toContainText('Efectivo: faltante de S/ 4.50');
   const filaDeLaSecretaria = filas.filter({ hasText: 'Caja de Lucía Benites Rojas' });
   await expect(filaDeLaSecretaria).toContainText('Abierta');
   await expect(filaDeLaSecretaria).toContainText('Sin cerrar');
@@ -117,6 +118,7 @@ test('el administrador ve las cajas del día con sus totales y filtra el histori
   await expect(totales).toContainText('S/ 134.50');
   await expect(totales).toContainText('S/ 80.00');
   await expect(totales).toContainText('Faltante de S/ 4.50');
+  await expect(totales).toContainText('Cajas que no cuadran1');
   await verificarSinDesplazamientoHorizontal(administrador);
 
   // El enlace de la fila lleva al detalle de esa caja.

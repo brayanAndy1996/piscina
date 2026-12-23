@@ -948,7 +948,7 @@ function clasesElegidas(
   const resultado: ClaseElegida[] = [];
   for (const id of claseIds) {
     const clase = porId.get(id.toLowerCase());
-    // Las clases ya pasaron por la validación: el día es de 1 a 7 y la hora, un bloque.
+    // Las clases ya pasaron por la validación: el día es de 1 a 6 y la hora, un bloque.
     if (clase) resultado.push({ diaSemana: clase.diaSemana as DiaSemana, horaInicio: clase.horaInicio as Bloque });
   }
   return resultado;

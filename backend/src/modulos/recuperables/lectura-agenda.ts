@@ -6,6 +6,7 @@ import type {
 } from '@aquagestion/contratos';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { sql, type TransaccionAcademia } from '../../infraestructura/prisma';
+import { recuperacionEsDelAlumnoSql } from '../cierres';
 import { claseVigenteEnMesSql } from '../clases/vigencia';
 import type { ClaseParaAgendar, SesionDelAlumno } from './dominio/agenda';
 import { estadoVisibleDeLaAgendada } from './dominio/agenda';
@@ -272,10 +273,12 @@ export async function leerPrimeraSesionDelDia(
       sesiones.push({ tipo: 'NORMAL', horaInicio: fila.hora_inicio, horaFin: fila.hora_fin });
     const recuperaciones = await tx.cliente.$queryRaw<{ hora_inicio: string; hora_fin: string }[]>`
       SELECT to_char(r.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(r.hora_fin, 'HH24:MI') AS hora_fin
-        FROM horarios_con_clase mc
-        JOIN recuperaciones_cierre r ON r.academia_id = mc.academia_id AND r.clase_id = mc.clase_id AND r.fecha = ${datos.dia}::date AND r.vigente
+        FROM horarios_con_clase h
+        JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+        JOIN recuperaciones_cierre r ON r.academia_id = h.academia_id AND r.clase_id = h.clase_id AND r.fecha = ${datos.dia}::date AND r.vigente
         JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
-       WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.matricula_id = ANY(${delDia}::uuid[])`;
+       WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ANY(${delDia}::uuid[])
+         AND ${recuperacionEsDelAlumnoSql('principal')}`;
     for (const fila of recuperaciones)
       sesiones.push({ tipo: 'RECUPERACION', horaInicio: fila.hora_inicio, horaFin: fila.hora_fin });
   }

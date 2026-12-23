@@ -114,13 +114,13 @@ export async function leerMatriculasConOferta(
     const activas = (await leerClasesVigentes(tx, { anio: matricula.anio, mes: matricula.mes }))
       .filter((clase) => clase.nivel === nivel)
       .sort(ordenDeClases);
-    const delPlan =
-      entrada.vaciarSiElPlanNoAplica && !planAplica
-        ? []
-        : activas.filter(
-            (clase) =>
-              plan.diasPermitidos.includes(clase.diaSemana) && plan.franjasPermitidas.includes(clase.horaInicio),
-          );
+    // Con `vaciarSiElPlanNoAplica`, un plan que no vale para el nivel no ofrece nada, tampoco las filas sin clase.
+    const sinOferta = entrada.vaciarSiElPlanNoAplica && !planAplica;
+    const delPlan = sinOferta
+      ? []
+      : activas.filter(
+          (clase) => plan.diasPermitidos.includes(clase.diaSemana) && plan.franjasPermitidas.includes(clase.horaInicio),
+        );
     const { cupoLibrePorClase, esMesSiguiente, titulares } = await cuposDelHorario(tx, {
       alumnoId,
       mesDeLaMatricula: { anio: matricula.anio, mes: matricula.mes },
@@ -145,21 +145,20 @@ export async function leerMatriculasConOferta(
         clases: horario.map(aClaseDeMensualidad),
         clasesTotales: matricula.clasesTotales,
         clasesUsadas: matricula.clasesUsadas,
-        clasesDelPlan:
-          entrada.vaciarSiElPlanNoAplica && !planAplica
-            ? []
-            : conFilasSinClase(
-                delPlan.map((clase) => ({
-                  id: clase.id,
-                  nivel: clase.nivel,
-                  diaSemana: clase.diaSemana,
-                  horaInicio: clase.horaInicio,
-                  horaFin: clase.horaFin,
-                  cuposRestantes: Math.max(0, exigir(cupoLibrePorClase.get(clase.id), 'el cupo de una clase del plan')),
-                  conPrioridad: esMesSiguiente && titulares.has(clase.id),
-                })),
-                horario,
-              ),
+        clasesDelPlan: sinOferta
+          ? []
+          : conFilasSinClase(
+              delPlan.map((clase) => ({
+                id: clase.id,
+                nivel: clase.nivel,
+                diaSemana: clase.diaSemana,
+                horaInicio: clase.horaInicio,
+                horaFin: clase.horaFin,
+                cuposRestantes: Math.max(0, exigir(cupoLibrePorClase.get(clase.id), 'el cupo de una clase del plan')),
+                conPrioridad: esMesSiguiente && titulares.has(clase.id),
+              })),
+              horario,
+            ),
       },
     });
   }

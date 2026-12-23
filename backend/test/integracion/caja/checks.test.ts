@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 1 y 4 y «Pruebas protegidas existentes que cambian»; D-39): la app ya no puede registrar la reapertura de un cierre (42501), así que el control del `UPDATE` de la reapertura completa lo hace el dueño
 // (las columnas se quedan con su historia). No se cambió nada más.
+// Actualizada por la 040 (spec 040-cierre-caja, «Pruebas protegidas existentes que cambian», criterio 4 c): 126.49, 126.51 y 99999.99 ya no se pueden contar con monedas y pasan a 126.40, 126.60 y 99999.90; los NaN suman las columnas nuevas y los casos que cambian el efectivo llevan su desglose, para fallar por su propio CHECK.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RolPruebas } from '../../utilidades/base-datos';
@@ -11,6 +12,7 @@ import {
   crearAlumnoDeCaja,
   crearCajaDePrueba,
   crearEscenarioDeCaja,
+  DESGLOSE_CERO,
   enLima,
   type EscenarioCaja,
   filaCajaValida,
@@ -245,12 +247,23 @@ describe('criterio 4: CHECK de las tres tablas', () => {
       },
     );
 
-    it.each(['ingresos_yape', 'ingresos_transferencia', 'esperado_efectivo', 'diferencia'])(
-      'criterio 4 c: %s NaN falla con 23514',
-      async (columna) => {
-        await rechazaPorCheck(cierre({}, { [columna]: 'NaN', observacion: 'NaN de la prueba' }));
-      },
-    );
+    it.each([
+      ['declarado_yape', 'diferencia_yape'],
+      ['declarado_transferencia', 'diferencia_transferencia'],
+    ])('criterio 4 c (040): %s NaN (con su diferencia NaN) falla con 23514', async (columna, diferencia) => {
+      await rechazaPorCheck(cierre({}, { [columna]: 'NaN', [diferencia]: 'NaN', observacion: 'NaN de la prueba' }));
+    });
+
+    it.each([
+      'ingresos_yape',
+      'ingresos_transferencia',
+      'esperado_efectivo',
+      'diferencia',
+      'diferencia_yape',
+      'diferencia_transferencia',
+    ])('criterio 4 c: %s NaN falla con 23514', async (columna) => {
+      await rechazaPorCheck(cierre({}, { [columna]: 'NaN', observacion: 'NaN de la prueba' }));
+    });
 
     it.each([
       ['monto_inicial', { montoInicial: '-1.00' }],
@@ -258,7 +271,7 @@ describe('criterio 4: CHECK de las tres tablas', () => {
       ['ingresos_yape', { ingresosYape: '-1.00' }],
       ['ingresos_transferencia', { ingresosTransferencia: '-1.00' }],
       ['egresos_efectivo', { egresosEfectivo: '-1.00' }],
-      ['monto_declarado', { montoDeclarado: '-1.00' }],
+      ['monto_declarado', { montoDeclarado: '-1.00', desglose: { ...DESGLOSE_CERO } }],
     ] as const)('criterio 4 c: %s negativo (con las cuentas coherentes) falla con 23514', async (_columna, base) => {
       await rechazaPorCheck(cierre(base));
     });
@@ -277,11 +290,11 @@ describe('criterio 4: CHECK de las tres tablas', () => {
     it('criterio 4 c: el esperado no cuenta los ingresos de Yape ni de transferencia (sección 4.3, D-04): sumarlos falla con 23514', async () => {
       await rechazaPorCheck(
         cierre(
-          {},
+          { montoDeclarado: '334.50' },
           {
             esperado_efectivo: '334.50',
-            monto_declarado: '334.50',
             diferencia: '0.00',
+            observacion: null,
           },
         ),
       );
@@ -294,7 +307,7 @@ describe('criterio 4: CHECK de las tres tablas', () => {
       );
     });
 
-    it.each(['126.49', '126.51', '0', '99999.99'])(
+    it.each(['126.40', '126.60', '0', '99999.90'])(
       'criterio 4 c: con monto_declarado %s la diferencia es distinta de 0 y sin observación falla con 23514',
       async (declarado) => {
         await rechazaPorCheck(cierre({ montoDeclarado: declarado }, { observacion: null }));
@@ -303,7 +316,7 @@ describe('criterio 4: CHECK de las tres tablas', () => {
 
     it('criterio 4 c: con diferencia distinta de 0 y con observación, o con diferencia 0 sin ella, se acepta (control)', async () => {
       await expect(
-        insertar(rol, 'cierres_caja', cierre({ montoDeclarado: '126.49' }, { observacion: 'Faltó un céntimo' })),
+        insertar(rol, 'cierres_caja', cierre({ montoDeclarado: '126.40' }, { observacion: 'Faltaron diez céntimos' })),
       ).resolves.toBeDefined();
       await expect(
         insertar(
@@ -369,6 +382,8 @@ describe('criterio 4: CHECK de las tres tablas', () => {
       ['diferencia que no cuadra', { diferencia: '5.00' }],
       ['esperado_efectivo que no cuadra', { esperado_efectivo: '1.00' }],
       ['monto_declarado NaN', { monto_declarado: 'NaN' }],
+      ['declarado_yape NaN', { declarado_yape: 'NaN', diferencia_yape: 'NaN' }],
+      ['declarado_transferencia NaN', { declarado_transferencia: 'NaN', diferencia_transferencia: 'NaN' }],
       ['número 0', { numero: 0 }],
       ['solo reabierto_por', { reabierto_por: 'ADMIN' }],
       ['solo motivo_reapertura', { motivo_reapertura: 'Sin quien reabre' }],

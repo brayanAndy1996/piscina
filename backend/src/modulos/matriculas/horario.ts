@@ -89,7 +89,7 @@ export async function insertarHorarioDeClases(
 
 /**
  * Deja el horario de la matrícula con los días y horas de estas clases (cambio de horario y de nivel con horario, criterios 5 y 13): las filas cuyo día y hora no siguen se borran; las que se
- * conservan solo cambian `nivel` (nunca `agregada_en`, así no pierden ninguna clase del mes); las nuevas entran con `agregada_en` = «ahora».
+ * conservan solo cambian `nivel` (nunca `agregada_en`, así no pierden ninguna clase del mes) y, si de verdad cambia, `nivel_desde` queda en «ahora» (criterio 13 b); las nuevas entran con `agregada_en` = «ahora».
  */
 export async function reemplazarHorarioPorClases(
   tx: TransaccionAcademia,
@@ -105,7 +105,7 @@ export async function reemplazarHorarioPorClases(
                         WHERE c.academia_id = h.academia_id AND c.id = ANY(${ids}::uuid[])
                           AND c.dia_semana = h.dia_semana AND c.hora_inicio = h.hora_inicio)`;
   await tx.cliente.$executeRaw`
-    UPDATE matricula_horarios h SET nivel = c.nivel
+    UPDATE matricula_horarios h SET nivel = c.nivel, nivel_desde = ${ahora}::timestamptz
       FROM clases c
      WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ${matriculaId}::uuid
        AND c.academia_id = h.academia_id AND c.id = ANY(${ids}::uuid[])

@@ -835,6 +835,74 @@ Para probarlo, con `npm run dev` encendido:
    WhatsApp al 987654321**. Con un fijo (por ejemplo `(01) 234 5678`), no hay botón y la página dice «¿Dudas o ya pagaste? Llama a
    la academia al (01) 234 5678.». Al terminar, vuelve a poner los datos que quieras.
 
+## Después de traer la historia 040
+
+La 040 cambia el cierre de caja (D-43, punto 17): quien cierra cuenta el efectivo por monedas y billetes, declara el Yape y la
+transferencia que entraron a su caja, y escribe quién recibe el efectivo. La caja cuadra solo si cuadran los tres métodos.
+Tiene una migración nueva, `20261223051812_cierre_por_metodo`, que agrega a los cierres las columnas del desglose y de los
+tres métodos.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- **Antes de actualizar, cierra la caja abierta que haya, si la hay.** Desde la 040, el efectivo va de diez en diez céntimos. Una
+  caja abierta antes con céntimos sueltos (por ejemplo, un monto inicial de 12.35) sale con una diferencia de céntimos al
+  cerrarla, que hay que explicar en la observación. Cerrarla antes evita ese caso.
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla, que solo agrega
+  lo que falta. Los cierres de ejemplo que ya tenías se completan: su desglose usa los billetes más grandes posibles y «Efectivo
+  recibido por» dice «Sin registro». Si alguno tenía céntimos sueltos, se baja al múltiplo de 0.10 y se le anota «Ajustado al
+  actualizar el sistema».
+- Hace falta `npm ci` aunque no haya paquetes nuevos: `schema.prisma` cambió, y el cliente de Prisma se genera al instalar. No hay
+  variables nuevas en el `.env`, así que `npm run env:completar` no hace falta.
+- Para probarlo, sigue "Probar la caja del día" y "Probar los pagos a entrenadores".
+
+## Después de traer la historia 038a
+
+La 038a es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Cambia cómo se guarda el
+horario del alumno: ya no guarda la clase, sino el día, la hora y el nivel, y la clase con entrenador se busca al leer. Trae las
+horas de 06:00 a 21:00 y quita los domingos de los planes, las clases, las recuperaciones y las clases particulares.
+Tiene una migración nueva, `20261223120000_horario_de_matricula`. Todavía no cambia el cupo (sigue por clase) ni el formulario de
+inscripción: eso llega con la 038b y la 038c.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla. Úsalo en lugar
+  de `npm run db:migrar`, que no corre la semilla.
+- `npm ci` es el paso de siempre después de un `git pull`; la 038a no trae paquetes nuevos. No hay variables nuevas en tu `.env`.
+- Si la migración se detiene con el mensaje «Recrea la base de desarrollo: hay clases, planes o particulares en domingo», la base
+  de desarrollo tiene algo en domingo. Recrea la base con los comandos de **Borrar la base de desarrollo y empezar de cero**
+  (`docker compose down -v`, `docker compose up -d` y `npm run db:preparar`). Se pierden los datos de desarrollo, no el código.
+  Más detalles en «La migración `20261223120000_horario_de_matricula` se detiene», en «Problemas frecuentes».
+
+Para probarla, con `npm run dev` encendido:
+
+1. **Horas y días.** Entra como administrador de `delfines` en **http://localhost:5173/a/delfines/ingresar** (DNI `10000001`) y
+   pulsa **Clases y horarios**. La grilla tiene seis días, de lunes a sábado, y bloques de 1 hora de 06:00 a 21:00. No hay domingo.
+2. **Una clase a las 06:00.** Pulsa **Nueva clase**, elige **Nivel** Básico, marca **Lunes**, elige el **Bloque** de 06:00 a 07:00,
+   un **Entrenador** (por ejemplo, «Fuentes Ibarra, Paula») y **Aforo (alumnos)** `25`, y pulsa **Crear clase**. Debe aparecer
+   «Clase creada: Básico, lunes de 06:00 a 07:00.», y la clase queda en su bloque de la grilla.
+3. **Veces por semana.** En **Planes**, el campo **Veces por semana** acepta de 1 a 6. Con 7, la web dice que debe ser de 1 a 6
+   veces, y no guarda el plan.
+4. **Cierres por horas.** En **Días de cierre**, la **Hora de inicio** va de 06:00 a 20:00 y la **Hora de fin** de 07:00 a 21:00
+   (ver «Probar los días de cierre»).
+5. **«Sin entrenador asignado».** Esta entrega todavía no permite crear desde la web un horario sin clase: las inscripciones siguen
+   eligiendo clases que ya existen. Por eso no hay un paso manual para verlo. Se probará de verdad con la 038b, cuando la
+   inscripción acepte un día y una hora aunque la clase todavía no exista, y la clase se una sola al crearse.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1019,8 +1087,8 @@ probarlos con los datos de ejemplo de `delfines`:
    mayúsculas).». Pulsa **Cancelar**.
 5. Pulsa **Editar** en **Plan de prueba**, quita la marca de **Plan activo** y pulsa **Guardar cambios**. El plan aparece
    como **Inactivo**: no se borra, y puedes volver a activarlo.
-6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: siete días por bloques de 1 hora, de
-   08:00 a 20:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
+6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: seis días, de lunes a sábado, por bloques de 1 hora, de
+   06:00 a 21:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
    Fuentes (dos entrenadores distintos en el mismo bloque); el lunes a las 19:00, una Intermedio con Mario; el miércoles a las
    18:00, una Avanzado con Mario; el viernes a las 18:00, una Básico con Mario; y Básico a las 18:00 con Paula los
    **martes, miércoles y jueves** (estas tres las añadió la historia 005a).
@@ -1043,7 +1111,7 @@ probarlos con los datos de ejemplo de `delfines`:
     la clase aparece con la insignia **Inactiva**, y su bloque queda libre para otra clase del mismo nivel.
 12. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
     un modelo. También sirve reducir la ventana a menos de 768 píxeles de ancho. Verás los días como botones (**Lunes**,
-    **Martes**, **Miércoles**, **Jueves**, **Viernes**, **Sábado** y **Domingo**) y la grilla muestra un solo día; los bloques sin clases dicen
+    **Martes**, **Miércoles**, **Jueves**, **Viernes** y **Sábado**) y la grilla muestra un solo día; los bloques sin clases dicen
     «Sin clases». Al abrir la página aparece el día de hoy según la hora de Lima. Pulsa **Viernes** para ver las clases del
     viernes.
 
@@ -1361,7 +1429,7 @@ por la 030a). Con `npm run dev` encendido:
 2. En el menú del panel, pulsa **Caja** (`/panel/caja`). La página se titula **Tu caja** y muestra la caja de quien entra.
    Lo que ves depende de su estado:
    - **Sin caja abierta:** el formulario **Abrir tu caja**. Escribe el **Monto inicial (S/)**, el efectivo con el que
-     empiezas el día. Puede ser 0.
+     empiezas el día, de diez en diez céntimos. Puede ser 0.
    - **Tu caja de hoy abierta:** el resumen, la lista de movimientos y los botones **Registrar egreso** y **Cerrar caja**.
      El administrador ve además **Registrar ajuste**.
    - **Tu caja de hoy cerrada:** el resultado del cierre (esperado, contado, diferencia y observación) y el botón **Abrir
@@ -1373,10 +1441,13 @@ por la 030a). Con `npm run dev` encendido:
    efectivo: el diálogo muestra el **Efectivo disponible**, y si el monto es mayor, el sistema lo rechaza. Un egreso no se
    edita ni se borra. Si te equivocas, explícalo en la observación del cierre.
 4. Para **cerrar la caja**, pulsa **Cerrar caja**. Antes de contar, el diálogo muestra el **Efectivo esperado en el cajón**
-   y el esperado de Yape y de transferencia, que no suman al efectivo. Escribe el **Efectivo contado (S/)**: la diferencia
-   aparece mientras escribes. Si no cuadra, la **Observación (obligatoria)** es obligatoria (de 3 a 500 caracteres). Pulsa
-   **Cerrar caja** para confirmar. Si entró un movimiento mientras el diálogo estaba abierto, la página lo avisa ("Entró un
-   movimiento nuevo: revisa el conteo.") y vuelve a cargar la caja antes de cerrar.
+   y el esperado de Yape y de transferencia, que no suman al efectivo. Cuenta las **Monedas** y los **Billetes** (cuántas hay
+   de cada valor): el **Efectivo contado** se suma solo. Escribe el **Yape declarado** y la **Transferencia declarada** que
+   entraron a tu caja (si no hubo, `0`) y el **Nombre de quien recibe el efectivo**. Las diferencias aparecen mientras
+   escribes. Si alguna no cuadra, la **Observación (obligatoria)** es obligatoria (de 3 a 500 caracteres). Pulsa **Cerrar caja**
+   para confirmar. Si entró un movimiento mientras el diálogo estaba abierto (también la aprobación de un Yape o una
+   transferencia), la página lo avisa ("Entró un movimiento nuevo: revisa el conteo.") y te muestra el esperado nuevo: revisa
+   tu conteo y pulsa **Cerrar caja** otra vez.
 5. Para **corregir un error de una caja ya cerrada** (solo el administrador): una caja cerrada no se reabre. Con tu caja de
    hoy abierta, pulsa **Registrar ajuste** y elige **Entra dinero** (apareció efectivo que no se había registrado) o **Sale
    dinero** (faltó efectivo o se registró de más). Escribe el **Monto (S/)**, elige la **Caja que corriges** (una caja
@@ -1387,8 +1458,9 @@ por la 030a). Con `npm run dev` encendido:
    caja** (`/panel/cajas`) y pulsa **Cerrar caja**. Cuenta el efectivo como en el paso 4.
 
 Un ejemplo para probar un faltante: abre la caja con **S/ 100.00**, registra un egreso de **S/ 15.50** (por ejemplo,
-"Compra de útiles de limpieza") y cierra con **S/ 80.00** contados. El esperado es S/ 84.50, así que faltan **S/ 4.50**.
-Escribe una observación y confirma: el resultado del cierre queda como **Faltante de S/ 4.50**.
+"Compra de útiles de limpieza") y cierra contando **S/ 80.00** (por ejemplo, 4 billetes de S/ 20), con `0` de Yape y de
+transferencia. El esperado en efectivo es S/ 84.50, así que faltan **S/ 4.50**. Escribe quién recibe el efectivo y una
+observación, y confirma: el resultado del cierre queda como **Faltante**, con la diferencia de **S/ 4.50** en efectivo.
 
 Cada apertura, egreso, cierre y ajuste queda en la auditoría de la academia. La pantalla de auditoría llega en la Fase 3.
 
@@ -2023,7 +2095,7 @@ npm run dev
 
 La academia `tiburones` no tiene clases particulares.
 
-**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el menú del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 08:00 a 19:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
+**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el menú del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 06:00 a 20:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
 
 Pulsa **Guardar y autorizar**: aparece «Clase de … guardada y autorizada: ya aparece en «Por cobrar»». Con **Guardar**, la clase queda **Creada** y se autoriza después desde la pestaña **Todas**, con el botón **Autorizar**. Pulsa **Autorizar** en la tarjeta de Rodrigo para que aparezca en **Por cobrar**.
 
@@ -2099,7 +2171,7 @@ Pulsa **Ver las clases afectadas**. Cada clase muestra su hora, su nivel, su dí
 
 **2. Registrar un cierre.** Desde el menú del panel, pulsa **Días de cierre** y después **Registrar cierre**. En **Fecha**, elige un día futuro, por ejemplo el miércoles 20/01/2027. Con **Todo el día** marcado, el cierre afecta a las dos clases de los miércoles: Avanzado, de 18:00 a 19:00, y Básico, de 18:00 a 19:00. Elige el **Motivo** «Mantenimiento» y pulsa **Guardar cierre**: aparece «Cierre del 20/01/2027 registrado.», y el cierre sale en la lista con «2 clases afectadas».
 
-Para un cierre por horas, quita la marca de **Todo el día** y elige la **Hora de inicio** y la **Hora de fin**, en punto y entre las 08:00 y las 20:00. Por ejemplo, de 08:00 a 12:00 no toca ninguna clase de 18:00, y la lista dice «0 clases afectadas».
+Para un cierre por horas, quita la marca de **Todo el día** y elige la **Hora de inicio** y la **Hora de fin**, en punto (la de inicio entre las 06:00 y las 20:00, y la de fin entre las 07:00 y las 21:00). Por ejemplo, de 08:00 a 12:00 no toca ninguna clase de 18:00, y la lista dice «0 clases afectadas».
 
 Dos errores que puedes provocar a propósito:
 
@@ -2127,7 +2199,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar las recuperaciones
 
-La historia 017b completa los días de cierre (HU-41) con las recuperaciones: cuando la piscina cierra, el administrador asigna cuándo se recupera cada clase afectada, y el alumno y el entrenador lo ven en su panel. Una recuperación es del mismo mes que el cierre, de otro día de la semana que la clase, empieza en punto entre las 08:00 y las 19:00, dura una hora y tiene el mismo entrenador. Si la cambias, la web pide un motivo. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+La historia 017b completa los días de cierre (HU-41) con las recuperaciones: cuando la piscina cierra, el administrador asigna cuándo se recupera cada clase afectada, y el alumno y el entrenador lo ven en su panel. Una recuperación es del mismo mes que el cierre, de otro día de la semana que la clase, empieza en punto entre las 06:00 y las 20:00, nunca en domingo, dura una hora y tiene el mismo entrenador. Si la cambias, la web pide un motivo. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -2287,7 +2359,7 @@ npm run dev
 
 Ahora mira **Caja**: el **Efectivo esperado** baja a S/ 200.00, y la lista de movimientos muestra **Pago a entrenador: Mario Castro Vega (01/2027)** y, en rojo, S/ 300.00.
 
-**5. Cerrar la caja y ver el egreso en el cierre.** En **Caja**, pulsa **Cerrar caja**, escribe `200.00` en **Efectivo contado (S/)** y confirma. Como no hay diferencia, no hace falta observación. Luego, en **Historial de caja** (`/panel/cajas`), abre la **Caja del 07/12/2026** y pulsa **Descargar PDF** en el **Cierre 1**. El detalle y el PDF muestran el egreso **Pago a entrenador: Mario Castro Vega (01/2027)**, y en el PDF la columna de comprobante dice «Sin comprobante».
+**5. Cerrar la caja y ver el egreso en el cierre.** En **Caja**, pulsa **Cerrar caja**, cuenta `200.00` en billetes (por ejemplo, 10 de **S/ 20**), escribe `0` en **Yape declarado** y en **Transferencia declarada**, escribe quién recibe el efectivo y confirma. Como no hay diferencia, no hace falta observación. Luego, en **Historial de caja** (`/panel/cajas`), abre la **Caja del 07/12/2026** y pulsa **Descargar PDF** en el **Cierre 1**. El detalle y el PDF muestran el egreso **Pago a entrenador: Mario Castro Vega (01/2027)**, y en el PDF la columna de comprobante dice «Sin comprobante».
 
 **6. Anular un pago con motivo.** En **Pagos a entrenadores**, en la tarjeta de **Adelanto de enero**, pulsa **Anular**. En **Anular pago**, escribe el **Motivo de la anulación** (de 3 a 200 caracteres), por ejemplo `Monto equivocado de prueba`, y pulsa **Confirmar anulación**. El aviso dice «Pago anulado: S/ 300.00 a Mario Castro Vega (periodo enero 2027).». La tarjeta pasa a **Anulado**, con el monto tachado y la línea «Anulado por …» con el motivo. El diálogo avisa que, como salió de la caja, su egreso se queda en ella. En el historial de caja, el egreso sigue en el cierre. Si el dinero vuelve al cajón, el cierre mostrará un sobrante que se explica en la observación.
 
@@ -2663,6 +2735,14 @@ npm run db:preparar
 ```
 
 **Se pierden los datos de desarrollo**: las academias, los usuarios, las solicitudes y las cajas que hayas creado en tu PC. El código del proyecto no cambia. Si también falla el paso «Migrando la base de pruebas», aplica la misma solución.
+
+### La migración `20261223120000_horario_de_matricula` se detiene
+
+Síntoma: `npm run db:preparar` se detiene en el paso «Migrando la base de desarrollo». Si hay algo en domingo, el mensaje es «Recrea la base de desarrollo: hay clases, planes o particulares en domingo». Si hay dos faltas del mismo alumno a la misma fecha y hora, el mensaje es «Recrea la base de desarrollo: hay dos faltas del mismo alumno en la misma fecha y hora».
+
+Causa: desde la 038a los planes, las clases, las clases particulares y las recuperaciones de cierre no aceptan domingo, y cada falta es única por alumno, fecha y hora. La migración no convierte ni borra esos datos en silencio, para no perderlos sin avisar. Volver a ejecutar `npm run db:preparar` no lo arregla.
+
+Solución: recrea la base de desarrollo con los pasos de [Borrar la base de desarrollo y empezar de cero](#borrar-la-base-de-desarrollo-y-empezar-de-cero) (`docker compose down -v`, `docker compose up -d` y `npm run db:preparar`), en PowerShell, dentro de la carpeta del proyecto. **Se pierden los datos de desarrollo**; el código del proyecto no cambia.
 
 ### `npm ci` falla con sharp, o la API no arranca con «Could not load the "sharp" module»
 

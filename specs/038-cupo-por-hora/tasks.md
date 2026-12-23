@@ -17,8 +17,8 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 037 y la 034b
   y siembra de carga (`backend/carga/`)
 - [x] T9 · frontend · Horas y días en los formularios; «Sin entrenador asignado» donde el id o el entrenador es `null` (criterios 7,
   10, 12, 15)
-- [ ] Ataque adversarial de la 038a (`rondas.md`, máximo 3 rondas), revisor y tester a la vez
-- [ ] documentador · Criterio 15 y cierre
+- [x] Ataque adversarial de la 038a (`rondas.md`, máximo 3 rondas), revisor y tester a la vez
+- [x] documentador · Criterio 15 y cierre
 
 ## 038b · Cupo por hora
 

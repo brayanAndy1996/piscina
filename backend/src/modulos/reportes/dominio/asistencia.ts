@@ -95,7 +95,7 @@ function enOrdenDeGrilla(a: SesionConClase, b: SesionConClase): number {
  * R4 (criterios 15 y 16): las sesiones tal como llegan (ya ordenadas por fecha, hora de la sesión, nivel e id), una fila por clase con sesiones (en el orden de la grilla) y los totales.
  * El porcentaje de una sesión es `asistentes × 100 ÷ aforo`; el de varias, la suma de asistentes × 100 ÷ la suma de aforos (P3); el promedio, asistentes ÷ sesiones.
  * Una sesión sin clase (038a, criterio 12) sale con `clase.id`, `entrenador`, `aforo` y porcentaje nulos, no entra en `porClase` y no suma aforo: cuenta en las cifras y en el promedio de los totales,
- * pero el porcentaje de los totales compara solo las sesiones que tienen aforo (sus asistentes contra su aforo).
+ * pero el porcentaje de los totales compara solo las sesiones que tienen aforo (sus asistentes contra su aforo); con sesiones y ninguna con aforo es `null` (sin sesiones, `"0.0"`).
  */
 export function armarAsistenciaGeneral(
   sesiones: readonly SesionLeida[],
@@ -167,7 +167,10 @@ export function armarAsistenciaGeneral(
       sesiones: sesiones.length,
       ...total,
       promedioPorSesion: promedioDeTexto(total.asistentes, sesiones.length),
-      porcentajeOcupacion: porcentajeDeTexto(asistentesConAforo, sumaDeAforosTotal),
+      porcentajeOcupacion:
+        sesiones.length > 0 && sumaDeAforosTotal === 0
+          ? null
+          : porcentajeDeTexto(asistentesConAforo, sumaDeAforosTotal),
     },
   };
 }
