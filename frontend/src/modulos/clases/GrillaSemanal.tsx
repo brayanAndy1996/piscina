@@ -109,6 +109,7 @@ export function GrillaSemanal({ clases, alElegir, alCrear, ocupacion, alumnos, m
                       <CupoDelBloque hora={horas.get(claveDeHorario({ diaSemana: dia, horaInicio: bloque }))} />
                     ) : null}
                     <CeldaDelBloque
+                      conCupo={horas !== undefined}
                       clases={clases.filter((c) => c.diaSemana === dia && c.horaInicio === bloque)}
                       sinClase={(ocupacion?.sinClase ?? []).filter(
                         (grupo) => grupo.diaSemana === dia && grupo.horaInicio === bloque,
@@ -152,6 +153,7 @@ function CupoDelBloque({ hora }: { hora: OcupacionDeHora | undefined }) {
 }
 
 function CeldaDelBloque({
+  conCupo,
   clases,
   sinClase,
   dia,
@@ -162,6 +164,8 @@ function CeldaDelBloque({
   alumnos,
   mesEnCurso,
 }: {
+  /** El bloque ya dice su cupo o «Cerrada»: un bloque vacío no necesita decir además «Sin clases». */
+  conCupo: boolean;
   clases: readonly Clase[];
   sinClase: readonly HorarioSinClase[];
   dia: DiaSemana;
@@ -173,7 +177,7 @@ function CeldaDelBloque({
   mesEnCurso: string;
 }) {
   if (clases.length === 0 && sinClase.length === 0) {
-    return <span className="block px-1 py-2 text-sm text-pizarra md:hidden">Sin clases</span>;
+    return conCupo ? null : <span className="block px-1 py-2 text-sm text-pizarra md:hidden">Sin clases</span>;
   }
   return (
     <>
