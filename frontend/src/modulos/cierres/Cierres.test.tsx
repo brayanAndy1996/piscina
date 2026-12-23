@@ -379,6 +379,36 @@ describe('el detalle del cierre (criterios 12 y 20)', () => {
     expect(screen.getByText('Ninguna clase particular se cruza con este cierre.')).toBeInTheDocument();
   });
 
+  const HORARIO_SIN_CLASE = {
+    nivel: 'INTERMEDIO',
+    diaSemana: 2,
+    horaInicio: '07:00',
+    horaFin: '08:00',
+    alumnos: [{ id: '5f1d9a3e-1111-4222-8333-944455556666', nombres: 'Diego', apellidos: 'Paz', pagoPendiente: true }],
+  };
+
+  it('muestra los horarios sin entrenador con sus alumnos y avisa que no llevan recuperación hasta que exista su clase (038a)', async () => {
+    servidor({
+      detalle: { cierre: cierre(), clases: [], clasesParticulares: [], horariosSinClase: [HORARIO_SIN_CLASE] },
+    });
+    mostrar(`/panel/cierres/${ID_CIERRE}`);
+    const seccion = within(await screen.findByRole('region', { name: 'Horarios sin entrenador asignado' }));
+    expect(seccion.getByText(/07:00 a 08:00/)).toHaveTextContent('07:00 a 08:00 · Intermedio · Martes');
+    expect(seccion.getByText('Sin entrenador asignado')).toBeInTheDocument();
+    expect(seccion.getByText('Diego Paz')).toBeInTheDocument();
+    expect(seccion.getByText('Pago por verificar')).toBeInTheDocument();
+    expect(seccion.getByText(/no llevan recuperación hasta que exista su clase/)).toBeInTheDocument();
+    expect(seccion.queryByRole('button', { name: /recuperación/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Este cierre no afecta a ninguna clase con entrenador.')).toBeInTheDocument();
+  });
+
+  it('sin horarios sin entrenador, la sección no aparece', async () => {
+    servidor({ detalle: { cierre: cierre(), clases: [CLASE], clasesParticulares: [], horariosSinClase: [] } });
+    mostrar(`/panel/cierres/${ID_CIERRE}`);
+    await screen.findByRole('region', { name: 'Clases afectadas' });
+    expect(screen.queryByRole('region', { name: 'Horarios sin entrenador asignado' })).not.toBeInTheDocument();
+  });
+
   it('un cierre anulado muestra su anulación, no ofrece anular y no lista alumnos', async () => {
     servidor({
       detalle: {
