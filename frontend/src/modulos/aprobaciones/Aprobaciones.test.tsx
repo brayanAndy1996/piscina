@@ -140,7 +140,8 @@ describe('«Aprobaciones» (041a, criterio 33)', () => {
         .map((c) => c.textContent),
     ).toEqual(['Dato', 'Se va a confirmar', 'Hoy ve la familia']);
     const filas = within(tabla).getAllByRole('row').slice(1);
-    expect(filas).toHaveLength(9);
+    // Ocho filas; las observaciones van aparte, a todo el ancho.
+    expect(filas).toHaveLength(8);
     const celdas = (nombre: string) =>
       within(within(tabla).getByRole('row', { name: new RegExp(`^${nombre}`) }))
         .getAllByRole('cell')
@@ -148,7 +149,8 @@ describe('«Aprobaciones» (041a, criterio 33)', () => {
     expect(celdas('Crol')).toEqual(['Intermediocambia', 'Básico']);
     expect(celdas('Tiempo en 25 m')).toEqual(['Sin evaluarcambia', '20,00 s']);
     expect(celdas('Espalda')).toEqual(['Sin evaluar', 'Sin evaluar']);
-    expect(celdas('Observaciones')).toEqual(['Ahora.cambia', 'Antes.']);
+    expect(evaluacion).toHaveTextContent('Observaciones que se van a confirmarcambiaAhora.');
+    expect(evaluacion).toHaveTextContent('Observaciones que hoy ve la familiaAntes.');
   });
 
   it('una evaluación sin confirmada no muestra la columna de la familia', async () => {

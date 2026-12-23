@@ -20,16 +20,16 @@ function Propuesta({ propuesta }: { propuesta: MiPropuesta }) {
   return (
     <li className="space-y-2 rounded-control border border-separador bg-suave p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 font-semibold break-words text-noche">
-          {NOMBRE_TIPO[propuesta.tipo]} ·{' '}
+        <div className="min-w-0">
+          <p className="font-semibold text-noche">{NOMBRE_TIPO[propuesta.tipo]}</p>
           <Link
             to={`/panel/mis-alumnos/${encodeURIComponent(propuesta.alumno.id)}`}
             state={DESDE_MIS_ALUMNOS}
-            className={ESTILO_ENLACE}
+            className={`${ESTILO_ENLACE} break-words`}
           >
             {nombre}
           </Link>
-        </p>
+        </div>
         <EstadoDePropuesta estado={propuesta.estado} motivo={propuesta.motivoRechazo} />
       </div>
       <p className="text-sm text-pizarra">

@@ -122,7 +122,8 @@ function ContenidoAprobaciones() {
         clases de este mes no cambian.
       </p>
 
-      <div role="group" aria-label="Filtrar por tipo" className={ESTILO_SEGMENTADO}>
+      {/* En el celular los filtros bajan de línea: ninguno queda fuera de la vista. */}
+      <div role="group" aria-label="Filtrar por tipo" className={`${ESTILO_SEGMENTADO} flex-wrap`}>
         {[null, ...TIPOS_DE_APROBACION].map((opcion) => {
           const cantidad = opcion === null ? total : (bandeja?.totales[opcion] ?? null);
           return (

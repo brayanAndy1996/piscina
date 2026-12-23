@@ -234,11 +234,11 @@ describe('«Mis propuestas» (041a, criterios 29 y 32)', () => {
     mostrar('/panel/mis-alumnos');
     const lista = await screen.findByRole('list', { name: 'Mis propuestas' });
     const [evaluacion, comentarioRechazado, nivel] = Array.from(lista.children) as HTMLElement[];
-    expect(evaluacion).toHaveTextContent('Evaluación · Mario Rojas Díaz');
+    expect(evaluacion).toHaveTextContent('EvaluaciónMario Rojas Díaz');
     expect(evaluacion).toHaveTextContent('Pendiente');
-    expect(comentarioRechazado).toHaveTextContent('Comentario · Mario Rojas Díaz');
+    expect(comentarioRechazado).toHaveTextContent('ComentarioMario Rojas Díaz');
     expect(comentarioRechazado).toHaveTextContent('Rechazada: Sin nombres de otros niños.');
-    expect(nivel).toHaveTextContent('Cambio de nivel · Mario Rojas Díaz');
+    expect(nivel).toHaveTextContent('Cambio de nivelMario Rojas Díaz');
     expect(within(evaluacion!).getByRole('link', { name: 'Mario Rojas Díaz' })).toHaveAttribute(
       'href',
       `/panel/mis-alumnos/${ID_X2}`,
