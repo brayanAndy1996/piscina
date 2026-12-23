@@ -230,15 +230,15 @@ export async function leerMatriculasDelMes(
             OR (estado = 'RESERVADA'::estado_matricula AND (reserva_vence_en IS NULL OR reserva_vence_en > ${ahora}::timestamptz)))`;
 }
 
-/** Los ids de las clases (activas o no) de unas matrículas: las que la oferta no repite. */
+/** Los ids de las clases unidas al horario de unas matrículas: las que la oferta no repite. */
 export async function leerIdsDeClasesDeLasMatriculas(
   tx: TransaccionAcademia,
   matriculaIds: readonly string[],
 ): Promise<Set<string>> {
   if (matriculaIds.length === 0) return new Set();
   const filas = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
-    SELECT DISTINCT clase_id::text AS clase_id FROM matricula_clases
-     WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ANY(${matriculaIds}::uuid[])`;
+    SELECT DISTINCT clase_id::text AS clase_id FROM horarios_con_clase
+     WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ANY(${matriculaIds}::uuid[]) AND clase_id IS NOT NULL`;
   return new Set(filas.map((fila) => fila.clase_id));
 }
 
@@ -249,8 +249,8 @@ export async function leerIdsDeClasesDeLasMatriculas(
 const ORDEN_DEL_TIPO: Record<SesionDelAlumno['tipo'], number> = { NORMAL: 0, RECUPERACION: 1, AGENDADA: 2 };
 
 /**
- * La primera sesión (por hora de inicio y, a igual hora, `NORMAL` → `RECUPERACION` → `AGENDADA`) que el alumno ya tiene el día `dia`: una clase normal de sus matrículas del mes que cubren el día (`diaIso` de la
- * semana), la recuperación de un cierre vigente de ese día de una de esas clases, o otra agendada `AGENDADA`. `null` si no tiene ninguna.
+ * La primera sesión (por hora de inicio y, a igual hora, `NORMAL` → `RECUPERACION` → `AGENDADA`) que el alumno ya tiene el día `dia`: un día y una hora del horario de sus matrículas del mes que cubren el día (`diaIso` de la
+ * semana), con clase o sin ella (038a), la recuperación de un cierre vigente de ese día de una de esas clases, o otra agendada `AGENDADA`. `null` si no tiene ninguna.
  */
 export async function leerPrimeraSesionDelDia(
   tx: TransaccionAcademia,
@@ -265,17 +265,15 @@ export async function leerPrimeraSesionDelDia(
   const sesiones: SesionDelAlumno[] = [];
   if (delDia.length > 0) {
     const normales = await tx.cliente.$queryRaw<{ hora_inicio: string; hora_fin: string }[]>`
-      SELECT to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin
-        FROM matricula_clases mc
-        JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-       WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.matricula_id = ANY(${delDia}::uuid[]) AND c.activo AND c.dia_semana = ${datos.diaIso}::int`;
+      SELECT to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(h.hora_fin, 'HH24:MI') AS hora_fin
+        FROM horarios_con_clase h
+       WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ANY(${delDia}::uuid[]) AND h.dia_semana = ${datos.diaIso}::int`;
     for (const fila of normales)
       sesiones.push({ tipo: 'NORMAL', horaInicio: fila.hora_inicio, horaFin: fila.hora_fin });
     const recuperaciones = await tx.cliente.$queryRaw<{ hora_inicio: string; hora_fin: string }[]>`
       SELECT to_char(r.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(r.hora_fin, 'HH24:MI') AS hora_fin
-        FROM matricula_clases mc
-        JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id AND c.activo
-        JOIN recuperaciones_cierre r ON r.academia_id = c.academia_id AND r.clase_id = c.id AND r.fecha = ${datos.dia}::date AND r.vigente
+        FROM horarios_con_clase mc
+        JOIN recuperaciones_cierre r ON r.academia_id = mc.academia_id AND r.clase_id = mc.clase_id AND r.fecha = ${datos.dia}::date AND r.vigente
         JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
        WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.matricula_id = ANY(${delDia}::uuid[])`;
     for (const fila of recuperaciones)

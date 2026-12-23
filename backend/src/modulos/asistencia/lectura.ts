@@ -29,22 +29,27 @@ export interface FilaDeMatricula {
   creado_en: Date;
 }
 
+/** Una clase o, en una sesión de un horario sin clase con entrenador (038a, P4), su día, hora y nivel, con `id` nulo. */
 export interface FilaDeClase {
-  id: string;
+  id: string | null;
   nivel: NivelNatacion;
   dia_semana: number;
   hora_inicio: string;
   hora_fin: string;
-  /** Cuándo entró la clase a la matrícula con un cambio de horario (010c); nula si estuvo desde el principio. Solo la trae `leerClasesDelDia`. */
+  /** Cuándo entró el día y la hora a la matrícula con un cambio de horario (010c); nulo si estuvo desde el principio. Solo lo trae `leerClasesDelDia`. */
   agregada_en?: Date | null;
 }
 
 export interface FilaDeAsistencia {
   id: string;
   alumno_id: string;
-  /** Nulos en la asistencia de una clase particular (016b): una asistencia de clase grupal siempre los tiene. */
+  /** Nulos en la asistencia de una clase particular (016b). Una asistencia de grupo siempre tiene matrícula, nivel y hora; la clase es nula si el horario no tenía entrenador (038a). */
   matricula_id: string | null;
   clase_id: string | null;
+  nivel: NivelNatacion | null;
+  /** `HH:MM`: el inicio de la sesión registrada, y su fin (una hora después). */
+  hora_inicio: string | null;
+  hora_fin: string | null;
   fecha: string;
   llegada_en: Date;
   estado_llegada: 'PUNTUAL' | 'TARDE';
@@ -219,6 +224,7 @@ export function cubreElDia(matricula: FilaDeMatricula, hoy: string): boolean {
 export async function leerAsistenciaPorClave(tx: TransaccionAcademia, clave: string): Promise<FilaDeAsistencia | null> {
   const filas = await tx.cliente.$queryRaw<FilaDeAsistencia[]>`
     SELECT id::text AS id, alumno_id::text AS alumno_id, matricula_id::text AS matricula_id, clase_id::text AS clase_id,
+           nivel::text AS nivel, to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_inicio + INTERVAL '1 hour', 'HH24:MI') AS hora_fin,
            to_char(fecha, 'YYYY-MM-DD') AS fecha, llegada_en, estado_llegada::text AS estado_llegada, metodo::text AS metodo,
            registro_posterior, tipo::text AS tipo
       FROM asistencias
@@ -237,6 +243,7 @@ export async function leerAsistenciasDelDia(
 ): Promise<FilaDeAsistencia[]> {
   return tx.cliente.$queryRaw<FilaDeAsistencia[]>`
     SELECT id::text AS id, alumno_id::text AS alumno_id, matricula_id::text AS matricula_id, clase_id::text AS clase_id,
+           nivel::text AS nivel, to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_inicio + INTERVAL '1 hour', 'HH24:MI') AS hora_fin,
            to_char(fecha, 'YYYY-MM-DD') AS fecha, llegada_en, estado_llegada::text AS estado_llegada, metodo::text AS metodo,
            registro_posterior, tipo::text AS tipo
       FROM asistencias
@@ -257,20 +264,18 @@ export async function hayPagoEnVerificacion(tx: TransaccionAcademia, alumnoId: s
   return filas.length > 0;
 }
 
-/** Las clases activas de la matrícula que caen en `diaIso` (por la regla DR-4 de 005, como mucho una), de la más temprana a la más tarde. */
+/** Las filas del horario de la matrícula que caen en `diaIso` (por la regla DR-4 de 005, como mucho una), con su clase o sin ella (`id` nulo), de la más temprana a la más tarde. */
 export async function leerClasesDelDia(
   tx: TransaccionAcademia,
   matriculaId: string,
   diaIso: number,
 ): Promise<FilaDeClase[]> {
   return tx.cliente.$queryRaw<FilaDeClase[]>`
-    SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
-           to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin, mc.agregada_en
-      FROM matricula_clases mc
-      JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-     WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.matricula_id = ${matriculaId}::uuid
-       AND c.activo AND c.dia_semana = ${diaIso}::int
-     ORDER BY c.hora_inicio, c.id`;
+    SELECT h.clase_id::text AS id, h.nivel::text AS nivel, h.dia_semana::int AS dia_semana,
+           to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(h.hora_fin, 'HH24:MI') AS hora_fin, h.agregada_en
+      FROM horarios_con_clase h
+     WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ${matriculaId}::uuid AND h.dia_semana = ${diaIso}::int
+     ORDER BY h.hora_inicio`;
 }
 
 /**
@@ -352,16 +357,16 @@ async function leerSesionesDeLaMatricula(
     (FilaDeClase & { fecha_cerrada: string; clase_hora_inicio: string; clase_hora_fin: string })[]
   >`
     SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
-           to_char(r.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(r.hora_fin, 'HH24:MI') AS hora_fin, mc.agregada_en,
+           to_char(r.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(r.hora_fin, 'HH24:MI') AS hora_fin, h.agregada_en,
            to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada, to_char(c.hora_inicio, 'HH24:MI') AS clase_hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS clase_hora_fin
       FROM matriculas m
-      JOIN matricula_clases mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
-      JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id AND c.activo
+      JOIN horarios_con_clase h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
+      JOIN clases c ON c.academia_id = h.academia_id AND c.id = h.clase_id
       JOIN recuperaciones_cierre r ON r.academia_id = c.academia_id AND r.clase_id = c.id AND r.fecha = ${dia}::date AND r.vigente
       JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
      WHERE m.academia_id = ${tx.academiaId}::uuid AND m.id = ${matriculaId}::uuid
        AND ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
-       AND (mc.agregada_en IS NULL OR ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > mc.agregada_en)
+       AND (h.agregada_en IS NULL OR ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > h.agregada_en)
      ORDER BY r.hora_inicio, z.fecha, c.id`;
   return [
     ...normales.map((clase) => {
@@ -444,7 +449,7 @@ export async function bloquearClasesDeLaMatricula(
     SELECT 1 AS bloqueada
       FROM clases
      WHERE academia_id = ${tx.academiaId}::uuid
-       AND (id IN (SELECT clase_id FROM matricula_clases WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid)
+       AND (id IN (SELECT clase_id FROM horarios_con_clase WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid)
             OR id = ANY(${claseIdsDeAgendadas}::uuid[]))
      ORDER BY id
        FOR KEY SHARE`;

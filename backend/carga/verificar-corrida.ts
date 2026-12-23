@@ -239,7 +239,7 @@ export async function verificarCorrida(opciones: {
         const excedidas = await tx.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM (
             SELECT mc.clase_id, m.anio, m.mes
-              FROM matricula_clases mc
+              FROM horarios_con_clase mc
               JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
               JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
              WHERE m.estado IN ('VIGENTE'::estado_matricula, 'RESERVADA'::estado_matricula, 'FINALIZADA'::estado_matricula)

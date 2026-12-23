@@ -168,7 +168,7 @@ export async function verificarAislamiento(opciones: {
         (tx) =>
           tx.$queryRaw<{ clase: string; anio: number; mes: number; ocupados: number; aforo: number }[]>`
           SELECT mc.clase_id::text AS clase, m.anio::int AS anio, m.mes::int AS mes, count(*)::int AS ocupados, c.aforo::int AS aforo
-            FROM matricula_clases mc
+            FROM horarios_con_clase mc
             JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
             JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
            WHERE m.estado IN ('VIGENTE'::estado_matricula, 'RESERVADA'::estado_matricula, 'FINALIZADA'::estado_matricula)

@@ -314,9 +314,10 @@ export class AutorizacionService {
     // 9. Registrar: la fila, el descuento, la falta cubierta y la auditoría, en la misma transacción.
     const metodo = identidad.tipo === 'QR' ? 'QR' : 'MANUAL';
     const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
-      INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
+      INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, estado_llegada,
                                registrado_por, registro_posterior, motivo, clave_idempotencia, tipo)
-      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matricula.id}::uuid, ${clase.id}::uuid, ${hoy}::date, ${ahora}::timestamptz,
+      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matricula.id}::uuid, ${clase.id}::uuid, ${clase.nivel}::nivel_natacion, ${clase.horaInicio}::time(0),
+              ${hoy}::date, ${ahora}::timestamptz,
               ${ahora}::timestamptz, ${metodo}::metodo_asistencia, ${decision.estadoLlegada}::estado_llegada, ${actor.id}::uuid,
               false, NULL, ${clave}::uuid, 'FUERA_HORARIO'::tipo_asistencia)
       RETURNING id::text AS id`;

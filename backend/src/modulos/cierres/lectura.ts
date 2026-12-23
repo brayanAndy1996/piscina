@@ -5,6 +5,7 @@ import type {
   CierreDelEntrenador,
   ClaseAfectada,
   ClaseParticularAfectada,
+  HorarioSinClaseAfectado,
   Recuperacion,
 } from '@aquagestion/contratos';
 import { sql, type TransaccionAcademia } from '../../infraestructura/prisma';
@@ -228,8 +229,9 @@ function aRecuperacion(fila: {
 }
 
 /**
- * Los alumnos afectados por la ocurrencia cerrada de las clases `claseIds` el día `fecha` (criterio 12, DT-3, DT-23): con la clase en `matricula_clases` de su matrícula del mes de la fecha `VIGENTE`, o
- * `RESERVADA` que sigue ocupando cupo (con el pago pendiente), si la ocurrencia está incluida en su mensualidad (posterior a la creación de la matrícula y a la entrada de la clase), por apellidos,
+ * Los alumnos afectados por la ocurrencia cerrada de las clases `claseIds` el día `fecha` (criterio 12, DT-3, DT-23): con un día y una hora de su horario unidos a la clase (vista `horarios_con_clase`, 038a)
+ * en su matrícula del mes de la fecha `VIGENTE`, o `RESERVADA` que sigue ocupando cupo (con el pago pendiente), si la ocurrencia está incluida en su mensualidad (posterior a la creación de la matrícula y a la
+ * entrada de la hora), por apellidos,
  * nombres e id. Se calcula al leer, con `ahora` para decidir qué reserva sigue ocupando cupo. Una lectura: no bloquea.
  */
 export async function leerAlumnosAfectados(
@@ -243,17 +245,75 @@ export async function leerAlumnosAfectados(
   return tx.cliente.$queryRaw<AlumnoAfectado[]>`
     SELECT DISTINCT mc.clase_id::text AS clase_id, a.id::text AS id, a.nombres, a.apellidos, (m.estado = 'RESERVADA'::estado_matricula) AS pago_pendiente,
            m.id::text AS matricula_id, a.id AS orden_id
-      FROM matricula_clases mc
+      FROM horarios_con_clase mc
       JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
       JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-      JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
      WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.clase_id = ANY(${[...claseIds]}::uuid[])
        AND m.anio = EXTRACT(YEAR FROM ${fecha}::date)::int AND m.mes = EXTRACT(MONTH FROM ${fecha}::date)::int
        AND (m.estado = 'VIGENTE'::estado_matricula
             OR (m.estado = 'RESERVADA'::estado_matricula AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))
-       AND ((${fecha}::date + c.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
-       AND (mc.agregada_en IS NULL OR ((${fecha}::date + c.hora_inicio) AT TIME ZONE 'America/Lima') > mc.agregada_en)
+       AND ((${fecha}::date + mc.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
+       AND (mc.agregada_en IS NULL OR ((${fecha}::date + mc.hora_inicio) AT TIME ZONE 'America/Lima') > mc.agregada_en)
      ORDER BY a.apellidos, a.nombres, a.id`;
+}
+
+/**
+ * Los horarios sin clase con entrenador afectados por un cierre vigente (038a, criterio 10), agrupados por nivel, día y hora (por hora y nivel), con sus alumnos: las mismas condiciones de
+ * `leerAlumnosAfectados` (matrícula del mes de la fecha que ocupa cupo y ocurrencia incluida en su mensualidad) para las filas del día de la fecha que se cruzan con el cierre y no tienen clase.
+ */
+export async function leerHorariosSinClaseAfectados(
+  tx: TransaccionAcademia,
+  cierre: Cierre,
+  ahora: Date,
+): Promise<HorarioSinClaseAfectado[]> {
+  const filas = await tx.cliente.$queryRaw<
+    {
+      nivel: HorarioSinClaseAfectado['nivel'];
+      dia_semana: number;
+      hora_inicio: string;
+      hora_fin: string;
+      id: string;
+      nombres: string;
+      apellidos: string;
+      pago_pendiente: boolean;
+    }[]
+  >`
+    SELECT h.nivel::text AS nivel, h.dia_semana::int AS dia_semana, to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(h.hora_fin, 'HH24:MI') AS hora_fin,
+           a.id::text AS id, a.nombres, a.apellidos, (m.estado = 'RESERVADA'::estado_matricula) AS pago_pendiente
+      FROM horarios_con_clase h
+      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+      JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
+     WHERE h.academia_id = ${tx.academiaId}::uuid AND h.clase_id IS NULL AND h.dia_semana = EXTRACT(ISODOW FROM ${cierre.fecha}::date)::int
+       AND (${cierre.todoElDia}::boolean
+            OR (${cierre.horaInicio}::time < h.hora_fin AND h.hora_inicio < ${cierre.horaFin}::time))
+       AND m.anio = EXTRACT(YEAR FROM ${cierre.fecha}::date)::int AND m.mes = EXTRACT(MONTH FROM ${cierre.fecha}::date)::int
+       AND (m.estado = 'VIGENTE'::estado_matricula
+            OR (m.estado = 'RESERVADA'::estado_matricula AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)))
+       AND ((${cierre.fecha}::date + h.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
+       AND (h.agregada_en IS NULL OR ((${cierre.fecha}::date + h.hora_inicio) AT TIME ZONE 'America/Lima') > h.agregada_en)
+     ORDER BY h.hora_inicio, h.nivel, a.apellidos, a.nombres, a.id`;
+  const grupos = new Map<string, HorarioSinClaseAfectado>();
+  for (const fila of filas) {
+    const llave = `${fila.nivel}|${fila.hora_inicio}`;
+    let grupo = grupos.get(llave);
+    if (!grupo) {
+      grupo = {
+        nivel: fila.nivel,
+        diaSemana: fila.dia_semana as HorarioSinClaseAfectado['diaSemana'],
+        horaInicio: fila.hora_inicio,
+        horaFin: fila.hora_fin,
+        alumnos: [],
+      };
+      grupos.set(llave, grupo);
+    }
+    grupo.alumnos.push({
+      id: fila.id,
+      nombres: fila.nombres,
+      apellidos: fila.apellidos,
+      pagoPendiente: fila.pago_pendiente,
+    });
+  }
+  return [...grupos.values()];
 }
 
 /**
@@ -539,13 +599,12 @@ export async function leerAlumnosConClaseEseDia(
   if (afectados.length === 0) return [];
   const conClase = await tx.cliente.$queryRaw<{ matricula_id: string }[]>`
     SELECT mc.matricula_id::text AS matricula_id
-      FROM matricula_clases mc
-      JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
+      FROM horarios_con_clase mc
      WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.matricula_id = ANY(${afectados.map((alumno) => alumno.matricula_id)}::uuid[])
-       AND mc.clase_id <> ${claseId}::uuid AND c.activo AND c.dia_semana = EXTRACT(ISODOW FROM ${fechaDeLaRecuperacion}::date)::int
+       AND mc.clase_id IS DISTINCT FROM ${claseId}::uuid AND mc.dia_semana = EXTRACT(ISODOW FROM ${fechaDeLaRecuperacion}::date)::int
     UNION
     SELECT mc.matricula_id::text AS matricula_id
-      FROM matricula_clases mc
+      FROM horarios_con_clase mc
       JOIN recuperaciones_cierre r ON r.academia_id = mc.academia_id AND r.clase_id = mc.clase_id
       JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id
      WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.matricula_id = ANY(${afectados.map((alumno) => alumno.matricula_id)}::uuid[])
@@ -578,7 +637,7 @@ interface FilaDeCierreDelAlumno {
 }
 
 /**
- * Las ocurrencias cerradas que ve el alumno de la sesión (criterio 36, HU-41, D-14): de cada cierre vigente con `fecha` desde `desde` (el primer día del mes en curso), las clases de sus matrículas
+ * Las ocurrencias cerradas que ve el alumno de la sesión (criterio 36, HU-41, D-14): de cada cierre vigente con `fecha` desde `desde` (el primer día del mes en curso), los días y horas (con clase o sin ella, 038a) de sus matrículas
  * `VIGENTE` del mes en curso o del siguiente (`anio`/`mes` por número de mes: `mesEnCurso` y `mesSiguiente` son `anio * 12 + mes`) cuya ocurrencia cerrada está incluida en su mensualidad (posterior a la
  * creación de la matrícula y a la entrada de la clase), con su recuperación o `null`. Por fecha y hora de la clase. Sin ids.
  */
@@ -589,24 +648,23 @@ export async function leerCierresDelAlumno(
 ): Promise<CierreDelAlumno[]> {
   const filas = await tx.cliente.$queryRaw<FilaDeCierreDelAlumno[]>`
     SELECT to_char(z.fecha, 'YYYY-MM-DD') AS fecha, z.todo_el_dia, to_char(z.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(z.hora_fin, 'HH24:MI') AS hora_fin,
-           z.motivo::text AS motivo, z.detalle, c.dia_semana::int AS dia_semana, to_char(c.hora_inicio, 'HH24:MI') AS clase_hora_inicio,
-           to_char(c.hora_fin, 'HH24:MI') AS clase_hora_fin, c.nivel::text AS nivel,
+           z.motivo::text AS motivo, z.detalle, h.dia_semana::int AS dia_semana, to_char(h.hora_inicio, 'HH24:MI') AS clase_hora_inicio,
+           to_char(h.hora_fin, 'HH24:MI') AS clase_hora_fin, h.nivel::text AS nivel,
            to_char(r.fecha, 'YYYY-MM-DD') AS recuperacion_fecha, to_char(r.hora_inicio, 'HH24:MI') AS recuperacion_hora_inicio,
            to_char(r.hora_fin, 'HH24:MI') AS recuperacion_hora_fin
       FROM matriculas m
-      JOIN matricula_clases mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
-      JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id AND c.activo
+      JOIN horarios_con_clase h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
       JOIN cierres z
         ON z.academia_id = m.academia_id AND z.estado = 'VIGENTE'::estado_cierre AND z.fecha >= ${rango.desde}::date
        AND EXTRACT(YEAR FROM z.fecha)::int = m.anio AND EXTRACT(MONTH FROM z.fecha)::int = m.mes
-       AND EXTRACT(ISODOW FROM z.fecha)::int = c.dia_semana
-       AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin))
-      LEFT JOIN recuperaciones_cierre r ON r.academia_id = z.academia_id AND r.cierre_id = z.id AND r.clase_id = c.id
+       AND EXTRACT(ISODOW FROM z.fecha)::int = h.dia_semana
+       AND (z.todo_el_dia OR (z.hora_inicio < h.hora_fin AND h.hora_inicio < z.hora_fin))
+      LEFT JOIN recuperaciones_cierre r ON r.academia_id = z.academia_id AND r.cierre_id = z.id AND r.clase_id = h.clase_id
      WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumnoId}::uuid AND m.estado = 'VIGENTE'::estado_matricula
        AND (m.anio * 12 + m.mes) BETWEEN ${rango.mesEnCurso}::int AND ${rango.mesEnCurso + 1}::int
-       AND ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
-       AND (mc.agregada_en IS NULL OR ((z.fecha + c.hora_inicio) AT TIME ZONE 'America/Lima') > mc.agregada_en)
-     ORDER BY z.fecha, c.hora_inicio, c.id`;
+       AND ((z.fecha + h.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
+       AND (h.agregada_en IS NULL OR ((z.fecha + h.hora_inicio) AT TIME ZONE 'America/Lima') > h.agregada_en)
+     ORDER BY z.fecha, h.hora_inicio, h.clase_id`;
   return filas.map((fila) => ({
     fecha: fila.fecha,
     todoElDia: fila.todo_el_dia,
@@ -663,7 +721,7 @@ export async function leerCierresDelEntrenador(
            to_char(z.hora_fin, 'HH24:MI') AS hora_fin, z.motivo::text AS motivo, z.detalle, c.dia_semana::int AS dia_semana,
            to_char(c.hora_inicio, 'HH24:MI') AS clase_hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS clase_hora_fin, c.nivel::text AS nivel,
            (SELECT count(DISTINCT m.alumno_id)::int
-              FROM matricula_clases mc
+              FROM horarios_con_clase mc
               JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
              WHERE mc.academia_id = c.academia_id AND mc.clase_id = c.id
                AND m.anio = EXTRACT(YEAR FROM z.fecha)::int AND m.mes = EXTRACT(MONTH FROM z.fecha)::int

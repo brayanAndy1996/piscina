@@ -245,6 +245,7 @@ const RECUPERACIONES_DE_EJEMPLO = [
  * de 2 clases hasta el último día del mes siguiente (DR-2; ataque ronda 1 de la 018b, F2: así siempre queda un día hábil para su agendada de ejemplo, también el último día del mes), autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
  * pisa lo que el administrador haya hecho (anular la habilitación, por ejemplo), y no deja auditoría. `tiburones` queda sin habilitaciones.
  */
+const HORA_SIN_ENTRENADOR_DE_EJEMPLO = '08:00';
 const RECUPERABLE_DE_EJEMPLO = {
   dni: '20000004',
   nombres: 'Camila Sofía',
@@ -1112,11 +1113,18 @@ async function sembrar(): Promise<number> {
               VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, NULL, ${mesAnteriorDeLaMatricula.anio}::smallint,
                       ${mesAnteriorDeLaMatricula.mes}::smallint, ${`${textoMesAnterior}-01`}::date, ${finMesAnterior}::date, ${totalesDelOrigen}::smallint,
                       ${usadasDelOrigen}::smallint, false, ${plan.precio}::numeric(10,2), ${plan.clases_por_mes}::smallint, ${plan.precio}::numeric(10,2),
-                      'FINALIZADA'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
+                      'VIGENTE'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
               RETURNING id::text AS id`;
             const matricula = matriculas[0];
             if (!matricula)
               throw new Error('No se pudo crear la matrícula de origen de la clase recuperable de ejemplo.');
+            // Su horario es el del alumno sin entrenador de ejemplo (spec 038a, P4): días a una hora sin clase. Se escribe con la matrícula abierta y después se finaliza.
+            await tx.$executeRaw`
+              INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+              SELECT ${delfinesId}::uuid, ${matricula.id}::uuid, dia, ${HORA_SIN_ENTRENADOR_DE_EJEMPLO}::time(0), 'BASICO'::nivel_natacion
+                FROM unnest(${CLASES_DE_LOS_CLIENTES.map((clase) => clase.dia)}::smallint[]) AS dia`;
+            await tx.$executeRaw`
+              UPDATE matriculas SET estado = 'FINALIZADA'::estado_matricula WHERE academia_id = ${delfinesId}::uuid AND id = ${matricula.id}::uuid`;
             await tx.$executeRaw`
               INSERT INTO clases_recuperables (id, academia_id, alumno_id, matricula_origen_id, cantidad, usadas, fecha_limite, motivo, estado, autorizado_por, autorizado_en,
                                                clave_idempotencia, actualizado_en)

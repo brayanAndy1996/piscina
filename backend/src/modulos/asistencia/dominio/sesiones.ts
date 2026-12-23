@@ -11,7 +11,8 @@ import { dentroDeLaVentana, ventanaDeLaClase } from './ventana';
 
 /** Lo que estas funciones saben de una sesión. */
 export interface SesionParaElegir {
-  readonly id: string;
+  /** La clase, o `null` en la sesión de un horario sin clase con entrenador (038a). */
+  readonly id: string | null;
   readonly tipo: 'NORMAL' | 'RECUPERACION' | 'AGENDADA';
   /** `HH:MM`: el inicio de la sesión (el de la recuperación, no el de su clase). */
   readonly hora_inicio: string;

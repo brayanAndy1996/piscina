@@ -38,8 +38,8 @@ interface FilaDeClaseEnCurso {
 }
 
 /**
- * Las clases activas y vigentes en el mes de hoy (031a, criterio 9) de la academia con `dia_semana` de hoy cuya ventana `[inicio, fin)` contiene «ahora» y cuya ocurrencia de hoy no está cerrada (con los `cierres` vigentes de hoy), menos las de la matrícula del
- * día del alumno (criterio 20). Ordenadas por hora de inicio, nivel e id. La ventana se compara en TypeScript con `ventanaDeLaClase` (Lima), no con la hora de la base.
+ * Las clases activas y vigentes en el mes de hoy (031a, criterio 9) de la academia con `dia_semana` de hoy cuya ventana `[inicio, fin)` contiene «ahora» y cuya ocurrencia de hoy no está cerrada (con los `cierres` vigentes de hoy), menos las unidas al horario de la matrícula del
+ * día del alumno (criterio 20; 038a: vista `horarios_con_clase`). Ordenadas por hora de inicio, nivel e id. La ventana se compara en TypeScript con `ventanaDeLaClase` (Lima), no con la hora de la base.
  */
 export async function leerClasesEnCurso(
   tx: TransaccionAcademia,
@@ -57,8 +57,8 @@ export async function leerClasesEnCurso(
       FROM clases c
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
      WHERE c.academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('c', mesDelDia(entrada.hoy))} AND c.dia_semana = ${entrada.diaIso}::int
-       AND NOT EXISTS (SELECT 1 FROM matricula_clases mc
-                        WHERE mc.academia_id = c.academia_id AND mc.matricula_id = ${entrada.matriculaId}::uuid AND mc.clase_id = c.id)
+       AND NOT EXISTS (SELECT 1 FROM horarios_con_clase h
+                        WHERE h.academia_id = c.academia_id AND h.matricula_id = ${entrada.matriculaId}::uuid AND h.clase_id = c.id)
      ORDER BY c.hora_inicio, c.nivel, c.id`;
   return filas
     .filter(
@@ -102,7 +102,7 @@ export async function leerClaseNormalPendiente(
 
 /**
  * Cubre con la autorizada la falta de su clase normal de hoy (criterio 9), con `asistencia_id` y `cubierta_en` como el registro posterior (009b, criterio 28). Solo la del alumno, de hoy, sin cubrir, de la
- * matrícula del día y de una clase de esa matrícula con `dia_semana` de hoy, que no es la falta de una recuperación de cierre (017b) ni de una agendada (018b). Las filas ya están bloqueadas con
+ * matrícula del día y de una hora de su horario de hoy (con clase o sin ella, 038a), que no es la falta de una recuperación de cierre (017b) ni de una agendada (018b). Las filas ya están bloqueadas con
  * `bloquearFaltasDelDia`. Devuelve los ids de las faltas cubiertas (vacío si no había).
  */
 export async function cubrirLaFaltaDeSuClase(
@@ -119,12 +119,11 @@ export async function cubrirLaFaltaDeSuClase(
   const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
     UPDATE inasistencias i
        SET asistencia_id = ${entrada.asistenciaId}::uuid, cubierta_en = ${entrada.ahora}::timestamptz
-      FROM clases c
      WHERE i.academia_id = ${tx.academiaId}::uuid AND i.alumno_id = ${entrada.alumnoId}::uuid AND i.fecha = ${entrada.hoy}::date AND i.asistencia_id IS NULL
        AND i.matricula_id = ${entrada.matriculaId}::uuid
-       AND c.academia_id = i.academia_id AND c.id = i.clase_id AND c.dia_semana = ${entrada.diaIso}::int
-       AND EXISTS (SELECT 1 FROM matricula_clases mc
-                    WHERE mc.academia_id = i.academia_id AND mc.matricula_id = i.matricula_id AND mc.clase_id = i.clase_id)
+       AND EXISTS (SELECT 1 FROM matricula_horarios h
+                    WHERE h.academia_id = i.academia_id AND h.matricula_id = i.matricula_id
+                      AND h.dia_semana = ${entrada.diaIso}::int AND h.hora_inicio = i.hora_inicio)
        AND NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r
                         WHERE r.academia_id = i.academia_id AND r.clase_id = i.clase_id AND r.fecha = i.fecha AND r.vigente)
        AND NOT EXISTS (SELECT 1 FROM recuperaciones_agendadas ra

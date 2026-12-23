@@ -471,12 +471,13 @@ async function sembrarAcademia(
               clase: idDeClase.get(claveDeClase(f.alumno.nivel, dia, f.alumno.hora)) as string,
             })),
           );
-          // Las de meses cerrados nacen vigentes y se finalizan después de escribir sus clases (el disparador de las clases de la matrícula).
+          // Las de meses cerrados nacen vigentes y se finalizan después de escribir su horario (el disparador del horario de la matrícula).
           const nc = await tx.$executeRaw`
-            INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-            SELECT ${academiaId}::uuid, c.matricula, c.clase
-              FROM unnest(${delasClases.map((c) => c.matricula)}::uuid[], ${delasClases.map((c) => c.clase)}::uuid[]) AS c(matricula, clase)`;
-          cuenta.sumar(nombre, 'matricula_clases', nc);
+            INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+            SELECT ${academiaId}::uuid, c.matricula, k.dia_semana, k.hora_inicio, k.nivel
+              FROM unnest(${delasClases.map((c) => c.matricula)}::uuid[], ${delasClases.map((c) => c.clase)}::uuid[]) AS c(matricula, clase)
+              JOIN clases k ON k.academia_id = ${academiaId}::uuid AND k.id = c.clase`;
+          cuenta.sumar(nombre, 'matricula_horarios', nc);
           const mesAnterior = sumarMeses(mesActual, -1);
           const finalizadas = lote
             .filter(
@@ -525,9 +526,9 @@ async function sembrarAcademia(
       const n = await escribir(
         (tx) =>
           tx.$executeRaw`
-          INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, tipo,
+          INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, tipo,
                                    estado_llegada, registrado_por, registro_posterior, clave_idempotencia)
-          SELECT a.id, ${academiaId}::uuid, a.alumno, a.matricula, a.clase, a.fecha::date,
+          SELECT a.id, ${academiaId}::uuid, a.alumno, a.matricula, a.clase, k.nivel, k.hora_inicio, a.fecha::date,
                  ((a.fecha::date + make_interval(hours => a.hora, mins => a.minutos))::timestamp AT TIME ZONE 'America/Lima'),
                  ((a.fecha::date + make_interval(hours => a.hora, mins => a.minutos))::timestamp AT TIME ZONE 'America/Lima'),
                  a.metodo::metodo_asistencia, 'NORMAL'::tipo_asistencia,
@@ -536,7 +537,8 @@ async function sembrarAcademia(
             FROM unnest(${lote.map((a) => a.id)}::uuid[], ${lote.map((a) => a.alumno)}::uuid[], ${lote.map((a) => a.matricula)}::uuid[],
                         ${lote.map((a) => a.clase)}::uuid[], ${lote.map((a) => a.fecha)}::text[], ${lote.map((a) => a.hora)}::int[],
                         ${lote.map((a) => a.minutos)}::int[], ${lote.map((a) => a.metodo)}::text[], ${lote.map((a) => a.registradoPor)}::uuid[])
-                 AS a(id, alumno, matricula, clase, fecha, hora, minutos, metodo, registrado_por)`,
+                 AS a(id, alumno, matricula, clase, fecha, hora, minutos, metodo, registrado_por)
+            JOIN clases k ON k.academia_id = ${academiaId}::uuid AND k.id = a.clase`,
       );
       cuenta.sumar(nombre, 'asistencias', n);
     }
@@ -547,12 +549,13 @@ async function sembrarAcademia(
       const n = await escribir(
         (tx) =>
           tx.$executeRaw`
-          INSERT INTO inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en)
-          SELECT f.id, ${academiaId}::uuid, f.alumno, f.matricula, f.clase, f.fecha::date,
+          INSERT INTO inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, nivel, hora_inicio, fecha, registrada_en)
+          SELECT f.id, ${academiaId}::uuid, f.alumno, f.matricula, f.clase, k.nivel, k.hora_inicio, f.fecha::date,
                  ((f.fecha::date + make_interval(hours => f.hora + 1, mins => 5))::timestamp AT TIME ZONE 'America/Lima')
             FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => f.alumno)}::uuid[], ${lote.map((f) => f.matricula)}::uuid[],
                         ${lote.map((f) => f.clase)}::uuid[], ${lote.map((f) => f.fecha)}::text[], ${lote.map((f) => f.hora)}::int[])
-                 AS f(id, alumno, matricula, clase, fecha, hora)`,
+                 AS f(id, alumno, matricula, clase, fecha, hora)
+            JOIN clases k ON k.academia_id = ${academiaId}::uuid AND k.id = f.clase`,
       );
       cuenta.sumar(nombre, 'inasistencias', n);
     }
