@@ -456,3 +456,21 @@ describe('/panel/cambios-de-nivel: recomendación que quedó obsoleta (lote 029,
     expect(within(tarjeta).getByRole('button', { name: /Aprobar/ })).toBeEnabled();
   });
 });
+
+describe('horarios sin entrenador en «Cambiar nivel» (038a, criterio 12)', () => {
+  const SIN_CLASE = { id: null, diaSemana: 2, horaInicio: '07:00', horaFin: '08:00' };
+  const conHorarioSinClase = () =>
+    opciones([matricula(MATRICULA_NOV, '2026-11', { clases: [CLASES_ACTUALES[0], SIN_CLASE] })]);
+
+  it('dice que lo conserva si solo cambia el nivel y que lo deja si cambia también sus clases', async () => {
+    servidor('SECRETARIA', { [RUTA_OPCIONES_INTERMEDIO]: () => ({ estado: 200, cuerpo: conHorarioSinClase() }) });
+    const { usuario, dialogo } = await abrirDialogo();
+    await elegirIntermedio(usuario, dialogo);
+    const aviso = within(dialogo).getByRole('group', { name: 'Sin entrenador asignado' });
+    expect(aviso).toHaveTextContent('Martes 07:00 a 08:00');
+    expect(aviso).toHaveTextContent('Si solo cambias el nivel, lo conserva');
+    await usuario.click(within(dialogo).getByRole('checkbox', { name: /Cambiar también sus clases/ }));
+    expect(aviso).toHaveTextContent('el alumno lo deja y queda solo con las que marques');
+    expect(within(dialogo).queryByRole('checkbox', { name: /^07:00/ })).not.toBeInTheDocument();
+  });
+});

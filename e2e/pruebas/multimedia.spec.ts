@@ -10,6 +10,7 @@ import {
   sembrarMultimedia,
   TEXTO_EN_LOS_METADATOS,
 } from '../utilidades/sembrar-multimedia';
+import { esDomingoEnLima } from '../utilidades/horarios';
 
 // Historia 014a, criterio 31, en dos pruebas con sentido propio. Cada una siembra su propia academia por SQL (`utilidades/sembrar-multimedia.ts`) y las
 // imágenes se generan en el código: no dependen de la semilla ni de la hora a la que corren. Las pantallas se miran también desde el celular (RNF-01), a 360 px.
@@ -94,6 +95,8 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos sin meta
   // 3. Ernesto entra, abre la ficha de su alumna: «Fotos» sin ninguna todavía y con lugar para subir.
   await ingresarYCambiarClave(entrenador, datos.nombreCorto, datos.entrenador.dni, claves.entrenador);
   await entrenador.getByRole('link', { name: /Mi horario/ }).click();
+  // En domingo no hay clases de hoy (038a, DT-14): la misma clase está en «Semana».
+  if (esDomingoEnLima()) await entrenador.getByRole('tab', { name: 'Semana' }).click();
   await entrenador.getByRole('button', { name: new RegExp(datos.horaDeHoy) }).click();
   await entrenador.getByRole('link', { name: nombreDeLaAlumna }).click();
   await expect(entrenador).toHaveURL(new RegExp(`/panel/mis-alumnos/${alumna.id}$`));

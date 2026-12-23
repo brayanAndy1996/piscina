@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -29,6 +30,7 @@ import {
 import { filaPagoValida, insertarPago } from './pagos';
 import { crearClaseDePrueba, type ClaseDePrueba } from './planes-clases';
 import { rutasRegistradas } from './usuarios';
+import { conSesionDeSuClase, insertarHorariosDeClases } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 009a (marcado de asistencia por QR y manual). Solo usan SQL, HTTP y los contratos públicos: no importan nada de la
@@ -431,10 +433,7 @@ export async function ponerPagoEnVerificacion(
     creado_en: new Date('2026-11-11T15:00:00.000Z'),
     actualizado_en: new Date('2026-11-11T15:00:00.000Z'),
   });
-  await insertarFila('propietario', 'matricula_clases', alumno.academiaId, {
-    matricula_id: matriculaId,
-    clase_id: alumno.claseId,
-  });
+  await insertarHorariosDeClases(alumno.academiaId, matriculaId, [alumno.claseId]);
   const pago = filaPagoValida(alumno.academiaId, { alumnoId: alumno.alumnoId, matriculaId }, { monto: '120.00' });
   await insertarPago('propietario', alumno.academiaId, pago);
   return { matriculaId, pagoId: pago['id'] as string };
@@ -494,6 +493,8 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   alumno_id: 'uuid',
   matricula_id: 'uuid',
   clase_id: 'uuid',
+  nivel: 'nivel_natacion',
+  hora_inicio: 'time',
   fecha: 'date',
   llegada_en: 'timestamptz',
   registrado_en: 'timestamptz',
@@ -556,7 +557,8 @@ export async function insertarAsistencia(
   columnas: Columnas,
   opciones: OpcionesDeEscritura = {},
 ): Promise<void> {
-  const todas: Columnas = { academia_id: academiaId, ...columnas };
+  // 038a (criterio 6): una asistencia de grupo lleva el nivel y la hora de su sesión.
+  const todas: Columnas = await conSesionDeSuClase(academiaId, { academia_id: academiaId, ...columnas });
   const nombres = Object.keys(todas);
   const marcas = nombres.map((nombre, i) => `$${i + 1}::${tipoDe(nombre)}`);
   await conMensajeDeAsistencias(() =>

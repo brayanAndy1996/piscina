@@ -18,7 +18,7 @@ import { leerConfiguracion } from '../configuracion/lectura';
 import { exigirDescuento } from '../descuentos/aplicacion';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
 import { bloquearDnis } from '../inscripciones/bloqueo-dni';
-import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
+import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad, insertarHorarioDeClases } from '../matriculas';
 import { confirmarPagoEnTransaccion, type CreadorDeCuentas, descuentoAplicadoDe, totalACobrar } from '../pagos';
 import { estadoDelPlan } from '../planes/dominio/plan';
 import { cotizarRenovacion } from './dominio/cotizacion';
@@ -335,10 +335,7 @@ export async function registrarRenovacion(
             ${plan.clasesPorMes}::smallint, ${aDecimal(cotizacion.monto)}::numeric(10,2), 'RESERVADA'::estado_matricula,
             NULL, ${ahora}::timestamptz, ${ahora}::timestamptz, ${descuento?.id ?? null}::uuid, ${descuento?.tipo ?? null}::tipo_descuento,
             ${descuento === null ? null : descuento.valor.toFixed(2)}::numeric(10,2))`;
-  await tx.cliente.$executeRaw`
-    INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-    SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, clase.id
-      FROM unnest(${[...claseIds]}::uuid[]) AS clase(id)`;
+  await insertarHorarioDeClases(tx, matriculaId, claseIds);
 
   let pagoId: string;
   if (via.tipo === 'EFECTIVO') {

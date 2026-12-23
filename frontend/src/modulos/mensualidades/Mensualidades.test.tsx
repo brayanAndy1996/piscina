@@ -843,3 +843,44 @@ describe('diálogo «Renovar»: Yape o transferencia (criterio 20)', () => {
     await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Enviar a verificación' })).toBeEnabled());
   });
 });
+
+describe('horarios sin entrenador en «Mensualidad» y «Renovar» (038a, criterio 12)', () => {
+  const SIN_CLASE = { id: null, diaSemana: 2, horaInicio: '07:00', horaFin: '08:00' };
+  const conHorarioSinClase = () =>
+    oferta({
+      mensualidadActual: {
+        mes: '2026-11',
+        plan: { id: PLAN3, nombre: 'Plan 3 veces' },
+        clases: [...CLASES_DEL_MES.slice(0, 2), SIN_CLASE],
+      },
+      clases: [...oferta().clases, { ...SIN_CLASE, nivel: 'BASICO', cuposRestantes: 0, conPrioridad: false }],
+    });
+
+  it('la sección lo marca y el diálogo lo muestra aparte, avisa que no pasa y no manda su id', async () => {
+    const api = servidor({ oferta: conHorarioSinClase() });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    expect(await screen.findByText('· Sin entrenador asignado')).toBeInTheDocument();
+    const { usuario, dialogo } = await abrirDialogo();
+    const aviso = within(dialogo).getByRole('group', { name: 'Sin entrenador asignado' });
+    expect(aviso).toHaveTextContent('Martes 07:00 a 08:00');
+    expect(aviso).toHaveTextContent('La mensualidad nueva tendrá solo las clases que marques');
+    // La fila sin clase no es una casilla, y con ella no se completa la selección inicial.
+    expect(within(dialogo).queryByRole('checkbox', { name: /^07:00/ })).not.toBeInTheDocument();
+    expect(within(dialogo).getByText('Elegiste 0 de 3.')).toBeInTheDocument();
+    for (const [dia, hora] of [
+      ['Lunes', '18:00'],
+      ['Martes', '18:00'],
+      ['Viernes', '18:00'],
+    ] as const) {
+      await usuario.click(
+        within(within(dialogo).getByRole('group', { name: dia })).getByRole('checkbox', {
+          name: new RegExp(`^${hora}`),
+        }),
+      );
+    }
+    await esperarCotizacion(dialogo);
+    expect(llamadas(api, RUTA_COTIZACION)).toEqual([
+      { mes: '2026-12', planId: PLAN3, claseIds: [C_LUN, C_MAR, C_VIE] },
+    ]);
+  });
+});

@@ -240,6 +240,9 @@ const RECUPERACIONES_DE_EJEMPLO = [
   },
 ] as const;
 
+/** La hora sin clase de ejemplo (038a, P4): el horario de la matrícula de origen de la clase recuperable queda «sin entrenador asignado». */
+const HORA_SIN_ENTRENADOR_DE_EJEMPLO = '08:00';
+
 /**
  * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna con la mensualidad vencida (`ALUMNO_VENCIDO`, el caso de DR-8: sin matrícula del mes en curso) con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
  * de 2 clases hasta el último día del mes siguiente (DR-2; ataque ronda 1 de la 018b, F2: así siempre queda un día hábil para su agendada de ejemplo, también el último día del mes), autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
@@ -694,8 +697,8 @@ async function sembrar(): Promise<number> {
         if (!matricula) throw new Error('No se pudo crear la matrícula de un cliente de ejemplo.');
         for (const clase of CLASES_DE_LOS_CLIENTES) {
           await tx.$executeRaw`
-            INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-            SELECT ${delfinesId}::uuid, ${matricula.id}::uuid, c.id
+            INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+            SELECT ${delfinesId}::uuid, ${matricula.id}::uuid, c.dia_semana, c.hora_inicio, c.nivel
               FROM clases c
              WHERE c.academia_id = ${delfinesId}::uuid AND c.nivel = 'BASICO'::nivel_natacion AND c.dia_semana = ${clase.dia}::smallint
                AND c.hora_inicio = ${clase.hora}::time(0)`;
@@ -1147,11 +1150,18 @@ async function sembrar(): Promise<number> {
               VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, NULL, ${mesAnteriorDeLaMatricula.anio}::smallint,
                       ${mesAnteriorDeLaMatricula.mes}::smallint, ${`${textoMesAnterior}-01`}::date, ${finMesAnterior}::date, ${totalesDelOrigen}::smallint,
                       ${usadasDelOrigen}::smallint, false, ${plan.precio}::numeric(10,2), ${plan.clases_por_mes}::smallint, ${plan.precio}::numeric(10,2),
-                      'FINALIZADA'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
+                      'VIGENTE'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
               RETURNING id::text AS id`;
             const matricula = matriculas[0];
             if (!matricula)
               throw new Error('No se pudo crear la matrícula de origen de la clase recuperable de ejemplo.');
+            // Su horario es el del alumno sin entrenador de ejemplo (spec 038a, P4): días a una hora sin clase. Se escribe con la matrícula abierta y después se finaliza.
+            await tx.$executeRaw`
+              INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+              SELECT ${delfinesId}::uuid, ${matricula.id}::uuid, dia, ${HORA_SIN_ENTRENADOR_DE_EJEMPLO}::time(0), 'BASICO'::nivel_natacion
+                FROM unnest(${CLASES_DE_LOS_CLIENTES.map((clase) => clase.dia)}::smallint[]) AS dia`;
+            await tx.$executeRaw`
+              UPDATE matriculas SET estado = 'FINALIZADA'::estado_matricula WHERE academia_id = ${delfinesId}::uuid AND id = ${matricula.id}::uuid`;
             await tx.$executeRaw`
               INSERT INTO clases_recuperables (id, academia_id, alumno_id, matricula_origen_id, cantidad, usadas, fecha_limite, motivo, estado, autorizado_por, autorizado_en,
                                                clave_idempotencia, actualizado_en)
@@ -1188,7 +1198,7 @@ async function sembrar(): Promise<number> {
                      SELECT 1 FROM cierres z
                       WHERE z.academia_id = c.academia_id AND z.fecha = d.fecha::date AND z.estado = 'VIGENTE'::estado_cierre
                         AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin)))
-               AND c.aforo > (SELECT count(*) FROM matricula_clases mc
+               AND c.aforo > (SELECT count(*) FROM horarios_con_clase mc
                                 JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
                                WHERE mc.academia_id = c.academia_id AND mc.clase_id = c.id
                                  AND m.anio = EXTRACT(YEAR FROM d.fecha)::int AND m.mes = EXTRACT(MONTH FROM d.fecha)::int

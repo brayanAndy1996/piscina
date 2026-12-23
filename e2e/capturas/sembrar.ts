@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import type { APIRequestContext } from '@playwright/test';
@@ -7,6 +8,7 @@ import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { sembrarClasePagada } from '../utilidades/sembrar-clases-particulares';
 import { fotoConUbicacion, sembrarMultimedia, type DatosDeLasFotos } from '../utilidades/sembrar-multimedia';
 import type { DatosDeCapturas } from './pantallas';
+import { diaDeClase, SQL_COPIAR_HORARIO, SQL_HORARIO_DE_LA_CLASE } from '../utilidades/horarios';
 
 // Sembrado de las capturas (spec 021, criterio 46). Parte del escenario de la E2E de la multimedia (`sembrar-multimedia.ts`: academia propia con nombre único, administrador,
 // secretaria, entrenadores, una alumna con su cuenta y su apoderado, planes, clases, matrículas y asistencias, todo por SQL y con datos inventados) y le suma, por la API real y con
@@ -494,11 +496,7 @@ export async function sembrarCapturas(
           );
           const nuevaId = nueva.rows[0]?.id as string;
           // Las clases de una matrícula solo cambian mientras está abierta: se copian antes de finalizarla.
-          await cliente.query(
-            `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-             SELECT academia_id, $2::uuid, clase_id FROM matricula_clases WHERE academia_id = $1::uuid AND matricula_id = $3::uuid`,
-            [base.academiaId, nuevaId, origen.id],
-          );
+          await cliente.query(SQL_COPIAR_HORARIO, [base.academiaId, nuevaId, origen.id]);
           await cliente.query(
             "UPDATE matriculas SET estado = 'FINALIZADA' WHERE academia_id = $1::uuid AND id = $2::uuid",
             [base.academiaId, nuevaId],
@@ -557,7 +555,7 @@ export async function sembrarCapturas(
         const matriculaId = matricula.rows[0]?.id;
         if (!matriculaId) throw new Error('la alumna no tiene la mensualidad de este mes');
         const clases = await cliente.query<{ id: string; dia_semana: number }>(
-          `SELECT c.id::text AS id, c.dia_semana FROM matricula_clases mc
+          `SELECT c.id::text AS id, c.dia_semana FROM horarios_con_clase mc
              JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
             WHERE mc.academia_id = $1::uuid AND mc.matricula_id = $2::uuid`,
           [base.academiaId, matriculaId],
@@ -576,17 +574,17 @@ export async function sembrarCapturas(
           if (!conTarde) {
             await cliente.query(
               `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
-                                        registrado_por, clave_idempotencia)
+                                        registrado_por, clave_idempotencia, nivel, hora_inicio)
                SELECT $1::uuid, $2::uuid, $3::uuid, c.id, $5::date, (($5::date + c.hora_inicio + interval '15 minutes') AT TIME ZONE 'America/Lima'),
-                      (($5::date + c.hora_inicio + interval '15 minutes') AT TIME ZONE 'America/Lima'), 'QR', 'TARDE', $6::uuid, $7::uuid
+                      (($5::date + c.hora_inicio + interval '15 minutes') AT TIME ZONE 'America/Lima'), 'QR', 'TARDE', $6::uuid, $7::uuid, c.nivel, c.hora_inicio
                  FROM clases c WHERE c.academia_id = $1::uuid AND c.id = $4::uuid`,
               [base.academiaId, base.alumnoConAlergia.id, matriculaId, clase.id, fecha, secretariaId, randomUUID()],
             );
             conTarde = true;
           } else {
             await cliente.query(
-              `INSERT INTO inasistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en)
-               SELECT $1::uuid, $2::uuid, $3::uuid, c.id, $5::date, (($5::date + c.hora_fin) AT TIME ZONE 'America/Lima')
+              `INSERT INTO inasistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, nivel, hora_inicio)
+               SELECT $1::uuid, $2::uuid, $3::uuid, c.id, $5::date, (($5::date + c.hora_fin) AT TIME ZONE 'America/Lima'), c.nivel, c.hora_inicio
                  FROM clases c WHERE c.academia_id = $1::uuid AND c.id = $4::uuid`,
               [base.academiaId, base.alumnoConAlergia.id, matriculaId, clase.id, fecha],
             );
@@ -614,13 +612,14 @@ export async function sembrarCapturas(
         const clase = await cliente.query<{ id: string }>(
           `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
            VALUES ($1::uuid, 'BASICO', $2, '12:00', '13:00', $3::uuid, 20) RETURNING id::text AS id`,
-          [base.academiaId, diaIsoDe(anioAnterior, mesAnterior, 14), entrenadorId],
+          [base.academiaId, diaDeClase(diaIsoDe(anioAnterior, mesAnterior, 14)), entrenadorId],
         );
         await cliente.query(
           `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
-                                    registrado_por, clave_idempotencia, tipo)
+                                    registrado_por, clave_idempotencia, tipo, nivel, hora_inicio)
            VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'),
-                   (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO')`,
+                   (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO',
+                   (SELECT nivel FROM clases WHERE id = $4::uuid), (SELECT hora_inicio FROM clases WHERE id = $4::uuid))`,
           [
             base.academiaId,
             base.alumnoConAlergia.id,
@@ -655,7 +654,7 @@ export async function sembrarCapturas(
         const clase = await cliente.query<{ id: string }>(
           `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
            VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid, 20) RETURNING id::text AS id`,
-          [base.academiaId, (hoyIso % 7) + 1, entrenadorId],
+          [base.academiaId, (hoyIso % 6) + 1, entrenadorId],
         );
         const matricula = await cliente.query<{ id: string }>(
           `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
@@ -671,10 +670,7 @@ export async function sembrarCapturas(
             `${anioHoy}-${dosDigitos(mesHoy)}-${dosDigitos(ultimoDelMesEnCurso)}`,
           ],
         );
-        await cliente.query(
-          'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
-          [base.academiaId, matricula.rows[0]?.id, clase.rows[0]?.id],
-        );
+        await cliente.query(SQL_HORARIO_DE_LA_CLASE, [base.academiaId, matricula.rows[0]?.id, clase.rows[0]?.id]);
       });
       datos.dniDelAlumnoEnOtroDia = dni;
     });
@@ -702,7 +698,7 @@ export async function sembrarCapturas(
         await cliente.query(
           `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
            VALUES ($1::uuid, 'INTERMEDIO', $2, $3::time, $4::time, $5::uuid, 20)`,
-          [base.academiaId, hoyIso, inicio, fin, entrenador.rows[0]?.id],
+          [base.academiaId, diaDeClase(hoyIso), inicio, fin, entrenador.rows[0]?.id],
         );
       });
     });
@@ -857,7 +853,7 @@ export async function sembrarCapturas(
         api.post('/api/clases', {
           data: {
             nivel: 'AVANZADO',
-            diaSemana: ((hoyIso + 1) % 7) + 1,
+            diaSemana: ((hoyIso + 1) % 6) + 1,
             horaInicio: '11:00',
             entrenadorId: otraEntrenadoraId,
             aforo: 30,

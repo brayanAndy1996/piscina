@@ -1752,10 +1752,10 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>En <span class="ruta">Menú → Planes</span>, haz clic en <kbd>Nuevo plan</kbd>.</li>
     <li>Escribe el <strong>Nombre del plan</strong> (de 3 a 80 caracteres). No puede repetirse en tu academia.</li>
-    <li>Llena <strong>Veces por semana</strong> (de 1 a 7), <strong>Clases por mes</strong> (de 1 a 31) y <strong>Duración (minutos)</strong> (de 15 a 60; viene en 60 y es solo informativa).</li>
+    <li>Llena <strong>Veces por semana</strong> (de 1 a 6), <strong>Clases por mes</strong> (de 1 a 31) y <strong>Duración (minutos)</strong> (de 15 a 60; viene en 60 y es solo informativa).</li>
     <li>Escribe el <strong>Precio (S/)</strong> con hasta dos decimales, por ejemplo <code>120.00</code>.</li>
     <li>Marca los <strong>Días permitidos</strong>. Marca al menos tantos días como veces por semana tenga el plan: el alumno elegirá esa cantidad de días.</li>
-    <li>Marca las <strong>Franjas permitidas</strong> (bloques de 1 hora, por ejemplo «08:00 a 09:00») y los <strong>Niveles</strong> a los que aplica el plan (Básico, Intermedio, Avanzado).</li>
+    <li>Marca las <strong>Franjas permitidas</strong> (bloques de 1 hora, de 06:00 a 21:00, por ejemplo «08:00 a 09:00») y los <strong>Niveles</strong> a los que aplica el plan (Básico, Intermedio, Avanzado).</li>
     <li>Si quieres, pon <strong>Vigente desde (opcional)</strong> y <strong>Vigente hasta (opcional)</strong>. Sin fecha de inicio, vale desde ya; sin fecha de fin, sin límite.</li>
     <li>Haz clic en <kbd>Crear plan</kbd>. Al terminar verás: «Plan «nombre» creado.»</li>
   </ol>
@@ -1804,7 +1804,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «La fecha de fin no puede ser anterior a la de inicio.»?</summary><div><p>La fecha de «Vigente hasta» es anterior a «Vigente desde». Corrige una de las dos.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Elige al menos un día.» (o «una franja», «un nivel»)?</summary><div><p>Falta marcar casillas en ese grupo. Todo plan necesita por lo menos un día, una franja y un nivel.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El monto debe tener hasta dos decimales y como máximo 99999.99, por ejemplo "120.00".»?</summary><div><p>Escribe el precio solo con números y punto decimal, con hasta dos decimales: <code>120</code> o <code>120.50</code>. No uses «S/», comas ni más de dos decimales. Tampoco puede ser cero («El monto debe ser mayor que 0.»).</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Las veces por semana debe ser de 1 a 7 veces.» (o algo parecido en clases por mes o duración)?</summary><div><p>El número está fuera del rango. Veces por semana: 1 a 7. Clases por mes: 1 a 31. Duración: 15 a 60 minutos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Las veces por semana debe ser de 1 a 6 veces.» (o algo parecido en clases por mes o duración)?</summary><div><p>El número está fuera del rango. Veces por semana: 1 a 6. Clases por mes: 1 a 31. Duración: 15 a 60 minutos.</p></div></details>
   <details class="faq"><summary>«Otro administrador cambió este plan mientras editabas…»</summary><div><p>Otra persona guardó cambios del mismo plan. El sistema actualiza los campos que tú no tocaste y conserva los tuyos. Revísalos y guarda.</p></div></details>
   <details class="faq"><summary>Veo «Todavía no hay planes. Crea el primero con «Nuevo plan».»</summary><div><p>Aún no hay ningún plan. Sin planes no se puede inscribir a nadie, así que crea al menos uno.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
@@ -1818,7 +1818,7 @@ npm ci</code></pre>
   <h3>Ver la semana</h3>
   <ol class="pasos">
     <li>Elige <kbd>Clases y horarios</kbd> (<span class="ruta">Menú → Clases y horarios</span>).</li>
-    <li>Verás una grilla con los siete días (columnas) y los bloques de 1 hora, de 08:00 a 20:00 (filas). Cada clase aparece en su bloque con su nivel, el entrenador y «Inscritos X / aforo».</li>
+    <li>Verás una grilla con los seis días, de lunes a sábado (columnas), y los bloques de 1 hora, de 06:00 a 21:00 (filas). Cada clase aparece en su bloque con su nivel, el entrenador y «Inscritos X / aforo».</li>
     <li>En el celular, verás un día a la vez: usa los botones con el nombre de cada día (Lunes, Martes, Miércoles…) para cambiar.</li>
   </ol>
   <div class="regla"><p>Los inscritos de cada clase no cuentan las reservas vencidas ni las canceladas. En cambio, el cupo sí queda ocupado mientras el pago de una persona está pendiente de verificar, para que nadie más lo tome. Cuando la reserva vence o se cancela, el cupo vuelve a quedar libre.</p></div>
@@ -1878,7 +1878,7 @@ npm ci</code></pre>
     <li>Haz clic en el botón. Si ninguno de esos días choca, verás «Se crearon 3 clases: Intermedio, lunes, miércoles y viernes de 19:00 a 20:00.» y las tres aparecen en la grilla, cada una en su día.</li>
   </ol>
   <div class="regla"><p>Las clases de varios días se crean todas o ninguna. Cada una es independiente: tiene su propio día, pero la misma hora, el mismo nivel, el mismo entrenador y el mismo aforo. Después puedes cambiar o desactivar una sin tocar las demás.</p></div>
-  <div class="atencion"><p>Si un día choca con una clase activa que ya existe, no se crea ninguna clase. El mensaje aparece junto a <strong>Días</strong> y nombra el primer día que choca, contando de lunes a domingo, aunque lo hayas marcado después. Por ejemplo: «El miércoles ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.» Quita ese día (o cambia lo que choca) y vuelve a pulsar el botón. Si chocan varios días, el mensaje nombra solo el primero: al corregirlo, verás el siguiente si lo hay.</p></div>
+  <div class="atencion"><p>Si un día choca con una clase activa que ya existe, no se crea ninguna clase. El mensaje aparece junto a <strong>Días</strong> y nombra el primer día que choca, contando de lunes a sábado, aunque lo hayas marcado después. Por ejemplo: «El miércoles ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.» Quita ese día (o cambia lo que choca) y vuelve a pulsar el botón. Si chocan varios días, el mensaje nombra solo el primero: al corregirlo, verás el siguiente si lo hay.</p></div>
 
   <h3>Cambiar el entrenador o el aforo de una clase</h3>
   <ol class="pasos">
@@ -1916,6 +1916,14 @@ npm ci</code></pre>
   <div class="regla"><p>Una clase solo se ofrece en la inscripción y se usa en la renovación, el cambio de horario, la recuperación y la asistencia en los meses de su vigencia. Una clase de enero no se ofrece en diciembre, y una que termina en diciembre no se ofrece para enero: sus titulares renuevan en otra clase con los cupos libres.</p></div>
   <div class="atencion"><p>Si la clase tiene alumnos en un mes que el cambio dejaría fuera, no se guarda nada. Junto al campo aparece «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.». Mueve a esos alumnos a otra clase (o cancela sus solicitudes) y vuelve a guardar. Los meses que ya pasaron no cuentan para este aviso.</p></div>
   <div class="regla"><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, y un entrenador no puede tener dos en el mismo bloque, aunque sus meses no se crucen. Si el horario sigue igual en enero, usa la misma clase y súbele el aforo: sus alumnos de diciembre conservan la prioridad. Para cambiar de entrenador desde enero, edita la clase el 01/01.</p></div>
+
+  <h3>Horarios sin entrenador asignado</h3>
+  <p>Un alumno puede tener en su mensualidad un día y una hora sin que haya una clase con entrenador a esa hora. La web lo muestra como <strong>Sin entrenador asignado</strong>. Pasa, por ejemplo, cuando la clase de ese horario se desactiva o no se dicta en ese mes.</p>
+  <ul>
+    <li>El alumno sigue marcando su asistencia, y si no va, se le registra su falta.</li>
+    <li>Cuando creas la clase de ese mismo nivel, día y hora, el horario se une a ella sola. No hace falta cambiar la mensualidad del alumno.</li>
+    <li>Un alumno que solo tiene horarios sin entrenador no sale en el panel de ningún entrenador. En un cierre, su horario no tiene recuperación hasta que exista su clase (ver <a href="#dias-cierre">Días de cierre y recuperación</a>).</li>
+  </ul>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Ese entrenador ya tiene otra clase activa a esa hora.»?</summary><div><p>Un entrenador no puede estar en dos clases a la vez. Elige otro entrenador o cambia la hora de una de las clases.</p></div></details>
@@ -3228,6 +3236,7 @@ npm ci</code></pre>
   <ul>
     <li>Arriba están los totales del periodo: las sesiones, los asistentes, los puntuales, los que llegaron tarde, los que vinieron de otro horario o a una recuperación, las faltas y la ocupación frente al aforo.</li>
     <li>Debajo, <kbd>Por clase</kbd> da una fila por clase, con su horario, su entrenador, su aforo y sus totales. <kbd>Sesiones</kbd> da una fila por cada día en que hubo clase, con su tipo: <strong>Normal</strong> o <strong>Recuperación de cierre</strong>.</li>
+    <li>Las sesiones sin entrenador asignado (un horario sin clase) no tienen aforo: salen en <kbd>Sesiones</kbd> y no en <kbd>Por clase</kbd>.</li>
     <li>Una clase sin sesiones en el periodo no aparece. El reporte no trae nombres de alumnos.</li>
   </ul>
 
@@ -3478,6 +3487,7 @@ npm ci</code></pre>
 
   <h3>Cambiar el horario de una matrícula</h3>
   <p>Una vez elegido, el horario no cambia solo: lo cambia la secretaria o el administrador.</p>
+  <p>Si un horario de la lista dice «Sin entrenador asignado», no se puede elegir: la mensualidad nueva tendrá solo las clases que marques.</p>
   <ol class="pasos">
     <li>Abre la ficha del alumno y baja a «Horario». Aparece una fila por cada mensualidad cuyo horario se puede cambiar (la del mes en curso y la del siguiente), con el plan y las clases.</li>
     <li>Haz clic en <kbd>Cambiar horario</kbd> de la fila que quieras.</li>
@@ -4684,7 +4694,7 @@ npm ci</code></pre>
     <figcaption>«Guardar» deja la clase creada para revisarla después; «Guardar y autorizar» la deja lista para que recepción la cobre.</figcaption>
   </figure>
 
-  <div class="regla"><p>Las clases particulares solo se programan de 08:00 a 20:00: empiezan entre las 08:00 y las 19:30 y terminan a las 20:00 como tarde. No se pueden programar con más de 366 días de anticipación ni en un horario que ya pasó.</p></div>
+  <div class="regla"><p>Las clases particulares solo se programan de 06:00 a 21:00: empiezan entre las 06:00 y las 20:30 y terminan a las 21:00 como tarde. No se programan en domingo. No se pueden programar con más de 366 días de anticipación ni en un horario que ya pasó.</p></div>
   <div class="regla"><p>Si la piscina tiene un <a href="#dias-cierre">día de cierre</a> a esa hora, no se puede crear, autorizar ni reprogramar la clase en ese horario. Un entrenador tampoco puede tener dos cosas a la vez: una clase grupal, otra particular o una recuperación.</p></div>
 
   <h3>Editar una clase creada</h3>
@@ -4826,7 +4836,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Días de cierre</span> y haz clic en <kbd>Registrar cierre</kbd>.</li>
     <li>Elige la <strong>Fecha</strong>. Debe ser desde hoy y no pasar de 366 días adelante.</li>
-    <li>Deja marcada la casilla <strong>Todo el día</strong>, o desmárcala y elige la <strong>Hora de inicio</strong> y la <strong>Hora de fin</strong>. Las horas son en punto: inicio de 08:00 a 19:00 y fin de 09:00 a 20:00.</li>
+    <li>Deja marcada la casilla <strong>Todo el día</strong>, o desmárcala y elige la <strong>Hora de inicio</strong> y la <strong>Hora de fin</strong>. Las horas son en punto: inicio de 06:00 a 20:00 y fin de 07:00 a 21:00.</li>
     <li>Elige el <strong>Motivo</strong>: <em>Feriado</em>, <em>Mantenimiento</em> u <em>Otro</em>.</li>
     <li>Escribe el <strong>Detalle</strong> (de 3 a 200 caracteres). Es obligatorio si el motivo es «Otro».</li>
     <li>Haz clic en <kbd>Guardar cierre</kbd>. Verás «Cierre del 25/12/2026 registrado.» Con <kbd>Cancelar</kbd> sales sin guardar.</li>
@@ -4876,6 +4886,7 @@ npm ci</code></pre>
     <li>Arriba verás los datos del cierre: estado, horario, Motivo, Detalle, Registrado y, si se anuló, Anulado.</li>
     <li>En <strong>Clases afectadas</strong> cada clase muestra su horario, nivel, día, entrenador y los alumnos inscritos. Un alumno con la marca «Pago por verificar» tiene su cupo reservado, pero su pago aún no está aprobado.</li>
     <li>Debajo de cada clase dice «Recuperación: …» o «Recuperación por definir».</li>
+    <li>Si un alumno tiene un horario sin entrenador asignado ese día, aparece aparte, en «Horarios sin entrenador asignado»: no tiene recuperación hasta que crees su clase. Al crearla, el horario pasa a «Clases afectadas» y puedes asignarle la recuperación.</li>
     <li>En <strong>Particulares que se cruzan</strong> salen las <a href="#clases-particulares">clases particulares</a> que caen en el cierre. Esas no cambian solas: reprograma cada una con <kbd>Reprogramar</kbd>. El botón <kbd>Ir a clases particulares</kbd> te lleva allí.</li>
   </ol>
 
@@ -4883,8 +4894,8 @@ npm ci</code></pre>
   <p>La recuperación es el día extra en que se dicta la clase que se cerró, para todos sus alumnos.</p>
   <ol class="pasos">
     <li>En el detalle del cierre, haz clic en <kbd>Asignar recuperación</kbd> en la clase. (Si ya tiene una, el botón dice <kbd>Cambiar recuperación</kbd>.)</li>
-    <li>Elige la <strong>Fecha de la recuperación</strong>: del mismo mes que la clase cerrada y de otro día de la semana.</li>
-    <li>Elige la <strong>Hora de inicio</strong> (en punto, de 08:00 a 19:00).</li>
+    <li>Elige la <strong>Fecha de la recuperación</strong>: del mismo mes que la clase cerrada y de otro día de la semana, de lunes a sábado.</li>
+    <li>Elige la <strong>Hora de inicio</strong> (en punto, de 06:00 a 20:00).</li>
     <li>Si estás <em>cambiando</em> una recuperación, escribe el <strong>Motivo del cambio</strong> (de 3 a 200 caracteres). Queda en la auditoría.</li>
     <li>Haz clic en <kbd>Guardar recuperación</kbd>. Verás «Recuperación asignada para la clase del lunes de 18:00 a 19:00.»</li>
   </ol>

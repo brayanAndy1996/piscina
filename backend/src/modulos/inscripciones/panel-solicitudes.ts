@@ -117,13 +117,12 @@ export async function leerElementosDelPanel(
            up.registrado_en AS pago_registrado_en, up.verificado_en AS pago_verificado_en,
            up.numero_operacion AS pago_numero_operacion, up.fecha_operacion::text AS pago_fecha_operacion,
            up.motivo_rechazo AS pago_motivo_rechazo, up.numero_ticket AS pago_numero_ticket, up.hay_pendiente AS hay_pago_pendiente,
-           (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id::text, 'nivel', c.nivel::text, 'diaSemana', c.dia_semana::int,
-                                                         'horaInicio', to_char(c.hora_inicio, 'HH24:MI'),
-                                                         'horaFin', to_char(c.hora_fin, 'HH24:MI'))
-                                   ORDER BY c.dia_semana, c.hora_inicio, c.id), '[]'::jsonb)::text
-              FROM matricula_clases mc
-              JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-             WHERE mc.academia_id = s.academia_id AND mc.matricula_id = m.id) AS clases
+           (SELECT coalesce(jsonb_agg(jsonb_build_object('id', h.clase_id::text, 'nivel', h.nivel::text, 'diaSemana', h.dia_semana::int,
+                                                         'horaInicio', to_char(h.hora_inicio, 'HH24:MI'),
+                                                         'horaFin', to_char(h.hora_fin, 'HH24:MI'))
+                                   ORDER BY h.dia_semana, h.hora_inicio), '[]'::jsonb)::text
+              FROM horarios_con_clase h
+             WHERE h.academia_id = s.academia_id AND h.matricula_id = m.id) AS clases
       FROM solicitudes_inscripcion s
       JOIN alumnos a ON a.academia_id = s.academia_id AND a.id = s.alumno_id
       JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id

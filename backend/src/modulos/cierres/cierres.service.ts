@@ -38,6 +38,7 @@ import {
   leerCierresVigentesDelDia,
   leerCierrePorClave,
   leerClasesAfectadas,
+  leerHorariosSinClaseAfectados,
   leerParticularesAfectadas,
   leerRecuperacionesDelCierre,
   leerRecuperacionesQueSeCruzan,
@@ -114,15 +115,17 @@ export class CierresService {
     return { desde, hasta, cierres, hayMas };
   }
 
-  /** `GET /api/cierres/{id}` (criterio 12): el cierre con sus clases y particulares afectadas; un cierre anulado responde sus datos con las listas vacías. */
+  /** `GET /api/cierres/{id}` (criterio 12): el cierre con sus clases, particulares y horarios sin clase (038a, criterio 10) afectados; un cierre anulado responde sus datos con las listas vacías. */
   async detalle(academiaId: string, id: string): Promise<DetalleCierre> {
     return this.baseDatos.conAcademia(academiaId, async (tx) => {
       const cierre = await leerCierre(tx, id);
       if (cierre === null) throw noEncontrado();
-      if (cierre.estado === 'ANULADO') return { cierre, clases: [], clasesParticulares: [] };
-      const clases = await leerClasesAfectadas(tx, cierre, this.reloj.ahora());
+      if (cierre.estado === 'ANULADO') return { cierre, clases: [], clasesParticulares: [], horariosSinClase: [] };
+      const ahora = this.reloj.ahora();
+      const clases = await leerClasesAfectadas(tx, cierre, ahora);
       const clasesParticulares = await leerParticularesAfectadas(tx, cierre);
-      return { cierre, clases, clasesParticulares };
+      const horariosSinClase = await leerHorariosSinClaseAfectados(tx, cierre, ahora);
+      return { cierre, clases, clasesParticulares, horariosSinClase };
     });
   }
 

@@ -14,6 +14,7 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearClasesParaCupo } from '../clases';
+import { leerClaseIdsParaElCupo } from '../matriculas';
 import { noEncontrado, solicitudConPagoPendiente, solicitudNoCancelable } from './errores';
 import { estadoVisible } from './estado-visible';
 import { leerElementosDelPanel } from './panel-solicitudes';
@@ -124,12 +125,12 @@ export class SolicitudesService {
          WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ANY(${matriculas.map((fila) => fila.id)}::uuid[])
          ORDER BY registrado_en DESC, id DESC
            FOR UPDATE`;
-      const clases = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
-        SELECT DISTINCT clase_id::text AS clase_id FROM matricula_clases
-         WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ANY(${matriculas.map((fila) => fila.id)}::uuid[])`;
       await bloquearClasesParaCupo(
         tx,
-        clases.map((fila) => fila.clase_id),
+        await leerClaseIdsParaElCupo(
+          tx,
+          matriculas.map((fila) => fila.id),
+        ),
       );
 
       const ahora = this.reloj.ahora();

@@ -1,8 +1,10 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import { dniInventado } from '../ayudas-caja';
 import type { Recepcion } from './sembrar-recepcion';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Siembra de la E2E de la 021c (`pruebas/diseno.spec.ts`, criterios 108 y 112 a 115 y 120). Parte de la academia de recepción (`sembrar-recepcion.ts`, que es la de las
 // capturas: ya trae la alumna con su mensualidad, su evaluación, sus fotos y la asistencia autorizada del mes anterior, el entrenador con su clase de hoy y los pagos del
@@ -98,7 +100,7 @@ export async function sembrarAlumnosDeLaAsistencia(recepcion: Recepcion): Promis
     const clase = await cliente.query<{ id: string }>(
       `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
        VALUES ($1::uuid, 'BASICO', $2, '15:00', '16:00', $3::uuid, 20) RETURNING id::text AS id`,
-      [academiaId, (diaIso % 7) + 1, entrenadorId],
+      [academiaId, (diaIso % 6) + 1, entrenadorId],
     );
     const matricula = await cliente.query<{ id: string }>(
       `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
@@ -114,10 +116,7 @@ export async function sembrarAlumnosDeLaAsistencia(recepcion: Recepcion): Promis
         `${anio}-${dosDigitos(mes)}-${dosDigitos(ultimoDia)}`,
       ],
     );
-    await cliente.query(
-      'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
-      [academiaId, matricula.rows[0]?.id, clase.rows[0]?.id],
-    );
+    await cliente.query(SQL_HORARIO_DE_LA_CLASE, [academiaId, matricula.rows[0]?.id, clase.rows[0]?.id]);
   });
   return { dniSinMensualidad, dniEnOtroDia };
 }

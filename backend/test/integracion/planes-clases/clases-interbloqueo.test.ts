@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3): sin clases en domingo; la séptima ronda usa el lunes a otra hora. No cambia ninguna comprobación.
 import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -73,7 +74,7 @@ describe('clases: crear, reasignar y desactivar a la vez no se interbloquean', (
           http.post(
             '/api/clases',
             cookieX,
-            cuerpoClase(entrenador.id, { diaSemana: 1 + (ronda % 7), horaInicio: '14:00' }),
+            cuerpoClase(entrenador.id, { diaSemana: 1 + (ronda % 6), horaInicio: ronda < 6 ? '14:00' : '16:00' }),
           ),
           http.post(`/api/usuarios/${entrenador.id}/desactivar`, cookieX, {}),
         ]);
@@ -91,8 +92,8 @@ describe('clases: crear, reasignar y desactivar a la vez no se interbloquean', (
       for (let ronda = 0; ronda < 7; ronda++) {
         const entrenador = await entrenadorConIdMenorQue(e.adminA.id, menor);
         const clase = await crearClaseDePrueba(e.A.id, actual.id, {
-          dia_semana: 1 + (ronda % 7),
-          hora_inicio: '15:00',
+          dia_semana: 1 + (ronda % 6),
+          hora_inicio: ronda < 6 ? '15:00' : '17:00',
         });
 
         const [reasignada, desactivada] = await Promise.all([

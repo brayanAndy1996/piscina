@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 /**
  * Niveles, días, bloques y fechas de la academia (spec 004). Los comparten los planes, las clases y las historias siguientes
- * (inscripción, asistencia, evaluaciones). Los días van de 1 (lunes) a 7 (domingo), como en ISO 8601; los bloques son horas
- * locales de Lima de 1 hora, de 08:00 a 20:00 (RN-09).
+ * (inscripción, asistencia, evaluaciones). Los días van de 1 (lunes) a 7 (domingo), como en ISO 8601, pero solo hay clases de lunes a sábado; los bloques son horas
+ * locales de Lima de 1 hora, de 06:00 a 21:00 (RN-09, D-43 punto 9 y P3).
  */
 
 /** Niveles de natación en el orden en que se muestran y se ordenan (D-15). */
@@ -18,9 +18,10 @@ export const NOMBRE_NIVEL: Readonly<Record<NivelNatacion, string>> = {
   AVANZADO: 'Avanzado',
 };
 
-/** Los días de la semana de 1 (lunes) a 7 (domingo). */
-export const DIAS_SEMANA = [1, 2, 3, 4, 5, 6, 7] as const;
-export type DiaSemana = (typeof DIAS_SEMANA)[number];
+/** Un día del calendario: de 1 (lunes) a 7 (domingo). */
+export type DiaSemana = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** Los días en que hay clases, de 1 (lunes) a 6 (sábado): los de planes, clases, horarios y lotes (P3). */
+export const DIAS_SEMANA = [1, 2, 3, 4, 5, 6] as const satisfies readonly DiaSemana[];
 export const NOMBRE_DIA: Readonly<Record<DiaSemana, string>> = {
   1: 'Lunes',
   2: 'Martes',
@@ -35,17 +36,31 @@ function esDiaSemana(valor: number): valor is DiaSemana {
   return (DIAS_SEMANA as readonly number[]).includes(valor);
 }
 
-/** Un día de la semana: entero de 1 a 7. Estricto: un texto con dígitos, un decimal o `null` no se convierten. */
+function esDiaDelCalendario(valor: number): valor is DiaSemana {
+  return valor >= 1 && valor <= 7;
+}
+
+/** Un día de clase: entero de 1 (lunes) a 6 (sábado). Estricto: un texto con dígitos, un decimal o `null` no se convierten. */
 export const diaSemanaSchema = z
+  .number('El día debe ser un número entero de 1 a 6.')
+  .int('El día debe ser un número entero de 1 a 6.')
+  .min(1, 'El día debe ser de 1 (lunes) a 6 (sábado).')
+  .max(6, 'El día debe ser de 1 (lunes) a 6 (sábado).')
+  // Solo estrecha el tipo a `DiaSemana`: no agrega mensajes, porque corre únicamente si lo anterior no encontró errores.
+  .refine(esDiaSemana, { when: (carga) => carga.issues === undefined || carga.issues.length === 0 });
+
+/** Un día del calendario (1 a 7): el de «hoy» (`diaSemanaHoy`) y el que muestra el carnet. */
+export const diaDelCalendarioSchema = z
   .number('El día debe ser un número entero de 1 a 7.')
   .int('El día debe ser un número entero de 1 a 7.')
   .min(1, 'El día debe ser de 1 (lunes) a 7 (domingo).')
   .max(7, 'El día debe ser de 1 (lunes) a 7 (domingo).')
-  // Solo estrecha el tipo a `DiaSemana` (1 a 7): no agrega mensajes, porque corre únicamente si lo anterior no encontró errores.
-  .refine(esDiaSemana, { when: (carga) => carga.issues === undefined || carga.issues.length === 0 });
+  .refine(esDiaDelCalendario, { when: (carga) => carga.issues === undefined || carga.issues.length === 0 });
 
 /** Horas de inicio de los bloques de 1 hora (RN-09), en el formato `HH:MM` de la API. */
 export const BLOQUES = [
+  '06:00',
+  '07:00',
   '08:00',
   '09:00',
   '10:00',
@@ -58,16 +73,17 @@ export const BLOQUES = [
   '17:00',
   '18:00',
   '19:00',
+  '20:00',
 ] as const;
 export type Bloque = (typeof BLOQUES)[number];
 
 /**
- * Un bloque de 1 hora por su hora de inicio: `"08:00"` a `"19:00"`, exactamente en ese formato (`"8:00"`, `"08:30"`,
- * `"08:00:00"` y `"20:00"` no valen).
+ * Un bloque de 1 hora por su hora de inicio: `"06:00"` a `"20:00"`, exactamente en ese formato (`"8:00"`, `"08:30"`,
+ * `"08:00:00"` y `"21:00"` no valen).
  */
-export const horaBloqueSchema = z.enum(BLOQUES, 'La hora debe ser un bloque de 1 hora, de 08:00 a 19:00.');
+export const horaBloqueSchema = z.enum(BLOQUES, 'La hora debe ser un bloque de 1 hora, de 06:00 a 20:00.');
 
-/** Hora en que termina el bloque: una hora después de su inicio (`"19:00"` termina a las `"20:00"`). */
+/** Hora en que termina el bloque: una hora después de su inicio (`"20:00"` termina a las `"21:00"`). */
 export function horaFinDe(bloque: Bloque): string {
   const hora = Number(bloque.slice(0, 2)) + 1;
   return `${String(hora).padStart(2, '0')}:00`;

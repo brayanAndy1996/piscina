@@ -29,8 +29,8 @@ import {
   type CodigoDeRechazoDeLaAutorizacion,
   type DecisionDeAutorizacion,
 } from './dominio/autorizacion';
-import { asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
-import { diaIsoEnLima } from './dominio/ventana';
+import { asistenciaDeGrupoEn, asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
+import { dentroDeLaVentana, diaIsoEnLima, ventanaDeLaClase } from './dominio/ventana';
 import { claveYaUsada, qrNoReconocido, rechazoDeAsistencia } from './errores';
 import { claseNoEnCurso, enSuHorario, sinCupoEnLaClase } from './errores-autorizacion';
 import {
@@ -262,6 +262,12 @@ export class AutorizacionService {
     const ocupacion = (await contarOcupacionDelDia(tx, [clase.id], hoy, ahora)).get(clase.id) ?? 0;
     // Una clase que no se dicta en el mes de hoy se trata como inactiva (031a, criterio 9, DT-3 y DT-8): `CLASE_INACTIVA`, con la vigencia leída de la fila ya bloqueada.
     const claseDeHoy = (await marcarClasesNoVigentes(tx, [clase], mesDelDia(hoy)))[0] ?? clase;
+    // 038a (criterio 13 b): una asistencia de grupo a esta hora cuya sesión ya no está en su horario también es «ya registrada»; con la sesión aún en su horario responde `EN_SU_HORARIO`, como hoy.
+    const asistidaAEstaHora = sesionesDelDia.some((sesion) =>
+      dentroDeLaVentana(ahora, ventanaDeLaClase(hoy, sesion.hora_inicio, sesion.hora_fin)),
+    )
+      ? null
+      : asistenciaDeGrupoEn(asistenciasDelDia, hoy, ahora);
 
     const decision = decidirAutorizacion({
       ahora,
@@ -269,9 +275,9 @@ export class AutorizacionService {
       diaIsoDeHoy: diaIso,
       toleranciaMinutos: configuracion.toleranciaTardanzaMinutos,
       alumnoInactivo: alumno.estado === 'INACTIVO',
-      yaTieneAsistenciaHoy: asistenciasDelDia.some(
-        (asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO',
-      ),
+      yaTieneAsistenciaHoy:
+        asistidaAEstaHora !== null ||
+        asistenciasDelDia.some((asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO'),
       matricula: matricula ? { clasesTotales: matricula.clases_totales, clasesUsadas: matricula.clases_usadas } : null,
       pagoEnVerificacion,
       sesionesDeHoy: sesionesDelDia.map((sesion) => ({ horaInicio: sesion.hora_inicio, horaFin: sesion.hora_fin })),
@@ -291,6 +297,7 @@ export class AutorizacionService {
       const elegida = elegirSesion(sesionesDelDia, hoy, ahora);
       const delDia =
         asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, elegida) ??
+        asistidaAEstaHora ??
         (decision.codigo === 'ASISTENCIA_YA_REGISTRADA'
           ? (asistenciasDelDia.find(
               (asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO',
@@ -314,9 +321,10 @@ export class AutorizacionService {
     // 9. Registrar: la fila, el descuento, la falta cubierta y la auditoría, en la misma transacción.
     const metodo = identidad.tipo === 'QR' ? 'QR' : 'MANUAL';
     const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
-      INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
+      INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, estado_llegada,
                                registrado_por, registro_posterior, motivo, clave_idempotencia, tipo)
-      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matricula.id}::uuid, ${clase.id}::uuid, ${hoy}::date, ${ahora}::timestamptz,
+      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matricula.id}::uuid, ${clase.id}::uuid, ${clase.nivel}::nivel_natacion, ${clase.horaInicio}::time(0),
+              ${hoy}::date, ${ahora}::timestamptz,
               ${ahora}::timestamptz, ${metodo}::metodo_asistencia, ${decision.estadoLlegada}::estado_llegada, ${actor.id}::uuid,
               false, NULL, ${clave}::uuid, 'FUERA_HORARIO'::tipo_asistencia)
       RETURNING id::text AS id`;

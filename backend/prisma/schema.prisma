@@ -78,7 +78,7 @@ model Academia {
   consentimientos         Consentimiento[]
   solicitudes             SolicitudInscripcion[]
   matriculas              Matricula[]
-  matriculaClases         MatriculaClase[]
+  matriculaHorarios       MatriculaHorario[]
   cajas                   Caja[]
   movimientosCaja         MovimientoCaja[]
   cierresCaja             CierreCaja[]
@@ -288,7 +288,6 @@ model Clase {
 
   academia        Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   entrenador      Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matriculaClases MatriculaClase[]
   asistencias     Asistencia[]
   inasistencias   Inasistencia[]
   recuperaciones  RecuperacionCierre[]
@@ -577,7 +576,7 @@ model Matricula {
   plan          Plan                  @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   solicitud     SolicitudInscripcion? @relation(fields: [academiaId, solicitudId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   descuento     Descuento?            @relation(fields: [academiaId, descuentoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  clases        MatriculaClase[]
+  horarios      MatriculaHorario[]
   pagos         Pago[]
   asistencias   Asistencia[]
   inasistencias Inasistencia[]
@@ -591,21 +590,25 @@ model Matricula {
   @@map("matriculas")
 }
 
-/// Las clases elegidas de cada matrícula; de aquí se cuenta la ocupación de una clase.
-model MatriculaClase {
-  academiaId  String    @map("academia_id") @db.Uuid
-  matriculaId String    @map("matricula_id") @db.Uuid
-  claseId     String    @map("clase_id") @db.Uuid
-  /// Historia 010c: el instante en que la clase entró a la matrícula con un cambio de horario (nulo en las filas de la inscripción y de la renovación).
-  agregadaEn  DateTime? @map("agregada_en") @db.Timestamptz(3)
+/// Historia 038a (D-43, P4): el horario de la matrícula, un día (1 lunes a 6 sábado), una hora de inicio y el nivel que tenía el alumno al escribirlo. La clase unida no se guarda: la calcula la vista
+/// `horarios_con_clase` (Prisma no la conoce). Los CHECK de día y hora, las políticas, los privilegios, el trigger de la matrícula abierta y la vista van a mano en la migración.
+model MatriculaHorario {
+  academiaId  String        @map("academia_id") @db.Uuid
+  matriculaId String        @map("matricula_id") @db.Uuid
+  diaSemana   Int           @map("dia_semana") @db.SmallInt
+  horaInicio  DateTime      @map("hora_inicio") @db.Time(0)
+  nivel       NivelNatacion
+  /// Historia 010c: el instante en que el día y la hora entraron a la matrícula con un cambio de horario (nulo en las filas de la inscripción y de la renovación).
+  agregadaEn  DateTime?     @map("agregada_en") @db.Timestamptz(3)
+  /// Historia 038a (criterio 13 b): el instante del último cambio de nivel de la fila (nulo si nunca cambió). Quien cambia de nivel no recupera dos veces el mismo cierre.
+  nivelDesde  DateTime?     @map("nivel_desde") @db.Timestamptz(3)
 
   academia  Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   matricula Matricula @relation(fields: [academiaId, matriculaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  clase     Clase     @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@id([academiaId, matriculaId, claseId])
-  @@index([academiaId, claseId])
-  @@map("matricula_clases")
+  @@id([academiaId, matriculaId, diaSemana, horaInicio])
+  @@index([academiaId, diaSemana, horaInicio])
+  @@map("matricula_horarios")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -864,7 +867,11 @@ model Asistencia {
   alumnoId          String           @map("alumno_id") @db.Uuid
   matriculaId       String?          @map("matricula_id") @db.Uuid
   claseId           String?          @map("clase_id") @db.Uuid
-  /// La clase particular que se dio (016b): con ella, `matricula_id` y `clase_id` son nulos y el tipo es `PARTICULAR`; sin ella, los dos son obligatorios (`asistencias_particular_coherente`).
+  /// Historia 038a: el nivel y la hora de inicio de la sesión (la de la clase, la del horario o la de la recuperación). Nulos solo en una clase particular.
+  nivel             NivelNatacion?
+  horaInicio        DateTime?        @map("hora_inicio") @db.Time(0)
+  /// La clase particular que se dio (016b): con ella, `matricula_id`, `clase_id`, `nivel` y `hora_inicio` son nulos y el tipo es `PARTICULAR`; sin ella, `matricula_id`, `nivel` y `hora_inicio` son
+  /// obligatorios, y `clase_id` solo en `RECUPERACION` y `FUERA_HORARIO` (una asistencia normal de un horario sin clase no la tiene) (`asistencias_particular_coherente`).
   claseParticularId String?          @map("clase_particular_id") @db.Uuid
   fecha             DateTime         @db.Date
   llegadaEn         DateTime         @map("llegada_en") @db.Timestamptz(3)
@@ -899,24 +906,26 @@ model Asistencia {
 /// El rol de la API solo tiene `SELECT`, `INSERT` y `UPDATE (asistencia_id, cubierta_en)`; un trigger (`inasistencias_se_cubre_una_vez`), el CHECK
 /// `inasistencias_cubierta_coherente` y las políticas de RLS van a mano en la migración.
 model Inasistencia {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId   String    @map("academia_id") @db.Uuid
-  alumnoId     String    @map("alumno_id") @db.Uuid
-  matriculaId  String    @map("matricula_id") @db.Uuid
-  claseId      String    @map("clase_id") @db.Uuid
-  fecha        DateTime  @db.Date
-  registradaEn DateTime  @map("registrada_en") @db.Timestamptz(3)
-  asistenciaId String?   @map("asistencia_id") @db.Uuid
-  cubiertaEn   DateTime? @map("cubierta_en") @db.Timestamptz(3)
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId   String        @map("academia_id") @db.Uuid
+  alumnoId     String        @map("alumno_id") @db.Uuid
+  matriculaId  String        @map("matricula_id") @db.Uuid
+  claseId      String?       @map("clase_id") @db.Uuid
+  nivel        NivelNatacion
+  horaInicio   DateTime      @map("hora_inicio") @db.Time(0)
+  fecha        DateTime      @db.Date
+  registradaEn DateTime      @map("registrada_en") @db.Timestamptz(3)
+  asistenciaId String?       @map("asistencia_id") @db.Uuid
+  cubiertaEn   DateTime?     @map("cubierta_en") @db.Timestamptz(3)
 
   academia   Academia    @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno     Alumno      @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   matricula  Matricula   @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
-  clase      Clase       @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  clase      Clase?      @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   asistencia Asistencia? @relation(fields: [academiaId, asistenciaId, alumnoId, fecha], references: [academiaId, id, alumnoId, fecha], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([academiaId, id])
-  @@unique([academiaId, alumnoId, claseId, fecha], map: "inasistencias_una_por_clase_key")
+  @@unique([academiaId, alumnoId, fecha, horaInicio], map: "inasistencias_una_por_hora_key")
   @@index([academiaId, alumnoId, fecha])
   @@index([academiaId, matriculaId])
   @@map("inasistencias")
@@ -1158,7 +1167,7 @@ enum EstadoCierre {
   @@map("estado_cierre")
 }
 
-/// Un día de cierre de una academia (017a, HU-41): una fecha de Lima y, o todo el día, o una franja de horas enteras entre las 08:00 y las 20:00 (DT-1). El rol de la API tiene `SELECT`,
+/// Un día de cierre de una academia (017a, HU-41): una fecha de Lima y, o todo el día, o una franja de horas enteras entre las 06:00 y las 21:00 (DT-1; 038a, P3). El rol de la API tiene `SELECT`,
 /// `INSERT` y `UPDATE` solo de `estado` y las columnas de la anulación; nunca `DELETE`. Un cierre no se edita: se anula y se registra otro (DR-4).
 model Cierre {
   id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1194,7 +1203,7 @@ model Cierre {
 // privilegios van a mano en la migración `recuperaciones_cierre`; Prisma no los conoce.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/// La sesión de reemplazo de una clase afectada por un cierre (017b, DR-7): una fecha del mismo mes y una hora en punto de 08:00 a 19:00 (una hora de duración, con el entrenador de la clase), como
+/// La sesión de reemplazo de una clase afectada por un cierre (017b, DR-7): una fecha del mismo mes y una hora en punto de 06:00 a 20:00 (038a, P3; una hora de duración, con el entrenador de la clase), como
 /// mucho una por cierre y clase y una por clase y fecha (DT-5). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de la fecha, las horas y quién la cambió; nunca `DELETE`.
 model RecuperacionCierre {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

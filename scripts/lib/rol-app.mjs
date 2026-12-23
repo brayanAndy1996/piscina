@@ -222,10 +222,14 @@ export const PRIVILEGIOS_APP = Object.freeze(
     { tabla: 'matriculas', columna: 'motivo_ajuste', privilegio: 'UPDATE' },
     // Historia 009 (criterio 1): cada asistencia descuenta una clase de la matrícula.
     { tabla: 'matriculas', columna: 'clases_usadas', privilegio: 'UPDATE' },
-    { tabla: 'matricula_clases', columna: null, privilegio: 'SELECT' },
-    { tabla: 'matricula_clases', columna: null, privilegio: 'INSERT' },
-    // Historia 010c (criterio 34): el cambio de horario borra las clases que salen (segunda excepción a «sin DELETE», junto a `apoderados`).
-    { tabla: 'matricula_clases', columna: null, privilegio: 'DELETE' },
+    { tabla: 'matricula_horarios', columna: null, privilegio: 'SELECT' },
+    { tabla: 'matricula_horarios', columna: null, privilegio: 'INSERT' },
+    // Historia 010c (criterio 34): el cambio de horario borra los días y horas que salen (segunda excepción a «sin DELETE», junto a `apoderados`).
+    { tabla: 'matricula_horarios', columna: null, privilegio: 'DELETE' },
+    // Historia 038a (criterios 1 y 2): la app cambia solo el nivel de una fila del horario (y `nivel_desde`, criterio 13 b), y lee la vista con la clase unida (`security_invoker`).
+    { tabla: 'matricula_horarios', columna: 'nivel', privilegio: 'UPDATE' },
+    { tabla: 'matricula_horarios', columna: 'nivel_desde', privilegio: 'UPDATE' },
+    { tabla: 'horarios_con_clase', columna: null, privilegio: 'SELECT' },
     // Historia 006 (criterio 2): las tres tablas de la caja. Nada se borra y los movimientos no cambian (sin UPDATE). En `cajas` solo
     // cambian el estado y `actualizado_en`; en `cierres_caja`, nada (ningún monto de un cierre cambia y, desde la 030, tampoco se registra una reapertura).
     { tabla: 'cajas', columna: null, privilegio: 'SELECT' },
@@ -407,9 +411,33 @@ export const PRIVILEGIOS_APP = Object.freeze(
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
+/**
+ * Lo que la app podía hacer con tablas o columnas que una migración quita. `db:crear` corre antes de migrar, así que una base que
+ * viene de una versión anterior todavía los tiene: se aceptan solo ahí, porque desaparecen con la migración (la API, que revisa
+ * con `PRIVILEGIOS_APP` después de migrar, no los acepta). No se agregan a `PRIVILEGIOS_APP`.
+ */
+const PRIVILEGIOS_POR_RETIRAR = Object.freeze(
+  [
+    // Historia 038a: `matricula_horarios` reemplaza a `matricula_clases` (20261223120000_horario_de_matricula).
+    { tabla: 'matricula_clases', columna: null, privilegio: 'SELECT' },
+    { tabla: 'matricula_clases', columna: null, privilegio: 'INSERT' },
+    { tabla: 'matricula_clases', columna: null, privilegio: 'DELETE' },
+  ].map((privilegio) => Object.freeze(privilegio)),
+);
+
+/** ¿El privilegio es de una tabla o columna que quita una migración que todavía no se aplicó en esa base? */
+export function esPrivilegioPorRetirar(efectivo) {
+  return estaEn(PRIVILEGIOS_POR_RETIRAR, efectivo);
+}
+
 /** ¿Está permitido el privilegio efectivo? `(t, null, p)` si está `(t, null, p)`; `(t, c, p)` si está `(t, null, p)` o `(t, c, p)`. */
-function estaPermitido({ tabla, columna, privilegio }) {
-  return PRIVILEGIOS_APP.some(
+function estaPermitido(efectivo) {
+  return estaEn(PRIVILEGIOS_APP, efectivo);
+}
+
+/** La misma regla sobre cualquier lista de privilegios. */
+function estaEn(lista, { tabla, columna, privilegio }) {
+  return lista.some(
     (permitido) =>
       permitido.tabla === tabla &&
       permitido.privilegio === privilegio &&

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { sembrarPanelDelEntrenador } from '../utilidades/sembrar-entrenador';
+import { omitirSiEsDomingo } from '../utilidades/horarios';
 
 // Historia 012, criterio 27: el entrenador ingresa en `/a/{academia}/ingresar` con su DNI como usuario y clave, cambia la contraseña obligatoria, ve en
 // «Mi horario» su clase de hoy con «2 alumnos», abre la lista y ve «Aviso médico» solo en el alumno con alergia, abre su ficha y ve la alergia y su
@@ -12,6 +13,7 @@ import { sembrarPanelDelEntrenador } from '../utilidades/sembrar-entrenador';
 test('el entrenador ve su horario con el aviso médico, la ficha de su alumno con la asistencia, no ve al alumno de otro entrenador y cierra sesión', async ({
   page,
 }) => {
+  omitirSiEsDomingo();
   const datos = await sembrarPanelDelEntrenador();
   const claveNueva = `Clave-nueva-${randomBytes(4).toString('hex')}`;
   const valentina = datos.alumnoConAlergia;

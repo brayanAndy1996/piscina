@@ -230,7 +230,7 @@ const elegirOtroDiaDeLaGrilla = async (page: Page) => {
   const dias = page.getByRole('group', { name: 'Día de la semana' }).getByRole('button');
   const cuantos = await dias.count();
   if (cuantos === 0) throw new Error('el selector de día no está a la vista (solo existe en el celular)');
-  // Los botones se recorren por su posición fija (siete, de lunes a domingo): el que está pulsado al abrir es el de hoy.
+  // Los botones se recorren por su posición fija (seis, de lunes a sábado): el que está pulsado al abrir es el de hoy.
   const posiciones = Array.from({ length: cuantos }, (_, posicion) => posicion);
   const deHoy = await Promise.all(
     posiciones.map(async (p) => (await dias.nth(p).getAttribute('aria-pressed')) === 'true'),

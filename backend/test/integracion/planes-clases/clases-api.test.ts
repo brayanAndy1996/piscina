@@ -1,4 +1,5 @@
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la respuesta de crear una clase (criterio 16) lleva `vigenciaInicio` y `vigenciaFin`, nulas si no se indican. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): no hay clases en domingo y los bloques van de 06:00 a 20:00 (antes de 08:00 a 19:00). No se quitó ninguna otra comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -146,7 +147,7 @@ describe('clases: API de la academia', () => {
       expect(claseDe(respuesta)).toMatchObject({ horaInicio: '19:00', horaFin: '20:00' });
     });
 
-    it.each(['07:00', '20:00', '08:30', '8:00', '08:00:00', '24:00', '', null, 8])(
+    it.each(['05:00', '21:00', '08:30', '8:00', '08:00:00', '24:00', '', null, 8])(
       'criterio 17: la hora de inicio %j responde 400 con el error en horaInicio y no escribe nada',
       async (hora) => {
         const antes = await estadoDeA();
@@ -161,6 +162,7 @@ describe('clases: API de la academia', () => {
 
     it.each([
       ['diaSemana 0', { diaSemana: 0 }, 'diaSemana'],
+      ['diaSemana 7 (domingo)', { diaSemana: 7 }, 'diaSemana'],
       ['diaSemana 8', { diaSemana: 8 }, 'diaSemana'],
       ['diaSemana 1.5', { diaSemana: 1.5 }, 'diaSemana'],
       ['diaSemana "1"', { diaSemana: '1' }, 'diaSemana'],
@@ -177,8 +179,8 @@ describe('clases: API de la academia', () => {
       expect(await estadoDeA()).toEqual(antes);
     });
 
-    it('criterio 17: los siete días se aceptan', async () => {
-      for (let dia = 1; dia <= 7; dia++) {
+    it('criterio 17: los seis días, de lunes a sábado, se aceptan', async () => {
+      for (let dia = 1; dia <= 6; dia++) {
         const respuesta = await crear(cuerpoClase(e.entrenadorA.id, { diaSemana: dia }));
         expect(respuesta.status, `día ${dia}: ${JSON.stringify(respuesta.body)}`).toBe(201);
       }

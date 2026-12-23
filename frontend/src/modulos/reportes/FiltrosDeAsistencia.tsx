@@ -1,6 +1,7 @@
 import {
   type AlcanceDeReporteDeAsistencia,
   type AlumnoEncontrado,
+  BLOQUES,
   ESTADOS_CLASE_PARTICULAR,
   ESTADOS_MENSUALIDAD,
   NIVELES,
@@ -88,7 +89,9 @@ export function FiltrosDeAsistencia({
     if (estadoDelReporte !== undefined) setValue('estado', estadoDelReporte);
   }, [estadoDelReporte, setValue]);
 
-  const horasDeInicio = [...new Set(opciones.clases.map((clase) => clase.horaInicio))].sort();
+  // R4 ofrece todas las horas: también hay sesiones de horarios sin clase (038a, criterio 12). Los demás, las de las clases.
+  const horasDeInicio: readonly string[] =
+    reporte === 'ASISTENCIA_GENERAL' ? BLOQUES : [...new Set(opciones.clases.map((clase) => clase.horaInicio))].sort();
 
   const ver = handleSubmit((campos) => {
     const resultado = consultaDeCampos(reporte, { ...campos, alumnoId: alumno?.id ?? '' }, hoy);

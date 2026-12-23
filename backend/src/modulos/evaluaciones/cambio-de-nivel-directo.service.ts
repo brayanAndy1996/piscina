@@ -16,12 +16,12 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearClasesParaCupo } from '../clases';
 import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
+import { leerHorarioDeLaMatricula, reemplazarHorarioPorClases } from '../matriculas';
 import { leerClasesPorIds, leerPlan } from '../inscripciones/lectura';
 import {
   ACCION_HORARIO_CAMBIADO,
   clasesDelCambioConVigencia,
   erroresUniformes,
-  escribirCambioDeClases,
   exigir,
   exigirCupoDeLasQueEntran,
   leerMatriculasConOferta,
@@ -49,7 +49,7 @@ import { leerRecomendacionPendienteDelAlumno } from './lectura';
 
 /**
  * El cambio de nivel directo por recepción, con las clases de una matrícula si se quiere (lote 029, cambio 2; HU-03, HU-21, RN-11, RN-22, D-23, DT-2, DT-3). Reutiliza el
- * cambio de horario de la 010c (`../mensualidades/cambio-de-clases`: la oferta, el cupo y la escritura de `matricula_clases`) y el bloqueo de cupos (`bloquearClasesParaCupo`):
+ * cambio de horario de la 010c (`../mensualidades/cambio-de-clases`: la oferta y el cupo; la escritura es `reemplazarHorarioPorClases`) y el bloqueo de cupos (`bloquearClasesParaCupo`):
  * no duplica la cuenta del aforo.
  *
  * `cambiar` corre en una transacción de la academia de la sesión con el orden de bloqueos del criterio 2.7 (el de 010c y 013, sin ciclos): `bloquearActorVigente` (primera sentencia)
@@ -125,6 +125,7 @@ export class CambioDeNivelDirectoService {
     const horario = datos.horario;
     let matricula: MatriculaParaElCambio | null = null;
     let actuales: string[] = [];
+    let filasDelHorario = 0;
     let diferencia = diferenciaDeClases([], []);
     let pedidas: string[] = [];
     let bloqueadas: Awaited<ReturnType<typeof bloquearClasesParaCupo>> = [];
@@ -132,6 +133,7 @@ export class CambioDeNivelDirectoService {
       // La matrícula con `FOR UPDATE`; una que no es de este alumno responde lo mismo que una que no se puede modificar.
       matricula = await bloquearMatriculaDelAlumno(tx, horario.matriculaId.toLowerCase(), alumno.id);
       actuales = matricula ? await leerClaseIdsDeLaMatricula(tx, matricula.id) : [];
+      filasDelHorario = matricula ? (await leerHorarioDeLaMatricula(tx, matricula.id)).length : 0;
       // `claseIdsSchema` ya rechaza los ids repetidos (sin distinguir mayúsculas): solo se normalizan y se ordenan.
       pedidas = horario.claseIds.map((id) => id.toLowerCase()).sort();
       diferencia = diferenciaDeClases(actuales, pedidas);
@@ -179,8 +181,10 @@ export class CambioDeNivelDirectoService {
       datosDespues: { nivel: datos.nivel },
       ip,
     });
-    if (matricula !== null && (diferencia.salen.length > 0 || diferencia.entran.length > 0)) {
-      await escribirCambioDeClases(tx, matricula.id, diferencia, ahora);
+    const cambiaElHorario =
+      diferencia.salen.length > 0 || diferencia.entran.length > 0 || filasDelHorario !== actuales.length;
+    if (matricula !== null && cambiaElHorario) {
+      await reemplazarHorarioPorClases(tx, matricula.id, pedidas, ahora);
       await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
         actorTipo: 'USUARIO',
         actorId: actor.id,

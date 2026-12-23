@@ -902,6 +902,46 @@ Para probarlo, con `npm run dev` encendido. Si todavía no cobraste en efectivo 
 
 Quien todavía no pagó no tiene ficha: busca `20000002` en **Solicitudes de inscripción** y verás que no hay **Editar datos** (ver «Si la persona todavía no pagó» en la guía de uso).
 
+## Después de traer la historia 038a
+
+La 038a es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Cambia cómo se guarda el
+horario del alumno: ya no guarda la clase, sino el día, la hora y el nivel, y la clase con entrenador se busca al leer. Trae las
+horas de 06:00 a 21:00 y quita los domingos de los planes, las clases, las recuperaciones y las clases particulares.
+Tiene una migración nueva, `20261223120000_horario_de_matricula`. Todavía no cambia el cupo (sigue por clase) ni el formulario de
+inscripción: eso llega con la 038b y la 038c.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla. Úsalo en lugar
+  de `npm run db:migrar`, que no corre la semilla.
+- `npm ci` es el paso de siempre después de un `git pull`; la 038a no trae paquetes nuevos. No hay variables nuevas en tu `.env`.
+- Si la migración se detiene con el mensaje «Recrea la base de desarrollo: hay clases, planes o particulares en domingo», la base
+  de desarrollo tiene algo en domingo. Recrea la base con los comandos de **Borrar la base de desarrollo y empezar de cero**
+  (`docker compose down -v`, `docker compose up -d` y `npm run db:preparar`). Se pierden los datos de desarrollo, no el código.
+  Más detalles en «La migración `20261223120000_horario_de_matricula` se detiene», en «Problemas frecuentes».
+
+Para probarla, con `npm run dev` encendido:
+
+1. **Horas y días.** Entra como administrador de `delfines` en **http://localhost:5173/a/delfines/ingresar** (DNI `10000001`) y
+   pulsa **Clases y horarios**. La grilla tiene seis días, de lunes a sábado, y bloques de 1 hora de 06:00 a 21:00. No hay domingo.
+2. **Una clase a las 06:00.** Pulsa **Nueva clase**, elige **Nivel** Básico, marca **Lunes**, elige el **Bloque** de 06:00 a 07:00,
+   un **Entrenador** (por ejemplo, «Fuentes Ibarra, Paula») y **Aforo (alumnos)** `25`, y pulsa **Crear clase**. Debe aparecer
+   «Clase creada: Básico, lunes de 06:00 a 07:00.», y la clase queda en su bloque de la grilla.
+3. **Veces por semana.** En **Planes**, el campo **Veces por semana** acepta de 1 a 6. Con 7, la web dice que debe ser de 1 a 6
+   veces, y no guarda el plan.
+4. **Cierres por horas.** En **Días de cierre**, la **Hora de inicio** va de 06:00 a 20:00 y la **Hora de fin** de 07:00 a 21:00
+   (ver «Probar los días de cierre»).
+5. **«Sin entrenador asignado».** Esta entrega todavía no permite crear desde la web un horario sin clase: las inscripciones siguen
+   eligiendo clases que ya existen. Por eso no hay un paso manual para verlo. Se probará de verdad con la 038b, cuando la
+   inscripción acepte un día y una hora aunque la clase todavía no exista, y la clase se una sola al crearse.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1086,8 +1126,8 @@ probarlos con los datos de ejemplo de `delfines`:
    mayúsculas).». Pulsa **Cancelar**.
 5. Pulsa **Editar** en **Plan de prueba**, quita la marca de **Plan activo** y pulsa **Guardar cambios**. El plan aparece
    como **Inactivo**: no se borra, y puedes volver a activarlo.
-6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: siete días por bloques de 1 hora, de
-   08:00 a 20:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
+6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: seis días, de lunes a sábado, por bloques de 1 hora, de
+   06:00 a 21:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
    Fuentes (dos entrenadores distintos en el mismo bloque); el lunes a las 19:00, una Intermedio con Mario; el miércoles a las
    18:00, una Avanzado con Mario; el viernes a las 18:00, una Básico con Mario; y Básico a las 18:00 con Paula los
    **martes, miércoles y jueves** (estas tres las añadió la historia 005a).
@@ -1110,7 +1150,7 @@ probarlos con los datos de ejemplo de `delfines`:
     la clase aparece con la insignia **Inactiva**, y su bloque queda libre para otra clase del mismo nivel.
 12. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
     un modelo. También sirve reducir la ventana a menos de 768 píxeles de ancho. Verás los días como botones (**Lunes**,
-    **Martes**, **Miércoles**, **Jueves**, **Viernes**, **Sábado** y **Domingo**) y la grilla muestra un solo día; los bloques sin clases dicen
+    **Martes**, **Miércoles**, **Jueves**, **Viernes** y **Sábado**) y la grilla muestra un solo día; los bloques sin clases dicen
     «Sin clases». Al abrir la página aparece el día de hoy según la hora de Lima. Pulsa **Viernes** para ver las clases del
     viernes.
 
@@ -2094,7 +2134,7 @@ npm run dev
 
 La academia `tiburones` no tiene clases particulares.
 
-**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el menú del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 08:00 a 19:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
+**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el menú del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 06:00 a 20:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
 
 Pulsa **Guardar y autorizar**: aparece «Clase de … guardada y autorizada: ya aparece en «Por cobrar»». Con **Guardar**, la clase queda **Creada** y se autoriza después desde la pestaña **Todas**, con el botón **Autorizar**. Pulsa **Autorizar** en la tarjeta de Rodrigo para que aparezca en **Por cobrar**.
 
@@ -2170,7 +2210,7 @@ Pulsa **Ver las clases afectadas**. Cada clase muestra su hora, su nivel, su dí
 
 **2. Registrar un cierre.** Desde el menú del panel, pulsa **Días de cierre** y después **Registrar cierre**. En **Fecha**, elige un día futuro, por ejemplo el miércoles 20/01/2027. Con **Todo el día** marcado, el cierre afecta a las dos clases de los miércoles: Avanzado, de 18:00 a 19:00, y Básico, de 18:00 a 19:00. Elige el **Motivo** «Mantenimiento» y pulsa **Guardar cierre**: aparece «Cierre del 20/01/2027 registrado.», y el cierre sale en la lista con «2 clases afectadas».
 
-Para un cierre por horas, quita la marca de **Todo el día** y elige la **Hora de inicio** y la **Hora de fin**, en punto y entre las 08:00 y las 20:00. Por ejemplo, de 08:00 a 12:00 no toca ninguna clase de 18:00, y la lista dice «0 clases afectadas».
+Para un cierre por horas, quita la marca de **Todo el día** y elige la **Hora de inicio** y la **Hora de fin**, en punto (la de inicio entre las 06:00 y las 20:00, y la de fin entre las 07:00 y las 21:00). Por ejemplo, de 08:00 a 12:00 no toca ninguna clase de 18:00, y la lista dice «0 clases afectadas».
 
 Dos errores que puedes provocar a propósito:
 
@@ -2198,7 +2238,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar las recuperaciones
 
-La historia 017b completa los días de cierre (HU-41) con las recuperaciones: cuando la piscina cierra, el administrador asigna cuándo se recupera cada clase afectada, y el alumno y el entrenador lo ven en su panel. Una recuperación es del mismo mes que el cierre, de otro día de la semana que la clase, empieza en punto entre las 08:00 y las 19:00, dura una hora y tiene el mismo entrenador. Si la cambias, la web pide un motivo. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+La historia 017b completa los días de cierre (HU-41) con las recuperaciones: cuando la piscina cierra, el administrador asigna cuándo se recupera cada clase afectada, y el alumno y el entrenador lo ven en su panel. Una recuperación es del mismo mes que el cierre, de otro día de la semana que la clase, empieza en punto entre las 06:00 y las 20:00, nunca en domingo, dura una hora y tiene el mismo entrenador. Si la cambias, la web pide un motivo. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -2734,6 +2774,14 @@ npm run db:preparar
 ```
 
 **Se pierden los datos de desarrollo**: las academias, los usuarios, las solicitudes y las cajas que hayas creado en tu PC. El código del proyecto no cambia. Si también falla el paso «Migrando la base de pruebas», aplica la misma solución.
+
+### La migración `20261223120000_horario_de_matricula` se detiene
+
+Síntoma: `npm run db:preparar` se detiene en el paso «Migrando la base de desarrollo». Si hay algo en domingo, el mensaje es «Recrea la base de desarrollo: hay clases, planes o particulares en domingo». Si hay dos faltas del mismo alumno a la misma fecha y hora, el mensaje es «Recrea la base de desarrollo: hay dos faltas del mismo alumno en la misma fecha y hora».
+
+Causa: desde la 038a los planes, las clases, las clases particulares y las recuperaciones de cierre no aceptan domingo, y cada falta es única por alumno, fecha y hora. La migración no convierte ni borra esos datos en silencio, para no perderlos sin avisar. Volver a ejecutar `npm run db:preparar` no lo arregla.
+
+Solución: recrea la base de desarrollo con los pasos de [Borrar la base de desarrollo y empezar de cero](#borrar-la-base-de-desarrollo-y-empezar-de-cero) (`docker compose down -v`, `docker compose up -d` y `npm run db:preparar`), en PowerShell, dentro de la carpeta del proyecto. **Se pierden los datos de desarrollo**; el código del proyecto no cambia.
 
 ### `npm ci` falla con sharp, o la API no arranca con «Could not load the "sharp" module»
 

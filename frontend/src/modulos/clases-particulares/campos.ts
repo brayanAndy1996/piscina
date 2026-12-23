@@ -46,11 +46,11 @@ export function esCampoClase(campo: string): campo is CampoClase {
   return (CAMPOS_CLASE as readonly string[]).includes(campo);
 }
 
-/** Las horas de inicio que se ofrecen: de 08:00 a 19:30, en pasos de 15 minutos (DR-4). */
-export const HORAS_DE_INICIO: readonly string[] = Array.from({ length: 48 }, (_, i) => {
-  const minutos = 8 * 60 + i * PASO_EN_MINUTOS;
+/** Las horas de inicio que se ofrecen: de 06:00 a 20:30, en pasos de 15 minutos (DR-4). Salen de los contratos: las que admiten la duración más corta. */
+export const HORAS_DE_INICIO: readonly string[] = Array.from({ length: (24 * 60) / PASO_EN_MINUTOS }, (_, i) => {
+  const minutos = i * PASO_EN_MINUTOS;
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
-});
+}).filter((hora) => esHorarioDeClaseParticularPermitido(hora, DURACION_MINIMA));
 
 /** Las duraciones que se ofrecen: de 30 a 120 minutos, en pasos de 15. */
 export const DURACIONES: readonly number[] = Array.from(
@@ -112,12 +112,12 @@ function duracionDe(campos: CamposClase): number {
   return campos.duracionMinutos.trim() === '' ? Number.NaN : Number(campos.duracionMinutos);
 }
 
-/** Si la hora y la duración juntas pasan de las 20:00 (RN-09), el error va en la duración. */
+/** Si la hora y la duración juntas pasan de las 21:00 (RN-09), el error va en la duración. */
 function errorDeFinDeLaClase(campos: CamposClase): ErroresClase {
   const duracion = duracionDe(campos);
   if (campos.horaInicio === '' || Number.isNaN(duracion)) return {};
   if (esHorarioDeClaseParticularPermitido(campos.horaInicio, duracion)) return {};
-  return { duracionMinutos: 'La clase debe terminar a las 20:00 como tarde.' };
+  return { duracionMinutos: 'La clase debe terminar a las 21:00 como tarde.' };
 }
 
 export type Validacion<T, E = ErroresClase> = { correcto: true; datos: T } | { correcto: false; errores: E };

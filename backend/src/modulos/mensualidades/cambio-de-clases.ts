@@ -1,20 +1,30 @@
-import type { MatriculaDelHorario, NivelNatacion, RespuestaCambioHorario } from '@aquagestion/contratos';
+import type {
+  ClaseDeLaOferta,
+  MatriculaDelHorario,
+  NivelNatacion,
+  RespuestaCambioHorario,
+} from '@aquagestion/contratos';
 import { anioYMesEnLima } from '../../comun/fechas';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 import { clasesFueraDeVigencia } from '../clases';
 import { ordenDeClases } from '../clases/dominio/clase';
 import { type ErrorDeSeleccion } from '../inscripciones/dominio/seleccion';
 import { leerClasesVigentes, leerPlan } from '../inscripciones/lectura';
-import { type ClaseElegida, clasesRestantes } from '../matriculas';
+import { type ClaseElegida, clasesRestantes, type FilaDelHorario, leerHorarioDeLaMatricula } from '../matriculas';
 import { cuposDelHorario } from './cupo-del-horario';
-import { type DiferenciaDeClases, sePuedeCambiarElHorario } from './dominio/horario';
+import { sePuedeCambiarElHorario } from './dominio/horario';
 import { inicioDelMesEnLima, textoDelMes } from './dominio/ventana';
 import { sinCupoParaRenovar } from './errores';
-import { leerClasesDeLaMatricula, leerMatriculasParaElCambio, type MatriculaParaElCambio } from './lectura';
+import {
+  aClaseDeMensualidad,
+  leerClasesDeLaMatricula,
+  leerMatriculasParaElCambio,
+  type MatriculaParaElCambio,
+} from './lectura';
 
 /**
  * Lo que el cambio de horario de una matrícula (010c) y el cambio de nivel directo con clases (029, criterio 2.6) comparten: la lectura de las matrículas modificables con su
- * oferta, el cupo de las clases que entran, las escrituras de `matricula_clases` y la respuesta. Una sola cuenta de cupo y una sola escritura, para que las dos rutas no puedan
+ * oferta, el cupo de las clases que entran, la escritura del horario (`matricula_horarios`, 038a) y la respuesta. Una sola cuenta de cupo y una sola escritura, para que las dos rutas no puedan
  * diverger (RN-11). Nada de aquí toma bloqueos: quien llama ya los tomó, en el orden de bloqueos del criterio 39 de 010.
  */
 
@@ -99,25 +109,25 @@ export async function leerMatriculasConOferta(
     // El plan de una matrícula existe siempre: la llave foránea compuesta (academia_id, plan_id) lo garantiza.
     const plan = exigir((await leerPlan(tx, matricula.planId)) ?? undefined, 'el plan de la matrícula');
     const planAplica = plan.nivelesAplicables.includes(nivel);
-    const clases = await leerClasesDeLaMatricula(tx, matricula.id);
+    const horario = await leerHorarioDeLaMatricula(tx, matricula.id);
     // Las clases vigentes en el mes de esta matrícula (031a, criterio 7): cada matrícula tiene su mes.
     const activas = (await leerClasesVigentes(tx, { anio: matricula.anio, mes: matricula.mes }))
       .filter((clase) => clase.nivel === nivel)
       .sort(ordenDeClases);
-    const delPlan =
-      entrada.vaciarSiElPlanNoAplica && !planAplica
-        ? []
-        : activas.filter(
-            (clase) =>
-              plan.diasPermitidos.includes(clase.diaSemana) && plan.franjasPermitidas.includes(clase.horaInicio),
-          );
+    // Con `vaciarSiElPlanNoAplica`, un plan que no vale para el nivel no ofrece nada, tampoco las filas sin clase.
+    const sinOferta = entrada.vaciarSiElPlanNoAplica && !planAplica;
+    const delPlan = sinOferta
+      ? []
+      : activas.filter(
+          (clase) => plan.diasPermitidos.includes(clase.diaSemana) && plan.franjasPermitidas.includes(clase.horaInicio),
+        );
     const { cupoLibrePorClase, esMesSiguiente, titulares } = await cuposDelHorario(tx, {
       alumnoId,
       mesDeLaMatricula: { anio: matricula.anio, mes: matricula.mes },
       mesEnCurso,
       ahora,
       clases: delPlan,
-      propias: new Set(clases.map((clase) => clase.id)),
+      propias: new Set(horario.flatMap((fila) => (fila.claseId === null ? [] : [fila.claseId]))),
     });
     salida.push({
       planAplica,
@@ -132,22 +142,51 @@ export async function leerMatriculasConOferta(
           diasPermitidos: [...plan.diasPermitidos],
           franjasPermitidas: [...plan.franjasPermitidas],
         },
-        clases,
+        clases: horario.map(aClaseDeMensualidad),
         clasesTotales: matricula.clasesTotales,
         clasesUsadas: matricula.clasesUsadas,
-        clasesDelPlan: delPlan.map((clase) => ({
-          id: clase.id,
-          nivel: clase.nivel,
-          diaSemana: clase.diaSemana,
-          horaInicio: clase.horaInicio,
-          horaFin: clase.horaFin,
-          cuposRestantes: Math.max(0, exigir(cupoLibrePorClase.get(clase.id), 'el cupo de una clase del plan')),
-          conPrioridad: esMesSiguiente && titulares.has(clase.id),
-        })),
+        clasesDelPlan: sinOferta
+          ? []
+          : conFilasSinClase(
+              delPlan.map((clase) => ({
+                id: clase.id,
+                nivel: clase.nivel,
+                diaSemana: clase.diaSemana,
+                horaInicio: clase.horaInicio,
+                horaFin: clase.horaFin,
+                cuposRestantes: Math.max(0, exigir(cupoLibrePorClase.get(clase.id), 'el cupo de una clase del plan')),
+                conPrioridad: esMesSiguiente && titulares.has(clase.id),
+              })),
+              horario,
+            ),
       },
     });
   }
   return salida;
+}
+
+/**
+ * La oferta con las filas sin clase del horario actual (038a, criterio 12), para que la web no las pierda: van con `id: null`, sin cupo ni prioridad (no se pueden enviar en `claseIds`), en el orden
+ * de día y hora de la oferta. No repite la que la oferta ya trae con clase (mismo nivel, día y hora).
+ */
+export function conFilasSinClase(
+  oferta: readonly ClaseDeLaOferta[],
+  horario: readonly FilaDelHorario[],
+): ClaseDeLaOferta[] {
+  const ofrecidas = new Set(oferta.map((clase) => `${clase.nivel}|${clase.diaSemana}|${clase.horaInicio}`));
+  const sinClase = horario
+    .filter((fila) => fila.claseId === null && !ofrecidas.has(`${fila.nivel}|${fila.diaSemana}|${fila.horaInicio}`))
+    .map((fila) => ({
+      id: null,
+      nivel: fila.nivel,
+      diaSemana: fila.diaSemana,
+      horaInicio: fila.horaInicio,
+      horaFin: fila.horaFin,
+      cuposRestantes: 0,
+      conPrioridad: false,
+    }));
+  if (sinClase.length === 0) return [...oferta];
+  return [...oferta, ...sinClase].sort((a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio));
 }
 
 /**
@@ -185,27 +224,6 @@ export async function exigirCupoDeLasQueEntran(
   if (sinLugar.length > 0) throw sinCupoParaRenovar(sinLugar);
 }
 
-/** Escribe el cambio: las filas de las clases que salen se borran y las que entran se insertan con `agregada_en` = «ahora»; las que se quedan no cambian (criterio 37 de 010). */
-export async function escribirCambioDeClases(
-  tx: TransaccionAcademia,
-  matriculaId: string,
-  diferencia: DiferenciaDeClases,
-  ahora: Date,
-): Promise<void> {
-  if (diferencia.salen.length > 0) {
-    await tx.cliente.$executeRaw`
-      DELETE FROM matricula_clases
-       WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid
-         AND clase_id = ANY(${[...diferencia.salen]}::uuid[])`;
-  }
-  if (diferencia.entran.length > 0) {
-    await tx.cliente.$executeRaw`
-      INSERT INTO matricula_clases (academia_id, matricula_id, clase_id, agregada_en)
-      SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, clase.id, ${ahora}::timestamptz
-        FROM unnest(${[...diferencia.entran]}::uuid[]) AS clase(id)`;
-  }
-}
-
 /** La matrícula tal como queda (criterio 35 de 010): sus clases, las que le quedan por usar sin cambios y las ocurrencias del nuevo horario que faltan. */
 export async function responderMatricula(
   tx: TransaccionAcademia,
@@ -214,6 +232,7 @@ export async function responderMatricula(
   ahora: Date,
 ): Promise<RespuestaCambioHorario['matricula']> {
   const clases = await leerClasesDeLaMatricula(tx, matricula.id);
+  // También los días sin clase cuentan: el alumno asiste igual (P4).
   const elegidas: ClaseElegida[] = clases.map((clase) => ({
     diaSemana: clase.diaSemana,
     horaInicio: clase.horaInicio,

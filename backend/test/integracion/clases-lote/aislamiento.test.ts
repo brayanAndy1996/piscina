@@ -1,4 +1,5 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo): los casos de siete días pasan a seis. No se quitó ninguna comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -172,12 +173,10 @@ describe('criterio 7: aislamiento de POST /api/clases/lote entre academias', () 
       expect(await estadoDeAcademias(e.A.id, e.B.id)).toEqual(antes);
     });
 
-    it('criterio 7 d: el entrenador de B responde lo mismo con un día que choca en B y con los siete días: nada se crea', async () => {
+    it('criterio 7 d: el entrenador de B responde lo mismo con un día que choca en B y con los seis días: nada se crea', async () => {
       const antes = await estadoDeAcademias(e.A.id, e.B.id);
 
-      const respuesta = await lote(
-        cuerpoLote(entrenadorB.id, { diasSemana: [1, 2, 3, 4, 5, 6, 7], horaInicio: '10:00' }),
-      );
+      const respuesta = await lote(cuerpoLote(entrenadorB.id, { diasSemana: [1, 2, 3, 4, 5, 6], horaInicio: '10:00' }));
 
       expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(409);
       expect(cuerpoDeLote(respuesta)?.codigo).toBe('ENTRENADOR_NO_VALIDO');
@@ -197,12 +196,12 @@ describe('criterio 7: aislamiento de POST /api/clases/lote entre academias', () 
       expect(await leerClases(e.A.id)).toHaveLength(3);
     });
 
-    it('criterio 7 e: un lote de A con los siete días del mismo nivel y hora que una clase de B tampoco choca', async () => {
+    it('criterio 7 e: un lote de A con los seis días del mismo nivel y hora que una clase de B tampoco choca', async () => {
       const respuesta = await lote(
-        cuerpoLote(e.entrenadorA.id, { nivel: 'BASICO', diasSemana: [1, 2, 3, 4, 5, 6, 7], horaInicio: '10:00' }),
+        cuerpoLote(e.entrenadorA.id, { nivel: 'BASICO', diasSemana: [1, 2, 3, 4, 5, 6], horaInicio: '10:00' }),
       );
 
-      exigirLoteCreado(respuesta, 7);
+      exigirLoteCreado(respuesta, 6);
     });
 
     it('criterio 7 e: un choque real en A sigue siendo choque aunque B tenga otra clase igual: 409 con el día de A', async () => {

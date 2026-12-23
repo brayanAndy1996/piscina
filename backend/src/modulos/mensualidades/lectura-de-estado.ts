@@ -52,12 +52,11 @@ export async function leerMensualidadesParaEstado(
              m.plan_id::text AS plan_id, p.nombre AS plan_nombre, m.clases_usadas::int AS clases_usadas, m.clases_totales::int AS clases_totales,
              to_char(m.fecha_inicio, 'YYYY-MM-DD') AS desde, to_char(m.fecha_fin, 'YYYY-MM-DD') AS hasta,
              COALESCE((
-               SELECT json_agg(json_build_object('id', c.id::text, 'diaSemana', c.dia_semana::int,
-                                                 'horaInicio', to_char(c.hora_inicio, 'HH24:MI'), 'horaFin', to_char(c.hora_fin, 'HH24:MI'))
-                              ORDER BY c.dia_semana, c.hora_inicio, c.id)
-                 FROM matricula_clases mc
-                 JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-                WHERE mc.academia_id = m.academia_id AND mc.matricula_id = m.id), '[]'::json) AS clases
+               SELECT json_agg(json_build_object('id', h.clase_id::text, 'diaSemana', h.dia_semana::int,
+                                                 'horaInicio', to_char(h.hora_inicio, 'HH24:MI'), 'horaFin', to_char(h.hora_fin, 'HH24:MI'))
+                              ORDER BY h.dia_semana, h.hora_inicio)
+                 FROM horarios_con_clase h
+                WHERE h.academia_id = m.academia_id AND h.matricula_id = m.id), '[]'::json) AS clases
         FROM matriculas m
         JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.estado IN ('ALUMNO_ACTIVO', 'ALUMNO_VENCIDO')
         JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id

@@ -243,7 +243,8 @@ export const solicitudPanelSchema = z.strictObject({
   plan: z.strictObject({ id: z.uuid(), nombre: z.string() }),
   clases: z.array(
     z.strictObject({
-      id: z.uuid(),
+      /** `null` si el día y la hora aún no tienen clase con entrenador (038a, criterio 12). */
+      id: z.uuid().nullable(),
       nivel: nivelNatacionSchema,
       diaSemana: diaSemanaSchema,
       horaInicio: horaBloqueSchema,

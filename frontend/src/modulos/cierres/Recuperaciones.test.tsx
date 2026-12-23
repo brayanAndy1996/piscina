@@ -151,7 +151,7 @@ describe('«Asignar recuperación» en el detalle del cierre (criterio 39)', () 
     const horas = within(within(dialogo).getByLabelText('Hora de inicio')).getAllByRole('option');
     expect(horas.map((hora) => hora.textContent)).toEqual([
       'Elige la hora',
-      ...Array.from({ length: 12 }, (_, i) => `${String(8 + i).padStart(2, '0')}:00`),
+      ...Array.from({ length: 15 }, (_, i) => `${String(6 + i).padStart(2, '0')}:00`),
     ]);
     fireEvent.change(within(dialogo).getByLabelText('Fecha de la recuperación'), { target: { value: '2026-12-19' } });
     await usuario.selectOptions(within(dialogo).getByLabelText('Hora de inicio'), '10:00');
@@ -239,6 +239,13 @@ describe('«Asignar recuperación» en el detalle del cierre (criterio 39)', () 
     it('DIA_DE_LA_CLASE nombra el día de la semana de la clase', async () => {
       const { dialogo } = await conError(error('HORARIO_NO_PERMITIDO', 409, { motivo: 'DIA_DE_LA_CLASE' }));
       expect(await within(dialogo).findByText(/La clase ya se dicta los martes/)).toBeInTheDocument();
+    });
+
+    it('DOMINGO dice que no hay clases ese día, junto a la fecha', async () => {
+      const { dialogo } = await conError(error('HORARIO_NO_PERMITIDO', 409, { motivo: 'DOMINGO' }));
+      expect(
+        await within(dialogo).findByText('No hay clases en domingo: elige un día de lunes a sábado.'),
+      ).toBeInTheDocument();
     });
 
     it('PASADO pide una fecha u hora posterior', async () => {

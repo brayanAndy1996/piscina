@@ -11,7 +11,7 @@ import { textoVisibleSchema } from './texto';
 /** Límites de la API (DR-1 de 004), para validar también en la web. La base solo exige los de las reglas de negocio. */
 export const LIMITES_PLAN = {
   nombre: { minimo: 3, maximo: 80 },
-  vecesPorSemana: { minimo: 1, maximo: 7 },
+  vecesPorSemana: { minimo: 1, maximo: 6 },
   clasesPorMes: { minimo: 1, maximo: 31 },
   duracionMinutos: { minimo: 15, maximo: 60, porDefecto: 60 },
 } as const;

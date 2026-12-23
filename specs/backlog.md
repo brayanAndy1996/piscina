@@ -1161,16 +1161,16 @@ Van antes que la 035 y la 036 (D-43, P12).
 
 | N.º | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
-| 037a | Lote de ajustes: botón de inscripción, ficha médica opcional, eliminar planes y descarga de fotos | Sí (4 y 7) | 🟨 |
-| 037b | Lote de ajustes: orden de la confirmación y del seguimiento, y QR de Yape | Sí (6) | 🟨 |
-| 038a | Día y hora del alumno, sin depender de la clase | Sí | ⬜ |
+| 037a | Lote de ajustes: botón de inscripción, ficha médica opcional, eliminar planes y descarga de fotos | Sí (4 y 7) | ✅ (PR #74) |
+| 037b | Lote de ajustes: orden de la confirmación y del seguimiento, y QR de Yape | Sí (6) | ✅ (PR #74) |
+| 038a | Día y hora del alumno, sin depender de la clase | Sí | 🟨 |
 | 038b | Cupo por hora de la piscina | Sí | ⬜ |
 | 038c | Formulario: apoderado primero y todos los planes | En parte | ⬜ |
 | 039 | Cobro: varios meses, precio fijo, sin códigos y descuento manual | Sí | ⬜ (sin especificar) |
-| 040 | Cierre de caja por método y por denominación | Sí | ⬜ |
+| 040 | Cierre de caja por método y por denominación | Sí | ✅ (PR #75) |
 | 041a | Entrenador: datos limitados y aprobaciones | Sí | ⬜ |
 | 041b | Entrenador: fotos con aprobación | Sí | ⬜ |
-| 042 | Edición de los datos del alumno | Sí | ⬜ |
+| 042 | Edición de los datos del alumno | Sí | ✅ (PR #76) |
 | 043 | Pagos pendientes y bloqueo de la cuenta | Sí | ⬜ (sin especificar) |
 | 044 | Reporte de inscripciones en línea | Sí | ⬜ (sin especificar) |
 
@@ -1180,15 +1180,36 @@ Van antes que la 035 y la 036 (D-43, P12).
   [038](038-cupo-por-hora/spec.md), [040](040-cierre-caja/spec.md), [041](041-entrenador-aprobaciones/spec.md) y
   [042](042-edicion-datos-alumno/spec.md). La 039 se especifica después de la 038; la 043 y la 044, después de la 039.
 - **037 · Lote de ajustes del 21 y 22/12/2026** (D-38 y D-43; [`ajustes.md`](037-ajustes-inscripcion-y-panel/ajustes.md)). La
-  **037a** (cambios 1, 2, 3, 4, 7 y 8) está en revisión y pasa a ✅ al unir su PR. Sus commits van de `dfa39a4` al de cierre de
+  **037a** (cambios 1, 2, 3, 4, 7 y 8) está ✅ unida a `main` (PR #74). Sus commits van de `dfa39a4` al de cierre de
   esta entrega. La ronda 1 del ataque adversarial (`rondas.md`) no encontró fallas críticas ni altas. Deuda de esa ronda, sin
   otra ronda: **F1** (media), un código de descuento que se crea a la vez que se elimina uno de sus planes queda con un id sin
   plan, y desactivarlo o editarlo responde 500 hasta que se le vuelven a elegir los planes (`exigirPlanes` lee sin bloquear; la
   039 quita los códigos de descuento); **F2** (baja), un código con un solo plan no permite quitarlo, y el mensaje no dice de qué
-  código se trata. La **037b** (cambios 5 y 6) está en revisión en el mismo PR #74 que la 037a (commits de `2172e60` a
-  `d9655fe`) y pasa a ✅ junto con ella. La ronda 1 del ataque
+  código se trata. La **037b** (cambios 5 y 6) está ✅ unida en el mismo PR #74 (commits desde `2172e60`). La ronda 1 del ataque
   a la 037b no encontró fallas críticas ni altas; F3 a F6 se corrigieron en la entrega y queda como deuda **F7** (baja): una captura
   muy alargada se reduce tanto que el QR puede no leerse.
+- **040 · Cierre de caja por método y por denominación** (D-43, punto 17 y P8; [`040-cierre-caja/spec.md`](040-cierre-caja/spec.md)).
+  Entrega única. Ruta crítica: sí (el cierre, los montos en efectivo y las lecturas). Estado: ✅ unida a `main` (PR #75). Ronda 1 del ataque (23/12/2026, sin fallas críticas ni altas; el detalle está en
+  [`rondas.md`](040-cierre-caja/rondas.md)): tres bajas, que quedan como deuda.
+  - **Decisión, no deuda:** el «N° de cobros» del PDF incluye los ajustes de ingreso (sección 4 de `plan.md`), así «Entró» es siempre
+    la suma de lo contado.
+  - **Deuda de la 040** (no abre ronda, D-31):
+    - **(a) Diálogo que desaparece sin aviso.** Si otra persona cierra la caja mientras se cuenta, el diálogo de cierre se cierra sin
+      decir nada.
+    - **(b) Error de la observación que sigue visible.** «Explica la diferencia (sobrante o faltante)» sigue a la vista al volver a
+      cuadrar, hasta enviar.
+    - **(c) Nombres fuera de Latin-1 en el PDF.** Un nombre con caracteres fuera de Latin-1 sale con «?». Es el límite ya conocido
+      de la 006b.
+- **042 · Edición de los datos del alumno** (D-43, puntos 14 y 4; [`spec.md`](042-edicion-datos-alumno/spec.md)). Una entrega,
+  de ruta crítica: datos de salud y de menores (Ley 29733), usuario de ingreso y aislamiento entre academias. Migración
+  `20261223054940_edicion_datos_alumno`. Estado: ✅ unida a `main` (PR #76). Ronda 1 del ataque adversarial
+  (`rondas.md`): sin críticas ni altas; una media y dos bajas, de la web, corregidas en la misma entrega. Sin deuda. Riesgos aceptados de la
+  spec: hasta la 036, los valores anteriores y nuevos solo se leen desde la base, con el dueño de las tablas; el historial
+  guarda datos de salud para siempre (lo pide la D-43); un DNI correcto ocupado por una inscripción que nunca se pagó no se
+  puede usar desde la web (cancelar la solicitud no lo libera; unir registros es otra historia); una secretaria puede cambiar el
+  DNI y restablecer la contraseña de un alumno (ya podía restablecerla, 002); la familia no recibe aviso del cambio de usuario
+  (D-08, D-37).
+- **038 · Cupo por hora de la piscina y planes en la inscripción** (D-43; [`spec.md`](038-cupo-por-hora/spec.md), aprobada por Bryan el 22/12/2026). La **038a** (día y hora del alumno, criterios 1 a 15) está 🟨 **en revisión**: PR pendiente de unir a `main`. Sus commits van después de `5e8ca9a`, hasta el de cierre de esta entrega. La ronda 1 del ataque adversarial (`rondas.md`) encontró una falla alta, **F1** (al cambiar de nivel, el alumno heredaba las recuperaciones de cierre de su clase nueva), corregida con el criterio 13 b. Deuda de esa ronda, sin otra ronda: **F3** (baja), si la clase se crea el mismo día después de marcar, «Asistencia de hoy» del entrenador dice «Sin registro» para quien ya tenía asistencia o falta sin clase (la secretaria sí la ve); **F4** (baja), la lista por clase de una clase inactiva muestra a los alumnos de la clase activa de su mismo nivel, día y hora (DT-13). **F2** (baja, la auditoría del cambio de horario no nombra el día sin clase que se quitó) la resuelve la **038b** (criterio 34). La **038b** (criterios 16 a 43) y la **038c** (44 a 52) están ⬜ pendientes.
 - **Antes del lanzamiento:** el punto 15 de la D-43 (clases extra, varias por día y pase al mes siguiente), con sus avisos (P11).
 
 ## Después del MVP

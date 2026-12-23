@@ -1,5 +1,6 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
 // Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 42, M-2 y A8, aprobado por Bryan el 05/12/2026): `recuperaciones_cierre_una_por_dia_key` pasa a ser un único parcial `WHERE vigente` y la lista exacta de columnas que la app puede cambiar suma `vigente`. Nada se quitó.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): las horas van de 06:00 a 20:00 de inicio (antes de 08:00 a 19:00) y no hay recuperaciones en domingo. No se quitó ninguna otra comprobación.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -310,8 +311,9 @@ describe.each(ROLES)('criterio 23: CHECK, únicos y llaves de recuperaciones_cie
   });
 
   it.each([
-    ['una hora de inicio de las 07:00 (antes de las 08:00)', { hora_inicio: '07:00', hora_fin: '08:00' }],
-    ['una hora de inicio de las 20:00 (después de las 19:00)', { hora_inicio: '20:00', hora_fin: '21:00' }],
+    ['una hora de inicio de las 05:00 (antes de las 06:00)', { hora_inicio: '05:00', hora_fin: '06:00' }],
+    ['una hora de inicio de las 21:00 (después de las 20:00)', { hora_inicio: '21:00', hora_fin: '22:00' }],
+    ['una fecha en domingo (13/12/2026)', { fecha: '2026-12-13' }],
     ['una hora de inicio de las 19:30', { hora_inicio: '19:30', hora_fin: '20:30' }],
     ['una hora de inicio que no es en punto (10:30)', { hora_inicio: '10:30', hora_fin: '11:30' }],
     ['una hora con segundos (10:00:30)', { hora_inicio: '10:00:30', hora_fin: '11:00:30' }],
@@ -326,8 +328,10 @@ describe.each(ROLES)('criterio 23: CHECK, únicos y llaves de recuperaciones_cie
   });
 
   it.each([
-    ['la primera hora (08:00 a 09:00)', { hora_inicio: '08:00', hora_fin: '09:00' }],
-    ['la última hora (19:00 a 20:00)', { hora_inicio: '19:00', hora_fin: '20:00' }],
+    ['las 08:00 a 09:00', { hora_inicio: '08:00', hora_fin: '09:00' }],
+    ['las 19:00 a 20:00', { hora_inicio: '19:00', hora_fin: '20:00' }],
+    ['la primera hora nueva (06:00 a 07:00)', { hora_inicio: '06:00', hora_fin: '07:00' }],
+    ['la última hora (20:00 a 21:00)', { hora_inicio: '20:00', hora_fin: '21:00' }],
     ['las 12:00 a las 13:00', { hora_inicio: '12:00', hora_fin: '13:00' }],
   ] as [string, Columnas][])('criterio 23 (límite válido): %s se acepta', async (_nombre, sobre) => {
     const { fila } = await preparar(sobre);

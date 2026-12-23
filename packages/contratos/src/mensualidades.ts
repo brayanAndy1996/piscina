@@ -26,9 +26,9 @@ const alumnoDeLaOfertaSchema = z.strictObject({
   estado: z.enum(['ALUMNO_ACTIVO', 'ALUMNO_VENCIDO', 'INACTIVO']),
 });
 
-/** Una clase de una mensualidad: el día y la hora, tal como las lee la web y el ticket. */
+/** Una clase de una mensualidad: el día y la hora, tal como las lee la web y el ticket. `id` es `null` si el día y la hora aún no tienen clase con entrenador (038a, criterio 12). */
 export const claseDeMensualidadSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().nullable(),
   diaSemana: diaSemanaSchema,
   horaInicio: horaBloqueSchema,
   horaFin: z.string(),
@@ -37,7 +37,8 @@ export type ClaseDeMensualidad = z.infer<typeof claseDeMensualidadSchema>;
 
 /** Una clase que se puede elegir para renovar: con el cupo libre para este alumno y si el lugar le está apartado (D-06, DT-4). */
 export const claseDeLaOfertaSchema = z.strictObject({
-  id: z.uuid(),
+  /** `null` en las filas del horario actual que no tienen clase con entrenador (038a, criterio 12): se muestran para que la web no las pierda, pero no se pueden enviar en `claseIds`. */
+  id: z.uuid().nullable(),
   nivel: nivelNatacionSchema,
   diaSemana: diaSemanaSchema,
   horaInicio: horaBloqueSchema,

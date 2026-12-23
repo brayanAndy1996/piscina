@@ -1,10 +1,4 @@
-import {
-  cambiarHorarioSchema,
-  type ClaseDeMensualidad,
-  type MatriculaDelHorario,
-  NOMBRE_DIA,
-  type RespuestaCambioHorario,
-} from '@aquagestion/contratos';
+import { cambiarHorarioSchema, type MatriculaDelHorario, type RespuestaCambioHorario } from '@aquagestion/contratos';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
@@ -13,8 +7,10 @@ import { erroresPorCampo } from '../../lib/errores';
 import { formatearMes } from '../../lib/fechas';
 import { alternarClase } from '../inscripcion/campos';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
+import { conClase, sinClase, textoDeClase } from './campos';
 import { ClasesPorDia } from './ClasesPorDia';
 import { useCambiarHorario, useHorarioDelAlumno } from './hooks';
+import { HorariosSinEntrenador } from './HorariosSinEntrenador';
 import { clasesSinCupo, esCambioDeHorarioSinSalida, mensajeDeCambioDeHorario } from './mensajes';
 
 interface Propiedades {
@@ -28,10 +24,6 @@ interface Propiedades {
 
 interface Campos {
   motivo: string;
-}
-
-export function textoDeClase(clase: ClaseDeMensualidad): string {
-  return `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`;
 }
 
 /** Las ocurrencias que quedan son menos que las clases que le quedan por usar al alumno: el aviso del criterio 42. */
@@ -50,8 +42,10 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
   const horario = useHorarioDelAlumno(alumnoId);
   const viva = horario.data?.matriculas.find((candidata) => candidata.id === inicial.id) ?? inicial;
   const { plan, clasesDelPlan } = viva;
-  const actuales = new Set(inicial.clases.map((clase) => clase.id));
-  const [claseIds, setClaseIds] = useState<string[]>(() => inicial.clases.map((clase) => clase.id));
+  const elegibles = conClase(clasesDelPlan);
+  const actualesConClase = conClase(inicial.clases);
+  const actuales = new Set(actualesConClase.map((clase) => clase.id));
+  const [claseIds, setClaseIds] = useState<string[]>(() => actualesConClase.map((clase) => clase.id));
   const [sinCupo, setSinCupo] = useState<string[]>([]);
   const [hecho, setHecho] = useState<RespuestaCambioHorario | null>(null);
   const enCurso = useRef(false);
@@ -63,9 +57,7 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
   const pendiente = cambiar.isPending;
   const sinSalida = cambiar.isError && esCambioDeHorarioSinSalida(cambiar.error);
   // Una clase actual que la lectura ya no ofrece (desactivada o de otro nivel): el servidor también valida las que se quedan, así que hay que poder quitarla.
-  const noDisponibles = inicial.clases.filter(
-    (actual) => !clasesDelPlan.some((candidata) => candidata.id === actual.id),
-  );
+  const noDisponibles = actualesConClase.filter((actual) => !elegibles.some((candidata) => candidata.id === actual.id));
   const completa = claseIds.length === plan.vecesPorSemana;
   const igualAlActual = completa && claseIds.length === actuales.size && claseIds.every((id) => actuales.has(id));
 
@@ -80,9 +72,9 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
       cambiar.reset();
       return;
     }
-    const clase = clasesDelPlan.find((candidata) => candidata.id === id);
+    const clase = elegibles.find((candidata) => candidata.id === id);
     if (!clase) return;
-    setClaseIds((anteriores) => alternarClase(anteriores, clase, clasesDelPlan, plan.vecesPorSemana));
+    setClaseIds((anteriores) => alternarClase(anteriores, clase, elegibles, plan.vecesPorSemana));
     setSinCupo((anteriores) => anteriores.filter((otra) => otra !== id));
     cambiar.reset();
   };
@@ -158,9 +150,14 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
             <p className="text-sm text-pizarra" aria-live="polite">
               Elegiste {claseIds.length} de {plan.vecesPorSemana}.
             </p>
-            {clasesDelPlan.length === 0 ? (
+            {elegibles.length === 0 ? (
               <p className="text-sm text-pizarra">No hay clases para este plan y el nivel del alumno.</p>
             ) : null}
+            <HorariosSinEntrenador horarios={sinClase(viva.clases)}>
+              Aquí no se puede elegir porque todavía no hay clase. Si cambias el horario, el alumno lo deja y queda solo
+              con las clases que marques. Para conservarlo, no guardes: antes hay que crear su clase en «Clases y
+              horarios».
+            </HorariosSinEntrenador>
             {noDisponibles.length > 0 ? (
               <div
                 role="group"

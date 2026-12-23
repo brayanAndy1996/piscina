@@ -3,6 +3,7 @@ import type { APIRequestContext } from '@playwright/test';
 import sharp from 'sharp';
 import { inscribir, llamar, sembrarCapturas, type ResultadoDelSembrado } from '../capturas/sembrar';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { fueraDeDomingo } from './horarios';
 
 // Siembra de la E2E de la 021b (`pruebas/diseno.spec.ts`, criterios 79 a 82 y 62; la parte 2 usa además `exigirDatosDeLaParte2` y `crearClaseParticularPropia`): la academia de las capturas (`capturas/sembrar.ts`: administrador, secretaria, caja abierta con un
 // egreso e ingresos por los tres métodos, un cobro en efectivo con su ticket, solicitudes en sus estados y dos comprobantes por verificar) más una función que crea un comprobante
@@ -108,8 +109,12 @@ export async function crearClaseParticularPropia(
   );
   const entrenadorId = entrenador.rows[0]?.id;
   if (!entrenadorId) throw new Error('no se encontró al entrenador sembrado');
-  const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
-    new Date(Date.now() + diasAdelante * 86_400_000),
+  // Sin particulares en domingo (038a, criterio 14).
+  const fecha = fueraDeDomingo(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
+      new Date(Date.now() + diasAdelante * 86_400_000),
+    ),
+    1,
   );
   const creada = await llamar<{ claseParticular: { id: string; precio: string } }>(
     admin.post('/api/clases-particulares', {

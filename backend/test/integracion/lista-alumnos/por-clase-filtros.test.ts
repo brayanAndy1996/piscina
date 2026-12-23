@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { type EscenarioDeAsistencia, prepararEscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -162,8 +163,10 @@ describe('criterio 27: los filtros de la lista valen también con la clase', () 
     );
     await ejecutarComo(
       'propietario',
-      `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-       SELECT m.academia_id, m.id, $2::uuid FROM matriculas m JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
+      `INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+       SELECT m.academia_id, m.id, c.dia_semana, c.hora_inicio, c.nivel
+         FROM matriculas m JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
+         JOIN clases c ON c.academia_id = m.academia_id AND c.id = $2::uuid
         WHERE m.academia_id = $1::uuid AND a.apellidos LIKE 'Pagina%'`,
       [A, clase],
       { academiaId: A },

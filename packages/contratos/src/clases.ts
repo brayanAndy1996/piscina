@@ -73,13 +73,13 @@ export const crearClaseSchema = z
 export type CrearClase = z.infer<typeof crearClaseSchema>;
 
 /**
- * Los días de un lote (spec 024, P15): de 1 a 7 elementos, cada uno de 1 (lunes) a 7 (domingo), sin repetidos. El error de la lista
- * entera (no es lista, vacía, repetidos, más de 7) sale con el campo `diasSemana`; el de un elemento, con `diasSemana.<índice>`.
+ * Los días de un lote (spec 024, P15): de 1 a 6 elementos, cada uno de 1 (lunes) a 6 (sábado), sin repetidos. El error de la lista
+ * entera (no es lista, vacía, repetidos, más de 6) sale con el campo `diasSemana`; el de un elemento, con `diasSemana.<índice>`.
  */
 const diasSemanaSchema = z
   .array(diaSemanaSchema, 'Los días deben ser una lista.')
   .min(1, 'Elige al menos un día.')
-  .max(7, 'Elige como mucho 7 días.')
+  .max(6, 'Elige como mucho 6 días.')
   .refine((dias) => new Set(dias).size === dias.length, { message: 'Los días no pueden repetirse.' });
 
 /**
@@ -151,11 +151,11 @@ export type Clase = z.infer<typeof claseSchema>;
 export const respuestaClaseSchema = z.strictObject({ clase: claseSchema });
 export type RespuestaClase = z.infer<typeof respuestaClaseSchema>;
 
-/** Las clases que creó un lote, de lunes a domingo. */
-export const respuestaClasesLoteSchema = z.strictObject({ clases: z.array(claseSchema).min(1).max(7) });
+/** Las clases que creó un lote, de lunes a sábado. */
+export const respuestaClasesLoteSchema = z.strictObject({ clases: z.array(claseSchema).min(1).max(6) });
 export type RespuestaClasesLote = z.infer<typeof respuestaClasesLoteSchema>;
 
-/** `detalles` del 409 `CLASE_DUPLICADA` o `ENTRENADOR_OCUPADO` de un lote: el primer día (1 a 7) que chocó. */
+/** `detalles` del 409 `CLASE_DUPLICADA` o `ENTRENADOR_OCUPADO` de un lote: el primer día (1 a 6) que chocó. */
 export const detallesChoqueDeLoteSchema = z.strictObject({ diaSemana: diaSemanaSchema });
 export type DetallesChoqueDeLote = z.infer<typeof detallesChoqueDeLoteSchema>;
 

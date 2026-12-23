@@ -182,13 +182,12 @@ export class CarnetService {
                to_char(m.fecha_inicio, 'YYYY-MM-DD') AS desde, to_char(m.fecha_fin, 'YYYY-MM-DD') AS hasta, m.creado_en, p.nombre AS plan,
                COALESCE((
                  SELECT json_agg(json_build_object(
-                          'diaSemana', c.dia_semana::int,
-                          'horaInicio', to_char(c.hora_inicio, 'HH24:MI'),
-                          'horaFin', to_char(c.hora_fin, 'HH24:MI'))
-                        ORDER BY c.dia_semana, c.hora_inicio, c.id)
-                   FROM matricula_clases mc
-                   JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-                  WHERE mc.academia_id = m.academia_id AND mc.matricula_id = m.id
+                          'diaSemana', h.dia_semana::int,
+                          'horaInicio', to_char(h.hora_inicio, 'HH24:MI'),
+                          'horaFin', to_char(h.hora_fin, 'HH24:MI'))
+                        ORDER BY h.dia_semana, h.hora_inicio)
+                   FROM horarios_con_clase h
+                  WHERE h.academia_id = m.academia_id AND h.matricula_id = m.id
                ), '[]'::json) AS clases
           FROM matriculas m JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
          WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumno.id}::uuid AND m.estado IN ('VIGENTE', 'FINALIZADA')`;

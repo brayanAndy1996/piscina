@@ -96,7 +96,7 @@ interface Propiedades {
   /** La clase que se edita (lo último que llegó del servidor), o `null` para crear una nueva. */
   clase: Clase | null;
   alCerrar: () => void;
-  /** Se llama con las clases nuevas (una por día, de lunes a domingo) apenas responde la creación. */
+  /** Se llama con las clases nuevas (una por día, de lunes a sábado) apenas responde la creación. */
   alCrear?: (clases: Clase[]) => void;
 }
 

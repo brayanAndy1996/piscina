@@ -1,4 +1,5 @@
 // spec: 015-codigos-descuento (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 import { randomBytes } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
@@ -91,11 +92,11 @@ export async function sembrarDescuentos(): Promise<DatosDeLosDescuentos> {
     const nombre = 'Plan E2E semanal';
     const creado = await tx.query<{ id: string }>(
       `INSERT INTO planes (academia_id, nombre, veces_por_semana, clases_por_mes, precio, dias_permitidos, franjas_permitidas, niveles_aplicables)
-       VALUES ($1::uuid, $2, 1, 4, 400.00, ARRAY[1,2,3,4,5,6,7]::smallint[], ARRAY['18:00']::time(0)[], ARRAY['BASICO']::nivel_natacion[])
+       VALUES ($1::uuid, $2, 1, 4, 400.00, ARRAY[1,2,3,4,5,6]::smallint[], ARRAY['18:00']::time(0)[], ARRAY['BASICO']::nivel_natacion[])
        RETURNING id::text AS id`,
       [academiaId, nombre],
     );
-    for (let dia = 1; dia <= 7; dia += 1) {
+    for (let dia = 1; dia <= 6; dia += 1) {
       await tx.query(
         `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
          VALUES ($1::uuid, 'BASICO', $2, '18:00'::time, '19:00'::time, $3::uuid, 20)`,

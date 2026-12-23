@@ -50,7 +50,7 @@ interface Bloqueadas {
  * bloqueo, solo para conocer su alumno (404 si el id no es UUID, no existe o es de otra academia) → la fila del alumno con `FOR UPDATE` → la recomendación con `FOR UPDATE` →
  * «ahora» → las comprobaciones → las escrituras. Quien llega segundo a una carrera espera al primero, lee el estado confirmado y responde 409 `SOLICITUD_YA_RESUELTA`.
  *
- * Aprobar solo cambia `alumnos.nivel` y la recomendación (y audita `NIVEL_CAMBIADO`): no toca matrículas, `matricula_clases`, clases, cupos, asistencias, pagos ni la caja, y no
+ * Aprobar solo cambia `alumnos.nivel` y la recomendación (y audita `NIVEL_CAMBIADO`): no toca matrículas, `matricula_horarios`, clases, cupos, asistencias, pagos ni la caja, y no
  * llama a `bloquearClasesParaCupo` (DR-7, DT-20); recepción mueve las clases con «Cambiar horario» de la 010c.
  */
 @Injectable()

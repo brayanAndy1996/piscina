@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asistenciasDe, enLima, marcarManual } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet, RUTA_MI_CARNET } from '../../utilidades/escenario-carnet';
@@ -77,7 +78,7 @@ describe('después del cambio de nivel (criterio 20)', () => {
   const A = () => esc.e.A.id;
   const aprobar = () => pedirCrudo(ctx.app, 'POST', rutaAprobar(solicitudId), { cookie: sesiones.secretaria });
   const tablasDeLaMatricula = async () =>
-    soloTablas(await instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]), ['matriculas', 'matricula_clases', 'clases']);
+    soloTablas(await instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]), ['matriculas', 'matricula_horarios', 'clases']);
 
   it('aprobar no cambia la matrícula ni las clases, y el alumno sigue marcando asistencia en c1 el lunes 16/11 a las 18:05', async () => {
     const antes = await tablasDeLaMatricula();

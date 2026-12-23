@@ -42,6 +42,7 @@ import { cotizarDescuento, type DescuentoLeido, exigirDescuento } from '../descu
 import {
   type ClaseElegida,
   cuposParaInscripcionNueva,
+  insertarHorarioDeClases,
   LLAVE_DEL_PLAN,
   vencimientoDeReservaDelMes,
 } from '../matriculas';
@@ -767,10 +768,7 @@ export class InscripcionesService {
       RETURNING id::text AS id`;
     const matricula = filas[0];
     if (!matricula) throw new Error('La inserción de la matrícula no devolvió ninguna fila.');
-    await tx.cliente.$executeRaw`
-      INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-      SELECT ${tx.academiaId}::uuid, ${matricula.id}::uuid, clase.id
-        FROM unnest(${[...datos.claseIds]}::uuid[]) AS clase(id)`;
+    await insertarHorarioDeClases(tx, matricula.id, datos.claseIds);
   }
 
   /**
@@ -950,7 +948,7 @@ function clasesElegidas(
   const resultado: ClaseElegida[] = [];
   for (const id of claseIds) {
     const clase = porId.get(id.toLowerCase());
-    // Las clases ya pasaron por la validación: el día es de 1 a 7 y la hora, un bloque.
+    // Las clases ya pasaron por la validación: el día es de 1 a 6 y la hora, un bloque.
     if (clase) resultado.push({ diaSemana: clase.diaSemana as DiaSemana, horaInicio: clase.horaInicio as Bloque });
   }
   return resultado;

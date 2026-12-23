@@ -1,5 +1,6 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): el `datosDespues` de `CLASE_CREADA` (criterio 15) lleva `vigenciaInicio` y `vigenciaFin`, nulas si no se indican. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo): los casos de siete días pasan a seis. No se quitó ninguna comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -105,17 +106,17 @@ describe('criterios 9 y 15: todo o nada y una auditoría por clase', () => {
   }
 
   describe('criterio 9: si un día choca, no se crea ninguna clase', () => {
-    const CASOS = ([1, 3, 7] as const).flatMap((dia) =>
+    const CASOS = ([1, 3, 6] as const).flatMap((dia) =>
       (['nivel', 'entrenador'] as const).map((tipo) => ({ dia, tipo })),
     );
 
     it.each(CASOS)(
-      'criterio 9: lote [1, 3, 7] con una clase activa que choca el día $dia por $tipo: 409 con ese día y no queda ninguna clase ni auditoría',
+      'criterio 9: lote [1, 3, 6] con una clase activa que choca el día $dia por $tipo: 409 con ese día y no queda ninguna clase ni auditoría',
       async ({ dia, tipo }) => {
         await crearChoque(dia, tipo);
         const antes = await estado();
 
-        const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { diasSemana: [1, 3, 7], horaInicio: '10:00' }));
+        const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { diasSemana: [1, 3, 6], horaInicio: '10:00' }));
 
         exigirChoque(respuesta, dia, CODIGO_DEL_CHOQUE[tipo]);
         expect(await estado()).toEqual(antes);
@@ -127,22 +128,22 @@ describe('criterios 9 y 15: todo o nada y una auditoría por clase', () => {
       await crearChoque(3, 'ambos');
       const antes = await estado();
 
-      const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { diasSemana: [1, 3, 7], horaInicio: '10:00' }));
+      const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { diasSemana: [1, 3, 6], horaInicio: '10:00' }));
 
       exigirChoque(respuesta, 3, 'CLASE_DUPLICADA');
       expect(await estado()).toEqual(antes);
     });
 
-    it('criterio 9: con los siete días y el domingo chocando, no queda ninguna de las seis clases anteriores', async () => {
-      await crearChoque(7, 'nivel');
+    it('criterio 9: con los seis días y el sábado chocando, no queda ninguna de las cinco clases anteriores', async () => {
+      await crearChoque(6, 'nivel');
       const antes = await estado();
 
       const respuesta = await enviar(
-        cuerpoLote(e.entrenadorA.id, { diasSemana: [1, 2, 3, 4, 5, 6, 7], horaInicio: '10:00' }),
+        cuerpoLote(e.entrenadorA.id, { diasSemana: [1, 2, 3, 4, 5, 6], horaInicio: '10:00' }),
       );
 
-      exigirChoque(respuesta, 7, 'CLASE_DUPLICADA');
-      // Solo quedan la clase previa del beforeEach y la que choca: ninguna de las seis del lote.
+      exigirChoque(respuesta, 6, 'CLASE_DUPLICADA');
+      // Solo quedan la clase previa del beforeEach y la que choca: ninguna de las cinco del lote.
       expect(await leerClases(e.A.id)).toHaveLength(2);
       expect(await estado()).toEqual(antes);
     });
@@ -157,11 +158,11 @@ describe('criterios 9 y 15: todo o nada y una auditoría por clase', () => {
       expect(await estado()).toEqual(antes);
     });
 
-    it('criterio 9: con los días desordenados en el cuerpo ([7, 1, 3]) y el choque el miércoles, responde con el miércoles y no crea nada', async () => {
+    it('criterio 9: con los días desordenados en el cuerpo ([6, 1, 3]) y el choque el miércoles, responde con el miércoles y no crea nada', async () => {
       await crearChoque(3, 'nivel');
       const antes = await estado();
 
-      const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { diasSemana: [7, 1, 3], horaInicio: '10:00' }));
+      const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { diasSemana: [6, 1, 3], horaInicio: '10:00' }));
 
       exigirChoque(respuesta, 3, 'CLASE_DUPLICADA');
       expect(await estado()).toEqual(antes);
@@ -260,7 +261,7 @@ describe('criterios 9 y 15: todo o nada y una auditoría por clase', () => {
       expect(new Set(auditoria.map((fila) => fila.ip)).size, 'la misma IP en las tres').toBe(1);
     });
 
-    it.each([1, 7])(
+    it.each([1, 6])(
       'criterio 15: un lote de %i día(s) deja exactamente ese número de CLASE_CREADA y ningún otro registro (no hay uno "del lote")',
       async (dias) => {
         const diasSemana = Array.from({ length: dias }, (_, i) => i + 1);

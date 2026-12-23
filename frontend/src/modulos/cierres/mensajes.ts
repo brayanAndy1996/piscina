@@ -137,6 +137,9 @@ export function errorDeCampoDeLaRecuperacion(
   }
   if (esErrorDeApi(error, 409, 'HORARIO_NO_PERMITIDO')) {
     const motivo = detallesDeCierre(error).motivo;
+    if (motivo === 'DOMINGO') {
+      return { campo: 'fecha', mensaje: 'No hay clases en domingo: elige un día de lunes a sábado.' };
+    }
     if (motivo === 'OTRO_MES') {
       return {
         campo: 'fecha',

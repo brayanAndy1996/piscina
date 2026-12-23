@@ -28,6 +28,7 @@ import {
 
 // Spec 034, criterios 13 y 14 (pruebas obligatorias no protegidas, contra PostgreSQL real): el tope de 5 000 filas de detalle (200 con 5 000 y 422 con 5 001, también en los archivos) y la
 // lectura que no espera a una clase ni a una matrícula bloqueadas por otra transacción.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 6 y 14): las faltas sembradas llevan `nivel` y `hora_inicio`, las 14 clases son de lunes a sábado y cada una a una hora distinta. No cambia ninguna comprobación.
 
 const TOPE = 5000;
 const NOMBRE_DE_RUTA = { 'asistencia-general': R4, 'asistencia-alumno': R5, mensualidades: R7 } as const;
@@ -46,9 +47,10 @@ describe('el tope de 5 000 filas de detalle de R4 (criterio 13)', () => {
   async function sembrarSesiones(desde: number, hasta: number): Promise<void> {
     await ejecutarComo(
       'propietario',
-      `INSERT INTO inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, asistencia_id, cubierta_en)
-       SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, ($4::uuid[])[1 + (g % $5::int)], DATE '2026-01-01' + (g / $5::int)::int, TIMESTAMPTZ '2026-12-31 12:00:00-05', NULL, NULL
-         FROM generate_series($6::int, $7::int) AS g`,
+      `INSERT INTO inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, asistencia_id, cubierta_en, nivel, hora_inicio)
+       SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, c.id, DATE '2026-01-01' + (g / $5::int)::int, TIMESTAMPTZ '2026-12-31 12:00:00-05', NULL, NULL, c.nivel, c.hora_inicio
+         FROM generate_series($6::int, $7::int) AS g
+         JOIN clases c ON c.academia_id = $1::uuid AND c.id = ($4::uuid[])[1 + (g % $5::int)]`,
       [e.A.id, alumnoId, matriculaId, claseIds, CLASES_DEL_TOPE, desde, hasta],
       { academiaId: e.A.id },
     );
@@ -75,8 +77,11 @@ describe('el tope de 5 000 filas de detalle de R4 (criterio 13)', () => {
       // Un entrenador por clase: una clase activa por entrenador y bloque (`clases_entrenador_bloque_activo_key`).
       const entrenador = await crearEntrenadorDePrueba(e.A.id);
       const clase = await crearClaseDePrueba(e.A.id, entrenador.id, {
-        dia_semana: 1 + (i % 7),
-        hora_inicio: i < 7 ? '10:00' : '11:00',
+        // Un nivel sin clases en el escenario: así ninguna de las 14 choca con las suyas.
+        nivel: 'AVANZADO',
+        // 038a: sin domingo (criterio 14) y una hora distinta por clase (una falta por alumno, fecha y hora, criterio 6).
+        dia_semana: 1 + (i % 6),
+        hora_inicio: `${String(6 + i).padStart(2, '0')}:00`,
         aforo: 20,
       });
       claseIds.push(clase.id);

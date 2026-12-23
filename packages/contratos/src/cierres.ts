@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { estadoClaseParticularSchema } from './clases-particulares';
-import { fechaSchema, nivelNatacionSchema } from './horario';
+import { diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
 import { textoVisibleSchema } from './texto';
 
 /**
@@ -24,9 +24,9 @@ export const TOPE_DE_LA_LISTA_DE_CIERRES = 500;
 export const DIAS_MAXIMOS_ADELANTE_DE_UN_CIERRE = 366;
 export const DIAS_MAXIMOS_DEL_RANGO_DE_CIERRES = 366;
 
-/** Las horas de la franja: de 08:00 a 20:00, en punto (RN-09). */
-export const HORA_MINIMA_DE_CIERRE = 8;
-export const HORA_MAXIMA_DE_CIERRE = 20;
+/** Las horas de la franja: de 06:00 a 21:00, en punto (RN-09, P3). */
+export const HORA_MINIMA_DE_CIERRE = 6;
+export const HORA_MAXIMA_DE_CIERRE = 21;
 
 const PATRON_HORA = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
 const horaTextoSchema = z
@@ -45,7 +45,7 @@ const detalleSchema = textoVisibleSchema({ sujeto: 'El detalle', min: 3, max: 20
 const motivoDeAnulacionSchema = textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 });
 
 /**
- * `POST /api/cierres` (criterio 7): la clave del intento, la fecha de Lima, si cierra todo el día o una franja `horaInicio`–`horaFin` en horas enteras de 08:00 a 20:00, el motivo y
+ * `POST /api/cierres` (criterio 7): la clave del intento, la fecha de Lima, si cierra todo el día o una franja `horaInicio`–`horaFin` en horas enteras de 06:00 a 21:00, el motivo y
  * un detalle opcional (obligatorio con `OTRO`). Estricto. Con `todoElDia` las horas se prohíben; sin él, son obligatorias.
  */
 export const registrarCierreSchema = z
@@ -92,14 +92,14 @@ export const registrarCierreSchema = z
       contexto.addIssue({
         code: 'custom',
         path: ['horaInicio'],
-        message: 'La hora de inicio debe ser una hora en punto de 08:00 a 19:00.',
+        message: 'La hora de inicio debe ser una hora en punto de 06:00 a 20:00.',
       });
     }
     if (fin === null || fin <= HORA_MINIMA_DE_CIERRE || fin > HORA_MAXIMA_DE_CIERRE) {
       contexto.addIssue({
         code: 'custom',
         path: ['horaFin'],
-        message: 'La hora de fin debe ser una hora en punto de 09:00 a 20:00.',
+        message: 'La hora de fin debe ser una hora en punto de 07:00 a 21:00.',
       });
     }
     if (inicio !== null && fin !== null && inicio >= fin) {
@@ -170,6 +170,15 @@ export const respuestaCierresSchema = z.strictObject({
 });
 export type RespuestaCierres = z.infer<typeof respuestaCierresSchema>;
 
+/** Un alumno afectado por un cierre (criterio 12): sin DNI, ficha médica, apoderado ni contacto. */
+const alumnoAfectadoSchema = z.strictObject({
+  id: z.uuid(),
+  nombres: z.string(),
+  apellidos: z.string(),
+  /** `true` si su matrícula está `RESERVADA` esperando la verificación de un pago. */
+  pagoPendiente: z.boolean(),
+});
+
 /** Una clase afectada con sus alumnos (criterio 12): sin DNI, ficha médica, apoderado ni contacto. */
 export const claseAfectadaSchema = z.strictObject({
   id: z.uuid(),
@@ -178,15 +187,7 @@ export const claseAfectadaSchema = z.strictObject({
   horaInicio: horaTextoSchema,
   horaFin: horaTextoSchema,
   entrenador: z.strictObject({ nombres: z.string(), apellidos: z.string() }),
-  alumnos: z.array(
-    z.strictObject({
-      id: z.uuid(),
-      nombres: z.string(),
-      apellidos: z.string(),
-      /** `true` si su matrícula está `RESERVADA` esperando la verificación de un pago. */
-      pagoPendiente: z.boolean(),
-    }),
-  ),
+  alumnos: z.array(alumnoAfectadoSchema),
   /** La recuperación asignada o `null` si aún no la tiene (017b, criterio 12). */
   recuperacion: recuperacionSchema.nullable().optional(),
 });
@@ -204,11 +205,25 @@ export const claseParticularAfectadaSchema = z.strictObject({
 });
 export type ClaseParticularAfectada = z.infer<typeof claseParticularAfectadaSchema>;
 
-/** `GET /api/cierres/{id}` (criterio 12): el cierre con las clases y las particulares afectadas (vacías si está anulado). */
+/**
+ * Un horario sin entrenador afectado por un cierre (038a, criterio 10): el nivel, el día, la hora y sus alumnos. No lleva recuperación hasta que exista su clase; entonces pasa a `clases`.
+ */
+export const horarioSinClaseAfectadoSchema = z.strictObject({
+  nivel: nivelNatacionSchema,
+  diaSemana: diaSemanaSchema,
+  horaInicio: horaTextoSchema,
+  horaFin: horaTextoSchema,
+  alumnos: z.array(alumnoAfectadoSchema),
+});
+export type HorarioSinClaseAfectado = z.infer<typeof horarioSinClaseAfectadoSchema>;
+
+/** `GET /api/cierres/{id}` (criterio 12): el cierre con las clases, las particulares y los horarios sin entrenador afectados (vacíos si está anulado). */
 export const detalleCierreSchema = z.strictObject({
   cierre: cierreSchema,
   clases: z.array(claseAfectadaSchema),
   clasesParticulares: z.array(claseParticularAfectadaSchema),
+  /** La API la manda siempre; es opcional como `recuperacion`, para que un detalle sin ella siga siendo válido. */
+  horariosSinClase: z.array(horarioSinClaseAfectadoSchema).optional(),
 });
 export type DetalleCierre = z.infer<typeof detalleCierreSchema>;
 
@@ -221,7 +236,7 @@ export const asignarRecuperacionSchema = z.strictObject({
   horaInicio: horaTextoSchema.refine((hora) => {
     const entera = horaEnPunto(hora);
     return entera !== null && entera >= HORA_MINIMA_DE_CIERRE && entera < HORA_MAXIMA_DE_CIERRE;
-  }, 'La hora debe ser una hora en punto de 08:00 a 19:00.'),
+  }, 'La hora debe ser una hora en punto de 06:00 a 20:00.'),
   motivo: motivoDeAnulacionSchema.optional(),
 });
 export type AsignarRecuperacion = z.infer<typeof asignarRecuperacionSchema>;

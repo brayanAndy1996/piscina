@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from 'react';
 import { IconoResultado, Insignia } from '../../componentes/ui';
 import type { RespuestaDeMarcado } from './hooks';
+import { SIN_ENTRENADOR } from '../../lib/entrenador';
 import { formatearMes } from '../../lib/fechas';
 import { diaYMesCorto, recuperacionEnTexto } from '../cierres/etiquetas';
 import { MarcaFueraDeHorario } from './fuera-de-horario/MarcaFueraDeHorario';
@@ -55,6 +56,7 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
             Clase de {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin}
           </p>
         )}
+        {clase.id === null ? <p className="text-lg font-medium text-atencion">{SIN_ENTRENADOR}</p> : null}
         {resultado.fueraDeHorario ? <MarcaFueraDeHorario fueraDeHorario={resultado.fueraDeHorario} /> : null}
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Insignia color={asistencia.estadoLlegada === 'PUNTUAL' ? 'verde' : 'ambar'}>

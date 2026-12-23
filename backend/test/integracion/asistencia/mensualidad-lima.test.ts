@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -21,6 +22,7 @@ import {
   ponerPagoEnVerificacion,
 } from '../../utilidades/escenario-asistencia';
 import { cambiarAlumno } from '../../utilidades/escenario-carnet';
+import { insertarHorariosDeClases } from '../../utilidades/horarios';
 import { insertarFila } from '../../utilidades/inscripciones';
 
 // Criterio 8 (crítico, RN-15, RNF-12): con `RELOJ` fijo y el proceso en `TZ=Asia/Tokyo` (y en UTC): un alumno con matrícula `VIGENTE` de noviembre y la clase de los lunes de 19:00 a 20:00 marca el lunes 30/11/2026 a las 19:30 de Lima (ya es
@@ -196,10 +198,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           creado_en: new Date('2026-11-11T15:00:00.000Z'),
           actualizado_en: new Date('2026-11-11T15:00:00.000Z'),
         });
-        await insertarFila('propietario', 'matricula_clases', alumno.academiaId, {
-          matricula_id: id,
-          clase_id: alumno.claseId,
-        });
+        await insertarHorariosDeClases(alumno.academiaId, id, [alumno.claseId]);
         return id;
       }
     });

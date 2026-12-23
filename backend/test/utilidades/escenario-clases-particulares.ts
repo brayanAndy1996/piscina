@@ -1,5 +1,6 @@
 // spec: 016-clases-particulares (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 3 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): los movimientos sembrados (el cobro confirmado y la aprobación de una clase particular) los registra quien abrió la caja (la base lo exige),
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14): las particulares sembradas en masa saltan el domingo (van al lunes a las 09:00, antes de la de ese día). No cambia lo que comprueban las pruebas que la usan.
 // y con varias cajas abiertas se siembra en la de la secretaria. No cambia lo que comprueban las pruebas que las usan.
 // A4 aprobado por Bryan el 03/12/2026: la siembra de REALIZADA lleva su asistencia (criterio 29).
 import { randomUUID } from 'node:crypto';
@@ -429,17 +430,18 @@ export async function sembrarClasesEnMasa(
     'propietario',
     `INSERT INTO clases_particulares (id, academia_id, alumno_id, entrenador_id, fecha, hora_inicio, duracion_minutos, precio, estado, creado_por, creado_en,
                                       autorizada_por, autorizada_en, clave_idempotencia, actualizado_en)
-     SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, DATE '2027-01-01' + n, TIME '10:00', 60, 50, $5::estado_clase_particular, $4::uuid,
+     SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, DATE '2027-01-01' + n + (extract(isodow FROM DATE '2027-01-01' + n) = 7)::int,
+            CASE WHEN extract(isodow FROM DATE '2027-01-01' + n) = 7 THEN TIME '09:00' ELSE TIME '10:00' END, 60, 50, $5::estado_clase_particular, $4::uuid,
             TIMESTAMPTZ '2026-11-10 10:00:00-05',
             CASE WHEN $5 = 'AUTORIZADA' THEN $4::uuid END, CASE WHEN $5 = 'AUTORIZADA' THEN TIMESTAMPTZ '2026-11-10 11:00:00-05' END,
             gen_random_uuid(), TIMESTAMPTZ '2026-11-10 10:00:00-05'
        FROM generate_series(0, $6::int - 1) AS n
-     RETURNING id, fecha`,
+     RETURNING id, fecha, hora_inicio::text AS hora`,
     [e.A.id, alumnoId, e.entrenadorA.id, e.adminA.id, estado, cantidad],
     { academiaId: e.A.id },
   );
-  return (rows as { id: string; fecha: Date }[])
-    .sort((a, b) => a.fecha.getTime() - b.fecha.getTime())
+  return (rows as { id: string; fecha: Date; hora: string }[])
+    .sort((a, b) => a.fecha.getTime() - b.fecha.getTime() || a.hora.localeCompare(b.hora))
     .map((fila) => fila.id);
 }
 

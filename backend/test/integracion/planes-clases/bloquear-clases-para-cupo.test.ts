@@ -1,4 +1,5 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): la clase inactiva sembrada en domingo pasa al sábado (no hay clases en domingo). No cambia ninguna comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Prisma } from '../../../src/generated/prisma/client';
@@ -106,7 +107,7 @@ describe('criterio 23: bloquearClasesParaCupo', () => {
       }),
       await crearClaseDePrueba(e.A.id, otroA.id, {
         nivel: 'AVANZADO',
-        dia_semana: 7,
+        dia_semana: 6,
         hora_inicio: '12:00',
         aforo: 50,
         activo: false,

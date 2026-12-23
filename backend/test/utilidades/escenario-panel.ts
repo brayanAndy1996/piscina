@@ -1,4 +1,5 @@
 // spec: 011-panel-alumno (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -16,6 +17,7 @@ import { prepararEscenarioDe009b } from './escenario-faltas';
 import { filaPagoValida, insertarPago } from './pagos';
 import { filaValida, insertarFila, type Objeto } from './inscripciones';
 import { rutasRegistradas } from './usuarios';
+import { insertarHorariosDeClases } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 011 (panel del alumno y del apoderado). Solo usan SQL, HTTP y los contratos públicos: no importan nada de la
@@ -473,10 +475,7 @@ export async function sembrarDatosSensibles(
       creado_en: new Date('2026-11-11T15:00:00.000Z'),
       actualizado_en: new Date('2026-11-11T15:00:00.000Z'),
     });
-    await insertarFila('propietario', 'matricula_clases', academiaId, {
-      matricula_id: matriculaId,
-      clase_id: opciones.claseId ?? alumno.claseId,
-    });
+    await insertarHorariosDeClases(academiaId, matriculaId, [opciones.claseId ?? alumno.claseId]);
     identificadores.push(matriculaId);
     if (diciembre === 'EN_VERIFICACION') {
       const motivoDelRechazo = `MOTIVO-RECHAZO-UNICO-${n}`;

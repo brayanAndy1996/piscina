@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
@@ -274,11 +275,11 @@ export interface FilaDeClase {
   agregada_en: Date | null;
 }
 
-/** Las filas de `matricula_clases` de una matrícula con su `agregada_en`, ordenadas por clase. */
+/** Las clases unidas al horario de una matrícula (038a, vista `horarios_con_clase`) con su `agregada_en`, ordenadas por clase. */
 export async function filasDeClases(academiaId: string, matriculaId: string): Promise<FilaDeClase[]> {
   const { rows } = await ejecutarComo(
     'propietario',
-    `SELECT clase_id, agregada_en FROM matricula_clases WHERE academia_id = $1::uuid AND matricula_id = $2::uuid ORDER BY clase_id`,
+    `SELECT clase_id, agregada_en FROM horarios_con_clase WHERE academia_id = $1::uuid AND matricula_id = $2::uuid ORDER BY clase_id`,
     [academiaId, matriculaId],
     { academiaId },
   );
@@ -295,14 +296,15 @@ export const ordenados = (ids: readonly string[]): string[] => [...ids].sort();
 
 /**
  * Todo lo que un rechazo, un 404, un 401 o un cambio sin diferencias no pueden cambiar: lo de la 009b (las dos academias con pagos, caja, matrículas, usuarios,
- * auditoría, asistencias y faltas) y las clases de cada matrícula con su `agregada_en`.
+ * auditoría, asistencias y faltas) y las filas del horario de cada matrícula con su `agregada_en`.
  */
 export async function instantaneaDeHorario(esc: Pick<EscenarioDeAsistencia, 'e'>): Promise<string> {
   const clases: Record<string, unknown> = {};
   for (const academia of [esc.e.A.id, esc.e.B.id]) {
     const { rows } = await ejecutarComo(
       'propietario',
-      `SELECT matricula_id, clase_id, agregada_en FROM matricula_clases WHERE academia_id = $1::uuid ORDER BY matricula_id, clase_id`,
+      `SELECT matricula_id, dia_semana, hora_inicio, nivel, agregada_en FROM matricula_horarios
+        WHERE academia_id = $1::uuid ORDER BY matricula_id, dia_semana, hora_inicio`,
       [academia],
       { academiaId: academia },
     );

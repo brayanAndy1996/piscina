@@ -20,6 +20,7 @@ import { esPuntoDeEntrada } from './lib/punto-de-entrada.mjs';
 import {
   correccionDePrivilegio,
   correccionDePrivilegioEnEsquema,
+  esPrivilegioPorRetirar,
   privilegiosNoPermitidos,
   privilegiosNoPermitidosEnEsquemas,
   problemasDeConfiguracionApp,
@@ -307,7 +308,7 @@ export async function problemasDePrivilegios(clienteBase, { base, usuarioApp }) 
         AND pg_catalog.has_column_privilege($1::name, c.oid, a.attnum, p.privilegio)`,
     [usuarioApp],
   );
-  const deMas = privilegiosNoPermitidos(rows);
+  const deMas = privilegiosNoPermitidos(rows).filter((fila) => !esPrivilegioPorRetirar(fila));
   // Si el privilegio es de la tabla entera, el de cada columna es el mismo: se informa solo el de la tabla.
   const deTabla = new Set(
     deMas.filter((fila) => fila.columna === null).map((fila) => `${fila.tabla}|${fila.privilegio}`),

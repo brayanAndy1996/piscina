@@ -1,4 +1,6 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3): no hay recuperaciones en domingo; la «otra fecha» de los casos pasa del domingo (sábado + 1) al viernes (sábado − 1). No cambia ninguna comprobación.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): la falta es única por alumno, fecha y hora (antes por alumno, clase y fecha): la segunda falta sigue respondiendo 23505, sin fijar el nombre del único. No se quitó ni se cambió nada más.
 // Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 41, D-33, A7 y A9, aprobados por Bryan el 05/12/2026): (A7) el caso «la asistencia de la recuperación cuenta para "una por día"» pasa a exigir que una `NORMAL` del mismo día se acepte y que una segunda `RECUPERACION` de la misma clase y fecha responda 23505 `asistencias_una_por_recuperacion_key`; la parte de `inasistencias_una_por_clase_key` no cambia. (A9) el caso «una asistencia de otra clase ese día, o de la misma clase otro día, no impide anular» siembra esas dos asistencias como `NORMAL` (eran `RECUPERACION` sin recuperación vigente, que el trigger nuevo `asistencias_recuperacion_coherente` rechaza). No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -241,10 +243,10 @@ describe.each(ROLES)('criterio 23: recuperaciones_cierre_coherente, como %s', (r
     const otro = ranuraNueva();
     const cierre2 = await sembrarCierre({ e }, { fecha: otro.lunes, horaInicio: '18:00', horaFin: '19:00' });
     await sembrarCierre({ e }, { fecha: otro.sabado, todoElDia: true });
-    await sembrarCierre({ e }, { fecha: sumar(otro.sabado, 1), todoElDia: true, estado: 'ANULADO' });
+    await sembrarCierre({ e }, { fecha: sumar(otro.sabado, -1), todoElDia: true, estado: 'ANULADO' });
 
     await rechazadaPor(insertar(cierre2.id, e.lunes.id, otro.sabado, '15:00'), 'recuperaciones_cierre_coherente');
-    await aceptada(insertar(cierre2.id, e.lunes.id, sumar(otro.sabado, 1), '15:00'), 'el cierre anulado no cuenta');
+    await aceptada(insertar(cierre2.id, e.lunes.id, sumar(otro.sabado, -1), '15:00'), 'el cierre anulado no cuenta');
   });
 
   it('el cierre y la clase de una recuperación no cambian (como dueño): 23514 por el trigger y la fila queda como estaba', async () => {
@@ -308,10 +310,10 @@ describe.each(ROLES)('criterio 23: recuperaciones_cierre_coherente, como %s', (r
     it('sin asistencias ni faltas, la fecha y la hora cambian a otra fecha y hora válidas', async () => {
       const { sabado, recuperacion } = await armar();
 
-      await aceptada(cambiar(recuperacion.id, sumar(sabado, 1), '12:00'), 'un cambio válido');
+      await aceptada(cambiar(recuperacion.id, sumar(sabado, -1), '12:00'), 'un cambio válido');
 
       expect((await leerRecuperaciones(e.A.id)).find((r) => r.id === recuperacion.id)).toMatchObject({
-        fecha: sumar(sabado, 1),
+        fecha: sumar(sabado, -1),
         hora_inicio: '12:00',
         hora_fin: '13:00',
       });
@@ -331,7 +333,7 @@ describe.each(ROLES)('criterio 23: recuperaciones_cierre_coherente, como %s', (r
       );
       const antes = await leerRecuperaciones(e.A.id);
 
-      await rechazadaPor(cambiar(recuperacion.id, sumar(sabado, 1), '10:00'), 'recuperaciones_cierre_coherente');
+      await rechazadaPor(cambiar(recuperacion.id, sumar(sabado, -1), '10:00'), 'recuperaciones_cierre_coherente');
       await rechazadaPor(cambiar(recuperacion.id, sabado, '12:00'), 'recuperaciones_cierre_coherente');
 
       expect(await leerRecuperaciones(e.A.id)).toEqual(antes);
@@ -346,7 +348,7 @@ describe.each(ROLES)('criterio 23: recuperaciones_cierre_coherente, como %s', (r
       );
       const antes = await leerRecuperaciones(e.A.id);
 
-      await rechazadaPor(cambiar(recuperacion.id, sumar(sabado, 1), '10:00'), 'recuperaciones_cierre_coherente');
+      await rechazadaPor(cambiar(recuperacion.id, sumar(sabado, -1), '10:00'), 'recuperaciones_cierre_coherente');
 
       expect(await leerRecuperaciones(e.A.id)).toEqual(antes);
     });
@@ -368,16 +370,16 @@ describe.each(ROLES)('criterio 23: recuperaciones_cierre_coherente, como %s', (r
         ),
       );
 
-      await aceptada(cambiar(recuperacion.id, sumar(sabado, 1), '10:00'), 'otra clase');
+      await aceptada(cambiar(recuperacion.id, sumar(sabado, -1), '10:00'), 'otra clase');
     });
 
     it('la nueva fecha debe ser coherente: otro mes, el día de la semana de la clase o una ventana en un cierre vigente se rechazan con 23514', async () => {
       const { lunes, sabado, recuperacion } = await armar();
-      await sembrarCierre({ e }, { fecha: sumar(sabado, 1), horaInicio: '14:00', horaFin: '16:00' });
+      await sembrarCierre({ e }, { fecha: sumar(sabado, -1), horaInicio: '14:00', horaFin: '16:00' });
 
       await rechazadaPor(cambiar(recuperacion.id, sumar(lunes, 40), '10:00'), 'recuperaciones_cierre_coherente');
       await rechazadaPor(cambiar(recuperacion.id, sumar(lunes, 7), '10:00'), 'recuperaciones_cierre_coherente');
-      await rechazadaPor(cambiar(recuperacion.id, sumar(sabado, 1), '15:00'), 'recuperaciones_cierre_coherente');
+      await rechazadaPor(cambiar(recuperacion.id, sumar(sabado, -1), '15:00'), 'recuperaciones_cierre_coherente');
     });
   });
 });
@@ -467,7 +469,7 @@ describe.each(ROLES)('criterios 2 y 23: los cierres y las recuperaciones, como %
       await anularCierreComoDueno(e.A.id, cierre.id);
 
       expect(await errorDe(insertarCierre(sabado, { todoElDia: true }))).toBeUndefined();
-      expect(await errorDe(insertarCierre(sumar(otro.sabado, 1), { todoElDia: true }))).toBeUndefined();
+      expect(await errorDe(insertarCierre(sumar(otro.sabado, -1), { todoElDia: true }))).toBeUndefined();
     });
   });
 
@@ -642,7 +644,7 @@ describe.each(ROLES)('criterios 3 y 24 (017b): asistencias y faltas de una recup
     await rechazadaPor(asistencia(padres, sabado, '18:05'), 'asistencias_fuera_de_cierre');
   });
 
-  it('la asistencia de la recuperación no cuenta para «una por día» (D-33): una NORMAL del mismo alumno ese día se acepta, una segunda RECUPERACION de la misma clase y fecha responde 23505 por asistencias_una_por_recuperacion_key, y una segunda falta de la misma clase y fecha, por inasistencias_una_por_clase_key', async () => {
+  it('la asistencia de la recuperación no cuenta para «una por día» (D-33): una NORMAL del mismo alumno ese día se acepta, una segunda RECUPERACION de la misma clase y fecha responde 23505 por asistencias_una_por_recuperacion_key, y una segunda falta de la misma clase y fecha, también 23505', async () => {
     const { sabado, padres } = await armar();
     await asistencia(padres, sabado, '10:05');
 
@@ -654,6 +656,6 @@ describe.each(ROLES)('criterios 3 y 24 (017b): asistencias y faltas de una recup
     const dePadres = { alumnoId: sinAsistencia.alumnoId, matriculaId: sinAsistencia.matriculaId, claseId: e.lunes.id };
     await falta(dePadres, sabado, '11:05');
     const repetida = await errorDe(falta(dePadres, sabado, '11:10'));
-    expect([repetida?.code, repetida?.constraint]).toEqual(['23505', 'inasistencias_una_por_clase_key']);
+    expect(repetida?.code).toBe('23505');
   });
 });

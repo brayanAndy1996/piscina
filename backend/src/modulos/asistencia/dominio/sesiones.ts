@@ -11,7 +11,8 @@ import { dentroDeLaVentana, ventanaDeLaClase } from './ventana';
 
 /** Lo que estas funciones saben de una sesión. */
 export interface SesionParaElegir {
-  readonly id: string;
+  /** La clase, o `null` en la sesión de un horario sin clase con entrenador (038a). */
+  readonly id: string | null;
   readonly tipo: 'NORMAL' | 'RECUPERACION' | 'AGENDADA';
   /** `HH:MM`: el inicio de la sesión (el de la recuperación, no el de su clase). */
   readonly hora_inicio: string;
@@ -79,4 +80,32 @@ export function asistenciaDeLaSesionElegida<A extends AsistenciaParaComparar>(
     if (encontrada) return encontrada;
   }
   return null;
+}
+
+/** Lo que hace falta saber de una asistencia para mirar su hora. */
+export interface AsistenciaConHora {
+  readonly tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR';
+  /** `HH:MM`, o nulo en una particular. */
+  readonly hora_inicio: string | null;
+  readonly hora_fin: string | null;
+}
+
+/**
+ * La asistencia de grupo (normal, recuperación o en otro horario) cuya hora contiene `instante` (038a, criterio 13 b): otra marca a esa fecha y hora ya está registrada aunque sea de otra clase, también
+ * cuando su sesión ya no está en el horario del alumno. `null` si no hay.
+ */
+export function asistenciaDeGrupoEn<A extends AsistenciaConHora>(
+  asistenciasDelDia: readonly A[],
+  dia: string,
+  instante: Date,
+): A | null {
+  return (
+    asistenciasDelDia.find(
+      (asistencia) =>
+        asistencia.tipo !== 'PARTICULAR' &&
+        asistencia.hora_inicio !== null &&
+        asistencia.hora_fin !== null &&
+        dentroDeLaVentana(instante, ventanaDeLaClase(dia, asistencia.hora_inicio, asistencia.hora_fin)),
+    ) ?? null
+  );
 }

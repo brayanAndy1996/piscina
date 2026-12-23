@@ -63,6 +63,10 @@ export const claseDeReporteSchema = z.strictObject({
 });
 export type ClaseDeReporte = z.infer<typeof claseDeReporteSchema>;
 
+/** La clase de una sesión de R4: `id` es `null` en la sesión de un horario sin clase con entrenador (038a, criterio 12). */
+export const claseDeSesionDeReporteSchema = claseDeReporteSchema.extend({ id: z.uuid().nullable() });
+export type ClaseDeSesionDeReporte = z.infer<typeof claseDeSesionDeReporteSchema>;
+
 /** La cabecera común de la respuesta (como la de la 033, con el alcance `TODO` o `SUS_CLASES`). */
 const cabeceraDe = <
   R extends NombreDeReporteDeAsistencia,
@@ -168,14 +172,15 @@ const CIFRAS_DE_ASISTENCIA = {
 export const sesionDeReporteSchema = z.strictObject({
   fecha: fechaSchema,
   tipo: tipoDeSesionSchema,
-  clase: claseDeReporteSchema,
+  clase: claseDeSesionDeReporteSchema,
   /** Las horas de la sesión: las de la recuperación de cierre o, si es normal, las de la clase. */
   horaInicio: horaSchema,
   horaFin: horaSchema,
-  entrenador: personaDeReporteSchema,
-  aforo: cantidadSchema,
+  /** `null`, como `aforo` y `porcentajeOcupacion`, en una sesión sin clase (038a, criterio 12): no suma aforo a los totales ni entra en `porClase`. */
+  entrenador: personaDeReporteSchema.nullable(),
+  aforo: cantidadSchema.nullable(),
   ...CIFRAS_DE_ASISTENCIA,
-  porcentajeOcupacion: decimalDeUnDigitoSchema,
+  porcentajeOcupacion: decimalDeUnDigitoSchema.nullable(),
 });
 export type SesionDeReporte = z.infer<typeof sesionDeReporteSchema>;
 
@@ -206,7 +211,8 @@ export const respuestaAsistenciaGeneralSchema = z.strictObject({
     sesiones: cantidadSchema,
     ...CIFRAS_DE_ASISTENCIA,
     promedioPorSesion: decimalDeUnDigitoSchema,
-    porcentajeOcupacion: decimalDeUnDigitoSchema,
+    /** `null` si hay sesiones y ninguna tiene aforo (038a, criterio 12); sin sesiones, `"0.0"`. */
+    porcentajeOcupacion: decimalDeUnDigitoSchema.nullable(),
   }),
 });
 export type RespuestaAsistenciaGeneral = z.infer<typeof respuestaAsistenciaGeneralSchema>;

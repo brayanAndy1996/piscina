@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): las particulares van de 06:00 a 21:00 (antes de 08:00 a 20:00). No se quitó ninguna otra comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -32,7 +33,7 @@ import { IP_RE, type Objeto } from '../../utilidades/inscripciones';
 // Criterio 8 (crítico, HU-23, RN-13): `POST /api/clases-particulares` con `crearClaseParticularSchema` (estricto: `claveIdempotencia`, `alumnoId`, `entrenadorId`, `fecha`, `horaInicio` `HH:MM`, `duracionMinutos`, `precio` —texto de soles enteros, de `"1"` a `"99999"`, sin ceros a la izquierda—, `autorizar` booleano opcional,
 // por omisión `false`) responde 201 con `{ claseParticular }`. Un campo fuera de su forma o del horario permitido, 400 `SOLICITUD_INVALIDA` con el campo. En una transacción: `bloquearActorVigente` con `objetivoId` el entrenador, la persona (`FOR SHARE`), «ahora» y las decisiones, en este orden: la clave (la misma clave con el mismo pedido responde 200
 // con la misma clase, sin escribir; con otro pedido, 409 `CLAVE_YA_USADA`) → 409 `PERSONA_NO_VALIDA` (no existe, es de otra academia o está `INACTIVO`; mismo cuerpo) → 409 `ENTRENADOR_NO_VALIDO` → 409 `HORARIO_NO_PERMITIDO` (criterio 9) → 409 `ENTRENADOR_OCUPADO` (criterio 10). Nace `CREADA`; con `autorizar: true`, nace `AUTORIZADA` con `autorizada_por` y `autorizada_en` del actor y «ahora» (DR-6).
-// Lecturas estrictas elegidas: (1) el horario permitido (DR-4: de 08:00 a 19:30 en pasos de 15 minutos, duración de 30 a 120 en pasos de 15, fin hasta las 20:00) lo comprueba el esquema: lo que lo viola responde 400 `SOLICITUD_INVALIDA`; el 409 `HORARIO_NO_PERMITIDO` es solo del pasado y de más de 366 días (`detalles.motivo` `PASADO` o `DEMASIADO_LEJOS`); (2) «el mismo pedido»
+// Lecturas estrictas elegidas: (1) el horario permitido (DR-4: de 06:00 a 20:30 en pasos de 15 minutos, duración de 30 a 120 en pasos de 15, fin hasta las 21:00) lo comprueba el esquema: lo que lo viola responde 400 `SOLICITUD_INVALIDA`; el 409 `HORARIO_NO_PERMITIDO` es solo del pasado y de más de 366 días (`detalles.motivo` `PASADO` o `DEMASIADO_LEJOS`); (2) «el mismo pedido»
 // son los mismos alumno, entrenador, fecha, hora, duración, precio y `autorizar`; (3) un choque se detalla en `detalles.choque` con `{ tipo: 'CLASE' | 'CLASE_PARTICULAR', fecha, horaInicio, horaFin }` (criterio 10); (4) el entrenador debe ser un `ENTRENADOR` activo de la academia (el de la 004), también cuando la persona tampoco es válida (gana la persona, que va antes);
 // (5) la respuesta no lleva el DNI de la persona; (6) «hoy» es el 11/11/2026 y la clase se programa para el martes 15/12/2026 a las 10:00; (7) los bordes del «ahora» de Lima se prueban con `RELOJ` (el proceso corre en UTC).
 
@@ -179,9 +180,9 @@ describe('crear una clase particular (criterio 8)', () => {
       ['una hora con segundos', { horaInicio: '10:00:00' }, 'horaInicio'],
       ['una hora sin cero a la izquierda', { horaInicio: '9:00' }, 'horaInicio'],
       ['una hora que no existe', { horaInicio: '25:00' }, 'horaInicio'],
-      ['una hora antes de las 08:00 (07:45)', { horaInicio: '07:45' }, 'horaInicio'],
+      ['una hora antes de las 06:00 (05:45)', { horaInicio: '05:45' }, 'horaInicio'],
       ['una hora que no es múltiplo de 15 minutos (10:10)', { horaInicio: '10:10' }, 'horaInicio'],
-      ['una hora después de las 19:30 (19:45)', { horaInicio: '19:45', duracionMinutos: 30 }, 'horaInicio'],
+      ['una hora después de las 20:30 (20:45)', { horaInicio: '20:45', duracionMinutos: 30 }, 'horaInicio'],
       ['una duración de 15 minutos', { duracionMinutos: 15 }, 'duracionMinutos'],
       ['una duración de 135 minutos', { duracionMinutos: 135 }, 'duracionMinutos'],
       ['una duración de 50 minutos', { duracionMinutos: 50 }, 'duracionMinutos'],
@@ -201,11 +202,11 @@ describe('crear una clase particular (criterio 8)', () => {
       expect(await instantaneaCompleta(ctx, esc)).toBe(antes);
     });
 
-    it('una clase que termina después de las 20:00 (19:15 con 60 minutos, 18:15 con 120) responde 400 SOLICITUD_INVALIDA', async () => {
+    it('una clase que termina después de las 21:00 (20:15 con 60 minutos, 19:15 con 120) responde 400 SOLICITUD_INVALIDA', async () => {
       for (const sobre of [
-        { horaInicio: '19:15', duracionMinutos: 60 },
-        { horaInicio: '18:15', duracionMinutos: 120 },
-        { horaInicio: '19:30', duracionMinutos: 60 },
+        { horaInicio: '20:15', duracionMinutos: 60 },
+        { horaInicio: '19:15', duracionMinutos: 120 },
+        { horaInicio: '20:30', duracionMinutos: 60 },
       ]) {
         const respuesta = await alta(sobre);
 

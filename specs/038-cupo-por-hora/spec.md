@@ -58,7 +58,7 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
 
 1. **[a] Tabla.** Dadas las migraciones, entonces existe `matricula_horarios` (columnas, llaves e índices en «Cambios al
    modelo») y ya no existe `matricula_clases`. RLS activada y forzada con la forma del criterio 132 de 001; el rol de la app
-   tiene `SELECT`, `INSERT`, `DELETE` y `UPDATE (nivel)`. Rechaza con 23514 un día fuera de 1 a 6, una hora que no es un
+   tiene `SELECT`, `INSERT`, `DELETE` y `UPDATE (nivel, nivel_desde)`. Rechaza con 23514 un día fuera de 1 a 6, una hora que no es un
    bloque de 06:00 a 20:00 y agregar, quitar o cambiar filas de una matrícula `FINALIZADA` o `CANCELADA` (el trigger de 010c,
    con el mismo `FOR SHARE`). En el contexto de A no se leen, escriben ni borran filas de B. _(crítico)_ (D-23)
 2. **[a] Vista.** `horarios_con_clase` (con `security_invoker = true`) devuelve una fila por cada fila del horario con
@@ -113,16 +113,29 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     listado de mensualidades y R7 muestran el día y la hora también sin clase, con `id: null` donde hoy hay un id de clase. R5
     los incluye. R4 los muestra como sesiones con `clase.id: null` y `entrenador: null`; un filtro por clase o por entrenador
     no los trae, y el entrenador (`SUS_CLASES`) tampoco los ve. R4 sigue cuadrando con las asistencias (034, criterio 17).
-    _(crítico)_
+    La lista por clase (025, criterio 28) de una clase **inactiva** trae las matrículas de su nivel, día y hora, aunque la vista
+    ya no las una (DT-13). En R4, una sesión sin clase lleva `aforo` y `porcentajeOcupacion` en `null`, no suma aforo a los totales
+    y no entra en `porClase`, que es por clase. El porcentaje total usa solo las sesiones con aforo y es `null` si ninguna lo
+    tiene (sin sesiones sigue en `0.0`). Las ofertas de horario, renovación y cambio de nivel (010, 029) traen también las
+    filas sin clase del horario actual, con `id: null`, para que la web no las pierda. _(crítico)_
 13. **[a] Cambio de nivel.** Aprobar una recomendación (013) o cambiar el nivel sin horario (029, 2.9) no toca el nivel de las
     filas: el alumno sigue en su clase de antes. Un cambio de horario (010c) o de nivel con horario (029) deja **todas** las
     filas de esa matrícula con el nivel vigente; una fila que conserva día y hora solo cambia `nivel` y no `agregada_en`, así
     que no pierde ninguna clase del mes. _(crítico)_ (HU-21)
+    **13 b (rondas 1 y 2).** Un alumno recupera cada cierre **una sola vez**, también si cambia de nivel, de día o de hora, haya
+    pasado ya el día cerrado o no. Al cambiar el `nivel` de una fila que conserva día y hora, `nivel_desde` queda en «ahora»
+    (nulo si nunca cambió). La recuperación de la clase de una fila es suya solo si, además de lo de hoy (la ocurrencia cerrada
+    es posterior a `creado_en` y a `agregada_en`): **(1)** empieza después de `agregada_en` y de `nivel_desde`, si los hay; y
+    **(2)** no tiene ya una asistencia o una falta de la recuperación de ese mismo cierre con otra clase, salvo que esa otra
+    clase sea la de otra fila que sigue en su horario. Las dos valen siempre, sin mirar `nivel_desde` para (2). Si no es suya:
+    no se puede marcar (como quien no tiene clase), no genera falta ni cuenta en el detalle del cierre o en su panel. Además,
+    con cualquier asistencia de grupo a la misma fecha y hora (normal, recuperación u otro horario), otra marca responde 409 de
+    ya registrada y no descuenta, aunque sea de otra clase. _(crítico)_ (DT-15, P-1 de 017b)
 14. **[a] Días y horas (P3).** Los bloques van de `06:00` a `20:00` (el último termina a las `21:00`) y los días, de 1 a 6, en
     los planes, las clases, el lote, los cierres por franja (06:00 a 21:00), las recuperaciones de cierre y las clases
     particulares, en el contrato (400) y en la base (23514). `05:00`, `21:00` y el día 7 se rechazan. Un plan tiene de 1 a 6
     veces por semana. Una particular en domingo, 400 en `fecha`; una recuperación de cierre en domingo, 409 con `motivo:
-    'DOMINGO'`. Un cierre de todo el día en domingo se acepta y no afecta nada. _(crítico en la base y la entrada pública)_
+    'DOMINGO'` (después de `PASADO` y antes de los demás motivos). Un cierre de todo el día en domingo se acepta y no afecta nada. _(crítico en la base y la entrada pública)_
     (P3; cambia RN-09 y DR-1 de 004)
 15. **[a] Web y documentación.** Los formularios de planes, clases, cierres, recuperaciones y particulares ofrecen las horas y
     días nuevos. `docs/arquitectura.md` explica la tabla, la vista, la regla «una clase se busca con `horarios_con_clase`,
@@ -366,7 +379,8 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
 
 ## Cambios al modelo de datos
 
-- **038a:** tabla `matricula_horarios` (`academia_id`, `matricula_id`, `dia_semana`, `hora_inicio`, `nivel`, `agregada_en`;
+- **038a:** tabla `matricula_horarios` (`academia_id`, `matricula_id`, `dia_semana`, `hora_inicio`, `nivel`, `agregada_en`,
+  `nivel_desde`;
   PK de los cuatro primeros; llave compuesta a `matriculas`; índice `(academia_id, dia_semana, hora_inicio)`); vista
   `horarios_con_clase`; se borra `matricula_clases` con sus dos triggers. `asistencias` e `inasistencias`: `nivel`,
   `hora_inicio`, `clase_id` nula en las dos, CHECK de coherencia, `UNIQUE (academia_id, alumno_id, fecha, hora_inicio)` en las
@@ -424,7 +438,8 @@ Sin mencionar «aforo», también cambian: **(a)** los modelos de asistencia y f
 `inscripciones/tablas` y `rls-llaves`, `cierres/modelo-triggers`, `scripts/test/integracion/migraciones`, las que siembran una
 clase inactiva para comprobar que no hay sesión ni falta (P4 lo cambia) y las que esperan rechazar `07:00` o aceptar `21:00` u
 el día 7; **(b)** las que arman a mano un cuerpo con `claseIds` y `cambio-nivel-029`, `descuentos`, `inscripcion-010d`,
-`recuperaciones-agendadas` y `ronda1-respuestas` de contratos. La lista exacta la confirma el test-writer en T2 y T10; si otra
+`recuperaciones-agendadas` y `ronda1-respuestas` de contratos. En la 038a también: `cierres/lista-y-detalle` (criterio 10), `recuperaciones/modelo-triggers` (el nombre
+del único de faltas, criterio 6) y las fechas en domingo de varias. La lista exacta la confirma el test-writer en T2 y T10; si otra
 regla distinta falla, para y avisa.
 
 ## Riesgos aceptados
@@ -447,7 +462,11 @@ Técnicas, aceptadas por el orquestador; el detalle y las alternativas, en `plan
 DT-2 (la clase se calcula, no se guarda), DT-3 (bloqueo en la fila de la hora), DT-4 (vista con `security_invoker`), DT-5 (lo
 registrado no se reescribe), DT-6 (hora cerrada = cupo 0), DT-7 (cupo de 1 a 500), DT-8 (una clase con alumnos sigue sin
 poder desactivarse), DT-9 (R11 conserva ruta y nombre técnico), DT-10 (migraciones sin conservar domingos), DT-11 (la
-respuesta de «¿A quién inscribes?» no se envía), DT-12 (los planes de otro nivel se ven desactivados).
+respuesta de «¿A quién inscribes?» no se envía), DT-12 (los planes de otro nivel se ven desactivados), DT-13 (la lista de una
+clase inactiva se busca por su nivel, día y hora: 025, criterio 28, sigue valiendo) y DT-14 (en domingo no hay clases, así que las
+pruebas E2E que necesitan «una clase de hoy» se omiten ese día con un aviso).
+DT-15 (`nivel_desde`: quien cambia de nivel conserva lo que aún no recuperó, sin recuperarlo dos veces; si la recuperación
+de su clase nueva ya pasó, la secretaria usa «otro horario»).
 
 ## Preguntas abiertas
 

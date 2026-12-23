@@ -28,7 +28,7 @@ import { bloquearCierresCompartido, leerCierresVigentesDelDia, ocurrenciaCerrada
 import { leerConfiguracion } from '../configuracion/lectura';
 import { contarApartadas, resumenParaElEscaneo } from '../recuperables';
 import { textoDelMes } from '../mensualidades/dominio/ventana';
-import { asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
+import { asistenciaDeGrupoEn, asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
 import { decidirMarcado, decidirPosterior } from './dominio/validaciones';
 import { diaIsoEnLima, instanteEnLima } from './dominio/ventana';
 import { claveYaUsada, qrNoReconocido, rechazoDeAsistencia } from './errores';
@@ -288,7 +288,10 @@ export class MarcadoService {
     const instanteDeLaSesion = entrada.tipo === 'POSTERIOR' ? instanteEnLima(dia, entrada.horaLlegada) : ahora;
     const clase = elegirSesion(sesionesDelDia, dia, instanteDeLaSesion);
     // Criterio 41 (D-33): la validación `e` mira la asistencia de **esa** sesión (o la de otra que empieza a la misma hora, P-1), no cualquiera del día.
-    const asistenciaDelDia = asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, clase);
+    // 038a (criterio 13 b): con una asistencia de grupo a esa hora, otra marca no descuenta, aunque sea de otra clase o de una sesión que ya no está en su horario.
+    const asistenciaDelDia =
+      asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, clase) ??
+      asistenciaDeGrupoEn(asistenciasDelDia, dia, instanteDeLaSesion);
     const datosDeLaMatricula = matricula
       ? {
           clasesTotales: matricula.clases_totales,
@@ -374,10 +377,12 @@ export class MarcadoService {
     const metodo = entrada.tipo === 'QR' ? 'QR' : 'MANUAL';
     const motivo = entrada.tipo === 'POSTERIOR' ? entrada.motivo : null;
     const matriculaDeLaFila = agendada === null ? (matricula?.id ?? '') : agendada.matricula_origen_id;
+    // El nivel y la hora de la sesión se copian en la fila (038a, criterio 6): los de la clase, los del horario sin clase o la hora de la recuperación.
     const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
-      INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
+      INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, estado_llegada,
                                registrado_por, registro_posterior, motivo, clave_idempotencia, tipo)
-      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matriculaDeLaFila}::uuid, ${clase.id}::uuid, ${dia}::date, ${llegadaEn}::timestamptz,
+      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matriculaDeLaFila}::uuid, ${clase.id}::uuid, ${clase.nivel}::nivel_natacion, ${clase.hora_inicio}::time(0),
+              ${dia}::date, ${llegadaEn}::timestamptz,
               ${ahora}::timestamptz, ${metodo}::metodo_asistencia, ${decision.estadoLlegada}::estado_llegada, ${actor.id}::uuid,
               ${posterior}::boolean, ${motivo}::text, ${clave}::uuid, ${agendada === null ? clase.tipo : 'RECUPERACION'}::tipo_asistencia)
       RETURNING id::text AS id`;
@@ -411,10 +416,11 @@ export class MarcadoService {
     if (!despues) throw new Error('El UPDATE del descuento no devolvió la fila.');
 
     if (entrada.tipo === 'POSTERIOR') {
-      // Si la tarea ya registró la falta de esa clase y fecha, queda cubierta por esta asistencia (criterio 28); la auditoría nace en la misma transacción (criterio 29).
+      // Si la tarea ya registró la falta de esa fecha y hora (hay como mucho una), queda cubierta por esta asistencia (criterio 28), también si se registró sin clase y la clase ya existe; la auditoría nace
+      // en la misma transacción (criterio 29).
       const cubiertas = await tx.cliente.$queryRaw<{ id: string }[]>`
         UPDATE inasistencias SET asistencia_id = ${asistenciaId}::uuid, cubierta_en = ${ahora}::timestamptz
-         WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND clase_id = ${clase.id}::uuid
+         WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND hora_inicio = ${clase.hora_inicio}::time(0)
            AND fecha = ${dia}::date AND asistencia_id IS NULL
          RETURNING id::text AS id`;
       await this.auditoria.registrarEnAcademia(tx, {
@@ -492,9 +498,9 @@ export class MarcadoService {
     // 020 (criterio 24): la clave de una autorizada en otro horario (`FUERA_HORARIO`) es de la autorización; el marcado, aunque sea del mismo alumno, no la repite.
     if (previa.tipo === 'FUERA_HORARIO') throw claveYaUsada();
     if (previa.alumno_id !== alumno.id || previa.registro_posterior !== posterior) throw claveYaUsada();
-    // La asistencia de una clase particular (016b) no tiene clase grupal ni matrícula: su clave es de otro registro.
-    if (previa.clase_id === null || previa.matricula_id === null) throw claveYaUsada();
-    const clase = await leerClase(tx, previa.clase_id);
+    // La asistencia de una clase particular (016b) no tiene matrícula: su clave es de otro registro.
+    if (previa.matricula_id === null) throw claveYaUsada();
+    const clase = previa.clase_id === null ? sesionSinClase(previa) : await leerClase(tx, previa.clase_id);
     // Una asistencia de una recuperación agendada (018b): su respuesta lleva las clases de la habilitación y la clave `recuperacionAgendada`; no lleva `recuperables`.
     const agendada = previa.tipo === 'RECUPERACION' ? await leerAgendadaDeLaAsistencia(tx, previa.id) : null;
     const matricula = agendada
@@ -503,7 +509,7 @@ export class MarcadoService {
     if (!clase || !matricula) throw new Error('La asistencia guardada no tiene su clase o su matrícula.');
     // Una asistencia de recuperación repite con la clave `recuperacion` (017b, criterio 29): las horas y la fecha cerrada son las de la recuperación de esa clase y fecha.
     const recuperada =
-      previa.tipo === 'RECUPERACION' && agendada === null
+      previa.tipo === 'RECUPERACION' && agendada === null && previa.clase_id !== null
         ? await leerRecuperacionDeLaAsistencia(tx, previa.clase_id, previa.fecha)
         : null;
     // 018a (criterio 12): el 200 de un reintento lleva lo mismo que el 201 (las recuperables de hoy), sin tomar bloqueos.
@@ -576,6 +582,18 @@ export class MarcadoService {
 
 export function contar(usadas: number, totales: number): ClasesDeLaMatricula {
   return { usadas, totales, restantes: totales - usadas };
+}
+
+/** La sesión guardada de un horario sin clase, para repetir su respuesta (038a): la fila ya dice su nivel y su hora. */
+function sesionSinClase(previa: FilaDeAsistencia): FilaDeClase | null {
+  if (previa.nivel === null || previa.hora_inicio === null || previa.hora_fin === null) return null;
+  return {
+    id: null,
+    nivel: previa.nivel,
+    dia_semana: diaIsoEnLima(previa.fecha),
+    hora_inicio: previa.hora_inicio,
+    hora_fin: previa.hora_fin,
+  };
 }
 
 export function datosDeLaClase(clase: FilaDeClase): ResultadoAsistencia['clase'] {

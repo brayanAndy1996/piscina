@@ -1,4 +1,5 @@
 // spec: 025-lista-alumnos (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): ya no hay clases en domingo: la lista de clases se prueba con el sábado (`diaSemanaHoy` sigue admitiendo el 7).
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -204,13 +205,13 @@ describe('criterio 29: clasesDeLaListaSchema (GET /api/alumnos/clases)', () => {
     expect(clasesDeLaListaSchema.safeParse({ mes: '2026-11', clases: [] }).success).toBe(true);
   });
 
-  it('los tres niveles y los siete días son válidos; un total y un pagoPendiente en cero también', async () => {
+  it('los tres niveles y el sábado son válidos; un total y un pagoPendiente en cero también', async () => {
     const { clasesDeLaListaSchema } = await cargarClases();
 
     for (const nivel of ['BASICO', 'INTERMEDIO', 'AVANZADO']) {
       const resultado = clasesDeLaListaSchema.safeParse({
         mes: '2027-01',
-        clases: [{ ...CLASE_CON_CONTEO, nivel, diaSemana: 7, total: 0, pagoPendiente: 0 }],
+        clases: [{ ...CLASE_CON_CONTEO, nivel, diaSemana: 6, total: 0, pagoPendiente: 0 }],
       });
       expect(resultado.success, `${nivel}: ${JSON.stringify(resultado.error?.issues)}`).toBe(true);
     }

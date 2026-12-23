@@ -1,5 +1,6 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
 // Actualizada por la 007 (spec 007-pagos, criterios 1 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): el sembrador de `movimientos_caja` crea, en la misma
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 // transacción, el pago `CONFIRMADO` de su ingreso (la base lo exige desde la 007) y se suma el sembrador de `public.pagos`. No se quitó ni se cambió nada más.
 // Actualizada por la 009 (spec 009-asistencia, criterio 1 y «Impacto en especificaciones anteriores»): se suma el sembrador de `public.asistencias`, para que la prueba de RLS de todas las tablas (criterio 133 de la 001) la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): se suma el sembrador de `public.inasistencias`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
@@ -23,6 +24,7 @@ import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeS
 import { crearAlumnoSolo, filaValida, insertarFila, sembrarSolicitud } from './inscripciones';
 import { insertarClase, insertarPlan } from './planes-clases';
 import { sembrarAperturaDeCatalogo } from './aperturas-inscripcion';
+import { insertarHorariosDeClases, sqlHoraDeSesion, sqlNivelDeSesion } from './horarios';
 
 /**
  * Sembradores por tabla de academia (criterio 133, precision P-33). La prueba de ejecucion de `rls-todas-las-tablas.test.ts`
@@ -206,7 +208,7 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
   'public.matriculas': async (academiaId) => {
     await sembrarClienteConSolicitud(academiaId);
   },
-  'public.matricula_clases': async (academiaId) => {
+  'public.matricula_horarios': async (academiaId) => {
     await sembrarClienteConSolicitud(academiaId);
   },
   // Historia 006 (criterio 1: las pruebas de catálogo de la 001 siguen pasando con las tres tablas nuevas). Cada llamada crea una caja
@@ -262,7 +264,7 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
     const usuarioId = await sembrarUsuarioDeCaja(academiaId);
     const { rows } = await ejecutarComo(
       'propietario',
-      'SELECT clase_id FROM public.matricula_clases WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+      'SELECT clase_id FROM public.horarios_con_clase WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
       [academiaId, cliente.matriculaId],
       { academiaId },
     );
@@ -270,9 +272,10 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
     await ejecutarComo(
       'propietario',
       `INSERT INTO public.asistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, tipo,
-                                      estado_llegada, registrado_por, registro_posterior, motivo, clave_idempotencia)
+                                      estado_llegada, registrado_por, registro_posterior, motivo, clave_idempotencia, nivel, hora_inicio)
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, DATE '2026-11-16', TIMESTAMPTZ '2026-11-16 18:05:00-05',
-               TIMESTAMPTZ '2026-11-16 18:05:00-05', 'QR', 'NORMAL', 'PUNTUAL', $6::uuid, false, NULL, $7::uuid)`,
+               TIMESTAMPTZ '2026-11-16 18:05:00-05', 'QR', 'NORMAL', 'PUNTUAL', $6::uuid, false, NULL, $7::uuid,
+               ${sqlNivelDeSesion('$5')}, ${sqlHoraDeSesion('$5', "'2026-11-16'")})`,
       [randomUUID(), academiaId, cliente.alumnoId, cliente.matriculaId, claseId, usuarioId, randomUUID()],
       { academiaId },
     );
@@ -283,15 +286,16 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
     const cliente = await sembrarClienteConSolicitud(academiaId);
     const { rows } = await ejecutarComo(
       'propietario',
-      'SELECT clase_id FROM public.matricula_clases WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+      'SELECT clase_id FROM public.horarios_con_clase WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
       [academiaId, cliente.matriculaId],
       { academiaId },
     );
     const claseId = (rows[0] as { clase_id: string }).clase_id;
     await ejecutarComo(
       'propietario',
-      `INSERT INTO public.inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, asistencia_id, cubierta_en)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, DATE '2026-11-16', TIMESTAMPTZ '2026-11-16 19:05:00-05', NULL, NULL)`,
+      `INSERT INTO public.inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, asistencia_id, cubierta_en, nivel, hora_inicio)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, DATE '2026-11-16', TIMESTAMPTZ '2026-11-16 19:05:00-05', NULL, NULL,
+               ${sqlNivelDeSesion('$5')}, ${sqlHoraDeSesion('$5', "'2026-11-16'")})`,
       [randomUUID(), academiaId, cliente.alumnoId, cliente.matriculaId, claseId],
       { academiaId },
     );
@@ -401,7 +405,11 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
   // cierre `VIGENTE` de la hora de esa clase en una fecha de enero de 2041 (el día ISO de la clase, distinta en cada llamada: dos cierres vigentes no se cruzan) y su recuperación tres días después, una hora más tarde (el mismo mes, otro día de la semana y fuera de todo cierre).
   'public.recuperaciones_cierre': async (academiaId) => {
     const n = contadorDeRecuperaciones++;
-    const fechaDelCierre = new Date(Date.UTC(2041, 0, 1 + (n % 25)));
+    // 038a (criterio 14): ni la clase ni su recuperación (tres días después) caen en domingo.
+    const fechasDelCierre = Array.from({ length: 35 }, (_, i) => new Date(Date.UTC(2041, 0, 1 + i))).filter(
+      (fecha) => ![0, 4].includes(fecha.getUTCDay()),
+    );
+    const fechaDelCierre = fechasDelCierre[n % 25] as Date;
     const dia = ((fechaDelCierre.getUTCDay() + 6) % 7) + 1;
     const hora = 8 + (n % 11);
     const dos = (v: number) => String(v).padStart(2, '0');
@@ -477,7 +485,7 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       monto_calculado: '120.00',
       estado: 'VIGENTE',
     });
-    await insertarFila('propietario', 'matricula_clases', academiaId, { matricula_id: matriculaId, clase_id: claseId });
+    await insertarHorariosDeClases(academiaId, matriculaId, [claseId]);
     await ejecutarComo(
       'propietario',
       `UPDATE public.matriculas SET estado = 'FINALIZADA'::estado_matricula WHERE academia_id = $1::uuid AND id = $2::uuid`,
@@ -499,9 +507,10 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
   // de esa clase (el día ISO de la fecha es el `dia_semana` de la clase), agendada el 10/11/2026 por un usuario nuevo de la misma academia.
   'public.recuperaciones_agendadas': async (academiaId) => {
     const n = contadorDeAgendadas++;
-    const dia = 1 + (n % 7);
-    // A8 de la 018b, aprobado por Bryan el 2026-12-06: la hora empieza en 08:00 (`clases_hora_inicio_bloque` solo admite de 08:00 a 19:00).
-    const hora = 8 + (Math.floor(n / 7) % 12);
+    // 038a (criterio 14): de lunes a sábado.
+    const dia = 1 + (n % 6);
+    // A8 de la 018b, aprobado por Bryan el 2026-12-06: la hora empieza en 08:00.
+    const hora = 8 + (Math.floor(n / 6) % 12);
     const dos = (v: number) => String(v).padStart(2, '0');
     let fecha = new Date(Date.UTC(2041, 0, 1));
     while (((fecha.getUTCDay() + 6) % 7) + 1 !== dia) fecha = new Date(fecha.getTime() + 24 * 60 * 60 * 1000);
@@ -526,10 +535,7 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       monto_calculado: '120.00',
       estado: 'VIGENTE',
     });
-    await insertarFila('propietario', 'matricula_clases', academiaId, {
-      matricula_id: matriculaId,
-      clase_id: claseInactivaId,
-    });
+    await insertarHorariosDeClases(academiaId, matriculaId, [claseInactivaId]);
     await ejecutarComo(
       'propietario',
       `UPDATE public.matriculas SET estado = 'FINALIZADA'::estado_matricula WHERE academia_id = $1::uuid AND id = $2::uuid`,

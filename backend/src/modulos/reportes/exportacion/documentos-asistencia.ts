@@ -184,7 +184,10 @@ export function documentoDeAsistenciaGeneral(
       horario(sesion.horaInicio, sesion.horaFin),
       NOMBRE_DEL_TIPO_DE_SESION[sesion.tipo],
       NOMBRE_NIVEL[sesion.clase.nivel],
-      `${sesion.entrenador.nombres} ${sesion.entrenador.apellidos}`,
+      // Una sesión de un horario sin clase no tiene entrenador, aforo ni ocupación (038a, criterio 12).
+      sesion.entrenador === null
+        ? 'Sin entrenador asignado'
+        : `${sesion.entrenador.nombres} ${sesion.entrenador.apellidos}`,
       sesion.aforo,
       sesion.asistentes,
       sesion.puntuales,

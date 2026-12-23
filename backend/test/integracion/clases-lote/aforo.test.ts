@@ -1,4 +1,5 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo): los casos de siete días pasan a seis. No se quitó ninguna comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -73,11 +74,11 @@ describe('criterio 4: el aforo de 20 a 50 en el lote', () => {
       },
     );
 
-    it('criterio 4: con los siete días y el aforo 50 (el máximo), crea siete clases de 50', async () => {
-      const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { aforo: 50, diasSemana: [1, 2, 3, 4, 5, 6, 7] }));
+    it('criterio 4: con los seis días y el aforo 50 (el máximo), crea seis clases de 50', async () => {
+      const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { aforo: 50, diasSemana: [1, 2, 3, 4, 5, 6] }));
 
-      const clases = exigirLoteCreado(respuesta, 7);
-      expect(clases.map((clase) => clase.aforo)).toEqual([50, 50, 50, 50, 50, 50, 50]);
+      const clases = exigirLoteCreado(respuesta, 6);
+      expect(clases.map((clase) => clase.aforo)).toEqual([50, 50, 50, 50, 50, 50]);
     });
 
     it('criterio 4: con un solo día y el aforo 20 (el mínimo), crea una clase de 20', async () => {
@@ -155,11 +156,11 @@ describe('criterio 4: el aforo de 20 a 50 en el lote', () => {
     });
 
     it.each([19, 51])(
-      'criterio 4: con el aforo %i y los siete días, responde 400 y no crea ninguna de las siete clases',
+      'criterio 4: con el aforo %i y los seis días, responde 400 y no crea ninguna de las seis clases',
       async (aforo) => {
         const antes = await estadoDeAcademias(e.A.id, e.B.id);
 
-        const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { aforo, diasSemana: [1, 2, 3, 4, 5, 6, 7] }));
+        const respuesta = await enviar(cuerpoLote(e.entrenadorA.id, { aforo, diasSemana: [1, 2, 3, 4, 5, 6] }));
 
         expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(400);
         expect(camposConErrorDeLote(respuesta)).toContain('aforo');

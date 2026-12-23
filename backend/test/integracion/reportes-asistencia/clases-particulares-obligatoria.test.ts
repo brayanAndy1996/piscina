@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3): no hay particulares en domingo; las sembradas de ese día van al lunes. No cambia ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { enLima, type Objeto } from '../../utilidades/caja';
@@ -110,7 +111,7 @@ describe('R10 cuadra con la lista de la 016 (criterios 23 y 24)', () => {
       'propietario',
       `INSERT INTO clases_particulares (id, academia_id, alumno_id, entrenador_id, fecha, hora_inicio, duracion_minutos, precio, estado, creado_por, creado_en,
                                         autorizada_por, autorizada_en, clave_idempotencia, actualizado_en)
-       SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, DATE '2027-03-01' + (n % 25), TIME '10:00', 60, 50, 'AUTORIZADA'::estado_clase_particular, $4::uuid,
+       SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, DATE '2027-03-01' + (n % 25) + (extract(isodow FROM DATE '2027-03-01' + (n % 25)) = 7)::int, TIME '10:00', 60, 50, 'AUTORIZADA'::estado_clase_particular, $4::uuid,
               TIMESTAMPTZ '2026-11-10 10:00:00-05', $4::uuid, TIMESTAMPTZ '2026-11-10 11:00:00-05', gen_random_uuid(), TIMESTAMPTZ '2026-11-10 10:00:00-05'
          FROM generate_series(0, 519) AS n`,
       [e.A.id, persona.id, e.entrenadorA.id, e.adminA.id],

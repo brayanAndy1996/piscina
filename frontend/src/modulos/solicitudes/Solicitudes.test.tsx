@@ -443,3 +443,17 @@ describe('/panel/solicitudes: el mes de la inscripción (010d, criterio 18)', ()
     expect(within(enCurso).queryByText(/desde el 1\//)).not.toBeInTheDocument();
   });
 });
+
+describe('un día y hora sin entrenador en la bandeja (038a, criterio 12)', () => {
+  it('lo muestra con su día y su hora, y dice «Sin entrenador asignado» solo en él', async () => {
+    const clases = [
+      { id: CLASE, nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' },
+      { id: null, nivel: 'BASICO', diaSemana: 2, horaInicio: '07:00', horaFin: '08:00' },
+    ];
+    servidor([solicitud({ clases })]);
+    mostrar('/panel/solicitudes');
+    const sinClase = await screen.findByText(/Martes de 07:00 a 08:00/);
+    expect(sinClase).toHaveTextContent('Sin entrenador asignado');
+    expect(screen.getByText(/Lunes de 18:00 a 19:00/)).not.toHaveTextContent('Sin entrenador asignado');
+  });
+});

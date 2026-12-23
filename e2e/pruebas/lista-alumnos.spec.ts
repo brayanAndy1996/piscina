@@ -1,9 +1,11 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { type APIRequestContext, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import sharp from 'sharp';
 import { dniInventado, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
 import { entrar, fallasDeAxe } from '../utilidades/sesiones-y-axe';
+import { SQL_HORARIO_DE_LA_CLASE } from '../utilidades/horarios';
 
 // Historia 025a, criterio 23 (E2E; HU-13, P9, P12, P13): la lista de alumnos de recepción, de punta a punta con un navegador real. Siembra su propia academia
 // (`sembrarMultimedia`: administrador, secretaria, entrenador y los alumnos Valentina, Diego y Camilo, con su mensualidad del mes) y le suma por SQL a «Ana María
@@ -62,7 +64,7 @@ test('la secretaria recorre la lista de alumnos: orden, filtros, búsqueda sin t
     // La mensualidad de Ana, de este mes, con el plan y la clase de Diego (la semilla trae ambos).
     const origen = await cliente.query<{ plan_id: string; clase_id: string }>(
       `SELECT m.plan_id::text AS plan_id, mc.clase_id::text AS clase_id
-         FROM matriculas m JOIN matricula_clases mc ON mc.matricula_id = m.id AND mc.academia_id = m.academia_id
+         FROM matriculas m JOIN horarios_con_clase mc ON mc.matricula_id = m.id AND mc.academia_id = m.academia_id
         WHERE m.academia_id = $1::uuid AND m.alumno_id = $2::uuid AND m.anio = $3 AND m.mes = $4 LIMIT 1`,
       [datos.academiaId, datos.alumnoSinAviso.id, anio, mes],
     );
@@ -83,10 +85,7 @@ test('la secretaria recorre la lista de alumnos: orden, filtros, búsqueda sin t
         `${anio}-${dos(mes)}-${dos(ultimoDia)}`,
       ],
     );
-    await cliente.query(
-      'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
-      [datos.academiaId, matricula.rows[0]?.id, claseId],
-    );
+    await cliente.query(SQL_HORARIO_DE_LA_CLASE, [datos.academiaId, matricula.rows[0]?.id, claseId]);
     return insertada.rows[0]?.id as string;
   });
 

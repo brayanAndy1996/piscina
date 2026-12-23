@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { leerEstadoDelCambioDeNivel, sembrarEvaluaciones } from '../utilidades/sembrar-evaluaciones';
+import { esDomingoEnLima } from '../utilidades/horarios';
 
 // Historia 013, criterio 30: el entrenador ingresa, abre a su alumna, guarda la evaluación del mes con «Crol: Intermedio» y recomienda pasar a
 // Intermedio; la secretaria la ve en «Cambios de nivel» y la aprueba; la alumna ingresa y ve «Nivel: Intermedio», «Crol: Intermedio» y la evaluación
@@ -28,6 +29,8 @@ test('el entrenador evalúa y recomienda, la secretaria aprueba y la alumna ve s
   // 1. El entrenador entra con su DNI como usuario y clave, la cambia y abre la ficha de su alumna desde «Mi horario».
   await ingresarYCambiarClave(page, datos.nombreCorto, datos.entrenador.dni, clave());
   await page.getByRole('link', { name: /Mi horario/ }).click();
+  // En domingo no hay clases de hoy (038a, DT-14): la misma clase está en «Semana».
+  if (esDomingoEnLima()) await page.getByRole('tab', { name: 'Semana' }).click();
   await page.getByRole('button', { name: new RegExp(datos.horaDeHoy) }).click();
   await page.getByRole('link', { name: nombreDeLaAlumna }).click();
   await expect(page).toHaveURL(new RegExp(`/panel/mis-alumnos/${alumna.id}$`));

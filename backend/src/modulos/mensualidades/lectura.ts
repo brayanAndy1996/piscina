@@ -7,6 +7,7 @@ import type {
 import { aTextoMonto } from '../../comun/dinero';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { type FilaDelHorario, leerClaseIdsParaElCupo, leerHorarioDeLaMatricula } from '../matriculas';
 import { descuentoAplicadoDeLaFila, leerPago } from '../pagos';
 import { alumnoNoEncontrado } from './errores';
 
@@ -126,10 +127,10 @@ export async function clasesDeLaTitularidad(
   const filas = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
     SELECT mc.clase_id::text AS clase_id
       FROM matriculas m
-      JOIN matricula_clases mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
+      JOIN horarios_con_clase mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
      WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumnoId}::uuid
        AND m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint
-       AND m.estado = 'VIGENTE'::estado_matricula
+       AND m.estado = 'VIGENTE'::estado_matricula AND mc.clase_id IS NOT NULL
      ORDER BY mc.clase_id`;
   return filas.map((fila) => fila.clase_id);
 }
@@ -148,7 +149,7 @@ export interface PagoDeLaClave {
   readonly esDeRenovacion: boolean;
   readonly mes: string;
   readonly planId: string;
-  /** Las clases de la matrícula, ordenadas. */
+  /** Las clases de las filas del horario de la matrícula (`leerClaseIdsParaElCupo`), ordenadas. */
   readonly claseIds: readonly string[];
   /** El código (normalizado) del descuento aplicado a la matrícula del pago (015, criterio 29), o `null` si no tiene. */
   readonly descuentoCodigo: string | null;
@@ -168,7 +169,6 @@ interface FilaDelPagoDeLaClave {
   anio: number;
   mes: number;
   plan_id: string;
-  clase_ids: string[];
   descuento_codigo: string | null;
 }
 
@@ -181,10 +181,7 @@ export async function leerPagoDeLaClave(
     SELECT p.id::text AS id, p.alumno_id::text AS alumno_id, p.matricula_id::text AS matricula_id, p.metodo::text AS metodo,
            p.concepto::text AS concepto, p.estado::text AS estado, p.monto::text AS monto, p.numero_operacion_normalizado,
            p.fecha_operacion::text AS fecha_operacion, m.solicitud_id::text AS solicitud_id, m.anio::int AS anio, m.mes::int AS mes,
-           m.plan_id::text AS plan_id, d.codigo AS descuento_codigo,
-           coalesce((SELECT array_agg(mc.clase_id::text ORDER BY mc.clase_id)
-                       FROM matricula_clases mc
-                      WHERE mc.academia_id = m.academia_id AND mc.matricula_id = m.id), '{}'::text[]) AS clase_ids
+           m.plan_id::text AS plan_id, d.codigo AS descuento_codigo
       FROM pagos p
       JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
       LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
@@ -204,29 +201,22 @@ export async function leerPagoDeLaClave(
     esDeRenovacion: fila.solicitud_id === null,
     mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
     planId: fila.plan_id,
-    claseIds: fila.clase_ids,
+    claseIds: await leerClaseIdsParaElCupo(tx, [fila.matricula_id]),
     descuentoCodigo: fila.descuento_codigo,
   };
 }
 
-/** Las clases de una matrícula, por día y hora, sin bloquear (lo que muestran la oferta y la respuesta del registro). */
+/** El horario de una matrícula, por día y hora, sin bloquear (lo que muestran la oferta y la respuesta del registro). `id` es `null` en un día y una hora sin clase con entrenador (038a). */
 export async function leerClasesDeLaMatricula(
   tx: TransaccionAcademia,
   matriculaId: string,
 ): Promise<ClaseDeMensualidad[]> {
-  const filas = await tx.cliente.$queryRaw<{ id: string; dia_semana: number; hora_inicio: string; hora_fin: string }[]>`
-    SELECT c.id::text AS id, c.dia_semana::int AS dia_semana, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio,
-           to_char(c.hora_fin, 'HH24:MI') AS hora_fin
-      FROM matricula_clases mc
-      JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-     WHERE mc.academia_id = ${tx.academiaId}::uuid AND mc.matricula_id = ${matriculaId}::uuid
-     ORDER BY c.dia_semana, c.hora_inicio, c.id`;
-  return filas.map((fila) => ({
-    id: fila.id,
-    diaSemana: fila.dia_semana as ClaseDeMensualidad['diaSemana'],
-    horaInicio: fila.hora_inicio as ClaseDeMensualidad['horaInicio'],
-    horaFin: fila.hora_fin,
-  }));
+  return (await leerHorarioDeLaMatricula(tx, matriculaId)).map(aClaseDeMensualidad);
+}
+
+/** Una fila del horario como la muestran las respuestas de mensualidades: sin el nivel. */
+export function aClaseDeMensualidad(fila: FilaDelHorario): ClaseDeMensualidad {
+  return { id: fila.claseId, diaSemana: fila.diaSemana, horaInicio: fila.horaInicio, horaFin: fila.horaFin };
 }
 
 interface FilaDeLaRenovacion {
@@ -393,12 +383,12 @@ export async function bloquearMatriculaParaElCambio(
   return matricula;
 }
 
-/** Los ids de las clases de la matrícula, ordenados, sin bloquear (quien llama ya tiene la matrícula con `FOR UPDATE`). */
+/** Los ids de las clases unidas al horario de la matrícula, ordenados, sin bloquear (quien llama ya tiene la matrícula con `FOR UPDATE`). Las filas sin clase no traen id. */
 export async function leerClaseIdsDeLaMatricula(tx: TransaccionAcademia, matriculaId: string): Promise<string[]> {
   const filas = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
     SELECT clase_id::text AS clase_id
-      FROM matricula_clases
-     WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid
+      FROM horarios_con_clase
+     WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid AND clase_id IS NOT NULL
      ORDER BY clase_id`;
   return filas.map((fila) => fila.clase_id);
 }

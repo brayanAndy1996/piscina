@@ -1,7 +1,9 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`. No cambia lo que comprueban las pruebas que la usan.
 import type { ClientBase } from 'pg';
 import { conClienteComo, ejecutarComo, type RolPruebas } from './base-datos';
 import type { Columnas } from './escenario-asistencia';
+import { conSesionDeSuClase } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la ronda 1 de la 017b (criterios 41 y 42, D-33 y M-2). Solo usan SQL y el catálogo de PostgreSQL: no importan nada de la implementación.
@@ -78,6 +80,8 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   alumno_id: 'uuid',
   matricula_id: 'uuid',
   clase_id: 'uuid',
+  nivel: 'nivel_natacion',
+  hora_inicio: 'time',
   fecha: 'date',
   llegada_en: 'timestamptz',
   registrado_en: 'timestamptz',
@@ -100,7 +104,7 @@ export async function insertarAsistenciaEnZona(
   zona: string,
   columnas: Columnas,
 ): Promise<void> {
-  const todas: Columnas = { academia_id: academiaId, ...columnas };
+  const todas: Columnas = await conSesionDeSuClase(academiaId, { academia_id: academiaId, ...columnas });
   const nombres = Object.keys(todas);
   const marcas = nombres.map((nombre, i) => {
     const tipo = TIPO_DE_COLUMNA[nombre];

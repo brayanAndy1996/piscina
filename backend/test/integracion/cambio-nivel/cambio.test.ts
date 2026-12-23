@@ -160,8 +160,8 @@ describe('el cambio de nivel directo (criterios 2.2 y 2.9)', () => {
       expect(porClase.has(esc.e.intermedioLunes.id), 'el lunes de las 18:00 salió').toBe(false);
     });
 
-    it('criterio 2.2: todas las clases nuevas entran con agregada_en = «ahora» (jueves 26/11 a las 10:00 de Lima)', async () => {
-      const alumno = await crearAlumnoDeHorario(ctx, esc);
+    it('criterio 2.2 (y 13 de la 038): los bloques nuevos entran con agregada_en = «ahora» (jueves 26/11 a las 10:00 de Lima) y el que conserva día y hora no la cambia', async () => {
+      const alumno = await crearAlumnoDeHorario(ctx, esc, { claseIds: [esc.e.lunes.id] });
 
       nivelCambiadoDe(
         await cambiarNivelConHorario(ctx, cookies.secretaria, alumno.alumnoId, alumno.matriculaId, delIntermedio(esc)),
@@ -169,7 +169,10 @@ describe('el cambio de nivel directo (criterios 2.2 y 2.9)', () => {
 
       const filas = await filasDeClases(A(), alumno.matriculaId);
       expect(filas).toHaveLength(3);
-      for (const fila of filas) expect(fila.agregada_en?.toISOString()).toBe(INSTANTES.jueves26.toISOString());
+      for (const fila of filas) {
+        const esperada = fila.clase_id === esc.e.intermedioLunes.id ? undefined : INSTANTES.jueves26.toISOString();
+        expect(fila.agregada_en?.toISOString(), fila.clase_id ?? 'sin clase').toBe(esperada);
+      }
     });
 
     it('criterio 2.2: el dinero, las clases totales y usadas, los pagos y la caja no cambian; actualizado_en del alumno avanza', async () => {

@@ -6,6 +6,7 @@ import { dniInventado, esperaSegunRetryAfter, pulsarIngresar } from '../ayudas-c
 import { SUPERADMIN_E2E } from '../datos-e2e';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
+import { AVISO_DE_DOMINGO, esDomingoEnLima } from '../utilidades/horarios';
 import {
   type AlumnosDeLaAsistencia,
   exigirDatosDeLa021c,
@@ -1899,6 +1900,8 @@ interface PantallaDe021c {
   preparar?: (page: Page, contexto: ContextoDe021c) => Promise<void>;
   /** Lo que se mide: `main` (por omisión) o el diálogo abierto. */
   zona?: string;
+  /** Necesita «una clase de hoy»: en domingo no hay clases y se omite (038a, DT-14). */
+  necesitaClaseDeHoy?: boolean;
 }
 
 interface ContextoDe021c {
@@ -1939,6 +1942,8 @@ async function verSemana(page: Page) {
 }
 
 async function desplegarUnaClase021c(page: Page) {
+  // En domingo no hay clases de hoy (038a, DT-14): se despliega una de «Semana».
+  if (esDomingoEnLima()) await verSemana(page);
   await page
     .getByRole('button', { name: /\d{2}:\d{2} a \d{2}:\d{2}.*[1-9]\d* alumnos?/ })
     .first()
@@ -2006,6 +2011,7 @@ const PANTALLAS_DE_LA_021C: readonly PantallaDe021c[] = [
     nombre: 'entrenador: inicio con «Tus clases de hoy»',
     roles: ['ENTRENADOR'],
     ruta: () => '/panel',
+    necesitaClaseDeHoy: true,
     preparar: async (page) => {
       await expect(page.getByRole('list', { name: 'Clases de hoy' })).toBeVisible();
     },
@@ -2158,6 +2164,7 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
       for (const rol of pantalla.roles) {
         for (const ancho of ANCHOS) {
           test(`${rol} a ${ancho} px: ${pantalla.nombre}`, async () => {
+            test.skip(pantalla.necesitaClaseDeHoy === true && esDomingoEnLima(), AVISO_DE_DOMINGO);
             const page = await paginaDe021c(rol);
             await abrirPantalla(page, pantalla.ruta(recepcion.datos), ancho);
             await pantalla.preparar?.(page, contexto021c());
@@ -2187,12 +2194,17 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
 
     const entrenador = await paginaDe021c('ENTRENADOR');
     await abrirPantalla(entrenador, '/panel', 1280);
-    const clasesDeHoy = entrenador.getByRole('region', { name: 'Tus clases de hoy' });
-    await expect(clasesDeHoy.getByRole('listitem').first()).toBeVisible();
-    await expect(clasesDeHoy.getByRole('link', { name: 'Ver el horario completo' })).toHaveAttribute(
-      'href',
-      '/panel/mi-horario',
-    );
+    // «Tus clases de hoy» solo se comprueba de lunes a sábado (038a, DT-14).
+    if (esDomingoEnLima()) {
+      test.info().annotations.push({ type: 'comprobación omitida', description: AVISO_DE_DOMINGO });
+    } else {
+      const clasesDeHoy = entrenador.getByRole('region', { name: 'Tus clases de hoy' });
+      await expect(clasesDeHoy.getByRole('listitem').first()).toBeVisible();
+      await expect(clasesDeHoy.getByRole('link', { name: 'Ver el horario completo' })).toHaveAttribute(
+        'href',
+        '/panel/mi-horario',
+      );
+    }
     await abrirPantalla(entrenador, '/panel/mis-pagos', 1280);
     await expect(entrenador.getByRole('list', { name: 'Mis pagos' }).getByText('Cancelado')).toBeVisible();
     await expect(entrenador.getByRole('list', { name: 'Mis pagos' }).getByText('Anulado')).toBeVisible();
@@ -3197,7 +3209,7 @@ async function controlesBajoLaBarra(page: Page, etiqueta: string): Promise<strin
 // Nada depende de la hora del día: los días de la grilla se recorren todos y las comprobaciones comparan contra lo que la API tiene, no contra «hoy».
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 
-const NOMBRES_DE_LOS_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const;
+const NOMBRES_DE_LOS_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'] as const;
 /** El anillo de foco y el borde de error de la guía, tal como los calcula el navegador. */
 const AQUA_PROFUNDO = 'rgb(11, 122, 126)';
 const ERROR = 'rgb(180, 35, 24)';
@@ -3475,20 +3487,20 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   });
 
   // -------------------------------------------------------------------------------------------------------------------------------------------------
-  // Grilla de clases (criterios 176 a 178 y 198): los siete días a 360 px y la tabla en los demás anchos.
+  // Grilla de clases (criterios 176 a 178 y 198): los seis días con clases (de lunes a sábado, 038a) a 360 px y la tabla en los demás anchos.
   // -------------------------------------------------------------------------------------------------------------------------------------------------
 
-  /** Las clases de la API por día de la semana (1 a 7), para comparar con lo que se ve. */
+  /** Las clases de la API por día de la semana (1 a 6), para comparar con lo que se ve. */
   async function clasesPorDia(): Promise<number[]> {
     const { clases } = (await (await adminApi.get('/api/clases')).json()) as { clases: { diaSemana: number }[] };
-    return [1, 2, 3, 4, 5, 6, 7].map((dia) => clases.filter((c) => c.diaSemana === dia).length);
+    return [1, 2, 3, 4, 5, 6].map((dia) => clases.filter((c) => c.diaSemana === dia).length);
   }
 
-  test('ADMIN a 360 px: el selector de día recorre los siete días y cada uno muestra su columna y sus clases', async () => {
+  test('ADMIN a 360 px: el selector de día recorre los seis días y cada uno muestra su columna y sus clases', async () => {
     const page = await paginaDe021e('ADMIN');
     await abrirPantalla(page, '/panel/clases', 360);
     const grupo = page.getByRole('group', { name: 'Día de la semana' });
-    await expect(grupo.getByRole('button')).toHaveCount(7);
+    await expect(grupo.getByRole('button')).toHaveCount(6);
     const deLaApi = await clasesPorDia();
     for (const [indice, nombre] of NOMBRES_DE_LOS_DIAS.entries()) {
       const boton = grupo.getByRole('button', { name: nombre, exact: true });
@@ -3538,7 +3550,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   });
 
   for (const ancho of [768, 1280] as const) {
-    test(`ADMIN a ${ancho} px: la grilla muestra los siete días sin el selector y, si no cabe, se desplaza dentro de su contenedor`, async () => {
+    test(`ADMIN a ${ancho} px: la grilla muestra los seis días sin el selector y, si no cabe, se desplaza dentro de su contenedor`, async () => {
       const page = await paginaDe021e('ADMIN');
       await abrirPantalla(page, '/panel/clases', ancho);
       await expect(page.getByRole('group', { name: 'Día de la semana' })).toBeHidden();

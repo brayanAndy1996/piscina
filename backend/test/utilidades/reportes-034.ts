@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type ExcelJS from 'exceljs';
@@ -32,6 +33,7 @@ import {
 import { mesEnPalabras } from './reportes-033b';
 import { comprobarHojas, sinTildes } from './reportes-comprobaciones';
 import { rutasRegistradas, type UsuarioDePrueba } from './usuarios';
+import { sqlHoraDeSesion, sqlNivelDeSesion } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 034a (spec 034-reportes-asistencia, criterios 1 a 9, 17, 20, 22, 32 a 34 de R4 «Asistencia general», R5 «Asistencia por alumno», R7 «Mensualidades» y las opciones):
@@ -301,8 +303,9 @@ export async function insertarAsistencia034(a: AsistenciaAInsertar): Promise<str
   const registrado = a.posterior?.registradoEn ?? llegada;
   await ejecutarComo(
     'propietario',
-    `INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada, registrado_por, registro_posterior, motivo, clave_idempotencia)
-     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::date, $7::timestamptz, $8::timestamptz, $9::metodo_asistencia, $10::tipo_asistencia, $11::estado_llegada, $12::uuid, $13::boolean, $14::text, $15::uuid)`,
+    `INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada, registrado_por, registro_posterior, motivo, clave_idempotencia, nivel, hora_inicio)
+     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::date, $7::timestamptz, $8::timestamptz, $9::metodo_asistencia, $10::tipo_asistencia, $11::estado_llegada, $12::uuid, $13::boolean, $14::text, $15::uuid,
+             ${sqlNivelDeSesion('$5')}, ${sqlHoraDeSesion('$5', '$6')})`,
     [
       id,
       a.academiaId,
@@ -338,8 +341,8 @@ export async function insertarFalta034(f: {
   const registrada = new Date(enLima(f.fecha, f.horaFin).getTime() + 5 * 60_000);
   await ejecutarComo(
     'propietario',
-    `INSERT INTO inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, asistencia_id, cubierta_en)
-     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::date, $7::timestamptz, NULL, NULL)`,
+    `INSERT INTO inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, asistencia_id, cubierta_en, nivel, hora_inicio)
+     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::date, $7::timestamptz, NULL, NULL, ${sqlNivelDeSesion('$5')}, ${sqlHoraDeSesion('$5', '$6')})`,
     [id, f.academiaId, f.alumnoId, f.matriculaId, f.claseId, f.fecha, registrada.toISOString()],
     { academiaId: f.academiaId },
   );
@@ -1422,9 +1425,10 @@ export async function sembrarAlumnosEnMasa034(
   );
   await ejecutarComo(
     'propietario',
-    `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-     SELECT $1::uuid, ('00000000-0000-4000-9000-' || lpad(g::text, 12, '0'))::uuid, c
-       FROM generate_series(1, $3::int) AS g CROSS JOIN unnest($2::uuid[]) AS c`,
+    `INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+     SELECT $1::uuid, ('00000000-0000-4000-9000-' || lpad(g::text, 12, '0'))::uuid, c.dia_semana, c.hora_inicio, c.nivel
+       FROM generate_series(1, $3::int) AS g CROSS JOIN unnest($2::uuid[]) AS x(clase)
+       JOIN clases c ON c.academia_id = $1::uuid AND c.id = x.clase`,
     [academiaId, [...claseIds], cantidad],
     { academiaId },
   );
