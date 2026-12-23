@@ -33,6 +33,7 @@ import { contactoDelApoderado, type Errores } from '../inscripcion/campos';
 import { textosActualizadosDe } from '../inscripcion/errores';
 import { useUsuario } from '../sesion/contexto';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
+import { obtenerDatosDelAlumno } from './api';
 import { type CamposDatos, camposDe, cuerpoDe, situacionDe, validarDatos } from './campos-datos';
 import { type AvisoDeDatos, useEditarDatosDelAlumno } from './hooks';
 
@@ -98,8 +99,11 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
   const [recargando, setRecargando] = useState(false);
   const [falloAlRecargar, setFalloAlRecargar] = useState<Error | null>(null);
   const formulario = useRef<HTMLFormElement>(null);
+  // La fecha de hoy la dice la API. Si la página quedó abierta pasada la medianoche, se vuelve a pedir solo eso: lo escrito se conserva.
+  const [hoy, setHoy] = useState(datos.hoy);
+  const vigentes = { ...datos, hoy };
 
-  const situacion = situacionDe(valores, datos);
+  const situacion = situacionDe(valores, vigentes);
   const version = textosNuevos?.version ?? VERSION_CONSENTIMIENTOS;
   const textos = textosNuevos?.textos ?? textosConsentimiento(usuario.academia.nombre, { menor: true });
 
@@ -124,16 +128,27 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
     error: errores[ruta],
   });
 
+  /** Trae la `hoy` de la API. Si no llega, se sigue con la anterior: el siguiente intento la vuelve a pedir. */
+  const actualizarHoy = async () => {
+    try {
+      setHoy((await obtenerDatosDelAlumno(datos.alumno.id)).hoy);
+    } catch {
+      // El error de la API que la pidió ya se muestra.
+    }
+  };
+
   const enviar = (cuerpo: EditarDatosAlumnoEntrada) => {
     guardar.mutate(cuerpo, {
-      onSuccess: ({ datos: guardados, cambios }) => {
-        const dniCambio = cambios.includes('alumno.dni');
+      onSuccess: ({ datos: guardados }) => {
+        // Contra lo leído al abrir, no contra `cambios`: al repetir un guardado cuya respuesta se perdió, `cambios` llega vacío.
+        const cambio = (campo: 'dni' | 'nombres' | 'apellidos') => guardados.alumno[campo] !== datos.alumno[campo];
+        const dniCambio = cambio('dni');
         salida.permitir();
         alGuardar({
           // Sin cuenta no hay usuario de ingreso que avisarle.
           dni: dniCambio && guardados.cuenta ? guardados.alumno.dni : null,
           claveInicial: dniCambio && datos.cuenta?.debeCambiarClave === true,
-          carnet: dniCambio || cambios.includes('alumno.nombres') || cambios.includes('alumno.apellidos'),
+          carnet: dniCambio || cambio('nombres') || cambio('apellidos'),
         });
       },
       onError: (error) => {
@@ -148,10 +163,14 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
             const destino = campoDeError(ruta, form.getValues());
             return destino ? [[destino, mensaje] as const] : [];
           });
-          if (porCampo.length > 0) {
+          if (porCampo.length === 0) return;
+          const marcar = () => {
             setErrores(Object.fromEntries(porCampo));
             setIntento((n) => n + 1);
-          }
+          };
+          // La API y la página no coinciden en si la persona pasa a ser menor: la casilla depende de la fecha de hoy.
+          if (porCampo.some(([ruta]) => ruta === 'confirmacion')) void actualizarHoy().then(marcar);
+          else marcar();
         }
       },
     });
@@ -161,7 +180,7 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
     evento.preventDefault();
     if (guardar.isPending) return;
     const campos = form.getValues();
-    const nuevos = validarDatos(campos, datos);
+    const nuevos = validarDatos(campos, vigentes);
     setErrores(nuevos);
     setFalloAlRecargar(null);
     guardar.reset();
@@ -169,7 +188,7 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
       setIntento((n) => n + 1);
       return;
     }
-    const cuerpo = cuerpoDe(campos, datos, version) as EditarDatosAlumnoEntrada;
+    const cuerpo = cuerpoDe(campos, vigentes, version) as EditarDatosAlumnoEntrada;
     if (datos.cuenta && cuerpo.alumno.dni.trim() !== datos.alumno.dni) setPorConfirmarDni(cuerpo);
     else enviar(cuerpo);
   };
@@ -202,7 +221,14 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
         ? 'No encontramos la ficha de este alumno.'
         : mensajeGeneral(falloAlRecargar)
       : null;
-  const hayErrores = Object.keys(errores).length > 0;
+  // «Revisa los campos marcados» solo si hay alguno a la vista; el error de un campo que no está se dice con su mensaje.
+  const aLaVista = (ruta: string) => {
+    if (ruta === 'confirmacion') return situacion.pasaASerMenor;
+    if (ruta === 'apoderado') return situacion.muestraApoderado;
+    return ruta.startsWith('apoderado.') ? situacion.enviaApoderado : true;
+  };
+  const hayErrores = Object.keys(errores).some(aLaVista);
+  const sinCampo = Object.entries(errores).flatMap(([ruta, mensaje]) => (aLaVista(ruta) ? [] : [mensaje]));
 
   const nombreApoderado = contactoDelApoderado(valores.apoderado);
   const datosDelApoderado = [nombreApoderado.nombre, nombreApoderado.telefono.trim()].filter(Boolean).join(', ');
@@ -468,6 +494,11 @@ export function FormularioDatosAlumno({ datos, alRecargar, alSalir, alGuardar }:
           {general ? (
             <div className="w-full">
               <Alerta>{general}</Alerta>
+            </div>
+          ) : null}
+          {sinCampo.length > 0 ? (
+            <div className="w-full">
+              <Alerta>{sinCampo.join(' ')}</Alerta>
             </div>
           ) : null}
           {hayErrores ? (

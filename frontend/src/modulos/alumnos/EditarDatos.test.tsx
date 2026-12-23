@@ -291,6 +291,22 @@ describe('«Editar datos»: la pantalla (criterio 31)', () => {
     await waitFor(() => expect(rutaActual()).toBe('/panel'));
   });
 
+  it('con cambios, «Cerrar sesión» pide confirmar antes de cerrarla', async () => {
+    const api = servidor(adulto(), { 'DELETE /api/sesion': () => ({ estado: 204 }) });
+    const user = await abrir();
+    const cerrar = () => screen.getByRole('button', { name: 'Cerrar sesión' });
+    await user.type(campo('Seguro de salud (opcional)'), 'EsSalud');
+    await user.click(cerrar());
+    const dialogo = screen.getByRole('dialog', { name: '¿Salir sin guardar?' });
+    await user.click(within(dialogo).getByRole('button', { name: 'Seguir editando' }));
+    expect(llamadas(api, 'DELETE /api/sesion')).toHaveLength(0);
+    expect(campo('Seguro de salud (opcional)')).toHaveValue('EsSalud');
+
+    await user.click(cerrar());
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Salir sin guardar' }));
+    await waitFor(() => expect(llamadas(api, 'DELETE /api/sesion')).toHaveLength(1));
+  });
+
   it.each([
     [404, 'No encontramos la ficha de este alumno.'],
     [500, 'No se pudo contactar al servidor.'],
@@ -354,6 +370,38 @@ describe('«Editar datos»: avisos (criterio 32)', () => {
       'href',
       '/panel/restablecer',
     );
+  });
+
+  it('si se pierde la respuesta y se repite (la API responde sin cambios), avisa igual del DNI, la clave y el carnet', async () => {
+    const base = adulto({ cuenta: { debeCambiarClave: true } });
+    let intentos = 0;
+    let fichas = 0;
+    const api = servidor(base, {
+      [RUTA_FICHA]: () => {
+        fichas += 1;
+        return { estado: 200, cuerpo: FICHA };
+      },
+      [RUTA_GUARDAR]: () => {
+        intentos += 1;
+        return intentos === 1 ? Promise.reject(new TypeError('sin red')) : guardado(base, [], { dni: '70000001' });
+      },
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: 'Editar datos' }));
+    await screen.findByRole('button', { name: 'Guardar cambios' });
+    await reemplazar(user, 'DNI', '70000001');
+    for (let vez = 0; vez < 2; vez += 1) {
+      await user.click(guardar());
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cambiar el DNI' }));
+      if (vez === 0) await screen.findByRole('alert');
+    }
+    expect(await screen.findByText('Avísale que ahora entra con 70000001.')).toBeInTheDocument();
+    expect(screen.getByText(/Todavía no cambió su contraseña inicial/)).toBeInTheDocument();
+    expect(screen.getByText(/Descarga el carnet de nuevo/)).toBeInTheDocument();
+    // La ficha guardada en memoria se descartó: se vuelve a pedir.
+    await waitFor(() => expect(fichas).toBe(2));
+    expect(llamadas(api, RUTA_GUARDAR)).toHaveLength(2);
   });
 
   it('cambiar el nombre avisa del carnet, sin pedir confirmación', async () => {
@@ -487,6 +535,58 @@ describe('«Editar datos»: errores (criterio 33)', () => {
     await reemplazar(user, 'Celular', '999888777');
     await user.click(guardar());
     expect(await screen.findByText('Falta el contacto de emergencia.')).toBeInTheDocument();
+  });
+
+  it('abierta antes de medianoche: si la API pide la confirmación, aparece la casilla sin perder lo escrito', async () => {
+    // Cumple 18 el 24: con la `hoy` de la página pasar a 2010 no lo hace menor (ya lo era); con la de la API, sí.
+    const base = menor();
+    base.alumno.fechaNacimiento = '2008-12-24';
+    let lecturas = 0;
+    const falta = 'Confirma que el apoderado leyó y aceptó los textos para menores de edad.';
+    let intentos = 0;
+    const api = servidor(base, {
+      [RUTA_DATOS]: () => {
+        lecturas += 1;
+        return { estado: 200, cuerpo: lecturas === 1 ? base : { ...base, hoy: '2026-12-24' } };
+      },
+      [RUTA_GUARDAR]: () => {
+        intentos += 1;
+        return intentos === 1
+          ? error('SOLICITUD_INVALIDA', 400, { errores: [{ campo: 'confirmacionDelApoderado', mensaje: falta }] })
+          : guardado(base, ['alumno.fechaNacimiento'], { fechaNacimiento: '2010-01-01' });
+      },
+    });
+    const user = await abrir();
+    await user.clear(campo('Fecha de nacimiento'));
+    await user.type(campo('Fecha de nacimiento'), '2010-01-01');
+    await user.type(campo('Seguro de salud (opcional)'), 'EsSalud');
+    await user.click(guardar());
+    const casilla = await screen.findByLabelText('El apoderado los leyó y los aceptó');
+    expect(casilla).toHaveAccessibleDescription(new RegExp(falta));
+    expect(screen.getByText('Revisa los campos marcados.')).toBeInTheDocument();
+    expect(campo('Seguro de salud (opcional)')).toHaveValue('EsSalud');
+    expect(campo('Fecha de nacimiento')).toHaveValue('2010-01-01');
+
+    await user.click(casilla);
+    await user.click(guardar());
+    await screen.findByText('Se guardaron los cambios.');
+    expect(llamadas(api, RUTA_GUARDAR)[1]).toMatchObject({
+      version: base.version,
+      confirmacionDelApoderado: { version: VERSION_CONSENTIMIENTOS },
+    });
+  });
+
+  it('el error de un campo que no está a la vista se dice con su mensaje, sin «Revisa los campos marcados»', async () => {
+    const sobra = 'La confirmación del apoderado solo va cuando la persona pasa a ser menor de edad.';
+    servidor(adulto(), {
+      [RUTA_GUARDAR]: () =>
+        error('SOLICITUD_INVALIDA', 400, { errores: [{ campo: 'confirmacionDelApoderado', mensaje: sobra }] }),
+    });
+    const user = await abrir();
+    await reemplazar(user, 'Celular', '999888777');
+    await user.click(guardar());
+    expect(await screen.findByText(sobra)).toBeInTheDocument();
+    expect(screen.queryByText('Revisa los campos marcados.')).not.toBeInTheDocument();
   });
 
   it('TEXTOS_ACTUALIZADOS muestra los textos nuevos y pide aceptarlos otra vez', async () => {
