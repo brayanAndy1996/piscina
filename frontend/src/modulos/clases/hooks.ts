@@ -43,7 +43,7 @@ export function useClases() {
 }
 
 /**
- * La ocupación de las clases (`inscritos / aforo`). Es informativa: si no llega, la grilla muestra solo el aforo. Siempre se vuelve a pedir
+ * La ocupación de la semana (038b, criterio 38). Es informativa: si no llega, la grilla muestra solo las clases. Siempre se vuelve a pedir
  * al entrar; no se reintenta ni se pide al enfocar.
  */
 export function useOcupacion() {
@@ -88,8 +88,9 @@ function useGuardarClase<Entrada>(escribir: (entrada: Entrada) => Promise<Clase>
       cliente.setQueryData<Clase[]>(claves.clases, (lista) =>
         lista ? ordenarClases([...lista.filter((otra) => otra.id !== clase.id), clase]) : lista,
       );
-      // Un aforo o un estado nuevo cambia lo que se ve de la ocupación: se vuelve a pedir, sin esperarla.
+      // Un estado o una vigencia nueva cambia quién queda sin entrenador: se vuelve a pedir, sin esperarlo.
       void cliente.invalidateQueries({ queryKey: claves.ocupacion });
+      void cliente.invalidateQueries({ queryKey: ['alumnos', 'clases'] });
     },
   });
 }
@@ -120,6 +121,7 @@ export function useCrearClasesEnLote(alGuardar?: (clases: Clase[]) => void) {
         return ordenarClases([...lista.filter((otra) => !ids.has(otra.id)), ...nuevas]);
       });
       void cliente.invalidateQueries({ queryKey: claves.ocupacion });
+      void cliente.invalidateQueries({ queryKey: ['alumnos', 'clases'] });
     },
     onError: (error) => {
       if (esErrorDeApi(error, 409)) {

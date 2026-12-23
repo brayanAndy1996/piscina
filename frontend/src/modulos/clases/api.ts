@@ -16,7 +16,7 @@ export async function listarClases() {
   return (await pedirJson('/api/clases', respuestaListaClasesSchema)).datos.clases;
 }
 
-/** `inscritos / aforo` de cada clase (criterio 40 de 005): `GET /api/clases/ocupacion`, solo para quien configura los horarios. */
+/** La ocupación de la semana (038b, criterio 38): por día y hora, los inscritos de cada clase y los grupos sin entrenador. Solo para quien configura los horarios. */
 export async function obtenerOcupacion() {
   return (await pedirJson('/api/clases/ocupacion', respuestaOcupacionSchema)).datos;
 }

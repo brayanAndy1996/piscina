@@ -27,7 +27,6 @@ function clase(extra: Partial<Clase> = {}): Clase {
     diaSemana: 1,
     horaInicio: '18:00',
     horaFin: '19:00',
-    aforo: 30,
     activo: true,
     vigenciaInicio: null,
     vigenciaFin: null,
@@ -42,7 +41,6 @@ const NUEVA = {
   diasSemana: [1, 3],
   horaInicio: '18:00',
   entrenadorId: ENTRENADOR.id,
-  aforo: '30',
 };
 
 describe('formatearMesCorto', () => {

@@ -5,13 +5,19 @@ import {
   DIAS_SEMANA,
   type DiaSemana,
   horaFinDe,
+  type HorarioSinClase,
+  type NivelNatacion,
   NOMBRE_DIA,
   NOMBRE_NIVEL,
+  type OcupacionDeHora,
+  type RespuestaOcupacion,
 } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { estiloSegmento, Insignia } from '../../componentes/ui';
-import { diaDeLaSemanaEnLima, mesActualEnLima } from '../../lib/fechas';
+import { SIN_ENTRENADOR } from '../../lib/entrenador';
+import { diaDeLaSemanaEnLima, formatearMes, mesActualEnLima } from '../../lib/fechas';
+import { claveDeHorario } from '../horario/horario';
 import { textosDeVigencia } from './campos';
 
 /** Nombre y primer apellido: cabe en una celda de la grilla. */
@@ -19,17 +25,26 @@ function nombreCorto(entrenador: { nombres: string; apellidos: string }): string
   return `${entrenador.nombres.split(' ')[0] ?? ''} ${entrenador.apellidos.split(' ')[0] ?? ''}`.trim();
 }
 
-/** Lo que se ve de la ocupación de una clase: sus inscritos (criterio 40 de 005). */
-export type OcupacionPorClase = ReadonlyMap<string, { inscritos: number; cuposRestantes: number }>;
+/** Lo que la grilla muestra de la ocupación de la semana (038b, criterio 41): la de cada día y hora, los inscritos de cada clase y los grupos sin entrenador. */
+export type OcupacionDeLaSemana = Pick<RespuestaOcupacion, 'horas' | 'clases' | 'sinClase'>;
 
 /** Las personas de cada clase que muestra la vista por clase de la lista de alumnos (`total` de `GET /api/alumnos/clases`, 025b, P-3). */
 export type AlumnosPorClase = ReadonlyMap<string, number>;
 
+/** El día, la hora y el nivel de un grupo sin entrenador, para crear su clase. */
+export interface ClaseNueva {
+  nivel: NivelNatacion;
+  diaSemana: DiaSemana;
+  horaInicio: string;
+}
+
 interface Propiedades {
   clases: readonly Clase[];
   alElegir: (clase: Clase) => void;
-  /** Los inscritos de cada clase. Sin ella (todavía no llega o no se pudo pedir), se ve solo el aforo. */
-  ocupacion?: OcupacionPorClase | undefined;
+  /** «Crear clase» de un grupo sin entrenador. */
+  alCrear: (inicial: ClaseNueva) => void;
+  /** La ocupación de la semana. Sin ella (todavía no llega o no se pudo pedir), se ven solo las clases. */
+  ocupacion?: OcupacionDeLaSemana | undefined;
   /** Las personas de cada clase para «Ver alumnos (N)». Sin ella (todavía no llega o falló), el enlace dice «Ver alumnos» sin número. */
   alumnos?: AlumnosPorClase | undefined;
   /** El mes en curso en Lima (`AAAA-MM`), de la API, para decir «Terminó en…» o «Hasta…» (031a). Sin él, el de hoy en Lima según el reloj. */
@@ -37,17 +52,19 @@ interface Propiedades {
 }
 
 /**
- * La semana (HU-17, RN-09): los seis días con clases (de lunes a sábado) por los bloques de 1 hora de 06:00 a 21:00, con cada clase en su bloque (nivel, entrenador y
- * aforo). En pantallas anchas se ven los seis días; en el celular, un día a la vez con un selector (RNF-01). Es la misma tabla: el
+ * La semana (HU-17, RN-09; 038b, criterio 41): los seis días con clases (de lunes a sábado) por los bloques de 1 hora de 06:00 a 21:00. Cada bloque dice
+ * «{ocupados} de {cupo}» o «Cerrada», sus clases con entrenador e inscritos y los grupos «Sin entrenador asignado». En pantallas anchas se ven los seis días; en el celular, un día a la vez con un selector (RNF-01). Es la misma tabla: el
  * CSS solo oculta las columnas de los demás días. En domingo, que no tiene clases, el selector empieza en el lunes.
  */
-export function GrillaSemanal({ clases, alElegir, ocupacion, alumnos, mesEnCurso }: Propiedades) {
+export function GrillaSemanal({ clases, alElegir, alCrear, ocupacion, alumnos, mesEnCurso }: Propiedades) {
   const [diaMovil, setDiaMovil] = useState<number>(() => {
     const hoy = diaDeLaSemanaEnLima();
     return DIAS_SEMANA.find((dia) => dia === hoy) ?? 1;
   });
   const columna = (dia: number) => (dia === diaMovil ? '' : 'hidden md:table-cell');
   const mes = mesEnCurso ?? mesActualEnLima();
+  const horas = ocupacion ? new Map(ocupacion.horas.map((hora) => [claveDeHorario(hora), hora])) : undefined;
+  const inscritos = ocupacion ? new Map(ocupacion.clases.map((fila) => [fila.claseId, fila.inscritos])) : undefined;
 
   return (
     <div className="space-y-3">
@@ -88,12 +105,19 @@ export function GrillaSemanal({ clases, alElegir, ocupacion, alumnos, mesEnCurso
                 </th>
                 {DIAS_SEMANA.map((dia) => (
                   <td key={dia} className={`min-w-0 space-y-1 p-1.5 ${columna(dia)}`}>
+                    {horas ? (
+                      <CupoDelBloque hora={horas.get(claveDeHorario({ diaSemana: dia, horaInicio: bloque }))} />
+                    ) : null}
                     <CeldaDelBloque
                       clases={clases.filter((c) => c.diaSemana === dia && c.horaInicio === bloque)}
+                      sinClase={(ocupacion?.sinClase ?? []).filter(
+                        (grupo) => grupo.diaSemana === dia && grupo.horaInicio === bloque,
+                      )}
                       dia={dia}
                       bloque={bloque}
                       alElegir={alElegir}
-                      ocupacion={ocupacion}
+                      alCrear={alCrear}
+                      inscritos={inscritos}
                       alumnos={alumnos}
                       mesEnCurso={mes}
                     />
@@ -108,42 +132,66 @@ export function GrillaSemanal({ clases, alElegir, ocupacion, alumnos, mesEnCurso
   );
 }
 
+/** «{ocupados} de {cupo}» o «Cerrada» de un día y una hora (criterio 41); la API solo manda las horas abiertas y las cerradas con gente. */
+function CupoDelBloque({ hora }: { hora: OcupacionDeHora | undefined }) {
+  if (!hora || hora.cupo === null) {
+    return (
+      <p className="px-1 text-xs tabular-nums text-pizarra sm:text-sm">
+        Cerrada{hora && hora.ocupados > 0 ? ` · ${hora.ocupados} ${hora.ocupados === 1 ? 'ocupado' : 'ocupados'}` : ''}
+      </p>
+    );
+  }
+  return (
+    <p
+      className={`px-1 text-xs tabular-nums sm:text-sm ${hora.ocupados >= hora.cupo ? 'font-semibold text-atencion' : 'text-noche'}`}
+    >
+      {hora.ocupados} de {hora.cupo}
+      <span className="sr-only"> ocupados</span>
+    </p>
+  );
+}
+
 function CeldaDelBloque({
   clases,
+  sinClase,
   dia,
   bloque,
   alElegir,
-  ocupacion,
+  alCrear,
+  inscritos: inscritosPorClase,
   alumnos,
   mesEnCurso,
 }: {
   clases: readonly Clase[];
+  sinClase: readonly HorarioSinClase[];
   dia: DiaSemana;
   bloque: Bloque;
   alElegir: (clase: Clase) => void;
-  ocupacion: OcupacionPorClase | undefined;
+  alCrear: (inicial: ClaseNueva) => void;
+  inscritos: ReadonlyMap<string, number> | undefined;
   alumnos: AlumnosPorClase | undefined;
   mesEnCurso: string;
 }) {
-  if (clases.length === 0) {
+  if (clases.length === 0 && sinClase.length === 0) {
     return <span className="block px-1 py-2 text-sm text-pizarra md:hidden">Sin clases</span>;
   }
   return (
     <>
+      {sinClase.map((grupo) => (
+        <GrupoSinEntrenador key={grupo.nivel} grupo={grupo} mesEnCurso={mesEnCurso} alCrear={alCrear} />
+      ))}
       {clases.map((clase) => {
         const inactiva = !clase.activo;
         const entrenadorInactivo = !clase.entrenador.activo;
         const nombre = nombreCorto(clase.entrenador);
-        const inscritos = ocupacion?.get(clase.id)?.inscritos;
+        const inscritos = inscritosPorClase?.get(clase.id);
         const nivel = NOMBRE_NIVEL[clase.nivel];
-        const lineaDeOcupacion =
-          inscritos === undefined ? `Aforo ${clase.aforo}` : `Inscritos ${inscritos} / ${clase.aforo}`;
+        const lineaDeOcupacion = inscritos === undefined ? null : `Inscritos ${inscritos}`;
         const vigencia = textosDeVigencia(clase, mesEnCurso);
         // El nombre accesible empieza con la descripción completa y termina con el texto que se ve en el botón, para que lo contenga (WCAG 2.5.3; PQ-E1).
         const etiqueta = [
           `Editar la clase ${nivel} del ${NOMBRE_DIA[dia].toLowerCase()} de ${bloque} a ${horaFinDe(bloque)}`,
           `entrenador ${nombre}`,
-          `aforo ${clase.aforo}`,
           inscritos === undefined ? null : `${inscritos} inscritos`,
           inactiva ? 'inactiva' : null,
           entrenadorInactivo ? 'entrenador inactivo' : null,
@@ -169,11 +217,11 @@ function CeldaDelBloque({
             >
               {/* Un espacio real entre piezas: axe une el texto de los bloques sin separador y el nombre accesible no lo contendría (PQ-E1, DT-82). */}
               <span className="block font-semibold">{nivel}</span> <span className="block break-words">{nombre}</span>{' '}
-              <span
-                className={`block tabular-nums ${inscritos !== undefined && inscritos > clase.aforo ? 'font-semibold text-atencion' : ''}`}
-              >
-                {lineaDeOcupacion}
-              </span>{' '}
+              {lineaDeOcupacion === null ? null : (
+                <>
+                  <span className="block tabular-nums">{lineaDeOcupacion}</span>{' '}
+                </>
+              )}
               {vigencia.map((texto) => (
                 <span key={texto}>
                   <span className="block text-pizarra">{texto}</span>{' '}
@@ -205,5 +253,48 @@ function CeldaDelBloque({
         );
       })}
     </>
+  );
+}
+
+/** El enlace a la lista de alumnos de un grupo sin entrenador: por día, hora y nivel (criterio 39), y en el mes siguiente si el grupo es solo de ese mes. */
+function rutaDelGrupo(grupo: HorarioSinClase, mesEnCurso: string): string {
+  const parametros = new URLSearchParams({
+    dia: String(grupo.diaSemana),
+    hora: grupo.horaInicio,
+    grupo: grupo.nivel,
+    ...(grupo.meses.includes(mesEnCurso) ? {} : { mes: 'siguiente' }),
+  });
+  return `/panel/alumnos?${parametros.toString()}`;
+}
+
+/** «{Nivel} · Sin entrenador asignado · {n} alumnos», con «Crear clase» (criterio 41; P4: el alumno se une solo cuando se crea). */
+function GrupoSinEntrenador({
+  grupo,
+  mesEnCurso,
+  alCrear,
+}: {
+  grupo: HorarioSinClase;
+  mesEnCurso: string;
+  alCrear: (inicial: ClaseNueva) => void;
+}) {
+  const nivel = NOMBRE_NIVEL[grupo.nivel];
+  const donde = `${nivel} del ${NOMBRE_DIA[grupo.diaSemana].toLowerCase()} de ${grupo.horaInicio} a ${grupo.horaFin}`;
+  const enlace =
+    'inline-flex min-h-11 items-center rounded-control px-1 text-xs font-medium text-aqua-profundo underline underline-offset-2 hover:text-aqua-oscuro focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo sm:text-sm';
+  return (
+    <div className="min-w-0 rounded-control border border-dashed border-atencion/50 bg-atencion-fondo p-2 text-xs text-atencion sm:text-sm">
+      <p className="break-words font-semibold">
+        {nivel} · {SIN_ENTRENADOR} · {grupo.alumnos} {grupo.alumnos === 1 ? 'alumno' : 'alumnos'}
+      </p>
+      {grupo.meses.includes(mesEnCurso) ? null : (
+        <p className="break-words">En {formatearMes(grupo.meses[0] ?? mesEnCurso)}</p>
+      )}
+      <button type="button" onClick={() => alCrear(grupo)} className={enlace}>
+        Crear clase <span className="sr-only">de {donde}</span>
+      </button>{' '}
+      <Link to={rutaDelGrupo(grupo, mesEnCurso)} className={enlace}>
+        Ver alumnos <span className="sr-only">de {donde}</span>
+      </Link>
+    </div>
   );
 }

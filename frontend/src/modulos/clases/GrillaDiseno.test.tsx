@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GrillaSemanal, type OcupacionPorClase } from './GrillaSemanal';
+import { GrillaSemanal, type OcupacionDeLaSemana } from './GrillaSemanal';
 
 // Spec 021e, criterios 177, 178 y 202: el selector de día del celular con el nombre completo de cada día como texto visible, y el nombre accesible de
 // cada botón de clase, que empieza como siempre y termina con el texto que se ve (WCAG 2.5.3, PQ-E1). Se monta la grilla sola, con un reloj fijo:
@@ -29,7 +29,6 @@ function clase(extra: Partial<Clase>): Clase {
     diaSemana: 1,
     horaInicio: '18:00',
     horaFin: '19:00',
-    aforo: 30,
     activo: true,
     vigenciaInicio: null,
     vigenciaFin: null,
@@ -53,7 +52,6 @@ const ENTRENADOR_INACTIVO = clase({
   diaSemana: 3,
   horaInicio: '08:00',
   horaFin: '09:00',
-  aforo: 20,
   entrenador: LUIS,
 });
 const LAS_DOS = clase({
@@ -61,18 +59,28 @@ const LAS_DOS = clase({
   diaSemana: 5,
   horaInicio: '19:00',
   horaFin: '20:00',
-  aforo: 25,
   activo: false,
   entrenador: LUIS,
 });
 const CLASES = [ACTIVA, INACTIVA, ENTRENADOR_INACTIVO, LAS_DOS];
 
-const OCUPACION: OcupacionPorClase = new Map([
-  [C1, { inscritos: 28, cuposRestantes: 2 }],
-  [C2, { inscritos: 0, cuposRestantes: 30 }],
-  [C3, { inscritos: 22, cuposRestantes: -2 }],
-  [C4, { inscritos: 5, cuposRestantes: 20 }],
-]);
+const OCUPACION: OcupacionDeLaSemana = {
+  horas: [
+    { diaSemana: 1, horaInicio: '18:00', horaFin: '19:00', cupo: 30, ocupados: 28, libres: 2 },
+    { diaSemana: 3, horaInicio: '08:00', horaFin: '09:00', cupo: 20, ocupados: 22, libres: 0 },
+    { diaSemana: 4, horaInicio: '07:00', horaFin: '08:00', cupo: null, ocupados: 3, libres: 0 },
+  ],
+  clases: [
+    { claseId: C1, inscritos: 28 },
+    { claseId: C2, inscritos: 0 },
+    { claseId: C3, inscritos: 22 },
+    { claseId: C4, inscritos: 5 },
+  ],
+  sinClase: [
+    { nivel: 'BASICO', diaSemana: 2, horaInicio: '07:00', horaFin: '08:00', meses: ['2026-11'], alumnos: 1 },
+    { nivel: 'AVANZADO', diaSemana: 6, horaInicio: '10:00', horaFin: '11:00', meses: ['2026-12'], alumnos: 4 },
+  ],
+};
 
 beforeEach(() => {
   // Miércoles 25/11/2026 a las 12:00 en Lima (17:00 UTC): el selector empieza en el miércoles, sin depender de la hora del día en que corra la prueba.
@@ -83,11 +91,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function dibujar(ocupacion: OcupacionPorClase | null = OCUPACION) {
+function dibujar(
+  ocupacion: OcupacionDeLaSemana | null = OCUPACION,
+  alCrear: (inicial: unknown) => void = () => undefined,
+) {
   // Desde la 025b cada clase activa lleva el enlace «Ver alumnos»: necesita un enrutador.
   return render(
     <MemoryRouter>
-      <GrillaSemanal clases={CLASES} alElegir={() => undefined} ocupacion={ocupacion ?? undefined} />
+      <GrillaSemanal
+        clases={CLASES}
+        alElegir={() => undefined}
+        alCrear={alCrear}
+        ocupacion={ocupacion ?? undefined}
+        mesEnCurso="2026-11"
+      />
     </MemoryRouter>,
   );
 }
@@ -173,20 +190,20 @@ describe('botones de clase (criterio 178)', () => {
     dibujar();
     const casos: Array<[RegExp, string[]]> = [
       [
-        /^Editar la clase Básico del lunes de 18:00 a 19:00, entrenador Mario Castro, aforo 30, 28 inscritos/,
-        ['Básico', 'Mario Castro', 'Inscritos 28 / 30'],
+        /^Editar la clase Básico del lunes de 18:00 a 19:00, entrenador Mario Castro, 28 inscritos/,
+        ['Básico', 'Mario Castro', 'Inscritos 28'],
       ],
       [
-        /^Editar la clase Intermedio del martes de 09:00 a 10:00, entrenador Mario Castro, aforo 30, 0 inscritos, inactiva/,
-        ['Intermedio', 'Mario Castro', 'Inscritos 0 / 30', 'Inactiva'],
+        /^Editar la clase Intermedio del martes de 09:00 a 10:00, entrenador Mario Castro, 0 inscritos, inactiva/,
+        ['Intermedio', 'Mario Castro', 'Inscritos 0', 'Inactiva'],
       ],
       [
-        /^Editar la clase Avanzado del miércoles de 08:00 a 09:00, entrenador Luis Vega, aforo 20, 22 inscritos, entrenador inactivo/,
-        ['Avanzado', 'Luis Vega', 'Inscritos 22 / 20', 'Entrenador inactivo'],
+        /^Editar la clase Avanzado del miércoles de 08:00 a 09:00, entrenador Luis Vega, 22 inscritos, entrenador inactivo/,
+        ['Avanzado', 'Luis Vega', 'Inscritos 22', 'Entrenador inactivo'],
       ],
       [
-        /^Editar la clase Básico del viernes de 19:00 a 20:00, entrenador Luis Vega, aforo 25, 5 inscritos, inactiva, entrenador inactivo/,
-        ['Básico', 'Luis Vega', 'Inscritos 5 / 25', 'Inactiva', 'Entrenador inactivo'],
+        /^Editar la clase Básico del viernes de 19:00 a 20:00, entrenador Luis Vega, 5 inscritos, inactiva, entrenador inactivo/,
+        ['Básico', 'Luis Vega', 'Inscritos 5', 'Inactiva', 'Entrenador inactivo'],
       ],
     ];
     for (const [comienzo, visibles] of casos) {
@@ -200,7 +217,7 @@ describe('botones de clase (criterio 178)', () => {
 
   it('el texto del botón, tal como lo lee axe, está contenido en su nombre accesible (label-content-name-mismatch)', () => {
     dibujar();
-    // `axe` une el texto de los bloques del botón sin ningún separador («BásicoMario CastroInscritos 28 / 30») salvo los espacios que el propio texto lleve; compara en
+    // `axe` une el texto de los bloques del botón sin ningún separador («BásicoMario CastroInscritos 28») salvo los espacios que el propio texto lleve; compara en
     // minúsculas y sin puntuación. En jsdom, `textContent` también los une sin separador: es la misma cuenta que hace `axe` en la E2E (`diseno.spec.ts`).
     const normalizar = (texto: string) =>
       texto
@@ -217,22 +234,14 @@ describe('botones de clase (criterio 178)', () => {
     }
   });
 
-  it('sin la ocupación, el nombre accesible no menciona inscritos y el texto visible es «Aforo N»', () => {
+  it('sin la ocupación, el botón no menciona inscritos ni aforo', () => {
     dibujar(null);
     const boton = screen.getByRole('button', { name: /^Editar la clase Básico del lunes de 18:00 a 19:00/ });
     const etiqueta = boton.getAttribute('aria-label') ?? '';
-    expect(etiqueta).not.toMatch(/inscritos/i);
     expect(etiqueta).toBe(
-      'Editar la clase Básico del lunes de 18:00 a 19:00, entrenador Mario Castro, aforo 30, Básico, Mario Castro, Aforo 30',
+      'Editar la clase Básico del lunes de 18:00 a 19:00, entrenador Mario Castro, Básico, Mario Castro',
     );
-    expect(boton).toHaveTextContent('Aforo 30');
-  });
-
-  it('con más inscritos que aforo, el texto «Inscritos N / M» se ve y el nombre accesible dice «N inscritos»', () => {
-    dibujar();
-    const boton = screen.getByRole('button', { name: /^Editar la clase Avanzado/ });
-    expect(boton).toHaveTextContent('Inscritos 22 / 20');
-    expect(boton.getAttribute('aria-label')).toContain('22 inscritos');
+    expect(boton).not.toHaveTextContent(/Inscritos|Aforo/);
   });
 
   it('el texto visible no cambia: nivel, entrenador, ocupación y las insignias', () => {
@@ -240,8 +249,53 @@ describe('botones de clase (criterio 178)', () => {
     const boton = screen.getByRole('button', { name: /^Editar la clase Básico del viernes/ });
     expect(boton).toHaveTextContent('Básico');
     expect(boton).toHaveTextContent('Luis Vega');
-    expect(boton).toHaveTextContent('Inscritos 5 / 25');
+    expect(boton).toHaveTextContent('Inscritos 5');
     expect(boton).toHaveTextContent('Inactiva');
     expect(boton).toHaveTextContent('Entrenador inactivo');
+  });
+});
+
+describe('cada bloque de la semana (038b, criterio 41)', () => {
+  const celda = (dia: number, hora: string) =>
+    screen
+      .getByRole('rowheader', { name: new RegExp(`^${hora}`) })
+      .closest('tr')
+      ?.querySelectorAll('td')[dia - 1] as HTMLElement;
+
+  it('dice «{ocupados} de {cupo}» o «Cerrada», también con gente', () => {
+    dibujar();
+    expect(celda(1, '18:00')).toHaveTextContent('28 de 30');
+    expect(celda(3, '08:00')).toHaveTextContent('22 de 20');
+    expect(celda(1, '06:00')).toHaveTextContent('Cerrada');
+    expect(celda(4, '07:00')).toHaveTextContent('Cerrada · 3 ocupados');
+  });
+
+  it('sin la ocupación no dice cupo ni «Cerrada»', () => {
+    dibujar(null);
+    expect(screen.queryByText(/Cerrada|ocupados/)).not.toBeInTheDocument();
+  });
+
+  it('muestra los grupos sin entrenador con «Crear clase», que lleva el nivel, el día y la hora, y con su lista', async () => {
+    const creadas: unknown[] = [];
+    dibujar(OCUPACION, (inicial) => creadas.push(inicial));
+    const martes = celda(2, '07:00');
+    expect(martes).toHaveTextContent('Básico · Sin entrenador asignado · 1 alumno');
+    const usuario = userEvent.setup();
+    await usuario.click(
+      within(martes).getByRole('button', { name: /^Crear clase de Básico del martes de 07:00 a 08:00/ }),
+    );
+    expect(creadas).toEqual([expect.objectContaining({ nivel: 'BASICO', diaSemana: 2, horaInicio: '07:00' })]);
+    expect(within(martes).getByRole('link', { name: /^Ver alumnos de Básico/ })).toHaveAttribute(
+      'href',
+      '/panel/alumnos?dia=2&hora=07%3A00&grupo=BASICO',
+    );
+    // Un grupo que solo tiene gente el mes siguiente lo dice y lleva a ese mes.
+    const sabado = celda(6, '10:00');
+    expect(sabado).toHaveTextContent('Avanzado · Sin entrenador asignado · 4 alumnos');
+    expect(sabado).toHaveTextContent('En diciembre de 2026');
+    expect(within(sabado).getByRole('link', { name: /^Ver alumnos/ })).toHaveAttribute(
+      'href',
+      '/panel/alumnos?dia=6&hora=10%3A00&grupo=AVANZADO&mes=siguiente',
+    );
   });
 });
