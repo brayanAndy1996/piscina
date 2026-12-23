@@ -69,7 +69,7 @@ export function armarListado(entrada: EntradaDeArmarListado): ListadoArmado {
     if (estado === null || actual === null) continue;
     candidatos.push({
       planId: actual.plan_id,
-      claseIds: actual.clases.map((clase) => clase.id),
+      claseIds: actual.clases.flatMap((clase) => (clase.id === null ? [] : [clase.id])),
       mesPagado: meses.get(entrada.mes)?.pagada === true,
       fila: {
         alumnoId,

@@ -81,6 +81,7 @@ export function motivoObligatorioDeLaRecuperacion(): ErrorNegocio {
 export function recuperacionNoPermitida(motivo: MotivoDeRecuperacionNoPermitida): ErrorNegocio {
   const mensajes: Record<MotivoDeRecuperacionNoPermitida, string> = {
     PASADO: 'La recuperación debe empezar después de este momento.',
+    DOMINGO: 'No hay clases en domingo: elige otro día.',
     OTRO_MES: 'La recuperación debe ser en el mismo mes que el cierre.',
     DIA_DE_LA_CLASE: 'La clase ya se dicta ese día: la recuperación debe ser otro día de la semana.',
   };

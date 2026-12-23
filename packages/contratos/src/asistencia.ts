@@ -119,7 +119,8 @@ export const resultadoAsistenciaSchema = z.strictObject({
   }),
   alumno: alumnoDeAsistenciaSchema,
   clase: z.strictObject({
-    id: z.uuid(),
+    /** `null` si el horario del alumno no tiene clase con entrenador: «Sin entrenador asignado» (038a, criterio 7). */
+    id: z.uuid().nullable(),
     nivel: nivelNatacionSchema,
     diaSemana: diaSemanaSchema,
     horaInicio: horaSchema,

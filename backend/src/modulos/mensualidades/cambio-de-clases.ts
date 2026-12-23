@@ -117,7 +117,7 @@ export async function leerMatriculasConOferta(
       mesEnCurso,
       ahora,
       clases: delPlan,
-      propias: new Set(clases.map((clase) => clase.id)),
+      propias: new Set(clases.flatMap((clase) => (clase.id === null ? [] : [clase.id]))),
     });
     salida.push({
       planAplica,

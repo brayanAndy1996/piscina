@@ -626,7 +626,7 @@ export class GestionService {
       throw solicitudInvalida([
         {
           campo: 'duracionMinutos',
-          mensaje: `La clase debe terminar a las 20:00 como tarde (termina a las ${horaFinDe(horaInicio, duracionMinutos)}).`,
+          mensaje: `La clase debe terminar a las 21:00 como tarde (termina a las ${horaFinDe(horaInicio, duracionMinutos)}).`,
         },
       ]);
     }

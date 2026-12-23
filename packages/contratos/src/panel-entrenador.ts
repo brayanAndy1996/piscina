@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { estadoConCarnetSchema } from './carnet';
-import { diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
+import { diaDelCalendarioSchema, diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
 import { GRADOS_COLEGIO, mesSchema, PARENTESCOS, TIPOS_SANGRE } from './inscripcion';
 import { contarVisibles } from './texto';
 
@@ -57,7 +57,7 @@ export type ClaseDeMiHorario = z.infer<typeof claseDeMiHorarioSchema>;
 export const miHorarioSchema = z.strictObject({
   hoy: fechaSchema,
   /** De 1 (lunes) a 7 (domingo). */
-  diaSemanaHoy: diaSemanaSchema,
+  diaSemanaHoy: diaDelCalendarioSchema,
   /** El mes en curso (M), `AAAA-MM`. */
   mes: mesSchema,
   clases: z.array(claseDeMiHorarioSchema),
@@ -95,7 +95,7 @@ export type AlumnoDeLaAsistenciaDeHoy = z.infer<typeof alumnoDeLaAsistenciaDeHoy
 export const asistenciaDeHoySchema = z.strictObject({
   hoy: fechaSchema,
   /** De 1 (lunes) a 7 (domingo). */
-  diaSemanaHoy: diaSemanaSchema,
+  diaSemanaHoy: diaDelCalendarioSchema,
   clases: z.array(z.strictObject({ claseId: z.uuid(), alumnos: z.array(alumnoDeLaAsistenciaDeHoySchema) })),
 });
 export type AsistenciaDeHoy = z.infer<typeof asistenciaDeHoySchema>;
