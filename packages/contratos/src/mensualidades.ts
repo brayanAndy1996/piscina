@@ -1,8 +1,15 @@
 import { z } from 'zod';
 import { codigoDescuentoEntradaSchema, descuentoAplicadoSchema } from './descuentos';
-import { diaSemanaSchema, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
+import {
+  diaSemanaSchema,
+  diaYHoraSchema,
+  fechaSchema,
+  horaBloqueSchema,
+  horarioElegidoSchema,
+  nivelNatacionSchema,
+} from './horario';
 import { montoCotizadoSchema, montoSchema } from './dinero';
-import { claseIdsSchema, cotizacionSchema, mesSchema, planPublicoSchema } from './inscripcion';
+import { cotizacionSchema, mesSchema, planPublicoSchema } from './inscripcion';
 import { metodoConComprobanteSchema, numeroOperacionSchema, pagoSchema } from './pagos';
 import { textoVisibleSchema } from './texto';
 
@@ -14,10 +21,10 @@ import { textoVisibleSchema } from './texto';
 /** Cabecera con los datos del comprobante de una renovación en `PUT /api/alumnos/{id}/renovacion/comprobante` (criterio 7, DT-8). */
 export const CABECERA_DATOS_RENOVACION = 'X-Renovacion-Datos';
 
-/** Largo máximo, en bytes, de la cabecera `X-Renovacion-Datos`: lleva además el mes, el plan y las clases (criterio 7). */
+/** Largo máximo, en bytes, de la cabecera `X-Renovacion-Datos`: lleva además el mes, el plan y el horario (criterio 7). */
 export const DATOS_RENOVACION_LARGO_MAXIMO = 2048;
 
-/** El alumno de la oferta: lo que recepción necesita para elegir el plan y las clases. Sin DNI, datos médicos ni apoderado. */
+/** El alumno de la oferta: lo que recepción necesita para elegir el plan y el horario. Sin DNI, datos médicos ni apoderado. */
 const alumnoDeLaOfertaSchema = z.strictObject({
   id: z.uuid(),
   nombres: z.string(),
@@ -35,20 +42,17 @@ export const claseDeMensualidadSchema = z.strictObject({
 });
 export type ClaseDeMensualidad = z.infer<typeof claseDeMensualidadSchema>;
 
-/** Una clase que se puede elegir para renovar: con el cupo libre para este alumno y si el lugar le está apartado (D-06, DT-4). */
-export const claseDeLaOfertaSchema = z.strictObject({
-  /** `null` en las filas del horario actual que no tienen clase con entrenador (038a, criterio 12): se muestran para que la web no las pierda, pero no se pueden enviar en `claseIds`. */
-  id: z.uuid().nullable(),
-  nivel: nivelNatacionSchema,
+/** Un día y una hora abiertos que el plan deja elegir (038b, criterio 27): con el cupo libre para este alumno y si el lugar le está apartado (D-06). */
+export const horaDeLaOfertaSchema = z.strictObject({
   diaSemana: diaSemanaSchema,
   horaInicio: horaBloqueSchema,
   horaFin: z.string(),
-  /** El cupo libre para este alumno en el mes pedido (definición «Cupo libre» de la spec; nunca negativo). */
+  /** El cupo libre de la hora ese día para este alumno en el mes pedido (sin contar su propio lugar; nunca negativo). */
   cuposRestantes: z.number().int().min(0),
-  /** `true` si el alumno es titular de prioridad en esta clase (su lugar está apartado para el mes siguiente). */
+  /** `true` si el alumno es titular de prioridad en ese día y hora (su lugar está apartado para el mes siguiente). */
   conPrioridad: z.boolean(),
 });
-export type ClaseDeLaOferta = z.infer<typeof claseDeLaOfertaSchema>;
+export type HoraDeLaOferta = z.infer<typeof horaDeLaOfertaSchema>;
 
 /** `GET /api/alumnos/{id}/renovacion?mes=AAAA-MM` (criterio 2). */
 export const ofertaRenovacionSchema = z.strictObject({
@@ -69,8 +73,8 @@ export const ofertaRenovacionSchema = z.strictObject({
     .nullable(),
   /** Vacío si el `mes` no está permitido. */
   planes: z.array(planPublicoSchema),
-  /** Vacío si el `mes` no está permitido. */
-  clases: z.array(claseDeLaOfertaSchema),
+  /** Vacío si el `mes` no está permitido. Solo horas abiertas en los días y franjas de algún plan de la oferta, por día y hora. */
+  horas: z.array(horaDeLaOfertaSchema),
 });
 export type OfertaRenovacion = z.infer<typeof ofertaRenovacionSchema>;
 
@@ -78,7 +82,7 @@ export type OfertaRenovacion = z.infer<typeof ofertaRenovacionSchema>;
 export const cotizarRenovacionSchema = z.strictObject({
   mes: mesSchema,
   planId: z.uuid('El plan no es válido.'),
-  claseIds: claseIdsSchema,
+  horario: horarioElegidoSchema,
   /** El código de descuento que escribió la persona, opcional (015, criterio 24). */
   codigoDescuento: codigoDescuentoEntradaSchema.optional(),
 });
@@ -96,7 +100,7 @@ export const renovarEnEfectivoSchema = z.strictObject({
   claveIdempotencia: z.uuid('La clave del cobro no es válida.'),
   mes: mesSchema,
   planId: z.uuid('El plan no es válido.'),
-  claseIds: claseIdsSchema,
+  horario: horarioElegidoSchema,
   montoMostrado: montoCotizadoSchema,
   /** El código de descuento que escribió la persona, opcional (015, criterio 24): con él, `montoMostrado` es el total con descuento. */
   codigoDescuento: codigoDescuentoEntradaSchema.optional(),
@@ -108,7 +112,7 @@ export const datosRenovacionComprobanteSchema = z.strictObject({
   claveIdempotencia: z.uuid('La clave del comprobante no es válida.'),
   mes: mesSchema,
   planId: z.uuid('El plan no es válido.'),
-  claseIds: claseIdsSchema,
+  horario: horarioElegidoSchema,
   metodo: metodoConComprobanteSchema,
   numeroOperacion: numeroOperacionSchema,
   monto: montoSchema,
@@ -130,8 +134,8 @@ export const renovacionRegistradaSchema = z.strictObject({
   clasesTotales: z.number().int(),
   /** El total cobrado o por verificar, con dos decimales. */
   total: z.string().regex(/^[0-9]+\.[0-9]{2}$/),
-  /** Los ids de las clases en las que usó su prioridad (era titular en ellas), ordenados. */
-  conPrioridad: z.array(z.uuid()),
+  /** Los días y horas en los que usó su prioridad (era titular en ellos), por día y hora. */
+  conPrioridad: z.array(diaYHoraSchema),
   /** Solo si la renovación usó un código (015, criterio 24): el descuento aplicado, cuyo `total` es el total de esta renovación. */
   descuento: descuentoAplicadoSchema.optional(),
 });
@@ -222,11 +226,11 @@ export type ListadoMensualidades = z.infer<typeof listadoMensualidadesSchema>;
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * `POST /api/matriculas/{id}/horario` (criterio 35): las clases que tendrá la matrícula (todas, no solo las que cambian) y el motivo, de 3 a 200
+ * `POST /api/matriculas/{id}/horario` (criterio 35): el horario que tendrá la matrícula (todos los días, no solo los que cambian) y el motivo, de 3 a 200
  * caracteres visibles. Estricto: la academia, el alumno, el plan y los montos no se aceptan del cliente; la matrícula va en la dirección.
  */
 export const cambiarHorarioSchema = z.strictObject({
-  claseIds: claseIdsSchema,
+  horario: horarioElegidoSchema,
   motivo: textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }),
 });
 export type CambiarHorario = z.infer<typeof cambiarHorarioSchema>;
@@ -247,7 +251,7 @@ export type RespuestaCambioHorario = z.infer<typeof respuestaCambioHorarioSchema
 
 /**
  * `GET /api/alumnos/{id}/horario` (criterio 46, DT-38): las matrículas del alumno cuyo horario se puede cambiar (de M o de M+1, `VIGENTE` o en
- * verificación), cada una con su plan tal como está hoy, sus clases actuales y las clases que el plan deja elegir con su cupo para este alumno (sin contar
+ * verificación), cada una con su plan tal como está hoy, sus clases actuales y las horas que el plan deja elegir con su cupo para este alumno (sin contar
  * la matrícula que se cambia). Sin DNI, nombres, datos médicos, apoderado, montos ni datos de otros alumnos.
  */
 export const matriculaDelHorarioSchema = z.strictObject({
@@ -266,8 +270,8 @@ export const matriculaDelHorarioSchema = z.strictObject({
   clases: z.array(claseDeMensualidadSchema),
   clasesTotales: z.number().int().min(0),
   clasesUsadas: z.number().int().min(0),
-  /** Las clases activas del nivel actual del alumno en los días y franjas del plan, por día, hora e id. */
-  clasesDelPlan: z.array(claseDeLaOfertaSchema),
+  /** Las horas abiertas en los días y franjas del plan, por día y hora (038b, criterio 27). */
+  horasDelPlan: z.array(horaDeLaOfertaSchema),
 });
 export type MatriculaDelHorario = z.infer<typeof matriculaDelHorarioSchema>;
 
@@ -284,7 +288,7 @@ export type HorarioDelAlumno = z.infer<typeof horarioDelAlumnoSchema>;
 
 /**
  * `POST /api/alumnos/{id}/cambio-de-nivel` (criterio 2.2 del lote 029): `nivelActual` es el que vio quien cambia (control optimista), `nivel` el nuevo (distinto), el
- * motivo de 3 a 200 caracteres visibles y, si se quiere, `horario`: las clases de UNA matrícula con las reglas del cambio de horario (010c). Estricto: la academia, el
+ * motivo de 3 a 200 caracteres visibles y, si se quiere, `horario`: los días y horas de UNA matrícula con las reglas del cambio de horario (010c). Estricto: la academia, el
  * alumno (va en la dirección) y el estado no se aceptan del cliente.
  */
 export const cambiarNivelSchema = z
@@ -292,7 +296,7 @@ export const cambiarNivelSchema = z
     nivelActual: nivelNatacionSchema,
     nivel: nivelNatacionSchema,
     motivo: textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }),
-    horario: z.strictObject({ matriculaId: z.uuid(), claseIds: claseIdsSchema }).optional(),
+    horario: z.strictObject({ matriculaId: z.uuid(), horario: horarioElegidoSchema }).optional(),
   })
   .refine((cuerpo) => cuerpo.nivel !== cuerpo.nivelActual, {
     path: ['nivel'],
@@ -307,7 +311,7 @@ export const respuestaCambiarNivelSchema = z.strictObject({
 });
 export type RespuestaCambiarNivel = z.infer<typeof respuestaCambiarNivelSchema>;
 
-/** Una matrícula modificable en la lectura del cambio de nivel: la del horario más `planAplica` (¿el plan se ofrece para el nivel nuevo?). Si no aplica, `clasesDelPlan` es `[]`. */
+/** Una matrícula modificable en la lectura del cambio de nivel: la del horario más `planAplica` (¿el plan se ofrece para el nivel nuevo?). Si no aplica, `horasDelPlan` es `[]`. */
 export const matriculaDelCambioDeNivelSchema = matriculaDelHorarioSchema.extend({ planAplica: z.boolean() });
 export type MatriculaDelCambioDeNivel = z.infer<typeof matriculaDelCambioDeNivelSchema>;
 

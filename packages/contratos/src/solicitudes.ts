@@ -4,7 +4,6 @@ import { datosDePagoPublicosSchema } from './qr-yape';
 import { descuentoAplicadoSchema } from './descuentos';
 import { montoDeLecturaSchema } from './dinero';
 import { diaSemanaSchema, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
-import { clasePublicaSchema } from './inscripcion';
 import { estadoPagoSchema, pagoSchema } from './pagos';
 import { textoVisibleSchema, tieneControles } from './texto';
 
@@ -74,7 +73,14 @@ const baseVistaSolicitud = {
   codigo: z.string(),
   creadaEn: z.iso.datetime(),
   plan: z.strictObject({ nombre: z.string() }),
-  clases: z.array(clasePublicaSchema.pick({ nivel: true, diaSemana: true, horaInicio: true, horaFin: true })),
+  clases: z.array(
+    z.strictObject({
+      nivel: nivelNatacionSchema,
+      diaSemana: diaSemanaSchema,
+      horaInicio: horaBloqueSchema,
+      horaFin: z.string(),
+    }),
+  ),
   mes: z.string(),
   clasesTotales: z.number().int(),
   monto: z.string(),

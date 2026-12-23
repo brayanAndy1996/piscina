@@ -32,30 +32,32 @@ describe('consultaListaSolicitudesSchema (criterio 38)', () => {
   );
 });
 
-describe('respuestaOcupacionSchema (criterio 40)', () => {
-  const elemento = (cambios: Record<string, unknown> = {}) => ({
-    claseId: randomUUID(),
-    inscritos: 3,
-    cuposRestantes: 17,
-    ...cambios,
-  });
+describe('respuestaOcupacionSchema (criterio 40; 038b, criterio 38)', () => {
+  const clase = (cambios: Record<string, unknown> = {}) => ({ claseId: randomUUID(), inscritos: 3, ...cambios });
+  const vacia = { mes: '2026-11', horas: [], clases: [], sinClase: [] };
 
-  it('acepta el mes y una lista (también vacía) de elementos', () => {
-    expect(respuestaOcupacionSchema.safeParse({ mes: '2026-11', ocupacion: [] }).success).toBe(true);
-    expect(respuestaOcupacionSchema.safeParse({ mes: '2026-12', ocupacion: [elemento(), elemento()] }).success).toBe(
-      true,
-    );
+  it('acepta el mes con sus horas, clases y horarios sin clase (también vacíos)', () => {
+    expect(respuestaOcupacionSchema.safeParse(vacia).success).toBe(true);
+    expect(
+      respuestaOcupacionSchema.safeParse({
+        mes: '2026-12',
+        horas: [{ diaSemana: 1, horaInicio: '07:00', horaFin: '08:00', cupo: null, ocupados: 2, libres: 0 }],
+        clases: [clase(), clase()],
+        sinClase: [
+          { nivel: 'BASICO', diaSemana: 1, horaInicio: '07:00', horaFin: '08:00', meses: ['2026-12'], alumnos: 2 },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it.each([
-    ['un mes mal escrito', { mes: '11-2026', ocupacion: [] }],
-    ['el mes 13', { mes: '2026-13', ocupacion: [] }],
-    ['una clave de más', { mes: '2026-11', ocupacion: [], total: 0 }],
-    ['sin ocupación', { mes: '2026-11' }],
-    ['un elemento con una clave de más', { mes: '2026-11', ocupacion: [elemento({ aforo: 20 })] }],
-    ['inscritos negativos', { mes: '2026-11', ocupacion: [elemento({ inscritos: -1 })] }],
-    ['cuposRestantes con decimales', { mes: '2026-11', ocupacion: [elemento({ cuposRestantes: 1.5 })] }],
-    ['una clase que no es un UUID', { mes: '2026-11', ocupacion: [elemento({ claseId: 'abc' })] }],
+    ['un mes mal escrito', { ...vacia, mes: '11-2026' }],
+    ['el mes 13', { ...vacia, mes: '2026-13' }],
+    ['una clave de más', { ...vacia, total: 0 }],
+    ['la forma de antes', { mes: '2026-11', ocupacion: [] }],
+    ['un elemento con una clave de más', { ...vacia, clases: [clase({ cuposRestantes: 3 })] }],
+    ['inscritos negativos', { ...vacia, clases: [clase({ inscritos: -1 })] }],
+    ['una clase que no es un UUID', { ...vacia, clases: [clase({ claseId: 'abc' })] }],
   ])('rechaza %s', (_nombre, cuerpo) => {
     expect(respuestaOcupacionSchema.safeParse(cuerpo).success).toBe(false);
   });
