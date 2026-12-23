@@ -114,6 +114,23 @@ export async function sembrarEvaluaciones(hoy?: string): Promise<DatosDeLasEvalu
   return { ...base, secretaria, academiaId, ultimoDiaDelMesTexto: `${dos(ultimoDia)}/${dos(mes)}/${anio}` };
 }
 
+/** La cuenta `ALUMNO` de un alumno ya sembrado (clave inicial igual al DNI y cambio obligatorio): con ella entra la familia (D-13). */
+export async function darCuentaAlAlumno(academiaId: string, alumno: AlumnoSembrado): Promise<void> {
+  const claveHash = await hash(alumno.dni);
+  await conLaAcademia(academiaId, async (cliente) => {
+    const cuenta = await cliente.query<{ id: string }>(
+      `INSERT INTO usuarios (academia_id, dni, nombres, apellidos, rol, clave_hash, debe_cambiar_clave)
+       VALUES ($1::uuid, $2, $3, $4, 'ALUMNO'::rol_usuario, $5, true) RETURNING id::text AS id`,
+      [academiaId, alumno.dni, alumno.nombres, alumno.apellidos, claveHash],
+    );
+    const vinculada = await cliente.query(
+      'UPDATE alumnos SET usuario_id = $3::uuid WHERE academia_id = $1::uuid AND id = $2::uuid',
+      [academiaId, alumno.id, cuenta.rows[0]?.id],
+    );
+    if (vinculada.rowCount !== 1) throw new Error('No se pudo vincular la cuenta con el alumno.');
+  });
+}
+
 export interface EstadoDelCambioDeNivel {
   /** `alumnos.nivel` del alumno. */
   nivel: string;

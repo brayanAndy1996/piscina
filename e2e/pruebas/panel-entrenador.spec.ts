@@ -6,11 +6,12 @@ import { omitirSiEsDomingo } from '../utilidades/horarios';
 
 // Historia 012, criterio 27: el entrenador ingresa en `/a/{academia}/ingresar` con su DNI como usuario y clave, cambia la contraseña obligatoria, ve en
 // «Mi horario» su clase de hoy con «2 alumnos», abre la lista y ve «Aviso médico» solo en el alumno con alergia, abre su ficha y ve la alergia y su
-// asistencia, no ve al alumno de otro entrenador en ninguna lista y, al abrir a mano su dirección, ve «No encontramos a este alumno entre los tuyos.».
+// asistencia, no ve al alumno de otro entrenador en ninguna lista y, al abrir a mano su dirección, ve solo su ficha limitada, sin clases ni asistencia
+// (041a, criterios 3 y 5); una dirección que no es de ningún alumno dice «No encontramos a este alumno.».
 // Cada corrida siembra su propia academia por SQL (`utilidades/sembrar-entrenador.ts`): no depende de la semilla ni de la hora a la que corre. El
 // panel es de solo lectura y se mira desde el celular (RNF-01), por eso también se revisa a 360 px.
 
-test('el entrenador ve su horario con el aviso médico, la ficha de su alumno con la asistencia, no ve al alumno de otro entrenador y cierra sesión', async ({
+test('el entrenador ve su horario con el aviso médico, la ficha de su alumno con la asistencia, del alumno de otro solo lo limitado y cierra sesión', async ({
   page,
 }) => {
   omitirSiEsDomingo();
@@ -62,15 +63,13 @@ test('el entrenador ve su horario con el aviso médico, la ficha de su alumno co
   const medicos = page.getByRole('region', { name: 'Datos médicos' });
   await expect(medicos).toContainText(datos.alergia);
   await expect(medicos).toContainText(datos.medicamentos);
-  await expect(medicos).toContainText('O+');
-  await expect(medicos).toContainText(datos.contactoDeEmergencia.nombre);
-  await expect(medicos.getByRole('link', { name: datos.contactoDeEmergencia.telefono })).toHaveAttribute(
-    'href',
-    `tel:${datos.contactoDeEmergencia.telefono}`,
-  );
+  // Spec 041a, criterios 3 y 32: sin tipo de sangre ni teléfonos; del apoderado, solo el nombre.
+  await expect(medicos).toContainText('En una emergencia, avisa a recepción: allí están los teléfonos.');
+  await expect(medicos).not.toContainText('O+');
+  await expect(medicos).not.toContainText(datos.contactoDeEmergencia.telefono);
   const apoderado = page.getByRole('region', { name: 'Apoderado' });
   await expect(apoderado).toContainText(`${datos.apoderado.nombres} ${datos.apoderado.apellidos}`);
-  await expect(apoderado).toContainText(datos.apoderado.telefono);
+  await expect(cuerpo).not.toContainText(datos.apoderado.telefono);
   await expect(page.getByRole('region', { name: 'Tus clases con este alumno' })).toContainText(
     datos.horaDeLaAsistencia,
   );
@@ -97,12 +96,18 @@ test('el entrenador ve su horario con el aviso médico, la ficha de su alumno co
   // 6. Desde el celular (360 px) nada desborda la pantalla.
   await verificarSinDesplazamientoHorizontal(page);
 
-  // 7. Al abrir a mano la dirección del alumno de otro entrenador, la web dice que no es suyo y no muestra nada de él.
+  // 7. Al abrir a mano la dirección del alumno de otro entrenador se ve su ficha limitada: la alergia, sin clases ni asistencia ni teléfonos.
   await page.goto(`/panel/mis-alumnos/${datos.alumnoAjeno.id}`);
-  await expect(page.getByRole('alert')).toContainText('No encontramos a este alumno entre los tuyos.');
-  await expect(cuerpo).not.toContainText(datos.alumnoAjeno.nombres);
+  await expect(page.getByRole('region', { name: 'Datos médicos' })).toContainText(datos.alergiaDelAjeno);
+  await expect(page.getByRole('region', { name: 'Progreso' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tus clases con este alumno' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Asistencia en tus clases' })).toHaveCount(0);
   await expect(cuerpo).not.toContainText(datos.alumnoAjeno.dni);
-  await expect(cuerpo).not.toContainText(datos.alergiaDelAjeno);
+  await expect(cuerpo).not.toContainText(datos.contactoDeEmergencia.telefono);
+  await verificarSinDesplazamientoHorizontal(page);
+  // Una dirección que no es de ningún alumno de la academia: «No encontramos a este alumno.».
+  await page.goto('/panel/mis-alumnos/00000000-0000-4000-8000-000000000000');
+  await expect(page.getByRole('alert')).toContainText('No encontramos a este alumno.');
   await expect(page.getByRole('region', { name: 'Datos médicos' })).toHaveCount(0);
 
   // 8. Cierra sesión: vuelve al ingreso de su academia y la sesión ya no abre el panel.
