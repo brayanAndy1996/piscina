@@ -505,7 +505,7 @@ npm run dev
 
 - La 013 tiene una migración nueva, `20261129120000_evaluaciones_nivel`, que crea las tablas `evaluaciones` y `solicitudes_cambio_nivel`. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y corre la semilla, que no cambia.
 - Hace falta `npm ci` aunque no haya paquetes nuevos: `schema.prisma` cambió, y el cliente de Prisma se genera al instalar (el `postinstall` del backend corre `prisma generate`). `package-lock.json` no cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
-- Lo que cambia en la pantalla: el entrenador ve la sección **Progreso** en la ficha de cada alumno, con **Evaluar {mes}** y **Recomendar cambio de nivel**; la secretaria y el administrador ven **Cambios de nivel** en **/panel**, y el alumno ve **Mi progreso** en su panel. Ver "Probar las evaluaciones".
+- Lo que cambia en la pantalla: el entrenador ve la sección **Progreso** en la ficha de cada alumno, con **Evaluar {mes}** y **Recomendar cambio de nivel**; la secretaria y el administrador ven **Aprobaciones** en **/panel** (hasta la 041a se llamaba **Cambios de nivel**), y el alumno ve **Mi progreso** en su panel. Ver "Probar las evaluaciones".
 
 ## Después de traer la historia 014a
 
@@ -901,6 +901,64 @@ Para probarlo, con `npm run dev` encendido. Si todavía no cobraste en efectivo 
 11. **Pantalla de celular.** Abre la página desde el celular, o en una ventana angosta: los bloques quedan en una columna, y **Guardar cambios** y **Cancelar** siempre a la vista. Si sales con cambios sin guardar (**← Volver a la ficha**, **Cancelar** o el botón **Atrás** del navegador), la página pregunta «¿Salir sin guardar?».
 
 Quien todavía no pagó no tiene ficha: busca `20000002` en **Solicitudes de inscripción** y verás que no hay **Editar datos** (ver «Si la persona todavía no pagó» en la guía de uso).
+
+## Después de traer la historia 041a
+
+La 041a cambia lo que ve el entrenador y cómo se aprueba lo que envía (D-43, criterios 1 a 35 de la 041). El entrenador ve la ficha de cualquier alumno de la academia, con menos datos, y lo encuentra por nombre. Lo que evalúa, recomienda o comenta queda pendiente hasta que recepción lo confirma, y la familia no ve nada antes. Tiene una migración nueva, `20261223161512_propuestas_del_entrenador`, que crea las tablas `propuestas_evaluacion` y `comentarios_alumno`: `evaluaciones` guarda solo lo confirmado. Recepción ve **Aprobaciones** en lugar de **Cambios de nivel**.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación. También trae un paquete nuevo de desarrollo, `cross-env`: lo usa `npm run lint`, que ahora puede usar hasta 6 GB de memoria.
+- `npm run db:preparar` aplica la migración `20261223161512_propuestas_del_entrenador` a la base de desarrollo y a la de pruebas, y después corre la semilla, que no cambia en esta historia. Si te faltan migraciones de historias anteriores (por ejemplo, las de la 042), también se aplican, en orden. Repetirlo no duplica nada.
+- No hay variables nuevas en el `.env`.
+- Lo que cambia en la pantalla: el entrenador tiene **Alumnos** en el menú, con el buscador y **Mis propuestas**; su ficha muestra solo las alergias, enfermedades y medicamentos, el apoderado (solo su nombre) y sus clases, si son suyas. Recepción tiene **Aprobaciones** en el menú, con los filtros por tipo, y la ficha del alumno suma **Comentarios**, con **Anular**. La familia ve **Comentarios de los entrenadores** en **Mi progreso**, solo los confirmados.
+
+Para probarlo, con `npm run dev` encendido, usa a **Mateo Quispe Rojas** (DNI `20000003`), que tiene un Yape pendiente de ejemplo, y a **Camila Sofía Huamán Torres** (DNI `20000004`), que es alumna de la academia pero no tiene clases con Mario. Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública"). Si antes hiciste los pasos de la 042, Camila ya tiene apoderado y otros datos: los textos cambian, pero las reglas son las mismas.
+
+**Preparar a Mateo**
+
+1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y abre tu caja (ver "Probar la caja del día").
+2. En **Pagos por verificar**, aprueba el Yape de **AQ-SM0003** como en "Probar el pago con Yape o transferencia", pasos 3 a 5. Mateo queda como alumno del mes en curso, con sus clases de los lunes, miércoles y viernes a las 18:00 (nivel Básico, plan «3 veces por semana»): los lunes y viernes con Mario, y los miércoles con Paula. Su apoderada es **Rosa Rojas Vega** (madre, DNI `20000013`).
+
+**Lo que ve el entrenador**
+
+3. Entra como Mario (`10000003`). En el menú, toca **Alumnos** y, en **Buscar por nombre**, escribe `Camila`. Pulsa **Buscar**: aparece **Camila Sofía Huamán Torres**, con su edad y «Básico». Si escribes solo `ca`, la ayuda dice «Escribe al menos 3 letras del nombre.». Busca `Rodrigo`: no aparece, porque todavía no pagó y no es alumno (si ya lo cobraste, sí aparece).
+4. Toca el nombre de Camila. Se abre su ficha, con el enlace «← Volver a Alumnos». **Datos médicos** dice «Sin datos registrados» en alergias, enfermedades y medicamentos, y debajo, «En una emergencia, avisa a recepción: allí están los teléfonos.». No aparecen el tipo de sangre ni el contacto de emergencia, ni **Tus clases con este alumno** ni **Asistencia**, porque no es de sus clases. La ficha se abre igual, y el sistema deja constancia de la consulta. En **Progreso** dice «Todavía no hay evaluaciones de este alumno.».
+5. Vuelve a **Alumnos** y busca `Mateo`. Su ficha muestra **Tus clases con este alumno** («Lunes 18:00 a 19:00 · Básico» y «Viernes 18:00 a 19:00 · Básico»), la **Asistencia** del mes y el **Apoderado**, solo con su nombre, sin teléfono.
+6. En **Progreso**, toca **Evaluar** seguido del mes en curso (por ejemplo, «Evaluar diciembre de 2026»), llena un dato y toca **Guardar**: aparece «Se guardó la evaluación de diciembre de 2026.» y debajo «Quedó pendiente de que recepción la confirme.». Al volver a la ficha, aparece **Tu evaluación de diciembre de 2026**, con la insignia **Pendiente**.
+7. En **Comentarios**, toca **Escribir un comentario**, escribe un texto de 3 a 1 000 caracteres (por ejemplo, «Mejoró mucho la patada.») y toca **Enviar comentario**: aparece «Enviamos tu comentario a recepción. La familia lo verá cuando lo confirmen.». El comentario sale con **Tuyo** y **Pendiente**.
+8. Toca **Recomendar cambio de nivel**, elige **Intermedio**, escribe un motivo y envía la recomendación. Después, en **Alumnos**, la sección **Mis propuestas** muestra la evaluación, el comentario y la recomendación, todos con **Pendiente**.
+9. Entra como Paula (`10000005`) y busca `Mateo`. En **Progreso** aparece «Otro entrenador propuso pasar a Intermedio y está pendiente. Cuando recepción lo resuelva podrás recomendar otro cambio.». No ve la evaluación ni el comentario de Mario, ni el motivo de su recomendación, y no tiene el botón **Recomendar cambio de nivel**.
+
+**Aprobar (secretaria)**
+
+10. Entra como la secretaria (`10000002`) y toca **Aprobaciones**. Con el filtro **Todas** aparecen tres tarjetas: la evaluación de Mateo, su comentario y la recomendación de cambio de nivel.
+11. En la evaluación, toca **Aprobar**: aparece «Aprobaste la evaluación de diciembre de 2026 de Mateo Quispe Rojas. La familia ya la ve.». En el comentario, toca **Aprobar**: aparece «Aprobaste el comentario sobre Mateo Quispe Rojas. La familia ya lo ve.». En la recomendación, toca **Rechazar**, escribe un motivo (de 3 a 200 caracteres) y pulsa **Rechazar la recomendación**: aparece «Rechazaste la recomendación de cambio de nivel de Mateo Quispe Rojas. Su nivel sigue siendo Básico.».
+
+**Lo que ve la familia**
+
+12. Antes del paso 11, **Mi progreso** de Mateo no muestra nada de lo de Mario. Después, entra como Mateo (`20000003`) en una ventana privada (la primera vez, cambia la contraseña). En **Mi progreso** aparecen la evaluación de diciembre confirmada, con el mes y quién la hizo, y **Comentarios de los entrenadores**, con el texto, el nombre de Mario y la fecha. El nivel sigue en Básico, y la recomendación rechazada no aparece.
+13. Vuelve a la ventana de Mario. Su recomendación aparece como «Rechazada: …», con el motivo, y, como es de este mes, puede tocar **Corregir y enviar de nuevo**.
+14. En **Alumnos y carnets**, abre a Mateo y baja a **Comentarios**: el comentario confirmado tiene **Anular**. Toca **Anular**, escribe el motivo (de 3 a 200 caracteres) y pulsa **Anular el comentario**: aparece «Se anuló el comentario. La familia ya no lo ve.». Mateo deja de verlo, y Mario lo ve como «Anulado: …», con el motivo.
+
+**Otros casos**
+
+- Con la cuenta de Mario, **Aprobaciones** no aparece en el menú, y la API responde 403 si intenta aprobar, rechazar o anular.
+- Un alumno inactivo no se puede aprobar: solo se puede rechazar lo que tenga pendiente. La web lo dice al intentarlo.
+- Si hay más de 200 pendientes, la bandeja muestra las 200 más antiguas y dice «Se muestran las 200 más antiguas.»; al resolverlas, aparecen las siguientes.
+- Con 10 comentarios pendientes tuyos sobre el mismo alumno, la API no acepta otro (409 `LIMITE_DE_COMENTARIOS`).
+- Un rechazado de este mes se puede corregir y enviar de nuevo; uno de otro mes ya no.
+- Las pruebas automáticas de la 041a corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-evaluaciones.ts`; no usa los de la semilla.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Después de traer la historia 038a
 
@@ -1872,7 +1930,7 @@ Esta sección no está probada en la PC del responsable (Windows con Docker). Lo
 
 ## Ver el panel del entrenador
 
-El entrenador entra en **/panel** con su DNI. El inicio muestra **Tus clases de hoy**, y el menú tiene **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. Todo es de solo lectura: el entrenador no marca asistencia, no cobra y no ve carnets. Si pide la ficha de un alumno que no es suyo, la web dice «No encontramos a este alumno entre los tuyos.».
+El entrenador entra en **/panel** con su DNI. El inicio muestra **Tus clases de hoy**, y el menú tiene **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. El entrenador no marca asistencia, no cobra y no ve carnets. Desde la 041a ve la ficha de cualquier alumno de la academia, con menos datos (ver «Qué se ve»), y lo que escribe (evaluaciones, cambios de nivel y comentarios) queda pendiente hasta que recepción lo apruebe (ver «Probar las evaluaciones»).
 
 Con `npm run dev` encendido:
 
@@ -1888,27 +1946,29 @@ Con `npm run dev` encendido:
 5. **Mi horario** dice, por ejemplo, «Hoy es lunes 30/11/2026. Alumnos de noviembre de 2026.». Tiene dos pestañas: **Hoy**, que se abre primero, y **Semana**. En **Hoy** salen las clases del día; si hoy no hay ninguna, dice «Hoy no tienes clases». En **Semana** están los siete días, con **Hoy** junto al día de hoy, y los días sin clases dicen «Sin clases».
 6. Cada clase es un botón con su hora («18:00 a 19:00»), el nivel y «0 alumnos» o «1 alumno». Al tocarlo se despliega la lista de sus alumnos: el nombre (con un enlace a su ficha), la edad («30 años»), el nivel y, cuando la ficha tiene alergias, enfermedades o medicamentos, la marca **Aviso médico**. Si la clase no tiene alumnos este mes, dice «Esta clase no tiene alumnos este mes.». Después de cobrar a Valeria, la clase de los lunes a las 18:00 dice «1 alumno» y su nombre sale **sin** la marca: las fichas de ejemplo de la semilla dejan las alergias vacías (D-32), y solo un texto escrito en alergias, enfermedades o medicamentos cuenta como aviso. Para ver la marca, inscribe a un alumno nuevo desde el formulario público y escribe una alergia (por ejemplo «Alergia a la penicilina»). El sistema no interpreta textos como «ninguna»: cualquier texto visible es un aviso.
 7. Justo después de las clases dice «Para corregir un dato del alumno, avisa a recepción.». Más abajo está **Mis clases particulares** (016b, ver "Probar las clases particulares").
-8. Al tocar el nombre de Valeria se abre su ficha, en **/panel/mis-alumnos/{id}**, con el enlace «← Volver a mi horario». Arriba están los **Datos médicos** (con fondo ámbar): alergias, enfermedades y medicamentos, y el tipo de sangre, el seguro y el contacto de emergencia con su teléfono (si el alumno no dejó ninguno, dice «No registrado»). Después, sus datos (la edad, «Nivel: Básico» y la foto, o «Foto pendiente»), sus clases con este entrenador («Lunes 18:00 a 19:00 · Básico», y el viernes) y **Asistencia en tus clases**, con el selector **Mes** y la lista de los días. Las **clases restantes** cuentan toda la matrícula del mes, y los registros solo los de sus clases (ver la deuda de la 012 en `specs/backlog.md`). Como Valeria es adulta, no sale la sección **Apoderado**.
-9. Si abres a mano `/panel/mis-alumnos/{id}` con el id de un alumno que no es tuyo, o con uno inventado, la página dice «No encontramos a este alumno entre los tuyos.».
+8. Al tocar el nombre de Valeria se abre su ficha, en **/panel/mis-alumnos/{id}**, con el enlace «← Volver a mi horario». Arriba están los **Datos médicos** (con fondo ámbar): alergias, enfermedades y medicamentos, o «Sin datos registrados» si no hay, y debajo, «En una emergencia, avisa a recepción: allí están los teléfonos.». Desde la 041a no ve el tipo de sangre, el seguro, el contacto de emergencia ni ningún teléfono: eso lo tiene recepción. Después, sus datos (la edad, «Nivel: Básico» y la foto, o «Foto pendiente»), el apoderado, solo con su nombre si lo tiene, y sus clases con este entrenador («Lunes 18:00 a 19:00 · Básico», y el viernes) y **Asistencia en tus clases**, con el selector **Mes** y la lista de los días. Las **clases restantes** cuentan toda la matrícula del mes, y los registros solo los de sus clases (ver la deuda de la 012 en `specs/backlog.md`). Como Valeria es adulta, no sale la sección **Apoderado**.
+9. Si abres a mano `/panel/mis-alumnos/{id}` con el id de un alumno que no existe, que es de otra academia, que todavía es cliente (sin pago confirmado) o que está inactivo, la página dice «No encontramos a este alumno.». Un alumno de tu academia que no es de tus clases sí se abre, sin sus clases ni su asistencia.
 
 **Otros casos**
 
 - **Paula Fuentes Ibarra** (DNI `10000005`) entra igual y ve sus propias clases, no las de Mario. Paula también ve a Valeria en su clase de los miércoles, y en la ficha de Valeria solo aparece esa clase.
 - Con la cuenta de la secretaria, del administrador o de un alumno, **Mi horario** no aparece, y la API responde 403 si piden `/api/mi-horario` o `/api/mis-alumnos/{id}`.
-- **Ficha para recepción.** El administrador y la secretaria abren **Alumnos y carnets**, pulsan la tarjeta de un alumno (ver "Probar el carnet y el QR") y, debajo del carnet, ven la sección **Ficha**: los **Datos médicos** (los mismos de arriba), los **Datos personales** (DNI, fecha de nacimiento, edad, teléfono, correo, dirección, grado del colegio, nivel y estado) y el **Apoderado** (nombre, parentesco, DNI, teléfono y correo). Es solo de lectura.
+- **Ficha para recepción.** El administrador y la secretaria abren **Alumnos y carnets**, pulsan la tarjeta de un alumno (ver "Probar el carnet y el QR") y, debajo del carnet, ven la sección **Ficha**: los **Datos médicos** (con el tipo de sangre, el seguro y el contacto de emergencia, que el entrenador no ve), los **Datos personales** (DNI, fecha de nacimiento, edad, teléfono, correo, dirección, grado del colegio, nivel y estado) y el **Apoderado** (nombre, parentesco, DNI, teléfono y correo). Es solo de lectura.
+- **Buscar un alumno.** En el menú, **Alumnos** abre la pantalla del mismo nombre, con **Buscar por nombre**: escribe al menos 3 letras del nombre y pulsa **Buscar**. Salen hasta 20 alumnos de tu academia, con su edad y su nivel. Si hay más, dice «Hay más resultados: escribe el nombre completo». No busca por DNI ni por teléfono, y no hay una lista de todos los alumnos: hay que escribir un nombre. Si haces más de 30 búsquedas por minuto, la API las frena: espera un minuto.
+- **Mis propuestas.** Debajo del buscador, la sección **Mis propuestas** lista lo que enviaste y sigue pendiente, y lo rechazado en los últimos 30 días, cada uno con «Pendiente» o «Rechazada: {motivo}». Si no hay nada, dice «No tienes propuestas pendientes ni rechazadas en los últimos 30 días.».
 - Las pruebas automáticas del panel corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-entrenador.ts`; no usa los de la semilla.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar las evaluaciones
 
-El entrenador evalúa a cada alumno suyo una vez al mes (historia 013) y puede recomendar que suba o baje de nivel. La secretaria o el administrador aprueban o rechazan esa recomendación, y el alumno ve su progreso en **Mi progreso**. Una evaluación se corrige solo en el mes en curso y hasta su último día. El entrenador no ve ni cambia las evaluaciones de otro entrenador, y el alumno no ve las recomendaciones.
+El entrenador evalúa a cualquier alumno de la academia una vez al mes (historia 013; desde la 041a, no solo a los de sus clases) y puede recomendar que suba o baje de nivel. Lo que envía queda **pendiente**: la secretaria o el administrador lo aprueban o lo rechazan en **Aprobaciones**, y solo entonces el alumno lo ve en **Mi progreso**. Una evaluación se corrige solo en el mes en curso y hasta su último día. El entrenador no ve lo que envió otro entrenador mientras está pendiente, y el alumno no ve las recomendaciones ni lo que sigue pendiente.
 
 Con `npm run dev` encendido:
 
 **Preparar el alumno**
 
-1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
+1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso. Desde la 041a también puedes evaluar a un alumno que no es tuyo, como **Camila Sofía Huamán Torres** (DNI `20000004`): su evaluación queda pendiente igual.
 
 **Evaluar y recomendar (entrenador)**
 
@@ -1916,26 +1976,28 @@ Con `npm run dev` encendido:
 3. En **Mi horario**, toca la clase de los lunes a las 18:00 y, en la lista, el nombre de Valeria. Se abre su ficha, en **/panel/mis-alumnos/{id}**.
 4. En la ficha aparece la sección **Progreso**: el nivel general, el nivel de cada estilo, las recomendaciones y las evaluaciones por mes. Toca **Evaluar noviembre de 2026** (el mes en curso). Si ya la guardaste, el botón dice **Corregir la evaluación de noviembre de 2026**.
 5. Se abre la página **Evaluación del mes**, con «Alumno: Valeria Andrea Mendoza Salas» y «Puedes corregirla hasta el 30/11/2026.» (el último día del mes en curso).
-6. Llena lo que tomaste. En **Nivel de cada estilo** hay un selector para **Crol**, **Espalda**, **Pecho** y **Mariposa**, y otro para **Resistencia** y otro para **Respiración**; cada uno tiene los niveles y «Sin evaluar» para dejarlo vacío. En **Tiempos** escribes **Tiempo en 25 m** y **Tiempo en 50 m** («Por ejemplo 18,45 o 1:05,30. Déjalo vacío si no lo tomaste.»). **Observaciones** admite hasta 1 000 caracteres, y las ven el alumno y su apoderado. Toca **Guardar**: aparece «Se guardó la evaluación de noviembre de 2026.».
-7. Toca **Volver a la ficha**. En **Progreso**, tu evaluación aparece con la marca **Tuya**.
-8. Toca **Recomendar cambio de nivel**. Se abre el diálogo con **Nivel propuesto** («Elige un nivel») y **Motivo** (de 3 a 300 caracteres). Elige **Intermedio**, escribe un motivo y toca **Enviar recomendación**: aparece «Enviamos tu recomendación a recepción. El nivel de este alumno cambia solo si la aprueban.».
+6. Llena lo que tomaste. En **Nivel de cada estilo** hay un selector para **Crol**, **Espalda**, **Pecho** y **Mariposa**, y otro para **Resistencia** y otro para **Respiración**; cada uno tiene los niveles y «Sin evaluar» para dejarlo vacío. En **Tiempos** escribes **Tiempo en 25 m** y **Tiempo en 50 m** («Por ejemplo 18,45 o 1:05,30. Déjalo vacío si no lo tomaste.»). **Observaciones** admite hasta 1 000 caracteres, y las verán el alumno y su apoderado solo cuando recepción la confirme. Toca **Guardar**: aparece «Se guardó la evaluación de noviembre de 2026.» y debajo «Quedó pendiente de que recepción la confirme.».
+7. Toca **Volver a la ficha**. En **Progreso**, aparece **Tu evaluación de noviembre de 2026**, con la insignia **Pendiente** y «La familia no la ve hasta que recepción la confirme.».
+8. Toca **Recomendar cambio de nivel**. Se abre el diálogo con **Nivel propuesto** («Elige un nivel») y **Motivo** (de 3 a 300 caracteres). Elige **Intermedio**, escribe un motivo y toca **Enviar recomendación**: aparece «Enviamos tu recomendación a recepción. El nivel de este alumno cambia solo si la aprueban.». Después, en la sección **Comentarios**, toca **Escribir un comentario**, escribe un texto de 3 a 1 000 caracteres y toca **Enviar comentario**: aparece «Enviamos tu comentario a recepción. La familia lo verá cuando lo confirmen.».
 
 **Aprobar o rechazar (secretaria)**
 
-9. Entra como la secretaria (DNI `10000002`) y, en **/panel**, toca **Cambios de nivel** («Revisa las recomendaciones de los entrenadores para subir o bajar de nivel a un alumno: apruébalas o recházalas con un motivo.»).
-10. La tarjeta dice **Cambio de nivel de Valeria Andrea Mendoza Salas**, con la insignia **Pendiente**, quién la recomendó, la fecha, el motivo y los botones **Rechazar** y **Aprobar**. Toca **Aprobar**: aparece «El nivel de Valeria Andrea Mendoza Salas ahora es Intermedio. Sus clases de este mes no cambian: si hace falta, cámbialas desde su ficha.». La tarjeta sale de la lista.
+9. Entra como la secretaria (DNI `10000002`) y, en **/panel**, toca **Aprobaciones**. Es la bandeja de lo que envían los entrenadores: cambios de nivel, evaluaciones y comentarios. Arriba están los filtros **Todas**, **Niveles**, **Evaluaciones** y **Comentarios**, con la cantidad de cada uno entre paréntesis. La dirección anterior, `/panel/cambios-de-nivel`, lleva a esta página.
+10. La tarjeta muestra **Valeria Andrea Mendoza Salas**, «Cambio de nivel · Nivel Básico», la insignia **Pendiente**, «Básico → Intermedio», el motivo, quién la recomendó y la fecha, y los botones **Ver la ficha**, **Rechazar** y **Aprobar**. Toca **Aprobar**: aparece «El nivel de Valeria Andrea Mendoza Salas ahora es Intermedio. Sus clases de este mes no cambian: si hace falta, cámbialas desde su ficha.». La tarjeta sale de la lista.
 11. Para probar el rechazo, toca **Rechazar** en otra recomendación. Se abre el diálogo con **Motivo del rechazo** (de 3 a 200 caracteres) y el botón **Rechazar la recomendación**. Aparece «Rechazaste la recomendación de cambio de nivel de … Su nivel sigue siendo ….».
 
 **Ver el progreso (alumno)**
 
-12. Entra como Valeria (DNI `20000001`), como en "Probar el panel del alumno". En **/panel**, la sección **Mi progreso** muestra «Nivel: Intermedio», el nivel de cada estilo y las evaluaciones por mes, con el mes y quién la hizo. No aparecen las recomendaciones.
+12. Aprueba la evaluación de Valeria, si el entrenador la envió: en la tarjeta **Evaluación de noviembre de 2026**, que dice «Todavía no hay una evaluación confirmada de ese mes: la familia la verá al aprobarla.», toca **Aprobar**. Aparece «Aprobaste la evaluación de noviembre de 2026 de Valeria Andrea Mendoza Salas. La familia ya la ve.».
+13. Rechaza un comentario: en la tarjeta **Comentario sobre …**, toca **Rechazar**, escribe el motivo (de 3 a 200 caracteres) y pulsa **Rechazar el comentario**. Aparece «Rechazaste el comentario sobre … El entrenador verá el motivo.».
+14. Entra como Valeria (DNI `20000001`), como en "Probar el panel del alumno". En **/panel**, la sección **Mi progreso** muestra «Nivel: Intermedio», el nivel de cada estilo y las evaluaciones por mes, con el mes y quién la hizo. No aparecen las recomendaciones ni lo que sigue pendiente. Si hay comentarios confirmados de los entrenadores, la sección **Comentarios de los entrenadores** los muestra con el texto, el nombre del entrenador y la fecha; si no hay ninguno, no aparece.
 
 **Otros casos**
 
 - Si el entrenador manda otra recomendación mientras hay una pendiente, la web dice «Este alumno ya tiene una recomendación pendiente. Recepción la resolverá antes de que puedas hacer otra.». Si elige el nivel que el alumno ya tiene, dice «El alumno ya está en ese nivel. Elige otro.». Si repite la misma recomendación, recibe la que ya existe, sin duplicarla.
-- Si recepción intenta aprobar o rechazar una recomendación que otra persona ya resolvió, la web dice «Otra persona ya la resolvió.» y recarga la lista.
+- Si recepción intenta aprobar o rechazar algo que otra persona ya resolvió, la web dice «Otra persona ya la resolvió.» y recarga la lista. Si el entrenador envió otra versión de una evaluación mientras recepción la leía, dice «El entrenador envió otra versión: revísala.» y no confirma la anterior.
 - Si el nivel del alumno ya cambió después de la recomendación (por ejemplo, con **Cambiar nivel**, ver «Probar el cambio de nivel»), la tarjeta dice «El nivel ya cambió a Intermedio: esta recomendación quedó desactualizada. Ya no se puede aprobar; recházala para quitarla de la bandeja.». No tiene el botón **Aprobar**, solo **Rechazar**. Si la aprobación llega igual (por ejemplo, desde otra pestaña), la web dice «El nivel del alumno cambió desde que el entrenador hizo la recomendación. Recházala y pídele que haga otra.». Cambiar el nivel no resuelve la recomendación: sigue en la bandeja hasta que la rechaces.
-- Con la cuenta de la secretaria o del alumno, **Mi horario** no aparece, y la API responde 403 si piden las rutas del entrenador. Si el entrenador abre la ficha de un alumno que no es suyo, la página dice «No encontramos a este alumno entre los tuyos.».
+- Con la cuenta de la secretaria o del alumno, **Mi horario** no aparece, y la API responde 403 si piden las rutas del entrenador. Si el entrenador abre la ficha de un alumno que no es de sus clases, el progreso y los comentarios se ven igual, pero no aparecen sus clases ni su asistencia.
 - Las observaciones y los motivos son de una sola línea: los saltos de línea se guardan como espacios.
 - Las pruebas automáticas de las evaluaciones corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-evaluaciones.ts`; no usa los de la semilla.
 

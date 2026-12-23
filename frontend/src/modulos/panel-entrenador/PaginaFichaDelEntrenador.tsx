@@ -1,9 +1,9 @@
-import { NOMBRE_DIA, NOMBRE_NIVEL, NOMBRE_PARENTESCO } from '@aquagestion/contratos';
-import { Link, useParams } from 'react-router';
+import { NOMBRE_DIA, NOMBRE_NIVEL } from '@aquagestion/contratos';
+import { Link, useLocation, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
-import { enlaceTelefono } from '../../componentes/Telefono';
-import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia } from '../../componentes/ui';
+import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { DatosMedicos } from '../alumnos/DatosMedicos';
+import { ComentariosDelEntrenador } from '../comentarios/ComentariosDelEntrenador';
 import { ProgresoDelEntrenador } from '../evaluaciones/ProgresoDelEntrenador';
 import { textoDeEdad } from '../panel-alumno/etiquetas';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -12,20 +12,20 @@ import { veFotosDelAlumno } from '../multimedia/permisos';
 import { useUsuario } from '../sesion/contexto';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { AsistenciaDelAlumno } from './AsistenciaDelAlumno';
-import { TEXTO_SOLO_LECTURA, mensajeDeLaFicha } from './etiquetas';
+import { TEXTO_EMERGENCIA, TEXTO_SOLO_LECTURA, mensajeDeLaFicha } from './etiquetas';
 import { useFichaDelEntrenador } from './hooks';
 
 const ESTILO_SECCION = 'space-y-3 seccion p-4 sm:p-6';
 
 /**
- * `/panel/mis-alumnos/{id}`: la ficha de un alumno del entrenador (spec 012, criterio 24; HU-20, RN-21, DR-1). Arriba, los datos médicos; después el
- * alumno, su apoderado para una emergencia, sus clases con este entrenador y la asistencia de esas clases. Es de solo lectura: sus únicas
- * acciones son el selector de mes y «Volver a mi horario», salvo las de la sección «Progreso» (spec 013, criterio 27): «Evaluar {mes}» y «Recomendar
- * cambio de nivel», y las de la sección «Fotos» (spec 014a, criterio 28): subir y borrar las fotos que subió él. Si no es su alumno, la API responde 404 y se dice «No encontramos a este alumno entre los tuyos.».
+ * `/panel/mis-alumnos/{id}`: la ficha limitada de un alumno para el entrenador (spec 012, criterio 24, y 041a, criterios 3 y 32; D-43). Arriba, alergias,
+ * enfermedades y medicamentos, y qué hacer en una emergencia; después el alumno, el nombre de su apoderado, su progreso, los comentarios y las fotos. Las
+ * clases y la asistencia se muestran solo si el alumno es de sus clases (`clases` no vacío): con uno que no lo es no se pide la asistencia. Todo lo que
+ * escribe queda pendiente hasta que recepción lo confirme. Si el alumno no es visible, la API responde 404 y se dice «No encontramos a este alumno.».
  */
 export function PaginaFichaDelEntrenador() {
   return (
-    <RequierePermiso permiso="VER_FICHA_ALUMNO" alcance="SUS_ALUMNOS">
+    <RequierePermiso permiso="VER_FICHA_ALUMNO" alcance="DATOS_LIMITADOS">
       <ContenidoFicha />
     </RequierePermiso>
   );
@@ -37,11 +37,13 @@ function ContenidoFicha() {
   const consulta = useFichaDelEntrenador(id);
   useAlPerderSesion(consulta.error);
   const ficha = consulta.data;
+  const ubicacion = useLocation();
+  const desdeMisAlumnos = (ubicacion.state as { desdeMisAlumnos?: unknown } | null)?.desdeMisAlumnos === true;
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/panel/mi-horario" className={ESTILO_ENLACE}>
-        ← Volver a mi horario
+      <Link to={desdeMisAlumnos ? '/panel/mis-alumnos' : '/panel/mi-horario'} className={ESTILO_ENLACE}>
+        {desdeMisAlumnos ? '← Volver a Alumnos' : '← Volver a mi horario'}
       </Link>
       <h1 className="titulo-pagina break-words">
         {ficha ? `${ficha.alumno.nombres} ${ficha.alumno.apellidos}` : 'Ficha del alumno'}
@@ -53,7 +55,10 @@ function ContenidoFicha() {
             <Alerta>No pudimos actualizar la ficha. Lo que ves puede estar desactualizado.</Alerta>
           ) : null}
 
-          <DatosMedicos ficha={ficha.fichaMedica} />
+          <DatosMedicos
+            ficha={ficha.fichaMedica}
+            pie={<p className="font-semibold text-noche">{TEXTO_EMERGENCIA}</p>}
+          />
 
           <section aria-label="Datos del alumno" className={ESTILO_SECCION}>
             <div className="flex items-start gap-4">
@@ -75,11 +80,6 @@ function ContenidoFicha() {
               <ul className="min-w-0 space-y-1 text-noche">
                 <li>{textoDeEdad(ficha.alumno.edad)}</li>
                 <li>Nivel: {NOMBRE_NIVEL[ficha.alumno.nivel]}</li>
-                {ficha.alumno.esMenor ? (
-                  <li>
-                    <Insignia color="azul">Menor de edad</Insignia>
-                  </li>
-                ) : null}
               </ul>
             </div>
           </section>
@@ -88,32 +88,37 @@ function ContenidoFicha() {
             <section aria-label="Apoderado" className={ESTILO_SECCION}>
               <h2 className="titulo-seccion">Apoderado</h2>
               <p className="break-words text-noche">
-                {ficha.apoderado.nombres} {ficha.apoderado.apellidos} · {NOMBRE_PARENTESCO[ficha.apoderado.parentesco]}
-              </p>
-              <p>
-                <a href={enlaceTelefono(ficha.apoderado.telefono)} className={`${ESTILO_ENLACE} tabular-nums`}>
-                  {ficha.apoderado.telefono}
-                </a>
+                {ficha.apoderado.nombres} {ficha.apoderado.apellidos}
               </p>
             </section>
           ) : null}
 
-          <section aria-label="Tus clases con este alumno" className={ESTILO_SECCION}>
-            <h2 className="titulo-seccion">Tus clases con este alumno</h2>
-            <ul className="space-y-1 text-noche">
-              {ficha.clases.map((clase) => (
-                <li key={clase.id}>
-                  {NOMBRE_DIA[clase.diaSemana]} {clase.horaInicio} a {clase.horaFin} · {NOMBRE_NIVEL[clase.nivel]}
-                </li>
-              ))}
-            </ul>
-          </section>
+          {ficha.clases.length > 0 ? (
+            <section aria-label="Tus clases con este alumno" className={ESTILO_SECCION}>
+              <h2 className="titulo-seccion">Tus clases con este alumno</h2>
+              <ul className="space-y-1 text-noche">
+                {ficha.clases.map((clase) => (
+                  <li key={clase.id}>
+                    {NOMBRE_DIA[clase.diaSemana]} {clase.horaInicio} a {clase.horaFin} · {NOMBRE_NIVEL[clase.nivel]}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <ProgresoDelEntrenador alumnoId={ficha.alumno.id} />
 
+          <ComentariosDelEntrenador
+            alumnoId={ficha.alumno.id}
+            nombre={`${ficha.alumno.nombres} ${ficha.alumno.apellidos}`}
+            mesEnCurso={ficha.hoy.slice(0, 7)}
+          />
+
           {veFotosDelAlumno(usuario.rol) ? <SeccionFotos alumnoId={ficha.alumno.id} /> : null}
 
-          <AsistenciaDelAlumno alumnoId={ficha.alumno.id} mesesDeAsistencia={ficha.mesesDeAsistencia} />
+          {ficha.clases.length > 0 ? (
+            <AsistenciaDelAlumno alumnoId={ficha.alumno.id} mesesDeAsistencia={ficha.mesesDeAsistencia} />
+          ) : null}
 
           <p className="text-sm text-pizarra">{TEXTO_SOLO_LECTURA}</p>
         </>

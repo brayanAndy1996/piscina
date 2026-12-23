@@ -1,7 +1,13 @@
-import { NIVELES, NOMBRE_ESTILO, NOMBRE_NIVEL, type ProgresoDelEntrenador } from '@aquagestion/contratos';
+import {
+  type EvaluacionEnviada,
+  NIVELES,
+  NOMBRE_ESTILO,
+  NOMBRE_NIVEL,
+  type ProgresoDelEntrenador,
+} from '@aquagestion/contratos';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import {
   Alerta,
@@ -15,6 +21,7 @@ import {
 } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes, ultimoDiaDelMes } from '../../lib/fechas';
+import { EstadoDePropuesta, TEXTO_LO_VERA_LA_FAMILIA } from '../aprobaciones/EstadoDePropuesta';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { armarEvaluacion, CAMPOS_DE_NIVEL, type CamposDeLaEvaluacion, camposDesdeEvaluacion } from './campos';
@@ -34,7 +41,8 @@ const NOMBRE_CAMPO_DE_NIVEL: Readonly<Record<(typeof CAMPOS_DE_NIVEL)[number], s
 };
 
 /**
- * `/panel/mis-alumnos/{id}/evaluacion`: la evaluación del mes de un alumno del entrenador (spec 013, criterios 7 y 27; HU-21, RN-18, DR-3, DR-4). Un
+ * `/panel/mis-alumnos/{id}/evaluacion`: la evaluación del mes de un alumno (spec 013, criterios 7 y 27; 041a, criterios 12, 13 y 32; HU-21, RN-18, DR-3, DR-4).
+ * Lo que se envía queda pendiente hasta que recepción lo confirme. Un
  * selector por estilo, resistencia y respiración (con «Sin evaluar»), los dos tiempos, las observaciones y «Guardar». Solo se guarda y se corrige la
  * propia evaluación del mes en curso, hasta el último día del mes. El mes sale de la API (`mesEnCurso`), nunca del reloj del navegador, y se fija al
  * abrir: si el mes termina con el formulario abierto, la API responde `MES_CAMBIO` y no se guarda nada en el mes nuevo.
@@ -42,7 +50,7 @@ const NOMBRE_CAMPO_DE_NIVEL: Readonly<Record<(typeof CAMPOS_DE_NIVEL)[number], s
 export function PaginaEvaluacion() {
   const { id = '' } = useParams();
   return (
-    <RequierePermiso permiso="EDITAR_RENDIMIENTO" alcance="SUS_ALUMNOS">
+    <RequierePermiso permiso="EDITAR_RENDIMIENTO" alcance="CON_APROBACION">
       {/* Con otro alumno en la dirección se empieza de cero: ni la lectura fijada al abrir ni el formulario pasan al alumno nuevo. */}
       <ContenidoEvaluacion key={id} />
     </RequierePermiso>
@@ -51,6 +59,8 @@ export function PaginaEvaluacion() {
 
 function ContenidoEvaluacion() {
   const { id = '' } = useParams();
+  // Cómo se llegó a la ficha (desde «Alumnos» o desde el horario) se conserva al volver a ella.
+  const estadoDeLaFicha: unknown = useLocation().state;
   const consulta = useProgresoDelEntrenador(id);
   useAlPerderSesion(consulta.error);
   // Lo que se muestra al abrir: la lectura que llegó de la API al entrar (no una copia vieja de la caché). Después no se reemplaza: si el mes
@@ -60,11 +70,11 @@ function ContenidoEvaluacion() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to={`/panel/mis-alumnos/${encodeURIComponent(id)}`} className={ESTILO_ENLACE}>
+      <Link to={`/panel/mis-alumnos/${encodeURIComponent(id)}`} state={estadoDeLaFicha} className={ESTILO_ENLACE}>
         ← Volver a la ficha
       </Link>
       {inicial ? (
-        <Formulario alumnoId={id} inicial={inicial} vivo={consulta.data ?? inicial} />
+        <Formulario alumnoId={id} inicial={inicial} vivo={consulta.data ?? inicial} estadoDeLaFicha={estadoDeLaFicha} />
       ) : consulta.isError ? (
         <>
           <h1 className="titulo-pagina">Evaluación del mes</h1>
@@ -93,15 +103,16 @@ interface PropiedadesFormulario {
   alumnoId: string;
   inicial: ProgresoDelEntrenador;
   vivo: ProgresoDelEntrenador;
+  estadoDeLaFicha: unknown;
 }
 
-function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
+function Formulario({ alumnoId, inicial, vivo, estadoDeLaFicha }: PropiedadesFormulario) {
   const mes = inicial.mesEnCurso;
   const nombre = `${inicial.alumno.nombres} ${inicial.alumno.apellidos}`;
   const { register, handleSubmit, setError, clearErrors, reset, formState } = useForm<CamposDeLaEvaluacion>({
     defaultValues: camposDesdeEvaluacion(inicial.miEvaluacionDelMes),
   });
-  const [hecho, setHecho] = useState<string | null>(null);
+  const [hecho, setHecho] = useState<EvaluacionEnviada['estado'] | null>(null);
   const enCurso = useRef(false);
   const guardar = useGuardarEvaluacion();
   useAlPerderSesion(guardar.error);
@@ -137,7 +148,7 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
       {
         onSuccess: (guardada) => {
           reset(camposDesdeEvaluacion(guardada));
-          setHecho(`Se guardó la evaluación de ${formatearMes(mes)}.`);
+          setHecho(guardada.estado);
         },
         onError: (falla) => {
           for (const { campo, mensaje } of erroresPorCampo(falla)) {
@@ -169,11 +180,27 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
         {vivo.miEvaluacionDelMes ? 'Ya registraste esta evaluación. ' : ''}Puedes corregirla hasta el{' '}
         {formatearFechaCalendario(ultimoDiaDelMes(mes))}.
       </p>
+      {vivo.miEvaluacionDelMes ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <EstadoDePropuesta estado={vivo.miEvaluacionDelMes.estado} motivo={vivo.miEvaluacionDelMes.motivoRechazo} />
+        </div>
+      ) : null}
+      <p role="note" className="rounded-control border border-informacion/30 bg-informacion-fondo p-3 text-noche">
+        {TEXTO_LO_VERA_LA_FAMILIA}
+      </p>
 
       {hecho ? (
-        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
-          {hecho}
-        </p>
+        <div
+          role="status"
+          className="space-y-1 rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito"
+        >
+          <p>Se guardó la evaluación de {formatearMes(mes)}.</p>
+          <p>
+            {hecho === 'PENDIENTE'
+              ? 'Quedó pendiente de que recepción la confirme.'
+              : 'Es la misma que ya está confirmada: no hay nada nuevo que confirmar.'}
+          </p>
+        </div>
       ) : null}
       {mesTerminado ? (
         <div className="space-y-3">
@@ -247,7 +274,11 @@ function Formulario({ alumnoId, inicial, vivo }: PropiedadesFormulario) {
 
         {/* En el celular «Guardar» se ve arriba de «Volver a la ficha» aunque en el DOM va después, como hoy (`flex-col-reverse`). */}
         <BarraDeAcciones className="max-sm:flex-col-reverse max-sm:items-stretch sm:justify-end">
-          <Link to={`/panel/mis-alumnos/${encodeURIComponent(alumnoId)}`} className={ESTILO_BOTON.secundario}>
+          <Link
+            to={`/panel/mis-alumnos/${encodeURIComponent(alumnoId)}`}
+            state={estadoDeLaFicha}
+            className={ESTILO_BOTON.secundario}
+          >
             Volver a la ficha
           </Link>
           <button type="submit" disabled={deshabilitado} className={ESTILO_BOTON.primario}>

@@ -1,22 +1,35 @@
 import {
   asistenciaDeHoySchema,
   asistenciaDelMesSchema,
+  type BuscarMisAlumnos,
   cierresDelEntrenadorSchema,
   fichaDelEntrenadorSchema,
   miHorarioSchema,
   misClasesParticularesSchema,
+  misPropuestasSchema,
   recuperacionesDelEntrenadorSchema,
+  resultadoDeMisAlumnosSchema,
 } from '@aquagestion/contratos';
-import { pedirJson } from '../../api/cliente';
+import { enviarJson, pedirJson } from '../../api/cliente';
 
-/** Llamadas del panel del entrenador (spec 012). Solo lecturas; el entrenador sale de la sesión y las respuestas se validan con los contratos. */
+/** Llamadas del panel del entrenador (specs 012 y 041a). Solo lecturas; el entrenador sale de la sesión y las respuestas se validan con los contratos. */
 
 /** `GET /api/mi-horario`: sus clases con los alumnos de este mes, y `hoy`, `diaSemanaHoy` y `mes` del reloj de la API. */
 export async function obtenerMiHorario() {
   return (await pedirJson('/api/mi-horario', miHorarioSchema)).datos;
 }
 
-/** `GET /api/mis-alumnos/{id}`: la ficha de un alumno suyo (404 si no lo es). */
+/** `POST /api/mis-alumnos/buscar`: alumnos visibles de la academia por nombre (041a, criterio 6). Va por `POST` para que el texto no quede en la dirección. */
+export async function buscarMisAlumnos(datos: BuscarMisAlumnos) {
+  return (await enviarJson('POST', '/api/mis-alumnos/buscar', datos, resultadoDeMisAlumnosSchema, [200])).datos;
+}
+
+/** `GET /api/mis-propuestas`: lo suyo pendiente y lo rechazado en los últimos 30 días (041a, criterio 29). */
+export async function obtenerMisPropuestas() {
+  return (await pedirJson('/api/mis-propuestas', misPropuestasSchema)).datos;
+}
+
+/** `GET /api/mis-alumnos/{id}`: la ficha limitada de un alumno visible (404 si no lo es; 041a, criterios 2 y 3). */
 export async function obtenerFichaDelEntrenador(alumnoId: string) {
   return (await pedirJson(`/api/mis-alumnos/${encodeURIComponent(alumnoId)}`, fichaDelEntrenadorSchema)).datos;
 }

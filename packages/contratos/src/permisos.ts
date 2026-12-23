@@ -1,5 +1,5 @@
 /**
- * Matriz de permisos (sección 2.1 de los requerimientos, más `GESTIONAR_USUARIOS` y `RESTABLECER_CLAVE` de la spec 002, `CONFIGURAR_ACADEMIA` de la spec 003, `AJUSTAR_CAJA` de la spec 030 (que reemplaza a `REABRIR_CAJA` de la 006: la reapertura se eliminó, D-39) y `AJUSTAR_MONTO_COBRO` de la spec 007: solo el administrador ajusta el monto de un cobro, RN-25). La
+ * Matriz de permisos (sección 2.1 de los requerimientos, más `APROBAR_PROPUESTAS` de la spec 041, `GESTIONAR_USUARIOS` y `RESTABLECER_CLAVE` de la spec 002, `CONFIGURAR_ACADEMIA` de la spec 003, `AJUSTAR_CAJA` de la spec 030 (que reemplaza a `REABRIR_CAJA` de la 006: la reapertura se eliminó, D-39) y `AJUSTAR_MONTO_COBRO` de la spec 007: solo el administrador ajusta el monto de un cobro, RN-25). La
  * comparten la API (guard de permisos) y la web (menú). Quien decide siempre es la API: la web solo muestra u oculta.
  *
  * El guard de la API solo decide si el rol pasa (`puede`); el alcance de cada celda (`SUS_ALUMNOS`, `PROPIO`…) lo aplica el
@@ -12,9 +12,20 @@ export type RolUsuario = (typeof ROLES_USUARIO)[number];
 
 /**
  * Alcances de una celda de la matriz. `TODO`; `SUS_ALUMNOS` ("solo los suyos"); `SUS_CLASES`; `PROPIO` ("propia", sus pagos);
- * `SU_CAJA` ("parcial: su caja"); `LOS_QUE_SUBE`; `ALUMNOS` (solo cuentas de alumno).
+ * `SU_CAJA` ("parcial: su caja"); `LOS_QUE_SUBE`; `ALUMNOS` (solo cuentas de alumno); `DATOS_LIMITADOS` (041a: el entrenador ve de cualquier alumno solo lo que necesita para
+ * cuidarlo); `CON_APROBACION` (041a: lo que escribe queda pendiente hasta que la secretaria o el administrador lo confirme).
  */
-export const ALCANCES = ['TODO', 'SUS_ALUMNOS', 'SUS_CLASES', 'PROPIO', 'SU_CAJA', 'LOS_QUE_SUBE', 'ALUMNOS'] as const;
+export const ALCANCES = [
+  'TODO',
+  'SUS_ALUMNOS',
+  'SUS_CLASES',
+  'PROPIO',
+  'SU_CAJA',
+  'LOS_QUE_SUBE',
+  'ALUMNOS',
+  'DATOS_LIMITADOS',
+  'CON_APROBACION',
+] as const;
 export type Alcance = (typeof ALCANCES)[number];
 
 export const PERMISOS = [
@@ -46,6 +57,7 @@ export const PERMISOS = [
   'CONFIGURAR_ACADEMIA',
   'AJUSTAR_CAJA',
   'AJUSTAR_MONTO_COBRO',
+  'APROBAR_PROPUESTAS',
 ] as const;
 export type Permiso = (typeof PERMISOS)[number];
 
@@ -65,8 +77,8 @@ export const MATRIZ_PERMISOS: Readonly<Record<Permiso, FilaDePermiso>> = {
   ABRIR_CERRAR_CAJA: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   REGISTRAR_ASISTENCIA: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   MODIFICAR_HORARIO_ALUMNO: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
-  VER_FICHA_ALUMNO: { ADMIN: 'TODO', SECRETARIA: 'TODO', ENTRENADOR: 'SUS_ALUMNOS' },
-  EDITAR_RENDIMIENTO: { ENTRENADOR: 'SUS_ALUMNOS' },
+  VER_FICHA_ALUMNO: { ADMIN: 'TODO', SECRETARIA: 'TODO', ENTRENADOR: 'DATOS_LIMITADOS' },
+  EDITAR_RENDIMIENTO: { ENTRENADOR: 'CON_APROBACION' },
   SUBIR_MULTIMEDIA: { ADMIN: 'TODO', ENTRENADOR: 'SUS_ALUMNOS' },
   VER_REPORTES_FINANCIEROS: { ADMIN: 'TODO', SECRETARIA: 'SU_CAJA' },
   VER_REPORTES_ASISTENCIA: { ADMIN: 'TODO', SECRETARIA: 'TODO', ENTRENADOR: 'SUS_CLASES', ALUMNO: 'PROPIO' },
@@ -84,6 +96,7 @@ export const MATRIZ_PERMISOS: Readonly<Record<Permiso, FilaDePermiso>> = {
   CONFIGURAR_ACADEMIA: { ADMIN: 'TODO' },
   AJUSTAR_CAJA: { ADMIN: 'TODO' },
   AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO' },
+  APROBAR_PROPUESTAS: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
 };
 
 /**

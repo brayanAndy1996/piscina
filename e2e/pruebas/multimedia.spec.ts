@@ -182,12 +182,12 @@ test('la secretaria autoriza el uso de imagen, el entrenador sube fotos sin meta
   expect((await alumnaWeb.request.delete(`/api/multimedia/${idsDeLasFotos[0]}`)).status()).toBe(403);
   expect((await alumnaWeb.request.get(`/api/multimedia/${idsDeLasFotos[0]}/archivo`)).status()).toBe(403);
 
-  // 8. Beatriz, otra entrenadora de la academia, no encuentra a la alumna ni sus fotos: ni la ficha ni la lista ni los archivos, sin ningún dato.
+  // 8. Beatriz, otra entrenadora de la academia, abre la ficha limitada de la alumna (041a) pero no sus fotos: ni la sección, ni la lista ni los
+  // archivos, sin ningún dato.
   await ingresar(otraEntrenadora, datos.nombreCorto, datos.otroEntrenador.dni, datos.otroEntrenador.dni);
   await otraEntrenadora.goto(`/panel/mis-alumnos/${alumna.id}`);
-  await expect(otraEntrenadora.getByRole('alert')).toContainText('No encontramos a este alumno entre los tuyos.');
+  await expect(otraEntrenadora.getByRole('region', { name: 'Comentarios' })).toBeVisible();
   await expect(otraEntrenadora.getByRole('region', { name: 'Fotos' })).toHaveCount(0);
-  await expect(otraEntrenadora.locator('body')).not.toContainText(alumna.nombres);
   await expect(otraEntrenadora.locator('body')).not.toContainText(alumna.dni);
   const respuestaDeLista = await otraEntrenadora.request.get(`/api/multimedia/alumnos/${alumna.id}`);
   expect(respuestaDeLista.status()).toBe(404);

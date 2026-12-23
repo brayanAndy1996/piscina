@@ -62,19 +62,11 @@ const FICHA = {
     nombres: 'Lucía Fernanda',
     apellidos: 'Prado Quispe',
     edad: 11,
-    esMenor: true,
     nivel: 'INTERMEDIO',
     foto: null,
   },
-  fichaMedica: {
-    tipoSangre: 'O_POSITIVO',
-    alergias: 'Alergia a la penicilina',
-    enfermedades: null,
-    medicamentos: 'Salbutamol',
-    seguro: null,
-    contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '987 654 321' },
-  },
-  apoderado: { nombres: 'Rosa', apellidos: 'Quispe Mamani', parentesco: 'MADRE', telefono: '912 345 678' },
+  fichaMedica: { alergias: 'Alergia a la penicilina', enfermedades: null, medicamentos: 'Salbutamol' },
+  apoderado: { nombres: 'Rosa', apellidos: 'Quispe Mamani' },
   clases: [
     {
       id: 'c1111111-1111-4111-8111-111111111111',
@@ -95,6 +87,7 @@ const PROGRESO = {
   miEvaluacionDelMes: null,
   evaluaciones: [],
   recomendacion: null,
+  pendienteDeOtro: null,
 };
 
 const NOVIEMBRE = {
@@ -134,6 +127,11 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_NOVIEMBRE]: () => ({ estado: 200, cuerpo: NOVIEMBRE }),
     [RUTA_OCTUBRE]: () => ({ estado: 200, cuerpo: OCTUBRE }),
     [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: PROGRESO }),
+    // Spec 041a: los comentarios de la ficha (su contenido lo prueba `FichaLimitada.test.tsx`); aquí no hay ninguno.
+    [`GET /api/mis-alumnos/${ID_LUCIA}/comentarios`]: () => ({
+      estado: 200,
+      cuerpo: { comentarios: [], hayMas: false },
+    }),
     // Spec 014a: la sección «Fotos» de la ficha (su contenido lo prueba `multimedia/Multimedia.test.tsx`); aquí solo hace falta que la API responda.
     [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno({ multimedia: [] }) }),
     ...rutas,
@@ -300,18 +298,19 @@ describe('/panel/mi-horario: Hoy y Semana (criterio 23)', () => {
 });
 
 describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
-  it('muestra arriba los datos médicos destacados, con el teléfono de emergencia como enlace para llamar', async () => {
+  it('muestra arriba alergias, enfermedades y medicamentos, y que en una emergencia avise a recepción, sin teléfonos (041a, criterios 3 y 32)', async () => {
     servidor('ENTRENADOR');
     mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
     const medicos = await screen.findByRole('region', { name: 'Datos médicos' });
     expect(medicos).toHaveTextContent('Alergias');
     expect(medicos).toHaveTextContent('Alergia a la penicilina');
     expect(medicos).toHaveTextContent('Salbutamol');
-    expect(medicos).toHaveTextContent('Tipo de sangre');
-    expect(medicos).toHaveTextContent('O+');
-    expect(within(medicos).getAllByText('Sin datos registrados')).toHaveLength(2); // enfermedades y seguro
-    expect(medicos).toHaveTextContent('Rosa Quispe');
-    expect(within(medicos).getByRole('link', { name: '987 654 321' })).toHaveAttribute('href', 'tel:987654321');
+    expect(within(medicos).getAllByText('Sin datos registrados')).toHaveLength(1); // enfermedades
+    expect(medicos).toHaveTextContent('En una emergencia, avisa a recepción: allí están los teléfonos.');
+    expect(medicos).not.toHaveTextContent('Tipo de sangre');
+    expect(medicos).not.toHaveTextContent('Seguro');
+    expect(medicos).not.toHaveTextContent('Contacto de emergencia');
+    expect(document.querySelector('a[href^="tel:"]')?.closest('main') ?? null).toBeNull();
     // Los datos médicos van antes que el resto de la ficha.
     const secciones = screen
       .getAllByRole('region')
@@ -325,6 +324,7 @@ describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
     const medicos = await screen.findByRole('region', { name: 'Datos médicos' });
     expect(medicos).toHaveTextContent('Sin ficha médica registrada. Avisa a recepción.');
     expect(medicos).not.toHaveTextContent('Sin datos registrados');
+    expect(medicos).toHaveTextContent('En una emergencia, avisa a recepción: allí están los teléfonos.');
   });
 
   it('un dato médico con solo espacios o caracteres invisibles se muestra como «Sin datos registrados»', async () => {
@@ -343,7 +343,7 @@ describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
     expect(medicos).toHaveTextContent('Salbutamol');
   });
 
-  it('muestra el nombre, la edad, el nivel, «Foto pendiente», el apoderado con su teléfono y sus clases', async () => {
+  it('muestra el nombre, la edad, el nivel, «Foto pendiente», solo el nombre del apoderado y sus clases', async () => {
     servidor('ENTRENADOR');
     mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Lucía Fernanda Prado Quispe' })).toBeInTheDocument();
@@ -352,8 +352,9 @@ describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
     expect(datos).toHaveTextContent('Nivel: Intermedio');
     expect(within(datos).getByRole('img', { name: 'Foto pendiente' })).toBeInTheDocument();
     const apoderado = screen.getByRole('region', { name: 'Apoderado' });
-    expect(apoderado).toHaveTextContent('Rosa Quispe Mamani · Madre');
-    expect(within(apoderado).getByRole('link', { name: '912 345 678' })).toHaveAttribute('href', 'tel:912345678');
+    expect(apoderado).toHaveTextContent('Rosa Quispe Mamani');
+    expect(apoderado).not.toHaveTextContent('Madre');
+    expect(within(apoderado).queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Tus clases con este alumno' })).toHaveTextContent(
       'Lunes 18:00 a 19:00 · Intermedio',
     );
@@ -366,7 +367,7 @@ describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
         cuerpo: {
           ...FICHA,
           apoderado: null,
-          alumno: { ...FICHA.alumno, esMenor: false, foto: 'data:image/jpeg;base64,AAAA' },
+          alumno: { ...FICHA.alumno, foto: 'data:image/jpeg;base64,AAAA' },
         },
       }),
     });
@@ -411,10 +412,10 @@ describe('/panel/mis-alumnos/{id}: la ficha (criterio 24)', () => {
     expect(rutaActual()).toBe('/panel/mi-horario');
   });
 
-  it('con un 404 dice «No encontramos a este alumno entre los tuyos.», sin reintentar ni pedir la asistencia', async () => {
+  it('con un 404 dice «No encontramos a este alumno.», sin reintentar ni pedir la asistencia', async () => {
     const api = servidor('ENTRENADOR', { [RUTA_FICHA]: () => error('NO_ENCONTRADO', 404) });
     mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
-    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos a este alumno entre los tuyos.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos a este alumno.');
     expect(screen.queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Datos médicos' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Progreso' })).not.toBeInTheDocument();
@@ -499,7 +500,7 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     expect(screen.getByText('Para corregir un dato del alumno, avisa a recepción.')).toBeInTheDocument();
   });
 
-  it('la ficha no tiene campos de texto: solo el selector de mes, «Volver a mi horario», las dos acciones del progreso (013) y el selector de fotos (014a)', async () => {
+  it('la ficha no tiene campos de texto: solo el selector de mes, «Volver a mi horario», las dos acciones del progreso (013), «Escribir un comentario» (041a) y el selector de fotos (014a)', async () => {
     servidor('ENTRENADOR');
     mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
     await screen.findByRole('list', { name: 'Asistencia de noviembre de 2026' });
@@ -514,6 +515,7 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Cerrar sesión',
       'Recomendar cambio de nivel',
+      'Escribir un comentario',
     ]);
     expect(screen.queryByRole('button', { name: prohibidos })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: prohibidos })).not.toBeInTheDocument();
@@ -530,10 +532,10 @@ describe('Solo lectura en la web del entrenador (criterio 25)', () => {
       '/panel/asistencia-de-mis-clases',
       '/panel/mi-horario',
       '/panel/mi-horario',
+      // Spec 041a, criterio 32: «Alumnos» en el menú; la ficha ya no tiene teléfonos.
+      '/panel/mis-alumnos',
       `/panel/mis-alumnos/${ID_LUCIA}/evaluacion`,
       '/panel/mis-pagos',
-      'tel:912345678',
-      'tel:987654321',
     ]);
     expect(screen.getByText('Para corregir un dato del alumno, avisa a recepción.')).toBeInTheDocument();
   });

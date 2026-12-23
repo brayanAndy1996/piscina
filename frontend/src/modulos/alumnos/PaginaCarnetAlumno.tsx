@@ -11,6 +11,7 @@ import { alcanceDe } from '../../lib/permisos';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { ComentariosParaRecepcion } from '../comentarios/ComentariosParaRecepcion';
 import { ProgresoParaRecepcion } from '../evaluaciones/ProgresoParaRecepcion';
 import { DialogoFoto } from '../foto/DialogoFoto';
 import { SeccionFotos } from '../multimedia/SeccionFotos';
@@ -24,7 +25,7 @@ import { SeccionFicha } from './SeccionFicha';
 
 /**
  * `/panel/alumnos/{id}`: el carnet de un alumno para el personal (HU-13, criterio 19 de 008), con «Descargar PDF» y, para quien puede cobrar
- * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32), «Clases recuperables» (018a, criterio 15; `AGENDAR_RECUPERACION`, con «Habilitar» y «Anular» solo para el administrador), la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29), «Uso de imagen» (014a, criterio 30; `REGISTRAR_INSCRIPCION_Y_COBRO`) y, para el administrador, «Fotos» (014a, criterios 28 y 30). `ADMIN` y `SECRETARIA`.
+ * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32), «Clases recuperables» (018a, criterio 15; `AGENDAR_RECUPERACION`, con «Habilitar» y «Anular» solo para el administrador), la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29), «Comentarios» con «Anular» (041a, criterio 33), «Uso de imagen» (014a, criterio 30; `REGISTRAR_INSCRIPCION_Y_COBRO`) y, para el administrador, «Fotos» (014a, criterios 28 y 30). `ADMIN` y `SECRETARIA`.
  */
 export function PaginaCarnetAlumno() {
   return (
@@ -38,6 +39,7 @@ export function PaginaCarnetAlumno() {
 export const ID_DE_SECCION = [
   'ficha',
   'progreso',
+  'comentarios',
   'mensualidad',
   'uso-de-imagen',
   'fotos',
@@ -199,6 +201,11 @@ function ContenidoCarnetAlumno() {
           {veFicha ? (
             <ConId id="progreso">
               <ProgresoParaRecepcion alumnoId={carnet.alumno.id} />
+            </ConId>
+          ) : null}
+          {veFicha ? (
+            <ConId id="comentarios">
+              <ComentariosParaRecepcion alumnoId={carnet.alumno.id} />
             </ConId>
           ) : null}
           {puedeRegenerar ? (

@@ -372,7 +372,8 @@ describe('criterio 7 (006b): permisos del historial, el detalle y el PDF', () =>
 
       expect(matriz['VER_REPORTES_FINANCIEROS']).toEqual({ ADMIN: 'TODO', SECRETARIA: 'SU_CAJA' });
       // Historia 018a (A2): la matriz suma HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION (de 26 a 28).
-      expect(Object.keys(matriz)).toHaveLength(28);
+      // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
+      expect(Object.keys(matriz)).toHaveLength(29);
     });
   });
 });

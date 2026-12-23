@@ -1,9 +1,16 @@
-import { Controller, Get, Header, Param, Req } from '@nestjs/common';
-import { type AsistenciaDelMes, type FichaDelEntrenador, mesDeAsistenciaSchema } from '@aquagestion/contratos';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Req } from '@nestjs/common';
+import {
+  type AsistenciaDelMes,
+  buscarMisAlumnosSchema,
+  type FichaDelEntrenador,
+  mesDeAsistenciaSchema,
+  type ResultadoDeMisAlumnos,
+} from '@aquagestion/contratos';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { parametroCrudo } from '../../comun/http/parametro-crudo';
 import { ValidarCon } from '../../comun/validacion';
+import { BusquedaDelEntrenadorService } from '../alumnos';
 import { ConsultaDeAsistenciaService } from '../asistencia';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
@@ -15,27 +22,44 @@ import { FichaDelEntrenadorService } from './ficha-del-entrenador.service';
 const consultaDeAsistenciaSchema = z.object({ mes: mesDeAsistenciaSchema.optional() });
 
 /**
- * Los alumnos del entrenador (spec 012, criterios 3 a 8, 14 a 19; HU-20, RN-18, RN-21): la ficha de un alumno suyo (`GET /api/mis-alumnos/{id}`, `VER_FICHA_ALUMNO`, `SUS_ALUMNOS`) y su
- * asistencia del mes en sus clases (`GET /api/mis-alumnos/{id}/asistencias?mes=AAAA-MM`, `VER_REPORTES_ASISTENCIA`, `SUS_CLASES`). El entrenador sale de la sesión. Orden de las
- * comprobaciones (el de 002): sesión → academia activa → cambio obligatorio → permiso → alcance → `mes` (crudo; M o M−1) → alumno del entrenador (404, el mismo de la 008: no existe, es
- * de otra academia, es un cliente o no es suyo). El `{id}` no pasa por pipes: lo valida la lectura. Respuestas con `Cache-Control: no-store` (DT-14). `HEAD` responde 404
- * (`/mis-alumnos` está en `PREFIJOS_SIN_HEAD`).
+ * Los alumnos que puede atender el entrenador (spec 012, criterios 3 a 8, 14 a 19, con la 041a, criterios 2 a 8): el buscador (`POST /api/mis-alumnos/buscar`) y la ficha limitada de
+ * cualquier alumno visible (`GET /api/mis-alumnos/{id}`), de `VER_FICHA_ALUMNO` con `DATOS_LIMITADOS`; y la asistencia del mes en sus clases (`GET …/asistencias?mes=AAAA-MM`,
+ * `VER_REPORTES_ASISTENCIA`, `SUS_CLASES`), que sigue siendo solo de sus alumnos. El entrenador sale de la sesión. Orden de las comprobaciones (el de 002): sesión → academia activa →
+ * cambio obligatorio → permiso → alcance → cuerpo y parámetros → recurso (404, el de la 008). El `{id}` no pasa por pipes: lo valida la lectura. Respuestas con `Cache-Control: no-store`
+ * (DT-14). `HEAD` responde 404 (`/mis-alumnos` está en `PREFIJOS_SIN_HEAD`).
  */
 @Controller('mis-alumnos')
 export class MisAlumnosController {
   private readonly validarConsulta = new ValidarCon(consultaDeAsistenciaSchema);
+  private readonly validarBusqueda = new ValidarCon(buscarMisAlumnosSchema);
 
   constructor(
     private readonly fichas: FichaDelEntrenadorService,
     private readonly asistencia: ConsultaDeAsistenciaService,
+    private readonly busqueda: BusquedaDelEntrenadorService,
   ) {}
+
+  /** `POST /api/mis-alumnos/buscar` (041a, criterios 6 y 7): por nombre, con el texto en el cuerpo. No escribe nada. */
+  @Post('buscar')
+  @HttpCode(200)
+  @Permiso('VER_FICHA_ALUMNO')
+  @Header('Cache-Control', 'no-store')
+  buscar(@SesionActual() sesion: SesionVerificada, @Body() cuerpo: unknown): Promise<ResultadoDeMisAlumnos> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
+    const { texto } = this.validarBusqueda.transform(cuerpo);
+    return this.busqueda.buscar(sesion.usuario.academiaId, sesion.usuario.id, texto);
+  }
 
   @Get(':id')
   @Permiso('VER_FICHA_ALUMNO')
   @Header('Cache-Control', 'no-store')
-  ficha(@SesionActual() sesion: SesionVerificada, @Param('id') id: string): Promise<FichaDelEntrenador> {
+  ficha(
+    @SesionActual() sesion: SesionVerificada,
+    @Param('id') id: string,
+    @Req() solicitud: Request,
+  ): Promise<FichaDelEntrenador> {
     exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
-    return this.fichas.leer(sesion.usuario.academiaId, sesion.usuario.id, id);
+    return this.fichas.leer(sesion, id, solicitud.ip ?? null);
   }
 
   @Get(':id/asistencias')

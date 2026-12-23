@@ -2036,6 +2036,8 @@ const PANTALLAS_DE_LA_021C: readonly PantallaDe021c[] = [
     ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}/evaluacion`,
   },
   { nombre: 'entrenador: mis pagos', roles: ['ENTRENADOR'], ruta: () => '/panel/mis-pagos' },
+  // Spec 041a, criterio 32: el buscador y «Mis propuestas».
+  { nombre: 'entrenador: alumnos', roles: ['ENTRENADOR'], ruta: () => '/panel/mis-alumnos' },
   {
     nombre: 'entrenador: «Recomendar cambio de nivel» abierto',
     roles: ['ENTRENADOR'],
@@ -3359,7 +3361,11 @@ test.describe('021e: administración, configuración, selector de archivo y tick
       preparar: async (page) => abrirElFormularioDeCierre(page),
     },
     { nombre: 'detalle del cierre', roles: ['ADMIN'], ruta: RUTA_DEL_CIERRE },
-    { nombre: 'cambios de nivel', roles: ['ADMIN', 'SECRETARIA'], ruta: () => '/panel/cambios-de-nivel' },
+    {
+      nombre: 'aprobaciones con un cambio de nivel',
+      roles: ['ADMIN', 'SECRETARIA'],
+      ruta: () => '/panel/aprobaciones',
+    },
     { nombre: 'pagos a entrenadores', roles: ['ADMIN'], ruta: () => '/panel/pagos-entrenadores' },
   ];
 
@@ -3424,7 +3430,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     },
     {
       nombre: 'rechazar el cambio de nivel',
-      ruta: () => '/panel/cambios-de-nivel',
+      ruta: () => '/panel/aprobaciones',
       abrir: (p) => abrirConElBoton(/^Rechazar el cambio de nivel de /)(p),
     },
     {
@@ -3682,7 +3688,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
 
   test('«label-content-name-mismatch» se aplica en clases, cierres y cambios de nivel (axe no es vacío)', async () => {
     const page = await paginaDe021e('ADMIN');
-    for (const ruta of ['/panel/clases', '/panel/cierres', '/panel/cambios-de-nivel']) {
+    for (const ruta of ['/panel/clases', '/panel/cierres', '/panel/aprobaciones']) {
       await abrirPantalla(page, ruta, 360);
       const resultado = await resultadoDeAxe(page, 'main');
       const aplicada = [...resultado.passes, ...resultado.violations, ...resultado.incomplete].some(
@@ -3699,7 +3705,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
 
   test('ADMIN a 1280 px: con movimiento reducido, «Pendiente» de los cambios de nivel está quieto y las tarjetas están en su estado final', async () => {
     const page = await paginaDe021e('ADMIN');
-    await abrirPantalla(page, '/panel/cambios-de-nivel', 1280);
+    await abrirPantalla(page, '/panel/aprobaciones', 1280);
     await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible();
     await dibujoEstable(page);
     await expect.poll(() => animacionesEnCurso(page)).toEqual([]);
@@ -3712,7 +3718,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   });
 
   test('control: sin movimiento reducido los cambios de nivel y los usuarios sí tienen animaciones (la comprobación anterior no es vacía)', async () => {
-    for (const ruta of ['/panel/cambios-de-nivel', '/panel/usuarios']) {
+    for (const ruta of ['/panel/aprobaciones', '/panel/usuarios']) {
       const page = await paginaDe021e('ADMIN', false);
       await page.setViewportSize({ width: 1280, height: ALTO });
       await page.goto(ruta);

@@ -122,6 +122,8 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_RECUPERACIONES]: () => ({ estado: 200, cuerpo: { hoy: '2026-11-26', recuperaciones: [] } }),
     // Spec 014a: la sección «Mis fotos» del panel (su contenido lo prueba `multimedia/Multimedia.test.tsx`); aquí solo hace falta que la API responda.
     [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }),
+    // Spec 041a: «Comentarios de los entrenadores» (su contenido lo prueba `comentarios/Comentarios.test.tsx`); aquí no hay ninguno.
+    'GET /api/mi-panel/comentarios': () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
     ...rutas,
   });
 }
@@ -461,6 +463,8 @@ describe('/panel del alumno: quién lo ve', () => {
       '/api/mi-panel/cierres',
       // Spec 018a: «Clases recuperables» pide las de la sesión, sin ningún id.
       '/api/mi-panel/clases-recuperables',
+      // Spec 041a: «Comentarios de los entrenadores», sin ningún id.
+      '/api/mi-panel/comentarios',
       // Spec 014a: «Mis fotos» pide la galería de la sesión, sin ningún id.
       '/api/mi-panel/multimedia',
       '/api/mi-panel/progreso',

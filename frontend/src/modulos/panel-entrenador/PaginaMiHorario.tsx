@@ -28,12 +28,12 @@ const VISTAS: readonly { vista: Vista; texto: string }[] = [
 
 /**
  * `/panel/mi-horario`: las clases del entrenador, con «Hoy» (por defecto) y «Semana», y la lista de alumnos de cada clase (spec 012, criterio 23;
- * HU-18). Solo para quien tiene `VER_FICHA_ALUMNO` con alcance `SUS_ALUMNOS`. Solo lectura. El día, el mes y la semana salen de la API (`hoy`,
+ * HU-18). Solo para quien tiene `VER_FICHA_ALUMNO` con alcance `DATOS_LIMITADOS` (el entrenador). Solo lectura. El día, el mes y la semana salen de la API (`hoy`,
  * `diaSemanaHoy`, `mes`): la página no usa el reloj del navegador. Las listas de las clases de hoy muestran quién llegó (025b, criterio 38; P16).
  */
 export function PaginaMiHorario() {
   return (
-    <RequierePermiso permiso="VER_FICHA_ALUMNO" alcance="SUS_ALUMNOS">
+    <RequierePermiso permiso="VER_FICHA_ALUMNO" alcance="DATOS_LIMITADOS">
       <ContenidoMiHorario />
     </RequierePermiso>
   );

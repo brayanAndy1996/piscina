@@ -76,7 +76,8 @@ describe('permisos del ajuste y reapertura eliminada (criterio 7)', () => {
     expect(matriz['AJUSTAR_CAJA']).toEqual({ ADMIN: 'TODO' });
     expect(Object.keys(matriz)).not.toContain('REABRIR_CAJA');
     expect(matriz['ABRIR_CERRAR_CAJA']).toEqual({ ADMIN: 'TODO', SECRETARIA: 'TODO' });
-    expect(Object.keys(matriz)).toHaveLength(28);
+    // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
+    expect(Object.keys(matriz)).toHaveLength(29);
   });
 
   it('criterio 7: el ADMIN registra un ajuste (201) y deja su auditoría', async () => {

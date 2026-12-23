@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 3 y 4; D-43, punto 16, y Ley 29733): claves exactas nuevas (sin `esMenor`; ficha médica con alergias, enfermedades y medicamentos; apoderado solo con el nombre). El tipo de sangre, el seguro, el contacto de emergencia, el parentesco y los teléfonos, que antes se exigían, ahora están prohibidos).
 import { edadEnFecha } from '@aquagestion/contratos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -7,10 +8,9 @@ import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carne
 import {
   CLAVES_DE_LA_CLASE_DE_LA_FICHA,
   CLAVES_DE_LA_FICHA_DEL_ENTRENADOR,
-  CLAVES_DE_LA_FICHA_MEDICA,
+  CLAVES_DE_LA_FICHA_MEDICA_DEL_ENTRENADOR,
   CLAVES_DEL_ALUMNO_DE_LA_FICHA,
   CLAVES_DEL_APODERADO_DEL_ENTRENADOR,
-  CLAVES_DEL_CONTACTO_DE_EMERGENCIA,
   crearAlumnoDe012,
   crearAlumnoSinFicha,
   type EscenarioDelEntrenador,
@@ -29,7 +29,7 @@ import { clavesDe, pedirCrudo, sembrarDatosSensibles } from '../../utilidades/es
 
 // Criterio 14 (crítico, HU-20, RN-21, DR-1): `GET /api/mis-alumnos/{id}` responde 200 con `fichaDelEntrenadorSchema` (estricto): `hoy`, `mesesDeAsistencia` (`[M, M−1]`), `alumno` (`id`, `nombres`, `apellidos`, `edad`, `esMenor`, `nivel`, `foto`), `fichaMedica` (`tipoSangre`, `alergias`, `enfermedades`, `medicamentos`, `seguro`, `contactoEmergencia` con `nombre` y `telefono`; o `null` si no tiene), `apoderado` (`nombres`, `apellidos`,
 // `parentesco`, `telefono`; o `null`) y `clases` (las clases del entrenador que el alumno tiene en su matrícula de M: `id`, `nivel`, `diaSemana`, `horaInicio`, `horaFin`, ordenadas por día y hora). Prueba de las claves exactas para un adulto sin apoderado y para un menor con apoderado y ficha completa.
-// Criterio 15 (crítico, RNF-05, Ley 29733, DR-1): no aparecen el DNI, la fecha de nacimiento, el teléfono, el correo, la dirección ni el grado del alumno; ni el DNI ni el correo del apoderado; ni consentimientos, `qr_token` o contenido del QR, `foto_clave`, código o token de seguimiento, plan, montos, pagos, método o número de operación, ajuste de monto o su motivo, motivo de un registro posterior, quién registró una asistencia, ni las clases del
+// Criterio 15 (crítico, RNF-05, Ley 29733, DR-1): no aparecen el DNI, la fecha de nacimiento, el teléfono, el correo, la dirección ni el grado del alumno; ni el DNI, el correo, el teléfono o el parentesco del apoderado; ni el tipo de sangre, el seguro o el contacto de emergencia; ni consentimientos, `qr_token` o contenido del QR, `foto_clave`, código o token de seguimiento, plan, montos, pagos, método o número de operación, ajuste de monto o su motivo, motivo de un registro posterior, quién registró una asistencia, ni las clases del
 // alumno con otros entrenadores.
 // Lecturas estrictas elegidas: las claves se comprueban a toda profundidad (`clavesDe`): las de la ficha, las del alumno, las de la ficha médica, las del contacto de emergencia, las del apoderado y las de la clase, y nada más; el adulto tiene dos clases (c1 de E1 y c2 de E2) y su ficha trae solo c1; el menor tiene c1, c1b (de E1) y c2 (de E2) y su ficha trae c1 y c1b en ese orden (lunes y miércoles); la ficha médica y el apoderado que DR-1 le da a E1 sí
 // salen (alergias, enfermedades, medicamentos, seguro, contacto, nombre, apellidos, parentesco y teléfono del apoderado); `foto` es `null` porque el almacén de la prueba no tiene la foto de la clave sembrada (el criterio 17, la foto con datos, no es de ruta crítica y lo prueba quien implementa); `mesesDeAsistencia` es `[2026-11, 2026-10]` con el reloj en el 15/11/2026; un alumno sin ficha médica trae `fichaMedica: null`.
@@ -80,7 +80,7 @@ describe('la ficha del alumno para su entrenador (criterios 14 y 15)', () => {
       { academiaId: esc.e.A.id },
     );
     sensibles = await sembrarDatosSensibles(esc, menor, { n: DATOS, conApoderado: true });
-    sensibles.textos.push('2013-08-17', 'SECUNDARIA_4');
+    sensibles.textos.push('2013-08-17', 'SECUNDARIA_4', 'O_NEGATIVO', 'MADRE');
   }, 120_000);
   afterAll(async () => {
     await ctx?.cerrarTodo();
@@ -96,10 +96,7 @@ describe('la ficha del alumno para su entrenador (criterios 14 y 15)', () => {
       expect(Object.keys(ficha).sort()).toEqual(CLAVES_DE_LA_FICHA_DEL_ENTRENADOR);
       expect(Object.keys(ficha.alumno).sort()).toEqual(CLAVES_DEL_ALUMNO_DE_LA_FICHA);
       expect(ficha.fichaMedica, 'tiene ficha médica (la de la inscripción)').not.toBeNull();
-      expect(Object.keys(ficha.fichaMedica ?? {}).sort()).toEqual(CLAVES_DE_LA_FICHA_MEDICA);
-      expect(Object.keys(ficha.fichaMedica?.contactoEmergencia ?? {}).sort()).toEqual(
-        CLAVES_DEL_CONTACTO_DE_EMERGENCIA,
-      );
+      expect(Object.keys(ficha.fichaMedica ?? {}).sort()).toEqual(CLAVES_DE_LA_FICHA_MEDICA_DEL_ENTRENADOR);
       expect(ficha.apoderado).toBeNull();
       expect(ficha.clases).toHaveLength(1);
       expect(Object.keys(ficha.clases[0] ?? {}).sort()).toEqual(CLAVES_DE_LA_CLASE_DE_LA_FICHA);
@@ -110,7 +107,6 @@ describe('la ficha del alumno para su entrenador (criterios 14 y 15)', () => {
         nombres: 'Bruno',
         apellidos: 'AdultoZq',
         edad: edadEnFecha('1990-06-15', HOY_012),
-        esMenor: false,
         nivel: 'AVANZADO',
         foto: null,
       });
@@ -121,8 +117,7 @@ describe('la ficha del alumno para su entrenador (criterios 14 y 15)', () => {
         ordenar([
           ...CLAVES_DE_LA_FICHA_DEL_ENTRENADOR,
           ...CLAVES_DEL_ALUMNO_DE_LA_FICHA,
-          ...CLAVES_DE_LA_FICHA_MEDICA,
-          ...CLAVES_DEL_CONTACTO_DE_EMERGENCIA,
+          ...CLAVES_DE_LA_FICHA_MEDICA_DEL_ENTRENADOR,
           ...CLAVES_DE_LA_CLASE_DE_LA_FICHA,
         ]),
       );
@@ -136,39 +131,30 @@ describe('la ficha del alumno para su entrenador (criterios 14 y 15)', () => {
   });
 
   describe('un menor con apoderado y ficha completa (criterio 14)', () => {
-    it('200 con las claves exactas, el apoderado recortado, la ficha médica completa, la foto en null y solo las clases de E1 ordenadas por día', async () => {
+    it('200 con las claves exactas, del apoderado solo el nombre, de la ficha médica solo tres datos, la foto en null y solo las clases de E1 ordenadas por día', async () => {
       const respuesta = await pedir(menor.alumnoId);
 
       const ficha = fichaDelEntrenadorDe(respuesta);
       expect(Object.keys(ficha).sort()).toEqual(CLAVES_DE_LA_FICHA_DEL_ENTRENADOR);
       expect(Object.keys(ficha.alumno).sort()).toEqual(CLAVES_DEL_ALUMNO_DE_LA_FICHA);
-      expect(Object.keys(ficha.fichaMedica ?? {}).sort()).toEqual(CLAVES_DE_LA_FICHA_MEDICA);
+      expect(Object.keys(ficha.fichaMedica ?? {}).sort()).toEqual(CLAVES_DE_LA_FICHA_MEDICA_DEL_ENTRENADOR);
       expect(Object.keys(ficha.apoderado ?? {}).sort()).toEqual(CLAVES_DEL_APODERADO_DEL_ENTRENADOR);
       expect(ficha.alumno).toEqual({
         id: menor.alumnoId,
         nombres: 'Ana',
         apellidos: 'MenorZq',
         edad: edadEnFecha('2013-08-17', HOY_012),
-        esMenor: true,
         nivel: 'AVANZADO',
         foto: null,
       });
       expect(ficha.fichaMedica).toEqual({
-        tipoSangre: 'O_NEGATIVO',
         alergias: `ALERGIA-UNICA-${DATOS}`,
         enfermedades: `ENFERMEDAD-UNICA-${DATOS}`,
         medicamentos: `MEDICAMENTO-UNICO-${DATOS}`,
-        seguro: `SEGURO-UNICO-${DATOS}`,
-        contactoEmergencia: {
-          nombre: `CONTACTO-EMERGENCIA-UNICO-${DATOS}`,
-          telefono: `TEL-EMERGENCIA-UNICO-${DATOS}`,
-        },
       });
       expect(ficha.apoderado).toEqual({
         nombres: `ApodNombre${DATOS}Zq`,
         apellidos: `ApodApellido${DATOS}Zq`,
-        parentesco: 'MADRE',
-        telefono: `TEL-APODERADO-UNICO-${DATOS}`,
       });
       expect(
         ficha.clases.map((clase) => clase.id),
@@ -183,8 +169,7 @@ describe('la ficha del alumno para su entrenador (criterios 14 y 15)', () => {
         ordenar([
           ...CLAVES_DE_LA_FICHA_DEL_ENTRENADOR,
           ...CLAVES_DEL_ALUMNO_DE_LA_FICHA,
-          ...CLAVES_DE_LA_FICHA_MEDICA,
-          ...CLAVES_DEL_CONTACTO_DE_EMERGENCIA,
+          ...CLAVES_DE_LA_FICHA_MEDICA_DEL_ENTRENADOR,
           ...CLAVES_DEL_APODERADO_DEL_ENTRENADOR,
           ...CLAVES_DE_LA_CLASE_DE_LA_FICHA,
         ]),
@@ -201,7 +186,7 @@ describe('la ficha del alumno para su entrenador (criterios 14 y 15)', () => {
   });
 
   describe('lo que no lleva la ficha (criterio 15)', () => {
-    it('ni el DNI, la fecha de nacimiento, el teléfono, el correo, la dirección ni el grado del alumno; ni el DNI ni el correo del apoderado; ni consentimientos, QR, foto_clave, seguimiento, plan, montos, pagos, número de operación, ajuste o su motivo, motivo de un registro posterior o quién lo registró', async () => {
+    it('ni el DNI, la fecha de nacimiento, el teléfono, el correo, la dirección ni el grado del alumno; ni el DNI, el correo, el teléfono o el parentesco del apoderado; ni el tipo de sangre, el seguro o el contacto de emergencia; ni consentimientos, QR, foto_clave, seguimiento, plan, montos, pagos, número de operación, ajuste o su motivo, motivo de un registro posterior o quién lo registró', async () => {
       const respuesta = await pedir(menor.alumnoId);
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
@@ -221,18 +206,15 @@ describe('la ficha del alumno para su entrenador (criterios 14 y 15)', () => {
       );
     });
 
-    it('lo que sí lleva (la ficha médica y el apoderado de DR-1) está en el cuerpo: la prueba de lo que no lleva no pasa por un cuerpo vacío', async () => {
+    it('lo que sí lleva (los tres datos médicos y el nombre del apoderado) está en el cuerpo: la prueba de lo que no lleva no pasa por un cuerpo vacío', async () => {
       const respuesta = await pedir(menor.alumnoId);
 
       for (const texto of [
         `ALERGIA-UNICA-${DATOS}`,
         `ENFERMEDAD-UNICA-${DATOS}`,
         `MEDICAMENTO-UNICO-${DATOS}`,
-        `SEGURO-UNICO-${DATOS}`,
-        `CONTACTO-EMERGENCIA-UNICO-${DATOS}`,
-        `TEL-EMERGENCIA-UNICO-${DATOS}`,
         `ApodNombre${DATOS}Zq`,
-        `TEL-APODERADO-UNICO-${DATOS}`,
+        `ApodApellido${DATOS}Zq`,
       ]) {
         expect(respuesta.texto, `debe aparecer «${texto}»`).toContain(texto);
       }

@@ -196,6 +196,7 @@ describe('la matriz de permisos no suma filas (criterio 23)', () => {
       expect(puede(rol, 'CONFIGURAR_PLANES_HORARIOS_AFORO'), rol).toBe(false);
     }
     expect(PERMISOS.filter((permiso) => /APERTURA|ANTICIPAD/.test(permiso))).toEqual([]);
-    expect(PERMISOS).toHaveLength(28);
+    // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
+    expect(PERMISOS).toHaveLength(29);
   });
 });

@@ -417,7 +417,8 @@ describe('criterio 7: permisos de las rutas de la caja', () => {
       expect(Object.keys(matriz)).not.toContain('REABRIR_CAJA');
       expect(matriz['ABRIR_CERRAR_CAJA']).toEqual({ ADMIN: 'TODO', SECRETARIA: 'TODO' });
       // Historia 018a (A2): la matriz suma HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION (de 26 a 28).
-      expect(Object.keys(matriz)).toHaveLength(28);
+      // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
+      expect(Object.keys(matriz)).toHaveLength(29);
     });
   });
 });

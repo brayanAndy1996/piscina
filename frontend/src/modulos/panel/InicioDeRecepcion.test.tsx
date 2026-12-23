@@ -817,7 +817,7 @@ describe('sin acciones y sin choques de nombres (criterio 59)', () => {
       /Alumnos y carnets/,
       /Clases particulares/,
       /Nueva inscripción/,
-      /Cambios de nivel/,
+      /Aprobaciones/,
       /Días de cierre/,
       /Pagos a entrenadores/,
       /Restablecer contraseña/,

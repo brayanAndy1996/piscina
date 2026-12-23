@@ -68,7 +68,7 @@
 
       <h2>Gestión académica</h2>
       <ul>
-        <li><a href="#evaluaciones">Evaluaciones y nivel</a></li>
+        <li><a href="#evaluaciones">Evaluaciones, nivel y aprobaciones</a></li>
         <li><a href="#entrenador">Panel del entrenador</a></li>
         <li><a href="#multimedia">Multimedia</a></li>
         <li><a href="#clases-particulares">Clases particulares</a></li>
@@ -1204,10 +1204,13 @@ npm ci</code></pre>
     <tr><td>Agendar una recuperación (<a href="#recuperables">Clases recuperables</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Habilitar clases recuperables</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Días de cierre (<a href="#dias-cierre">Días de cierre</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Ver la ficha de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo sus alumnos)</td><td class="no">—</td></tr>
+    <tr><td>Ver la ficha de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (cualquier alumno; con datos limitados)</td><td class="no">—</td></tr>
     <tr><td>Corregir los datos de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver el carnet (<a href="#carnet">Carnet</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="no">—</td><td class="si">✔ (solo el propio)</td></tr>
-    <tr><td>Evaluar el rendimiento (<a href="#evaluaciones">Evaluaciones</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo sus alumnos)</td><td class="no">—</td></tr>
+    <tr><td>Evaluar el rendimiento (<a href="#evaluaciones">Evaluaciones</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (cualquier alumno; queda pendiente hasta que recepción lo apruebe)</td><td class="no">—</td></tr>
+    <tr><td>Escribir comentarios sobre un alumno (<a href="#entrenador">Panel del entrenador</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (cualquier alumno; queda pendiente)</td><td class="no">—</td></tr>
+    <tr><td>Aprobar o rechazar evaluaciones, comentarios y cambios de nivel (<a href="#aprobaciones">Aprobaciones</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Anular un comentario confirmado (<a href="#anular-comentario">Aprobaciones</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Subir fotos y videos (<a href="#multimedia">Multimedia</a>)</td><td class="si">✔</td><td class="no">—</td><td class="si">✔ (solo sus alumnos)</td><td class="no">—</td></tr>
     <tr><td>Ver fotos y videos</td><td class="si">✔ (todos)</td><td class="no">—</td><td class="si">✔ (solo los que subió)</td><td class="si">✔ (solo los propios)</td></tr>
     <tr><td>Ver reportes de asistencia (<a href="#mi-panel">Mi panel</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo sus clases)</td><td class="si">✔ (solo la propia)</td></tr>
@@ -1278,16 +1281,17 @@ npm ci</code></pre>
     <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
     <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, buscar una solicitud por código, DNI o nombre, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
-    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar (también por clase), ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha, donde el administrador y la secretaria corrigen sus datos.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
+    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar (también por clase), ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha, donde el administrador y la secretaria corrigen sus datos, ven los comentarios de los entrenadores y pueden anular uno.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
     <tr><td>Clases particulares</td><td>El administrador programa, autoriza, reprograma y cancela; recepción cobra las autorizadas.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#clases-particulares">Clases particulares</a></td></tr>
     <tr><td>Días de cierre</td><td>Registrar feriados y cierres por mantenimiento, ver qué clases y alumnos afectan y anularlos antes de que empiecen.</td><td><span class="rol admin">Administrador</span></td><td><a href="#dias-cierre">Días de cierre</a></td></tr>
-    <tr><td>Cambios de nivel</td><td>Revisar las recomendaciones de los entrenadores para subir o bajar de nivel a un alumno: aprobarlas o rechazarlas con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#evaluaciones">Evaluaciones</a></td></tr>
+    <tr><td>Aprobaciones</td><td>Revisar lo que envían los entrenadores para aprobarlo o rechazarlo con un motivo: cambios de nivel, evaluaciones del mes y comentarios. Lo que apruebas es lo que ve la familia.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#aprobaciones">Aprobaciones</a></td></tr>
     <tr><td>Asistencia</td><td>Registrar la asistencia escaneando el QR del carnet con la lectora o la cámara, o buscando al alumno.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#asistencia">Asistencia</a></td></tr>
     <tr><td>Mi carnet</td><td>Mostrar tu carnet con el QR para entrar a la piscina y descargarlo en PDF.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mi asistencia</td><td>Ver tu asistencia del mes en el calendario.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a></td></tr>
     <tr><td>Mi nivel</td><td>Ver tu nivel y tu progreso.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a></td></tr>
     <tr><td>Mi horario</td><td>Ver tus clases de hoy y de la semana, los alumnos de cada una y sus avisos médicos.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#entrenador">Panel del entrenador</a></td></tr>
+    <tr><td>Alumnos</td><td>Buscar a cualquier alumno de la academia por nombre y abrir su ficha, con los datos que necesitas para cuidarlo. También ves «Mis propuestas»: lo que enviaste y sigue pendiente, o lo que se rechazó en los últimos 30 días.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#entrenador">Panel del entrenador</a></td></tr>
     <tr><td>Nueva inscripción</td><td>Abrir el formulario público para inscribir a un cliente en recepción, sin los límites por conexión. Se abre en otra pestaña.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#inscripcion">Inscripción en línea</a></td></tr>
     <tr><td>Caja</td><td>Abrir su caja, registrar egresos y cerrarla contando el efectivo. El administrador registra ajustes y cierra la caja de otra persona.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#caja">Caja</a></td></tr>
     <tr><td>Pagos a entrenadores</td><td>Registrar pagos en efectivo a los entrenadores (desde la caja o por fuera) y anular los hechos por error.</td><td><span class="rol admin">Administrador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
@@ -1307,9 +1311,9 @@ npm ci</code></pre>
   <h3>Qué opciones ves según el rol</h3>
   <ul>
     <li><span class="rol admin">Administrador</span>: todas las opciones, salvo las personales: «Mi carnet», «Mi asistencia», «Mi nivel», «Mi horario» y «Mis pagos».</li>
-    <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Cambios de nivel, Asistencia, Nueva inscripción, Caja, Historial de caja, Cajas del día, Reportes (solo su caja en el dinero, y toda la academia en asistencia y mensualidades; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados) y Restablecer contraseña.</li>
-    <li><span class="rol entrenador">Entrenador</span>: Mi horario, Mis pagos y Asistencia de mis clases.</li>
-    <li><span class="rol alumno">Alumno / apoderado</span>: Mi carnet, Mi asistencia y Mi nivel. En el inicio, además, su panel de consulta (datos, mensualidad, clases recuperables, progreso, fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>).</li>
+    <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Aprobaciones, Asistencia, Nueva inscripción, Caja, Historial de caja, Cajas del día, Reportes (solo su caja en el dinero, y toda la academia en asistencia y mensualidades; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados) y Restablecer contraseña.</li>
+    <li><span class="rol entrenador">Entrenador</span>: Mi horario, Alumnos, Mis pagos y Asistencia de mis clases.</li>
+    <li><span class="rol alumno">Alumno / apoderado</span>: Mi carnet, Mi asistencia y Mi nivel. En el inicio, además, su panel de consulta (datos, mensualidad, clases recuperables, progreso (con los comentarios de los entrenadores ya confirmados), fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>).</li>
   </ul>
 
   <h3>Preguntas frecuentes</h3>
@@ -3665,6 +3669,7 @@ npm ci</code></pre>
       <tr><td>Carnet</td><td>Foto, nombre, DNI, nivel, estado, plan, horario, vigencia y QR. Ver <a href="#carnet">Carnet digital</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Ficha</td><td>Datos médicos, datos personales y apoderado. El administrador y la secretaria los corrigen con <kbd>Editar datos</kbd> (ver <a href="#corregir-datos">Corregir los datos de un alumno</a>).</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Progreso</td><td>Nivel y evaluaciones. Ver <a href="#evaluaciones">Evaluaciones</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Comentarios</td><td>Los comentarios de los entrenadores que ya confirmó recepción. El administrador y la secretaria pueden anular uno con un motivo (ver <a href="#anular-comentario">Anular un comentario</a>).</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Uso de imagen</td><td>Autorización para usar fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Fotos</td><td>Galería de fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="no">—</td></tr>
       <tr><td>Mensualidad</td><td>Su mensualidad y el botón para renovar. Ver <a href="#mensualidades">Mensualidades</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
@@ -3763,11 +3768,11 @@ npm ci</code></pre>
       <tr><th>Rol</th><th>Ve la ficha de…</th><th>Desde dónde</th></tr>
       <tr><td><span class="rol admin">Administrador</span></td><td>Todos los alumnos de la academia</td><td><span class="ruta">Menú → Alumnos y carnets</span></td></tr>
       <tr><td><span class="rol secretaria">Secretaria</span></td><td>Todos los alumnos de la academia</td><td><span class="ruta">Menú → Alumnos y carnets</span></td></tr>
-      <tr><td><span class="rol entrenador">Entrenador</span></td><td>Solo los alumnos de sus clases, en solo lectura</td><td><span class="ruta">Menú → Mi horario</span>. Ver <a href="#entrenador">Panel del entrenador</a></td></tr>
+      <tr><td><span class="rol entrenador">Entrenador</span></td><td>Cualquier alumno de la academia, con datos limitados (sin DNI, teléfonos, tipo de sangre, seguro ni contacto de emergencia). Sus clases y su asistencia aparecen solo si el alumno es de sus clases.</td><td><span class="ruta">Menú → Alumnos</span> o <span class="ruta">Menú → Mi horario</span>. Ver <a href="#entrenador">Panel del entrenador</a></td></tr>
       <tr><td><span class="rol alumno">Alumno o apoderado</span></td><td>No ve la ficha: ve su propio <a href="#mi-panel">panel</a></td><td><span class="ruta">Panel</span></td></tr>
     </table>
   </div>
-  <div class="regla"><p>Un entrenador que intenta abrir a un alumno que no es suyo recibe «No encontramos a este alumno entre los tuyos.». Es a propósito: cada entrenador solo conoce los datos de las personas que atiende.</p></div>
+  <div class="regla"><p>Un entrenador no ve a quien todavía no pagó (es cliente), a un alumno inactivo ni a alguien de otra academia: a esos recibe «No encontramos a este alumno.». Es a propósito: el entrenador ve de un alumno solo lo que necesita para cuidarlo en la piscina.</p></div>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «No hay alumnos que coincidan con la búsqueda y los filtros.»?</summary><div><p>Ningún alumno cumple todo lo que pediste. Quita un filtro con <kbd>Quitar filtros</kbd> o la búsqueda con <kbd>Quitar búsqueda</kbd>. Si buscas a alguien que acaba de inscribirse y no aparece, todavía es cliente: sale en la lista cuando su primer pago está confirmado (ver <a href="#pagos">Verificación de pagos</a>).</p></div></details>
@@ -4145,7 +4150,7 @@ npm ci</code></pre>
   <div class="regla"><p>Eres «Puntual» si marcaste hasta 10 minutos después de la hora de inicio de tu clase (la academia puede cambiar ese margen). Después de eso eres «Tarde». Si no marcaste mientras duró la clase, queda como «Falta».</p></div>
 
   <h3>Ver tu nivel</h3>
-  <p>En <kbd>Mi progreso</kbd> ves «Nivel: Básico» (o Intermedio, Avanzado), tu nivel en cada estilo (Crol, Espalda, Pecho y Mariposa; «Sin evaluar» si aún no te evaluaron) y, bajo <kbd>Evaluaciones por mes</kbd>, lo que registró tu entrenador. Si aún no hay evaluaciones, dice «Tu entrenador todavía no registró evaluaciones.»</p>
+  <p>En <kbd>Mi progreso</kbd> ves «Nivel: Básico» (o Intermedio, Avanzado), tu nivel en cada estilo (Crol, Espalda, Pecho y Mariposa; «Sin evaluar» si aún no te evaluaron) y, bajo <kbd>Evaluaciones por mes</kbd>, lo que registró tu entrenador. Si aún no hay evaluaciones, dice «Tu entrenador todavía no registró evaluaciones.». Si hay comentarios de los entrenadores que ya confirmó recepción, aparecen en <kbd>Comentarios de los entrenadores</kbd>, con el texto, el nombre del entrenador y la fecha. Lo que todavía no se confirma no aparece: ni las evaluaciones nuevas, ni las recomendaciones, ni los comentarios pendientes.</p>
 
   <h3>Qué no puedes hacer desde tu panel</h3>
   <p>Tu panel es solo de lectura. No puedes cambiar tu horario, tu nivel, tus datos ni marcar asistencia. La pantalla lo recuerda al final: «Para corregir tus datos o cambiar tu horario, acércate a recepción.».</p>
@@ -4179,27 +4184,27 @@ npm ci</code></pre>
 </section>
 
 <section class="modulo" id="evaluaciones">
-  <h2><span class="icono">📈</span> Evaluaciones y nivel</h2>
-  <p class="resumen">Aquí el entrenador evalúa cada mes cómo nada un alumno (nivel por estilo y tiempos) y puede recomendar que suba o baje de nivel. Recepción aprueba o rechaza esa recomendación en el panel de cambios de nivel.</p>
+  <h2><span class="icono">📈</span> Evaluaciones, nivel y aprobaciones</h2>
+  <p class="resumen">Aquí el entrenador evalúa cada mes cómo nada cualquier alumno de la academia (nivel por estilo y tiempos) y puede recomendar que suba o baje de nivel. Todo lo que envía queda pendiente hasta que recepción lo aprueba o lo rechaza en <kbd>Aprobaciones</kbd>; la familia no lo ve antes.</p>
   <div class="para-quien"><span>Quién lo usa:</span>
-    <span class="rol entrenador">Entrenador (evalúa y recomienda, solo a sus alumnos)</span>
+    <span class="rol entrenador">Entrenador (evalúa y recomienda a cualquier alumno; queda pendiente)</span>
     <span class="rol admin">Administrador (aprueba o rechaza)</span>
     <span class="rol secretaria">Secretaria (aprueba o rechaza)</span>
     <span class="rol alumno">Alumno o apoderado (solo mira su progreso)</span>
   </div>
 
-  <div class="regla"><p>Solo el <strong>entrenador</strong> puede guardar evaluaciones, y solo de los alumnos que están en sus clases. El administrador y la secretaria las consultan, pero no las escriben.</p></div>
+  <div class="regla"><p>Solo el <strong>entrenador</strong> envía evaluaciones, de cualquier alumno de la academia, y quedan pendientes hasta que recepción las apruebe. El administrador y la secretaria las consultan y las aprueban o las rechazan, pero no las escriben.</p></div>
 
   <h3>Evaluar a un alumno en el mes</h3>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Menú → Mi horario</span> y abre una de tus clases.</li>
+    <li>Entra a <span class="ruta">Menú → Alumnos</span> y busca al alumno por su nombre, o entra a <span class="ruta">Menú → Mi horario</span> y abre una de tus clases.</li>
     <li>Haz clic en el nombre del alumno para abrir su ficha (<span class="ruta">/panel/mis-alumnos/…</span>).</li>
     <li>En la sección <strong>Progreso</strong>, haz clic en <kbd>Evaluar</kbd> seguido del mes en curso (por ejemplo «Evaluar diciembre de 2026»).
       <p>Si ya evaluaste ese mes, el botón dice <kbd>Corregir la evaluación de …</kbd>.</p></li>
     <li>En <strong>Nivel de cada estilo</strong>, elige para cada campo: <em>Crol</em>, <em>Espalda</em>, <em>Pecho</em>, <em>Mariposa</em>, <em>Resistencia</em> y <em>Respiración</em> una opción: «Básico», «Intermedio», «Avanzado» o «Sin evaluar».</li>
     <li>En <strong>Tiempos</strong>, escribe si quieres el <em>Tiempo en 25 m</em> y el <em>Tiempo en 50 m</em>. Se escriben así: <code>18,45</code> (segundos y centésimas) o <code>1:05,30</code> (con minutos). Si no tomaste el tiempo, déjalo vacío.</li>
     <li>En <em>Observaciones</em> escribe un comentario si quieres (hasta 1 000 caracteres).</li>
-    <li>Haz clic en <kbd>Guardar</kbd>. Verás «Se guardó la evaluación de …».</li>
+    <li>Haz clic en <kbd>Guardar</kbd>. Verás «Se guardó la evaluación de …» y, debajo, «Quedó pendiente de que recepción la confirme.». Si lo que guardas es igual a lo que ya confirmó recepción, dice «Es la misma que ya está confirmada: no hay nada nuevo que confirmar.».</li>
   </ol>
 
   <figure class="maqueta">
@@ -4230,14 +4235,14 @@ npm ci</code></pre>
   <div class="regla"><p>Cada estilo se evalúa con la misma escala que el nivel del alumno (Básico, Intermedio, Avanzado) y puede ser distinto de su nivel general. Un alumno de nivel Intermedio puede tener «Mariposa: Básico» y «Crol: Avanzado». El nivel general es el que decide en qué clases se puede inscribir; el nivel por estilo solo cuenta cómo va.</p></div>
   <div class="regla"><p>El tiempo de 50 m tiene que ser <strong>mayor</strong> que el de 25 m. Si no, sale «El tiempo de 50 m debe ser mayor que el de 25 m.». Cada tiempo va de 1,00 segundo a menos de 10 minutos.</p></div>
   <div class="regla"><p>Puedes corregir tu evaluación de un mes <strong>hasta el último día de ese mes</strong>; la pantalla te dice la fecha límite («Puedes corregirla hasta el …»). Pasado el mes ya no se guarda: queda como estaba. Hay una evaluación tuya por alumno y por mes.</p></div>
-  <div class="atencion"><p>Las observaciones las ven el alumno y su apoderado. Escríbelas pensando en que las van a leer. Los saltos de línea se guardan como espacios.</p></div>
+  <div class="atencion"><p>Las observaciones las verán el alumno y su apoderado, pero solo cuando recepción confirme la evaluación. Escríbelas pensando en que las van a leer. Los saltos de línea se guardan como espacios.</p></div>
   <div class="consejo"><p>La evaluación necesita al menos un dato (un nivel, un tiempo o una observación). Con todo vacío sale «La evaluación necesita al menos un dato.».</p></div>
 
   <h3>Ver el progreso de un alumno</h3>
   <ol class="pasos">
     <li>En la ficha del alumno baja hasta la sección <strong>Progreso</strong> (el entrenador la ve en <span class="ruta">/panel/mis-alumnos/…</span>; recepción, en la ficha del alumno, ver <a href="#alumnos">Alumnos y carnet</a>).</li>
     <li>Arriba aparece el <em>Nivel</em> general y debajo <em>Nivel por estilo</em> (por ejemplo «Mariposa: Sin evaluar»). El nivel de cada estilo es el de la evaluación más reciente donde ese estilo sí se evaluó.</li>
-    <li>En <em>Evaluaciones por mes</em> está el historial: mes, entrenador, niveles, tiempos y observaciones. Lo que quedó «Sin evaluar» no se repite. Tus propias evaluaciones llevan la etiqueta <span class="m-estado">Tuya</span>.</li>
+    <li>En <em>Evaluaciones por mes</em> está el historial: mes, entrenador, niveles, tiempos y observaciones. Lo que quedó «Sin evaluar» no se repite. Tus propias evaluaciones llevan la etiqueta <span class="m-estado">Tuya</span>. La del mes en curso aparece aparte, con su estado: <span class="m-estado pend">Pendiente</span>, o «Rechazada: …» con el motivo.</li>
     <li>El alumno o su apoderado lo ve en su panel como <strong>Mi progreso</strong> (ver <a href="#mi-panel">Panel del alumno y del apoderado</a>), solo para leer. Si aún no hay evaluaciones dice «Tu entrenador todavía no registró evaluaciones.».</li>
   </ol>
 
@@ -4253,22 +4258,23 @@ npm ci</code></pre>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado</th><th>Qué significa</th></tr>
     <tr><td><span class="m-estado pend">Pendiente</span></td><td>Recepción todavía no la revisa.</td></tr>
-    <tr><td><span class="m-estado ok">Aprobada</span></td><td>El alumno ya está en el nivel propuesto.</td></tr>
-    <tr><td><span class="m-estado err">Rechazada</span></td><td>El nivel sigue igual. Se muestra el «Motivo del rechazo».</td></tr>
+    <tr><td><span class="m-estado ok">Confirmada</span></td><td>Recepción la aprobó. El alumno ya está en el nivel propuesto.</td></tr>
+    <tr><td><span class="m-estado err">Rechazada: …</span></td><td>El nivel sigue igual. Se muestra el motivo. Si es de este mes, puedes corregirla y enviarla de nuevo con <kbd>Corregir y enviar de nuevo</kbd>.</td></tr>
   </table></div>
 
-  <h3>Aprobar o rechazar un cambio de nivel (recepción)</h3>
+  <h3 id="aprobaciones">Aprobaciones: lo que envían los entrenadores (recepción)</h3>
+  <p>Todo lo que envía un entrenador queda pendiente hasta que lo apruebe la secretaria o el administrador, en <span class="ruta">Menú → Aprobaciones</span>. Son tres tipos: cambios de nivel, evaluaciones del mes y comentarios. Lo que apruebas es lo que ve la familia. Lo que rechazas no se publica, y el entrenador lee el motivo.</p>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Menú → Cambios de nivel</span>. Aparecen las recomendaciones pendientes, de la más antigua a la más nueva. Usa <kbd>Actualizar</kbd> para volver a cargar la lista.</li>
-    <li>Cada tarjeta muestra el alumno, el cambio (por ejemplo «Básico → Intermedio»), <em>Recomendado por</em>, <em>Fecha</em> y <em>Motivo</em>. <kbd>Ver la ficha</kbd> abre la ficha del alumno por si quieres ver más antes de decidir.</li>
-    <li>Para aprobar, haz clic en <kbd>Aprobar</kbd>. El alumno pasa al nivel propuesto y verás «El nivel de … ahora es …». Sus clases de este mes no cambian.</li>
-    <li>Para rechazar, haz clic en <kbd>Rechazar</kbd>, escribe el <em>Motivo del rechazo</em> (de 3 a 200 caracteres) y confirma con <kbd>Rechazar la recomendación</kbd>. El nivel del alumno sigue igual.</li>
+    <li>Entra a <span class="ruta">Menú → Aprobaciones</span>. Arriba están los filtros <kbd>Todas</kbd>, <kbd>Niveles</kbd>, <kbd>Evaluaciones</kbd> y <kbd>Comentarios</kbd>, con la cantidad de cada uno entre paréntesis. Aparecen las propuestas pendientes, de la más antigua a la más nueva (hasta 200). Usa <kbd>Actualizar</kbd> para volver a cargar la lista.</li>
+    <li>Cada tarjeta muestra todo lo que se va a confirmar, quién lo envió, cuándo, y la insignia <em>Pendiente</em>. Un cambio de nivel muestra «Básico → Intermedio», el motivo y <em>Recomendado por</em>. Una evaluación muestra sus datos: si el mes ya tiene una evaluación confirmada, al lado aparece lo que hoy ve la familia, y cada dato que cambia dice «cambia». Un comentario muestra su texto completo. <kbd>Ver la ficha</kbd> abre la ficha del alumno por si quieres ver más antes de decidir.</li>
+    <li>Para aprobar, haz clic en <kbd>Aprobar</kbd>. Un cambio de nivel lleva al alumno al nivel propuesto, y verás «El nivel de … ahora es …». Sus clases de este mes no cambian. Una evaluación o un comentario se aprueban igual, y la familia lo ve desde ese momento: verás «Aprobaste la evaluación de … La familia ya la ve.» o «Aprobaste el comentario sobre … La familia ya lo ve.».</li>
+    <li>Para rechazar, haz clic en <kbd>Rechazar</kbd>, escribe el <em>Motivo del rechazo</em> (de 3 a 200 caracteres) y confirma con <kbd>Rechazar la recomendación</kbd>, <kbd>Rechazar la evaluación</kbd> o <kbd>Rechazar el comentario</kbd>, según lo que sea. El nivel del alumno sigue igual, y el entrenador lee el motivo.</li>
   </ol>
 
   <figure class="maqueta">
-    <div class="maqueta-barra">Menú → Cambios de nivel</div>
+    <div class="maqueta-barra">Menú → Aprobaciones</div>
     <div class="maqueta-cuerpo">
-      <h5>Cambios de nivel</h5>
+      <h5>Aprobaciones</h5>
       <div class="m-fila"><span class="m-boton suave">Actualizar</span></div>
       <p><strong>Lucía Quispe</strong> <span class="m-estado pend">Pendiente</span></p>
       <p>Básico → <strong>Intermedio</strong></p>
@@ -4285,6 +4291,16 @@ npm ci</code></pre>
   <div class="atencion"><p>Aprobar cambia solo el nivel del alumno, <strong>no</strong> lo cambia de clase. Si hace falta, cambia sus clases desde su ficha (ver <a href="#alumnos">Alumnos y carnet</a>).</p></div>
   <div class="regla"><p>Si el nivel del alumno ya cambió después de la recomendación (por ejemplo, con <kbd>Cambiar nivel</kbd>, en la sección siguiente), la tarjeta dice «El nivel ya cambió a Intermedio: esta recomendación quedó desactualizada. Ya no se puede aprobar; recházala para quitarla de la bandeja.». Ya no tiene <kbd>Aprobar</kbd>: solo queda <kbd>Rechazar</kbd>.</p></div>
   <div class="consejo"><p>Si hay más de 200 pendientes, la lista muestra «Se muestran las 200 más antiguas.». Resuelve esas y vuelve a actualizar.</p></div>
+
+  <h3 id="anular-comentario">Anular un comentario (recepción)</h3>
+  <p>Un comentario que ya ve la familia se puede anular desde la ficha del alumno, en la sección <kbd>Comentarios</kbd>. Ahí solo salen los comentarios confirmados, con el nombre del entrenador y la fecha.</p>
+  <ol class="pasos">
+    <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> y baja a <kbd>Comentarios</kbd>.</li>
+    <li>Pulsa <kbd>Anular</kbd> en el comentario. Se abre <kbd>Anular el comentario</kbd>, con el texto y la fecha.</li>
+    <li>Escribe el <em>Motivo de la anulación</em> (de 3 a 200 caracteres) y confirma con <kbd>Anular el comentario</kbd>. Verás «Se anuló el comentario. La familia ya no lo ve.».</li>
+  </ol>
+  <div class="regla"><p>Al anular, la familia y el personal dejan de ver el comentario, y el entrenador que lo escribió lo ve como «Anulado: …», con el motivo. Quedan registrados quién lo anuló, cuándo y el motivo.</p></div>
+  <p>Solo el administrador y la secretaria anulan. El entrenador no puede.</p>
 
   <h3>Cambiar nivel (recepción)</h3>
   <p>La secretaria y el administrador pueden cambiar el nivel general de un alumno sin esperar una recomendación del entrenador. Hay dos lugares: la ficha del alumno, con el enlace <kbd>Cambiar nivel</kbd> junto a <em>Nivel</em>, y el menú <kbd>Acciones</kbd> de su fila en <span class="ruta">Menú → Alumnos y carnets</span>. El entrenador no lo ve.</p>
@@ -4314,12 +4330,14 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «El mes terminó: esta evaluación ya no se puede guardar.»?</summary><div><p>Dejaste el formulario abierto y el mes se acabó. No se guardó nada en el mes nuevo y la evaluación vieja quedó como estaba. Vuelve a la ficha y haz clic en «Evaluar» del mes nuevo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El tiempo de 50 m debe ser mayor que el de 25 m.»?</summary><div><p>Revisa los dos tiempos: el de 50 m siempre tarda más que el de 25 m. Corrige el que esté mal, o deja vacío el que no tomaste.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Escribe el tiempo como segundos y centésimas (18,45) o con minutos (1:05,30).»?</summary><div><p>El tiempo se escribió de otra forma. Usa coma para las centésimas y dos puntos para los minutos, por ejemplo <code>18,45</code> o <code>1:05,30</code>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos a este alumno entre los tuyos.»?</summary><div><p>Solo puedes evaluar a alumnos de tus clases. Si el alumno ya no está en tus clases, o cambiaste de horario, pídele a recepción que lo revise.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No encontramos a este alumno.»?</summary><div><p>Ese alumno no está en tu academia, todavía no tiene su pago confirmado (sigue siendo cliente) o está inactivo. Por eso no lo puedes evaluar ni recomendarle un cambio de nivel. Si crees que debería aparecer, pídele a recepción que lo revise.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Este alumno ya tiene una recomendación pendiente. Recepción la resolverá antes de que puedas hacer otra.»?</summary><div><p>Ya enviaste (o alguien envió) una recomendación para ese alumno y nadie la resolvió. Espera a que recepción la apruebe o la rechace.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno ya está en ese nivel. Elige otro.»?</summary><div><p>El nivel del alumno cambió mientras escribías. Vuelve a abrir la ficha y elige un nivel distinto del actual.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Otra persona ya la resolvió.»?</summary><div><p>Otra persona de recepción aprobó o rechazó esa recomendación antes que tú. Haz clic en «Actualizar» para ver la lista al día.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El nivel del alumno cambió desde que el entrenador hizo la recomendación…»?</summary><div><p>Ya no corresponde aprobarla, porque el nivel del alumno es otro. Recházala y pídele al entrenador que haga una nueva.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno está inactivo, así que no se puede cambiar su nivel.»?</summary><div><p>A un alumno inactivo no se le cambia el nivel. Puedes rechazar la recomendación.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El entrenador envió otra versión: revísala.»?</summary><div><p>El entrenador corrigió la evaluación mientras la leías, así que lo que estaba en pantalla ya no es lo último. Haz clic en «Actualizar», revisa la versión nueva y apruébala o recházala.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El alumno está inactivo, así que no se puede confirmar. Solo puedes rechazarlo.»?</summary><div><p>Un alumno inactivo no puede tener una evaluación ni un comentario confirmados. Puedes rechazarlos, y el entrenador leerá el motivo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El nivel del alumno cambió mientras tanto…» al cambiar el nivel?</summary><div><p>Otra persona cambió el nivel del alumno mientras tenías el diálogo abierto. No se guardó nada tuyo. Cierra la ventana, vuelve a abrirla y elige con el nivel de ahora.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Alguna de las clases elegidas se llenó mientras elegías.»?</summary><div><p>Una clase se llenó antes de que guardaras. Sale marcada como <em>Sin cupo</em> y ya no está elegida: elige otra clase para ese día y vuelve a guardar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El plan de esa mensualidad no es para el nivel elegido…»?</summary><div><p>El plan de la mensualidad es de otro nivel, así que sus clases no se cambian con el nivel nuevo. Vuelve a elegir: si no marcas la casilla de las clases, solo cambia el nivel, y las clases se cambian al renovar.</p></div></details>
@@ -4382,17 +4400,18 @@ npm ci</code></pre>
 
   <h3>Abrir la ficha de un alumno</h3>
   <ol class="pasos">
-    <li>Desde <span class="ruta">Mi horario</span>, despliega la clase y haz clic en el nombre del alumno.</li>
-    <li>La ficha se abre en <span class="ruta">/panel/mis-alumnos/…</span>. Con <kbd>← Volver a mi horario</kbd> regresas.</li>
+    <li>Desde <span class="ruta">Mi horario</span>, despliega la clase y haz clic en el nombre del alumno. También puedes buscarlo en <span class="ruta">Menú → Alumnos</span> (ver «Buscar un alumno»).</li>
+    <li>La ficha se abre en <span class="ruta">/panel/mis-alumnos/…</span>. Con <kbd>← Volver a mi horario</kbd> (o <kbd>← Volver a Alumnos</kbd>, si llegaste desde el buscador) regresas.</li>
     <li>De arriba hacia abajo verás:
       <ul>
-        <li><strong>Datos médicos</strong>, resaltados en color ámbar: <em>Alergias</em>, <em>Enfermedades</em>, <em>Medicamentos</em>, <em>Tipo de sangre</em>, <em>Seguro</em> y <em>Contacto de emergencia</em> (con teléfono; si el alumno no dejó contacto, dice «No registrado»). Lo que no se registró dice «Sin datos registrados», salvo el tipo de sangre, que dice «No registrado». Si no hay ficha, dice «Sin ficha médica registrada. Avisa a recepción.».</li>
-        <li>Los datos del alumno: foto (o «Foto pendiente»), edad, <em>Nivel</em> y la insignia <span class="m-estado">Menor de edad</span> si corresponde.</li>
-        <li><strong>Apoderado</strong> (solo en menores): nombre, parentesco y teléfono.</li>
-        <li><strong>Tus clases con este alumno</strong>: día, hora y nivel.</li>
-        <li><strong>Progreso</strong>: nivel, evaluaciones y botones para evaluar o recomendar cambio de nivel (ver <a href="#evaluaciones">Evaluaciones y nivel</a>).</li>
+        <li><strong>Datos médicos</strong>, resaltados en color ámbar: <em>Alergias</em>, <em>Enfermedades</em> y <em>Medicamentos</em>. Lo que no se registró dice «Sin datos registrados». Debajo dice «En una emergencia, avisa a recepción: allí están los teléfonos.»: tú no ves el tipo de sangre, el seguro ni el contacto de emergencia; eso lo tiene recepción. Si no hay ficha, dice «Sin ficha médica registrada. Avisa a recepción.».</li>
+        <li>Los datos del alumno: foto (o «Foto pendiente»), edad y <em>Nivel</em>.</li>
+        <li><strong>Apoderado</strong>, si el alumno lo tiene: solo su nombre. El teléfono y el parentesco los tiene recepción.</li>
+        <li><strong>Tus clases con este alumno</strong>: día, hora y nivel. Esta parte solo aparece si el alumno es de tus clases.</li>
+        <li><strong>Progreso</strong>: nivel, evaluaciones, lo que tú enviaste con su estado, y los botones para evaluar o recomendar cambio de nivel (ver <a href="#evaluaciones">Evaluaciones, nivel y aprobaciones</a>).</li>
+        <li><strong>Comentarios</strong>: los que ya confirmó recepción, de todos los entrenadores, y los tuyos con su estado. Con <kbd>Escribir un comentario</kbd> envías uno nuevo (ver «Escribir un comentario»).</li>
         <li><strong>Fotos</strong> del alumno (ver <a href="#multimedia">Multimedia</a>).</li>
-        <li><strong>Asistencia en tus clases</strong>.</li>
+        <li><strong>Asistencia en tus clases</strong>, solo si el alumno es de tus clases.</li>
       </ul>
     </li>
   </ol>
@@ -4406,26 +4425,49 @@ npm ci</code></pre>
   </ol>
   <p>Solo ves la asistencia de <strong>tus</strong> clases. Cómo se marca la asistencia está en <a href="#asistencia">Asistencia</a>.</p>
 
+  <h3 id="buscar-alumno">Buscar un alumno</h3>
+  <ol class="pasos">
+    <li>Entra a <span class="ruta">Menú → Alumnos</span>. La pantalla se titula <kbd>Alumnos</kbd>.</li>
+    <li>En <kbd>Buscar por nombre</kbd>, escribe al menos 3 letras del nombre y pulsa <kbd>Buscar</kbd>. Si escribes menos, dice «Escribe al menos 3 letras del nombre.».</li>
+    <li>Salen hasta 20 alumnos de tu academia, con su edad y su nivel. Toca uno para abrir su ficha. Si hay más, dice «Hay más resultados: escribe el nombre completo».</li>
+  </ol>
+  <div class="regla"><p>El buscador solo busca por nombre: no busca por DNI ni por teléfono, y no hay una lista de todos los alumnos. Si haces más de 30 búsquedas por minuto, el sistema te frena un minuto. Si no aparece nadie, dice «No encontramos alumnos con ese nombre.».</p></div>
+  <p>Los clientes que todavía no pagaron no aparecen: salen cuando recepción confirma su pago.</p>
+
+  <h3 id="mis-propuestas">Mis propuestas</h3>
+  <p>Debajo del buscador, en <span class="ruta">Menú → Alumnos</span>, está <kbd>Mis propuestas</kbd>: lo que enviaste y sigue pendiente, y lo que recepción rechazó en los últimos 30 días, de cualquier alumno. Cada uno dice «Pendiente» o «Rechazada: …», con el motivo. Si no tienes nada, dice «No tienes propuestas pendientes ni rechazadas en los últimos 30 días.». Lo que recepción ya confirmó no aparece aquí: lo ves en la ficha del alumno.</p>
+
+  <h3 id="comentarios-del-entrenador">Escribir un comentario</h3>
+  <ol class="pasos">
+    <li>En la ficha del alumno, baja a la sección <strong>Comentarios</strong> y pulsa <kbd>Escribir un comentario</kbd>.</li>
+    <li>Escribe el texto (de 3 a 1 000 caracteres). Los saltos de línea se guardan como espacios.</li>
+    <li>Pulsa <kbd>Enviar comentario</kbd>. Verás «Enviamos tu comentario a recepción. La familia lo verá cuando lo confirmen.».</li>
+  </ol>
+  <div class="atencion"><p>Un comentario no se edita: después de enviarlo no se puede cambiar. Si te equivocaste, escribe otro. Un comentario que recepción rechazó se puede corregir y enviar de nuevo (<kbd>Corregir y enviar de nuevo</kbd>) solo durante el mes en que lo escribiste.</p></div>
+  <p>Cada comentario de la sección lleva su estado: <span class="m-estado">Tuyo</span> y «Pendiente», «Rechazada: …» o «Anulado: …». Si ya tienes 10 comentarios pendientes sobre el mismo alumno, el sistema no acepta otro hasta que recepción resuelva alguno.</p>
+
   <h3>Qué NO puede hacer ni ver un entrenador</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Cosa</th><th>¿Puede?</th></tr>
-    <tr><td>Ver la ficha de un alumno de sus clases</td><td class="si">✔</td></tr>
-    <tr><td>Evaluar a sus alumnos y recomendar cambio de nivel</td><td class="si">✔</td></tr>
+    <tr><td>Ver la ficha de cualquier alumno de la academia, con datos limitados</td><td class="si">✔</td></tr>
+    <tr><td>Evaluar a cualquier alumno y recomendar cambio de nivel (queda pendiente hasta que recepción lo apruebe)</td><td class="si">✔</td></tr>
+    <tr><td>Escribir comentarios sobre cualquier alumno (quedan pendientes)</td><td class="si">✔</td></tr>
     <tr><td>Subir y ver las fotos que él subió</td><td class="si">✔</td></tr>
     <tr><td>Ver sus propios pagos recibidos (<a href="#pagos-entrenadores">Mis pagos</a>)</td><td class="si">✔</td></tr>
-    <tr><td>Ver o abrir la ficha de un alumno que no es suyo</td><td class="no">—</td></tr>
+    <tr><td>Ver los datos de un alumno de otra academia, de un cliente que todavía no pagó o de un alumno inactivo</td><td class="no">—</td></tr>
+    <tr><td>Ver el DNI, la fecha de nacimiento, los teléfonos, el tipo de sangre, el seguro o el contacto de emergencia de un alumno</td><td class="no">—</td></tr>
     <tr><td>Corregir datos del alumno (personales, médicos o de horario)</td><td class="no">—</td></tr>
     <tr><td>Ver fotos que subió otra persona</td><td class="no">—</td></tr>
     <tr><td>Cobrar, abrir la caja o verificar pagos</td><td class="no">—</td></tr>
     <tr><td>Marcar o cambiar la asistencia de un alumno, también la de hoy</td><td class="no">—</td></tr>
-    <tr><td>Aprobar o rechazar cambios de nivel</td><td class="no">—</td></tr>
+    <tr><td>Aprobar, rechazar o anular lo que envían los entrenadores (cambios de nivel, evaluaciones y comentarios)</td><td class="no">—</td></tr>
   </table></div>
-  <div class="regla"><p>Cada persona ve solo lo que necesita para su trabajo. El entrenador atiende a sus alumnos, así que no ve a los demás ni el dinero de la academia. Los datos de los menores y los médicos están protegidos por la Ley 29733.</p></div>
+  <div class="regla"><p>Cada persona ve solo lo que necesita para su trabajo. El entrenador ve de cualquier alumno de la academia lo que necesita para cuidarlo en la piscina, y nada del dinero. Los datos de los menores y los médicos están protegidos por la Ley 29733.</p></div>
   <p class="consejo">Al pie de la ficha y del horario aparece: «Para corregir un dato del alumno, avisa a recepción.».</p>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «No encontramos a este alumno entre los tuyos.»?</summary><div><p>Ese alumno no está en ninguna de tus clases este mes (o escribiste mal la dirección). Vuelve a <span class="ruta">Mi horario</span> y entra desde la lista de tu clase.</p></div></details>
-  <details class="faq"><summary>¿Por qué no veo a un alumno que acaba de inscribirse?</summary><div><p>La lista muestra los alumnos del mes actual. Si no aparece, consulta con recepción.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No encontramos a este alumno.»?</summary><div><p>Ese alumno no está en tu academia, todavía no tiene su pago confirmado o está inactivo. Si lo buscas en <span class="ruta">Menú → Alumnos</span> y no aparece, pregúntale a recepción.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo a un alumno que acaba de inscribirse?</summary><div><p>Un alumno nuevo aparece en el buscador cuando recepción confirma su pago. Antes de eso sigue siendo cliente y no se ve. Si ya pagó y no aparece, consulta con recepción.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar tu horario. Lo que ves puede estar desactualizado.»?</summary><div><p>Falló la conexión al volver a cargar. Lo que ves es lo último que se pudo descargar. Revisa tu internet y recarga la página.</p></div></details>
   <details class="faq"><summary>¿Por qué dice «Esta clase no tiene alumnos este mes.»?</summary><div><p>Todavía no hay alumnos inscritos en esa clase para el mes actual.</p></div></details>
   <details class="faq"><summary>¿Por qué no veo «Asistencia de hoy»?</summary><div><p>Porque hoy no tienes clases. La sección solo aparece en los días en que tienes clase.</p></div></details>

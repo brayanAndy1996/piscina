@@ -48,7 +48,7 @@ export function PaginaPanel() {
 
       {conResumen ? <InicioDeRecepcion /> : null}
 
-      {MATRIZ_PERMISOS.VER_FICHA_ALUMNO[usuario.rol] === 'SUS_ALUMNOS' ? <InicioDelEntrenador /> : null}
+      {MATRIZ_PERMISOS.VER_FICHA_ALUMNO[usuario.rol] === 'DATOS_LIMITADOS' ? <InicioDelEntrenador /> : null}
 
       {MATRIZ_PERMISOS.VER_CARNET[usuario.rol] === 'PROPIO' ? <PanelDelAlumno /> : null}
     </div>

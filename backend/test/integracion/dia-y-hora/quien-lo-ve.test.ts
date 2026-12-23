@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, «Impacto en especificaciones anteriores», 038, y criterio 2): el alumno «sin entrenador asignado» pasa de 404 a 200 en la ficha (sin clases) y en las evaluaciones; sigue en 404 en las asistencias y en las fotos (hasta la 041b) y fuera del horario y la asistencia de hoy. El nuevo límite, el `INACTIVO`, se suma).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ponerHorario } from '../../utilidades/dia-y-hora';
@@ -9,7 +10,7 @@ import {
   filaAsistenciaValida,
   insertarAsistencia,
 } from '../../utilidades/escenario-asistencia';
-import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
+import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   crearAlumnoDe012,
   type EscenarioDelEntrenador,
@@ -23,8 +24,8 @@ import {
 import { sembrarCierre } from '../../utilidades/escenario-cierres';
 import { rutaEvaluaciones } from '../../utilidades/escenario-evaluaciones';
 
-// Criterio 11 (crítico, RN-18, 012): un alumno cuyos horarios están todos sin clase no sale en el panel, la ficha, la asistencia de hoy, las evaluaciones ni las fotos de ningún entrenador: 404, como un alumno
-// ajeno. Con uno unido a E1 y otro sin clase, E1 ve solo lo de su clase.
+// Criterio 11 (crítico, RN-18, 012; cambiado por la 041a): un alumno cuyos horarios están todos sin clase no sale en el horario, la asistencia de hoy, la asistencia ni las fotos de ningún entrenador (404 en esas dos), y,
+// desde la 041a, cualquier entrenador abre su ficha (sin clases) y sus evaluaciones (las fotos cambian con la 041b). Con uno unido a E1 y otro sin clase, E1 ve solo lo de su clase.
 // Lecturas elegidas: (1) «404 como un ajeno» es el mismo estado y el mismo cuerpo que para un id que no existe; (2) «ve solo lo de su clase»: en la ficha, sus clases son solo las de E1; en las asistencias y en la
 // asistencia de hoy no aparece lo marcado a la hora sin clase. Lunes 16/11/2026: c1 es AVANZADO de 18:00 con E1.
 
@@ -63,27 +64,50 @@ describe('quién ve al alumno sin entrenador (criterio 11)', () => {
     return alumno;
   }
 
-  const rutasDelAlumno = (id: string): [string, string][] => [
-    ['la ficha', rutaMiAlumno(id)],
+  const rutasDeSusClases = (id: string): [string, string][] => [
     ['las asistencias', rutaMiAsistencia(id, '2026-11')],
-    ['las evaluaciones', rutaEvaluaciones(id)],
     ['las fotos', `/api/multimedia/alumnos/${id}`],
   ];
+  const rutasDeCualquiera = (id: string): [string, string][] => [
+    ['la ficha', rutaMiAlumno(id)],
+    ['las evaluaciones', rutaEvaluaciones(id)],
+  ];
 
-  it('criterio 11: para E1, E2 y E3, la ficha, las asistencias, las evaluaciones y las fotos de un alumno sin clase son 404 iguales a las de uno que no existe', async () => {
+  async function esComoUnoQueNoExiste(cookie: string, id: string, rutas: (id: string) => [string, string][]) {
+    const ajenas = rutas(randomUUID());
+    for (const [indice, [nombre, ruta]] of rutas(id).entries()) {
+      const respuesta = await get(cookie, ruta);
+      const deNadie = await get(cookie, (ajenas[indice] as [string, string])[1]);
+
+      expect(respuesta.status, `${nombre}: ${respuesta.texto.slice(0, 300)}`).toBe(404);
+      expect([respuesta.status, respuesta.texto], nombre).toEqual([deNadie.status, deNadie.texto]);
+    }
+  }
+
+  it('criterio 11: para E1, E2 y E3, las asistencias y las fotos de un alumno sin clase son 404 iguales a las de uno que no existe; su ficha (sin clases) y sus evaluaciones se abren', async () => {
     const alumno = await alumnoSinClase();
     const s = sesionesDe012(ctx, esc, AL_MEDIODIA);
-    const inexistente = randomUUID();
 
     for (const cookie of [s.e1, s.e2, s.e3]) {
-      const ajenas = rutasDelAlumno(inexistente);
-      for (const [indice, [nombre, ruta]] of rutasDelAlumno(alumno.alumnoId).entries()) {
+      await esComoUnoQueNoExiste(cookie, alumno.alumnoId, rutasDeSusClases);
+      for (const [nombre, ruta] of rutasDeCualquiera(alumno.alumnoId)) {
         const respuesta = await get(cookie, ruta);
-        const deNadie = await get(cookie, (ajenas[indice] as [string, string])[1]);
-
-        expect(respuesta.status, `${nombre}: ${respuesta.texto.slice(0, 300)}`).toBe(404);
-        expect([respuesta.status, respuesta.texto], nombre).toEqual([deNadie.status, deNadie.texto]);
+        expect(respuesta.status, `${nombre}: ${respuesta.texto.slice(0, 300)}`).toBe(200);
       }
+      const ficha = await get(cookie, rutaMiAlumno(alumno.alumnoId));
+      expect(ficha.body?.['clases']).toEqual([]);
+      expect(ficha.texto).not.toContain('07:00');
+    }
+  });
+
+  it('041a: si el alumno sin clase queda INACTIVO, la ficha y las evaluaciones vuelven a ser 404 como las de uno que no existe', async () => {
+    const alumno = await alumnoSinClase();
+    await cambiarAlumno(A(), alumno.alumnoId, { estado: 'INACTIVO' });
+    const s = sesionesDe012(ctx, esc, AL_MEDIODIA);
+
+    for (const cookie of [s.e1, s.e2, s.e3]) {
+      await esComoUnoQueNoExiste(cookie, alumno.alumnoId, rutasDeCualquiera);
+      await esComoUnoQueNoExiste(cookie, alumno.alumnoId, rutasDeSusClases);
     }
   });
 
@@ -111,7 +135,7 @@ describe('quién ve al alumno sin entrenador (criterio 11)', () => {
   });
 
   describe('con un horario unido a E1 y otro sin clase', () => {
-    it('criterio 11: E1 lo ve solo en su clase, y en la ficha solo con su clase; E2 sigue en 404', async () => {
+    it('criterio 11: E1 lo ve solo en su clase, y en la ficha solo con su clase; E2 abre la ficha sin clases y no ve su asistencia', async () => {
       const alumno = await alumnoMixto();
       const s = sesionesDe012(ctx, esc, AL_MEDIODIA);
 
@@ -124,7 +148,10 @@ describe('quién ve al alumno sin entrenador (criterio 11)', () => {
       expect(ficha.status, ficha.texto.slice(0, 300)).toBe(200);
       expect((ficha.body?.['clases'] as { id: string }[]).map((c) => c.id)).toEqual([esc.c1.id]);
       expect(ficha.texto).not.toContain('07:00');
-      expect((await get(s.e2, rutaMiAlumno(alumno.alumnoId))).status).toBe(404);
+      const deE2 = await get(s.e2, rutaMiAlumno(alumno.alumnoId));
+      expect(deE2.status, deE2.texto.slice(0, 300)).toBe(200);
+      expect(deE2.body?.['clases']).toEqual([]);
+      expect((await get(s.e2, rutaMiAsistencia(alumno.alumnoId, '2026-11'))).status).toBe(404);
     });
 
     it('criterio 11: lo marcado a la hora sin clase no aparece en las asistencias de E1 ni en su asistencia de hoy', async () => {

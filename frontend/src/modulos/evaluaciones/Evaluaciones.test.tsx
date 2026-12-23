@@ -18,7 +18,7 @@ const RUTA_EVALUACION = `PUT /api/mis-alumnos/${ID_LUCIA}/evaluacion`;
 const RUTA_RECOMENDAR = `POST /api/mis-alumnos/${ID_LUCIA}/recomendacion-nivel`;
 const RUTA_MI_PROGRESO = 'GET /api/mi-panel/progreso';
 const RUTA_PROGRESO_PERSONAL = `GET /api/alumnos/${ID_LUCIA}/progreso`;
-const RUTA_BANDEJA = 'GET /api/cambios-de-nivel';
+const RUTA_BANDEJA = 'GET /api/aprobaciones';
 const RUTA_APROBAR = `POST /api/cambios-de-nivel/${ID_SOLICITUD}/aprobacion`;
 const RUTA_RECHAZAR = `POST /api/cambios-de-nivel/${ID_SOLICITUD}/rechazo`;
 
@@ -70,9 +70,13 @@ function progresoDelEntrenador(extra: Record<string, unknown> = {}) {
       { ...DE_OCTUBRE, entrenador: ERNESTO, esMia: true },
     ],
     recomendacion: null,
+    pendienteDeOtro: null,
     ...extra,
   };
 }
+
+/** `miEvaluacionDelMes` lleva su estado y, si se rechazó, el motivo (041a, criterio 27). */
+const MIA_CONFIRMADA = { estado: 'CONFIRMADA', motivoRechazo: null };
 
 function recomendacion(extra: Record<string, unknown> = {}) {
   return {
@@ -94,6 +98,13 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     // Spec 014a: las secciones de fotos de la ficha y del panel (su contenido lo prueba `multimedia/Multimedia.test.tsx`); aquí solo hace falta que la API responda.
     [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno({ multimedia: [] }) }),
     [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }),
+    // Spec 041a: los comentarios de cada pantalla (su contenido lo prueba `comentarios/Comentarios.test.tsx`); aquí no hay ninguno.
+    [`GET /api/mis-alumnos/${ID_LUCIA}/comentarios`]: () => ({
+      estado: 200,
+      cuerpo: { comentarios: [], hayMas: false },
+    }),
+    [`GET /api/alumnos/${ID_LUCIA}/comentarios`]: () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
+    'GET /api/mi-panel/comentarios': () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
     ...rutas,
   });
 }
@@ -132,10 +143,19 @@ describe('ficha del entrenador: sección «Progreso» (criterio 27)', () => {
   const ficha = {
     hoy: '2026-11-30',
     mesesDeAsistencia: ['2026-11', '2026-10'],
-    alumno: { ...ALUMNO, edad: 11, esMenor: true, foto: null, nivel: 'BASICO' },
+    alumno: { ...ALUMNO, edad: 11, foto: null, nivel: 'BASICO' },
     fichaMedica: null,
     apoderado: null,
-    clases: [],
+    // Es de sus clases: con `clases: []` la ficha no muestra la asistencia (041a, criterio 32).
+    clases: [
+      {
+        id: 'c1111111-1111-4111-8111-111111111111',
+        nivel: 'BASICO',
+        diaSemana: 1,
+        horaInicio: '18:00',
+        horaFin: '19:00',
+      },
+    ],
   };
   const RUTA_FICHA = `GET /api/mis-alumnos/${ID_LUCIA}`;
   const RUTA_ASISTENCIA = `GET /api/mis-alumnos/${ID_LUCIA}/asistencias?mes=2026-11`;
@@ -197,7 +217,7 @@ describe('ficha del entrenador: sección «Progreso» (criterio 27)', () => {
   });
 
   it('con la evaluación del mes ya registrada dice «Corregir la evaluación de {mes}»', async () => {
-    conFicha(progresoDelEntrenador({ miEvaluacionDelMes: DE_NOVIEMBRE }));
+    conFicha(progresoDelEntrenador({ miEvaluacionDelMes: { ...DE_NOVIEMBRE, ...MIA_CONFIRMADA } }));
     mostrar(`/panel/mis-alumnos/${ID_LUCIA}`);
     expect(
       await screen.findByRole('link', { name: 'Corregir la evaluación de noviembre de 2026' }),
@@ -220,7 +240,8 @@ describe('ficha del entrenador: sección «Progreso» (criterio 27)', () => {
     expect(lista).toHaveTextContent('Básico → Intermedio');
     expect(lista).toHaveTextContent('Rechazada');
     expect(lista).toHaveTextContent('Motivo: Domina el crol y la respiración.');
-    expect(lista).toHaveTextContent('Motivo del rechazo: Mejor esperar a la próxima evaluación.');
+    // Spec 041a, criterio 32: lo suyo rechazado dice «Rechazada: {motivo}».
+    expect(lista).toHaveTextContent('Rechazada: Mejor esperar a la próxima evaluación.');
     expect(screen.getByRole('button', { name: 'Recomendar cambio de nivel' })).toBeInTheDocument();
   });
 
@@ -371,7 +392,7 @@ describe('/panel/mis-alumnos/{id}/evaluacion: la evaluación del mes (criterio 2
   });
 
   it('con la evaluación del mes ya registrada la muestra en el formulario', async () => {
-    conProgreso(progresoDelEntrenador({ miEvaluacionDelMes: { ...DE_NOVIEMBRE, tiempo50m: 6530 } }));
+    conProgreso(progresoDelEntrenador({ miEvaluacionDelMes: { ...DE_NOVIEMBRE, tiempo50m: 6530, ...MIA_CONFIRMADA } }));
     mostrar(RUTA);
     await screen.findByRole('heading', { level: 1, name: 'Evaluación de noviembre de 2026' });
     expect(screen.getByLabelText('Crol')).toHaveValue('INTERMEDIO');
@@ -390,6 +411,7 @@ describe('/panel/mis-alumnos/{id}/evaluacion: la evaluación del mes (criterio 2
       tiempo25m: 1845,
       tiempo50m: 6530,
       observaciones: 'Muy bien.',
+      estado: 'PENDIENTE',
     };
     const api = conProgreso(undefined, {
       [RUTA_EVALUACION]: () => ({ estado: 200, cuerpo: { evaluacion: guardada } }),
@@ -426,7 +448,7 @@ describe('/panel/mis-alumnos/{id}/evaluacion: la evaluación del mes (criterio 2
     const api = conProgreso(undefined, {
       [RUTA_EVALUACION]: () => ({
         estado: 200,
-        cuerpo: { evaluacion: { ...DE_NOVIEMBRE, observaciones: 'Muy bien. Sigue así.' } },
+        cuerpo: { evaluacion: { ...DE_NOVIEMBRE, observaciones: 'Muy bien. Sigue así.', estado: 'PENDIENTE' } },
       }),
     });
     mostrar(RUTA);
@@ -518,10 +540,10 @@ describe('/panel/mis-alumnos/{id}/evaluacion: la evaluación del mes (criterio 2
     expect(llamadas(api, RUTA_EVALUACION)).toHaveLength(0);
   });
 
-  it('con un 404 dice «No encontramos a este alumno entre los tuyos.» y no muestra el formulario', async () => {
+  it('con un 404 dice «No encontramos a este alumno.» y no muestra el formulario', async () => {
     servidor('ENTRENADOR', { [RUTA_PROGRESO_ENTRENADOR]: () => error('NO_ENCONTRADO', 404) });
     mostrar(RUTA);
-    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos a este alumno entre los tuyos.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos a este alumno.');
     expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Volver a la ficha' })).toHaveAttribute(
@@ -673,9 +695,10 @@ describe('/panel del alumno: «Mi progreso» (criterio 28)', () => {
   });
 });
 
-describe('recepción: «Cambios de nivel» (criterio 29)', () => {
+describe('recepción: los cambios de nivel en «Aprobaciones» (criterio 29; 041a, criterio 33)', () => {
   const pendiente = (extra: Record<string, unknown> = {}) => ({
     id: ID_SOLICITUD,
+    tipo: 'NIVEL',
     alumno: { ...ALUMNO },
     nivelActual: 'BASICO',
     nivelPropuesto: 'INTERMEDIO',
@@ -684,19 +707,23 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
     creadaEn: '2026-11-25T15:00:00.000Z',
     ...extra,
   });
-  const bandeja = (pendientes: unknown[] = [pendiente()], hayMas = false) => ({ pendientes, hayMas });
+  const bandeja = (pendientes: unknown[] = [pendiente()], hayMas = false) => ({
+    pendientes,
+    hayMas,
+    totales: { NIVEL: pendientes.length, EVALUACION: 0, COMENTARIO: 0 },
+  });
 
   describe('el inicio', () => {
     it.each(['ADMIN', 'SECRETARIA'] as const)(
-      'el rol %s ve «Cambios de nivel» y lleva a /panel/cambios-de-nivel',
+      'el rol %s ve «Aprobaciones» y lleva a /panel/aprobaciones',
       async (rol) => {
         servidor(rol, { [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja() }) });
         mostrar('/panel');
-        const enlace = await screen.findByRole('link', { name: /Cambios de nivel/ });
-        expect(enlace).toHaveAttribute('href', '/panel/cambios-de-nivel');
+        const enlace = await screen.findByRole('link', { name: /Aprobaciones/ });
+        expect(enlace).toHaveAttribute('href', '/panel/aprobaciones');
         await usuario().click(enlace);
-        expect(await screen.findByRole('heading', { level: 1, name: 'Cambios de nivel' })).toBeInTheDocument();
-        expect(rutaActual()).toBe('/panel/cambios-de-nivel');
+        expect(await screen.findByRole('heading', { level: 1, name: 'Aprobaciones' })).toBeInTheDocument();
+        expect(rutaActual()).toBe('/panel/aprobaciones');
       },
     );
 
@@ -704,7 +731,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
       servidor(rol);
       mostrar('/panel');
       await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' });
-      expect(screen.queryByRole('link', { name: /Cambios de nivel/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Aprobaciones/ })).not.toBeInTheDocument();
     });
   });
 
@@ -731,7 +758,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
           ]),
         }),
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       const primera = await screen.findByRole('article', { name: 'Cambio de nivel de Lucía Fernanda Prado Quispe' });
       expect(primera).toHaveTextContent('Básico → Intermedio');
       expect(primera).toHaveTextContent('Ernesto Valdivia Soto');
@@ -747,13 +774,13 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
 
     it('sin pendientes lo dice; con más de las que caben avisa que son las más antiguas', async () => {
       servidor('ADMIN', { [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja([]) }) });
-      mostrar('/panel/cambios-de-nivel');
-      expect(await screen.findByText('No hay recomendaciones de cambio de nivel por resolver.')).toBeInTheDocument();
+      mostrar('/panel/aprobaciones');
+      expect(await screen.findByText('No hay nada por aprobar.')).toBeInTheDocument();
     });
 
     it('con «hayMas» dice que se muestran las 200 más antiguas', async () => {
       servidor('ADMIN', { [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja([pendiente()], true) }) });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       expect(await screen.findByText('Se muestran las 200 más antiguas.')).toBeInTheDocument();
     });
 
@@ -765,15 +792,15 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
           return intentos === 1 ? error('ERROR_INTERNO', 500) : { estado: 200, cuerpo: bandeja() };
         },
       });
-      mostrar('/panel/cambios-de-nivel');
-      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar los cambios de nivel');
+      mostrar('/panel/aprobaciones');
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar las aprobaciones');
       await usuario().click(screen.getByRole('button', { name: 'Reintentar' }));
       expect(await screen.findByRole('article', { name: /Cambio de nivel de Lucía/ })).toBeInTheDocument();
     });
 
     it.each(['ENTRENADOR', 'ALUMNO'] as const)('el rol %s no tiene la página y no consulta la bandeja', async (rol) => {
       const api = servidor(rol, { [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja() }) });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       expect(
         await screen.findByRole('heading', { name: 'No tienes permiso para ver esta página' }),
       ).toBeInTheDocument();
@@ -800,7 +827,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
           };
         },
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       await usuario().click(
         await screen.findByRole('button', { name: 'Aprobar el cambio de nivel de Lucía Fernanda Prado Quispe' }),
       );
@@ -814,7 +841,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
         `/panel/alumnos/${ID_LUCIA}`,
       );
       expect(llamadas(api, RUTA_APROBAR)).toEqual([{}]);
-      expect(await screen.findByText('No hay recomendaciones de cambio de nivel por resolver.')).toBeInTheDocument();
+      expect(await screen.findByText('No hay nada por aprobar.')).toBeInTheDocument();
       expect(llamadas(api, RUTA_BANDEJA).length).toBeGreaterThan(1);
     });
 
@@ -827,10 +854,10 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
           return error('SOLICITUD_YA_RESUELTA', 409, { estado: 'APROBADA' });
         },
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       await usuario().click(await screen.findByRole('button', { name: /Aprobar el cambio de nivel de Lucía/ }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Otra persona ya la resolvió.');
-      expect(await screen.findByText('No hay recomendaciones de cambio de nivel por resolver.')).toBeInTheDocument();
+      expect(await screen.findByText('No hay nada por aprobar.')).toBeInTheDocument();
       expect(llamadas(api, RUTA_BANDEJA).length).toBeGreaterThan(1);
     });
 
@@ -839,7 +866,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
         [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja() }),
         [RUTA_APROBAR]: () => error('NIVEL_DESACTUALIZADO', 409),
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       await usuario().click(await screen.findByRole('button', { name: /Aprobar el cambio de nivel de Lucía/ }));
       const alerta = await screen.findByRole('alert');
       expect(alerta).toHaveTextContent('Lucía Fernanda Prado Quispe: El nivel del alumno cambió');
@@ -855,9 +882,9 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
           return error('ALUMNO_INACTIVO', 409);
         },
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       await usuario().click(await screen.findByRole('button', { name: /Aprobar el cambio de nivel de Lucía/ }));
-      expect(await screen.findByText('No hay recomendaciones de cambio de nivel por resolver.')).toBeInTheDocument();
+      expect(await screen.findByText('No hay nada por aprobar.')).toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent('Lucía Fernanda Prado Quispe: El alumno está inactivo');
     });
 
@@ -866,7 +893,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
         [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja() }),
         [RUTA_APROBAR]: () => error('ALUMNO_INACTIVO', 409),
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       await usuario().click(await screen.findByRole('button', { name: /Aprobar el cambio de nivel de Lucía/ }));
       expect(await screen.findByRole('alert')).toHaveTextContent('El alumno está inactivo');
       expect(screen.getByRole('button', { name: /Rechazar el cambio de nivel de Lucía/ })).toBeEnabled();
@@ -896,7 +923,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
           };
         },
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       const u = usuario();
       await u.click(
         await screen.findByRole('button', { name: 'Rechazar el cambio de nivel de Lucía Fernanda Prado Quispe' }),
@@ -919,7 +946,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
       ).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(llamadas(api, RUTA_RECHAZAR)).toEqual([{ motivo: 'Mejor esperar.' }]);
-      expect(await screen.findByText('No hay recomendaciones de cambio de nivel por resolver.')).toBeInTheDocument();
+      expect(await screen.findByText('No hay nada por aprobar.')).toBeInTheDocument();
     });
 
     it('un motivo con Enter (salto de línea) se envía en una sola línea', async () => {
@@ -940,7 +967,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
           },
         }),
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       const u = usuario();
       await u.click(await screen.findByRole('button', { name: /Rechazar el cambio de nivel de Lucía/ }));
       const dialogo = await screen.findByRole('dialog');
@@ -955,7 +982,7 @@ describe('recepción: «Cambios de nivel» (criterio 29)', () => {
         [RUTA_BANDEJA]: () => ({ estado: 200, cuerpo: bandeja() }),
         [RUTA_RECHAZAR]: () => error('SOLICITUD_YA_RESUELTA', 409, { estado: 'RECHAZADA' }),
       });
-      mostrar('/panel/cambios-de-nivel');
+      mostrar('/panel/aprobaciones');
       const u = usuario();
       await u.click(await screen.findByRole('button', { name: /Rechazar el cambio de nivel de Lucía/ }));
       const dialogo = await screen.findByRole('dialog');

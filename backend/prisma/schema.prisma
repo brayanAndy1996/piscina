@@ -87,6 +87,8 @@ model Academia {
   inasistencias           Inasistencia[]
   evaluaciones            Evaluacion[]
   solicitudesCambioNivel  SolicitudCambioNivel[]
+  propuestasEvaluacion    PropuestaEvaluacion[]
+  comentariosDeAlumnos    ComentarioAlumno[]
   multimedia              Multimedia[]
   descuentos              Descuento[]
   clasesParticulares      ClaseParticular[]
@@ -208,6 +210,11 @@ model Usuario {
   evaluacionesHechas             Evaluacion[]
   recomendacionesDeNivel         SolicitudCambioNivel[] @relation("RecomendacionDelEntrenador")
   recomendacionesResueltas       SolicitudCambioNivel[] @relation("RecomendacionResueltaPor")
+  propuestasDeEvaluacion         PropuestaEvaluacion[]  @relation("PropuestaDelEntrenador")
+  propuestasResueltas            PropuestaEvaluacion[]  @relation("PropuestaResueltaPor")
+  comentariosEscritos            ComentarioAlumno[]     @relation("ComentarioDelEntrenador")
+  comentariosResueltos           ComentarioAlumno[]     @relation("ComentarioResueltoPor")
+  comentariosAnulados            ComentarioAlumno[]     @relation("ComentarioAnuladoPor")
   multimediaSubida               Multimedia[]           @relation("MultimediaSubidaPor")
   multimediaEliminada            Multimedia[]           @relation("MultimediaEliminadaPor")
   consentimientosRegistrados     Consentimiento[]       @relation("ConsentimientoRegistradoPor")
@@ -427,6 +434,8 @@ model Alumno {
   inasistencias          Inasistencia[]
   evaluaciones           Evaluacion[]
   solicitudesCambioNivel SolicitudCambioNivel[]
+  propuestasEvaluacion   PropuestaEvaluacion[]
+  comentarios            ComentarioAlumno[]
   multimedia             Multimedia[]
   clasesParticulares     ClaseParticular[]
   clasesRecuperables     ClaseRecuperable[]
@@ -1462,4 +1471,84 @@ model CambioDatosAlumno {
   @@unique([academiaId, auditoriaId])
   @@index([academiaId, alumnoId, creadoEn])
   @@map("cambios_datos_alumno")
+}
+
+/// El estado de lo que envía un entrenador (041a, D-43). `REEMPLAZADA` es solo de la evaluación y `ANULADA` solo del comentario.
+enum EstadoPropuesta {
+  PENDIENTE
+  CONFIRMADA
+  RECHAZADA
+  REEMPLAZADA
+  ANULADA
+
+  @@map("estado_propuesta")
+}
+
+/// Cada versión de la evaluación que envía un entrenador (041a, criterios 10 y 12 a 15). `evaluaciones` solo tiene lo confirmado. Como mucho una `PENDIENTE` por alumno, mes y
+/// entrenador (índice único parcial `propuestas_evaluacion_una_pendiente_key`, que Prisma no modela); el contenido no cambia nunca (trigger `propuestas_evaluacion_estados`). Los CHECK,
+/// el índice de pendientes, las políticas y los privilegios van a mano.
+model PropuestaEvaluacion {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId    String          @map("academia_id") @db.Uuid
+  alumnoId      String          @map("alumno_id") @db.Uuid
+  entrenadorId  String          @map("entrenador_id") @db.Uuid
+  anio          Int             @db.SmallInt
+  mes           Int             @db.SmallInt
+  nivelCrol     NivelNatacion?  @map("nivel_crol")
+  nivelEspalda  NivelNatacion?  @map("nivel_espalda")
+  nivelPecho    NivelNatacion?  @map("nivel_pecho")
+  nivelMariposa NivelNatacion?  @map("nivel_mariposa")
+  resistencia   NivelNatacion?
+  respiracion   NivelNatacion?
+  tiempo25mCs   Int?            @map("tiempo_25m_cs")
+  tiempo50mCs   Int?            @map("tiempo_50m_cs")
+  observaciones String?
+  estado        EstadoPropuesta @default(PENDIENTE)
+  resueltaPor   String?         @map("resuelta_por") @db.Uuid
+  resueltaEn    DateTime?       @map("resuelta_en") @db.Timestamptz(3)
+  motivoRechazo String?         @map("motivo_rechazo")
+  creadoEn      DateTime        @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime        @map("actualizado_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation("PropuestaDelEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  resolutor  Usuario? @relation("PropuestaResueltaPor", fields: [academiaId, resueltaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@index([academiaId, alumnoId, creadoEn])
+  @@index([academiaId, entrenadorId, creadoEn])
+  @@map("propuestas_evaluacion")
+}
+
+/// Un comentario de un entrenador sobre un alumno (041a, criterios 11 y 19 a 21). Solo lo ven otros desde que recepción lo confirma; un confirmado se puede anular. El texto no cambia
+/// (trigger `comentarios_alumno_estados`). Los CHECK, el índice de pendientes, las políticas y los privilegios van a mano.
+model ComentarioAlumno {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId        String          @map("academia_id") @db.Uuid
+  alumnoId          String          @map("alumno_id") @db.Uuid
+  entrenadorId      String          @map("entrenador_id") @db.Uuid
+  texto             String
+  estado            EstadoPropuesta @default(PENDIENTE)
+  resueltaPor       String?         @map("resuelta_por") @db.Uuid
+  resueltaEn        DateTime?       @map("resuelta_en") @db.Timestamptz(3)
+  motivoRechazo     String?         @map("motivo_rechazo")
+  anuladaPor        String?         @map("anulada_por") @db.Uuid
+  anuladaEn         DateTime?       @map("anulada_en") @db.Timestamptz(3)
+  motivoAnulacion   String?         @map("motivo_anulacion")
+  claveIdempotencia String          @map("clave_idempotencia") @db.Uuid
+  creadoEn          DateTime        @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime        @map("actualizado_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation("ComentarioDelEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  resolutor  Usuario? @relation("ComentarioResueltoPor", fields: [academiaId, resueltaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  anulador   Usuario? @relation("ComentarioAnuladoPor", fields: [academiaId, anuladaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, entrenadorId, claveIdempotencia], map: "comentarios_alumno_entrenador_clave_key")
+  @@index([academiaId, alumnoId, creadoEn])
+  @@index([academiaId, entrenadorId, creadoEn])
+  @@map("comentarios_alumno")
 }
