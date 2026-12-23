@@ -774,7 +774,7 @@ salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la d
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», en el grupo «Asistencia y operación», solo para el
   administrador.
 
-**037a y 037b · Lote de ajustes: inscripción, ficha médica, planes, fotos, confirmación y QR de Yape** están implementadas y van en el mismo PR (#74), pendiente de unirse a `main`; las dos se marcan ✅ al unirlo. La 037a pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas; la 037b está en revisión. Son las dos entregas del lote 037 (D-38 y D-43). Trae:
+**037a y 037b · Lote de ajustes: inscripción, ficha médica, planes, fotos, confirmación y QR de Yape** están unidas a `main` (PR #74); las dos se marcan ✅ al unirlo. La 037a pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas; la 037b está en revisión. Son las dos entregas del lote 037 (D-38 y D-43). Trae:
 
 - **Ingreso:** en la página de ingreso de la academia, el botón **Inscripción** para quien todavía no es alumno.
 - **Inscripción:** el paso de datos se llama **Datos personales del alumno**, y el resumen explica el descuento por hermanos con el teléfono de la academia. El tipo de sangre es opcional. Para un menor, el apoderado va antes de la ficha y el contacto de emergencia es obligatorio; la casilla **Es el apoderado** usa sus datos. **Saltar este paso** vacía la ficha.

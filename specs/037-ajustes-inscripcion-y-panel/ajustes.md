@@ -5,9 +5,9 @@
 - **Fuente:** D-43 (aprobada, en [`docs/decisiones.md`](../../docs/decisiones.md)), puntos 1, 3, 4, 11 (solo el
   comentario), 12, 18 y 22. Cambia D-41 punto 4 (contacto de emergencia), el tipo de sangre obligatorio de 005 y «el plan no
   se borra, se desactiva» de 004. El sistema no está lanzado: no hay datos que migrar.
-- **Estado:** **aprobado por Bryan el 22/12/2026** (niveles, partición y DT). La 034b ya está en `main`. **037a: implementada,
-  pendiente de unir** (commits de `dfa39a4` al de cierre; la ronda 1 de [`rondas.md`](rondas.md) no tiene fallas críticas ni
-  altas). **037b: implementada, en revisión** (commits de `2172e60` a `d9655fe`, en el mismo PR #74 que la 037a; la ronda 1
+- **Estado:** **aprobado por Bryan el 22/12/2026** (niveles, partición y DT). La 034b ya está en `main`. **037a: unida a `main`
+  (PR #74)** (commits de `dfa39a4` al de cierre; la ronda 1 de [`rondas.md`](rondas.md) no tiene fallas críticas ni
+  altas). **037b: unida a `main`** (commits de `2172e60` a `d9655fe`, en el mismo PR #74 que la 037a; la ronda 1
   tampoco tiene críticas ni altas).
 - **Entregas (D-38, punto 3: tres cambios C):** **037a** = cambios 1, 2, 3, 4, 7 y 8 (C: 4 y 7, una tanda adversarial);
   **037b** = cambios 5 y 6 (C: 6, otra tanda). Cada una con su revisión; las dos van en el PR #74, como pidió Bryan.
