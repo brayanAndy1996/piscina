@@ -91,10 +91,16 @@ const INGRESO_MAXIMO = new Decimal('100000.00');
 /** El máximo de un egreso por la interfaz: lo que cabe en `numeric(10,2)`. La ruta ya limita a 99999.99 con `montoSchema`. */
 const EGRESO_MAXIMO = new Decimal('99999999.99');
 
-/** Lanza `RangeError` si el monto no es finito, no es mayor que 0, pasa del máximo o tiene más de dos decimales. */
-function validarMonto(monto: Decimal, maximo: Decimal): void {
+/**
+ * Lanza `RangeError` si el monto no es finito, no es mayor que 0, pasa del máximo o tiene más de dos decimales. Con `enEfectivo` (lo que sale o entra del
+ * cajón sin venir de un cobro: egreso y ajuste), además si no es múltiplo de S/ 0.10, porque no hay monedas menores (spec 040, criterio 15).
+ */
+function validarMonto(monto: Decimal, maximo: Decimal, enEfectivo = false): void {
   if (!Decimal.isDecimal(monto) || !monto.isFinite() || monto.lte(0) || monto.gt(maximo) || monto.decimalPlaces() > 2) {
     throw new RangeError('El monto del movimiento no es válido: debe ser mayor que 0 y tener hasta dos decimales.');
+  }
+  if (enEfectivo && monto.decimalPlaces() > 1) {
+    throw new RangeError('El monto en efectivo del movimiento debe ser un múltiplo de 0.10.');
   }
 }
 
@@ -147,7 +153,7 @@ function validarYNormalizarEgreso(egreso: Omit<EgresoEnCaja, 'cajaId'>): EgresoN
     throw new RangeError('La clave de idempotencia del egreso no es válida.');
   }
   if (!esUuid(egreso.usuarioId)) throw new RangeError('El usuarioId del egreso no tiene forma de UUID.');
-  validarMonto(egreso.monto, EGRESO_MAXIMO);
+  validarMonto(egreso.monto, EGRESO_MAXIMO, true);
   return { descripcion: descripcion.data, comprobante: comprobante.data, concepto };
 }
 
@@ -310,7 +316,7 @@ export async function registrarIngresoEnCaja(
  * datos, otro concepto u otra caja, 409 `CLAVE_YA_USADA`; la clave se mira antes que el estado de la caja) → 409 `CAJA_CERRADA` → 409 `CAJA_DE_OTRO_DIA` → 409
  * `EFECTIVO_INSUFICIENTE` (el egreso no deja el efectivo esperado por debajo de cero, DR-4). Después inserta con el siguiente `numero` y audita
  * `CAJA_EGRESO_REGISTRADO`. Antes de tocar la base valida las entradas con las reglas de la ruta (criterio 48 a): `RangeError` si la descripción,
- * el comprobante, la clave, el `usuarioId`, el concepto o el monto no son válidos. Guarda, audita y compara la descripción recortada y el comprobante
+ * el comprobante, la clave, el `usuarioId`, el concepto o el monto (que además debe ser múltiplo de S/ 0.10) no son válidos. Guarda, audita y compara la descripción recortada y el comprobante
  * normalizado (criterio 48 b), no lo que llegó.
  */
 export async function registrarEgresoEnCaja(
@@ -456,7 +462,7 @@ export async function registrarAjusteEnCaja(
     throw new RangeError('La clave de idempotencia del ajuste no es válida.');
   }
   if (!esUuid(ajuste.usuarioId)) throw new RangeError('El usuarioId del ajuste no tiene forma de UUID.');
-  validarMonto(ajuste.monto, EGRESO_MAXIMO);
+  validarMonto(ajuste.monto, EGRESO_MAXIMO, true);
 
   const caja = await bloquearCaja(tx, ajuste.cajaId, ajuste.usuarioId);
   if (!caja) throw noEncontrado();

@@ -8,15 +8,15 @@ import {
   type RespuestaCaja,
   type RespuestaHistorialCajas,
 } from '@aquagestion/contratos';
-import { aDecimal, aTextoMonto } from '../../comun/dinero';
+import { aTextoMonto } from '../../comun/dinero';
 import { fechaDeBase, hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { condicionDeAlcance } from './alcance';
+import { type ColumnasDeCierreDeCaja, filaDelCierreDeCaja, montosDelCierre } from './dominio/cierre';
 import { esDeOtroDia } from './dominio/dia';
-import { calcularDiferencia } from './dominio/esperado';
 import { consultaInvalida, noEncontrado } from './errores';
 import { leerCaja } from './lectura';
 import { GENERADOR_PDF_CIERRE, type DatosPdfCierre, type GeneradorPdfCierre } from './pdf/cierre-pdf';
@@ -49,7 +49,7 @@ export interface PdfDeCierre {
   readonly contenido: Buffer;
 }
 
-interface FilaDeLista {
+interface FilaDeLista extends ColumnasDeCierreDeCaja {
   id: string;
   fecha: string;
   estado: 'ABIERTA' | 'CERRADA';
@@ -62,9 +62,6 @@ interface FilaDeLista {
   ingresos_transferencia: string;
   egresos_efectivo: string;
   cierre_numero: number | null;
-  cierre_monto_declarado: string | null;
-  cierre_diferencia: string | null;
-  cierre_esperado_efectivo: string | null;
   cierre_tardio: boolean | null;
   cierre_cerrado_por_id: string | null;
   cierre_cerrado_por_nombres: string | null;
@@ -118,7 +115,9 @@ export class HistorialService {
                s.ingresos_efectivo::text AS ingresos_efectivo, s.ingresos_yape::text AS ingresos_yape,
                s.ingresos_transferencia::text AS ingresos_transferencia, s.egresos_efectivo::text AS egresos_efectivo,
                uc.numero::int AS cierre_numero, uc.monto_declarado::text AS cierre_monto_declarado,
-               uc.diferencia::text AS cierre_diferencia, uc.esperado_efectivo::text AS cierre_esperado_efectivo,
+               uc.esperado_efectivo::text AS cierre_esperado_efectivo, uc.ingresos_yape::text AS cierre_ingresos_yape,
+               uc.ingresos_transferencia::text AS cierre_ingresos_transferencia, uc.declarado_yape::text AS cierre_declarado_yape,
+               uc.declarado_transferencia::text AS cierre_declarado_transferencia, uc.recibido_por AS cierre_recibido_por,
                uc.tardio AS cierre_tardio, uc.cerrado_por::text AS cierre_cerrado_por_id,
                uc.nombres AS cierre_cerrado_por_nombres, uc.apellidos AS cierre_cerrado_por_apellidos,
                uc.cerrado_en AS cierre_cerrado_en
@@ -133,7 +132,8 @@ export class HistorialService {
              WHERE m.academia_id = c.academia_id AND m.caja_id = c.id
           ) s
           LEFT JOIN LATERAL (
-            SELECT k.numero, k.monto_declarado, k.diferencia, k.esperado_efectivo, k.tardio, k.cerrado_por, k.cerrado_en,
+            SELECT k.numero, k.monto_declarado, k.esperado_efectivo, k.ingresos_yape, k.ingresos_transferencia, k.declarado_yape,
+                   k.declarado_transferencia, k.recibido_por, k.tardio, k.cerrado_por, k.cerrado_en,
                    cp.nombres, cp.apellidos
               FROM cierres_caja k
               JOIN usuarios cp ON cp.academia_id = k.academia_id AND cp.id = k.cerrado_por
@@ -239,23 +239,16 @@ export class HistorialService {
 
   private cajaDeLista(fila: FilaDeLista, ahora: Date): CajaHistorial {
     let ultimoCierre: CajaHistorial['ultimoCierre'] = null;
+    const montos = filaDelCierreDeCaja(fila);
     if (
+      montos !== null &&
       fila.cierre_numero !== null &&
-      fila.cierre_monto_declarado !== null &&
-      fila.cierre_diferencia !== null &&
-      fila.cierre_esperado_efectivo !== null &&
       fila.cierre_tardio !== null &&
       fila.cierre_cerrado_por_id !== null
     ) {
-      const { resultado } = calcularDiferencia(
-        aDecimal(fila.cierre_monto_declarado),
-        aDecimal(fila.cierre_esperado_efectivo),
-      );
       ultimoCierre = {
         numero: fila.cierre_numero,
-        montoDeclarado: aTextoMonto(fila.cierre_monto_declarado),
-        diferencia: aTextoMonto(fila.cierre_diferencia),
-        resultado,
+        ...montosDelCierre(montos),
         tardio: fila.cierre_tardio,
         cerradoPor: {
           id: fila.cierre_cerrado_por_id,

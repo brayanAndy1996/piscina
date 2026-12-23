@@ -1,5 +1,6 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el pago desde caja sale de la caja abierta del administrador que paga, así que la caja de las pruebas la abre el administrador. Lo demás no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): solo desde caja: «otro monto» pasa de un céntimo más a diez céntimos más ("300.10"). El pago externo no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -205,7 +206,7 @@ describe('doble clic y reintento de un pago a entrenador (criterio 14)', () => {
     const CAMBIOS_DE_UN_PAGO_DESDE_CAJA: [string, (e: Escenario019) => Objeto][] = [
       ['otro entrenador', (e) => ({ entrenadorId: e.e2.id })],
       ['otro periodo', () => ({ periodo: '2026-10' })],
-      ['otro monto', () => ({ monto: '300.01' })],
+      ['otro monto', () => ({ monto: '300.10' })],
       ['otro concepto', () => ({ concepto: 'Adelanto de noviembre' })],
       ['otro origen (EXTERNO)', () => ({ origen: 'EXTERNO', fechaPago: HOY })],
     ];

@@ -1,11 +1,14 @@
 import {
   type Caja,
   type CierreCaja,
+  DENOMINACIONES,
+  type Desglose,
   formatearSoles,
   type MetodoPago,
   type MovimientoCaja,
   type PersonaCaja,
   type ResultadoCierre,
+  sumarDesglose,
 } from '@aquagestion/contratos';
 import { performance } from 'node:perf_hooks';
 import PDFDocument from 'pdfkit';
@@ -80,6 +83,7 @@ const NOMBRE_DE_RESULTADO: Readonly<Record<ResultadoCierre, string>> = {
   CUADRA: 'Cuadra',
   SOBRANTE: 'Sobrante',
   FALTANTE: 'Faltante',
+  MIXTO: 'Sobra y falta',
 };
 
 interface Columna {
@@ -97,6 +101,23 @@ const COLUMNAS: readonly Columna[] = [
   { titulo: 'Método', ancho: 62, alinear: 'left' },
   { titulo: 'Alumno o comprobante', ancho: 130, alinear: 'left' },
   { titulo: 'Monto', ancho: 71, alinear: 'right' },
+];
+
+/** «Lo que entró por método» (spec 040, criterio 19). */
+const COLUMNAS_DE_METODOS: readonly Columna[] = [
+  { titulo: 'Método', ancho: 80, alinear: 'left' },
+  { titulo: 'N° de cobros', ancho: 55, alinear: 'right' },
+  { titulo: 'Entró', ancho: 80, alinear: 'right' },
+  { titulo: 'Esperado', ancho: 80, alinear: 'right' },
+  { titulo: 'Declarado', ancho: 80, alinear: 'right' },
+  { titulo: 'Diferencia', ancho: 140, alinear: 'right' },
+];
+
+/** «Efectivo contado»: las once denominaciones y su total. */
+const COLUMNAS_DE_CONTEO: readonly Columna[] = [
+  { titulo: 'Denominación', ancho: 130, alinear: 'left' },
+  { titulo: 'Cantidad', ancho: 70, alinear: 'right' },
+  { titulo: 'Subtotal', ancho: 100, alinear: 'right' },
 ];
 
 const RELLENO_DE_CELDA = 2;
@@ -137,8 +158,14 @@ export class Tramos {
 
 const nombreCompleto = (persona: PersonaCaja): string => `${persona.nombres} ${persona.apellidos}`;
 
-/** La diferencia con su signo y su resultado: `-S/ 4.50 (Faltante)`, `S/ 0.30 (Sobrante)`, `S/ 0.00 (Cuadra)` (PQ10). */
-function textoDeDiferencia(diferencia: string, resultado: ResultadoCierre): string {
+/** El resultado de una sola diferencia, por su propio signo (spec 040, criterio 19): nunca el de toda la caja. */
+function resultadoPorSigno(diferencia: string): ResultadoCierre {
+  if (diferencia.startsWith('-')) return 'FALTANTE';
+  return /[1-9]/.test(diferencia) ? 'SOBRANTE' : 'CUADRA';
+}
+
+/** La diferencia con su signo y un resultado: `-S/ 4.50 (Faltante)`, `S/ 0.30 (Sobrante)`, `S/ 0.00 (Cuadra)` (PQ10). */
+function textoDeDiferencia(diferencia: string, resultado = resultadoPorSigno(diferencia)): string {
   const negativa = diferencia.startsWith('-');
   const sinSigno = negativa ? diferencia.slice(1) : diferencia;
   return `${negativa ? '-' : ''}${formatearSoles(sinSigno)} (${NOMBRE_DE_RESULTADO[resultado]})`;
@@ -190,10 +217,10 @@ function linea(doc: Documento, texto: string, fuente: string = FUENTE, tamano = 
 }
 
 /** El alto de una fila: el de su celda más alta con la fuente dada (tamaño 8) más el relleno de arriba y de abajo. Deja esa fuente activa. */
-function altoDeFila(doc: Documento, celdas: readonly string[], fuente: string): number {
+function altoDeFila(doc: Documento, celdas: readonly string[], fuente: string, columnas = COLUMNAS): number {
   doc.font(fuente).fontSize(8);
   const celdaMasAlta = Math.max(
-    ...COLUMNAS.map((columna, indice) =>
+    ...columnas.map((columna, indice) =>
       doc.heightOfString(celdas[indice] ?? '', { width: columna.ancho - 2 * RELLENO_DE_CELDA, align: columna.alinear }),
     ),
   );
@@ -201,10 +228,17 @@ function altoDeFila(doc: Documento, celdas: readonly string[], fuente: string): 
 }
 
 /** Escribe una fila en `y`; `alto` es el que dio `altoDeFila` con las mismas celdas y la misma fuente. */
-function filaDeTabla(doc: Documento, celdas: readonly string[], y: number, fuente: string, alto: number): number {
+function filaDeTabla(
+  doc: Documento,
+  celdas: readonly string[],
+  y: number,
+  fuente: string,
+  alto: number,
+  columnas = COLUMNAS,
+): number {
   doc.font(fuente).fontSize(8);
   let x = MARGEN;
-  COLUMNAS.forEach((columna, indice) => {
+  columnas.forEach((columna, indice) => {
     doc.text(celdas[indice] ?? '', x + RELLENO_DE_CELDA, y + RELLENO_DE_CELDA, {
       width: columna.ancho - 2 * RELLENO_DE_CELDA,
       align: columna.alinear,
@@ -214,15 +248,13 @@ function filaDeTabla(doc: Documento, celdas: readonly string[], y: number, fuent
   return alto;
 }
 
-function encabezadoDeTabla(doc: Documento, y: number): number {
-  const titulos = COLUMNAS.map((columna) => textoParaPdf(columna.titulo));
-  const alto = filaDeTabla(doc, titulos, y, FUENTE_NEGRITA, altoDeFila(doc, titulos, FUENTE_NEGRITA));
+function encabezadoDeTabla(doc: Documento, y: number, columnas = COLUMNAS): number {
+  const titulos = columnas.map((columna) => textoParaPdf(columna.titulo));
+  const altoDelTitulo = altoDeFila(doc, titulos, FUENTE_NEGRITA, columnas);
+  const alto = filaDeTabla(doc, titulos, y, FUENTE_NEGRITA, altoDelTitulo, columnas);
   const base = y + alto;
-  doc
-    .moveTo(MARGEN, base)
-    .lineTo(doc.page.width - MARGEN, base)
-    .lineWidth(0.5)
-    .stroke();
+  const derecha = MARGEN + columnas.reduce((suma, columna) => suma + columna.ancho, 0);
+  doc.moveTo(MARGEN, base).lineTo(derecha, base).lineWidth(0.5).stroke();
   return alto;
 }
 
@@ -244,6 +276,71 @@ async function tabla(doc: Documento, movimientos: readonly MovimientoCaja[], tra
   }
   doc.x = MARGEN;
   doc.y = y + 6;
+}
+
+/** Una tabla corta con su título, que pasa entera a la página siguiente si no cabe (spec 040, criterio 19). La última fila va en negrita si es un total. */
+async function tablaCorta(
+  doc: Documento,
+  titulo: string,
+  columnas: readonly Columna[],
+  filas: readonly (readonly string[])[],
+  tramos: Tramos,
+  conTotal = false,
+): Promise<void> {
+  const textos = filas.map((fila) => fila.map(textoParaPdf));
+  const fuenteDe = (indice: number): string => (conTotal && indice === textos.length - 1 ? FUENTE_NEGRITA : FUENTE);
+  const altos = textos.map((fila, indice) => altoDeFila(doc, fila, fuenteDe(indice), columnas));
+  // El título (11 pt) y el encabezado caben de sobra en 40 puntos.
+  const necesario = 40 + altos.reduce((suma, alto) => suma + alto, 0);
+  if (doc.y + necesario > doc.page.height - doc.page.margins.bottom) doc.addPage();
+  linea(doc, titulo, FUENTE_NEGRITA, 11);
+  doc.moveDown(0.3);
+  let y = doc.y;
+  y += encabezadoDeTabla(doc, y, columnas);
+  for (const [indice, fila] of textos.entries()) {
+    y += filaDeTabla(doc, fila, y, fuenteDe(indice), altos[indice] ?? 0, columnas);
+    await tramos.cederSiToca();
+  }
+  doc.x = MARGEN;
+  doc.y = y + 6;
+}
+
+/** Método, número de cobros, lo que entró, lo esperado, lo declarado y la diferencia. El número de cobros sale de los ingresos hasta el cierre. */
+function filasPorMetodo({ cierre, movimientos }: DatosPdfCierre): string[][] {
+  const metodos = [
+    {
+      metodo: 'EFECTIVO',
+      clave: 'efectivo',
+      declarado: cierre.montoDeclarado,
+      diferencia: cierre.diferencia,
+    },
+    { metodo: 'YAPE', clave: 'yape', declarado: cierre.declaradoYape, diferencia: cierre.diferenciaYape },
+    {
+      metodo: 'TRANSFERENCIA',
+      clave: 'transferencia',
+      declarado: cierre.declaradoTransferencia,
+      diferencia: cierre.diferenciaTransferencia,
+    },
+  ] as const;
+  return metodos.map(({ metodo, clave, declarado, diferencia }) => [
+    NOMBRE_DE_METODO[metodo],
+    String(movimientos.filter((movimiento) => movimiento.tipo === 'INGRESO' && movimiento.metodo === metodo).length),
+    formatearSoles(cierre.ingresos[clave]),
+    formatearSoles(cierre.esperado[clave]),
+    formatearSoles(declarado),
+    textoDeDiferencia(diferencia),
+  ]);
+}
+
+/** Las once denominaciones con su cantidad y su subtotal (la misma suma de la API y la web) y el total contado. */
+function filasDelConteo(desglose: Desglose, total: string): string[][] {
+  const enCero = Object.fromEntries(DENOMINACIONES.map(({ clave }) => [clave, 0])) as Desglose;
+  const filas = DENOMINACIONES.map(({ clave, centimos, tipo }) => [
+    `${tipo === 'MONEDA' ? 'Moneda' : 'Billete'} de S/ ${centimos < 100 ? `0.${centimos}` : String(centimos / 100)}`,
+    String(desglose[clave]),
+    formatearSoles(sumarDesglose({ ...enCero, [clave]: desglose[clave] })),
+  ]);
+  return [...filas, ['Total', '', formatearSoles(total)]];
 }
 
 async function dibujar(doc: Documento, datos: DatosPdfCierre, tramos: Tramos): Promise<void> {
@@ -271,8 +368,16 @@ async function dibujar(doc: Documento, datos: DatosPdfCierre, tramos: Tramos): P
   linea(doc, `Ingresos por transferencia: ${formatearSoles(cierre.ingresos.transferencia)}`);
   linea(doc, `Egresos: ${formatearSoles(cierre.egresos.efectivo)}`);
   linea(doc, `Esperado en efectivo: ${formatearSoles(cierre.esperado.efectivo)}`);
-  linea(doc, `Declarado: ${formatearSoles(cierre.montoDeclarado)}`);
-  linea(doc, `Diferencia: ${textoDeDiferencia(cierre.diferencia, cierre.resultado)}`, FUENTE_NEGRITA);
+  doc.moveDown(0.6);
+
+  await tablaCorta(doc, 'Lo que entró por método', COLUMNAS_DE_METODOS, filasPorMetodo(datos), tramos);
+  linea(doc, `Diferencia total: ${textoDeDiferencia(cierre.diferenciaTotal, cierre.resultado)}`, FUENTE_NEGRITA);
+  doc.moveDown(0.6);
+
+  const conteo = filasDelConteo(cierre.desglose, cierre.montoDeclarado);
+  await tablaCorta(doc, 'Efectivo contado', COLUMNAS_DE_CONTEO, conteo, tramos, true);
+  tramos.comprobarSenal();
+  linea(doc, `Efectivo recibido por ${cierre.recibidoPor}`, FUENTE_NEGRITA);
   if (cierre.observacion !== null) linea(doc, `Observación: ${cierre.observacion}`);
   doc.moveDown(0.6);
 

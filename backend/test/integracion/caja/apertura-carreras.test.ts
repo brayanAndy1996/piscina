@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 12 y 13 y «Pruebas protegidas existentes que cambian»; D-39 puntos 1 y 2): las aperturas simultáneas de personas distintas responden 201 las dos (cada una abre la suya) y solo las de la misma
 // persona se excluyen (`CAJA_YA_ABIERTA`); la clave de una apertura es de la caja de quien la abrió: otra persona con la misma clave recibe 409 CLAVE_YA_USADA. Lo demás (doble clic de la misma persona, claves de B) no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): «otro monto» de la clave repetida pasa de un céntimo más a diez céntimos más ("100.10"), que es un monto que sí se puede abrir.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -173,7 +174,7 @@ describe('apertura: carreras e idempotencia (criterios 13 y 16)', () => {
       await abrir({ claveIdempotencia: clave, montoInicial: '100.00' });
       const antes = await instantaneaDeCaja(e.A.id);
 
-      const repetida = await abrir({ claveIdempotencia: clave, montoInicial: '100.01' });
+      const repetida = await abrir({ claveIdempotencia: clave, montoInicial: '100.10' });
 
       expect(repetida.status, repetida.texto).toBe(409);
       expect(codigoDe(repetida)).toBe('CLAVE_YA_USADA');

@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): «otro monto» de la clave repetida pasa de un céntimo más a diez céntimos más ("100.10").
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -250,7 +251,7 @@ describe('apertura por persona (criterios 10, 11 y 13)', () => {
       const clave = randomUUID();
       await abrir({ claveIdempotencia: clave, montoInicial: '100.00' });
 
-      const otroMonto = await abrir({ claveIdempotencia: clave, montoInicial: '100.01' });
+      const otroMonto = await abrir({ claveIdempotencia: clave, montoInicial: '100.10' });
 
       expect(otroMonto.status, otroMonto.texto).toBe(409);
       expect(codigoDe(otroMonto)).toBe('CLAVE_YA_USADA');
