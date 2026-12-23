@@ -99,6 +99,18 @@ describe('la sección «QR de Yape» (criterio 6.8)', () => {
     expect((envio?.headers as Record<string, string>)['Content-Type']).toBe('image/png');
     expect(within(seccion).getByText('QR actual: 1200 × 1600 píxeles.')).toBeInTheDocument();
     await waitFor(() => expect(api.mock.calls.filter(([url]) => url === '/api/qr-yape')).toHaveLength(2));
+    expect(within(seccion).getByLabelText('Cambiar el QR')).toHaveFocus();
+  });
+
+  it('«Cancelar» descarta la imagen elegida y lleva el foco al selector de archivo', async () => {
+    servidor(null);
+    const { usuario, seccion } = await abrir();
+    await usuario.upload(await within(seccion).findByLabelText('Imagen del QR'), PNG());
+
+    await usuario.click(within(seccion).getByRole('button', { name: 'Cancelar' }));
+
+    expect(within(seccion).queryByRole('img', { name: 'Vista previa del QR elegido' })).not.toBeInTheDocument();
+    expect(within(seccion).getByLabelText('Imagen del QR')).toHaveFocus();
   });
 
   it('un archivo que no es JPG ni PNG se avisa sin enviarlo', async () => {
@@ -135,5 +147,6 @@ describe('la sección «QR de Yape» (criterio 6.8)', () => {
     expect(await within(seccion).findByText('QR quitado.')).toBeInTheDocument();
     expect(within(seccion).getByText('Tu academia todavía no tiene QR de Yape.')).toBeInTheDocument();
     expect(peticiones(api, 'DELETE /api/configuracion/qr-yape')).toHaveLength(1);
+    await waitFor(() => expect(within(seccion).getByLabelText('Imagen del QR')).toHaveFocus());
   });
 });

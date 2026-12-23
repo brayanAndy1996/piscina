@@ -788,6 +788,53 @@ Para probarlo, con `npm run dev` encendido:
    el ZIP tiene una carpeta por mes (`AAAA-MM`). Si una foto se borró después de cargar la lista, el ZIP la deja fuera y avisa
    «No se pudo incluir 1 foto(s): puede que las hayan borrado.». Sin fotos no hay botón.
 
+## Después de traer la historia 037b
+
+La 037b es la segunda entrega del lote de ajustes del 21 y 22/12/2026 (037, D-43). Cambia el orden de la confirmación y del
+seguimiento (el WhatsApp va arriba), el WhatsApp de respaldo (si la academia no tiene uno para comprobantes, el botón usa su
+teléfono cuando es un celular) y agrega el QR de Yape: la academia lo sube en **Configuración**, y lo ven quien paga y recepción.
+Tiene una migración nueva, `20261222120200_qr_yape` (la tabla del QR). Con la 037a, el lote suma tres migraciones.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla, que agrega el
+  QR de ejemplo de `delfines`. Úsalo en lugar de `npm run db:migrar`, que no corre la semilla.
+- Si no hiciste los pasos de la 037a, haz también `npm ci`. La 037b no trae paquetes ni variables nuevas.
+- El QR de ejemplo se agrega solo si la academia nunca tuvo una fila de QR: si lo quitaste o lo cambiaste, repetir el comando no
+  lo vuelve a poner.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. **QR de ejemplo.** Entra como administrador de `delfines` en **http://localhost:5173/a/delfines/ingresar**, con el DNI
+   `10000001`, y abre **Configuración**. Debajo del formulario, la sección **QR de Yape** dice «QR actual: 600 × 600 píxeles.» y
+   muestra el código de ejemplo, que dice que no es un QR de pago.
+2. **Subir uno.** En **QR de Yape**, pulsa **Elegir imagen** y elige un QR en JPG o PNG, de hasta 5 MB y de al menos 100 × 100
+   píxeles. El sistema no lee el QR: revisa la vista previa («Comprueba que sea el QR correcto») y pulsa **Guardar QR**. Aparece
+   «QR guardado.».
+3. **Quitarlo.** Pulsa **Quitar QR** y confirma con **Quitar** en «¿Quitar el QR de Yape?». Aparece «QR quitado.», y quienes paguen
+   verán solo el número de Yape. Sube otro QR para seguir con los pasos siguientes.
+4. **Recepción.** Entra como la secretaria (`10000002`) y abre **Solicitudes de inscripción**. En una tarjeta **Pendiente de
+   pago**, pulsa **Registrar el Yape o la transferencia** y elige **Yape** en **Método de pago**: aparece **Mostrar QR de Yape**,
+   que abre el QR a pantalla completa; **Cerrar el QR** vuelve al diálogo. Con efectivo o transferencia no aparece. El mismo botón
+   está en **Renovar la mensualidad** y en **Cobrar la clase particular**, con Yape elegido.
+5. **Confirmación.** Inscribe a una persona nueva desde el formulario público (ver "Probar la inscripción pública"). En la
+   confirmación, el orden es: el WhatsApp, **Paga con Yape o transferencia** (con el QR, el número y la transferencia), el monto, la
+   reserva, el código y el enlace. **Guardar imagen del QR** baja el PNG, para pagar desde la galería del mismo celular.
+6. **Seguimiento.** Pulsa **Ver el seguimiento de mi solicitud**. Arriba está el bloque de WhatsApp, después el Yape con su QR, y el
+   formulario **Pagar con Yape o transferencia** va al final. Si quitas el QR (paso 3) y vuelves a abrirlo, queda solo el número de
+   Yape.
+7. **WhatsApp de respaldo.** En **Configuración**, deja vacío el **WhatsApp de la academia para enviar comprobantes**, pon como
+   **Teléfono de la academia** un celular (por ejemplo `+51 987 654 321`) y guarda. En el seguimiento, el botón dice **Escribir por
+   WhatsApp al 987654321**. Con un fijo (por ejemplo `(01) 234 5678`), no hay botón y la página dice «¿Dudas o ya pagaste? Llama a
+   la academia al (01) 234 5678.». Al terminar, vuelve a poner los datos que quieras.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1138,7 +1185,7 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
    datos personales** y **Acepto el deslinde de responsabilidad**, y pulsa **Enviar inscripción**.
 5. La página **Tu solicitud quedó registrada** muestra tu código (`AQ-` y seis caracteres), el enlace de seguimiento y hasta
    qué hora está reservado tu cupo (hora de Lima). Copia el código y el enlace: son la única forma de seguir tu solicitud.
-   Si la academia tiene datos de pago (en `delfines`, sí), también verás **Paga con Yape o transferencia**, con el monto, el Yape, la transferencia y, si hay, el WhatsApp de la academia para comprobantes (`987000444`). El botón **Enviar comprobante por WhatsApp** abre WhatsApp en otra pestaña con un mensaje ya escrito. La frase «Paga S/ … en recepción o por Yape o transferencia» dice cuánto pagar y hasta cuándo.
+   Si la academia tiene datos de pago (en `delfines`, sí), también verás, arriba, **¿Dudas o ya pagaste? Escríbenos por WhatsApp** con el WhatsApp de la academia para comprobantes (`987000444`) y el botón **Escribir por WhatsApp al 987000444**, que abre WhatsApp en otra pestaña con un mensaje ya escrito. Después vienen **Paga con Yape o transferencia** (con el QR de Yape, desde la 037b, el número y la transferencia) y el monto. La frase «Paga S/ … en recepción o por Yape o transferencia» dice cuánto pagar y hasta cuándo.
    Hoy no sale ningún correo: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra ninguno, y el enlace solo se ve en esta pantalla (ver «El correo (CORREO_PROVEEDOR)»).
 6. Pulsa **Ver el seguimiento de mi solicitud**. Verás el estado **Pendiente de pago**, el plan, los días y las horas, el
    monto y la fecha límite de la reserva.
@@ -1489,7 +1536,7 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 
 **Enviar un comprobante** (desde el enlace de seguimiento)
 
-8. Inscribe a una persona nueva desde el formulario público (ver "Probar la inscripción pública"). En la pantalla de confirmación, pulsa **Ver el seguimiento de mi solicitud**. Verás **Pendiente de pago** y el formulario **Pagar con Yape o transferencia**, con los datos de pago de la academia. La consulta con código y DNI no muestra el formulario: solo el enlace de seguimiento lo tiene. Debajo de los datos de pago verás **¿Prefieres enviarlo por WhatsApp?**, con el número `987000444` y el botón **Enviar comprobante por WhatsApp**: abre WhatsApp en otra pestaña con el código, tu primer nombre y el monto ya escritos. El sistema no envía nada, y el mensaje no lleva la foto: la adjuntas tú en WhatsApp.
+8. Inscribe a una persona nueva desde el formulario público (ver "Probar la inscripción pública"). En la pantalla de confirmación, pulsa **Ver el seguimiento de mi solicitud**. Verás **Pendiente de pago**. Arriba aparece **¿Dudas o ya pagaste? Escríbenos por WhatsApp**, con el número `987000444` y el botón **Escribir por WhatsApp al 987000444**: abre WhatsApp en otra pestaña con el código, tu primer nombre y el monto ya escritos. Después están los datos de pago de la academia (**Yape**, con su QR si lo tiene, y **Transferencia**) y, al final, el formulario **Pagar con Yape o transferencia**. La consulta con código y DNI no muestra los datos de pago ni el formulario: solo el enlace de seguimiento los tiene. El sistema no envía nada, y el mensaje no lleva la foto: la adjuntas tú en WhatsApp.
 9. Elige el método (**Yape** o **Transferencia bancaria**) y escribe el número de operación, que está en tu comprobante. Deja el monto con el total, pon la fecha de la operación (entre el día de tu solicitud y hoy) y elige una imagen JPG o PNG de hasta 5 MB, de entre 100 y 8000 píxeles por lado. Pulsa **Enviar comprobante**: la solicitud pasa a **Comprobante en revisión** y el cupo sigue reservado.
 10. Si envías un número de operación que ya se usó, la web dice «Ese número de operación ya se registró». Si el monto no es el total, dice «El monto debe ser igual al total a pagar» y lo corrige.
 
@@ -1501,7 +1548,7 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 
 **Datos de pago**
 
-14. En **Configuración** (`/panel/configuracion`), el grupo **Datos de pago** tiene **Número de Yape**, **Titular del Yape**, **Banco de la transferencia**, **Número de cuenta**, **CCI**, **Titular de la cuenta** y **WhatsApp de la academia para enviar comprobantes** (un celular de 9 dígitos que empieza con 9; los espacios y guiones se ignoran). Los que dejes vacíos no se muestran al cliente. El WhatsApp puede ir solo, pero si solo lo pones, la página de seguimiento sigue diciendo que la academia no publicó sus datos de pago, y muestra el WhatsApp debajo. Si todos lo están, el seguimiento dice «La academia todavía no publicó sus datos de pago en esta página».
+14. En **Configuración** (`/panel/configuracion`), el grupo **Datos de pago** tiene **Número de Yape**, **Titular del Yape**, **Banco de la transferencia**, **Número de cuenta**, **CCI**, **Titular de la cuenta** y **WhatsApp de la academia para enviar comprobantes** (un celular de 9 dígitos que empieza con 9; los espacios y guiones se ignoran). Los que dejes vacíos no se muestran al cliente. El WhatsApp puede ir solo, pero si solo lo pones, la página de seguimiento sigue diciendo que la academia no publicó sus datos de pago, y muestra el WhatsApp arriba. Si lo dejas vacío, el botón usa el teléfono de la academia cuando es un celular; con un fijo, la página dice «¿Dudas o ya pagaste? Llama a la academia al …». Sin Yape ni transferencia, el seguimiento dice «La academia todavía no publicó sus datos de pago en esta página».
 
 **Otras comprobaciones**
 
@@ -1509,12 +1556,13 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 - Un comprobante de un mes que ya terminó aparece con la marca **Mes terminado**. Se puede aprobar o rechazar; si lo rechazas, el cliente ya no podrá volver a pagar.
 - Un comprobante ya rechazado no se puede aprobar: la web dice «Este comprobante ya se había rechazado, así que no se puede aprobar. Actualizamos la lista».
 - Con tu caja cerrada, el botón **Aprobar** no se activa, y el rechazo sigue funcionando.
-- El WhatsApp de la academia solo aparece en **Pendiente de pago** y en **Pago rechazado**. Lo que envías por WhatsApp no cambia el estado: la solicitud sigue como está hasta que subas el comprobante en el seguimiento o recepción lo registre desde **Solicitudes de inscripción**.
+- El bloque de WhatsApp solo aparece en **Pendiente de pago** y en **Pago rechazado**, en la confirmación y en el seguimiento. Usa el WhatsApp de la academia para comprobantes o, si lo dejas vacío, su teléfono cuando es un celular. Lo que envías por WhatsApp no cambia el estado: la solicitud sigue como está hasta que subas el comprobante en el seguimiento o recepción lo registre desde **Solicitudes de inscripción**.
 
 **Datos de ejemplo**
 
 - `delfines` trae el Yape pendiente de **AQ-SM0003** (paso 1), con su comprobante de ejemplo y los datos de pago de ejemplo, que incluyen el WhatsApp `987000444` en una base nueva (ver "Después de traer la historia 023b"). Repetir `npm run db:preparar` no lo duplica, no vuelve a poner un dato de pago que hayas quitado y no cambia lo que hayas aprobado o rechazado.
 - Los nombres y los DNI de estas solicitudes son inventados.
+- Desde la 037b, `delfines` trae también un QR de Yape de ejemplo, que no sirve para pagar (ver «Después de traer la historia 037b»).
 
 ## Probar el carnet y el QR
 

@@ -10,10 +10,12 @@ type Pedir = (senal: AbortSignal) => Promise<Blob>;
 /**
  * Una imagen que se pide con `fetch` (con la sesión o con una cabecera propia) y se muestra con una URL de objeto (lote 037b, criterio 6.9).
  * La URL se revoca al salir o al cambiar lo pedido, y una petición en camino se cancela. Nada va a la caché ni al almacenamiento del
- * navegador. `pedir` en `null` no pide nada; debe ser estable entre renderizados. `fallar` marca como rota una imagen que no se pudo pintar.
+ * navegador. `pedir` en `null` no pide nada; debe ser estable entre renderizados. Al cambiar `version` se pide otra vez: desde ese mismo
+ * renderizado la imagen está `cargando`, así la anterior nunca se ve junto a datos nuevos. `fallar` marca como rota una imagen que no se
+ * pudo pintar.
  */
-export function useImagenDeObjeto(pedir: Pedir | null): { imagen: ImagenDeObjeto; fallar: () => void } {
-  const [resultado, setResultado] = useState<{ de: Pedir; imagen: ImagenDeObjeto } | null>(null);
+export function useImagenDeObjeto(pedir: Pedir | null, version = 0): { imagen: ImagenDeObjeto; fallar: () => void } {
+  const [resultado, setResultado] = useState<{ de: Pedir; version: number; imagen: ImagenDeObjeto } | null>(null);
   useEffect(() => {
     if (!pedir) return;
     const control = new AbortController();
@@ -22,31 +24,38 @@ export function useImagenDeObjeto(pedir: Pedir | null): { imagen: ImagenDeObjeto
       (contenido) => {
         if (control.signal.aborted) return;
         url = URL.createObjectURL(contenido);
-        setResultado({ de: pedir, imagen: { estado: 'lista', url } });
+        setResultado({ de: pedir, version, imagen: { estado: 'lista', url } });
       },
       (error: unknown) => {
         if (control.signal.aborted) return;
-        setResultado({ de: pedir, imagen: { estado: 'error', error } });
+        setResultado({ de: pedir, version, imagen: { estado: 'error', error } });
       },
     );
     return () => {
       control.abort();
       if (url) URL.revokeObjectURL(url);
+      // Lo revocado no se guarda: si se vuelve a pedir lo mismo, no se pinta una URL que ya no existe.
+      setResultado(null);
     };
-  }, [pedir]);
+  }, [pedir, version]);
   const fallar = useCallback(() => {
-    if (pedir) setResultado({ de: pedir, imagen: { estado: 'error', error: null } });
-  }, [pedir]);
-  return { imagen: resultado && resultado.de === pedir ? resultado.imagen : { estado: 'cargando' }, fallar };
+    if (pedir) setResultado({ de: pedir, version, imagen: { estado: 'error', error: null } });
+  }, [pedir, version]);
+  const vigente = resultado && resultado.de === pedir && resultado.version === version;
+  return { imagen: vigente ? resultado.imagen : { estado: 'cargando' }, fallar };
 }
 
-/** El QR de quien paga, o `null` si la academia no tiene QR para esta solicitud (criterios 6.7 y 6.9). */
-export function useQrDeSolicitud(nombreCorto: string, token: string, hayQr: boolean) {
+/**
+ * El QR de quien paga, o `null` si la academia no tiene QR para esta solicitud (criterios 6.7 y 6.9). `version` es la de los datos de pago
+ * que se ven (`dataUpdatedAt` de la consulta): cada respuesta nueva trae también la imagen de nuevo, porque la academia pudo cambiar el QR
+ * junto con el número y el titular, y así «Actualizar» recupera además una imagen que falló.
+ */
+export function useQrDeSolicitud(nombreCorto: string, token: string, hayQr: boolean, version: number) {
   const pedir = useCallback(
     (senal: AbortSignal) => pedirQrDeSolicitud(nombreCorto, token, senal),
     [nombreCorto, token],
   );
-  const { imagen, fallar } = useImagenDeObjeto(hayQr ? pedir : null);
+  const { imagen, fallar } = useImagenDeObjeto(hayQr ? pedir : null, version);
   return hayQr ? { imagen, fallar } : null;
 }
 

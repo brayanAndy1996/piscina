@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { error, llamadas, simularApi } from '../../pruebas-api';
-import { ConfirmacionInscripcion } from './ConfirmacionInscripcion';
+import { error, llamadas, sesionDe, simularApi } from '../../pruebas-api';
+import { ConfirmacionInscripcion, type EstadoDeLaFoto } from './ConfirmacionInscripcion';
 
 // Spec 023b, criterio 29 (pruebas no protegidas): la confirmación de la inscripción pide la consulta del seguimiento con el token que ya tiene en memoria y muestra los
 // datos de pago, el monto, el WhatsApp y el aviso de 24 horas o fin de mes. «Paga … en recepción» sigue una sola vez. El enlace a WhatsApp lo fija `EnlaceWhatsApp.test.tsx`.
@@ -45,14 +45,14 @@ const VISTA = {
   fotoCargada: false,
 };
 
-function mostrarConfirmacion(telefono = '987654321') {
+function mostrarConfirmacion(telefono = '987654321', foto: EstadoDeLaFoto = null) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/a/delfines/inscripcion']}>
         <Routes>
           <Route
             path="/a/:nombreCorto/inscripcion"
-            element={<ConfirmacionInscripcion solicitud={SOLICITUD} telefono={telefono} />}
+            element={<ConfirmacionInscripcion solicitud={SOLICITUD} telefono={telefono} foto={foto} />}
           />
         </Routes>
       </MemoryRouter>
@@ -177,6 +177,64 @@ describe('Confirmación: datos de pago de la academia (criterio 29)', () => {
     expect(screen.getByText('AQ-7F3K9X')).toBeInTheDocument();
     expect(screen.getByText(/Paga S\/ 88\.00 en recepción/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Cómo pagar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('el estado de la foto y el enlace de recepción van antes del WhatsApp (037b, criterio 5.1)', async () => {
+    simularApi({
+      'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }),
+      [POST_CONSULTA]: () => ({
+        estado: 200,
+        cuerpo: {
+          solicitud: VISTA,
+          academia: {
+            nombre: 'Academia de Natación Los Delfines',
+            telefono: '987654321',
+            datosDePago: { yapeNumero: '987654321' },
+          },
+        },
+      }),
+    });
+    mostrarConfirmacion('987654321', 'cargada');
+
+    const orden = [
+      screen.getByRole('heading', { level: 1, name: 'Tu solicitud quedó registrada' }),
+      screen.getByText('Foto cargada.'),
+      await screen.findByRole('region', { name: 'Recepción' }),
+      await screen.findByRole('heading', { name: '¿Dudas o ya pagaste? Escríbenos por WhatsApp' }),
+      screen.getByRole('region', { name: 'Cómo pagar' }),
+    ];
+    orden.slice(1).forEach((elemento, i) => {
+      const anterior = orden[i] as Element;
+      expect(Boolean(anterior.compareDocumentPosition(elemento) & Node.DOCUMENT_POSITION_FOLLOWING), `${i + 1}`).toBe(
+        true,
+      );
+    });
+  });
+
+  it.each([
+    [
+      '987654321',
+      'No pudimos mostrar el QR de Yape. Ábrelo desde tu enlace de seguimiento o llama a la academia al 987654321.',
+    ],
+    [null, 'No pudimos mostrar el QR de Yape. Ábrelo desde tu enlace de seguimiento.'],
+  ])('con solo el QR y la imagen rota lo dice y remite al seguimiento (teléfono %s)', async (telefono, mensaje) => {
+    // La imagen no tiene manejador: responde 404.
+    simularApi({
+      'GET /api/sesion': () => error('NO_AUTENTICADO', 401),
+      [POST_CONSULTA]: () => ({
+        estado: 200,
+        cuerpo: {
+          solicitud: VISTA,
+          academia: { nombre: 'Academia de Natación Los Delfines', telefono, datosDePago: { qrYape: true } },
+        },
+      }),
+    });
+    mostrarConfirmacion();
+
+    expect(await screen.findByText(mensaje)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cómo pagar' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/todavía no publicó/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

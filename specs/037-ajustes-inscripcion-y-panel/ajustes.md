@@ -7,9 +7,10 @@
   se borra, se desactiva» de 004. El sistema no está lanzado: no hay datos que migrar.
 - **Estado:** **aprobado por Bryan el 22/12/2026** (niveles, partición y DT). La 034b ya está en `main`. **037a: implementada,
   pendiente de unir** (commits de `dfa39a4` al de cierre; la ronda 1 de [`rondas.md`](rondas.md) no tiene fallas críticas ni
-  altas). La 037b, pendiente.
+  altas). **037b: implementada, en revisión** (commits de `2172e60` a `d9655fe`, en el mismo PR #74 que la 037a; la ronda 1
+  tampoco tiene críticas ni altas).
 - **Entregas (D-38, punto 3: tres cambios C):** **037a** = cambios 1, 2, 3, 4, 7 y 8 (C: 4 y 7, una tanda adversarial);
-  **037b** = cambios 5 y 6 (C: 6, otra tanda). Cada una con su revisión y su PR. 037b va después de 037a.
+  **037b** = cambios 5 y 6 (C: 6, otra tanda). Cada una con su revisión; las dos van en el PR #74, como pidió Bryan.
 
 ## Cambios
 
@@ -307,9 +308,9 @@ Ninguna. Bryan aprobó P1, P2 y P13 (en [`docs/decisiones.md`](../../docs/decisi
 
 **037b**
 
-7. **test-writer:** protegidas que suman (QR) y las de WhatsApp; luego las nuevas de 6.1 a 6.7.
-8. **tester:** confirma el rojo.
-9. **backend:** 6.1 a 6.7 (contrato `qr-yape.ts`, migración, recodificación, servicios y controladores, límite público,
+7. ✅ **test-writer:** protegidas que suman (QR) y las de WhatsApp; luego las nuevas de 6.1 a 6.7.
+8. ✅ **tester:** confirma el rojo.
+9. ✅ **backend:** 6.1 a 6.7 (contrato `qr-yape.ts`, migración, recodificación, servicios y controladores, límite público,
    `datosDePagoPublicosSchema`, OpenAPI).
-10. **frontend:** 5.1 a 5.3, 6.8 a 6.10, con pruebas de componentes y `celularParaWhatsApp` con unitarias.
-11. **adversarial:** una tanda sobre 6. **revisor y tester**, luego **documentador**, como en 037a.
+10. ✅ **frontend:** 5.1 a 5.3, 6.8 a 6.10, con pruebas de componentes y `celularParaWhatsApp` con unitarias.
+11. ✅ **adversarial:** una tanda sobre 6. **revisor y tester**, luego **documentador**, como en 037a.
