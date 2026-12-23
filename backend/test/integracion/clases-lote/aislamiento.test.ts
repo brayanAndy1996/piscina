@@ -1,5 +1,6 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo): los casos de siete días pasan a seis. No se quitó ninguna comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `aforo` de la clase (criterios 16 y 31): el lote ya no lo lleva ni lo audita. No cambia ninguna otra comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -62,7 +63,6 @@ describe('criterio 7: aislamiento de POST /api/clases/lote entre academias', () 
       nivel: 'BASICO',
       dia_semana: 1,
       hora_inicio: '10:00',
-      aforo: 40,
     });
     claseDeBInactiva = await crearClaseDePrueba(e.B.id, entrenadorB.id, {
       nivel: 'INTERMEDIO',

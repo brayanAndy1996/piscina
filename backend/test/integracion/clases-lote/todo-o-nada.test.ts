@@ -1,6 +1,7 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): el `datosDespues` de `CLASE_CREADA` (criterio 15) lleva `vigenciaInicio` y `vigenciaFin`, nulas si no se indican. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo): los casos de siete días pasan a seis. No se quitó ninguna comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `aforo` de la clase (criterios 16 y 31): el lote ya no lo lleva ni lo audita. No cambia ninguna otra comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -227,7 +228,7 @@ describe('criterios 9 y 15: todo o nada y una auditoría por clase', () => {
   describe('criterio 15: una CLASE_CREADA por clase, con su forma exacta', () => {
     it('criterio 15: un lote de tres días en otro orden ([5, 1, 3]) deja tres CLASE_CREADA, una por día, con actor, IP y datosDespues exactos', async () => {
       const respuesta = await enviar(
-        cuerpoLote(e.entrenadorA.id, { nivel: 'INTERMEDIO', diasSemana: [5, 1, 3], horaInicio: '19:00', aforo: 25 }),
+        cuerpoLote(e.entrenadorA.id, { nivel: 'INTERMEDIO', diasSemana: [5, 1, 3], horaInicio: '19:00' }),
       );
 
       const clases = exigirLoteCreado(respuesta, 3);
@@ -252,7 +253,6 @@ describe('criterios 9 y 15: todo o nada y una auditoría por clase', () => {
           horaInicio: '19:00',
           horaFin: '20:00',
           entrenadorId: e.entrenadorA.id,
-          aforo: 25,
           activo: true,
           vigenciaInicio: null,
           vigenciaFin: null,
