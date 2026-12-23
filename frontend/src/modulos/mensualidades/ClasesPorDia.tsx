@@ -1,6 +1,6 @@
 import { type ClaseDeLaOferta, NOMBRE_DIA } from '@aquagestion/contratos';
 import { Insignia } from '../../componentes/ui';
-import { textoDeCupos } from './campos';
+import { conClase, textoDeCupos } from './campos';
 
 interface Propiedades {
   /** Las clases que se pueden elegir, con su cupo (las de la lectura de la API). */
@@ -19,13 +19,15 @@ interface Propiedades {
 /**
  * Las clases de un plan agrupadas por día, con una casilla por clase y su cupo (HU-03, RN-08; criterio 36 de 010). Lo usan «Cambiar horario» (010c) y «Cambiar nivel»
  * (lote 029, criterio 2.10). Solo muestra: los cupos y qué clases sirven los decide la API; aquí se bloquea lo que ya no cabe en la elección (una por día, el máximo del plan).
+ * Las filas sin clase (038a) no se pueden elegir: las muestra aparte `HorariosSinEntrenador`.
  */
 export function ClasesPorDia({ clasesDelPlan, claseIds, actuales, sinCupo, vecesPorSemana, alElegir }: Propiedades) {
-  const dias = [...new Set(clasesDelPlan.map((clase) => clase.diaSemana))];
+  const elegibles = conClase(clasesDelPlan);
+  const dias = [...new Set(elegibles.map((clase) => clase.diaSemana))];
   return (
     <>
       {dias.map((dia) => {
-        const delDia = clasesDelPlan.filter((clase) => clase.diaSemana === dia);
+        const delDia = elegibles.filter((clase) => clase.diaSemana === dia);
         const diaConElegida = delDia.some((otra) => claseIds.includes(otra.id));
         const completo = claseIds.length >= vecesPorSemana && !diaConElegida;
         return (

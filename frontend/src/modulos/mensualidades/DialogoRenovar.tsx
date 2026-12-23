@@ -36,7 +36,8 @@ import { useCajaDeHoyAbierta } from '../pagos/hooks';
 import { BotonQrDeRecepcion } from '../qr-yape/BotonQrDeRecepcion';
 import { useQrDeRecepcion } from '../qr-yape/hooks';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
-import { clasesDelPlan, textoDeCupos } from './campos';
+import { clasesDelPlan, conClase, sinClase, textoDeClase, textoDeCupos } from './campos';
+import { HorariosSinEntrenador } from './HorariosSinEntrenador';
 import {
   useCotizacionDeRenovacion,
   useOfertaRenovacion,
@@ -178,7 +179,7 @@ function seleccionInicial(oferta: OfertaRenovacion): { planId: string; claseIds:
   if (!actual || !plan) return { planId: '', claseIds: [] };
   const disponibles = new Map(clasesDelPlan(oferta.clases, plan).map((clase) => [clase.id, clase]));
   const claseIds: string[] = [];
-  for (const clase of actual.clases) {
+  for (const clase of conClase(actual.clases)) {
     const disponible = disponibles.get(clase.id);
     if (disponible && disponible.cuposRestantes > 0) claseIds.push(disponible.id);
   }
@@ -455,6 +456,11 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
             {filas.length === 0 ? (
               <p className="text-sm text-pizarra">No hay clases para este plan y el nivel del alumno.</p>
             ) : null}
+            <HorariosSinEntrenador horarios={sinClase(oferta.clases)}>
+              Es parte de su horario, pero no se puede elegir porque todavía no hay clase. La mensualidad nueva tendrá
+              solo las clases que marques. Para conservarlo, no renueves todavía: antes hay que crear su clase en
+              «Clases y horarios».
+            </HorariosSinEntrenador>
             {dias.map((dia) => {
               const delDia = filas.filter((clase) => clase.diaSemana === dia);
               const diaConElegida = delDia.some((otra) => claseIds.includes(otra.id));
@@ -746,9 +752,7 @@ function ResultadoDeRenovacion({
           </dd>
           <dt className="font-medium text-pizarra">Horario</dt>
           <dd className="tabular-nums text-noche">
-            {renovacion.clases
-              .map((clase) => `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`)
-              .join(' · ')}
+            {renovacion.clases.map((clase) => textoDeClase(clase)).join(' · ')}
           </dd>
         </dl>
         <p className="text-sm text-pizarra">

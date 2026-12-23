@@ -1,9 +1,11 @@
-import { type ClaseDeMensualidad, type MatriculaDelHorario, NOMBRE_DIA } from '@aquagestion/contratos';
+import type { ClaseDeMensualidad, MatriculaDelHorario } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, Insignia } from '../../componentes/ui';
+import { SIN_ENTRENADOR } from '../../lib/entrenador';
 import { formatearMes } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
+import { textoDeHorario } from './campos';
 import { DialogoCambiarHorario } from './DialogoCambiarHorario';
 import { useHorarioDelAlumno } from './hooks';
 import { mensajeDeHorario } from './mensajes';
@@ -13,10 +15,11 @@ export function TextoDeClases({ clases }: { clases: readonly ClaseDeMensualidad[
     <ul aria-label="Clases de la mensualidad" className="mt-1 flex flex-wrap gap-2">
       {clases.map((clase) => (
         <li
-          key={clase.id}
+          key={`${clase.diaSemana}-${clase.horaInicio}`}
           className="rounded-control border border-separador bg-suave px-3 py-1 text-sm tabular-nums text-noche"
         >
-          {NOMBRE_DIA[clase.diaSemana]} {clase.horaInicio} a {clase.horaFin}
+          {textoDeHorario(clase)}
+          {clase.id === null ? <span className="font-medium text-atencion"> · {SIN_ENTRENADOR}</span> : null}
         </li>
       ))}
     </ul>

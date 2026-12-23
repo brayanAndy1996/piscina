@@ -492,3 +492,40 @@ function mostrar_(rol: 'ADMIN' | 'SECRETARIA') {
   servidor(rol);
   mostrar(`/panel/alumnos/${ID_ALUMNO}`);
 }
+
+describe('horarios sin entrenador en «Cambiar horario» (038a, criterio 12)', () => {
+  const SIN_CLASE = { id: null, diaSemana: 2, horaInicio: '07:00', horaFin: '08:00' };
+  const conHorarioSinClase = () =>
+    horario([
+      matricula(MATRICULA_NOV, '2026-11', 'VIGENTE', {
+        clases: [CLASES_ACTUALES[0], SIN_CLASE],
+        clasesDelPlan: [...CLASES_DEL_PLAN, { ...claseDelPlan(C_MAR, 2, '07:00', 0), id: null }],
+      }),
+    ]);
+
+  it('lo muestra aparte, dice que se pierde al guardar, no lo deja elegir y no lo manda en claseIds', async () => {
+    const api = servidor('SECRETARIA', {
+      [RUTA_HORARIO]: () => ({ estado: 200, cuerpo: conHorarioSinClase() }),
+      [RUTA_CAMBIO_NOV]: () => ({ estado: 200, cuerpo: respuestaCambio() }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    expect(await screen.findByText('· Sin entrenador asignado')).toBeInTheDocument();
+    const { usuario, dialogo } = await abrirDialogo();
+    const aviso = within(dialogo).getByRole('group', { name: 'Sin entrenador asignado' });
+    expect(aviso).toHaveTextContent('Martes 07:00 a 08:00');
+    expect(aviso).toHaveTextContent('queda solo con las clases que marques');
+    expect(within(dialogo).getByText(/Horario actual:/)).toHaveTextContent(
+      'Martes 07:00 a 08:00 (sin entrenador asignado)',
+    );
+    expect(within(dialogo).queryByText('Ya no disponibles')).not.toBeInTheDocument();
+    expect(within(dialogo).queryByRole('checkbox', { name: /^07:00/ })).not.toBeInTheDocument();
+    expect(within(dialogo).getByText('Elegiste 1 de 2.')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeDisabled();
+
+    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Sin clase a esa hora');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
+    await screen.findByRole('dialog', { name: 'Horario cambiado' });
+    expect(llamadas(api, RUTA_CAMBIO_NOV)).toEqual([{ claseIds: [C_LUN, C_VIE], motivo: 'Sin clase a esa hora' }]);
+  });
+});

@@ -515,3 +515,24 @@ describe('/panel/alumnos/{id}: estado de la mensualidad (criterio 31)', () => {
     expect(within(region).getByRole('button', { name: 'Renovar' })).toBeEnabled();
   });
 });
+
+describe('un día y hora sin entrenador en el listado (038a, criterio 12)', () => {
+  it('la tarjeta lo marca y el filtro «Horario» no lo ofrece como clase', async () => {
+    const conSinClase = fila(
+      A1,
+      'Prado Quispe',
+      'AL_DIA',
+      {},
+      { clases: [CLASES_BASICO[0], { id: null, diaSemana: 2, horaInicio: '07:00', horaFin: '08:00' }] },
+    );
+    servidor('ADMIN', {
+      [RUTA_LISTADO]: () => ({ estado: 200, cuerpo: listado({ alumnos: [conSinClase] }) }),
+    });
+    mostrar('/panel/mensualidades');
+    expect(
+      await screen.findByText('Lunes 18:00 a 19:00 · Martes 07:00 a 08:00 (sin entrenador asignado)'),
+    ).toBeInTheDocument();
+    const horarios = within(screen.getByLabelText('Horario')).getAllByRole('option');
+    expect(horarios.map((opcion) => opcion.textContent)).toEqual(['Todos', 'Lunes 18:00 a 19:00']);
+  });
+});

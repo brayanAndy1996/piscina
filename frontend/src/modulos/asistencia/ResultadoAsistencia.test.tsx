@@ -435,3 +435,23 @@ describe('la capa del barrido de la cámara (criterio 103)', () => {
     expect(screen.getByRole('textbox', { name: 'Lectora de QR' })).toBeInTheDocument();
   });
 });
+
+describe('horario sin entrenador (038a, criterio 7)', () => {
+  it('el resultado de una asistencia sin clase dice «Sin entrenador asignado»', async () => {
+    const base = registrada();
+    servidor({ [RUTA_QR]: () => ({ estado: 201, cuerpo: { ...base, clase: { ...base.clase, id: null } } }) });
+    mostrar('/panel/asistencia');
+    await leerConLectora(CONTENIDO);
+    const resultado = await screen.findByRole('article', { name: 'Resultado: Asistencia registrada' });
+    expect(within(resultado).getByText('Sin entrenador asignado')).toBeInTheDocument();
+    expect(within(resultado).getByText(/de 18:00 a 19:00/)).toBeInTheDocument();
+  });
+
+  it('con clase no lo dice', async () => {
+    servidor({ [RUTA_QR]: () => ({ estado: 201, cuerpo: registrada() }) });
+    mostrar('/panel/asistencia');
+    await leerConLectora(CONTENIDO);
+    await screen.findByRole('article', { name: 'Resultado: Asistencia registrada' });
+    expect(screen.queryByText('Sin entrenador asignado')).not.toBeInTheDocument();
+  });
+});

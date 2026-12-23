@@ -22,6 +22,7 @@ import {
   retrasoEscalonado,
 } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
+import { SIN_ENTRENADOR } from '../../lib/entrenador';
 import { formatearFechaHora, formatearMesDeInscripcion } from '../../lib/fechas';
 import { mensajeGeneral } from '../../lib/errores';
 import { ESTADO_DE_PAGO_EN_PALABRAS, ESTADO_EN_PALABRAS } from '../../lib/estado-solicitud';
@@ -354,8 +355,9 @@ function TarjetaSolicitud({
         <dd className="tabular-nums text-noche">
           <ul>
             {solicitud.clases.map((clase) => (
-              <li key={clase.id}>
+              <li key={`${clase.diaSemana}-${clase.horaInicio}`}>
                 {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin} ({NOMBRE_NIVEL[clase.nivel]})
+                {clase.id === null ? <span className="font-medium text-atencion"> · {SIN_ENTRENADOR}</span> : null}
               </li>
             ))}
           </ul>

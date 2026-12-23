@@ -6,7 +6,6 @@ import {
   type FilaDelListadoMensualidades,
   NIVELES,
   type NivelNatacion,
-  NOMBRE_DIA,
   NOMBRE_NIVEL,
   nivelNatacionSchema,
 } from '@aquagestion/contratos';
@@ -28,6 +27,7 @@ import { formatearFechaCalendario, formatearMes, mesActualEnLima, mesAnterior } 
 import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { conClase, textoDeClase, textoDeHorario } from './campos';
 import { COLOR_ESTADO_MENSUALIDAD, ETIQUETA_ESTADO_MENSUALIDAD, textoDeClasesUsadas } from './etiquetas';
 import { useListadoMensualidades } from './hooks';
 
@@ -85,9 +85,10 @@ function opcionesDelCatalogo(filas: readonly FilaDelListadoMensualidades[]) {
   const clases = new Map<string, { texto: string; dia: number; hora: string; niveles: Set<NivelNatacion> }>();
   for (const fila of filas) {
     planes.set(fila.mensualidad.plan.id, fila.mensualidad.plan.nombre);
-    for (const clase of fila.mensualidad.clases) {
+    // Una fila sin clase (038a) no es una clase por la que filtrar.
+    for (const clase of conClase(fila.mensualidad.clases)) {
       const actual = clases.get(clase.id) ?? {
-        texto: `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`,
+        texto: textoDeHorario(clase),
         dia: clase.diaSemana,
         hora: clase.horaInicio,
         niveles: new Set<NivelNatacion>(),
@@ -324,9 +325,7 @@ function TarjetaDeMensualidad({ fila }: { fila: FilaDelListadoMensualidades }) {
         </span>
         {mensualidad.clases.length > 0 ? (
           <span className="mt-1 block text-sm tabular-nums text-pizarra">
-            {mensualidad.clases
-              .map((clase) => `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`)
-              .join(' · ')}
+            {mensualidad.clases.map((clase) => textoDeClase(clase)).join(' · ')}
           </span>
         ) : null}
         {fila.siguiente ? (

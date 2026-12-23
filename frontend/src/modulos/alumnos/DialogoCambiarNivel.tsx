@@ -24,7 +24,9 @@ import { formatearMes } from '../../lib/fechas';
 import { alternarClase } from '../inscripcion/campos';
 import { clasesSinCupo } from '../mensualidades/mensajes';
 import { ClasesPorDia } from '../mensualidades/ClasesPorDia';
-import { quedanMenosOcurrenciasQueClases, textoDeClase } from '../mensualidades/DialogoCambiarHorario';
+import { conClase, sinClase, textoDeClase } from '../mensualidades/campos';
+import { quedanMenosOcurrenciasQueClases } from '../mensualidades/DialogoCambiarHorario';
+import { HorariosSinEntrenador } from '../mensualidades/HorariosSinEntrenador';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useCambiarNivel, useOpcionesCambioDeNivel } from './hooks';
 import { esCambioDeNivelSinSalida, mensajeDeCambioDeNivel, mensajeDeOpcionesDeNivel } from './mensajesCambioDeNivel';
@@ -111,9 +113,10 @@ export function DialogoCambiarNivel({
 
   const elegirClase = (id: string) => {
     if (!primera) return;
-    const clase = primera.clasesDelPlan.find((candidata) => candidata.id === id);
+    const elegibles = conClase(primera.clasesDelPlan);
+    const clase = elegibles.find((candidata) => candidata.id === id);
     if (!clase) return;
-    setClaseIds((anteriores) => alternarClase(anteriores, clase, primera.clasesDelPlan, primera.plan.vecesPorSemana));
+    setClaseIds((anteriores) => alternarClase(anteriores, clase, elegibles, primera.plan.vecesPorSemana));
     setSinCupo((anteriores) => anteriores.filter((otra) => otra !== id));
     cambiar.reset();
   };
@@ -307,12 +310,18 @@ function MatriculaPrimera({
 }) {
   const { plan } = matricula;
   const mes = formatearMes(matricula.mes);
+  const horariosSinClase = sinClase(matricula.clases);
   if (!matricula.planAplica) {
     return (
-      <p className="text-sm text-pizarra">
-        Mensualidad de <span className="tabular-nums">{mes}</span>: el plan {plan.nombre} no es para{' '}
-        {NOMBRE_NIVEL[nivel]}: sus clases se cambian al renovar.
-      </p>
+      <div className="min-w-0 space-y-3">
+        <p className="text-sm text-pizarra">
+          Mensualidad de <span className="tabular-nums">{mes}</span>: el plan {plan.nombre} no es para{' '}
+          {NOMBRE_NIVEL[nivel]}: sus clases se cambian al renovar.
+        </p>
+        <HorariosSinEntrenador horarios={horariosSinClase}>
+          Cambiar el nivel no toca su horario: lo conserva.
+        </HorariosSinEntrenador>
+      </div>
     );
   }
   return (
@@ -323,6 +332,11 @@ function MatriculaPrimera({
         checked={cambiarClases}
         onChange={(evento) => alAlternar(evento.target.checked)}
       />
+      <HorariosSinEntrenador horarios={horariosSinClase}>
+        {cambiarClases
+          ? 'Aquí no se puede elegir porque todavía no hay clase. Si cambias sus clases, el alumno lo deja y queda solo con las que marques. Para conservarlo, desmarca «Cambiar también sus clases».'
+          : 'Si solo cambias el nivel, lo conserva. Si marcas «Cambiar también sus clases», lo deja y queda solo con las que marques.'}
+      </HorariosSinEntrenador>
       {cambiarClases ? (
         <fieldset className="min-w-0 space-y-3">
           <legend className="text-etiqueta font-semibold text-noche">
@@ -332,7 +346,7 @@ function MatriculaPrimera({
           <p className="text-sm text-pizarra" aria-live="polite">
             Elegiste {elegidas.length} de {plan.vecesPorSemana}.
           </p>
-          {matricula.clasesDelPlan.length === 0 ? (
+          {conClase(matricula.clasesDelPlan).length === 0 ? (
             <p className="text-sm text-pizarra">No hay clases de {NOMBRE_NIVEL[nivel]} para este plan.</p>
           ) : null}
           <ClasesPorDia

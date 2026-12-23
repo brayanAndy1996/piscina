@@ -1420,3 +1420,35 @@ describe('«Asistencia de mis clases» del entrenador (criterio 38)', () => {
     },
   );
 });
+
+describe('R4 con sesiones de un horario sin entrenador (038a, criterio 12)', () => {
+  const sinClase = () =>
+    sesion({ clase: { ...CLASE_1, id: null }, entrenador: null, aforo: null, porcentajeOcupacion: null });
+
+  it('en «Sesiones» dice «Sin entrenador asignado» y no muestra aforo ni ocupación', async () => {
+    await abrirGeneral({ general: () => ({ estado: 200, cuerpo: asistenciaGeneral([sinClase()]) }) });
+    await verReporte();
+    await screen.findByRole('region', { name: 'Totales del periodo' });
+    await userEvent.click(screen.getByRole('button', { name: 'Sesiones' }));
+    const sesiones = screen.getByRole('region', { name: 'Sesiones del periodo' });
+    const fila = within(sesiones).getAllByRole('row')[1] as HTMLElement;
+    const celdas = within(fila)
+      .getAllByRole('cell')
+      .map((celda) => celda.textContent);
+    expect(celdas[4]).toBe('Sin entrenador asignado');
+    expect(celdas[5]).toBe('—');
+    expect(celdas.at(-1)).toBe('—');
+    expect(screen.getByRole('region', { name: 'Totales del periodo' })).toHaveTextContent(
+      'Las sesiones sin entrenador asignado no tienen aforo',
+    );
+  });
+
+  it('si ninguna sesión es de una clase, «Por clase» lo dice en vez de mostrar una tabla vacía', async () => {
+    await abrirGeneral({
+      general: () => ({ estado: 200, cuerpo: asistenciaGeneral([sinClase()], { porClase: [] }) }),
+    });
+    await verReporte();
+    expect(await screen.findByText(/Ninguna sesión del periodo es de una clase con entrenador/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Asistencia por clase' })).not.toBeInTheDocument();
+  });
+});
