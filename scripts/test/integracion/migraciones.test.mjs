@@ -14,7 +14,7 @@ const servidor = servidorDePruebas();
 
 // Tablas de `public` después de aplicar todas las migraciones (la 000 no creaba ninguna; la 001 crea cinco, la 002, `usuarios`, la 004,
 // `planes` y `clases` y la 005, siete: `alumnos`, `apoderados`, `fichas_medicas`, `consentimientos`, `solicitudes_inscripcion`,
-// `matriculas` y `matricula_clases`) y la 006, tres: `cajas`, `movimientos_caja` y `cierres_caja`. Cada historia con tablas nuevas agrega
+// `matriculas` y `matricula_clases`, que la 038a reemplaza por `matricula_horarios`) y la 006, tres: `cajas`, `movimientos_caja` y `cierres_caja`. Cada historia con tablas nuevas agrega
 // las suyas aquí. Actualizada por la 007 (spec 007-pagos, criterio 1): suma `pagos`.
 // Actualizada por la 009 (spec 009-asistencia, criterio 1): suma `asistencias`. No se quitó ni se cambió nada más.
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): suma `inasistencias`. No se quitó ni se cambió nada más.
@@ -30,6 +30,7 @@ const servidor = servidorDePruebas();
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): suma `logos_academia`. No se quitó ni se cambió nada más.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): suma `aperturas_inscripcion`. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): suma `qrs_yape_academia`. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases` y se suma la vista `horarios_con_clase` (`information_schema.tables` también la lista). No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
@@ -52,7 +53,8 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'fichas_medicas',
   'inasistencias',
   'logos_academia',
-  'matricula_clases',
+  'horarios_con_clase',
+  'matricula_horarios',
   'matriculas',
   'movimientos_caja',
   'multimedia',

@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterios 7.2 y 7.3; D-43, punto 18): la lista exacta suma `planes` con `DELETE` (un plan sin matrículas se elimina). No se quitó ni se cambió nada más.
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la lista exacta de `PRIVILEGIOS_APP` suma el UPDATE de `clases.vigencia_inicio` y `clases.vigencia_fin`. No se quitó ni se cambió nada más.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`. No se cambió nada más.
@@ -249,10 +250,13 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'matriculas|motivo_ajuste|UPDATE',
       // Historia 009, criterio 1: cada asistencia descuenta una clase de la matrícula.
       'matriculas|clases_usadas|UPDATE',
-      'matricula_clases|*|SELECT',
-      'matricula_clases|*|INSERT',
-      // Historia 010c, criterio 34 (A2): el cambio de horario borra las clases que salen.
-      'matricula_clases|*|DELETE',
+      'matricula_horarios|*|SELECT',
+      'matricula_horarios|*|INSERT',
+      // Historia 010c, criterio 34 (A2): el cambio de horario borra los días y horas que salen.
+      'matricula_horarios|*|DELETE',
+      'matricula_horarios|nivel|UPDATE',
+      // Historia 038a, criterio 2: la vista con la clase unida (`security_invoker`): solo lectura.
+      'horarios_con_clase|*|SELECT',
       // Historia 006, criterio 2: se suman los privilegios de las tres tablas de la caja (no se quita nada de lo anterior).
       // `movimientos_caja` no tiene UPDATE (los movimientos no cambian) y ninguna de las tres tiene DELETE.
       'cajas|*|SELECT',

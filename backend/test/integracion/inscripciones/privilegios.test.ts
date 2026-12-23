@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases`, con `DELETE` y `UPDATE` solo de `nivel` (antes ningún UPDATE); siguen prohibidos el día y la hora de una fila. No se quitó ni se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterio 2 y A1-bis, aprobado por Bryan el 30/11/2026): `UPDATE_EXACTO` suma `descuento_id`, `descuento_tipo` y `descuento_valor` en `matriculas` (el descuento aplicado se escribe, se reemplaza y se quita). No se quitó ni se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 2 y DT-18): `UPDATE_EXACTO` suma `estado` y `usuario_id` en `alumnos`, y `monto_ajustado` y
 // `motivo_ajuste` en `matriculas` (la confirmación del pago y el ajuste del administrador los necesitan). CAMBIO APROBADO POR EL ORQUESTADOR (no
@@ -72,7 +73,7 @@ const UPDATE_EXACTO: Record<Tabla005, string[]> = {
     'reserva_vence_en',
   ],
   consentimientos: [],
-  matricula_clases: [],
+  matricula_horarios: ['nivel'],
   apoderados: ['actualizado_en', 'apellidos', 'correo', 'dni', 'nombres', 'parentesco', 'telefono'],
   fichas_medicas: [
     'actualizado_en',
@@ -89,7 +90,7 @@ const UPDATE_EXACTO: Record<Tabla005, string[]> = {
 describe.each(TABLAS_005)('criterio 2: privilegios exactos de aquagestion_app sobre %s', (tabla) => {
   beforeEach(exigirTablasDeInscripcion);
 
-  it('criterio 2: sobre la tabla tiene SELECT e INSERT, DELETE solo en apoderados y matricula_clases (010c), y ni UPDATE de tabla entera, TRUNCATE, REFERENCES ni TRIGGER', async () => {
+  it('criterio 2: sobre la tabla tiene SELECT e INSERT, DELETE solo en apoderados y matricula_horarios (010c), y ni UPDATE de tabla entera, TRUNCATE, REFERENCES ni TRIGGER', async () => {
     const { rows } = await ejecutarComo(
       'propietario',
       `SELECT pg_catalog.has_table_privilege($1::name, $2, 'SELECT') AS "SELECT",
@@ -107,7 +108,7 @@ describe.each(TABLAS_005)('criterio 2: privilegios exactos de aquagestion_app so
         SELECT: true,
         INSERT: true,
         UPDATE: false,
-        DELETE: tabla === 'apoderados' || tabla === 'matricula_clases',
+        DELETE: tabla === 'apoderados' || tabla === 'matricula_horarios',
         TRUNCATE: false,
         REFERENCES: false,
         TRIGGER: false,
@@ -207,7 +208,7 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
     expect((await leerSolicitudes(A.id))[0]).toMatchObject({ codigo: cliente.codigo, estado: 'PENDIENTE_PAGO' });
   });
 
-  it('criterio 2: no puede cambiar el precio, los montos, las clases ni la academia_id de una matrícula, ni borrarla; no puede tocar ni borrar consentimientos ni cambiar matricula_clases (42501)', async () => {
+  it('criterio 2: no puede cambiar el precio, los montos, las clases ni la academia_id de una matrícula, ni borrarla; no puede tocar ni borrar consentimientos ni cambiar el día o la hora de matricula_horarios (42501)', async () => {
     const intentos: [string, string, unknown[]][] = [
       ['precio_plan', 'UPDATE matriculas SET precio_plan = 1 WHERE id = $1::uuid', [cliente.matriculaId]],
       ['monto_calculado', 'UPDATE matriculas SET monto_calculado = 1 WHERE id = $1::uuid', [cliente.matriculaId]],
@@ -225,8 +226,13 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
       ],
       ['DELETE consentimientos', 'DELETE FROM consentimientos WHERE alumno_id = $1::uuid', [cliente.alumnoId]],
       [
-        'UPDATE matricula_clases',
-        'UPDATE matricula_clases SET clase_id = gen_random_uuid() WHERE matricula_id = $1::uuid',
+        'UPDATE matricula_horarios (dia_semana)',
+        'UPDATE matricula_horarios SET dia_semana = 2 WHERE matricula_id = $1::uuid',
+        [cliente.matriculaId],
+      ],
+      [
+        'UPDATE matricula_horarios (hora_inicio)',
+        "UPDATE matricula_horarios SET hora_inicio = '09:00' WHERE matricula_id = $1::uuid",
         [cliente.matriculaId],
       ],
     ];
@@ -340,12 +346,14 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
     expect((await leerMatriculas(A.id))[0]).toMatchObject({ estado: 'CANCELADA', reserva_vence_en: null });
   });
 
-  it('criterio 2 (010c): sí puede borrar las clases de una matrícula abierta (el cambio de horario), pero no cambiarlas con un UPDATE', async () => {
-    const borrados = await comoApp('DELETE FROM matricula_clases WHERE matricula_id = $1::uuid', [cliente.matriculaId]);
+  it('criterio 2 (010c): sí puede borrar el horario de una matrícula abierta (el cambio de horario), pero no cambiar su día ni su hora con un UPDATE', async () => {
+    const borrados = await comoApp('DELETE FROM matricula_horarios WHERE matricula_id = $1::uuid', [
+      cliente.matriculaId,
+    ]);
 
     expect(borrados.rowCount).toBe(1);
     await expect(
-      comoApp('UPDATE matricula_clases SET clase_id = gen_random_uuid() WHERE matricula_id = $1::uuid', [
+      comoApp("UPDATE matricula_horarios SET dia_semana = 2, hora_inicio = '09:00' WHERE matricula_id = $1::uuid", [
         cliente.matriculaId,
       ]),
     ).rejects.toMatchObject({ code: '42501' });

@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterios 7.2 y 7.3; D-43, punto 18): la lista exacta suma `planes` con `DELETE` (un plan sin matrículas se elimina). No se quitó ni se cambió nada más.
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la lista exacta suma el UPDATE de `clases.vigencia_inicio` y `clases.vigencia_fin`. No se quitó ni se cambió nada más.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): la lista exacta de `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`. No se cambió nada más.
@@ -153,9 +154,12 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'reserva_vence_en', 'actualizado_en', 'monto_ajustado', 'motivo_ajuste', 'clases_usadas'].map((c) =>
     efectivo('matriculas', c, 'UPDATE'),
   ),
-  efectivo('matricula_clases', null, 'SELECT'),
-  efectivo('matricula_clases', null, 'DELETE'),
-  efectivo('matricula_clases', null, 'INSERT'),
+  efectivo('matricula_horarios', null, 'SELECT'),
+  efectivo('matricula_horarios', null, 'DELETE'),
+  efectivo('matricula_horarios', null, 'INSERT'),
+  efectivo('matricula_horarios', 'nivel', 'UPDATE'),
+  // Historia 038a, criterio 2: la vista con la clase unida (`security_invoker`): solo lectura.
+  efectivo('horarios_con_clase', null, 'SELECT'),
   // Historia 006, criterio 2: la lista exacta suma los privilegios de las tres tablas de la caja (no se quita nada de lo anterior).
   // `movimientos_caja` no tiene UPDATE (los movimientos no cambian) y ninguna de las tres tiene DELETE.
   efectivo('cajas', null, 'SELECT'),
