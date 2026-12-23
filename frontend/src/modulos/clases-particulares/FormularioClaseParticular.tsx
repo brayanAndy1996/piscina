@@ -223,6 +223,7 @@ export function FormularioClaseParticular({ clase, alTerminar, alCancelar }: Pro
             etiqueta="Fecha"
             type="date"
             min={hoy}
+            ayuda="De lunes a sábado."
             error={error('fecha')}
             {...register('fecha', { onChange: () => alEditarCampo('fecha') })}
           />

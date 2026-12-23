@@ -22,6 +22,8 @@ const ID_C = 'a3333333-3333-4333-8333-333333333333';
 const ID_D = 'a4444444-4444-4444-8444-444444444444';
 
 const TODAS = [
+  '06:00',
+  '07:00',
   '08:00',
   '09:00',
   '10:00',
@@ -34,6 +36,7 @@ const TODAS = [
   '17:00',
   '18:00',
   '19:00',
+  '20:00',
 ];
 
 function plan(extra: Record<string, unknown> = {}) {
@@ -234,7 +237,7 @@ describe('lista de planes (criterio 27)', () => {
     expect(a.getByText('S/ 120.00')).toBeInTheDocument();
     expect(a.getByText(/3 veces por semana · 12 clases al mes · 60 min/)).toBeInTheDocument();
     expect(a.getByText('Días: Lunes, Miércoles, Viernes')).toBeInTheDocument();
-    expect(a.getByText('Franjas: Todas las franjas (08:00 a 20:00)')).toBeInTheDocument();
+    expect(a.getByText('Franjas: Todas las franjas (06:00 a 21:00)')).toBeInTheDocument();
     expect(a.getByText('Niveles: Básico, Intermedio, Avanzado')).toBeInTheDocument();
     expect(a.getByText('Sin fechas de vigencia')).toBeInTheDocument();
 
@@ -338,11 +341,12 @@ describe('nuevo plan (criterios 10 y 27)', () => {
     expect(screen.getByLabelText('Duración (minutos)')).toHaveValue('60');
     expect(screen.getByLabelText('Precio (S/)')).toHaveAccessibleDescription(/con IGV incluido/);
     expect(screen.queryByLabelText('Plan activo')).not.toBeInTheDocument();
-    for (const dia of ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']) {
+    for (const dia of ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']) {
       expect(screen.getByLabelText(dia)).not.toBeChecked();
     }
-    expect(screen.getByLabelText('08:00 a 09:00')).toBeInTheDocument();
-    expect(screen.getByLabelText('19:00 a 20:00')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Domingo')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('06:00 a 07:00')).toBeInTheDocument();
+    expect(screen.getByLabelText('20:00 a 21:00')).toBeInTheDocument();
   });
 
   it('valida con los esquemas compartidos y muestra el error junto a cada campo sin enviar nada', async () => {

@@ -95,10 +95,10 @@ function dibujar(ocupacion: OcupacionPorClase | null = OCUPACION) {
 const selector = () => screen.getByRole('group', { name: 'Día de la semana' });
 
 describe('selector de día del celular (criterio 177)', () => {
-  it('tiene siete botones con el nombre completo del día como texto visible y como nombre accesible', () => {
+  it('tiene seis botones con el nombre completo del día como texto visible y como nombre accesible', () => {
     dibujar();
     const botones = within(selector()).getAllByRole('button');
-    expect(botones).toHaveLength(7);
+    expect(botones).toHaveLength(6);
     DIAS_SEMANA.forEach((dia, i) => {
       const boton = botones[i];
       expect(boton).toHaveTextContent(new RegExp(`^${NOMBRE_DIA[dia]}$`));
@@ -118,25 +118,24 @@ describe('selector de día del celular (criterio 177)', () => {
       'false',
       'false',
       'false',
-      'false',
     ]);
   });
 
   it('al pulsar otro día cambia el que está pulsado, y también la columna visible', async () => {
     dibujar();
     const usuario = userEvent.setup();
-    await usuario.click(within(selector()).getByRole('button', { name: 'Domingo' }));
+    await usuario.click(within(selector()).getByRole('button', { name: 'Sábado' }));
     const botones = within(selector()).getAllByRole('button');
     expect(botones.filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
-    expect(within(selector()).getByRole('button', { name: 'Domingo' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(selector()).getByRole('button', { name: 'Sábado' })).toHaveAttribute('aria-pressed', 'true');
     for (const dia of DIAS_SEMANA) {
       const encabezado = screen.getByRole('columnheader', { name: NOMBRE_DIA[dia] });
-      if (dia === 7) expect(encabezado.className).not.toContain('hidden');
+      if (dia === 6) expect(encabezado.className).not.toContain('hidden');
       else expect(encabezado.className).toContain('hidden md:table-cell');
     }
   });
 
-  it('recorre los siete días: cada uno queda pulsado y es el único', async () => {
+  it('recorre los seis días: cada uno queda pulsado y es el único', async () => {
     dibujar();
     const usuario = userEvent.setup();
     for (const dia of DIAS_SEMANA) {
@@ -146,6 +145,14 @@ describe('selector de día del celular (criterio 177)', () => {
         .filter((b) => b.getAttribute('aria-pressed') === 'true');
       expect(pulsados.map((b) => b.textContent)).toEqual([NOMBRE_DIA[dia]]);
     }
+  });
+
+  it('en domingo, que no tiene clases, empieza en el lunes', () => {
+    // Domingo 29/11/2026 a las 12:00 en Lima.
+    vi.setSystemTime(new Date('2026-11-29T17:00:00.000Z'));
+    dibujar();
+    expect(within(selector()).getByRole('button', { name: 'Lunes' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('columnheader', { name: 'Domingo' })).not.toBeInTheDocument();
   });
 
   it('sigue oculto desde 768 px (clase md:hidden)', () => {

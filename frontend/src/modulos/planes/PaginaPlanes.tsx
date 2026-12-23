@@ -170,7 +170,7 @@ function ListaPlanes({ planes, ...acciones }: { planes: readonly Plan[] } & Acci
 
 function franjasEnTexto(franjas: readonly Bloque[]): string {
   if (franjas.length === BLOQUES.length)
-    return `Todas las franjas (${BLOQUES[0]} a ${horaFinDe(BLOQUES[BLOQUES.length - 1] ?? '19:00')})`;
+    return `Todas las franjas (${BLOQUES[0]} a ${horaFinDe(BLOQUES[BLOQUES.length - 1] ?? '20:00')})`;
   return franjas.map((franja) => `${franja} a ${horaFinDe(franja)}`).join(', ');
 }
 

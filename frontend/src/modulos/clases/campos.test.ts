@@ -81,12 +81,13 @@ describe('validación con los esquemas compartidos', () => {
   });
 
   it('los días van en orden ascendente aunque se hayan marcado en otro', () => {
-    const resultado = validarClasesNuevas({ ...NUEVA, diasSemana: [7, 1, 4] });
-    expect(resultado.correcto && resultado.datos.diasSemana).toEqual([1, 4, 7]);
+    const resultado = validarClasesNuevas({ ...NUEVA, diasSemana: [6, 1, 4] });
+    expect(resultado.correcto && resultado.datos.diasSemana).toEqual([1, 4, 6]);
   });
 
-  it('los siete días se aceptan', () => {
-    expect(validarClasesNuevas({ ...NUEVA, diasSemana: [1, 2, 3, 4, 5, 6, 7] }).correcto).toBe(true);
+  it('los seis días de lunes a sábado se aceptan, y el domingo no', () => {
+    expect(validarClasesNuevas({ ...NUEVA, diasSemana: [1, 2, 3, 4, 5, 6] }).correcto).toBe(true);
+    expect(validarClasesNuevas({ ...NUEVA, diasSemana: [7] }).correcto).toBe(false);
   });
 
   it('sin ningún día marcado dice "Elige al menos un día." junto a los días', () => {
@@ -96,8 +97,8 @@ describe('validación con los esquemas compartidos', () => {
     });
   });
 
-  it('un día repetido o fuera de 1 a 7 se rechaza junto a los días', () => {
-    for (const diasSemana of [[1, 1], [0], [8]]) {
+  it('un día repetido o fuera de 1 a 6 se rechaza junto a los días', () => {
+    for (const diasSemana of [[1, 1], [0], [7], [8]]) {
       const resultado = validarClasesNuevas({ ...NUEVA, diasSemana });
       expect(resultado.correcto).toBe(false);
       if (!resultado.correcto) expect(Object.keys(resultado.errores)).toEqual(['diasSemana']);
@@ -130,9 +131,11 @@ describe('validación con los esquemas compartidos', () => {
     });
   });
 
-  it('el último bloque es el de las 19:00; las 20:00 no valen', () => {
-    expect(validarClasesNuevas({ ...NUEVA, horaInicio: '19:00' }).correcto).toBe(true);
-    expect(validarClasesNuevas({ ...NUEVA, horaInicio: '20:00' }).correcto).toBe(false);
+  it('los bloques van de las 06:00 a las 20:00; las 05:00 y las 21:00 no valen', () => {
+    expect(validarClasesNuevas({ ...NUEVA, horaInicio: '06:00' }).correcto).toBe(true);
+    expect(validarClasesNuevas({ ...NUEVA, horaInicio: '20:00' }).correcto).toBe(true);
+    expect(validarClasesNuevas({ ...NUEVA, horaInicio: '05:00' }).correcto).toBe(false);
+    expect(validarClasesNuevas({ ...NUEVA, horaInicio: '21:00' }).correcto).toBe(false);
   });
 
   it('al editar, solo se valida y envía lo cambiado', () => {

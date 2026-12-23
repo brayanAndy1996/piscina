@@ -75,7 +75,7 @@ function ContenidoClases() {
         ) : null}
       </div>
       <p className="text-pizarra">
-        Las clases duran un bloque de 1 hora, de 08:00 a 20:00. Toca una clase para cambiar su entrenador, su aforo (de
+        Las clases duran un bloque de 1 hora, de 06:00 a 21:00. Toca una clase para cambiar su entrenador, su aforo (de
         20 a 50 alumnos) o su estado. Cada clase muestra sus inscritos frente a su aforo; no cuentan las reservas
         vencidas ni las canceladas. «Ver alumnos (N)» cuenta a las personas que tienen su cupo en la clase este mes,
         incluidas las que aún no pagan; por eso puede diferir de «Inscritos», que toma el mes con más inscritos y suma

@@ -196,7 +196,7 @@ describe('permiso (criterio 26)', () => {
 });
 
 describe('grilla semanal (criterio 28)', () => {
-  it('muestra los siete días por los doce bloques de 08:00 a 20:00', async () => {
+  it('muestra los seis días (sin domingo) por los quince bloques de 06:00 a 21:00', async () => {
     servidor();
     mostrar('/panel/clases');
     await botonDeClase(EDITAR_C1);
@@ -204,13 +204,13 @@ describe('grilla semanal (criterio 28)', () => {
     const dias = within(tabla)
       .getAllByRole('columnheader')
       .map((celda) => celda.textContent);
-    expect(dias).toEqual(['Hora', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']);
+    expect(dias).toEqual(['Hora', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']);
     const bloques = within(tabla)
       .getAllByRole('rowheader')
       .map((celda) => celda.textContent);
-    expect(bloques).toHaveLength(12);
-    expect(bloques[0]).toBe('08:00 a 09:00');
-    expect(bloques[11]).toBe('19:00 a 20:00');
+    expect(bloques).toHaveLength(15);
+    expect(bloques[0]).toBe('06:00 a 07:00');
+    expect(bloques[14]).toBe('20:00 a 21:00');
   });
 
   it('pone cada clase en su día y bloque, con nivel, entrenador y aforo, y marca las inactivas', async () => {
@@ -221,7 +221,7 @@ describe('grilla semanal (criterio 28)', () => {
     expect(lunes18).toHaveTextContent('Mario Castro');
     expect(lunes18).toHaveTextContent('Aforo 30');
     expect(lunes18.closest('td')).toBe(
-      within(screen.getByRole('table')).getAllByRole('row')[11]?.querySelectorAll('td')[0],
+      within(screen.getByRole('table')).getAllByRole('row')[13]?.querySelectorAll('td')[0],
     );
 
     // Dos clases de distinto nivel en el mismo bloque, cada una con su entrenador (RN-10).
@@ -342,9 +342,9 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     const bloques = within(screen.getByLabelText('Bloque'))
       .getAllByRole('option')
       .map((opcion) => opcion.textContent);
-    expect(bloques).toHaveLength(13);
-    expect(bloques[1]).toBe('08:00 a 09:00');
-    expect(bloques[12]).toBe('19:00 a 20:00');
+    expect(bloques).toHaveLength(16);
+    expect(bloques[1]).toBe('06:00 a 07:00');
+    expect(bloques[15]).toBe('20:00 a 21:00');
     expect(screen.queryByLabelText('Día')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Clase activa')).not.toBeInTheDocument();
   });
@@ -503,9 +503,9 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
 
   // Spec 024, criterio 17: varios días en "Nueva clase".
   describe('varios días (criterio 17 de 024)', () => {
-    const NOMBRES_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+    const NOMBRES_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
-    it('reemplaza el selector "Día" por un grupo de casillas "Días" de lunes a domingo, con su ayuda', async () => {
+    it('reemplaza el selector "Día" por un grupo de casillas "Días" de lunes a sábado, con su ayuda', async () => {
       servidor();
       mostrar('/panel/clases');
       await abrirNueva();
@@ -546,7 +546,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
       await marcarDias(usuario, 'Miércoles');
       expect(screen.getByRole('button', { name: 'Crear 2 clases' })).toBeInTheDocument();
       await usuario.click(within(grupoDias()).getByRole('button', { name: 'Marcar todo en Días' }));
-      expect(screen.getByRole('button', { name: 'Crear 7 clases' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Crear 6 clases' })).toBeInTheDocument();
     });
 
     it('envía POST /api/clases/lote con los días en orden ascendente, aunque se marquen desordenados', async () => {

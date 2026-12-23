@@ -37,18 +37,21 @@ interface Propiedades {
 }
 
 /**
- * La semana (HU-17, RN-09): los siete días por los bloques de 1 hora de 08:00 a 20:00, con cada clase en su bloque (nivel, entrenador y
- * aforo). En pantallas anchas se ven los siete días; en el celular, un día a la vez con un selector (RNF-01). Es la misma tabla: el
- * CSS solo oculta las columnas de los demás días.
+ * La semana (HU-17, RN-09): los seis días con clases (de lunes a sábado) por los bloques de 1 hora de 06:00 a 21:00, con cada clase en su bloque (nivel, entrenador y
+ * aforo). En pantallas anchas se ven los seis días; en el celular, un día a la vez con un selector (RNF-01). Es la misma tabla: el
+ * CSS solo oculta las columnas de los demás días. En domingo, que no tiene clases, el selector empieza en el lunes.
  */
 export function GrillaSemanal({ clases, alElegir, ocupacion, alumnos, mesEnCurso }: Propiedades) {
-  const [diaMovil, setDiaMovil] = useState<number>(() => diaDeLaSemanaEnLima());
+  const [diaMovil, setDiaMovil] = useState<number>(() => {
+    const hoy = diaDeLaSemanaEnLima();
+    return DIAS_SEMANA.find((dia) => dia === hoy) ?? 1;
+  });
   const columna = (dia: number) => (dia === diaMovil ? '' : 'hidden md:table-cell');
   const mes = mesEnCurso ?? mesActualEnLima();
 
   return (
     <div className="space-y-3">
-      <div role="group" aria-label="Día de la semana" className="hundido grid grid-cols-4 gap-1.5 p-1.5 md:hidden">
+      <div role="group" aria-label="Día de la semana" className="hundido grid grid-cols-3 gap-1.5 p-1.5 md:hidden">
         {DIAS_SEMANA.map((dia) => (
           <button
             key={dia}

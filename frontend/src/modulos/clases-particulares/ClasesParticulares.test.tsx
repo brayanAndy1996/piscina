@@ -435,11 +435,27 @@ describe('«Nueva clase» (criterios 7, 8 y 38)', () => {
     expect(llamadas(api, RUTA_CREAR)).toHaveLength(1);
   });
 
-  it('una clase que termina después de las 20:00 se avisa en la duración', async () => {
+  it('ofrece las horas de 06:00 a 20:30, en pasos de 15 minutos, y avisa que un domingo no hay particulares', async () => {
     const { api, usuario } = await abrirAlta();
-    await llenar(usuario, '19:30');
+    const horas = within(screen.getByLabelText('Hora de inicio'))
+      .getAllByRole('option')
+      .map((opcion) => opcion.textContent);
+    expect(horas[1]).toBe('06:00');
+    expect(horas.at(-1)).toBe('20:30');
+    expect(horas).toHaveLength(60);
+    await llenar(usuario);
+    // 20/12/2026 es domingo.
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-12-20' } });
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
-    expect(await screen.findByText('La clase debe terminar a las 20:00 como tarde.')).toBeInTheDocument();
+    expect(await screen.findByText('No hay clases particulares en domingo.')).toBeInTheDocument();
+    expect(llamadas(api, RUTA_CREAR)).toHaveLength(0);
+  });
+
+  it('una clase que termina después de las 21:00 se avisa en la duración', async () => {
+    const { api, usuario } = await abrirAlta();
+    await llenar(usuario, '20:30');
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('La clase debe terminar a las 21:00 como tarde.')).toBeInTheDocument();
     expect(llamadas(api, RUTA_CREAR)).toHaveLength(0);
   });
 

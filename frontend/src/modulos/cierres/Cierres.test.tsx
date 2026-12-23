@@ -265,7 +265,7 @@ describe('«Registrar cierre» (criterio 20)', () => {
     expect(screen.getByRole('button', { name: 'Registrar cierre' })).toBeInTheDocument();
   });
 
-  it('una franja se envía con horas enteras, y las opciones son de 08:00 a 20:00', async () => {
+  it('una franja se envía con horas enteras, y las opciones son de 06:00 a 21:00', async () => {
     const { api, usuario } = await abrir();
     await usuario.click(screen.getByLabelText('Todo el día'));
     const inicio = screen.getByLabelText('Hora de inicio');
@@ -276,9 +276,11 @@ describe('«Registrar cierre» (criterio 20)', () => {
         .map((o) => o.textContent),
     ).toEqual([
       'Elige la hora',
-      ...['08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19'].map((h) => `${h}:00`),
+      ...['06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'].map(
+        (h) => `${h}:00`,
+      ),
     ]);
-    expect(within(fin).getAllByRole('option').at(-1)).toHaveTextContent('20:00');
+    expect(within(fin).getAllByRole('option').at(-1)).toHaveTextContent('21:00');
     fireEvent.change(screen.getByLabelText('Fecha', { exact: true }), { target: { value: '2026-12-16' } });
     await usuario.selectOptions(inicio, '10:00');
     await usuario.selectOptions(fin, '12:00');
