@@ -240,12 +240,14 @@ const RECUPERACIONES_DE_EJEMPLO = [
   },
 ] as const;
 
+/** La hora sin clase de ejemplo (038a, P4): el horario de la matrícula de origen de la clase recuperable queda «sin entrenador asignado». */
+const HORA_SIN_ENTRENADOR_DE_EJEMPLO = '08:00';
+
 /**
  * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna con la mensualidad vencida (`ALUMNO_VENCIDO`, el caso de DR-8: sin matrícula del mes en curso) con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
  * de 2 clases hasta el último día del mes siguiente (DR-2; ataque ronda 1 de la 018b, F2: así siempre queda un día hábil para su agendada de ejemplo, también el último día del mes), autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
  * pisa lo que el administrador haya hecho (anular la habilitación, por ejemplo), y no deja auditoría. `tiburones` queda sin habilitaciones.
  */
-const HORA_SIN_ENTRENADOR_DE_EJEMPLO = '08:00';
 const RECUPERABLE_DE_EJEMPLO = {
   dni: '20000004',
   nombres: 'Camila Sofía',
