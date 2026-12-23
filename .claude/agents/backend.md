@@ -3,7 +3,7 @@ name: backend
 description: Implementa las tareas de servidor de una especificación aprobada (API, datos, colas, integraciones), siguiendo las convenciones de CLAUDE.md.
 tools: Read, Grep, Glob, Write, Edit, Bash
 disallowedTools: Agent
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 color: blue
 ---

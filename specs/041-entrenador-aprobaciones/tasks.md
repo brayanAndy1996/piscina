@@ -1,0 +1,57 @@
+# 041 · Tareas
+
+Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada y las respuestas a P-1 a P-4. No espera a la
+037, la 038 ni la 040. La 041b empieza con la 041a en `main`.
+
+## 041a · Ficha limitada y aprobaciones
+
+### Pruebas primero
+
+- [ ] T1 · test-writer · Utilidades y listas exactas: sembradores de las dos tablas, `escenario-evaluaciones`, privilegios y migraciones.
+  Commit propio (criterios 10, 11)
+- [ ] T2 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo y su caso de reemplazo. Commit propio (criterios
+  1 a 5, 12, 13, 17, 27, 30)
+- [ ] T3 · test-writer · Nuevas en rojo: visibles, claves de la ficha, lo prohibido, buscador y su límite, registro de consulta (criterios
+  2 a 9)
+- [ ] T4 · test-writer · Nuevas en rojo: modelo, evaluación con versiones, comentarios y anulación (criterios 10 a 15, 19 a 21)
+- [ ] T5 · test-writer · Nuevas en rojo: bandeja, una sola vez, permisos, auditoría y quién ve cada estado (criterios 18, 22 a 28, 30)
+- [ ] T6 · tester · Confirma que las nuevas fallan por la razón esperada
+
+### Implementación
+
+- [ ] T7 · backend · Contratos y matriz (criterios 1, 3, 6, 19, 22)
+- [ ] T8 · backend · Migración, `schema.prisma` y privilegios (criterios 10, 11)
+- [ ] T9 · backend · Alumno visible, ficha recortada, buscador y registro de consulta (criterios 2 a 9)
+- [ ] T10 · backend · Evaluación, recomendación y comentarios del entrenador; «Mis propuestas» (criterios 12, 13, 16, 17, 19, 27, 29, 31)
+- [ ] T11 · backend · Resolución común, bandeja, anulación y lecturas del personal y de la familia (criterios 14, 15, 18, 20 a 26, 28, 30)
+- [ ] T12 · frontend · Buscador, ficha, propuestas y estados del entrenador (criterio 32)
+- [ ] T13 · frontend · «Aprobaciones», comentarios en la ficha y en el panel del alumno (criterios 33, 34)
+- [ ] T14 · frontend · E2E nuevo y los de `evaluaciones`, `panel-entrenador`, `diseno` y capturas (criterio 34)
+
+### Cierre
+
+- [ ] T15 · adversarial · `rondas.md`, máximo 3: claves de más en cualquier ruta del entrenador, volcado del padrón, DNI como oráculo,
+  pendiente visible en `mi-panel` o en `estilos`, confirmar una versión que cambió, aprobar y rechazar a la vez, id de otro tipo o de B
+- [ ] T16 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [ ] T17 · documentador · Criterio 35 y cierre, cuando `docs/`, `README.md` y `specs/backlog.md` estén libres
+
+## 041b · Fotos con aprobación
+
+- [ ] T18 · test-writer · Protegidas que cambian y utilidades de fotos. Commit propio (criterios 36 a 47)
+- [ ] T19 · test-writer · Nuevas en rojo: modelo, tabla de quién ve cada foto, subida, aprobar, rechazar, revocar, borrar y galería (criterios
+  36 a 46)
+- [ ] T20 · tester · Confirma el rojo
+- [ ] T21 · backend · Dos migraciones, contratos, matriz y privilegios (criterios 36, 37, 46)
+- [ ] T22 · backend · Subida, lectura, borrado, consentimiento, resolución de fotos y limpieza; semilla de carga (criterios 38 a 47)
+- [ ] T23 · frontend · Fotos del entrenador y de la secretaria, y la bandeja (criterio 48); E2E (criterio 49)
+- [ ] T24 · adversarial · Máximo 3: archivo o miniatura de una pendiente con la sesión del alumno, aprobar durante la revocación, secretaria
+  que sube o borra, archivos de una rechazada que siguen en el almacén, límite del mes con dos entrenadores
+- [ ] T25 · revisor y tester a la vez
+- [ ] T26 · documentador · Documentación del criterio 49 y cierre
+
+## Solo ruta crítica (en cada entrega)
+
+- [ ] Pruebas escritas por test-writer y confirmadas en rojo
+- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [ ] Pruebas en verde tras la implementación
+- [ ] Ataque adversarial sin fallas abiertas

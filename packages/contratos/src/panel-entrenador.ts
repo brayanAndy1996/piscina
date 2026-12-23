@@ -102,7 +102,8 @@ export type AsistenciaDeHoy = z.infer<typeof asistenciaDeHoySchema>;
 
 /** La ficha médica tal como la ven el entrenador y recepción (RN-21): los textos opcionales en `null` si no hay. Sin los textos validados de la inscripción: solo se muestran. */
 export const fichaMedicaVisibleSchema = z.strictObject({
-  tipoSangre: z.enum(TIPOS_SANGRE),
+  /** `null` si no se indicó (lote 037, cambio 4); `NO_SABE` si la persona respondió que no lo sabe. */
+  tipoSangre: z.enum(TIPOS_SANGRE).nullable(),
   alergias: z.string().nullable(),
   enfermedades: z.string().nullable(),
   medicamentos: z.string().nullable(),

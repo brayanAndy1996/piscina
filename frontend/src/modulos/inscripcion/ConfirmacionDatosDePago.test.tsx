@@ -2,11 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { error, llamadas, simularApi } from '../../pruebas-api';
-import { ConfirmacionInscripcion } from './ConfirmacionInscripcion';
+import { error, llamadas, sesionDe, simularApi } from '../../pruebas-api';
+import { ConfirmacionInscripcion, type EstadoDeLaFoto } from './ConfirmacionInscripcion';
 
 // Spec 023b, criterio 29 (pruebas no protegidas): la confirmación de la inscripción pide la consulta del seguimiento con el token que ya tiene en memoria y muestra los
 // datos de pago, el monto, el WhatsApp y el aviso de 24 horas o fin de mes. «Paga … en recepción» sigue una sola vez. El enlace a WhatsApp lo fija `EnlaceWhatsApp.test.tsx`.
+// Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 5, criterio 5.3; D-43 P2 y P13): cambian los textos del bloque y del botón, y el caso sin
+// WhatsApp usa un teléfono fijo (con un celular, el WhatsApp va al teléfono de la academia).
 
 const TOKEN = 'dUg8U3s15Gr1QAQy0Rjl0cG5bd86JkGqUa__duZr1Ew';
 const POST_CONSULTA = 'POST /api/a/delfines/solicitudes/consulta';
@@ -43,14 +45,14 @@ const VISTA = {
   fotoCargada: false,
 };
 
-function mostrarConfirmacion() {
+function mostrarConfirmacion(telefono = '987654321', foto: EstadoDeLaFoto = null) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/a/delfines/inscripcion']}>
         <Routes>
           <Route
             path="/a/:nombreCorto/inscripcion"
-            element={<ConfirmacionInscripcion solicitud={SOLICITUD} telefono="987654321" />}
+            element={<ConfirmacionInscripcion solicitud={SOLICITUD} telefono={telefono} foto={foto} />}
           />
         </Routes>
       </MemoryRouter>
@@ -58,7 +60,7 @@ function mostrarConfirmacion() {
   );
 }
 
-function servidor(datosDePago: Record<string, string> | null) {
+function servidor(datosDePago: Record<string, string> | null, telefono = '987654321') {
   return simularApi({
     'GET /api/sesion': () => error('NO_AUTENTICADO', 401),
     [POST_CONSULTA]: () => ({
@@ -67,7 +69,7 @@ function servidor(datosDePago: Record<string, string> | null) {
         solicitud: VISTA,
         academia: {
           nombre: 'Academia de Natación Los Delfines',
-          telefono: '987654321',
+          telefono,
           ...(datosDePago ? { datosDePago } : {}),
         },
       },
@@ -102,10 +104,29 @@ describe('Confirmación: datos de pago de la academia (criterio 29)', () => {
     expect(within(transferencia).getByText('BCP')).toBeInTheDocument();
     expect(within(transferencia).getByText('19412345678901')).toBeInTheDocument();
     expect(within(transferencia).getByText('00219400123456789012')).toBeInTheDocument();
-    expect(within(bloque).getByText('S/ 88.00')).toBeInTheDocument();
-    expect(within(bloque).getByRole('heading', { name: '¿Prefieres enviarlo por WhatsApp?' })).toBeInTheDocument();
-    expect(within(bloque).getByText('955512345')).toBeInTheDocument();
-    expect(within(bloque).getByRole('link', { name: /Enviar comprobante por WhatsApp/ })).toBeInTheDocument();
+    // Lote 037b, criterio 5.1: un solo WhatsApp, arriba de «Cómo pagar»; el monto y el código van después.
+    const titulo = screen.getByRole('heading', { name: '¿Dudas o ya pagaste? Escríbenos por WhatsApp' });
+    expect(bloque).not.toContainElement(titulo);
+    expect(screen.getByText('955512345')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /WhatsApp/ })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /Escribir por WhatsApp al 955512345/ })).toBeInTheDocument();
+    const monto = screen.getByRole('region', { name: 'Monto a pagar' });
+    expect(within(monto).getByText('S/ 88.00')).toBeInTheDocument();
+    const orden = [
+      titulo,
+      bloque,
+      monto,
+      screen.getByText(/Tu cupo queda reservado/),
+      screen.getByText(/Guarda tu código y tu enlace/),
+      screen.getByRole('region', { name: 'Tu código' }),
+      screen.getByRole('region', { name: 'Tu enlace' }),
+    ];
+    orden.slice(1).forEach((elemento, i) => {
+      const anterior = orden[i] as Element;
+      expect(Boolean(anterior.compareDocumentPosition(elemento) & Node.DOCUMENT_POSITION_FOLLOWING), `${i + 1}`).toBe(
+        true,
+      );
+    });
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(TOKEN);
   });
 
@@ -136,9 +157,9 @@ describe('Confirmación: datos de pago de la academia (criterio 29)', () => {
     expect(screen.queryByText(/todavía no publicó/)).not.toBeInTheDocument();
   });
 
-  it('sin WhatsApp muestra los datos de pago pero nada de WhatsApp', async () => {
-    servidor({ yapeNumero: '987654321' });
-    mostrarConfirmacion();
+  it('sin WhatsApp y con un teléfono fijo muestra los datos de pago pero nada de WhatsApp', async () => {
+    servidor({ yapeNumero: '987654321' }, '(01) 445-5667');
+    mostrarConfirmacion('(01) 445-5667');
 
     await screen.findByRole('region', { name: 'Cómo pagar' });
     expect(screen.queryByText(/WhatsApp/i)).not.toBeInTheDocument();
@@ -156,6 +177,64 @@ describe('Confirmación: datos de pago de la academia (criterio 29)', () => {
     expect(screen.getByText('AQ-7F3K9X')).toBeInTheDocument();
     expect(screen.getByText(/Paga S\/ 88\.00 en recepción/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Cómo pagar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('el estado de la foto y el enlace de recepción van antes del WhatsApp (037b, criterio 5.1)', async () => {
+    simularApi({
+      'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }),
+      [POST_CONSULTA]: () => ({
+        estado: 200,
+        cuerpo: {
+          solicitud: VISTA,
+          academia: {
+            nombre: 'Academia de Natación Los Delfines',
+            telefono: '987654321',
+            datosDePago: { yapeNumero: '987654321' },
+          },
+        },
+      }),
+    });
+    mostrarConfirmacion('987654321', 'cargada');
+
+    const orden = [
+      screen.getByRole('heading', { level: 1, name: 'Tu solicitud quedó registrada' }),
+      screen.getByText('Foto cargada.'),
+      await screen.findByRole('region', { name: 'Recepción' }),
+      await screen.findByRole('heading', { name: '¿Dudas o ya pagaste? Escríbenos por WhatsApp' }),
+      screen.getByRole('region', { name: 'Cómo pagar' }),
+    ];
+    orden.slice(1).forEach((elemento, i) => {
+      const anterior = orden[i] as Element;
+      expect(Boolean(anterior.compareDocumentPosition(elemento) & Node.DOCUMENT_POSITION_FOLLOWING), `${i + 1}`).toBe(
+        true,
+      );
+    });
+  });
+
+  it.each([
+    [
+      '987654321',
+      'No pudimos mostrar el QR de Yape. Ábrelo desde tu enlace de seguimiento o llama a la academia al 987654321.',
+    ],
+    [null, 'No pudimos mostrar el QR de Yape. Ábrelo desde tu enlace de seguimiento.'],
+  ])('con solo el QR y la imagen rota lo dice y remite al seguimiento (teléfono %s)', async (telefono, mensaje) => {
+    // La imagen no tiene manejador: responde 404.
+    simularApi({
+      'GET /api/sesion': () => error('NO_AUTENTICADO', 401),
+      [POST_CONSULTA]: () => ({
+        estado: 200,
+        cuerpo: {
+          solicitud: VISTA,
+          academia: { nombre: 'Academia de Natación Los Delfines', telefono, datosDePago: { qrYape: true } },
+        },
+      }),
+    });
+    mostrarConfirmacion();
+
+    expect(await screen.findByText(mensaje)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cómo pagar' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/todavía no publicó/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

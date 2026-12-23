@@ -4,6 +4,7 @@
 import { VERSION_CONSENTIMIENTOS } from '@aquagestion/contratos';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import QRCode from 'qrcode';
 import sharp from 'sharp';
 import {
   cargarEnvDeLaRaiz,
@@ -316,6 +317,25 @@ const DATOS_DE_PAGO_DE_EJEMPLO = [
   // 023b, criterio 36: el WhatsApp para enviar comprobantes (inventado, 9 y ocho dígitos).
   { clave: 'whatsapp_comprobantes', valor: '987000444' },
 ] as const;
+
+/**
+ * El QR de Yape de ejemplo de `delfines` (lote 037b): inventado, no sirve para pagar (solo lleva un texto que lo dice). Se agrega solo si la academia nunca tuvo una fila
+ * de QR, así repetir la semilla no vuelve a poner uno que el administrador quitó o cambió. `tiburones` queda sin QR.
+ */
+const QR_DE_EJEMPLO = {
+  version: '7b0a0000-0000-4000-8000-000000000037',
+  contenido: 'QR de ejemplo de AquaGestion: no es un QR de pago',
+} as const;
+
+/** El PNG del QR de ejemplo, como los que guarda la API: sin canal alfa. */
+async function imagenDelQrDeEjemplo(): Promise<{ png: Buffer; ancho: number; alto: number }> {
+  const codigo = await QRCode.toBuffer(QR_DE_EJEMPLO.contenido, { width: 600, margin: 4 });
+  const { data, info } = await sharp(codigo)
+    .flatten({ background: '#ffffff' })
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  return { png: data, ancho: info.width, alto: info.height };
+}
 
 /**
  * El Yape pendiente de verificación de ejemplo (spec 007b, criterio 57): el cliente de este DNI, con su matrícula todavía reservada y sin
@@ -711,6 +731,36 @@ async function sembrar(): Promise<number> {
         ? 'Datos de pago de ejemplo agregados a la configuración de delfines'
         : 'Los datos de pago de ejemplo de delfines ya existían (o se cambiaron)',
     );
+    // El QR de Yape de ejemplo (037b): el archivo se guarda antes de la fila y solo si la academia no tiene fila de QR.
+    const conQr = await enAcademia(
+      cliente,
+      delfinesId,
+      (tx) =>
+        tx.$queryRaw<{ academia_id: string }[]>`
+          SELECT academia_id::text AS academia_id FROM qrs_yape_academia WHERE academia_id = ${delfinesId}::uuid`,
+    );
+    if (conQr.length === 0) {
+      const almacen = resolverAlmacenDirectorio(leerVariable(process.env, 'ALMACEN_DIRECTORIO'), {
+        raiz: path.resolve(__dirname, '..', '..'),
+        ruta: path,
+      });
+      if ('problema' in almacen) throw new Error(almacen.problema);
+      const qr = await imagenDelQrDeEjemplo();
+      const claveDelQr = `academias/${delfinesId}/qr-yape/qr-yape-${QR_DE_EJEMPLO.version}.png`;
+      await new AlmacenArchivosDisco(almacen.directorio).guardar(delfinesId, claveDelQr, qr.png, 'image/png');
+      await enAcademia(
+        cliente,
+        delfinesId,
+        (tx) => tx.$executeRaw`
+          INSERT INTO qrs_yape_academia (academia_id, clave, version, ancho, alto, bytes, sha256, actualizado_en)
+          VALUES (${delfinesId}::uuid, ${claveDelQr}, ${QR_DE_EJEMPLO.version}::uuid, ${qr.ancho}, ${qr.alto}, ${qr.png.length},
+                  ${createHash('sha256').update(qr.png).digest('hex')}, ${ahora}::timestamptz)
+          ON CONFLICT (academia_id) DO NOTHING`,
+      );
+      console.log('QR de Yape de ejemplo agregado a delfines');
+    } else {
+      console.log('El QR de Yape de ejemplo de delfines ya existía (o se cambió)');
+    }
     // El Yape pendiente de verificación de ejemplo (007b, criterio 57): a la matrícula del cliente de ejemplo que nadie tocó y que todavía no
     // tiene pagos. El archivo se guarda antes de la fila (una fila nunca apunta a un archivo que no existe) y la fila, solo si no existe.
     const destinoDelYape = plan

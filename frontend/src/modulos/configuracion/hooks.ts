@@ -1,7 +1,8 @@
-import type { ConfiguracionAcademia, LogoAcademia } from '@aquagestion/contratos';
+import type { ConfiguracionAcademia, LogoAcademia, QrYape } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fijarVersionDeLogo, marcarLogoQuitado } from '../../lib/logo';
 import { useUsuario } from '../sesion/contexto';
+import * as apiQr from '../qr-yape/api';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
 
@@ -114,6 +115,52 @@ export function useQuitarLogo() {
     onSuccess: () => {
       cliente.setQueryData(claveDelLogo(usuario), null);
       marcarLogoQuitado(usuario.academia.nombreCorto);
+    },
+  });
+}
+
+function claveDelQr(usuario: { id: string; academia: { nombreCorto: string } }) {
+  return ['qr-yape-academia', usuario.academia.nombreCorto, usuario.id] as const;
+}
+
+/** El QR de Yape vigente de la academia (`null` sin QR), para su sección de la configuración (lote 037b, criterio 6.8). */
+export function useQrYape() {
+  const usuario = useUsuario();
+  return useQuery({
+    queryKey: claveDelQr(usuario),
+    queryFn: apiQr.obtenerQrYape,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSubirQrYape() {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async (imagen: File): Promise<QrYape | null> => {
+      await confirmarSesion();
+      return apiQr.subirQrYape(imagen);
+    },
+    onSuccess: (qr) => {
+      cliente.setQueryData(claveDelQr(usuario), qr);
+    },
+  });
+}
+
+export function useQuitarQrYape() {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async () => {
+      await confirmarSesion();
+      return apiQr.quitarQrYape();
+    },
+    onSuccess: () => {
+      cliente.setQueryData(claveDelQr(usuario), null);
     },
   });
 }

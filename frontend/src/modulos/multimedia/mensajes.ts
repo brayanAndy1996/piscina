@@ -102,3 +102,17 @@ export function mensajeDeLaConsulta(error: unknown): string {
   if (esErrorDeApi(error, 404)) return 'No encontramos el uso de imagen de este alumno.';
   return mensajeGeneral(error);
 }
+
+/** Las descargas de «Mis fotos» (lote 037, criterios 8.1 a 8.3). */
+export function mensajeDeDescarga(error: unknown): string {
+  if (esErrorDeApi(error, 404)) return 'Esta foto ya no está disponible: puede que la hayan borrado.';
+  return 'No se pudo descargar la foto. Inténtalo de nuevo.';
+}
+
+export function mensajeDeDescargaDeTodas(): string {
+  return 'No se pudo preparar la descarga. Inténtalo de nuevo o descarga las fotos una por una.';
+}
+
+export function textoDeFotosOmitidas(cantidad: number): string {
+  return `No se pudo incluir ${cantidad} foto(s): puede que las hayan borrado.`;
+}

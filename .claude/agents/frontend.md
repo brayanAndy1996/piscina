@@ -3,7 +3,7 @@ name: frontend
 description: Implementa las tareas de interfaz de una especificación aprobada, siguiendo las convenciones de CLAUDE.md y verificando el resultado en el navegador.
 tools: Read, Grep, Glob, Write, Edit, Bash, Skill
 disallowedTools: Agent
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 color: cyan
 ---

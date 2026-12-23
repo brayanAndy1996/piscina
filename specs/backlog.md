@@ -1003,7 +1003,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 033a | Reportes de dinero: base de exportación, ingresos, cobros del día y cierres | En parte | ✅ (PR #70) |
 | 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ✅ (PR #71) |
 | 034a | Reportes de asistencia: R4, R5, R7 y la vista del entrenador | En parte | ✅ (PR #72) |
-| 034b | Reportes de asistencia: clases particulares, aforo, excepciones y cierres (R10, R11, R13 y R15) | En parte | 🟨 |
+| 034b | Reportes de asistencia: clases particulares, aforo, excepciones y cierres (R10, R11, R13 y R15) | En parte | ✅ (PR #73) |
 | 035 | Asistencia de los entrenadores | Sí | ⬜ |
 | 036 | Auditoría avanzada | Sí | ⬜ |
 
@@ -1120,7 +1120,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
     (criterios 23 a 30, y 1 a 6, 9, 11 a 14 y 31 a 40 para esos cuatro), solo del administrador. Ruta crítica en parte: el
     alcance (solo el administrador; la secretaria, el entrenador y el alumno reciben 403), el aislamiento entre academias y
     la RLS, los montos y motivos de los archivos, y el cuadre de la ocupación con el dashboard y `GET /api/clases/ocupacion`.
-    Estado: 🟨 en revisión; pasa a ✅ al unir su PR. Ronda 1 del ataque (22/12/2026, sin fallas críticas ni altas; el detalle
+    Estado: ✅ unida a `main` (PR #73). Ronda 1 del ataque (22/12/2026, sin fallas críticas ni altas; el detalle
     está en [`rondas.md`](034-reportes-asistencia/rondas.md)): M1 (media) es la deuda (a) y B1 (baja), la (b). Spec en
     [`specs/034-reportes-asistencia/`](034-reportes-asistencia/spec.md).
     - **Deuda de la 034b** (no abre ronda, D-31):
@@ -1154,6 +1154,42 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
   falta al terminar la clase y reemplazo anotado.
 - **036 · Auditoría avanzada.** D-42 punto 6: consulta de solo lectura para el administrador, con filtros, detalle y
   exportación a Excel.
+
+## Cambios del 21 y 22/12/2026 (D-43)
+
+Van antes que la 035 y la 036 (D-43, P12).
+
+| N.º | Historia | Ruta crítica | Estado |
+| --- | --- | --- | --- |
+| 037a | Lote de ajustes: botón de inscripción, ficha médica opcional, eliminar planes y descarga de fotos | Sí (4 y 7) | 🟨 |
+| 037b | Lote de ajustes: orden de la confirmación y del seguimiento, y QR de Yape | Sí (6) | 🟨 |
+| 038a | Día y hora del alumno, sin depender de la clase | Sí | ⬜ |
+| 038b | Cupo por hora de la piscina | Sí | ⬜ |
+| 038c | Formulario: apoderado primero y todos los planes | En parte | ⬜ |
+| 039 | Cobro: varios meses, precio fijo, sin códigos y descuento manual | Sí | ⬜ (sin especificar) |
+| 040 | Cierre de caja por método y por denominación | Sí | ⬜ |
+| 041a | Entrenador: datos limitados y aprobaciones | Sí | ⬜ |
+| 041b | Entrenador: fotos con aprobación | Sí | ⬜ |
+| 042 | Edición de los datos del alumno | Sí | ⬜ |
+| 043 | Pagos pendientes y bloqueo de la cuenta | Sí | ⬜ (sin especificar) |
+| 044 | Reporte de inscripciones en línea | Sí | ⬜ (sin especificar) |
+
+### Notas
+
+- **Specs aprobadas por Bryan el 22/12/2026:** [037](037-ajustes-inscripcion-y-panel/ajustes.md),
+  [038](038-cupo-por-hora/spec.md), [040](040-cierre-caja/spec.md), [041](041-entrenador-aprobaciones/spec.md) y
+  [042](042-edicion-datos-alumno/spec.md). La 039 se especifica después de la 038; la 043 y la 044, después de la 039.
+- **037 · Lote de ajustes del 21 y 22/12/2026** (D-38 y D-43; [`ajustes.md`](037-ajustes-inscripcion-y-panel/ajustes.md)). La
+  **037a** (cambios 1, 2, 3, 4, 7 y 8) está en revisión y pasa a ✅ al unir su PR. Sus commits van de `dfa39a4` al de cierre de
+  esta entrega. La ronda 1 del ataque adversarial (`rondas.md`) no encontró fallas críticas ni altas. Deuda de esa ronda, sin
+  otra ronda: **F1** (media), un código de descuento que se crea a la vez que se elimina uno de sus planes queda con un id sin
+  plan, y desactivarlo o editarlo responde 500 hasta que se le vuelven a elegir los planes (`exigirPlanes` lee sin bloquear; la
+  039 quita los códigos de descuento); **F2** (baja), un código con un solo plan no permite quitarlo, y el mensaje no dice de qué
+  código se trata. La **037b** (cambios 5 y 6) está en revisión en el mismo PR #74 que la 037a (commits de `2172e60` a
+  `d9655fe`) y pasa a ✅ junto con ella. La ronda 1 del ataque
+  a la 037b no encontró fallas críticas ni altas; F3 a F6 se corrigieron en la entrega y queda como deuda **F7** (baja): una captura
+  muy alargada se reduce tanto que el QR puede no leerse.
+- **Antes del lanzamiento:** el punto 15 de la D-43 (clases extra, varias por día y pase al mes siguiente), con sus avisos (P11).
 
 ## Después del MVP
 

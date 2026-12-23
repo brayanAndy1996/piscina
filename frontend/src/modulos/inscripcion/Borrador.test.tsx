@@ -112,7 +112,7 @@ function escribir(etiqueta: string, valor: string) {
   fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } });
 }
 
-async function abrir(titulo = 'Datos personales') {
+async function abrir(titulo = 'Datos personales del alumno') {
   const user = userEvent.setup();
   mostrar('/a/delfines/inscripcion');
   await screen.findByRole('heading', { name: titulo });
@@ -134,7 +134,7 @@ async function datosYFicha(user: Usuario) {
 }
 
 async function fichaYPlan(user: Usuario) {
-  await user.selectOptions(screen.getByLabelText('Tipo de sangre'), 'O_POSITIVO');
+  await user.selectOptions(screen.getByLabelText('Tipo de sangre (opcional)'), 'O_POSITIVO');
   escribir('Nombre del contacto', 'Marta Prado');
   escribir('Celular del contacto', '955443322');
   await siguiente(user, 'Plan y horario');
@@ -180,6 +180,7 @@ function borradorSembrado(
       medicamentos: '',
       seguro: '',
       contactoEmergencia: { nombre: 'Marta Prado', telefono: '955443322' },
+      contactoEsApoderado: false,
     },
     apoderado: { nombres: '', apellidos: '', dni: '', telefono: '', parentesco: '', correo: '' },
     inscripcion: { planId: '', claseIds: [], mes: '' },
@@ -188,7 +189,7 @@ function borradorSembrado(
   sessionStorage.setItem(
     CLAVE_STORAGE,
     JSON.stringify({
-      version: extra.version ?? 1,
+      version: extra.version ?? 2,
       guardadoEn: extra.guardadoEn ?? Date.now(),
       claveIdempotencia: CLAVE_GUARDADA,
       paso: extra.paso ?? 'ficha',
@@ -292,7 +293,7 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
   it('un borrador en el paso de apoderado de un adulto vuelve a Datos', async () => {
     servidor();
     borradorSembrado({ paso: 'apoderado' });
-    await abrir('Datos personales');
+    await abrir('Datos personales del alumno');
     expect(screen.getByLabelText('DNI')).toHaveValue('45678912');
   });
 
@@ -305,7 +306,7 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     expect(sessionStorage.getItem(CLAVE_STORAGE)).toBeNull();
     cleanup();
 
-    borradorSembrado({ version: 2 });
+    borradorSembrado({ version: 1 });
     await abrir();
     expect(screen.getByLabelText('DNI')).toHaveValue('');
     expect(sessionStorage.getItem(CLAVE_STORAGE)).toBeNull();
@@ -371,7 +372,7 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     borradorSembrado({ paso: 'ficha' });
     const user = await abrir('Ficha médica');
     await user.click(screen.getByRole('button', { name: 'Borrar datos y empezar de nuevo' }));
-    await screen.findByRole('heading', { name: 'Datos personales' });
+    await screen.findByRole('heading', { name: 'Datos personales del alumno' });
     expect(screen.getByLabelText('DNI')).toHaveValue('');
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Borrar datos y empezar de nuevo' })).not.toBeInTheDocument();

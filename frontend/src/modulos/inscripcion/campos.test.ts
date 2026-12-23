@@ -7,6 +7,8 @@ import {
   clasesParaPlan,
   construirEnvio,
   esMenor,
+  fichaSaltada,
+  hayAlgoEnLaFicha,
   nuevaClaveDeEnvio,
   pasoDeCampo,
   pasosDeInscripcion,
@@ -62,7 +64,7 @@ const CONTEXTO = { hoy: '2026-11-20', plan: PLAN };
 describe('pasos y edad', () => {
   it('el paso del apoderado solo está para menores', () => {
     expect(pasosDeInscripcion(false)).toEqual(['datos', 'ficha', 'plan', 'foto', 'resumen']);
-    expect(pasosDeInscripcion(true)).toEqual(['datos', 'ficha', 'apoderado', 'plan', 'foto', 'resumen']);
+    expect(pasosDeInscripcion(true)).toEqual(['datos', 'apoderado', 'ficha', 'plan', 'foto', 'resumen']);
   });
 
   it('es menor según la fecha de hoy que se le da, sin usar el reloj del navegador', () => {
@@ -134,13 +136,9 @@ describe('validación por paso con los esquemas compartidos', () => {
     expect(errores['alumno.fechaNacimiento']).toBe('La fecha de nacimiento no puede ser de hace más de 100 años.');
   });
 
-  it('ficha: solo el tipo de sangre es obligatorio; el contacto de emergencia es opcional (criterio 4.5)', () => {
-    const errores = validarPaso('ficha', CAMPOS_INICIALES, CONTEXTO);
-    expect(errores['fichaMedica.tipoSangre']).toBe('Elige una opción.');
-    expect(errores).not.toHaveProperty('fichaMedica.contactoEmergencia.nombre');
-    expect(errores).not.toHaveProperty('fichaMedica.contactoEmergencia.telefono');
-    const sinContacto = campos({ fichaMedica: { ...CAMPOS_INICIALES.fichaMedica, tipoSangre: 'NO_SABE' } });
-    expect(validarPaso('ficha', sinContacto, CONTEXTO)).toEqual({});
+  it('ficha: para un mayor todo es opcional, también el tipo de sangre (037, criterios 4.1 y 4.6)', () => {
+    expect(validarPaso('ficha', CAMPOS_INICIALES, CONTEXTO)).toEqual({});
+    expect(validarPaso('ficha', campos(), CONTEXTO)).toEqual({});
     const bien = campos({
       fichaMedica: {
         ...CAMPOS_INICIALES.fichaMedica,
@@ -149,6 +147,76 @@ describe('validación por paso con los esquemas compartidos', () => {
       },
     });
     expect(validarPaso('ficha', bien, CONTEXTO)).toEqual({});
+  });
+
+  const APODERADO = {
+    nombres: ' Marta ',
+    apellidos: 'Quispe Rojas',
+    dni: '41234567',
+    telefono: '955443322',
+    parentesco: 'MADRE',
+    correo: '',
+  };
+
+  function deUnMenor(ficha: Partial<CamposInscripcion['fichaMedica']> = {}) {
+    return campos({
+      alumno: { ...campos().alumno, fechaNacimiento: '2014-05-10' },
+      apoderado: APODERADO,
+      fichaMedica: { ...CAMPOS_INICIALES.fichaMedica, ...ficha },
+    });
+  }
+
+  const ENVIO = { claveIdempotencia: 'clave-1234', mes: '2026-11', montoMostrado: '34.00', version: 'v' };
+  const fichaDelEnvio = (valores: CamposInscripcion, menor: boolean) =>
+    (construirEnvio(valores, { ...ENVIO, menor }) as { fichaMedica: Record<string, unknown> }).fichaMedica;
+
+  it('ficha: un menor sin contacto ni «Es el apoderado» no avanza (037, criterio 4.6)', () => {
+    expect(validarPaso('ficha', deUnMenor(), CONTEXTO)).toEqual({
+      'fichaMedica.contactoEmergencia':
+        'Para un menor de edad, el contacto de emergencia es obligatorio. Puedes usar los datos del apoderado.',
+    });
+    // Un contacto a medias sigue pidiendo el otro dato.
+    expect(
+      validarPaso('ficha', deUnMenor({ contactoEmergencia: { nombre: 'Rosa Prado', telefono: '' } }), CONTEXTO),
+    ).toEqual({ 'fichaMedica.contactoEmergencia.telefono': 'Completa también el celular del contacto.' });
+  });
+
+  it('«Es el apoderado» vale sin escribir nada y envía el nombre y el celular vigentes del apoderado (criterio 4.6)', () => {
+    const marcada = deUnMenor({
+      contactoEsApoderado: true,
+      contactoEmergencia: { nombre: 'Otra persona', telefono: '' },
+    });
+    expect(validarPaso('ficha', marcada, CONTEXTO)).toEqual({});
+    expect(fichaDelEnvio(marcada, true)).toEqual({
+      contactoEmergencia: { nombre: 'Marta Quispe Rojas', telefono: '955443322' },
+    });
+  });
+
+  it('para un mayor la casilla se ignora y la ficha nunca envía la casilla (criterio 4.7)', () => {
+    const mayor = campos({
+      apoderado: APODERADO,
+      fichaMedica: { ...CAMPOS_INICIALES.fichaMedica, contactoEsApoderado: true },
+    });
+    expect(validarPaso('ficha', mayor, CONTEXTO)).toEqual({});
+    expect(fichaDelEnvio(mayor, false)).toEqual({});
+  });
+
+  it('el nombre completo de un apoderado de 60 y 60 letras cabe en el contacto (DT-3)', () => {
+    const largo = deUnMenor({ contactoEsApoderado: true });
+    largo.apoderado = { ...APODERADO, nombres: 'a'.repeat(60), apellidos: 'b'.repeat(60) };
+    expect(validarPaso('ficha', largo, CONTEXTO)).toEqual({});
+  });
+
+  it('hay algo en la ficha solo si se escribió algo; la casilla no cuenta; saltarla la vacía (criterio 4.7)', () => {
+    expect(hayAlgoEnLaFicha(CAMPOS_INICIALES.fichaMedica)).toBe(false);
+    expect(hayAlgoEnLaFicha({ ...CAMPOS_INICIALES.fichaMedica, contactoEsApoderado: true })).toBe(false);
+    expect(hayAlgoEnLaFicha({ ...CAMPOS_INICIALES.fichaMedica, alergias: '  ' })).toBe(false);
+    expect(hayAlgoEnLaFicha({ ...CAMPOS_INICIALES.fichaMedica, tipoSangre: 'NO_SABE' })).toBe(true);
+    expect(
+      hayAlgoEnLaFicha({ ...CAMPOS_INICIALES.fichaMedica, contactoEmergencia: { nombre: '', telefono: '9' } }),
+    ).toBe(true);
+    expect(fichaSaltada(true)).toEqual({ ...CAMPOS_INICIALES.fichaMedica, contactoEsApoderado: true });
+    expect(fichaSaltada(false)).toEqual(CAMPOS_INICIALES.fichaMedica);
   });
 
   it('ficha: con solo uno de los dos datos del contacto se pide el otro (criterio 4.5)', () => {

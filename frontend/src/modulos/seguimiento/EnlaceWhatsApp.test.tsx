@@ -7,11 +7,13 @@ import { error, llamadas, mostrar, simularApi, simularUrlLocal } from '../../pru
 import { ConfirmacionInscripcion } from '../inscripcion/ConfirmacionInscripcion';
 
 // Spec 023b, criterio 27 (crítico, D-08, D-34 P6): donde se muestra el WhatsApp de la academia (el seguimiento, criterio 28, y la confirmación de la inscripción,
-// criterio 29) hay un enlace «Enviar comprobante por WhatsApp» a `https://wa.me/51{9 dígitos}?text={mensaje}`, con el mensaje en `encodeURIComponent`: «Hola, les
-// envío el comprobante de pago de la solicitud {código} de {nombre}, por {monto}.», donde {nombre} es `nombres` de la vista de seguimiento y {monto} el total a pagar
+// criterio 29) hay un enlace «Escribir por WhatsApp al {celular}» a `https://wa.me/51{9 dígitos}?text={mensaje}`, con el mensaje en `encodeURIComponent`: «Hola, les
+// escribo por la solicitud {código} de {nombre}, por {monto}.», donde {nombre} es `nombres` de la vista de seguimiento y {monto} el total a pagar
 // con el formato de la web («S/ 42.00»). Nunca lleva el DNI, el enlace de seguimiento, el token ni datos de salud. Abre en otra pestaña con
-// `rel="noopener noreferrer"`. El sistema no envía nada por WhatsApp. Sin `whatsappComprobantes` no se muestra nada de WhatsApp. La API se simula; la consulta
-// que trae el dato la prueba el backend (criterio 26).
+// `rel="noopener noreferrer"`. El sistema no envía nada por WhatsApp. La API se simula; la consulta que trae el dato la prueba el backend (criterio 26).
+// Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 5, criterio 5.3; D-43 P2, P13 y DT-5, aprobados por Bryan el 22/12/2026): cambian el texto del
+// botón y el del mensaje, y sin `whatsappComprobantes` se usa el teléfono de la academia solo si es un celular (con un fijo no hay WhatsApp). Lo que el enlace no puede
+// llevar (DNI, enlace de seguimiento, token ni datos de salud) se comprueba igual que antes.
 
 const TOKEN = 'dUg8U3s15Gr1QAQy0Rjl0cG5bd86JkGqUa__duZr1Ew';
 const ENLACE_DE_SEGUIMIENTO = `/a/delfines/solicitud/${TOKEN}`;
@@ -19,7 +21,10 @@ const POST_CONSULTA = 'POST /api/a/delfines/solicitudes/consulta';
 const WHATSAPP = '955512345';
 // 24/11/2026 10:00 en Lima; la solicitud se creó el 20/11.
 const AHORA = new Date('2026-11-24T15:00:00.000Z');
-const ENLACE = /Enviar comprobante por WhatsApp/;
+const ENLACE = /Escribir por WhatsApp al 955512345/;
+/** El teléfono de la academia: un celular (el de siempre) y un fijo. */
+const CELULAR_DE_LA_ACADEMIA = '987654321';
+const FIJO_DE_LA_ACADEMIA = '(01) 445-5667';
 
 const BASE = {
   codigo: 'AQ-7F3K9X',
@@ -48,15 +53,19 @@ const EN_VERIFICACION = {
 };
 
 const mensajeEsperado = (codigo: string, nombre: string, monto: string) =>
-  `Hola, les envío el comprobante de pago de la solicitud ${codigo} de ${nombre}, por ${monto}.`;
+  `Hola, les escribo por la solicitud ${codigo} de ${nombre}, por ${monto}.`;
 const hrefEsperado = (mensaje: string, numero = WHATSAPP) =>
   `https://wa.me/51${numero}?text=${encodeURIComponent(mensaje)}`;
 
-function servidor(solicitud: Record<string, unknown>, datosDePago: Record<string, string> | null) {
+function servidor(
+  solicitud: Record<string, unknown>,
+  datosDePago: Record<string, string> | null,
+  telefono: string = CELULAR_DE_LA_ACADEMIA,
+) {
   return simularApi({
     'GET /api/a/delfines': () => ({
       estado: 200,
-      cuerpo: { nombreCorto: 'delfines', nombre: 'Academia de Natación Los Delfines', telefono: '987654321' },
+      cuerpo: { nombreCorto: 'delfines', nombre: 'Academia de Natación Los Delfines', telefono },
     }),
     [POST_CONSULTA]: () => ({
       estado: 200,
@@ -64,7 +73,7 @@ function servidor(solicitud: Record<string, unknown>, datosDePago: Record<string
         solicitud,
         academia: {
           nombre: 'Academia de Natación Los Delfines',
-          telefono: '987654321',
+          telefono,
           ...(datosDePago ? { datosDePago } : {}),
         },
       },
@@ -101,7 +110,7 @@ afterEach(() => {
 });
 
 describe('enlace a WhatsApp en el seguimiento (criterio 27)', () => {
-  it('PENDIENTE_PAGO: «Enviar comprobante por WhatsApp» va a wa.me con el 51, el celular y el mensaje exacto, y abre en otra pestaña con noopener noreferrer', async () => {
+  it('PENDIENTE_PAGO: «Escribir por WhatsApp al {celular}» va a wa.me con el 51, el celular y el mensaje exacto, y abre en otra pestaña con noopener noreferrer', async () => {
     servidor(PENDIENTE, { yapeNumero: '987654321', whatsappComprobantes: WHATSAPP });
     mostrar(ENLACE_DE_SEGUIMIENTO);
 
@@ -110,7 +119,7 @@ describe('enlace a WhatsApp en el seguimiento (criterio 27)', () => {
     expect(enlace.getAttribute('href')).toBe(hrefEsperado(mensajeEsperado('AQ-7F3K9X', 'Lucía', 'S/ 88.00')));
     expect(enlace.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/51[0-9]{9}\?text=/);
     expect(new URL(enlace.getAttribute('href') ?? '').searchParams.get('text')).toBe(
-      'Hola, les envío el comprobante de pago de la solicitud AQ-7F3K9X de Lucía, por S/ 88.00.',
+      'Hola, les escribo por la solicitud AQ-7F3K9X de Lucía, por S/ 88.00.',
     );
     esDeOtraPestana(enlace);
     sinDatosDeLaPersona(enlace.getAttribute('href') ?? '');
@@ -159,20 +168,34 @@ describe('enlace a WhatsApp en el seguimiento (criterio 27)', () => {
     servidor(PENDIENTE, { whatsappComprobantes: '966698765' });
     mostrar(ENLACE_DE_SEGUIMIENTO);
 
-    const enlace = await screen.findByRole('link', { name: ENLACE });
+    const enlace = await screen.findByRole('link', { name: /Escribir por WhatsApp al 966698765/ });
 
     expect(enlace.getAttribute('href')?.startsWith('https://wa.me/51966698765?text=')).toBe(true);
   });
 
-  it('sin whatsappComprobantes no se muestra nada de WhatsApp, aunque haya otros datos de pago', async () => {
-    servidor(PENDIENTE, { yapeNumero: '987654321', yapeTitular: 'Academia Los Delfines SAC' });
-    mostrar(ENLACE_DE_SEGUIMIENTO);
+  it('sin whatsappComprobantes y con un teléfono fijo en la academia no se muestra nada de WhatsApp, aunque haya otros datos de pago; se ofrece llamar (037b, P2)', async () => {
+    servidor(PENDIENTE, { yapeNumero: '987654321', yapeTitular: 'Academia Los Delfines SAC' }, FIJO_DE_LA_ACADEMIA);
+    const api = mostrar(ENLACE_DE_SEGUIMIENTO);
 
     await screen.findByRole('region', { name: 'Pagar con Yape o transferencia' });
 
     expect(screen.queryByRole('link', { name: /WhatsApp/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/WhatsApp/i)).not.toBeInTheDocument();
     expect(document.querySelector('a[href*="wa.me"]')).toBeNull();
+    expect(api.container.textContent).toContain(`¿Dudas o ya pagaste? Llama a la academia al ${FIJO_DE_LA_ACADEMIA}.`);
+  });
+
+  it('sin whatsappComprobantes y con un celular como teléfono de la academia, el enlace va a ese número, con el mismo mensaje (037b, P2)', async () => {
+    servidor(PENDIENTE, { yapeNumero: '987654321' }, CELULAR_DE_LA_ACADEMIA);
+    mostrar(ENLACE_DE_SEGUIMIENTO);
+
+    const enlace = await screen.findByRole('link', { name: /Escribir por WhatsApp al 987654321/ });
+    const href = enlace.getAttribute('href') ?? '';
+
+    expect(href).toBe(hrefEsperado(mensajeEsperado('AQ-7F3K9X', 'Lucía', 'S/ 88.00'), CELULAR_DE_LA_ACADEMIA));
+    esDeOtraPestana(enlace);
+    expect(decodeURIComponent(href)).not.toContain(TOKEN);
+    expect(decodeURIComponent(href)).not.toMatch(/\bDNI\b|solicitud\/|\/a\/delfines/i);
   });
 
   it('con el comprobante en revisión no hay enlace, aunque la respuesta traiga el dato', async () => {

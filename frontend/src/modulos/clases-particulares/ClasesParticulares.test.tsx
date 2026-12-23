@@ -810,6 +810,22 @@ describe('el cobro de una clase (criterios 18 a 21 y 39)', () => {
     ]);
   });
 
+  // Lote 037b, criterio 6.10: el QR se pide solo al elegir Yape.
+  it('no pide el QR en efectivo; al elegir Yape lo pide y ofrece «Mostrar QR de Yape»', async () => {
+    const { api, usuario, dialogo } = await abrirCobro();
+    const simulado = vi.fn((url: string, opciones?: RequestInit) => {
+      if (url !== '/api/qr-yape') return api(url, opciones);
+      return Promise.resolve(new Response('png', { status: 200, headers: { 'Content-Type': 'image/png' } }));
+    });
+    vi.stubGlobal('fetch', simulado);
+    expect(simulado).not.toHaveBeenCalledWith('/api/qr-yape', expect.anything());
+    expect(within(dialogo).queryByRole('button', { name: 'Mostrar QR de Yape' })).not.toBeInTheDocument();
+
+    await usuario.selectOptions(within(dialogo).getByLabelText('Método de pago'), 'YAPE');
+    expect(await within(dialogo).findByRole('button', { name: 'Mostrar QR de Yape' })).toBeInTheDocument();
+    expect(simulado.mock.calls.filter(([url]) => url === '/api/qr-yape')).toHaveLength(1);
+  });
+
   it('sin la caja abierta avisa, ofrece ir a la caja y no deja cobrar en efectivo', async () => {
     const { api, dialogo } = await abrirCobro({ caja: null });
     expect(await within(dialogo).findByText('Abre tu caja antes de cobrar.')).toBeInTheDocument();

@@ -8,6 +8,7 @@ import {
   type PlanPublico,
   type TextosConsentimiento,
 } from '@aquagestion/contratos';
+import { enlaceTelefono } from '../../../componentes/Telefono';
 import { CampoCasilla } from '../../../componentes/ui';
 import { formatearSoles } from '../../../lib/dinero';
 import { formatearFechaCalendario, formatearMes, formatearMesDesde } from '../../../lib/fechas';
@@ -67,6 +68,8 @@ interface Propiedades {
   };
   menor: boolean;
   textos: TextosConsentimiento;
+  /** El teléfono de la academia, para consultar el descuento por hermanos (lote 037, criterio 3.1). */
+  telefono: string | null;
 }
 
 /**
@@ -84,6 +87,7 @@ export function PasoResumen({
   codigo,
   menor,
   textos,
+  telefono,
 }: Propiedades) {
   const errores = form.formState.errors;
   const alCambiar = (ruta: 'consentimientos.datosPersonales' | 'consentimientos.deslinde' | 'consentimientos.imagen') =>
@@ -123,6 +127,24 @@ export function PasoResumen({
       />
 
       <CuadroDeMonto cotizacion={cotizacion} descuento={descuento} />
+
+      <p className="break-words text-sm text-pizarra">
+        ¿Inscribes a hermanos? Para el descuento por hermanos,{' '}
+        {telefono ? (
+          <>
+            comunícate con la academia al{' '}
+            <a
+              href={enlaceTelefono(telefono)}
+              className="font-medium text-aqua-profundo underline hover:text-aqua-oscuro"
+            >
+              {telefono}
+            </a>{' '}
+            o acércate a ella.
+          </>
+        ) : (
+          'acércate a la academia.'
+        )}
+      </p>
 
       <fieldset className="min-w-0 space-y-4">
         <legend className="titulo-tarjeta">Consentimientos</legend>

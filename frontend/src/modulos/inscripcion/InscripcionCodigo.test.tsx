@@ -138,14 +138,14 @@ async function siguiente(user: Usuario, titulo: string) {
 /** Recorre el formulario de una persona mayor de edad hasta el resumen. */
 async function llegarAlResumen(user: Usuario) {
   mostrar('/a/delfines/inscripcion');
-  await screen.findByRole('heading', { name: 'Datos personales' });
+  await screen.findByRole('heading', { name: 'Datos personales del alumno' });
   escribir('Nombres', 'Lucía Fernanda');
   escribir('Apellidos', 'Prado Quispe');
   escribir('DNI', '45678912');
   escribir('Fecha de nacimiento', '2000-05-10');
   escribir('Celular', '987 654 321');
   await siguiente(user, 'Ficha médica');
-  await user.selectOptions(screen.getByLabelText('Tipo de sangre'), 'O_POSITIVO');
+  await user.selectOptions(screen.getByLabelText('Tipo de sangre (opcional)'), 'O_POSITIVO');
   escribir('Nombre del contacto', 'Marta Prado');
   escribir('Celular del contacto', '955443322');
   await siguiente(user, 'Plan y horario');

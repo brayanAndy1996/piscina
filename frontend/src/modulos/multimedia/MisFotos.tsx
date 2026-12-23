@@ -4,6 +4,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, retrasoEscalonado } from '../../componentes/ui';
 import { CargaDelProgreso } from '../evaluaciones/CargaDelProgreso';
 import { useAlPerderSesion } from '../sesion/hooks';
+import { DescargarTodas } from './DescargarTodas';
 import { GaleriaPorMes } from './GaleriaPorMes';
 import { useMisFotos } from './hooks';
 import { mensajeDeMisFotos, TEXTO_AUTORIZAR_EN_RECEPCION, TEXTO_SIN_FOTOS } from './mensajes';
@@ -46,7 +47,10 @@ export function MisFotos({ indice = 0 }: { indice?: number }) {
       {datos.multimedia.length === 0 ? (
         <p className="text-noche">{TEXTO_SIN_FOTOS}</p>
       ) : (
-        <GaleriaPorMes fotos={datos.multimedia} origen="propio" mostrarAutor alAbrir={setAbierta} />
+        <>
+          <DescargarTodas fotos={datos.multimedia} />
+          <GaleriaPorMes fotos={datos.multimedia} origen="propio" mostrarAutor alAbrir={setAbierta} />
+        </>
       )}
       {datos.consentimientoImagen ? null : <Aviso>{TEXTO_AUTORIZAR_EN_RECEPCION}</Aviso>}
       {abierta ? <VisorDeFoto foto={abierta} origen="propio" alCerrar={() => setAbierta(null)} /> : null}

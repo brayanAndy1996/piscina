@@ -3,7 +3,7 @@ name: revisor
 description: Revisa un cambio terminado contra su especificación y las convenciones del proyecto. Solo lee y ejecuta comandos; no edita.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Agent
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 color: green
 ---

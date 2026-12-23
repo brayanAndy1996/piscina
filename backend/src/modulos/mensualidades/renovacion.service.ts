@@ -8,7 +8,12 @@ import type {
 import { PinoLogger } from 'nestjs-pino';
 import { aDecimal } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
-import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
+import {
+  BaseDatos,
+  restriccionDeLlaveForaneaViolada,
+  restriccionDeUnicidadViolada,
+  type TransaccionAcademia,
+} from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { actorDeSesion } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
@@ -18,7 +23,7 @@ import { cotizarDescuento } from '../descuentos/aplicacion';
 import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
 import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes } from '../inscripciones/lectura';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
-import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
+import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad, LLAVE_DEL_PLAN } from '../matriculas';
 import { descuentoAplicadoDe } from '../pagos';
 import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
 import { UsuariosService } from '../usuarios/usuarios.service';
@@ -62,8 +67,12 @@ export const RESTRICCIONES_DE_CARRERA: readonly string[] = [
   'matriculas_alumno_mes_ocupa_cupo_key',
 ];
 
-/** El 409 que corresponde a una restricción única que sigue chocando después de decidir otra vez. */
+/**
+ * El 409 que corresponde a una restricción de la base: la única que sigue chocando después de decidir otra vez, o la llave de la matrícula
+ * hacia su plan, que choca si el plan se eliminó mientras se registraba la renovación (037, criterio 7.4).
+ */
 export function errorDeRestriccion(error: unknown): Error | null {
+  if (restriccionDeLlaveForaneaViolada(error) === LLAVE_DEL_PLAN) return planNoDisponible();
   const restriccion = restriccionDeUnicidadViolada(error);
   if (restriccion === 'matriculas_alumno_mes_ocupa_cupo_key') return mensualidadYaRegistrada();
   if (restriccion === 'pagos_academia_id_clave_idempotencia_key') return claveYaUsada();

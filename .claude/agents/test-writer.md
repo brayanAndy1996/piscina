@@ -3,7 +3,7 @@ name: test-writer
 description: Escribe las pruebas protegidas de la ruta crítica antes de la implementación (TDD), a partir de la especificación, y convierte en pruebas las fallas que reporta el adversarial.
 tools: Read, Grep, Glob, Write, Edit, Bash
 disallowedTools: Agent
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 color: yellow
 ---

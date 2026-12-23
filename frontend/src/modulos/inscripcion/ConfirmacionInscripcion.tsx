@@ -5,8 +5,10 @@ import { Alerta, Aviso, ESTILO_BOTON, IconoResultado } from '../../componentes/u
 import { formatearFechaHora, formatearMesDesde } from '../../lib/fechas';
 import { formatearSoles } from '../../lib/dinero';
 import { frasePorTelefono } from '../../componentes/Telefono';
+import { useQrDeSolicitud } from '../qr-yape/hooks';
+import { DatosDePago, hayDatosDePago } from '../seguimiento/DatosDePago';
+import { BloqueWhatsApp } from '../seguimiento/EnlaceWhatsApp';
 import { useSolicitudPorToken } from '../seguimiento/hooks';
-import { DatosDePagoDeLaAcademia } from '../seguimiento/SeccionComprobante';
 import { useSesionAcademia } from '../sesion/hooks';
 import { CuadroDeMonto } from './pasos/PasoResumen';
 
@@ -71,32 +73,41 @@ function EnlaceDeRecepcion() {
 }
 
 /**
- * Cómo pagar, con los datos de pago de la academia (criterio 29 de 023, D-34 P8): el Yape, la transferencia y el WhatsApp para enviar el
- * comprobante. Pide la consulta del seguimiento con el token que la página ya tiene en memoria (DT-8): no lo guarda en el navegador ni en
- * la dirección. Mientras carga, o si la consulta falla o no trae datos de pago, no muestra nada: la confirmación se ve como siempre.
+ * Cómo pagar (criterio 29 de 023, D-34 P8; lote 037b, criterio 5.1): arriba el WhatsApp de la academia y después el Yape, con su QR, y la
+ * cuenta bancaria. Pide la consulta del seguimiento con el token que la página ya tiene en memoria (DT-8): no lo guarda en el navegador ni
+ * en la dirección. Mientras carga, o si la consulta falla, no muestra nada: la confirmación se ve sin estos bloques.
  */
-function DatosParaPagar({ token, telefono }: { token: string; telefono: string | null }) {
+function DatosParaPagar({ token }: { token: string }) {
   const { nombreCorto = '' } = useParams();
   const consulta = useSolicitudPorToken(nombreCorto, token);
   const respuesta = consulta.data;
+  const datos = respuesta?.academia.datosDePago;
+  const qr = useQrDeSolicitud(nombreCorto, token, datos?.qrYape === true, consulta.dataUpdatedAt);
   if (!respuesta) return null;
   const { solicitud, academia } = respuesta;
-  const datos = academia.datosDePago;
-  if (!datos || (solicitud.estado !== 'PENDIENTE_PAGO' && solicitud.estado !== 'PAGO_RECHAZADO')) return null;
+  if (solicitud.estado !== 'PENDIENTE_PAGO' && solicitud.estado !== 'PAGO_RECHAZADO') return null;
   return (
-    <section aria-label="Cómo pagar" className="tarjeta space-y-3 p-4">
-      <h2 className="titulo-seccion">Paga con Yape o transferencia</h2>
-      <p className="text-sm text-noche">
-        Total a pagar: <strong className="tabular-nums">{formatearSoles(solicitud.monto)}</strong>. Cuando pagues, envía
-        el comprobante desde el enlace de seguimiento.
-      </p>
-      <DatosDePagoDeLaAcademia
-        datos={datos}
-        telefono={telefono}
-        conAvisoSinDatos={false}
+    <>
+      <BloqueWhatsApp
+        whatsappComprobantes={datos?.whatsappComprobantes}
+        telefono={academia.telefono}
         mensaje={{ codigo: solicitud.codigo, nombre: solicitud.nombres, monto: solicitud.monto }}
+        className="tarjeta"
       />
-    </section>
+      {hayDatosDePago(datos, qr) ? (
+        <section aria-label="Cómo pagar" className="tarjeta space-y-3 p-4">
+          <h2 className="titulo-seccion">Paga con Yape o transferencia</h2>
+          <p className="text-sm text-noche">Cuando pagues, envía el comprobante desde el enlace de seguimiento.</p>
+          <DatosDePago datos={datos} qr={qr} academia={academia.nombre} nivel="h3" />
+        </section>
+      ) : datos?.qrYape ? (
+        // El QR era el único dato de pago y su imagen falló. Aquí no hay «Actualizar»: se pide de nuevo al abrir el seguimiento.
+        <p className="text-sm break-words text-pizarra">
+          No pudimos mostrar el QR de Yape. Ábrelo desde tu enlace de seguimiento
+          {academia.telefono ? ` o llama a la academia al ${academia.telefono}` : ''}.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -127,11 +138,6 @@ export function ConfirmacionInscripcion({
         <IconoResultado tipo="exito" className="size-16 shrink-0" />
         <h1 className="titulo-pagina">Tu solicitud quedó registrada</h1>
       </div>
-      <Aviso>
-        <strong>Guarda tu código y tu enlace.</strong> Son la única forma de seguir tu solicitud. No compartas el
-        enlace: da acceso a tu información.
-      </Aviso>
-
       {foto === 'subiendo' ? (
         <p role="status" className="text-noche">
           Subiendo tu foto…
@@ -149,6 +155,32 @@ export function ConfirmacionInscripcion({
         </Alerta>
       ) : null}
 
+      <EnlaceDeRecepcion />
+
+      <DatosParaPagar token={solicitud.token} />
+
+      <CuadroDeMonto cotizacion={solicitud.cotizacion} descuento={descuento} />
+
+      <p className="text-noche">
+        Tu inscripción es para:{' '}
+        <strong>{formatearMesDesde(solicitud.cotizacion.mes, solicitud.cotizacion.fechaInicio)}</strong>.
+      </p>
+
+      <p className="text-noche">
+        Tu cupo queda reservado 24 horas o hasta fin de mes, lo que ocurra primero: hasta el{' '}
+        {formatearFechaHora(solicitud.reservaVenceEn)} (hora de Lima).
+      </p>
+      <p className="text-noche">
+        Paga {formatearSoles(descuento ? descuento.total : solicitud.cotizacion.monto)} en recepción o por Yape o
+        transferencia antes de esa hora para confirmar tu inscripción; si no, el cupo se libera.
+        {frasePorTelefono(telefono)}
+      </p>
+
+      <Aviso>
+        <strong>Guarda tu código y tu enlace.</strong> Son la única forma de seguir tu solicitud. No compartas el
+        enlace: da acceso a tu información.
+      </Aviso>
+
       <section aria-label="Tu código" className="tarjeta destacada space-y-2 p-4">
         <p className="text-sm text-pizarra">Código de la solicitud</p>
         <p className="font-mono text-3xl font-bold tracking-wider text-noche tabular-nums">{solicitud.codigo}</p>
@@ -163,27 +195,6 @@ export function ConfirmacionInscripcion({
           Ver el seguimiento de mi solicitud
         </Link>
       </section>
-
-      <CuadroDeMonto cotizacion={solicitud.cotizacion} descuento={descuento} />
-
-      <p className="text-noche">
-        Tu inscripción es para:{' '}
-        <strong>{formatearMesDesde(solicitud.cotizacion.mes, solicitud.cotizacion.fechaInicio)}</strong>.
-      </p>
-
-      <EnlaceDeRecepcion />
-
-      <p className="text-noche">
-        Tu cupo queda reservado 24 horas o hasta fin de mes, lo que ocurra primero: hasta el{' '}
-        {formatearFechaHora(solicitud.reservaVenceEn)} (hora de Lima).
-      </p>
-      <p className="text-noche">
-        Paga {formatearSoles(descuento ? descuento.total : solicitud.cotizacion.monto)} en recepción o por Yape o
-        transferencia antes de esa hora para confirmar tu inscripción; si no, el cupo se libera.
-        {frasePorTelefono(telefono)}
-      </p>
-
-      <DatosParaPagar token={solicitud.token} telefono={telefono} />
     </div>
   );
 }
