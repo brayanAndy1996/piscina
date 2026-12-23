@@ -48,7 +48,7 @@ function ContenidoSeguimiento({ nombreCorto, token }: { nombreCorto: string; tok
   // Un aviso de la foto o del comprobante sigue a la vista aunque la vista cambie y su sección desaparezca (criterio 44 de 005, 55 de 007).
   const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
   const datosDePago = consulta.data?.academia.datosDePago;
-  const qr = useQrDeSolicitud(nombreCorto, token, datosDePago?.qrYape === true);
+  const qr = useQrDeSolicitud(nombreCorto, token, datosDePago?.qrYape === true, consulta.dataUpdatedAt);
 
   if (consulta.data === undefined) {
     if (consulta.isPending) {
@@ -93,7 +93,13 @@ function ContenidoSeguimiento({ nombreCorto, token }: { nombreCorto: string; tok
               mensaje={{ codigo: porPagar.codigo, nombre: porPagar.nombres, monto: porPagar.monto }}
             />
             <DatosDePago datos={academia.datosDePago} qr={qr} academia={academia.nombre} nivel="h2" />
-            {hayDatosDePago(academia.datosDePago, qr) ? null : (
+            {hayDatosDePago(academia.datosDePago, qr) ? null : academia.datosDePago?.qrYape ? (
+              // Sí hay datos publicados (el QR): lo que falló es traer la imagen.
+              <p className="text-sm break-words text-pizarra">
+                No pudimos mostrar el QR de Yape. Pulsa «Actualizar»
+                {academia.telefono ? ` o llama a la academia al ${academia.telefono}` : ''}.
+              </p>
+            ) : (
               <p className="text-sm text-pizarra">
                 La academia todavía no publicó sus datos de pago en esta página.
                 {academia.telefono ? ` Pídelos llamando al ${academia.telefono}.` : ' Pídelos en recepción.'}

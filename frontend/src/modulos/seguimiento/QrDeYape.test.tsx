@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mostrar, simularApi, simularUrlLocal } from '../../pruebas-api';
+import { useImagenDeObjeto } from '../qr-yape/hooks';
 
 // Lote 037b, criterio 6.9 (specs/037-ajustes-inscripcion-y-panel): el QR de Yape en el seguimiento. La API se simula; que solo se sirva con el
 // token de una solicitud que puede pagarse lo prueban las protegidas del backend. La confirmación usa el mismo bloque.
@@ -26,24 +27,48 @@ const PENDIENTE = {
   fotoCargada: true,
 };
 
-/** La API simulada más la imagen del QR, que no es JSON: `estadoDelQr` distinto de 200 responde un error de la API. */
-function servidor(datosDePago: Record<string, unknown>, estadoDelQr = 200) {
+/** Lo que responde cada petición de la imagen: un estado HTTP, la red caída o una imagen que llega cuando se resuelve la promesa. */
+type Imagen = number | 'red' | Promise<void>;
+
+/**
+ * La API simulada más la imagen del QR, que no es JSON. `datos` e `imagenes` van en el orden de las peticiones y la última se repite; una
+ * imagen con estado distinto de 200 responde un error de la API.
+ */
+function servidor({
+  datos,
+  imagenes = [200],
+  telefono = '987654321',
+}: {
+  datos: Record<string, unknown> | Record<string, unknown>[];
+  imagenes?: Imagen[];
+  telefono?: string | null;
+}) {
+  let consultas = 0;
+  let pedidas = 0;
+  const lista = Array.isArray(datos) ? datos : [datos];
   const api = simularApi({
     'GET /api/a/delfines': () => ({
       estado: 200,
-      cuerpo: { nombreCorto: 'delfines', nombre: ACADEMIA, telefono: '987654321' },
+      cuerpo: { nombreCorto: 'delfines', nombre: ACADEMIA, telefono },
     }),
     [POST_CONSULTA]: () => ({
       estado: 200,
-      cuerpo: { solicitud: PENDIENTE, academia: { nombre: ACADEMIA, telefono: '987654321', datosDePago } },
+      cuerpo: {
+        solicitud: PENDIENTE,
+        academia: { nombre: ACADEMIA, telefono, datosDePago: lista[Math.min(consultas++, lista.length - 1)] },
+      },
     }),
   });
   const simulado = vi.fn((url: string, opciones?: RequestInit) => {
     if (url !== RUTA_QR) return api(url, opciones);
+    const imagen = imagenes[Math.min(pedidas++, imagenes.length - 1)] ?? 200;
+    const png = () => new Response('png', { status: 200, headers: { 'Content-Type': 'image/png' } });
+    if (imagen === 'red') return Promise.reject(new TypeError('Failed to fetch'));
+    if (typeof imagen !== 'number') return imagen.then(png);
     return Promise.resolve(
-      estadoDelQr === 200
-        ? new Response('png', { status: 200, headers: { 'Content-Type': 'image/png' } })
-        : new Response(JSON.stringify({ codigo: 'NO_ENCONTRADO', mensaje: 'x' }), { status: estadoDelQr }),
+      imagen === 200
+        ? png()
+        : new Response(JSON.stringify({ codigo: 'NO_ENCONTRADO', mensaje: 'x' }), { status: imagen }),
     );
   });
   vi.stubGlobal('fetch', simulado);
@@ -62,7 +87,7 @@ beforeEach(() => {
 
 describe('Seguimiento: el QR de Yape (criterio 6.9)', () => {
   it('lo pide con el token en la cabecera, nunca en la dirección, y lo muestra con su botón de guardar y el aviso del titular', async () => {
-    const api = servidor({ qrYape: true, yapeNumero: '987654321', yapeTitular: 'Delfines SAC' });
+    const api = servidor({ datos: { qrYape: true, yapeNumero: '987654321', yapeTitular: 'Delfines SAC' } });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
     const imagen = await screen.findByRole('img', { name: ALT });
@@ -80,7 +105,7 @@ describe('Seguimiento: el QR de Yape (criterio 6.9)', () => {
   });
 
   it('sin titular no hay aviso', async () => {
-    servidor({ qrYape: true, yapeNumero: '987654321' });
+    servidor({ datos: { qrYape: true, yapeNumero: '987654321' } });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
     await screen.findByRole('img', { name: ALT });
@@ -88,7 +113,7 @@ describe('Seguimiento: el QR de Yape (criterio 6.9)', () => {
   });
 
   it('revoca la URL de la imagen al salir de la página', async () => {
-    servidor({ qrYape: true, yapeNumero: '987654321' });
+    servidor({ datos: { qrYape: true, yapeNumero: '987654321' } });
     const vista = mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
     await screen.findByRole('img', { name: ALT });
@@ -98,7 +123,7 @@ describe('Seguimiento: el QR de Yape (criterio 6.9)', () => {
   });
 
   it('sin QR no pide ninguna imagen', async () => {
-    const api = servidor({ yapeNumero: '987654321' });
+    const api = servidor({ datos: { yapeNumero: '987654321' } });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
     await screen.findByRole('region', { name: 'Datos para pagar con Yape' });
@@ -107,7 +132,10 @@ describe('Seguimiento: el QR de Yape (criterio 6.9)', () => {
   });
 
   it('si la imagen falla queda solo el número, sin ningún error', async () => {
-    const api = servidor({ qrYape: true, yapeNumero: '987654321', yapeTitular: 'Delfines SAC' }, 404);
+    const api = servidor({
+      datos: { qrYape: true, yapeNumero: '987654321', yapeTitular: 'Delfines SAC' },
+      imagenes: [404],
+    });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
     const yape = await screen.findByRole('region', { name: 'Datos para pagar con Yape' });
@@ -121,28 +149,83 @@ describe('Seguimiento: el QR de Yape (criterio 6.9)', () => {
   });
 
   it('con solo el QR como dato de pago muestra el bloque de Yape y no dice que faltan los datos', async () => {
-    servidor({ qrYape: true });
+    servidor({ datos: { qrYape: true } });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
     await screen.findByRole('img', { name: ALT });
     expect(screen.queryByText(/todavía no publicó/)).not.toBeInTheDocument();
   });
 
-  it('con solo el QR y la imagen rota, dice que faltan los datos y no deja un bloque vacío', async () => {
-    servidor({ qrYape: true }, 404);
-    mostrar(`/a/delfines/solicitud/${TOKEN}`);
+  it.each([
+    ['987654321', 'No pudimos mostrar el QR de Yape. Pulsa «Actualizar» o llama a la academia al 987654321.'],
+    [null, 'No pudimos mostrar el QR de Yape. Pulsa «Actualizar».'],
+  ])(
+    'con solo el QR y la imagen rota no dice que faltan los datos ni deja un bloque vacío (teléfono %s)',
+    async (telefono, mensaje) => {
+      servidor({ datos: { qrYape: true }, imagenes: [404], telefono });
+      mostrar(`/a/delfines/solicitud/${TOKEN}`);
 
-    expect(await screen.findByText(/todavía no publicó sus datos de pago/)).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Datos para pagar con Yape' })).not.toBeInTheDocument();
+      expect(await screen.findByText(mensaje)).toBeInTheDocument();
+      expect(screen.queryByText(/todavía no publicó/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Datos para pagar con Yape' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('«Actualizar» vuelve a pedir la imagen y, mientras llega, no muestra la anterior junto al número y titular nuevos', async () => {
+    let soltar: () => void = () => undefined;
+    const demora = new Promise<void>((resolver) => {
+      soltar = resolver;
+    });
+    const api = servidor({
+      datos: [
+        { qrYape: true, yapeNumero: '987654321', yapeTitular: 'Delfines SAC' },
+        { qrYape: true, yapeNumero: '955500000', yapeTitular: 'Otra cuenta SAC' },
+      ],
+      imagenes: [200, demora],
+    });
+    mostrar(`/a/delfines/solicitud/${TOKEN}`);
+    expect(await screen.findByRole('img', { name: ALT })).toHaveAttribute('src', 'blob:prueba-1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    expect(await screen.findByText('955500000')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: ALT })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Guardar imagen del QR' })).not.toBeInTheDocument();
+    expect(urlLocal.liberar).toHaveBeenCalledWith('blob:prueba-1');
+
+    soltar();
+    expect(await screen.findByRole('img', { name: ALT })).toHaveAttribute('src', 'blob:prueba-2');
+    expect(pedidosDelQr(api)).toHaveLength(2);
   });
 
-  it('«Actualizar» no vuelve a pedir la imagen', async () => {
-    const api = servidor({ qrYape: true, yapeNumero: '987654321' });
+  it.each([
+    ['un 429', 429],
+    ['un 404', 404],
+    ['la red caída', 'red'],
+  ] as const)('tras %s, «Actualizar» recupera la imagen', async (_caso, fallo) => {
+    servidor({ datos: { qrYape: true }, imagenes: [fallo, 200] });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
+    await screen.findByText(/No pudimos mostrar el QR de Yape/);
 
-    await screen.findByRole('img', { name: ALT });
     await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Actualizar' })).toBeEnabled());
-    expect(pedidosDelQr(api)).toHaveLength(1);
+
+    expect(await screen.findByRole('img', { name: ALT })).toHaveAttribute('src', 'blob:prueba-1');
+    expect(screen.queryByText(/No pudimos mostrar el QR de Yape/)).not.toBeInTheDocument();
+  });
+});
+
+describe('useImagenDeObjeto', () => {
+  it('al dejar de pedir revoca la URL y, al volver a pedir lo mismo, no la entrega mientras carga', async () => {
+    const pedir = vi.fn(() => Promise.resolve(new Blob(['png'])));
+    const { result, rerender } = renderHook(({ activo }) => useImagenDeObjeto(activo ? pedir : null), {
+      initialProps: { activo: true },
+    });
+    await waitFor(() => expect(result.current.imagen).toEqual({ estado: 'lista', url: 'blob:prueba-1' }));
+
+    pedir.mockImplementation(() => new Promise<Blob>(() => undefined));
+    rerender({ activo: false });
+    expect(urlLocal.liberar).toHaveBeenCalledWith('blob:prueba-1');
+    rerender({ activo: true });
+
+    expect(result.current.imagen).toEqual({ estado: 'cargando' });
   });
 });

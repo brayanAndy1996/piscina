@@ -88,6 +88,14 @@ export function SeccionQrYape() {
   const idAviso = `${idEntrada}-aviso`;
   const idAyuda = `${idEntrada}-ayuda`;
   const entrada = useRef<HTMLInputElement>(null);
+  // Tras «Guardar QR», «Cancelar» o «Quitar» desaparece el botón pulsado: el foco vuelve al selector de archivo, cuando ya esté habilitado
+  // y el diálogo cerrado.
+  const devolverFoco = useRef(false);
+  useEffect(() => {
+    if (!devolverFoco.current || subir.isPending || quitando) return;
+    devolverFoco.current = false;
+    entrada.current?.focus();
+  });
   useAlPerderSesion(consulta.error, subir.error);
 
   const vigente = consulta.data ?? null;
@@ -103,6 +111,7 @@ export function SeccionQrYape() {
       onSuccess: () => {
         elegir(null);
         limpiarEntrada();
+        devolverFoco.current = true;
         setMensaje('QR guardado.');
       },
     });
@@ -111,6 +120,7 @@ export function SeccionQrYape() {
   function cancelar() {
     elegir(null);
     limpiarEntrada();
+    devolverFoco.current = true;
     subir.reset();
   }
 
@@ -222,6 +232,7 @@ export function SeccionQrYape() {
         <DialogoQuitarQrYape
           alCerrar={() => setQuitando(false)}
           alQuitar={() => {
+            devolverFoco.current = true;
             subir.reset();
             setMensaje('QR quitado.');
           }}

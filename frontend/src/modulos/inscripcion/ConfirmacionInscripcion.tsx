@@ -82,7 +82,7 @@ function DatosParaPagar({ token }: { token: string }) {
   const consulta = useSolicitudPorToken(nombreCorto, token);
   const respuesta = consulta.data;
   const datos = respuesta?.academia.datosDePago;
-  const qr = useQrDeSolicitud(nombreCorto, token, datos?.qrYape === true);
+  const qr = useQrDeSolicitud(nombreCorto, token, datos?.qrYape === true, consulta.dataUpdatedAt);
   if (!respuesta) return null;
   const { solicitud, academia } = respuesta;
   if (solicitud.estado !== 'PENDIENTE_PAGO' && solicitud.estado !== 'PAGO_RECHAZADO') return null;
@@ -100,6 +100,12 @@ function DatosParaPagar({ token }: { token: string }) {
           <p className="text-sm text-noche">Cuando pagues, envía el comprobante desde el enlace de seguimiento.</p>
           <DatosDePago datos={datos} qr={qr} academia={academia.nombre} nivel="h3" />
         </section>
+      ) : datos?.qrYape ? (
+        // El QR era el único dato de pago y su imagen falló. Aquí no hay «Actualizar»: se pide de nuevo al abrir el seguimiento.
+        <p className="text-sm break-words text-pizarra">
+          No pudimos mostrar el QR de Yape. Ábrelo desde tu enlace de seguimiento
+          {academia.telefono ? ` o llama a la academia al ${academia.telefono}` : ''}.
+        </p>
       ) : null}
     </>
   );
