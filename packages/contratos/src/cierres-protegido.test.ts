@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 10; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): el detalle del cierre suma `horariosSinClase`. No se quitó ni se cambió nada más.
 import { describe, expect, it } from 'vitest';
 import * as contratos from './index';
 
@@ -223,6 +224,7 @@ describe('detalleCierreSchema (criterios 12 y 19)', () => {
     cierre: cierre(),
     clases: [claseAfectada()],
     clasesParticulares: [],
+    horariosSinClase: [],
     ...sobre,
   });
 
