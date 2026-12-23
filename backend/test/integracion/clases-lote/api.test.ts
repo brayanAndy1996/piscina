@@ -1,5 +1,6 @@
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la respuesta del lote (criterio 1) lleva `vigenciaInicio` y `vigenciaFin` en cada clase, nulas si no se indican. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo): los casos de siete días pasan a seis. No se quitó ninguna comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31): la clase ya no tiene aforo.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -68,7 +69,7 @@ describe('clases en varios días: API de la academia', () => {
   describe('criterio 1: crear un lote', () => {
     it('criterio 1: responde 201 con { clases } ordenadas por día aunque el cuerpo venga desordenado, cada una con su id y sin DNI', async () => {
       const respuesta = await enviar(
-        cuerpoLote(e.entrenadorA.id, { nivel: 'INTERMEDIO', diasSemana: [5, 1, 3], horaInicio: '10:00', aforo: 25 }),
+        cuerpoLote(e.entrenadorA.id, { nivel: 'INTERMEDIO', diasSemana: [5, 1, 3], horaInicio: '10:00' }),
       );
 
       const clases = exigirLoteCreado(respuesta, 3);
@@ -83,7 +84,6 @@ describe('clases en varios días: API de la academia', () => {
           diaSemana: clase.diaSemana,
           horaInicio: '10:00',
           horaFin: '11:00',
-          aforo: 25,
           activo: true,
           vigenciaInicio: null,
           vigenciaFin: null,
@@ -454,28 +454,24 @@ describe('clases en varios días: API de la academia', () => {
       const [lunes, miercoles, viernes] = clases as [ClaseApi, ClaseApi, ClaseApi];
       const antesDeLasOtras = JSON.stringify((await leerClases(e.A.id)).filter((fila) => fila.id !== miercoles.id));
 
-      const cambioAforo = await http.patch(`/api/clases/${miercoles.id}`, admin, { aforo: 22 });
       const desactiva = await http.patch(`/api/clases/${miercoles.id}`, admin, { activo: false });
 
-      expect(cambioAforo.status, JSON.stringify(cambioAforo.body)).toBe(200);
       expect(desactiva.status, JSON.stringify(desactiva.body)).toBe(200);
       const filas = await leerClases(e.A.id);
-      expect(filas.find((fila) => fila.id === miercoles.id)).toMatchObject({ aforo: 22, activo: false });
+      expect(filas.find((fila) => fila.id === miercoles.id)).toMatchObject({ activo: false });
       expect(JSON.stringify(filas.filter((fila) => fila.id !== miercoles.id))).toBe(antesDeLasOtras);
-      expect(
-        filas.filter((fila) => fila.id === lunes.id || fila.id === viernes.id).map((f) => [f.aforo, f.activo]),
-      ).toEqual([
-        [30, true],
-        [30, true],
+      expect(filas.filter((fila) => fila.id === lunes.id || fila.id === viernes.id).map((f) => f.activo)).toEqual([
+        true,
+        true,
       ]);
       const modificadas = await leerAuditoriaDeAcademia(e.A.id, ACCION_CLASE_ACTUALIZADA);
-      expect(modificadas.map((fila) => fila.entidad_id)).toEqual([miercoles.id, miercoles.id]);
+      expect(modificadas.map((fila) => fila.entidad_id)).toEqual([miercoles.id]);
       expect(await leerAuditoriaDeAcademia(e.A.id, ACCION_CLASE_CREADA)).toHaveLength(3);
     });
 
     it('criterio 16: GET /api/clases/lote responde 404 y PATCH /api/clases/lote responde 404 NO_ENCONTRADO', async () => {
       const lectura = await http.get('/api/clases/lote', admin);
-      const parche = await http.patch('/api/clases/lote', admin, { aforo: 25 });
+      const parche = await http.patch('/api/clases/lote', admin, { activo: false });
 
       expect(lectura.status).toBe(404);
       expect(parche.status).toBe(404);

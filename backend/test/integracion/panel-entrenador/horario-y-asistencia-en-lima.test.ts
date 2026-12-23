@@ -56,7 +56,6 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         nivel: 'AVANZADO',
         dia_semana: 1,
         hora_inicio: '19:00',
-        aforo: 20,
       });
       // Los dos cumplen 13 años el 1/12/2026; el segundo renovó para diciembre en la misma clase.
       noRenovo = await crearAlumnoDe012(esc, {

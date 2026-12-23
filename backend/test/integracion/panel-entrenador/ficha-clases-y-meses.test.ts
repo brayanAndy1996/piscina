@@ -41,7 +41,6 @@ describe('las clases y los meses de la ficha del entrenador (criterio 16)', () =
       nivel: 'AVANZADO',
       dia_semana: 1,
       hora_inicio: '17:00',
-      aforo: 20,
     });
     const alumno = await crearAlumnoDe012(esc, {
       claseIds: [esc.c2b.id, esc.c1b.id, esc.c1.id, esc.c2.id, lunes17.id],

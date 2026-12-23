@@ -53,7 +53,6 @@ describe('después del cambio de nivel (criterio 20)', () => {
         nivel: 'INTERMEDIO',
         dia_semana: dia,
         hora_inicio: '18:00',
-        aforo: 20,
       });
     // El lunes de las 18:00 `INTERMEDIO` ya existe en el escenario de pagos (de otro entrenador): el miércoles y el viernes los crea esta prueba.
     nuevas = { lunes: esc.e.intermedioLunes, miercoles: await intermedia(3), viernes: await intermedia(5) };

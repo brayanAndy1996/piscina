@@ -134,7 +134,6 @@ describe.each(ZONAS)('los bordes de Lima con el proceso en TZ=%s (criterio 12)',
       nivel: 'AVANZADO',
       dia_semana: 4,
       hora_inicio: '19:00',
-      aforo: 20,
     });
     claseId = clase.id;
     const quien = await sembrarAlumno(
