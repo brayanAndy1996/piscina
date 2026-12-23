@@ -3,7 +3,7 @@
 // La verificación posterior de una corrida (spec 026, criterio 41): por academia, las asistencias creadas durante la corrida son exactamente las
 // que k6 contó como creadas (201), ningún alumno tiene dos asistencias el mismo día y ningún número de operación de los pagos de la corrida se
 // repite. Desde la 026b también comprueba los cobros: los pagos, lo cobrado en efectivo y lo aprobado coinciden con lo que k6 contó, cada pago
-// confirmado tiene su movimiento de caja, la caja cuadra, ninguna matrícula tiene dos pagos y ninguna clase pasa su aforo. Lee con el dueño de la
+// confirmado tiene su movimiento de caja, la caja cuadra, ninguna matrícula tiene dos pagos y ninguna hora pasa su cupo. Lee con el dueño de la
 // base de carga, pero siempre con el contexto de cada academia (`enAcademia`). Una diferencia es un hallazgo.
 // Uso: tsx backend/carga/verificar-corrida.ts --creados archivo.json --desde ISO --estado carpeta --salida archivo.json
 import fs from 'node:fs';
@@ -238,13 +238,13 @@ export async function verificarCorrida(opciones: {
             SELECT abierta_por FROM cajas WHERE estado = 'ABIERTA'::estado_caja GROUP BY abierta_por HAVING count(*) > 1) d`;
         const excedidas = await tx.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM (
-            SELECT mc.clase_id, m.anio, m.mes
-              FROM horarios_con_clase mc
-              JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
-              JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
+            SELECT mh.dia_semana, mh.hora_inicio, m.anio, m.mes
+              FROM matricula_horarios mh
+              JOIN matriculas m ON m.academia_id = mh.academia_id AND m.id = mh.matricula_id
+              LEFT JOIN cupos_por_hora p ON p.academia_id = mh.academia_id AND p.hora_inicio = mh.hora_inicio
              WHERE m.estado IN ('VIGENTE'::estado_matricula, 'RESERVADA'::estado_matricula, 'FINALIZADA'::estado_matricula)
-             GROUP BY mc.clase_id, m.anio, m.mes, c.aforo
-            HAVING count(*) > c.aforo) d`;
+             GROUP BY mh.dia_semana, mh.hora_inicio, m.anio, m.mes, p.cupo
+            HAVING count(*) > coalesce(p.cupo, 0)) d`;
         return {
           creadas: creadas[0]?.n ?? 0,
           repetidas: repetidas[0]?.n ?? 0,
@@ -294,7 +294,7 @@ export async function verificarCorrida(opciones: {
         );
       }
       if (resultado.excedidas > 0) {
-        problemas.push(`${nombre}: ${resultado.excedidas} clase(s) pasan su aforo en algún mes`);
+        problemas.push(`${nombre}: ${resultado.excedidas} hora(s) pasan su cupo en algún mes`);
       }
       if (resultado.cajasAbiertas > 0) {
         problemas.push(`${nombre}: ${resultado.cajasAbiertas} persona(s) con más de una caja abierta a la vez`);

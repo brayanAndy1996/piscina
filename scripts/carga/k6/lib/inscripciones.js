@@ -5,7 +5,7 @@ import { check } from 'k6';
 import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
 import { alAzar, cuerpoDe, llamar, uuid } from './comun.js';
-import { elegirPlanYClases, numeroDeOperacion, pagosComprobante } from './cobros.js';
+import { elegirPlanYHorario, numeroDeOperacion, pagosComprobante } from './cobros.js';
 
 export const inscripcionesCreadas = new Counter('inscripciones_creadas');
 export const inscripcionesSinCupo = new Counter('inscripciones_sin_cupo');
@@ -60,19 +60,19 @@ export function inscribir(contexto) {
   check(formularioRespuesta, { 'formulario de inscripción 200': (r) => r.status === 200 }, etiquetas);
   if (!formulario || !formulario.planes) return false;
 
-  // Una persona de un nivel al azar, con un plan que se pueda armar con cupo en ese nivel.
+  // Una persona de un nivel al azar, con un plan que se pueda armar con cupo.
   const nivel = alAzar(NIVELES);
-  const eleccion = elegirPlanYClases({
+  const eleccion = elegirPlanYHorario({
     planes: formulario.planes.filter((p) => p.nivelesAplicables.indexOf(nivel) >= 0),
-    clases: formulario.clases.filter((c) => c.nivel === nivel),
+    horas: formulario.horas,
   });
   if (!eleccion) {
     inscripcionesSinCupo.add(1, etiquetas);
     return false;
   }
-  const { plan, claseIds } = eleccion;
+  const { plan, horario } = eleccion;
   const cotizacionRespuesta = llamar('POST', `${raiz}/cotizacion`, {
-    json: { planId: plan.id, nivel, claseIds, mes },
+    json: { planId: plan.id, nivel, horario, mes },
     tipo: 'lectura',
     academia,
     endpoint: 'inscripcion-cotizacion',
@@ -103,7 +103,7 @@ export function inscribir(contexto) {
         tipoSangre: 'O_POSITIVO',
         contactoEmergencia: { nombre: 'Contacto de carga', telefono },
       },
-      inscripcion: { planId: plan.id, claseIds, mes, montoMostrado: monto },
+      inscripcion: { planId: plan.id, horario, mes, montoMostrado: monto },
       consentimientos: {
         version: formulario.consentimientos.version,
         datosPersonales: true,
@@ -114,7 +114,7 @@ export function inscribir(contexto) {
     tipo: 'escritura',
     academia,
     endpoint: 'inscripcion-envio',
-    // Una clase puede llenarse entre el formulario y el envío, y cada conexión admite pocas reservas sin pagar: esos 409 son esperados.
+    // Una hora puede llenarse entre el formulario y el envío, y cada conexión admite pocas reservas sin pagar: esos 409 son esperados.
     esperados: [201, 409],
   });
   const creada = cuerpoDe(envio);

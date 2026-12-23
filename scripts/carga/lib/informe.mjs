@@ -753,7 +753,7 @@ export function hallazgosDe(entrada) {
       'alta',
       `${postgres.deadlocks} deadlocks`,
       `${metas.errores.deadlocksMaximos}`,
-      'Dos transacciones se bloquean entre sí: ver el orden en que toman filas (aforo y caja).',
+      'Dos transacciones se bloquean entre sí: ver el orden en que toman filas (cupo y caja).',
     );
   }
   if (verificacion && verificacion.problemas.length > 0) {
@@ -1550,8 +1550,8 @@ export function armarInforme(entrada) {
       lineas.push(
         verificacion.problemas.length === 0
           ? parametros.escenario === 'estres'
-            ? 'La caja cuadra, no hay duplicados y ninguna clase pasa su aforo. Como el estrés se corta a media iteración, la base puede tener algo más de lo que k6 alcanzó a contar (lo que estaba en vuelo), nunca menos.'
-            : 'Lo que k6 contó es lo que quedó en la base: sin duplicados, la caja cuadra y ninguna clase pasa su aforo.'
+            ? 'La caja cuadra, no hay duplicados y ninguna hora pasa su cupo. Como el estrés se corta a media iteración, la base puede tener algo más de lo que k6 alcanzó a contar (lo que estaba en vuelo), nunca menos.'
+            : 'Lo que k6 contó es lo que quedó en la base: sin duplicados, la caja cuadra y ninguna hora pasa su cupo.'
           : `La verificación posterior encontró ${verificacion.problemas.length} diferencia(s).`,
         '',
         tabla(

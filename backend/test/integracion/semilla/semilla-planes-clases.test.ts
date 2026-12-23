@@ -23,6 +23,16 @@ async function idDe(nombreCorto: string): Promise<string> {
   return academia.id;
 }
 
+async function cuposDe(academiaId: string): Promise<Map<string, number | null>> {
+  const { rows } = await ejecutarComo(
+    'propietario',
+    `SELECT to_char(hora_inicio, 'HH24:MI') AS hora, cupo::int AS cupo FROM cupos_por_hora WHERE academia_id = $1::uuid`,
+    [academiaId],
+    { academiaId },
+  );
+  return new Map((rows as { hora: string; cupo: number | null }[]).map((fila) => [fila.hora, fila.cupo]));
+}
+
 describe('semilla: planes y clases de ejemplo (criterio 30)', () => {
   beforeEach(limpiarBase);
 
@@ -56,7 +66,14 @@ describe('semilla: planes y clases de ejemplo (criterio 30)', () => {
       }
       const clases = await leerClases(delfinesId);
       expect(new Set(clases.map((clase) => clase.nivel))).toEqual(new Set(['BASICO', 'INTERMEDIO', 'AVANZADO']));
-      expect(clases.every((clase) => clase.activo && clase.aforo >= 20 && clase.aforo <= 50)).toBe(true);
+      expect(clases.every((clase) => clase.activo)).toBe(true);
+      // Spec 038b, criterio 43: `delfines` tiene cupo en todas las horas que usa.
+      const cupos = await cuposDe(delfinesId);
+      for (const clase of clases)
+        expect(cupos.get(clase.hora_inicio.slice(0, 5)), clase.hora_inicio).toBeGreaterThan(0);
+      for (const franja of planes.flatMap((plan) => plan.franjas_permitidas)) {
+        expect(cupos.get(franja.slice(0, 5)), franja).toBeGreaterThan(0);
+      }
       const dobles = Object.values(
         clases.reduce<Record<string, typeof clases>>((grupos, clase) => {
           const bloque = `${clase.dia_semana}|${clase.hora_inicio}`;
@@ -72,6 +89,7 @@ describe('semilla: planes y clases de ejemplo (criterio 30)', () => {
       const tiburonesId = await idDe('tiburones');
       expect(await leerPlanes(tiburonesId)).toEqual([]);
       expect(await leerClases(tiburonesId)).toEqual([]);
+      expect(await cuposDe(tiburonesId)).toEqual(new Map());
     },
     TIMEOUT,
   );
@@ -91,7 +109,14 @@ describe('semilla: planes y clases de ejemplo (criterio 30)', () => {
       );
       await ejecutarComo(
         'propietario',
-        `UPDATE clases SET activo = false, aforo = 44 WHERE academia_id = $1::uuid AND nivel = 'BASICO' AND dia_semana = 1`,
+        `UPDATE clases SET activo = false WHERE academia_id = $1::uuid AND nivel = 'BASICO' AND dia_semana = 1`,
+        [delfinesId],
+        { academiaId: delfinesId },
+      );
+      await ejecutarComo(
+        'propietario',
+        `UPDATE cupos_por_hora SET cupo = CASE hora_inicio WHEN '18:00' THEN 44 ELSE NULL END
+          WHERE academia_id = $1::uuid AND hora_inicio IN ('18:00', '19:00')`,
         [delfinesId],
         { academiaId: delfinesId },
       );
@@ -109,8 +134,9 @@ describe('semilla: planes y clases de ejemplo (criterio 30)', () => {
       });
       expect(clases.find((clase) => clase.nivel === 'BASICO' && clase.dia_semana === 1)).toMatchObject({
         activo: false,
-        aforo: 44,
       });
+      const cupos = await cuposDe(delfinesId);
+      expect([cupos.get('18:00'), cupos.get('19:00')]).toEqual([44, null]);
     },
     TIMEOUT,
   );
