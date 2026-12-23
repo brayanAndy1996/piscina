@@ -12,6 +12,7 @@ import { crearOpcionesRegistro } from './infraestructura/registro';
 import { RelojModule } from './infraestructura/reloj';
 import { AcademiasModule } from './modulos/academias';
 import { AlumnosModule } from './modulos/alumnos';
+import { AprobacionesModule } from './modulos/aprobaciones';
 import { AsistenciaModule, TareasAsistenciaModule } from './modulos/asistencia';
 import { AuditoriaModule } from './modulos/auditoria';
 import { AutenticacionModule } from './modulos/autenticacion';
@@ -85,6 +86,7 @@ export class AppModule {
         PanelEntrenadorModule,
         EvaluacionesModule,
         ComentariosModule,
+        AprobacionesModule,
         MultimediaModule,
         DashboardModule,
         ReportesModule,
