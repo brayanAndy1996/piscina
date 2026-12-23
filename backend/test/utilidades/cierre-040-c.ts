@@ -1,10 +1,13 @@
 // spec: 040-cierre-caja (pruebas protegidas)
+import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import {
   CLAVES_DESGLOSE,
   COLUMNAS_DE_DESGLOSE,
+  cuerpoCierre,
   type Desglose,
   DESGLOSE_CERO,
+  desgloseDe,
   type FilaCierre,
   leerCierres,
   type Objeto,
@@ -18,6 +21,28 @@ import {
 
 /** Las once denominaciones, en cero salvo las indicadas. */
 export const desglose = (parcial: Partial<Desglose> = {}): Desglose => ({ ...DESGLOSE_CERO, ...parcial });
+
+export interface Declaracion {
+  /** El efectivo contado, como monto: se reparte en los billetes más grandes. */
+  efectivo: string;
+  yape?: string;
+  transferencia?: string;
+  recibidoPor?: string;
+  /** El número del último movimiento que se vio. */
+  visto: number;
+}
+
+/** El cuerpo de un cierre con una observación puesta (sirve cuadre o no). */
+export const cuerpoDeCierre = (declaracion: Declaracion): Objeto =>
+  cuerpoCierre({
+    claveIdempotencia: randomUUID(),
+    desglose: desgloseDe(declaracion.efectivo),
+    declaradoYape: declaracion.yape ?? '0',
+    declaradoTransferencia: declaracion.transferencia ?? '0',
+    recibidoPor: declaracion.recibidoPor ?? 'Rosa Alvarez',
+    ultimoMovimientoVisto: declaracion.visto,
+    observacion: 'Conteo de la prueba',
+  });
 
 export type ResultadoDeCierre = 'CUADRA' | 'SOBRANTE' | 'FALTANTE' | 'MIXTO';
 
