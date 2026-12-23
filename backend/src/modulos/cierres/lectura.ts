@@ -232,7 +232,7 @@ function aRecuperacion(fila: {
 /**
  * Los alumnos afectados por la ocurrencia cerrada de las clases `claseIds` del cierre `cierre` (criterio 12, DT-3, DT-23): con un día y una hora de su horario unidos a la clase (vista `horarios_con_clase`, 038a)
  * en su matrícula del mes de la fecha `VIGENTE`, o `RESERVADA` que sigue ocupando cupo (con el pago pendiente), si la recuperación de esa clase en el cierre es del alumno (`recuperacionEsDelAlumnoSql`: la
- * ocurrencia está incluida en su mensualidad y, si cambió de nivel, no la recuperó ya), por apellidos, nombres e id. Con `conLaRecuperacionGuardada` en `false` no se mira la fecha y hora guardadas (se está
+ * ocurrencia está incluida en su mensualidad, la recuperación es posterior a sus cambios y no recuperó ya ese cierre), por apellidos, nombres e id. Con `conLaRecuperacionGuardada` en `false` no se mira la fecha y hora guardadas (se está
  * eligiendo otra). Se calcula al leer, con `ahora` para decidir qué reserva sigue ocupando cupo. Una lectura: no bloquea.
  */
 export async function leerAlumnosAfectados(
@@ -648,7 +648,7 @@ interface FilaDeCierreDelAlumno {
 /**
  * Las ocurrencias cerradas que ve el alumno de la sesión (criterio 36, HU-41, D-14): de cada cierre vigente con `fecha` desde `desde` (el primer día del mes en curso), los días y horas (con clase o sin ella, 038a) de sus matrículas
  * `VIGENTE` del mes en curso o del siguiente (`anio`/`mes` por número de mes: `mesEnCurso` y `mesSiguiente` son `anio * 12 + mes`) cuya recuperación es del alumno (`recuperacionEsDelAlumnoSql`:
- * la ocurrencia está incluida en su mensualidad y, si cambió de nivel, no la recuperó ya), con su recuperación o `null`. Por fecha y hora de la clase. Sin ids.
+ * la ocurrencia está incluida en su mensualidad, la recuperación es posterior a sus cambios y no recuperó ya ese cierre), con su recuperación o `null`. Por fecha y hora de la clase. Sin ids.
  */
 export async function leerCierresDelAlumno(
   tx: TransaccionAcademia,

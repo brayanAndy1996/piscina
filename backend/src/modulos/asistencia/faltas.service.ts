@@ -179,7 +179,7 @@ export class FaltasService {
   /**
    * Quién tiene una falta de una recuperación (spec 017b, criterio 31, RN-14): por cada fecha D de `fechas` y cada recuperación vigente (de un cierre `VIGENTE`) con fecha D de una clase activa de la
    * matrícula del mes de D, las mismas condiciones que `candidatos` con la ventana de la recuperación: ya terminó (`hora_fin` de la recuperación, en Lima); la recuperación es del alumno (`recuperacionEsDelAlumnoSql`:
-   * la ocurrencia **cerrada** está incluida en la mensualidad y, si cambió de nivel, no la recuperó ya, 038a, criterio 13 b); el pago `CONFIRMADO` no es posterior al inicio de la recuperación; sin la asistencia de esa recuperación (la `RECUPERACION` de su
+   * la ocurrencia **cerrada** está incluida en la mensualidad, la recuperación es posterior a sus cambios y no recuperó ya ese cierre, 038a, criterio 13 b); el pago `CONFIRMADO` no es posterior al inicio de la recuperación; sin la asistencia de esa recuperación (la `RECUPERACION` de su
    * clase y fecha, criterio 41, D-33: la de la clase normal no la evita) ni, con P-1, la de otra sesión del alumno que empieza a la misma hora; le quedan clases y no está `INACTIVO`; y la recuperación no está cerrada. La falta
    * es de la clase y la fecha de la recuperación: quien no va a la clase normal ni a la recuperación del mismo día (a distinta hora) recibe dos faltas. Como mucho una falta por hora (ronda 2, M-1, DT-51): no se genera
    * si el alumno tiene ese día su clase normal a la misma hora con la ocurrencia incluida en su mensualidad, ni si tiene otra recuperación vigente a la misma hora que P-1 elegiría antes (la de fecha cerrada más antigua y,
