@@ -297,6 +297,7 @@ describe('el periodo sin datos (criterio 13)', () => {
       hasta: '2026-09-30',
       sesiones: [],
       porClase: [],
+      porHora: [],
       totales: {
         sesiones: 0,
         asistentes: 0,
@@ -306,7 +307,7 @@ describe('el periodo sin datos (criterio 13)', () => {
         recuperando: 0,
         faltas: 0,
         promedioPorSesion: '0.0',
-        porcentajeOcupacion: '0.0',
+        porcentajeOcupacion: null,
       },
     });
     expect(textoDelLibro(await leerExcel(excel.cuerpo))).toContain('Sin datos en el periodo');

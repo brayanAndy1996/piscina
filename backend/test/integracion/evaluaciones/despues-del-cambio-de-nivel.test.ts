@@ -1,4 +1,5 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27): el horario es de días y horas (igual para todos los niveles) y las ofertas traen horas, no clases.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asistenciasDe, enLima, marcarManual } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet, RUTA_MI_CARNET } from '../../utilidades/escenario-carnet';
@@ -131,7 +132,11 @@ describe('después del cambio de nivel (criterio 20)', () => {
     expect((despues.body?.['alumno'] as { nivel: string }).nivel).toBe('INTERMEDIO');
   });
 
-  it('GET /api/alumnos/{id}/horario trae las clases del plan del nivel nuevo, y c1 y c1b ya no aparecen', async () => {
+  /** Los días (1, 3 y 5) a las 18:00 que tienen esas horas en una oferta. */
+  const diasALas18 = (horas: readonly { diaSemana: number; horaInicio: string }[]) =>
+    horas.filter((h) => h.horaInicio === '18:00' && [1, 3, 5].includes(h.diaSemana)).map((h) => h.diaSemana);
+
+  it('GET /api/alumnos/{id}/horario trae las horas del plan, y sus clases actuales no cambian al aprobar', async () => {
     expect((await aprobar()).status).toBe(200);
 
     const respuesta = await pedirCrudo(ctx.app, 'GET', `/api/alumnos/${alumno.alumnoId}/horario`, {
@@ -141,41 +146,36 @@ describe('después del cambio de nivel (criterio 20)', () => {
     expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
     const horario = respuesta.body as {
       alumno: { nivel: string };
-      matriculas: { clases: { id: string }[]; clasesDelPlan: { id: string; nivel: string }[] }[];
+      matriculas: { clases: { id: string }[]; horasDelPlan: { diaSemana: number; horaInicio: string }[] }[];
     };
     expect(horario.alumno.nivel).toBe('INTERMEDIO');
-    const delPlan = horario.matriculas[0]?.clasesDelPlan ?? [];
-    expect(delPlan.map((clase) => clase.id).sort()).toEqual(
-      [nuevas.lunes.id, nuevas.miercoles.id, nuevas.viernes.id].sort(),
-    );
-    expect(delPlan.every((clase) => clase.nivel === 'INTERMEDIO')).toBe(true);
+    expect(diasALas18(horario.matriculas[0]?.horasDelPlan ?? [])).toEqual([1, 3, 5]);
     expect(
       horario.matriculas[0]?.clases.map((clase) => clase.id).sort(),
       'sus clases actuales siguen siendo c1 y c1b',
     ).toEqual([esc.c1.id, esc.c1b.id].sort());
   });
 
-  it('el cambio de horario que deja una clase vieja es 409 SELECCION_NO_VALIDA; el que pasa todas a clases del nivel nuevo con cupo es 200', async () => {
+  it('el cambio de horario se valida con el plan (409 sin escribir) y deja las filas con el nivel nuevo, unidas a sus clases', async () => {
     expect((await aprobar()).status).toBe(200);
     const antes = await tablasDeLaMatricula();
 
-    const dejaUnaVieja = await cambiarHorario(ctx, sesiones.secretaria, alumno.matriculaId, [
-      esc.c1.id,
-      nuevas.miercoles.id,
-    ]);
+    const unSoloDia = await cambiarHorario(ctx, sesiones.secretaria, alumno.matriculaId, [nuevas.lunes.id]);
 
-    expect([dejaUnaVieja.status, codigoDeRespuesta(dejaUnaVieja)]).toEqual([409, 'SELECCION_NO_VALIDA']);
+    expect([unSoloDia.status, codigoDeRespuesta(unSoloDia)]).toEqual([409, 'SELECCION_NO_VALIDA']);
     expect(await tablasDeLaMatricula(), 'los rechazos no escriben').toEqual(antes);
 
-    const todasNuevas = await cambiarHorario(ctx, sesiones.secretaria, alumno.matriculaId, [
+    const cambiado = await cambiarHorario(ctx, sesiones.secretaria, alumno.matriculaId, [
       nuevas.lunes.id,
-      nuevas.miercoles.id,
+      nuevas.viernes.id,
     ]);
 
-    expect(todasNuevas.status, todasNuevas.texto.slice(0, 300)).toBe(200);
+    expect(cambiado.status, cambiado.texto.slice(0, 300)).toBe(200);
+    const { matricula } = cambiado.body as { matricula: { clases: { id: string }[] } };
+    expect(matricula.clases.map((clase) => clase.id).sort()).toEqual([nuevas.lunes.id, nuevas.viernes.id].sort());
   });
 
-  it('la renovación de diciembre solo acepta un plan que aplique al nivel nuevo y clases del nivel nuevo (oferta y cotización)', async () => {
+  it('la renovación de diciembre solo acepta un plan que aplique al nivel nuevo (oferta y cotización), con las horas del plan', async () => {
     const soloAvanzado = await crearPlanDePrueba(A(), {
       nombre: 'Plan solo para avanzados (013)',
       veces_por_semana: 2,
@@ -191,25 +191,23 @@ describe('después del cambio de nivel (criterio 20)', () => {
     const oferta = await pedirOferta(ctx, ventana.secretaria, alumno.alumnoId, MES_DICIEMBRE);
 
     expect(oferta.status, oferta.texto.slice(0, 300)).toBe(200);
-    const cuerpo = oferta.body as { planes: { id: string }[]; clases: { id: string }[] };
+    const cuerpo = oferta.body as { planes: { id: string }[]; horas: { diaSemana: number; horaInicio: string }[] };
     expect(cuerpo.planes.map((plan) => plan.id)).toContain(esc.planDos.id);
     expect(
       cuerpo.planes.map((plan) => plan.id),
       'el plan solo de avanzados no se ofrece',
     ).not.toContain(soloAvanzado.id);
-    expect(cuerpo.clases.map((clase) => clase.id).sort()).toEqual(
-      [nuevas.lunes.id, nuevas.miercoles.id, nuevas.viernes.id].sort(),
-    );
+    expect(diasALas18(cuerpo.horas)).toEqual([1, 3, 5]);
 
     const conPlanDeAvanzados = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
       planId: soloAvanzado.id,
       claseIds: [nuevas.lunes.id, nuevas.miercoles.id],
     });
-    const conClasesViejas = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
+    const conUnSoloDia = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
       planId: esc.planDos.id,
-      claseIds: [esc.c1.id, esc.c1b.id],
+      claseIds: [nuevas.lunes.id],
     });
     const conLoNuevo = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
@@ -218,7 +216,7 @@ describe('después del cambio de nivel (criterio 20)', () => {
     });
 
     expect([conPlanDeAvanzados.status, codigoDe(conPlanDeAvanzados)]).toEqual([409, 'PLAN_NO_DISPONIBLE']);
-    expect([conClasesViejas.status, codigoDe(conClasesViejas)]).toEqual([409, 'SELECCION_NO_VALIDA']);
+    expect([conUnSoloDia.status, codigoDe(conUnSoloDia)]).toEqual([409, 'SELECCION_NO_VALIDA']);
     expect(conLoNuevo.status, conLoNuevo.texto.slice(0, 300)).toBe(200);
   });
 });

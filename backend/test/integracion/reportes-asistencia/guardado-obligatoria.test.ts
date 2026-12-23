@@ -171,8 +171,19 @@ describe('la sesión de hoy en curso (criterio 18)', () => {
       puntuales: 1,
       tardes: 0,
       faltas: 0,
-      porcentajeOcupacion: '5.0',
     });
+    // 038b (criterio 36): la ocupación es de la hora.
+    expect(durante.body?.['porHora']).toEqual([
+      {
+        diaSemana: 3,
+        horaInicio: '18:00',
+        fechas: 1,
+        cupo: 20,
+        asistentes: 1,
+        promedioPorFecha: '1.0',
+        porcentajeOcupacion: '5.0',
+      },
+    ]);
     const registros = ((r5.body?.['meses'] as Objeto[])[0] as Objeto)['registros'] as Objeto[];
     expect(registros.map((r) => r['fecha'])).toContain('2026-11-11');
 
