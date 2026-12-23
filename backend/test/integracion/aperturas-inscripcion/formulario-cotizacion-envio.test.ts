@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas`, que no dependen de la vigencia de las clases.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   conAbreEl,
@@ -14,7 +15,7 @@ import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   cargarContratosDe010d,
-  clasesDelFormulario,
+  horasDelFormulario,
   cotizarPublico,
   cuerpoDeCotizacion,
   cuerpoParaMes,
@@ -104,15 +105,15 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
     cotizarPublico(ctx, cuerpoDeCotizacion({ planId, claseIds: idsV(), mes: '2027-01' }));
 
   describe('el formulario con ?mes=', () => {
-    it('criterio 17: `?mes=2027-01` trae «Verano» y las tres clases v con 30 cupos; `?mes=2026-12` no trae ni el plan ni las v', async () => {
+    it('criterio 17: `?mes=2027-01` trae «Verano» y las tres clases v con 30 cupos; `?mes=2026-12` no trae el plan (la hora de las v sigue abierta)', async () => {
       const enero = await pedirFormulario(ctx, '?mes=2027-01');
       const diciembre = await pedirFormulario(ctx, '?mes=2026-12');
 
       expect(planesDelFormulario(enero).map((plan) => plan['id'])).toContain(verano.verano.id);
       for (const clase of verano.v) expect(cuposDe(enero, clase.id), clase.id).toBe(30);
       expect(planesDelFormulario(diciembre).map((plan) => plan['id'])).not.toContain(verano.verano.id);
-      const idsDeDiciembre = clasesDelFormulario(diciembre).map((clase) => clase.id);
-      for (const id of idsV()) expect(idsDeDiciembre).not.toContain(id);
+      // 038b (criterio 24): las horas no dependen de la vigencia de las clases; la de las v está abierta los dos meses.
+      for (const clase of verano.v) expect(cuposDe(diciembre, clase.id), clase.id).toBe(30);
     });
 
     it('criterio 17: la respuesta de enero cumple respuestaFormularioInscripcionSchema con `mes` 2027-01 y el `hoy` de Lima, y se ofrece sin cambiar sus claves', async () => {
@@ -123,8 +124,8 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect(Object.keys(respuesta.body ?? {}).sort()).toEqual([
         'academia',
-        'clases',
         'consentimientos',
+        'horas',
         'hoy',
         'mes',
         'planes',
@@ -133,7 +134,7 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
       expect([respuesta.body?.['mes'], respuesta.body?.['hoy']]).toEqual(['2027-01', '2026-12-10']);
     });
 
-    it('criterio 17: las clases y los planes sin vigencia se ofrecen para los dos meses (c con 20 cupos en diciembre y en enero)', async () => {
+    it('criterio 17: las horas y los planes sin vigencia se ofrecen para los dos meses (c con 20 cupos en diciembre y en enero)', async () => {
       const enero = await pedirFormulario(ctx, '?mes=2027-01');
       const diciembre = await pedirFormulario(ctx, '?mes=2026-12');
 
@@ -150,14 +151,14 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
       expect(planesDelFormulario(respuesta).map((plan) => plan['id'])).not.toContain(verano.verano.id);
     });
 
-    it('criterio 17: con la apertura de enero para el 20/12 (todavía no abierto) `?mes=2027-01` responde 200 con planes y clases vacíos', async () => {
+    it('criterio 17: con la apertura de enero para el 20/12 (todavía no abierto) `?mes=2027-01` responde 200 con planes y horas vacíos', async () => {
       await sembrarApertura(A(), '2027-01', '2026-12-20', esc.e.adminA.id);
 
       const respuesta = await pedirFormulario(ctx, '?mes=2027-01');
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect(planesDelFormulario(respuesta)).toEqual([]);
-      expect(clasesDelFormulario(respuesta)).toEqual([]);
+      expect(horasDelFormulario(respuesta)).toEqual([]);
     });
   });
 

@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`, el cupo bajado es el de la hora y una hora llena sale con 0 en el formulario.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -16,7 +18,7 @@ import { instantaneaDeLaAcademia } from '../../utilidades/escenario-pagos';
 import {
   abrirCajaPara,
   DICIEMBRE,
-  fijarAforo,
+  fijarCupoDeClase,
   NOVIEMBRE,
   registrarRenovacion,
   renovacionDe,
@@ -36,7 +38,7 @@ import {
 import { contarAuditoria } from '../../utilidades/usuarios';
 
 // Criterio 6 (crítico, D-06, RN-11, RN-28, DR-10): una inscripción nueva para M+1 necesita, en cada clase elegida, cupo libre para una inscripción nueva en M+1 (`aforo − ocupación − reservas de prioridad`; quien se inscribe por el formulario es un CLIENTE y nunca es titular); si no, 409
-// `SIN_CUPO` con `detalles.clasesSinCupo` (todas las que no tienen lugar, en el orden pedido), sin escribir, auditar ni enviar correo. Con `RELOJ` fijo el 27/11/2026 (N = 5), la caja abierta de hoy y la clase c (sábado 10:00, aforo 20) con 18 titulares y nada de diciembre: K1 se inscribe a c para diciembre
+// `SIN_CUPO` con `detalles.horas` (todas las que no tienen lugar, en el orden pedido), sin escribir, auditar ni enviar correo. Con `RELOJ` fijo el 27/11/2026 (N = 5), la caja abierta de hoy y la clase c (sábado 10:00, aforo 20) con 18 titulares y nada de diciembre: K1 se inscribe a c para diciembre
 // a las 10:00 y K2 a las 11:00 (201 y 201); K3 recibe `SIN_CUPO`; noviembre de c sigue mostrando 2 cupos (`20 − 18`) en el formulario sin `mes`; el 28/11 a las 10:00, sin pagar, vence la reserva de K1 (no la de K2): K3 se inscribe a c para diciembre (201); los 18 titulares renuevan c para diciembre en
 // efectivo (010a), cada uno con 201, también el último; diciembre queda en 20 de 20; el 1/12 a las 00:00:00.000 de Lima ya no hay reservas de prioridad: con otra clase d de aforo 20, 15 titulares de noviembre y ninguno renovado, un cliente se inscribe a d para diciembre (ya es M) con `aforo − ocupación(d, dic)`.
 // Si el administrador bajó el aforo de c por debajo de los inscritos (DR-5 de 004), el cliente recibe `SIN_CUPO`. La ocupación de cada mes nunca pasa del aforo.
@@ -87,7 +89,7 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
     ).respuesta;
 
   describe('el ejemplo de la spec: c con 18 titulares y nada de diciembre', () => {
-    it('criterio 6: K1 (10:00) y K2 (11:00) se inscriben a c para diciembre (201 y 201); K3 recibe 409 SIN_CUPO con `detalles.clasesSinCupo` [c] sin escribir, auditar ni enviar correo; noviembre de c sigue con 2 cupos', async () => {
+    it('criterio 6: K1 (10:00) y K2 (11:00) se inscriben a c para diciembre (201 y 201); K3 recibe 409 SIN_CUPO con `detalles.horas` [c] sin escribir, auditar ni enviar correo; noviembre de c sigue con 2 cupos', async () => {
       await sembrarTitulares(A(), esc.planUnDia.id, 18, { claseIds: [esc.c.id] });
 
       const k1 = await inscribirAC();
@@ -99,7 +101,7 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
       expect(k1.status, k1.texto).toBe(201);
       expect(k2.status, k2.texto).toBe(201);
       expect([k3.status, codigoDe(k3)], k3.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(k3)['clasesSinCupo']).toEqual([esc.c.id]);
+      expect(detallesDe(k3)['horas']).toEqual(horarioDeClases([esc.c.id]));
       expect(await estado()).toEqual(antes);
       expect(cuposDe(await pedirFormulario(ctx), esc.c.id), 'noviembre: 20 − 18').toBe(2);
       expect(
@@ -185,16 +187,16 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
   });
 
   describe('otros casos de cupo', () => {
-    it('criterio 6: aforo bajado (DR-5 de 004): c de aforo 30 con 30 titulares, que el administrador baja a 20, responde SIN_CUPO para diciembre y no escribe', async () => {
-      await fijarAforo(A(), esc.c.id, 30);
+    it('criterio 6: cupo bajado (038b, criterio 19): la hora de c con cupo 30 con 30 titulares, que el administrador baja a 20, responde SIN_CUPO para diciembre y no escribe', async () => {
+      await fijarCupoDeClase(A(), esc.c.id, 30);
       await sembrarTitulares(A(), esc.planUnDia.id, 30, { claseIds: [esc.c.id] });
-      await fijarAforo(A(), esc.c.id, 20);
+      await fijarCupoDeClase(A(), esc.c.id, 20);
       const antes = await estado();
 
       const respuesta = await inscribirAC();
 
       expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([esc.c.id]);
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([esc.c.id]));
       expect(await estado()).toEqual(antes);
       expect(
         cuposDe(await pedirFormulario(ctx, `?mes=${MES_DIC}`), esc.c.id),
@@ -241,11 +243,11 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
       const noviembre = await pedirFormulario(ctx);
       const diciembre = await inscribirAC();
 
-      expect(cuposDe(noviembre, esc.c.id), 'noviembre: 19 titulares y una reserva: llena').toBeUndefined();
+      expect(cuposDe(noviembre, esc.c.id), 'noviembre: 19 titulares y una reserva: llena').toBe(0);
       expect(diciembre.status, diciembre.texto).toBe(201);
     });
 
-    it('criterio 6: `clasesSinCupo` lista todas las clases sin lugar, en el orden pedido, y con una sola llena no se reserva ninguna', async () => {
+    it('criterio 6: `detalles.horas` lista todas las clases sin lugar, en el orden pedido, y con una sola llena no se reserva ninguna', async () => {
       // El viernes y el miércoles tienen todos sus lugares apartados para los titulares; el lunes tiene lugar.
       await sembrarTitulares(A(), esc.e.plan.id, 20, { claseIds: [esc.e.viernes.id, esc.e.miercoles.id] });
       const antes = await estado();
@@ -256,7 +258,7 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
       );
 
       expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([esc.e.viernes.id, esc.e.miercoles.id]);
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([esc.e.viernes.id, esc.e.miercoles.id]));
       expect(await estado()).toEqual(antes);
     });
 
@@ -291,11 +293,12 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
   it('criterio 6: el 30/11 a las 19:30 cuentan todas las clases de diciembre desde el día 1, también la de 19:00 de ese lunes: la inscripción para diciembre es de 12 clases (13 con tope) y 201', async () => {
     // La clase de los lunes de 19:00 a 20:00: para M la de hoy ya no cuenta; para M+1 cuentan todas las de diciembre desde el día 1.
     const el30 = enLima('2026-11-30', '19:30');
-    en(ctx, esc, el30);
+    const cookies = en(ctx, esc, el30);
 
     const respuesta = await enviarPublico(
       ctx,
       await cuerpoParaMes(esc.e, MES_DIC, { plan: esc.e.plan, clases: [esc.lunes19, esc.e.miercoles, esc.e.viernes] }),
+      { cookie: cookies.secretaria },
     );
 
     expect(respuesta.status, respuesta.texto).toBe(201);

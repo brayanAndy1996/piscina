@@ -1,7 +1,9 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío manda `horario` y `SIN_CUPO` informa `detalles.horas`; el nivel, la actividad y el id de las clases dejan de decidir la selección (antes criterios 15 b y 17).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { actualizarFila, crearClaseDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
-import { contarAuditoria } from '../../utilidades/usuarios';
+import { contarAuditoria, cookieDeUsuario } from '../../utilidades/usuarios';
 import {
   type AppInscripciones,
   AHORA_005,
@@ -26,13 +28,13 @@ import {
 // Criterio 15 (crítico, HU-02, RN-07, RN-08, D-15, DR-2 de 004): plan y clases válidos.
 //   a) un planId que no existe, de otra academia, inactivo, programado o vencido hoy, o que no aplica al nivel elegido responde 409
 //      PLAN_NO_DISPONIBLE, con el mismo cuerpo en todos los casos;
-//   b) las claseIds deben ser exactamente `vecesPorSemana` clases, en días distintos, todas activas, del nivel elegido, en un día de
-//      `diasPermitidos` y en una franja de `franjasPermitidas`; si no, 409 SELECCION_NO_VALIDA con `detalles.errores[]`; un id que no
-//      existe o de otra academia da ese mismo 409, sin distinguirlo de una clase inactiva;
+//   b) el horario debe tener exactamente `vecesPorSemana` días, en un día de `diasPermitidos` y en una franja de
+//      `franjasPermitidas`; si no, 409 SELECCION_NO_VALIDA con `detalles.errores[]`; dos horas el mismo día o `claseIds`, 400;
 //   c) si las clases elegidas no tienen ninguna clase restante en el mes, 409 SIN_CLASES_EN_EL_MES.
 //   Ninguno escribe, audita ni envía correo.
-// Criterio 17 (crítico, HU-02, RN-11): si alguna clase elegida no tiene cupos restantes, 409 SIN_CUPO con `detalles.clasesSinCupo` (los
-// ids de todas las llenas), sin escribir, auditar ni enviar correo. Una clase con el aforo bajado por debajo de sus inscritos no tiene cupo.
+// Criterio 23 (038b, crítico; antes criterio 17): si algún día y hora elegidos no tiene cupo, 409 SIN_CUPO con `detalles.horas`
+// (todas las llenas, en el orden pedido), sin escribir, auditar ni enviar correo. Una hora con el cupo bajado por debajo de sus
+// inscritos no tiene cupo.
 
 describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', () => {
   let ctx: AppInscripciones;
@@ -139,19 +141,17 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
   });
 
   describe('criterio 15 b: SELECCION_NO_VALIDA', () => {
-    const casos = (): [string, () => string[]][] => [
-      ['dos clases para un plan de tres veces por semana', () => [e.lunes.id, e.miercoles.id]],
+    const casos = (): [string, () => { diaSemana: number; horaInicio: string }[]][] => [
+      ['dos días para un plan de tres veces por semana', () => horarioDeClases([e.lunes.id, e.miercoles.id])],
       [
-        'cuatro clases para un plan de tres veces por semana',
-        () => [e.lunes.id, e.miercoles.id, e.viernes.id, e.lunes17.id],
+        'cuatro días para un plan de tres veces por semana',
+        () => horarioDeClases([e.lunes.id, e.martes.id, e.miercoles.id, e.viernes.id]),
       ],
-      ['dos clases el mismo día (lunes 17:00 y lunes 18:00)', () => [e.lunes.id, e.lunes17.id, e.miercoles.id]],
+      ['un día que el plan no permite (martes)', () => horarioDeClases([e.martes.id, e.miercoles.id, e.viernes.id])],
       [
-        'una clase de otro nivel (INTERMEDIO con el nivel BASICO)',
-        () => [e.intermedioLunes.id, e.miercoles.id, e.viernes.id],
+        'una franja que el plan no permite (08:00)',
+        () => horarioDeClases([e.lunes08.id, e.miercoles.id, e.viernes.id]),
       ],
-      ['una clase en un día que el plan no permite (martes)', () => [e.martes.id, e.miercoles.id, e.viernes.id]],
-      ['una clase en una franja que el plan no permite (08:00)', () => [e.lunes08.id, e.miercoles.id, e.viernes.id]],
     ];
 
     it.each(casos().map(([nombre]) => nombre))(
@@ -161,7 +161,7 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
         const antes = await estado();
 
         const respuesta = await enviar(
-          await cuerpoInscripcion(e, { sobre: { inscripcion: { claseIds: pedido?.[1]() } } }),
+          await cuerpoInscripcion(e, { sobre: { inscripcion: { horario: pedido?.[1]() } } }),
         );
 
         expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
@@ -171,27 +171,29 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
       },
     );
 
-    it('criterio 15 b: una clase inexistente, una de otra academia y una inactiva responden el mismo 409 (sin distinguirlas)', async () => {
-      await actualizarFila('propietario', 'clases', e.A.id, e.viernes.id, { activo: false });
-      const pedir = async (viernes: string) =>
-        enviar(
-          await cuerpoInscripcion(e, { sobre: { inscripcion: { claseIds: [e.lunes.id, e.miercoles.id, viernes] } } }),
-        );
+    it('criterio 23: dos horas el mismo día (lunes 17:00 y lunes 18:00) o un cuerpo con claseIds responden 400 y no escriben', async () => {
+      const antes = await estado();
+      const dosElLunes = horarioDeClases([e.lunes.id, e.lunes17.id, e.miercoles.id]);
 
-      const inactiva = await pedir(e.viernes.id);
-      const inexistente = await pedir('3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f');
-      const deB = await pedir(e.viernesB.id);
+      const mismoDia = await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { horario: dosElLunes } } }));
+      const conIds = await enviar(
+        await cuerpoInscripcion(e, {
+          sobre: { inscripcion: { claseIds: [e.lunes.id, e.miercoles.id, e.viernes.id] } },
+        }),
+      );
 
-      for (const respuesta of [inactiva, inexistente, deB]) {
-        expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
+      for (const respuesta of [mismoDia, conIds]) {
+        expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
       }
-      expect(sinUuid(inexistente.texto)).toBe(sinUuid(inactiva.texto));
-      expect(sinUuid(deB.texto)).toBe(sinUuid(inactiva.texto));
-      expect(deB.texto).not.toContain(e.viernesB.id);
+      expect(await estado()).toEqual(antes);
     });
 
-    it('criterio 15 b: otra clase válida del mismo día (lunes 17:00 en vez de lunes 18:00) se acepta', async () => {
-      const respuesta = await enviar(await cuerpoInscripcion(e, { clases: [e.lunes17, e.miercoles, e.viernes] }));
+    it('criterios 15 b y 25: otra hora válida (lunes 17:00 en vez de lunes 18:00) la acepta recepción', async () => {
+      const respuesta = await ctx.http.post(
+        rutaPublica('academia-a', '/inscripcion'),
+        await cuerpoInscripcion(e, { clases: [e.lunes17, e.miercoles, e.viernes] }),
+        { cookie: cookieDeUsuario(e.secretariaA, AHORA_005) },
+      );
 
       expect(respuesta.status, respuesta.texto).toBe(201);
     });
@@ -252,7 +254,6 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
         nivel: 'AVANZADO',
         dia_semana: 1,
         hora_inicio: '19:00',
-        aforo: 20,
       });
       const cuerpo = async (ahora: Date) =>
         cuerpoInscripcion(e, {
@@ -275,27 +276,25 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
   });
 
   describe('criterio 17: SIN_CUPO', () => {
-    it('criterio 17: una clase llena responde 409 SIN_CUPO con sus ids en detalles.clasesSinCupo y no escribe, audita ni envía correo', async () => {
+    it('criterio 23: un día y hora llenos responden 409 SIN_CUPO con ellos en detalles.horas y no escribe, audita ni envía correo', async () => {
       await llenarClase(e.A.id, e.lunes.id, e.plan.id, 20);
       const antes = await estado();
 
       const respuesta = await enviar(await cuerpoInscripcion(e));
 
       expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([e.lunes.id]);
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([e.lunes.id]));
       expect(await estado()).toEqual(antes);
     });
 
-    it('criterio 17: informa todas las clases llenas (no solo la primera)', async () => {
+    it('criterio 23: informa todos los días llenos (no solo el primero), en el orden pedido', async () => {
       await llenarClase(e.A.id, e.lunes.id, e.plan.id, 20);
       await llenarClase(e.A.id, e.viernes.id, e.plan.id, 20);
 
-      const respuesta = await enviar(await cuerpoInscripcion(e));
+      const respuesta = await enviar(await cuerpoInscripcion(e, { clases: [e.viernes, e.miercoles, e.lunes] }));
 
       expect([respuesta.status, codigoDe(respuesta)]).toEqual([409, 'SIN_CUPO']);
-      expect([...(detallesDe(respuesta)['clasesSinCupo'] as string[])].sort()).toEqual(
-        [e.lunes.id, e.viernes.id].sort(),
-      );
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([e.viernes.id, e.lunes.id]));
     });
 
     it('criterio 17: con 19 de 20 ocupados todavía hay un cupo: se acepta y la ocupación llega a 20 (control)', async () => {
@@ -307,13 +306,13 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
       expect(await ocupacionDeClase(e.A.id, e.lunes.id, { anio: 2026, mes: 11 }, AHORA_005)).toBe(20);
     });
 
-    it('criterio 17: una clase con el aforo por debajo de sus inscritos (21 de 20) no tiene cupo (DR-5 de 004)', async () => {
+    it('criterio 17: una hora con el cupo por debajo de sus inscritos (21 de 20) no tiene cupo (038b, criterio 19)', async () => {
       await llenarClase(e.A.id, e.miercoles.id, e.plan.id, 21);
 
       const respuesta = await enviar(await cuerpoInscripcion(e));
 
       expect([respuesta.status, codigoDe(respuesta)]).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([e.miercoles.id]);
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([e.miercoles.id]));
     });
 
     it('criterio 17: las reservas vencidas, las canceladas y las de otro mes no ocupan cupo (criterio 20)', async () => {

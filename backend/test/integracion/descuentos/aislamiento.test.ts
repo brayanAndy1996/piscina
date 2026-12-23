@@ -1,6 +1,8 @@
 // spec: 015-codigos-descuento (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cuerpo de la cotización manda `horario` (antes `claseIds`).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { conFilaRetenida } from '../../utilidades/carreras';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en } from '../../utilidades/escenario-asistencia';
@@ -135,7 +137,7 @@ describe('aislamiento entre academias de los códigos de descuento (criterio 4)'
         {
           planId: esc.e.plan.id,
           nivel: 'BASICO',
-          claseIds: [esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id],
+          horario: horarioDeClases([esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id]),
           codigoDescuento: 'VERANO10',
         },
         { headers: { 'x-academia-id': B() } },
@@ -145,7 +147,7 @@ describe('aislamiento entre academias de los códigos de descuento (criterio 4)'
         {
           planId: esc.e.plan.id,
           nivel: 'BASICO',
-          claseIds: [esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id],
+          horario: horarioDeClases([esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id]),
           codigoDescuento: 'SOLO10',
         },
         { headers: { 'x-academia-id': B() } },
@@ -153,7 +155,7 @@ describe('aislamiento entre academias de los códigos de descuento (criterio 4)'
       const conCuerpo = await ctx.http.post('/api/a/academia-a/inscripcion/cotizacion', {
         planId: esc.e.plan.id,
         nivel: 'BASICO',
-        claseIds: [esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id],
+        horario: horarioDeClases([esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id]),
         codigoDescuento: 'VERANO10',
         academiaId: B(),
       });
