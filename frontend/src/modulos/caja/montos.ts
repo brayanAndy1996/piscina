@@ -51,6 +51,11 @@ export function describirDiferencia(diferencia: string): string {
   return `${ETIQUETA_RESULTADO[resultado]} de ${formatearSoles(diferencia.replace(/^-/, ''))}`;
 }
 
+/** El mismo texto sin que «S/» y el monto queden en líneas distintas en una pantalla angosta. Solo para mostrarlo. */
+export function sinCorte(texto: string): string {
+  return texto.replaceAll('S/ ', 'S/\u00a0');
+}
+
 /**
  * Una diferencia que suma varios cierres, o los tres métodos: si da cero pero no todo cuadra (un +10.00 tapa un −10.00) no se dice «Cuadra», sino
  * `S/ 0.00` (spec 040, DT-4: la total nunca decide si cuadra).

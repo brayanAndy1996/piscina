@@ -164,7 +164,8 @@ function servidor(rol: Rol = 'ADMIN', extra: Record<string, Manejador> = {}) {
 
 /** El valor de una cifra con título (`<dt>` y su `<dd>`). */
 function dato(region: HTMLElement, titulo: string): string {
-  return within(region).getByText(titulo, { selector: 'dt' }).nextElementSibling?.textContent ?? '';
+  const valor = within(region).getByText(titulo, { selector: 'dt' }).nextElementSibling?.textContent ?? '';
+  return valor.replace(/\s+/g, ' ');
 }
 
 function pedidosAlResumen(api: ReturnType<typeof simularApi>): string[] {

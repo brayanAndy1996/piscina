@@ -32,6 +32,7 @@ import {
   MENSAJE_CANTIDAD_INVALIDA,
   resultadoDeDiferencia,
   resultadoDeDiferencias,
+  sinCorte,
 } from './montos';
 
 /** El color de cada diferencia en vivo: éxito si cuadra, atención si sobra y error si falta. La palabra («Cuadra», «Sobrante», «Faltante») lleva el significado. */
@@ -398,7 +399,7 @@ function LineaDeDiferencia({ titulo, diferencia }: { titulo: string; diferencia:
         COLOR_DEL_RESULTADO[resultadoDeDiferencia(diferencia)]
       }`}
     >
-      {titulo}: {describirDiferencia(diferencia)}
+      {titulo}: {sinCorte(describirDiferencia(diferencia))}
     </li>
   );
 }

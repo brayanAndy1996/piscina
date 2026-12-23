@@ -9,6 +9,7 @@ import {
   ETIQUETA_RESULTADO,
   nombreDeDenominacion,
   resultadoDeDiferencia,
+  sinCorte,
   subtotalDe,
 } from './montos';
 
@@ -60,7 +61,9 @@ export function DatosDelCierre({ cierre }: { cierre: CierreCaja }) {
               <dt className="text-pizarra">{declarado[0]}</dt>
               <dd className="text-right tabular-nums">{formatearSoles(declarado[1])}</dd>
               <dt className="col-span-2 text-pizarra">{diferencia[0]}</dt>
-              <dd className="col-span-2 text-base font-bold tabular-nums">{describirDiferencia(diferencia[1])}</dd>
+              <dd className="col-span-2 text-base font-bold tabular-nums">
+                {sinCorte(describirDiferencia(diferencia[1]))}
+              </dd>
             </dl>
           </li>
         ))}

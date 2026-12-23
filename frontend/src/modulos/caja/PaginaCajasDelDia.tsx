@@ -27,7 +27,7 @@ import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { etiquetaDelEstado } from './estado';
 import { useHoyEnLima, useResumenDelDia } from './hooks';
-import { describirCierre, describirSumaDeDiferencias } from './montos';
+import { describirCierre, describirSumaDeDiferencias, sinCorte } from './montos';
 
 /**
  * `/panel/cajas/dia`: las cajas de un día, una fila por caja y sus totales (030b, criterio 37; D-39 punto 4). Quien tiene
@@ -187,7 +187,7 @@ function FilaDeCaja({ caja, fecha, hoy, indice }: { caja: CajaDelDia; fecha: str
         <Dato titulo="Efectivo contado">{cierre ? formatearSoles(cierre.montoDeclarado) : '—'}</Dato>
         <Dato titulo="Yape declarado">{cierre ? formatearSoles(cierre.declaradoYape) : '—'}</Dato>
         <Dato titulo="Transferencia declarada">{cierre ? formatearSoles(cierre.declaradoTransferencia) : '—'}</Dato>
-        <Dato titulo="Diferencia">{cierre ? describirCierre(cierre) : '—'}</Dato>
+        <Dato titulo="Diferencia">{cierre ? sinCorte(describirCierre(cierre)) : '—'}</Dato>
       </dl>
     </li>
   );
@@ -215,12 +215,18 @@ function Totales({ totales }: { totales: TotalesDelDia }) {
         <Dato titulo="Efectivo contado">{formatearSoles(totales.declarado)}</Dato>
         <Dato titulo="Yape declarado">{formatearSoles(totales.declaradoYape)}</Dato>
         <Dato titulo="Transferencia declarada">{formatearSoles(totales.declaradoTransferencia)}</Dato>
-        <Dato titulo="Diferencia en efectivo">{describirSumaDeDiferencias(totales.diferencia, todoCuadra)}</Dato>
-        <Dato titulo="Diferencia de Yape">{describirSumaDeDiferencias(totales.diferenciaYape, todoCuadra)}</Dato>
-        <Dato titulo="Diferencia de transferencia">
-          {describirSumaDeDiferencias(totales.diferenciaTransferencia, todoCuadra)}
+        <Dato titulo="Diferencia en efectivo">
+          {sinCorte(describirSumaDeDiferencias(totales.diferencia, todoCuadra))}
         </Dato>
-        <Dato titulo="Diferencia total">{describirSumaDeDiferencias(totales.diferenciaTotal, todoCuadra)}</Dato>
+        <Dato titulo="Diferencia de Yape">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaYape, todoCuadra))}
+        </Dato>
+        <Dato titulo="Diferencia de transferencia">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaTransferencia, todoCuadra))}
+        </Dato>
+        <Dato titulo="Diferencia total">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaTotal, todoCuadra))}
+        </Dato>
         <Dato titulo="Cajas que no cuadran">{String(totales.cajasConDiferencia)}</Dato>
       </dl>
       <p className="mt-3 text-sm text-pizarra">Lo declarado y las diferencias suman solo las cajas ya cerradas.</p>

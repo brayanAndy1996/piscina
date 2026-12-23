@@ -28,7 +28,7 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { mensajesPorCampo } from './campos';
 import { etiquetaDelEstado } from './estado';
 import { useHistorialCajas, useHoyEnLima } from './hooks';
-import { describirCierre } from './montos';
+import { describirCierre, sinCorte } from './montos';
 
 /** `/panel/cajas`: el historial de cajas, con el filtro de fechas (HU-27, criterio 40). Quien tiene `VER_REPORTES_FINANCIEROS`. */
 export function PaginaHistorialCajas() {
@@ -269,7 +269,7 @@ function FilaDeCaja({ caja, hoy, indice }: { caja: CajaHistorial; hoy: string; i
             <Dato titulo="Efectivo contado">{formatearSoles(cierre.montoDeclarado)}</Dato>
             <Dato titulo="Yape declarado">{formatearSoles(cierre.declaradoYape)}</Dato>
             <Dato titulo="Transferencia declarada">{formatearSoles(cierre.declaradoTransferencia)}</Dato>
-            <Dato titulo="Diferencia">{describirCierre(cierre)}</Dato>
+            <Dato titulo="Diferencia">{sinCorte(describirCierre(cierre))}</Dato>
           </>
         ) : (
           <Dato titulo="Cierre">Sin cerrar</Dato>

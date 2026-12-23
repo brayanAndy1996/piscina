@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Insignia } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearFecha, formatearFechaCalendario, formatearFechaHora, formatearHora } from '../../lib/fechas';
-import { describirCierre, describirSumaDeDiferencias } from '../caja/montos';
+import { describirCierre, describirSumaDeDiferencias, sinCorte } from '../caja/montos';
 import { BloqueDeTotales, Dato, SinDatos } from './Bloques';
 import { type Columna, Tabla } from './Tabla';
 
@@ -97,7 +97,16 @@ const COLUMNAS_DE_CAJA: readonly Columna<CajaDeReporte>[] = [
     numerica: true,
     celda: (caja) => (caja.cierre === null ? SIN_VALOR : formatearSoles(caja.cierre.declaradoTransferencia)),
   },
-  { titulo: 'Diferencia', celda: (caja) => (caja.cierre === null ? SIN_VALOR : describirCierre(caja.cierre)) },
+  {
+    titulo: 'Diferencia',
+    // Con un ancho mínimo: en una columna angosta de esta tabla, «qué sobra y qué falta» alargaría toda la fila.
+    celda: (caja) =>
+      caja.cierre === null ? (
+        SIN_VALOR
+      ) : (
+        <span className="block min-w-60">{sinCorte(describirCierre(caja.cierre))}</span>
+      ),
+  },
 ];
 
 /**
@@ -129,12 +138,18 @@ export function ResultadoCierres({ datos }: { datos: RespuestaCierresCaja }) {
         <Dato titulo="Efectivo contado">{formatearSoles(totales.declarado)}</Dato>
         <Dato titulo="Yape declarado">{formatearSoles(totales.declaradoYape)}</Dato>
         <Dato titulo="Transferencia declarada">{formatearSoles(totales.declaradoTransferencia)}</Dato>
-        <Dato titulo="Diferencia en efectivo">{describirSumaDeDiferencias(totales.diferencia, todoCuadra)}</Dato>
-        <Dato titulo="Diferencia de Yape">{describirSumaDeDiferencias(totales.diferenciaYape, todoCuadra)}</Dato>
-        <Dato titulo="Diferencia de transferencia">
-          {describirSumaDeDiferencias(totales.diferenciaTransferencia, todoCuadra)}
+        <Dato titulo="Diferencia en efectivo">
+          {sinCorte(describirSumaDeDiferencias(totales.diferencia, todoCuadra))}
         </Dato>
-        <Dato titulo="Diferencia total">{describirSumaDeDiferencias(totales.diferenciaTotal, todoCuadra)}</Dato>
+        <Dato titulo="Diferencia de Yape">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaYape, todoCuadra))}
+        </Dato>
+        <Dato titulo="Diferencia de transferencia">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaTransferencia, todoCuadra))}
+        </Dato>
+        <Dato titulo="Diferencia total">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaTotal, todoCuadra))}
+        </Dato>
         <Dato titulo="Cajas que no cuadran">{totales.cajasConDiferencia}</Dato>
       </BloqueDeTotales>
 
