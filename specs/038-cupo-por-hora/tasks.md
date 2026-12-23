@@ -4,8 +4,8 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 037 y la 034b
 
 ## 038a · Día y hora del alumno
 
-- [ ] T1 · test-writer · Utilidades: sembrar `matricula_horarios` a partir de los ids de clase de hoy. Commit propio (criterio 5)
-- [ ] T2 · test-writer · Protegidas que cambian en la 038a, por carpeta y con su motivo: listas exactas, modelos de asistencia y
+- [x] T1 · test-writer · Utilidades: sembrar `matricula_horarios` a partir de los ids de clase de hoy. Commit propio (criterio 5)
+- [x] T2 · test-writer · Protegidas que cambian en la 038a, por carpeta y con su motivo: listas exactas, modelos de asistencia y
   faltas, trigger de 031a, clase inactiva sin sesión, horas y domingo (criterios 1, 6, 14)
 - [ ] T3 · test-writer · Protegidas nuevas en rojo (criterios 1 a 8, 10 a 14)
 - [ ] T4 · tester · Confirma que las nuevas fallan por la razón esperada
@@ -14,6 +14,7 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 037 y la 034b
 - [ ] T7 · backend · Ocupación por clase con la vista, clases y vigencia, entrenador, carnet, seguimiento, mensualidades, lista,
   dashboard, R4, R5 y R7 (criterios 3 a 5, 11, 12)
 - [ ] T8 · backend · Marcado, posterior, otro horario, faltas, cierres, recuperaciones y agenda (criterios 7 a 10); semilla
+  y siembra de carga (`backend/carga/`)
 - [ ] T9 · frontend · Horas y días en los formularios; «Sin entrenador asignado» donde el id o el entrenador es `null` (criterios 7,
   10, 12, 15)
 - [ ] Ataque adversarial de la 038a (`rondas.md`, máximo 3 rondas), revisor y tester a la vez

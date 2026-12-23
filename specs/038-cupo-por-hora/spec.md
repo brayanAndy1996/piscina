@@ -113,7 +113,8 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     listado de mensualidades y R7 muestran el día y la hora también sin clase, con `id: null` donde hoy hay un id de clase. R5
     los incluye. R4 los muestra como sesiones con `clase.id: null` y `entrenador: null`; un filtro por clase o por entrenador
     no los trae, y el entrenador (`SUS_CLASES`) tampoco los ve. R4 sigue cuadrando con las asistencias (034, criterio 17).
-    _(crítico)_
+    La lista por clase (025, criterio 28) de una clase **inactiva** trae las matrículas de su nivel, día y hora, aunque la vista
+    ya no las una (DT-13). _(crítico)_
 13. **[a] Cambio de nivel.** Aprobar una recomendación (013) o cambiar el nivel sin horario (029, 2.9) no toca el nivel de las
     filas: el alumno sigue en su clase de antes. Un cambio de horario (010c) o de nivel con horario (029) deja **todas** las
     filas de esa matrícula con el nivel vigente; una fila que conserva día y hora solo cambia `nivel` y no `agregada_en`, así
@@ -424,7 +425,8 @@ Sin mencionar «aforo», también cambian: **(a)** los modelos de asistencia y f
 `inscripciones/tablas` y `rls-llaves`, `cierres/modelo-triggers`, `scripts/test/integracion/migraciones`, las que siembran una
 clase inactiva para comprobar que no hay sesión ni falta (P4 lo cambia) y las que esperan rechazar `07:00` o aceptar `21:00` u
 el día 7; **(b)** las que arman a mano un cuerpo con `claseIds` y `cambio-nivel-029`, `descuentos`, `inscripcion-010d`,
-`recuperaciones-agendadas` y `ronda1-respuestas` de contratos. La lista exacta la confirma el test-writer en T2 y T10; si otra
+`recuperaciones-agendadas` y `ronda1-respuestas` de contratos. En la 038a también: `cierres/lista-y-detalle` (criterio 10), `recuperaciones/modelo-triggers` (el nombre
+del único de faltas, criterio 6) y las fechas en domingo de varias. La lista exacta la confirma el test-writer en T2 y T10; si otra
 regla distinta falla, para y avisa.
 
 ## Riesgos aceptados
@@ -447,7 +449,9 @@ Técnicas, aceptadas por el orquestador; el detalle y las alternativas, en `plan
 DT-2 (la clase se calcula, no se guarda), DT-3 (bloqueo en la fila de la hora), DT-4 (vista con `security_invoker`), DT-5 (lo
 registrado no se reescribe), DT-6 (hora cerrada = cupo 0), DT-7 (cupo de 1 a 500), DT-8 (una clase con alumnos sigue sin
 poder desactivarse), DT-9 (R11 conserva ruta y nombre técnico), DT-10 (migraciones sin conservar domingos), DT-11 (la
-respuesta de «¿A quién inscribes?» no se envía), DT-12 (los planes de otro nivel se ven desactivados).
+respuesta de «¿A quién inscribes?» no se envía), DT-12 (los planes de otro nivel se ven desactivados), DT-13 (la lista de una
+clase inactiva se busca por su nivel, día y hora: 025, criterio 28, sigue valiendo) y DT-14 (en domingo no hay clases, así que las
+pruebas E2E que necesitan «una clase de hoy» se omiten ese día con un aviso).
 
 ## Preguntas abiertas
 
