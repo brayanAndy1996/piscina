@@ -9,8 +9,7 @@ Dónde va cada texto:
 1. `specs/backlog.md`: la fila de la tabla (reemplaza la de la 041a) y la nota en «### Notas», después de la nota de la 038 y antes de «Antes del lanzamiento».
 2. `docs/arquitectura.md`: la sección nueva, después de «Lo que construye la historia 042» y antes de «Estructura de carpetas»; y los reemplazos de las frases de la 013 que hoy son falsas (líneas 616 y 620 a 630).
 3. `README.md`: la entrada nueva, después del párrafo de la 042 y antes de «Cómo levantarlo en Windows»; y los reemplazos de las líneas 385, 386, 397, 399 y 610.
-4. Decisiones técnicas (DT-11 a DT-14): para el apartado «Decisiones» de `spec.md`.
-5. Lo que queda fuera de esta conversación: `CLAUDE.md` y `docs/requerimientos.md` (al final).
+4. Lo que queda fuera de esta conversación: `CLAUDE.md` y `docs/requerimientos.md` (al final).
 
 ## 1. Nota para `specs/backlog.md`
 
@@ -70,7 +69,7 @@ Va después del párrafo de la 042 y antes de «Cómo levantarlo en Windows»:
 - **Lo que envía queda pendiente:** la evaluación del mes, el cambio de nivel y los comentarios no los ve la familia hasta que recepción los confirma. Una corrección no borra lo confirmado.
 - **Aprobaciones:** recepción tiene una sola bandeja en **Aprobaciones** (`/panel/aprobaciones`; la dirección anterior redirige), con filtros por tipo. Aprueba o rechaza cada propuesta, con motivo al rechazar, una sola vez y con auditoría, y anula comentarios confirmados con un motivo.
 - **La familia:** **Comentarios de los entrenadores** en **Mi progreso**, solo con los confirmados.
-- **Una migración:** `20261223161512_propuestas_del_entrenador`, con las tablas `propuestas_evaluacion` y `comentarios_alumno`; `evaluaciones` guarda solo lo confirmado. Hace falta `npm ci` (el esquema de Prisma cambió) y `npm run db:preparar`. Sin variables ni paquetes nuevos.
+- **Una migración:** `20261223161512_propuestas_del_entrenador`, con las tablas `propuestas_evaluacion` y `comentarios_alumno`; `evaluaciones` guarda solo lo confirmado. Hace falta `npm ci` (el esquema de Prisma cambió) y `npm run db:preparar`. Sin variables nuevas; un paquete de desarrollo nuevo (`cross-env`, para el lint).
 - **Lo que todavía no trae:** las fotos con aprobación (041b). La deuda de la 041a está en `specs/backlog.md`: la regla del reenvío de una evaluación (criterios 13 y 27) y los acentos ajenos al español en el buscador.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 041a» en la guía local.
 ```
@@ -82,16 +81,7 @@ Reemplazos de frases que hoy son falsas (`README.md`). Las líneas 399 y 610 son
 - Línea 397: «y solo a sus alumnos.» → «y solo a sus alumnos (desde la 041a, a cualquier alumno de la academia, con lo que envía pendiente hasta que recepción lo apruebe).».
 - Línea 385 y 386, la viñeta «Solo sus alumnos» del entrenador. La línea 386 completa pasa a ser: «- **Solo sus clases:** `GET /api/mi-horario` y `GET /api/mis-alumnos/{id}/asistencias` no reciben ningún id del entrenador; él sale de la sesión. Un alumno que no es de sus clases responde 404 en la asistencia, igual que uno que no existe. Desde la 041a, `GET /api/mis-alumnos/{id}` (la ficha limitada) responde para cualquier alumno visible, con las clases solo si son suyas.». La línea 385 no cambia.
 
-## 4. Decisiones técnicas (para el apartado «Decisiones» de `spec.md`)
-
-Numeración propuesta (DT-11 a DT-14); la numera el orquestador.
-
-- **DT-11. El buscador cuenta todas las palabras.** `coincidePorNombre` exige que estén todas las palabras del texto, en vez de cualquiera; las palabras de más no se ignoran, para que «a e ana» no liste a casi todos los alumnos.
-- **DT-12. «Mis propuestas»: los 30 días aplican solo a lo rechazado.** Lo pendiente sale siempre; lo rechazado, solo si se resolvió en los últimos 30 días (`DIAS_DE_RECHAZADAS`), como mucho 100 (`TOPE_DE_MIS_PROPUESTAS`).
-- **DT-13. Una evaluación antigua sin propuesta se lee `CONFIRMADA`.** Una evaluación de antes de la 041a, sin ninguna versión, es la confirmada del mes para el entrenador (`progreso.service.ts`).
-- **DT-14. El lint usa un tope de 6 GB.** `package.json` pasa `--max-old-space-size=6144` a Node en el script `lint`, con `cross-env` (dependencia de desarrollo nueva: el criterio 96 de la 001 exige que el comando siga siendo `eslint . --max-warnings 0`), porque `main` ya usaba 3,9 de los 4 GB que da Node por defecto y la 041a lo cruza. Las reglas del lint no cambian. En la rama no hay `cross-env`: si se quiere usarlo, es un cambio de código aparte.
-
-## 5. Fuera de esta conversación (no se editan aquí)
+## 4. Fuera de esta conversación (no se editan aquí)
 
 - **`CLAUDE.md`**, línea 122 («el entrenador solo ve a sus alumnos», en «Permisos y datos sensibles»): «el entrenador ve de cualquier alumno de la academia solo lo que necesita para cuidarlo; lo que escribe queda pendiente hasta que recepción lo confirme». Línea 148 («un entrenador que pide la ficha de un alumno que no es suyo», en «Aislamiento entre alumnos»): «un entrenador que pide la ficha de un alumno de otra academia, un cliente o un inactivo, o la asistencia de un alumno que no es de sus clases».
 - **`docs/requerimientos.md`**: RN-18 (línea 298, «El entrenador solo ve y edita el rendimiento de sus propios alumnos»), RN-21 (línea 302) y la fila del entrenador de la sección 2.1 (línea 73 y siguientes), según la D-43 (punto 16). RN-19 (línea 299) y la pregunta Q11 (línea 1175) sobre quién ve las fotos cambian con la 041b.
