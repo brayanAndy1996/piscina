@@ -86,8 +86,8 @@ interface FilaDelAlumnoDeLaSolicitud {
 
 /**
  * El DNI del alumno de la solicitud, sin bloquear nada: el dato que necesita el bloqueo consultivo (y el cobro, para calcular el hash de la
- * contraseña inicial antes de abrir la transacción). Un DNI no cambia (la app no tiene `UPDATE` de `alumnos.dni`). `null` si la solicitud no
- * existe en la academia de `tx` o el id no es un UUID.
+ * contraseña inicial antes de abrir la transacción). El DNI de un `CLIENTE` no cambia (un trigger lo impide); el de un alumno se puede corregir
+ * (042). `null` si la solicitud no existe en la academia de `tx` o el id no es un UUID.
  */
 export async function leerDniDeLaSolicitud(
   tx: TransaccionAcademia,
@@ -135,8 +135,8 @@ export interface DatosDelPagoLeido {
 
 /**
  * El alumno, la matrícula y la solicitud del pago `pagoId`, sin bloquear nada (007b): el dato que necesita el bloqueo consultivo del DNI
- * (pago → alumno) y, para quien aprueba, el hash de la contraseña inicial antes de abrir la transacción. Ni el DNI ni la matrícula de un pago
- * cambian. `null` si el pago no existe en la academia de `tx` o el id no es un UUID.
+ * (pago → alumno) y, para quien aprueba, el hash de la contraseña inicial antes de abrir la transacción. La matrícula de un pago no cambia, y el
+ * DNI de un `CLIENTE` tampoco. `null` si el pago no existe en la academia de `tx` o el id no es un UUID.
  */
 export async function leerDatosDelPago(tx: TransaccionAcademia, pagoId: string): Promise<DatosDelPagoLeido | null> {
   if (!PATRON_UUID.test(pagoId)) return null;
@@ -212,8 +212,8 @@ export async function bloquearFilasDelPago(
 
 /**
  * Las cinco filas del cobro y de la verificación, en el orden de la regla: consultivo del DNI → alumno → solicitud (si hay) → matrícula →
- * pagos. La matrícula se busca por su id (el pago) o por su solicitud (el cobro). `null` si algo no coincide: el DNI, la solicitud o la
- * matrícula. No bloquea las clases ni la caja.
+ * pagos. La matrícula se busca por su id (el pago) o por su solicitud (el cobro). `null` si algo no coincide: el DNI (solo de un `CLIENTE`), la
+ * solicitud o la matrícula. No bloquea las clases ni la caja.
  */
 async function bloquearFilas(
   tx: TransaccionAcademia,
@@ -222,7 +222,8 @@ async function bloquearFilas(
   const { alumnoId, dni, solicitudId, matriculaId } = entrada;
   // 1. El bloqueo consultivo del DNI: el mismo del envío de la 005 y de la creación de personal (DT-16).
   await bloquearDnis(tx, [dni]);
-  // 2. El alumno. Se comprueba que su DNI sea el leído (nunca cambia, pero lo que se bloquea es lo que se decidió).
+  // 2. El alumno. El DNI de un `CLIENTE` decide la contraseña inicial y su cuenta: tiene que ser el leído (un trigger garantiza que no cambia).
+  //    El de un alumno puede haberse corregido entre la lectura y este bloqueo (042, criterio 19): lo que importa es el bloqueo de su fila.
   const alumnos = await tx.cliente.$queryRaw<
     {
       id: string;
@@ -238,7 +239,7 @@ async function bloquearFilas(
      WHERE academia_id = ${tx.academiaId}::uuid AND id = ${alumnoId}::uuid
        FOR UPDATE`;
   const alumno = alumnos[0];
-  if (!alumno || alumno.dni !== dni) return null;
+  if (!alumno || (alumno.estado === 'CLIENTE' && alumno.dni !== dni)) return null;
   // 3. La solicitud, si la matrícula tiene (la renovación de la 010 no la tiene).
   let solicitud: SolicitudBloqueada | null = null;
   if (solicitudId !== null) {

@@ -17,6 +17,9 @@ import {
   ROLES_DEL_PERSONAL,
 } from './dominio/alcance-restablecimiento';
 
+/** Cuántas veces se repite un restablecimiento si el DNI de la cuenta cambió mientras se calculaba el hash (042, criterio 18). */
+const INTENTOS_DE_RESTABLECER = 3;
+
 /** Quien hace la operación, tal como se anota en la auditoría. */
 export interface ActorAuditoria {
   readonly tipo: 'USUARIO' | 'SUPERADMIN' | 'SISTEMA';
@@ -293,9 +296,30 @@ export class UsuariosService {
     id: string,
     ip: string | null,
   ): Promise<UsuarioResumen> {
-    // Transacción 1: quién es y si el actor puede tocarlo. El DNI no se puede cambiar con el rol de la API, así que sigue valiendo
-    // en la transacción 2. Un usuario que pide debe seguir vigente aquí también: un id que no existe responde 401, no 404, si quien
-    // pide ya dejó de valer (criterio 56).
+    // El DNI de un alumno se puede corregir (042) mientras se calcula el hash: si cambió, se vuelve a empezar con el de hoy.
+    for (let intento = 0; intento < INTENTOS_DE_RESTABLECER; intento++) {
+      const restablecida = await this.intentarRestablecer(academiaId, actor, id, ip);
+      if (restablecida !== null) {
+        const { fila, ahora } = restablecida;
+        this.registro.info(
+          { usuarioId: fila.id, academiaId, actorTipo: actor.tipo, actorId: actor.id, ip },
+          'Contraseña restablecida',
+        );
+        return this.aResumen(fila, ahora);
+      }
+    }
+    throw new ErrorNegocio(409, 'DATOS_CAMBIARON', 'Los datos de la cuenta cambiaron. Vuelve a intentarlo.');
+  }
+
+  /** Un intento de restablecer: `null`, sin escribir nada, si el DNI cambió entre las dos transacciones. */
+  private async intentarRestablecer(
+    academiaId: string,
+    actor: ActorQueRestablece,
+    id: string,
+    ip: string | null,
+  ): Promise<{ fila: FilaUsuario; ahora: Date } | null> {
+    // Transacción 1: quién es y si el actor puede tocarlo. Un usuario que pide debe seguir vigente aquí también: un id que no existe responde
+    // 401, no 404, si quien pide ya dejó de valer (criterio 56).
     const objetivo = await this.baseDatos.conAcademia(academiaId, async (tx) => {
       if (!PATRON_UUID.test(id)) throw noEncontrado();
       const fila = await this.leerObjetivoDeRestablecimiento(tx, actor, id, ip);
@@ -310,6 +334,8 @@ export class UsuariosService {
       const actual = await this.bloquearObjetivoDeRestablecimiento(tx, actor, objetivo.id, ip);
       if (!actual) throw noEncontrado();
       this.exigirAlcance(actor, actual);
+      // Con la fila bloqueada: la contraseña es el DNI que la cuenta tiene ahora, o no se escribe nada.
+      if (actual.dni !== objetivo.dni) return null;
       const filas = await tx.cliente.$queryRaw<FilaUsuario[]>`
         UPDATE usuarios
            SET clave_hash = ${claveHash}, debe_cambiar_clave = true, intentos_fallidos = 0, bloqueado_hasta = NULL,
@@ -329,11 +355,7 @@ export class UsuariosService {
       });
       return actualizada;
     });
-    this.registro.info(
-      { usuarioId: fila.id, academiaId, actorTipo: actor.tipo, actorId: actor.id, ip },
-      'Contraseña restablecida',
-    );
-    return this.aResumen(fila, ahora);
+    return fila === null ? null : { fila, ahora };
   }
 
   /** Transacción 1 de restablecer: solo lee al objetivo (con el actor bloqueado y vigente si es un usuario; el Superadmin no tiene fila). */
@@ -359,13 +381,13 @@ export class UsuariosService {
     actor: ActorQueRestablece,
     id: string,
     ip: string | null,
-  ): Promise<Pick<FilaUsuario, 'id' | 'rol'> | undefined> {
+  ): Promise<Pick<FilaUsuario, 'id' | 'dni' | 'rol'> | undefined> {
     if (actor.tipo === 'USUARIO') {
       const { objetivo } = await bloquearActorVigente(tx, actor, { objetivoId: id, registro: this.registro, ip });
       return objetivo;
     }
-    const filas = await tx.cliente.$queryRaw<Pick<FilaUsuario, 'id' | 'rol'>[]>`
-      SELECT id::text AS id, rol::text AS rol
+    const filas = await tx.cliente.$queryRaw<Pick<FilaUsuario, 'id' | 'dni' | 'rol'>[]>`
+      SELECT id::text AS id, dni, rol::text AS rol
         FROM usuarios WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid FOR UPDATE`;
     return filas[0];
   }
