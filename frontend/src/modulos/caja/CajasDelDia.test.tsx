@@ -48,6 +48,12 @@ function cierre(extra: Record<string, unknown> = {}) {
     numero: 1,
     montoDeclarado: '126.50',
     diferencia: CERO,
+    declaradoYape: '88.00',
+    declaradoTransferencia: CERO,
+    diferenciaYape: CERO,
+    diferenciaTransferencia: CERO,
+    diferenciaTotal: CERO,
+    recibidoPor: 'Marta Salas',
     resultado: 'CUADRA',
     tardio: false,
     cerradoPor: LUCIA,
@@ -95,6 +101,8 @@ const CAJA_FALTANTE = cajaDelDia({
     numero: 2,
     montoDeclarado: '80.00',
     diferencia: '-4.50',
+    declaradoYape: '10.00',
+    diferenciaTotal: '-4.50',
     resultado: 'FALTANTE',
     tardio: true,
     cerradoPor: ROSA,
@@ -113,6 +121,12 @@ const RESUMEN = {
     esperado: { efectivo: '271.00', yape: '186.00', transferencia: '1200.00' },
     declarado: '206.50',
     diferencia: '-4.50',
+    declaradoYape: '98.00',
+    declaradoTransferencia: CERO,
+    diferenciaYape: CERO,
+    diferenciaTransferencia: CERO,
+    diferenciaTotal: '-4.50',
+    cajasConDiferencia: 1,
     cajasAbiertas: 1,
     cajasCerradas: 2,
   },
@@ -128,6 +142,12 @@ const VACIO = {
     esperado: { efectivo: CERO, yape: CERO, transferencia: CERO },
     declarado: CERO,
     diferencia: CERO,
+    declaradoYape: CERO,
+    declaradoTransferencia: CERO,
+    diferenciaYape: CERO,
+    diferenciaTransferencia: CERO,
+    diferenciaTotal: CERO,
+    cajasConDiferencia: 0,
     cajasAbiertas: 0,
     cajasCerradas: 0,
   },
@@ -140,6 +160,11 @@ function servidor(rol: Rol = 'ADMIN', extra: Record<string, Manejador> = {}) {
     'GET /api/cajas/resumen-del-dia?fecha=2026-11-22': () => ({ estado: 200, cuerpo: RESUMEN }),
     ...extra,
   });
+}
+
+/** El valor de una cifra con título (`<dt>` y su `<dd>`). */
+function dato(region: HTMLElement, titulo: string): string {
+  return within(region).getByText(titulo, { selector: 'dt' }).nextElementSibling?.textContent ?? '';
 }
 
 function pedidosAlResumen(api: ReturnType<typeof simularApi>): string[] {
@@ -220,8 +245,10 @@ describe('/panel/cajas/dia: la lista', () => {
     expect(within(cuadra).getByText('18:10')).toBeInTheDocument();
     // Lo esperado en efectivo y lo contado son el mismo monto en esta caja.
     expect(within(cuadra).getAllByText('S/ 126.50')).toHaveLength(2);
-    expect(within(cuadra).getByText('S/ 88.00')).toBeInTheDocument();
-    expect(within(cuadra).getByText('S/ 0.00', { selector: 'dd' })).toBeInTheDocument();
+    // El Yape esperado y el declarado.
+    expect(within(cuadra).getAllByText('S/ 88.00')).toHaveLength(2);
+    // La transferencia esperada y la declarada.
+    expect(within(cuadra).getAllByText('S/ 0.00', { selector: 'dd' })).toHaveLength(2);
     expect(within(cuadra).getByText('Cuadra')).toBeInTheDocument();
     expect(within(cuadra).queryByText('Tardío')).not.toBeInTheDocument();
     expect(within(cuadra).queryByText(/^Cerrada por/)).not.toBeInTheDocument();
@@ -235,8 +262,8 @@ describe('/panel/cajas/dia: la lista', () => {
     expect(within(abierta).getByText('09:05')).toBeInTheDocument();
     expect(within(abierta).getByText('Sin cerrar')).toBeInTheDocument();
     expect(within(abierta).getByText('S/ 1,200.00')).toBeInTheDocument();
-    // Una caja abierta no tiene efectivo contado ni diferencia.
-    expect(within(abierta).getAllByText('—')).toHaveLength(2);
+    // Una caja abierta no tiene efectivo contado, Yape ni transferencia declarados, ni diferencia.
+    expect(within(abierta).getAllByText('—')).toHaveLength(4);
 
     const tardia = filas[2] as HTMLElement;
     expect(within(tardia).getByText('Tardío')).toBeInTheDocument();
@@ -244,7 +271,7 @@ describe('/panel/cajas/dia: la lista', () => {
     // Se cerró otro día: lleva la fecha y la hora.
     expect(within(tardia).getByText('23/11/2026 08:00')).toBeInTheDocument();
     expect(within(tardia).getByText('S/ 80.00')).toBeInTheDocument();
-    expect(within(tardia).getByText('Faltante de S/ 4.50')).toBeInTheDocument();
+    expect(within(tardia).getByText('Efectivo: faltante de S/ 4.50')).toBeInTheDocument();
 
     // Nunca un DNI.
     expect(lista.textContent).not.toMatch(/dni/i);
@@ -280,7 +307,11 @@ describe('/panel/cajas/dia: la lista', () => {
     expect(within(totales).getByText('S/ 186.00')).toBeInTheDocument();
     expect(within(totales).getByText('S/ 1,200.00')).toBeInTheDocument();
     expect(within(totales).getByText('S/ 206.50')).toBeInTheDocument();
-    expect(within(totales).getByText('Faltante de S/ 4.50')).toBeInTheDocument();
+    expect(dato(totales, 'Yape declarado')).toBe('S/ 98.00');
+    expect(dato(totales, 'Transferencia declarada')).toBe('S/ 0.00');
+    expect(dato(totales, 'Diferencia en efectivo')).toBe('Faltante de S/ 4.50');
+    expect(dato(totales, 'Diferencia total')).toBe('Faltante de S/ 4.50');
+    expect(dato(totales, 'Cajas que no cuadran')).toBe('1');
     expect(within(totales).getByText(/suman solo las cajas ya cerradas/)).toBeInTheDocument();
   });
 
@@ -419,6 +450,12 @@ function filaDeLista(id: string, fecha: string, abiertaPor: typeof LUCIA) {
       numero: 1,
       montoDeclarado: '142.00',
       diferencia: CERO,
+      declaradoYape: CERO,
+      declaradoTransferencia: CERO,
+      diferenciaYape: CERO,
+      diferenciaTransferencia: CERO,
+      diferenciaTotal: CERO,
+      recibidoPor: 'Marta Salas',
       resultado: 'CUADRA',
       tardio: false,
       cerradoPor: abiertaPor,

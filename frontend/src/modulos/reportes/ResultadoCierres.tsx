@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Insignia } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearFecha, formatearFechaCalendario, formatearFechaHora, formatearHora } from '../../lib/fechas';
-import { describirDiferencia } from '../caja/montos';
+import { describirCierre, describirSumaDeDiferencias } from '../caja/montos';
 import { BloqueDeTotales, Dato, SinDatos } from './Bloques';
 import { type Columna, Tabla } from './Tabla';
 
@@ -88,24 +88,34 @@ const COLUMNAS_DE_CAJA: readonly Columna<CajaDeReporte>[] = [
     celda: (caja) => (caja.cierre === null ? SIN_VALOR : formatearSoles(caja.cierre.montoDeclarado)),
   },
   {
-    titulo: 'Diferencia',
-    celda: (caja) => (caja.cierre === null ? SIN_VALOR : describirDiferencia(caja.cierre.diferencia)),
+    titulo: 'Yape declarado',
+    numerica: true,
+    celda: (caja) => (caja.cierre === null ? SIN_VALOR : formatearSoles(caja.cierre.declaradoYape)),
   },
+  {
+    titulo: 'Transferencia declarada',
+    numerica: true,
+    celda: (caja) => (caja.cierre === null ? SIN_VALOR : formatearSoles(caja.cierre.declaradoTransferencia)),
+  },
+  { titulo: 'Diferencia', celda: (caja) => (caja.cierre === null ? SIN_VALOR : describirCierre(caja.cierre)) },
 ];
 
 /**
- * R3 · Cierres de caja (spec 033, criterios 25, 26 y 42): una fila por caja con lo que entró, lo esperado, lo contado y la diferencia; el enlace de la
+ * R3 · Cierres de caja (spec 033, criterios 25, 26 y 42; 040, criterio 25): una fila por caja con lo que entró, lo esperado, lo declarado y qué método
+ * sobra o falta; el enlace de la
  * fecha lleva al detalle de la caja. Una caja que sigue abierta sale marcada «Abierta» y sin cierre.
  */
 export function ResultadoCierres({ datos }: { datos: RespuestaCierresCaja }) {
   if (datos.cajas.length === 0) return <SinDatos />;
   const { totales } = datos;
+  // Con cajas que no cuadran, una suma en cero no es «Cuadra»: un sobrante de una no tapa el faltante de otra.
+  const todoCuadra = totales.cerradas > 0 && totales.cajasConDiferencia === 0;
   return (
     <div className="space-y-5">
       <BloqueDeTotales
         titulo="Totales del periodo"
         indice={1}
-        nota="El efectivo contado y la diferencia suman solo las cajas ya cerradas."
+        nota="Lo declarado y las diferencias suman solo las cajas ya cerradas."
       >
         <Dato titulo="Cajas">{textoDeCajas(totales.abiertas, totales.cerradas)}</Dato>
         <Dato titulo="Monto inicial">{formatearSoles(totales.montoInicial)}</Dato>
@@ -117,7 +127,15 @@ export function ResultadoCierres({ datos }: { datos: RespuestaCierresCaja }) {
         <Dato titulo="Yape esperado">{formatearSoles(totales.esperado.yape)}</Dato>
         <Dato titulo="Transferencia esperada">{formatearSoles(totales.esperado.transferencia)}</Dato>
         <Dato titulo="Efectivo contado">{formatearSoles(totales.declarado)}</Dato>
-        <Dato titulo="Diferencia">{describirDiferencia(totales.diferencia)}</Dato>
+        <Dato titulo="Yape declarado">{formatearSoles(totales.declaradoYape)}</Dato>
+        <Dato titulo="Transferencia declarada">{formatearSoles(totales.declaradoTransferencia)}</Dato>
+        <Dato titulo="Diferencia en efectivo">{describirSumaDeDiferencias(totales.diferencia, todoCuadra)}</Dato>
+        <Dato titulo="Diferencia de Yape">{describirSumaDeDiferencias(totales.diferenciaYape, todoCuadra)}</Dato>
+        <Dato titulo="Diferencia de transferencia">
+          {describirSumaDeDiferencias(totales.diferenciaTransferencia, todoCuadra)}
+        </Dato>
+        <Dato titulo="Diferencia total">{describirSumaDeDiferencias(totales.diferenciaTotal, todoCuadra)}</Dato>
+        <Dato titulo="Cajas que no cuadran">{totales.cajasConDiferencia}</Dato>
       </BloqueDeTotales>
 
       <Tabla titulo="Cajas" filas={datos.cajas} clave={(caja) => caja.id} columnas={COLUMNAS_DE_CAJA} />
