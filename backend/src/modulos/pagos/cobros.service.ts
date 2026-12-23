@@ -16,7 +16,7 @@ import { hashearClave } from '../../infraestructura/seguridad';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { bloquearClasesParaCupo } from '../clases';
+import { bloquearHorasParaCupo } from '../clases';
 import { exigirUsoAlVolverAPagar } from '../descuentos/aplicacion';
 import { estadoVisible } from '../inscripciones/estado-visible';
 import { leerElementosDelPanel } from '../inscripciones/panel-solicitudes';
@@ -96,10 +96,10 @@ export async function leerPago(tx: TransaccionAcademia, pagoId: string): Promise
  *
  * - `cobrarEnEfectivo`: una lectura corta previa (sin bloqueos) trae el DNI del alumno y, solo si es un cliente, se calcula el hash argon2 de su
  *   contraseña inicial **antes** de abrir la transacción (criterio 23). La transacción toma `usuarios` (actor) → bloqueo consultivo del DNI →
- *   `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → `clases` → la caja, al final (criterio 19). «Ahora» se lee después de bloquear las
- *   clases (DT-10, criterio 18 b). Las decisiones siguen el orden del contrato: clave de idempotencia (200 o `CLAVE_YA_USADA`), estado de la
+ *   `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → `cupos_por_hora` → la caja, al final (criterio 19). «Ahora» se lee después de bloquear las
+ *   horas (DT-10, criterio 18 b). Las decisiones siguen el orden del contrato: clave de idempotencia (200 o `CLAVE_YA_USADA`), estado de la
  *   solicitud, monto, cupo, DNI del personal y caja. El correo va después de confirmar, sin esperar.
- * - `ajustarMonto`: las mismas filas, sin clases ni caja; así ajuste y cobro se ordenan (criterio 12).
+ * - `ajustarMonto`: las mismas filas, sin horas ni caja; así ajuste y cobro se ordenan (criterio 12).
  */
 @Injectable()
 export class CobrosService {
@@ -181,9 +181,12 @@ export class CobrosService {
       dni: previa.dni,
     });
     if (filas === null) throw noEncontrado();
-    // 3. Las clases de la matrícula, en una sola llamada y antes de decidir (DT-10): quien las tuvo antes ya terminó.
-    await bloquearClasesParaCupo(tx, filas.claseIds);
-    // 4. «Ahora» después de bloquear las clases (criterio 18 b): toda decisión de la transacción usa este instante.
+    // 3. Las horas de la matrícula, en una sola llamada y antes de decidir (DT-10): quien las tuvo antes ya terminó.
+    const cupos = await bloquearHorasParaCupo(
+      tx,
+      filas.horario.map((fila) => fila.horaInicio),
+    );
+    // 4. «Ahora» después de bloquear las horas (criterio 18 b): toda decisión de la transacción usa este instante.
     const ahora = this.reloj.ahora();
     const claveIdempotencia = datos.claveIdempotencia.toLowerCase();
 
@@ -226,9 +229,9 @@ export class CobrosService {
     if (!montosIguales(datos.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
 
     // 8. El cupo (criterio 18): con la reserva vigente el cupo ya es suyo y no se cuenta (a); tras un rechazo (007b) vuelve a pedirlo (c). Con un descuento aplicado,
-    //    el uso también se vuelve a pedir, con el código bloqueado después de las clases y antes de la caja (015, criterios 27 y 30).
+    //    el uso también se vuelve a pedir, con el código bloqueado después de las horas y antes de la caja (015, criterios 27 y 30).
     if (estado === 'PAGO_RECHAZADO') {
-      await exigirCupoDeLaMatricula(tx, filas, ahora);
+      await exigirCupoDeLaMatricula(tx, filas, cupos, ahora);
       await exigirUsoAlVolverAPagar(
         tx,
         { id: filas.matricula.id, alumnoId: filas.alumno.id, descuentoId: filas.matricula.descuentoId },

@@ -17,8 +17,3 @@ export function enSuHorario(sesion: { horaInicio: string; horaFin: string }): Er
 export function claseNoEnCurso(motivo: MotivoClaseNoEnCurso): ErrorNegocio {
   return new ErrorNegocio(409, 'CLASE_NO_EN_CURSO', 'La clase no está en curso.', { motivo });
 }
-
-/** 409: la clase C no tiene cupo hoy (criterio 4, paso i). `detalles.claseIds` tiene la forma de las inscripciones; no dice quiénes ocupan la clase. */
-export function sinCupoEnLaClase(claseId: string): ErrorNegocio {
-  return new ErrorNegocio(409, 'SIN_CUPO', 'La clase no tiene cupo.', { claseIds: [claseId] });
-}

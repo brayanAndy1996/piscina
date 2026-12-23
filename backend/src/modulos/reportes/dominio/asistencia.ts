@@ -1,5 +1,6 @@
 import {
   type AsistenciaPorClase,
+  type AsistenciaPorHora,
   type ClaseDeReporte,
   type MesDeAsistenciaDeAlumno,
   NIVELES,
@@ -60,10 +61,9 @@ function sumar(destino: Cifras, parte: Cifras): void {
   destino.faltas += parte.faltas;
 }
 
-/** Una sesión de una clase (no de un horario sin clase): tiene id, aforo y entrenador. */
+/** Una sesión de una clase (no de un horario sin clase): tiene id y entrenador. */
 type SesionConClase = SesionLeida & {
   readonly claseId: string;
-  readonly aforo: number;
   readonly entrenadorNombres: string;
   readonly entrenadorApellidos: string;
 };
@@ -91,15 +91,58 @@ function enOrdenDeGrilla(a: SesionConClase, b: SesionConClase): number {
   );
 }
 
+/** El día de la semana (1 lunes … 7 domingo) de una fecha `AAAA-MM-DD`, sin zona. */
+function diaDeLaFecha(fecha: string): AsistenciaPorHora['diaSemana'] {
+  const [anio = 0, mes = 0, dia = 0] = fecha.split('-').map(Number);
+  return (new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() || 7) as AsistenciaPorHora['diaSemana'];
+}
+
 /**
- * R4 (criterios 15 y 16): las sesiones tal como llegan (ya ordenadas por fecha, hora de la sesión, nivel e id), una fila por clase con sesiones (en el orden de la grilla) y los totales.
- * El porcentaje de una sesión es `asistentes × 100 ÷ aforo`; el de varias, la suma de asistentes × 100 ÷ la suma de aforos (P3); el promedio, asistentes ÷ sesiones.
- * Una sesión sin clase (038a, criterio 12) sale con `clase.id`, `entrenador`, `aforo` y porcentaje nulos, no entra en `porClase` y no suma aforo: cuenta en las cifras y en el promedio de los totales,
- * pero el porcentaje de los totales compara solo las sesiones que tienen aforo (sus asistentes contra su aforo); con sesiones y ninguna con aforo es `null` (sin sesiones, `"0.0"`).
+ * R4 por día y hora (038b, criterio 36): por cada (día de la semana de la fecha, hora de la sesión) con sesiones, cuántos días distintos hubo, sus asistentes y el porcentaje contra `cupo × días`, con el
+ * cupo de ahora (`null` si está cerrada). Una recuperación de cierre cuenta en su día y hora.
+ */
+export function asistenciaPorHora(
+  sesiones: readonly SesionLeida[],
+  cupos: ReadonlyMap<string, number | null>,
+): AsistenciaPorHora[] {
+  const horas = new Map<
+    string,
+    { diaSemana: AsistenciaPorHora['diaSemana']; horaInicio: string; fechas: Set<string>; asistentes: number }
+  >();
+  for (const sesion of sesiones) {
+    const diaSemana = diaDeLaFecha(sesion.fecha);
+    const llave = `${diaSemana}@${sesion.horaInicio}`;
+    const fila = horas.get(llave) ?? { diaSemana, horaInicio: sesion.horaInicio, fechas: new Set(), asistentes: 0 };
+    horas.set(llave, fila);
+    fila.fechas.add(sesion.fecha);
+    fila.asistentes += sesion.asistentes;
+  }
+  return [...horas.values()]
+    .sort((a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio))
+    .map((fila) => {
+      const cupo = cupos.get(fila.horaInicio) ?? null;
+      return {
+        diaSemana: fila.diaSemana,
+        horaInicio: fila.horaInicio,
+        fechas: fila.fechas.size,
+        cupo,
+        asistentes: fila.asistentes,
+        promedioPorFecha: promedioDeTexto(fila.asistentes, fila.fechas.size),
+        porcentajeOcupacion: cupo === null ? null : porcentajeDeTexto(fila.asistentes, cupo * fila.fechas.size),
+      };
+    });
+}
+
+/**
+ * R4 (criterios 15 y 16; 038b, criterio 36): las sesiones tal como llegan (ya ordenadas por fecha, hora de la sesión, nivel e id), una fila por clase con sesiones (en el orden de la grilla), el bloque por
+ * día y hora y los totales. Las sesiones y `porClase` no llevan cupo ni porcentaje: el cupo es de la hora, de todos los niveles. `cupos` son los de ahora por hora; con `null` (un filtro por clase, nivel o
+ * entrenador, o el alcance `SUS_CLASES`) `porHora` y el porcentaje total son `null`: medirían una parte contra el cupo de todos. El porcentaje total es el de las horas abiertas (sus asistentes sobre
+ * cupo × días) y `null` si no hay ninguna. El promedio, asistentes ÷ sesiones. Una sesión sin clase (038a) sale con `clase.id` y `entrenador` nulos y no entra en `porClase`.
  */
 export function armarAsistenciaGeneral(
   sesiones: readonly SesionLeida[],
-): Pick<RespuestaAsistenciaGeneral, 'sesiones' | 'porClase' | 'totales'> {
+  cupos: ReadonlyMap<string, number | null> | null,
+): Pick<RespuestaAsistenciaGeneral, 'sesiones' | 'porClase' | 'porHora' | 'totales'> {
   const delReporte: SesionDeReporte[] = sesiones.map((sesion) => {
     const conClase = esConClase(sesion) ? sesion : null;
     return {
@@ -110,41 +153,28 @@ export function armarAsistenciaGeneral(
       horaFin: sesion.horaFin,
       entrenador:
         conClase === null ? null : { nombres: conClase.entrenadorNombres, apellidos: conClase.entrenadorApellidos },
-      aforo: conClase === null ? null : conClase.aforo,
       asistentes: sesion.asistentes,
       puntuales: sesion.puntuales,
       tardes: sesion.tardes,
       deOtroHorario: sesion.deOtroHorario,
       recuperando: sesion.recuperando,
       faltas: sesion.faltas,
-      porcentajeOcupacion: conClase === null ? null : porcentajeDeTexto(conClase.asistentes, conClase.aforo),
     };
   });
 
   interface Acumulado {
     muestra: SesionConClase;
     sesiones: number;
-    sumaDeAforos: number;
     cifras: Cifras;
   }
   const porClase = new Map<string, Acumulado>();
   const total = cifrasEnCero();
-  let sumaDeAforosTotal = 0;
-  let asistentesConAforo = 0;
   for (const sesion of sesiones) {
     sumar(total, sesion);
     if (!esConClase(sesion)) continue;
-    sumaDeAforosTotal += sesion.aforo;
-    asistentesConAforo += sesion.asistentes;
-    const acumulado = porClase.get(sesion.claseId) ?? {
-      muestra: sesion,
-      sesiones: 0,
-      sumaDeAforos: 0,
-      cifras: cifrasEnCero(),
-    };
+    const acumulado = porClase.get(sesion.claseId) ?? { muestra: sesion, sesiones: 0, cifras: cifrasEnCero() };
     porClase.set(sesion.claseId, acumulado);
     acumulado.sesiones += 1;
-    acumulado.sumaDeAforos += sesion.aforo;
     sumar(acumulado.cifras, sesion);
   }
 
@@ -153,24 +183,29 @@ export function armarAsistenciaGeneral(
     .map((acumulado) => ({
       clase: claseDe(acumulado.muestra),
       entrenador: { nombres: acumulado.muestra.entrenadorNombres, apellidos: acumulado.muestra.entrenadorApellidos },
-      aforo: acumulado.muestra.aforo,
       sesiones: acumulado.sesiones,
       ...acumulado.cifras,
       promedioPorSesion: promedioDeTexto(acumulado.cifras.asistentes, acumulado.sesiones),
-      porcentajeOcupacion: porcentajeDeTexto(acumulado.cifras.asistentes, acumulado.sumaDeAforos),
     }));
+
+  const porHora = cupos === null ? null : asistenciaPorHora(sesiones, cupos);
+  let lugares = 0;
+  let asistentesEnAbiertas = 0;
+  for (const hora of porHora ?? []) {
+    if (hora.cupo === null) continue;
+    lugares += hora.cupo * hora.fechas;
+    asistentesEnAbiertas += hora.asistentes;
+  }
 
   return {
     sesiones: delReporte,
     porClase: filas,
+    porHora,
     totales: {
       sesiones: sesiones.length,
       ...total,
       promedioPorSesion: promedioDeTexto(total.asistentes, sesiones.length),
-      porcentajeOcupacion:
-        sesiones.length > 0 && sumaDeAforosTotal === 0
-          ? null
-          : porcentajeDeTexto(asistentesConAforo, sumaDeAforosTotal),
+      porcentajeOcupacion: lugares === 0 ? null : porcentajeDeTexto(asistentesEnAbiertas, lugares),
     },
   };
 }

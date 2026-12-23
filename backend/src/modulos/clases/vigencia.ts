@@ -4,11 +4,11 @@ import { primerDiaDelMes } from '../mensualidades/dominio/ventana';
 import { type MesDeVigencia, type VigenciaEnFechas, vigenciaCubreElMes } from './dominio/vigencia';
 
 /**
- * Vigencia de las clases en SQL (spec 031a, DT-3 y DT-6 del plan). Sin Nest, como `bloquearClasesParaCupo`.
+ * Vigencia de las clases en SQL (spec 031a, DT-3 y DT-6 del plan). Sin Nest, como `bloquearClase`.
  *
  * - `claseVigenteEnMesSql(alias, mes)` es la misma regla que `claseVigenteEnMes` (`dominio/vigencia.ts`) escrita como condición de una consulta:
  *   `c.activo AND (c.vigencia_inicio IS NULL OR c.vigencia_inicio <= $dia1) AND (c.vigencia_fin IS NULL OR c.vigencia_fin >= $dia1)`.
- * - `leerVigenciaDeClases(tx, ids)` lee la vigencia de las clases que la transacción ya bloqueó con `bloquearClasesParaCupo` (que no cambia su
+ * - `leerVigenciaDeClases(tx, ids)` lee la vigencia de las clases que la transacción ya bloqueó con `bloquearClase` (que no cambia su
  *   resultado, DT-3). Es un `SELECT` sin bloqueo: con la fila bloqueada, la vigencia no cambia mientras se decide.
  */
 
@@ -41,7 +41,7 @@ interface FilaDeVigencia {
 
 /**
  * La vigencia (en fechas `AAAA-MM-DD`) de las clases de `tx.academiaId` que estén en `claseIds`, por id. Los ids de otra academia, que no existen o que no
- * son UUID no devuelven nada; sin ids válidos no ejecuta ninguna sentencia. Quien llama ya bloqueó las clases con `bloquearClasesParaCupo`.
+ * son UUID no devuelven nada; sin ids válidos no ejecuta ninguna sentencia. Quien llama ya bloqueó la clase con `bloquearClase`.
  */
 export async function leerVigenciaDeClases(
   tx: TransaccionAcademia,
@@ -80,7 +80,7 @@ export async function clasesFueraDeVigencia(
 /**
  * Las mismas clases, con `activo: false` las que no se dictan en el mes (031a, DT-3 y DT-7): así `validarSeleccion` (inscripción, renovación, cambio de
  * horario) responde el mismo `SELECCION_NO_VALIDA` que con una clase inactiva, sin cambiar la función pura ni distinguir los casos. Lee la vigencia de las
- * clases ya bloqueadas con `bloquearClasesParaCupo`; no cambia el orden ni las demás claves.
+ * clases ya bloqueadas con `bloquearClase`; no cambia el orden ni las demás claves.
  */
 export async function marcarClasesNoVigentes<T extends { id: string; activo: boolean }>(
   tx: TransaccionAcademia,

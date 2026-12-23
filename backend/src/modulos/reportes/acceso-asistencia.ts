@@ -10,6 +10,7 @@ import {
   consultaOpcionesDeAsistenciaSchema,
   errorDelRangoConFuturo,
   type FiltrosDeAsistenciaGeneral,
+  type FiltrosDeOcupacion,
   type FiltrosDeClasesParticulares,
   type FiltrosDeExcepciones,
   type FiltrosDeMensualidades,
@@ -94,10 +95,10 @@ export interface ConsultaResueltaDeClasesParticulares extends ConsultaBase {
   readonly filtros: FiltrosDeClasesParticulares;
 }
 
-/** R11: siempre el mes de hoy (`desde` = `hasta` = M) y los filtros de la clase. */
+/** R11: siempre el mes de hoy (`desde` = `hasta` = M) y los filtros de día y hora (038b). */
 export interface ConsultaResueltaDeOcupacionDeAforo extends ConsultaBase {
   readonly reporte: 'OCUPACION_AFORO';
-  readonly filtros: FiltrosDeAsistenciaGeneral;
+  readonly filtros: FiltrosDeOcupacion;
 }
 
 /** R13: el rango de días hasta hoy y el tipo opcional. */
@@ -226,12 +227,7 @@ export function resolverConsultaDeAsistencia(
       usuarioId,
       desde: mes,
       hasta: mes,
-      filtros: sinAusentes({
-        claseId: enMinusculas(consulta.claseId),
-        nivel: consulta.nivel,
-        horaInicio: consulta.horaInicio,
-        entrenadorId: enMinusculas(consulta.entrenadorId),
-      }),
+      filtros: sinAusentes({ diaSemana: consulta.diaSemana, horaInicio: consulta.horaInicio }),
     };
   }
   if (reporte === 'EXCEPCIONES') {

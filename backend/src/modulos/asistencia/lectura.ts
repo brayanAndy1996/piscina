@@ -436,7 +436,7 @@ export async function leerClasesDeLaMatricula(
 
 /**
  * Las clases de la matrícula con `FOR KEY SHARE` (spec 009b, criterio 37, DT-22): el mismo modo que toma la llave foránea del `INSERT` en `asistencias`, pero
- * antes de leer «ahora». Si un cobro, una cancelación o una inscripción tiene la clase con `FOR UPDATE` (`bloquearClasesParaCupo`), el marcado espera aquí y
+ * antes de leer «ahora». Si la agenda, el otro horario o un `PATCH` tienen la clase con `FOR UPDATE` (`bloquearClase`), el marcado espera aquí y
  * lee la hora después de la espera; no espera a otros marcados ni a una edición de la clase que no cambie su llave. Todas las clases de la matrícula, en una
  * sola sentencia ordenada por `clases.id`, y no solo la del día (el día definitivo sale de «ahora», DT-18). Desde la 018b, también las clases de las agendadas del día (en la misma sentencia).
  */

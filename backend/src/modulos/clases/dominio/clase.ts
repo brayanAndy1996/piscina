@@ -5,12 +5,10 @@ import { type ActualizarClase, type DiaSemana, type NivelNatacion, NIVELES } fro
 /** Los campos de una clase que el `PATCH` puede cambiar (DR-4 de 004), en el orden en que se auditan. */
 export interface DatosEditablesDeClase {
   entrenadorId: string;
-  aforo: number;
   activo: boolean;
 }
 export const CAMPOS_EDITABLES_DE_CLASE = [
   'entrenadorId',
-  'aforo',
   'activo',
 ] as const satisfies readonly (keyof DatosEditablesDeClase)[];
 export type CampoEditableDeClase = (typeof CAMPOS_EDITABLES_DE_CLASE)[number];
@@ -32,7 +30,6 @@ export function cambiosPedidosClase(guardado: DatosEditablesDeClase, pedido: Act
   const entrenadorPedido = pedido.entrenadorId?.toLowerCase();
   const resultante: DatosEditablesDeClase = {
     entrenadorId: entrenadorPedido ?? guardado.entrenadorId,
-    aforo: pedido.aforo ?? guardado.aforo,
     activo: pedido.activo ?? guardado.activo,
   };
   const campos: CampoEditableDeClase[] = [];

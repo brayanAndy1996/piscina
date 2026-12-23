@@ -24,7 +24,6 @@ const clase = (sobre: Partial<EntradaDeAgendar<never>['clase']> = {}): EntradaDe
   horaInicio: '19:00',
   horaFin: '20:00',
   activo: true,
-  aforo: 20,
   ...sobre,
 });
 
@@ -48,23 +47,24 @@ const entrada = (sobre: Partial<EntradaDeAgendar<ReturnType<typeof cierreDe>>> =
     nivelDelAlumno: 'BASICO',
     cierres: [],
     sesionDelDia: null,
-    ocupacion: { matriculas: 0, agendadas: 0, reservas: 0, esMesSiguiente: false },
+    cupo: 20,
+    ocupacion: { matriculas: 0, extras: 0, reservas: 0, esMesSiguiente: false },
     ...sobre,
   }) satisfies EntradaDeAgendar<ReturnType<typeof cierreDe>>;
 
 describe('el cupo de una clase un día (criterio 21)', () => {
-  it('aforo menos matrículas del mes y menos agendadas del día', () => {
-    expect(cupoDelDia(20, { matriculas: 19, agendadas: 0, reservas: 0, esMesSiguiente: false })).toBe(1);
-    expect(cupoDelDia(20, { matriculas: 19, agendadas: 1, reservas: 0, esMesSiguiente: false })).toBe(0);
+  it('cupo menos matrículas del mes y menos extras del día', () => {
+    expect(cupoDelDia(20, { matriculas: 19, extras: 0, reservas: 0, esMesSiguiente: false })).toBe(1);
+    expect(cupoDelDia(20, { matriculas: 19, extras: 1, reservas: 0, esMesSiguiente: false })).toBe(0);
   });
 
   it('las reservas de prioridad solo restan en el mes siguiente', () => {
-    expect(cupoDelDia(20, { matriculas: 10, agendadas: 0, reservas: 4, esMesSiguiente: false })).toBe(10);
-    expect(cupoDelDia(20, { matriculas: 10, agendadas: 0, reservas: 4, esMesSiguiente: true })).toBe(6);
+    expect(cupoDelDia(20, { matriculas: 10, extras: 0, reservas: 4, esMesSiguiente: false })).toBe(10);
+    expect(cupoDelDia(20, { matriculas: 10, extras: 0, reservas: 4, esMesSiguiente: true })).toBe(6);
   });
 
-  it('lo que se muestra nunca es negativo, aunque se haya bajado el aforo', () => {
-    const ocupacion = { matriculas: 22, agendadas: 0, reservas: 0, esMesSiguiente: false };
+  it('lo que se muestra nunca es negativo, aunque se haya bajado el cupo', () => {
+    const ocupacion = { matriculas: 22, extras: 0, reservas: 0, esMesSiguiente: false };
     expect(cupoDelDia(20, ocupacion)).toBe(-2);
     expect(cuposRestantesDelDia(20, ocupacion)).toBe(0);
   });
@@ -140,7 +140,7 @@ describe('la decisión de agendar (criterio 25)', () => {
   });
 
   it('el orden: habilitación, horario, nivel, cierre, sesión del día y cupo', () => {
-    const llena = { matriculas: 20, agendadas: 0, reservas: 0, esMesSiguiente: false };
+    const llena = { matriculas: 20, extras: 0, reservas: 0, esMesSiguiente: false };
     const sesion = { tipo: 'NORMAL', horaInicio: '18:00', horaFin: '19:00' } as const;
     const cierre = cierreDe('19:00', '20:00');
     const todo = entrada({

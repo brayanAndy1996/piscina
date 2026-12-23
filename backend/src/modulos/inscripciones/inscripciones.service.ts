@@ -1,15 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type Bloque,
-  type ClasePublica,
   type ConfiguracionAcademia,
   type Cotizacion,
   type CotizarInscripcion,
   type DescuentoAplicado,
-  type DiaSemana,
+  DIAS_SEMANA,
   esMenorDeEdad,
   type EnviarInscripcion,
+  type HoraConCupo,
+  type HorarioElegido,
   type MesesInscripcion,
+  type NivelNatacion,
   type PlanPublico,
   type RespuestaCotizacion,
   type RespuestaFormularioInscripcion,
@@ -36,13 +38,14 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService, ipParaAuditoria } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
+import { bloquearHorasParaCupo, leerHorasAbiertas } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { cotizarDescuento, type DescuentoLeido, exigirDescuento } from '../descuentos/aplicacion';
 import {
   type ClaseElegida,
+  claveDeDiaYHora,
   cuposParaInscripcionNueva,
-  insertarHorarioDeClases,
+  insertarHorario,
   LLAVE_DEL_PLAN,
   vencimientoDeReservaDelMes,
 } from '../matriculas';
@@ -64,7 +67,7 @@ import { estadoDelPlan, compararPlanes } from '../planes/dominio/plan';
 import { cotizarInscripcion } from './dominio/cotizacion';
 import { hashDeToken, nuevoCodigo, nuevoToken } from './dominio/codigos';
 import { destinatariosDelEnlace } from './dominio/destinatarios';
-import { planAplicaAlNivel, validarSeleccion } from './dominio/seleccion';
+import { planAplicaAlNivel, validarHorario } from './dominio/seleccion';
 import {
   dniYaRegistrado,
   limiteDeReservasPendientes,
@@ -73,13 +76,13 @@ import {
   planNoDisponible,
   seleccionNoValida,
   sinClasesEnElMes,
-  sinCupo,
   solicitudInvalida,
   solicitudYaRegistrada,
   textosActualizados,
 } from './errores';
-import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes, type PlanLeido } from './lectura';
-import { ordenDeClases } from '../clases/dominio/clase';
+import { leerPlan, leerPlanes, type PlanLeido } from './lectura';
+import { sinCupoEnHoras } from '../../comun/errores';
+import { horarioOrdenado } from '../mensualidades/dominio/horario';
 
 /** Cuántas solicitudes sin pagar puede tener a la vez una misma conexión (criterio 59) en una academia (DR-8 de 005). */
 export const LIMITE_RESERVAS_POR_CONEXION = 5;
@@ -126,8 +129,8 @@ interface ClienteExistente {
  *
  * - Formulario y cotización: lecturas informativas, sin bloquear ni escribir; el cupo se decide al enviar (D3).
  * - Envío: una sola transacción con este orden de bloqueos (arquitectura, "Orden de bloqueos con alumnos y solicitudes"): bloqueos
- *   consultivos de la IP y del DNI, filas del cliente (`alumnos`, `solicitudes_inscripcion`, `matriculas`), clases
- *   (`bloquearClasesParaCupo`, una sola llamada) y las escrituras. Los 409 se deciden en el orden del contrato. El correo se envía
+ *   consultivos de la IP y del DNI, filas del cliente (`alumnos`, `solicitudes_inscripcion`, `matriculas`), horas
+ *   (`bloquearHorasParaCupo`, una sola llamada) y las escrituras. Los 409 se deciden en el orden del contrato. El correo se envía
  *   después de confirmar y nunca hace fallar la respuesta.
  */
 @Injectable()
@@ -183,8 +186,8 @@ export class InscripcionesService {
   // -------------------------------------------------------------------------------------------------------------------------------
 
   /**
-   * Los datos del formulario. Sin `mes` o con M, lo de la 005. Con el mes siguiente abierto (ventana o apertura anticipada), los planes vigentes el día 1 y las clases con el cupo libre
-   * para una inscripción nueva en M+1 (con las reservas de prioridad, D-06). Un `mes` que no es de inscripción: `planes` y `clases` vacíos (DT-5).
+   * Los datos del formulario. Sin `mes` o con M, lo de la 005. Con el mes siguiente abierto (ventana o apertura anticipada), los planes vigentes el día 1 y cada día y hora abierta con el cupo libre
+   * para una inscripción nueva en M+1 (con las reservas de prioridad, D-06; también con 0, criterio 24). Un `mes` que no es de inscripción: `planes` y `horas` vacíos (DT-5).
    */
   async leerFormulario(academia: AcademiaResuelta, mesPedido?: string): Promise<RespuestaFormularioInscripcion> {
     const ahora = this.reloj.ahora();
@@ -203,24 +206,20 @@ export class InscripcionesService {
             .filter((plan) => estadoDelPlan(plan, fechaDePlan) === 'VIGENTE')
             .sort((a, b) => compararPlanes(a, b, COMPARADOR))
         : [];
-      // Las clases vigentes en el mes elegido (031a, criterio 6): activas y dentro de su vigencia.
-      const clasesVigentes = permitido
-        ? (await leerClasesVigentes(tx, mesDeTexto(mesElegido))).sort(ordenDeClases)
-        : [];
-      const cupos = await cuposParaInscripcionNueva(tx, clasesVigentes, mesDeTexto(mesElegido), ahora);
-      const clasesConCupo: ClasePublica[] = [];
-      for (const clase of clasesVigentes) {
-        const cuposRestantes = Math.max(0, cupos.get(clase.id) ?? 0);
-        if (cuposRestantes <= 0) continue;
-        clasesConCupo.push({
-          id: clase.id,
-          nivel: clase.nivel,
-          diaSemana: clase.diaSemana,
-          horaInicio: clase.horaInicio,
-          horaFin: clase.horaFin,
-          cuposRestantes,
-        });
-      }
+      // Cada día y hora abierta, sin clases ni entrenadores (038b, criterio 24).
+      const abiertas = permitido ? await leerHorasAbiertas(tx) : new Map<string, number>();
+      const todas = DIAS_SEMANA.flatMap((diaSemana) =>
+        [...abiertas.keys()].map((horaInicio) => ({ diaSemana, horaInicio: horaInicio as Bloque })),
+      );
+      const libres = await cuposParaInscripcionNueva(
+        tx,
+        { horario: todas, meses: [mesDeTexto(mesElegido)], cupos: abiertas },
+        ahora,
+      );
+      const horas: HoraConCupo[] = todas.map((fila) => ({
+        ...fila,
+        cuposRestantes: Math.max(0, libres.get(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)) ?? 0),
+      }));
       const planesPublicos: PlanPublico[] = planes.map((plan) => ({
         id: plan.id,
         nombre: plan.nombre,
@@ -237,7 +236,7 @@ export class InscripcionesService {
         mes: mesElegido,
         hoy,
         planes: planesPublicos,
-        clases: clasesConCupo,
+        horas,
         consentimientos: {
           version: VERSION_CONSENTIMIENTOS,
           textos: textosConsentimiento(academia.nombre, { menor: false }),
@@ -252,8 +251,8 @@ export class InscripcionesService {
   // -------------------------------------------------------------------------------------------------------------------------------
 
   /**
-   * Las mismas validaciones de plan y de clases que el envío (criterio 15) y el mismo cálculo; no escribe, no bloquea y no exige cupo (el
-   * cupo se comprueba al enviar).
+   * Las mismas validaciones de plan y de horario que el envío (criterio 15) y el mismo cálculo; no escribe, no bloquea y no exige cupo (el
+   * cupo se comprueba al enviar). No exige una sola hora (038b, criterio 25).
    */
   async cotizar(academia: AcademiaResuelta, datos: CotizarInscripcion): Promise<RespuestaCotizacion> {
     const ahora = this.reloj.ahora();
@@ -266,10 +265,9 @@ export class InscripcionesService {
       const fechaDePlan = fechaDelPlan(mesElegido, mesActual, hoy);
       const plan = await leerPlan(tx, datos.planId);
       if (!plan || !planDisponible(plan, datos.nivel, fechaDePlan)) throw planNoDisponible();
-      const clases = await leerClasesPorIds(tx, datos.claseIds, mesDeTexto(mesElegido));
-      const errores = validarSeleccion(plan, datos.nivel, clases, datos.claseIds, 'claseIds');
+      const errores = validarHorario(plan, datos.horario, 'horario');
       if (errores.length > 0) throw seleccionNoValida(errores);
-      const cotizacion = cotizarDelMes(plan, clasesElegidas(clases, datos.claseIds), mesElegido, mesActual, ahora);
+      const cotizacion = cotizarDelMes(plan, datos.horario, mesElegido, mesActual, ahora);
       if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
       if (datos.codigoDescuento === undefined) return { cotizacion };
       // El código (015, criterio 18): después de las comprobaciones de la 005 y la 010d, sin bloquear ni escribir y sin `LIMITE_DEL_ALUMNO` (no se conoce al alumno).
@@ -383,7 +381,7 @@ export class InscripcionesService {
       );
     }
     const dni = datos.alumno.dni;
-    const claseIds = datos.inscripcion.claseIds.map((id) => id.toLowerCase());
+    const horario: HorarioElegido = datos.inscripcion.horario;
     const planId = datos.inscripcion.planId.toLowerCase();
     const mesActual = mesEnCurso(ahora);
 
@@ -434,26 +432,24 @@ export class InscripcionesService {
       throw limiteDeReservasPendientes();
     }
 
-    // 7. Las clases, bloqueadas con UNA sola llamada y antes de contar la ocupación o escribir (regla "Cupo de una clase" de 004).
-    //    La vigencia se lee de las filas ya bloqueadas (031a, criterio 6, DT-3): una clase que no se dicta en el mes elegido es una clase no disponible (DT-7).
-    const bloqueadas = await marcarClasesNoVigentes(
+    // 7. Las horas, bloqueadas con UNA sola llamada y antes de contar la ocupación o escribir (038b, criterio 20; "Cupo de una hora").
+    const cupos = await bloquearHorasParaCupo(
       tx,
-      await bloquearClasesParaCupo(tx, claseIds),
-      mesDeTexto(mesElegido),
+      horario.map((fila) => fila.horaInicio),
     );
-    const errores = validarSeleccion(plan, datos.alumno.nivel, bloqueadas, claseIds, 'inscripcion.claseIds');
+    //    El formulario público sin sesión de recepción pide una sola hora para todos los días (criterio 25).
+    const errores = validarHorario(plan, horario, 'inscripcion.horario', { unaSolaHora: actor === null });
     if (errores.length > 0) throw seleccionNoValida(errores);
-    const elegidas = clasesElegidas(bloqueadas, claseIds);
-    const cotizacion = cotizarDelMes(plan, elegidas, mesElegido, mesActual, ahora);
+    const cotizacion = cotizarDelMes(plan, horario, mesElegido, mesActual, ahora);
     if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
 
-    // 8. Cupo: ninguna clase puede pasar de su aforo. Se cuenta con las clases ya bloqueadas, así que dos envíos por el último cupo
+    // 8. Cupo: ningún día y hora puede pasar de su cupo. Se cuenta con las horas ya bloqueadas, así que dos envíos por el último cupo
     //    se ordenan y exactamente uno entra. Una inscripción nueva en M+1 no toma un lugar apartado para un titular (010d, DT-8, D-06).
-    const cupos = await cuposParaInscripcionNueva(tx, bloqueadas, mesDeTexto(mesElegido), ahora);
-    const llenas = bloqueadas.filter((clase) => (cupos.get(clase.id) ?? 0) < 1).map((clase) => clase.id);
-    if (llenas.length > 0) throw sinCupo(claseIds.filter((id) => llenas.includes(id)));
+    const libres = await cuposParaInscripcionNueva(tx, { horario, meses: [mesDeTexto(mesElegido)], cupos }, ahora);
+    const llenas = horario.filter((fila) => (libres.get(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)) ?? 0) < 1);
+    if (llenas.length > 0) throw sinCupoEnHoras(llenas);
 
-    // 9. El código de descuento (015, criterio 19), si lo hay: con las clases ya bloqueadas, el código se bloquea (`FOR UPDATE`), se valida con «ahora», el plan y el
+    // 9. El código de descuento (015, criterio 19), si lo hay: con las horas ya bloqueadas, el código se bloquea (`FOR UPDATE`), se valida con «ahora», el plan y el
     //    alumno (sus usos, si ya existe por su DNI) y se cuentan los usos con el código bloqueado. Va después de `SIN_CUPO` y antes de `MONTO_CAMBIO`; antes de la caja.
     const codigoDescuento = datos.inscripcion.codigoDescuento;
     const descuento =
@@ -489,7 +485,8 @@ export class InscripcionesService {
       planId,
       plan,
       cotizacion,
-      claseIds,
+      horario,
+      nivel: datos.alumno.nivel,
       reservaVenceEn,
       ahora,
       descuento,
@@ -505,7 +502,7 @@ export class InscripcionesService {
       datosDespues: {
         codigo,
         planId,
-        claseIds,
+        horario: horarioOrdenado(horario),
         mes: cotizacion.mes,
         clasesTotales: cotizacion.clasesTotales,
         montoCalculado: cotizacion.monto,
@@ -745,7 +742,8 @@ export class InscripcionesService {
       planId: string;
       plan: PlanLeido;
       cotizacion: Cotizacion;
-      claseIds: readonly string[];
+      horario: HorarioElegido;
+      nivel: NivelNatacion;
       reservaVenceEn: Date;
       ahora: Date;
       /** El descuento aplicado (015, criterio 2): se escribe con la matrícula, las tres columnas a la vez. */
@@ -768,7 +766,7 @@ export class InscripcionesService {
       RETURNING id::text AS id`;
     const matricula = filas[0];
     if (!matricula) throw new Error('La inserción de la matrícula no devolvió ninguna fila.');
-    await insertarHorarioDeClases(tx, matricula.id, datos.claseIds);
+    await insertarHorario(tx, matricula.id, datos.horario, datos.nivel);
   }
 
   /**
@@ -937,19 +935,4 @@ function cotizarDelMes(
   ahora: Date,
 ): Cotizacion {
   return mes === mesActual ? cotizarInscripcion(plan, clases, ahora) : cotizarRenovacion(plan, clases, mes, ahora);
-}
-
-/** Las clases elegidas en el orden pedido, con lo que necesita el conteo de clases restantes. Las que no vienen en `clases` se omiten. */
-function clasesElegidas(
-  clases: readonly { id: string; diaSemana: number; horaInicio: string }[],
-  claseIds: readonly string[],
-): ClaseElegida[] {
-  const porId = new Map(clases.map((clase) => [clase.id.toLowerCase(), clase]));
-  const resultado: ClaseElegida[] = [];
-  for (const id of claseIds) {
-    const clase = porId.get(id.toLowerCase());
-    // Las clases ya pasaron por la validación: el día es de 1 a 6 y la hora, un bloque.
-    if (clase) resultado.push({ diaSemana: clase.diaSemana as DiaSemana, horaInicio: clase.horaInicio as Bloque });
-  }
-  return resultado;
 }

@@ -17,24 +17,17 @@ import {
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { actorDeSesion } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { ordenDeClases } from '../clases/dominio/clase';
+import { leerHorasAbiertas } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { cotizarDescuento } from '../descuentos/aplicacion';
-import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
-import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes } from '../inscripciones/lectura';
+import { planAplicaAlNivel, validarHorario } from '../inscripciones/dominio/seleccion';
+import { leerPlan, leerPlanes } from '../inscripciones/lectura';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
-import {
-  type ClaseElegida,
-  contarOcupacion,
-  contarReservasDePrioridad,
-  leerHorarioDeLaMatricula,
-  LLAVE_DEL_PLAN,
-} from '../matriculas';
+import { leerHorarioDeLaMatricula, LLAVE_DEL_PLAN } from '../matriculas';
 import { descuentoAplicadoDe } from '../pagos';
 import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { cotizarRenovacion } from './dominio/cotizacion';
-import { cuposParaMostrar } from './dominio/cupo';
 import {
   inicioInscripcionMesSiguiente,
   mesDeTexto,
@@ -52,14 +45,9 @@ import {
   seleccionNoValida,
   sinClasesEnElMes,
 } from './errores';
-import {
-  aClaseDeMensualidad,
-  clasesDeLaTitularidad,
-  leerAlumno,
-  leerMatriculasDelAlumno,
-  registraElMes,
-} from './lectura';
-import { conFilasSinClase } from './cambio-de-clases';
+import { aClaseDeMensualidad, leerAlumno, leerMatriculasDelAlumno, registraElMes } from './lectura';
+import { aHoraDeLaOferta, horarioDelPlan, unirHorarios } from './cambio-de-clases';
+import { cuposDelHorario } from './cupo-del-horario';
 import { registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
 
 /** El orden del español para ordenar los planes por nombre. */
@@ -155,23 +143,25 @@ export class RenovacionService {
         },
         mensualidadActual,
       };
-      if (!permitidos.includes(mes)) return { ...base, planes: [], clases: [] };
+      if (!permitidos.includes(mes)) return { ...base, planes: [], horas: [] };
 
       const esMesSiguiente = mes !== enCurso;
       const fechaInicio = esMesSiguiente ? primerDiaDelMes(mesDeTexto(mes)) : hoy;
       const planes = (await leerPlanes(tx))
         .filter((plan) => estadoDelPlan(plan, fechaInicio) === 'VIGENTE' && planAplicaAlNivel(plan, alumno.nivel))
         .sort((a, b) => compararPlanes(a, b, COMPARADOR));
-      // Las clases vigentes en el mes de la renovación (031a, criterio 7).
-      const clases = (await leerClasesVigentes(tx, mesDeTexto(mes)))
-        .filter((clase) => clase.nivel === alumno.nivel)
-        .sort(ordenDeClases);
-      const ids = clases.map((clase) => clase.id);
-      const ocupacion = await contarOcupacion(tx, ids, mesDeTexto(mes), ahora);
-      const reservas = esMesSiguiente
-        ? await contarReservasDePrioridad(tx, ids, ventana.mes, ahora)
-        : new Map<string, number>();
-      const titulares = new Set(esMesSiguiente ? await clasesDeLaTitularidad(tx, alumno.id, ventana.mes) : []);
+      // Las horas abiertas en los días y franjas de algún plan de la oferta (038b, criterio 27).
+      const abiertas = await leerHorasAbiertas(tx);
+      const horario = unirHorarios(planes.map((plan) => horarioDelPlan(plan, abiertas)));
+      const cupos = await cuposDelHorario(tx, {
+        alumnoId: alumno.id,
+        mesDeLaMatricula: mesDeTexto(mes),
+        mesEnCurso: ventana.mes,
+        ahora,
+        horario,
+        cupos: abiertas,
+        propias: new Set(),
+      });
       return {
         ...base,
         planes: planes.map((plan) => ({
@@ -185,25 +175,7 @@ export class RenovacionService {
           franjasPermitidas: plan.franjasPermitidas,
           nivelesAplicables: plan.nivelesAplicables,
         })),
-        // Con las filas sin clase del horario actual (038a, criterio 12), para que la web no las pierda.
-        clases: conFilasSinClase(
-          clases.map((clase) => ({
-            id: clase.id,
-            nivel: clase.nivel,
-            diaSemana: clase.diaSemana,
-            horaInicio: clase.horaInicio,
-            horaFin: clase.horaFin,
-            cuposRestantes: cuposParaMostrar({
-              aforo: clase.aforo,
-              ocupacion: ocupacion.get(clase.id) ?? 0,
-              reservas: reservas.get(clase.id) ?? 0,
-              esTitular: titulares.has(clase.id),
-              esMesSiguiente,
-            }),
-            conPrioridad: titulares.has(clase.id),
-          })),
-          horarioActual,
-        ),
+        horas: horario.map((fila) => aHoraDeLaOferta(fila, cupos)),
       };
     });
   }
@@ -240,15 +212,9 @@ export class RenovacionService {
       if (!plan || estadoDelPlan(plan, fechaInicio) !== 'VIGENTE' || !planAplicaAlNivel(plan, alumno.nivel)) {
         throw planNoDisponible();
       }
-      const clases = await leerClasesPorIds(tx, datos.claseIds, mesDeTexto(datos.mes));
-      const errores = validarSeleccion(plan, alumno.nivel, clases, datos.claseIds, 'claseIds');
+      const errores = validarHorario(plan, datos.horario, 'horario');
       if (errores.length > 0) throw seleccionNoValida(errores);
-      const porId = new Map(clases.map((clase) => [clase.id, clase]));
-      const elegidas: ClaseElegida[] = datos.claseIds.flatMap((id) => {
-        const clase = porId.get(id.toLowerCase());
-        return clase ? [{ diaSemana: clase.diaSemana, horaInicio: clase.horaInicio }] : [];
-      });
-      const cotizacion = cotizarRenovacion(plan, elegidas, datos.mes, ahora);
+      const cotizacion = cotizarRenovacion(plan, datos.horario, datos.mes, ahora);
       if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
       if (datos.codigoDescuento === undefined) return { cotizacion };
       // El código (015, criterio 24): sin bloquear ni escribir, y con `LIMITE_DEL_ALUMNO` porque aquí se conoce al alumno.
@@ -318,7 +284,7 @@ export class RenovacionService {
         alumnoIdPedido,
         mes: datos.mes,
         planId: datos.planId,
-        claseIds: datos.claseIds,
+        horario: datos.horario,
         via: { tipo: 'EFECTIVO', claveIdempotencia: datos.claveIdempotencia, montoMostrado: datos.montoMostrado },
         ...(datos.codigoDescuento === undefined ? {} : { codigoDescuento: datos.codigoDescuento }),
       },

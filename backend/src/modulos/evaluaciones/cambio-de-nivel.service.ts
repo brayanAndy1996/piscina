@@ -51,7 +51,7 @@ interface Bloqueadas {
  * «ahora» → las comprobaciones → las escrituras. Quien llega segundo a una carrera espera al primero, lee el estado confirmado y responde 409 `SOLICITUD_YA_RESUELTA`.
  *
  * Aprobar solo cambia `alumnos.nivel` y la recomendación (y audita `NIVEL_CAMBIADO`): no toca matrículas, `matricula_horarios`, clases, cupos, asistencias, pagos ni la caja, y no
- * llama a `bloquearClasesParaCupo` (DR-7, DT-20); recepción mueve las clases con «Cambiar horario» de la 010c.
+ * llama a `bloquearHorasParaCupo` (DR-7, DT-20); recepción mueve las clases con «Cambiar horario» de la 010c.
  */
 @Injectable()
 export class CambioDeNivelService {

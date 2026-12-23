@@ -19,7 +19,7 @@ import { hashearClave } from '../../infraestructura/seguridad';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { bloquearClasesParaCupo } from '../clases';
+import { bloquearHorasParaCupo } from '../clases';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import {
   type AcademiaDelAviso,
@@ -99,7 +99,7 @@ type PagoBloqueadoConSusFilas =
  *   hash argon2 de su contraseña inicial **antes** de abrir la transacción (criterio 23). La transacción toma `usuarios` (actor) → consultivo del
  *   DNI → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → la caja, al final (criterio 19): no mueve cupo, así que no bloquea las
  *   clases. Orden de las decisiones: 404 → 200 si ya está `CONFIRMADO` → `PAGO_YA_RECHAZADO` → `DNI_DEL_PERSONAL` → la caja.
- * - `rechazar`: las mismas filas y, como libera el cupo de la matrícula, las clases antes de escribir (`bloquearClasesParaCupo`); no toca la caja.
+ * - `rechazar`: las mismas filas y, como libera el cupo de la matrícula, las horas antes de escribir (`bloquearHorasParaCupo`); no toca la caja.
  *
  * Los correos van después de confirmar, sin esperar (D-19). Un reintento (200) no escribe, no audita y no envía nada.
  */
@@ -248,6 +248,14 @@ export class VerificacionService {
       if (decision === 'RECHAZADO_ANTES') throw pagoYaRechazado();
       if (decision === 'YA_CONFIRMADO') return { respuesta: await this.respuestaDelPago(tx, pago.id), aviso: null };
 
+      // Las horas de la matrícula (038b, criterio 20): al confirmarse, la matrícula de este mes aparta su lugar para el siguiente (D-06), así que se ordena con quien cuenta esas horas.
+      if (bloqueadas.tipo === 'MATRICULA') {
+        await bloquearHorasParaCupo(
+          tx,
+          bloqueadas.filas.horario.map((fila) => fila.horaInicio),
+        );
+      }
+
       // 3. «Ahora» después de bloquear las filas: toda decisión de la transacción usa este instante (DT-10).
       const ahora = this.reloj.ahora();
       // El pago de una clase particular (016, criterio 22): la confirmación deja la clase `PAGADA`, aunque su fecha ya haya pasado o se haya reprogramado; sin cuenta que crear y
@@ -333,9 +341,14 @@ export class VerificacionService {
       if (decision === 'YA_RECHAZADO') return { respuesta: await this.respuestaDelPago(tx, pago.id), aviso: null };
 
       // El pago de una clase particular no libera cupo ni toca matrículas: no hay cupo que liberar (016, criterio 22). La clase sigue `AUTORIZADA` y vuelve a «por cobrar».
-      // Las clases de la matrícula, en una sola llamada y antes de escribir: el rechazo libera su cupo (RN-28, criterio 50). Quien las tuvo
+      // Las horas de la matrícula, en una sola llamada y antes de escribir: el rechazo libera su cupo (RN-28, criterio 50). Quien las tuvo
       // antes (un envío o un cobro por el último cupo) ya terminó.
-      if (bloqueadas.tipo === 'MATRICULA') await bloquearClasesParaCupo(tx, bloqueadas.filas.claseIds);
+      if (bloqueadas.tipo === 'MATRICULA') {
+        await bloquearHorasParaCupo(
+          tx,
+          bloqueadas.filas.horario.map((fila) => fila.horaInicio),
+        );
+      }
       const ahora = this.reloj.ahora();
       await tx.cliente.$executeRaw`
         UPDATE pagos

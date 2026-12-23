@@ -13,8 +13,8 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { bloquearClasesParaCupo } from '../clases';
-import { leerClaseIdsParaElCupo } from '../matriculas';
+import { bloquearHorasParaCupo } from '../clases';
+import { leerDiasYHorasDeMatriculas } from '../matriculas';
 import { noEncontrado, solicitudConPagoPendiente, solicitudNoCancelable } from './errores';
 import { estadoVisible } from './estado-visible';
 import { leerElementosDelPanel } from './panel-solicitudes';
@@ -41,7 +41,7 @@ interface FilaBloqueadaDelPago {
  *
  * - `listar`: lectura sin bloqueos ni auditoría. Las 200 solicitudes más recientes de la academia, filtradas por estado visible.
  * - `cancelar`: en una sola transacción, `bloquearActorVigente` → el alumno de la solicitud `FOR UPDATE` (DT-14 de 008) → la solicitud
- *   `FOR UPDATE` → su matrícula `FOR UPDATE` → sus pagos `FOR UPDATE` → `bloquearClasesParaCupo` con sus clases (una llamada). Es el mismo
+ *   `FOR UPDATE` → su matrícula `FOR UPDATE` → sus pagos `FOR UPDATE` → `bloquearHorasParaCupo` con sus horas (una llamada). Es el mismo
  *   orden del envío, el cobro y la foto (alumno → solicitud → matrícula → pagos → clases), así que no entra en ciclo con ellos. No toma
  *   los bloqueos consultivos del envío, que van siempre antes de `alumnos`. No envía correo ni toca la foto (DR-17 y DR-18).
  */
@@ -125,12 +125,13 @@ export class SolicitudesService {
          WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ANY(${matriculas.map((fila) => fila.id)}::uuid[])
          ORDER BY registrado_en DESC, id DESC
            FOR UPDATE`;
-      await bloquearClasesParaCupo(
+      const horario = await leerDiasYHorasDeMatriculas(
         tx,
-        await leerClaseIdsParaElCupo(
-          tx,
-          matriculas.map((fila) => fila.id),
-        ),
+        matriculas.map((fila) => fila.id),
+      );
+      await bloquearHorasParaCupo(
+        tx,
+        horario.map((fila) => fila.horaInicio),
       );
 
       const ahora = this.reloj.ahora();

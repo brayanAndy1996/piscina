@@ -99,6 +99,7 @@ model Academia {
   qrYape                  QrYapeAcademia?
   aperturasInscripcion    AperturaInscripcion[]
 
+  cuposPorHora CupoPorHora[]
   @@map("academias")
 }
 
@@ -228,6 +229,7 @@ model Usuario {
   qrsYapeActualizados            QrYapeAcademia[]
   aperturasActualizadas          AperturaInscripcion[]
 
+  cuposPorHora CupoPorHora[]
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
   @@index([academiaId, rol, apellidos, nombres])
@@ -274,7 +276,6 @@ model Clase {
   horaInicio     DateTime      @map("hora_inicio") @db.Time(0)
   horaFin        DateTime      @map("hora_fin") @db.Time(0)
   entrenadorId   String        @map("entrenador_id") @db.Uuid
-  aforo          Int           @db.SmallInt
   activo         Boolean       @default(true)
   /// Historia 031a (D-40): el día 1 del primer mes en que se dicta la clase (nula: sin inicio). El CHECK `clases_vigencia_por_mes` va a mano en la migración.
   vigenciaInicio DateTime?     @map("vigencia_inicio") @db.Date
@@ -1435,4 +1436,22 @@ model AperturaInscripcion {
   @@unique([academiaId, id])
   @@unique([academiaId, anio, mes])
   @@map("aperturas_inscripcion")
+}
+
+/// Spec 038b (D-43 punto 9): el cupo de la piscina por hora, igual de lunes a sábado, para todos los niveles y planes. Una fila por academia y hora; `cupo` nulo (o sin fila) es una hora cerrada.
+/// La fila es además el bloqueo del cupo. El CHECK del cupo (1 a 500), el de la hora (bloques de 06:00 a 20:00) y las políticas viven en la migración. El rol de la API tiene `SELECT`, `INSERT` y
+/// `UPDATE` solo de `cupo`, `actualizado_por` y `actualizado_en`; nunca `DELETE`.
+model CupoPorHora {
+  academiaId       String   @map("academia_id") @db.Uuid
+  horaInicio       DateTime @map("hora_inicio") @db.Time(0)
+  cupo             Int?     @db.SmallInt
+  actualizadoPorId String   @map("actualizado_por") @db.Uuid
+  creadoEn         DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actualizadoPor Usuario  @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([academiaId, horaInicio])
+  @@map("cupos_por_hora")
 }

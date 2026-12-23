@@ -25,13 +25,12 @@ export interface FiltrosDeSesiones {
 /** Una sesión leída: una clase en una fecha o, sin clase (038a), un nivel y una hora en una fecha, con sus cuentas y las horas de la sesión. */
 export interface SesionLeida {
   readonly fecha: string;
-  /** `null` en la sesión de un horario sin clase con entrenador: tampoco hay aforo ni entrenador. */
+  /** `null` en la sesión de un horario sin clase con entrenador: tampoco hay entrenador. */
   readonly claseId: string | null;
   readonly nivel: 'BASICO' | 'INTERMEDIO' | 'AVANZADO';
   readonly diaSemana: DiaSemana;
   readonly claseHoraInicio: string;
   readonly claseHoraFin: string;
-  readonly aforo: number | null;
   /** Las horas de la sesión: las de la recuperación de cierre vigente de ese día o, si no hay, las de la clase. */
   readonly horaInicio: string;
   readonly horaFin: string;
@@ -53,7 +52,6 @@ interface FilaDeSesion {
   dia_semana: number;
   clase_hora_inicio: string;
   clase_hora_fin: string;
-  aforo: number | null;
   hora_inicio: string;
   hora_fin: string;
   de_recuperacion: boolean;
@@ -72,7 +70,7 @@ interface FilaDeSesion {
  * clase particular no entran, P4) o una falta sin cubrir (DT-6), de las clases que cumplen los filtros, ordenadas por fecha, hora de inicio de la sesión, nivel (el orden de D-15) e id de la clase.
  * Las sesiones sin clase cumplen los filtros de nivel y hora, pero no salen con un filtro por clase o por entrenador ni con `soloDelEntrenador`. En una sesión de recuperación de cierre (017b: ese
  * día la clase tiene una recuperación vigente) solo cuentan las asistencias `RECUPERACION` (P4) y sus horas son las de la recuperación; en una normal cuentan las `NORMAL`, las `FUERA_HORARIO` y
- * las `RECUPERACION` de una agendada. Una falta cubierta ya es una asistencia (la fila de `inasistencias` lleva `asistencia_id`). El aforo, el nivel, las horas y el entrenador de una clase son los
+ * las `RECUPERACION` de una agendada. Una falta cubierta ya es una asistencia (la fila de `inasistencias` lleva `asistencia_id`). El nivel, las horas y el entrenador de una clase son los
  * de ahora (no hay historial, 012 DR-4); puntual o tarde es lo guardado al marcar (D-11).
  */
 export async function leerSesionesPorRango(
@@ -87,7 +85,7 @@ export async function leerSesionesPorRango(
   const conSinClase = claseId === null && entrenadorId === null && soloDelEntrenador === null;
   const filas = await tx.cliente.$queryRaw<FilaDeSesion[]>`
     WITH visibles AS (
-      SELECT c.id, c.nivel, c.dia_semana, c.hora_inicio, c.hora_fin, c.aforo, c.entrenador_id
+      SELECT c.id, c.nivel, c.dia_semana, c.hora_inicio, c.hora_fin, c.entrenador_id
         FROM clases c
        WHERE c.academia_id = ${tx.academiaId}::uuid
          AND (${claseId}::uuid IS NULL OR c.id = ${claseId}::uuid)
@@ -120,7 +118,7 @@ export async function leerSesionesPorRango(
     SELECT to_char(g.fecha, 'YYYY-MM-DD') AS fecha, g.clase_id::text AS clase_id, COALESCE(v.nivel, g.nivel_sin_clase)::text AS nivel,
            COALESCE(v.dia_semana, EXTRACT(ISODOW FROM g.fecha))::int AS dia_semana,
            to_char(COALESCE(v.hora_inicio, g.hora_sin_clase), 'HH24:MI') AS clase_hora_inicio,
-           to_char(COALESCE(v.hora_fin, g.hora_sin_clase + INTERVAL '1 hour'), 'HH24:MI') AS clase_hora_fin, v.aforo::int AS aforo,
+           to_char(COALESCE(v.hora_fin, g.hora_sin_clase + INTERVAL '1 hour'), 'HH24:MI') AS clase_hora_fin,
            to_char(COALESCE(r.hora_inicio, v.hora_inicio, g.hora_sin_clase), 'HH24:MI') AS hora_inicio,
            to_char(COALESCE(r.hora_fin, v.hora_fin, g.hora_sin_clase + INTERVAL '1 hour'), 'HH24:MI') AS hora_fin,
            (r.id IS NOT NULL) AS de_recuperacion, u.nombres, u.apellidos,
@@ -148,7 +146,6 @@ export async function leerSesionesPorRango(
     diaSemana: fila.dia_semana as DiaSemana,
     claseHoraInicio: fila.clase_hora_inicio,
     claseHoraFin: fila.clase_hora_fin,
-    aforo: fila.aforo,
     horaInicio: fila.hora_inicio,
     horaFin: fila.hora_fin,
     deRecuperacionDeCierre: fila.de_recuperacion,

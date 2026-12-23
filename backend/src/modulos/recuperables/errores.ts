@@ -65,11 +65,10 @@ export function recuperablesConUso(): ErrorNegocio {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 018b · agenda de recuperación (criterios 25 y 26). Se reutilizan los que ya significan lo mismo en otros módulos (DT-12 del plan): `SIN_CUPO`, `HORARIO_CERRADO` y `RECUPERACION_YA_EMPEZO`.
+// 018b · agenda de recuperación (criterios 25 y 26). Se reutilizan los que ya significan lo mismo en otros módulos (DT-12 del plan): `HORARIO_CERRADO` y `RECUPERACION_YA_EMPEZO` (y `SIN_CUPO`, que es `sinCupoEnHoras` de `comun/errores`).
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 export { horarioCerrado, recuperacionYaEmpezo } from '../cierres/errores';
-export { sinCupoParaRenovar as sinCupo } from '../mensualidades/errores';
 
 /** 409: la habilitación no admite una agenda (criterio 25). `detalles.motivo` dice por qué. */
 export function recuperableNoDisponible(motivo: MotivoRecuperableNoDisponible): ErrorNegocio {

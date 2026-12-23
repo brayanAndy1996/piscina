@@ -46,7 +46,8 @@ interface FilaDeClase {
  *
  * Sin `claseId`, la población son los alumnos que no son `CLIENTE`. Con `claseId`, son las personas con una matrícula que ocupa cupo en esa clase en M o M+1
  * (`leerMatriculasQueOcupan`, la misma condición con la que se cuenta la ocupación): una fila por persona, con `pagoPendiente` si la matrícula está `RESERVADA`;
- * incluye al `CLIENTE` de una inscripción nueva (P-1) y al `INACTIVO`. Una clase que no existe o es de otra academia responde con `clase: null` y nadie (criterio 28).
+ * incluye al `CLIENTE` de una inscripción nueva (P-1) y al `INACTIVO`. Una clase que no existe o es de otra academia responde con `clase: null` y nadie (criterio 28). Con `horario` (038b, criterio 39), las
+ * personas de ese día y hora (de un nivel, si se pide), con `clase: null`.
  */
 @Injectable()
 export class ListaDeAlumnosService {
@@ -65,6 +66,8 @@ export class ListaDeAlumnosService {
     const claveDeM = claveDelMes(mes);
     const buscado = dniBuscado(consulta.texto);
     const claseId = consulta.claseId;
+    const horario = consulta.horario;
+    const porBloque = claseId !== undefined || horario !== undefined;
     const mesPedido = consulta.mes === 'SIGUIENTE' ? mesSiguiente(mes) : mes;
 
     const { filas, clase, pendientes, diasPorVencer, mensualidades } = await this.baseDatos.conAcademia(
@@ -74,31 +77,42 @@ export class ListaDeAlumnosService {
         let clase: FilaDeClase | null = null;
         let pendientes = new Set<string>();
         let alumnos: FilaDeAlumno[];
-        if (claseId === undefined) {
+        if (!porBloque) {
           alumnos = await tx.cliente.$queryRaw<FilaDeAlumno[]>`
             SELECT id::text AS id, nombres, apellidos, nivel::text AS nivel, estado::text AS estado, (foto_clave IS NOT NULL) AS tiene_foto,
                    (${buscado}::text IS NOT NULL AND dni = ${buscado}::text) AS coincide_dni
               FROM alumnos
              WHERE academia_id = ${tx.academiaId}::uuid AND estado <> 'CLIENTE'`;
         } else {
-          const clases = await tx.cliente.$queryRaw<FilaDeClase[]>`
+          const clases =
+            claseId === undefined
+              ? []
+              : await tx.cliente.$queryRaw<FilaDeClase[]>`
             SELECT id::text AS id, nivel::text AS nivel, dia_semana::int AS dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
                    to_char(hora_fin, 'HH24:MI') AS hora_fin, activo
               FROM clases
              WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseId}::uuid`;
           clase = clases[0] ?? null;
-          // Una clase inactiva ya no tiene filas unidas en la vista: se buscan las de su nivel, día y hora (038a, DT-13).
+          // La vista por día y hora (038b, criterio 39): todos los de la hora o, con nivel, su clase o su grupo sin entrenador. Una clase inactiva ya no tiene filas unidas en la vista: se buscan las
+          // de su nivel, día y hora (038a, DT-13).
           const ocupan =
-            clase === null
-              ? []
-              : clase.activo
-                ? await leerMatriculasQueOcupan(tx, [clase.id], mesPedido, ahora)
-                : await leerMatriculasQueOcupanElBloque(
-                    tx,
-                    { nivel: clase.nivel, diaSemana: clase.dia_semana, horaInicio: clase.hora_inicio },
-                    mesPedido,
-                    ahora,
-                  );
+            horario !== undefined
+              ? await leerMatriculasQueOcupanElBloque(
+                  tx,
+                  { nivel: horario.nivel ?? null, diaSemana: horario.diaSemana, horaInicio: horario.horaInicio },
+                  mesPedido,
+                  ahora,
+                )
+              : clase === null
+                ? []
+                : clase.activo
+                  ? await leerMatriculasQueOcupan(tx, [clase.id], mesPedido, ahora)
+                  : await leerMatriculasQueOcupanElBloque(
+                      tx,
+                      { nivel: clase.nivel, diaSemana: clase.dia_semana, horaInicio: clase.hora_inicio },
+                      mesPedido,
+                      ahora,
+                    );
           pendientes = new Set(
             ocupan.filter((matricula) => matricula.reservada).map((matricula) => matricula.alumnoId),
           );
@@ -146,7 +160,7 @@ export class ListaDeAlumnosService {
 
     const filtrados = ordenarAlumnos(filtrarAlumnos(conEstado, consulta));
     return listaAlumnosSchema.parse({
-      mes: claseId === undefined ? claveDeM : claveDelMes(mesPedido),
+      mes: porBloque ? claveDelMes(mesPedido) : claveDeM,
       pagina: consulta.pagina,
       porPagina: ALUMNOS_POR_PAGINA,
       total: filtrados.length,

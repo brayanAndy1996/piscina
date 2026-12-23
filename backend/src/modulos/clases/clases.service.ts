@@ -10,6 +10,7 @@ import {
   MENSAJE_VIGENCIA_DE_CLASE_INVERTIDA,
   NOMBRE_DIA,
   type NivelNatacion,
+  NIVELES,
   type RespuestaListaClases,
   type RespuestaOcupacion,
 } from '@aquagestion/contratos';
@@ -27,7 +28,7 @@ import {
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
-import { contarInscritos, contarOcupacion, mesesConOcupacion } from '../matriculas';
+import { contarInscritos, leerHorariosSinClase, leerOcupacionDeLaSemana, mesesConOcupacion } from '../matriculas';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { cambiosPedidosClase, diasDelLoteEnOrden, esReactivacion, ordenDeClases } from './dominio/clase';
 import {
@@ -37,7 +38,7 @@ import {
   mesesFueraDeVigencia,
   vigenciaEnMeses,
 } from './dominio/vigencia';
-import { bloquearClasesParaCupo } from './cupo';
+import { bloquearClase, bloquearHorasParaCupo, leerHoraDeClase } from './cupo';
 import { leerVigenciaDeClases } from './vigencia';
 
 interface FilaClase {
@@ -46,7 +47,6 @@ interface FilaClase {
   dia_semana: DiaSemana;
   hora_inicio: Bloque;
   hora_fin: string;
-  aforo: number;
   activo: boolean;
   /** `AAAA-MM` o `null` (031a). */
   vigencia_inicio: string | null;
@@ -55,6 +55,37 @@ interface FilaClase {
   entrenador_nombres: string;
   entrenador_apellidos: string;
   entrenador_activo: boolean;
+}
+
+/** Los horarios sin entrenador de la ocupación de la semana: uno por nivel, día y hora, con sus meses y la mayor cantidad de alumnos (038b, criterio 38). */
+function agruparSinClase(filas: Awaited<ReturnType<typeof leerHorariosSinClase>>): RespuestaOcupacion['sinClase'] {
+  const grupos = new Map<string, RespuestaOcupacion['sinClase'][number]>();
+  for (const fila of filas) {
+    const llave = `${fila.diaSemana}|${fila.horaInicio}|${fila.nivel}`;
+    const grupo = grupos.get(llave) ?? {
+      nivel: fila.nivel,
+      diaSemana: fila.diaSemana,
+      horaInicio: fila.horaInicio,
+      horaFin: fila.horaFin,
+      meses: [],
+      alumnos: 0,
+    };
+    grupos.set(llave, grupo);
+    grupo.meses.push(fila.mes);
+    grupo.alumnos = Math.max(grupo.alumnos, fila.alumnos);
+  }
+  return [...grupos.values()].sort(ordenDeGrillaSinClase);
+}
+
+function ordenDeGrillaSinClase(
+  a: RespuestaOcupacion['sinClase'][number],
+  b: RespuestaOcupacion['sinClase'][number],
+): number {
+  return (
+    a.diaSemana - b.diaSemana ||
+    a.horaInicio.localeCompare(b.horaInicio) ||
+    NIVELES.indexOf(a.nivel) - NIVELES.indexOf(b.nivel)
+  );
 }
 
 /** Los dos choques del bloque que la base decide con índices únicos parciales (decisión D4 de 004). */
@@ -85,16 +116,6 @@ function entrenadorNoValido(): ErrorNegocio {
 /** ¿La fila bloqueada de `usuarios` es un entrenador activo? Sin fila (no existe o es de otra academia): no. */
 function esEntrenadorActivo(fila: { rol: string; estado: string } | undefined): boolean {
   return fila !== undefined && fila.rol === 'ENTRENADOR' && fila.estado === 'ACTIVO';
-}
-
-/** 409 de DR-5 (criterio 41): bajar el aforo por debajo de los inscritos pide `confirmarAforoMenor: true`. */
-function aforoMenorQueInscritos(inscritos: number): ErrorNegocio {
-  return new ErrorNegocio(
-    409,
-    'AFORO_MENOR_QUE_INSCRITOS',
-    'El aforo es menor que los alumnos inscritos en la clase. Confirma el cambio para guardarlo: nadie pierde su lugar.',
-    { inscritos },
-  );
 }
 
 /** 409 de la 031a (criterio 4): la vigencia nueva dejaría fuera a alumnos de esos meses (`AAAA-MM`, en orden). Nadie pierde su lugar. */
@@ -151,7 +172,6 @@ function aClase(fila: FilaClase): Clase {
     diaSemana: fila.dia_semana,
     horaInicio: fila.hora_inicio,
     horaFin: fila.hora_fin,
-    aforo: fila.aforo,
     activo: fila.activo,
     vigenciaInicio: fila.vigencia_inicio,
     vigenciaFin: fila.vigencia_fin,
@@ -173,7 +193,6 @@ function datosDeCreacion(clase: Clase) {
     horaInicio: clase.horaInicio,
     horaFin: clase.horaFin,
     entrenadorId: clase.entrenador.id,
-    aforo: clase.aforo,
     activo: clase.activo,
     vigenciaInicio: clase.vigenciaInicio,
     vigenciaFin: clase.vigenciaFin,
@@ -183,7 +202,7 @@ function datosDeCreacion(clase: Clase) {
 /**
  * Clases de cada academia (spec 004, HU-17, RN-09 a RN-11). Todo corre con `conAcademia(<academia de la sesión>, …)`: la academia nunca
  * viene de la dirección, la consulta ni el cuerpo. Toda escritura empieza con `bloquearActorVigente` (DT-5 de 002); el `PATCH`
- * bloquea la fila de la clase con `bloquearClasesParaCupo` antes de leerla (criterio 22). Los choques del bloque los decide la base con
+ * bloquea la hora de la clase (`bloquearHorasParaCupo`) y después su fila antes de leerla (criterio 22; 038b, criterio 31). Los choques del bloque los decide la base con
  * índices únicos parciales (D4), no una consulta previa. Sin caché.
  */
 @Injectable()
@@ -206,7 +225,7 @@ export class ClasesService {
         tx.cliente.$queryRaw<FilaClase[]>`
         SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
                to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-               c.aforo::int AS aforo, c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
+               c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
                to_char(c.vigencia_fin, 'YYYY-MM') AS vigencia_fin, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
                u.apellidos AS entrenador_apellidos, (u.estado = 'ACTIVO'::estado_usuario) AS entrenador_activo
           FROM clases c
@@ -218,30 +237,43 @@ export class ClasesService {
   }
 
   /**
-   * `GET /api/clases/ocupacion` (005b, criterio 40; PB13): un elemento por cada clase de la academia, activa o no, con `inscritos` (la mayor
-   * ocupación entre el mes en curso y los siguientes, la cifra de los 409 de DR-5) y `cuposRestantes` (`max(0, aforo − ocupación del mes
-   * en curso)`). El mes en curso es el de Lima y "ahora" sale del reloj. Es informativo: no bloquea ni audita (el cupo se decide al enviar).
+   * `GET /api/clases/ocupacion` (005b, criterio 40; 038b, criterio 38; PB13): `horas`, la ocupación por día y hora del mes en curso (la misma lectura del dashboard); `clases`, cada clase de la academia,
+   * activa o no, con sus `inscritos` (la mayor ocupación entre el mes en curso y los siguientes, la cifra de los 409 de DR-5), y `sinClase`, los horarios sin entrenador desde el mes en curso. El mes en curso
+   * es el de Lima y «ahora» sale del reloj. Es informativo: no bloquea ni audita (el cupo se decide al enviar). Una sola foto de la base.
    */
   async ocupacion(academiaId: string): Promise<RespuestaOcupacion> {
     const ahora = this.reloj.ahora();
-    const { anio, mes } = anioYMesEnLima(ahora);
-    return this.baseDatos.conAcademia(academiaId, async (tx) => {
-      const clases = await tx.cliente.$queryRaw<{ id: string; aforo: number }[]>`
-        SELECT id::text AS id, aforo::int AS aforo FROM clases
-         WHERE academia_id = ${tx.academiaId}::uuid
-         ORDER BY id`;
-      const ids = clases.map((clase) => clase.id);
-      const inscritos = await contarInscritos(tx, ids, ahora);
-      const ocupacion = await contarOcupacion(tx, ids, { anio, mes }, ahora);
-      return {
-        mes: `${anio}-${String(mes).padStart(2, '0')}`,
-        ocupacion: clases.map((clase) => ({
-          claseId: clase.id,
-          inscritos: inscritos.get(clase.id) ?? 0,
-          cuposRestantes: Math.max(0, clase.aforo - (ocupacion.get(clase.id) ?? 0)),
-        })),
-      };
-    });
+    const enCurso = anioYMesEnLima(ahora);
+    return this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const horas = await leerOcupacionDeLaSemana(tx, enCurso, ahora);
+        const clases = await tx.cliente.$queryRaw<{ id: string }[]>`
+          SELECT id::text AS id FROM clases
+           WHERE academia_id = ${tx.academiaId}::uuid
+           ORDER BY id`;
+        const inscritos = await contarInscritos(
+          tx,
+          clases.map((clase) => clase.id),
+          ahora,
+        );
+        const sinClase = await leerHorariosSinClase(tx, enCurso, ahora);
+        return {
+          mes: `${enCurso.anio}-${String(enCurso.mes).padStart(2, '0')}`,
+          horas: horas.map(({ diaSemana, horaInicio, horaFin, cupo, ocupados, libres }) => ({
+            diaSemana,
+            horaInicio,
+            horaFin,
+            cupo,
+            ocupados,
+            libres,
+          })),
+          clases: clases.map((clase) => ({ claseId: clase.id, inscritos: inscritos.get(clase.id) ?? 0 })),
+          sinClase: agruparSinClase(sinClase),
+        };
+      },
+      { aislamiento: 'RepeatableRead' },
+    );
   }
 
   /**
@@ -283,10 +315,10 @@ export class ClasesService {
     const vigenciaInicio = fechaDeInicioDeVigencia(datos.vigenciaInicio ?? null);
     const vigenciaFin = fechaDeFinDeVigencia(datos.vigenciaFin ?? null);
     const creadas = await tx.cliente.$queryRaw<{ id: string }[]>`
-      INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, vigencia_inicio,
+      INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, activo, vigencia_inicio,
                           vigencia_fin, creado_en, actualizado_en)
       VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.nivel}::nivel_natacion, ${datos.diaSemana}::smallint,
-              ${datos.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, ${datos.aforo}::smallint, true,
+              ${datos.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, true,
               ${vigenciaInicio}::date, ${vigenciaFin}::date, ${ahora}::timestamptz, ${ahora}::timestamptz)
       RETURNING id::text AS id`;
     const creada = creadas[0];
@@ -350,10 +382,10 @@ export class ClasesService {
     for (const dia of diasDelLoteEnOrden(datos.diasSemana)) {
       progreso.diaEnCurso = dia;
       const creadas = await tx.cliente.$queryRaw<{ id: string }[]>`
-        INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, vigencia_inicio,
+        INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, activo, vigencia_inicio,
                             vigencia_fin, creado_en, actualizado_en)
         VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.nivel}::nivel_natacion, ${dia}::smallint,
-                ${datos.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, ${datos.aforo}::smallint, true,
+                ${datos.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, true,
                 ${vigenciaInicio}::date, ${vigenciaFin}::date, ${ahora}::timestamptz, ${ahora}::timestamptz)
         RETURNING id::text AS id`;
       const creada = creadas[0];
@@ -409,8 +441,8 @@ export class ClasesService {
 
   /**
    * `PATCH /api/clases/{id}` (criterios 21, 22, 25 y 32): en una sola transacción, bloquea y comprueba la fila del administrador
-   * (`bloquearActorVigente`, primera sentencia) y después la fila de la clase con `bloquearClasesParaCupo`, siempre y antes de leerla
-   * (el aforo se lee ya con el bloqueo, así dos cambios se encadenan). Sin fila, 404 (id inexistente, de otra academia o que no es
+   * (`bloquearActorVigente`, primera sentencia), después la hora de la clase (`bloquearHorasParaCupo`) y después su fila, siempre y antes de leerla
+   * (038b, criterio 31; así dos cambios se encadenan). Sin fila, 404 (id inexistente, de otra academia o que no es
    * UUID, con el mismo cuerpo). Cambiar el entrenador o reactivar exige un entrenador válido y activo y comprueba los choques del
    * bloque. Sin cambios, no escribe ni audita. Un choque que escapa a la comprobación (otra clase que entra al mismo bloque a la vez)
    * lo detiene el índice: la transacción se revierte y el 409 se decide por el nombre de la restricción violada, sin releer las clases.
@@ -497,11 +529,15 @@ export class ClasesService {
     );
     if (!PATRON_UUID.test(idPedido)) throw noEncontrado();
     const id = idPedido.toLowerCase();
-    const [guardada] = await bloquearClasesParaCupo(tx, [id]);
+    // La hora primero y la clase después (038b, criterio 33). La hora de una clase no cambia nunca, así que se lee antes de bloquear.
+    const horaDeLaClase = await leerHoraDeClase(tx, id);
+    if (horaDeLaClase === undefined) throw noEncontrado();
+    await bloquearHorasParaCupo(tx, [horaDeLaClase]);
+    const guardada = await bloquearClase(tx, id);
     if (!guardada) throw noEncontrado();
     bloque.actual = { id, nivel: guardada.nivel, diaSemana: guardada.diaSemana, horaInicio: guardada.horaInicio };
 
-    // La vigencia (031a) se lee aparte de `bloquearClasesParaCupo` (DT-3), de la fila ya bloqueada; «ahora» después del bloqueo (criterio 4).
+    // La vigencia (031a) se lee aparte de `bloquearClase` (DT-3), de la fila ya bloqueada; «ahora» después del bloqueo (criterio 4).
     const ahora = this.reloj.ahora();
     const vigenciaGuardada = (await leerVigenciaDeClases(tx, [id])).get(id);
     if (!vigenciaGuardada) throw new Error('La clase bloqueada no devolvió su vigencia.');
@@ -531,22 +567,12 @@ export class ClasesService {
       if (choque) throw errorDeChoque(choque);
     }
 
-    // DR-5 de 004 (criterios 41 y 42 de 005): los inscritos se cuentan DESPUÉS de bloquear la clase (arriba), así que un envío público
-    // simultáneo se ordena con este cambio: o entra primero y se cuenta, o entra después y ya ve el aforo nuevo o la clase inactiva.
+    // DR-5 de 004 (criterio 42 de 005): los inscritos se cuentan DESPUÉS de bloquear la hora y la clase (arriba), así que un envío simultáneo a esa hora se ordena con este cambio: o entra primero y se
+    // cuenta, o entra después y ya ve la clase inactiva. No se desactiva una clase con inscritos: primero hay que moverlos o cancelar sus solicitudes.
     const despues: Record<string, unknown> = { ...cambios.despues, ...vigencia.despues };
-    const desactiva = guardada.activo && !cambios.resultante.activo;
-    const cambiaElAforo = cambios.campos.includes('aforo');
-    if (desactiva || cambiaElAforo) {
+    if (guardada.activo && !cambios.resultante.activo) {
       const inscritos = (await contarInscritos(tx, [id], ahora)).get(id) ?? 0;
-      // No se desactiva una clase con inscritos: primero hay que moverlos o cancelar sus solicitudes.
-      if (desactiva && inscritos > 0) throw claseConInscritos(inscritos);
-      // Bajar el aforo por debajo de los inscritos pide confirmación; con ella nadie pierde su lugar y la clase no recibe más
-      // inscripciones hasta que su ocupación baje del aforo.
-      if (cambiaElAforo && cambios.resultante.aforo < inscritos) {
-        if (pedido.confirmarAforoMenor !== true) throw aforoMenorQueInscritos(inscritos);
-        despues['inscritos'] = inscritos;
-        despues['confirmacion'] = 'AFORO_MENOR_QUE_INSCRITOS';
-      }
+      if (inscritos > 0) throw claseConInscritos(inscritos);
     }
 
     // 031a (criterio 4): ningún mes con ocupación de la clase puede quedar fuera de la vigencia nueva. La ocupación se cuenta con la clase ya bloqueada.
@@ -557,8 +583,7 @@ export class ClasesService {
 
     const actualizadas = await tx.cliente.$queryRaw<{ id: string }[]>`
       UPDATE clases
-         SET entrenador_id = ${cambios.resultante.entrenadorId}::uuid, aforo = ${cambios.resultante.aforo}::smallint,
-             activo = ${cambios.resultante.activo}, vigencia_inicio = ${fechaDeInicioDeVigencia(vigencia.resultante.vigenciaInicio)}::date,
+         SET entrenador_id = ${cambios.resultante.entrenadorId}::uuid, activo = ${cambios.resultante.activo}, vigencia_inicio = ${fechaDeInicioDeVigencia(vigencia.resultante.vigenciaInicio)}::date,
              vigencia_fin = ${fechaDeFinDeVigencia(vigencia.resultante.vigenciaFin)}::date, actualizado_en = ${ahora}::timestamptz
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid
       RETURNING id::text AS id`;
@@ -624,7 +649,7 @@ export class ClasesService {
     const filas = await tx.cliente.$queryRaw<FilaClase[]>`
       SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
              to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-             c.aforo::int AS aforo, c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
+             c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
                to_char(c.vigencia_fin, 'YYYY-MM') AS vigencia_fin, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
              u.apellidos AS entrenador_apellidos, (u.estado = 'ACTIVO'::estado_usuario) AS entrenador_activo
         FROM clases c
@@ -640,7 +665,7 @@ export class ClasesService {
     const filas = await tx.cliente.$queryRaw<FilaClase[]>`
       SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
              to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-             c.aforo::int AS aforo, c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
+             c.activo, to_char(c.vigencia_inicio, 'YYYY-MM') AS vigencia_inicio,
                to_char(c.vigencia_fin, 'YYYY-MM') AS vigencia_fin, u.id::text AS entrenador_id, u.nombres AS entrenador_nombres,
              u.apellidos AS entrenador_apellidos, (u.estado = 'ACTIVO'::estado_usuario) AS entrenador_activo
         FROM clases c

@@ -25,11 +25,6 @@ export function alumnoInactivo(): ErrorNegocio {
   return new ErrorNegocio(409, 'ALUMNO_INACTIVO', 'El alumno está inactivo y no puede renovar.');
 }
 
-/** 409 (criterio 8): alguna clase elegida no tiene lugar para este alumno en el mes. `claseIds`: las que no tienen, ordenadas. */
-export function sinCupoParaRenovar(claseIds: readonly string[]): ErrorNegocio {
-  return new ErrorNegocio(409, 'SIN_CUPO', 'Alguna de las clases elegidas se llenó. Elige otra opción.', { claseIds });
-}
-
 /** 409 (criterio 7, DR-1): la fecha de la operación es futura o anterior al inicio de la ventana (o del mes en curso). Sin `detalles`. */
 export function fechaOperacionNoValida(): ErrorNegocio {
   return new ErrorNegocio(
