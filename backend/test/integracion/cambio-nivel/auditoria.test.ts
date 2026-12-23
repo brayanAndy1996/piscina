@@ -1,5 +1,7 @@
 // spec: 029-ajustes-pruebas (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 28 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` con día, hora y nivel (antes `claseIds`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioOrdenado } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { cambiarMatricula, en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -13,12 +15,12 @@ import {
   inexistente,
   prepararEscenarioDeNivel,
 } from '../../utilidades/escenario-cambio-nivel';
-import { ACCION_HORARIO, crearAlumnoDeHorario, ordenados } from '../../utilidades/escenario-horario';
+import { ACCION_HORARIO, crearAlumnoDeHorario } from '../../utilidades/escenario-horario';
 import { INSTANTES, NOVIEMBRE } from '../../utilidades/escenario-renovacion';
 import { IP_RE, leerAlumnos, llenarClase } from '../../utilidades/inscripciones';
 
 // Criterio 2.5 (crítico, RN-22, RNF-06): un cambio exitoso escribe una entrada `NIVEL_CAMBIADO` (entidad `alumno`, `entidadId`, actor `USUARIO`, IP, `motivo`, `datosAntes: { nivel }`, `datosDespues: { nivel }`, sin `solicitudId`) y, si las clases cambiaron, una `MATRICULA_HORARIO_CAMBIADO` (criterio 40 de 010, con el mismo `motivo`). Un `horario` con las mismas clases que ya tiene no escribe esa segunda entrada. Sin DNI, nombres ni datos médicos.
-// Lecturas estrictas elegidas: (1) `datosAntes` y `datosDespues` de `NIVEL_CAMBIADO` tienen exactamente la clave `nivel`; (2) las entradas de `MATRICULA_HORARIO_CAMBIADO` tienen exactamente la clave `claseIds` con todas las clases de la matrícula antes y después, comparadas como conjuntos; (3) «el mismo motivo» es el del cuerpo, tal cual; (4) el cambio no escribe ninguna otra entrada de auditoría; (5) un rechazo no audita (los rechazos están
+// Lecturas estrictas elegidas: (1) `datosAntes` y `datosDespues` de `NIVEL_CAMBIADO` tienen exactamente la clave `nivel`; (2) las entradas de `MATRICULA_HORARIO_CAMBIADO` tienen exactamente la clave `horario` (038b) con todas las clases de la matrícula antes y después, comparadas como conjuntos; (3) «el mismo motivo» es el del cuerpo, tal cual; (4) el cambio no escribe ninguna otra entrada de auditoría; (5) un rechazo no audita (los rechazos están
 // en `errores.test.ts`; aquí se cuentan las entradas de acciones de nivel y de horario de uno de cada familia).
 
 const IP = IP_RE;
@@ -89,12 +91,14 @@ describe('la auditoría del cambio de nivel directo (criterio 2.5)', () => {
         motivo,
       });
       expect(horario[0]?.ip).toMatch(IP);
-      const antesDeClases = horario[0]?.datos_antes as { claseIds: string[] };
-      const despuesDeClases = horario[0]?.datos_despues as { claseIds: string[] };
-      expect(Object.keys(antesDeClases)).toEqual(['claseIds']);
-      expect(Object.keys(despuesDeClases)).toEqual(['claseIds']);
-      expect(ordenados(antesDeClases.claseIds)).toEqual(ordenados(delBasico(esc)));
-      expect(ordenados(despuesDeClases.claseIds)).toEqual(ordenados(delIntermedio(esc)));
+      const antesDeClases = horario[0]?.datos_antes as { horario: unknown };
+      const despuesDeClases = horario[0]?.datos_despues as { horario: unknown };
+      expect(Object.keys(antesDeClases)).toEqual(['horario']);
+      expect(Object.keys(despuesDeClases)).toEqual(['horario']);
+      expect(antesDeClases.horario).toEqual(horarioOrdenado(delBasico(esc)).map((h) => ({ ...h, nivel: 'BASICO' })));
+      expect(despuesDeClases.horario).toEqual(
+        horarioOrdenado(delIntermedio(esc)).map((h) => ({ ...h, nivel: 'INTERMEDIO' })),
+      );
     },
   );
 

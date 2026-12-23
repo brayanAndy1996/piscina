@@ -1,5 +1,7 @@
 // spec: 029-ajustes-pruebas (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 28; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo es de la hora y de todos los niveles: cambiar solo de nivel en el mismo día y hora no ocupa nada; `SIN_CUPO` informa `detalles.horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -13,7 +15,7 @@ import { nivelDelAlumno } from '../../utilidades/escenario-evaluaciones';
 import {
   cambiarHorario,
   clasesDeLaMatricula,
-  clasesSinCupo,
+  horasSinCupo,
   crearAlumnoDeHorario,
   resumen,
 } from '../../utilidades/escenario-horario';
@@ -41,10 +43,10 @@ import {
 } from '../../utilidades/inscripciones';
 import type { ClaseDePrueba, PlanDePrueba } from '../../utilidades/planes-clases';
 
-// Criterio 2.6 (crítico, RN-11): las clases que entran necesitan cupo libre en el mes de la matrícula (criterio 36 de 010, con las reservas de prioridad si es de M+1); las que se quedan no se vuelven a comprobar. Pruebas deterministas: este cambio y una inscripción pública (005), una renovación (010a) o un cambio de horario (010c) de otro alumno por el último cupo de la misma clase: entra uno solo y el otro recibe `SIN_CUPO`; la ocupación nunca pasa del aforo.
+// Criterio 2.6 (crítico, RN-11): los días y horas que entran necesitan cupo libre en el mes de la matrícula (038b: el cupo es de la hora, de todos los niveles) (criterio 36 de 010, con las reservas de prioridad si es de M+1); las que se quedan no se vuelven a comprobar. Pruebas deterministas: este cambio y una inscripción pública (005), una renovación (010a) o un cambio de horario (010c) de otro alumno por el último cupo de la misma clase: entra uno solo y el otro recibe `SIN_CUPO`; la ocupación nunca pasa del aforo.
 // Cómo se prueba (como en el criterio 36 de la 010c): la prueba retiene con `SELECT … FOR UPDATE` la fila de la clase (la que toma `bloquearClasesParaCupo`), envía las peticiones en orden, comprueba con `pg_locks` que todas esperan y recién entonces suelta: la primera en llegar a la cola gana; se prueba en los dos órdenes de llegada, y a la vez sin retener nada.
 // Lecturas estrictas elegidas: (1) «ahora» es el viernes 27/11/2026 a las 10:00 de Lima (dentro de la ventana de renovación de diciembre): la matrícula de M es la de noviembre y la de M+1, la de diciembre; (2) el último cupo se disputa en una clase BASICO (el sábado de las 18:00), porque la inscripción pública y la renovación del escenario pasan a alumnos BASICO: el alumno de este cambio es INTERMEDIO y pasa a BASICO;
-// (3) el alumno de M+1 es «titular» de una clase c si tiene una matrícula de M `VIGENTE` con c, sin contar la matrícula que se cambia; (4) `detalles.claseIds` trae solo las clases que entran y no tienen cupo; (5) un rechazo `SIN_CUPO` no cambia ni el nivel ni las clases.
+// (3) el alumno de M+1 es «titular» de una clase c si tiene una matrícula de M `VIGENTE` con c, sin contar la matrícula que se cambia; (4) `detalles.horas` trae solo las clases que entran y no tienen cupo; (5) un rechazo `SIN_CUPO` no cambia ni el nivel ni las clases.
 
 const AFORO = 20;
 
@@ -85,7 +87,7 @@ describe('el aforo en el cambio de nivel directo (criterio 2.6)', () => {
     });
 
   describe('en el mes en curso (noviembre)', () => {
-    it('con un cupo libre (19 de 20) el primero entra (200) y el segundo recibe 409 SIN_CUPO con detalles.claseIds; la ocupación queda en 20 y el rechazado no cambia ni de nivel ni de clases', async () => {
+    it('con un cupo libre (19 de 20) el primero entra (200) y el segundo recibe 409 SIN_CUPO con detalles.horas; la ocupación queda en 20 y el rechazado no cambia ni de nivel ni de clases', async () => {
       await llenarClase(A(), sabado18.id, planSabados.id, AFORO - 1, { mes: NOVIEMBRE });
       const [primero, segundo] = [await alumnoIntermedioDelSabado(), await alumnoIntermedioDelSabado()];
 
@@ -95,7 +97,7 @@ describe('el aforo en el cambio de nivel directo (criterio 2.6)', () => {
 
       expect(entra.status, entra.texto).toBe(200);
       expect(resumen(sinCupo), sinCupo.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(sinCupo)).toEqual([sabado18.id]);
+      expect(horasSinCupo(sinCupo)).toEqual(horarioDeClases([sabado18.id]));
       expect(await instantaneaDeNivel(esc), 'el rechazo no escribe ni audita').toBe(antes);
       expect(await nivelDelAlumno(A(), primero.alumnoId)).toBe('BASICO');
       expect(await clasesDeLaMatricula(A(), primero.matriculaId)).toEqual([sabado18.id]);
@@ -112,7 +114,7 @@ describe('el aforo en el cambio de nivel directo (criterio 2.6)', () => {
       const respuesta = await aBasicoDelSabado18(cookies.secretaria, alumno);
 
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(respuesta)).toEqual([sabado18.id]);
+      expect(horasSinCupo(respuesta)).toEqual(horarioDeClases([sabado18.id]));
       expect(await instantaneaDeNivel(esc)).toBe(antes);
     });
 
@@ -164,21 +166,19 @@ describe('el aforo en el cambio de nivel directo (criterio 2.6)', () => {
       expect(await nivelDelAlumno(A(), alumno.alumnoId)).toBe('INTERMEDIO');
     });
 
-    it('con una clase que entra con cupo y otra llena, detalles.claseIds trae solo la llena y no se escribe ninguna (ni la que sí tenía cupo)', async () => {
+    it('con un día que entra con cupo y otro lleno, detalles.horas trae solo el lleno y no se escribe ninguno (ni el que sí tenía cupo)', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
-      await llenarClase(A(), esc.interViernes.id, esc.e.plan.id, AFORO, { mes: NOVIEMBRE });
+      await llenarClase(A(), esc.miercoles19.id, esc.e.plan.id, AFORO, { mes: NOVIEMBRE });
       const antes = await instantaneaDeNivel(esc);
 
-      const respuesta = await cambiarNivelConHorario(
-        ctx,
-        cookies.secretaria,
-        alumno.alumnoId,
-        alumno.matriculaId,
-        delIntermedio(esc),
-      );
+      const respuesta = await cambiarNivelConHorario(ctx, cookies.secretaria, alumno.alumnoId, alumno.matriculaId, [
+        esc.interLunes17.id,
+        esc.miercoles19.id,
+        esc.interViernes.id,
+      ]);
 
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(respuesta)).toEqual([esc.interViernes.id]);
+      expect(horasSinCupo(respuesta)).toEqual(horarioDeClases([esc.miercoles19.id]));
       expect(await instantaneaDeNivel(esc)).toBe(antes);
     });
   });
@@ -214,7 +214,7 @@ describe('el aforo en el cambio de nivel directo (criterio 2.6)', () => {
       const respuesta = await aIntermedioDeDiciembre(alumno);
 
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(respuesta)).toEqual([esc.interLunes17.id]);
+      expect(horasSinCupo(respuesta)).toEqual(horarioDeClases([esc.interLunes17.id]));
       expect(await instantaneaDeNivel(esc)).toBe(antes);
       expect(await ocupacion(esc.interLunes17.id, DICIEMBRE)).toBe(0);
     });

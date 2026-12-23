@@ -1,6 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cuerpo manda `horario` (antes `claseIds`).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AlumnoDeAsistencia, en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -295,12 +297,12 @@ describe('permisos y aislamiento del cambio de horario (criterio 41)', () => {
 
       const deLaOtra = await ctx.http.post(
         `${rutaHorario(deB.matriculaId)}?academiaId=${esc.e.B.id}`,
-        { claseIds: delLunes17(), motivo: 'Cambio pedido' },
+        { horario: horarioDeClases(delLunes17()), motivo: 'Cambio pedido' },
         { cookie: galletas.secretaria },
       );
       const propia = await ctx.http.post(
         `${rutaHorario(alumno.matriculaId)}?academiaId=${esc.e.B.id}`,
-        { claseIds: delLunes17(), motivo: 'Cambio pedido' },
+        { horario: horarioDeClases(delLunes17()), motivo: 'Cambio pedido' },
         { cookie: galletas.secretaria },
       );
 

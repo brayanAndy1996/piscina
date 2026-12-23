@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el contrato del cambio de horario es `horario` (un `claseIds` es 400).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -43,7 +44,7 @@ import {
 import { leerMatriculas } from '../../utilidades/inscripciones';
 import { leerPagos } from '../../utilidades/pagos';
 
-// Criterio 35 (crítico, HU-03, RN-08): `POST /api/matriculas/{id}/horario` con `cambiarHorarioSchema` (`{ claseIds, motivo }`, estricto; motivo de 3 a 200 caracteres visibles) cambia las clases de una matrícula de un alumno (no `CLIENTE`) que es de M o de M+1 y está `VIGENTE` o en verificación; las demás (`FINALIZADA`, `CANCELADA`,
+// Criterio 35 (crítico, HU-03, RN-08): `POST /api/matriculas/{id}/horario` con `cambiarHorarioSchema` (`{ horario, motivo }`, estricto; motivo de 3 a 200 caracteres visibles) cambia las clases de una matrícula de un alumno (no `CLIENTE`) que es de M o de M+1 y está `VIGENTE` o en verificación; las demás (`FINALIZADA`, `CANCELADA`,
 // de otro mes, una reserva de 24 horas) responden 409 `MATRICULA_NO_MODIFICABLE`. Las clases nuevas cumplen el criterio 4 con el plan de la matrícula tal como está hoy y el nivel actual del alumno (DT-20). Borra las filas de las clases que salen e inserta las que entran con `agregada_en` = «ahora»; las que se quedan no
 // cambian. Responde 200 con `{ matricula }` (`id`, `mes`, `clases`, `clasesTotales`, `clasesUsadas` y `ocurrenciasRestantes`: las clases del nuevo horario que quedan en el mes desde «ahora»).
 // Criterio 37 (prueba obligatoria, DR-9, DT-16): el cambio no toca `clases_totales`, `clases_usadas`, `monto_calculado`, los pagos ni la caja; si las clases pedidas son las que ya tiene, responde 200 sin escribir ni auditar (un doble clic no duplica nada).
@@ -448,10 +449,21 @@ describe('el cambio de horario (criterio 35)', () => {
       ['un motivo con el patrón Braille en blanco', { motivo: '⠀⠀⠀⠀' }],
       ['un motivo con un carácter de control', { motivo: 'Cambio\u0000' }],
       ['un motivo que no es texto', { motivo: 12345 }],
-      ['sin claseIds', { claseIds: undefined }],
-      ['claseIds vacío', { claseIds: [] }],
-      ['claseIds que no es una lista', { claseIds: 'no-es-una-lista' }],
-      ['un claseId que no es UUID', { claseIds: ['no-es-un-uuid'] }],
+      ['sin horario', { horario: undefined }],
+      ['horario vacío', { horario: [] }],
+      ['horario que no es una lista', { horario: 'no-es-una-lista' }],
+      ['un día que no es de lunes a sábado', { horario: [{ diaSemana: 7, horaInicio: '17:00' }] }],
+      ['una hora que no es un bloque', { horario: [{ diaSemana: 1, horaInicio: '17:30' }] }],
+      [
+        'dos horas el mismo día',
+        {
+          horario: [
+            { diaSemana: 1, horaInicio: '17:00' },
+            { diaSemana: 1, horaInicio: '18:00' },
+          ],
+        },
+      ],
+      ['claseIds', { claseIds: ['3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f'] }],
     ];
 
     it.each([...CAMPOS_DE_MAS, ...INVALIDOS])(

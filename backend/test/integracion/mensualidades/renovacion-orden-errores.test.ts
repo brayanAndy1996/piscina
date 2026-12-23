@@ -1,6 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`; las selecciones inválidas ya no usan dos horas del mismo día (sería 400).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -28,12 +30,12 @@ import { sembrarEnVerificacion } from '../../utilidades/escenario-pagos-007b';
 import { png } from '../../utilidades/inscripciones-005b';
 
 // Criterio 8 (crítico, HU-12): en las dos rutas, la primera que falla decide: 401 `NO_AUTENTICADO` (actor) → 404 `NO_ENCONTRADO` (id que no es UUID, inexistente, de otra academia o de un `CLIENTE`) → clave (criterio 12) → 409 `ALUMNO_INACTIVO` (DT-19) →
-// `MES_NO_PERMITIDO` → `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` → `SIN_CUPO` (con `detalles.claseIds` de las clases sin lugar) → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y
+// `MES_NO_PERMITIDO` → `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` → `SIN_CUPO` (con `detalles.horas` de las clases sin lugar) → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y
 // `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). En el comprobante, los 400 y el 413 del criterio 7 van antes del actor, y la imagen (400 `IMAGEN_NO_VALIDA`) se decide después de una lectura corta (actor, alumno y clave) y
 // antes de la transacción de escritura, como en la 008b. Ningún rechazo escribe, audita ni deja archivo.
 // Lecturas estrictas elegidas: (1) cada eslabón se prueba contra el siguiente con las dos fallas presentes a la vez (la que va primero gana); `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` están en la misma posición de la lista y no se ordenan entre
 // sí; (2) la imagen inválida gana a un mes que no se permite, a un monto distinto y al resto de lo que decide la transacción de escritura, y pierde ante el 404 y ante la clave; (3) con la misma clave y los mismos datos, un reintento con una imagen basura
-// responde 200 repetida sin procesar la imagen (el 200 se decide en la lectura corta); (4) `detalles.claseIds` del `SIN_CUPO` lista, ordenadas, solo las clases sin lugar; (5) el estado `INACTIVO` frente a la imagen no se fija aquí (la spec no dice si ese 409 se
+// responde 200 repetida sin procesar la imagen (el 200 se decide en la lectura corta); (4) `detalles.horas` del `SIN_CUPO` lista, ordenadas, solo las clases sin lugar; (5) el estado `INACTIVO` frente a la imagen no se fija aquí (la spec no dice si ese 409 se
 // decide en la lectura corta).
 
 const VIAS: Via[] = ['EFECTIVO', 'YAPE'];
@@ -179,7 +181,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
 
     await rechaza(
       alumno.alumnoId,
-      { seleccion: { planId: randomUUID(), claseIds: [esc.e.lunes.id, esc.e.lunes17.id] }, total: '1.00' },
+      { seleccion: { planId: randomUUID(), claseIds: [esc.e.lunes.id, esc.e.miercoles.id] }, total: '1.00' },
       [409, 'MENSUALIDAD_YA_REGISTRADA'],
     );
   });
@@ -200,7 +202,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
     await rechaza(
       alumno.alumnoId,
       {
-        seleccion: { planId: inactivo.id, claseIds: [esc.e.lunes.id, esc.e.lunes17.id, esc.e.viernes.id] },
+        seleccion: { planId: inactivo.id, claseIds: [esc.e.lunes.id, esc.e.viernes.id] },
         total: '1.00',
       },
       [409, 'PLAN_NO_DISPONIBLE'],
@@ -215,7 +217,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
     await rechaza(
       alumno.alumnoId,
       {
-        seleccion: { mes: MES_NOVIEMBRE, claseIds: [esc.e.lunes.id, esc.e.lunes17.id, esc.e.viernes.id] },
+        seleccion: { mes: MES_NOVIEMBRE, claseIds: [esc.e.lunes.id, esc.e.viernes.id] },
         total: '1.00',
         fechaOperacion: '2026-11-30',
       },
@@ -238,7 +240,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
   });
 
   describe('SIN_CUPO gana al monto y a todo lo que sigue', () => {
-    it('criterio 8: con la clase del lunes llena en diciembre, SIN_CUPO con detalles.claseIds = [lunes], aunque el monto sea distinto, la fecha futura', async () => {
+    it('criterio 8: con la clase del lunes llena en diciembre, SIN_CUPO con detalles.horas = [lunes], aunque el monto sea distinto, la fecha futura', async () => {
       await llenarClase(esc.e.A.id, esc.e.lunes.id, esc.e.plan.id, 20, { mes: { anio: 2026, mes: 12 } });
       const alumno = await crearAlumnoDeNoviembre(ctx, esc);
 
@@ -247,17 +249,17 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
         'SIN_CUPO',
       ]);
 
-      expect(detallesDe(respuesta)['claseIds']).toEqual([esc.e.lunes.id]);
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([esc.e.lunes.id]));
     });
 
-    it('criterio 8: con dos de las tres clases llenas, detalles.claseIds lista solo esas dos, ordenadas', async () => {
+    it('criterio 8: con dos de las tres clases llenas, detalles.horas lista solo esas dos, ordenadas', async () => {
       await llenarClase(esc.e.A.id, esc.e.lunes.id, esc.e.plan.id, 20, { mes: { anio: 2026, mes: 12 } });
       await llenarClase(esc.e.A.id, esc.e.viernes.id, esc.e.plan.id, 20, { mes: { anio: 2026, mes: 12 } });
       const alumno = await crearAlumnoVencido(ctx, esc);
 
       const respuesta = await rechaza(alumno.alumnoId, {}, [409, 'SIN_CUPO']);
 
-      expect(detallesDe(respuesta)['claseIds']).toEqual([esc.e.lunes.id, esc.e.viernes.id].sort());
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([esc.e.lunes.id, esc.e.viernes.id]));
     });
   });
 
@@ -320,7 +322,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
         await rechaza(
           alumno.alumnoId,
           {
-            seleccion: { planId: randomUUID(), claseIds: [esc.e.lunes.id, esc.e.lunes17.id] },
+            seleccion: { planId: randomUUID(), claseIds: [esc.e.lunes.id, esc.e.miercoles.id] },
             total: '1.00',
             imagen: BASURA,
           },
