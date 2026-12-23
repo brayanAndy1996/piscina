@@ -249,6 +249,7 @@ export async function registrarRenovacion(
 
   // El cupo (criterio 9, DT-4; 038b): el de cada día y hora; el del mes siguiente aparta el lugar de los titulares de prioridad y le devuelve al alumno el suyo.
   const { cupoLibrePorClave, titulares } = await cuposDelHorario(tx, {
+    renovacion: true,
     alumnoId: alumno.id,
     mesDeLaMatricula: mes,
     mesEnCurso: ventana.mes,

@@ -207,11 +207,12 @@ export class AgendaService {
     const mes = mesDeLaFecha(fecha);
     const esMesSiguiente = mes.anio === siguiente.anio && mes.mes === siguiente.mes;
     const dia = diaIsoEnLima(fecha);
-    const matriculas = await contarMatriculasPorHora(tx, horas, mes, ahora);
-    const extras = await leerExtras(tx, horas, fecha, sumarDias(fecha, 1), ahora);
+    // Las reservas se leen antes que la ocupación: si alguien renueva entre las lecturas, se cuenta dos veces y nunca ninguna.
     const reservas = esMesSiguiente
       ? await contarReservasDePrioridadPorHora(tx, horas, enCurso, ahora)
       : new Map<string, number>();
+    const matriculas = await contarMatriculasPorHora(tx, horas, mes, ahora);
+    const extras = await leerExtras(tx, horas, fecha, sumarDias(fecha, 1), ahora);
     const resultado = new Map<string, OcupacionDelDia>();
     for (const hora of horas) {
       const clave = claveDeDiaYHora(dia, hora);

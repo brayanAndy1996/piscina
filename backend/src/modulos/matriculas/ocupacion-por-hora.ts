@@ -11,7 +11,9 @@ import { ocupaCupo, ocupaCupoEnElMes } from './ocupacion';
  * clase, y los «extras» de cada día:
  *
  * - las recuperaciones agendadas `AGENDADA` de ese día (018b) y las asistencias `FUERA_HORARIO` de ese día (020), de clases o sesiones que empiezan a esa hora;
- * - por cada recuperación de cierre vigente de ese día a esa hora, los alumnos afectados de su clase (017b, P-1), con la única definición de «la recuperación es del alumno» (`recuperacionEsDelAlumnoSql`).
+ * - por cada recuperación de cierre vigente de ese día a esa hora, los afectados de su clase (017b, P-1, 30 b). Su única definición está en `extrasSql`, y la usan todas las vías y lecturas.
+ *
+ * Un alumno cuenta una sola vez por fecha y hora (criterio 30 b).
  *
  * Las clases particulares no cuentan. La ocupación de (día d, hora h) en el mes X es el número de matrículas que ocupan de X con ese día y hora, más el mayor número de extras de un mismo día de X que cae
  * en d, desde hoy de Lima. Sin Nest y sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo`, en una sola llamada.
@@ -30,14 +32,14 @@ export interface OcupacionDeDiaYHora {
   readonly pagados: number;
   readonly reservados: number;
   readonly extras: number;
-  /** Los extras del día con más sin contar las recuperaciones de cierre: lo que le ocupa a un titular en su propio día y hora (criterio 30 b). */
+  /** Los extras del día con más sin contar las recuperaciones de cierre: lo que le ocupa a un titular que renueva su propio día y hora (criterio 30 b). */
   readonly extrasSinCierres: number;
 }
 
 export const ocupadosDe = (ocupacion: OcupacionDeDiaYHora | undefined): number =>
   ocupacion === undefined ? 0 : ocupacion.pagados + ocupacion.reservados + ocupacion.extras;
 
-/** La ocupación que cuenta contra un titular que renueva su propio día y hora (criterio 30 b): sin los afectados de las recuperaciones de cierre, con todo lo demás. */
+/** La ocupación que cuenta contra un titular que **renueva** su propio día y hora (criterio 30 b): sin los afectados de las recuperaciones de cierre, con todo lo demás. */
 export const ocupadosSinCierresDe = (ocupacion: OcupacionDeDiaYHora | undefined): number =>
   ocupacion === undefined ? 0 : ocupacion.pagados + ocupacion.reservados + ocupacion.extrasSinCierres;
 
@@ -84,45 +86,119 @@ export interface ExtrasDeUnDia {
   readonly extrasSinCierres: number;
 }
 
+/** La recuperación de cierre que se quiere asignar, medida como si ya estuviera en su destino (criterio 30). */
+export interface RecuperacionSimulada {
+  readonly cierreId: string;
+  readonly claseId: string;
+  readonly fecha: string;
+  readonly horaInicio: string;
+}
+
+export interface OpcionesDeExtras {
+  /** La recuperación que se está cambiando: sus afectados no cuentan. */
+  readonly excluirRecuperacionId?: string | null;
+  readonly simulada?: RecuperacionSimulada | null;
+  /** `false` si quien llama no suma las reservas de M+1 (los «inscritos»): un afectado que además es reserva de esa hora se cuenta entonces aquí. */
+  readonly conReservas?: boolean;
+}
+
 /**
- * Los extras entre `desde` (incluida) y `hasta` (excluida; `null` = sin tope), por fecha y hora. `excluirRecuperacionId` deja fuera los afectados de esa recuperación de cierre (para medir el lugar
- * antes de moverla, criterio 30). Las fechas son `AAAA-MM-DD` de Lima, como texto: ni la zona del proceso ni la de la base intervienen.
+ * Los extras entre `desde` (incluida) y `hasta` (excluida; `null` = sin tope), una fila `(fecha, hora_inicio, alumno_id, de_cierre)` por cada lugar que un alumno toma fuera de su horario.
+ *
+ * **Los afectados de una recuperación de cierre** (criterios 30 y 30 b; la única definición) son:
+ *
+ * - los de la clase cerrada con matrícula del mes del cierre que ocupa cupo, si la recuperación es suya (`recuperacionEsDelAlumnoSql`);
+ * - y, si el cierre es de M+1 (M+1 aún no empieza), los titulares que todavía no renuevan con el día y la hora de la clase en su horario y cuyo nivel actual (`alumnos.nivel`) es el de la clase.
+ *
+ * No se repite a quien ya cuenta en esa fecha y hora por su matrícula o, con `conReservas`, por su reserva de M+1. Las fechas son `AAAA-MM-DD` de Lima: ni la zona del proceso ni la de la base
+ * intervienen.
  */
+function extrasSql(
+  tx: TransaccionAcademia,
+  horas: readonly string[] | null,
+  desde: string,
+  hasta: string | null,
+  ahora: Date,
+  opciones: OpcionesDeExtras,
+): Fragmento {
+  const { excluirRecuperacionId = null, simulada = null, conReservas = true } = opciones;
+  const enCurso = anioYMesEnLima(ahora);
+  const siguiente = mesSiguiente(enCurso);
+  const enElRango = (fecha: Fragmento): Fragmento =>
+    sql`${fecha} >= ${desde}::date AND (${hasta}::date IS NULL OR ${fecha} < ${hasta}::date)`;
+  const esDelMes = (fecha: Fragmento, mes: Mes): Fragmento =>
+    sql`EXTRACT(YEAR FROM ${fecha})::int = ${mes.anio}::int AND EXTRACT(MONTH FROM ${fecha})::int = ${mes.mes}::int`;
+  return sql`
+    WITH rec AS (
+      -- destino_fecha y destino_hora son cuando se recupera; fecha y hora_inicio, lo guardado, que mira recuperacionEsDelAlumnoSql (la simulada no tiene nada guardado).
+      SELECT r.cierre_id, r.clase_id, r.fecha AS destino_fecha, r.hora_inicio AS destino_hora, r.fecha, r.hora_inicio
+        FROM recuperaciones_cierre r
+       WHERE r.academia_id = ${tx.academiaId}::uuid AND r.vigente AND (${excluirRecuperacionId}::uuid IS NULL OR r.id <> ${excluirRecuperacionId}::uuid)
+      UNION ALL
+      SELECT ${simulada?.cierreId ?? null}::uuid, ${simulada?.claseId ?? null}::uuid, ${simulada?.fecha ?? null}::date, ${simulada?.horaInicio ?? null}::time(0), NULL::date, NULL::time(0)
+       WHERE ${simulada !== null}::boolean
+    ), afectados AS (
+      SELECT r.destino_fecha, r.destino_hora, m.alumno_id
+        FROM rec r
+        JOIN cierres z ON z.academia_id = ${tx.academiaId}::uuid AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
+        JOIN horarios_con_clase h ON h.academia_id = z.academia_id AND h.clase_id = r.clase_id
+        JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+          AND m.anio = EXTRACT(YEAR FROM z.fecha)::int AND m.mes = EXTRACT(MONTH FROM z.fecha)::int
+       WHERE ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)} AND ${ocupaCupo(ahora)}
+         AND ${recuperacionEsDelAlumnoSql('principal')}
+      UNION ALL
+      SELECT r.destino_fecha, r.destino_hora, m.alumno_id
+        FROM rec r
+        JOIN cierres z ON z.academia_id = ${tx.academiaId}::uuid AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
+          AND ${esDelMes(sql`z.fecha`, siguiente)}
+        JOIN clases c ON c.academia_id = z.academia_id AND c.id = r.clase_id
+        JOIN matricula_horarios h ON h.academia_id = c.academia_id AND h.dia_semana = c.dia_semana AND h.hora_inicio = c.hora_inicio
+        JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+        JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.nivel = c.nivel
+       WHERE ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)} AND ${esTitularSinRenovarSql(enCurso, ahora)}
+    )
+    SELECT e.destino_fecha AS fecha, e.destino_hora AS hora_inicio, e.alumno_id, true AS de_cierre
+      FROM afectados e
+     WHERE NOT EXISTS (
+             SELECT 1 FROM matriculas m
+               JOIN matricula_horarios h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
+              WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = e.alumno_id AND ${ocupaCupo(ahora)}
+                AND m.anio = EXTRACT(YEAR FROM e.destino_fecha)::int AND m.mes = EXTRACT(MONTH FROM e.destino_fecha)::int
+                AND h.dia_semana = EXTRACT(ISODOW FROM e.destino_fecha)::int AND h.hora_inicio = e.destino_hora)
+       AND NOT (${conReservas}::boolean AND ${esDelMes(sql`e.destino_fecha`, siguiente)} AND EXISTS (
+             SELECT 1 FROM matriculas m
+               JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
+               JOIN matricula_horarios h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
+              WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = e.alumno_id AND ${esTitularSinRenovarSql(enCurso, ahora)}
+                AND h.dia_semana = EXTRACT(ISODOW FROM e.destino_fecha)::int AND h.hora_inicio = e.destino_hora))
+    UNION ALL
+    SELECT ag.fecha, c.hora_inicio, ag.alumno_id, false
+      FROM recuperaciones_agendadas ag
+      JOIN clases c ON c.academia_id = ag.academia_id AND c.id = ag.clase_id
+     WHERE ag.academia_id = ${tx.academiaId}::uuid AND ag.estado = 'AGENDADA'::estado_recuperacion_agendada
+       AND ${enElRango(sql`ag.fecha`)} ${enLasHoras(sql`c.hora_inicio`, horas)}
+    UNION ALL
+    SELECT s.fecha, s.hora_inicio, s.alumno_id, false
+      FROM asistencias s
+     WHERE s.academia_id = ${tx.academiaId}::uuid AND s.tipo = 'FUERA_HORARIO'::tipo_asistencia
+       AND ${enElRango(sql`s.fecha`)} ${enLasHoras(sql`s.hora_inicio`, horas)}`;
+}
+
+/** Los extras de `extrasSql` por fecha y hora, contando cada alumno una vez. */
 export async function leerExtras(
   tx: TransaccionAcademia,
   horas: readonly string[] | null,
   desde: string,
   hasta: string | null,
   ahora: Date,
-  excluirRecuperacionId: string | null = null,
+  opciones: OpcionesDeExtras = {},
 ): Promise<ExtrasDeUnDia[]> {
-  const enElRango = (fecha: Fragmento): Fragmento =>
-    sql`${fecha} >= ${desde}::date AND (${hasta}::date IS NULL OR ${fecha} < ${hasta}::date)`;
   const filas = await tx.cliente.$queryRaw<
     { fecha: string; dia: number; hora: string; extras: number; sin_cierres: number }[]
   >`
-    SELECT to_char(x.fecha, 'YYYY-MM-DD') AS fecha, EXTRACT(ISODOW FROM x.fecha)::int AS dia, to_char(x.hora_inicio, 'HH24:MI') AS hora, count(*)::int AS extras,
-           (count(*) FILTER (WHERE NOT x.de_cierre))::int AS sin_cierres
-      FROM (SELECT ag.fecha, c.hora_inicio, false AS de_cierre
-              FROM recuperaciones_agendadas ag
-              JOIN clases c ON c.academia_id = ag.academia_id AND c.id = ag.clase_id
-             WHERE ag.academia_id = ${tx.academiaId}::uuid AND ag.estado = 'AGENDADA'::estado_recuperacion_agendada
-               AND ${enElRango(sql`ag.fecha`)} ${enLasHoras(sql`c.hora_inicio`, horas)}
-            UNION ALL
-            SELECT s.fecha, s.hora_inicio, false
-              FROM asistencias s
-             WHERE s.academia_id = ${tx.academiaId}::uuid AND s.tipo = 'FUERA_HORARIO'::tipo_asistencia
-               AND ${enElRango(sql`s.fecha`)} ${enLasHoras(sql`s.hora_inicio`, horas)}
-            UNION ALL
-            SELECT r.fecha, r.hora_inicio, true
-              FROM recuperaciones_cierre r
-              JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
-              JOIN horarios_con_clase h ON h.academia_id = r.academia_id AND h.clase_id = r.clase_id
-              JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-                AND m.anio = EXTRACT(YEAR FROM z.fecha)::int AND m.mes = EXTRACT(MONTH FROM z.fecha)::int
-             WHERE r.academia_id = ${tx.academiaId}::uuid AND r.vigente AND (${excluirRecuperacionId}::uuid IS NULL OR r.id <> ${excluirRecuperacionId}::uuid)
-               AND ${enElRango(sql`r.fecha`)} ${enLasHoras(sql`r.hora_inicio`, horas)} AND ${ocupaCupo(ahora)}
-               AND ${recuperacionEsDelAlumnoSql('principal')}) AS x
+    SELECT to_char(x.fecha, 'YYYY-MM-DD') AS fecha, EXTRACT(ISODOW FROM x.fecha)::int AS dia, to_char(x.hora_inicio, 'HH24:MI') AS hora,
+           count(DISTINCT x.alumno_id)::int AS extras, (count(DISTINCT x.alumno_id) FILTER (WHERE NOT x.de_cierre))::int AS sin_cierres
+      FROM (${extrasSql(tx, horas, desde, hasta, ahora, opciones)}) AS x
      GROUP BY x.fecha, x.hora_inicio`;
   return filas.map((fila) => ({
     fecha: fila.fecha,
@@ -164,22 +240,34 @@ export async function contarOcupacionPorHora(
 }
 
 /**
- * La ocupación del día `fecha` a la hora `horaInicio` (definición «Ocupación del día D a la hora h»): las matrículas que ocupan del mes de `fecha` con (su día de la semana, la hora), más los extras de ese día.
+ * La ocupación del día `fecha` a la hora `horaInicio` (definición «Ocupación del día D a la hora h»): las matrículas que ocupan del mes de `fecha` con (su día de la semana, la hora), más los extras de ese
+ * día. Con `sumarReservas` y `fecha` en M+1, también las reservas de prioridad de ese día y hora (criterio 30). Se lee en **una sola sentencia**: nadie que renueve o cambie a la vez, y deje de ser
+ * reserva o pase de titular pendiente a matriculado, puede quedar fuera de la cuenta entre dos lecturas.
  */
 export async function contarOcupacionDeLaHoraElDia(
   tx: TransaccionAcademia,
   horaInicio: string,
   fecha: string,
   ahora: Date,
-  excluirRecuperacionId: string | null = null,
+  opciones: Omit<OpcionesDeExtras, 'conReservas'> & { readonly sumarReservas?: boolean } = {},
 ): Promise<number> {
   const [anio = 0, mes = 0] = fecha.split('-').map(Number);
   const dia = diaDeLaSemana(fecha);
-  const matriculas = (await contarMatriculasPorHora(tx, [horaInicio], { anio, mes }, ahora)).get(
-    claveDeDiaYHora(dia, horaInicio),
-  );
-  const [extras] = await leerExtras(tx, [horaInicio], fecha, sumarDias(fecha, 1), ahora, excluirRecuperacionId);
-  return (matriculas?.pagados ?? 0) + (matriculas?.reservados ?? 0) + (extras?.extras ?? 0);
+  const enCurso = anioYMesEnLima(ahora);
+  const siguiente = mesSiguiente(enCurso);
+  const conReservas = opciones.sumarReservas === true && anio === siguiente.anio && mes === siguiente.mes;
+  const delBloque = sql`h.academia_id = ${tx.academiaId}::uuid AND h.dia_semana = ${dia}::smallint AND h.hora_inicio = ${horaInicio}::time(0)`;
+  const extras = extrasSql(tx, [horaInicio], fecha, sumarDias(fecha, 1), ahora, opciones);
+  const filas = await tx.cliente.$queryRaw<{ n: number }[]>`
+    SELECT ((SELECT count(*) FROM matricula_horarios h
+               JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+              WHERE ${delBloque} AND ${ocupaCupoEnElMes({ anio, mes }, ahora)})
+          + (SELECT count(DISTINCT x.alumno_id) FROM (${extras}) AS x)
+          + (SELECT count(DISTINCT m.alumno_id) FROM matricula_horarios h
+               JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
+               JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
+              WHERE ${conReservas}::boolean AND ${delBloque} AND ${esTitularSinRenovarSql(enCurso, ahora)}))::int AS n`;
+  return filas[0]?.n ?? 0;
 }
 
 /** El día de la semana ISO (1 lunes … 7 domingo) de una fecha `AAAA-MM-DD`, sin zona. */
@@ -225,33 +313,6 @@ export async function contarReservasDePrioridadPorHora(
 }
 
 /**
- * Los titulares de la clase `claseId` (los de su nivel, día y hora) que aún no renuevan y que no son titulares también de `destino` (criterio 30 b): quienes, al renovar, serán afectados de un cierre de
- * esa clase en el mes siguiente y todavía no ocupan lugar en la hora de destino.
- */
-export async function contarTitularesDeLaClaseSinRenovar(
-  tx: TransaccionAcademia,
-  claseId: string,
-  destino: DiaYHoraDeCupo,
-  mesEnCurso: Mes,
-  ahora: Date,
-): Promise<number> {
-  const filas = await tx.cliente.$queryRaw<{ n: number }[]>`
-    SELECT count(DISTINCT m.alumno_id)::int AS n
-      FROM clases c
-      JOIN matricula_horarios h
-        ON h.academia_id = c.academia_id AND h.nivel = c.nivel AND h.dia_semana = c.dia_semana AND h.hora_inicio = c.hora_inicio
-      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-      JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND c.id = ${claseId}::uuid
-       AND ${esTitularSinRenovarSql(mesEnCurso, ahora)}
-       AND NOT EXISTS (
-             SELECT 1 FROM matricula_horarios d
-              WHERE d.academia_id = m.academia_id AND d.matricula_id = m.id
-                AND d.dia_semana = ${destino.diaSemana}::smallint AND d.hora_inicio = ${destino.horaInicio}::time(0))`;
-  return filas[0]?.n ?? 0;
-}
-
-/**
  * El cupo libre de cada (día, hora) del `horario` para una **inscripción nueva** (010d, DT-8; D-06): quien se inscribe nunca es titular de prioridad, así que para M+1 restan las reservas. El menor entre
  * los `meses` pedidos (una lista para que la 039 no cambie la forma). `cupos` son los de esas horas (leídos con `bloquearHorasParaCupo` al escribir, sin bloqueo en el formulario); una hora sin cupo da 0 o
  * menos. Es la función común del formulario, del envío y del nuevo intento tras un rechazo: lo que se muestra y lo que se decide no pueden divergir.
@@ -272,10 +333,11 @@ export async function cuposParaInscripcionNueva(
   const siguiente = mesSiguiente(enCurso);
   for (const mes of entrada.meses) {
     const esMesSiguiente = mes.anio === siguiente.anio && mes.mes === siguiente.mes;
-    const ocupacion = await contarOcupacionPorHora(tx, horas, mes, ahora);
+    // Las reservas se leen antes que la ocupación: si alguien renueva entre las dos lecturas, se cuenta dos veces y nunca ninguna.
     const reservas = esMesSiguiente
       ? await contarReservasDePrioridadPorHora(tx, horas, enCurso, ahora)
       : new Map<string, number>();
+    const ocupacion = await contarOcupacionPorHora(tx, horas, mes, ahora);
     for (const fila of entrada.horario) {
       const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
       const libre = cupoLibre({
@@ -313,7 +375,7 @@ export async function contarInscritosPorHora(
     porMesDiaYHora.set(`${fila.mes}|${fila.dia}|${fila.hora}`, { hora: fila.hora, n: fila.n });
   }
   const mayores = new Map<string, { hora: string; n: number }>();
-  for (const fila of await leerExtras(tx, horas, hoyEnLima(ahora), null, ahora)) {
+  for (const fila of await leerExtras(tx, horas, hoyEnLima(ahora), null, ahora, { conReservas: false })) {
     const llave = `${fila.fecha.slice(0, 7)}|${fila.diaSemana}|${fila.horaInicio}`;
     mayores.set(llave, { hora: fila.horaInicio, n: Math.max(mayores.get(llave)?.n ?? 0, fila.extras) });
   }
