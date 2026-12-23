@@ -102,12 +102,12 @@ DNI, del nombre o del rol de una cuenta.
 Trae:
 
 - **Planes** (`/panel/planes`, solo el administrador): nombre único en la academia (no distingue mayúsculas, ni espacios o
-  caracteres invisibles que se ven iguales); de 1 a 7 veces por semana; de 1 a 31 clases por mes; duración de 15 a 60
+  caracteres invisibles que se ven iguales); de 1 a 6 veces por semana; de 1 a 31 clases por mes; duración de 15 a 60
   minutos (60 por defecto, informativa); precio con IGV incluido, de S/ 0.01 a S/ 99,999.99 y con hasta dos decimales; días,
   franjas (bloques de 1 hora) y niveles permitidos; vigencia opcional, y activo o inactivo. El estado (Vigente, Programado,
   Vencido o Inactivo) se calcula con la fecha de Lima. Los planes se desactivan; desde la 037a, un plan que nunca tuvo
   alumnos se puede eliminar (ver la 037a más abajo).
-- **Clases y horarios** (`/panel/clases`): la semana en una grilla de 08:00 a 20:00, en bloques de 1 hora (en el celular, un
+- **Clases y horarios** (`/panel/clases`): la semana, de lunes a sábado, en una grilla de 06:00 a 21:00, en bloques de 1 hora (en el celular, un
   día a la vez). Cada clase tiene nivel (Básico, Intermedio o Avanzado), día, bloque, entrenador y aforo de 20 a 50. Un
   entrenador no tiene dos clases en el mismo bloque, y hay como mucho una clase por nivel en cada bloque: la base lo
   garantiza. Se cambian el entrenador, el aforo, la vigencia (desde la 031a) y si la clase está activa; el nivel, el día
@@ -449,7 +449,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 **017a · Días de cierre** está implementada (04/12/2026) y unida a `main` (PR #32). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
-- **Registrar un cierre:** en **/panel/cierres**, el administrador registra un día completo o una franja de horas en punto, de 08:00 a 20:00, con su motivo (feriado, mantenimiento u otro) y un detalle. Solo se registra hacia adelante, y no se cruza con otro cierre vigente.
+- **Registrar un cierre:** en **/panel/cierres**, el administrador registra un día completo o una franja de horas en punto, de 06:00 a 21:00, con su motivo (feriado, mantenimiento u otro) y un detalle. Solo se registra hacia adelante, y no se cruza con otro cierre vigente.
 - **Ver lo que afecta:** cada cierre muestra sus clases afectadas, y su detalle lista esas clases con sus alumnos y las clases particulares que se cruzan.
 - **Anular:** con un motivo, antes de que empiece. Sus clases vuelven a ser normales.
 - **Efectos en la asistencia:** en un cierre no se marca asistencia (la pantalla dice «La piscina está cerrada a esta hora.»), no se registran faltas y la clase no descuenta ninguna clase de la mensualidad. Tampoco se puede crear, autorizar ni reprogramar una clase particular en una franja cerrada, ni editarla si cambia su horario.
@@ -460,7 +460,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 **017b · Recuperaciones de los días de cierre** está implementada (05/12/2026) y unida a `main` (PR #33). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera encontró una falla alta, que Bryan resolvió con la decisión D-33; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
 
-- **Asignar la recuperación de cada clase afectada:** en el detalle de un cierre, en **/panel/cierres/:id**, el administrador elige la fecha y la hora de la recuperación (del mismo mes, otro día de la semana que la clase, de 08:00 a 19:00, con el mismo entrenador). Puede cambiarla con un motivo, hasta que empiece.
+- **Asignar la recuperación de cada clase afectada:** en el detalle de un cierre, en **/panel/cierres/:id**, el administrador elige la fecha y la hora de la recuperación (del mismo mes, otro día de la semana que la clase, de lunes a sábado, de 06:00 a 20:00, con el mismo entrenador). Puede cambiarla con un motivo, hasta que empiece.
 - **Verla en los paneles:** el alumno ve en su panel **Cierres y recuperaciones**, con cuándo se recupera cada clase de su mensualidad. El entrenador ve lo mismo en **Mi horario**, con el número de alumnos afectados y sin nombres. Los dos son de solo lectura.
 - **Una asistencia por sesión:** la recuperación no cuenta para «una asistencia por día» (D-33): el alumno puede ir a su clase normal y a la recuperación el mismo día, y cada una descuenta su clase. Si empiezan a la misma hora, cuentan como una (P-1), y la tarea de faltas registra como mucho una falta por hora.
 - **Lo que la base garantiza:** una recuperación vigente por clase y fecha, una por clase y cierre, y una sola asistencia por alumno en cada recuperación. Anular un cierre libera la fecha de sus recuperaciones, y no se anula si ya hay una asistencia o una falta en ella.
@@ -547,8 +547,8 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 **024 · Crear una clase en varios días** está terminada, pendiente de unirse a `main`; la 024 se marca ✅ al unirla. Trae:
 
-- **Varios días en «Nueva clase»** (`/panel/clases`): las casillas **Días** (de lunes a domingo, con **Marcar todo**) reemplazan al selector de día. El botón dice **Crear clase** con un día y **Crear N clases** con varios. Con un solo día también se usa el lote.
-- **Una clase por día, todo o nada:** `POST /api/clases/lote` crea una clase independiente por cada día, con la misma hora, nivel, entrenador y aforo, en una sola transacción. Si un día choca, no se crea ninguna y el 409 nombra el primer día que choca, de lunes a domingo, con `detalles: { diaSemana }`.
+- **Varios días en «Nueva clase»** (`/panel/clases`): las casillas **Días** (de lunes a sábado, con **Marcar todo**; desde la 038a, sin domingo) reemplazan al selector de día. El botón dice **Crear clase** con un día y **Crear N clases** con varios. Con un solo día también se usa el lote.
+- **Una clase por día, todo o nada:** `POST /api/clases/lote` crea una clase independiente por cada día, con la misma hora, nivel, entrenador y aforo, en una sola transacción. Si un día choca, no se crea ninguna y el 409 nombra el primer día que choca, de lunes a sábado, con `detalles: { diaSemana }`.
 - **Auditoría:** una `CLASE_CREADA` por clase creada, igual que con una clase sola.
 - **Lo que no cambia:** «Editar clase» sigue con un solo día y sin casillas. `POST /api/clases` queda en la API con sus mismas respuestas; la web ya no lo usa.
 - **Sin migraciones, paquetes ni variables nuevas.** Los datos de ejemplo no cambian.
@@ -774,7 +774,7 @@ salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la d
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», en el grupo «Asistencia y operación», solo para el
   administrador.
 
-**037a y 037b · Lote de ajustes: inscripción, ficha médica, planes, fotos, confirmación y QR de Yape** están unidas a `main` (PR #74); las dos se marcan ✅ al unirlo. La 037a pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas; la 037b está en revisión. Son las dos entregas del lote 037 (D-38 y D-43). Trae:
+**037a y 037b · Lote de ajustes: inscripción, ficha médica, planes, fotos, confirmación y QR de Yape** están unidas a `main` (PR #74). La 037a y la 037b pasaron la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Son las dos entregas del lote 037 (D-38 y D-43). Trae:
 
 - **Ingreso:** en la página de ingreso de la academia, el botón **Inscripción** para quien todavía no es alumno.
 - **Inscripción:** el paso de datos se llama **Datos personales del alumno**, y el resumen explica el descuento por hermanos con el teléfono de la academia. El tipo de sangre es opcional. Para un menor, el apoderado va antes de la ficha y el contacto de emergencia es obligatorio; la casilla **Es el apoderado** usa sus datos. **Saltar este paso** vacía la ficha.
@@ -786,6 +786,16 @@ salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la d
 - **Tres migraciones:** `20261222120000_ficha_medica_opcional` y `20261222120100_eliminar_planes` (037a), y `20261222120200_qr_yape` (037b). Hace falta `npm ci` (hay un paquete nuevo, `fflate`, y el esquema de Prisma cambió) y `npm run db:preparar`, que aplica las tres y pone el QR de ejemplo de `delfines` (ver la guía). Sin variables nuevas.
 - **Lo que todavía no trae:** un código de descuento que se crea a la vez que se elimina uno de sus planes puede quedar con un id sin plan hasta la 039 (F1 de la ronda 1 de la 037a; ver la nota de la 037 en `specs/backlog.md`). El sistema no lee el QR que se sube: si la imagen no es de Yape, solo se nota en la vista previa. Un administrador puede cambiar el QR por el de otra cuenta; queda auditado.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 037a» y «Después de traer la historia 037b» en la guía local.
+
+**038a · Día y hora del alumno** está construida, en PR (pendiente de unirse a `main`). Pasó la ronda 1 del ataque adversarial (una falla alta, F1, corregida con el criterio 13 b; las bajas quedan como deuda en la nota de la 038 de `specs/backlog.md`) y la revisión. Es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
+
+- **Horario de la matrícula:** cada día y hora de una matrícula se guarda con su nivel en `matricula_horarios`, y la clase con entrenador se busca al leer. Si no hay clase para ese día y hora, el alumno queda sin entrenador: sigue marcando, su falta se registra y, cuando se crea la clase, se une sola.
+- **«Sin entrenador asignado»:** la web lo muestra en la asistencia, en la mensualidad, al renovar, al cambiar de horario o de nivel, en las solicitudes, en R4 y en el detalle de un cierre. Los horarios sin clase de un cierre no llevan recuperación hasta que exista su clase.
+- **Horas y días:** bloques de 1 hora de 06:00 a 20:00 (terminan a las 21:00) en planes, clases, cierres, recuperaciones y clases particulares. No hay domingo en planes, clases, recuperaciones ni clases particulares, y la base también lo exige. Un plan tiene de 1 a 6 veces por semana.
+- **Faltas por hora:** una falta por alumno, fecha y hora, también sin clase.
+- **Una migración:** `20261223120000_horario_de_matricula`. Hace falta `npm ci` y `npm run db:preparar`, que aplica la migración y corre la semilla (ver la guía). Sin variables nuevas. Si la base de desarrollo tiene algo en domingo, la migración se detiene y hay que recrearla.
+- **Lo que todavía no trae:** la inscripción sigue en clases existentes, con el aforo por clase y el formulario de antes (038b y 038c). Por eso, desde la web, todavía no se puede crear un horario sin clase.
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 038a» en la guía local.
 
 ## Cómo levantarlo en Windows
 
