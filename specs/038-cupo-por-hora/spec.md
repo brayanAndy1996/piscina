@@ -58,7 +58,7 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
 
 1. **[a] Tabla.** Dadas las migraciones, entonces existe `matricula_horarios` (columnas, llaves e índices en «Cambios al
    modelo») y ya no existe `matricula_clases`. RLS activada y forzada con la forma del criterio 132 de 001; el rol de la app
-   tiene `SELECT`, `INSERT`, `DELETE` y `UPDATE (nivel)`. Rechaza con 23514 un día fuera de 1 a 6, una hora que no es un
+   tiene `SELECT`, `INSERT`, `DELETE` y `UPDATE (nivel, nivel_desde)`. Rechaza con 23514 un día fuera de 1 a 6, una hora que no es un
    bloque de 06:00 a 20:00 y agregar, quitar o cambiar filas de una matrícula `FINALIZADA` o `CANCELADA` (el trigger de 010c,
    con el mismo `FOR SHARE`). En el contexto de A no se leen, escriben ni borran filas de B. _(crítico)_ (D-23)
 2. **[a] Vista.** `horarios_con_clase` (con `security_invoker = true`) devuelve una fila por cada fila del horario con
@@ -115,7 +115,8 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     no los trae, y el entrenador (`SUS_CLASES`) tampoco los ve. R4 sigue cuadrando con las asistencias (034, criterio 17).
     La lista por clase (025, criterio 28) de una clase **inactiva** trae las matrículas de su nivel, día y hora, aunque la vista
     ya no las una (DT-13). En R4, una sesión sin clase lleva `aforo` y `porcentajeOcupacion` en `null`, no suma aforo a los totales
-    y no entra en `porClase`, que es por clase. Las ofertas de horario, renovación y cambio de nivel (010, 029) traen también las
+    y no entra en `porClase`, que es por clase. El porcentaje total usa solo las sesiones con aforo y es `null` si ninguna lo
+    tiene (sin sesiones sigue en `0.0`). Las ofertas de horario, renovación y cambio de nivel (010, 029) traen también las
     filas sin clase del horario actual, con `id: null`, para que la web no las pierda. _(crítico)_
 13. **[a] Cambio de nivel.** Aprobar una recomendación (013) o cambiar el nivel sin horario (029, 2.9) no toca el nivel de las
     filas: el alumno sigue en su clase de antes. Un cambio de horario (010c) o de nivel con horario (029) deja **todas** las
