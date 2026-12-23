@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 1 y 4 y «Pruebas protegidas existentes que cambian»; D-39): `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`
 // (el UPDATE de una columna de la reapertura responde 42501); una caja CERRADA no pasa a ABIERTA, y el cambio de `estado` que se prueba es el de cerrar. Lo demás no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 3): el `UPDATE` prohibido de `cierres_caja` suma las columnas nuevas. No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -148,6 +149,26 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
     ['movimientos_hasta', 'UPDATE cierres_caja SET movimientos_hasta = 0 WHERE id = $1::uuid'],
     ['numero', 'UPDATE cierres_caja SET numero = 9 WHERE id = $1::uuid'],
     ['academia_id', 'UPDATE cierres_caja SET academia_id = gen_random_uuid() WHERE id = $1::uuid'],
+    ...(
+      [
+        'moneda_010',
+        'moneda_020',
+        'moneda_050',
+        'moneda_1',
+        'moneda_2',
+        'moneda_5',
+        'billete_10',
+        'billete_20',
+        'billete_50',
+        'billete_100',
+        'billete_200',
+        'declarado_yape',
+        'declarado_transferencia',
+        'diferencia_yape',
+        'diferencia_transferencia',
+      ] as const
+    ).map((columna) => [columna, `UPDATE cierres_caja SET ${columna} = 1 WHERE id = $1::uuid`] as [string, string]),
+    ['recibido_por', "UPDATE cierres_caja SET recibido_por = 'Otra persona' WHERE id = $1::uuid"],
     ['DELETE', 'DELETE FROM cierres_caja WHERE id = $1::uuid'],
   ])('criterio 2: un cierre no cambia sus montos ni se borra: %s (42501)', async (_campo, sql) => {
     await expect(comoApp(sql, [cierreId])).rejects.toMatchObject({ code: '42501' });

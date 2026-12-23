@@ -4,6 +4,7 @@
 // Actualizada por la 007 (spec 007-pagos, criterios 1, 3 y 5 y DT-2): las llaves de `movimientos_caja` suman `academia_id,pago_id->pagos(academia_id,id)`
 // y el título de la prueba deja de decir que `pago_id` no tiene llave. No se quitó ni se cambió nada más.
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 1; A2 (019), aprobado por Bryan el 07/12/2026): la lista exacta de valores de `concepto_movimiento_caja` suma `PAGO_ENTRENADOR` (el egreso de un pago a un entrenador). No se quitó ni se cambió nada más.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 1 y «Cambios al modelo de datos»): la lista exacta de columnas obligatorias de `cierres_caja` suma las once del desglose, los dos declarados, las dos diferencias y `recibido_por`. No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablasDeCaja, TABLAS_006, type Tabla006 } from '../../utilidades/caja';
@@ -214,6 +215,26 @@ describe('criterio 1: columnas de cada tabla', () => {
       esperado_efectivo: dinero,
       monto_declarado: dinero,
       diferencia: dinero,
+      ...Object.fromEntries(
+        [
+          'moneda_010',
+          'moneda_020',
+          'moneda_050',
+          'moneda_1',
+          'moneda_2',
+          'moneda_5',
+          'billete_10',
+          'billete_20',
+          'billete_50',
+          'billete_100',
+          'billete_200',
+        ].map((columna) => [columna, { tipo: /^smallint$/, obligatoria: true }]),
+      ),
+      declarado_yape: dinero,
+      declarado_transferencia: dinero,
+      diferencia_yape: dinero,
+      diferencia_transferencia: dinero,
+      recibido_por: { tipo: /^text$/, obligatoria: true },
       observacion: TEXTO_NULO,
       tardio: { tipo: /^boolean$/, obligatoria: true },
       cerrado_por: UUID,

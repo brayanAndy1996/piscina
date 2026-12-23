@@ -1,4 +1,5 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 18): el último cierre de la lista suma los declarados y diferencias de Yape y transferencia, la diferencia total y quién recibió (sin el desglose).
 import { describe, expect, it } from 'vitest';
 import * as cajaContratos from './caja';
 import * as indice from './index';
@@ -123,6 +124,12 @@ const ultimoCierre = {
   numero: 1,
   montoDeclarado: '120.00',
   diferencia: '-6.50',
+  declaradoYape: '88.00',
+  declaradoTransferencia: '120.00',
+  diferenciaYape: '0.00',
+  diferenciaTransferencia: '0.00',
+  diferenciaTotal: '-6.50',
+  recibidoPor: 'Rosa Alvarez',
   resultado: 'FALTANTE',
   tardio: false,
   cerradoPor: persona,
