@@ -846,6 +846,7 @@ Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
 
 ```powershell
 git pull
+npm ci
 docker compose up -d
 npm run db:preparar
 npm run dev
@@ -858,7 +859,8 @@ npm run dev
   lo que falta. Los cierres de ejemplo que ya tenías se completan: su desglose usa los billetes más grandes posibles y «Efectivo
   recibido por» dice «Sin registro». Si alguno tenía céntimos sueltos, se baja al múltiplo de 0.10 y se le anota «Ajustado al
   actualizar el sistema».
-- No hay paquetes nuevos ni variables nuevas en el `.env`: `npm ci` y `npm run env:completar` no hacen falta.
+- Hace falta `npm ci` aunque no haya paquetes nuevos: `schema.prisma` cambió, y el cliente de Prisma se genera al instalar. No hay
+  variables nuevas en el `.env`, así que `npm run env:completar` no hace falta.
 - Para probarlo, sigue "Probar la caja del día" y "Probar los pagos a entrenadores".
 
 ## Entrar a la plataforma y crear una academia de prueba

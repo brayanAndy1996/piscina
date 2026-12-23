@@ -106,7 +106,8 @@ Trae:
 - **Lecturas:** el detalle, «Tu caja», el historial, «Cajas del día», R3 y el PDF del cierre muestran los tres métodos y quién
   recibió el efectivo. R3 suma la hoja «Cierres» en el Excel y en el PDF.
 - **Auditoría:** `CAJA_CERRADA` guarda el desglose, los tres declarados, las diferencias y quién recibió.
-- **Una migración nueva,** `20261223051812_cierre_por_metodo`. Sin paquetes ni variables nuevas.
+- **Una migración nueva,** `20261223051812_cierre_por_metodo`. Hace falta `npm ci` (el esquema de Prisma cambió) y
+  `npm run db:preparar`. Sin paquetes ni variables nuevas.
 - **Lo que todavía no trae:** la deuda está en la nota de la 040 en `specs/backlog.md`: el diálogo que desaparece si otra persona
   cierra la caja, el error de la observación que sigue visible y los nombres fuera de Latin-1 en el PDF.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Tu caja», «Historial de cajas» y «Cajas del día», y la guía local en
