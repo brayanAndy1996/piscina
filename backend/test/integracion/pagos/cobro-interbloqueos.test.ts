@@ -1,8 +1,9 @@
 // spec: 007-pagos (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 15, 17 y 20 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): cada persona cobra con su caja (las que cobran abren la suya) y el egreso de la caja de la secretaria lo hace ella; el cierre de la caja puede hacerlo el administrador (P1). Lo demás no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterios 6 y 7; D-43 punto 17): el cierre envía el conteo por denominación. No cambia lo que se comprueba.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { leerMovimientos, retenerCaja, retenerUsuarios } from '../../utilidades/caja';
+import { cuerpoCierre, leerMovimientos, retenerCaja, retenerUsuarios } from '../../utilidades/caja';
 import {
   abrirCajaDeHoy,
   AHORA_007,
@@ -102,12 +103,7 @@ describe('el cobro en efectivo contra otras operaciones a la vez: sin interbloqu
       otra: () =>
         ctx.http.post(
           `/api/cajas/${cajaId}/cierre`,
-          {
-            claveIdempotencia: randomUUID(),
-            montoDeclarado: '100.00',
-            ultimoMovimientoVisto: 0,
-            observacion: 'Conteo de la prueba',
-          },
+          cuerpoCierre({ montoDeclarado: '100.00', observacion: 'Conteo de la prueba' }),
           { cookie: cookies.admin },
         ),
       validar: (cobro, cierre) => {

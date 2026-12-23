@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterios 15 y 18): las claves del cierre y de los totales suman Yape, transferencia, la diferencia total, quién recibió y las cajas que no cuadran; los declarados 13.25 y 0.23 pasan a montos que se pueden contar (13.30 y 0.20) sin tocar los esperados con céntimos.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AYER,
@@ -49,12 +50,32 @@ const CLAVES_DE_CAJA = [
   'ingresos',
   'montoInicial',
 ];
-const CLAVES_DE_CIERRE = ['cerradoEn', 'cerradoPor', 'diferencia', 'montoDeclarado', 'numero', 'resultado', 'tardio'];
+const CLAVES_DE_CIERRE = [
+  'cerradoEn',
+  'cerradoPor',
+  'declaradoTransferencia',
+  'declaradoYape',
+  'diferencia',
+  'diferenciaTotal',
+  'diferenciaTransferencia',
+  'diferenciaYape',
+  'montoDeclarado',
+  'numero',
+  'recibidoPor',
+  'resultado',
+  'tardio',
+];
 const CLAVES_DE_TOTALES = [
   'cajasAbiertas',
   'cajasCerradas',
+  'cajasConDiferencia',
   'declarado',
+  'declaradoTransferencia',
+  'declaradoYape',
   'diferencia',
+  'diferenciaTotal',
+  'diferenciaTransferencia',
+  'diferenciaYape',
   'egresos',
   'esperado',
   'ingresos',
@@ -71,7 +92,7 @@ function hojas(valor: unknown, camino = ''): { camino: string; valor: unknown }[
 
 const PATRON_MONTO = /^-?\d+\.\d{2}$/;
 const NO_SON_MONTOS =
-  /(^|\.)(id|estado|fecha|abiertaEn|cerradoEn|resultado|nombres|apellidos|numero|deOtroDia|tardio|cierre|cajasAbiertas|cajasCerradas)$/;
+  /(^|\.)(id|estado|fecha|abiertaEn|cerradoEn|resultado|nombres|apellidos|numero|deOtroDia|tardio|cierre|cajasAbiertas|cajasCerradas|cajasConDiferencia|recibidoPor)$/;
 
 describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36)', () => {
   let ctx: AppHistorial;
@@ -136,6 +157,12 @@ describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36
           numero: 1,
           montoDeclarado: '124.50',
           diferencia: '-2.00',
+          declaradoYape: '88.00',
+          declaradoTransferencia: '120.00',
+          diferenciaYape: '0.00',
+          diferenciaTransferencia: '0.00',
+          diferenciaTotal: '-2.00',
+          recibidoPor: 'Nilda Quiñones',
           resultado: 'FALTANTE',
           tardio: false,
           cerradoPor: personaDe(e.adminA),
@@ -173,7 +200,7 @@ describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36
       const s2 = await sembrarCajaDelDia(e.A.id, e.secretariaA2.id, {
         abiertaA: '07:10',
         montoInicial: '10.00',
-        cierre: { por: e.secretariaA2.id, montoDeclarado: '13.25' },
+        cierre: { por: e.secretariaA2.id, montoDeclarado: '13.30' },
       });
       const admin = await sembrarCajaDelDia(e.A.id, e.adminA.id, {
         abiertaA: '07:20',
@@ -185,13 +212,13 @@ describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36
 
       const cierres = new Map(resumen.cajas.map((caja) => [caja.id, caja.cierre]));
       expect(cierres.get(s1.id)).toMatchObject({ resultado: 'CUADRA', diferencia: '0.00', montoDeclarado: '10.00' });
-      expect(cierres.get(s2.id)).toMatchObject({ resultado: 'SOBRANTE', diferencia: '3.25', montoDeclarado: '13.25' });
+      expect(cierres.get(s2.id)).toMatchObject({ resultado: 'SOBRANTE', diferencia: '3.30', montoDeclarado: '13.30' });
       expect(cierres.get(admin.id)).toMatchObject({
         resultado: 'FALTANTE',
         diferencia: '-0.10',
         montoDeclarado: '9.90',
       });
-      expect(resumen.totales).toMatchObject({ declarado: '33.15', diferencia: '3.15', cajasCerradas: 3 });
+      expect(resumen.totales).toMatchObject({ declarado: '33.20', diferencia: '3.20', cajasCerradas: 3 });
     });
 
     it('criterio 34: una caja de otro día todavía abierta (pendiente de cierre) sale con deOtroDia en true y sin cierre', async () => {
@@ -226,6 +253,12 @@ describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36
         numero: 2,
         montoDeclarado: '105.00',
         diferencia: '5.00',
+        declaradoYape: '0.00',
+        declaradoTransferencia: '0.00',
+        diferenciaYape: '0.00',
+        diferenciaTransferencia: '0.00',
+        diferenciaTotal: '5.00',
+        recibidoPor: 'Nilda Quiñones',
         resultado: 'SOBRANTE',
         tardio: false,
         cerradoPor: personaDe(e.adminA),
@@ -403,7 +436,7 @@ describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36
   });
 
   describe('los totales con Decimal (criterios 34 y 36)', () => {
-    it('criterio 36: con una caja abierta y dos cerradas (una con faltante), los totales son la suma exacta de las tres y el declarado y la diferencia, solo de las dos cerradas', async () => {
+    it('criterio 36: con una caja abierta y dos cerradas (las dos con faltante: una por los céntimos que no se pueden contar), los totales son la suma exacta de las tres y el declarado y la diferencia, solo de las dos cerradas', async () => {
       const alumno = await crearAlumnoDeCaja(e.A.id);
       // Montos que en coma flotante dan 0.30000000000000004 y compañía: 0.10 + 0.20, 0.10 + 0.07, 33.33 + 33.33 + 33.34.
       const abierta = await sembrarCajaDelDia(e.A.id, e.adminA.id, {
@@ -419,7 +452,8 @@ describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36
         alumnoId: alumno.id,
         ingresos: [{ monto: '0.10' }, { monto: '0.20', metodo: 'YAPE' }],
         egresos: ['0.07'],
-        cierre: { por: e.secretariaA.id },
+        // El esperado es 0.23 (con céntimos) y con monedas solo se cuentan 0.20: faltan 0.03.
+        cierre: { por: e.secretariaA.id, montoDeclarado: '0.20' },
       });
       const faltante = await sembrarCajaDelDia(e.A.id, e.secretariaA2.id, {
         abiertaA: '08:20',
@@ -443,8 +477,14 @@ describe('el resumen del día: forma, fecha de Lima y totales (criterios 34 y 36
         ingresos: { efectivo: '100.30', yape: '0.40', transferencia: '0.70' },
         egresos: { efectivo: '0.42' },
         esperado: { efectivo: '1334.74', yape: '0.40', transferencia: '0.70' },
-        declarado: '1334.23',
-        diferencia: '-0.26',
+        declarado: '1334.20',
+        diferencia: '-0.29',
+        declaradoYape: '0.30',
+        declaradoTransferencia: '0.00',
+        diferenciaYape: '0.00',
+        diferenciaTransferencia: '0.00',
+        diferenciaTotal: '-0.29',
+        cajasConDiferencia: 2,
         cajasAbiertas: 1,
         cajasCerradas: 2,
       });
