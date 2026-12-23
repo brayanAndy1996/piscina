@@ -30,4 +30,11 @@ No se abre la ronda 2. Quedan como deuda F-2 y F-3; el texto de la nota para `sp
 
 ## Comprobaciones de cierre
 
-Pendiente de completar por el orquestador.
+Hechas por el orquestador sobre el código de 6dec0a20 (23/12/2026). Sin fallas nuevas.
+
+- **F-1:** repetida en 24 combinaciones y 80 rondas de unas 20 operaciones simultáneas: sin 500 ni `40P01`.
+- **Bandeja:** con 212 pendientes, el orden, `hayMas` y los totales son correctos.
+- **Bordes de Lima:** con `TZ=Asia/Tokyo`, correctos en los bordes del 30/11 al 1/12 y del 31/12 al 1/1.
+- **Migración:** aplicada sobre una base con 18 evaluaciones y 9 recomendaciones: los datos anteriores no cambian, y las evaluaciones antiguas sin propuesta se leen `CONFIRMADA`.
+- **Buscador:** de 32 búsquedas seguidas, 30 responden 200 y 2 responden 429.
+- **No probado:** el cambio de horario completo a la vez que una resolución.
