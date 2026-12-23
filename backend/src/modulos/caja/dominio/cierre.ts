@@ -61,6 +61,50 @@ export function montosDelCierre(fila: FilaDeMontosDelCierre): MontosDelCierre {
   };
 }
 
+/** Las mismas columnas como las traen las listas (historial, resumen del día y R3), junto a la caja: todas nulas si no hay cierre. */
+export interface ColumnasDeCierreDeCaja {
+  readonly cierre_esperado_efectivo: string | null;
+  readonly cierre_ingresos_yape: string | null;
+  readonly cierre_ingresos_transferencia: string | null;
+  readonly cierre_monto_declarado: string | null;
+  readonly cierre_declarado_yape: string | null;
+  readonly cierre_declarado_transferencia: string | null;
+  readonly cierre_recibido_por: string | null;
+}
+
+/** La fila de montos del cierre de una caja de una lista, o `null` si la caja no tiene cierre. */
+export function filaDelCierreDeCaja(fila: ColumnasDeCierreDeCaja): FilaDeMontosDelCierre | null {
+  const {
+    cierre_esperado_efectivo: esperado_efectivo,
+    cierre_ingresos_yape: ingresos_yape,
+    cierre_ingresos_transferencia: ingresos_transferencia,
+    cierre_monto_declarado: monto_declarado,
+    cierre_declarado_yape: declarado_yape,
+    cierre_declarado_transferencia: declarado_transferencia,
+    cierre_recibido_por: recibido_por,
+  } = fila;
+  if (
+    esperado_efectivo === null ||
+    ingresos_yape === null ||
+    ingresos_transferencia === null ||
+    monto_declarado === null ||
+    declarado_yape === null ||
+    declarado_transferencia === null ||
+    recibido_por === null
+  ) {
+    return null;
+  }
+  return {
+    esperado_efectivo,
+    ingresos_yape,
+    ingresos_transferencia,
+    monto_declarado,
+    declarado_yape,
+    declarado_transferencia,
+    recibido_por,
+  };
+}
+
 /** El desglose de una fila que trae las once cantidades con el nombre de su clave (`moneda010`, …). */
 export function desgloseDeFila(fila: Readonly<Record<ClaveDenominacion, number>>): Desglose {
   return Object.fromEntries(DENOMINACIONES.map(({ clave }) => [clave, fila[clave]])) as Desglose;
