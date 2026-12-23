@@ -774,15 +774,18 @@ salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la d
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes», en el grupo «Asistencia y operación», solo para el
   administrador.
 
-**037a · Lote de ajustes: inscripción, ficha médica, planes y fotos** está implementada, pendiente de unirse a `main`; la 037a se marca ✅ al unirla. Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera entrega del lote 037 (D-38 y D-43); la 037b (orden de la confirmación, WhatsApp y QR de Yape) va después. Trae:
+**037a y 037b · Lote de ajustes: inscripción, ficha médica, planes, fotos, confirmación y QR de Yape** están implementadas y van en el mismo PR (#74), pendiente de unirse a `main`; las dos se marcan ✅ al unirlo. La 037a pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas; la 037b está en revisión. Son las dos entregas del lote 037 (D-38 y D-43). Trae:
 
 - **Ingreso:** en la página de ingreso de la academia, el botón **Inscripción** para quien todavía no es alumno.
 - **Inscripción:** el paso de datos se llama **Datos personales del alumno**, y el resumen explica el descuento por hermanos con el teléfono de la academia. El tipo de sangre es opcional. Para un menor, el apoderado va antes de la ficha y el contacto de emergencia es obligatorio; la casilla **Es el apoderado** usa sus datos. **Saltar este paso** vacía la ficha.
 - **Planes:** `DELETE /api/planes/{id}` elimina un plan que nunca tuvo alumnos. Si lo tuvo, responde 409 y la web ofrece desactivarlo; si un código de descuento lo usa, responde 409 y pide quitarlo del código. La base lo garantiza con la llave `RESTRICT` de las matrículas.
 - **Fotos:** en **Mis fotos**, **Descargar** baja una foto, y **Descargar todas** baja un ZIP armado en el navegador. El servidor no cambia.
-- **Dos migraciones:** `20261222120000_ficha_medica_opcional` y `20261222120100_eliminar_planes`. Hace falta `npm ci` (hay un paquete nuevo, `fflate`, y el esquema de Prisma cambió) y `npm run db:migrar` (ver la guía). Sin variables nuevas.
-- **Lo que todavía no trae:** la 037b. Un código de descuento que se crea a la vez que se elimina uno de sus planes puede quedar con un id sin plan hasta la 039 (F1 de la ronda 1; ver la nota de la 037 en `specs/backlog.md`).
-- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 037a» en la guía local.
+- **Confirmación y seguimiento (037b):** el WhatsApp va arriba; después, el Yape (con su QR) y la cuenta bancaria, y luego el monto, la reserva, el código y el enlace. Los datos de pago solo salen mientras la solicitud espera el pago.
+- **WhatsApp (037b):** un solo bloque, «¿Dudas o ya pagaste? Escríbenos por WhatsApp», con el número para comprobantes o, si no hay, el teléfono de la academia cuando es un celular. Con un fijo, solo dice que llame a la academia.
+- **QR de Yape (037b):** el administrador lo sube, lo cambia y lo quita en **Configuración**. Quien paga lo ve y lo guarda en su confirmación y en su seguimiento, con el token de su solicitud, y recepción lo muestra con **Mostrar QR de Yape** al cobrar con Yape. Cada cambio queda auditado con la huella SHA-256 del archivo.
+- **Tres migraciones:** `20261222120000_ficha_medica_opcional` y `20261222120100_eliminar_planes` (037a), y `20261222120200_qr_yape` (037b). Hace falta `npm ci` (hay un paquete nuevo, `fflate`, y el esquema de Prisma cambió) y `npm run db:preparar`, que aplica las tres y pone el QR de ejemplo de `delfines` (ver la guía). Sin variables nuevas.
+- **Lo que todavía no trae:** un código de descuento que se crea a la vez que se elimina uno de sus planes puede quedar con un id sin plan hasta la 039 (F1 de la ronda 1 de la 037a; ver la nota de la 037 en `specs/backlog.md`). El sistema no lee el QR que se sube: si la imagen no es de Yape, solo se nota en la vista previa. Un administrador puede cambiar el QR por el de otra cuenta; queda auditado.
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 037a» y «Después de traer la historia 037b» en la guía local.
 
 ## Cómo levantarlo en Windows
 

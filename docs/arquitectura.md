@@ -2061,8 +2061,76 @@ para el rol de la API, que compite con la inscripción.
   del ataque (`rondas.md`) no encontró fallas críticas ni altas. La deuda media o baja está en la nota del lote de
   `specs/backlog.md`: F1, un código de descuento creado a la vez que se elimina uno de sus planes queda con un id sin plan
   (`exigirPlanes` lee sin bloquear), y F2, un código con un solo plan no permite quitarlo. La 039 quita los códigos de descuento.
-- **Lo que todavía no trae.** Los cambios 5 y 6 (orden de la confirmación y del seguimiento, WhatsApp y QR de Yape) van en la
-  037b. Un plan con solo una reserva vencida no se puede eliminar: se desactiva (riesgo aceptado).
+- **Lo que todavía no trae.** Un plan con solo una reserva vencida no se puede eliminar: se desactiva (riesgo aceptado).
+
+## Lo que construye la historia 037b (lote de ajustes, segunda entrega)
+
+Sale de `specs/037-ajustes-inscripcion-y-panel/ajustes.md` (cambios 5 y 6; D-43, punto 12) y tiene una migración nueva,
+`20261222120200_qr_yape`. La ruta crítica está en el cambio 6: un QR cambiado desvía el dinero, la imagen pública sale con el
+token de una solicitud y la tabla es de cada academia (D-23).
+
+- **Orden de la confirmación y del seguimiento (cambio 5, criterios 5.1 y 5.2).** La confirmación (`ConfirmacionInscripcion.tsx`,
+  con `DatosParaPagar`) y el seguimiento (`PaginaSeguimiento.tsx` y `VistaSeguimiento.tsx`) ponen el WhatsApp arriba, después el
+  Yape y la cuenta bancaria, y luego el monto, la reserva, el código y el enlace. Los datos de pago solo aparecen con la solicitud
+  en `PENDIENTE_PAGO` o `PAGO_RECHAZADO`. `SeccionComprobante.tsx` solo tiene ya el formulario del comprobante.
+- **WhatsApp (cambio 5, criterio 5.3).** `BloqueWhatsApp` (`seguimiento/EnlaceWhatsApp.tsx`) usa el WhatsApp de comprobantes y, si
+  no hay, el teléfono de la academia solo si es un celular (`celularParaWhatsApp`, en `frontend/src/lib/celular.ts`). Con un fijo no
+  hay botón, y la página dice «Llama a la academia al …». El mensaje lleva el código, el primer nombre y el monto, y nada más
+  (D-34, P6); lo arma `mensajeDeWhatsApp`.
+- **Tabla `qrs_yape_academia` (criterios 6.1 y 6.2; `schema.prisma` y la migración).** Una fila por academia, con `academia_id`
+  como llave primaria. `clave`, `version`, `ancho`, `alto`, `bytes`, `sha256` y `actualizado_en` describen el QR vigente, y las seis
+  columnas del QR están todas nulas o ninguna. La clave es exactamente `academias/{academia_id}/qr-yape/qr-yape-{version}.png`;
+  `ancho` y `alto` van de 1 a 1600 (`QR_YAPE_LADO_GUARDADO`, en `packages/contratos/src/qr-yape.ts`), y `sha256` son 64
+  hexadecimales. RLS activada y forzada, con políticas de lectura, alta y cambio por academia. `aquagestion_app` tiene `SELECT`,
+  `INSERT` y `UPDATE`, sin `DELETE`; `PRIVILEGIOS_APP` y `scripts/lib/rol-app.mjs` lo reflejan. Quitar el QR pone las columnas en
+  nulo y deja la fila.
+- **Una clase para el logo y el QR (criterio 6.2).** `ImagenDeAcademia` (`configuracion/imagen-de-academia.ts`) hace el flujo de subir
+  o cambiar, quitar y consultar: el archivo nuevo se guarda antes de la transacción, la transacción toma el actor vigente y la fila
+  con `FOR UPDATE`, escribe la referencia y audita, y el archivo anterior se borra solo después de confirmar. `LogoService` (022a) y
+  `QrYapeService` aportan su definición: tabla, carpeta, auditoría y textos.
+- **Las rutas.**
+  - `GET /api/configuracion/qr-yape` responde `{ qrYape: { ancho, alto, actualizadoEn } }`, o `{ qrYape: null }` sin QR. `PUT`
+    responde 200 con el mismo cuerpo. `DELETE` responde 204 y es idempotente: sin QR no escribe ni audita. Las tres piden
+    `CONFIGURAR_ACADEMIA` (solo el administrador), y la academia sale siempre de la sesión, como en el logo.
+  - `PUT /api/configuracion/qr-yape` recibe la imagen como cuerpo, JPEG o PNG de hasta 5 MB. El lector binario (`esSubidaDeQrYape`,
+    en `comun/http/cuerpo-imagen.ts`) comprueba el permiso antes de leer el cuerpo. `recodificarQrYape`
+    (`comun/http/recodificar-imagen.ts`) lo guarda como PNG sin pérdida, de como mucho 1600 píxeles de lado mayor sin agrandar,
+    aplanado sobre blanco y sin canal alfa, en sRGB, sin metadatos y solo con el primer cuadro.
+  - `GET /api/qr-yape` (`qr-yape.controller.ts`) da el PNG de la academia de la sesión a quien cobra: `REGISTRAR_INSCRIPCION_Y_COBRO`
+    (administrador y secretaria). Sin QR responde 404 `NO_ENCONTRADO`. Responde `Content-Type: image/png`, `Cache-Control: no-store`,
+    `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin` y `Content-Disposition: inline;
+    filename="qr-yape.png"` (`enviarImagenDelQr`, en `qr-yape.lectura.ts`).
+  - `GET /api/a/{nombreCorto}/solicitudes/qr-yape` es pública y recibe el token solo en la cabecera `X-Token-Solicitud`; un
+    `?token=` en la dirección se ignora. Responde el PNG solo si el token es de una solicitud de esa academia que puede pagarse en
+    este instante (`puedePagarse`, en `inscripciones/estado-visible.ts`: `PENDIENTE_PAGO` o `PAGO_RECHAZADO`, con la misma regla que
+    `datosDePago`) y la academia tiene QR. Cualquier otro caso (token inexistente, de otra academia, vencido, confirmado, en
+    verificación, sin QR o con un archivo ilegible) es el mismo 404 `NO_ENCONTRADO`. Una academia suspendida responde 403. No escribe
+    ni audita, y el token queda redactado en el registro técnico, como en la subida del comprobante.
+  - Las dos imágenes salen de `leerImagenDelQr`: si el QR cambió entre leer la clave y leer el archivo, vuelve a leer la clave una vez.
+- **Límite público (criterio 6.6).** La regla `qr-yape` de `LIMITES_PUBLICOS` (`modulos/academias/limite-inicio-sesion.ts`) permite 30
+  `GET` por minuto por conexión, con su propio contador. `HEAD` cuenta en el mismo, y los rechazos también.
+- **Auditoría con huella (criterio 6.2).** `QR_YAPE_ACTUALIZADO` y `QR_YAPE_QUITADO` (entidad `qr_yape_academia`, con la academia
+  como id) guardan en `datosAntes` y `datosDespues` `tieneQr`, `ancho`, `alto` y `sha256`, la huella del PNG guardado. Quitarlo deja
+  `datosDespues: { tieneQr: false }`. Así queda registrado qué QR había antes, aunque el archivo ya no exista.
+- **Aviso en la consulta (criterio 6.7).** `datosDePagoPublicosSchema` (`packages/contratos/src/qr-yape.ts`) suma a `datosDePago` la
+  clave `qrYape: true`, solo si la academia tiene QR y la solicitud puede pagarse; si no, la clave no está. La imagen no viaja en la
+  consulta: la web la pide aparte, con el token (`useQrDeSolicitud`).
+- **Dónde se ve en la web.** `frontend/src/modulos/qr-yape/` tiene `ImagenQr`, `BotonQrDeRecepcion`, `api.ts` y `hooks.ts`;
+  `useImagenDeObjeto` revoca la URL al salir y no guarda nada en la caché ni en el almacenamiento del navegador. La imagen se vuelve a
+  pedir con cada respuesta nueva de la consulta: el QR visible es siempre el que acompaña al número y al titular. En Configuración,
+  `SeccionQrYape.tsx` (con `DialogoQuitarQrYape.tsx`) va debajo del formulario y antes del logo. En la confirmación y el seguimiento,
+  `DatosDePago.tsx` muestra el QR con «Guardar imagen del QR» y, si hay titular, la frase de Yape. En recepción,
+  `DialogoRegistrarComprobante`, `DialogoRenovar` y `DialogoCobrarClase` piden la imagen una vez, cuando Yape está elegido
+  (`useQrDeRecepcion`), y muestran «Mostrar QR de Yape» (`BotonQrDeRecepcion`), que la abre a pantalla completa.
+- **Semilla.** `delfines` tiene un QR de ejemplo de 600 × 600 píxeles que dice que no sirve para pagar (`backend/prisma/seed.ts`).
+  Se agrega solo si la academia nunca tuvo una fila de QR, así que repetir `npm run db:preparar` no vuelve a poner uno que el
+  administrador quitó o cambió. `tiburones` queda sin QR.
+- **Pruebas.** Los commits «Pruebas protegidas (037b): …» van antes de la implementación. Las de integración están en
+  `backend/test/integracion/qr-yape/`; las de la web, en `frontend/src/modulos/seguimiento/QrDeYape.test.tsx`,
+  `frontend/src/modulos/configuracion/SeccionQrYape.test.tsx` y `frontend/src/lib/celular.test.ts`.
+- **Lo que todavía no trae.** El sistema no lee el QR que se sube: si la imagen no es un QR de Yape, solo se ve en la vista previa
+  antes de guardar. Un administrador puede cambiar el QR por el de otra cuenta; queda auditado con la huella, y la imagen anterior
+  no se guarda (riesgos aceptados de la 037).
 
 ## Estructura de carpetas
 
@@ -2091,7 +2159,7 @@ piscina/
 │   │   └── modulos/
 │   │       ├── academias/        Alta de academias, Superadmin; la dirección pública del logo (022a, `logo-publico.controller.ts`)
 │   │       ├── salud/            `GET /api/salud` (000) y `GET /api/salud/correo` (028, `correo.controller.ts`)
-│   │       ├── autenticacion/ · usuarios/ · auditoria/ · configuracion/ (022a: el logo, `logo.controller.ts` y `logo.service.ts`)
+│   │       ├── autenticacion/ · usuarios/ · auditoria/ · configuracion/ (022a: el logo, `logo.controller.ts` y `logo.service.ts`; 037b: el QR de Yape, `qr-yape.controller.ts`, `qr-yape.service.ts` y `qr-yape.lectura.ts`, y la clase común `imagen-de-academia.ts`)
 │   │       ├── planes/ · clases/ · matriculas/ · inscripciones/ · caja/ · pagos/ · alumnos/ (022b: el logo del PDF del carnet, `logo-para-carnet.ts`; 025a: `lista.service.ts` y `dominio/lista.ts`; 025b: `clases-de-la-lista.service.ts`) · asistencia/ · panel-alumno/ · panel-entrenador/ · evaluaciones/ · multimedia/ · descuentos/ · clases-particulares/ · cierres/ · recuperables/ · pagos-entrenadores/ · dashboard/   (004, 005a, 005b, 006a, 006b, 007a, 007b, 008a, 008b, 009a, 011, 012, 013, 014a, 015, 016a, 017a, 017b, 018a, 018b, 019, 020, 029 y 032; matriculas/ no tiene controlador; caja/ tiene el historial, el detalle y el PDF de la 006b, en `pdf/`)
 │   │       │   recuperables/ (018a y 018b; DT-13): `recuperables.module.ts`, `recuperables.controller.ts`, `recuperables.service.ts` (habilitar y anular), `agenda.service.ts` (agendar y cancelar), `cancelar-por-cierre.ts` (un cierre cancela las agendadas de su franja, DT-25), `lectura.ts` y `lectura-agenda.ts` (ficha, panel, escaneo, oferta, detalle y sesiones del día), `errores.ts` e `index.ts`; `dominio/`: `meses.ts`, `estado.ts`, `habilitacion.ts`, `agenda.ts` y `motivo-cancelacion.ts`, puros y con pruebas unitarias
 │   │       │   pagos-entrenadores/ (019; DT-12): `pagos-entrenadores.module.ts`, `pagos-entrenadores.controller.ts` y `mis-pagos.controller.ts`, `pagos-entrenadores.service.ts` (registrar y anular), `lectura.ts` (el listado y «mis pagos»), `errores.ts` e `index.ts`; `dominio/`: `periodo.ts`, `descripcion.ts` y `rango.ts`, puros y con pruebas unitarias
