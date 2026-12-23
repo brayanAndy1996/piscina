@@ -6,6 +6,7 @@ import { dniInventado, esperaSegunRetryAfter, pulsarIngresar } from '../ayudas-c
 import { SUPERADMIN_E2E } from '../datos-e2e';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
+import { AVISO_DE_DOMINGO, esDomingoEnLima } from '../utilidades/horarios';
 import {
   type AlumnosDeLaAsistencia,
   exigirDatosDeLa021c,
@@ -1899,6 +1900,8 @@ interface PantallaDe021c {
   preparar?: (page: Page, contexto: ContextoDe021c) => Promise<void>;
   /** Lo que se mide: `main` (por omisión) o el diálogo abierto. */
   zona?: string;
+  /** Necesita «una clase de hoy»: en domingo no hay clases y se omite (038a, DT-14). */
+  necesitaClaseDeHoy?: boolean;
 }
 
 interface ContextoDe021c {
@@ -1939,6 +1942,8 @@ async function verSemana(page: Page) {
 }
 
 async function desplegarUnaClase021c(page: Page) {
+  // En domingo no hay clases de hoy (038a, DT-14): se despliega una de «Semana».
+  if (esDomingoEnLima()) await verSemana(page);
   await page
     .getByRole('button', { name: /\d{2}:\d{2} a \d{2}:\d{2}.*[1-9]\d* alumnos?/ })
     .first()
@@ -2006,6 +2011,7 @@ const PANTALLAS_DE_LA_021C: readonly PantallaDe021c[] = [
     nombre: 'entrenador: inicio con «Tus clases de hoy»',
     roles: ['ENTRENADOR'],
     ruta: () => '/panel',
+    necesitaClaseDeHoy: true,
     preparar: async (page) => {
       await expect(page.getByRole('list', { name: 'Clases de hoy' })).toBeVisible();
     },
@@ -2158,6 +2164,7 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
       for (const rol of pantalla.roles) {
         for (const ancho of ANCHOS) {
           test(`${rol} a ${ancho} px: ${pantalla.nombre}`, async () => {
+            test.skip(pantalla.necesitaClaseDeHoy === true && esDomingoEnLima(), AVISO_DE_DOMINGO);
             const page = await paginaDe021c(rol);
             await abrirPantalla(page, pantalla.ruta(recepcion.datos), ancho);
             await pantalla.preparar?.(page, contexto021c());
@@ -2187,12 +2194,17 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
 
     const entrenador = await paginaDe021c('ENTRENADOR');
     await abrirPantalla(entrenador, '/panel', 1280);
-    const clasesDeHoy = entrenador.getByRole('region', { name: 'Tus clases de hoy' });
-    await expect(clasesDeHoy.getByRole('listitem').first()).toBeVisible();
-    await expect(clasesDeHoy.getByRole('link', { name: 'Ver el horario completo' })).toHaveAttribute(
-      'href',
-      '/panel/mi-horario',
-    );
+    // «Tus clases de hoy» solo se comprueba de lunes a sábado (038a, DT-14).
+    if (esDomingoEnLima()) {
+      test.info().annotations.push({ type: 'comprobación omitida', description: AVISO_DE_DOMINGO });
+    } else {
+      const clasesDeHoy = entrenador.getByRole('region', { name: 'Tus clases de hoy' });
+      await expect(clasesDeHoy.getByRole('listitem').first()).toBeVisible();
+      await expect(clasesDeHoy.getByRole('link', { name: 'Ver el horario completo' })).toHaveAttribute(
+        'href',
+        '/panel/mi-horario',
+      );
+    }
     await abrirPantalla(entrenador, '/panel/mis-pagos', 1280);
     await expect(entrenador.getByRole('list', { name: 'Mis pagos' }).getByText('Cancelado')).toBeVisible();
     await expect(entrenador.getByRole('list', { name: 'Mis pagos' }).getByText('Anulado')).toBeVisible();

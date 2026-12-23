@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { registrarLaAsistenciaDeHoy, sembrarListaPorClase } from '../utilidades/sembrar-025b';
+import { omitirSiEsDomingo } from '../utilidades/horarios';
 import { entrar, fallasDeAxe } from '../utilidades/sesiones-y-axe';
 
 // Historia 025b, criterio 39 (E2E; P16, P-1 a P-3): la vista por clase de la lista de alumnos y la asistencia de hoy del entrenador, de punta a punta con un
@@ -138,6 +139,9 @@ test('el administrador y la secretaria ven a quienes tienen cupo en una clase, c
     await secretaria.getByLabel('Clase', { exact: true }).selectOption({ label: 'Todas' });
     await expect(secretaria).toHaveURL(/\/panel\/alumnos$/);
     await expect(filaDe(secretaria, cliente)).toHaveCount(0);
+
+    // Lo que sigue es la asistencia de hoy: en domingo no hay clases (038a, DT-14); lo anterior ya se comprobó.
+    omitirSiEsDomingo();
 
     // 3. El entrenador ve a sus dos alumnos «Sin registro» y, cuando la secretaria registra la asistencia, «Puntual · 18:04» con «Actualizar».
     const contextoEntrenador = await entrar(contextos, nuevoContexto, datos.nombreCorto, datos.entrenador.dni);

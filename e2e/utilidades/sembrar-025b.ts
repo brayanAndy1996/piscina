@@ -25,7 +25,7 @@ const NOMBRES_DE_LA_SOLICITANTE = { nombres: 'Mía Fernanda', apellidos: 'Salas 
 export interface DatosDeLaVistaPorClase extends DatosDeLasFotos {
   /** La clase de hoy de 18:00 a 19:00 de Ernesto. */
   claseId: string;
-  /** El nombre del día de hoy en Lima, en minúsculas («lunes»), y con mayúscula («Lunes»). */
+  /** El nombre del día de esa clase (hoy en Lima; el sábado si hoy es domingo), en minúsculas («lunes») y con mayúscula («Lunes»). */
   nombreDelDia: string;
   nombreDelDiaCapitalizado: string;
   /** Los dos meses de la vista: el de hoy en Lima y el siguiente, como los escribe la cabecera («Noviembre de 2026»). */
@@ -159,8 +159,8 @@ export async function sembrarListaPorClase(): Promise<DatosDeLaVistaPorClase> {
   return {
     ...datos,
     claseId,
-    nombreDelDia: NOMBRES_DE_LOS_DIAS[diaDeHoy - 1] ?? 'lunes',
-    nombreDelDiaCapitalizado: (NOMBRES_DE_LOS_DIAS[diaDeHoy - 1] ?? 'lunes').replace(/^./, (letra) =>
+    nombreDelDia: NOMBRES_DE_LOS_DIAS[diaDeLaClaseDeHoy - 1] ?? 'lunes',
+    nombreDelDiaCapitalizado: (NOMBRES_DE_LOS_DIAS[diaDeLaClaseDeHoy - 1] ?? 'lunes').replace(/^./, (letra) =>
       letra.toUpperCase(),
     ),
     mesEnCurso: nombreDelMes(anio, mes),
