@@ -1,10 +1,12 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { sembrarCupos } from './sembrar-cupos';
 import { hoyEnLima } from './sembrar-panel';
 import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
@@ -12,9 +14,9 @@ import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 // corrida, todo calculado con el día de hoy de Lima (el reloj del sistema es el de la API: las E2E no fijan la hora). Datos inventados.
 //   - Un administrador y una secretaria (clave inicial igual al DNI y cambio obligatorio) y un entrenador.
 //   - Una clase base del martes de las 08:00 (BASICO) a la que están ligadas las matrículas de origen de los dos alumnos (solo para que existan: nadie las usa) y un plan que las admite.
-//   - Escenario 1, agendar: la clase de MAÑANA (el día de la semana de mañana, a las 17:00 de 17:00 a 18:00, BASICO, aforo 20) y el alumno F con su matrícula del MES ANTERIOR `FINALIZADA` (4 clases, 1 usada) y una habilitación `VIGENTE` de 2 clases hasta el último día
+//   - Escenario 1, agendar: la clase de MAÑANA (el día de la semana de mañana, a las 17:00 de 17:00 a 18:00, BASICO, cupo 20 en su hora) y el alumno F con su matrícula del MES ANTERIOR `FINALIZADA` (4 clases, 1 usada) y una habilitación `VIGENTE` de 2 clases hasta el último día
 //     del mes de mañana (sembrada a mano, sin auditoría). F no tiene matrícula del mes de mañana: es `ALUMNO_VENCIDO` (DR-8), tiene su cuenta de `ALUMNO` (clave inicial igual al DNI) y la secretaria le agenda la clase de mañana con la oferta.
-//   - Escenario 2, registro posterior: la clase de AYER (el día de la semana de ayer, de 10:00 a 11:00, BASICO, aforo 20) y el alumno G, con su matrícula del mes anterior `FINALIZADA`, una habilitación `VIGENTE` de 2 clases hasta el último día del mes en curso y una agendada
+//   - Escenario 2, registro posterior: la clase de AYER (el día de la semana de ayer, de 10:00 a 11:00, BASICO, cupo 20 en su hora) y el alumno G, con su matrícula del mes anterior `FINALIZADA`, una habilitación `VIGENTE` de 2 clases hasta el último día del mes en curso y una agendada
 //     `AGENDADA` de ayer en esa clase, sembrada el primer día del mes, ya terminada y sin asistencia. El día 1 de cada mes ayer es del mes anterior y el registro posterior solo vale en el mes en curso: ese día no hay escenario 2 (`ayer` es `null`).
 // Cada escritura corre con `app.academia_id` de la academia y lo que se lee de vuelta filtra por `academia_id`.
 
@@ -192,6 +194,7 @@ export async function sembrarRecuperacionesAgendadas(
     const secretariaId = await usuario(secretaria, 'SECRETARIA', hashes.secretaria, true);
     const entrenadorId = await usuario(entrenador, 'ENTRENADOR', hashes.entrenador, false);
 
+    await sembrarCupos(tx, academiaId, ['08:00', '10:00', '17:00']);
     const planId = (
       await tx.query<{ id: string }>(
         `INSERT INTO planes (academia_id, nombre, veces_por_semana, clases_por_mes, precio, dias_permitidos, franjas_permitidas, niveles_aplicables)
@@ -203,8 +206,8 @@ export async function sembrarRecuperacionesAgendadas(
     const clase = async (dia: number, horaInicio: string, horaFin: string) =>
       (
         await tx.query<{ id: string }>(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, $3::time(0), $4::time(0), $5::uuid, 20) RETURNING id::text AS id`,
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'BASICO', $2, $3::time(0), $4::time(0), $5::uuid) RETURNING id::text AS id`,
           [academiaId, dia, horaInicio, horaFin, entrenadorId],
         )
       ).rows[0]?.id as string;

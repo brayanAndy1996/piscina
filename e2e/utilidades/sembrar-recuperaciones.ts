@@ -1,10 +1,12 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { sembrarCupos } from './sembrar-cupos';
 import { hoyEnLima } from './sembrar-panel';
 import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE_AGREGADA } from './horarios';
 
@@ -188,6 +190,7 @@ export async function sembrarRecuperaciones(hoy: string = hoyEnLima()): Promise<
     const adminId = await usuario(administrador, 'ADMIN', hashes.administrador, true);
     const entrenadorId = await usuario(entrenador, 'ENTRENADOR', hashes.entrenador, false);
 
+    await sembrarCupos(tx, academiaId, ['10:00', '17:00', '18:00']);
     const plan = async (dia: number) =>
       (
         await tx.query<{ id: string }>(
@@ -200,8 +203,8 @@ export async function sembrarRecuperaciones(hoy: string = hoyEnLima()): Promise<
     const clase = async (dia: number, horaInicio: string, horaFin: string) =>
       (
         await tx.query<{ id: string }>(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, $3::time(0), $4::time(0), $5::uuid, 20) RETURNING id::text AS id`,
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'BASICO', $2, $3::time(0), $4::time(0), $5::uuid) RETURNING id::text AS id`,
           [academiaId, dia, horaInicio, horaFin, entrenadorId],
         )
       ).rows[0]?.id as string;
