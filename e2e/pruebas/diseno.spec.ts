@@ -3209,7 +3209,7 @@ async function controlesBajoLaBarra(page: Page, etiqueta: string): Promise<strin
 // Nada depende de la hora del día: los días de la grilla se recorren todos y las comprobaciones comparan contra lo que la API tiene, no contra «hoy».
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 
-const NOMBRES_DE_LOS_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const;
+const NOMBRES_DE_LOS_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'] as const;
 /** El anillo de foco y el borde de error de la guía, tal como los calcula el navegador. */
 const AQUA_PROFUNDO = 'rgb(11, 122, 126)';
 const ERROR = 'rgb(180, 35, 24)';
@@ -3487,20 +3487,20 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   });
 
   // -------------------------------------------------------------------------------------------------------------------------------------------------
-  // Grilla de clases (criterios 176 a 178 y 198): los siete días a 360 px y la tabla en los demás anchos.
+  // Grilla de clases (criterios 176 a 178 y 198): los seis días con clases (de lunes a sábado, 038a) a 360 px y la tabla en los demás anchos.
   // -------------------------------------------------------------------------------------------------------------------------------------------------
 
-  /** Las clases de la API por día de la semana (1 a 7), para comparar con lo que se ve. */
+  /** Las clases de la API por día de la semana (1 a 6), para comparar con lo que se ve. */
   async function clasesPorDia(): Promise<number[]> {
     const { clases } = (await (await adminApi.get('/api/clases')).json()) as { clases: { diaSemana: number }[] };
-    return [1, 2, 3, 4, 5, 6, 7].map((dia) => clases.filter((c) => c.diaSemana === dia).length);
+    return [1, 2, 3, 4, 5, 6].map((dia) => clases.filter((c) => c.diaSemana === dia).length);
   }
 
-  test('ADMIN a 360 px: el selector de día recorre los siete días y cada uno muestra su columna y sus clases', async () => {
+  test('ADMIN a 360 px: el selector de día recorre los seis días y cada uno muestra su columna y sus clases', async () => {
     const page = await paginaDe021e('ADMIN');
     await abrirPantalla(page, '/panel/clases', 360);
     const grupo = page.getByRole('group', { name: 'Día de la semana' });
-    await expect(grupo.getByRole('button')).toHaveCount(7);
+    await expect(grupo.getByRole('button')).toHaveCount(6);
     const deLaApi = await clasesPorDia();
     for (const [indice, nombre] of NOMBRES_DE_LOS_DIAS.entries()) {
       const boton = grupo.getByRole('button', { name: nombre, exact: true });
@@ -3550,7 +3550,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   });
 
   for (const ancho of [768, 1280] as const) {
-    test(`ADMIN a ${ancho} px: la grilla muestra los siete días sin el selector y, si no cabe, se desplaza dentro de su contenedor`, async () => {
+    test(`ADMIN a ${ancho} px: la grilla muestra los seis días sin el selector y, si no cabe, se desplaza dentro de su contenedor`, async () => {
       const page = await paginaDe021e('ADMIN');
       await abrirPantalla(page, '/panel/clases', ancho);
       await expect(page.getByRole('group', { name: 'Día de la semana' })).toBeHidden();
