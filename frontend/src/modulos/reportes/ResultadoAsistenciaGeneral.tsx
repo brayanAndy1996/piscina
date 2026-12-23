@@ -89,7 +89,9 @@ export function ResultadoAsistenciaGeneral({ datos }: { datos: RespuestaAsistenc
         <Dato titulo="Recuperando">{String(totales.recuperando)}</Dato>
         <Dato titulo="Faltas">{String(totales.faltas)}</Dato>
         <Dato titulo="Promedio por sesión">{totales.promedioPorSesion}</Dato>
-        <Dato titulo="Ocupación">{formatearPorcentaje(totales.porcentajeOcupacion)}</Dato>
+        <Dato titulo="Ocupación">
+          {totales.porcentajeOcupacion === null ? '—' : formatearPorcentaje(totales.porcentajeOcupacion)}
+        </Dato>
       </BloqueDeTotales>
 
       <div className="flex flex-col gap-3">
