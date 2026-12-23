@@ -576,3 +576,23 @@ describe('/panel/cajas: el filtro por persona (030b, criterio 37)', () => {
     expect(llamadas(api, 'GET /api/cajas')).toHaveLength(1);
   });
 });
+
+describe('«Cajas del día»: una suma en cero no es «Cuadra» (040, criterio 25)', () => {
+  it('con dos cajas que no cuadran y se compensan, muestra S/ 0.00 y cuántas no cuadran', async () => {
+    servidor('ADMIN', {
+      'GET /api/cajas/resumen-del-dia?fecha=2026-11-22': () => ({
+        estado: 200,
+        cuerpo: {
+          ...RESUMEN,
+          totales: { ...RESUMEN.totales, diferencia: CERO, diferenciaTotal: CERO, cajasConDiferencia: 2 },
+        },
+      }),
+    });
+    mostrar('/panel/cajas/dia');
+    const totales = await screen.findByRole('region', { name: 'Totales del día' });
+    expect(dato(totales, 'Diferencia en efectivo')).toBe('S/ 0.00');
+    expect(dato(totales, 'Diferencia total')).toBe('S/ 0.00');
+    expect(dato(totales, 'Cajas que no cuadran')).toBe('2');
+    expect(within(totales).queryByText('Cuadra')).not.toBeInTheDocument();
+  });
+});

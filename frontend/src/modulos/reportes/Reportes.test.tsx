@@ -651,6 +651,41 @@ describe('resultados (criterio 42)', () => {
     expect(totales).toHaveTextContent('Cajas que no cuadran1');
   });
 
+  it('R3: una caja MIXTA dice qué método sobra y cuál falta, y la suma en cero no es «Cuadra» (040, criterio 25)', async () => {
+    const base = cierres();
+    const [cerrada, abierta] = base.cajas;
+    await abrir({
+      cierres: () => ({
+        estado: 200,
+        cuerpo: {
+          ...base,
+          cajas: [
+            {
+              ...cerrada,
+              cierre: {
+                ...cerrada?.cierre,
+                diferencia: '-80.00',
+                declaradoYape: '80.00',
+                diferenciaYape: '80.00',
+                diferenciaTotal: '0.00',
+                resultado: 'MIXTO',
+              },
+            },
+            abierta,
+          ],
+          totales: { ...base.totales, diferencia: '0.00', diferenciaTotal: '0.00' },
+        },
+      }),
+    });
+    await userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'CIERRES_CAJA');
+    await verReporte();
+    const cajas = await screen.findByRole('region', { name: 'Cajas' });
+    expect(within(cajas).getByText('Efectivo: faltante de S/ 80.00 · Yape: sobrante de S/ 80.00')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Totales del periodo' })).queryByText('Cuadra'),
+    ).not.toBeInTheDocument();
+  });
+
   it('un 422 dice el mensaje del tope y no ofrece descargas', async () => {
     await abrir({ ingresos: () => error('REPORTE_DEMASIADO_GRANDE', 422, { tope: 5000 }) });
     await verReporte();

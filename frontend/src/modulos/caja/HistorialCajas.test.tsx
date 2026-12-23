@@ -503,6 +503,29 @@ describe('/panel/cajas: la lista', () => {
   });
 });
 
+describe('/panel/cajas: qué método sobra y cuál falta (040, criterio 25)', () => {
+  it('una caja MIXTA se describe por método y con sus declarados; no dice que cuadra', async () => {
+    const mixta = {
+      ...FILA_TARDIA,
+      ultimoCierre: {
+        ...FILA_TARDIA.ultimoCierre,
+        montoDeclarado: '20.00',
+        diferencia: '-80.00',
+        declaradoYape: '168.00',
+        diferenciaYape: '80.00',
+        diferenciaTotal: CERO,
+        resultado: 'MIXTO',
+      },
+    };
+    servidor('ADMIN', { 'GET /api/cajas': () => ({ estado: 200, cuerpo: { ...HISTORIAL, cajas: [mixta] } }) });
+    mostrar('/panel/cajas');
+    const fila = within(await screen.findByRole('list', { name: 'Cajas' })).getByRole('listitem');
+    expect(within(fila).getByText('Efectivo: faltante de S/ 80.00 · Yape: sobrante de S/ 80.00')).toBeInTheDocument();
+    expect(within(fila).getByText('S/ 168.00')).toBeInTheDocument();
+    expect(within(fila).queryByText('Cuadra')).not.toBeInTheDocument();
+  });
+});
+
 describe('/panel/cajas/:id: el detalle de solo lectura', () => {
   it('muestra el resumen, cada cierre con su reapertura y los movimientos, sin egresos ni cierre', async () => {
     servidor('SECRETARIA');
