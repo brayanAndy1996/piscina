@@ -42,6 +42,7 @@ import { cotizarDescuento, type DescuentoLeido, exigirDescuento } from '../descu
 import {
   type ClaseElegida,
   cuposParaInscripcionNueva,
+  insertarHorarioDeClases,
   LLAVE_DEL_PLAN,
   vencimientoDeReservaDelMes,
 } from '../matriculas';
@@ -767,10 +768,7 @@ export class InscripcionesService {
       RETURNING id::text AS id`;
     const matricula = filas[0];
     if (!matricula) throw new Error('La inserción de la matrícula no devolvió ninguna fila.');
-    await tx.cliente.$executeRaw`
-      INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-      SELECT ${tx.academiaId}::uuid, ${matricula.id}::uuid, clase.id
-        FROM unnest(${[...datos.claseIds]}::uuid[]) AS clase(id)`;
+    await insertarHorarioDeClases(tx, matricula.id, datos.claseIds);
   }
 
   /**

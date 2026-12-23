@@ -2,6 +2,7 @@ import type { EstadoClaseParticular, EstadoSolicitud, TipoDescuento } from '@aqu
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { Decimal, type TransaccionAcademia } from '../../infraestructura/prisma';
 import type { ConceptoIngreso } from '../caja/movimientos';
+import { leerClaseIdsParaElCupo } from '../matriculas';
 
 /**
  * Las filas que toma todo cobro y toda verificación de un pago, en el orden de bloqueos de la regla «Orden de bloqueos con la caja» de la 006
@@ -281,10 +282,7 @@ async function bloquearFilas(
      WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matricula.id}::uuid
      ORDER BY (estado = 'RECHAZADO'::estado_pago), registrado_en DESC, id DESC
        FOR UPDATE`;
-  const clases = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
-    SELECT clase_id::text AS clase_id FROM matricula_clases
-     WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matricula.id}::uuid
-     ORDER BY clase_id`;
+  const claseIds = await leerClaseIdsParaElCupo(tx, [matricula.id]);
   return {
     alumno: {
       id: alumno.id,
@@ -322,7 +320,7 @@ async function bloquearFilas(
       monto: pago.monto,
       claveIdempotencia: pago.clave_idempotencia,
     })),
-    claseIds: clases.map((fila) => fila.clase_id),
+    claseIds,
   };
 }
 

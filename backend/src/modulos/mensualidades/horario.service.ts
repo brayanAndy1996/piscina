@@ -9,12 +9,12 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearClasesParaCupo } from '../clases';
 import { validarSeleccion } from '../inscripciones/dominio/seleccion';
+import { leerHorarioDeLaMatricula, reemplazarHorarioPorClases } from '../matriculas';
 import { leerClasesPorIds, leerPlan } from '../inscripciones/lectura';
 import {
   ACCION_HORARIO_CAMBIADO,
   clasesDelCambioConVigencia,
   erroresUniformes,
-  escribirCambioDeClases,
   exigir,
   exigirCupoDeLasQueEntran,
   leerMatriculasConOferta,
@@ -35,8 +35,8 @@ export { ACCION_HORARIO_CAMBIADO };
 /**
  * El cambio de horario de una matrícula (spec 010c, criterios 35 a 41; HU-03, RN-08, RN-11, RN-22, D-23, DT-15, DT-16, DT-20). Una sola transacción de la
  * academia de la sesión, con el orden de bloqueos del criterio 39: `bloquearActorVigente` (primera sentencia) → el alumno con `FOR UPDATE` → la matrícula con
- * `FOR UPDATE` → `bloquearClasesParaCupo` con las clases que salen y las que entran, en una sola llamada → «ahora» → decisiones → `DELETE` de las clases que
- * salen e `INSERT` de las que entran con `agregada_en` = «ahora» → la auditoría. La matrícula no se actualiza: `clases_totales`, `clases_usadas`, el monto, los
+ * `FOR UPDATE` → `bloquearClasesParaCupo` con las clases que salen y las que entran, en una sola llamada → «ahora» → decisiones → `reemplazarHorarioPorClases` (los días y horas que
+ * entran llevan `agregada_en` = «ahora») → la auditoría. La matrícula no se actualiza: `clases_totales`, `clases_usadas`, el monto, los
  * pagos y la caja no cambian (criterio 37, DR-9).
  *
  * Orden de las decisiones: el actor (401) → la matrícula (404; de otra academia o de un `CLIENTE`, igual que una que no existe) → `MATRICULA_NO_MODIFICABLE`
@@ -99,6 +99,7 @@ export class HorarioService {
     // 3. La matrícula con `FOR UPDATE` y sus clases de ahora.
     const matricula = await bloquearMatriculaParaElCambio(tx, matriculaIdPedido.toLowerCase(), alumno.id);
     const actuales = await leerClaseIdsDeLaMatricula(tx, matricula.id);
+    const filasDelHorario = (await leerHorarioDeLaMatricula(tx, matricula.id)).length;
     // `claseIdsSchema` ya rechaza los ids repetidos (sin distinguir mayúsculas): solo se normalizan y se ordenan.
     const pedidas = datos.claseIds.map((id) => id.toLowerCase()).sort();
     const diferencia = diferenciaDeClases(actuales, pedidas);
@@ -111,7 +112,8 @@ export class HorarioService {
     if (!sePuedeCambiarElHorario(matricula, mesEnCurso)) throw matriculaNoModificable();
 
     // Un cambio sin diferencias (como conjunto): 200 con lo que hay, sin escribir ni auditar (criterio 37, DT-16).
-    if (diferencia.salen.length === 0 && diferencia.entran.length === 0) {
+    // Con un día sin clase sí hay diferencia: las clases pedidas lo reemplazan.
+    if (diferencia.salen.length === 0 && diferencia.entran.length === 0 && filasDelHorario === actuales.length) {
       return { matricula: await responderMatricula(tx, matricula, mesEnCurso, ahora) };
     }
 
@@ -136,8 +138,8 @@ export class HorarioService {
       propias: new Set(actuales),
     });
 
-    // Escrituras: las filas de las clases que salen se borran y las que entran se insertan con «ahora»; las que se quedan no cambian.
-    await escribirCambioDeClases(tx, matricula.id, diferencia, ahora);
+    // Escrituras: los días y horas que salen se borran, los que entran llevan «ahora» y los que se quedan solo toman el nivel de la clase (038a, criterio 13).
+    await reemplazarHorarioPorClases(tx, matricula.id, pedidas, ahora);
     // La auditoría (criterio 40): quién, cuándo, por qué y las clases de antes y de después. Sin DNI, nombres ni datos médicos.
     await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
       actorTipo: 'USUARIO',

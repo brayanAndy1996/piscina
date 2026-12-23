@@ -23,7 +23,13 @@ import { cotizarDescuento } from '../descuentos/aplicacion';
 import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
 import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes } from '../inscripciones/lectura';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
-import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad, LLAVE_DEL_PLAN } from '../matriculas';
+import {
+  type ClaseElegida,
+  contarOcupacion,
+  contarReservasDePrioridad,
+  leerHorarioDeLaMatricula,
+  LLAVE_DEL_PLAN,
+} from '../matriculas';
 import { descuentoAplicadoDe } from '../pagos';
 import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
 import { UsuariosService } from '../usuarios/usuarios.service';
@@ -47,12 +53,13 @@ import {
   sinClasesEnElMes,
 } from './errores';
 import {
+  aClaseDeMensualidad,
   clasesDeLaTitularidad,
   leerAlumno,
-  leerClasesDeLaMatricula,
   leerMatriculasDelAlumno,
   registraElMes,
 } from './lectura';
+import { conFilasSinClase } from './cambio-de-clases';
 import { registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
 
 /** El orden del español para ordenar los planes por nombre. */
@@ -121,13 +128,14 @@ export class RenovacionService {
 
       const actual = matriculas.find((m) => textoDelMes(m) === enCurso && registraElMes(m)) ?? null;
       const planActual = actual === null ? null : await leerPlan(tx, actual.planId);
+      const horarioActual = actual === null ? [] : await leerHorarioDeLaMatricula(tx, actual.id);
       const mensualidadActual =
         actual === null || planActual === null
           ? null
           : {
               mes: enCurso,
               plan: { id: planActual.id, nombre: planActual.nombre },
-              clases: await leerClasesDeLaMatricula(tx, actual.id),
+              clases: horarioActual.map(aClaseDeMensualidad),
             };
 
       const base = {
@@ -177,21 +185,25 @@ export class RenovacionService {
           franjasPermitidas: plan.franjasPermitidas,
           nivelesAplicables: plan.nivelesAplicables,
         })),
-        clases: clases.map((clase) => ({
-          id: clase.id,
-          nivel: clase.nivel,
-          diaSemana: clase.diaSemana,
-          horaInicio: clase.horaInicio,
-          horaFin: clase.horaFin,
-          cuposRestantes: cuposParaMostrar({
-            aforo: clase.aforo,
-            ocupacion: ocupacion.get(clase.id) ?? 0,
-            reservas: reservas.get(clase.id) ?? 0,
-            esTitular: titulares.has(clase.id),
-            esMesSiguiente,
-          }),
-          conPrioridad: titulares.has(clase.id),
-        })),
+        // Con las filas sin clase del horario actual (038a, criterio 12), para que la web no las pierda.
+        clases: conFilasSinClase(
+          clases.map((clase) => ({
+            id: clase.id,
+            nivel: clase.nivel,
+            diaSemana: clase.diaSemana,
+            horaInicio: clase.horaInicio,
+            horaFin: clase.horaFin,
+            cuposRestantes: cuposParaMostrar({
+              aforo: clase.aforo,
+              ocupacion: ocupacion.get(clase.id) ?? 0,
+              reservas: reservas.get(clase.id) ?? 0,
+              esTitular: titulares.has(clase.id),
+              esMesSiguiente,
+            }),
+            conPrioridad: titulares.has(clase.id),
+          })),
+          horarioActual,
+        ),
       };
     });
   }

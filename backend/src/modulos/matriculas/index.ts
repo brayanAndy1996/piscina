@@ -8,6 +8,7 @@
 //   contarAgendadasDelDia(tx, claseIds, fecha)            las recuperaciones agendadas de cada clase en una fecha (018b, criterio 21).
 //   cuposParaInscripcionNueva(tx, clases, { anio, mes }, ahora)  el cupo libre de cada clase para una inscripción nueva en ese mes (010d, DT-8): con las reservas de prioridad si es M+1.
 //   contarReservasDePrioridad(tx, claseIds, mesEnCurso, ahora)  los titulares de prioridad de cada clase: sus lugares apartados para el mes siguiente (010a, D-06).
+//   leerHorarioDeLaMatricula(tx, matriculaId), insertarHorarioDeClases, reemplazarHorarioPorClases y leerClaseIdsParaElCupo  el horario (día, hora y nivel) de una matrícula y su clase unida (038a, `horario.ts`).
 // Cuentan sin bloquear: quien llama ya bloqueó las clases con `bloquearClasesParaCupo`. Sin Nest, como `leerConfiguracion`.
 // El cobro (`clasesRestantes`, `montoProporcional`, `calcularTotal`) está en `dominio/cobro.ts`.
 export {
@@ -37,6 +38,13 @@ export {
   vencimientoDeReservaDelMes,
 } from './dominio/reserva';
 export { cuposParaInscripcionNueva } from './cupo-para-nuevos';
+export {
+  insertarHorarioDeClases,
+  leerClaseIdsParaElCupo,
+  leerHorarioDeLaMatricula,
+  reemplazarHorarioPorClases,
+  type FilaDelHorario,
+} from './horario';
 // Desde la 034b: `leerMatriculasAjustadas(tx, ids)` la matrícula (mes, plan, persona y monto calculado) de cada ajuste de monto del reporte R13; sin bloquear.
 export { leerMatriculasAjustadas, type MatriculaAjustada } from './lectura-reportes';
 export { LLAVE_DEL_PLAN } from './restricciones';
