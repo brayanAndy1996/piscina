@@ -1,13 +1,14 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 31 y 43; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira el aforo por clase (criterio 18 de 004: AFORO_MINIMO, AFORO_MAXIMO y `aforo` en los esquemas de clase); quedan los montos.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // Criterio 10 (crítico, RN-25, D-03): `montoSchema` es un texto con hasta dos decimales, mayor que 0 y como mucho "99999.99";
-// `clasesPorMes` es un entero de 1 en adelante. Criterio 18 (crítico, RN-11): `aforo` es un entero de 20 a 50, con los dos extremos
-// incluidos, en `crearClaseSchema` y `actualizarClaseSchema`; AFORO_MINIMO vale 20 y AFORO_MAXIMO, 50. Los esquemas de la 004 se cargan
-// con importación dinámica: antes de implementarlos la prueba falla con un mensaje claro y no con un error de tipos. Los casos
-// están escritos a mano, de forma independiente de la implementación. Se pide la forma pública del contrato (`safeParse` de zod).
+// `clasesPorMes` es un entero de 1 en adelante. Los esquemas se cargan con importación dinámica: antes de implementarlos la prueba
+// falla con un mensaje claro y no con un error de tipos. Los casos están escritos a mano, de forma independiente de la
+// implementación. Se pide la forma pública del contrato (`safeParse` de zod). (El aforo por clase de la 004, criterio 18, se retiró
+// con la 038b: el cupo es por hora.)
 
 interface Resultado {
   success: boolean;
@@ -202,110 +203,5 @@ describe('criterio 10: precio y clases por mes en crearPlanSchema y actualizarPl
 
     expect(crearPlanSchema.safeParse({ ...PLAN_VALIDO, academiaId }).success).toBe(false);
     expect(actualizarPlanSchema.safeParse({ precio: '120', academiaId }).success).toBe(false);
-  });
-});
-
-// ---------------------------------------------------------------------------------------------------------------------------
-// Clases: aforo
-// ---------------------------------------------------------------------------------------------------------------------------
-
-const CLASE_VALIDA = {
-  nivel: 'BASICO',
-  diaSemana: 1,
-  horaInicio: '08:00',
-  entrenadorId: randomUUID(),
-  aforo: 30,
-};
-
-const AFOROS_INVALIDOS: [string, unknown][] = [
-  ['19', 19],
-  ['51', 51],
-  ['0', 0],
-  ['-20', -20],
-  ['20.5', 20.5],
-  ['100', 100],
-  ['"30" (un texto)', '30'],
-  ['"" (vacío)', ''],
-  ['null', null],
-  ['true', true],
-  ['NaN', Number.NaN],
-  ['Infinity', Number.POSITIVE_INFINITY],
-  ['una lista', [30]],
-];
-
-describe('criterio 18: el aforo en crearClaseSchema y actualizarClaseSchema', () => {
-  const modulo = () =>
-    cargar<{
-      crearClaseSchema: Esquema;
-      actualizarClaseSchema: Esquema;
-      AFORO_MINIMO: number;
-      AFORO_MAXIMO: number;
-    }>('clases.ts', ['crearClaseSchema', 'actualizarClaseSchema', 'AFORO_MINIMO', 'AFORO_MAXIMO']);
-
-  it('criterio 18: AFORO_MINIMO vale 20 y AFORO_MAXIMO vale 50 (RN-11)', async () => {
-    const { AFORO_MINIMO, AFORO_MAXIMO } = await modulo();
-
-    expect(AFORO_MINIMO).toBe(20);
-    expect(AFORO_MAXIMO).toBe(50);
-  });
-
-  it('criterio 18 (control): la clase de ejemplo es válida al crear', async () => {
-    const { crearClaseSchema } = await modulo();
-
-    const resultado = crearClaseSchema.safeParse(CLASE_VALIDA);
-
-    expect(resultado.success, JSON.stringify(resultado.error?.issues)).toBe(true);
-  });
-
-  it('criterio 18: todos los enteros de 20 a 50 se aceptan al crear y al editar', async () => {
-    const { crearClaseSchema, actualizarClaseSchema } = await modulo();
-
-    for (let aforo = 20; aforo <= 50; aforo++) {
-      expect(crearClaseSchema.safeParse({ ...CLASE_VALIDA, aforo }).success, `crear ${aforo}`).toBe(true);
-      expect(actualizarClaseSchema.safeParse({ aforo }).success, `editar ${aforo}`).toBe(true);
-    }
-  });
-
-  it.each(AFOROS_INVALIDOS)(
-    'criterio 18: el aforo %s se rechaza al crear y al editar, con el error en aforo',
-    async (_nombre, aforo) => {
-      const { crearClaseSchema, actualizarClaseSchema } = await modulo();
-
-      const crear = crearClaseSchema.safeParse({ ...CLASE_VALIDA, aforo });
-      const editar = actualizarClaseSchema.safeParse({ aforo });
-
-      expect(crear.success).toBe(false);
-      expect(camposConError(crear)).toContain('aforo');
-      expect(editar.success).toBe(false);
-      expect(camposConError(editar)).toContain('aforo');
-    },
-  );
-
-  it('criterio 18: sin aforo no se puede crear una clase', async () => {
-    const { crearClaseSchema } = await modulo();
-    const sinAforo: Record<string, unknown> = { ...CLASE_VALIDA };
-    delete sinAforo['aforo'];
-
-    const resultado = crearClaseSchema.safeParse(sinAforo);
-
-    expect(resultado.success).toBe(false);
-    expect(camposConError(resultado)).toContain('aforo');
-  });
-
-  it('criterio 18: un aforo inválido junto a otros campos válidos se rechaza entero al editar', async () => {
-    const { actualizarClaseSchema } = await modulo();
-
-    const resultado = actualizarClaseSchema.safeParse({ aforo: 19, activo: false, entrenadorId: randomUUID() });
-
-    expect(resultado.success).toBe(false);
-    expect(camposConError(resultado)).toContain('aforo');
-  });
-
-  it('criterio 6/18: los esquemas son estrictos: academiaId no es del contrato y se rechaza al crear y al editar', async () => {
-    const { crearClaseSchema, actualizarClaseSchema } = await modulo();
-    const academiaId = randomUUID();
-
-    expect(crearClaseSchema.safeParse({ ...CLASE_VALIDA, academiaId }).success).toBe(false);
-    expect(actualizarClaseSchema.safeParse({ aforo: 30, academiaId }).success).toBe(false);
   });
 });

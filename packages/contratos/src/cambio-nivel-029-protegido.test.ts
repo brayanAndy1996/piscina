@@ -1,4 +1,5 @@
 // spec: 029-ajustes-pruebas (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 43; D-43 punto 9, aprobada por Bryan el 22/12/2026): `horario` lleva `{ matriculaId, horario }` (día y hora) en vez de `claseIds`.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as contratos from './index';
@@ -19,7 +20,12 @@ function cargar(): EsquemaDePrueba {
 }
 
 const valido = { nivelActual: 'BASICO', nivel: 'INTERMEDIO', motivo: 'Aprobó la evaluación' };
-const horario = { matriculaId: randomUUID(), claseIds: [randomUUID(), randomUUID(), randomUUID()] };
+const elegido = [
+  { diaSemana: 1, horaInicio: '07:00' },
+  { diaSemana: 3, horaInicio: '07:00' },
+  { diaSemana: 5, horaInicio: '18:00' },
+];
+const horario = { matriculaId: randomUUID(), horario: elegido };
 const acepta = (valor: unknown): boolean => cargar().safeParse(valor).success;
 
 describe('cambiarNivelSchema (lote 029, criterio 2.2)', () => {
@@ -82,18 +88,22 @@ describe('cambiarNivelSchema (lote 029, criterio 2.2)', () => {
     }
   });
 
-  it('el horario es de una sola matrícula: matriculaId UUID y claseIds según claseIdsSchema, sin claves de más', () => {
-    expect(acepta({ ...valido, horario: { claseIds: horario.claseIds } }), 'sin matriculaId').toBe(false);
-    expect(acepta({ ...valido, horario: { matriculaId: horario.matriculaId } }), 'sin claseIds').toBe(false);
+  it('el horario es de una sola matrícula: matriculaId UUID y horario según horarioElegidoSchema, sin claves de más', () => {
+    expect(acepta({ ...valido, horario: { horario: elegido } }), 'sin matriculaId').toBe(false);
+    expect(acepta({ ...valido, horario: { matriculaId: horario.matriculaId } }), 'sin horario').toBe(false);
     expect(acepta({ ...valido, horario: { ...horario, matriculaId: 'no-es-uuid' } }), 'matriculaId inválida').toBe(
       false,
     );
-    expect(acepta({ ...valido, horario: { ...horario, claseIds: [] } }), 'claseIds vacío').toBe(false);
-    expect(acepta({ ...valido, horario: { ...horario, claseIds: ['no-es-uuid'] } }), 'claseIds inválidas').toBe(false);
-    const repetida = randomUUID();
-    expect(acepta({ ...valido, horario: { ...horario, claseIds: [repetida, repetida] } }), 'clase repetida').toBe(
-      false,
-    );
+    expect(acepta({ ...valido, horario: { ...horario, horario: [] } }), 'horario vacío').toBe(false);
+    expect(acepta({ ...valido, horario: { ...horario, horario: [randomUUID()] } }), 'ids de clase').toBe(false);
+    expect(
+      acepta({ ...valido, horario: { ...horario, horario: [elegido[0], { diaSemana: 1, horaInicio: '08:00' }] } }),
+      'dos del mismo día',
+    ).toBe(false);
+    expect(
+      acepta({ ...valido, horario: { matriculaId: horario.matriculaId, claseIds: [randomUUID()] } }),
+      'claseIds ya no existe',
+    ).toBe(false);
     expect(acepta({ ...valido, horario: { ...horario, motivo: 'otro' } }), 'clave de más').toBe(false);
     expect(acepta({ ...valido, horario: [horario] }), 'una lista de matrículas').toBe(false);
     expect(acepta({ ...valido, horario: [] }), 'una lista vacía').toBe(false);

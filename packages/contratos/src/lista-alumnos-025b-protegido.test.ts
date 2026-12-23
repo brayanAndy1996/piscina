@@ -1,5 +1,6 @@
 // spec: 025-lista-alumnos (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): ya no hay clases en domingo: la lista de clases se prueba con el sábado (`diaSemanaHoy` sigue admitiendo el 7).
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 39; D-43 punto 9, aprobada por Bryan el 22/12/2026): el filtro de clases suma los grupos «Sin entrenador asignado» (`id: null`).
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -197,6 +198,17 @@ describe('criterio 29: clasesDeLaListaSchema (GET /api/alumnos/clases)', () => {
     const datos = resultado.data as { clases: object[] };
     expect(Object.keys(datos).sort()).toEqual(['clases', 'mes']);
     expect(Object.keys(datos.clases[0] as object).sort()).toEqual(CLAVES_DE_LA_CLASE_CON_CONTEO);
+  });
+
+  it('038b, criterio 39: un grupo «Sin entrenador asignado» es un elemento con `id: null` y las mismas claves', async () => {
+    const { clasesDeLaListaSchema } = await cargarClases();
+
+    const resultado = clasesDeLaListaSchema.safeParse({
+      ...CLASES_VALIDAS,
+      clases: [CLASE_CON_CONTEO, { ...CLASE_CON_CONTEO, id: null, nivel: 'AVANZADO' }],
+    });
+
+    expect(resultado.success, JSON.stringify(resultado.error?.issues)).toBe(true);
   });
 
   it('una academia sin clases activas responde clases: [] y es válido', async () => {
