@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterio 36; D-43): suma los estados `PENDIENTE` y `RECHAZADA`, las columnas `resuelta_por`, `resuelta_en` y `motivo_rechazo` (con su llave compuesta y su `UPDATE` por columna) y las transiciones nuevas; una `VISIBLE` lleva quién y cuándo la aprobó. No se quitó ninguna comprobación.
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AL_ACTUALIZAR,
@@ -17,7 +18,7 @@ import {
   triggersDe,
 } from '../../utilidades/catalogo-evaluaciones';
 import { ejecutarComo } from '../../utilidades/base-datos';
-import { exigirTablasDe014 } from '../../utilidades/escenario-multimedia';
+import { exigirModeloDe041b, exigirTablasDe014 } from '../../utilidades/escenario-multimedia';
 import { problemasDeLaPolitica } from '../../utilidades/politicas';
 
 // Criterio 1 (crítico, RN-19, D-23), parte del catálogo y de los privilegios: la migración `<marca>_multimedia` crea los tipos `tipo_multimedia` (solo `FOTO`; la 014b agrega `VIDEO`, DT-19) y `estado_multimedia` (`SUBIENDO`, `VISIBLE`, `ELIMINADA`, `DESCARTADA`) y la tabla `multimedia`
@@ -48,11 +49,18 @@ describe('criterio 1: la tabla y los tipos existen', () => {
     await exigirTablasDe014();
   });
 
-  it('criterio 1: tipo_multimedia tiene solo FOTO (DT-19) y estado_multimedia tiene exactamente SUBIENDO, VISIBLE, ELIMINADA y DESCARTADA', async () => {
-    await exigirTablasDe014();
+  it('criterio 1 y 041b, criterio 36: tipo_multimedia tiene solo FOTO (DT-19) y estado_multimedia tiene exactamente SUBIENDO, PENDIENTE, VISIBLE, RECHAZADA, ELIMINADA y DESCARTADA', async () => {
+    await exigirModeloDe041b();
 
     expect(await etiquetasDelTipo('tipo_multimedia')).toEqual(['FOTO']);
-    expect(await etiquetasDelTipo('estado_multimedia')).toEqual(['DESCARTADA', 'ELIMINADA', 'SUBIENDO', 'VISIBLE']);
+    expect(await etiquetasDelTipo('estado_multimedia')).toEqual([
+      'DESCARTADA',
+      'ELIMINADA',
+      'PENDIENTE',
+      'RECHAZADA',
+      'SUBIENDO',
+      'VISIBLE',
+    ]);
   });
 });
 
@@ -60,6 +68,7 @@ describe('criterio 1: columnas', () => {
   beforeEach(exigirTablasDe014);
 
   it('criterio 1: multimedia tiene las columnas de la spec, con su tipo y su nulabilidad', async () => {
+    await exigirModeloDe041b();
     const columnas = await columnasDe('multimedia');
     const esperado: Record<string, { tipo: RegExp; obligatoria: boolean }> = {
       id: { tipo: /^uuid$/, obligatoria: true },
@@ -80,6 +89,9 @@ describe('criterio 1: columnas', () => {
       eliminada_en: { tipo: /^timestamp\(3\) with time zone$/, obligatoria: false },
       eliminada_por: { tipo: /^uuid$/, obligatoria: false },
       archivos_borrados_en: { tipo: /^timestamp\(3\) with time zone$/, obligatoria: false },
+      resuelta_por: { tipo: /^uuid$/, obligatoria: false },
+      resuelta_en: { tipo: /^timestamp\(3\) with time zone$/, obligatoria: false },
+      motivo_rechazo: { tipo: /^(text|character varying\(\d+\))$/, obligatoria: false },
     };
 
     for (const [nombre, regla] of Object.entries(esperado)) {
@@ -138,11 +150,13 @@ describe('criterio 1: claves, únicos y llaves foráneas', () => {
     expect(indice?.parcial).toMatch(/DESCARTADA/);
   });
 
-  it('criterio 1: tiene las tres llaves compuestas de la spec: el alumno, quien sube y quien elimina, cada uno junto con la academia', async () => {
+  it('criterio 1 y 041b, criterio 36: tiene las llaves compuestas de la spec: el alumno, quien sube, quien elimina y quien resuelve, cada uno junto con la academia', async () => {
+    await exigirModeloDe041b();
     expect(await llavesCompuestasDe('multimedia')).toEqual(
       expect.arrayContaining([
         'academia_id,alumno_id->alumnos(academia_id,id)',
         'academia_id,eliminada_por->usuarios(academia_id,id)',
+        'academia_id,resuelta_por->usuarios(academia_id,id)',
         'academia_id,subido_por->usuarios(academia_id,id)',
       ]),
     );
@@ -151,7 +165,7 @@ describe('criterio 1: claves, únicos y llaves foráneas', () => {
   it('criterio 1: toda llave foránea de multimedia es compuesta, empieza por academia_id (criterio 12 de 001) y no borra en cascada', async () => {
     const llaves = (await llavesForaneasDe('multimedia')).filter((llave) => llave.destino !== 'academias');
 
-    expect(llaves.length).toBeGreaterThanOrEqual(3);
+    expect(llaves.length).toBeGreaterThanOrEqual(4);
     for (const llave of llaves) {
       expect(llave.columnas[0], `${llave.nombre} empieza por academia_id`).toBe('academia_id');
       expect(llave.columnas.length, `${llave.nombre} es compuesta`).toBeGreaterThanOrEqual(2);
@@ -162,6 +176,7 @@ describe('criterio 1: claves, únicos y llaves foráneas', () => {
   });
 
   it('criterio 1: la tabla tiene CHECK sobre el mes, el año, el ancho, el alto, las dos claves y eliminada_*/archivos_borrados_en', async () => {
+    await exigirModeloDe041b();
     const { rows } = await ejecutarComo(
       'propietario',
       `SELECT pg_catalog.pg_get_constraintdef(c.oid) AS definicion
@@ -179,6 +194,9 @@ describe('criterio 1: claves, únicos y llaves foráneas', () => {
       'eliminada_en',
       'eliminada_por',
       'archivos_borrados_en',
+      'resuelta_por',
+      'resuelta_en',
+      'motivo_rechazo',
     ]) {
       expect(definiciones, `un CHECK menciona ${columna}`).toMatch(new RegExp(`\\b${columna}\\b`));
     }
@@ -251,12 +269,22 @@ describe('criterio 1: privilegios exactos de aquagestion_app sobre multimedia', 
     });
   });
 
-  it('criterio 1: la app puede cambiar exactamente estado, eliminada_en, eliminada_por, archivos_borrados_en y actualizado_en (UPDATE por columna) y no tiene REFERENCES en ninguna', async () => {
+  it('criterio 1 y 041b, criterio 36: la app puede cambiar exactamente estado, eliminada_en, eliminada_por, archivos_borrados_en, actualizado_en, resuelta_por, resuelta_en y motivo_rechazo (UPDATE por columna) y no tiene REFERENCES en ninguna', async () => {
+    await exigirModeloDe041b();
     const { columnas, actualizables, conReferences } = await privilegiosDeColumna('multimedia');
 
-    expect(columnas).toBeGreaterThanOrEqual(18);
+    expect(columnas).toBeGreaterThanOrEqual(21);
     expect([...actualizables].sort()).toEqual(
-      ['actualizado_en', 'archivos_borrados_en', 'eliminada_en', 'eliminada_por', 'estado'].sort(),
+      [
+        'actualizado_en',
+        'archivos_borrados_en',
+        'eliminada_en',
+        'eliminada_por',
+        'estado',
+        'resuelta_por',
+        'resuelta_en',
+        'motivo_rechazo',
+      ].sort(),
     );
     expect(conReferences).toEqual([]);
   });
