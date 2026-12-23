@@ -5,7 +5,7 @@ import { useWatch } from 'react-hook-form';
 import { frasePorTelefono } from '../../../componentes/Telefono';
 import { CampoSelect } from '../../../componentes/ui';
 import { formatearSoles } from '../../../lib/dinero';
-import { type SeleccionDeHorario, seleccionNueva, SIN_SELECCION } from '../../horario/horario';
+import { conUnicaHora, type SeleccionDeHorario, seleccionNueva, SIN_SELECCION } from '../../horario/horario';
 import { SelectorDeHorario } from '../../horario/SelectorDeHorario';
 import { type CamposInscripcion, planesParaNivel } from '../campos';
 import { type FormularioInscripcion, mensajeDeError } from './comun';
@@ -86,7 +86,10 @@ export function PasoPlan({ form, oferta, horas, permiteDistintas }: Propiedades)
                       onChange: (evento: ChangeEvent<HTMLInputElement>) => {
                         clearErrors(['inscripcion.planId', ...ERRORES_DEL_HORARIO]);
                         const elegido = planes.find((otro) => otro.id === evento.target.value);
-                        setValue('inscripcion.seleccion', elegido ? seleccionNueva(elegido) : SIN_SELECCION);
+                        setValue(
+                          'inscripcion.seleccion',
+                          elegido ? conUnicaHora(seleccionNueva(elegido), elegido, horas) : SIN_SELECCION,
+                        );
                       },
                     })}
                   />

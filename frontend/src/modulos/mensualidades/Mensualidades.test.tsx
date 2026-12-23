@@ -410,11 +410,11 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
 
     // En recepción se pueden poner horas distintas por día.
     await usuario.click(within(dialogo).getByRole('checkbox', { name: /Horas distintas por día/ }));
-    const miercoles = within(dialogo).getByRole('group', { name: 'Miércoles' });
+    const miercoles = within(dialogo).getByRole('group', { name: 'Hora del miércoles' });
     expect(within(miercoles).getByRole('radio', { name: /19:00 a 20:00/ })).toBeDisabled();
     expect(within(miercoles).getByRole('radio', { name: /18:00 a 19:00/ })).toBeChecked();
-    const lunes = within(dialogo).getByRole('group', { name: 'Lunes' });
-    expect(within(lunes).queryByRole('radio', { name: /19:00 a 20:00/ })).toBeDisabled();
+    const lunes = within(dialogo).getByRole('group', { name: 'Hora del lunes' });
+    expect(within(lunes).getByRole('radio', { name: /19:00 a 20:00/ })).toBeDisabled();
   });
 
   it('cambiar de plan borra el horario y la cotización se vuelve a pedir con la elección nueva', async () => {

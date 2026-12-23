@@ -100,6 +100,22 @@ export function horasParaDias(
   });
 }
 
+/**
+ * Con los días completos y una sola hora abierta en todo el plan, esa hora ya va marcada (como los días, cuando el plan permite justo los que pide):
+ * no hay nada que elegir. No marca una hora llena ni toca la elección de horas distintas.
+ */
+export function conUnicaHora(
+  seleccion: SeleccionDeHorario,
+  plan: PlanParaElegir,
+  disponibles: readonly HoraDisponible[],
+  actuales: readonly DiaYHora[] = [],
+): SeleccionDeHorario {
+  if (seleccion.distintas || seleccion.hora !== '' || seleccion.dias.length !== plan.vecesPorSemana) return seleccion;
+  const opciones = horasParaDias(disponibles, plan, seleccion.dias, actuales);
+  const unica = opciones.length === 1 ? opciones[0] : undefined;
+  return unica && !unica.llena ? { ...seleccion, hora: unica.horaInicio } : seleccion;
+}
+
 /** Los días y horas elegidos, en orden de día, tal como viajan a la API (`horario`). Un día sin hora no sale. */
 export function horarioDe(seleccion: SeleccionDeHorario, permiteDistintas = true): DiaYHora[] {
   const distintas = permiteDistintas && seleccion.distintas;

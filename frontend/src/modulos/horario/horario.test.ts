@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alternarDia,
   cambiarModo,
+  conUnicaHora,
   horarioCompleto,
   horarioDe,
   horasParaDias,
@@ -105,6 +106,14 @@ describe('la elección', () => {
     expect(horarioDe(distintas, false)).toEqual([fila(1, '07:00'), fila(3, '07:00')]);
     expect(cambiarModo(distintas, false)).toMatchObject({ distintas: false, hora: '' });
     expect(quitarHoras(distintas, [fila(3, '18:00')]).porDia).toEqual({ '1': '07:00' });
+  });
+
+  it('con una sola hora abierta en el plan, la marca al completar los días; con dos, o llena, no', () => {
+    const una = [hora(1, '18:00', 3), hora(3, '18:00', 1)];
+    expect(conUnicaHora(elegir([1, 3]), PLAN, una).hora).toBe('18:00');
+    expect(conUnicaHora(elegir([1]), PLAN, una).hora).toBe('');
+    expect(conUnicaHora(elegir([1, 5]), PLAN, una).hora).toBe('');
+    expect(conUnicaHora(elegir([1, 3]), PLAN, HORAS).hora).toBe('');
   });
 
   it('parte del horario actual: una sola hora o una por día, y solo lo que el plan permite', () => {

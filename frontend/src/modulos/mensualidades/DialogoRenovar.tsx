@@ -32,6 +32,7 @@ import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
 import {
   claveDeHorario,
+  conUnicaHora,
   horarioCompleto,
   quitarHoras,
   type SeleccionDeHorario,
@@ -292,7 +293,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const elegirPlan = (id: string) => {
     const nuevo = oferta.planes.find((candidato) => candidato.id === id);
     setPlanId(id);
-    setElegida(nuevo ? seleccionNueva(nuevo) : SIN_SELECCION);
+    setElegida(nuevo ? conUnicaHora(seleccionNueva(nuevo), nuevo, oferta.horas) : SIN_SELECCION);
     setSinCupo([]);
     limpiarResultado();
   };

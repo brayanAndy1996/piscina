@@ -5,6 +5,7 @@ import { CampoCasilla, Insignia } from '../../componentes/ui';
 import {
   alternarDia,
   cambiarModo,
+  conUnicaHora,
   type HoraDisponible,
   horasParaDias,
   type OpcionDeHora,
@@ -88,7 +89,7 @@ export function SelectorDeHorario({
   const cambiar = (nueva: SeleccionDeHorario) => {
     const vigente = sinHorasLlenas(nueva, plan, horas, actuales);
     setQuitadas(vigente.quitadas);
-    alCambiar(vigente.seleccion);
+    alCambiar(conUnicaHora(vigente.seleccion, plan, horas, actuales));
   };
 
   const elegirHora = (hora: string, dia?: DiaSemana) => {
@@ -155,19 +156,21 @@ export function SelectorDeHorario({
             const marcado = seleccion.dias.includes(dia);
             const bloqueado = !marcado && seleccion.dias.length >= veces;
             return (
-              <label
-                key={dia}
-                className={`${ESTILO_OPCION} ${bloqueado ? 'cursor-not-allowed text-pizarra' : 'cursor-pointer text-noche'}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={marcado}
-                  disabled={bloqueado}
-                  onChange={() => cambiar(alternarDia(seleccion, dia, veces))}
-                  className="size-5 shrink-0 accent-aqua-profundo"
-                />
-                <span className="min-w-0 break-words">{NOMBRE_DIA[dia]}</span>
-              </label>
+              // Cada día es su propio grupo con su nombre.
+              <div key={dia} role="group" aria-label={NOMBRE_DIA[dia]} className="min-w-0">
+                <label
+                  className={`${ESTILO_OPCION} ${bloqueado ? 'cursor-not-allowed text-pizarra' : 'cursor-pointer text-noche'}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={marcado}
+                    disabled={bloqueado}
+                    onChange={() => cambiar(alternarDia(seleccion, dia, veces))}
+                    className="size-5 shrink-0 accent-aqua-profundo"
+                  />
+                  <span className="min-w-0 break-words">{NOMBRE_DIA[dia]}</span>
+                </label>
+              </div>
             );
           })}
         </div>
@@ -195,7 +198,7 @@ export function SelectorDeHorario({
       ) : distintas ? (
         seleccion.dias.map((dia) => (
           <fieldset key={dia} className="min-w-0">
-            <legend className="text-etiqueta font-semibold text-noche">{NOMBRE_DIA[dia]}</legend>
+            <legend className="text-etiqueta font-semibold text-noche">Hora del {NOMBRE_DIA[dia].toLowerCase()}</legend>
             {radios(horasParaDias(horas, plan, [dia], actuales), `${id}-hora-${dia}`, seleccion.porDia[dia] ?? '', dia)}
           </fieldset>
         ))

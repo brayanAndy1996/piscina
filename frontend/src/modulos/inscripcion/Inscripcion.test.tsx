@@ -438,6 +438,21 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     expect(screen.getByRole('heading', { name: 'Plan y horario' })).toBeInTheDocument();
   });
 
+  it('con una sola hora abierta en el plan, al completar los días ya va marcada; cada día es un grupo con su nombre', async () => {
+    servidor({
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ horas: [hora(1, '18:00'), hora(3, '18:00')] }) }),
+    });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
+    await user.click(screen.getByLabelText(/Plan 2 veces/));
+    await user.click(within(screen.getByRole('group', { name: 'Lunes' })).getByRole('checkbox'));
+    await user.click(within(screen.getByRole('group', { name: 'Miércoles' })).getByRole('checkbox'));
+    expect(radioDeHora(/18:00 a 19:00/)).toBeChecked();
+    await siguiente(user, 'Foto (opcional)');
+  });
+
   it('pide el nivel, el plan, los días y la hora antes de seguir', async () => {
     servidor();
     const user = await abrir();
@@ -466,7 +481,10 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     await llenarFicha(user, 'Plan y horario');
     await elegirPlanDeDos(user);
     await user.click(screen.getByLabelText(/Plan 3 veces/));
-    expect(screen.queryByRole('radio', { name: /a 1[89]:00/, checked: true })).not.toBeInTheDocument();
+    // Los días son los del plan nuevo y la hora de antes (17:00) ya no existe; la única que tiene va marcada.
+    expect(screen.getByText('Elegiste 3 de 3.')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /17:00 a 18:00/ })).not.toBeInTheDocument();
+    expect(radioDeHora(/18:00 a 19:00/)).toBeChecked();
     await user.selectOptions(screen.getByLabelText('Nivel'), 'INTERMEDIO');
     expect(screen.queryByText(/Elegiste/)).not.toBeInTheDocument();
   });
@@ -688,7 +706,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     await elegirPlanDeDos(user);
     await user.click(screen.getByRole('checkbox', { name: /Horas distintas por día/ }));
     await user.click(
-      within(screen.getByRole('group', { name: 'Miércoles' })).getByRole('radio', { name: /18:00 a 19:00/ }),
+      within(screen.getByRole('group', { name: 'Hora del miércoles' })).getByRole('radio', { name: /18:00 a 19:00/ }),
     );
     await pasarPorLaFotoAlResumen(user);
     expect(llamadas(api, POST_COTIZACION)[0]).toMatchObject({

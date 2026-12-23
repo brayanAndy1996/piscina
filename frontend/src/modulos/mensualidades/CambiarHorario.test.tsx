@@ -461,7 +461,7 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
     expect(within(dialogo).getByRole('checkbox', { name: /Horas distintas por día/ })).toBeChecked();
-    const miercoles = within(dialogo).getByRole('group', { name: 'Miércoles' });
+    const miercoles = within(dialogo).getByRole('group', { name: 'Hora del miércoles' });
     expect(within(miercoles).getByRole('radio', { name: /^19:00/ })).toBeChecked();
     expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeDisabled();
     await usuario.click(within(dialogo).getByRole('button', { name: 'Volver' }));
