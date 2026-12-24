@@ -23,11 +23,6 @@ export function subeConAprobacion(rol: RolUsuario): boolean {
   return alcanceDe(rol, 'SUBIR_MULTIMEDIA') === 'CON_APROBACION';
 }
 
-/** Ve las fotos de todos (administrador y secretaria), incluidas las pendientes: sabe cuántas se borran al revocar el uso de imagen. */
-export function veFotosDeTodos(rol: RolUsuario): boolean {
-  return alcanceDe(rol, 'VER_MULTIMEDIA') === 'TODO';
-}
-
 /**
  * Si se ofrece «Borrar» en esa foto (041b, criterio 44): el administrador, en cualquiera; el entrenador, en las que subió él; la secretaria, en ninguna.
  * La lista no trae el id del autor: una pendiente que ve un entrenador es suya, y una aprobada se reconoce por su nombre. La API vuelve a comprobarlo.
