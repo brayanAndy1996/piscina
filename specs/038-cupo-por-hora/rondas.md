@@ -73,3 +73,16 @@ Atacó solo la corrección de la ronda 1.
 
 Resistió: dos titulares por un solo lugar real, el fin de la prioridad el 01/01 a las 00:00, los no titulares, asignar y renovar a la
 vez, el `PUT` de cupos en todos sus casos, R4 filtrado por hora y su cuadre, y el dashboard contra R11.
+
+## 038b · Ronda 3 (23/12/2026): una alta
+
+Atacó solo la corrección de la ronda 2.
+
+- **R3-F1 (alta, carrera de milisegundos):** si entre las dos lecturas de una inscripción se rechazaba el pago de enero de un titular,
+  este no salía ni en las reservas ni en los extras y alguien ocupaba su lugar. Todo se lee ahora en una sola sentencia (30 b).
+- **R3-F2 (media, se corrige):** quien ya había renovado en otra hora volvía a la suya sin que contaran las reservas, y la fecha de la
+  recuperación pasaba del cupo.
+- **R3-F3 (baja, riesgo aceptado):** la recuperación de un cierre de dos meses adelante no cuenta a nadie al asignarla.
+
+Resistió: un modelo de referencia contra 6 estados al azar (1494 comparaciones, sin diferencias), 6 rondas de 14 peticiones a la vez y
+asignar y renovar a la vez (0 deadlocks), los bordes del 31/12 y del 01/01, el aislamiento y el rendimiento con 400 alumnos.

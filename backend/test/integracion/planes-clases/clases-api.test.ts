@@ -510,7 +510,7 @@ describe('clases: API de la academia', () => {
   });
 
   describe('entrenador desactivado con clases (criterio 25)', () => {
-    it('criterio 25: desactivarlo responde 200 como hoy, sus clases siguen activas y la lista las muestra con entrenador.activo false; se le puede dar otro entrenador activo', async () => {
+    it('criterio 25: desactivarlo responde 200 como hoy, sus clases siguen activas y la lista las muestra con entrenador.activo false; se puede cambiar solo la vigencia o dar otro entrenador activo', async () => {
       const clase = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
         nivel: 'BASICO',
         dia_semana: 3,
@@ -523,6 +523,13 @@ describe('clases: API de la academia', () => {
       expect(desactivado.status, JSON.stringify(desactivado.body)).toBe(200);
       const mostrada = (lista.body as { clases: ClaseApi[] }).clases.find((c) => c.id === clase.id);
       expect(mostrada).toMatchObject({ activo: true, entrenador: { id: e.entrenadorA.id, activo: false } });
+
+      const soloVigencia = await editar(clase.id, { vigenciaFin: '2027-12' });
+      expect(soloVigencia.status, JSON.stringify(soloVigencia.body)).toBe(200);
+      expect(claseDe(soloVigencia)).toMatchObject({
+        vigenciaFin: '2027-12',
+        entrenador: { id: e.entrenadorA.id, activo: false },
+      });
 
       const reasignada = await editar(clase.id, { entrenadorId: entrenador2.id });
       expect(reasignada.status, JSON.stringify(reasignada.body)).toBe(200);

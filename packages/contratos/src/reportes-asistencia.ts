@@ -20,7 +20,7 @@ import {
 
 /**
  * Reportes de asistencia y operación (spec 034, entrega 034a: R4 «Asistencia general», R5 «Asistencia por alumno», R7 «Mensualidades» y las opciones de filtro; entrega 034b: R10 «Clases
- * particulares», R11 «Ocupación de aforo», R13 «Excepciones del administrador» y R15 «Cierres y recuperaciones»). Los
+ * particulares», R11 «Ocupación por hora», R13 «Excepciones del administrador» y R15 «Cierres y recuperaciones»). Los
  * esquemas son estrictos en todos los niveles: una consulta con un parámetro de más (también `academiaId`), repetido o con forma inválida es un 400 (criterio 4), y una
  * respuesta solo lleva lo que dice la sección «Contrato» (criterio 9): de una persona, nombres y apellidos; nunca el DNI, datos de contacto, médicos ni del apoderado.
  * Los porcentajes y los promedios viajan como texto con un decimal (`"45.0"`): se calculan con `Decimal` en la API, nunca con coma flotante.

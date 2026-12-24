@@ -9,7 +9,7 @@ import {
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 import { leerCuposPorHora } from '../clases/cupo';
 import { ocupaCupo } from './ocupacion';
-import { claveDeDiaYHora, contarOcupacionPorHora, ocupadosDe } from './ocupacion-por-hora';
+import { claveDeDiaYHora, leerOcupacionDeUnMes, ocupadosDe } from './ocupacion-por-hora';
 
 /** Un día y una hora de la semana del mes (spec 038b, criterios 35, 37 y 38): la única lectura del dashboard, R11 y la ocupación de la semana, para que las tres pantallas digan lo mismo. */
 export interface HoraDeLaSemana {
@@ -34,7 +34,7 @@ export async function leerOcupacionDeLaSemana(
   ahora: Date,
 ): Promise<HoraDeLaSemana[]> {
   const cupos = await leerCuposPorHora(tx);
-  const ocupacion = await contarOcupacionPorHora(tx, null, mes, ahora);
+  const { ocupacion } = await leerOcupacionDeUnMes(tx, null, mes, ahora);
   const filas: HoraDeLaSemana[] = [];
   for (const diaSemana of DIAS_SEMANA) {
     for (const horaInicio of BLOQUES) {

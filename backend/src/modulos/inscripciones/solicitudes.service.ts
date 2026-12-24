@@ -42,7 +42,7 @@ interface FilaBloqueadaDelPago {
  * - `listar`: lectura sin bloqueos ni auditoría. Las 200 solicitudes más recientes de la academia, filtradas por estado visible.
  * - `cancelar`: en una sola transacción, `bloquearActorVigente` → el alumno de la solicitud `FOR UPDATE` (DT-14 de 008) → la solicitud
  *   `FOR UPDATE` → su matrícula `FOR UPDATE` → sus pagos `FOR UPDATE` → `bloquearHorasParaCupo` con sus horas (una llamada). Es el mismo
- *   orden del envío, el cobro y la foto (alumno → solicitud → matrícula → pagos → clases), así que no entra en ciclo con ellos. No toma
+ *   orden del envío, el cobro y la foto (alumno → solicitud → matrícula → pagos → cupo de las horas), así que no entra en ciclo con ellos. No toma
  *   los bloqueos consultivos del envío, que van siempre antes de `alumnos`. No envía correo ni toca la foto (DR-17 y DR-18).
  */
 @Injectable()

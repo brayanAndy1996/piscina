@@ -207,7 +207,6 @@ export class RecuperacionesService {
     const ocupacion = await contarOcupacionDeLaHoraElDia(tx, destino.horaInicio, destino.fecha, ahora, {
       excluirRecuperacionId: recuperacionActualId,
       simulada: { cierreId: cierre.id, claseId, fecha: destino.fecha, horaInicio: destino.horaInicio },
-      sumarReservas: true,
     });
     if (ocupacion > cupo) {
       throw sinCupoEnHoras([{ diaSemana: diaIsoEnLima(destino.fecha), horaInicio: destino.horaInicio }]);

@@ -1,8 +1,7 @@
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 import {
   claveDeDiaYHora,
-  contarOcupacionPorHora,
-  contarReservasDePrioridadPorHora,
+  leerOcupacionDeUnMes,
   type DiaYHoraDeCupo,
   ocupadosDe,
   ocupadosSinCierresDe,
@@ -18,7 +17,7 @@ import { horarioDeLaTitularidad } from './lectura';
  * Sin bloquear nada: quien escribe ya llamó a `bloquearHorasParaCupo` antes de contar. El cupo libre es el de la definición «Cupo libre» sin contar la matrícula que se cambia: en los días y horas que la
  * matrícula ya tiene (`propias`), su propio lugar se resta de la ocupación. En el mes siguiente, las reservas de prioridad restan a quien no es titular de ese día y hora y no a quien sí lo es (la
  * matrícula de M `VIGENTE` que lo incluye). Solo al **renovar**, al titular no le ocupan lugar en su propio día y hora los afectados de una recuperación de cierre (criterio 30 b); en un cambio de
- * horario o de nivel de una matrícula que ya tiene, sí.
+ * horario o de nivel de una matrícula que ya tiene, sí, y hacia una hora que recibe la recuperación de un cierre de ese mes se le restan las reservas como a alguien nuevo.
  */
 
 export interface EntradaDelCupoDelHorario {
@@ -57,14 +56,16 @@ export async function cuposDelHorario(
   const cupoLibrePorClave = new Map<string, number>();
   if (entrada.horario.length === 0) return { cupoLibrePorClave, esMesSiguiente, titulares };
   const horas = [...new Set(entrada.horario.map((fila) => fila.horaInicio))];
-  // Las reservas se leen antes que la ocupación: si alguien renueva entre las dos lecturas, se cuenta dos veces y nunca ninguna.
-  const reservas = esMesSiguiente
-    ? await contarReservasDePrioridadPorHora(tx, horas, mesEnCurso, ahora)
-    : new Map<string, number>();
-  const ocupacion = await contarOcupacionPorHora(tx, horas, mesDeLaMatricula, ahora);
+  const { ocupacion, conRecuperacionDeCierre } = await leerOcupacionDeUnMes(tx, horas, mesDeLaMatricula, ahora, {
+    conCierresDelMes: !entrada.renovacion && esMesSiguiente,
+  });
+  // En un cambio de horario o de nivel, quien va hacia una hora que recibe la recuperación de un cierre de ese mes se mide como alguien nuevo (criterio 30 b): también se le restan las reservas.
+  const titularidad = new Set(
+    [...titulares].filter((clave) => entrada.propias.has(clave) || !conRecuperacionDeCierre.has(clave)),
+  );
   for (const fila of entrada.horario) {
     const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
-    const esTitular = titulares.has(clave);
+    const esTitular = titularidad.has(clave);
     const ocupados =
       entrada.renovacion && esTitular ? ocupadosSinCierresDe(ocupacion.get(clave)) : ocupadosDe(ocupacion.get(clave));
     cupoLibrePorClave.set(
@@ -72,11 +73,11 @@ export async function cuposDelHorario(
       cupoLibre({
         cupo: entrada.cupos.get(fila.horaInicio) ?? 0,
         ocupacion: ocupados - (entrada.propias.has(clave) ? 1 : 0),
-        reservas: reservas.get(clave) ?? 0,
+        reservas: ocupacion.get(clave)?.reservas ?? 0,
         esTitular,
         esMesSiguiente,
       }),
     );
   }
-  return { cupoLibrePorClave, esMesSiguiente, titulares };
+  return { cupoLibrePorClave, esMesSiguiente, titulares: titularidad };
 }
