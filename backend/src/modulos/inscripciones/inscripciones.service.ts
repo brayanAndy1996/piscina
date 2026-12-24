@@ -12,7 +12,7 @@ import {
   type HorarioElegido,
   type MesesInscripcion,
   type NivelNatacion,
-  type PlanPublico,
+  type PlanDeInscripcion,
   type RespuestaCotizacion,
   type RespuestaFormularioInscripcion,
   type RespuestaInscripcionCreada,
@@ -187,26 +187,25 @@ export class InscripcionesService {
   // -------------------------------------------------------------------------------------------------------------------------------
 
   /**
-   * Los datos del formulario. Sin `mes` o con M, lo de la 005. Con el mes siguiente abierto (ventana o apertura anticipada), los planes vigentes el día 1 y cada día y hora abierta con el cupo libre
-   * para una inscripción nueva en M+1 (con las reservas de prioridad, D-06; también con 0, criterio 24). Un `mes` que no es de inscripción: `planes` y `horas` vacíos (DT-5).
+   * Los datos del formulario. Los planes son todos los `VIGENTE` y `PROGRAMADO` hoy, sea cual sea `mes`, cada uno con los meses de inscripción en que se puede elegir (038c, criterio 44).
+   * Las horas son las del `mes` pedido (sin él, M): cada día y hora abierta con el cupo libre para una inscripción nueva en ese mes (en M+1, con las reservas de prioridad, D-06; también con 0,
+   * 038b, criterio 24). Un `mes` que no es de inscripción: `horas` vacías.
    */
   async leerFormulario(academia: AcademiaResuelta, mesPedido?: string): Promise<RespuestaFormularioInscripcion> {
     const ahora = this.reloj.ahora();
     const hoy = hoyEnLima(ahora);
-    const mesActual = mesEnCurso(ahora);
-    const mesElegido = mesPedido ?? mesActual;
+    const mesElegido = mesPedido ?? mesEnCurso(ahora);
     return this.baseDatos.conAcademia(academia.id, async (tx) => {
       const configuracion = await leerConfiguracion(tx, { registro: this.registro });
       const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
-      const permitido =
-        mesElegido === mesActual ||
-        mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura).includes(mesElegido);
-      const fechaDePlan = fechaDelPlan(mesElegido, mesActual, hoy);
-      const planes = permitido
-        ? (await leerPlanes(tx))
-            .filter((plan) => estadoDelPlan(plan, fechaDePlan) === 'VIGENTE')
-            .sort((a, b) => compararPlanes(a, b, COMPARADOR))
-        : [];
+      const mesesDeInscripcion = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura);
+      const permitido = mesesDeInscripcion.includes(mesElegido);
+      const planes = (await leerPlanes(tx))
+        .filter((plan) => {
+          const estado = estadoDelPlan(plan, hoy);
+          return estado === 'VIGENTE' || estado === 'PROGRAMADO';
+        })
+        .sort((a, b) => compararPlanes(a, b, COMPARADOR));
       // Cada día y hora abierta, sin clases ni entrenadores (038b, criterio 24).
       const abiertas = permitido ? await leerHorasAbiertas(tx) : new Map<string, number>();
       const todas = DIAS_SEMANA.flatMap((diaSemana) =>
@@ -221,7 +220,7 @@ export class InscripcionesService {
         ...fila,
         cuposRestantes: Math.max(0, libres.get(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)) ?? 0),
       }));
-      const planesPublicos: PlanPublico[] = planes.map((plan) => ({
+      const planesPublicos: PlanDeInscripcion[] = planes.map((plan) => ({
         id: plan.id,
         nombre: plan.nombre,
         vecesPorSemana: plan.vecesPorSemana,
@@ -231,6 +230,8 @@ export class InscripcionesService {
         diasPermitidos: plan.diasPermitidos,
         franjasPermitidas: plan.franjasPermitidas,
         nivelesAplicables: plan.nivelesAplicables,
+        vigenciaInicio: plan.vigenciaInicio,
+        meses: mesesDeInscripcion.filter((mes) => vigenteEnElMes(plan, mes, ahora)),
       }));
       return {
         academia: { nombre: academia.nombre, telefono: configuracion.telefono },
@@ -257,15 +258,13 @@ export class InscripcionesService {
    */
   async cotizar(academia: AcademiaResuelta, datos: CotizarInscripcion): Promise<RespuestaCotizacion> {
     const ahora = this.reloj.ahora();
-    const hoy = hoyEnLima(ahora);
     const mesActual = mesEnCurso(ahora);
     const mesElegido = datos.mes ?? mesActual;
     return this.baseDatos.conAcademia(academia.id, async (tx) => {
       // Un mes que no es de inscripción (010d, DT-4): `MES_CAMBIO` con el mes en curso, antes de mirar el plan.
       await this.exigirMesDeInscripcion(tx, mesElegido, mesActual, ahora);
-      const fechaDePlan = fechaDelPlan(mesElegido, mesActual, hoy);
       const plan = await leerPlan(tx, datos.planId);
-      if (!plan || !planDisponible(plan, datos.nivel, fechaDePlan)) throw planNoDisponible();
+      if (!plan || !planDisponible(plan, datos.nivel, mesElegido, ahora)) throw planNoDisponible();
       const errores = validarHorario(plan, datos.horario, 'horario');
       if (errores.length > 0) throw seleccionNoValida(errores);
       const cotizacion = cotizarDelMes(plan, datos.horario, mesElegido, mesActual, ahora);
@@ -297,7 +296,6 @@ export class InscripcionesService {
       creada = await this.baseDatos.conAcademia(academia.id, (tx) =>
         this.enviarEnTransaccion(tx, academia, datos, {
           ahora,
-          hoy,
           menor,
           ipOrigen,
           actor: recepcion === undefined ? null : actorDeSesion(recepcion),
@@ -364,14 +362,13 @@ export class InscripcionesService {
     datos: EnviarInscripcion,
     contexto: {
       ahora: Date;
-      hoy: string;
       menor: boolean;
       ipOrigen: string | null;
       /** Quien inscribe desde recepción (007, criterio 34): un `ADMIN` o una `SECRETARIA` con su sesión; `null` si se inscribe el público. */
       actor: { id: string; versionToken: number } | null;
     },
   ): Promise<ResultadoDelEnvio> {
-    const { ahora, hoy, menor, ipOrigen, actor } = contexto;
+    const { ahora, menor, ipOrigen, actor } = contexto;
     // 0. Desde recepción, el actor sigue vigente dentro de la transacción: primera sentencia (DT-5 de 002, criterio 34 a). Si dejó de serlo,
     //    401 sin escribir nada.
     if (actor !== null) {
@@ -415,9 +412,8 @@ export class InscripcionesService {
     await this.exigirMesDeInscripcion(tx, mesElegido, mesActual, ahora);
 
     // 4. El plan: activo, vigente el primer día del mes elegido (hoy para M) y para el nivel elegido (un mismo error para todos los casos).
-    const fechaDePlan = fechaDelPlan(mesElegido, mesActual, hoy);
     const plan = await leerPlan(tx, planId);
-    if (!plan || !planDisponible(plan, datos.alumno.nivel, fechaDePlan)) throw planNoDisponible();
+    if (!plan || !planDisponible(plan, datos.alumno.nivel, mesElegido, ahora)) throw planNoDisponible();
 
     // 5. La persona: filas del cliente (`alumnos`, `solicitudes_inscripcion`, `matriculas`) con `FOR UPDATE`.
     const cliente = await this.comprobarPersona(tx, dni, ahora);
@@ -913,14 +909,23 @@ function descuentoDeLaCotizacion(
   return aplicado;
 }
 
-/** ¿Se ofrece el plan para ese nivel en esa fecha (hoy para M, el día 1 para M+1; la de Lima)? Activo, vigente ese día y con el nivel entre los que aplica. */
-function planDisponible(plan: PlanLeido, nivel: Parameters<typeof planAplicaAlNivel>[1], hoy: string): boolean {
-  return estadoDelPlan(plan, hoy) === 'VIGENTE' && planAplicaAlNivel(plan, nivel);
+/**
+ * La regla de vigencia por mes de la inscripción (010d): el plan está activo y vigente hoy (la fecha de Lima de `ahora`) para el mes en curso, y el día 1 del mes para el
+ * siguiente (DT-5 de 010). La usan los `meses` del formulario (038c, criterio 44), la cotización y el envío.
+ */
+function vigenteEnElMes(plan: PlanLeido, mes: string, ahora: Date): boolean {
+  const fecha = mes === mesEnCurso(ahora) ? hoyEnLima(ahora) : primerDiaDelMes(mesDeTexto(mes));
+  return estadoDelPlan(plan, fecha) === 'VIGENTE';
 }
 
-/** La fecha con la que se mira la vigencia del plan: hoy para M y el día 1 del mes para M+1 (DT-5 de 010). */
-function fechaDelPlan(mesElegido: string, mesActual: string, hoy: string): string {
-  return mesElegido === mesActual ? hoy : primerDiaDelMes(mesDeTexto(mesElegido));
+/** ¿Se ofrece el plan para ese nivel en ese mes de inscripción? */
+function planDisponible(
+  plan: PlanLeido,
+  nivel: Parameters<typeof planAplicaAlNivel>[1],
+  mes: string,
+  ahora: Date,
+): boolean {
+  return vigenteEnElMes(plan, mes, ahora) && planAplicaAlNivel(plan, nivel);
 }
 
 /**

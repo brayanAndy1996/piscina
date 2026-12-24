@@ -63,6 +63,7 @@ interface FormularioInscripcion {
     diasPermitidos: number[];
     franjasPermitidas: string[];
     nivelesAplicables: string[];
+    meses: string[];
   }[];
   horas: { diaSemana: number; horaInicio: string; cuposRestantes: number }[];
   consentimientos: { version: string };
@@ -78,8 +79,9 @@ export async function inscribir(
     publico.get(`/api/a/${nombreCorto}/inscripcion`),
     'formulario',
   );
-  const plan = formulario.planes[0];
-  if (!plan) throw new Error('no hay planes vigentes');
+  // El formulario trae todos los planes (038c): solo sirve uno que se pueda elegir en su mes.
+  const plan = formulario.planes.find((p) => p.meses.includes(formulario.mes));
+  if (!plan) throw new Error('no hay planes que se puedan elegir este mes');
   const nivel = plan.nivelesAplicables[0] ?? 'BASICO';
   // El horario (038b): tantos días como veces por semana, todos a la primera hora del plan que tenga lugar en ellos.
   const horario = plan.franjasPermitidas

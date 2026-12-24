@@ -63,7 +63,8 @@ export function inscribir(contexto) {
   // Una persona de un nivel al azar, con un plan que se pueda armar con cupo.
   const nivel = alAzar(NIVELES);
   const eleccion = elegirPlanYHorario({
-    planes: formulario.planes.filter((p) => p.nivelesAplicables.indexOf(nivel) >= 0),
+    // El formulario trae todos los planes (038c): solo los que se pueden elegir en ese mes.
+    planes: formulario.planes.filter((p) => p.meses.indexOf(mes) >= 0 && p.nivelesAplicables.indexOf(nivel) >= 0),
     horas: formulario.horas,
   });
   if (!eleccion) {
