@@ -424,11 +424,11 @@ export async function sembrarDatosSensibles(
   const motivoDelAjuste = `MOTIVO-AJUSTE-UNICO-${n}`;
   await ejecutarComo(
     'propietario',
-    `UPDATE cobros SET monto_ajustado = 88.50, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
+    `UPDATE cobros SET monto_ajustado = 88517, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
     [academiaId, alumno.matriculaId, motivoDelAjuste],
     contexto,
   );
-  textos.push(motivoDelAjuste, '88.5');
+  textos.push(motivoDelAjuste, '88517');
 
   // Una asistencia posterior con su motivo y quién la registró.
   const motivoPosterior = `MOTIVO-POSTERIOR-UNICO-${n}`;
