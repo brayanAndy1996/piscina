@@ -433,6 +433,26 @@ const PRIVILEGIOS_POR_RETIRAR = Object.freeze(
     { tabla: 'matricula_clases', columna: null, privilegio: 'DELETE' },
     // Historia 038b: el cupo es por hora y `clases` pierde `aforo` (20261223123500_cupos_por_hora).
     { tabla: 'clases', columna: 'aforo', privilegio: 'UPDATE' },
+    // Historia 039a: sin códigos de descuento (20261224060000_precio_fijo).
+    { tabla: 'descuentos', columna: null, privilegio: 'SELECT' },
+    { tabla: 'descuentos', columna: null, privilegio: 'INSERT' },
+    ...[
+      'descripcion',
+      'tipo',
+      'valor',
+      'fecha_inicio',
+      'fecha_fin',
+      'usos_maximos',
+      'usos_por_alumno',
+      'plan_ids',
+      'activo',
+      'actualizado_en',
+    ].map((columna) => ({ tabla: 'descuentos', columna, privilegio: 'UPDATE' })),
+    ...['descuento_id', 'descuento_tipo', 'descuento_valor'].map((columna) => ({
+      tabla: 'matriculas',
+      columna,
+      privilegio: 'UPDATE',
+    })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
