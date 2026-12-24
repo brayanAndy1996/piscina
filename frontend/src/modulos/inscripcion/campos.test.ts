@@ -1,4 +1,4 @@
-import type { DiaSemana, PlanPublico } from '@aquagestion/contratos';
+import type { DiaSemana, PlanDeInscripcion } from '@aquagestion/contratos';
 import { describe, expect, it } from 'vitest';
 import {
   CAMPOS_INICIALES,
@@ -7,15 +7,18 @@ import {
   esMenor,
   fichaSaltada,
   hayAlgoEnLaFicha,
+  incoherenciaDeEdad,
+  mesDeLaInscripcion,
+  mesesDelPlan,
+  motivoNoElegible,
   nuevaClaveDeEnvio,
   pasoDeCampo,
   pasosDeInscripcion,
-  planesParaNivel,
   validarPaso,
 } from './campos';
 import { SIN_SELECCION } from '../horario/horario';
 
-const PLAN: PlanPublico = {
+const PLAN: PlanDeInscripcion = {
   id: 'a1111111-1111-4111-8111-111111111111',
   nombre: 'Plan 2 veces',
   vecesPorSemana: 2,
@@ -25,6 +28,8 @@ const PLAN: PlanPublico = {
   diasPermitidos: [1, 3],
   franjasPermitidas: ['17:00', '18:00'],
   nivelesAplicables: ['BASICO'],
+  vigenciaInicio: null,
+  meses: ['2026-11'],
 };
 
 function elegir(dias: DiaSemana[], hora = '') {
@@ -49,9 +54,18 @@ function campos(extra: Partial<CamposInscripcion> = {}): CamposInscripcion {
 const CONTEXTO = { hoy: '2026-11-20', plan: PLAN };
 
 describe('pasos y edad', () => {
-  it('el paso del apoderado solo está para menores', () => {
-    expect(pasosDeInscripcion(false)).toEqual(['datos', 'ficha', 'plan', 'foto', 'resumen']);
-    expect(pasosDeInscripcion(true)).toEqual(['datos', 'apoderado', 'ficha', 'plan', 'foto', 'resumen']);
+  it('primero a quién se inscribe; el apoderado solo está para menores y va antes de los datos (038c, criterio 45)', () => {
+    expect(pasosDeInscripcion(false)).toEqual(['quien', 'datos', 'ficha', 'plan', 'foto', 'resumen']);
+    expect(pasosDeInscripcion(true)).toEqual(['quien', 'apoderado', 'datos', 'ficha', 'plan', 'foto', 'resumen']);
+  });
+
+  it('la fecha de nacimiento se compara con lo respondido: cumplir 18 hoy es ser mayor (038c, criterio 46)', () => {
+    expect(incoherenciaDeEdad('MENOR', '2008-11-20', '2026-11-20')).toBe('ES_MAYOR');
+    expect(incoherenciaDeEdad('MENOR', '2008-11-21', '2026-11-20')).toBeNull();
+    expect(incoherenciaDeEdad('MAYOR', '2008-11-21', '2026-11-20')).toBe('ES_MENOR');
+    expect(incoherenciaDeEdad('MAYOR', '2008-11-20', '2026-11-20')).toBeNull();
+    expect(incoherenciaDeEdad('', '2008-11-21', '2026-11-20')).toBeNull();
+    expect(incoherenciaDeEdad('MAYOR', '', '2026-11-20')).toBeNull();
   });
 
   it('es menor según la fecha de hoy que se le da, sin usar el reloj del navegador', () => {
@@ -66,6 +80,9 @@ describe('pasos y edad', () => {
   });
 
   it('cada campo pertenece a su paso', () => {
+    expect(pasoDeCampo('quien')).toBe('quien');
+    expect(pasoDeCampo('inscripcion.mes')).toBe('plan');
+    expect(pasoDeCampo('apoderado.dni')).toBe('apoderado');
     expect(pasoDeCampo('alumno.dni')).toBe('datos');
     expect(pasoDeCampo('alumno.nivel')).toBe('plan');
     expect(pasoDeCampo('fichaMedica.contactoEmergencia.telefono')).toBe('ficha');
@@ -226,19 +243,20 @@ describe('validación por paso con los esquemas compartidos', () => {
     ).not.toBe('Completa también el celular del contacto.');
   });
 
-  it('apoderado: el DNI no puede ser el de la persona que se inscribe', () => {
-    const apoderado = {
-      nombres: 'Marta',
-      apellidos: 'Quispe',
-      dni: '45678912',
-      telefono: '955443322',
-      parentesco: 'MADRE',
-      correo: '',
-    };
-    expect(validarPaso('apoderado', campos({ apoderado }), CONTEXTO)['apoderado.dni']).toBe(
-      'El DNI del apoderado no puede ser igual al de la persona que se inscribe.',
-    );
-    expect(validarPaso('apoderado', campos({ apoderado: { ...apoderado, dni: '41234567' } }), CONTEXTO)).toEqual({});
+  it('a quién: pide responder', () => {
+    expect(validarPaso('quien', CAMPOS_INICIALES, CONTEXTO)).toEqual({ quien: 'Elige a quién inscribes.' });
+    expect(validarPaso('quien', campos({ quien: 'MAYOR' }), CONTEXTO)).toEqual({});
+  });
+
+  it('el DNI repetido se avisa en los datos del alumno, no en el apoderado (038c, criterio 47)', () => {
+    const repetido = { ...APODERADO, dni: '45678912' };
+    const deMenor = (quien: CamposInscripcion['quien']) => ({ ...deUnMenor(), quien, apoderado: repetido });
+    expect(validarPaso('apoderado', deMenor('MENOR'), CONTEXTO)).toEqual({});
+    expect(validarPaso('datos', deMenor('MENOR'), CONTEXTO)).toEqual({
+      'alumno.dni': 'Este DNI es el del apoderado. Escribe el DNI de la persona que se inscribe.',
+    });
+    // Para una persona mayor el apoderado no se envía: lo escrito antes no estorba.
+    expect(validarPaso('datos', campos({ quien: 'MAYOR', apoderado: repetido }), CONTEXTO)).toEqual({});
   });
 
   it('plan: pide nivel, plan, tantos días como veces por semana y la hora', () => {
@@ -254,6 +272,10 @@ describe('validación por paso con los esquemas compartidos', () => {
     expect(validarPaso('plan', con(elegir([1])), CONTEXTO)['inscripcion.dias']).toBe('Elige 2 días.');
     expect(validarPaso('plan', con(elegir([1, 3])), CONTEXTO)['inscripcion.horario']).toBe('Elige la hora.');
     expect(validarPaso('plan', con(elegir([1, 3], '17:00')), CONTEXTO)).toEqual({});
+    // Con dos meses y sin elegir, el mes va antes que los días (038c, criterio 48).
+    expect(validarPaso('plan', con(elegir([])), { ...CONTEXTO, mes: null })).toEqual({
+      'inscripcion.mes': 'Elige el mes.',
+    });
   });
 
   it('plan: las horas distintas por día solo cuentan con sesión de recepción', () => {
@@ -359,11 +381,35 @@ describe('cuerpo del envío', () => {
   });
 });
 
-describe('oferta de planes', () => {
-  it('los planes del nivel', () => {
-    expect(planesParaNivel([PLAN], 'BASICO')).toEqual([PLAN]);
-    expect(planesParaNivel([PLAN], 'AVANZADO')).toEqual([]);
-    expect(planesParaNivel([PLAN], '')).toEqual([]);
+describe('planes y meses de la oferta (038c, criterios 44 y 48)', () => {
+  const CONTEXTO_DE_OFERTA = { hoy: '2026-12-22', mesesOfrecidos: ['2026-12'], aperturaMesSiguiente: '2026-12-26' };
+  const plan = (extra: Partial<PlanDeInscripcion>): PlanDeInscripcion => ({ ...PLAN, meses: [], ...extra });
+
+  it('los meses del plan que están abiertos; con dos no se elige por la persona', () => {
+    expect(mesesDelPlan(plan({ meses: ['2026-12', '2027-01'] }), ['2026-12'])).toEqual(['2026-12']);
+    expect(mesDeLaInscripcion([], '')).toBeNull();
+    expect(mesDeLaInscripcion(['2027-01'], '')).toBe('2027-01');
+    expect(mesDeLaInscripcion(['2026-12', '2027-01'], '')).toBeNull();
+    expect(mesDeLaInscripcion(['2026-12', '2027-01'], '2027-01')).toBe('2027-01');
+    expect(mesDeLaInscripcion(['2026-12', '2027-01'], '2026-11')).toBeNull();
+  });
+
+  it('un plan del nivel con meses se puede elegir', () => {
+    expect(motivoNoElegible(plan({ meses: ['2026-12'] }), 'BASICO', CONTEXTO_DE_OFERTA)).toBeNull();
+  });
+
+  it.each<[string, Partial<PlanDeInscripcion>, string]>([
+    ['de otro nivel', { nivelesAplicables: ['AVANZADO'], meses: ['2026-12'] }, 'Para Avanzado'],
+    ['de dos niveles más', { nivelesAplicables: ['INTERMEDIO', 'AVANZADO'] }, 'Para Intermedio y Avanzado'],
+    ['desde el 1 de enero, sin abrir', { vigenciaInicio: '2027-01-01' }, 'Se podrá elegir desde el 26/12'],
+    ['desde mediados de enero', { vigenciaInicio: '2027-01-15' }, 'Se podrá elegir desde el 15/01'],
+    ['desde antes de que abra enero', { vigenciaInicio: '2026-12-24' }, 'Se podrá elegir desde el 24/12'],
+    ['desde después de que abra enero', { vigenciaInicio: '2026-12-28' }, 'Se podrá elegir desde el 26/12'],
+    ['desde el 2 de enero', { vigenciaInicio: '2027-01-02' }, 'Se podrá elegir desde el 2/01'],
+    ['desde marzo', { vigenciaInicio: '2027-03-01' }, 'Desde marzo de 2027'],
+    ['sin meses y ya vigente', { vigenciaInicio: '2026-01-01' }, 'No se puede elegir por ahora'],
+  ])('un plan %s dice por qué no', (_caso, extra, motivo) => {
+    expect(motivoNoElegible(plan(extra), 'BASICO', CONTEXTO_DE_OFERTA)).toBe(motivo);
   });
 });
 
