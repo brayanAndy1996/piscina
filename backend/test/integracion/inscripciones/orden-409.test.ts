@@ -1,3 +1,4 @@
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el mes fuera de rango es M+13 y el envío del 30/11 va desde recepción. El orden que comprueba no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { crearAlumnoSolo } from '../../utilidades/inscripciones';
@@ -14,7 +15,7 @@ import {
   llenarClase,
   rutaPublica,
 } from '../../utilidades/inscripciones';
-import { dniInventado } from '../../utilidades/usuarios';
+import { cookieDeUsuario, dniInventado } from '../../utilidades/usuarios';
 
 // Prueba no protegida (T13 de 005): el orden de los 409 del envío es el del contrato: SOLICITUD_YA_REGISTRADA → TEXTOS_ACTUALIZADOS →
 // MES_CAMBIO → PLAN_NO_DISPONIBLE → DNI_YA_REGISTRADO → LIMITE_DE_RESERVAS_PENDIENTES → SELECCION_NO_VALIDA → SIN_CLASES_EN_EL_MES →
@@ -37,7 +38,8 @@ describe('el orden de los 409 del envío y de la cotización', () => {
     await ctx?.http.cerrar();
   });
 
-  const enviar = (cuerpo: unknown) => ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo);
+  const enviar = (cuerpo: unknown, cookie?: string) =>
+    ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo, cookie === undefined ? {} : { cookie });
   const cotizar = (cuerpo: unknown) => ctx.http.post(rutaPublica('academia-a', '/inscripcion/cotizacion'), cuerpo);
   const INEXISTENTE = '3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f';
 
@@ -56,11 +58,11 @@ describe('el orden de los 409 del envío y de la cotización', () => {
   it('TEXTOS_ACTUALIZADOS gana a MES_CAMBIO, y MES_CAMBIO a PLAN_NO_DISPONIBLE', async () => {
     const textos = await enviar(
       await cuerpoInscripcion(e, {
-        sobre: { consentimientos: { version: 'vieja' }, inscripcion: { mes: '2026-12', planId: INEXISTENTE } },
+        sobre: { consentimientos: { version: 'vieja' }, inscripcion: { mes: '2027-12', planId: INEXISTENTE } },
       }),
     );
     const mes = await enviar(
-      await cuerpoInscripcion(e, { sobre: { inscripcion: { mes: '2026-12', planId: INEXISTENTE } } }),
+      await cuerpoInscripcion(e, { sobre: { inscripcion: { mes: '2027-12', planId: INEXISTENTE } } }),
     );
 
     expect(codigoDe(textos)).toBe('TEXTOS_ACTUALIZADOS');
@@ -90,8 +92,10 @@ describe('el orden de los 409 del envío y de la cotización', () => {
     const seleccion = await enviar(await cuerpoInscripcion(e, { sobre: sobreSeleccion }));
     const cupo = await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { montoMostrado: '1.00' } } }));
     ctx.reloj.fijar(new Date('2026-12-01T04:59:59.000Z')); // lunes 30 de noviembre, 23:59:59 en Lima: no quedan clases
+    // Desde el día 15 el mes en curso solo se inscribe en recepción (039, criterio 30).
     const sinClases = await enviar(
       await cuerpoInscripcion(e, { ahora: ctx.reloj.ahora(), sobre: { inscripcion: { montoMostrado: '1.00' } } }),
+      cookieDeUsuario(e.adminA, ctx.reloj.ahora()),
     );
 
     expect(codigoDe(seleccion)).toBe('SELECCION_NO_VALIDA');
