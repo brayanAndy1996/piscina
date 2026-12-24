@@ -252,7 +252,7 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 
 - **Cobro en efectivo** en `/panel/solicitudes`, con el botón **Cobrar en efectivo**, para el administrador y la secretaria. Exige tu caja abierta (la de quien cobra): sin ella, la web dice «Abre tu caja antes de cobrar» y la API responde 409 `SIN_CAJA_ABIERTA`. El cobro confirma el pago, registra su ingreso en la caja (suma al efectivo esperado), deja al alumno como `ALUMNO_ACTIVO` con su cuenta y la matrícula `VIGENTE`, todo en una sola transacción. Un doble clic no cobra dos veces.
 - **Cuenta del alumno:** su usuario y su contraseña inicial son su DNI, y el sistema le pide cambiar la contraseña al entrar. Si el DNI ya es de alguien del personal de la academia, el cobro responde 409 `DNI_DEL_PERSONAL` y no escribe nada.
-- **Total a cobrar:** sale de lo guardado en la matrícula, redondeado hacia arriba al sol entero una sola vez. Si el monto cambió mientras la persona cobra, la API responde 409 `MONTO_CAMBIO` y la web muestra el total nuevo.
+- **Total a cobrar:** sale de lo guardado en el cobro (desde la 039b; antes, en la matrícula), redondeado hacia arriba al sol entero una sola vez. Si el monto cambió mientras la persona cobra, la API responde 409 `MONTO_CAMBIO` y la web muestra el total nuevo.
 - **Ajuste del monto** (la secretaria y el administrador, con **Ajustar el monto**; hasta la 039a, solo el administrador): un monto entero de soles y un motivo. Solo se ajusta antes de cobrar, y queda en la auditoría de la academia.
 - **Ticket interno** en `/panel/pagos/{id}/ticket`, para imprimir en papel de 80 mm o A4: número correlativo por academia, sin DNI y con la leyenda «Comprobante interno de pago. No es un comprobante electrónico SUNAT».
 - **Seguimiento:** la solicitud confirmada aparece como **Pago confirmado**, con el método, la fecha, el número de ticket y el enlace para ingresar con el DNI. En el panel, el filtro **Confirmadas** la lista.
@@ -345,7 +345,7 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 
 - **El estado de cada mensualidad** en la ficha del alumno (sección **Mensualidad**): **Al día**, **Por vencer**, **Pendiente de verificación** o **Vencido**, según las mensualidades pagadas o en verificación.
 - **El listado de mensualidades** (`/panel/mensualidades`, para el administrador y la secretaria): filtros por mes, estado, plan, nivel y horario, y totales por estado. Muestra como mucho 500 filas; si hay más, lo avisa.
-- **El cierre de mes:** cada 15 minutos, las matrículas `VIGENTE` de un mes anterior pasan a `FINALIZADA`, y los alumnos sin mensualidad vigente del mes en curso pasan a `ALUMNO_VENCIDO`. Cada academia se cierra por su cuenta. No se audita, porque no hay un actor que lo haga; `TAREAS_PROGRAMADAS=inactivas` lo apaga, como las demás tareas programadas.
+- **El cierre de mes:** cada 15 minutos, las matrículas `VIGENTE` de un mes anterior pasan a `FINALIZADA`, y los alumnos que no tienen una mensualidad vigente de este mes ni de uno posterior pasan a `ALUMNO_VENCIDO` (desde la 039b; antes, solo miraba este mes y el siguiente). Cada academia se cierra por su cuenta. No se audita, porque no hay un actor que lo haga; `TAREAS_PROGRAMADAS=inactivas` lo apaga, como las demás tareas programadas.
 - **Sin migraciones ni variables nuevas.**
 - **Lo que todavía no trae:** nada de la 010b. La deuda de la 010b está en `specs/backlog.md`, en la nota de la 010.
 
@@ -421,7 +421,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Gestión del administrador** (`/panel/clases-particulares`, solo para el administrador): busca a la persona por DNI o nombre (un alumno o un cliente, no una persona dada de baja), elige entrenador, fecha, hora, duración y precio en soles enteros, y guarda la clase como **Creada** o la deja **Autorizada** con **Guardar y autorizar**. Una creada se edita, se autoriza o se cancela; una autorizada se reprograma o se cancela; una pagada solo se reprograma.
 - **Choque del entrenador:** no se puede programar una clase que se cruce con otra clase particular del entrenador (no cancelada) ni con sus clases grupales activas del mismo día de la semana.
 - **Cobro en recepción:** la secretaria cobra la autorizada en efectivo, con su caja abierta, o con Yape o transferencia. El comprobante pasa por **Pagos por verificar** hasta que se aprueba o se rechaza. El ticket dice «Clase particular», y el ingreso entra a la caja de quien cobra.
-- **Lo que la base garantiza:** solo se paga una clase autorizada, por su precio, y una clase está pagada si y solo si tiene un pago confirmado. Un pago es de una matrícula o de una clase, nunca de las dos.
+- **Lo que la base garantiza:** solo se paga una clase autorizada, por su precio, y una clase está pagada si y solo si tiene un pago confirmado. Un pago es de un cobro o de una clase, nunca de las dos (desde la 039b; antes, de una matrícula).
 - **Una migración:** `20261201120000_clases_particulares`, con la tabla `clases_particulares`, sus restricciones, la seguridad a nivel de fila y los cambios de `pagos`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae dos clases de ejemplo, de Valeria (autorizada) y Rodrigo (creada).
 - **Lo que todavía no trae:** sin códigos de descuento (DR-7 de 015), sin devoluciones ni cancelar una pagada (DR-7), sin pago desde el enlace de seguimiento (DR-8) y sin la clase en el panel del alumno y del apoderado (DR-11). La deuda de la 016 está en `specs/backlog.md`, en la nota de la 016.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las clases particulares» en la guía. Todavía no está probada en la PC de Windows de Bryan.
@@ -865,8 +865,19 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Una migración:** `20261224060000_precio_fijo`. Borra la tabla `descuentos` y sus columnas en `matriculas`, y agrega quién ajustó y cuándo. **Se detiene si hay matrículas:** hay que recrear la base de desarrollo y la de pruebas (ver la guía). Las bases de una versión anterior todavía tienen los privilegios de los códigos; `PRIVILEGIOS_POR_RETIRAR`, en `scripts/lib/rol-app.mjs`, los acepta solo antes de migrar. Hace falta `npm ci`, porque el esquema de Prisma cambió. Sin variables nuevas.
 - **Deuda de la 037 cerrada:** F1 y F2 eran de los códigos de descuento, y la 039a los quita.
 - **Datos de ejemplo:** la semilla no crea códigos. Trae una renovación con rebaja de ejemplo (S/ 100, «Rebaja de ejemplo por hermanos») cobrada en la caja de la administradora de ejemplo.
-- **Lo que todavía no trae:** los cobros de varios meses y los meses futuros (039b y 039c). Las rebajas por pagar varios meses o por hermanos son ajustes a mano; no hay ninguna regla automática.
+- **Lo que todavía no trae:** vender varios meses y los meses futuros (039b y 039c); la 039b deja listo el modelo y la venta llega con la 039c. Las rebajas por pagar varios meses o por hermanos son ajustes a mano; no hay ninguna regla automática.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 039a» en la guía local.
+
+**039b · Cobro: un pago para varios meses (modelo)** está en revisión, sin PR. Ataque adversarial: en curso. Es la segunda de las tres entregas de la 039 (D-43, punto 6; criterios 15 a 27). Trae:
+
+- **Una tabla de cobros:** un cobro es lo que se paga de una vez: un alumno, un plan, un horario y de 1 a 12 meses seguidos, con una matrícula por mes. El dinero (el precio, el monto calculado, el ajuste y la solicitud) está en el cobro; el mes, en la matrícula.
+- **Un cobro completo o no existe:** la base comprueba, al confirmar, que cada cobro tenga exactamente sus meses, seguidos, del mismo alumno y del mismo plan. Un pago es de un cobro, y como mucho hay un pago abierto por cobro.
+- **Varios meses en los mismos lugares:** confirmar, rechazar, volver a pagar, vencer y cancelar, la asistencia, las faltas, el cierre de mes, el carnet, el panel, el ticket, la caja y los reportes leen el cobro y sus meses. Un ingreso de varios meses cuenta una sola vez.
+- **`periodo` en lugar de `mes`** donde lo que se muestra es de un cobro: `desde`, `hasta` y `cantidad`. Con un mes, no cambia nada para quien usa la web.
+- **La API todavía vende un solo mes.** Vender varios meses llega con la 039c.
+- **Una migración:** `20261224120000_cobros`. Se detiene si hay matrículas: hay que recrear la base de desarrollo y la de pruebas (ver la guía). Hace falta `npm ci`, porque el esquema de Prisma cambió.
+- **Lo que todavía no trae:** vender varios meses y los meses futuros (039c): el periodo elegible, la regla del día 15, las aperturas que se quitan y la liberación de meses.
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 039b» en la guía local. Quien trae la 039a y la 039b juntas recrea las bases una sola vez.
 
 ## Cómo levantarlo en Windows
 
@@ -981,7 +992,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
   están en [`docs/arquitectura.md`](docs/arquitectura.md).
 - **Diseño y pantallas (021):** los tokens y la guía de estilo están en `frontend/src/estilos.css`, y los componentes propios en `frontend/src/componentes/`. Cada pantalla se migra con los pasos de «Cómo se migra una pantalla» en [`docs/arquitectura.md`](docs/arquitectura.md).
 - **IP del cliente y límites (027):** con `PROXIES_DE_CONFIANZA` vacía (el valor de la PC), la API cuenta con la dirección de la conexión. Con un proxy de la lista, cuenta con la IP real del visitante, que sale de `X-Forwarded-For`. El ingreso a una academia tiene dos límites por conexión (60 peticiones y 10 fallos por minuto), y los contadores viven en la memoria de cada instancia. Las reglas están en [`docs/arquitectura.md`](docs/arquitectura.md) y la guía del servidor, en [`docs/guia-despliegue-proxy.md`](docs/guia-despliegue-proxy.md).
-- **Precio y cobro (039a):** `totalDelCobro` (`backend/src/modulos/matriculas/dominio/cobro.ts`) es el único cálculo del total, con `Decimal`: el precio del plan por el mes, redondeado hacia arriba al sol entero una sola vez, o el monto ajustado. Después de crear la matrícula, el total sale de lo guardado. No hay códigos de descuento: el monto se cambia a mano, con motivo, y queda en la auditoría. Las reglas están en `docs/arquitectura.md`.
+- **Precio y cobro (039a):** `totalDelCobro` (`backend/src/modulos/matriculas/dominio/cobro.ts`) es el único cálculo del total, con `Decimal`: el precio del plan por el mes, redondeado hacia arriba al sol entero una sola vez, o el monto ajustado. Después de crear el cobro, el total sale de lo guardado en él (desde la 039b; en la 039a, en la matrícula). No hay códigos de descuento: el monto se cambia a mano, con motivo, y queda en la auditoría. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 
