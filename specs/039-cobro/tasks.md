@@ -24,13 +24,13 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
 
 ## 039b · Un pago para varios meses (modelo)
 
-- [ ] T11 · test-writer · Utilidades: cada matrícula sembrada crea su cobro de un mes, con la misma firma; utilidad nueva para cobros
+- [x] T11 · test-writer · Utilidades: cada matrícula sembrada crea su cobro de un mes, con la misma firma; utilidad nueva para cobros
   de varios meses. Commit propio (criterio 18)
-- [ ] T12 · test-writer · Protegidas que cambian: listas exactas, lecturas por `matricula_id`, `periodo` (criterios 15 a 18)
-- [ ] T13 · test-writer · Protegidas nuevas en rojo: tabla, cobro completo, pago por cobro (criterios 15 a 17)
-- [ ] T14 · test-writer · Protegidas nuevas en rojo con el cobro de tres meses: confirmar, rechazar, volver a pagar, vencer, cancelar,
+- [x] T12 · test-writer · Protegidas que cambian: listas exactas, lecturas por `matricula_id`, `periodo` (criterios 15 a 18)
+- [x] T13 · test-writer · Protegidas nuevas en rojo: tabla, cobro completo, pago por cobro (criterios 15 a 17)
+- [x] T14 · test-writer · Protegidas nuevas en rojo con el cobro de tres meses: confirmar, rechazar, volver a pagar, vencer, cancelar,
   carreras, asistencia, cierre de mes, lecturas y cuadre (criterios 19 a 26)
-- [ ] T15 · tester · Confirma el rojo
+- [x] T15 · tester · Confirma el rojo
 - [ ] T16 · backend · Migración 2, `schema.prisma`, privilegios, contratos con `periodo` (criterios 15 a 18)
 - [ ] T17 · backend · Escrituras y pagos: inscripción, renovación, bloqueos, confirmación, verificación, cupo tras un rechazo, ajuste y
   cancelación (criterios 18 a 23, 27)
