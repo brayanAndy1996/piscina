@@ -927,7 +927,7 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
   const fallas: string[] = [];
   for (let paso = 0; paso < total + 40; paso += 1) {
     await page.keyboard.press('Tab');
-    const foco = await page.evaluate((zonaDeLaPagina): FocoMedido | null => {
+    const foco = await page.evaluate(async (zonaDeLaPagina): Promise<FocoMedido | null> => {
       const w = window as unknown as { __vistos: Set<Element>; __ultimo?: Element };
       const e = document.activeElement as HTMLElement | null;
       if (!e || e === document.body || e === document.documentElement) return null;
@@ -938,6 +938,12 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
       w.__vistos.add(e);
       w.__ultimo = e;
       const estilo = getComputedStyle(e);
+      // Con la máquina cargada, el navegador desplaza la página hasta el control unos cuadros después del `Tab`: se mide ya quieta.
+      const seVe = (c: DOMRect) =>
+        c.top >= -1 && c.bottom <= innerHeight + 1 && c.left >= -1 && c.right <= innerWidth + 1;
+      for (let cuadro = 0; cuadro < 20 && !seVe(e.getBoundingClientRect()); cuadro += 1) {
+        await new Promise((resolver) => requestAnimationFrame(resolver));
+      }
       const caja = e.getBoundingClientRect();
       const arriba = document.elementFromPoint(caja.left + caja.width / 2, caja.top + caja.height / 2);
       return {
@@ -957,7 +963,7 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
         separacion: parseFloat(estilo.outlineOffset),
         color: estilo.outlineColor,
         tapado: !arriba || !(e === arriba || e.contains(arriba) || arriba.contains(e)),
-        enVentana: caja.top >= -1 && caja.bottom <= innerHeight + 1 && caja.left >= -1 && caja.right <= innerWidth + 1,
+        enVentana: seVe(caja),
       };
     }, zona);
     if (!foco || (!foco.dentro && zona === 'main')) break;

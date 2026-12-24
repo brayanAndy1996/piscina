@@ -48,7 +48,7 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 037 y la 034b
 - [x] T21 · backend · `planes[].meses` y `vigenciaInicio` (criterio 44)
 - [x] T22 · frontend · «¿A quién inscribes?», orden, coherencia, mes en el plan, planes desactivados, errores y borrador versión 3
   (criterios 45 a 50)
-- [ ] T23 · frontend · E2E (criterio 51)
+- [x] T23 · frontend · E2E (criterio 51)
 - [x] Ataque adversarial de la 038c, revisor y tester a la vez
 - [x] documentador · Criterio 52, y la nota de la historia en `specs/backlog.md` cuando esté libre
 

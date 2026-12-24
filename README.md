@@ -855,7 +855,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo elegido se revisa con la oferta nueva** solo desde el paso del plan. Si ya no vale, la página vuelve al plan y lo dice. Nunca se elige otra hora ni otro mes en su lugar.
 - **Borrador versión 3:** guarda la respuesta de «¿A quién inscribes?», el mes, los días y la hora. Un borrador de la versión 1 o 2 se descarta.
 - **Sin migraciones ni variables nuevas.** Sigue «Después de traer la historia 038c» en la guía local.
-- **Lo que todavía no trae:** la prueba E2E del criterio 51 (tarea T23). La fecha «Se podrá elegir desde…» puede no ser la primera real en planes que empiezan del 28 al 31 o que duran pocos días (deuda B2 en `specs/backlog.md`).
+- **Límite conocido:** la fecha «Se podrá elegir desde…» puede no ser la primera real en planes que empiezan del 28 al 31 o que duran pocos días (deuda B2 en `specs/backlog.md`).
 
 **041a · Entrenador: datos limitados y aprobaciones** está unida a `main` (PR #78). Ronda del ataque adversarial: una, sin fallas críticas ni altas (dos bajas quedan como deuda en `specs/backlog.md`). Trae:
 
