@@ -130,9 +130,12 @@ CREATE INDEX "pagos_academia_id_cobro_id_idx" ON "pagos"("academia_id", "cobro_i
 --    cobro con solicitud tiene matrículas con vencimiento (una renovación nunca es una reserva de 24 horas, 010a). Se comprueba al insertar, y al cambiar `cobro_id` o
 --    `reserva_vence_en` de una matrícula o la solicitud de un cobro. Lee bajo la RLS de la transacción: el cobro y sus meses son de la misma academia (llave compuesta).
 --    SECURITY INVOKER y sin más valores propios que search_path (criterio 124 de 001); el mensaje no lleva datos.
+-- `enable_seqscan = off`: corre una vez por fila y siempre busca por llave. Sin estadísticas (tras restaurar o cargar muchos datos) el plan guardado recorría la tabla
+-- entera por cada cobro.
 CREATE FUNCTION public.cobros_completos() RETURNS trigger
   LANGUAGE plpgsql SECURITY INVOKER
   SET search_path = pg_catalog, public
+  SET enable_seqscan = off
 AS $$
 DECLARE
   v_afectados uuid[];
