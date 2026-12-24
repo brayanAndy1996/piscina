@@ -21,7 +21,6 @@ const vista = {
   mes: '2026-11',
   clasesTotales: 9,
   monto: '90.00',
-  esProporcional: true,
   fotoCargada: false,
 };
 

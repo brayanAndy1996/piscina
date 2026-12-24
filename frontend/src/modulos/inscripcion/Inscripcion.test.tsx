@@ -106,7 +106,6 @@ const COTIZACION = {
   clasesPorMes: 8,
   precioPlan: '90.00',
   monto: '34.00',
-  esProporcional: true,
 };
 
 const COTIZACION_DICIEMBRE = {
@@ -118,7 +117,6 @@ const COTIZACION_DICIEMBRE = {
   clasesPorMes: 8,
   precioPlan: '90.00',
   monto: '90.00',
-  esProporcional: false,
 };
 
 const CREADA = {
@@ -503,7 +501,7 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
 });
 
 describe('Formulario de inscripción: cotización y envío (criterio 43)', () => {
-  it('pide la cotización con el plan, el nivel y el horario, y muestra el monto en soles, el proporcional, el IGV y los consentimientos', async () => {
+  it('pide la cotización con el plan, el nivel y el horario, y muestra el monto en soles, el IGV y los consentimientos', async () => {
     const api = servidor();
     const user = await abrir();
     await llegarAlResumen(user);
@@ -511,7 +509,6 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
     expect(llamadas(api, POST_COTIZACION)).toEqual([{ planId: P2, nivel: 'BASICO', horario: HORARIO, mes: '2026-11' }]);
     const monto = screen.getByRole('region', { name: 'Monto a pagar' });
     expect(within(monto).getByText('S/ 34.00')).toBeInTheDocument();
-    expect(within(monto).getByText(/Proporcional: 3 de 8 clases/)).toBeInTheDocument();
     expect(within(monto).getByText('El precio ya incluye IGV.')).toBeInTheDocument();
     expect(screen.getByText('Lucía Fernanda Prado Quispe')).toBeInTheDocument();
     expect(screen.getByText(textosConsentimiento(NOMBRE, { menor: false }).DATOS_PERSONALES)).toBeInTheDocument();
@@ -519,12 +516,48 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
     expect(screen.getByLabelText('Autorizo el uso de imagen (opcional)')).not.toBeChecked();
   });
 
-  it('un mes completo no se muestra como proporcional', async () => {
+  // 039, criterio 14: precio fijo, sin nada de proporcional.
+  it.each([
+    [1, 'queda 1 fecha'],
+    [3, 'quedan 3 fechas'],
+  ])(
+    'con %i fecha(s) por delante dice que paga el mes completo, recibe las clases del plan y cuántas quedan',
+    async (clasesRestantes, frase) => {
+      servidor({
+        [POST_COTIZACION]: () => ({
+          estado: 200,
+          cuerpo: {
+            cotizacion: {
+              ...COTIZACION,
+              mes: '2026-11',
+              fechaInicio: '2026-11-28',
+              fechaFin: '2026-11-30',
+              clasesRestantes,
+              clasesTotales: 12,
+              clasesPorMes: 12,
+              precioPlan: '100.00',
+              monto: '100.00',
+            },
+          },
+        }),
+      });
+      const user = await abrir();
+      await llegarAlResumen(user);
+      const monto = screen.getByRole('region', { name: 'Monto a pagar' });
+      expect(within(monto).getByText('S/ 100.00')).toBeInTheDocument();
+      expect(monto).toHaveTextContent(
+        `Pagas el mes completo y recibes las 12 clases del plan. En noviembre ${frase} de tu horario; consulta con la academia cómo recuperar las demás.`,
+      );
+      expect(monto).not.toHaveTextContent(/proporcional/i);
+    },
+  );
+
+  it('con fechas suficientes en el mes no habla de recuperar clases', async () => {
     servidor({
       [POST_COTIZACION]: () => ({
         estado: 200,
         cuerpo: {
-          cotizacion: { ...COTIZACION, clasesRestantes: 8, clasesTotales: 8, monto: '90.00', esProporcional: false },
+          cotizacion: { ...COTIZACION, clasesRestantes: 9, clasesTotales: 8, monto: '90.00' },
         },
       }),
     });
@@ -532,7 +565,18 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
     await llegarAlResumen(user);
     const monto = screen.getByRole('region', { name: 'Monto a pagar' });
     expect(within(monto).getByText('S/ 90.00')).toBeInTheDocument();
-    expect(within(monto).queryByText(/Proporcional/)).not.toBeInTheDocument();
+    expect(monto).toHaveTextContent('Pagas el mes completo y recibes las 8 clases del plan.');
+    expect(monto).not.toHaveTextContent(/recuperar|proporcional/i);
+  });
+
+  // 039, criterio 7: no queda ningún campo de código en el formulario.
+  it('el resumen no tiene campo de código de descuento y sí el comentario de los hermanos', async () => {
+    servidor();
+    const user = await abrir();
+    await llegarAlResumen(user);
+    expect(screen.queryByLabelText(/Código de descuento/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aplicar' })).not.toBeInTheDocument();
+    expect(screen.getByText(/¿Inscribes a hermanos\?/)).toBeInTheDocument();
   });
 
   it('exige aceptar los dos consentimientos obligatorios; el de imagen es opcional', async () => {
@@ -1921,15 +1965,6 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
     { mes: '2026-11', fechaInicio: '2026-11-27', inscripcionHasta: '2026-11-30' },
     { mes: '2026-12', fechaInicio: '2026-12-01', inscripcionHasta: '2026-11-30' },
   ];
-  const DESCUENTO = {
-    codigo: 'PROMO',
-    tipo: 'PORCENTAJE',
-    valor: '10.00',
-    totalSinDescuento: '90.00',
-    montoDescontado: '9.00',
-    total: '81.00',
-  };
-
   /** Diciembre se puede cerrar y abrir mientras la persona está en el formulario. */
   function conDiciembre(abierto: () => boolean, extra: Record<string, Manejador> = {}) {
     const planes = () => planesDe(abierto() ? ['2026-11', '2026-12'] : ['2026-11']);
@@ -1948,9 +1983,8 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
         cuerpo: oferta({ mes: '2026-12', hoy: '2026-11-27', planes: planes() }),
       }),
       [POST_COTIZACION]: (cuerpo) => {
-        const pedido = cuerpo as { mes: string; codigoDescuento?: string };
-        const cotizacion = pedido.mes === '2026-12' ? COTIZACION_DICIEMBRE : COTIZACION;
-        return { estado: 200, cuerpo: { cotizacion, ...(pedido.codigoDescuento ? { descuento: DESCUENTO } : {}) } };
+        const cotizacion = (cuerpo as { mes: string }).mes === '2026-12' ? COTIZACION_DICIEMBRE : COTIZACION;
+        return { estado: 200, cuerpo: { cotizacion } };
       },
       ...extra,
     });
@@ -1979,20 +2013,6 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
     ).toBeInTheDocument();
     expect(screen.getByText('Noviembre, desde hoy')).toBeInTheDocument();
     expect(llamadas(api, POST_COTIZACION)).toHaveLength(1);
-  });
-
-  it('el código de descuento cotiza el mes ya cotizado, aunque después se abra otro', async () => {
-    let abierto = false;
-    const api = conDiciembre(() => abierto);
-    const user = await abrir();
-    await llegarAlResumen(user);
-    abierto = true;
-    await reconectar();
-    expect(screen.getByRole('heading', { name: 'Resumen y confirmación' })).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Código de descuento'), 'PROMO');
-    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
-    await waitFor(() => expect(llamadas(api, POST_COTIZACION)).toHaveLength(2));
-    expect(llamadas(api, POST_COTIZACION)[1]).toMatchObject({ mes: '2026-11', codigoDescuento: 'PROMO' });
   });
 
   it('un 400 en el apoderado pide la oferta otra vez, y con la fecha de hoy nueva sale el aviso de edad (criterio 46)', async () => {

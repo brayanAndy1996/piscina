@@ -26,7 +26,6 @@ import { PaginaMisPagos } from '../modulos/pagos-entrenadores/PaginaMisPagos';
 import { PaginaPagosEntrenadores } from '../modulos/pagos-entrenadores/PaginaPagosEntrenadores';
 import { PaginaPagos } from '../modulos/pagos/PaginaPagos';
 import { PaginaTicket } from '../modulos/pagos/PaginaTicket';
-import { PaginaDescuentos } from '../modulos/descuentos/PaginaDescuentos';
 import { PaginaAsistenciaDeMisClases } from '../modulos/reportes/PaginaAsistenciaDeMisClases';
 import { PaginaReportes } from '../modulos/reportes/PaginaReportes';
 import { PaginaPlanes } from '../modulos/planes/PaginaPlanes';
@@ -60,7 +59,6 @@ export function Rutas() {
         <Route path="/panel/restablecer" element={<PaginaRestablecer />} />
         <Route path="/panel/configuracion" element={<PaginaConfiguracion />} />
         <Route path="/panel/planes" element={<PaginaPlanes />} />
-        <Route path="/panel/descuentos" element={<PaginaDescuentos />} />
         <Route path="/panel/cierres" element={<PaginaCierres />} />
         <Route path="/panel/cierres/:id" element={<DetalleCierre />} />
         <Route path="/panel/clases" element={<PaginaClases />} />

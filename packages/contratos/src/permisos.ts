@@ -1,5 +1,5 @@
 /**
- * Matriz de permisos (sección 2.1 de los requerimientos, más `APROBAR_PROPUESTAS` de la spec 041, `GESTIONAR_USUARIOS` y `RESTABLECER_CLAVE` de la spec 002, `CONFIGURAR_ACADEMIA` de la spec 003, `AJUSTAR_CAJA` de la spec 030 (que reemplaza a `REABRIR_CAJA` de la 006: la reapertura se eliminó, D-39) y `AJUSTAR_MONTO_COBRO` de la spec 007: solo el administrador ajusta el monto de un cobro, RN-25). La
+ * Matriz de permisos (sección 2.1 de los requerimientos, más `APROBAR_PROPUESTAS` de la spec 041, `GESTIONAR_USUARIOS` y `RESTABLECER_CLAVE` de la spec 002, `CONFIGURAR_ACADEMIA` de la spec 003, `AJUSTAR_CAJA` de la spec 030 (que reemplaza a `REABRIR_CAJA` de la 006: la reapertura se eliminó, D-39) `AJUSTAR_MONTO_COBRO` de la spec 007, que desde la 039 es del administrador y de la secretaria (RN-25, D-43 punto 13), y `EXCEPCIONES_ADMINISTRADOR` de la 039, solo del administrador, que reemplaza a `CREAR_CODIGOS_DESCUENTO` y es lo que pide R13). La
  * comparten la API (guard de permisos) y la web (menú). Quien decide siempre es la API: la web solo muestra u oculta.
  *
  * El guard de la API solo decide si el rol pasa (`puede`); el alcance de cada celda (`SUS_ALUMNOS`, `PROPIO`…) lo aplica el
@@ -30,7 +30,6 @@ export type Alcance = (typeof ALCANCES)[number];
 
 export const PERMISOS = [
   'CONFIGURAR_PLANES_HORARIOS_AFORO',
-  'CREAR_CODIGOS_DESCUENTO',
   'AUTORIZAR_CLASES_PARTICULARES',
   'COBRAR_CLASE_PARTICULAR',
   'REGISTRAR_INSCRIPCION_Y_COBRO',
@@ -57,6 +56,7 @@ export const PERMISOS = [
   'CONFIGURAR_ACADEMIA',
   'AJUSTAR_CAJA',
   'AJUSTAR_MONTO_COBRO',
+  'EXCEPCIONES_ADMINISTRADOR',
   'APROBAR_PROPUESTAS',
 ] as const;
 export type Permiso = (typeof PERMISOS)[number];
@@ -69,7 +69,6 @@ export type FilaDePermiso = Readonly<Partial<Record<RolUsuario, Alcance>>>;
  */
 export const MATRIZ_PERMISOS: Readonly<Record<Permiso, FilaDePermiso>> = {
   CONFIGURAR_PLANES_HORARIOS_AFORO: { ADMIN: 'TODO' },
-  CREAR_CODIGOS_DESCUENTO: { ADMIN: 'TODO' },
   AUTORIZAR_CLASES_PARTICULARES: { ADMIN: 'TODO' },
   COBRAR_CLASE_PARTICULAR: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   REGISTRAR_INSCRIPCION_Y_COBRO: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
@@ -95,7 +94,8 @@ export const MATRIZ_PERMISOS: Readonly<Record<Permiso, FilaDePermiso>> = {
   RESTABLECER_CLAVE: { ADMIN: 'TODO', SECRETARIA: 'ALUMNOS' },
   CONFIGURAR_ACADEMIA: { ADMIN: 'TODO' },
   AJUSTAR_CAJA: { ADMIN: 'TODO' },
-  AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO' },
+  AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
+  EXCEPCIONES_ADMINISTRADOR: { ADMIN: 'TODO' },
   APROBAR_PROPUESTAS: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
 };
 

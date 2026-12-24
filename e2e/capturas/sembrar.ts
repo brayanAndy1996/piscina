@@ -15,7 +15,7 @@ import { diaDeClase, SQL_COPIAR_HORARIO, SQL_HORARIO_DE_LA_CLASE } from '../util
 // secretaria, entrenadores, una alumna con su cuenta y su apoderado, planes, clases, matrículas y asistencias, todo por SQL y con datos inventados) y le suma, por la API real y con
 // la sesión del administrador, lo que cada pantalla necesita para no verse vacía: la caja abierta con un egreso y con ingresos por los tres métodos (efectivo, Yape y transferencia),
 // siete solicitudes de inscripción (una cobrada en efectivo, con su ticket; una con Yape y otra con transferencia ya aprobadas; una con Yape y otra con transferencia por verificar;
-// una con el pago rechazado; una pendiente de pago, con su enlace de seguimiento), un código de descuento y un día de cierre (spec 021b, criterio 85).
+// una con el pago rechazado; una pendiente de pago, con su enlace de seguimiento), y un día de cierre (spec 021b, criterio 85).
 // Para la ficha del alumno y las clases particulares (021b-2, criterios 73, 75 y 85) suma: dos fotos y la autorización de uso de imagen de la alumna, la mensualidad del mes anterior de
 // ella y de un segundo alumno (para las clases recuperables), una habilitación de recuperables para la alumna y tres clases particulares (creada, autorizada y pagada de hoy).
 // Para las páginas públicas, el ingreso y la plataforma (021d, criterio 159; DT-69) suma: los datos de Yape y de transferencia de la academia (`PATCH /api/configuracion`), una solicitud en
@@ -428,26 +428,6 @@ export async function sembrarCapturas(
         );
       });
     }
-
-    await intentar('código de descuento', async () => {
-      const anio = Number(hoyLima.slice(0, 4));
-      await llamar(
-        api.post('/api/descuentos', {
-          data: {
-            codigo: 'VERANO10',
-            descripcion: 'Descuento de verano',
-            tipo: 'PORCENTAJE',
-            valor: '10',
-            fechaInicio: `${anio}-01-01`,
-            fechaFin: `${anio + 1}-12-31`,
-            usosMaximos: 50,
-            usosPorAlumno: 1,
-            planIds: null,
-          },
-        }),
-        'crear el descuento',
-      );
-    });
 
     // --- La ficha del alumno (021b-2) ---
     const [anioHoy = 0, mesHoy = 1] = hoyLima.split('-').map(Number);

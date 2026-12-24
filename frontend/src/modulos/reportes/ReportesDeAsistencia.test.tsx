@@ -65,11 +65,11 @@ const OPCIONES_DEL_ENTRENADOR = {
 };
 
 const OPCIONES_DE_DINERO = {
-  reportes: ['INGRESOS', 'DESCUENTOS'],
+  reportes: ['INGRESOS', 'AJUSTES_DE_MONTO'],
   personas: [{ id: ID_YO, nombres: 'Rosa', apellidos: 'Quispe Mamani' }],
   planes: [{ id: ID_PLAN, nombre: 'Básico mensual', activo: true }],
   entrenadores: [],
-  codigos: ['AMIGOS10'],
+  ajustadores: [],
 };
 
 function cabecera(reporte: string, desde: string, hasta: string, extra: Record<string, unknown> = {}) {
@@ -592,7 +592,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
           .map((opcion) => opcion.textContent),
       ]);
     expect(grupos).toEqual([
-      ['Dinero', ['Ingresos y finanzas', 'Uso de descuentos']],
+      ['Dinero', ['Ingresos y finanzas', 'Ajustes de monto']],
       [
         'Asistencia y operación',
         [
@@ -618,7 +618,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
         .map((opcion) => opcion.textContent),
     ).toEqual([
       'Ingresos y finanzas',
-      'Uso de descuentos',
+      'Ajustes de monto',
       'Asistencia general',
       'Asistencia por alumno',
       'Mensualidades',
@@ -626,6 +626,17 @@ describe('el selector en dos grupos (criterio 35)', () => {
     expect(screen.getByText('Ves solo tus cajas.')).toBeInTheDocument();
     await elegir('ASISTENCIA_GENERAL');
     expect(screen.queryByText('Ves solo tus cajas.')).not.toBeInTheDocument();
+  });
+
+  // 039, criterio 8: R13 pide `EXCEPCIONES_ADMINISTRADOR`, que la secretaria no tiene.
+  it('la secretaria no ve «Excepciones del administrador», ni aunque la respuesta lo ofreciera', async () => {
+    await abrir({
+      rol: 'SECRETARIA',
+      opcionesDeAsistencia: () => ({ estado: 200, cuerpo: OPCIONES_DE_ASISTENCIA }),
+    });
+    const selector = screen.getByLabelText('Reporte', { selector: 'select' });
+    expect(within(selector).queryByRole('option', { name: 'Excepciones del administrador' })).not.toBeInTheDocument();
+    expect(within(selector).getByRole('option', { name: 'Asistencia general' })).toBeInTheDocument();
   });
 
   it('si fallan las opciones de asistencia, los reportes de dinero se siguen mostrando', async () => {
@@ -636,7 +647,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
       within(selector)
         .getAllByRole('option')
         .map((opcion) => opcion.textContent),
-    ).toEqual(['Ingresos y finanzas', 'Uso de descuentos']);
+    ).toEqual(['Ingresos y finanzas', 'Ajustes de monto']);
     expect(screen.getByRole('form', { name: 'Filtros de Ingresos y finanzas' })).toBeInTheDocument();
   });
 

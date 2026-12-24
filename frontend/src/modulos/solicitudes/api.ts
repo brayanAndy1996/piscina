@@ -1,6 +1,5 @@
 import {
   type AjustarMonto,
-  type AplicarDescuento,
   CABECERA_DATOS_PAGO,
   type CancelarSolicitud,
   type CobrarEnEfectivo,
@@ -57,20 +56,8 @@ export async function registrarComprobante({
   return { ...respuesta.datos, repetida: respuesta.estado === 200 };
 }
 
-/** Solo el administrador (RN-25). Repetir el mismo monto y motivo responde 200 sin cambiar nada (criterio 11). */
+/** El administrador o la secretaria (RN-25, 039). Repetir el mismo monto y motivo responde 200 sin cambiar nada (criterio 11). */
 export async function ajustarMonto({ id, datos }: { id: string; datos: AjustarMonto }) {
   const ruta = `/api/solicitudes/${encodeURIComponent(id)}/ajuste-monto`;
   return (await enviarJson('POST', ruta, datos, respuestaSolicitudPanelSchema, [200])).datos.solicitud;
-}
-
-/** Aplica (o reemplaza) el código de descuento de una solicitud sin pagar (015, criterio 21). Responde la solicitud con su monto nuevo y su `descuento`. */
-export async function aplicarDescuento({ id, datos }: { id: string; datos: AplicarDescuento }) {
-  const ruta = `/api/solicitudes/${encodeURIComponent(id)}/descuento`;
-  return (await enviarJson('PUT', ruta, datos, respuestaSolicitudPanelSchema, [200])).datos.solicitud;
-}
-
-/** Quita el código de descuento de una solicitud sin pagar (015, criterio 21). Sin cuerpo. */
-export async function quitarDescuento({ id }: { id: string }) {
-  const ruta = `/api/solicitudes/${encodeURIComponent(id)}/descuento`;
-  return (await enviarJson('DELETE', ruta, undefined, respuestaSolicitudPanelSchema, [200])).datos.solicitud;
 }

@@ -7,7 +7,12 @@ import type { NombreDeReporte, NombreDeReporteDeAsistencia } from '@aquagestion/
  */
 export type ReporteDeDinero = Extract<
   NombreDeReporte,
-  'INGRESOS' | 'INGRESOS_DIARIOS' | 'CIERRES_CAJA' | 'PAGOS_YAPE_TRANSFERENCIA' | 'DESCUENTOS' | 'PAGOS_ENTRENADORES'
+  | 'INGRESOS'
+  | 'INGRESOS_DIARIOS'
+  | 'CIERRES_CAJA'
+  | 'PAGOS_YAPE_TRANSFERENCIA'
+  | 'AJUSTES_DE_MONTO'
+  | 'PAGOS_ENTRENADORES'
 >;
 export type ReporteDeAsistencia = Extract<
   NombreDeReporteDeAsistencia,
@@ -55,7 +60,7 @@ export const CATALOGO: Readonly<Record<ReporteDeLaPantalla, DefinicionDeReporte>
     nombre: 'INGRESOS',
     titulo: 'Ingresos y finanzas',
     descripcion:
-      'Cuánto entró por día, semana y mes, por método y por concepto, con los descuentos, los egresos y el neto.',
+      'Cuánto entró por día, semana y mes, por método y por concepto, con los ajustes de monto, los egresos y el neto.',
     ruta: 'ingresos',
     unSoloDia: false,
     grupo: 'DINERO',
@@ -85,11 +90,11 @@ export const CATALOGO: Readonly<Record<ReporteDeLaPantalla, DefinicionDeReporte>
     unSoloDia: false,
     grupo: 'DINERO',
   },
-  DESCUENTOS: {
-    nombre: 'DESCUENTOS',
-    titulo: 'Uso de descuentos',
-    descripcion: 'Cuánto se descontó con cada código y cada vez que se usó, con el total sin descuento y el cobrado.',
-    ruta: 'descuentos',
+  AJUSTES_DE_MONTO: {
+    nombre: 'AJUSTES_DE_MONTO',
+    titulo: 'Ajustes de monto',
+    descripcion: 'Los cobros en los que se cambió el monto: cuánto se rebajó o recargó, quién lo hizo y por qué.',
+    ruta: 'ajustes-de-monto',
     unSoloDia: false,
     grupo: 'DINERO',
   },

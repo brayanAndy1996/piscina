@@ -19,7 +19,7 @@ function textos(mes: MesInscripcion, mesEnCurso: string): { titulo: string; deta
   return mes.mes === mesEnCurso
     ? {
         titulo: `${nombre}, desde hoy`,
-        detalle: `${cuando}. Empiezas hoy, ${formatearDiaYMes(mes.fechaInicio)}, y pagas las clases que quedan del mes.`,
+        detalle: `${cuando}. Empiezas hoy, ${formatearDiaYMes(mes.fechaInicio)}, y pagas el mes completo.`,
       }
     : {
         titulo: `${nombre} completo`,

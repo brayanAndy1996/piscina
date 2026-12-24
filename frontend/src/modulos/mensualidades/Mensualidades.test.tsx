@@ -107,7 +107,6 @@ function cotizacion(extra: Record<string, unknown> = {}) {
       clasesPorMes: 12,
       precioPlan: '120.00',
       monto: '120.00',
-      esProporcional: false,
       ...extra,
     },
   };
@@ -475,7 +474,7 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 90.00' })).toBeInTheDocument();
   });
 
-  it('con dos meses permitidos, elegir el mes en curso pide su oferta y muestra el monto proporcional de la API', async () => {
+  it('con dos meses permitidos, elegir el mes en curso pide su oferta y muestra el monto de la API', async () => {
     const api = servidor({
       oferta: oferta({ mesesPermitidos: ['2026-11', '2026-12'] }),
       extra: {
@@ -496,7 +495,6 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
                     clasesRestantes: 2,
                     clasesTotales: 2,
                     monto: '20.00',
-                    esProporcional: true,
                   })
                 : cotizacion(),
           };
@@ -518,9 +516,7 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     }
     await usuario.click(within(dialogo).getByRole('radio', { name: /18:00 a 19:00/ }));
     await esperarCotizacion(dialogo, 'S/ 20.00');
-    expect(
-      within(dialogo).getByText(/Monto proporcional: 2 de 12 clases del mes \(precio del plan S\/ 120\.00\)/),
-    ).toBeInTheDocument();
+    expect(within(dialogo).queryByText(/proporcional/i)).not.toBeInTheDocument();
     expect(within(dialogo).getByText(/del 26\/11\/2026 al 30\/11\/2026/)).toBeInTheDocument();
   });
 
@@ -890,5 +886,133 @@ describe('horarios sin entrenador en «Mensualidad» y «Renovar» (038a, criter
     expect(within(dialogo).queryByText(/se puede elegir porque/)).not.toBeInTheDocument();
     expect(within(dialogo).getByText('Elegiste 3 de 3.')).toBeInTheDocument();
     expect(llamadas(api, RUTA_COTIZACION)).toEqual([{ mes: '2026-12', planId: PLAN3, horario: HORARIO_DEL_MES }]);
+  });
+});
+
+// 039, criterios 10, 11 y 14: «Cambiar el monto» al renovar. El monto calculado sale de la cotización; el ajuste viaja con la renovación.
+describe('diálogo «Renovar»: «Cambiar el monto» (039, criterio 14)', () => {
+  const conPrecio210 = (extra: Record<string, Manejador> = {}) => ({
+    [RUTA_COTIZACION]: () => ({ estado: 200, cuerpo: cotizacion({ precioPlan: '210.00', monto: '210.00' }) }),
+    ...extra,
+  });
+  const cobrada = (total: string) => respuestaRenovacion({ pago: { monto: total }, renovacion: { total } });
+
+  async function abrirCambio(rol: 'ADMIN' | 'SECRETARIA', extra: Record<string, Manejador> = {}) {
+    const api = servidor({ rol, extra: conPrecio210(extra) });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await esperarCotizacion(dialogo, 'S/ 210.00');
+    await within(dialogo).findByRole('button', { name: 'Cobrar S/ 210.00' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar el monto' }));
+    return { api, usuario, dialogo };
+  }
+
+  const escribir = async (
+    usuario: ReturnType<typeof userEvent.setup>,
+    dialogo: HTMLElement,
+    monto: string,
+    motivo = 'Descuento por hermanos',
+  ) => {
+    await usuario.type(within(dialogo).getByLabelText('Monto a cobrar (S/)'), monto);
+    await usuario.type(within(dialogo).getByLabelText('Motivo del cambio'), motivo);
+  };
+
+  it.each(['ADMIN', 'SECRETARIA'] as const)(
+    'el rol %s ve el precio, la rebaja y el total, y envía el ajuste con su motivo en efectivo',
+    async (rol) => {
+      const { api, usuario, dialogo } = await abrirCambio(rol, {
+        [RUTA_EFECTIVO]: () => ({ estado: 201, cuerpo: cobrada('180.00') }),
+      });
+      await escribir(usuario, dialogo, '180');
+      const cotizada = within(dialogo).getByRole('region', { name: 'Cotización' });
+      expect(cotizada).toHaveTextContent('Precio S/ 210.00 · Rebaja S/ 30.00 · Total S/ 180.00');
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Cobrar S/ 180.00' }));
+      await screen.findByRole('dialog', { name: 'Renovación registrada' });
+      expect(llamadas(api, RUTA_EFECTIVO)).toEqual([
+        expect.objectContaining({
+          montoMostrado: '180.00',
+          ajuste: { montoAjustado: '180', motivo: 'Descuento por hermanos' },
+        }),
+      ]);
+    },
+  );
+
+  it('un monto mayor que el precio se muestra como recargo', async () => {
+    const { usuario, dialogo } = await abrirCambio('SECRETARIA');
+    await escribir(usuario, dialogo, '240', 'Clases extra acordadas');
+    expect(within(dialogo).getByRole('region', { name: 'Cotización' })).toHaveTextContent(
+      'Precio S/ 210.00 · Recargo S/ 30.00 · Total S/ 240.00',
+    );
+  });
+
+  it('sin motivo o con un monto que no es un entero no envía nada y lo dice en el campo', async () => {
+    const { api, usuario, dialogo } = await abrirCambio('SECRETARIA');
+    await usuario.type(within(dialogo).getByLabelText('Monto a cobrar (S/)'), '180.50');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cobrar S/ 210.00' }));
+    expect(within(dialogo).getByLabelText('Monto a cobrar (S/)')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialogo).getByLabelText('Motivo del cambio')).toHaveAttribute('aria-invalid', 'true');
+    expect(llamadas(api, RUTA_EFECTIVO)).toHaveLength(0);
+  });
+
+  it('«No cambiar el monto» vuelve al precio y el envío no lleva ajuste', async () => {
+    const { api, usuario, dialogo } = await abrirCambio('SECRETARIA', {
+      [RUTA_EFECTIVO]: () => ({ estado: 201, cuerpo: cobrada('210.00') }),
+    });
+    await escribir(usuario, dialogo, '180');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'No cambiar el monto' }));
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cobrar S/ 210.00' }));
+    await screen.findByRole('dialog', { name: 'Renovación registrada' });
+    expect(llamadas(api, RUTA_EFECTIVO)[0]).not.toHaveProperty('ajuste');
+  });
+
+  it('al reintentar envía la misma clave y el mismo ajuste', async () => {
+    let intento = 0;
+    const { api, usuario, dialogo } = await abrirCambio('SECRETARIA', {
+      [RUTA_EFECTIVO]: () => {
+        intento += 1;
+        return intento === 1 ? error('ERROR_INTERNO', 500) : { estado: 201, cuerpo: cobrada('180.00') };
+      },
+    });
+    await escribir(usuario, dialogo, '180');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cobrar S/ 180.00' }));
+    await within(dialogo).findByRole('alert');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cobrar S/ 180.00' }));
+    await screen.findByRole('dialog', { name: 'Renovación registrada' });
+    const [primero, segundo] = llamadas(api, RUTA_EFECTIVO);
+    expect(segundo).toEqual(primero);
+  });
+
+  it('con comprobante, el monto pagado sigue al total y el ajuste viaja en la cabecera', async () => {
+    const { api, usuario, dialogo } = await abrirCambio('SECRETARIA', {
+      [RUTA_COMPROBANTE]: () => ({
+        estado: 201,
+        cuerpo: respuestaRenovacion({
+          renovacion: { estado: 'EN_VERIFICACION', total: '180.00' },
+          pago: {
+            estado: 'PENDIENTE_VERIFICACION',
+            metodo: 'YAPE',
+            monto: '180.00',
+            numeroOperacion: 'YP-778899',
+            verificadoEn: null,
+            numeroTicket: null,
+          },
+        }),
+      }),
+    });
+    await escribir(usuario, dialogo, '180');
+    await usuario.selectOptions(within(dialogo).getByLabelText('Método de pago'), 'YAPE');
+    expect(within(dialogo).getByLabelText('Monto pagado (S/)')).toHaveValue('180.00');
+    await usuario.type(within(dialogo).getByLabelText('Número de operación'), 'YP-778899');
+    await usuario.upload(
+      within(dialogo).getByLabelText(/Imagen del comprobante/),
+      archivoDePrueba('comprobante.png', 'image/png', 200),
+    );
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Enviar a verificación' }));
+    await screen.findByRole('dialog', { name: 'Renovación enviada a verificación' });
+    const cabeceras = peticiones(api, RUTA_COMPROBANTE)[0]?.headers as Record<string, string>;
+    expect(JSON.parse(cabeceras['X-Renovacion-Datos'] ?? '{}')).toMatchObject({
+      monto: '180.00',
+      ajuste: { montoAjustado: '180', motivo: 'Descuento por hermanos' },
+    });
   });
 });

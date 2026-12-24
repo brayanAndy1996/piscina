@@ -27,7 +27,6 @@ const SOLICITUD = {
     clasesPorMes: 12,
     precioPlan: '210.00',
     monto: '88.00',
-    esProporcional: true,
   },
 };
 const VISTA = {
@@ -39,7 +38,6 @@ const VISTA = {
   mes: '2026-11',
   clasesTotales: 5,
   monto: '88.00',
-  esProporcional: true,
   estado: 'PENDIENTE_PAGO',
   reservaVenceEn: '2026-11-21T20:30:00.000Z',
   fotoCargada: false,

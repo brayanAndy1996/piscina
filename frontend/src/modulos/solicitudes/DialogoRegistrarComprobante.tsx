@@ -3,11 +3,10 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, CampoSelect, CampoTexto, ESTILO_BOTON, IconoResultado, Modal } from '../../componentes/ui';
-import { formatearSoles, sonMismoMonto } from '../../lib/dinero';
+import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo } from '../../lib/errores';
 import { formatearFechaCalendario, hoyEnLima } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
@@ -182,10 +181,6 @@ export function DialogoRegistrarComprobante({ solicitud, puedeVerificar, alCerra
           <span className="block text-3xl font-extrabold tabular-nums text-noche">{formatearSoles(total)}</span>
           <span className="block text-sm text-pizarra">El precio ya incluye IGV.</span>
         </p>
-        {/* Las líneas del descuento solo se muestran si siguen siendo las del total que se va a registrar (un MONTO_DISTINTO trae un total nuevo). */}
-        {solicitud.descuento && sonMismoMonto(total, solicitud.descuento.total) ? (
-          <LineasDeDescuento descuento={solicitud.descuento} className="tarjeta p-3" />
-        ) : null}
 
         <p className="text-sm text-pizarra">
           El comprobante queda en «Pagos por verificar» hasta que se apruebe; el ingreso entra a tu caja abierta en ese

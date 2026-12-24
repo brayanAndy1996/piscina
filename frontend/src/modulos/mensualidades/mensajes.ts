@@ -3,7 +3,6 @@ import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
-import { mensajeDeDescuento } from '../descuentos/formato';
 import { horasSinCupo, mensajeDeHorasLlenas } from '../horario/mensajes';
 import { detallesDeError, esErrorDeCajaAlCobrar } from '../solicitudes/mensajes';
 
@@ -38,8 +37,6 @@ export function esErrorDeCampoDelComprobante(error: unknown): boolean {
 }
 
 export function mensajeDeRenovacion(error: unknown): string {
-  const motivoDelCodigo = mensajeDeDescuento(error);
-  if (motivoDelCodigo) return motivoDelCodigo;
   if (esErrorDeApi(error, 409, 'SIN_CAJA_ABIERTA')) return 'Abre tu caja antes de cobrar.';
   if (esErrorDeApi(error, 409, 'CAJA_DE_OTRO_DIA')) {
     const { fecha } = detallesDeError(error);

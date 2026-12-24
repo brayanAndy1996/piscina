@@ -32,7 +32,6 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Restablecer contraseña', '/panel/restablecer'],
     ['Configuración', '/panel/configuracion'],
     ['Planes', '/panel/planes'],
-    ['Códigos de descuento', '/panel/descuentos'],
     ['Clases y horarios', '/panel/clases'],
   ],
   SECRETARIA: [

@@ -19,7 +19,7 @@ const base = { mes: '2026-12', planId: randomUUID(), horario: HORARIO };
 describe('los cuerpos de la renovación (spec 010a)', () => {
   it('la cabecera y su largo máximo son los del contrato', () => {
     expect(CABECERA_DATOS_RENOVACION).toBe('X-Renovacion-Datos');
-    expect(DATOS_RENOVACION_LARGO_MAXIMO).toBe(2048);
+    expect(DATOS_RENOVACION_LARGO_MAXIMO).toBe(4096);
   });
 
   it('la cotización pide mes, plan y horario, y es estricta', () => {

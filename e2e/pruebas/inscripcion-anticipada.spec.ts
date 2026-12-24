@@ -203,7 +203,7 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
 
   // 3. Un cliente se inscribe al lunes a las 19:00 de Verano para M+1 (la sesión del administrador es la recepción: no suma en el límite público de envíos).
   const horario = [{ diaSemana: 1, horaInicio: '19:00' }];
-  const cotizacion = await llamar<{ cotizacion: { monto: string; fechaInicio: string; esProporcional: boolean } }>(
+  const cotizacion = await llamar<{ cotizacion: { monto: string; fechaInicio: string } }>(
     administrador.request.post(`/api/a/${datos.nombreCorto}/inscripcion/cotizacion`, {
       data: { planId: verano?.id, nivel: 'BASICO', horario, mes: siguiente },
     }),
@@ -212,7 +212,6 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   expect(cotizacion.cotizacion).toMatchObject({
     monto: '150.00',
     fechaInicio: `${siguiente}-01`,
-    esProporcional: false,
   });
   const dniDelCliente = dniInventado();
   const creada = await llamar<{ solicitud: { codigo: string } }>(

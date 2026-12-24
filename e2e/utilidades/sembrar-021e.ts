@@ -11,8 +11,8 @@ import type { Recepcion } from './sembrar-recepcion';
 // Parte de la academia de recepción (`sembrar-recepcion.ts`, que es la de las capturas) y NO gasta ninguna inscripción pública: el límite de la API pública es de 10 envíos por hora y
 // por conexión para toda la corrida y los necesita la 021b-1. Todo lo que suma sale de la sesión del administrador (la API de recepción no cuenta contra ese límite):
 //   - una clase inactiva y una clase cuyo entrenador está inactivo (los dos avisos de la grilla);
-//   - un plan, un código de descuento, un cierre vigente y un usuario con nombres muy largos y sin espacios (cortan línea dentro de su tarjeta).
-// Lo demás ya lo trae el sembrado de las capturas (planes y clases con inscritos, la otra clase de las 11:00, un código de descuento, un cierre vigente con clases afectadas y otro
+//   - un plan, un cierre vigente y un usuario con nombres muy largos y sin espacios (cortan línea dentro de su tarjeta).
+// Lo demás ya lo trae el sembrado de las capturas (planes y clases con inscritos, la otra clase de las 11:00, un cierre vigente con clases afectadas y otro
 // anulado, un cambio de nivel pendiente, un pago a entrenador vigente y otro anulado, un usuario inactivo y un cobro en efectivo con su ticket): `exigirDatosDeLa021e` falla con el
 // motivo si algo falta, en vez de medir pantallas vacías.
 //
@@ -27,7 +27,6 @@ export interface DatosDe021e {
   /** Datos con una sola palabra larguísima, sin espacios: deben cortar línea dentro de su tarjeta. */
   largos: {
     plan: string;
-    codigo: string;
     detalleDeCierre: string;
     usuario: { nombres: string; apellidos: string };
   };
@@ -93,7 +92,6 @@ export async function sembrarLa021e(admin: APIRequestContext, recepcion: Recepci
   const sufijo = randomBytes(4).toString('hex');
   const largos = {
     plan: `PlanDeNatacionParaAdultosPrincipiantesDeFinDeSemanaConHorarioFlexible${sufijo}`,
-    codigo: randomBytes(10).toString('hex').toUpperCase(),
     detalleDeCierre: `Mantenimientodelsistemadefiltradoycalentamientodelaguadelapiscinaprincipal${sufijo}`.repeat(2),
     usuario: {
       nombres: 'Maximilianoalejandrinoguillermofernandocristobalmontesdeoca',
@@ -115,22 +113,6 @@ export async function sembrarLa021e(admin: APIRequestContext, recepcion: Recepci
     'crear el plan con el nombre largo',
   );
   largos.plan = largos.plan.slice(0, 80);
-  await llamar(
-    admin.post('/api/descuentos', {
-      data: {
-        codigo: largos.codigo,
-        descripcion: 'Descuento de ejemplo con un código de la longitud máxima',
-        tipo: 'PORCENTAJE',
-        valor: '10',
-        fechaInicio: diaEnLima(0),
-        fechaFin: diaEnLima(300),
-        usosMaximos: 100,
-        usosPorAlumno: null,
-        planIds: null,
-      },
-    }),
-    'crear el código largo',
-  );
   largos.detalleDeCierre = largos.detalleDeCierre.slice(0, 190);
   await llamar(
     admin.post('/api/cierres', {
@@ -174,7 +156,6 @@ export async function exigirDatosDeLa021e(
     'día de cierre',
     'usuario inactivo',
     'pagos al entrenador',
-    'código de descuento',
   ];
   const faltan: string[] = recepcion.avisos.filter((aviso) => delSembrado.some((parte) => aviso.startsWith(parte)));
   const leer = async <T>(ruta: string): Promise<T | null> => {
@@ -197,8 +178,6 @@ export async function exigirDatosDeLa021e(
 
   const planes = await leer<{ planes: unknown[] }>('/api/planes');
   if (planes && planes.planes.length < 2) faltan.push('al menos dos planes');
-  const descuentos = await leer<{ descuentos: unknown[] }>('/api/descuentos');
-  if (descuentos && descuentos.descuentos.length < 2) faltan.push('al menos dos códigos de descuento');
 
   const cierres = await leer<{ cierres: { estado: string; clasesAfectadas: number }[] }>('/api/cierres');
   if (cierres) {

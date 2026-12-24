@@ -27,7 +27,6 @@ import { formatearFechaHora, formatearMesDeInscripcion } from '../../lib/fechas'
 import { mensajeGeneral } from '../../lib/errores';
 import { ESTADO_DE_PAGO_EN_PALABRAS, ESTADO_EN_PALABRAS } from '../../lib/estado-solicitud';
 import { ETIQUETA_METODO } from '../caja/montos';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { DialogoFoto } from '../foto/DialogoFoto';
 import { useAnchoDePagina } from '../panel/ancho';
 import { useUsuario } from '../sesion/contexto';
@@ -38,7 +37,6 @@ import { DialogoCancelarSolicitud } from './DialogoCancelarSolicitud';
 import { DialogoCobrarEfectivo } from './DialogoCobrarEfectivo';
 import { BuscadorDeSolicitudes } from './BuscadorDeSolicitudes';
 import { DialogoRegistrarComprobante } from './DialogoRegistrarComprobante';
-import { DialogoAplicarCodigo, DialogoQuitarCodigo } from './DialogoCodigoDeSolicitud';
 import { useSolicitudes } from './hooks';
 
 const TEXTO_DEL_FILTRO: Readonly<Record<FiltroEstadoSolicitudes, string>> = {
@@ -58,7 +56,7 @@ const SIN_SOLICITUDES: Readonly<Record<FiltroEstadoSolicitudes, string>> = {
 };
 
 /**
- * `/panel/solicitudes`: las solicitudes de inscripción de la academia, para cobrarlas en efectivo o registrar su Yape o transferencia, ajustar su monto (solo el administrador),
+ * `/panel/solicitudes`: las solicitudes de inscripción de la academia, para cobrarlas en efectivo o registrar su Yape o transferencia, ajustar su monto (administrador y secretaria),
  * imprimir el ticket de las pagadas y cancelarlas si hace falta (HU-01, HU-07, HU-34). `ADMIN` y `SECRETARIA`.
  */
 export function PaginaSolicitudes() {
@@ -80,8 +78,6 @@ function ContenidoSolicitudes() {
   const [aRegistrar, setARegistrar] = useState<SolicitudPanel | null>(null);
   const [aAjustar, setAAjustar] = useState<SolicitudPanel | null>(null);
   const [aFotografiar, setAFotografiar] = useState<SolicitudPanel | null>(null);
-  const [aAplicarCodigo, setAAplicarCodigo] = useState<SolicitudPanel | null>(null);
-  const [aQuitarCodigo, setAQuitarCodigo] = useState<SolicitudPanel | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
   const [buscar, setBuscar] = useState('');
   const consulta = useSolicitudes(filtro, buscar);
@@ -169,14 +165,6 @@ function ContenidoSolicitudes() {
                       setHecho(null);
                       setAFotografiar(solicitud);
                     }}
-                    alAplicarCodigo={() => {
-                      setHecho(null);
-                      setAAplicarCodigo(solicitud);
-                    }}
-                    alQuitarCodigo={() => {
-                      setHecho(null);
-                      setAQuitarCodigo(solicitud);
-                    }}
                   />
                 </li>
               ))}
@@ -236,34 +224,6 @@ function ContenidoSolicitudes() {
         />
       ) : null}
 
-      {aAplicarCodigo ? (
-        <DialogoAplicarCodigo
-          key={aAplicarCodigo.id}
-          solicitud={aAplicarCodigo}
-          alCerrar={() => setAAplicarCodigo(null)}
-          alCambiar={(cambiada) => {
-            setHecho(
-              `Código ${cambiada.descuento?.codigo ?? ''} aplicado a la solicitud ${cambiada.codigo}. El total es ${formatearSoles(cambiada.monto)}.`,
-            );
-            setAAplicarCodigo(null);
-          }}
-        />
-      ) : null}
-
-      {aQuitarCodigo ? (
-        <DialogoQuitarCodigo
-          key={aQuitarCodigo.id}
-          solicitud={aQuitarCodigo}
-          alCerrar={() => setAQuitarCodigo(null)}
-          alCambiar={(cambiada) => {
-            setHecho(
-              `Se quitó el código de la solicitud ${cambiada.codigo}. El total es ${formatearSoles(cambiada.monto)}.`,
-            );
-            setAQuitarCodigo(null);
-          }}
-        />
-      ) : null}
-
       {aFotografiar ? (
         <DialogoFoto
           key={aFotografiar.id}
@@ -290,8 +250,6 @@ interface PropiedadesTarjeta {
   alRegistrarComprobante: () => void;
   alAjustar: () => void;
   alAgregarFoto: () => void;
-  alAplicarCodigo: () => void;
-  alQuitarCodigo: () => void;
 }
 
 function TarjetaSolicitud({
@@ -303,8 +261,6 @@ function TarjetaSolicitud({
   alRegistrarComprobante,
   alAjustar,
   alAgregarFoto,
-  alAplicarCodigo,
-  alQuitarCodigo,
 }: PropiedadesTarjeta) {
   const estado = ESTADO_EN_PALABRAS[solicitud.estado];
   const sePuedeCancelar = solicitud.estado === 'PENDIENTE_PAGO' || solicitud.estado === 'VENCIDA';
@@ -370,20 +326,12 @@ function TarjetaSolicitud({
             <dd className="tabular-nums text-noche">{formatearFechaHora(solicitud.reservaVenceEn)}</dd>
           </>
         ) : null}
-        {solicitud.descuento ? (
-          <>
-            <dt className="font-semibold text-pizarra">Descuento</dt>
-            <dd>
-              <LineasDeDescuento descuento={solicitud.descuento} className="max-w-xs" />
-            </dd>
-          </>
-        ) : null}
         {solicitud.ajuste ? (
           <>
             <dt className="font-semibold text-pizarra">Ajuste</dt>
             <dd className="break-words text-noche">
-              Monto ajustado por el administrador (calculado: {formatearSoles(solicitud.ajuste.montoCalculado)}).
-              Motivo: {solicitud.ajuste.motivo}
+              Monto ajustado (calculado: {formatearSoles(solicitud.ajuste.montoCalculado)}). Motivo:{' '}
+              {solicitud.ajuste.motivo}
             </dd>
           </>
         ) : null}
@@ -419,26 +367,6 @@ function TarjetaSolicitud({
               className={ESTILO_BOTON.secundario}
             >
               Agregar la foto
-            </button>
-          ) : null}
-          {sePuedeCobrar && solicitud.descuento ? (
-            <button
-              type="button"
-              onClick={alQuitarCodigo}
-              aria-label={`Quitar el código de la solicitud ${solicitud.codigo}`}
-              className={ESTILO_BOTON.secundario}
-            >
-              Quitar el código
-            </button>
-          ) : null}
-          {sePuedeCobrar ? (
-            <button
-              type="button"
-              onClick={alAplicarCodigo}
-              aria-label={`Aplicar un código a la solicitud ${solicitud.codigo}`}
-              className={ESTILO_BOTON.secundario}
-            >
-              Aplicar un código
             </button>
           ) : null}
           {sePuedeAjustar && puedeAjustar ? (

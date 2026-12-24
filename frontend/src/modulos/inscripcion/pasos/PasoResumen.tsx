@@ -1,6 +1,5 @@
 import {
   type Cotizacion,
-  type DescuentoAplicado,
   type DiaYHora,
   NOMBRE_NIVEL,
   type NivelNatacion,
@@ -10,42 +9,28 @@ import {
 import { enlaceTelefono } from '../../../componentes/Telefono';
 import { CampoCasilla } from '../../../componentes/ui';
 import { formatearSoles } from '../../../lib/dinero';
-import { formatearFechaCalendario, formatearMes, formatearMesDesde } from '../../../lib/fechas';
-import { CampoCodigoDescuento } from '../../descuentos/CampoCodigoDescuento';
-import { LineasDeDescuento } from '../../descuentos/LineasDeDescuento';
+import { formatearMes, formatearMesDesde, nombreDelMes } from '../../../lib/fechas';
 import { claveDeHorario, textoDeDiaYHora } from '../../horario/horario';
 import { type FormularioInscripcion, mensajeDeError } from './comun';
 
 /**
- * El monto a pagar y por qué: proporcional "N de M clases" si entra a mitad de mes, y que el precio ya incluye IGV (D-03, HU-34). Con un código aplicado,
- * el monto grande es el total con descuento y se ven las líneas «Precio · Descuento · Total» que dio la API (015, criterio 34).
+ * Lo que recibe quien paga: el mes completo y las clases del plan. Si en el mes ya quedan menos fechas de su horario que clases, se dice cuántas
+ * (039, criterio 14).
  */
-export function CuadroDeMonto({
-  cotizacion,
-  descuento = null,
-}: {
-  cotizacion: Cotizacion;
-  descuento?: DescuentoAplicado | null;
-}) {
+function textoDelMesCompleto({ mes, clasesRestantes, clasesTotales }: Cotizacion): string {
+  const base = `Pagas el mes completo y recibes las ${clasesTotales} clases del plan.`;
+  if (clasesRestantes >= clasesTotales) return base;
+  const fechas = clasesRestantes === 1 ? 'queda 1 fecha' : `quedan ${clasesRestantes} fechas`;
+  return `${base} En ${nombreDelMes(mes)} ${fechas} de tu horario; consulta con la academia cómo recuperar las demás.`;
+}
+
+/** El monto a pagar y por qué: el precio del mes completo, con el IGV incluido (D-03, D-43 punto 10). */
+export function CuadroDeMonto({ cotizacion }: { cotizacion: Cotizacion }) {
   return (
     <section aria-label="Monto a pagar" className="tarjeta destacada p-4">
       <p className="text-sm text-pizarra">Monto a pagar por {formatearMes(cotizacion.mes)}</p>
-      <p className="text-3xl font-bold tabular-nums text-noche">
-        {formatearSoles(descuento ? descuento.total : cotizacion.monto)}
-      </p>
-      {descuento ? <LineasDeDescuento descuento={descuento} className="mt-2" /> : null}
-      {cotizacion.esProporcional ? (
-        <p className="mt-1 text-sm tabular-nums text-noche">
-          Proporcional: {cotizacion.clasesTotales} de {cotizacion.clasesPorMes} clases (del{' '}
-          {formatearFechaCalendario(cotizacion.fechaInicio)} al {formatearFechaCalendario(cotizacion.fechaFin)}). El
-          plan completo cuesta {formatearSoles(cotizacion.precioPlan)}.
-        </p>
-      ) : (
-        <p className="mt-1 text-sm tabular-nums text-noche">
-          Mes completo: {cotizacion.clasesTotales} clases (del {formatearFechaCalendario(cotizacion.fechaInicio)} al{' '}
-          {formatearFechaCalendario(cotizacion.fechaFin)}).
-        </p>
-      )}
+      <p className="text-3xl font-bold tabular-nums text-noche">{formatearSoles(cotizacion.monto)}</p>
+      <p className="mt-1 text-sm tabular-nums text-noche">{textoDelMesCompleto(cotizacion)}</p>
       <p className="mt-1 text-sm text-pizarra">El precio ya incluye IGV.</p>
     </section>
   );
@@ -58,14 +43,6 @@ interface Propiedades {
   plan: PlanPublico;
   horario: readonly DiaYHora[];
   cotizacion: Cotizacion;
-  /** El descuento del código aplicado, si hay uno (015, criterio 34). */
-  descuento: DescuentoAplicado | null;
-  codigo: {
-    ocupado: boolean;
-    error: string | null;
-    alAplicar: (texto: string) => void;
-    alQuitar: () => void;
-  };
   menor: boolean;
   textos: TextosConsentimiento;
   /** El teléfono de la academia, para consultar el descuento por hermanos (lote 037, criterio 3.1). */
@@ -83,8 +60,6 @@ export function PasoResumen({
   plan,
   horario,
   cotizacion,
-  descuento,
-  codigo,
   menor,
   textos,
   telefono,
@@ -116,15 +91,7 @@ export function PasoResumen({
         </dl>
       </section>
 
-      <CampoCodigoDescuento
-        aplicado={descuento?.codigo ?? null}
-        ocupado={codigo.ocupado}
-        error={codigo.error}
-        alAplicar={codigo.alAplicar}
-        alQuitar={codigo.alQuitar}
-      />
-
-      <CuadroDeMonto cotizacion={cotizacion} descuento={descuento} />
+      <CuadroDeMonto cotizacion={cotizacion} />
 
       <p className="break-words text-sm text-pizarra">
         ¿Inscribes a hermanos? Para el descuento por hermanos,{' '}

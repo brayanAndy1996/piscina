@@ -22,7 +22,6 @@ const BASE = {
   mes: '2026-11',
   clasesTotales: 5,
   monto: '88.00',
-  esProporcional: false,
 };
 
 const SOLICITUDES: Record<string, Record<string, unknown>> = {
