@@ -821,3 +821,18 @@ paralelo. Las pruebas protegidas que dejan de valer se retiran o reescriben en c
 - **P12.** Las historias 035 y 036 van después de la 044.
 - **P13.** El botón es «Escribir por WhatsApp al {número}» y el mensaje, «Hola, les escribo por la solicitud {código} de
   {nombre}, por {monto}.», con los mismos datos de D-34.
+
+**Respuestas de la 039 (Bryan, 23/12/2026).** Aprobó la [especificación](../specs/039-cobro/spec.md), en tres entregas, y las
+propuestas de sus preguntas:
+
+- **039 P-1.** A un alumno con el mes pagado cuyo plan termina se le guarda su hora solo el mes siguiente, para que renueve con otro
+  plan. Más adelante, solo si su plan sigue vigente (precisa P5).
+- **039 P-2.** Si pagó meses con horas distintas, se le guarda la del último mes pagado.
+- **039 P-3.** Se puede inscribir o pagar hasta 12 meses después del mes en curso.
+- **039 P-4.** Si se retira con meses pagados, el administrador puede «Liberar meses», con motivo. El sistema no devuelve dinero: una
+  devolución se registra como egreso.
+- **039 P-5.** Al cambiar la hora, la secretaria elige «Solo este mes» o «Este mes y los siguientes». El nivel pasa solo a los meses
+  siguientes.
+- **039 P-6.** Sin ninguna clase de su horario por delante, no se puede inscribir en ese mes. Con una, sí, al precio completo.
+
+Con P5, el número de «Días de prioridad» de la D-06 deja de tener efecto y sale de Configuración (039c).

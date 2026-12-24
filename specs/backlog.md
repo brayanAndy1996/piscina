@@ -1166,7 +1166,9 @@ Van antes que la 035 y la 036 (D-43, P12).
 | 038a | Día y hora del alumno, sin depender de la clase | Sí | ✅ (PR #77) |
 | 038b | Cupo por hora de la piscina | Sí | 🟨 |
 | 038c | Formulario: apoderado primero y todos los planes | En parte | ⬜ |
-| 039 | Cobro: varios meses, precio fijo, sin códigos y descuento manual | Sí | ⬜ (sin especificar) |
+| 039a | Cobro: precio fijo, sin códigos y descuento manual | Sí | ⬜ (especificada y aprobada) |
+| 039b | Cobro: un pago para varios meses (modelo) | Sí | ⬜ (especificada y aprobada) |
+| 039c | Cobro: varios meses y meses futuros | Sí | ⬜ (especificada y aprobada) |
 | 040 | Cierre de caja por método y por denominación | Sí | ✅ (PR #75) |
 | 041a | Entrenador: datos limitados y aprobaciones | Sí | ✅ (PR #78) |
 | 041b | Entrenador: fotos con aprobación | Sí | ⬜ |

@@ -8,8 +8,8 @@
 - **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md) (D-43). Va después de la
   [038](../038-cupo-por-hora/spec.md) completa y antes de la 043 y la 044.
 - **Ruta crítica:** sí. Cobro, pagos, caja, aforo y reservas, permisos, aislamiento entre academias y entrada pública.
-- **Estado:** borrador. Espera la aprobación de Bryan y las respuestas a P-1 a P-6. Los criterios ya están escritos con la
-  propuesta de cada pregunta, marcada (P-n).
+- **Estado:** aprobada por Bryan el 23/12/2026, con las propuestas de P-1 a P-6 (anotadas en D-43). Los criterios que salen de cada
+  una llevan su marca (P-n).
 
 ## Objetivo
 
@@ -460,9 +460,9 @@ Técnicas, con su alternativa, en `plan.md` (DT-1 a DT-14). Las que afectan lo q
 - El plazo para volver a pagar un rechazo y para la reserva sale del primer mes de la racha.
 - La opción de días de prioridad desaparece de Configuración: con P5 el lugar está apartado siempre, no solo los últimos días.
 
-## Preguntas abiertas
+## Preguntas resueltas
 
-Una sola tanda para Bryan. Los criterios ya aplican la propuesta, así que nada se bloquea.
+Bryan aprobó las seis propuestas el 23/12/2026. No quedan preguntas abiertas.
 
 - **P-1. Un alumno tiene el mes pagado y su plan termina este mes (por ejemplo, el de verano). ¿Le guardamos su hora el mes
   siguiente para que renueve con otro plan?** Propuesta: sí, solo el mes siguiente; más adelante, solo si su plan sigue vigente.
