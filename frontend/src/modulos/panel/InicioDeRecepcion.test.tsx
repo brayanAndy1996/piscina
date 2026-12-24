@@ -823,7 +823,6 @@ describe('sin acciones y sin choques de nombres (criterio 59)', () => {
       /Restablecer contraseña/,
       /Configuración/,
       /^Planes/,
-      /Códigos de descuento/,
       /Clases y horarios/,
       /^Usuarios/,
     ];

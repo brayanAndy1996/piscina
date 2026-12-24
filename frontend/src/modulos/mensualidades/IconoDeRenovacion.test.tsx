@@ -73,7 +73,6 @@ const COTIZACION = {
     clasesPorMes: 12,
     precioPlan: '120.00',
     monto: '120.00',
-    esProporcional: false,
   },
 };
 

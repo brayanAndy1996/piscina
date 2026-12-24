@@ -199,7 +199,6 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/restablecer',
       '/panel/configuracion',
       '/panel/planes',
-      '/panel/descuentos',
       '/panel/clases',
     ]);
   });
@@ -914,7 +913,6 @@ describe('eliminar un plan (lote 037, criterio 7.5)', () => {
   const RUTA_ELIMINAR = `DELETE /api/planes/${ID_A}`;
   const PREGUNTA = `¿Eliminar el plan ${PLAN_A.nombre}? Solo se elimina un plan que nunca tuvo alumnos. No se puede deshacer.`;
   const CON_ALUMNOS = 'Este plan tiene o tuvo alumnos: no se puede eliminar. Desactívalo para que no se ofrezca más.';
-  const EN_CODIGO = 'Quita este plan del código de descuento antes de eliminarlo.';
   const rechazo = (codigo: string, mensaje: string) => () => ({ estado: 409, cuerpo: { codigo, mensaje } });
   const enLaLista = () => screen.queryByRole('heading', { level: 2, name: PLAN_A.nombre });
 
@@ -973,16 +971,6 @@ describe('eliminar un plan (lote 037, criterio 7.5)', () => {
     expect(await within(dialogo).findByText('Este plan ya está desactivado.')).toBeInTheDocument();
     expect(within(dialogo).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument();
     await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cerrar' })).toHaveFocus());
-  });
-
-  it('PLAN_EN_CODIGO_DE_DESCUENTO muestra el mensaje y el plan se queda', async () => {
-    servidor([PLAN_A], { [RUTA_ELIMINAR]: rechazo('PLAN_EN_CODIGO_DE_DESCUENTO', EN_CODIGO) });
-    const { usuario, dialogo } = await abrirEliminar();
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }));
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(EN_CODIGO);
-    expect(within(dialogo).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument();
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Cerrar' }));
-    expect(enLaLista()).toBeInTheDocument();
   });
 
   it('un 404 (otro administrador ya lo eliminó) lo dice y vuelve a pedir la lista', async () => {

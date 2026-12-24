@@ -18,7 +18,6 @@ const BASE = {
   mes: '2026-11',
   clasesTotales: 5,
   monto: '88.00',
-  esProporcional: false,
 };
 const PENDIENTE = {
   ...BASE,
@@ -140,7 +139,6 @@ describe('Seguimiento: sin solicitud por pagar no hay WhatsApp ni datos de pago 
     mes: BASE.mes,
     clasesTotales: BASE.clasesTotales,
     monto: BASE.monto,
-    esProporcional: BASE.esProporcional,
   };
 
   it.each([

@@ -22,7 +22,7 @@ const OPCIONES = {
     'INGRESOS_DIARIOS',
     'CIERRES_CAJA',
     'PAGOS_YAPE_TRANSFERENCIA',
-    'DESCUENTOS',
+    'AJUSTES_DE_MONTO',
     'PAGOS_ENTRENADORES',
   ],
   personas: [
@@ -34,14 +34,14 @@ const OPCIONES = {
     { id: 'a2222222-2222-4222-8222-222222222222', nombre: 'Intermedio 2026', activo: false },
   ],
   entrenadores: [{ id: ID_ENTRENADOR, nombres: 'Jorge', apellidos: 'Salazar Ruiz' }],
-  codigos: ['AMIGOS10', 'VERANO26'],
+  ajustadores: [{ id: ID_LUCIA, nombres: 'Lucía', apellidos: 'Benites Rojas' }],
 };
 const OPCIONES_DE_SECRETARIA = {
   ...OPCIONES,
   reportes: ['INGRESOS', 'INGRESOS_DIARIOS', 'CIERRES_CAJA', 'PAGOS_YAPE_TRANSFERENCIA'],
   personas: [OPCIONES.personas[0]],
   entrenadores: [],
-  codigos: [],
+  ajustadores: [],
 };
 
 function montos(efectivo: string, yape: string, transferencia: string, total: string, cantidad: number) {
@@ -73,7 +73,7 @@ function ingresos(extra: Record<string, unknown> = {}) {
     porMes: [
       { mes: '2026-12', desde: '2026-12-01', hasta: '2026-12-20', ...montos('120.00', '88.50', '0.00', '208.50', 3) },
     ],
-    descuentos: { cantidad: 2, totalSinDescuento: '84.00', montoDescontado: '8.00', totalCobrado: '76.00' },
+    ajustes: { cantidad: 2, montoCalculado: '310.00', rebajas: '30.00', recargos: '30.00', montoCobrado: '310.00' },
     egresos: {
       total: '150.50',
       porConcepto: [
@@ -232,48 +232,54 @@ function pagosYape(extra: Record<string, unknown> = {}) {
   };
 }
 
-function descuentos(extra: Record<string, unknown> = {}) {
+function ajustes(extra: Record<string, unknown> = {}) {
+  const lucia = { nombres: 'Lucía', apellidos: 'Benites Rojas' };
   return {
-    reporte: 'DESCUENTOS',
+    reporte: 'AJUSTES_DE_MONTO',
     desde: '2026-12-01',
     hasta: '2026-12-20',
     generadoEn: GENERADO,
     alcance: 'TODO',
     filtros: null,
-    codigos: [
-      {
-        codigo: 'AMIGOS10',
-        tipo: 'PORCENTAJE',
-        valor: '10.00',
-        usos: 2,
-        totalSinDescuento: '176.00',
-        montoDescontado: '17.60',
-        totalCobrado: '158.40',
-      },
-      {
-        codigo: 'VERANO26',
-        tipo: 'MONTO_FIJO',
-        valor: '20.00',
-        usos: 1,
-        totalSinDescuento: '100.00',
-        montoDescontado: '20.00',
-        totalCobrado: '80.00',
-      },
-    ],
-    usos: [
+    cobros: [
       {
         fecha: '2026-12-19',
-        codigo: 'AMIGOS10',
         alumno: { nombres: 'Marco', apellidos: 'Huamán Paz' },
         plan: 'Básico mensual',
         mes: '2026-12',
+        concepto: 'MENSUALIDAD',
         metodo: 'YAPE',
-        totalSinDescuento: '88.00',
-        montoDescontado: '8.80',
-        totalCobrado: '79.20',
+        montoCalculado: '210.00',
+        montoCobrado: '180.00',
+        diferencia: '-30.00',
+        motivo: 'Descuento por hermanos',
+        ajustadoPor: lucia,
+      },
+      {
+        fecha: '2026-12-19',
+        alumno: { nombres: 'Sofía', apellidos: 'Rojas Díaz' },
+        plan: 'Básico mensual',
+        mes: '2026-12',
+        concepto: 'INSCRIPCION',
+        metodo: 'EFECTIVO',
+        montoCalculado: '100.00',
+        montoCobrado: '130.00',
+        diferencia: '30.00',
+        motivo: 'Clases extra acordadas',
+        ajustadoPor: lucia,
       },
     ],
-    totales: { usos: 3, totalSinDescuento: '276.00', montoDescontado: '37.60', totalCobrado: '238.40' },
+    porPersona: [
+      {
+        ajustadoPor: lucia,
+        cantidad: 2,
+        montoCalculado: '310.00',
+        rebajas: '30.00',
+        recargos: '30.00',
+        montoCobrado: '310.00',
+      },
+    ],
+    totales: { cantidad: 2, montoCalculado: '310.00', rebajas: '30.00', recargos: '30.00', montoCobrado: '310.00' },
     ...extra,
   };
 }
@@ -328,7 +334,7 @@ interface Opciones {
   diarios?: Manejador;
   cierres?: Manejador;
   yape?: Manejador;
-  descuentos?: Manejador;
+  ajustes?: Manejador;
   entrenadores?: Manejador;
   /** Lo que responden `/xlsx` y `/pdf`: por omisión, el archivo. */
   archivo?: (url: string) => Response | Promise<Response>;
@@ -365,7 +371,7 @@ function servidor(cfg: Opciones = {}) {
     [/^\/api\/reportes\/ingresos-diarios(\?|$)/, cfg.diarios ?? (() => ({ estado: 200, cuerpo: diarios(3) }))],
     [/^\/api\/reportes\/cierres-caja(\?|$)/, cfg.cierres ?? (() => ({ estado: 200, cuerpo: cierres() }))],
     [/^\/api\/reportes\/pagos-yape-transferencia(\?|$)/, cfg.yape ?? (() => ({ estado: 200, cuerpo: pagosYape() }))],
-    [/^\/api\/reportes\/descuentos(\?|$)/, cfg.descuentos ?? (() => ({ estado: 200, cuerpo: descuentos() }))],
+    [/^\/api\/reportes\/ajustes-de-monto(\?|$)/, cfg.ajustes ?? (() => ({ estado: 200, cuerpo: ajustes() }))],
     [
       /^\/api\/reportes\/pagos-entrenadores(\?|$)/,
       cfg.entrenadores ?? (() => ({ estado: 200, cuerpo: pagosAEntrenadores() })),
@@ -444,30 +450,29 @@ describe('quién ve «Reportes» y el selector (criterio 41)', () => {
       'Ingresos diarios',
       'Cierres de caja',
       'Pagos por Yape y transferencia',
-      'Uso de descuentos',
+      'Ajustes de monto',
       'Pagos a entrenadores',
     ]);
     expect(screen.getByLabelText('Desde')).toHaveValue('2026-12-01');
     expect(screen.getByLabelText('Hasta')).toHaveValue('2026-12-20');
-    for (const filtro of ['Método de pago', 'Concepto', 'Plan', 'Persona de la caja', 'Código de descuento']) {
+    for (const filtro of ['Método de pago', 'Concepto', 'Plan', 'Persona de la caja']) {
       expect(screen.getByLabelText(filtro)).toBeInTheDocument();
     }
-    // El código es una lista para el administrador.
-    expect(screen.getByLabelText('Código de descuento').tagName).toBe('SELECT');
+    expect(screen.queryByLabelText(/Código/)).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Intermedio 2026 (inactivo)' })).toBeInTheDocument();
     expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
   });
 
   it('solo se ofrecen los reportes que llegan de las opciones, en ese orden', async () => {
     await abrir({
-      opciones: () => ({ estado: 200, cuerpo: { ...OPCIONES, reportes: ['INGRESOS', 'DESCUENTOS'] } }),
+      opciones: () => ({ estado: 200, cuerpo: { ...OPCIONES, reportes: ['INGRESOS', 'AJUSTES_DE_MONTO'] } }),
     });
     const selector = screen.getByLabelText('Reporte', { selector: 'select' });
     expect(
       within(selector)
         .getAllByRole('option')
         .map((opcion) => opcion.textContent),
-    ).toEqual(['Ingresos y finanzas', 'Uso de descuentos']);
+    ).toEqual(['Ingresos y finanzas', 'Ajustes de monto']);
   });
 
   it('en «Ingresos diarios» las fechas por omisión son solo hoy', async () => {
@@ -522,30 +527,10 @@ describe('validación de los filtros (criterios 10 y 22)', () => {
     await verReporte();
     expect(await screen.findByText('La fecha no puede ser posterior a hoy.')).toBeInTheDocument();
   });
-
-  it('un código de descuento mal escrito se dice junto al campo (la secretaria lo escribe)', async () => {
-    await abrir({ rol: 'SECRETARIA' });
-    await userEvent.type(screen.getByLabelText('Código de descuento'), 'a-b');
-    await verReporte();
-    expect(
-      await screen.findByText('El código debe tener de 4 a 20 letras o números, sin tildes ni símbolos.'),
-    ).toBeInTheDocument();
-    expect(pedidos()).toEqual(PEDIDOS_DE_OPCIONES);
-  });
-
-  it('el código escrito con minúsculas y espacios viaja normalizado', async () => {
-    await abrir({ rol: 'SECRETARIA' });
-    await userEvent.type(screen.getByLabelText('Código de descuento'), ' verano26 ');
-    await verReporte();
-    await screen.findByRole('heading', { name: 'Ingresos por concepto' }).catch(() => undefined);
-    await waitFor(() =>
-      expect(pedidos()).toContain('/api/reportes/ingresos?codigo=VERANO26&desde=2026-12-01&hasta=2026-12-20'),
-    );
-  });
 });
 
 describe('resultados (criterio 42)', () => {
-  it('R1: carga, totales con formatearSoles, desglose, descuentos, egresos y neto con signo', async () => {
+  it('R1: carga, totales con formatearSoles, desglose, ajustes, egresos y neto con signo', async () => {
     let soltar: () => void = () => undefined;
     await abrir({
       ingresos: () =>
@@ -565,7 +550,10 @@ describe('resultados (criterio 42)', () => {
     const egresos = within(resultado).getByRole('region', { name: 'Egresos y neto' });
     expect(egresos).toHaveTextContent('S/ 150.50');
     expect(egresos).toHaveTextContent('-S/ 12.30');
-    expect(within(resultado).getByRole('region', { name: 'Descuentos otorgados' })).toHaveTextContent('S/ 8.00');
+    const bloqueDeAjustes = within(resultado).getByRole('region', { name: 'Ajustes de monto' });
+    for (const texto of ['Cobros con ajuste', 'Rebajas', 'Recargos', 'S/ 30.00', 'S/ 310.00']) {
+      expect(bloqueDeAjustes).toHaveTextContent(texto);
+    }
     const conceptos = within(resultado).getByRole('region', { name: 'Ingresos por concepto' });
     expect(within(conceptos).getByRole('cell', { name: 'Clase particular' })).toBeInTheDocument();
     expect(within(conceptos).getByRole('columnheader', { name: 'Yape' })).toBeInTheDocument();
@@ -828,11 +816,11 @@ describe('descargas (criterio 43)', () => {
 });
 
 describe('la secretaria y el celular (criterio 44)', () => {
-  it('ve «Ves solo tus cajas», no elige persona y escribe el código', async () => {
+  it('ve «Ves solo tus cajas», no elige persona y no hay filtro de código', async () => {
     await abrir({ rol: 'SECRETARIA' });
     expect(screen.getByText('Ves solo tus cajas.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Persona de la caja')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Código de descuento').tagName).toBe('INPUT');
+    expect(screen.queryByLabelText(/Código/)).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'CIERRES_CAJA');
     expect(screen.queryByLabelText('Persona de la caja')).not.toBeInTheDocument();
   });
@@ -868,7 +856,7 @@ describe('R8 · pagos por Yape y transferencia (criterios 27, 28, 41 y 42)', () 
         .map((opcion) => opcion.textContent),
     ).toEqual(['Pendientes y rechazados', 'Pendiente de verificación', 'Rechazado']);
     expect(screen.queryByLabelText('Persona de la caja')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Código de descuento')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Quién ajustó')).not.toBeInTheDocument();
   });
 
   it('pide la consulta con el estado y muestra totales, estados en palabras y montos en soles', async () => {
@@ -984,63 +972,58 @@ describe('R8 · pagos por Yape y transferencia (criterios 27, 28, 41 y 42)', () 
   });
 });
 
-describe('R9 · uso de descuentos (criterios 29, 30, 41 y 42)', () => {
+describe('R9 · ajustes de monto (039, criterio 12)', () => {
   const elegirR9 = () =>
-    userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'DESCUENTOS');
+    userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'AJUSTES_DE_MONTO');
 
-  it('sus filtros son las fechas y el código como lista con los códigos de la academia', async () => {
+  it('sus filtros son las fechas y quién ajustó, con las personas que da la API', async () => {
     await abrir();
     await elegirR9();
     expect(screen.getByLabelText('Desde')).toHaveValue('2026-12-01');
-    const codigo = screen.getByLabelText('Código de descuento');
-    expect(codigo.tagName).toBe('SELECT');
     expect(
-      within(codigo)
+      within(screen.getByLabelText('Quién ajustó'))
         .getAllByRole('option')
         .map((opcion) => opcion.textContent),
-    ).toEqual(['Todos los códigos', 'AMIGOS10', 'VERANO26']);
+    ).toEqual(['Todas las personas', 'Lucía Benites Rojas']);
     expect(screen.queryByLabelText('Método de pago')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Persona de la caja')).not.toBeInTheDocument();
   });
 
-  it('muestra los totales, la tabla de códigos con su valor y la de usos', async () => {
+  it('muestra los totales, lo de cada persona y cada ajuste con su diferencia y su motivo', async () => {
     await abrir();
     await elegirR9();
-    await userEvent.selectOptions(screen.getByLabelText('Código de descuento'), 'AMIGOS10');
+    await userEvent.selectOptions(screen.getByLabelText('Quién ajustó'), ID_LUCIA);
     await verReporte();
     const totales = await screen.findByRole('region', { name: 'Totales del periodo' });
-    for (const texto of ['S/ 276.00', 'S/ 37.60', 'S/ 238.40']) expect(totales).toHaveTextContent(texto);
-    expect(pedidos()).toContain('/api/reportes/descuentos?codigo=AMIGOS10&desde=2026-12-01&hasta=2026-12-20');
-    const codigos = screen.getByRole('region', { name: 'Códigos' });
-    const [, porcentaje, fijo] = within(codigos).getAllByRole<HTMLElement>('row');
-    for (const texto of ['AMIGOS10', 'Porcentaje', '10 %', 'S/ 176.00', 'S/ 17.60', 'S/ 158.40']) {
-      expect(porcentaje).toHaveTextContent(texto);
+    for (const texto of ['Rebajas', 'Recargos', 'S/ 30.00', 'S/ 310.00']) expect(totales).toHaveTextContent(texto);
+    expect(pedidos()).toContain(
+      `/api/reportes/ajustes-de-monto?ajustadoPorId=${ID_LUCIA}&desde=2026-12-01&hasta=2026-12-20`,
+    );
+    const porPersona = screen.getByRole('region', { name: 'Por persona' });
+    expect(within(porPersona).getAllByRole('row')[1]).toHaveTextContent('Lucía Benites Rojas');
+    const filas = within(screen.getByRole('region', { name: 'Ajustes' })).getAllByRole('row');
+    for (const texto of ['19/12/2026', 'Marco Huamán Paz', 'dic. 2026', 'S/ 210.00', 'S/ 180.00', '-S/ 30.00']) {
+      expect(filas[1]).toHaveTextContent(texto);
     }
-    for (const texto of ['VERANO26', 'Monto fijo', 'S/ 20.00', 'S/ 80.00']) expect(fijo).toHaveTextContent(texto);
-    const usos = screen.getByRole('region', { name: 'Usos' });
-    const uso = within(usos).getAllByRole('row')[1] as HTMLElement;
-    for (const texto of [
-      '19/12/2026',
-      'AMIGOS10',
-      'Marco Huamán Paz',
-      'Básico mensual',
-      'dic. 2026',
-      'Yape',
-      'S/ 8.80',
-      'S/ 79.20',
-    ]) {
-      expect(uso).toHaveTextContent(texto);
-    }
+    for (const texto of ['Descuento por hermanos', 'Lucía Benites Rojas']) expect(filas[1]).toHaveTextContent(texto);
+    expect(filas[2]).toHaveTextContent('S/ 30.00');
+    expect(filas[2]).not.toHaveTextContent('-S/ 30.00');
   });
 
-  it('sin usos dice «Sin datos en el periodo»', async () => {
+  it('sin ajustes dice «Sin datos en el periodo»', async () => {
     await abrir({
-      descuentos: () => ({
+      ajustes: () => ({
         estado: 200,
-        cuerpo: descuentos({
-          codigos: [],
-          usos: [],
-          totales: { usos: 0, totalSinDescuento: '0.00', montoDescontado: '0.00', totalCobrado: '0.00' },
+        cuerpo: ajustes({
+          cobros: [],
+          porPersona: [],
+          totales: {
+            cantidad: 0,
+            montoCalculado: '0.00',
+            rebajas: '0.00',
+            recargos: '0.00',
+            montoCobrado: '0.00',
+          },
         }),
       }),
     });
@@ -1052,19 +1035,21 @@ describe('R9 · uso de descuentos (criterios 29, 30, 41 y 42)', () => {
   it('la secretaria no lo ve en el selector', async () => {
     await abrir({ rol: 'SECRETARIA' });
     const selector = screen.getByLabelText('Reporte', { selector: 'select' });
-    expect(within(selector).queryByRole('option', { name: 'Uso de descuentos' })).not.toBeInTheDocument();
+    expect(within(selector).queryByRole('option', { name: 'Ajustes de monto' })).not.toBeInTheDocument();
     expect(within(selector).queryByRole('option', { name: 'Pagos a entrenadores' })).not.toBeInTheDocument();
   });
 
-  it('descarga el Excel con el código elegido', async () => {
+  it('descarga el Excel con quien ajustó', async () => {
     await abrir();
     await elegirR9();
-    await userEvent.selectOptions(screen.getByLabelText('Código de descuento'), 'VERANO26');
+    await userEvent.selectOptions(screen.getByLabelText('Quién ajustó'), ID_LUCIA);
     await verReporte();
-    await screen.findByRole('region', { name: 'Códigos' });
+    await screen.findByRole('region', { name: 'Ajustes' });
     await userEvent.click(screen.getByRole('button', { name: 'Descargar Excel' }));
     await waitFor(() =>
-      expect(pedidos()).toContain('/api/reportes/descuentos/xlsx?codigo=VERANO26&desde=2026-12-01&hasta=2026-12-20'),
+      expect(pedidos()).toContain(
+        `/api/reportes/ajustes-de-monto/xlsx?ajustadoPorId=${ID_LUCIA}&desde=2026-12-01&hasta=2026-12-20`,
+      ),
     );
   });
 });
@@ -1185,7 +1170,7 @@ describe('R14 · pagos a entrenadores (criterios 31, 41 y 42)', () => {
 
 describe('estructura de los reportes nuevos (criterio 44)', () => {
   it('cada tabla de R8, R9 y R14 tiene su título y sus encabezados de columna', async () => {
-    for (const reporte of ['PAGOS_YAPE_TRANSFERENCIA', 'DESCUENTOS', 'PAGOS_ENTRENADORES']) {
+    for (const reporte of ['PAGOS_YAPE_TRANSFERENCIA', 'AJUSTES_DE_MONTO', 'PAGOS_ENTRENADORES']) {
       await abrir();
       await userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), reporte);
       await verReporte();

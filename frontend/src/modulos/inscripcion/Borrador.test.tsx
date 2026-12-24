@@ -63,7 +63,6 @@ const COTIZACION = {
   clasesPorMes: 8,
   precioPlan: '90.00',
   monto: '34.00',
-  esProporcional: true,
 };
 const CREADA = {
   solicitud: {

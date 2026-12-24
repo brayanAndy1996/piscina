@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, type Manejador, mostrar, rutaActual, sesionDe, simularApi } from '../../pruebas-api';
 
 // Spec 007a, criterios 11, 13 a 17 y 54: el panel de solicitudes con el total, el ajuste y el último pago; "Cobrar en efectivo" con el
-// aviso de la caja, el monto mostrado, la clave de idempotencia y los 409; "Ajustar monto" (solo el administrador) y "Imprimir ticket".
+// aviso de la caja, el monto mostrado, la clave de idempotencia y los 409; "Ajustar monto" (administrador y secretaria) y "Imprimir ticket".
 // La API se simula; los criterios del servidor los prueban las pruebas de integración del backend.
 
 const ID_YO = '3e4f5a6b-7c8d-4d9e-8f0a-2b3c4d5e6f70';
@@ -223,12 +223,38 @@ describe('el panel de solicitudes con los pagos (criterio 54)', () => {
     );
   });
 
-  it('"Ajustar monto" solo lo ve el administrador', async () => {
-    servidor({ rol: 'SECRETARIA' });
+  // 039, criterios 8 y 14: `AJUSTAR_MONTO_COBRO` es del administrador y de la secretaria.
+  it('la secretaria ve "Ajustar monto" y puede ajustar', async () => {
+    const api = servidor({
+      rol: 'SECRETARIA',
+      extra: {
+        [`POST /api/solicitudes/${S1}/ajuste-monto`]: () => ({
+          estado: 200,
+          cuerpo: {
+            solicitud: solicitud({ monto: '80.00', ajuste: { montoCalculado: '88.00', motivo: 'Hermanos' } }),
+          },
+        }),
+      },
+    });
+    mostrar('/panel/solicitudes');
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('button', { name: 'Ajustar el monto de la solicitud AQ-7F3K9X' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Ajustar el monto de la solicitud AQ-7F3K9X' });
+    await usuario.type(within(dialogo).getByLabelText('Nuevo monto (S/)'), '80');
+    await usuario.type(within(dialogo).getByLabelText('Motivo del ajuste'), 'Hermanos');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar ajuste' }));
+    expect(await screen.findByText('Monto de la solicitud AQ-7F3K9X ajustado a S/ 80.00.')).toBeInTheDocument();
+    expect(llamadas(api, `POST /api/solicitudes/${S1}/ajuste-monto`)).toEqual([
+      { montoAjustado: '80', motivo: 'Hermanos' },
+    ]);
+  });
+
+  // 039, criterio 7: no queda ningún botón de códigos.
+  it('la tarjeta no ofrece aplicar ni quitar códigos de descuento', async () => {
+    servidor({ rol: 'ADMIN' });
     mostrar('/panel/solicitudes');
     await tarjeta('AQ-7F3K9X');
-    expect(screen.getByRole('button', { name: /Cobrar en efectivo/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Ajustar el monto/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /código/i })).not.toBeInTheDocument();
   });
 
   it('el administrador ve "Ajustar monto" y "Cobrar en efectivo"', async () => {

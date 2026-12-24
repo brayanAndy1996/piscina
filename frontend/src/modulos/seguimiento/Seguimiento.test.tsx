@@ -30,7 +30,6 @@ function vista(extra: Record<string, unknown> = {}): Record<string, unknown> {
     mes: '2026-11',
     clasesTotales: 5,
     monto: '88.00',
-    esProporcional: true,
     fotoCargada: false,
     ...extra,
   };
@@ -500,7 +499,7 @@ describe('El mes de la inscripción en el seguimiento (010d, criterio 18)', () =
   });
 
   it('una inscripción al mes siguiente dice el mes y desde qué día empieza', async () => {
-    servidor(() => ({ estado: 200, cuerpo: respuesta({ mes: '2026-12', esProporcional: false }) }));
+    servidor(() => ({ estado: 200, cuerpo: respuesta({ mes: '2026-12' }) }));
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
     const solicitud = await screen.findByRole('article', { name: 'Tu solicitud' });
     expect(within(solicitud).getByText('Diciembre de 2026, desde el 1/12')).toBeInTheDocument();
