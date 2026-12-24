@@ -70,12 +70,14 @@ export function ResumenDelAjuste({ precio, total }: { precio: string; total: str
   const diferencia = restarMontos(total, precio);
   const rebaja = diferencia.startsWith('-');
   return (
-    <span className="mt-1 block break-words text-sm tabular-nums text-noche">
-      Precio {formatearSoles(precio)} ·{' '}
-      {diferencia === '0.00'
-        ? 'Sin cambio'
-        : `${rebaja ? 'Rebaja' : 'Recargo'} ${formatearSoles(rebaja ? diferencia.slice(1) : diferencia)}`}{' '}
-      · Total {formatearSoles(total)}
+    <span className="mt-1 block text-sm tabular-nums text-noche">
+      <span className="whitespace-nowrap">Precio {formatearSoles(precio)}</span> ·{' '}
+      <span className="whitespace-nowrap">
+        {diferencia === '0.00'
+          ? 'Sin cambio'
+          : `${rebaja ? 'Rebaja' : 'Recargo'} ${formatearSoles(rebaja ? diferencia.slice(1) : diferencia)}`}
+      </span>{' '}
+      · <span className="whitespace-nowrap">Total {formatearSoles(total)}</span>
     </span>
   );
 }
