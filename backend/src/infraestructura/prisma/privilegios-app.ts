@@ -193,6 +193,12 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 041b (criterios 36 y 37): aprobar y rechazar una foto escribe quién, cuándo y el motivo.
+    ...['resuelta_por', 'resuelta_en', 'motivo_rechazo'].map((columna) => ({
+      tabla: 'multimedia',
+      columna,
+      privilegio: 'UPDATE',
+    })),
     // Historia 015 (criterios 1 y 2): `descuentos` (se crea y se edita sin cambiar su texto, su academia ni quién lo creó: `UPDATE` solo de sus campos editables y de `actualizado_en`; sin
     // `DELETE`: un código se desactiva, no se borra) y el `UPDATE` de las tres columnas del descuento aplicado de `matriculas` (el código se aplica, se reemplaza o se quita mientras la
     // solicitud no está pagada).

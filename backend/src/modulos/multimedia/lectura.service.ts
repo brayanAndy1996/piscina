@@ -12,7 +12,7 @@ import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/al
 import { tipoDeError } from '../../infraestructura/correo';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
-import { leerAlumnoDelEntrenador, leerAlumnoDeLaSesion } from '../alumnos';
+import { leerAlumnoDeLaSesion, leerAlumnoVisible } from '../alumnos';
 import { exigirAudiencia } from './acceso';
 import type { AudienciaDeMultimedia } from './dominio/visibilidad';
 import {
@@ -21,9 +21,10 @@ import {
   leerAlumnoDelAdministrador,
   leerArchivoVisible,
   leerConsentimientoVigente,
+  leerMultimediaDeLaGaleria,
   leerMultimediaDelAlumno,
 } from './lectura';
-import { aMultimedia, textoDelMes } from './respuestas';
+import { aMultimedia, aMultimediaDelPersonal, textoDelMes } from './respuestas';
 
 /** Una de las dos imágenes de una foto: la guardada o su miniatura. */
 export type ParteDelArchivo = 'archivo' | 'miniatura';
@@ -32,7 +33,7 @@ export type ParteDelArchivo = 'archivo' | 'miniatura';
  * Las lecturas de multimedia (spec 014, criterios 17 a 19; DT-5, DT-14). Todas con la academia de la sesión.
  *
  * - **Listas** (`delAlumno` para el administrador y el entrenador, `deLaSesion` para el alumno): una lectura `REPEATABLE READ`, sin bloqueos ni escrituras. El alumno sale de la
- *   dirección (el entrenador, con `leerAlumnoDelEntrenador`; el administrador, cualquiera que no sea `CLIENTE`) o de la sesión (`leerAlumnoDeLaSesion`, nunca de la petición).
+ *   dirección (el entrenador, cualquiera visible con `leerAlumnoVisible`; el personal, cualquiera que no sea `CLIENTE`) o de la sesión (`leerAlumnoDeLaSesion`, nunca de la petición).
  * - **Archivos** (`archivo`): una transacción corta decide con `leerArchivoVisible` (la misma regla de la lista, en la misma transacción) y devuelve solo la clave; el almacén se lee
  *   después, fuera de la transacción y con la academia de la sesión. Un fallo del almacén es un error interno que solo deja en el registro la academia y el tipo del error. La clave
  *   no sale de este servicio.
@@ -62,12 +63,12 @@ export class LecturaService {
         const mes = anioYMesEnLima(this.reloj.ahora());
         const alumno =
           audiencia === 'ENTRENADOR'
-            ? await leerAlumnoDelEntrenador(tx, actorId, alumnoIdPedido, mes)
+            ? await leerAlumnoVisible(tx, alumnoIdPedido)
             : await leerAlumnoDelAdministrador(tx, alumnoIdPedido);
         const filas = await leerMultimediaDelAlumno(
           tx,
           alumno.id,
-          audiencia === 'ENTRENADOR' ? { subidoPor: actorId } : {},
+          audiencia === 'ENTRENADOR' ? { tipo: 'ENTRENADOR', entrenadorId: actorId, mes } : { tipo: 'PERSONAL' },
         );
         const consentimiento = await leerConsentimientoVigente(tx, alumno.id);
         const usadas = await contarDelMes(tx, alumno.id, mes);
@@ -76,7 +77,7 @@ export class LecturaService {
           alumno: { id: alumno.id, nombres: alumno.nombres, apellidos: alumno.apellidos },
           consentimientoImagen: consentimiento?.aceptado === true,
           subidasDelMes: { usadas, maximo: MULTIMEDIA_MAXIMO_POR_MES },
-          multimedia: filas.map(aMultimedia),
+          multimedia: filas.map(aMultimediaDelPersonal),
         };
       },
       { aislamiento: 'RepeatableRead' },
@@ -90,7 +91,7 @@ export class LecturaService {
       academiaId,
       async (tx) => {
         const alumno = await leerAlumnoDeLaSesion(tx, usuarioId);
-        const filas = await leerMultimediaDelAlumno(tx, alumno.id);
+        const filas = await leerMultimediaDeLaGaleria(tx, alumno.id);
         const consentimiento = await leerConsentimientoVigente(tx, alumno.id);
         return { consentimientoImagen: consentimiento?.aceptado === true, multimedia: filas.map(aMultimedia) };
       },
@@ -139,9 +140,7 @@ export class LecturaService {
       const alumno = await leerAlumnoDeLaSesion(tx, quien.usuarioId);
       return { tipo: 'ALUMNO', alumnoId: alumno.id };
     }
-    if (exigirAudiencia(quien.audiencia) === 'ENTRENADOR') {
-      return { tipo: 'ENTRENADOR', entrenadorId: quien.usuarioId, mes: anioYMesEnLima(this.reloj.ahora()) };
-    }
-    return { tipo: 'ADMINISTRADOR' };
+    if (exigirAudiencia(quien.audiencia) === 'ENTRENADOR') return { tipo: 'ENTRENADOR', entrenadorId: quien.usuarioId };
+    return { tipo: 'PERSONAL' };
   }
 }

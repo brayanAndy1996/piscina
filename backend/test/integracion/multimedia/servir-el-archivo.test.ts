@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 37 y 38; D-43 y P-4): la secretaria también recibe el archivo; la foto `PENDIENTE` se sirve a su autor y a recepción y no al alumno; la aprobada de otro autor deja de ser 404 para el entrenador y la reemplazan la pendiente de otro y la `RECHAZADA`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet, transaccionesAbiertasDeLaApp } from '../../utilidades/escenario-carnet';
@@ -8,6 +9,7 @@ import {
   crearAlumnoDe014,
   existeClave,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   type FotoSembrada,
   fotoPorId,
   prepararEscenarioDeMultimedia,
@@ -96,6 +98,8 @@ describe('servir el archivo (criterio 19)', () => {
     it.each([
       ['el administrador', 'admin', (id: string) => rutaArchivo(id), 'bytes'],
       ['el administrador', 'admin', (id: string) => rutaMiniatura(id), 'bytesMiniatura'],
+      ['la secretaria', 'secretaria', (id: string) => rutaArchivo(id), 'bytes'],
+      ['la secretaria', 'secretaria', (id: string) => rutaMiniatura(id), 'bytesMiniatura'],
       ['E1, que la subió,', 'e1', (id: string) => rutaArchivo(id), 'bytes'],
       ['E1, que la subió,', 'e1', (id: string) => rutaMiniatura(id), 'bytesMiniatura'],
       ['el alumno', 'alumno', (id: string) => rutaMiArchivo(id), 'bytes'],
@@ -128,6 +132,43 @@ describe('servir el archivo (criterio 19)', () => {
     });
   });
 
+  describe('041b, criterios 38 y 39: las fotos con aprobación', () => {
+    beforeEach(exigirModeloDe041b);
+
+    const pendienteDe = (subidoPor: string) =>
+      sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor, estado: 'PENDIENTE' });
+
+    it('una PENDIENTE se sirve, con las mismas cabeceras, al administrador, a la secretaria y a su autor; el alumno recibe 404 aunque tenga el id', async () => {
+      const pendiente = await pendienteDe(esc.E1.id);
+
+      for (const cookie of [sesiones.admin, sesiones.secretaria, sesiones.e1]) {
+        for (const [ruta, bytes] of [
+          [rutaArchivo(pendiente.id), pendiente.bytes],
+          [rutaMiniatura(pendiente.id), pendiente.bytesMiniatura],
+        ] as const) {
+          const respuesta = await ctx.http.get(ruta, { cookie });
+          expect(respuesta.status, respuesta.texto.slice(0, 120)).toBe(200);
+          expect(respuesta.cuerpo.equals(bytes)).toBe(true);
+          expect(respuesta.headers.get('cache-control')).toBe('no-store');
+          expect(respuesta.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+        }
+      }
+      for (const ruta of [rutaMiArchivo(pendiente.id), rutaMiMiniatura(pendiente.id)]) {
+        const respuesta = await ctx.http.get(ruta, { cookie: alumno.cookie });
+        expect([respuesta.status, codigoDe(respuesta)], ruta).toEqual([404, 'NO_ENCONTRADO']);
+      }
+    });
+
+    it('la aprobada de otro autor se sirve a E1', async () => {
+      const deE2 = await sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.E2.id });
+
+      const respuesta = await ctx.http.get(rutaArchivo(deE2.id), { cookie: sesiones.e1 });
+
+      expect(respuesta.status, respuesta.texto.slice(0, 120)).toBe(200);
+      expect(respuesta.cuerpo.equals(deE2.bytes)).toBe(true);
+    });
+  });
+
   describe('la lectura del almacén', () => {
     it('se hace fuera de la transacción de la comprobación y con la academia de la sesión: cuando el almacén recibe la lectura, la API no tiene ninguna transacción abierta', async () => {
       for (const [ruta, cookie] of [
@@ -153,17 +194,20 @@ describe('servir el archivo (criterio 19)', () => {
     });
 
     it('un id que no se puede ver no llega al almacén: ninguna lectura', async () => {
-      const ajena = await sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.E2.id });
-      const eliminada = await sembrarFoto(ctx, {
-        academiaId: A(),
-        alumnoId: alumno.alumnoId,
-        subidoPor: esc.E1.id,
-        estado: 'ELIMINADA',
-      });
+      await exigirModeloDe041b();
+      const sembrar = (subidoPor: string, estado: 'PENDIENTE' | 'RECHAZADA' | 'ELIMINADA') =>
+        sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor, estado });
+      const pendienteAjena = await sembrar(esc.E2.id, 'PENDIENTE');
+      const rechazada = await sembrar(esc.E1.id, 'RECHAZADA');
+      const eliminada = await sembrar(esc.E1.id, 'ELIMINADA');
       almacen.lecturas.length = 0;
 
-      for (const id of [ajena.id, eliminada.id]) {
+      for (const id of [pendienteAjena.id, rechazada.id, eliminada.id]) {
         const respuesta = await ctx.http.get(rutaArchivo(id), { cookie: sesiones.e1 });
+        expect([respuesta.status, codigoDe(respuesta)]).toEqual([404, 'NO_ENCONTRADO']);
+      }
+      for (const cookie of [sesiones.admin, sesiones.secretaria]) {
+        const respuesta = await ctx.http.get(rutaArchivo(rechazada.id), { cookie });
         expect([respuesta.status, codigoDe(respuesta)]).toEqual([404, 'NO_ENCONTRADO']);
       }
 

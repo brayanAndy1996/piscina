@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 37 a 39; D-43 y P-4): la secretaria pasa a 200 en la lista, el archivo y la miniatura (sigue 403 en subir y borrar), y el alumno de otra clase deja de ser 404 para el entrenador; el 404 se comprueba con `CLIENTE` e `INACTIVO`.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -29,8 +30,8 @@ import { actualizarUsuario, cookieDeUsuario, fijarEstadoDeAcademia } from '../..
 
 // Criterio 3 (crítico, sección 2.1, HU-22, D-29): cada ruta nueva para el rol que dice la matriz, con el orden de las respuestas sesión → academia → cambio obligatorio → permiso → celda → cuerpo, cabeceras y parámetros → recurso. Sin sesión, o con solo la del Superadmin, 401 `NO_AUTENTICADO`; con
 // el cambio de clave pendiente, 403 `CAMBIO_DE_CLAVE_OBLIGATORIO`; con la academia suspendida, lo mismo que `GET /api/mi-panel`. Además:
-//   - `POST /api/multimedia/alumnos/{id}` y `DELETE /api/multimedia/{id}`: `ADMIN` (celda `TODO`) y `ENTRENADOR` (celda `SUS_ALUMNOS`); `SECRETARIA` y `ALUMNO`, 403 `SIN_PERMISO`;
-//   - `GET /api/multimedia/alumnos/{id}`, `GET /api/multimedia/{id}/archivo` y `.../miniatura`: `ADMIN` y `ENTRENADOR`; `SECRETARIA` y `ALUMNO` (celda `PROPIO`), 403;
+//   - `POST /api/multimedia/alumnos/{id}` y `DELETE /api/multimedia/{id}`: `ADMIN` (celda `TODO`) y `ENTRENADOR` (celda `CON_APROBACION` al subir); `SECRETARIA` y `ALUMNO`, 403 `SIN_PERMISO`;
+//   - `GET /api/multimedia/alumnos/{id}`, `GET /api/multimedia/{id}/archivo` y `.../miniatura`: `ADMIN`, `SECRETARIA` (041b) y `ENTRENADOR`; `ALUMNO` (celda `PROPIO`), 403;
 //   - `GET /api/mi-panel/multimedia`, `.../{id}/archivo` y `.../{id}/miniatura`: solo `ALUMNO`; `ADMIN`, `SECRETARIA` y `ENTRENADOR`, 403;
 //   - `GET` y `POST /api/alumnos/{id}/consentimiento-imagen`: `ADMIN` y `SECRETARIA`; `ENTRENADOR` y `ALUMNO`, 403.
 // Un 401 o un 403 no escribe, no deja archivos ni auditoría, y en la subida no lee el cuerpo.
@@ -63,6 +64,8 @@ interface CasoDeRuta {
 }
 
 const PERSONAL: readonly Rol[] = ['admin', 'entrenador'];
+/** La 041b (P-4): la secretaria también lee las fotos, pero no sube ni borra. */
+const LECTORES: readonly Rol[] = ['admin', 'secretaria', 'entrenador'];
 
 const CASOS: readonly CasoDeRuta[] = [
   {
@@ -79,7 +82,7 @@ const CASOS: readonly CasoDeRuta[] = [
     metodo: 'GET',
     recurso: 'alumno',
     ruta: rutaLista,
-    permitidos: PERSONAL,
+    permitidos: LECTORES,
     exito: 200,
   },
   {
@@ -87,7 +90,7 @@ const CASOS: readonly CasoDeRuta[] = [
     metodo: 'GET',
     recurso: 'foto',
     ruta: rutaArchivo,
-    permitidos: PERSONAL,
+    permitidos: LECTORES,
     exito: 200,
   },
   {
@@ -95,7 +98,7 @@ const CASOS: readonly CasoDeRuta[] = [
     metodo: 'GET',
     recurso: 'foto',
     ruta: rutaMiniatura,
-    permitidos: PERSONAL,
+    permitidos: LECTORES,
     exito: 200,
   },
   {
@@ -388,9 +391,18 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
       expect(camposConError(sinCampo)).toContain('aceptado');
     });
 
-    it('la subida: sin X-Clave-Idempotencia, con una que no es UUID o repetida, E1 recibe 400 SOLICITUD_INVALIDA con el campo antes que el 404 del alumno que no existe, no es suyo o no es un UUID', async () => {
-      const deOtroEntrenador = await crearAlumnoDe014(esc, { claseIds: [esc.c2.id] });
-      for (const id of [randomUUID(), deOtroEntrenador.alumnoId, 'no-es-un-uuid']) {
+    /** Un alumno `CLIENTE` y uno `INACTIVO`: los que el entrenador no ve (041b, criterio 38). */
+    const noVisibles = async (): Promise<string[]> => {
+      const ids: string[] = [];
+      for (const estado of ['CLIENTE', 'INACTIVO'] as const) {
+        const creado = await crearAlumnoDe014(esc, { claseIds: [esc.c1.id], estadoDelAlumno: estado });
+        ids.push(creado.alumnoId);
+      }
+      return ids;
+    };
+
+    it('la subida: sin X-Clave-Idempotencia, con una que no es UUID o repetida, E1 recibe 400 SOLICITUD_INVALIDA con el campo antes que el 404 del alumno que no existe, no es visible o no es un UUID', async () => {
+      for (const id of [randomUUID(), ...(await noVisibles()), 'no-es-un-uuid']) {
         for (const clave of [null, 'no-es-un-uuid', [randomUUID(), randomUUID()]] as const) {
           const respuesta = await subirMultimedia(ctx, id, { cookie: sesiones.e1, clave });
 
@@ -403,10 +415,8 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
       }
     });
 
-    it('con un cuerpo y una cabecera válidos, un alumno que no existe, no es suyo o no es un UUID es 404 NO_ENCONTRADO (subida, lista, consentimiento y los archivos de una foto ajena)', async () => {
-      const deOtroEntrenador = await crearAlumnoDe014(esc, { claseIds: [esc.c2.id] });
-
-      for (const id of [randomUUID(), 'no-es-un-uuid', deOtroEntrenador.alumnoId]) {
+    it('con un cuerpo y una cabecera válidos, un alumno que no existe, no es visible o no es un UUID es 404 NO_ENCONTRADO (subida, lista, consentimiento y los archivos de una foto ajena)', async () => {
+      for (const id of [randomUUID(), 'no-es-un-uuid', ...(await noVisibles())]) {
         const respuestas = [
           await subirMultimedia(ctx, id, { cookie: sesiones.e1 }),
           await pedirCrudo(ctx.app, 'GET', rutaLista(id), { cookie: sesiones.e1 }),
@@ -437,6 +447,16 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
           ]);
         }
       }
+    });
+
+    it('041b, criterio 39: un alumno de otra clase es visible para E1: la subida responde 201 y la lista 200', async () => {
+      const deOtroEntrenador = await crearAlumnoDe014(esc, { claseIds: [esc.c2.id] });
+
+      const subida = await subirMultimedia(ctx, deOtroEntrenador.alumnoId, { cookie: sesiones.e1 });
+      const lista = await pedirCrudo(ctx.app, 'GET', rutaLista(deOtroEntrenador.alumnoId), { cookie: sesiones.e1 });
+
+      expect(subida.status, subida.texto.slice(0, 200)).toBe(201);
+      expect(lista.status, lista.texto.slice(0, 200)).toBe(200);
     });
 
     it('la sesión va antes que todo: una cookie de un usuario que ya no existe recibe 401 aunque la academia esté suspendida', async () => {

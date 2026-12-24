@@ -1,5 +1,6 @@
 // spec: 014-multimedia (pruebas protegidas)
 // Ajustada por el ataque de la ronda 1 (spec 014-multimedia, criterios 24 y 33 y DT-24 y DT-27, aprobada por el orquestador el 30/11/2026): la revocación borra los archivos de las fotos `SUBIENDO` que descarta pero nunca anota su `archivos_borrados_en` (solo la tarea lo hace, pasado el margen del criterio 33), y `multimediaEliminada` cuenta solo las `VISIBLE` que pasaron a `ELIMINADA` (antes se aceptaba 1 o 2). Las `ELIMINADA` sí quedan anotadas cuando el borrado funciona. No se quitó ni se debilitó nada más.
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 39 y 43; D-43): revocar elimina también las `PENDIENTE` y `multimediaEliminada` suma las dos; la foto que sube un entrenador queda `PENDIENTE`. No se quitó nada.)
 import { VERSION_CONSENTIMIENTOS } from '@aquagestion/contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -16,6 +17,7 @@ import {
   crearAlumnoDe014,
   cuerpoConsentimiento,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   fotoPorId,
   leerConsentimientosDeImagen,
   multimediaDe,
@@ -284,7 +286,10 @@ describe('registrar una autorización o una revocación de uso de imagen (criter
       expect((await fotoPorId(A(), visible.id))?.estado).toBe('ELIMINADA');
       expect((await fotoPorId(A(), reservada.id))?.estado).toBe('DESCARTADA');
       const entrada = (await auditoria())[0]?.datos_despues as { multimediaEliminada: number };
-      expect(entrada.multimediaEliminada, 'solo cuentan las VISIBLE que pasaron a ELIMINADA (DT-24)').toBe(1);
+      expect(
+        entrada.multimediaEliminada,
+        'cuentan las que pasaron a ELIMINADA (VISIBLE o PENDIENTE), no las SUBIENDO (DT-24)',
+      ).toBe(1);
       await vi.waitFor(() => expect(archivosDeMultimedia(ctx.raiz, A())).toEqual([]), { timeout: 3000, interval: 25 });
       await vi.waitFor(
         async () =>
@@ -295,6 +300,43 @@ describe('registrar una autorización o una revocación de uso de imagen (criter
         (await fotoPorId(A(), reservada.id))?.archivos_borrados_en,
         'la revocación nunca anota el borrado de una DESCARTADA (criterio 33)',
       ).toBeNull();
+    });
+
+    it('041b, criterio 43: elimina también las PENDIENTE (multimediaEliminada suma las dos) y sus archivos; las RECHAZADA y las de otro alumno no se tocan', async () => {
+      await exigirModeloDe041b();
+      const alumno = await alumnoDe();
+      const otro = await alumnoDe();
+      const de = (alumnoId: string, subidoPor: string, estado: 'PENDIENTE' | 'RECHAZADA' | 'VISIBLE') =>
+        sembrarFoto(ctx, { academiaId: A(), alumnoId, subidoPor, estado });
+      const eliminadas = [
+        await de(alumno.alumnoId, esc.E1.id, 'VISIBLE'),
+        await de(alumno.alumnoId, esc.E1.id, 'PENDIENTE'),
+        await de(alumno.alumnoId, esc.E2.id, 'PENDIENTE'),
+      ];
+      const rechazada = await de(alumno.alumnoId, esc.E1.id, 'RECHAZADA');
+      const deOtro = await de(otro.alumnoId, esc.E1.id, 'PENDIENTE');
+      const rechazadaAntes = await fotoPorId(A(), rechazada.id);
+
+      const respuesta = await registrar(alumno.alumnoId, false);
+
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+      for (const foto of eliminadas) {
+        expect(await fotoPorId(A(), foto.id), foto.estado).toMatchObject({
+          estado: 'ELIMINADA',
+          eliminada_por: esc.e.secretariaA.id,
+        });
+      }
+      expect(await fotoPorId(A(), rechazada.id), 'la rechazada no cambia').toEqual(rechazadaAntes);
+      expect((await fotoPorId(A(), deOtro.id))?.estado).toBe('PENDIENTE');
+      expect((await auditoria())[0]?.datos_despues).toMatchObject({ multimediaEliminada: 3 });
+      await vi.waitFor(
+        () => {
+          const quedan = archivosDeMultimedia(ctx.raiz, A());
+          for (const foto of eliminadas) expect(quedan).not.toContain(foto.archivoClave);
+          expect(quedan).toContain(deOtro.archivoClave);
+        },
+        { timeout: 3000, interval: 25 },
+      );
     });
 
     it('si el almacén falla al borrar, la respuesta no cambia (201) y las fotos quedan ELIMINADA con archivos_borrados_en nulo para la tarea', async () => {
@@ -327,6 +369,7 @@ describe('registrar una autorización o una revocación de uso de imagen (criter
     });
 
     it('después de revocar no se puede subir (409 SIN_CONSENTIMIENTO_DE_IMAGEN); al autorizar de nuevo sí se puede, y las fotos borradas no vuelven', async () => {
+      await exigirModeloDe041b();
       const alumno = await alumnoDe();
       const foto = await sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.E1.id });
       await registrar(alumno.alumnoId, false);
@@ -339,7 +382,7 @@ describe('registrar una autorización o una revocación de uso de imagen (criter
       expect(autorizada.status, autorizada.texto.slice(0, 300)).toBe(201);
       expect(nueva.status, nueva.texto.slice(0, 300)).toBe(201);
       expect((await fotoPorId(A(), foto.id))?.estado, 'la borrada no vuelve').toBe('ELIMINADA');
-      expect((await multimediaDe(A(), alumno.alumnoId)).filter((fila) => fila.estado === 'VISIBLE')).toHaveLength(1);
+      expect((await multimediaDe(A(), alumno.alumnoId)).filter((fila) => fila.estado === 'PENDIENTE')).toHaveLength(1);
     });
   });
 

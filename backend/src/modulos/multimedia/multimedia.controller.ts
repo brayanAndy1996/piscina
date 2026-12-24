@@ -17,12 +17,13 @@ import { SubidaService } from './subida.service';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 
 /**
- * Las fotos de los alumnos para el administrador y el entrenador (spec 014, criterios 3 a 6, 9 a 11, 17, 19 y 21; HU-22, RN-19). Una sola familia de rutas, donde la celda del rol
- * decide el alcance (DT-2 y DT-4): subir y borrar son de `SUBIR_MULTIMEDIA` (`TODO` del administrador, `SUS_ALUMNOS` del entrenador) y ver es de `VER_MULTIMEDIA` (`TODO` y
- * `LOS_QUE_SUBE`); cualquier otra celda (la secretaria no tiene fila; el alumno es `PROPIO` y usa `/api/mi-panel/multimedia`) recibe 403 `SIN_PERMISO`. La celda se lee con el rol
+ * Las fotos de los alumnos para el personal y el entrenador (spec 014, criterios 3 a 6, 9 a 11, 17, 19 y 21, y 041b, criterios 37 a 39 y 44; HU-22, RN-19). Una sola familia de rutas,
+ * donde la celda del rol decide el alcance (DT-2 y DT-4): subir y borrar son de `SUBIR_MULTIMEDIA` (`TODO` del administrador, `CON_APROBACION` del entrenador) y ver es de
+ * `VER_MULTIMEDIA` (`TODO` del administrador y la secretaria, `APROBADAS_Y_SUYAS` del entrenador); cualquier otra celda (la secretaria no sube ni borra; el alumno es `PROPIO` y usa
+ * `/api/mi-panel/multimedia`) recibe 403 `SIN_PERMISO`. La celda se lee con el rol
  * de la sesión en la primera línea de cada manejador, antes de la cabecera, el cuerpo y el `{id}`. Orden de las comprobaciones: sesión → academia activa → cambio obligatorio →
  * permiso → celda → cuerpo, cabeceras y parámetros (400) → recurso (404). El `{id}` no pasa por pipes: lo valida el servicio y todo lo que no se puede mostrar es el mismo 404.
- * El actor, la academia y el alumno del entrenador salen de la sesión: ninguna ruta los recibe en la consulta, las cabeceras o el cuerpo. `HEAD` responde 404 (`/multimedia` está
+ * El actor y la academia salen de la sesión: ninguna ruta los recibe en la consulta, las cabeceras o el cuerpo. `HEAD` responde 404 (`/multimedia` está
  * en `PREFIJOS_SIN_HEAD`). Respuestas con `Cache-Control: no-store`.
  */
 @Controller('multimedia')
