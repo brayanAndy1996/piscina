@@ -28,8 +28,8 @@ migración y el rendimiento.
   confirmar, porque la RLS se lo escondía. Ninguna ruta de la API lo hace. Ahora responde 23514 (criterio 16; el mismo caso que el
   criterio 58 de 007).
 - **F2 (media, corregida):** sin estadísticas en la base (justo después de restaurarla o de cargar muchos datos), «Solicitudes» tardaba
-  49 segundos con 1 000 solicitudes. Ahora tarda medio segundo. El trigger también busca siempre por su índice: cargar 5 000 cobros a la vez
-  pasa de 5 a 1,2 segundos. **Deuda (baja):** en ese mismo caso, el dashboard tarda 11 segundos
+  49 segundos con 1 000 solicitudes. Ahora tarda medio segundo. El trigger tampoco reutiliza un plan viejo: cargar 5 000 cobros a la vez
+  pasa de 5 a 2 segundos. **Deuda (baja):** en ese mismo caso, el dashboard tarda 11 segundos
   por la ocupación de la semana (038b), que la 039c reescribe; se normaliza cuando PostgreSQL recoge sus estadísticas.
 - **F3 (baja, deuda):** el dueño de las tablas puede descuadrar un cobro cambiando `cobros.meses` o `matriculas.mes`; la aplicación no
   tiene ese privilegio.

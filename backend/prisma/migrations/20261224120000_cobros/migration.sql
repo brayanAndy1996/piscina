@@ -130,12 +130,11 @@ CREATE INDEX "pagos_academia_id_cobro_id_idx" ON "pagos"("academia_id", "cobro_i
 --    cobro con solicitud tiene matrículas con vencimiento (una renovación nunca es una reserva de 24 horas, 010a). Se comprueba al insertar, y al cambiar `cobro_id` o
 --    `reserva_vence_en` de una matrícula o la solicitud de un cobro. Lee bajo la RLS de la transacción: el cobro y sus meses son de la misma academia (llave compuesta).
 --    SECURITY INVOKER y sin más valores propios que search_path (criterio 124 de 001); el mensaje no lleva datos.
--- `enable_seqscan = off`: corre una vez por fila y siempre busca por llave. Sin estadísticas (tras restaurar o cargar muchos datos) el plan guardado recorría la tabla
--- entera por cada cobro.
+-- Las consultas van con `EXECUTE` a propósito: corre una vez por fila y PL/pgSQL guardaría el plan de cuando las tablas estaban vacías, que recorre la tabla entera por
+-- cada cobro al cargar muchos datos.
 CREATE FUNCTION public.cobros_completos() RETURNS trigger
   LANGUAGE plpgsql SECURITY INVOKER
   SET search_path = pg_catalog, public
-  SET enable_seqscan = off
 AS $$
 DECLARE
   v_afectados uuid[];
@@ -150,17 +149,19 @@ BEGIN
   ELSE
     v_afectados := ARRAY[NEW.cobro_id];
   END IF;
-  FOR v_cobro IN
-    SELECT c.id, c.solicitud_id, c.meses, c.anio * 12 + c.mes - 1 AS primero
-      FROM public.cobros c
-     WHERE c.academia_id = NEW.academia_id AND c.id = ANY (v_afectados)
+  FOR v_cobro IN EXECUTE
+    'SELECT c.id, c.solicitud_id, c.meses, c.anio * 12 + c.mes - 1 AS primero
+       FROM public.cobros c
+      WHERE c.academia_id = $1 AND c.id = ANY ($2)'
+    USING NEW.academia_id, v_afectados
   LOOP
     v_vistos := v_vistos + 1;
-    SELECT count(*) AS total, count(DISTINCT m.anio * 12 + m.mes - 1) AS distintos, min(m.anio * 12 + m.mes - 1) AS primero,
-           max(m.anio * 12 + m.mes - 1) AS ultimo, bool_or(m.reserva_vence_en IS NOT NULL) AS con_vencimiento
-      INTO v_meses
-      FROM public.matriculas m
-     WHERE m.academia_id = NEW.academia_id AND m.cobro_id = v_cobro.id;
+    EXECUTE
+      'SELECT count(*) AS total, count(DISTINCT m.anio * 12 + m.mes - 1) AS distintos, min(m.anio * 12 + m.mes - 1) AS primero,
+              max(m.anio * 12 + m.mes - 1) AS ultimo, bool_or(m.reserva_vence_en IS NOT NULL) AS con_vencimiento
+         FROM public.matriculas m
+        WHERE m.academia_id = $1 AND m.cobro_id = $2'
+      INTO v_meses USING NEW.academia_id, v_cobro.id;
     IF v_meses.total <> v_cobro.meses OR v_meses.distintos <> v_cobro.meses OR v_meses.primero <> v_cobro.primero
        OR v_meses.ultimo <> v_cobro.primero + v_cobro.meses - 1 THEN
       RAISE EXCEPTION 'Un cobro tiene exactamente sus meses, seguidos' USING ERRCODE = 'check_violation', CONSTRAINT = 'cobros_completos';
