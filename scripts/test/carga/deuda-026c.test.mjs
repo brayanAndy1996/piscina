@@ -200,7 +200,7 @@ describe('1: las latencias de k6 son del cliente y se comparan con las del servi
       ['GET', '/api/pagos/pendientes', 'lectura'],
       ['POST', '/api/pagos/p1/aprobacion', 'escritura'],
       ['POST', '/api/pagos/p1/rechazo', 'escritura'],
-      ['GET', '/api/a/carga-1/inscripcion/meses', 'lectura'],
+      ['GET', '/api/a/carga-1/inscripcion', 'lectura'],
       ['GET', '/api/a/carga-1/inscripcion?mes=2026-12', 'lectura'],
       ['POST', '/api/a/carga-1/inscripcion/cotizacion', 'lectura'],
       ['POST', '/api/a/carga-1/inscripcion', 'escritura'],
@@ -221,7 +221,7 @@ describe('1: las latencias de k6 son del cliente y se comparan con las del servi
 
     it('en misma-ip, las rutas públicas de inscripción son del tipo ingreso, como en su script de k6', () => {
       expect(clasificarRuta('POST', '/api/a/carga-1/inscripcion', 'misma-ip')).toBe('ingreso');
-      expect(clasificarRuta('GET', '/api/a/carga-1/inscripcion/meses', 'misma-ip')).toBe('ingreso');
+      expect(clasificarRuta('GET', '/api/a/carga-1/inscripcion', 'misma-ip')).toBe('ingreso');
       expect(clasificarRuta('POST', '/api/a/carga-1/inscripcion', 'mixto-pico')).toBe('escritura');
     });
   });

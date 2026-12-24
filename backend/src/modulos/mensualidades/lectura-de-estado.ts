@@ -1,5 +1,6 @@
 import type { ClaseDeMensualidad, FilaDelListadoMensualidades } from '@aquagestion/contratos';
-import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
+import { mesDeIndice } from './dominio/meses';
 import type { MensualidadDeUnMes as MensualidadDeUnMesDe } from './dominio/mensualidad-elegida';
 import { type MesDeCalendario, textoDelMes } from './dominio/ventana';
 
@@ -84,4 +85,34 @@ export function agruparPorMes(filas: readonly FilaDeMatricula[]): Map<string, Ma
     if (previa === undefined || (fila.pagada && !previa.pagada)) meses.set(mes, { pagada: fila.pagada, fila });
   }
   return porAlumno;
+}
+
+/**
+ * Los meses pagados (`AAAA-MM`, en orden) de cada alumno que bastan para «pagado hasta» y «próximo inicio» (039c, criterio 46): los desde M y, de los anteriores, el último. Pagado es una matrícula `VIGENTE` o
+ * `FINALIZADA`: un mes liberado (`CANCELADA`) o en verificación no cuenta. Con `alumnoId`, solo los suyos. Siempre con `academia_id`; sin bloqueos.
+ */
+export async function leerMesesPagados(
+  tx: TransaccionAcademia,
+  enCurso: MesDeCalendario,
+  alumnoId: string | null,
+): Promise<Map<string, string[]>> {
+  const desde = indiceDelMes(enCurso);
+  const soloElAlumno = alumnoId === null ? vacio : sql`AND m.alumno_id = ${alumnoId}::uuid`;
+  const filas = await tx.cliente.$queryRaw<{ alumno_id: string; indice: number }[]>`
+    SELECT m.alumno_id::text AS alumno_id, (m.anio::int * 12 + m.mes::int - 1) AS indice
+      FROM matriculas m
+     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.estado IN ('VIGENTE', 'FINALIZADA') AND (m.anio::int * 12 + m.mes::int - 1) >= ${desde}::int ${soloElAlumno}
+    UNION ALL
+    SELECT m.alumno_id::text, max(m.anio::int * 12 + m.mes::int - 1)
+      FROM matriculas m
+     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.estado IN ('VIGENTE', 'FINALIZADA') AND (m.anio::int * 12 + m.mes::int - 1) < ${desde}::int ${soloElAlumno}
+     GROUP BY m.alumno_id
+     ORDER BY 1, 2`;
+  const salida = new Map<string, string[]>();
+  for (const fila of filas) {
+    const meses = salida.get(fila.alumno_id) ?? [];
+    salida.set(fila.alumno_id, meses);
+    meses.push(textoDelMes(mesDeIndice(fila.indice)));
+  }
+  return salida;
 }

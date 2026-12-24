@@ -14,7 +14,6 @@ import {
 const ENTEROS = [
   ['toleranciaTardanzaMinutos', 'tolerancia_tardanza_minutos', 10, 0, 30],
   ['diasPorVencer', 'dias_por_vencer', 5, 1, 15],
-  ['diasPrioridadRenovacion', 'dias_prioridad_renovacion', 5, 1, 15],
   ['intentosInicioSesion', 'intentos_inicio_sesion', 5, 3, 10],
   ['minutosBloqueo', 'minutos_bloqueo', 15, 5, 60],
 ] as const;
@@ -142,11 +141,10 @@ describe('configuracionEfectiva (criterios 1 a 3)', () => {
     expect(JSON.stringify(resultado.clavesInvalidas)).not.toContain('99');
   });
 
-  it('CLAVES_EN_BASE son las seis claves de la tabla y las siete de los datos de pago (007b, criterio 53; el WhatsApp, 023b)', () => {
+  it('CLAVES_EN_BASE son las cinco claves de la tabla y las siete de los datos de pago (007b, criterio 53; el WhatsApp, 023b)', () => {
     expect([...CLAVES_EN_BASE]).toEqual([
       'tolerancia_tardanza_minutos',
       'dias_por_vencer',
-      'dias_prioridad_renovacion',
       'intentos_inicio_sesion',
       'minutos_bloqueo',
       'telefono',
@@ -164,7 +162,7 @@ describe('configuracionEfectiva (criterios 1 a 3)', () => {
 describe('datos de pago de la academia (007b, criterio 53)', () => {
   it('sin filas, la configuración efectiva no trae ningún dato de pago (la misma de antes de la 007b)', () => {
     expect(configuracionEfectiva([]).configuracion).toEqual(CONFIGURACION_POR_DEFECTO);
-    expect(Object.keys(configuracionEfectiva([]).configuracion)).toHaveLength(6);
+    expect(Object.keys(configuracionEfectiva([]).configuracion)).toHaveLength(5);
   });
 
   it('un dato de pago guardado y válido se lee; uno inválido o null no aparece y el inválido se anota', () => {

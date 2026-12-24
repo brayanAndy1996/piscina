@@ -10,7 +10,6 @@ import { periodoDelCobro } from '../../comun/periodo';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 import {
-  claveDeDiaYHora,
   type DiaYHoraDelHorario,
   type FilaDelHorario,
   leerDiasYHorasDeMatriculas,
@@ -122,25 +121,6 @@ function aMatricula(fila: FilaDeMatricula): MatriculaDelAlumno {
  */
 export function registraElMes(matricula: Pick<MatriculaDelAlumno, 'estado'>): boolean {
   return matricula.estado === 'VIGENTE' || matricula.estado === 'RESERVADA';
-}
-
-/**
- * Los días y horas (`día@HH:MM`) en los que el alumno es titular de prioridad (D-06, DT-3, DR-12, criterio 45): los de su matrícula `VIGENTE` (pago confirmado) de `mes`, sin importar el nivel, el plan ni
- * la clase; una `RESERVADA` en verificación no da prioridad. Sin bloquear. Quien llama decide si el alumno ya tiene la matrícula del mes siguiente (entonces no es titular).
- */
-export async function horarioDeLaTitularidad(
-  tx: TransaccionAcademia,
-  alumnoId: string,
-  mes: { anio: number; mes: number },
-): Promise<Set<string>> {
-  const filas = await tx.cliente.$queryRaw<{ dia: number; hora: string }[]>`
-    SELECT h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora
-      FROM matriculas m
-      JOIN matricula_horarios h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
-     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumnoId}::uuid
-       AND m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint
-       AND m.estado = 'VIGENTE'::estado_matricula`;
-  return new Set(filas.map((fila) => claveDeDiaYHora(fila.dia, fila.hora)));
 }
 
 export interface PagoDeLaClave {
@@ -401,4 +381,24 @@ export async function leerMatriculasParaElCambio(
      WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid
      ORDER BY anio, mes, id`;
   return filas.map(aMatriculaParaElCambio);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 039c · Nivel y meses futuros
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Las matrículas del alumno de los meses posteriores a `enCurso` (`VIGENTE` o `RESERVADA`): las que pasan al nivel nuevo al cambiar de nivel (039c, criterio 43). Sin bloquear.
+ */
+export async function leerMatriculasFuturas(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  enCurso: { readonly anio: number; readonly mes: number },
+): Promise<string[]> {
+  const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
+    SELECT id::text AS id FROM matriculas
+     WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid AND estado IN ('VIGENTE', 'RESERVADA')
+       AND (anio, mes) > (${enCurso.anio}::smallint, ${enCurso.mes}::smallint)
+     ORDER BY id`;
+  return filas.map((fila) => fila.id);
 }

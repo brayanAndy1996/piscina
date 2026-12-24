@@ -16,11 +16,26 @@ export function solicitudInvalida(errores: readonly { campo: string; mensaje: st
   return new ErrorNegocio(400, 'SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, { errores });
 }
 
-export function planNoDisponible(): ErrorNegocio {
+/**
+ * 409 `PLAN_NO_DISPONIBLE`. Con `meses` (los `AAAA-MM` de una racha de dos o más en que el plan no se puede elegir, 039c, criterio 29) van en `detalles.meses`. Un plan que no existe, de otra academia, inactivo o que
+ * no vale para el nivel no lleva `detalles`: no se distinguen.
+ */
+export function planNoDisponible(meses?: readonly string[]): ErrorNegocio {
   return new ErrorNegocio(
     409,
     'PLAN_NO_DISPONIBLE',
     'El plan elegido no está disponible para ese nivel. Elige otro plan.',
+    meses === undefined ? undefined : { meses: [...meses] },
+  );
+}
+
+/** 409 (039c, criterio 30): desde el día 15, el mes en curso solo se inscribe en recepción. */
+export function mesSoloEnRecepcion(mes: string): ErrorNegocio {
+  return new ErrorNegocio(
+    409,
+    'MES_SOLO_EN_RECEPCION',
+    'El mes en curso ya no se puede elegir en línea. Comunícate con la academia para inscribirte en él.',
+    { mes },
   );
 }
 
