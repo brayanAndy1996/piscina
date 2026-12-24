@@ -126,3 +126,21 @@ export async function reemplazarHorario(
       FROM unnest(${dias}::smallint[], ${horas}::time(0)[]) AS f(dia, hora)
     ON CONFLICT (academia_id, matricula_id, dia_semana, hora_inicio) DO NOTHING`;
 }
+
+/**
+ * Deja en `nivel` las filas del horario de las matrículas del alumno **posteriores al mes en curso** (039c, criterio 43; P-5): al cambiar de nivel, los meses pagados (o en verificación) pasan solos. Las de M
+ * siguen la regla de hoy (038, criterio 13). La fila que de verdad cambia lleva `nivel_desde` = «ahora»; no toca días, horas ni `agregada_en`, ni pide cupo.
+ */
+export async function pasarElNivelALosMesesFuturos(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  nivel: NivelNatacion,
+  mesEnCurso: { readonly anio: number; readonly mes: number },
+  ahora: Date,
+): Promise<void> {
+  await tx.cliente.$executeRaw`
+    UPDATE matricula_horarios h SET nivel = ${nivel}::nivel_natacion, nivel_desde = ${ahora}::timestamptz
+      FROM matriculas m
+     WHERE h.academia_id = ${tx.academiaId}::uuid AND m.academia_id = h.academia_id AND m.id = h.matricula_id AND m.alumno_id = ${alumnoId}::uuid
+       AND (m.anio, m.mes) > (${mesEnCurso.anio}::smallint, ${mesEnCurso.mes}::smallint) AND m.estado IN ('VIGENTE', 'RESERVADA') AND h.nivel <> ${nivel}::nivel_natacion`;
+}

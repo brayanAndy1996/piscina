@@ -3,14 +3,15 @@ import { type Fragmento, sql, type TransaccionAcademia, vacio } from '../../infr
 import { diaIsoEnLima } from '../asistencia/dominio/ventana';
 import { sumarDias } from '../cierres/dominio/calendario';
 import { recuperacionEsDelAlumnoSql } from '../cierres/recuperacion-del-alumno';
-import { claseVigenteEnMesSql } from '../clases/vigencia';
+import { claseVigenteElDiaSql } from '../clases/vigencia';
 import { cupoLibre } from '../mensualidades/dominio/cupo';
-import { mesSiguiente } from '../mensualidades/dominio/ventana';
+import { indiceDeMes, mesDeIndice } from '../mensualidades/dominio/meses';
+import { mesSiguiente, primerDiaDelMes, textoDelMes, type MesDeCalendario } from '../mensualidades/dominio/ventana';
 import { ocupaCupo } from './ocupacion';
 
 /**
- * La ocupación por **día y hora** (spec 038b, criterios 21, 22 y 35 a 39; D-43 punto 9, D-06, P-1). El cupo es de toda la piscina en esa hora: cuentan las matrículas de cualquier nivel y plan, tengan o no
- * clase, y los «extras» de cada día:
+ * La ocupación por **día y hora** (spec 038b, criterios 21, 22 y 35 a 39; 039c, criterios 31 a 35, 37 y 44; D-43 puntos 6 y 9, D-06, P-1). El cupo es de toda la piscina en esa hora: cuentan las
+ * matrículas de cualquier nivel y plan, tengan o no clase, y los «extras» de cada día:
  *
  * - las recuperaciones agendadas `AGENDADA` de ese día (018b) y las asistencias `FUERA_HORARIO` de ese día (020), de clases o sesiones que empiezan a esa hora;
  * - por cada recuperación de cierre vigente de ese día a esa hora, los afectados de su clase (017b, P-1, 30 b). Su única definición está en `extrasSql`, y la usan todas las vías y lecturas.
@@ -18,9 +19,10 @@ import { ocupaCupo } from './ocupacion';
  * Un alumno cuenta una sola vez por fecha y hora (criterio 30 b).
  *
  * Las clases particulares no cuentan. La ocupación de (día d, hora h) en el mes X es el número de matrículas que ocupan de X con ese día y hora, más el mayor número de extras de un mismo día de X que cae
- * en d, desde hoy de Lima. Sin Nest y sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo`, en una sola llamada.
+ * en d, desde hoy de Lima. Sin Nest y sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo`, en una sola llamada (una fila por hora vale para todos los meses).
  *
- * Matrículas, reservas y extras se leen siempre en **una sola sentencia** (`leerLugares`, criterio 30 b): quien pasa de una cuenta a otra en ese instante (se rechaza su pago, renueva) no queda fuera de todas.
+ * Matrículas, reservas y extras de **todos los meses pedidos** se leen en **una sola sentencia** (`leerLugares`, criterio 30 b de 038 y 35 de 039): quien pasa de una cuenta a otra en ese instante (se
+ * rechaza su pago, renueva) no queda fuera de todas. Las reservas de un mes futuro son los titulares de ese mes (`titularesDelMesSql`) que no tienen una matrícula de ese mes que ocupe.
  */
 
 /** Un día (1 lunes a 6 sábado) y una hora de inicio `HH:MM`. */
@@ -49,13 +51,7 @@ export const ocupadosDe = (ocupacion: OcupacionDeDiaYHora | undefined): number =
 export const ocupadosSinCierresDe = (ocupacion: OcupacionDeDiaYHora | undefined): number =>
   ocupacion === undefined ? 0 : ocupacion.pagados + ocupacion.reservados + ocupacion.extrasSinCierres;
 
-interface Mes {
-  readonly anio: number;
-  readonly mes: number;
-}
-
-const dos = (n: number): string => String(n).padStart(2, '0');
-const primerDia = (mes: Mes): string => `${String(mes.anio).padStart(4, '0')}-${dos(mes.mes)}-01`;
+type Mes = MesDeCalendario;
 
 /** Restringe `columna` a las horas dadas; `null` (todas las horas) no restringe nada. */
 function enLasHoras(columna: Fragmento, horas: readonly string[] | null): Fragmento {
@@ -86,16 +82,102 @@ export interface CambioDeRecuperacion {
   readonly simulada?: RecuperacionSimulada | null;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+// La prioridad (spec 039c, «Definiciones», DT-6 y DT-15)
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** El índice de mes (`anio * 12 + mes − 1`) de una fecha de la consulta. */
+const indiceDeFechaSql = (fecha: Fragmento): Fragmento =>
+  sql`(EXTRACT(YEAR FROM ${fecha})::int * 12 + EXTRACT(MONTH FROM ${fecha})::int - 1)`;
+
+/** El día 1 del mes de índice `indice`. */
+const primerDiaDelIndiceSql = (indice: Fragmento): Fragmento => sql`make_date(${indice} / 12, ${indice} % 12 + 1, 1)`;
+
+/** La subconsulta de una columna `indice` con estos meses. */
+const mesesSql = (indices: readonly number[]): Fragmento =>
+  sql`SELECT u AS indice FROM unnest(${[...indices]}::int[]) AS u`;
+
 /**
- * Los extras entre `desde` (incluida) y `hasta` (excluida; `null` = sin tope), una fila `(fecha, hora_inicio, alumno_id, de_cierre)` por cada lugar que un alumno toma fuera de su horario.
+ * La **única** definición de titular de prioridad (039c, «Definiciones»; D-06, P5, P-1, P-2 y P-4): las filas `(alumno_id, base_id, indice)` de quienes son titulares en los meses de `meses` (una subconsulta de
+ * una columna `indice`, todos posteriores a M). La base de un alumno para el mes X es su última matrícula `VIGENTE` anterior a X, y solo si además tiene M `VIGENTE`; es titular en X si no es `CLIENTE`, el plan de
+ * la base es elegible en X (para M+1 el plan no se mira; desde M+2, activo y vigente el día 1 de X) y no se le liberó después de crearse la base un mes posterior a la base y no posterior a X (la marca sale del
+ * mismo reloj que `creado_en`; a igual instante cuenta como posterior). El horario por el que lo es, el de la base. No se guardan: se calculan en cada lectura (el día 1 quien no pagó el mes que empieza deja de
+ * serlo en todos). Con `alumnoId`, solo las de ese alumno.
+ */
+export function titularesDelMesSql(
+  tx: TransaccionAcademia,
+  meses: Fragmento,
+  ahora: Date,
+  alumnoId: string | null = null,
+): Fragmento {
+  const enCurso = anioYMesEnLima(ahora);
+  const indiceEnCurso = indiceDeMes(enCurso);
+  const soloElAlumno = alumnoId === null ? vacio : sql`AND p.alumno_id = ${alumnoId}::uuid`;
+  return sql`
+    SELECT b.alumno_id, b.matricula_id AS base_id, x.indice
+      FROM (SELECT p.alumno_id, p.id AS matricula_id, p.plan_id, p.creado_en, (p.anio::int * 12 + p.mes::int - 1) AS indice,
+                   lead(p.anio::int * 12 + p.mes::int - 1) OVER (PARTITION BY p.alumno_id ORDER BY p.anio, p.mes) AS hasta,
+                   bool_or(p.anio = ${enCurso.anio}::smallint AND p.mes = ${enCurso.mes}::smallint) OVER (PARTITION BY p.alumno_id) AS con_actual
+              FROM matriculas p
+             WHERE p.academia_id = ${tx.academiaId}::uuid AND p.estado = 'VIGENTE'::estado_matricula
+               AND (p.anio, p.mes) >= (${enCurso.anio}::smallint, ${enCurso.mes}::smallint) ${soloElAlumno}
+               AND EXISTS (SELECT 1 FROM (${meses}) AS hay)) AS b
+      JOIN (${meses}) AS x ON x.indice > b.indice AND (b.hasta IS NULL OR x.indice <= b.hasta)
+      JOIN alumnos a ON a.academia_id = ${tx.academiaId}::uuid AND a.id = b.alumno_id AND a.estado <> 'CLIENTE'::estado_alumno
+      JOIN planes pl ON pl.academia_id = ${tx.academiaId}::uuid AND pl.id = b.plan_id
+     WHERE b.con_actual
+       AND (x.indice = ${indiceEnCurso + 1}::int
+            OR (pl.activo
+                AND (pl.vigencia_inicio IS NULL OR pl.vigencia_inicio <= ${primerDiaDelIndiceSql(sql`x.indice`)})
+                AND (pl.vigencia_fin IS NULL OR pl.vigencia_fin >= ${primerDiaDelIndiceSql(sql`x.indice`)})))
+       AND NOT EXISTS (SELECT 1 FROM matriculas l
+                        WHERE l.academia_id = ${tx.academiaId}::uuid AND l.alumno_id = b.alumno_id AND l.liberada_en IS NOT NULL
+                          AND (l.anio::int * 12 + l.mes::int - 1) > b.indice AND (l.anio::int * 12 + l.mes::int - 1) <= x.indice
+                          AND l.liberada_en >= b.creado_en)`;
+}
+
+/** Los titulares de cada mes de `meses` que todavía no tienen una matrícula de ese mes que ocupe cupo: sus reservas. */
+function reservasSql(tx: TransaccionAcademia, meses: Fragmento, ahora: Date): Fragmento {
+  return sql`
+    SELECT t.alumno_id, t.base_id, t.indice
+      FROM (${titularesDelMesSql(tx, meses, ahora)}) AS t
+     WHERE NOT EXISTS (SELECT 1 FROM matriculas m
+                        WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = t.alumno_id
+                          AND m.anio = (t.indice / 12)::smallint AND m.mes = (t.indice % 12 + 1)::smallint AND ${ocupaCupo(ahora)})`;
+}
+
+/**
+ * Los días y horas en los que `alumnoId` es titular en cada uno de los `meses` posteriores a M (las claves de los demás no aparecen). Sin bloquear.
+ */
+export async function leerTitularidadDelAlumno(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  meses: readonly Mes[],
+  ahora: Date,
+): Promise<Map<number, Set<string>>> {
+  const enCurso = indiceDeMes(anioYMesEnLima(ahora));
+  const indices = meses.map(indiceDeMes).filter((indice) => indice > enCurso);
+  const salida = new Map<number, Set<string>>(meses.map((mes) => [indiceDeMes(mes), new Set<string>()]));
+  if (indices.length === 0) return salida;
+  const filas = await tx.cliente.$queryRaw<{ indice: number; dia: number; hora: string }[]>`
+    SELECT t.indice::int AS indice, h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora
+      FROM (${titularesDelMesSql(tx, mesesSql(indices), ahora, alumnoId)}) AS t
+      JOIN matricula_horarios h ON h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = t.base_id`;
+  for (const fila of filas) salida.get(fila.indice)?.add(claveDeDiaYHora(fila.dia, fila.hora));
+  return salida;
+}
+
+/**
+ * Los extras entre `desde` (incluida) y `hasta` (excluida; `null` = sin tope), una fila `(fecha, hora_inicio, alumno_id, de_cierre)` por cada lugar que un alumno toma fuera de su horario. Lee la tabla común
+ * `reservas` de `leerLugares` (los titulares sin matrícula de cada mes).
  *
- * **Los afectados de una recuperación de cierre** (criterios 30 y 30 b; la única definición) son:
+ * **Los afectados de una recuperación de cierre** (criterios 30 y 30 b de 038 y 44 de 039; la única definición) son:
  *
  * - los de la clase cerrada con matrícula del mes del cierre que ocupa cupo, si la recuperación es suya (`recuperacionEsDelAlumnoSql`);
- * - y, si el cierre es de M+1 (M+1 aún no empieza) y la clase sigue activa y vigente en M+1, los titulares que todavía no renuevan con su día y hora en el horario y cuyo nivel actual (`alumnos.nivel`)
- *   es el de la clase.
+ * - y, si el cierre es de un mes posterior a M (aún no empieza) y la clase sigue activa y vigente ese mes, los titulares de ese mes que todavía no tienen su matrícula, con su día y hora en el horario y cuyo
+ *   nivel actual (`alumnos.nivel`) es el de la clase.
  *
- * No se repite a quien ya cuenta en esa fecha y hora por su matrícula o, con `conReservas`, por su reserva de M+1. Las fechas son `AAAA-MM-DD` de Lima: ni la zona del proceso ni la de la base
+ * No se repite a quien ya cuenta en esa fecha y hora por su matrícula o, en los `mesesConReserva`, por su reserva de ese mes. Las fechas son `AAAA-MM-DD` de Lima: ni la zona del proceso ni la de la base
  * intervienen.
  */
 function extrasSql(
@@ -104,15 +186,21 @@ function extrasSql(
   desde: string,
   hasta: string | null,
   ahora: Date,
-  opciones: CambioDeRecuperacion & { readonly conReservas: boolean },
+  opciones: CambioDeRecuperacion & { readonly mesesConReserva: readonly number[] },
 ): Fragmento {
-  const { excluirRecuperacionId = null, simulada = null, conReservas } = opciones;
-  const enCurso = anioYMesEnLima(ahora);
-  const siguiente = mesSiguiente(enCurso);
+  const { excluirRecuperacionId = null, simulada = null, mesesConReserva } = opciones;
+  const indiceEnCurso = indiceDeMes(anioYMesEnLima(ahora));
   const enElRango = (fecha: Fragmento): Fragmento =>
     sql`${fecha} >= ${desde}::date AND (${hasta}::date IS NULL OR ${fecha} < ${hasta}::date)`;
-  const esDelMes = (fecha: Fragmento, mes: Mes): Fragmento =>
-    sql`EXTRACT(YEAR FROM ${fecha})::int = ${mes.anio}::int AND EXTRACT(MONTH FROM ${fecha})::int = ${mes.mes}::int`;
+  // Quien ya tiene apartado ese día y hora en su mes como reserva no se repite como extra.
+  const sinRepetirReserva =
+    mesesConReserva.length === 0
+      ? vacio
+      : sql`AND NOT EXISTS (
+             SELECT 1 FROM reservas t
+               JOIN matricula_horarios h ON h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = t.base_id
+              WHERE t.alumno_id = e.alumno_id AND t.indice = ${indiceDeFechaSql(sql`e.destino_fecha`)} AND t.indice = ANY(${[...mesesConReserva]}::int[])
+                AND h.dia_semana = EXTRACT(ISODOW FROM e.destino_fecha)::int AND h.hora_inicio = e.destino_hora)`;
   return sql`
     WITH rec AS (
       -- destino_fecha y destino_hora son cuando se recupera; fecha y hora_inicio, lo guardado, que mira recuperacionEsDelAlumnoSql (la simulada no tiene nada guardado).
@@ -132,15 +220,16 @@ function extrasSql(
        WHERE ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)} AND ${ocupaCupo(ahora)}
          AND ${recuperacionEsDelAlumnoSql('principal')}
       UNION ALL
-      SELECT r.destino_fecha, r.destino_hora, m.alumno_id
+      SELECT r.destino_fecha, r.destino_hora, t.alumno_id
         FROM rec r
         JOIN cierres z ON z.academia_id = ${tx.academiaId}::uuid AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
-          AND ${esDelMes(sql`z.fecha`, siguiente)}
-        JOIN clases c ON c.academia_id = z.academia_id AND c.id = r.clase_id AND ${claseVigenteEnMesSql('c', siguiente)}
-        JOIN matricula_horarios h ON h.academia_id = c.academia_id AND h.dia_semana = c.dia_semana AND h.hora_inicio = c.hora_inicio
-        JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-        JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.nivel = c.nivel
-       WHERE ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)} AND ${esTitularSinRenovarSql(enCurso, ahora)}
+          AND ${indiceDeFechaSql(sql`z.fecha`)} > ${indiceEnCurso}::int
+        JOIN clases c ON c.academia_id = z.academia_id AND c.id = r.clase_id
+          AND ${claseVigenteElDiaSql(primerDiaDelIndiceSql(indiceDeFechaSql(sql`z.fecha`)))}
+        JOIN reservas t ON t.indice = ${indiceDeFechaSql(sql`z.fecha`)}
+        JOIN matricula_horarios h ON h.academia_id = c.academia_id AND h.matricula_id = t.base_id AND h.dia_semana = c.dia_semana AND h.hora_inicio = c.hora_inicio
+        JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = t.alumno_id AND a.nivel = c.nivel
+       WHERE ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)}
     )
     SELECT e.destino_fecha AS fecha, e.destino_hora AS hora_inicio, e.alumno_id, true AS de_cierre
       FROM afectados e
@@ -150,12 +239,7 @@ function extrasSql(
               WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = e.alumno_id AND ${ocupaCupo(ahora)}
                 AND m.anio = EXTRACT(YEAR FROM e.destino_fecha)::int AND m.mes = EXTRACT(MONTH FROM e.destino_fecha)::int
                 AND h.dia_semana = EXTRACT(ISODOW FROM e.destino_fecha)::int AND h.hora_inicio = e.destino_hora)
-       AND NOT (${conReservas}::boolean AND ${esDelMes(sql`e.destino_fecha`, siguiente)} AND EXISTS (
-             SELECT 1 FROM matriculas m
-               JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-               JOIN matricula_horarios h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
-              WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = e.alumno_id AND ${esTitularSinRenovarSql(enCurso, ahora)}
-                AND h.dia_semana = EXTRACT(ISODOW FROM e.destino_fecha)::int AND h.hora_inicio = e.destino_hora))
+       ${sinRepetirReserva}
     UNION ALL
     SELECT ag.fecha, c.hora_inicio, ag.alumno_id, false
       FROM recuperaciones_agendadas ag
@@ -177,26 +261,39 @@ interface PedidoDeLugares extends CambioDeRecuperacion {
   /** Los extras, de `desde` (incluida) a `hasta` (excluida; `null` = sin tope). */
   readonly desde: string;
   readonly hasta: string | null;
-  /** Suma las reservas de prioridad de M+1 (y entonces un afectado que además es reserva de esa hora no se repite como extra). */
-  readonly conReservas: boolean;
-  /** Pide también los días y horas que, entre `desde` y `hasta`, reciben la recuperación de un cierre de ese mes. */
-  readonly cierresDelMes?: Mes | null;
+  /** Los meses (índices, posteriores a M) de los que se cuentan las reservas de prioridad (y un afectado que además es reserva de esa hora no se repite como extra). */
+  readonly mesesConReserva: readonly number[];
+  /** Pide también, para estos meses (índices), los días y horas que reciben, entre `desde` y `hasta`, la recuperación de un cierre de ese mes. */
+  readonly cierresDeLosMeses?: readonly number[];
 }
 
 interface Lugares {
   readonly matriculas: readonly { mes: string; clave: string; hora: string; pagados: number; reservados: number }[];
+  /** `AAAA-MM|día@HH:MM` → reservas. */
   readonly reservas: ReadonlyMap<string, number>;
   readonly extras: readonly ExtrasDeUnDia[];
+  /** `AAAA-MM|día@HH:MM`. */
   readonly conRecuperacionDeCierre: ReadonlySet<string>;
 }
 
 /** La única lectura de la ocupación: matrículas, reservas, extras y horas que reciben una recuperación, en **una sola sentencia** (la misma foto de la base para todo). */
 async function leerLugares(tx: TransaccionAcademia, pedido: PedidoDeLugares, ahora: Date): Promise<Lugares> {
-  const { horas, desde, hasta, conReservas, cierresDelMes = null } = pedido;
-  const enCurso = anioYMesEnLima(ahora);
+  const { horas, desde, hasta, mesesConReserva, cierresDeLosMeses = [], simulada = null } = pedido;
+  const indiceEnCurso = indiceDeMes(anioYMesEnLima(ahora));
+  // Los meses de los que hacen falta las reservas: los pedidos y, para los afectados de un cierre futuro, los meses de los cierres con recuperación (y el de la simulada).
+  const mesesDeLasReservas = sql`
+    SELECT u AS indice FROM unnest(${[...mesesConReserva]}::int[]) AS u
+    UNION
+    SELECT ${indiceDeFechaSql(sql`z.fecha`)} AS indice
+      FROM cierres z
+     WHERE z.academia_id = ${tx.academiaId}::uuid AND z.estado = 'VIGENTE'::estado_cierre AND ${indiceDeFechaSql(sql`z.fecha`)} > ${indiceEnCurso}::int
+       AND (z.id = ${simulada?.cierreId ?? null}::uuid
+            OR EXISTS (SELECT 1 FROM recuperaciones_cierre r WHERE r.academia_id = z.academia_id AND r.cierre_id = z.id AND r.vigente
+                          AND r.fecha >= ${desde}::date AND (${hasta}::date IS NULL OR r.fecha < ${hasta}::date)))`;
   const filas = await tx.cliente.$queryRaw<
     { tipo: 'M' | 'R' | 'E' | 'C'; fecha: string | null; dia: number; hora: string; n: number; otro: number }[]
   >`
+    WITH reservas AS MATERIALIZED (${reservasSql(tx, mesesDeLasReservas, ahora)})
     SELECT 'M' AS tipo, m.anio::text || '-' || lpad(m.mes::text, 2, '0') AS fecha, h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora,
            (count(*) FILTER (WHERE m.estado = 'VIGENTE'::estado_matricula))::int AS n, (count(*) FILTER (WHERE m.estado = 'RESERVADA'::estado_matricula))::int AS otro
       FROM matricula_horarios h
@@ -204,25 +301,24 @@ async function leerLugares(tx: TransaccionAcademia, pedido: PedidoDeLugares, aho
      WHERE h.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`h.hora_inicio`, horas)} AND ${pedido.meses} AND ${ocupaCupo(ahora)}
      GROUP BY m.anio, m.mes, h.dia_semana, h.hora_inicio
     UNION ALL
-    SELECT 'R', NULL, h.dia_semana::int, to_char(h.hora_inicio, 'HH24:MI'), count(DISTINCT m.alumno_id)::int, 0
-      FROM matricula_horarios h
-      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-      JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-     WHERE ${conReservas}::boolean AND h.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`h.hora_inicio`, horas)} AND ${esTitularSinRenovarSql(enCurso, ahora)}
-     GROUP BY h.dia_semana, h.hora_inicio
+    SELECT 'R', to_char(${primerDiaDelIndiceSql(sql`r.indice`)}, 'YYYY-MM'), h.dia_semana::int, to_char(h.hora_inicio, 'HH24:MI'), count(DISTINCT r.alumno_id)::int, 0
+      FROM reservas r
+      JOIN matricula_horarios h ON h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = r.base_id
+     WHERE r.indice = ANY(${[...mesesConReserva]}::int[]) ${enLasHoras(sql`h.hora_inicio`, horas)}
+     GROUP BY r.indice, h.dia_semana, h.hora_inicio
     UNION ALL
     SELECT 'E', to_char(x.fecha, 'YYYY-MM-DD'), EXTRACT(ISODOW FROM x.fecha)::int, to_char(x.hora_inicio, 'HH24:MI'),
            count(DISTINCT x.alumno_id)::int, (count(DISTINCT x.alumno_id) FILTER (WHERE NOT x.de_cierre))::int
       FROM (${extrasSql(tx, horas, desde, hasta, ahora, pedido)}) AS x
      GROUP BY x.fecha, x.hora_inicio
     UNION ALL
-    SELECT 'C', NULL, EXTRACT(ISODOW FROM r.fecha)::int, to_char(r.hora_inicio, 'HH24:MI'), 0, 0
+    SELECT 'C', to_char(r.fecha, 'YYYY-MM'), EXTRACT(ISODOW FROM r.fecha)::int, to_char(r.hora_inicio, 'HH24:MI'), 0, 0
       FROM recuperaciones_cierre r
       JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
-     WHERE ${cierresDelMes !== null}::boolean AND r.academia_id = ${tx.academiaId}::uuid AND r.vigente ${enLasHoras(sql`r.hora_inicio`, horas)}
+     WHERE ${cierresDeLosMeses.length > 0}::boolean AND r.academia_id = ${tx.academiaId}::uuid AND r.vigente ${enLasHoras(sql`r.hora_inicio`, horas)}
        AND r.fecha >= ${desde}::date AND (${hasta}::date IS NULL OR r.fecha < ${hasta}::date)
-       AND EXTRACT(YEAR FROM z.fecha)::int = ${cierresDelMes?.anio ?? 0}::int AND EXTRACT(MONTH FROM z.fecha)::int = ${cierresDelMes?.mes ?? 0}::int
-     GROUP BY r.fecha, r.hora_inicio`;
+       AND ${indiceDeFechaSql(sql`z.fecha`)} = ${indiceDeFechaSql(sql`r.fecha`)} AND ${indiceDeFechaSql(sql`z.fecha`)} = ANY(${[...cierresDeLosMeses]}::int[])
+     GROUP BY to_char(r.fecha, 'YYYY-MM'), EXTRACT(ISODOW FROM r.fecha), r.hora_inicio`;
 
   const matriculas: { mes: string; clave: string; hora: string; pagados: number; reservados: number }[] = [];
   const reservas = new Map<string, number>();
@@ -233,9 +329,9 @@ async function leerLugares(tx: TransaccionAcademia, pedido: PedidoDeLugares, aho
     if (fila.tipo === 'M') {
       matriculas.push({ mes: fila.fecha ?? '', clave, hora: fila.hora, pagados: fila.n, reservados: fila.otro });
     } else if (fila.tipo === 'R') {
-      reservas.set(clave, fila.n);
+      reservas.set(`${fila.fecha}|${clave}`, fila.n);
     } else if (fila.tipo === 'C') {
-      conRecuperacionDeCierre.add(clave);
+      conRecuperacionDeCierre.add(`${fila.fecha}|${clave}`);
     } else {
       extras.push({
         fecha: fila.fecha ?? '',
@@ -249,6 +345,13 @@ async function leerLugares(tx: TransaccionAcademia, pedido: PedidoDeLugares, aho
   return { matriculas, reservas, extras, conRecuperacionDeCierre };
 }
 
+/** Las matrículas de estos meses (comparando el par, para usar el índice). */
+function deLosMesesSql(meses: readonly Mes[]): Fragmento {
+  const anios = meses.map((mes) => mes.anio);
+  const numeros = meses.map((mes) => mes.mes);
+  return sql`(m.anio, m.mes) IN (SELECT u.anio, u.mes FROM unnest(${anios}::smallint[], ${numeros}::smallint[]) AS u(anio, mes))`;
+}
+
 export interface OcupacionDeUnMes {
   /** La ocupación y las reservas de cada día y hora (`día@HH:MM`). */
   readonly ocupacion: ReadonlyMap<string, OcupacionDeDiaYHora>;
@@ -257,9 +360,71 @@ export interface OcupacionDeUnMes {
 }
 
 /**
- * La ocupación de cada (día, hora) del mes `mes`: matrículas más el mayor número de extras de un mismo día de ese mes que cae en ese día de la semana, desde hoy de Lima; y, si `mes` es M+1, sus reservas.
- * Todo en una sola sentencia. `horas` `null` = todas.
+ * La ocupación de cada (día, hora) de cada uno de los `meses` (la clave es `AAAA-MM`): matrículas más el mayor número de extras de un mismo día de ese mes que cae en ese día de la semana, desde hoy de Lima; y,
+ * en los meses posteriores a M, sus reservas. Todo en **una sola sentencia**. `horas` `null` = todas.
  */
+export async function leerOcupacionDeMeses(
+  tx: TransaccionAcademia,
+  horas: readonly string[] | null,
+  meses: readonly Mes[],
+  ahora: Date,
+  opciones: { readonly conCierresDelMes?: boolean } = {},
+): Promise<Map<string, OcupacionDeUnMes>> {
+  if (meses.length === 0) return new Map();
+  const hoy = hoyEnLima(ahora);
+  const indiceEnCurso = indiceDeMes(anioYMesEnLima(ahora));
+  const indices = meses.map(indiceDeMes);
+  const primero = mesDeIndice(Math.min(...indices));
+  const ultimo = mesDeIndice(Math.max(...indices));
+  const inicio = primerDiaDelMes(primero);
+  const lugares = await leerLugares(
+    tx,
+    {
+      horas,
+      meses: deLosMesesSql(meses),
+      desde: hoy > inicio ? hoy : inicio,
+      hasta: primerDiaDelMes(mesSiguiente(ultimo)),
+      mesesConReserva: indices.filter((indice) => indice > indiceEnCurso),
+      cierresDeLosMeses: opciones.conCierresDelMes === true ? indices : [],
+    },
+    ahora,
+  );
+  return new Map(meses.map((mes) => [textoDelMes(mes), ocupacionDelMes(lugares, textoDelMes(mes))]));
+}
+
+/** Junta las matrículas, los extras y las reservas de un mes de lo leído. */
+function ocupacionDelMes(lugares: Lugares, mes: string): OcupacionDeUnMes {
+  const mayores = new Map<string, number>();
+  const mayoresSinCierres = new Map<string, number>();
+  for (const fila of lugares.extras) {
+    if (!fila.fecha.startsWith(mes)) continue;
+    const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
+    mayores.set(clave, Math.max(mayores.get(clave) ?? 0, fila.extras));
+    mayoresSinCierres.set(clave, Math.max(mayoresSinCierres.get(clave) ?? 0, fila.extrasSinCierres));
+  }
+  const matriculas = new Map(lugares.matriculas.filter((fila) => fila.mes === mes).map((fila) => [fila.clave, fila]));
+  const reservas = new Map<string, number>();
+  const conRecuperacionDeCierre = new Set<string>();
+  const prefijo = `${mes}|`;
+  for (const [llave, n] of lugares.reservas)
+    if (llave.startsWith(prefijo)) reservas.set(llave.slice(prefijo.length), n);
+  for (const llave of lugares.conRecuperacionDeCierre) {
+    if (llave.startsWith(prefijo)) conRecuperacionDeCierre.add(llave.slice(prefijo.length));
+  }
+  const ocupacion = new Map<string, OcupacionDeDiaYHora>();
+  for (const clave of new Set([...matriculas.keys(), ...mayores.keys(), ...reservas.keys()])) {
+    ocupacion.set(clave, {
+      pagados: matriculas.get(clave)?.pagados ?? 0,
+      reservados: matriculas.get(clave)?.reservados ?? 0,
+      extras: mayores.get(clave) ?? 0,
+      extrasSinCierres: mayoresSinCierres.get(clave) ?? 0,
+      reservas: reservas.get(clave) ?? 0,
+    });
+  }
+  return { ocupacion, conRecuperacionDeCierre };
+}
+
+/** `leerOcupacionDeMeses` de un solo mes. */
 export async function leerOcupacionDeUnMes(
   tx: TransaccionAcademia,
   horas: readonly string[] | null,
@@ -267,53 +432,21 @@ export async function leerOcupacionDeUnMes(
   ahora: Date,
   opciones: { readonly conCierresDelMes?: boolean } = {},
 ): Promise<OcupacionDeUnMes> {
-  const hoy = hoyEnLima(ahora);
-  const inicio = primerDia(mes);
-  const siguiente = mesSiguiente(anioYMesEnLima(ahora));
-  const lugares = await leerLugares(
-    tx,
-    {
-      horas,
-      meses: sql`m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint`,
-      desde: hoy > inicio ? hoy : inicio,
-      hasta: primerDia(mesSiguiente(mes)),
-      conReservas: mes.anio === siguiente.anio && mes.mes === siguiente.mes,
-      cierresDelMes: opciones.conCierresDelMes === true ? mes : null,
-    },
-    ahora,
-  );
-  const mayores = new Map<string, number>();
-  const mayoresSinCierres = new Map<string, number>();
-  for (const fila of lugares.extras) {
-    const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
-    mayores.set(clave, Math.max(mayores.get(clave) ?? 0, fila.extras));
-    mayoresSinCierres.set(clave, Math.max(mayoresSinCierres.get(clave) ?? 0, fila.extrasSinCierres));
-  }
-  const matriculas = new Map(lugares.matriculas.map((fila) => [fila.clave, fila]));
-  const ocupacion = new Map<string, OcupacionDeDiaYHora>();
-  for (const clave of new Set([...matriculas.keys(), ...mayores.keys(), ...lugares.reservas.keys()])) {
-    ocupacion.set(clave, {
-      pagados: matriculas.get(clave)?.pagados ?? 0,
-      reservados: matriculas.get(clave)?.reservados ?? 0,
-      extras: mayores.get(clave) ?? 0,
-      extrasSinCierres: mayoresSinCierres.get(clave) ?? 0,
-      reservas: lugares.reservas.get(clave) ?? 0,
-    });
-  }
-  return { ocupacion, conRecuperacionDeCierre: lugares.conRecuperacionDeCierre };
+  const leido = (await leerOcupacionDeMeses(tx, horas, [mes], ahora, opciones)).get(textoDelMes(mes));
+  return leido ?? { ocupacion: new Map(), conRecuperacionDeCierre: new Set() };
 }
 
 /** Lo que ocupa cada hora un día concreto. */
 export interface LugaresDelDia {
   readonly matriculas: number;
   readonly extras: number;
-  /** Las reservas de prioridad de ese día de la semana y esa hora; 0 si el día no es de M+1. */
+  /** Las reservas de prioridad de ese día de la semana y esa hora; 0 si el día no es de un mes posterior a M. */
   readonly reservas: number;
 }
 
 /**
  * La ocupación del día `fecha` a cada una de las `horas` (definición «Ocupación del día D a la hora h»): las matrículas que ocupan del mes de `fecha` con (su día de la semana, la hora), los extras de ese día
- * y, si `fecha` es de M+1, las reservas de prioridad. En una sola sentencia.
+ * y, si `fecha` es de un mes posterior a M, las reservas de prioridad. En una sola sentencia.
  */
 export async function leerOcupacionDelDia(
   tx: TransaccionAcademia,
@@ -324,19 +457,21 @@ export async function leerOcupacionDelDia(
 ): Promise<Map<string, LugaresDelDia>> {
   const [anio = 0, mes = 0] = fecha.split('-').map(Number);
   const dia = diaIsoEnLima(fecha);
-  const siguiente = mesSiguiente(anioYMesEnLima(ahora));
+  const delMes = { anio, mes };
+  const esFuturo = indiceDeMes(delMes) > indiceDeMes(anioYMesEnLima(ahora));
   const lugares = await leerLugares(
     tx,
     {
       ...cambio,
       horas,
-      meses: sql`m.anio = ${anio}::smallint AND m.mes = ${mes}::smallint`,
+      meses: deLosMesesSql([delMes]),
       desde: fecha,
       hasta: sumarDias(fecha, 1),
-      conReservas: anio === siguiente.anio && mes === siguiente.mes,
+      mesesConReserva: esFuturo ? [indiceDeMes(delMes)] : [],
     },
     ahora,
   );
+  const texto = textoDelMes(delMes);
   return new Map(
     horas.map((hora) => {
       const clave = claveDeDiaYHora(dia, hora);
@@ -346,14 +481,14 @@ export async function leerOcupacionDelDia(
         {
           matriculas: (matriculas?.pagados ?? 0) + (matriculas?.reservados ?? 0),
           extras: lugares.extras.find((fila) => fila.horaInicio === hora)?.extras ?? 0,
-          reservas: lugares.reservas.get(clave) ?? 0,
+          reservas: lugares.reservas.get(`${texto}|${clave}`) ?? 0,
         },
       ];
     }),
   );
 }
 
-/** Todo lo que toma lugar el día `fecha` a la hora `horaInicio`: `leerOcupacionDelDia` de una sola hora, sumado (con las reservas si el día es de M+1). */
+/** Todo lo que toma lugar el día `fecha` a la hora `horaInicio`: `leerOcupacionDelDia` de una sola hora, sumado (con las reservas si el día es de un mes futuro). */
 export async function contarOcupacionDeLaHoraElDia(
   tx: TransaccionAcademia,
   horaInicio: string,
@@ -365,28 +500,13 @@ export async function contarOcupacionDeLaHoraElDia(
   return lugares === undefined ? 0 : lugares.matriculas + lugares.extras + lugares.reservas;
 }
 
-/**
- * La única definición de titular de prioridad (D-06), como condición de una consulta con `matriculas m` y `alumnos a`: un alumno (no `CLIENTE`) con la matrícula `VIGENTE` del mes en curso que todavía no
- * tiene una del mes siguiente que ocupe cupo. No se guardan: el día 1 dejan de existir solos.
- */
-function esTitularSinRenovarSql(mesEnCurso: Mes, ahora: Date): Fragmento {
-  const siguiente = mesSiguiente(mesEnCurso);
-  return sql`m.anio = ${mesEnCurso.anio}::smallint AND m.mes = ${mesEnCurso.mes}::smallint
-       AND m.estado = 'VIGENTE'::estado_matricula
-       AND a.estado <> 'CLIENTE'::estado_alumno
-       AND NOT EXISTS (
-             SELECT 1 FROM matriculas s
-              WHERE s.academia_id = m.academia_id AND s.alumno_id = m.alumno_id
-                AND s.anio = ${siguiente.anio}::smallint AND s.mes = ${siguiente.mes}::smallint
-                AND (s.estado = 'VIGENTE'::estado_matricula
-                     OR (s.estado = 'RESERVADA'::estado_matricula
-                         AND (s.reserva_vence_en IS NULL OR s.reserva_vence_en > ${ahora}::timestamptz))))`;
-}
+/** El cupo de cada día y hora del horario en cada mes pedido (en el orden de `meses`), para una inscripción nueva. */
+export type CuposPorMes = ReadonlyMap<string, readonly number[]>;
 
 /**
- * El cupo libre de cada (día, hora) del `horario` para una **inscripción nueva** (010d, DT-8; D-06): quien se inscribe nunca es titular de prioridad, así que para M+1 restan las reservas. El menor entre
- * los `meses` pedidos (una lista para que la 039 no cambie la forma). `cupos` son los de esas horas (leídos con `bloquearHorasParaCupo` al escribir, sin bloqueo en el formulario); una hora sin cupo da 0 o
- * menos. Es la función común del formulario, del envío y del nuevo intento tras un rechazo: lo que se muestra y lo que se decide no pueden divergir.
+ * El cupo libre de cada (día, hora) del `horario` en cada uno de los `meses` para una **inscripción nueva** (010d, DT-8; D-06): quien se inscribe nunca es titular de prioridad, así que en un mes futuro
+ * restan las reservas. `cupos` son los de esas horas (leídos con `bloquearHorasParaCupo` al escribir, sin bloqueo en el formulario); una hora sin cupo da 0 o menos. Es la función común del formulario, del
+ * envío y del nuevo intento tras un rechazo: lo que se muestra y lo que se decide no pueden divergir. Todos los meses se leen en una sentencia.
  */
 export async function cuposParaInscripcionNueva(
   tx: TransaccionAcademia,
@@ -396,25 +516,27 @@ export async function cuposParaInscripcionNueva(
     readonly cupos: ReadonlyMap<string, number>;
   },
   ahora: Date,
-): Promise<Map<string, number>> {
-  const libres = new Map<string, number>();
+): Promise<CuposPorMes> {
+  const libres = new Map<string, number[]>();
   if (entrada.horario.length === 0) return libres;
   const horas = [...new Set(entrada.horario.map((fila) => fila.horaInicio))];
-  const siguiente = mesSiguiente(anioYMesEnLima(ahora));
-  for (const mes of entrada.meses) {
-    const esMesSiguiente = mes.anio === siguiente.anio && mes.mes === siguiente.mes;
-    const { ocupacion } = await leerOcupacionDeUnMes(tx, horas, mes, ahora);
-    for (const fila of entrada.horario) {
-      const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
-      const libre = cupoLibre({
-        cupo: entrada.cupos.get(fila.horaInicio) ?? 0,
-        ocupacion: ocupadosDe(ocupacion.get(clave)),
-        reservas: ocupacion.get(clave)?.reservas ?? 0,
-        esTitular: false,
-        esMesSiguiente,
-      });
-      libres.set(clave, Math.min(libres.get(clave) ?? libre, libre));
-    }
+  const indiceEnCurso = indiceDeMes(anioYMesEnLima(ahora));
+  const ocupaciones = await leerOcupacionDeMeses(tx, horas, entrada.meses, ahora);
+  for (const fila of entrada.horario) {
+    const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
+    libres.set(
+      clave,
+      entrada.meses.map((mes) => {
+        const ocupacion = ocupaciones.get(textoDelMes(mes))?.ocupacion.get(clave);
+        return cupoLibre({
+          cupo: entrada.cupos.get(fila.horaInicio) ?? 0,
+          ocupacion: ocupadosDe(ocupacion),
+          reservas: ocupacion?.reservas ?? 0,
+          esTitular: false,
+          esMesFuturo: indiceDeMes(mes) > indiceEnCurso,
+        });
+      }),
+    );
   }
   return libres;
 }
@@ -433,10 +555,10 @@ export async function contarInscritosPorHora(
     tx,
     {
       horas,
-      meses: sql`(m.anio::int, m.mes::int) >= (${enCurso.anio}::int, ${enCurso.mes}::int)`,
+      meses: sql`(m.anio, m.mes) >= (${enCurso.anio}::smallint, ${enCurso.mes}::smallint)`,
       desde: hoyEnLima(ahora),
       hasta: null,
-      conReservas: false,
+      mesesConReserva: [],
     },
     ahora,
   );

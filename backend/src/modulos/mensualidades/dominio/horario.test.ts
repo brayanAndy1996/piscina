@@ -29,8 +29,8 @@ describe('sePuedeCambiarElHorario (criterio 35)', () => {
     ['la FINALIZADA', matricula({ estado: 'FINALIZADA' }), false],
     ['la CANCELADA', matricula({ estado: 'CANCELADA' }), false],
     ['la de octubre', matricula({ mes: 10 }), false],
-    ['la de enero, dos meses adelante', matricula({ anio: 2027, mes: 1 }), false],
-    ['la de noviembre del año siguiente', matricula({ anio: 2027 }), false],
+    ['la de enero, dos meses adelante (039c, criterio 42)', matricula({ anio: 2027, mes: 1 }), true],
+    ['la de noviembre del año siguiente (039c)', matricula({ anio: 2027 }), true],
   ])('%s', (_nombre, entrada, esperado) => {
     expect(sePuedeCambiarElHorario(entrada, NOVIEMBRE)).toBe(esperado);
   });
