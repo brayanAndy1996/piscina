@@ -1,8 +1,10 @@
 // spec: 015-codigos-descuento (pruebas protegidas)
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterios 45 y 48; D-43): el formulario empieza por «¿A quién inscribes?» y el mes se elige después del plan. No cambia lo que comprueba.
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { leerEstadoDelDescuento, sembrarDescuentos } from '../utilidades/sembrar-descuentos';
+import { elegirAQuien, elegirMesCompletoSiSePregunta } from '../utilidades/inscripcion';
 import { hoyEnLima } from '../utilidades/sembrar-panel';
 import { fueraDeDomingo } from '../utilidades/horarios';
 
@@ -15,7 +17,7 @@ import { fueraDeDomingo } from '../utilidades/horarios';
 //   4. El administrador ve en la lista de códigos el uso reservado primero y el uso confirmado y el monto descontado después.
 // El plan de S/ 400.00 con 4 clases hace que el monto sea un múltiplo entero de 100 (S/ 100.00 por clase, también en una inscripción a mitad de mes): el 10 %
 // se calcula sin redondeo y la prueba lee el precio de la pantalla en lugar de suponer el día del mes. Con la ventana de renovación abierta (los últimos días
-// del mes), el formulario pregunta desde cuándo y la prueba elige el mes siguiente completo; fuera de ella, el mes en curso con la clase de mañana.
+// del mes), el plan pregunta el mes y la prueba elige el mes siguiente completo; fuera de ella, el mes en curso con la clase de mañana.
 
 const clave = () => `Clave-nueva-${randomBytes(4).toString('hex')}`;
 
@@ -106,13 +108,8 @@ test('el administrador crea un código, el cliente se inscribe con él, recepci�
   await cliente.goto(`/a/${datos.nombreCorto}/inscripcion`);
   await expect(cliente.getByRole('heading', { level: 1, name: 'Inscripción' })).toBeVisible();
   const botonSiguiente = cliente.getByRole('button', { name: 'Siguiente', exact: true });
-  // Con la ventana de renovación abierta aparece el paso «¿Desde cuándo?»: se elige el mes siguiente completo, que no depende del día del mes.
-  const mesSiguiente = cliente.getByRole('radio', { name: /completo, desde el 1/ });
-  const conElegirMes = (await mesSiguiente.count()) > 0;
-  if (conElegirMes) {
-    await mesSiguiente.check();
-    await botonSiguiente.click();
-  }
+  await elegirAQuien(cliente, 'MAYOR');
+  await botonSiguiente.click();
   await cliente.getByLabel('Nombres', { exact: true }).fill(persona.nombres);
   await cliente.getByLabel('Apellidos', { exact: true }).fill(persona.apellidos);
   await cliente.getByLabel('DNI', { exact: true }).fill(persona.dni);
@@ -125,6 +122,8 @@ test('el administrador crea un código, el cliente se inscribe con él, recepci�
   await botonSiguiente.click();
   await cliente.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
   await cliente.getByRole('radio', { name: new RegExp(datos.plan.nombre) }).check();
+  // Con la ventana de renovación abierta el plan pregunta el mes: se elige el siguiente completo, que no depende del día del mes.
+  await elegirMesCompletoSiSePregunta(cliente);
   await cliente
     .getByRole('group', { name: nombreDelDia(manana) })
     .getByRole('checkbox')
