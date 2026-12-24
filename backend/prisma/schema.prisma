@@ -78,6 +78,7 @@ model Academia {
   consentimientos         Consentimiento[]
   solicitudes             SolicitudInscripcion[]
   matriculas              Matricula[]
+  cobros                  Cobro[]
   matriculaHorarios       MatriculaHorario[]
   cajas                   Caja[]
   movimientosCaja         MovimientoCaja[]
@@ -218,7 +219,7 @@ model Usuario {
   multimediaSubida               Multimedia[]           @relation("MultimediaSubidaPor")
   multimediaEliminada            Multimedia[]           @relation("MultimediaEliminadaPor")
   consentimientosRegistrados     Consentimiento[]       @relation("ConsentimientoRegistradoPor")
-  matriculasAjustadas            Matricula[]            @relation("MatriculaAjustadaPor")
+  cobrosAjustados                Cobro[]                @relation("CobroAjustadoPor")
   clasesParticularesDeEntrenador ClaseParticular[]      @relation("ClaseParticularEntrenador")
   clasesParticularesCreadas      ClaseParticular[]      @relation("ClaseParticularCreadaPor")
   clasesParticularesAutorizadas  ClaseParticular[]      @relation("ClaseParticularAutorizadaPor")
@@ -269,6 +270,7 @@ model Plan {
 
   academia   Academia    @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   matriculas Matricula[]
+  cobros     Cobro[]
 
   @@unique([academiaId, id])
   @@map("planes")
@@ -429,6 +431,7 @@ model Alumno {
   consentimientos        Consentimiento[]
   solicitudes            SolicitudInscripcion[]
   matriculas             Matricula[]
+  cobros                 Cobro[]
   movimientosCaja        MovimientoCaja[]
   pagos                  Pago[]
   asistencias            Asistencia[]
@@ -539,7 +542,7 @@ model SolicitudInscripcion {
   alumno          Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   registradaPor   Usuario?         @relation("SolicitudRegistradaPor", fields: [academiaId, registradaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   consentimientos Consentimiento[]
-  matriculas      Matricula[]
+  cobros          Cobro[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, codigo])
@@ -550,50 +553,79 @@ model SolicitudInscripcion {
   @@map("solicitudes_inscripcion")
 }
 
-/// La mensualidad de un alumno en un mes (RN-27). La reserva de la 005 es una matrícula `RESERVADA` con vencimiento (D1 de 005). Guarda su
-/// propio precio y clases: un cambio del plan no la afecta (HU-19). El índice único parcial de la matrícula que ocupa cupo va a mano.
-/// Una matrícula sin solicitud (`solicitud_id` nula) es una renovación (010a): nunca tiene `reserva_vence_en`. El CHECK
-/// `matriculas_renovacion_sin_vencimiento` va a mano en la migración `20261126140000_renovaciones`, que Prisma no representa.
+/// Historia 039b (D-43 punto 6): lo que se paga de una vez, un alumno, un plan, un horario y de 1 a 12 meses seguidos, con una matrícula por mes. «El dinero está en el cobro; el
+/// mes, en la matrícula». Sin solicitud es una renovación (010a). La app solo cambia el ajuste y `actualizado_en`, y no borra filas. Los CHECK (el monto calculado es el precio
+/// por los meses hacia arriba, el ajuste completo), las políticas, los privilegios y el disparador diferido `cobros_completos` (un cobro tiene exactamente sus meses) van a mano
+/// en la migración `20261224120000_cobros`.
+model Cobro {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String    @map("academia_id") @db.Uuid
+  alumnoId       String    @map("alumno_id") @db.Uuid
+  planId         String    @map("plan_id") @db.Uuid
+  solicitudId    String?   @map("solicitud_id") @db.Uuid
+  /// El primer mes de la racha.
+  anio           Int       @db.SmallInt
+  mes            Int       @db.SmallInt
+  meses          Int       @db.SmallInt
+  precioPlan     Decimal   @map("precio_plan") @db.Decimal(10, 2)
+  montoCalculado Decimal   @map("monto_calculado") @db.Decimal(10, 2)
+  montoAjustado  Decimal?  @map("monto_ajustado") @db.Decimal(10, 2)
+  motivoAjuste   String?   @map("motivo_ajuste")
+  /// Quién puso el ajuste vigente y cuándo (039a). Monto, motivo, quién y cuándo son los cuatro nulos o ninguno (`cobros_ajuste_completo`).
+  ajustadoPor    String?   @map("ajustado_por") @db.Uuid
+  ajustadoEn     DateTime? @map("ajustado_en") @db.Timestamptz(3)
+  creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime  @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia   Academia              @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno                @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  plan       Plan                  @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  solicitud  SolicitudInscripcion? @relation(fields: [academiaId, solicitudId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  ajustador  Usuario?              @relation("CobroAjustadoPor", fields: [academiaId, ajustadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  matriculas Matricula[]
+  pagos      Pago[]
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, solicitudId])
+  @@unique([academiaId, id, alumnoId])
+  @@unique([academiaId, id, alumnoId, planId])
+  @@index([academiaId, alumnoId])
+  @@map("cobros")
+}
+
+/// La mensualidad de un alumno en un mes (RN-27). La reserva de la 005 es una matrícula `RESERVADA` con vencimiento (D1 de 005). Guarda sus propias clases: un cambio del plan no la
+/// afecta (HU-19). Es de un cobro (039b), del mismo alumno y plan, y una por mes. El índice único parcial de la matrícula que ocupa cupo va a mano.
 model Matricula {
   id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId     String          @map("academia_id") @db.Uuid
   alumnoId       String          @map("alumno_id") @db.Uuid
   planId         String          @map("plan_id") @db.Uuid
-  solicitudId    String?         @map("solicitud_id") @db.Uuid
+  cobroId        String          @map("cobro_id") @db.Uuid
   anio           Int             @db.SmallInt
   mes            Int             @db.SmallInt
   fechaInicio    DateTime        @map("fecha_inicio") @db.Date
   fechaFin       DateTime        @map("fecha_fin") @db.Date
   clasesTotales  Int             @map("clases_totales") @db.SmallInt
   clasesUsadas   Int             @default(0) @map("clases_usadas") @db.SmallInt
-  precioPlan     Decimal         @map("precio_plan") @db.Decimal(10, 2)
-  montoCalculado Decimal         @map("monto_calculado") @db.Decimal(10, 2)
-  montoAjustado  Decimal?        @map("monto_ajustado") @db.Decimal(10, 2)
-  motivoAjuste   String?         @map("motivo_ajuste")
-  /// Historia 039a: quién puso el ajuste vigente y cuándo. Monto, motivo, quién y cuándo son los cuatro nulos o ninguno (`matriculas_ajuste_completo`).
-  ajustadoPor    String?         @map("ajustado_por") @db.Uuid
-  ajustadoEn     DateTime?       @map("ajustado_en") @db.Timestamptz(3)
   estado         EstadoMatricula
   reservaVenceEn DateTime?       @map("reserva_vence_en") @db.Timestamptz(3)
   creadoEn       DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime        @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia      Academia              @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  alumno        Alumno                @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  plan          Plan                  @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  solicitud     SolicitudInscripcion? @relation(fields: [academiaId, solicitudId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  ajustador     Usuario?              @relation("MatriculaAjustadaPor", fields: [academiaId, ajustadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  academia      Academia           @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno        Alumno             @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  plan          Plan               @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  cobro         Cobro              @relation(fields: [academiaId, cobroId, alumnoId, planId], references: [academiaId, id, alumnoId, planId], onDelete: Restrict, onUpdate: Restrict)
   horarios      MatriculaHorario[]
-  pagos         Pago[]
   asistencias   Asistencia[]
   inasistencias Inasistencia[]
   recuperables  ClaseRecuperable[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId])
+  @@unique([academiaId, cobroId, anio, mes])
   @@index([academiaId, anio, mes, estado])
   @@index([academiaId, alumnoId])
-  @@index([academiaId, solicitudId])
   @@map("matriculas")
 }
 
@@ -791,14 +823,14 @@ enum EstadoPago {
   @@map("estado_pago")
 }
 
-/// El pago de una matrícula. Un pago resuelto (`CONFIRMADO` o `RECHAZADO`) no cambia nunca. Un confirmado tiene exactamente un movimiento de caja
+/// El pago de un cobro. Un pago resuelto (`CONFIRMADO` o `RECHAZADO`) no cambia nunca. Un confirmado tiene exactamente un movimiento de caja
 /// con su `pago_id`. `numeroOperacion` es lo que escribió la persona y `numeroOperacionNormalizado` su forma comparable (D-07, DT-9).
 model Pago {
   id                         String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId                 String                 @map("academia_id") @db.Uuid
   alumnoId                   String                 @map("alumno_id") @db.Uuid
-  /// Historia 016: un pago es de una matrícula o de una clase particular, nunca de las dos (`pagos_de_matricula_o_clase_particular`).
-  matriculaId                String?                @map("matricula_id") @db.Uuid
+  /// Historias 016 y 039b: un pago es de un cobro o de una clase particular, nunca de los dos (`pagos_de_cobro_o_clase_particular`). Como mucho un pago abierto por cobro.
+  cobroId                    String?                @map("cobro_id") @db.Uuid
   claseParticularId          String?                @map("clase_particular_id") @db.Uuid
   concepto                   ConceptoMovimientoCaja
   metodo                     MetodoPago
@@ -821,7 +853,7 @@ model Pago {
 
   academia        Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno          Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matricula       Matricula?       @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  cobro           Cobro?           @relation(fields: [academiaId, cobroId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
   claseParticular ClaseParticular? @relation(fields: [academiaId, claseParticularId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
   registradoPor   Usuario?         @relation("PagoRegistradoPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   verificadoPor   Usuario?         @relation("PagoVerificadoPor", fields: [academiaId, verificadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
