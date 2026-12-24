@@ -162,8 +162,9 @@ function Asistente({
   const esRecepcion = useEsRecepcion(nombreCorto);
   const [aviso, setAviso] = useState<string | null>(recuperado ? AVISO_DE_RECUPERACION : null);
   const [error, setError] = useState<DetalleDeError | null>(null);
-  // La fecha de nacimiento con la que se intentó salir de «Datos»: mientras siga y no cuadre con lo respondido, se avisa (criterio 46).
-  const [fechaRevisada, setFechaRevisada] = useState<string | null>(null);
+  // El intento de salir de «Datos» y su fecha de nacimiento: mientras la fecha siga y no cuadre con lo respondido, se avisa (criterio 46).
+  const [revision, setRevision] = useState<{ fecha: string; intento: number } | null>(null);
+  const revisarEdad = (fecha: string) => setRevision((anterior) => ({ fecha, intento: (anterior?.intento ?? 0) + 1 }));
   // Las horas que se quitaron porque los cupos nuevos (de otro mes) ya no las tienen (criterio 48).
   const [horasQuitadas, setHorasQuitadas] = useState<readonly DiaYHora[]>([]);
   // Tras un cambio de monto o de mes, enviar de nuevo pide una confirmación explícita (criterio 43).
@@ -242,7 +243,7 @@ function Asistente({
   const indice = Math.max(0, pasos.indexOf(paso));
   const horario = horarioDe(seleccion, esRecepcion);
   const avisoDeEdad =
-    paso === 'datos' && fechaRevisada === fechaNacimiento ? incoherenciaDeEdad(quien, fechaNacimiento, hoy) : null;
+    paso === 'datos' && revision?.fecha === fechaNacimiento ? incoherenciaDeEdad(quien, fechaNacimiento, hoy) : null;
   const textosVigentes =
     textosNuevos && textosNuevos.menor === menor
       ? textosNuevos
@@ -271,7 +272,7 @@ function Asistente({
     setPaso(nuevo);
     setAviso(null);
     setError(null);
-    setFechaRevisada(null);
+    setRevision(null);
   };
 
   const marcarErrores = (errores: Errores) => {
@@ -363,7 +364,7 @@ function Asistente({
     setTextosNuevos(null);
     setPideConfirmar(false);
     setHorasQuitadas([]);
-    setFechaRevisada(null);
+    setRevision(null);
     setAviso(null);
     setError(null);
   };
@@ -511,7 +512,7 @@ function Asistente({
       const rutas = Object.keys(errores);
       marcarErrores(errores);
       const primera = rutas[0];
-      setFechaRevisada(null);
+      setRevision(null);
       setPaso(primera ? pasoQueExiste(pasoDeCampo(primera)) : 'datos');
       setError({
         texto:
@@ -587,7 +588,7 @@ function Asistente({
     // La fecha manda (criterio 46): si ya no cuadra con lo respondido (cumplió 18 entre un paso y otro), se resuelve en «Datos».
     if (incoherenciaDeEdad(campos.quien, campos.alumno.fechaNacimiento, hoy)) {
       irA('datos');
-      setFechaRevisada(campos.alumno.fechaNacimiento);
+      revisarEdad(campos.alumno.fechaNacimiento);
       return;
     }
     const contexto = { hoy, plan };
@@ -649,7 +650,7 @@ function Asistente({
     if (paso === 'datos') {
       const fecha = getValues('alumno.fechaNacimiento');
       if (incoherenciaDeEdad(getValues('quien'), fecha, hoy)) {
-        setFechaRevisada(fecha);
+        revisarEdad(fecha);
         return;
       }
     }
@@ -681,7 +682,7 @@ function Asistente({
   };
 
   const corregirFecha = () => {
-    setFechaRevisada(null);
+    setRevision(null);
     form.setFocus('alumno.fechaNacimiento');
   };
 
@@ -843,9 +844,10 @@ function Asistente({
           ) : null}
         </fieldset>
 
-        {avisoDeEdad ? (
+        {avisoDeEdad && revision ? (
           <AvisoDeEdad
             caso={avisoDeEdad}
+            intento={revision.intento}
             alCorregirFecha={corregirFecha}
             alInscribirComoMayor={inscribirComoMayor}
             alAgregarApoderado={agregarApoderado}
