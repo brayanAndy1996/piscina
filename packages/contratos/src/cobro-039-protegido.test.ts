@@ -58,7 +58,11 @@ describe('039: contratos sin códigos ni cobro proporcional', () => {
   });
 
   it.each([
-    ['la cotización de la inscripción', cotizarInscripcionSchema, { planId: randomUUID(), horario, mes: '2026-12' }],
+    [
+      'la cotización de la inscripción',
+      cotizarInscripcionSchema,
+      { planId: randomUUID(), nivel: 'BASICO', horario, mes: '2026-12' },
+    ],
     ['la cotización de la renovación', cotizarRenovacionSchema, renovacion],
     ['la renovación en efectivo', renovarEnEfectivoSchema, efectivo],
     ['los datos del comprobante', datosRenovacionComprobanteSchema, comprobante],

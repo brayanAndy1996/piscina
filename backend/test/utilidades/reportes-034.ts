@@ -1912,7 +1912,7 @@ export async function sembrarSensibles034(e: EscenarioPagos, s: Sembrado034): Pr
     );
     await ejecutarComo(
       'propietario',
-      "UPDATE matriculas SET monto_ajustado = 88.50, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid",
+      "UPDATE matriculas SET monto_ajustado = 88, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid",
       [academiaId, matriculaId, textos.ajuste],
       { academiaId },
     );

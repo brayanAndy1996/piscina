@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 1; D-43 punto 10): el monto que se manda es el precio fijo del plan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío manda `horario` y `SIN_CUPO` informa `detalles.horas`; el nivel, la actividad y el id de las clases dejan de decidir la selección (antes criterios 15 b y 17).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
@@ -260,7 +261,7 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
           plan,
           clases: [lunes19],
           ahora,
-          sobre: { alumno: { nivel: 'AVANZADO' }, inscripcion: { montoMostrado: '10.00' } },
+          sobre: { alumno: { nivel: 'AVANZADO' }, inscripcion: { montoMostrado: '40.00' } },
         });
 
       const despues = new Date('2026-12-01T00:00:00.000Z'); // 19:00:00 del lunes 30 de noviembre en Lima

@@ -37,11 +37,10 @@ import {
 } from '../../utilidades/inscripciones-005b';
 import { leerPagos } from '../../utilidades/pagos';
 
-// Criterio 11 (crítico, RN-11, RN-28; «Cupo de una clase» de 004): con la solicitud `PAGO_RECHAZADO` (su matrícula está `CANCELADA` y su cupo se liberó), el registro vuelve a pedir el cupo de todas sus clases con `exigirCupoDeLaMatricula` (409 `SIN_CUPO` con `detalles.horas`) y, si tiene un
-// código, su uso con `exigirUsoAlVolverAPagar` (409 `DESCUENTO_NO_APLICABLE`), igual que el comprobante público y el cobro en efectivo. Con la reserva vigente (`PENDIENTE_PAGO`) el cupo ya es suyo y no se cuenta. Nunca hay más inscritos que el aforo, aunque recepción registre para una rechazada a la vez
+// Criterio 11 (crítico, RN-11, RN-28; «Cupo de una clase» de 004): con la solicitud `PAGO_RECHAZADO` (su matrícula está `CANCELADA` y su cupo se liberó), el registro vuelve a pedir el cupo de todas sus clases con `exigirCupoDeLaMatricula` (409 `SIN_CUPO` con `detalles.horas`), igual que el comprobante público y el cobro en efectivo. Con la reserva vigente (`PENDIENTE_PAGO`) el cupo ya es suyo y no se cuenta. Nunca hay más inscritos que el aforo, aunque recepción registre para una rechazada a la vez
 // que otra persona toma el último cupo (inscripción pública, otro registro, cobro en efectivo): uno responde 201 y el otro su 409.
-// Lecturas estrictas elegidas: (1) la clase del lunes tiene aforo 20; «última cupo» es 19 matrículas ocupando cupo más la rechazada; (2) el orden, como en el cobro: `SIN_CUPO` antes que `DESCUENTO_NO_APLICABLE`; el uso del código se pide antes que nada se escriba (sin pago, sin archivo, sin auditoría);
-// (3) la vigencia, el estado `activo` y los planes del código no se vuelven a mirar (el descuento quedó fijo); (4) los órdenes de llegada se fijan reteniendo la clase (`conRetencion` con `enOrden`): el primero que llega a la cola del bloqueo gana el último cupo.
+// Lecturas estrictas elegidas: (1) la clase del lunes tiene aforo 20; «última cupo» es 19 matrículas ocupando cupo más la rechazada; (2) con `SIN_CUPO` no se escribe nada (sin pago, sin archivo, sin auditoría);
+// (3) los órdenes de llegada se fijan reteniendo la clase (`conRetencion` con `enOrden`): el primero que llega a la cola del bloqueo gana el último cupo.
 
 describe('el cupo al registrar el comprobante de una solicitud rechazada (criterio 11)', () => {
   let ctx: AppConAlmacen;

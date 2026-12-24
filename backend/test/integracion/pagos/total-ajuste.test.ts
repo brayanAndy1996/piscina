@@ -232,12 +232,14 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
 
       const [despues] = await leerMatriculas(e.A.id);
       expect(despues).toMatchObject({ monto_ajustado: '35.00', motivo_ajuste: MOTIVO });
-      expect({ ...despues, monto_ajustado: null, motivo_ajuste: null, actualizado_en: null }).toEqual({
-        ...antes,
+      const sinAjuste = {
         monto_ajustado: null,
         motivo_ajuste: null,
+        ajustado_por: null,
+        ajustado_en: null,
         actualizado_en: null,
-      });
+      };
+      expect({ ...despues, ...sinAjuste }).toEqual({ ...antes, ...sinAjuste });
     });
 
     it('criterio 11: audita MATRICULA_MONTO_AJUSTADO (entidad matricula, el administrador, el motivo, antes y después con los montos como texto con dos decimales)', async () => {
