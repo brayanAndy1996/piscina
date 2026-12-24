@@ -63,14 +63,6 @@ function planConMatriculas(): ErrorNegocio {
   );
 }
 
-function planEnCodigoDeDescuento(): ErrorNegocio {
-  return new ErrorNegocio(
-    409,
-    'PLAN_EN_CODIGO_DE_DESCUENTO',
-    'Quita este plan del código de descuento antes de eliminarlo.',
-  );
-}
-
 /** Un plan de la base en el formato de la API (sin `id` ni `estado`): el precio sale del texto de `numeric(10,2)`, nunca de un `number`. */
 function aDatosDePlan(fila: FilaPlan): DatosDePlan {
   return normalizarPlan({
@@ -235,10 +227,10 @@ export class PlanesService {
 
   /**
    * `DELETE /api/planes/{id}` (037, criterios 7.1, 7.2 y 7.4; D-43, punto 18): solo un plan que nunca tuvo matrículas. En una sola
-   * transacción: el actor vigente (primera sentencia), el plan con `FOR UPDATE` (404), sus matrículas de cualquier estado, los códigos de
-   * descuento que lo nombran, el borrado y la auditoría `PLAN_ELIMINADO`. El `FOR UPDATE` choca con el bloqueo que la llave foránea toma al
+   * transacción: el actor vigente (primera sentencia), el plan con `FOR UPDATE` (404), sus matrículas de cualquier estado, el borrado y la
+   * auditoría `PLAN_ELIMINADO`. El `FOR UPDATE` choca con el bloqueo que la llave foránea toma al
    * insertar una matrícula: una inscripción que llegó antes se ve aquí al soltarse (409) y una que llega después falla por la llave, que
-   * `matriculas` mantiene `RESTRICT`. Un código creado a la vez puede quedar con un id sin plan (riesgo aceptado hasta la 039).
+   * `matriculas` mantiene `RESTRICT`.
    */
   async eliminar(sesion: SesionVerificada, id: string, ip: string | null): Promise<void> {
     const actor = actorDeSesion(sesion);
@@ -249,13 +241,10 @@ export class PlanesService {
         { registro: this.registro, ip },
       );
       const { idPlan, antes } = await this.bloquearPlan(tx, id);
-      const usos = await tx.cliente.$queryRaw<{ matriculas: boolean; codigos: boolean }[]>`
+      const usos = await tx.cliente.$queryRaw<{ matriculas: boolean }[]>`
         SELECT EXISTS (SELECT 1 FROM matriculas
-                        WHERE academia_id = ${tx.academiaId}::uuid AND plan_id = ${idPlan}::uuid) AS matriculas,
-               EXISTS (SELECT 1 FROM descuentos
-                        WHERE academia_id = ${tx.academiaId}::uuid AND ${idPlan}::uuid = ANY(plan_ids)) AS codigos`;
+                        WHERE academia_id = ${tx.academiaId}::uuid AND plan_id = ${idPlan}::uuid) AS matriculas`;
       if (usos[0]?.matriculas !== false) throw planConMatriculas();
-      if (usos[0].codigos) throw planEnCodigoDeDescuento();
 
       const borrados = await tx.cliente.$queryRaw<{ id: string }[]>`
         DELETE FROM planes WHERE academia_id = ${tx.academiaId}::uuid AND id = ${idPlan}::uuid

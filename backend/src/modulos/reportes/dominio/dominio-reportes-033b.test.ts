@@ -1,13 +1,13 @@
 import type { PagoEntrenador } from '@aquagestion/contratos';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { FilaDeUsoDeDescuento } from '../../caja';
+import type { FilaDeCobroAjustado } from '../../caja';
 import type { FilaDePagoPorVerificar } from '../../pagos';
-import { armarUsosDeDescuento } from './descuentos';
+import { armarAjustesDeMonto, totalesDeAjustes } from './ajustes';
 import { fechaYHoraAIso, inicioDelDiaEnLima, instantesDelRangoEnLima } from './instantes';
 import { armarPagosEntrenadores } from './pagos-entrenadores';
 import { armarPagosYape } from './pagos-yape';
 
-// Spec 033b (criterios 11, 27 a 31): los cálculos puros de R8, R9 y R14 y los instantes de Lima del rango de envíos. Sin base de datos y con `Decimal`.
+// Spec 033b (criterios 11, 27, 28 y 31) y 039 (criterios 12 y 13): los cálculos puros de R8, R9 (ajustes de monto) y R14 y los instantes de Lima del rango de envíos. Sin base de datos y con `Decimal`.
 
 const zonaOriginal = process.env['TZ'];
 afterEach(() => {
@@ -130,111 +130,65 @@ describe('R8: los pagos y los totales de pendientes y rechazados (criterios 27 y
   });
 });
 
-const uso = (cambios: Partial<FilaDeUsoDeDescuento> = {}): FilaDeUsoDeDescuento => ({
+const cobro = (cambios: Partial<FilaDeCobroAjustado> = {}): FilaDeCobroAjustado => ({
   fecha: '2026-11-03',
-  monto: '102.00',
-  monto_calculado: '120.00',
-  monto_ajustado: null,
-  precio_plan: '120.00',
-  clases_por_mes_plan: 12,
-  clases_totales: 12,
-  descuento_codigo: 'VERANO26',
-  descuento_tipo: 'PORCENTAJE',
-  descuento_valor: '15.00',
+  concepto: 'MENSUALIDAD',
+  metodo: 'EFECTIVO',
+  monto: '180.00',
+  monto_calculado: '210.00',
   alumno_nombres: 'Cajera',
   alumno_apellidos: 'Del cobro',
   plan: 'Intermedio',
   mes: '2026-11',
-  metodo: 'EFECTIVO',
-  codigo_tipo: 'PORCENTAJE',
-  codigo_valor: '15.00',
+  motivo: 'Rebaja por hermanos',
+  ajustado_por_id: 's1',
+  ajustado_por_nombres: 'Lucia',
+  ajustado_por_apellidos: 'Benites',
   ...cambios,
 });
 
-describe('R9: los usos, una fila por código y los totales (criterios 29 y 30)', () => {
-  it('el total sin descuento y el monto descontado salen de la 015 y el total cobrado es el monto del ingreso: con un plan de S/ 100 de 12 clases, 5 clases y 10 %, 42, 38 y 4', () => {
-    const armado = armarUsosDeDescuento([
-      uso({
-        monto: '38.00',
-        monto_calculado: '42.00',
-        precio_plan: '100.00',
-        clases_totales: 5,
-        descuento_valor: '10.00',
-        codigo_valor: '10.00',
-      }),
+describe('R9: los cobros ajustados, la suma por persona y los totales (039, criterios 12 y 13)', () => {
+  it('210 → 180 y 100 → 130: rebajas 30, recargos 30 y cobrado 310, con la diferencia de cada cobro con su signo', () => {
+    const armado = armarAjustesDeMonto([
+      cobro(),
+      cobro({ monto: '130.00', monto_calculado: '100.00', ajustado_por_id: 'a1', ajustado_por_apellidos: 'Alvarez' }),
     ]);
 
-    expect(armado.usos[0]).toMatchObject({
-      totalSinDescuento: '42.00',
-      montoDescontado: '4.00',
-      totalCobrado: '38.00',
-    });
+    expect(armado.cobros.map((c) => c.diferencia)).toEqual(['-30.00', '30.00']);
     expect(armado.totales).toEqual({
-      usos: 1,
-      totalSinDescuento: '42.00',
-      montoDescontado: '4.00',
-      totalCobrado: '38.00',
+      cantidad: 2,
+      montoCalculado: '310.00',
+      rebajas: '30.00',
+      recargos: '30.00',
+      montoCobrado: '310.00',
     });
-  });
-
-  it('un ajuste del administrador es la base (D-03): 150 con 15 % da 128 y se descontaron 22', () => {
-    const armado = armarUsosDeDescuento([uso({ monto: '128.00', monto_ajustado: '150.00' })]);
-
-    expect(armado.usos[0]).toMatchObject({
-      totalSinDescuento: '150.00',
-      montoDescontado: '22.00',
-      totalCobrado: '128.00',
-    });
-  });
-
-  it('agrupa por código, ordenado por código, con sus usos y sus sumas; el total es la suma de todos', () => {
-    const armado = armarUsosDeDescuento([
-      uso(),
-      uso({
-        monto: '100.00',
-        descuento_codigo: 'INVIERNO26',
-        descuento_tipo: 'MONTO_FIJO',
-        descuento_valor: '20.00',
-        codigo_tipo: 'MONTO_FIJO',
-        codigo_valor: '20.00',
-      }),
-      uso({ monto: '102.00', fecha: '2026-11-04' }),
+    expect(armado.porPersona.map((p) => [p.ajustadoPor.apellidos, p.cantidad, p.rebajas, p.recargos])).toEqual([
+      ['Alvarez', 1, '0.00', '30.00'],
+      ['Benites', 1, '30.00', '0.00'],
     ]);
-
-    expect(armado.codigos).toEqual([
-      {
-        codigo: 'INVIERNO26',
-        tipo: 'MONTO_FIJO',
-        valor: '20.00',
-        usos: 1,
-        totalSinDescuento: '120.00',
-        montoDescontado: '20.00',
-        totalCobrado: '100.00',
-      },
-      {
-        codigo: 'VERANO26',
-        tipo: 'PORCENTAJE',
-        valor: '15.00',
-        usos: 2,
-        totalSinDescuento: '240.00',
-        montoDescontado: '36.00',
-        totalCobrado: '204.00',
-      },
-    ]);
-    expect(armado.totales).toEqual({
-      usos: 3,
-      totalSinDescuento: '360.00',
-      montoDescontado: '56.00',
-      totalCobrado: '304.00',
-    });
-    expect(armado.usos.map((u) => u.fecha)).toEqual(['2026-11-03', '2026-11-03', '2026-11-04']);
   });
 
-  it('sin usos, todo en cero y sin códigos', () => {
-    expect(armarUsosDeDescuento([])).toEqual({
-      codigos: [],
-      usos: [],
-      totales: { usos: 0, totalSinDescuento: '0.00', montoDescontado: '0.00', totalCobrado: '0.00' },
+  it('dos personas con el mismo nombre no se juntan: la suma es por quién ajustó', () => {
+    const armado = armarAjustesDeMonto([cobro(), cobro({ ajustado_por_id: 's2' }), cobro()]);
+
+    expect(armado.porPersona.map((p) => p.cantidad).sort()).toEqual([1, 2]);
+    expect(armado.porPersona.map((p) => p.montoCobrado).sort()).toEqual(['180.00', '360.00']);
+  });
+
+  it('un ajuste igual al calculado no es rebaja ni recargo, y las sumas salen exactas con Decimal', () => {
+    expect(
+      totalesDeAjustes([
+        { monto: '120.00', monto_calculado: '120.00' },
+        { monto: '1.00', monto_calculado: '2.00' },
+      ]),
+    ).toEqual({ cantidad: 2, montoCalculado: '122.00', rebajas: '1.00', recargos: '0.00', montoCobrado: '121.00' });
+  });
+
+  it('sin cobros, todo en cero', () => {
+    expect(armarAjustesDeMonto([])).toEqual({
+      cobros: [],
+      porPersona: [],
+      totales: { cantidad: 0, montoCalculado: '0.00', rebajas: '0.00', recargos: '0.00', montoCobrado: '0.00' },
     });
   });
 });

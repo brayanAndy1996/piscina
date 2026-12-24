@@ -5,27 +5,27 @@ import {
   respuestaIngresosSchema,
   respuestaPagosEntrenadoresSchema,
   respuestaPagosYapeTransferenciaSchema,
-  respuestaUsoDeDescuentosSchema,
+  respuestaAjustesDeMontoSchema,
   TOPE_DE_FILAS_DE_REPORTE,
   type RespuestaCierresCaja,
   type RespuestaIngresos,
   type RespuestaIngresosDiarios,
   type RespuestaPagosEntrenadores,
   type RespuestaPagosYapeTransferencia,
-  type RespuestaUsoDeDescuentos,
+  type RespuestaAjustesDeMonto,
 } from '@aquagestion/contratos';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import {
   contarCajasPorRango,
+  contarCobrosAjustadosPorRango,
   contarIngresosPorRango,
-  contarUsosDeDescuentoPorRango,
   leerCajasPorRango,
+  leerCobrosAjustadosPorRango,
   leerEgresosAgregadosPorRango,
   leerIngresosAgregadosPorRango,
-  leerIngresosConCodigoPorRango,
   leerIngresosConDetallePorRango,
-  leerUsosDeDescuentoPorRango,
+  leerMontosAjustadosPorRango,
 } from '../caja';
 import { contarPagosPorVerificarPorRango, leerPagosPorVerificarPorRango } from '../pagos';
 import { contarPagos, listarPagos } from '../pagos-entrenadores';
@@ -33,7 +33,7 @@ import {
   type ConsultaCruda,
   type ConsultaResuelta,
   type ConsultaResueltaDeCajas,
-  type ConsultaResueltaDeDescuentos,
+  type ConsultaResueltaDeAjustes,
   type ConsultaResueltaDeIngresos,
   type ConsultaResueltaDePagosEntrenadores,
   type ConsultaResueltaDePagosYape,
@@ -42,11 +42,11 @@ import {
 } from './acceso';
 import { armarCierresDeCaja } from './dominio/cajas';
 import { armarIngresosDiarios } from './dominio/cobros';
-import { armarUsosDeDescuento } from './dominio/descuentos';
+import { armarAjustesDeMonto, totalesDeAjustes } from './dominio/ajustes';
 import { instantesDelRangoEnLima } from './dominio/instantes';
 import { armarPagosEntrenadores } from './dominio/pagos-entrenadores';
 import { armarPagosYape } from './dominio/pagos-yape';
-import { armarDescuentos, armarEgresos, armarIngresos, calcularNeto, losEgresosAplican } from './dominio/ingresos';
+import { armarEgresos, armarIngresos, calcularNeto, losEgresosAplican } from './dominio/ingresos';
 import { type EtiquetasDeFiltros, filtrosParaLaRespuesta, leerEtiquetasDeFiltros } from './etiquetas';
 import { reporteDemasiadoGrande } from './errores';
 import type { SesionVerificada } from '../autenticacion/tipos';
@@ -72,8 +72,8 @@ export type LecturaDeReporte =
       readonly etiquetas: EtiquetasDeFiltros;
     }
   | {
-      readonly reporte: 'DESCUENTOS';
-      readonly respuesta: RespuestaUsoDeDescuentos;
+      readonly reporte: 'AJUSTES_DE_MONTO';
+      readonly respuesta: RespuestaAjustesDeMonto;
       readonly etiquetas: EtiquetasDeFiltros;
     }
   | {
@@ -90,12 +90,12 @@ const NOMBRE_EN_EL_ARCHIVO: Readonly<Record<ReporteDeDinero, string>> = {
   INGRESOS_DIARIOS: 'ingresos-diarios',
   CIERRES_CAJA: 'cierres-caja',
   PAGOS_YAPE_TRANSFERENCIA: 'pagos-yape-transferencia',
-  DESCUENTOS: 'descuentos',
+  AJUSTES_DE_MONTO: 'ajustes-de-monto',
   PAGOS_ENTRENADORES: 'pagos-entrenadores',
 };
 
 /**
- * Los reportes de dinero R1, R2 y R3 (spec 033a) y R8, R9 y R14 (spec 033b). Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base, criterio 14),
+ * Los reportes de dinero R1, R2 y R3 (spec 033a), R8 y R14 (spec 033b) y R9 «Ajustes de monto» (spec 039). Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base, criterio 14),
  * sin `bloquearActorVigente`, sin `FOR UPDATE` y sin auditoría (P5), con el «ahora» de la lectura tomado dentro de la transacción (DT-20). Las cifras salen de la caja
  * (`lecturas-por-rango`) y se arman con `Decimal` en el dominio; cada respuesta se valida con su esquema estricto antes de salir. Antes de traer el detalle se cuentan las
  * filas y, pasadas 5 000, responde 422 (criterio 12). La respuesta del JSON y la de los archivos son la misma lectura.
@@ -145,8 +145,8 @@ export class ReportesService {
         return this.leerCierresDeCaja(academiaId, consulta);
       case 'PAGOS_YAPE_TRANSFERENCIA':
         return this.leerPagosYape(academiaId, consulta);
-      case 'DESCUENTOS':
-        return this.leerDescuentos(academiaId, consulta);
+      case 'AJUSTES_DE_MONTO':
+        return this.leerAjustesDeMonto(academiaId, consulta);
       case 'PAGOS_ENTRENADORES':
         return this.leerPagosEntrenadores(academiaId, consulta);
     }
@@ -167,10 +167,9 @@ export class ReportesService {
           metodo: filtros.metodo,
           concepto: filtros.concepto,
           planId: filtros.planId,
-          codigo: filtros.codigo,
         };
         const agregados = await leerIngresosAgregadosPorRango(tx, lectura);
-        const conCodigo = await leerIngresosConCodigoPorRango(tx, lectura);
+        const ajustados = await leerMontosAjustadosPorRango(tx, lectura);
         const egresosFilas = losEgresosAplican(filtros)
           ? await leerEgresosAgregadosPorRango(tx, {
               desde: consulta.desde,
@@ -193,7 +192,7 @@ export class ReportesService {
           alcance: consulta.alcance,
           filtros: filtrosParaLaRespuesta(filtros, etiquetas),
           ...ingresos,
-          descuentos: armarDescuentos(conCodigo),
+          ajustes: totalesDeAjustes(ajustados),
           egresos,
           neto: egresos === null ? null : calcularNeto(ingresos.ingresos, egresos),
         });
@@ -298,8 +297,8 @@ export class ReportesService {
     );
   }
 
-  /** R9 (criterios 29 y 30): los usos de códigos (ingresos con código y pago confirmado) de las cajas con fecha en el rango. Solo con `TODO`. */
-  private leerDescuentos(academiaId: string, consulta: ConsultaResueltaDeDescuentos): Promise<LecturaDeReporte> {
+  /** R9 (039, criterio 12): los cobros ajustados (con pago confirmado) de las cajas con fecha en el rango. Solo con `TODO`. */
+  private leerAjustesDeMonto(academiaId: string, consulta: ConsultaResueltaDeAjustes): Promise<LecturaDeReporte> {
     return this.baseDatos.conAcademia(
       academiaId,
       async (tx) => {
@@ -309,22 +308,22 @@ export class ReportesService {
           hasta: consulta.hasta,
           rol: consulta.rol,
           usuarioId: consulta.usuarioId,
-          codigo: consulta.filtros.codigo,
+          ajustadoPorId: consulta.filtros.ajustadoPorId,
         };
-        if ((await contarUsosDeDescuentoPorRango(tx, lectura)) > TOPE_DE_FILAS_DE_REPORTE)
+        if ((await contarCobrosAjustadosPorRango(tx, lectura)) > TOPE_DE_FILAS_DE_REPORTE)
           throw reporteDemasiadoGrande();
-        const filas = await leerUsosDeDescuentoPorRango(tx, lectura);
+        const filas = await leerCobrosAjustadosPorRango(tx, lectura);
         const etiquetas = await leerEtiquetasDeFiltros(tx, consulta.filtros);
-        const respuesta = respuestaUsoDeDescuentosSchema.parse({
-          reporte: 'DESCUENTOS',
+        const respuesta = respuestaAjustesDeMontoSchema.parse({
+          reporte: 'AJUSTES_DE_MONTO',
           desde: consulta.desde,
           hasta: consulta.hasta,
           generadoEn: ahora.toISOString(),
           alcance: consulta.alcance,
           filtros: filtrosParaLaRespuesta(consulta.filtros, etiquetas),
-          ...armarUsosDeDescuento(filas),
+          ...armarAjustesDeMonto(filas),
         });
-        return { reporte: 'DESCUENTOS' as const, respuesta, etiquetas };
+        return { reporte: 'AJUSTES_DE_MONTO' as const, respuesta, etiquetas };
       },
       OPCIONES_DE_LECTURA,
     );

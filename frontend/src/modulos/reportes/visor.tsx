@@ -9,6 +9,7 @@ import { CAMPOS_POR_REPORTE, type CamposDeFiltros, textoDeLaConsulta } from './c
 import { mesesEnPalabras, rangoEnPalabras } from './formato';
 import { useDescargarReporte, useReporte } from './hooks';
 import { mensajeDeDescarga, mensajeDelReporte } from './mensajes';
+import { ResultadoAjustesDeMonto } from './ResultadoAjustesDeMonto';
 import { ResultadoAsistenciaAlumno } from './ResultadoAsistenciaAlumno';
 import { ResultadoAsistenciaGeneral } from './ResultadoAsistenciaGeneral';
 import { ResultadoCierres } from './ResultadoCierres';
@@ -21,7 +22,6 @@ import { ResultadoMensualidades } from './ResultadoMensualidades';
 import { ResultadoOcupacionDeAforo } from './ResultadoOcupacionDeAforo';
 import { ResultadoPagosAEntrenadores } from './ResultadoPagosAEntrenadores';
 import { ResultadoPagosYapeTransferencia } from './ResultadoPagosYapeTransferencia';
-import { ResultadoUsoDeDescuentos } from './ResultadoUsoDeDescuentos';
 
 /**
  * Lo que comparten la pantalla «Reportes» (033 y 034) y «Asistencia de mis clases» del entrenador (034, criterio 38): el reporte que se está viendo, su
@@ -182,8 +182,8 @@ function CuerpoDelReporte({
       return <ResultadoCierres key={datos.generadoEn} datos={datos} />;
     case 'PAGOS_YAPE_TRANSFERENCIA':
       return <ResultadoPagosYapeTransferencia key={datos.generadoEn} datos={datos} />;
-    case 'DESCUENTOS':
-      return <ResultadoUsoDeDescuentos key={datos.generadoEn} datos={datos} />;
+    case 'AJUSTES_DE_MONTO':
+      return <ResultadoAjustesDeMonto key={datos.generadoEn} datos={datos} />;
     case 'PAGOS_ENTRENADORES':
       return <ResultadoPagosAEntrenadores key={datos.generadoEn} datos={datos} />;
     case 'ASISTENCIA_GENERAL':

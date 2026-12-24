@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   consultaCierresCajaSchema,
-  consultaDescuentosSchema,
+  consultaAjustesDeMontoSchema,
   consultaIngresosDiariosSchema,
   consultaIngresosSchema,
   consultaOpcionesSchema,
@@ -18,7 +18,7 @@ import {
   respuestaOpcionesDeReportesSchema,
   respuestaPagosEntrenadoresSchema,
   respuestaPagosYapeTransferenciaSchema,
-  respuestaUsoDeDescuentosSchema,
+  respuestaAjustesDeMontoSchema,
   sumarMesesAUnaFecha,
   TOPE_DE_FILAS_DE_REPORTE,
   ultimoDiaDelPeriodo,
@@ -98,7 +98,7 @@ describe('el rango de un reporte (criterio 10)', () => {
 describe('la consulta de R1 (criterios 4, 10 y 22)', () => {
   const valida = (consulta: Record<string, unknown>) => consultaIngresosSchema.safeParse(consulta);
 
-  it('acepta una consulta vacía y todos los filtros a la vez, y normaliza el código', () => {
+  it('acepta una consulta vacía y todos los filtros a la vez', () => {
     expect(valida({}).success).toBe(true);
     const completa = valida({
       desde: '2026-11-01',
@@ -107,10 +107,8 @@ describe('la consulta de R1 (criterios 4, 10 y 22)', () => {
       concepto: 'MENSUALIDAD',
       planId: '5c1e4a3b-0a65-4d7e-9f0c-2b8f6b6f1a11',
       personaId: '5c1e4a3b-0a65-4d7e-9f0c-2b8f6b6f1a12',
-      codigo: ' verano26 ',
     });
     expect(completa.success).toBe(true);
-    expect(completa.data?.codigo).toBe('VERANO26');
   });
 
   it('rechaza un parámetro de más (también academiaId), repetido o con forma inválida, con su campo', () => {
@@ -138,12 +136,8 @@ describe('la consulta de R1 (criterios 4, 10 y 22)', () => {
     expect(valida({ desde: '2025-11-01', hasta: '2026-10-31' }).success).toBe(true);
   });
 
-  it('el código solo admite A-Z y 0-9, de 4 a 20; un código con símbolos o corto es un error en codigo', () => {
-    for (const codigo of ['ab', 'ABC$%', 'A'.repeat(21), 'ñandu26', '']) {
-      expect(campos(valida({ codigo })), codigo).toEqual(['codigo']);
-    }
-    expect(valida({ codigo: 'verano-26' }).data?.codigo).toBe('VERANO26');
-    expect(valida({ codigo: ['VERANO26', 'VERANO26'] }).success).toBe(false);
+  it('el filtro por código ya no existe (039, criterio 13)', () => {
+    expect(valida({ codigo: 'VERANO26' }).success).toBe(false);
   });
 });
 
@@ -178,7 +172,7 @@ describe('las consultas de R2, R3 y las opciones', () => {
   });
 
   it('la respuesta de las opciones es estricta y sin DNI', () => {
-    const base = { reportes: ['INGRESOS'], personas: [], planes: [], entrenadores: [], codigos: [] };
+    const base = { reportes: ['INGRESOS'], personas: [], planes: [], entrenadores: [], ajustadores: [] };
     expect(respuestaOpcionesDeReportesSchema.safeParse(base).success).toBe(true);
     expect(
       respuestaOpcionesDeReportesSchema.safeParse({
@@ -214,7 +208,7 @@ describe('las consultas de R8, R9 y R14 (033b: criterios 4, 10, 22 y 27 a 31)', 
   });
 
   it('R8 y R9 comprueban el tope de 12 meses y el orden de las fechas en desde, como R1', () => {
-    for (const esquema of [consultaPagosYapeTransferenciaSchema, consultaDescuentosSchema]) {
+    for (const esquema of [consultaPagosYapeTransferenciaSchema, consultaAjustesDeMontoSchema]) {
       expect(esquema.safeParse({ desde: '2026-01-01', hasta: '2026-12-31' }).success).toBe(true);
       expect(campos(esquema.safeParse({ desde: '2026-01-01', hasta: '2027-01-01' }))).toEqual(['desde']);
       expect(campos(esquema.safeParse({ desde: '2026-11-11', hasta: '2026-11-01' }))).toEqual(['desde']);
@@ -222,13 +216,12 @@ describe('las consultas de R8, R9 y R14 (033b: criterios 4, 10, 22 y 27 a 31)', 
     }
   });
 
-  it('R9 normaliza el código como la 015 (mayúsculas, sin espacios) y rechaza uno de largo o caracteres inválidos', () => {
-    expect(consultaDescuentosSchema.parse({ codigo: ' verano26 ' })).toEqual({ codigo: 'VERANO26' });
-    for (const codigo of ['ab', 'ABC$%', 'A'.repeat(21), '']) {
-      expect(campos(consultaDescuentosSchema.safeParse({ codigo })), codigo).toEqual(['codigo']);
-    }
-    expect(consultaDescuentosSchema.safeParse({ codigo: ['VERANO26', 'INVIERNO26'] }).success).toBe(false);
-    expect(consultaDescuentosSchema.safeParse({ estado: 'RECHAZADO' }).success).toBe(false);
+  it('R9 recibe quién ajustó como UUID y ya no el código (039, criterio 12)', () => {
+    expect(consultaAjustesDeMontoSchema.safeParse({ ajustadoPorId: UUID }).success).toBe(true);
+    expect(campos(consultaAjustesDeMontoSchema.safeParse({ ajustadoPorId: 'no-es-uuid' }))).toEqual(['ajustadoPorId']);
+    expect(consultaAjustesDeMontoSchema.safeParse({ ajustadoPorId: [UUID, UUID] }).success).toBe(false);
+    expect(consultaAjustesDeMontoSchema.safeParse({ codigo: 'VERANO26' }).success).toBe(false);
+    expect(consultaAjustesDeMontoSchema.safeParse({ estado: 'RECHAZADO' }).success).toBe(false);
   });
 
   it('R14 recibe meses AAAA-MM: hasta 12 contando los dos, sin días y con el entrenador como UUID', () => {
@@ -286,43 +279,43 @@ describe('las consultas de R8, R9 y R14 (033b: criterios 4, 10, 22 y 27 a 31)', 
     );
   });
 
-  it('la respuesta de R9 trae una fila por código y los totales con montos en texto', () => {
+  it('la respuesta de R9 trae los cobros ajustados, la suma por persona y los totales con montos en texto', () => {
+    const totales = {
+      cantidad: 1,
+      montoCalculado: '210.00',
+      rebajas: '30.00',
+      recargos: '0.00',
+      montoCobrado: '180.00',
+    };
+    const quien = { nombres: 'Sara', apellidos: 'Secretaria' };
     const base = {
-      reporte: 'DESCUENTOS',
+      reporte: 'AJUSTES_DE_MONTO',
       ...CABECERA,
       alcance: 'TODO',
-      filtros: { codigo: 'VERANO26' },
-      codigos: [
-        {
-          codigo: 'VERANO26',
-          tipo: 'PORCENTAJE',
-          valor: '15.00',
-          usos: 1,
-          totalSinDescuento: '120.00',
-          montoDescontado: '18.00',
-          totalCobrado: '102.00',
-        },
-      ],
-      usos: [
+      filtros: { ajustadoPorId: UUID },
+      cobros: [
         {
           fecha: '2026-11-03',
-          codigo: 'VERANO26',
           alumno: { nombres: 'Cajera', apellidos: 'Del cobro' },
           plan: 'Intermedio',
           mes: '2026-11',
+          concepto: 'MENSUALIDAD',
           metodo: 'EFECTIVO',
-          totalSinDescuento: '120.00',
-          montoDescontado: '18.00',
-          totalCobrado: '102.00',
+          montoCalculado: '210.00',
+          montoCobrado: '180.00',
+          diferencia: '-30.00',
+          motivo: 'Rebaja por hermanos',
+          ajustadoPor: quien,
         },
       ],
-      totales: { usos: 1, totalSinDescuento: '120.00', montoDescontado: '18.00', totalCobrado: '102.00' },
+      porPersona: [{ ajustadoPor: quien, ...totales }],
+      totales,
     };
-    expect(respuestaUsoDeDescuentosSchema.safeParse(base).success).toBe(true);
-    expect(respuestaUsoDeDescuentosSchema.safeParse({ ...base, totales: { ...base.totales, usos: '1' } }).success).toBe(
+    expect(respuestaAjustesDeMontoSchema.safeParse(base).success).toBe(true);
+    expect(respuestaAjustesDeMontoSchema.safeParse({ ...base, totales: { ...totales, cantidad: '1' } }).success).toBe(
       false,
     );
-    expect(respuestaUsoDeDescuentosSchema.safeParse({ ...base, reporte: 'INGRESOS' }).success).toBe(false);
+    expect(respuestaAjustesDeMontoSchema.safeParse({ ...base, reporte: 'INGRESOS' }).success).toBe(false);
   });
 
   it('la respuesta de R14 lleva los meses como rango y los totales como montos', () => {

@@ -1,13 +1,13 @@
 import type {
   RespuestaPagosEntrenadores,
   RespuestaPagosYapeTransferencia,
-  RespuestaUsoDeDescuentos,
+  RespuestaAjustesDeMonto,
 } from '@aquagestion/contratos';
 import { describe, expect, it } from 'vitest';
 import {
   documentoDePagosAEntrenadores,
   documentoDePagosYapeTransferencia,
-  documentoDeUsoDeDescuentos,
+  documentoDeAjustesDeMonto,
 } from './documentos';
 
 // Spec 033b, criterios 13, 33 y 34 (prueba obligatoria no protegida): las funciones de documento de R8, R9 y R14, puras. Sin ids internos, con los textos en palabras y las hojas del criterio 34.
@@ -135,81 +135,75 @@ describe('el documento de R8', () => {
   });
 });
 
-const descuentos = (cambios: Partial<RespuestaUsoDeDescuentos> = {}): RespuestaUsoDeDescuentos => ({
-  reporte: 'DESCUENTOS',
+const TOTALES = {
+  cantidad: 1,
+  montoCalculado: '210.00',
+  rebajas: '30.00',
+  recargos: '0.00',
+  montoCobrado: '180.00',
+};
+const SECRETARIA = { nombres: 'Lucia', apellidos: 'Benites' };
+
+const ajustes = (cambios: Partial<RespuestaAjustesDeMonto> = {}): RespuestaAjustesDeMonto => ({
+  reporte: 'AJUSTES_DE_MONTO',
   ...CABECERA,
   alcance: 'TODO',
   filtros: null,
-  codigos: [
-    {
-      codigo: 'INVIERNO26',
-      tipo: 'MONTO_FIJO',
-      valor: '20.00',
-      usos: 1,
-      totalSinDescuento: '120.00',
-      montoDescontado: '20.00',
-      totalCobrado: '100.00',
-    },
-    {
-      codigo: 'VERANO26',
-      tipo: 'PORCENTAJE',
-      valor: '15.00',
-      usos: 1,
-      totalSinDescuento: '120.00',
-      montoDescontado: '18.00',
-      totalCobrado: '102.00',
-    },
-  ],
-  usos: [
+  cobros: [
     {
       fecha: '2026-11-03',
-      codigo: 'VERANO26',
       alumno: { nombres: 'Cajera', apellidos: 'Del cobro' },
       plan: 'Intermedio',
       mes: '2026-11',
+      concepto: 'MENSUALIDAD',
       metodo: 'EFECTIVO',
-      totalSinDescuento: '120.00',
-      montoDescontado: '18.00',
-      totalCobrado: '102.00',
+      montoCalculado: '210.00',
+      montoCobrado: '180.00',
+      diferencia: '-30.00',
+      motivo: '=HYPERLINK("http://x","y")',
+      ajustadoPor: SECRETARIA,
     },
   ],
-  totales: { usos: 2, totalSinDescuento: '240.00', montoDescontado: '38.00', totalCobrado: '202.00' },
+  porPersona: [{ ajustadoPor: SECRETARIA, ...TOTALES }],
+  totales: TOTALES,
   ...cambios,
 });
 
 describe('el documento de R9', () => {
-  it('tiene las hojas «Códigos» y «Usos» con la fila «Total», el tipo en palabras y el valor del código como texto (no como un monto de la hoja)', () => {
-    const documento = documentoDeUsoDeDescuentos(descuentos(), CONTEXTO);
+  it('tiene las hojas «Por persona» y «Ajustes» con la fila «Total», el concepto y el método en palabras y el motivo tal cual', () => {
+    const documento = documentoDeAjustesDeMonto(ajustes(), CONTEXTO);
 
-    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Códigos', 'Usos']);
-    const codigos = documento.hojas[0]?.tablas[0];
-    expect(codigos?.filas[0]).toEqual(['INVIERNO26', 'Monto fijo', 'S/ 20.00 fijo', 1, '120.00', '20.00', '100.00']);
-    expect(codigos?.filas[1]).toEqual(['VERANO26', 'Porcentaje', '15 %', 1, '120.00', '18.00', '102.00']);
-    expect(codigos?.total).toEqual(['Total', null, null, 2, '240.00', '38.00', '202.00']);
+    expect(documento.titulo).toBe('Ajustes de monto');
+    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Por persona', 'Ajustes']);
+    const porPersona = documento.hojas[0]?.tablas[0];
+    expect(porPersona?.filas).toEqual([['Lucia Benites', 1, '210.00', '30.00', '0.00', '180.00']]);
+    expect(porPersona?.total).toEqual(['Total', 1, '210.00', '30.00', '0.00', '180.00']);
     expect(documento.hojas[1]?.tablas[0]?.filas[0]).toEqual([
       '2026-11-03',
-      'VERANO26',
       'Cajera',
       'Del cobro',
       'Intermedio',
       '2026-11',
+      'Mensualidad',
       'Efectivo',
-      '120.00',
-      '18.00',
-      '102.00',
+      '210.00',
+      '180.00',
+      '-30.00',
+      '=HYPERLINK("http://x","y")',
+      'Lucia Benites',
     ]);
     expect(JSON.stringify(documento)).not.toMatch(UUID);
   });
 
-  it('sin usos, las dos hojas dicen «Sin datos en el periodo» y no traen fila de total', () => {
-    const documento = documentoDeUsoDeDescuentos(
-      descuentos({
-        codigos: [],
-        usos: [],
-        totales: { usos: 0, totalSinDescuento: '0.00', montoDescontado: '0.00', totalCobrado: '0.00' },
-      }),
-      CONTEXTO,
-    );
+  it('sin cobros, las dos hojas dicen «Sin datos en el periodo» y no traen fila de total', () => {
+    const cero = {
+      cantidad: 0,
+      montoCalculado: '0.00',
+      rebajas: '0.00',
+      recargos: '0.00',
+      montoCobrado: '0.00',
+    };
+    const documento = documentoDeAjustesDeMonto(ajustes({ cobros: [], porPersona: [], totales: cero }), CONTEXTO);
 
     for (const hoja of documento.hojas) {
       expect(hoja.tablas[0]?.filas).toEqual([]);
@@ -218,15 +212,15 @@ describe('el documento de R9', () => {
     }
   });
 
-  it('el código del filtro va en palabras; uno que no existe en la academia dice «No se encontró»', () => {
-    const encontrado = documentoDeUsoDeDescuentos(descuentos({ filtros: { codigo: 'VERANO26' } }), {
+  it('quien ajustó, del filtro, va en palabras; alguien que no existe en la academia dice «No se encontró»', () => {
+    const encontrado = documentoDeAjustesDeMonto(ajustes(), {
       ...CONTEXTO,
-      etiquetas: { codigo: 'VERANO26' },
+      etiquetas: { ajustador: 'Lucia Benites' },
     });
-    const sinCoincidencia = documentoDeUsoDeDescuentos(descuentos(), { ...CONTEXTO, etiquetas: { codigo: null } });
+    const sinCoincidencia = documentoDeAjustesDeMonto(ajustes(), { ...CONTEXTO, etiquetas: { ajustador: null } });
 
-    expect(encontrado.filtros).toEqual([{ etiqueta: 'Código', valor: 'VERANO26' }]);
-    expect(sinCoincidencia.filtros).toEqual([{ etiqueta: 'Código', valor: 'No se encontró' }]);
+    expect(encontrado.filtros).toEqual([{ etiqueta: 'Ajustado por', valor: 'Lucia Benites' }]);
+    expect(sinCoincidencia.filtros).toEqual([{ etiqueta: 'Ajustado por', valor: 'No se encontró' }]);
   });
 });
 

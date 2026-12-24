@@ -17,7 +17,6 @@ import {
   Layers,
   ListChecks,
   Medal,
-  Percent,
   Receipt,
   ScanLine,
   Search,
@@ -252,13 +251,6 @@ export const OPCIONES: readonly Opcion[] = [
     etiquetaCorta: 'Planes',
     icono: Layers,
     ruta: () => '/panel/planes',
-  },
-  {
-    permiso: 'CREAR_CODIGOS_DESCUENTO',
-    texto: 'Códigos de descuento',
-    etiquetaCorta: 'Códigos',
-    icono: Percent,
-    ruta: () => '/panel/descuentos',
   },
   {
     permiso: 'CONFIGURAR_PLANES_HORARIOS_AFORO',

@@ -1,9 +1,11 @@
 import {
+  ajustarMontoSchema,
   type CotizarRenovacion,
   datosRenovacionComprobanteSchema,
   type DiaYHora,
   type OfertaRenovacion,
   type PlanPublico,
+  puede,
   renovarEnEfectivoSchema,
   type RespuestaRenovacion,
 } from '@aquagestion/contratos';
@@ -20,13 +22,10 @@ import {
   IconoResultado,
   Modal,
 } from '../../componentes/ui';
-import { formatearSoles } from '../../lib/dinero';
+import { formatearSoles, normalizarMonto } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes, hoyEnLima } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
-import { CampoCodigoDescuento } from '../descuentos/CampoCodigoDescuento';
-import { mensajeDeDescuento } from '../descuentos/formato';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
@@ -46,7 +45,9 @@ import { SelectorDeHorario } from '../horario/SelectorDeHorario';
 import { useCajaDeHoyAbierta } from '../pagos/hooks';
 import { BotonQrDeRecepcion } from '../qr-yape/BotonQrDeRecepcion';
 import { useQrDeRecepcion } from '../qr-yape/hooks';
+import { useUsuario } from '../sesion/contexto';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
+import { AjusteDeMonto, type ErroresDeAjuste, ResumenDelAjuste } from './AjusteDeMonto';
 import { textoDeClase } from './campos';
 import {
   useCotizacionDeRenovacion,
@@ -91,7 +92,7 @@ const NOMBRE_COMPROBANTE = {
  * «Renovar» la mensualidad de un alumno (HU-12, D-03, D-04, D-06; criterio 20 de 010; 038b, criterios 27 y 42). Se elige el mes (los que la API permite
  * ahora), el plan, los días y la hora (con los cupos y la marca «Su horario» en las que el alumno ya tenía), y se cobra: en efectivo (necesita la caja de hoy
  * abierta) o con el comprobante de Yape o transferencia, que queda en la bandeja de verificación. El monto sale de la cotización de la API:
- * la web no calcula nada. La `claveIdempotencia` se genera al abrir el diálogo y no cambia entre intentos; mientras el envío va en camino
+ * la web no calcula nada. Quien tiene `AJUSTAR_MONTO_COBRO` puede cambiar el monto con un motivo (039, criterio 10). La `claveIdempotencia` se genera al abrir el diálogo y no cambia entre intentos; mientras el envío va en camino
  * no se manda otro, así que un doble clic o un reintento no cobra dos veces.
  */
 export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }: Propiedades) {
@@ -199,9 +200,12 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const [cambioDeMonto, setCambioDeMonto] = useState<{ firma: string; total: string } | null>(null);
   const [numeroOperacion, setNumeroOperacion] = useState('');
   const [montoEscrito, setMontoEscrito] = useState<string | null>(null);
-  // El código de descuento que escribió quien cobra (015, criterio 35). `descuento` sale de la cotización con ese código: lo decide la API.
-  const [codigoPedido, setCodigoPedido] = useState<string | null>(null);
-  const [errorDeCodigoAlEnviar, setErrorDeCodigoAlEnviar] = useState<string | null>(null);
+  // «Cambiar el monto» (039, criterio 10). Se conserva entre intentos: con la misma clave, los datos de un reintento deben ser los mismos.
+  const [ajustando, setAjustando] = useState(false);
+  const [montoAjustado, setMontoAjustado] = useState('');
+  const [motivoAjuste, setMotivoAjuste] = useState('');
+  const [erroresAjuste, setErroresAjuste] = useState<ErroresDeAjuste>({});
+  const puedeAjustar = puede(useUsuario().rol, 'AJUSTAR_MONTO_COBRO');
   const [fechaOperacion, setFechaOperacion] = useState(hoyEnLima());
   const [errores, setErrores] = useState<Partial<Record<CampoComprobante, string>>>({});
   const [faltaImagen, setFaltaImagen] = useState(false);
@@ -222,28 +226,19 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const completa = horario !== null;
   const seleccion: CotizarRenovacion | null = horario ? { mes: oferta.mes, planId, horario } : null;
   const cotizacion = useCotizacionDeRenovacion(alumnoId, seleccion);
-  const conCodigo = useCotizacionDeRenovacion(
-    alumnoId,
-    seleccion && codigoPedido ? { ...seleccion, codigoDescuento: codigoPedido } : null,
-  );
-  useAlPerderSesion(cotizacion.error, conCodigo.error, consultaCaja.error, efectivo.error, comprobante.error);
-  const descuento = conCodigo.data?.descuento ?? null;
-  const verificandoElCodigo = codigoPedido !== null && conCodigo.isFetching;
-  const errorDelCodigo =
-    errorDeCodigoAlEnviar ??
-    (conCodigo.isError && !esErrorDeApi(conCodigo.error, 401)
-      ? (mensajeDeDescuento(conCodigo.error) ?? mensajeGeneral(conCodigo.error))
-      : null);
-  // Lo que se manda al registrar: el código solo si la API lo aceptó en la cotización (su texto normalizado).
-  const seleccionDeEnvio = seleccion && descuento ? { ...seleccion, codigoDescuento: descuento.codigo } : seleccion;
-  const firma = seleccion
-    ? `${seleccion.planId}|${seleccion.horario.map(claveDeHorario).sort().join(',')}|${descuento?.codigo ?? ''}`
-    : '';
+  useAlPerderSesion(cotizacion.error, consultaCaja.error, efectivo.error, comprobante.error);
+  const firma = seleccion ? `${seleccion.planId}|${seleccion.horario.map(claveDeHorario).sort().join(',')}` : '';
 
+  // El precio calculado: el de la cotización o el nuevo que trajo un `MONTO_CAMBIO`.
+  const calculado =
+    cambioDeMonto && cambioDeMonto.firma === firma ? cambioDeMonto.total : (cotizacion.data?.cotizacion.monto ?? null);
+  const montoDelAjuste =
+    ajustando && ajustarMontoSchema.shape.montoAjustado.safeParse(montoAjustado.trim()).success
+      ? montoAjustado.trim()
+      : null;
+  // Sin el precio calculado no hay total ni se puede cobrar, tampoco con el monto cambiado.
   const total =
-    cambioDeMonto && cambioDeMonto.firma === firma
-      ? cambioDeMonto.total
-      : (descuento?.total ?? cotizacion.data?.cotizacion.monto ?? null);
+    calculado !== null && montoDelAjuste !== null ? (normalizarMonto(montoDelAjuste) ?? montoDelAjuste) : calculado;
   const monto = montoEscrito ?? total ?? '';
   const pendiente = mutacion.isPending;
   const sinSalida = mutacion.isError && esRenovacionSinSalida(mutacion.error);
@@ -262,7 +257,6 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
       erroresPorCampo(mutacion.error).length > 0);
   const errorGeneral =
     mutacion.isError &&
-    mensajeDeDescuento(mutacion.error) === null &&
     !avisoDeMonto &&
     !errorDeCaja &&
     !enSuCampo &&
@@ -274,18 +268,33 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
     comprobante.reset();
     setErrores({});
     setCambioDeMonto(null);
-    setErrorDeCodigoAlEnviar(null);
   };
 
-  const aplicarCodigo = (texto: string) => {
+  /** Cambia el monto ajustado o el motivo: el total vuelve a seguirlo y lo dicho por el envío anterior deja de valer. */
+  const cambiarElAjuste = (cambio: { ajustando?: boolean; monto?: string; motivo?: string }) => {
     limpiarResultado();
-    if (texto === codigoPedido) void conCodigo.refetch();
-    else setCodigoPedido(texto);
+    setErroresAjuste({});
+    if (cambio.ajustando !== undefined) setAjustando(cambio.ajustando);
+    if (cambio.monto !== undefined) setMontoAjustado(cambio.monto);
+    if (cambio.motivo !== undefined) setMotivoAjuste(cambio.motivo);
+    if (cambio.ajustando !== undefined || cambio.monto !== undefined) setMontoEscrito(null);
   };
 
-  const quitarCodigo = () => {
-    limpiarResultado();
-    setCodigoPedido(null);
+  /** El ajuste que viaja en el envío: `undefined` sin cambio de monto, y `null` (con los errores a la vista) si lo escrito no vale. */
+  const ajusteDeEnvio = () => {
+    if (!ajustando) return undefined;
+    const datos = ajustarMontoSchema.safeParse({ montoAjustado: montoAjustado.trim(), motivo: motivoAjuste });
+    if (datos.success) {
+      setErroresAjuste({});
+      return datos.data;
+    }
+    const problemas: ErroresDeAjuste = {};
+    for (const problema of datos.error.issues) {
+      const campo = problema.path[0];
+      if (campo === 'montoAjustado' || campo === 'motivo') problemas[campo] ??= problema.message;
+    }
+    setErroresAjuste(problemas);
+    return null;
   };
 
   const elegirPlan = (id: string) => {
@@ -303,16 +312,11 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   };
 
   const alFallar = (error: unknown) => {
-    // El código dejó de aplicar al registrar (venció, se agotó…): se quita y se avisa junto al campo; el total vuelve al de la cotización sin código.
-    const motivoDelCodigo = mensajeDeDescuento(error);
-    if (motivoDelCodigo) {
-      setCodigoPedido(null);
-      setErrorDeCodigoAlEnviar(`${motivoDelCodigo} Quitamos el código: revisa el total antes de cobrar.`);
-    }
     // El total que se ve pasa a ser el nuevo: el próximo envío lleva lo que la persona acaba de leer.
     const nuevo = totalDeLaRenovacion(error);
     if (nuevo) {
-      setCambioDeMonto({ firma, total: nuevo });
+      // Con el monto cambiado, ese total es el del ajuste y no el precio: no se guarda como precio calculado.
+      if (montoDelAjuste === null) setCambioDeMonto({ firma, total: nuevo });
       setMontoEscrito(null);
       if (metodo !== 'EFECTIVO') setErrores({ monto: mensajeDeRenovacion(error) });
     }
@@ -325,9 +329,13 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
     const delServidor: Partial<Record<CampoComprobante, string>> = {};
     if (esErrorDeApi(error, 409, 'NUMERO_OPERACION_YA_USADO')) delServidor.numeroOperacion = mensajeDeRenovacion(error);
     if (esErrorDeApi(error, 409, 'FECHA_OPERACION_NO_VALIDA')) delServidor.fechaOperacion = mensajeDeRenovacion(error);
+    const delAjuste: ErroresDeAjuste = {};
     for (const { campo, mensaje } of erroresPorCampo(error)) {
       if (campo === 'numeroOperacion' || campo === 'monto' || campo === 'fechaOperacion') delServidor[campo] = mensaje;
+      if (campo === 'ajuste.montoAjustado') delAjuste.montoAjustado = mensaje;
+      if (campo === 'ajuste.motivo') delAjuste.motivo = mensaje;
     }
+    if (Object.keys(delAjuste).length > 0) setErroresAjuste(delAjuste);
     if (Object.keys(delServidor).length > 0) setErrores((anteriores) => ({ ...anteriores, ...delServidor }));
   };
 
@@ -338,11 +346,14 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
 
   const cobrarEnEfectivo = () => {
     // Dos clics en el mismo paso, antes de que el botón se pinte desactivado: el segundo no envía nada.
-    if (enCurso.current || pendiente || !abierta || !seleccionDeEnvio || total === null || verificandoElCodigo) return;
+    if (enCurso.current || pendiente || !abierta || !seleccion || total === null) return;
+    const ajuste = ajusteDeEnvio();
+    if (ajuste === null) return;
     const datos = renovarEnEfectivoSchema.safeParse({
       claveIdempotencia: clave,
-      ...seleccionDeEnvio,
+      ...seleccion,
       montoMostrado: total,
+      ...(ajuste ? { ajuste } : {}),
     });
     if (!datos.success) return;
     enCurso.current = true;
@@ -360,7 +371,8 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   };
 
   const enviarComprobante = () => {
-    if (enCurso.current || pendiente || !seleccionDeEnvio || verificandoElCodigo) return;
+    if (enCurso.current || pendiente || !seleccion) return;
+    const ajuste = ajusteDeEnvio();
     const archivo = elegida.foto?.archivo;
     setFaltaImagen(!archivo);
     const problemas: Partial<Record<CampoComprobante, string>> = {};
@@ -371,7 +383,8 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
     }
     const datos = datosRenovacionComprobanteSchema.safeParse({
       claveIdempotencia: clave,
-      ...seleccionDeEnvio,
+      ...seleccion,
+      ...(ajuste ? { ajuste } : {}),
       metodo,
       numeroOperacion,
       monto: monto.trim(),
@@ -386,7 +399,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
       }
     }
     setErrores(problemas);
-    if (!archivo || !datos.success || Object.keys(problemas).length > 0) return;
+    if (ajuste === null || !archivo || !datos.success || Object.keys(problemas).length > 0) return;
     enCurso.current = true;
     alEnviando(true);
     comprobante.mutate(
@@ -466,17 +479,6 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
           />
         ) : null}
 
-        {completa && cotizacion.data ? (
-          <CampoCodigoDescuento
-            aplicado={descuento?.codigo ?? null}
-            ocupado={verificandoElCodigo || pendiente}
-            error={errorDelCodigo}
-            alAplicar={aplicarCodigo}
-            alQuitar={quitarCodigo}
-            titulo="Código de descuento (opcional)"
-          />
-        ) : null}
-
         {completa ? (
           <section aria-label="Cotización" className="hundido p-4 text-center">
             {cotizacion.data ? (
@@ -490,15 +492,8 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                   {formatearFechaCalendario(cotizacion.data.cotizacion.fechaInicio)} al{' '}
                   {formatearFechaCalendario(cotizacion.data.cotizacion.fechaFin)}. El precio ya incluye IGV.
                 </span>
-                {cotizacion.data.cotizacion.esProporcional ? (
-                  <span className="mt-1 block text-sm tabular-nums text-noche">
-                    Monto proporcional: {cotizacion.data.cotizacion.clasesTotales} de{' '}
-                    {cotizacion.data.cotizacion.clasesPorMes} clases del mes (precio del plan{' '}
-                    {formatearSoles(cotizacion.data.cotizacion.precioPlan)}).
-                  </span>
-                ) : null}
-                {descuento && total === descuento.total ? (
-                  <LineasDeDescuento descuento={descuento} className="mx-auto mt-2 max-w-xs text-left" />
+                {montoDelAjuste !== null && total !== null && calculado !== null ? (
+                  <ResumenDelAjuste precio={calculado} total={total} />
                 ) : null}
               </>
             ) : cotizacion.isError ? (
@@ -513,6 +508,19 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
               </span>
             )}
           </section>
+        ) : null}
+
+        {completa && cotizacion.data && puedeAjustar ? (
+          <AjusteDeMonto
+            abierto={ajustando}
+            montoAjustado={montoAjustado}
+            motivo={motivoAjuste}
+            errores={erroresAjuste}
+            alAbrir={() => cambiarElAjuste({ ajustando: true })}
+            alQuitar={() => cambiarElAjuste({ ajustando: false, monto: '', motivo: '' })}
+            alCambiarMonto={(valor) => cambiarElAjuste({ monto: valor })}
+            alCambiarMotivo={(valor) => cambiarElAjuste({ motivo: valor })}
+          />
         ) : null}
 
         {completa && total !== null ? (
@@ -653,7 +661,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
         {metodo === 'EFECTIVO' ? (
           <button
             type="submit"
-            disabled={pendiente || sinSalida || !completa || total === null || !abierta || verificandoElCodigo}
+            disabled={pendiente || sinSalida || !completa || total === null || !abierta}
             className={ESTILO_BOTON.primario}
           >
             {pendiente ? 'Cobrando…' : total !== null && completa ? `Cobrar ${formatearSoles(total)}` : 'Cobrar'}
@@ -661,7 +669,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
         ) : (
           <button
             type="submit"
-            disabled={pendiente || sinSalida || !completa || total === null || verificandoElCodigo}
+            disabled={pendiente || sinSalida || !completa || total === null}
             className={ESTILO_BOTON.primario}
           >
             {pendiente ? 'Enviando…' : 'Enviar a verificación'}
@@ -698,7 +706,6 @@ function ResultadoDeRenovacion({
         {repetida ? (
           <Aviso>Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.</Aviso>
         ) : null}
-        {renovacion.descuento ? <LineasDeDescuento descuento={renovacion.descuento} className="tarjeta p-3" /> : null}
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="font-medium text-pizarra">Mes</dt>
           <dd className="tabular-nums text-noche">{formatearMes(renovacion.mes)}</dd>

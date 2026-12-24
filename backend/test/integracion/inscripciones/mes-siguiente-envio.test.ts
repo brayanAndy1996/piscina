@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo y todas las clases del plan; la cotización pierde `esProporcional` y la matrícula, `es_proporcional` y `clases_por_mes_plan`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -39,7 +40,7 @@ import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { contarAuditoria, leerUsuarios } from '../../utilidades/usuarios';
 
 // Criterio 4 (crítico, HU-01, HU-02, RN-28, D-05, DR-10, DR-12 de 005): `POST /api/a/{nombreCorto}/inscripcion` con `inscripcion.mes` igual a M+1 y la ventana abierta hace lo del criterio 16 de 005 con la matrícula de M+1: `anio` y `mes` de M+1, `fecha_inicio`
-// el día 1, `fecha_fin` el último día, `clases_totales`, `es_proporcional`, `precio_plan`, `clases_por_mes_plan` y `monto_calculado` de la cotización del mes siguiente, y `reserva_vence_en` igual a la reserva sin pago de M+1 (el menor entre «ahora» más 24 horas
+// el día 1, `fecha_fin` el último día, `clases_totales`, `precio_plan` y `monto_calculado` de la cotización del mes siguiente, y `reserva_vence_en` igual a la reserva sin pago de M+1 (el menor entre «ahora» más 24 horas
 // y el fin del mes de la matrícula: para M+1 son siempre las 24 horas, también cuando cruzan el día 1). 201 con la `cotizacion` de M+1 y ese `reservaVenceEn`; la auditoría `SOLICITUD_INSCRIPCION_CREADA` lleva `mes` M+1 y el mismo vencimiento; el correo de
 // seguimiento sale igual. Con `inscripcion.mes` igual a M, nada cambia; con cualquier otro mes, 409 `MES_CAMBIO` con `detalles.mes` igual a M, en el mismo lugar del orden de la 005 (después de `TEXTOS_ACTUALIZADOS` y antes de `PLAN_NO_DISPONIBLE`). Si
 // `montoMostrado` no es el total, 409 `MONTO_CAMBIO` con la cotización de M+1. No crea usuario, carnet ni pago.
@@ -99,7 +100,6 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           clasesPorMes: 12,
           precioPlan: '120.00',
           monto: '120.00',
-          esProporcional: false,
         });
         expect(solicitud.cotizacion).toEqual(cotizacionDelMes(esc.e.plan, clasesDeLaSemana(), MES_DIC));
         expect(new Date(solicitud.reservaVenceEn).toISOString()).toBe('2026-11-28T15:00:00.000Z');
@@ -121,9 +121,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           fecha_fin: '2026-12-31',
           clases_totales: 12,
           clases_usadas: 0,
-          es_proporcional: false,
           precio_plan: '120.00',
-          clases_por_mes_plan: 12,
           monto_calculado: '120.00',
           monto_ajustado: null,
           estado: 'RESERVADA',
@@ -168,7 +166,6 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           mes: '2026-12',
           clasesTotales: 12,
           montoCalculado: '120.00',
-          esProporcional: false,
         });
         expect(new Date(datos['reservaVenceEn'] as string).toISOString()).toBe(
           new Date(solicitudDe(respuesta).reservaVenceEn).toISOString(),
@@ -207,7 +204,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect(await leerMatriculas(A())).toHaveLength(1);
       });
 
-      it('criterio 4: el plan de una clase por semana con el sábado de las 10:00 para diciembre (4 sábados, 4 clases): S/ 40.00 no proporcional, y la ocupación de c en diciembre pasa a 1', async () => {
+      it('criterio 4: el plan de una clase por semana con el sábado de las 10:00 para diciembre (4 sábados, 4 clases): S/ 40.00, y la ocupación de c en diciembre pasa a 1', async () => {
         const cuerpo = await cuerpoParaMes(esc.e, MES_DIC, { plan: esc.planUnDia, clases: [esc.c] });
 
         const respuesta = await enviarPublico(ctx, cuerpo);
@@ -217,11 +214,10 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           clasesRestantes: 4,
           clasesTotales: 4,
           monto: '40.00',
-          esProporcional: false,
         });
       });
 
-      it('criterio 4: el 28/01/2027 con un plan de S/ 100.00 y 13 clases, la matrícula de febrero guarda 12 clases, proporcional y S/ 93.00', async () => {
+      it('criterio 4: el 28/01/2027 con un plan de S/ 100.00 y 13 clases, la matrícula de febrero guarda las 13 clases del plan y S/ 100.00', async () => {
         const plan = await crearPlanDePrueba(A(), {
           nombre: 'Plan de 13 clases',
           veces_por_semana: 3,
@@ -243,11 +239,9 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           mes: 2,
           fecha_inicio: '2027-02-01',
           fecha_fin: '2027-02-28',
-          clases_totales: 12,
-          es_proporcional: true,
+          clases_totales: 13,
           precio_plan: '100.00',
-          clases_por_mes_plan: 13,
-          monto_calculado: '93.00',
+          monto_calculado: '100.00',
         });
         expect(new Date(solicitudDe(respuesta).reservaVenceEn).toISOString()).toBe('2027-01-29T15:00:00.000Z');
       });

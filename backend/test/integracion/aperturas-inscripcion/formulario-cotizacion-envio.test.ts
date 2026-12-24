@@ -1,4 +1,6 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización no trae `esProporcional`.
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas`, que no dependen de la vigencia de las clases.
 // Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): los planes no dependen del mes pedido (también salen los que aún no empiezan), cada uno con sus `meses`; las `horas`, la cotización y el envío no cambian.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -61,7 +63,6 @@ const COTIZACION_ENERO = {
   clasesPorMes: 12,
   precioPlan: '150.00',
   monto: '150.00',
-  esProporcional: false,
 };
 
 describe('formulario, cotización y envío con enero abierto por la apertura (criterio 17) con el proceso en TZ=Asia/Tokyo', () => {
@@ -168,7 +169,7 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
   });
 
   describe('la cotización', () => {
-    it('criterio 17: para enero da 13 ocurrencias con tope 12 (clasesTotales 12), S/ 150.00, no proporcional, fechaInicio 2027-01-01 y fechaFin 2027-01-31', async () => {
+    it('criterio 17: para enero da 13 ocurrencias con tope 12 (clasesTotales 12), S/ 150.00, fechaInicio 2027-01-01 y fechaFin 2027-01-31', async () => {
       const respuesta = await cotizarEnero();
 
       expect(cotizacionDe(respuesta)).toEqual(COTIZACION_ENERO);
@@ -193,7 +194,6 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
         precioPlan: '150.50',
         monto: '151.00',
         clasesTotales: 12,
-        esProporcional: false,
       });
     });
 
@@ -253,9 +253,7 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
         fecha_fin: '2027-01-31',
         clases_totales: 12,
         clases_usadas: 0,
-        es_proporcional: false,
         precio_plan: '150.00',
-        clases_por_mes_plan: 12,
         monto_calculado: '150.00',
         estado: 'RESERVADA',
       });

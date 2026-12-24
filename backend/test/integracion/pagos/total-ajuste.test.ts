@@ -1,4 +1,6 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 4 y 6; D-43, aprobada por Bryan el 23/12/2026): el monto ajustado es un entero (antes 99.5) y la prueba del cambio de precio del plan guarda un precio distinto del monto.
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -136,7 +138,10 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
     it('criterio 10: con monto_ajustado 35 el total es S/ 35 (el ajuste reemplaza al calculado) y es lo que cobra y lo que ve el panel', async () => {
       await abrirCajaDeHoy(e);
       const cliente = await sembrarCobrable(e);
-      await fijarMatricula(cliente, "monto_ajustado = 35, motivo_ajuste = 'Descuento autorizado'");
+      await fijarMatricula(
+        cliente,
+        "monto_ajustado = 35, motivo_ajuste = 'Descuento autorizado', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now()",
+      );
       expect((await delPanel(cliente))?.monto).toBe('35.00');
 
       const caro = await cobrar(cliente, '42');
@@ -152,6 +157,8 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
     it('criterio 10: si después del envío el administrador cambia el precio del plan a S/ 200, el total sigue siendo S/ 42 (HU-19: nunca se lee del plan)', async () => {
       await abrirCajaDeHoy(e);
       const cliente = await sembrarCobrable(e);
+      // El precio guardado (100) no es el monto guardado (42): después de crear la matrícula, el total sale de `monto_calculado` o del ajuste (039, criterio 4).
+      await fijarMatricula(cliente, 'precio_plan = 100.00');
       await ejecutarComo(
         'propietario',
         'UPDATE planes SET precio = 200.00 WHERE academia_id = $1::uuid AND id = $2::uuid',
@@ -169,17 +176,20 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
       expect((await leerMatriculas(e.A.id))[0]?.precio_plan).toBe('100.00');
     });
 
-    it('criterio 10 y D-03: un ajuste con céntimos escrito como dueño (99.5) da un total de S/ 100: se redondea hacia arriba, una sola vez', async () => {
+    it('criterio 10 y D-03: un ajuste escrito como dueño (99) es el total del panel, del cobro y de la caja', async () => {
       await abrirCajaDeHoy(e);
       const cliente = await sembrarCobrable(e);
-      await fijarMatricula(cliente, "monto_ajustado = 99.5, motivo_ajuste = 'Escrito por la base'");
-      expect((await delPanel(cliente))?.monto).toBe('100.00');
+      await fijarMatricula(
+        cliente,
+        "monto_ajustado = 99, motivo_ajuste = 'Escrito por la base', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now()",
+      );
+      expect((await delPanel(cliente))?.monto).toBe('99.00');
 
-      const respuesta = await cobrar(cliente, '100.00');
+      const respuesta = await cobrar(cliente, '99.00');
 
       expect(respuesta.status, respuesta.texto).toBe(201);
-      expect(pagoDe(respuesta).monto).toBe('100.00');
-      expect((await leerMovimientos(e.A.id))[0]?.monto).toBe('100.00');
+      expect(pagoDe(respuesta).monto).toBe('99.00');
+      expect((await leerMovimientos(e.A.id))[0]?.monto).toBe('99.00');
     });
 
     it('criterio 10: el total del panel es el de la matrícula también cuando la solicitud ya no se puede cobrar (vencida)', async () => {
@@ -222,12 +232,14 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
 
       const [despues] = await leerMatriculas(e.A.id);
       expect(despues).toMatchObject({ monto_ajustado: '35.00', motivo_ajuste: MOTIVO });
-      expect({ ...despues, monto_ajustado: null, motivo_ajuste: null, actualizado_en: null }).toEqual({
-        ...antes,
+      const sinAjuste = {
         monto_ajustado: null,
         motivo_ajuste: null,
+        ajustado_por: null,
+        ajustado_en: null,
         actualizado_en: null,
-      });
+      };
+      expect({ ...despues, ...sinAjuste }).toEqual({ ...antes, ...sinAjuste });
     });
 
     it('criterio 11: audita MATRICULA_MONTO_AJUSTADO (entidad matricula, el administrador, el motivo, antes y después con los montos como texto con dos decimales)', async () => {

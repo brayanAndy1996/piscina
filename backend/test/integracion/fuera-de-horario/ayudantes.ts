@@ -1,4 +1,5 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo; el cupo se siembra en la hora.
 import { randomUUID } from 'node:crypto';
@@ -215,9 +216,7 @@ export async function ponerPagoEnVerificacionDeDiciembre(
     fecha_fin: '2026-12-31',
     clases_totales: 12,
     clases_usadas: 0,
-    es_proporcional: false,
     precio_plan: '120.00',
-    clases_por_mes_plan: 12,
     monto_calculado: '120.00',
     estado: 'RESERVADA',
     reserva_vence_en: null,

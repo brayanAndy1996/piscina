@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { codigoDescuentoEntradaSchema, descuentoAplicadoSchema } from './descuentos';
 import {
   diaSemanaSchema,
   diaYHoraSchema,
@@ -10,19 +9,23 @@ import {
 } from './horario';
 import { montoCotizadoSchema, montoSchema } from './dinero';
 import { cotizacionSchema, mesSchema, planPublicoSchema } from './inscripcion';
-import { metodoConComprobanteSchema, numeroOperacionSchema, pagoSchema } from './pagos';
+import { ajustarMontoSchema, metodoConComprobanteSchema, numeroOperacionSchema, pagoSchema } from './pagos';
 import { textoVisibleSchema } from './texto';
 
 /**
  * Mensualidades y renovación (spec 010a; HU-12, D-03, D-04, D-06). Los montos viajan como texto, nunca como número. Todos los cuerpos
- * son estrictos: la academia, el alumno (va en la dirección), el monto ajustado y el estado no se aceptan del cliente.
+ * son estrictos: la academia, el alumno (va en la dirección) y el estado no se aceptan del cliente. El monto ajustado solo entra como
+ * `ajuste` (039).
  */
 
 /** Cabecera con los datos del comprobante de una renovación en `PUT /api/alumnos/{id}/renovacion/comprobante` (criterio 7, DT-8). */
 export const CABECERA_DATOS_RENOVACION = 'X-Renovacion-Datos';
 
-/** Largo máximo, en bytes, de la cabecera `X-Renovacion-Datos`: lleva además el mes, el plan y el horario (criterio 7). */
-export const DATOS_RENOVACION_LARGO_MAXIMO = 2048;
+/**
+ * Largo máximo, en bytes, de la cabecera `X-Renovacion-Datos`: lleva además el mes, el plan y el horario (criterio 7) y, desde la 039, el motivo del ajuste (hasta 200 caracteres,
+ * que escapados en ASCII ocupan hasta 1200 bytes).
+ */
+export const DATOS_RENOVACION_LARGO_MAXIMO = 4096;
 
 /** El alumno de la oferta: lo que recepción necesita para elegir el plan y el horario. Sin DNI, datos médicos ni apoderado. */
 const alumnoDeLaOfertaSchema = z.strictObject({
@@ -83,15 +86,12 @@ export const cotizarRenovacionSchema = z.strictObject({
   mes: mesSchema,
   planId: z.uuid('El plan no es válido.'),
   horario: horarioElegidoSchema,
-  /** El código de descuento que escribió la persona, opcional (015, criterio 24). */
-  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
 });
 export type CotizarRenovacion = z.infer<typeof cotizarRenovacionSchema>;
 
-/** `{ cotizacion }`; con un código válido, también `descuento` (015, criterio 24). */
+/** `{ cotizacion }`. */
 export const respuestaCotizacionRenovacionSchema = z.strictObject({
   cotizacion: cotizacionSchema,
-  descuento: descuentoAplicadoSchema.optional(),
 });
 export type RespuestaCotizacionRenovacion = z.infer<typeof respuestaCotizacionRenovacionSchema>;
 
@@ -102,8 +102,8 @@ export const renovarEnEfectivoSchema = z.strictObject({
   planId: z.uuid('El plan no es válido.'),
   horario: horarioElegidoSchema,
   montoMostrado: montoCotizadoSchema,
-  /** El código de descuento que escribió la persona, opcional (015, criterio 24): con él, `montoMostrado` es el total con descuento. */
-  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
+  /** El ajuste del total, opcional (039, criterio 10): pide `AJUSTAR_MONTO_COBRO`; con él, `montoMostrado` es el monto ajustado. */
+  ajuste: ajustarMontoSchema.optional(),
 });
 export type RenovarEnEfectivo = z.infer<typeof renovarEnEfectivoSchema>;
 
@@ -117,8 +117,8 @@ export const datosRenovacionComprobanteSchema = z.strictObject({
   numeroOperacion: numeroOperacionSchema,
   monto: montoSchema,
   fechaOperacion: fechaSchema,
-  /** El código de descuento que escribió la persona, opcional (015, criterio 24): con él, `monto` es el total con descuento. */
-  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
+  /** El ajuste del total, opcional (039, criterio 10): pide `AJUSTAR_MONTO_COBRO`; con él, `monto` es el monto ajustado. */
+  ajuste: ajustarMontoSchema.optional(),
 });
 export type DatosRenovacionComprobante = z.infer<typeof datosRenovacionComprobanteSchema>;
 
@@ -136,8 +136,6 @@ export const renovacionRegistradaSchema = z.strictObject({
   total: z.string().regex(/^[0-9]+\.[0-9]{2}$/),
   /** Los días y horas en los que usó su prioridad (era titular en ellos), por día y hora. */
   conPrioridad: z.array(diaYHoraSchema),
-  /** Solo si la renovación usó un código (015, criterio 24): el descuento aplicado, cuyo `total` es el total de esta renovación. */
-  descuento: descuentoAplicadoSchema.optional(),
 });
 export type RenovacionRegistrada = z.infer<typeof renovacionRegistradaSchema>;
 

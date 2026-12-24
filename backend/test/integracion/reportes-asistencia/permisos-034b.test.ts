@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 8; D-43, aprobada por Bryan el 23/12/2026): restaurar la matriz no se corta si falta un permiso (antes arrastraba los casos siguientes).
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 37; D-43 punto 9, aprobada por Bryan el 22/12/2026): R11 filtra por `diaSemana` y `horaInicio`; los filtros de clase, nivel y entrenador son 400.
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -317,7 +318,9 @@ describe('R10, R11, R13 y R15: permisos, orden de las comprobaciones y parámetr
     afterEach(() => {
       if (originales === undefined) return;
       for (const nombre of nombresDeLaMatriz) {
-        const fila = matriz[nombre] as Record<string, unknown>;
+        const fila = matriz[nombre];
+        // Un permiso que la matriz no tiene no se puede restaurar, y no debe dejar sin restaurar los que siguen.
+        if (fila === undefined) continue;
         for (const clave of Object.keys(fila)) delete fila[clave];
         Object.assign(fila, originales[nombre]);
       }

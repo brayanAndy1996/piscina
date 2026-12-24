@@ -1,4 +1,5 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43 punto 10): el seguimiento ya no trae `esProporcional`. Solo cambian los datos simulados.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -35,7 +36,6 @@ const BASE = {
   mes: '2026-11',
   clasesTotales: 5,
   monto: '88.00',
-  esProporcional: false,
 };
 const PENDIENTE = { ...BASE, estado: 'PENDIENTE_PAGO', reservaVenceEn: '2026-11-25T14:00:00.000Z', fotoCargada: true };
 const RECHAZADA = {
@@ -238,7 +238,6 @@ describe('enlace a WhatsApp en la confirmación de la inscripción (criterios 27
       clasesPorMes: 12,
       precioPlan: '210.00',
       monto: '88.00',
-      esProporcional: true,
     },
   };
 

@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): la app pierde el `UPDATE` de las columnas del descuento y gana el de `ajustado_por` y `ajustado_en`.
 // Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases`, con `DELETE` y `UPDATE` solo de `nivel` (antes ningún UPDATE); siguen prohibidos el día y la hora de una fila. No se quitó ni se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterio 2 y A1-bis, aprobado por Bryan el 30/11/2026): `UPDATE_EXACTO` suma `descuento_id`, `descuento_tipo` y `descuento_valor` en `matriculas` (el descuento aplicado se escribe, se reemplaza y se quita). No se quitó ni se cambió nada más.
@@ -66,10 +67,9 @@ const UPDATE_EXACTO: Record<Tabla005, string[]> = {
   solicitudes_inscripcion: ['actualizado_en', 'estado'],
   matriculas: [
     'actualizado_en',
+    'ajustado_en',
+    'ajustado_por',
     'clases_usadas',
-    'descuento_id',
-    'descuento_tipo',
-    'descuento_valor',
     'estado',
     'monto_ajustado',
     'motivo_ajuste',

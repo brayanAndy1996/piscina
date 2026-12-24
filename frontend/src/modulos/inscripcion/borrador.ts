@@ -14,7 +14,7 @@ import {
 /**
  * El borrador de la inscripción (lote 029, cambio 3): lo escrito en el formulario se guarda en `sessionStorage` de la pestaña, así recargar la
  * página o un cierre inesperado del navegador no obliga a empezar de cero. Nunca `localStorage` (en la PC de recepción otra persona abriría
- * lo de la anterior) y nunca la foto, el comprobante, archivos, la cotización, el código de descuento, el token ni los consentimientos (DT-5).
+ * lo de la anterior) y nunca la foto, el comprobante, archivos, la cotización, el token ni los consentimientos (DT-5).
  *
  * Guarda la clave de idempotencia (DT-4): si la respuesta del envío se perdió y la persona recarga, el reintento recibe
  * `SOLICITUD_YA_REGISTRADA` con su código en vez de chocar con su propio DNI. Vence a las 2 horas del último cambio (DT-5).

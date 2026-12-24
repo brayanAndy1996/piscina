@@ -15,7 +15,7 @@ import {
   leerDiasYHorasDeMatriculas,
   leerHorarioDeLaMatricula,
 } from '../matriculas';
-import { descuentoAplicadoDeLaFila, leerPago } from '../pagos';
+import { leerPago } from '../pagos';
 import { horarioOrdenado } from './dominio/horario';
 import { alumnoNoEncontrado } from './errores';
 
@@ -158,8 +158,9 @@ export interface PagoDeLaClave {
   readonly planId: string;
   /** Los días y horas de la matrícula (`leerDiasYHorasDeMatriculas`), por día y hora. */
   readonly horario: readonly DiaYHoraDelHorario[];
-  /** El código (normalizado) del descuento aplicado a la matrícula del pago (015, criterio 29), o `null` si no tiene. */
-  readonly descuentoCodigo: string | null;
+  /** El ajuste guardado en la matrícula del pago (039, criterio 11), o `null` si no tiene. */
+  readonly montoAjustado: string | null;
+  readonly motivoAjuste: string | null;
 }
 
 interface FilaDelPagoDeLaClave {
@@ -176,7 +177,8 @@ interface FilaDelPagoDeLaClave {
   anio: number;
   mes: number;
   plan_id: string;
-  descuento_codigo: string | null;
+  monto_ajustado: string | null;
+  motivo_ajuste: string | null;
 }
 
 /** El pago de la academia con esa clave de idempotencia, de cualquier alumno, método y estado (la clave es única por academia), sin bloquear. */
@@ -188,10 +190,9 @@ export async function leerPagoDeLaClave(
     SELECT p.id::text AS id, p.alumno_id::text AS alumno_id, p.matricula_id::text AS matricula_id, p.metodo::text AS metodo,
            p.concepto::text AS concepto, p.estado::text AS estado, p.monto::text AS monto, p.numero_operacion_normalizado,
            p.fecha_operacion::text AS fecha_operacion, m.solicitud_id::text AS solicitud_id, m.anio::int AS anio, m.mes::int AS mes,
-           m.plan_id::text AS plan_id, d.codigo AS descuento_codigo
+           m.plan_id::text AS plan_id, m.monto_ajustado::text AS monto_ajustado, m.motivo_ajuste
       FROM pagos p
       JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
-      LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
      WHERE p.academia_id = ${tx.academiaId}::uuid AND p.clave_idempotencia = ${claveIdempotencia.toLowerCase()}::uuid`;
   const fila = filas[0];
   if (!fila) return null;
@@ -209,7 +210,8 @@ export async function leerPagoDeLaClave(
     mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
     planId: fila.plan_id,
     horario: await leerDiasYHorasDeMatriculas(tx, [fila.matricula_id]),
-    descuentoCodigo: fila.descuento_codigo,
+    montoAjustado: fila.monto_ajustado,
+    motivoAjuste: fila.motivo_ajuste,
   };
 }
 
@@ -237,14 +239,6 @@ interface FilaDeLaRenovacion {
   clases_totales: number;
   estado_pago: 'PENDIENTE_VERIFICACION' | 'CONFIRMADO' | 'RECHAZADO';
   monto: string;
-  /** Lo que `totalACobrar` necesita de la matrícula con un descuento aplicado (015, criterio 24) y el código, si lo hay. */
-  monto_calculado: string;
-  monto_ajustado: string | null;
-  precio_plan: string;
-  clases_por_mes_plan: number;
-  descuento_codigo: string | null;
-  descuento_tipo: 'PORCENTAJE' | 'MONTO_FIJO' | null;
-  descuento_valor: string | null;
 }
 
 /**
@@ -260,12 +254,9 @@ export async function leerRespuestaDelPago(
   const filas = await tx.cliente.$queryRaw<FilaDeLaRenovacion[]>`
     SELECT m.id::text AS matricula_id, m.anio::int AS anio, m.mes::int AS mes, m.plan_id::text AS plan_id, pl.nombre AS plan_nombre,
            m.fecha_inicio::text AS fecha_inicio, m.fecha_fin::text AS fecha_fin, m.clases_totales::int AS clases_totales,
-           p.estado::text AS estado_pago, p.monto::text AS monto, m.monto_calculado::text AS monto_calculado,
-           m.monto_ajustado::text AS monto_ajustado, m.precio_plan::text AS precio_plan, m.clases_por_mes_plan::int AS clases_por_mes_plan,
-           d.codigo AS descuento_codigo, m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor
+           p.estado::text AS estado_pago, p.monto::text AS monto
       FROM pagos p
       JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
-      LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
       JOIN planes pl ON pl.academia_id = m.academia_id AND pl.id = m.plan_id
      WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = ${pagoId}::uuid`;
   const fila = filas[0];
@@ -287,7 +278,6 @@ export async function leerRespuestaDelPago(
       return leida.success ? [leida.data] : [];
     }),
   );
-  const descuento = descuentoAplicadoDeLaFila(fila);
   const renovacion: RenovacionRegistrada = {
     matriculaId: fila.matricula_id,
     mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
@@ -299,8 +289,6 @@ export async function leerRespuestaDelPago(
     clasesTotales: fila.clases_totales,
     total: aTextoMonto(fila.monto),
     conPrioridad,
-    // Solo si la renovación usó un código (015, criterio 24): sin descuento, la clave no existe.
-    ...(descuento === undefined ? {} : { descuento }),
   };
   return { renovacion, pago, repetida };
 }

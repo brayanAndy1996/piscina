@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo y todas las clases del plan; sin `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el nivel y los ids de clases dejan de decidir la selección (se manda `horario`): se retiran los casos de otro nivel, de otra academia y de una clase inexistente.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
@@ -58,7 +59,7 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
   };
 
   describe('diciembre con el plan de S/ 120.00 (13 ocurrencias, tope 12)', () => {
-    it('criterio 3: el 27/11 con `mes: 2026-12` cotiza desde el día 1: 12 clases, S/ 120.00, no proporcional, fechaInicio 2026-12-01 y fechaFin 2026-12-31', async () => {
+    it('criterio 3: el 27/11 con `mes: 2026-12` cotiza desde el día 1: 12 clases, S/ 120.00, fechaInicio 2026-12-01 y fechaFin 2026-12-31', async () => {
       const respuesta = await cotizarPublico(ctx, cuerpo(MES_DIC));
 
       expect(cotizacionDe(respuesta)).toEqual({
@@ -70,7 +71,6 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         clasesPorMes: 12,
         precioPlan: '120.00',
         monto: '120.00',
-        esProporcional: false,
       });
     });
 
@@ -81,7 +81,6 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         clasesRestantes: 13,
         clasesTotales: 12,
         monto: '120.00',
-        esProporcional: false,
       };
       for (const instante of [INSTANTE.primeroDeLaVentana, INSTANTE.ultimoDeLaVentana]) {
         en(ctx, esc, instante);
@@ -95,14 +94,14 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
       const conM = await cotizarPublico(ctx, cuerpo(MES_NOV));
 
       const esperada = cotizacionEsperada(esc.e.plan, clasesDeLaSemana(), INSTANTE.viernes27);
-      expect(esperada).toMatchObject({ mes: '2026-11', clasesRestantes: 2, clasesTotales: 2, monto: '20.00' });
+      expect(esperada).toMatchObject({ mes: '2026-11', clasesRestantes: 2, clasesTotales: 12, monto: '120.00' });
       expect(cotizacionDe(sin)).toEqual(esperada);
       expect(cotizacionDe(conM)).toEqual(esperada);
     });
   });
 
-  describe('el tope del plan y el redondeo hacia arriba una sola vez (D-03)', () => {
-    it('criterio 3: el 28/01/2027, plan de S/ 100.00 y 13 clases, lunes, miércoles y viernes, para febrero de 2027 (12 ocurrencias): 100 × 12 ÷ 13 = 92.31 → S/ 93.00 proporcional', async () => {
+  describe('el precio fijo y el redondeo hacia arriba una sola vez (D-03)', () => {
+    it('criterio 3: el 28/01/2027, plan de S/ 100.00 y 13 clases, lunes, miércoles y viernes, para febrero de 2027 (12 ocurrencias): S/ 100.00 y 13 clases, sin importar las 12 fechas', async () => {
       const plan = await crearPlanDePrueba(A(), {
         nombre: 'Plan de 13 clases',
         veces_por_semana: 3,
@@ -124,11 +123,10 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         fechaInicio: '2027-02-01',
         fechaFin: '2027-02-28',
         clasesRestantes: 12,
-        clasesTotales: 12,
+        clasesTotales: 13,
         clasesPorMes: 13,
         precioPlan: '100.00',
-        monto: '93.00',
-        esProporcional: true,
+        monto: '100.00',
       });
     });
 
@@ -148,7 +146,7 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         cuerpoDeCotizacion({ planId: plan.id, claseIds: clasesDeLaSemana().map((c) => c.id), mes: MES_DIC }),
       );
 
-      expect(cotizacionDe(respuesta)).toMatchObject({ precioPlan: '120.50', monto: '121.00', esProporcional: false });
+      expect(cotizacionDe(respuesta)).toMatchObject({ precioPlan: '120.50', monto: '121.00' });
     });
 
     it('criterio 3: el monto es texto con dos decimales (`Decimal`), nunca un número de coma flotante', async () => {
@@ -264,7 +262,6 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         fechaFin: '2027-01-31',
         clasesTotales: 12,
         monto: '120.00',
-        esProporcional: false,
       });
     });
   });

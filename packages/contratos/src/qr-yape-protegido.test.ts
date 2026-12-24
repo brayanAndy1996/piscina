@@ -1,4 +1,5 @@
 // spec: 037-ajustes-inscripcion-y-panel (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 import { describe, expect, it } from 'vitest';
 
 // Criterios 6.1 y 6.7: `QR_YAPE_LADO_GUARDADO` (1600) y `datosDePagoPublicosSchema` (`datosDePagoSchema` más `qrYape: true` opcional), sin cambiar la configuración. Se cargan de forma dinámica del índice del paquete.
@@ -48,7 +49,6 @@ describe('criterios 6.1 y 6.7: contratos del QR de Yape', () => {
         mes: '2026-11',
         clasesTotales: 5,
         monto: '42.00',
-        esProporcional: false,
         reservaVenceEn: '2026-11-12T15:00:00.000Z',
         fotoCargada: false,
       },

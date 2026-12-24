@@ -4,22 +4,66 @@ import { ZONA_LIMA, fechaEnLima } from '../../../comun/fechas';
 import { Decimal } from '../../../infraestructura/prisma';
 
 /**
- * Cálculo del cobro (spec 005, criterios 8 a 10; RN-25, HU-34, D-03): funciones puras, sin base de datos ni Nest, exactas y en
- * America/Lima. Nunca `number` con coma flotante: los montos son `Decimal` y las cuentas intermedias, fracciones de `bigint`. Los precios
- * ya incluyen IGV (D-03): ningún cálculo les suma ni les resta nada. El total se redondea hacia arriba al sol entero UNA sola vez, al
- * final (redondear antes daría S/ 201 donde corresponde S/ 200).
+ * Cálculo del cobro (spec 039, criterios 1, 2 y 4; D-43 punto 10, D-03, RN-25, HU-34): funciones puras, sin base de datos ni Nest, exactas y en America/Lima. Nunca `number`
+ * con coma flotante: los montos son `Decimal`. El precio del plan es el total de un mes, se empiece el día que se empiece: no hay cobro proporcional ni códigos de descuento. Los
+ * precios ya incluyen IGV (D-03): ningún cálculo les suma ni les resta nada. El total se redondea hacia arriba al sol entero UNA sola vez, al final. `totalDelCobro` es el único
+ * cálculo del total: cotizar, inscribir y renovar lo llaman con el precio del plan, y todo lo demás, con lo guardado en la matrícula (`totalGuardado`).
  */
 
-/** Una fracción exacta de soles: `numerador ÷ denominador`, con el denominador mayor que 0. */
-export interface Racional {
-  readonly numerador: bigint;
-  readonly denominador: bigint;
+/** Lo máximo de un pago adelantado (RN-25, 039) y del monto ajustado. */
+const MESES_MAXIMOS = 12;
+const AJUSTE_MAXIMO = 99_999;
+
+export interface DatosDelCobro {
+  /** El precio del plan por un mes, con dos decimales como mucho. */
+  readonly precioPlan: Decimal;
+  /** La racha de meses que se paga de una vez, de 1 a 12. */
+  readonly meses: number;
+  /** El monto que la secretaria o el administrador pusieron en lugar del calculado (un entero de 1 a 99999), o `null` o ausente si no hay. */
+  readonly montoAjustado?: Decimal | null;
 }
 
-/** Un descuento de D-03: un porcentaje de 0 a 100, o un monto fijo en soles. */
-export interface Descuento {
-  readonly tipo: 'PORCENTAJE' | 'MONTO_FIJO';
-  readonly valor: Decimal;
+/** El total a cobrar: el ajuste si lo hay; si no, el precio por los meses redondeado hacia arriba al sol entero. Lanza `RangeError` con datos fuera de rango. */
+export function totalDelCobro({ precioPlan, meses, montoAjustado = null }: DatosDelCobro): Decimal {
+  if (!precioPlan.isFinite() || precioPlan.isNegative() || precioPlan.decimalPlaces() > 2) {
+    throw new RangeError('El precio debe ser un monto no negativo con dos decimales como mucho.');
+  }
+  if (!Number.isInteger(meses) || meses < 1 || meses > MESES_MAXIMOS) {
+    throw new RangeError('Los meses de un cobro van de 1 a 12.');
+  }
+  if (montoAjustado !== null) {
+    if (!montoAjustado.isInteger() || montoAjustado.lessThan(1) || montoAjustado.greaterThan(AJUSTE_MAXIMO)) {
+      throw new RangeError('El monto ajustado debe ser un entero de 1 a 99999.');
+    }
+    return montoAjustado;
+  }
+  return precioPlan.times(meses).ceil();
+}
+
+/**
+ * El total de lo que ya está guardado en la matrícula (039, criterio 4): el monto ajustado o, si no hay, el calculado. No vuelve a mirar el precio del plan. `monto_calculado`
+ * ya es el total de sus meses, así que es «el precio» de un solo mes.
+ */
+export function totalGuardado(matricula: {
+  readonly montoCalculado: Decimal;
+  readonly montoAjustado: Decimal | null;
+}): Decimal {
+  return totalDelCobro({
+    precioPlan: matricula.montoCalculado,
+    meses: 1,
+    montoAjustado: matricula.montoAjustado,
+  });
+}
+
+/** `totalGuardado` de una fila leída de la base (los montos de `numeric` llegan como texto). */
+export function totalGuardadoDeLaFila(fila: {
+  readonly monto_calculado: string;
+  readonly monto_ajustado: string | null;
+}): Decimal {
+  return totalGuardado({
+    montoCalculado: new Decimal(fila.monto_calculado),
+    montoAjustado: fila.monto_ajustado === null ? null : new Decimal(fila.monto_ajustado),
+  });
 }
 
 /** La clase elegida por la persona, como la necesita el conteo: su día de la semana ISO (1 lunes … 7 domingo) y su hora de inicio. */
@@ -67,92 +111,4 @@ export function clasesRestantes(clases: readonly ClaseElegida[], ahora: Date): n
     }
   }
   return cuenta;
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Aritmética racional con `bigint`
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-/** Un `Decimal` finito como fracción exacta (`"120.50"` → `12050 / 100`), sin pasar por `number`. */
-function aRacional(valor: Decimal): Racional {
-  if (!valor.isFinite()) throw new RangeError('El monto debe ser un número finito.');
-  const texto = valor.toFixed();
-  const negativo = texto.startsWith('-');
-  const [enteros = '0', decimales = ''] = (negativo ? texto.slice(1) : texto).split('.');
-  const numerador = BigInt(`${enteros}${decimales}`);
-  return { numerador: negativo ? -numerador : numerador, denominador: 10n ** BigInt(decimales.length) };
-}
-
-function comprobar(racional: Racional): Racional {
-  if (racional.denominador <= 0n) throw new RangeError('El denominador debe ser mayor que 0.');
-  return racional;
-}
-
-/** El menor entero (en soles) que no es menor que la fracción; 0 si la fracción es 0 o negativa. */
-function techoDeSoles({ numerador, denominador }: Racional): Decimal {
-  if (numerador <= 0n) return new Decimal(0);
-  return new Decimal(((numerador + denominador - 1n) / denominador).toString());
-}
-
-/**
- * El valor exacto de `precio × clasesTotales ÷ clasesPorMes`, en soles y sin redondear (la base de `calcularTotal`). El precio llega de
- * `numeric(10,2)`: con más de dos decimales se rechaza (no se redondea en silencio).
- */
-export function baseProporcional(precio: Decimal, clasesPorMes: number, clasesTotales: number): Racional {
-  if (!Number.isInteger(clasesPorMes) || clasesPorMes < 1)
-    throw new RangeError('Las clases por mes deben ser 1 o más.');
-  if (!Number.isInteger(clasesTotales) || clasesTotales < 0)
-    throw new RangeError('Las clases totales no pueden ser negativas.');
-  const centimos = aRacional(precio.toDecimalPlaces(2));
-  if (!precio.toDecimalPlaces(2).equals(precio)) throw new RangeError('El precio debe tener como mucho dos decimales.');
-  return comprobar({
-    numerador: centimos.numerador * BigInt(clasesTotales),
-    denominador: centimos.denominador * BigInt(clasesPorMes),
-  });
-}
-
-/**
- * `precio × clasesTotales ÷ clasesPorMes`, exacto y redondeado hacia arriba al sol entero una sola vez, al final (RN-25, criterio 9).
- * S/ 100 de 12 clases con 5 → S/ 42; S/ 200 de 3 clases con 3 → S/ 200 (no 201); S/ 120.50 de 12 con 12 → S/ 121 (D-03).
- */
-export function montoProporcional(precio: Decimal, clasesPorMes: number, clasesTotales: number): Decimal {
-  return techoDeSoles(baseProporcional(precio, clasesPorMes, clasesTotales));
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Orden completo de D-03 (criterio 10)
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-/**
- * El total de D-03: el monto ajustado reemplaza al calculado; el descuento (porcentaje de 0 a 100, o monto fijo) se aplica sobre ese
- * monto sin redondear; el monto nunca queda por debajo de 0; y el total se redondea hacia arriba al sol entero una sola vez. En la 005
- * nadie la llama con ajuste ni descuento: la usan la 007 (ajuste, HU-34) y la 015 (descuento, HU-10).
- */
-export function calcularTotal(entrada: { base: Racional; montoAjustado?: Decimal; descuento?: Descuento }): Decimal {
-  let monto = comprobar(entrada.base);
-  if (entrada.montoAjustado !== undefined) {
-    const ajustado = aRacional(entrada.montoAjustado);
-    if (ajustado.numerador < 0n) throw new RangeError('El monto ajustado no puede ser negativo.');
-    monto = ajustado;
-  }
-  const descuento = entrada.descuento;
-  if (descuento !== undefined) {
-    const valor = aRacional(descuento.valor);
-    if (valor.numerador < 0n) throw new RangeError('El descuento no puede ser negativo.');
-    if (descuento.tipo === 'PORCENTAJE') {
-      // monto × (100 − p) ÷ 100, con p = pn / pd.
-      if (valor.numerador > 100n * valor.denominador) throw new RangeError('El porcentaje de descuento va de 0 a 100.');
-      monto = {
-        numerador: monto.numerador * (100n * valor.denominador - valor.numerador),
-        denominador: monto.denominador * 100n * valor.denominador,
-      };
-    } else {
-      // monto − f, con f = fn / fd.
-      monto = {
-        numerador: monto.numerador * valor.denominador - valor.numerador * monto.denominador,
-        denominador: monto.denominador * valor.denominador,
-      };
-    }
-  }
-  return techoDeSoles(monto);
 }

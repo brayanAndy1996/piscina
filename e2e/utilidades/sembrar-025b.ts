@@ -122,8 +122,8 @@ export async function sembrarListaPorClase(): Promise<DatosDeLaVistaPorClase> {
     );
     const matricula = await cliente.query<{ id: string }>(
       `INSERT INTO matriculas (academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::date, $8::date, 8, 0, false, 80.00, 8, 80.00,
+                               precio_plan, monto_calculado, estado, reserva_vence_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::date, $8::date, 8, 0, 80.00, 80.00,
                'RESERVADA'::estado_matricula, NULL) RETURNING id::text AS id`,
       [
         datos.academiaId,

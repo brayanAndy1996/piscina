@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -126,7 +127,6 @@ const dos = (n: number): string => String(n).padStart(2, '0');
 
 /**
  * Siembra una matrícula de un mes de un alumno (sin solicitud ni vencimiento, como las que deja la renovación; `creado_en` el 11/11/2026). Se inserta `VIGENTE` con sus clases y pasa a su estado final después (010c, criterio 34: las clases de una matrícula cerrada no se insertan).
- * `clases_por_mes_plan` es el mayor entre 12 y `clasesTotales`, para poder sembrar matrículas con muchas clases (el borde de 50 de la habilitación).
  */
 export async function sembrarMatriculaDeOrigen(
   esc: Pick<EscenarioDeAsistencia, 'e'>,
@@ -149,9 +149,9 @@ export async function sembrarMatriculaDeOrigen(
   await ejecutarComo(
     'propietario',
     `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                            es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
+                            precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
      VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::smallint, $6::smallint, $7::date, $8::date, $9, $10,
-             false, 120.00, $11, 120.00, 'VIGENTE'::estado_matricula, NULL, $12, $12)`,
+             120.00, 120.00, 'VIGENTE'::estado_matricula, NULL, $11, $11)`,
     [
       id,
       academiaId,
@@ -163,7 +163,6 @@ export async function sembrarMatriculaDeOrigen(
       `${mes.anio}-${dos(mes.mes)}-${dos(ultimo)}`,
       total,
       usadas,
-      Math.max(12, total),
       creado,
     ],
     { academiaId },

@@ -7,7 +7,7 @@ import { type APIRequestContext, expect, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { llamar } from '../capturas/sembrar';
 import { elegirAQuien } from '../utilidades/inscripcion';
-import { sembrarDescuentos } from '../utilidades/sembrar-descuentos';
+import { sembrarAcademiaDeCobro } from '../utilidades/sembrar-academia-de-cobro';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 
 // Historia 031b, criterio 26 (D-40): abrir el mes siguiente, inscribir y cobrar, de punta a punta, con el reloj real.
@@ -15,7 +15,7 @@ import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 //   2. El formulario público, con el plan elegido, ya pregunta el mes con los dos meses y la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y en la de M sale solo con M+1 en sus `meses`.
 //   3. Un cliente se inscribe a una clase vigente desde M+1 (con la sesión del administrador, que es la recepción: no gasta el presupuesto de 10 envíos públicos por hora de la corrida).
 //   4. La secretaria abre su caja y cobra en efectivo la inscripción: la persona queda ALUMNO_ACTIVO con la mensualidad de M+1 y todo se ve sin desbordar a 360 px.
-// Cada corrida siembra su propia academia (`sembrarDescuentos`). Si la corrida cae en los últimos días del mes, M+1 ya está abierto por la ventana de renovación y no se muestra «Abrir hoy».
+// Cada corrida siembra su propia academia (`sembrarAcademiaDeCobro`). Si la corrida cae en los últimos días del mes, M+1 ya está abierto por la ventana de renovación y no se muestra «Abrir hoy».
 
 const clave = () => `Clave-nueva-${randomBytes(4).toString('hex')}`;
 const NOMBRE_MES = [
@@ -84,7 +84,7 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   browser,
 }) => {
   test.setTimeout(240_000);
-  const datos = await sembrarDescuentos();
+  const datos = await sembrarAcademiaDeCobro();
   const hoy = hoyEnLima();
   const mes = hoy.slice(0, 7);
   const siguiente = mesSiguiente(mes);
@@ -194,7 +194,7 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   await publica.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
   await publica.getByRole('radio', { name: new RegExp(datos.plan.nombre) }).check();
   await expect(publica.getByRole('radio', { name: /desde hoy/ })).toBeVisible();
-  await expect(publica.getByRole('radio', { name: / completo/ })).toBeVisible();
+  await expect(publica.getByRole('radio', { name: /^[A-ZÁÉÍÓÚ][a-záéíóú]+ completo/ })).toBeVisible();
   await expect(
     publica.getByText(`Puedes elegir ${nombreDelSiguiente} hasta el ${diaYMes(ultimoDia(mes))}.`),
   ).toBeVisible();
@@ -203,7 +203,7 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
 
   // 3. Un cliente se inscribe al lunes a las 19:00 de Verano para M+1 (la sesión del administrador es la recepción: no suma en el límite público de envíos).
   const horario = [{ diaSemana: 1, horaInicio: '19:00' }];
-  const cotizacion = await llamar<{ cotizacion: { monto: string; fechaInicio: string; esProporcional: boolean } }>(
+  const cotizacion = await llamar<{ cotizacion: { monto: string; fechaInicio: string } }>(
     administrador.request.post(`/api/a/${datos.nombreCorto}/inscripcion/cotizacion`, {
       data: { planId: verano?.id, nivel: 'BASICO', horario, mes: siguiente },
     }),
@@ -212,7 +212,6 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   expect(cotizacion.cotizacion).toMatchObject({
     monto: '150.00',
     fechaInicio: `${siguiente}-01`,
-    esProporcional: false,
   });
   const dniDelCliente = dniInventado();
   const creada = await llamar<{ solicitud: { codigo: string } }>(

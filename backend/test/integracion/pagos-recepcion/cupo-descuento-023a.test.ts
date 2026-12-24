@@ -1,19 +1,9 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): las dos pruebas deterministas en las que cobra el administrador abren la caja del administrador (cada persona cobra con la suya). Lo demás no cambia.
+// Actualizada por la 039a (spec 039-cobro, criterio 7; D-43 punto 11): sin códigos de descuento se retiran las pruebas del uso del código tras un rechazo; las del cupo no cambian.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 26; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo que se vuelve a pedir es el de la hora y `SIN_CUPO` informa `detalles.horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
-import { ejecutarComo } from '../../utilidades/base-datos';
-import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
-import {
-  aplicarEnMatricula,
-  cambiarDescuento,
-  resumenDeMotivo,
-  sembrarDescuento,
-  sembrarUsoDeOtroMes,
-  usosDelCodigo,
-  type CodigoSembrado,
-} from '../../utilidades/escenario-descuentos';
 import {
   abrirCajaDeHoy,
   AHORA_007,
@@ -24,16 +14,10 @@ import {
   detallesDeRespuesta,
   type EscenarioPagos,
   exigirRutasDePagos,
-  pagoDe,
   rutaCobro,
   sembrarCobrable,
 } from '../../utilidades/escenario-pagos';
-import {
-  datosDeComprobante,
-  estadoVisibleDe,
-  instantaneaConArchivos,
-  sembrarRechazada,
-} from '../../utilidades/escenario-pagos-007b';
+import { estadoVisibleDe, instantaneaConArchivos, sembrarRechazada } from '../../utilidades/escenario-pagos-007b';
 import { exigirRutaDe023a, registrar, sinErroresDelServidor } from '../../utilidades/escenario-recepcion-023';
 import {
   conRetencion,
@@ -52,15 +36,13 @@ import {
   exigirAlmacen,
 } from '../../utilidades/inscripciones-005b';
 import { leerPagos } from '../../utilidades/pagos';
-import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 
-// Criterio 11 (crítico, RN-11, RN-28; «Cupo de una clase» de 004): con la solicitud `PAGO_RECHAZADO` (su matrícula está `CANCELADA` y su cupo se liberó), el registro vuelve a pedir el cupo de todas sus clases con `exigirCupoDeLaMatricula` (409 `SIN_CUPO` con `detalles.horas`) y, si tiene un
-// código, su uso con `exigirUsoAlVolverAPagar` (409 `DESCUENTO_NO_APLICABLE`), igual que el comprobante público y el cobro en efectivo. Con la reserva vigente (`PENDIENTE_PAGO`) el cupo ya es suyo y no se cuenta. Nunca hay más inscritos que el aforo, aunque recepción registre para una rechazada a la vez
+// Criterio 11 (crítico, RN-11, RN-28; «Cupo de una clase» de 004): con la solicitud `PAGO_RECHAZADO` (su matrícula está `CANCELADA` y su cupo se liberó), el registro vuelve a pedir el cupo de todas sus clases con `exigirCupoDeLaMatricula` (409 `SIN_CUPO` con `detalles.horas`), igual que el comprobante público y el cobro en efectivo. Con la reserva vigente (`PENDIENTE_PAGO`) el cupo ya es suyo y no se cuenta. Nunca hay más inscritos que el aforo, aunque recepción registre para una rechazada a la vez
 // que otra persona toma el último cupo (inscripción pública, otro registro, cobro en efectivo): uno responde 201 y el otro su 409.
-// Lecturas estrictas elegidas: (1) la clase del lunes tiene aforo 20; «última cupo» es 19 matrículas ocupando cupo más la rechazada; (2) el orden, como en el cobro: `SIN_CUPO` antes que `DESCUENTO_NO_APLICABLE`; el uso del código se pide antes que nada se escriba (sin pago, sin archivo, sin auditoría);
-// (3) la vigencia, el estado `activo` y los planes del código no se vuelven a mirar (el descuento quedó fijo); (4) los órdenes de llegada se fijan reteniendo la clase (`conRetencion` con `enOrden`): el primero que llega a la cola del bloqueo gana el último cupo.
+// Lecturas estrictas elegidas: (1) la clase del lunes tiene aforo 20; «última cupo» es 19 matrículas ocupando cupo más la rechazada; (2) con `SIN_CUPO` no se escribe nada (sin pago, sin archivo, sin auditoría);
+// (3) los órdenes de llegada se fijan reteniendo la clase (`conRetencion` con `enOrden`): el primero que llega a la cola del bloqueo gana el último cupo.
 
-describe('el cupo y el descuento al registrar el comprobante de una solicitud rechazada (criterio 11)', () => {
+describe('el cupo al registrar el comprobante de una solicitud rechazada (criterio 11)', () => {
   let ctx: AppConAlmacen;
   let e: EscenarioPagos;
   let cookies: ReturnType<typeof cookiesDePagos>;
@@ -295,128 +277,6 @@ describe('el cupo y el descuento al registrar el comprobante de una solicitud re
       expect(registrada.status, registrada.texto).toBe(201);
       expect([cobro.status, codigoDeRespuesta(cobro)], cobro.texto).toEqual([409, 'SIN_CUPO']);
       expect(await ocupacion(e.lunes.id)).toBe(20);
-    });
-  });
-
-  describe('el descuento tras un rechazo', () => {
-    const codigoEstrecho = (codigo = 'UNICO10', opciones: Parameters<typeof sembrarDescuento>[2] = {}) =>
-      sembrarDescuento(A(), e.adminA.id, { codigo, usosMaximos: 1, ...opciones });
-    /** Una solicitud con el pago rechazado y el código aplicado (la matrícula está CANCELADA: no cuenta como uso). */
-    async function rechazadaConElCodigo(codigo: CodigoSembrado): Promise<SolicitudSembrada> {
-      const rechazada = await sembrarRechazada(e, { monto: '42.00' });
-      await aplicarEnMatricula(A(), rechazada.matriculaId, codigo);
-      return rechazada;
-    }
-    /** Otra solicitud cobrable (S/ 42) con el código aplicado y, por tanto, un uso tomado. */
-    async function conElCodigo(codigo: CodigoSembrado): Promise<SolicitudSembrada> {
-      const cliente = await sembrarCobrable(e);
-      await aplicarEnMatricula(A(), cliente.matriculaId, codigo);
-      return cliente;
-    }
-
-    it('con el código agotado por otra persona, el registro responde 409 DESCUENTO_NO_APLICABLE con AGOTADO, sin pago, sin archivo, sin auditoría y sin cambiar nada', async () => {
-      const codigo = await codigoEstrecho();
-      const rechazada = await rechazadaConElCodigo(codigo);
-      await conElCodigo(codigo);
-      const antes = await snapshot();
-
-      const respuesta = await registro(rechazada, { monto: '38.00' });
-
-      expect(resumenDeMotivo(respuesta), respuesta.texto).toEqual([409, 'DESCUENTO_NO_APLICABLE', 'AGOTADO']);
-      expect(await snapshot()).toBe(antes);
-      expect(archivosBajo(ctx.raiz)).toEqual([]);
-      expect(await estadoVisibleDe(ctx, rechazada.token)).toBe('PAGO_RECHAZADO');
-    });
-
-    it('con el límite por alumno alcanzado por otra matrícula del alumno, responde LIMITE_DEL_ALUMNO', async () => {
-      const codigo = await sembrarDescuento(A(), e.adminA.id, {
-        codigo: 'UNAVEZ10',
-        usosPorAlumno: 1,
-        usosMaximos: 50,
-      });
-      const rechazada = await rechazadaConElCodigo(codigo);
-      await sembrarUsoDeOtroMes(A(), rechazada.alumnoId, e.plan.id, { anio: 2026, mes: 10 }, codigo);
-      const antes = await snapshot();
-
-      const respuesta = await registro(rechazada, { monto: '38.00' });
-
-      expect(resumenDeMotivo(respuesta), respuesta.texto).toEqual([409, 'DESCUENTO_NO_APLICABLE', 'LIMITE_DEL_ALUMNO']);
-      expect(await snapshot()).toBe(antes);
-    });
-
-    it('con usos disponibles se registra con el descuento aplicado (S/ 38): el pago queda por 38.00 y el uso vuelve a contar', async () => {
-      const codigo = await codigoEstrecho();
-      const rechazada = await rechazadaConElCodigo(codigo);
-      expect(await usosDelCodigo(A(), codigo.id, AHORA_007)).toBe(0);
-
-      const respuesta = await registro(rechazada, { monto: '38.00' });
-
-      expect(respuesta.status, respuesta.texto).toBe(201);
-      expect(pagoDe(respuesta).monto).toBe('38.00');
-      expect((await leerPagos(A())).filter((p) => p.estado === 'PENDIENTE_VERIFICACION').map((p) => p.monto)).toEqual([
-        '38.00',
-      ]);
-      expect(await usosDelCodigo(A(), codigo.id, AHORA_007)).toBe(1);
-    });
-
-    it('la vigencia, el estado activo y los planes no se vuelven a mirar: con usos disponibles, un código vencido, desactivado y de otro plan igual se respeta (S/ 38)', async () => {
-      const codigo = await codigoEstrecho('FIJO10', { usosMaximos: 5 });
-      const rechazada = await rechazadaConElCodigo(codigo);
-      const otroPlan = await crearPlanDePrueba(A(), { nombre: 'Plan de otro nivel de la academia A' });
-      await cambiarDescuento(A(), codigo.id, { fecha_fin: '2026-11-01', activo: false, plan_ids: [otroPlan.id] });
-
-      const respuesta = await registro(rechazada, { monto: '38.00' });
-
-      expect(respuesta.status, respuesta.texto).toBe(201);
-      expect(pagoDe(respuesta).monto).toBe('38.00');
-    });
-
-    it('SIN_CUPO va antes que el uso: con la clase llena y el código agotado, responde SIN_CUPO', async () => {
-      const codigo = await codigoEstrecho();
-      const rechazada = await rechazadaConElCodigo(codigo);
-      await conElCodigo(codigo);
-      await llenarClase(A(), e.lunes.id, e.plan.id, 20);
-
-      const respuesta = await registro(rechazada, { monto: '38.00' });
-
-      expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([e.lunes.id]));
-    });
-
-    it('con la reserva vigente (PENDIENTE_PAGO) el uso del código ya es suyo y no se vuelve a pedir: con usos_maximos 1 el registro se acepta (201)', async () => {
-      const codigo = await codigoEstrecho();
-      const cliente = await conElCodigo(codigo);
-      expect(await usosDelCodigo(A(), codigo.id, AHORA_007)).toBe(1);
-
-      const respuesta = await registro(cliente, { monto: '38.00' });
-
-      expect(respuesta.status, respuesta.texto).toBe(201);
-      expect(await usosDelCodigo(A(), codigo.id, AHORA_007)).toBe(1);
-    });
-
-    it('el reintento con la misma clave tras el 409 de uso agotado no deja nada; al quedar un uso libre se registra con descuento (201)', async () => {
-      const codigo = await codigoEstrecho();
-      const rechazada = await rechazadaConElCodigo(codigo);
-      const otra = await conElCodigo(codigo);
-      const datos = datosDeComprobante({ monto: '38.00' });
-      const antes = await snapshot();
-
-      const primero = await registrar(ctx, cookies.secretaria, rechazada.solicitudId, {}, { datos });
-      expect(resumenDeMotivo(primero)).toEqual([409, 'DESCUENTO_NO_APLICABLE', 'AGOTADO']);
-      expect(await snapshot()).toBe(antes);
-      await ejecutarComo(
-        'propietario',
-        `UPDATE matriculas SET estado = 'CANCELADA'::estado_matricula, reserva_vence_en = NULL WHERE academia_id = $1::uuid AND id = $2::uuid`,
-        [A(), otra.matriculaId],
-        { academiaId: A() },
-      );
-      const reintento = await registrar(ctx, cookies.secretaria, rechazada.solicitudId, {}, { datos });
-
-      expect(reintento.status, reintento.texto).toBe(201);
-      expect((await leerPagos(A())).filter((p) => p.estado === 'PENDIENTE_VERIFICACION').map((p) => p.monto)).toEqual([
-        '38.00',
-      ]);
-      expect(await leerAuditoriaDeAcademia(A(), 'PAGO_COMPROBANTE_REGISTRADO')).toHaveLength(1);
     });
   });
 });

@@ -31,12 +31,12 @@ export async function obtenerFormulario(nombreCorto: string, mes: string) {
     .datos;
 }
 
-/** La cotización y, si la persona escribió un código que aplica, el descuento (015, criterio 18). */
+/** La cotización del plan y el horario elegidos (criterio 9 de 005). */
 export async function cotizar(nombreCorto: string, datos: CotizarInscripcion) {
   return (await enviarJson('POST', `${base(nombreCorto)}/cotizacion`, datos, respuestaCotizacionSchema, [200])).datos;
 }
 
-/** El 201: la solicitud y, si hubo código, el descuento aplicado, junto a ella (015, DT-22). */
+/** El 201 con la solicitud creada. */
 export async function enviarInscripcion(nombreCorto: string, datos: EnviarInscripcion) {
   return (await enviarJson('POST', base(nombreCorto), datos, respuestaInscripcionCreadaSchema, [201])).datos;
 }

@@ -485,21 +485,6 @@ async function recorrerLaInscripcion(
 const inscripcionHasta = (destino: PasoDeInscripcion, opciones: { menor?: boolean; llenarElDestino?: boolean } = {}) =>
   conEsperaPorLimite((page) => recorrerLaInscripcion(page, destino, opciones));
 
-/** El resumen con el código de descuento sembrado aplicado: «Código VERANO10 aplicado.» y las líneas «Precio · Descuento · Total». */
-const resumenConCodigo = conEsperaPorLimite(async (page) => {
-  await recorrerLaInscripcion(page, 'resumen');
-  const seccion = page.getByRole('region', { name: '¿Tienes un código de descuento?' });
-  await page.getByRole('textbox', { name: 'Código de descuento' }).fill('VERANO10');
-  await seccion.getByRole('button', { name: 'Aplicar', exact: true }).click({ timeout: 5000 });
-  const aplicado = seccion.getByText('Código VERANO10 aplicado.');
-  await aplicado
-    .or(page.getByText(MENSAJE_DE_LIMITE_DEL_FORMULARIO))
-    .first()
-    .waitFor({ state: 'visible', timeout: 15_000 });
-  if (!(await aplicado.isVisible())) throw new LimiteDePeticiones('límite de peticiones al aplicar el código');
-  await page.getByLabel('Descuento aplicado').first().waitFor({ state: 'visible', timeout: 5000 });
-});
-
 /** El primer paso con los campos vacíos y «Siguiente» pulsado: los mensajes de error junto a cada campo. */
 const datosConErrores = conEsperaPorLimite(async (page) => {
   await recorrerLaInscripcion(page, 'datos');
@@ -961,12 +946,6 @@ export const PANTALLAS: readonly Pantalla[] = [
     preparar: inscripcionHasta('resumen'),
   },
   {
-    nombre: 'inscripcion-resumen-con-codigo',
-    rol: 'PUBLICO',
-    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
-    preparar: resumenConCodigo,
-  },
-  {
     nombre: 'inscripcion-confirmacion',
     rol: 'PUBLICO',
     ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
@@ -1108,7 +1087,6 @@ export const PANTALLAS: readonly Pantalla[] = [
   { nombre: 'configuracion', rol: 'ADMIN', ruta: () => '/panel/configuracion' },
   { nombre: 'planes', rol: 'ADMIN', ruta: () => '/panel/planes' },
   { nombre: 'clases', rol: 'ADMIN', ruta: () => '/panel/clases' },
-  { nombre: 'descuentos', rol: 'ADMIN', ruta: () => '/panel/descuentos' },
   { nombre: 'cierres', rol: 'ADMIN', ruta: () => '/panel/cierres' },
   {
     nombre: 'cierre-detalle',
@@ -1141,13 +1119,6 @@ export const PANTALLAS: readonly Pantalla[] = [
     preparar: elegirOtroDiaDeLaGrilla,
     soloAnchos: [360],
   },
-  dialogoEnLaVentana('descuentos-nuevo', 'ADMIN', () => '/panel/descuentos', abrirDialogo('Nuevo código')),
-  dialogoEnLaVentana(
-    'descuentos-editar',
-    'ADMIN',
-    () => '/panel/descuentos',
-    abrirDialogoPorNombre(/^Editar el código /),
-  ),
   // La sección «Registrar un cierre» abierta (no es un diálogo: página completa).
   { nombre: 'cierres-registrar', rol: 'ADMIN', ruta: () => '/panel/cierres', preparar: abrirElFormularioDeCierre },
   dialogoEnLaVentana(

@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la renovación tardía de noviembre paga el precio entero del plan (S/ 40.00).
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 22, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo y la prioridad son por día y hora (`horas` en la oferta, `detalles.horas`, `conPrioridad` como día y hora) y el cupo bajado es el de la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { diaYHoraDeClase, horarioDeClases } from '../../utilidades/cupos-por-hora';
@@ -123,7 +124,7 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
 
       const { respuesta } = await pedir('YAPE', cookies.secretaria, extra.alumnoId, {
         seleccion: { mes: '2026-11' },
-        total: '10.00',
+        total: '40.00',
         fechaOperacion: '2026-11-26',
       });
 

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { metodoPagoSchema } from './caja';
 import { datosDePagoPublicosSchema } from './qr-yape';
-import { descuentoAplicadoSchema } from './descuentos';
 import { montoDeLecturaSchema } from './dinero';
 import { diaSemanaSchema, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
 import { estadoPagoSchema, pagoSchema } from './pagos';
@@ -84,9 +83,6 @@ const baseVistaSolicitud = {
   mes: z.string(),
   clasesTotales: z.number().int(),
   monto: z.string(),
-  esProporcional: z.boolean(),
-  /** Solo si la solicitud tiene un código aplicado (015, criterio 31): su `monto` es el total a cobrar con ese descuento. */
-  descuento: descuentoAplicadoSchema.optional(),
 };
 
 /**
@@ -262,10 +258,8 @@ export const solicitudPanelSchema = z.strictObject({
   clasesTotales: z.number().int().min(0),
   /** Texto con dos decimales: el total a cobrar (007, criterio 10), con el ajuste si lo hay, redondeado hacia arriba al sol. */
   monto: z.string().regex(/^[0-9]+\.[0-9]{2}$/, 'El monto debe ser un texto con dos decimales.'),
-  /** El ajuste del administrador (RN-25): el monto calculado al inscribirse y el motivo; `null` si no hay. */
+  /** El ajuste del monto, de la secretaria o del administrador (RN-25, D-43): el monto calculado al inscribirse y el motivo; `null` si no hay. */
   ajuste: z.strictObject({ montoCalculado: montoDeLecturaSchema, motivo: z.string() }).nullable(),
-  /** Solo si la solicitud tiene un código aplicado (015, criterio 31): `monto` es el total a cobrar con ese descuento. */
-  descuento: descuentoAplicadoSchema.optional(),
   /** El último pago de la matrícula (007, criterio 29), o `null`. Sin la clave del comprobante, la IP ni quién lo registró. */
   pago: z
     .strictObject({

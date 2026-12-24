@@ -22,6 +22,7 @@ const servidor = servidorDePruebas();
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): suma `evaluaciones` y `solicitudes_cambio_nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): suma `multimedia`. No se quitó ni se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): suma `descuentos`. No se quitó ni se cambió nada más.
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): sale la tabla `descuentos`.
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): suma `clases_particulares`. No se quitó ni se cambió nada más.
 // Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): suma `cierres`. `recuperaciones_cierre` entra con la 017b, que crea esa tabla. No se quitó ni se cambió nada más.
 // Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): suma `recuperaciones_cierre`. No se quitó ni se cambió nada más.
@@ -53,7 +54,6 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'configuraciones',
   'consentimientos',
   'cupos_por_hora',
-  'descuentos',
   'evaluaciones',
   'fichas_medicas',
   'inasistencias',

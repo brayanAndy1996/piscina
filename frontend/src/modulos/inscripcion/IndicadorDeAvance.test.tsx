@@ -186,7 +186,6 @@ const COTIZACION = {
   clasesPorMes: 8,
   precioPlan: '90.00',
   monto: '34.00',
-  esProporcional: true,
 };
 
 function servidor(extra: Record<string, Manejador> = {}) {

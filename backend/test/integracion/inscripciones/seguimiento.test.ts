@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`, y la solicitud enviada paga el precio entero con las clases del plan.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { fijarConfiguracion } from '../../utilidades/configuracion';
 import { contarAuditoria, fijarEstadoDeAcademia } from '../../utilidades/usuarios';
@@ -35,7 +36,7 @@ import {
 //       Un cuerpo con token y código a la vez, o sin ninguno, responde 400 SOLICITUD_INVALIDA.
 //   32. VistaSolicitud (estricta): codigo, estado (PENDIENTE_PAGO, VENCIDA o CANCELADA), creadaEn, reservaVenceEn (solo en PENDIENTE_PAGO),
 //       nombres (sin apellidos), plan { nombre }, clases { nivel, diaSemana, horaInicio, horaFin }, mes, clasesTotales, monto,
-//       esProporcional y fotoCargada; nunca DNI, apellidos, fecha de nacimiento, edad, teléfono, correo, dirección, datos médicos,
+//       fotoCargada; nunca DNI, apellidos, fecha de nacimiento, edad, teléfono, correo, dirección, datos médicos,
 //       apoderado, consentimientos, foto, ids internos ni el hash del token.
 
 describe('seguimiento de la solicitud (criterios 29 a 32)', () => {
@@ -72,7 +73,6 @@ describe('seguimiento de la solicitud (criterios 29 a 32)', () => {
     'clasesTotales',
     'codigo',
     'creadaEn',
-    'esProporcional',
     'estado',
     'fotoCargada',
     'mes',
@@ -121,9 +121,8 @@ describe('seguimiento de la solicitud (criterios 29 a 32)', () => {
         codigo: creada.codigo,
         estado: 'PENDIENTE_PAGO',
         mes: '2026-11',
-        clasesTotales: 9,
-        monto: '90.00',
-        esProporcional: true,
+        clasesTotales: 12,
+        monto: '120.00',
         fotoCargada: false,
         nombres: 'Camila',
       });
@@ -385,7 +384,6 @@ describe('seguimiento de la solicitud (criterios 29 a 32)', () => {
         mes: '2026-11',
         clasesTotales: 9,
         monto: '90.00',
-        esProporcional: true,
         fotoCargada: false,
       });
       expect(new Date(solicitud['creadaEn'] as string).toISOString()).toBe(AHORA_005.toISOString());

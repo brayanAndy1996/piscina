@@ -15,7 +15,7 @@ import { ETIQUETA_DE_CONCEPTO, ETIQUETA_DE_ESTADO_DE_PAGO } from './formato';
 interface PropiedadesFiltros {
   reporte: ReporteDeDinero;
   opciones: RespuestaOpcionesDeReportes;
-  /** `TODO` (el administrador) o `SU_CAJA` (la secretaria): la secretaria no elige persona y escribe el código en vez de elegirlo. */
+  /** `TODO` (el administrador) o `SU_CAJA` (la secretaria): la secretaria no elige persona. */
   alcance: Alcance | undefined;
   /** Hoy en Lima, `AAAA-MM-DD`. */
   hoy: string;
@@ -144,27 +144,15 @@ export function FiltrosDeReporte({ reporte, opciones, alcance, hoy, erroresDelSe
           </CampoSelect>
         ) : null}
 
-        {tiene('codigo') ? (
-          esAdministrador ? (
-            <CampoSelect etiqueta="Código de descuento" error={error('codigo')} {...campo('codigo')}>
-              <option value="">Todos los códigos</option>
-              {opciones.codigos.map((codigo) => (
-                <option key={codigo} value={codigo}>
-                  {codigo}
-                </option>
-              ))}
-            </CampoSelect>
-          ) : (
-            <CampoTexto
-              etiqueta="Código de descuento"
-              type="text"
-              autoComplete="off"
-              maxLength={40}
-              ayuda="Déjalo vacío para ver todos."
-              error={error('codigo')}
-              {...campo('codigo')}
-            />
-          )
+        {tiene('ajustadoPorId') ? (
+          <CampoSelect etiqueta="Quién ajustó" error={error('ajustadoPorId')} {...campo('ajustadoPorId')}>
+            <option value="">Todas las personas</option>
+            {opciones.ajustadores.map((persona) => (
+              <option key={persona.id} value={persona.id}>
+                {persona.nombres} {persona.apellidos}
+              </option>
+            ))}
+          </CampoSelect>
         ) : null}
       </div>
       <p className="text-sm text-pizarra">

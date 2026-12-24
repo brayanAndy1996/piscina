@@ -13,7 +13,6 @@ import { Icono } from '../../componentes/iconos';
 import { ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { frasePorTelefono } from '../../componentes/Telefono';
 import { ETIQUETA_METODO } from '../caja/montos';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { PRESENTACION_ESTADO } from './presentacion-estado';
 
 function Explicacion({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
@@ -108,10 +107,7 @@ export function VistaSeguimiento({
 
       <dl className="grid gap-x-4 gap-y-2 text-sm tabular-nums md:grid-cols-[auto_1fr]">
         <dt className="font-medium text-pizarra md:text-noche">Monto</dt>
-        <dd className="mb-2 text-noche md:mb-0">
-          {formatearSoles(solicitud.monto)} (el precio ya incluye IGV)
-          {solicitud.descuento ? <LineasDeDescuento descuento={solicitud.descuento} className="mt-1 max-w-sm" /> : null}
-        </dd>
+        <dd className="mb-2 text-noche md:mb-0">{formatearSoles(solicitud.monto)} (el precio ya incluye IGV)</dd>
         {pagoConfirmado ? (
           <>
             <dt className="font-medium text-pizarra md:text-noche">Pago</dt>
@@ -156,10 +152,7 @@ export function VistaSeguimiento({
         <dt className="font-medium text-pizarra md:text-noche">Mes</dt>
         <dd className="mb-2 text-noche md:mb-0">{formatearMesDeInscripcion(solicitud.mes)}</dd>
         <dt className="font-medium text-pizarra md:text-noche">Clases</dt>
-        <dd className="mb-2 text-noche md:mb-0">
-          {solicitud.clasesTotales}
-          {solicitud.esProporcional ? ' (proporcional al resto del mes)' : ''}
-        </dd>
+        <dd className="mb-2 text-noche md:mb-0">{solicitud.clasesTotales}</dd>
       </dl>
     </article>
   );

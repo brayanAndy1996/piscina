@@ -1,5 +1,5 @@
 // Reportes de asistencia y mensualidades (spec 034a: R4, R5 y R7 con `opciones-asistencia`; 034b suma R10, R11, R13 y R15), en `ReportesDeAsistenciaController`, y reportes de dinero (spec 033): R1 «Ingresos y finanzas», R2 «Ingresos diarios» y R3 «Cierres de caja» con sus opciones de filtro (033a), R8 «Pagos por Yape y transferencia»,
-// R9 «Uso de descuentos» y R14 «Pagos a entrenadores» (033b), y la base de exportación a
+// R14 «Pagos a entrenadores» (033b) y R9 «Ajustes de monto» (039), y la base de exportación a
 // Excel y PDF que reutilizan la 034 y la 036 (sin Nest las funciones de documento y los generadores):
 //   DocumentoDeReporte                el modelo común que arma la función de documento de cada reporte y leen los dos generadores.
 //   GENERADOR_EXCEL_REPORTE y GENERADOR_PDF_REPORTE  los tokens de los generadores (las pruebas los reemplazan); `generarExcelDeReporte` y `generarPdfDeReporte` son los reales.

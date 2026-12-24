@@ -1,8 +1,10 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 7 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): las opciones traen `ajustadores` (quien hizo algún ajuste) en lugar de `codigos`, y R9 es `AJUSTES_DE_MONTO`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Objeto } from '../../utilidades/caja';
-import { sembrarDescuento } from '../../utilidades/escenario-descuentos';
+import { ejecutarComo } from '../../utilidades/base-datos';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
+import { sembrarSolicitud } from '../../utilidades/inscripciones';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { crearUsuarioDePrueba, type UsuarioDePrueba } from '../../utilidades/usuarios';
 import {
@@ -21,18 +23,18 @@ import {
 //   - `reportes`: los que puede ver, en el orden de la tabla del criterio 1 (AD, los seis; S, R1, R2, R3 y R8);
 //   - `personas`: para AD, los administradores y secretarias de A (activos o no), por apellidos y nombres; para S, solo ella;
 //   - `planes`: los planes de A (id, nombre y si está activo), por nombre;
-//   - `entrenadores` y `codigos`: para AD, los entrenadores de A (por apellidos) y los textos de los códigos de A (por código); para S, listas vacías.
+//   - `entrenadores` y `ajustadores`: para AD, los entrenadores de A (por apellidos) y quienes hicieron algún ajuste de monto en A (id, nombres y apellidos, por apellidos y nombres); para S, listas vacías.
 //   Nada de B ni del Superadmin; sin DNI.
 // Lecturas elegidas: (1) la forma de cada elemento de `reportes` no está fijada en el contrato (un texto o un objeto con su nombre): se lee con `nombreDeOpcion`; (2) en la entrega 033a solo existen R1, R2 y R3, y R8, R9 y R14 llegan con la 033b:
 // la prueba exige que los tres primeros sean R1, R2 y R3 en ese orden, que todos sean nombres de reporte válidos y que la secretaria no reciba R9 ni R14; (3) los órdenes se comparan con nombres de ASCII sin tildes (el orden de la base y el
-// de JavaScript coinciden); (4) el escenario no tiene cobros: los planes de apoyo que crea cada ingreso de las utilidades de caja no se mezclan con los planes de la prueba.
+// de JavaScript coinciden); (4) los ajustes se siembran en matrículas sin pago (quién ajustó se lee de la matrícula), así que no hay cobros ni planes de apoyo que se mezclen con los de la prueba.
 
 const NOMBRES_DE_REPORTE = [
   'INGRESOS',
   'INGRESOS_DIARIOS',
   'CIERRES_CAJA',
   'PAGOS_YAPE_TRANSFERENCIA',
-  'DESCUENTOS',
+  'AJUSTES_DE_MONTO',
   'PAGOS_ENTRENADORES',
 ];
 
@@ -78,11 +80,22 @@ describe('las opciones de filtro según el alcance (criterio 40)', () => {
       { id: e.plan.id, nombre: 'Plan 3 por semana', activo: true },
       { id: ultimo.id, nombre: 'Zeta plan', activo: true },
     ];
-    await sembrarDescuento(e.A.id, e.adminA.id, { codigo: 'VERANO26' });
-    await sembrarDescuento(e.A.id, e.adminA.id, { codigo: 'ABRIL25', activo: false });
-    await sembrarDescuento(e.B.id, e.adminB.id, { codigo: 'VERANO26' });
-    await sembrarDescuento(e.B.id, e.adminB.id, { codigo: 'SOLOENB26' });
+    await sembrarAjuste(e.A.id, e.plan.id, e.secretariaA.id);
+    await sembrarAjuste(e.A.id, e.plan.id, anaAlvarez.id);
+    await sembrarAjuste(e.A.id, e.plan.id, anaAlvarez.id);
+    await sembrarAjuste(e.B.id, e.planB.id, e.secretariaB.id);
   });
+  /** Una matrícula vencida (no ocupa nada) con el monto ajustado por `ajustadoPor`, como dueño. */
+  async function sembrarAjuste(academiaId: string, planId: string, ajustadoPor: string): Promise<void> {
+    const cliente = await sembrarSolicitud(academiaId, { planId, claseIds: [], estado: 'VENCIDA' });
+    await ejecutarComo(
+      'propietario',
+      `UPDATE matriculas SET monto_ajustado = 100, motivo_ajuste = 'Ajuste de prueba', ajustado_por = $3::uuid, ajustado_en = now()
+        WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      [academiaId, cliente.matriculaId, ajustadoPor],
+      { academiaId },
+    );
+  }
   beforeEach(() => {
     exigirRutasDeReportes(ctx.app);
     ctx.reloj.fijar(AHORA_033);
@@ -130,7 +143,7 @@ describe('las opciones de filtro según el alcance (criterio 40)', () => {
     const nombres = ((await opcionesDe(cookies.secretaria))['reportes'] as unknown[]).map(nombreDeOpcion);
 
     expect(nombres.slice(0, 3)).toEqual(['INGRESOS', 'INGRESOS_DIARIOS', 'CIERRES_CAJA']);
-    expect(nombres).not.toContain('DESCUENTOS');
+    expect(nombres).not.toContain('AJUSTES_DE_MONTO');
     expect(nombres).not.toContain('PAGOS_ENTRENADORES');
     for (const nombre of nombres)
       expect(['INGRESOS', 'INGRESOS_DIARIOS', 'CIERRES_CAJA', 'PAGOS_YAPE_TRANSFERENCIA'], nombre).toContain(nombre);
@@ -170,7 +183,7 @@ describe('las opciones de filtro según el alcance (criterio 40)', () => {
     expect(delAdmin.map((plan) => plan['id'])).not.toContain(e.planB.id);
   });
 
-  it('criterio 40: para el administrador, «entrenadores» son los de A por apellidos y «codigos» los textos de los códigos de A por código (también el inactivo); para la secretaria, dos listas vacías', async () => {
+  it('criterio 40: para el administrador, «entrenadores» son los de A por apellidos y «ajustadores» quienes hicieron algún ajuste en A, una vez cada uno; para la secretaria, dos listas vacías', async () => {
     const delAdmin = await opcionesDe(cookies.admin);
     const deLaSecretaria = await opcionesDe(cookies.secretaria);
 
@@ -182,17 +195,17 @@ describe('las opciones de filtro según el alcance (criterio 40)', () => {
     expect(delAdmin['entrenadores']).toEqual(
       porApellidosYNombres([persona(e.entrenadorA), persona(zoilaAbanto), entrenadorDelEscenario]),
     );
-    expect(delAdmin['codigos']).toEqual(['ABRIL25', 'VERANO26']);
+    expect(delAdmin['ajustadores']).toEqual(porApellidosYNombres([persona(e.secretariaA), persona(anaAlvarez)]));
     expect(deLaSecretaria['entrenadores']).toEqual([]);
-    expect(deLaSecretaria['codigos']).toEqual([]);
+    expect(deLaSecretaria['ajustadores']).toEqual([]);
   });
 
-  it('criterio 40: el administrador de B recibe solo lo de B: sus dos personas, su plan, su entrenador y sus dos códigos', async () => {
+  it('criterio 40: el administrador de B recibe solo lo de B: sus dos personas, su plan, su entrenador y quien ajustó', async () => {
     const deB = await opcionesDe(cookies.adminB);
 
     expect(deB['personas']).toEqual(porApellidosYNombres([persona(e.adminB), persona(e.secretariaB)]));
     expect((deB['planes'] as Objeto[]).map((plan) => plan['id'])).toEqual([e.planB.id]);
-    expect(deB['codigos']).toEqual(['SOLOENB26', 'VERANO26']);
+    expect(deB['ajustadores']).toEqual([persona(e.secretariaB)]);
     expect((deB['entrenadores'] as Objeto[]).map((entrenador) => entrenador['id'])).toEqual([e.lunesB.entrenador_id]);
   });
 
@@ -206,9 +219,9 @@ describe('las opciones de filtro según el alcance (criterio 40)', () => {
       expect(respuesta.texto).not.toContain(e.A.id);
       expect(respuesta.texto).not.toContain(e.B.id);
     }
-    for (const huella of [e.adminB.id, e.planB.id, 'SOLOENB26', 'Elena', 'Fabiola'])
+    for (const huella of [e.adminB.id, e.secretariaB.id, e.planB.id, 'Elena', 'Fabiola'])
       expect(deA.texto, huella).not.toContain(huella);
-    for (const huella of [e.adminA.id, e.plan.id, 'ABRIL25', 'Rosa', 'Lucia'])
+    for (const huella of [e.adminA.id, e.secretariaA.id, e.plan.id, anaAlvarez.id, 'Rosa', 'Lucia'])
       expect(deB.texto, huella).not.toContain(huella);
   });
 });

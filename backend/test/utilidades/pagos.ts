@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { conClienteComo, type Contexto, ejecutarComo, type RolPruebas } from './base-datos';
@@ -263,9 +264,9 @@ function sentenciasDeMatriculaDeApoyo(
     },
     {
       sql: `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                  es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en,
+                                  precio_plan, monto_calculado, estado, reserva_vence_en,
                                   creado_en, actualizado_en)
-            VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0, false, 120.00, 12,
+            VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0, 120.00,
                     120.00, 'CANCELADA'::estado_matricula, NULL, now(), now())`,
       valores: [ids.matriculaId, academiaId, alumnoId, ids.planId],
     },

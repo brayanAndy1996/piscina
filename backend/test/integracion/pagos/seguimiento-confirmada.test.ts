@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria } from '../../utilidades/usuarios';
 import {
@@ -34,7 +35,6 @@ const CLAVES_DE_LA_VISTA_CONFIRMADA = [
   'clasesTotales',
   'codigo',
   'creadaEn',
-  'esProporcional',
   'estado',
   'mes',
   'monto',
@@ -93,7 +93,6 @@ describe('seguimiento de una solicitud confirmada (criterios 24 y 28)', () => {
       mes: '2026-11',
       clasesTotales: 5,
       monto: '42.00',
-      esProporcional: true,
       pago: { metodo: 'EFECTIVO', monto: '42.00', confirmadoEn: AHORA_007.toISOString(), numeroTicket: 1 },
     });
     expect(Object.keys(vista(respuesta)['pago'] as Objeto).sort()).toEqual([
@@ -178,7 +177,7 @@ describe('seguimiento de una solicitud confirmada (criterios 24 y 28)', () => {
     const vencida = await porToken(anterior.token);
 
     expect(Object.keys(vista(vencida)).sort()).toEqual(
-      ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'esProporcional', 'estado', 'mes', 'monto', 'plan'].sort(),
+      ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'estado', 'mes', 'monto', 'plan'].sort(),
     );
     expect(vista(vencida)['estado']).toBe('VENCIDA');
     expect(vencida.texto).not.toContain('Valeria');
@@ -196,7 +195,6 @@ describe('seguimiento de una solicitud confirmada (criterios 24 y 28)', () => {
         'clasesTotales',
         'codigo',
         'creadaEn',
-        'esProporcional',
         'estado',
         'fotoCargada',
         'mes',

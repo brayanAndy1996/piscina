@@ -1,4 +1,5 @@
 // spec: 011-panel-alumno (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -422,11 +423,11 @@ export async function sembrarDatosSensibles(
   const motivoDelAjuste = `MOTIVO-AJUSTE-UNICO-${n}`;
   await ejecutarComo(
     'propietario',
-    `UPDATE matriculas SET monto_ajustado = 88.50, motivo_ajuste = $3 WHERE academia_id = $1::uuid AND id = $2::uuid`,
+    `UPDATE matriculas SET monto_ajustado = 88517, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid`,
     [academiaId, alumno.matriculaId, motivoDelAjuste],
     contexto,
   );
-  textos.push(motivoDelAjuste, '88.5');
+  textos.push(motivoDelAjuste, '88517');
 
   // Una asistencia posterior con su motivo y quién la registró.
   const motivoPosterior = `MOTIVO-POSTERIOR-UNICO-${n}`;
@@ -466,9 +467,7 @@ export async function sembrarDatosSensibles(
       fecha_fin: '2026-12-31',
       clases_totales: 12,
       clases_usadas: 0,
-      es_proporcional: false,
       precio_plan: '120.00',
-      clases_por_mes_plan: 12,
       monto_calculado: '120.00',
       estado: diciembre === 'PAGADA' ? 'VIGENTE' : 'RESERVADA',
       reserva_vence_en: null,

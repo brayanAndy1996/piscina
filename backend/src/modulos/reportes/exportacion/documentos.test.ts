@@ -32,7 +32,7 @@ const ingresos = (cambios: Partial<RespuestaIngresos> = {}): RespuestaIngresos =
   porDia: [{ fecha: '2026-11-01', ...CERO }],
   porSemana: [{ desde: '2026-11-01', hasta: '2026-11-01', ...CERO }],
   porMes: [{ mes: '2026-11', desde: '2026-11-01', hasta: '2026-11-01', ...CERO }],
-  descuentos: { cantidad: 0, totalSinDescuento: '0.00', montoDescontado: '0.00', totalCobrado: '0.00' },
+  ajustes: { cantidad: 0, montoCalculado: '0.00', rebajas: '0.00', recargos: '0.00', montoCobrado: '0.00' },
   egresos: { total: '0.00', porConcepto: [] },
   neto: '0.00',
   ...cambios,
@@ -57,10 +57,10 @@ describe('el documento de R1', () => {
     );
   });
 
-  it('los filtros van en palabras: el método y el concepto del filtro, y el plan, la persona y el código leídos en la misma lectura; uno que no existe dice «No se encontró»', () => {
+  it('los filtros van en palabras: el método y el concepto del filtro, y el plan y la persona leídos en la misma lectura; uno que no existe dice «No se encontró»', () => {
     const documento = documentoDeIngresos(ingresos({ filtros: { metodo: 'YAPE', concepto: 'MENSUALIDAD' } }), {
       ...CONTEXTO,
-      etiquetas: { plan: 'Intermedio', persona: null, codigo: 'VERANO26' },
+      etiquetas: { plan: 'Intermedio', persona: null },
     });
 
     expect(documento.filtros).toEqual([
@@ -68,7 +68,6 @@ describe('el documento de R1', () => {
       { etiqueta: 'Concepto', valor: 'Mensualidad' },
       { etiqueta: 'Plan', valor: 'Intermedio' },
       { etiqueta: 'Persona', valor: 'No se encontró' },
-      { etiqueta: 'Código', valor: 'VERANO26' },
     ]);
   });
 
@@ -78,7 +77,7 @@ describe('el documento de R1', () => {
     const tablas = documento.hojas[0]?.tablas ?? [];
     expect(tablas.map((tabla) => tabla.titulo)).toEqual([
       'Ingresos por concepto',
-      'Descuentos otorgados',
+      'Ajustes de monto',
       'Egresos',
       'Neto',
     ]);

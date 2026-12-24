@@ -4,7 +4,7 @@ import {
   consultaCierresYRecuperacionesSchema,
   consultaClasesParticularesDeReporteSchema,
   consultaDeCajasSchema,
-  consultaDescuentosSchema,
+  consultaAjustesDeMontoSchema,
   consultaExcepcionesSchema,
   consultaIngresosSchema,
   consultaMensualidadesSchema,
@@ -35,7 +35,8 @@ export interface CamposDeFiltros {
   concepto: string;
   planId: string;
   personaId: string;
-  codigo: string;
+  /** R9: quién hizo el ajuste; vacío, todos. */
+  ajustadoPorId: string;
   /** R8: `PENDIENTE_VERIFICACION` o `RECHAZADO`; vacío, los dos. R7: el estado de la mensualidad. R10: el estado de la clase particular. */
   estado: string;
   /** R13: el tipo de excepción; vacío, los cuatro. */
@@ -63,7 +64,7 @@ export const CAMPOS_VACIOS: CamposDeFiltros = {
   concepto: '',
   planId: '',
   personaId: '',
-  codigo: '',
+  ajustadoPorId: '',
   estado: '',
   tipo: '',
   entrenadorId: '',
@@ -80,11 +81,11 @@ export type ConsultaDeReporte = Readonly<Record<string, string>>;
 
 /** Los campos de cada reporte. */
 export const CAMPOS_POR_REPORTE: Readonly<Record<ReporteDeLaPantalla, readonly (keyof CamposDeFiltros)[]>> = {
-  INGRESOS: ['desde', 'hasta', 'metodo', 'concepto', 'planId', 'personaId', 'codigo'],
+  INGRESOS: ['desde', 'hasta', 'metodo', 'concepto', 'planId', 'personaId'],
   INGRESOS_DIARIOS: ['desde', 'hasta', 'personaId'],
   CIERRES_CAJA: ['desde', 'hasta', 'personaId'],
   PAGOS_YAPE_TRANSFERENCIA: ['desde', 'hasta', 'estado'],
-  DESCUENTOS: ['desde', 'hasta', 'codigo'],
+  AJUSTES_DE_MONTO: ['desde', 'hasta', 'ajustadoPorId'],
   PAGOS_ENTRENADORES: ['desde', 'hasta', 'entrenadorId'],
   ASISTENCIA_GENERAL: ['desde', 'hasta', 'claseId', 'nivel', 'horaInicio', 'entrenadorId'],
   ASISTENCIA_ALUMNO: ['alumnoId', 'desde', 'hasta'],
@@ -100,7 +101,7 @@ const ESQUEMA_POR_REPORTE = {
   INGRESOS_DIARIOS: consultaDeCajasSchema,
   CIERRES_CAJA: consultaDeCajasSchema,
   PAGOS_YAPE_TRANSFERENCIA: consultaPagosYapeTransferenciaSchema,
-  DESCUENTOS: consultaDescuentosSchema,
+  AJUSTES_DE_MONTO: consultaAjustesDeMontoSchema,
   PAGOS_ENTRENADORES: consultaPagosEntrenadoresSchema,
   ASISTENCIA_GENERAL: consultaAsistenciaGeneralSchema,
   ASISTENCIA_ALUMNO: consultaAsistenciaAlumnoSchema,
@@ -136,7 +137,7 @@ export type ResultadoDeLaConsulta =
   { ok: true; consulta: ConsultaDeReporte } | { ok: false; errores: Partial<Record<keyof CamposDeFiltros, string>> };
 
 /**
- * Valida lo escrito: el esquema del reporte (forma de las fechas, fechas que existen, código, orden y tope de 12 meses cuando están las dos) y después el rango que
+ * Valida lo escrito: el esquema del reporte (forma de las fechas, fechas que existen, orden y tope de 12 meses cuando están las dos) y después el rango que
  * la API va a aplicar con sus valores por omisión (una sola fecha puede quedar posterior a hoy o a más de 12 meses). `hoy` es el de Lima.
  */
 export function consultaDeCampos(

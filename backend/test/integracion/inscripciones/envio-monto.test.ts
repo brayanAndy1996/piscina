@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo: el monto ya no baja cuando empieza una clase de hoy (ese caso pasa a decir que se acepta) y la cotización no trae `esProporcional`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { actualizarFila } from '../../utilidades/planes-clases';
 import { contarAuditoria } from '../../utilidades/usuarios';
@@ -26,7 +27,7 @@ import {
 // monto calculado al enviar (con el precio del plan en ese momento y "ahora") no es igual a `montoMostrado`, 409 MONTO_CAMBIO con la
 // cotización nueva en `detalles.cotizacion`. Ninguno escribe nada. Casos: envío a las 23:59:59 del 30 de noviembre en Lima con la
 // cotización de noviembre, procesado a las 00:00:00 del 1 de diciembre (MES_CAMBIO); el administrador cambia el precio entre la
-// cotización y el envío (MONTO_CAMBIO); empieza una de las clases de hoy entre la cotización y el envío (MONTO_CAMBIO si el monto baja).
+// cotización y el envío (MONTO_CAMBIO). Que empiece una clase de hoy entre la cotización y el envío ya no cambia el monto (precio fijo).
 
 describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
   let ctx: AppInscripciones;
@@ -106,7 +107,6 @@ describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
         clasesRestantes: 13,
         clasesTotales: 12,
         monto: '120.00',
-        esProporcional: false,
       });
     });
   });
@@ -116,7 +116,7 @@ describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
       const antes = await estado();
 
       const respuesta = await enviar(
-        await cuerpoInscripcion(e, { sobre: { inscripcion: { montoMostrado: '120.00' } } }),
+        await cuerpoInscripcion(e, { sobre: { inscripcion: { montoMostrado: '90.00' } } }),
       );
 
       expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'MONTO_CAMBIO']);
@@ -130,7 +130,7 @@ describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
       const cotizacion = await cotizar();
       expect(cotizacion.status, cotizacion.texto).toBe(200);
       const visto = (cotizacion.body?.['cotizacion'] as Objeto)['monto'] as string;
-      expect(visto).toBe('90.00');
+      expect(visto).toBe('120.00');
       const cuerpo = await cuerpoInscripcion(e, { sobre: { inscripcion: { montoMostrado: visto } } });
       await actualizarFila('propietario', 'planes', e.A.id, e.plan.id, { precio: '150.00' });
       const antes = await estado();
@@ -139,7 +139,7 @@ describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
 
       expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'MONTO_CAMBIO']);
       const nueva = detallesDe(respuesta)['cotizacion'] as Objeto;
-      expect(nueva).toMatchObject({ precioPlan: '150.00', monto: '113.00', clasesTotales: 9, esProporcional: true });
+      expect(nueva).toMatchObject({ precioPlan: '150.00', monto: '150.00', clasesTotales: 12 });
       expect(await estado()).toEqual(antes);
       const otraVez = await enviar(
         await cuerpoInscripcion(e, { sobre: { inscripcion: { montoMostrado: nueva['monto'] } } }),
@@ -156,43 +156,24 @@ describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
       expect(respuesta.status, respuesta.texto).toBe(201);
     });
 
-    it('criterio 19: empieza una de las clases de hoy entre la cotización y el envío: el monto baja y responde MONTO_CAMBIO', async () => {
-      // Miércoles 11 de noviembre: la clase de las 18:00 todavía no empezó a las 10:00 (quedan 9 clases) y a las 18:30 ya empezó (8).
+    it('criterio 19 (039, criterio 2): que empiece una clase de hoy entre la cotización y el envío no cambia el monto: el envío con lo cotizado se acepta y la matrícula tiene las 12 clases', async () => {
+      // Miércoles 11 de noviembre: a las 10:00 quedan 9 clases y a las 18:30 ya empezó la de las 18:00 (quedan 8).
       const cotizacion = await cotizar();
-      expect((cotizacion.body?.['cotizacion'] as Objeto)['monto']).toBe('90.00');
+      expect((cotizacion.body?.['cotizacion'] as Objeto)['monto']).toBe('120.00');
       const cuerpo = await cuerpoInscripcion(e);
       ctx.reloj.fijar(new Date('2026-11-11T23:30:00.000Z')); // 18:30 en Lima
-      const antes = await estado();
 
       const respuesta = await enviar(cuerpo);
 
-      expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'MONTO_CAMBIO']);
-      expect(detallesDe(respuesta)['cotizacion']).toMatchObject({
-        clasesRestantes: 8,
-        clasesTotales: 8,
-        monto: '80.00',
-      });
-      expect(await estado()).toEqual(antes);
-    });
-
-    it('criterio 19: la clase de hoy cuenta hasta el segundo antes de empezar: a las 17:59:59 de Lima se acepta con 9 clases y a las 18:00:00 ya es MONTO_CAMBIO', async () => {
-      const cuerpo = await cuerpoInscripcion(e);
-
-      ctx.reloj.fijar(new Date('2026-11-11T22:59:59.000Z')); // 17:59:59 en Lima
-      const antes = await enviar(await cuerpoInscripcion(e));
-      expect(antes.status, antes.texto).toBe(201);
-
-      ctx.reloj.fijar(new Date('2026-11-11T23:00:00.000Z')); // 18:00:00 en Lima
-      const despues = await enviar(cuerpo);
-
-      expect([despues.status, codigoDe(despues)], despues.texto).toEqual([409, 'MONTO_CAMBIO']);
+      expect(respuesta.status, respuesta.texto).toBe(201);
+      expect((await leerMatriculas(e.A.id))[0]).toMatchObject({ monto_calculado: '120.00', clases_totales: 12 });
     });
 
     it('criterio 19: lo que se guarda es lo calculado en el servidor, nunca lo que dice el cliente', async () => {
       const respuesta = await enviar(await cuerpoInscripcion(e));
 
       expect(respuesta.status, respuesta.texto).toBe(201);
-      expect((await leerMatriculas(e.A.id))[0]?.monto_calculado).toBe('90.00');
+      expect((await leerMatriculas(e.A.id))[0]?.monto_calculado).toBe('120.00');
     });
   });
 

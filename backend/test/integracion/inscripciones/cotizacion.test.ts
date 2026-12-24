@@ -1,3 +1,4 @@
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización no trae `esProporcional`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria } from '../../utilidades/usuarios';
 import {
@@ -15,7 +16,7 @@ import {
 } from '../../utilidades/inscripciones';
 
 // Criterio 11 de 005 (HU-34): la cotización responde 200 con exactamente
-// { cotizacion: { mes, fechaInicio, fechaFin, clasesRestantes, clasesTotales, clasesPorMes, precioPlan, monto, esProporcional } },
+// { cotizacion: { mes, fechaInicio, fechaFin, clasesRestantes, clasesTotales, clasesPorMes, precioPlan, monto } },
 // no escribe ni reserva nada (matrículas, solicitudes ni auditoría quedan igual) y no exige cupo: con una clase llena también responde
 // 200 (el cupo se comprueba al enviar). Prueba de integración no protegida (la pidió la revisión de 005a).
 
@@ -60,7 +61,6 @@ describe('cotización pública (criterio 11)', () => {
         'clasesPorMes',
         'precioPlan',
         'monto',
-        'esProporcional',
       ].sort(),
     );
     expect(cotizacion).toEqual(cotizacionEsperada(e.plan, [e.lunes, e.miercoles, e.viernes], AHORA_005));

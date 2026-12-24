@@ -1,3 +1,4 @@
+// Actualizada por la 039a (spec 039-cobro, criterio 13): R1 trae `ajustes`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearAlumnoDeCaja, type Objeto } from '../../utilidades/caja';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -162,11 +163,12 @@ describe('el rango sin datos (criterio 13)', () => {
     expect(r1['porDia'] as Objeto[]).toHaveLength(3);
     expect((r1['porSemana'] as Objeto[]).map((s) => [s['desde'], s['hasta']])).toEqual([['2026-09-01', '2026-09-03']]);
     expect((r1['porMes'] as Objeto[]).map((m) => m['mes'])).toEqual(['2026-09']);
-    expect(r1['descuentos']).toEqual({
+    expect(r1['ajustes']).toEqual({
       cantidad: 0,
-      totalSinDescuento: '0.00',
-      montoDescontado: '0.00',
-      totalCobrado: '0.00',
+      montoCalculado: '0.00',
+      rebajas: '0.00',
+      recargos: '0.00',
+      montoCobrado: '0.00',
     });
     expect([(r1['egresos'] as Objeto)['total'], r1['neto']]).toEqual(['0.00', '0.00']);
     expect(r2['cobros']).toEqual([]);
