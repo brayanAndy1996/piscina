@@ -5,6 +5,7 @@ import { leerCobros, sembrarPagoPendiente } from '../../utilidades/cobros';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { instantaneaDeLaAcademia, rutaTicket } from '../../utilidades/escenario-pagos';
+import { rutaRechazo } from '../../utilidades/escenario-pagos-007b';
 import { leerMatriculas, type Objeto, type RespuestaApi } from '../../utilidades/inscripciones';
 import { leerPagos } from '../../utilidades/pagos';
 import {
@@ -21,6 +22,7 @@ import {
   racha,
   renovar,
   sembrar,
+  sinCupo,
 } from './escenario';
 
 // Spec 039, criterio 45 (crítico, P-4): el administrador libera desde un mes posterior a M: cada matrícula VIGENTE desde ese mes queda CANCELADA; el dinero no cambia. «Ahora» es el 28/12/2026.
@@ -253,5 +255,105 @@ describe('039c, liberar meses pagados', () => {
 
       expect(nueva.status, nueva.texto).toBe(201);
     });
+
+    // Definiciones, «Base de la prioridad», y DT-15: una liberación posterior a la base quita la prioridad desde el mes liberado; una renovación posterior la devuelve; un rechazo no la quita; es de cada alumno.
+    // El reloj avanza entre un paso y otro, para que «después de crearse la base» no sea un empate.
+    const aLas = async (hora: string) => {
+      cookies = await irA(ctx, esc, '2026-12-28', hora);
+    };
+    const personaNueva = (mes: string) => inscribir(ctx, esc, { mes, meses: 1, cookie: cookies.secretaria });
+
+    /** Diciembre a marzo pagados, cupo 1 y, una hora después, liberado desde `desde`; luego pasa otra hora. */
+    async function liberadoDesde(desde: string, liberadosEsperados: string[]) {
+      const { alumnoId } = await alumnoQuePago();
+      await fijarCupo(A(), '07:00', 1);
+      await aLas('11:00');
+      expect(liberados(await liberar(alumnoId, desde))).toEqual(liberadosEsperados);
+      await aLas('12:00');
+      return alumnoId;
+    }
+
+    it('liberado desde febrero, enero sigue ocupado por el alumno: una persona nueva recibe SIN_CUPO', async () => {
+      await liberadoDesde('2027-02', ['2027-02', '2027-03']);
+
+      sinCupo(await personaNueva('2027-01'));
+    });
+
+    it.each(['2027-02', '2027-03', '2027-05'])('liberado desde febrero, en %s entra una persona nueva', async (mes) => {
+      await liberadoDesde('2027-02', ['2027-02', '2027-03']);
+
+      const nueva = await personaNueva(mes);
+
+      expect(nueva.status, nueva.texto).toBe(201);
+    });
+
+    /** Todo liberado desde enero y, después, renovado solo febrero. */
+    async function liberadoYRenovadoFebrero() {
+      const alumnoId = await liberadoDesde('2027-01', ['2027-01', '2027-02', '2027-03']);
+      const vuelta = await renovar(ctx, esc, cookies.secretaria, alumnoId, { mes: '2027-02', meses: 1 });
+      expect(vuelta.status, vuelta.texto).toBe(201);
+      await aLas('13:00');
+    }
+
+    it('liberado desde enero y renovado después solo febrero: en enero entra una persona nueva', async () => {
+      await liberadoYRenovadoFebrero();
+
+      const nueva = await personaNueva('2027-01');
+
+      expect(nueva.status, nueva.texto).toBe(201);
+    });
+
+    it.each(['2027-03', '2027-05'])(
+      'liberado desde enero y renovado después solo febrero: en %s su hora vuelve a estar apartada (SIN_CUPO)',
+      async (mes) => {
+        await liberadoYRenovadoFebrero();
+
+        sinCupo(await personaNueva(mes));
+      },
+    );
+
+    it('el rechazo de enero y febrero en verificación no quita la prioridad: una persona nueva recibe SIN_CUPO en enero y el alumno puede renovar', async () => {
+      const alumno = await alumnoCon(esc, { pagados: [M] });
+      await fijarCupo(A(), '07:00', 1);
+      const envio = await renovar(ctx, esc, cookies.secretaria, alumno.alumnoId, {
+        mes: '2027-01',
+        meses: 2,
+        via: 'YAPE',
+      });
+      expect(envio.status, envio.texto).toBe(201);
+      const pendiente = (await leerPagos(A())).find((p) => p.estado === 'PENDIENTE_VERIFICACION');
+      expect(pendiente).toBeDefined();
+      await aLas('11:00');
+      const rechazo = await ctx.http.post(
+        rutaRechazo(pendiente?.id as string),
+        { motivo: 'La imagen no se lee' },
+        { cookie: cookies.admin },
+      );
+      expect(rechazo.status, rechazo.texto).toBe(200);
+      expect(await ocupacionDe(esc, [M, '2027-01', '2027-02'], ctx.reloj.ahora())).toEqual([1, 0, 0]);
+
+      sinCupo(await personaNueva('2027-01'));
+
+      const otraVez = await renovar(ctx, esc, cookies.secretaria, alumno.alumnoId, { mes: '2027-01', meses: 2 });
+      expect(otraVez.status, otraVez.texto).toBe(201);
+    });
+
+    it.each(['2027-01', '2027-05'])(
+      'liberar a un alumno no quita la prioridad de otro de la misma hora: en %s, con cupo 2, entra una sola persona nueva',
+      async (mes) => {
+        const { alumnoId } = await alumnoQuePago();
+        await alumnoCon(esc, { pagados: [M] });
+        await fijarCupo(A(), '07:00', 2);
+        await aLas('11:00');
+        expect(liberados(await liberar(alumnoId, '2027-01'))).toEqual(['2027-01', '2027-02', '2027-03']);
+        await aLas('12:00');
+
+        const primera = await personaNueva(mes);
+        const segunda = await personaNueva(mes);
+
+        expect(primera.status, primera.texto).toBe(201);
+        sinCupo(segunda);
+      },
+    );
   });
 });
