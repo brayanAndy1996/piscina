@@ -12,7 +12,7 @@ import { useWatch } from 'react-hook-form';
 import { frasePorTelefono } from '../../../componentes/Telefono';
 import { Alerta, CampoSelect, Cargando, ESTILO_BOTON } from '../../../componentes/ui';
 import { formatearSoles } from '../../../lib/dinero';
-import { conUnicaHora, type SeleccionDeHorario, seleccionNueva, SIN_SELECCION } from '../../horario/horario';
+import { type SeleccionDeHorario, seleccionNueva, SIN_SELECCION } from '../../horario/horario';
 import { SelectorDeHorario } from '../../horario/SelectorDeHorario';
 import { type CamposInscripcion, type ContextoDeOferta, motivoNoElegible } from '../campos';
 import { CampoMes } from './CampoMes';
@@ -36,6 +36,7 @@ interface Propiedades {
   reintentarHoras: () => void;
   /** Los días y horas que se quitaron porque ya no tienen lugar (por ejemplo, al cambiar de mes). */
   horasQuitadas: readonly DiaYHora[];
+  alElegirPlan: () => void;
   alCambiarHorario: () => void;
   /** Con sesión de recepción se puede elegir una hora por día (criterios 25 y 42). */
   permiteDistintas: boolean;
@@ -67,6 +68,7 @@ export function PasoPlan({
   errorDeHoras,
   reintentarHoras,
   horasQuitadas,
+  alElegirPlan,
   alCambiarHorario,
   permiteDistintas,
 }: Propiedades) {
@@ -78,6 +80,7 @@ export function PasoPlan({
   const plan = planes.find((candidato) => candidato.id === planId);
   const errorNivel = mensajeDeError(formState.errors, 'alumno.nivel');
   const errorPlan = mensajeDeError(formState.errors, 'inscripcion.planId');
+  const ninguno = planes.every((candidato) => motivoNoElegible(candidato, nivel, contexto) !== null);
 
   const elegirHorario = (nueva: SeleccionDeHorario) => {
     setValue('inscripcion.seleccion', nueva, { shouldDirty: true });
@@ -123,7 +126,9 @@ export function PasoPlan({
                   >
                     {motivo ? (
                       // Sin registrar: un radio desactivado no puede cambiar lo elegido.
+                      // Cada rama con su `key`: el mismo nodo no pasa de desactivado a registrado.
                       <input
+                        key="desactivado"
                         type="radio"
                         name="inscripcion.planId"
                         disabled
@@ -133,6 +138,7 @@ export function PasoPlan({
                       />
                     ) : (
                       <input
+                        key="elegible"
                         type="radio"
                         value={candidato.id}
                         className="mt-1 size-5 shrink-0 accent-aqua-profundo"
@@ -141,11 +147,9 @@ export function PasoPlan({
                           onChange: (evento: ChangeEvent<HTMLInputElement>) => {
                             clearErrors(['inscripcion.planId', ...ERRORES_DEL_HORARIO]);
                             const elegido = planes.find((otro) => otro.id === evento.target.value);
-                            const nueva = elegido ? seleccionNueva(elegido) : SIN_SELECCION;
-                            setValue(
-                              'inscripcion.seleccion',
-                              elegido && horas ? conUnicaHora(nueva, elegido, horas) : nueva,
-                            );
+                            // La hora no se marca aquí: las horas a la vista pueden ser las del mes de otro plan.
+                            setValue('inscripcion.seleccion', elegido ? seleccionNueva(elegido) : SIN_SELECCION);
+                            alElegirPlan();
                             alCambiarHorario();
                           },
                         })}
@@ -164,6 +168,11 @@ export function PasoPlan({
               })}
             </div>
           )}
+          {planes.length > 0 && ninguno ? (
+            <p className="mt-2 text-sm text-pizarra">
+              Por ahora no puedes elegir ningún plan de este nivel.{frasePorTelefono(telefono)}
+            </p>
+          ) : null}
           {errorPlan ? (
             <p id="error-plan" role="alert" className="mt-1 text-etiqueta font-medium text-error">
               {errorPlan}

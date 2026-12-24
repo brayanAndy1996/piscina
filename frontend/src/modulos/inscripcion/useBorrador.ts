@@ -7,7 +7,7 @@ import {
   guardarBorrador,
   hayAlgoEscrito,
 } from './borrador';
-import type { CamposInscripcion, Paso } from './campos';
+import { CAMPOS_INICIALES, type CamposInscripcion, type Paso } from './campos';
 
 interface Opciones {
   nombreCorto: string;
@@ -40,7 +40,9 @@ export function useBorrador({ nombreCorto, form, paso, claveIdempotencia }: Opci
   const escribir = useCallback(() => {
     detener();
     if (suspendido.current) return;
-    const { quien, alumno, fichaMedica, apoderado, inscripcion } = form.getValues();
+    const { quien, alumno, fichaMedica, inscripcion, ...resto } = form.getValues();
+    // De una persona mayor no se guarda el apoderado: no es parte de su inscripción (en la página sigue escrito).
+    const apoderado = quien === 'MAYOR' ? CAMPOS_INICIALES.apoderado : resto.apoderado;
     const campos: CamposDelBorrador = { quien, alumno, fichaMedica, apoderado, inscripcion };
     guardarBorrador(nombreCorto, { ...ultimo.current, campos });
   }, [detener, form, nombreCorto]);

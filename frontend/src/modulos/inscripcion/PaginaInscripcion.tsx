@@ -8,7 +8,7 @@ import {
   type RespuestaInscripcionCreada,
   type TextosConsentimiento,
 } from '@aquagestion/contratos';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Path, useForm, useWatch } from 'react-hook-form';
 import { Link, useParams } from 'react-router';
@@ -90,9 +90,8 @@ function ContenidoInscripcion({ nombreCorto }: { nombreCorto: string }) {
   if (meses.data.meses.length === 0) {
     return <Alerta>Por ahora no hay meses disponibles para inscribirse.</Alerta>;
   }
-  const recargarMeses = async (): Promise<MesesInscripcion | undefined> => {
-    const resultado = await meses.refetch();
-    return resultado.isError ? undefined : resultado.data;
+  const recargarMeses = async () => {
+    await meses.refetch();
   };
   return <Asistente key={nombreCorto} nombreCorto={nombreCorto} meses={meses.data} recargarMeses={recargarMeses} />;
 }
@@ -134,7 +133,16 @@ interface DetalleDeError {
   conConsulta: boolean;
   /** El código de descuento ya no se puede aplicar al enviar: se ofrece seguir sin él (015, criterio 34). */
   sinCodigo?: boolean;
+  /** `SIN_CLASES_EN_EL_MES`: `texto` es el de la API y lo que se dice se arma al pintar, con los meses al día. */
+  sinClases?: boolean;
 }
+
+/** Lo que se dice cuando una oferta nueva deja sin valor algo de lo elegido después de haberlo elegido. */
+const AVISO_DE_CAMBIO = {
+  plan: 'El plan que elegiste ya no se puede elegir. Elige otro plan y su horario.',
+  mes: 'El mes que elegiste ya no está disponible. Revisa el mes y el horario.',
+  horario: 'El horario que elegiste ya no está disponible. Revisa y elige otra vez.',
+};
 
 function Asistente({
   nombreCorto,
@@ -143,7 +151,7 @@ function Asistente({
 }: {
   nombreCorto: string;
   meses: MesesInscripcion;
-  recargarMeses: () => Promise<MesesInscripcion | undefined>;
+  recargarMeses: () => Promise<void>;
 }) {
   // El borrador de la pestaña (lote 029, cambio 3): si lo hay y es válido, se restauran los campos, la clave y el paso.
   const [recuperado] = useState(() => recuperarBorrador(nombreCorto, { hoy: meses.hoy }));
@@ -210,32 +218,72 @@ function Asistente({
   };
   const borrador = useBorrador({ nombreCorto, form, paso, claveIdempotencia: claveDeEnvio });
 
-  // Con la oferta cargada, un plan o un mes que ya no se pueden elegir se quitan, sin error (criterio 50).
-  useEffect(() => {
-    if (oferta === undefined) return;
+  // Lo elegido se revisa contra la oferta solo en el paso del plan y en los que siguen: en los anteriores nada cambia solo. Lo que ya no vale se
+  // quita y, desde la foto o el resumen, se vuelve al plan diciéndolo. Nunca se elige otra hora ni otro mes por la persona (criterio 48). Lo
+  // restaurado del borrador se revisa sin avisar (criterio 50).
+  const restaurando = useRef(recuperado !== null);
+  // La única hora de un plan se marca cuando llegan las horas de su mes, y solo justo después de elegir el plan.
+  const porPremarcar = useRef(false);
+  // Mientras se cotiza o se envía se espera: se revisa al terminar, ya en el paso al que se llegó.
+  const enEspera = cotizar.isPending || enviar.isPending;
+  const revisarLoElegido = useEffectEvent(() => {
+    if (oferta === undefined || enEspera || creada) return;
+    if (paso !== 'plan' && paso !== 'foto' && paso !== 'resumen') return;
+    const callado = restaurando.current;
+    const volverAlPlan = (motivo: keyof typeof AVISO_DE_CAMBIO) => {
+      if (paso !== 'plan') {
+        setPaso('plan');
+        setCotizacion(null);
+        setPideConfirmar(false);
+        setError(null);
+      }
+      setAviso(AVISO_DE_CAMBIO[motivo]);
+      void recargarMeses();
+    };
+
     const actuales = getValues();
+    // Se lee antes de escribir: `getValues` comparte los objetos de adentro con el formulario.
+    const planAntes = actuales.inscripcion.planId;
     const vigentes = conSeleccionVigente(actuales, {
       planes: oferta.planes,
       mesesOfrecidos: meses.meses.map((ofrecido) => ofrecido.mes),
     });
-    if (vigentes === actuales) return;
-    setValue('inscripcion.planId', vigentes.inscripcion.planId);
-    setValue('inscripcion.mes', vigentes.inscripcion.mes);
-    setValue('inscripcion.seleccion', vigentes.inscripcion.seleccion);
-  }, [oferta, meses, getValues, setValue]);
+    if (vigentes !== actuales) {
+      setValue('inscripcion.planId', vigentes.inscripcion.planId);
+      setValue('inscripcion.mes', vigentes.inscripcion.mes);
+      setValue('inscripcion.seleccion', vigentes.inscripcion.seleccion);
+      const sinPlan = vigentes.inscripcion.planId === '';
+      if (sinPlan) restaurando.current = false;
+      if (!callado && planAntes !== '') volverAlPlan(sinPlan ? 'plan' : 'mes');
+      return;
+    }
+    if (plan === undefined || mesElegido === null) {
+      restaurando.current = false;
+      return;
+    }
+    if (horas === undefined) return;
 
-  // Cuando llegan las horas de un mes, se conservan los días y la hora si siguen libres; si no, se quita la hora y se dice (criterio 48). Lo
-  // restaurado del borrador se revisa sin avisar (criterio 50).
-  const restaurando = useRef(recuperado !== null);
-  useEffect(() => {
-    if (horas === undefined || plan === undefined) return;
-    const actual = getValues('inscripcion.seleccion');
-    const vigente = sinHorasLlenas(actual, plan, horas);
-    const nueva = conUnicaHora(vigente.seleccion, plan, horas);
-    if (nueva !== actual) setValue('inscripcion.seleccion', nueva);
-    if (!restaurando.current && vigente.quitadas.length > 0) setHorasQuitadas(vigente.quitadas);
+    const elegido = actuales.inscripcion.seleccion;
+    const vigente = sinHorasLlenas(elegido, plan, horas);
+    const premarcar = porPremarcar.current;
+    porPremarcar.current = false;
     restaurando.current = false;
-  }, [horas, plan, getValues, setValue]);
+    const cambio = vigente.seleccion !== elegido;
+    if (cambio) setValue('inscripcion.seleccion', vigente.seleccion);
+    // Después del plan tampoco vale una elección incompleta (por ejemplo, el plan cambió sus veces por semana).
+    const incompleta = paso !== 'plan' && horarioDe(elegido).length !== plan.vecesPorSemana;
+    if (!callado && (cambio || incompleta)) {
+      setHorasQuitadas(vigente.quitadas);
+      if (paso !== 'plan') volverAlPlan('horario');
+    } else if (premarcar && paso === 'plan') {
+      const conHora = conUnicaHora(elegido, plan, horas);
+      if (conHora !== elegido) setValue('inscripcion.seleccion', conHora);
+    }
+  });
+  // Cuando cambia la oferta, los meses, las horas del mes o el paso (no con cada tecla).
+  useEffect(() => {
+    revisarLoElegido();
+  }, [paso, oferta, meses, horas, plan, mesElegido, enEspera, creada]);
 
   // Los pasos salen de lo respondido al inicio; quién acepta y a quién se envía como apoderado, de la fecha de nacimiento.
   const menor = esMenor(fechaNacimiento, hoy);
@@ -285,7 +333,10 @@ function Asistente({
 
   // --- Errores de la selección: la persona vuelve a elegir con la oferta al día ---------------------------------------------------
 
-  const volverAElegir = (texto: string, opciones: { quitarPlan?: boolean; quitarHorario?: boolean } = {}) => {
+  const volverAElegir = (
+    texto: string,
+    opciones: { quitarPlan?: boolean; quitarHorario?: boolean; sinClases?: boolean } = {},
+  ) => {
     if (opciones.quitarPlan) setValue('inscripcion.planId', '');
     if (opciones.quitarHorario || opciones.quitarPlan) setValue('inscripcion.seleccion', SIN_SELECCION);
     setPaso('plan');
@@ -293,8 +344,9 @@ function Asistente({
     setPideConfirmar(false);
     setHorasQuitadas([]);
     setAviso(null);
-    setError({ texto, conConsulta: false });
+    setError({ texto, conConsulta: false, ...(opciones.sinClases ? { sinClases: true } : {}) });
     recargarOferta();
+    void recargarMeses();
   };
 
   /**
@@ -307,7 +359,8 @@ function Asistente({
       const mesDeLaApertura = meses.aperturaMesSiguiente.slice(0, 7);
       return `${base} Las inscripciones para ${nombreDelMes(mesSiguiente(mesDeLaApertura))} se abren el ${formatearDiaYMes(meses.aperturaMesSiguiente)}.`;
     }
-    const siguiente = delPlan.find((mes) => mesElegido !== null && mes > mesElegido);
+    // Con los meses recién pedidos, el plan puede tener ya dos y la persona todavía no haber elegido: se compara con el mes en curso.
+    const siguiente = delPlan.find((mes) => primerMes !== null && mes > primerMes);
     if (siguiente) return `${base} Puedes elegir ${nombreDelMes(siguiente)} completo aquí mismo.`;
     return mensajeDeLaApi;
   };
@@ -323,6 +376,8 @@ function Asistente({
     setCotizacion(null);
     setPideConfirmar(false);
     setHorasQuitadas([]);
+    restaurando.current = false;
+    porPremarcar.current = false;
     setPaso('plan');
     setAviso(null);
     setError(null);
@@ -340,6 +395,7 @@ function Asistente({
   /** Cambiar de mes conserva el plan, los días y la hora; cuando lleguen las horas de ese mes se revisa que sigan libres (criterio 48). */
   const elegirMes = (mes: string) => {
     if (mes === mesElegido) return;
+    restaurando.current = false;
     setValue('inscripcion.mes', mes, { shouldDirty: true });
     form.clearErrors('inscripcion.mes');
     setHorasQuitadas([]);
@@ -367,6 +423,15 @@ function Asistente({
     setRevision(null);
     setAviso(null);
     setError(null);
+    restaurando.current = false;
+    porPremarcar.current = false;
+  };
+
+  /** La persona cambia algo del plan: lo que se avisó deja de aplicar y lo restaurado ya se revisó. */
+  const alCambiarElPlan = () => {
+    restaurando.current = false;
+    setHorasQuitadas([]);
+    setAviso(null);
   };
 
   /** Errores que comparten la cotización y el envío (el mismo orden de la spec). Devuelve `true` si ya los atendió. */
@@ -380,7 +445,7 @@ function Asistente({
         volverAElegir(falla.message, { quitarHorario: true });
         return true;
       case 'SIN_CLASES_EN_EL_MES':
-        volverAElegir(textoSinClasesEnElMes(falla.message));
+        volverAElegir(falla.message, { sinClases: true });
         return true;
       case 'MES_CAMBIO':
         void reiniciarPorCambioDeMes();
@@ -407,13 +472,14 @@ function Asistente({
     codigo: string | null,
     alTerminar: (respuesta: { cotizacion: Cotizacion; descuento?: DescuentoAplicado | undefined }) => void,
     alFallarElCodigo?: (mensaje: string) => void,
+    mes: string | null = mesElegido,
   ) => {
     const campos = getValues();
     const pedido = cotizarInscripcionSchema.safeParse({
       planId: campos.inscripcion.planId,
       nivel: campos.alumno.nivel,
       horario: horarioDe(campos.inscripcion.seleccion, esRecepcion),
-      ...(mesElegido !== null ? { mes: mesElegido } : {}),
+      ...(mes !== null ? { mes } : {}),
       ...(codigo ? { codigoDescuento: codigo } : {}),
     });
     if (!pedido.success) {
@@ -451,6 +517,8 @@ function Asistente({
     pedirCotizacion(
       codigo,
       (respuesta) => {
+        // El mes que la persona vio al seguir queda como el suyo: si después deja de estar, se le dice y no se cambia por otro.
+        setValue('inscripcion.mes', respuesta.cotizacion.mes);
         setCotizacion(respuesta.cotizacion);
         setDescuento(respuesta.descuento ?? null);
         irA('foto');
@@ -475,6 +543,7 @@ function Asistente({
         setAviso(null);
       },
       (motivo) => setErrorCodigo(motivo),
+      cotizacion?.mes ?? mesElegido,
     );
   };
 
@@ -511,6 +580,8 @@ function Asistente({
       }
       const rutas = Object.keys(errores);
       marcarErrores(errores);
+      // La API decide la edad con su fecha: se pide otra vez, para que el aviso de «Datos» la use (criterio 46).
+      if (rutas.includes('apoderado') || rutas.includes('alumno.fechaNacimiento')) recargarOferta();
       const primera = rutas[0];
       setRevision(null);
       setPaso(primera ? pasoQueExiste(pasoDeCampo(primera)) : 'datos');
@@ -672,6 +743,16 @@ function Asistente({
   /** La fecha dice que es mayor: se sigue como mayor y el apoderado escrito queda sin enviarse (criterio 46 a). */
   const inscribirComoMayor = () => {
     setValue('quien', 'MAYOR', { shouldDirty: true });
+    setRevision(null);
+    // Quien acepta ya no es el apoderado: los consentimientos se vuelven a aceptar.
+    setValue('consentimientos.datosPersonales', false);
+    setValue('consentimientos.deslinde', false);
+    setValue('consentimientos.imagen', false);
+    const errores = validarPaso('datos', getValues(), { hoy, plan });
+    if (Object.keys(errores).length > 0) {
+      marcarErrores(errores);
+      return;
+    }
     irA('ficha');
   };
 
@@ -810,7 +891,10 @@ function Asistente({
                 errorDeHoras={errorDeHoras}
                 reintentarHoras={() => void consultaDelMes.refetch()}
                 horasQuitadas={horasQuitadas}
-                alCambiarHorario={() => setHorasQuitadas([])}
+                alElegirPlan={() => {
+                  porPremarcar.current = true;
+                }}
+                alCambiarHorario={alCambiarElPlan}
                 permiteDistintas={esRecepcion}
               />
             </div>
@@ -856,7 +940,7 @@ function Asistente({
 
         {error ? (
           <div className="space-y-2">
-            <Alerta>{error.texto}</Alerta>
+            <Alerta>{error.sinClases ? textoSinClasesEnElMes(error.texto) : error.texto}</Alerta>
             {error.sinCodigo ? (
               <button type="button" onClick={continuarSinCodigo} className={ESTILO_BOTON.secundario}>
                 Continuar sin el código

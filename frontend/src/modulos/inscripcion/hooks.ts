@@ -36,9 +36,10 @@ export function useMesesInscripcion(nombreCorto: string) {
 }
 
 /**
- * La oferta del formulario para un mes (planes vigentes, horas con cupo y textos de consentimiento). Cupos y precios cambian: no se guarda
- * entre visitas (la clave lleva el identificador de la visita) y cada mes tiene la suya. Las claves no llevan sesión: la página es pública y
- * la academia es la de la dirección. Sin mes elegido todavía (`null`), no pide nada.
+ * La oferta del formulario pedida con un mes: los planes vigentes y programados, las horas con cupo (lo único que depende del mes) y los textos
+ * de consentimiento. Cupos y precios cambian:
+ * no se guarda entre visitas (la clave lleva el identificador de la visita) y cada mes tiene la suya. Las claves no llevan sesión: la página es
+ * pública y la academia es la de la dirección. Sin mes elegido todavía (`null`), no pide nada.
  */
 export function useFormularioInscripcion(nombreCorto: string, mes: string | null) {
   const visita = useIdDeVisita();

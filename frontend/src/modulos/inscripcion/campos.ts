@@ -410,10 +410,11 @@ export function esPlanElegible(plan: PlanDeInscripcion, nivel: string, mesesOfre
   return aplicaAlNivel(plan, nivel) && mesesDelPlan(plan, mesesOfrecidos).length > 0;
 }
 
-/** «Intermedio y Avanzado». */
+/** «Intermedio y Avanzado»; ante un nombre que empieza con «i», «Básico e Intermedio». */
 function enLista(nombres: readonly string[]): string {
   const ultimo = nombres[nombres.length - 1] ?? '';
-  return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${ultimo}` : ultimo;
+  const union = /^h?i/i.test(ultimo) ? 'e' : 'y';
+  return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} ${union} ${ultimo}` : ultimo;
 }
 
 export interface ContextoDeOferta {
