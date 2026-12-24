@@ -335,8 +335,8 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     (037) toma lo ya escrito. _(prueba obligatoria)_
 48. **[c] Plan, mes, días y hora.** El paso del plan pide, en orden: nivel, plan, mes, días y hora. Todos los planes se ven;
     los que no son del nivel elegido salen desactivados («Para Intermedio y Avanzado»), y los que no tienen meses, también
-    («Se podrá elegir desde el {fecha}»: el día en que se abre M+1 si empieza el día 1 de ese mes o antes, y su inicio si empieza
-    otro día de M+1; «Desde {mes}» si empieza después). El mes solo se pregunta si el plan
+    («Se podrá elegir desde el {fecha}», con el primer día en que se pueda elegir: su inicio, o el día en que se abre M+1 si
+    empieza el día 1 de ese mes; «Desde {mes}» si empieza después). El mes solo se pregunta si el plan
     tiene dos («Diciembre, desde hoy» o «Enero completo»), sin elegir por la persona; con uno, se muestra. Cambiar de mes pide
     las horas de ese mes y conserva el plan, los días y la hora si siguen libres. _(prueba obligatoria)_ (puntos 2 y 5)
 49. **[c] Errores.** `MES_CAMBIO`, `PLAN_NO_DISPONIBLE`, `SELECCION_NO_VALIDA`, `SIN_CUPO` y `SIN_CLASES_EN_EL_MES` vuelven al
