@@ -9,7 +9,7 @@
 //   leerOcupacionDeLaSemana (`ocupacion-semana.ts`) es la lectura única del dashboard, R11 y la ocupación de la semana.
 //   leerHorarioDeLaMatricula(tx, matriculaId), leerDiasYHorasDeMatriculas, insertarHorario y reemplazarHorario  el horario (día, hora y nivel) de una matrícula (038a, `horario.ts`).
 // Cuentan sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo` (de `clases/`). Sin Nest, como `leerConfiguracion`.
-// El cobro (`clasesRestantes`, `montoProporcional`, `calcularTotal`) está en `dominio/cobro.ts`.
+// El cobro (`clasesRestantes`, `totalDelCobro` y `totalGuardado`) está en `dominio/cobro.ts`.
 export {
   contarInscritos,
   contarMatriculasQueOcupan,
@@ -39,13 +39,12 @@ export {
   leerOcupacionDeLaSemana,
 } from './ocupacion-semana';
 export {
-  baseProporcional,
-  calcularTotal,
   clasesRestantes,
-  montoProporcional,
+  totalDelCobro,
+  totalGuardado,
+  totalGuardadoDeLaFila,
   type ClaseElegida,
-  type Descuento,
-  type Racional,
+  type DatosDelCobro,
 } from './dominio/cobro';
 export {
   finDelMesEnLima,

@@ -23,7 +23,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('cotizarRenovacion con el proceso en TZ=%s'
     process.env['TZ'] = zona;
   };
 
-  it('diciembre de 2026 con lunes, miércoles y viernes: 13 ocurrencias, tope 12, S/ 120.00 y no proporcional, desde cualquier día de la ventana', () => {
+  it('diciembre de 2026 con lunes, miércoles y viernes: 13 ocurrencias, las 12 clases del plan y S/ 120.00, desde cualquier día de la ventana', () => {
     fijar();
     for (const ahora of [lima('2026-11-26', '10:00'), lima('2026-11-30', '23:59:59.999')]) {
       expect(cotizarRenovacion(PLAN_120, LMV18, '2026-12', ahora)).toEqual({
@@ -35,50 +35,38 @@ describe.each(['UTC', 'Asia/Tokyo'])('cotizarRenovacion con el proceso en TZ=%s'
         clasesPorMes: 12,
         precioPlan: '120.00',
         monto: '120.00',
-        esProporcional: false,
       });
     }
   });
 
-  it('renovación tardía el jueves 26/11 a las 10:00 (quedan el viernes 27 y el lunes 30): 120 ÷ 12 × 2 = S/ 20.00, desde hoy', () => {
+  it('renovación tardía el jueves 26/11 a las 10:00 (quedan el viernes 27 y el lunes 30): el precio entero y las 12 clases, desde hoy', () => {
     fijar();
     expect(cotizarRenovacion(PLAN_120, LMV18, '2026-11', lima('2026-11-26', '10:00'))).toEqual({
       mes: '2026-11',
       fechaInicio: '2026-11-26',
       fechaFin: '2026-11-30',
       clasesRestantes: 2,
-      clasesTotales: 2,
+      clasesTotales: 12,
       clasesPorMes: 12,
       precioPlan: '120.00',
-      monto: '20.00',
-      esProporcional: true,
+      monto: '120.00',
     });
   });
 
-  it('plan de S/ 100.00 y 12 clases con 5 restantes (viernes 20/11 a las 10:00): 41.67 hacia arriba, una sola vez: S/ 42.00', () => {
-    fijar();
-    expect(cotizarRenovacion(PLAN_100, LMV18, '2026-11', lima('2026-11-20', '10:00'))).toMatchObject({
-      clasesRestantes: 5,
-      monto: '42.00',
-      esProporcional: true,
-    });
-  });
-
-  it('la clase de hoy cuenta si todavía no empezó y deja de contar si empieza en «ahora»', () => {
+  it('la clase de hoy cuenta si todavía no empezó y deja de contar si empieza en «ahora»; el precio no cambia', () => {
     fijar();
     const sabado18 = [{ diaSemana: 6, horaInicio: '18:00' }] as const;
     expect(cotizarRenovacion(PLAN_100, sabado18, '2026-11', lima('2026-11-28', '17:59:59.999'))).toMatchObject({
       clasesRestantes: 1,
-      monto: '9.00',
+      monto: '100.00',
     });
     expect(cotizarRenovacion(PLAN_100, sabado18, '2026-11', lima('2026-11-28', '18:00:00.000'))).toMatchObject({
       clasesRestantes: 0,
-      clasesTotales: 0,
-      monto: '0.00',
+      clasesTotales: 12,
     });
   });
 
-  it('el mes siguiente se cotiza desde el día 1 aunque hoy sea el 30/11 a las 23:59:59.999: 5 clases con 4 sábados es proporcional (S/ 40.00 de S/ 50.00)', () => {
+  it('el mes siguiente se cotiza desde el día 1 aunque hoy sea el 30/11 a las 23:59:59.999: con 4 sábados y un plan de 5 clases, las 5 y S/ 50.00', () => {
     fijar();
     const sabado = [{ diaSemana: 6, horaInicio: '18:00' }] as const;
     expect(
@@ -87,9 +75,8 @@ describe.each(['UTC', 'Asia/Tokyo'])('cotizarRenovacion con el proceso en TZ=%s'
       mes: '2026-12',
       fechaInicio: '2026-12-01',
       clasesRestantes: 4,
-      clasesTotales: 4,
-      monto: '40.00',
-      esProporcional: true,
+      clasesTotales: 5,
+      monto: '50.00',
     });
   });
 

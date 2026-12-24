@@ -4,11 +4,9 @@ import type { ClaseElegida } from '../../matriculas/dominio/cobro';
 import { inicioDelMesEnLima, mesDeTexto, mesEnCurso } from './ventana';
 
 /**
- * La cotización de una renovación (spec 010a, criterios 5 y 21; RN-25, HU-34, D-03, DR-3, DT-6): la misma cuenta de la inscripción de la 005
- * (`clasesTotales = min(clasesRestantes, clasesPorMes)`, el monto proporcional redondeado hacia arriba al sol entero una sola vez y
- * `esProporcional = clasesRestantes < clasesPorMes`), pero con el «desde» del mes pedido: «ahora» para el mes en curso (la clase de hoy cuenta
- * si todavía no empezó) y las 00:00 de Lima del día 1 para cualquier otro (el mes siguiente se cotiza completo desde el día 1). Pura, con
- * `Decimal` y sin `number` con coma flotante.
+ * La cotización de una renovación (spec 010a, criterios 5 y 21, y spec 039, criterios 2 y 4; RN-25, HU-34, D-03, DR-3): la misma cuenta de la inscripción (el precio del plan y
+ * todas sus clases), con el «desde» del mes pedido: «ahora» para el mes en curso (la clase de hoy cuenta si todavía no empezó) y las 00:00 de Lima del día 1 para cualquier otro
+ * (`clasesRestantes` y `SIN_CLASES_EN_EL_MES`). Pura, con `Decimal` y sin `number` con coma flotante.
  */
 export function cotizarRenovacion(
   plan: PlanParaCotizar,

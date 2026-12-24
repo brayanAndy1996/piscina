@@ -31,14 +31,13 @@ import { AuditoriaService, ipParaAuditoria } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearHorasParaCupo } from '../clases';
-import { exigirUsoAlVolverAPagar } from '../descuentos/aplicacion';
 import { estadoVisible, unirUltimoPago } from '../inscripciones/estado-visible';
 import { solicitudInvalida } from '../inscripciones/errores';
 import { leerElementosDelPanel } from '../inscripciones/panel-solicitudes';
+import { totalGuardado } from '../matriculas';
 import { bloquearFilasDelCobro, leerDniDeLaSolicitud } from './bloqueos';
 import { leerPago } from './cobros.service';
 import { exigirCupoDeLaMatricula } from './cupo';
-import { totalACobrar } from './dominio/total';
 import {
   claveYaUsada,
   dniDelPersonal,
@@ -110,9 +109,8 @@ type Actor = ReturnType<typeof actorDeSesion>;
  *    y el estado visible (409).
  * 3. La imagen, fuera de toda transacción: firma, `sharp`, lados y megapíxeles (400 `IMAGEN_NO_VALIDA`), recodificada como JPEG de como mucho 2000 píxeles y sin metadatos. Se guarda con
  *    `academias/{academiaId}/pagos/{pagoId}/comprobante-{uuid}.jpg` **antes** de la transacción (un archivo sin referencia no lo ve nadie; una referencia a un archivo que no existe, sí).
- * 4. La transacción: `bloquearActorVigente` → consultivo del DNI → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → todas las horas de la matrícula → (tras un rechazo)
- *    el código de descuento. «Ahora» se lee después de bloquear las horas. Decide otra vez la clave, el estado, el monto, el número de operación, tras un rechazo el cupo y el
- *    descuento y el DNI del personal; y escribe el pago `PENDIENTE_VERIFICACION`, la matrícula `RESERVADA` sin vencimiento y la auditoría. No toca la caja (el ingreso entra al aprobar, D-04).
+ * 4. La transacción: `bloquearActorVigente` → consultivo del DNI → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → todas las horas de la matrícula. «Ahora» se lee después de bloquear las horas. Decide otra vez la clave, el estado, el monto, el número de operación, tras un rechazo el cupo
+ *    y el DNI del personal; y escribe el pago `PENDIENTE_VERIFICACION`, la matrícula `RESERVADA` sin vencimiento y la auditoría. No toca la caja (el ingreso entra al aprobar, D-04).
  * 5. Si la transacción rechazó (o ya existía: 200), se borra el archivo nuevo. Con cualquier otro error no se sabe si el `COMMIT` llegó: se relee el pago por su id y se decide con lo que
  *    se ve. Un comprobante guardado y referenciado nunca se borra (es evidencia). Sin correos ni otros efectos.
  */
@@ -346,7 +344,7 @@ export class ComprobanteRecepcionService {
 
   /**
    * La transacción del registro (criterio 6, paso 3): bloquea las filas en el orden de la regla, decide otra vez con lo ya confirmado (la clave, el estado, el monto, el número de operación,
-   * tras un rechazo el cupo y el descuento, y el DNI del personal) y escribe el pago, la matrícula y la auditoría. No toca la caja.
+   * tras un rechazo el cupo, y el DNI del personal) y escribe el pago, la matrícula y la auditoría. No toca la caja.
    */
   private async registrarEnTransaccion(
     tx: TransaccionAcademia,
@@ -402,7 +400,7 @@ export class ComprobanteRecepcionService {
     );
 
     // 7. El monto: ni parcial ni de más; decide el total con lo ya confirmado (criterio 8).
-    const total = totalACobrar(filas.matricula);
+    const total = totalGuardado(filas.matricula);
     if (!montosIguales(aDecimal(datos.monto), total)) throw montoDistinto(aTextoMonto(total));
 
     // 8. El número de operación sin duplicados entre los pagos abiertos del mismo método, venga de donde venga (criterio 10). El índice único lo vuelve a decidir si dos registros de
@@ -415,14 +413,9 @@ export class ComprobanteRecepcionService {
        LIMIT 1`;
     if (usados.length > 0) throw numeroOperacionYaUsado();
 
-    // 9. El cupo y el descuento, solo tras un rechazo (criterio 11): con la reserva vigente el cupo ya es suyo. El código se bloquea después de las horas.
+    // 9. El cupo, solo tras un rechazo (criterio 11): con la reserva vigente el cupo ya es suyo.
     if (estado === 'PAGO_RECHAZADO') {
       await exigirCupoDeLaMatricula(tx, filas, cupos, ahora);
-      await exigirUsoAlVolverAPagar(
-        tx,
-        { id: filas.matricula.id, alumnoId: filas.alumno.id, descuentoId: filas.matricula.descuentoId },
-        ahora,
-      );
     }
 
     // 10. El DNI del personal (criterio 17, DR-11): un cliente (sin cuenta) con el DNI de un usuario de la academia no se puede aprobar nunca (DR-1 de 007). Sin bloqueo, como la confirmación.

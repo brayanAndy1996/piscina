@@ -43,7 +43,6 @@ import {
 import { confirmarPagoEnTransaccion } from './confirmacion';
 import { leerPago } from './cobros.service';
 import { decidirAprobacion, decidirRechazo } from './dominio/estado-pago';
-import { descuentoAplicadoDeLaFila, filaDeMatricula } from './dominio/total';
 import { noEncontrado, pagoYaConfirmado, pagoYaRechazado } from './errores';
 
 /** El aviso que se envía después de confirmar: el del cobro de una solicitud o el de una renovación; ninguno en un reintento (200). */
@@ -68,15 +67,6 @@ interface FilaPendiente {
   /** Nulos en el pago de una clase particular (016): no tiene matrícula. */
   anio: number | null;
   mes: number | null;
-  /** Lo que `totalACobrar` necesita de la matrícula con un descuento aplicado (015, criterio 31) y el código, si lo hay. */
-  monto_calculado: string | null;
-  monto_ajustado: string | null;
-  precio_plan: string | null;
-  clases_por_mes_plan: number | null;
-  clases_totales: number | null;
-  descuento_codigo: string | null;
-  descuento_tipo: 'PORCENTAJE' | 'MONTO_FIJO' | null;
-  descuento_valor: string | null;
   /** Solo en el pago de una clase particular (016, criterio 22). */
   clase_id: string | null;
   clase_fecha: string | null;
@@ -131,16 +121,12 @@ export class VerificacionService {
         SELECT p.id::text AS id, p.metodo::text AS metodo, p.monto::text AS monto, p.numero_operacion,
                p.fecha_operacion::text AS fecha_operacion, p.registrado_en, s.id::text AS solicitud_id, s.codigo,
                a.nombres, a.apellidos, a.dni, m.anio::int AS anio, m.mes::int AS mes,
-               m.monto_calculado::text AS monto_calculado, m.monto_ajustado::text AS monto_ajustado, m.precio_plan::text AS precio_plan,
-               m.clases_por_mes_plan::int AS clases_por_mes_plan, m.clases_totales::int AS clases_totales, d.codigo AS descuento_codigo,
-               m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor,
                cp.id::text AS clase_id, to_char(cp.fecha, 'YYYY-MM-DD') AS clase_fecha, to_char(cp.hora_inicio, 'HH24:MI') AS clase_hora_inicio,
                cp.duracion_minutos::int AS clase_duracion, ue.nombres AS entrenador_nombres, ue.apellidos AS entrenador_apellidos
           FROM pagos p
           LEFT JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
           LEFT JOIN clases_particulares cp ON cp.academia_id = p.academia_id AND cp.id = p.clase_particular_id
           LEFT JOIN usuarios ue ON ue.academia_id = cp.academia_id AND ue.id = cp.entrenador_id
-          LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
           LEFT JOIN solicitudes_inscripcion s ON s.academia_id = m.academia_id AND s.id = m.solicitud_id
           JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id
          WHERE p.academia_id = ${academiaId}::uuid AND p.estado = 'PENDIENTE_VERIFICACION'::estado_pago
@@ -177,8 +163,9 @@ export class VerificacionService {
             },
           };
         }
-        const { anio, mes, ...matricula } = filaDeMatricula(fila);
-        const descuento = descuentoAplicadoDeLaFila(matricula);
+        // Es la única comprobación de que un pago pendiente tiene matrícula o clase particular.
+        const { anio, mes } = fila;
+        if (anio === null || mes === null) throw new Error('Un pago no tiene matrícula ni clase particular.');
         return {
           id: fila.id,
           metodo: fila.metodo,
@@ -191,8 +178,6 @@ export class VerificacionService {
           cliente: { nombres: fila.nombres, apellidos: fila.apellidos, dni: fila.dni },
           mes: `${anio}-${String(mes).padStart(2, '0')}`,
           mesTerminado: anio * 12 + mes < hoy.anio * 12 + hoy.mes,
-          // Sin descuento, la clave no existe (015, DT-6): la bandeja de hoy no cambia.
-          ...(descuento === undefined ? {} : { descuento }),
         };
       }),
     };

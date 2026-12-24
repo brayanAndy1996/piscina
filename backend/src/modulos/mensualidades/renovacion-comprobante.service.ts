@@ -95,7 +95,6 @@ export class RenovacionComprobanteService {
       planId: datos.planId,
       horario: datos.horario,
       via: { tipo: 'COMPROBANTE', datos, numeroNormalizado, pagoId, comprobanteClave: clave },
-      ...(datos.codigoDescuento === undefined ? {} : { codigoDescuento: datos.codigoDescuento }),
     };
 
     // Lectura corta (actor, alumno y clave): una clave repetida responde sin procesar la imagen.
@@ -146,7 +145,7 @@ export class RenovacionComprobanteService {
   }
 
   /**
-   * `X-Renovacion-Datos`: un JSON ASCII de hasta 2048 bytes que cumple `datosRenovacionComprobanteSchema` (criterio 7). Sin la cabecera, repetida
+   * `X-Renovacion-Datos`: un JSON ASCII de hasta 4096 bytes que cumple `datosRenovacionComprobanteSchema` (criterio 7). Sin la cabecera, repetida
    * (Node la junta con una coma y deja de ser un JSON), de otro tipo, con bytes fuera de ASCII, demasiado larga o que no es JSON: 400
    * `SOLICITUD_INVALIDA`; un valor que no cumple el esquema: 400 con los campos.
    */
