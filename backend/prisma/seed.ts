@@ -160,7 +160,7 @@ const ADMINISTRADORA_DE_EJEMPLO = '10000001';
 /**
  * La renovación con rebaja de ejemplo de `delfines` (spec 039, criterio 14), inventada: la mensualidad del mes en curso de la alumna de ejemplo sin entrenador (una renovación, sin
  * solicitud) con S/ 100.00 en lugar de S/ 120.00, cobrada en efectivo por la administradora en su caja de hoy: así R9 «Ajustes de monto» tiene un cobro que mostrar. Se agrega
- * junto con esa caja y solo si la matrícula sigue sin ajuste y sin pagos; sin auditoría.
+ * junto con esa caja y solo si su cobro sigue sin ajuste y sin pagos; sin auditoría.
  */
 const RENOVACION_CON_REBAJA_DE_EJEMPLO = {
   monto: '100',
@@ -695,13 +695,21 @@ async function sembrar(): Promise<number> {
           RETURNING id::text AS id`;
         const solicitud = solicitudes[0];
         if (!solicitud) throw new Error('No se pudo crear una solicitud de ejemplo.');
+        // El cobro de un mes y su matrícula en la misma sentencia (039b: el dinero y la solicitud están en el cobro).
         const matriculas = await tx.$queryRaw<{ id: string }[]>`
-          INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                                  clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-          VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumno.id}::uuid, ${plan?.id}::uuid, ${solicitud.id}::uuid,
-                  ${anio}::smallint, ${mes}::smallint, ${inicioDelMes}::date, ${finDelMes}::date, ${clasesTotales}::smallint, 0,
-                  ${plan?.precio}::numeric(10,2), ${montoCalculado}::numeric(10,2), 'RESERVADA'::estado_matricula,
-                  ${vence}::timestamptz, ${ahora}::timestamptz, ${ahora}::timestamptz)
+          WITH cobro AS (
+            INSERT INTO cobros (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, meses, precio_plan, monto_calculado,
+                                creado_en, actualizado_en)
+            VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumno.id}::uuid, ${plan?.id}::uuid, ${solicitud.id}::uuid, ${anio}::smallint,
+                    ${mes}::smallint, 1, ${plan?.precio}::numeric(10,2), ${montoCalculado}::numeric(10,2), ${ahora}::timestamptz,
+                    ${ahora}::timestamptz)
+            RETURNING id)
+          INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
+                                  clases_usadas, estado, reserva_vence_en, creado_en, actualizado_en)
+          SELECT gen_random_uuid(), ${delfinesId}::uuid, ${alumno.id}::uuid, ${plan?.id}::uuid, cobro.id, ${anio}::smallint, ${mes}::smallint,
+                 ${inicioDelMes}::date, ${finDelMes}::date, ${clasesTotales}::smallint, 0, 'RESERVADA'::estado_matricula,
+                 ${vence}::timestamptz, ${ahora}::timestamptz, ${ahora}::timestamptz
+            FROM cobro
           RETURNING id::text AS id`;
         const matricula = matriculas[0];
         if (!matricula) throw new Error('No se pudo crear la matrícula de un cliente de ejemplo.');
@@ -730,12 +738,13 @@ async function sembrar(): Promise<number> {
           cliente,
           delfinesId,
           (tx) => tx.$executeRaw`
-            UPDATE matriculas m SET monto_ajustado = ${ejemplo.ajuste.monto}::numeric(10,2), motivo_ajuste = ${ejemplo.ajuste.motivo},
-                                    ajustado_por = u.id, ajustado_en = ${ahora}::timestamptz
-              FROM alumnos a, usuarios u
-             WHERE m.academia_id = ${delfinesId}::uuid AND a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.dni = ${ejemplo.dni}
-               AND u.academia_id = m.academia_id AND u.dni = ${ADMINISTRADORA_DE_EJEMPLO} AND u.rol = 'ADMIN'::rol_usuario
-               AND m.estado = 'RESERVADA'::estado_matricula AND m.monto_ajustado IS NULL AND m.actualizado_en = m.creado_en`,
+            UPDATE cobros c SET monto_ajustado = ${ejemplo.ajuste.monto}::numeric(10,2), motivo_ajuste = ${ejemplo.ajuste.motivo},
+                                ajustado_por = u.id, ajustado_en = ${ahora}::timestamptz
+              FROM matriculas m, alumnos a, usuarios u
+             WHERE c.academia_id = ${delfinesId}::uuid AND m.academia_id = c.academia_id AND m.cobro_id = c.id
+               AND a.academia_id = c.academia_id AND a.id = c.alumno_id AND a.dni = ${ejemplo.dni}
+               AND u.academia_id = c.academia_id AND u.dni = ${ADMINISTRADORA_DE_EJEMPLO} AND u.rol = 'ADMIN'::rol_usuario
+               AND m.estado = 'RESERVADA'::estado_matricula AND c.monto_ajustado IS NULL AND m.actualizado_en = m.creado_en`,
         );
       }
     }
@@ -762,11 +771,17 @@ async function sembrar(): Promise<number> {
             INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, contacto_emergencia_nombre, contacto_emergencia_telefono, creado_en, actualizado_en)
             VALUES (${alumna.id}::uuid, ${delfinesId}::uuid, 'O_POSITIVO'::tipo_sangre, 'Contacto de ejemplo', '987000222', ${ahora}::timestamptz, ${ahora}::timestamptz)`;
           const matriculas = await tx.$queryRaw<{ id: string }[]>`
-            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                    precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-            VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, NULL, ${anio}::smallint, ${mes}::smallint, ${inicioDelMes}::date,
-                    ${finDelMes}::date, ${clasesTotales}::smallint, 0, ${plan.precio}::numeric(10,2), ${montoCalculado}::numeric(10,2),
-                    'VIGENTE'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
+            WITH cobro AS (
+              INSERT INTO cobros (id, academia_id, alumno_id, plan_id, anio, mes, meses, precio_plan, monto_calculado, creado_en, actualizado_en)
+              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, ${anio}::smallint, ${mes}::smallint, 1,
+                      ${plan.precio}::numeric(10,2), ${montoCalculado}::numeric(10,2), ${ahora}::timestamptz, ${ahora}::timestamptz)
+              RETURNING id)
+            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
+                                    estado, reserva_vence_en, creado_en, actualizado_en)
+            SELECT gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, cobro.id, ${anio}::smallint, ${mes}::smallint,
+                   ${inicioDelMes}::date, ${finDelMes}::date, ${clasesTotales}::smallint, 0, 'VIGENTE'::estado_matricula, NULL, ${ahora}::timestamptz,
+                   ${ahora}::timestamptz
+              FROM cobro
             RETURNING id::text AS id`;
           const matricula = matriculas[0];
           if (!matricula) throw new Error('No se pudo crear la matrícula de la alumna de ejemplo sin entrenador.');
@@ -841,13 +856,13 @@ async function sembrar(): Promise<number> {
           cliente,
           delfinesId,
           (tx) =>
-            tx.$queryRaw<{ matricula_id: string; alumno_id: string }[]>`
-              SELECT m.id::text AS matricula_id, m.alumno_id::text AS alumno_id
+            tx.$queryRaw<{ cobro_id: string; alumno_id: string }[]>`
+              SELECT m.cobro_id::text AS cobro_id, m.alumno_id::text AS alumno_id
                 FROM matriculas m
                 JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
                WHERE m.academia_id = ${delfinesId}::uuid AND a.dni = ${YAPE_DE_EJEMPLO.dniDelCliente}
                  AND m.estado = 'RESERVADA'::estado_matricula AND m.actualizado_en = m.creado_en
-                 AND NOT EXISTS (SELECT 1 FROM pagos p WHERE p.academia_id = m.academia_id AND p.matricula_id = m.id)`,
+                 AND NOT EXISTS (SELECT 1 FROM pagos p WHERE p.academia_id = m.academia_id AND p.cobro_id = m.cobro_id)`,
         )
       : [];
     const yape = destinoDelYape[0];
@@ -866,10 +881,10 @@ async function sembrar(): Promise<number> {
       );
       const creado = await enAcademia(cliente, delfinesId, async (tx) => {
         const pagos = await tx.$queryRaw<{ id: string }[]>`
-          INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion,
+          INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion,
                              numero_operacion_normalizado, fecha_operacion, comprobante_clave, registrado_en, clave_idempotencia, creado_en,
                              actualizado_en)
-          VALUES (${YAPE_DE_EJEMPLO.pagoId}::uuid, ${delfinesId}::uuid, ${yape.alumno_id}::uuid, ${yape.matricula_id}::uuid,
+          VALUES (${YAPE_DE_EJEMPLO.pagoId}::uuid, ${delfinesId}::uuid, ${yape.alumno_id}::uuid, ${yape.cobro_id}::uuid,
                   'INSCRIPCION'::concepto_movimiento_caja, 'YAPE'::metodo_pago, 'PENDIENTE_VERIFICACION'::estado_pago, ${montoCalculado}::numeric,
                   ${YAPE_DE_EJEMPLO.numeroDeOperacion}, ${YAPE_DE_EJEMPLO.numeroNormalizado}, ${hoy}::date, ${claveDelArchivo},
                   ${ahora}::timestamptz, ${YAPE_DE_EJEMPLO.claveDeIdempotencia}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz)
@@ -879,7 +894,7 @@ async function sembrar(): Promise<number> {
         // Con un comprobante en revisión la matrícula sigue reservada y sin vencimiento (RN-28).
         await tx.$executeRaw`
           UPDATE matriculas SET reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
-           WHERE academia_id = ${delfinesId}::uuid AND id = ${yape.matricula_id}::uuid`;
+           WHERE academia_id = ${delfinesId}::uuid AND cobro_id = ${yape.cobro_id}::uuid`;
         return true;
       });
       console.log(
@@ -1002,23 +1017,24 @@ async function sembrar(): Promise<number> {
                       'EFECTIVO'::metodo_pago, ${ejemploDelAdministrador.ajuste.monto}::numeric, ${ejemploDelAdministrador.ajuste.motivo},
                       ${administradorDeLaCajaId}::uuid, ${ahora}::timestamptz, ${ejemploDelAdministrador.claveDelAjuste}::uuid,
                       ${cajaDeLaSecretariaId}::uuid)`;
-            // La renovación con rebaja de ejemplo (039, criterio 14), cobrada en esta caja: el ajuste en la matrícula, su movimiento y su pago (el trigger de la base exige los dos).
+            // La renovación con rebaja de ejemplo (039, criterio 14), cobrada en esta caja: el ajuste en el cobro, su movimiento y su pago (el trigger de la base exige los dos).
             const renovaciones = await tx.$queryRaw<{ id: string; alumno_id: string }[]>`
-              SELECT m.id::text AS id, m.alumno_id::text AS alumno_id
-                FROM matriculas m
-                JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-               WHERE m.academia_id = ${delfinesId}::uuid AND a.dni = ${ALUMNA_SIN_ENTRENADOR_DE_EJEMPLO.dni} AND m.solicitud_id IS NULL
-                 AND m.estado = 'VIGENTE'::estado_matricula AND m.monto_ajustado IS NULL
+              SELECT c.id::text AS id, c.alumno_id::text AS alumno_id
+                FROM cobros c
+                JOIN matriculas m ON m.academia_id = c.academia_id AND m.cobro_id = c.id
+                JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = c.alumno_id
+               WHERE c.academia_id = ${delfinesId}::uuid AND a.dni = ${ALUMNA_SIN_ENTRENADOR_DE_EJEMPLO.dni} AND c.solicitud_id IS NULL
+                 AND m.estado = 'VIGENTE'::estado_matricula AND c.monto_ajustado IS NULL
                  AND m.anio = ${anio}::smallint AND m.mes = ${mes}::smallint
-                 AND NOT EXISTS (SELECT 1 FROM pagos p WHERE p.academia_id = m.academia_id AND p.matricula_id = m.id)
-               ORDER BY m.creado_en, m.id LIMIT 1`;
+                 AND NOT EXISTS (SELECT 1 FROM pagos p WHERE p.academia_id = c.academia_id AND p.cobro_id = c.id)
+               ORDER BY c.creado_en, c.id LIMIT 1`;
             const renovacion = renovaciones[0];
             const montoConRebaja = renovacion ? new Decimal(RENOVACION_CON_REBAJA_DE_EJEMPLO.monto) : null;
             if (renovacion && montoConRebaja) {
               const pagoId = randomUUID();
               const monto = aTextoMonto(montoConRebaja);
               await tx.$executeRaw`
-                UPDATE matriculas SET monto_ajustado = ${monto}::numeric(10,2), motivo_ajuste = ${RENOVACION_CON_REBAJA_DE_EJEMPLO.motivo},
+                UPDATE cobros SET monto_ajustado = ${monto}::numeric(10,2), motivo_ajuste = ${RENOVACION_CON_REBAJA_DE_EJEMPLO.motivo},
                                       ajustado_por = ${administradorDeLaCajaId}::uuid, ajustado_en = ${ahora}::timestamptz
                  WHERE academia_id = ${delfinesId}::uuid AND id = ${renovacion.id}::uuid`;
               await tx.$executeRaw`
@@ -1027,7 +1043,7 @@ async function sembrar(): Promise<number> {
                         'MENSUALIDAD'::concepto_movimiento_caja, 'EFECTIVO'::metodo_pago, ${monto}::numeric, ${renovacion.alumno_id}::uuid,
                         ${pagoId}::uuid, ${administradorDeLaCajaId}::uuid, ${ahora}::timestamptz)`;
               await tx.$executeRaw`
-                INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, registrado_por, verificado_por,
+                INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, registrado_por, verificado_por,
                                    registrado_en, verificado_en, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
                 SELECT ${pagoId}::uuid, ${delfinesId}::uuid, ${renovacion.alumno_id}::uuid, ${renovacion.id}::uuid, 'MENSUALIDAD'::concepto_movimiento_caja,
                        'EFECTIVO'::metodo_pago, 'CONFIRMADO'::estado_pago, ${monto}::numeric, ${administradorDeLaCajaId}::uuid, ${administradorDeLaCajaId}::uuid,
@@ -1201,12 +1217,18 @@ async function sembrar(): Promise<number> {
               INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, contacto_emergencia_nombre, contacto_emergencia_telefono, creado_en, actualizado_en)
               VALUES (${alumna.id}::uuid, ${delfinesId}::uuid, 'O_POSITIVO'::tipo_sangre, 'Contacto de ejemplo', '987000222', ${ahora}::timestamptz, ${ahora}::timestamptz)`;
             const matriculas = await tx.$queryRaw<{ id: string }[]>`
-              INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                      precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-              VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, NULL, ${mesAnteriorDeLaMatricula.anio}::smallint,
-                      ${mesAnteriorDeLaMatricula.mes}::smallint, ${`${textoMesAnterior}-01`}::date, ${finMesAnterior}::date, ${totalesDelOrigen}::smallint,
-                      ${usadasDelOrigen}::smallint, ${plan.precio}::numeric(10,2), ${montoCalculado}::numeric(10,2),
-                      'VIGENTE'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
+              WITH cobro AS (
+                INSERT INTO cobros (id, academia_id, alumno_id, plan_id, anio, mes, meses, precio_plan, monto_calculado, creado_en, actualizado_en)
+                VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, ${mesAnteriorDeLaMatricula.anio}::smallint,
+                        ${mesAnteriorDeLaMatricula.mes}::smallint, 1, ${plan.precio}::numeric(10,2), ${montoCalculado}::numeric(10,2),
+                        ${ahora}::timestamptz, ${ahora}::timestamptz)
+                RETURNING id)
+              INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
+                                      estado, reserva_vence_en, creado_en, actualizado_en)
+              SELECT gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, cobro.id, ${mesAnteriorDeLaMatricula.anio}::smallint,
+                     ${mesAnteriorDeLaMatricula.mes}::smallint, ${`${textoMesAnterior}-01`}::date, ${finMesAnterior}::date, ${totalesDelOrigen}::smallint,
+                     ${usadasDelOrigen}::smallint, 'VIGENTE'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz
+                FROM cobro
               RETURNING id::text AS id`;
             const matricula = matriculas[0];
             if (!matricula)
