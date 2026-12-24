@@ -8,7 +8,7 @@ import {
   nivelNatacionSchema,
 } from './horario';
 import { montoCotizadoSchema, montoSchema } from './dinero';
-import { cotizacionSchema, mesSchema, planPublicoSchema } from './inscripcion';
+import { cantidadDeMesesSchema, cotizacionSchema, mesSchema, planPublicoSchema } from './inscripcion';
 import { ajustarMontoSchema, metodoConComprobanteSchema, numeroOperacionSchema, pagoSchema } from './pagos';
 import { periodoSchema } from './periodo';
 import { textoVisibleSchema } from './texto';
@@ -46,27 +46,40 @@ export const claseDeMensualidadSchema = z.strictObject({
 });
 export type ClaseDeMensualidad = z.infer<typeof claseDeMensualidadSchema>;
 
-/** Un día y una hora abiertos que el plan deja elegir (038b, criterio 27): con el cupo libre para este alumno y si el lugar le está apartado (D-06). */
+/** Un día y una hora abiertos que el plan deja elegir (038b, criterio 27): con el cupo libre para este alumno y si el lugar le está apartado (D-06). Es la forma de `horasDelPlan` de «Cambiar horario». */
 export const horaDeLaOfertaSchema = z.strictObject({
   diaSemana: diaSemanaSchema,
   horaInicio: horaBloqueSchema,
   horaFin: z.string(),
   /** El cupo libre de la hora ese día para este alumno en el mes pedido (sin contar su propio lugar; nunca negativo). */
   cuposRestantes: z.number().int().min(0),
-  /** `true` si el alumno es titular de prioridad en ese día y hora (su lugar está apartado para el mes siguiente). */
+  /** `true` si el alumno es titular de prioridad en ese día y hora (su lugar está apartado en el mes). */
   conPrioridad: z.boolean(),
 });
 export type HoraDeLaOferta = z.infer<typeof horaDeLaOfertaSchema>;
 
-/** `GET /api/alumnos/{id}/renovacion?mes=AAAA-MM` (criterio 2). */
+/**
+ * Un día y una hora de la oferta de la renovación (039, criterio 37): `cuposRestantes` es el menor de la racha y `mesesSinCupo` los meses (`AAAA-MM`, en orden) sin lugar.
+ * `conPrioridad` es `true` si el alumno es titular en alguno de los meses de la racha.
+ */
+export const horaDeRenovacionSchema = horaDeLaOfertaSchema.extend({ mesesSinCupo: z.array(mesSchema) });
+export type HoraDeRenovacion = z.infer<typeof horaDeRenovacionSchema>;
+
+/** Un plan de la oferta de la renovación, con los meses (`AAAA-MM`, en orden) en que se puede elegir (039, criterio 28). */
+export const planDeRenovacionSchema = planPublicoSchema.extend({ meses: z.array(mesSchema) });
+export type PlanDeRenovacion = z.infer<typeof planDeRenovacionSchema>;
+
+/** `GET /api/alumnos/{id}/renovacion?mes=AAAA-MM&meses=N` (criterio 2; 039, criterios 37, 39 y 46). */
 export const ofertaRenovacionSchema = z.strictObject({
   alumno: alumnoDeLaOfertaSchema,
-  /** Los meses que se pueden renovar ahora, en orden cronológico, sin los que ya tienen una matrícula que ocupa cupo. */
+  /** Los meses que se pueden renovar: de M a M+12 sin los que ya tienen una matrícula que ocupa cupo (pagada o en verificación). */
   mesesPermitidos: z.array(mesSchema),
-  /** El mes de esta oferta: el pedido o, sin `mes`, el mes en curso si el alumno no lo tiene registrado (está en `mesesPermitidos`); si ya lo tiene, el siguiente si se permite; si no, el mes en curso (031b, criterio 20 b). */
+  /** El primer mes de esta oferta: el pedido o, sin `mes`, el primero de `mesesPermitidos` (M si no queda ninguno). */
   mes: mesSchema,
-  /** La ventana para renovar el mes siguiente: `desde` es el inicio de su inscripción (los últimos `diasPrioridadRenovacion` días del mes en curso, o antes si hay una apertura anticipada, 031b) y `hasta` es el último día del mes en curso (ambos incluidos). */
-  ventana: z.strictObject({ desde: fechaSchema, hasta: fechaSchema }),
+  /** El último día del último mes pagado de la racha seguida que incluye M (o del último pagado antes de M), o `null` (039, criterio 46). */
+  pagadoHasta: fechaSchema.nullable(),
+  /** El día 1 del primer mes pagado posterior que no está en esa racha, o `null`. */
+  proximoInicio: fechaSchema.nullable(),
   /** La matrícula del alumno del mes en curso (la vigente o la que está en verificación), o `null`. */
   mensualidadActual: z
     .strictObject({
@@ -75,16 +88,17 @@ export const ofertaRenovacionSchema = z.strictObject({
       clases: z.array(claseDeMensualidadSchema),
     })
     .nullable(),
-  /** Vacío si el `mes` no está permitido. */
-  planes: z.array(planPublicoSchema),
+  /** Los planes que valen en toda la racha pedida y para el nivel del alumno. Vacío si el `mes` no está permitido. */
+  planes: z.array(planDeRenovacionSchema),
   /** Vacío si el `mes` no está permitido. Solo horas abiertas en los días y franjas de algún plan de la oferta, por día y hora. */
-  horas: z.array(horaDeLaOfertaSchema),
+  horas: z.array(horaDeRenovacionSchema),
 });
 export type OfertaRenovacion = z.infer<typeof ofertaRenovacionSchema>;
 
 /** `POST /api/alumnos/{id}/renovacion/cotizacion` (criterio 5). */
 export const cotizarRenovacionSchema = z.strictObject({
   mes: mesSchema,
+  meses: cantidadDeMesesSchema,
   planId: z.uuid('El plan no es válido.'),
   horario: horarioElegidoSchema,
 });
@@ -100,6 +114,7 @@ export type RespuestaCotizacionRenovacion = z.infer<typeof respuestaCotizacionRe
 export const renovarEnEfectivoSchema = z.strictObject({
   claveIdempotencia: z.uuid('La clave del cobro no es válida.'),
   mes: mesSchema,
+  meses: cantidadDeMesesSchema,
   planId: z.uuid('El plan no es válido.'),
   horario: horarioElegidoSchema,
   montoMostrado: montoCotizadoSchema,
@@ -112,6 +127,7 @@ export type RenovarEnEfectivo = z.infer<typeof renovarEnEfectivoSchema>;
 export const datosRenovacionComprobanteSchema = z.strictObject({
   claveIdempotencia: z.uuid('La clave del comprobante no es válida.'),
   mes: mesSchema,
+  meses: cantidadDeMesesSchema,
   planId: z.uuid('El plan no es válido.'),
   horario: horarioElegidoSchema,
   metodo: metodoConComprobanteSchema,
@@ -203,6 +219,9 @@ export const filaDelListadoMensualidadesSchema = z.strictObject({
   mensualidad: mensualidadDelListadoSchema,
   /** La mensualidad del mes siguiente (solo si el mes del listado es el mes en curso): pagada, en verificación o ninguna (`null`). */
   siguiente: z.strictObject({ mes: mesSchema, estado: z.enum(['PAGADA', 'EN_VERIFICACION']) }).nullable(),
+  /** «Pagado hasta» del alumno con la fecha de hoy, sea cual sea el mes del listado (039, criterio 46). */
+  pagadoHasta: fechaSchema.nullable(),
+  proximoInicio: fechaSchema.nullable(),
 });
 export type FilaDelListadoMensualidades = z.infer<typeof filaDelListadoMensualidadesSchema>;
 
@@ -230,9 +249,14 @@ export type ListadoMensualidades = z.infer<typeof listadoMensualidadesSchema>;
  * `POST /api/matriculas/{id}/horario` (criterio 35): el horario que tendrá la matrícula (todos los días, no solo los que cambian) y el motivo, de 3 a 200
  * caracteres visibles. Estricto: la academia, el alumno, el plan y los montos no se aceptan del cliente; la matrícula va en la dirección.
  */
+export const APLICAR_CAMBIO_A = ['SOLO_ESTE_MES', 'DESDE_ESTE_MES'] as const;
+export type AplicarCambioA = (typeof APLICAR_CAMBIO_A)[number];
+
 export const cambiarHorarioSchema = z.strictObject({
   horario: horarioElegidoSchema,
   motivo: textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }),
+  /** `SOLO_ESTE_MES` (por defecto): la matrícula de la dirección. `DESDE_ESTE_MES`: ese mes y todos los siguientes ya registrados (039, criterio 42; P-5). */
+  aplicarA: z.enum(APLICAR_CAMBIO_A, 'Elige «Solo este mes» o «Este mes y los siguientes».').optional(),
 });
 export type CambiarHorario = z.infer<typeof cambiarHorarioSchema>;
 
@@ -244,14 +268,16 @@ export const respuestaCambioHorarioSchema = z.strictObject({
     clases: z.array(claseDeMensualidadSchema),
     clasesTotales: z.number().int().min(0),
     clasesUsadas: z.number().int().min(0),
-    /** Las clases del nuevo horario que quedan en el mes de la matrícula desde «ahora» (o desde el día 1 si es del mes siguiente). */
+    /** Las clases del nuevo horario que quedan en el mes de la matrícula desde «ahora» (o desde el día 1 si es de un mes futuro). */
     ocurrenciasRestantes: z.number().int().min(0),
   }),
+  /** Los meses (`AAAA-MM`, en orden) cuyo horario quedó como el pedido: el de `matricula` y, con `DESDE_ESTE_MES`, los siguientes. Sin cambios, vacío. */
+  mesesCambiados: z.array(mesSchema),
 });
 export type RespuestaCambioHorario = z.infer<typeof respuestaCambioHorarioSchema>;
 
 /**
- * `GET /api/alumnos/{id}/horario` (criterio 46, DT-38): las matrículas del alumno cuyo horario se puede cambiar (de M o de M+1, `VIGENTE` o en
+ * `GET /api/alumnos/{id}/horario` (criterio 46, DT-38): las matrículas del alumno cuyo horario se puede cambiar (de cualquier mes desde M, `VIGENTE` o en
  * verificación), cada una con su plan tal como está hoy, sus clases actuales y las horas que el plan deja elegir con su cupo para este alumno (sin contar
  * la matrícula que se cambia). Sin DNI, nombres, datos médicos, apoderado, montos ni datos de otros alumnos.
  */
@@ -333,3 +359,21 @@ export type OpcionesCambioDeNivel = z.infer<typeof opcionesCambioDeNivelSchema>;
 /** La consulta del `GET` (criterio 2.1): `?nivel=` obligatorio. No es estricta: el resto de los parámetros se ignora (`?academiaId=` no cambia nada). */
 export const consultaCambioDeNivelSchema = z.object({ nivel: nivelNatacionSchema });
 export type ConsultaCambioDeNivel = z.infer<typeof consultaCambioDeNivelSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 039 · Liberar meses pagados (criterio 45, P-4)
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/**
+ * `POST /api/alumnos/{id}/meses-pagados/liberacion` (criterio 45): cancela las matrículas `VIGENTE` del mes `desde` en adelante; `desde` debe ser posterior al mes en curso (lo comprueba el
+ * servicio con el reloj, 400). No devuelve dinero. Estricto: la academia y el alumno (va en la dirección) no se aceptan del cliente.
+ */
+export const liberarMesesSchema = z.strictObject({
+  desde: mesSchema,
+  motivo: textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }),
+});
+export type LiberarMeses = z.infer<typeof liberarMesesSchema>;
+
+/** `200`: los meses (`AAAA-MM`, en orden) que se liberaron ahora; vacío si ya estaban liberados (repetir no escribe). */
+export const respuestaLiberarMesesSchema = z.strictObject({ mesesLiberados: z.array(mesSchema) });
+export type RespuestaLiberarMeses = z.infer<typeof respuestaLiberarMesesSchema>;

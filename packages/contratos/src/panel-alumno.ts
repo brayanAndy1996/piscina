@@ -58,6 +58,10 @@ export const miPanelSchema = z.strictObject({
     estado: estadoMensualidadSchema.nullable(),
     actual: mensualidadDelPanelSchema.nullable(),
     siguiente: siguienteDelPanelSchema.nullable(),
+    /** «Pagado hasta» (039, criterio 46): `AAAA-MM-DD` del último día pagado, o `null`. */
+    pagadoHasta: fechaSchema.nullable(),
+    /** El día 1 del primer mes pagado posterior que no está en esa racha, o `null`. */
+    proximoInicio: fechaSchema.nullable(),
   }),
   /** Los meses con asistencia que se pueden consultar: el mes en curso y los anteriores con mensualidad pagada, del más nuevo al más viejo (DR-2). */
   mesesDeAsistencia: z.array(mesSchema),
