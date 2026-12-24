@@ -1,5 +1,6 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): la oferta de M también trae el plan que empieza en M+1, con solo ese mes en sus `meses`.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
@@ -9,7 +10,7 @@ import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 
 // Historia 031b, criterio 26 (D-40): abrir el mes siguiente, inscribir y cobrar, de punta a punta, con el reloj real.
 //   1. El administrador crea un plan «Verano» y tres clases de 19:00 que se dictan desde el mes siguiente (M+1), y abre la inscripción de M+1 desde hoy en «Inscripción anticipada».
-//   2. El formulario público ya pregunta «¿Desde cuándo?» con los dos meses y la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y la de M no lo trae.
+//   2. El formulario público ya pregunta «¿Desde cuándo?» con los dos meses y la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y en la de M sale solo con M+1 en sus `meses`.
 //   3. Un cliente se inscribe a una clase vigente desde M+1 (con la sesión del administrador, que es la recepción: no gasta el presupuesto de 10 envíos públicos por hora de la corrida).
 //   4. La secretaria abre su caja y cobra en efectivo la inscripción: la persona queda ALUMNO_ACTIVO con la mensualidad de M+1 y todo se ve sin desbordar a 360 px.
 // Cada corrida siembra su propia academia (`sembrarDescuentos`). Si la corrida cae en los últimos días del mes, M+1 ya está abierto por la ventana de renovación y no se muestra «Abrir hoy».
@@ -58,7 +59,7 @@ function diaYMes(fecha: string): string {
 
 interface Formulario {
   mes: string;
-  planes: { id: string; nombre: string; vecesPorSemana: number }[];
+  planes: { id: string; nombre: string; vecesPorSemana: number; meses: string[] }[];
   horas: { diaSemana: number; horaInicio: string; cuposRestantes: number }[];
   consentimientos: { version: string };
 }
@@ -159,13 +160,13 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   }
   await verificarSinDesplazamientoHorizontal(administrador);
 
-  // 2. El formulario público pregunta «¿Desde cuándo?» con la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y la de M no lo trae.
+  // 2. El formulario público pregunta «¿Desde cuándo?» con la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y en la de M sale solo con M+1 en sus `meses`.
   const despues = await leerMeses(administrador.request, datos.nombreCorto);
   expect(despues.meses.map((m) => m.mes)).toEqual([mes, siguiente]);
   expect(despues.aperturaMesSiguiente).toBeNull();
   expect(despues.meses[1]?.inscripcionHasta).toBe(ultimoDia(mes));
   const ofertaDeM = await leerFormulario(administrador.request, datos.nombreCorto, mes);
-  expect(ofertaDeM.planes.map((plan) => plan.nombre)).not.toContain('Verano E2E');
+  expect(ofertaDeM.planes.find((plan) => plan.nombre === 'Verano E2E')?.meses).toEqual([siguiente]);
   const ofertaDeSiguiente = await leerFormulario(administrador.request, datos.nombreCorto, siguiente);
   const verano = ofertaDeSiguiente.planes.find((plan) => plan.nombre === 'Verano E2E');
   expect(verano, 'el plan Verano se ofrece para M+1').toBeTruthy();

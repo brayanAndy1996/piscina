@@ -1,5 +1,6 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario trae `horas` en vez de `clases`, los cupos son por día y hora y un cuerpo con `claseIds` responde 400.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): cada plan suma `vigenciaInicio` y `meses`, y los programados también salen (sin meses si no se pueden elegir todavía).
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ponerCupo } from '../../utilidades/cupos-por-hora';
@@ -31,7 +32,7 @@ import { fijarEstadoDeAcademia } from '../../utilidades/usuarios';
 //   5. GET /api/a/{nombreCorto} responde 200 con { nombreCorto, nombre, telefono } (el valor efectivo de la configuración o null, sin
 //      caché), sin id, estado ni motivo, con Cache-Control: no-store y los mismos 404 y 403 de los criterios 58 a 60 de 001.
 //   6. GET /api/a/{nombreCorto}/inscripcion responde RespuestaFormularioInscripcion: academia { nombre, telefono }, mes (AAAA-MM), hoy
-//      (AAAA-MM-DD), planes activos y VIGENTES hoy, `horas` (038b, criterio 24: por cada día y hora abierta, los cupos de una
+//      (AAAA-MM-DD), planes activos VIGENTES o PROGRAMADOS hoy (038c, criterio 44), con `vigenciaInicio` y `meses`, `horas` (038b, criterio 24: por cada día y hora abierta, los cupos de una
 //      inscripción nueva, también con 0; sin clases, entrenador ni ocupación) y los consentimientos con su versión vigente.
 //   7. Un planId, una hora o un token de B en las rutas públicas de A se comporta como uno que no existe (el mismo cuerpo), sin leer ni
 //      escribir nada de B; un academiaId en el cuerpo es 400 y en la consulta o una cabecera no cambia de academia.
@@ -196,7 +197,7 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
     expect([respuesta.body?.['hoy'], respuesta.body?.['mes']]).toEqual(['2026-12-01', '2026-12']);
   });
 
-  it('criterio 6: cada plan trae solo id, nombre, vecesPorSemana, clasesPorMes, duracionMinutos, precio (dos decimales), diasPermitidos, franjasPermitidas y nivelesAplicables', async () => {
+  it('criterio 6: cada plan trae solo id, nombre, vecesPorSemana, clasesPorMes, duracionMinutos, precio (dos decimales), diasPermitidos, franjasPermitidas, nivelesAplicables, vigenciaInicio y meses', async () => {
     const respuesta = await leer();
 
     const planes = listaDe(respuesta, 'planes');
@@ -211,10 +212,13 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
       diasPermitidos: [1, 3, 5],
       franjasPermitidas: ['17:00', '18:00', '19:00'],
       nivelesAplicables: ['BASICO', 'INTERMEDIO', 'AVANZADO'],
+      // 038c (criterio 44): el 11/11 solo está abierto noviembre.
+      vigenciaInicio: null,
+      meses: ['2026-11'],
     });
   });
 
-  it('criterio 6: nunca ofrece planes inactivos, programados ni vencidos; sí el que vence hoy o empieza hoy (la fecha es la de Lima)', async () => {
+  it('criterio 6 (038c, 44): nunca ofrece planes inactivos ni vencidos; sí el que vence hoy, el que empieza hoy y el programado, sin meses (la fecha es la de Lima)', async () => {
     ctx.reloj.fijar(new Date('2026-11-12T03:00:00.000Z')); // 22:00 del 11 de noviembre en Lima
     const base = {
       veces_por_semana: 1,
@@ -237,11 +241,16 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
       vigencia_inicio: '2026-11-11',
     });
 
-    const ids = listaDe(await leer(), 'planes').map((plan) => plan['id']);
+    const planes = listaDe(await leer(), 'planes');
+    const ids = planes.map((plan) => plan['id']);
+    const mesesDe = (id: string) => planes.find((plan) => plan['id'] === id)?.['meses'];
 
-    expect(ids).toEqual(expect.arrayContaining([e.plan.id, venceHoy.id, empiezaHoy.id]));
-    for (const excluido of [inactivo, programado, vencido, e.planB]) expect(ids).not.toContain(excluido.id);
-    expect(ids).toHaveLength(3);
+    expect(ids).toEqual(expect.arrayContaining([e.plan.id, venceHoy.id, empiezaHoy.id, programado.id]));
+    for (const excluido of [inactivo, vencido, e.planB]) expect(ids).not.toContain(excluido.id);
+    expect(ids).toHaveLength(4);
+    expect(mesesDe(programado.id)).toEqual([]);
+    expect(mesesDe(venceHoy.id)).toEqual(['2026-11']);
+    expect(mesesDe(empiezaHoy.id)).toEqual(['2026-11']);
   });
 
   it('criterio 24: `horas` trae cada día (lunes a sábado) de cada hora abierta con su cupo, y nada de clases ni entrenadores', async () => {

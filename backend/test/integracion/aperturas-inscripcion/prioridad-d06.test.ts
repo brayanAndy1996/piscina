@@ -1,5 +1,6 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22, 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): las reservas de prioridad son por día y hora: el formulario trae `horas` (con 0 si no queda lugar) y `SIN_CUPO` informa `detalles.horas`.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): con enero cerrado `?mes=2027-01` sigue sin horas, pero trae los planes; ninguno ofrece enero en sus `meses`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { instantaneaDeAperturas, sembrarApertura, T01_ENE, T05_DIC } from '../../utilidades/aperturas-inscripcion';
@@ -7,6 +8,7 @@ import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   horasDelFormulario,
+  planesDelFormulario,
   cuerpoParaMes,
   cuposDe,
   enviarPublico,
@@ -165,7 +167,7 @@ describe('D-06 desde la apertura (criterio 18)', () => {
   });
 
   describe('sin la apertura, todo sigue como en la 010d', () => {
-    it('criterio 18: el 05/12 sin apertura, enero no se ofrece (`?mes=2027-01` sin planes ni horas) y el envío responde 409 MES_CAMBIO sin escribir', async () => {
+    it('criterio 18: el 05/12 sin apertura, enero no se ofrece (`?mes=2027-01` sin horas y ningún plan con enero en sus `meses`) y el envío responde 409 MES_CAMBIO sin escribir', async () => {
       await sembrarTitulares(A(), esc.planUnDia.id, 18, { claseIds: [esc.c.id], mes: DICIEMBRE });
       const antes = await estado();
 
@@ -173,6 +175,9 @@ describe('D-06 desde la apertura (criterio 18)', () => {
       const envio = await inscribirAC();
 
       expect(horasDelFormulario(formulario)).toEqual([]);
+      const mesesPorPlan = planesDelFormulario(formulario).map((plan) => plan['meses']);
+      expect(mesesPorPlan.length).toBeGreaterThan(0);
+      for (const meses of mesesPorPlan) expect(meses).toEqual(['2026-12']);
       expect([envio.status, codigoDe(envio)], envio.texto).toEqual([409, 'MES_CAMBIO']);
       expect(await estado()).toEqual(antes);
       expect((await leerSolicitudes(A())).length).toBe(0);
