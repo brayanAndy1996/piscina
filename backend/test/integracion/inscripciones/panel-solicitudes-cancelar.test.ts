@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 // Actualizada por la 007 (spec 007-pagos, criterio 29 y «Pruebas protegidas anteriores que amplía la 007a»): `CLAVES_DEL_ELEMENTO` suma `ajuste` y `pago`.
 // No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -534,7 +535,6 @@ describe('cancelar una solicitud (criterio 39)', () => {
         'clasesTotales',
         'codigo',
         'creadaEn',
-        'esProporcional',
         'estado',
         'mes',
         'monto',

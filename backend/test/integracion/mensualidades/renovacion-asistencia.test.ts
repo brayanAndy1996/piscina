@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 2; D-43, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero y trae las 12 clases del plan.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   asistenciasDe,
@@ -34,7 +35,7 @@ import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 
 // Criterio 16 (crítico, RN-15, DR-3 de 009): un alumno sin matrícula de M y con su renovación de M en verificación recibe 409 `PAGO_EN_VERIFICACION` (roja) al marcar (criterio 7 f de 009, DR-3 de 009); al aprobarla, marca y descuenta de esa matrícula. Un alumno que renovó
 // diciembre por Yape el 28/11 sin verificar recibe lo mismo el 1/12. Una renovación de diciembre no deja marcar en noviembre, y sus clases de diciembre no cuentan en noviembre.
-// Lecturas estrictas elegidas: (1) la renovación de M es la tardía del lunes 16/11 a las 17:00 (quedan 7 clases de las 18:00 del mes: S/ 70.00) y el marcado, a las 18:05 por las dos vías (QR y manual); (2) «el 1/12» se prueba con un plan de los martes (el 1/12 de 2026 es
+// Lecturas estrictas elegidas: (1) la renovación de M es la tardía del lunes 16/11 a las 17:00 (quedan 7 fechas de las 18:00 del mes, pero paga S/ 120.00 y recibe las 12 clases) y el marcado, a las 18:05 por las dos vías (QR y manual); (2) «el 1/12» se prueba con un plan de los martes (el 1/12 de 2026 es
 // martes) y la clase de los martes a las 08:00, porque el plan de los lunes, miércoles y viernes no tiene clase ese día; (3) «no deja marcar en noviembre» es `MENSUALIDAD_NO_VIGENTE` (roja): ni la renovación en verificación ni la vigente de diciembre son la mensualidad del 30/11,
 // y no responde `PAGO_EN_VERIFICACION`; (4) «sus clases de diciembre no cuentan en noviembre» es que el marcado del 30/11 de un alumno con las dos mensualidades descuenta de la de noviembre y la de diciembre queda en 0 usadas.
 
@@ -62,11 +63,11 @@ describe('la asistencia con una renovación (criterio 16)', () => {
         const tardia = en(ctx, esc, enLima(LUNES, '17:00'));
         const { respuesta } = await registrarRenovacion(ctx, esc, 'YAPE', tardia.secretaria, alumno.alumnoId, {
           seleccion: { mes: MES_NOVIEMBRE },
-          total: '70.00',
+          total: '120.00',
           fechaOperacion: LUNES,
         });
         const renovacion = renovacionDe(respuesta, 201);
-        expect(renovacion.renovacion).toMatchObject({ estado: 'EN_VERIFICACION', clasesTotales: 7, total: '70.00' });
+        expect(renovacion.renovacion).toMatchObject({ estado: 'EN_VERIFICACION', clasesTotales: 12, total: '120.00' });
         const alMarcar = en(ctx, esc, enLima(LUNES, '18:05'));
 
         const antes = await marcar(ctx, via, alMarcar.secretaria, alumno);
@@ -86,7 +87,7 @@ describe('la asistencia con una renovación (criterio 16)', () => {
         const despues = await marcar(ctx, via, en(ctx, esc, enLima(LUNES, '18:07')).secretaria, alumno);
 
         const resultado = resultadoDe(despues, 201);
-        expect(resultado.clases).toEqual({ usadas: 1, totales: 7, restantes: 6 });
+        expect(resultado.clases).toEqual({ usadas: 1, totales: 12, restantes: 11 });
         const [fila] = await asistenciasDe(esc.e.A.id, alumno.alumnoId);
         expect(fila).toMatchObject({
           matricula_id: renovacion.renovacion.matriculaId,
@@ -102,7 +103,7 @@ describe('la asistencia con una renovación (criterio 16)', () => {
       const tardia = en(ctx, esc, enLima(LUNES, '17:00'));
       const { respuesta } = await registrarRenovacion(ctx, esc, 'YAPE', tardia.secretaria, alumno.alumnoId, {
         seleccion: { mes: MES_NOVIEMBRE },
-        total: '70.00',
+        total: '120.00',
         fechaOperacion: LUNES,
       });
       const renovacion = renovacionDe(respuesta, 201);

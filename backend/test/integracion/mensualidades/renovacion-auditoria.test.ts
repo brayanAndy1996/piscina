@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 10; D-43, aprobada por Bryan el 23/12/2026): toda `RENOVACION_REGISTRADA` lleva `montoCalculado`, y la renovación tardía paga el precio entero con las 12 clases.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 27 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` y `conPrioridad` como día y hora (antes ids de clase).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioOrdenado } from '../../utilidades/cupos-por-hora';
@@ -20,9 +21,9 @@ import {
 } from '../../utilidades/escenario-renovacion';
 import { IP_RE, leerAlumnos } from '../../utilidades/inscripciones';
 
-// Criterio 19 (crítico, RN-22, DT-18): cada renovación escribe una sola entrada `RENOVACION_REGISTRADA` (entidad `matricula`, `entidadId` la matrícula, actor `USUARIO`, IP, `datosDespues: { mes, planId, claseIds, clasesTotales, total, metodo, conPrioridad }`), además de
+// Criterio 19 (crítico, RN-22, DT-18): cada renovación escribe una sola entrada `RENOVACION_REGISTRADA` (entidad `matricula`, `entidadId` la matrícula, actor `USUARIO`, IP, `datosDespues: { mes, planId, horario, clasesTotales, montoCalculado, total, metodo, conPrioridad }`), además de
 // `PAGO_REGISTRADO` en el efectivo (007a) y `PAGO_APROBADO` o `PAGO_RECHAZADO` al verificar (007b). Sin DNI, nombres ni datos médicos. Un 200 repetido o un rechazo no audita.
-// Lecturas estrictas elegidas: (1) `datosDespues` tiene exactamente esas siete claves; `total` es el texto con dos decimales (`120.00`), `horario` los días y horas elegidos (038b) y `conPrioridad` los días y horas en los que el alumno usó su prioridad (los mismos de la respuesta, criterio 11);
+// Lecturas estrictas elegidas: (1) `datosDespues` tiene exactamente esas ocho claves; `total` es el texto con dos decimales (`120.00`), `horario` los días y horas elegidos (038b) y `conPrioridad` los días y horas en los que el alumno usó su prioridad (los mismos de la respuesta, criterio 11);
 // (2) el comprobante no escribe `PAGO_REGISTRADO` (como la 007b); (3) aprobar o rechazar no escribe otra `RENOVACION_REGISTRADA`; (4) «sin DNI ni nombres» se comprueba con el texto de toda la fila.
 
 const VIAS: Via[] = ['EFECTIVO', 'YAPE', 'TRANSFERENCIA'];
@@ -73,6 +74,7 @@ describe('la auditoría de la renovación (criterio 19)', () => {
         'horario',
         'mes',
         'metodo',
+        'montoCalculado',
         'planId',
         'total',
       ]);
@@ -80,6 +82,7 @@ describe('la auditoría de la renovación (criterio 19)', () => {
         mes: MES_DICIEMBRE,
         planId: esc.e.plan.id,
         clasesTotales: 12,
+        montoCalculado: '120.00',
         total: '120.00',
         metodo: via,
       });
@@ -95,12 +98,12 @@ describe('la auditoría de la renovación (criterio 19)', () => {
     },
   );
 
-  it('criterio 19: el alumno sin prioridad (vencido) audita conPrioridad vacío y la renovación tardía de noviembre audita su mes y el total proporcional', async () => {
+  it('criterio 19: el alumno sin prioridad (vencido) audita conPrioridad vacío y la renovación tardía de noviembre audita su mes y el precio entero', async () => {
     const alumno = await crearAlumnoVencido(ctx, esc);
 
     const { respuesta } = await registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, alumno.alumnoId, {
       seleccion: { mes: '2026-11' },
-      total: '20.00',
+      total: '120.00',
       fechaOperacion: '2026-11-27',
     });
 
@@ -108,8 +111,9 @@ describe('la auditoría de la renovación (criterio 19)', () => {
     const [fila] = await leerAuditoriaDeAcademia(esc.e.A.id, ACCION_RENOVACION);
     expect(fila?.datos_despues).toMatchObject({
       mes: '2026-11',
-      clasesTotales: 2,
-      total: '20.00',
+      clasesTotales: 12,
+      montoCalculado: '120.00',
+      total: '120.00',
       metodo: 'YAPE',
       conPrioridad: [],
     });
@@ -157,7 +161,7 @@ describe('la auditoría de la renovación (criterio 19)', () => {
         registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, '00000000-0000-4000-8000-000000000000'),
         registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, alumno.alumnoId, {
           seleccion: { mes: '2026-11' },
-          total: '20.00',
+          total: '120.00',
         }),
       ];
       const respuestas = await Promise.all(intentos);

@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 13; D-43, aprobada por Bryan el 23/12/2026): R1 pierde el filtro `codigo`: pasa a ser un parámetro de más (400).
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -407,6 +408,7 @@ describe('los reportes de dinero: permisos, orden de las comprobaciones y parám
       'planId=no-es-uuid',
       'codigo=ab',
       'codigo=ABC%24%25',
+      'codigo=VERANO26',
       'metodo=YAPE&metodo=EFECTIVO',
     ];
     // R2 y R3 no aceptan los filtros de R1 (cada ruta acepta solo los parámetros de su contrato).
@@ -450,7 +452,7 @@ describe('los reportes de dinero: permisos, orden de las comprobaciones y parám
       },
     );
 
-    it('criterio 4: el 400 de un valor inválido nombra su campo (desde, hasta, personaId, metodo, concepto, planId, codigo)', async () => {
+    it('criterio 4: el 400 de un valor inválido nombra su campo (desde, hasta, personaId, metodo, concepto, planId)', async () => {
       const casosDeCampo: [string, string][] = [
         ['desde=basura', 'desde'],
         ['desde=2026-02-30', 'desde'],
@@ -461,7 +463,6 @@ describe('los reportes de dinero: permisos, orden de las comprobaciones y parám
         ['metodo=BITCOIN', 'metodo'],
         ['concepto=XYZ', 'concepto'],
         ['planId=no-es-uuid', 'planId'],
-        ['codigo=ab', 'codigo'],
         ['desde=2026-11-01&desde=2026-11-02', 'desde'],
       ];
 
@@ -504,8 +505,7 @@ describe('los reportes de dinero: permisos, orden de las comprobaciones y parám
           `?${RANGO_DE_NOVIEMBRE}`,
           '?desde=2026-11-01',
           '?hasta=2026-11-11',
-          `?${RANGO_DE_NOVIEMBRE}&metodo=YAPE&concepto=MENSUALIDAD&planId=${'__PLAN__'}&codigo=VERANO26`,
-          `?${RANGO_DE_NOVIEMBRE}&codigo=%20verano26%20`,
+          `?${RANGO_DE_NOVIEMBRE}&metodo=YAPE&concepto=MENSUALIDAD&planId=${'__PLAN__'}`,
           '?desde=2025-11-01&hasta=2026-10-31',
         ],
         'ingresos-diarios': [

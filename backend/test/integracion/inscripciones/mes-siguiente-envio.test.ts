@@ -122,7 +122,6 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           clases_totales: 12,
           clases_usadas: 0,
           precio_plan: '120.00',
-          clases_por_mes_plan: 12,
           monto_calculado: '120.00',
           monto_ajustado: null,
           estado: 'RESERVADA',

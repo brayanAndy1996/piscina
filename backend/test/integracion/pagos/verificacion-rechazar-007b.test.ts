@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 26; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo que se vuelve a pedir es el de la hora y `SIN_CUPO` informa `detalles.horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
@@ -161,7 +162,6 @@ describe('rechazar un comprobante de Yape o transferencia (criterios 49, 50 y 52
         'clasesTotales',
         'codigo',
         'creadaEn',
-        'esProporcional',
         'estado',
         'fotoCargada',
         'mes',
@@ -385,7 +385,6 @@ describe('rechazar un comprobante de Yape o transferencia (criterios 49, 50 y 52
         'clasesTotales',
         'codigo',
         'creadaEn',
-        'esProporcional',
         'estado',
         'mes',
         'monto',
