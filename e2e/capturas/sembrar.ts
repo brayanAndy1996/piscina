@@ -63,6 +63,7 @@ interface FormularioInscripcion {
     diasPermitidos: number[];
     franjasPermitidas: string[];
     nivelesAplicables: string[];
+    meses: string[];
   }[];
   horas: { diaSemana: number; horaInicio: string; cuposRestantes: number }[];
   consentimientos: { version: string };
@@ -78,8 +79,9 @@ export async function inscribir(
     publico.get(`/api/a/${nombreCorto}/inscripcion`),
     'formulario',
   );
-  const plan = formulario.planes[0];
-  if (!plan) throw new Error('no hay planes vigentes');
+  // El formulario trae todos los planes (038c): solo sirve uno que se pueda elegir en su mes.
+  const plan = formulario.planes.find((p) => p.meses.includes(formulario.mes));
+  if (!plan) throw new Error('no hay planes que se puedan elegir este mes');
   const nivel = plan.nivelesAplicables[0] ?? 'BASICO';
   // El horario (038b): tantos días como veces por semana, todos a la primera hora del plan que tenga lugar en ellos.
   const horario = plan.franjasPermitidas
@@ -199,16 +201,20 @@ export async function sembrarCapturas(
 
   // Las solicitudes salen del formulario público, que no necesita sesión. Hay un límite de reservas sin pagar por conexión (cinco), así que se inscribe por tandas: la primera se
   // cobra y se aprueba antes de inscribir la segunda.
-  const inscribirTanda = async (cuantas: number, desde: number): Promise<(Solicitud | undefined)[]> => {
+  const inscribirTanda = async (
+    cliente: APIRequestContext,
+    cuantas: number,
+    desde: number,
+  ): Promise<(Solicitud | undefined)[]> => {
     const tanda: (Solicitud | undefined)[] = [];
     for (let numero = desde; numero < desde + cuantas; numero += 1) {
       await intentar(`inscripción ${numero + 1}`, async () => {
-        tanda[numero - desde] = await inscribir(publico, base.nombreCorto, numero);
+        tanda[numero - desde] = await inscribir(cliente, base.nombreCorto, numero);
       });
     }
     return tanda;
   };
-  const [paraCobrar, yapeAprobado, transferenciaAprobada] = await inscribirTanda(3, 0);
+  const [paraCobrar, yapeAprobado, transferenciaAprobada] = await inscribirTanda(publico, 3, 0);
   datos.tokenSeguimiento = paraCobrar?.token ?? null;
 
   // Lo que sigue lo hace el administrador con su sesión.
@@ -318,7 +324,8 @@ export async function sembrarCapturas(
     }
 
     // Segunda tanda, ya sin reservas sin pagar de la primera: dos por verificar, una rechazada y una pendiente de pago (la del enlace de seguimiento).
-    const [yapePorVerificar, transferenciaPorVerificar, paraRechazar, pendiente] = await inscribirTanda(4, 3);
+    // Se inscribe por recepción (la cookie del administrador): con la primera tanda, los envíos públicos de toda la corrida E2E no llegan a los 10 por hora.
+    const [yapePorVerificar, transferenciaPorVerificar, paraRechazar, pendiente] = await inscribirTanda(api, 4, 3);
     datos.tokenSeguimiento = pendiente?.token ?? yapePorVerificar?.token ?? paraCobrar?.token ?? null;
     if (pendiente) datos.seguimientos.PENDIENTE_PAGO = pendiente;
     if (yapePorVerificar)

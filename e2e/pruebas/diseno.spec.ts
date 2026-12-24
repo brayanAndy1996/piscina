@@ -1,4 +1,5 @@
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterios 45 y 48; D-43): «¿A quién inscribes?» es el primer paso, el apoderado va antes de los datos y el mes se elige después del plan. No cambia lo que comprueba.
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -26,7 +27,6 @@ import {
   conCookieDeRecepcion,
   conDosMeses,
   ESTADOS_DE_SEGUIMIENTO,
-  encabezadoDelPaso,
   esperarElPaso,
   exigirDatosDeLa021d,
   llenarElPaso,
@@ -927,7 +927,7 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
   const fallas: string[] = [];
   for (let paso = 0; paso < total + 40; paso += 1) {
     await page.keyboard.press('Tab');
-    const foco = await page.evaluate((zonaDeLaPagina): FocoMedido | null => {
+    const foco = await page.evaluate(async (zonaDeLaPagina): Promise<FocoMedido | null> => {
       const w = window as unknown as { __vistos: Set<Element>; __ultimo?: Element };
       const e = document.activeElement as HTMLElement | null;
       if (!e || e === document.body || e === document.documentElement) return null;
@@ -938,6 +938,12 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
       w.__vistos.add(e);
       w.__ultimo = e;
       const estilo = getComputedStyle(e);
+      // Con la máquina cargada, el navegador desplaza la página hasta el control unos cuadros después del `Tab`: se mide ya quieta.
+      const seVe = (c: DOMRect) =>
+        c.top >= -1 && c.bottom <= innerHeight + 1 && c.left >= -1 && c.right <= innerWidth + 1;
+      for (let cuadro = 0; cuadro < 20 && !seVe(e.getBoundingClientRect()); cuadro += 1) {
+        await new Promise((resolver) => requestAnimationFrame(resolver));
+      }
       const caja = e.getBoundingClientRect();
       const arriba = document.elementFromPoint(caja.left + caja.width / 2, caja.top + caja.height / 2);
       return {
@@ -957,7 +963,7 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
         separacion: parseFloat(estilo.outlineOffset),
         color: estilo.outlineColor,
         tapado: !arriba || !(e === arriba || e.contains(arriba) || arriba.contains(e)),
-        enVentana: caja.top >= -1 && caja.bottom <= innerHeight + 1 && caja.left >= -1 && caja.right <= innerWidth + 1,
+        enVentana: seVe(caja),
       };
     }, zona);
     if (!foco || (!foco.dentro && zona === 'main')) break;
@@ -3006,8 +3012,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
     hasta: PasoDeInscripcion = 'resumen',
   ) {
     await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: 15_000 });
-    const conMes = await encabezadoDelPaso(page, 'mes').isVisible();
-    const pasos = pasosDelRecorrido(conMes, persona.menor);
+    const pasos = pasosDelRecorrido(persona.menor);
     for (const [indice, paso] of pasos.entries()) {
       await esperarElPaso(page, paso);
       await alLlegar(paso);
@@ -3038,12 +3043,12 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
 
   test.describe('inscripción: pasos, resumen con código y confirmación', () => {
     for (const ancho of ANCHOS) {
-      test(`adulto a ${ancho} px: «¿Desde cuándo?», datos (con errores), ficha, plan, foto, resumen, resumen con código y confirmación`, async ({
+      test(`adulto a ${ancho} px: «¿A quién inscribes?», datos (con errores), ficha, plan, foto, resumen, resumen con código y confirmación`, async ({
         browser,
         baseURL,
       }) => {
         test.setTimeout(300_000);
-        // Con dos meses el paso «¿Desde cuándo?» existe cualquier día del mes (con la ventana abierta no cambia nada).
+        // Con dos meses el plan pregunta el mes cualquier día del mes (con la ventana abierta no cambia nada).
         const { page, ajenas } = await paginaPublica(browser, baseURL, { dosMeses: true });
         await abrir(page, rutaDeInscripcion(), ancho);
         const persona = personaAdulta();
@@ -3080,7 +3085,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
         expect(ajenas, `inscripción · ${ancho} px: peticiones a otro origen`).toEqual([]);
       });
 
-      test(`menor de edad a ${ancho} px (sin «¿Desde cuándo?» cuando la ventana está cerrada): «Apoderado» y resumen`, async ({
+      test(`menor de edad a ${ancho} px (sin preguntar el mes cuando la ventana está cerrada): «Apoderado» y resumen`, async ({
         browser,
         baseURL,
       }) => {
@@ -3111,7 +3116,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
       await revisarConTab(paso);
     });
     // El paso «Apoderado» solo existe para un menor (y su ficha, que le sigue, tiene la casilla del contacto). La primera recorrida dejó un borrador en la sesión de la pestaña (D-41): se sale de la
-    // inscripción (al salir guarda lo pendiente) y se borra el almacenamiento, para que la segunda empiece en «Datos personales» y no restaurada.
+    // inscripción (al salir guarda lo pendiente) y se borra el almacenamiento, para que la segunda empiece en «¿A quién inscribes?» y no restaurada.
     await page.goto('/');
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(rutaDeInscripcion());
@@ -3137,7 +3142,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
 
 /** Los títulos de los pasos para las etiquetas de las comprobaciones (los mismos de la web). */
 const TITULO_DEL_PASO_DE_LA_PRUEBA: Readonly<Record<PasoDeInscripcion, string>> = {
-  mes: '¿Desde cuándo?',
+  quien: '¿A quién inscribes?',
   datos: 'datos personales',
   ficha: 'ficha médica',
   apoderado: 'apoderado',

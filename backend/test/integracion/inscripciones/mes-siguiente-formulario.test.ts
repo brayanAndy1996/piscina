@@ -1,5 +1,6 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas` en vez de `clases`; una hora llena o apartada sale con 0.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): los planes no dependen del mes pedido (todos los vigentes y programados hoy, con sus `meses`); con un `mes` que no es de inscripción solo `horas` queda vacío.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -148,7 +149,7 @@ describe('GET …/inscripcion con ?mes= (criterio 2)', () => {
       expect(cuposDe(despues, esc.c.id)).toBe(1);
     });
 
-    it('criterio 2: los planes son los vigentes el día 1 de diciembre: uno que vence el 30/11 no aparece y uno que empieza el 1/12 sí; con `?mes=` igual a M pasa lo contrario', async () => {
+    it('criterio 2 (038c, 44): con `?mes=` de M o de M+1 salen los dos planes; el que vence el 30/11 solo se puede elegir para noviembre y el que empieza el 1/12, solo para diciembre', async () => {
       const venceElTreinta = await crearPlanDePrueba(A(), {
         nombre: 'Vence el 30/11',
         veces_por_semana: 3,
@@ -170,15 +171,13 @@ describe('GET …/inscripcion con ?mes= (criterio 2)', () => {
         vigencia_inicio: '2026-12-01',
       });
 
-      const idsDe = (respuesta: Parameters<typeof planesDelFormulario>[0]) =>
-        planesDelFormulario(respuesta).map((plan) => plan['id']);
-      const dic = idsDe(await pedirFormulario(ctx, `?mes=${MES_DIC}`));
-      const nov = idsDe(await pedirFormulario(ctx, `?mes=${MES_NOV}`));
+      for (const mes of [MES_DIC, MES_NOV]) {
+        const planes = planesDelFormulario(await pedirFormulario(ctx, `?mes=${mes}`));
+        const mesesDe = (id: string) => planes.find((plan) => plan['id'] === id)?.['meses'];
 
-      expect(dic).toContain(empiezaElPrimero.id);
-      expect(dic).not.toContain(venceElTreinta.id);
-      expect(nov).toContain(venceElTreinta.id);
-      expect(nov).not.toContain(empiezaElPrimero.id);
+        expect(mesesDe(venceElTreinta.id), `vence el 30/11, con ?mes=${mes}`).toEqual([MES_NOV]);
+        expect(mesesDe(empiezaElPrimero.id), `empieza el 1/12, con ?mes=${mes}`).toEqual([MES_DIC]);
+      }
     });
   });
 
@@ -188,16 +187,20 @@ describe('GET …/inscripcion con ?mes= (criterio 2)', () => {
       ['M+2 (enero de 2027) con la ventana abierta', '2027-01', INSTANTE.viernes27],
       ['un mes pasado (octubre)', '2026-10', INSTANTE.viernes27],
       ['un año lejano', '2031-11', INSTANTE.viernes27],
-    ])('criterio 2: %s responde 200 con `planes: []` y `horas: []`', async (_nombre, mes, instante) => {
-      en(ctx, esc, instante);
+    ])(
+      'criterio 2 (038c, 44): %s responde 200 con los mismos planes que sin `mes` y `horas: []`',
+      async (_nombre, mes, instante) => {
+        en(ctx, esc, instante);
+        const sinMes = planesDelFormulario(await pedirFormulario(ctx));
 
-      const respuesta = await pedirFormulario(ctx, `?mes=${mes}`);
+        const respuesta = await pedirFormulario(ctx, `?mes=${mes}`);
 
-      expect(respuesta.status, respuesta.texto).toBe(200);
-      expect(respuesta.body?.['planes']).toEqual([]);
-      expect(respuesta.body?.['horas']).toEqual([]);
-      expect(Object.keys(respuesta.body ?? {}).sort()).toEqual(CLAVES_DE_LA_RESPUESTA);
-    });
+        expect(sinMes.map((plan) => plan['id'])).toContain(esc.e.plan.id);
+        expect(planesDelFormulario(respuesta)).toEqual(sinMes);
+        expect(respuesta.body?.['horas']).toEqual([]);
+        expect(Object.keys(respuesta.body ?? {}).sort()).toEqual(CLAVES_DE_LA_RESPUESTA);
+      },
+    );
   });
 
   describe('un `mes` mal escrito o repetido', () => {

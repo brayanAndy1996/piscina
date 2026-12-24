@@ -1119,6 +1119,34 @@ Para probarla, con `npm run dev` encendido:
 
 Las pruebas automáticas de la 038b corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
+## Después de traer la historia 038c
+
+La 038c es la tercera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Cambia el formulario público y el de recepción: el primer paso es **¿A quién inscribes?**, ya no existe **¿Desde cuándo?**, el mes se elige dentro del paso **Plan y horario** y se ven todos los planes vigentes o programados, cada uno con la fecha desde la que se puede elegir. No tiene migraciones, paquetes ni variables nuevas: tu base de la 038b sirve tal cual.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run dev
+```
+
+- No hace falta `npm ci` ni `npm run db:preparar`: la 038c no trae paquetes ni migraciones. `npm run dev` compila los contratos solo, antes de arrancar.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. **El primer paso.** Abre **http://localhost:5173/a/delfines/inscripcion**. El primer paso es **¿A quién inscribes?**, con **A un menor de edad** y **A mí (soy mayor de edad)**, y arriba dice «Paso 1 de 6». Elige **A mí (soy mayor de edad)** y pulsa **Siguiente**: aparece **Datos personales del alumno**, como «Paso 2 de 6». **¿Desde cuándo?** ya no aparece.
+2. **La fecha manda.** En **Datos personales del alumno**, escribe la fecha de nacimiento `14/03/2015` (de un menor) y pulsa **Siguiente**. No avanza: dice «Según la fecha de nacimiento, es menor de edad: se inscribe con su apoderado.» y ofrece **Agregar al apoderado**. Pulsa **Agregar al apoderado**: pasas a **Apoderado** y lo que escribiste sigue ahí.
+3. **El orden con un menor.** Vuelve con **Atrás** hasta **¿A quién inscribes?**, elige **A un menor de edad** y pulsa **Siguiente**. Ahora el paso **Apoderado** va antes de **Datos personales del alumno**. Pon una fecha de un adulto, por ejemplo `01/01/1990`, y pulsa **Siguiente**: no avanza y dice «Según la fecha de nacimiento, es mayor de edad.», con **Corregir la fecha** e **Inscribir como mayor de edad**. Pulsa **Inscribir como mayor de edad**: el formulario sigue como mayor de edad y el paso **Apoderado** ya no aparece.
+4. **El mes.** Con dos meses abiertos (ver «Probar la inscripción al mes siguiente»), en **Plan y horario** aparece **Mes** con **Diciembre, desde hoy** y **Enero completo**, y ninguna viene marcada. Si el plan tiene un solo mes, ese mes aparece sin preguntar. Si pulsas **Siguiente** sin elegir mes, dice «Elige el mes.».
+5. **Planes que no se pueden elegir.** Crea un plan con **Vigente desde** `01/03/2027` (en **Planes**, como en «Probar planes y clases»). Elige un nivel que el plan incluya: sale desactivado con «Desde marzo de 2027». Si tienes activo el **Plan de prueba** de «Probar planes y clases» (solo Básico), con **Intermedio** sale desactivado con «Para Básico».
+6. **Cambiar de mes.** Elige **Diciembre, desde hoy**, el plan **2 veces por semana** (martes y jueves) y una hora con cupo. Cambia el **Mes** a **Enero completo**: el plan y los días siguen, y la hora también si tiene lugar en enero. Si no lo tiene, se quita y la página lo dice.
+7. **El borrador versión 3.** Escribe la respuesta de **¿A quién inscribes?**, el plan, el mes, los días y la hora. Recarga la página (F5): vuelves al mismo paso y con lo elegido, si todavía vale. Si el plan ya no existe, se quita sin error.
+8. **Una oferta que cambia.** Llega a **Resumen y confirmación** con enero elegido. En otra pestaña, quita la apertura de enero (ver «Probar la inscripción anticipada», paso 12). Vuelve a la primera pestaña y pulsa **Enviar inscripción**: la página vuelve a **Plan y horario** con «Cambió el mes desde que empezaste la inscripción. Elige otra vez el plan y el horario.».
+9. **Recepción.** Entra como secretaria (`10000002`) y abre **Nueva inscripción**. La segunda opción dice **A una persona mayor de edad**.
+10. **La API.** Abre http://localhost:5173/api/a/delfines/inscripcion en el navegador: cada plan trae `vigenciaInicio` y `meses` (los meses en que se puede elegir hoy). Con `?mes=2027-01`, la lista de planes es la misma, y `horas` sale vacío si ese mes no es de inscripción.
+
+Las pruebas automáticas de la 038c corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1358,12 +1386,8 @@ diciembre. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
    **Configuración**, pon **Días de prioridad para renovar** en `15` y pulsa **Guardar cambios**: desde el 17/12 se abre
    enero, como en «Probar la inscripción al mes siguiente». Desde la 031b hay otra forma, sin subir los días: abre enero en
    **Clases y horarios** (ver «Probar la inscripción anticipada»). Luego abre http://localhost:5173/a/delfines/inscripcion:
-   - Elige **Este mes, desde hoy** (diciembre). En **Plan y horario**, elige el **Nivel** Intermedio y el plan
-     **2 veces por semana** (martes y jueves). Hasta la 038b, la clase del martes de 19:00 **no** aparecía y el paso decía
-     «No hay clases con cupo para este plan y nivel.». Desde la 038b la oferta es por hora: el martes de 19:00 aparece con los
-     cupos de esa hora, tenga clase o no (ver «Después de traer la historia 038b»).
-   - Vuelve al primer paso y elige **Enero completo, desde el 1**. Con el mismo nivel y plan, la clase del martes de 19:00
-     **sí** aparece, con **20 cupos** (hasta la 038b, el aforo de la clase; desde la 038b, el cupo de esa hora).
+   - En **Plan y horario**, elige el **Nivel** Intermedio y el plan **2 veces por semana** (martes y jueves). En **Mes**, elige **Diciembre, desde hoy**: el martes de 19:00 aparece con los cupos de esa hora, tenga clase o no (desde la 038b; ver «Después de traer la historia 038b»).
+   - Cambia el **Mes** a **Enero completo**. Con el mismo nivel y plan, el martes de 19:00 sigue apareciendo, con los cupos de esa hora en enero.
    - No envíes la inscripción: esta prueba es solo de la oferta.
 5. Acorta la vigencia de una clase con alumnos. En la grilla, busca una clase con **Ver alumnos (N)** y N mayor que 0: son
    los alumnos de este mes. En los datos de ejemplo es la **Básico** del **lunes a las 18:00**, con Castro Vega, Mario, si
@@ -1406,12 +1430,10 @@ y febrero por marzo en los pasos. Con `npm run dev` encendido y los datos de eje
 
 **Ver el formulario público con los dos meses**
 
-5. Abre http://localhost:5173/a/delfines/inscripcion en una ventana privada. En el paso **¿Desde cuándo?** aparecen dos
-   opciones: **Este mes, desde hoy** (diciembre) y **Enero completo, desde el 1**. Debajo dice «Puedes elegir enero hasta el
-   31/12.». Sin la apertura y fuera de la ventana, el paso no aparece.
-6. Elige **Enero completo, desde el 1**, el **Nivel** Intermedio y el plan **2 veces por semana** (martes y jueves). Dice «Los
-   planes y los cupos son de enero de 2027.». Si creaste la clase de «Probar la vigencia de las clases» (martes de 19:00),
-   aparece con sus cupos (hasta la 038b, **20 cupos**, el aforo de la clase; desde la 038b, los de su hora); si no, elige otra hora con cupo para enero.
+5. Abre http://localhost:5173/a/delfines/inscripcion en una ventana privada. Responde **A mí (soy mayor de edad)**, completa los datos como en «Probar la inscripción pública» y llega a **Plan y horario**. Con el **Nivel** Intermedio y el plan **2 veces por semana**, que tiene dos meses, el **Mes** muestra dos opciones,
+   sin ninguna marcada: **Diciembre, desde hoy** y **Enero completo**. Debajo dice «Puedes elegir enero hasta el
+   31/12.». Sin la apertura y fuera de la ventana, el mes no se pregunta: el plan solo tiene diciembre.
+6. Elige **Enero completo** y, con el mismo nivel y plan, los días (martes y jueves) y una hora con cupo de enero. Si creaste la clase de «Probar la vigencia de las clases» (martes de 19:00), esa hora aparece con sus cupos; si no, elige otra hora con cupo para enero.
 
 **Inscribir y cobrar**
 
@@ -1435,8 +1457,8 @@ y febrero por marzo en los pasos. Con `npm run dev` encendido y los datos de eje
 **Quitar la apertura**
 
 12. Vuelve a **Clases y horarios** y pulsa **Quitar apertura** en la tarjeta de enero. La tarjeta vuelve a decir «Las
-    inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).». Recarga el formulario público: el paso
-    **¿Desde cuándo?** ya no aparece. Si hoy ya está la ventana de renovación (los últimos 5 días de diciembre), enero sigue
+    inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).». Recarga el formulario público:
+    el mes de enero ya no aparece en el paso del plan. Si hoy ya está la ventana de renovación (los últimos 5 días de diciembre), enero sigue
     ofreciéndose por la ventana.
 13. Quitar la apertura no borra lo que ya se hizo: la inscripción de enero de los pasos 7 y 8, con su cobro, sigue valiendo.
     Al dejar la academia como estaba, quita también la apertura de febrero si la pusiste.
@@ -1451,18 +1473,16 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
 `npm run dev` encendido, prueba el flujo completo con `delfines`:
 
 1. Abre **http://localhost:5173/a/delfines/inscripcion**. Verás el nombre de la academia, su teléfono y el formulario
-   **Inscripción**, en pasos: **Datos personales del alumno**, **Apoderado** (solo si la persona es menor de 18 años, y va antes
+   **Inscripción**, en pasos: **¿A quién inscribes?**, **Datos personales del alumno**, **Apoderado** (solo si la persona es menor de 18 años, y va antes
    de la ficha), **Ficha médica**, **Plan y horario**, **Foto (opcional)** y **Resumen y confirmación**.
-2. En **Datos personales del alumno**, escribe un DNI que no esté en `delfines`, por ejemplo `30000001`, y los nombres, los
+2. En **¿A quién inscribes?**, elige **A mí (soy mayor de edad)** y pulsa **Siguiente**. Después, en **Datos personales del alumno**, escribe un DNI que no esté en `delfines`, por ejemplo `30000001`, y los nombres, los
    apellidos, la fecha de nacimiento y el celular. El **Grado de estudios** es opcional, y ahora tiene también **Superior
    técnico** y **Universidad**, entre «5.° de secundaria» y «No estudia». En **Ficha médica**, el tipo de sangre es opcional:
    deja **Sin indicar** si no quieres ponerlo («No sé» es otra respuesta). El **contacto de emergencia** también es opcional
    para una persona mayor de edad: si escribes el nombre, escribe también el celular (y al revés); si no tienes a nadie,
    deja los dos vacíos. Un menor de edad sí debe tener contacto (ver «Después de traer la historia 037a»). Lo demás es
    opcional. Pulsa **Siguiente** en cada paso.
-3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Solo verás los planes vigentes de ese nivel, y
-   solo las horas con lugar. Elige un plan; después, los días del plan (tantos como indique el plan: en el de 3 veces por
-   semana, tres) y una sola hora para todos los días. Pulsa **Siguiente**: la página calcula el monto.
+3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Verás todos los planes: los que no son de ese nivel, o que no se pueden elegir ahora, salen desactivados con su motivo. Elige un plan. Si tiene dos meses, elige el mes (ver «Probar la inscripción al mes siguiente»). Después, los días del plan (tantos como indique el plan: en el de 3 veces por semana, tres) y una sola hora para todos los días. Pulsa **Siguiente**: la página calcula el monto.
 4. En **Resumen y confirmación** revisa el monto, que dice «El precio ya incluye IGV.». Marca **Acepto el tratamiento de
    datos personales** y **Acepto el deslinde de responsabilidad**, y pulsa **Enviar inscripción**.
 5. La página **Tu solicitud quedó registrada** muestra tu código (`AQ-` y seis caracteres), el enlace de seguimiento y hasta
@@ -1515,31 +1535,20 @@ abra en **Clases y horarios** (historia 031b, «Probar la inscripción anticipad
 lugares que no están apartados para los alumnos que renuevan (ver "Probar la renovación de la mensualidad"). Con `npm run dev`
 encendido:
 
-**Ver el paso «¿Desde cuándo?»**
+**Ver el mes en el paso del plan**
 
-El paso solo aparece dentro de la ventana, que depende de la configuración de la academia. Hay dos formas de verlo:
+El mes siguiente solo se ofrece dentro de la ventana, que depende de la configuración de la academia. Hay dos formas de verlo:
 
-- Cambiar la ventana: entra como administrador de `delfines` (DNI `10000001`), abre **Configuración** (ver "Probar la
-  configuración de la academia"), pon **Días de prioridad para renovar** en 15 y pulsa **Guardar cambios**. La ventana pasa a
-  ser los últimos 15 días del mes (en noviembre, del 16 al 30). Con 1, es solo el último día. Vuelve a poner 5 cuando termines,
-  porque el valor es de toda la academia.
-- Probar en los últimos días del mes: con la configuración por defecto (5 días), la ventana son los últimos 5 días del mes (en
-  noviembre, del 26 al 30).
+- Cambiar la ventana: entra como administrador de `delfines` (DNI `10000001`), abre **Configuración** (ver "Probar la configuración de la academia"), pon **Días de prioridad para renovar** en 15 y pulsa **Guardar cambios**. La ventana pasa a ser los últimos 15 días del mes (en noviembre, del 16 al 30). Con 1, es solo el último día. Vuelve a poner 5 cuando termines, porque el valor es de toda la academia.
+- Probar en los últimos días del mes: con la configuración por defecto (5 días), la ventana son los últimos 5 días del mes (en noviembre, del 26 al 30).
 
-Fuera de la ventana y sin apertura del administrador, el formulario es el de siempre: no hay paso **¿Desde cuándo?** y solo se inscribe para el mes en curso.
+Fuera de la ventana y sin apertura del administrador, el formulario solo ofrece el mes en curso: el plan muestra un solo mes y no se pregunta.
 
 **Recorrer la inscripción**
 
-1. Abre **http://localhost:5173/a/delfines/inscripcion**. El primer paso se llama **¿Desde cuándo?** (en la lista de
-   pasos de arriba, «1. ¿Desde cuándo?», desde 640 px de ancho; en el celular, es el título del paso) y pregunta
-   «Elige desde cuándo empiezas».
-2. Hay dos opciones, con el mismo peso:
-   - **Este mes, desde hoy**: «Noviembre de 2026. Empiezas hoy, 28/11, y pagas las clases que quedan del mes.»
-   - **Diciembre completo, desde el 1**: «Diciembre de 2026. Empiezas el 1/12 con el mes entero.»
-
-   Debajo dice «Puedes elegir diciembre hasta el 30/11.». Elige una y pulsa **Siguiente**.
-3. En **Plan y horario**, con diciembre elegido, aparece «Los planes y los cupos son de diciembre de 2026.». Solo se ofrecen
-   las horas con lugar libre para ese mes, que pueden ser menos que las de este mes.
+1. Abre **http://localhost:5173/a/delfines/inscripcion**, responde **A mí (soy mayor de edad)**, completa los datos como en «Probar la inscripción pública» y, en **Plan y horario**, elige el **Nivel** Intermedio y el plan **2 veces por semana**. Como el plan tiene dos meses, aparece **Mes** con dos opciones, y ninguna viene marcada.
+2. Las opciones son **Diciembre, desde hoy** (empiezas hoy y pagas las clases que quedan del mes) y **Enero completo** (empiezas el 1 con el mes entero). Debajo de la segunda dice «Puedes elegir enero hasta el 31/12.». Elige una y pulsa **Siguiente**.
+3. Con el mes elegido, las horas son las de ese mes: solo aparecen las que tienen lugar libre para una inscripción nueva, y pueden ser menos que las de este mes.
 4. Completa los datos como en "Probar la inscripción pública". En **Resumen y confirmación**, la fila **Mes** dice «Diciembre de
    2026, desde el 1/12» y el monto dice «Monto a pagar por diciembre de 2026».
 5. La página de confirmación dice «Tu inscripción es para: Diciembre de 2026, desde el 1/12.». Tu cupo queda reservado 24 horas,

@@ -1,13 +1,14 @@
-import type { DiaSemana, HoraConCupo, PlanPublico } from '@aquagestion/contratos';
+import type { DiaSemana, PlanDeInscripcion } from '@aquagestion/contratos';
 import { z } from 'zod';
-import { SIN_SELECCION, sinHorasLlenas } from '../horario/horario';
+import { SIN_SELECCION } from '../horario/horario';
 import {
   CAMPOS_INICIALES,
   type CamposInscripcion,
-  esMenor,
+  esPlanElegible,
+  incoherenciaDeEdad,
+  mesesDelPlan,
   type Paso,
   pasosDeInscripcion,
-  planesParaNivel,
 } from './campos';
 
 /**
@@ -19,8 +20,8 @@ import {
  * `SOLICITUD_YA_REGISTRADA` con su código en vez de chocar con su propio DNI. Vence a las 2 horas del último cambio (DT-5).
  */
 
-/** La 2 suma `contactoEsApoderado` (lote 037, criterio 4.8): un borrador de la 1 se descarta. */
-export const VERSION_DEL_BORRADOR = 2;
+/** La 3 suma «¿A quién inscribes?» y el paso del plan con mes (038c, criterio 50): un borrador de la 1 o la 2 se descarta. */
+export const VERSION_DEL_BORRADOR = 3;
 /** Lo que dura un borrador desde su último cambio. */
 export const VIGENCIA_DEL_BORRADOR_MS = 2 * 60 * 60 * 1000;
 /** La espera antes de guardar, para no escribir en cada tecla. */
@@ -35,6 +36,7 @@ export type CamposDelBorrador = Omit<CamposInscripcion, 'consentimientos'>;
 const texto = z.string().max(2000);
 
 const esquemaDeCampos = z.object({
+  quien: z.enum(['', 'MENOR', 'MAYOR']),
   alumno: z.object({
     nombres: texto,
     apellidos: texto,
@@ -66,15 +68,12 @@ const esquemaDeCampos = z.object({
   inscripcion: z.object({
     planId: texto,
     mes: texto,
-    // Un borrador anterior a la 038b traía `claseIds`: se ignoran y la persona elige otra vez los días y la hora.
-    seleccion: z
-      .object({
-        dias: z.array(z.custom<DiaSemana>((dia) => z.number().int().min(1).max(6).safeParse(dia).success)).max(6),
-        hora: texto,
-        distintas: z.boolean(),
-        porDia: z.record(z.string(), texto),
-      })
-      .default(SIN_SELECCION),
+    seleccion: z.object({
+      dias: z.array(z.custom<DiaSemana>((dia) => z.number().int().min(1).max(6).safeParse(dia).success)).max(6),
+      hora: texto,
+      distintas: z.boolean(),
+      porDia: z.record(z.string(), texto),
+    }),
   }),
 });
 
@@ -82,7 +81,7 @@ const esquemaDelBorrador = z.object({
   version: z.literal(VERSION_DEL_BORRADOR),
   guardadoEn: z.number().finite(),
   claveIdempotencia: z.string().min(8).max(64),
-  paso: z.enum(['mes', 'datos', 'ficha', 'apoderado', 'plan', 'foto', 'resumen']),
+  paso: z.enum(['quien', 'apoderado', 'datos', 'ficha', 'plan', 'foto', 'resumen']),
   campos: esquemaDeCampos,
 });
 
@@ -124,6 +123,7 @@ export function hayAlgoEscrito(campos: CamposDelBorrador | CamposInscripcion): b
   };
   const { inscripcion } = campos;
   return (
+    campos.quien !== '' ||
     conTexto(campos.alumno) ||
     conTexto(campos.fichaMedica) ||
     conTexto(campos.apoderado) ||
@@ -189,35 +189,35 @@ export function camposDeBorrador(campos: CamposDelBorrador): CamposInscripcion {
 }
 
 /**
- * El paso en el que se retoma (criterio 3.3): lo posterior al plan (foto, resumen) vuelve al plan, para cotizar de nuevo; un paso que no
- * existe en este formulario (el del apoderado de un adulto, el del mes con un solo mes) vuelve a «Datos».
+ * El paso en el que se retoma (criterio 3.3): lo posterior al plan (foto, resumen) vuelve al plan, para cotizar de nuevo. Sin responder a quién
+ * se inscribe se empieza por ahí; un paso que no existe en este formulario, o posterior a los datos con una edad que no cuadra (038c, criterio
+ * 46), vuelve a «Datos».
  */
-export function pasoRestaurado(paso: Paso, existentes: readonly Paso[]): Paso {
-  if (paso === 'foto' || paso === 'resumen') return 'plan';
-  return existentes.includes(paso) ? paso : 'datos';
-}
-
-/** Un mes que ya no se ofrece descarta el mes, el plan y el horario. Con un solo mes, el del formulario es siempre el que ofrece la API. */
-export function conMesVigente(campos: CamposInscripcion, mesesOfrecidos: readonly string[]): CamposInscripcion {
-  if (campos.inscripcion.mes === '' || mesesOfrecidos.includes(campos.inscripcion.mes)) return campos;
-  return { ...campos, inscripcion: { planId: '', seleccion: SIN_SELECCION, mes: '' } };
+export function pasoRestaurado(paso: Paso, campos: CamposInscripcion, hoy: string): Paso {
+  if (campos.quien === '') return 'quien';
+  const destino = paso === 'foto' || paso === 'resumen' ? 'plan' : paso;
+  if (!pasosDeInscripcion(campos.quien === 'MENOR').includes(destino)) return 'datos';
+  const trasLosDatos = destino === 'ficha' || destino === 'plan';
+  return trasLosDatos && incoherenciaDeEdad(campos.quien, campos.alumno.fechaNacimiento, hoy) ? 'datos' : destino;
 }
 
 /**
- * Con la oferta del mes ya cargada: un plan que no está en la oferta (o no aplica al nivel) descarta el plan y el horario; un día que el plan ya no
- * permite o una hora que se llenó se quitan. Devuelve el mismo objeto si no hubo nada que descartar.
+ * Con la oferta ya cargada (criterio 50): un plan que ya no está, no es del nivel o no tiene meses se quita con su mes y su horario; un mes que
+ * ya no es del plan se quita solo. Las horas llenas se revisan aparte, con las de su mes (`sinHorasLlenas`). Devuelve el mismo objeto si no hubo
+ * nada que quitar.
  */
 export function conSeleccionVigente(
   campos: CamposInscripcion,
-  oferta: { planes: readonly PlanPublico[]; horas: readonly HoraConCupo[] },
+  oferta: { planes: readonly PlanDeInscripcion[]; mesesOfrecidos: readonly string[] },
 ): CamposInscripcion {
-  const { planId, seleccion } = campos.inscripcion;
-  if (planId === '' && seleccion.dias.length === 0) return campos;
-  const plan = planesParaNivel(oferta.planes, campos.alumno.nivel).find((candidato) => candidato.id === planId);
-  if (!plan) return { ...campos, inscripcion: { ...campos.inscripcion, planId: '', seleccion: SIN_SELECCION } };
-  const vigente = sinHorasLlenas(seleccion, plan, oferta.horas);
-  if (vigente.seleccion === seleccion) return campos;
-  return { ...campos, inscripcion: { ...campos.inscripcion, seleccion: vigente.seleccion } };
+  const { planId, mes, seleccion } = campos.inscripcion;
+  if (planId === '' && mes === '' && seleccion.dias.length === 0) return campos;
+  const plan = oferta.planes.find((candidato) => candidato.id === planId);
+  if (!plan || !esPlanElegible(plan, campos.alumno.nivel, oferta.mesesOfrecidos)) {
+    return { ...campos, inscripcion: { planId: '', mes: '', seleccion: SIN_SELECCION } };
+  }
+  if (mes === '' || mesesDelPlan(plan, oferta.mesesOfrecidos).includes(mes)) return campos;
+  return { ...campos, inscripcion: { ...campos.inscripcion, mes: '' } };
 }
 
 export interface BorradorRecuperado {
@@ -227,19 +227,17 @@ export interface BorradorRecuperado {
 }
 
 /**
- * Lo que se restaura al abrir la página (criterios 3.2 y 3.3): los campos (sin consentimientos), la clave de idempotencia y el paso, con
- * el mes ya validado contra los que ofrece la API. El plan y el horario se validan después, con la oferta del mes (`conSeleccionVigente`).
- * `null` si no hay un borrador válido.
+ * Lo que se restaura al abrir la página (criterios 3.2 y 3.3): los campos (sin consentimientos), la clave de idempotencia y el paso. El plan,
+ * el mes y el horario se revisan después, con la oferta. `null` si no hay un borrador válido.
  */
 export function recuperarBorrador(
   nombreCorto: string,
-  contexto: { hoy: string; mesesOfrecidos: readonly string[] },
+  contexto: { hoy: string },
   ahora: number = Date.now(),
 ): BorradorRecuperado | null {
   const guardado = leerBorrador(nombreCorto, ahora);
   if (!guardado) return null;
-  const campos = conMesVigente(camposDeBorrador(guardado.campos), contexto.mesesOfrecidos);
-  const menor = esMenor(campos.alumno.fechaNacimiento, contexto.hoy);
-  const paso = pasoRestaurado(guardado.paso, pasosDeInscripcion(menor, contexto.mesesOfrecidos.length > 1));
+  const campos = camposDeBorrador(guardado.campos);
+  const paso = pasoRestaurado(guardado.paso, campos, contexto.hoy);
   return { campos, claveIdempotencia: guardado.claveIdempotencia, paso };
 }
