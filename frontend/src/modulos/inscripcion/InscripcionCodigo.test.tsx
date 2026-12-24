@@ -21,6 +21,8 @@ const PLAN_2 = {
   diasPermitidos: [1, 3, 5],
   franjasPermitidas: ['17:00', '18:00'],
   nivelesAplicables: ['BASICO', 'INTERMEDIO'],
+  vigenciaInicio: null,
+  meses: ['2026-11'],
 };
 
 const HORAS = [
@@ -140,7 +142,8 @@ async function siguiente(user: Usuario, titulo: string) {
 /** Recorre el formulario de una persona mayor de edad hasta el resumen. */
 async function llegarAlResumen(user: Usuario) {
   mostrar('/a/delfines/inscripcion');
-  await screen.findByRole('heading', { name: 'Datos personales del alumno' });
+  await user.click(await screen.findByRole('radio', { name: 'A mí (soy mayor de edad)' }));
+  await siguiente(user, 'Datos personales del alumno');
   escribir('Nombres', 'Lucía Fernanda');
   escribir('Apellidos', 'Prado Quispe');
   escribir('DNI', '45678912');

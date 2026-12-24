@@ -1,5 +1,6 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas`, que no dependen de la vigencia de las clases.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): los planes no dependen del mes pedido (también salen los que aún no empiezan), cada uno con sus `meses`; las `horas`, la cotización y el envío no cambian.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   conAbreEl,
@@ -88,6 +89,9 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
   });
 
   const A = () => esc.e.A.id;
+  /** Los `meses` de un plan en el formulario (038c, criterio 44); `undefined` si no sale. */
+  const mesesDelPlan = (respuesta: Parameters<typeof planesDelFormulario>[0], planId: string) =>
+    planesDelFormulario(respuesta).find((plan) => plan['id'] === planId)?.['meses'];
   const idsV = () => verano.v.map((clase) => clase.id);
   const paraEnero = (sobre: Objeto = {}) =>
     cuerpoParaMes(esc.e, '2027-01', { plan: verano.verano, clases: verano.v, sobre });
@@ -105,13 +109,13 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
     cotizarPublico(ctx, cuerpoDeCotizacion({ planId, claseIds: idsV(), mes: '2027-01' }));
 
   describe('el formulario con ?mes=', () => {
-    it('criterio 17: `?mes=2027-01` trae «Verano» y las tres clases v con 30 cupos; `?mes=2026-12` no trae el plan (la hora de las v sigue abierta)', async () => {
+    it('criterio 17 (038c, 44): `?mes=2027-01` y `?mes=2026-12` traen «Verano», que solo se puede elegir para enero, y las tres clases v con 30 cupos', async () => {
       const enero = await pedirFormulario(ctx, '?mes=2027-01');
       const diciembre = await pedirFormulario(ctx, '?mes=2026-12');
 
-      expect(planesDelFormulario(enero).map((plan) => plan['id'])).toContain(verano.verano.id);
+      expect(mesesDelPlan(enero, verano.verano.id)).toEqual(['2027-01']);
       for (const clase of verano.v) expect(cuposDe(enero, clase.id), clase.id).toBe(30);
-      expect(planesDelFormulario(diciembre).map((plan) => plan['id'])).not.toContain(verano.verano.id);
+      expect(mesesDelPlan(diciembre, verano.verano.id)).toEqual(['2027-01']);
       // 038b (criterio 24): las horas no dependen de la vigencia de las clases; la de las v está abierta los dos meses.
       for (const clase of verano.v) expect(cuposDe(diciembre, clase.id), clase.id).toBe(30);
     });
@@ -144,20 +148,21 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
       expect(planesDelFormulario(diciembre).map((plan) => plan['id'])).toContain(esc.e.plan.id);
     });
 
-    it('criterio 17: sin `mes` el formulario es el de M (diciembre) y no trae lo de enero', async () => {
+    it('criterio 17 (038c, 44): sin `mes` el formulario es el de M (diciembre) y «Verano» sale solo con enero en sus `meses`', async () => {
       const respuesta = await pedirFormulario(ctx);
 
       expect(respuesta.body?.['mes']).toBe('2026-12');
-      expect(planesDelFormulario(respuesta).map((plan) => plan['id'])).not.toContain(verano.verano.id);
+      expect(mesesDelPlan(respuesta, verano.verano.id)).toEqual(['2027-01']);
     });
 
-    it('criterio 17: con la apertura de enero para el 20/12 (todavía no abierto) `?mes=2027-01` responde 200 con planes y horas vacíos', async () => {
+    it('criterio 17 (038c, 44): con la apertura de enero para el 20/12 (todavía no abierto) `?mes=2027-01` responde 200 sin horas y ningún plan ofrece enero', async () => {
       await sembrarApertura(A(), '2027-01', '2026-12-20', esc.e.adminA.id);
 
       const respuesta = await pedirFormulario(ctx, '?mes=2027-01');
 
       expect(respuesta.status, respuesta.texto).toBe(200);
-      expect(planesDelFormulario(respuesta)).toEqual([]);
+      expect(mesesDelPlan(respuesta, esc.e.plan.id)).toEqual(['2026-12']);
+      expect(mesesDelPlan(respuesta, verano.verano.id)).toEqual([]);
       expect(horasDelFormulario(respuesta)).toEqual([]);
     });
   });

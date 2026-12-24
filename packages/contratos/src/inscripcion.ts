@@ -317,6 +317,16 @@ export const planPublicoSchema = z.strictObject({
 });
 export type PlanPublico = z.infer<typeof planPublicoSchema>;
 
+/**
+ * Un plan del formulario público (038c, criterio 44): se publican todos los vigentes o programados, cada uno con el inicio de su vigencia y los meses de
+ * inscripción de hoy (`AAAA-MM`, en orden) en que se puede elegir; vacío si ninguno. La oferta de la renovación sigue con `planPublicoSchema`.
+ */
+export const planDeInscripcionSchema = planPublicoSchema.extend({
+  vigenciaInicio: fechaSchema.nullable(),
+  meses: z.array(mesSchema),
+});
+export type PlanDeInscripcion = z.infer<typeof planDeInscripcionSchema>;
+
 /** Un día y una hora abiertos, tal como los ve el público (038b, criterio 24): sin entrenador, cupo ni ocupación; solo los lugares que quedan, también 0. */
 export const horaConCupoSchema = z.strictObject({
   diaSemana: diaSemanaSchema,
@@ -348,7 +358,7 @@ export const respuestaFormularioInscripcionSchema = z.strictObject({
   academia: z.strictObject({ nombre: z.string(), telefono: z.string().nullable() }),
   mes: mesSchema,
   hoy: z.string(),
-  planes: z.array(planPublicoSchema),
+  planes: z.array(planDeInscripcionSchema),
   horas: z.array(horaConCupoSchema),
   consentimientos: consentimientosVigentesSchema,
 });

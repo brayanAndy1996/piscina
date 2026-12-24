@@ -1,8 +1,10 @@
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterios 45 y 48; D-43): «¿A quién inscribes?» es el primer paso, el apoderado va antes de los datos y el mes se elige después del plan. No cambia lo que comprueba.
 import { randomBytes } from 'node:crypto';
 import { type APIRequestContext, type BrowserContext, expect, type Page } from '@playwright/test';
 import { llamar } from '../capturas/sembrar';
 import type { EstadoDeSeguimiento } from '../capturas/pantallas';
+import { elegirAQuien } from './inscripcion';
 import type { Recepcion } from './sembrar-recepcion';
 
 // Siembra y ayudas de la E2E de la 021d (`pruebas/diseno.spec.ts`, criterios 152 a 156 y 158; DT-69). Parte de la academia de recepción (`sembrar-recepcion.ts`, que es la de las
@@ -107,10 +109,15 @@ export async function conCookieDeRecepcion(page: Page, cookie: string): Promise<
 }
 
 /**
- * Con la ventana de renovación cerrada la API ofrece un solo mes y el formulario no tiene el paso «¿Desde cuándo?»; esta ayuda agrega el mes siguiente a la lista de meses (solo
- * esa respuesta) para que el paso se pueda ver cualquier día del mes. Se elige siempre el mes en curso, que es el que la API sí ofrece. Con la ventana abierta no cambia nada.
+ * Con la ventana de renovación cerrada la API ofrece un solo mes y el paso del plan no pregunta cuál; esta ayuda agrega el mes siguiente a la lista de meses y a los `meses` de los
+ * planes que se pueden elegir (solo en esas respuestas) para que la pregunta se pueda ver cualquier día del mes. Se elige siempre el mes en curso, que es el que la API sí ofrece.
+ * Con la ventana abierta no cambia nada.
  */
 export async function conDosMeses(page: Page, cookie: string): Promise<void> {
+  const siguienteDe = (mesEnCurso: string) => {
+    const [anio = 0, mes = 1] = mesEnCurso.split('-').map(Number);
+    return mes === 12 ? `${anio + 1}-01` : `${anio}-${String(mes + 1).padStart(2, '0')}`;
+  };
   await page.route('**/api/a/*/inscripcion/meses', async (ruta) => {
     const respuesta = await ruta.fetch({ headers: { ...ruta.request().headers(), cookie } });
     const cuerpo = (await respuesta.json()) as {
@@ -121,7 +128,7 @@ export async function conDosMeses(page: Page, cookie: string): Promise<void> {
     const [enCurso] = cuerpo.meses;
     if (cuerpo.meses.length < 2 && enCurso) {
       const [anio = 0, mes = 1] = enCurso.mes.split('-').map(Number);
-      const siguiente = mes === 12 ? `${anio + 1}-01` : `${anio}-${String(mes + 1).padStart(2, '0')}`;
+      const siguiente = siguienteDe(enCurso.mes);
       const ultimo = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
       cuerpo.meses.push({
         mes: siguiente,
@@ -132,17 +139,31 @@ export async function conDosMeses(page: Page, cookie: string): Promise<void> {
     }
     await ruta.fulfill({ response: respuesta, json: cuerpo });
   });
+  await page.route(/\/api\/a\/[^/]+\/inscripcion(\?.*)?$/, async (ruta) => {
+    // El envío (`POST` a la misma dirección) sigue por donde iba.
+    if (ruta.request().method() !== 'GET') {
+      await ruta.fallback();
+      return;
+    }
+    const respuesta = await ruta.fetch({ headers: { ...ruta.request().headers(), cookie } });
+    const cuerpo = (await respuesta.json()) as { planes?: { meses: string[] }[] };
+    for (const plan of cuerpo.planes ?? []) {
+      const [primero] = plan.meses;
+      if (plan.meses.length === 1 && primero) plan.meses.push(siguienteDe(primero));
+    }
+    await ruta.fulfill({ response: respuesta, json: cuerpo });
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // El recorrido de la inscripción
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 
-export type PasoDeInscripcion = 'mes' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
+export type PasoDeInscripcion = 'quien' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
 
 /** El título (`h2`) de cada paso, como lo escribe la web. */
 export const TITULO_DEL_PASO: Readonly<Record<PasoDeInscripcion, string>> = {
-  mes: '¿Desde cuándo?',
+  quien: '¿A quién inscribes?',
   datos: 'Datos personales del alumno',
   ficha: 'Ficha médica',
   apoderado: 'Apoderado',
@@ -177,9 +198,8 @@ export async function llenarElPaso(
   persona: PersonaDeLaInscripcion,
 ): Promise<void> {
   switch (paso) {
-    case 'mes':
-      // El mes en curso, el primero: el que la API siempre ofrece con sus planes y sus cupos.
-      await page.getByRole('radio').first().check({ timeout: 5000 });
+    case 'quien':
+      await elegirAQuien(page, persona.menor ? 'MENOR' : 'MAYOR');
       return;
     case 'datos':
       await page.getByLabel('Nombres', { exact: true }).fill(persona.menor ? 'Valeria' : 'Lucía');
@@ -204,7 +224,11 @@ export async function llenarElPaso(
       return;
     case 'plan': {
       await page.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
-      await page.getByRole('radio').first().check({ timeout: 5000 });
+      // Todos los planes se ven (038c): el primero que se puede elegir.
+      await page.getByRole('radio', { disabled: false }).first().check({ timeout: 5000 });
+      // Si el plan tiene dos meses, el mes en curso: el que la API siempre ofrece con sus planes y sus cupos.
+      const enCurso = page.getByRole('radio', { name: /^[A-ZÁÉÍÓÚ][a-záéíóú]+, desde hoy/ });
+      if ((await enCurso.count()) > 0) await enCurso.check({ timeout: 5000 });
       // Primero los días del plan y después una sola hora para todos (038b, criterio 42).
       const leyenda = await page
         .getByText(/^Días? \(elige \d+\)$/)
@@ -240,15 +264,7 @@ export async function pasarAlPaso(page: Page, siguiente: PasoDeInscripcion): Pro
   await esperarElPaso(page, siguiente);
 }
 
-/** Los pasos de un recorrido: «¿Desde cuándo?» solo si la ventana ofrece dos meses y «Apoderado» solo para un menor. */
-export function pasosDelRecorrido(conMes: boolean, menor: boolean): PasoDeInscripcion[] {
-  return [
-    ...(conMes ? (['mes'] as const) : []),
-    'datos',
-    ...(menor ? (['apoderado'] as const) : []),
-    'ficha',
-    'plan',
-    'foto',
-    'resumen',
-  ];
+/** Los pasos de un recorrido: «Apoderado» solo para un menor, antes de sus datos. */
+export function pasosDelRecorrido(menor: boolean): PasoDeInscripcion[] {
+  return ['quien', ...(menor ? (['apoderado'] as const) : []), 'datos', 'ficha', 'plan', 'foto', 'resumen'];
 }

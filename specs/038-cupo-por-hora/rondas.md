@@ -90,3 +90,15 @@ asignar y renovar a la vez (0 deadlocks), los bordes del 31/12 y del 01/01, el a
 **Comprobación de la corrección (23/12/2026):** el orquestador repitió los ataques de las tres rondas contra lo corregido. La carrera de
 R3-F1 y el caso de R3-F2 responden `SIN_CUPO`; 14 peticiones a la vez en 6 rondas, 0 deadlocks; y el modelo de referencia, 1494
 comparaciones sin diferencias.
+
+## 038c · Ronda 1 (23/12/2026)
+
+Atacó la entrega 038c entera (criterios 44 a 50).
+
+- **M1 (media, se corrige en `b4abc13`):** antes del paso del plan, la hora o el mes podían cambiar solos al llegar una oferta nueva. Ahora lo elegido se revisa solo desde el paso del plan en adelante.
+- **M2 (media, se corrige en `b4abc13`):** si el plan dejaba de ofrecerse, la pantalla quedaba vacía. Ahora vuelve al paso del plan y lo dice.
+- **M3 (media, se corrige en `b4abc13`):** para quien cumple 18 años a medianoche, el formulario entraba en bucle.
+- **Bajas (se corrigen en `b4abc13`):** las que no quedan como deuda.
+- **B2 (baja, deuda):** la fecha «Se podrá elegir desde…» puede no ser la primera real en planes que empiezan del 28 al 31 o que duran pocos días, porque la web no recibe el fin de la vigencia. Queda en la nota de la 038 de `specs/backlog.md`.
+
+Resistió: `meses` contra la cotización en más de 1300 combinaciones de plan, nivel y mes; un `?mes=` raro; el aislamiento entre academias; la edad decidida por la API, y tres envíos a la vez con la misma clave.

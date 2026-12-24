@@ -20,6 +20,7 @@ function elementosDePaso(): HTMLElement[] {
 
 describe('IndicadorDeAvance solo (criterio 130)', () => {
   const PASOS: Paso[] = ['datos', 'ficha', 'plan', 'foto', 'resumen'];
+  // El componente solo dibuja los pasos que recibe: cinco bastan para sus estados.
 
   it('muestra un solo «Paso N de M» y una barra decorativa que no es un `progressbar`', () => {
     const { container } = render(<IndicadorDeAvance pasos={PASOS} paso="plan" />);
@@ -113,10 +114,8 @@ describe('IndicadorDeAvance solo (criterio 130)', () => {
   });
 
   it.each([
-    ['con «¿Desde cuándo?» y un menor', pasosDeInscripcion(true, true), 7],
-    ['con «¿Desde cuándo?»', pasosDeInscripcion(false, true), 6],
-    ['un menor', pasosDeInscripcion(true, false), 6],
-    ['un adulto', pasosDeInscripcion(false, false), 5],
+    ['un menor', pasosDeInscripcion(true), 7],
+    ['un adulto', pasosDeInscripcion(false), 6],
   ])('%s: %i pasos, un círculo por paso y «Paso 1 de N»', (_nombre, pasos, total) => {
     render(<IndicadorDeAvance pasos={pasos} paso={pasos[0] as Paso} />);
     expect(pasos).toHaveLength(total);
@@ -126,15 +125,16 @@ describe('IndicadorDeAvance solo (criterio 130)', () => {
     expect(elementosDePaso()[0]!.textContent).toBe(`1. ${ETIQUETA_PASO[pasos[0] as Paso]}`);
   });
 
-  it('con «Apoderado» la lista lo incluye en su lugar, entre los datos y la ficha', () => {
-    render(<IndicadorDeAvance pasos={pasosDeInscripcion(true, false)} paso="apoderado" />);
+  it('con «Apoderado» la lista lo incluye en su lugar, antes de los datos del alumno', () => {
+    render(<IndicadorDeAvance pasos={pasosDeInscripcion(true)} paso="apoderado" />);
     expect(elementosDePaso().map((li) => li.textContent)).toEqual([
-      '1. Datos personales del alumno',
+      '1. ¿A quién inscribes?',
       '2. Apoderado',
-      '3. Ficha médica',
-      '4. Plan y horario',
-      '5. Foto (opcional)',
-      '6. Resumen y confirmación',
+      '3. Datos personales del alumno',
+      '4. Ficha médica',
+      '5. Plan y horario',
+      '6. Foto (opcional)',
+      '7. Resumen y confirmación',
     ]);
     expect(elementosDePaso()[1]).toHaveAttribute('aria-current', 'step');
   });
@@ -157,6 +157,8 @@ const PLAN = {
   diasPermitidos: [1, 3],
   franjasPermitidas: ['17:00'],
   nivelesAplicables: ['BASICO'],
+  vigenciaInicio: null,
+  meses: ['2026-11'],
 };
 
 const OFERTA = {
@@ -232,6 +234,12 @@ function unSoloPaso(texto: string) {
   expect(screen.getByText(texto)).toBeInTheDocument();
 }
 
+/** Responde a quién se inscribe (el primer paso) y queda en el que sigue. */
+async function responderQuien(user: ReturnType<typeof userEvent.setup>, opcion: string, titulo: string) {
+  await user.click(await screen.findByRole('radio', { name: opcion }));
+  await siguiente(user, titulo);
+}
+
 describe('IndicadorDeAvance en la página (criterio 130)', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -243,9 +251,9 @@ describe('IndicadorDeAvance en la página (criterio 130)', () => {
     servidor();
     const user = userEvent.setup();
     mostrar('/a/delfines/inscripcion');
-    await screen.findByRole('heading', { name: 'Datos personales del alumno' });
-    unSoloPaso('Paso 1 de 5');
-    expect(actual()).toEqual({ texto: '1. Datos personales del alumno', cuantos: 1 });
+    await responderQuien(user, 'A mí (soy mayor de edad)', 'Datos personales del alumno');
+    unSoloPaso('Paso 2 de 6');
+    expect(actual()).toEqual({ texto: '2. Datos personales del alumno', cuantos: 1 });
 
     escribir('Nombres', 'Lucía Fernanda');
     escribir('Apellidos', 'Prado Quispe');
@@ -253,28 +261,28 @@ describe('IndicadorDeAvance en la página (criterio 130)', () => {
     escribir('Fecha de nacimiento', '2000-05-10');
     escribir('Celular', '987654321');
     await siguiente(user, 'Ficha médica');
-    unSoloPaso('Paso 2 de 5');
-    expect(actual()).toEqual({ texto: '2. Ficha médica', cuantos: 1 });
+    unSoloPaso('Paso 3 de 6');
+    expect(actual()).toEqual({ texto: '3. Ficha médica', cuantos: 1 });
     const circulosHechos = () => elementosDePaso().filter((li) => circulo(li).querySelector('svg')).length;
-    expect(circulosHechos()).toBe(1);
+    expect(circulosHechos()).toBe(2);
 
     await user.selectOptions(screen.getByLabelText('Tipo de sangre (opcional)'), 'O_POSITIVO');
     escribir('Nombre del contacto', 'Marta Prado');
     escribir('Celular del contacto', '955443322');
     await siguiente(user, 'Plan y horario');
-    unSoloPaso('Paso 3 de 5');
-    expect(actual()).toEqual({ texto: '3. Plan y horario', cuantos: 1 });
-    expect(circulosHechos()).toBe(2);
+    unSoloPaso('Paso 4 de 6');
+    expect(actual()).toEqual({ texto: '4. Plan y horario', cuantos: 1 });
+    expect(circulosHechos()).toBe(3);
 
     await atras(user, 'Ficha médica');
-    unSoloPaso('Paso 2 de 5');
-    expect(actual()).toEqual({ texto: '2. Ficha médica', cuantos: 1 });
-    expect(circulosHechos()).toBe(1);
+    unSoloPaso('Paso 3 de 6');
+    expect(actual()).toEqual({ texto: '3. Ficha médica', cuantos: 1 });
+    expect(circulosHechos()).toBe(2);
 
     await atras(user, 'Datos personales del alumno');
-    unSoloPaso('Paso 1 de 5');
-    expect(actual()).toEqual({ texto: '1. Datos personales del alumno', cuantos: 1 });
-    expect(circulosHechos()).toBe(0);
+    unSoloPaso('Paso 2 de 6');
+    expect(actual()).toEqual({ texto: '2. Datos personales del alumno', cuantos: 1 });
+    expect(circulosHechos()).toBe(1);
     // Los datos escritos siguen ahí al volver: el indicador no reinicia el formulario.
     expect(screen.getByLabelText('Nombres')).toHaveValue('Lucía Fernanda');
   });
@@ -283,22 +291,16 @@ describe('IndicadorDeAvance en la página (criterio 130)', () => {
     servidor();
     const user = userEvent.setup();
     mostrar('/a/delfines/inscripcion');
-    await screen.findByRole('heading', { name: 'Datos personales del alumno' });
-    escribir('Nombres', 'Valeria');
-    escribir('Apellidos', 'Prado Quispe');
-    escribir('DNI', '45678912');
-    escribir('Fecha de nacimiento', '2014-05-10');
-    escribir('Celular', '987654321');
-    await siguiente(user, 'Apoderado');
-    unSoloPaso('Paso 2 de 6');
+    await responderQuien(user, 'A un menor de edad', 'Apoderado');
+    unSoloPaso('Paso 2 de 7');
     expect(actual()).toEqual({ texto: '2. Apoderado', cuantos: 1 });
-    expect(elementosDePaso()).toHaveLength(6);
+    expect(elementosDePaso()).toHaveLength(7);
   });
 
   it('el título del paso conserva su `h2` y es el único `h2` de la página (el indicador no suma encabezados)', async () => {
     servidor();
     mostrar('/a/delfines/inscripcion');
-    await screen.findByRole('heading', { name: 'Datos personales del alumno' });
+    await screen.findByRole('heading', { name: '¿A quién inscribes?' });
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
