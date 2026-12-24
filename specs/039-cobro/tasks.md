@@ -37,8 +37,8 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
 - [x] T18 · backend · Faltas, marcado, cierre de mes, carnet, panel de solicitudes, seguimiento, límite por conexión, ticket, caja y
   reportes; semilla y carga (criterios 24 a 27)
 - [x] T19 · frontend · `periodo` en cotización, seguimiento, solicitudes, pagos, ticket, renovación y reportes (criterios 18, 26)
-- [ ] Ataque adversarial de la 039b (máximo 3 rondas); revisor y tester a la vez
-- [ ] documentador · Criterio 27 y cierre
+- [x] Ataque adversarial de la 039b (máximo 3 rondas); revisor y tester a la vez
+- [x] documentador · Criterio 27 y cierre
 
 ## 039c · Varios meses y meses futuros
 

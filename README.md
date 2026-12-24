@@ -868,7 +868,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que todavía no trae:** vender varios meses y los meses futuros (039b y 039c); la 039b deja listo el modelo y la venta llega con la 039c. Las rebajas por pagar varios meses o por hermanos son ajustes a mano; no hay ninguna regla automática.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 039a» en la guía local.
 
-**039b · Cobro: un pago para varios meses (modelo)** está en revisión, sin PR. Ataque adversarial: en curso. Es la segunda de las tres entregas de la 039 (D-43, punto 6; criterios 15 a 27). Trae:
+**039b · Cobro: un pago para varios meses (modelo)** está en revisión, sin PR. Ataque adversarial: una ronda, sin críticas ni altas; deuda baja en [`rondas.md`](specs/039-cobro/rondas.md). Es la segunda de las tres entregas de la 039 (D-43, punto 6; criterios 15 a 27). Trae:
 
 - **Una tabla de cobros:** un cobro es lo que se paga de una vez: un alumno, un plan, un horario y de 1 a 12 meses seguidos, con una matrícula por mes. El dinero (el precio, el monto calculado, el ajuste y la solicitud) está en el cobro; el mes, en la matrícula.
 - **Un cobro completo o no existe:** la base comprueba, al confirmar, que cada cobro tenga exactamente sus meses, seguidos, del mismo alumno y del mismo plan. Un pago es de un cobro, y como mucho hay un pago abierto por cobro.
