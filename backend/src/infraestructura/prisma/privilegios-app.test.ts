@@ -25,6 +25,7 @@
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): la lista exacta suma `pagos_entrenadores` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE; nunca `monto`, `entrenador_id`, `periodo`, `academia_id`, `fecha_pago`, `concepto`, `origen` ni `movimiento_caja_id`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): la lista exacta suma `logos_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): la lista exacta suma `aperturas_inscripcion` (SELECT e INSERT de la tabla entera, UPDATE solo de `abre_el`, `actualizado_por` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): la migración borra `aperturas_inscripcion` y con ella sus privilegios. No cambia nada más.
 // Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): la lista exacta suma `qrs_yape_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterios 1 y 2; D-43 punto 14): la lista exacta suma el UPDATE de `alumnos.dni` y de `usuarios.dni`, `nombres` y `apellidos`, y `cambios_datos_alumno` (INSERT de la tabla y SELECT solo de `id`, `academia_id`, `auditoria_id`, `alumno_id` y `creado_en`). No se quitó ni se cambió nada de lo anterior.
@@ -283,10 +284,6 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('qrs_yape_academia', null, 'SELECT'),
   efectivo('qrs_yape_academia', null, 'INSERT'),
   efectivo('qrs_yape_academia', null, 'UPDATE'),
-  // Historia 031b, criterio 14: `aperturas_inscripcion` (una fila por academia y mes que se crea y se reprograma; la app no la borra).
-  efectivo('aperturas_inscripcion', null, 'SELECT'),
-  efectivo('aperturas_inscripcion', null, 'INSERT'),
-  ...['abre_el', 'actualizado_por', 'actualizado_en'].map((c) => efectivo('aperturas_inscripcion', c, 'UPDATE')),
   // Historia 042, criterio 1: el DNI de un alumno y el DNI, los nombres y los apellidos de su cuenta (dos triggers los limitan).
   efectivo('alumnos', 'dni', 'UPDATE'),
   ...['dni', 'nombres', 'apellidos'].map((c) => efectivo('usuarios', c, 'UPDATE')),
