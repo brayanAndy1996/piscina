@@ -569,6 +569,20 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
     expect(monto).not.toHaveTextContent(/recuperar|proporcional/i);
   });
 
+  it('con un plan de una sola clase habla en singular', async () => {
+    servidor({
+      [POST_COTIZACION]: () => ({
+        estado: 200,
+        cuerpo: { cotizacion: { ...COTIZACION, clasesRestantes: 1, clasesTotales: 1, clasesPorMes: 1 } },
+      }),
+    });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    expect(screen.getByRole('region', { name: 'Monto a pagar' })).toHaveTextContent(
+      'Pagas el mes completo y recibes la clase del plan.',
+    );
+  });
+
   // 039, criterio 7: no queda ningún campo de código en el formulario.
   it('el resumen no tiene campo de código de descuento y sí el comentario de los hermanos', async () => {
     servidor();

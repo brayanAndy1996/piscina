@@ -1015,4 +1015,47 @@ describe('diálogo «Renovar»: «Cambiar el monto» (039, criterio 14)', () => 
       ajuste: { montoAjustado: '180', motivo: 'Descuento por hermanos' },
     });
   });
+
+  it('un MONTO_DISTINTO con el total del ajuste no lo toma como precio', async () => {
+    const { usuario, dialogo } = await abrirCambio('SECRETARIA', {
+      [RUTA_COMPROBANTE]: () => error('MONTO_DISTINTO', 409, { total: '180.00' }),
+    });
+    await escribir(usuario, dialogo, '180');
+    await usuario.selectOptions(within(dialogo).getByLabelText('Método de pago'), 'YAPE');
+    await usuario.clear(within(dialogo).getByLabelText('Monto pagado (S/)'));
+    await usuario.type(within(dialogo).getByLabelText('Monto pagado (S/)'), '170');
+    await usuario.type(within(dialogo).getByLabelText('Número de operación'), 'YP-778899');
+    await usuario.upload(
+      within(dialogo).getByLabelText(/Imagen del comprobante/),
+      archivoDePrueba('comprobante.png', 'image/png', 200),
+    );
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Enviar a verificación' }));
+    await within(dialogo).findByText(/El monto cambió desde que lo viste: ahora es S\/ 180\.00/);
+    expect(within(dialogo).getByLabelText('Monto pagado (S/)')).toHaveValue('180.00');
+    expect(within(dialogo).getByRole('region', { name: 'Cotización' })).toHaveTextContent(
+      'Precio S/ 210.00 · Rebaja S/ 30.00 · Total S/ 180.00',
+    );
+  });
+
+  it('con el monto cambiado no deja cobrar si la nueva cotización falla', async () => {
+    let cotizaciones = 0;
+    const { api, usuario, dialogo } = await abrirCambio('SECRETARIA', {
+      [RUTA_COTIZACION]: () => {
+        cotizaciones += 1;
+        return cotizaciones === 1
+          ? { estado: 200, cuerpo: cotizacion({ precioPlan: '210.00', monto: '210.00' }) }
+          : error('ERROR_INTERNO', 500);
+      },
+    });
+    await escribir(usuario, dialogo, '180');
+    expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 180.00' })).toBeEnabled();
+    // Cambiar de horario pide otra cotización, que falla.
+    await usuario.click(within(dialogo).getByRole('checkbox', { name: 'Viernes' }));
+    await usuario.click(within(dialogo).getByRole('checkbox', { name: 'Martes' }));
+    await usuario.click(within(dialogo).getByRole('radio', { name: /18:00 a 19:00/ }));
+    await waitFor(() => expect(llamadas(api, RUTA_COTIZACION)).toHaveLength(2));
+    await within(dialogo).findByRole('alert');
+    expect(within(dialogo).getByRole('button', { name: /^Cobrar/ })).toBeDisabled();
+    expect(within(dialogo).queryByText(/S\/ 180\.00/)).not.toBeInTheDocument();
+  });
 });

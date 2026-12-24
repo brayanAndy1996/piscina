@@ -18,7 +18,8 @@ import { type FormularioInscripcion, mensajeDeError } from './comun';
  * (039, criterio 14).
  */
 function textoDelMesCompleto({ mes, clasesRestantes, clasesTotales }: Cotizacion): string {
-  const base = `Pagas el mes completo y recibes las ${clasesTotales} clases del plan.`;
+  const clases = clasesTotales === 1 ? 'la clase' : `las ${clasesTotales} clases`;
+  const base = `Pagas el mes completo y recibes ${clases} del plan.`;
   if (clasesRestantes >= clasesTotales) return base;
   const fechas = clasesRestantes === 1 ? 'queda 1 fecha' : `quedan ${clasesRestantes} fechas`;
   return `${base} En ${nombreDelMes(mes)} ${fechas} de tu horario; consulta con la academia cómo recuperar las demás.`;
