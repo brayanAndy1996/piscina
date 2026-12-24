@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización ya no trae `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): los cuerpos llevan `horario` en vez de `claseIds` y el formulario, `horas` en vez de `clases`.
 import { describe, expect, it } from 'vitest';
 import * as contratos from './index';
@@ -238,7 +239,6 @@ describe('los demás esquemas de la inscripción no cambian (criterio 16)', () =
         clasesPorMes: 12,
         precioPlan: '120.00',
         monto: '120.00',
-        esProporcional: false,
       },
     };
 
