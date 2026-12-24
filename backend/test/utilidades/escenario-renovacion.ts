@@ -49,9 +49,9 @@ import { CLAVE_COMUN, cookieDeUsuario, crearUsuarioDePrueba, dniInventado, rutas
 // ---------------------------------------------------------------------------------------------------------------------
 
 export const ACCION_RENOVACION = 'RENOVACION_REGISTRADA';
-/** La cabecera con los datos del comprobante de la renovación (criterio 7): JSON ASCII de hasta 2048 bytes. */
+/** La cabecera con los datos del comprobante de la renovación (criterio 7): JSON ASCII de hasta 4096 bytes (039: el motivo del ajuste viaja en ella). */
 export const CABECERA_DATOS_RENOVACION = 'x-renovacion-datos';
-export const LARGO_MAXIMO_DE_LA_CABECERA = 2048;
+export const LARGO_MAXIMO_DE_LA_CABECERA = 4096;
 
 export const rutaOferta = (alumnoId: string, mes?: string): string =>
   `/api/alumnos/${alumnoId}/renovacion${mes === undefined ? '' : `?mes=${mes}`}`;
