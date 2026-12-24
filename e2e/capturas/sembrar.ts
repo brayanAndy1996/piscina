@@ -100,7 +100,7 @@ export async function inscribir(
   if (!horario) throw new Error('no hay horas con cupo para el plan');
   const cotizacion = await llamar<{ cotizacion: { monto: string } }>(
     publico.post(`/api/a/${nombreCorto}/inscripcion/cotizacion`, {
-      data: { planId: plan.id, nivel, horario, mes: formulario.mes },
+      data: { planId: plan.id, nivel, horario, mes: formulario.mes, meses: 1 },
     }),
     'cotización',
   );
@@ -125,6 +125,7 @@ export async function inscribir(
           planId: plan.id,
           horario,
           mes: formulario.mes,
+          meses: 1,
           montoMostrado: cotizacion.cotizacion.monto,
         },
         consentimientos: { version: formulario.consentimientos.version, datosPersonales: true, deslinde: true },
