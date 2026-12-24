@@ -8,11 +8,12 @@ import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { sembrarCupos } from './sembrar-cupos';
 
-// Sembrador de la E2E de los códigos de descuento (historia 015, criterio 37). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 7; D-43 puntos 10 y 11): se retira la E2E de los códigos de descuento y su lectura de la base; el sembrador se queda porque lo usan las E2E de Yape en recepción y de caja por turnos.
+//
+// Sembrador de la academia propia de esas E2E (nació en la historia 015). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la
 // de desarrollo) y no depende de la semilla: una academia propia con nombre único por corrida, un administrador, una secretaria (ambos con clave inicial
 // igual al DNI y cambio obligatorio), un entrenador, un plan semanal de S/ 400.00 al mes (1 vez por semana, 4 clases) y una clase de nivel básico cada día
-// de la semana, de 18:00 a 19:00 y con cupo 20 en esa hora. El plan de S/ 400.00 con 4 clases hace que cada clase valga S/ 100.00: el monto de una inscripción a
-// mitad de mes es un múltiplo entero de 100 y un 10 % se calcula sin redondeo. Cada escritura corre con `app.academia_id` de la academia, y lo que se lee de
+// de la semana, de 18:00 a 19:00 y con cupo 20 en esa hora. El precio del plan es el total de una inscripción, sea el día que sea (D-43 punto 10). Cada escritura corre con `app.academia_id` de la academia, y lo que se lee de
 // vuelta filtra siempre por `academia_id` (en la CI el dueño de la base es superusuario y no pasa por la seguridad a nivel de fila).
 
 export interface DatosDeLosDescuentos {
@@ -110,38 +111,4 @@ export async function sembrarDescuentos(): Promise<DatosDeLosDescuentos> {
   });
 
   return { nombreCorto, nombreAcademia, academiaId, administrador, secretaria, plan };
-}
-
-export interface EstadoDelDescuento {
-  /** Las matrículas de la academia con un código aplicado: el tipo y el valor que quedaron guardados, y el estado. */
-  matriculas: { descuento_tipo: string; descuento_valor: string; estado: string }[];
-  /** Los pagos de la academia: método, estado y monto. */
-  pagos: { metodo: string; estado: string; monto: string }[];
-  /** Las acciones de auditoría de los códigos de la academia, en orden. */
-  auditoria: string[];
-}
-
-/** Lo que quedó en la base para la academia de la corrida. Todas las consultas filtran por `academia_id`. */
-export async function leerEstadoDelDescuento(academiaId: string): Promise<EstadoDelDescuento> {
-  return conLaAcademia(academiaId, async (cliente) => {
-    const matriculas = await cliente.query<EstadoDelDescuento['matriculas'][number]>(
-      `SELECT descuento_tipo::text AS descuento_tipo, descuento_valor::text AS descuento_valor, estado::text AS estado
-         FROM matriculas WHERE academia_id = $1::uuid AND descuento_id IS NOT NULL ORDER BY creado_en`,
-      [academiaId],
-    );
-    const pagos = await cliente.query<EstadoDelDescuento['pagos'][number]>(
-      `SELECT metodo::text AS metodo, estado::text AS estado, monto::text AS monto
-         FROM pagos WHERE academia_id = $1::uuid ORDER BY registrado_en`,
-      [academiaId],
-    );
-    const auditoria = await cliente.query<{ accion: string }>(
-      `SELECT accion FROM auditoria WHERE academia_id = $1::uuid AND accion LIKE 'DESCUENTO%' ORDER BY fecha_hora, id`,
-      [academiaId],
-    );
-    return {
-      matriculas: matriculas.rows,
-      pagos: pagos.rows,
-      auditoria: auditoria.rows.map((entrada) => entrada.accion),
-    };
-  });
 }
