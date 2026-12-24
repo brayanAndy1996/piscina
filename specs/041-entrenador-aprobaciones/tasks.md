@@ -37,16 +37,16 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada
 
 ## 041b · Fotos con aprobación
 
-- [ ] T18 · test-writer · Protegidas que cambian y utilidades de fotos. Commit propio (criterios 36 a 47)
-- [ ] T19 · test-writer · Nuevas en rojo: modelo, tabla de quién ve cada foto, subida, aprobar, rechazar, revocar, borrar y galería (criterios
+- [x] T18 · test-writer · Protegidas que cambian y utilidades de fotos. Commit propio (criterios 36 a 47)
+- [x] T19 · test-writer · Nuevas en rojo: modelo, tabla de quién ve cada foto, subida, aprobar, rechazar, revocar, borrar y galería (criterios
   36 a 46)
-- [ ] T20 · tester · Confirma el rojo
-- [ ] T21 · backend · Dos migraciones, contratos, matriz y privilegios (criterios 36, 37, 46)
-- [ ] T22 · backend · Subida, lectura, borrado, consentimiento, resolución de fotos y limpieza; semilla de carga (criterios 38 a 47)
-- [ ] T23 · frontend · Fotos del entrenador y de la secretaria, y la bandeja (criterio 48); E2E (criterio 49)
-- [ ] T24 · adversarial · Máximo 3: archivo o miniatura de una pendiente con la sesión del alumno, aprobar durante la revocación, secretaria
+- [x] T20 · tester · Confirma el rojo
+- [x] T21 · backend · Dos migraciones, contratos, matriz y privilegios (criterios 36, 37, 46)
+- [x] T22 · backend · Subida, lectura, borrado, consentimiento, resolución de fotos y limpieza; semilla de carga (criterios 38 a 47)
+- [x] T23 · frontend · Fotos del entrenador y de la secretaria, y la bandeja (criterio 48); E2E (criterio 49)
+- [x] T24 · adversarial · Máximo 3: archivo o miniatura de una pendiente con la sesión del alumno, aprobar durante la revocación, secretaria
   que sube o borra, archivos de una rechazada que siguen en el almacén, límite del mes con dos entrenadores
-- [ ] T25 · revisor y tester a la vez
+- [x] T25 · revisor y tester a la vez
 - [ ] T26 · documentador · Documentación del criterio 49 y cierre
 
 ## Solo ruta crítica (en cada entrega)
@@ -56,5 +56,6 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada
 - [x] Pruebas en verde tras la implementación
 - [ ] Ataque adversarial sin fallas abiertas
 
-Casillas de la 041a. La última queda sin marcar: F-2 y F-3 siguen abiertas como deuda en `specs/backlog.md`, y la 042 la marcó
-porque no tenía deuda. La 041b las marca en su entrega.
+Casillas de la 041a y la 041b. La última queda sin marcar: la deuda de la 041a (F-2 y F-3) y la de la 041b (F-1 a F-4, en
+`rondas.md`) siguen abiertas como deuda en `specs/backlog.md`. La 042 la marcó porque no tenía deuda; se marca cuando esta
+no quede.
