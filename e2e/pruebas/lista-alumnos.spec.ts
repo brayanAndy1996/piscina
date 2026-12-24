@@ -5,6 +5,7 @@ import { dniInventado, verificarSinDesplazamientoHorizontal } from '../ayudas-ca
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
 import { entrar, fallasDeAxe } from '../utilidades/sesiones-y-axe';
+import { sqlMatriculaConCobro } from '../utilidades/cobros';
 import { SQL_HORARIO_DE_LA_CLASE } from '../utilidades/horarios';
 
 // Historia 025a, criterio 23 (E2E; HU-13, P9, P12, P13): la lista de alumnos de recepción, de punta a punta con un navegador real. Siembra su propia academia
@@ -72,9 +73,19 @@ test('la secretaria recorre la lista de alumnos: orden, filtros, búsqueda sin t
     if (!planId || !claseId)
       throw new Error('la semilla no trae la mensualidad de Diego para copiar su plan y su clase');
     const matricula = await cliente.query<{ id: string }>(
-      `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               precio_plan, monto_calculado, estado)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 0, 80.00, 80.00, 'VIGENTE') RETURNING id::text AS id`,
+      `${sqlMatriculaConCobro({
+        academia: '$1',
+        alumno: '$2',
+        plan: '$3',
+        anio: '$4',
+        mes: '$5',
+        inicio: '$6',
+        fin: '$7',
+        clasesTotales: '8',
+        clasesUsadas: '0',
+        monto: '80.00',
+        estado: "'VIGENTE'",
+      })}`,
       [
         datos.academiaId,
         insertada.rows[0]?.id,

@@ -5,6 +5,7 @@ import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { hoyEnLima } from './sembrar-panel';
+import { sqlMatriculaConCobro } from './cobros';
 import { diaDeClase, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E del panel del entrenador (historia 012, criterio 27; DT-19). Como `sembrar-panel.ts` (011), escribe por SQL, como dueño de las
@@ -178,10 +179,19 @@ export async function sembrarPanelDelEntrenador(hoy: string = hoyEnLima()): Prom
     ) {
       const id = (
         await cliente.query<{ id: string }>(
-          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   precio_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, $8, 80.00, 80.00, 'VIGENTE')
-           RETURNING id::text AS id`,
+          `${sqlMatriculaConCobro({
+            academia: '$1',
+            alumno: '$2',
+            plan: '$3',
+            anio: '$4',
+            mes: '$5',
+            inicio: '$6',
+            fin: '$7',
+            clasesTotales: '8',
+            clasesUsadas: '$8',
+            monto: '80.00',
+            estado: "'VIGENTE'",
+          })}`,
           [academiaId, alumnoId, planId, a, m, fechaTexto(a, m, 1), fechaTexto(a, m, ultimoDia(a, m)), usadas],
         )
       ).rows[0]?.id as string;

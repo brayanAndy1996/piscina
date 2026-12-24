@@ -8,6 +8,7 @@ import type ExcelJS from 'exceljs';
 import { expect } from 'vitest';
 import { ponerCupoSiHayTabla } from './cupos-por-hora';
 import { ejecutarComo } from './base-datos';
+import { sqlCobroDeMatricula, sqlMatriculasConCobro } from './cobros-sql';
 import { enLima, type Objeto } from './caja';
 import { leerAsistencias } from './escenario-asistencia';
 import { cambiarAlumno } from './escenario-carnet';
@@ -1467,6 +1468,14 @@ export async function sembrarAlumnosEnMasa034(
   claseIds: readonly string[],
   cantidad: number,
 ): Promise<void> {
+  const conCobro = sqlMatriculasConCobro(
+    `SELECT ('00000000-0000-4000-9000-' || lpad(n.g::text, 12, '0'))::uuid AS id, $1::uuid AS academia_id,
+            ('00000000-0000-4000-8000-' || lpad(n.g::text, 12, '0'))::uuid AS alumno_id, $2::uuid AS plan_id, NULL::uuid AS solicitud_id,
+            2026 AS anio, 11 AS mes, DATE '2026-11-01' AS fecha_inicio, DATE '2026-11-30' AS fecha_fin, 12 AS clases_totales,
+            0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado, 'VIGENTE'::estado_matricula AS estado,
+            NULL::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+       FROM n`,
+  );
   await ejecutarComo(
     'propietario',
     `WITH n AS (SELECT g FROM generate_series(1, $3::int) AS g),
@@ -1476,12 +1485,9 @@ export async function sembrarAlumnosEnMasa034(
                    DATE '2000-01-15', '987654321', 'BASICO'::nivel_natacion, 'ALUMNO_ACTIVO'::estado_alumno, now(), now()
               FROM n
             RETURNING id
-          )
-     INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, precio_plan, monto_calculado, estado,
-                             reserva_vence_en, creado_en, actualizado_en)
-     SELECT ('00000000-0000-4000-9000-' || lpad(n.g::text, 12, '0'))::uuid, $1::uuid, ('00000000-0000-4000-8000-' || lpad(n.g::text, 12, '0'))::uuid, $2::uuid, 2026, 11,
-            DATE '2026-11-01', DATE '2026-11-30', 12, 0, 120.00, 120.00, 'VIGENTE'::estado_matricula, NULL, now(), now()
-       FROM n`,
+          ),
+          ${conCobro.ctes}
+     ${conCobro.insertar}`,
     [academiaId, planId, cantidad],
     { academiaId },
   );
@@ -1912,7 +1918,7 @@ export async function sembrarSensibles034(e: EscenarioPagos, s: Sembrado034): Pr
     );
     await ejecutarComo(
       'propietario',
-      "UPDATE matriculas SET monto_ajustado = 88, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid",
+      `UPDATE cobros SET monto_ajustado = 88, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
       [academiaId, matriculaId, textos.ajuste],
       { academiaId },
     );

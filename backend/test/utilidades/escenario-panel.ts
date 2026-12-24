@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
 import { expect } from 'vitest';
 import { ejecutarComo, tablasDelNegocio } from './base-datos';
+import { sqlCobroDeMatricula } from './cobros-sql';
 import type { AppCarnet } from './escenario-carnet';
 import {
   type AlumnoDeAsistencia,
@@ -423,7 +424,7 @@ export async function sembrarDatosSensibles(
   const motivoDelAjuste = `MOTIVO-AJUSTE-UNICO-${n}`;
   await ejecutarComo(
     'propietario',
-    `UPDATE matriculas SET monto_ajustado = 88.50, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid`,
+    `UPDATE cobros SET monto_ajustado = 88.50, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
     [academiaId, alumno.matriculaId, motivoDelAjuste],
     contexto,
   );

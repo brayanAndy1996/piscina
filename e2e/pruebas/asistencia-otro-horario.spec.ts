@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { conLaAcademia, sembrarEvaluaciones, type DatosDeLasEvaluaciones } from '../utilidades/sembrar-evaluaciones';
+import { sqlMatriculaConCobro } from '../utilidades/cobros';
 import { diaDeClase, SQL_COPIAR_HORARIO } from '../utilidades/horarios';
 
 // Historia 020, criterio 36 (E2E no protegida): una asistencia autorizada en otro horario muestra «Autorizada fuera de horario» en la ficha del
@@ -64,10 +65,19 @@ async function sembrarLaAutorizada(datos: DatosDeLasEvaluaciones): Promise<Autor
       const base = delMesEnCurso.rows[0];
       if (!base) throw new Error('El escenario no trae la matrícula del mes en curso.');
       const nueva = await cliente.query<{ id: string }>(
-        `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                 precio_plan, monto_calculado, estado)
-         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 1, 80.00, 80.00, 'VIGENTE')
-         RETURNING id::text AS id`,
+        `${sqlMatriculaConCobro({
+          academia: '$1',
+          alumno: '$2',
+          plan: '$3',
+          anio: '$4',
+          mes: '$5',
+          inicio: '$6',
+          fin: '$7',
+          clasesTotales: '8',
+          clasesUsadas: '1',
+          monto: '80.00',
+          estado: "'VIGENTE'",
+        })}`,
         [
           datos.academiaId,
           alumna.id,

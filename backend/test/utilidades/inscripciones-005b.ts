@@ -11,6 +11,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
+import { sqlMatriculasConCobro } from './cobros-sql';
 import {
   type AppInscripciones,
   cargarFuncionalidad005,
@@ -577,6 +578,15 @@ export async function sembrarEnMasa(
   while (codigos.size < n) codigos.add(codigoAleatorio());
   const desplazamientos = Array.from({ length: n }, (_, i) => i);
   const activa = opciones.estado === 'PENDIENTE_PAGO';
+  const conCobro = sqlMatriculasConCobro(
+    `SELECT x.matricula AS id, $1::uuid AS academia_id, x.alumno AS alumno_id, $10::uuid AS plan_id, x.solicitud AS solicitud_id,
+            2026 AS anio, 11 AS mes, DATE '2026-11-01' AS fecha_inicio, DATE '2026-11-30' AS fecha_fin, 12 AS clases_totales,
+            0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado,
+            CASE WHEN $9::text = 'PENDIENTE_PAGO' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula AS estado,
+            CASE WHEN $9::text = 'PENDIENTE_PAGO' THEN $12::timestamptz ELSE NULL END AS reserva_vence_en,
+            $8::timestamptz + make_interval(secs => x.n) AS creado_en, $8::timestamptz + make_interval(secs => x.n) AS actualizado_en
+       FROM unnest($2::uuid[], $4::uuid[], $7::uuid[], $6::int[]) AS x(alumno, solicitud, matricula, n)`,
+  );
   await ejecutarComo(
     'propietario',
     `WITH a AS (
@@ -591,15 +601,8 @@ export async function sembrarEnMasa(
               $9::estado_solicitud, '198.51.100.9'::inet, $8::timestamptz + make_interval(secs => x.n), $8::timestamptz + make_interval(secs => x.n)
          FROM unnest($2::uuid[], $4::uuid[], $5::text[], $6::int[]) AS x(alumno, solicitud, codigo, n)
        RETURNING id),
-     m AS (
-       INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-       SELECT x.matricula, $1::uuid, x.alumno, $10::uuid, x.solicitud, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0,
-              120.00, 120.00, CASE WHEN $9::text = 'PENDIENTE_PAGO' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula,
-              CASE WHEN $9::text = 'PENDIENTE_PAGO' THEN $12::timestamptz ELSE NULL END,
-              $8::timestamptz + make_interval(secs => x.n), $8::timestamptz + make_interval(secs => x.n)
-         FROM unnest($2::uuid[], $4::uuid[], $7::uuid[], $6::int[]) AS x(alumno, solicitud, matricula, n)
-       RETURNING id)
+     ${conCobro.ctes},
+     m AS (${conCobro.insertar})
      INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
      SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel FROM m JOIN clases c ON c.academia_id = $1::uuid AND c.id = $11::uuid`,
     [

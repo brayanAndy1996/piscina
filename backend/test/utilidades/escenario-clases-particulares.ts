@@ -15,6 +15,7 @@ import {
   leerCajas,
   sqlDeInsercionCaja,
 } from './caja';
+import { sqlInsertarPagoConCobro, sqlPrimeraMatriculaDelPago } from './cobros-sql';
 import { en } from './escenario-asistencia';
 import { instantaneaDeTodasLasTablas } from './escenario-panel';
 import { type AppCarnet, type EscenarioDelCarnet, prepararEscenarioDelCarnet } from './escenario-carnet';
@@ -572,17 +573,11 @@ const TIPO_DE_COLUMNA_DE_PAGO: Readonly<Record<string, string>> = {
 
 /** El `INSERT` de una fila de `pagos` con las columnas de la 007 y la `clase_particular_id` de la 016 (cualquier valor, también inválido). */
 export function sqlInsertarPagoDeClase(academiaId: string, columnas: Libre): { sql: string; valores: unknown[] } {
-  const todas: Libre = { academia_id: academiaId, ...columnas };
-  const nombres = Object.keys(todas);
-  const marcas = nombres.map((nombre, i) => {
+  return sqlInsertarPagoConCobro({ academia_id: academiaId, ...columnas }, (nombre) => {
     const tipo = TIPO_DE_COLUMNA_DE_PAGO[nombre];
     if (tipo === undefined) throw new Error(`Columna desconocida en la utilidad de pruebas de la 016: ${nombre}`);
-    return `$${i + 1}::${tipo}`;
+    return tipo;
   });
-  return {
-    sql: `INSERT INTO pagos (${nombres.join(', ')}) VALUES (${marcas.join(', ')})`,
-    valores: Object.values(todas),
-  };
 }
 
 export interface PagoDeClaseSembrado {
@@ -787,7 +782,7 @@ export interface FilaPagoDeClase {
   clave_idempotencia: string;
 }
 
-const COLUMNAS_PAGO = `id, alumno_id, matricula_id, clase_particular_id, concepto::text AS concepto, metodo::text AS metodo, estado::text AS estado, monto::text AS monto,
+const COLUMNAS_PAGO = `id, alumno_id, cobro_id, ${sqlPrimeraMatriculaDelPago('pagos')} AS matricula_id, clase_particular_id, concepto::text AS concepto, metodo::text AS metodo, estado::text AS estado, monto::text AS monto,
   numero_operacion, numero_operacion_normalizado, fecha_operacion::text AS fecha_operacion, comprobante_clave, registrado_por, verificado_por, registrado_en, verificado_en,
   motivo_rechazo, numero_ticket, clave_idempotencia`;
 

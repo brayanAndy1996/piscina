@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type ExcelJS from 'exceljs';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
+import { sqlCobroDeMatricula } from './cobros-sql';
 import { crearCajaDePrueba, enLima, type Objeto } from './caja';
 import { leerAsistencias } from './escenario-asistencia';
 import { sembrarAgendada } from './escenario-agenda';
@@ -840,8 +841,8 @@ export async function sembrar034b(e: EscenarioPagos): Promise<Sembrado034b> {
     });
     await ejecutarComo(
       'propietario',
-      `UPDATE matriculas SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = now()
-        WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      `UPDATE cobros SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = now()
+        WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
       [a.academiaId, a.matriculaId, a.despues, a.motivo, a.actor.id],
       { academiaId: a.academiaId },
     );

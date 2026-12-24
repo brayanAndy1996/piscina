@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { diaYHoraDeClase, horarioDeClases, ponerCupo } from './cupos-por-hora';
 import { ejecutarComo } from './base-datos';
+import { sqlMatriculasConCobro } from './cobros-sql';
 import { enLima, leerMovimientos } from './caja';
 import { type AppCarnet, cambiarAlumno, fijarQr } from './escenario-carnet';
 import {
@@ -532,6 +533,13 @@ async function sembrarAlumnosYMatriculas(
 ): Promise<void> {
   const dos = (n: number) => String(n).padStart(2, '0');
   const ultimo = new Date(Date.UTC(mes.anio, mes.mes, 0)).getUTCDate();
+  const conCobro = sqlMatriculasConCobro(
+    `SELECT gen_random_uuid() AS id, $1::uuid AS academia_id, a.id AS alumno_id, $5::uuid AS plan_id, NULL::uuid AS solicitud_id,
+            $6::smallint AS anio, $7::smallint AS mes, $8::date AS fecha_inicio, $9::date AS fecha_fin, 12 AS clases_totales,
+            0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado, $10::estado_matricula AS estado,
+            NULL::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+       FROM a`,
+  );
   await ejecutarComo(
     'propietario',
     `WITH a AS (
@@ -540,14 +548,8 @@ async function sembrarAlumnosYMatriculas(
               $2::estado_alumno, now(), now()
          FROM unnest($3::uuid[], $4::text[]) AS d(id, dni)
        RETURNING id),
-     m AS (
-       INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               precio_plan, monto_calculado, estado, reserva_vence_en,
-                               creado_en, actualizado_en)
-       SELECT gen_random_uuid(), $1::uuid, a.id, $5::uuid, $6::smallint, $7::smallint, $8::date, $9::date, 12, 0,
-              120.00, 120.00, $10::estado_matricula, NULL, now(), now()
-         FROM a
-       RETURNING id)
+     ${conCobro.ctes},
+     m AS (${conCobro.insertar})
      INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
      SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel
        FROM m CROSS JOIN unnest($11::uuid[]) AS x(clase) JOIN clases c ON c.academia_id = $1::uuid AND c.id = x.clase`,
@@ -580,16 +582,17 @@ export async function sembrarMatriculaDelMes(
   if (alumnoIds.length === 0) return;
   const dos = (n: number) => String(n).padStart(2, '0');
   const ultimo = new Date(Date.UTC(mes.anio, mes.mes, 0)).getUTCDate();
+  const conCobro = sqlMatriculasConCobro(
+    `SELECT gen_random_uuid() AS id, $1::uuid AS academia_id, a AS alumno_id, $2::uuid AS plan_id, NULL::uuid AS solicitud_id,
+            $3::smallint AS anio, $4::smallint AS mes, $5::date AS fecha_inicio, $6::date AS fecha_fin, 12 AS clases_totales,
+            0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado, $7::estado_matricula AS estado,
+            NULL::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+       FROM unnest($8::uuid[]) AS a`,
+  );
   await ejecutarComo(
     'propietario',
-    `WITH m AS (
-       INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               precio_plan, monto_calculado, estado, reserva_vence_en,
-                               creado_en, actualizado_en)
-       SELECT gen_random_uuid(), $1::uuid, a, $2::uuid, $3::smallint, $4::smallint, $5::date, $6::date, 12, 0,
-              120.00, 120.00, $7::estado_matricula, NULL, now(), now()
-         FROM unnest($8::uuid[]) AS a
-       RETURNING id)
+    `WITH ${conCobro.ctes},
+     m AS (${conCobro.insertar})
      INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
      SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel
        FROM m CROSS JOIN unnest($9::uuid[]) AS x(clase) JOIN clases c ON c.academia_id = $1::uuid AND c.id = x.clase`,

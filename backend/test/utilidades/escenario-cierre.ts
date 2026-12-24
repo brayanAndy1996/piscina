@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
+import { sqlMatriculasConCobro } from './cobros-sql';
 import type { AppCarnet } from './escenario-carnet';
 import { type EscenarioDeAsistencia } from './escenario-asistencia';
 import { exigirRutasDe010a } from './escenario-renovacion';
@@ -194,12 +195,16 @@ export async function sembrarAlumno(
     const id = randomUUID();
     matriculaIds.push(id);
     const ultimo = new Date(Date.UTC(matricula.mes.anio, matricula.mes.mes, 0)).getUTCDate();
+    const conCobro = sqlMatriculasConCobro(
+      `SELECT $1::uuid AS id, $2::uuid AS academia_id, $3::uuid AS alumno_id, $4::uuid AS plan_id, NULL::uuid AS solicitud_id,
+              $5::smallint AS anio, $6::smallint AS mes, $7::date AS fecha_inicio, $8::date AS fecha_fin, $9::smallint AS clases_totales,
+              $10::smallint AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado,
+              'VIGENTE'::estado_matricula AS estado, NULL::timestamptz AS reserva_vence_en, $11::timestamptz AS creado_en,
+              $11::timestamptz AS actualizado_en`,
+    );
     await ejecutarComo(
       'propietario',
-      `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                              precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::smallint, $6::smallint, $7::date, $8::date, $9, $10,
-               120.00, 120.00, 'VIGENTE'::estado_matricula, NULL, $11, $11)`,
+      `WITH ${conCobro.ctes} ${conCobro.insertar}`,
       [
         id,
         academiaId,

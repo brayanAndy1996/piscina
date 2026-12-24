@@ -9,6 +9,7 @@ import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { sembrarCupos } from './sembrar-cupos';
 import { hoyEnLima } from './sembrar-panel';
+import { sqlMatriculaConCobro } from './cobros';
 import { SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E de las clases recuperables (historia 018a, criterio 16). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo)
@@ -186,10 +187,19 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
     const matriculaFinalizada = async (alumnoId: string, usadas: number) => {
       const matriculaId = (
         await tx.query<{ id: string }>(
-          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   precio_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 4, $8, 40.00, 40.00, 'VIGENTE')
-           RETURNING id::text AS id`,
+          `${sqlMatriculaConCobro({
+            academia: '$1',
+            alumno: '$2',
+            plan: '$3',
+            anio: '$4',
+            mes: '$5',
+            inicio: '$6',
+            fin: '$7',
+            clasesTotales: '4',
+            clasesUsadas: '$8',
+            monto: '40.00',
+            estado: "'VIGENTE'",
+          })}`,
           [
             academiaId,
             alumnoId,

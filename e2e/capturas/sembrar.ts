@@ -9,6 +9,7 @@ import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { sembrarClasePagada } from '../utilidades/sembrar-clases-particulares';
 import { fotoConUbicacion, sembrarMultimedia, type DatosDeLasFotos } from '../utilidades/sembrar-multimedia';
 import type { DatosDeCapturas } from './pantallas';
+import { sqlMatriculaConCobro } from '../utilidades/cobros';
 import { diaDeClase, SQL_COPIAR_HORARIO, SQL_HORARIO_DE_LA_CLASE } from '../utilidades/horarios';
 
 // Sembrado de las capturas (spec 021, criterio 46). Parte del escenario de la E2E de la multimedia (`sembrar-multimedia.ts`: academia propia con nombre único, administrador,
@@ -394,7 +395,8 @@ export async function sembrarCapturas(
         const movida = await cliente.query(
           `UPDATE matriculas SET reserva_vence_en = now() - interval '2 hours'
             WHERE academia_id = $1::uuid
-              AND solicitud_id = (SELECT id FROM solicitudes_inscripcion WHERE academia_id = $1::uuid AND codigo = $2)`,
+              AND cobro_id IN (SELECT id FROM cobros WHERE academia_id = $1::uuid AND solicitud_id =
+              (SELECT id FROM solicitudes_inscripcion WHERE academia_id = $1::uuid AND codigo = $2))`,
           [base.academiaId, vencida.codigo],
         );
         if (movida.rowCount !== 1) throw new Error('no se encontró la reserva de la solicitud');
@@ -471,10 +473,19 @@ export async function sembrarCapturas(
           const origen = actual.rows[0];
           if (!origen) throw new Error('el alumno no tiene la mensualidad de este mes');
           const nueva = await cliente.query<{ id: string }>(
-            `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                     precio_plan, monto_calculado, estado)
-             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 5, 80.00, 80.00, 'VIGENTE')
-             RETURNING id::text AS id`,
+            `${sqlMatriculaConCobro({
+              academia: '$1',
+              alumno: '$2',
+              plan: '$3',
+              anio: '$4',
+              mes: '$5',
+              inicio: '$6',
+              fin: '$7',
+              clasesTotales: '8',
+              clasesUsadas: '5',
+              monto: '80.00',
+              estado: "'VIGENTE'",
+            })}`,
             [
               base.academiaId,
               alumnoId,
@@ -648,9 +659,19 @@ export async function sembrarCapturas(
           [base.academiaId, (hoyIso % 6) + 1, entrenadorId],
         );
         const matricula = await cliente.query<{ id: string }>(
-          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   precio_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 0, 80.00, 80.00, 'VIGENTE') RETURNING id::text AS id`,
+          `${sqlMatriculaConCobro({
+            academia: '$1',
+            alumno: '$2',
+            plan: '$3',
+            anio: '$4',
+            mes: '$5',
+            inicio: '$6',
+            fin: '$7',
+            clasesTotales: '8',
+            clasesUsadas: '0',
+            monto: '80.00',
+            estado: "'VIGENTE'",
+          })}`,
           [
             base.academiaId,
             alumnoId,
