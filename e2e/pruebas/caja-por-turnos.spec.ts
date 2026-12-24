@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { inscribir } from '../capturas/sembrar';
-import { sembrarDescuentos } from '../utilidades/sembrar-descuentos';
+import { sembrarAcademiaDeCobro } from '../utilidades/sembrar-academia-de-cobro';
 
 // Historia 030a, criterio 33 (D-39): la caja de cada persona de punta a punta, con dos personas cobrando a la vez y el ajuste del administrador.
 //   1. S1 (la secretaria de la academia) abre su caja y cobra una inscripción en efectivo.
@@ -12,7 +12,7 @@ import { sembrarDescuentos } from '../utilidades/sembrar-descuentos';
 //   3. S1 cierra la suya: el cierre incluye su cobro y no el egreso de S2. Después de cerrar ofrece «Abrir otra caja», nunca «Reabrir caja».
 //   4. El administrador abre su caja y registra un ajuste de ingreso que corrige la caja cerrada de S1: el ajuste queda en su caja, con su motivo y la caja que corrige.
 //   5. Desde el historial, el administrador cierra la caja que S2 dejó abierta (el mismo diálogo de cierre); ninguna pantalla ofrece «Reabrir».
-// Cada corrida siembra su propia academia (`sembrarDescuentos`): no depende de la semilla ni de lo que dejaron otras corridas.
+// Cada corrida siembra su propia academia (`sembrarAcademiaDeCobro`): no depende de la semilla ni de lo que dejaron otras corridas.
 
 const clave = () => `Clave-nueva-${randomBytes(4).toString('hex')}`;
 
@@ -87,7 +87,7 @@ test('dos personas cobran a la vez, cada cobro entra a su caja; el administrador
 }) => {
   // Tres ingresos (el administrador y las dos secretarias): si la corrida ya gastó los del minuto, `pulsarIngresar` espera.
   test.setTimeout(300_000);
-  const datos = await sembrarDescuentos();
+  const datos = await sembrarAcademiaDeCobro();
   const hoy = hoyEnLima();
   const segunda = { dni: dniInventado(), nombres: 'Lucía', apellidos: 'Benites Rojas' };
   while (segunda.dni === datos.administrador.dni || segunda.dni === datos.secretaria.dni) segunda.dni = dniInventado();

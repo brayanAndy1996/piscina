@@ -1,4 +1,4 @@
-// spec: 015-codigos-descuento (pruebas protegidas)
+// spec: 039-cobro (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
 import { randomBytes } from 'node:crypto';
@@ -8,15 +8,14 @@ import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { sembrarCupos } from './sembrar-cupos';
 
-// Actualizada por la 039a (spec 039-cobro, criterios 1 y 7; D-43 puntos 10 y 11): se retira la E2E de los códigos de descuento y su lectura de la base; el sembrador se queda porque lo usan las E2E de Yape en recepción y de caja por turnos.
-//
-// Sembrador de la academia propia de esas E2E (nació en la historia 015). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la
+// Sembrador de la academia propia de las E2E de inscripción anticipada, Yape en recepción y caja por turnos (nació en la historia 015; la 039a le quitó los
+// códigos de descuento y le dio este nombre). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la
 // de desarrollo) y no depende de la semilla: una academia propia con nombre único por corrida, un administrador, una secretaria (ambos con clave inicial
 // igual al DNI y cambio obligatorio), un entrenador, un plan semanal de S/ 400.00 al mes (1 vez por semana, 4 clases) y una clase de nivel básico cada día
 // de la semana, de 18:00 a 19:00 y con cupo 20 en esa hora. El precio del plan es el total de una inscripción, sea el día que sea (D-43 punto 10). Cada escritura corre con `app.academia_id` de la academia, y lo que se lee de
 // vuelta filtra siempre por `academia_id` (en la CI el dueño de la base es superusuario y no pasa por la seguridad a nivel de fila).
 
-export interface DatosDeLosDescuentos {
+export interface DatosDeLaAcademiaDeCobro {
   nombreCorto: string;
   nombreAcademia: string;
   academiaId: string;
@@ -32,7 +31,7 @@ function urlDelDueno(): string {
 }
 
 /** Siembra la academia de la corrida y devuelve lo que la prueba necesita. */
-export async function sembrarDescuentos(): Promise<DatosDeLosDescuentos> {
+export async function sembrarAcademiaDeCobro(): Promise<DatosDeLaAcademiaDeCobro> {
   const sufijo = randomBytes(4).toString('hex');
   const nombreCorto = `e2e-${sufijo}`;
   const nombreAcademia = `Academia E2E ${nombreCorto}`;
