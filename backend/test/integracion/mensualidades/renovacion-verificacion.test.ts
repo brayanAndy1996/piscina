@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 2; D-43, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero (S/ 120.00).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, leerCajas, leerMovimientos, totalesDeCaja } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -125,11 +126,11 @@ describe('aprobar y rechazar una renovación (criterio 15)', () => {
       },
     );
 
-    it('criterio 15: aprobar la renovación de M (renovación tardía, S/ 20.00) de un ALUMNO_VENCIDO lo pasa a ALUMNO_ACTIVO; aprobar la de M+1 no lo cambia', async () => {
+    it('criterio 15: aprobar la renovación de M (renovación tardía, precio entero) de un ALUMNO_VENCIDO lo pasa a ALUMNO_ACTIVO; aprobar la de M+1 no lo cambia', async () => {
       const [deM, deM1] = [await crearAlumnoVencido(ctx, esc), await crearAlumnoVencido(ctx, esc)];
       const tardia = await yape(deM.alumnoId, {
         seleccion: { mes: MES_NOVIEMBRE },
-        total: '20.00',
+        total: '120.00',
         fechaOperacion: '2026-11-27',
       });
       const siguiente = await yape(deM1.alumnoId);
@@ -199,7 +200,7 @@ describe('aprobar y rechazar una renovación (criterio 15)', () => {
       const alumno = await crearAlumnoVencido(ctx, esc);
       const renovacion = await yape(alumno.alumnoId, {
         seleccion: { mes: MES_NOVIEMBRE },
-        total: '20.00',
+        total: '120.00',
         fechaOperacion: '2026-11-27',
       });
       await abrirCajaPara(esc, INSTANTES.primeroDeDiciembre);
@@ -209,7 +210,7 @@ describe('aprobar y rechazar una renovación (criterio 15)', () => {
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect(await matriculaDelMes(esc.e.A.id, alumno.alumnoId, NOVIEMBRE)).toMatchObject({ estado: 'VIGENTE' });
-      expect((await leerMovimientos(esc.e.A.id)).find((m) => m.pago_id === renovacion.pago.id)?.monto).toBe('20.00');
+      expect((await leerMovimientos(esc.e.A.id)).find((m) => m.pago_id === renovacion.pago.id)?.monto).toBe('120.00');
     });
   });
 

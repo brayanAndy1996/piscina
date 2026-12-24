@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 2; D-43, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero (S/ 120.00).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -130,7 +131,7 @@ describe('la bandeja de verificación con renovaciones (criterio 14)', () => {
     const [deNoviembre, deDiciembre] = [await crearAlumnoVencido(ctx, esc), await crearAlumnoDeNoviembre(ctx, esc)];
     const noviembre = await registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, deNoviembre.alumnoId, {
       seleccion: { mes: MES_NOVIEMBRE },
-      total: '20.00',
+      total: '120.00',
       fechaOperacion: '2026-11-27',
     });
     // La bandeja desempata por id (un UUID al azar) si dos pagos se registran en el mismo instante: la de diciembre se registra unos segundos después.
