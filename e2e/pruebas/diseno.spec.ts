@@ -3172,10 +3172,15 @@ async function controlesBajoLaBarra(page: Page, etiqueta: string): Promise<strin
   const vistos = new Set<string>();
   for (let paso = 0; paso < 80; paso += 1) {
     await page.keyboard.press('Tab');
-    const foco = await page.evaluate(() => {
+    const foco = await page.evaluate(async () => {
       const e = document.activeElement as HTMLElement | null;
       const barra = document.querySelector('form button[type="submit"]')?.parentElement;
       if (!e || !barra || !e.closest('main')) return null;
+      // Como en `fallasDelAnillo`: con la máquina cargada, el desplazamiento llega unos cuadros después del `Tab`. Si sigue tapado, falla.
+      const tapado = () => e.getBoundingClientRect().bottom > barra.getBoundingClientRect().top + 1;
+      for (let cuadro = 0; cuadro < 20 && !barra.contains(e) && tapado(); cuadro += 1) {
+        await new Promise((resolver) => requestAnimationFrame(resolver));
+      }
       const caja = e.getBoundingClientRect();
       return {
         id: `${e.tagName}:${e.getAttribute('name') ?? e.getAttribute('id') ?? e.textContent?.trim().slice(0, 30) ?? ''}:${caja.top.toFixed(0)}:${caja.left.toFixed(0)}`,
