@@ -1,5 +1,6 @@
 // spec: 039-cobro (pruebas protegidas)
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): los envíos del mes en curso van con la sesión de recepción. No cambia lo que comprueban.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { enLima, leerMovimientos } from '../../utilidades/caja';
 import { abrirCajaDelDia, en, type EscenarioDeAsistencia, marcarManual } from '../../utilidades/escenario-asistencia';
@@ -34,6 +35,7 @@ import {
 import { leerPagos } from '../../utilidades/pagos';
 import { crearClaseDePrueba, crearPlanDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
 import { periodoDe } from '../../utilidades/periodo';
+import { cookieDeUsuario } from '../../utilidades/usuarios';
 
 // Criterios 2, 4 y 5 (críticos; P11, P-6, HU-34, RN-14, RN-27, D-43 punto 10). El precio del plan es el total de un mes, se empiece el día que se empiece, y quien se inscribe o renueva recibe todas las clases del plan. `clasesRestantes`
 // (las fechas de su horario que quedan) es solo informativo, salvo que no quede ninguna: entonces 409 `SIN_CLASES_EN_EL_MES`. Cotizar, enviar, renovar en efectivo y renovar con comprobante usan el mismo total.
@@ -66,10 +68,13 @@ describe('039: precio fijo y todas las clases del plan', () => {
 
   const cotizar = (planId: string) =>
     ctx.http.post(rutaPublica('academia-a', '/inscripcion/cotizacion'), cuerpoCotizacion(esc.e, { planId }));
+  /** La sesión de recepción: desde el día 15 el mes en curso solo se inscribe en ella (039, criterio 30), al precio completo. */
+  const deRecepcion = () => ({ cookie: cookieDeUsuario(esc.e.adminA, ctx.reloj.ahora()) });
   const enviar = async (plan: PlanDePrueba, sobre: Objeto = {}) =>
     ctx.http.post(
       rutaPublica('academia-a', '/inscripcion'),
       await cuerpoInscripcion(esc.e, { plan, ahora: ctx.reloj.ahora(), sobre }),
+      deRecepcion(),
     );
 
   describe('criterio 2: el día del mes no cambia el precio ni las clases', () => {
@@ -245,6 +250,7 @@ describe('039: precio fijo y todas las clases del plan', () => {
       ctx.http.post(
         rutaPublica('academia-a', '/inscripcion'),
         await cuerpoInscripcion(esc.e, { plan: planDeJueves, clases: [jueves], ahora: ctx.reloj.ahora() }),
+        deRecepcion(),
       );
 
     it.each(['18:00:00.000', '18:30'])(
