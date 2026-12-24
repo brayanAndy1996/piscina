@@ -846,7 +846,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que todavía no trae:** los cupos distintos por día, por nivel o por fecha. El formulario con «¿A quién inscribes?» y todos los planes llega en la 038c (ver abajo).
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 038b» en la guía local.
 
-**038c · Formulario de inscripción** está en revisión (todavía sin PR). Es la tercera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Pasó la ronda 1 del ataque adversarial sin fallas críticas ni altas: tres medias y las bajas se corrigieron (ver [`rondas.md`](038-cupo-por-hora/rondas.md)). Trae:
+**038c · Formulario de inscripción** está unida a `main` (PR #81). Es la tercera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Pasó la ronda 1 del ataque adversarial sin fallas críticas ni altas: tres medias y las bajas se corrigieron (ver [`rondas.md`](038-cupo-por-hora/rondas.md)). Trae:
 
 - **«¿A quién inscribes?» primero:** es el primer paso, con «A un menor de edad» o «A mí (soy mayor de edad)». Con sesión de recepción, la segunda opción dice «A una persona mayor de edad». Con un menor, el apoderado va antes de los datos del alumno. La respuesta no se guarda en la base: la fecha de nacimiento es la que decide.
 - **Sin «¿Desde cuándo?»:** si la fecha no cuadra con la respuesta, el formulario no avanza y lo dice, con «Corregir la fecha», «Inscribir como mayor de edad» o «Agregar al apoderado». Al enviar lo vuelve a comprobar con la fecha de hoy que da el servidor.
