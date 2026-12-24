@@ -1108,7 +1108,7 @@ npm run dev
 - `docker compose down -v` borra el volumen donde PostgreSQL guarda las dos bases, la de desarrollo y la de pruebas, porque el contenedor es uno solo. `docker compose up -d` lo vuelve a encender vacío. Antes de seguir, `docker compose ps` debe decir `(healthy)`; si dice `starting`, espera unos segundos y repite el comando.
 - `npm run db:preparar` crea el rol y las dos bases, aplica las migraciones (también `20261224060000_precio_fijo`) y corre la semilla. Úsalo en lugar de `npm run db:migrar`, que no corre la semilla.
 
-**Si ya lo intentaste y falló**, repetir solo `npm run db:preparar` no basta. El mensaje dice «Falló el paso: Migrando la base de desarrollo» (o «Migrando la base de pruebas») y, en el error de PostgreSQL, «Recrea la base de desarrollo: hay matrículas y la migración del precio fijo no las convierte». Prisma ya anotó la migración como fallida en la base. Recrear las dos bases lo arregla, porque borra esa anotación: usa los tres comandos de `docker compose` de arriba y después `npm run db:preparar`. Más detalles en «La migración `20261224060000_precio_fijo` se detiene», en «Problemas frecuentes».
+**Si ya lo intentaste y falló**, repetir solo `npm run db:preparar` no basta. El mensaje dice «Falló el paso: Migrando la base de desarrollo» (o «Migrando la base de pruebas») y, en el error de PostgreSQL, «Recrea la base de desarrollo: hay matrículas en «aquagestion» y la migración del precio fijo no las convierte» (o el nombre de la base de pruebas). Prisma ya anotó la migración como fallida en la base. Recrear las dos bases lo arregla, porque borra esa anotación: usa los tres comandos de `docker compose` de arriba y después `npm run db:preparar`. Más detalles en «La migración `20261224060000_precio_fijo` se detiene», en «Problemas frecuentes».
 
 Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 
@@ -2866,7 +2866,7 @@ Solución: recrea la base de desarrollo con los pasos de [Borrar la base de desa
 
 ### La migración `20261224060000_precio_fijo` se detiene
 
-Síntoma: `npm run db:preparar` se detiene en «Migrando la base de desarrollo» (o en «Migrando la base de pruebas») y el mensaje dice «Recrea la base de desarrollo: hay matrículas y la migración del precio fijo no las convierte».
+Síntoma: `npm run db:preparar` se detiene en «Migrando la base de desarrollo» (o en «Migrando la base de pruebas») y el mensaje dice «Recrea la base de desarrollo: hay matrículas en «aquagestion» y la migración del precio fijo no las convierte» (o el nombre de la base de pruebas).
 
 Causa: desde la 039a el precio del plan es fijo y los códigos de descuento se quitan. La migración borra la tabla `descuentos` y sus columnas en `matriculas`, y no convierte ningún dato, para no perderlos sin avisar. Volver a ejecutar `npm run db:preparar` no lo arregla, porque Prisma ya anotó la migración como fallida.
 
