@@ -10,7 +10,10 @@ export { alumnoNoEncontrado };
  * nada en la respuesta distingue casos que deben ser indistinguibles. Ninguno lleva nombres, claves del almacén ni el DNI de nadie.
  */
 
-/** 404 de una foto que no es UUID, no existe, es de otra academia, no está `VISIBLE` o que la sesión no puede ver (criterio 5): el mismo cuerpo que el 404 de la 008. */
+/**
+ * 404 de una foto que no es UUID, no existe, es de otra academia o que la sesión no puede ver (criterio 5 de la 014 y 38 de la 041b): una `PENDIENTE` que no es suya ni es del
+ * personal, una `RECHAZADA` (sin imagen), una `ELIMINADA`, `SUBIENDO` o `DESCARTADA`. El mismo cuerpo que el 404 de la 008.
+ */
 export function fotoNoEncontrada(): ErrorNegocio {
   return alumnoNoEncontrado();
 }
@@ -31,7 +34,10 @@ export function limiteDeMultimedia(maximo: number = MULTIMEDIA_MAXIMO_POR_MES): 
   });
 }
 
-/** 409 (criterio 13): la clave de idempotencia ya se usó con otro alumno o con una foto que se borró. El mismo código de 009. */
+/**
+ * 409 (criterio 13 de la 014 y 39 de la 041b): la clave de idempotencia ya se usó con otro alumno o con una foto que se rechazó o se borró (con la suya `PENDIENTE` o `VISIBLE` la
+ * subida responde 200). El mismo código de 009.
+ */
 export function claveYaUsada(): ErrorNegocio {
   return new ErrorNegocio(409, 'CLAVE_YA_USADA', 'La clave de este intento ya se usó en otro registro.');
 }
