@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): el precio, el monto y la solicitud se leen del cobro. No cambia lo que se comprueba.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -138,7 +139,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
       const { rows: matriculas } = await ejecutarComo(
         'propietario',
         `SELECT m.id::text AS id, m.clases_totales::int AS clases_totales, p.clases_por_mes::int AS clases_por_mes,
-                m.precio_plan::text AS precio_plan, m.monto_calculado::text AS monto_calculado, a.nivel::text AS nivel_alumno,
+                co.precio_plan::text AS precio_plan, co.monto_calculado::text AS monto_calculado, a.nivel::text AS nivel_alumno,
                 p.veces_por_semana::int AS veces_por_semana, p.dias_permitidos::int[] AS dias_permitidos,
                 ARRAY(SELECT to_char(f, 'HH24:MI') FROM unnest(p.franjas_permitidas) AS f) AS franjas_permitidas,
                 ARRAY(SELECT c.nivel::text || '|' || c.dia_semana::int || '|' || to_char(c.hora_inicio, 'HH24:MI')
@@ -147,9 +148,10 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
                        WHERE mc.academia_id = m.academia_id AND mc.matricula_id = m.id
                        ORDER BY c.dia_semana) AS clases
            FROM matriculas m
+           JOIN cobros co ON co.academia_id = m.academia_id AND co.id = m.cobro_id
            JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
            JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
-          WHERE m.academia_id = $1::uuid AND m.solicitud_id IS NOT NULL`,
+          WHERE m.academia_id = $1::uuid AND co.solicitud_id IS NOT NULL`,
         [delfinesId],
         { academiaId: delfinesId },
       );

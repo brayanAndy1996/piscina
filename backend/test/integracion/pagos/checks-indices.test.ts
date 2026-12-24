@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 17): el índice del pago abierto es `pagos_un_abierto_por_cobro`. No se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { crearCajaDePrueba } from '../../utilidades/caja';
@@ -26,7 +27,7 @@ import {
 //   e) coherencia del estado: `PENDIENTE_VERIFICACION` sin `verificado_por`, `verificado_en`, `motivo_rechazo` ni `numero_ticket`; `CONFIRMADO` con `verificado_por`,
 //      `verificado_en` y `numero_ticket`, y sin motivo; `RECHAZADO` con `verificado_por`, `verificado_en` y un motivo no vacío, y sin `numero_ticket`; `verificado_en`
 //      no anterior a `registrado_en`;
-//   f) dos pagos abiertos de la misma matrícula (23505, índice parcial `pagos_un_abierto_por_matricula`);
+//   f) dos pagos abiertos de la misma matrícula (23505, índice parcial `pagos_un_abierto_por_cobro`);
 //   g) dos pagos abiertos de la misma academia y el mismo método con el mismo número normalizado (23505, índice parcial `pagos_numero_operacion_abierto_key`; DR-9);
 //      un pago `RECHAZADO` no cuenta, y otra academia tampoco;
 //   h) dos pagos de la academia con la misma `clave_idempotencia` o el mismo `numero_ticket` (23505).
@@ -324,14 +325,14 @@ describe.each(ROLES)('criterio 4: CHECK e índices únicos de pagos, como %s', (
   });
 
   describe('f) un pago abierto por matrícula', () => {
-    it('criterio 4 f: dos pagos pendientes de la misma matrícula fallan con 23505 (pagos_un_abierto_por_matricula)', async () => {
+    it('criterio 4 f: dos pagos pendientes de la misma matrícula fallan con 23505 (pagos_un_abierto_por_cobro)', async () => {
       const c = await clienteNuevo();
       await insertar(c, fila(c));
 
-      await rechazado(c, fila(c), '23505', 'pagos_un_abierto_por_matricula');
+      await rechazado(c, fila(c), '23505', 'pagos_un_abierto_por_cobro');
     });
 
-    it('criterio 4 f: un pago pendiente después de uno confirmado de la misma matrícula falla con 23505 (pagos_un_abierto_por_matricula)', async () => {
+    it('criterio 4 f: un pago pendiente después de uno confirmado de la misma matrícula falla con 23505 (pagos_un_abierto_por_cobro)', async () => {
       const c = await clienteNuevo();
       await crearPagoConfirmadoConMovimiento(c.academiaId, {
         cajaId,
@@ -341,7 +342,7 @@ describe.each(ROLES)('criterio 4: CHECK e índices únicos de pagos, como %s', (
         numeroTicket: 100 + Math.floor(Math.random() * 1000),
       });
 
-      await rechazado(c, fila(c), '23505', 'pagos_un_abierto_por_matricula');
+      await rechazado(c, fila(c), '23505', 'pagos_un_abierto_por_cobro');
     });
 
     it('criterio 4 f: un pago rechazado no cuenta: se aceptan un pendiente después de uno rechazado y otro rechazado más', async () => {

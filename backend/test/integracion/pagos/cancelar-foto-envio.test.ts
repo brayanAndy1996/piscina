@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): el pago es del cobro de la matrícula (`pagos.cobro_id`). No cambia lo que se comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   abrirCajaDeHoy,
@@ -101,7 +102,7 @@ describe('la cancelación, la foto y el envío con una solicitud confirmada (cri
         academiaId: e.A.id,
         retener: async (retenedor: Retenedor) => {
           await retenedor.consultar(
-            'SELECT id FROM pagos WHERE academia_id = $1::uuid AND matricula_id = $2::uuid FOR UPDATE',
+            'SELECT id FROM pagos WHERE academia_id = $1::uuid AND cobro_id = (SELECT cobro_id FROM matriculas WHERE id = $2::uuid) FOR UPDATE',
             [e.A.id, cliente.matriculaId],
           );
         },

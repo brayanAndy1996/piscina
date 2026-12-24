@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): lo que se escribe a mano (precio y ajuste) es del cobro.
 // Actualizada por la 039a (spec 039-cobro, criterios 4 y 6; D-43, aprobada por Bryan el 23/12/2026): el monto ajustado es un entero (antes 99.5) y la prueba del cambio de precio del plan guarda un precio distinto del monto.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -80,7 +81,9 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
   const fijarMatricula = (c: SolicitudSembrada, cambios: string) =>
     ejecutarComo(
       'propietario',
-      `UPDATE matriculas SET ${cambios} WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      // 039b: el precio, los montos y el ajuste son del cobro.
+      `UPDATE cobros SET ${cambios}
+        WHERE academia_id = $1::uuid AND id = (SELECT cobro_id FROM matriculas WHERE academia_id = $1::uuid AND id = $2::uuid)`,
       [e.A.id, c.matriculaId],
       {
         academiaId: e.A.id,

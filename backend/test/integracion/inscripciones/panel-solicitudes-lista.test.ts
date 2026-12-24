@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): la solicitud y el ajuste son del cobro: se escriben en `cobros`. No cambia lo que se comprueba.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43, aprobada por Bryan el 23/12/2026): el monto ajustado es un entero: el caso de 99.5 pasa a 100.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 007 (spec 007-pagos, criterio 29 y «Pruebas protegidas anteriores que amplía la 007a»): `CLAVES_DEL_ELEMENTO` suma `ajuste` y `pago`
@@ -106,7 +107,7 @@ describe('lista de solicitudes del panel (criterio 38)', () => {
     // Una solicitud PENDIENTE_PAGO cuya matrícula ya está CANCELADA se ve CANCELADA.
     await ejecutarComo(
       'propietario',
-      "UPDATE matriculas SET estado = 'CANCELADA', reserva_vence_en = NULL WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
+      "UPDATE matriculas SET estado = 'CANCELADA', reserva_vence_en = NULL WHERE academia_id = $1::uuid AND cobro_id IN (SELECT id FROM cobros WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid)",
       [e.A.id, mixta.solicitudId],
       { academiaId: e.A.id },
     );
@@ -357,7 +358,7 @@ describe('lista de solicitudes del panel (criterio 38)', () => {
     it('criterio 38: el monto es el ajustado si lo hay, y si no el calculado, siempre con dos decimales', async () => {
       await ejecutarComo(
         'propietario',
-        "UPDATE matriculas m SET monto_ajustado = 99, motivo_ajuste = 'Descuento de la academia', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = m.academia_id AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
+        "UPDATE cobros m SET monto_ajustado = 99, motivo_ajuste = 'Descuento de la academia', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = m.academia_id AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
         [e.A.id, activaVieja.solicitudId],
         { academiaId: e.A.id },
       );
@@ -370,7 +371,7 @@ describe('lista de solicitudes del panel (criterio 38)', () => {
     it('criterio 38 y 29 (DT-17): un ajuste escrito como dueño (100) se muestra como el total a cobrar, con dos decimales: 100.00', async () => {
       await ejecutarComo(
         'propietario',
-        "UPDATE matriculas m SET monto_ajustado = 100, motivo_ajuste = 'Descuento de la academia', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = m.academia_id AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
+        "UPDATE cobros m SET monto_ajustado = 100, motivo_ajuste = 'Descuento de la academia', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = m.academia_id AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
         [e.A.id, activaVieja.solicitudId],
         { academiaId: e.A.id },
       );

@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 16): la solicitud es del cobro y la regla la guarda `cobros_completos` en lugar del CHECK; los mismos casos siguen fallando con 23514.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba, type AcademiaDePrueba } from '../../utilidades/academias';
@@ -14,16 +15,15 @@ import {
 } from '../../utilidades/inscripciones';
 import { crearClaseDePrueba, crearEntrenadorDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
 
-// Criterio 1 (crítico, RN-28, DT-2, DT-11): la migración `<marca>_renovaciones` agrega a `matriculas` el `CHECK matriculas_renovacion_sin_vencimiento`: si `solicitud_id` es nula, `reserva_vence_en` es nula (una renovación nunca tiene una
-// reserva temporal). Sin tablas ni privilegios nuevos. Se prueba como app y como dueño: una matrícula sin solicitud con `reserva_vence_en` responde 23514 con ese nombre de restricción, al insertar y al actualizar; una matrícula sin solicitud y sin
-// vencimiento (un pago en verificación o una renovación vigente) y una con solicitud y vencimiento (la reserva de 24 horas de la 005) se aceptan.
-// Lectura estricta elegida: la restricción tiene exactamente ese nombre y es de tipo `CHECK` ya validada (se creó con la tabla vacía de renovaciones, «se valida al crearla» del plan).
+// Criterio 1 de la 010a (crítico, RN-28, DT-2, DT-11): una matrícula sin solicitud nunca tiene una reserva temporal (`reserva_vence_en`): una renovación no la tiene. Se prueba como app y como dueño, al insertar y al actualizar;
+// una matrícula sin solicitud y sin vencimiento (un pago en verificación o una renovación vigente) y una con solicitud y vencimiento (la reserva de 24 horas de la 005) se aceptan.
+// Desde la 039b (criterios 15 y 16) la solicitud es del cobro: la regla pasa del `CHECK matriculas_renovacion_sin_vencimiento` al disparador diferido `cobros_completos` (plan, sección 2), que responde 23514 al confirmar la transacción.
 
 const ROLES: readonly RolPruebas[] = ['propietario', 'app'];
 const VENCIMIENTO = '2026-11-12T15:00:00.000Z';
-const CHECK = 'matriculas_renovacion_sin_vencimiento';
+const DISPARADOR = 'cobros_completos';
 
-describe('el CHECK de la renovación sin vencimiento (criterio 1)', () => {
+describe('la renovación sin vencimiento (criterio 1)', () => {
   let A: AcademiaDePrueba;
   let planId: string;
   let claseId: string;
@@ -43,30 +43,31 @@ describe('el CHECK de la renovación sin vencimiento (criterio 1)', () => {
     return { ...(await filaValida('matriculas', { alumnoId, planId, claseId })), solicitud_id: null, ...cambios };
   }
 
-  it('criterio 1: la restricción existe en matriculas como CHECK ya validado', async () => {
+  it('criterio 1: la regla la guarda un disparador de restricción diferido en cobros y en matriculas, y el CHECK anterior ya no existe', async () => {
     const { rows } = await ejecutarComo(
       'propietario',
-      `SELECT c.contype::text AS tipo, c.convalidated AS validada, pg_get_constraintdef(c.oid) AS definicion
-         FROM pg_catalog.pg_constraint c
-        WHERE c.conrelid = 'public.matriculas'::regclass AND c.conname = $1`,
-      [CHECK],
+      `SELECT c.relname AS tabla, t.tgdeferrable AS diferible, t.tginitdeferred AS diferido, t.tgconstraint <> 0 AS de_restriccion
+         FROM pg_catalog.pg_trigger t JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
+        WHERE t.tgname = $1 AND NOT t.tgisinternal ORDER BY c.relname`,
+      [DISPARADOR],
+    );
+    const viejo = await ejecutarComo(
+      'propietario',
+      `SELECT conname FROM pg_catalog.pg_constraint WHERE conname = 'matriculas_renovacion_sin_vencimiento'`,
     );
 
-    expect(rows, 'falta la restricción matriculas_renovacion_sin_vencimiento (010a)').toHaveLength(1);
-    expect(rows[0]).toMatchObject({ tipo: 'c', validada: true });
-    const definicion = String((rows[0] as { definicion: string }).definicion);
-    expect(definicion).toMatch(/solicitud_id/);
-    expect(definicion).toMatch(/reserva_vence_en/);
+    expect(rows).toEqual([
+      { tabla: 'cobros', diferible: true, diferido: true, de_restriccion: true },
+      { tabla: 'matriculas', diferible: true, diferido: true, de_restriccion: true },
+    ]);
+    expect(viejo.rows).toEqual([]);
   });
 
   describe.each(ROLES)('como %s', (rol) => {
-    it('criterio 1: INSERT de una matrícula RESERVADA sin solicitud y con reserva_vence_en falla con 23514 y ese nombre', async () => {
+    it('criterio 1: INSERT de una matrícula RESERVADA sin solicitud y con reserva_vence_en falla con 23514', async () => {
       const fila = await matricula({ estado: 'RESERVADA', reserva_vence_en: VENCIMIENTO });
 
-      await expect(insertarFila(rol, 'matriculas', A.id, fila)).rejects.toMatchObject({
-        code: '23514',
-        constraint: CHECK,
-      });
+      await expect(insertarFila(rol, 'matriculas', A.id, fila)).rejects.toMatchObject({ code: '23514' });
       expect(await leerMatriculas(A.id)).toEqual([]);
     });
 
@@ -74,10 +75,7 @@ describe('el CHECK de la renovación sin vencimiento (criterio 1)', () => {
       for (const vence of ['2026-11-11T15:00:00.001Z', '2026-11-30T23:59:59.999Z', '2026-11-12T15:00:00.000Z']) {
         const fila = await matricula({ estado: 'RESERVADA', reserva_vence_en: vence });
 
-        await expect(insertarFila(rol, 'matriculas', A.id, fila), vence).rejects.toMatchObject({
-          code: '23514',
-          constraint: CHECK,
-        });
+        await expect(insertarFila(rol, 'matriculas', A.id, fila), vence).rejects.toMatchObject({ code: '23514' });
       }
     });
 
@@ -114,12 +112,12 @@ describe('el CHECK de la renovación sin vencimiento (criterio 1)', () => {
 
       await expect(
         actualizarFilas(rol, 'matriculas', A.id, { id: fila['id'] }, { reserva_vence_en: VENCIMIENTO }),
-      ).rejects.toMatchObject({ code: '23514', constraint: CHECK });
+      ).rejects.toMatchObject({ code: '23514' });
       expect((await leerMatriculas(A.id))[0]?.reserva_vence_en).toBeNull();
     });
   });
 
-  it('criterio 1: UPDATE que le quita la solicitud a una matrícula con vencimiento falla con 23514 (como dueño: la app no tiene privilegio sobre solicitud_id)', async () => {
+  it('criterio 1: UPDATE que le quita la solicitud al cobro de una matrícula con vencimiento falla con 23514 (como dueño: la app no tiene privilegio sobre solicitud_id)', async () => {
     const cliente = await sembrarSolicitud(A.id, {
       planId,
       claseIds: [claseId],
@@ -129,11 +127,12 @@ describe('el CHECK de la renovación sin vencimiento (criterio 1)', () => {
     await expect(
       ejecutarComo(
         'propietario',
-        'UPDATE matriculas SET solicitud_id = NULL WHERE academia_id = $1::uuid AND id = $2::uuid',
+        `UPDATE cobros SET solicitud_id = NULL
+          WHERE academia_id = $1::uuid AND id = (SELECT cobro_id FROM matriculas WHERE academia_id = $1::uuid AND id = $2::uuid)`,
         [A.id, cliente.matriculaId],
         { academiaId: A.id },
       ),
-    ).rejects.toMatchObject({ code: '23514', constraint: CHECK });
+    ).rejects.toMatchObject({ code: '23514' });
     expect((await leerMatriculas(A.id))[0]?.solicitud_id).toBe(cliente.solicitudId);
   });
 

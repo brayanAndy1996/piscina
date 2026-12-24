@@ -1,4 +1,5 @@
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): se suma la tabla `cupos_por_hora`. No se quitó ni se cambió nada más.
+// Actualizada por la 039b (spec 039-cobro, criterio 15, aprobada por Bryan): suma `cobros`. No se quitó ni se cambió nada más.
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   borrarBases,
@@ -51,6 +52,8 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'clases',
   'clases_particulares',
   'clases_recuperables',
+  // Historia 039b, criterio 15.
+  'cobros',
   'configuraciones',
   'consentimientos',
   'cupos_por_hora',

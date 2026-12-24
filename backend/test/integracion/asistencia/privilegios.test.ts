@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17): `matriculas` pierde el `UPDATE` del ajuste (es del cobro); el dinero se intenta sobre `cobros` y la matrícula no cambia de cobro.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43, aprobada por Bryan el 23/12/2026): la lista de columnas de `matriculas` con UPDATE pierde las del descuento y suma `ajustado_por` y `ajustado_en`.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterio 2 y A1-bis, aprobado por Bryan el 30/11/2026): la lista exacta de columnas de `matriculas` con UPDATE suma `descuento_id`, `descuento_tipo` y `descuento_valor`, y el título de la prueba las nombra. No se quitó ni se cambió nada más.
 import request from 'supertest';
@@ -62,7 +63,7 @@ describe('criterio 1: privilegios exactos de aquagestion_app sobre asistencias',
     expect(filas.filter((fila) => fila.referencia)).toEqual([]);
   });
 
-  it('criterio 1: en matriculas, la app puede cambiar exactamente actualizado_en, ajustado_en, ajustado_por, clases_usadas, estado, monto_ajustado, motivo_ajuste y reserva_vence_en', async () => {
+  it('criterio 1: en matriculas, la app puede cambiar exactamente actualizado_en, clases_usadas, estado y reserva_vence_en', async () => {
     const { rows } = await ejecutarComo(
       'propietario',
       `SELECT a.attname AS columna, pg_catalog.has_column_privilege($1::name, c.oid, a.attnum, 'UPDATE') AS puede
@@ -74,16 +75,7 @@ describe('criterio 1: privilegios exactos de aquagestion_app sobre asistencias',
 
     expect(
       (rows as { columna: string; puede: boolean }[]).filter((fila) => fila.puede).map((fila) => fila.columna),
-    ).toEqual([
-      'actualizado_en',
-      'ajustado_en',
-      'ajustado_por',
-      'clases_usadas',
-      'estado',
-      'monto_ajustado',
-      'motivo_ajuste',
-      'reserva_vence_en',
-    ]);
+    ).toEqual(['actualizado_en', 'clases_usadas', 'estado', 'reserva_vence_en']);
   });
 });
 
@@ -156,8 +148,17 @@ describe('criterio 1: lo que el rol de la app puede y no puede escribir', () => 
 
   it('criterio 1: sigue sin poder cambiar el precio, los montos, las clases totales, el año, el mes, el alumno, el plan ni la academia_id de una matrícula (42501)', async () => {
     const intentos: [string, string, unknown[]][] = [
-      ['precio_plan', 'UPDATE matriculas SET precio_plan = 1 WHERE id = $1::uuid', [cliente.matriculaId]],
-      ['monto_calculado', 'UPDATE matriculas SET monto_calculado = 1 WHERE id = $1::uuid', [cliente.matriculaId]],
+      [
+        'precio_plan del cobro',
+        'UPDATE cobros SET precio_plan = 1 WHERE id = (SELECT cobro_id FROM matriculas WHERE id = $1::uuid)',
+        [cliente.matriculaId],
+      ],
+      [
+        'monto_calculado del cobro',
+        'UPDATE cobros SET monto_calculado = 1 WHERE id = (SELECT cobro_id FROM matriculas WHERE id = $1::uuid)',
+        [cliente.matriculaId],
+      ],
+      ['cobro_id', 'UPDATE matriculas SET cobro_id = gen_random_uuid() WHERE id = $1::uuid', [cliente.matriculaId]],
       ['clases_totales', 'UPDATE matriculas SET clases_totales = 1 WHERE id = $1::uuid', [cliente.matriculaId]],
       ['anio', 'UPDATE matriculas SET anio = 2027 WHERE id = $1::uuid', [cliente.matriculaId]],
       ['mes', 'UPDATE matriculas SET mes = 12 WHERE id = $1::uuid', [cliente.matriculaId]],

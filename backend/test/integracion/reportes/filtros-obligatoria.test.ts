@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): el plan de un pago se lee por su cobro. No cambia lo que se comprueba.
 // Actualizada por la 039a (spec 039-cobro, criterio 13): sin el filtro `codigo`, R1 trae `ajustes`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -33,7 +34,7 @@ describe('los filtros de R1, los egresos y los ajustes (criterios 16, 18, 19, 20
     const filas = await ejecutarComo(
       'propietario',
       `SELECT mt.plan_id::text AS plan_id
-         FROM pagos p JOIN matriculas mt ON mt.academia_id = p.academia_id AND mt.id = p.matricula_id
+         FROM pagos p JOIN matriculas mt ON mt.academia_id = p.academia_id AND mt.cobro_id = p.cobro_id
         WHERE p.academia_id = $1::uuid AND p.metodo = 'YAPE' AND p.monto = 40.00`,
       [e.A.id],
       { academiaId: e.A.id },
