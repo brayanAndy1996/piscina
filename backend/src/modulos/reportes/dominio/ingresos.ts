@@ -9,8 +9,7 @@ import {
 } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../../comun/dinero';
 import { Decimal } from '../../../infraestructura/prisma';
-import type { FilaDeEgresoAgregado, FilaDeIngresoAgregado, FilaDeIngresoConCodigo } from '../../caja';
-import { datosDelTotalDeLaFila, montoDescontado, totalSinDescuento } from '../../pagos';
+import type { FilaDeEgresoAgregado, FilaDeIngresoAgregado } from '../../caja';
 import {
   acumularMonto,
   type MontosAcumulados,
@@ -22,7 +21,7 @@ import { diasDelRango, mesesDelRango, semanasDelRango } from './periodos';
 
 /**
  * El armado de R1 «Ingresos y finanzas» (spec 033, criterios 17 a 20): a partir de las filas agregadas que lee la caja, los totales por día, semana y mes, el desglose por
- * concepto, los descuentos otorgados, los egresos y el neto. Funciones puras, todo con `Decimal`. Los días, las semanas y los meses salen de las mismas sumas por día, así
+ * concepto, los egresos y el neto (los ajustes de monto, en `ajustes.ts`). Funciones puras, todo con `Decimal`. Los días, las semanas y los meses salen de las mismas sumas por día, así
  * que la suma de cada serie es siempre el total.
  */
 
@@ -75,42 +74,19 @@ export function armarIngresos(
   };
 }
 
-/**
- * Los descuentos otorgados de los ingresos que entraron con código (criterio 19): `totalSinDescuento` y `montoDescontado` de la 015 (`totalSinDescuento` y `montoDescontado`
- * con lo guardado en la matrícula, un ajuste del administrador cuenta como base, D-03) y `totalCobrado`, la suma de los montos de los ingresos.
- */
-export function armarDescuentos(filas: readonly FilaDeIngresoConCodigo[]): RespuestaIngresos['descuentos'] {
-  let sinDescuento = new Decimal(0);
-  let descontado = new Decimal(0);
-  let cobrado = new Decimal(0);
-  for (const fila of filas) {
-    const datos = datosDelTotalDeLaFila(fila);
-    sinDescuento = sinDescuento.plus(totalSinDescuento(datos));
-    descontado = descontado.plus(montoDescontado(datos));
-    cobrado = cobrado.plus(fila.monto);
-  }
-  return {
-    cantidad: filas.length,
-    totalSinDescuento: aTextoMonto(sinDescuento),
-    montoDescontado: aTextoMonto(descontado),
-    totalCobrado: aTextoMonto(cobrado),
-  };
-}
-
 /** Los filtros que deciden si los egresos aplican (criterio 20). */
 export interface FiltrosQueDecidenLosEgresos {
   readonly planId?: string | undefined;
-  readonly codigo?: string | undefined;
   readonly metodo?: MetodoPago | undefined;
   readonly concepto?: ConceptoMovimiento | undefined;
 }
 
 /**
- * `true` si los egresos aplican con estos filtros: un egreso no tiene plan ni código, siempre es en efectivo y solo tiene tres conceptos (el `AJUSTE` cuenta como egreso e
- * ingreso). Con `planId`, `codigo`, un método que no es efectivo o un concepto que solo es de ingreso, `egresos` y `neto` son `null`.
+ * `true` si los egresos aplican con estos filtros: un egreso no tiene plan, siempre es en efectivo y solo tiene tres conceptos (el `AJUSTE` cuenta como egreso e
+ * ingreso). Con `planId`, un método que no es efectivo o un concepto que solo es de ingreso, `egresos` y `neto` son `null`.
  */
 export function losEgresosAplican(filtros: FiltrosQueDecidenLosEgresos): boolean {
-  if (filtros.planId !== undefined || filtros.codigo !== undefined) return false;
+  if (filtros.planId !== undefined) return false;
   if (filtros.metodo !== undefined && filtros.metodo !== 'EFECTIVO') return false;
   if (
     filtros.concepto !== undefined &&

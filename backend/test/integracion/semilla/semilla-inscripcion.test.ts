@@ -21,13 +21,13 @@ import {
   rutaPublica,
 } from '../../utilidades/inscripciones';
 import { Decimal } from '../../../src/infraestructura/prisma';
-import { montoProporcional } from '../../../src/modulos/matriculas/dominio/cobro';
+import { totalDelCobro } from '../../../src/modulos/matriculas/dominio/cobro';
 
 // Spec 005, criterio 47 (base, a, b y d; ataque ronda 1 y respuesta R1). Prueba no protegida. Cubre:
 //  - a) con `RELOJ` fijo en el día 1 del mes en curso a las 00:00 de Lima, se puede completar una inscripción con cada plan de ejemplo
 //    de `delfines` (cotización y envío con una selección de las clases sembradas responden 200 y 201);
 //  - b) cada matrícula sembrada tiene `veces_por_semana` clases del nivel del alumno, una por día, en los días y franjas del plan, con
-//    `clases_totales` sin pasar de `clases_por_mes_plan` y `monto_calculado` igual a `montoProporcional(...)`;
+//    `clases_totales` igual a las clases del plan y `monto_calculado` igual a `totalDelCobro(...)` (039, criterios 1 y 2: precio fijo);
 //  - d) las matrículas sembradas son del mes en curso y ninguna reserva sembrada pasa del fin de su mes;
 //  - base) ejecutar la semilla dos veces no duplica alumnos, solicitudes ni matrículas ni reactiva una clase desactivada, `tiburones`
 //    queda sin solicitudes y ningún token se guarda en claro ni se imprime.
@@ -137,7 +137,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
     async () => {
       const { rows: matriculas } = await ejecutarComo(
         'propietario',
-        `SELECT m.id::text AS id, m.clases_totales::int AS clases_totales, m.clases_por_mes_plan::int AS clases_por_mes_plan,
+        `SELECT m.id::text AS id, m.clases_totales::int AS clases_totales, p.clases_por_mes::int AS clases_por_mes,
                 m.precio_plan::text AS precio_plan, m.monto_calculado::text AS monto_calculado, a.nivel::text AS nivel_alumno,
                 p.veces_por_semana::int AS veces_por_semana, p.dias_permitidos::int[] AS dias_permitidos,
                 ARRAY(SELECT to_char(f, 'HH24:MI') FROM unnest(p.franjas_permitidas) AS f) AS franjas_permitidas,
@@ -158,7 +158,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
       for (const fila of matriculas as {
         id: string;
         clases_totales: number;
-        clases_por_mes_plan: number;
+        clases_por_mes: number;
         precio_plan: string;
         monto_calculado: string;
         nivel_alumno: string;
@@ -185,9 +185,9 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
           clases.every((clase) => fila.franjas_permitidas.includes(clase.hora)),
           'en las franjas del plan',
         ).toBe(true);
-        expect(fila.clases_totales).toBeLessThanOrEqual(fila.clases_por_mes_plan);
+        expect(fila.clases_totales).toBe(fila.clases_por_mes);
         expect(fila.monto_calculado).toBe(
-          montoProporcional(new Decimal(fila.precio_plan), fila.clases_por_mes_plan, fila.clases_totales).toFixed(2),
+          totalDelCobro({ precioPlan: new Decimal(fila.precio_plan), meses: 1 }).toFixed(2),
         );
       }
     },
