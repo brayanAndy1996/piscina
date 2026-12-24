@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): sin `esProporcional`; lo demás del criterio 50 no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { crearPlanDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
@@ -28,7 +29,7 @@ import {
 // `inscripcion.montoMostrado` con "100000.01", "100001" y "1000000". Con un plan de precio 99999.01 y otro de 99999.99, y una selección sin
 // proporcional, la cotización responde 200 con monto "100000.00", y un envío con ese `montoMostrado` responde 201 y guarda
 // `monto_calculado` 100000.00 en la matrícula (y en la auditoría del criterio 26); con un `montoMostrado` distinto del calculado sigue
-// respondiendo 409 MONTO_CAMBIO. (La propiedad sobre todo precio válido, en la prueba unitaria `monto-cotizado-protegido.test.ts`.)
+// respondiendo 409 MONTO_CAMBIO. (La propiedad sobre todo precio válido, en la prueba unitaria `matriculas/dominio/cobro-039-protegido.test.ts`.)
 
 describe('el monto cotizado siempre se puede enviar (criterio 50)', () => {
   let ctx: AppInscripciones;
@@ -85,7 +86,6 @@ describe('el monto cotizado siempre se puede enviar (criterio 50)', () => {
         clasesPorMes: 12,
         precioPlan: precio,
         monto: '100000.00',
-        esProporcional: false,
       });
     },
   );
@@ -99,9 +99,9 @@ describe('el monto cotizado siempre se puede enviar (criterio 50)', () => {
       const respuesta = await enviar(await cuerpoDe(plan()));
 
       expect(respuesta.status, respuesta.texto).toBe(201);
-      expect(solicitudDe(respuesta).cotizacion).toMatchObject({ monto: '100000.00', esProporcional: false });
+      expect(solicitudDe(respuesta).cotizacion).toMatchObject({ monto: '100000.00' });
       const [matricula] = await leerMatriculas(e.A.id);
-      expect(matricula).toMatchObject({ monto_calculado: '100000.00', clases_totales: 12, es_proporcional: false });
+      expect(matricula).toMatchObject({ monto_calculado: '100000.00', clases_totales: 12 });
       const [auditoria] = await leerAuditoriaDeAcademia(e.A.id, ACCION_SOLICITUD_CREADA);
       expect((auditoria?.datos_despues as Objeto)['montoCalculado']).toBe('100000.00');
     },

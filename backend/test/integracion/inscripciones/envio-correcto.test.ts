@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo: la matrícula nace con las clases del plan y el precio entero, y la auditoría y la cotización pierden `esProporcional`.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23, 24 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` ordenado (antes `claseIds`) y los cupos del formulario se leen en `horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -39,14 +40,14 @@ import {
 
 // Criterio 16 (crítico, HU-01, HU-02, RN-01, RN-27, RN-28, D-05): el envío correcto crea, en una sola transacción, el alumno CLIENTE (con
 // su nivel), su ficha médica, el apoderado si es menor, los consentimientos, la solicitud PENDIENTE_PAGO y la matrícula RESERVADA del mes
-// en curso con sus clases: `fecha_inicio` hoy, `fecha_fin` el último día del mes, `clases_totales`, `clases_usadas` 0,
-// `es_proporcional`, `precio_plan` y `clases_por_mes_plan` copiados del plan, `monto_calculado` del criterio 9 y `reserva_vence_en`
+// en curso con sus clases: `fecha_inicio` hoy, `fecha_fin` el último día del mes, `clases_totales` (las del plan), `clases_usadas` 0,
+// `precio_plan` copiado del plan, `monto_calculado` (el precio hacia arriba al sol) y `reserva_vence_en`
 // ahora + 24 horas. Responde 201 con { solicitud: { codigo, token, enlace, estado, reservaVenceEn, cotizacion } }; la ocupación de cada
 // clase sube en 1; no se crea usuario, carnet ni pago.
 // Criterio 24 (formato): el código es `AQ-` y 6 caracteres de Crockford en mayúsculas; el token son 32 bytes en base64url (43
 // caracteres); en la base solo se guarda su SHA-256 y el token en claro aparece solo en la respuesta 201 y en el correo.
 // Criterio 26 (crítico, RN-22, RNF-06, Ley 29733): la auditoría SOLICITUD_INSCRIPCION_CREADA (actor PUBLICO, sin id, con IP) lleva solo
-// codigo, planId, horario, mes, clasesTotales, montoCalculado, esProporcional, menorDeEdad y reservaVenceEn; nunca datos personales,
+// codigo, planId, horario, mes, clasesTotales, montoCalculado, menorDeEdad y reservaVenceEn; nunca datos personales,
 // médicos, del apoderado, token ni foto; los rechazos no se auditan.
 
 describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24 y 26)', () => {
@@ -94,11 +95,11 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       expect(new Date(solicitud.reservaVenceEn).toISOString()).toBe(vence(AHORA_005).toISOString());
     });
 
-    it('criterio 16: la cotización de la respuesta es la del cálculo: mes, fechas, clases restantes y totales, precio, monto y proporcional', async () => {
+    it('criterio 16: la cotización de la respuesta es la del cálculo: mes, fechas, clases restantes y totales, precio y monto', async () => {
       const respuesta = await enviar(await cuerpoInscripcion(e));
 
       const esperada = cotizacionEsperada(e.plan, [e.lunes, e.miercoles, e.viernes], AHORA_005);
-      expect(esperada).toMatchObject({ clasesRestantes: 9, clasesTotales: 9, monto: '90.00', esProporcional: true });
+      expect(esperada).toMatchObject({ clasesRestantes: 9, clasesTotales: 12, monto: '120.00' });
       expect(solicitudDe(respuesta).cotizacion).toEqual(esperada);
     });
 
@@ -215,12 +216,10 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
         mes: 11,
         fecha_inicio: '2026-11-11',
         fecha_fin: '2026-11-30',
-        clases_totales: 9,
+        clases_totales: 12,
         clases_usadas: 0,
-        es_proporcional: true,
         precio_plan: '120.00',
-        clases_por_mes_plan: 12,
-        monto_calculado: '90.00',
+        monto_calculado: '120.00',
         monto_ajustado: null,
         motivo_ajuste: null,
         estado: 'RESERVADA',
@@ -290,7 +289,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
   });
 
   describe('criterio 16 y 9: el monto guardado', () => {
-    it('criterio 16: el mes completo (1 de noviembre, quedan 13 clases de un plan de 12) guarda 12 clases, no es proporcional y cobra el precio entero', async () => {
+    it('criterio 16: el mes completo (1 de noviembre, quedan 13 clases de un plan de 12) guarda 12 clases y cobra el precio entero', async () => {
       const ahora = new Date('2026-11-01T15:00:00.000Z'); // domingo 1, 10:00 en Lima
       ctx.reloj.fijar(ahora);
 
@@ -300,13 +299,11 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       expect((await leerMatriculas(e.A.id))[0]).toMatchObject({
         fecha_inicio: '2026-11-01',
         clases_totales: 12,
-        es_proporcional: false,
         monto_calculado: '120.00',
       });
       expect(solicitudDe(respuesta).cotizacion).toMatchObject({
         clasesRestantes: 13,
         clasesTotales: 12,
-        esProporcional: false,
       });
     });
 
@@ -329,12 +326,13 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       expect((await leerMatriculas(e.A.id))[0]).toMatchObject({ precio_plan: '120.50', monto_calculado: '121.00' });
     });
 
-    it('criterio 16: el monto proporcional se redondea hacia arriba una sola vez (S/ 120 de 12 clases con 10 → S/ 100; con 9 → S/ 90; con 8 → S/ 80)', async () => {
-      const casos: [string, number, string][] = [
-        ['2026-11-11T15:00:00.000Z', 9, '90.00'],
-        ['2026-11-13T12:00:00.000Z', 8, '80.00'], // viernes 13, 07:00: el viernes 13 a las 18:00 todavía cuenta
+    it('criterio 16 (039, criterios 1 y 2): se paga el precio entero y se reciben todas las clases del plan, sea el día que sea', async () => {
+      const casos: [string, number][] = [
+        ['2026-11-11T15:00:00.000Z', 9], // miércoles 11, 10:00: quedan 9
+        ['2026-11-13T12:00:00.000Z', 8], // viernes 13, 07:00: el viernes 13 a las 18:00 todavía cuenta
+        ['2026-11-30T15:00:00.000Z', 1], // lunes 30, 10:00: queda una sola
       ];
-      for (const [instante, totales, monto] of casos) {
+      for (const [instante, restantes] of casos) {
         const ahora = new Date(instante);
         ctx.reloj.fijar(ahora);
         e = await crearEscenarioInscripcion();
@@ -343,8 +341,12 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
 
         expect(respuesta.status, respuesta.texto).toBe(201);
         expect((await leerMatriculas(e.A.id))[0], instante).toMatchObject({
-          clases_totales: totales,
-          monto_calculado: monto,
+          clases_totales: 12,
+          monto_calculado: '120.00',
+        });
+        expect(solicitudDe(respuesta).cotizacion, instante).toMatchObject({
+          clasesRestantes: restantes,
+          monto: '120.00',
         });
       }
     });
@@ -387,7 +389,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       expect(respuesta.status).toBe(201);
     });
 
-    it('criterio 26: datosDespues lleva exactamente codigo, planId, horario, mes, clasesTotales, montoCalculado, esProporcional, menorDeEdad y reservaVenceEn', async () => {
+    it('criterio 26: datosDespues lleva exactamente codigo, planId, horario, mes, clasesTotales, montoCalculado, menorDeEdad y reservaVenceEn', async () => {
       const respuesta = await enviar(await cuerpoInscripcion(e));
 
       const [fila] = await leerAuditoriaDeAcademia(e.A.id, ACCION_SOLICITUD_CREADA);
@@ -395,7 +397,6 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       expect(Object.keys(datos).sort()).toEqual([
         'clasesTotales',
         'codigo',
-        'esProporcional',
         'horario',
         'menorDeEdad',
         'mes',
@@ -407,9 +408,8 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
         codigo: solicitudDe(respuesta).codigo,
         planId: e.plan.id,
         mes: '2026-11',
-        clasesTotales: 9,
-        montoCalculado: '90.00',
-        esProporcional: true,
+        clasesTotales: 12,
+        montoCalculado: '120.00',
         menorDeEdad: false,
       });
       expect(datos['horario']).toEqual(horarioDeClases([e.lunes.id, e.miercoles.id, e.viernes.id]));
