@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio entero con todas las clases del plan, sin `es_proporcional` ni `clases_por_mes_plan`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): los datos del comprobante llevan `horario` (un `claseIds` es inválido).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, enLima, leerMovimientos } from '../../utilidades/caja';
@@ -135,9 +136,7 @@ describe('el registro de la renovación con comprobante (criterio 7)', () => {
           plan_id: esc.e.plan.id,
           clases_totales: 12,
           precio_plan: '120.00',
-          clases_por_mes_plan: 12,
           monto_calculado: '120.00',
-          es_proporcional: false,
         });
         expect(matricula.clases).toEqual(clasesDeNoviembre());
         const pago = (await leerPagos(esc.e.A.id)).find((p) => p.id === resultado.pago.id);
@@ -177,21 +176,20 @@ describe('el registro de la renovación con comprobante (criterio 7)', () => {
 
       const { respuesta } = await registrar(alumno.alumnoId, 'YAPE', cookies.secretaria, {
         seleccion: { mes: MES_NOVIEMBRE },
-        total: '20.00',
+        total: '120.00',
         fechaOperacion: '2026-11-26',
       });
 
       expect(renovacionDe(respuesta, 201).renovacion).toMatchObject({
         mes: MES_NOVIEMBRE,
         estado: 'EN_VERIFICACION',
-        total: '20.00',
+        total: '120.00',
       });
       expect(await estadoDelAlumno(esc.e.A.id, alumno.alumnoId)).toBe('ALUMNO_VENCIDO');
       expect(await matriculaDelMes(esc.e.A.id, alumno.alumnoId, NOVIEMBRE)).toMatchObject({
         estado: 'RESERVADA',
         reserva_vence_en: null,
-        es_proporcional: true,
-        clases_totales: 2,
+        clases_totales: 12,
       });
     });
 
@@ -433,7 +431,7 @@ describe('el registro de la renovación con comprobante (criterio 7)', () => {
     it('criterio 7: para M (renovación tardía de noviembre) la fecha no puede ser anterior al día 1 de noviembre: el 31/10 responde 409 y el 1/11 se acepta', async () => {
       const [antes, justo] = [await crearAlumnoVencido(ctx, esc), await crearAlumnoVencido(ctx, esc)];
       const cookies = en(ctx, esc, INSTANTES.jueves26);
-      const noviembre = { seleccion: { mes: MES_NOVIEMBRE }, total: '20.00' };
+      const noviembre = { seleccion: { mes: MES_NOVIEMBRE }, total: '120.00' };
 
       const tarde = await registrar(antes.alumnoId, 'YAPE', cookies.secretaria, {
         ...noviembre,
