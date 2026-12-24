@@ -42,12 +42,12 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
 
 ## 039c · Varios meses y meses futuros
 
-- [ ] T20 · test-writer · Se retiran las de aperturas, ventana y días de prioridad; las de meses siguientes pasan a meses elegibles, un
+- [x] T20 · test-writer · Se retiran las de aperturas, ventana y días de prioridad; las de meses siguientes pasan a meses elegibles, un
   commit por grupo (criterios 28, 39, 41)
-- [ ] T21 · test-writer · Protegidas nuevas en rojo: meses elegibles, racha, día 15, cupo por meses, prioridad (con la función de
+- [x] T21 · test-writer · Protegidas nuevas en rojo: meses elegibles, racha, día 15, cupo por meses, prioridad (con la función de
   referencia), día 1 y una sola lectura (criterios 28 a 35, 37)
-- [ ] T22 · test-writer · Protegidas nuevas en rojo: último cupo con rachas, envío, renovación, meses ya pagados (criterios 36, 38 a 41)
-- [ ] T23 · test-writer · Protegidas nuevas en rojo: horario, nivel, cierres, liberar, aislamiento y permisos (criterios 42 a 45, 47, 48)
+- [x] T22 · test-writer · Protegidas nuevas en rojo: último cupo con rachas, envío, renovación, meses ya pagados (criterios 36, 38 a 41)
+- [x] T23 · test-writer · Protegidas nuevas en rojo: horario, nivel, cierres, liberar, aislamiento y permisos (criterios 42 a 45, 47, 48)
 - [ ] T24 · tester · Confirma el rojo
 - [ ] T25 · backend · Contratos, migración 3, `mesesElegibles`, día 15 y aperturas fuera (criterios 28 a 30, 41)
 - [ ] T26 · backend · `leerLugares` por lista de meses, titulares de todo mes futuro, cupo mostrado (criterios 31 a 35, 37, 44)
