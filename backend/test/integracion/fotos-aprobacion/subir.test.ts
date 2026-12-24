@@ -178,17 +178,19 @@ describe('subir una foto con aprobación (criterio 39 de la 041b)', () => {
       vi.waitFor(() => expect(archivosDeMultimedia(ctx.raiz, A())).toEqual([]), { timeout: 3000, interval: 25 });
 
     it('si la clase del alumno cambia, se confirma igual como PENDIENTE (ya no depende de la clase)', async () => {
+      // Con el plan de una clase: el cambio a [c2] es válido.
+      const alumno = await crearAlumnoDe014(e.esc, { claseIds: [e.esc.c1.id], plan: e.esc.planUno });
       entremedio(async () => {
-        const cambio = await cambiarHorario(ctx, e.sesiones.secretaria, e.otro.matriculaId, [e.esc.c2.id], {
+        const cambio = await cambiarHorario(ctx, e.sesiones.secretaria, alumno.matriculaId, [e.esc.c2.id], {
           motivo: 'El alumno pidió otro horario',
         });
         expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
       });
 
-      const respuesta = await subir(e.sesiones.e1, { alumnoId: e.otro.alumnoId });
+      const respuesta = await subir(e.sesiones.e1, { alumnoId: alumno.alumnoId });
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
-      expect((await multimediaDe(A(), e.otro.alumnoId)).map((f) => f.estado)).toEqual(['PENDIENTE']);
+      expect((await multimediaDe(A(), alumno.alumnoId)).map((f) => f.estado)).toEqual(['PENDIENTE']);
     });
 
     it('si el alumno pasa a INACTIVO, el entrenador recibe 404, la fila queda DESCARTADA y sin archivos', async () => {
