@@ -1,4 +1,3 @@
-import { puede } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Alerta, Aviso, Cargando, CampoSelect, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
@@ -53,11 +52,7 @@ function ContenidoDeReportes() {
   // Ante un 401 o un 403 no queda ninguna cifra a la vista, ni siquiera la de una lectura anterior (034, criterio 39; 033, criterio 43).
   const sinAcceso = esSinAcceso(opciones.error, opcionesDeAsistencia.error, lectura.error, descarga.error);
   const deDinero = reportesDelGrupo(opciones.data?.reportes ?? [], 'DINERO');
-  // R13 pide su propio permiso (039, criterio 8): la API ya no lo ofrece a quien no lo tiene, y aquí tampoco se muestra.
-  const veExcepciones = puede(usuario.rol, 'EXCEPCIONES_ADMINISTRADOR');
-  const deAsistencia = reportesDelGrupo(opcionesDeAsistencia.data?.reportes ?? [], 'ASISTENCIA').filter(
-    (nombre) => nombre !== 'EXCEPCIONES' || veExcepciones,
-  );
+  const deAsistencia = reportesDelGrupo(opcionesDeAsistencia.data?.reportes ?? [], 'ASISTENCIA');
   const disponibles = [...deDinero, ...deAsistencia];
   const reporte = elegido !== null && disponibles.includes(elegido) ? elegido : disponibles[0];
 

@@ -609,6 +609,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
     expect(pedidos()).toEqual(['/api/reportes/opciones', '/api/reportes/opciones-asistencia']);
   });
 
+  // 039, criterio 8: la API no le ofrece R13, que pide `EXCEPCIONES_ADMINISTRADOR`.
   it('la secretaria ve en «Asistencia y operación» solo R4, R5 y R7, y sin el aviso de «tus cajas» en ellos', async () => {
     await abrir({ rol: 'SECRETARIA' });
     const selector = screen.getByLabelText('Reporte', { selector: 'select' });
@@ -626,17 +627,6 @@ describe('el selector en dos grupos (criterio 35)', () => {
     expect(screen.getByText('Ves solo tus cajas.')).toBeInTheDocument();
     await elegir('ASISTENCIA_GENERAL');
     expect(screen.queryByText('Ves solo tus cajas.')).not.toBeInTheDocument();
-  });
-
-  // 039, criterio 8: R13 pide `EXCEPCIONES_ADMINISTRADOR`, que la secretaria no tiene.
-  it('la secretaria no ve «Excepciones del administrador», ni aunque la respuesta lo ofreciera', async () => {
-    await abrir({
-      rol: 'SECRETARIA',
-      opcionesDeAsistencia: () => ({ estado: 200, cuerpo: OPCIONES_DE_ASISTENCIA }),
-    });
-    const selector = screen.getByLabelText('Reporte', { selector: 'select' });
-    expect(within(selector).queryByRole('option', { name: 'Excepciones del administrador' })).not.toBeInTheDocument();
-    expect(within(selector).getByRole('option', { name: 'Asistencia general' })).toBeInTheDocument();
   });
 
   it('si fallan las opciones de asistencia, los reportes de dinero se siguen mostrando', async () => {

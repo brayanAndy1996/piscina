@@ -236,7 +236,9 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
     ajustando && ajustarMontoSchema.shape.montoAjustado.safeParse(montoAjustado.trim()).success
       ? montoAjustado.trim()
       : null;
-  const total = montoDelAjuste !== null ? (normalizarMonto(montoDelAjuste) ?? montoDelAjuste) : calculado;
+  // Sin el precio calculado no hay total ni se puede cobrar, tampoco con el monto cambiado.
+  const total =
+    calculado !== null && montoDelAjuste !== null ? (normalizarMonto(montoDelAjuste) ?? montoDelAjuste) : calculado;
   const monto = montoEscrito ?? total ?? '';
   const pendiente = mutacion.isPending;
   const sinSalida = mutacion.isError && esRenovacionSinSalida(mutacion.error);
@@ -313,7 +315,8 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
     // El total que se ve pasa a ser el nuevo: el próximo envío lleva lo que la persona acaba de leer.
     const nuevo = totalDeLaRenovacion(error);
     if (nuevo) {
-      setCambioDeMonto({ firma, total: nuevo });
+      // Con el monto cambiado, ese total es el del ajuste y no el precio: no se guarda como precio calculado.
+      if (montoDelAjuste === null) setCambioDeMonto({ firma, total: nuevo });
       setMontoEscrito(null);
       if (metodo !== 'EFECTIVO') setErrores({ monto: mensajeDeRenovacion(error) });
     }
