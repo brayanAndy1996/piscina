@@ -5,9 +5,9 @@ import { sembrarPagoPendiente } from '../../utilidades/cobros';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   alumnoCon,
-  claseDe,
   DIC,
   type Escenario039c,
+  fijarCupo,
   formulario,
   horaDe,
   horasSinCupo,
@@ -163,7 +163,8 @@ describe.each(['UTC', 'Asia/Tokyo'])('039c, la prioridad en todos los meses con 
     });
 
     it('b) quien pagó enero a las 07:00 y febrero a las 08:00 tiene apartado, desde marzo, el 08:00 y no el 07:00', async () => {
-      const lunes08 = await claseDe(A(), 1, '08:00');
+      const lunes08 = esc.e.lunes08;
+      await fijarCupo(A(), '08:00', 20);
       const primero = await alumnoCon(esc, { pagados: [M, '2027-01'] });
       await alumnoCon(esc, { pagados: ['2027-02'], alumnoId: primero.alumnoId, clases: [lunes08], dni: primero.dni });
 
@@ -177,7 +178,8 @@ describe.each(['UTC', 'Asia/Tokyo'])('039c, la prioridad en todos los meses con 
     });
 
     it('b) la base de un mes es la última matrícula VIGENTE anterior a él: con marzo pagado a las 08:00, febrero mira enero', async () => {
-      const lunes08 = await claseDe(A(), 1, '08:00');
+      const lunes08 = esc.e.lunes08;
+      await fijarCupo(A(), '08:00', 20);
       const primero = await alumnoCon(esc, { pagados: [M, '2027-01'] });
       await alumnoCon(esc, { pagados: ['2027-03'], alumnoId: primero.alumnoId, clases: [lunes08], dni: primero.dni });
 
