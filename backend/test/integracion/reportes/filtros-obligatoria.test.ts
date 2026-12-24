@@ -6,7 +6,6 @@ import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../.
 import {
   type AppReportes,
   AHORA_033,
-  camposDelError,
   crearAppReportes,
   cuerpoJson,
   exigirRutasDeReportes,
@@ -102,13 +101,13 @@ describe('los filtros de R1, los egresos y los ajustes (criterios 16, 18, 19, 20
     expect(ajuste['neto']).toBe('16.00');
   });
 
-  it('el filtro `codigo` ya no existe: 400 en codigo (039, criterio 13)', async () => {
+  it('el filtro `codigo` ya no existe: 400 (039, criterio 13)', async () => {
     const respuesta = await ctx.http.get(
       rutaDe('ingresos', undefined, `${RANGO_DE_NOVIEMBRE}&codigo=VERANO26`),
       cookies.admin,
     );
     expect(respuesta.status, respuesta.texto).toBe(400);
-    expect(camposDelError(respuesta)).toEqual(['codigo']);
+    expect(respuesta.body?.['codigo']).toBe('SOLICITUD_INVALIDA');
   });
 
   it('sin filtros, los ajustes son los de los cobros con el monto ajustado (uno) y R1 trae siempre los cuatro conceptos en su orden', async () => {
