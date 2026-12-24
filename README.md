@@ -126,8 +126,8 @@ Trae:
 
 - **Formulario público** en `/a/{nombreCorto}/inscripcion`, sin sesión, para el celular y para la PC de recepción. Pasos:
   datos personales, ficha médica, apoderado (solo si la persona es menor de 18 años), plan y horario, y resumen con los
-  consentimientos. Desde la 037a, el apoderado va antes de la ficha, y la ficha médica es opcional (ver la 037a más abajo).
-  Solo se ofrecen las clases con cupo del nivel elegido, una por día. El monto es proporcional si entra a
+  consentimientos. Desde la 037a, el apoderado va antes de la ficha, y la ficha médica es opcional (ver la 037a más abajo). Desde la 038c, la primera pregunta es «¿A quién inscribes?» (ver la 038c).
+  Hasta la 038b se ofrecían solo las clases con cupo del nivel elegido, una por día; desde la 038b, las horas con cupo, y desde la 038c, todos los planes (ver esas historias). El monto es proporcional si entra a
   mitad de mes, con IGV incluido y redondeado hacia arriba al sol entero.
 - **Reserva del cupo:** al enviar, la solicitud reserva su lugar con un código (`AQ-` y seis caracteres) y un enlace de
   seguimiento. La reserva vence a las 24 horas o al fin del mes en Lima, lo que ocurra primero. Ninguna clase pasa de su
@@ -359,7 +359,7 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 
 **010d · Inscripción pública al mes siguiente** está unida a `main` (28/11/2026, PR #23). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas de ninguna severidad), la revisión (seis menores corregidos) y la suite completa (19 223 pasan, 0 fallan y 95 se saltan; el E2E, 6 de 6). Trae:
 
-- **El mes siguiente en el formulario público** (`/a/{nombreCorto}/inscripcion`, y **Nueva inscripción** de recepción): durante la ventana de renovación, el primer paso **¿Desde cuándo?** ofrece **Este mes, desde hoy** o el mes siguiente completo, desde el día 1. Fuera de la ventana, el formulario es el de siempre.
+- **El mes siguiente en el formulario público** (`/a/{nombreCorto}/inscripcion`, y **Nueva inscripción** de recepción): durante la ventana de renovación, el paso **¿Desde cuándo?** ofrecía **Este mes, desde hoy** o el mes siguiente completo, desde el día 1 (hasta la 038c; desde ella, el mes se elige en el paso del plan, ver la 038c). Fuera de la ventana, el formulario es el de siempre.
 - **Solo los lugares libres:** quien se inscribe para el mes siguiente toma los lugares que no están apartados para los alumnos que renuevan. El cupo de la hora nunca se pasa (hasta la 038b, el aforo de la clase), aunque varias personas pidan el último lugar a la vez.
 - **Reserva y pago:** el cupo queda reservado 24 horas, también si la reserva cruza el día 1. Al aprobar el pago, la persona pasa a alumno de inmediato, con la mensualidad del mes siguiente, que empieza el día 1. Un pago rechazado deja la solicitud en **Pago rechazado** y permite subir otro comprobante, si todavía hay lugar.
 - **El mes en el seguimiento, en las solicitudes y en la bandeja:** «Diciembre de 2026, desde el 1/12», cuando el mes todavía no empieza.
@@ -832,7 +832,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trajo (resuelto en la 038b):** la inscripción seguía en clases existentes, con el aforo por clase y el formulario de antes. Por eso, desde la web, todavía no se podía crear un horario sin clase; la 038b lo permite.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 038a» en la guía local.
 
-**038b · Cupo por hora** está en revisión (todavía sin PR). Es la segunda entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
+**038b · Cupo por hora** está unida a `main` (PR #79). Pasó tres rondas del ataque adversarial, con fallas altas en las tres, todas sobre la recuperación de un cierre; quedaron corregidas en el criterio 30 b, y la deuda está en la nota de la 038 de `specs/backlog.md`. Es la segunda entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Trae:
 
 - **Cupo por hora:** la piscina tiene un cupo para cada hora, de lunes a sábado, igual para todos los niveles y planes. El administrador lo escribe en **Configuración**, en **Cupos por hora**. Una hora sin cupo está cerrada, y una academia que todavía no escribe sus cupos no recibe inscripciones (la web lo avisa).
 - **Sin aforo por clase:** las clases ya no tienen aforo. Si se baja el cupo de una hora, o se cierra, por debajo de sus inscritos, la web pide confirmar: nadie pierde su lugar, pero nadie nuevo entra hasta que se libere cupo.
@@ -843,8 +843,19 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Grilla de clases:** cada bloque muestra «ocupados de cupo» o «Cerrada», y los grupos sin entrenador tienen su botón «Crear clase».
 - **Una migración:** `20261223123500_cupos_por_hora`. Hace falta `npm run db:preparar` (ver la guía), que aplica la migración y corre la semilla. Todas las horas nacen cerradas. Sin variables nuevas.
 - **Semilla:** `delfines` abre de 08:00 a 19:00 con cupo 30 y tiene una alumna de ejemplo sin entrenador; `tiburones` queda con todas sus horas cerradas.
-- **Lo que todavía no trae:** la 038c, el formulario de inscripción con «¿A quién inscribes?» y todos los planes. Quedan fuera los cupos distintos por día, por nivel o por fecha.
+- **Lo que todavía no trae:** los cupos distintos por día, por nivel o por fecha. El formulario con «¿A quién inscribes?» y todos los planes llega en la 038c (ver abajo).
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 038b» en la guía local.
+
+**038c · Formulario de inscripción** está en revisión (todavía sin PR). Es la tercera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Pasó la ronda 1 del ataque adversarial sin fallas críticas ni altas: tres medias y las bajas se corrigieron (ver [`rondas.md`](038-cupo-por-hora/rondas.md)). Trae:
+
+- **«¿A quién inscribes?» primero:** es el primer paso, con «A un menor de edad» o «A mí (soy mayor de edad)». Con sesión de recepción, la segunda opción dice «A una persona mayor de edad». Con un menor, el apoderado va antes de los datos del alumno. La respuesta no se guarda en la base: la fecha de nacimiento es la que decide.
+- **Sin «¿Desde cuándo?»:** si la fecha no cuadra con la respuesta, el formulario no avanza y lo dice, con «Corregir la fecha», «Inscribir como mayor de edad» o «Agregar al apoderado». Al enviar lo vuelve a comprobar con la fecha de hoy que da el servidor.
+- **Todos los planes:** se ven todos los planes vigentes o programados. Los que no son del nivel elegido, o no se pueden elegir este mes, salen desactivados con su motivo («Para Intermedio y Avanzado», «Desde marzo de 2027», por ejemplo).
+- **El mes dentro del plan:** el paso del plan pide nivel, plan, mes, días y hora. El mes solo se pregunta si el plan tiene dos («Diciembre, desde hoy» o «Enero completo»), y no se marca ninguno por la persona.
+- **Lo elegido se revisa con la oferta nueva** solo desde el paso del plan. Si ya no vale, la página vuelve al plan y lo dice. Nunca se elige otra hora ni otro mes en su lugar.
+- **Borrador versión 3:** guarda la respuesta de «¿A quién inscribes?», el mes, los días y la hora. Un borrador de la versión 1 o 2 se descarta.
+- **Sin migraciones ni variables nuevas.** Sigue «Después de traer la historia 038c» en la guía local.
+- **Lo que todavía no trae:** la prueba E2E del criterio 51 (tarea T23). La fecha «Se podrá elegir desde…» puede no ser la primera real en planes que empiezan del 28 al 31 o que duran pocos días (deuda B2 en `specs/backlog.md`).
 
 **041a · Entrenador: datos limitados y aprobaciones** está unida a `main` (PR #78). Ronda del ataque adversarial: una, sin fallas críticas ni altas (dos bajas quedan como deuda en `specs/backlog.md`). Trae:
 
