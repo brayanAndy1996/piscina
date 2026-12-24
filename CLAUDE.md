@@ -100,9 +100,9 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
 - **Aislamiento entre academias:** el sistema atiende a varias academias (D-23). Ningún usuario, consulta, archivo,
   tarea programada o enlace público puede leer ni modificar datos de otra academia. Se aplica en la API y se refuerza
   con seguridad a nivel de fila (RLS) en PostgreSQL.
-- **Cálculo del cobro:** monto proporcional por inscripción a mitad de mes, ajuste del administrador, código de
-  descuento y redondeo hacia arriba al sol entero, una sola vez y al final. Los precios ya incluyen IGV (RN-25,
-  HU-34, D-03).
+- **Cálculo del cobro:** precio fijo del plan por mes, ajuste del monto con motivo por la secretaria o el
+  administrador, y redondeo hacia arriba al sol entero, una sola vez y al final. Los precios ya incluyen IGV (RN-25,
+  D-03, D-43).
 - **Pagos y verificación:** efectivo confirmado al instante; Yape o transferencia con comprobante, pendiente hasta
   que la secretaria lo apruebe o rechace; número de operación sin duplicados; paso de cliente a alumno con usuario
   y carnet solo con el pago confirmado (RN-01 a RN-05, RN-28, HU-04, HU-07 a HU-09, D-04).
