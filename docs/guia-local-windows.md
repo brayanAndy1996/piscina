@@ -521,7 +521,7 @@ npm run dev
 
 - La 014a tiene una migración nueva, `20261130120000_multimedia`, que crea la tabla `multimedia` (las fotos) con sus tipos, y cambia `consentimientos` para que recepción pueda registrar la autorización de uso de imagen sin solicitud de inscripción. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y corre la semilla, que no cambia: los alumnos de ejemplo no tienen autorización de uso de imagen (ver "Probar las fotos").
 - Hace falta `npm ci` porque el paquete `e2e/` suma `sharp`, que genera la imagen de prueba de la E2E, y porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas, así que `npm run env:completar` no hace falta.
-- Lo que cambia en la pantalla: el entrenador ve **Fotos** en la ficha de cada alumno suyo; el alumno ve **Mis fotos** en **/panel**; la secretaria y el administrador ven **Uso de imagen** en la ficha de recepción, y el administrador ve además **Fotos**. Ver "Probar las fotos".
+- Lo que cambió en la pantalla con la 014a: el entrenador ve **Fotos** en la ficha de sus alumnos; el alumno ve **Mis fotos** en **/panel**; la secretaria y el administrador ven **Uso de imagen** en la ficha de recepción, y el administrador ve además **Fotos**. La 041b cambia lo que ve cada uno: ver «Después de traer la historia 041b» y "Probar las fotos".
 
 ## Después de traer la historia 023b
 
@@ -957,6 +957,67 @@ Para probarlo, con `npm run dev` encendido, usa a **Mateo Quispe Rojas** (DNI `2
 - Con 10 comentarios pendientes tuyos sobre el mismo alumno, la API no acepta otro (409 `LIMITE_DE_COMENTARIOS`).
 - Un rechazado de este mes se puede corregir y enviar de nuevo; uno de otro mes ya no.
 - Las pruebas automáticas de la 041a corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-evaluaciones.ts`; no usa los de la semilla.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Después de traer la historia 041b
+
+La 041b cambia las fotos que sube el entrenador (D-43, criterios 36 a 49 de la 041). Lo que sube queda **pendiente** hasta que recepción lo aprueba o lo rechaza, y la familia no lo ve antes. La secretaria ve las fotos de todos los alumnos, sin subirlas ni borrarlas, y aprueba o rechaza las pendientes en **Aprobaciones**. Un rechazo borra la foto del disco y deja el motivo. Las fotos que ya estaban visibles siguen visibles, con quien las subió como quien las aprobó.
+
+Tiene dos migraciones nuevas, en este orden: `20261224000030_estados_de_foto` (los dos estados nuevos) y `20261224000031_fotos_con_aprobacion` (las columnas, el trigger y los índices). PostgreSQL no deja usar un valor nuevo de un enumerado en la misma transacción que lo crea, por eso van en dos archivos.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se genera al instalar. No hay paquetes ni variables nuevas en el `.env`.
+- `npm run db:preparar` aplica las dos migraciones a la base de desarrollo y a la de pruebas, y después corre la semilla, que no cambia en esta historia. Repetirlo no duplica nada.
+- La semilla no registra ninguna autorización de uso de imagen: ningún alumno de ejemplo la tiene. Recepción la registra en la ficha del alumno, en **Uso de imagen** (paso 1 de abajo). Mateo es menor de edad: el diálogo pide confirmar que su apoderada, Rosa Rojas Vega (DNI `20000013`), firmó en recepción.
+- Lo que cambia en la pantalla: el entrenador ve **Fotos** en la ficha de cualquier alumno visible, con **Subir fotos** (quedan pendientes); la secretaria ve **Fotos** en la ficha, solo para mirar; y recepción tiene el filtro **Fotos** en **Aprobaciones**, con **Aprobar** y **Rechazar** en cada foto.
+
+Para probarlo, con `npm run dev` encendido, usa a **Mateo Quispe Rojas** (DNI `20000003`) y a **Camila Sofía Huamán Torres** (DNI `20000004`), de la semilla. Mateo tiene que ser alumno con cuenta: si todavía no aprobaste su Yape, haz los pasos 1 y 2 de «Preparar a Mateo» en «Después de traer la historia 041a». Camila es alumna con la mensualidad vencida: el entrenador la ve aunque no tenga clases con él.
+
+**Autorizar a Mateo (secretaria)**
+
+1. Entra como la secretaria (`10000002`) y abre a **Mateo Quispe Rojas** en **Alumnos y carnets**. En **Uso de imagen** dice «Uso de imagen: no autorizado». Toca **Registrar autorización**, confirma en el diálogo que su apoderada firmó en recepción y vuelve a tocar **Registrar autorización**. Aparece «Se registró la autorización de uso de imagen de Mateo Quispe Rojas.».
+
+**Lo que sube el entrenador queda pendiente**
+
+2. Entra como Mario (`10000003`). En **Alumnos**, busca `Mateo` y abre su ficha. En **Fotos**, toca **Elegir fotos** y elige dos imágenes de prueba. Aparece «Se subieron 2 fotos. Quedan pendientes hasta que recepción las apruebe.» y «2 de 20 este mes», y las fotos salen con **Pendiente**.
+3. Entra como Mateo (`20000003`) en una ventana privada (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** dice «Todavía no hay fotos.»: las pendientes no se ven.
+4. Entra como Paula (`10000005`) y abre a Mateo desde **Alumnos**. En **Fotos** no aparecen las pendientes de Mario.
+
+**Aprobar y rechazar (secretaria)**
+
+5. Entra como la secretaria (`10000002`) y toca **Aprobaciones**, con el filtro **Fotos**. Las dos fotos de Mateo salen en una sola tarjeta, «2 fotos · Nivel Básico», con «Enviado por Mario Castro Vega», y los botones **Aprobar las 2**, **Aprobar** y **Rechazar** en cada una. Toca una miniatura para verla grande.
+6. Toca **Aprobar** en la primera: aparece «Aprobaste la foto de Mateo Quispe Rojas. La familia ya la ve.». Toca **Rechazar** en la otra, escribe un motivo (de 3 a 200 caracteres) y confirma con **Rechazar la foto**: aparece «Rechazaste la foto de Mateo Quispe Rojas. El entrenador verá el motivo.». La foto rechazada se borra del disco y queda su fila, con el motivo.
+
+**Lo que ve cada uno**
+
+7. Entra como Mateo (ventana privada): **Mis fotos** muestra la foto aprobada, con «Subida por Mario Castro Vega». La rechazada no aparece.
+8. Vuelve a la cuenta de Mario. En la ficha de Mateo, **Fotos** muestra la rechazada como «La foto se borró.», con **Rechazada: …** y tu motivo, y sin botón **Borrar**. La ves solo durante el mes en que la subiste. En **Alumnos**, **Mis propuestas** la lista como «Foto», con su motivo, durante 30 días.
+
+**Borrar y retirar**
+
+9. Como Mario, sube otra foto a Mateo (queda pendiente) y toca **Borrar** bajo ella; confirma con **Borrar la foto**. Aparece «Se borró la foto.».
+10. Entra como el administrador (`10000001`), abre a Mateo y toca **Subir fotos** con una foto: aparece «Se subió 1 foto.», sin «Pendiente», porque la del administrador queda aprobada al instante.
+11. Entra como la secretaria (`10000002`), abre a Mateo y toca **Registrar revocación** en **Uso de imagen**. El diálogo dice cuántas fotos se borran, también las pendientes: «Se borrarán las N fotos de Mateo Quispe Rojas. No se puede deshacer.». Confirma con **Registrar revocación**: aparece «Se registró la revocación del uso de imagen de Mateo Quispe Rojas. Sus fotos se borraron.». Mateo, en **Mis fotos**, ve «Todavía no hay fotos.» y, debajo, «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».
+12. Como Mario, abre a Camila: en **Fotos** aparece «Camila Sofía Huamán Torres no tiene autorización de uso de imagen. Pide a recepción que la registre.» y no hay **Subir fotos**.
+
+**Otros casos**
+
+- Con la cuenta de Mario, **Aprobaciones** no aparece en el menú, y la API responde 403 si intenta aprobar o rechazar una foto.
+- Si la foto que quieres borrar ya no está, aparece «Esa foto ya no estaba. Actualizamos la lista.».
+- Si el entrenador borró una foto, o la revocación la eliminó, mientras recepción la tenía abierta, al aprobarla aparece «Ya la habían borrado.».
+- Un alumno inactivo no admite fotos nuevas. Sus fotos pendientes solo se pueden rechazar: aprobar una da «El alumno está inactivo, así que no se puede aprobar la foto. Puedes rechazarla.».
+- Con 20 fotos este mes, contando las pendientes, el entrenador no puede subir otra; las rechazadas no cuentan.
+- Las pruebas automáticas de la 041b corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/fotos-aprobacion.spec.ts`, que crea sus propios datos con `sembrarMultimedia`; no usa los de la semilla.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
@@ -1982,7 +2043,7 @@ Con `npm run dev` encendido:
 
 **Aprobar o rechazar (secretaria)**
 
-9. Entra como la secretaria (DNI `10000002`) y, en **/panel**, toca **Aprobaciones**. Es la bandeja de lo que envían los entrenadores: cambios de nivel, evaluaciones y comentarios. Arriba están los filtros **Todas**, **Niveles**, **Evaluaciones** y **Comentarios**, con la cantidad de cada uno entre paréntesis. La dirección anterior, `/panel/cambios-de-nivel`, lleva a esta página.
+9. Entra como la secretaria (DNI `10000002`) y, en **/panel**, toca **Aprobaciones**. Es la bandeja de lo que envían los entrenadores: cambios de nivel, evaluaciones, comentarios y fotos. Arriba están los filtros **Todas**, **Niveles**, **Evaluaciones**, **Comentarios** y **Fotos**, con la cantidad de cada uno entre paréntesis. La dirección anterior, `/panel/cambios-de-nivel`, lleva a esta página.
 10. La tarjeta muestra **Valeria Andrea Mendoza Salas**, «Cambio de nivel · Nivel Básico», la insignia **Pendiente**, «Básico → Intermedio», el motivo, quién la recomendó y la fecha, y los botones **Ver la ficha**, **Rechazar** y **Aprobar**. Toca **Aprobar**: aparece «El nivel de Valeria Andrea Mendoza Salas ahora es Intermedio. Sus clases de este mes no cambian: si hace falta, cámbialas desde su ficha.». La tarjeta sale de la lista.
 11. Para probar el rechazo, toca **Rechazar** en otra recomendación. Se abre el diálogo con **Motivo del rechazo** (de 3 a 200 caracteres) y el botón **Rechazar la recomendación**. Aparece «Rechazaste la recomendación de cambio de nivel de … Su nivel sigue siendo ….».
 
@@ -2037,7 +2098,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar las fotos
 
-El entrenador sube fotos de cada uno de sus alumnos (historia 014a), una a una o varias a la vez. Solo puede hacerlo si el alumno tiene **autorización de uso de imagen**, que registra recepción, y hay un máximo de 20 fotos por alumno y mes entre todos los que suben. El alumno ve todas sus fotos en **Mis fotos**, con el nombre de quien las subió. Quitar la autorización borra todas las fotos del alumno. El entrenador ve y borra solo las que subió él, mientras el alumno siga en una de sus clases; el administrador las ve todas, y la secretaria no ve ninguna.
+Desde la 041b, lo que sube el entrenador queda **pendiente** hasta que recepción lo aprueba. El entrenador sube fotos de cualquier alumno visible de la academia, con un máximo de 20 por alumno y mes entre todos los que suben (las pendientes cuentan; las rechazadas, no). Solo puede hacerlo si el alumno tiene **autorización de uso de imagen**, que registra recepción. El alumno ve sus fotos aprobadas en **Mis fotos**, con el nombre de quien las subió. Quitar la autorización borra todas las fotos del alumno, también las pendientes. El entrenador ve las aprobadas de cualquier autor y las suyas pendientes, y borra solo las que subió él; el administrador ve y borra todas, y la secretaria las ve todas, pero no sube ni borra ninguna.
 
 Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie real (un dibujo o un paisaje), en JPG o PNG y de menos de 5 MB.
 
@@ -2046,27 +2107,23 @@ Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie r
 1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
 2. Entra como la secretaria (DNI `10000002`). En **Alumnos y carnets** busca a Valeria por su DNI y abre su tarjeta. En la página del alumno, la sección **Uso de imagen** dice «Uso de imagen: no autorizado»; toca **Registrar autorización** y confirma en el diálogo. Aparece «Se registró la autorización de uso de imagen de Valeria Andrea Mendoza Salas.».
 
-**Subir y ver**
+**Subir y aprobar**
 
-3. Entra como Mario (DNI `10000003`), abre **Mi horario**, la clase de los lunes a las 18:00 y el nombre de Valeria. En su ficha, la sección **Fotos** tiene **Subir fotos**: pulsa **Elegir fotos** y elige una o varias imágenes (en el celular puedes usar también **Abrir la cámara**). Después de subir una, aparece «1 de 20 este mes».
+3. Entra como Mario (DNI `10000003`), abre **Mi horario**, la clase de los lunes a las 18:00 y el nombre de Valeria. En su ficha, la sección **Fotos** tiene **Subir fotos**: pulsa **Elegir fotos** y elige una o varias imágenes (en el celular puedes usar también **Abrir la cámara**). Aparece «Se subió 1 foto. Queda pendiente hasta que recepción la apruebe.» y «1 de 20 este mes». La foto sale con **Pendiente**.
 4. Toca la miniatura para verla en grande.
-5. Entra como Valeria (DNI `20000001`), como en "Entrar como usuario de una academia" (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** muestra la foto con «Subida por Mario Castro Vega». No hay botones de subir ni de borrar; desde la 037a también puede descargarla (ver «Después de traer la historia 037a»).
+5. Entra como la secretaria (DNI `10000002`) y toca **Aprobaciones**, con el filtro **Fotos**. Toca **Aprobar** en la foto de Valeria: aparece «Aprobaste la foto de Valeria Andrea Mendoza Salas. La familia ya la ve.».
+6. Entra como Valeria (DNI `20000001`), como en "Entrar como usuario de una academia" (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** muestra la foto con «Subida por Mario Castro Vega». Antes de la aprobación decía «Todavía no hay fotos.». No hay botones de subir ni de borrar; desde la 037a también puede descargarla (ver «Después de traer la historia 037a»).
+7. Entra como Paula (DNI `10000005`) y abre la ficha de Valeria desde su clase de los miércoles a las 18:00 (ver "Ver el panel del entrenador"). En **Fotos** aparece la foto aprobada de Mario, con «Subida por Mario Castro Vega». Si Mario tuviera una foto pendiente, Paula no la vería: ve las aprobadas de cualquiera y solo sus propias pendientes.
 
 **Otros casos y retirar**
 
-6. Entra como Paula (DNI `10000005`) y abre la ficha de Valeria desde su clase de los miércoles a las 18:00 (ver "Ver el panel del entrenador"). En **Fotos** no aparece la foto de Mario: Paula solo ve las que subió ella.
-7. Entra como el administrador (DNI `10000001`). En **Alumnos y carnets**, abre la tarjeta de Valeria: **Fotos** muestra todas sus fotos, con quién las subió y «1 de 20 este mes». Toca **Borrar** en la foto y confirma en el diálogo **Borrar la foto**. Valeria ya no la ve en **Mis fotos**.
-8. Entra como la secretaria (DNI `10000002`) y, en la página de Valeria, toca **Registrar revocación** en **Uso de imagen**. El diálogo dice «Se borrarán todas las fotos de Valeria Andrea Mendoza Salas. No se puede deshacer.»: la secretaria no ve las fotos, así que el aviso no lleva el número. Confirma con **Registrar revocación**; aparece «Uso de imagen: no autorizado». Valeria, en **Mis fotos**, ve «Todavía no hay fotos.» y, debajo, «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».
+8. Entra como el administrador (DNI `10000001`). En **Alumnos y carnets**, abre la tarjeta de Valeria: **Fotos** muestra todas sus fotos, con quién las subió y «1 de 20 este mes». Toca **Borrar** en la foto y confirma en el diálogo **Borrar la foto**. Aparece «Se borró la foto.» y Valeria ya no la ve en **Mis fotos**. Lo que sube el administrador queda aprobado al instante: aparece «Se subió 1 foto.», sin «Pendiente».
+9. Entra como la secretaria (DNI `10000002`) y, en la página de Valeria, toca **Registrar revocación** en **Uso de imagen**. El diálogo dice cuántas fotos se borran, también las pendientes, porque la secretaria las ve todas: «Se borrarán las N fotos de Valeria Andrea Mendoza Salas. No se puede deshacer.». Si no tiene ninguna, dice «… todavía no tiene fotos. Se retirará la autorización.». Confirma con **Registrar revocación**; aparece «Se registró la revocación del uso de imagen de Valeria Andrea Mendoza Salas. Sus fotos se borraron.». Valeria, en **Mis fotos**, ve «Todavía no hay fotos.» y, debajo, «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».
 
 **Otros casos**
 
 - Si el alumno no tiene autorización, el entrenador ve en **Fotos** «{Nombre} no tiene autorización de uso de imagen. Pide a recepción que la registre.» y no hay botón de subir.
 - La web achica en el navegador las imágenes de más de 5 MB o de más de 4 000 píxeles de lado antes de subirlas. La API acepta JPG y PNG de hasta 5 MB y de 100 a 8 000 píxeles por lado; otro tipo de archivo, como GIF, HEIC o un video, se rechaza.
-- Lo que se guarda no es el archivo original: la API lo recodifica como JPEG de hasta 1 600 píxeles de lado, con una miniatura de 400, y sin metadatos, así que no sale la ubicación de la foto del celular. Las fotos quedan en la carpeta de `ALMACEN_DIRECTORIO` (ver "Dónde se guardan las fotos").
-- Los videos (MP4) no están todavía: llegan con la 014b.
-- Las pruebas automáticas de las fotos corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-multimedia.ts`; no usa los de la semilla.
-
-Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar el logo de la academia
 
