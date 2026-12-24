@@ -1,7 +1,7 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 7; D-43 puntos 10 y 11): sin códigos de descuento se retiran los dos casos que aplicaban uno; el total ya no es proporcional.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
-import { aplicarEnMatricula, sembrarDescuento } from '../../utilidades/escenario-descuentos';
 import {
   abrirCajaDeHoy,
   AHORA_007,
@@ -39,9 +39,9 @@ import { abrirRetenedor, conLimite, esperarEspera, observar, type Retenedor } fr
 // Criterio 7 (crítico, RN-28, D-34 P4, DR-10 de 007, DT-3): solo se registra en una solicitud registrable, con el estado visible calculado con «ahora» (en la lectura corta y otra vez en la transacción, después de los bloqueos): `CONFIRMADA` → 409
 // `SOLICITUD_YA_PAGADA`; `EN_VERIFICACION` → 409 `PAGO_EN_VERIFICACION` (del enlace o de recepción); `VENCIDA` (también en el instante exacto `reserva_vence_en = ahora`, y una `PAGO_RECHAZADO` de un mes ya terminado) o `CANCELADA` → 409 `SOLICITUD_NO_COBRABLE`
 // con `detalles: { estado }`. La reserva que vence durante el registro (la lectura corta ve `PENDIENTE_PAGO` y al bloquear ya venció) responde 409 `SOLICITUD_NO_COBRABLE` y el archivo se borra. Una `PAGO_RECHAZADO` de un mes que no terminó, y la del mes siguiente, sí se registran.
-// Criterio 8 (crítico, D-03, RN-04, DR-6 de 007): `monto` debe ser igual al total a cobrar (comparación de `Decimal`, `42` = `42.00`); si no, 409 `MONTO_DISTINTO` con `detalles: { total }` (dos decimales) y nada cambia. Si el administrador ajustó el monto o se aplicó o quitó un código
+// Criterio 8 (crítico, D-03, RN-04, DR-6 de 007): `monto` debe ser igual al total a cobrar (comparación de `Decimal`, `42` = `42.00`); si no, 409 `MONTO_DISTINTO` con `detalles: { total }` (dos decimales) y nada cambia. Si el monto se ajustó
 // mientras recepción llenaba el formulario, decide el total con lo ya confirmado al bloquear.
-// Lecturas estrictas elegidas: (1) la solicitud de las pruebas vale S/ 42.00 (la matrícula de 5 de 12 clases de un plan de S/ 100), con 10 % de descuento S/ 38.00 y con el ajuste del administrador a S/ 35, S/ 35.00; (2) «ahora» de la transacción se prueba moviendo el reloj
+// Lecturas estrictas elegidas: (1) la solicitud de las pruebas vale S/ 42.00 (el total que siembra la utilidad), con el ajuste del administrador a S/ 35, S/ 35.00; (2) «ahora» de la transacción se prueba moviendo el reloj
 // mientras la petición espera el bloqueo de la clase (la lectura corta ya pasó con el instante anterior); (3) el estado de una `PAGO_RECHAZADO` de un mes terminado es `VENCIDA`, y con él responde `detalles: { estado: 'VENCIDA' }`; (4) el fin de mes de Lima se prueba con el reloj en
 // 23:59:59.999 del 30/11 (04:59:59.999Z del 1/12) y en 00:00:00.000 del 1/12.
 
@@ -275,22 +275,6 @@ describe('el estado y el monto del registro del comprobante por recepción (crit
       expect(solicitudPanelDe(nuevo).monto).toBe('35.00');
     });
 
-    it('con un código de descuento del 10 %, el total es el redondeado hacia arriba al sol (S/ 38.00): S/ 42 responde 409 con ese total y S/ 38 se acepta', async () => {
-      const codigo = await sembrarDescuento(e.A.id, e.adminA.id, { codigo: 'DIEZ10' });
-      const cliente = await sembrarCobrable(e);
-      await aplicarEnMatricula(e.A.id, cliente.matriculaId, codigo);
-
-      const sinDescuento = await rechazada(
-        () => secretaria(cliente.solicitudId, { monto: '42.00' }),
-        [409, 'MONTO_DISTINTO'],
-      );
-      const conDescuento = await secretaria(cliente.solicitudId, { monto: '38.00' });
-
-      expect(detallesDeRespuesta(sinDescuento)).toEqual({ total: '38.00' });
-      expect(conDescuento.status, conDescuento.texto).toBe(201);
-      expect(pagoDe(conDescuento).monto).toBe('38.00');
-    });
-
     it('el monto es el de la matrícula al bloquear: un ajuste que entra primero hace que quien llenó el formulario con S/ 42 reciba 409 MONTO_DISTINTO con el total nuevo; no queda pago ni archivo', async () => {
       const cliente = await sembrarCobrable(e);
 
@@ -335,48 +319,6 @@ describe('el estado y el monto del registro del comprobante por recepción (crit
       expect(detallesDeRespuesta(ajuste)).toEqual({ estado: 'EN_VERIFICACION' });
       expect((await leerPagos(e.A.id)).map((p) => p.monto)).toEqual(['42.00']);
       expect((await leerMatriculas(e.A.id))[0]).toMatchObject({ monto_ajustado: null });
-    });
-
-    it('un código que se aplica mientras recepción llenaba el formulario cambia el total: S/ 42 responde 409 con S/ 38.00; uno que se quita, también (S/ 38 responde 409 con S/ 42.00)', async () => {
-      const codigo = await sembrarDescuento(e.A.id, e.adminA.id, { codigo: 'DIEZ10' });
-      const sinCodigo = await sembrarCobrable(e);
-      const conCodigo = await sembrarCobrable(e);
-      await aplicarEnMatricula(e.A.id, conCodigo.matriculaId, codigo);
-
-      const aplicado = await conRetencion({
-        academiaId: e.A.id,
-        retener: async (retenedor) => {
-          await retenedor.consultar(
-            `UPDATE matriculas SET descuento_id = $3::uuid, descuento_tipo = $4::tipo_descuento, descuento_valor = $5::numeric
-              WHERE academia_id = $1::uuid AND id = $2::uuid`,
-            [e.A.id, sinCodigo.matriculaId, codigo.id, codigo.tipo, codigo.valor],
-          );
-        },
-        enviar: [() => secretaria(sinCodigo.solicitudId, { monto: '42.00' })],
-        liberar: 'COMMIT',
-      });
-      const quitado = await conRetencion({
-        academiaId: e.A.id,
-        retener: async (retenedor) => {
-          await retenedor.consultar(
-            `UPDATE matriculas SET descuento_id = NULL, descuento_tipo = NULL, descuento_valor = NULL
-              WHERE academia_id = $1::uuid AND id = $2::uuid`,
-            [e.A.id, conCodigo.matriculaId],
-          );
-        },
-        enviar: [() => secretaria(conCodigo.solicitudId, { monto: '38.00' })],
-        liberar: 'COMMIT',
-      });
-
-      const [uno] = aplicado.resultados as [RespuestaApi];
-      const [otro] = quitado.resultados as [RespuestaApi];
-      expect(aplicado.todasEsperaron && quitado.todasEsperaron, 'los registros debían esperar la matrícula').toBe(true);
-      expect([uno.status, codigoDeRespuesta(uno)], uno.texto).toEqual([409, 'MONTO_DISTINTO']);
-      expect(detallesDeRespuesta(uno)).toEqual({ total: '38.00' });
-      expect([otro.status, codigoDeRespuesta(otro)], otro.texto).toEqual([409, 'MONTO_DISTINTO']);
-      expect(detallesDeRespuesta(otro)).toEqual({ total: '42.00' });
-      expect(await leerPagos(e.A.id)).toEqual([]);
-      expect(archivosBajo(ctx.raiz)).toEqual([]);
     });
   });
 
