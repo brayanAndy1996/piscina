@@ -173,7 +173,7 @@ describe('039c, el cupo en todos los meses de la racha', () => {
       expect(horasSinCupo(respuesta)).toEqual([{ diaSemana: 1, horaInicio: '07:00', meses: ['2027-02'] }]);
     });
 
-    it('nunca pasa del cupo: seis envíos de enero a marzo a la vez con un lugar en febrero dejan febrero en 20', async () => {
+    it('nunca pasa del cupo: cuatro envíos de enero a marzo a la vez con un lugar en febrero dejan febrero en 20', async () => {
       await llenar(esc, FEB, 19);
       const cuerpos = [];
       for (let i = 0; i < 4; i += 1) cuerpos.push({ mes: '2027-01', meses: 3, cookie: cookies.secretaria });
