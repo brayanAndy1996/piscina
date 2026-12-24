@@ -10,7 +10,7 @@ Estados: ✅ aprobada · ⏳ pendiente de confirmar. No quedan dudas abiertas.
 |---|---|---|---|
 | D-01 | Stack: backend en Node.js (TypeScript) | ✅ | 28/10/2026 |
 | D-02 | El sistema no calcula sueldos | ✅ | 28/10/2026 |
-| D-03 | Los precios ya incluyen IGV; orden de cálculo del cobro | ✅ | 28/10/2026 |
+| D-03 | Los precios ya incluyen IGV; orden de cálculo del cobro. Cambiado por la D-43, puntos 10, 11 y 13 (039a) | ✅ | 28/10/2026 |
 | D-04 | Caja a la que entra un Yape enviado fuera de horario | ✅ | 28/10/2026 |
 | D-05 | Seguimiento de la solicitud del cliente | ✅ | 28/10/2026 |
 | D-06 | Prioridad para conservar el horario al renovar (HU-12) | ✅ | 28/10/2026 |
@@ -97,6 +97,8 @@ suma ni le resta nada. Un plan de S/ 100 se cobra S/ 100. Esto reemplaza a la RN
 **Pendiente para el módulo de facturación:** el comprobante de SUNAT exige mostrar el IGV por separado. Ese
 desglose se calculará *desde* el total (valor de venta = total ÷ 1.18; IGV = total − valor de venta) solo al emitir
 el comprobante, sin cambiar lo que paga el cliente. Hay que validarlo con el contador.
+
+*Cambiado por la D-43, puntos 10, 11 y 13 (039a).*
 
 ## D-04. Yape enviado fuera de horario
 
