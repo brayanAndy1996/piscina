@@ -1,4 +1,5 @@
 // spec: 002-autenticacion-roles (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 8; D-43 punto 13, aprobada por Bryan el 23/12/2026): sale `CREAR_CODIGOS_DESCUENTO`, entra `EXCEPCIONES_ADMINISTRADOR` (solo ADMIN) y la secretaria suma `AJUSTAR_MONTO_COBRO`; la matriz sigue con 29 filas.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): `REABRIR_CAJA` se reemplaza por `AJUSTAR_CAJA` con `ADMIN: 'TODO'` (la reapertura se eliminó); la matriz sigue con 28 filas. No se cambió nada más.
 import { describe, expect, it } from 'vitest';
 
@@ -68,7 +69,6 @@ const ROLES: readonly Rol[] = ['ADMIN', 'SECRETARIA', 'ENTRENADOR', 'ALUMNO'];
 
 const MATRIZ_ESPERADA: Readonly<Record<string, Fila>> = {
   CONFIGURAR_PLANES_HORARIOS_AFORO: { ADMIN: 'TODO' },
-  CREAR_CODIGOS_DESCUENTO: { ADMIN: 'TODO' },
   AUTORIZAR_CLASES_PARTICULARES: { ADMIN: 'TODO' },
   COBRAR_CLASE_PARTICULAR: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   REGISTRAR_INSCRIPCION_Y_COBRO: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
@@ -92,7 +92,8 @@ const MATRIZ_ESPERADA: Readonly<Record<string, Fila>> = {
   RESTABLECER_CLAVE: { ADMIN: 'TODO', SECRETARIA: 'ALUMNOS' },
   CONFIGURAR_ACADEMIA: { ADMIN: 'TODO' },
   AJUSTAR_CAJA: { ADMIN: 'TODO' },
-  AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO' },
+  AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
+  EXCEPCIONES_ADMINISTRADOR: { ADMIN: 'TODO' },
   HABILITAR_CLASES_RECUPERABLES: { ADMIN: 'TODO' },
   AGENDAR_RECUPERACION: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   APROBAR_PROPUESTAS: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
@@ -106,7 +107,7 @@ function sinVacias(fila: Fila | undefined): Fila {
 }
 
 describe('criterio 26: matriz de permisos', () => {
-  it('criterio 26: la tabla esperada tiene las 29 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, AJUSTAR_CAJA de la 030 (que reemplaza a REABRIR_CAJA de la 006), AJUSTAR_MONTO_COBRO de la 007 y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018 y APROBAR_PROPUESTAS de la 041)', () => {
+  it('criterio 26: la tabla esperada tiene las 29 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, AJUSTAR_CAJA de la 030 (que reemplaza a REABRIR_CAJA de la 006), AJUSTAR_MONTO_COBRO de la 007, EXCEPCIONES_ADMINISTRADOR de la 039 en el lugar de CREAR_CODIGOS_DESCUENTO, y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018 y APROBAR_PROPUESTAS de la 041)', () => {
     expect(PERMISOS_ESPERADOS).toHaveLength(29);
   });
 
@@ -196,13 +197,24 @@ describe('criterio 26: matriz de permisos', () => {
     expect(ROLES.filter((rol) => puede(rol, 'ABRIR_CERRAR_CAJA'))).toEqual(['ADMIN', 'SECRETARIA']);
   });
 
-  it('007, criterio 8: solo el administrador ajusta el monto de un cobro; la secretaria, el entrenador y el alumno no (DT-12, RN-25)', async () => {
+  it('039, criterio 8: el administrador y la secretaria ajustan el monto de un cobro; el entrenador y el alumno no (D-43 punto 13)', async () => {
     const { MATRIZ_PERMISOS, puede } = await cargar();
 
-    expect(ROLES.filter((rol) => puede(rol, 'AJUSTAR_MONTO_COBRO'))).toEqual(['ADMIN']);
-    expect(sinVacias(MATRIZ_PERMISOS['AJUSTAR_MONTO_COBRO'])).toStrictEqual({ ADMIN: 'TODO' });
+    expect(ROLES.filter((rol) => puede(rol, 'AJUSTAR_MONTO_COBRO'))).toEqual(['ADMIN', 'SECRETARIA']);
+    expect(sinVacias(MATRIZ_PERMISOS['AJUSTAR_MONTO_COBRO'])).toStrictEqual({ ADMIN: 'TODO', SECRETARIA: 'TODO' });
     expect(ROLES.filter((rol) => puede(rol, 'REGISTRAR_INSCRIPCION_Y_COBRO'))).toEqual(['ADMIN', 'SECRETARIA']);
     expect(ROLES.filter((rol) => puede(rol, 'VERIFICAR_PAGOS'))).toEqual(['ADMIN', 'SECRETARIA']);
+    expect(ROLES.filter((rol) => puede(rol, 'AJUSTAR_CAJA'))).toEqual(['ADMIN']);
+  });
+
+  it('039, criterios 7 y 8: EXCEPCIONES_ADMINISTRADOR es solo del administrador (lo pide R13) y ya no existe CREAR_CODIGOS_DESCUENTO', async () => {
+    const { PERMISOS, MATRIZ_PERMISOS, puede } = await cargar();
+
+    expect(ROLES.filter((rol) => puede(rol, 'EXCEPCIONES_ADMINISTRADOR'))).toEqual(['ADMIN']);
+    expect(sinVacias(MATRIZ_PERMISOS['EXCEPCIONES_ADMINISTRADOR'])).toStrictEqual({ ADMIN: 'TODO' });
+    expect(PERMISOS).not.toContain('CREAR_CODIGOS_DESCUENTO');
+    expect(Object.keys(MATRIZ_PERMISOS)).not.toContain('CREAR_CODIGOS_DESCUENTO');
+    expect(puede('ADMIN', 'CREAR_CODIGOS_DESCUENTO')).toBe(false);
   });
 
   it('criterio 26 y 041, criterio 1: el entrenador ve datos limitados, lo que edita espera aprobación y no aprueba, no verifica pagos ni abre la caja (D-43)', async () => {

@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 8; D-43 punto 13, aprobada por Bryan el 23/12/2026): R13 pide su propio permiso, `EXCEPCIONES_ADMINISTRADOR`.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 30 y 37; D-43 punto 9 y P-1, aprobada por Bryan el 22/12/2026): R11 es «Ocupación por hora» (filas por día y hora, sin clases ni entrenadores) y cuenta también como extras a los afectados de una recuperación de cierre.
 import { randomUUID } from 'node:crypto';
@@ -84,7 +85,7 @@ export const NOMBRE_DE_REPORTE_034B: Readonly<Record<ReporteDe034b, string>> = {
 export const PERMISO_DEL_DATO_034B: Readonly<Record<ReporteDe034b, string>> = {
   [R10]: 'AUTORIZAR_CLASES_PARTICULARES',
   [R11]: 'CONFIGURAR_PLANES_HORARIOS_AFORO',
-  [R13]: 'AJUSTAR_MONTO_COBRO',
+  [R13]: 'EXCEPCIONES_ADMINISTRADOR',
   [R15]: 'REGISTRAR_DIAS_CIERRE',
 };
 

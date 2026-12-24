@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 8; D-43 punto 13, aprobada por Bryan el 23/12/2026): la secretaria pasa a ajustar montos; lo demás no cambia.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): al preparar la caja, el administrador abre también la suya (cada persona cobra y verifica con la suya) para que el éxito de su ruta sea el de siempre. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -29,11 +30,11 @@ import { crearPagoConfirmadoConMovimiento } from '../../utilidades/pagos';
 import { cookieDeSesion } from '../../utilidades/superadmins';
 import { actualizarUsuario, fijarEstadoDeAcademia, rutasRegistradas } from '../../utilidades/usuarios';
 
-// Criterio 8 (crítico, sección 2.1, RN-25, D-29): la matriz suma `AJUSTAR_MONTO_COBRO` con `ADMIN: 'TODO'` (la prueba de la matriz está en
+// Criterio 8 (crítico, sección 2.1, RN-25, D-29): la matriz tiene `AJUSTAR_MONTO_COBRO` con `ADMIN` y `SECRETARIA` (la prueba de la matriz está en
 // `packages/contratos/src/permisos.test.ts`). Rutas y permisos:
 //   - cobro en efectivo (`POST /api/solicitudes/{id}/pago-efectivo`), ticket (`GET /api/pagos/{id}/ticket`) y panel de solicitudes:
 //     `REGISTRAR_INSCRIPCION_Y_COBRO` (ADMIN y SECRETARIA);
-//   - ajuste del monto (`POST /api/solicitudes/{id}/ajuste-monto`): `AJUSTAR_MONTO_COBRO` (solo ADMIN; la secretaria recibe 403 SIN_PERMISO, RN-25).
+//   - ajuste del monto (`POST /api/solicitudes/{id}/ajuste-monto`): `AJUSTAR_MONTO_COBRO` (ADMIN y SECRETARIA, D-43 punto 13).
 // ENTRENADOR y ALUMNO reciben 403 SIN_PERMISO en todas, también con un id inválido; sin sesión, 401; con el cambio de contraseña pendiente o la academia
 // suspendida, lo de 002 (sesión -> academia activa -> cambio obligatorio -> permiso -> cuerpo -> operación). El Superadmin no tiene estas rutas (D-29).
 // Ningún 403 escribe ni audita.
@@ -99,7 +100,7 @@ describe('criterio 8: permisos de las rutas de pagos de la 007a', () => {
     {
       nombre: 'POST /api/solicitudes/{id}/ajuste-monto',
       metodo: 'post',
-      roles: ['admin'],
+      roles: ['admin', 'secretaria'],
       exito: 200,
       preparar: async () => {
         const cliente = await sembrarCobrable(e);
@@ -238,18 +239,20 @@ describe('criterio 8: permisos de las rutas de pagos de la 007a', () => {
     });
   });
 
-  it('criterio 8: la secretaria no ajusta montos (RN-25): su 403 no cambia ni la matrícula ni la auditoría, y el administrador sí lo hace', async () => {
+  it('039, criterio 8: la secretaria ajusta montos (200) y el entrenador no: su 403 no cambia ni la matrícula ni la auditoría', async () => {
     const cliente = await sembrarCobrable(e);
     const antes = await estadoDeLasAcademias();
 
+    const entrenador = await ctx.http.post(rutaAjuste(cliente.solicitudId), cuerpoAjuste('35'), {
+      cookie: cookies.entrenador,
+    });
+
+    expect([entrenador.status, codigoDe(entrenador)]).toEqual([403, 'SIN_PERMISO']);
+    expect(await estadoDeLasAcademias()).toEqual(antes);
     const secretaria = await ctx.http.post(rutaAjuste(cliente.solicitudId), cuerpoAjuste('35'), {
       cookie: cookies.secretaria,
     });
-
-    expect([secretaria.status, codigoDe(secretaria)]).toEqual([403, 'SIN_PERMISO']);
-    expect(await estadoDeLasAcademias()).toEqual(antes);
-    const admin = await ctx.http.post(rutaAjuste(cliente.solicitudId), cuerpoAjuste('35'), { cookie: cookies.admin });
-    expect(admin.status, admin.texto).toBe(200);
+    expect(secretaria.status, secretaria.texto).toBe(200);
   });
 
   it('criterio 8: el Superadmin no tiene estas rutas: ninguna ruta de plataforma menciona pagos, cobros, tickets ni ajustes (D-29), y las tres rutas son de academia', () => {
