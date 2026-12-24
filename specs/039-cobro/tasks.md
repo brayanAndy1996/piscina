@@ -12,14 +12,14 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
   modelo, rutas eliminadas (criterios 1, 2, 4 a 7)
 - [x] T4 · test-writer · Protegidas nuevas en rojo: permisos, ajuste de solicitud y de renovación, idempotencia, acceso y aislamiento
   de R9, cuadre con R1 (criterios 8 a 13)
-- [ ] T5 · tester · Confirma que fallan por la razón esperada
+- [x] T5 · tester · Confirma que fallan por la razón esperada
 - [ ] T6 · backend · Contratos, permisos, migración 1, `schema.prisma`, `PRIVILEGIOS_APP` y `rol-app.mjs` (criterios 6 a 8)
 - [ ] T7 · backend · `totalDelCobro`, cotización, envío y renovación; se borra el módulo `descuentos` (criterios 1 a 5, 7)
 - [ ] T8 · backend · Ajuste al renovar y quién ajustó (criterios 9 a 11)
 - [ ] T9 · backend · R9, R1, opciones y R13, con Excel y PDF; semilla y carga (criterios 12 a 14)
-- [ ] T10 · frontend · Sin códigos; «Ajustar monto» para la secretaria, «Cambiar el monto» al renovar, texto del mes completo, reportes
+- [x] T10 · frontend · Sin códigos; «Ajustar monto» para la secretaria, «Cambiar el monto» al renovar, texto del mes completo, reportes
   (criterios 7, 8, 12 a 14)
-- [ ] Ataque adversarial de la 039a (`rondas.md`, máximo 3 rondas); revisor y tester a la vez
+- [x] Ataque adversarial de la 039a (`rondas.md`, máximo 3 rondas); revisor y tester a la vez
 - [ ] documentador · Criterio 14 y cierre
 
 ## 039b · Un pago para varios meses (modelo)

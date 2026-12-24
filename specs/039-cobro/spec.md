@@ -129,7 +129,7 @@ ocupación de (d, h) y extras (005, 010, 038). Además:
     el aislamiento; prueba obligatoria lo demás)_ (D-43 punto 13; 033, criterios 1 a 14)
 13. **[a] R1, opciones y R13.** R1 cambia el bloque `descuentos` por `ajustes`, con los `totales` del criterio 12, y pierde el
     filtro `codigo` (400 si viene). Con el mismo rango y sin otros filtros, `ajustes` de R1 es igual a los totales de R9. En
-    `opciones`, `codigos` pasa a `ajustadores` (quien hizo algún ajuste; vacío para la secretaria). R13 sigue listando cada
+    `opciones`, `codigos` pasa a `ajustadores` (quien hizo el último ajuste de algún cobro; vacío para la secretaria). R13 sigue listando cada
     ajuste, uno por cada vez que se hizo, se haya pagado o no, con quién lo hizo, ahora también los de una renovación. _(crítico
     el cuadre; prueba obligatoria lo demás)_
 14. **[a] Web, semilla y documentación.** En «Solicitudes» la secretaria ve «Ajustar monto». «Renovar» tiene «Cambiar el monto»
