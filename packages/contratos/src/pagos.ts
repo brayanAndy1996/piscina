@@ -223,7 +223,7 @@ export const pagoPendienteSchema = z.strictObject({
   fechaOperacion: fechaSchema,
   /** Cuándo se subió el comprobante. */
   enviadoEn: z.iso.datetime(),
-  /** `null` en una renovación (010a, DT-10): la matrícula no tiene solicitud. */
+  /** `null` en una renovación (010a, DT-10): el cobro no tiene solicitud. */
   solicitud: z.strictObject({ id: z.uuid(), codigo: z.string() }).nullable(),
   cliente: z.strictObject({ nombres: z.string(), apellidos: z.string(), dni: dniSchema }),
   /** Los meses que cubre el pago (039b, criterio 18). */

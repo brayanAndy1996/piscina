@@ -167,7 +167,7 @@ export class VerificacionService {
             },
           };
         }
-        // Es la única comprobación de que un pago pendiente tiene matrícula o clase particular.
+        // Es la única comprobación de que un pago pendiente tiene cobro o clase particular.
         const { anio, mes, meses } = fila;
         if (anio === null || mes === null || meses === null)
           throw new Error('Un pago no tiene cobro ni clase particular.');
