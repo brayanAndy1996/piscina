@@ -427,6 +427,16 @@ Técnicas, aceptadas por el orquestador; la alternativa descartada está en `pla
 - **DT-12. «Mis propuestas»: los 30 días aplican solo a lo rechazado.** Lo pendiente sale siempre; lo rechazado, solo si se resolvió en los últimos 30 días (`DIAS_DE_RECHAZADAS`), como mucho 100 (`TOPE_DE_MIS_PROPUESTAS`).
 - **DT-13. Una evaluación antigua sin propuesta se lee `CONFIRMADA`.** Una evaluación de antes de la 041a, sin ninguna versión, es la confirmada del mes para el entrenador (`progreso.service.ts`).
 - **DT-14. El lint usa un tope de 6 GB.** `package.json` pasa `--max-old-space-size=6144` a Node en el script `lint`, con `cross-env` (dependencia de desarrollo nueva: el criterio 96 de la 001 exige que el comando siga siendo `eslint . --max-warnings 0`), porque `main` ya usaba 3,9 de los 4 GB que da Node por defecto y la 041a lo cruza. Las reglas del lint no cambian.
+- **DT-15. Índice parcial para la bandeja.** La bandeja lee las fotos `PENDIENTE` por `multimedia_por_aprobar_idx` (`academia_id`,
+  `creado_en`, `id`, solo `PENDIENTE`), en el orden de la bandeja, y el mismo índice sirve para contarlas. Sin él, cada vuelta de la
+  bandeja recorrería todas las fotos de la academia (migración `20261224000031_fotos_con_aprobacion`).
+- **DT-16. El motivo de 3 a 200 caracteres también en la base.** El `CHECK` `multimedia_resolucion_coherente` exige el motivo de una
+  `RECHAZADA` con esa longitud, además de `motivoDeResolucionSchema` en la API. Un rechazo sin motivo o fuera de ese rango no se guarda
+  aunque la API falle.
+- **DT-17. El autor de una foto se reconoce por su nombre en la web.** El criterio 46 no pide el id de quien subió, y los esquemas
+  (`autorDeMultimediaSchema` y `entrenadorDeLaAprobacionSchema`) no lo llevan: la bandeja y la lista de fotos traen solo nombres y
+  apellidos. Por eso la web agrupa las fotos y decide «Borrar» comparando nombres, mientras la API decide siempre por id. De ahí salen
+  F-3 y F-4 de `rondas.md`. Si se quiere cambiar, el id entra en el contrato, no en la web.
 
 ## Preguntas abiertas
 
