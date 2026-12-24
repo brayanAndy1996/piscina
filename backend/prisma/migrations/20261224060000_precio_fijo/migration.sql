@@ -18,7 +18,7 @@ ALTER TABLE "matriculas" NO FORCE ROW LEVEL SECURITY;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.matriculas) THEN
-    RAISE EXCEPTION 'Recrea la base de desarrollo: hay matrículas y la migración del precio fijo no las convierte';
+    RAISE EXCEPTION 'Recrea la base de desarrollo: hay matrículas en «%» y la migración del precio fijo no las convierte. Si es la de pruebas, recréala también (guía de Windows, historia 039a).', current_database();
   END IF;
 END
 $$;

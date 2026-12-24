@@ -246,7 +246,7 @@ model Usuario {
   @@map("usuarios")
 }
 
-/// Un plan de la academia (HU-19, RN-07). El precio ya incluye IGV (D-03) y es la base del cobro proporcional (RN-25). Los arreglos
+/// Un plan de la academia (HU-19, RN-07). El precio ya incluye IGV (D-03) y es fijo por mes (D-43, punto 10). Los arreglos
 /// (días, franjas y niveles) viven en la misma fila. El nombre es único en la academia sin distinguir mayúsculas (índice sobre
 /// `lower(nombre)` a mano en la migración, que Prisma no representa), y los CHECK de los criterios 4 y 33 también van a mano. Solo se borra si
 /// nunca tuvo matrículas (037, D-43; la llave de `matriculas` es `RESTRICT`); con matrículas, se desactiva (spec 004).

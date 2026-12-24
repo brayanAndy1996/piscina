@@ -142,7 +142,7 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'cierres_caja', columna: null, privilegio: 'INSERT' },
     // Historia 030 (criterio 1; D-39): sin UPDATE de la reapertura; las columnas se quedan con su historia, la app ya no las cambia.
     // Historia 007 (criterio 2): `pagos` (sin DELETE; solo cambian al resolverse el estado, quién y cuándo, el motivo y el ticket). La
-    // confirmación pasa al alumno a `ALUMNO_ACTIVO` con su cuenta (`alumnos.estado` y `usuario_id`) y el ajuste del administrador cambia
+    // confirmación pasa al alumno a `ALUMNO_ACTIVO` con su cuenta (`alumnos.estado` y `usuario_id`) y el ajuste del monto cambia
     // `matriculas.monto_ajustado` y `motivo_ajuste`.
     { tabla: 'pagos', columna: null, privilegio: 'SELECT' },
     { tabla: 'pagos', columna: null, privilegio: 'INSERT' },

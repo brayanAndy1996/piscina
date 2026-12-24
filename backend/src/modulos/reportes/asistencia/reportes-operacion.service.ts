@@ -251,7 +251,7 @@ export class ReportesDeOperacionService {
           ? ({ success: true, data: null } as const)
           : montoDeLecturaSchema.safeParse(ajuste.montoAnterior);
       if (matricula === undefined || ajuste.actor === null || !montoAjustado.success || !montoAnterior.success) {
-        // La auditoría no tiene la forma que escribe `cobros.service`: nunca se inventa una cifra (plan, riesgos).
+        // La auditoría no tiene la forma que escriben `cobros.service` y la renovación: nunca se inventa una cifra (plan, riesgos).
         this.registro.error(
           { ajusteId: ajuste.id },
           'Un ajuste de monto de la auditoría no se puede leer para el reporte de excepciones.',
