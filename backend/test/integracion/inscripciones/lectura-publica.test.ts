@@ -1,6 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario trae `horas` en vez de `clases`, los cupos son por día y hora y un cuerpo con `claseIds` responde 400.
 // Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): cada plan suma `vigenciaInicio` y `meses`, y los programados también salen (sin meses si no se pueden elegir todavía).
+// Actualizada por la 039c (spec 039-cobro, criterios 28, 30 y 37; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el formulario suma `mesEnCurso` y `horas[].mesesSinCupo`; `planes[].meses` llega a M+12.
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ponerCupo } from '../../utilidades/cupos-por-hora';
@@ -172,6 +173,7 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
       'horas',
       'hoy',
       'mes',
+      'mesEnCurso',
       'planes',
     ]);
     expect(respuesta.body?.['academia']).toEqual({ nombre: 'Academia A', telefono: '+51 987 654 321' });
@@ -197,7 +199,7 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
     expect([respuesta.body?.['hoy'], respuesta.body?.['mes']]).toEqual(['2026-12-01', '2026-12']);
   });
 
-  it('criterio 6: cada plan trae solo id, nombre, vecesPorSemana, clasesPorMes, duracionMinutos, precio (dos decimales), diasPermitidos, franjasPermitidas, nivelesAplicables, vigenciaInicio y meses', async () => {
+  it('criterio 6: cada plan trae solo id, nombre, vecesPorSemana, clasesPorMes, duracionMinutos, precio (dos decimales), diasPermitidos, franjasPermitidas, nivelesAplicables, vigenciaInicio y meses (de M a M+12)', async () => {
     const respuesta = await leer();
 
     const planes = listaDe(respuesta, 'planes');
@@ -212,13 +214,27 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
       diasPermitidos: [1, 3, 5],
       franjasPermitidas: ['17:00', '18:00', '19:00'],
       nivelesAplicables: ['BASICO', 'INTERMEDIO', 'AVANZADO'],
-      // 038c (criterio 44): el 11/11 solo está abierto noviembre.
+      // 039, criterio 28: un plan sin fechas se puede elegir de M (noviembre) a M+12.
       vigenciaInicio: null,
-      meses: ['2026-11'],
+      meses: [
+        '2026-11',
+        '2026-12',
+        '2027-01',
+        '2027-02',
+        '2027-03',
+        '2027-04',
+        '2027-05',
+        '2027-06',
+        '2027-07',
+        '2027-08',
+        '2027-09',
+        '2027-10',
+        '2027-11',
+      ],
     });
   });
 
-  it('criterio 6 (038c, 44): nunca ofrece planes inactivos ni vencidos; sí el que vence hoy, el que empieza hoy y el programado, sin meses (la fecha es la de Lima)', async () => {
+  it('criterio 6 (038c, 44): nunca ofrece planes inactivos ni vencidos; sí el que vence hoy (solo el mes en curso), el que empieza hoy (hasta M+12) y el programado para mañana (desde M+1) (la fecha es la de Lima)', async () => {
     ctx.reloj.fijar(new Date('2026-11-12T03:00:00.000Z')); // 22:00 del 11 de noviembre en Lima
     const base = {
       veces_por_semana: 1,
@@ -248,9 +264,23 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
     expect(ids).toEqual(expect.arrayContaining([e.plan.id, venceHoy.id, empiezaHoy.id, programado.id]));
     for (const excluido of [inactivo, vencido, e.planB]) expect(ids).not.toContain(excluido.id);
     expect(ids).toHaveLength(4);
-    expect(mesesDe(programado.id)).toEqual([]);
+    const desdeDiciembre = [
+      '2026-12',
+      '2027-01',
+      '2027-02',
+      '2027-03',
+      '2027-04',
+      '2027-05',
+      '2027-06',
+      '2027-07',
+      '2027-08',
+      '2027-09',
+      '2027-10',
+      '2027-11',
+    ];
+    expect(mesesDe(programado.id)).toEqual(desdeDiciembre);
     expect(mesesDe(venceHoy.id)).toEqual(['2026-11']);
-    expect(mesesDe(empiezaHoy.id)).toEqual(['2026-11']);
+    expect(mesesDe(empiezaHoy.id)).toEqual(['2026-11', ...desdeDiciembre]);
   });
 
   it('criterio 24: `horas` trae cada día (lunes a sábado) de cada hora abierta con su cupo, y nada de clases ni entrenadores', async () => {
@@ -261,7 +291,8 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
     const esperadas = [1, 2, 3, 4, 5, 6].flatMap((dia) => ['08:00', '17:00', '18:00'].map((hora) => `${dia}@${hora}`));
     expect(claves).toEqual(esperadas.sort());
     for (const hora of horas) {
-      expect(Object.keys(hora).sort()).toEqual(['cuposRestantes', 'diaSemana', 'horaInicio']);
+      expect(Object.keys(hora).sort()).toEqual(['cuposRestantes', 'diaSemana', 'horaInicio', 'mesesSinCupo']);
+      expect(hora['mesesSinCupo']).toEqual([]);
       expect(hora['cuposRestantes']).toBe(20);
     }
     expect(respuesta.texto).not.toContain(e.entrenadorA.id);

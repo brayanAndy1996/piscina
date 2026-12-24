@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterio 37; aprobada por Bryan el 23/12/2026): cada hora del formulario suma `mesesSinCupo`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { enLima } from '../../utilidades/caja';
@@ -59,7 +60,12 @@ describe('las vías que escriben con el cupo por hora (criterios 24, 25, 29 y 31
     const respuesta = await enviar(cuerpo);
 
     expect(formulario.status, formulario.texto).toBe(200);
-    expect(formulario.body?.['horas']).toContainEqual({ diaSemana: 1, horaInicio: '18:00', cuposRestantes: 20 });
+    expect(formulario.body?.['horas']).toContainEqual({
+      diaSemana: 1,
+      horaInicio: '18:00',
+      cuposRestantes: 20,
+      mesesSinCupo: [],
+    });
     expect(respuesta.status, respuesta.texto).toBe(201);
     const { rows } = await ejecutarComo(
       'propietario',

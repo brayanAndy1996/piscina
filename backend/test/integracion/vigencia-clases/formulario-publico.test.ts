@@ -1,5 +1,6 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23, 24 y 26 y «Pruebas protegidas que cambian»; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): el formulario público ofrece `horas` y no `clases`, y un horario sin clase vigente ya no se rechaza: queda «sin entrenador» hasta que la clase exista. Reemplaza el criterio 6 de la 031a en la oferta, la cotización y el envío.
+// Actualizada por la 039c (spec 039-cobro, criterio 37; aprobada por Bryan el 23/12/2026): cada hora del formulario suma `mesesSinCupo`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { vistaDe } from '../../utilidades/dia-y-hora';
@@ -69,7 +70,7 @@ describe('formulario, cotización y envío públicos con la vigencia de las clas
         for (const clase of [v, d, inactiva, sinVigencia]) expect(cuposDe(respuesta, clase.id)).toBe(50);
         expect(Object.keys(respuesta.body ?? {})).not.toContain('clases');
         for (const hora of horasDelFormulario(respuesta)) {
-          expect(Object.keys(hora).sort()).toEqual(['cuposRestantes', 'diaSemana', 'horaInicio']);
+          expect(Object.keys(hora).sort()).toEqual(['cuposRestantes', 'diaSemana', 'horaInicio', 'mesesSinCupo']);
         }
       },
     );
