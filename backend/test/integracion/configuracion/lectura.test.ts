@@ -1,3 +1,4 @@
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): sale `diasPrioridadRenovacion` de la configuración (quedan cinco campos).
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BaseDatos } from '../../../src/infraestructura/prisma';
@@ -56,7 +57,6 @@ describe('lectura de la configuración (criterios 1 a 3, 6, 20 y 21)', () => {
     esperarConfiguracion(respuesta.body, {
       toleranciaTardanzaMinutos: 10,
       diasPorVencer: 5,
-      diasPrioridadRenovacion: 5,
       intentosInicioSesion: 5,
       minutosBloqueo: 15,
       telefono: null,
