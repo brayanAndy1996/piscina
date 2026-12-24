@@ -1,5 +1,7 @@
 import {
   NOMBRE_DIA,
+  horaFinDe,
+  type Bloque,
   NOMBRE_NIVEL,
   type AlcanceDeReporteDeAsistencia,
   type DiaSemana,
@@ -71,7 +73,7 @@ export function documento(
 
 /** Los filtros en palabras de un reporte: solo los pedidos, con el nombre leído en la misma lectura (el id nunca va en el archivo). */
 export function filtrosEnPalabras(
-  filtros: Readonly<Record<string, string | undefined>> | null,
+  filtros: Readonly<Record<string, string | number | undefined>> | null,
   etiquetas: EtiquetasDeAsistencia,
 ): FiltroEnPalabras[] {
   const palabras: FiltroEnPalabras[] = [];
@@ -80,7 +82,10 @@ export function filtrosEnPalabras(
   };
   const nivel = filtros?.['nivel'];
   dice('Nivel', nivel === undefined ? undefined : NOMBRE_NIVEL[nivel as keyof typeof NOMBRE_NIVEL]);
-  dice('Hora de inicio', filtros?.['horaInicio']);
+  const dia = filtros?.['diaSemana'];
+  dice('Día', dia === undefined ? undefined : NOMBRE_DIA[dia as DiaSemana]);
+  const horaInicio = filtros?.['horaInicio'];
+  dice('Hora de inicio', horaInicio === undefined ? undefined : String(horaInicio));
   dice('Clase', etiquetas.clase === undefined ? undefined : (etiquetas.clase ?? SIN_COINCIDENCIA));
   dice('Entrenador', etiquetas.entrenador === undefined ? undefined : (etiquetas.entrenador ?? SIN_COINCIDENCIA));
   dice('Plan', etiquetas.plan === undefined ? undefined : (etiquetas.plan ?? SIN_COINCIDENCIA));
@@ -108,7 +113,7 @@ export function documentoDeAsistenciaGeneral(
   respuesta: RespuestaAsistenciaGeneral,
   contexto: ContextoDeAsistencia,
 ): DocumentoDeReporte {
-  const { porClase, sesiones, totales } = respuesta;
+  const { porClase, sesiones, porHora, totales } = respuesta;
   const porClaseTabla = tabla(
     null,
     [
@@ -116,7 +121,6 @@ export function documentoDeAsistenciaGeneral(
       col('Horario', 'texto', 14),
       col('Nivel', 'texto', 12),
       col('Entrenador', 'texto', 26),
-      col('Aforo', 'entero', 8),
       col('Sesiones', 'entero', 10),
       col('Asistentes', 'entero', 11),
       col('Puntuales', 'entero', 11),
@@ -132,7 +136,6 @@ export function documentoDeAsistenciaGeneral(
       horario(fila.clase.horaInicio, fila.clase.horaFin),
       NOMBRE_NIVEL[fila.clase.nivel],
       `${fila.entrenador.nombres} ${fila.entrenador.apellidos}`,
-      fila.aforo,
       fila.sesiones,
       fila.asistentes,
       fila.puntuales,
@@ -141,11 +144,11 @@ export function documentoDeAsistenciaGeneral(
       fila.recuperando,
       fila.faltas,
       fila.promedioPorSesion,
-      fila.porcentajeOcupacion,
+      // La ocupación es de la hora, de todos los niveles: solo el total la tiene (038b, criterio 36).
+      null,
     ]),
     [
       'Total',
-      null,
       null,
       null,
       null,
@@ -169,14 +172,12 @@ export function documentoDeAsistenciaGeneral(
       col('Tipo', 'texto', 20),
       col('Nivel', 'texto', 12),
       col('Entrenador', 'texto', 26),
-      col('Aforo', 'entero', 8),
       col('Asistentes', 'entero', 11),
       col('Puntuales', 'entero', 11),
       col('Tardes', 'entero', 9),
       col('Otro horario', 'entero', 12),
       col('Recuperando', 'entero', 12),
       col('Faltas', 'entero', 9),
-      col('Ocupación', 'porcentaje', 11),
     ],
     sesiones.map((sesion) => [
       sesion.fecha,
@@ -184,21 +185,45 @@ export function documentoDeAsistenciaGeneral(
       horario(sesion.horaInicio, sesion.horaFin),
       NOMBRE_DEL_TIPO_DE_SESION[sesion.tipo],
       NOMBRE_NIVEL[sesion.clase.nivel],
-      // Una sesión de un horario sin clase no tiene entrenador, aforo ni ocupación (038a, criterio 12).
+      // Una sesión de un horario sin clase no tiene entrenador (038a, criterio 12).
       sesion.entrenador === null
         ? 'Sin entrenador asignado'
         : `${sesion.entrenador.nombres} ${sesion.entrenador.apellidos}`,
-      sesion.aforo,
       sesion.asistentes,
       sesion.puntuales,
       sesion.tardes,
       sesion.deOtroHorario,
       sesion.recuperando,
       sesion.faltas,
-      sesion.porcentajeOcupacion,
     ]),
     null,
   );
+  // Por día y hora (038b, criterio 36): solo cuando se mide toda la hora (sin filtros de clase, nivel o entrenador).
+  const porHoraTabla =
+    porHora === null
+      ? null
+      : tabla(
+          null,
+          [
+            col('Día', 'texto', 12),
+            col('Horario', 'texto', 14),
+            col('Fechas', 'entero', 9),
+            col('Cupo', 'entero', 8),
+            col('Asistentes', 'entero', 11),
+            col('Promedio por fecha', 'decimal', 12),
+            col('Ocupación', 'porcentaje', 11),
+          ],
+          porHora.map((fila) => [
+            nombreDelDia(fila.diaSemana),
+            horario(fila.horaInicio, horaFinDe(fila.horaInicio as Bloque)),
+            fila.fechas,
+            fila.cupo,
+            fila.asistentes,
+            fila.promedioPorFecha,
+            fila.porcentajeOcupacion,
+          ]),
+          null,
+        );
   return documento(
     'Asistencia general',
     respuesta,
@@ -206,6 +231,7 @@ export function documentoDeAsistenciaGeneral(
     [
       { nombre: 'Por clase', tablas: [porClaseTabla] },
       { nombre: 'Sesiones', tablas: [sesionesTabla] },
+      ...(porHoraTabla === null ? [] : [{ nombre: 'Por hora', tablas: [porHoraTabla] }]),
     ],
     {
       periodo: textoDelPeriodo(respuesta.desde, respuesta.hasta),

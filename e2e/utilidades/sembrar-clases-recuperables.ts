@@ -1,10 +1,12 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { sembrarCupos } from './sembrar-cupos';
 import { hoyEnLima } from './sembrar-panel';
 import { SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
@@ -148,6 +150,7 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
         [academiaId, dniUnico(), await hash('Clave-del-entrenador-1')],
       )
     ).rows[0]?.id as string;
+    await sembrarCupos(tx, academiaId, ['18:00']);
     const planId = (
       await tx.query<{ id: string }>(
         `INSERT INTO planes (academia_id, nombre, veces_por_semana, clases_por_mes, precio, dias_permitidos, franjas_permitidas, niveles_aplicables)
@@ -158,8 +161,8 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
     ).rows[0]?.id as string;
     const claseId = (
       await tx.query<{ id: string }>(
-        `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-         VALUES ($1::uuid, 'BASICO', 2, '18:00'::time(0), '19:00'::time(0), $2::uuid, 20) RETURNING id::text AS id`,
+        `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+         VALUES ($1::uuid, 'BASICO', 2, '18:00'::time(0), '19:00'::time(0), $2::uuid) RETURNING id::text AS id`,
         [academiaId, entrenadorId],
       )
     ).rows[0]?.id as string;

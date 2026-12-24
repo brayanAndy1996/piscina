@@ -1,3 +1,4 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomBytes } from 'node:crypto';
 import { type APIRequestContext, type BrowserContext, expect, type Page } from '@playwright/test';
 import { llamar } from '../capturas/sembrar';
@@ -204,22 +205,27 @@ export async function llenarElPaso(
     case 'plan': {
       await page.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
       await page.getByRole('radio').first().check({ timeout: 5000 });
-      // «elige N clases, una por día»: se marca la primera clase con cupo de cada día hasta completar las del plan.
+      // Primero los días del plan y después una sola hora para todos (038b, criterio 42).
       const leyenda = await page
-        .getByText(/elige \d+ clases?/)
+        .getByText(/^Días? \(elige \d+\)$/)
         .first()
         .innerText();
-      const necesarias = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
-      const dias = page.locator('div[role="group"]').filter({ has: page.locator('input[type="checkbox"]') });
-      const cuantosDias = await dias.count();
-      let marcadas = 0;
-      for (let dia = 0; dia < cuantosDias && marcadas < necesarias; dia += 1) {
-        const casilla = dias.nth(dia).locator('input[type="checkbox"]:enabled').first();
-        if ((await casilla.count()) === 0) continue;
-        await casilla.check({ timeout: 5000 });
-        marcadas += 1;
+      const necesarios = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
+      const dias = page
+        .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)$/ })
+        .getByRole('checkbox');
+      const marcados = page.getByRole('checkbox', { checked: true }).and(dias);
+      for (let posicion = 0; posicion < (await dias.count()); posicion += 1) {
+        if ((await marcados.count()) >= necesarios) break;
+        const casilla = dias.nth(posicion);
+        if ((await casilla.isEnabled()) && !(await casilla.isChecked())) await casilla.check({ timeout: 5000 });
       }
-      if (marcadas < necesarias) throw new Error('no hay clases con cupo para completar el plan');
+      if ((await marcados.count()) < necesarios) throw new Error('el plan no tiene suficientes días');
+      await page
+        .getByRole('radio', { name: /^\d\d:00 a \d\d:00/ })
+        .and(page.locator(':enabled'))
+        .first()
+        .check({ timeout: 5000 });
       return;
     }
     case 'foto':

@@ -4,7 +4,7 @@ import { diaDeCalendario, fechaDeDiaDeCalendario, metodoPagoSchema } from './caj
 import { estadoCierreSchema, motivoCierreSchema } from './cierres';
 import { estadoClaseParticularSchema } from './clases-particulares';
 import { montoDeLecturaSchema } from './dinero';
-import { diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
+import { diaDelCalendarioSchema, diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
 import { estadoMensualidadSchema } from './mensualidades';
 import { estadoPagoSchema } from './pagos';
 import { estadoVisibleAgendadaSchema, estadoVisibleRecuperableSchema } from './recuperables';
@@ -20,7 +20,7 @@ import {
 
 /**
  * Reportes de asistencia y operación (spec 034, entrega 034a: R4 «Asistencia general», R5 «Asistencia por alumno», R7 «Mensualidades» y las opciones de filtro; entrega 034b: R10 «Clases
- * particulares», R11 «Ocupación de aforo», R13 «Excepciones del administrador» y R15 «Cierres y recuperaciones»). Los
+ * particulares», R11 «Ocupación por hora», R13 «Excepciones del administrador» y R15 «Cierres y recuperaciones»). Los
  * esquemas son estrictos en todos los niveles: una consulta con un parámetro de más (también `academiaId`), repetido o con forma inválida es un 400 (criterio 4), y una
  * respuesta solo lleva lo que dice la sección «Contrato» (criterio 9): de una persona, nombres y apellidos; nunca el DNI, datos de contacto, médicos ni del apoderado.
  * Los porcentajes y los promedios viajan como texto con un decimal (`"45.0"`): se calculan con `Decimal` en la API, nunca con coma flotante.
@@ -176,24 +176,34 @@ export const sesionDeReporteSchema = z.strictObject({
   /** Las horas de la sesión: las de la recuperación de cierre o, si es normal, las de la clase. */
   horaInicio: horaSchema,
   horaFin: horaSchema,
-  /** `null`, como `aforo` y `porcentajeOcupacion`, en una sesión sin clase (038a, criterio 12): no suma aforo a los totales ni entra en `porClase`. */
+  /** `null` en una sesión sin clase (038a, criterio 12): no entra en `porClase`. */
   entrenador: personaDeReporteSchema.nullable(),
-  aforo: cantidadSchema.nullable(),
   ...CIFRAS_DE_ASISTENCIA,
-  porcentajeOcupacion: decimalDeUnDigitoSchema.nullable(),
 });
 export type SesionDeReporte = z.infer<typeof sesionDeReporteSchema>;
 
 export const asistenciaPorClaseSchema = z.strictObject({
   clase: claseDeReporteSchema,
   entrenador: personaDeReporteSchema,
-  aforo: cantidadSchema,
   sesiones: cantidadSchema,
   ...CIFRAS_DE_ASISTENCIA,
   promedioPorSesion: decimalDeUnDigitoSchema,
-  porcentajeOcupacion: decimalDeUnDigitoSchema,
 });
 export type AsistenciaPorClase = z.infer<typeof asistenciaPorClaseSchema>;
+
+/** Un día y hora con sesiones en el rango (038b, criterio 36): `cupo` es el de ahora (`null` = cerrada) y `porcentajeOcupacion` = asistentes × 100 ÷ (cupo × fechas). */
+export const asistenciaPorHoraSchema = z.strictObject({
+  /** El de la fecha de las sesiones: admite el domingo para que un registro antiguo con esa fecha salga y no rompa el reporte. */
+  diaSemana: diaDelCalendarioSchema,
+  horaInicio: horaSchema,
+  /** Cuántos días distintos hubo. */
+  fechas: cantidadSchema,
+  cupo: cantidadSchema.nullable(),
+  asistentes: cantidadSchema,
+  promedioPorFecha: decimalDeUnDigitoSchema,
+  porcentajeOcupacion: decimalDeUnDigitoSchema.nullable(),
+});
+export type AsistenciaPorHora = z.infer<typeof asistenciaPorHoraSchema>;
 
 const filtrosDeAsistenciaGeneralSchema = z.strictObject({
   claseId: z.uuid().optional(),
@@ -207,11 +217,13 @@ export const respuestaAsistenciaGeneralSchema = z.strictObject({
   ...cabeceraDe('ASISTENCIA_GENERAL', filtrosDeAsistenciaGeneralSchema),
   sesiones: z.array(sesionDeReporteSchema),
   porClase: z.array(asistenciaPorClaseSchema),
+  /** `null` con un filtro de clase, nivel o entrenador y en el alcance `SUS_CLASES` (criterio 36): mediría una parte contra el cupo de todos. */
+  porHora: z.array(asistenciaPorHoraSchema).nullable(),
   totales: z.strictObject({
     sesiones: cantidadSchema,
     ...CIFRAS_DE_ASISTENCIA,
     promedioPorSesion: decimalDeUnDigitoSchema,
-    /** `null` si hay sesiones y ninguna tiene aforo (038a, criterio 12); sin sesiones, `"0.0"`. */
+    /** La de las horas abiertas de `porHora` (sus asistentes sobre cupo × días); `null` sin `porHora` o sin ninguna hora abierta. */
     porcentajeOcupacion: decimalDeUnDigitoSchema.nullable(),
   }),
 });
@@ -374,15 +386,18 @@ export const consultaClasesParticularesDeReporteSchema = z
 export type ConsultaClasesParticularesDeReporte = z.infer<typeof consultaClasesParticularesDeReporteSchema>;
 
 /**
- * `GET /api/reportes/ocupacion-aforo` (R11, criterios 11 c y 25): sin periodo (siempre es el mes de hoy) y los filtros de la clase. `mes`, `desde` y `hasta` se declaran para que un valor
+ * `GET /api/reportes/ocupacion-aforo` (R11 «Ocupación por hora», criterios 11 c y 25; 038b, criterio 37): sin periodo (siempre es el mes de hoy) y los filtros de día y hora (los de clase, nivel y entrenador ya no existen). `mes`, `desde` y `hasta` se declaran para que un valor
  * suyo sea un 400 que los nombra («R11 no tiene periodo»), y no el error anónimo de un parámetro de más.
  */
-const MENSAJE_SIN_PERIODO = 'La ocupación de aforo no tiene periodo: siempre es la del mes de hoy.';
+const MENSAJE_SIN_PERIODO = 'La ocupación por hora no tiene periodo: siempre es la del mes de hoy.';
+/** El día de filtro llega como texto en la dirección: de `1` (lunes) a `6` (sábado). */
+const diaDeFiltroSchema = z
+  .string('El día debe ser un número de 1 a 6.')
+  .regex(/^[1-6]$/, 'El día debe ser un número de 1 (lunes) a 6 (sábado).')
+  .transform((texto) => Number(texto) as 1 | 2 | 3 | 4 | 5 | 6);
 export const consultaOcupacionDeAforoSchema = z.strictObject({
-  claseId: z.uuid('La clase no es válida.').optional(),
-  nivel: nivelNatacionSchema.optional(),
+  diaSemana: diaDeFiltroSchema.optional(),
   horaInicio: horaDeFiltroSchema.optional(),
-  entrenadorId: z.uuid('El entrenador no es válido.').optional(),
   mes: z.never(MENSAJE_SIN_PERIODO).optional(),
   desde: z.never(MENSAJE_SIN_PERIODO).optional(),
   hasta: z.never(MENSAJE_SIN_PERIODO).optional(),
@@ -475,32 +490,41 @@ export const respuestaClasesParticularesDeReporteSchema = z.strictObject({
 export type RespuestaClasesParticularesDeReporte = z.infer<typeof respuestaClasesParticularesDeReporteSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// R11 · Ocupación de aforo
+// R11 · Ocupación por hora
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Una clase de la grilla del mes de hoy (criterio 25): `ocupados` = `pagados` + `reservados` + `extras`; `libres` nunca baja de 0. */
-export const ocupacionDeClaseSchema = z.strictObject({
-  clase: claseDeReporteSchema,
-  entrenador: personaDeReporteSchema,
-  aforo: cantidadSchema,
+/** Un día y una hora del mes de hoy (criterio 37): `ocupados` = `pagados` + `reservados` + `extras`; `cupo` `null` si está cerrada (solo sale con gente); `libres` nunca baja de 0. */
+export const ocupacionPorHoraDeReporteSchema = z.strictObject({
+  diaSemana: diaSemanaSchema,
+  horaInicio: horaSchema,
+  horaFin: horaSchema,
+  cupo: cantidadSchema.nullable(),
   pagados: cantidadSchema,
   reservados: cantidadSchema,
   extras: cantidadSchema,
   ocupados: cantidadSchema,
   libres: cantidadSchema,
-  porcentajeOcupacion: decimalDeUnDigitoSchema,
+  porcentajeOcupacion: decimalDeUnDigitoSchema.nullable(),
 });
-export type OcupacionDeClase = z.infer<typeof ocupacionDeClaseSchema>;
+export type OcupacionPorHoraDeReporte = z.infer<typeof ocupacionPorHoraDeReporteSchema>;
+
+const filtrosDeOcupacionSchema = z.strictObject({
+  diaSemana: diaSemanaSchema.optional(),
+  horaInicio: horaSchema.optional(),
+});
+export type FiltrosDeOcupacion = z.infer<typeof filtrosDeOcupacionSchema>;
 
 export const respuestaOcupacionDeAforoSchema = z.strictObject({
-  ...cabeceraDe('OCUPACION_AFORO', filtrosDeAsistenciaGeneralSchema, mesTextoSchema),
-  clases: z.array(ocupacionDeClaseSchema),
+  ...cabeceraDe('OCUPACION_AFORO', filtrosDeOcupacionSchema, mesTextoSchema),
+  horas: z.array(ocupacionPorHoraDeReporteSchema),
   totales: z.strictObject({
-    clases: cantidadSchema,
-    aforo: cantidadSchema,
+    horas: cantidadSchema,
+    /** La suma de los cupos de las horas abiertas de las filas. */
+    cupo: cantidadSchema,
     ocupados: cantidadSchema,
     libres: cantidadSchema,
-    porcentajeOcupacion: decimalDeUnDigitoSchema,
+    /** Los ocupados de las horas abiertas sobre `cupo`; `null` si no hay ninguna abierta. */
+    porcentajeOcupacion: decimalDeUnDigitoSchema.nullable(),
   }),
 });
 export type RespuestaOcupacionDeAforo = z.infer<typeof respuestaOcupacionDeAforoSchema>;

@@ -1,7 +1,9 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23, 24 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): `clasesDelPlan` pasa a `horasDelPlan` (día y hora, sin nivel ni clase) y los cupos y la prioridad son por hora.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diaYHoraDeClase, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { enLima } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -16,16 +18,17 @@ import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/
 import {
   cambiarHorario,
   CLAVES_DE_LA_CLASE_ACTUAL,
-  CLAVES_DE_LA_CLASE_DEL_PLAN,
+  CLAVES_DE_LA_HORA_DEL_PLAN,
   CLAVES_DE_LA_LECTURA,
   CLAVES_DE_LA_MATRICULA_DE_LA_LECTURA,
   CLAVES_DEL_ALUMNO_DE_LA_LECTURA,
   CLAVES_DEL_PLAN_DE_LA_LECTURA,
   cargarContratoDeLectura,
-  clasesConPrioridad,
+  claveDeHora,
   codigoDeRespuesta,
   crearAlumnoDeHorario,
-  cuposPorClase,
+  cuposPorHora,
+  horasConPrioridad,
   type EscenarioDeHorario,
   instantaneaDeHorario,
   lecturaDe,
@@ -60,11 +63,11 @@ import { cookieDeSesion } from '../../utilidades/superadmins';
 import { actualizarUsuario, fijarEstadoDeAcademia } from '../../utilidades/usuarios';
 
 // Criterio 46 (crítico, HU-03, sección 2.1, D-23, Ley 29733; DT-38): `GET /api/alumnos/{id}/horario`, con `@Permiso('MODIFICAR_HORARIO_ALUMNO')`, responde 200 `horarioDelAlumnoSchema` (estricto): `alumno` (`id`, `nivel`) y `matriculas`, las que el criterio 35 deja cambiar (de M o de M+1, `VIGENTE` o en verificación; no una reserva de 24 horas,
-// `FINALIZADA` ni `CANCELADA`), ordenadas por mes; si no tiene ninguna, `matriculas: []`. Cada una: `id`, `mes`, `estado` (`VIGENTE` o `EN_VERIFICACION`), `plan` (`id`, `nombre`, `vecesPorSemana`, `diasPermitidos` y `franjasPermitidas`, tal como está hoy), `clases` (las actuales), `clasesTotales`, `clasesUsadas` y `clasesDelPlan`: las clases activas del nivel actual del alumno en los días y franjas
+// `FINALIZADA` ni `CANCELADA`), ordenadas por mes; si no tiene ninguna, `matriculas: []`. Cada una: `id`, `mes`, `estado` (`VIGENTE` o `EN_VERIFICACION`), `plan` (`id`, `nombre`, `vecesPorSemana`, `diasPermitidos` y `franjasPermitidas`, tal como está hoy), `clases` (las actuales), `clasesTotales`, `clasesUsadas` y `horasDelPlan` (038b, criterio 27): las horas abiertas en los días y franjas
 // del plan, ordenadas por día, hora e id. Su `cuposRestantes` es el cupo libre de la clase para ese alumno en el mes de la matrícula, sin contar la matrícula que se cambia (definición «Cupo libre», con las reservas de prioridad si es de M+1; nunca negativo) y `conPrioridad` es `true` solo si la matrícula es de M+1 y la clase está en su matrícula de M `VIGENTE`. Coincide con el criterio 36: con `RELOJ` fijo,
-// un cambio válido que agrega una clase que la matrícula no tenía responde `SIN_CUPO` por ella si y solo si su `cuposRestantes` es 0. Una clase actual que ya no cumple el plan o el nivel no aparece en `clasesDelPlan`. Sin DNI, datos médicos ni apoderado. Una transacción de la academia de la sesión, sin bloqueos, sin escribir ni auditar. `ENTRENADOR` y `ALUMNO`, 403 `SIN_PERMISO`; las demás respuestas de acceso del
+// un cambio válido que agrega una hora que la matrícula no tenía responde `SIN_CUPO` por ella si y solo si su `cuposRestantes` es 0. Una hora actual que ya no cumple el plan no aparece en `horasDelPlan`. Sin DNI, datos médicos ni apoderado. Una transacción de la academia de la sesión, sin bloqueos, sin escribir ni auditar. `ENTRENADOR` y `ALUMNO`, 403 `SIN_PERMISO`; las demás respuestas de acceso del
 // criterio 17; un `{id}` que no es UUID, inexistente, de otra academia o de un `CLIENTE`, 404 `NO_ENCONTRADO`; `?academiaId=` no cambia nada; `HEAD`, 404. Con A y B: el alumno de B con la sesión de A responde 404 y la ocupación y las reservas solo cuentan matrículas de A.
-// Lecturas estrictas elegidas: (1) «ahora» es el viernes 27/11/2026 a las 10:00 de Lima (dentro de la ventana de renovación, N = 5): M es noviembre y M+1, diciembre; (2) «en verificación» es la matrícula `RESERVADA` sin vencimiento con un pago `PENDIENTE_VERIFICACION` (la renovación por Yape sin aprobar); una reserva de 24 horas es `RESERVADA` con `reserva_vence_en`; (3) el orden de `clasesDelPlan` es día, luego
+// Lecturas estrictas elegidas: (1) «ahora» es el viernes 27/11/2026 a las 10:00 de Lima (dentro de la ventana de renovación, N = 5): M es noviembre y M+1, diciembre; (2) «en verificación» es la matrícula `RESERVADA` sin vencimiento con un pago `PENDIENTE_VERIFICACION` (la renovación por Yape sin aprobar); una reserva de 24 horas es `RESERVADA` con `reserva_vence_en`; (3) el orden de `horasDelPlan` es día, luego
 // hora de inicio, luego id (texto del UUID en minúsculas); (4) las claves del JSON se comparan sin importar el orden; los arreglos del plan, sin importar el orden; las `clases` actuales, por id; (5) el alumno que cambia la matrícula de M+1 es «titular» de c si su matrícula de M `VIGENTE` la incluye, y para él las reservas no restan (definición de «Cupo libre»); los alumnos que `llenarClase` siembra son `CLIENTE`, así que
 // ocupan cupo pero no apartan lugar; (6) los titulares de `sembrarTitulares` son `ALUMNO_ACTIVO` con matrícula de noviembre `VIGENTE`; (7) la coherencia con el cambio se prueba con un alumno nuevo por cada clase (el cambio que entra modifica la ocupación de esa clase y de ninguna otra de la lista).
 
@@ -93,18 +96,6 @@ function clavesDe(valor: unknown, acumuladas: Set<string> = new Set()): Set<stri
   return acumuladas;
 }
 
-/** El orden que pide el criterio 46: día, hora de inicio e id. */
-function enOrdenDeLista(clases: readonly ClaseDePrueba[]): string[] {
-  return [...clases]
-    .sort(
-      (a, b) =>
-        a.dia_semana - b.dia_semana ||
-        a.hora_inicio.localeCompare(b.hora_inicio) ||
-        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-    )
-    .map((clase) => clase.id);
-}
-
 describe('el contrato horarioDelAlumnoSchema (criterio 46)', () => {
   const valido = () => ({
     alumno: { id: randomUUID(), nivel: 'BASICO' },
@@ -123,10 +114,8 @@ describe('el contrato horarioDelAlumnoSchema (criterio 46)', () => {
         clases: [{ id: randomUUID(), diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
         clasesTotales: 12,
         clasesUsadas: 0,
-        clasesDelPlan: [
+        horasDelPlan: [
           {
-            id: randomUUID(),
-            nivel: 'BASICO',
             diaSemana: 1,
             horaInicio: '18:00',
             horaFin: '19:00',
@@ -166,8 +155,8 @@ describe('el contrato horarioDelAlumnoSchema (criterio 46)', () => {
       (v) => void Object.assign(primera(v).clases[0] ?? {}, { cuposRestantes: 1 }),
     ],
     [
-      'un campo de más en una clase del plan',
-      (v) => void Object.assign(primera(v).clasesDelPlan[0] ?? {}, { aforo: 20 }),
+      'un campo de más en una hora del plan (el id de una clase)',
+      (v) => void Object.assign(primera(v).horasDelPlan[0] ?? {}, { id: randomUUID() }),
     ],
     [
       'el estado RESERVADA',
@@ -187,17 +176,17 @@ describe('el contrato horarioDelAlumnoSchema (criterio 46)', () => {
         primera(v).mes = '2026-13';
       },
     ],
-    ['cuposRestantes negativo', (v) => void Object.assign(primera(v).clasesDelPlan[0] ?? {}, { cuposRestantes: -1 })],
+    ['cuposRestantes negativo', (v) => void Object.assign(primera(v).horasDelPlan[0] ?? {}, { cuposRestantes: -1 })],
     [
       'un nivel que no existe',
       (v) => {
         v.alumno.nivel = 'EXPERTO';
       },
     ],
-    ['sin clasesDelPlan', (v) => void delete (primera(v) as Objeto)['clasesDelPlan']],
+    ['sin horasDelPlan', (v) => void delete (primera(v) as Objeto)['horasDelPlan']],
     [
-      'sin conPrioridad en una clase del plan',
-      (v) => void delete (primera(v).clasesDelPlan[0] as Objeto)['conPrioridad'],
+      'sin conPrioridad en una hora del plan',
+      (v) => void delete (primera(v).horasDelPlan[0] as Objeto)['conPrioridad'],
     ],
     ['sin alumno', (v) => void delete (v as Objeto)['alumno']],
   ])('criterio 46: rechaza %s (estricto)', async (_nombre, cambio) => {
@@ -279,33 +268,17 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       [A(), claseId, estado],
       { academiaId: A() },
     );
-  const todasLasClasesDeA = (): ClaseDePrueba[] => [
-    esc.e.lunes,
-    esc.e.miercoles,
-    esc.e.viernes,
-    esc.e.lunes17,
-    esc.e.martes,
-    esc.e.lunes08,
-    esc.e.intermedioLunes,
-    esc.lunes19,
-    esc.martes08,
-    esc.martes10,
-    esc.miercoles10,
-    esc.miercoles19,
-    esc.sabado17,
-  ];
-  /** Las clases de A de un nivel que caen en los días y franjas dados, en el orden de la lista. */
-  const delPlan = (
-    dias: readonly number[],
-    franjas: readonly string[],
-    nivel = 'BASICO',
-    clases: readonly ClaseDePrueba[] = todasLasClasesDeA(),
-  ) =>
-    enOrdenDeLista(
-      clases.filter(
-        (c) => c.activo && c.nivel === nivel && dias.includes(c.dia_semana) && franjas.includes(c.hora_inicio),
-      ),
-    );
+  /** Los días y franjas dados, todos abiertos en A, en el orden de la lectura (día y hora), como `día@HH:MM`. */
+  const horasDe = (dias: readonly number[], franjas: readonly string[]): string[] =>
+    dias.flatMap((dia) => franjas.map((hora) => claveDeHora(dia, hora)));
+  const clavesDelPlan = (matricula: MatriculaDeLaLectura): string[] =>
+    matricula.horasDelPlan.map((h) => claveDeHora(h.diaSemana, h.horaInicio));
+  /** La clave `día@HH:MM` del día y la hora de una clase. */
+  const clave = (claseId: string): string => {
+    const { diaSemana, horaInicio } = diaYHoraDeClase(claseId);
+    return claveDeHora(diaSemana, horaInicio);
+  };
+  const cuposDeClase = (matricula: MatriculaDeLaLectura, claseId: string) => cuposPorHora(matricula)[clave(claseId)];
 
   describe('la forma de la respuesta', () => {
     it('criterio 46: responde 200 con las claves exactas, que cumplen horarioDelAlumnoSchema, y el alumno solo con id y nivel', async () => {
@@ -323,9 +296,8 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       expect(Object.keys(matricula).sort()).toEqual(CLAVES_DE_LA_MATRICULA_DE_LA_LECTURA);
       expect(Object.keys(matricula.plan).sort()).toEqual(CLAVES_DEL_PLAN_DE_LA_LECTURA);
       for (const clase of matricula.clases) expect(Object.keys(clase).sort()).toEqual(CLAVES_DE_LA_CLASE_ACTUAL);
-      expect(matricula.clasesDelPlan.length).toBeGreaterThan(0);
-      for (const clase of matricula.clasesDelPlan)
-        expect(Object.keys(clase).sort()).toEqual(CLAVES_DE_LA_CLASE_DEL_PLAN);
+      expect(matricula.horasDelPlan.length).toBeGreaterThan(0);
+      for (const hora of matricula.horasDelPlan) expect(Object.keys(hora).sort()).toEqual(CLAVES_DE_LA_HORA_DEL_PLAN);
       const validacion = horarioDelAlumnoSchema.safeParse(respuesta.body);
       expect(validacion.success, JSON.stringify(validacion.error)).toBe(true);
     });
@@ -537,21 +509,14 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
     });
   });
 
-  describe('clasesDelPlan: lo que se puede elegir', () => {
-    it('criterio 46: son las clases activas del nivel del alumno en los días y franjas del plan, ordenadas por día, hora e id, con la forma de la oferta', async () => {
-      // Corrección del orquestador (27/11/2026): no puede haber dos clases activas del mismo nivel, día y hora
-      // (`clases_nivel_bloque_activo_key`), así que el desempate por id no se puede sembrar; se comprueba el orden por día y hora.
+  describe('horasDelPlan: lo que se puede elegir', () => {
+    it('criterio 27: son las horas abiertas en los días y franjas del plan, por día y hora, sin ids ni nivel', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
 
       const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      const esperadas = delPlan([1, 3, 5], ['17:00', '18:00', '19:00'], 'BASICO', todasLasClasesDeA());
-      expect(esperadas).toHaveLength(6);
-      expect(matricula.clasesDelPlan.map((c) => c.id)).toEqual(esperadas);
-      const lunes17 = matricula.clasesDelPlan.find((c) => c.id === esc.e.lunes17.id);
-      expect(lunes17).toEqual({
-        id: esc.e.lunes17.id,
-        nivel: 'BASICO',
+      expect(clavesDelPlan(matricula)).toEqual(horasDe([1, 3, 5], ['17:00', '18:00', '19:00']));
+      expect(matricula.horasDelPlan[0]).toEqual({
         diaSemana: 1,
         horaInicio: '17:00',
         horaFin: '18:00',
@@ -560,42 +525,39 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       });
     });
 
-    it('criterio 46: con el plan de una clase por semana (días 1, 2, 3, 5 y 6; franjas de 10:00 a 19:00 sin las de 08:00) salen diez clases, y no las de otro nivel ni las fuera de franja', async () => {
+    it('criterio 27: con el plan de una clase por semana (días 1, 2, 3, 5 y 6; franjas de 10:00, 17:00, 18:00 y 19:00) salen veinte horas, tengan o no clase, y nunca las 08:00', async () => {
       const alumno = await alumnoUnDia();
 
       const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      const esperadas = delPlan([1, 2, 3, 5, 6], ['10:00', '17:00', '18:00', '19:00']);
-      expect(esperadas).toHaveLength(10);
-      expect(matricula.clasesDelPlan.map((c) => c.id)).toEqual(esperadas);
-      expect(matricula.clasesDelPlan.map((c) => c.id)).not.toContain(esc.e.intermedioLunes.id);
-      expect(matricula.clasesDelPlan.map((c) => c.id)).not.toContain(esc.e.lunes08.id);
+      expect(clavesDelPlan(matricula)).toEqual(horasDe([1, 2, 3, 5, 6], ['10:00', '17:00', '18:00', '19:00']));
     });
 
-    it('criterio 46: con el nivel actual INTERMEDIO solo salen las clases de ese nivel; las clases actuales (básicas) siguen en `clases` pero no en clasesDelPlan', async () => {
+    it('criterio 27: el nivel actual del alumno no cambia las horas, y las clases actuales siguen en `clases`', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await cambiarAlumno(A(), alumno.alumnoId, { nivel: 'INTERMEDIO' });
 
       const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      expect(matricula.clasesDelPlan.map((c) => c.id)).toEqual([esc.e.intermedioLunes.id]);
-      expect(matricula.clasesDelPlan[0]?.nivel).toBe('INTERMEDIO');
+      expect(clavesDelPlan(matricula)).toEqual(horasDe([1, 3, 5], ['17:00', '18:00', '19:00']));
       expect(matricula.clases.map((c) => c.id).sort()).toEqual(
         [esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id].sort(),
       );
     });
 
-    it('criterio 46: una clase desactivada no aparece', async () => {
+    it('criterio 27: una clase desactivada no quita su hora, y una hora cerrada no aparece', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await desactivarClase(A(), esc.miercoles19.id);
+      const [conClaseInactiva] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
+      await ponerCupo(A(), '19:00', null);
 
-      const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
+      const [conHoraCerrada] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      expect(matricula.clasesDelPlan.map((c) => c.id)).not.toContain(esc.miercoles19.id);
-      expect(matricula.clasesDelPlan).toHaveLength(5);
+      expect(clavesDelPlan(conClaseInactiva)).toEqual(horasDe([1, 3, 5], ['17:00', '18:00', '19:00']));
+      expect(clavesDelPlan(conHoraCerrada)).toEqual(horasDe([1, 3, 5], ['17:00', '18:00']));
     });
 
-    it('criterio 46: el plan se lee tal como está hoy: si cambió el nombre y las franjas, las clases actuales que ya no cumplen siguen en `clases` y no aparecen en clasesDelPlan', async () => {
+    it('criterio 27: el plan se lee tal como está hoy: si cambió el nombre y las franjas, las clases actuales siguen en `clases` y sus horas ya no se ofrecen', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await actualizarFila('propietario', 'planes', A(), esc.e.plan.id, {
         nombre: 'Plan renombrado',
@@ -609,13 +571,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       expect(matricula.clases.map((c) => c.id).sort()).toEqual(
         [esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id].sort(),
       );
-      expect(matricula.clasesDelPlan.map((c) => c.id)).toEqual(delPlan([1, 3, 5], ['17:00', '19:00']));
-      for (const actual of matricula.clases) {
-        expect(
-          matricula.clasesDelPlan.map((c) => c.id),
-          'la clase de las 18:00 ya no cumple la franja',
-        ).not.toContain(actual.id);
-      }
+      expect(clavesDelPlan(matricula)).toEqual(horasDe([1, 3, 5], ['17:00', '19:00']));
     });
   });
 
@@ -625,8 +581,8 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      expect(matricula.clasesDelPlan.every((c) => c.cuposRestantes === AFORO)).toBe(true);
-      expect(matricula.clasesDelPlan.every((c) => !c.conPrioridad)).toBe(true);
+      expect(matricula.horasDelPlan.every((h) => h.cuposRestantes === AFORO)).toBe(true);
+      expect(matricula.horasDelPlan.every((h) => !h.conPrioridad)).toBe(true);
     });
 
     it('criterio 46: aforo menos la ocupación del mes: cuentan VIGENTE, la reserva de 24 horas sin vencer y la que está en verificación; no cuentan la reserva vencida, FINALIZADA, CANCELADA ni otros meses', async () => {
@@ -654,8 +610,8 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      expect(cuposPorClase(matricula)[clase]).toBe(AFORO - (3 + 2 + 2));
-      expect(cuposPorClase(matricula)[esc.lunes19.id], 'una clase sin ocupación sigue entera').toBe(AFORO);
+      expect(cuposDeClase(matricula, clase)).toBe(AFORO - (3 + 2 + 2));
+      expect(cuposDeClase(matricula, esc.lunes19.id), 'una clase sin ocupación sigue entera').toBe(AFORO);
     });
 
     it('criterio 46: no cuenta la matrícula que se cambia: con 19 matrículas más en su propia clase (20 con la suya), le queda 1', async () => {
@@ -664,7 +620,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      expect(cuposPorClase(matricula)[esc.e.lunes.id]).toBe(1);
+      expect(cuposDeClase(matricula, esc.e.lunes.id)).toBe(1);
     });
 
     it('criterio 46: nunca es negativo: con la clase pasada de su aforo (25 más la propia), cuposRestantes es 0', async () => {
@@ -673,8 +629,8 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      expect(cuposPorClase(matricula)[esc.e.miercoles.id]).toBe(0);
-      expect(matricula.clasesDelPlan.every((c) => c.cuposRestantes >= 0)).toBe(true);
+      expect(cuposDeClase(matricula, esc.e.miercoles.id)).toBe(0);
+      expect(matricula.horasDelPlan.every((h) => h.cuposRestantes >= 0)).toBe(true);
     });
 
     it('criterio 46: en noviembre conPrioridad es siempre false, aunque el alumno tenga la clase en su matrícula VIGENTE', async () => {
@@ -682,7 +638,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const [matricula] = (await leerBien(alumno.alumnoId)).matriculas as [MatriculaDeLaLectura];
 
-      expect(clasesConPrioridad(matricula)).toEqual([]);
+      expect(horasConPrioridad(matricula)).toEqual([]);
     });
 
     it('criterio 46: la ocupación de diciembre no cuenta para la matrícula de noviembre, ni la de noviembre para la de diciembre: cada una lee su mes', async () => {
@@ -694,8 +650,8 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const lectura = await leerBien(alumno.alumnoId);
 
-      expect(cuposPorClase(delMes(lectura.matriculas, '2026-11'))[clase]).toBe(AFORO - 5);
-      expect(cuposPorClase(delMes(lectura.matriculas, '2026-12'))[clase]).toBe(AFORO - 9);
+      expect(cuposDeClase(delMes(lectura.matriculas, '2026-11'), clase)).toBe(AFORO - 5);
+      expect(cuposDeClase(delMes(lectura.matriculas, '2026-12'), clase)).toBe(AFORO - 9);
     });
   });
 
@@ -715,13 +671,13 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const matricula = await deDiciembre(alumno.alumnoId);
 
-      const cupos = cuposPorClase(matricula);
-      expect(cupos[esc.e.lunes17.id]).toBe(1);
-      expect(cupos[esc.miercoles19.id]).toBe(0);
-      expect(cupos[esc.e.viernes.id]).toBe(AFORO);
+      const cupos = cuposPorHora(matricula);
+      expect(cupos[clave(esc.e.lunes17.id)]).toBe(1);
+      expect(cupos[clave(esc.miercoles19.id)]).toBe(0);
+      expect(cupos[clave(esc.e.viernes.id)]).toBe(AFORO);
       // Corrección del orquestador (27/11/2026): `alumnoDeDiciembre()` lo hace titular de `sabado17` (está en su matrícula
       // de noviembre VIGENTE), así que esa es la única con prioridad; no lo es de lunes17, miércoles19 ni viernes.
-      expect(clasesConPrioridad(matricula), 'solo es titular de sabado17').toEqual([esc.sabado17.id]);
+      expect(horasConPrioridad(matricula), 'solo es titular de sabado17').toEqual([clave(esc.sabado17.id)]);
     });
 
     it('criterio 46: quien es titular de la clase (la tiene en su matrícula de noviembre VIGENTE) no pierde los apartados: aforo menos la ocupación de diciembre, con conPrioridad true solo en esa clase', async () => {
@@ -732,12 +688,12 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const matricula = await deDiciembre(titular.alumnoId);
 
-      const cupos = cuposPorClase(matricula);
-      expect(cupos[esc.e.lunes17.id], 'para el titular: 20 − 6 de diciembre, sin restar los 19 apartados').toBe(
+      const cupos = cuposPorHora(matricula);
+      expect(cupos[clave(esc.e.lunes17.id)], 'para el titular: 20 − 6 de diciembre, sin restar los 19 apartados').toBe(
         AFORO - 6,
       );
-      expect(cupos[esc.miercoles19.id], 'en la clase donde no es titular sí pierde los 20 apartados').toBe(0);
-      expect(clasesConPrioridad(matricula)).toEqual([esc.e.lunes17.id]);
+      expect(cupos[clave(esc.miercoles19.id)], 'en la clase donde no es titular sí pierde los 20 apartados').toBe(0);
+      expect(horasConPrioridad(matricula)).toEqual([clave(esc.e.lunes17.id)]);
     });
 
     it('criterio 46: no cuenta la matrícula que se cambia: con la suya de diciembre ya en la clase y 18 más, a un titular le quedan 2 (20 − 18)', async () => {
@@ -747,8 +703,8 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const matricula = await deDiciembre(titular.alumnoId);
 
-      expect(cuposPorClase(matricula)[esc.e.lunes17.id]).toBe(2);
-      expect(clasesConPrioridad(matricula)).toEqual([esc.e.lunes17.id]);
+      expect(cuposDeClase(matricula, esc.e.lunes17.id)).toBe(2);
+      expect(horasConPrioridad(matricula)).toEqual([clave(esc.e.lunes17.id)]);
     });
 
     it('criterio 46: los titulares que ya tienen su matrícula de diciembre en la clase no se cuentan dos veces: ocupan, pero no apartan', async () => {
@@ -760,7 +716,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const matricula = await deDiciembre(alumno.alumnoId);
 
-      expect(cuposPorClase(matricula)[clase]).toBe(AFORO - conDic - sinDic);
+      expect(cuposDeClase(matricula, clase)).toBe(AFORO - conDic - sinDic);
     });
 
     it('criterio 46: una matrícula de noviembre en verificación no aparta lugar (DR-12): con 19 así en la clase, quien no es titular la ve entera', async () => {
@@ -772,7 +728,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const matricula = await deDiciembre(alumno.alumnoId);
 
-      expect(cuposPorClase(matricula)[esc.e.viernes.id]).toBe(AFORO);
+      expect(cuposDeClase(matricula, esc.e.viernes.id)).toBe(AFORO);
     });
 
     it('criterio 46: quien tiene la clase en una matrícula de noviembre en verificación no tiene prioridad: conPrioridad false y pierde los apartados', async () => {
@@ -785,8 +741,8 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const matricula = await deDiciembre(alumno.alumnoId);
 
-      expect(clasesConPrioridad(matricula)).toEqual([]);
-      expect(cuposPorClase(matricula)[esc.e.lunes17.id]).toBe(1);
+      expect(horasConPrioridad(matricula)).toEqual([]);
+      expect(cuposDeClase(matricula, esc.e.lunes17.id)).toBe(1);
     });
 
     it('criterio 46: los alumnos CLIENTE que ocupan noviembre no apartan lugar en diciembre: con 20 en noviembre, la clase queda entera en diciembre', async () => {
@@ -795,7 +751,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const matricula = await deDiciembre(alumno.alumnoId);
 
-      expect(cuposPorClase(matricula)[esc.e.lunes17.id]).toBe(AFORO);
+      expect(cuposDeClase(matricula, esc.e.lunes17.id)).toBe(AFORO);
     });
   });
 
@@ -821,14 +777,14 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       const sondas: AlumnoDeAsistencia[] = [];
       for (let i = 0; i < elegidas.length; i++) sondas.push(await alumnoUnDia());
       const lectura = await leerBien(lector.alumnoId);
-      const cupos = cuposPorClase(delMes(lectura.matriculas, '2026-11'));
+      const cupos = cuposPorHora(delMes(lectura.matriculas, '2026-11'));
 
       const resultados: [string, number, [number, string | undefined]][] = [];
       for (const [i, clase] of elegidas.entries()) {
         const respuesta = await cambiarHorario(ctx, cookies.secretaria, (sondas[i] as AlumnoDeAsistencia).matriculaId, [
           clase.id,
         ]);
-        resultados.push([clase.id, cupos[clase.id] as number, resumen(respuesta)]);
+        resultados.push([clase.id, cupos[clave(clase.id)] as number, resumen(respuesta)]);
       }
 
       for (const [id, cupo, respuesta] of resultados) {
@@ -844,7 +800,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
         resultados.some(([, cupo]) => cupo > 0),
         'la prueba debía incluir clases con cupo',
       ).toBe(true);
-      expect(cupos[esc.e.lunes17.id]).toBe(1);
+      expect(cupos[clave(esc.e.lunes17.id)]).toBe(1);
     });
 
     it('criterio 46: en diciembre, con titulares apartados, titulares que ya renovaron, clases llenas y clases libres, el cambio coincide con la lectura para quien no es titular', async () => {
@@ -863,12 +819,12 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
         const sonda = await alumnoUnDia();
         sondas.push(await conDiciembre(sonda));
       }
-      const cupos = cuposPorClase(delMes((await leerBien(lector.alumnoId)).matriculas, '2026-12'));
+      const cupos = cuposPorHora(delMes((await leerBien(lector.alumnoId)).matriculas, '2026-12'));
 
       const resultados: [string, number, [number, string | undefined]][] = [];
       for (const [i, clase] of elegidas.entries()) {
         const respuesta = await cambiarHorario(ctx, cookies.secretaria, sondas[i] as string, [clase.id]);
-        resultados.push([clase.id, cupos[clase.id] as number, resumen(respuesta)]);
+        resultados.push([clase.id, cupos[clave(clase.id)] as number, resumen(respuesta)]);
       }
 
       for (const [id, cupo, respuesta] of resultados) {
@@ -876,10 +832,10 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
           cupo === 0 ? [409, 'SIN_CUPO'] : [200, undefined],
         );
       }
-      expect(cupos[esc.e.lunes17.id]).toBe(1);
-      expect(cupos[esc.miercoles19.id]).toBe(0);
-      expect(cupos[esc.e.lunes.id], 'ocupa 10, aparta 10').toBe(0);
-      expect(cupos[esc.e.viernes.id]).toBe(AFORO - 5);
+      expect(cupos[clave(esc.e.lunes17.id)]).toBe(1);
+      expect(cupos[clave(esc.miercoles19.id)]).toBe(0);
+      expect(cupos[clave(esc.e.lunes.id)], 'ocupa 10, aparta 10').toBe(0);
+      expect(cupos[clave(esc.e.viernes.id)]).toBe(AFORO - 5);
     });
 
     it('criterio 46: un titular y quien no lo es, ante la misma clase (19 titulares y 19 ocupados en diciembre): al titular le queda 1 y entra; al otro, 0 y recibe SIN_CUPO', async () => {
@@ -902,10 +858,10 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       const sinCupo = await cambiarHorario(ctx, cookies.secretaria, sondaDelOtro, [clase.id]);
       const entra = await cambiarHorario(ctx, cookies.secretaria, sondaDelTitular, [clase.id]);
 
-      expect(cuposPorClase(delOtro)[clase.id]).toBe(0);
+      expect(cuposDeClase(delOtro, clase.id)).toBe(0);
       expect(resumen(sinCupo), sinCupo.texto).toEqual([409, 'SIN_CUPO']);
-      expect(cuposPorClase(delTitular)[clase.id]).toBe(1);
-      expect(clasesConPrioridad(delTitular)).toEqual([clase.id]);
+      expect(cuposDeClase(delTitular, clase.id)).toBe(1);
+      expect(horasConPrioridad(delTitular)).toEqual([clave(clase.id)]);
       expect(entra.status, entra.texto).toBe(200);
     });
   });
@@ -943,6 +899,10 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
         );
         await retenedor.consultar('SELECT id FROM clases WHERE academia_id = $1::uuid ORDER BY id FOR UPDATE', [A()]);
         await retenedor.consultar('SELECT id FROM planes WHERE academia_id = $1::uuid ORDER BY id FOR UPDATE', [A()]);
+        await retenedor.consultar(
+          'SELECT hora_inicio FROM cupos_por_hora WHERE academia_id = $1::uuid ORDER BY hora_inicio FOR UPDATE',
+          [A()],
+        );
       };
 
       const { resultados, todasEsperaron } = await conRetencion({
@@ -1103,6 +1063,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
     it('con la sesión de B, el alumno de A es un 404 y el de B responde con las clases de B', async () => {
       const deA = await crearAlumnoDeHorario(ctx, esc, { dni: DNI_COMUN });
       const deB = await crearAlumnoDeHorario(ctx, esc, { academia: 'B', dni: DNI_COMUN });
+      await ponerCupo(B(), '17:00', null);
 
       const deLaOtra = await leer(deA.alumnoId, cookies.secretariaB);
       const propio = lecturaDe(await leer(deB.alumnoId, cookies.secretariaB));
@@ -1113,12 +1074,10 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       expect(matricula.clases.map((c) => c.id).sort()).toEqual(
         [esc.e.lunesB.id, esc.e.miercolesB.id, esc.e.viernesB.id].sort(),
       );
-      const idsDeLaLista = matricula.clasesDelPlan.map((c) => c.id);
-      expect(idsDeLaLista).toEqual(
-        expect.arrayContaining([esc.e.lunesB.id, esc.lunes19B.id, esc.e.miercolesB.id, esc.e.viernesB.id]),
+      expect(clavesDelPlan(matricula)).toEqual(expect.arrayContaining(horasDe([1, 3, 5], ['18:00'])));
+      expect(clavesDelPlan(matricula), 'las 17:00 solo están abiertas en A').not.toEqual(
+        expect.arrayContaining([claveDeHora(1, '17:00')]),
       );
-      for (const clase of todasLasClasesDeA())
-        expect(idsDeLaLista, 'ninguna clase de A en la lista de B').not.toContain(clase.id);
     });
 
     it('?academiaId= en la dirección no cambia nada: con la academia de B no abre al alumno de B y con la de A no estorba al propio', async () => {
@@ -1151,8 +1110,8 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       const despuesDic = delMes((await leerBien(lectorDeDiciembre.alumnoId)).matriculas, '2026-12');
 
       expect(despues).toEqual(antes);
-      expect(cuposPorClase(despuesDic)).toEqual(cuposPorClase(antesDic));
-      expect(cuposPorClase(despuesDic)[esc.e.lunes17.id]).toBe(AFORO);
+      expect(cuposPorHora(despuesDic)).toEqual(cuposPorHora(antesDic));
+      expect(cuposDeClase(despuesDic, esc.e.lunes17.id)).toBe(AFORO);
     });
 
     it('la ocupación de A no aparece en la lectura de B: con las clases de A llenas, las de B siguen enteras', async () => {
@@ -1163,7 +1122,7 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
 
       const [matricula] = lecturaDe(await leer(deB.alumnoId, cookies.secretariaB)).matriculas as [MatriculaDeLaLectura];
 
-      expect(matricula.clasesDelPlan.every((c) => c.cuposRestantes === AFORO)).toBe(true);
+      expect(matricula.horasDelPlan.every((h) => h.cuposRestantes === AFORO)).toBe(true);
     });
   });
 });

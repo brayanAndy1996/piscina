@@ -162,7 +162,6 @@ export const PRIVILEGIOS_APP = Object.freeze(
     { tabla: 'clases', columna: null, privilegio: 'SELECT' },
     { tabla: 'clases', columna: null, privilegio: 'INSERT' },
     { tabla: 'clases', columna: 'entrenador_id', privilegio: 'UPDATE' },
-    { tabla: 'clases', columna: 'aforo', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'activo', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'actualizado_en', privilegio: 'UPDATE' },
     // Historia 031a (criterio 1, D-40): la vigencia de la clase (se dicta desde y hasta un mes).
@@ -404,6 +403,15 @@ export const PRIVILEGIOS_APP = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 038b (criterio 16): `cupos_por_hora` (una fila por academia y hora con el cupo, que también es el bloqueo del cupo; se crea y se cambia su cupo, sin cambiar su academia, su hora ni su creación, y
+    // la app no la borra: `SELECT`, `INSERT` y `UPDATE` solo de `cupo`, `actualizado_por` y `actualizado_en`; sin `DELETE`). `clases` perdió la columna `aforo`.
+    { tabla: 'cupos_por_hora', columna: null, privilegio: 'SELECT' },
+    { tabla: 'cupos_por_hora', columna: null, privilegio: 'INSERT' },
+    ...['cupo', 'actualizado_por', 'actualizado_en'].map((columna) => ({
+      tabla: 'cupos_por_hora',
+      columna,
+      privilegio: 'UPDATE',
+    })),
     // Historia 042 (edición de los datos del alumno; criterios 1 y 2): el DNI de un alumno y el DNI, los nombres y los apellidos de su cuenta (dos triggers
     // los limitan) y `cambios_datos_alumno` (la app agrega filas y lee solo las columnas sin valores; los valores anteriores y nuevos no los puede leer).
     { tabla: 'alumnos', columna: 'dni', privilegio: 'UPDATE' },
@@ -449,6 +457,8 @@ const PRIVILEGIOS_POR_RETIRAR = Object.freeze(
     { tabla: 'matricula_clases', columna: null, privilegio: 'SELECT' },
     { tabla: 'matricula_clases', columna: null, privilegio: 'INSERT' },
     { tabla: 'matricula_clases', columna: null, privilegio: 'DELETE' },
+    // Historia 038b: el cupo es por hora y `clases` pierde `aforo` (20261223123500_cupos_por_hora).
+    { tabla: 'clases', columna: 'aforo', privilegio: 'UPDATE' },
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 

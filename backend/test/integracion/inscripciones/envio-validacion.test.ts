@@ -1,6 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 4.1; D-43, punto 4): el tipo de sangre deja de ser obligatorio. No se quitó ni se cambió nada más.
 // Actualizada por el lote 029 (specs/029-ajustes-pruebas, cambio 4, contacto de emergencia opcional, aprobado por Bryan el 18/12/2026): el criterio 12 quita `fichaMedica.contactoEmergencia` de los campos obligatorios y suma dos casos (el contacto con solo el nombre responde 400 en `…telefono` y con solo el teléfono, en `…nombre`). No se quitó ni se cambió nada más.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el contrato de la selección es `horario` (antes `claseIds`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria, fijarEstadoDeAcademia } from '../../utilidades/usuarios';
 import {
@@ -159,8 +160,7 @@ describe('envío: validación del formulario (criterios 12, 13 y 14)', () => {
         { fichaMedica: { contactoEmergencia: { nombre: undefined } } },
         'fichaMedica.contactoEmergencia.nombre',
       ],
-      ['claseIds vacío', { inscripcion: { claseIds: [] } }, 'inscripcion.claseIds'],
-      ['claseIds que no son UUID', { inscripcion: { claseIds: ['uno', 'dos', 'tres'] } }, 'inscripcion.claseIds'],
+      ['horario vacío', { inscripcion: { horario: [] } }, 'inscripcion.horario'],
       ['planId que no es UUID', { inscripcion: { planId: 'plan-1' } }, 'inscripcion.planId'],
       ['claveIdempotencia que no es UUID', { claveIdempotencia: 'una-clave' }, 'claveIdempotencia'],
       ['mes con otro formato (2026-13)', { inscripcion: { mes: '2026-13' } }, 'inscripcion.mes'],
@@ -186,14 +186,17 @@ describe('envío: validación del formulario (criterios 12, 13 y 14)', () => {
       },
     );
 
-    it('criterio 12: claseIds repetidos o con más de 7 elementos responde 400 en inscripcion.claseIds', async () => {
+    it('criterio 23: un horario con dos horas el mismo día o con más de 6 elementos responde 400 en inscripcion.horario', async () => {
+      const lunes = { diaSemana: 1, horaInicio: '18:00' };
       await rechazado(
-        await cuerpoInscripcion(e, { sobre: { inscripcion: { claseIds: [e.lunes.id, e.lunes.id, e.viernes.id] } } }),
-        ['inscripcion.claseIds'],
+        await cuerpoInscripcion(e, {
+          sobre: { inscripcion: { horario: [lunes, lunes, { diaSemana: 5, horaInicio: '18:00' }] } },
+        }),
+        ['inscripcion.horario'],
       );
-      const ocho = Array.from({ length: 8 }, (_, i) => `3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e0${i}`);
-      await rechazado(await cuerpoInscripcion(e, { sobre: { inscripcion: { claseIds: ocho } } }), [
-        'inscripcion.claseIds',
+      const siete = [1, 2, 3, 4, 5, 6, 1].map((diaSemana) => ({ diaSemana, horaInicio: '18:00' }));
+      await rechazado(await cuerpoInscripcion(e, { sobre: { inscripcion: { horario: siete } } }), [
+        'inscripcion.horario',
       ]);
     });
 
@@ -210,7 +213,7 @@ describe('envío: validación del formulario (criterios 12, 13 y 14)', () => {
       ['alumno.telefono', 'alumno.telefono'],
       ['alumno.nivel', 'alumno.nivel'],
       ['inscripcion.planId', 'inscripcion.planId'],
-      ['inscripcion.claseIds', 'inscripcion.claseIds'],
+      ['inscripcion.horario', 'inscripcion.horario'],
       ['inscripcion.mes', 'inscripcion.mes'],
       ['inscripcion.montoMostrado', 'inscripcion.montoMostrado'],
       ['consentimientos.version', 'consentimientos.version'],

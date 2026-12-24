@@ -40,7 +40,7 @@
         <li><a href="#configuracion">Configuración</a></li>
         <li><a href="#usuarios">Usuarios y claves</a></li>
         <li><a href="#planes">Planes</a></li>
-        <li><a href="#clases">Clases y aforo</a></li>
+        <li><a href="#clases">Clases y horarios</a></li>
         <li><a href="#inscripcion-anticipada">Inscripción anticipada</a></li>
         <li><a href="#descuentos">Códigos de descuento</a></li>
       </ul>
@@ -529,7 +529,7 @@ docker compose ps</code></pre>
           Ocho clases de ejemplo, con los tres niveles. El lunes a las 18:00 hay dos clases en el mismo bloque, con
           entrenadores distintos
         </td>
-        <td><a href="#clases">Clases y aforo</a></td>
+        <td><a href="#clases">Clases y horarios</a></td>
       </tr>
       <tr>
         <td><strong>Clientes con solicitud</strong></td>
@@ -989,8 +989,8 @@ npm ci</code></pre>
             <p>Ver <a href="#configuracion">Configuración</a>.</p>
           </li>
           <li>
-            <strong>Crea los planes y las clases con su aforo.</strong>
-            <p>Ver <a href="#planes">Planes</a> y <a href="#clases">Clases y aforo</a>.</p>
+            <strong>Crea los planes y las clases, y escribe el cupo de cada hora.</strong>
+            <p>Ver <a href="#planes">Planes</a> y <a href="#clases">Clases y horarios</a>, y el cupo de cada hora en <a href="#configuracion">Configuración</a>.</p>
           </li>
           <li>
             <strong>Crea los usuarios del personal</strong>: secretarias y entrenadores.
@@ -1183,7 +1183,7 @@ npm ci</code></pre>
   <p>✔ significa que puede; el texto entre paréntesis dice hasta dónde llega. «—» significa que no puede.</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Tarea</th><th>Administrador</th><th>Secretaria</th><th>Entrenador</th><th>Alumno / apoderado</th></tr>
-    <tr><td>Planes, clases, horarios y aforo (<a href="#planes">Planes</a>, <a href="#clases">Clases</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Planes, clases, horarios y cupos por hora (<a href="#planes">Planes</a>, <a href="#clases">Clases</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Códigos de descuento (<a href="#descuentos">Descuentos</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Configurar la academia (<a href="#configuracion">Configuración</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Crear, desactivar y reactivar personal (<a href="#usuarios">Usuarios</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1214,7 +1214,7 @@ npm ci</code></pre>
     <tr><td>Subir fotos (<a href="#multimedia">Multimedia</a>)</td><td class="si">✔</td><td class="no">—</td><td class="si">✔ (cualquier alumno; quedan pendientes hasta que recepción las apruebe)</td><td class="no">—</td></tr>
     <tr><td>Ver fotos</td><td class="si">✔ (todas, también las pendientes)</td><td class="si">✔ (todas, también las pendientes; solo mira)</td><td class="si">✔ (las aprobadas de cualquiera y las suyas pendientes)</td><td class="si">✔ (solo las aprobadas suyas)</td></tr>
     <tr><td>Ver reportes de asistencia (<a href="#mi-panel">Mi panel</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo sus clases)</td><td class="si">✔ (solo la propia)</td></tr>
-    <tr><td>Ver clases particulares, ocupación de aforo, excepciones y cierres (<a href="#reportes">Reportes</a>)</td><td class="si">✔ (toda la academia)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver clases particulares, ocupación por hora, excepciones y cierres (<a href="#reportes">Reportes</a>)</td><td class="si">✔ (toda la academia)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar pagos a entrenadores (<a href="#pagos-entrenadores">Pagos a entrenadores</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver los pagos que recibió</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo los propios)</td><td class="no">—</td></tr>
     <tr><td>Emitir certificados</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1272,7 +1272,7 @@ npm ci</code></pre>
     <li><strong>Alumnos activos:</strong> cuántos alumnos tienen pagada la mensualidad del mes en curso, con la frase «con la mensualidad de diciembre pagada». Un alumno cuyo pago todavía está en verificación no cuenta aquí: ese pago aparece en «Pagos por verificar». Botón: <kbd>Ver mensualidades</kbd>, que abre <a href="#mensualidades">Mensualidades</a>.</li>
     <li><strong>Pagos por verificar:</strong> cuántos comprobantes de Yape o transferencia esperan tu aprobación, cuánto suman y desde cuándo espera el más antiguo. Cuenta todos, aunque la bandeja muestre como máximo 200. Botón: <kbd>Ir a la bandeja</kbd>, que abre <a href="#pagos">Verificación de pagos</a>.</li>
     <li><strong>Alumnos por vencer:</strong> alumnos que ya pagaron este mes, pero a los que les queda poco: estamos en los últimos días del mes (según los días por vencer de <a href="#configuracion">Configuración</a>) y todavía no tienen pagado ni en verificación el mes siguiente. Si esos días todavía no llegan, el bloque dice desde qué día empieza a contar. Botón: <kbd>Ver los alumnos por vencer</kbd>, que abre Mensualidades ya filtrado por «Por vencer», con sus nombres.</li>
-    <li><strong>Ocupación por clase:</strong> las clases de este mes, agrupadas por día. Cada una muestra su horario, su entrenador, cuántos lugares están ocupados de cuántos hay («18 de 20») y una barra. Cuando no queda ningún lugar libre aparece la etiqueta «Llena». Haz clic en el horario de una clase para ver a sus alumnos en <a href="#alumnos">Alumnos</a>.</li>
+    <li><strong>Ocupación por hora:</strong> las horas de este mes, agrupadas por día, de lunes a sábado. Cada hora muestra cuántos lugares están ocupados de cuántos hay («18 de 30») y una barra. Cuando no queda ningún lugar libre aparece la etiqueta «Llena». Una hora cerrada dice «Cerrada» y cuántos alumnos tiene. Haz clic en una hora para ver a sus alumnos en <a href="#alumnos">Alumnos</a>. El cupo de cada hora se escribe en <a href="#configuracion">Configuración</a>, en «Cupos por hora».</li>
   </ul>
   <div class="consejo"><p>Los indicadores se piden al entrar a la página; no se actualizan solos. Junto al título aparece «Datos de las 10:32», la hora de la última consulta. Para verlos al día, haz clic en <kbd>Actualizar</kbd>.</p></div>
 
@@ -1298,13 +1298,13 @@ npm ci</code></pre>
     <tr><td>Mis pagos</td><td>Ver lo que la academia te pagó: periodo, fecha, concepto y monto.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
-    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, el uso de descuentos y los pagos a entrenadores. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades y, solo para el administrador, las clases particulares, la ocupación de aforo, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
+    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, el uso de descuentos y los pagos a entrenadores. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes), el QR de Yape y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
     <tr><td>Planes</td><td>Definir los planes: precio, clases por mes, días, franjas y niveles.</td><td><span class="rol admin">Administrador</span></td><td><a href="#planes">Planes</a></td></tr>
     <tr><td>Códigos de descuento</td><td>Crear y controlar los códigos: valor, fechas, usos, planes y cuánto se descontó.</td><td><span class="rol admin">Administrador</span></td><td><a href="#descuentos">Descuentos</a></td></tr>
-    <tr><td>Clases y horarios</td><td>Armar la semana: nivel, día, hora, entrenador y aforo de cada clase.</td><td><span class="rol admin">Administrador</span></td><td><a href="#clases">Clases</a></td></tr>
+    <tr><td>Clases y horarios</td><td>Armar la semana: nivel, día, hora y entrenador de cada clase, y ver el cupo y los lugares libres de cada hora.</td><td><span class="rol admin">Administrador</span></td><td><a href="#clases">Clases</a></td></tr>
   </table></div>
   <div class="consejo"><p>La opción «Nueva inscripción» abre el formulario que usan los clientes desde su casa, en una pestaña nueva. Úsala en el mostrador para inscribir a alguien que llega en persona.</p></div>
 
@@ -1466,7 +1466,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="configuracion">
   <h2><span class="icono">⚙️</span> Configuración de la academia</h2>
-  <p class="resumen">Aquí ajustas los valores que cambian cómo se comporta el sistema en tu academia: la tolerancia de tardanza, los días de aviso de las mensualidades, el bloqueo de cuentas, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes) que ve quien se inscribe, el QR de Yape que ve quien paga, y el logo de tu academia.</p>
+  <p class="resumen">Aquí ajustas los valores que cambian cómo se comporta el sistema en tu academia: la tolerancia de tardanza, los días de aviso de las mensualidades, el bloqueo de cuentas, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes) que ve quien se inscribe, el QR de Yape que ve quien paga, el logo de tu academia y los cupos por hora de la piscina.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span></div>
 
   <h3>Entrar a la configuración</h3>
@@ -1589,6 +1589,17 @@ npm ci</code></pre>
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
   <p>Si otro administrador guarda cambios mientras tú tienes la pantalla abierta, el sistema actualiza los campos que tú no tocaste y conserva los tuyos. Te avisa con este mensaje: «Otro administrador cambió la configuración mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.» Revisa tus campos y guarda.</p>
 
+  <h3 id="cupos-por-hora">Cupos por hora</h3>
+  <p>Aquí escribes cuántos alumnos caben en cada hora de la piscina. El cupo es de toda la piscina en esa hora, igual de lunes a sábado, para todos los niveles y planes: no es de cada clase. Una hora sin cupo está <strong>cerrada</strong> y nadie puede inscribirse en ella. Solo el administrador ve esta sección.</p>
+  <ol class="pasos">
+    <li>Entra a <kbd>Configuración</kbd> y baja hasta <strong>Cupos por hora</strong>. Verás una fila por hora, de 06:00 a 21:00, con su <strong>Cupo</strong> y sus <strong>Inscritos</strong>.</li>
+    <li>Escribe el cupo de la hora que quieras, de 1 a 500. Para cerrar una hora, deja su casilla vacía: dice «Cerrada».</li>
+    <li>Pulsa <kbd>Guardar cupos</kbd>. Aparece «Cupos guardados.». Solo se guardan las horas que cambiaste.</li>
+  </ol>
+  <p>Si el cupo nuevo queda por debajo de los inscritos de esa hora, o si cierras una hora que tiene inscritos, la pantalla no guarda todavía. Aparece el aviso <strong>El cupo es menor que los inscritos</strong>, con cada hora que lo pide, cuántos alumnos tiene inscritos y lo que quieres dejar («quieres dejar 10» o «la quieres cerrar»). Dice además: «Nadie pierde su lugar; no entrarán nuevos hasta que se libere cupo.». Pulsa <kbd>Confirmar</kbd> para guardarlo, o <kbd>Volver</kbd> para cambiarlo. Lo mismo pasa si abres una hora cerrada con menos lugares que inscritos.</p>
+  <div class="regla"><p>Nadie pierde su lugar al bajar el cupo. Los inscritos siguen marcando, sus pagos se aprueban y sus faltas se registran. Lo que cambia es que nadie nuevo entra a esa hora hasta que la cantidad de inscritos baje del cupo. Si subes un cupo que ya estaba abierto, aunque siga por debajo de los inscritos, no pide confirmar: no quita a nadie.</p></div>
+  <p>Si la academia todavía no tiene ningún cupo escrito, en <strong>Configuración</strong>, en <strong>Planes</strong> y en <strong>Clases y horarios</strong> aparece el aviso «Falta escribir los cupos por hora: nadie puede inscribirse.», con el enlace <strong>Escribir los cupos</strong>. Una academia nueva empieza así: escribe sus cupos antes de recibir inscripciones.</p>
+
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué el botón «Guardar cambios» está apagado?</summary><div><p>Porque todavía no cambiaste nada. En cuanto modifiques un campo se activa.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Debe ser como mínimo 3 intentos.» (o «como máximo»)?</summary><div><p>El valor está fuera del rango permitido. Debajo de cada campo está el rango. Escribe un número dentro de ese rango, por ejemplo entre 3 y 10 en los intentos fallidos.</p></div></details>
@@ -1599,6 +1610,8 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «No pudimos comprobar si la configuración cambió. Tus cambios siguen aquí y puedes guardarlos.»?</summary><div><p>La pantalla no pudo revisar si hay cambios de otra persona, quizás por la conexión. Lo que escribiste no se perdió. Puedes guardar con normalidad.</p></div></details>
   <details class="faq"><summary>Cambié la tolerancia de tardanza, ¿se corrigen las asistencias de ayer?</summary><div><p>No. Los cambios valen desde que los guardas. Para saber cómo se marca la asistencia, mira <a href="#asistencia">Asistencia</a>.</p></div></details>
   <details class="faq"><summary>Una cuenta quedó bloqueada, ¿cómo la desbloqueo?</summary><div><p>Restablece su contraseña desde <a href="#usuarios">Usuarios y claves</a>: al restablecer, la cuenta se desbloquea.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo «Cupos por hora»?</summary><div><p>Esa sección es solo para el administrador. La secretaria, el entrenador y el alumno no la ven.</p></div></details>
+  <details class="faq"><summary>¿Cambiar el cupo cambia lo que ya se pagó o las asistencias que ya se marcaron?</summary><div><p>No. El cupo vale desde que lo guardas: lo que ya se cobró y lo que ya se registró no cambia. Solo cuentan los lugares de las inscripciones y los cambios que vienen después.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -1816,13 +1829,13 @@ npm ci</code></pre>
 
 <section class="modulo" id="clases">
   <h2><span class="icono">🗓️</span> Clases y horarios</h2>
-  <p class="resumen">Aquí armas la semana de la piscina: cada clase tiene un nivel, un día, una hora, un entrenador y un aforo (cuántos alumnos caben). Desde aquí ves cuántos alumnos tiene cada clase, y puedes crear la misma clase en varios días a la vez. Cada clase puede dictarse solo en un tramo de meses.</p>
+  <p class="resumen">Aquí armas la semana de la piscina: cada clase tiene un nivel, un día, una hora y un entrenador. El cupo no es de la clase, sino de cada hora de la piscina: se escribe en <a href="#configuracion">Configuración</a>, en «Cupos por hora». Desde aquí ves cuántos lugares ocupa cada hora y cuántos alumnos tiene cada clase, y puedes crear la misma clase en varios días a la vez. Cada clase puede dictarse solo en un tramo de meses.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span></div>
 
   <h3>Ver la semana</h3>
   <ol class="pasos">
     <li>Elige <kbd>Clases y horarios</kbd> (<span class="ruta">Menú → Clases y horarios</span>).</li>
-    <li>Verás una grilla con los seis días, de lunes a sábado (columnas), y los bloques de 1 hora, de 06:00 a 21:00 (filas). Cada clase aparece en su bloque con su nivel, el entrenador y «Inscritos X / aforo».</li>
+    <li>Verás una grilla con los seis días, de lunes a sábado (columnas), y los bloques de 1 hora, de 06:00 a 21:00 (filas). Cada bloque muestra «N de M» (los lugares ocupados de los que tiene la hora) o «Cerrada». Cada clase aparece en su bloque con su nivel, el entrenador y sus alumnos. Si un horario de alumnos todavía no tiene entrenador, aparece un grupo «Sin entrenador asignado», con el botón <kbd>Crear clase</kbd>: al crear la clase, esos alumnos se unen solos.</li>
     <li>En el celular, verás un día a la vez: usa los botones con el nombre de cada día (Lunes, Martes, Miércoles…) para cambiar.</li>
   </ol>
   <div class="regla"><p>Los inscritos de cada clase no cuentan las reservas vencidas ni las canceladas. En cambio, el cupo sí queda ocupado mientras el pago de una persona está pendiente de verificar, para que nadie más lo tome. Cuando la reserva vence o se cancela, el cupo vuelve a quedar libre.</p></div>
@@ -1834,8 +1847,8 @@ npm ci</code></pre>
       <div class="m-fila"><span class="m-boton">Nueva clase</span></div>
       <table class="m-tabla">
         <tr><th>Hora</th><th>Lunes</th><th>Martes</th><th>Miércoles</th></tr>
-        <tr><td>08:00 a 09:00</td><td>Básico<br>Lucía Quispe<br>Inscritos 18 / 25</td><td></td><td>Intermedio<br>Mateo Rojas<br>Inscritos 25 / 25</td></tr>
-        <tr><td>09:00 a 10:00</td><td>Avanzado<br>Mateo Rojas<br>Inscritos 10 / 20 <span class="m-estado gris">Inactiva</span></td><td></td><td></td></tr>
+        <tr><td>08:00 a 09:00</td><td>Básico<br>Lucía Quispe<br>Inscritos 18</td><td></td><td>Intermedio<br>Mateo Rojas<br>Inscritos 25</td></tr>
+        <tr><td>09:00 a 10:00</td><td>Avanzado<br>Mateo Rojas<br>Inscritos 10 <span class="m-estado gris">Inactiva</span></td><td></td><td></td></tr>
       </table>
     </div>
     <figcaption>Haz clic en una clase para editarla. Los nombres son de ejemplo.</figcaption>
@@ -1846,8 +1859,8 @@ npm ci</code></pre>
       <tbody>
         <tr><td><span class="m-estado gris">Inactiva</span></td><td>La clase se conserva en la grilla, pero ya no cuenta para los choques de horario.</td></tr>
         <tr><td><span class="m-estado pend">Entrenador inactivo</span></td><td>El entrenador de la clase fue desactivado. La clase sigue activa, pero tienes que asignarle otro entrenador.</td></tr>
-        <tr><td>Inscritos X / Y (en ámbar)</td><td>Hay más inscritos que el aforo (por ejemplo, porque bajaste el aforo después). Nadie pierde su lugar.</td></tr>
-        <tr><td>Aforo Y</td><td>Aparece cuando todavía no se pudo cargar el número de inscritos.</td></tr>
+        <tr><td>«N de M» en un bloque</td><td>Los lugares ocupados de toda esa hora (de cualquier nivel) de los que tiene la hora. Si la hora está cerrada, dice «Cerrada».</td></tr>
+        <tr><td>Sin entrenador asignado</td><td>Un grupo de alumnos cuyo horario todavía no tiene clase. Sigue asistiendo con normalidad; el botón <kbd>Crear clase</kbd> lo une a la clase cuando la creas.</td></tr>
         <tr><td>Desde ene. 2027, Hasta dic. 2026, Terminó en nov. 2026</td><td>La clase tiene vigencia: se dicta desde ese mes, hasta ese mes, o ya terminó (su último mes ya pasó). Si no tiene vigencia, no lleva ninguna de estas marcas.</td></tr>
       </tbody>
     </table>
@@ -1859,7 +1872,7 @@ npm ci</code></pre>
     <li>Se abre la lista de <a href="#alumnos">Alumnos</a> filtrada por esa clase. Arriba está su título, por ejemplo «Alumnos de la clase Básico del lunes de 18:00 a 19:00 · Diciembre de 2026», y el selector <kbd>Mes en curso</kbd> / <kbd>Mes siguiente</kbd>.</li>
     <li>N es el número de personas que tienen su cupo en la clase este mes, incluidas las que todavía no han pagado. Es el mismo número de alumnos que muestra la lista.</li>
   </ol>
-  <div class="regla"><p>«Ver alumnos (N)» no es lo mismo que «Inscritos X / aforo». N cuenta a las personas que tienen su cupo en la clase este mes, incluidas las que aún no pagan. «Inscritos» toma el mes con más inscritos y suma las recuperaciones del día. Por eso pueden diferir.</p></div>
+  <div class="regla"><p>«Ver alumnos (N)» no es lo mismo que el «N de M» de una hora. N cuenta a las personas que tienen su lugar en la clase este mes, incluidas las que aún no pagan. El «N de M» de la hora cuenta los lugares ocupados de toda esa hora, de cualquier nivel y plan, y suma las recuperaciones y las autorizaciones del día. Por eso pueden diferir.</p></div>
   <p>Una clase inactiva no lleva el enlace. La secretaria no tiene la pantalla de Clases: llega a la misma lista desde <kbd>Alumnos</kbd>, con el filtro <kbd>Clase</kbd> (ver <a href="#alumnos">Alumnos y ficha</a>).</p>
 
   <h3>Crear una clase</h3>
@@ -1867,40 +1880,40 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Nueva clase</kbd>.</li>
     <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado), marca el día o los días en <strong>Días</strong> y elige el <strong>Bloque</strong> (por ejemplo «08:00 a 09:00»).</li>
     <li>Elige el <strong>Entrenador</strong> de la lista. Solo salen entrenadores activos. Si no hay ninguno, el sistema te lo dice y te manda a crear uno en <a href="#usuarios">Usuarios</a>.</li>
-    <li>Escribe el <strong>Aforo (alumnos)</strong>: de 20 a 50.</li>
     <li>Si la clase no se dicta todo el año, completa la <strong>Vigencia de la clase</strong>: <strong>Se dicta desde</strong> y <strong>Hasta</strong>, en mes y año. Los dos son opcionales (mira «La vigencia de una clase», más abajo).</li>
     <li>Haz clic en <kbd>Crear clase</kbd> (con un día marcado) o en <kbd>Crear 3 clases</kbd> (con varios, el número de días marcados). Verás «Clase creada: …» con el nivel, el día y la hora, o «Se crearon 3 clases: …» con los días.</li>
   </ol>
   <div class="regla"><p>En un mismo bloque pueden darse a la vez clases de distinto nivel (por ejemplo, Básico, Intermedio y Avanzado), cada una con su entrenador. Pero un entrenador no puede tener dos clases activas en el mismo bloque, y no puede haber dos clases activas del mismo nivel el mismo día y a la misma hora.</p></div>
 
   <h3>Crear la misma clase en varios días</h3>
-  <p>Si una clase se repite, por ejemplo los lunes, miércoles y viernes, no hace falta crearla tres veces: marca todos sus días en el mismo formulario. El grupo <strong>Días</strong> dice: «Se crea una clase por cada día, con el mismo nivel, hora, entrenador y aforo.»</p>
+  <p>Si una clase se repite, por ejemplo los lunes, miércoles y viernes, no hace falta crearla tres veces: marca todos sus días en el mismo formulario. El grupo <strong>Días</strong> dice: «Se crea una clase por cada día, con el mismo nivel, hora y entrenador.»</p>
   <ol class="pasos">
-    <li>En <kbd>Nueva clase</kbd>, elige el <strong>Nivel</strong>, el <strong>Bloque</strong>, el <strong>Entrenador</strong> y el <strong>Aforo (alumnos)</strong> como arriba.</li>
+    <li>En <kbd>Nueva clase</kbd>, elige el <strong>Nivel</strong>, el <strong>Bloque</strong> y el <strong>Entrenador</strong> como arriba.</li>
     <li>En <strong>Días</strong>, marca cada día que quieras: <strong>Lunes</strong>, <strong>Miércoles</strong> y <strong>Viernes</strong>, por ejemplo. Con <kbd>Marcar todo</kbd> marcas los siete; si ya están todos marcados, el botón dice <kbd>Quitar todo</kbd>.</li>
     <li>El botón de abajo cambia según los días: con dos o más dice <kbd>Crear 3 clases</kbd> (el número de días marcados). Si no marcaste ninguno, el grupo dice «Elige al menos un día.» y no se envía nada.</li>
     <li>Haz clic en el botón. Si ninguno de esos días choca, verás «Se crearon 3 clases: Intermedio, lunes, miércoles y viernes de 19:00 a 20:00.» y las tres aparecen en la grilla, cada una en su día.</li>
   </ol>
-  <div class="regla"><p>Las clases de varios días se crean todas o ninguna. Cada una es independiente: tiene su propio día, pero la misma hora, el mismo nivel, el mismo entrenador y el mismo aforo. Después puedes cambiar o desactivar una sin tocar las demás.</p></div>
+  <div class="regla"><p>Las clases de varios días se crean todas o ninguna. Cada una es independiente: tiene su propio día, pero la misma hora, el mismo nivel y el mismo entrenador. Después puedes cambiar o desactivar una sin tocar las demás.</p></div>
   <div class="atencion"><p>Si un día choca con una clase activa que ya existe, no se crea ninguna clase. El mensaje aparece junto a <strong>Días</strong> y nombra el primer día que choca, contando de lunes a sábado, aunque lo hayas marcado después. Por ejemplo: «El miércoles ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.» Quita ese día (o cambia lo que choca) y vuelve a pulsar el botón. Si chocan varios días, el mensaje nombra solo el primero: al corregirlo, verás el siguiente si lo hay.</p></div>
 
-  <h3>Cambiar el entrenador o el aforo de una clase</h3>
+  <h3>Cambiar el entrenador de una clase</h3>
   <ol class="pasos">
     <li>Haz clic en la clase dentro de la grilla. Se abre «Editar clase».</li>
     <li>Arriba verás el resumen de la clase: nivel, día y hora. Esos tres datos no se cambian aquí.</li>
-    <li>Cambia el <strong>Entrenador</strong> o el <strong>Aforo (alumnos)</strong>.</li>
+    <li>Cambia el <strong>Entrenador</strong>.</li>
     <li>Haz clic en <kbd>Guardar cambios</kbd>. Saldrá «Clase guardada.»</li>
   </ol>
   <div class="atencion"><p>El nivel, el día y la hora de una clase no se pueden cambiar. Para mover una clase, desactívala y crea otra en el nuevo horario. Si tiene alumnos, primero hay que moverlos a otra clase (mira <a href="#alumnos">Alumnos</a> y <a href="#mensualidades">Mensualidades</a>).</p></div>
   <p>«Editar clase» sigue con un solo día: no tiene casillas de <strong>Días</strong>, y cambiar una clase no cambia las que se crearon junto con ella.</p>
 
-  <h3>Bajar el aforo por debajo de los inscritos</h3>
+  <h3>Bajar el cupo de una hora o cerrarla</h3>
+  <p>El cupo ya no es de cada clase: se baja o se cierra en <a href="#configuracion">Configuración</a>, en «Cupos por hora». Los pasos son los mismos que para cualquier cupo de la piscina.</p>
   <ol class="pasos">
-    <li>En «Editar clase», escribe un aforo menor que el número de inscritos y haz clic en <kbd>Guardar cambios</kbd>.</li>
-    <li>El sistema te avisa en una ventana titulada «El aforo es menor que los inscritos»: «La clase tiene N inscritos y quieres bajar su aforo a X. Nadie pierde su lugar, pero la clase no recibirá inscripciones nuevas hasta que sus inscritos bajen del aforo.»</li>
+    <li>En <a href="#configuracion">Configuración</a>, en «Cupos por hora», escribe un cupo menor que el número de inscritos de esa hora, o deja la casilla vacía para cerrarla, y haz clic en <kbd>Guardar cupos</kbd>.</li>
+    <li>El sistema te avisa en una ventana titulada «El cupo es menor que los inscritos»: dice cada hora que lo pide, con sus inscritos y lo que quieres dejar («quieres dejar 10») o «la quieres cerrar». Dice además: «Nadie pierde su lugar; no entrarán nuevos hasta que se libere cupo.»</li>
     <li>Haz clic en <kbd>Confirmar</kbd> para seguir, o en <kbd>Volver</kbd> para corregir.</li>
   </ol>
-  <div class="regla"><p>Nunca puede haber más inscritos que el aforo por inscripciones nuevas: aunque dos personas quieran el último cupo a la vez, el sistema solo se lo da a una. Si bajas el aforo por debajo de los inscritos, los que ya están conservan su lugar, pero no entra nadie más hasta que haya cupo.</p></div>
+  <div class="regla"><p>Nunca puede haber más inscritos que el cupo de la hora por inscripciones nuevas: aunque dos personas quieran el último lugar a la vez, el sistema solo se lo da a una. Si bajas el cupo por debajo de los inscritos, los que ya están conservan su lugar, pero no entra nadie más hasta que haya cupo.</p></div>
 
   <h3>Desactivar o reactivar una clase</h3>
   <ol class="pasos">
@@ -1919,7 +1932,7 @@ npm ci</code></pre>
   </ol>
   <div class="regla"><p>Una clase solo se ofrece en la inscripción y se usa en la renovación, el cambio de horario, la recuperación y la asistencia en los meses de su vigencia. Una clase de enero no se ofrece en diciembre, y una que termina en diciembre no se ofrece para enero: sus titulares renuevan en otra clase con los cupos libres.</p></div>
   <div class="atencion"><p>Si la clase tiene alumnos en un mes que el cambio dejaría fuera, no se guarda nada. Junto al campo aparece «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.». Mueve a esos alumnos a otra clase (o cancela sus solicitudes) y vuelve a guardar. Los meses que ya pasaron no cuentan para este aviso.</p></div>
-  <div class="regla"><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, y un entrenador no puede tener dos en el mismo bloque, aunque sus meses no se crucen. Si el horario sigue igual en enero, usa la misma clase y súbele el aforo: sus alumnos de diciembre conservan la prioridad. Para cambiar de entrenador desde enero, edita la clase el 01/01.</p></div>
+  <div class="regla"><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, y un entrenador no puede tener dos en el mismo bloque, aunque sus meses no se crucen. Si el horario sigue igual en enero, usa la misma clase y, si hace falta, sube el cupo de esa hora en <a href="#configuracion">Configuración</a>: sus alumnos de diciembre conservan la prioridad. Para cambiar de entrenador desde enero, edita la clase el 01/01.</p></div>
 
   <h3>Horarios sin entrenador asignado</h3>
   <p>Un alumno puede tener en su mensualidad un día y una hora sin que haya una clase con entrenador a esa hora. La web lo muestra como <strong>Sin entrenador asignado</strong>. Pasa, por ejemplo, cuando la clase de ese horario se desactiva o no se dicta en ese mes.</p>
@@ -1937,16 +1950,16 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel» si la grilla ya muestra esas clases?</summary><div><p>Probablemente la primera vez sí se crearon. Un doble clic, o volver a enviar cuando la respuesta no llegó, mandan el lote dos veces, y el segundo envío choca con las clases que ya están. Nada se duplica: revisa la grilla antes de crearlas otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Elige un entrenador activo de tu academia.»?</summary><div><p>El entrenador que elegiste ya no está disponible (por ejemplo, fue desactivado). Elige otro de la lista.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La clase tiene N inscritos, así que no se puede desactivar. Primero hay que moverlos a otra clase o cancelar sus solicitudes.»?</summary><div><p>Una clase con alumnos no se desactiva. Mueve a sus alumnos a otra clase de su mismo nivel o cancela las solicitudes pendientes, y vuelve a intentar.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «El aforo debe ser de 20 a 50 alumnos.»?</summary><div><p>El aforo de cada clase va de 20 a 50. Escribe un número entero dentro de ese rango.</p></div></details>
+  <details class="faq"><summary>¿Por qué no me deja escribir el aforo de una clase?</summary><div><p>Las clases ya no tienen aforo. El cupo se escribe por hora, en <a href="#configuracion">Configuración</a>, en «Cupos por hora»: un número de 1 a 500, o la casilla vacía para cerrar la hora.</p></div></details>
   <details class="faq"><summary>¿Por qué la clase dice «Entrenador inactivo»?</summary><div><p>Desactivaron a su entrenador en <a href="#usuarios">Usuarios</a>. La clase sigue funcionando, pero abre la clase y asígnale otro entrenador. En la lista de entrenadores el anterior sale con «(inactivo)».</p></div></details>
-  <details class="faq"><summary>Veo «No pudimos cargar los inscritos de cada clase. Por ahora se ve solo el aforo.»</summary><div><p>Falló la carga de los números de inscritos. Las clases se ven igual, solo con el aforo. Actualiza la página en un momento.</p></div></details>
+  <details class="faq"><summary>¿Por qué una hora dice «Cerrada» si tiene alumnos?</summary><div><p>Porque la academia cerró esa hora después de que ya había alumnos inscritos. Quienes ya estaban conservan su lugar; nadie nuevo entra a esa hora hasta que la academia la vuelva a abrir en <a href="#configuracion">Configuración</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué el enlace dice solo «Ver alumnos», sin número?</summary><div><p>Todavía no llegó el conteo de esa clase, o falló la carga. La lista de alumnos se ve igual. Actualiza la página en un momento.</p></div></details>
   <details class="faq"><summary>Veo «Todavía no hay clases. Crea la primera con «Nueva clase».»</summary><div><p>La grilla está vacía. Crea tus clases con <kbd>Nueva clase</kbd>. Antes necesitas al menos un entrenador activo y un plan (mira <a href="#planes">Planes</a>).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.»?</summary><div><p>La clase tiene alumnos inscritos en un mes que el cambio dejaría fuera de su vigencia. Muévelos a otra clase o cancela sus solicitudes, y vuelve a guardar. Mientras tanto, nadie pierde su lugar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El mes de fin no puede ser anterior al de inicio.»?</summary><div><p>«Hasta» es anterior a «Se dicta desde». Elige un mes igual o posterior, o quita el fin.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El mes debe ser de un año entre 2000 y 2100.»?</summary><div><p>La vigencia solo acepta años de 2000 a 2100. Escribe el mes y el año completos, por ejemplo 01/2027.</p></div></details>
   <details class="faq"><summary>¿Por qué la clase de enero no aparece al inscribirse en diciembre?</summary><div><p>Porque no se dicta en diciembre. Aparece cuando el cliente elige el mes siguiente, si ya está abierto para inscribirse: desde la fecha que abriste en <a href="#inscripcion-anticipada">Inscripción anticipada</a>, o en los últimos días de diciembre, según los días de prioridad de <a href="#configuracion">Configuración</a>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel a esa hora» si la clase nueva es para enero?</summary><div><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, aunque sus meses no se crucen. Usa la misma clase (súbele el aforo) o cambia el bloque.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel a esa hora» si la clase nueva es para enero?</summary><div><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, aunque sus meses no se crucen. Usa la misma clase o cambia el bloque.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -2206,7 +2219,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado). Si no sabes cuál es, pregunta en recepción.</li>
     <li>Aparecen los <strong>Plan</strong>es de ese nivel. Cada uno dice cuántas veces por semana, cuántas clases al mes y su precio, por ejemplo «2 veces por semana · 8 clases al mes · S/ 120.00 al mes». Elige uno.</li>
-    <li>En <strong>Días y horario</strong> marca las clases. El texto dice cuántas debes elegir («elige 2 clases, una por día») y cuántas llevas («Elegiste 1 de 2.»). Cada horario muestra sus cupos («3 cupos», «1 cupo» o «Llena»).</li>
+    <li>En <strong>Días y horario</strong> marca los días que pide el plan: uno por cada vez por semana (la página dice «Días (elige 2)», por ejemplo). Hasta que los marques todos, las horas dicen «Elige primero tus 2 días.». Después elige una sola hora, la misma para todos los días. Cada hora muestra sus cupos («3 cupos», «1 cupo») o «Llena».</li>
     <li>Pulsa <kbd>Siguiente</kbd>. El sistema calcula el monto en ese momento.</li>
   </ol>
   <figure class="maqueta">
@@ -2226,9 +2239,9 @@ npm ci</code></pre>
       </table>
       <div class="m-aviso">Elegiste 2 de 2.</div>
     </div>
-    <figcaption>Elige un plan y una clase por día. Las clases llenas aparecen bloqueadas.</figcaption>
+    <figcaption>Elige un plan, después los días del plan y una sola hora. Las horas llenas aparecen bloqueadas.</figcaption>
   </figure>
-  <div class="regla"><p>Solo se ofrecen los planes que aplican al nivel elegido y las clases de ese nivel con cupo que se dictan en ese mes (en <a href="#clases">Clases y horarios</a>, mira «La vigencia de una clase»). Si cambias el nivel o el plan, las clases elegidas se borran y se vuelven a escoger. Una vez inscrito, el horario no se puede cambiar hasta fin de mes.</p></div>
+  <div class="regla"><p>Solo se ofrecen los planes que aplican al nivel elegido y las horas con lugar libre en ese mes. Si cambias el nivel o el plan, los días y la hora elegidos se quitan y se vuelven a escoger. Una vez inscrito, el horario no se puede cambiar hasta fin de mes.</p></div>
 
   <h3>Paso «Foto (opcional)»</h3>
   <ol class="pasos">
@@ -2289,8 +2302,8 @@ npm ci</code></pre>
     <li><strong>Este mes, desde hoy</strong>: empiezas hoy y pagas solo las clases que quedan del mes.</li>
     <li><strong>Mes siguiente completo, desde el 1</strong> (por ejemplo «Diciembre completo, desde el 1»): empiezas el día 1 con el mes entero. El paso indica hasta qué día se puede elegir.</li>
   </ol>
-  <div class="regla"><p>Mientras el mes siguiente no esté abierto (ni por la ventana ni por la fecha que abrió la academia), el formulario solo ofrece el mes actual. Si ya no quedan clases este mes con las clases elegidas, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
-  <div class="atencion"><p>Los planes y los cupos son de un mes concreto, y aparece «Los planes y los cupos son de …». Si cambias de mes, el plan y las clases elegidos se borran y hay que elegirlos otra vez.</p></div>
+  <div class="regla"><p>Mientras el mes siguiente no esté abierto (ni por la ventana ni por la fecha que abrió la academia), el formulario solo ofrece el mes actual. Si ya no quedan clases este mes para lo elegido, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
+  <div class="atencion"><p>Los planes y los cupos son de un mes concreto, y aparece «Los planes y los cupos son de …». Si cambias de mes, el plan, los días y la hora elegidos se quitan y hay que elegirlos otra vez.</p></div>
 
   <h3>Al enviar: código, enlace, reserva y cómo pagar</h3>
   <p>Cuando todo está bien aparece «Tu solicitud quedó registrada», de arriba abajo:</p>
@@ -2331,11 +2344,11 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «El DNI debe tener exactamente 8 dígitos.»?</summary><div><p>Escribe solo los 8 números, sin espacios ni letras. Si empieza con cero, no lo quites.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El celular debe tener 9 dígitos y empezar con 9.»?</summary><div><p>Escribe el número de celular sin el código del país. Los espacios y guiones se ignoran.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La fecha de nacimiento no puede ser futura.»?</summary><div><p>Revisa el día, el mes y el año. También avisa si la fecha es de hace más de 100 años.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Elige una opción.», «Elige un plan.» o «Elige 2 clases, una por día.»?</summary><div><p>Falta elegir una lista desplegable, el plan o las clases del plan. Si el plan es de 2 veces por semana, marca 2 clases en días distintos.</p></div></details>
-  <details class="faq"><summary>¿Por qué las clases se marcan como «Llena»?</summary><div><p>Se llenaron mientras elegías. Si pasa al enviar, el sistema te devuelve al paso del plan con el aviso «Se llenó: …. Elige otra opción.» y quita esa clase de tu elección.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Por ahora no hay planes para este nivel.» o «No hay clases con cupo para este plan y nivel.»?</summary><div><p>La academia no tiene planes o cupos para esa combinación. Prueba con otro plan u otro nivel, o llama a la academia: el mensaje trae el teléfono si lo tiene registrado.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Elige una opción.», «Elige un plan.» o «Elige primero tus 2 días.»?</summary><div><p>Falta elegir una lista desplegable, el plan, los días o la hora. Si el plan es de 2 veces por semana, marca 2 días distintos y después una hora.</p></div></details>
+  <details class="faq"><summary>¿Por qué las horas se marcan como «Llena»?</summary><div><p>Se llenaron mientras elegías. Si pasa al enviar, el sistema te devuelve al paso del plan con el aviso «Se llenó: …. Elige otra opción.» y quita esa hora de tu elección.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Por ahora no hay planes para este nivel.» o «Este plan no tiene horarios abiertos por ahora.»?</summary><div><p>La academia no tiene planes o cupos abiertos para esa combinación. Prueba con otro plan u otro nivel, o llama a la academia: el mensaje trae el teléfono si lo tiene registrado.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya no quedan clases este mes con las clases elegidas.»?</summary><div><p>Ya pasaron todas las clases de ese mes con tu elección. El mensaje dice desde qué fecha abre el mes siguiente o te pide volver al primer paso y elegir el mes siguiente completo.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Cambió el mes desde que empezaste la inscripción.»?</summary><div><p>Empezaste el formulario antes de un cambio de mes. Elige otra vez desde cuándo quieres empezar, el plan y las clases.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Cambió el mes desde que empezaste la inscripción.»?</summary><div><p>Empezaste el formulario antes de un cambio de mes. Elige otra vez desde cuándo quieres empezar, el plan, los días y la hora.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tu solicitud ya se registró. Tu código es …»?</summary><div><p>Ya hay una solicitud para ese DNI esperando el pago. Usa el código y el DNI en <a href="#seguimiento">Consulta tu solicitud</a>. No hace falta inscribirse otra vez.</p></div></details>
   <details class="faq"><summary>¿Qué hago si el sistema dice que el DNI ya está registrado?</summary><div><p>Esa persona ya existe en la academia. Debajo del mensaje hay un enlace «Consultar mi solicitud con el código y mi DNI» y el teléfono de la academia. Si ya es alumno, entra con su DNI desde el <a href="#acceso">acceso</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Hiciste demasiados envíos desde esta conexión»?</summary><div><p>Desde una misma conexión de internet hay un límite de envíos y de solicitudes sin pagar. Espera un rato e inténtalo otra vez, o llama a la academia. La secretaria que inscribe desde «Nueva inscripción» no tiene este límite.</p></div></details>
@@ -2679,7 +2692,7 @@ npm ci</code></pre>
     <tr><td>Renovación</td><td>La renovación queda cancelada y se libera el cupo. Hoy el sistema no envía correos: avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.</td></tr>
     <tr><td>Clase particular</td><td>La clase vuelve a «Por cobrar» con el motivo. Se puede cobrar de nuevo, en efectivo o con otro comprobante. No se envía correo.</td></tr>
   </table></div>
-  <div class="atencion"><p>Rechazar libera el cupo: si el cliente quiere volver a pagar, necesita que todavía haya cupo en sus clases. Si alguien más lo tomó, tendrá que elegir otro horario.</p></div>
+  <div class="atencion"><p>Rechazar libera el lugar: si el cliente quiere volver a pagar, necesita que todavía haya cupo en las horas que eligió. Si alguien más lo tomó, tendrá que elegir otro horario.</p></div>
 
   <h3>Imprimir el ticket</h3>
   <ol class="pasos">
@@ -3137,10 +3150,10 @@ npm ci</code></pre>
 
 <section class="modulo" id="reportes">
   <h2><span class="icono">📊</span> Reportes</h2>
-  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se descontó con códigos y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y, si eres administrador, las clases particulares, la ocupación de aforo, las excepciones y los cierres. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia; las clases particulares, la ocupación de aforo, las excepciones y los cierres y recuperaciones, solo él</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
+  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se descontó con códigos y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y, si eres administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia; las clases particulares, la ocupación por hora, las excepciones y los cierres y recuperaciones, solo él</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
 
-  <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos. En la asistencia y las mensualidades salen también su nivel y su estado, y en mensualidades, su plan y su horario. Las clases particulares, la ocupación de aforo, las excepciones y los cierres y recuperaciones son solo del administrador: la secretaria no los ve.</p></div>
+  <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos. En la asistencia y las mensualidades salen también su nivel y su estado, y en mensualidades, su plan y su horario. Las clases particulares, la ocupación por hora, las excepciones y los cierres y recuperaciones son solo del administrador: la secretaria no los ve.</p></div>
 
   <h3>Qué reportes hay</h3>
   <p>Los reportes están en dos grupos del selector: <strong>Dinero</strong>, con los de dinero, y <strong>Asistencia y operación</strong>, con los de asistencia y mensualidades.</p>
@@ -3152,11 +3165,11 @@ npm ci</code></pre>
     <tr><td><strong>Pagos por Yape y transferencia</strong></td><td>Los pagos que todavía no están confirmados: los pendientes de verificar y los rechazados, con la fecha de envío, el monto, el número de operación y, si fue rechazado, quién lo rechazó y el motivo. Los pagos confirmados no salen aquí: están en «Ingresos y finanzas».</td></tr>
     <tr><td><strong>Uso de descuentos</strong></td><td>Cuánto se descontó con cada código y cada vez que se usó: el total sin descuento, lo descontado y lo cobrado. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Pagos a entrenadores</strong></td><td>Los pagos ya cancelados a los entrenadores, por mes de trabajo, con su origen (desde la caja o externo) y su monto. Los anulados no salen. Solo lo ve el administrador.</td></tr>
-    <tr><td><strong>Asistencia general</strong></td><td>Cuántos alumnos asistieron a cada clase y en cada día, cuántos faltaron y qué tan llena estuvo cada clase frente a su aforo. No trae nombres de alumnos.</td></tr>
+    <tr><td><strong>Asistencia general</strong></td><td>Cuántos alumnos asistieron a cada clase, a cada hora y en cada día, cuántos faltaron, y qué tan llena estuvo cada clase y cada hora frente a su cupo. No trae nombres de alumnos.</td></tr>
     <tr><td><strong>Asistencia por alumno</strong></td><td>La asistencia de un alumno mes por mes: cada clase a la que vino, cada falta, su hora de llegada y sus totales, con las clases que le quedan de su matrícula.</td></tr>
     <tr><td><strong>Mensualidades</strong></td><td>Quién está al día, por vencer, vencido o con el pago en verificación en un mes, con su plan, su horario y las clases que usó.</td></tr>
     <tr><td><strong>Clases particulares</strong></td><td>Cuántas clases particulares se generaron, se autorizaron, se cobraron y se realizaron en el periodo, cuánto se cobró y el detalle de cada una: fecha, horario, alumno, entrenador, estado, precio y último pago. Solo lo ve el administrador.</td></tr>
-    <tr><td><strong>Ocupación de aforo</strong></td><td>Cuántos lugares están ocupados y cuántos libres en cada clase del mes de hoy, frente a su aforo. Solo lo ve el administrador.</td></tr>
+    <tr><td><strong>Ocupación por hora</strong></td><td>Cuántos lugares están ocupados y cuántos libres en cada hora del mes de hoy, frente a su cupo. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Excepciones del administrador</strong></td><td>Las clases recuperables otorgadas, las recuperaciones agendadas, las asistencias en otro horario y los ajustes de monto, con la fecha, quién lo hizo y el motivo, cuando lo tiene. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Cierres y recuperaciones</strong></td><td>Los días de cierre del periodo, las clases que afectaron, cuántos alumnos quedaron afectados y cuáles ya tienen su recuperación. Solo lo ve el administrador.</td></tr>
   </table></div>
@@ -3164,8 +3177,8 @@ npm ci</code></pre>
   <h3>Ver un reporte</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Reportes</span>.</li>
-    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» o «Pagos a entrenadores») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). Solo el administrador ve «Uso de descuentos», «Pagos a entrenadores», «Clases particulares», «Ocupación de aforo», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
-    <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los demás reportes, desde el día 1 del mes hasta hoy. «Pagos a entrenadores» y «Asistencia por alumno» usan meses (<strong>Desde el mes</strong> y <strong>Hasta el mes</strong>): si los dejas vacíos, muestra el mes de hoy. «Asistencia por alumno» necesita un alumno, y «Mensualidades» usa un solo mes (<strong>Mes</strong>): si lo dejas vacío, es el mes de hoy. «Clases particulares» y «Cierres y recuperaciones» admiten un <strong>Hasta</strong> futuro, de hasta 12 meses menos un día desde hoy; si los dejas vacíos, van del día 1 del mes hasta el último día del mes de hoy. «Ocupación de aforo» no tiene fechas: siempre es el mes de hoy.</li>
+    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» o «Pagos a entrenadores») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). Solo el administrador ve «Uso de descuentos», «Pagos a entrenadores», «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
+    <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los demás reportes, desde el día 1 del mes hasta hoy. «Pagos a entrenadores» y «Asistencia por alumno» usan meses (<strong>Desde el mes</strong> y <strong>Hasta el mes</strong>): si los dejas vacíos, muestra el mes de hoy. «Asistencia por alumno» necesita un alumno, y «Mensualidades» usa un solo mes (<strong>Mes</strong>): si lo dejas vacío, es el mes de hoy. «Clases particulares» y «Cierres y recuperaciones» admiten un <strong>Hasta</strong> futuro, de hasta 12 meses menos un día desde hoy; si los dejas vacíos, van del día 1 del mes hasta el último día del mes de hoy. «Ocupación por hora» no tiene fechas: siempre es el mes de hoy.</li>
     <li>Elige los filtros que quieras (mira la tabla de <a href="#reportes-filtros">Los filtros</a>).</li>
     <li>Haz clic en <kbd>Ver reporte</kbd>. Arriba salen los totales y, debajo, las tablas.</li>
   </ol>
@@ -3238,9 +3251,9 @@ npm ci</code></pre>
 
   <h3>Asistencia general</h3>
   <ul>
-    <li>Arriba están los totales del periodo: las sesiones, los asistentes, los puntuales, los que llegaron tarde, los que vinieron de otro horario o a una recuperación, las faltas y la ocupación frente al aforo.</li>
-    <li>Debajo, <kbd>Por clase</kbd> da una fila por clase, con su horario, su entrenador, su aforo y sus totales. <kbd>Sesiones</kbd> da una fila por cada día en que hubo clase, con su tipo: <strong>Normal</strong> o <strong>Recuperación de cierre</strong>.</li>
-    <li>Las sesiones sin entrenador asignado (un horario sin clase) no tienen aforo: salen en <kbd>Sesiones</kbd> y no en <kbd>Por clase</kbd>.</li>
+    <li>Arriba están los totales del periodo: las sesiones, los asistentes, los puntuales, los que llegaron tarde, los que vinieron de otro horario o a una recuperación, las faltas y la ocupación frente al cupo de cada hora.</li>
+    <li>Debajo, <kbd>Por clase</kbd> da una fila por clase, con su horario, su entrenador y sus totales. <kbd>Por hora</kbd> da una fila por cada día y hora, con el cupo de esa hora (el de ahora), los asistentes, el promedio por fecha y el porcentaje de ocupación (sin porcentaje si la hora está cerrada). Con un filtro de clase, nivel o entrenador, esta pestaña no aparece. <kbd>Sesiones</kbd> da una fila por cada día en que hubo clase, con su tipo: <strong>Normal</strong> o <strong>Recuperación de cierre</strong>.</li>
+    <li>Las sesiones sin entrenador asignado (un horario sin clase) salen en <kbd>Sesiones</kbd> y en <kbd>Por hora</kbd>, pero no en <kbd>Por clase</kbd>.</li>
     <li>Una clase sin sesiones en el periodo no aparece. El reporte no trae nombres de alumnos.</li>
   </ul>
 
@@ -3273,11 +3286,11 @@ npm ci</code></pre>
     <li>El monto cobrado suma solo los pagos confirmados. Una clase en verificación (autorizada, con el pago pendiente) no cuenta como cobrada.</li>
   </ul>
 
-  <h3>Ocupación de aforo</h3>
+  <h3>Ocupación por hora</h3>
   <ul>
     <li>Muestra el mes de hoy, igual que el dashboard. No tiene fechas: no se puede elegir otro mes.</li>
-    <li>Cada clase sale con sus <strong>pagados</strong>, sus <strong>reservados</strong> (los que ocupan cupo mientras su pago está en verificación o su reserva de 24 horas no vence), sus <strong>extras</strong> (el mayor número de recuperaciones agendadas y asistencias en otro horario que hay en un mismo día del mes, desde hoy), sus ocupados, sus libres y el porcentaje de ocupación.</li>
-    <li>Arriba, los totales del mes: las clases, el aforo, los ocupados, los libres y el porcentaje del conjunto.</li>
+    <li>Cada hora sale con sus <strong>pagados</strong>, sus <strong>reservados</strong> (los que ocupan cupo mientras su pago está en verificación o su reserva de 24 horas no vence), sus <strong>extras</strong> (el mayor número de recuperaciones agendadas y asistencias en otro horario que hay en un mismo día del mes, desde hoy), sus ocupados, sus libres y el porcentaje de ocupación. Una hora cerrada no tiene porcentaje.</li>
+    <li>Arriba, los totales del mes: el cupo, los ocupados, los libres y el porcentaje del conjunto. Se filtra por día y por hora de inicio, no por clase, nivel ni entrenador: la ocupación es de toda la hora.</li>
   </ul>
 
   <h3>Excepciones del administrador</h3>
@@ -3298,7 +3311,7 @@ npm ci</code></pre>
   <h3 id="reportes-filtros">Los filtros</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Filtro</th><th>En qué reportes</th><th>Qué hace</th></tr>
-    <tr><td><strong>Desde</strong> y <strong>Hasta</strong></td><td>Todos, salvo «Pagos a entrenadores», «Asistencia por alumno», «Mensualidades» y «Ocupación de aforo»</td><td>Las fechas que incluye, las dos. «Hasta» no puede ser posterior a hoy, salvo en «Clases particulares» y «Cierres y recuperaciones», que admiten fechas futuras (hasta 12 meses menos un día desde hoy).</td></tr>
+    <tr><td><strong>Desde</strong> y <strong>Hasta</strong></td><td>Todos, salvo «Pagos a entrenadores», «Asistencia por alumno», «Mensualidades» y «Ocupación por hora»</td><td>Las fechas que incluye, las dos. «Hasta» no puede ser posterior a hoy, salvo en «Clases particulares» y «Cierres y recuperaciones», que admiten fechas futuras (hasta 12 meses menos un día desde hoy).</td></tr>
     <tr><td><strong>Método de pago</strong></td><td>Ingresos y finanzas</td><td>Solo los cobros en efectivo, por Yape o por transferencia.</td></tr>
     <tr><td><strong>Concepto</strong></td><td>Ingresos y finanzas</td><td>Solo ese tipo de movimiento: Inscripción, Mensualidad, Clase particular, Ajuste, Egreso menor o Pago a entrenador.</td></tr>
     <tr><td><strong>Plan</strong></td><td>Ingresos y finanzas, y Mensualidades</td><td>Solo los cobros de ese plan, o en Mensualidades, los alumnos de ese plan. Los planes desactivados salen con «(inactivo)».</td></tr>
@@ -3306,10 +3319,11 @@ npm ci</code></pre>
     <tr><td><strong>Código de descuento</strong></td><td>Ingresos y finanzas, y Uso de descuentos</td><td>Solo los cobros que llevaron ese código. El administrador lo elige de una lista; la secretaria lo escribe (de 4 a 20 letras o números). Da igual si escribes en minúsculas o con espacios.</td></tr>
     <tr><td><strong>Desde el mes</strong> y <strong>Hasta el mes</strong></td><td>Pagos a entrenadores y Asistencia por alumno</td><td>Los meses que incluye, los dos. Son como mucho 12 meses, contando el primero y el último. «Hasta el mes» no puede ser posterior al mes de hoy.</td></tr>
     <tr><td><strong>Estado del pago</strong></td><td>Pagos por Yape y transferencia</td><td>Pendientes y rechazados (por omisión), solo los pendientes de verificar o solo los rechazados.</td></tr>
-    <tr><td><strong>Entrenador</strong></td><td>Pagos a entrenadores, Asistencia general, Clases particulares y Ocupación de aforo</td><td>En pagos, solo los de ese entrenador. En asistencia, en clases particulares y en ocupación, solo sus clases. Por omisión, todos.</td></tr>
-    <tr><td><strong>Clase</strong> (en Mensualidades, <strong>Horario</strong>)</td><td>Asistencia general, Mensualidades y Ocupación de aforo</td><td>En asistencia, solo las sesiones de esa clase. En ocupación, solo esa clase. En Mensualidades, solo los alumnos de esa clase. Por omisión, todas.</td></tr>
-    <tr><td><strong>Nivel</strong></td><td>Asistencia general, Mensualidades y Ocupación de aforo</td><td>Solo las clases o los alumnos de ese nivel: Básico, Intermedio o Avanzado. Por omisión, todos.</td></tr>
-    <tr><td><strong>Hora de inicio</strong></td><td>Asistencia general y Ocupación de aforo</td><td>Todas las clases que empiezan a esa hora, de cualquier día. Por omisión, todas las horas.</td></tr>
+    <tr><td><strong>Entrenador</strong></td><td>Pagos a entrenadores, Asistencia general y Clases particulares</td><td>En pagos, solo los de ese entrenador. En asistencia y en clases particulares, solo sus clases. Por omisión, todos.</td></tr>
+    <tr><td><strong>Clase</strong> (en Mensualidades, <strong>Horario</strong>)</td><td>Asistencia general y Mensualidades</td><td>En asistencia, solo las sesiones de esa clase. En Mensualidades, solo los alumnos de esa clase. Por omisión, todas.</td></tr>
+    <tr><td><strong>Nivel</strong></td><td>Asistencia general y Mensualidades</td><td>Solo las clases o los alumnos de ese nivel: Básico, Intermedio o Avanzado. Por omisión, todos.</td></tr>
+    <tr><td><strong>Hora de inicio</strong></td><td>Asistencia general y Ocupación por hora</td><td>En asistencia general, las clases y sesiones que empiezan a esa hora, de cualquier día. En ocupación por hora, esa hora de cada día. Por omisión, todas las horas.</td></tr>
+    <tr><td><strong>Día de la semana</strong></td><td>Ocupación por hora</td><td>Solo las horas de ese día, de lunes a sábado. Por omisión, todos.</td></tr>
     <tr><td><strong>Alumno</strong></td><td>Asistencia por alumno</td><td>El alumno cuya asistencia quieres ver. Lo buscas por DNI o por nombre; es obligatorio.</td></tr>
     <tr><td><strong>Mes</strong></td><td>Mensualidades</td><td>El mes del listado. Si lo dejas vacío, es el mes de hoy. No puede ser posterior al mes de hoy.</td></tr>
     <tr><td><strong>Estado de la mensualidad</strong></td><td>Mensualidades</td><td>Solo los alumnos en ese estado: Al día, Por vencer, Vencido o Pendiente de verificación. Por omisión, todos.</td></tr>
@@ -3318,8 +3332,8 @@ npm ci</code></pre>
   </table></div>
 
   <h3 id="reportes-periodo">El periodo: como mucho 12 meses</h3>
-  <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre. En «Pagos a entrenadores» y en «Asistencia por alumno», el periodo se cuenta en meses y el límite es el mismo. «Mensualidades» es siempre de un solo mes, y «Ocupación de aforo», siempre el mes de hoy.</p>
-  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación de aforo», «Excepciones del administrador» y «Cierres y recuperaciones». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
+  <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre. En «Pagos a entrenadores» y en «Asistencia por alumno», el periodo se cuenta en meses y el límite es el mismo. «Mensualidades» es siempre de un solo mes, y «Ocupación por hora», siempre el mes de hoy.</p>
+  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
 
   <h3 id="reportes-descargar">Descargar en Excel o en PDF</h3>
   <ol class="pasos">
@@ -3335,11 +3349,11 @@ npm ci</code></pre>
     <li><strong>Pagos por Yape y transferencia</strong>: las hojas «Pagos» y «Totales».</li>
     <li><strong>Uso de descuentos</strong>: las hojas «Códigos» y «Usos».</li>
     <li><strong>Pagos a entrenadores</strong>: las hojas «Pagos» y «Por entrenador».</li>
-    <li><strong>Asistencia general</strong>: las hojas «Por clase» y «Sesiones».</li>
+    <li><strong>Asistencia general</strong>: las hojas «Por clase», «Por hora» (si hay horas con cupo) y «Sesiones».</li>
     <li><strong>Asistencia por alumno</strong>: las hojas «Resumen» y «Registros».</li>
     <li><strong>Mensualidades</strong>: las hojas «Alumnos» y «Totales».</li>
     <li><strong>Clases particulares</strong>: las hojas «Clases» y «Por entrenador».</li>
-    <li><strong>Ocupación de aforo</strong>: la hoja «Clases».</li>
+    <li><strong>Ocupación por hora</strong>: la hoja «Horas».</li>
     <li><strong>Excepciones del administrador</strong>: las hojas «Excepciones» y «Totales».</li>
     <li><strong>Cierres y recuperaciones</strong>: las hojas «Cierres» y «Clases afectadas».</li>
     <li>En Excel, los montos son números con formato de soles y las fechas son fechas. En el PDF, cada página dice «Página N de M» y los títulos de columna se repiten.</li>
@@ -3353,7 +3367,7 @@ npm ci</code></pre>
     <tr><td>Ver «Pagos por Yape y transferencia»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (todos los pendientes y solo sus rechazados)</td></tr>
     <tr><td>Ver «Uso de descuentos» y «Pagos a entrenadores»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Ver «Asistencia general», «Asistencia por alumno» y «Mensualidades»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (toda la academia)</td></tr>
-    <tr><td>Ver «Clases particulares», «Ocupación de aforo», «Excepciones del administrador» y «Cierres y recuperaciones»</td><td class="si">✔ (toda la academia)</td><td class="no">—</td></tr>
+    <tr><td>Ver «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones»</td><td class="si">✔ (toda la academia)</td><td class="no">—</td></tr>
     <tr><td>Filtrar por «Persona de la caja»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Descargar en Excel y en PDF</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (lo que ve en pantalla)</td></tr>
   </table></div>
@@ -3448,7 +3462,7 @@ npm ci</code></pre>
     <li>Abre la ficha del alumno y haz clic en <kbd>Renovar</kbd> (arriba a la derecha de la sección «Mensualidad»). El botón está desactivado si el alumno es inactivo o si no hay un mes por renovar.</li>
     <li>Se abre la ventana «Renovar la mensualidad». Elige el <strong>Mes a renovar</strong>. Solo aparecen los meses permitidos.</li>
     <li>Elige el <strong>Plan</strong>. Cada opción dice las veces por semana, las clases al mes y el precio.</li>
-    <li>Elige los <strong>Días y horario</strong>: marca una clase por día hasta completar las que pide el plan («Elegiste 2 de 3»). Cada clase muestra sus cupos («5 cupos», «1 cupo» o «Llena»). Las clases que el alumno ya tenía llevan la etiqueta «Su horario».
+    <li>Elige los <strong>Días y horario</strong>: marca los días que pide el plan y después una sola hora para todos los días. Hasta que marques todos, la página dice «Elige primero tus 3 días.». Cada hora muestra sus cupos («5 cupos», «1 cupo») o «Llena». La hora que el alumno ya tenía lleva la etiqueta «Su horario».
       <p>Si el alumno ya tenía una mensualidad, el plan y las clases vienen marcados de antemano.</p>
     </li>
     <li>Si tiene un código, escríbelo en «Código de descuento (opcional)» y aplícalo. El total se actualiza.</li>
@@ -3485,7 +3499,7 @@ npm ci</code></pre>
 
   <h3>Renovar el mes siguiente: la prioridad para conservar el horario</h3>
   <p>Durante los últimos días del mes (por defecto 5; el administrador lo cambia en «Días de prioridad para renovar»), se abre la renovación del mes siguiente. Si el administrador abrió la inscripción antes, en <a href="#inscripcion-anticipada">Inscripción anticipada</a>, se abre desde esa fecha. La sección «Mensualidad» te dice las fechas: «La renovación del mes siguiente está abierta del dd/mm/aaaa al dd/mm/aaaa». Antes de que se abra dice «La renovación del mes siguiente se abre el dd/mm/aaaa».</p>
-  <div class="regla"><p>Desde que se abre (por la ventana o por la apertura), el lugar de cada alumno que sigue vigente queda apartado para él en sus mismas clases, hasta el día 1. Las personas nuevas que se inscriben solo pueden usar los cupos libres. Así, quien renueva a tiempo no pierde su horario. El día 1 se liberan los lugares que nadie renovó.</p></div>
+  <div class="regla"><p>Desde que se abre (por la ventana o por la apertura), el lugar de cada alumno que sigue vigente queda apartado para él en su mismo día y hora, hasta el día 1. Las personas nuevas que se inscriben solo pueden usar los cupos libres. Así, quien renueva a tiempo no pierde su horario. El día 1 se liberan los lugares que nadie renovó.</p></div>
   <p>Al renovar el mes siguiente, la ventana muestra: «Estás renovando enero 2027, el mes siguiente. Hasta el día 1, el lugar de cada alumno vigente en sus clases queda apartado para él: las clases con «Su horario» son las que este alumno ya tenía.»</p>
   <div class="atencion"><p>Si el alumno ya pagó o ya envió su comprobante para ese mes, no hay nada que renovar: «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.» Un alumno inactivo no puede renovar.</p></div>
 
@@ -3496,7 +3510,7 @@ npm ci</code></pre>
     <li>Abre la ficha del alumno y baja a «Horario». Aparece una fila por cada mensualidad cuyo horario se puede cambiar (la del mes en curso y la del siguiente), con el plan y las clases.</li>
     <li>Haz clic en <kbd>Cambiar horario</kbd> de la fila que quieras.</li>
     <li>En la ventana, lee el aviso: «El cambio rige desde ahora: no cambia el monto cobrado ni las clases de la mensualidad. Una clase nueva de hoy solo cuenta si todavía no empezó.»</li>
-    <li>Elige las nuevas clases (una por día, tantas como pide el plan). Las clases llenas aparecen bloqueadas, salvo las que ya eran del alumno.</li>
+    <li>Elige los días nuevos (tantos como pide el plan) y una sola hora. Las horas llenas aparecen bloqueadas, salvo la que ya es del alumno.</li>
     <li>Escribe el <strong>Motivo</strong> (de 3 a 200 caracteres). Queda en la auditoría. Por ejemplo: «El alumno cambió de turno en el colegio».</li>
     <li>Haz clic en <kbd>Cambiar horario</kbd>. Verás «Horario cambiado» con «Se cambió el horario de la mensualidad de …».</li>
   </ol>
@@ -3508,8 +3522,8 @@ npm ci</code></pre>
       <p>Mensualidad de diciembre de 2026 · Plan 2 veces por semana<br>Horario actual: Lunes 08:00 a 09:00 · Miércoles 08:00 a 09:00.</p>
       <div class="m-aviso">El cambio rige desde ahora: no cambia el monto cobrado ni las clases de la mensualidad.</div>
       <table class="m-tabla">
-        <tr><th>Días y horario (elige 2 clases, una por día)</th></tr>
-        <tr><td>Lunes: 08:00 a 09:00 · 5 cupos <span class="m-estado ok">Su horario</span><br>Martes: 16:00 a 17:00 · 8 cupos<br>Miércoles: 08:00 a 09:00 · Llena <span class="m-estado ok">Su horario</span></td></tr>
+        <tr><th>Días y horario (elige 2 días y una hora)</th></tr>
+        <tr><td>Días: Lunes y miércoles<br>Hora: 08:00 a 09:00 · 5 cupos <span class="m-estado ok">Su horario</span><br>Hora: 16:00 a 17:00 · 8 cupos<br>Hora: 10:00 a 11:00 · Llena</td></tr>
       </table>
       <label class="m-campo"><span>Motivo</span><span>El alumno cambió de turno en el colegio</span></label>
       <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Cambiar horario</span></div>
@@ -3518,7 +3532,7 @@ npm ci</code></pre>
   </figure>
 
   <div class="regla"><p>Cambiar el horario no cambia el precio ni la cantidad de clases de la mensualidad. Si las clases que le quedan al alumno son más que las que quedan del nuevo horario en el mes, el sistema avisa «Con el nuevo horario solo quedan N clases en …, y al alumno le quedan N por usar. Las que no alcance a usar se pierden al cerrar el mes.» Piénsalo antes de confirmar.</p></div>
-  <div class="atencion"><p>Si una clase de su horario actual ya no se ofrece, aparece en «Ya no disponibles»: quita la marca para cambiarla.</p></div>
+  <div class="atencion"><p>Si su horario actual tiene días u horas que el plan ya no permite, el diálogo lo dice y hay que elegir otros.</p></div>
 
   <h3>Cierre de mes</h3>
   <p>El cierre de mes es automático: no tienes que hacer nada. Ocurre al empezar el día 1, a la medianoche en hora de Lima.</p>
@@ -3546,7 +3560,7 @@ npm ci</code></pre>
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de cobrar.»?</summary><div><p>No tienes tu caja de hoy abierta. Haz clic en <kbd>Ir a tu caja</kbd> y ábrela. Si dice «Tu caja de hoy ya se cerró», abre otra caja con <kbd>Abrir otra caja</kbd>. Mira <a href="#caja">Tu caja</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tu caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Se quedó una caja de otro día sin cerrar. Ciérrala en <span class="ruta">Menú → Caja</span> y abre la de hoy.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Alguna de las clases elegidas se llenó mientras elegías. Quitamos esas clases: elige otra opción.»?</summary><div><p>Otra persona tomó el último cupo mientras tú elegías. Elige otra clase con cupo.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Se llenó: …. Elige otra opción.» o «Quitamos la hora porque ya no hay lugar: …»?</summary><div><p>Otra persona tomó el último lugar de esa hora mientras tú elegías. Elige otra hora con lugar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno ya tiene la mensualidad de ese mes, pagada o por verificar.»?</summary><div><p>Ya se había renovado ese mes. No cobres otra vez: revisa la ficha del alumno.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese mes no se puede renovar ahora»?</summary><div><p>Solo se puede renovar el mes en curso (si el alumno no lo tiene) y, cuando el mes siguiente está abierto, el mes siguiente. El mensaje te dice qué meses están permitidos.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese número de operación ya se registró. Revisa el número del comprobante.»?</summary><div><p>Ese número de Yape o transferencia ya se usó antes. Revisa que lo copiaste bien del comprobante. No se puede registrar el mismo pago dos veces.</p></div></details>
@@ -3554,7 +3568,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «La imagen pesa más de 5 MB. Elige una más liviana.»?</summary><div><p>El comprobante debe ser JPG o PNG de hasta 5 MB. Toma otra foto o captura con menos peso.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya no quedan clases este mes con las clases elegidas»?</summary><div><p>Con esos días ya no hay clases en lo que resta del mes. Elige otras o renueva el mes siguiente cuando se abra.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta mensualidad ya no se puede cambiar: terminó, se canceló o no es del mes en curso ni del siguiente.»?</summary><div><p>Solo se cambia el horario de la mensualidad del mes en curso o del siguiente. Actualizamos la sección; revisa qué filas quedan.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Las clases elegidas no sirven para este plan y nivel.»?</summary><div><p>Revisa que sea una clase por día y de los horarios que permite el plan, y del nivel del alumno.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Los días y la hora elegidos no sirven para este plan.»?</summary><div><p>Revisa que marcaste tantos días como veces por semana, y una hora que el plan permita, del nivel del alumno.</p></div></details>
   <details class="faq"><summary>¿Por qué el botón «Renovar» está desactivado?</summary><div><p>El alumno está inactivo («El alumno está inactivo y no puede renovar.») o ya tiene registrados todos los meses que se pueden renovar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar el listado. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión un momento. Espera o recarga. Si el listado no cargó, usa <kbd>Volver a intentar</kbd>.</p></div></details>
 
@@ -3606,7 +3620,7 @@ npm ci</code></pre>
   <div class="tabla-envoltura">
     <table class="tabla">
       <tr><th>Filtro</th><th>Valores</th></tr>
-      <tr><td>Clase</td><td>Todas, o una clase activa, por ejemplo «Lunes 18:00 a 19:00 · Básico». Muestra a quienes tienen su cupo en esa clase este mes (ver <kbd>Ver los alumnos de una clase</kbd>).</td></tr>
+      <tr><td>Clase</td><td>Todas, o una clase activa, por ejemplo «Lunes 18:00 a 19:00 · Básico». Muestra a quienes tienen su lugar en esa clase este mes (ver <kbd>Ver los alumnos de una clase</kbd>). También aparecen los grupos «Sin entrenador asignado».</td></tr>
       <tr><td>Estado</td><td>Activo, Vencido, Inactivo (el estado del alumno, como en la tabla de arriba)</td></tr>
       <tr><td>Nivel</td><td>Básico, Intermedio, Avanzado</td></tr>
       <tr><td>Mensualidad</td><td>Al día, Por vencer, Vencido, Pendiente de verificación, Sin mensualidad (ver <a href="#mensualidades">Mensualidades</a>)</td></tr>
@@ -3619,8 +3633,8 @@ npm ci</code></pre>
   <p>Hay dos caminos a la misma vista: desde <a href="#clases">Clases y horarios</a>, con <kbd>Ver alumnos (N)</kbd> (esa pantalla es solo del administrador), o aquí, eligiendo la clase en el filtro <kbd>Clase</kbd>.</p>
   <ol class="pasos">
     <li>Elige la clase en <kbd>Clase</kbd>, por ejemplo «Lunes 18:00 a 19:00 · Básico». Al cambiar de clase, la vista vuelve a <kbd>Mes en curso</kbd>.</li>
-    <li>Arriba aparece el título de la clase y el selector <kbd>Mes en curso</kbd> / <kbd>Mes siguiente</kbd>. Con <kbd>Mes siguiente</kbd> ves quiénes tendrán su cupo en esa clase el mes que viene.</li>
-    <li>La lista trae a las personas que tienen su cupo en la clase ese mes: las que ya pagaron y las que tienen el cupo reservado mientras su pago no está confirmado.</li>
+    <li>Arriba aparece el título de la clase y el selector <kbd>Mes en curso</kbd> / <kbd>Mes siguiente</kbd>. Con <kbd>Mes siguiente</kbd> ves quiénes tendrán su lugar en esa clase el mes que viene.</li>
+    <li>La lista trae a las personas que tienen su lugar en la clase ese mes: las que ya pagaron y las que tienen el cupo reservado mientras su pago no está confirmado.</li>
   </ol>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Alumnos → Clase: Lunes 18:00 a 19:00 · Básico</div>
@@ -3637,7 +3651,7 @@ npm ci</code></pre>
   <div class="tabla-envoltura">
     <table class="tabla">
       <tr><th>Marca</th><th>Qué significa</th></tr>
-      <tr><td><span class="m-estado pend">Pago pendiente</span></td><td>Su cupo está reservado, pero el pago todavía no está confirmado: un Yape o una transferencia en verificación, o una reserva de 24 horas que aún no vence. Al aprobarse el pago, la marca desaparece y la persona pasa a ser alumna. Si el pago se rechaza, deja de salir en la clase, porque ya no tiene el cupo.</td></tr>
+      <tr><td><span class="m-estado pend">Pago pendiente</span></td><td>Su lugar está reservado, pero el pago todavía no está confirmado: un Yape o una transferencia en verificación, o una reserva de 24 horas que aún no vence. Al aprobarse el pago, la marca desaparece y la persona pasa a ser alumna. Si el pago se rechaza, deja de salir en la clase, porque ya no tiene el cupo.</td></tr>
       <tr><td><span class="m-estado">Inscripción nueva</span></td><td>Es una persona que todavía no es alumna (un cliente): pidió su inscripción y su pago no está confirmado. No tiene carnet ni ficha, así que su fila no lleva menú <kbd>Acciones</kbd>. <kbd>Ver en Solicitudes</kbd> lleva a <a href="#solicitudes">Solicitudes</a>, donde se verifica el pago.</td></tr>
     </table>
   </div>
@@ -4061,7 +4075,7 @@ npm ci</code></pre>
     <table class="tabla">
       <tr><th>Mensaje</th><th>Qué significa</th></tr>
       <tr><td>No hay clases en curso en este momento.</td><td>No se dicta ninguna clase ahora; no hay a dónde autorizarlo.</td></tr>
-      <tr><td>La clase ya no tiene cupo. Elige otra.</td><td>Alguien tomó el último cupo mientras tanto.</td></tr>
+      <tr><td>La piscina ya no tiene cupo a esta hora.</td><td>Alguien tomó el último lugar de esa hora mientras tanto.</td></tr>
       <tr><td>Esa clase ya no está en curso. Elige otra.</td><td>La clase terminó mientras decidías.</td></tr>
       <tr><td>El alumno está en el horario de su clase: márcalo con el escaneo normal.</td><td>Ahora sí le toca su clase; no hace falta autorizar.</td></tr>
       <tr><td>Escribe el motivo (de 3 a 200 caracteres).</td><td>El motivo falta o es muy corto o muy largo.</td></tr>
@@ -4307,7 +4321,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Elige el <em>Nivel nuevo</em>. El nivel que el alumno ya tiene no aparece en la lista.</li>
     <li>Escribe el <em>Motivo</em> (de 3 a 200 caracteres). Queda en la auditoría. Por ejemplo: «Aprobó la evaluación de nivel».</li>
-    <li>Si el alumno tiene una mensualidad que se puede cambiar (la del mes en curso o la del siguiente) y su plan es para el nivel nuevo, aparece la casilla <em>Cambiar también sus clases de …</em>. Márcala para elegir una clase por día, con sus cupos; si la dejas desmarcada, sus clases no cambian. Si tiene otra mensualidad, el diálogo dice que su horario se cambia después con <kbd>Cambiar horario</kbd>.</li>
+    <li>Si el alumno tiene una mensualidad que se puede cambiar (la del mes en curso o la del siguiente) y su plan es para el nivel nuevo, aparece la casilla <em>Cambiar también sus clases de …</em>. Márcala para elegir los días y una hora, con sus cupos; si la dejas desmarcada, sus clases no cambian. Si tiene otra mensualidad, el diálogo dice que su horario se cambia después con <kbd>Cambiar horario</kbd>.</li>
     <li>Haz clic en <kbd>Cambiar nivel</kbd>. Verás «Se cambió el nivel de … : de … a …». Si no cambiaste clases, dice que siguen igual hasta que se cambie su horario o renueve con clases del nivel nuevo.</li>
   </ol>
 
@@ -4339,7 +4353,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «El entrenador envió otra versión: revísala.»?</summary><div><p>El entrenador corrigió la evaluación mientras la leías, así que lo que estaba en pantalla ya no es lo último. Haz clic en «Actualizar», revisa la versión nueva y apruébala o recházala.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno está inactivo, así que no se puede confirmar. Solo puedes rechazarlo.»?</summary><div><p>Un alumno inactivo no puede tener una evaluación ni un comentario confirmados. Puedes rechazarlos, y el entrenador leerá el motivo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El nivel del alumno cambió mientras tanto…» al cambiar el nivel?</summary><div><p>Otra persona cambió el nivel del alumno mientras tenías el diálogo abierto. No se guardó nada tuyo. Cierra la ventana, vuelve a abrirla y elige con el nivel de ahora.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Alguna de las clases elegidas se llenó mientras elegías.»?</summary><div><p>Una clase se llenó antes de que guardaras. Sale marcada como <em>Sin cupo</em> y ya no está elegida: elige otra clase para ese día y vuelve a guardar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Quitamos la hora porque ya no hay lugar: …»?</summary><div><p>Una hora se llenó antes de que guardaras. La página la quita de tu selección: elige otra hora para ese día y vuelve a guardar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El plan de esa mensualidad no es para el nivel elegido…»?</summary><div><p>El plan de la mensualidad es de otro nivel, así que sus clases no se cambian con el nivel nuevo. Vuelve a elegir: si no marcas la casilla de las clases, solo cambia el nivel, y las clases se cambian al renovar.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
@@ -4947,7 +4961,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Desde la lista, haz clic en <kbd>Ver las clases afectadas</kbd>.</li>
     <li>Arriba verás los datos del cierre: estado, horario, Motivo, Detalle, Registrado y, si se anuló, Anulado.</li>
-    <li>En <strong>Clases afectadas</strong> cada clase muestra su horario, nivel, día, entrenador y los alumnos inscritos. Un alumno con la marca «Pago por verificar» tiene su cupo reservado, pero su pago aún no está aprobado.</li>
+    <li>En <strong>Clases afectadas</strong> cada clase muestra su horario, nivel, día, entrenador y los alumnos inscritos. Un alumno con la marca «Pago por verificar» tiene su lugar reservado, pero su pago aún no está aprobado.</li>
     <li>Debajo de cada clase dice «Recuperación: …» o «Recuperación por definir».</li>
     <li>Si un alumno tiene un horario sin entrenador asignado ese día, aparece aparte, en «Horarios sin entrenador asignado»: no tiene recuperación hasta que crees su clase. Al crearla, el horario pasa a «Clases afectadas» y puedes asignarle la recuperación.</li>
     <li>En <strong>Particulares que se cruzan</strong> salen las <a href="#clases-particulares">clases particulares</a> que caen en el cierre. Esas no cambian solas: reprograma cada una con <kbd>Reprogramar</kbd>. El botón <kbd>Ir a clases particulares</kbd> te lleva allí.</li>
@@ -4979,8 +4993,8 @@ npm ci</code></pre>
     </div>
     <figcaption>La recuperación dura una hora y la dicta el mismo entrenador. El ejemplo es ilustrativo: el nivel y los nombres cambian en tu academia.</figcaption>
   </figure>
-  <div class="regla"><p>La recuperación debe ser en el mismo mes, otro día de la semana, en un horario con la piscina abierta y con el entrenador libre. Además, ningún alumno de la clase puede tener ya otra clase ese día: si alguno la tiene, la pantalla dice «Algunos alumnos ya tienen una clase ese día; para no programar choques, elige otro día:» y lista sus nombres.</p></div>
-  <div class="regla"><p>Cuando el alumno asiste a la recuperación, esa asistencia sí cuenta y descuenta una clase, como cualquier otra. Una recuperación asignada no ocupa cupos nuevos. Los alumnos la ven en su panel (ver <a href="#mi-panel">Mi panel</a>) y el entrenador en su horario (ver <a href="#entrenador">Panel del entrenador</a>).</p></div>
+  <div class="regla"><p>La recuperación debe ser en el mismo mes, otro día de la semana, en una hora con la piscina abierta, con el entrenador libre y con lugar para todos los alumnos afectados ese día. Además, ningún alumno de la clase puede tener ya otra clase ese día: si alguno la tiene, la pantalla dice «Algunos alumnos ya tienen una clase ese día; para no programar choques, elige otro día:» y lista sus nombres.</p></div>
+  <div class="regla"><p>Cuando el alumno asiste a la recuperación, esa asistencia sí cuenta y descuenta una clase, como cualquier otra. Una recuperación asignada sí ocupa un lugar en la hora a la que se mueve: al asignarla, la página comprueba que todos los alumnos afectados quepan ese día. Si no caben, responde «A esa hora no hay cupo ese día para todos los alumnos de la clase. Elige otra fecha u hora.». Los alumnos la ven en su panel (ver <a href="#mi-panel">Mi panel</a>) y el entrenador en su horario (ver <a href="#entrenador">Panel del entrenador</a>).</p></div>
   <div class="atencion"><p>Una recuperación que ya empezó no se puede cambiar.</p></div>
 
   <h3>Anular un cierre</h3>
@@ -5028,7 +5042,7 @@ npm ci</code></pre>
   <p>Todo esto está en la ficha del alumno: <span class="ruta">Menú → Alumnos y carnets</span>, busca al alumno, ábrelo y baja hasta la sección <strong>Clases recuperables</strong>. Ver <a href="#alumnos">Alumnos</a>.</p>
 
   <div class="regla"><p>Solo se habilitan las clases que el alumno <em>no usó</em> el mes anterior. No se pueden habilitar más que esas, y como máximo 50. Lo que vence sin usarse se pierde solo.</p></div>
-  <div class="regla"><p>Una recuperación agendada ocupa un lugar en esa clase solo ese día y cuenta para el aforo. Al asistir, se descuenta de las clases recuperables, no del plan del alumno.</p></div>
+  <div class="regla"><p>Una recuperación agendada ocupa un lugar en la hora de esa clase solo ese día y cuenta para el cupo de esa hora. Al asistir, se descuenta de las clases recuperables, no del plan del alumno.</p></div>
 
   <h3>Entender la sección «Clases recuperables»</h3>
   <p>Arriba dice cuántas clases usó el alumno el mes anterior: «Mes anterior (noviembre de 2026): usó 6 de 8 clases · no usó 2.» (o «No tuvo una mensualidad el mes anterior.»). Debajo, cada habilitación muestra:</p>
@@ -5103,8 +5117,8 @@ npm ci</code></pre>
     </div>
     <figcaption>Si ese día no hay clases con cupo, la pantalla dice «No hay clases del nivel del alumno con cupo ese día. Prueba con otra fecha…»</figcaption>
   </figure>
-  <div class="regla"><p>Solo se ofrecen clases del mismo nivel del alumno y con cupo, para que nunca haya más alumnos que el aforo. Un alumno no puede tener dos clases el mismo día: si ya tiene una clase de su mensualidad, una recuperación por cierre u otra recuperación agendada, el sistema no lo deja.</p></div>
-  <div class="consejo"><p>Si dos personas intentan tomar el último cupo a la vez, solo una lo logra. A la otra le sale «Esa clase ya no tiene cupos para ese día. Elige otra.» y la lista se actualiza.</p></div>
+  <div class="regla"><p>Solo se ofrecen clases del mismo nivel del alumno y con cupo, para que nunca haya más alumnos que el cupo de esa hora. Un alumno no puede tener dos clases el mismo día: si ya tiene una clase de su mensualidad, una recuperación por cierre u otra recuperación agendada, el sistema no lo deja.</p></div>
+  <div class="consejo"><p>Si dos personas intentan tomar el último cupo a la vez, solo una lo logra. A la otra le sale «La hora de esa clase ya no tiene cupo ese día. Elige otra hora.» y la lista se actualiza.</p></div>
 
   <h3>Cancelar una recuperación agendada</h3>
   <ol class="pasos">
@@ -5164,8 +5178,8 @@ npm ci</code></pre>
           <dd>El adulto responsable de un menor. Consulta la información del alumno con la cuenta del propio alumno.</dd>
           <dt>Solicitud</dt>
           <dd>La inscripción de un cliente mientras se verifica su pago.</dd>
-          <dt>Aforo</dt>
-          <dd>La cantidad máxima de alumnos de una clase. Nunca se supera, ni siquiera si dos personas toman el último cupo a la vez.</dd>
+          <dt>Cupo</dt>
+          <dd>La cantidad máxima de alumnos que caben en una hora de la piscina, igual de lunes a sábado y para todos los niveles y planes. Nunca se supera, ni siquiera si dos personas toman el último lugar a la vez.</dd>
           <dt>Cupo reservado</dt>
           <dd>El lugar que se guarda mientras el pago está pendiente de verificación.</dd>
           <dt>Mensualidad</dt>

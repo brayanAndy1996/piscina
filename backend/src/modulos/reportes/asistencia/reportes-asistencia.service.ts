@@ -12,6 +12,7 @@ import { BaseDatos } from '../../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../../infraestructura/reloj';
 import { alumnoNoEncontrado } from '../../alumnos';
 import { leerAlumnoParaReporte, leerAsistenciaDelMes, leerSesionesPorRango } from '../../asistencia';
+import { leerCuposPorHora } from '../../clases';
 import type { SesionVerificada } from '../../autenticacion/tipos';
 import { leerConfiguracion } from '../../configuracion';
 import { armarListado, leerMensualidadesParaEstado, mesAnterior, mesDeTexto, mesSiguiente } from '../../mensualidades';
@@ -136,6 +137,13 @@ export class ReportesDeAsistenciaService {
         });
         if (sesiones.length > TOPE_DE_FILAS_DE_REPORTE) throw reporteDemasiadoGrande();
         const etiquetas = await leerEtiquetasDeAsistencia(tx, filtros, soloDelEntrenador);
+        // El bloque por hora y su porcentaje solo valen sobre toda la hora (038b, criterio 36): con un filtro de clase, nivel o entrenador, o con `SUS_CLASES`, son `null`.
+        const parcial =
+          consulta.alcance === 'SUS_CLASES' ||
+          filtros.claseId !== undefined ||
+          filtros.nivel !== undefined ||
+          filtros.entrenadorId !== undefined;
+        const cupos = parcial ? null : await leerCuposPorHora(tx);
         const respuesta = respuestaAsistenciaGeneralSchema.parse({
           reporte: 'ASISTENCIA_GENERAL',
           desde: consulta.desde,
@@ -143,7 +151,7 @@ export class ReportesDeAsistenciaService {
           generadoEn: ahora.toISOString(),
           alcance: consulta.alcance,
           filtros: filtrosDeAsistenciaParaLaRespuesta(filtros, etiquetas),
-          ...armarAsistenciaGeneral(sesiones),
+          ...armarAsistenciaGeneral(sesiones, cupos),
         });
         return { reporte: 'ASISTENCIA_GENERAL' as const, respuesta, etiquetas };
       },

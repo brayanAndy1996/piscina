@@ -13,7 +13,7 @@ import { dniDelPersonal } from './errores';
  * Confirmar un pago (spec 007, criterio 20; D-04, HU-04, RN-01, RN-02, RN-17). Sin Nest, dentro de la transacción de quien llama (el cobro en
  * efectivo, la aprobación de un Yape o una transferencia de la 007b, la renovación de la 010 y la clase particular de la 016). Precondiciones:
  * quien llama ya llamó a `bloquearActorVigente`, tomó el bloqueo consultivo del DNI, bloqueó el alumno, la solicitud, la matrícula y los pagos
- * (`bloquearFilasDelCobro`) y, si mueve cupo, las clases; y ya decidió todos los 409 que van antes de la caja. En este orden:
+ * (`bloquearFilasDelCobro`) y, si mueve cupo, las horas; y ya decidió todos los 409 que van antes de la caja. En este orden:
  *
  * 1. si el alumno es `CLIENTE`, que no haya ya un usuario de la academia con su DNI (409 `DNI_DEL_PERSONAL`, sin escribir nada): se decide
  *    antes de bloquear la caja, que va al final;

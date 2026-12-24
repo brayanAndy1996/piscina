@@ -1,4 +1,5 @@
 // spec: 025-lista-alumnos (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo (solo cambia la siembra).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet, RUTA_MI_CARNET } from '../../utilidades/escenario-carnet';
@@ -54,7 +55,6 @@ describe('criterio 32: permisos y orden de las respuestas de acceso de GET /api/
       nivel: 'INTERMEDIO',
       dia_semana: 1,
       hora_inicio: '19:00',
-      aforo: 20,
     });
     deE1 = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], nombres: 'Ana', apellidos: 'PermisosHoyUnoZq' });
     deE2 = await crearAlumnoDe012(esc, { claseIds: [c2hoy.id], nombres: 'Bruno', apellidos: 'PermisosHoyDosZq' });

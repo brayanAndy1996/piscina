@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): la ocupación y la prioridad son por día y hora y el formulario trae `horas` (0 sin lugar).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   ACCION_APERTURA,
@@ -18,7 +19,6 @@ import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
-  clasesDelFormulario,
   cuposDe,
   type EscenarioMesSiguiente,
   mesesDe,
@@ -260,7 +260,7 @@ describe('permisos y aislamiento de las aperturas (criterios 22 y 23)', () => {
       const formulario = await pedirFormulario(ctx, '?mes=2027-01', 'academia-a');
 
       expect(cuposDe(formulario, esc.c.id), 'c de A: 20 − 0 − 0').toBe(20);
-      expect(clasesDelFormulario(formulario).some((clase) => clase.id === esc.cB.id)).toBe(false);
+      expect(formulario.texto).not.toContain(esc.cB.id);
     });
 
     it('criterio 22: los titulares de diciembre de A apartan lugares solo en A: con enero abierto en las dos academias, B muestra su clase igual con los 20 cupos', async () => {
@@ -272,7 +272,7 @@ describe('permisos y aislamiento de las aperturas (criterios 22 y 23)', () => {
       const deA = await pedirFormulario(ctx, '?mes=2027-01', 'academia-a');
       const deB = await pedirFormulario(ctx, '?mes=2027-01', 'academia-b');
 
-      expect(cuposDe(deA, esc.c.id), 'los 20 lugares de c de A están apartados').toBeUndefined();
+      expect(cuposDe(deA, esc.c.id), 'los 20 lugares de c de A están apartados').toBe(0);
       expect(cuposDe(deB, esc.cB.id), 'cB de B sigue con 20').toBe(20);
     });
   });

@@ -21,22 +21,21 @@ export interface SesionDelAlumno {
   readonly horaFin: string;
 }
 
-/** La clase en que se quiere agendar, tal como la deja `bloquearClasesParaCupo`. */
+/** La clase en que se quiere agendar (con su fila y la de su hora ya bloqueadas al agendar). */
 export interface ClaseParaAgendar {
   readonly nivel: NivelNatacion;
   readonly diaSemana: number;
   readonly horaInicio: string;
   readonly horaFin: string;
   readonly activo: boolean;
-  readonly aforo: number;
 }
 
-/** Lo que cuenta para el cupo de la clase el día de la agenda (criterio 21). */
+/** Lo que cuenta para el cupo de la hora el día de la agenda (criterio 21; 038b, criterio 29). */
 export interface OcupacionDelDia {
-  /** Las matrículas que ocupan cupo en el mes de la fecha y que incluyen la clase. */
+  /** Las matrículas que ocupan cupo en el mes de la fecha con ese día y hora, de cualquier nivel y plan. */
   readonly matriculas: number;
-  /** Las agendadas `AGENDADA` de la clase en la fecha, asistidas o no. */
-  readonly agendadas: number;
+  /** Los extras de esa hora en la fecha: agendadas, asistencias en otro horario y afectados de recuperaciones de cierre. */
+  readonly extras: number;
   /** Los lugares apartados para titulares de prioridad: solo si la fecha es del mes siguiente al en curso (D-06). */
   readonly reservas: number;
   readonly esMesSiguiente: boolean;
@@ -53,6 +52,8 @@ export interface EntradaDeAgendar<C extends FranjaDeCierre> {
   /** La fecha pedida, `AAAA-MM-DD`. */
   readonly fecha: string;
   readonly clase: ClaseParaAgendar;
+  /** El cupo de la hora de la clase (0 si está cerrada). */
+  readonly cupo: number;
   readonly nivelDelAlumno: NivelNatacion;
   /** Los cierres `VIGENTE` de la academia en `fecha`. */
   readonly cierres: readonly C[];
@@ -73,11 +74,11 @@ export type RechazoDeAgendar<C extends FranjaDeCierre> =
 export type DecisionDeAgendar<C extends FranjaDeCierre> =
   { readonly tipo: 'AGENDAR' } | { readonly tipo: 'RECHAZO'; readonly rechazo: RechazoDeAgendar<C> };
 
-/** El cupo libre de una clase un día (criterio 21): `aforo − matrículas del mes − agendadas del día − (mes siguiente ? reservas de prioridad : 0)`. Puede ser menor que 0 si se bajó el aforo (DR-5 de 004). */
-export function cupoDelDia(aforo: number, ocupacion: OcupacionDelDia): number {
+/** El cupo libre de una hora un día (criterio 21; 038b): `cupo − matrículas del mes − extras del día − (mes siguiente ? reservas de prioridad : 0)`. Puede ser menor que 0 si se bajó el cupo (DR-5 de 004). */
+export function cupoDelDia(cupo: number, ocupacion: OcupacionDelDia): number {
   return cupoLibre({
-    aforo,
-    ocupacion: ocupacion.matriculas + ocupacion.agendadas,
+    cupo,
+    ocupacion: ocupacion.matriculas + ocupacion.extras,
     reservas: ocupacion.reservas,
     esTitular: false,
     esMesSiguiente: ocupacion.esMesSiguiente,
@@ -85,8 +86,8 @@ export function cupoDelDia(aforo: number, ocupacion: OcupacionDelDia): number {
 }
 
 /** Lo que se muestra como «cupos restantes» de la oferta: el cupo libre, nunca negativo. */
-export function cuposRestantesDelDia(aforo: number, ocupacion: OcupacionDelDia): number {
-  return Math.max(0, cupoDelDia(aforo, ocupacion));
+export function cuposRestantesDelDia(cupo: number, ocupacion: OcupacionDelDia): number {
+  return Math.max(0, cupoDelDia(cupo, ocupacion));
 }
 
 /**
@@ -145,7 +146,7 @@ export function decidirAgenda<C extends FranjaDeCierre>(entrada: EntradaDeAgenda
   if (entrada.sesionDelDia !== null) {
     return rechazo({ codigo: 'ALUMNO_CON_SESION_ESE_DIA', sesion: entrada.sesionDelDia });
   }
-  if (cupoDelDia(entrada.clase.aforo, entrada.ocupacion) < 1) return rechazo({ codigo: 'SIN_CUPO' });
+  if (cupoDelDia(entrada.cupo, entrada.ocupacion) < 1) return rechazo({ codigo: 'SIN_CUPO' });
   return { tipo: 'AGENDAR' };
 }
 

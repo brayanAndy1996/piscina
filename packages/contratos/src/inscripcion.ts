@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import { codigoDescuentoEntradaSchema, descuentoAplicadoSchema } from './descuentos';
 import { montoCotizadoSchema } from './dinero';
-import { diaSemanaSchema, esBisiesto, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
-import { PATRON_UUID } from './identificadores';
+import {
+  diaSemanaSchema,
+  esBisiesto,
+  fechaSchema,
+  horaBloqueSchema,
+  horarioElegidoSchema,
+  nivelNatacionSchema,
+} from './horario';
 import { dniSchema } from './sesion';
 import { sinControles, textoVisibleSchema } from './texto';
 
@@ -177,19 +183,6 @@ export const correoSchema = z
   .max(254, 'El correo debe tener como máximo 254 caracteres.')
   .pipe(z.email('El correo no tiene un formato válido.'));
 
-/**
- * Una lista de 1 a 7 clases, sin repetidos (el id se compara sin distinguir mayúsculas) y todas UUID. Los errores de la lista se informan
- * en el campo de la lista (`inscripcion.claseIds`) y no en cada elemento, para que la web los muestre en un solo lugar.
- */
-export const claseIdsSchema = z
-  .array(z.string('Las clases no son válidas.'), 'Elige las clases.')
-  .min(1, 'Elige al menos una clase.')
-  .max(7, 'Elige como mucho 7 clases.')
-  .refine((ids) => ids.every((id) => PATRON_UUID.test(id)), { message: 'Las clases elegidas no son válidas.' })
-  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, {
-    message: 'No repitas una clase.',
-  });
-
 /** El mes de la cotización, `AAAA-MM`. */
 export const mesSchema = z
   .string('El mes debe ser un texto AAAA-MM.')
@@ -237,10 +230,10 @@ const apoderadoSchema = z.strictObject({
   correo: correoSchema.optional(),
 });
 
-/** Lo elegido: el plan, las clases y lo que vio el cliente en la cotización (el mes y el monto, criterio 19). */
+/** Lo elegido: el plan, el horario (día y hora) y lo que vio el cliente en la cotización (el mes y el monto, criterio 19). */
 const inscripcionSchema = z.strictObject({
   planId: z.uuid('El plan no es válido.'),
-  claseIds: claseIdsSchema,
+  horario: horarioElegidoSchema,
   mes: mesSchema,
   montoMostrado: montoCotizadoSchema,
   /** El código de descuento que escribió la persona, opcional (015, criterio 19): con él, `montoMostrado` es el total con descuento. */
@@ -274,7 +267,7 @@ export type EnviarInscripcionEntrada = z.input<typeof enviarInscripcionSchema>;
 export const cotizarInscripcionSchema = z.strictObject({
   planId: z.uuid('El plan no es válido.'),
   nivel: nivelNatacionSchema,
-  claseIds: claseIdsSchema,
+  horario: horarioElegidoSchema,
   /** El mes de inscripción (010d, criterio 3): sin él, el mes en curso; con él, el mes en curso o el siguiente si la ventana está abierta. */
   mes: mesSchema.optional(),
   /** El código de descuento que escribió la persona, opcional (015, criterio 18). */
@@ -324,16 +317,13 @@ export const planPublicoSchema = z.strictObject({
 });
 export type PlanPublico = z.infer<typeof planPublicoSchema>;
 
-/** Una clase tal como la ve el público: sin entrenador, aforo ni ocupación; solo los cupos que quedan. */
-export const clasePublicaSchema = z.strictObject({
-  id: z.uuid(),
-  nivel: nivelNatacionSchema,
+/** Un día y una hora abiertos, tal como los ve el público (038b, criterio 24): sin entrenador, cupo ni ocupación; solo los lugares que quedan, también 0. */
+export const horaConCupoSchema = z.strictObject({
   diaSemana: diaSemanaSchema,
   horaInicio: horaBloqueSchema,
-  horaFin: z.string(),
-  cuposRestantes: z.number().int(),
+  cuposRestantes: z.number().int().min(0),
 });
-export type ClasePublica = z.infer<typeof clasePublicaSchema>;
+export type HoraConCupo = z.infer<typeof horaConCupoSchema>;
 
 const textosSchema = z.strictObject({
   DATOS_PERSONALES: z.string(),
@@ -359,7 +349,7 @@ export const respuestaFormularioInscripcionSchema = z.strictObject({
   mes: mesSchema,
   hoy: z.string(),
   planes: z.array(planPublicoSchema),
-  clases: z.array(clasePublicaSchema),
+  horas: z.array(horaConCupoSchema),
   consentimientos: consentimientosVigentesSchema,
 });
 export type RespuestaFormularioInscripcion = z.infer<typeof respuestaFormularioInscripcionSchema>;

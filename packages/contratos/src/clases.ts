@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { ocupacionDeHoraSchema } from './cupos-por-hora';
 import { diaSemanaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
 import { mesSchema } from './inscripcion';
 
 /**
- * Clases de la semana (spec 004, HU-17): nivel, día, bloque de 1 hora, entrenador y aforo. Un `PATCH` solo cambia el entrenador, el
- * aforo, si está activa (DR-4 de 004) y, desde la 031a, su vigencia: para mover una clase se desactiva y se crea otra.
+ * Clases de la semana (spec 004, HU-17): nivel, día, bloque de 1 hora y entrenador. Un `PATCH` solo cambia el entrenador, si está activa
+ * (DR-4 de 004) y, desde la 031a, su vigencia: para mover una clase se desactiva y se crea otra. Desde la 038b la clase no tiene aforo: el cupo es por hora (`cupos-por-hora`).
  */
 
 /**
@@ -46,16 +47,6 @@ function exigirVigenciaOrdenada(cuerpo: PedidoConVigencia, contexto: z.Refinemen
   }
 }
 
-/** Aforo de cada clase (RN-11): entero de 20 a 50, con los dos extremos incluidos. */
-export const AFORO_MINIMO = 20;
-export const AFORO_MAXIMO = 50;
-
-const aforoSchema = z
-  .number('El aforo debe ser un número entero de 20 a 50.')
-  .int('El aforo debe ser un número entero de 20 a 50.')
-  .min(AFORO_MINIMO, `El aforo debe ser de ${AFORO_MINIMO} a ${AFORO_MAXIMO} alumnos.`)
-  .max(AFORO_MAXIMO, `El aforo debe ser de ${AFORO_MINIMO} a ${AFORO_MAXIMO} alumnos.`);
-
 const entrenadorIdSchema = z.uuid('El entrenador no es válido.');
 
 /** `POST /api/clases`: estricto; la academia sale de la sesión, nunca del cuerpo. */
@@ -65,7 +56,6 @@ export const crearClaseSchema = z
     diaSemana: diaSemanaSchema,
     horaInicio: horaBloqueSchema,
     entrenadorId: entrenadorIdSchema,
-    aforo: aforoSchema,
     vigenciaInicio: vigenciaDeEntradaSchema.optional(),
     vigenciaFin: vigenciaDeEntradaSchema.optional(),
   })
@@ -83,8 +73,8 @@ const diasSemanaSchema = z
   .refine((dias) => new Set(dias).size === dias.length, { message: 'Los días no pueden repetirse.' });
 
 /**
- * `POST /api/clases/lote` (spec 024): una clase independiente por cada día de `diasSemana`, con el mismo nivel, hora, entrenador y
- * aforo. Estricto; la academia sale de la sesión, nunca del cuerpo.
+ * `POST /api/clases/lote` (spec 024): una clase independiente por cada día de `diasSemana`, con el mismo nivel, hora y entrenador.
+ * Estricto; la academia sale de la sesión, nunca del cuerpo.
  */
 export const crearClasesLoteSchema = z
   .strictObject({
@@ -92,29 +82,23 @@ export const crearClasesLoteSchema = z
     diasSemana: diasSemanaSchema,
     horaInicio: horaBloqueSchema,
     entrenadorId: entrenadorIdSchema,
-    aforo: aforoSchema,
     vigenciaInicio: vigenciaDeEntradaSchema.optional(),
     vigenciaFin: vigenciaDeEntradaSchema.optional(),
   })
   .superRefine(exigirVigenciaOrdenada);
 export type CrearClasesLote = z.infer<typeof crearClasesLoteSchema>;
 
-/**
- * `PATCH /api/clases/{id}`: estricto; el nivel, el día y la hora no se cambian (DR-4). Debe venir al menos un campo de la clase.
- * `confirmarAforoMenor` (005, DR-5 de 004) confirma bajar el aforo por debajo de los inscritos; no cuenta como "un campo".
- */
+/** `PATCH /api/clases/{id}`: estricto; el nivel, el día y la hora no se cambian (DR-4). Debe venir al menos un campo de la clase. */
 export const actualizarClaseSchema = z
   .strictObject({
     entrenadorId: entrenadorIdSchema.optional(),
-    aforo: aforoSchema.optional(),
     activo: z.boolean('El estado debe ser verdadero o falso.').optional(),
-    confirmarAforoMenor: z.boolean('La confirmación debe ser verdadera o falsa.').optional(),
     /** 031a (D-40): solo los que vienen cambian; `null` quita el inicio o el fin. */
     vigenciaInicio: vigenciaDeEntradaSchema.optional(),
     vigenciaFin: vigenciaDeEntradaSchema.optional(),
   })
   .superRefine((cuerpo, contexto) => {
-    const campos = [cuerpo.entrenadorId, cuerpo.aforo, cuerpo.activo, cuerpo.vigenciaInicio, cuerpo.vigenciaFin];
+    const campos = [cuerpo.entrenadorId, cuerpo.activo, cuerpo.vigenciaInicio, cuerpo.vigenciaFin];
     if (campos.every((valor) => valor === undefined)) {
       contexto.addIssue({ code: 'custom', message: 'Envía al menos un campo de la clase.' });
     }
@@ -138,7 +122,6 @@ export const claseSchema = z.strictObject({
   horaInicio: horaBloqueSchema,
   /** Una hora después de `horaInicio` (`"20:00"` para la clase de las `"19:00"`), por eso no usa `horaBloqueSchema`. */
   horaFin: z.string(),
-  aforo: aforoSchema,
   activo: z.boolean(),
   /** 031a (D-40): el mes desde el que se dicta (`AAAA-MM`) o `null` si no tiene inicio. */
   vigenciaInicio: vigenciaDeClaseSchema,
@@ -166,19 +149,27 @@ export type DetallesVigenciaConInscritos = z.infer<typeof detallesVigenciaConIns
 export const respuestaListaClasesSchema = z.strictObject({ clases: z.array(claseSchema) });
 export type RespuestaListaClases = z.infer<typeof respuestaListaClasesSchema>;
 
+/** Un horario sin entrenador (038b, criterio 38; P4): el nivel, día y hora de matrículas sin clase, los meses (desde el actual) en que tiene gente y la mayor cantidad de alumnos. */
+export const horarioSinClaseSchema = z.strictObject({
+  nivel: nivelNatacionSchema,
+  diaSemana: diaSemanaSchema,
+  horaInicio: horaBloqueSchema,
+  horaFin: z.string(),
+  meses: z.array(mesSchema).min(1),
+  alumnos: z.number().int().min(1),
+});
+export type HorarioSinClase = z.infer<typeof horarioSinClaseSchema>;
+
 /**
- * `GET /api/clases/ocupacion` (spec 005b, criterio 40; PB13): un elemento por cada clase de la academia, activa o no. `inscritos` es la mayor
- * ocupación entre el mes en curso y los siguientes (la cifra de los 409 de DR-5) y `cuposRestantes`, `max(0, aforo - ocupación del mes en curso)`.
+ * `GET /api/clases/ocupacion` (spec 005b, criterio 40; 038b, criterio 38; solo el administrador): `horas` es la ocupación por día y hora del mes en curso (la del
+ * dashboard), `clases` los inscritos de cada clase de la academia, activa o no (la mayor ocupación entre el mes en curso y los siguientes) y `sinClase` los horarios sin
+ * entrenador desde el mes en curso.
  */
 export const respuestaOcupacionSchema = z.strictObject({
   /** `AAAA-MM`: el mes en curso en Lima. */
   mes: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/, 'El mes debe tener el formato AAAA-MM.'),
-  ocupacion: z.array(
-    z.strictObject({
-      claseId: z.uuid(),
-      inscritos: z.number().int().min(0),
-      cuposRestantes: z.number().int().min(0),
-    }),
-  ),
+  horas: z.array(ocupacionDeHoraSchema),
+  clases: z.array(z.strictObject({ claseId: z.uuid(), inscritos: z.number().int().min(0) })),
+  sinClase: z.array(horarioSinClaseSchema),
 });
 export type RespuestaOcupacion = z.infer<typeof respuestaOcupacionSchema>;

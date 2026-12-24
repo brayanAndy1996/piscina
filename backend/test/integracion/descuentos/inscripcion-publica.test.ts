@@ -1,4 +1,5 @@
 // spec: 015-codigos-descuento (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` en vez de `claseIds`.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -50,10 +51,10 @@ import { contarAuditoria } from '../../utilidades/usuarios';
 
 const CLAVES_DE_LA_SOLICITUD = ['codigo', 'cotizacion', 'enlace', 'estado', 'reservaVenceEn', 'token'];
 const CLAVES_DE_LA_AUDITORIA_DE_HOY = [
-  'claseIds',
   'clasesTotales',
   'codigo',
   'esProporcional',
+  'horario',
   'menorDeEdad',
   'mes',
   'montoCalculado',

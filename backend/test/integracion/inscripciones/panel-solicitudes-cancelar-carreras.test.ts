@@ -1,7 +1,8 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 17, 19 y 33; D-43 punto 9, aprobada por Bryan el 22/12/2026): el `PATCH` del aforo pasa a ser el `PUT` del cupo de la hora (`CUPO_MENOR_QUE_INSCRITOS`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { leerCupos, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { conFilaRetenida } from '../../utilidades/carreras';
-import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
   type AppInscripciones,
@@ -36,11 +37,11 @@ import {
 // Criterio 39, pruebas c a f (crítico, RN-22, RN-28, DT-5 de 002; PB12), deterministas, con la espera comprobada en `pg_locks` y sin tiempos:
 //   c) dos cancelaciones simultáneas de la misma solicitud: las dos responden 200 y queda una sola auditoría;
 //   d) carrera del actor como el criterio 7 de 004: el actor se desactiva (o cambia su versión de token) mientras la petición espera: 401 y nada escrito;
-//   e) una cancelación y un envío por el último cupo de la misma clase a la vez, y una cancelación y un `PATCH` del aforo de esa clase a la vez: ninguno
-//      responde 500 ni falla con 40P01, y nunca hay más ocupación que aforo por una inscripción nueva;
+//   e) una cancelación y un envío por el último cupo de la misma clase a la vez, y una cancelación y un `PUT` del cupo de esa hora a la vez: ninguno
+//      responde 500 ni falla con 40P01, y nunca hay más ocupación que cupo por una inscripción nueva;
 //   f) una cancelación y un envío con el mismo DNI (criterio 21 b) a la vez: el envío responde 201 o 409 DNI_YA_REGISTRADO, según quién entre primero,
 //      nunca 500.
-// Orden de bloqueos del criterio 39: `bloquearActorVigente` → la solicitud `FOR UPDATE` → su matrícula `FOR UPDATE` → `bloquearClasesParaCupo`.
+// Orden de bloqueos del criterio 39: `bloquearActorVigente` → la solicitud `FOR UPDATE` → su matrícula `FOR UPDATE` → `bloquearHorasParaCupo` (038b).
 
 const ACCION = 'SOLICITUD_INSCRIPCION_CANCELADA';
 const MOTIVO = 'Cancelada por la secretaría';
@@ -250,49 +251,44 @@ describe('cancelar una solicitud: carreras (criterio 39 c a f)', () => {
       expect(await ocupacionDeClase(e.A.id, e.lunes.id, MES, AHORA_005)).toBe(20 - 1 + creados);
     });
 
-    /** Una clase del lunes con aforo 30 y 21 inscritos (20 de relleno y una solicitud activa). */
-    async function claseConAforoAlto(): Promise<SolicitudSembrada> {
-      await ejecutarComo(
-        'propietario',
-        'UPDATE clases SET aforo = 30 WHERE academia_id = $1::uuid AND id = $2::uuid',
-        [e.A.id, e.lunes.id],
-        {
-          academiaId: e.A.id,
-        },
-      );
+    /** La hora del lunes con cupo 30 y 21 inscritos (20 de relleno y una solicitud activa). */
+    async function horaConCupoAlto(): Promise<SolicitudSembrada> {
+      await ponerCupo(e.A.id, '18:00', 30);
       await llenarClase(e.A.id, e.lunes.id, e.plan.id, 20);
       const activa = await sembrar();
       expect(await ocupacionDeClase(e.A.id, e.lunes.id, MES, AHORA_005)).toBe(21);
       return activa;
     }
-    const bajarAforo = () => ctx.http.patch(`/api/clases/${e.lunes.id}`, cookieAdmin, { aforo: 20 });
+    const bajarCupo = () =>
+      ctx.http.put('/api/configuracion/cupos-por-hora', cookieAdmin, { cupos: [{ horaInicio: '18:00', cupo: 20 }] });
 
-    it('criterio 39 e: la cancelación llega primero y el PATCH que baja el aforo a 20 después: cancelación 200 y PATCH 200 (ya hay 20 inscritos); aforo 20 y ocupación 20', async () => {
-      const activa = await claseConAforoAlto();
+    it('criterio 39 e: la cancelación llega primero y el PUT que baja el cupo a 20 después: cancelación 200 y PUT 200 (ya hay 20 inscritos); cupo 20 y ocupación 20', async () => {
+      const activa = await horaConCupoAlto();
 
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: e.A.id,
         retener: retenerClases([e.lunes.id], e.A.id),
-        enviar: [() => cancelar(activa.solicitudId), () => bajarAforo()],
+        enviar: [() => cancelar(activa.solicitudId), () => bajarCupo()],
         liberar: 'ROLLBACK',
         enOrden: true,
       });
 
-      expect(todasEsperaron, 'la cancelación y el PATCH no quedaron esperando la clase').toBe(true);
+      expect(todasEsperaron, 'la cancelación y el PUT no quedaron esperando la hora').toBe(true);
       expect(
         resultados.map((r) => r.status),
         resultados.map((r) => r.texto).join(' | '),
       ).toEqual([200, 200]);
+      expect((await leerCupos(e.A.id))['18:00']).toBe(20);
       expect(await ocupacionDeClase(e.A.id, e.lunes.id, MES, AHORA_005)).toBe(20);
     });
 
-    it('criterio 39 e: el PATCH llega primero: 409 AFORO_MENOR_QUE_INSCRITOS (hay 21 inscritos) y la cancelación 200; el aforo sigue en 30 y nadie pierde su lugar por el PATCH', async () => {
-      const activa = await claseConAforoAlto();
+    it('criterio 39 e: el PUT llega primero: 409 CUPO_MENOR_QUE_INSCRITOS (hay 21 inscritos) y la cancelación 200; el cupo sigue en 30 y nadie pierde su lugar', async () => {
+      const activa = await horaConCupoAlto();
 
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: e.A.id,
         retener: retenerClases([e.lunes.id], e.A.id),
-        enviar: [() => bajarAforo(), () => cancelar(activa.solicitudId)],
+        enviar: [() => bajarCupo(), () => cancelar(activa.solicitudId)],
         liberar: 'ROLLBACK',
         enOrden: true,
       });
@@ -302,7 +298,8 @@ describe('cancelar una solicitud: carreras (criterio 39 c a f)', () => {
         resultados.map((r) => r.status),
         resultados.map((r) => r.texto).join(' | '),
       ).toEqual([409, 200]);
-      expect(codigoDe(resultados[0] as RespuestaApi)).toBe('AFORO_MENOR_QUE_INSCRITOS');
+      expect(codigoDe(resultados[0] as RespuestaApi)).toBe('CUPO_MENOR_QUE_INSCRITOS');
+      expect((await leerCupos(e.A.id))['18:00']).toBe(30);
       expect(await ocupacionDeClase(e.A.id, e.lunes.id, MES, AHORA_005)).toBe(20);
     });
   });

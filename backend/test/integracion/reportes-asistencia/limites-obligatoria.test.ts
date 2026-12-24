@@ -10,7 +10,7 @@ import {
   instantaneaDeLaAcademia,
 } from '../../utilidades/escenario-pagos';
 import { INSTANTES } from '../../utilidades/escenario-renovacion';
-import { cargarModuloClases, crearClaseDePrueba, crearEntrenadorDePrueba } from '../../utilidades/planes-clases';
+import { cargarModuloDeCupos, crearClaseDePrueba, crearEntrenadorDePrueba } from '../../utilidades/planes-clases';
 import { type AppReportes, codigoDe, crearAppReportes } from '../../utilidades/reportes';
 import {
   AHORA_034,
@@ -82,7 +82,6 @@ describe('el tope de 5 000 filas de detalle de R4 (criterio 13)', () => {
         // 038a: sin domingo (criterio 14) y una hora distinta por clase (una falta por alumno, fecha y hora, criterio 6).
         dia_semana: 1 + (i % 6),
         hora_inicio: `${String(6 + i).padStart(2, '0')}:00`,
-        aforo: 20,
       });
       claseIds.push(clase.id);
     }
@@ -205,7 +204,7 @@ describe('una foto de la base, sin bloqueos (criterio 13)', () => {
     await ctx?.http.cerrar();
   });
 
-  it('con las clases de A bloqueadas con bloquearClasesParaCupo y y las matrículas y las faltas tomadas por otra transacción, R4, R5, R7 y sus archivos responden sin esperar y sin escribir ni auditar', async () => {
+  it('con las horas (bloquearHorasParaCupo) y las clases de A bloqueadas y las matrículas y las faltas tomadas por otra transacción, R4, R5, R7 y sus archivos responden sin esperar y sin escribir ni auditar', async () => {
     let liberar: () => void = () => undefined;
     const retenida = new Promise<void>((resolver) => {
       liberar = resolver;
@@ -214,10 +213,11 @@ describe('una foto de la base, sin bloqueos (criterio 13)', () => {
     const bloqueado = new Promise<void>((resolver) => {
       avisarBloqueo = resolver;
     });
-    const clases = await cargarModuloClases();
-    const claseIds = Object.values(s.A.clases).map((clase) => clase.id);
+    const cupos = await cargarModuloDeCupos();
+    const horas = [...new Set(Object.values(s.A.clases).map((clase) => clase.horaInicio))];
     const retenedor = ctx.baseDatos().conAcademia(e.A.id, async (tx) => {
-      await clases.bloquearClasesParaCupo(tx, claseIds);
+      await cupos.bloquearHorasParaCupo(tx, horas);
+      await consultar(tx.cliente, 'SELECT id FROM clases WHERE academia_id = $1::uuid ORDER BY id FOR UPDATE', e.A.id);
       await consultar(
         tx.cliente,
         'SELECT id FROM matriculas WHERE academia_id = $1::uuid ORDER BY id FOR UPDATE',

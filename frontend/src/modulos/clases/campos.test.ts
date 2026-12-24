@@ -22,7 +22,6 @@ const CLASE: Clase = {
   diaSemana: 1,
   horaInicio: '18:00',
   horaFin: '19:00',
-  aforo: 30,
   activo: true,
   vigenciaInicio: null,
   vigenciaFin: null,
@@ -36,19 +35,15 @@ describe('cambios de una clase frente a su base', () => {
     expect(camposEditadosDeClase(aCamposClase(null), null)).toEqual([]);
   });
 
-  it('solo el entrenador, el aforo y el estado pueden cambiar', () => {
-    expect(cambiosDeClase({ ...aCamposClase(CLASE), entrenadorId: OTRO, aforo: ' 45 ', activo: false }, CLASE)).toEqual(
-      { entrenadorId: OTRO, aforo: 45, activo: false },
-    );
+  it('solo el entrenador y el estado (y la vigencia) pueden cambiar', () => {
+    expect(cambiosDeClase({ ...aCamposClase(CLASE), entrenadorId: OTRO, activo: false }, CLASE)).toEqual({
+      entrenadorId: OTRO,
+      activo: false,
+    });
     // El nivel, el día y la hora del formulario no entran en los cambios aunque se alteraran.
     expect(
       cambiosDeClase({ ...aCamposClase(CLASE), nivel: 'AVANZADO', diasSemana: [2, 4], horaInicio: '09:00' }, CLASE),
     ).toEqual({});
-  });
-
-  it('un aforo que no es entero se deja como texto para que el esquema lo rechace', () => {
-    expect(cambiosDeClase({ ...aCamposClase(CLASE), aforo: '20.5' }, CLASE)).toEqual({ aforo: '20.5' });
-    expect(cambiosDeClase({ ...aCamposClase(CLASE), aforo: '' }, CLASE)).toEqual({ aforo: '' });
   });
 
   it('dos clases son iguales aunque el nombre del entrenador cambie', () => {
@@ -56,7 +51,7 @@ describe('cambios de una clase frente a su base', () => {
       true,
     );
     expect(sonIgualesClases(CLASE, { ...CLASE, entrenador: { ...CLASE.entrenador, activo: false } })).toBe(false);
-    expect(sonIgualesClases(CLASE, { ...CLASE, aforo: 31 })).toBe(false);
+    expect(sonIgualesClases(CLASE, { ...CLASE, activo: false })).toBe(false);
     expect(sonIgualesClases(CLASE, null)).toBe(false);
   });
 });
@@ -67,7 +62,6 @@ describe('validación con los esquemas compartidos', () => {
     diasSemana: [1],
     horaInicio: '08:00',
     entrenadorId: ENTRENADOR,
-    aforo: '20',
     activo: true,
     vigenciaInicio: '',
     vigenciaFin: '',
@@ -76,7 +70,7 @@ describe('validación con los esquemas compartidos', () => {
   it('una clase nueva válida da el cuerpo del lote de la API, también con un solo día', () => {
     expect(validarClasesNuevas(NUEVA)).toEqual({
       correcto: true,
-      datos: { nivel: 'BASICO', diasSemana: [1], horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 20 },
+      datos: { nivel: 'BASICO', diasSemana: [1], horaInicio: '08:00', entrenadorId: ENTRENADOR },
     });
   });
 
@@ -105,19 +99,6 @@ describe('validación con los esquemas compartidos', () => {
     }
   });
 
-  it.each(['20', '50', ' 35 '])('el aforo %j se acepta', (aforo) => {
-    expect(validarClasesNuevas({ ...NUEVA, aforo }).correcto).toBe(true);
-  });
-
-  it.each(['19', '51', '0', '-20', '20.5', 'veinte', '', '2e1', '1e9', '99999999999999999999'])(
-    'el aforo %j se rechaza junto al aforo',
-    (aforo) => {
-      const resultado = validarClasesNuevas({ ...NUEVA, aforo });
-      expect(resultado.correcto).toBe(false);
-      if (!resultado.correcto) expect(Object.keys(resultado.errores)).toEqual(['aforo']);
-    },
-  );
-
   it('un selector sin elegir dice qué elegir', () => {
     const resultado = validarClasesNuevas({ ...NUEVA, nivel: '', diasSemana: [], horaInicio: '', entrenadorId: '' });
     expect(resultado).toEqual({
@@ -139,13 +120,13 @@ describe('validación con los esquemas compartidos', () => {
   });
 
   it('al editar, solo se valida y envía lo cambiado', () => {
-    expect(validarCambiosDeClase({ ...aCamposClase(CLASE), aforo: '40' }, CLASE)).toEqual({
+    expect(validarCambiosDeClase({ ...aCamposClase(CLASE), entrenadorId: OTRO }, CLASE)).toEqual({
       correcto: true,
-      datos: { aforo: 40 },
+      datos: { entrenadorId: OTRO },
     });
-    const mal = validarCambiosDeClase({ ...aCamposClase(CLASE), aforo: '51' }, CLASE);
+    const mal = validarCambiosDeClase({ ...aCamposClase(CLASE), entrenadorId: 'no-es-un-id' }, CLASE);
     expect(mal.correcto).toBe(false);
-    if (!mal.correcto) expect(Object.keys(mal.errores)).toEqual(['aforo']);
+    if (!mal.correcto) expect(Object.keys(mal.errores)).toEqual(['entrenadorId']);
   });
 });
 

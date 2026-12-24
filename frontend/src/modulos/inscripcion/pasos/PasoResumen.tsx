@@ -1,8 +1,7 @@
 import {
-  type ClasePublica,
   type Cotizacion,
   type DescuentoAplicado,
-  NOMBRE_DIA,
+  type DiaYHora,
   NOMBRE_NIVEL,
   type NivelNatacion,
   type PlanPublico,
@@ -14,6 +13,7 @@ import { formatearSoles } from '../../../lib/dinero';
 import { formatearFechaCalendario, formatearMes, formatearMesDesde } from '../../../lib/fechas';
 import { CampoCodigoDescuento } from '../../descuentos/CampoCodigoDescuento';
 import { LineasDeDescuento } from '../../descuentos/LineasDeDescuento';
+import { claveDeHorario, textoDeDiaYHora } from '../../horario/horario';
 import { type FormularioInscripcion, mensajeDeError } from './comun';
 
 /**
@@ -56,7 +56,7 @@ interface Propiedades {
   nombreCompleto: string;
   nivel: NivelNatacion;
   plan: PlanPublico;
-  clases: readonly ClasePublica[];
+  horario: readonly DiaYHora[];
   cotizacion: Cotizacion;
   /** El descuento del código aplicado, si hay uno (015, criterio 34). */
   descuento: DescuentoAplicado | null;
@@ -81,7 +81,7 @@ export function PasoResumen({
   nombreCompleto,
   nivel,
   plan,
-  clases,
+  horario,
   cotizacion,
   descuento,
   codigo,
@@ -105,13 +105,11 @@ export function PasoResumen({
           <dd className="mb-2 break-words text-noche sm:mb-0">{plan.nombre}</dd>
           <dt className="font-medium text-pizarra sm:text-noche">Mes</dt>
           <dd className="mb-2 text-noche sm:mb-0">{formatearMesDesde(cotizacion.mes, cotizacion.fechaInicio)}</dd>
-          <dt className="font-medium text-pizarra sm:text-noche">Clases</dt>
+          <dt className="font-medium text-pizarra sm:text-noche">Horario</dt>
           <dd className="mb-2 text-noche sm:mb-0">
             <ul>
-              {clases.map((clase) => (
-                <li key={clase.id}>
-                  {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin}
-                </li>
+              {horario.map((fila) => (
+                <li key={claveDeHorario(fila)}>{textoDeDiaYHora(fila)}</li>
               ))}
             </ul>
           </dd>

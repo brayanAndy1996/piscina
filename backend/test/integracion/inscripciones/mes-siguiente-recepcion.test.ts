@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas` y la hora sin lugar sale con 0 en el formulario.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { cerrarCajaDePrueba, leerCajas } from '../../utilidades/caja';
 import { conFilaRetenida } from '../../utilidades/carreras';
@@ -194,7 +196,7 @@ describe('la inscripción desde recepción para el mes siguiente (criterio 15)',
   });
 
   describe('los mismos cupos', () => {
-    it('criterio 15: la recepción tampoco toma un lugar apartado para un titular: con 20 titulares en c, el envío de la secretaria y el del administrador para diciembre responden 409 SIN_CUPO con `detalles.clasesSinCupo` y no escriben', async () => {
+    it('criterio 15: la recepción tampoco toma un lugar apartado para un titular: con 20 titulares en c, el envío de la secretaria y el del administrador para diciembre responden 409 SIN_CUPO con `detalles.horas` y no escriben', async () => {
       await sembrarTitulares(A(), esc.planUnDia.id, 20, { claseIds: [esc.c.id] });
       const cuerpoDeC = () => cuerpoParaMes(esc.e, MES_DIC, { plan: esc.planUnDia, clases: [esc.c] });
       const antes = await instantaneaDeLaAcademia(A());
@@ -204,13 +206,13 @@ describe('la inscripción desde recepción para el mes siguiente (criterio 15)',
 
       for (const respuesta of [porSecretaria, porAdmin]) {
         expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-        expect(detallesDeRespuesta(respuesta)['clasesSinCupo']).toEqual([esc.c.id]);
+        expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([esc.c.id]));
       }
       expect(await instantaneaDeLaAcademia(A())).toBe(antes);
       expect(
         cuposDe(await pedirFormulario(ctx, `?mes=${MES_DIC}`), esc.c.id),
-        'el formulario de recepción es el mismo y no la ofrece',
-      ).toBeUndefined();
+        'el formulario de recepción es el mismo y la muestra sin lugar',
+      ).toBe(0);
     });
 
     it('criterio 15: con un lugar libre (19 titulares) la recepción lo toma (201) y, ocupado, el siguiente (de recepción o público) recibe SIN_CUPO', async () => {

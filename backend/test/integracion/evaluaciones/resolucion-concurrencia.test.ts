@@ -1,6 +1,8 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 13 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cambio de horario ya no se valida por el nivel de una clase: 200 y las filas con el nivel nuevo.
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterio 12; D-43, P6): el `PUT` de la evaluación crea una propuesta `PENDIENTE` en `propuestas_evaluacion` y no escribe en `evaluaciones`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -205,7 +207,7 @@ describe('una recomendación se resuelve una sola vez, también con dos pedidos 
       },
     );
 
-    it('un cambio de horario (010c) del mismo alumno, si la aprobación llega primero: la aprobación es 200 y el cambio, que valida con el nivel nuevo, responde 409 SELECCION_NO_VALIDA sin escribir', async () => {
+    it('un cambio de horario (010c) del mismo alumno, si la aprobación llega primero: los dos responden 200 y las filas quedan con el nivel nuevo (038b, criterio 13: se elige día y hora, no una clase de un nivel)', async () => {
       const { alumno, solicitudId } = await conPendiente();
 
       const [aprobacion, cambio] = await cruce(alumno.alumnoId, [
@@ -214,10 +216,14 @@ describe('una recomendación se resuelve una sola vez, también con dos pedidos 
       ]);
 
       expect(aprobacion?.status, aprobacion?.texto.slice(0, 300)).toBe(200);
-      expect([cambio?.status, cambio?.body?.['codigo']], cambio?.texto.slice(0, 300)).toEqual([
-        409,
-        'SELECCION_NO_VALIDA',
-      ]);
+      expect(cambio?.status, cambio?.texto.slice(0, 300)).toBe(200);
+      const { rows } = await ejecutarComo(
+        'propietario',
+        'SELECT DISTINCT nivel::text AS nivel FROM matricula_horarios WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+        [A(), alumno.matriculaId],
+        { academiaId: A() },
+      );
+      expect(rows).toEqual([{ nivel: 'INTERMEDIO' }]);
       expect(await nivelDelAlumno(A(), alumno.alumnoId)).toBe('INTERMEDIO');
       expect(await auditoriaDeNivel()).toHaveLength(1);
     });

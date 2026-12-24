@@ -8,7 +8,7 @@ import { leerClasesDelDia } from './lectura';
 
 /**
  * Lecturas y la escritura de la falta de la autorización fuera de horario (spec 020), sin Nest, con la `tx` de quien llama. Todas filtran por la academia de `tx` (y la RLS lo repite en la base). Las lecturas no
- * bloquean; el bloqueo de las filas lo toma el servicio (`bloquearClasesParaCupo` y `bloquearFaltasDelDia`) antes de leer «ahora».
+ * bloquean; el bloqueo de las filas lo toma el servicio (`bloquearHorasParaCupo`, la clase y `bloquearFaltasDelDia`) antes de leer «ahora».
  */
 
 /** El mes (Lima) de un día `AAAA-MM-DD`: la vigencia de una clase es por mes (031a). */
@@ -23,7 +23,6 @@ export interface ClaseEnCurso {
   nivel: NivelNatacion;
   horaInicio: string;
   horaFin: string;
-  aforo: number;
   entrenador: { nombres: string; apellidos: string };
 }
 
@@ -32,7 +31,6 @@ interface FilaDeClaseEnCurso {
   nivel: NivelNatacion;
   hora_inicio: string;
   hora_fin: string;
-  aforo: number;
   nombres: string;
   apellidos: string;
 }
@@ -53,7 +51,7 @@ export async function leerClasesEnCurso(
 ): Promise<ClaseEnCurso[]> {
   const filas = await tx.cliente.$queryRaw<FilaDeClaseEnCurso[]>`
     SELECT c.id::text AS id, c.nivel::text AS nivel, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-           c.aforo::int AS aforo, u.nombres, u.apellidos
+           u.nombres, u.apellidos
       FROM clases c
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
      WHERE c.academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('c', mesDelDia(entrada.hoy))} AND c.dia_semana = ${entrada.diaIso}::int
@@ -71,7 +69,6 @@ export async function leerClasesEnCurso(
       nivel: fila.nivel,
       horaInicio: fila.hora_inicio,
       horaFin: fila.hora_fin,
-      aforo: fila.aforo,
       entrenador: { nombres: fila.nombres, apellidos: fila.apellidos },
     }));
 }

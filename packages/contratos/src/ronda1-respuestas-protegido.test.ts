@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío lleva `horario` en vez de `claseIds`.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -148,7 +149,12 @@ describe('criterio 12 y 50: enviarInscripcionSchema valida montoMostrado con mon
         tipoSangre: TIPOS_SANGRE[0],
         contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' },
       },
-      inscripcion: { planId: randomUUID(), claseIds: [randomUUID()], mes: '2026-11', montoMostrado },
+      inscripcion: {
+        planId: randomUUID(),
+        horario: [{ diaSemana: 1, horaInicio: '18:00' }],
+        mes: '2026-11',
+        montoMostrado,
+      },
       consentimientos: { version: VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
     };
   }

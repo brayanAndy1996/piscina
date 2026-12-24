@@ -1,5 +1,6 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo; el cupo se siembra en la hora.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -57,7 +58,7 @@ import { insertarHorariosDeClases } from '../../utilidades/horarios';
 /**
  * Ayudantes de las pruebas protegidas de la 020 (asistencia autorizada en otro horario). Solo usan SQL, HTTP y los contratos públicos de `spec.md` y `plan.md`: no importan nada de la implementación de la 020, que no existe cuando se escriben.
  *
- * Fechas de las pruebas: el lunes 14/12/2026 es «hoy». La clase C es el lunes de 19:00 a 20:00 de A (`esc.lunes19`, aforo 20: la base exige aforo de 20 a 50, así que los «aforo 3» de la spec se prueban con aforo 20 y 17 o 19 lugares ya ocupados). El alumno de las pruebas tiene su
+ * Fechas de las pruebas: el lunes 14/12/2026 es «hoy». La clase C es el lunes de 19:00 a 20:00 de A (`esc.lunes19`, hora con cupo 20: los «aforo 3» de la spec se prueban con 20 y 17 o 19 lugares ya ocupados). El alumno de las pruebas tiene su
  * matrícula de diciembre `VIGENTE` con la clase de los lunes de 18:00 a 19:00 (`esc.e.lunes`): a las 19:30 su clase ya terminó y C está en curso. Todo lo que cambia el estado de las filas se siembra como dueño de las tablas, como en la 018.
  */
 
@@ -133,18 +134,26 @@ export async function prepararEscenarioDe020(
     ...esc,
     entrenador2,
     entrenador3,
-    lunes19b: await crearClaseDePrueba(e.A.id, entrenador2.id, {
-      nivel: 'AVANZADO',
-      dia_semana: 1,
-      hora_inicio: '19:00',
-      aforo: 20,
-    }),
-    lunes19Intermedio: await crearClaseDePrueba(e.A.id, entrenador3.id, {
-      nivel: 'INTERMEDIO',
-      dia_semana: 1,
-      hora_inicio: '19:00',
-      aforo: 20,
-    }),
+    lunes19b: await crearClaseDePrueba(
+      e.A.id,
+      entrenador2.id,
+      {
+        nivel: 'AVANZADO',
+        dia_semana: 1,
+        hora_inicio: '19:00',
+      },
+      { cupo: 20 },
+    ),
+    lunes19Intermedio: await crearClaseDePrueba(
+      e.A.id,
+      entrenador3.id,
+      {
+        nivel: 'INTERMEDIO',
+        dia_semana: 1,
+        hora_inicio: '19:00',
+      },
+      { cupo: 20 },
+    ),
   };
 }
 
@@ -416,7 +425,7 @@ export async function sembrarAsistenciaDeHoy(
   return { id: fila['id'] as string };
 }
 
-/** Ocupa `cantidad` lugares de la clase en el mes de «ahora» con matrículas `VIGENTE` de alumnos inventados (la clase tiene aforo 20). */
+/** Ocupa `cantidad` lugares de la clase en el mes de «ahora» con matrículas `VIGENTE` de alumnos inventados (la hora tiene cupo 20). */
 export function ocuparClase(
   esc: Pick<EscenarioDeAsistencia, 'e'>,
   claseId: string,
@@ -578,7 +587,7 @@ export interface OperacionDeCupo {
 
 /**
  * Las operaciones de cupo que compiten con la autorización por el último lugar de la clase C (el lunes de 19:00 a 20:00) el lunes 14/12/2026 a las 19:30: el envío de la inscripción pública de diciembre, la renovación en efectivo de diciembre (renovación tardía de un alumno vencido), el cambio de
- * horario que agrega C y el cobro tras un rechazo de una matrícula de diciembre que incluye C. Todas con el plan de una clase por semana de A. El `PATCH` que baja el aforo se prueba aparte (otra forma de responder).
+ * horario que agrega C y el cobro tras un rechazo de una matrícula de diciembre que incluye C. Todas con el plan de una clase por semana de A. El `PUT` que baja el cupo se prueba aparte (otra forma de responder).
  */
 export function operacionesDeCupo(
   ctx: AppCarnet,

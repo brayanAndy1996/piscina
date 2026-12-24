@@ -45,7 +45,7 @@ export function mensajeDeFalloDeComprobante(falla: unknown, telefono: string | n
     return `Ese número de operación ya se registró. Revisa el número o acércate a recepción.`;
   }
   if (esErrorDeApi(falla, 409, 'SIN_CUPO')) {
-    return `Ya no hay cupo en alguna de las clases de tu solicitud, así que no podemos volver a reservarlo. Acércate a recepción.${ayuda}`;
+    return `Ya no hay cupo en alguno de los días y horas de tu solicitud, así que no podemos volver a reservarlo. Acércate a recepción.${ayuda}`;
   }
   if (esErrorDeApi(falla, 409, 'SOLICITUD_NO_EDITABLE')) {
     return `Esta solicitud ya no admite comprobantes: venció o se canceló. Si todavía quieres inscribirte, llena el formulario de nuevo.${ayuda}`;

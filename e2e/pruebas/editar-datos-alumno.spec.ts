@@ -5,6 +5,7 @@ import {
   sembrarClasesRecuperables,
   type DatosDeLasClasesRecuperables,
 } from '../utilidades/sembrar-clases-recuperables';
+import { sembrarCupos } from '../utilidades/sembrar-cupos';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { hoyEnLima } from '../utilidades/sembrar-panel';
 
@@ -45,11 +46,18 @@ async function agendarEnLaClaseDeAhora(datos: DatosDeLasClasesRecuperables, hora
   const hoy = hoyEnLima();
   const diaDeLaSemana = diaDeLaSemanaHoy();
   await conLaAcademia(datos.academiaId, async (tx) => {
-    const clase = await tx.query<{ id: string }>(
-      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-       SELECT $1::uuid, 'BASICO', $2, $3::time(0), $4::time(0), id, 20 FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ENTRENADOR'
-       RETURNING id::text AS id`,
+    await sembrarCupos(tx, datos.academiaId, [`${dos(hora)}:00`]);
+    // El escenario ya tiene una clase los martes a las 18:00: si es ese bloque, se usa esa.
+    await tx.query(
+      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+       SELECT $1::uuid, 'BASICO', $2, $3::time(0), $4::time(0), id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ENTRENADOR'
+       ON CONFLICT DO NOTHING`,
       [datos.academiaId, diaDeLaSemana, `${dos(hora)}:00`, `${dos(hora + 1)}:00`],
+    );
+    const clase = await tx.query<{ id: string }>(
+      `SELECT id::text AS id FROM clases
+        WHERE academia_id = $1::uuid AND nivel = 'BASICO' AND dia_semana = $2 AND hora_inicio = $3::time(0) AND activo`,
+      [datos.academiaId, diaDeLaSemana, `${dos(hora)}:00`],
     );
     await tx.query(
       `INSERT INTO recuperaciones_agendadas (id, academia_id, clase_recuperable_id, alumno_id, clase_id, fecha, estado, agendada_por, agendada_en,

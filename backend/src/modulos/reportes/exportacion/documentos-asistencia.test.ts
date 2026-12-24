@@ -42,14 +42,12 @@ const r4: RespuestaAsistenciaGeneral = {
       horaInicio: '18:00',
       horaFin: '19:00',
       entrenador: ENTRENADOR,
-      aforo: 20,
       asistentes: 3,
       puntuales: 2,
       tardes: 1,
       deOtroHorario: 1,
       recuperando: 0,
       faltas: 1,
-      porcentajeOcupacion: '15.0',
     },
     {
       fecha: '2026-11-07',
@@ -58,21 +56,18 @@ const r4: RespuestaAsistenciaGeneral = {
       horaInicio: '10:00',
       horaFin: '11:00',
       entrenador: ENTRENADOR,
-      aforo: 20,
       asistentes: 1,
       puntuales: 1,
       tardes: 0,
       deOtroHorario: 0,
       recuperando: 1,
       faltas: 0,
-      porcentajeOcupacion: '5.0',
     },
   ],
   porClase: [
     {
       clase: CLASE,
       entrenador: ENTRENADOR,
-      aforo: 20,
       sesiones: 2,
       asistentes: 4,
       puntuales: 3,
@@ -81,6 +76,16 @@ const r4: RespuestaAsistenciaGeneral = {
       recuperando: 1,
       faltas: 1,
       promedioPorSesion: '2.0',
+    },
+  ],
+  porHora: [
+    {
+      diaSemana: 1,
+      horaInicio: '18:00',
+      fechas: 2,
+      cupo: 20,
+      asistentes: 4,
+      promedioPorFecha: '2.0',
       porcentajeOcupacion: '10.0',
     },
   ],
@@ -107,7 +112,12 @@ describe('R4: el documento', () => {
   it('tiene «Por clase» con su fila «Total» y «Sesiones», en palabras, sin ids ni códigos crudos', () => {
     const documento = documentoDeAsistenciaGeneral(r4, CONTEXTO);
 
-    expect(documento.hojas.map((h) => h.nombre)).toEqual(['Por clase', 'Sesiones']);
+    expect(documento.hojas.map((h) => h.nombre)).toEqual(['Por clase', 'Sesiones', 'Por hora']);
+    // Sin la medida por hora (con filtros de clase, nivel o entrenador) no hay esa hoja (038b, criterio 36).
+    expect(documentoDeAsistenciaGeneral({ ...r4, porHora: null }, CONTEXTO).hojas.map((h) => h.nombre)).toEqual([
+      'Por clase',
+      'Sesiones',
+    ]);
     const porClase = documento.hojas[0]?.tablas[0];
     expect(porClase?.filas).toHaveLength(1);
     expect(porClase?.total?.[0]).toBe('Total');
@@ -132,11 +142,12 @@ describe('R4: el documento', () => {
 
   it('sin sesiones, las dos tablas dicen «Sin datos en el periodo» y con filas no lo dicen en ninguna parte', () => {
     const vacio = documentoDeAsistenciaGeneral(
-      { ...r4, sesiones: [], porClase: [], totales: { ...r4.totales, sesiones: 0 } },
+      { ...r4, sesiones: [], porClase: [], porHora: [], totales: { ...r4.totales, sesiones: 0 } },
       CONTEXTO,
     );
 
     expect(vacio.hojas.flatMap((h) => h.tablas.map((t) => t.vacia))).toEqual([
+      'Sin datos en el periodo',
       'Sin datos en el periodo',
       'Sin datos en el periodo',
     ]);
@@ -171,9 +182,9 @@ describe('R4: el documento', () => {
           celdas.push({ valor: celda.value, formato: celda.numFmt, negrita: celda.font?.bold === true });
       }),
     );
+    // Por clase ya no tiene porcentaje en sus filas: solo el total (038b, criterio 36).
     expect(celdas).toEqual([
       { valor: 2, formato: '0.0', negrita: false },
-      { valor: 10, formato: '0.0"%"', negrita: false },
       { valor: 2, formato: '0.0', negrita: true },
       { valor: 10, formato: '0.0"%"', negrita: true },
     ]);

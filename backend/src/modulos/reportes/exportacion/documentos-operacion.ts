@@ -146,23 +146,20 @@ function filtrosDeClasesParticulares(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// R11 · Ocupación de aforo
+// R11 · Ocupación por hora
 // ---------------------------------------------------------------------------------------------------------------------
 
 export function documentoDeOcupacionDeAforo(
   respuesta: RespuestaOcupacionDeAforo,
   contexto: ContextoDeAsistencia,
 ): DocumentoDeReporte {
-  const { clases, totales } = respuesta;
-  const clasesTabla = tabla(
+  const { horas, totales } = respuesta;
+  const horasTabla = tabla(
     null,
     [
       col('Día', 'texto', 12),
       col('Horario', 'texto', 14),
-      col('Nivel', 'texto', 12),
-      col('Entrenador', 'texto', 28),
-      col('Clases', 'entero', 9),
-      col('Aforo', 'entero', 8),
+      col('Cupo', 'entero', 8),
       col('Pagados', 'entero', 10),
       col('Reservados', 'entero', 12),
       col('Extras', 'entero', 9),
@@ -170,13 +167,10 @@ export function documentoDeOcupacionDeAforo(
       col('Libres', 'entero', 9),
       col('Ocupación', 'porcentaje', 11),
     ],
-    clases.map((fila) => [
-      nombreDelDia(fila.clase.diaSemana),
-      horario(fila.clase.horaInicio, fila.clase.horaFin),
-      NOMBRE_NIVEL[fila.clase.nivel],
-      persona(fila.entrenador),
-      1,
-      fila.aforo,
+    horas.map((fila) => [
+      nombreDelDia(fila.diaSemana),
+      horario(fila.horaInicio, fila.horaFin),
+      fila.cupo,
       fila.pagados,
       fila.reservados,
       fila.extras,
@@ -187,19 +181,16 @@ export function documentoDeOcupacionDeAforo(
     [
       'Total',
       null,
-      null,
-      null,
-      totales.clases,
-      totales.aforo,
-      clases.reduce((suma, fila) => suma + fila.pagados, 0),
-      clases.reduce((suma, fila) => suma + fila.reservados, 0),
-      clases.reduce((suma, fila) => suma + fila.extras, 0),
+      totales.cupo,
+      horas.reduce((suma, fila) => suma + fila.pagados, 0),
+      horas.reduce((suma, fila) => suma + fila.reservados, 0),
+      horas.reduce((suma, fila) => suma + fila.extras, 0),
       totales.ocupados,
       totales.libres,
       totales.porcentajeOcupacion,
     ],
   );
-  return documento('Ocupación de aforo', respuesta, contexto, [{ nombre: 'Clases', tablas: [clasesTabla] }], {
+  return documento('Ocupación por hora', respuesta, contexto, [{ nombre: 'Horas', tablas: [horasTabla] }], {
     periodo: mesEnPalabras(respuesta.desde),
     filtros: filtrosEnPalabras(respuesta.filtros, contexto.etiquetas),
   });

@@ -14,6 +14,7 @@ import {
   simularUrlLocal,
 } from '../../pruebas-api';
 import { simularImagenes } from '../../pruebas-logo';
+import { cuposAbiertos, RUTA_CUPOS } from './pruebas-cupos';
 
 // Spec 022a, criterios 21 a 23 y 28 (pruebas no protegidas): la sección «Logo» de la configuración, fuera del formulario: el logo vigente o el
 // distintivo genérico, elegir una imagen con su vista previa local y sus avisos, «Guardar logo», «Quitar logo» con confirmación, y la versión
@@ -46,6 +47,7 @@ function comoAdmin(logo: unknown, extra: Record<string, Manejador> = {}) {
   const api = simularApi({
     'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('ADMIN') }),
     'GET /api/mi-academia': () => ({ estado: 200, cuerpo: MI_ACADEMIA }),
+    [RUTA_CUPOS]: cuposAbiertos,
     'GET /api/configuracion': () => ({ estado: 200, cuerpo: { configuracion: POR_DEFECTO } }),
     'GET /api/configuracion/logo': () => ({ estado: 200, cuerpo: { logo } }),
     ...extra,

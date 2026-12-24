@@ -55,27 +55,25 @@ function clase(extra: Record<string, unknown>) {
     diaSemana: 1,
     horaInicio: '18:00',
     horaFin: '19:00',
-    aforo: 30,
     activo: true,
-    vigenciaInicio: null,
-    vigenciaFin: null,
+    vigenciaInicio: null as string | null,
+    vigenciaFin: null as string | null,
     entrenador: MARIO,
     ...extra,
   };
 }
 
 const CLASE_1 = clase({});
-const CLASE_2 = clase({ id: C2, nivel: 'INTERMEDIO', aforo: 25, entrenador: PAULA });
+const CLASE_2 = clase({ id: C2, nivel: 'INTERMEDIO', entrenador: PAULA });
 const CLASE_3 = clase({
   id: C3,
   nivel: 'AVANZADO',
   diaSemana: 3,
   horaInicio: '08:00',
   horaFin: '09:00',
-  aforo: 20,
   entrenador: LUIS,
 });
-const CLASE_4 = clase({ id: C4, diaSemana: 5, horaInicio: '19:00', horaFin: '20:00', aforo: 40, activo: false });
+const CLASE_4 = clase({ id: C4, diaSemana: 5, horaInicio: '19:00', horaFin: '20:00', activo: false });
 
 const MI_ACADEMIA = {
   academia: { nombre: 'Academia de Natación Los Delfines', nombreCorto: 'delfines', telefono: null },
@@ -103,7 +101,6 @@ function servidor(inicial: Clase[] = [CLASE_1, CLASE_2, CLASE_3, CLASE_4], extra
         diasSemana: number[];
         horaInicio: string;
         entrenadorId: string;
-        aforo: number;
       };
       const nuevas = diasSemana.map((diaSemana, posicion) =>
         clase({
@@ -174,6 +171,9 @@ async function abrirEdicion(nombre: RegExp | string) {
 
 const EDITAR_C1 = /Editar la clase Básico del lunes de 18:00 a 19:00/;
 
+/** Cambia «Hasta» (031a): un campo de mes. */
+const escribirHasta = (mes: string) => fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: mes } });
+
 describe('permiso (criterio 26)', () => {
   it.each(['SECRETARIA', 'ENTRENADOR', 'ALUMNO'] as const)(
     'el rol %s que abre /panel/clases ve "sin permiso" y no se piden clases ni usuarios',
@@ -213,13 +213,13 @@ describe('grilla semanal (criterio 28)', () => {
     expect(bloques[14]).toBe('20:00 a 21:00');
   });
 
-  it('pone cada clase en su día y bloque, con nivel, entrenador y aforo, y marca las inactivas', async () => {
+  it('pone cada clase en su día y bloque, con nivel y entrenador, sin aforo, y marca las inactivas', async () => {
     servidor();
     mostrar('/panel/clases');
     const lunes18 = await botonDeClase(EDITAR_C1);
     expect(lunes18).toHaveTextContent('Básico');
     expect(lunes18).toHaveTextContent('Mario Castro');
-    expect(lunes18).toHaveTextContent('Aforo 30');
+    expect(lunes18).not.toHaveTextContent('Aforo');
     expect(lunes18.closest('td')).toBe(
       within(screen.getByRole('table')).getAllByRole('row')[13]?.querySelectorAll('td')[0],
     );
@@ -322,15 +322,14 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     for (const dia of dias) await usuario.click(within(grupoDias()).getByRole('checkbox', { name: dia }));
   }
 
-  async function llenar(usuario: ReturnType<typeof userEvent.setup>, aforo = '25', dias = ['Martes']) {
+  async function llenar(usuario: ReturnType<typeof userEvent.setup>, dias = ['Martes']) {
     await usuario.selectOptions(screen.getByLabelText('Nivel'), 'INTERMEDIO');
     await marcarDias(usuario, ...dias);
     await usuario.selectOptions(screen.getByLabelText('Bloque'), '19:00 a 20:00');
     await usuario.selectOptions(screen.getByLabelText('Entrenador'), 'Fuentes Ibarra, Paula');
-    await usuario.type(screen.getByLabelText('Aforo (alumnos)'), aforo);
   }
 
-  it('ofrece solo los entrenadores activos de GET /api/usuarios y explica el aforo', async () => {
+  it('ofrece solo los entrenadores activos de GET /api/usuarios y ya no pide aforo', async () => {
     servidor();
     mostrar('/panel/clases');
     await abrirNueva();
@@ -338,7 +337,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
       .getAllByRole('option')
       .map((opcion) => opcion.textContent);
     expect(opciones).toEqual(['Elige un entrenador', 'Castro Vega, Mario', 'Fuentes Ibarra, Paula']);
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveAccessibleDescription('De 20 a 50 alumnos.');
+    expect(screen.queryByLabelText(/Aforo/)).not.toBeInTheDocument();
     const bloques = within(screen.getByLabelText('Bloque'))
       .getAllByRole('option')
       .map((opcion) => opcion.textContent);
@@ -357,46 +356,28 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     expect(document.body.innerHTML).not.toContain('20000002');
   });
 
-  it('con selectores sin elegir y un aforo inválido, muestra los errores junto a cada campo y no envía', async () => {
+  it('con selectores sin elegir, muestra los errores junto a cada campo y no envía', async () => {
     const { api } = servidor();
     mostrar('/panel/clases');
     const { usuario } = await abrirNueva();
-    await usuario.type(screen.getByLabelText('Aforo (alumnos)'), '19');
     await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
     expect(await screen.findByText('Elige un nivel.')).toBeInTheDocument();
     expect(screen.getByText('Elige al menos un día.')).toBeInTheDocument();
     expect(screen.getByText('Elige un bloque.')).toBeInTheDocument();
     expect(screen.getByText('Elige un entrenador.')).toBeInTheDocument();
-    expect(screen.getByText('El aforo debe ser de 20 a 50 alumnos.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Nivel')).toHaveAttribute('aria-invalid', 'true');
     expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(0);
   });
 
-  it.each([
-    ['19', 'El aforo debe ser de 20 a 50 alumnos.'],
-    ['51', 'El aforo debe ser de 20 a 50 alumnos.'],
-    ['20.5', 'El aforo debe ser un número entero de 20 a 50.'],
-    ['mucho', 'El aforo debe ser un número entero de 20 a 50.'],
-  ])('el aforo %s no se envía', async (aforo, mensaje) => {
+  it('crea una clase sin aforo', async () => {
     const { api } = servidor();
     mostrar('/panel/clases');
     const { usuario } = await abrirNueva();
-    await llenar(usuario, aforo);
-    await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
-    expect(await screen.findByText(mensaje)).toBeInTheDocument();
-    expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(0);
-  });
-
-  it.each(['20', '50'])('el aforo %s, en los extremos, se acepta', async (aforo) => {
-    const { api } = servidor();
-    mostrar('/panel/clases');
-    const { usuario } = await abrirNueva();
-    await llenar(usuario, aforo);
+    await llenar(usuario);
     await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
     await screen.findByText(/Clase creada/);
     expect(llamadas(api, 'POST /api/clases/lote')).toEqual([
-      { nivel: 'INTERMEDIO', diasSemana: [2], horaInicio: '19:00', entrenadorId: ID_PAULA, aforo: Number(aforo) },
+      { nivel: 'INTERMEDIO', diasSemana: [2], horaInicio: '19:00', entrenadorId: ID_PAULA },
     ]);
   });
 
@@ -411,7 +392,6 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const nueva = await botonDeClase(/Editar la clase Intermedio del martes de 19:00 a 20:00/);
     expect(nueva).toHaveTextContent('Paula Fuentes');
-    expect(nueva).toHaveTextContent('Aforo 25');
     expect(llamadas(api, 'GET /api/clases')).toHaveLength(1);
   });
 
@@ -440,7 +420,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     // Es el único campo marcado, y el aviso general no aparece.
     expect(within(dialogo).getAllByRole('alert')).toHaveLength(1);
     // Lo elegido sigue ahí.
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('25');
+    expect(screen.getByLabelText('Bloque')).toHaveValue('19:00');
     expect(screen.getByRole('dialog', { name: 'Nueva clase' })).toBeInTheDocument();
     expect(screen.queryByText(/Clase creada/)).not.toBeInTheDocument();
   });
@@ -449,15 +429,15 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     servidor(undefined, {
       'POST /api/clases/lote': () =>
         error('SOLICITUD_INVALIDA', 400, {
-          errores: [{ campo: 'aforo', mensaje: 'Mensaje de la API para el aforo.' }],
+          errores: [{ campo: 'horaInicio', mensaje: 'Mensaje de la API para el bloque.' }],
         }),
     });
     mostrar('/panel/clases');
     const { usuario } = await abrirNueva();
     await llenar(usuario);
     await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
-    expect(await screen.findByText('Mensaje de la API para el aforo.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveAttribute('aria-invalid', 'true');
+    expect(await screen.findByText('Mensaje de la API para el bloque.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Bloque')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('un error sin campo se muestra dentro del formulario y no pierde lo escrito', async () => {
@@ -467,7 +447,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
     await llenar(usuario);
     await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Mensaje de SIN_PERMISO');
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('25');
+    expect(screen.getByLabelText('Bloque')).toHaveValue('19:00');
   });
 
   it('si la lista de entrenadores falla, lo dice y permite reintentar', async () => {
@@ -517,7 +497,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
           .map((casilla) => casilla.closest('label')?.textContent),
       ).toEqual(NOMBRES_DIAS);
       expect(grupo).toHaveAccessibleDescription(
-        'Se crea una clase por cada día, con el mismo nivel, hora, entrenador y aforo.',
+        'Se crea una clase por cada día, con el mismo nivel, hora y entrenador.',
       );
       expect(screen.queryByRole('combobox', { name: 'Día' })).not.toBeInTheDocument();
     });
@@ -526,7 +506,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
       const { api } = servidor();
       mostrar('/panel/clases');
       const { usuario } = await abrirNueva();
-      await llenar(usuario, '25', []);
+      await llenar(usuario, []);
       await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
       const mensaje = await screen.findByText('Elige al menos un día.');
       expect(grupoDias()).toContainElement(mensaje);
@@ -553,11 +533,11 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
       const { api } = servidor();
       mostrar('/panel/clases');
       const { usuario } = await abrirNueva();
-      await llenar(usuario, '30', ['Viernes', 'Lunes', 'Miércoles']);
+      await llenar(usuario, ['Viernes', 'Lunes', 'Miércoles']);
       await usuario.click(screen.getByRole('button', { name: 'Crear 3 clases' }));
       await screen.findByText(/Se crearon 3 clases/);
       expect(llamadas(api, 'POST /api/clases/lote')).toEqual([
-        { nivel: 'INTERMEDIO', diasSemana: [1, 3, 5], horaInicio: '19:00', entrenadorId: ID_PAULA, aforo: 30 },
+        { nivel: 'INTERMEDIO', diasSemana: [1, 3, 5], horaInicio: '19:00', entrenadorId: ID_PAULA },
       ]);
       expect(llamadas(api, 'POST /api/clases')).toHaveLength(0);
     });
@@ -569,12 +549,10 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
       expect(screen.queryByRole('group', { name: 'Días' })).not.toBeInTheDocument();
       expect(screen.queryByRole('checkbox', { name: 'Lunes' })).not.toBeInTheDocument();
       expect(screen.getByText(/Básico · Lunes de 18:00 a 19:00/)).toBeInTheDocument();
-      const aforo = screen.getByLabelText('Aforo (alumnos)');
-      await usuario.clear(aforo);
-      await usuario.type(aforo, '33');
+      escribirHasta('2027-03');
       await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
       await screen.findByText('Clase guardada.');
-      expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ aforo: 33 }]);
+      expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ vigenciaFin: '2027-03' }]);
       expect(llamadas(api, 'POST /api/clases/lote')).toHaveLength(0);
     });
   });
@@ -600,7 +578,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
         });
         mostrar('/panel/clases');
         const { usuario, dialogo } = await abrirNueva();
-        await llenar(usuario, '25', ['Lunes', 'Miércoles']);
+        await llenar(usuario, ['Lunes', 'Miércoles']);
         expect(llamadas(api, 'GET /api/clases')).toHaveLength(1);
         await usuario.click(screen.getByRole('button', { name: 'Crear 2 clases' }));
 
@@ -610,7 +588,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
         // Es el único aviso: el formulario sigue abierto con lo escrito.
         expect(within(dialogo).getAllByRole('alert')).toHaveLength(1);
         expect(screen.getByRole('dialog', { name: 'Nueva clase' })).toBeInTheDocument();
-        expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('25');
+        expect(screen.getByLabelText('Bloque')).toHaveValue('19:00');
         expect(screen.getByLabelText('Nivel')).toHaveValue('INTERMEDIO');
         expect(screen.getByRole('checkbox', { name: 'Lunes' })).toBeChecked();
         expect(screen.getByRole('checkbox', { name: 'Miércoles' })).toBeChecked();
@@ -681,11 +659,14 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
   describe('éxito y doble envío (criterio 19 de 024)', () => {
     it('cierra el diálogo, muestra todas las clases nuevas sin recargar y vuelve a pedir la ocupación', async () => {
       const { api } = servidor(undefined, {
-        'GET /api/clases/ocupacion': () => ({ estado: 200, cuerpo: { mes: '2026-12', ocupacion: [] } }),
+        'GET /api/clases/ocupacion': () => ({
+          estado: 200,
+          cuerpo: { mes: '2026-12', horas: [], clases: [], sinClase: [] },
+        }),
       });
       mostrar('/panel/clases');
       const { usuario } = await abrirNueva();
-      await llenar(usuario, '25', ['Lunes', 'Miércoles', 'Viernes']);
+      await llenar(usuario, ['Lunes', 'Miércoles', 'Viernes']);
       expect(llamadas(api, 'GET /api/clases/ocupacion')).toHaveLength(1);
       await usuario.click(screen.getByRole('button', { name: 'Crear 3 clases' }));
 
@@ -740,7 +721,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
 
       expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
-      for (const etiqueta of ['Nivel', 'Bloque', 'Entrenador', 'Aforo (alumnos)']) {
+      for (const etiqueta of ['Nivel', 'Bloque', 'Entrenador', 'Hasta']) {
         expect(screen.getByLabelText(etiqueta)).toBeDisabled();
       }
       for (const casilla of within(grupoDias()).getAllByRole('checkbox')) expect(casilla).toBeDisabled();
@@ -803,7 +784,7 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
       await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
       await within(dialogo).findByText(/El martes ya hay una clase activa de ese nivel/);
       await esperar(300);
-      expect(screen.getByLabelText('Aforo (alumnos)')).toBeEnabled();
+      expect(screen.getByLabelText('Bloque')).toBeEnabled();
       expect(screen.getByRole('button', { name: 'Crear clase' })).toBeEnabled();
     });
 
@@ -815,19 +796,19 @@ describe('nueva clase (criterios 17 a 20 y 28)', () => {
       });
       mostrar('/panel/clases');
       const { usuario } = await abrirNueva();
-      await llenar(usuario, '27', ['Lunes', 'Martes']);
+      await llenar(usuario, ['Lunes', 'Martes']);
       reconectar();
       await waitFor(() => expect(lecturas).toBeGreaterThanOrEqual(2));
       await esperar(100);
       expect(screen.getByRole('dialog', { name: 'Nueva clase' })).toBeInTheDocument();
-      expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('27');
+      expect(screen.getByLabelText('Bloque')).toHaveValue('19:00');
       expect(screen.getByRole('checkbox', { name: 'Martes' })).toBeChecked();
     });
   });
 });
 
 describe('editar una clase (criterios 21, 25 y 28)', () => {
-  it('muestra el nivel, el día y la hora sin poder cambiarlos, y llena el entrenador, el aforo y el estado', async () => {
+  it('muestra el nivel, el día y la hora sin poder cambiarlos, y llena el entrenador, la vigencia y el estado', async () => {
     servidor();
     mostrar('/panel/clases');
     await abrirEdicion(EDITAR_C1);
@@ -837,7 +818,8 @@ describe('editar una clase (criterios 21, 25 y 28)', () => {
     expect(screen.queryByLabelText('Día')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Bloque')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Entrenador')).toHaveValue(ID_MARIO);
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('30');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('');
+    expect(screen.queryByLabelText(/Aforo/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Clase activa')).toBeChecked();
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
   });
@@ -846,15 +828,13 @@ describe('editar una clase (criterios 21, 25 y 28)', () => {
     const { api } = servidor();
     mostrar('/panel/clases');
     const { usuario } = await abrirEdicion(EDITAR_C1);
-    const aforo = screen.getByLabelText('Aforo (alumnos)');
-    await usuario.clear(aforo);
-    await usuario.type(aforo, '45');
+    escribirHasta('2027-05');
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     expect(await screen.findByText('Clase guardada.')).toBeInTheDocument();
-    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ aforo: 45 }]);
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('45');
+    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ vigenciaFin: '2027-05' }]);
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2027-05');
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
-    expect(await botonDeClase(EDITAR_C1)).toHaveTextContent('Aforo 45');
+    expect(await botonDeClase(EDITAR_C1)).toHaveTextContent('Hasta may. 2027');
   });
 
   it('cambiar de entrenador envía solo el entrenador', async () => {
@@ -879,7 +859,7 @@ describe('editar una clase (criterios 21, 25 y 28)', () => {
     expect(await botonDeClase(EDITAR_C1)).toHaveTextContent('Inactiva');
   });
 
-  it('con el entrenador inactivo, lo muestra marcado y permite cambiar solo el aforo (criterio 25)', async () => {
+  it('con el entrenador inactivo, lo muestra marcado y permite cambiar solo la vigencia (criterio 25)', async () => {
     const { api } = servidor(undefined, {
       [`PATCH /api/clases/${C3}`]: (cuerpo) => ({
         estado: 200,
@@ -893,24 +873,10 @@ describe('editar una clase (criterios 21, 25 y 28)', () => {
     expect(within(entrenador).getByRole('option', { name: 'Vega Díaz, Luis (inactivo)' })).toBeInTheDocument();
     expect(within(entrenador).getByRole('option', { name: 'Castro Vega, Mario' })).toBeInTheDocument();
     expect(within(entrenador).queryByRole('option', { name: /Soto Rojas/ })).not.toBeInTheDocument();
-    const aforo = screen.getByLabelText('Aforo (alumnos)');
-    await usuario.clear(aforo);
-    await usuario.type(aforo, '22');
+    escribirHasta('2027-02');
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await screen.findByText('Clase guardada.');
-    expect(llamadas(api, `PATCH /api/clases/${C3}`)).toEqual([{ aforo: 22 }]);
-  });
-
-  it('un aforo fuera de rango no se envía', async () => {
-    const { api } = servidor();
-    mostrar('/panel/clases');
-    const { usuario } = await abrirEdicion(EDITAR_C1);
-    const aforo = screen.getByLabelText('Aforo (alumnos)');
-    await usuario.clear(aforo);
-    await usuario.type(aforo, '51');
-    await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-    expect(await screen.findByText('El aforo debe ser de 20 a 50 alumnos.')).toBeInTheDocument();
-    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toHaveLength(0);
+    expect(llamadas(api, `PATCH /api/clases/${C3}`)).toEqual([{ vigenciaFin: '2027-02' }]);
   });
 
   it('reactivar una clase que choca (409 CLASE_DUPLICADA) se muestra junto al estado', async () => {
@@ -959,9 +925,9 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
     const { api, estado } = servidor();
     mostrar('/panel/clases');
     await abrirEdicion(EDITAR_C1);
-    estado.clases = [{ ...CLASE_1, aforo: 35, entrenador: PAULA }, CLASE_2, CLASE_3, CLASE_4];
+    estado.clases = [{ ...CLASE_1, vigenciaFin: '2027-12', entrenador: PAULA }, CLASE_2, CLASE_3, CLASE_4];
     reconectar();
-    await waitFor(() => expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('35'));
+    await waitFor(() => expect(screen.getByLabelText('Hasta')).toHaveValue('2027-12'));
     expect(screen.getByLabelText('Entrenador')).toHaveValue(ID_PAULA);
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
@@ -972,20 +938,18 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
     const { api, estado } = servidor();
     mostrar('/panel/clases');
     const { usuario } = await abrirEdicion(EDITAR_C1);
-    const aforo = screen.getByLabelText('Aforo (alumnos)');
-    await usuario.clear(aforo);
-    await usuario.type(aforo, '28');
+    escribirHasta('2027-08');
 
-    // El otro administrador cambia el entrenador y también el aforo (que este ya estaba editando).
-    estado.clases = [{ ...CLASE_1, aforo: 35, entrenador: PAULA }, CLASE_2, CLASE_3, CLASE_4];
+    // El otro administrador cambia el entrenador y también el fin (que este ya estaba editando).
+    estado.clases = [{ ...CLASE_1, vigenciaFin: '2027-12', entrenador: PAULA }, CLASE_2, CLASE_3, CLASE_4];
     reconectar();
     await waitFor(() => expect(screen.getByLabelText('Entrenador')).toHaveValue(ID_PAULA));
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('28');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2027-08');
     expect(screen.getByText(AVISO)).toBeInTheDocument();
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await screen.findByText('Clase guardada.');
-    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ aforo: 28 }]);
+    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ vigenciaFin: '2027-08' }]);
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Entrenador')).toHaveValue(ID_PAULA);
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
@@ -1017,9 +981,7 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
     });
     mostrar('/panel/clases');
     const { usuario } = await abrirEdicion(EDITAR_C1);
-    const aforo = screen.getByLabelText('Aforo (alumnos)');
-    await usuario.clear(aforo);
-    await usuario.type(aforo, '28');
+    escribirHasta('2027-08');
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await waitFor(() => expect(patch).not.toBeNull());
 
@@ -1035,7 +997,7 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
       get?.resolver();
       await new Promise((resolver) => setTimeout(resolver, 50));
     });
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('28');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2027-08');
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
     expect(screen.getByText('Clase guardada.')).toBeInTheDocument();
 
@@ -1044,7 +1006,7 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
     await usuario.selectOptions(screen.getByLabelText('Entrenador'), 'Fuentes Ibarra, Paula');
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await waitFor(() => expect(llamadas(api, `PATCH /api/clases/${C1}`)).toHaveLength(2));
-    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ aforo: 28 }, { entrenadorId: ID_PAULA }]);
+    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ vigenciaFin: '2027-08' }, { entrenadorId: ID_PAULA }]);
     (patch as ReturnType<typeof diferido> | null)?.resolver();
     await screen.findByText('Clase guardada.');
   });
@@ -1057,20 +1019,18 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
     });
     mostrar('/panel/clases');
     const { usuario } = await abrirEdicion(EDITAR_C1);
-    const aforo = screen.getByLabelText('Aforo (alumnos)');
-    await usuario.clear(aforo);
-    await usuario.type(aforo, '33');
+    escribirHasta('2027-03');
 
     falla = true;
     reconectar();
     expect(await screen.findByText(/No pudimos comprobar si las clases cambiaron/)).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Editar clase' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('33');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2027-03');
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled();
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await screen.findByText('Clase guardada.');
-    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ aforo: 33 }]);
+    expect(llamadas(api, `PATCH /api/clases/${C1}`)).toEqual([{ vigenciaFin: '2027-03' }]);
   });
 
   it('mientras se guarda, los campos y los botones quedan desactivados y no se puede cerrar', async () => {
@@ -1084,15 +1044,13 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
     });
     mostrar('/panel/clases');
     const { usuario } = await abrirEdicion(EDITAR_C1);
-    const aforo = screen.getByLabelText('Aforo (alumnos)');
-    await usuario.clear(aforo);
-    await usuario.type(aforo, '28');
+    escribirHasta('2027-08');
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await waitFor(() => expect(patch).not.toBeNull());
 
     expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeDisabled();
-    for (const etiqueta of ['Entrenador', 'Aforo (alumnos)', 'Clase activa']) {
+    for (const etiqueta of ['Entrenador', 'Hasta', 'Clase activa']) {
       expect(screen.getByLabelText(etiqueta)).toBeDisabled();
     }
     await usuario.keyboard('{Escape}');
@@ -1103,8 +1061,8 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
       await new Promise((resolver) => setTimeout(resolver, 50));
     });
     await screen.findByText('Clase guardada.');
-    expect(screen.getByLabelText('Aforo (alumnos)')).toBeEnabled();
-    expect(screen.getByLabelText('Aforo (alumnos)')).toHaveValue('28');
+    expect(screen.getByLabelText('Hasta')).toBeEnabled();
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2027-08');
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeEnabled();
   });
 
@@ -1124,13 +1082,11 @@ describe('el formulario con la base de llenado (criterios 27 y 29)', () => {
     });
     mostrar('/panel/clases');
     const { usuario } = await abrirEdicion(EDITAR_C1);
-    const aforo = screen.getByLabelText('Aforo (alumnos)');
-    await usuario.clear(aforo);
-    await usuario.type(aforo, '28');
+    escribirHasta('2027-08');
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     await screen.findByText('Clase guardada.');
     await esperar(300);
-    expect(screen.getByLabelText('Aforo (alumnos)')).toBeEnabled();
+    expect(screen.getByLabelText('Hasta')).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Guardando…' })).not.toBeInTheDocument();
   });
 });

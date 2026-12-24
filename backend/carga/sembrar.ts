@@ -341,16 +341,24 @@ async function sembrarAcademia(
       const n2 = await escribir(
         (tx) =>
           tx.$executeRaw`
-          INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en, actualizado_en)
-          SELECT c.id, ${academiaId}::uuid, c.nivel::nivel_natacion, c.dia::smallint, c.inicio::time(0), c.fin::time(0), c.entrenador, c.aforo::smallint, true,
+          INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, activo, creado_en, actualizado_en)
+          SELECT c.id, ${academiaId}::uuid, c.nivel::nivel_natacion, c.dia::smallint, c.inicio::time(0), c.fin::time(0), c.entrenador, true,
                  ${ahoraIso}::timestamptz, ${ahoraIso}::timestamptz
             FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => f.clase.nivel)}::text[], ${lote.map((f) => f.clase.diaSemana)}::int[],
                         ${lote.map((f) => horaTexto(f.clase.hora))}::text[], ${lote.map((f) => horaTexto(f.clase.hora + 1))}::text[],
-                        ${lote.map((f) => idsEntrenadores[f.clase.entrenador] as string)}::uuid[], ${lote.map((f) => f.clase.aforo)}::int[])
-                 AS c(id, nivel, dia, inicio, fin, entrenador, aforo)`,
+                        ${lote.map((f) => idsEntrenadores[f.clase.entrenador] as string)}::uuid[])
+                 AS c(id, nivel, dia, inicio, fin, entrenador)`,
       );
       cuenta.sumar(nombre, 'clases', n2);
     }
+    const n3 = await escribir(
+      (tx) =>
+        tx.$executeRaw`
+        INSERT INTO cupos_por_hora (academia_id, hora_inicio, cupo, actualizado_por, creado_en, actualizado_en)
+        SELECT ${academiaId}::uuid, c.hora::time(0), c.cupo::smallint, ${idAdmin}::uuid, ${ahoraIso}::timestamptz, ${ahoraIso}::timestamptz
+          FROM unnest(${academia.cupos.map((fila) => horaTexto(fila.hora))}::text[], ${academia.cupos.map((fila) => fila.cupo)}::int[]) AS c(hora, cupo)`,
+    );
+    cuenta.sumar(nombre, 'cupos_por_hora', n3);
   });
 
   // --- Alumnos, fichas médicas y apoderados -----------------------------------------------------------------------------------------

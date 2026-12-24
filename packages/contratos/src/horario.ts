@@ -83,6 +83,23 @@ export type Bloque = (typeof BLOQUES)[number];
  */
 export const horaBloqueSchema = z.enum(BLOQUES, 'La hora debe ser un bloque de 1 hora, de 06:00 a 20:00.');
 
+/** Un día y una hora de un horario (038b): el día de 1 (lunes) a 6 (sábado) y la hora de inicio del bloque. Estricto: el nivel y la clase no se envían. */
+export const diaYHoraSchema = z.strictObject({ diaSemana: diaSemanaSchema, horaInicio: horaBloqueSchema });
+export type DiaYHora = z.infer<typeof diaYHoraSchema>;
+
+/**
+ * El horario que se elige al inscribir, renovar, cambiar de horario o de nivel (038b, criterio 23): de 1 a 6 días y horas, uno por día. Reemplaza a `claseIds`.
+ * Los errores de la lista (vacía, de más o con un día repetido) salen en el campo de la lista (por ejemplo `inscripcion.horario`).
+ */
+export const horarioElegidoSchema = z
+  .array(diaYHoraSchema, 'Elige tus días y tu hora.')
+  .min(1, 'Elige al menos un día y una hora.')
+  .max(6, 'Elige como mucho 6 días.')
+  .refine((horario) => new Set(horario.map((fila) => fila.diaSemana)).size === horario.length, {
+    message: 'No repitas un día.',
+  });
+export type HorarioElegido = z.infer<typeof horarioElegidoSchema>;
+
 /** Hora en que termina el bloque: una hora después de su inicio (`"20:00"` termina a las `"21:00"`). */
 export function horaFinDe(bloque: Bloque): string {
   const hora = Number(bloque.slice(0, 2)) + 1;

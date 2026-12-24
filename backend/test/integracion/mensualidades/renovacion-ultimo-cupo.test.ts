@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 22, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo y la prioridad son por día y hora (`horas` en la oferta, `detalles.horas`, `conPrioridad` como día y hora) y el cupo bajado es el de la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';

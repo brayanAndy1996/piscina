@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): los datos del comprobante llevan `horario` (un `claseIds` es inválido).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, enLima, leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -51,7 +52,7 @@ import { crearMatriculaDeApoyo, filaPagoValida, insertarPago, leerPagos } from '
 import { leerUsuarios } from '../../utilidades/usuarios';
 
 // Criterio 7 (crítico, HU-08, HU-12, RN-04, RN-28, D-04): `PUT /api/alumnos/{id}/renovacion/comprobante`, con la imagen como cuerpo binario (`image/jpeg` o `image/png`) y los datos en la cabecera `X-Renovacion-Datos` (JSON ASCII de hasta 2048 bytes que cumple
-// `datosRenovacionComprobanteSchema`, estricto: `{ claveIdempotencia, mes, planId, claseIds, metodo: 'YAPE' | 'TRANSFERENCIA', numeroOperacion, monto, fechaOperacion }`). Crea, en una transacción, la matrícula `RESERVADA` sin vencimiento, sus clases y el pago
+// `datosRenovacionComprobanteSchema`, estricto: `{ claveIdempotencia, mes, planId, horario, metodo: 'YAPE' | 'TRANSFERENCIA', numeroOperacion, monto, fechaOperacion }`). Crea, en una transacción, la matrícula `RESERVADA` sin vencimiento, sus clases y el pago
 // `PENDIENTE_VERIFICACION` con `registrado_por` el actor, el número escrito y el normalizado, la fecha y la clave del comprobante. No toca la caja (D-04) ni el estado del alumno. Responde 201 con `respuestaRenovacionSchema` (`estado: 'EN_VERIFICACION'`).
 // Reglas de la 007b: el tipo (400 `IMAGEN_NO_VALIDA`) y el tamaño (413 `CARGA_EXCESIVA`) antes de leer el cuerpo; la cabecera que falta, repetida, de más de 2048 bytes, con bytes fuera de ASCII o que no cumple el esquema, 400 `SOLICITUD_INVALIDA`; la imagen, como el
 // criterio 40 de 007 (firma, `sharp`, lados y megapíxeles; 400 `IMAGEN_NO_VALIDA`), recodificada como JPEG de hasta 2000 píxeles sin metadatos y guardada con la clave `academias/{academiaId}/pagos/{pagoId}/comprobante-{uuid}.jpg`; si la transacción rechaza, se
@@ -251,7 +252,8 @@ describe('el registro de la renovación con comprobante (criterio 7)', () => {
       ['sin fechaOperacion', (v) => jsonAscii({ ...v, fechaOperacion: undefined })],
       ['sin numeroOperacion', (v) => jsonAscii({ ...v, numeroOperacion: undefined })],
       ['el mes con otro formato', (v) => jsonAscii({ ...v, mes: '12-2026' })],
-      ['sin claseIds', (v) => jsonAscii({ ...v, claseIds: undefined })],
+      ['sin horario', (v) => jsonAscii({ ...v, horario: undefined })],
+      ['con claseIds', (v) => jsonAscii({ ...v, claseIds: [] })],
       ['el número de operación con símbolos', (v) => jsonAscii({ ...v, numeroOperacion: '12$45' })],
       ['bytes fuera de ASCII (una ñ sin escapar)', (v) => `${JSON.stringify(v).slice(0, -1)},"nota":"ñ"}`],
       [

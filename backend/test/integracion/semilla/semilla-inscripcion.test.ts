@@ -47,11 +47,10 @@ interface PlanFormulario {
   franjasPermitidas: string[];
   nivelesAplicables: string[];
 }
-interface ClaseFormulario {
-  id: string;
-  nivel: string;
+interface HoraFormulario {
   diaSemana: number;
   horaInicio: string;
+  cuposRestantes: number;
 }
 
 /** Los textos de ejemplo de los que la semilla deriva el hash de cada token (seed.ts): nunca deben guardarse ni imprimirse. */
@@ -80,36 +79,32 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
   });
 
   it(
-    'criterio 47 a: con cada plan de ejemplo, una selección de las clases sembradas se cotiza (200) y se envía (201)',
+    'criterio 47 a: con cada plan de ejemplo, una selección de las horas sembradas se cotiza (200) y se envía (201)',
     async () => {
       const contratos = await cargarContratos();
       const formulario = await ctx.http.get(rutaPublica('delfines', '/inscripcion'));
       expect(formulario.status, formulario.texto).toBe(200);
       const planes = formulario.body?.['planes'] as PlanFormulario[];
-      const clases = formulario.body?.['clases'] as ClaseFormulario[];
+      const horas = formulario.body?.['horas'] as HoraFormulario[];
       expect(planes).toHaveLength(2);
 
       for (const plan of planes) {
-        // Un nivel del plan con una clase por día permitido (en las franjas del plan), tantas como veces por semana.
-        const elegidas = plan.diasPermitidos
-          .map((dia) =>
-            clases.find(
-              (clase) =>
-                clase.nivel === 'BASICO' &&
-                clase.diaSemana === dia &&
-                plan.nivelesAplicables.includes(clase.nivel) &&
-                plan.franjasPermitidas.includes(clase.horaInicio),
-            ),
-          )
-          .filter((clase): clase is ClaseFormulario => clase !== undefined)
-          .slice(0, plan.vecesPorSemana);
-        expect(elegidas, `clases sembradas para ${plan.nombre}`).toHaveLength(plan.vecesPorSemana);
-        const claseIds = elegidas.map((clase) => clase.id);
+        // Los primeros días del plan a las 18:00, la hora con clases de Básico de la semilla, que además tiene cupo.
+        const dias = plan.diasPermitidos.slice(0, plan.vecesPorSemana);
+        const horaInicio = '18:00';
+        expect(plan.franjasPermitidas, plan.nombre).toContain(horaInicio);
+        for (const dia of dias) {
+          expect(
+            horas.some((hora) => hora.diaSemana === dia && hora.horaInicio === horaInicio),
+            `cupo del día ${dia} para ${plan.nombre}`,
+          ).toBe(true);
+        }
+        const horario = dias.map((diaSemana) => ({ diaSemana, horaInicio }));
 
         const cotizacion = await ctx.http.post(rutaPublica('delfines', '/inscripcion/cotizacion'), {
           planId: plan.id,
           nivel: 'BASICO',
-          claseIds,
+          horario,
         });
         expect(cotizacion.status, `${plan.nombre}: ${cotizacion.texto}`).toBe(200);
         const { mes, monto } = (cotizacion.body?.['cotizacion'] ?? {}) as Objeto;
@@ -128,7 +123,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
             tipoSangre: contratos.TIPOS_SANGRE[0],
             contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' },
           },
-          inscripcion: { planId: plan.id, claseIds, mes, montoMostrado: monto },
+          inscripcion: { planId: plan.id, horario, mes, montoMostrado: monto },
           consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
         });
         expect(envio.status, `${plan.nombre}: ${envio.texto}`).toBe(201);
@@ -253,9 +248,9 @@ describe('semilla: repetirla y los tokens (criterio 47)', () => {
     async () => {
       const antes = await contarFilasDeInscripciones(delfinesId);
       // 3 clientes con solicitud y, desde la 018a (criterio 16), una alumna activa con su matrícula del mes anterior `FINALIZADA` (sin solicitud).
-      expect(antes.alumnos).toBe(4);
+      expect(antes.alumnos).toBe(5);
       expect(antes.solicitudes_inscripcion).toBe(3);
-      expect(antes.matriculas).toBe(4);
+      expect(antes.matriculas).toBe(5);
       await ejecutarComo(
         'propietario',
         `UPDATE clases SET activo = false WHERE academia_id = $1::uuid AND nivel = 'BASICO' AND dia_semana = 1 AND hora_inicio = '18:00'`,

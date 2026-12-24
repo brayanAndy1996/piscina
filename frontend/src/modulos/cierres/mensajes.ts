@@ -164,6 +164,13 @@ export function errorDeCampoDeLaRecuperacion(
       mensaje: `La piscina está cerrada a esa hora${cierre ? ` (${cierre})` : ''}. Elige otra fecha u hora.`,
     };
   }
+  // La recuperación ocupa cupo de la hora a la que se mueve (038b, criterio 30; P-1): solo cabe donde caben todos sus alumnos.
+  if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
+    return {
+      campo: 'horaInicio',
+      mensaje: 'A esa hora no hay cupo ese día para todos los alumnos de la clase. Elige otra fecha u hora.',
+    };
+  }
   if (esErrorDeApi(error, 409, 'ENTRENADOR_OCUPADO')) {
     const { choque } = detallesDeCierre(error);
     return {

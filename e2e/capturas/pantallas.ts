@@ -1,3 +1,4 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import type { Locator, Page, Route } from '@playwright/test';
 import { dniInventado, esperaSegunRetryAfter, pulsarIngresar } from '../ayudas-caja';
 
@@ -193,7 +194,7 @@ const abrirMenu = async (page: Page) => {
 };
 
 // --- Administración y configuración (021e, criterio 204) ---
-// Los diálogos y estados nuevos, abiertos por su nombre accesible o por una expresión y sin enviar nada (salvo el 409 del aforo, que se simula en el navegador y no llega al servidor).
+// Los diálogos y estados nuevos, abiertos por su nombre accesible o por una expresión y sin enviar nada (salvo el 409 del cupo, que se simula en el navegador y no llega al servidor).
 
 /** Un diálogo en la ventana (`fullPage: false`) abierto por el nombre accesible de su botón o enlace, sin confirmar. */
 const dialogoEnLaVentana = (
@@ -246,32 +247,29 @@ const elegirOtroDiaDeLaGrilla = async (page: Page) => {
   await dias.nth(primero).click({ timeout: 5000 });
 };
 
-/** «El aforo es menor que los inscritos»: se baja el aforo de la clase de 30 y el `PATCH` responde en el navegador con el 409 (DT-84); nada llega al servidor. */
-const abrirElAforoMenor = async (page: Page) => {
-  const clase = /Editar la clase.*aforo 30/;
-  await irAlDiaConElBoton(page, clase);
-  const patron = /\/api\/clases\/[0-9a-f-]{36}$/;
+/** «El cupo es menor que los inscritos»: en Configuración se baja el cupo de las 18:00 y el `PUT` responde en el navegador con el 409 (DT-84); nada llega al servidor. */
+const abrirElCupoMenor = async (page: Page) => {
+  const patron = /\/api\/configuracion\/cupos-por-hora$/;
   let respondida = false;
   const responder = async (ruta: Route) => {
-    if (respondida || ruta.request().method() !== 'PATCH') return ruta.fallback();
+    if (respondida || ruta.request().method() !== 'PUT') return ruta.fallback();
     respondida = true;
     return ruta.fulfill({
       status: 409,
       contentType: 'application/json',
       body: JSON.stringify({
-        codigo: 'AFORO_MENOR_QUE_INSCRITOS',
-        mensaje: 'La clase tiene más inscritos que el aforo nuevo.',
-        detalles: { inscritos: 28 },
+        codigo: 'CUPO_MENOR_QUE_INSCRITOS',
+        mensaje: 'Esa hora tiene más inscritos que el cupo nuevo.',
+        detalles: { horas: [{ horaInicio: '18:00', inscritos: 28 }] },
       }),
     });
   };
   await page.route(patron, responder);
-  await abrirDialogoPorNombre(clase)(page);
-  const dialogo = page.getByRole('dialog', { name: 'Editar clase', exact: true });
-  await dialogo.getByLabel('Aforo (alumnos)').fill('20');
-  await dialogo.getByRole('button', { name: 'Guardar cambios', exact: true }).click({ timeout: 5000 });
+  const seccion = page.getByRole('region', { name: 'Cupos por hora' });
+  await seccion.getByRole('textbox', { name: /18:00 a 19:00/ }).fill('1');
+  await seccion.getByRole('button', { name: 'Guardar cupos', exact: true }).click({ timeout: 5000 });
   await page
-    .getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true })
+    .getByRole('dialog', { name: 'El cupo es menor que los inscritos', exact: true })
     .waitFor({ state: 'visible', timeout: 8000 });
 };
 
@@ -408,22 +406,27 @@ async function llenarElPaso(page: Page, paso: PasoDeInscripcion, menor: boolean)
     case 'plan': {
       await page.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
       await page.getByRole('radio').first().check({ timeout: 5000 });
-      // «elige N clases, una por día»: se marca la primera clase con cupo de cada día hasta completar las del plan.
+      // Primero los días del plan y después una sola hora para todos (038b, criterio 42).
       const leyenda = await page
-        .getByText(/elige \d+ clases?/)
+        .getByText(/^Días? \(elige \d+\)$/)
         .first()
         .innerText();
-      const necesarias = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
-      const dias = page.locator('div[role="group"]').filter({ has: page.locator('input[type="checkbox"]') });
-      const cuantosDias = await dias.count();
-      let marcadas = 0;
-      for (let dia = 0; dia < cuantosDias && marcadas < necesarias; dia += 1) {
-        const casilla = dias.nth(dia).locator('input[type="checkbox"]:enabled').first();
-        if ((await casilla.count()) === 0) continue;
-        await casilla.check({ timeout: 5000 });
-        marcadas += 1;
+      const necesarios = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
+      const dias = page
+        .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)$/ })
+        .getByRole('checkbox');
+      const marcados = page.getByRole('checkbox', { checked: true }).and(dias);
+      for (let posicion = 0; posicion < (await dias.count()); posicion += 1) {
+        if ((await marcados.count()) >= necesarios) break;
+        const casilla = dias.nth(posicion);
+        if ((await casilla.isEnabled()) && !(await casilla.isChecked())) await casilla.check({ timeout: 5000 });
       }
-      if (marcadas < necesarias) throw new Error('no hay clases con cupo para completar el plan');
+      if ((await marcados.count()) < necesarios) throw new Error('el plan no tiene suficientes días');
+      await page
+        .getByRole('radio', { name: /^\d\d:00 a \d\d:00/ })
+        .and(page.locator(':enabled'))
+        .first()
+        .check({ timeout: 5000 });
       return;
     }
     case 'foto':
@@ -1125,7 +1128,7 @@ export const PANTALLAS: readonly Pantalla[] = [
   dialogoEnLaVentana('planes-editar', 'ADMIN', () => '/panel/planes', abrirDialogoPorNombre(/^Editar el plan /)),
   dialogoEnLaVentana('clases-nueva', 'ADMIN', () => '/panel/clases', abrirDialogo('Nueva clase')),
   dialogoEnLaVentana('clases-editar', 'ADMIN', () => '/panel/clases', abrirUnaClase(/^Editar la clase/)),
-  dialogoEnLaVentana('clases-aforo-menor', 'ADMIN', () => '/panel/clases', abrirElAforoMenor),
+  dialogoEnLaVentana('configuracion-cupo-menor', 'ADMIN', () => '/panel/configuracion', abrirElCupoMenor),
   // La grilla a 360 px con otro día elegido (el selector de día solo existe en el celular).
   {
     nombre: 'clases-otro-dia',

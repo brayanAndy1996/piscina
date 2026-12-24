@@ -63,7 +63,6 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'clases', columna: null, privilegio: 'SELECT' },
     { tabla: 'clases', columna: null, privilegio: 'INSERT' },
     { tabla: 'clases', columna: 'entrenador_id', privilegio: 'UPDATE' },
-    { tabla: 'clases', columna: 'aforo', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'activo', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'actualizado_en', privilegio: 'UPDATE' },
     // Historia 031a (criterio 1, D-40): la vigencia de la clase (se dicta desde y hasta un mes).
@@ -302,6 +301,15 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'aperturas_inscripcion', columna: null, privilegio: 'INSERT' },
     ...['abre_el', 'actualizado_por', 'actualizado_en'].map((columna) => ({
       tabla: 'aperturas_inscripcion',
+      columna,
+      privilegio: 'UPDATE',
+    })),
+    // Historia 038b (criterio 16): `cupos_por_hora` (una fila por academia y hora con el cupo, que también es el bloqueo del cupo; se crea y se cambia su cupo, sin cambiar su academia, su hora ni su creación, y
+    // la app no la borra: `SELECT`, `INSERT` y `UPDATE` solo de `cupo`, `actualizado_por` y `actualizado_en`; sin `DELETE`). `clases` perdió la columna `aforo`.
+    { tabla: 'cupos_por_hora', columna: null, privilegio: 'SELECT' },
+    { tabla: 'cupos_por_hora', columna: null, privilegio: 'INSERT' },
+    ...['cupo', 'actualizado_por', 'actualizado_en'].map((columna) => ({
+      tabla: 'cupos_por_hora',
       columna,
       privilegio: 'UPDATE',
     })),

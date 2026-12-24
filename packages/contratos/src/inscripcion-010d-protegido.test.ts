@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): los cuerpos llevan `horario` en vez de `claseIds` y el formulario, `horas` en vez de `clases`.
 import { describe, expect, it } from 'vitest';
 import * as contratos from './index';
 
@@ -19,8 +20,6 @@ function esquema(nombre: string): Esquema {
 }
 
 const ID = '3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f';
-const OTRO = '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
-const SEGUNDO_OTRO = '2b8c1e3f-4a5d-4c6b-9e7f-0a1b2c3d4e5f';
 
 describe('mesesInscripcionSchema (criterio 1 y 16)', () => {
   const solo = {
@@ -141,13 +140,19 @@ describe('consultaFormularioSchema (criterio 2 y 16)', () => {
 });
 
 describe('cotizarInscripcionSchema con `mes` (criterio 3 y 16)', () => {
-  const base = { planId: ID, nivel: 'BASICO', claseIds: [OTRO] };
+  const base = { planId: ID, nivel: 'BASICO', horario: [{ diaSemana: 1, horaInicio: '18:00' }] };
 
   it('sigue aceptando el cuerpo sin `mes` y acepta uno con `mes` AAAA-MM', () => {
     const { safeParse } = esquema('cotizarInscripcionSchema');
     expect(safeParse(base).success).toBe(true);
     expect(safeParse({ ...base, mes: '2026-12' }).success).toBe(true);
-    expect(safeParse({ ...base, mes: '2026-11', claseIds: [OTRO, SEGUNDO_OTRO] }).success).toBe(true);
+    expect(
+      safeParse({
+        ...base,
+        mes: '2026-11',
+        horario: [...base.horario, { diaSemana: 3, horaInicio: '07:00' }],
+      }).success,
+    ).toBe(true);
   });
 
   it('rechaza un `mes` mal escrito, vacío, nulo, de otro tipo o repetido', () => {
@@ -161,8 +166,8 @@ describe('cotizarInscripcionSchema con `mes` (criterio 3 y 16)', () => {
     const { safeParse } = esquema('cotizarInscripcionSchema');
     expect(safeParse({ ...base, mes: '2026-12', x: 1 }).success).toBe(false);
     expect(safeParse({ ...base, academiaId: ID }).success).toBe(false);
-    expect(safeParse({ nivel: 'BASICO', claseIds: [OTRO], mes: '2026-12' }).success).toBe(false);
-    expect(safeParse({ planId: ID, claseIds: [OTRO], mes: '2026-12' }).success).toBe(false);
+    expect(safeParse({ nivel: 'BASICO', horario: base.horario, mes: '2026-12' }).success).toBe(false);
+    expect(safeParse({ planId: ID, horario: base.horario, mes: '2026-12' }).success).toBe(false);
     expect(safeParse({ planId: ID, nivel: 'BASICO', mes: '2026-12' }).success).toBe(false);
     expect(safeParse({ ...base, nivel: 'EXPERTO', mes: '2026-12' }).success).toBe(false);
   });
@@ -177,7 +182,7 @@ describe('los demás esquemas de la inscripción no cambian (criterio 16)', () =
       mes: '2026-12',
       hoy: '2026-11-27',
       planes: [],
-      clases: [],
+      horas: [],
       consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, textos, textosMenor: textos },
     };
 
@@ -188,7 +193,8 @@ describe('los demás esquemas de la inscripción no cambian (criterio 16)', () =
 
   it('enviarInscripcionSchema sigue pidiendo `inscripcion.mes` y rechaza claves nuevas en `inscripcion`', () => {
     const schema = esquema('enviarInscripcionSchema');
-    const inscripcion = { planId: ID, claseIds: [OTRO], mes: '2026-12', montoMostrado: '120.00' };
+    const horario = [{ diaSemana: 1, horaInicio: '18:00' }];
+    const inscripcion = { planId: ID, horario, mes: '2026-12', montoMostrado: '120.00' };
     const cuerpo = (insc: unknown) => ({
       claveIdempotencia: ID,
       alumno: {
@@ -209,7 +215,7 @@ describe('los demás esquemas de la inscripción no cambian (criterio 16)', () =
 
     expect(schema.safeParse(cuerpo(inscripcion)).success, 'un envío para diciembre es un cuerpo válido').toBe(true);
     expect(
-      schema.safeParse(cuerpo({ planId: ID, claseIds: [OTRO], montoMostrado: '120.00' })).success,
+      schema.safeParse(cuerpo({ planId: ID, horario, montoMostrado: '120.00' })).success,
       'el mes sigue siendo obligatorio',
     ).toBe(false);
     expect(schema.safeParse(cuerpo({ ...inscripcion, otroMes: '2027-01' })).success).toBe(false);

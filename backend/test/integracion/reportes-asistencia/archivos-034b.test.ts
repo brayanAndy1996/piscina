@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 37; D-43 punto 9, aprobada por Bryan el 22/12/2026): R11 es por día y hora: una hoja sin nombre fijado y sus porcentajes por hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Objeto } from '../../utilidades/caja';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -11,7 +12,6 @@ import {
   FORMATO_DE_FECHA,
   filasDe,
   GeneradorQueAnota,
-  hojaDe,
   leerExcel,
   textoDelLibro,
 } from '../../utilidades/reportes';
@@ -34,7 +34,7 @@ import {
 } from '../../utilidades/reportes-034b';
 
 // Criterio 32 (crítico, RNF-11): el archivo dice lo mismo que el JSON. El Excel y el PDF salen de la misma respuesta validada (una lectura), con el formato del criterio 33 de la 033 (encabezado, montos como número con formato de
-// soles, fechas de Lima, textos nunca como fórmulas, totales en negrita) y estas hojas: R10 «Clases» y «Por entrenador» (y fila «Total»); R11 «Clases» (y fila «Total»); R13 «Excepciones» y «Totales»; R15 «Cierres» y «Clases
+// soles, fechas de Lima, textos nunca como fórmulas, totales en negrita) y estas hojas: R10 «Clases» y «Por entrenador» (y fila «Total»); R11 (una sola hoja) (y fila «Total»); R13 «Excepciones» y «Totales»; R15 «Cierres» y «Clases
 // afectadas». Los porcentajes van como número con un decimal y formato `0.0"%"`. Prueba: leído el Excel con `exceljs`, cada fila y cada total coinciden con el JSON de la misma consulta en el mismo instante, sin filas de más ni de menos.
 // Criterio 33 (parte de los archivos): en memoria y nunca en disco, sin ids internos ni datos sensibles (en `datos-sensibles-034b.test.ts`); aquí las propiedades del libro y el PDF.
 // Lecturas elegidas: (1) el Excel se lee con el generador real y se compara con el JSON por contenido (cifras, fechas, textos), no por posición de columna; (2) «el mismo documento» se prueba con generadores falsos que anotan lo que
@@ -115,7 +115,7 @@ describe('el Excel dice lo mismo que el JSON en R10, R11, R13 y R15 (criterio 32
       expect(typeof celda.valor, 'un porcentaje es un número').toBe('number');
       expect(Math.round((celda.valor as number) * 10) / 10, 'con un decimal').toBe(celda.valor);
     }
-    expect(hojaDe(libro, 'Clases').views[0]?.state, 'los títulos de columna quedan fijos al desplazar').toBe('frozen');
+    expect(libro.worksheets[0]?.views[0]?.state, 'los títulos de columna quedan fijos al desplazar').toBe('frozen');
     for (const reporte of [R10, R13, R15] as const) {
       const archivo = await ctx.http.get(rutaDe034b(reporte, 'xlsx', consultaDe034b(reporte)), cookies.admin);
       const delLibro = await leerExcel(archivo.cuerpo);
@@ -165,10 +165,8 @@ describe('el Excel dice lo mismo que el JSON en R10, R11, R13 y R15 (criterio 32
           expect(texto, 'R10: el apellido del alumno').toContain(String((clase['alumno'] as Objeto)['apellidos']));
         }
       if (reporte === R11)
-        for (const fila of delJson['clases'] as Objeto[])
-          expect(texto, 'R11: el apellido del entrenador').toContain(
-            String((fila['entrenador'] as Objeto)['apellidos']),
-          );
+        for (const fila of delJson['horas'] as Objeto[])
+          expect(texto, 'R11: la hora de una fila').toContain(String(fila['horaInicio']));
       if (reporte === R13)
         for (const x of delJson['excepciones'] as Objeto[]) {
           expect(texto, 'R13: la fecha de una excepción').toContain(enDDMMAAAA(x['fecha']));
@@ -247,11 +245,11 @@ describe('el PDF recibe el mismo documento que el Excel, de una sola lectura (cr
     expect(ctx.lecturasAbiertas()).toBe(0);
   });
 
-  it('criterio 32: el documento de R11 lleva los porcentajes de la grilla (22.7 en A) y el de R10 la cifra cobrada, tal como las cifras del JSON', async () => {
+  it('criterio 32: el documento de R11 lleva los porcentajes de las horas (8.2 en A) y el de R10 la cifra cobrada, tal como las cifras del JSON', async () => {
     await ctx.http.get(rutaDe034b(R11, 'xlsx'), cookies.admin);
     await ctx.http.get(rutaDe034b(R10, 'pdf', consultaDe034b(R10)), cookies.admin);
 
-    expect(JSON.stringify(excel.documentos[0])).toContain('22.7');
+    expect(JSON.stringify(excel.documentos[0])).toContain('8.2');
     expect(JSON.stringify(pdf.documentos[0])).toContain('130');
   });
 });

@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo. No cambia ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -85,7 +86,6 @@ describe('la agenda de recuperación (018b) y la asistencia en otro horario (020
       return crearClaseConVigencia(A(), {
         dia: 4,
         hora: `${String(horaDeLaClase).padStart(2, '0')}:00`,
-        aforo: 20,
         ...vigencia,
       });
     };
@@ -123,7 +123,7 @@ describe('la agenda de recuperación (018b) y la asistencia en otro horario (020
 
     it('criterio 9: el motivo es el de una clase inactiva y no cambia: la misma respuesta que una clase desactivada, y el orden de los motivos se conserva (el día de la semana antes que la inactiva)', async () => {
       const fuera = await claseDeLosJueves({ fin: '2026-11-30' });
-      const inactiva = await crearClaseConVigencia(A(), { dia: 4, hora: '19:00', aforo: 20, activo: false });
+      const inactiva = await crearClaseConVigencia(A(), { dia: 4, hora: '19:00', activo: false });
 
       const porVigencia = await agendar(fuera.id);
       const desactivada = await agendar(inactiva.id);

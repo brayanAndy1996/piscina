@@ -16,7 +16,7 @@ para la cámara, la red y la pantalla.
 
 - `npm run carga:preparar` recrea una base PostgreSQL dedicada (la de `DATABASE_URL_CARGA`), la migra y la llena con
   datos inventados: 5 academias con 700, 500, 400, 250 y 150 alumnos, y 12 meses de historia. Con la misma semilla
-  (2026), las personas, los horarios y las asistencias salen iguales en cada siembra.
+  (2026), las personas, los horarios y las asistencias salen iguales en cada siembra. La siembra también escribe los cupos por hora de cada academia (`cupos_por_hora`, desde la 038b), para que las inscripciones de la prueba tengan lugar en las horas abiertas.
 - `npm run carga:correr` vuelve a sembrar (salvo `--sin-sembrar`), arranca una copia de la API de carga con
   `NODE_ENV=production` (los mismos límites por IP, la seguridad por academia y el rol sin privilegios que en producción),
   mide el proceso y PostgreSQL mientras k6 hace las peticiones, comprueba que lo escrito cuadra y escribe el informe.
@@ -212,7 +212,7 @@ vencida y espera el rechazo 409.
 | Escenario | Qué hace | Duración por defecto | Multiplicador por defecto |
 | --- | --- | --- | --- |
 | `cobros` | Hora pico de renovaciones (unas 100 entre las academias) comprimida en `--minutos`: 60 % con comprobante (Yape o transferencia), aprobado desde la bandeja; 40 % en efectivo, y unos 5 % de rechazos. La secretaria de cada academia abre su caja. Al final, la verificación comprueba que la caja cuadre y que no haya duplicados | 10 min | ×1 |
-| `inscripciones` | Día pico de inscripciones públicas (unas 40 por hora) en `--minutos`: el 50 % con foto y el 60 % con comprobante, cada una desde su propia IP, más las renovaciones de recepción. Nunca más inscritos que el aforo | 10 min | ×1 |
+| `inscripciones` | Día pico de inscripciones públicas (unas 40 por hora) en `--minutos`: el 50 % con foto y el 60 % con comprobante, cada una desde su propia IP, más las renovaciones de recepción. Nunca más inscritos que el cupo de la hora | 10 min | ×1 |
 | `subidas` | Subidas a la vez de foto de celular, de la peor imagen (unos 40 megapíxeles) y de captura de Yape: 1, 4, 8 y 16 a la vez, con un tramo sin subidas como base. En paralelo, un goteo de ingresos (uno cada 2 segundos) y, si hay clase con tiempo, de QR. Mide cuánto frenan las subidas al ingreso y al QR | Unos 24 min (13 tramos) | ×1 |
 | `paneles` | Hora pico de los paneles del alumno y del apoderado (unas 150 visitas por hora, 4 peticiones cada una) y de los entrenadores de la franja pico, en `--minutos`. Comprueba que cada panel sea del alumno que entró | 10 min | ×1 |
 | `ingreso-masivo` | Ingreso de los alumnos (2 000 en la hora, comprimidos en `--minutos`), cada uno desde su IP; el 10 % tiene el cambio de clave pendiente. Mide sobre todo argon2 | 10 min | ×1 |

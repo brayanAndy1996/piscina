@@ -1,3 +1,4 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { registrarLaAsistenciaDeHoy, sembrarListaPorClase } from '../utilidades/sembrar-025b';
@@ -63,12 +64,12 @@ test('el administrador y la secretaria ven a quienes tienen cupo en una clase, c
     await expect(enlaceDeLaClase).toBeVisible();
     // Lo que se ve es «Ver alumnos (3)»; el resto del nombre accesible va en un texto solo para lectores de pantalla.
     await expect(enlaceDeLaClase.locator('span.sr-only')).toHaveCount(1);
-    // El botón de editar sigue siendo un botón aparte, con «Inscritos X / aforo».
+    // El botón de editar sigue siendo un botón aparte, con «Inscritos X».
     await expect(
       admin.getByRole('button', {
         name: new RegExp(`^Editar la clase Básico del ${datos.nombreDelDia} de 18:00 a 19:00`),
       }),
-    ).toContainText('Inscritos 3 / 20');
+    ).toContainText('Inscritos 3');
     await revisarAccesibilidad(admin, async () => {
       await admin.goto('/panel/clases');
       await expect(enlaceDeLaClase).toBeVisible();

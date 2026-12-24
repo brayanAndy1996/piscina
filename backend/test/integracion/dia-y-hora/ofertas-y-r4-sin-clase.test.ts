@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 27 y 36; D-43 punto 9, aprobada por Bryan el 22/12/2026): las ofertas ofrecen horas (`horas` y `horasDelPlan`) y R4 ya no lleva aforo: el porcentaje es por hora.
 import {
   horarioDelAlumnoSchema,
   ofertaRenovacionSchema,
@@ -25,11 +26,10 @@ import { prepararEscenarioDelPanel } from '../../utilidades/escenario-panel';
 import { crearAlumnoDeNoviembre, INSTANTES, rutaOferta } from '../../utilidades/escenario-renovacion';
 import type { Objeto, RespuestaApi } from '../../utilidades/inscripciones';
 
-// Criterio 12 (crítico), lo que no cubre `lecturas-sin-clase`: las ofertas de horario, renovación y cambio de nivel (010, 029) traen las filas sin clase del horario actual con `id: null`; en R4, una sesión sin
-// clase lleva `aforo` y `porcentajeOcupacion` en `null`, no suma aforo a los totales y no entra en `porClase`.
-// Lecturas elegidas: (1) de la fila sin clase de una oferta no se fijan `cuposRestantes` ni `conPrioridad`, ni el nivel en la del cambio de nivel; (2) «no suma aforo a los totales» se comprueba con sesiones sin
-// clase que solo tienen faltas (la especificación no dice si sus asistentes entran en el porcentaje total); (3) si TODAS las sesiones del rango son sin clase no hay aforo sobre el que calcular y
-// `totales.porcentajeOcupacion` es `null` (un rango sin ninguna sesión sigue en "0.0", 034).
+// Criterios 12, 27 y 36 (críticos), lo que no cubre `lecturas-sin-clase`: las ofertas de horario, renovación y cambio de nivel (010, 029) traen las filas sin clase del horario actual con `id: null` y, entre lo que se puede elegir,
+// su día y hora; en R4 las sesiones y `porClase` van sin aforo ni porcentaje, una sesión sin clase no entra en `porClase` y el porcentaje es por hora (`porHora`), sobre el cupo de la hora.
+// Lecturas elegidas: (1) de la fila sin clase de una oferta no se fijan `cuposRestantes` ni `conPrioridad`; (2) las 07:00 están cerradas (sin cupo escrito): se asiste igual, y su fila de `porHora` va sin cupo ni porcentaje y fuera
+// del porcentaje total; (3) si TODAS las sesiones del rango son de una hora cerrada, `totales.porcentajeOcupacion` es `null` (un rango sin ninguna sesión sigue en "0.0", 034).
 
 const HORARIO_MIXTO: readonly FilaPedida[] = [
   { dia: 1, hora: '18:00' },
@@ -47,7 +47,6 @@ function cuerpoDe(respuesta: Pick<RespuestaApi, 'status' | 'body' | 'texto'>, es
 
 const ordenadas = (clases: unknown): Objeto[] =>
   [...(clases as Objeto[])].sort((a, b) => Number(a['diaSemana']) - Number(b['diaSemana']));
-const sinClaseDe = (clases: unknown): Objeto[] => (clases as Objeto[]).filter((c) => c['id'] === null);
 
 describe('las ofertas traen las filas sin clase del horario actual (criterio 12)', () => {
   let ctx: AppCarnet;
@@ -81,9 +80,7 @@ describe('las ofertas traen las filas sin clase del horario actual (criterio 12)
     expect(horarioDelAlumnoSchema.safeParse(oferta).success).toBe(true);
     const [matricula] = oferta['matriculas'] as Objeto[];
     expect(ordenadas(matricula?.['clases'])).toEqual(conId());
-    expect(sinClaseDe(matricula?.['clasesDelPlan'])).toEqual([
-      expect.objectContaining({ id: null, nivel: 'BASICO', ...VIERNES_17 }),
-    ]);
+    expect(matricula?.['horasDelPlan']).toContainEqual(expect.objectContaining(VIERNES_17));
   });
 
   it('criterio 12: la oferta de renovación la trae en la mensualidad actual y entre las clases', async () => {
@@ -95,9 +92,7 @@ describe('las ofertas traen las filas sin clase del horario actual (criterio 12)
 
     expect(ofertaRenovacionSchema.safeParse(oferta).success).toBe(true);
     expect(ordenadas((oferta['mensualidadActual'] as Objeto)['clases'])).toEqual(conId());
-    expect(sinClaseDe(oferta['clases'])).toEqual([
-      expect.objectContaining({ id: null, nivel: 'BASICO', ...VIERNES_17 }),
-    ]);
+    expect(oferta['horas']).toContainEqual(expect.objectContaining(VIERNES_17));
   });
 
   it('criterio 12: la oferta del cambio de nivel la trae en las clases de la matrícula y entre las que se pueden elegir', async () => {
@@ -111,11 +106,11 @@ describe('las ofertas traen las filas sin clase del horario actual (criterio 12)
     const [matricula] = oferta['matriculas'] as Objeto[];
     expect(matricula?.['planAplica']).toBe(true);
     expect(ordenadas(matricula?.['clases'])).toEqual(conId());
-    expect(sinClaseDe(matricula?.['clasesDelPlan'])).toEqual([expect.objectContaining({ id: null, ...VIERNES_17 })]);
+    expect(matricula?.['horasDelPlan']).toContainEqual(expect.objectContaining(VIERNES_17));
   });
 });
 
-describe('R4 con sesiones sin clase: aforo, porcentajes y `porClase` (criterio 12)', () => {
+describe('R4 con sesiones sin clase: `porClase`, `porHora` y porcentajes (criterios 12 y 36)', () => {
   let ctx: AppCarnet;
   let esc: EscenarioDeAsistencia;
 
@@ -146,12 +141,10 @@ describe('R4 con sesiones sin clase: aforo, porcentajes y `porClase` (criterio 1
 
   interface Sesion {
     clase: { id: string | null };
-    aforo: number | null;
-    porcentajeOcupacion: string | null;
   }
   const sesionesDe = (cuerpo: Objeto) => cuerpo['sesiones'] as Sesion[];
 
-  /** Lunes 16/11: a las 07:00 sin clase asisten un BASICO y un INTERMEDIO; a las 18:00, en la clase de aforo 20, asiste uno. */
+  /** Lunes 16/11: a las 07:00 sin clase asisten un BASICO y un INTERMEDIO; a las 18:00, en la clase (cupo 20 en la hora), asiste uno. */
   async function diaMixto(): Promise<void> {
     const basico = await sinClase([{ dia: 1, hora: '07:00' }]);
     const intermedio = await sinClase([{ dia: 1, hora: '07:00', nivel: 'INTERMEDIO' }]);
@@ -168,7 +161,18 @@ describe('R4 con sesiones sin clase: aforo, porcentajes y `porClase` (criterio 1
     await ejecutarFaltas(ctx, enLima(LUNES, '09:00'));
   }
 
-  it('criterio 12: la sesión sin clase lleva `aforo` y `porcentajeOcupacion` nulos, y la que tiene clase, los suyos', async () => {
+  const DE_LAS_07 = { diaSemana: 1, horaInicio: '07:00', fechas: 1, cupo: null, porcentajeOcupacion: null };
+  const DE_LAS_18 = {
+    diaSemana: 1,
+    horaInicio: '18:00',
+    fechas: 1,
+    cupo: 20,
+    asistentes: 1,
+    promedioPorFecha: '1.0',
+    porcentajeOcupacion: '5.0',
+  };
+
+  it('criterio 36: las sesiones no llevan aforo ni porcentaje, con clase o sin ella, y `porHora` junta a las dos sin clase de las 07:00', async () => {
     await diaMixto();
 
     const cuerpo = await reporte();
@@ -176,13 +180,14 @@ describe('R4 con sesiones sin clase: aforo, porcentajes y `porClase` (criterio 1
     expect(respuestaAsistenciaGeneralSchema.safeParse(cuerpo).success).toBe(true);
     expect(
       sesionesDe(cuerpo)
-        .map((s) => [s.clase.id, s.aforo, s.porcentajeOcupacion])
-        .sort((a, b) => Number(a[0] !== null) - Number(b[0] !== null)),
-    ).toEqual([
-      [null, null, null],
-      [null, null, null],
-      [esc.e.lunes.id, 20, '5.0'],
-    ]);
+        .map((s) => s.clase.id)
+        .sort((a, b) => Number(a !== null) - Number(b !== null)),
+    ).toEqual([null, null, esc.e.lunes.id]);
+    for (const sesion of sesionesDe(cuerpo)) {
+      expect(Object.keys(sesion)).not.toContain('aforo');
+      expect(Object.keys(sesion)).not.toContain('porcentajeOcupacion');
+    }
+    expect(cuerpo['porHora']).toEqual([{ ...DE_LAS_07, asistentes: 2, promedioPorFecha: '2.0' }, DE_LAS_18]);
   });
 
   it('criterio 12: las sesiones sin clase no entran en `porClase`, aunque los totales cuenten su asistencia', async () => {
@@ -193,16 +198,15 @@ describe('R4 con sesiones sin clase: aforo, porcentajes y `porClase` (criterio 1
     expect(cuerpo['porClase']).toEqual([
       expect.objectContaining({
         clase: expect.objectContaining({ id: esc.e.lunes.id }) as unknown,
-        aforo: 20,
         sesiones: 1,
         asistentes: 1,
-        porcentajeOcupacion: '5.0',
       }),
     ]);
+    expect(Object.keys((cuerpo['porClase'] as Objeto[])[0] as Objeto)).not.toContain('aforo');
     expect(cuerpo['totales']).toMatchObject({ sesiones: 3, asistentes: 3, faltas: 0 });
   });
 
-  it('criterio 12: las sesiones sin clase no suman aforo a los totales', async () => {
+  it('criterio 36: una hora cerrada no entra en el porcentaje total', async () => {
     await sinClase([{ dia: 1, hora: '07:00' }]);
     await sinClase([{ dia: 1, hora: '07:00', nivel: 'INTERMEDIO' }]);
     const conClase = await crearAlumnoDeAsistencia(ctx, esc);
@@ -212,9 +216,10 @@ describe('R4 con sesiones sin clase: aforo, porcentajes y `porClase` (criterio 1
     const cuerpo = await reporte();
 
     expect(cuerpo['totales']).toMatchObject({ sesiones: 3, asistentes: 1, faltas: 2, porcentajeOcupacion: '5.0' });
+    expect(cuerpo['porHora']).toEqual([{ ...DE_LAS_07, asistentes: 0, promedioPorFecha: '0.0' }, DE_LAS_18]);
   });
 
-  it('criterio 12: si todas las sesiones del rango son sin clase, `totales.porcentajeOcupacion` es null y `porClase` queda vacío', async () => {
+  it('criterios 12 y 36: si todas las sesiones del rango son sin clase y de una hora cerrada, `totales.porcentajeOcupacion` es null y `porClase` queda vacío', async () => {
     await diaSoloSinClase();
 
     const cuerpo = await reporte();

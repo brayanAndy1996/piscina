@@ -8,7 +8,7 @@ import {
   consultaOcupacionDeAforoSchema,
   errorDelRangoConFuturo,
   excepcionDeReporteSchema,
-  ocupacionDeClaseSchema,
+  ocupacionPorHoraDeReporteSchema,
   rangoConFuturo,
   respuestaCierresYRecuperacionesSchema,
   respuestaClasesParticularesDeReporteSchema,
@@ -96,23 +96,20 @@ describe('R10 y R15: las consultas (criterios 4, 11 y 23)', () => {
 });
 
 describe('R11 y R13: las consultas (criterios 4, 11 c y 25)', () => {
-  it('R11 no tiene periodo: mes, desde y hasta son errores; acepta los cuatro filtros de la clase', () => {
-    expect(
-      consultaOcupacionDeAforoSchema.safeParse({
-        claseId: UUID,
-        nivel: 'BASICO',
-        horaInicio: '18:00',
-        entrenadorId: UUID,
-      }).success,
-    ).toBe(true);
+  it('R11 no tiene periodo: mes, desde y hasta son errores; acepta el día y la hora', () => {
+    expect(consultaOcupacionDeAforoSchema.parse({ diaSemana: '3', horaInicio: '18:00' })).toEqual({
+      diaSemana: 3,
+      horaInicio: '18:00',
+    });
     for (const consulta of [
       { mes: '2026-11' },
       { desde: '2026-11-01' },
       { hasta: '2026-11-11' },
       { horaInicio: '25:00' },
-      { nivel: 'basico' },
-      { claseId: 'no-es-uuid' },
-      { entrenadorId: [UUID, UUID] },
+      { diaSemana: '7' },
+      { claseId: UUID },
+      { nivel: 'BASICO' },
+      { entrenadorId: UUID },
     ]) {
       expect(consultaOcupacionDeAforoSchema.safeParse(consulta).success, JSON.stringify(consulta)).toBe(false);
     }
@@ -183,11 +180,12 @@ describe('las respuestas de R10, R11, R13 y R15 (criterios 9, 23, 25, 27 y 29)',
     ).toBe(true);
   });
 
-  it('R11: una clase lleva sus cifras y un porcentaje con un decimal; el reporte es de un mes', () => {
+  it('R11: una hora lleva sus cifras y un porcentaje con un decimal; el reporte es de un mes', () => {
     const fila = {
-      clase,
-      entrenador: persona,
-      aforo: 20,
+      diaSemana: 1,
+      horaInicio: '18:00',
+      horaFin: '19:00',
+      cupo: 20,
       pagados: 4,
       reservados: 2,
       extras: 0,
@@ -195,15 +193,15 @@ describe('las respuestas de R10, R11, R13 y R15 (criterios 9, 23, 25, 27 y 29)',
       libres: 14,
       porcentajeOcupacion: '30.0',
     };
-    expect(ocupacionDeClaseSchema.safeParse(fila).success).toBe(true);
-    expect(ocupacionDeClaseSchema.safeParse({ ...fila, porcentajeOcupacion: '30' }).success).toBe(false);
-    expect(ocupacionDeClaseSchema.safeParse({ ...fila, libres: -1 }).success).toBe(false);
+    expect(ocupacionPorHoraDeReporteSchema.safeParse(fila).success).toBe(true);
+    expect(ocupacionPorHoraDeReporteSchema.safeParse({ ...fila, porcentajeOcupacion: '30' }).success).toBe(false);
+    expect(ocupacionPorHoraDeReporteSchema.safeParse({ ...fila, libres: -1 }).success).toBe(false);
     const respuesta = {
       ...cabecera('OCUPACION_AFORO'),
       desde: '2026-11',
       hasta: '2026-11',
-      clases: [fila],
-      totales: { clases: 1, aforo: 20, ocupados: 6, libres: 14, porcentajeOcupacion: '30.0' },
+      horas: [fila],
+      totales: { horas: 1, cupo: 20, ocupados: 6, libres: 14, porcentajeOcupacion: '30.0' },
     };
     expect(respuestaOcupacionDeAforoSchema.safeParse(respuesta).success).toBe(true);
     expect(respuestaOcupacionDeAforoSchema.safeParse({ ...respuesta, desde: '2026-11-01' }).success).toBe(false);

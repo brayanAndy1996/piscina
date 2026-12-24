@@ -7,10 +7,11 @@ import { diaYMesCorto, MOTIVO_EN_FRASE, nombreDelDia, recuperacionEnTexto } from
 import { useAlPerderSesion } from '../sesion/hooks';
 import { useMisCierres } from './hooks';
 
-/** «Cerrado el 7/12 (feriado) · se recupera el sábado 12/12 de 19:00 a 20:00» o «… · Recuperación por definir» (017b, criterio 39). */
+/** «Cerrado el 7/12 (feriado) · se recupera el sábado 12/12 de 19:00 a 20:00» o «… · Recuperación por definir» (017b, criterio 39); si la recuperación de esa clase no le toca, «… · Ese día no hay clase.». */
 export function textoDelCierre(cierre: CierreDelAlumno, hoy: string): string {
   const cerrado = `Cerrado el ${diaYMesCorto(cierre.fecha)} (${MOTIVO_EN_FRASE[cierre.motivo]})`;
   const { recuperacion } = cierre;
+  if (cierre.recuperacionNoLeToca) return `${cerrado} · Ese día no hay clase.`;
   if (recuperacion === null) return `${cerrado} · Recuperación por definir`;
   return `${cerrado} · ${recuperacion.fecha < hoy ? 'se recuperó' : 'se recupera'} el ${recuperacionEnTexto(recuperacion)}`;
 }

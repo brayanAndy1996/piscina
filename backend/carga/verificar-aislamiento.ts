@@ -8,7 +8,7 @@
 //  - la suma de las academias es todo lo que hay: la base no tiene más academias que las sembradas y toda tabla con `academia_id` lo
 //    tiene NOT NULL y con llave foránea a `academias`, así que ninguna fila queda sin academia válida (huérfana). Con la seguridad por fila
 //    forzada ni siquiera el dueño puede contar el total de una tabla sin pasar por una academia, por eso se comprueba así;
-//  - ninguna clase pasa de su aforo en ningún mes, con las matrículas vigentes, reservadas y las finalizadas del historial;
+//  - ninguna hora pasa su cupo en ningún mes, con las matrículas vigentes, reservadas y las finalizadas del historial;
 //  - con una academia inexistente no se ve ninguna fila.
 // Si algo falla, termina con código 2 ("la siembra no es válida") y no sigue ninguna medición.
 // Uso: tsx backend/carga/verificar-aislamiento.ts [--estado carpeta]
@@ -160,23 +160,23 @@ export async function verificarAislamiento(opciones: {
       }
     });
 
-    // El aforo: ninguna clase pasa su cupo en ningún mes, tampoco con las matrículas finalizadas del historial (criterio 20 d).
+    // El cupo: ninguna hora pasa su cupo en ningún mes, tampoco con las matrículas finalizadas del historial (criterio 20 d; 038b: el cupo es por hora).
     for (const academia of opciones.manifiesto.academias) {
       const excedidas = await enAcademia(
         app,
         academia.id,
         (tx) =>
-          tx.$queryRaw<{ clase: string; anio: number; mes: number; ocupados: number; aforo: number }[]>`
-          SELECT mc.clase_id::text AS clase, m.anio::int AS anio, m.mes::int AS mes, count(*)::int AS ocupados, c.aforo::int AS aforo
-            FROM horarios_con_clase mc
-            JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
-            JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
+          tx.$queryRaw<{ ocupados: number }[]>`
+          SELECT count(*)::int AS ocupados
+            FROM matricula_horarios mh
+            JOIN matriculas m ON m.academia_id = mh.academia_id AND m.id = mh.matricula_id
+            LEFT JOIN cupos_por_hora p ON p.academia_id = mh.academia_id AND p.hora_inicio = mh.hora_inicio
            WHERE m.estado IN ('VIGENTE'::estado_matricula, 'RESERVADA'::estado_matricula, 'FINALIZADA'::estado_matricula)
-           GROUP BY mc.clase_id, m.anio, m.mes, c.aforo
-          HAVING count(*) > c.aforo`,
+           GROUP BY mh.dia_semana, mh.hora_inicio, m.anio, m.mes, p.cupo
+          HAVING count(*) > coalesce(p.cupo, 0)`,
       );
       if (excedidas.length > 0) {
-        problemas.push(`${academia.nombreCorto}: ${excedidas.length} clase(s) pasan su aforo en algún mes`);
+        problemas.push(`${academia.nombreCorto}: ${excedidas.length} hora(s) pasan su cupo en algún mes`);
       }
     }
     return {

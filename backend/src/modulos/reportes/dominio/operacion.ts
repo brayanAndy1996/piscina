@@ -4,7 +4,7 @@ import type {
   ClaseParticularDeReporte,
   ClasesParticularesPorEntrenador,
   ExcepcionDeReporte,
-  OcupacionDeClase,
+  OcupacionPorHoraDeReporte,
   RespuestaCierresYRecuperaciones,
   RespuestaExcepciones,
   RespuestaOcupacionDeAforo,
@@ -13,8 +13,7 @@ import type {
 } from '@aquagestion/contratos';
 import { aDecimal, aTextoMonto } from '../../../comun/dinero';
 import type { Decimal } from '../../../infraestructura/prisma';
-import type { ClaseVigenteDelMes } from '../../clases';
-import { ordenDeClases } from '../../clases';
+import type { HoraDeLaSemana } from '../../matriculas';
 import { porcentajeDeTexto } from './asistencia';
 
 /**
@@ -100,58 +99,51 @@ export function clasesParticularesPorEntrenador(clases: readonly ClaseParticular
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// R11 · Ocupación de aforo
+// R11 · Ocupación por hora
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Cuántas personas de una clase tienen su matrícula del mes pagada (`VIGENTE`) y cuántas la tienen reservada (`RESERVADA` que ocupa cupo). */
-export interface PersonasDeLaClase {
-  readonly pagados: number;
-  readonly reservados: number;
-}
-
 /**
- * Las clases de la grilla con su ocupación (criterio 25): `ocupados` es la cuenta de la ocupación de la 005 (la misma del dashboard), `extras` lo que sobra de restar los pagados y los
- * reservados (las recuperaciones agendadas y las asistencias en otro horario del día con más), `libres` nunca baja de 0 y el porcentaje es `ocupados × 100 ÷ aforo` con `Decimal`. Los
- * totales son los de las clases que quedan. En el orden de la grilla (día, hora de inicio, nivel e id).
+ * Las filas de la semana del mes con su ocupación (criterio 25; 038b, criterio 37), tal como las leyó `leerOcupacionDeLaSemana` (la misma del dashboard): `filtros` deja solo las de un día o una hora. El
+ * porcentaje es `ocupados × 100 ÷ cupo` con `Decimal`; una hora cerrada no tiene porcentaje. Los totales son los de las filas que quedan; el porcentaje total, el de las abiertas.
  */
-export function armarOcupacionDeAforo(
-  clases: readonly ClaseVigenteDelMes[],
-  ocupacion: ReadonlyMap<string, number>,
-  personas: ReadonlyMap<string, PersonasDeLaClase>,
-): Pick<RespuestaOcupacionDeAforo, 'clases' | 'totales'> {
-  const filas: OcupacionDeClase[] = [...clases]
-    .sort((a, b) => ordenDeClases(a, b))
-    .map((clase) => {
-      const ocupados = ocupacion.get(clase.id) ?? 0;
-      const { pagados, reservados } = personas.get(clase.id) ?? { pagados: 0, reservados: 0 };
-      return {
-        clase: {
-          id: clase.id,
-          nivel: clase.nivel,
-          diaSemana: clase.diaSemana as OcupacionDeClase['clase']['diaSemana'],
-          horaInicio: clase.horaInicio,
-          horaFin: clase.horaFin,
-        },
-        entrenador: { nombres: clase.entrenador.nombres, apellidos: clase.entrenador.apellidos },
-        aforo: clase.aforo,
-        pagados,
-        reservados,
-        extras: Math.max(0, ocupados - pagados - reservados),
-        ocupados,
-        libres: Math.max(0, clase.aforo - ocupados),
-        porcentajeOcupacion: porcentajeDeTexto(ocupados, clase.aforo),
-      };
-    });
-  const aforo = filas.reduce((suma, fila) => suma + fila.aforo, 0);
-  const ocupados = filas.reduce((suma, fila) => suma + fila.ocupados, 0);
+export function armarOcupacionPorHora(
+  horas: readonly HoraDeLaSemana[],
+  filtros: { readonly diaSemana?: number | undefined; readonly horaInicio?: string | undefined },
+): Pick<RespuestaOcupacionDeAforo, 'horas' | 'totales'> {
+  const filas: OcupacionPorHoraDeReporte[] = horas
+    .filter(
+      (hora) =>
+        (filtros.diaSemana === undefined || hora.diaSemana === filtros.diaSemana) &&
+        (filtros.horaInicio === undefined || hora.horaInicio === filtros.horaInicio),
+    )
+    .map((hora) => ({
+      diaSemana: hora.diaSemana,
+      horaInicio: hora.horaInicio,
+      horaFin: hora.horaFin,
+      cupo: hora.cupo,
+      pagados: hora.pagados,
+      reservados: hora.reservados,
+      extras: hora.extras,
+      ocupados: hora.ocupados,
+      libres: hora.libres,
+      porcentajeOcupacion: hora.cupo === null ? null : porcentajeDeTexto(hora.ocupados, hora.cupo),
+    }));
+  const abiertas = filas.filter((fila) => fila.cupo !== null);
+  const cupo = abiertas.reduce((suma, fila) => suma + (fila.cupo ?? 0), 0);
   return {
-    clases: filas,
+    horas: filas,
     totales: {
-      clases: filas.length,
-      aforo,
-      ocupados,
+      horas: filas.length,
+      cupo,
+      ocupados: filas.reduce((suma, fila) => suma + fila.ocupados, 0),
       libres: filas.reduce((suma, fila) => suma + fila.libres, 0),
-      porcentajeOcupacion: porcentajeDeTexto(ocupados, aforo),
+      porcentajeOcupacion:
+        cupo === 0
+          ? null
+          : porcentajeDeTexto(
+              abiertas.reduce((suma, fila) => suma + fila.ocupados, 0),
+              cupo,
+            ),
     },
   };
 }

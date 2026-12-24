@@ -163,7 +163,7 @@ export function errorDeCampoDeAgendar(error: unknown): { campo: CampoDeAgendar; 
     return { campo: 'fecha', mensaje: `El alumno ya tiene ${que} ese día${horas}. Elige otro día.` };
   }
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
-    return { campo: 'claseId', mensaje: 'Esa clase ya no tiene cupos para ese día. Elige otra.' };
+    return { campo: 'claseId', mensaje: 'La hora de esa clase ya no tiene cupo ese día. Elige otra hora.' };
   }
   return null;
 }

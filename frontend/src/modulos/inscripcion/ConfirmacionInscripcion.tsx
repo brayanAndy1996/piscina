@@ -1,4 +1,4 @@
-import { type DescuentoAplicado, puede, type RespuestaInscripcionCreada } from '@aquagestion/contratos';
+import { type DescuentoAplicado, type RespuestaInscripcionCreada } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Alerta, Aviso, ESTILO_BOTON, IconoResultado } from '../../componentes/ui';
@@ -9,8 +9,8 @@ import { useQrDeSolicitud } from '../qr-yape/hooks';
 import { DatosDePago, hayDatosDePago } from '../seguimiento/DatosDePago';
 import { BloqueWhatsApp } from '../seguimiento/EnlaceWhatsApp';
 import { useSolicitudPorToken } from '../seguimiento/hooks';
-import { useSesionAcademia } from '../sesion/hooks';
 import { CuadroDeMonto } from './pasos/PasoResumen';
+import { useEsRecepcion } from './hooks';
 
 type Solicitud = RespuestaInscripcionCreada['solicitud'];
 
@@ -49,16 +49,7 @@ function BotonCopiar({ texto, etiqueta }: { texto: string; etiqueta: string }) {
  */
 function EnlaceDeRecepcion() {
   const { nombreCorto = '' } = useParams();
-  const sesion = useSesionAcademia();
-  const usuario = sesion.data?.usuario;
-  if (
-    !usuario ||
-    usuario.academia.nombreCorto !== nombreCorto ||
-    usuario.debeCambiarClave ||
-    !puede(usuario.rol, 'REGISTRAR_INSCRIPCION_Y_COBRO')
-  ) {
-    return null;
-  }
+  if (!useEsRecepcion(nombreCorto)) return null;
   return (
     <section aria-label="Recepción" className="tarjeta space-y-3 p-4">
       <p className="text-noche">

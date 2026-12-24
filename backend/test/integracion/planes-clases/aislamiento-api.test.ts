@@ -1,4 +1,5 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -66,12 +67,12 @@ describe('criterio 6: aislamiento de planes y clases en la API', () => {
       await crearPlanDePrueba(e.B.id, { nombre: 'Plan B tres', precio: '999.00' }),
     ];
     clasesA = [
-      await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 1, hora_inicio: '08:00', aforo: 30 }),
-      await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 2, hora_inicio: '09:00', aforo: 25 }),
+      await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 1, hora_inicio: '08:00' }),
+      await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 2, hora_inicio: '09:00' }),
     ];
     clasesB = [
-      await crearClaseDePrueba(e.B.id, entrenadorB.id, { dia_semana: 1, hora_inicio: '08:00', aforo: 41 }),
-      await crearClaseDePrueba(e.B.id, entrenadorB.id, { dia_semana: 2, hora_inicio: '09:00', aforo: 42 }),
+      await crearClaseDePrueba(e.B.id, entrenadorB.id, { dia_semana: 1, hora_inicio: '08:00' }),
+      await crearClaseDePrueba(e.B.id, entrenadorB.id, { dia_semana: 2, hora_inicio: '09:00' }),
     ];
     // Una fila de auditoría previa en cada academia: "la auditoría de B no cambia" tiene que poder verse.
     await insertarAuditoria(e.B.id, 'ACCION_PREVIA_B');
@@ -214,7 +215,7 @@ describe('criterio 6: aislamiento de planes y clases en la API', () => {
     it('criterio 6: PATCH /api/clases/{id de una clase de B} responde 404 NO_ENCONTRADO, con el mismo cuerpo que un id que no existe y que uno que no es UUID, y no escribe nada', async () => {
       const antesA = await estadoDeA();
       const antesB = await estadoDeB();
-      const cuerpo = { aforo: 20, activo: false, entrenadorId: e.entrenadorA.id };
+      const cuerpo = { activo: false, entrenadorId: e.entrenadorA.id };
 
       const deB = await pedir(app, 'patch', `/api/clases/${clasesB[0]?.id}`, { cookie: adminA, cuerpo });
       const inexistente = await pedir(app, 'patch', `/api/clases/${uuidInexistente()}`, { cookie: adminA, cuerpo });
@@ -240,7 +241,7 @@ describe('criterio 6: aislamiento de planes y clases en la API', () => {
       });
       const claseDeB = await pedir(app, 'patch', `/api/clases/${clasesB[0]?.id.toUpperCase()}`, {
         cookie: adminA,
-        cuerpo: { aforo: 20 },
+        cuerpo: { activo: false },
       });
       const propio = await pedir(app, 'patch', `/api/planes/${planesA[0]?.id.toUpperCase()}`, {
         cookie: adminA,
@@ -276,13 +277,13 @@ describe('criterio 6: aislamiento de planes y clases en la API', () => {
       });
       const clase = await pedir(app, 'patch', `/api/clases/${clasesB[0]?.id}`, {
         cookie: adminB,
-        cuerpo: { aforo: 22 },
+        cuerpo: { activo: false },
       });
 
       expect(plan.status, JSON.stringify(plan.body)).toBe(200);
       expect(clase.status, JSON.stringify(clase.body)).toBe(200);
       expect((await leerPlan(e.B.id, planesB[0]?.id ?? ''))?.precio).toBe('555.50');
-      expect((await leerClase(e.B.id, clasesB[0]?.id ?? ''))?.aforo).toBe(22);
+      expect((await leerClase(e.B.id, clasesB[0]?.id ?? ''))?.activo).toBe(false);
       expect(await estadoDeA()).toEqual(antesA);
     });
   });
@@ -369,7 +370,7 @@ describe('criterio 6: aislamiento de planes y clases en la API', () => {
 
         const respuesta = await pedir(app, 'patch', `/api/clases/${clasesA[0]?.id}`, {
           cookie: adminA,
-          cuerpo: { aforo: 44, ...extra(e.B.id) },
+          cuerpo: { activo: false, ...extra(e.B.id) },
         });
 
         expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(400);
@@ -389,7 +390,7 @@ describe('criterio 6: aislamiento de planes y clases en la API', () => {
           `/api/clases?academiaId=${e.B.id}`,
           cuerpoClase(e.entrenadorA.id, { diaSemana: 4, horaInicio: '12:00' }),
         ],
-        ['patch', `/api/clases/${clasesA[0]?.id}?academiaId=${e.B.id}`, { aforo: 35 }],
+        ['patch', `/api/clases/${clasesA[0]?.id}?academiaId=${e.B.id}`, { activo: false }],
       ];
 
       for (const [metodo, ruta, cuerpo] of peticiones) {

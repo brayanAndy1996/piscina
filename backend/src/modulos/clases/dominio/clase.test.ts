@@ -4,29 +4,21 @@ import { cambiosPedidosClase, diasDelLoteEnOrden, esReactivacion, ordenDeClases 
 
 const ENTRENADOR = '3f2b8f0e-6a6c-4c1e-9a53-0d1c2b3a4e5f';
 const OTRO = '9a1c7e2d-4b5f-4c3a-8d6e-1f2a3b4c5d6e';
-const GUARDADA = { entrenadorId: ENTRENADOR, aforo: 30, activo: true };
+const GUARDADA = { entrenadorId: ENTRENADOR, activo: true };
 
 describe('cambiosPedidosClase (criterio 21)', () => {
   it('lo que ya vale no es un cambio, aunque el entrenador venga en mayúsculas', () => {
-    expect(cambiosPedidosClase(GUARDADA, { aforo: 30 }).campos).toEqual([]);
     expect(cambiosPedidosClase(GUARDADA, { activo: true }).campos).toEqual([]);
     expect(cambiosPedidosClase(GUARDADA, { entrenadorId: ENTRENADOR.toUpperCase() }).campos).toEqual([]);
   });
 
   it('devuelve solo los campos que cambian, con antes y después, y la clase resultante', () => {
-    const cambios = cambiosPedidosClase(GUARDADA, { entrenadorId: OTRO.toUpperCase(), aforo: 30, activo: false });
+    const cambios = cambiosPedidosClase(GUARDADA, { entrenadorId: OTRO.toUpperCase(), activo: false });
 
     expect(cambios.campos).toEqual(['entrenadorId', 'activo']);
     expect(cambios.antes).toEqual({ entrenadorId: ENTRENADOR, activo: true });
     expect(cambios.despues).toEqual({ entrenadorId: OTRO, activo: false });
-    expect(cambios.resultante).toEqual({ entrenadorId: OTRO, aforo: 30, activo: false });
-  });
-
-  it('un cambio de aforo trae solo el aforo', () => {
-    const cambios = cambiosPedidosClase(GUARDADA, { aforo: 25 });
-
-    expect(cambios.antes).toEqual({ aforo: 30 });
-    expect(cambios.despues).toEqual({ aforo: 25 });
+    expect(cambios.resultante).toEqual({ entrenadorId: OTRO, activo: false });
   });
 });
 

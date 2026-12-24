@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CierreDeReporteDeAsistencia, ClaseParticular, ExcepcionDeReporte } from '@aquagestion/contratos';
-import type { ClaseVigenteDelMes } from '../../clases';
+import type { HoraDeLaSemana } from '../../matriculas';
 import {
   armarExcepciones,
-  armarOcupacionDeAforo,
+  armarOcupacionPorHora,
   cifrasDeClasesParticulares,
   clasesParticularesPorEntrenador,
   filaDeClaseParticular,
@@ -126,76 +126,43 @@ describe('R10: las cifras de las clases particulares (criterio 23)', () => {
   });
 });
 
-describe('R11: las clases con su ocupación (criterios 25 y 26)', () => {
-  const clase = (cambios: Partial<ClaseVigenteDelMes>): ClaseVigenteDelMes => ({
-    id: '00000000-0000-4000-8000-000000000001',
-    nivel: 'BASICO',
+describe('R11: la ocupación por hora (criterios 25 y 26; 038b, criterio 37)', () => {
+  const hora = (cambios: Partial<HoraDeLaSemana>): HoraDeLaSemana => ({
     diaSemana: 1,
     horaInicio: '18:00',
     horaFin: '19:00',
-    aforo: 20,
-    entrenador: { nombres: 'Mario', apellidos: 'Castro' },
+    cupo: 20,
+    pagados: 0,
+    reservados: 0,
+    extras: 0,
+    ocupados: 0,
+    libres: 20,
     ...cambios,
   });
 
-  it('ocupados es la cuenta de la ocupación, los extras lo que sobra de pagados y reservados, libres nunca baja de 0 y el porcentaje usa Decimal', () => {
-    const c1 = clase({ id: 'c1' });
-    const c2 = clase({ id: 'c2', diaSemana: 3, aforo: 20 });
-    const c5 = clase({ id: 'c5', diaSemana: 4, aforo: 20 });
-    const { clases, totales } = armarOcupacionDeAforo(
-      [c5, c2, c1],
-      new Map([
-        ['c1', 6],
-        ['c2', 7],
-        ['c5', 22],
-      ]),
-      new Map([
-        ['c1', { pagados: 4, reservados: 2 }],
-        ['c2', { pagados: 5, reservados: 0 }],
-        ['c5', { pagados: 22, reservados: 0 }],
-      ]),
+  it('el porcentaje usa Decimal, una hora cerrada no lo tiene y los totales miden las abiertas', () => {
+    const { horas, totales } = armarOcupacionPorHora(
+      [
+        hora({ pagados: 4, reservados: 2, ocupados: 6, libres: 14 }),
+        hora({ diaSemana: 4, pagados: 22, ocupados: 22, libres: 0 }),
+        hora({ diaSemana: 6, horaInicio: '10:00', horaFin: '11:00', cupo: null, extras: 6, ocupados: 6, libres: 0 }),
+      ],
+      {},
     );
-    expect(clases.map((fila) => fila.clase.id)).toEqual(['c1', 'c2', 'c5']);
-    expect(clases.map((fila) => [fila.pagados, fila.reservados, fila.extras, fila.ocupados, fila.libres])).toEqual([
-      [4, 2, 0, 6, 14],
-      [5, 0, 2, 7, 13],
-      [22, 0, 0, 22, 0],
-    ]);
-    expect(clases.map((fila) => fila.porcentajeOcupacion)).toEqual(['30.0', '35.0', '110.0']);
-    expect(totales).toEqual({ clases: 3, aforo: 60, ocupados: 35, libres: 27, porcentajeOcupacion: '58.3' });
+    expect(horas.map((fila) => fila.porcentajeOcupacion)).toEqual(['30.0', '110.0', null]);
+    expect(totales).toEqual({ horas: 3, cupo: 40, ocupados: 34, libres: 14, porcentajeOcupacion: '70.0' });
   });
 
-  it('una clase sin personas ni ocupación sale en cero y sin clases los totales quedan en cero', () => {
-    const { clases, totales } = armarOcupacionDeAforo([clase({ id: 'c1' })], new Map(), new Map());
-    expect(clases[0]).toMatchObject({
-      pagados: 0,
-      reservados: 0,
-      extras: 0,
-      ocupados: 0,
-      libres: 20,
-      porcentajeOcupacion: '0.0',
-    });
-    expect(armarOcupacionDeAforo([], new Map(), new Map()).totales).toEqual({
-      clases: 0,
-      aforo: 0,
+  it('los filtros de día y hora se combinan con «y»; sin filas, los totales quedan en cero y sin porcentaje', () => {
+    const filas = [hora({}), hora({ diaSemana: 3 }), hora({ diaSemana: 3, horaInicio: '19:00', horaFin: '20:00' })];
+    expect(armarOcupacionPorHora(filas, { diaSemana: 3, horaInicio: '18:00' }).horas).toHaveLength(1);
+    expect(armarOcupacionPorHora(filas, { horaInicio: '12:00' }).totales).toEqual({
+      horas: 0,
+      cupo: 0,
       ocupados: 0,
       libres: 0,
-      porcentajeOcupacion: '0.0',
+      porcentajeOcupacion: null,
     });
-    expect(totales.porcentajeOcupacion).toBe('0.0');
-  });
-
-  it('con el mismo día y hora, el nivel sigue el orden de la grilla (básico, intermedio, avanzado) y no el alfabético', () => {
-    const { clases } = armarOcupacionDeAforo(
-      [
-        clase({ id: 'a', nivel: 'AVANZADO' }),
-        clase({ id: 'i', nivel: 'INTERMEDIO' }),
-        clase({ id: 'b', nivel: 'BASICO' }),
-      ],
-      new Map(),
-      new Map(),
-    );
-    expect(clases.map((fila) => fila.clase.nivel)).toEqual(['BASICO', 'INTERMEDIO', 'AVANZADO']);
   });
 });
 

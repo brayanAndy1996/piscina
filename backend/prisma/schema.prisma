@@ -101,6 +101,7 @@ model Academia {
   qrYape                  QrYapeAcademia?
   aperturasInscripcion    AperturaInscripcion[]
   cambiosDatosAlumno      CambioDatosAlumno[]
+  cuposPorHora            CupoPorHora[]
 
   @@map("academias")
 }
@@ -136,7 +137,7 @@ model Auditoria {
   motivo       String?
   ip           String?   @db.Inet
 
-  academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  academia Academia            @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   cambios  CambioDatosAlumno[]
 
   @@unique([academiaId, id])
@@ -239,6 +240,8 @@ model Usuario {
   qrsYapeActualizados            QrYapeAcademia[]
   aperturasActualizadas          AperturaInscripcion[]
 
+  cuposPorHora CupoPorHora[]
+
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
   @@index([academiaId, rol, apellidos, nombres])
@@ -285,7 +288,6 @@ model Clase {
   horaInicio     DateTime      @map("hora_inicio") @db.Time(0)
   horaFin        DateTime      @map("hora_fin") @db.Time(0)
   entrenadorId   String        @map("entrenador_id") @db.Uuid
-  aforo          Int           @db.SmallInt
   activo         Boolean       @default(true)
   /// Historia 031a (D-40): el día 1 del primer mes en que se dicta la clase (nula: sin inicio). El CHECK `clases_vigencia_por_mes` va a mano en la migración.
   vigenciaInicio DateTime?     @map("vigencia_inicio") @db.Date
@@ -294,12 +296,12 @@ model Clase {
   creadoEn       DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia        Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entrenador      Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  asistencias     Asistencia[]
-  inasistencias   Inasistencia[]
-  recuperaciones  RecuperacionCierre[]
-  agendadas       RecuperacionAgendada[]
+  academia       Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador     Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  asistencias    Asistencia[]
+  inasistencias  Inasistencia[]
+  recuperaciones RecuperacionCierre[]
+  agendadas      RecuperacionAgendada[]
 
   @@unique([academiaId, id])
   @@index([academiaId, diaSemana, horaInicio])
@@ -473,17 +475,17 @@ model Apoderado {
 
 /// Datos de salud: sensibles (Ley 29733, RN-21). Una ficha por alumno.
 model FichaMedica {
-  alumnoId                   String     @map("alumno_id") @db.Uuid
-  academiaId                 String     @map("academia_id") @db.Uuid
+  alumnoId                   String      @map("alumno_id") @db.Uuid
+  academiaId                 String      @map("academia_id") @db.Uuid
   tipoSangre                 TipoSangre? @map("tipo_sangre")
   enfermedades               String?
   alergias                   String?
   medicamentos               String?
   seguro                     String?
-  contactoEmergenciaNombre   String?    @map("contacto_emergencia_nombre")
-  contactoEmergenciaTelefono String?    @map("contacto_emergencia_telefono")
-  creadoEn                   DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn              DateTime   @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+  contactoEmergenciaNombre   String?     @map("contacto_emergencia_nombre")
+  contactoEmergenciaTelefono String?     @map("contacto_emergencia_telefono")
+  creadoEn                   DateTime    @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn              DateTime    @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
   academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno   Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -678,10 +680,10 @@ model Caja {
   creadoEn          DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn     DateTime   @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia    Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  abiertaPor  Usuario          @relation("CajaAbiertaPor", fields: [academiaId, abiertaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  movimientos MovimientoCaja[] @relation("MovimientoCajaDeCaja")
-  cierres     CierreCaja[]
+  academia         Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  abiertaPor       Usuario          @relation("CajaAbiertaPor", fields: [academiaId, abiertaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  movimientos      MovimientoCaja[] @relation("MovimientoCajaDeCaja")
+  cierres          CierreCaja[]
   /// Los ajustes (historia 030) que corrigen esta caja, ya cerrada.
   ajustesRecibidos MovimientoCaja[] @relation("MovimientoCajaCorregida")
 
@@ -1456,6 +1458,24 @@ model AperturaInscripcion {
   @@unique([academiaId, id])
   @@unique([academiaId, anio, mes])
   @@map("aperturas_inscripcion")
+}
+
+/// Spec 038b (D-43 punto 9): el cupo de la piscina por hora, igual de lunes a sábado, para todos los niveles y planes. Una fila por academia y hora; `cupo` nulo (o sin fila) es una hora cerrada.
+/// La fila es además el bloqueo del cupo. El CHECK del cupo (1 a 500), el de la hora (bloques de 06:00 a 20:00) y las políticas viven en la migración. El rol de la API tiene `SELECT`, `INSERT` y
+/// `UPDATE` solo de `cupo`, `actualizado_por` y `actualizado_en`; nunca `DELETE`.
+model CupoPorHora {
+  academiaId       String   @map("academia_id") @db.Uuid
+  horaInicio       DateTime @map("hora_inicio") @db.Time(0)
+  cupo             Int?     @db.SmallInt
+  actualizadoPorId String   @map("actualizado_por") @db.Uuid
+  creadoEn         DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actualizadoPor Usuario  @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([academiaId, horaInicio])
+  @@map("cupos_por_hora")
 }
 
 /// Historial de la edición de los datos del alumno (042, criterio 2): el valor anterior y el nuevo de cada campo que cambió, unido a su entrada de auditoría.

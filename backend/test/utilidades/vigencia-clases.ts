@@ -1,5 +1,6 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ejecutarComo } from './base-datos';
@@ -128,7 +129,6 @@ export interface OpcionesDeClaseConVigencia extends VigenciaSembrada {
   dia?: number;
   hora?: string;
   nivel?: string;
-  aforo?: number;
   activo?: boolean;
   entrenadorId?: string;
 }
@@ -146,7 +146,6 @@ export async function crearClaseConVigencia(
     nivel: opciones.nivel ?? 'BASICO',
     dia_semana: opciones.dia ?? 4,
     hora_inicio: opciones.hora ?? '08:00',
-    aforo: opciones.aforo ?? 30,
     activo: opciones.activo ?? true,
   });
   await ponerVigencia(academiaId, clase.id, { inicio: opciones.inicio, fin: opciones.fin });

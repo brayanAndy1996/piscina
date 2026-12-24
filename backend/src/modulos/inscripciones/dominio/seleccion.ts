@@ -1,9 +1,8 @@
 import type { NivelNatacion } from '@aquagestion/contratos';
 
 /**
- * Validación de las clases elegidas (spec 005, criterio 15 b; HU-02, RN-07, RN-08, D-15, DR-2 de 004). Funciones puras: reciben lo que la
- * base ya devolvió (las clases bloqueadas) y devuelven los errores. Una clase que no existe, que es de otra academia o que está inactiva
- * da el mismo error, sin distinguirla (los ids de otra academia no vuelven del bloqueo).
+ * Validación del horario elegido (spec 005, criterio 15 b; HU-02, RN-07, RN-08, D-15, DR-2 de 004; 038b, criterios 23 y 25). Funciones puras. El horario es de día y hora: el cupo y las clases no las
+ * deciden. Que no haya dos días iguales y que sean de lunes a sábado en un bloque lo exige el contrato (400).
  */
 
 export interface PlanParaSeleccion {
@@ -13,12 +12,9 @@ export interface PlanParaSeleccion {
   nivelesAplicables: readonly NivelNatacion[];
 }
 
-export interface ClaseParaSeleccion {
-  id: string;
-  nivel: NivelNatacion;
+export interface DiaYHoraElegidos {
   diaSemana: number;
   horaInicio: string;
-  activo: boolean;
 }
 
 export interface ErrorDeSeleccion {
@@ -26,7 +22,7 @@ export interface ErrorDeSeleccion {
   mensaje: string;
 }
 
-export const MENSAJE_CLASE_NO_DISPONIBLE = 'Una de las clases elegidas no está disponible.';
+export const MENSAJE_UNA_SOLA_HORA = 'Elige una sola hora para todos los días.';
 
 /** ¿El plan se ofrece para ese nivel? (El estado del plan —activo y vigente hoy— lo decide `estadoDelPlan`.) */
 export function planAplicaAlNivel(plan: Pick<PlanParaSeleccion, 'nivelesAplicables'>, nivel: NivelNatacion): boolean {
@@ -34,48 +30,34 @@ export function planAplicaAlNivel(plan: Pick<PlanParaSeleccion, 'nivelesAplicabl
 }
 
 /**
- * Los errores de la selección, o una lista vacía si es válida: exactamente `vecesPorSemana` clases, en días distintos (una por día,
- * DR-4 de 005), todas activas, del nivel elegido, en un día de `diasPermitidos` y en una franja de `franjasPermitidas`. `campo` es el
- * campo de la lista de ids en la petición (`inscripcion.claseIds` en el envío y `claseIds` en la cotización); los errores de una
- * clase llevan su posición (`claseIds.2`).
+ * Los errores del horario, o una lista vacía si es válido: exactamente `vecesPorSemana` días, cada uno en `diasPermitidos` y su hora en `franjasPermitidas`. `campo` es el campo de la lista en la
+ * petición (`inscripcion.horario` en el envío y `horario` en las demás); los errores de un elemento llevan su posición (`horario.2`). Con `unaSolaHora` (el formulario público sin sesión de recepción,
+ * criterio 25), además todos los días deben ser a la misma hora.
  */
-export function validarSeleccion(
+export function validarHorario(
   plan: PlanParaSeleccion,
-  nivel: NivelNatacion,
-  clases: readonly ClaseParaSeleccion[],
-  claseIds: readonly string[],
+  horario: readonly DiaYHoraElegidos[],
   campo: string,
+  { unaSolaHora = false }: { unaSolaHora?: boolean } = {},
 ): ErrorDeSeleccion[] {
   const errores: ErrorDeSeleccion[] = [];
-  if (claseIds.length !== plan.vecesPorSemana) {
+  if (horario.length !== plan.vecesPorSemana) {
     errores.push({
       campo,
       mensaje:
-        plan.vecesPorSemana === 1
-          ? 'Elige exactamente 1 clase.'
-          : `Elige exactamente ${plan.vecesPorSemana} clases, una por día.`,
+        plan.vecesPorSemana === 1 ? 'Elige exactamente 1 día.' : `Elige exactamente ${plan.vecesPorSemana} días.`,
     });
   }
-  const porId = new Map(clases.map((clase) => [clase.id.toLowerCase(), clase]));
-  const dias = new Set<number>();
-  let repetido = false;
-  claseIds.forEach((id, posicion) => {
-    const clase = porId.get(id.toLowerCase());
-    const campoDeClase = `${campo}.${posicion}`;
-    if (!clase || !clase.activo) {
-      errores.push({ campo: campoDeClase, mensaje: MENSAJE_CLASE_NO_DISPONIBLE });
-      return;
+  horario.forEach((fila, posicion) => {
+    if (!plan.diasPermitidos.includes(fila.diaSemana)) {
+      errores.push({ campo: `${campo}.${posicion}`, mensaje: 'El plan no permite clases ese día.' });
     }
-    if (clase.nivel !== nivel) errores.push({ campo: campoDeClase, mensaje: 'La clase no es del nivel elegido.' });
-    if (!plan.diasPermitidos.includes(clase.diaSemana)) {
-      errores.push({ campo: campoDeClase, mensaje: 'El plan no permite clases ese día.' });
+    if (!plan.franjasPermitidas.includes(fila.horaInicio)) {
+      errores.push({ campo: `${campo}.${posicion}`, mensaje: 'El plan no permite clases a esa hora.' });
     }
-    if (!plan.franjasPermitidas.includes(clase.horaInicio)) {
-      errores.push({ campo: campoDeClase, mensaje: 'El plan no permite clases a esa hora.' });
-    }
-    if (dias.has(clase.diaSemana)) repetido = true;
-    dias.add(clase.diaSemana);
   });
-  if (repetido) errores.push({ campo, mensaje: 'Elige una sola clase por día.' });
+  if (unaSolaHora && new Set(horario.map((fila) => fila.horaInicio)).size > 1) {
+    errores.push({ campo, mensaje: MENSAJE_UNA_SOLA_HORA });
+  }
   return errores;
 }

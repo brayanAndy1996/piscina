@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { archivoDePrueba, mostrar, peticiones, sesionDe, simularApi, simularUrlLocal } from '../../pruebas-api';
+import { cuposAbiertos, RUTA_CUPOS } from './pruebas-cupos';
 
 // Lote 037b, criterio 6.8 (specs/037-ajustes-inscripcion-y-panel): la sección «QR de Yape» de la configuración. La API se simula; los permisos,
 // la validación y el recodificado los prueban las protegidas del backend.
@@ -25,6 +26,7 @@ function servidor(qrYape: typeof VIGENTE | null, subida = { estado: 200, cuerpo:
       estado: 200,
       cuerpo: { academia: { nombre: 'Los Delfines', nombreCorto: 'delfines', telefono: null } },
     }),
+    [RUTA_CUPOS]: cuposAbiertos,
     'GET /api/configuracion': () => ({ estado: 200, cuerpo: { configuracion: CONFIGURACION } }),
     'GET /api/configuracion/logo': () => ({ estado: 200, cuerpo: { logo: null } }),
     'GET /api/configuracion/qr-yape': () => ({ estado: 200, cuerpo: { qrYape } }),

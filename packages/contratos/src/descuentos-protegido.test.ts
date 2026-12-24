@@ -1,4 +1,5 @@
 // spec: 015-codigos-descuento (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): la cotización lleva `horario` en vez de `claseIds`.
 import { describe, expect, it } from 'vitest';
 import * as contratos from './index';
 
@@ -103,7 +104,7 @@ describe('esquemas de la 015 en contratos (criterios 7 y 32)', () => {
     const base = {
       planId: '3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f',
       nivel: 'BASICO',
-      claseIds: ['9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d'],
+      horario: [{ diaSemana: 1, horaInicio: '18:00' }],
     };
     const esquema = () => exportado<Esquema>('cotizarInscripcionSchema');
 

@@ -1,6 +1,8 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23, 24 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` ordenado (antes `claseIds`) y los cupos del formulario se leen en `horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cuposEnFormulario, horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { crearClaseDePrueba, crearEntrenadorDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { leerUsuarios } from '../../utilidades/usuarios';
@@ -44,7 +46,7 @@ import {
 // Criterio 24 (formato): el código es `AQ-` y 6 caracteres de Crockford en mayúsculas; el token son 32 bytes en base64url (43
 // caracteres); en la base solo se guarda su SHA-256 y el token en claro aparece solo en la respuesta 201 y en el correo.
 // Criterio 26 (crítico, RN-22, RNF-06, Ley 29733): la auditoría SOLICITUD_INSCRIPCION_CREADA (actor PUBLICO, sin id, con IP) lleva solo
-// codigo, planId, claseIds, mes, clasesTotales, montoCalculado, esProporcional, menorDeEdad y reservaVenceEn; nunca datos personales,
+// codigo, planId, horario, mes, clasesTotales, montoCalculado, esProporcional, menorDeEdad y reservaVenceEn; nunca datos personales,
 // médicos, del apoderado, token ni foto; los rechazos no se auditan.
 
 describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24 y 26)', () => {
@@ -121,7 +123,6 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
           nivel: 'INTERMEDIO',
           dia_semana: dia,
           hora_inicio: '18:00',
-          aforo: 20,
         });
       const cuerpo = await cuerpoInscripcion(e, {
         clases: [e.intermedioLunes, await intermedio(3), await intermedio(5)],
@@ -246,8 +247,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       }
       expect(await ocupacionDeClase(e.A.id, e.lunes17.id, mes, AHORA_005)).toBe(0);
       const lectura = await ctx.http.get(rutaPublica('academia-a', '/inscripcion'));
-      const cupos = (id: string) =>
-        (lectura.body?.['clases'] as Objeto[]).find((c) => c['id'] === id)?.['cuposRestantes'];
+      const cupos = (id: string) => cuposEnFormulario(lectura, id);
       expect(cupos(e.lunes.id)).toBe(19);
       expect(cupos(e.lunes17.id)).toBe(20);
     });
@@ -387,16 +387,16 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       expect(respuesta.status).toBe(201);
     });
 
-    it('criterio 26: datosDespues lleva exactamente codigo, planId, claseIds, mes, clasesTotales, montoCalculado, esProporcional, menorDeEdad y reservaVenceEn', async () => {
+    it('criterio 26: datosDespues lleva exactamente codigo, planId, horario, mes, clasesTotales, montoCalculado, esProporcional, menorDeEdad y reservaVenceEn', async () => {
       const respuesta = await enviar(await cuerpoInscripcion(e));
 
       const [fila] = await leerAuditoriaDeAcademia(e.A.id, ACCION_SOLICITUD_CREADA);
       const datos = fila?.datos_despues as Objeto;
       expect(Object.keys(datos).sort()).toEqual([
-        'claseIds',
         'clasesTotales',
         'codigo',
         'esProporcional',
+        'horario',
         'menorDeEdad',
         'mes',
         'montoCalculado',
@@ -412,7 +412,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
         esProporcional: true,
         menorDeEdad: false,
       });
-      expect([...(datos['claseIds'] as string[])].sort()).toEqual([e.lunes.id, e.miercoles.id, e.viernes.id].sort());
+      expect(datos['horario']).toEqual(horarioDeClases([e.lunes.id, e.miercoles.id, e.viernes.id]));
       expect(new Date(datos['reservaVenceEn'] as string).toISOString()).toBe(vence(AHORA_005).toISOString());
     });
 

@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 22, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo y la prioridad son por día y hora (`horas` en la oferta, `detalles.horas`, `conPrioridad` como día y hora) y el cupo bajado es el de la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diaYHoraDeClase, horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { sembrarCobrable } from '../../utilidades/escenario-pagos';
@@ -9,7 +11,7 @@ import {
   crearAlumnoVencido,
   detallesDe,
   DICIEMBRE,
-  fijarAforo,
+  fijarCupoDeClase,
   INSTANTES,
   instantaneaDeRenovacion,
   MES_DICIEMBRE,
@@ -78,7 +80,7 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
       const sinPrioridad = await pedir('EFECTIVO', cookies.secretaria, extra.alumnoId);
 
       expect(resumen(sinPrioridad.respuesta), sinPrioridad.respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(sinPrioridad.respuesta)['claseIds']).toEqual([clase.id]);
+      expect(detallesDe(sinPrioridad.respuesta)['horas']).toEqual(horarioDeClases([clase.id]));
       expect(await instantaneaDeRenovacion(ctx, esc)).toBe(antes);
 
       for (const [indice, alumnoId] of titulares.entries()) {
@@ -87,7 +89,7 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
         expect(renovacionDe(respuesta, 201).renovacion).toMatchObject({
           mes: MES_DICIEMBRE,
           estado: 'VIGENTE',
-          conPrioridad: [clase.id],
+          conPrioridad: horarioDeClases([clase.id]),
         });
       }
 
@@ -152,7 +154,7 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
         total: '90.00',
       });
       expect(resumen(sinLunes.respuesta), sinLunes.respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(sinLunes.respuesta)['claseIds']).toEqual([lunes.id]);
+      expect(detallesDe(sinLunes.respuesta)['horas']).toEqual(horarioDeClases([lunes.id]));
 
       // El titular conserva el lunes (la que ya tenía) pero no el viernes (20 titulares ajenos): SIN_CUPO solo en el viernes.
       const conViernes = await registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, titular ?? '', {
@@ -160,14 +162,14 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
         total: '90.00',
       });
       expect(resumen(conViernes.respuesta), conViernes.respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(conViernes.respuesta)['claseIds']).toEqual([viernes.id]);
+      expect(detallesDe(conViernes.respuesta)['horas']).toEqual(horarioDeClases([viernes.id]));
 
       // Renueva con el miércoles (suya) y el lunes de las 17:00 (libre): usa su prioridad solo en el miércoles y deja libre su lugar del lunes de las 18:00.
       const renueva = await registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, titular ?? '', {
         seleccion: sel([miercoles.id, lunes17.id]),
         total: '90.00',
       });
-      expect(renovacionDe(renueva.respuesta, 201).renovacion.conPrioridad).toEqual([miercoles.id]);
+      expect(renovacionDe(renueva.respuesta, 201).renovacion.conPrioridad).toEqual(horarioDeClases([miercoles.id]));
 
       // Ahora quedan 19 reservas en el lunes de las 18:00 y ninguna ocupación de diciembre: el alumno nuevo toma el cupo que dejó el titular.
       const nuevoConLunes = await registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, nuevo.alumnoId, {
@@ -184,7 +186,7 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
         total: '90.00',
       });
       expect(resumen(lleno.respuesta), lleno.respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(lleno.respuesta)['claseIds']).toEqual([lunes.id]);
+      expect(detallesDe(lleno.respuesta)['horas']).toEqual(horarioDeClases([lunes.id]));
     });
   });
 
@@ -212,7 +214,7 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
       expect(renovacionDe(sinPrioridad.respuesta, 201).renovacion.conPrioridad).toEqual([]);
       // El de la verificación no es titular: 20 − 1 (diciembre) − 19 (reservas) = 0.
       expect(resumen(titular.respuesta), titular.respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(titular.respuesta)['claseIds']).toEqual([clase.id]);
+      expect(detallesDe(titular.respuesta)['horas']).toEqual(horarioDeClases([clase.id]));
       expect(await ocupacion(DICIEMBRE)).toBe(1);
       expect(await ocupacion(NOVIEMBRE)).toBe(20);
     });
@@ -303,16 +305,16 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
   });
 
   describe('el aforo reducido por debajo de los inscritos (DR-5 de 004)', () => {
-    /** Aforo 30 con 30 titulares en noviembre y 20 ya renovados en diciembre; después el administrador baja el aforo a 20 (el mínimo). */
+    /** Aforo 30 con 30 titulares en noviembre y 20 ya renovados en diciembre; después el administrador baja el cupo a 20 (el mínimo). */
     async function conElAforoBajado() {
-      await fijarAforo(esc.e.A.id, clase.id, 30);
+      await fijarCupoDeClase(esc.e.A.id, clase.id, 30);
       const titulares = await sembrarTitulares(esc.e.A.id, plan.id, 30, { claseIds: [clase.id] });
       await sembrarMatriculaDelMes(esc.e.A.id, plan.id, titulares.slice(0, 20), [clase.id], DICIEMBRE);
-      await fijarAforo(esc.e.A.id, clase.id, 20);
+      await fijarCupoDeClase(esc.e.A.id, clase.id, 20);
       return titulares;
     }
 
-    it('criterio 9: con 30 titulares, veinte ya renovados y el aforo bajado de 30 a 20 (diciembre ya está en el nuevo aforo), un titular que falta recibe SIN_CUPO y también un alumno sin prioridad; la ocupación de diciembre no pasa de 20', async () => {
+    it('criterio 9: con 30 titulares, veinte ya renovados y el cupo bajado de 30 a 20 (diciembre ya está en el nuevo aforo), un titular que falta recibe SIN_CUPO y también un alumno sin prioridad; la ocupación de diciembre no pasa de 20', async () => {
       const titulares = await conElAforoBajado();
       const extra = await crearAlumnoVencido(ctx, esc);
       const cookies = en(ctx, esc, INSTANTES.viernes27);
@@ -333,7 +335,7 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
       const cookies = en(ctx, esc, INSTANTES.viernes27);
       const sinLugar = await pedir('YAPE', cookies.secretaria, titulares[20] ?? '');
       expect(sinLugar.respuesta.status).toBe(409);
-      await fijarAforo(esc.e.A.id, clase.id, 30);
+      await fijarCupoDeClase(esc.e.A.id, clase.id, 30);
 
       const { respuesta } = await pedir('YAPE', cookies.secretaria, titulares[20] ?? '');
 
@@ -352,10 +354,16 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
       const delTitular = await pedirOferta(ctx, cookies.secretaria, titulares[0] ?? '', MES_DICIEMBRE);
 
       for (const respuesta of [delExtra, delTitular]) expect(respuesta.status, respuesta.texto).toBe(200);
+      const { diaSemana, horaInicio } = diaYHoraDeClase(clase.id);
       const claseDe = (cuerpo: { body: Record<string, unknown> | null }) =>
-        (cuerpo.body?.['clases'] as { id: string; cuposRestantes: number; conPrioridad: boolean }[]).find(
-          (c) => c.id === clase.id,
-        );
+        (
+          cuerpo.body?.['horas'] as {
+            diaSemana: number;
+            horaInicio: string;
+            cuposRestantes: number;
+            conPrioridad: boolean;
+          }[]
+        ).find((h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio);
       expect(claseDe(delExtra)).toMatchObject({ cuposRestantes: 0, conPrioridad: false });
       expect(claseDe(delTitular)).toMatchObject({ cuposRestantes: 20, conPrioridad: true });
     });

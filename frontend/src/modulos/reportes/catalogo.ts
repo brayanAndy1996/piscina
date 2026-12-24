@@ -105,7 +105,8 @@ export const CATALOGO: Readonly<Record<ReporteDeLaPantalla, DefinicionDeReporte>
   ASISTENCIA_GENERAL: {
     nombre: 'ASISTENCIA_GENERAL',
     titulo: 'Asistencia general',
-    descripcion: 'Cuántos alumnos asistieron a cada clase, cuántos faltaron y qué tan llena estuvo frente al aforo.',
+    descripcion:
+      'Cuántos alumnos asistieron a cada clase, cuántos faltaron y qué tan llena estuvo cada hora frente a su cupo.',
     ruta: 'asistencia-general',
     unSoloDia: false,
     grupo: 'ASISTENCIA',
@@ -140,8 +141,8 @@ export const CATALOGO: Readonly<Record<ReporteDeLaPantalla, DefinicionDeReporte>
   },
   OCUPACION_AFORO: {
     nombre: 'OCUPACION_AFORO',
-    titulo: 'Ocupación de aforo',
-    descripcion: 'Cuántos lugares están ocupados y cuántos libres en cada clase del mes de hoy frente a su aforo.',
+    titulo: 'Ocupación por hora',
+    descripcion: 'Cuántos lugares están ocupados y cuántos libres en cada día y hora del mes de hoy frente a su cupo.',
     ruta: 'ocupacion-aforo',
     unSoloDia: false,
     sinPeriodo: true,

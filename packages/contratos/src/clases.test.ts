@@ -10,7 +10,7 @@ import {
 } from './clases';
 
 const ENTRENADOR = '3f2b8f0e-6a6c-4c1e-9a53-0d1c2b3a4e5f';
-const CLASE = { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 30 };
+const CLASE = { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId: ENTRENADOR };
 
 describe('crearClaseSchema (spec 004, criterios 16, 17 y 18)', () => {
   it('acepta una clase válida, también la del último bloque', () => {
@@ -41,11 +41,10 @@ describe('crearClaseSchema (spec 004, criterios 16, 17 y 18)', () => {
 });
 
 describe('actualizarClaseSchema (spec 004, criterio 21)', () => {
-  it('acepta entrenadorId, aforo y activo, juntos o por separado', () => {
-    expect(actualizarClaseSchema.safeParse({ aforo: 20 }).success).toBe(true);
+  it('acepta entrenadorId y activo, juntos o por separado', () => {
     expect(actualizarClaseSchema.safeParse({ activo: false }).success).toBe(true);
     expect(actualizarClaseSchema.safeParse({ entrenadorId: ENTRENADOR }).success).toBe(true);
-    expect(actualizarClaseSchema.safeParse({ entrenadorId: ENTRENADOR, aforo: 50, activo: true }).success).toBe(true);
+    expect(actualizarClaseSchema.safeParse({ entrenadorId: ENTRENADOR, activo: true }).success).toBe(true);
   });
 
   it('rechaza {}, el nivel, el día, la hora y cualquier otro campo', () => {
@@ -54,8 +53,9 @@ describe('actualizarClaseSchema (spec 004, criterio 21)', () => {
       { nivel: 'AVANZADO' },
       { diaSemana: 2 },
       { horaInicio: '09:00' },
-      { aforo: 30, horaFin: '10:00' },
-      { aforo: 30, academiaId: ENTRENADOR },
+      { activo: true, horaFin: '10:00' },
+      { activo: true, academiaId: ENTRENADOR },
+      { aforo: 30 },
       { entrenadorId: 'x' },
       { activo: 1 },
     ]) {
@@ -72,7 +72,6 @@ describe('claseSchema', () => {
       diaSemana: 3,
       horaInicio: '19:00',
       horaFin: '20:00',
-      aforo: 25,
       activo: true,
       vigenciaInicio: null,
       vigenciaFin: null,
@@ -84,7 +83,7 @@ describe('claseSchema', () => {
 });
 
 describe('crearClasesLoteSchema (spec 024, criterios 2, 3 y 4)', () => {
-  const LOTE = { nivel: 'BASICO', diasSemana: [1, 3, 5], horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 30 };
+  const LOTE = { nivel: 'BASICO', diasSemana: [1, 3, 5], horaInicio: '08:00', entrenadorId: ENTRENADOR };
   const camposConError = (cuerpo: unknown): string[] => {
     const resultado = crearClasesLoteSchema.safeParse(cuerpo);
     return resultado.success ? [] : resultado.error.issues.map((problema) => problema.path.map(String).join('.'));
@@ -95,7 +94,7 @@ describe('crearClasesLoteSchema (spec 024, criterios 2, 3 y 4)', () => {
     expect(crearClasesLoteSchema.safeParse({ ...LOTE, diasSemana: [4] }).success).toBe(true);
     expect(crearClasesLoteSchema.safeParse({ ...LOTE, diasSemana: [1, 2, 3, 4, 5, 6] }).success).toBe(true);
     expect(crearClasesLoteSchema.safeParse({ ...LOTE, diasSemana: [6, 1, 4] }).success).toBe(true);
-    expect(crearClasesLoteSchema.safeParse({ ...LOTE, horaInicio: '19:00', aforo: 50 }).success).toBe(true);
+    expect(crearClasesLoteSchema.safeParse({ ...LOTE, horaInicio: '19:00' }).success).toBe(true);
   });
 
   it.each([
@@ -144,9 +143,6 @@ describe('crearClasesLoteSchema (spec 024, criterios 2, 3 y 4)', () => {
     ['horaInicio 08:00:00', { horaInicio: '08:00:00' }, 'horaInicio'],
     ['nivel desconocido', { nivel: 'EXPERTO' }, 'nivel'],
     ['entrenadorId que no es UUID', { entrenadorId: 'no-es-un-uuid' }, 'entrenadorId'],
-    ['aforo 19', { aforo: 19 }, 'aforo'],
-    ['aforo 51', { aforo: 51 }, 'aforo'],
-    ['aforo "30"', { aforo: '30' }, 'aforo'],
   ])('rechaza %s, con el error en su campo', (_nombre, cambio, campo) => {
     expect(camposConError({ ...LOTE, ...cambio })).toEqual([campo]);
   });
@@ -168,7 +164,6 @@ describe('respuestaClasesLoteSchema y detallesChoqueDeLoteSchema (spec 024)', ()
     diaSemana,
     horaInicio: '19:00',
     horaFin: '20:00',
-    aforo: 30,
     activo: true,
     vigenciaInicio: null,
     vigenciaFin: null,

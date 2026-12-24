@@ -75,6 +75,8 @@ const FRANJAS_DE_EJEMPLO = [
   '19:00',
 ];
 const NIVELES_DE_EJEMPLO = ['BASICO', 'INTERMEDIO', 'AVANZADO'];
+/** El cupo de ejemplo de cada hora de `delfines` (spec 038b, criterio 43): todas las horas de sus planes quedan abiertas. `tiburones` queda con sus horas cerradas. */
+const CUPO_DE_EJEMPLO = 30;
 
 /**
  * Clases de ejemplo de `delfines` (spec 004, criterio 30; spec 005, criterio 47 a): los tres niveles y, el lunes a las 18:00, dos clases en
@@ -83,14 +85,14 @@ const NIVELES_DE_EJEMPLO = ['BASICO', 'INTERMEDIO', 'AVANZADO'];
  * jueves), Básico los dos, y se puede completar una inscripción con cada plan de ejemplo.
  */
 const CLASES_DE_EJEMPLO = [
-  { nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', aforo: 30, dniEntrenador: '10000003' },
-  { nivel: 'INTERMEDIO', diaSemana: 1, horaInicio: '18:00', aforo: 25, dniEntrenador: '10000005' },
-  { nivel: 'INTERMEDIO', diaSemana: 1, horaInicio: '19:00', aforo: 25, dniEntrenador: '10000003' },
-  { nivel: 'AVANZADO', diaSemana: 3, horaInicio: '18:00', aforo: 20, dniEntrenador: '10000003' },
-  { nivel: 'BASICO', diaSemana: 5, horaInicio: '18:00', aforo: 30, dniEntrenador: '10000003' },
-  { nivel: 'BASICO', diaSemana: 2, horaInicio: '18:00', aforo: 30, dniEntrenador: '10000005' },
-  { nivel: 'BASICO', diaSemana: 3, horaInicio: '18:00', aforo: 30, dniEntrenador: '10000005' },
-  { nivel: 'BASICO', diaSemana: 4, horaInicio: '18:00', aforo: 30, dniEntrenador: '10000005' },
+  { nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', dniEntrenador: '10000003' },
+  { nivel: 'INTERMEDIO', diaSemana: 1, horaInicio: '18:00', dniEntrenador: '10000005' },
+  { nivel: 'INTERMEDIO', diaSemana: 1, horaInicio: '19:00', dniEntrenador: '10000003' },
+  { nivel: 'AVANZADO', diaSemana: 3, horaInicio: '18:00', dniEntrenador: '10000003' },
+  { nivel: 'BASICO', diaSemana: 5, horaInicio: '18:00', dniEntrenador: '10000003' },
+  { nivel: 'BASICO', diaSemana: 2, horaInicio: '18:00', dniEntrenador: '10000005' },
+  { nivel: 'BASICO', diaSemana: 3, horaInicio: '18:00', dniEntrenador: '10000005' },
+  { nivel: 'BASICO', diaSemana: 4, horaInicio: '18:00', dniEntrenador: '10000005' },
 ] as const;
 
 /**
@@ -240,8 +242,19 @@ const RECUPERACIONES_DE_EJEMPLO = [
   },
 ] as const;
 
-/** La hora sin clase de ejemplo (038a, P4): el horario de la matrícula de origen de la clase recuperable queda «sin entrenador asignado». */
+/** La hora sin clase de ejemplo (038a, P4): a las 08:00 no hay clases, así que quien tiene ese horario queda «sin entrenador asignado». */
 const HORA_SIN_ENTRENADOR_DE_EJEMPLO = '08:00';
+
+/**
+ * Alumna vigente de ejemplo de `delfines` (spec 038b, criterio 43), inventada: con la mensualidad del mes en curso del plan de 3 veces por semana a una hora sin clase, para ver «Sin entrenador asignado»
+ * en un alumno vigente. Se crea solo si no existía (se reconoce por su DNI), sin pago ni auditoría.
+ */
+const ALUMNA_SIN_ENTRENADOR_DE_EJEMPLO = {
+  dni: '20000005',
+  nombres: 'Camila',
+  apellidos: 'Huaman Torres',
+  fechaNacimiento: '1998-07-21',
+} as const;
 
 /**
  * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna con la mensualidad vencida (`ALUMNO_VENCIDO`, el caso de DR-8: sin matrícula del mes en curso) con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
@@ -604,10 +617,10 @@ async function sembrar(): Promise<number> {
         delfinesId,
         (tx) =>
           tx.$queryRaw<{ id: string }[]>`
-          INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en,
+          INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, activo, creado_en,
                               actualizado_en)
           SELECT gen_random_uuid(), ${delfinesId}::uuid, ${clase.nivel}::nivel_natacion, ${clase.diaSemana}::smallint,
-                 ${clase.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, ${clase.aforo}::smallint, true,
+                 ${clase.horaInicio}::time(0), ${horaFin}::time(0), ${entrenadorId}::uuid, true,
                  ${ahora}::timestamptz, ${ahora}::timestamptz
            WHERE NOT EXISTS (SELECT 1 FROM clases
                               WHERE academia_id = ${delfinesId}::uuid AND nivel = ${clase.nivel}::nivel_natacion
@@ -621,6 +634,23 @@ async function sembrar(): Promise<number> {
       clasesCreadas > 0
         ? `Clases de ejemplo agregadas a delfines: ${clasesCreadas}`
         : 'Las clases de ejemplo de delfines ya existían',
+    );
+    // Los cupos por hora de ejemplo (spec 038b, criterio 43): se escriben solo las horas sin fila, así repetir la semilla no pisa lo que el administrador haya cambiado o cerrado; sin auditoría.
+    const cuposCreados = await enAcademia(
+      cliente,
+      delfinesId,
+      (tx) => tx.$queryRaw<{ hora: string }[]>`
+        INSERT INTO cupos_por_hora (academia_id, hora_inicio, cupo, actualizado_por, creado_en, actualizado_en)
+        SELECT u.academia_id, f.hora, ${CUPO_DE_EJEMPLO}::smallint, u.id, ${ahora}::timestamptz, ${ahora}::timestamptz
+          FROM usuarios u CROSS JOIN unnest(${FRANJAS_DE_EJEMPLO}::time(0)[]) AS f(hora)
+         WHERE u.academia_id = ${delfinesId}::uuid AND u.dni = ${ADMIN_DE_LOS_CODIGOS} AND u.rol = 'ADMIN'::rol_usuario
+        ON CONFLICT (academia_id, hora_inicio) DO NOTHING
+        RETURNING hora_inicio::text AS hora`,
+    );
+    console.log(
+      cuposCreados.length > 0
+        ? `Cupos por hora de ejemplo agregados a delfines: ${cuposCreados.length}`
+        : 'Los cupos por hora de ejemplo de delfines ya existían',
     );
     // Los clientes de ejemplo van en la transacción de su academia (RLS forzada), uno por transacción: solo se agregan si faltan.
     const hoy = hoyEnLima(ahora);
@@ -733,6 +763,44 @@ async function sembrar(): Promise<number> {
         : clientesCreados > 0
           ? `Clientes de ejemplo con solicitud agregados a delfines: ${clientesCreados}`
           : 'Los clientes de ejemplo de delfines ya existían',
+    );
+    // La alumna vigente sin entrenador de ejemplo (spec 038b, criterio 43): ficha y matrícula del mes en curso con su horario, solo si la alumna no existía.
+    const alumnaCreada = plan
+      ? await enAcademia(cliente, delfinesId, async (tx) => {
+          const ejemplo = ALUMNA_SIN_ENTRENADOR_DE_EJEMPLO;
+          const alumnos = await tx.$queryRaw<{ id: string }[]>`
+            INSERT INTO alumnos (id, academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado, creado_en, actualizado_en)
+            VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${ejemplo.dni}, ${ejemplo.nombres}, ${ejemplo.apellidos}, ${ejemplo.fechaNacimiento}::date, '987000111',
+                    'BASICO'::nivel_natacion, 'ALUMNO_ACTIVO'::estado_alumno, ${ahora}::timestamptz, ${ahora}::timestamptz)
+            ON CONFLICT (academia_id, dni) DO NOTHING
+            RETURNING id::text AS id`;
+          const alumna = alumnos[0];
+          if (!alumna) return false;
+          await tx.$executeRaw`
+            INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, contacto_emergencia_nombre, contacto_emergencia_telefono, creado_en, actualizado_en)
+            VALUES (${alumna.id}::uuid, ${delfinesId}::uuid, 'O_POSITIVO'::tipo_sangre, 'Contacto de ejemplo', '987000222', ${ahora}::timestamptz, ${ahora}::timestamptz)`;
+          const matriculas = await tx.$queryRaw<{ id: string }[]>`
+            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, es_proporcional,
+                                    precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
+            VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, NULL, ${anio}::smallint, ${mes}::smallint, ${inicioDelMes}::date,
+                    ${finDelMes}::date, ${plan.clases_por_mes}::smallint, 0, false, ${plan.precio}::numeric(10,2), ${plan.clases_por_mes}::smallint,
+                    ${plan.precio}::numeric(10,2), 'VIGENTE'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
+            RETURNING id::text AS id`;
+          const matricula = matriculas[0];
+          if (!matricula) throw new Error('No se pudo crear la matrícula de la alumna de ejemplo sin entrenador.');
+          await tx.$executeRaw`
+            INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+            SELECT ${delfinesId}::uuid, ${matricula.id}::uuid, dia, ${HORA_SIN_ENTRENADOR_DE_EJEMPLO}::time(0), 'BASICO'::nivel_natacion
+              FROM unnest(${CLASES_DE_LOS_CLIENTES.map((clase) => clase.dia)}::smallint[]) AS dia`;
+          return true;
+        })
+      : false;
+    console.log(
+      !plan
+        ? 'No se agregó la alumna de ejemplo sin entrenador a delfines: falta el plan de ejemplo'
+        : alumnaCreada
+          ? 'Alumna de ejemplo sin entrenador asignado agregada a delfines'
+          : 'La alumna de ejemplo sin entrenador asignado de delfines ya existía',
     );
     // Los datos de pago de ejemplo (007b, criterio 57): solo si la academia no tiene ninguno.
     const datosDePago = await enAcademia(
@@ -1198,9 +1266,10 @@ async function sembrar(): Promise<number> {
                      SELECT 1 FROM cierres z
                       WHERE z.academia_id = c.academia_id AND z.fecha = d.fecha::date AND z.estado = 'VIGENTE'::estado_cierre
                         AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin)))
-               AND c.aforo > (SELECT count(*) FROM horarios_con_clase mc
-                                JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
-                               WHERE mc.academia_id = c.academia_id AND mc.clase_id = c.id
+               AND (SELECT p.cupo FROM cupos_por_hora p WHERE p.academia_id = c.academia_id AND p.hora_inicio = c.hora_inicio)
+                   > (SELECT count(*) FROM matricula_horarios mh
+                                JOIN matriculas m ON m.academia_id = mh.academia_id AND m.id = mh.matricula_id
+                               WHERE mh.academia_id = c.academia_id AND mh.dia_semana = c.dia_semana AND mh.hora_inicio = c.hora_inicio
                                  AND m.anio = EXTRACT(YEAR FROM d.fecha)::int AND m.mes = EXTRACT(MONTH FROM d.fecha)::int
                                  AND (m.estado = 'VIGENTE'::estado_matricula
                                       OR (m.estado = 'RESERVADA'::estado_matricula AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz))))

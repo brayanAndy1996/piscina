@@ -1,5 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cuerpo manda `horario` (antes `claseIds`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { contarAuditoria, dniInventado } from '../../utilidades/usuarios';
 import {
   actualizarFilas,
@@ -153,7 +155,7 @@ describe('envío: límite de reservas sin pagar por conexión (criterio 25)', ()
   it('criterio 25: el límite se aplica antes de elegir clases: con 5 activas, un envío con una selección inválida responde el límite, no SELECCION_NO_VALIDA (orden de los 409)', async () => {
     await crearReservas(5);
 
-    const respuesta = await enviar('academia-a', { inscripcion: { claseIds: [e.lunes.id] } });
+    const respuesta = await enviar('academia-a', { inscripcion: { horario: horarioDeClases([e.lunes.id]) } });
 
     expect([respuesta.status, codigoDe(respuesta)]).toEqual([409, 'LIMITE_DE_RESERVAS_PENDIENTES']);
   });

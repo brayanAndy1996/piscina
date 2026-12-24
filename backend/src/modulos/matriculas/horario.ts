@@ -44,76 +44,69 @@ export async function leerHorarioDeLaMatricula(
   }));
 }
 
+/** Un día y una hora de un horario: lo que ocupa cupo. */
+export interface DiaYHoraDelHorario {
+  readonly diaSemana: number;
+  readonly horaInicio: string;
+}
+
 /**
- * Las clases que las filas de estas matrículas ocupan a efectos del cupo y de sus bloqueos (cobro, comprobante, aprobación y cancelación), por id y sin repetir: la clase unida de cada fila o, si
- * la fila se quedó sin ella (la clase se desactivó o dejó de dictarse en el mes), la última clase de ese nivel, día y hora. Así un nuevo pago tras un rechazo sigue respondiendo `SIN_CUPO` con
- * esa clase (031a, criterios 8 y 8 b) hasta que la 038b mueva el cupo a la hora. Una fila sin ninguna clase de su bloque no cuenta.
+ * Los días y horas de estas matrículas (spec 038b, criterio 20), sin repetir y por día y hora: lo que ocupa cupo, con clase o sin ella. Lo usan el cobro, el comprobante, la aprobación, el rechazo y la
+ * cancelación (sus horas se bloquean con `bloquearHorasParaCupo`) y la comparación de idempotencia.
  */
-export async function leerClaseIdsParaElCupo(
+export async function leerDiasYHorasDeMatriculas(
   tx: TransaccionAcademia,
   matriculaIds: readonly string[],
-): Promise<string[]> {
+): Promise<DiaYHoraDelHorario[]> {
   if (matriculaIds.length === 0) return [];
-  const filas = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
-    SELECT DISTINCT coalesce(h.clase_id, ultima.id)::text AS clase_id
-      FROM horarios_con_clase h
-      LEFT JOIN LATERAL (
-             SELECT c.id
-               FROM clases c
-              WHERE h.clase_id IS NULL AND c.academia_id = h.academia_id AND c.nivel = h.nivel
-                AND c.dia_semana = h.dia_semana AND c.hora_inicio = h.hora_inicio
-              ORDER BY c.activo DESC, c.actualizado_en DESC, c.id
-              LIMIT 1) AS ultima ON true
+  const filas = await tx.cliente.$queryRaw<{ dia: number; hora: string }[]>`
+    SELECT DISTINCT h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora
+      FROM matricula_horarios h
      WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ANY(${[...matriculaIds]}::uuid[])
-       AND coalesce(h.clase_id, ultima.id) IS NOT NULL
-     ORDER BY 1`;
-  return filas.map((fila) => fila.clase_id);
+     ORDER BY 1, 2`;
+  return filas.map((fila) => ({ diaSemana: fila.dia, horaInicio: fila.hora }));
 }
 
-/**
- * Las filas de horario de una matrícula recién creada (inscripción y renovación, criterio 5): el día, la hora y el nivel de cada clase elegida, con `agregada_en` nula. Las clases ya están
- * validadas (una por día, del nivel elegido) y bloqueadas.
- */
-export async function insertarHorarioDeClases(
+/** El horario de una matrícula recién creada (inscripción y renovación): un día, una hora y el `nivel` por fila, con `agregada_en` nula. */
+export async function insertarHorario(
   tx: TransaccionAcademia,
   matriculaId: string,
-  claseIds: readonly string[],
+  horario: readonly DiaYHoraDelHorario[],
+  nivel: NivelNatacion,
 ): Promise<void> {
+  const dias = horario.map((fila) => fila.diaSemana);
+  const horas = horario.map((fila) => fila.horaInicio);
   const filas = await tx.cliente.$executeRaw`
     INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
-    SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, c.dia_semana, c.hora_inicio, c.nivel
-      FROM clases c
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND c.id = ANY(${[...claseIds]}::uuid[])`;
-  if (filas !== claseIds.length) throw new Error('No se escribió una fila de horario por cada clase elegida.');
+    SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, f.dia, f.hora, ${nivel}::nivel_natacion
+      FROM unnest(${dias}::smallint[], ${horas}::time(0)[]) AS f(dia, hora)`;
+  if (filas !== horario.length) throw new Error('No se escribió una fila de horario por cada día elegido.');
 }
 
 /**
- * Deja el horario de la matrícula con los días y horas de estas clases (cambio de horario y de nivel con horario, criterios 5 y 13): las filas cuyo día y hora no siguen se borran; las que se
- * conservan solo cambian `nivel` (nunca `agregada_en`, así no pierden ninguna clase del mes) y, si de verdad cambia, `nivel_desde` queda en «ahora» (criterio 13 b); las nuevas entran con `agregada_en` = «ahora».
+ * Deja el horario de la matrícula con estos días y horas y el `nivel` dado (cambio de horario y de nivel con horario, criterios 13 y 28): las filas cuyo día y hora no siguen se borran; las que se conservan
+ * solo cambian `nivel` (nunca `agregada_en`, así no pierden ninguna clase del mes) y, si de verdad cambia, `nivel_desde` queda en «ahora» (criterio 13 b); las nuevas entran con `agregada_en` = «ahora».
  */
-export async function reemplazarHorarioPorClases(
+export async function reemplazarHorario(
   tx: TransaccionAcademia,
   matriculaId: string,
-  claseIds: readonly string[],
+  horario: readonly DiaYHoraDelHorario[],
+  nivel: NivelNatacion,
   ahora: Date,
 ): Promise<void> {
-  const ids = [...claseIds];
+  const dias = horario.map((fila) => fila.diaSemana);
+  const horas = horario.map((fila) => fila.horaInicio);
   await tx.cliente.$executeRaw`
     DELETE FROM matricula_horarios h
      WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ${matriculaId}::uuid
-       AND NOT EXISTS (SELECT 1 FROM clases c
-                        WHERE c.academia_id = h.academia_id AND c.id = ANY(${ids}::uuid[])
-                          AND c.dia_semana = h.dia_semana AND c.hora_inicio = h.hora_inicio)`;
+       AND NOT EXISTS (SELECT 1 FROM unnest(${dias}::smallint[], ${horas}::time(0)[]) AS f(dia, hora)
+                        WHERE f.dia = h.dia_semana AND f.hora = h.hora_inicio)`;
   await tx.cliente.$executeRaw`
-    UPDATE matricula_horarios h SET nivel = c.nivel, nivel_desde = ${ahora}::timestamptz
-      FROM clases c
-     WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ${matriculaId}::uuid
-       AND c.academia_id = h.academia_id AND c.id = ANY(${ids}::uuid[])
-       AND c.dia_semana = h.dia_semana AND c.hora_inicio = h.hora_inicio AND c.nivel <> h.nivel`;
+    UPDATE matricula_horarios h SET nivel = ${nivel}::nivel_natacion, nivel_desde = ${ahora}::timestamptz
+     WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ${matriculaId}::uuid AND h.nivel <> ${nivel}::nivel_natacion`;
   await tx.cliente.$executeRaw`
     INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel, agregada_en)
-    SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, c.dia_semana, c.hora_inicio, c.nivel, ${ahora}::timestamptz
-      FROM clases c
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND c.id = ANY(${ids}::uuid[])
+    SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, f.dia, f.hora, ${nivel}::nivel_natacion, ${ahora}::timestamptz
+      FROM unnest(${dias}::smallint[], ${horas}::time(0)[]) AS f(dia, hora)
     ON CONFLICT (academia_id, matricula_id, dia_semana, hora_inicio) DO NOTHING`;
 }

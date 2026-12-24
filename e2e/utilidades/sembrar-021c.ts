@@ -1,4 +1,5 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import { dniInventado } from '../ayudas-caja';
@@ -98,8 +99,8 @@ export async function sembrarAlumnosDeLaAsistencia(recepcion: Recepcion): Promis
       [academiaId, dniEnOtroDia],
     );
     const clase = await cliente.query<{ id: string }>(
-      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-       VALUES ($1::uuid, 'BASICO', $2, '15:00', '16:00', $3::uuid, 20) RETURNING id::text AS id`,
+      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+       VALUES ($1::uuid, 'BASICO', $2, '15:00', '16:00', $3::uuid) RETURNING id::text AS id`,
       [academiaId, (diaIso % 6) + 1, entrenadorId],
     );
     const matricula = await cliente.query<{ id: string }>(

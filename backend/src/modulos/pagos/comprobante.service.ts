@@ -29,7 +29,7 @@ import {
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService, ipParaAuditoria } from '../auditoria';
-import { bloquearClasesParaCupo } from '../clases';
+import { bloquearHorasParaCupo } from '../clases';
 import { hashDeToken } from '../inscripciones/dominio/codigos';
 import { estadoVisible, unirUltimoPago } from '../inscripciones/estado-visible';
 import { leerVistaDeSolicitud } from '../inscripciones/seguimiento.service';
@@ -106,7 +106,7 @@ function esRechazoDeLaTransaccion(error: unknown): boolean {
  * 4. Se guarda con una clave del servidor, `academias/{academiaId}/pagos/{pagoId}/comprobante-{uuid}.jpg`, **antes** de la transacción (un
  *    archivo sin referencia no lo ve nadie; una referencia a un archivo que no existe, sí).
  * 5. La transacción bloquea, en el orden de la regla de bloqueos, el consultivo del DNI → alumno → solicitud → matrícula → pagos (y siempre las
- *    clases, criterio 60), decide otra vez con lo ya confirmado (clave, estado, monto, número de operación, cupo) y escribe el
+ *    horas, criterio 60), decide otra vez con lo ya confirmado (clave, estado, monto, número de operación, cupo) y escribe el
  *    pago `PENDIENTE_VERIFICACION`, la matrícula `RESERVADA` sin vencimiento y la auditoría. No toca la caja: el ingreso entra al aprobar.
  * 6. Si la transacción rechazó, se borra el archivo nuevo. Con cualquier otro error no se sabe si el `COMMIT` llegó: se relee el pago por su
  *    id (criterios 61 y 64 de 005) y se decide con lo que se ve. Un comprobante guardado nunca se borra después (es evidencia).
@@ -332,9 +332,12 @@ export class ComprobanteService {
       dni: dni.dni,
     });
     if (filas === null) throw solicitudNoEncontrada();
-    // 2. Siempre, una sola vez y con todas las clases de la matrícula, antes de leer «ahora» y de decidir (criterio 60 a; DT-10 de 007): con la
+    // 2. Siempre, una sola vez y con todas las horas de la matrícula, antes de leer «ahora» y de decidir (criterio 60 a; DT-10 de 007): con la
     //    reserva vigente no se cuenta el cupo (ya es suyo), pero sí se espera a quien lo cuenta en el instante del vencimiento.
-    await bloquearClasesParaCupo(tx, filas.claseIds);
+    const cupos = await bloquearHorasParaCupo(
+      tx,
+      filas.horario.map((fila) => fila.horaInicio),
+    );
     // 3. «Ahora» después de bloquear: toda decisión de la transacción usa este instante. Una reserva ya vencida con él es 409
     //    `SOLICITUD_NO_EDITABLE` en el paso 5 (criterio 60 b).
     const ahora = this.reloj.ahora();
@@ -375,9 +378,9 @@ export class ComprobanteService {
     if (usados.length > 0) throw numeroOperacionYaUsado();
 
     // 8. El cupo, solo tras un rechazo (criterio 41): con la reserva vigente el cupo ya es suyo. Con un descuento aplicado, el uso también se vuelve a pedir, con el
-    //    código bloqueado después de las clases (015, criterios 27 y 30).
+    //    código bloqueado después de las horas (015, criterios 27 y 30).
     if (estado === 'PAGO_RECHAZADO') {
-      await exigirCupoDeLaMatricula(tx, filas, ahora);
+      await exigirCupoDeLaMatricula(tx, filas, cupos, ahora);
       await exigirUsoAlVolverAPagar(
         tx,
         { id: filas.matricula.id, alumnoId: filas.alumno.id, descuentoId: filas.matricula.descuentoId },

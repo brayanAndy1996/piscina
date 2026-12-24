@@ -1,9 +1,9 @@
-import type { ClasePublica, PlanPublico } from '@aquagestion/contratos';
+import type { DiaSemana, HoraConCupo, PlanPublico } from '@aquagestion/contratos';
 import { z } from 'zod';
+import { SIN_SELECCION, sinHorasLlenas } from '../horario/horario';
 import {
   CAMPOS_INICIALES,
   type CamposInscripcion,
-  clasesParaPlan,
   esMenor,
   type Paso,
   pasosDeInscripcion,
@@ -63,7 +63,19 @@ const esquemaDeCampos = z.object({
     parentesco: texto,
     correo: texto,
   }),
-  inscripcion: z.object({ planId: texto, claseIds: z.array(texto).max(14), mes: texto }),
+  inscripcion: z.object({
+    planId: texto,
+    mes: texto,
+    // Un borrador anterior a la 038b traía `claseIds`: se ignoran y la persona elige otra vez los días y la hora.
+    seleccion: z
+      .object({
+        dias: z.array(z.custom<DiaSemana>((dia) => z.number().int().min(1).max(6).safeParse(dia).success)).max(6),
+        hora: texto,
+        distintas: z.boolean(),
+        porDia: z.record(z.string(), texto),
+      })
+      .default(SIN_SELECCION),
+  }),
 });
 
 const esquemaDelBorrador = z.object({
@@ -116,7 +128,8 @@ export function hayAlgoEscrito(campos: CamposDelBorrador | CamposInscripcion): b
     conTexto(campos.fichaMedica) ||
     conTexto(campos.apoderado) ||
     inscripcion.planId.trim() !== '' ||
-    inscripcion.claseIds.length > 0
+    inscripcion.seleccion.dias.length > 0 ||
+    inscripcion.seleccion.hora !== ''
   );
 }
 
@@ -184,34 +197,27 @@ export function pasoRestaurado(paso: Paso, existentes: readonly Paso[]): Paso {
   return existentes.includes(paso) ? paso : 'datos';
 }
 
-/** Un mes que ya no se ofrece descarta el mes, el plan y las clases. Con un solo mes, el del formulario es siempre el que ofrece la API. */
+/** Un mes que ya no se ofrece descarta el mes, el plan y el horario. Con un solo mes, el del formulario es siempre el que ofrece la API. */
 export function conMesVigente(campos: CamposInscripcion, mesesOfrecidos: readonly string[]): CamposInscripcion {
   if (campos.inscripcion.mes === '' || mesesOfrecidos.includes(campos.inscripcion.mes)) return campos;
-  return { ...campos, inscripcion: { planId: '', claseIds: [], mes: '' } };
+  return { ...campos, inscripcion: { planId: '', seleccion: SIN_SELECCION, mes: '' } };
 }
 
 /**
- * Con la oferta del mes ya cargada: un plan que no está en la oferta (o no aplica al nivel) descarta plan y clases; una clase que ya no está,
- * o sin cupos, se quita. Devuelve el mismo objeto si no hubo nada que descartar.
+ * Con la oferta del mes ya cargada: un plan que no está en la oferta (o no aplica al nivel) descarta el plan y el horario; un día que el plan ya no
+ * permite o una hora que se llenó se quitan. Devuelve el mismo objeto si no hubo nada que descartar.
  */
 export function conSeleccionVigente(
   campos: CamposInscripcion,
-  oferta: { planes: readonly PlanPublico[]; clases: readonly ClasePublica[] },
+  oferta: { planes: readonly PlanPublico[]; horas: readonly HoraConCupo[] },
 ): CamposInscripcion {
-  const { planId, claseIds } = campos.inscripcion;
-  if (planId === '' && claseIds.length === 0) return campos;
+  const { planId, seleccion } = campos.inscripcion;
+  if (planId === '' && seleccion.dias.length === 0) return campos;
   const plan = planesParaNivel(oferta.planes, campos.alumno.nivel).find((candidato) => candidato.id === planId);
-  if (!plan) return { ...campos, inscripcion: { ...campos.inscripcion, planId: '', claseIds: [] } };
-  const disponibles = new Set(
-    clasesParaPlan(
-      oferta.clases.filter((clase) => clase.cuposRestantes > 0),
-      plan,
-      campos.alumno.nivel,
-    ).map((clase) => clase.id),
-  );
-  const vigentes = claseIds.filter((id) => disponibles.has(id));
-  if (vigentes.length === claseIds.length) return campos;
-  return { ...campos, inscripcion: { ...campos.inscripcion, claseIds: vigentes } };
+  if (!plan) return { ...campos, inscripcion: { ...campos.inscripcion, planId: '', seleccion: SIN_SELECCION } };
+  const vigente = sinHorasLlenas(seleccion, plan, oferta.horas);
+  if (vigente.seleccion === seleccion) return campos;
+  return { ...campos, inscripcion: { ...campos.inscripcion, seleccion: vigente.seleccion } };
 }
 
 export interface BorradorRecuperado {
@@ -222,7 +228,7 @@ export interface BorradorRecuperado {
 
 /**
  * Lo que se restaura al abrir la página (criterios 3.2 y 3.3): los campos (sin consentimientos), la clave de idempotencia y el paso, con
- * el mes ya validado contra los que ofrece la API. El plan y las clases se validan después, con la oferta del mes (`conSeleccionVigente`).
+ * el mes ya validado contra los que ofrece la API. El plan y el horario se validan después, con la oferta del mes (`conSeleccionVigente`).
  * `null` si no hay un borrador válido.
  */
 export function recuperarBorrador(

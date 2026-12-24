@@ -1,4 +1,5 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 20 y 33; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cobro bloquea la hora del cupo en vez de la clase.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { codigoDeErrorDeBase } from '../../../src/infraestructura/prisma';
 import {
@@ -37,9 +38,9 @@ import {
 import { cookieDeUsuario } from '../../utilidades/usuarios';
 
 // Criterio 26 (crítico, regla "aforo y caja en transacciones sin carreras" de CLAUDE.md; «Cupo de una clase» de 004): la caja se bloquea al final.
-// Una transacción de cobro (007) toma, en este orden, `usuarios` (`bloquearActorVigente`), sus filas del cliente, las clases (`bloquearClasesParaCupo`) y
+// Una transacción de cobro (007) toma, en este orden, `usuarios` (`bloquearActorVigente`), sus filas del cliente, las horas del cupo (`bloquearHorasParaCupo`, 038b) y
 // por último la caja (`registrarIngresoEnCaja`). Ninguna transacción de esta historia bloquea filas de `alumnos`, `solicitudes_inscripcion`, `matriculas`
-// ni `clases`. Prueba de integración: una transacción que imita la 007 (actor, `bloquearClasesParaCupo` de una clase, `registrarIngresoEnCaja`) corre a la
+// ni `clases`. Prueba de integración: una transacción que imita la 007 (actor, `bloquearHorasParaCupo` de la hora de una clase, `registrarIngresoEnCaja`) corre a la
 // vez que un egreso, un cierre y la cancelación de una solicitud de 005b sobre esa clase; todas terminan, nunca con 40P01 ni 500.
 // Determinista, sin tiempos: la prueba retiene una fila con su propia transacción, envía las cuatro operaciones una tras otra (cada una cuando la anterior ya
 // quedó esperando) y suelta; en el primer caso retiene la caja y en el segundo, la clase.

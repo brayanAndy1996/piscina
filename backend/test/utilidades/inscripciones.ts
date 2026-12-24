@@ -7,6 +7,7 @@
 // Actualizada por la 010a (spec 010-mensualidades, criterio 1: `CHECK matriculas_renovacion_sin_vencimiento`, una matrícula sin solicitud nunca tiene `reserva_vence_en`): `filaValida('matriculas')` queda sin vencimiento
 // (la fila ya no tiene solicitud, así que no puede tener reserva) y `sqlLlenarClase`, cuando llena con matrículas `RESERVADA` con vencimiento, siembra también la solicitud de cada una. No cambia lo que comprueban las pruebas
 // que usan estas utilidades.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +32,7 @@ import {
 import { AHORA_PRUEBAS, crearAppConReloj, crearEscenario, dniInventado, type Escenario } from './usuarios';
 import type { RelojFijo } from '../../src/infraestructura/reloj';
 import { insertarHorariosDeClases } from './horarios';
+import { horarioDeClases } from './cupos-por-hora';
 
 /**
  * Utilidades de las pruebas protegidas de la historia 005a (spec.md, "Contrato" y "Cambios al modelo de datos"): un escenario con
@@ -320,7 +322,7 @@ async function exigirTablas(tablas: readonly Tabla005[]): Promise<void> {
 export interface EscenarioInscripcion extends Escenario {
   /** Plan de A: 3 veces por semana, 12 clases por mes, S/ 120.00; lunes, miércoles y viernes; 17:00, 18:00 y 19:00; los tres niveles. */
   plan: PlanDePrueba;
-  /** Clases BASICO de A, aforo 20, a las 18:00. */
+  /** Clases BASICO de A a las 18:00. */
   lunes: ClaseDePrueba;
   miercoles: ClaseDePrueba;
   viernes: ClaseDePrueba;
@@ -356,7 +358,7 @@ export async function crearEscenarioInscripcion(): Promise<EscenarioInscripcion>
   const entrenador2 = await crearEntrenadorDePrueba(e.A.id);
   const entrenadorB = await crearEntrenadorDePrueba(e.B.id);
   const clase = (academiaId: string, entrenadorId: string, dia: number, hora: string, nivel = 'BASICO') =>
-    crearClaseDePrueba(academiaId, entrenadorId, { nivel, dia_semana: dia, hora_inicio: hora, aforo: 20 });
+    crearClaseDePrueba(academiaId, entrenadorId, { nivel, dia_semana: dia, hora_inicio: hora }, { cupo: 20 });
   return {
     ...e,
     plan,
@@ -438,7 +440,7 @@ export async function cuerpoInscripcion(e: EscenarioInscripcion, opciones: Opcio
     },
     inscripcion: {
       planId: plan.id,
-      claseIds: clases.map((clase) => clase.id),
+      horario: clases.map((clase) => ({ diaSemana: clase.dia_semana, horaInicio: clase.hora_inicio })),
       mes: cotizacion.mes,
       montoMostrado: cotizacion.monto,
     },
@@ -468,7 +470,7 @@ export async function cuerpoInscripcionMenor(e: EscenarioInscripcion, opciones: 
   });
 }
 
-/** El cuerpo de la cotización (`cotizarInscripcionSchema`). */
+/** El cuerpo de la cotización (`cotizarInscripcionSchema`). Recibe ids de clase y los traduce a `horario` (038b, criterio 23). */
 export function cuerpoCotizacion(
   e: EscenarioInscripcion,
   opciones: { planId?: string; nivel?: string; claseIds?: string[] } = {},
@@ -476,7 +478,7 @@ export function cuerpoCotizacion(
   return {
     planId: opciones.planId ?? e.plan.id,
     nivel: opciones.nivel ?? 'BASICO',
-    claseIds: opciones.claseIds ?? [e.lunes.id, e.miercoles.id, e.viernes.id],
+    horario: horarioDeClases(opciones.claseIds ?? [e.lunes.id, e.miercoles.id, e.viernes.id]),
   };
 }
 
@@ -531,6 +533,7 @@ export interface ClienteInscripciones {
   post(ruta: string, cuerpo?: unknown, opciones?: OpcionesPeticion): Promise<RespuestaApi>;
   patch(ruta: string, cookie: string, cuerpo?: unknown): Promise<RespuestaApi>;
   cerrar(): Promise<void>;
+  put(ruta: string, cookie: string, cuerpo?: unknown): Promise<RespuestaApi>;
 }
 
 function leerJson(texto: string): Objeto | null {
@@ -581,6 +584,7 @@ async function crearCliente(app: NestExpressApplication, error?: Error): Promise
     get: (ruta, opciones) => enviar('GET', ruta, undefined, opciones),
     post: (ruta, cuerpo, opciones) => enviar('POST', ruta, cuerpo, opciones),
     patch: (ruta, cookie, cuerpo) => enviar('PATCH', ruta, cuerpo, { cookie }),
+    put: (ruta, cookie, cuerpo) => enviar('PUT', ruta, cuerpo, { cookie }),
     cerrar: () => escuchando.cerrar(),
   };
 }
@@ -1469,9 +1473,23 @@ export async function conRetencion<T>(opciones: {
   }
 }
 
-/** Retiene con `SELECT … FOR UPDATE` (una sola sentencia, en el orden de `id`) las clases indicadas. */
+/**
+ * Retiene con `SELECT … FOR UPDATE` lo que esperan las operaciones sobre estas clases: las filas de cupo de sus horas (038b, criterio
+ * 20: el cupo se bloquea por hora) y las filas de las propias clases (la agenda, el otro horario, el marcado y el `PATCH`).
+ */
 export function retenerClases(claseIds: readonly string[], academiaId: string) {
   return async (retenedor: Retenedor): Promise<void> => {
+    const [tabla] = await retenedor.consultar(
+      `SELECT pg_catalog.to_regclass('public.cupos_por_hora') IS NOT NULL AS existe`,
+    );
+    if (tabla?.['existe'] === true) {
+      await retenedor.consultar(
+        `SELECT hora_inicio FROM cupos_por_hora WHERE academia_id = $1::uuid
+            AND hora_inicio IN (SELECT hora_inicio FROM clases WHERE academia_id = $1::uuid AND id = ANY($2::uuid[]))
+          ORDER BY hora_inicio FOR UPDATE`,
+        [academiaId, [...claseIds]],
+      );
+    }
     await retenedor.consultar(
       'SELECT id FROM clases WHERE academia_id = $1::uuid AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE',
       [academiaId, [...claseIds]],
@@ -1503,7 +1521,7 @@ export interface PlanYClaseSabado {
   clase: ClaseDePrueba;
 }
 
-/** Un plan de 1 vez por semana, 4 clases, S/ 40.00, solo los sábados a las 18:00, y la clase BASICO del sábado a las 18:00 (aforo 20). */
+/** Un plan de 1 vez por semana, 4 clases, S/ 40.00, solo los sábados a las 18:00, y la clase BASICO del sábado a las 18:00. */
 export async function crearPlanYClaseSabado(e: EscenarioInscripcion): Promise<PlanYClaseSabado> {
   const plan = await crearPlanDePrueba(e.A.id, {
     nombre: 'Plan de los sábados',
@@ -1514,12 +1532,16 @@ export async function crearPlanYClaseSabado(e: EscenarioInscripcion): Promise<Pl
     franjas_permitidas: ['18:00'],
     niveles_aplicables: ['BASICO', 'INTERMEDIO', 'AVANZADO'],
   });
-  const clase = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
-    nivel: 'BASICO',
-    dia_semana: 6,
-    hora_inicio: '18:00',
-    aforo: 20,
-  });
+  const clase = await crearClaseDePrueba(
+    e.A.id,
+    e.entrenadorA.id,
+    {
+      nivel: 'BASICO',
+      dia_semana: 6,
+      hora_inicio: '18:00',
+    },
+    { cupo: 20 },
+  );
   return { plan, clase };
 }
 

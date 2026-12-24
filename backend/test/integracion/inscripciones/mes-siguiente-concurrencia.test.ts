@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 25 y 32; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío con horas distintas lo hace recepción (criterio 25).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -426,7 +427,7 @@ describe('el último cupo simultáneo y el orden de bloqueos del envío para el 
         const entran = [esc.e.lunes17, esc.miercoles19].sort((a, b) => (a.id < b.id ? -1 : 1));
         const resultados = await cruce(
           [entran[0]?.id as string],
-          ordenar(() => envioConClases([...porId].reverse()), cambio),
+          ordenar(() => envioConClases([...porId].reverse(), cookies.secretaria), cambio),
         );
 
         expect(delOrden(resultados, 'envio').status, delOrden(resultados, 'envio').texto).toBe(201);

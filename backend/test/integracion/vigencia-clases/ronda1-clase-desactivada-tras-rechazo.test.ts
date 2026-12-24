@@ -1,5 +1,8 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 26 y «Impacto en especificaciones anteriores»; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): la clase desactivada ya no impide pagar otra vez; lo que puede impedirlo es el cupo de la hora (`detalles.horas`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
+import { vistaDe } from '../../utilidades/dia-y-hora';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { type EscenarioMesSiguiente, prepararEscenarioDeMesSiguiente } from '../../utilidades/escenario-mes-siguiente';
@@ -11,16 +14,14 @@ import {
   vistaDeRespuesta,
 } from '../../utilidades/escenario-pagos-007b';
 import { abrirCajaPara, DICIEMBRE, resumen } from '../../utilidades/escenario-renovacion';
-import { detallesDe, leerMatriculas, type RespuestaApi } from '../../utilidades/inscripciones';
+import { detallesDe, leerMatriculas, type RespuestaApi, sembrarSolicitud } from '../../utilidades/inscripciones';
 import type { ClaseDePrueba, PlanDePrueba } from '../../utilidades/planes-clases';
 import { contarAuditoria } from '../../utilidades/usuarios';
 import { crearClaseConVigencia, crearPlanDeVigencia, MES_ENE_2027, T27_DIC } from '../../utilidades/vigencia-clases';
 
-// Criterio 8 b (crítico, RN-28, RN-11, D-05), ataque ronda 1 de 031a, F1: una clase inactiva no está vigente en ningún mes, así que para el criterio 8 cuenta como sin cupo. Dada una solicitud con la matrícula `CANCELADA` y el pago `RECHAZADO` en la clase x, y el ADMIN que hace
-// `PATCH /api/clases/{x}` con `{ activo: false }` (200, porque una matrícula cancelada no ocupa cupo): un nuevo comprobante responde 409 `SIN_CUPO` con x en `detalles.clasesSinCupo`, sin pago, sin archivo guardado y sin auditoría; el cobro en efectivo responde el mismo 409, sin pago, sin movimiento de caja
-// y sin auditoría. En los dos casos la matrícula sigue `CANCELADA` y nunca queda `RESERVADA` ni `VIGENTE` en x.
-// Lecturas elegidas: (1) los dos meses que repitió el adversarial: diciembre, con «ahora» el 20/12, y enero, con «ahora» el 27/12 (dentro de la ventana); (2) la clase x se desactiva de verdad por la API (`PATCH`), como en los pasos del adversarial, y la prueba comprueba antes que responde 200; (3) «sin pago, archivo, caja ni
-// auditoría» se comprueba con la instantánea de la academia (incluida la caja), los archivos del almacén y la cuenta de la auditoría, tomada después del `PATCH`; (4) el control reactiva x (`activo: true`) y el mismo comprobante entra (201 `EN_VERIFICACION`), para fijar que lo que lo frena es `activo`, no otra cosa.
+// Criterio 26 (crítico, RN-28, D-05; cambia el criterio 8 b de la 031a): que la clase de la matrícula esté inactiva ya no impide pagar otra vez una solicitud rechazada: la matrícula queda sin entrenador. Sin lugar en la hora (aquí, llena por otro alumno con cupo 1),
+// 409 `SIN_CUPO` con la hora en `detalles.horas`, sin pago, sin archivo, sin caja y sin auditoría; la matrícula sigue `CANCELADA`.
+// Lecturas elegidas: (1) los dos meses: diciembre, con «ahora» el 20/12, y enero, con «ahora» el 27/12; (2) la clase x se desactiva de verdad por la API (`PATCH`, 200, porque una matrícula cancelada no ocupa).
 
 const T20_DIC = enLima('2026-12-20', '10:00');
 
@@ -46,7 +47,7 @@ describe.each(MESES)(
       cookies = en(ctx, esc, caso.ahora);
       await abrirCajaPara(esc, caso.ahora);
       plan = await crearPlanDeVigencia(esc.e.A.id);
-      x = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '10:00', aforo: 30 });
+      x = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '10:00' });
     });
     afterAll(async () => {
       await ctx?.cerrarTodo();
@@ -73,43 +74,53 @@ describe.each(MESES)(
     const cobrar = (solicitudId: string): Promise<RespuestaApi> =>
       ctx.http.post(rutaCobro(solicitudId), cuerpoCobro('40.00'), { cookie: cookies.secretaria });
 
-    it('criterio 8 b: con la clase desactivada, un nuevo comprobante responde 409 SIN_CUPO con la clase en `detalles.clasesSinCupo`, sin pago, sin archivo y sin auditoría; la matrícula sigue CANCELADA', async () => {
-      const solicitud = await rechazada();
+    const sinClase = async (solicitud: Awaited<ReturnType<typeof rechazada>>) =>
+      (await vistaDe(A(), solicitud.matriculaId)).map((fila) => fila.clase_id);
+    async function desactivar(): Promise<void> {
       const desactivada = await cambiarActivo(false);
       expect(desactivada.status, desactivada.texto).toBe(200);
-      const antes = await foto();
+    }
 
-      const respuesta = await subir(solicitud);
-
-      expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([x.id]);
-      expect(await foto()).toBe(antes);
-      expect((await leerMatriculas(A())).map((m) => m.estado)).toEqual(['CANCELADA']);
-    });
-
-    it('criterio 8 b: con la clase desactivada, el cobro en efectivo responde 409 SIN_CUPO con la clase en `detalles.clasesSinCupo`, sin pago, sin movimiento de caja y sin auditoría; la matrícula sigue CANCELADA', async () => {
+    it('criterio 26: con la clase desactivada, un nuevo comprobante entra (201, EN_VERIFICACION) y la matrícula queda sin clase', async () => {
       const solicitud = await rechazada();
-      const desactivada = await cambiarActivo(false);
-      expect(desactivada.status, desactivada.texto).toBe(200);
-      const antes = await foto();
-
-      const respuesta = await cobrar(solicitud.solicitudId);
-
-      expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([x.id]);
-      expect(await foto()).toBe(antes);
-      expect((await leerMatriculas(A())).map((m) => m.estado)).toEqual(['CANCELADA']);
-    });
-
-    it('criterio 8 b (control): si la clase se vuelve a activar, el mismo comprobante entra (201, EN_VERIFICACION)', async () => {
-      const solicitud = await rechazada();
-      expect((await cambiarActivo(false)).status).toBe(200);
-      expect((await cambiarActivo(true)).status).toBe(200);
+      await desactivar();
 
       const respuesta = await subir(solicitud);
 
       expect(respuesta.status, respuesta.texto).toBe(201);
       expect(vistaDeRespuesta(respuesta)['estado']).toBe('EN_VERIFICACION');
+      expect(await sinClase(solicitud)).toEqual([null]);
     });
+
+    it('criterio 26: con la clase desactivada, el cobro en efectivo entra (201) y la matrícula queda VIGENTE y sin clase', async () => {
+      const solicitud = await rechazada();
+      await desactivar();
+
+      const respuesta = await cobrar(solicitud.solicitudId);
+
+      expect(respuesta.status, respuesta.texto).toBe(201);
+      expect((await leerMatriculas(A())).map((m) => m.estado)).toEqual(['VIGENTE']);
+      expect(await sinClase(solicitud)).toEqual([null]);
+    });
+
+    it.each(['comprobante', 'efectivo'] as const)(
+      'criterio 26: con la hora llena, el %s responde 409 SIN_CUPO con la hora en `detalles.horas`, sin escribir nada; la matrícula sigue CANCELADA',
+      async (puerta) => {
+        const solicitud = await rechazada();
+        await desactivar();
+        await sembrarSolicitud(A(), { planId: plan.id, claseIds: [x.id], mes: caso.mes, ahora: caso.ahora });
+        await ponerCupo(A(), '10:00', 1);
+        const antes = await foto();
+
+        const respuesta = puerta === 'comprobante' ? await subir(solicitud) : await cobrar(solicitud.solicitudId);
+
+        expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
+        expect(detallesDe(respuesta)['horas']).toEqual([{ diaSemana: 4, horaInicio: '10:00' }]);
+        expect(await foto()).toBe(antes);
+        expect((await leerMatriculas(A())).filter((m) => m.id === solicitud.matriculaId).map((m) => m.estado)).toEqual([
+          'CANCELADA',
+        ]);
+      },
+    );
   },
 );

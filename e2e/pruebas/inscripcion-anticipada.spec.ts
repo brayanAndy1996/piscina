@@ -1,4 +1,5 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
@@ -8,7 +9,7 @@ import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 
 // Historia 031b, criterio 26 (D-40): abrir el mes siguiente, inscribir y cobrar, de punta a punta, con el reloj real.
 //   1. El administrador crea un plan «Verano» y tres clases de 19:00 que se dictan desde el mes siguiente (M+1), y abre la inscripción de M+1 desde hoy en «Inscripción anticipada».
-//   2. El formulario público ya pregunta «¿Desde cuándo?» con los dos meses y la fecha límite; la oferta de M+1 trae el plan y las clases nuevos, y la de M no.
+//   2. El formulario público ya pregunta «¿Desde cuándo?» con los dos meses y la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y la de M no lo trae.
 //   3. Un cliente se inscribe a una clase vigente desde M+1 (con la sesión del administrador, que es la recepción: no gasta el presupuesto de 10 envíos públicos por hora de la corrida).
 //   4. La secretaria abre su caja y cobra en efectivo la inscripción: la persona queda ALUMNO_ACTIVO con la mensualidad de M+1 y todo se ve sin desbordar a 360 px.
 // Cada corrida siembra su propia academia (`sembrarDescuentos`). Si la corrida cae en los últimos días del mes, M+1 ya está abierto por la ventana de renovación y no se muestra «Abrir hoy».
@@ -58,7 +59,7 @@ function diaYMes(fecha: string): string {
 interface Formulario {
   mes: string;
   planes: { id: string; nombre: string; vecesPorSemana: number }[];
-  clases: { id: string; nivel: string; diaSemana: number; horaInicio: string; cuposRestantes: number }[];
+  horas: { diaSemana: number; horaInicio: string; cuposRestantes: number }[];
   consentimientos: { version: string };
 }
 
@@ -123,11 +124,18 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
         diasSemana: [1, 3, 5],
         horaInicio: '19:00',
         entrenadorId,
-        aforo: 20,
         vigenciaInicio: siguiente,
       },
     }),
     'clases de Verano',
+  );
+
+  // El cupo de las 19:00 es de toda la piscina en esa hora: sin escribirlo, la hora está cerrada (038b).
+  await llamar(
+    administrador.request.put('/api/configuracion/cupos-por-hora', {
+      data: { cupos: [{ horaInicio: '19:00', cupo: 20 }] },
+    }),
+    'cupo de las 19:00',
   );
 
   // 1b. Antes de abrir, la inscripción no ofrece M+1 (salvo que la corrida caiga dentro de la ventana de renovación).
@@ -151,20 +159,19 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   }
   await verificarSinDesplazamientoHorizontal(administrador);
 
-  // 2. El formulario público pregunta «¿Desde cuándo?» con la fecha límite; la oferta de M+1 trae el plan y las clases nuevos, y la de M no.
+  // 2. El formulario público pregunta «¿Desde cuándo?» con la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y la de M no lo trae.
   const despues = await leerMeses(administrador.request, datos.nombreCorto);
   expect(despues.meses.map((m) => m.mes)).toEqual([mes, siguiente]);
   expect(despues.aperturaMesSiguiente).toBeNull();
   expect(despues.meses[1]?.inscripcionHasta).toBe(ultimoDia(mes));
   const ofertaDeM = await leerFormulario(administrador.request, datos.nombreCorto, mes);
   expect(ofertaDeM.planes.map((plan) => plan.nombre)).not.toContain('Verano E2E');
-  expect(ofertaDeM.clases.filter((clase) => clase.horaInicio === '19:00')).toHaveLength(0);
   const ofertaDeSiguiente = await leerFormulario(administrador.request, datos.nombreCorto, siguiente);
   const verano = ofertaDeSiguiente.planes.find((plan) => plan.nombre === 'Verano E2E');
   expect(verano, 'el plan Verano se ofrece para M+1').toBeTruthy();
-  const clasesDeVerano = ofertaDeSiguiente.clases.filter((clase) => clase.horaInicio === '19:00');
-  expect(clasesDeVerano.map((clase) => clase.diaSemana).sort()).toEqual([1, 3, 5]);
-  expect(clasesDeVerano.every((clase) => clase.cuposRestantes === 20)).toBe(true);
+  const horasDeVerano = ofertaDeSiguiente.horas.filter((hora) => hora.horaInicio === '19:00');
+  expect(horasDeVerano.map((hora) => hora.diaSemana).sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(horasDeVerano.every((hora) => hora.cuposRestantes === 20)).toBe(true);
 
   const publica = await browser.newPage({ baseURL: test.info().project.use.baseURL as string, locale: 'es-PE' });
   await publica.goto(`/a/${datos.nombreCorto}/inscripcion`);
@@ -175,12 +182,11 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   await verificarSinDesplazamientoHorizontal(publica);
   await publica.close();
 
-  // 3. Un cliente se inscribe a una clase de Verano para M+1 (la sesión del administrador es la recepción: no suma en el límite público de envíos).
-  const claseElegida = clasesDeVerano.find((clase) => clase.diaSemana === 1);
-  expect(claseElegida).toBeTruthy();
+  // 3. Un cliente se inscribe al lunes a las 19:00 de Verano para M+1 (la sesión del administrador es la recepción: no suma en el límite público de envíos).
+  const horario = [{ diaSemana: 1, horaInicio: '19:00' }];
   const cotizacion = await llamar<{ cotizacion: { monto: string; fechaInicio: string; esProporcional: boolean } }>(
     administrador.request.post(`/api/a/${datos.nombreCorto}/inscripcion/cotizacion`, {
-      data: { planId: verano?.id, nivel: 'BASICO', claseIds: [claseElegida?.id], mes: siguiente },
+      data: { planId: verano?.id, nivel: 'BASICO', horario, mes: siguiente },
     }),
     'cotización de M+1',
   );
@@ -208,7 +214,7 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
         },
         inscripcion: {
           planId: verano?.id,
-          claseIds: [claseElegida?.id],
+          horario,
           mes: siguiente,
           montoMostrado: cotizacion.cotizacion.monto,
         },

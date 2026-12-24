@@ -1,6 +1,10 @@
 import {
   ALUMNOS_POR_PAGINA,
+  type Bloque,
+  type DiaSemana,
+  horaFinDe,
   type ListaAlumnos,
+  NIVELES,
   NOMBRE_DIA,
   NOMBRE_NIVEL,
   textoDeLaListaSchema,
@@ -18,6 +22,7 @@ import {
   estiloSegmento,
   Insignia,
 } from '../../componentes/ui';
+import { SIN_ENTRENADOR } from '../../lib/entrenador';
 import { capitalizar, formatearMes } from '../../lib/fechas';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -28,6 +33,7 @@ import { FiltrosDeLaLista } from './FiltrosDeLaLista';
 import {
   aParametros,
   consultaDe,
+  esVistaPorClase,
   type FiltrosDeLaLista as Filtros,
   hayFiltros,
   leerFiltros,
@@ -41,6 +47,14 @@ const AYUDA_DE_LA_BUSQUEDA = 'Escribe al menos 2 letras o los 8 dígitos del DNI
 /** El título de la vista por clase: «Alumnos de la clase Básico del lunes de 18:00 a 19:00 · Noviembre de 2026» (criterio 30). */
 function tituloDeLaClase(clase: NonNullable<ListaAlumnos['clase']>, mes: string): string {
   return `Alumnos de la clase ${NOMBRE_NIVEL[clase.nivel]} del ${NOMBRE_DIA[clase.diaSemana].toLowerCase()} de ${clase.horaInicio} a ${clase.horaFin} · ${capitalizar(formatearMes(mes))}`;
+}
+
+/** La vista por día y hora sin una clase (038b, criterio 39): el grupo sin entrenador de un nivel o toda la hora. */
+function tituloDeLaHora(dia: string, hora: string, grupo: string, mes: string): string {
+  const nombreDelDia = NOMBRE_DIA[Number(dia) as DiaSemana].toLowerCase();
+  const donde = `del ${nombreDelDia} de ${hora} a ${horaFinDe(hora as Bloque)} · ${capitalizar(formatearMes(mes))}`;
+  const nivel = NIVELES.find((candidato) => candidato === grupo);
+  return nivel ? `Alumnos de ${NOMBRE_NIVEL[nivel]} ${donde} · ${SIN_ENTRENADOR}` : `Alumnos ${donde}`;
 }
 
 /**
@@ -86,9 +100,9 @@ function ContenidoAlumnos() {
   const actualizando = lista !== null && (consulta.isPlaceholderData || (consulta.isFetching && !consulta.isError));
 
   // La vista por clase solo se dibuja con lo que respondió la consulta de ahora: durante la espera, la respuesta anterior (de otra vista) no se toma por ella.
-  const vistaPorClase = filtros.clase !== '';
+  const vistaPorClase = esVistaPorClase(filtros);
   const respuestaDeAhora = lista !== null && consulta.data === lista && !consulta.isPlaceholderData;
-  const claseNoEncontrada = vistaPorClase && respuestaDeAhora && lista.clase === null;
+  const claseNoEncontrada = filtros.clase !== '' && respuestaDeAhora && lista.clase === null;
 
   const irA = (siguientes: Filtros, reemplazar = false) =>
     setParametros(aParametros(siguientes), { replace: reemplazar });
@@ -97,7 +111,7 @@ function ContenidoAlumnos() {
   // y los filtros se quedan (con «Quitar búsqueda» a mano para salir).
   useEffect(() => {
     if (!falla400 || soloFallaElTexto) return;
-    if (hayFiltros(filtros) || filtros.clase !== '' || filtros.pagina !== 1)
+    if (hayFiltros(filtros) || esVistaPorClase(filtros) || filtros.pagina !== 1)
       setParametros(aParametros(SIN_FILTROS), { replace: true });
     // Solo reacciona a una falla nueva: `filtros` y `setParametros` cambian con cada vuelta a «Todos».
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,9 +148,9 @@ function ContenidoAlumnos() {
     setAviso(null);
     irA({ ...filtros, [campo]: valor, pagina: 1 });
   };
-  const cambiarClase = (claseId: string) => {
+  const cambiarClase = (vista: Pick<Filtros, 'clase' | 'dia' | 'hora' | 'grupo'>) => {
     setAviso(null);
-    irA({ ...filtros, clase: claseId, mes: '', pagina: 1 });
+    irA({ ...filtros, ...vista, mes: '', pagina: 1 });
   };
   const cambiarMes = (mes: '' | 'siguiente') => {
     setAviso(null);
@@ -225,8 +239,20 @@ function ContenidoAlumnos() {
               </button>
             </div>
           ) : null}
-          {vistaPorClase && lista.clase ? (
-            <CabeceraDeLaClase clase={lista.clase} mes={lista.mes} mesPedido={filtros.mes} alElegirMes={cambiarMes} />
+          {filtros.clase !== '' && lista.clase ? (
+            <CabeceraDeLaClase
+              titulo={tituloDeLaClase(lista.clase, lista.mes)}
+              inactiva={!lista.clase.activo}
+              mesPedido={filtros.mes}
+              alElegirMes={cambiarMes}
+            />
+          ) : filtros.dia !== '' && respuestaDeAhora ? (
+            <CabeceraDeLaClase
+              titulo={tituloDeLaHora(filtros.dia, filtros.hora, filtros.grupo, lista.mes)}
+              inactiva={false}
+              mesPedido={filtros.mes}
+              alElegirMes={cambiarMes}
+            />
           ) : null}
           {claseNoEncontrada ? (
             <div className="tarjeta flex flex-col items-start gap-3 p-6">
@@ -247,7 +273,9 @@ function ContenidoAlumnos() {
                 {conBusquedaOFiltros
                   ? 'No hay alumnos que coincidan con la búsqueda y los filtros.'
                   : vistaPorClase
-                    ? 'Esta clase no tiene alumnos en este mes.'
+                    ? filtros.clase !== ''
+                      ? 'Esta clase no tiene alumnos en este mes.'
+                      : 'No hay alumnos a esta hora en este mes.'
                     : 'Todavía no hay alumnos.'}
               </p>
             )
@@ -304,25 +332,25 @@ function ContenidoAlumnos() {
 }
 
 /**
- * La cabecera de la vista por clase (criterio 30): qué clase y qué mes se ven, y el selector «Mes en curso» / «Mes siguiente». El botón marcado es el de la
- * dirección, que cambia al instante; el título, el de la respuesta.
+ * La cabecera de la vista por clase o por hora (criterio 30; 038b, criterio 39): qué se ve y el selector «Mes en curso» / «Mes siguiente». El botón marcado
+ * es el de la dirección, que cambia al instante; el título, el de la respuesta.
  */
 function CabeceraDeLaClase({
-  clase,
-  mes,
+  titulo,
+  inactiva,
   mesPedido,
   alElegirMes,
 }: {
-  clase: NonNullable<ListaAlumnos['clase']>;
-  mes: string;
+  titulo: string;
+  inactiva: boolean;
   mesPedido: '' | 'siguiente';
   alElegirMes: (mes: '' | 'siguiente') => void;
 }) {
   return (
     <section aria-label="Clase elegida" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="titulo-tarjeta">{tituloDeLaClase(clase, mes)}</h2>
-        {clase.activo ? null : <Insignia color="gris">Inactiva</Insignia>}
+        <h2 className="titulo-tarjeta">{titulo}</h2>
+        {inactiva ? <Insignia color="gris">Inactiva</Insignia> : null}
       </div>
       <div role="group" aria-label="Mes de la clase" className={ESTILO_SEGMENTADO}>
         <button

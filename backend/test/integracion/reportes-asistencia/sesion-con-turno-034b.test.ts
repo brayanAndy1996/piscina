@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 37; D-43 punto 9, aprobada por Bryan el 22/12/2026): R11 es por día y hora: el porcentaje del conjunto de A es 42 de 510 lugares (8.2).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conexionesInactivasEnTransaccion } from '../../utilidades/caja-historial';
 import { cookieDeLargaDuracion } from '../../utilidades/caja-pdf-academias';
@@ -277,13 +278,13 @@ describe('la sesión se vuelve a comprobar cuando le toca el turno a la descarga
     expect(await conexionesInactivasEnTransaccion()).toEqual([]);
   });
 
-  it('control: sin cambios, la descarga de R11 que esperaba lleva al generador las cifras de la grilla de A (22.7 % del conjunto) y la de R13, las excepciones de A y no las de B', async () => {
+  it('control: sin cambios, la descarga de R11 que esperaba lleva al generador las cifras de la grilla de A (8.2 % del conjunto: 42 de 510 lugares) y la de R13, las excepciones de A y no las de B', async () => {
     const r11 = await prepararEspera(ruta('xlsx', R11), c.cookies.admin2);
     expect(
       await generador.soltarHastaQueTerminen([...r11.delAdminB, r11.deQuienSePrueba].map((d) => d.resultado)),
     ).toBe(true);
     const documentoR11 = JSON.stringify(generador.llamadas[2]?.datos);
-    expect(documentoR11).toContain('22.7');
+    expect(documentoR11).toContain('8.2');
     generador.restablecer();
     lanzadas = [];
 

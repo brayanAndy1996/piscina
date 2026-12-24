@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 31 y 33; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cobro ya no bloquea la clase (bloquea la hora): el marcado se cruza con un `PATCH` de la clase, y la prueba de «modificada» no usa `aforo`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -24,15 +25,15 @@ import { leerMatriculas, type RespuestaApi } from '../../utilidades/inscripcione
 import { abrirRetenedor, conClaseRetenida, conLimite, esperarEspera, observar } from '../../utilidades/planes-clases';
 
 // Criterio 37 (crítico: asistencia solo mientras dura la clase, D-16, y descuento de una clase, RN-14; R1-2 de la ronda 1 de la 009a; criterio 14, DT-16, DT-22): el `INSERT` en `asistencias` toma un `FOR KEY SHARE` implícito sobre la fila de la clase por la llave foránea. Si lo
-// espera después de leer «ahora» (por ejemplo, detrás de `bloquearClasesParaCupo` de un cobro, una cancelación o una inscripción), la asistencia se registraría con la hora de antes aunque la clase ya haya terminado. Por eso el marcado por QR y manual toma, en este orden:
+// espera después de leer «ahora» (por ejemplo, detrás de la agenda, la autorización de otro horario o un `PATCH`, que bloquean la clase; desde la 038b los cobros y las inscripciones ya no), la asistencia se registraría con la hora de antes aunque la clase ya haya terminado. Por eso el marcado por QR y manual toma, en este orden:
 // actor → alumno (`FOR SHARE`) → matrícula del día (`FOR UPDATE`) → las clases de esa matrícula con `FOR KEY SHARE` (todas y no solo las del día) y recién después lee «ahora». Sin matrícula del día no bloquea ninguna clase. Nunca toma `clases` con `FOR UPDATE` ni `FOR SHARE`.
 // El registro posterior (criterio 28) toma sus clases del mismo modo, entre la matrícula y la falta. Así, una espera que cruza el fin de la clase responde 409 `FUERA_DE_HORARIO`, sin escribir.
 // Prueba determinista, por QR y por manual: el alumno tiene matrícula `VIGENTE` y la clase del lunes de 18:00 a 19:00; con `RELOJ` fijo en el lunes a las 18:59:59 de Lima, un retenedor, en una transacción de la misma academia, toma esa clase con `SELECT … FROM clases … FOR UPDATE`
-// (la misma sentencia de `bloquearClasesParaCupo`). Se lanza el marcado y se comprueba con la cadena de bloqueos de PostgreSQL que su conexión espera. Se mueve `RELOJ` a las 19:00:05 y se suelta el retenedor. La respuesta es 409 `FUERA_DE_HORARIO` con `detalles.alerta` `AMARILLA`
-// y `detalles.claseDeHoy` `{ horaInicio: '18:00', horaFin: '19:00' }`; no hay fila en `asistencias`, `clases_usadas` no cambia y no hay auditoría. Además, la prueba de bloqueos sin `40P01` suma un cobro de otro alumno de la misma clase (`bloquearClasesParaCupo`) a la vez que el marcado.
+// (como la bloquean la agenda, el otro horario y el `PATCH`). Se lanza el marcado y se comprueba con la cadena de bloqueos de PostgreSQL que su conexión espera. Se mueve `RELOJ` a las 19:00:05 y se suelta el retenedor. La respuesta es 409 `FUERA_DE_HORARIO` con `detalles.alerta` `AMARILLA`
+// y `detalles.claseDeHoy` `{ horaInicio: '18:00', horaFin: '19:00' }`; no hay fila en `asistencias`, `clases_usadas` no cambia y no hay auditoría. Además, la prueba de bloqueos sin `40P01` suma un `PATCH` de esa clase (038b: primero su hora y después la clase) a la vez que el marcado.
 // Lecturas estrictas elegidas: la espera se comprueba en los dos sentidos (el marcado espera la clase retenida; la que no es de su matrícula no la espera); el control con el reloj que se mueve dentro de la clase (18:59:59.500) registra con la hora de después de la espera; la clase
 // retenida de otro día de la misma matrícula (el miércoles) también se espera, porque el marcado toma todas las clases de la matrícula y no solo la de hoy; el alumno sin matrícula del día no espera ninguna clase y responde su rechazo; el registro posterior se lanza a las 18:59:58
-// (la clase todavía no terminó), espera la clase retenida, y al soltarla a las 19:00:05 ya terminó: se registra con la hora de después de la espera. Con el cobro de otro alumno de la misma clase (la clase retenida con `FOR UPDATE`), el cobro responde 201, el marcado o el registro posterior
+// (la clase todavía no terminó), espera la clase retenida, y al soltarla a las 19:00:05 ya terminó: se registra con la hora de después de la espera. Con un `PATCH` de la clase (la clase retenida con `FOR UPDATE`), el `PATCH` responde 200, el marcado o el registro posterior
 // responden su 201, ninguno termina en `40P01` ni en 5xx, y las dos operaciones esperan a la vez.
 
 describe('el marcado toma su clase antes de leer «ahora» (criterio 37)', () => {
@@ -208,68 +209,81 @@ describe('el marcado toma su clase antes de leer «ahora» (criterio 37)', () =>
     });
   });
 
-  describe('sin 40P01 con el cobro de otro alumno de la misma clase (bloquearClasesParaCupo)', () => {
+  describe('sin 40P01 con un PATCH de la misma clase (038b: la hora y después la clase)', () => {
+    /** Un `PATCH` sin cambios: toma la hora de la clase y después su fila, como cualquier otro (criterio 31). */
+    const patch = (cookie: string) =>
+      ctx.http.enviar('PATCH', `/api/clases/${esc.e.lunes.id}`, { cookie, cuerpo: { activo: true } });
+
     it.each([
       ['QR', 'marcado-primero'],
-      ['QR', 'cobro-primero'],
+      ['QR', 'patch-primero'],
       ['MANUAL', 'marcado-primero'],
-      ['MANUAL', 'cobro-primero'],
+      ['MANUAL', 'patch-primero'],
     ] as const)(
-      'criterio 37: el marcado por %s y el cobro de otro alumno de la misma clase a la vez, con la clase retenida (%s): los dos esperan, el cobro responde 201, el marcado registra y ninguno termina en 40P01',
+      'criterios 33 y 37: el marcado por %s y un PATCH de la clase a la vez, con la clase retenida (%s): los dos esperan, el PATCH responde 200, el marcado registra y ninguno termina en 40P01',
       async (via, orden) => {
         const alumno = await crearAlumnoDeAsistencia(ctx, esc);
-        const cookie = en(ctx, esc, enLima(LUNES, '18:05')).secretaria;
-        await asegurarCajaDelDia(esc, LUNES);
-        const cliente = await sembrarCobrable(esc.e, { reservaVenceEn: enLima('2026-11-20', '10:00') });
-        const marcado = () => marcar(ctx, via, cookie, alumno);
-        const cobro = () => ctx.http.post(rutaCobro(cliente.solicitudId), cuerpoCobro('42.00'), { cookie });
+        const cookies = en(ctx, esc, enLima(LUNES, '18:05'));
+        const marcado = () => marcar(ctx, via, cookies.secretaria, alumno);
+        const cambio = () => patch(cookies.admin);
 
         const { resultados, todasEsperaron } = await conClaseRetenida({
           academiaId: A(),
           claseId: esc.e.lunes.id,
-          cambio: { tipo: 'bloquear' },
           liberar: 'ROLLBACK',
-          enviar: orden === 'marcado-primero' ? [marcado, cobro] : [cobro, marcado],
+          enviar: orden === 'marcado-primero' ? [marcado, cambio] : [cambio, marcado],
         });
 
-        expect(todasEsperaron, 'el marcado y el cobro debían quedar esperando la clase').toBe(true);
+        expect(todasEsperaron, 'el marcado y el PATCH debían quedar esperando').toBe(true);
         const respuestaMarcado = resultados[orden === 'marcado-primero' ? 0 : 1] as RespuestaApi;
-        const respuestaCobro = resultados[orden === 'marcado-primero' ? 1 : 0] as RespuestaApi;
-        comprobarSinErrores([respuestaMarcado, respuestaCobro]);
-        expect(respuestaCobro.status, respuestaCobro.texto.slice(0, 300)).toBe(201);
+        const respuestaPatch = resultados[orden === 'marcado-primero' ? 1 : 0] as RespuestaApi;
+        comprobarSinErrores([respuestaMarcado, respuestaPatch]);
+        expect(respuestaPatch.status, respuestaPatch.texto.slice(0, 300)).toBe(200);
         expect(respuestaMarcado.status, respuestaMarcado.texto.slice(0, 300)).toBe(201);
         expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(1);
         expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
       },
     );
 
-    it.each(['posterior-primero', 'cobro-primero'] as const)(
-      'criterio 37: el registro posterior y el cobro de otro alumno de la misma clase a la vez, con la clase retenida (%s): los dos esperan, el cobro responde 201, el registro posterior se registra y ninguno termina en 40P01',
+    it.each(['posterior-primero', 'patch-primero'] as const)(
+      'criterios 33 y 37: el registro posterior y un PATCH de la clase a la vez, con la clase retenida (%s): los dos esperan, el PATCH responde 200, el registro posterior se registra y ninguno termina en 40P01',
       async (orden) => {
         const alumno = await crearAlumnoDeAsistencia(ctx, esc);
-        const cookie = en(ctx, esc, enLima(LUNES, '19:30')).secretaria;
-        await asegurarCajaDelDia(esc, LUNES);
-        const cliente = await sembrarCobrable(esc.e, { reservaVenceEn: enLima('2026-11-20', '10:00') });
-        const posterior = () => registrarPosterior(ctx, cookie, alumno.alumnoId, LUNES, '18:05');
-        const cobro = () => ctx.http.post(rutaCobro(cliente.solicitudId), cuerpoCobro('42.00'), { cookie });
+        const cookies = en(ctx, esc, enLima(LUNES, '19:30'));
+        const posterior = () => registrarPosterior(ctx, cookies.secretaria, alumno.alumnoId, LUNES, '18:05');
+        const cambio = () => patch(cookies.admin);
 
         const { resultados, todasEsperaron } = await conClaseRetenida({
           academiaId: A(),
           claseId: esc.e.lunes.id,
-          cambio: { tipo: 'bloquear' },
           liberar: 'ROLLBACK',
-          enviar: orden === 'posterior-primero' ? [posterior, cobro] : [cobro, posterior],
+          enviar: orden === 'posterior-primero' ? [posterior, cambio] : [cambio, posterior],
         });
 
-        expect(todasEsperaron, 'el registro posterior y el cobro debían quedar esperando la clase').toBe(true);
+        expect(todasEsperaron, 'el registro posterior y el PATCH debían quedar esperando').toBe(true);
         const respuestaPosterior = resultados[orden === 'posterior-primero' ? 0 : 1] as RespuestaApi;
-        const respuestaCobro = resultados[orden === 'posterior-primero' ? 1 : 0] as RespuestaApi;
-        comprobarSinErrores([respuestaPosterior, respuestaCobro]);
-        expect(respuestaCobro.status, respuestaCobro.texto.slice(0, 300)).toBe(201);
+        const respuestaPatch = resultados[orden === 'posterior-primero' ? 1 : 0] as RespuestaApi;
+        comprobarSinErrores([respuestaPosterior, respuestaPatch]);
+        expect(respuestaPatch.status, respuestaPatch.texto.slice(0, 300)).toBe(200);
         expect(respuestaPosterior.status, respuestaPosterior.texto.slice(0, 300)).toBe(201);
         expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(1);
       },
     );
+
+    it('criterio 33: el cobro de otro alumno de la misma clase ya no espera la fila de la clase (el cupo es de la hora): responde 201 con la clase retenida', async () => {
+      await crearAlumnoDeAsistencia(ctx, esc);
+      const cookie = en(ctx, esc, enLima(LUNES, '18:05')).secretaria;
+      await asegurarCajaDelDia(esc, LUNES);
+      const cliente = await sembrarCobrable(esc.e, { reservaVenceEn: enLima('2026-11-20', '10:00') });
+
+      const { respuesta } = await conClaseRetenidaYRelojQueAvanza({
+        claseIds: [esc.e.lunes.id],
+        peticion: () => ctx.http.post(rutaCobro(cliente.solicitudId), cuerpoCobro('42.00'), { cookie }),
+        debeEsperar: false,
+      });
+
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+    });
 
     it('criterio 37: dos marcados de la misma clase (de dos alumnos) no se esperan entre sí: con la clase retenida con FOR NO KEY UPDATE, los dos responden 201', async () => {
       const uno = await crearAlumnoDeAsistencia(ctx, esc);
@@ -277,10 +291,10 @@ describe('el marcado toma su clase antes de leer «ahora» (criterio 37)', () =>
       const cookie = en(ctx, esc, enLima(LUNES, '18:05')).secretaria;
       const retenedor = await abrirRetenedor(A());
       try {
-        await retenedor.consultar('UPDATE clases SET aforo = aforo WHERE academia_id = $1::uuid AND id = $2::uuid', [
-          A(),
-          esc.e.lunes.id,
-        ]);
+        await retenedor.consultar(
+          'UPDATE clases SET actualizado_en = actualizado_en WHERE academia_id = $1::uuid AND id = $2::uuid',
+          [A(), esc.e.lunes.id],
+        );
 
         const respuestas = await conLimite(
           Promise.all([marcar(ctx, 'QR', cookie, uno), marcar(ctx, 'MANUAL', cookie, dos)]),

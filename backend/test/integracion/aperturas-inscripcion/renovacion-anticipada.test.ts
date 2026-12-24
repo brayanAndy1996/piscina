@@ -1,5 +1,7 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): la oferta trae `horas` y `conPrioridad` es una lista de día y hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { sembrarApertura, T05_DIC } from '../../utilidades/aperturas-inscripcion';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -71,7 +73,7 @@ describe('renovación anticipada de enero desde la apertura (criterio 20)', () =
       mesesPermitidos: string[];
       mes: string;
       ventana: { desde: string; hasta: string };
-      clases: { id: string; conPrioridad: boolean; cuposRestantes: number }[];
+      horas: { diaSemana: number; horaInicio: string; conPrioridad: boolean; cuposRestantes: number }[];
     };
   };
 
@@ -88,7 +90,7 @@ describe('renovación anticipada de enero desde la apertura (criterio 20)', () =
       expect(oferta.ventana).toEqual({ desde: '2026-12-01', hasta: '2026-12-31' });
     });
 
-    it('criterio 20: la oferta cumple `ofertaRenovacionSchema` (estricto) y marca las tres clases del titular con prioridad y con cupo (su lugar está apartado)', async () => {
+    it('criterio 20: la oferta cumple `ofertaRenovacionSchema` (estricto) y marca los tres días y horas del titular con prioridad y con cupo (su lugar está apartado)', async () => {
       const { ofertaRenovacionSchema } = await cargarContratosDe010a();
       await abrirEnero();
       const alumnoId = await alumnoConDiciembre();
@@ -96,14 +98,11 @@ describe('renovación anticipada de enero desde la apertura (criterio 20)', () =
       const respuesta = await pedirOferta(ctx, cookies.secretaria, alumnoId, MES_ENERO);
 
       expect(ofertaRenovacionSchema.safeParse(respuesta.body).success, respuesta.texto).toBe(true);
-      const conPrioridad = ofertaDe(respuesta)
-        .clases.filter((clase) => clase.conPrioridad)
-        .map((clase) => clase.id)
-        .sort();
-      expect(conPrioridad).toEqual([esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id].sort());
-      for (const clase of ofertaDe(respuesta).clases.filter((c) => c.conPrioridad)) {
-        expect(clase.cuposRestantes, clase.id).toBeGreaterThan(0);
-      }
+      const conPrioridad = ofertaDe(respuesta).horas.filter((hora) => hora.conPrioridad);
+      expect(conPrioridad.map((h) => ({ diaSemana: h.diaSemana, horaInicio: h.horaInicio }))).toEqual(
+        horarioDeClases([esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id]),
+      );
+      for (const hora of conPrioridad) expect(hora.cuposRestantes, `día ${hora.diaSemana}`).toBeGreaterThan(0);
     });
 
     it('criterio 20: sin apertura, el 05/12 la oferta no permite enero (`mesesPermitidos` vacío) y `ventana.desde` es el 27/12, como hoy', async () => {
@@ -114,7 +113,7 @@ describe('renovación anticipada de enero desde la apertura (criterio 20)', () =
       const oferta = ofertaDe(respuesta);
       expect(oferta.mesesPermitidos).toEqual([]);
       expect(oferta.ventana).toEqual({ desde: '2026-12-27', hasta: '2026-12-31' });
-      expect(oferta.clases).toEqual([]);
+      expect(oferta.horas).toEqual([]);
     });
 
     it('criterio 20: con una apertura posterior al inicio de la ventana (29/12) `ventana.desde` sigue siendo el 27/12 (el menor) y enero no se permite el 05/12', async () => {
@@ -153,7 +152,7 @@ describe('renovación anticipada de enero desde la apertura (criterio 20)', () =
   });
 
   describe('renovar enero en efectivo', () => {
-    it('criterio 20: con la apertura y la caja abierta de hoy responde 201 con la matrícula de enero VIGENTE, conPrioridad en sus tres clases y S/ 120.00', async () => {
+    it('criterio 20: con la apertura y la caja abierta de hoy responde 201 con la matrícula de enero VIGENTE, conPrioridad en sus tres días y S/ 120.00', async () => {
       await abrirEnero();
       const alumnoId = await alumnoConDiciembre();
 
@@ -164,8 +163,8 @@ describe('renovación anticipada de enero desde la apertura (criterio 20)', () =
       const cuerpo = renovacionDe(respuesta, 201);
       expect(cuerpo.renovacion).toMatchObject({ mes: MES_ENERO, estado: 'VIGENTE', total: '120.00' });
       expect(cuerpo.renovacion.fechaInicio).toBe('2027-01-01');
-      expect(cuerpo.renovacion.conPrioridad.sort()).toEqual(
-        [esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id].sort(),
+      expect([...cuerpo.renovacion.conPrioridad].sort((a, b) => a.diaSemana - b.diaSemana)).toEqual(
+        horarioDeClases([esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id]),
       );
       expect(cuerpo.pago).toMatchObject({ metodo: 'EFECTIVO', estado: 'CONFIRMADO', monto: '120.00' });
       expect((await matriculaDelMes(A(), alumnoId, { anio: 2027, mes: 1 })).estado).toBe('VIGENTE');

@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 25; D-43 punto 9, aprobada por Bryan el 22/12/2026): en la entrada pública, una sola hora para todos los días.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { filasDelHorario, type FilaGuardada, type Nivel, ponerHorario } from '../../utilidades/dia-y-hora';
@@ -83,14 +84,18 @@ describe('criterio 5: el envío de la inscripción guarda día, hora y nivel', (
   it.each(['público', 'de recepción'])(
     'criterio 5: el envío %s guarda una fila por clase con su día, hora y nivel y `agregada_en` nula',
     async (quien) => {
-      const cuerpo = await cuerpoInscripcion(e, { clases: [e.lunes17, e.miercoles, e.viernes] });
-      const opciones = quien === 'público' ? undefined : { cookie: cookieDeUsuario(e.secretariaA, AHORA_005) };
+      // 038b, criterio 25: en la entrada pública, una sola hora; recepción puede poner horas distintas.
+      const publico = quien === 'público';
+      const cuerpo = await cuerpoInscripcion(e, {
+        clases: [publico ? e.lunes : e.lunes17, e.miercoles, e.viernes],
+      });
+      const opciones = publico ? undefined : { cookie: cookieDeUsuario(e.secretariaA, AHORA_005) };
 
       const respuesta = await ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo, opciones);
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
       expect(await filasDelHorario(e.A.id, await unicaMatricula())).toEqual([
-        fila(1, '17:00'),
+        fila(1, publico ? '18:00' : '17:00'),
         fila(3, '18:00'),
         fila(5, '18:00'),
       ]);

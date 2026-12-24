@@ -33,7 +33,7 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada
 - [x] T15 · adversarial · `rondas.md`, máximo 3: claves de más en cualquier ruta del entrenador, volcado del padrón, DNI como oráculo,
   pendiente visible en `mi-panel` o en `estilos`, confirmar una versión que cambió, aprobar y rechazar a la vez, id de otro tipo o de B
 - [x] T16 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T17 · documentador · Criterio 35 y cierre, cuando `docs/`, `README.md` y `specs/backlog.md` estén libres
+- [x] T17 · documentador · Criterio 35 y cierre, cuando `docs/`, `README.md` y `specs/backlog.md` estén libres
 
 ## 041b · Fotos con aprobación
 

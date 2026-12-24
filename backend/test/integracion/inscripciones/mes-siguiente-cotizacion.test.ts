@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el nivel y los ids de clases dejan de decidir la selección (se manda `horario`): se retiran los casos de otro nivel, de otra academia y de una clase inexistente.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -217,10 +218,7 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         'una franja que el plan no permite (lunes a las 08:00)',
         () => [esc.e.lunes08.id, esc.e.miercoles.id, esc.e.viernes.id],
       ],
-      ['otro nivel (lunes INTERMEDIO)', () => [esc.e.intermedioLunes.id, esc.e.miercoles.id, esc.e.viernes.id]],
-      ['menos clases que las veces por semana', () => [esc.e.lunes.id]],
-      ['una clase de otra academia', () => [esc.e.lunesB.id, esc.e.miercoles.id, esc.e.viernes.id]],
-      ['una clase que no existe', () => ['3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f', esc.e.miercoles.id, esc.e.viernes.id]],
+      ['menos días que las veces por semana', () => [esc.e.lunes.id]],
     ])('criterio 3: %s responde 409 SELECCION_NO_VALIDA para M+1', async (_nombre, claseIds) => {
       const respuesta = await cotizarPublico(
         ctx,

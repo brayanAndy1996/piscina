@@ -1,6 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`: el cupo es el de la hora de cada clase que entra.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en } from '../../utilidades/escenario-asistencia';
@@ -9,7 +11,7 @@ import {
   ACCION_HORARIO,
   cambiarHorario,
   clasesDeLaMatricula,
-  clasesSinCupo,
+  horasSinCupo,
   crearAlumnoDeHorario,
   type EscenarioDeHorario,
   instantaneaDeHorario,
@@ -40,11 +42,11 @@ import {
 } from '../../utilidades/inscripciones';
 import type { ClaseDePrueba, PlanDePrueba } from '../../utilidades/planes-clases';
 
-// Criterio 36 (crítico, HU-03, RN-11): cada clase que entra necesita cupo libre para el alumno en el mes de la matrícula (definición de «Cupo libre», con las reservas de prioridad si es M+1); si no, 409 `SIN_CUPO` con `detalles.claseIds`. Las clases que se quedan no se vuelven a comprobar. Pruebas deterministas: un cambio y una renovación
+// Criterio 36 (crítico, HU-03, RN-11): cada día y hora que entra necesita cupo libre (038b: `detalles.horas`) para el alumno en el mes de la matrícula (definición de «Cupo libre», con las reservas de prioridad si es M+1); si no, 409 `SIN_CUPO` con `detalles.horas`. Las clases que se quedan no se vuelven a comprobar. Pruebas deterministas: un cambio y una renovación
 // por el último cupo de c, uno solo entra; un cambio y un envío de la inscripción pública (005) por el último cupo de M, uno solo entra; dos alumnos que intercambian clases llenas reciben los dos `SIN_CUPO`. La ocupación nunca pasa del aforo.
 // Cómo se prueba (como en el criterio 10 de la 010a): la prueba retiene con `SELECT … FOR UPDATE` la fila de la clase (la que toma `bloquearClasesParaCupo`), envía las peticiones en orden, comprueba con `pg_locks` que todas esperan y recién entonces suelta: la primera en llegar a la cola gana; se prueba en los dos órdenes de llegada, y a la vez sin retener nada.
 // Lecturas estrictas elegidas: (1) «ahora» es el viernes 27/11/2026 a las 10:00 de Lima, dentro de la ventana de renovación de diciembre (N = 5): la matrícula de M es la de noviembre y la de M+1, la de diciembre; (2) el alumno que cambia la matrícula de M+1 es «titular» de una clase c si tiene una matrícula de M `VIGENTE` con c, sin contar la matrícula de M+1 que
-// está cambiando («En todos los casos no cuenta la matrícula que A está cambiando»), y a los demás titulares de c, a los de otros alumnos y a quien no es titular los trata la definición; (3) `detalles.claseIds` trae solo las clases que entran y no tienen cupo, no las que se quedan; (4) un rechazo `SIN_CUPO` no escribe nada, ni siquiera las clases que sí tenían cupo;
+// está cambiando («En todos los casos no cuenta la matrícula que A está cambiando»), y a los demás titulares de c, a los de otros alumnos y a quien no es titular los trata la definición; (3) `detalles.horas` trae solo las clases que entran y no tienen cupo, no las que se quedan; (4) un rechazo `SIN_CUPO` no escribe nada, ni siquiera las clases que sí tenían cupo;
 // (5) una reserva de 24 horas sin vencer o una renovación en verificación ocupan cupo, una reserva vencida no (`contarOcupacion` de 005); (6) la ocupación se lee con el mismo conteo que la 005 (`ocupacionDeClase`: `VIGENTE`, o `RESERVADA` sin vencer).
 
 const AFORO = 20;
@@ -77,7 +79,7 @@ describe('el cupo en la clase destino (criterio 36)', () => {
   const alSabado18 = (cookie: string, matriculaId: string) => cambiarHorario(ctx, cookie, matriculaId, [sabado18.id]);
 
   describe('en el mes en curso (noviembre)', () => {
-    it('criterio 36: con un cupo libre (19 de 20), el primero entra (200) y el segundo recibe 409 SIN_CUPO con detalles.claseIds; la ocupación queda en 20 y el rechazado no cambia', async () => {
+    it('criterio 36: con un cupo libre (19 de 20), el primero entra (200) y el segundo recibe 409 SIN_CUPO con detalles.horas; la ocupación queda en 20 y el rechazado no cambia', async () => {
       await llenarClase(A(), sabado18.id, planSabados.id, AFORO - 1, { mes: NOVIEMBRE });
       const [primero, segundo] = [await alumnoDelSabado17(), await alumnoDelSabado17()];
 
@@ -87,7 +89,7 @@ describe('el cupo en la clase destino (criterio 36)', () => {
 
       expect(entra.status, entra.texto).toBe(200);
       expect(resumen(sinCupo), sinCupo.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(sinCupo)).toEqual([sabado18.id]);
+      expect(horasSinCupo(sinCupo)).toEqual(horarioDeClases([sabado18.id]));
       expect(await instantaneaDeHorario(esc), 'el rechazo no escribe ni audita').toBe(antes);
       expect(await clasesDeLaMatricula(A(), primero.matriculaId)).toEqual([sabado18.id]);
       expect(await clasesDeLaMatricula(A(), segundo.matriculaId)).toEqual([esc.sabado17.id]);
@@ -102,7 +104,7 @@ describe('el cupo en la clase destino (criterio 36)', () => {
       const respuesta = await alSabado18(cookies.secretaria, alumno.matriculaId);
 
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(respuesta)).toEqual([sabado18.id]);
+      expect(horasSinCupo(respuesta)).toEqual(horarioDeClases([sabado18.id]));
       expect(await instantaneaDeHorario(esc)).toBe(antes);
       expect(await leerAuditoriaDeAcademia(A(), ACCION_HORARIO)).toEqual([]);
     });
@@ -162,7 +164,7 @@ describe('el cupo en la clase destino (criterio 36)', () => {
       expect(await ocupacion(esc.e.miercoles.id, NOVIEMBRE), 'la clase que se queda sigue como estaba').toBe(AFORO + 1);
     });
 
-    it('criterio 36: con una clase que entra con cupo y otra llena, detalles.claseIds trae solo la llena y no se escribe ninguna (ni la que sí tenía cupo)', async () => {
+    it('criterio 36: con una clase que entra con cupo y otra llena, detalles.horas trae solo la llena y no se escribe ninguna (ni la que sí tenía cupo)', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await llenarClase(A(), esc.miercoles19.id, esc.e.plan.id, AFORO, { mes: NOVIEMBRE });
       const antes = await instantaneaDeHorario(esc);
@@ -174,11 +176,11 @@ describe('el cupo en la clase destino (criterio 36)', () => {
       ]);
 
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(respuesta)).toEqual([esc.miercoles19.id]);
+      expect(horasSinCupo(respuesta)).toEqual(horarioDeClases([esc.miercoles19.id]));
       expect(await instantaneaDeHorario(esc)).toBe(antes);
     });
 
-    it('criterio 36: con dos clases llenas que entran, detalles.claseIds trae las dos', async () => {
+    it('criterio 36: con dos clases llenas que entran, detalles.horas trae las dos', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await llenarClase(A(), esc.e.lunes17.id, esc.e.plan.id, AFORO, { mes: NOVIEMBRE });
       await llenarClase(A(), esc.miercoles19.id, esc.e.plan.id, AFORO, { mes: NOVIEMBRE });
@@ -190,7 +192,7 @@ describe('el cupo en la clase destino (criterio 36)', () => {
       ]);
 
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(respuesta)).toEqual([esc.e.lunes17.id, esc.miercoles19.id].sort());
+      expect(horasSinCupo(respuesta)).toEqual(horarioDeClases([esc.e.lunes17.id, esc.miercoles19.id]));
     });
   });
 
@@ -215,7 +217,7 @@ describe('el cupo en la clase destino (criterio 36)', () => {
 
       expect(entra.status, entra.texto).toBe(200);
       expect(resumen(sinCupo), sinCupo.texto).toEqual([409, 'SIN_CUPO']);
-      expect(clasesSinCupo(sinCupo)).toEqual([sabado18.id]);
+      expect(horasSinCupo(sinCupo)).toEqual(horarioDeClases([sabado18.id]));
       expect(await ocupacion(sabado18.id, DICIEMBRE)).toBe(1);
       expect(await ocupacion(sabado18.id, NOVIEMBRE)).toBe(AFORO - 1);
     });
@@ -434,9 +436,9 @@ describe('el cupo en la clase destino (criterio 36)', () => {
         const deY = await cambiarHorario(ctx, cookies.secretaria, y.matriculaId, [esc.sabado17.id]);
 
         expect(resumen(deX), deX.texto).toEqual([409, 'SIN_CUPO']);
-        expect(clasesSinCupo(deX)).toEqual([sabado18.id]);
+        expect(horasSinCupo(deX)).toEqual(horarioDeClases([sabado18.id]));
         expect(resumen(deY), deY.texto).toEqual([409, 'SIN_CUPO']);
-        expect(clasesSinCupo(deY)).toEqual([esc.sabado17.id]);
+        expect(horasSinCupo(deY)).toEqual(horarioDeClases([esc.sabado17.id]));
         expect(await ocupacion(esc.sabado17.id, NOVIEMBRE)).toBe(AFORO);
         expect(await ocupacion(sabado18.id, NOVIEMBRE)).toBe(AFORO);
       });

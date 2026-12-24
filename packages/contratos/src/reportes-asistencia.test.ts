@@ -205,14 +205,12 @@ describe('las respuestas son estrictas (criterios 9, 15 y 21)', () => {
     horaInicio: '18:00',
     horaFin: '19:00',
     entrenador: { nombres: 'Mario', apellidos: 'Castro' },
-    aforo: 20,
     asistentes: 3,
     puntuales: 2,
     tardes: 1,
     deOtroHorario: 1,
     recuperando: 0,
     faltas: 1,
-    porcentajeOcupacion: '15.0',
   };
   const cabecera = {
     reporte: 'ASISTENCIA_GENERAL',
@@ -235,7 +233,16 @@ describe('las respuestas son estrictas (criterios 9, 15 y 21)', () => {
   };
 
   it('R4 acepta su forma y rechaza una sesión con el nombre de un alumno o un porcentaje con coma flotante larga', () => {
-    const respuesta = { ...cabecera, sesiones: [sesion], porClase: [], totales };
+    const hora = {
+      diaSemana: 1,
+      horaInicio: '18:00',
+      fechas: 2,
+      cupo: 50,
+      asistentes: 50,
+      promedioPorFecha: '25.0',
+      porcentajeOcupacion: '50.0',
+    };
+    const respuesta = { ...cabecera, sesiones: [sesion], porClase: [], porHora: [hora], totales };
     expect(respuestaAsistenciaGeneralSchema.safeParse(respuesta).success).toBe(true);
     expect(
       respuestaAsistenciaGeneralSchema.safeParse({ ...respuesta, sesiones: [{ ...sesion, alumno: 'Ana Zapata' }] })
@@ -244,9 +251,10 @@ describe('las respuestas son estrictas (criterios 9, 15 y 21)', () => {
     expect(
       respuestaAsistenciaGeneralSchema.safeParse({
         ...respuesta,
-        sesiones: [{ ...sesion, porcentajeOcupacion: '15.000000001' }],
+        porHora: [{ ...hora, porcentajeOcupacion: '50.000000001' }],
       }).success,
     ).toBe(false);
+    expect(respuestaAsistenciaGeneralSchema.safeParse({ ...respuesta, porHora: null }).success).toBe(true);
     expect(respuestaAsistenciaGeneralSchema.safeParse({ ...respuesta, alcance: 'PROPIO' }).success).toBe(false);
   });
 

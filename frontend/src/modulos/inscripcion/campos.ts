@@ -1,5 +1,4 @@
 import {
-  type ClasePublica,
   enviarInscripcionSchema,
   esMenorDeEdad,
   fechaSchema,
@@ -8,6 +7,7 @@ import {
   validarFechaNacimiento,
 } from '@aquagestion/contratos';
 import type { ZodError } from 'zod';
+import { horarioDe, SIN_SELECCION, type SeleccionDeHorario } from '../horario/horario';
 
 /**
  * Los campos del formulario de inscripción y su validación por pasos con los esquemas compartidos (criterio 43 de 005). La web no
@@ -48,7 +48,8 @@ export interface CamposInscripcion {
     parentesco: string;
     correo: string;
   };
-  inscripcion: { planId: string; claseIds: string[]; mes: string };
+  /** Lo elegido del plan: los días y la hora (038b); en recepción, horas distintas por día. */
+  inscripcion: { planId: string; seleccion: SeleccionDeHorario; mes: string };
   consentimientos: { datosPersonales: boolean; deslinde: boolean; imagen: boolean };
 }
 
@@ -74,7 +75,7 @@ export const CAMPOS_INICIALES: CamposInscripcion = {
     contactoEsApoderado: false,
   },
   apoderado: { nombres: '', apellidos: '', dni: '', telefono: '', parentesco: '', correo: '' },
-  inscripcion: { planId: '', claseIds: [], mes: '' },
+  inscripcion: { planId: '', seleccion: SIN_SELECCION, mes: '' },
   consentimientos: { datosPersonales: false, deslinde: false, imagen: false },
 };
 
@@ -198,6 +199,8 @@ export interface DatosDelEnvio {
   /** La versión de los textos de consentimiento que vio. */
   version: string;
   menor: boolean;
+  /** Con sesión de recepción: se envían las horas distintas por día, si las eligió (criterio 25). */
+  permiteDistintas?: boolean;
 }
 
 /** El cuerpo de `POST /inscripcion`. Se valida con `enviarInscripcionSchema` antes de enviarlo. */
@@ -209,7 +212,7 @@ export function construirEnvio(campos: CamposInscripcion, datos: DatosDelEnvio):
     ...(datos.menor ? { apoderado: sinVacios(campos.apoderado) } : {}),
     inscripcion: {
       planId: campos.inscripcion.planId,
-      claseIds: campos.inscripcion.claseIds,
+      horario: horarioDe(campos.inscripcion.seleccion, datos.permiteDistintas ?? false),
       mes: datos.mes,
       montoMostrado: datos.montoMostrado,
       ...(datos.codigoDescuento ? { codigoDescuento: datos.codigoDescuento } : {}),
@@ -240,7 +243,6 @@ const ESQUEMA_ALUMNO = enviarInscripcionSchema.shape.alumno;
 const ESQUEMA_DATOS = ESQUEMA_ALUMNO.omit({ nivel: true });
 const ESQUEMA_FICHA = enviarInscripcionSchema.shape.fichaMedica;
 const ESQUEMA_APODERADO = enviarInscripcionSchema.shape.apoderado.unwrap();
-const ESQUEMA_ELECCION = enviarInscripcionSchema.shape.inscripcion.pick({ planId: true, claseIds: true });
 const ESQUEMA_CONSENTIMIENTOS = enviarInscripcionSchema.shape.consentimientos;
 
 function conPrefijo(prefijo: string, errores: Errores): Errores {
@@ -283,6 +285,8 @@ export interface ContextoDePaso {
   plan: PlanPublico | undefined;
   /** Los meses que ofrece la API (`AAAA-MM`): el paso del mes exige uno de ellos. */
   mesesOfrecidos?: readonly string[];
+  /** Con sesión de recepción se puede elegir una hora por día. */
+  permiteDistintas?: boolean;
 }
 
 /** Los errores de un paso, o un objeto vacío si está bien. Valida con los esquemas compartidos. */
@@ -343,17 +347,14 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
         errores['inscripcion.planId'] = 'Elige un plan.';
         return errores;
       }
-      const resultado = ESQUEMA_ELECCION.safeParse({
-        planId: campos.inscripcion.planId,
-        claseIds: campos.inscripcion.claseIds,
-      });
-      if (!resultado.success) {
-        const deLista = erroresDeEsquema(resultado.error);
-        if (deLista['claseIds']) errores['inscripcion.claseIds'] = deLista['claseIds'];
-      }
-      const cantidad = contexto.plan.vecesPorSemana;
-      if (!('inscripcion.claseIds' in errores) && campos.inscripcion.claseIds.length !== cantidad) {
-        errores['inscripcion.claseIds'] = cantidad === 1 ? 'Elige 1 clase.' : `Elige ${cantidad} clases, una por día.`;
+      const { seleccion } = campos.inscripcion;
+      const veces = contexto.plan.vecesPorSemana;
+      const permite = contexto.permiteDistintas ?? false;
+      if (seleccion.dias.length !== veces) {
+        errores['inscripcion.dias'] = veces === 1 ? 'Elige 1 día.' : `Elige ${veces} días.`;
+      } else if (horarioDe(seleccion, permite).length !== veces) {
+        errores['inscripcion.horario'] =
+          permite && seleccion.distintas ? 'Elige la hora de cada día.' : 'Elige la hora.';
       }
       return errores;
     }
@@ -368,46 +369,12 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Oferta: planes y clases
+// Oferta: planes
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 /** Los planes que aplican al nivel elegido (RN-07, D-15). */
 export function planesParaNivel(planes: readonly PlanPublico[], nivel: string): PlanPublico[] {
   return planes.filter((plan) => (plan.nivelesAplicables as readonly string[]).includes(nivel));
-}
-
-/**
- * Las clases que se pueden elegir con un plan y un nivel: del nivel, en un día y una franja del plan (criterio 43). Ordenadas por día y
- * hora, como las muestra la web.
- */
-export function clasesParaPlan(clases: readonly ClasePublica[], plan: PlanPublico, nivel: string): ClasePublica[] {
-  return clases
-    .filter(
-      (clase) =>
-        clase.nivel === nivel &&
-        plan.diasPermitidos.includes(clase.diaSemana) &&
-        plan.franjasPermitidas.includes(clase.horaInicio),
-    )
-    .sort(
-      (a, b) => a.diaSemana - b.diaSemana || (a.horaInicio < b.horaInicio ? -1 : a.horaInicio > b.horaInicio ? 1 : 0),
-    );
-}
-
-/**
- * Elige o quita una clase: una sola por día (elegir otra del mismo día reemplaza a la anterior). Con todas las que pide el plan ya
- * elegidas, otro día no se agrega. Devuelve la lista nueva.
- */
-export function alternarClase(
-  elegidas: readonly string[],
-  clase: ClasePublica,
-  conocidas: readonly ClasePublica[],
-  vecesPorSemana: number,
-): string[] {
-  if (elegidas.includes(clase.id)) return elegidas.filter((id) => id !== clase.id);
-  const delMismoDia = new Set(conocidas.filter((otra) => otra.diaSemana === clase.diaSemana).map((otra) => otra.id));
-  const resto = elegidas.filter((id) => !delMismoDia.has(id));
-  if (resto.length >= vecesPorSemana) return [...elegidas];
-  return [...resto, clase.id];
 }
 
 export { nuevaClaveUuid as nuevaClaveDeEnvio } from '../../lib/uuid';

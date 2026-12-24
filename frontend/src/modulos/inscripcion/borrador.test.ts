@@ -1,4 +1,4 @@
-import type { ClasePublica, PlanPublico } from '@aquagestion/contratos';
+import type { DiaSemana, HoraConCupo, PlanPublico } from '@aquagestion/contratos';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   borrarBorrador,
@@ -14,6 +14,7 @@ import {
   VIGENCIA_DEL_BORRADOR_MS,
 } from './borrador';
 import { CAMPOS_INICIALES, type CamposInscripcion } from './campos';
+import { SIN_SELECCION } from '../horario/horario';
 
 // Lote 029, cambio 3 (criterios 3.1 a 3.5): el borrador de la inscripción en el `sessionStorage` de la pestaña. Lógica pura y de almacenamiento.
 
@@ -22,6 +23,10 @@ const CLAVE = '6f0f8b5e-1c0a-4f6e-9a63-7a3d1b2c4d5e';
 
 function escrito(extra: Partial<CamposInscripcion['alumno']> = {}): CamposInscripcion {
   return { ...CAMPOS_INICIALES, alumno: { ...CAMPOS_INICIALES.alumno, nombres: 'Lucía', ...extra } };
+}
+
+function elegir(dias: DiaSemana[], hora = '') {
+  return { ...SIN_SELECCION, dias, hora, porDia: {} };
 }
 
 function sinConsentimientos({ alumno, fichaMedica, apoderado, inscripcion }: CamposInscripcion) {
@@ -183,7 +188,10 @@ describe('Borrador: qué cuenta como escrito', () => {
     expect(hayAlgoEscrito(escrito({ nombres: '   ' }))).toBe(false);
     expect(hayAlgoEscrito(escrito())).toBe(true);
     expect(
-      hayAlgoEscrito({ ...CAMPOS_INICIALES, inscripcion: { ...CAMPOS_INICIALES.inscripcion, claseIds: ['x'] } }),
+      hayAlgoEscrito({
+        ...CAMPOS_INICIALES,
+        inscripcion: { ...CAMPOS_INICIALES.inscripcion, seleccion: elegir([1]) },
+      }),
     ).toBe(true);
     expect(
       hayAlgoEscrito({
@@ -205,13 +213,13 @@ describe('Borrador: paso y mes al restaurar (criterio 3.3)', () => {
     expect(pasoRestaurado('mes', ADULTO)).toBe('datos');
   });
 
-  it('un mes que ya no se ofrece descarta mes, plan y clases', () => {
+  it('un mes que ya no se ofrece descarta mes, plan y horario', () => {
     const campos: CamposInscripcion = {
       ...escrito(),
-      inscripcion: { planId: 'p', claseIds: ['c'], mes: '2026-11' },
+      inscripcion: { planId: 'p', seleccion: elegir([1], '18:00'), mes: '2026-11' },
     };
     expect(conMesVigente(campos, ['2026-11', '2026-12'])).toBe(campos);
-    expect(conMesVigente(campos, ['2026-12']).inscripcion).toEqual({ planId: '', claseIds: [], mes: '' });
+    expect(conMesVigente(campos, ['2026-12']).inscripcion).toEqual({ planId: '', seleccion: SIN_SELECCION, mes: '' });
     expect(conMesVigente(escrito(), ['2026-12']).inscripcion.mes).toBe('');
   });
 
@@ -247,54 +255,40 @@ describe('Borrador: la selección contra la oferta del mes (criterio 3.3)', () =
     nivelesAplicables: ['BASICO'],
     ...extra,
   });
-  const clase = (id: string, diaSemana: ClasePublica['diaSemana'], cuposRestantes = 5): ClasePublica => ({
-    id,
-    nivel: 'BASICO',
+  const hora = (diaSemana: HoraConCupo['diaSemana'], cuposRestantes = 5): HoraConCupo => ({
     diaSemana,
     horaInicio: '18:00',
-    horaFin: '19:00',
     cuposRestantes,
   });
-  const seleccion = (planId: string, claseIds: string[]): CamposInscripcion => ({
+  const seleccion = (planId: string, dias: DiaSemana[]): CamposInscripcion => ({
     ...escrito({ nivel: 'BASICO' }),
-    inscripcion: { planId, claseIds, mes: '' },
+    inscripcion: { planId, seleccion: elegir(dias, '18:00'), mes: '' },
   });
 
   it('sin cambios devuelve el mismo objeto', () => {
-    const campos = seleccion('p1', ['lunes', 'miercoles']);
-    expect(
-      conSeleccionVigente(campos, { planes: [plan('p1')], clases: [clase('lunes', 1), clase('miercoles', 3)] }),
-    ).toBe(campos);
+    const campos = seleccion('p1', [1, 3]);
+    expect(conSeleccionVigente(campos, { planes: [plan('p1')], horas: [hora(1), hora(3)] })).toBe(campos);
   });
 
-  it('un plan que ya no está descarta plan y clases', () => {
-    const resultado = conSeleccionVigente(seleccion('p1', ['lunes']), {
-      planes: [plan('p2')],
-      clases: [clase('lunes', 1)],
-    });
-    expect(resultado.inscripcion).toEqual({ planId: '', claseIds: [], mes: '' });
+  it('un plan que ya no está descarta plan y horario', () => {
+    const resultado = conSeleccionVigente(seleccion('p1', [1]), { planes: [plan('p2')], horas: [hora(1)] });
+    expect(resultado.inscripcion).toEqual({ planId: '', seleccion: SIN_SELECCION, mes: '' });
     expect(resultado.alumno.nombres).toBe('Lucía');
   });
 
   it('un plan que no aplica al nivel también se descarta', () => {
-    const resultado = conSeleccionVigente(seleccion('p1', ['lunes']), {
+    const resultado = conSeleccionVigente(seleccion('p1', [1]), {
       planes: [plan('p1', { nivelesAplicables: ['AVANZADO'] })],
-      clases: [clase('lunes', 1)],
+      horas: [hora(1)],
     });
     expect(resultado.inscripcion.planId).toBe('');
   });
 
-  it('una clase que no está o tiene 0 cupos se quita y el plan se conserva', () => {
-    const resultado = conSeleccionVigente(seleccion('p1', ['lunes', 'miercoles']), {
-      planes: [plan('p1')],
-      clases: [clase('lunes', 1, 0), clase('otra', 3)],
-    });
-    expect(resultado.inscripcion.planId).toBe('p1');
-    expect(resultado.inscripcion.claseIds).toEqual([]);
-    const conUna = conSeleccionVigente(seleccion('p1', ['lunes', 'miercoles']), {
-      planes: [plan('p1')],
-      clases: [clase('lunes', 1), clase('miercoles', 3, 0)],
-    });
-    expect(conUna.inscripcion.claseIds).toEqual(['lunes']);
+  it('una hora llena o cerrada en alguno de los días se quita y el plan y los días se conservan', () => {
+    const llena = conSeleccionVigente(seleccion('p1', [1, 3]), { planes: [plan('p1')], horas: [hora(1, 0), hora(3)] });
+    expect(llena.inscripcion.planId).toBe('p1');
+    expect(llena.inscripcion.seleccion).toEqual(elegir([1, 3], ''));
+    const cerrada = conSeleccionVigente(seleccion('p1', [1, 3]), { planes: [plan('p1')], horas: [hora(1)] });
+    expect(cerrada.inscripcion.seleccion.hora).toBe('');
   });
 });

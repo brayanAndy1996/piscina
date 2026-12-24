@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo. No cambia ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -57,7 +58,6 @@ describe('el año de la vigencia de las clases va de 2000 a 2100 en la API (crit
     diaSemana: 2,
     horaInicio: '09:00',
     entrenadorId,
-    aforo: 30,
     ...vigencia,
   });
   const cuerpoLote = (vigencia: Record<string, unknown>) => ({
@@ -65,7 +65,6 @@ describe('el año de la vigencia de las clases va de 2000 a 2100 en la API (crit
     diasSemana: [2, 4],
     horaInicio: '09:00',
     entrenadorId,
-    aforo: 30,
     ...vigencia,
   });
   const crear = (vigencia: Record<string, unknown>) =>

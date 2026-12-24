@@ -13,7 +13,8 @@ import {
 // Los esquemas de la renovación (spec 010a, criterios 5 a 7 y 11) y la bandeja con renovaciones (criterio 14, DT-10).
 
 const clase = randomUUID();
-const base = { mes: '2026-12', planId: randomUUID(), claseIds: [clase] };
+const HORARIO = [{ diaSemana: 1, horaInicio: '18:00' }];
+const base = { mes: '2026-12', planId: randomUUID(), horario: HORARIO };
 
 describe('los cuerpos de la renovación (spec 010a)', () => {
   it('la cabecera y su largo máximo son los del contrato', () => {
@@ -21,12 +22,12 @@ describe('los cuerpos de la renovación (spec 010a)', () => {
     expect(DATOS_RENOVACION_LARGO_MAXIMO).toBe(2048);
   });
 
-  it('la cotización pide mes, plan y clases, y es estricta', () => {
+  it('la cotización pide mes, plan y horario, y es estricta', () => {
     expect(cotizarRenovacionSchema.safeParse(base).success).toBe(true);
     expect(cotizarRenovacionSchema.safeParse({ ...base, academiaId: randomUUID() }).success).toBe(false);
     expect(cotizarRenovacionSchema.safeParse({ ...base, mes: '12-2026' }).success).toBe(false);
-    expect(cotizarRenovacionSchema.safeParse({ ...base, claseIds: [] }).success).toBe(false);
-    expect(cotizarRenovacionSchema.safeParse({ ...base, claseIds: [clase, clase] }).success).toBe(false);
+    expect(cotizarRenovacionSchema.safeParse({ ...base, horario: [] }).success).toBe(false);
+    expect(cotizarRenovacionSchema.safeParse({ ...base, horario: [...HORARIO, ...HORARIO] }).success).toBe(false);
   });
 
   it('el efectivo suma la clave y el total mostrado, sin campos de más', () => {
@@ -80,7 +81,7 @@ describe('las respuestas (spec 010a)', () => {
     fechaFin: '2026-12-31',
     clasesTotales: 12,
     total: '120.00',
-    conPrioridad: [clase],
+    conPrioridad: HORARIO,
   };
 
   it('la respuesta de la renovación es estricta', () => {

@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 22, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo y la prioridad son por día y hora (`horas` en la oferta, `detalles.horas`, `conPrioridad` como día y hora) y el cupo bajado es el de la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diaYHoraDeClase, horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { rutaAprobacion, rutaRechazo } from '../../utilidades/escenario-pagos-007b';
@@ -10,7 +12,7 @@ import {
   cuerpoCotizacionRenovacion,
   detallesDe,
   DICIEMBRE,
-  fijarAforo,
+  fijarCupoDeClase,
   INSTANTES,
   instantaneaDeRenovacion,
   matriculaDelMes,
@@ -70,9 +72,11 @@ describe('la matrícula del mes en curso en verificación no da prioridad (crite
   const cuposDe = async (alumnoId: string): Promise<{ cuposRestantes: number; conPrioridad: boolean } | undefined> => {
     const oferta = await pedirOferta(ctx, cookies.secretaria, alumnoId, MES_DICIEMBRE);
     expect(oferta.status, oferta.texto).toBe(200);
+    const { diaSemana, horaInicio } = diaYHoraDeClase(clase.id);
     return (
-      oferta.body?.['clases'] as { id: string; cuposRestantes: number; conPrioridad: boolean }[] | undefined
-    )?.find((c) => c.id === clase.id);
+      oferta.body?.['horas'] as
+        { diaSemana: number; horaInicio: string; cuposRestantes: number; conPrioridad: boolean }[] | undefined
+    )?.find((h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio);
   };
   const renovarUnoTrasOtro = async (alumnoIds: readonly string[]): Promise<[number, string | undefined][]> => {
     const resultados: [number, string | undefined][] = [];
@@ -86,7 +90,7 @@ describe('la matrícula del mes en curso en verificación no da prioridad (crite
    * registra la renovación tardía de noviembre en c por Yape (en verificación).
    */
   async function prepararEscenario() {
-    await fijarAforo(esc.e.A.id, clase.id, 20);
+    await fijarCupoDeClase(esc.e.A.id, clase.id, 20);
     const titulares = await sembrarTitulares(esc.e.A.id, plan.id, 18, { claseIds: [clase.id] });
     const x1 = await crearAlumnoVencido(ctx, esc);
     const x2 = await crearAlumnoVencido(ctx, esc);
@@ -140,7 +144,7 @@ describe('la matrícula del mes en curso en verificación no da prioridad (crite
       const { respuesta } = await delSabado('EFECTIVO', y);
 
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['claseIds']).toEqual([clase.id]);
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([clase.id]));
       expect(await instantaneaDeRenovacion(ctx, esc)).toBe(antes);
       expect(await ocupacion(DICIEMBRE)).toBe(2);
     });
@@ -193,7 +197,7 @@ describe('la matrícula del mes en curso en verificación no da prioridad (crite
       const deLosTitulares = await renovarUnoTrasOtro(titulares);
 
       expect(deY.respuesta.status, deY.respuesta.texto).toBe(201);
-      expect(renovacionDe(deY.respuesta, 201).renovacion.conPrioridad).toEqual([clase.id]);
+      expect(renovacionDe(deY.respuesta, 201).renovacion.conPrioridad).toEqual(horarioDeClases([clase.id]));
       // Y ya pagó y compite como titular (criterio 44): 20 − 3 (diciembre) = 17 lugares para 18 titulares.
       expect(deLosTitulares).toEqual([...ok(17), [409, 'SIN_CUPO']]);
       expect(await ocupacion(DICIEMBRE)).toBe(20);
@@ -211,7 +215,7 @@ describe('la matrícula del mes en curso en verificación no da prioridad (crite
       expect(deT1.respuesta.status, deT1.respuesta.texto).toBe(201);
       const renovacion = renovacionDe(deT1.respuesta, 201);
       expect(renovacion.pago.estado).toBe('PENDIENTE_VERIFICACION');
-      expect(renovacion.renovacion.conPrioridad).toEqual([clase.id]);
+      expect(renovacion.renovacion.conPrioridad).toEqual(horarioDeClases([clase.id]));
       expect(await matriculaDelMes(esc.e.A.id, t1, DICIEMBRE)).toMatchObject({ estado: 'RESERVADA' });
       expect(await ocupacion(DICIEMBRE)).toBe(3);
       expect(await ocupacion(NOVIEMBRE)).toBe(19);

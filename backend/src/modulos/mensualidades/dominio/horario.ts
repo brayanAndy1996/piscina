@@ -28,22 +28,52 @@ export function sePuedeCambiarElHorario(matricula: MatriculaParaCambiar, mesEnCu
   return matricula.estado === 'RESERVADA' && matricula.reservaVenceEn === null;
 }
 
-export interface DiferenciaDeClases {
-  /** Las clases que la matrícula tiene y el pedido ya no incluye, ordenadas. */
-  readonly salen: readonly string[];
-  /** Las clases del pedido que la matrícula todavía no tiene, ordenadas. */
-  readonly entran: readonly string[];
-  /** Las clases que están en los dos lados, ordenadas. */
-  readonly seQuedan: readonly string[];
+/** Un día y una hora de un horario. */
+export interface DiaYHoraDeHorario {
+  readonly diaSemana: number;
+  readonly horaInicio: string;
 }
 
-/** Compara las clases actuales con las pedidas como conjuntos (el orden y las mayúsculas del id no cuentan, DT-16). */
-export function diferenciaDeClases(actuales: readonly string[], pedidas: readonly string[]): DiferenciaDeClases {
-  const antes = new Set(actuales.map((id) => id.toLowerCase()));
-  const despues = new Set(pedidas.map((id) => id.toLowerCase()));
+export interface DiferenciaDeHorario {
+  /** Los días y horas que la matrícula tiene y el pedido ya no incluye. */
+  readonly salen: readonly DiaYHoraDeHorario[];
+  /** Los del pedido que la matrícula todavía no tiene, en el orden pedido: son los que necesitan cupo. */
+  readonly entran: readonly DiaYHoraDeHorario[];
+  /** Los que están en los dos lados. */
+  readonly seQuedan: readonly DiaYHoraDeHorario[];
+}
+
+const clave = (fila: DiaYHoraDeHorario): string => `${fila.diaSemana}@${fila.horaInicio}`;
+
+/** Compara el horario actual con el pedido como conjuntos de día y hora (el orden no cuenta, DT-16). */
+export function diferenciaDeHorario(
+  actual: readonly DiaYHoraDeHorario[],
+  pedido: readonly DiaYHoraDeHorario[],
+): DiferenciaDeHorario {
+  const antes = new Set(actual.map(clave));
+  const despues = new Set(pedido.map(clave));
+  const limpio = ({ diaSemana, horaInicio }: DiaYHoraDeHorario): DiaYHoraDeHorario => ({ diaSemana, horaInicio });
   return {
-    salen: [...antes].filter((id) => !despues.has(id)).sort(),
-    entran: [...despues].filter((id) => !antes.has(id)).sort(),
-    seQuedan: [...despues].filter((id) => antes.has(id)).sort(),
+    salen: actual.filter((fila) => !despues.has(clave(fila))).map(limpio),
+    entran: pedido.filter((fila) => !antes.has(clave(fila))).map(limpio),
+    seQuedan: pedido.filter((fila) => antes.has(clave(fila))).map(limpio),
   };
+}
+
+/** El horario actual como lo guarda la auditoría del cambio (criterio 34): día, hora y nivel, por día y hora. */
+export function horarioParaAuditar<T extends DiaYHoraDeHorario & { readonly nivel: string }>(
+  horario: readonly T[],
+): { diaSemana: number; horaInicio: string; nivel: string }[] {
+  return horarioOrdenado(horario).map(({ diaSemana, horaInicio, nivel }) => ({ diaSemana, horaInicio, nivel }));
+}
+
+/** El horario por día y hora (el orden de las auditorías y de las comparaciones, criterio 23). Devuelve una copia. */
+export function horarioOrdenado<T extends DiaYHoraDeHorario>(horario: readonly T[]): T[] {
+  return [...horario].sort((a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio));
+}
+
+/** ¿Dos horarios son el mismo conjunto de días y horas? */
+export function mismoHorario(a: readonly DiaYHoraDeHorario[], b: readonly DiaYHoraDeHorario[]): boolean {
+  const diferencia = diferenciaDeHorario(a, b);
+  return diferencia.salen.length === 0 && diferencia.entran.length === 0 && a.length === b.length;
 }

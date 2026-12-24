@@ -1,14 +1,22 @@
-import type {
-  ClaseDeMensualidad,
-  NivelNatacion,
-  RenovacionRegistrada,
-  RespuestaRenovacion,
+import {
+  type ClaseDeMensualidad,
+  diaYHoraSchema,
+  type NivelNatacion,
+  type RenovacionRegistrada,
+  type RespuestaRenovacion,
 } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../comun/dinero';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
-import { type FilaDelHorario, leerClaseIdsParaElCupo, leerHorarioDeLaMatricula } from '../matriculas';
+import {
+  claveDeDiaYHora,
+  type DiaYHoraDelHorario,
+  type FilaDelHorario,
+  leerDiasYHorasDeMatriculas,
+  leerHorarioDeLaMatricula,
+} from '../matriculas';
 import { descuentoAplicadoDeLaFila, leerPago } from '../pagos';
+import { horarioOrdenado } from './dominio/horario';
 import { alumnoNoEncontrado } from './errores';
 
 /**
@@ -116,23 +124,22 @@ export function registraElMes(matricula: Pick<MatriculaDelAlumno, 'estado'>): bo
 }
 
 /**
- * Las clases de la mensualidad de un mes en las que el alumno es titular de prioridad (D-06, DT-3, DR-12, criterio 45): las de su matrícula `VIGENTE` (pago
- * confirmado) de `mes`; una `RESERVADA` en verificación no da prioridad. Sin bloquear. Quien llama decide si el alumno ya tiene la matrícula del mes siguiente (entonces no es titular).
+ * Los días y horas (`día@HH:MM`) en los que el alumno es titular de prioridad (D-06, DT-3, DR-12, criterio 45): los de su matrícula `VIGENTE` (pago confirmado) de `mes`, sin importar el nivel, el plan ni
+ * la clase; una `RESERVADA` en verificación no da prioridad. Sin bloquear. Quien llama decide si el alumno ya tiene la matrícula del mes siguiente (entonces no es titular).
  */
-export async function clasesDeLaTitularidad(
+export async function horarioDeLaTitularidad(
   tx: TransaccionAcademia,
   alumnoId: string,
   mes: { anio: number; mes: number },
-): Promise<string[]> {
-  const filas = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
-    SELECT mc.clase_id::text AS clase_id
+): Promise<Set<string>> {
+  const filas = await tx.cliente.$queryRaw<{ dia: number; hora: string }[]>`
+    SELECT h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora
       FROM matriculas m
-      JOIN horarios_con_clase mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
+      JOIN matricula_horarios h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
      WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumnoId}::uuid
        AND m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint
-       AND m.estado = 'VIGENTE'::estado_matricula AND mc.clase_id IS NOT NULL
-     ORDER BY mc.clase_id`;
-  return filas.map((fila) => fila.clase_id);
+       AND m.estado = 'VIGENTE'::estado_matricula`;
+  return new Set(filas.map((fila) => claveDeDiaYHora(fila.dia, fila.hora)));
 }
 
 export interface PagoDeLaClave {
@@ -149,8 +156,8 @@ export interface PagoDeLaClave {
   readonly esDeRenovacion: boolean;
   readonly mes: string;
   readonly planId: string;
-  /** Las clases de las filas del horario de la matrícula (`leerClaseIdsParaElCupo`), ordenadas. */
-  readonly claseIds: readonly string[];
+  /** Los días y horas de la matrícula (`leerDiasYHorasDeMatriculas`), por día y hora. */
+  readonly horario: readonly DiaYHoraDelHorario[];
   /** El código (normalizado) del descuento aplicado a la matrícula del pago (015, criterio 29), o `null` si no tiene. */
   readonly descuentoCodigo: string | null;
 }
@@ -201,7 +208,7 @@ export async function leerPagoDeLaClave(
     esDeRenovacion: fila.solicitud_id === null,
     mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
     planId: fila.plan_id,
-    claseIds: await leerClaseIdsParaElCupo(tx, [fila.matricula_id]),
+    horario: await leerDiasYHorasDeMatriculas(tx, [fila.matricula_id]),
     descuentoCodigo: fila.descuento_codigo,
   };
 }
@@ -242,7 +249,7 @@ interface FilaDeLaRenovacion {
 
 /**
  * La respuesta del registro (criterio 11), armada solo con lo guardado: la matrícula, sus clases, el pago y la auditoría `RENOVACION_REGISTRADA`
- * (de ahí salen los ids con prioridad, que ya no se pueden recalcular una vez que el alumno tiene la matrícula del mes siguiente). Sirve para el 201
+ * (de ahí salen los días y horas con prioridad, que ya no se pueden recalcular una vez que el alumno tiene la matrícula del mes siguiente). Sirve para el 201
  * y para el 200 repetido: los dos cuerpos son iguales salvo `repetida`.
  */
 export async function leerRespuestaDelPago(
@@ -273,9 +280,13 @@ export async function leerRespuestaDelPago(
      ORDER BY fecha_hora DESC, id DESC
      LIMIT 1`;
   const guardada = auditadas[0]?.con_prioridad;
-  const conPrioridad = Array.isArray(guardada)
-    ? guardada.filter((id): id is string => typeof id === 'string').sort()
-    : [];
+  // Las auditorías de antes de la 038b guardaban ids de clase: no son días y horas y no se muestran.
+  const conPrioridad = horarioOrdenado(
+    (Array.isArray(guardada) ? guardada : []).flatMap((fila) => {
+      const leida = diaYHoraSchema.safeParse(fila);
+      return leida.success ? [leida.data] : [];
+    }),
+  );
   const descuento = descuentoAplicadoDeLaFila(fila);
   const renovacion: RenovacionRegistrada = {
     matriculaId: fila.matricula_id,
@@ -381,16 +392,6 @@ export async function bloquearMatriculaParaElCambio(
   const matricula = await bloquearMatriculaDelAlumno(tx, matriculaId, alumnoId);
   if (!matricula) throw alumnoNoEncontrado();
   return matricula;
-}
-
-/** Los ids de las clases unidas al horario de la matrícula, ordenados, sin bloquear (quien llama ya tiene la matrícula con `FOR UPDATE`). Las filas sin clase no traen id. */
-export async function leerClaseIdsDeLaMatricula(tx: TransaccionAcademia, matriculaId: string): Promise<string[]> {
-  const filas = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
-    SELECT clase_id::text AS clase_id
-      FROM horarios_con_clase
-     WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid AND clase_id IS NOT NULL
-     ORDER BY clase_id`;
-  return filas.map((fila) => fila.clase_id);
 }
 
 /** Todas las matrículas del alumno con lo que necesita el cambio de horario, ordenadas por mes, sin bloquear (la lectura del criterio 46). */

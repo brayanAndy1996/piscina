@@ -1,4 +1,5 @@
 // spec: 015-codigos-descuento (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` en vez de `claseIds`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerCajas, leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -49,7 +50,7 @@ import { leerPagos } from '../../utilidades/pagos';
 // `repetida: true`; (4) «antes de la caja» se prueba con la caja de otro día: un código que no existe responde `DESCUENTO_NO_APLICABLE`, no `CAJA_DE_OTRO_DIA`; (5) la auditoría conserva sus siete claves y suma `descuento` con las mismas seis del criterio 19.
 
 const VIAS: Via[] = ['EFECTIVO', 'YAPE'];
-const CLAVES_DE_LA_AUDITORIA_DE_HOY = ['claseIds', 'clasesTotales', 'conPrioridad', 'mes', 'metodo', 'planId', 'total'];
+const CLAVES_DE_LA_AUDITORIA_DE_HOY = ['clasesTotales', 'conPrioridad', 'horario', 'mes', 'metodo', 'planId', 'total'];
 const FIJO_20 = { tipo: 'MONTO_FIJO', valor: '20.00' } as const;
 
 describe.each(VIAS)('la renovación con código de descuento por %s (criterios 24 y 29)', (via) => {

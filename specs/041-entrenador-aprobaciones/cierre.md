@@ -1,5 +1,7 @@
 # 041a · Ficha limitada y aprobaciones: textos de cierre
 
+Los textos ya se pasaron a los documentos con la 038b (`specs/backlog.md`, `docs/arquitectura.md` y `README.md`); la sección 4 (`CLAUDE.md`) queda pendiente de la confirmación de Bryan.
+
 Este archivo tiene los textos de los archivos compartidos que la conversación de la 041 no edita: `specs/backlog.md`, `docs/arquitectura.md`, `README.md`, y las frases de `CLAUDE.md` y de `docs/requerimientos.md` que la D-43 cambia. Bryan se los pasa a la conversación que los mantiene. Los números de línea son los de esta entrega (23/12/2026); si otra conversación cambia esos archivos antes, se busca el texto citado.
 
 El criterio 35 (documentación) y la tarea T17 quedan abiertos hasta que estos textos entren en `main`.
