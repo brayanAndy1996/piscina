@@ -6,7 +6,6 @@ import type {
   RespuestaCotizacionRenovacion,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
-import { aDecimal } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
 import {
   BaseDatos,
@@ -19,12 +18,10 @@ import { actorDeSesion } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { leerHorasAbiertas } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { cotizarDescuento } from '../descuentos/aplicacion';
 import { planAplicaAlNivel, validarHorario } from '../inscripciones/dominio/seleccion';
 import { leerPlan, leerPlanes } from '../inscripciones/lectura';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
 import { leerHorarioDeLaMatricula, LLAVE_DEL_PLAN } from '../matriculas';
-import { descuentoAplicadoDe } from '../pagos';
 import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { cotizarRenovacion } from './dominio/cotizacion';
@@ -48,7 +45,7 @@ import {
 import { aClaseDeMensualidad, leerAlumno, leerMatriculasDelAlumno, registraElMes } from './lectura';
 import { aHoraDeLaOferta, horarioDelPlan, unirHorarios } from './cambio-de-clases';
 import { cuposDelHorario } from './cupo-del-horario';
-import { registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
+import { exigirPermisoDeAjuste, registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
 
 /** El orden del español para ordenar los planes por nombre. */
 const COMPARADOR = new Intl.Collator('es');
@@ -217,27 +214,7 @@ export class RenovacionService {
       if (errores.length > 0) throw seleccionNoValida(errores);
       const cotizacion = cotizarRenovacion(plan, datos.horario, datos.mes, ahora);
       if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
-      if (datos.codigoDescuento === undefined) return { cotizacion };
-      // El código (015, criterio 24): sin bloquear ni escribir, y con `LIMITE_DEL_ALUMNO` porque aquí se conoce al alumno.
-      const descuento = await cotizarDescuento(tx, {
-        texto: datos.codigoDescuento,
-        planId: plan.id,
-        alumnoId: alumno.id,
-        ahora,
-      });
-      const aplicado = descuentoAplicadoDe(
-        {
-          montoCalculado: aDecimal(cotizacion.monto),
-          montoAjustado: null,
-          descuento: { tipo: descuento.tipo, valor: descuento.valor },
-          precioPlan: aDecimal(plan.precio),
-          clasesPorMesPlan: plan.clasesPorMes,
-          clasesTotales: cotizacion.clasesTotales,
-        },
-        descuento.codigo,
-      );
-      if (aplicado === undefined) throw new Error('El descuento de la cotización no se pudo calcular.');
-      return { cotizacion, descuento: aplicado };
+      return { cotizacion };
     });
   }
 
@@ -247,7 +224,8 @@ export class RenovacionService {
 
   /**
    * 201 con la renovación cobrada o 200 con la misma respuesta si repite la clave. Con una carrera por la clave o por el mes que otra transacción
-   * ya tomó, se vuelve a decidir una vez con lo confirmado (como la 007a); si la restricción sigue chocando, su 409.
+   * ya tomó, se vuelve a decidir una vez con lo confirmado (como la 007a); si la restricción sigue chocando, su 409. Con `ajuste` (039, criterio 10) exige además
+   * `AJUSTAR_MONTO_COBRO`.
    */
   async registrarEnEfectivo(
     sesion: SesionVerificada,
@@ -256,6 +234,7 @@ export class RenovacionService {
     ip: string | null,
   ): Promise<ResultadoDelRegistro> {
     const actor = actorDeSesion(sesion);
+    exigirPermisoDeAjuste(sesion.usuario.rol, datos.ajuste);
     for (let intento = 0; ; intento++) {
       try {
         return await this.baseDatos.conAcademia(actor.academiaId, (tx) =>
@@ -287,7 +266,7 @@ export class RenovacionService {
         planId: datos.planId,
         horario: datos.horario,
         via: { tipo: 'EFECTIVO', claveIdempotencia: datos.claveIdempotencia, montoMostrado: datos.montoMostrado },
-        ...(datos.codigoDescuento === undefined ? {} : { codigoDescuento: datos.codigoDescuento }),
+        ...(datos.ajuste === undefined ? {} : { ajuste: datos.ajuste }),
       },
     );
   }

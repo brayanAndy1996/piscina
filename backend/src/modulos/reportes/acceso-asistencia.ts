@@ -58,7 +58,7 @@ export const REQUISITOS_DE_REPORTE: Readonly<Record<NombreDeReporteDeAsistencia,
   MENSUALIDADES: { soloConTodo: true, permisoDelDato: 'REGISTRAR_INSCRIPCION_Y_COBRO' },
   CLASES_PARTICULARES: { soloConTodo: true, permisoDelDato: 'AUTORIZAR_CLASES_PARTICULARES' },
   OCUPACION_AFORO: { soloConTodo: true, permisoDelDato: 'CONFIGURAR_PLANES_HORARIOS_AFORO' },
-  EXCEPCIONES: { soloConTodo: true, permisoDelDato: 'AJUSTAR_MONTO_COBRO' },
+  EXCEPCIONES: { soloConTodo: true, permisoDelDato: 'EXCEPCIONES_ADMINISTRADOR' },
   CIERRES_RECUPERACIONES: { soloConTodo: true, permisoDelDato: 'REGISTRAR_DIAS_CIERRE' },
 };
 

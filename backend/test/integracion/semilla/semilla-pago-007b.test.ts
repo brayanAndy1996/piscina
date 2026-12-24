@@ -11,7 +11,7 @@ import { leerPagos } from '../../utilidades/pagos';
 
 // Spec 007, criterio 57 (parte de la 007b; tarea T41; prueba no protegida): la semilla deja en `delfines` un Yape pendiente de verificación
 // con un comprobante de ejemplo (una imagen generada que existe en el almacén) y los datos de pago de ejemplo de la academia; repetirla no
-// duplica ni pisa lo editado (un pago ya resuelto, un dato de pago cambiado); no siembra pagos confirmados y `tiburones` queda sin pagos.
+// duplica ni pisa lo editado (un pago ya resuelto, un dato de pago cambiado) y `tiburones` queda sin pagos. Desde la 039a (criterio 14) hay además un pago confirmado en efectivo: el de la renovación con rebaja de ejemplo.
 
 const TIMEOUT = 120_000;
 const DNI_DEL_YAPE = '20000003';
@@ -41,15 +41,18 @@ describe('semilla: Yape pendiente y datos de pago de ejemplo (criterio 57, 007b)
   beforeEach(limpiarBase);
 
   it(
-    'delfines queda con un único pago: un Yape PENDIENTE_VERIFICACION con su comprobante en el almacén, en una matrícula reservada sin vencimiento; tiburones sin pagos',
+    'delfines queda con un único Yape, PENDIENTE_VERIFICACION y con su comprobante en el almacén, en una matrícula reservada sin vencimiento (y el efectivo de la renovación con rebaja); tiburones sin pagos',
     async () => {
       const resultado = ejecutarComando('db:semilla', variables());
 
       expect(resultado.estado, resultado.salida).toBe(0);
       const delfinesId = await idDe('delfines');
       const pagos = await leerPagos(delfinesId);
-      expect(pagos).toHaveLength(1);
-      const [pago] = pagos;
+      expect(pagos).toHaveLength(2);
+      expect(pagos.filter((fila) => fila.metodo === 'EFECTIVO')).toMatchObject([
+        { estado: 'CONFIRMADO', concepto: 'MENSUALIDAD', monto: '100.00' },
+      ]);
+      const pago = pagos.find((fila) => fila.metodo === 'YAPE');
       expect(pago).toMatchObject({
         metodo: 'YAPE',
         estado: 'PENDIENTE_VERIFICACION',
@@ -124,9 +127,9 @@ describe('semilla: Yape pendiente y datos de pago de ejemplo (criterio 57, 007b)
     async () => {
       expect(ejecutarComando('db:semilla', variables()).estado).toBe(0);
       const delfinesId = await idDe('delfines');
-      const [antes] = await leerPagos(delfinesId);
+      const antes = (await leerPagos(delfinesId)).find((fila) => fila.metodo === 'YAPE');
       expect(ejecutarComando('db:semilla', variables()).estado).toBe(0);
-      expect(await leerPagos(delfinesId)).toHaveLength(1);
+      expect(await leerPagos(delfinesId)).toHaveLength(2);
 
       // La secretaria rechaza el comprobante: la matrícula queda cancelada y la semilla no lo vuelve a sembrar ni lo pisa.
       await ejecutarComo(
@@ -147,8 +150,10 @@ describe('semilla: Yape pendiente y datos de pago de ejemplo (criterio 57, 007b)
 
       expect(tercera.estado, tercera.salida).toBe(0);
       const pagos = await leerPagos(delfinesId);
-      expect(pagos).toHaveLength(1);
-      expect(pagos[0]).toMatchObject({ id: antes?.id, estado: 'RECHAZADO', motivo_rechazo: 'Imagen ilegible' });
+      expect(pagos).toHaveLength(2);
+      expect(pagos.filter((fila) => fila.metodo === 'YAPE')).toMatchObject([
+        { id: antes?.id, estado: 'RECHAZADO', motivo_rechazo: 'Imagen ilegible' },
+      ]);
     },
     TIMEOUT,
   );

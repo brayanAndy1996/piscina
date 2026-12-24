@@ -1,14 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type {
-  FilaDeCajaDelRango,
-  FilaDeCobro,
-  FilaDeEgresoAgregado,
-  FilaDeIngresoAgregado,
-  FilaDeIngresoConCodigo,
-} from '../../caja';
+import type { FilaDeCajaDelRango, FilaDeCobro, FilaDeEgresoAgregado, FilaDeIngresoAgregado } from '../../caja';
 import { armarCierresDeCaja } from './cajas';
 import { armarIngresosDiarios, cobroDeLaFila } from './cobros';
-import { armarDescuentos, armarEgresos, armarIngresos, calcularNeto, losEgresosAplican } from './ingresos';
+import { armarEgresos, armarIngresos, calcularNeto, losEgresosAplican } from './ingresos';
 import { diasDelRango, mesesDelRango, semanasDelRango } from './periodos';
 
 // Spec 033 (criterios 11, 13, 17 a 20, 23 y 25): los cálculos puros de los reportes de dinero. Sin base de datos y con `Decimal`.
@@ -129,48 +123,6 @@ describe('R1: los ingresos por día, semana, mes y concepto (criterios 17, 18 y 
   });
 });
 
-describe('R1: los descuentos otorgados (criterio 19)', () => {
-  const conCodigo = (monto: string, extra: Partial<FilaDeIngresoConCodigo> = {}): FilaDeIngresoConCodigo => ({
-    monto,
-    monto_calculado: '41.67',
-    monto_ajustado: null,
-    precio_plan: '100.00',
-    clases_por_mes_plan: 12,
-    clases_totales: 5,
-    descuento_codigo: 'VERANO26',
-    descuento_tipo: 'PORCENTAJE',
-    descuento_valor: '10.00',
-    ...extra,
-  });
-
-  it('con un plan de S/ 100 de 12 clases, 5 clases y 10 %: total sin descuento 42, cobrado 38, descontado 4', () => {
-    expect(armarDescuentos([conCodigo('38.00')])).toEqual({
-      cantidad: 1,
-      totalSinDescuento: '42.00',
-      montoDescontado: '4.00',
-      totalCobrado: '38.00',
-    });
-  });
-
-  it('suma varios y, sin ninguno, todo en cero; montoDescontado es totalSinDescuento menos totalCobrado', () => {
-    const dos = armarDescuentos([conCodigo('38.00'), conCodigo('38.00')]);
-
-    expect(dos).toEqual({ cantidad: 2, totalSinDescuento: '84.00', montoDescontado: '8.00', totalCobrado: '76.00' });
-    expect(armarDescuentos([])).toEqual({
-      cantidad: 0,
-      totalSinDescuento: '0.00',
-      montoDescontado: '0.00',
-      totalCobrado: '0.00',
-    });
-  });
-
-  it('un ajuste del administrador cuenta como base: con un ajuste de 60 y 10 %, el total sin descuento es 60 y el cobrado, 54', () => {
-    const f = armarDescuentos([conCodigo('54.00', { monto_ajustado: '60.00' })]);
-
-    expect(f).toMatchObject({ totalSinDescuento: '60.00', totalCobrado: '54.00', montoDescontado: '6.00' });
-  });
-});
-
 describe('R1: egresos y neto (criterio 20)', () => {
   const egreso = (concepto: string, monto: string, cantidad = 1): FilaDeEgresoAgregado =>
     ({ concepto, monto, cantidad }) as FilaDeEgresoAgregado;
@@ -195,13 +147,12 @@ describe('R1: egresos y neto (criterio 20)', () => {
     expect(calcularNeto(ingresos, armarEgresos([]))).toBe('10.00');
   });
 
-  it('los egresos no aplican con un plan, un código, un método distinto de efectivo o un concepto que solo es de ingreso', () => {
+  it('los egresos no aplican con un plan, un método distinto de efectivo o un concepto que solo es de ingreso', () => {
     expect(losEgresosAplican({})).toBe(true);
     expect(losEgresosAplican({ metodo: 'EFECTIVO' })).toBe(true);
     expect(losEgresosAplican({ concepto: 'AJUSTE' })).toBe(true);
     expect(losEgresosAplican({ concepto: 'EGRESO_MENOR' })).toBe(true);
     expect(losEgresosAplican({ planId: 'x' })).toBe(false);
-    expect(losEgresosAplican({ codigo: 'VERANO26' })).toBe(false);
     expect(losEgresosAplican({ metodo: 'YAPE' })).toBe(false);
     expect(losEgresosAplican({ concepto: 'MENSUALIDAD' })).toBe(false);
     expect(losEgresosAplican({ concepto: 'INSCRIPCION' })).toBe(false);

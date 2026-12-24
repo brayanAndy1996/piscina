@@ -15,7 +15,7 @@ import { type LecturaDeReporte, ReportesService } from './reportes.service';
 
 /**
  * Los reportes de dinero (spec 033; HU-28, HU-29, RNF-11, D-42): R1 «Ingresos y finanzas» (`ingresos`), R2 «Ingresos diarios» (`ingresos-diarios`), R3 «Cierres de
- * caja» (`cierres-caja`), R8 «Pagos por Yape y transferencia» (`pagos-yape-transferencia`), R9 «Uso de descuentos» (`descuentos`), R14 «Pagos a entrenadores»
+ * caja» (`cierres-caja`), R8 «Pagos por Yape y transferencia» (`pagos-yape-transferencia`), R9 «Ajustes de monto» (`ajustes-de-monto`, 039), R14 «Pagos a entrenadores»
  * (`pagos-entrenadores`) y las `opciones` de filtro, cada uno en JSON y, salvo las opciones, en Excel (`/xlsx`) y PDF (`/pdf`). Todas piden `VER_REPORTES_FINANCIEROS` con el
  * alcance de la matriz (`alcanceDeCajas`): el administrador (`TODO`) ve todas las cajas y la secretaria (`SU_CAJA`), solo las suyas (y en R8, los pendientes de todos y
  * sus rechazados); R9 y R14 exigen `TODO`; el entrenador, el alumno y el Superadmin, nada. La academia sale siempre de la sesión: ninguna ruta la recibe y los esquemas son estrictos.
@@ -171,35 +171,35 @@ export class ReportesController {
     return this.archivo('PAGOS_YAPE_TRANSFERENCIA', 'pdf', sesion, solicitud, respuesta);
   }
 
-  /** R9 · Uso de descuentos (033b): solo con el alcance `TODO` (el administrador). */
-  @Get('descuentos')
+  /** R9 · Ajustes de monto (039): solo con el alcance `TODO` (el administrador). */
+  @Get('ajustes-de-monto')
   @Permiso('VER_REPORTES_FINANCIEROS')
   @Header('Cache-Control', 'no-store')
-  descuentos(
+  ajustesDeMonto(
     @SesionActual() sesion: SesionVerificada,
     @Req() solicitud: Request,
   ): Promise<LecturaDeReporte['respuesta']> {
-    return this.json('DESCUENTOS', sesion, solicitud);
+    return this.json('AJUSTES_DE_MONTO', sesion, solicitud);
   }
 
-  @Get('descuentos/xlsx')
+  @Get('ajustes-de-monto/xlsx')
   @Permiso('VER_REPORTES_FINANCIEROS')
-  descuentosXlsx(
+  ajustesDeMontoXlsx(
     @SesionActual() sesion: SesionVerificada,
     @Req() solicitud: Request,
     @Res() respuesta: Response,
   ): Promise<void> {
-    return this.archivo('DESCUENTOS', 'xlsx', sesion, solicitud, respuesta);
+    return this.archivo('AJUSTES_DE_MONTO', 'xlsx', sesion, solicitud, respuesta);
   }
 
-  @Get('descuentos/pdf')
+  @Get('ajustes-de-monto/pdf')
   @Permiso('VER_REPORTES_FINANCIEROS')
-  descuentosPdf(
+  ajustesDeMontoPdf(
     @SesionActual() sesion: SesionVerificada,
     @Req() solicitud: Request,
     @Res() respuesta: Response,
   ): Promise<void> {
-    return this.archivo('DESCUENTOS', 'pdf', sesion, solicitud, respuesta);
+    return this.archivo('AJUSTES_DE_MONTO', 'pdf', sesion, solicitud, respuesta);
   }
 
   /** R14 · Pagos a entrenadores (033b): solo con el alcance `TODO` (el administrador), por meses. */

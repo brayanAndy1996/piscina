@@ -17,7 +17,7 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearHorasParaCupo } from '../clases';
-import { exigirUsoAlVolverAPagar } from '../descuentos/aplicacion';
+import { totalGuardado } from '../matriculas';
 import { estadoVisible } from '../inscripciones/estado-visible';
 import { leerElementosDelPanel } from '../inscripciones/panel-solicitudes';
 import { UsuariosService } from '../usuarios/usuarios.service';
@@ -25,7 +25,6 @@ import { avisarPagoConfirmado, type DestinatarioDelAviso, destinatariosDelAviso 
 import { bloquearFilasDelCobro, leerDniDeLaSolicitud } from './bloqueos';
 import { exigirCupoDeLaMatricula } from './cupo';
 import { confirmarPagoEnTransaccion } from './confirmacion';
-import { totalACobrar } from './dominio/total';
 import {
   claveYaUsada,
   montoCambioDelCobro,
@@ -99,7 +98,8 @@ export async function leerPago(tx: TransaccionAcademia, pagoId: string): Promise
  *   `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → `cupos_por_hora` → la caja, al final (criterio 19). «Ahora» se lee después de bloquear las
  *   horas (DT-10, criterio 18 b). Las decisiones siguen el orden del contrato: clave de idempotencia (200 o `CLAVE_YA_USADA`), estado de la
  *   solicitud, monto, cupo, DNI del personal y caja. El correo va después de confirmar, sin esperar.
- * - `ajustarMonto`: las mismas filas, sin horas ni caja; así ajuste y cobro se ordenan (criterio 12).
+ * - `ajustarMonto`: las mismas filas, sin horas ni caja; así ajuste y cobro se ordenan (criterio 12). Guarda quién ajustó y cuándo (039, criterio 9): el del último cambio; el
+ *   mismo monto con el mismo motivo no escribe.
  */
 @Injectable()
 export class CobrosService {
@@ -225,18 +225,12 @@ export class CobrosService {
     if (estado === 'VENCIDA' || estado === 'CANCELADA') throw solicitudNoCobrable(estado);
 
     // 7. El monto que vio quien cobra es el total (criterio 16).
-    const total = totalACobrar(filas.matricula);
+    const total = totalGuardado(filas.matricula);
     if (!montosIguales(datos.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
 
-    // 8. El cupo (criterio 18): con la reserva vigente el cupo ya es suyo y no se cuenta (a); tras un rechazo (007b) vuelve a pedirlo (c). Con un descuento aplicado,
-    //    el uso también se vuelve a pedir, con el código bloqueado después de las horas y antes de la caja (015, criterios 27 y 30).
+    // 8. El cupo (criterio 18): con la reserva vigente el cupo ya es suyo y no se cuenta (a); tras un rechazo (007b) vuelve a pedirlo (c).
     if (estado === 'PAGO_RECHAZADO') {
       await exigirCupoDeLaMatricula(tx, filas, cupos, ahora);
-      await exigirUsoAlVolverAPagar(
-        tx,
-        { id: filas.matricula.id, alumnoId: filas.alumno.id, descuentoId: filas.matricula.descuentoId },
-        ahora,
-      );
     }
 
     // 9. El pago: el DNI del personal y la caja, al final, los decide la confirmación.
@@ -326,15 +320,16 @@ export class CobrosService {
       if (!(mismoMonto && mismoMotivo)) {
         const antes = {
           montoAjustado: filas.matricula.montoAjustado === null ? null : aTextoMonto(filas.matricula.montoAjustado),
-          total: aTextoMonto(totalACobrar(filas.matricula)),
+          total: aTextoMonto(totalGuardado(filas.matricula)),
         };
         await tx.cliente.$executeRaw`
           UPDATE matriculas
-             SET monto_ajustado = ${aTextoMonto(nuevo)}::numeric, motivo_ajuste = ${datos.motivo}, actualizado_en = ${ahora}::timestamptz
+             SET monto_ajustado = ${aTextoMonto(nuevo)}::numeric, motivo_ajuste = ${datos.motivo}, ajustado_por = ${actor.id}::uuid,
+                 ajustado_en = ${ahora}::timestamptz, actualizado_en = ${ahora}::timestamptz
            WHERE academia_id = ${tx.academiaId}::uuid AND id = ${filas.matricula.id}::uuid`;
         const despues = {
           montoAjustado: aTextoMonto(nuevo),
-          total: aTextoMonto(totalACobrar({ ...filas.matricula, montoAjustado: nuevo })),
+          total: aTextoMonto(totalGuardado({ ...filas.matricula, montoAjustado: nuevo })),
         };
         await this.auditoria.registrarEnAcademia(tx, {
           actorTipo: 'USUARIO',
