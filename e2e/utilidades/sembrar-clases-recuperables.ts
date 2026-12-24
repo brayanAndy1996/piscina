@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración. No cambia lo que comprueban las pruebas.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -186,8 +187,8 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
       const matriculaId = (
         await tx.query<{ id: string }>(
           `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 4, $8, false, 40.00, 4, 40.00, 'VIGENTE')
+                                   precio_plan, monto_calculado, estado)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 4, $8, 40.00, 40.00, 'VIGENTE')
            RETURNING id::text AS id`,
           [
             academiaId,

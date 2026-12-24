@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 puntos 10 y 11): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento) y sale el sembrador de `public.descuentos`, tabla que desaparece.
 // Actualizada por la 007 (spec 007-pagos, criterios 1 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): el sembrador de `movimientos_caja` crea, en la misma
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 // transacción, el pago `CONFIRMADO` de su ingreso (la base lo exige desde la 007) y se suma el sembrador de `public.pagos`. No se quitó ni se cambió nada más.
@@ -371,21 +372,6 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       { academiaId },
     );
   },
-  // Historia 015 (criterios 1 y 2: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Un código de descuento vigente de la academia (porcentaje de 10, todos los planes), creado por un usuario nuevo de la misma academia y con un texto
-  // distinto en cada llamada (ninguna choca con `descuentos_academia_id_codigo_key`).
-  'public.descuentos': async (academiaId) => {
-    const creadoPor = await sembrarUsuarioDeCaja(academiaId);
-    const codigo = `SEMBRADO${randomBytes(4).toString('hex').toUpperCase()}`;
-    await ejecutarComo(
-      'propietario',
-      `INSERT INTO public.descuentos (id, academia_id, codigo, descripcion, tipo, valor, fecha_inicio, fecha_fin, usos_maximos, usos_por_alumno, plan_ids, activo,
-                                      creado_por, creado_en, actualizado_en)
-       VALUES ($1::uuid, $2::uuid, $3, 'Código sembrado', 'PORCENTAJE'::tipo_descuento, 10, DATE '2026-01-01', DATE '2026-12-31', 100, 1, NULL, true,
-               $4::uuid, TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
-      [randomUUID(), academiaId, codigo, creadoPor],
-      { academiaId },
-    );
-  },
   // Historia 016 (criterio 1: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). Una clase particular `CREADA` de la academia (una persona nueva, un entrenador nuevo y un usuario nuevo que la crea, todos de la misma academia), con una clave de
   // idempotencia distinta en cada llamada (ninguna choca con `clases_particulares_academia_id_clave_idempotencia_key`).
   'public.clases_particulares': async (academiaId) => {
@@ -498,7 +484,7 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       fecha_fin: '2026-10-31',
       clases_totales: 12,
       clases_usadas: 8,
-      es_proporcional: false,
+      precio_plan: '120.00',
       monto_calculado: '120.00',
       estado: 'VIGENTE',
     });
@@ -548,7 +534,7 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       fecha_fin: '2026-10-31',
       clases_totales: 12,
       clases_usadas: 8,
-      es_proporcional: false,
+      precio_plan: '120.00',
       monto_calculado: '120.00',
       estado: 'VIGENTE',
     });

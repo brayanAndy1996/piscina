@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento). `montoEsperado` y `cotizacionEsperada` son de precio fijo y sin `esProporcional`.
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // de matrículas cerradas (`sembrarSolicitud`; `sembrarEnMasa` en la 005b; `sembrarAlumno` en escenario-cierre) siembran la matrícula abierta (`VIGENTE`), insertan sus clases y
@@ -122,14 +123,23 @@ export function clasesRestantesEsperadas(
   return cuenta;
 }
 
-/** `precio × totales ÷ clasesPorMes` redondeado hacia arriba al sol entero, con enteros (céntimos), como texto con dos decimales. */
-export function montoEsperado(precio: string, clasesPorMes: number, clasesTotales: number): string {
+/** El precio fijo de un mes (039, criterio 1): el precio hacia arriba al sol entero, con enteros (céntimos), como texto con dos decimales. */
+export function montoEsperado(precio: string): string {
   const [enteros = '0', decimales = ''] = precio.split('.');
   const centimos = BigInt(enteros) * 100n + BigInt(decimales.padEnd(2, '0').slice(0, 2));
-  const numerador = centimos * BigInt(clasesTotales);
-  const denominador = BigInt(clasesPorMes) * 100n;
-  const soles = (numerador + denominador - 1n) / denominador;
-  return `${soles}.00`;
+  return `${(centimos + 99n) / 100n}.00`;
+}
+
+/**
+ * El precio que guarda la matrícula sembrada: con precio fijo, `monto_calculado` es el precio del plan hacia arriba. Si la prueba pide un monto
+ * que no sale de `precioPlan`, la matrícula guarda ese monto también como precio, para que las dos columnas cuadren.
+ */
+export function preciosDeSiembra(precioPlan: string | undefined, monto: string | undefined) {
+  const precio = precioPlan ?? monto ?? '120.00';
+  const calculado = monto ?? montoEsperado(precio);
+  return montoEsperado(precio) === aDosDecimales(calculado)
+    ? { precio_plan: precio, monto_calculado: calculado }
+    : { precio_plan: calculado, monto_calculado: calculado };
 }
 
 export interface CotizacionEsperada {
@@ -141,7 +151,6 @@ export interface CotizacionEsperada {
   clasesPorMes: number;
   precioPlan: string;
   monto: string;
-  esProporcional: boolean;
 }
 
 /** La cotización que debe dar la API para un plan y unas clases en un instante. */
@@ -152,17 +161,15 @@ export function cotizacionEsperada(
 ): CotizacionEsperada {
   const hoy = fechaEnLima(ahora);
   const restantes = clasesRestantesEsperadas(clases, ahora);
-  const totales = Math.min(restantes, plan.clases_por_mes);
   return {
     mes: hoy.mesTexto,
     fechaInicio: hoy.texto,
     fechaFin: `${hoy.mesTexto}-${String(hoy.ultimoDia).padStart(2, '0')}`,
     clasesRestantes: restantes,
-    clasesTotales: totales,
+    clasesTotales: plan.clases_por_mes,
     clasesPorMes: plan.clases_por_mes,
     precioPlan: aDosDecimales(plan.precio),
-    monto: totales > 0 ? montoEsperado(plan.precio, plan.clases_por_mes, totales) : '0.00',
-    esProporcional: restantes < plan.clases_por_mes,
+    monto: montoEsperado(plan.precio),
   };
 }
 
@@ -777,12 +784,12 @@ export interface FilaMatricula {
   fecha_fin: string;
   clases_totales: number;
   clases_usadas: number;
-  es_proporcional: boolean;
   precio_plan: string;
-  clases_por_mes_plan: number;
   monto_calculado: string;
   monto_ajustado: string | null;
   motivo_ajuste: string | null;
+  ajustado_por: string | null;
+  ajustado_en: Date | null;
   estado: string;
   reserva_vence_en: Date | null;
   creado_en: Date;
@@ -823,9 +830,9 @@ const PROYECCION: Record<Tabla005, { columnas: string; orden: string }> = {
   matriculas: {
     columnas: `id, academia_id, alumno_id, plan_id, solicitud_id, anio::int AS anio, mes::int AS mes,
       to_char(fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, to_char(fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
-      clases_totales::int AS clases_totales, clases_usadas::int AS clases_usadas, es_proporcional, precio_plan::text AS precio_plan,
-      clases_por_mes_plan::int AS clases_por_mes_plan, monto_calculado::text AS monto_calculado,
-      monto_ajustado::text AS monto_ajustado, motivo_ajuste, estado::text AS estado, reserva_vence_en, creado_en, actualizado_en`,
+      clases_totales::int AS clases_totales, clases_usadas::int AS clases_usadas, precio_plan::text AS precio_plan,
+      monto_calculado::text AS monto_calculado, monto_ajustado::text AS monto_ajustado, motivo_ajuste, ajustado_por, ajustado_en,
+      estado::text AS estado, reserva_vence_en, creado_en, actualizado_en`,
     orden: 'creado_en, id',
   },
   matricula_horarios: {
@@ -969,12 +976,12 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   fecha_fin: 'date',
   clases_totales: 'smallint',
   clases_usadas: 'smallint',
-  es_proporcional: 'boolean',
   precio_plan: 'numeric',
-  clases_por_mes_plan: 'smallint',
   monto_calculado: 'numeric',
   monto_ajustado: 'numeric',
   motivo_ajuste: 'text',
+  ajustado_por: 'uuid',
+  ajustado_en: 'timestamptz',
   reserva_vence_en: 'timestamptz',
   creado_en: 'timestamptz',
   actualizado_en: 'timestamptz',
@@ -1126,9 +1133,7 @@ export async function filaValida(tabla: Tabla005, padres: Partial<PadresDeFila>)
         fecha_fin: '2026-11-30',
         clases_totales: 10,
         clases_usadas: 0,
-        es_proporcional: true,
-        precio_plan: '120.00',
-        clases_por_mes_plan: 12,
+        precio_plan: '100.00',
         monto_calculado: '100.00',
         estado: 'RESERVADA',
         // Sin solicitud no hay reserva de 24 horas (010a, criterio 1): una `RESERVADA` sin vencimiento es un pago en verificación.
@@ -1267,10 +1272,7 @@ export async function sembrarSolicitud(academiaId: string, opciones: OpcionesSem
     fecha_fin: `${mes.anio}-${dos(mes.mes)}-${dos(ultimo)}`,
     clases_totales: opciones.clasesTotales ?? 12,
     clases_usadas: 0,
-    es_proporcional: (opciones.clasesTotales ?? 12) < (opciones.clasesPorMesPlan ?? 12),
-    precio_plan: opciones.precioPlan ?? '120.00',
-    clases_por_mes_plan: opciones.clasesPorMesPlan ?? 12,
-    monto_calculado: opciones.monto ?? '120.00',
+    ...preciosDeSiembra(opciones.precioPlan, opciones.monto),
     // 010c (criterio 34): las clases de una matrícula cerrada no se insertan; la cancelada se siembra `VIGENTE` y se cancela después de sus clases.
     estado: reservada ? 'RESERVADA' : 'VIGENTE',
     reserva_vence_en: vence,
@@ -1347,10 +1349,9 @@ export function sqlLlenarClase(
             RETURNING id),
           m AS (
             INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                    es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en,
-                                    creado_en, actualizado_en)
+                                    precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
             SELECT gen_random_uuid(), $1::uuid, a.id, $3::uuid, $4::smallint, $5::smallint, $6::date, $7::date, 12, 0,
-                   false, 120.00, 12, 120.00, $8::estado_matricula, NULL, now(), now()
+                   120.00, 120.00, $8::estado_matricula, NULL, now(), now()
               FROM a
             RETURNING id)
           INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
@@ -1380,10 +1381,9 @@ export function sqlLlenarClase(
             RETURNING id),
           m AS (
             INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                                    clases_usadas, es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado,
-                                    reserva_vence_en, creado_en, actualizado_en)
+                                    clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
             SELECT gen_random_uuid(), $1::uuid, f.alumno_id, $3::uuid, f.solicitud_id, $4::smallint, $5::smallint, $6::date, $7::date,
-                   12, 0, false, 120.00, 12, 120.00, $8::estado_matricula, $12::timestamptz, now(), now()
+                   12, 0, 120.00, 120.00, $8::estado_matricula, $12::timestamptz, now(), now()
               FROM f
             RETURNING id)
           INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)

@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas`, que no dependen de la vigencia de las clases.
 // Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): los planes no dependen del mes pedido (también salen los que aún no empiezan), cada uno con sus `meses`; las `horas`, la cotización y el envío no cambian.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -253,9 +254,7 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
         fecha_fin: '2027-01-31',
         clases_totales: 12,
         clases_usadas: 0,
-        es_proporcional: false,
         precio_plan: '150.00',
-        clases_por_mes_plan: 12,
         monto_calculado: '150.00',
         estado: 'RESERVADA',
       });

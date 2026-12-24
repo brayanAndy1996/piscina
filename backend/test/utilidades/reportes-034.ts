@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 36; D-43 punto 9, aprobada por Bryan el 22/12/2026): R4 pierde el aforo y el porcentaje de sesiones y clases, suma `porHora` (null con filtro de clase, nivel o entrenador y en SUS_CLASES) y el porcentaje total sale de las horas abiertas.
 import { randomUUID } from 'node:crypto';
@@ -1476,10 +1477,10 @@ export async function sembrarAlumnosEnMasa034(
               FROM n
             RETURNING id
           )
-     INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado,
+     INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, precio_plan, monto_calculado, estado,
                              reserva_vence_en, creado_en, actualizado_en)
      SELECT ('00000000-0000-4000-9000-' || lpad(n.g::text, 12, '0'))::uuid, $1::uuid, ('00000000-0000-4000-8000-' || lpad(n.g::text, 12, '0'))::uuid, $2::uuid, 2026, 11,
-            DATE '2026-11-01', DATE '2026-11-30', 12, 0, false, 120.00, 12, 120.00, 'VIGENTE'::estado_matricula, NULL, now(), now()
+            DATE '2026-11-01', DATE '2026-11-30', 12, 0, 120.00, 120.00, 'VIGENTE'::estado_matricula, NULL, now(), now()
        FROM n`,
     [academiaId, planId, cantidad],
     { academiaId },
@@ -1911,7 +1912,7 @@ export async function sembrarSensibles034(e: EscenarioPagos, s: Sembrado034): Pr
     );
     await ejecutarComo(
       'propietario',
-      'UPDATE matriculas SET monto_ajustado = 88.50, motivo_ajuste = $3 WHERE academia_id = $1::uuid AND id = $2::uuid',
+      "UPDATE matriculas SET monto_ajustado = 88.50, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = $2::uuid",
       [academiaId, matriculaId, textos.ajuste],
       { academiaId },
     );

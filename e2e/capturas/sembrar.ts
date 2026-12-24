@@ -487,8 +487,8 @@ export async function sembrarCapturas(
           if (!origen) throw new Error('el alumno no tiene la mensualidad de este mes');
           const nueva = await cliente.query<{ id: string }>(
             `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                     es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 5, false, 80.00, 8, 80.00, 'VIGENTE')
+                                     precio_plan, monto_calculado, estado)
+             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 5, 80.00, 80.00, 'VIGENTE')
              RETURNING id::text AS id`,
             [
               base.academiaId,
@@ -664,8 +664,8 @@ export async function sembrarCapturas(
         );
         const matricula = await cliente.query<{ id: string }>(
           `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 0, false, 80.00, 8, 80.00, 'VIGENTE') RETURNING id::text AS id`,
+                                   precio_plan, monto_calculado, estado)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 0, 80.00, 80.00, 'VIGENTE') RETURNING id::text AS id`,
           [
             base.academiaId,
             alumnoId,

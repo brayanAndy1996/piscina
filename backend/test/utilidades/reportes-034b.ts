@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 30 y 37; D-43 punto 9 y P-1, aprobada por Bryan el 22/12/2026): R11 es «Ocupación por hora» (filas por día y hora, sin clases ni entrenadores) y cuenta también como extras a los afectados de una recuperación de cierre.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -838,8 +839,9 @@ export async function sembrar034b(e: EscenarioPagos): Promise<Sembrado034b> {
     });
     await ejecutarComo(
       'propietario',
-      'UPDATE matriculas SET monto_ajustado = $3::numeric, motivo_ajuste = $4 WHERE academia_id = $1::uuid AND id = $2::uuid',
-      [a.academiaId, a.matriculaId, a.despues, a.motivo],
+      `UPDATE matriculas SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = now()
+        WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      [a.academiaId, a.matriculaId, a.despues, a.motivo, a.actor.id],
       { academiaId: a.academiaId },
     );
     a.lista.push({

@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el contrato del cambio de horario es `horario` (un `claseIds` es 400).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -538,12 +539,12 @@ describe('el cambio de horario (criterio 35)', () => {
       'fecha_fin',
       'clases_totales',
       'clases_usadas',
-      'es_proporcional',
       'precio_plan',
-      'clases_por_mes_plan',
       'monto_calculado',
       'monto_ajustado',
       'motivo_ajuste',
+      'ajustado_por',
+      'ajustado_en',
       'estado',
     ] as const;
 

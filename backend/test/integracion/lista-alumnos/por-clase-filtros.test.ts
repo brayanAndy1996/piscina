@@ -154,9 +154,9 @@ describe('criterio 27: los filtros de la lista valen también con la clase', () 
     await ejecutarComo(
       'propietario',
       `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                              es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
+                              precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
        SELECT gen_random_uuid(), a.academia_id, a.id, $2::uuid, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0,
-              false, 120.00, 12, 120.00, 'VIGENTE'::estado_matricula, NULL, $3, $3
+              120.00, 120.00, 'VIGENTE'::estado_matricula, NULL, $3, $3
          FROM alumnos a WHERE a.academia_id = $1::uuid AND a.apellidos LIKE 'Pagina%'`,
       [A, esc.e.plan.id, new Date('2026-11-11T15:00:00.000Z')],
       { academiaId: A },

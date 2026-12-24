@@ -65,8 +65,8 @@ async function sembrarLaAutorizada(datos: DatosDeLasEvaluaciones): Promise<Autor
       if (!base) throw new Error('El escenario no trae la matrícula del mes en curso.');
       const nueva = await cliente.query<{ id: string }>(
         `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                 es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 1, false, 80.00, 8, 80.00, 'VIGENTE')
+                                 precio_plan, monto_calculado, estado)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 1, 80.00, 80.00, 'VIGENTE')
          RETURNING id::text AS id`,
         [
           datos.academiaId,

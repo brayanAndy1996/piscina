@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -136,7 +137,10 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
     it('criterio 10: con monto_ajustado 35 el total es S/ 35 (el ajuste reemplaza al calculado) y es lo que cobra y lo que ve el panel', async () => {
       await abrirCajaDeHoy(e);
       const cliente = await sembrarCobrable(e);
-      await fijarMatricula(cliente, "monto_ajustado = 35, motivo_ajuste = 'Descuento autorizado'");
+      await fijarMatricula(
+        cliente,
+        "monto_ajustado = 35, motivo_ajuste = 'Descuento autorizado', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now()",
+      );
       expect((await delPanel(cliente))?.monto).toBe('35.00');
 
       const caro = await cobrar(cliente, '42');

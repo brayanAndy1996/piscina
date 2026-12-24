@@ -87,7 +87,7 @@ describe('semilla: ajuste de ejemplo y sin pagos (criterio 57, 007a)', () => {
       // El administrador edita el ajuste: la semilla no lo vuelve a pisar.
       await ejecutarComo(
         'propietario',
-        `UPDATE matriculas m SET monto_ajustado = 70::numeric(10,2), motivo_ajuste = 'Ajuste editado por el administrador'
+        `UPDATE matriculas m SET monto_ajustado = 70::numeric(10,2), motivo_ajuste = 'Ajuste editado por el administrador', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = m.academia_id AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now()
            FROM alumnos a
           WHERE m.academia_id = $1::uuid AND a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.dni = $2`,
         [delfinesId, DNI_CON_AJUSTE],

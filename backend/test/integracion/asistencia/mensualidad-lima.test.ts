@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -189,9 +190,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           fecha_fin: '2026-12-31',
           clases_totales: 12,
           clases_usadas: 0,
-          es_proporcional: false,
           precio_plan: '120.00',
-          clases_por_mes_plan: 12,
           monto_calculado: '120.00',
           estado: 'VIGENTE',
           reserva_vence_en: null,

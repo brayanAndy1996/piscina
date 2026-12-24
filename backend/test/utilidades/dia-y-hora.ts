@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 import { randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { insertarFila } from './inscripciones';
@@ -105,9 +106,7 @@ export async function sembrarMatriculaDeDiciembre(
     fecha_fin: '2026-12-31',
     clases_totales: 12,
     clases_usadas: 0,
-    es_proporcional: false,
     precio_plan: '120.00',
-    clases_por_mes_plan: 12,
     monto_calculado: '120.00',
     estado: 'VIGENTE',
     reserva_vence_en: null,

@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 010a (spec 010-mensualidades, criterio 1: `CHECK matriculas_renovacion_sin_vencimiento`, una matrícula sin solicitud nunca tiene `reserva_vence_en`): las matrículas RESERVADA con vencimiento que insertan estas pruebas ahora llevan su solicitud
 // (se siembra una por cada alumno), porque sin ella el 23514 sería el de la renovación y no el de `matriculas_reserva_dentro_del_mes`. No cambia lo que se comprueba.
 import { randomUUID } from 'node:crypto';
@@ -62,9 +63,9 @@ describe('criterio 56: la base no acepta una reserva que cruce el mes', () => {
   }
 
   const SQL_INSERTAR = `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-      clases_usadas, es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en,
+      clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en,
       solicitud_id)
-    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::smallint, $6::smallint, $7::date, $8::date, 10, 0, true, 120.00, 12, 100.00,
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::smallint, $6::smallint, $7::date, $8::date, 10, 0, 100.00, 100.00,
       'RESERVADA'::estado_matricula, $9::timestamptz, now(), now(), $10::uuid)`;
 
   /** Un alumno nuevo con su solicitud (la matrícula con vencimiento solo existe con solicitud: 010a, criterio 1). */
