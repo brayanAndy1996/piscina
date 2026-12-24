@@ -82,6 +82,7 @@ const baseVistaSolicitud = {
     }),
   ),
   periodo: periodoSchema,
+  /** Las clases de UN mes del periodo, no la suma (039b). */
   clasesTotales: z.number().int(),
   monto: z.string(),
 };
@@ -255,6 +256,7 @@ export const solicitudPanelSchema = z.strictObject({
     }),
   ),
   periodo: periodoSchema,
+  /** Las clases de UN mes del periodo, no la suma (039b). */
   clasesTotales: z.number().int().min(0),
   /** Texto con dos decimales: el total a cobrar (007, criterio 10), con el ajuste si lo hay, redondeado hacia arriba al sol. */
   monto: z.string().regex(/^[0-9]+\.[0-9]{2}$/, 'El monto debe ser un texto con dos decimales.'),

@@ -275,7 +275,10 @@ export type CotizarInscripcion = z.infer<typeof cotizarInscripcionSchema>;
 const PATRON_MONTO_TEXTO = /^[0-9]+\.[0-9]{2}$/;
 const montoTextoSchema = z.string().regex(PATRON_MONTO_TEXTO);
 
-/** Lo que el cliente va a pagar y por qué (criterios 9 y 11). Los montos van como texto con dos decimales. */
+/**
+ * Lo que el cliente va a pagar y por qué (criterios 9 y 11). Los montos van como texto con dos decimales. Con un cobro de varios meses (039b): `fechaInicio` y `fechaFin` cubren
+ * todo el periodo (del primer mes al último); `clasesTotales` y `clasesPorMes` son las de UN mes, no la suma; y `clasesRestantes` son las del primer mes.
+ */
 export const cotizacionSchema = z.strictObject({
   /** Los meses que cubre lo cotizado (039b, criterio 18): hoy, siempre uno. */
   periodo: periodoSchema,

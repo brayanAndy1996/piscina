@@ -130,8 +130,10 @@ export const renovacionRegistradaSchema = z.strictObject({
   estado: z.enum(['VIGENTE', 'EN_VERIFICACION']),
   plan: z.strictObject({ id: z.uuid(), nombre: z.string() }),
   clases: z.array(claseDeMensualidadSchema),
+  /** Con varios meses (039b), `fechaInicio` y `fechaFin` cubren todo el periodo: del primer mes al último. */
   fechaInicio: fechaSchema,
   fechaFin: fechaSchema,
+  /** Las clases de UN mes (cada mes tiene las suyas), no la suma del periodo. */
   clasesTotales: z.number().int(),
   /** El total cobrado o por verificar, con dos decimales. */
   total: z.string().regex(/^[0-9]+\.[0-9]{2}$/),
