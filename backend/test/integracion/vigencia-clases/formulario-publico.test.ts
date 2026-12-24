@@ -1,6 +1,7 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23, 24 y 26 y «Pruebas protegidas que cambian»; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): el formulario público ofrece `horas` y no `clases`, y un horario sin clase vigente ya no se rechaza: queda «sin entrenador» hasta que la clase exista. Reemplaza el criterio 6 de la 031a en la oferta, la cotización y el envío.
 // Actualizada por la 039c (spec 039-cobro, criterio 37; aprobada por Bryan el 23/12/2026): cada hora del formulario suma `mesesSinCupo`.
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el envío de diciembre va con la sesión de recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { vistaDe } from '../../utilidades/dia-y-hora';
@@ -37,9 +38,11 @@ describe('formulario, cotización y envío públicos con la vigencia de las clas
   beforeAll(async () => {
     ctx = await crearAppCarnet();
   });
+  let deRecepcion: string;
+
   beforeEach(async () => {
     esc = await prepararEscenarioDeMesSiguiente(ctx);
-    en(ctx, esc, T27_DIC);
+    deRecepcion = en(ctx, esc, T27_DIC).secretaria;
     plan = await crearPlanDeVigencia(esc.e.A.id);
     v = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '08:00', inicio: '2027-01-01', fin: '2027-03-31' });
     d = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '09:00', fin: '2026-12-31' });
@@ -55,10 +58,12 @@ describe('formulario, cotización y envío públicos con la vigencia de las clas
   const A = () => esc.e.A.id;
   const cotizar = (claseId: string, mes: string) =>
     cotizarPublico(ctx, cuerpoDeCotizacion({ planId: plan.id, claseIds: [claseId], mes }));
+  /** Desde el día 15, el mes en curso (diciembre) solo se envía desde recepción (039, criterio 30); enero sigue en línea. */
   const enviar = async (clase: ClaseDePrueba, mes: string) =>
     enviarPublico(
       ctx,
       await cuerpoParaMes(esc.e, mes, { plan, clases: [clase], ...(mes === '2026-12' ? { ahoraDeM: T27_DIC } : {}) }),
+      mes === '2026-12' ? { cookie: deRecepcion } : {},
     );
 
   describe('la oferta del formulario', () => {
