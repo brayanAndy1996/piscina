@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { conceptoMovimientoSchema, metodoPagoSchema } from './caja';
-import { descuentoAplicadoSchema } from './descuentos';
 import { montoCotizadoSchema, montoDeLecturaSchema, montoSchema } from './dinero';
 import { fechaSchema } from './horario';
 import { dniSchema } from './sesion';
@@ -65,12 +64,12 @@ export const cobrarEnEfectivoSchema = z.strictObject({
 });
 export type CobrarEnEfectivo = z.infer<typeof cobrarEnEfectivoSchema>;
 
-/** Monto ajustado: soles enteros de `"1"` a `"99999"` (DR-11). Sin ceros a la izquierda, sin céntimos y sin `"0"` (las becas llegan con la 015). */
+/** Monto ajustado: soles enteros de `"1"` a `"99999"` (DR-11). Sin ceros a la izquierda, sin céntimos y sin `"0"`. */
 const montoAjustadoSchema = z
   .string('El monto debe ser un texto, por ejemplo "35".')
   .regex(/^[1-9][0-9]{0,4}$/, 'El monto ajustado debe ser un número entero de soles, de 1 a 99999.');
 
-/** `POST /api/solicitudes/{id}/ajuste-monto` (criterio 11): solo el administrador, con un motivo de 3 a 200 caracteres visibles. */
+/** El ajuste de un cobro (007, criterio 11; 039, criterios 9 y 10): el de `POST /api/solicitudes/{id}/ajuste-monto` y el `ajuste` de una renovación. El motivo, de 3 a 200 caracteres visibles. */
 export const ajustarMontoSchema = z.strictObject({
   montoAjustado: montoAjustadoSchema,
   motivo: textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }),
@@ -135,8 +134,6 @@ export const ticketSchema = z
     /** Solo Yape o transferencia. */
     numeroOperacion: z.string().nullable(),
     monto: montoDeLecturaSchema,
-    /** Solo si la matrícula tiene un código aplicado (015, criterio 31): «Precio · Descuento VERANO10 (10 %) · Total»; `monto` es el total. */
-    descuento: descuentoAplicadoSchema.optional(),
     /** Quién cobró (efectivo) o verificó (Yape y transferencia). */
     cobradoPor: personaDelTicketSchema,
     leyenda: z.literal(LEYENDA_TICKET),
@@ -235,8 +232,6 @@ export const pagoPendienteSchema = z.strictObject({
   mes: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
   /** Si «hoy» en Lima ya no es del mes de la matrícula (criterio 52). */
   mesTerminado: z.boolean(),
-  /** Solo si la matrícula tiene un código aplicado (015, criterio 31): `monto` es el total a cobrar con ese descuento. */
-  descuento: descuentoAplicadoSchema.optional(),
   /**
    * Solo en el pago de una clase particular (016, criterio 22): `solicitud` es `null`, `mes` es el de la fecha de la clase y `mesTerminado` es `false`. En los pagos de una
    * matrícula la clave no existe: la bandeja de hoy no cambia.
