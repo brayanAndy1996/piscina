@@ -1,6 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Actualizada por la 039a (spec 039-cobro, criterios 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la matrícula nueva paga el precio entero y trae las clases del plan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 25; D-43 punto 9, aprobada por Bryan el 22/12/2026): en público ya no se envían horas distintas: el segundo envío usa las clases de siempre (el dato no es lo que se comprueba).
+// Actualizada por la 039c (spec 039-cobro, criterios 29 y 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el mes fuera de rango pasa a ser M+13.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria, crearUsuarioDePrueba, dniInventado } from '../../utilidades/usuarios';
 import {
@@ -147,7 +148,8 @@ describe('envío: DNI ya registrado (criterio 21)', () => {
       const dni = dniInventado();
       await crearAlumnoSolo(e.A.id, { dni, estado: 'ALUMNO_ACTIVO' });
 
-      const respuesta = await enviar(await conDni(dni, { inscripcion: { mes: '2026-12' } }));
+      // Diciembre (M+1) ya se puede elegir: el mes fuera de rango es M+13.
+      const respuesta = await enviar(await conDni(dni, { inscripcion: { mes: '2027-12' } }));
 
       expect([respuesta.status, codigoDe(respuesta)]).toEqual([409, 'MES_CAMBIO']);
     });
