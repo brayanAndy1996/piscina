@@ -178,7 +178,11 @@ describe('bandeja, aprobación y rechazo de los pagos de clases particulares (cr
 
       const [elemento] = await bandeja();
 
-      expect(elemento).toMatchObject({ mes, mesTerminado: false, claseParticular: { id: clase.id, fecha } });
+      expect(elemento).toMatchObject({
+        periodo: periodoDe(mes),
+        mesTerminado: false,
+        claseParticular: { id: clase.id, fecha },
+      });
     });
 
     it.each([

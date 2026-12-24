@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 16): cambiar el plan de una matrícula sembrada cambia también el de su cobro, en la misma sentencia; y las matrículas de una solicitud se eligen por `cobro_id`.
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento). `montoEsperado` y `cotizacionEsperada` son de precio fijo y sin `esProporcional`.
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
@@ -1062,14 +1063,18 @@ export async function actualizarFilas(
   const columnas = Object.keys(cambios);
   const condiciones = Object.keys(donde);
   const asignaciones = columnas.map((columna, i) => `${columna} = $${i + 1}::${tipoDe(tabla, columna)}`);
-  const filtros = condiciones.map(
-    (columna, i) => `${columna} = $${columnas.length + i + 1}::${tipoDe(tabla, columna)}`,
-  );
+  const filtros = condiciones.map((columna, i) => {
+    const marca = `$${columnas.length + i + 1}::${tipoDe(tabla, columna)}`;
+    // 039b: la solicitud es del cobro: sus matrículas se eligen por `cobro_id`.
+    return tabla === 'matriculas' && columna === 'solicitud_id'
+      ? `cobro_id IN (SELECT id FROM cobros WHERE solicitud_id = ${marca})`
+      : `${columna} = ${marca}`;
+  });
   let sql = `UPDATE ${tabla} SET ${asignaciones.join(', ')} WHERE ${filtros.join(' AND ')}`;
-  // 039b: el dinero se cambia en el cobro; el mes de una matrícula de un cobro de un mes, en los dos.
+  // 039b: el dinero se cambia en el cobro; el plan y el mes de una matrícula de un cobro de un mes, en los dos (la llave compuesta los ata).
   const esDelMes = (columna: string) => columna === 'anio' || columna === 'mes';
   const delCobro = asignaciones.filter(
-    (_, i) => esColumnaDelCobro(columnas[i] as string) || esDelMes(columnas[i] as string),
+    (_, i) => esColumnaDelCobro(columnas[i] as string) || esDelMes(columnas[i] as string) || columnas[i] === 'plan_id',
   );
   if (tabla === 'matriculas' && delCobro.length > 0) {
     const deLaMatricula = asignaciones.filter((_, i) => !esColumnaDelCobro(columnas[i] as string));

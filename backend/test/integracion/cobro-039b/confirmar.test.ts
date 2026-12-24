@@ -63,7 +63,13 @@ describe('039b, criterio 19: confirmar un cobro de tres meses', () => {
 
       expect(respuesta.status, respuesta.texto).toBe(via === 'EFECTIVO' ? 201 : 200);
       expect(respuesta.body?.['pago']).toMatchObject({ monto: '300.00', estado: 'CONFIRMADO' });
-      expect(respuesta.body?.['solicitud']).toMatchObject({ monto: '300.00', periodo: PERIODO_DE_C3 });
+      // Aprobar responde exactamente `{ pago }` (007b); cobrar en efectivo trae además la solicitud. El panel la muestra por las dos vías.
+      if (via === 'YAPE') expect(Object.keys(respuesta.body ?? {})).toEqual(['pago']);
+      const panel = await ctx.http.get('/api/solicitudes?estado=TODAS', { cookie: cookies.admin });
+      expect((panel.body?.['solicitudes'] as { id: string }[]).find((s) => s.id === c3.solicitudId)).toMatchObject({
+        monto: '300.00',
+        periodo: PERIODO_DE_C3,
+      });
       const pagos = await leerPagos(esc.e.A.id);
       expect(pagos.map((p) => [p.cobro_id, p.estado, p.monto, p.numero_ticket])).toEqual([
         [c3.cobroId, 'CONFIRMADO', '300.00', 1],

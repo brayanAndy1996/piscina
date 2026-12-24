@@ -188,7 +188,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
 
         expect([el29.status, codigoDeRespuesta(el29)], el29.texto).toEqual([409, 'SIN_CUPO']);
         expect(el2.status, el2.texto).toBe(201);
-        expect(vistaDeRespuesta(el2)).toMatchObject({ estado: 'EN_VERIFICACION', mes: '2026-12' });
+        expect(vistaDeRespuesta(el2)).toMatchObject({ estado: 'EN_VERIFICACION', periodo: periodoDe('2026-12') });
       });
 
       it('criterio 10: el 2/12, con diciembre llena (20 de 20 ocupados), el nuevo comprobante responde 409 SIN_CUPO', async () => {

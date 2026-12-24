@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): el precio, el monto y la solicitud se leen del cobro. No cambia lo que se comprueba.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { createHash, randomUUID } from 'node:crypto';
@@ -108,7 +109,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
           horario,
         });
         expect(cotizacion.status, `${plan.nombre}: ${cotizacion.texto}`).toBe(200);
-        const { mes, monto } = (cotizacion.body?.['cotizacion'] ?? {}) as Objeto;
+        const { periodo, monto } = (cotizacion.body?.['cotizacion'] ?? {}) as Objeto;
 
         const envio = await ctx.http.post(rutaPublica('delfines', '/inscripcion'), {
           claveIdempotencia: randomUUID(),
@@ -124,7 +125,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
             tipoSangre: contratos.TIPOS_SANGRE[0],
             contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' },
           },
-          inscripcion: { planId: plan.id, horario, mes, montoMostrado: monto },
+          inscripcion: { planId: plan.id, horario, mes: (periodo as { desde: string }).desde, montoMostrado: monto },
           consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
         });
         expect(envio.status, `${plan.nombre}: ${envio.texto}`).toBe(201);

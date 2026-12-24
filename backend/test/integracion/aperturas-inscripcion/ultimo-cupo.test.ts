@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conAbreEl, programarApertura, sembrarApertura, T10_DIC } from '../../utilidades/aperturas-inscripcion';
 import { en } from '../../utilidades/escenario-asistencia';
@@ -30,6 +31,7 @@ import {
   retenerClases,
   solicitudDe,
 } from '../../utilidades/inscripciones';
+import { type Periodo, periodoDe } from '../../utilidades/periodo';
 
 // Criterio 19 (crítico, RN-11, D-06): las pruebas deterministas del criterio 7 de 010d se repiten con `RELOJ` fijo en un día con M+1 abierto solo por la apertura (por ejemplo, el 10/12/2026 con N = 5). Además, un envío para M+1 y un `PUT` que quita la apertura a la vez terminan sin `40P01` ni 500: el envío decide con la apertura que leyó (201 o `MES_CAMBIO`), y nunca se pasa del aforo.
 // Cómo se prueba (como el criterio 7 de 010d): con `pg_blocking_pids` (sin esperas fijas), la prueba retiene con `SELECT … FOR UPDATE` la fila de la clase, envía las operaciones en orden, comprueba que esperan y suelta: la primera en llegar a la cola gana. Las pruebas «sin retener nada» corren varias rondas a la vez.
@@ -258,8 +260,10 @@ describe('el último cupo de enero cuando solo la apertura lo abre (criterio 19)
 
         expect(todasEsperaron).toBe(true);
         for (const respuesta of resultados) expect(respuesta.status, respuesta.texto).toBe(201);
-        const meses = resultados.map((respuesta) => solicitudDe(respuesta).cotizacion['mes']).sort();
-        expect(meses).toEqual(['2026-12', '2027-01']);
+        const periodos = resultados
+          .map((respuesta) => solicitudDe(respuesta).cotizacion['periodo'] as Periodo)
+          .sort((a, b) => a.desde.localeCompare(b.desde));
+        expect(periodos).toEqual([periodoDe('2026-12'), periodoDe('2027-01')]);
         expect(await ocupacion(esc.c.id, DICIEMBRE)).toBe(20);
         expect(await ocupacion(esc.c.id, ENERO)).toBe(20);
       },

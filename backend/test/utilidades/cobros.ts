@@ -136,6 +136,8 @@ export interface CobroSembrado {
 }
 
 const T_SIEMBRA = new Date('2026-12-28T15:00:00.000Z');
+/** Los pagos sembrados son anteriores a «ahora» (28/12 a las 10:00 de Lima): las 09:55. */
+const INSTANTE_DEL_PAGO = new Date('2026-12-28T14:55:00.000Z');
 
 /**
  * Siembra un cobro completo: alumno (si no se da), solicitud (inscripción), el cobro y sus `meses` matrículas seguidas con su horario.
@@ -278,7 +280,7 @@ export async function sembrarPagoPendiente(
     [c.academiaId, c.cobroId],
     { academiaId: c.academiaId },
   );
-  const instante = new Date('2026-12-28T15:05:00.000Z');
+  const instante = INSTANTE_DEL_PAGO;
   const fila = filaDelCobro(
     c,
     opciones.metodo ?? 'YAPE',
@@ -299,7 +301,7 @@ export async function sembrarPagoPendiente(
 /** Un Yape rechazado: las matrículas del cobro quedan `CANCELADA` y la solicitud sigue `PENDIENTE_PAGO`. */
 export async function sembrarPagoRechazado(c: CobroSembrado, verificadoPor: string): Promise<PagoSembradoDeCobro> {
   await fijarEstado(c.academiaId, c.cobroId, 'CANCELADA');
-  const instante = new Date('2026-12-28T15:05:00.000Z');
+  const instante = INSTANTE_DEL_PAGO;
   const fila = filaDelCobro(
     c,
     'YAPE',
@@ -324,7 +326,7 @@ export async function sembrarPagoConfirmado(
   datos: { cajaId: string; usuarioId: string; metodo?: MetodoDePago; registradoEn?: Date; numeroTicket?: number },
 ): Promise<PagoSembradoDeCobro> {
   const metodo = datos.metodo ?? 'EFECTIVO';
-  const instante = datos.registradoEn ?? new Date('2026-12-28T15:10:00.000Z');
+  const instante = datos.registradoEn ?? INSTANTE_DEL_PAGO;
   const concepto = c.solicitudId === '' ? 'MENSUALIDAD' : 'INSCRIPCION';
   const fila = filaDelCobro(
     c,

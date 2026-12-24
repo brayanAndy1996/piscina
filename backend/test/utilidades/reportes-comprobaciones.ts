@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterio 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R1 cambia el bloque `descuentos` por `ajustes`.
 // Actualizada por la 040 (spec 040-cierre-caja, criterios 5, 18 y 20): R3 suma los declarados y las diferencias de Yape y transferencia, la total y quién recibió; el resultado es el de los tres métodos
 // (con `MIXTO`), los totales cuentan las cajas que no cuadran y el Excel suma la hoja «Cierres».
@@ -47,6 +48,7 @@ import {
   sumarTextos,
   totalesDeAjustes,
 } from './reportes';
+import { periodoDe } from './periodo';
 
 /**
  * Las comprobaciones de la forma y de las cifras de R1, R2 y R3 contra el modelo de referencia (`reportes.ts`): lo que recibe cada lector, calculado aparte en
@@ -270,10 +272,10 @@ export function comprobarR2(
     else expect(typeof cobro['numeroOperacion'], contexto).toBe('string');
     if (esperado.concepto === 'AJUSTE') {
       expect(cobro['plan'], contexto).toBeNull();
-      expect(cobro['mes'], contexto).toBeNull();
+      expect(cobro['periodo'], contexto).toBeNull();
     } else if (esperado.concepto !== 'CLASE_PARTICULAR') {
       expect(typeof cobro['plan'], contexto).toBe('string');
-      expect(cobro['mes'], contexto).toBe('2026-11');
+      expect(cobro['periodo'], contexto).toEqual(periodoDe('2026-11'));
     }
   }
   const ingresos = ingresosDe(movimientos);

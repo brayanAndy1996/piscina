@@ -319,7 +319,7 @@ describe('039b, criterios 20 a 22: rechazar, volver a pagar, vencer y cancelar u
     it('el comprobante subido tras un rechazo se aprueba y deja los tres meses vigentes', async () => {
       const cookies = await irA(ctx, esc);
       const c3 = await rechazadoC3();
-      expect((await comprobantePublico(ctx, c3)).status).toBe(200);
+      expect((await comprobantePublico(ctx, c3)).status).toBe(201);
       const pendiente = (await leerPagos(esc.e.A.id)).find((p) => p.estado === 'PENDIENTE_VERIFICACION');
       expect(pendiente).toMatchObject({ cobro_id: c3.cobroId, monto: '300.00' });
 

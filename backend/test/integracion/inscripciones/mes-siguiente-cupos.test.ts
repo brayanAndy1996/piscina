@@ -168,7 +168,7 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
       expect(cuposDe(antesDelDia1, esc.sabado17.id), '20 − 2 de diciembre − 15 titulares apartados').toBe(3);
       expect(cuposDe(despues, esc.sabado17.id), 'ya es diciembre: 20 − 2, sin reservas de prioridad').toBe(18);
       expect(envio.status, envio.texto).toBe(201);
-      expect(solicitudDe(envio).cotizacion).toMatchObject({ mes: '2026-12', fechaInicio: '2026-12-01' });
+      expect(solicitudDe(envio).cotizacion).toMatchObject({ periodo: periodoDe('2026-12'), fechaInicio: '2026-12-01' });
       expect(await ocupacion(esc.sabado17.id, DICIEMBRE, INSTANTE.martes1)).toBe(3);
     });
 
@@ -302,7 +302,7 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
 
     expect(respuesta.status, respuesta.texto).toBe(201);
     expect(solicitudDe(respuesta).cotizacion).toMatchObject({
-      mes: '2026-12',
+      periodo: periodoDe('2026-12'),
       clasesRestantes: 13,
       clasesTotales: 12,
       monto: '120.00',
